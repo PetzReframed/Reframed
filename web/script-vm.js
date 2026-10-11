@@ -1,26 +1,39 @@
-import { YawDrift } from "./motion.js";
+import { YawMotion } from "./motion.js";
 
-// Only verified global yaw drift is applied; other motion channels remain unsupported.
-export const TRACE_LIMITS = Object.freeze({ frames: 4096, instructions: 20000, calls: 256, depth: 32, blocks: 16 });
+// Global yaw only; joint deformation, positional alignment and world targets remain unsupported.
+export const TRACE_LIMITS = Object.freeze({ frames: 4096, instructions: 20000, calls: 256, depth: 32, blocks: 16, sounds: 256 });
 
 const arities = new Map([
   ["startPos", 0], ["endPos", 0], ["frame", 1], ["sequence2", 2],
   ["rand2", 2], ["playAction2", 2], ["startBlockLoop1", 1], ["endBlock0", 0],
   ["cueCode1", 1], ["startBlockChance1", 1], ["startBlockElse0", 0],
   ["setFudgerDrift2", 2],
+  ["setFudgerTarget2", 2], ["setFudgerRate2", 2], ["setFudgeAimDefaults5", 5],
+  ["enableFudgeAim1", 1], ["disableFudgeAim1", 1], ["resetFudger1", 1],
+  ["alignFudgeBallToPtSetup2", 2], ["alignBallToPtGo0", 0], ["alignBallToPtStop0", 0],
+  ["glueScripts0", 0], ["glueScriptsBall1", 1],
+  ["soundPlay1", 1], ["soundPlay2", 2], ["soundPlay3", 3], ["soundPlay4", 4], ["soundPlay5", 5],
 ]);
+const motionCommands = new Set(["setFudgerDrift2", "setFudgerTarget2", "setFudgerRate2",
+  "setFudgeAimDefaults5", "enableFudgeAim1", "disableFudgeAim1", "resetFudger1",
+  "alignFudgeBallToPtSetup2"]);
 const blockStarts = new Set(["startBlockLoop1", "startBlockChance1", "startBlockElse0"]);
 
-export async function runTrace(root, actions, resolveAction, seed = 1, transition = null) {
+export async function runTrace(root, actions, resolveAction, seed = 1, transition = null, resolveGlue = null) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error("Seed must be an unsigned 32-bit integer");
   let randomState = seed;
   let instructions = 0;
   let calls = 0;
   const frameIds = [];
-  const motion = new YawDrift();
+  const motion = new YawMotion();
   const motionFrames = [];
+  const frameGlueBalls = [];
+  let pendingGlue = null;
+  let alignmentArmed = false;
+  let alignmentQueued = false;
   const frameCueMasks = [];
   const cues = [];
+  const sounds = [];
   let pendingCueMask = 0;
   let blockDepth = 0;
   const previousBlocks = [];
@@ -46,8 +59,28 @@ export async function runTrace(root, actions, resolveAction, seed = 1, transitio
     if (!Number.isInteger(value) || value < 0 || value >= 0x40000000) throw new Error("Invalid frame ID");
     return value;
   }
-  function tick() {
-    if (++instructions > TRACE_LIMITS.instructions) throw new Error("Instruction budget exceeded (possibly an infinite loop)");
+  function tick(amount = 1) {
+    instructions += amount;
+    if (instructions > TRACE_LIMITS.instructions) throw new Error("Instruction budget exceeded (possibly an infinite loop)");
+  }
+  function alignmentFrameCount(context, index, remaining) {
+    let count = remaining;
+    tick(remaining);
+    for (let i = index + 1; i < context.code.length; i++) {
+      tick();
+      const { command, arguments: args } = context.code[i];
+      if (command === "alignBallToPtStop0" || command === "endPos" || command === "startPos") break;
+      if (command === "sequence2") {
+        const length = context.sequences.get(i).length;
+        count += length;
+        tick(length);
+      } else if (command === "frame" || command === "rand2") {
+        // Native lookahead rewinds the script cursor, but not random draws for frame tokens.
+        frame(command === "rand2" ? randomInteger(...args) : value(args[0]));
+        count++;
+      }
+    }
+    return count;
   }
   function prepare(detail, depth, isTransition = false) {
     if (depth >= TRACE_LIMITS.depth) throw new Error("Action call depth limit exceeded");
@@ -64,6 +97,11 @@ export async function runTrace(root, actions, resolveAction, seed = 1, transitio
       const { command, arguments: args } = instruction;
       if (!arities.has(command)) throw new Error(`Unsupported ${command} at pool word ${instruction.word_offset}; no effects were skipped`);
       if (!Array.isArray(args) || args.length !== arities.get(command)) throw new Error(`Invalid operands for ${command}`);
+      if (motionCommands.has(command) && args[0] !== 0 &&
+          !(args[0]?.command === "rand2" && args[0].arguments?.length === 2 &&
+            args[0].arguments.every(bound => bound === 0))) {
+        throw new Error(`Unsupported Fudger channel operand for ${command} at pool word ${instruction.word_offset}; only channel 0 is enabled`);
+      }
       if ((command === "startPos" && index !== 0) || (command === "endPos" && index !== code.length - 1)) {
         throw new Error("Interior script boundary");
       }
@@ -150,10 +188,63 @@ export async function runTrace(root, actions, resolveAction, seed = 1, transitio
           const frames = instruction.command === "sequence2" ? context.sequences.get(index)
             : [frame(instruction.command === "rand2" ? randomInteger(...args) : value(args[0]))];
           if (frameIds.length + frames.length > TRACE_LIMITS.frames) throw new Error("Trace exceeds frame limit");
+          const firstFrame = frameIds.length;
           frameIds.push(...frames);
-          for (let i = 0; i < frames.length; i++) motionFrames.push(motion.advance());
+          for (let i = 0; i < frames.length; i++) {
+            const pose = motion.advance(tick);
+            let glueBall = null;
+            if (pendingGlue !== null) {
+              const outputIndex = firstFrame + i;
+              if (!outputIndex) throw new Error("Glue requires a preceding emitted pose; no initial actor pose is supplied");
+              if (!resolveGlue) throw new Error("Glue requires a frame-metadata resolver; no effect was skipped");
+              const pair = [frameIds[outputIndex - 1], frames[i]];
+              const info = await resolveGlue(pair);
+              if (!Array.isArray(info?.frameIds) || info.frameIds.length !== 2 ||
+                  info.frameIds.some((id, j) => id !== pair[j]) ||
+                  !Number.isInteger(info.baseBallCount) || info.baseBallCount < 1 || info.baseBallCount > 256 ||
+                  !Number.isInteger(info.defaultGlueBall) || info.defaultGlueBall < 0 || info.defaultGlueBall >= info.baseBallCount ||
+                  !Array.isArray(info.frameHeadings) || info.frameHeadings.length !== 2 ||
+                  info.frameHeadings.some(heading => heading !== null &&
+                    (!Number.isInteger(heading) || heading < -128 || heading > 128))) {
+                throw new Error("Invalid or mismatched glue frame metadata");
+              }
+              glueBall = pendingGlue >= 0 && pendingGlue < info.baseBallCount ? pendingGlue : info.defaultGlueBall;
+              const [previous, next] = info.frameHeadings;
+              const difference = previous === null || next === null ? 0 : next - previous;
+              const correction = Math.abs(difference) > 6 ? motion.correctFrameHeading(difference) : 0;
+              pose.yaw = motion.yaw;
+              pose.step += correction;
+              events.push(`Glue ball ${glueBall} at output frame ${outputIndex + 1}; heading correction ${correction} (action ${current.action.id}, pool word ${word})`);
+              pendingGlue = null;
+            }
+            motionFrames.push(pose);
+            frameGlueBalls.push(glueBall);
+            if (alignmentQueued) {
+              alignmentQueued = false;
+              const count = alignmentFrameCount(context, index, frames.length - i - 1);
+              const started = motion.beginAlignment(count);
+              events.push(`Yaw alignment ${started ? "started" : "not started"} after output frame ${firstFrame + i + 1}: ${count} following frames (action ${current.action.id}, pool word ${word})`);
+            }
+          }
           frameCueMasks.push(pendingCueMask, ...Array(frames.length - 1).fill(0));
           pendingCueMask = 0;
+          break;
+        }
+        case "soundPlay1":
+        case "soundPlay2":
+        case "soundPlay3":
+        case "soundPlay4":
+        case "soundPlay5": {
+          const choices = args.map(value).filter(id => id >= 0);
+          if (!choices.length) {
+            events.push(`Sound play: no nonnegative candidates (action ${current.action.id}, pool word ${word})`);
+            break;
+          }
+          if (sounds.length >= TRACE_LIMITS.sounds) throw new Error("Sound event budget exceeded");
+          const id = choices[randomInteger(0, choices.length - 1)];
+          sounds.push({ id, frameIndex: frameIds.length, actionId: current.action.id,
+            scriptIndex: current.scriptIndex, wordOffset: word });
+          events.push(`Sound ${id} at output boundary ${frameIds.length} (action ${current.action.id}, pool word ${word})`);
           break;
         }
         case "cueCode1": {
@@ -165,6 +256,11 @@ export async function runTrace(root, actions, resolveAction, seed = 1, transitio
           events.push(`Cue ${code} at output boundary ${frameIds.length} (action ${current.action.id}, pool word ${word})`);
           break;
         }
+        case "glueScripts0":
+        case "glueScriptsBall1":
+          pendingGlue = instruction.command === "glueScripts0" ? -1 : value(args[0]);
+          events.push(`Glue request ${pendingGlue} at output boundary ${frameIds.length} (action ${current.action.id}, pool word ${word})`);
+          break;
         case "setFudgerDrift2": {
           const channel = value(args[0]);
           const drift = value(args[1]);
@@ -172,6 +268,42 @@ export async function runTrace(root, actions, resolveAction, seed = 1, transitio
           events.push(`Yaw drift ${drift} units/frame at output boundary ${frameIds.length} (action ${current.action.id}, pool word ${word})`);
           break;
         }
+        case "setFudgerTarget2":
+        case "alignFudgeBallToPtSetup2":
+        case "setFudgerRate2":
+        case "setFudgeAimDefaults5":
+        case "enableFudgeAim1":
+        case "disableFudgeAim1":
+        case "resetFudger1": {
+          const operands = args.map(value);
+          const [channel, setting, accelerationFrames, damping, braking] = operands;
+          switch (instruction.command) {
+            case "alignFudgeBallToPtSetup2":
+              motion.setupAlignment(channel, setting);
+              alignmentArmed = true;
+              break;
+            case "setFudgerTarget2": motion.setTarget(channel, setting); break;
+            case "setFudgerRate2": motion.setRate(channel, setting); break;
+            case "setFudgeAimDefaults5": motion.setDefaults(channel, setting, accelerationFrames, damping, braking); break;
+            case "enableFudgeAim1": motion.enableAim(channel, true); break;
+            case "disableFudgeAim1": motion.enableAim(channel, false); break;
+            case "resetFudger1": motion.reset(channel); break;
+          }
+          events.push(`Yaw ${instruction.command}(${operands.join(", ")}) at output boundary ${frameIds.length} (action ${current.action.id}, pool word ${word})`);
+          break;
+        }
+        case "alignBallToPtGo0":
+          if (alignmentArmed) {
+            alignmentArmed = false;
+            alignmentQueued = true;
+            events.push(`Yaw alignment queued for the next frame boundary (action ${current.action.id}, pool word ${word})`);
+          } else {
+            events.push(`Alignment go: no pending setup (action ${current.action.id}, pool word ${word})`);
+          }
+          break;
+        case "alignBallToPtStop0":
+          events.push(`Alignment stop marker (action ${current.action.id}, pool word ${word}); no immediate mode change`);
+          break;
         case "startBlockLoop1":
         case "startBlockChance1":
         case "startBlockElse0": {
@@ -227,7 +359,9 @@ export async function runTrace(root, actions, resolveAction, seed = 1, transitio
       }
     }
     return { frameIds, motionFrames, finalMotion: motion.snapshot(),
-      frameCueMasks, cues, completionCueMask: pendingCueMask, events, instructions, calls, seed,
+      frameGlueBalls, completionGlue: pendingGlue,
+      alignmentRequest: { armed: alignmentArmed, queued: alignmentQueued },
+      frameCueMasks, cues, sounds, completionCueMask: pendingCueMask, events, instructions, calls, seed,
       ...(transition ? { initialState: transition.initialState, finalState: state, transitionCount } : {}) };
   } catch (cause) {
     throw new Error(`Action ${current.action.id}, variant ${current.scriptIndex}${word === null ? "" : `, pool word ${word}`}: ${cause.message}`);

@@ -1,6 +1,6 @@
 import { runTrace, TRACE_LIMITS } from "/script-vm.js";
 import { createTransitionModel } from "/transitions.js";
-import { normalizePetzAngle, YawDrift } from "/motion.js";
+import { normalizePetzAngle, YawMotion } from "/motion.js";
 
 const results = [];
 const op = (command, ...args) => ({ command, arguments: args });
@@ -83,7 +83,7 @@ await test("random loop count is inclusive and evaluated at entry", async () => 
   equal((await run([op("startBlockLoop1", rand(2, 2)), op("frame", 7), op("endBlock0")])).frameIds, [7, 7]);
 });
 await test("unsupported effects fail even in a zero-count block", async () => {
-  await rejects(() => run([op("startBlockLoop1", 0), op("enableFudgeAim1", 1), op("endBlock0")]), /Unsupported enableFudgeAim1.*pool word/);
+  await rejects(() => run([op("startBlockLoop1", 0), op("alignBallToPtSetup3", 0, 0, 0), op("endBlock0")]), /Unsupported alignBallToPtSetup3.*pool word/);
 });
 await test("missing action fails without resource fallback", async () => {
   await rejects(() => run([op("playAction2", 123, 1)]), /missing.*selected resource/);
@@ -214,8 +214,8 @@ await test("repeated calls plan from preceding declared ends, nested calls from 
 await test("unsupported bridge instructions and absent routes never produce fallback playback", async () => {
   const actions = [action(1, 1, 2), action(2, 2, 3, false)];
   const root = stateScript([op("frame", 2)], actions[1]);
-  await rejects(() => runTrace(root, actions, async () => stateScript([op("enableFudgeAim1", 0)], actions[0]), 1,
-    { model: stateModel(actions), initialState: 1 }), /Unsupported enableFudgeAim1/);
+  await rejects(() => runTrace(root, actions, async () => stateScript([op("alignBallToPtSetup3", 0, 0, 0)], actions[0]), 1,
+    { model: stateModel(actions), initialState: 1 }), /Unsupported alignBallToPtSetup3/);
   await rejects(() => runTrace(root, actions, noCalls, 1,
     { model: stateModel(actions), initialState: 7 }), /No eligible transition/);
 });
@@ -302,7 +302,7 @@ await test("cue operands support literal-bound random values and reject invalid 
   for (const code of [-1, 32]) await rejects(() => run([op("cueCode1", code)]), /Cue code/);
 });
 await test("unsupported effects in false chance branches still fail preflight", async () => {
-  await rejects(() => run([op("startBlockChance1", 0), op("enableFudgeAim1", 0), op("endBlock0")]), /Unsupported/);
+  await rejects(() => run([op("startBlockChance1", 0), op("alignBallToPtSetup3", 0, 0, 0), op("endBlock0")]), /Unsupported/);
 });
 
 await test("native angles use 256 units and preserve signed half-turn endpoints", () => {
@@ -314,7 +314,9 @@ await test("yaw starts at zero and advances once per sequence frame, including r
   const trace = await run([op("frame", 0), op("setFudgerDrift2", 0, 2), op("sequence2", 5, 3)]);
   equal(trace.frameIds, [0, 5, 4, 3]);
   equal(trace.motionFrames, [{ yaw: 0, step: 0 }, { yaw: 2, step: 2 }, { yaw: 4, step: 2 }, { yaw: 6, step: 2 }]);
-  equal(trace.finalMotion, { yaw: 6, drift: 2 });
+  equal(trace.finalMotion, { yaw: 6, channelYaw: 6, drift: 2, mode: "drift", target: 0, aimEnabled: false,
+    velocity: 0, rate: 10, acceleration: 10 / 3, damping: .9, braking: 0,
+    alignment: { target: 0, pending: false, remaining: 0, increment: 0, accumulated: 0 } });
 });
 await test("drift wraps both directions and records the commanded step", async () => {
   const trace = await run([op("setFudgerDrift2", 0, 127), op("sequence2", 0, 2),
@@ -323,7 +325,7 @@ await test("drift wraps both directions and records the commanded step", async (
   equal(trace.motionFrames.map(item => item.step), [127, 127, 127, -128, -128]);
 });
 await test("drift uses signed 32-bit addition before native normalization", () => {
-  const motion = new YawDrift();
+  const motion = new YawMotion();
   motion.set(0, 0x7fffffff);
   equal(motion.advance(), { yaw: -1, step: 0x7fffffff });
   motion.set(0, -0x80000000);
@@ -334,7 +336,7 @@ await test("zero drift holds yaw; completion directives do not change earlier fr
     op("setFudgerDrift2", 0, 0), op("frame", 2), op("setFudgerDrift2", 0, -5)]);
   equal(trace.motionFrames, [{ yaw: 3, step: 3 }, { yaw: 6, step: 3 }, { yaw: 6, step: 0 }]);
   equal(trace.frameCueMasks, [1 << 19, 0, 0]);
-  equal(trace.finalMotion, { yaw: 6, drift: -5 });
+  equal([trace.finalMotion.yaw, trace.finalMotion.drift, trace.finalMotion.mode], [6, -5, "drift"]);
 });
 await test("yaw and drift persist across calls, repetitions and parent resumption", async () => {
   const root = script([op("setFudgerDrift2", 0, 2), op("playAction2", 2, 2), op("frame", 9)]);
@@ -351,18 +353,462 @@ await test("motion randomness is reproducible and skipped branches do not set dr
 await test("empty traces expose final drift without advancing yaw; runs are isolated", async () => {
   const trace = await run([op("setFudgerDrift2", 0, 5)]);
   equal(trace.motionFrames, []);
-  equal(trace.finalMotion, { yaw: 0, drift: 5 });
+  equal([trace.finalMotion.yaw, trace.finalMotion.drift, trace.finalMotion.mode], [0, 5, "drift"]);
   equal((await run([op("frame", 0)])).motionFrames, [{ yaw: 0, step: 0 }]);
 });
-await test("other channels, aiming and invalid motion values are rejected", async () => {
+await test("other channels, alignment and invalid motion values are rejected", async () => {
   for (const channel of [-1, 1, 58, 59, 72]) {
     await rejects(() => run([op("setFudgerDrift2", channel, 2)]), /Unsupported Fudger channel/);
   }
-  await rejects(() => run([op("setFudgerTarget2", 0, 30)]), /Unsupported/);
+  await rejects(() => run([op("alignBallToPtSetup3", 0, 0, 0)]), /Unsupported/);
   for (const value of [NaN, 1.5, 0x80000000, -0x80000001]) {
-    await rejects(() => new YawDrift().set(0, value), /signed 32-bit/);
+    await rejects(() => new YawMotion().set(0, value), /signed 32-bit/);
     await rejects(() => normalizePetzAngle(value), /signed 32-bit/);
   }
+});
+
+await test("native yaw baseline is idle with aiming disabled and recovered rate defaults", () => {
+  equal(new YawMotion().snapshot(), { yaw: 0, channelYaw: 0, drift: 0, mode: "idle", target: 0, aimEnabled: false,
+    velocity: 0, rate: 10, acceleration: 10 / 3, damping: .9, braking: 0,
+    alignment: { target: 0, pending: false, remaining: 0, increment: 0, accumulated: 0 } });
+});
+await test("setting a target selects aim but does not enable it", async () => {
+  const trace = await run([op("setFudgerTarget2", 0, 20), op("sequence2", 0, 2)]);
+  equal(trace.motionFrames, Array.from({ length: 3 }, () => ({ yaw: 0, step: 0 })));
+  equal([trace.finalMotion.mode, trace.finalMotion.target, trace.finalMotion.aimEnabled], ["aim", 20, false]);
+});
+await test("aim accelerates, brakes and captures its target in both directions", async () => {
+  for (const sign of [1, -1]) {
+    const trace = await run([op("setFudgeAimDefaults5", 0, 1000, 5, 100, 0),
+      op("setFudgerTarget2", 0, sign * 20), op("enableFudgeAim1", 0), op("sequence2", 0, 6)]);
+    equal(trace.motionFrames.map(item => item.yaw), [2, 6, 12, 16, 18, 20, 20].map(yaw => yaw * sign));
+    equal(trace.motionFrames.map(item => item.step), [2, 4, 6, 4, 2, 2, 0].map(step => step * sign));
+    equal(trace.finalMotion.velocity, 0);
+  }
+});
+await test("aim rounds signed halves away from zero before damping velocity", async () => {
+  for (const sign of [1, -1]) {
+    const trace = await run([op("setFudgeAimDefaults5", 0, 400, 2, 50, 0),
+      op("setFudgerTarget2", 0, 30 * sign), op("enableFudgeAim1", 0), op("sequence2", 0, 2)]);
+    equal(trace.motionFrames.map(item => item.yaw), [2, 5, 9].map(yaw => yaw * sign));
+    equal(trace.finalMotion.velocity, 1.75 * sign);
+  }
+});
+await test("native half-turn ties choose positive rotation even for target -128", async () => {
+  for (const target of [-128, 128, 384]) {
+    const trace = await run([op("setFudgeAimDefaults5", 0, 1000, 5, 100, 0),
+      op("setFudgerTarget2", 0, target), op("enableFudgeAim1", 0), op("frame", 0)]);
+    equal(trace.motionFrames, [{ yaw: 2, step: 2 }]);
+  }
+});
+await test("wrapped aiming retains native raw-target braking and capture behavior", async () => {
+  const trace = await run([op("setFudgerDrift2", 0, 126), op("frame", 0),
+    op("setFudgeAimDefaults5", 0, 1000, 5, 100, 0), op("setFudgerTarget2", 0, -126),
+    op("enableFudgeAim1", 0), op("sequence2", 1, 6)]);
+  equal(trace.motionFrames.map(item => item.yaw), [126, 128, -124, -122, -122, -124, -126]);
+  equal(trace.motionFrames.map(item => item.step), [126, 2, 4, 2, 0, -2, -2]);
+});
+await test("aim disabling freezes velocity; reenabling resumes it without affecting drift", async () => {
+  const trace = await run([op("setFudgeAimDefaults5", 0, 1000, 5, 100, 0),
+    op("setFudgerTarget2", 0, 20), op("enableFudgeAim1", 0), op("frame", 0),
+    op("disableFudgeAim1", 0), op("sequence2", 1, 2), op("enableFudgeAim1", 0), op("frame", 3),
+    op("setFudgerDrift2", 0, -3), op("disableFudgeAim1", 0), op("frame", 4)]);
+  equal(trace.motionFrames.map(item => item.yaw), [2, 2, 2, 6, 3]);
+  equal(trace.finalMotion.velocity, 4);
+});
+await test("rate and enable commands do not switch idle or drift to aim", async () => {
+  const trace = await run([op("enableFudgeAim1", 0), op("setFudgerRate2", 0, 200),
+    op("frame", 0), op("setFudgerDrift2", 0, 3), op("setFudgerRate2", 0, 1000), op("frame", 1)]);
+  equal(trace.motionFrames.map(item => item.yaw), [0, 3]);
+  equal(trace.finalMotion.mode, "drift");
+});
+await test("rate changes scale hundredths, clamp acceleration to one and preserve velocity", () => {
+  const motion = new YawMotion();
+  motion.setTarget(0, 40); motion.enableAim(0, true); motion.advance();
+  const velocity = motion.velocity;
+  motion.setRate(0, 50);
+  equal([motion.rate, motion.acceleration, motion.velocity], [.5, 1, velocity]);
+});
+await test("zero rate clamps movement but permits native near-target capture", async () => {
+  const trace = await run([op("setFudgerRate2", 0, 0), op("enableFudgeAim1", 0),
+    op("setFudgerTarget2", 0, 20), op("frame", 0), op("setFudgerTarget2", 0, 1), op("frame", 1)]);
+  equal(trace.motionFrames.map(item => item.yaw), [0, 1]);
+});
+await test("defaults retain negative optional fields and reset restores stored rates only", () => {
+  const motion = new YawMotion();
+  motion.setDefaults(0, 800, 4, 50, 2);
+  motion.setDefaults(0, 400, -1, -1, -1);
+  equal([motion.rate, motion.acceleration, motion.damping, motion.braking], [4, 1, .5, 2]);
+  motion.setRate(0, 1600); motion.setTarget(0, 40); motion.enableAim(0, true); motion.advance();
+  const { yaw, velocity } = motion.snapshot();
+  motion.reset(0);
+  equal([motion.rate, motion.acceleration, motion.damping, motion.braking], [4, 1, .5, 2]);
+  equal([motion.mode, motion.yaw, motion.velocity, motion.aimEnabled, motion.target], ["idle", yaw, velocity, true, 40]);
+  equal(motion.advance(), { yaw, step: 0 });
+});
+await test("braking parameter divides predicted stopping distance", async () => {
+  const trace = await run([op("setFudgeAimDefaults5", 0, 1000, 5, 100, 1),
+    op("setFudgerTarget2", 0, 20), op("enableFudgeAim1", 0), op("sequence2", 0, 4)]);
+  equal(trace.motionFrames.map(item => item.yaw), [2, 6, 12, 20, 26]);
+});
+await test("called scripts inherit aim settings and completion targets do not rewrite frames", async () => {
+  const root = script([op("setFudgeAimDefaults5", 0, 1000, 5, 100, 0),
+    op("enableFudgeAim1", 0), op("setFudgerTarget2", 0, 20), op("playAction2", 2, 2),
+    op("frame", 9), op("setFudgerTarget2", 0, -20)]);
+  const child = script([op("frame", 0)], 2);
+  const trace = await runTrace(root, [{ id: 2, scriptCount: 1 }], async () => child);
+  equal(trace.motionFrames.map(item => item.yaw), [2, 6, 12]);
+  equal([trace.finalMotion.yaw, trace.finalMotion.target], [12, -20]);
+});
+await test("random motion operands follow source order and are evaluated only on selected paths", async () => {
+  const trace = await run([op("startBlockChance1", 0), op("setFudgerTarget2", 0, rand(-20, 20)),
+    op("endBlock0"), op("setFudgeAimDefaults5", rand(0, 0), rand(400, 500), rand(2, 4), rand(50, 100), rand(0, 2)),
+    op("enableFudgeAim1", 0), op("setFudgerTarget2", 0, rand(10, 30)), op("cueCode1", 19), op("sequence2", 0, 1)]);
+  equal([trace.finalMotion.rate, trace.finalMotion.acceleration, trace.finalMotion.damping,
+    trace.finalMotion.braking, trace.finalMotion.target], [4.5, 1.125, .52, 1, 26]);
+  equal(trace.motionFrames.map(item => item.yaw), [1, 3]);
+  equal(trace.frameCueMasks, [1 << 19, 0]);
+});
+await test("automatic transitions share the yaw controller with their destination action", async () => {
+  const actions = [action(1, 1, 2), action(2, 2, 3, false)];
+  const bridge = stateScript([op("setFudgeAimDefaults5", 0, 1000, 5, 100, 0),
+    op("setFudgerTarget2", 0, 20), op("frame", 0)], actions[0]);
+  const root = stateScript([op("enableFudgeAim1", 0), op("frame", 1)], actions[1]);
+  const trace = await runTrace(root, actions, async () => bridge, 1,
+    { model: stateModel(actions), initialState: 1 });
+  equal(trace.motionFrames, [{ yaw: 0, step: 0 }, { yaw: 2, step: 2 }]);
+  equal([trace.finalState, trace.transitionCount, trace.finalMotion.target], [3, 1, 20]);
+});
+await test("unsupported channel expressions are blocked even inside skipped branches", async () => {
+  for (const channel of [1, 59, rand(0, 1)]) {
+    await rejects(() => run([op("startBlockChance1", 0), op("setFudgerTarget2", channel, 20), op("endBlock0")]), /Unsupported Fudger channel/);
+  }
+});
+await test("invalid and unverified aim parameters fail explicitly", async () => {
+  for (const args of [[0, -1, 3, 90, 0], [0, 1000, 0, 90, 0], [0, 1000, 3, 101, 0],
+    [0, 1000, 3, 90, 0x7fffffff]]) {
+    await rejects(() => run([op("setFudgeAimDefaults5", ...args)]), /Unsupported aim defaults/);
+  }
+  await rejects(() => run([op("setFudgerRate2", 0, -1)]), /Negative aim rates/);
+  await rejects(() => run([op("setFudgerNow2", 0, 10)]), /Unsupported/);
+});
+await test("aim stopping prediction shares the VM work budget", async () => {
+  await rejects(() => run([op("setFudgeAimDefaults5", 0, 0x7fffffff, 0x7fffffff, 100, 0x7ffffffe),
+    op("enableFudgeAim1", 0), op("setFudgerTarget2", 0, 128),
+    op("sequence2", 0, TRACE_LIMITS.frames - 1)]), /Instruction budget exceeded/);
+});
+
+await test("alignment go without a pending request is an explicit no-op", async () => {
+  const trace = await run([op("setFudgerDrift2", 0, 2), op("alignBallToPtGo0"),
+    op("rand2", 10, 20), op("alignBallToPtStop0"), op("frame", 0)]);
+  equal(trace.frameIds, [12, 0]);
+  equal(trace.motionFrames.map(item => item.yaw), [2, 4]);
+  equal(trace.alignmentRequest, { armed: false, queued: false });
+  assert(trace.events.some(event => event.includes("no pending setup")), "Missing no-setup explanation");
+});
+await test("timed alignment starts after the triggering frame and ends at the counted boundary", async () => {
+  const trace = await run([op("alignFudgeBallToPtSetup2", 0, 8), op("alignBallToPtGo0"),
+    op("sequence2", 0, 4), op("alignBallToPtStop0"), op("frame", 5)]);
+  equal(trace.motionFrames.map(item => item.yaw), [0, 2, 4, 6, 8, 8]);
+  equal(trace.finalMotion.mode, "idle");
+  equal(trace.finalMotion.aimEnabled, false);
+  equal(trace.finalMotion.alignment, { target: 8, pending: false, remaining: 0, increment: 2, accumulated: 8 });
+});
+await test("fractional alignment truncates cumulative changes in both directions", async () => {
+  for (const sign of [-1, 1]) {
+    const trace = await run([op("alignFudgeBallToPtSetup2", 0, sign * 10), op("alignBallToPtGo0"),
+      op("sequence2", 0, 4)]);
+    equal(trace.motionFrames.map(item => item.yaw), [0, 2, 5, 7, 10].map(yaw => yaw * sign));
+    equal(trace.motionFrames.map(item => item.step), [0, 2, 3, 2, 3].map(step => step * sign));
+  }
+});
+await test("alignment uses the post-frame heading rather than the heading at the go command", async () => {
+  const trace = await run([op("setFudgerDrift2", 0, 2), op("alignFudgeBallToPtSetup2", 0, 10),
+    op("alignBallToPtGo0"), op("sequence2", 0, 4)]);
+  equal(trace.motionFrames.map(item => item.yaw), [2, 4, 6, 8, 10]);
+});
+await test("alignment wraps by shortest direction with positive half-turn ties", () => {
+  const motion = new YawMotion();
+  motion.set(0, 126); motion.advance(); motion.setupAlignment(0, -126); motion.beginAlignment(2);
+  equal([motion.advance(), motion.advance()], [{ yaw: 128, step: 2 }, { yaw: -126, step: 2 }]);
+  for (const target of [-128, 128]) {
+    const half = new YawMotion();
+    half.setupAlignment(0, target); half.beginAlignment(2);
+    equal([half.advance().yaw, half.advance().yaw], [64, 128]);
+  }
+});
+await test("setup does not change mode; zero following frames retain the channel setup", async () => {
+  const trace = await run([op("setFudgerDrift2", 0, 3), op("alignFudgeBallToPtSetup2", 0, 20),
+    op("frame", 0), op("alignBallToPtGo0"), op("frame", 1), op("alignBallToPtStop0")]);
+  equal(trace.motionFrames.map(item => item.yaw), [3, 6]);
+  equal([trace.finalMotion.mode, trace.finalMotion.alignment.pending], ["drift", true]);
+  equal(trace.alignmentRequest, { armed: false, queued: false });
+});
+await test("alignment commands without frames report pending state without inventing a pose", async () => {
+  const trace = await run([op("alignFudgeBallToPtSetup2", 0, 20), op("alignBallToPtGo0")]);
+  equal(trace.motionFrames, []);
+  equal(trace.alignmentRequest, { armed: false, queued: true });
+  equal([trace.finalMotion.mode, trace.finalMotion.alignment.pending], ["idle", true]);
+});
+await test("lookahead counts prepared sequence frames but does not expand loops or execute branches", async () => {
+  const trace = await run([op("alignFudgeBallToPtSetup2", 0, 12), op("alignBallToPtGo0"), op("frame", 0),
+    op("startBlockLoop1", 2), op("sequence2", 1, 2), op("endBlock0"),
+    op("startBlockChance1", 0), op("frame", 3), op("endBlock0"), op("alignBallToPtStop0")]);
+  equal(trace.motionFrames.map(item => item.yaw), [0, 4, 8, 12, 12]);
+  assert(trace.events.some(event => event.includes("3 following frames")), "Lookahead used runtime rather than lexical frame count");
+});
+await test("stop is a counting delimiter, not immediate cancellation of an active alignment", async () => {
+  const trace = await run([op("alignFudgeBallToPtSetup2", 0, 8), op("alignBallToPtGo0"), op("frame", 0),
+    op("startBlockChance1", 0), op("sequence2", 1, 4), op("endBlock0"),
+    op("alignBallToPtStop0"), op("frame", 5)]);
+  equal(trace.motionFrames.map(item => item.yaw), [0, 2]);
+  equal([trace.finalMotion.mode, trace.finalMotion.alignment.remaining], ["align", 3]);
+});
+await test("lookahead consumes random frame draws but not random command operands", async () => {
+  const trace = await run([op("alignFudgeBallToPtSetup2", 0, 8), op("alignBallToPtGo0"), op("frame", 0),
+    op("rand2", 10, 20), op("setFudgerRate2", 0, rand(100, 200)), op("alignBallToPtStop0")]);
+  equal(trace.frameIds, [0, 14]);
+  equal(trace.motionFrames.map(item => item.yaw), [0, 8]);
+  equal(trace.finalMotion.rate, 1.5);
+});
+await test("alignment setup crosses calls and lookahead stays in the current script", async () => {
+  const root = script([op("alignFudgeBallToPtSetup2", 0, 8), op("playAction2", 2, 1), op("frame", 9)]);
+  const child = script([op("alignBallToPtGo0"), op("sequence2", 0, 2)], 2);
+  const trace = await runTrace(root, [{ id: 2, scriptCount: 1 }], async () => child);
+  equal(trace.motionFrames.map(item => item.yaw), [0, 4, 8, 8]);
+  equal(trace.finalMotion.alignment.remaining, 0);
+});
+await test("lookahead skips call operands while child frames still advance an active alignment", async () => {
+  const root = script([op("alignFudgeBallToPtSetup2", 0, 8), op("alignBallToPtGo0"),
+    op("frame", 0), op("playAction2", 2, 1), op("frame", 9)]);
+  const child = script([op("sequence2", 1, 2)], 2);
+  const trace = await runTrace(root, [{ id: 2, scriptCount: 1 }], async () => child);
+  equal(trace.motionFrames.map(item => item.yaw), [0, 8, 8, 8]);
+  assert(trace.events.some(event => event.includes("1 following frames")), "Lookahead expanded a child call");
+});
+await test("reenabling aim does not override alignment and later targets can switch it to aim", () => {
+  const motion = new YawMotion();
+  motion.setupAlignment(0, 8); motion.beginAlignment(4); motion.enableAim(0, true);
+  equal(motion.advance(), { yaw: 2, step: 2 });
+  motion.setTarget(0, 20);
+  equal(motion.mode, "aim");
+  equal(motion.advance(), { yaw: 5, step: 3 });
+});
+await test("alignment snapshots are detached and invalid channels/targets are rejected", async () => {
+  const motion = new YawMotion();
+  motion.setupAlignment(0, 8); motion.beginAlignment(4);
+  const snapshot = motion.snapshot();
+  motion.advance();
+  equal(snapshot.alignment.remaining, 4);
+  for (const target of [-129, 129, 1.5]) {
+    await rejects(() => run([op("alignFudgeBallToPtSetup2", 0, target)]), /Alignment targets|Unsupported operand/);
+  }
+  await rejects(() => run([op("alignFudgeBallToPtSetup2", 1, 8)]), /Unsupported Fudger channel/);
+  await rejects(() => run([op("alignBallToPtSetup3", 0, 20, 30)]), /Unsupported alignBallToPtSetup3/);
+});
+await test("lookahead shares the work budget even when counted future frames are skipped", async () => {
+  await rejects(() => run([op("startBlockLoop1", 10), op("alignFudgeBallToPtSetup2", 0, 128),
+    op("alignBallToPtGo0"), op("frame", 0), op("startBlockChance1", 0),
+    op("sequence2", 1, 4090), op("endBlock0"), op("endBlock0")]), /Instruction budget exceeded/);
+});
+
+const glueInfo = (frameIds, headings = [0, 0]) =>
+  ({ frameIds, frameHeadings: headings, baseBallCount: 67, defaultGlueBall: 50 });
+const runGlue = (body, resolver = async ids => glueInfo(ids)) =>
+  runTrace(script(body), [], noCalls, 1, null, resolver);
+
+await test("glue affects only the next emitted frame, retaining cues and completion requests", async () => {
+  const pairs = [];
+  const trace = await runGlue([op("sequence2", 10, 12), op("glueScripts0"), op("cueCode1", 22),
+    op("sequence2", 20, 22), op("glueScriptsBall1", 6)], async ids => {
+    pairs.push(ids); return glueInfo(ids);
+  });
+  equal(pairs, [[12, 20]]);
+  equal(trace.frameGlueBalls, [null, null, null, 50, null, null]);
+  equal(trace.frameCueMasks, [0, 0, 0, 1 << 22, 0, 0]);
+  equal(trace.completionGlue, 6);
+  equal(trace.motionFrames.map(frame => frame.yaw), [0, 0, 0, 0, 0, 0]);
+});
+await test("last glue wins and invalid explicit indices select the base default", async () => {
+  for (const index of [-1, 0, 6, 66, 67, 0x7fffffff]) {
+    const trace = await runGlue([op("frame", 0), op("glueScripts0"), op("glueScriptsBall1", rand(index, index)), op("frame", 1)]);
+    equal(trace.frameGlueBalls, [null, index >= 0 && index < 67 ? index : 50]);
+  }
+});
+await test("glue correction threshold excludes both -6 and +6", async () => {
+  for (const difference of [-7, -6, 0, 6, 7]) {
+    const trace = await runGlue([op("frame", 0), op("glueScripts0"), op("frame", 1)],
+      async ids => glueInfo(ids, [0, difference]));
+    equal(trace.motionFrames[1].yaw, Math.abs(difference) > 6 ? difference : 0);
+    equal(trace.finalMotion.channelYaw, 0);
+  }
+});
+await test("glue compares raw headings across wrap but interpolates the short correction", async () => {
+  const trace = await runGlue([op("frame", 0), op("glueScripts0"), op("frame", 1)],
+    async ids => glueInfo(ids, [127, -127]));
+  equal(trace.motionFrames[1], { yaw: 2, step: 2 });
+});
+await test("glue physical correction preserves native signed half-turn endpoints", () => {
+  const motion = new YawMotion();
+  motion.set(0, 128); motion.advance();
+  equal(motion.correctFrameHeading(-256), 0);
+  equal([motion.yaw, motion.channelYaw], [-128, 128]);
+});
+await test("invalid raw frame headings suppress rotation without suppressing anchoring", async () => {
+  for (const headings of [[null, 64], [64, null], [null, null]]) {
+    const trace = await runGlue([op("frame", 0), op("glueScripts0"), op("frame", 1)],
+      async ids => glueInfo(ids, headings));
+    equal(trace.frameGlueBalls, [null, 50]);
+    equal(trace.motionFrames[1], { yaw: 0, step: 0 });
+  }
+});
+await test("glue correction follows motion but timed setup reads the pre-glue channel", async () => {
+  const trace = await runGlue([op("frame", 0), op("setFudgerDrift2", 0, 2),
+    op("alignFudgeBallToPtSetup2", 0, 10), op("alignBallToPtGo0"), op("glueScripts0"),
+    op("sequence2", 1, 5)], async ids => glueInfo(ids, [0, 64]));
+  equal(trace.motionFrames.map(frame => frame.yaw), [0, 66, 68, 70, 72, 74]);
+  equal(trace.finalMotion.alignment.increment, 2);
+});
+await test("next drift update consumes glue-corrected physical heading", async () => {
+  const trace = await runGlue([op("setFudgerDrift2", 0, 2), op("frame", 0),
+    op("glueScripts0"), op("sequence2", 1, 2)], async ids => glueInfo(ids, [0, 64]));
+  equal(trace.motionFrames.map(frame => frame.yaw), [2, 68, 70]);
+  equal(trace.finalMotion.channelYaw, 70);
+});
+await test("glue crosses call and return boundaries", async () => {
+  const root = script([op("frame", 0), op("glueScriptsBall1", 6), op("playAction2", 2, 1), op("frame", 2)]);
+  const trace = await runTrace(root, [{ id: 2, scriptCount: 1 }],
+    async () => script([op("frame", 1), op("glueScripts0")], 2), 1, null, async ids => glueInfo(ids));
+  equal(trace.frameGlueBalls, [null, 6, 50]);
+});
+await test("glue follows actual loops and skips rather than lexical frames", async () => {
+  const pairs = [];
+  const trace = await runGlue([op("frame", 0), op("startBlockLoop1", 2), op("glueScripts0"),
+    op("startBlockChance1", 0), op("frame", 9), op("endBlock0"),
+    op("sequence2", 1, 2), op("endBlock0")], async ids => { pairs.push(ids); return glueInfo(ids); });
+  equal(pairs, [[0, 1], [2, 1]]);
+  equal(trace.frameGlueBalls, [null, 50, null, 50, null]);
+});
+await test("initial-pose absence and missing metadata fail without partial playback", async () => {
+  await rejects(() => runGlue([op("glueScripts0"), op("frame", 0)]), /preceding emitted pose/);
+  await rejects(() => run([op("frame", 0), op("glueScripts0"), op("frame", 1)]), /frame-metadata resolver/);
+  await rejects(() => runGlue([op("frame", 0), op("glueScripts0"), op("frame", 1)],
+    async () => { throw new Error("Metadata unavailable"); }), /Metadata unavailable/);
+});
+await test("malformed or mismatched glue metadata is rejected", async () => {
+  for (const change of [{ frameIds: [1, 0] }, { frameHeadings: [0, 129] },
+    { frameHeadings: [NaN, 0] }, { frameHeadings: [0] }, { baseBallCount: 0 },
+    { defaultGlueBall: 67 }, { defaultGlueBall: -1 }]) {
+    await rejects(() => runGlue([op("frame", 0), op("glueScripts0"), op("frame", 1)],
+      async ids => ({ ...glueInfo(ids), ...change })), /Invalid or mismatched/);
+  }
+});
+await test("unconsumed glue never invents a final pose or resolves geometry", async () => {
+  const trace = await runGlue([op("glueScripts0")], noCalls);
+  equal(trace.frameGlueBalls, []);
+  equal(trace.completionGlue, -1);
+});
+await test("head-tracking and predictive positioning remain blocked with glue", async () => {
+  await rejects(() => runGlue([op("lookAtUser0"), op("glueScripts0")]), /Unsupported lookAtUser0/);
+  await rejects(() => runGlue([op("alignBallToPtSetup3", 0, 0, 0), op("glueScripts0")]), /Unsupported alignBallToPtSetup3/);
+});
+
+await test("sound play selects one candidate, not all operands", async () => {
+  const trace = await run([op("soundPlay5", -1, 10, -1, 20, 30), op("frame", 0)]);
+  equal(trace.sounds.map(event => [event.id, event.frameIndex]), [[10, 0]]);
+  equal((await run([op("soundPlay3", 10, 20, 30)], 1500)).sounds.map(event => event.id), [30]);
+});
+await test("single-candidate sounds still consume the native choice draw", async () => {
+  equal((await run([op("soundPlay1", 7), rand(0, 99)])).frameIds, [36]);
+  equal((await run([op("soundPlay2", -1, -2), rand(0, 99)])).frameIds, [23]);
+});
+await test("sound operands resolve before candidate selection", async () => {
+  const trace = await run([op("soundPlay2", rand(9, 9), -1), op("frame", 0)]);
+  equal(trace.sounds.map(event => event.id), [9]);
+});
+await test("sound boundaries preserve command order and completion requests", async () => {
+  const trace = await run([op("soundPlay1", 1), op("cueCode1", 22), op("sequence2", 0, 2),
+    op("soundPlay2", 2, 2), op("soundPlay1", 3)]);
+  equal(trace.sounds.map(event => [event.id, event.frameIndex]), [[1, 0], [2, 3], [3, 3]]);
+  equal(trace.frameCueMasks, [1 << 22, 0, 0]);
+  equal(trace.completionCueMask, 0);
+});
+await test("sound events follow calls, returns, repetitions and skipped blocks", async () => {
+  const trace = await runTrace(script([op("soundPlay1", 1), op("playAction2", 2, 2), op("soundPlay1", 3)]),
+    [{ id: 2, scriptCount: 1 }], async () => script([op("startBlockChance1", 0),
+      op("soundPlay1", 99), op("endBlock0"), op("soundPlay1", 2), op("frame", 0)], 2));
+  equal(trace.sounds.map(event => [event.id, event.frameIndex]), [[1, 0], [2, 0], [2, 1], [3, 2]]);
+});
+await test("sound event budget is exact and prevents sound-only infinite loops", async () => {
+  equal((await run([op("startBlockLoop1", 256), op("soundPlay1", 1), op("endBlock0")])).sounds.length, 256);
+  await rejects(() => run([op("startBlockLoop1", 999), op("soundPlay1", 1), op("endBlock0")]), /Sound event budget/);
+});
+await test("unimplemented sound controls remain explicit failures", async () => {
+  for (const instruction of [op("soundStop0"), op("soundQueue1", 1), op("soundSetPitch1", 20)]) {
+    await rejects(() => run([op("startBlockLoop1", 0), instruction, op("endBlock0")]), /Unsupported/);
+  }
+});
+
+function soundFixture(id) {
+  const data = new ArrayBuffer(50), bytes = new Uint8Array(data), view = new DataView(data);
+  for (const [offset, text] of [[0, "RIFF"], [8, "WAVEfmt "], [36, "data"]]) {
+    bytes.set(new TextEncoder().encode(text), offset);
+  }
+  for (const [offset, value] of [[4, 42], [16, 16], [24, 22050], [28, 44100], [40, 6]]) view.setUint32(offset, value, true);
+  for (const [offset, value] of [[20, 1], [22, 1], [32, 2], [34, 16], [44, id], [46, 0], [48, 0]]) view.setInt16(offset, value, true);
+  return { metadata: { id, sampleCount: 3, sampleRate: 22050, channels: 1 }, data };
+}
+function soundContext() {
+  const starts = [], sources = [];
+  return { starts, sources, destination: {},
+    createBufferSource() {
+      const source = { connect() {}, disconnect() { this.disconnected = true; },
+        start() { starts.push(Math.round(this.buffer.getChannelData(0)[0] * 32768)); },
+        stop() { this.stopped = true; } };
+      sources.push(source);
+      return source;
+    } };
+}
+await test("PCM preview preserves source sample rate and dispatches each boundary once", async () => {
+  const { SoundPreview } = await import("/audio.js");
+  const context = soundContext(), preview = new SoundPreview(context);
+  const calls = [];
+  await preview.prepare([{ id: 3, frameIndex: 0 }, { id: 3, frameIndex: 2 }, { id: 9, frameIndex: 3 }],
+    async id => { calls.push(id); return soundFixture(id); });
+  equal(calls, [3, 9]);
+  preview.advance(0); preview.advance(0); preview.advance(1);
+  equal(context.starts, [3]);
+  preview.advance(2); preview.advance(3);
+  equal(context.starts, [3, 3, 9]);
+  equal(preview.buffers.get(3).sampleRate, 22050);
+  context.sources[0].onended();
+  equal(preview.active.size, 2);
+  preview.stop();
+  assert(context.sources.every(source => source.disconnected), "Audio nodes were not disconnected");
+});
+await test("stopping a preview cancels voices and prevents scrub-triggered replay", async () => {
+  const { SoundPreview } = await import("/audio.js");
+  const context = soundContext(), preview = new SoundPreview(context);
+  await preview.prepare([{ id: 1, frameIndex: 0 }, { id: 2, frameIndex: 3 }], async id => soundFixture(id));
+  preview.advance(0); preview.stop(); preview.advance(3);
+  equal(context.starts, [1]);
+  assert(context.sources[0].stopped, "Playing voice was not stopped");
+});
+await test("audio preparation failures never start partial playback", async () => {
+  const { SoundPreview } = await import("/audio.js");
+  const context = soundContext(), preview = new SoundPreview(context);
+  await rejects(() => preview.prepare([{ id: 1, frameIndex: 0 }], async () => soundFixture(2)), /metadata/);
+  await rejects(() => preview.prepare([{ id: 1, frameIndex: 0 }], async () => { throw new Error("Missing clip"); }), /Missing clip/);
+  await rejects(() => preview.prepare(Array.from({ length: 33 }, (_, id) => ({ id, frameIndex: 0 })), noCalls), /32 distinct/);
+  equal(context.starts, []);
+});
+await test("simultaneous sound voices are bounded", async () => {
+  const { SoundPreview } = await import("/audio.js");
+  const preview = new SoundPreview(soundContext());
+  await preview.prepare(Array.from({ length: 33 }, () => ({ id: 1, frameIndex: 0 })), async id => soundFixture(id));
+  await rejects(async () => preview.advance(0), /32 simultaneous/);
+  preview.stop();
+  equal(preview.active.size, 0);
 });
 
 if (new URLSearchParams(location.search).get("installed") === "1") {
@@ -371,6 +817,76 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
     return result;
+  }
+  await test("installed Bulldog DOG 133 resolves and decodes both original sniff requests", async () => {
+    const catalog = await read("/api/catalog");
+    const breed = catalog.breeds.find(item => item.name === "Bulldog");
+    const base = `/api/scripts/${breed.id}?source=species:DOG`;
+    const summary = await read(base);
+    const resolve = (id, variant) => read(`${base}&action=${id}&script=${variant}`);
+    const trace = await runTrace(await resolve(133, 0), summary.actions, resolve, 1);
+    equal(trace.frameIds, Array.from({ length: 15 }, (_, i) => 2980 + i));
+    equal(trace.sounds.map(event => [event.id, event.frameIndex]), [[386, 0], [386, 9]]);
+    const { SoundPreview } = await import("/audio.js");
+    const context = soundContext(), preview = new SoundPreview(context);
+    await preview.prepare(trace.sounds, async id => {
+      const metadata = await read(`/api/sounds/${breed.id}?id=${id}`);
+      equal([metadata.name, metadata.sampleRate, metadata.sampleCount], ["BD_SNIFF01", 22050, 5538]);
+      const response = await fetch(metadata.url);
+      assert(response.ok && response.headers.get("Content-Type") === "audio/wav", "Missing PCM audio response");
+      return { metadata, data: await response.arrayBuffer() };
+    });
+    const buffer = preview.buffers.get(386);
+    assert(buffer.getChannelData(0).some(sample => Math.abs(sample) > .001), "Decoded original sniff is silent");
+    preview.advance(0); preview.advance(8); preview.advance(9);
+    equal(context.sources.length, 2);
+    preview.stop();
+    const response = await fetch(`/api/sounds/${breed.id}?id=429`);
+    equal(response.status, 422);
+    assert((await response.json()).error.includes("XTRA01"), "Missing original sound was hidden");
+  });
+  for (const [actionId, firstSequence, secondSequence, glueIndex] of [
+    [205, [3461, 3462, 3463, 3464, 3465], [3476, 3477, 3478, 3479, 3480], 5],
+    [98, [3519, 3518, 3517, 3516, 3515, 3514, 3513, 3512, 3511], [3496, 3495, 3494, 3493, 3492, 3491], 9],
+    [204, [3491, 3492, 3493, 3494, 3495, 3496], [3511, 3512, 3513, 3514, 3515, 3516, 3517, 3518, 3519], 6],
+  ]) {
+    await test(`installed DOG action ${actionId} joins original poses at the chest anchor`, async () => {
+      const catalog = await read("/api/catalog");
+      const breed = catalog.breeds.find(item => item.species === "dog");
+      const base = `/api/scripts/${breed.id}?source=species:DOG`;
+      const summary = await read(base);
+      const resolve = (id, variant) => read(`${base}&action=${id}&script=${variant}`);
+      const geometry = frameIds => read(`/api/frames/${breed.id}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ frameIds }),
+      });
+      const trace = await runTrace(await resolve(actionId, 0), summary.actions, resolve, 1, null, geometry);
+      equal(trace.frameIds, [...firstSequence, ...secondSequence]);
+      equal(trace.frameGlueBalls, trace.frameIds.map((_, i) => i === glueIndex ? 50 : null));
+      if (actionId !== 205) equal(trace.frameCueMasks[glueIndex], 1 << 22);
+      const model = await geometry(trace.frameIds);
+      if (actionId === 205) equal(model.frameHeadings.slice(4, 6), [61, 59]);
+      const { prepareTraceModel, projectModel, drawModel } = await import("/renderer.js");
+      const glued = prepareTraceModel(model, trace);
+      for (const angle of [-80, -30, 0, 90]) {
+        const before = projectModel(glued, (glueIndex - 1) / 15, angle, .9)[50];
+        for (let sample = 0; sample <= 20; sample++) {
+          const point = projectModel(glued, (glueIndex - 1 + sample / 20) / 15, angle, .9)[50];
+          assert(Math.abs(point.x - before.x) < 1e-6 && Math.abs(point.y - before.y) < 1e-6,
+            `Chest slid at angle ${angle}, interpolation sample ${sample}`);
+        }
+      }
+      if (actionId === 205) {
+        const plain = { ...model, motionFrames: trace.motionFrames };
+        const a = projectModel(plain, 4 / 15, -30, 1)[50], b = projectModel(plain, 5 / 15, -30, 1)[50];
+        assert(Math.hypot(a.x - b.x, a.y - b.y) > 50, "Fixture must expose the uncorrected jump");
+      }
+      const ctx = new OffscreenCanvas(640, 480).getContext("2d");
+      drawModel(ctx, glued, { time: glueIndex / 15, angle: -30, scale: .9, x: 320, y: 380, centered: true });
+      const pixels = ctx.getImageData(0, 0, 640, 360).data;
+      let visible = 0;
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) visible++;
+      assert(visible > 1000, `Glued pet is not visibly rendered: ${visible} pixels`);
+    });
   }
   for (const [species, action, count, calls, first, last] of [
     ["cat", 454, 19, 2, 6633, 6651], ["dog", 305, 18, 3, 0, 16],
@@ -412,6 +928,95 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
       assert(visible > 1000, `Pet not visibly rendered above ground: ${visible} pixels`);
     });
   }
+  await test("installed CAT action 1 enables aiming without inventing a world target", async () => {
+    const catalog = await read("/api/catalog");
+    const breed = catalog.breeds.find(item => item.species === "cat");
+    const base = `/api/scripts/${breed.id}?source=species:CAT`;
+    const summary = await read(base);
+    const resolve = (id, variant) => read(`${base}&action=${id}&script=${variant}`);
+    const root = await resolve(1, 0);
+    const before = JSON.stringify(root);
+    const trace = await runTrace(root, summary.actions, resolve);
+    equal(trace.frameIds, Array.from({ length: 21 }, (_, i) => 12576 + i));
+    equal(trace.cues.map(cue => [cue.code, cue.frameIndex]), [[19, 2], [22, 10], [20, 12], [21, 20]]);
+    equal(trace.motionFrames, Array.from({ length: 21 }, () => ({ yaw: 0, step: 0 })));
+    equal([trace.finalMotion.mode, trace.finalMotion.aimEnabled], ["idle", true]);
+    equal(JSON.stringify(root), before);
+
+    // A synthetic caller supplies the target; the installed child script is unchanged.
+    const caller = script([op("setFudgeAimDefaults5", 0, 1000, 5, 100, 0),
+      op("setFudgerTarget2", 0, 20), op("playAction2", 1, 1)], 99999);
+    const aiming = await runTrace(caller, summary.actions, resolve);
+    equal(aiming.frameIds, trace.frameIds);
+    equal(aiming.frameCueMasks, trace.frameCueMasks);
+    equal(aiming.motionFrames.map(item => item.yaw), [2, 6, 12, 16, 18, ...Array(16).fill(20)]);
+    const model = await read(`/api/frames/${breed.id}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ frameIds: aiming.frameIds }),
+    });
+    const { drawModel } = await import("/renderer.js");
+    const pixels = motionFrames => {
+      const canvas = new OffscreenCanvas(640, 480);
+      const ctx = canvas.getContext("2d");
+      drawModel(ctx, { ...model, motionFrames }, {
+        time: 5 / 15, angle: 0, scale: .9, x: 320, y: 380, centered: true,
+      });
+      return ctx.getImageData(0, 0, 640, 360).data;
+    };
+    const plain = pixels(trace.motionFrames), turned = pixels(aiming.motionFrames);
+    let changed = 0;
+    for (let i = 0; i < plain.length; i += 4) {
+      if (plain[i] !== turned[i] || plain[i + 1] !== turned[i + 1] ||
+          plain[i + 2] !== turned[i + 2] || plain[i + 3] !== turned[i + 3]) changed++;
+    }
+    assert(changed > 1000, `Accelerated target not visibly applied: ${changed} changed pixels`);
+  });
+  await test("installed DOG action 291 turns during its child's enabled-aim window", async () => {
+    const catalog = await read("/api/catalog");
+    const breed = catalog.breeds.find(item => item.species === "dog");
+    const base = `/api/scripts/${breed.id}?source=species:DOG`;
+    const summary = await read(base);
+    const resolve = (id, variant) => read(`${base}&action=${id}&script=${variant}`);
+    const trace = await runTrace(await resolve(291, 9), summary.actions, resolve);
+    equal(trace.frameIds, Array.from({ length: 21 }, (_, i) => 8175 + i));
+    equal(trace.motionFrames.map(item => item.yaw), [...Array(6).fill(0), 3, 9, 18, 28, 38, 48, 58, ...Array(8).fill(58)]);
+    equal([trace.finalMotion.target, trace.finalMotion.aimEnabled, trace.finalMotion.yaw], [119, false, 58]);
+    equal(trace.cues.map(cue => [cue.code, cue.frameIndex]), [[0, 13], [27, 13]]);
+    assert(trace.events.some(event => event.includes("no pending setup")), "No-setup alignment not explained");
+    const model = await read(`/api/frames/${breed.id}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ frameIds: trace.frameIds }),
+    });
+    const { projectModel } = await import("/renderer.js");
+    const turned = projectModel({ ...model, motionFrames: trace.motionFrames }, 12 / 15, 0, 1);
+    const plain = projectModel(model, 12 / 15, 0, 1);
+    assert(turned.some((point, i) => Math.abs(point.x - plain[i].x) > 50), "Original dog's turning was not projected");
+  });
+  await test("installed CAT action 398 performs timed yaw alignment for a synthetic caller", async () => {
+    const catalog = await read("/api/catalog");
+    const breed = catalog.breeds.find(item => item.species === "cat");
+    const base = `/api/scripts/${breed.id}?source=species:CAT`;
+    const summary = await read(base);
+    const resolve = (id, variant) => read(`${base}&action=${id}&script=${variant}`);
+    const child = await resolve(398, 0);
+    const before = JSON.stringify(child);
+    const caller = script([op("alignFudgeBallToPtSetup2", 0, 128), op("playAction2", 398, 1)], 99999);
+    const trace = await runTrace(caller, summary.actions, async () => child);
+    equal(trace.frameIds, [...Array.from({ length: 12 }, (_, i) => 1282 + i), 1293, 1294, 1295, 1296, 1297]);
+    equal(trace.motionFrames.map(item => item.yaw), [0, 0, 0, 0, 16, 32, 48, 64, 80, 96, 112, 128, 128, 128, 128, 128, 128]);
+    equal(trace.cues.map(cue => [cue.code, cue.frameIndex]), [[23, 10], [24, 10], [25, 10], [26, 10], [0, 12]]);
+    equal([trace.finalMotion.mode, trace.finalMotion.alignment.remaining], ["idle", 0]);
+    equal(JSON.stringify(child), before);
+    assert(trace.events.some(event => event.includes("after output frame 4: 8 following frames")), "Wrong alignment start/count");
+    const model = await read(`/api/frames/${breed.id}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ frameIds: trace.frameIds }),
+    });
+    const { projectModel } = await import("/renderer.js");
+    const turned = projectModel({ ...model, motionFrames: trace.motionFrames }, 7 / 15, 0, 1);
+    const plain = projectModel(model, 7 / 15, 0, 1);
+    assert(turned.some((point, i) => Math.abs(point.x - plain[i].x) > 50), "Timed yaw was not projected");
+  });
   await test("installed CAT action 1244 drives visible yaw drift through all fifteen frames", async () => {
     const catalog = await read("/api/catalog");
     const breed = catalog.breeds.find(item => item.species === "cat");
@@ -423,7 +1028,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
     const trace = await runTrace(root, summary.actions, resolve, 1);
     equal(trace.frameIds, Array.from({ length: 15 }, (_, i) => 2844 + i));
     equal(trace.motionFrames, Array.from({ length: 15 }, (_, i) => ({ yaw: 2 * (i + 1), step: 2 })));
-    equal(trace.finalMotion, { yaw: 30, drift: 0 });
+    equal([trace.finalMotion.yaw, trace.finalMotion.drift, trace.finalMotion.mode], [30, 0, "drift"]);
     equal(JSON.stringify(root), before);
     const model = await read(`/api/frames/${breed.id}`, {
       method: "POST", headers: { "Content-Type": "application/json" },

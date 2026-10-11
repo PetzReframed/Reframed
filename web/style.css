@@ -26,3 +26,17 @@ details summary{cursor:pointer;font-size:12px;font-weight:600;list-style:none;di
 }
 .transition-toggle { display: flex; align-items: center; gap: .5rem; }
 .transition-toggle input { width: auto; }
+.texture-controls { margin-bottom: 20px; }
+.texture-controls select { width: auto; max-width: 100%; margin-right: 10px; }
+.texture-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 18px; }
+.texture-card { min-width: 0; overflow-wrap: anywhere; }
+.texture-card h2 { margin-bottom: 10px; }
+.texture-swatches { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+.texture-swatches figure { margin: 0; width: 128px; }
+.texture-swatches img { width: 128px; max-height: 256px; object-fit: contain; image-rendering: pixelated; display: block; border: 1px solid var(--line); }
+.texture-swatches figcaption { font-size: 11px; margin-top: 6px; }
+.texture-warning { color: #8b391d; background: #fff0e7; border: 1px solid #ddac8a; padding: 12px; border-radius: 8px; }
+.texture-placement { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin-bottom: 20px; }
+.texture-placement canvas { background: #e5eddf; border-radius: 8px; cursor: default; }
+.texture-swatches button { font-size: 11px; padding: 6px; margin-top: 8px; width: 100%; }
+@media(max-width:760px){.texture-placement{grid-template-columns:1fr}}

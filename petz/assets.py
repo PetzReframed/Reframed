@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from hashlib import sha256
 import math
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import struct
 
@@ -185,6 +185,44 @@ def animation_frames(data: bytes, offsets: list[int], count: int) -> list[list[l
     return frames
 
 
+def animation_size_changes(data: bytes, offsets: list[int], count: int) -> list[list[dict[str, int]]]:
+    length, version = unpack(data, "<IH", 0)
+    if version != 15 or length != len(data):
+        raise AssetError("Unsupported or truncated BDT animation")
+    if type(count) is not int or not 1 <= count <= 256 or not 1 <= len(offsets) <= 256:
+        raise AssetError("Frame sizing requires 1 to 256 base balls and frames")
+    if any(type(offset) is not int or offset < 6 or offset >= len(data) for offset in offsets):
+        raise AssetError("Invalid frame-size offset")
+    changes = []
+    for index, offset in enumerate(offsets):
+        end = offsets[index + 1] if index + 1 < len(offsets) else len(data)
+        start = offset + 14 + count * 10
+        if start + 2 > end:
+            raise AssetError("Frame-size trailer overlaps the next frame or is truncated")
+        rows = unpack(data, "<h", start)[0]
+        if not 0 <= rows <= count or start + 2 + rows * 4 != end:
+            raise AssetError("Invalid frame-size record count or trailing data")
+        frame = []
+        for row in range(rows):
+            ball, delta = unpack(data, "<hh", start + 2 + row * 4)
+            if not 0 <= ball < count:
+                raise AssetError("Frame-size target must be a base skeleton ball")
+            frame.append({"ball": ball, "delta": delta})
+        changes.append(frame)
+    return changes
+
+
+def draw_small_balls(sections: dict[str, list[str]]) -> bool:
+    rows = sections.get("draw small balls", [])
+    if not rows:
+        return True
+    values = numbers(rows[0])
+    if (len(rows) != 1 or len(values) != 1 or not math.isfinite(values[0]) or
+            not values[0].is_integer() or not -(1 << 31) <= values[0] < (1 << 31)):
+        raise AssetError("Invalid [Draw Small Balls]: expected one signed 32-bit integer")
+    return values[0] != 0
+
+
 def bitmap(data: bytes) -> bytes:
     if data[:2] == b"BM":
         return data
@@ -217,6 +255,273 @@ def palette(data: bytes) -> list[str]:
     return result
 
 
+def default_glue_ball(master: dict[str, list[str]], breed: dict[str, list[str]], count: int) -> int:
+    def first_integer(line: str, label: str) -> int:
+        values = numbers(line)
+        if not values or not math.isfinite(values[0]) or not values[0].is_integer():
+            raise AssetError(f"Invalid {label}: expected an integer")
+        return int(values[0])
+
+    glue, chest = -1, -1
+    for sections in (master, breed):
+        if "key balls" in sections:
+            rows = sections["key balls"]
+            chest = first_integer(rows[1], "chest key ball") if len(rows) > 1 else -1
+        if "default glue ball" in sections:
+            rows = sections["default glue ball"]
+            if len(rows) != 1:
+                raise AssetError("Invalid Default Glue Ball: expected one row")
+            glue = first_integer(rows[0], "default glue ball")
+        if glue < 0:
+            glue = max(0, chest)
+        if not 0 <= glue < count:
+            raise AssetError(f"Default glue ball {glue} is outside the base skeleton")
+    return glue
+
+
+def frame_alignment(frame: list[list[int]], species: str) -> int | None:
+    if species not in ("cat", "dog"):
+        raise AssetError(f"Unsupported frame-alignment species: {species}")
+    neck, butt = (36, 3) if species == "cat" else (54, 49)
+    if len(frame) <= max(neck, butt):
+        raise AssetError("Frame alignment requires the complete species skeleton")
+    dx = frame[butt][0] - frame[neck][0]
+    dz = frame[butt][2] - frame[neck][2]
+    squared = (dx * dx + dz * dz) & 0xffffffff
+    if squared < 500 or squared >= 0x80000000:
+        return None
+    angle = math.atan2(dz, dx) * 256 / math.tau
+    return math.floor(angle + .5) if angle >= 0 else -math.floor(-angle + .5)
+
+
+def extension_specs(sections: dict[str, list[str]]) -> dict[str, int]:
+    result = {}
+    for name in ("body", "face"):
+        rows = sections.get(f"{name} extension", [])
+        if not rows:
+            result[name] = 0
+            continue
+        values = numbers(rows[0])
+        if (len(rows) != 1 or len(values) != 1 or not math.isfinite(values[0]) or
+                not values[0].is_integer() or not -(1 << 31) <= values[0] < (1 << 31)):
+            raise AssetError(f"Invalid [{name.title()} Extension]: expected one signed 32-bit integer")
+        result[name] = int(values[0])
+    return result
+
+
+def leg_extension_specs(sections: dict[str, list[str]]) -> dict[str, int]:
+    rows = sections.get("leg extension", [])
+    if not rows:
+        return {"front": 0, "hind": 0}
+    if len(rows) != 2:
+        raise AssetError("Leg Extension requires front and hind offsets on two lines")
+    result = {}
+    for name, row in zip(("front", "hind"), rows):
+        values = numbers(row)
+        if (len(values) != 1 or not math.isfinite(values[0]) or not values[0].is_integer() or
+                not -(1 << 31) <= values[0] < (1 << 31)):
+            raise AssetError("Invalid [Leg Extension]: expected signed 32-bit integer offsets")
+        result[name] = int(values[0])
+    return result
+
+
+def thin_fat_specs(sections: dict[str, list[str]], ball_count: int) -> list[dict[str, int]]:
+    if type(ball_count) is not int or not 1 <= ball_count <= 512:
+        raise AssetError("Thin/Fat requires 1 to 512 base and added balls")
+    rows = sections.get("thin/fat", [])
+    if len(rows) > 512:
+        raise AssetError("Thin/Fat preview supports at most 512 rows")
+    result = []
+    for row in rows:
+        values = numbers(row)
+        if (len(values) != 3 or any(not math.isfinite(value) or not value.is_integer() or
+                                  not -(1 << 31) <= value < (1 << 31) for value in values)):
+            raise AssetError("Invalid [Thin/Fat]: expected ball index and two signed 32-bit offsets")
+        ball, thin, fat = map(int, values)
+        if not 0 <= ball < ball_count:
+            raise AssetError("Thin/Fat ball index is outside the base and added balls")
+        result.append({"ball": ball, "thin": thin, "fat": fat})
+    return result
+
+
+def size_override_specs(sections: dict[str, list[str]], ball_count: int) -> list[dict[str, int]]:
+    if type(ball_count) is not int or not 1 <= ball_count <= 512:
+        raise AssetError("Ball Size Override requires 1 to 512 base and added balls")
+    rows = sections.get("ball size override", [])
+    if len(rows) > 512:
+        raise AssetError("Ball Size Override preview supports at most 512 rows")
+    result = []
+    for row in rows:
+        values = numbers(row)
+        if (len(values) != 2 or any(not math.isfinite(value) or not value.is_integer() or
+                                  not -(1 << 31) <= value < (1 << 31) for value in values)):
+            raise AssetError("Invalid [Ball Size Override]: expected ball index and signed 32-bit size")
+        ball, size = map(int, values)
+        if not 0 <= ball < ball_count:
+            raise AssetError("Ball Size Override index is outside the base and added balls")
+        result.append({"ball": ball, "size": size})
+    return result
+
+
+def default_scale_specs(sections: dict[str, list[str]]) -> dict[str, int]:
+    rows = sections.get("default scales", [])
+    if not rows:
+        return {"points": 100, "balls": 130}
+    if len(rows) != 2:
+        raise AssetError("Default Scales requires point and ball factors on two lines")
+    result = {}
+    for name, row in zip(("points", "balls"), rows):
+        values = numbers(row)
+        if (not re.match(r"\s*[+-]?[0-9]+(?:\s|$)", row) or len(values) != 1 or
+                not math.isfinite(values[0]) or not values[0].is_integer() or
+                not -(1 << 31) <= values[0] < (1 << 31)):
+            raise AssetError("Invalid [Default Scales]: expected signed 32-bit integer factors")
+        result[name] = int(values[0])
+    return result
+
+
+def ear_extension_specs(sections: dict[str, list[str]]) -> dict[str, int]:
+    rows = sections.get("ear extension", [])
+    if not rows:
+        return {"percent": 100}
+    values = numbers(rows[0])
+    if (len(rows) != 1 or len(values) != 1 or not math.isfinite(values[0]) or
+            not values[0].is_integer() or not -(1 << 31) <= values[0] < (1 << 31)):
+        raise AssetError("Invalid [Ear Extension]: expected one signed 32-bit integer")
+    return {"percent": int(values[0])}
+
+
+def _enlargement_specs(sections: dict[str, list[str]], species: str, sizes: list[int], area: str) -> dict:
+    # Native head flags and hand/foot categories, from the 67-entry species tables.
+    defaults = {
+        "cat": (24,
+                (4, 5, 7, 8, 9, 10, 11, 14, 15, 24, 27, 28, 29, 30, 31, 36, 37, 40, 55, 56, 57, 58, 59, 60, 61, 62),
+                (16, 17, 18, 19, 20, 21, 22, 23, 34, 35, 41, 42, 49, 50, 51, 52, 53, 54)),
+        "dog": (52,
+                (1, 2, 3, 4, 5, 6, 8, 14, 15, 17, 25, 26, 27, 28, 29, 30, 32, 38, 39, 41, 51, 52, 53, 54, 55, 56, 63, 64),
+                (9, 10, 11, 12, 13, 20, 21, 22, 33, 34, 35, 36, 37, 44, 45, 46)),
+    }
+    if species not in defaults or len(sizes) != 67:
+        raise AssetError(f"{area.title()} preview requires a stock 67-ball cat or dog skeleton")
+
+    def integers(line: str, count: int, label: str) -> list[int]:
+        values = numbers(line)
+        if len(values) != count or any(not math.isfinite(v) or not v.is_integer() or
+                                       not -(1 << 31) <= v < (1 << 31) for v in values):
+            raise AssetError(f"Invalid [{label}]: expected {count} signed 32-bit integers")
+        return list(map(int, values))
+
+    label = f"{area.title()} Enlargement"
+    rows = sections.get(f"{area} enlargement", [])
+    if rows and len(rows) != 2:
+        raise AssetError(f"{label} requires percentage and balance on two lines")
+    percent, balance = [integers(row, 1, label)[0] for row in rows] if rows else [100, 0]
+    members = set(defaults[species][1 if area == "head" else 2])
+    versions = sections.get("lnz version", [])
+    if len(versions) > 1:
+        raise AssetError("Invalid [LNZ Version]")
+    version = integers(versions[0], 1, "LNZ Version")[0] if versions else 1
+    groups = (
+        ("body balls", False), ("right leg balls", False), ("left leg balls", False),
+        ("right hand balls", False), ("left hand balls", False), ("right foot balls", False),
+        ("left foot balls", False), ("head balls", True), ("right arm balls", False),
+        ("left arm balls", False), ("right ear balls", True), ("left ear balls", True),
+        ("tail balls", False), ("whisker balls", True), ("jowlz balls", True),
+        ("right brow balls", True), ("left brow balls", True), ("extra balls", False),
+        ("extra head balls", True),
+    )
+    if version > 1:
+        for name, is_head in groups:
+            rows = sections.get(name, [])
+            if len(rows) > 512:
+                raise AssetError("Body-area preview supports at most 512 entries per group")
+            for row in rows:
+                ball = integers(row, 1, name)[0]
+                if not 0 <= ball < 512:
+                    raise AssetError(f"Invalid [{name}] ball index")
+                if ball < len(sizes):
+                    included = is_head if area == "head" else name in (
+                        "right hand balls", "left hand balls", "right foot balls", "left foot balls")
+                    if included:
+                        members.add(ball)
+                    else:
+                        members.discard(ball)
+    whiskers = sections.get("whiskers", [])
+    if len(whiskers) > 16:
+        raise AssetError(f"{area.title()} preview supports at most 16 whisker fixups")
+    for row in whiskers:
+        anchor, target, _ = integers(row, 3, "Whiskers")
+        if not 0 <= anchor < 512 or not 0 <= target < 512:
+            raise AssetError("Invalid [Whiskers] ball index")
+        if anchor == target:
+            break
+        if target < len(sizes):
+            if area == "head":
+                members.add(target)
+            else:
+                members.discard(target)
+    offsets = []
+    for row in sections.get("ballz info", []):
+        values = numbers(row)
+        if len(values) < 6:
+            raise AssetError(f"{area.title()} preview requires Ballz Info size offsets")
+        offsets.append(integers(str(values[5]), 1, "Ballz Info size")[0])
+    if len(offsets) != len(sizes) or any(type(size) is not int or not -32768 <= size <= 32767 for size in sizes):
+        raise AssetError(f"{area.title()} preview requires matching BHD sizes and breed offsets")
+    for row in size_override_specs(sections, len(sizes) + len(sections.get("add ball", []))):
+        if row["ball"] < len(sizes):
+            offsets[row["ball"]] = row["size"]
+    return {"percent": percent, "balance": balance,
+            **({"pivot": defaults[species][0]} if area == "head" else {}), "balls": sorted(members),
+            "baseSizes": sizes, "sizeOffsets": offsets}
+
+
+def head_specs(sections: dict[str, list[str]], species: str, sizes: list[int]) -> dict:
+    return _enlargement_specs(sections, species, sizes, "head")
+
+
+def feet_specs(sections: dict[str, list[str]], species: str, sizes: list[int]) -> dict:
+    return _enlargement_specs(sections, species, sizes, "feet")
+
+
+def move_specs(sections: dict[str, list[str]], count: int) -> list[dict[str, int | list[int]]]:
+    rows = sections.get("move", [])
+    if type(count) is not int or not 1 <= count <= 256 or len(rows) > 512:
+        raise AssetError("Move requires 1 to 256 base balls and at most 512 rules")
+    result = []
+    for line in rows:
+        row = numbers(line)
+        if len(row) not in (4, 5) or any(not math.isfinite(value) or not value.is_integer() for value in row):
+            raise AssetError("Invalid [Move] row: expected four or five integers")
+        target = int(row[0])
+        reference = int(row[4]) if len(row) == 5 else target
+        if not 0 <= target < count or not 0 <= reference < count:
+            raise AssetError("Move target and reference must be base skeleton balls")
+        offset = list(map(int, row[1:4]))
+        if any(not -32768 <= value <= 32767 for value in offset):
+            raise AssetError("Move preview supports signed 16-bit local offsets")
+        result.append({"target": target, "reference": reference, "offset": offset})
+    return result
+
+
+def project_ball_specs(sections: dict[str, list[str]], count: int) -> list[dict[str, int]]:
+    rows = sections.get("project ball", [])
+    if type(count) is not int or not 1 <= count <= 512 or len(rows) > 512:
+        raise AssetError("Project Ball requires 1 to 512 balls and at most 512 rules")
+    result = []
+    for line in rows:
+        row = numbers(line)
+        if len(row) != 3 or any(not math.isfinite(value) or not value.is_integer() for value in row):
+            raise AssetError("Invalid [Project Ball] row: expected three integers")
+        anchor, target, percent = map(int, row)
+        if not 0 <= anchor < count or not 0 <= target < count:
+            raise AssetError("Project Ball endpoint is outside the breed geometry")
+        if not -(1 << 31) <= percent < (1 << 31):
+            raise AssetError("Project Ball percentage must fit a signed 32-bit integer")
+        result.append({"anchor": anchor, "target": target, "percent": percent})
+    return result
+
+
 def breed_geometry(
     sections: dict[str, list[str]], sizes: list[int],
     frames: list[list[list[int]]], colors: list[str],
@@ -244,7 +549,7 @@ def breed_geometry(
     for size, row in zip(sizes, rows):
         balls.append({
             "radius": max(0, (size + row[5]) / 2),
-            "color": color(row[0]), "outlineColor": color(row[1], True),
+            "color": color(row[0]), "colorIndex": int(row[0]), "outlineColor": color(row[1], True),
             "fuzz": row[3], "outline": row[4], "texture": row[7],
             "visible": True, "parent": None,
         })
@@ -258,7 +563,7 @@ def breed_geometry(
             raise AssetError("Negative addball diameter without a valid size reference")
         additions.append((parent, row[1:4]))
         balls.append({
-            "radius": max(0, diameter / 2), "sizeValue": row[10], "color": color(row[4]),
+            "radius": max(0, diameter / 2), "sizeValue": row[10], "color": color(row[4]), "colorIndex": int(row[4]),
             "outlineColor": color(row[5], True), "fuzz": row[7],
             "outline": row[9], "texture": row[13] if len(row) >= 14 else -1,
             "visible": row[12] == 0, "parent": parent, "offset": row[1:4],
@@ -300,8 +605,9 @@ def breed_geometry(
 
 
 class AssetStore:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, command_file: Path | None = None):
         self.root = root.resolve()
+        self.command_file = command_file if command_file is not None else self.root / "Petz 5.exe"
         self.resource_root = self.root / "Resource"
         self.breeds: dict[str, tuple[str, Path]] = {}
         self.scenes: dict[str, Path] = {}
@@ -332,15 +638,50 @@ class AssetStore:
             },
         }
 
-    def model(self, breed_id: str, animation: int = 0, *, frame_ids: list[int] | None = None) -> dict:
-        species, path = self.breeds[breed_id]
+    def breed_definition(self, breed_id: str) -> tuple[Resource, dict[str, list[str]]]:
+        _, path = self.breeds[breed_id]
         breed = self.pe(path)
         candidates = [r for r in breed.resources if r.kind == "LNZ"]
         definitions = [(r, lnz_sections(breed.get(r.kind, r.name))) for r in candidates]
         main = [(r, sections) for r, sections in definitions if "ballz info" in sections]
         if not main:
             raise AssetError(f"{path.name} has no supported adult Ballz Info definition")
-        resource, sections = main[0]
+        return main[0]
+
+    def breed_palette(self, breed_id: str) -> list[str]:
+        _, path = self.breeds[breed_id]
+        breed = self.pe(path)
+        for portrait in (r for r in breed.resources if r.kind == "BMP"):
+            image = bitmap(breed.get("BMP", portrait.name))
+            if unpack(image, "<H", 28)[0] == 8:
+                return palette(image)
+        raise AssetError(f"No supported breed palette in {path.name}")
+
+    def age_scales(self, breed_id: str) -> dict:
+        species, path = self.breeds[breed_id]
+        adult, sections = self.breed_definition(breed_id)
+        names = sections.get("little one", [])
+        if len(names) != 1:
+            raise AssetError("Age scales require one LNZ resource in [Little one]")
+        juvenile_path = PureWindowsPath(names[0])
+        if (juvenile_path.drive or ".." in juvenile_path.parts or
+                not re.fullmatch(r"[A-Za-z0-9_-]+\.lnz", juvenile_path.name, re.IGNORECASE)):
+            raise AssetError("Age scales require a local LNZ resource name or virtual path")
+        juvenile_name = juvenile_path.stem.upper()
+        juvenile = lnz_sections(self.pe(path).get("LNZ", juvenile_name))
+        parents = juvenile.get("default linez file", [])
+        if (len(parents) != 1 or PureWindowsPath(parents[0]).suffix.lower() != ".lnz" or
+                PureWindowsPath(parents[0]).stem.upper() != adult.name.upper()):
+            raise AssetError("Age scales require the juvenile definition to inherit the selected adult")
+        adult_scales = default_scale_specs(sections)
+        juvenile_scales = default_scale_specs(juvenile) if juvenile.get("default scales") else dict(adult_scales)
+        return {"breed": path.stem, "species": species, "scope": "scales-only",
+                "adult": adult_scales, "juvenile": juvenile_scales,
+                "source": {"container": path.name, "adult": adult.name, "juvenile": juvenile_name}}
+
+    def model(self, breed_id: str, animation: int = 0, *, frame_ids: list[int] | None = None) -> dict:
+        species, path = self.breeds[breed_id]
+        resource, sections = self.breed_definition(breed_id)
         rez_name = "Catz 5 Rez.dll" if species == "cat" else "Dogz 5 Rez.dll"
         base = self.pe(self.resource_root / rez_name)
         sizes, animations = animation_directory(base.get("BHD", species.upper()))
@@ -371,18 +712,13 @@ class AssetStore:
                     )
                 first = ends[animation_id - 1] if animation_id else 0
                 frames.append(decoded[animation_id][frame_id - first])
-        portraits = [r for r in breed.resources if r.kind == "BMP"]
-        colors = None
-        for portrait in portraits:
-            image = bitmap(breed.get("BMP", portrait.name))
-            if unpack(image, "<H", 28)[0] == 8:
-                colors = palette(image)
-                break
-        if colors is None:
-            raise AssetError(f"No supported breed palette in {path.name}")
+        colors = self.breed_palette(breed_id)
         geometry = breed_geometry(sections, sizes, frames, colors)
+        master = lnz_sections(base.get("LNZ", f"{species.upper()}MASTER"))
         return {
             **geometry, "geometryVersion": 2, "breed": path.stem, "species": species,
+            "defaultGlueBall": default_glue_ball(master, sections, len(sizes)),
+            "frameHeadings": [frame_alignment(frame, species) for frame in frames],
             "animation": animation if frame_ids is None else None, "animationCount": len(animations),
             "frameIds": frame_ids,
             "source": {"breed": path.name, "lnz": resource.name, "skeleton": rez_name},
@@ -407,3 +743,88 @@ class AssetStore:
         if resource is None:
             resource = max(backgrounds, key=lambda r: r.size)
         return bitmap(pe.get(resource.kind, resource.name))
+
+    def texture_model(self, breed_id: str, animation: int) -> dict:
+        model = self.model(breed_id, animation)
+        _, sections = self.breed_definition(breed_id)
+        count = model["baseBallCount"]
+        species = model["species"].upper()
+        pe = self.pe(self.resource_root / model["source"]["skeleton"])
+        sizes, animations = animation_directory(pe.get("BHD", species))
+        data = pe.get("BDT", f"{species}{animation}")
+        rotations = [[list(unpack(data, "<3b", offset + 14 + ball * 10 + 6))
+                      for ball in range(count)] for offset in animations[animation]]
+        head = head_specs(sections, model["species"], sizes)
+        overrides = size_override_specs(sections, len(model["balls"]))
+        balls = model["balls"]
+        if overrides:
+            balls = [dict(ball) for ball in balls]
+            for row in overrides:
+                ball = row["ball"]
+                if ball < count:
+                    diameter = (sizes[ball] + row["size"] + (1 << 31)) % (1 << 32) - (1 << 31)
+                    balls[ball]["radius"] = max(0, diameter / 2)
+                else:
+                    balls[ball]["sizeValue"] = row["size"]
+            for ball in balls[count:]:
+                reference = ball["sizeReference"]
+                ball["radius"] = max(0, ball["sizeValue"] / 2 +
+                                     (balls[reference]["radius"] if reference is not None else 0))
+        return {**model, "balls": balls[:count],
+                "lines": [line for line in model["lines"] if line["start"] < count and line["end"] < count],
+                "frames": [frame[:count] for frame in model["frames"]], "frameRotations": rotations,
+                "rawFrames": animation_frames(data, animations[animation], count),
+                "extensions": extension_specs(sections),
+                "legs": leg_extension_specs(sections),
+                "head": head,
+                "ears": ear_extension_specs(sections),
+                "feet": feet_specs(sections, model["species"], sizes),
+                "scales": default_scale_specs(sections),
+                "sizing": {
+                    "baseSizes": sizes, "sizeOffsets": head["sizeOffsets"],
+                    "drawSmallBalls": draw_small_balls(sections),
+                    "overrides": overrides,
+                    "thinFat": thin_fat_specs(sections, len(model["balls"])),
+                    "changes": animation_size_changes(data, animations[animation], count),
+                },
+                "moves": move_specs(sections, count),
+                "projections": project_ball_specs(sections, len(model["balls"])),
+                "attachments": {
+                    "balls": balls[count:],
+                    "lines": [line for line in model["lines"] if line["start"] >= count or line["end"] >= count],
+                },
+                "limitations": [
+                    "Experimental base skeleton only; all added balls and their connecting lines are excluded.",
+                    "Breed colors, radii and unconditional moves use the prototype geometry decoder.",
+                    *([f"Ball Size Override: {len(overrides)} rows replace base breed offsets or added own sizes; "
+                       "BHD sizes are unchanged. Native frame sizing is required for exact radius arithmetic."] if overrides else []),
+                    "Texture orientation uses raw species frames with neutral actor/head transforms.",
+                    "Circle coverage, depth sorting, line fills and preview sizing are approximate; fuzz and paintballs are absent.",
+                ]}
+
+    def orientation(self, breed_id: str, animation: int, ball: int) -> dict:
+        species, path = self.breeds[breed_id]
+        name = "Catz 5 Rez.dll" if species == "cat" else "Dogz 5 Rez.dll"
+        pe = self.pe(self.resource_root / name)
+        sizes, animations = animation_directory(pe.get("BHD", species.upper()))
+        if type(animation) is not int or not 0 <= animation < len(animations):
+            raise AssetError("Animation is outside the base species BHD")
+        if type(ball) is not int or not 0 <= ball < len(sizes):
+            raise AssetError("Raw orientation requires a base skeleton ball")
+        offsets = animations[animation]
+        data = pe.get("BDT", f"{species.upper()}{animation}")
+        # Reuse the frame decoder's header, point-bound and version validation.
+        animation_frames(data, offsets, len(sizes))
+        rotations, trailing = [], []
+        for offset in offsets:
+            a, b, c, unknown = unpack(data, "<3bB", offset + 14 + ball * 10 + 6)
+            rotations.append([a, b, c])
+            trailing.append(unknown)
+        return {"breed": path.stem, "ball": ball, "animation": animation,
+                "animationCount": len(animations), "rotations": rotations, "trailingBytes": trailing,
+                "source": {"container": name, "resource": f"{species.upper()}{animation}",
+                           "pointStride": 10, "rotationOffset": 6},
+                "limitations": [
+                    "Raw base-species rotations only; species modifications, actor/head transforms and added balls are excluded.",
+                    "The fourth point byte is retained without assigning an unverified meaning.",
+                ]}

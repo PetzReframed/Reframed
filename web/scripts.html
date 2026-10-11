@@ -17,7 +17,7 @@
     <section class="intro">
       <div><p class="eyebrow">FROM ANIMATION TO ORIGINAL ACTIONS</p>
         <h1>Inside the behavior scripts.</h1>
-        <p>Original SCP resources. Command names and operand counts read from your executable.</p>
+        <p>Original SCP resources. Imported command names and operand counts from the original executable.</p>
       </div>
     </section>
     <div id="error" role="alert" hidden></div>
@@ -37,14 +37,17 @@
         <label for="initial-state">Initial state ID</label>
         <input id="initial-state" type="number" min="0" step="1" value="0" required disabled>
         <button id="run-trace" disabled>Run bounded control-flow trace</button>
+        <label class="transition-toggle" for="preview-audio"><input id="preview-audio" type="checkbox" disabled> Play original sounds (preview)</label>
+        <p class="small-note">Off by default. Enabling sound requires every requested clip to resolve and decode. Stop, scrubbing, or hiding this tab stops audio.</p>
         <button id="stop" disabled>Stop preview</button>
         <p id="preview-status" role="status" class="small-note">Select an action to inspect.</p>
         <label for="angle">Viewing angle</label><input id="angle" type="range" min="-180" max="180" value="-30">
         <p class="small-note">This lab does not read or write browser pet saves. It does not run the Windows game.</p>
+        <p><a href="/textures" target="_blank" rel="noopener">Inspect original coat textures</a></p>
       </aside>
       <section class="card script-content">
         <h2 id="action-title">Loading command metadata...</h2>
-        <p class="small-note">Decoded instructions, not complete pet AI. The runner supports loops, chance/else blocks, cue flags, action calls and global yaw drift.</p>
+        <p class="small-note">Decoded instructions, not complete pet AI. The runner supports loops, chance/else blocks, cue flags, action calls, global yaw drift, accelerated aiming, timed yaw alignment and explicit glue joins.</p>
         <div class="instruction-scroll"><table class="instruction-table">
           <thead><tr><th>Pool word</th><th>Command</th><th>Operands</th></tr></thead>
           <tbody id="instructions"></tbody>
@@ -62,13 +65,17 @@
         <input id="trace-frame" type="range" min="0" max="0" step="1" value="0" disabled>
         <p id="cue-status" class="small-note" role="status">No cue trace loaded.</p>
         <p id="motion-status" class="small-note" role="status">No script motion loaded.</p>
-        <p class="small-note">The preview camera centers the pet. One pass, 15 preview frames per second. This is not verified original timing or world movement.
+        <p id="glue-status" class="small-note" role="status">No glue trace loaded.</p>
+        <p id="sound-status" class="small-note" role="status">No sound trace loaded.</p>
+        <p class="small-note">The camera centers ordinary previews; glue traces keep their initial reference. One pass, 15 preview frames per second. This is not verified original timing or world movement.
           Frame-only preview accepts literal sequences in either direction. The optional trace runner adds
           bounded loops and calls, using a reproducible research RNG, not the game's random state.
           Enable state transitions to insert eligible connecting actions and track declared start/end states.
           Cue flags are recorded, not dispatched to sound or world-effect systems.
-          Global yaw drift starts at zero heading and rotates the decoded pose.
-          Other motion channels, aiming, alignment, remaining actor metadata and breed overrides are not implemented.
+          Sound-play commands are recorded separately, with optional original-audio playback. Pitch, pan, volume changes and sound queues are not yet supported.
+          Global yaw starts at zero heading with aiming disabled. A target does not turn the pet until aiming is enabled.
+          Explicit glue joins preserve a selected projected body point, using a fixed preview reference.
+          Predictive positional alignment, automatic paw planting, other motion channels, world-target selection, remaining actor metadata and breed overrides are not implemented.
           Unsupported instructions stop the trace explicitly; no partial trace is played.</p>
       </section>
     </div>

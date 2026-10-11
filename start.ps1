@@ -1,11 +1,15 @@
 param(
-    [string]$GamePath = 'D:\Others\Petz 5',
+    [string]$GamePath,
     [int]$Port = 8000
 )
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
-    python -m petz.server --game-dir $GamePath --port $Port
+    if ($GamePath) {
+        python -m petz.server --game-dir $GamePath --port $Port
+    } else {
+        python -m petz.server --port $Port
+    }
     if ($LASTEXITCODE -ne 0) { throw "Server exited with code $LASTEXITCODE" }
 } finally {
     Pop-Location

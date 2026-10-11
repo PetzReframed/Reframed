@@ -11,15 +11,24 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
+from petz.audio import AUDIO_ROOT, SoundLibrary
+from petz.import_assets import ASSET_ROOT, load_project_assets
 from petz.scp import ScriptLibrary
+from petz.textures import TEXTURE_ROOT, TextureLibrary
 
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/renderer.js": ("renderer.js", "text/javascript; charset=utf-8"),
           "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
+          "/audio.js": ("audio.js", "text/javascript; charset=utf-8"),
           "/scripts": ("scripts.html", "text/html; charset=utf-8"),
           "/scripts.js": ("scripts.js", "text/javascript; charset=utf-8"),
+          "/textures": ("textures.html", "text/html; charset=utf-8"),
+          "/textures.js": ("textures.js", "text/javascript; charset=utf-8"),
+          "/texture-placement.js": ("texture-placement.js", "text/javascript; charset=utf-8"),
+          "/texture-orientation.js": ("texture-orientation.js", "text/javascript; charset=utf-8"),
+          "/texture-body.js": ("texture-body.js", "text/javascript; charset=utf-8"),
           "/script-vm.js": ("script-vm.js", "text/javascript; charset=utf-8"),
           "/transitions.js": ("transitions.js", "text/javascript; charset=utf-8"),
           "/tests/scripts": (WEB_ROOT.parent / "tests" / "scripts.html", "text/html; charset=utf-8"),
@@ -51,8 +60,11 @@ def query_integer(query: dict[str, list[str]], key: str) -> int | None:
     return int(value)
 
 
-def handler_for(store: AssetStore) -> type[BaseHTTPRequestHandler]:
+def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
+                texture_root: Path = TEXTURE_ROOT) -> type[BaseHTTPRequestHandler]:
     scripts = ScriptLibrary(store)
+    sounds = SoundLibrary(store, audio_root)
+    textures = TextureLibrary(store, texture_root)
 
     class Handler(BaseHTTPRequestHandler):
         def send_data(self, status: int, body: bytes, content_type: str) -> None:
@@ -122,6 +134,64 @@ def handler_for(store: AssetStore) -> type[BaseHTTPRequestHandler]:
                     self.send_json(200, {"status": "ok", "mode": "native-browser-prototype"})
                 elif parsed.path == "/api/catalog":
                     self.send_json(200, store.catalog())
+                elif parsed.path.startswith("/api/age-scales/"):
+                    breed_id = parsed.path.removeprefix("/api/age-scales/")
+                    if breed_id not in store.breeds:
+                        self.send_json(404, {"error": "Unknown breed"})
+                        return
+                    if parsed.query:
+                        raise RequestError("Age scale metadata does not accept query parameters")
+                    self.send_json(200, store.age_scales(breed_id))
+                elif parsed.path.startswith("/api/texture-model/"):
+                    breed_id = parsed.path.removeprefix("/api/texture-model/")
+                    if breed_id not in store.breeds:
+                        self.send_json(404, {"error": "Unknown breed"})
+                        return
+                    animation = query_integer(parse_qs(parsed.query, keep_blank_values=True), "animation")
+                    if animation is None:
+                        raise RequestError("Texture body preview requires animation")
+                    self.send_json(200, store.texture_model(breed_id, animation))
+                elif parsed.path.startswith("/api/orientation/"):
+                    breed_id = parsed.path.removeprefix("/api/orientation/")
+                    if breed_id not in store.breeds:
+                        self.send_json(404, {"error": "Unknown breed"})
+                        return
+                    query = parse_qs(parsed.query, keep_blank_values=True)
+                    animation = query_integer(query, "animation")
+                    ball = query_integer(query, "ball")
+                    if animation is None or ball is None:
+                        raise RequestError("Raw orientation requires animation and ball")
+                    self.send_json(200, store.orientation(breed_id, animation, ball))
+                elif parsed.path.startswith(("/api/textures/", "/api/texture/")):
+                    prefix = "/api/textures/" if parsed.path.startswith("/api/textures/") else "/api/texture/"
+                    breed_id = parsed.path.removeprefix(prefix)
+                    if breed_id not in store.breeds:
+                        self.send_json(404, {"error": "Unknown breed"})
+                        return
+                    if prefix == "/api/textures/":
+                        self.send_json(200, textures.describe(breed_id))
+                    else:
+                        query = parse_qs(parsed.query, keep_blank_values=True)
+                        index = query_integer(query, "index")
+                        color = query_integer(query, "color")
+                        if index is None:
+                            raise RequestError("Texture request requires index")
+                        _, png = textures.clip(breed_id, index, color)
+                        self.send_data(200, png, "image/png")
+                elif parsed.path.startswith(("/api/sounds/", "/api/audio/")):
+                    prefix = "/api/sounds/" if parsed.path.startswith("/api/sounds/") else "/api/audio/"
+                    breed_id = parsed.path.removeprefix(prefix)
+                    if breed_id not in store.breeds:
+                        self.send_json(404, {"error": "Unknown breed"})
+                        return
+                    index = query_integer(parse_qs(parsed.query, keep_blank_values=True), "id")
+                    if index is None:
+                        raise RequestError("Sound request requires id")
+                    metadata, pcm = sounds.clip(breed_id, index)
+                    if prefix == "/api/sounds/":
+                        self.send_json(200, metadata)
+                    else:
+                        self.send_data(200, pcm, "audio/wav")
                 elif parsed.path.startswith(("/api/scripts/", "/api/motion/")):
                     prefix = "/api/scripts/" if parsed.path.startswith("/api/scripts/") else "/api/motion/"
                     breed_id = parsed.path.removeprefix(prefix)
@@ -180,16 +250,21 @@ def handler_for(store: AssetStore) -> type[BaseHTTPRequestHandler]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--game-dir", type=Path, required=True, help="Installed Petz 5 directory")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--game-dir", type=Path, help="Explicit research mode: read an original installation")
+    source.add_argument("--assets-dir", type=Path, default=ASSET_ROOT, help="Self-contained project assets (default)")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     try:
-        store = AssetStore(args.game_dir)
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(store))
+        store = AssetStore(args.game_dir) if args.game_dir else load_project_assets(args.assets_dir)
+        audio_root = AUDIO_ROOT if args.game_dir else args.assets_dir / "audio"
+        texture_root = TEXTURE_ROOT if args.game_dir else args.assets_dir / "textures"
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(store, audio_root, texture_root))
     except (OSError, AssetError) as exc:
         parser.exit(1, f"Cannot start Petz prototype: {exc}\n")
-    LOG.info("Open http://127.0.0.1:%s in Edge. Originals are read-only.", args.port)
+    LOG.info("Assets: %s (%s)", store.root, "original-install research mode" if args.game_dir else "project-local")
+    LOG.info("Open http://127.0.0.1:%s in Edge.", args.port)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -1,4 +1,4 @@
-"""Independent SCP V2.001 reader. Command metadata comes from the user's EXE."""
+"""Independent SCP V2.001 reader using imported original command metadata."""
 
 from __future__ import annotations
 
@@ -198,7 +198,7 @@ class ScriptLibrary:
 
     @lru_cache(maxsize=1)
     def specs(self) -> tuple[CommandSpec, ...]:
-        return command_table((self.assets.root / "Petz 5.exe").read_bytes())
+        return command_table(self.assets.command_file.read_bytes())
 
     def sources(self, breed_id: str) -> dict[str, tuple[Path, str]]:
         species, breed_path = self.assets.breeds[breed_id]
@@ -262,7 +262,9 @@ class ScriptLibrary:
                 "Species and breed resources are shown separately; action override/merge rules are not applied.",
                 "Action metadata stays available as raw fields; its third word controls transition eligibility.",
                 "Frame-only previews accept literal frames and inclusive sequence2 ranges in either direction.",
-                "Optional state-aware traces insert eligible transitions; alignment and other actor effects remain unsupported.",
+                "Optional state-aware traces insert eligible transitions; positional alignment and other actor effects remain unsupported.",
+                "Explicit glue traces preserve a projected base-ball point; automatic glue and depth correction remain unsupported.",
+                "Sound-play events can be previewed with converted original audio; sound queues, pitch/pan/volume controls and cue consumers remain unsupported.",
                 "Random choices use a research RNG, not original random state.",
             ],
         }

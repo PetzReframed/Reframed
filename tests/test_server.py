@@ -30,12 +30,32 @@ class TestStore:
     def scene(self, scene_id):
         return b"BM-test"
 
+    def orientation(self, breed_id, animation, ball):
+        if animation > 10 or ball >= 67:
+            raise AssetError("Raw orientation out of range")
+        return {"animation": animation, "ball": ball, "rotations": [[-128, 0, 127]]}
+
+    def texture_model(self, breed_id, animation):
+        if animation > 10:
+            raise AssetError("Animation out of range")
+        return {"animation": animation, "frameRotations": [[[-128, 0, 127]]]}
+
+    def age_scales(self, breed_id):
+        return {"scope": "scales-only", "adult": {"points": 110, "balls": 110},
+                "juvenile": {"points": 87, "balls": 96}}
+
 
 class ServerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with patch("petz.server.ScriptLibrary") as library:
+        with (patch("petz.server.ScriptLibrary") as library, patch("petz.server.SoundLibrary") as sound_library,
+              patch("petz.server.TextureLibrary") as texture_library):
             cls.scripts = library.return_value
+            cls.sounds = sound_library.return_value
+            cls.sounds.clip.return_value = ({"id": 3, "name": "TEST"}, b"RIFF-test")
+            cls.textures = texture_library.return_value
+            cls.textures.describe.return_value = {"textures": []}
+            cls.textures.clip.return_value = ({"index": 0}, b"\x89PNG-test")
             cls.scripts.describe.return_value = {"source": "species:CAT", "actionCount": 2}
             cls.scripts.preview.return_value = {"frameIds": [1, 2, 3]}
             cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(TestStore()))
@@ -61,9 +81,10 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(json.load(response)["status"], "ok")
 
     def test_static_and_headers(self):
-        for path in ("/", "/app.js", "/renderer.js", "/motion.js", "/style.css", "/scripts", "/scripts.js",
+        for path in ("/", "/app.js", "/renderer.js", "/motion.js", "/audio.js", "/style.css", "/scripts", "/scripts.js",
                      "/tests/renderer", "/tests/renderer.test.js", "/script-vm.js", "/transitions.js",
-                     "/tests/scripts", "/tests/script-vm.test.js"):
+                     "/tests/scripts", "/tests/script-vm.test.js", "/textures", "/textures.js", "/texture-placement.js",
+                     "/texture-orientation.js", "/texture-body.js"):
             with self.subTest(path=path), self.fetch(path) as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
@@ -73,6 +94,82 @@ class ServerTests(unittest.TestCase):
     def test_catalog(self):
         with self.fetch("/api/catalog") as response:
             self.assertEqual(json.load(response), {"breeds": [], "scenes": []})
+
+    def test_texture_body(self):
+        with self.fetch("/api/texture-model/cat-test?animation=1") as response:
+            self.assertEqual(json.load(response), {"animation": 1, "frameRotations": [[[-128, 0, 127]]]})
+        for query in ("", "?animation=-1", "?animation=0&animation=1", "?animation=1.5"):
+            with self.subTest(query=query), self.fetch("/api/texture-model/cat-test" + query) as response:
+                self.assertEqual(response.status, 400)
+        with self.fetch("/api/texture-model/nope?animation=1") as response:
+            self.assertEqual(response.status, 404)
+        with self.fetch("/api/texture-model/cat-test?animation=9999") as response:
+            self.assertEqual(response.status, 422)
+
+    def test_age_scale_metadata(self):
+        with self.fetch("/api/age-scales/cat-test") as response:
+            self.assertEqual(json.load(response), TestStore().age_scales("cat-test"))
+        with self.fetch("/api/age-scales/nope") as response:
+            self.assertEqual(response.status, 404)
+        with self.fetch("/api/age-scales/cat-test?age=12") as response:
+            self.assertEqual(response.status, 400)
+
+    def test_age_scale_failure_does_not_break_adult_preview(self):
+        with patch.object(TestStore, "age_scales", side_effect=AssetError("Missing juvenile definition")):
+            with self.fetch("/api/age-scales/cat-test") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response)["error"], "Missing juvenile definition")
+            with self.fetch("/api/texture-model/cat-test?animation=1") as response:
+                self.assertEqual(response.status, 200)
+
+    def test_raw_orientation(self):
+        with self.fetch("/api/orientation/cat-test?animation=1&ball=2") as response:
+            self.assertEqual(json.load(response), {"animation": 1, "ball": 2, "rotations": [[-128, 0, 127]]})
+        for query in ("", "?animation=0", "?animation=0&ball=-1", "?animation=1.5&ball=2", "?animation=0&ball=1&ball=2"):
+            with self.subTest(query=query), self.fetch("/api/orientation/cat-test" + query) as response:
+                self.assertEqual(response.status, 400)
+        with self.fetch("/api/orientation/nope?animation=1&ball=0") as response:
+            self.assertEqual(response.status, 404)
+        with self.fetch("/api/orientation/cat-test?animation=1&ball=67") as response:
+            self.assertEqual(response.status, 422)
+
+    def test_audio_metadata_and_wav(self):
+        with self.fetch("/api/sounds/cat-test?id=3") as response:
+            self.assertEqual(json.load(response), {"id": 3, "name": "TEST"})
+        with self.fetch("/api/audio/cat-test?id=3") as response:
+            self.assertEqual(response.headers["Content-Type"], "audio/wav")
+            self.assertEqual(response.read(), b"RIFF-test")
+        self.sounds.clip.assert_called_with("cat-test", 3)
+
+    def test_audio_query_and_resource_errors(self):
+        for query in ("", "?id=-1", "?id=1.5", "?id=1&id=2", "?id=../../secret"):
+            with self.subTest(query=query), self.fetch("/api/audio/cat-test" + query) as response:
+                self.assertEqual(response.status, 400)
+        with self.fetch("/api/audio/nope?id=1") as response:
+            self.assertEqual(response.status, 404)
+        with patch.object(self.sounds, "clip", side_effect=AssetError("Missing original sound")):
+            with self.fetch("/api/audio/cat-test?id=3") as response:
+                self.assertEqual(response.status, 422)
+                self.assertIn("Missing original sound", json.load(response)["error"])
+
+    def test_texture_metadata_and_png(self):
+        with self.fetch("/api/textures/cat-test") as response:
+            self.assertEqual(json.load(response), {"textures": []})
+        with self.fetch("/api/texture/cat-test?index=0&color=65") as response:
+            self.assertEqual(response.headers["Content-Type"], "image/png")
+            self.assertEqual(response.read(), b"\x89PNG-test")
+        self.textures.clip.assert_called_with("cat-test", 0, 65)
+
+    def test_texture_query_and_resource_errors(self):
+        for query in ("", "?index=-1", "?index=0&color=1.5", "?index=0&index=1", "?index=0&color="):
+            with self.subTest(query=query), self.fetch("/api/texture/cat-test" + query) as response:
+                self.assertEqual(response.status, 400)
+        with self.fetch("/api/textures/nope") as response:
+            self.assertEqual(response.status, 404)
+        with patch.object(self.textures, "clip", side_effect=AssetError("Missing original texture")):
+            with self.fetch("/api/texture/cat-test?index=0") as response:
+                self.assertEqual(response.status, 422)
+                self.assertIn("Missing original texture", json.load(response)["error"])
 
     def test_animation(self):
         with self.fetch("/api/breeds/cat-test?animation=3") as response:

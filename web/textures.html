@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Petz Online | Coat texture inspector</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/textures.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">p.</span> petz<span class="brand-light">online</span></a>
+    <span class="edition">COAT TEXTURES <span class="badge">READ-ONLY RESEARCH</span></span>
+    <a href="/">Back to the playroom</a>
+  </header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">ORIGINAL PIXELS, RECOVERED PALETTE RULES</p>
+        <h1>Inside the coat textures.</h1>
+        <p>Original indexed bitmaps beside color-remapped swatches. No browser pet saves are read or changed.</p>
+      </div>
+    </section>
+    <div id="error" role="alert" hidden></div>
+    <section class="card texture-controls">
+      <label for="breed">Breed</label>
+      <select id="breed" disabled></select>
+      <button id="reload" disabled>Reload textures</button>
+      <p id="status" role="status">Loading breed catalog...</p>
+      <p>Texture research previews, not finished pet rendering. Selected anatomical stages are optional;
+        actor adjustments, fuzz, outlines and paintballs remain absent. The playroom renderer is unchanged.</p>
+      <ul id="limitations" class="small-note"></ul>
+    </section>
+    <section class="card texture-placement">
+      <div>
+        <h2>Textured skeleton experiment</h2>
+        <p>The original base balls move together with their raw rotation-driven textures.
+          Optionally include added balls using recovered parent-relative rotation rules.
+          Project Ball applies original breed-specific position adjustments.
+          Native Move rotates breed offsets with each declared reference ball.
+          Head enlargement can adjust head spacing and base sizes before these stages.
+          Body/face extensions use the current pose to lengthen or shorten selected parts before head enlargement.
+          Static leg extension rebuilds limb segments and shifts the torso between body and face extension.
+          Ear extension and feet enlargement then adjust selected points and foot sizes before Move.
+          Native frame sizing can apply animation size changes and added size references at neutral, breed-default or age-dependent scales.
+          Head tracking, other anatomical adjustments and some markings are still missing.
+          This is not a finished pet.</p>
+        <label for="body-animation">Base-species animation index</label>
+        <input id="body-animation" type="number" min="0" max="4095" step="1" value="1" disabled>
+        <label class="transition-toggle" for="body-extensions">
+          <input id="body-extensions" type="checkbox" disabled> Apply body/face extensions (experimental)
+        </label>
+        <label class="transition-toggle" for="body-legs">
+          <input id="body-legs" type="checkbox" disabled> Apply static leg extension (experimental)
+        </label>
+        <label class="transition-toggle" for="body-head">
+          <input id="body-head" type="checkbox" disabled> Apply head enlargement (experimental)
+        </label>
+        <label class="transition-toggle" for="body-ears">
+          <input id="body-ears" type="checkbox" disabled> Apply ear extension (experimental)
+        </label>
+        <label class="transition-toggle" for="body-feet">
+          <input id="body-feet" type="checkbox" disabled> Apply feet enlargement (experimental)
+        </label>
+        <label class="transition-toggle" for="body-moves">
+          <input id="body-moves" type="checkbox" disabled> Rotate Move offsets (experimental)
+        </label>
+        <label class="transition-toggle" for="body-attachments">
+          <input id="body-attachments" type="checkbox" disabled> Include raw added-ball attachments (experimental)
+        </label>
+        <label class="transition-toggle" for="body-projections">
+          <input id="body-projections" type="checkbox" disabled> Apply Project Ball geometry (experimental)
+        </label>
+        <label class="transition-toggle" for="body-sizes">
+          <input id="body-sizes" type="checkbox" disabled> Apply native frame sizing (experimental)
+        </label>
+        <label for="body-scale">Native sizing scale profile</label>
+        <select id="body-scale" disabled>
+          <option value="neutral">Neutral: points and balls 256/256</option>
+          <option value="breed">Breed defaults from [Default Scales]</option>
+          <option value="growth">Age-dependent breed scales only</option>
+        </select>
+        <label for="body-age">Native age value: 0 through 100 (not calendar days)</label>
+        <input id="body-age" type="number" min="0" max="100" step="1" value="100" disabled>
+        <label for="body-fatness">Native fatness: 0 thin, 50 neutral, 100 fat</label>
+        <input id="body-fatness" type="number" min="0" max="100" step="1" value="50" disabled>
+        <button id="body-load" disabled>Load textured skeleton</button>
+        <p class="small-note">Changing geometry options clears the preview; reload to apply them.
+          Without attachments, only base-to-base Project Ball rules apply; excluded rows are counted.
+          Rotated Move replaces the older fixed offsets and runs before Project Ball and attachments.
+          Missing required textures fail explicitly. Bunny's missing COTTONGREY affects added balls;
+          leave attachments off to inspect its base skeleton.
+          Native sizing uses frame-specific integer radii and optional breed Thin/Fat offsets, with no eye-expression size offsets.
+          The profile and fatness control require native sizing. Fatness is a rendering parameter, not a pet's weight or age;
+          feeding and biorhythms are not simulated here. Breed factors are fixed-point units divided by 256, not percentages;
+          missing settings default to points 100 and balls 130.
+          The age profile applies only scale interpolation and early-age scale offsets; adult anatomy,
+          coats and Thin/Fat tables remain in use. This is not full kitten/puppy rendering or an aging simulation.</p>
+        <label for="body-frame">Scrub body frame (pauses playback)</label>
+        <input id="body-frame" type="range" min="0" max="0" step="1" value="0" disabled>
+        <button id="body-play" disabled>Play once</button>
+        <button id="body-stop" disabled>Pause</button>
+        <label class="transition-toggle" for="body-textures">
+          <input id="body-textures" type="checkbox" checked disabled> Show original textures
+        </label>
+        <p id="body-status" role="status">Choose a breed, then load its skeleton.</p>
+        <ul id="body-limitations" class="small-note"></ul>
+      </div>
+      <div>
+        <canvas id="body-canvas" width="640" height="480" aria-label="Experimental textured skeleton animation"></canvas>
+        <p class="small-note">Fixed neutral camera and 0.75 preview scale. Ball diameters are rounded for
+          texture sampling. Discrete original frames at 15 preview FPS, not verified original timing.
+          Lines remain flat colored; browser circle edges and depth ordering remain approximate.
+          Hidden tabs pause playback. This page does not access pet saves.</p>
+      </div>
+    </section>
+    <section class="card texture-placement">
+      <div>
+        <h2>Single-ball texture placement</h2>
+        <p>Choose a swatch below. This previews the recovered 256-pixel tiling and
+          accumulated-angle scrolling rules, without stretching or spinning the source image.</p>
+        <p id="placement-selection" role="status">No swatch selected.</p>
+        <label for="placement-diameter">Sampling diameter (pixels)</label>
+        <input id="placement-diameter" type="range" min="1" max="128" step="1" value="64" disabled>
+        <label for="placement-horizontal">Horizontal accumulated texture angle</label>
+        <input id="placement-horizontal" type="range" min="-512" max="512" step="1" value="0" disabled>
+        <label for="placement-vertical">Vertical accumulated texture angle</label>
+        <input id="placement-vertical" type="range" min="-512" max="512" step="1" value="0" disabled>
+        <button id="placement-reset" disabled>Reset placement</button>
+        <p id="placement-status" class="small-note" role="status">Load a breed to begin.</p>
+        <h3>Raw animation experiment</h3>
+        <p>Original base-ball rotation bytes, with actor/head adjustments held neutral.
+          Each trace starts from the native identity basis and zero texture angles.
+          This is not the fully modified pet pose or original draw scheduling.</p>
+        <label for="orientation-ball">Base ball using this swatch</label>
+        <select id="orientation-ball" disabled></select>
+        <label for="orientation-animation">Base-species animation index</label>
+        <input id="orientation-animation" type="number" min="0" max="4095" step="1" value="1" disabled>
+        <button id="orientation-load" disabled>Load raw rotation trace</button>
+        <label for="orientation-frame">Scrub original frame</label>
+        <input id="orientation-frame" type="range" min="0" max="0" step="1" value="0" disabled>
+        <p id="orientation-status" class="small-note" role="status">Select a swatch to begin.</p>
+      </div>
+      <div>
+        <canvas id="placement-canvas" width="512" height="256" aria-label="Sampled texture window beside a circular ball preview"></canvas>
+        <p class="small-note">Left: exact sampled pixels. Right: the same pixels through a browser circle mask.
+          Both are enlarged with nearest-neighbor sampling. The circle edge is not the original rasterizer.
+          Manual angles are not pet yaw. The optional raw trace excludes anatomical/actor adjustments,
+          fuzz, outlines and paintballs.
+          Reported rebased angles show the native state update; controls retain your requested values for comparison.</p>
+      </div>
+    </section>
+    <section id="textures" class="texture-gallery" aria-label="Original and remapped coat texture swatches"></section>
+  </main>
+</body>
+</html>

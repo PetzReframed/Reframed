@@ -1,0 +1,207 @@
+import builtins
+import io
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from petz.assets import AssetError, AssetStore, animation_directory, animation_frames
+from petz.audio import SoundLibrary
+from petz.import_assets import bundle_path, import_assets, load_project_assets
+from petz.scp import ScriptLibrary, command_table
+from test_scp import descriptors
+
+
+class ImportTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.base = Path(self.temporary.name).resolve()
+        self.game = self.base / "original"
+        self.root = self.base / "project" / "assets"
+        for key in ("Catz/Test.cat", "Area/Test.env"):
+            path = self.game / "Resource" / key
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"resource fixture")
+        (self.game / "Petz 5.exe").write_bytes(descriptors())
+        remap = patch("petz.import_assets.extract_remap", return_value=bytes(range(10)) * 20)
+        remap.start()
+        self.addCleanup(remap.stop)
+        textures = patch("petz.import_assets.export_textures", return_value=(0, []))
+        textures.start()
+        self.addCleanup(textures.stop)
+
+    def run_import(self):
+        with patch("petz.import_assets.export_audio", return_value=0) as audio:
+            result = import_assets(self.game, self.root)
+        self.assertEqual(audio.call_args.args[0].root, self.root / "source")
+        return result
+
+    def test_roundtrip_without_executable_or_original_folder(self):
+        original_specs = command_table((self.game / "Petz 5.exe").read_bytes())
+        result = self.run_import()
+        self.game.rename(self.base / "unavailable")
+        store = load_project_assets(self.root)
+        self.assertEqual(ScriptLibrary(store).specs(), original_specs)
+        self.assertEqual(len(store.breeds), 1)
+        self.assertEqual(len(store.scenes), 1)
+        self.assertEqual(len(result["files"]), 4)
+        self.assertFalse((store.root / "Petz 5.exe").exists())
+        commands = store.command_file.read_bytes()
+        self.assertNotIn(b"synthetic executable padding", commands)
+
+    def test_relocation(self):
+        self.run_import()
+        moved = self.base / "moved"
+        self.root.rename(moved)
+        store = load_project_assets(moved)
+        self.assertEqual(store.command_file.parent, moved / "source")
+        self.assertEqual(len(ScriptLibrary(store).specs()), 6)
+
+    def test_reimport_preserves_matching_files_and_repairs_corruption(self):
+        self.run_import()
+        path = self.root / "source" / "Resource" / "Catz" / "Test.cat"
+        stamp = path.stat().st_mtime_ns
+        self.run_import()
+        self.assertEqual(path.stat().st_mtime_ns, stamp)
+        path.write_bytes(b"corrupt")
+        with self.assertRaisesRegex(AssetError, "checksum"):
+            load_project_assets(self.root)
+        self.run_import()
+        self.assertEqual(path.read_bytes(), b"resource fixture")
+
+    def test_missing_payload_fails_without_fallback(self):
+        self.run_import()
+        (self.root / "source" / "Resource" / "Catz" / "Test.cat").unlink()
+        with self.assertRaisesRegex(AssetError, "Missing project asset"):
+            load_project_assets(self.root)
+
+    def test_extra_resource_fails_without_deletion(self):
+        self.run_import()
+        extra = self.root / "source" / "Resource" / "extra.bin"
+        extra.write_bytes(b"keep")
+        with self.assertRaisesRegex(AssetError, "inventory"):
+            load_project_assets(self.root)
+        with self.assertRaisesRegex(AssetError, "absent from this source"):
+            self.run_import()
+        self.assertEqual(extra.read_bytes(), b"keep")
+
+    def test_missing_manifest_explains_import(self):
+        with self.assertRaisesRegex(AssetError, "petz.import_assets"):
+            load_project_assets(self.root)
+
+    def test_invalid_manifest_and_version(self):
+        self.run_import()
+        manifest = self.root / "source" / "manifest.json"
+        for text in ("{", "[]", '{"version": 99, "files": {}}'):
+            manifest.write_text(text)
+            with self.subTest(text=text), self.assertRaises(AssetError):
+                load_project_assets(self.root)
+
+    def test_invalid_entry_and_path(self):
+        original = self.run_import()
+        manifest = self.root / "source" / "manifest.json"
+        for key, entry in (("Resource/../../escape", {"size": 0, "sha256": ""}),
+                           ("Resource/foo", {"size": True, "sha256": ""})):
+            saved = {**original, "files": {**original["files"], key: entry}}
+            manifest.write_text(json.dumps(saved))
+            with self.subTest(key=key), self.assertRaises(AssetError):
+                load_project_assets(self.root)
+        for key in ("../escape", "/absolute", "C:/outside", "a\\b", "a//b", ""):
+            with self.subTest(key=key), self.assertRaises(AssetError):
+                bundle_path(self.root, key)
+
+    def test_overlap_rejected(self):
+        for destination in (self.game, self.game / "assets", self.base):
+            with self.subTest(destination=destination), self.assertRaisesRegex(AssetError, "separate"):
+                import_assets(self.game, destination)
+
+    def test_import_marker_blocks_runtime_and_second_import(self):
+        self.run_import()
+        (self.root / ".importing").write_text("busy")
+        with self.assertRaisesRegex(AssetError, "in progress"):
+            load_project_assets(self.root)
+        with self.assertRaisesRegex(AssetError, "Another asset import"):
+            self.run_import()
+        self.assertTrue((self.root / ".importing").exists())
+
+    def test_failed_conversion_does_not_publish_manifest(self):
+        with patch("petz.import_assets.export_audio", side_effect=AssetError("conversion failed")):
+            with self.assertRaisesRegex(AssetError, "conversion failed"):
+                import_assets(self.game, self.root)
+        self.assertFalse((self.root / "source" / "manifest.json").exists())
+        self.assertFalse((self.root / ".importing").exists())
+        self.run_import()
+        load_project_assets(self.root)
+
+
+@unittest.skipUnless(os.environ.get("PETZ_ASSETS_DIR"), "Set PETZ_ASSETS_DIR for project-only integration")
+class ProjectAssetTests(unittest.TestCase):
+    def test_all_runtime_assets_with_external_file_access_denied(self):
+        root = Path(os.environ["PETZ_ASSETS_DIR"]).resolve()
+        AssetStore.pe.cache_clear()
+        open_file, io_open, scan = builtins.open, io.open, os.scandir
+
+        def allowed(path):
+            if not Path(path).resolve().is_relative_to(root):
+                raise AssertionError(f"Runtime attempted external filesystem access: {path}")
+
+        def guarded_open(path, *args, **kwargs):
+            allowed(path)
+            return open_file(path, *args, **kwargs)
+
+        def guarded_io(path, *args, **kwargs):
+            allowed(path)
+            return io_open(path, *args, **kwargs)
+
+        def guarded_scan(path):
+            allowed(path)
+            return scan(path)
+
+        with patch("builtins.open", guarded_open), patch("io.open", guarded_io), patch("os.scandir", guarded_scan):
+            store = load_project_assets(root)
+            self.assertEqual(len(store.breeds), 32)
+            self.assertEqual(len(store.scenes), 16)
+            scripts = ScriptLibrary(store)
+            self.assertEqual(len(scripts.specs()), 100)
+            sources = set()
+            for key in store.breeds:
+                model = store.model(key)
+                self.assertGreater(len(store.orientation(key, 1, 0)["rotations"]), 0)
+                self.assertEqual(len(store.texture_model(key, 1)["balls"]), 67)
+                self.assertEqual(model["baseBallCount"], 67)
+                store.model(key, model["animationCount"] - 1)
+                sources.update(scripts.sources(key).values())
+            action_count = script_count = 0
+            for path, name in sources:
+                scp = scripts.read(path, name)
+                action_count += len(scp.actions)
+                script_count += len(scp.scripts)
+            self.assertEqual((len(sources), action_count, script_count), (34, 6118, 16021))
+            for key in store.scenes:
+                self.assertEqual(store.scene(key)[:2], b"BM")
+            total_animations = total_frames = 0
+            for species, filename in (("CAT", "Catz 5 Rez.dll"), ("DOG", "Dogz 5 Rez.dll")):
+                pe = store.pe(store.resource_root / filename)
+                sizes, animations = animation_directory(pe.get("BHD", species))
+                total_animations += len(animations)
+                for index, offsets in enumerate(animations):
+                    total_frames += len(animation_frames(pe.get("BDT", f"{species}{index}"), offsets, len(sizes)))
+            self.assertEqual((total_animations, total_frames), (938, 29497))
+            bulldog = next(key for key, (_, path) in store.breeds.items() if path.stem == "Bulldog")
+            sounds = SoundLibrary(store, root / "audio")
+            metadata, pcm = sounds.clip(bulldog, 386)
+            self.assertEqual((metadata["name"], metadata["sampleCount"]), ("BD_SNIFF01", 5538))
+            self.assertEqual(pcm[:4], b"RIFF")
+            with self.assertRaisesRegex(AssetError, "no matching"):
+                sounds.clip(bulldog, 429)
+            from petz.textures import TextureLibrary
+            textures = TextureLibrary(store, root / "textures")
+            for key in store.breeds:
+                self.assertGreater(len(textures.describe(key)["textures"]), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
