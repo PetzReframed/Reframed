@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Petz Online | Behavior-script lab</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/scripts.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">p.</span> petz<span class="brand-light">online</span></a>
+    <span class="edition">BEHAVIOR-SCRIPT LAB <span class="badge">READ-ONLY RESEARCH</span></span>
+    <a href="/">Back to the playroom</a>
+  </header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">FROM ANIMATION TO ORIGINAL ACTIONS</p>
+        <h1>Inside the behavior scripts.</h1>
+        <p>Original SCP resources. Command names and operand counts read from your executable.</p>
+      </div>
+    </section>
+    <div id="error" role="alert" hidden></div>
+    <div class="script-layout">
+      <aside class="card">
+        <label for="breed">Breed</label><select id="breed" disabled></select>
+        <label for="source">Script resource</label><select id="source" disabled></select>
+        <p id="summary" class="small-note"></p>
+        <label for="action-filter">Filter action IDs or states</label><input id="action-filter" placeholder="e.g. 79" type="search" disabled>
+        <label for="action">Action / state transition</label><select id="action" disabled></select>
+        <label for="script">Script variant</label><select id="script" disabled></select>
+        <p id="location" class="small-note"></p>
+        <button id="preview" class="primary" disabled>Preview frame-only motion</button>
+        <label for="seed">Research random seed</label>
+        <input id="seed" type="number" min="0" max="4294967295" step="1" value="1" required disabled>
+        <label class="transition-toggle" for="transitions"><input id="transitions" type="checkbox" disabled> Insert state transitions (experimental)</label>
+        <label for="initial-state">Initial state ID</label>
+        <input id="initial-state" type="number" min="0" step="1" value="0" required disabled>
+        <button id="run-trace" disabled>Run bounded control-flow trace</button>
+        <button id="stop" disabled>Stop preview</button>
+        <p id="preview-status" role="status" class="small-note">Select an action to inspect.</p>
+        <label for="angle">Viewing angle</label><input id="angle" type="range" min="-180" max="180" value="-30">
+        <p class="small-note">This lab does not read or write browser pet saves. It does not run the Windows game.</p>
+      </aside>
+      <section class="card script-content">
+        <h2 id="action-title">Loading command metadata...</h2>
+        <p class="small-note">Decoded instructions, not complete pet AI. The runner supports loops, chance/else blocks, cue flags, action calls and global yaw drift.</p>
+        <div class="instruction-scroll"><table class="instruction-table">
+          <thead><tr><th>Pool word</th><th>Command</th><th>Operands</th></tr></thead>
+          <tbody id="instructions"></tbody>
+        </table></div>
+        <ul id="limitations" class="small-note"></ul>
+        <details><summary>Command table notes</summary><p id="descriptor-notes" class="small-note"></p></details>
+        <h3>Control-flow execution log</h3>
+        <pre id="execution-trace" class="execution-trace small-note" role="status">No control-flow trace run.</pre>
+      </section>
+      <section class="card script-viewer">
+        <h2>Motion trace preview</h2>
+        <canvas id="motion" width="640" height="480" aria-label="Read-only motion trace preview"></canvas>
+        <p id="frame-status" class="small-note">No preview loaded.</p>
+        <label for="trace-frame">Inspect trace frame (pauses playback)</label>
+        <input id="trace-frame" type="range" min="0" max="0" step="1" value="0" disabled>
+        <p id="cue-status" class="small-note" role="status">No cue trace loaded.</p>
+        <p id="motion-status" class="small-note" role="status">No script motion loaded.</p>
+        <p class="small-note">The preview camera centers the pet. One pass, 15 preview frames per second. This is not verified original timing or world movement.
+          Frame-only preview accepts literal sequences in either direction. The optional trace runner adds
+          bounded loops and calls, using a reproducible research RNG, not the game's random state.
+          Enable state transitions to insert eligible connecting actions and track declared start/end states.
+          Cue flags are recorded, not dispatched to sound or world-effect systems.
+          Global yaw drift starts at zero heading and rotates the decoded pose.
+          Other motion channels, aiming, alignment, remaining actor metadata and breed overrides are not implemented.
+          Unsupported instructions stop the trace explicitly; no partial trace is played.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Petz Online | The playroom</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Petz Online home"><span class="brand-mark">p.</span> petz<span class="brand-light">online</span></a>
+    <span class="edition">THE BROWSER PLAYROOM <span class="badge">EARLY PROTOTYPE</span></span>
+    <span id="connection" class="connection">Connecting to local assets...</span>
+  </header>
+  <main>
+    <section class="intro">
+      <div><p class="eyebrow">A LITTLE NOSTALGIA. A NEW HOME.</p><h1>Welcome to the playroom.</h1>
+      <p>Your original Petz assets, brought to life in your browser.</p></div>
+      <div class="save-status"><span class="status-dot"></span><span id="save-status">Loading your playroom</span></div>
+    </section>
+    <div id="error" role="alert" hidden></div>
+    <div class="workspace">
+      <section class="playroom" aria-label="Interactive playroom">
+        <div class="room-toolbar"><div><span class="tiny-label">YOU ARE IN</span><strong id="room-name">The playroom</strong></div>
+          <label class="room-picker">Go to <select id="scene" disabled aria-label="Scene"></select></label>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="world" width="1024" height="768" tabindex="0" aria-label="Pet play area. Click the floor to walk, click your pet to pet it, or right-drag to carry. Arrow keys move your pet; P pets, F feeds, B throws a ball."></canvas>
+          <div id="loading" class="loading"><span class="loader"></span><strong>Opening the toy box...</strong><span>Reading your local game files</span></div>
+          <div class="scene-tag">ORIGINAL SCENE / NATIVE CANVAS RENDERER</div>
+        </div>
+        <div class="interaction-bar">
+          <button id="pet" disabled><span class="tool-icon">♡</span> Pet</button>
+          <button id="feed" disabled><span class="tool-icon">◡</span> Feed</button>
+          <button id="play" disabled><span class="tool-icon">●</span> Throw ball</button>
+          <button id="call" disabled><span class="tool-icon">⌂</span> Come here</button>
+          <span class="hint">Click to walk · Right-drag to carry</span>
+        </div>
+        <p id="message" class="message" role="status" aria-live="polite">Getting everything ready for your pet.</p>
+      </section>
+      <aside>
+        <section class="card pet-card">
+          <p class="eyebrow">YOUR LITTLE COMPANION</p>
+          <div class="pet-heading"><div><h2 id="pet-name">Hello, friend.</h2><p id="breed-name">A new adventure awaits</p></div><span class="pet-emblem">p.</span></div>
+          <div class="need"><label for="fullness">Fullness</label><span id="fullness-text"></span><meter id="fullness" min="0" max="100" value="80"></meter></div>
+          <div class="need"><label for="happiness">Happiness</label><span id="happiness-text"></span><meter id="happiness" min="0" max="100" value="80"></meter></div>
+          <div class="need"><label for="energy">Energy</label><span id="energy-text"></span><meter id="energy" min="0" max="100" value="90"></meter></div>
+          <p class="small-note">New prototype needs, not the original game AI. Time pauses when this tab is hidden.</p>
+        </section>
+        <section class="card">
+          <p class="eyebrow">MAKE YOURSELF AT HOME</p><h2>Meet a new pet</h2>
+          <form id="adopt-form">
+            <label for="breed">Breed</label><select id="breed" required disabled></select>
+            <label for="name">Give them a name</label><input id="name" maxlength="24" value="Mochi" required autocomplete="off">
+            <button class="primary" id="adopt" disabled>Bring home</button>
+          </form>
+          <p class="small-note">One pet per browser save. Bringing home a new pet replaces this prototype slot. Original saves are never touched.</p>
+        </section>
+        <details class="card lab">
+          <summary>Inside the prototype <span>+</span></summary>
+          <p>Original PE resources, LNZ breed colors, BHD skeleton sizes, and BDT animation frames. The rendering is approximate.</p>
+          <label for="angle">Viewing angle</label><input id="angle" type="range" min="-180" max="180" value="-30">
+          <label for="animation">Original animation index</label>
+          <div class="animation-picker"><input id="animation" type="number" min="0" value="0"><button id="preview-animation" disabled>Load</button></div>
+          <p id="source" class="small-note"></p>
+          <ul id="fidelity" class="small-note"></ul>
+          <p class="small-note">Preservation target: the complete native engine. Current needs and interaction logic remain placeholders, not reconstructed original behavior.</p>
+          <p><a href="/scripts" target="_blank" rel="noopener">Open the behavior-script lab</a></p>
+        </details>
+      </aside>
+    </div>
+    <footer><span>A familiar world, one small step at a time.</span><span>LOCAL ASSETS ONLY · NO GAME FILES BUNDLED</span></footer>
+  </main>
+</body>
+</html>
