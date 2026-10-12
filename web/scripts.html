@@ -45,6 +45,52 @@
         <p class="small-note">This lab does not read or write browser pet saves. It does not run the Windows game.</p>
         <p><a href="/textures" target="_blank" rel="noopener">Inspect original coat textures</a></p>
         <details>
+          <summary>Native behavior-trait value probe</summary>
+          <p class="small-note">Explicit research values, not an imported pet's personality. All 22 labels match the native name-table order.
+            The same DataValue operations are used for each label; selecting a name does not invent trait-specific behavior.</p>
+          <form id="trait-value-form" novalidate>
+            <fieldset>
+              <legend>Native trait-value inputs</legend>
+              <label for="trait-name">Trait name-table index</label>
+              <select id="trait-name"></select>
+              <label for="trait-operation">Native operation</label>
+              <select id="trait-operation">
+                <option value="update">One modifier update (existing probe)</option>
+                <option value="read">Trait read: source assignment, then local update</option>
+                <option value="range">Trait read and native range mapping</option>
+              </select>
+              <label class="transition-toggle" for="trait-missing"><input id="trait-missing" type="checkbox" disabled> Explicitly absent GoalDescriptor (read/map only; native base 50)</label>
+              <label for="trait-base">Base value (signed integer)</label>
+              <input id="trait-base" type="number" min="-2147483648" max="2147483647" step="1" value="50" required>
+              <label for="trait-modifier">Temporary modifier (signed integer)</label>
+              <input id="trait-modifier" type="number" min="-2147483648" max="2147483647" step="1" value="12" required>
+              <label for="trait-period">Decay period field (native default 60)</label>
+              <input id="trait-period" type="number" min="1" max="71582788" step="1" value="60" required>
+              <label for="trait-stamp">Stored native tick stamp</label>
+              <input id="trait-stamp" type="number" min="0" max="4294967295" step="1" value="0" required>
+              <label for="trait-milliseconds">First explicit timeGetTime sample (milliseconds)</label>
+              <input id="trait-milliseconds" type="number" min="0" max="4294967295" step="1" value="61200" required>
+              <label for="trait-milliseconds-next">Second explicit sample (trait read only; may be unused)</label>
+              <input id="trait-milliseconds-next" type="number" min="0" max="4294967295" step="1" value="61200" required disabled>
+              <label for="trait-range-first">First range endpoint (map only; signed integer)</label>
+              <input id="trait-range-first" type="number" min="-2147483648" max="2147483647" step="1" value="0" required disabled>
+              <label for="trait-range-last">Last range endpoint (map only; may be smaller)</label>
+              <input id="trait-range-last" type="number" min="-2147483648" max="2147483647" step="1" value="100" required disabled>
+              <label class="transition-toggle" for="trait-bypass"><input id="trait-bypass" type="checkbox"> Bypass update (native flag +0x12 nonzero)</label>
+              <button type="submit">Inspect trait-value operation</button>
+            </fieldset>
+          </form>
+          <p id="trait-result" class="small-note" role="status">No trait-value probe run.</p>
+          <p class="small-note">The native clock divides milliseconds by 17. The period field is multiplied by 60 ticks;
+            an update moves the stamp to current tick plus that duration, even when zero points decay.
+            A trait read updates the source before assignment, keeps the fresh local stamp at zero, then updates the local.
+            It can consume zero, one or two clock samples; local decay does not feed back into the source.
+            Mapping preserves native floating-point truncation and integer wrapping, with no 0..100 clamp.
+            Reversing endpoints reverses the mapping, not the trait read.
+            No wall clock, random values, gameplay actions or saved traits are read or changed.
+            This covers explicit trait reads and range mapping, not trait acquisition, inheritance, per-trait effects or live decision scheduling.</p>
+        </details>
+        <details>
           <summary>Native idle-goal probe</summary>
           <p class="small-note">Explicit research inputs, not saved personality or live AI. Tests the default idle filter and initial plan for the selected breed's species. This does not select between goals or start playback.</p>
           <form id="idle-goal-form">

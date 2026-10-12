@@ -1013,6 +1013,52 @@ class InstalledAssetTests(unittest.TestCase):
     def setUpClass(cls):
         cls.store = AssetStore(Path(os.environ["PETZ_GAME_DIR"]))
 
+    def test_reference_anatomy_and_great_dane_attachments(self):
+        expected = {
+            "cat": ("Catz 5 Rez.dll", [[15, 14], [28, 27]],
+                    [24, 6, 36, -1, 55, 56, -1, 37, 3, 2]),
+            "dog": ("Dogz 5 Rez.dll", [[32, 8], [38, 14]],
+                    [52, 50, 54, 53, 63, 64, 51, 55, 49, 48]),
+        }
+        for species, (container, eyes, keys) in expected.items():
+            with self.subTest(species=species):
+                master = lnz_sections(self.store.pe(self.store.resource_root / container).get(
+                    "LNZ", f"{species.upper()}MASTER"))
+                self.assertEqual([numbers(row) for row in master["eyes"]], eyes)
+                self.assertEqual([numbers(row)[0] for row in master["key balls"]], keys)
+        for key, (species, path) in self.store.breeds.items():
+            with self.subTest(breed=path.stem):
+                model = self.store.texture_model(key, 1)
+                eyes = expected[species][1]
+                self.assertEqual(model["baseBallCount"], 67)
+                self.assertEqual(model["headRotation"]["pivot"], expected[species][2][2])
+                for side, index in (("right", 0), ("left", 1)):
+                    self.assertEqual(model["eyes"][side]["ball"], eyes[0][index])
+                    self.assertEqual(model["eyes"][side]["iris"], eyes[1][index])
+        key = next(key for key, (_, path) in self.store.breeds.items() if path.stem == "Great Dane")
+        model = self.store.texture_model(key, 1)
+        parents = {67 + index: ball["parent"] for index, ball in enumerate(model["attachments"]["balls"])}
+        chart = {77: 6, 78: 30, 79: 6, 80: 30, 81: 6, 82: 30,
+                 83: 57, 84: 58, 85: 59, 86: 60, 87: 61, 88: 63,
+                 89: 56, 90: 56, 91: 51, 92: 51, 93: 51, 94: 51}
+        self.assertEqual({index: parents[index] for index in chart}, chart)
+
+    def test_reference_palette_entries(self):
+        expected = {201: "#f4f6d8", 244: "#000000", 245: "#ffffff", 253: "#ff00ff"}
+        full_palettes = {"Bunny", "Desert Lynx", "Egyptian Mau", "Honey Bear", "Japanese Bobtail",
+                         "Scottish Fold", "German Shepherd", "Golden Retriever", "Jack Russell",
+                         "Papillon", "Pig", "Pug", "Sheepdog"}
+        for key, (_, path) in self.store.breeds.items():
+            with self.subTest(breed=path.stem):
+                colors = self.store.breed_palette(key)
+                self.assertEqual(len(colors), 256 if path.stem in full_palettes else 255)
+                self.assertEqual({index: colors[index] for index in expected}, expected)
+                if path.stem in ("Tabby", "Great Dane"):
+                    model = self.store.texture_model(key, 1)
+                    color = colors[201 if path.stem == "Tabby" else 245]
+                    self.assertEqual(model["eyes"]["left"]["color"], color)
+                    self.assertEqual(model["eyes"]["right"]["color"], color)
+
     def individual_fixture(self, species):
         key = next(key for key, (kind, _) in self.store.breeds.items() if kind == species)
         _, definition = self.store.breed_definition(key)

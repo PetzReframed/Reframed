@@ -43,6 +43,8 @@ with sync_playwright() as p:
     assert page.locator("#body-canvas").screenshot() == wide, "Restoring breed details did not restore ear geometry"
     print("PASS breed details enabled by default, explicit missing-ear warning and exact geometry restoration")
     expect(page.locator("#body-eye-x")).to_be_disabled()
+    expect(page.locator("#body-gaze-aim")).to_be_disabled()
+    expect(page.locator("#body-gaze-aim")).not_to_be_checked()
     page.locator("#body-eye-gaze").select_option("1")
     page.locator("#body-eye-x").fill("12")
     page.locator("#body-eye-y").fill("-4")
@@ -54,7 +56,29 @@ with sync_playwright() as p:
     page.locator("#body-frame").fill("4")
     page.locator("#body-frame").fill("0")
     assert page.locator("#body-canvas").screenshot() == directed, "Gaze changed after backward scrubbing"
+    page.locator("#body-eye-x").fill("35")
+    page.locator("#body-eye-y").fill("-23")
+    page.locator("#body-gaze-aim").check()
+    page.locator("#body-load").click()
+    expect(page.locator("#body-frame")).to_be_enabled(timeout=30000)
+    expect(page.locator("#body-status")).to_contain_text("Iris offset: 10, -10.")
+    expect(page.locator("#body-status")).to_contain_text("Iris aim target: 35, -23.")
+    aimed = page.locator("#body-canvas").screenshot()
+    page.locator("#body-frame").fill("1")
+    expect(page.locator("#body-status")).to_contain_text("Iris offset: 20, -23.")
+    page.locator("#body-frame").fill("2")
+    expect(page.locator("#body-status")).to_contain_text("Iris offset: 35, -23.")
+    page.locator("#body-frame").fill("0")
+    assert page.locator("#body-canvas").screenshot() == aimed, "Iris aim changed after backward scrubbing"
+    page.locator("#body-gaze-aim").uncheck()
+    expect(page.locator("#body-frame")).to_be_disabled()
+    page.locator("#body-eye-x").fill("12")
+    page.locator("#body-eye-y").fill("-4")
+    page.locator("#body-load").click()
+    expect(page.locator("#body-frame")).to_be_enabled(timeout=30000)
+    assert page.locator("#body-canvas").screenshot() == directed, "Disabling iris aim did not restore static gaze"
     page.locator("#body-eye-gaze").select_option("2")
+    expect(page.locator("#body-gaze-aim")).to_be_disabled()
     expect(page.locator("#body-eye-x")).to_be_disabled()
     expect(page.locator("#body-eye-y")).to_be_disabled()
     page.locator("#body-load").click()
@@ -73,7 +97,7 @@ with sync_playwright() as p:
     expect(page.locator("#body-frame")).to_be_enabled(timeout=30000)
     expect(page.locator("#error")).to_be_hidden()
     assert page.locator("#body-canvas").screenshot() == wide, "Animated gaze opt-out did not restore original pixels"
-    print("PASS iris offset/center modes, exact backward scrubbing, invalid-input recovery and animated-position restoration")
+    print("PASS iris offset/center modes, native iris aiming, exact scrubbing, validation and static/default restoration")
     page.locator("#body-eye-expression").select_option("closed")
     expect(page.locator("#body-frame")).to_be_disabled()
     page.locator("#body-load").click()
@@ -175,6 +199,7 @@ with sync_playwright() as p:
     expect(page.locator("#body-eye-expression")).to_be_disabled()
     expect(page.locator("#body-eye-aim")).to_be_disabled()
     expect(page.locator("#body-eye-gaze")).to_be_disabled()
+    expect(page.locator("#body-gaze-aim")).to_be_disabled()
     expect(page.locator("#body-blink")).to_be_disabled()
     page.locator("#body-load").click()
     expect(page.locator("#body-frame")).to_be_enabled(timeout=30000)
@@ -239,6 +264,21 @@ with sync_playwright() as p:
     expect(page.locator("#body-frame")).to_be_enabled(timeout=30000)
     expect(page.locator("#body-status")).to_contain_text("Iris offset: 9, -4.")
 
+    pending.clear()
+    context.route("**/api/texture-model/**", hold_body)
+    with page.expect_request("**/api/texture-model/**"):
+        page.locator("#body-load").click()
+    page.locator("#body-gaze-aim").check()
+    page.locator("#body-eye-x").fill("35")
+    for route in pending:
+        route.continue_()
+    context.unroute("**/api/texture-model/**", hold_body)
+    expect(page.locator("#body-frame")).to_be_disabled()
+    page.locator("#body-load").click()
+    expect(page.locator("#body-frame")).to_be_enabled(timeout=30000)
+    expect(page.locator("#body-status")).to_contain_text("Iris offset: 10, -4.")
+    expect(page.locator("#body-status")).to_contain_text("Iris aim target: 35, -4.")
+
     def malformed_eyes(route):
         response = route.fetch()
         model = response.json()
@@ -257,7 +297,7 @@ with sync_playwright() as p:
 
     count = page.evaluate("""async () => {
       const {prepareBodyModel, BaseTexturePreview, bodyTextureRequests} = await import('/texture-body.js');
-      const {eyelidExpressionTargets, nativeCircleRows, blinkTrace, eyelidAimTrace, rasterEye} = await import('/eyelids.js');
+      const {eyelidExpressionTargets, nativeCircleRows, blinkTrace, eyelidAimTrace, irisAimTrace, rasterEye} = await import('/eyelids.js');
       const {drawModel} = await import('/renderer.js');
       const get = async url => {
         const response = await fetch(url);
@@ -284,16 +324,19 @@ with sync_playwright() as p:
         // Keep pixel readbacks on one backend rather than triggering adaptive GPU/CPU switching.
         const canvas = new OffscreenCanvas(640,480), ctx = canvas.getContext('2d',{willReadFrequently:true});
         if (!ctx) throw Error('Canvas unavailable');
-        for (const mode of [1,2]) {
-          const gaze = {mode,x:9,y:-4};
+        const aimedGaze = irisAimTrace({x:0,y:0},{x:35,y:-23},model.frames.length);
+        for (const mode of [1,2,'aim']) {
+          const gaze = mode === 'aim' ? aimedGaze.map(frame => ({...frame})) : {mode,x:9,y:-4};
           const directed = new BaseTexturePreview(model,pixels,{eyelids:eyelidExpressionTargets(state,'wide'),gaze});
-          gaze.x = -20;
-          for (const frame of new Set([0,model.frames.length-1])) {
+          if (Array.isArray(gaze)) gaze.forEach(frame => { frame.x = -20; });
+          else gaze.x = -20;
+          for (const frame of new Set([0,Math.min(1,model.frames.length-1),model.frames.length-1])) {
             directed.draw(ctx,frame,false);
             for (const side of ['left','right']) {
               const {ball,iris,color,irisColor} = eyes[side];
               const expectedOffset = mode===2 ? [0,0] : [0,1].map(axis=>
-                model.frames[frame][iris][axis]-model.frames[frame][ball][axis]+(axis===0 ? 9 : -4));
+                model.frames[frame][iris][axis]-model.frames[frame][ball][axis]+
+                (mode === 'aim' ? aimedGaze[frame][axis===0 ? 'x' : 'y'] : axis===0 ? 9 : -4));
               if (JSON.stringify(directed.eyelids.offsets[frame][side])!==JSON.stringify(expectedOffset)) {
                 throw Error('Gaze used pre-head geometry or retained mutable option state');
               }
@@ -308,7 +351,10 @@ with sync_playwright() as p:
           }
         }
         for (const options of [{gaze:{mode:1,x:0,y:0}},{eyelids:state,gaze:{mode:1,x:NaN,y:0}},
-          {eyelids:state,gaze:{mode:3}}]) {
+          {eyelids:state,gaze:{mode:3}},{eyelids:state,gaze:[]},
+          {eyelids:state,gaze:new Array(model.frames.length)},
+          {eyelids:state,gaze:model.frames.map(()=>null)},
+          {eyelids:state,gaze:model.frames.map(()=>({mode:1,x:0,y:NaN}))}]) {
           let rejected = false;
           try { new BaseTexturePreview(model,pixels,options); } catch { rejected = true; }
           if (!rejected) throw Error('Unsupported gaze options were accepted');
@@ -395,7 +441,7 @@ with sync_playwright() as p:
       if (!tabbyEarsChecked) throw Error('Installed Tabby is required for the ear surface regression');
       return catalog.breeds.length;
     }""")
-    print(f"PASS all {count} breeds: gaze raster pixels, immutable offsets, lid coverage, eased blink/static parity; both Tabby ears retain all 16 surface connections")
+    print(f"PASS all {count} breeds: static/aimed gaze pixels, immutable timelines, lid coverage, eased blink/static parity; both Tabby ears retain all 16 surface connections")
     assert page.evaluate("() => localStorage.length") == 0, "Eye lab accessed browser saves"
     assert not audio_requests, f"Sound-free eye lab requested audio: {audio_requests}"
     page.set_viewport_size({"width": 390, "height": 844})

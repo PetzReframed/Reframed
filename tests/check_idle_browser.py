@@ -1,10 +1,26 @@
-"""Opt-in native idle-probe regressions against local assets in isolated Edge."""
+"""Opt-in native idle/trait probe regressions against local assets in isolated Edge."""
 
+from fractions import Fraction
 from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = "http://127.0.0.1:8000"
+
+
+def range_reference(value: int, first: int, last: int) -> int:
+    def signed(word: int) -> int:
+        return (word + 2**31) % 2**32 - 2**31
+
+    def round53(number: Fraction) -> Fraction:
+        return Fraction.from_float(float(number))
+
+    lower, upper = min(first, last), max(first, last)
+    ratio = round53(Fraction(value) * Fraction.from_float(0.01))
+    if last <= first:
+        ratio = round53(1 - ratio)
+    offset = signed(int(round53(ratio * signed(upper - lower))))
+    return signed(offset + lower)
 
 
 with sync_playwright() as p:
@@ -21,6 +37,153 @@ with sync_playwright() as p:
     page.on("request", lambda request: requests.append(request))
     page.goto(f"{ROOT}/scripts")
     expect(page.locator("#idle-inputs")).to_be_enabled(timeout=20000)
+    page.get_by_text("Native behavior-trait value probe", exact=True).click()
+    expect(page.locator("#trait-name option")).to_have_count(22)
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#trait-result")).to_contain_text("0: Liveliness. Value 61; modifier 11; stamp 7200.")
+    expect(page.locator("#trait-base")).to_have_value("50")
+    expect(page.locator("#trait-modifier")).to_have_value("12")
+    for index in range(22):
+        page.locator("#trait-name").select_option(str(index))
+        expect(page.locator("#trait-result")).to_have_text("No trait-value probe run.")
+        page.locator("#trait-value-form button").click()
+        expect(page.locator("#trait-result")).to_contain_text("Value 61; modifier 11; stamp 7200.")
+    page.locator("#trait-modifier").fill("-12")
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#trait-result")).to_contain_text("Value 39; modifier -11; stamp 7200.")
+    page.locator("#trait-milliseconds").fill("17")
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#trait-result")).to_contain_text("Value 38; modifier -12; stamp 3601.")
+    expect(page.locator("#trait-result")).to_contain_text("decay steps 0.")
+    page.locator("#trait-bypass").check()
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#trait-result")).to_contain_text("Clock samples consumed: 0; tick not read")
+    page.locator("#trait-bypass").uncheck()
+    for field, invalid, restored in [("period","0","60"),("stamp","-1","0"),
+                                     ("modifier","1.5","12"),("base","","50"),
+                                     ("milliseconds","4294967296","61200")]:
+        page.locator(f"#trait-{field}").fill(invalid)
+        page.locator("#trait-value-form button").click()
+        expect(page.locator("#error")).to_contain_text("Trait-value inputs must be integers")
+        expect(page.locator("#trait-result")).to_contain_text("Trait-value probe failed.")
+        page.locator(f"#trait-{field}").fill(restored)
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#error")).to_be_hidden()
+    expect(page.locator("#trait-result")).to_contain_text("Value 61; modifier 11; stamp 7200.")
+    page.locator("#trait-operation").select_option("read")
+    expect(page.locator("#trait-milliseconds-next")).to_be_enabled()
+    for index in range(22):
+        page.locator("#trait-name").select_option(str(index))
+        expect(page.locator("#trait-result")).to_have_text("No trait-value probe run.")
+        page.locator("#trait-value-form button").click()
+        expect(page.locator("#trait-result")).to_contain_text("Value 60.")
+        expect(page.locator("#trait-result")).to_contain_text("Source modifier 11; stamp 7200.")
+        expect(page.locator("#trait-result")).to_contain_text("Local modifier 10; stamp 7200.")
+        expect(page.locator("#trait-result")).to_contain_text("Clock samples consumed: 2.")
+    expect(page.locator("#trait-modifier")).to_have_value("12")
+    expect(page.locator("#trait-stamp")).to_have_value("0")
+    page.locator("#trait-milliseconds").fill("17")
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#trait-result")).to_contain_text("Value 61.")
+    expect(page.locator("#trait-result")).to_contain_text("Source modifier 12; stamp 3601.")
+    expect(page.locator("#trait-result")).to_contain_text("Local modifier 11; stamp 7200.")
+    page.locator("#trait-milliseconds").fill("61200")
+    page.locator("#trait-milliseconds-next").fill("0")
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#trait-result")).to_contain_text("Local modifier 11; stamp 0.")
+    page.locator("#trait-milliseconds-next").fill("61200")
+    for modifier, calls in [("0", 0), ("1", 1)]:
+        page.locator("#trait-modifier").fill(modifier)
+        page.locator("#trait-value-form button").click()
+        expect(page.locator("#trait-result")).to_contain_text("Value 50.")
+        expect(page.locator("#trait-result")).to_contain_text(f"Clock samples consumed: {calls}.")
+        expect(page.locator("#trait-result")).to_contain_text("Local tick not read")
+    page.locator("#trait-modifier").fill("12")
+    page.locator("#trait-bypass").check()
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#trait-result")).to_contain_text("Value 62.")
+    expect(page.locator("#trait-result")).to_contain_text("Clock samples consumed: 0.")
+    page.locator("#trait-bypass").uncheck()
+    page.locator("#trait-milliseconds-next").fill("-1")
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#error")).to_contain_text("Trait-value inputs must be integers")
+    page.locator("#trait-base").fill("")
+    page.locator("#trait-missing").check()
+    for field in ("base", "modifier", "period", "stamp", "milliseconds", "milliseconds-next", "bypass"):
+        expect(page.locator(f"#trait-{field}")).to_be_disabled()
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#error")).to_be_hidden()
+    expect(page.locator("#trait-result")).to_contain_text("Value 50.")
+    expect(page.locator("#trait-result")).to_contain_text("Clock samples consumed: 0.")
+    expect(page.locator("#trait-result")).to_contain_text("Explicitly absent descriptor used native DataValue(50,0).")
+    page.locator("#trait-operation").select_option("update")
+    expect(page.locator("#trait-missing")).to_be_disabled()
+    expect(page.locator("#trait-milliseconds-next")).to_be_disabled()
+    expect(page.locator("#trait-base")).to_be_enabled()
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#error")).to_contain_text("Trait-value inputs must be integers")
+    page.locator("#trait-base").fill("50")
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#error")).to_be_hidden()
+    expect(page.locator("#trait-result")).to_contain_text("Value 61; modifier 11; stamp 7200.")
+    page.locator("#trait-operation").select_option("range")
+    page.locator("#trait-missing").uncheck()
+    page.locator("#trait-milliseconds-next").fill("61200")
+    page.locator("#trait-range-first").fill("2")
+    page.locator("#trait-range-last").fill("7")
+    for index in range(22):
+        page.locator("#trait-name").select_option(str(index))
+        expect(page.locator("#trait-result")).to_have_text("No trait-value probe run.")
+        page.locator("#trait-value-form button").click()
+        expect(page.locator("#trait-result")).to_contain_text("Mapped value 5 from trait value 60 in ordered range 2 -> 7.")
+        expect(page.locator("#trait-result")).to_contain_text("Clock samples consumed: 2.")
+    page.locator("#trait-range-first").fill("0")
+    page.locator("#trait-range-last").fill("100")
+    page.locator("#trait-base").fill("58")
+    page.locator("#trait-modifier").fill("0")
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#trait-result")).to_contain_text("Mapped value 57 from trait value 58")
+    expect(page.locator("#trait-result")).to_contain_text("Clock samples consumed: 0.")
+    page.locator("#trait-range-first").fill("100")
+    page.locator("#trait-range-last").fill("0")
+    page.locator("#trait-base").fill("35")
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#trait-result")).to_contain_text("Mapped value 64 from trait value 35")
+    page.locator("#trait-missing").check()
+    expect(page.locator("#trait-range-first")).to_be_enabled()
+    expect(page.locator("#trait-range-last")).to_be_enabled()
+    page.locator("#trait-range-first").fill("10")
+    page.locator("#trait-range-last").fill("30")
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#trait-result")).to_contain_text("Mapped value 20 from trait value 50")
+    expect(page.locator("#trait-result")).to_contain_text("Clock samples consumed: 0.")
+    page.locator("#trait-range-first").fill("")
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#error")).to_contain_text("Trait-value inputs must be integers")
+    page.locator("#trait-operation").select_option("update")
+    expect(page.locator("#trait-range-first")).to_be_disabled()
+    expect(page.locator("#trait-range-last")).to_be_disabled()
+    page.locator("#trait-base").fill("50")
+    page.locator("#trait-modifier").fill("12")
+    page.locator("#trait-value-form button").click()
+    expect(page.locator("#error")).to_be_hidden()
+    expect(page.locator("#trait-result")).to_contain_text("Value 61; modifier 11; stamp 7200.")
+
+    values = list(range(-100, 201)) + [-2147483648, -2147483647, 2147483646, 2147483647]
+    endpoints = [(0, 100), (100, 0), (-10, 30), (30, -10), (0, 30), (2, 7), (7, 2),
+                 (1, 2147483647), (-2147483648, 2147483647), (2147483647, -2147483648), (7, 7)]
+    cases = [[value, first, last] for first, last in endpoints for value in values]
+    mapped_values = page.evaluate("""async cases => {
+        const { map0To100ToRange } = await import('/goal-selection.js');
+        return cases.map(args => map0To100ToRange(...args));
+    }""", cases)
+    assert len(mapped_values) == len(cases) == 3355
+    for args, actual in zip(cases, mapped_values):
+        expected = range_reference(*args)
+        assert actual == expected, (args, actual, expected)
+
+    expect(page.locator("#stop")).to_be_disabled()
+    expect(page.locator("#frame-status")).to_have_text("No preview loaded.")
     page.get_by_text("Native idle-goal probe", exact=True).click()
     breeds = context.request.get(f"{ROOT}/api/catalog").json()["breeds"]
     species_breeds = {
@@ -118,4 +281,4 @@ with sync_playwright() as p:
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Idle controls overflow mobile width"
     assert errors == [], errors
     browser.close()
-    print("PASS: idle eligibility, six mappings, CatMoment, invalidation, failure recovery, storage, mobile, unsupported-command rejection and native sniff playback")
+    print("PASS: all 22 trait labels in update/read/range modes, 3355 exact-rational range checks, ordered clock gates, explicit missing descriptor, input errors/recovery; idle mappings, CatMoment, storage, mobile and native sniff playback")

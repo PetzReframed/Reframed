@@ -107,9 +107,12 @@
           <input id="body-eye-x" type="number" min="-32767" max="32767" step="1" value="0" disabled>
           <label for="body-eye-y">Native iris Y offset (down is positive)</label>
           <input id="body-eye-y" type="number" min="-32767" max="32767" step="1" value="0" disabled>
+          <label class="transition-toggle" for="body-gaze-aim"><input id="body-gaze-aim" type="checkbox" disabled> Aim iris offsets from zero using native eye channels</label>
           <p class="small-note">Offsets are added to both animated iris positions before radial clamping and eyelid displacement.
             Center mode discards the animated offset, but a closing lid can still displace the iris.
-            Values are native drawing units, not CSS pixels. This does not restore live gaze targets or execute look commands.</p>
+            Values are native drawing units, not CSS pixels. Optional aiming treats X/Y as targets, starts with zero offsets
+            and velocity, and advances once per preview frame using rate 1000, acceleration 1, damping 90%, braking 0.
+            This explicit update experiment does not restore live gaze targets, the game scheduler or look commands.</p>
           <label class="transition-toggle" for="body-eye-aim"><input id="body-eye-aim" type="checkbox" disabled> Advance native eyelid Fudgers (explicit frame order)</label>
           <p class="small-note">Optional easing starts with normal closure 20 and slant 10 in both eyes and zero velocity.
             Each preview frame advances the four linear eyelid channels toward the selected expression, then applies

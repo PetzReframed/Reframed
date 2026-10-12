@@ -1,4 +1,6 @@
-import { readPetHeader, readPetState, readPetAppearance } from "./pet-save.js";
+import { readPetHeader, readPetState, readPetAppearance, readPetBehavior, readPetAssociations } from "./pet-save.js";
+import { lookupGoalAssociation, projectGoalAttitude } from "./goal-selection.js";
+import { NATIVE_GOAL_LABELS } from "./native-goals.js";
 import { clearPetPreview, setPreviewPet } from "./pet-preview.js";
 
 const input = document.getElementById("pet-file");
@@ -15,7 +17,22 @@ const appearanceMode = document.getElementById("pet-appearance-mode");
 const appearanceDetails = document.getElementById("pet-appearance-details");
 const adultLnz = document.getElementById("pet-adult-lnz");
 const juvenileLnz = document.getElementById("pet-juvenile-lnz");
+const behaviorMode = document.getElementById("pet-behavior-mode");
+const behaviorDetails = document.getElementById("pet-behavior-details");
+const behaviorValues = document.getElementById("pet-behavior-values");
+const behaviorRaw = document.getElementById("pet-behavior-raw");
+const associationMode = document.getElementById("pet-association-mode");
+const associationDetails = document.getElementById("pet-association-details");
+const associationRaw = document.getElementById("pet-association-raw");
+const associationTarget = document.getElementById("association-target");
+const associationCode = document.getElementById("association-goal-code");
+const associationResult = document.getElementById("association-result");
+const attitudeMode = document.getElementById("association-attitude-mode");
+let associationSnapshot = null;
 let generation = 0;
+
+document.getElementById("association-goal-codes").replaceChildren(
+  ...Object.entries(NATIVE_GOAL_LABELS).map(([code, name]) => new Option(name, code)));
 
 function reset() {
   generation++;
@@ -27,6 +44,14 @@ function reset() {
   adultLnz.textContent = "";
   juvenileLnz.textContent = "";
   appearanceDetails.hidden = true;
+  behaviorDetails.hidden = true;
+  behaviorValues.replaceChildren();
+  behaviorRaw.textContent = "";
+  associationSnapshot = null;
+  associationDetails.hidden = true;
+  associationRaw.textContent = "";
+  associationTarget.replaceChildren();
+  associationResult.textContent = "No association lookup run.";
   report.hidden = true;
   error.hidden = true;
   error.textContent = "";
@@ -38,10 +63,13 @@ async function loadInspection() {
   const file = input.files[0];
   if (!file) return;
   const current = generation;
-  status.textContent = appearanceMode.checked ? "Reading local file for LNZ and payload checksum inspection..."
+  status.textContent = associationMode.checked ? "Reading local file for saved association inspection..."
+    : behaviorMode.checked ? "Reading local file for saved behavior snapshot inspection..."
+    : appearanceMode.checked ? "Reading local file for LNZ and payload checksum inspection..."
     : stateMode.checked ? "Reading local header and saved state prefix..." : "Reading local header...";
   try {
-    const header = await (appearanceMode.checked ? readPetAppearance(file)
+    const header = await (associationMode.checked ? readPetAssociations(file)
+      : behaviorMode.checked ? readPetBehavior(file) : appearanceMode.checked ? readPetAppearance(file)
       : stateMode.checked ? readPetState(file) : readPetHeader(file));
     if (current !== generation) return;
     for (const [label, value] of [
@@ -60,10 +88,26 @@ async function loadInspection() {
       ...(header.appearance ? [
         ["Checksum-covered payload bytes", header.payloadBytes],
         ["Picture bytes (NOT verified)", header.pictureBytes],
-        ["Undecoded payload bytes after appearance", header.undecodedPayloadBytes],
+        [header.behavior ? "Payload bytes after appearance (not fully decoded)" : "Undecoded payload bytes after appearance",
+          header.undecodedPayloadBytes],
         ["Adult LNZ bytes", header.appearance.adult.byteLength],
         ["Juvenile LNZ bytes", header.appearance.juvenile.byteLength],
         ["Additional appearance records (not interpreted)", header.appearance.records],
+      ] : []),
+      ...(header.behavior ? [
+        ["Saved behavior records", header.behavior.traits.length],
+        ["Behavior record framing", "Unique native markers; intervening state not structurally decoded"],
+        ["Opaque bytes before descriptor marker", header.behavior.opaqueBeforeBytes],
+        [header.associations ? "Decoded association matrix bytes" : "Opaque descriptor tail bytes",
+          header.behavior.opaqueDescriptorTailBytes],
+      ] : []),
+      ...(header.associations ? [
+        ["Association sprite keys", header.associations.spriteKeys.length],
+        ["Association goal keys", header.associations.goalKeys.length],
+        ["Saved goal keys / executable class labels", header.associations.goalKeys.map(key =>
+          `${key.id}: ${NATIVE_GOAL_LABELS[key.id] ?? "Unmapped native key"}`).join("; ")],
+        ["Stored association values / timestamps", `${header.associations.values.length} / ${header.associations.timestamps.length}`],
+        ["Raw affinity records", header.associations.affinities.length],
       ] : []),
     ]) {
       const term = document.createElement("dt"), description = document.createElement("dd");
@@ -81,9 +125,30 @@ async function loadInspection() {
       juvenileLnz.textContent = header.appearance.juvenile.text;
       appearanceDetails.hidden = false;
     }
+    if (header.behavior) {
+      for (const trait of header.behavior.traits) {
+        const term = document.createElement("dt"), description = document.createElement("dd");
+        term.textContent = `${trait.index}: ${trait.name}`;
+        description.textContent = `Stored base ${trait.base}; modifier ${trait.modifier}; signed sum ${trait.storedValue}; period ${trait.period}.`;
+        behaviorValues.append(term, description);
+      }
+      behaviorRaw.textContent = JSON.stringify(header.behavior.traits, null, 2);
+      behaviorDetails.hidden = false;
+    }
+    if (header.associations) {
+      associationSnapshot = header.associations;
+      associationRaw.textContent = JSON.stringify(associationSnapshot, null, 2);
+      associationTarget.replaceChildren(new Option("No target: average the goal's entries", "-1"),
+        ...associationSnapshot.spriteKeys.map((key, index) => new Option(`${index}: code ${key.id}, GUID ${key.guidHex}`, String(index))));
+      associationDetails.hidden = false;
+    }
     report.hidden = false;
     setPreviewPet(header);
-    status.textContent = header.appearance
+    status.textContent = header.associations
+      ? "Checksums matched. Saved traits and association matrix read. No learning, live goal selection or gameplay changes; earlier state and family data remain unvalidated."
+      : header.behavior
+      ? "Checksums matched. 22 delimiter-framed saved behavior records read; no clock updates, personality regeneration or gameplay changes. Remaining state is not validated."
+      : header.appearance
       ? "Header and delimiter-framed payload checksums matched. Individual LNZ read; picture and remaining payload structure are not validated. Nothing imported."
       : header.biorhythms
       ? "Header checksum matched. Nine saved brain values read; payload checksum remains unverified. Nothing imported."
@@ -100,6 +165,39 @@ async function loadInspection() {
 input.addEventListener("change", loadInspection);
 stateMode.addEventListener("change", loadInspection);
 appearanceMode.addEventListener("change", loadInspection);
+behaviorMode.addEventListener("change", loadInspection);
+associationMode.addEventListener("change", loadInspection);
+document.getElementById("association-form").addEventListener("input", () => {
+  associationResult.textContent = "No association lookup run.";
+});
+document.getElementById("association-form").addEventListener("submit", event => {
+  event.preventDefault();
+  error.hidden = true;
+  try {
+    if (!associationSnapshot) throw new Error("Inspect a saved association matrix before running a lookup.");
+    const index = Number(associationTarget.value);
+    if (!associationCode.value || !associationCode.checkValidity() || associationTarget.value === "" ||
+        !Number.isInteger(index) || index < -1 || index >= associationSnapshot.spriteKeys.length) {
+      throw new Error("Choose a saved target and a signed 16-bit goal key code.");
+    }
+    const target = index === -1 ? null : associationSnapshot.spriteKeys[index];
+    const attitude = attitudeMode.checked
+      ? projectGoalAttitude(associationSnapshot, associationCode.valueAsNumber, target) : null;
+    const result = attitude ? attitude.association
+      : lookupGoalAssociation(associationSnapshot, associationCode.valueAsNumber, target);
+    associationResult.textContent = `Goal ${associationCode.valueAsNumber}: ${NATIVE_GOAL_LABELS[associationCode.valueAsNumber] ?? "Unmapped native key"}. ` +
+      `Stored association ${result.value}; returned timestamp ${result.timestamp}; ` +
+      `matched indices [${result.indices.join(", ")}]. ${index === -1 ? "Untargeted signed average." : "First shared targeted entry; timestamp remains zero."} ` +
+      (attitude
+        ? `Projected native personality attitude ${attitude.value}; similarity ${attitude.similarity}; signed sum ${attitude.signedSum}. ` +
+          "The native getter's comparison descriptor is all don't-care. This is not a goal weight or live target resolution."
+        : "This is not a final personality attitude or goal weight.");
+  } catch (cause) {
+    associationResult.textContent = "Association lookup failed.";
+    error.textContent = cause.message;
+    error.hidden = false;
+  }
+});
 
 clear.addEventListener("click", () => {
   input.value = "";

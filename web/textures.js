@@ -2,7 +2,7 @@ import { sampleTexture } from "./texture-placement.js";
 import { rawOrientationTrace } from "./texture-orientation.js";
 import { BaseTexturePreview, bodyTextureRequests, prepareBodyModel } from "./texture-body.js";
 import { headAimTrace } from "./motion.js";
-import { eyelidExpressionTargets, eyelidPose, blinkTrace, eyelidAimTrace } from "./eyelids.js";
+import { eyelidExpressionTargets, eyelidPose, blinkTrace, eyelidAimTrace, irisAimTrace } from "./eyelids.js";
 
 const breed = document.getElementById("breed");
 const reload = document.getElementById("reload");
@@ -107,7 +107,9 @@ const bodyEyeExpression = document.getElementById("body-eye-expression");
 const bodyEyeAim = document.getElementById("body-eye-aim");
 const bodyEyeGaze = document.getElementById("body-eye-gaze");
 const bodyEyeOffsets = ["x", "y"].map(axis => document.getElementById(`body-eye-${axis}`));
+const bodyGazeAim = document.getElementById("body-gaze-aim");
 let bodyGaze = null;
+let bodyGazeFrames = null;
 const bodyBlink = document.getElementById("body-blink");
 const bodyBlinkInputs = ["countdown", "close", "reopen"].map(name => document.getElementById(`body-blink-${name}`));
 let bodyBlinkFrames = null;
@@ -138,6 +140,7 @@ function clearBody() {
   bodyBlinkFrames = null;
   bodyEyeFrames = null;
   bodyGaze = null;
+  bodyGazeFrames = null;
   bodyFrame.disabled = bodyPlay.disabled = bodyStop.disabled = bodyTextures.disabled = true;
   bodyFrame.value = "0";
   bodyFrame.max = "0";
@@ -158,12 +161,14 @@ function renderBody() {
       (model.frameRadii ? model.frameRadii[frame][model.baseBallCount + index] : ball.radius) > 0).length;
     const projection = model.projectionStats;
     const eyes = bodyEyeFrames?.[frame].eyes;
+    const gaze = bodyGazeFrames?.[frame] ?? bodyGaze;
     bodyStatus.textContent = `${bodyPreview.model.breed}, animation ${bodyPreview.model.animation}: ` +
       `frame ${frame + 1}/${model.frames.length}, ${bodyPreview.traces.size} ${model.frameRadii ? "texture-tracked" : "textured"} balls. ` +
       `${bodyTextures.checked ? "Textures enabled." : "Flat-color comparison."} ` +
       (bodyPreview.eyelids ? `Native eye pass: ${bodyEyeExpression.options[bodyEyeExpression.selectedIndex].text}. ` : "") +
-      (bodyGaze?.mode === 1 ? `Iris offset: ${bodyGaze.x}, ${bodyGaze.y}. ` :
-        bodyGaze?.mode === 2 ? "Iris centered before eyelid adjustment. " : "") +
+      (gaze?.mode === 1 ? `Iris offset: ${gaze.x}, ${gaze.y}. ` :
+        gaze?.mode === 2 ? "Iris centered before eyelid adjustment. " : "") +
+      (bodyGazeFrames ? `Iris aim target: ${bodyGaze.x}, ${bodyGaze.y}. ` : "") +
       (eyes ? `Eyelid channels: closure ${eyes.leftClosure}/${eyes.rightClosure}; slant ${eyes.leftSlant}/${eyes.rightSlant}. ` : "") +
       (bodyBlinkFrames ? `Blink phase: ${bodyBlinkFrames[frame].closed ? "holding" : "waiting"}; countdown ${bodyBlinkFrames[frame].countdown}. ` : "") +
       (model.headRotationStats ? `Head rotation: ${model.headRotationStats.balls} balls around neck ${model.headRotationStats.pivot}. ` +
@@ -264,6 +269,7 @@ async function loadBody() {
         gaze = { mode: 2 };
       }
     }
+    const aimGaze = gaze?.mode === 1 && bodyGazeAim.checked;
     let blinkOptions = null;
     if (eyeState && bodyBlink.checked) {
       if (bodyBlinkInputs.some(input => !input.checkValidity() || input.value === "")) {
@@ -319,10 +325,14 @@ async function loadBody() {
     const eyeFrames = aimEyes ? eyelidAimTrace(
       { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 }, eyeState, model.frames.length, blinkOptions)
       : blinkOptions ? blinkTrace(eyeState, model.frames.length, blinkOptions) : null;
-    bodyPreview = new BaseTexturePreview(model, pixels, { eyelids: eyeFrames ? eyeFrames.map(frame => frame.eyes) : eyeState, gaze });
+    const gazeFrames = aimGaze ? irisAimTrace({ x: 0, y: 0 }, gaze, model.frames.length) : null;
+    bodyPreview = new BaseTexturePreview(model, pixels, {
+      eyelids: eyeFrames ? eyeFrames.map(frame => frame.eyes) : eyeState, gaze: gazeFrames ?? gaze,
+    });
     bodyBlinkFrames = blinkOptions ? eyeFrames : null;
     bodyEyeFrames = aimEyes ? eyeFrames : null;
     bodyGaze = gaze;
+    bodyGazeFrames = gazeFrames;
     bodyFrame.max = model.frames.length - 1;
     bodyFrame.value = "0";
     bodyFrame.disabled = bodyPlay.disabled = bodyTextures.disabled = false;
@@ -635,6 +645,7 @@ bodyEyelids.addEventListener("change", () => {
   bodyEyeExpression.disabled = !bodyEyelids.checked;
   bodyEyeAim.disabled = !bodyEyelids.checked;
   bodyEyeGaze.disabled = !bodyEyelids.checked;
+  bodyGazeAim.disabled = !bodyEyelids.checked || bodyEyeGaze.value !== "1";
   bodyEyeOffsets.forEach(input => { input.disabled = !bodyEyelids.checked || bodyEyeGaze.value !== "1"; });
   bodyBlink.disabled = !bodyEyelids.checked;
   bodyBlinkInputs.forEach(input => { input.disabled = !bodyEyelids.checked || !bodyBlink.checked; });
@@ -642,7 +653,9 @@ bodyEyelids.addEventListener("change", () => {
 });
 bodyEyeExpression.addEventListener("change", clearBody);
 bodyEyeAim.addEventListener("change", clearBody);
+bodyGazeAim.addEventListener("change", clearBody);
 bodyEyeGaze.addEventListener("change", () => {
+  bodyGazeAim.disabled = !bodyEyelids.checked || bodyEyeGaze.value !== "1";
   bodyEyeOffsets.forEach(input => { input.disabled = !bodyEyelids.checked || bodyEyeGaze.value !== "1"; });
   clearBody();
 });

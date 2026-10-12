@@ -238,6 +238,23 @@ export function eyelidRows(radius, pose) {
   return rows;
 }
 
+export function irisAimTrace(initial, target, frames) {
+  if (!Number.isInteger(frames) || frames < 1 || frames > 256) {
+    throw new Error("Iris aiming requires 1..256 frames.");
+  }
+  for (const state of [initial, target]) {
+    irisGazeOffset([0, 0], { mode: 1, x: state?.x, y: state?.y });
+  }
+  let channels = ["x", "y"].map(key => ({ value: initial[key], velocity: 0, target: target[key],
+    rate: 10, acceleration: 10, damping: .9, braking: 0 }));
+  return Array.from({ length: frames }, () => {
+    channels = channels.map(channel => ({ ...channel, ...advanceAim(channel) }));
+    const gaze = { mode: 1, x: channels[0].value, y: channels[1].value };
+    irisGazeOffset([0, 0], gaze);
+    return gaze;
+  });
+}
+
 export function irisGazeOffset(offset, gaze = null) {
   const signed = value => Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff;
   if (!Array.isArray(offset) || offset.length !== 2 || ![0, 1].every(i => signed(offset[i]))) {

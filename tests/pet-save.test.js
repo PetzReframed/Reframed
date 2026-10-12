@@ -1,5 +1,6 @@
 import { inspectPetHeader, readPetHeader, PET_HEADER_BYTES, inspectPetState, readPetState, PET_STATE_BYTES,
-  inspectPetAppearance, readPetAppearance, PET_INSPECTION_MAX_BYTES } from "/pet-save.js";
+  inspectPetAppearance, readPetAppearance, inspectPetBehavior, readPetBehavior,
+  inspectPetAssociations, readPetAssociations, PET_INSPECTION_MAX_BYTES } from "/pet-save.js";
 
 const results = [];
 function assert(value, message) {
@@ -432,6 +433,170 @@ await test("whole-file failures never become successful header-only results", as
   for (const input of [null, [], bytes.buffer, new DataView(bytes.buffer)]) {
     rejects(() => inspectPetAppearance(input), "byte array");
   }
+});
+
+function behaviorFixture() {
+  const original = appearanceFixture();
+  const markerOffset = original.payloadEnd;
+  const chunks = [original.bytes.subarray(0, markerOffset), encoded("p.f.magicpetzIII\0"),
+    signed(41), new Uint8Array(41 * 23), signed(22)];
+  for (let index = 0; index < 22; index++) {
+    const record = new Uint8Array(23), view = new DataView(record.buffer);
+    view.setInt32(0, index === 0 ? 0x7fffffff : index - 11, true);
+    view.setInt32(4, -100 - index, true);
+    view.setUint8(8, index % 2 ? 255 : 0);
+    view.setInt32(9, 100 + index, true);
+    view.setUint8(13, 128);
+    view.setUint8(14, 7);
+    view.setInt32(15, index === 0 ? 1 : -index, true);
+    view.setInt32(19, index - 3, true);
+    chunks.push(record);
+  }
+  chunks.push(new Uint8Array([9, 8, 7]));
+  const familyOffset = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  chunks.push(encoded("PfMaGiCpEtZIII\0"), new Uint8Array([6, 5, 4]));
+  const payloadEnd = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+  chunks.push(encoded("PFMAGICPETZIII\0"), new Uint8Array([1, 2]));
+  return { bytes: sealPayload(join(chunks), payloadEnd), markerOffset, familyOffset, payloadEnd };
+}
+await test("saved behavior records preserve the native 23-byte layout without inventing a timestamp", () => {
+  const { bytes, markerOffset } = behaviorFixture(), parsed = inspectPetBehavior(bytes);
+  assert(parsed.scope === "pet-behavior-snapshot" && parsed.payloadChecksumVerified, "Missing checksum scope");
+  assert(parsed.behavior.traits.length === 22 && parsed.behavior.spriteRecords === 41 &&
+    parsed.behavior.opaqueBeforeBytes === 5 && parsed.behavior.opaqueDescriptorTailBytes === 3, "Wrong framing");
+  for (const trait of parsed.behavior.traits) {
+    const i = trait.index;
+    assert(trait.offset === markerOffset + 17 + 4 + 41 * 23 + 4 + i * 23, "Wrong record offset");
+    assert(trait.base === (i === 0 ? 0x7fffffff : i - 11) && trait.modifier === (i === 0 ? 1 : -i) &&
+      trait.field08 === -100 - i && trait.field0c === 100 + i && trait.period === i - 3 &&
+      trait.flag12 === (i % 2 ? 255 : 0) && trait.flag10 === 128 && trait.flag11 === 7, "Saved fields changed");
+    assert(trait.storedValue === (i === 0 ? -0x80000000 : -11), "Stored sum was clamped or updated");
+    assert(trait.rawHex.length === 46 && !("stamp" in trait), "Native unsaved timestamp was invented");
+  }
+  assert(parsed.behavior.traits[0].name === "Liveliness" &&
+    parsed.behavior.traits[21].name === "OffspringSex", "Trait order changed");
+});
+await test("unsupported descriptor counts fail before interpreting or allocating records", () => {
+  for (const descriptor of ["sprite", "behavior"]) for (const count of [-1, 0, 1, 40, 42, 0x7fffffff]) {
+    const { bytes, markerOffset, payloadEnd } = behaviorFixture();
+    const offset = markerOffset + 17 + (descriptor === "sprite" ? 0 : 4 + 41 * 23);
+    new DataView(bytes.buffer).setInt32(offset, count, true);
+    rejects(() => inspectPetBehavior(sealPayload(bytes, payloadEnd)), `Unsupported saved ${descriptor} descriptor count`);
+  }
+});
+await test("missing or ambiguous behavior framing never guesses a matching marker", () => {
+  for (const [marker, label] of [["p.f.magicpetzIII\0", "behavior descriptor"], ["PfMaGiCpEtZIII\0", "family boundary"]]) {
+    const { bytes, markerOffset, familyOffset, payloadEnd } = behaviorFixture();
+    const missing = bytes.slice();
+    missing[label === "behavior descriptor" ? markerOffset : familyOffset] ^= 1;
+    rejects(() => inspectPetBehavior(sealPayload(missing, payloadEnd)), `Missing ${label}`);
+    const duplicate = join([bytes.subarray(0, familyOffset), encoded(marker), bytes.subarray(familyOffset)]);
+    rejects(() => inspectPetBehavior(sealPayload(duplicate, payloadEnd + marker.length)), `Ambiguous ${label}`);
+  }
+});
+await test("saved behavior reads cannot cross the family boundary even with a valid payload checksum", () => {
+  const { bytes, markerOffset, familyOffset, payloadEnd } = behaviorFixture();
+  for (const length of [0, 1, 3, 4, 946, 947, 950, 951, 974, 1456]) {
+    const end = markerOffset + 17 + length;
+    const truncated = join([bytes.subarray(0, end), bytes.subarray(familyOffset)]);
+    rejects(() => inspectPetBehavior(sealPayload(truncated, payloadEnd - familyOffset + end)), "Truncated saved behavior");
+  }
+});
+await test("behavior inspection honors byte views, retains input bytes and leaves older modes independent", async () => {
+  const { bytes } = behaviorFixture(), storage = new Uint8Array(bytes.length + 12);
+  storage.set(bytes, 7);
+  const before = storage.slice(), view = storage.subarray(7, 7 + bytes.length);
+  const result = inspectPetBehavior(view);
+  assert(result.behavior.traits[0].base === 0x7fffffff && storage.every((b, i) => b === before[i]), "View or immutability failure");
+  const old = appearanceFixture().bytes;
+  assert((await readPetAppearance(new Blob([old]))).scope === "pet-appearance", "Old mode acquired behavior validation");
+  rejects(() => inspectPetBehavior(old), "Missing family boundary");
+  bytes[bytes.length - 18] ^= 1;
+  rejects(() => inspectPetBehavior(bytes), "payload checksum mismatch");
+});
+await test("saved behavior file reads share the bounded whole-file policy without a silent fallback", async () => {
+  const { bytes } = behaviorFixture(), calls = [];
+  class LocalFile extends Blob {
+    slice(start, end) { calls.push([start, end]); return super.slice(start, end); }
+  }
+  const result = await readPetBehavior(new LocalFile([bytes]));
+  assert(JSON.stringify(calls) === JSON.stringify([[0, bytes.length]]) &&
+    result.inspectedBytes === bytes.length && result.uninspectedBytes === 0, "Read accounting changed");
+  rejects(() => readPetBehavior(new LocalFile([new Uint8Array(PET_INSPECTION_MAX_BYTES + 1)])), "limited to 16 MiB");
+  assert(calls.length === 1, "Oversized behavior input was read");
+  let failed = false;
+  try { await readPetBehavior(new Blob([appearanceFixture().bytes])); } catch { failed = true; }
+  assert(failed, "Missing behavior framing became successful appearance inspection");
+});
+
+function short(value) {
+  const bytes=new Uint8Array(2);
+  new DataView(bytes.buffer).setInt16(0,value,true);
+  return bytes;
+}
+function associationFixture(matrix) {
+  const original=behaviorFixture(), start=original.familyOffset-3;
+  const data=matrix ?? join([
+    signed(1),signed(2),signed(1),signed(0),new Uint8Array(16).fill(0xab),short(-7),
+    signed(1),signed(2),signed(0),signed(1),short(20000),
+    signed(2),signed(-30),signed(11),signed(2),signed(-1),signed(12345),
+    signed(1),new Uint8Array(16).fill(0xcd),signed(-3),signed(4),signed(-5),signed(6),new Uint8Array([255]),
+  ]);
+  const bytes=join([original.bytes.subarray(0,start),data,original.bytes.subarray(original.familyOffset)]);
+  const payloadEnd=original.payloadEnd+data.length-3;
+  return {bytes:sealPayload(bytes,payloadEnd),start,payloadEnd,matrixBytes:data};
+}
+await test("all five saved association sections decode exactly to the family boundary", async () => {
+  const {bytes,start,matrixBytes}=associationFixture(), result=inspectPetAssociations(bytes);
+  const matrix=result.associations;
+  assert(result.scope==="pet-association-snapshot" && matrix.offset===start &&
+    matrix.endOffset===start+matrixBytes.length, "Wrong association scope or boundaries");
+  assert(JSON.stringify(matrix.spriteKeys)===JSON.stringify([{offset:start+4,indices:[1,0],guidHex:"ab".repeat(16),id:-7}]),
+    "Sprite key order, GUID or ID changed");
+  assert(matrix.goalKeys[0].id===20000 && matrix.goalKeys[0].indices.join(",")==="0,1", "Goal key changed");
+  assert(matrix.values.join(",")==="-30,11" && matrix.timestamps.join(",")==="-1,12345", "Signed values/timestamps changed");
+  assert(matrix.affinities[0].guidHex==="cd".repeat(16) && matrix.affinities[0].field10===-3 &&
+    matrix.affinities[0].field14===4 && matrix.affinities[0].field18===-5 && matrix.affinities[0].field1c===6 &&
+    matrix.affinities[0].flag20===255, "Affinity raw fields changed");
+  assert((await readPetAssociations(new Blob([bytes]))).inspectedBytes===bytes.length, "File scope changed");
+});
+await test("association matrices support empty sections and reject every truncated byte and trailing data", () => {
+  const empty=associationFixture(new Uint8Array(20));
+  assert(inspectPetAssociations(empty.bytes).associations.values.length===0, "Empty matrix rejected");
+  const {matrixBytes}=associationFixture();
+  for (let length=0;length<matrixBytes.length;length++) {
+    const sample=associationFixture(matrixBytes.subarray(0,length));
+    let failed=false;
+    try {inspectPetAssociations(sample.bytes);} catch {failed=true;}
+    assert(failed,`Truncated association matrix accepted at ${length}`);
+  }
+  rejects(()=>inspectPetAssociations(associationFixture(join([matrixBytes,new Uint8Array(1)])).bytes),"Unexpected 1 bytes");
+});
+await test("association counts, item budgets and invalid links are rejected without guessed repairs", () => {
+  for (const value of [-1,0x7fffffff]) {
+    const sample=associationFixture(), bytes=sample.bytes.slice();
+    new DataView(bytes.buffer).setInt32(sample.start,value,true);
+    rejects(()=>inspectPetAssociations(sealPayload(bytes,sample.payloadEnd)),"Invalid saved association count");
+  }
+  for (const value of [-1,2]) {
+    const sample=associationFixture(), bytes=sample.bytes.slice();
+    new DataView(bytes.buffer).setInt32(sample.start+8,value,true);
+    rejects(()=>inspectPetAssociations(sealPayload(bytes,sample.payloadEnd)),"invalid value index");
+  }
+  const oversized=join([signed(0),signed(0),signed(65537),new Uint8Array(65537*4),signed(0),signed(0)]);
+  rejects(()=>inspectPetAssociations(associationFixture(oversized).bytes),"inspection budget");
+  const mismatched=join([signed(0),signed(0),signed(1),signed(5),signed(0),signed(0)]);
+  rejects(()=>inspectPetAssociations(associationFixture(mismatched).bytes),"equally sized");
+});
+await test("association inspection preserves byte views and older trait-only mode with opaque tails", () => {
+  const {bytes}=associationFixture(), buffer=new Uint8Array(bytes.length+8);
+  buffer.set(bytes,5);
+  const before=buffer.slice();
+  assert(inspectPetAssociations(buffer.subarray(5,5+bytes.length)).associations.values[0]===-30, "View offset ignored");
+  assert(buffer.every((value,index)=>value===before[index]), "Association read mutated input");
+  const old=behaviorFixture().bytes;
+  assert(inspectPetBehavior(old).behavior.traits.length===22, "Trait-only mode acquired matrix validation");
+  rejects(()=>inspectPetAssociations(old),"Truncated saved association matrix");
 });
 
 const failed = results.filter(line => line.startsWith("FAIL")).length;

@@ -860,7 +860,15 @@ function projectBodyModel(base, { attachments, projections }) {
 export class BaseTexturePreview {
   constructor(model, pixels, { eyelids = null, gaze = null } = {}) {
     if (gaze !== null && eyelids === null) throw new Error("Iris gaze requires the native eyelid/eye pass.");
-    irisGazeOffset([0, 0], gaze);
+    if (Array.isArray(gaze)) {
+      if (gaze.length !== model.frames.length) throw new Error("Iris gaze timeline must match the body frame count.");
+      for (const frame of gaze) {
+        if (frame == null) throw new Error("Iris gaze timeline requires an explicit mode for every frame.");
+        irisGazeOffset([0, 0], frame);
+      }
+    } else {
+      irisGazeOffset([0, 0], gaze);
+    }
     const requests = bodyTextureRequests(model);
     for (const key of requests.keys()) {
       if (!pixels.has(key)) throw new Error(`Missing required body texture ${key}`);
@@ -897,7 +905,7 @@ export class BaseTexturePreview {
         for (const side of ["left", "right"]) {
           const { ball, iris } = eyes[side];
           pair[side] = irisGazeOffset([0, 1].map(axis =>
-            model.frames[frame][iris][axis] - model.frames[frame][ball][axis]), gaze);
+            model.frames[frame][iris][axis] - model.frames[frame][ball][axis]), Array.isArray(gaze) ? gaze[frame] : gaze);
           const radius = model.frameRadii[frame][ball];
           if (radius) irisPosition(radius, pair[side], poses[frame][side]);
         }

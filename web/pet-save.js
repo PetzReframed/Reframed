@@ -164,6 +164,99 @@ export function inspectPetAppearance(bytes) {
     undecodedPayloadBytes: payloadEnd - position };
 }
 
+export function inspectPetBehavior(bytes) {
+  const appearance = inspectPetAppearance(bytes);
+  const payloadEnd = appearance.payloadOffset + appearance.payloadBytes;
+  const familyMarker = new TextEncoder().encode("PfMaGiCpEtZIII\0");
+  function uniqueMarker(expected, end, label) {
+    let found = -1;
+    for (let offset = appearance.appearance.endOffset; offset <= end - expected.length; offset++) {
+      if (bytes[offset] !== expected[0] || !expected.every((value, index) => bytes[offset + index] === value)) continue;
+      if (found !== -1) throw new Error(`Ambiguous ${label} marker in the remaining pet payload.`);
+      found = offset;
+    }
+    if (found === -1) throw new Error(`Missing ${label} marker in the remaining pet payload.`);
+    return found;
+  }
+  const familyOffset = uniqueMarker(familyMarker, payloadEnd, "family boundary");
+  const markerOffset = uniqueMarker(STATE_MARKER, familyOffset, "behavior descriptor");
+  const start = markerOffset + STATE_MARKER.length;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let position = start;
+  function take(length) {
+    if (length > familyOffset - position) throw new Error(`Truncated saved behavior descriptors at byte ${position}.`);
+    const offset = position;
+    position += length;
+    return offset;
+  }
+  function count(expected, label) {
+    const actual = view.getInt32(take(4), true);
+    if (actual !== expected) throw new Error(`Unsupported saved ${label} count ${actual}; expected ${expected}.`);
+  }
+  count(41, "sprite descriptor");
+  take(41 * 23);
+  count(BEHAVIOR_TRAIT_NAMES.length, "behavior descriptor");
+  const traits = BEHAVIOR_TRAIT_NAMES.map((name, index) => {
+    const offset = take(23);
+    const base = view.getInt32(offset, true), modifier = view.getInt32(offset + 15, true);
+    return { index, name, offset, base, field08: view.getInt32(offset + 4, true),
+      flag12: view.getUint8(offset + 8), field0c: view.getInt32(offset + 9, true),
+      flag10: view.getUint8(offset + 13), flag11: view.getUint8(offset + 14),
+      modifier, period: view.getInt32(offset + 19, true), storedValue: (base + modifier) | 0,
+      rawHex: hex(bytes.subarray(offset, offset + 23)) };
+  });
+  return { ...appearance, scope: "pet-behavior-snapshot",
+    behavior: { framing: "unique-native-markers", markerOffset, offset: start, endOffset: position,
+      opaqueBeforeBytes: markerOffset - appearance.appearance.endOffset,
+      opaqueDescriptorTailBytes: familyOffset - position, spriteRecords: 41, traits } };
+}
+
+export function inspectPetAssociations(bytes) {
+  const snapshot = inspectPetBehavior(bytes);
+  const start = snapshot.behavior.endOffset;
+  const end = start + snapshot.behavior.opaqueDescriptorTailBytes;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let position = start, items = 0;
+  function take(length) {
+    if (length > end - position) throw new Error(`Truncated saved association matrix at byte ${position}.`);
+    const offset = position;
+    position += length;
+    return offset;
+  }
+  function count(stride) {
+    const value = view.getInt32(take(4), true);
+    if (value < 0 || value > Math.floor((end - position) / stride)) {
+      throw new Error(`Invalid saved association count ${value} at byte ${position - 4}.`);
+    }
+    items += value;
+    if (items > ASSOCIATION_ITEM_LIMIT) throw new Error("Saved association matrix exceeds the 65536-item inspection budget.");
+    return value;
+  }
+  function vector() {
+    return Array.from({ length: count(4) }, () => view.getInt32(take(4), true));
+  }
+  const spriteKeys = Array.from({ length: count(22) }, () => {
+    const offset = position, indices = vector(), guidOffset = take(16);
+    return { offset, indices, guidHex: hex(bytes.subarray(guidOffset, guidOffset + 16)), id: view.getInt16(take(2), true) };
+  });
+  const goalKeys = Array.from({ length: count(6) }, () => {
+    const offset = position, indices = vector();
+    return { offset, indices, id: view.getInt16(take(2), true) };
+  });
+  const values = vector(), timestamps = vector();
+  const affinities = Array.from({ length: count(33) }, () => {
+    const offset = take(33);
+    return { offset, guidHex: hex(bytes.subarray(offset, offset + 16)),
+      field10: view.getInt32(offset + 16, true), field14: view.getInt32(offset + 20, true),
+      field18: view.getInt32(offset + 24, true), field1c: view.getInt32(offset + 28, true),
+      flag20: view.getUint8(offset + 32) };
+  });
+  if (position !== end) throw new Error(`Unexpected ${end - position} bytes after the saved association matrix.`);
+  const associations = { offset: start, endOffset: end, spriteKeys, goalKeys, values, timestamps, affinities };
+  validateGoalAssociations(associations);
+  return { ...snapshot, scope: "pet-association-snapshot", associations };
+}
+
 async function readPetPrefix(file, count, inspect) {
   if (!(file instanceof Blob)) throw new Error("Choose a local file for header inspection.");
   const bytes = new Uint8Array(await file.slice(0, count).arrayBuffer());
@@ -178,10 +271,23 @@ export function readPetState(file) {
   return readPetPrefix(file, PET_STATE_BYTES, inspectPetState);
 }
 
-export function readPetAppearance(file) {
+function readPetWhole(file, inspect) {
   if (!(file instanceof Blob)) throw new Error("Choose a local file for appearance inspection.");
   if (file.size > PET_INSPECTION_MAX_BYTES) {
     throw new Error("Whole-file inspection is limited to 16 MiB in this browser inspector.");
   }
-  return readPetPrefix(file, file.size, inspectPetAppearance);
+  return readPetPrefix(file, file.size, inspect);
 }
+
+export function readPetAppearance(file) {
+  return readPetWhole(file, inspectPetAppearance);
+}
+
+export function readPetBehavior(file) {
+  return readPetWhole(file, inspectPetBehavior);
+}
+
+export function readPetAssociations(file) {
+  return readPetWhole(file, inspectPetAssociations);
+}
+import { BEHAVIOR_TRAIT_NAMES, ASSOCIATION_ITEM_LIMIT, validateGoalAssociations } from "./goal-selection.js";

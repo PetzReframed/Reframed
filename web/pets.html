@@ -33,11 +33,16 @@
         Also inspect saved brain values (3,335-byte prefix)</label>
       <label class="transition-toggle"><input id="pet-appearance-mode" type="checkbox">
         Inspect individual LNZ and payload checksum (whole file; includes saved brain values)</label>
+      <label class="transition-toggle"><input id="pet-behavior-mode" type="checkbox">
+        Inspect saved behavior-trait snapshot (whole file; includes LNZ and brain values)</label>
+      <label class="transition-toggle"><input id="pet-association-mode" type="checkbox">
+        Inspect saved association memory (whole file; includes behavior traits)</label>
       <button id="clear">Clear inspection</button>
       <p id="status" role="status">No file selected.</p>
       <p class="texture-warning">Partial inspection only, not a valid-save or compatibility guarantee.
         Whole-file mode checks the payload sum up to a unique native picture marker; ambiguous markers are rejected.
-        The picture is excluded from that checksum. Genetics, personality, remaining payload structure and
+        The picture is excluded from that checksum. Behavior snapshots additionally require unique descriptor/family markers;
+        marker-like opaque data and unsupported descriptor counts are rejected. Genetics, live personality, remaining payload structure and
         LNZ rendering semantics are not validated. Additive checksums do not prove authenticity or an intact pet.</p>
       <p class="small-note">This reader follows the 0x0acb0003 header written by the supplied Petz 5 executable.
         That value alone does not identify which game release created a file. Older formats are rejected.
@@ -75,6 +80,44 @@
         <details>
           <summary>Individual juvenile LNZ</summary>
           <pre id="pet-juvenile-lnz" class="execution-trace"></pre>
+        </details>
+      </div>
+      <div id="pet-behavior-details" hidden>
+        <h2>Saved behavior-trait snapshot</h2>
+        <p class="small-note">These are 22 saved DataValue records, not regenerated genes or live personality.
+          The displayed sum is signed base plus modifier without a clock update. The runtime timestamp is
+          not serialized and is not invented here. No values are clamped or applied to gameplay.
+          Raw field names refer to native memory offsets; their meanings are not all established.</p>
+        <dl id="pet-behavior-values" class="pet-fields"></dl>
+        <details>
+          <summary>Raw saved record fields, byte offsets and original bytes</summary>
+          <pre id="pet-behavior-raw" class="execution-trace"></pre>
+        </details>
+      </div>
+      <div id="pet-association-details" hidden>
+        <h2>Saved association memory</h2>
+        <p class="small-note">Stored sprite/goal keys, linked biases, timestamps and raw affinity fields.
+          Codes are native association keys, not SCP action IDs. No memory is reinforced or aged here.
+          This lookup uses an explicitly selected saved identifier, not a live game target.
+          Labels identify 104 verified executable goal classes; saved keys omit library identity.
+          Unmapped keys remain usable as numbers.</p>
+        <form id="association-form" novalidate>
+          <label for="association-goal-code">Goal key code (20000 is the native no-specific-goal key)</label>
+          <input id="association-goal-code" type="number" min="-32768" max="32767" step="1" value="20000" list="association-goal-codes" required>
+          <datalist id="association-goal-codes"></datalist>
+          <label for="association-target">Target identifier</label>
+          <select id="association-target"></select>
+          <label class="transition-toggle"><input id="association-attitude-mode" type="checkbox">
+            Also project native personality attitude (resolved goal/target only)</label>
+          <p class="small-note">This getter's default comparison descriptor contributes similarity 50.
+            Add the association with signed 32-bit wrapping, then clamp to 0..100.
+            No saved trait modifiers are updated; this is not a live goal-selection decision.</p>
+          <button type="submit">Inspect stored association</button>
+        </form>
+        <p id="association-result" class="small-note" role="status">No association lookup run.</p>
+        <details>
+          <summary>Raw association keys, links, values, timestamps and affinity fields</summary>
+          <pre id="pet-association-raw" class="execution-trace"></pre>
         </details>
       </div>
     </section>

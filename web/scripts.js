@@ -2,7 +2,7 @@ import { drawModel, prepareTraceModel } from "./renderer.js";
 import { traceAction } from "./script-trace.js";
 import { createTransitionModel } from "./transitions.js";
 import { SoundPreview, resumeSoundContext, resolveSound } from "./audio.js";
-import { idleGoalFilter, initialIdlePlan, idleActionForSpecies } from "./goal-selection.js";
+import { idleGoalFilter, initialIdlePlan, idleActionForSpecies, BEHAVIOR_TRAIT_NAMES, stepBehaviorValue, readBehaviorTrait, mapTraitToRange } from "./goal-selection.js";
 
 const $ = (id) => document.getElementById(id);
 const controls = ["breed", "source", "action-filter", "action", "script", "preview", "run-trace", "seed", "transitions", "initial-state", "preview-audio", "idle-inputs", "idle-load-action"];
@@ -202,6 +202,69 @@ function clearIdleProbe() {
   $("idle-result").textContent = "No idle probe run.";
   $("idle-load-action").disabled = true;
 }
+$("trait-name").replaceChildren(...BEHAVIOR_TRAIT_NAMES.map((name, index) => new Option(`${index}: ${name}`, index)));
+function syncTraitOperation() {
+  const operation = $("trait-operation").value;
+  const reading = ["read", "range"].includes(operation);
+  const missing = reading && $("trait-missing").checked;
+  $("trait-missing").disabled = !reading;
+  for (const name of ["base", "modifier", "period", "stamp", "milliseconds", "bypass"]) {
+    $(`trait-${name}`).disabled = missing;
+  }
+  $("trait-milliseconds-next").disabled = !reading || missing;
+  $("trait-range-first").disabled = operation !== "range";
+  $("trait-range-last").disabled = operation !== "range";
+}
+syncTraitOperation();
+$("trait-value-form").addEventListener("input", () => {
+  syncTraitOperation();
+  $("trait-result").textContent = "No trait-value probe run.";
+});
+$("trait-value-form").addEventListener("submit", event => {
+  event.preventDefault();
+  $("error").hidden = true;
+  try {
+    const operation = $("trait-operation").value;
+    if (!["update", "read", "range"].includes(operation)) throw new Error("Choose a valid native trait operation.");
+    const fields = ["base", "modifier", "period", "stamp", "milliseconds", "milliseconds-next",
+      "range-first", "range-last"].map(name => $(`trait-${name}`));
+    if (fields.some(input => !input.disabled && (input.value === "" || !input.checkValidity()))) {
+      throw new Error("Trait-value inputs must be integers within the displayed native research bounds.");
+    }
+    const index = Number($("trait-name").value);
+    if ($("trait-name").value === "" || !Number.isInteger(index) || index < 0 || index >= BEHAVIOR_TRAIT_NAMES.length) {
+      throw new Error("Choose a valid native trait name-table index.");
+    }
+    const [base, modifier, period, stamp, milliseconds, nextMilliseconds, first, last] = fields.map(input => input.valueAsNumber);
+    const state = { base, modifier, period, stamp, flag12: $("trait-bypass").checked ? 1 : 0 };
+    const samples = [milliseconds, nextMilliseconds];
+    let clockCalls = 0;
+    const clock = () => samples[clockCalls++];
+    if (operation !== "update") {
+      const source = $("trait-missing").checked ? null : state;
+      const mapped = operation === "range" ? mapTraitToRange(source, first, last, clock) : null;
+      const result = mapped ? mapped.trait : readBehaviorTrait(source, clock);
+      const summary = mapped ? `Mapped value ${mapped.value} from trait value ${result.value} in ordered range ${first} -> ${last}. `
+        : `Value ${result.value}. `;
+      $("trait-result").textContent = `${index}: ${BEHAVIOR_TRAIT_NAMES[index]}. ${summary}` +
+        `Source modifier ${result.source.state.modifier}; stamp ${result.source.state.stamp}. ` +
+        `Local modifier ${result.local.state.modifier}; stamp ${result.local.state.stamp}. ` +
+        `Clock samples consumed: ${clockCalls}. ` +
+        `Source tick ${result.source.tick ?? "not read"}; decay steps ${result.source.steps}. ` +
+        `Local tick ${result.local.tick ?? "not read"}; decay steps ${result.local.steps}. ` +
+        `${result.usedDefault ? "Explicitly absent descriptor used native DataValue(50,0). " : ""}Inputs are unchanged.`;
+    } else {
+      const result = stepBehaviorValue(state, clock);
+      $("trait-result").textContent = `${index}: ${BEHAVIOR_TRAIT_NAMES[index]}. Value ${result.value}; ` +
+        `modifier ${result.state.modifier}; stamp ${result.state.stamp}. ` +
+        `Clock samples consumed: ${clockCalls}; tick ${result.tick ?? "not read"}; decay steps ${result.steps}. ` +
+        `${result.updated ? "Native update applied." : "Native update bypassed or stamp not reached."} Inputs are unchanged.`;
+    }
+  } catch (cause) {
+    $("trait-result").textContent = "Trait-value probe failed. See the error above.";
+    error(cause.message);
+  }
+});
 $("breed").addEventListener("change", () => {
   clearIdleProbe();
   void load(readBreed);

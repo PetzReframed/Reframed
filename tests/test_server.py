@@ -99,7 +99,7 @@ class ServerTests(unittest.TestCase):
                      "/tests/scripts", "/tests/script-vm.test.js", "/textures", "/textures.js", "/texture-placement.js",
                      "/texture-orientation.js", "/texture-body.js", "/pets", "/pets.js", "/pet-save.js",
                      "/tests/pet-save", "/tests/pet-save.test.js", "/pet-preview.js",
-                     "/original", "/original-pet.js", "/individual-model.js", "/script-trace.js", "/goal-selection.js",
+                     "/original", "/original-pet.js", "/individual-model.js", "/script-trace.js", "/goal-selection.js", "/native-goals.js",
                      "/tests/original-pet", "/tests/original-pet.test.js"):
             with self.subTest(path=path), self.fetch(path) as response:
                 self.assertEqual(response.status, 200)

@@ -8,6 +8,23 @@ No Docker, Wine, Node.js, third-party Python packages, or external web services 
 **This is not a complete Petz 5 port.** It is a playable asset/animation prototype
 with new, deliberately simple interaction logic.
 
+## Research documentation
+
+The [research docs](docs/README.md) collect the supplied references separately
+from this implementation log:
+
+- [Repositories and websites](docs/references.md): contents, pinned research
+  revisions, relevance, version boundaries and reuse status.
+- [Pictures and notes](docs/visual-notes.md): the eight supplied anatomy,
+  palette, texture-chart and developer-interview images, with attributed summaries and
+  explicit distinctions between community claims and native evidence.
+- [Multi-sheet workbooks](docs/spreadsheets.md): complete saved copies of both
+  supplied Google Sheets workbooks, covering all 14 tabs, with source notes and
+  native terminology cross-checks.
+- [Native behavior-trait values](docs/behavior-traits.md): verified name-table
+  ordering, saved 23-byte behavior snapshots, native modifier decay,
+  source/local trait-read timing, range mapping and read-only research probes.
+
 ## Preservation goal
 
 The target is a complete browser-native reimplementation of Petz 5, not remote
@@ -515,6 +532,11 @@ The original iris-ball geometry and all non-eye parts, including breed ear
 attachments, remain unchanged. Later mutation of a caller's gaze object
 cannot change a prepared preview.
 
+`gaze` also accepts a timeline with one explicit mode object per model frame.
+Empty, short, sparse or null-entry timelines fail before playback. Each entry
+is applied to that frame's final geometry; mutating the input timeline or its
+objects after construction cannot alter cached eye pixels.
+
 Mode-1 input offsets are restricted to -32767..32767; combined offsets must
 also fit the existing overflow-safe iris raster domain. Centering does not
 bypass closing-lid displacement: for radius 10, closure 80 and lid angle 0,
@@ -525,7 +547,48 @@ Browser checks cover all 32 breeds' gaze raster pixels after head rotation,
 immutable option capture, pending-load cancellation, invalid inputs, backward
 scrubbing and restoration of the default animated position.
 
-This is a rendering-stage experiment, not automatic gaze. `SetHeadTarget`
+**Aim iris offsets from zero using native eye channels** adds optional
+mode-1 channel dynamics. `irisAimTrace(initial, target, frames)` in
+`web/eyelids.js` accepts explicit `{x,y}` pairs and 1..256 updates, retaining
+independent X/Y velocity. It emits `{mode:1,x,y}` entries after each update;
+the first frame is not an extra pre-update sample. Inputs/frames do not share
+mutable state. Both coordinates are bounded to -32767..32767.
+
+Native evidence:
+
+- `InitScriptSprite`, `0x47cf23..0x47cf76`, initializes linear
+  `eyeTargetX` at actor+0x910 and `eyeTargetY` at +0x9c8, using
+  `SetDefaultAimRate(1000,1,90,0)` for both. The names are stored at
+  `0x64330c` and `0x643300`; reset targets are zero.
+- The shared aim arithmetic converts this to rate 10, acceleration 10,
+  damping .9 and braking 0. These are linear channels, not normalized angles.
+- `UpdateFudgers`, `0x485cb0..0x485d08`, reads the current outputs from
+  actor+0x3238/+0x323c, conditionally advances the corresponding Fudgers and
+  writes the results back to those fields.
+- From zero toward `(35,-23)`, the first three post-update outputs are
+  `(10,-10)`, `(20,-23)`, `(35,-23)`. Native capture considers the retained
+  velocity, so the final X snap is 15 despite the velocity limit of 10.
+  This is not a generic constant-speed interpolation.
+
+The inspector captures the requested target/aim flag before loading, reports
+current offsets and the target separately, and precomputes a deterministic
+timeline for backward scrubbing. It starts from zero offsets/velocity and
+performs exactly one explicit aim update per preview frame. Disabling it
+restores the existing static-offset behavior; animated and centered modes
+ignore the optional aim setting. Browser checks cover these controls,
+pending-load invalidation and actual per-frame eye raster output across all
+32 breeds, retaining the ear and saved-copy regressions.
+
+Further target research establishes that `SetHeadTarget` stores the projected
+head-point-minus-target differences as float32, and the constant at `0x5aa910`
+is **-1.0**, applied when actor+0x3048 is set. Its semantic flag name remains
+unproven. The conversion at `0x594300` imports `_ftol`; the signed
+multiply/shift sequence at `0x480dbd..0x480dd4` implements negative integer
+division by ten with truncation toward zero. A separate arithmetic check
+covered 212,889 signed samples, including INT_MIN/INT_MAX and quotient
+boundaries. This does not implement the full projected-target/head-angle path.
+
+This is a rendering/channel experiment, not automatic gaze. `SetHeadTarget`
 also converts actor/screen coordinates, updates head channels and uses live
 flags; the original look opcodes remain unsupported rather than being reduced
 to this one operation. `CalcEyeDir` rotates and averages eye-basis vectors;
@@ -965,6 +1028,72 @@ animation 1 was visibly rendered: 27 distinct Chip frames and 17 distinct
 Jester frames. Browser checks cover play-once, local parameter changes without
 new requests, invalid-age recovery, missing-coat failure/retry, clearing during
 pending image decode, no storage access and a 390px layout.
+
+### Saved behavior-trait snapshot
+
+The separate **Inspect saved behavior-trait snapshot** option on `/pets`
+reads all 22 saved behavior records, alongside the existing whole-file LNZ,
+brain and checksum inspection. It does not change default header-only mode,
+the original-copy workflow, browser storage or gameplay.
+
+Native `DataValue::StreamOut` writes 23 bytes per record: base, additional raw
+allele fields/flags, modifier and period. It does **not** save the runtime
+timestamp. The inspector preserves every saved field and displays the signed
+base-plus-modifier sum without inventing a timestamp or running decay.
+These are saved attitude values, not regenerated chromosomes or live needs.
+
+This is explicitly delimiter-framed inspection of the supported 41-sprite/
+22-behavior-record layout. Intervening state remains opaque. Missing or
+ambiguous markers, unsupported counts and truncated records fail rather than
+producing guessed/default traits. See the
+[native layout, framing limits and evidence](docs/behavior-traits.md#saved-behavior-snapshots).
+
+All 44 behavior records from the supplied Chip/Jester snapshots matched their
+source bytes. The 42 save-parser and nine original-copy unit groups passed;
+Edge checks cover mode isolation, error recovery, clearing a pending read,
+mobile layout, unchanged source files and no save-data uploads or storage writes.
+
+### Saved association memory
+
+The separate association inspection option on `/pets` decodes the original
+save's sprite keys, goal keys, values, timestamps and raw affinity records.
+Both supplied pets' matrices now parse exactly to the family boundary:
+178 bytes for Chip and 1,163 bytes for Jester.
+
+The read-only lookup accepts a stored goal code and optional saved target.
+It preserves the native untargeted signed average/latest timestamp and the
+targeted first-shared-link result with timestamp zero. This is an association
+bias, **not a complete personality attitude or final goal weight**. It does not
+change live AI, rendering, original files or browser storage.
+
+See [native layout, lookup rules and limitations](docs/behavior-traits.md#saved-association-memory).
+Validation passes 179 script groups, 46 save-parser groups and nine original-copy
+groups. Edge independently compares both full matrices and 310 lookup cases,
+and checks errors, mode isolation, cancellation and visible mobile layout.
+
+The additional, default-off **Also project native personality attitude** option
+now reconstructs `Personality::GetAttitudeTowardsGoal` after goal/target
+resolution. In this specific native getter, the comparison descriptor is
+constructed entirely with don't-care values, so similarity contributes 50.
+The projection adds the stored association with signed 32-bit wrapping, then
+clamps to 0..100. It preserves the association timestamp and matched indices.
+It does not run trait decay or invent trait weights.
+
+Another 310 independent Edge comparisons verify these attitude results;
+synthetic changed-trait snapshots confirm the getter's trait-independent path.
+This is not final goal-request weighting or live target selection. See the
+[constructor trace, arithmetic boundaries and remaining scope](docs/behavior-traits.md#projected-personality-goal-attitude).
+
+Saved goal keys now show verified executable class labels, with code/name
+suggestions for 104 classes plus the no-specific-goal key. Examples include
+`20074: GoalPropUsed` and `20085: GoalSharpenClawsOnSprite`. Unknown keys remain
+usable numerically; saved keys do not retain library identity.
+
+The explicit token-resolution helper now maps a supplied registration-order
+code array and classified target into association inputs: null/EmptySprite is
+untargeted, pets retain their GUID/class ID, and non-pets use a zero GUID/class ID.
+It does not invent the live registry from catalog order or infer target type
+from saved GUIDs. See [native token fields, virtual methods and limits](docs/behavior-traits.md#goal-token-resolution-and-executable-class-labels).
 
 ### External reference work
 

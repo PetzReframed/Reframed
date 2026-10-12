@@ -4,12 +4,45 @@ import { sampleTexture, texturePlacement } from "/texture-placement.js";
 import { rawOrientationTrace, rotationBasis, rotateRawPoint, rotateHeadPoint } from "/texture-orientation.js";
 import { BaseTexturePreview, bodyTextureRequests, rawAttachmentModel, prepareBodyModel } from "/texture-body.js";
 import { eyelidExpressionTargets, eyelidPose, nativeCircleRows, eyelidRows, irisPosition, rasterEye,
-  stepBlink, blinkTrace, eyelidAimTrace, irisGazeOffset } from "/eyelids.js";
+  stepBlink, blinkTrace, eyelidAimTrace, irisGazeOffset, irisAimTrace } from "/eyelids.js";
 
 const results = [];
 const neutralEyes = { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 };
 const blinkState = { countdown: 0, closed: false, special: false, leftClosure: 20, rightClosure: 40, savedClosure: 0 };
 const blinkContext = { shellField30: 0, asleep: false, fullness: 50, fatness: 50 };
+test("native iris aim retains velocity and captures targets using eye-specific defaults", () => {
+  const trace = irisAimTrace({x:0,y:0}, {x:35,y:-23}, 5);
+  assert(JSON.stringify(trace.map(({x,y}) => [x,y])) === "[[10,-10],[20,-23],[35,-23],[35,-23],[35,-23]]",
+    "Eye rate, acceleration, retained damping or capture differs");
+  assert(trace.every(frame => frame.mode === 1), "Iris aiming lost the offset mode");
+  const mirrored = irisAimTrace({x:0,y:0}, {x:-35,y:23}, 5);
+  assert(mirrored.every((frame,i) => frame.x === -trace[i].x && frame.y === -trace[i].y), "Signed iris aiming differs");
+  const linear = irisAimTrace({x:200,y:-200}, {x:235,y:-223}, 3);
+  assert(linear[2].x === 235 && linear[2].y === -223, "Eye channels were angle-normalized");
+  const distant = irisAimTrace({x:0,y:0}, {x:32767,y:-32767}, 256);
+  assert(distant[255].x === 2560 && distant[255].y === -2560, "Long iris target was clamped or snapped");
+});
+test("iris aim captures explicit initial state without mutating inputs or sharing frames", () => {
+  const initial = Object.freeze({x:12,y:-4}), target = Object.freeze({x:12,y:-4});
+  const trace = irisAimTrace(initial, target, 2);
+  assert(JSON.stringify(trace) === JSON.stringify(irisAimTrace(initial,target,2)), "Iris aim depends on previous calls");
+  trace[0].x = 90;
+  assert(trace[1].x === 12 && initial.x === 12, "Iris frames share state");
+  assert(irisAimTrace({x:32767,y:-32767},{x:32767,y:-32767},1)[0].x === 32767, "Valid boundary rejected");
+});
+test("iris aiming rejects malformed coordinates and frame counts", () => {
+  for (const [initial,target,frames] of [
+    [null,{x:0,y:0},1], [{x:0,y:0},null,1], [{x:0,y:0},{x:32768,y:0},1],
+    [{x:0,y:0},{x:0,y:-32768},1], [{x:1.5,y:0},{x:0,y:0},1],
+    [{x:0,y:NaN},{x:0,y:0},1], [{x:0,y:0},{x:0},1],
+    [{x:0,y:0},{x:0,y:0},0], [{x:0,y:0},{x:0,y:0},257],
+    [{x:0,y:0},{x:0,y:0},1.5],
+  ]) {
+    let rejected = false;
+    try { irisAimTrace(initial,target,frames); } catch { rejected = true; }
+    assert(rejected, "Invalid iris aim was accepted");
+  }
+});
 test("native gaze modes preserve animation, add offsets before clamping, or center the iris", () => {
   const offset = Object.freeze([30, -40]);
   assert(JSON.stringify(irisGazeOffset(offset)) === "[30,-40]", "Default gaze changed animation");

@@ -1,6 +1,9 @@
 import { runTrace, TRACE_LIMITS } from "/script-vm.js";
 import { traceAction } from "/script-trace.js";
-import { goalRequestWeight, chooseGoalRequest, idleGoalFilter, initialIdlePlan, idleActionForSpecies } from "/goal-selection.js";
+import { goalRequestWeight, chooseGoalRequest, idleGoalFilter, initialIdlePlan, idleActionForSpecies,
+  BEHAVIOR_TRAIT_NAMES, stepBehaviorValue, readBehaviorTrait, map0To100ToRange, mapTraitToRange,
+  lookupGoalAssociation, validateGoalAssociations, projectGoalAttitude, resolveGoalAssociationToken } from "/goal-selection.js";
+import { NATIVE_GOAL_LABELS } from "/native-goals.js";
 import { createTransitionModel } from "/transitions.js";
 import { normalizePetzAngle, YawMotion, headAimTrace } from "/motion.js";
 
@@ -23,6 +26,401 @@ async function test(name, work) {
 }
 const noCalls = async () => { throw new Error("Unexpected resolver call"); };
 const run = (body, seed = 1) => runTrace(script(body), [], noCalls, seed);
+const traitState = { base: 50, modifier: 12, period: 60, stamp: 0, flag12: 0 };
+await test("native behavior name-table order retains all 22 distinct labels", () => {
+  equal(BEHAVIOR_TRAIT_NAMES.join(","),
+    "Liveliness,Playfulness,Independence,Confidence,Naughtiness,Acrobaticness,Patience,Kindness,Nurturing,Finickiness,Intelligence,Messiness,Quirkiness,Insanity,Constitution,Metabolism,Dogginess,LoveDestiny,Fertility,LoveLoyalty,Libido,OffspringSex");
+  equal(new Set(BEHAVIOR_TRAIT_NAMES).size, 22);
+  assert(Object.isFrozen(BEHAVIOR_TRAIT_NAMES), "Trait label table is mutable");
+});
+await test("native DataValue update preserves the 17ms clock and strict stamp boundary", () => {
+  for (const [milliseconds, tick, updated, stamp] of [[0,0,false,0],[16,0,false,0],[17,1,true,3601],
+    [61199,3599,true,7199],[61200,3600,true,7200]]) {
+    const result = stepBehaviorValue(traitState, () => milliseconds);
+    equal([result.tick,result.updated,result.state.stamp], [tick,updated,stamp]);
+    equal(result.state.modifier, tick >= 3600 ? 11 : 12);
+  }
+  equal(stepBehaviorValue({...traitState,stamp:3600},()=>61200).updated, false);
+  equal(stepBehaviorValue({...traitState,stamp:3600},()=>61217).state.stamp, 7201);
+});
+await test("native trait modifier decay moves both signs toward zero without clamping the base", () => {
+  for (const modifier of [-12,12]) {
+    for (const steps of [1,11,12,13,100]) {
+      const result = stepBehaviorValue({...traitState,modifier},()=>steps*3600*17);
+      const expected = Math.sign(modifier)*Math.max(0,12-steps);
+      equal(result.state.modifier, expected);
+      equal(result.value, 50+expected);
+      equal(result.steps, steps);
+    }
+  }
+  equal(stepBehaviorValue({...traitState,base:100,modifier:12},()=>61200).value,111);
+});
+await test("trait bypass and zero modifiers do not read the clock or share input state", () => {
+  const never = () => { throw new Error("Unexpected clock read"); };
+  for (const flag12 of [1,128,255]) {
+    const state=Object.freeze({...traitState,flag12});
+    const result=stepBehaviorValue(state,never);
+    equal(result,{state,value:62,tick:null,steps:0,updated:false});
+    assert(result.state!==state,"Returned source object");
+  }
+  equal(stepBehaviorValue({...traitState,modifier:0},never).tick,null);
+  const state=Object.freeze({...traitState});
+  const result=stepBehaviorValue(state,()=>61200);
+  result.state.modifier=99;
+  equal(state.modifier,12);
+  equal(stepBehaviorValue(state,()=>61200).state.modifier,11);
+});
+await test("native zero-step updates advance the stamp rather than accumulating elapsed time", () => {
+  const first=stepBehaviorValue(traitState,()=>17);
+  equal([first.state.modifier,first.state.stamp,first.steps],[12,3601,0]);
+  const held=stepBehaviorValue(first.state,()=>3601*17);
+  equal([held.updated,held.state.stamp],[false,3601]);
+  const later=stepBehaviorValue(held.state,()=>3602*17);
+  equal([later.state.modifier,later.state.stamp,later.steps],[12,7202,0]);
+});
+await test("native trait update retains unsigned clock/stamp wrap and signed integer edges", () => {
+  const last=stepBehaviorValue({...traitState,period:1,stamp:252645134},()=>0xffffffff);
+  equal([last.tick,last.state.stamp,last.steps],[252645135,252645195,0]);
+  equal(stepBehaviorValue(last.state,()=>0).updated,false);
+  equal(stepBehaviorValue({...traitState,period:71582788},()=>1700).state.stamp,84);
+  equal(stepBehaviorValue({...traitState,base:0x7fffffff,modifier:1,flag12:1},()=>0).value,-0x80000000);
+  equal(stepBehaviorValue({...traitState,modifier:-0x80000000},()=>17).state.modifier,0);
+});
+await test("trait update clock conversion matches unsigned native multiplication across sample domain", () => {
+  for (let milliseconds=0;milliseconds<=100000;milliseconds++) {
+    const tick=Number((BigInt(milliseconds)*0xf0f0f0f1n)>>36n);
+    equal(stepBehaviorValue({...traitState,stamp:0xffffffff},()=>milliseconds).tick,tick);
+  }
+});
+await test("malformed trait values and clock failures surface without mutating source state", async () => {
+  for (const patch of [{base:NaN},{modifier:1.5},{period:0},{period:-1},{period:71582789},
+    {stamp:-1},{stamp:0x100000000},{flag12:true},{flag12:256}]) {
+    await rejects(()=>stepBehaviorValue({...traitState,...patch},()=>0),/Behavior value/);
+  }
+  await rejects(()=>stepBehaviorValue(null,()=>0),/Behavior value/);
+  await rejects(()=>stepBehaviorValue(traitState,null),/Behavior value/);
+  for (const milliseconds of [-1,0x100000000,NaN,1.5]) {
+    await rejects(()=>stepBehaviorValue(traitState,()=>milliseconds),/Behavior clock/);
+  }
+  const failure = new Error("Explicit clock failure");
+  let caught;
+  try { stepBehaviorValue(traitState,()=>{throw failure;}); } catch (cause) { caught=cause; }
+  assert(caught===failure,"Clock error was swallowed");
+  equal(traitState,{base:50,modifier:12,period:60,stamp:0,flag12:0});
+});
+await test("native trait read updates source first and returns the separately updated local value", () => {
+  let calls = 0;
+  const result = readBehaviorTrait(traitState, () => { calls++; return 61200; });
+  equal(result, {
+    value: 60, usedDefault: false,
+    source: {state: {...traitState,modifier:11,stamp:7200},value:61,tick:3600,steps:1,updated:true},
+    local: {state: {...traitState,modifier:10,stamp:7200},value:60,tick:3600,steps:1,updated:true},
+  });
+  equal(calls, 2);
+  for (const modifier of [-12,12]) {
+    const signed = readBehaviorTrait({...traitState,modifier},()=>61200);
+    equal([signed.source.state.modifier,signed.local.state.modifier],
+      [Math.sign(modifier)*11,Math.sign(modifier)*10]);
+    equal(signed.value, 50+Math.sign(modifier)*10);
+  }
+});
+await test("trait assignment copies period and value fields but not a held source stamp", () => {
+  const state = {...traitState,base:27,modifier:10,period:5,stamp:0xffffffff};
+  let calls = 0;
+  const result = readBehaviorTrait(state,()=>[0,5100][calls++]);
+  equal(result.source,{state,value:37,tick:0,steps:0,updated:false});
+  equal(result.local,{state:{...state,modifier:9,stamp:600},value:36,tick:300,steps:1,updated:true});
+  equal(calls,2);
+});
+await test("trait read preserves zero, one and two clock-call gates", () => {
+  for (const [modifier,flag12,milliseconds,expectedCalls] of [
+    [0,0,61200,0],[12,1,61200,0],[-12,255,61200,0],
+    [1,0,61200,1],[-1,0,61200,1],[-0x80000000,0,17,1],
+    [12,0,0,2],[12,0,17,2],[12,0,61200,2],
+  ]) {
+    let calls=0;
+    const result=readBehaviorTrait({...traitState,modifier,flag12},()=>{
+      assert(++calls<=expectedCalls,"Unexpected extra clock read");
+      return milliseconds;
+    });
+    equal(calls,expectedCalls);
+    if (expectedCalls<2) equal([result.local.tick,result.local.state.stamp],[null,0]);
+    if (expectedCalls===1) equal([result.source.state.modifier,result.local.state.modifier,result.value],[0,0,50]);
+  }
+});
+await test("explicitly absent descriptor constructs the native default without reading a clock", async () => {
+  const result=readBehaviorTrait(null,()=>{throw new Error("Unexpected default clock read");});
+  const state={base:50,modifier:0,period:60,stamp:0,flag12:0};
+  const update={state,value:50,tick:null,steps:0,updated:false};
+  equal(result,{value:50,usedDefault:true,source:update,local:update});
+  for (const invalid of [undefined,{},false,0,{...traitState,period:0}]) {
+    await rejects(()=>readBehaviorTrait(invalid,()=>0),/Behavior value/);
+  }
+  await rejects(()=>readBehaviorTrait(null,null),/Behavior value/);
+});
+await test("trait read consumes distinct clock samples in order including native rollover", () => {
+  for (const [samples,expected] of [
+    [[17,61200],[12,3601,11,7200,61]],
+    [[61200,122400],[11,7200,9,10800,59]],
+    [[61200,0],[11,7200,11,0,61]],
+    [[0xffffffff,0],[1,252645195,1,0,51]],
+  ]) {
+    let calls=0;
+    const state=samples[0]===0xffffffff ? {...traitState,modifier:1,period:1,stamp:252645134} : traitState;
+    const result=readBehaviorTrait(state,()=>samples[calls++]);
+    const actual=[result.source.state.modifier,result.source.state.stamp,
+      result.local.state.modifier,result.local.state.stamp,result.value];
+    equal(actual,expected);
+    equal(calls,2);
+  }
+});
+await test("trait reads keep source, local and caller state independent across repeated reads", () => {
+  const input=Object.freeze({...traitState});
+  const first=readBehaviorTrait(input,()=>61200);
+  const repeated=readBehaviorTrait(input,()=>61200);
+  equal(first,repeated);
+  const subsequent=readBehaviorTrait(first.source.state,()=>61200);
+  equal([subsequent.source.state.modifier,subsequent.local.state.modifier,subsequent.value],[11,10,60]);
+  first.local.state.modifier=999;
+  equal(first.source.state.modifier,11);
+  first.source.state.base=1;
+  equal(repeated.source.state.base,50);
+  equal(input,traitState);
+  equal(readBehaviorTrait({...traitState,base:0x7fffffff,modifier:1,flag12:128},()=>0).value,-0x80000000);
+});
+await test("trait read propagates second-clock failures without partially mutating its caller", async () => {
+  const input=Object.freeze({...traitState});
+  let calls=0, caught;
+  const failure=new Error("Local clock unavailable");
+  try {
+    readBehaviorTrait(input,()=>{
+      if (++calls===2) throw failure;
+      return 61200;
+    });
+  } catch (cause) { caught=cause; }
+  assert(caught===failure,"Local clock failure was hidden");
+  equal(calls,2);
+  equal(input,traitState);
+  for (const bad of [-1,NaN,1.5,0x100000000]) {
+    let index=0;
+    await rejects(()=>readBehaviorTrait(input,()=>[61200,bad][index++]),/Behavior clock/);
+  }
+});
+await test("native range mapping retains endpoint order and does not clamp outlying trait values", () => {
+  for (const [value,first,last,expected] of [
+    [0,10,30,10],[100,10,30,30],[0,30,10,30],[100,30,10,10],
+    [50,1000,0,500],[-25,10,30,5],[125,10,30,35],[125,30,10,5],
+    [0x7fffffff,7,7,7],[-0x80000000,-8,-8,-8],
+  ]) equal(map0To100ToRange(value,first,last),expected);
+});
+await test("native 53-bit range mapping keeps truncation quirks instead of simplified interpolation", () => {
+  equal(map0To100ToRange(58,0,100),57);
+  equal(map0To100ToRange(34,100,0),65);
+  equal(map0To100ToRange(35,100,0),64);
+  equal(map0To100ToRange(80,100,0),19);
+  equal(map0To100ToRange(41,100,0),59);
+  equal(map0To100ToRange(29,100,0),71);
+});
+await test("range mapping wraps the signed span and converts the offset before adding the lower endpoint", () => {
+  equal(map0To100ToRange(50,-0x80000000,0x7fffffff),-0x80000000);
+  equal(map0To100ToRange(100,-0x80000000,0x7fffffff),0x7fffffff);
+  equal(map0To100ToRange(0x7fffffff,1,0x7fffffff),966367641);
+  equal(map0To100ToRange(-0x80000000,-0x80000000,0x7fffffff),-2126008812);
+});
+await test("trait range mapping uses the final local read and preserves clock gates even for equal endpoints", () => {
+  const state=Object.freeze({...traitState});
+  let calls=0;
+  const result=mapTraitToRange(state,2,7,()=>{calls++;return 61200;});
+  equal([result.value,result.trait.value,result.trait.source.state.modifier,calls],[5,60,11,2]);
+  equal(state,traitState);
+  calls=0;
+  equal(mapTraitToRange(state,7,7,()=>{calls++;return 61200;}).value,7);
+  equal(calls,2);
+  calls=0;
+  equal(mapTraitToRange({...state,modifier:1},10,30,()=>{calls++;return 61200;}).value,20);
+  equal(calls,1);
+  const defaulted=mapTraitToRange(null,10,30,()=>{throw new Error("Unexpected default clock read");});
+  equal([defaulted.value,defaulted.trait.usedDefault],[20,true]);
+});
+await test("invalid range inputs fail explicitly without consuming clocks or swallowing read errors", async () => {
+  for (const invalid of [null,undefined,NaN,Infinity,"50",1.5,-0x80000001,0x80000000]) {
+    for (let index=0;index<3;index++) {
+      const args=[50,0,100]; args[index]=invalid;
+      await rejects(()=>map0To100ToRange(...args),/Range mapping/);
+    }
+    for (const endpoints of [[invalid,100],[0,invalid]]) {
+      await rejects(()=>mapTraitToRange(traitState,...endpoints,()=>{
+        throw new Error("Unexpected clock read");
+      }),/Range mapping/);
+    }
+  }
+  await rejects(()=>mapTraitToRange(undefined,0,100,()=>0),/Behavior value/);
+  let calls=0,caught;
+  const failure=new Error("Mapping local clock failed");
+  try {
+    mapTraitToRange(traitState,0,100,()=>{
+      if (++calls===2) throw failure;
+      return 61200;
+    });
+  } catch (cause) { caught=cause; }
+  assert(caught===failure,"Trait read failure was hidden by range mapping");
+  equal(calls,2);
+});
+const associationFixture = () => ({
+  spriteKeys: [{id:7,guidHex:"abcdef0123456789abcdef0123456789",indices:[2,0]}],
+  goalKeys: [{id:20000,indices:[0,1,2]}], values:[25,-10,30], timestamps:[100,200,-5],
+});
+await test("native goal association distinguishes untargeted mean from first shared targeted entry", () => {
+  const matrix=associationFixture();
+  equal(lookupGoalAssociation(matrix,20000,null),{value:15,timestamp:200,indices:[0,1,2]});
+  equal(lookupGoalAssociation(matrix,20000,{id:7,guidHex:matrix.spriteKeys[0].guidHex.toUpperCase()}),
+    {value:30,timestamp:0,indices:[2]});
+  for (const [code,target] of [[20001,null],[20000,{...matrix.spriteKeys[0],id:8}],
+    [20000,{id:7,guidHex:"0".repeat(32)}]]) {
+    equal(lookupGoalAssociation(matrix,code,target),{value:0,timestamp:0,indices:[]});
+  }
+});
+await test("association key order and duplicate links retain native first-match and averaging behavior", () => {
+  const matrix=associationFixture();
+  matrix.goalKeys[0].indices=[0,0,1];
+  matrix.goalKeys.push({id:20000,indices:[2]});
+  matrix.spriteKeys.push({...matrix.spriteKeys[0],indices:[1]});
+  equal(lookupGoalAssociation(matrix,20000,null),{value:13,timestamp:200,indices:[0,0,1]});
+  equal(lookupGoalAssociation(matrix,20000,matrix.spriteKeys[0]),{value:25,timestamp:0,indices:[0]});
+  const before=JSON.stringify(matrix);
+  const result=lookupGoalAssociation(matrix,20000,null);
+  result.indices.push(999);
+  equal(JSON.stringify(matrix),before);
+});
+await test("untargeted associations use signed wrapped sums and signed timestamps without negative zero", () => {
+  const matrix={spriteKeys:[],goalKeys:[{id:20000,indices:[0,1]}],values:[0x7fffffff,1],timestamps:[-1,-2]};
+  equal(lookupGoalAssociation(matrix,20000,null),{value:-1073741824,timestamp:0,indices:[0,1]});
+  matrix.values=[-1,0];
+  const result=lookupGoalAssociation(matrix,20000,null);
+  equal(result.value,0);
+  assert(!Object.is(result.value,-0),"Returned floating negative zero");
+});
+await test("an empty stored goal key surfaces the native untargeted divide fault but not a missing targeted match", async () => {
+  const matrix=associationFixture();
+  matrix.goalKeys[0].indices=[];
+  await rejects(()=>lookupGoalAssociation(matrix,20000,null),/divide by zero/);
+  equal(lookupGoalAssociation(matrix,20000,matrix.spriteKeys[0]),{value:0,timestamp:0,indices:[]});
+  equal(lookupGoalAssociation(matrix,20001,null),{value:0,timestamp:0,indices:[]});
+});
+await test("malformed association matrices and lookup identifiers are rejected before lookup", async () => {
+  for (const patch of [{values:[1]},{timestamps:[0,0,NaN]},{values:new Array(3)},
+    {spriteKeys:new Array(1)},{spriteKeys:[{id:7,guidHex:"bad",indices:[]}]},
+    {goalKeys:[{id:40000,indices:[]}]},{goalKeys:[{id:20000,indices:[-1]}]},
+    {goalKeys:[{id:20000,indices:[3]}]},{goalKeys:[{id:20000,indices:new Array(1)}]}]) {
+    await rejects(()=>validateGoalAssociations({...associationFixture(),...patch}),/Association/);
+  }
+  await rejects(()=>validateGoalAssociations(null),/Association/);
+  await rejects(()=>validateGoalAssociations({spriteKeys:[],goalKeys:[],
+    values:new Array(33000).fill(0),timestamps:new Array(33000).fill(0)}),/budget/);
+  for (const target of [undefined,{},false,{id:0,guidHex:"bad"}]) {
+    await rejects(()=>lookupGoalAssociation(associationFixture(),20000,target),/Association lookup/);
+  }
+  await rejects(()=>lookupGoalAssociation(associationFixture(),32768,null),/Association lookup/);
+});
+await test("goal attitude uses the native don't-care similarity and preserves association details without mutation", () => {
+  const matrix=associationFixture(), before=JSON.stringify(matrix);
+  equal(projectGoalAttitude(matrix,20000,null),
+    {value:65,similarity:50,signedSum:65,association:{value:15,timestamp:200,indices:[0,1,2]}});
+  equal(projectGoalAttitude(matrix,20000,matrix.spriteKeys[0]),
+    {value:80,similarity:50,signedSum:80,association:{value:30,timestamp:0,indices:[2]}});
+  projectGoalAttitude(matrix,20000,null).association.indices.push(999);
+  equal(JSON.stringify(matrix),before);
+});
+await test("goal attitude wraps the signed sum before clamping, including integer extremes", () => {
+  for (const [bias,sum,value] of [[-2147483648,-2147483598,0],[-51,-1,0],[-50,0,0],[-49,1,1],
+    [0,50,50],[49,99,99],[50,100,100],[51,101,100],
+    [2147483597,2147483647,100],[2147483598,-2147483648,0],[2147483647,-2147483599,0]]) {
+    const matrix={spriteKeys:[],goalKeys:[{id:20000,indices:[0]}],values:[bias],timestamps:[123]};
+    const result=projectGoalAttitude(matrix,20000,null);
+    equal(result,{value,similarity:50,signedSum:sum,association:{value:bias,timestamp:123,indices:[0]}});
+    assert(!Object.is(result.value,-0),"Returned floating negative zero");
+  }
+});
+await test("native absence contributes zero association, not zero attitude, while ordered duplicate links survive", () => {
+  const matrix=associationFixture();
+  for (const [code,target] of [[20001,null],[20000,{...matrix.spriteKeys[0],id:8}]]) {
+    equal(projectGoalAttitude(matrix,code,target),
+      {value:50,similarity:50,signedSum:50,association:{value:0,timestamp:0,indices:[]}});
+  }
+  matrix.goalKeys[0].indices=[0,0,1];
+  matrix.goalKeys.push({id:20000,indices:[2]});
+  matrix.spriteKeys.push({...matrix.spriteKeys[0],indices:[1]});
+  equal(projectGoalAttitude(matrix,20000,null).value,63);
+  equal(projectGoalAttitude(matrix,20000,matrix.spriteKeys[0]).value,75);
+});
+await test("attitude projection never turns malformed input or native division faults into default 50", async () => {
+  await rejects(()=>projectGoalAttitude(null,20000,null),/Association/);
+  await rejects(()=>projectGoalAttitude({...associationFixture(),values:[1]},20000,null),/Association/);
+  await rejects(()=>projectGoalAttitude(associationFixture(),32768,null),/Association lookup/);
+  await rejects(()=>projectGoalAttitude(associationFixture(),20000,undefined),/Association lookup/);
+  const matrix=associationFixture();
+  matrix.goalKeys[0].indices=[];
+  await rejects(()=>projectGoalAttitude(matrix,20000,null),/divide by zero/);
+  equal(projectGoalAttitude(matrix,20000,matrix.spriteKeys[0]).value,50);
+});
+await test("native goal labels preserve class codes, reserved absence and gaps rather than registry indices", () => {
+  equal(Object.keys(NATIVE_GOAL_LABELS).length,105);
+  assert(Object.isFrozen(NATIVE_GOAL_LABELS),"Native labels are mutable");
+  equal(NATIVE_GOAL_LABELS[20000],"No specific goal");
+  equal(NATIVE_GOAL_LABELS[20045],"GoalIdle");
+  equal(NATIVE_GOAL_LABELS[20074],"GoalPropUsed");
+  equal(NATIVE_GOAL_LABELS[20085],"GoalSharpenClawsOnSprite");
+  for (const code of [0,44,20044,20050,20077,20078,32767]) equal(NATIVE_GOAL_LABELS[code],undefined);
+});
+await test("goal tokens resolve explicit registry order, not arithmetic class-code offsets", () => {
+  const registry=Object.freeze([20085,20045,-123,20074,20045]);
+  for (const [index,code] of [[-1,20000],[0,20085],[1,20045],[2,-123],[3,20074],[4,20045]]) {
+    equal(resolveGoalAssociationToken(registry,{goalIndex:index,target:null}),{goalCode:code,target:null});
+  }
+  equal(resolveGoalAssociationToken([],{goalIndex:-1,target:null}),{goalCode:20000,target:null});
+});
+await test("native null and EmptySprite take the untargeted branch without reading an identity", () => {
+  const empty={kind:"empty",get id(){throw new Error("Read EmptySprite ID");},
+    get guidHex(){throw new Error("Read EmptySprite GUID");}};
+  for (const target of [null,empty]) {
+    const resolved=resolveGoalAssociationToken([],{goalIndex:-1,target});
+    equal(resolved,{goalCode:20000,target:null});
+    equal(projectGoalAttitude(associationFixture(),resolved.goalCode,resolved.target).value,65);
+  }
+});
+await test("native pet identities preserve GUIDs while non-pets match a zero-GUID class key", () => {
+  const matrix=associationFixture();
+  matrix.spriteKeys.push({id:7,guidHex:"0".repeat(32),indices:[1]});
+  const pet={kind:"pet",id:7,guidHex:matrix.spriteKeys[0].guidHex.toUpperCase()};
+  const object={kind:"object",id:7,get guidHex(){throw new Error("Read non-pet GUID");}};
+  for (const [target,value,index] of [[pet,80,2],[object,40,1]]) {
+    const resolved=resolveGoalAssociationToken([20000],{goalIndex:0,target});
+    const result=projectGoalAttitude(matrix,resolved.goalCode,resolved.target);
+    equal(result.value,value);
+    equal(result.association,{value:value-50,timestamp:0,indices:[index]});
+  }
+});
+await test("token resolution returns independent canonical identity data", () => {
+  const target=Object.freeze({kind:"pet",id:-32768,guidHex:"AB".repeat(16)});
+  const token=Object.freeze({goalIndex:0,target}), registry=Object.freeze([32767]);
+  const resolved=resolveGoalAssociationToken(registry,token);
+  equal(resolved,{goalCode:32767,target:{id:-32768,guidHex:"ab".repeat(16)}});
+  resolved.target.id=5;
+  equal(token.target.id,-32768);
+  equal(resolveGoalAssociationToken(registry,token).target.id,-32768);
+});
+await test("unsupported registry, token and target inputs fail instead of becoming no-specific-goal", async () => {
+  for (const registry of [null,{},[32768],[1.5],new Array(1),new Array(65537).fill(20000)]) {
+    await rejects(()=>resolveGoalAssociationToken(registry,{goalIndex:-1,target:null}),/Goal registry/);
+  }
+  for (const token of [null,{}, {goalIndex:-2,target:null},{goalIndex:1,target:null},{goalIndex:0.5,target:null}]) {
+    await rejects(()=>resolveGoalAssociationToken([20000],token),/Goal token index/);
+  }
+  for (const target of [undefined,{},false,{kind:"sprite"},{kind:"pet",id:1,guidHex:"bad"},
+    {kind:"pet",id:40000,guidHex:"0".repeat(32)},{kind:"object",id:32768}]) {
+    await rejects(()=>resolveGoalAssociationToken([20000],{goalIndex:0,target}),/Goal token target/);
+  }
+});
 await test("native head aim advances with default acceleration and damping without input mutation", () => {
   const initial = [0, 0, 0], target = [64, -64, 0];
   const trace = headAimTrace(initial, target, 80);
