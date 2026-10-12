@@ -44,6 +44,31 @@
         <label for="angle">Viewing angle</label><input id="angle" type="range" min="-180" max="180" value="-30">
         <p class="small-note">This lab does not read or write browser pet saves. It does not run the Windows game.</p>
         <p><a href="/textures" target="_blank" rel="noopener">Inspect original coat textures</a></p>
+        <details>
+          <summary>Native idle-goal probe</summary>
+          <p class="small-note">Explicit research inputs, not saved personality or live AI. Tests the default idle filter and initial plan for the selected breed's species. This does not select between goals or start playback.</p>
+          <form id="idle-goal-form">
+            <fieldset id="idle-inputs" disabled>
+              <legend>Native idle inputs</legend>
+              <label for="idle-age">Native age value</label>
+              <input id="idle-age" type="number" min="0" max="100" step="1" value="6" required>
+              <label for="idle-context">Search context (raw integer)</label>
+              <input id="idle-context" type="number" min="-2147483648" max="2147483647" step="1" value="3" required>
+              <label class="transition-toggle" for="idle-primary"><input id="idle-primary" type="checkbox"> Real primary target</label>
+              <label class="transition-toggle" for="idle-secondary"><input id="idle-secondary" type="checkbox"> Real secondary target</label>
+              <label for="idle-shell">Shell field +0x30 (raw integer)</label>
+              <input id="idle-shell" type="number" min="-2147483648" max="2147483647" step="1" value="1" required>
+              <label for="idle-parameter">Goal token +0x28 (raw integer)</label>
+              <input id="idle-parameter" type="number" min="-2147483648" max="2147483647" step="1" value="0" required>
+              <label for="idle-random">Raw MSVCRT rand sample</label>
+              <input id="idle-random" type="number" min="0" max="32767" step="1" value="200" required>
+              <button type="submit">Inspect idle goal</button>
+            </fieldset>
+          </form>
+          <p id="idle-result" class="small-note" role="status">No idle probe run.</p>
+          <button id="idle-load-action" disabled>Inspect mapped base-species action</button>
+          <p class="small-note">The shell field's meaning and goal lifecycle remain undecoded. CatMoment needs world-target behavior. A mapped action may also contain unsupported commands; inspecting it does not imply it can play.</p>
+        </details>
       </aside>
       <section class="card script-content">
         <h2 id="action-title">Loading command metadata...</h2>

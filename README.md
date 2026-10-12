@@ -146,6 +146,860 @@ using guessed offsets. No Windows executable is needed after import.
   offline neglect. Viewing angle and animation preview are not saved.
 - Responsive desktop/mobile layout. Carrying currently requires a right mouse button.
 
+## Original-copy playroom
+
+Open **http://127.0.0.1:8000/original** to play with an individual appearance
+copy, without replacing the default prototype pet. Choose a local `.pet` file,
+or select Chip/Jester from the private demo copies in `local/pet-samples`.
+These copies are Git-ignored; the original installation files remain untouched.
+The server lists only those two fixed filenames at `/api/pet-samples` and serves
+their complete bytes at `/api/pet-samples/chip` and `/api/pet-samples/jester`.
+Anyone able to reach this local server can download those copies; do not expose
+it on an untrusted network. Missing copies do not prevent local-file import.
+
+Import verifies the supported header, whole-file delimiter-framed checksum and
+saved LNZ framing, then sends only the two decoded definitions and animation
+index to the same-server individual renderer. Installed breed resources provide
+animation, palette and textures; the saved adult and juvenile definitions
+provide individual anatomy. The playroom uses reconstructed geometry,
+animated attachments, coat sampling and whiskers, with saved age/fatness.
+Display zoom, yaw and actor texture placement remain approximate.
+
+The two definitions, nine native brain snapshots, scene, position and mutable
+prototype needs are stored under **`petz-online.original-copy.v1`** in this
+browser profile/origin. The default playroom continues using
+`petz-online.prototype.v1`; this mode does not access that slot. Replacement
+requires confirmation. Failed reads/rendering leave the existing copy intact,
+and unavailable storage is reported explicitly rather than claiming a save.
+Reload restores the copy; progress is not written to the server or `.pet` files.
+
+Fullness and energy start from native snapshots, happiness starts at the
+prototype value 85, and age/fatness remain fixed native snapshots. Walking,
+petting, feeding, ball chasing and carrying still use **prototype rules, not
+original AI**. Genetics, personality, relationships, clothing, original toy
+behavior and compatible `.pet` export are not imported or implemented here.
+The read-only `/pets` inspector remains separate and never changes either slot.
+
+The **Original scripted motion** controls execute a selected base-species SCP
+action (variant 0) on the imported pet's own LNZ anatomy, coat, age and fatness.
+The initial examples are CAT action 1244 and DOG action 205. Playback uses the
+same bounded interpreter as the script lab, including supported calls, loops,
+yaw and explicit glue joins. The saved definition's default glue ball takes
+precedence over the stock breed's. Cross-animation frame IDs preserve order,
+duplicates, rotations and per-frame size changes. Rendering applies the glue
+timeline after individual anatomy reconstruction, with a fixed first-pose
+reference even when radii change.
+
+Actions play once and restore the previous animation. Prototype needs/movement
+pause during playback; ordinary interactions interrupt it. Failed requests
+retain the current animation. The individual renderer permits **1–256 frames**
+per action, including any inserted transitions; longer traces, unsupported
+commands and missing geometry fail explicitly rather than playing a truncated
+action. **Include native state transitions** enables the existing native
+eligibility/ordered-path planner for the entire trace, including nested calls.
+An empty starting-state field uses the source header's native default (CAT 79,
+DOG 28), not a guessed pose. A numeric value must be valid for that species.
+For Jester, starting state 130 and action 10 inserts CAT action 525's nine frames
+before action 10's eight, ending at state 130. Disabled transitions preserve the
+previous direct-action behavior. Missing or unsupported connecting actions
+reject the whole request without replacing the current animation.
+
+The supplied starting state is a **research input**, not read from the save or
+inferred from the displayed animation. The final state is reported for the last
+successful trace but not persisted or reused for the next request: playback
+still restores the previous animation, so pretending that final state is the
+pet's live pose would be incorrect. Cross-request pose continuity, automatic
+alignment/glue insertion, world targets and cue consumers remain missing;
+randomness uses research seed 1.
+
+**Play original sounds** is an optional, initially unchecked
+control. Audio resumes from the Run gesture before fetching assets, decodes the
+original PCM through the same verified sound loader as the script lab, and
+dispatches each request at its trace-frame boundary. Try Chip with DOG action
+133 to hear both original sniff requests. Missing sounds and blocked audio
+fail explicitly; the current animation is retained if preparation fails.
+Sound-enabled actions continue advancing while another request loads so their
+motion and sound timelines do not pause independently. Completion sounds may
+finish after the motion, but Stop, interaction, successful replacement, hiding
+the page or leaving it silences them. Hiding/leaving also cancels pending action
+preparation, even if the page becomes visible before the response arrives.
+These checks prevent unwanted playback; they do not reproduce native mixer,
+spatialization or wall-clock timing. It is an engine
+connection, **not automatic original AI**; running actions does not alter the
+native snapshots or add script state to the browser save.
+
+### Native goal-selection groundwork
+
+The [developer interview shared on the RKC forum](https://petzforum.proboards.com/thread/65792/official-interview-petz-dev)
+provides useful design context (including screenshots supplied by the user):
+objects expose descriptive properties that guide target selection; apparent
+edibility and actual nutrition can differ; unmet drives and frustration affect
+later decisions; some preferences are assigned at birth while other behavioral
+traits are inherited and mutate. This supports reconstructing needs, object
+properties and decision history rather than choosing random animations.
+The interview describes a state machine with history-dependent behavior, but
+does not establish exact Petz 5 formulas, trait offsets or inheritance rules.
+Those still require evidence from the supplied files.
+
+The interview also describes artist-authored skeletons with ambient animation
+adjustments, rather than an IK system, and specifically attributes Petz 4 fuzz
+to horizontal shifts of rendered circle scanlines. These are research leads,
+not proof that every Petz 5 rendering path is identical. Its tentative account
+of toy-library loading is not a reason to execute native toy DLLs in the browser.
+
+The playroom **still does not select its own native goals**. A separate tested
+primitive, `web/goal-selection.js`, now reconstructs the non-overflowing
+candidate weighting and choice stage, without inventing eligibility scores,
+personality attitudes, world targets or a substitute native RNG.
+
+Read-only disassembly of the supplied executable establishes:
+
+- `GoalManager::SearchGoals`, `0x51c450..0x51c864`, iterates registered goals in
+  registry order, calls each goal's filter and skips zero filter results.
+  It separately obtains `Personality::GetAttitudeTowardsGoal`. At
+  `0x51c6cf..0x51c6f0`, it calculates
+  `trunc((attitude - 50) * 0.02 + 1)` **before** multiplying by the filter
+  return value. The double constants at `0x5a9588` and `0x5a9540` are `0.02`
+  and `1.0`; `0x594300` dispatches to imported MSVCRT `_ftol`.
+  `GetAttitudeTowardsGoal` clamps its result to 0–100 at
+  `0x52fde3..0x52fe1c`. Thus attitudes 0–49 suppress a candidate, 50–99
+  retain its filter weight, and 100 doubles it. This is not smooth percentage
+  weighting. The filter's separate priority output is not this weight.
+- `GoalManager::NewAddGoalFromToDoList`, `0x51c931..0x51c99b`, sums candidate
+  weights at record offset `0x34` (record stride `0x3c`), does not draw when the
+  total is nonpositive, and calls native `rand2(0, total)`. The helper at
+  `0x490bc0..0x490be8` calls imported MSVCRT `rand`, shifts its result right
+  two bits and takes a remainder modulo `total + 1`.
+  Selection scans the existing order, skips zero weights, and accepts the
+  first nonzero weight for which the remaining draw is **less than or equal**
+  to the weight. The first positive candidate therefore owns the zero
+  endpoint too; neither sorting candidates nor replacing this with a
+  conventional half-open weighted choice preserves native behavior.
+- `GoalIdle::Filter`, `0x540a40..0x540c8f`, returns filter weight 50 and
+  priority 75 for the default goal only when the pet is not newborn,
+  search context is 3, and neither target refers to a real sprite.
+  Null and native EmptySprite targets are both absent. `idleGoalFilter`
+  accepts explicit target-presence flags and reports why a pet is ineligible.
+  The default constructor at `0x5409f0` allows infants but not newborns;
+  the PetSprite main-vtable slots +0x47c/+0x480 resolve to those age predicates.
+  `PetzInfo::GetIsNewborn`, `0x4db1a0`, excludes ages 0 through 5 in the
+  supported saved-age domain 0 through 100. Custom/mutated goal flags and
+  other age domains are not modeled.
+- `initialIdlePlan` reconstructs only status-0 dispatch in
+  `GoalIdle::Execute`, `0x540ca0..0x540dab`, not its complete lifecycle.
+  Cats consume one raw random sample: `(sample >> 2) % 100 < 50` chooses
+  plan 12 (CatMoment). Dogs consume no sample here. Otherwise plan 53
+  (Metascript) receives unified action 601 when CShlGlobals+0x30 is zero,
+  or 389/390 when that field is nonzero and GoalToken+0x28 is zero/nonzero.
+  Its next two parameters are `goalParameter === 0 ? 1 : 0` and 0.
+  The shell field is initialized to 1 at `0x478b5f`; its meaning remains
+  undecoded and it must not be inferred from the pet's species.
+- These are registry indices, not constructor class IDs or exception-unwind
+  counters. `RegisterDefaultPlans`, `0x511c80`, includes an unexported
+  constructor call at `0x512ed4` that a named-constructor-only scan misses.
+  Including that registration places Metascript at 53. `DispatchPlan`,
+  `0x50c160`, indexes the registry directly; the separate
+  `GetPlanByPlanName` instead searches the +0x14 field.
+- `idleActionForSpecies` covers only these three verified unified actions.
+  `PetSprite::MapFromUAction`, `0x57d460`, reads the cat table at `0x6527fc`
+  or dog table at `0x65335c`: unified 389/390/601 map respectively to
+  CAT 816/1565/1148 and DOG 260/1542/1235. These are base-species SCP IDs;
+  unsupported mappings fail rather than guessing a fallback.
+
+The primitive requires externally supplied non-negative filter/weight values
+and actual 0–32767 MSVCRT-style random samples. It consumes one sample only
+when the total is positive and returns an explicit no-candidate result for an
+empty/all-zero list. Signed-overflow cases and negative candidate weights are
+not enabled: products/totals must be at most `0x7ffffffe`, leaving room for the
+native inclusive divisor. The 4096-candidate limit is a browser research
+budget, not a recovered game limit. Tests cover all 101 attitude values,
+every one of the 32768 raw sample values, boundary ownership, zeros, order,
+random-consumption count and invalid/overflowing inputs. This is groundwork
+for the real goal manager, not a claim that autonomous AI is complete.
+
+The **Native idle-goal probe** in **http://127.0.0.1:8000/scripts** exposes
+the verified filter and initial dispatch using explicit research inputs.
+It does not read saved personality, search competing goals, create live
+targets, or start playback. A Metascript result can load its mapped
+base-species action into the existing inspector, at variant 0.
+CatMoment is explicitly reported as requiring an unimplemented world-target
+state, not replaced with a convenient animation. The mapped cat scripts
+and unified-601 scripts also contain world-look commands that the trace
+runner does not currently support. DOG 260 and 1542 can reach those commands
+through nested action calls as well. Inspection does not imply playability.
+Changing the breed or probe inputs invalidates the previous result.
+
+#### World-look commands: verified blockers, not skipped effects
+
+The SCP jump dispatcher at `0x4827c7` uses a byte-index table at `0x485450`
+and a target table at `0x485360`. Reading those tables establishes:
+
+- `lookAtRandomPt0`, opcode `0x40000019`, reaches `0x484035..0x484109`.
+  It resets head/eye state, consumes two raw random samples, selects a point
+  from the shell rectangle at CShlGlobals+0x2ac, clears the tracked-sprite
+  reference, and calls `SetHeadTarget(point, 0)`. Each coordinate uses
+  `(sample >> 2) % span + origin`, with right/bottom excluded. This handler
+  has no zero-span fallback.
+- `lookAtUser0`, opcode `0x4000001d`, reaches `0x4841e5..0x484252`.
+  It resets head/eye state, sets the +0x408 Fudger target to the negative
+  current body yaw and +0x4c0 to zero, clears the tracked sprite, and assigns
+  head/eye mode fields +0x3240 = 2 and +0x3230 = 0.
+- `lookFoward0` (the native spelling), opcode `0x4000001e`, reaches
+  `0x484257`. It resets head/eye state, calls `SetHeadTarget(null, 0)` and
+  clears the tracked sprite. The null-target branch at `0x480cd3..0x480d12`
+  sets targets on four Fudgers (+0x408, +0x4c0, +0x910, +0x9c8) to zero
+  and assigns +0x3240 = 1. This is not a no-op.
+
+`ResetHeadEyes` is at `0x47e7d0`; `SetHeadTarget` is at `0x480cb0`.
+The similarly named `CharacterSprite::LookAtRandomPoint` and `LookForward`
+are **not aliases for these SCP handlers**: the former samples the sprite's
+draw rectangle instead, and the latter additionally zeros a different
+Fudger (+0x578). Their names alone are not sufficient implementation evidence.
+Head/eye channel updates, projected head-ball coordinates and their geometry
+effects still need to be reconstructed together before enabling these opcodes.
+The texture lab has an opt-in **Explicit head-rotation experiment**:
+it treats the selected swatch ball as a head ball and applies fixed research
+angles to its texture basis only. It does not select native head membership,
+move body geometry, update eye tracking, or enable the blocked script commands.
+
+`DoHeadRotation`, `0x456170..0x45628e`, subtracts an optional signed-short
+pivot, rotates XY (roll), YZ (pitch), then XZ (yaw), and restores the pivot.
+Every stage uses signed 32-bit products and an arithmetic shift by eight.
+This order differs from raw animation rotations. `rotateHeadPoint` preserves
+that order and overflow behavior for normalized -128..128 research angles.
+`RotateBallPoint`, `0x456420..0x456484`, applies this head transform after raw
+animation rotation when constructing a head ball's orientation basis.
+The coordinate pass at `0x456990..0x456a6c` instead uses the species neck key ball
+at +0x87c as pivot, after attachment/projection construction and before scale.
+It stores signed-short coordinates and leaves raw rotation bytes unchanged.
+The new optional head timeline in `rawOrientationTrace` composes the basis
+without replacing those bytes; zero-radius frames still freeze texture history.
+The default path remains neutral and preserves its existing output shape.
+
+**Explicit body head rotation** now applies this coordinate pass and the matching
+coat transform together in the textured skeleton experiment. Yaw, pitch and roll
+are research inputs; the model helper accepts a bounded per-frame timeline.
+The optional **Aim from neutral using native head dynamics** turns those inputs
+into targets, starting all three head angles and velocities at zero.
+It advances once per preview frame, using the recovered default rate 1000
+(10 angle units per update), acceleration time 3, damping 90% and braking 0.
+The displayed head-angle values and scrubbing use the same precomputed timeline
+as geometry and texture orientation. This does not infer a live saved head pose,
+dispatch a goal, or turn the pet toward a real world target.
+Native script commands do not yet generate this timeline.
+The option is off by default and does not change either playroom's saved pet.
+Head enlargement remains a separate option: its pivot is the head ball
+(CAT 24 / DOG 52), whereas head rotation uses the neck (CAT 36 / DOG 54).
+
+Texture-model and individual-preview responses include `headRotation` metadata:
+the neck `pivot` and sorted head `balls`, including added-ball IDs. A breed
+`[Key Balls]` section replaces the master key list rather than merging rows.
+Missing or -1 neck keys produce an unavailable pivot; enabling head rotation
+then fails explicitly instead of guessing a head center.
+
+Added membership is not just the parent's final head flag:
+
+- `SetBodyAreaDefaults`, `0x46e720..0x46e81c`, starts with the species category
+  tables at `0x5aab44` (cat) and `0x5aad5c` (dog). Add Ball operand 11 (zero-based),
+  decoded into +0x28 at `0x470c2c`, supplies an explicit area; zero inherits the
+  earlier parent's category, including chained attachments.
+- Added category-8 head balls inspect their connected Linez in reverse order.
+  Neighbor categories other than body (1) and head (8) replace the candidate.
+  This happens in added-ball order, before breed body-area section overrides.
+  `AddLineSpec`, `0x472dd0`, appends each connection in source order.
+- `FixupBodyAreas`, `0x46e820`, marks whisker tips as area 14 and updates added
+  storage too. The final `InitAddedBallz`, `0x472880`, restores added categories
+  from that storage; it does not retain added-index body-area section overrides.
+  Base membership reuses the existing version-gated head-area decoder.
+
+Only included, active group-0 attachments rotate. Omitted base head balls still
+move because they can drive lines or attachments; inactive added placeholders
+remain untouched. Geometry is stored as signed shorts after each head transform,
+then native scaling runs. Radii, raw rotation bytes, palette and whisker
+connections are unchanged. Textured and flat-color previews use the same turned
+geometry. Clothing, activation of nonzero groups, dynamic eyes, live head targets
+and the full AI-driven channel lifecycle remain outside this experiment.
+
+`UpdateFudgers`, `0x485b94..0x485c12`, connects the +0x408/+0x4c0/+0x578
+channels to actor fields +0x320c/+0x3210/+0x3214, matching the three
+HeadTrackParams fields. `InitScriptSprite`, `0x47cdf2..0x47ce6e`, sets
+head yaw to FudgeMode 2 but pitch and roll to mode 1, with the aim defaults
+above. `DoFudgeModeAim`, `0x469e64..0x469e8c`, uses direct target-minus-current
+for mode 2, whereas mode 1 uses `MinDiffAngle`. Both normalize angular output.
+Thus yaw from +120 toward -120 starts at +117, while pitch/roll start at +123.
+The browser reuses the tested yaw solver with this one verified difference;
+global yaw behavior is unchanged. The native update gate at `0x485b86` checks
+ScriptSpriteInitMode (+0x2d5c) is zero. Live lifecycle guards, later target/limit
+changes and remaining eye updates are not yet modeled.
+
+#### Eyelids: opt-in native circle and iris rendering
+
+The texture lab now has an opt-in **Rendered eyelids and irises** pass.
+These are not just additional skeleton frames. The original `DrawEyeball`
+(`0x459ba0..0x45a569`) draws the iris, adjusts its placement against the lid
+edge, then draws a colored, rotated partial circle over the eye.
+`EyelidInfo::Init` (`0x46d960`) reads color/material information separately.
+The pose helper remains separate from rendering. Zero-fuzz circle coverage,
+rotated lid scan conversion and iris displacement are now implemented for the
+neutral preview camera. Automatic blinking and the live actor lifecycle remain
+unimplemented; neither playroom enables this experimental pass.
+
+To see it on a real breed, open `/textures`, enable **Apply native frame sizing**,
+expand **Rendered eyelids and irises**, enable its checkbox, choose an expression,
+and load the skeleton. It works in both textured and flat-color views and follows
+the optional explicit head rotation/aim timeline. Frame scrubbing reconstructs the
+same pixels in either direction. Expressions supply static values unless the
+explicit eyelid-easing experiment is enabled; neither restores runtime state.
+Closed/wide-open start from the normal slants in this UI.
+Changing eye, gaze or expression controls invalidates loaded and pending previews.
+
+The texture/individual model's `eyes` metadata identifies left/right eye and iris
+balls, their render colors and the eyelid color/material. Species `[Eyes]` defaults
+are CAT right/left 15/14 with irises 28/27, DOG 32/8 with irises 38/14.
+A complete breed `[Eyes]` section replaces those pairs.
+Eyelid color defaults to 244 (`0x46ea5f..0x46ea70`); explicit
+`[256 eyelid color]` values use `EyelidInfo::Init`'s aliases before circle-render
+palette aliases. Malformed or unsupported metadata fails explicitly.
+
+Rendering details:
+
+- `_initStaticCircleLookup`, `0x464870..0x464b95`, supplies symmetric
+  zero-fuzz scanline spans. Edge coverage uses the circle integral and a
+  half-pixel area threshold, not a browser arc or center-distance mask.
+  The first candidate uses the circle intersection; subsequent candidates
+  integrate each whole pixel separately. Large circles can trim several pixels.
+  Nonzero fuzz tables additionally consume native randomness and are not used.
+- A radius `r` circle uses the native `2*r - 1` lookup size inside a `2*r`
+  image extent. Supported radii are 1..64; zero-radius eyes do not draw.
+  These exact eye images replace the old generic eye/iris ball draws without
+  changing other body circles, depth ordering or saved models.
+- `XFillCircleEx` routes the eyelid's -4 mode through
+  `NormalizeAngle(128 - edgeAngle)` to `XFillRotatedCircle`, `0x4651e0`.
+  Its cutoff is `trunc(2*r*closure/100) - 1`. Cutoffs below one draw nothing.
+  Near-horizontal angle branches use row spans; other angles increment a
+  tangent-based intersection and round it away from zero per scanline.
+  DIB bottom-up rows are converted to browser top-down coordinates.
+- `DrawEyeball`, `0x459c18..0x459cd4`, derives the iris offset from the projected
+  eye/iris centers, applies the gaze mode below, and truncates its radial clamp to the eye radius.
+  `0x45a2e3..0x45a4da` pushes the iris away from a closing lid using rounded
+  sine/cosine displacement. Iris pixels are intersected with the white-eye
+  circle, then the lid is drawn last so the iris cannot show through it.
+
+The pass requires native frame sizing and neutral global actor/camera yaw.
+Each eye independently respects head membership. Unsupported camera changes
+fail before drawing. Fuzz, iris outlines, paintballs, eyelid material adjustments,
+dynamic eye-size changes and world-target tracking remain absent. Other body
+coverage/depth limitations still apply; this is not a claim of complete visual parity.
+
+**Iris direction mode** exposes the recovered native gaze stage:
+
+| Native mode | Preview choice | Offset before radial clamping |
+| --- | --- | --- |
+| 0 | Original animated iris position (default) | Projected iris center minus eye center |
+| 1 | Add explicit native eye offset | Animated offset plus the X/Y eye-target channel outputs |
+| 2 | Center before eyelid adjustment | Zero, discarding the animated offset |
+
+`DrawEyeball`, `0x459c4f..0x459c7e`, reads mode from BallState+0x88.
+Mode 1 adds BallState+0x80/+0x84, corresponding to actor+0x3238/+0x323c;
+mode is actor+0x3240. Mode 2 zeroes both offsets before continuing.
+Only those three modes are exposed; unknown modes fail rather than receive
+invented semantics. Offsets are native drawing units (right/down positive),
+not browser CSS pixels or world targets.
+
+`irisGazeOffset` in `web/eyelids.js` performs this stage without modifying
+the source offset or gaze settings. `BaseTexturePreview` accepts an optional
+`gaze` alongside `eyelids`, for example `{mode:1,x:12,y:-4}` or `{mode:2}`.
+It requires the native eye pass, precomputes each eye's adjusted offset from
+the final frame geometry, and validates all active-eye frames before playback.
+The original iris-ball geometry and all non-eye parts, including breed ear
+attachments, remain unchanged. Later mutation of a caller's gaze object
+cannot change a prepared preview.
+
+Mode-1 input offsets are restricted to -32767..32767; combined offsets must
+also fit the existing overflow-safe iris raster domain. Centering does not
+bypass closing-lid displacement: for radius 10, closure 80 and lid angle 0,
+the centered iris is subsequently displaced to `[0,6]`. Likewise adding
+`[-30,40]` to an animated `[30,-40]` yields `[0,0]` **before** clamping, not
+a shift applied to an already clamped iris. Both cases have exact regressions.
+Browser checks cover all 32 breeds' gaze raster pixels after head rotation,
+immutable option capture, pending-load cancellation, invalid inputs, backward
+scrubbing and restoration of the default animated position.
+
+This is a rendering-stage experiment, not automatic gaze. `SetHeadTarget`
+also converts actor/screen coordinates, updates head channels and uses live
+flags; the original look opcodes remain unsupported rather than being reduced
+to this one operation. `CalcEyeDir` rotates and averages eye-basis vectors;
+its name alone does not establish world-target conversion.
+
+`eyelidPose` in `web/eyelids.js` implements the independently recovered
+pose portion (`0x459df3..0x45a2df`) for explicit raw eye rotations, optional
+head rotation and neutral global actor rotation:
+
+- Both eyes contribute their rotated up and across basis vectors. Components
+  are averaged with truncation toward zero (`0x45b3c0`), not selected from
+  just the eye currently being drawn.
+- Closure is clamped to 0..100. Zero bypasses the lid pass entirely.
+- Up-vector inclination selects the up/across edge-angle calculation at
+  absolute thresholds 64 and 192, with integer interpolation between them.
+- Slant is mirrored between left and right and reduced as closure increases.
+  Adjusted slants of absolute value at most 9 enter a separate compensation
+  branch using the across-vector inclination.
+- Positive small-slant corrections can also increase closure. The native
+  single-precision multiplier at `0x5a9598` is preserved; the result is rounded
+  away from zero. Final inclination compensation clamps nonzero lids to 1..100.
+- The result is an adjusted closure and normalized edge angle, **not** the
+  percentage of pixels covered. Conversion to pixel height and native circle
+  scan conversion are later operations.
+
+This can produce asymmetric results even from symmetric inputs. For neutral
+eye bases and normal targets (closure 20, slant 10), left output is closure 25,
+angle +8, while right is closure 20, angle -8. Do not "correct" that asymmetry
+by replacing the native small-slant branch with generic easing.
+
+`CharacterSprite::EyesNormal` through `EyesTired`
+(`0x4b74d0..0x4b7648`) set the following Fudger **targets**:
+
+| Expression | Both closure targets | Both slant targets |
+| --- | ---: | ---: |
+| Normal | 20 | 10 |
+| Closed | 100 | Unchanged |
+| Wide open | 0 | Unchanged |
+| Sad | 30 | 40 |
+| Mean | 30 | -40 |
+| Pleased | 65 | 20 |
+| Tired | 70 | 10 |
+
+The initialization strings identify +0x630/+0x6e8 as right/left eyelid
+height and +0x7a0/+0x858 as right/left tilt. These named CharacterSprite
+methods do not establish SCP opcode semantics by themselves.
+The **Native eyelid pose probe** on `/textures` copies expression targets
+into explicit static inputs and reports the calculation. It does not animate
+the Fudgers, draw pretend lids, infer saved expressions, or change pet storage.
+Malformed input clears the previous result and produces an explicit error.
+
+`PetSprite::HandleBlinking` (`0x51d770..0x51d8cb`) is separate again:
+when its countdown expires it stores actor+0x322c, assigns both closure
+outputs 100, and schedules `(rawRandom >> 2) % 2 + 2`. On reopening it copies
+that single stored value to both eyes and starts with
+`(rawRandom >> 2) % 100 + 30`. Positive countdowns only decrement and return;
+the next zero-count call changes state. Reopening also has additional
+shell/actor/brain-dependent branches, now implemented by `stepBlink` in
+`web/eyelids.js`:
+
+- The primary PetSprite vtable is `0x5b7e28`, confirmed by its constructor
+  at `0x4cfb23`. Slots +0x2b8, +0x310, +0x4f0 and +0x820 resolve to
+  `percentChance`, `AreWeAsleep`, `HandleBlinking` and `MapAndPlayPetSound`.
+- When the special flag at actor+0x3e35 is set, shell+0x30 is nonzero and
+  the pet is awake, reopening dispatches sound type **10**, then independently
+  samples a 50% chance to double the countdown and a 5% chance to clear
+  the flag. The flag's behavioral meaning and sound's name are not established.
+- Otherwise, fullness >=98 **or** fatness >=90 allows a 10% chance of
+  dispatching sound type **4**. These are XBrain records 1 and 2 respectively.
+- Chance tests use `(rawRandom >> 2) % 100 < percent`, not an inclusive
+  boundary. Sound dispatch occurs before the special-branch chance draws;
+  the explicit callback can consume randomness before those draws.
+
+`stepBlink` accepts explicit state/context and random/sound callbacks. It
+returns new state without mutating its inputs. Callback errors propagate;
+external sound/random side effects cannot be rolled back.
+
+Enable **Apply native blink layer (explicit timing)** within **Rendered eyelids and irises**
+on `/textures` to preview a deterministic frame-aligned timeline. Each frame
+performs one controller update; the initial phase is open. The initial countdown
+defaults to 4, and explicit raw close/reopen samples (0..32767) are repeated
+at each transition. With both samples 0, zero-based frame 4 closes with
+countdown 2 and frame 7 reopens with countdown 30. Backward scrubbing reproduces
+the same pixels. Timing changes invalidate any loaded or pending preview.
+
+This bounded trace fixes the special flag off and fullness/fatness to zero,
+so it emits no audio. It does **not** use the script VM's research RNG as a
+native random generator, infer saved eye state, or establish the original
+actor's update/draw scheduling or blink initialization. Blink-only mode does
+not advance intervening eyelid Fudgers; the separate explicit experiment below does.
+During a positive countdown the original controller does not reassert closure
+100; live Fudger updates may therefore affect it. Blinking remains opt-in in
+the texture lab, not autonomous pet behavior in either playroom.
+
+The next scheduling trace establishes these narrower facts:
+
+- `PetSprite::RunUpdate` receives the Host subobject, subtracts `0x3430`
+  to obtain the primary actor, and calls `HandleMiscEnvironment` at
+  `0x4d315f`, then `HandleMiscLayering` at `0x4d3169`. The latter calls
+  `HandleBlinking` first. Petting and biorhythm handlers occur later in
+  this path; other paths can bypass this block.
+- `UpdateFudgers` is primary-vtable slot +0x124. It reads the current left
+  closure output at +0x322c and right output at +0x3228, conditionally calls
+  `Fudger::InternalUpdate`, and writes the resulting outputs back
+  (`0x485c6a..0x485cb6`). Thus a prior blink output can become a Fudger input;
+  these are not independently stored visual overlays.
+- Fudger updates also occur through `PopScriptLight` at `0x48261a` and the
+  script-processing call site at `0x485167`. A controller-only timeline does
+  not reproduce these additional updates. Complete ordering against script
+  advancement and drawing still needs reconstruction before live integration.
+
+#### Explicit eyelid easing and blink feedback
+
+**Advance native eyelid Fudgers (explicit frame order)** on `/textures`
+adds the native linear aim solver to the eye preview. It starts both closure
+outputs at 20, both slants at 10 and all four velocities at zero. The selected
+expression becomes a target instead of an instantaneous pose. These are
+explicit experiment inputs, not reconstructed saved or initial actor state.
+
+Each preview frame advances the four eye channels, then optionally performs
+one blink-controller update. The blink's closure outputs feed the next
+frame's aim inputs; velocities are retained across closing and reopening.
+This is an explicitly chosen sequence of recovered operations, **not a claim
+that every native rendered frame runs them in this order**. Disabling easing
+preserves the previous static-expression and blink-only behavior. Input
+changes cancel pending/loaded previews, and scrubbing is deterministic.
+
+Verified controller details:
+
+- `InitScriptSprite`, `0x47ce73..0x47cf1e`, initializes both closure channels
+  as linear FudgeMode 0 with `SetDefaultAimRate(5000, 3, 90, 0)`, and both
+  slant channels with `(1000, 3, 90, 0)`. The rates become 50 and 10 per
+  update; acceleration is rate/3, damping 0.9, braking zero.
+- The later `XTrans`/`YTrans` setup reuses +0x858, but the final write at
+  `0x47cfbe` restores rate 1000, acceleration 3, damping 90 and braking 0.
+  `InitFudger` (`0x469b10`) writes the linear/circular mode only. No inferred
+  meaning is assigned to those reused names.
+- The constructor (`0x469a40..0x469b0e`) initializes velocity to zero and aim
+  enabled, with bounds INT_MIN through INT_MAX-1. Closure reset targets are
+  30 and slant reset targets zero in this setup; reset targets are distinct
+  from the preview's selected expression and explicit starting values.
+- Linear aim uses direct target-minus-current at `0x469e89`, without angular
+  normalization at `0x46a16a..0x46a188`. The shared `advanceAim` kernel in
+  `web/motion.js` retains the existing yaw/head solver's stopping-distance,
+  capture, acceleration, signed half-away rounding and damping arithmetic.
+  Yaw/head callers still apply their original difference and normalization rules.
+- `eyelidAimTrace` in `web/eyelids.js` accepts explicit initial/target values
+  and 1..256 updates, optionally with the existing explicit blink timing.
+  Initial/target closure inputs are limited to 0..100; resulting closures are
+  not prematurely clamped. Slants must remain in the eye renderer's -128..128
+  research domain. Later actor-specific limits/modes and other Fudger modes
+  are not simulated.
+
+Exact regression fixtures from the recovered arithmetic:
+
+| Experiment | Successive output values |
+| --- | --- |
+| Closure 20 toward 100 | 37, 69, 81, 100 |
+| Closure 20 toward 0 | 3, 0 |
+| Slant 10 toward 40 | 13, 19, 28, 33, 41, 45, 45, 42, 40 |
+| Normal targets, default blink timing, closure frames 4..7 | 100, 83, 51, 20 |
+
+Slant overshoot is intentional, not a generic ease-to-target replacement.
+The blink can remain in its holding phase while a subsequent aim update
+reduces closure. All 32 breeds are checked against equivalent per-frame
+static eye states in flat and textured rendering, alongside exact UI
+timing, overshoot, backward scrubbing, opt-out and save/audio isolation tests.
+
+The live scheduler has another gate: `PetSprite::PopScript`
+(`0x4d35d0..0x4d3613`, primary slot +0x4a0) skips script processing when
+actor+0x3e18 equals shell+0x368. Otherwise it calls `ScriptSprite::PopScript`
+and records that shell field only when result bit 0 is clear. State-machine
+handlers call this wrapper. This further prevents treating one rendered
+frame as an unconditional native Fudger update.
+
+At research seed 1, DOG 260 reaches action 269 variant 1's `lookAtRandomPt0`;
+DOG 1542 reaches action 1609 variant 1's `lookAtUser0`. Both fail explicitly,
+without playing a partial trace. The regression check then plays DOG 133's
+exact 15 sniff frames to verify that unsupported idle commands do not break
+the existing runner.
+
+## Original save inspector
+
+Open **http://127.0.0.1:8000/pets**, or use the playroom inspector link.
+Select a copy of an original `.pet` file. By default the browser reads **only
+the first 816 bytes** using a sliced local File/Blob. Optional saved-state
+inspection reads the first **3,335 bytes** instead. Individual LNZ/checksum
+inspection explicitly reads the **whole file**, with a 16 MiB inspector resource
+limit. None of these modes uploads the file, follows stored paths, accesses
+browser pet saves, imports a pet, or writes anything.
+The separate **Preview: send LNZ to this server** button is an explicit opt-in
+transfer of the two decoded definitions for in-memory rendering, described below.
+Clear removes the displayed information and file selection. New selections
+invalidate pending reads, and failures clear stale results.
+
+This is a **partial reader, not full save validation or `.pet` import/export**.
+It supports the `0x0acb0003` LoadInfo format written by the supplied executable.
+That version does not establish which Petz release originally created a file.
+Older versions, short headers, invalid checksums, unsupported species codes
+and unterminated text fields fail explicitly.
+
+Verified little-endian header layout:
+
+| Offset | Bytes | Interpretation |
+| --- | ---: | --- |
+| `0x000` | 2 | Signed native character ID; not an established unique pet identifier |
+| `0x002` | 256 | NUL-terminated save name |
+| `0x102` | 256 | NUL-terminated breed resource name |
+| `0x202` | 260 | NUL-terminated definition path; displayed only |
+| `0x306` | 10 | Undecoded padding/fields, retained in raw hex |
+| `0x310` | 4 | Species: 0 cat, 1 dog |
+| `0x314` | 4 | Undecoded flags/field |
+| `0x318` | 4 | Format version |
+| `0x31c` | 2 | Header checksum |
+| `0x31e` | 2 | Payload checksum; verified only in whole-file LNZ/checksum mode |
+| `0x320` | 16 | Undecoded extension, retained as hex |
+
+The checksum is the sum of all 816 unsigned bytes modulo 65536, treating
+the two header-checksum bytes as zero. It includes padding, the stored
+payload checksum and the extension. It is not cryptographic authentication.
+Names use Windows-1252 for display in this English-installation inspector;
+the code page is not established for other locales. All original header
+bytes are also exposed as hex without normalizing or rewriting them.
+
+Native evidence from the supplied executable (read as data, never launched):
+
+- `LoadInfo` initialization at `0x4c8f70`; name/path buffers and field defaults.
+- `LoadInfo::StreamOut`, `0x4c9190`, writes `0x320` bytes and, for versions
+  `0x0acb0002/3`, another 16 bytes. `StreamIn`, `0x4c91d0`, mirrors that layout.
+- `ConstructDNameFromBName`, `0x4c9140`, establishes the breed/path relationship
+  and species-1 Dogz versus species-0 Catz paths.
+- `SaveAnAdoptedPet`, `0x4d9d20`, uses the name at offset 2 for the filename.
+- `SaveAPet`, `0x4d8aa0`, writes the current version, computes the payload
+  checksum, then zeroes and computes the header checksum before writing.
+- The load path at `0x4d81b3..0x4d8298` reads, zeroes and recomputes that
+  checksum before proceeding to the separate payload decoder.
+
+Browser checks confirm the headers of fresh Scottie (57,610 bytes) and
+Calico (58,667 bytes) saves, matching independent checksums 7369 and 7091.
+Original installation files remain unchanged; optional demo copies now reside
+in the private, ignored project folder described above. Generated tests at
+**http://127.0.0.1:8000/tests/pet-save** cover every truncated length and
+single-byte header mutation, version/species boundaries, text bounds,
+byte-view offsets, unread payload accounting and input immutability.
+Genetics, personality and relationships remain unparsed. Individual LNZ text
+is available in the optional whole-file mode below; its rendering semantics
+are not fully validated. The separate canvas preview and opt-in `/original`
+playroom use the reconstructed rendering stages, while the default prototype
+playroom remains unchanged. No compatible-save writing is implemented.
+
+### Saved brain values and age
+
+Enable **Also inspect saved brain values** to read a bounded state prefix.
+Header-only mode remains independent: a bad or truncated state prefix does
+not prevent explicit header-only inspection. Switching modes or files, and
+clearing the selection, invalidates pending reads. A state-read failure never
+silently falls back to a successful-looking header report.
+
+For the supported version, `PetzInfoPOD` serialization after the header is:
+
+| File offset | Bytes | Contents |
+| --- | ---: | --- |
+| 816 | 17 | `p.f.magicpetzIII` followed by NUL |
+| 833 | 66 | Packed scalar fields, currently uninterpreted |
+| 899 | 2400 | Opaque fixed block |
+| 3299 | 36 | Nine little-endian signed 32-bit brain values |
+
+The inspector retains the entire 2,519-byte state prefix as raw hex, but
+interprets only the marker and nine values. `XBrain` occupies 44 bytes in
+memory but serializes **only its current four-byte value**. Object pointers,
+periodicity and other runtime settings are not nine 44-byte on-disk records.
+
+Channel order is energy, fullness, fatness, sickness, catnip effect, fleas,
+breeding drive, neglect and age. The inspector supports values 0 through 100;
+out-of-range signed values fail explicitly rather than being clamped.
+The original stream reader itself reads signed integers without that guard.
+These are saved snapshots, not live needs or a new simulation.
+
+Age is an internal quantity, **not calendar days**. Deterministic bands use
+newborn 0-5, infant 6-11, juvenile 12-29 and adult 30-100. The display follows
+the native `GetIsReallyJuvenile` / `GetIsReallyAdult` boundaries, not the
+separate probabilistic adult/juvenile behavior predicates. It does not
+establish that a pet can currently breed or reproduce all growth behavior.
+
+Native evidence:
+
+- `PetzInfoPOD::StreamOut`, `0x4dc280..0x4dc394`, and `StreamIn`,
+  `0x4dc3a0..0x4dc4bc`, establish the packed prefix and nine-record loop.
+- `XBrain::StreamOut` / `StreamIn`, `0x45b910` / `0x45b930`, transfer four
+  bytes from object offset +4; `GetVal`, `0x45b580`, returns that field.
+- Age predicates `0x4db1a0..0x4db35b` use record index 8 (memory offset
+  `8 * 44 = 0x160`) and thresholds 6, 12 and 30.
+
+Saved snapshots of the supplied Scottie and Calico both contain age 12 and
+fatness 50. Their energy/fullness values differ (99/49 versus 62/13 in the
+tested snapshots). Files can change when the original game saves again;
+testing uses read-only snapshots, not assumed permanent values.
+
+**In prefix-only mode the payload checksum remains unverified.** A valid
+header checksum does not protect these decoded values. The separate whole-file
+option below checks the payload sum. Full structural validation, genetics,
+ancestry and import into the playroom remain separate work.
+
+### Individual LNZ and payload checksum
+
+Enable **Inspect individual LNZ and payload checksum** to read the entire
+local file, including the saved brain values regardless of the prefix checkbox.
+Header-only remains the default. The 16 MiB limit is an inspector memory budget,
+not a claimed native file-format limit; oversized inputs fail before reading.
+Errors never silently downgrade to prefix/header success.
+
+The native payload checksum is the unsigned-byte sum modulo 65536 from
+offset 816 **up to, but not including,** the 15-byte `PFMAGICPETZIII` + NUL
+picture marker. Neither that marker nor the following picture data is covered.
+The inspector requires exactly one such marker in the file after the header,
+rejecting missing or ambiguous matches, including marker-like data in an opaque
+field or picture. It does not select the first/last match or hunt for a matching
+checksum. This is **delimiter-framed checksum verification**, not proof of the
+remaining payload's structure, completeness, authenticity or picture validity.
+A missing/truncated picture may still have a matching payload checksum.
+
+Adult and juvenile LNZ are reached structurally, not by scanning for a second
+lowercase marker:
+
+| Starting offset | Serialization |
+| --- | --- |
+| 3335 | Four undecoded bytes following the brains |
+| 3339 | Six packed saved-color fields, not yet interpreted |
+| 3345 | Signed count 512, then 512 one-byte entries |
+| 3861 | Signed count 15, then 15 four-byte entries |
+| 3925 | Signed count 512, then 512 four-byte entries |
+| 5977 | Four undecoded bytes |
+| 5981 | 17-byte lowercase state marker |
+| 5998 | Adult NUL-terminated LNZ, then sentinel `aa cc bb 03` |
+| Variable | Juvenile NUL-terminated LNZ, then the same four-byte sentinel |
+| Variable | Four bytes, 3,528 opaque bytes, then a signed appearance-record count |
+| Variable | Each record: two-byte ID, signed byte length, string bytes without a terminator |
+| Variable | Required 17-byte lowercase marker closing the appearance block |
+
+The reader supports the exact saved-color counts written by this executable.
+Negative/excessive record counts, invalid string lengths, missing terminators,
+bad sentinels and reads crossing the checksum boundary fail explicitly. Empty
+LNZ definitions stay empty; no stock-breed fallback is substituted. Both
+definitions are displayed as literal Windows-1252 text with original line
+endings; texture paths are never fetched. Additional appearance records and
+color arrays are framed but not interpreted. Subsequent payload bytes remain
+undecoded even though they participate in the checksum.
+
+Native evidence:
+
+- `PetSavedColorInfo::StreamOut`, `0x457b90..0x457c7e`, writes the three
+  counts and arrays; `PetzInfoPOD::StreamOut`, `0x4dc377..0x4dc394`,
+  places it after the brains. `PetzInfo::StreamOut`, `0x4db469..0x4db496`,
+  adds the final scalar and frames `LnzInfo`.
+- `0x46f4d0..0x46f578` writes each NUL-terminated LNZ plus the constant
+  at `0x5aa498`. `LnzInfo::StreamOut`, `0x4c7580..0x4c7634`, writes the
+  pair, fixed binary block and variable records. `0x491320..0x49135b`
+  writes each record's length and string bytes.
+- `SaveAPet`, `0x4d8bd3..0x4d8c06`, sums the serialized pet payload.
+  `0x4d8d79..0x4d8dbc` writes the header and pet, then the uppercase marker,
+  then the separately serialized picture.
+
+Read-only samples: Chip's adult/juvenile definitions contain 6,229/6,230 bytes,
+with payload checksum 58606 and picture marker at 26607. Jester's contain
+6,812/6,819 bytes, with checksum 287 and marker at 28861. Both sampled files
+have 30,988 trailing picture bytes; these figures are observations, not format
+constants. Generated tests additionally cover checksum mutations and wrap,
+every truncation before the complete picture marker, ambiguous framing,
+both LNZ sentinels, empty definitions, variable records, byte-view offsets,
+input immutability, exact resource-limit boundaries and older-mode isolation.
+
+### Animated individual appearance preview
+
+After successful whole-file inspection, **Preview: send LNZ to this server**
+renders the individual's adult/juvenile definitions with the existing anatomy
+and animated-coat pipeline. This is a separate canvas, not a replacement for the
+current playroom pet and not original-save import. The inspector still makes
+no requests while merely reading/selecting a save.
+
+On explicit preview, the browser resolves the header's breed name and species
+against the installed catalog, requiring a unique match. It sends only
+`{adult, juvenile, animation}` to `POST /api/individual-preview/<breed-id>`.
+The original-copy script player instead sends `{adult, juvenile, frameIds}`
+to the same endpoint (exactly one selection form, at most 256 frame IDs).
+The complete `.pet`, filename, header, picture and saved brain values are not
+sent. The definitions themselves can contain pet-specific information.
+All requests go to the same server serving this application, not a third-party
+service. No pet definition/model or generated preview PNG is persisted or
+added to the breed texture cache/manifest. Response caching is disabled.
+Failed requests log a generic failure rather than the submitted LNZ content.
+
+Installed resources provide the species animation, palette and matching bitmap
+resources; they **do not replace the saved anatomy or coat assignments**.
+The shared model/texture helpers retain existing stock-breed behavior. Complete
+saved juvenile Ballz Info supplies its own size offsets, unlike stock juvenile
+definitions that inherit those rows. Native age and fatness initially come from
+the inspected save and are applied locally. Changing those two controls rebuilds
+the preview without resending the definitions. Frame scrubbing, 15-fps play-once,
+pause and a flat-color comparison are available.
+
+The preview enables the reconstructed extension, head/ear/feet, rotated Move,
+Project Ball, added-ball, native sizing and partial-age stages. Adult structural
+inventory, styling, coats and whiskers remain in use while supported numerical
+anatomy fields blend toward the juvenile definition. This is still incomplete:
+fuzz, paintballs, native outlines/coverage, eye expressions, dynamic leg and
+actor/head adjustments, clothing and genetics are not reproduced. Canvas
+parameters are not a growth/needs simulation. Neither age/fatness edits nor
+playback change either original or browser saves.
+
+Supported preview input is deliberately bounded: JSON bodies up to 1 MiB,
+each nonempty Windows-1252 definition up to 262,144 characters without NUL,
+at most 512 balls, complete matching species definitions, and no unresolved
+variation blocks or external definition inheritance. Existing renderer frame
+and texture bounds also apply. Empty definitions remain inspectable but cannot
+be rendered by substituting a stock breed. Missing or ambiguous resources fail
+explicitly; the checksum/text report remains usable for diagnosis.
+
+Saved texture rows contain four fields. `Linez::ParseTexture` at
+`0x46dfc0`, specifically `0x46e035..0x46e046`, initializes the two optional
+fields to 256/256 before parsing them at `0x46e117..0x46e163`. Thus explicit
+saved `256 256` is equivalent to omitted fields in the supported stock rows.
+Only these native defaults are currently accepted. They are **not the source
+bitmap dimensions**: Chip's HAIR3 and Jester's HAIR10 are 128x64, while CALI5
+is 128x128. The preview reuses the existing tiling/remapping pipeline with
+those real source sizes, rather than resizing them to match the saved fields.
+
+Changing files/modes, clearing inspection or changing animation cancels pending
+browser work and clears the previous canvas. Stale responses cannot restore a
+different pet. Cancellation does not promise to interrupt work already running
+on the server, but that work is transient and has no save/write side effects.
+
+Verification includes isolated model/texture/HTTP regressions, preservation of
+stock models, transient PNG output, malformed-request bounds and explicit
+failure handling. Real Chip and Jester previews were exercised at all 101 ages
+and fatness 0/50/100 (606 configurations). Every frame of their selected native
+animation 1 was visibly rendered: 27 distinct Chip frames and 17 distinct
+Jester frames. Browser checks cover play-once, local parameter changes without
+new requests, invalid-age recovery, missing-coat failure/retry, clearing during
+pending image decode, no storage access and a 390px layout.
+
+### External reference work
+
+[PetzA](https://github.com/mnemoli/PetzA) is now used as a credited reference,
+not installed or executed as part of the browser game. Its
+[channel names](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas)
+corroborate the nine Petz brain labels above. Its
+[class mappings](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzclassesunit.pas)
+also identify useful targets for future gender and ancestry research.
+The repository's [license](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/License.md)
+grants permission to use, copy, modify and distribute its software.
+
+Its `petz-common` submodule contains a
+[pet-file decoder](https://github.com/thenickdude/petz-common/blob/c456eb5ea36fd62f250e45e47bad6139268fc830/petdecoder.pas)
+that separates LoadInfo, miscellaneous state, adult/child LNZ, genome,
+family tree and picture data. This is a useful roadmap, not proof that
+all of those sections are implemented here. Native instruction evidence
+and actual local save bytes remain the checks for this independent reader;
+no Delphi implementation or sample saves have been copied into this project.
+
+[LnzLive](https://github.com/tabbzi/LnzLive), inspected at revision
+`b14b8771997df606d867bacc17941b48cd344268`, is a complementary **rendering
+reference**: an LNZ editor using a custom Godot 3.2 engine, custom shaders,
+palette swaps, paintballs and animation resources. Its
+[example resources](https://github.com/tabbzi/LnzLive/tree/b14b8771997df606d867bacc17941b48cd344268/resources)
+include `jester.lnz`, `scottie.lnz` and other LNZ definitions. These are
+anatomical/rendering examples, not complete `.pet` saves; its README explicitly
+lists direct `.pet` loading as a planned feature. Its
+[developer guide](https://github.com/tabbzi/LnzLive/blob/b14b8771997df606d867bacc17941b48cd344268/docs/DEVELOPMENT.md)
+describes the Godot pipeline. It is not a drop-in JavaScript runtime or an
+original-game parity oracle. A project-wide implementation reuse license
+has not yet been established; third-party dependency licenses do not establish
+permission for the whole project. No LnzLive implementation/assets have been
+copied into this project.
+
 ## Coat texture inspector
 
 Open **http://127.0.0.1:8000/textures**, or use the playroom inspector link.
@@ -274,9 +1128,20 @@ The playroom renderer's default behavior and browser pet saves are unchanged.
 
 `/api/texture-model/{breedId}?animation=N` returns aligned geometry and signed
 rotation triples for all 67 base balls in one response, plus an `attachments`
-object containing added-ball definitions and their connecting lines. By default,
-added balls are excluded. Enable **Include raw added-ball attachments** and
-reload to apply the recovered parent-relative rules described below.
+object containing added-ball definitions and their connecting lines.
+**Include breed details: ears and other added-ball attachments** is enabled
+by default in the inspector, applying the recovered parent-relative rules
+described below. Turning it off explicitly inspects the incomplete base
+skeleton and displays a warning that ears and other details may be missing.
+This UI default does not change the model helper's explicit opt-in API.
+
+For example, the original Tabby definition builds its ear surfaces with
+added balls 80..91 and 16 connecting lines rooted on base balls 8..11.
+Those are breed geometry, not optional cosmetic decoration: omitting all
+attachments leaves disconnected rounded ear tips. The separate **Apply ear
+extension** option changes ear proportions; it does not restore missing
+ear surfaces. Fresh/reloaded inspectors include the attachments without
+reading or writing browser pet storage.
 The same response includes ordered `projections` records (`anchor`, `target`,
 `percent`) for the optional **Apply Project Ball geometry** experiment.
 It also includes untouched `rawFrames` and ordered `moves` records (`target`,
@@ -346,13 +1211,15 @@ trailing data fails explicitly. All supplied animations have this layout:
 The default **Neutral** profile reconstructs size arithmetic at **ball scale 256/256**,
 with **neutral fatness 50 by default** and **zero eye-expression size offsets**.
 The native fatness control can change the Thin/Fat contribution described below.
-Breed `[Default Scales]` is applied only in the **Breed defaults** profile below;
-growth and actor-dependent scales are not applied in either profile.
+Breed `[Default Scales]` supplies the factors for **Breed defaults** and the
+adult endpoint of the age-scale profile below. Neutral and Breed defaults
+do not apply age interpolation or other actor-dependent scale channels.
 The existing Canvas preview scale of 0.75 is applied afterward; it is not
 folded into native integer quantization.
 
 1. Start from BHD integer size, applying enabled head/feet BHD enlargement
    first, then add the breed size offset with signed-32-bit arithmetic.
+   `[Ball Size Override]` replaces that offset, not the BHD size.
    Non-neutral fatness adjusts that offset before this addition.
 2. Calculate the initial radius as `signed16(imul(diameter, 256) >> 9)`.
    `[Draw Small Balls]` defaults to 1: before short storage, a positive
@@ -467,16 +1334,17 @@ Choose **Age-dependent breed scales only** under native frame sizing to
 inspect native age values from **0 through 100**. These are internal
 biorhythm values, **not calendar days**. The default value 100 reproduces
 the adult breed-scale profile. Switching profiles or editing age invalidates
-pending loads; the age field is disabled outside this profile.
+pending loads; the age field is enabled only in this or the partial-anatomy
+profile while native sizing is on.
 
 This deliberately changes **only coordinate and ball scale factors**.
-Adult anatomy, coats, Move/Project Ball rules, attachments, BHD size overrides
+Adult anatomy, coats, Move/Project Ball rules, attachments, breed size overrides
 and Thin/Fat tables remain in use. It is **not full kitten/puppy rendering**,
 genetic growth, feeding or an aging clock. The original growth routine also
 blends those other properties; several still need reconstruction.
 
 `GET /api/age-scales/{breedId}` supplies adult/juvenile factor pairs and their
-source resource names. The inspector requests it only for the age profile,
+source resource names. The inspector requests it only for the scale-only age profile,
 so missing or unsupported juvenile data does not break adult previews.
 Unknown breeds return 404, unsupported metadata 422, and query parameters
 400. Metadata uses the adult definition's **[Little one]** filename, not an
@@ -529,11 +1397,284 @@ Native evidence:
 - Behavioral adulthood is a **different threshold**, 30 at `0x4db2b0`;
   it must not be substituted for the rendering curve's endpoint 100.
 
+#### Partial age-dependent anatomy
+
+Choose **Age-dependent anatomy (partial)** to additionally blend verified
+anatomical parameters with native age. This is separate from the unchanged
+scale-only profile. Native sizing is required; the existing body/face, leg,
+head, ear and feet checkboxes still control which geometry stages run.
+Base-size offsets are always blended in this profile.
+
+The profile interpolates:
+
+- Body and face extension, front and hind static leg extension, ear extension.
+- Head and feet percentages and balances, **each independently**.
+- The 67 base-ball size offsets, including inherited `[Ball Size Override]` rows.
+- Thin/Fat endpoint tables for existing base and added balls.
+- Move offsets matched by their target and rotation-reference ball pair.
+- Project Ball percentages compared by row position and endpoint pair.
+
+These parameters are resolved **before** the existing geometry pipeline,
+head/feet BHD enlargement, Thin/Fat offsets, animation deltas and radius
+quantization. Added-ball references consequently follow changed base radii.
+Head/feet membership and BHD sizes are retained; interpolation never scales
+an already-quantized radius. Disabled geometry stages remain disabled.
+
+For each field, using the same juvenile weight as the age-scale profile:
+
+```text
+value = signed32(adult + trunc(imul(signed32(juvenile - adult),
+                                   juvenileWeight) / 100))
+```
+
+Unlike scale factors, these fields receive **no early-age offset**. Ages
+0 through 12 use the same juvenile anatomical parameters but different early
+scale factors. Age 100 reproduces adult scalar parameters and radii, but its
+geometry can differ when the native Move union contains juvenile-only rows
+or added parent chains use native flattened-offset rounding (see below).
+The separate scale-only profile still matches adult output at 100. Signed
+overflow/truncation also applies at the juvenile endpoint; do not shortcut it.
+Caller guards remain in force: a blended head/feet first percentage of 100
+skips spacing even if its balance is nonzero.
+
+Tabby examples:
+
+| Field | Adult | Juvenile | Age 56 (50% juvenile weight) |
+| --- | ---: | ---: | ---: |
+| Body extension | -5 | -14 | -9 |
+| Face extension | -5 | -2 | -4 |
+| Front leg extension | 0 | -3 | -1 |
+| Ear extension | 95 | 100 | 97 |
+| Head percentage | 115 | 123 | 119 |
+| Feet percentage | 80 | 110 | 95 |
+| Feet balance | 10 | 0 | 5 |
+
+`GET /api/age-anatomy/{breedId}` includes the scale endpoint's factor/source
+fields, sets `scope` to `partial-anatomy`, and adds
+`anatomy.adult` / `anatomy.juvenile` containing `extensions`, `legs`, `ears`,
+`head`, `feet`, `sizeOffsets`, `moves`, `thinFat`, `projections` and `added`. It also reports
+`addedSizeOverrides` (17 juvenile source rows across the supplied breeds).
+Missing/empty juvenile scalar sections inherit adult values; nonempty
+sections are validated. Move, Thin/Fat and Project Ball use different presence rules:
+an absent section inherits, but a present section replaces its inherited
+list, even when empty. Base-size override rows layer over adult rows in
+source order. Juvenile Ballz Info replacement is explicitly unsupported.
+The endpoint is fetched only for the partial profile: malformed juvenile
+anatomy does not break adult or scale-only previews. Unknown breeds return
+404, unsupported/malformed metadata 422, and query parameters 400.
+
+**Still retained from the adult definition:** added-ball inventory and structural/style
+fields, textures/coats, whisker connections and body-area membership.
+This is not full kitten/puppy rendering, genetic phenotype generation or an
+aging simulation. Fuzz parameters are blended, but fur rendering is not implemented.
+The inspector does not change the playroom
+or read/write saved pets.
+
+### Partial age added-ball lists
+
+Each `added` endpoint contains ordered `{parent, offset, fuzz, sizeValue}` records.
+Missing juvenile `[Add Ball]` inherits resolved adult records, including adult
+own-size overrides. A present list replaces them, even when empty; adult
+own-size overrides are not reapplied to replacement records. Juvenile
+`[Ball Size Override]` writes then apply in source order, with duplicate indices
+last-wins. Base offsets inherit independently.
+
+Before averaging, earlier-added parent chains are flattened to their base
+parent and their unrotated offsets summed. Compatible static lists have equal
+row counts. The native routine retains the adult parent and all style,
+group, texture, size-reference and whisker metadata, and blends only XYZ,
+fuzz and own size **by row position**, using the signed arithmetic above.
+Different juvenile parents are not matching keys. If counts differ, the
+entire adult list is retained and the inspector reports a warning; child
+rows are neither appended nor faded. Dynamic actor-appended lists remain
+outside this static-template preview.
+
+Only Chinchilla Persian supplies a replacement juvenile added list (25 rows):
+balls 80 and 83 change X from -10/+10 to -30/+30; balls 81 and 84 change own
+size from 34 to 40. Seventeen juvenile override rows target added balls in
+Dalmatian, Golden Retriever, Great Dane, Jack Russell, Labrador, Mutt, Pig
+and Pug. Pug's two writes equal its adult values, so together with Chinchilla
+there are **17 changed own sizes and two changed offsets across eight breeds**.
+No stock juvenile fuzz values differ. Pig's juvenile own-size adjustment is
+not a complete reconstruction of its nose.
+
+Golden Retriever has one source parent chain and Papillon has ten. Native
+flattening is confined to the partial profile; older adult and scale-only
+comparison modes retain their existing separately rotated chains.
+In the all-breed animation-1 sweep, age-100 radii match the adult profile
+for all 32 breeds. Coordinates differ only for Bulldog's juvenile-only Move
+rows and Papillon's corrected chain rounding; Golden Retriever's chain has
+a zero parent offset and does not change those coordinates.
+The inspector requires signed 16-bit flattened offsets, matching its supported
+rotation path, and rejects larger values explicitly rather than inventing
+a native short cast. Fuzz and own sizes accept signed 32-bit values.
+
+Validation covers every internal age from 0 through 100 across all 32 breeds:
+3,232 models / 71,104 frames, independent signed-arithmetic checks and all
+94 whisker connections. Real PNG checks cover 279 age/fatness configurations
+across 31 breeds with 837 visible, deterministic draws. Bunny's existing
+missing `COTTONGREY` resource blocks its textured check, not its geometry check.
+
+Native evidence:
+
+- Add Ball parser `0x470a45..0x470dbc`; explicit-list reset at
+  `0x470a5f..0x470a70`, chain flattening at `0x470d2b..0x470d71`.
+- Records at `Linez+0x15110`, stride 56; parent at +0, XYZ at +4/+8/+12,
+  fuzz at +24 and own size at +36. Static counts +12/+16 agree after parsing.
+- `AverageBallAddedList`, `0x473d90..0x473f41`, copies adult records,
+  compares both counts and blends those five numeric fields only.
+  Count mismatch logs the warning at `0x641180` and retains adult records.
+- `InitAddedBallz`, `0x453fe0..0x4540c1`, copies 32-bit offsets and own sizes;
+  inactive groups retain the existing hidden-placeholder behavior.
+
+Native evidence from `Linez::Average`:
+
+- `0x473500..0x473515` copies the adult definition first.
+- `0x473519..0x473643` blends body (`+0x118d8`), face (`+0x118dc`),
+  ears (`+0x118e0`), front/hind legs (`+0x118e4/+0x118e8`), head percentage
+  (`+0x118ec`) and feet percentage (`+0x118f4`).
+- `0x47369d..0x4736ec` separately blends head/feet balance
+  (`+0x118f0/+0x118f8`).
+- Base size offsets at `+0x1d270` use the same signed arithmetic at
+  `0x47385a..0x47388f`.
+- The parser's missing/empty scalar exit at `0x433d80..0x433dc9` performs
+  no write, preserving the inherited value.
+
+##### Age-dependent Move union
+
+Native Move averaging is a keyed union, not row-index interpolation:
+
+1. Process adult rows in order. Find the **first** juvenile row with the
+   same target **and** rotation-reference ID.
+2. If found, interpolate each XYZ offset independently with the signed
+   age formula above. If not found, copy the adult row unchanged.
+3. Append juvenile rows whose key occurs nowhere in the adult list,
+   unchanged and in their original order.
+
+Adult duplicate rows survive and use the first matching juvenile row;
+juvenile-only duplicates also survive. Unmatched rows **do not fade toward
+zero**. Consequently, Bulldog's two juvenile-only rows for balls 18 and 42
+remain active even at age 100. This is an intentional native behavior in the
+expanded partial profile, explicitly reported in its status and limitations;
+the adult and scale-only profiles are unchanged.
+
+Five stock juveniles supply Move lists: Chinchilla Persian, Desert Lynx,
+Russian Blue, Bulldog and Labrador. The others inherit their adult lists.
+An empty juvenile list does not remove adult rows from the eventual averaged
+union. The combined output is capped at 512 rows and fails rather than
+truncating if it exceeds the limit. Existing signed-short offset and base-ball
+endpoint restrictions remain in force.
+
+Move averaging precedes reference rotation and geometry application. The
+**Rotate Move offsets** checkbox still chooses rotated versus fixed-offset
+comparison; both consume the averaged list. Fixed prototype shifts are
+rebuilt from raw frames, including when all other geometry controls are off,
+so neither stale adult offsets nor doubled shifts remain.
+
+Native evidence:
+
+- Presence test at `0x470f28..0x470f36`; a present list clears its count at
+  `0x470f3e`. Missing lists retain inherited rows.
+- `Linez::Average` passes adult/juvenile lists and the age weight at
+  `0x4737b0..0x4737cf`.
+- `AverageBallMoveList`, `0x473ba0..0x473d8d`: pair matching at
+  `0x473bf5..0x473bff`, XYZ interpolation at `0x473c3d..0x473cc3`,
+  adult-only copies at `0x473ce1..0x473d01`, and juvenile-only copies at
+  `0x473d25..0x473d78`.
+- `UpdateLinezFileStuff` still calls `Linez::Average` with juvenile weight
+  zero at age 100 (`0x57da6d..0x57da8f`); it does not bypass the union.
+
+##### Age-dependent Project Ball
+
+Project Ball averaging is **positional, not the keyed Move union**. A missing
+juvenile section inherits the adult list; a present section replaces it,
+including an empty list. The averaged list has the greater endpoint-list length
+and retains source order and duplicates:
+
+| Slot contents | Output endpoints | Percentage interpolation |
+| --- | --- | --- |
+| Both lists, matching anchor and target | Adult endpoints | Adult to juvenile |
+| Both lists, different endpoints | Adult endpoints; warn and ignore juvenile row | Adult to 100 |
+| Adult only | Adult endpoints | Adult to 100 |
+| Juvenile only | Juvenile endpoints | 100 to juvenile |
+
+Each percentage uses the signed-32-bit age formula above, without early-age
+offsets. Do not search elsewhere in the juvenile list for a matching pair,
+append mismatched rows, or fade toward zero. Neutral **100%** leaves the
+target position unchanged. Unlike juvenile-only Move rows, juvenile-only
+Project Ball rows become neutral at age 100. The blended percentages run
+through the existing **two passes**, still gated by the Project Ball checkbox:
+base-only rules, attachment construction, then added-endpoint rules.
+They do not change radii or raw rotation bytes. Blending already-projected
+coordinates instead gives different integer rounding.
+
+Fourteen supplied juveniles declare **230 Project Ball rows**; their list
+lengths equal their adult lists. There are 72 differing source slots:
+B+W Shorthair, Bunny, Calico, Chinchilla Persian, Egyptian Mau, Honey Bear,
+Japanese Bobtail, Maine Coon, Orange Shorthair, Persian, Scottish Fold,
+Siamese, Tabby and Labrador. The other 18 breeds inherit their adult rows.
+For example, Tabby's final five rows project tail points 44 through 48
+successively from points 43 through 47. Their adult percentages are 100,
+juvenile percentages 50, and age-56 percentages 75.
+
+**Bunny has two native endpoint mismatches**, at source rows 1 and 2:
+adult `63 -> 22` / `64 -> 23` versus juvenile `12 -> 63` / `13 -> 64`.
+The original routine reports these mismatches and retains the adult endpoints,
+fading their percentages toward 100. Here those adult values already equal 100.
+The inspector exposes a warning and row numbers instead of silently searching,
+substituting the child endpoints or claiming Bunny's ears are fixed.
+
+All current stock endpoints fit the adult attachment inventory. New endpoints
+outside that retained inventory remain unsupported and fail explicitly;
+juvenile-only added rows are not appended by native averaging.
+Malformed metadata and adult-list disagreement also fail visibly.
+
+Native evidence:
+
+- `[Project Ball]` descriptor `0x640ecc`; presence/reset at
+  `0x47108b..0x4710bf`, rows at `Linez+0x1b270`, count at `+0x1b26c`.
+  Parsing uses three signed integers, preserves order and resets on an empty section.
+- `Linez::Average` passes adult list/count, juvenile list/count and juvenile
+  weight to `0x473f50` at `0x4737de..0x4737fd`, after added-list averaging.
+- Maximum count at `0x473f61..0x473f89`; same-slot endpoint comparison at
+  `0x473fd5..0x473fe4`; percentage interpolation at `0x473fe6..0x47400a`.
+- Mismatch fade and diagnostic at `0x474012..0x474061`, referencing
+  `0x641210` (`can't average project ballz`).
+- Adult-only fade at `0x474063..0x474080`; juvenile-only fade at
+  `0x474085..0x4740b7`; both pointers advance by 12 bytes per slot.
+- Native out-of-inventory rows are reported and discarded at
+  `0x4740ba..0x474101`. The inspector keeps its stricter explicit rejection
+  boundary rather than silently dropping unsupported attachment references.
+
+##### Age-dependent Thin/Fat tables
+
+A present `[Thin/Fat]` section clears **both** inherited tables before reading
+its rows. Missing indices are then zero and duplicate indices are last-wins.
+An absent section leaves inherited tables intact. All 32 stock juvenile
+definitions omit Thin/Fat, so their 786 inherited source rows do **not**
+create new age-dependent fatness differences. Synthetic replacement and
+empty-section cases are tested rather than inventing juvenile stock values.
+
+The partial profile resolves the two tables, interpolates each thin/fat
+endpoint independently, and only then applies the selected fatness value.
+Reversing these rounded stages gives incorrect results: an adult fat endpoint
+0 and juvenile endpoint 2 at 50% juvenile weight become 1; fatness 75 contributes
+1, whereas interpolating the already-adjusted contributions would give 0.
+Neutral fatness 50 remains zero, and early-age scale offsets never alter these
+tables. Active unreferenced added balls use their blended Thin/Fat offsets;
+referenced added balls still ignore their own offsets in the final radius.
+
+Native evidence: the presence guard at `0x470dc3..0x470dd7` skips missing
+sections; `0x470ddd..0x470dfa` zeroes both 512-entry tables through `0x481f90`.
+Indexed writes at `0x470e77..0x470e9e` preserve source order.
+`Linez::Average`, `0x473701..0x4737ae`, blends both tables with signed-32-bit
+products and truncation before the existing `SetFatness` stage.
+
 #### Native fatness and Thin/Fat sizing
 
 With native frame sizing enabled, **Native fatness** accepts integer values
 from **0 (thin)** through **50 (neutral)** to **100 (fat)**. This inspector-only
-parameter works with either scale profile and does not change a saved pet.
+parameter works with all scale profiles and does not change a saved pet.
 Turning native sizing off disables this control and preserves its selected
 value for later use; changing it clears the preview and invalidates pending loads.
 
@@ -665,8 +1806,8 @@ Ballz Info size offset. Multiplying the existing combined radius is incorrect.
 The preview then uses its existing diameter-to-radius conversion and updates
 added-ball size references from those adjusted radii. The separate native
 frame-sizing option replaces this approximate radius step with the recovered
-neutral- or breed-scale quantization, animation size changes and added-size references.
-Growth, feeding-driven weight changes and actor-dependent scales still remain outside the experiment;
+neutral, breed-default or age-dependent quantization, animation size changes and added-size references.
+Full anatomical growth, feeding-driven weight changes and other actor-dependent scales remain outside the experiment;
 these controls do not reconstruct every original rendered diameter.
 
 The recovered default head membership contains 26 cat and 28 dog base balls,
@@ -674,8 +1815,9 @@ including ears, jowls, tongue and whisker categories. LNZ version 2 body-area
 sections override membership in native category order, then whisker fixups mark
 their target balls. An omitted/hidden base ball still participates. Missing or
 variation-filtered empty head sections retain the native neutral defaults.
-Nonempty Ball Size Override sections are not yet supported by this payload and
-fail explicitly (none of the supplied adult definitions use them).
+Ball Size Override sections are resolved before these offsets reach head/feet
+enlargement or native frame sizing, as described below. None of the supplied
+unvaried adult definitions currently use them.
 
 With head enlargement on but native Move off, prototype fixed shifts are applied
 after head spacing. With native Move on, rotated offsets are applied instead.
@@ -683,6 +1825,53 @@ Neither path reapplies shifts to already shifted geometry. Projection then runs
 its base pass, builds optional attachments, and runs its added-endpoint pass.
 All options off retain the previous preview; the playroom and pet saves are untouched.
 Oversized texture samples fail rather than being silently clamped.
+
+#### Ball Size Override reconstruction
+
+The inspector accepts `[Ball Size Override]` rows containing a ball index and
+one signed-32-bit integer. Base indices replace the **Ballz Info size offset**;
+added indices replace the **Add Ball own-size value**. They do not replace BHD
+diameters, apply percentages, or add another delta to the original offset.
+Duplicate indices are last-wins. Zero and negative values, including `-1`,
+are actual values, not missing-value sentinels. Invalid indices/rows fail
+explicitly; the inspector bounds the combined ball count and row count at 512.
+
+`/api/texture-model/{breedId}?animation=...` reports the original ordered rows
+in `sizing.overrides`, resolved base offsets consistently in `sizing`, `head`
+and `feet`, and resolved own sizes in `attachments.balls`. Static preview
+radii and their base-size references also reflect overrides. Exact native
+quantization, dynamic deltas and unclamped added references still require
+**native frame sizing**. The inspector status reports nonempty override rows.
+The ordinary playroom model is unchanged.
+
+The juvenile resources contain 550 rows in 30 of 32 breeds, including 17
+added-ball rows and 15 repeated-index writes. Isolated tests apply those
+rows to adult geometry to verify this stage without pretending that all
+juvenile properties have been reconstructed. **The scale-only age profile
+retains adult anatomy**. The separate partial-anatomy profile blends base
+offsets and added-ball own sizes through the native added-list averaging stage
+described above.
+
+Native evidence:
+
+- Descriptor `0x64106c` is `[Ball Size Override]`; the call at
+  `0x471905..0x471921` targets **Linez+0x1d270**, the size-offset table.
+- Indexed reader `0x472eb0` writes base values directly at
+  `0x472fea..0x473007`. Added values use the accessor at `0x474bb0`,
+  returning the added record's **+0x24 own-size field**. Writes occur in
+  source order with no zero/negative sentinel.
+- `InitAddedBallz` copies that own size from `Linez+0x15134` into active
+  added balls at `0x454049..0x454065`; inactive groups initialize to zero.
+- `SetFatness`, `0x456f4e..0x456f89`, copies the resolved size-offset table
+  before applying Thin/Fat. Head/feet first-time modifications operate on
+  BHD sizes separately at `0x450bb0`.
+- Do not confuse these tables: **Linez+0x1ca70 is Fuzz Override**, confirmed
+  by descriptor `0x64105c` and the following parser call. Its neighboring
+  interpolation is not evidence of a separate absolute-size override table.
+- `Linez::Average` blends the size-offset table at `0x47385a..0x47388f`;
+  the partial-anatomy profile now applies this to base-ball offsets.
+
+#### Head enlargement native evidence
 
 Native evidence from the supplied executable:
 
@@ -920,6 +2109,60 @@ Tests distinguish explicit versus self references, rotation versus reference
 position, per-frame angle changes, hidden references, repeated rows, word
 wrapping, replacement of prototype offsets, pipeline order, source immutability,
 unchanged texture traces, and malformed raw-frame metadata.
+
+#### Whisker rendering
+
+The shared renderer now draws the original whisker connections in the playroom,
+script previews and coat inspector. Previously their connections were missing,
+and native minimum-radius sizing could leave floating dots at the tips.
+
+- Missing `[Whiskers]` inherits from the declared local species master.
+  An explicit empty section clears the list. Bunny deliberately has an empty
+  section, so this does not add cat whiskers to Bunny.
+- Fifteen supplied cats have six connections each. Chihuahua has four
+  connections ending at added balls: **94 connections** across the stock breeds.
+  Added-endpoint connections are included only when the inspector enables
+  attachments; base and added ball IDs are never renumbered.
+- Two-column and legacy three-column rows are accepted, in source order,
+  with at most 16 rows. A root equal to its tip terminates the list.
+  The native parser ignores the third authored column: color comes from the
+  **tip ball**, including when the connection is inherited. Tabby's authored
+  third value is 248, but its tip color is 244 (black).
+- Whisker tips retain their coordinates, radii and references but carry
+  `whiskerTip: true`. They no longer draw circles, request coat textures or
+  advance texture traces. Native radius arithmetic is unchanged.
+- Each visible, positive-radius root draws its connections immediately after
+  its own circle/texture, in reverse per-root source order. Whiskers therefore
+  use root depth, not averaged endpoint depth or an always-on-top overlay.
+  Nearer face/body balls can cover them. A zero-radius or omitted tip still
+  supplies coordinates; inactive added groups do not draw connections.
+- Strokes follow the current projected/interpolated points, including native
+  anatomical stages, age scales, Move, Project Ball, attachments and yaw.
+  They are thin one-pixel Canvas strokes rather than radius-sized Linez polygons.
+
+Models expose `whiskers: [{start, end}]`; the inspector splits this inventory
+between the base model and `attachments.whiskers`. Legacy models without a
+whisker field still render normally. Malformed connections fail explicitly.
+Whisker connections remain adult definitions in the partial age profile.
+
+This restores the missing geometry, not exact native rasterization: Canvas
+antialiasing/clipping remains approximate, and the original occasional random
+subpixel-scale tip twitch is deliberately not introduced into deterministic
+preview scrubbing.
+
+Native evidence:
+
+- `[Whiskers]` descriptor `0x640e9c`; presence/reset at `0x471b17..0x471b4b`.
+  The 16-entry table is at `Linez+0x10014`, with a root lookup at `+0x100d4`.
+- Endpoint parsing and tip-color lookup at `0x471bc0..0x471c2f`; inherited
+  connections refresh tip colors at `0x471c97..0x471ce5`.
+- `0x46e820` marks tips as body category 14; `0x459485..0x45948a` skips
+  their circles, independently of the positive-radius guard.
+- Root draw invokes `XBallz::DrawAllWhiskers` at `0x45972c`, after the root
+  circle/texture. `DrawAllWhiskers` (`0x458f00..0x458fc6`) uses projected
+  root/tip XY and walks the root's lookup in reverse.
+- `XDrawWhiskerLine` (`0x467e50`) calls the one-pixel line rasterizer at
+  `0x467bf0`. Its optional random endpoint perturbation is not reproduced.
 
 #### Project Ball geometry reconstruction
 
@@ -1634,7 +2877,7 @@ same structure. Species and breed script overrides are not merged yet.
 
 These boundaries describe the **default playroom**. The coat inspector has
 separate opt-in texture and anatomical experiments described above; these
-have not yet been integrated into the playroom.
+are also used by the separate `/original` playroom, not the default playroom.
 
 Playroom breed rendering is approximate. Added ear/body geometry is now included, but
 attachments use fixed XYZ offsets rather than recovered animated local axes.
@@ -1712,6 +2955,59 @@ camera/script angles, omissions, rasterized line colors, projected glue joins,
 fixed-reference anchor pixels, unchanged no-glue output, and
 source-model immutability. This is not a visual-parity test against Petz 5.
 
+Open **http://127.0.0.1:8000/tests/original-pet** for generated original-copy
+schema, snapshot mapping, resource matching and shared-loader regressions,
+including cancellation, bitmap cleanup and texture limits. These tests access
+neither real `.pet` files nor browser storage. Renderer tests also verify
+scene-preserving placement and display zoom without changing native sampling.
+
+For opt-in end-to-end checks, keep the local server running on port 8000 with
+the private Chip/Jester copies described above, install Microsoft Edge and
+the optional Python Playwright test dependency, then run:
+
+```powershell
+python -m pip install playwright
+python tests\check_original_browser.py
+python tests\check_original_audio_browser.py
+python tests\check_idle_browser.py
+python tests\check_head_orientation_browser.py
+python tests\check_eyelids_browser.py
+```
+
+The idle-probe check needs imported assets but no private demo pets. It
+verifies newborn/context/target gates, all six species action mappings,
+CatMoment selection, stale-result invalidation, explicit load failures and
+retry, no automatic playback/audio, isolated storage and mobile layout.
+It also verifies explicit rejection of nested world-look commands and
+recovery to the existing native DOG 133 motion trace.
+The head-orientation check needs imported assets but no private pets. It runs
+the renderer suite, checks every installed breed's per-frame head geometry with
+attachments on/off, verifies projection/rotation/scale order and unchanged radii,
+and exercises real swatch and body controls. It covers invalid input rejection,
+stale-trace invalidation, neutral opt-out recovery, empty browser storage and
+mobile layout, plus exact head angles while aiming and scrubbing.
+No visual-parity claim is made for unreconstructed eye dynamics.
+
+This is not part of standard-library unittest discovery or an application
+runtime dependency. The original-copy checks verify the specific demo snapshots by SHA256, then
+uses fresh, headless Edge contexts (not your browser profile) to exercise
+imports, interactions, scenes, animation selection, reload, replacement
+confirmation, invalid-file/render rollback, failed-restore recovery,
+optional-demo-list failure, storage-quota reporting and mobile layout.
+Native cat/dog actions also verify changed canvas pixels, completion,
+interruption and failed-action rollback without changing original snapshots.
+State-aware checks verify CAT 525's exact inserted frame order on the imported
+body, native CAT/DOG default-state bypass, invalid-state and connecting-action
+failure rollback, and the absence of script state in browser saves.
+The audio checks use native Chip/DOG 133 requests through real Web Audio with
+a muted output gain. They verify default-off behavior, gesture-before-fetch
+ordering, non-silent decoded PCM, Stop/feed/opt-out cleanup, explicit
+resume/resource/start failures and cancellation across visibility/pagehide
+events. A synthetic completion command reuses original PCM, slowing only that
+test voice to measure its survival past the motion boundary reliably.
+It also checks original-mode prototype-key isolation and default prototype
+startup in a separate disposable context. It never writes the `.pet` files.
+
 Open **http://127.0.0.1:8000/tests/scripts** for synthetic script-runner tests.
 Add **?installed=1** to also test imported original assets (the historical flag
 name does not require an installation when using the project-local server): the
@@ -1754,9 +3050,11 @@ Useful prior work:
   leads. The decoder here is independent, uses no OpenPetz dependencies or copied
   source/assets, and verifies those leads against locally supplied game data.
 
-No game code or assets are uploaded or redistributed. “Abandonware” does not by
-itself grant redistribution rights; keep your game files private and use assets
-you are entitled to use.
+No proprietary game code or assets are redistributed with this project.
+Inspection stays local to the browser; explicit individual preview sends decoded
+LNZ definitions to your own application server for transient rendering.
+“Abandonware” does not itself grant redistribution rights; keep your game files
+private and use assets you are entitled to use.
 
 Docker deployment is intentionally deferred. This loopback-only standard-library
 server is **not production-ready** and should not be exposed directly. A home

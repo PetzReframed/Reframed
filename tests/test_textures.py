@@ -1,4 +1,5 @@
 from hashlib import sha256
+import base64
 import json
 import os
 from pathlib import Path
@@ -189,6 +190,42 @@ class TextureLibraryTests(unittest.TestCase):
         with patch.object(self.store, "pe", return_value=pe):
             with self.assertRaisesRegex(AssetError, "ambiguous"):
                 self.library.clip("cat-test", 0)
+
+    def test_individual_textures_are_transient_and_use_saved_indices_and_colors(self):
+        model = {"balls": [{"texture": 1, "colorIndex": 85, "visible": True}],
+                 "attachments": {"balls": [{"texture": 0, "colorIndex": 65, "visible": True}]}}
+        result = self.library.individual("cat-test", ["hair.bmp 1 256 256", "hair.bmp 65 256 256"], model)
+        self.assertEqual([item["key"] for item in result], ["0:65", "1:85"])
+        for item, mode, color in zip(result, (1, 65), (65, 85)):
+            expected = self.library._render("cat-test", bitmap_fixture(), mode, color)[-1]
+            self.assertEqual(base64.b64decode(item["png"]), expected)
+            self.assertEqual(decode_png(expected)[0][:2], (3, 2))
+        self.assertFalse(self.library.root.exists())
+        self.assertEqual(self.library.entries, {})
+        self.assertFalse(self.library.manifest.exists())
+
+    def test_individual_texture_failures_are_explicit(self):
+        model = {"balls": [{"texture": 0, "colorIndex": 65, "visible": True}], "attachments": {"balls": []}}
+        for rows in ([], ["hair.bmp 1"], ["hair.bmp 1 128 256"], ["hair.bmp 2 256 256"],
+                     ["hair.bmp " + "9" * 5000 + " 256 256"],
+                     ["hair.bmp 1 256 256"] * 257, ["missing.bmp 1 256 256"]):
+            with self.subTest(rows=rows[:1]), self.assertRaises(AssetError):
+                self.library.individual("cat-test", rows, model)
+        for index in (-2, 0.5, 1, float("inf"), float("nan")):
+            model["balls"][0]["texture"] = index
+            with self.subTest(index=index), self.assertRaises(AssetError):
+                self.library.individual("cat-test", ["hair.bmp 1 256 256"], model)
+        self.assertFalse(self.library.root.exists())
+
+    def test_individual_texture_budget_and_hidden_whisker_exclusions(self):
+        balls = [{"texture": 0, "colorIndex": color, "visible": True} for color in range(10, 75)]
+        model = {"balls": balls, "attachments": {"balls": []}}
+        with self.assertRaisesRegex(AssetError, "64-texture"):
+            self.library.individual("cat-test", ["hair.bmp 1 256 256"], model)
+        for ball in balls:
+            ball["whiskerTip"] = True
+        self.assertEqual(self.library.individual("cat-test", ["hair.bmp 1 256 256"], model), [])
+        self.assertFalse(self.library.root.exists())
 
 
 @unittest.skipUnless(os.environ.get("PETZ_ASSETS_DIR"), "Set PETZ_ASSETS_DIR for imported texture tests")

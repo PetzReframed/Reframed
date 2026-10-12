@@ -58,10 +58,10 @@ export function lineVertices(a, b, startRadius, endRadius) {
   ];
 }
 
-export function projectModel(model, time, angle, scale) {
-  const frameNumber = Math.floor(time * 15) % model.frames.length;
+export function projectModel(model, time, angle, scale, frame = null) {
+  const frameNumber = frame ?? Math.floor(time * 15) % model.frames.length;
   const nextNumber = (frameNumber + 1) % model.frames.length;
-  const blend = (time * 15) % 1;
+  const blend = frame === null ? (time * 15) % 1 : 0;
   let scriptYaw = 0;
   if (model.motionFrames) {
     const current = model.motionFrames[frameNumber];
@@ -99,8 +99,20 @@ export function projectModel(model, time, angle, scale) {
   return projected;
 }
 
-export function drawModel(ctx, model, { time, angle, scale, x, y, centered = false, ballImages = null }) {
-  const projected = projectModel(model, time, angle, scale);
+export function validateWhiskers(model) {
+  const rows = model.whiskers === undefined ? [] : model.whiskers;
+  if (!Array.isArray(rows) || rows.length > 16 || rows.some(row => !row ||
+    !Number.isInteger(row.start) || !Number.isInteger(row.end) || row.start < 0 || row.end < 0 ||
+    row.start >= model.balls.length || row.end >= model.balls.length || row.start === row.end ||
+    model.balls[row.end].whiskerTip !== true)) {
+    throw new Error("Whiskers require at most 16 valid connections with classified tip balls.");
+  }
+  return rows;
+}
+
+export function drawModel(ctx, model, { time, angle, scale, x, y, centered = false, ballImages = null, eyeImages = null, frame = null }) {
+  const whiskers = validateWhiskers(model);
+  const projected = projectModel(model, time, angle, scale, frame);
   const visible = projected.filter((point) => model.balls[point.index].visible);
   const bottom = Math.max(...visible.map((point) => point.y + model.balls[point.index].radius * scale));
   const left = Math.min(...visible.map((point) => point.x - model.balls[point.index].radius * scale));
@@ -109,19 +121,22 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
   let originLeft = left, originRight = right, originBottom = bottom;
   if (glueLayout(model, angle)) {
     const initial = projectModel(model, 0, angle, scale).filter(point => model.balls[point.index].visible);
-    originLeft = Math.min(...initial.map(point => point.x - model.balls[point.index].radius * scale));
-    originRight = Math.max(...initial.map(point => point.x + model.balls[point.index].radius * scale));
-    originBottom = Math.max(...initial.map(point => point.y + model.balls[point.index].radius * scale));
+    const initialRadius = point => model.frameRadii?.[0][point.index] ?? model.balls[point.index].radius;
+    originLeft = Math.min(...initial.map(point => point.x - initialRadius(point) * scale));
+    originRight = Math.max(...initial.map(point => point.x + initialRadius(point) * scale));
+    originBottom = Math.max(...initial.map(point => point.y + initialRadius(point) * scale));
   }
   if (centered) x -= (originLeft + originRight) / 2;
-  const bounds = { x: x + (left + right) / 2, y, width: right - left, height: bottom - top };
+  const bounds = { x: x + (left + right) / 2, y: y + bottom - originBottom, width: right - left, height: bottom - top };
   ctx.save();
   ctx.fillStyle = "#24331f30";
   ctx.beginPath();
   ctx.ellipse(centered ? bounds.x : x, y + 3, Math.max(35, (right - left) * 0.45), 13, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.translate(x, y - originBottom);
-  const shapes = visible.map((point) => ({ kind: "ball", depth: point.depth, point }));
+  const irises = new Set(eyeImages ? [...eyeImages.values()].map(eye => eye.iris) : []);
+  const shapes = visible.filter(point => !model.balls[point.index].whiskerTip && !irises.has(point.index))
+    .map((point) => ({ kind: "ball", depth: point.depth, point }));
   for (const line of model.lines) {
     if (model.balls[line.start].visible && model.balls[line.end].visible) {
       shapes.push({ kind: "line", depth: (projected[line.start].depth + projected[line.end].depth) / 2, line });
@@ -154,20 +169,42 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
       const ball = model.balls[point.index];
       const radius = ball.radius * scale;
       if (radius === 0) continue;
-      ctx.fillStyle = ball.color;
-      ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, Math.PI * 2); ctx.fill();
-      const image = ballImages?.get(point.index);
-      if (image) {
+      const eye = eyeImages?.get(point.index);
+      if (eye?.image) {
         ctx.save();
-        ctx.clip();
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(image, point.x - radius, point.y - radius, radius * 2, radius * 2);
+        ctx.drawImage(eye.image, point.x - radius, point.y - radius, radius * 2, radius * 2);
         ctx.restore();
-        continue;
+      } else {
+        ctx.fillStyle = ball.color;
+        ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, Math.PI * 2); ctx.fill();
+        const image = ballImages?.get(point.index);
+        if (image) {
+          ctx.save();
+          ctx.clip();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(image, point.x - radius, point.y - radius, radius * 2, radius * 2);
+          ctx.restore();
+        } else {
+          const shade = ctx.createRadialGradient(point.x - radius * .25, point.y - radius * .3, radius * .1, point.x, point.y, radius);
+          shade.addColorStop(0, "#ffffff20"); shade.addColorStop(.7, "#ffffff00"); shade.addColorStop(1, "#00000022");
+          ctx.fillStyle = shade; ctx.fill();
+        }
       }
-      const shade = ctx.createRadialGradient(point.x - radius * .25, point.y - radius * .3, radius * .1, point.x, point.y, radius);
-      shade.addColorStop(0, "#ffffff20"); shade.addColorStop(.7, "#ffffff00"); shade.addColorStop(1, "#00000022");
-      ctx.fillStyle = shade; ctx.fill();
+      for (let i = whiskers.length - 1; i >= 0; i--) {
+        const whisker = whiskers[i];
+        if (whisker.start !== point.index) continue;
+        const tip = model.balls[whisker.end], end = projected[whisker.end];
+        if ((tip.addGroup !== undefined && tip.addGroup !== 0) || (point.x === end.x && point.y === end.y)) continue;
+        ctx.strokeStyle = tip.color;
+        ctx.lineWidth = 1;
+        ctx.lineCap = "butt";
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(point.x, point.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+      }
     }
   }
   ctx.restore();

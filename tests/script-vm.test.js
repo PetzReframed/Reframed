@@ -1,6 +1,8 @@
 import { runTrace, TRACE_LIMITS } from "/script-vm.js";
+import { traceAction } from "/script-trace.js";
+import { goalRequestWeight, chooseGoalRequest, idleGoalFilter, initialIdlePlan, idleActionForSpecies } from "/goal-selection.js";
 import { createTransitionModel } from "/transitions.js";
-import { normalizePetzAngle, YawMotion } from "/motion.js";
+import { normalizePetzAngle, YawMotion, headAimTrace } from "/motion.js";
 
 const results = [];
 const op = (command, ...args) => ({ command, arguments: args });
@@ -21,6 +23,136 @@ async function test(name, work) {
 }
 const noCalls = async () => { throw new Error("Unexpected resolver call"); };
 const run = (body, seed = 1) => runTrace(script(body), [], noCalls, seed);
+await test("native head aim advances with default acceleration and damping without input mutation", () => {
+  const initial = [0, 0, 0], target = [64, -64, 0];
+  const trace = headAimTrace(initial, target, 80);
+  equal(trace.slice(0, 3), [[3, -3, 0], [9, -9, 0], [18, -18, 0]]);
+  equal(trace.at(-1), target);
+  equal(initial, [0, 0, 0]);
+  equal(target, [64, -64, 0]);
+  trace[0][0] = 99;
+  equal(trace[1], [9, -9, 0]);
+  equal(headAimTrace([8, 9, 10], [8, 9, 10], 2), [[8, 9, 10], [8, 9, 10]]);
+});
+await test("native head yaw crosses the front rather than taking the body-yaw angle shortcut", () => {
+  const trace = headAimTrace([120, 120, 120], [-120, -120, -120], 1);
+  equal(trace, [[117, 123, 123]]);
+  equal(headAimTrace([-120, -120, -120], [120, 120, 120], 1), [[-117, -123, -123]]);
+  const yaw = new YawMotion();
+  yaw.yaw = 120;
+  yaw.enableAim(0, true);
+  yaw.setTarget(0, -120);
+  equal(yaw.advance().yaw, 123);
+});
+await test("native head aim validates its finite frame budget and every angle", async () => {
+  for (const args of [
+    [[0, 0, 0], [0, 0, 0], 0], [[0, 0, 0], [0, 0, 0], 257],
+    [[0, 0, 0], [0, 0, 0], 1.5], [new Array(3), [0, 0, 0], 1],
+    [[0, 0, 0], [129, 0, 0], 1], [[-129, 0, 0], [0, 0, 0], 1],
+    [[0, 0, 0], [0, NaN, 0], 1],
+  ]) await rejects(() => headAimTrace(...args), /Head aim requires/);
+});
+await test("default native idle filter permits infants but excludes newborns, wrong context and real targets", () => {
+  for (let age = 0; age <= 100; age++) {
+    for (const context of [-1, 0, 1, 2, 3, 4]) {
+      for (const primary of [false, true]) for (const secondary of [false, true]) {
+        const eligible = age >= 6 && context === 3 && !primary && !secondary;
+        const result = idleGoalFilter(age, context, primary, secondary);
+        equal([result.eligible, result.filterValue, result.priority], [eligible, eligible ? 50 : 0, eligible ? 75 : null]);
+        if (eligible) equal(result.reason, null);
+        else assert(typeof result.reason === "string", "Idle rejection had no reason");
+      }
+    }
+  }
+  equal(idleGoalFilter(5, 0, true, true).reason, "newborn");
+  equal(idleGoalFilter(6, 0, true, true).reason, "search-context");
+  equal(idleGoalFilter(6, 3, true, true).reason, "primary-target");
+  equal(idleGoalFilter(6, 3, false, true).reason, "secondary-target");
+  equal(goalRequestWeight(idleGoalFilter(12, 3, false, false).filterValue, 100), 100);
+});
+await test("initial idle planning preserves native random consumption and separates species from the shell field", () => {
+  let calls = 0;
+  for (const shellMode of [-0x80000000, -1, 0, 1, 2, 0x7fffffff]) for (const parameter of [-1, 0, 1, 10]) {
+    const plan = initialIdlePlan("dog", shellMode, parameter, () => { calls++; return 0; });
+    equal(plan, { planIndex: 53, parameters: [shellMode === 0 ? 601 : parameter === 0 ? 389 : 390,
+      parameter === 0 ? 1 : 0, 0] });
+  }
+  equal(calls, 0);
+  for (let sample = 0; sample < 32768; sample++) {
+    const plan = initialIdlePlan("cat", 1, 0, () => { calls++; return sample; });
+    equal(plan, Math.floor(sample / 4) % 100 < 50
+      ? { planIndex: 12, parameters: null } : { planIndex: 53, parameters: [389, 1, 0] });
+  }
+  equal(calls, 32768);
+  equal(initialIdlePlan("cat", 0, -1, () => 200), { planIndex: 53, parameters: [601, 0, 0] });
+});
+await test("verified idle unified actions map to different species SCP IDs without a fallback", async () => {
+  equal([389, 390, 601].map(id => idleActionForSpecies("cat", id)), [816, 1565, 1148]);
+  equal([389, 390, 601].map(id => idleActionForSpecies("dog", id)), [260, 1542, 1235]);
+  for (const args of [["cat", 0], ["dog", 620], ["cat", "389"], ["other", 389], ["__proto__", 389], [["cat"], 389]]) {
+    await rejects(() => idleActionForSpecies(...args), /Idle action mapping/);
+  }
+});
+await test("idle primitives reject malformed or unavailable runtime inputs rather than inventing them", async () => {
+  for (const args of [[-1, 3, false, false], [101, 3, false, false], [5.5, 3, false, false],
+    [12, 3.1, false, false], [12, NaN, false, false], [12, 3, 0, false], [12, 3, false, null]]) {
+    await rejects(() => idleGoalFilter(...args), /Idle eligibility/);
+  }
+  for (const args of [["cat", 0x80000000, 0], ["cat", true, 0], ["dog", 1, NaN], ["bird", 0, 0],
+    ["cat", 0, 0x80000000]]) {
+    await rejects(() => initialIdlePlan(...args, () => 0), /Idle planning/);
+  }
+  await rejects(() => initialIdlePlan("dog", 1, 0, null), /Idle planning/);
+  await rejects(() => initialIdlePlan("cat", 1, 0, () => 32768), /rand sample/);
+});
+
+await test("native goal weights truncate attitude before multiplying the filter result", () => {
+  for (let attitude = 0; attitude <= 100; attitude++) {
+    for (let filter = 0; filter <= 100; filter++) {
+      equal(goalRequestWeight(filter, attitude), filter * (attitude < 50 ? 0 : attitude < 100 ? 1 : 2));
+    }
+  }
+  equal([49, 50, 99, 100].map(attitude => goalRequestWeight(50, attitude)), [0, 50, 50, 100]);
+});
+await test("native goal choice preserves inclusive boundaries, zero entries and registry order", () => {
+  const weights = [0, 50, 0, 100, 0], before = JSON.stringify(weights);
+  for (let sample = 0; sample < 32768; sample++) {
+    const draw = Math.floor(sample / 4) % 151;
+    equal(chooseGoalRequest(weights, () => sample), { index: draw <= 50 ? 1 : 3, total: 150, draw });
+  }
+  equal(JSON.stringify(weights), before);
+  equal(chooseGoalRequest([1, 1], () => 0).index, 0);
+  equal(chooseGoalRequest([1, 1], () => 4).index, 0);
+  equal(chooseGoalRequest([1, 1], () => 8).index, 1);
+});
+await test("goal choice consumes exactly one rand result only for a positive total", () => {
+  let calls = 0;
+  const random = () => { calls++; return 32767; };
+  equal(chooseGoalRequest([], random), { index: null, total: 0, draw: null });
+  equal(chooseGoalRequest([0, 0], random), { index: null, total: 0, draw: null });
+  equal(calls, 0);
+  equal(chooseGoalRequest([5], random), { index: 0, total: 5, draw: 1 });
+  equal(calls, 1);
+  equal(chooseGoalRequest([0, 0x7ffffffe], random), { index: 1, total: 0x7ffffffe, draw: 8191 });
+  equal(goalRequestWeight(0x3fffffff, 100), 0x7ffffffe);
+});
+await test("goal primitives reject unsupported overflow and invalid inputs without drawing randomness", async () => {
+  for (const args of [[-1, 50], [1.5, 50], [1, 101], [1, -1], [1, 50.5],
+    [0x40000000, 100], [0x7fffffff, 50], [Infinity, 50], [true, 50]]) {
+    await rejects(() => goalRequestWeight(...args), /Goal weight/);
+  }
+  let calls = 0;
+  for (const weights of [null, [-1], [1.1], [true], [NaN], Array(2), Array(4097).fill(0),
+    [0x7ffffffe, 1], [0x7fffffff]]) {
+    await rejects(() => chooseGoalRequest(weights, () => { calls++; return 0; }), /Goal/);
+  }
+  equal(calls, 0);
+  for (const sample of [-1, 32768, .5, NaN, true]) {
+    await rejects(() => chooseGoalRequest([1], () => sample), /rand sample/);
+  }
+  await rejects(() => chooseGoalRequest([1], null), /Goal selection/);
+});
+
 const action = (id, from, to, eligible = true) => ({
   id, startState: from, endState: to, transitionEligible: eligible, scriptCount: 1,
 });
@@ -617,6 +749,32 @@ const glueInfo = (frameIds, headings = [0, 0]) =>
 const runGlue = (body, resolver = async ids => glueInfo(ids)) =>
   runTrace(script(body), [], noCalls, 1, null, resolver);
 
+await test("shared script loader caches calls and glue pairs and honors the saved default anchor", async () => {
+  const original = globalThis.fetch;
+  const calls = [];
+  const root = script([op("frame", 0), op("glueScripts0"), op("playAction2", 2, 1),
+    op("frame", 0), op("glueScripts0"), op("playAction2", 2, 1)]);
+  try {
+    globalThis.fetch = async (url, options) => {
+      calls.push({ url, options });
+      const result = options ? glueInfo(JSON.parse(options.body).frameIds) : script([op("frame", 1)], 2);
+      return new Response(JSON.stringify(result));
+    };
+    const options = { breedId: "cat-test", source: "species:CAT", defaultGlueBall: 7 };
+    const trace = await traceAction(root, [{ id: 2, scriptCount: 1 }], options);
+    equal(trace.frameIds, [0, 1, 0, 1]);
+    equal(trace.frameGlueBalls, [null, 7, null, 7]);
+    equal(calls.length, 2);
+    assert(calls.some(call => call.url === "/api/scripts/cat-test?source=species%3ACAT&action=2&script=0"),
+      "Wrong source or variant");
+    equal(JSON.parse(calls.find(call => call.options).options.body), { frameIds: [0, 1] });
+    const stock = await traceAction(root, [{ id: 2, scriptCount: 1 }], { ...options, defaultGlueBall: undefined });
+    equal(stock.frameGlueBalls, [null, 50, null, 50]);
+    globalThis.fetch = async () => new Response('{"error":"Fixture script unavailable"}', { status: 422 });
+    await rejects(() => traceAction(root, [{ id: 2, scriptCount: 1 }], options), /Fixture script unavailable/);
+  } finally { globalThis.fetch = original; }
+});
+
 await test("glue affects only the next emitted frame, retaining cues and completion requests", async () => {
   const pairs = [];
   const trace = await runGlue([op("sequence2", 10, 12), op("glueScripts0"), op("cueCode1", 22),
@@ -808,6 +966,62 @@ await test("simultaneous sound voices are bounded", async () => {
   await preview.prepare(Array.from({ length: 33 }, () => ({ id: 1, frameIndex: 0 })), async id => soundFixture(id));
   await rejects(async () => preview.advance(0), /32 simultaneous/);
   preview.stop();
+  equal(preview.active.size, 0);
+});
+
+await test("shared sound resolver preserves metadata and rejects both request failure stages", async () => {
+  const { resolveSound } = await import("/audio.js");
+  const original = globalThis.fetch;
+  const calls = [], fixture = soundFixture(3);
+  try {
+    globalThis.fetch = async url => {
+      calls.push(url);
+      return url.startsWith("/api/sounds/")
+        ? new Response(JSON.stringify({ ...fixture.metadata, url: "/fixture.wav" }))
+        : new Response(fixture.data);
+    };
+    const result = await resolveSound("cat-test", 3);
+    equal(calls, ["/api/sounds/cat-test?id=3", "/fixture.wav"]);
+    equal([...new Uint8Array(result.data)], [...new Uint8Array(fixture.data)]);
+    equal(result.metadata.id, 3);
+    globalThis.fetch = async () => new Response('{"error":"Missing native sound"}', { status: 422 });
+    await rejects(() => resolveSound("cat-test", 3), /Missing native sound/);
+    globalThis.fetch = async url => url.startsWith("/api/sounds/")
+      ? new Response('{"url":"/fixture.wav"}') : new Response('{"error":"Missing WAV"}', { status: 404 });
+    await rejects(() => resolveSound("cat-test", 3), /Missing WAV/);
+  } finally { globalThis.fetch = original; }
+});
+await test("audio activation reports blocked and rejected resume and always clears its timeout", async () => {
+  const { resumeSoundContext } = await import("/audio.js");
+  let called = 0;
+  await resumeSoundContext({ state: "running", resume() { called++; return Promise.resolve(); } });
+  equal(called, 1);
+  await rejects(() => resumeSoundContext({ state: "suspended", resume: async () => {} }), /blocked/);
+  await rejects(() => resumeSoundContext({ resume: async () => { throw new Error("Resume rejected"); } }), /Resume rejected/);
+  const originalSet = globalThis.setTimeout, originalClear = globalThis.clearTimeout;
+  let delay, cleared;
+  try {
+    globalThis.setTimeout = (work, milliseconds) => { delay = milliseconds; queueMicrotask(work); return 42; };
+    globalThis.clearTimeout = id => { cleared = id; };
+    await rejects(() => resumeSoundContext({ resume: () => new Promise(() => {}) }), /did not start/);
+    equal([delay, cleared], [5000, 42]);
+  } finally {
+    globalThis.setTimeout = originalSet;
+    globalThis.clearTimeout = originalClear;
+  }
+});
+await test("a voice which fails to start is disconnected before the error escapes", async () => {
+  const { SoundPreview } = await import("/audio.js");
+  const context = soundContext(), create = context.createBufferSource.bind(context);
+  context.createBufferSource = () => {
+    const source = create();
+    source.start = () => { throw new Error("Source start rejected"); };
+    return source;
+  };
+  const preview = new SoundPreview(context);
+  await preview.prepare([{ id: 1, frameIndex: 0 }], async id => soundFixture(id));
+  await rejects(() => preview.advance(0), /Source start rejected/);
+  assert(context.sources[0].disconnected && context.sources[0].onended === null, "Failed source leaked");
   equal(preview.active.size, 0);
 });
 

@@ -1,10 +1,467 @@
 import { drawModel, lineVertices, prepareTraceModel, projectModel } from "/renderer.js";
-import { YawMotion } from "/motion.js";
+import { YawMotion, advanceAim } from "/motion.js";
 import { sampleTexture, texturePlacement } from "/texture-placement.js";
-import { rawOrientationTrace, rotationBasis, rotateRawPoint } from "/texture-orientation.js";
+import { rawOrientationTrace, rotationBasis, rotateRawPoint, rotateHeadPoint } from "/texture-orientation.js";
 import { BaseTexturePreview, bodyTextureRequests, rawAttachmentModel, prepareBodyModel } from "/texture-body.js";
+import { eyelidExpressionTargets, eyelidPose, nativeCircleRows, eyelidRows, irisPosition, rasterEye,
+  stepBlink, blinkTrace, eyelidAimTrace, irisGazeOffset } from "/eyelids.js";
 
 const results = [];
+const neutralEyes = { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 };
+const blinkState = { countdown: 0, closed: false, special: false, leftClosure: 20, rightClosure: 40, savedClosure: 0 };
+const blinkContext = { shellField30: 0, asleep: false, fullness: 50, fatness: 50 };
+test("native gaze modes preserve animation, add offsets before clamping, or center the iris", () => {
+  const offset = Object.freeze([30, -40]);
+  assert(JSON.stringify(irisGazeOffset(offset)) === "[30,-40]", "Default gaze changed animation");
+  assert(JSON.stringify(irisGazeOffset(offset, { mode: 0 })) === "[30,-40]", "Mode zero changed animation");
+  assert(JSON.stringify(irisGazeOffset(offset, { mode: 1, x: -30, y: 40 })) === "[0,0]", "Offsets did not cancel before clamping");
+  assert(JSON.stringify(irisGazeOffset(offset, { mode: 2 })) === "[0,0]", "Mode two did not discard the animated offset");
+  const open = { closure: 0, angle: null };
+  assert(JSON.stringify(irisPosition(10, irisGazeOffset(offset, { mode: 1, x: -30, y: 40 }), open)) === "[0,0]",
+    "Gaze offsets were applied after radial clamping");
+  assert(JSON.stringify(irisPosition(5, irisGazeOffset([3,4], { mode: 1, x: 3, y: 4 }), open)) === "[3,4]",
+    "Combined offset did not clamp to the eye radius");
+  assert(JSON.stringify(irisGazeOffset([0x7fffffff, -0x80000000], { mode: 1, x: 1, y: -1 })) ===
+    "[-2147483648,2147483647]", "Native signed addition differs");
+  assert(irisGazeOffset(offset) !== offset && offset[0] === 30, "Gaze reused or mutated its input");
+});
+test("centered iris still follows closing lids and excessive combined offsets fail explicitly", () => {
+  const centered = irisGazeOffset([23, -17], { mode: 2 });
+  assert(JSON.stringify(irisPosition(10, centered, { closure: 80, angle: 0 })) === "[0,6]",
+    "Center mode incorrectly bypassed closing-lid displacement");
+  let rejected = false;
+  try { irisPosition(10, irisGazeOffset([32767,0], { mode: 1, x: 1, y: 0 }), { closure: 0, angle: null }); }
+  catch (error) { rejected = /Iris offset/.test(error.message); }
+  assert(rejected, "Unsupported combined offset was silently accepted");
+});
+test("gaze validation rejects malformed modes, coordinates and sparse animation offsets", () => {
+  for (const [offset, gaze] of [
+    [[0,0], {mode:3}], [[0,0], {mode:"1",x:0,y:0}], [[0,0], {}],
+    [[0,0], {mode:1,x:1.5,y:0}], [[0,0], {mode:1,x:32768,y:0}],
+    [[0,0], {mode:1,x:0,y:NaN}], [[0,0], {mode:1}],
+    [[0], null], [new Array(2), {mode:2}], [[Infinity,0], {mode:2}],
+  ]) {
+    let rejected = false;
+    try { irisGazeOffset(offset, gaze); } catch { rejected = true; }
+    assert(rejected, "Malformed native gaze input was accepted");
+  }
+});
+test("linear eyelid aim preserves native closure rates and slower slant overshoot", () => {
+  const closed = eyelidAimTrace(neutralEyes, eyelidExpressionTargets(neutralEyes, "closed"), 6);
+  assert(JSON.stringify(closed.map(frame => frame.eyes.leftClosure)) === "[37,69,81,100,100,100]", "Closure acceleration/capture differs");
+  assert(closed.every(frame => frame.eyes.leftSlant === 10 && frame.countdown === null && !frame.closed), "Aim-only trace enabled blinking or changed held slants");
+  const sad = eyelidAimTrace(neutralEyes, eyelidExpressionTargets(neutralEyes, "sad"), 12);
+  assert(sad.every(frame => frame.eyes.leftClosure === 30 && frame.eyes.rightClosure === 30), "Nearby closure target failed native capture");
+  assert(JSON.stringify(sad.map(frame => frame.eyes.leftSlant)) === "[13,19,28,33,41,45,45,42,40,40,40,40]", "Slant acceleration, overshoot or damping differs");
+  assert(sad.every(frame => frame.eyes.leftSlant === frame.eyes.rightSlant), "Equal channels diverged");
+  const wide = eyelidAimTrace(neutralEyes, eyelidExpressionTargets(neutralEyes, "wide"), 3);
+  assert(JSON.stringify(wide.map(frame => frame.eyes.leftClosure)) === "[3,0,0]", "Opening motion differs");
+});
+test("linear aim kernel does not normalize values and preserves half-away rounding and work failures", () => {
+  const settings = { rate: 50, acceleration: 50 / 3, damping: .9, braking: 0, velocity: 0 };
+  assert(advanceAim({ ...settings, value: 200, target: 300 }).value === 217, "Linear value was angle-normalized");
+  assert(advanceAim({ ...settings, value: -200, target: -300 }).value === -217, "Negative linear value differs");
+  for (const sign of [-1, 1]) {
+    const next = advanceAim({ ...settings, value: 0, target: sign * 20, rate: 2.5, acceleration: 2.5 });
+    assert(next.value === sign * 3 && next.velocity === sign * 2.25, "Signed half rounding or damping differs");
+  }
+  const input = Object.freeze({ ...settings, value: 20, target: 100, velocity: 15 });
+  const failure = new Error("Aim work exhausted");
+  let caught;
+  try { advanceAim(input, 80, () => { throw failure; }); } catch (error) { caught = error; }
+  assert(caught === failure && input.velocity === 15, "Shared aim solver swallowed failure or mutated state");
+});
+test("explicit eyelid-before-blink ordering feeds closure back while preserving channel velocity", () => {
+  const options = { initialCountdown: 4, closeSample: 0, reopenSample: 0 };
+  const trace = eyelidAimTrace(neutralEyes, neutralEyes, 10, options);
+  assert(JSON.stringify(trace.map(frame => frame.eyes.leftClosure)) === "[20,20,20,20,100,83,51,20,20,20]", "Blink was incorrectly held at 100 or Fudgers ran after it");
+  assert(trace[5].closed && trace[5].countdown === 1 && trace[7].transition === "opened", "Fudger updates changed blink scheduling");
+  const asymmetric = { ...neutralEyes, rightClosure: 40 };
+  const restored = eyelidAimTrace(asymmetric, asymmetric, 10, options);
+  assert(restored[7].eyes.rightClosure === 20 && restored[8].eyes.rightClosure === 26 && restored[9].eyes.rightClosure === 40,
+    "Blink restoration lost the retained right-channel velocity");
+  const blinkOnly = blinkTrace(neutralEyes, 10, options);
+  assert(blinkOnly[5].eyes.leftClosure === 100 && blinkOnly[6].eyes.leftClosure === 100, "Existing blink-only mode changed");
+});
+test("eyelid aim traces are deterministic, isolated and converge for every expression", () => {
+  const initial = Object.freeze({ ...neutralEyes });
+  for (const expression of ["normal", "closed", "wide", "sad", "mean", "pleased", "tired"]) {
+    const target = Object.freeze(eyelidExpressionTargets(initial, expression));
+    const trace = eyelidAimTrace(initial, target, 256);
+    assert(JSON.stringify(trace) === JSON.stringify(eyelidAimTrace(initial, target, 256)), "Aim trace depends on previous calls");
+    assert(JSON.stringify(trace[255].eyes) === JSON.stringify(target), `Expression failed to settle: ${expression}`);
+    trace[0].eyes.leftClosure = -1;
+    assert(trace[1].eyes.leftClosure !== -1 && initial.leftClosure === 20, "Aim frames share source or output state");
+  }
+});
+test("invalid eyelid aim input and malformed blink timing fail explicitly", () => {
+  for (const attempt of [
+    () => eyelidAimTrace(null, neutralEyes, 1),
+    () => eyelidAimTrace(neutralEyes, { ...neutralEyes, leftClosure: 101 }, 1),
+    () => eyelidAimTrace(neutralEyes, { ...neutralEyes, rightSlant: NaN }, 1),
+    () => eyelidAimTrace(neutralEyes, neutralEyes, 0),
+    () => eyelidAimTrace(neutralEyes, neutralEyes, 257),
+    () => eyelidAimTrace(neutralEyes, neutralEyes, 1, {}),
+    () => eyelidAimTrace(neutralEyes, neutralEyes, 1, { initialCountdown: 0, closeSample: 0, reopenSample: 32768 }),
+    () => advanceAim({ value: 0, target: 1, velocity: 0, rate: 10, acceleration: 0, damping: .9, braking: 0 }),
+  ]) {
+    let failed = false;
+    try { attempt(); } catch { failed = true; }
+    assert(failed, "Invalid controller input was accepted");
+  }
+});
+test("native blink counter transitions only after a zero-count update and restores the saved left closure to both eyes", () => {
+  const untouched = JSON.stringify(blinkState);
+  let draws = 0;
+  const random = () => { draws++; return 0; };
+  const noSound = () => { throw new Error("Unexpected blink sound"); };
+  let result = stepBlink(blinkState, blinkContext, random, noSound);
+  assert(result.transition === "closed" && result.state.countdown === 2, "Closing timer differs");
+  assert(result.state.leftClosure === 100 && result.state.rightClosure === 100 && result.state.savedClosure === 20, "Closing state differs");
+  for (const countdown of [1, 0]) {
+    result = stepBlink(result.state, blinkContext, random, noSound);
+    assert(result.transition === null && result.state.closed && result.state.countdown === countdown, "Blink changed on a decrement-only call");
+  }
+  assert(draws === 1, "Countdown consumed random values");
+  result = stepBlink(result.state, blinkContext, random, noSound);
+  assert(result.transition === "opened" && !result.state.closed && result.state.countdown === 30, "Reopening timer differs");
+  assert(result.state.leftClosure === 20 && result.state.rightClosure === 20, "Native single-value restoration differs");
+  assert(draws === 2 && JSON.stringify(blinkState) === untouched, "Blink mutated its input or consumed extra random values");
+});
+test("native blink duration sampling is exhaustive over the MSVCRT sample domain", () => {
+  const noSound = () => { throw new Error("Unexpected sound"); };
+  for (let sample = 0; sample <= 32767; sample++) {
+    let calls = 0;
+    const random = () => { calls++; return sample; };
+    const close = stepBlink(blinkState, blinkContext, random, noSound);
+    assert(close.state.countdown === (sample >> 2) % 2 + 2, "Close sample mapping differs");
+    const open = stepBlink({ ...close.state, countdown: 0 }, blinkContext, random, noSound);
+    assert(open.state.countdown === (sample >> 2) % 100 + 30 && calls === 2, "Reopen sample mapping differs");
+  }
+});
+test("special blink sound precedes chance draws, including callback random consumption", () => {
+  const sequence = [396, 123, 196, 16];
+  const events = [];
+  const random = () => { const value = sequence.shift(); events.push(value); return value; };
+  const result = stepBlink({ ...blinkState, closed: true, special: true, savedClosure: 13 },
+    { ...blinkContext, shellField30: 1, fullness: 100 }, random, kind => {
+      events.push(`sound ${kind}`);
+      random();
+    });
+  assert(JSON.stringify(events) === '[396,"sound 10",123,196,16]', "Native sound/random ordering changed");
+  assert(result.state.countdown === 258 && !result.state.special && result.state.leftClosure === 13, "Special blink branch differs");
+  const samples = [0, 200, 20], sounds = [];
+  const boundary = stepBlink({ ...blinkState, closed: true, special: true },
+    { ...blinkContext, shellField30: -1 }, () => samples.shift(), kind => sounds.push(kind));
+  assert(boundary.state.countdown === 30 && boundary.state.special && sounds[0] === 10, "Strict 50%/5% boundaries differ");
+});
+test("reopening sound gates use fullness 98 or fatness 90 and preserve native fallback precedence", () => {
+  for (let fullness = 0; fullness <= 100; fullness++) {
+    for (let fatness = 0; fatness <= 100; fatness++) {
+      let draws = 0;
+      const sounds = [];
+      stepBlink({ ...blinkState, closed: true }, { ...blinkContext, fullness, fatness },
+        () => { draws++; return 0; }, kind => sounds.push(kind));
+      const eligible = fullness >= 98 || fatness >= 90;
+      assert(draws === (eligible ? 2 : 1) && sounds.length === (eligible ? 1 : 0), "Need threshold or sample count differs");
+      if (eligible) assert(sounds[0] === 4, "Wrong fallback sound type");
+    }
+  }
+  for (const context of [{ ...blinkContext, shellField30: 0, fullness: 98 },
+    { ...blinkContext, shellField30: 1, asleep: true, fatness: 90 }]) {
+    const samples = [0, 36], sounds = [];
+    stepBlink({ ...blinkState, closed: true, special: true }, context, () => samples.shift(), kind => sounds.push(kind));
+    assert(JSON.stringify(sounds) === "[4]", "Suppressed special branch did not fall through to need branch");
+  }
+  const samples = [0, 40], sounds = [];
+  stepBlink({ ...blinkState, closed: true }, { ...blinkContext, fullness: 98 }, () => samples.shift(), kind => sounds.push(kind));
+  assert(sounds.length === 0, "Chance 10 included its upper endpoint");
+});
+test("special blink chance results are independent and retain exact boundary behavior", () => {
+  for (const doubleSample of [196, 199, 200, 203]) {
+    for (const clearSample of [16, 19, 20, 23]) {
+      const samples = [0, doubleSample, clearSample], sounds = [];
+      const result = stepBlink({ ...blinkState, closed: true, special: true },
+        { ...blinkContext, shellField30: 1 }, () => samples.shift(), kind => sounds.push(kind));
+      assert(result.state.countdown === (doubleSample < 200 ? 60 : 30), "Doubling boundary differs");
+      assert(result.state.special === (clearSample >= 20), "Independent special-flag chance differs");
+      assert(samples.length === 0 && JSON.stringify(sounds) === "[10]", "Special branch skipped an independent chance");
+    }
+  }
+});
+test("positive blink countdown preserves external eye updates and callback failures propagate without input mutation", () => {
+  const unexpected = () => { throw new Error("Countdown invoked callback"); };
+  const holding = { ...blinkState, closed: true, special: true, countdown: 1, leftClosure: 63, rightClosure: 71 };
+  const held = stepBlink(holding, { ...blinkContext, shellField30: 1, fullness: 100 }, unexpected, unexpected);
+  assert(held.state.leftClosure === 63 && held.state.rightClosure === 71 && held.state.countdown === 0, "Countdown reasserted closed eyes");
+  const opening = { ...holding, countdown: -1 }, before = JSON.stringify(opening);
+  const failure = new Error("Controlled callback failure");
+  for (const failingCallback of ["random", "sound", "post-sound-random"]) {
+    let draws = 0, sounds = 0, caught;
+    try {
+      stepBlink(opening, { ...blinkContext, shellField30: 1 }, () => {
+        draws++;
+        if (failingCallback === "random" || (failingCallback === "post-sound-random" && draws === 2)) throw failure;
+        return 0;
+      }, () => { sounds++; if (failingCallback === "sound") throw failure; });
+    } catch (error) { caught = error; }
+    assert(caught === failure && JSON.stringify(opening) === before, "Callback failure was swallowed or mutated input");
+    assert(sounds === (failingCallback === "random" ? 0 : 1), "External callback effects were unexpectedly reordered");
+  }
+});
+test("bounded blink traces preserve slants and exact close/reopen frame indices", () => {
+  const eyes = { ...neutralEyes, rightClosure: 40, leftSlant: -17, rightSlant: 23 };
+  const trace = blinkTrace(eyes, 40, { initialCountdown: 0, closeSample: 0, reopenSample: 0 });
+  assert(JSON.stringify(trace.flatMap((value, frame) => value.transition ? [[frame, value.transition]] : [])) ===
+    '[[0,"closed"],[3,"opened"],[34,"closed"],[37,"opened"]]', "Blink trace scheduling differs");
+  assert(trace.every(frame => frame.eyes.leftSlant === -17 && frame.eyes.rightSlant === 23), "Blink changed slants");
+  assert(trace[3].eyes.leftClosure === 20 && trace[3].eyes.rightClosure === 20 && eyes.rightClosure === 40, "Restore or source immutability differs");
+  trace[0].eyes.leftSlant = 0;
+  assert(trace[1].eyes.leftSlant === -17, "Trace frames share mutable state");
+});
+test("blink input failures are explicit and do not return partially changed state", () => {
+  const before = JSON.stringify(blinkState);
+  for (const attempt of [
+    () => stepBlink({ ...blinkState, closed: 1 }, blinkContext, () => 0, () => {}),
+    () => stepBlink(blinkState, { ...blinkContext, fatness: 101 }, () => 0, () => {}),
+    () => stepBlink(blinkState, blinkContext, () => 32768, () => {}),
+    () => stepBlink(blinkState, blinkContext, () => NaN, () => {}),
+    () => stepBlink(blinkState, blinkContext, () => 0, null),
+    () => blinkTrace(neutralEyes, 257, { initialCountdown: 0, closeSample: 0, reopenSample: 0 }),
+    () => blinkTrace(neutralEyes, 1, { initialCountdown: -1, closeSample: 0, reopenSample: 0 }),
+    () => blinkTrace(neutralEyes, 1, { initialCountdown: 0, closeSample: 0, reopenSample: -1 }),
+  ]) {
+    let failed = false;
+    try { attempt(); } catch { failed = true; }
+    assert(failed, "Invalid blink input was accepted");
+  }
+  assert(JSON.stringify(blinkState) === before, "Failed blink call mutated state");
+});
+test("native zero-fuzz circle rows preserve area threshold, symmetry and immutable caching", () => {
+  for (const [size, widths] of [[1, [1]], [2, [2, 2]], [3, [3, 3, 3]],
+    [5, [3, 5, 5, 5, 3]], [7, [3, 5, 7, 7, 7, 5, 3]]]) {
+    assert(JSON.stringify(nativeCircleRows(size).map(row => row.end - row.start)) === JSON.stringify(widths),
+      `Circle ${size} coverage differs`);
+  }
+  for (const [size, width] of [[63, 11], [64, 12], [127, 15]]) {
+    const first = nativeCircleRows(size)[0];
+    assert(first.end - first.start === width, `Circle ${size} did not integrate each trimmed edge pixel separately`);
+  }
+  for (let size = 1; size <= 127; size++) {
+    const rows = nativeCircleRows(size);
+    assert(rows.length === size && Object.isFrozen(rows), "Circle cache has wrong size or is mutable");
+    for (let y = 0; y < size; y++) {
+      const { start, end } = rows[y];
+      assert(Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start <= end && end <= size, "Invalid circle span");
+      assert(start === size - end && start === rows[size - y - 1].start, "Circle symmetry lost");
+      assert(Object.isFrozen(rows[y]), "Cached circle span can be mutated");
+    }
+  }
+});
+test("native lid coverage preserves pixel-height guards and top-down orientation", () => {
+  const count = rows => rows.reduce((sum, row) => sum + row.end - row.start, 0);
+  assert(count(eyelidRows(4, { closure: 0, angle: null })) === 0, "Open lids draw pixels");
+  assert(count(eyelidRows(4, { closure: 24, angle: 0 })) === 0, "Native sub-two-pixel guard missing");
+  assert(count(eyelidRows(4, { closure: 25, angle: 0 })) === 3, "First covered row differs");
+  assert(count(eyelidRows(4, { closure: 50, angle: 0 })) === 15, "Half closure row count differs");
+  assert(count(eyelidRows(4, { closure: 100, angle: 0 })) === 37, "Closed eye does not cover whole circle");
+  const upper = eyelidRows(4, { closure: 50, angle: 0 });
+  const lower = eyelidRows(4, { closure: 50, angle: 128 });
+  assert(JSON.stringify(upper) === JSON.stringify([...lower].reverse()), "DIB bottom-up row conversion failed");
+  const diagonal = eyelidRows(4, { closure: 50, angle: 32 });
+  assert(JSON.stringify(diagonal.map(row => row.end - row.start)) === "[3,3,3,2,1,0,0]",
+    "Rotated native scanline intersections differ");
+  for (const radius of [1, 2, 4, 16, 64]) {
+    const circle = nativeCircleRows(radius * 2 - 1);
+    for (let angle = -128; angle <= 128; angle++) {
+      for (const closure of [1, 20, 50, 99, 100]) {
+        const rows = eyelidRows(radius, { closure, angle });
+        rows.forEach((row, y) => assert(Number.isInteger(row.start) && Number.isInteger(row.end) &&
+          row.start >= circle[y].start && row.start <= row.end && row.end <= circle[y].end,
+        "Rotated lid escaped its circle or produced a fractional pixel"));
+        if (closure === 100) assert(JSON.stringify(rows) === JSON.stringify(circle), "Full lid depends on angle");
+      }
+    }
+  }
+});
+test("iris projection uses native truncating radial clamp and rounded lid-edge displacement", () => {
+  assert(JSON.stringify(irisPosition(5, [8, 6], { closure: 0, angle: null })) === "[4,3]", "Iris radial clamp differs");
+  assert(JSON.stringify(irisPosition(5, [-8, -6], { closure: 0, angle: null })) === "[-4,-3]", "Negative radial clamp differs");
+  assert(JSON.stringify(irisPosition(5, [0, 0], { closure: 80, angle: 0 })) === "[0,3]", "Lid does not push iris below its edge");
+  assert(JSON.stringify(irisPosition(5, [0, 0], { closure: 100, angle: 0 })) === "[0,5]", "Closed iris displacement differs");
+});
+test("eye raster clips the iris and guarantees lid precedence with exact RGBA output", () => {
+  const input = { radius: 4, irisRadius: 3, offset: [0, 0], eyeColor: "#ffffff", irisColor: "#0000ff", lidColor: "#ff0000" };
+  const open = rasterEye({ ...input, pose: { closure: 0, angle: null } });
+  const shut = rasterEye({ ...input, pose: { closure: 100, angle: 0 } });
+  assert(open.width === 8 && open.height === 8 && open.data.length === 256, "Wrong raster shape");
+  let visible = 0, blue = 0;
+  for (let pixel = 0; pixel < 64; pixel++) {
+    const offset = pixel * 4;
+    assert(open.data[offset + 3] === shut.data[offset + 3], "Closing changes circle silhouette");
+    if (shut.data[offset + 3]) {
+      visible++;
+      assert(shut.data[offset] === 255 && shut.data[offset + 1] === 0 && shut.data[offset + 2] === 0,
+        "Iris/white pixels leak through closed lid");
+      if (open.data[offset] === 0 && open.data[offset + 2] === 255) blue++;
+    }
+    if (pixel % 8 === 7 || Math.floor(pixel / 8) === 7) assert(open.data[offset + 3] === 0, "Native diameter-minus-one extent lost");
+  }
+  assert(visible === 37 && blue > 0 && blue < visible, "Missing iris or circle pixels");
+  const outside = rasterEye({ ...input, irisRadius: 64, offset: [32767, 0], pose: { closure: 0, angle: null } });
+  assert(outside.data.filter((_, i) => i % 4 === 3 && outside.data[i] === 255).length === 37, "Oversized iris escaped clipping");
+});
+test("eye raster rejects malformed radii, colors, offsets and sparse coordinate arrays", () => {
+  for (const attempt of [
+    () => nativeCircleRows(128),
+    () => eyelidRows(0, { closure: 0, angle: null }),
+    () => eyelidRows(4, { closure: 0, angle: 0 }),
+    () => irisPosition(4, new Array(2), { closure: 0, angle: null }),
+    () => irisPosition(4, [32768, 0], { closure: 0, angle: null }),
+    () => rasterEye({ radius: 4, irisRadius: 65, offset: [0, 0], pose: { closure: 0, angle: null } }),
+    () => rasterEye({ radius: 4, irisRadius: 2, offset: [0, 0], pose: { closure: 0, angle: null },
+      eyeColor: "red", irisColor: "#000000", lidColor: "#ffffff" }),
+  ]) {
+    let rejected = false;
+    try { attempt(); } catch { rejected = true; }
+    assert(rejected, "Invalid raster input was accepted");
+  }
+});
+test("native eyelid expression targets preserve independent slants for closed and wide eyes", () => {
+  const input = { leftClosure: 12, rightClosure: 34, leftSlant: -17, rightSlant: 23 };
+  for (const [expression, closure, slant] of [
+    ["normal", 20, 10], ["closed", 100, null], ["wide", 0, null], ["sad", 30, 40],
+    ["mean", 30, -40], ["pleased", 65, 20], ["tired", 70, 10],
+  ]) {
+    const target = eyelidExpressionTargets(input, expression);
+    assert(target.leftClosure === closure && target.rightClosure === closure, `${expression} closure`);
+    assert(target.leftSlant === (slant ?? -17) && target.rightSlant === (slant ?? 23), `${expression} slant`);
+  }
+  assert(input.leftClosure === 12 && input.leftSlant === -17, "Expression mutated input");
+});
+test("eyelid neutral-pose fixtures retain the native asymmetric small-slant correction", () => {
+  for (const [expression, expected] of [
+    ["normal", { left: { closure: 25, angle: 8 }, right: { closure: 20, angle: -8 } }],
+    ["sad", { left: { closure: 30, angle: 28 }, right: { closure: 30, angle: -28 } }],
+    ["mean", { left: { closure: 30, angle: -28 }, right: { closure: 30, angle: 28 } }],
+    ["pleased", { left: { closure: 68, angle: 7 }, right: { closure: 65, angle: -7 } }],
+    ["tired", { left: { closure: 71, angle: 3 }, right: { closure: 70, angle: -3 } }],
+    ["closed", { left: { closure: 100, angle: 0 }, right: { closure: 100, angle: 0 } }],
+    ["wide", { left: { closure: 0, angle: null }, right: { closure: 0, angle: null } }],
+  ]) {
+    const pose = eyelidPose(eyelidExpressionTargets(neutralEyes, expression), [0, 0, 0], [0, 0, 0]);
+    assert(JSON.stringify(pose) === JSON.stringify(expected), `${expression}: ${JSON.stringify(pose)}`);
+  }
+});
+test("eyelid pose uses both eyes and composes the verified head stage", () => {
+  const yaw = eyelidPose(neutralEyes, [0, 32, 0], [0, 32, 0]);
+  assert(JSON.stringify(yaw) === JSON.stringify({
+    left: { closure: 25, angle: 9 }, right: { closure: 20, angle: -7 },
+  }), "Yaw compensation mismatch");
+  assert(JSON.stringify(yaw) === JSON.stringify(eyelidPose(neutralEyes, [0, 0, 0], [0, 0, 0], [32, 0, 0])),
+    "Head yaw did not reach both eye bases");
+  const opposed = eyelidPose(neutralEyes, [0, 32, 0], [0, -32, 0]);
+  assert(JSON.stringify(opposed) === JSON.stringify(eyelidPose(neutralEyes, [0, 0, 0], [0, 0, 0])),
+    "Eye bases were not averaged before calculating compensation");
+  const rolled = eyelidPose(neutralEyes, [0, 0, 64], [0, 0, 64]);
+  assert(rolled.left.angle === -56 && rolled.right.angle === -72, "Lids did not follow eye roll");
+});
+test("native lid inclination boundaries and closed-eye clipping remain bounded", () => {
+  const small = eyelidPose({ ...neutralEyes, leftSlant: 12 }, [0, 0, 0], [0, 0, 0]);
+  const large = eyelidPose({ ...neutralEyes, leftSlant: 13 }, [0, 0, 0], [0, 0, 0]);
+  assert(small.left.angle === 9 && small.left.closure === 25, "Small-slant boundary at 9 was skipped");
+  assert(large.left.angle === 10 && large.left.closure === 20, "Large-slant boundary at 10 used compensation");
+  for (const [pitch, leftClosure, rightClosure] of [
+    [-16, 43, 40], [-32, 62, 60], [-48, 81, 80], [32, 1, 1],
+  ]) {
+    const pose = eyelidPose(neutralEyes, [pitch, 0, 0], [pitch, 0, 0]);
+    assert(pose.left.closure === leftClosure && pose.right.closure === rightClosure,
+      `Pitch ${pitch}: ${JSON.stringify(pose)}`);
+  }
+  const input = { ...neutralEyes, leftClosure: -1, rightClosure: 101 };
+  assert(eyelidPose(input, [0, 0, 0], [0, 0, 0]).left.angle === null, "Native open guard missing");
+  assert(eyelidPose(input, [0, 0, 0], [0, 0, 0]).right.closure === 100, "Native closure clamp missing");
+  const before = JSON.stringify(input);
+  for (let value = -128; value < 128; value++) {
+    for (const rotation of [[value, 0, 0], [0, value, 0], [0, 0, value]]) {
+      for (const closure of [0, 1, 20, 99, 100]) {
+        const pose = eyelidPose({ ...input, leftClosure: closure, rightClosure: closure },
+          rotation, [0, 0, 0], [32, -16, 8]);
+        for (const eye of Object.values(pose)) {
+          assert(Number.isInteger(eye.closure) && eye.closure >= 0 && eye.closure <= 100, "Invalid output closure");
+          assert(eye.angle === null ? eye.closure === 0 :
+            Number.isInteger(eye.angle) && eye.angle >= -128 && eye.angle <= 128, "Invalid output angle");
+        }
+      }
+    }
+  }
+  assert(JSON.stringify(input) === before, "Pose mutated source state");
+});
+test("eyelid pose rejects invalid state, sparse rotations and unknown expressions", () => {
+  for (const attempt of [
+    () => eyelidExpressionTargets(neutralEyes, "blink"),
+    () => eyelidExpressionTargets(null, "normal"),
+    () => eyelidPose({ ...neutralEyes, leftClosure: NaN }, [0, 0, 0], [0, 0, 0]),
+    () => eyelidPose({ ...neutralEyes, rightClosure: 0x80000000 }, [0, 0, 0], [0, 0, 0]),
+    () => eyelidPose({ ...neutralEyes, leftSlant: 129 }, [0, 0, 0], [0, 0, 0]),
+    () => eyelidPose(neutralEyes, new Array(3), [0, 0, 0]),
+    () => eyelidPose(neutralEyes, [0, 128, 0], [0, 0, 0]),
+    () => eyelidPose(neutralEyes, [0, 0, 0], [0, .5, 0]),
+    () => eyelidPose(neutralEyes, [0, 0, 0], [0, 0, 0], [0, 0, 129]),
+  ]) {
+    let rejected = false;
+    try { attempt(); } catch { rejected = true; }
+    assert(rejected, "Invalid eyelid input accepted");
+  }
+});
+test("head rotation uses native XY then YZ then XZ order around an optional pivot", () => {
+  const point = [10, 20, 30], pivot = [1, 2, 3];
+  assert(JSON.stringify(rotateHeadPoint(point, [64, 64, 64])) === "[10,30,-20]", "Incorrect native head axis order");
+  assert(JSON.stringify(rotateHeadPoint(point, [64, 64, 64], pivot)) === "[10,29,-15]", "Incorrect head pivot");
+  assert(JSON.stringify(point) === "[10,20,30]" && JSON.stringify(pivot) === "[1,2,3]", "Mutated head inputs");
+});
+test("head fixed-point stages preserve arithmetic shifts and signed overflow", () => {
+  assert(JSON.stringify(rotateHeadPoint([-1, 0, 0], [32, 0, 0])) === "[-1,0,0]", "Negative product did not shift arithmetically");
+  assert(JSON.stringify(rotateHeadPoint([0x7fffffff, 0, 0], [64, 0, 0])) === "[0,0,1]", "Native 32-bit product wrap missing");
+  for (let angle = -128; angle <= 128; angle++) {
+    const point = [127, -93, 62];
+    for (const [head, raw] of [
+      [[angle, 0, 0], [0, angle === 128 ? -128 : angle, 0]],
+      [[0, angle, 0], [angle === 128 ? -128 : angle, 0, 0]],
+      [[0, 0, angle], [0, 0, angle === 128 ? -128 : angle]],
+    ]) {
+      assert(JSON.stringify(rotateHeadPoint(point, head)) === JSON.stringify(rotateRawPoint(point, raw)), "Single-axis table mismatch");
+    }
+  }
+});
+test("head orientation composes after raw basis without rewriting animation bytes", () => {
+  const raw = [16, -32, 24], head = [32, 16, -8];
+  assert(JSON.stringify(rotationBasis(raw, head)) ===
+    JSON.stringify(rotationBasis(raw).map(point => rotateHeadPoint(point, head))), "Incorrect orientation composition");
+  const rotations = [[0, 0, 0], raw, [0, 0, 0]];
+  const plain = rawOrientationTrace(rotations, 32, 32, 64);
+  const neutral = rawOrientationTrace(rotations, 32, 32, 64, rotations.map(() => [0, 0, 0]));
+  assert(JSON.stringify(plain) === JSON.stringify(neutral.map(({ headRotation, ...frame }) => frame)), "Neutral head changed existing output");
+  const trace = rawOrientationTrace([[0, 0, 0]], 32, 32, 64, [[64, 0, 0]]);
+  assert(trace[0].deltaX === 64, "Head yaw not reflected in texture delta");
+  assert(JSON.stringify(trace[0].rotation) === "[0,0,0]", "Raw rotation bytes were replaced");
+});
+test("head trace keeps zero-radius history and rejects malformed inputs", () => {
+  const trace = rawOrientationTrace([[0, 0, 0], [0, 0, 0]], 32, 32, [0, 64], [[64, 0, 0], [0, 0, 0]]);
+  assert(trace[0].placement === null && trace[1].deltaX === 0, "Hidden frame advanced the basis");
+  for (const attempt of [
+    () => rotateHeadPoint([0, 0, 0], [129, 0, 0]),
+    () => rotateHeadPoint([0, 0, 0], new Array(3)),
+    () => rotateHeadPoint([0, 0, 0], [0, 0, 0], [32768, 0, 0]),
+    () => rotateHeadPoint([0.5, 0, 0], [0, 0, 0]),
+    () => rawOrientationTrace([[0, 0, 0]], 32, 32, 64, []),
+    () => rawOrientationTrace([[0, 0, 0]], 32, 32, 64, new Array(1)),
+  ]) {
+    let rejected = false;
+    try { attempt(); } catch { rejected = true; }
+    assert(rejected, "Invalid head input accepted");
+  }
+});
 function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
@@ -76,6 +533,84 @@ test("rendering leaves its source model unchanged", () => {
   const canvas = new OffscreenCanvas(200, 200);
   drawModel(canvas.getContext("2d"), model, { time: 0, angle: 35, scale: 1, x: 50, y: 70 });
   assert(JSON.stringify(model) === before, "Renderer mutated source geometry");
+});
+function whiskerModel() {
+  return {
+    balls: [{ radius: 8, color: "#204060", visible: true },
+      { radius: 6, color: "#ff0000", visible: true, whiskerTip: true }],
+    lines: [], whiskers: [{ start: 0, end: 1 }],
+    frames: [[[0, 0, 10], [40, 0, -10]], [[0, 0, 10], [20, -20, -10]]],
+  };
+}
+test("whiskers render thin tip-colored connections without floating tip circles", () => {
+  const source = whiskerModel(), before = JSON.stringify(source);
+  const ctx = new OffscreenCanvas(160, 120).getContext("2d", { willReadFrequently: true });
+  drawModel(ctx, source, { time: 0, angle: 0, scale: 1, x: 40, y: 80 });
+  const line = ctx.getImageData(60, 71, 1, 1).data;
+  assert(line[0] === 255 && line[1] === 0 && line[3] > 0, "Whisker did not use the tip color");
+  assert(ctx.getImageData(60, 74, 1, 1).data[3] <= 48 && ctx.getImageData(80, 75, 1, 1).data[3] === 0,
+    "Whisker inherited ball thickness or rendered its tip circle");
+  assert(JSON.stringify(source) === before, "Whisker rendering mutated geometry or radii");
+});
+test("whiskers draw after root textures and at root depth rather than averaged endpoint depth", () => {
+  const source = whiskerModel(), image = new OffscreenCanvas(2, 2);
+  const paint = image.getContext("2d"); paint.fillStyle = "#0000ff"; paint.fillRect(0, 0, 2, 2);
+  source.balls.push({ radius: 6, color: "#00ff00", visible: true });
+  source.frames.forEach(frame => frame.push([20, 0, 5]));
+  const ctx = new OffscreenCanvas(160, 120).getContext("2d", { willReadFrequently: true });
+  drawModel(ctx, source, { time: 0, angle: 0, scale: 1, x: 40, y: 80, ballImages: new Map([[0, image]]) });
+  const root = ctx.getImageData(43, 72, 1, 1).data, front = ctx.getImageData(60, 72, 1, 1).data;
+  assert(root[0] > 100 && root[2] > 50, "Root texture covered the whisker");
+  assert(front[1] > 150 && front[0] < 50, "Whisker was drawn over a nearer ball");
+});
+test("whiskers follow interpolated and rotated endpoints, keep one-pixel width and reverse source order", () => {
+  const source = whiskerModel();
+  source.balls.push({ ...source.balls[1], color: "#0000ff" });
+  source.frames.forEach(frame => frame.push([...frame[1]]));
+  source.whiskers.push({ start: 0, end: 2 });
+  const ctx = new OffscreenCanvas(160, 120).getContext("2d");
+  const strokes = []; let path = [];
+  ctx.moveTo = (x, y) => { path = [[x, y]]; };
+  ctx.lineTo = (x, y) => { path.push([x, y]); };
+  ctx.stroke = () => strokes.push({ color: ctx.strokeStyle, width: ctx.lineWidth, path });
+  const options = { time: 1 / 30, angle: 90, scale: 2, x: 40, y: 80 };
+  const projected = projectModel(source, options.time, options.angle, options.scale);
+  drawModel(ctx, source, options);
+  assert(strokes.length === 2 && strokes[0].color === "#0000ff" && strokes[1].color === "#ff0000",
+    "Per-root source order changed");
+  assert(strokes.every(stroke => stroke.width === 1), "Whisker thickness scaled with ball radii");
+  for (const [index, point] of [projected[0], projected[1]].entries()) {
+    near(strokes[1].path[index][0], point.x); near(strokes[1].path[index][1], point.y);
+  }
+});
+test("whisker root visibility and radius gate drawing but an omitted zero-radius tip remains an endpoint", () => {
+  for (const [root, tip, expected] of [
+    [{}, { radius: 0, visible: false }, 1], [{ visible: false }, {}, 0],
+    [{ radius: 0 }, {}, 0], [{}, { addGroup: 1, visible: false }, 0],
+  ]) {
+    const source = whiskerModel();
+    Object.assign(source.balls[0], root); Object.assign(source.balls[1], tip);
+    const ctx = new OffscreenCanvas(160, 120).getContext("2d"); let strokes = 0;
+    ctx.stroke = () => { strokes++; };
+    drawModel(ctx, source, { time: 0, angle: 0, scale: 1, x: 40, y: 80 });
+    assert(strokes === expected, "Whisker root/tip visibility guard changed");
+  }
+});
+test("malformed whisker metadata is rejected rather than drawing dangling or unclassified tips", () => {
+  for (const rows of [null, [{ start: 0, end: 2 }], [{ start: -1, end: 1 }], [{ start: 0, end: .5 }],
+    [{ start: 0, end: 0 }], Array(17).fill({ start: 0, end: 1 })]) {
+    const source = { ...whiskerModel(), whiskers: rows };
+    let message = "";
+    try {
+      drawModel(new OffscreenCanvas(160, 120).getContext("2d"), source, { time: 0, angle: 0, scale: 1, x: 40, y: 80 });
+    } catch (error) { message = error.message; }
+    assert(message.includes("Whiskers require"), "Invalid whisker connections accepted");
+  }
+  const source = whiskerModel(); delete source.balls[1].whiskerTip;
+  let rejected = false;
+  try { drawModel(new OffscreenCanvas(160, 120).getContext("2d"), source, { time: 0, angle: 0, scale: 1, x: 0, y: 80 }); }
+  catch { rejected = true; }
+  assert(rejected, "Unclassified whisker endpoint accepted");
 });
 test("centered previews keep translated original poses visible", () => {
   const translated = { ...model, frames: model.frames.map(frame => frame.map(([x, y, z]) => [x + 1000, y, z])) };
@@ -423,6 +958,35 @@ test("body preview flat-color switch preserves previous renderer behavior exactl
   const pb = b.getImageData(0, 0, 128, 128).data;
   assert(pa.every((value, i) => value === pb[i]), "Flat comparison changed baseline pixels");
 });
+test("body display placement preserves defaults and native sampling scale", () => {
+  const preview = new BaseTexturePreview(baseBody, new Map([["0:65", textureFixture]]));
+  const ctx = new OffscreenCanvas(256, 256).getContext("2d");
+  preview.draw(ctx, 0);
+  const before = ctx.getImageData(0, 0, 256, 256).data;
+  const image = preview.images.get(0);
+  preview.draw(ctx, 0, true, { clear: true, x: 128, y: 211, angle: 0, viewScale: .75 });
+  const after = ctx.getImageData(0, 0, 256, 256).data;
+  assert(before.every((value, index) => value === after[index]), "Explicit defaults changed preview output");
+  ctx.fillStyle = "#ff0000";
+  ctx.fillRect(0, 0, 256, 256);
+  const bounds = preview.draw(ctx, 0, true, { clear: false, x: 80, y: 140, angle: 30, viewScale: 2 });
+  assert(ctx.getImageData(0, 0, 1, 1).data.join() === "255,0,0,255", "Body draw erased the scene");
+  assert(bounds.x === 80 && bounds.y === 140 && bounds.width === 64, "Display bounds ignored placement/zoom");
+  assert(preview.images.get(0) === image && image.width === 24, "Display zoom changed native texture sampling");
+});
+test("body display rejects invalid placement without clearing the canvas", () => {
+  const preview = new BaseTexturePreview(baseBody, new Map([["0:65", textureFixture]]));
+  const ctx = new OffscreenCanvas(128, 128).getContext("2d");
+  ctx.fillStyle = "#ff0000";
+  ctx.fillRect(0, 0, 128, 128);
+  for (const placement of [{ x: NaN }, { y: Infinity }, { angle: NaN },
+    { viewScale: 0 }, { viewScale: -1 }, { viewScale: 4.01 }]) {
+    let caught = false;
+    try { preview.draw(ctx, 0, true, placement); } catch { caught = true; }
+    assert(caught, "Invalid placement accepted");
+    assert(ctx.getImageData(0, 0, 1, 1).data.join() === "255,0,0,255", "Rejected draw cleared the scene");
+  }
+});
 test("body preview scrubbing is deterministic and changes original sampled pixels", () => {
   const preview = new BaseTexturePreview(baseBody, new Map([["0:65", textureFixture]]));
   const ctx = new OffscreenCanvas(128, 128).getContext("2d");
@@ -437,6 +1001,52 @@ test("body preview scrubbing is deterministic and changes original sampled pixel
   preview.draw(ctx, 0);
   const again = ctx.getImageData(0, 0, 128, 128).data;
   assert(first.every((value, i) => value === again[i]), "Backward scrub lost orientation state");
+});
+test("discrete frame projection selects the exact pose without time rounding or interpolation", () => {
+  const source = { ...model, frames: Array.from({ length: 256 }, (_, i) => [[i, i * 2, i * 3]]) };
+  for (let frame = 0; frame < 256; frame++) {
+    const point = projectModel(source, 123.456, 0, 1, frame)[0];
+    near(point.x, frame);
+    near(point.y, frame * 2);
+    near(point.depth, frame * 3);
+  }
+});
+test("body traces retain full yaw/glue history and frame-zero anchoring with changing radii", () => {
+  const source = {
+    ...glued,
+    balls: glued.balls.map(ball => ({ ...ball, texture: -1, colorIndex: 244 })),
+    frameRotations: glued.frames.map(frame => frame.map(() => [0, 0, 0])),
+    frameRadii: [[5, 5, 5, 5], [9, 4, 5, 5], [7, 4, 5, 5]],
+  };
+  const before = JSON.stringify(source);
+  const preview = new BaseTexturePreview(source, new Map());
+  const a = new OffscreenCanvas(400, 320).getContext("2d");
+  const b = new OffscreenCanvas(400, 320).getContext("2d");
+  const arcs = [], arc = a.arc.bind(a);
+  a.arc = (x, y, radius, ...args) => {
+    const point = new DOMPoint(x, y).matrixTransform(a.getTransform());
+    arcs.push({ x: point.x, y: point.y, radius });
+    arc(x, y, radius, ...args);
+  };
+  for (const frame of [0, 1, 2, 1, 0]) {
+    arcs.length = 0;
+    const bounds = preview.draw(a, frame, false, { x: 200, y: 240, viewScale: 1 });
+    b.clearRect(0, 0, 400, 320);
+    const reference = drawModel(b, {
+      ...source, balls: source.balls.map((ball, i) => ({ ...ball, radius: source.frameRadii[frame][i] })),
+    }, { time: frame / 15, frame, angle: 0, scale: 1, x: 200, y: 240, centered: true });
+    const pixels = a.getImageData(0, 0, 400, 320).data;
+    const expected = b.getImageData(0, 0, 400, 320).data;
+    assert(pixels.every((value, i) => value === expected[i]),
+      "Body trace lost yaw, glue or the selected frame");
+    near(bounds.x, reference.x);
+    near(bounds.y, reference.y);
+    if (frame < 2) {
+      assert(arcs.some(point => Math.abs(point.x - 170) < 1e-6 && Math.abs(point.y - 235) < 1e-6 &&
+        point.radius === source.frameRadii[frame][0]), "Glue anchor moved when its radius changed");
+    }
+  }
+  assert(JSON.stringify(source) === before, "Trace playback mutated anatomy");
 });
 test("body preview rejects mismatched frames, attachments and unsupported sizes", () => {
   const invalid = [
@@ -463,6 +1073,80 @@ const attachmentBody = {
   frameRotations: [[[0, 0, 0]], [[0, 64, 0]]],
   attachments: { balls: [attachmentBall], lines: [] },
 };
+test("body head geometry rotates head members about neck while coat basis uses the origin", () => {
+  const source = { ...baseBody, baseBallCount: 3,
+    balls: Array.from({ length: 3 }, () => ({ ...baseBody.balls[0] })),
+    frames: [[[10, 20, 30], [20, 20, 30], [30, 40, 50]]],
+    frameRotations: [[[0, 0, 0], [0, 0, 0], [0, 0, 0]]],
+    headRotation: { pivot: 0, balls: [0, 1] }, attachments: { balls: [], lines: [] } };
+  const before = JSON.stringify(source);
+  const prepared = prepareBodyModel(source, { headRotations: [[64, 0, 0]] });
+  assert(prepared.frames[0][0].join() === "10,20,30", "Neck pivot moved");
+  assert(prepared.frames[0][1].join() === "10,20,20", "Head did not turn around neck");
+  assert(prepared.frames[0][2].join() === "30,40,50", "Body moved with the head");
+  const preview = new BaseTexturePreview(prepared, new Map([["0:65", textureFixture]]));
+  assert(preview.traces.get(1).trace[0].deltaX === 64, "Head coat basis did not turn");
+  assert(preview.traces.get(2).trace[0].deltaX === 0, "Body coat basis turned");
+  assert(prepared.frameRotations[0][1].join() === "0,0,0", "Raw rotation bytes overwritten");
+  assert(JSON.stringify(source) === before, "Head rotation mutated source model");
+  const neutral = prepareBodyModel(source, { headRotations: [[0, 0, 0]] });
+  assert(JSON.stringify(neutral.frames) === JSON.stringify(source.frames), "Neutral head moved points");
+});
+test("head rotation follows attachments and projections, preserving inactive placeholders and whisker lines", () => {
+  const source = { ...attachmentBody,
+    attachments: { balls: [{ ...attachmentBall, whiskerTip: true },
+      { ...attachmentBall, visible: false, addGroup: 1 }], lines: [], whiskers: [{ start: 0, end: 1 }] },
+    projections: [{ anchor: 0, target: 1, percent: 200 }],
+    headRotation: { pivot: 0, balls: [0, 1, 2] } };
+  const prepared = prepareBodyModel(source, {
+    attachments: true, projections: true, headRotations: [[64, 0, 0], [0, 0, 0]],
+  });
+  assert(prepared.frames[0][1].join() === "100,200,280", "Head rotation must follow added projection");
+  assert(prepared.frames[0][2].join() === "20480,20480,20480", "Inactive attachment moved");
+  assert(prepared.headRotationBalls.join() === "0,1", "Inactive attachment entered coat tracking");
+  assert(prepared.whiskers[0].end === 1 && prepared.balls[1].whiskerTip, "Whisker lost");
+  assert(prepareBodyModel(source, { headRotations: [[64, 0, 0], [0, 0, 0]] }).balls.length === 1,
+    "Head rotation enabled excluded attachments");
+});
+test("body head rotation wraps final short coordinates and validates all timeline entries", () => {
+  const source = { ...baseBody, baseBallCount: 2, balls: [baseBody.balls[0], baseBody.balls[0]],
+    frames: [[[32767, 0, 0], [-32768, 0, 0]]], frameRotations: [[[0, 0, 0], [0, 0, 0]]],
+    headRotation: { pivot: 0, balls: [0, 1] }, attachments: { balls: [], lines: [] } };
+  assert(prepareBodyModel(source, { headRotations: [[128, 0, 0]] }).frames[0][1][0] === 32766,
+    "Head output was not stored as a signed short");
+  for (const [model, rotations] of [
+    [source, []], [source, new Array(1)], [source, [[0, 0, 129]]],
+    [{ ...source, headRotation: { pivot: null, balls: [0] } }, [[0, 0, 0]]],
+    [{ ...source, headRotation: { pivot: 0, balls: [0, 0] } }, [[0, 0, 0]]],
+    [{ ...source, headRotation: { pivot: 0, balls: [2] } }, [[0, 0, 0]]],
+    [{ ...source, frames: [[[0.5, 0, 0], [0, 0, 0]]] }, [[0, 0, 0]]],
+  ]) {
+    let rejected = false;
+    try { prepareBodyModel(model, { headRotations: rotations }); } catch { rejected = true; }
+    assert(rejected, "Malformed head geometry/timeline accepted");
+  }
+});
+test("added whiskers follow attachment inventory and their tips never request or advance textures", () => {
+  const source = { ...attachmentBody, balls: [{ ...baseBody.balls[0], texture: -1 }], whiskers: [],
+    attachments: { balls: [{ ...attachmentBall, whiskerTip: true }], lines: [], whiskers: [{ start: 0, end: 1 }] } };
+  const before = JSON.stringify(source);
+  const off = prepareBodyModel(source);
+  assert(off.whiskers.length === 0 && off.balls.length === 1, "Disabled added whiskers leaked into the base model");
+  const added = prepareBodyModel(source, { attachments: true });
+  assert(added.whiskers.length === 1 && added.balls[1].whiskerTip, "Added whisker or tip classification lost");
+  assert(bodyTextureRequests(added).size === 0, "Whisker tip requested a coat texture");
+  const preview = new BaseTexturePreview(added, new Map());
+  const ctx = new OffscreenCanvas(200, 300).getContext("2d");
+  preview.draw(ctx, 0, true); preview.draw(ctx, 1, true); preview.draw(ctx, 0, false);
+  assert(preview.traces.size === 0 && preview.images.size === 0, "Whisker tip advanced texture orientation");
+  assert(JSON.stringify(source) === before, "Whisker preparation mutated attachment data");
+  for (const whiskers of [null, [{ start: 0, end: 2 }]]) {
+    let rejected = false;
+    try { prepareBodyModel({ ...source, attachments: { ...source.attachments, whiskers } }, { attachments: true }); }
+    catch { rejected = true; }
+    assert(rejected, "Invalid added-whisker inventory accepted");
+  }
+});
 test("raw attachment rotation uses the native axis order and per-stage signed shifts", () => {
   for (const [rotation, expected] of [
     [[0, 64, 0], [41, -23, -17]],
@@ -1452,6 +2136,557 @@ function ageBody() {
   return { ...sizingBody(), scales: { points: 110, balls: 110 },
     ageScales: { adult: { points: 110, balls: 110 }, juvenile: { points: 87, balls: 96 } } };
 }
+function ageAnatomyBody() {
+  const source = extremityBody("cat", 80, 10);
+  source.extensions = { body: -5, face: -5 };
+  source.legs = { front: 0, hind: 0 };
+  source.ears = { percent: 95 };
+  source.head = { percent: 115, balance: 0, pivot: 24, balls: [9, 24],
+    baseSizes: [...source.feet.baseSizes], sizeOffsets: [...source.feet.sizeOffsets] };
+  source.sizing = { baseSizes: [...source.feet.baseSizes], sizeOffsets: [...source.feet.sizeOffsets],
+    drawSmallBalls: true, thinFat: [], changes: [[], []] };
+  source.scales = { points: 110, balls: 110 };
+  const adult = { extensions: { ...source.extensions }, legs: { ...source.legs }, ears: { ...source.ears },
+    head: { percent: 115, balance: 0 }, feet: { percent: 80, balance: 10 }, sizeOffsets: [...source.sizing.sizeOffsets],
+    moves: [], thinFat: [], projections: [], added: [] };
+  const juvenile = { extensions: { body: -14, face: -2 }, legs: { front: -3, hind: 0 }, ears: { percent: 100 },
+    head: { percent: 123, balance: 0 }, feet: { percent: 110, balance: 0 }, sizeOffsets: [...adult.sizeOffsets],
+    moves: [], thinFat: [], projections: [], added: [] };
+  juvenile.sizeOffsets[24] = -4;
+  juvenile.sizeOffsets[19] = 0;
+  source.ageScales = { scope: "partial-anatomy", adult: { ...source.scales }, juvenile: { points: 87, balls: 96 },
+    anatomy: { adult, juvenile } };
+  return source;
+}
+function setAgeAdded(source, juvenile = null) {
+  const adult = [];
+  for (const ball of source.attachments.balls) {
+    ball.fuzz ??= 0;
+    let parent = ball.parent, offset = [...ball.offset];
+    if (parent >= source.baseBallCount) {
+      const previous = adult[parent - source.baseBallCount];
+      parent = previous.parent;
+      offset = offset.map((value, axis) => (value + previous.offset[axis]) | 0);
+    }
+    adult.push({ parent, offset, fuzz: ball.fuzz, sizeValue: ball.sizeValue });
+  }
+  source.ageScales.anatomy.adult.added = adult;
+  source.ageScales.anatomy.juvenile.added = juvenile ?? structuredClone(adult);
+}
+function ageAddedBody() {
+  const source = ageAnatomyBody();
+  source.attachments.balls = [{ ...headBody.attachments.balls[0], parent: 0, offset: [5, -7, 9],
+    sizeReference: null, sizeValue: 20, fuzz: 7 }];
+  setAgeAdded(source, [{ parent: 3, offset: [0, 0, -4], sizeValue: 9, fuzz: 0 }]);
+  return source;
+}
+test("age added numeric fields blend by position and retain adult structural and whisker metadata", () => {
+  const source = ageAddedBody();
+  source.attachments.balls[0].whiskerTip = true;
+  source.attachments.whiskers = [{ start: 0, end: 67 }];
+  const before = JSON.stringify(source);
+  const model = prepareBodyModel(source, { attachments: true, sizes: true, scales: true, age: 56, ageAnatomy: true });
+  const ball = model.balls[67], original = source.attachments.balls[0];
+  assert(ball.offset.join() === "3,-4,3" && ball.sizeValue === 15 && ball.fuzz === 4, "Incorrect positional blend");
+  for (const field of ["parent", "texture", "colorIndex", "color", "addGroup", "sizeReference", "visible", "whiskerTip"]) {
+    assert(ball[field] === original[field], `Age replaced adult ${field}`);
+  }
+  assert(model.whiskers.some(row => row.start === 0 && row.end === 67), "Added whisker connection lost");
+  assert(model.frameRadii[0][67] === (15 * model.sizeStats.scale >> 9), "Own size blended after radius quantization");
+  assert(model.ageAnatomyStats.added.changedOffsets === 1 && model.ageAnatomyStats.added.changedSizes === 1 &&
+    model.ageAnatomyStats.added.changedFuzz === 1 && model.ageAnatomyStats.added.compatible, "Missing added stats");
+  assert(JSON.stringify(source) === before, "Age added preparation mutated its source");
+});
+test("age added count mismatch retains adult numeric fields instead of fading or appending rows", () => {
+  for (const juvenileCount of [0, 2]) {
+    const source = ageAddedBody();
+    source.ageScales.anatomy.juvenile.added = Array.from({ length: juvenileCount },
+      () => ({ parent: 1, offset: [30, 40, 50], sizeValue: 100, fuzz: 10 }));
+    const model = prepareBodyModel(source, { attachments: true, sizes: true, scales: true, age: 12, ageAnatomy: true });
+    const ball = model.balls[67], stats = model.ageAnatomyStats.added;
+    assert(model.balls.length === 68 && ball.offset.join() === "5,-7,9" && ball.sizeValue === 20 && ball.fuzz === 7,
+      "Mismatched added lists did not retain all adult parameters");
+    assert(!stats.compatible && stats.adultCount === 1 && stats.juvenileCount === juvenileCount &&
+      stats.changedOffsets === 0 && stats.changedSizes === 0 && stats.changedFuzz === 0 &&
+      model.limitations.some(text => text.includes("count mismatch")), "Mismatch warning or stats missing");
+  }
+});
+test("partial age flattens added chains before rotating while old profiles preserve chained rounding", () => {
+  const source = ageAddedBody();
+  source.attachments.balls[0].offset = [1, 1, 1];
+  source.attachments.balls.push({ ...source.attachments.balls[0], parent: 67, offset: [1, 1, 1] });
+  setAgeAdded(source);
+  for (const frame of source.frameRotations) frame[0] = [13, 27, -19];
+  source.scales = { points: 256, balls: 256 };
+  source.ageScales.adult = { ...source.scales };
+  source.ageScales.juvenile = { ...source.scales };
+  const flags = { attachments: true, sizes: true, scales: true };
+  const actual = prepareBodyModel(source, { ...flags, age: 100, ageAnatomy: true });
+  const manual = structuredClone(source);
+  manual.attachments.balls[1].parent = 0;
+  manual.attachments.balls[1].offset = [2, 2, 2];
+  const flat = prepareBodyModel(manual, flags), old = prepareBodyModel(source, flags);
+  assert(actual.balls[68].parent === 0 && actual.balls[68].offset.join() === "2,2,2" &&
+    actual.ageAnatomyStats.added.flattened === 1, "Chain was not flattened");
+  assert(JSON.stringify(actual.frames) === JSON.stringify(flat.frames), "Offsets rotated separately before flattening");
+  assert(JSON.stringify(actual.frames) !== JSON.stringify(old.frames), "Fixture did not exercise chain rounding");
+  assert(JSON.stringify(prepareBodyModel(source, { ...flags, age: 100 }).frames) === JSON.stringify(old.frames),
+    "Scale-only profile changed chained behavior");
+  source.ageScales.anatomy.juvenile.added[1].offset = [4, 6, 8];
+  const halfway = prepareBodyModel(source, { ...flags, age: 56, ageAnatomy: true });
+  assert(halfway.balls[68].offset.join() === "3,4,5", "Flattened endpoints did not blend by list position");
+});
+test("age added sizes feed reference replacement and preserve inactive groups", () => {
+  const source = ageAddedBody();
+  source.attachments.balls[0].sizeReference = 0;
+  source.attachments.balls.push({ ...source.attachments.balls[0], sizeReference: null, addGroup: 1, visible: false });
+  setAgeAdded(source);
+  source.ageScales.anatomy.juvenile.added.forEach(ball => { ball.sizeValue = 40; });
+  const model = prepareBodyModel(source, { attachments: true, sizes: true, scales: true, age: 56, ageAnatomy: true });
+  for (const frame of model.frameRadii) {
+    assert(frame[67] === frame[0] + (30 * model.sizeStats.scale >> 8), "Reference ignored blended own size");
+    assert(frame[68] === 0, "Inactive added group became sized");
+  }
+  assert(!model.balls[68].visible && model.balls[68].addGroup === 1, "Inactive adult group changed");
+});
+test("age added endpoints have no early anatomical offset and attachments remain optional", () => {
+  const source = ageAddedBody(), flags = { sizes: true, scales: true, ageAnatomy: true };
+  for (const age of [0, 6, 12]) {
+    const model = prepareBodyModel(source, { ...flags, age });
+    const ball = model.attachments.balls[0];
+    assert(ball.offset.join() === "0,0,-4" && ball.sizeValue === 9 && ball.fuzz === 0, "Early offset changed added anatomy");
+    assert(model.balls.length === source.baseBallCount, "Disabled attachments were constructed");
+  }
+  const grown = prepareBodyModel(source, { ...flags, age: 100 });
+  assert(grown.attachments.balls[0].offset.join() === "5,-7,9" && grown.attachments.balls[0].sizeValue === 20,
+    "Age 100 did not restore adult added numeric values");
+});
+test("age added own sizes and fuzz preserve signed product overflow even at juvenile endpoints", () => {
+  const source = ageAddedBody();
+  source.attachments.balls[0].sizeValue = -2000000000;
+  source.attachments.balls[0].fuzz = 2000000000;
+  setAgeAdded(source, [{ parent: 0, offset: [0, 0, 0], sizeValue: 2000000000, fuzz: -2000000000 }]);
+  const blend = (a, j, w) => Number(BigInt.asIntN(32, BigInt(a) +
+    BigInt.asIntN(32, BigInt.asIntN(32, BigInt(j) - BigInt(a)) * BigInt(w)) / 100n));
+  for (const [age, weight] of [[12, 100], [56, 50], [100, 0]]) {
+    const model = prepareBodyModel(source, { sizes: true, scales: true, age, ageAnatomy: true });
+    const ball = model.attachments.balls[0];
+    assert(ball.sizeValue === blend(-2000000000, 2000000000, weight) &&
+      ball.fuzz === blend(2000000000, -2000000000, weight), "Added signed interpolation overflow changed");
+  }
+});
+test("malformed age added metadata and adult disagreement fail without affecting older profiles", () => {
+  for (const change of [
+    source => { source.ageScales.anatomy.juvenile.added = null; },
+    source => { source.ageScales.anatomy.adult.added = []; },
+    source => { source.ageScales.anatomy.adult.added[0].sizeValue++; },
+    source => { source.ageScales.anatomy.juvenile.added[0].offset[0] = 32768; },
+    source => { source.ageScales.anatomy.juvenile.added[0].parent = 67; },
+    source => { source.ageScales.anatomy.juvenile.added[0].fuzz = 1.5; },
+    source => { delete source.attachments.balls[0].fuzz; },
+  ]) {
+    const source = ageAddedBody();
+    change(source);
+    let failed = false;
+    try { prepareBodyModel(source, { sizes: true, scales: true, age: 56, ageAnatomy: true }); }
+    catch { failed = true; }
+    assert(failed, "Malformed added metadata was silently accepted");
+    assert(prepareBodyModel(source, { sizes: true, scales: true, age: 56 }).balls.length === 67,
+      "Malformed partial metadata broke scale-only preview");
+  }
+});
+test("partial age anatomy uses adult-based signed interpolation independently for every channel", () => {
+  const model = prepareBodyModel(ageAnatomyBody(), { sizes: true, scales: true, age: 56, ageAnatomy: true });
+  assert(model.extensions.body === -9 && model.extensions.face === -4 &&
+    model.legs.front === -1 && model.legs.hind === 0 && model.ears.percent === 97 &&
+    model.head.percent === 119 && model.head.balance === 0 && model.feet.percent === 95 && model.feet.balance === 5,
+    "Incorrect anatomical blend or reversed rounding");
+  assert(model.sizing.sizeOffsets[24] === 1 && model.sizing.sizeOffsets[19] === 3 &&
+    model.ageAnatomyStats.changedBaseOffsets === 2, "Base offset interpolation is incorrect");
+});
+test("partial anatomy is blended before existing geometry and radius stages and honors their toggles", () => {
+  const source = ageAnatomyBody(), before = JSON.stringify(source);
+  const flags = { extensions: true, legs: true, head: true, ears: true, feet: true, moves: true,
+    attachments: true, projections: true, sizes: true, scales: true };
+  const offsets = [...source.sizing.sizeOffsets];
+  offsets[24] = 1; offsets[19] = 3;
+  const expected = { ...source, extensions: { body: -9, face: -4 }, legs: { front: -1, hind: 0 },
+    ears: { percent: 97 }, head: { ...source.head, percent: 119, balance: 0, sizeOffsets: offsets },
+    feet: { ...source.feet, percent: 95, balance: 5, sizeOffsets: offsets },
+    sizing: { ...source.sizing, sizeOffsets: offsets }, scales: { points: 99, balls: 103 } };
+  for (const options of [flags, { sizes: true, scales: true }, { ...flags, head: false, feet: false }]) {
+    const actual = prepareBodyModel(source, { ...options, age: 56, ageAnatomy: true });
+    const manual = prepareBodyModel(expected, options);
+    assert(JSON.stringify(actual.frames) === JSON.stringify(manual.frames) &&
+      JSON.stringify(actual.frameRadii) === JSON.stringify(manual.frameRadii), "Blend ran after geometry or ignored toggles");
+  }
+  assert(JSON.stringify(source) === before, "Partial anatomy mutated source data");
+});
+test("partial anatomy uses the same juvenile parameters before age 12 without early anatomical offsets", () => {
+  const source = ageAnatomyBody();
+  for (const age of [0, 6, 11, 12]) {
+    const model = prepareBodyModel(source, { sizes: true, scales: true, age, ageAnatomy: true });
+    const juvenile = source.ageScales.anatomy.juvenile;
+    for (const area of ["extensions", "legs", "ears", "head", "feet"]) {
+      for (const key of Object.keys(juvenile[area])) assert(model[area][key] === juvenile[area][key], "Early offset altered anatomy");
+    }
+    assert(model.sizing.sizeOffsets.join() === juvenile.sizeOffsets.join(), "Early offset altered base sizes");
+  }
+});
+test("partial anatomy without juvenile-only Move preserves adult output at 100 and leaves scale-only unchanged", () => {
+  const source = ageAnatomyBody();
+  const flags = { sizes: true, scales: true, head: true, feet: true, ears: true, extensions: true, legs: true };
+  const adult = prepareBodyModel(source, flags);
+  const grown = prepareBodyModel(source, { ...flags, age: 100, ageAnatomy: true });
+  assert(JSON.stringify(adult.frames) === JSON.stringify(grown.frames) &&
+    JSON.stringify(adult.frameRadii) === JSON.stringify(grown.frameRadii), "Adult endpoint regressed");
+  const scalesOnly = prepareBodyModel(source, { ...flags, age: 0 });
+  assert(scalesOnly.head.percent === source.head.percent && !scalesOnly.ageAnatomyStats &&
+    scalesOnly.sizing.sizeOffsets.join() === source.sizing.sizeOffsets.join(), "Scale-only profile changed anatomy");
+  assert(prepareBodyModel(source) === source, "All-off identity changed");
+});
+test("interpolated enlargement still obeys the native first-percentage caller guard", () => {
+  const model = prepareBodyModel(ageAnatomyBody(), { sizes: true, scales: true, feet: true,
+    age: 41, ageAnatomy: true });
+  assert(model.feet.percent === 100 && model.feet.balance === 4 &&
+    !model.feetStats.positions && model.feetStats.pointPercent === 96 && model.feetStats.sizePercent === 104,
+    "Age interpolation bypassed the native guard or combined percentage/balance before blending");
+});
+test("partial age anatomy keeps added definitions and inherited Thin/Fat while references use blended base radii", () => {
+  const source = ageAnatomyBody();
+  source.sizing.thinFat = [{ ball: 24, thin: -7, fat: 13 }, { ball: 67, thin: -100, fat: 100 }];
+  source.ageScales.anatomy.adult.thinFat = source.ageScales.anatomy.juvenile.thinFat = source.sizing.thinFat;
+  source.sizing.changes[0] = [{ ball: 24, delta: 11 }];
+  source.attachments.balls = [{ ...headBody.attachments.balls[0], parent: 24, sizeReference: 24 }];
+  setAgeAdded(source);
+  const model = prepareBodyModel(source, { sizes: true, scales: true, head: true, feet: true,
+    attachments: true, age: 56, ageAnatomy: true, fatness: 100 });
+  assert(model.frameRadii[0][24] === 12 && model.frameRadii[0][67] === 13 &&
+    model.frameRadii[1][24] === 10 && model.frameRadii[1][67] === 11, "Incorrect order of blended offsets, fatness or references");
+  assert(model.balls[67].sizeValue === 4 && JSON.stringify(model.sizing.thinFat) === JSON.stringify(source.sizing.thinFat),
+    "Partial profile changed inherited sizing channels");
+});
+test("partial anatomy preserves signed product overflow at the juvenile endpoint", () => {
+  const source = ageAnatomyBody();
+  source.extensions.body = source.ageScales.anatomy.adult.extensions.body = 0;
+  source.ageScales.anatomy.juvenile.extensions.body = 2147483647;
+  source.ageScales.anatomy.juvenile.sizeOffsets[0] = 2147483647;
+  const model = prepareBodyModel(source, { sizes: true, scales: true, age: 12, ageAnatomy: true });
+  assert(model.extensions.body === -1 && model.sizing.sizeOffsets[0] === -1,
+    "Juvenile endpoint bypassed signed subtraction/product overflow");
+});
+test("partial anatomy validates scope, alignment, adult agreement and explicit age dependency", () => {
+  const flags = { sizes: true, scales: true, age: 12, ageAnatomy: true };
+  for (const mutate of [
+    source => { source.ageScales.scope = "scales-only"; },
+    source => { delete source.ageScales.anatomy; },
+    source => { source.ageScales.anatomy.adult.head.percent++; },
+    source => { source.ageScales.anatomy.juvenile.feet.balance = .5; },
+    source => { source.ageScales.anatomy.juvenile.legs.front = 2147483648; },
+    source => { source.ageScales.anatomy.juvenile.sizeOffsets.pop(); },
+    source => { source.feet.sizeOffsets[0]++; },
+  ]) {
+    const source = ageAnatomyBody(); mutate(source);
+    let message = "";
+    try { prepareBodyModel(source, flags); } catch (error) { message = error.message; }
+    assert(message.includes("Partial age anatomy requires"), "Malformed anatomy accepted");
+  }
+  for (const options of [{ ageAnatomy: true }, { ...flags, sizes: false }, { ...flags, scales: false },
+    { ...flags, ageAnatomy: "yes" }]) {
+    let rejected = false;
+    try { prepareBodyModel(ageAnatomyBody(), options); } catch { rejected = true; }
+    assert(rejected, "Invalid partial age dependency accepted");
+  }
+});
+function ageMoveBody(adult, juvenile) {
+  const source = ageAnatomyBody();
+  source.moves = source.ageScales.anatomy.adult.moves = adult;
+  source.ageScales.anatomy.juvenile.moves = juvenile;
+  return source;
+}
+function ageProjectionBody(adult, juvenile) {
+  const source = ageAnatomyBody();
+  source.projections = source.ageScales.anatomy.adult.projections = adult;
+  source.ageScales.anatomy.juvenile.projections = juvenile;
+  source.scales = source.ageScales.adult = source.ageScales.juvenile = { points: 256, balls: 256 };
+  source.rawFrames[0][0] = [0, 0, 0];
+  source.rawFrames[0][1] = [10, 0, 0];
+  source.frameRotations[0][1] = [0, 0, 0];
+  source.frames = source.rawFrames.map(frame => frame.map(point => [...point]));
+  return source;
+}
+test("age Project Ball blends positional duplicates independently before sequential projection", () => {
+  const source = ageProjectionBody([
+    { anchor: 0, target: 1, percent: 100 }, { anchor: 0, target: 1, percent: 80 },
+  ], [
+    { anchor: 0, target: 1, percent: 50 }, { anchor: 0, target: 1, percent: 30 },
+  ]);
+  const before = JSON.stringify(source);
+  const flags = { sizes: true, scales: true, age: 56, ageAnatomy: true };
+  const model = prepareBodyModel(source, { ...flags, projections: true });
+  assert(model.projections.map(row => row.percent).join() === "75,55" && model.frames[0][1][0] === 3,
+    "Projection rows were deduplicated, matched by key, reordered or applied before blending");
+  const off = prepareBodyModel(source, flags);
+  assert(off.frames[0][1][0] === 10 && !off.projectionStats, "Projection checkbox was ignored");
+  assert(JSON.stringify(model.frameRadii) === JSON.stringify(off.frameRadii) &&
+    JSON.stringify(model.frameRotations) === JSON.stringify(source.frameRotations), "Projection changed sizes or rotations");
+  assert(JSON.stringify(model.ageAnatomyStats.projections) ===
+    JSON.stringify({ matched: 2, mismatched: [], adultOnly: 0, juvenileOnly: 0 }), "Incorrect projection statistics");
+  assert(JSON.stringify(source) === before, "Age projection mutated source metadata or frames");
+});
+test("age Project Ball mismatched slots fade adult rules and report ignored juvenile endpoints without searching", () => {
+  const source = ageProjectionBody([
+    { anchor: 0, target: 1, percent: 80 }, { anchor: 1, target: 2, percent: 70 },
+  ], [
+    { anchor: 1, target: 2, percent: 20 }, { anchor: 0, target: 1, percent: 40 },
+  ]);
+  for (const [age, expected] of [[0, "100,100"], [12, "100,100"], [56, "90,85"], [100, "80,70"]]) {
+    const model = prepareBodyModel(source, { sizes: true, scales: true, age, ageAnatomy: true });
+    assert(model.projections.map(row => row.percent).join() === expected &&
+      model.projections.map(row => row.target).join() === "1,2", "Mismatch was searched, appended or faded incorrectly");
+    assert(model.ageAnatomyStats.projections.matched === 0 &&
+      model.ageAnatomyStats.projections.mismatched.join() === "0,1" &&
+      model.limitations.some(text => text.includes("mismatch in source rows 1, 2")), "Mismatch warning was lost");
+  }
+});
+test("age Project Ball fades adult-only and juvenile-only rows to and from neutral 100 percent", () => {
+  const row = { anchor: 0, target: 1, percent: 40 };
+  for (const [age, adultPercent, childPercent] of [[0, 100, 40], [12, 100, 40], [56, 70, 70], [100, 40, 100]]) {
+    for (const [adult, child, expected, side] of [[[row], [], adultPercent, "adultOnly"], [[], [row], childPercent, "juvenileOnly"]]) {
+      const model = prepareBodyModel(ageProjectionBody(adult, child), { sizes: true, scales: true, age, ageAnatomy: true });
+      assert(model.projections.length === 1 && model.projections[0].percent === expected &&
+        model.ageAnatomyStats.projections[side] === 1, "Unmatched Project Ball did not fade toward neutrality");
+    }
+  }
+  const source = ageProjectionBody([], [row]);
+  const flags = { sizes: true, scales: true, projections: true };
+  const adult = prepareBodyModel(source, flags);
+  const grown = prepareBodyModel(source, { ...flags, age: 100, ageAnatomy: true });
+  assert(JSON.stringify(adult.frames) === JSON.stringify(grown.frames), "Neutral juvenile-only row changed the adult endpoint");
+});
+test("age Project Ball preserves signed interpolation overflow and blends percentages rather than final coordinates", () => {
+  for (const [adult, child, age, expected] of [[0, 2147483647, 12, -1], [100, 99, 56, 100],
+    [-2147483648, 2147483647, 56, -2147483648]]) {
+    const source = ageProjectionBody([{ anchor: 0, target: 1, percent: adult }], [{ anchor: 0, target: 1, percent: child }]);
+    const model = prepareBodyModel(source, { sizes: true, scales: true, age, ageAnatomy: true });
+    assert(model.projections[0].percent === expected, "Native signed subtraction, product or truncation changed");
+  }
+  const source = ageProjectionBody([{ anchor: 0, target: 1, percent: 100 }], [{ anchor: 0, target: 1, percent: 0 }]);
+  source.rawFrames[0][1] = [3, -3, 0];
+  const model = prepareBodyModel(source, { sizes: true, scales: true, projections: true, age: 56, ageAnatomy: true });
+  assert(model.frames[0][1].join() === "1,-1,0", "Final adult/juvenile coordinates were interpolated instead of the percentage");
+});
+test("age Project Ball keeps two-pass order and does not rebuild children after added or added-to-base projection", () => {
+  const adult = [{ anchor: 0, target: 67, percent: 100 }, { anchor: 67, target: 1, percent: 100 },
+    { anchor: 0, target: 1, percent: 100 }];
+  const source = ageProjectionBody(adult, adult.map(row => ({ ...row, percent: 0 })));
+  source.rawFrames[0][1] = [100, 0, 0];
+  source.attachments.balls = [
+    { ...headBody.attachments.balls[0], parent: 1, offset: [10, 0, 0], sizeReference: null },
+    { ...headBody.attachments.balls[0], parent: 67, offset: [10, 0, 0], sizeReference: null },
+  ];
+  setAgeAdded(source);
+  const flags = { sizes: true, scales: true, projections: true, age: 56, ageAnatomy: true };
+  const model = prepareBodyModel(source, { ...flags, attachments: true });
+  assert([1, 67, 68].map(id => model.frames[0][id][0]).join() === "40,30,70", "Age rules broke the native two-pass pipeline");
+  assert(model.projectionStats.base === 1 && model.projectionStats.added === 2, "Wrong pass counts");
+  const base = prepareBodyModel(source, flags);
+  assert(base.frames[0][1][0] === 50 && base.projectionStats.excluded === 2, "Disabled attachments still received projections");
+  source.attachments.balls[0].addGroup = 1;
+  let message = "";
+  try { prepareBodyModel(source, { ...flags, attachments: true }); } catch (error) { message = error.message; }
+  assert(message.includes("inactive attachment groups"), "Age rules bypassed unsupported-group validation");
+});
+test("age Project Ball validates all metadata but old profiles remain independent of juvenile projections", () => {
+  const row = { anchor: 0, target: 1, percent: 100 };
+  for (const rows of [undefined, [null], [{ ...row, target: 67 }], [{ ...row, anchor: -1 }],
+    [{ ...row, percent: .5 }], [{ ...row, percent: 2147483648 }], Array(513).fill(row)]) {
+    const source = ageProjectionBody([row], rows);
+    let message = "";
+    try { prepareBodyModel(source, { sizes: true, scales: true, age: 12, ageAnatomy: true }); } catch (error) { message = error.message; }
+    assert(message.includes("Project Ball"), "Invalid age projection metadata accepted while projection was off");
+    for (const age of [null, 12, 100]) {
+      const model = prepareBodyModel(source, { sizes: true, scales: true, projections: true, age });
+      assert(model.projections === source.projections && !model.ageAnatomyStats, "Old profile inspected juvenile metadata");
+    }
+  }
+  for (const changed of [[{ ...row, percent: 90 }], [{ ...row, anchor: 1 }], []]) {
+    const source = ageProjectionBody([row], [row]);
+    source.ageScales.anatomy.adult.projections = changed;
+    let message = "";
+    try { prepareBodyModel(source, { sizes: true, scales: true, age: 12, ageAnatomy: true }); } catch (error) { message = error.message; }
+    assert(message.includes("does not match the adult rows"), "Adult projection disagreement was accepted");
+  }
+  const source = ageProjectionBody(Array(511).fill(row), Array(512).fill(row));
+  const model = prepareBodyModel(source, { sizes: true, scales: true, age: 56, ageAnatomy: true });
+  assert(model.projections.length === 512 && model.ageAnatomyStats.projections.juvenileOnly === 1,
+    "Valid maximum-length lists were unioned or truncated");
+});
+test("age Move matches target and reference rather than row number and retains unmatched rows", () => {
+  const source = ageMoveBody([
+    { target: 1, reference: 0, offset: [10, 0, 0] },
+    { target: 1, reference: 1, offset: [20, 0, 0] },
+    { target: 2, reference: 2, offset: [5, 0, 0] },
+  ], [
+    { target: 1, reference: 1, offset: [40, 0, 0] },
+    { target: 1, reference: 0, offset: [0, 0, 0] },
+    { target: 3, reference: 3, offset: [7, -3, 1] },
+  ]);
+  const before = JSON.stringify(source);
+  const model = prepareBodyModel(source, { sizes: true, scales: true, age: 56, ageAnatomy: true });
+  assert(model.moves.map(row => row.offset[0]).join() === "5,30,5,7" &&
+    model.moves.map(row => row.reference).join() === "0,1,2,3", "Move matching/order or unmatched policy is incorrect");
+  assert(JSON.stringify(model.ageAnatomyStats.moves) === JSON.stringify({ matched: 2, adultOnly: 1, juvenileOnly: 1 }),
+    "Age Move statistics are incorrect");
+  assert(JSON.stringify(source) === before, "Move averaging mutated source rows");
+});
+test("age Move preserves adult duplicates, first juvenile matches and juvenile-only duplicates at every age", () => {
+  const source = ageMoveBody([
+    { target: 1, reference: 0, offset: [10, 0, 0] },
+    { target: 1, reference: 0, offset: [20, 0, 0] },
+  ], [
+    { target: 1, reference: 0, offset: [30, 0, 0] },
+    { target: 1, reference: 0, offset: [99, 0, 0] },
+    { target: 3, reference: 3, offset: [5, 0, 0] },
+    { target: 3, reference: 3, offset: [7, 0, 0] },
+  ]);
+  for (const [age, expected] of [[0, "30,30,5,7"], [12, "30,30,5,7"], [56, "20,25,5,7"], [100, "10,20,5,7"]]) {
+    const model = prepareBodyModel(source, { sizes: true, scales: true, age, ageAnatomy: true });
+    assert(model.moves.map(row => row.offset[0]).join() === expected, `Native duplicate semantics lost at ${age}`);
+    assert(model.limitations.some(text => text.includes("even at age 100")), "Native endpoint difference was not disclosed");
+  }
+});
+test("empty age Move lists retain the other endpoint without fading and signed-short interpolation rounds natively", () => {
+  const row = { target: 1, reference: 0, offset: [-32768, 32767, 0] };
+  for (const [adult, juvenile] of [[[row], []], [[], [row]], [[], []]]) {
+    const source = ageMoveBody(adult, juvenile);
+    const model = prepareBodyModel(source, { sizes: true, scales: true, age: 100, ageAnatomy: true });
+    assert(JSON.stringify(model.moves) === JSON.stringify([...adult, ...juvenile]), "Unmatched endpoint faded away");
+  }
+  const source = ageMoveBody([row], [{ ...row, offset: [32767, -32768, 0] }]);
+  assert(prepareBodyModel(source, { sizes: true, scales: true, age: 56, ageAnatomy: true }).moves[0].offset.join() === "-1,0,0",
+    "Move interpolation used reversed rounding");
+});
+test("age Move replaces prototype shifts even with all geometry toggles off and supports rotated comparison", () => {
+  const source = ageMoveBody([{ target: 1, reference: 0, offset: [10, 0, 0] }],
+    [{ target: 1, reference: 0, offset: [20, 0, 0] }]);
+  source.rawFrames[0][1] = [100, 0, 0];
+  source.frames = source.rawFrames.map(frame => frame.map(point => [...point]));
+  source.frames.forEach(frame => { frame[1][0] += 10; });
+  source.frameRotations[0][0] = [0, 64, 0];
+  const flags = { sizes: true, scales: true, age: 56, ageAnatomy: true };
+  const fixed = prepareBodyModel(source, flags);
+  assert(fixed.frames[0][1][0] === 44 && !fixed.moveStats, "Blended fixed Move was omitted or added twice");
+  const manual = { ...source, moves: [{ target: 1, reference: 0, offset: [15, 0, 0] }],
+    scales: { points: 99, balls: 103 } };
+  assert(JSON.stringify(prepareBodyModel(source, { ...flags, moves: true }).frames) ===
+    JSON.stringify(prepareBodyModel(manual, { sizes: true, scales: true, moves: true }).frames),
+    "Rotated age Move used the wrong stage or reference");
+});
+test("age Move validates both lists, adult agreement and the combined preview limit", () => {
+  for (const mutate of [
+    source => { source.ageScales.anatomy.juvenile.moves = null; },
+    source => { source.ageScales.anatomy.adult.moves = [{ target: 1, reference: 0, offset: [1, 0, 0] }]; },
+    source => { source.ageScales.anatomy.juvenile.moves = [{ target: 67, reference: 0, offset: [0, 0, 0] }]; },
+    source => { source.ageScales.anatomy.juvenile.moves = [{ target: 0, reference: 0, offset: [32768, 0, 0] }]; },
+  ]) {
+    const source = ageAnatomyBody(); mutate(source);
+    let rejected = false;
+    try { prepareBodyModel(source, { sizes: true, scales: true, age: 12, ageAnatomy: true }); } catch { rejected = true; }
+    assert(rejected, "Invalid age Move metadata accepted");
+  }
+  const source = ageMoveBody(Array.from({ length: 512 }, () => ({ target: 0, reference: 0, offset: [0, 0, 0] })),
+    [{ target: 1, reference: 1, offset: [0, 0, 0] }]);
+  let message = "";
+  try { prepareBodyModel(source, { sizes: true, scales: true, age: 12, ageAnatomy: true }); } catch (error) { message = error.message; }
+  assert(message.includes("union exceeds the 512-rule"), "Oversized native union was silently truncated");
+});
+test("age Thin/Fat zero-fills missing entries and resolves duplicate rows before interpolating", () => {
+  const source = ageAnatomyBody();
+  source.sizing.thinFat = source.ageScales.anatomy.adult.thinFat = [
+    { ball: 0, thin: -15, fat: 18 }, { ball: 1, thin: -4, fat: 8 },
+  ];
+  source.ageScales.anatomy.juvenile.thinFat = [{ ball: 1, thin: -6, fat: 4 }, { ball: 1, thin: -8, fat: 2 }];
+  const before = JSON.stringify(source);
+  const model = prepareBodyModel(source, { sizes: true, scales: true, age: 56, ageAnatomy: true, fatness: 25 });
+  assert(JSON.stringify(model.sizing.thinFat) === JSON.stringify([
+    { ball: 0, thin: -8, fat: 9 }, { ball: 1, thin: -6, fat: 5 },
+  ]) && model.ageAnatomyStats.changedThinFat === 2, "Thin/Fat table interpolation or reset semantics are incorrect");
+  const neutral = prepareBodyModel(source, { sizes: true, scales: true, age: 56, ageAnatomy: true });
+  assert(JSON.stringify(model.frames) === JSON.stringify(neutral.frames), "Fatness changed coordinates");
+  assert(JSON.stringify(source) === before, "Thin/Fat interpolation mutated source metadata");
+});
+test("age Thin/Fat interpolation precedes fatness rounding and respects added-reference exceptions", () => {
+  const source = ageAnatomyBody();
+  source.scales = source.ageScales.adult = source.ageScales.juvenile = { points: 256, balls: 256 };
+  for (const spec of [source.sizing, source.head, source.feet]) spec.baseSizes[0] = 1;
+  for (const spec of [source.sizing, source.head, source.feet, source.ageScales.anatomy.adult, source.ageScales.anatomy.juvenile]) {
+    spec.sizeOffsets[0] = 0;
+  }
+  source.sizing.drawSmallBalls = false;
+  source.attachments.balls = [
+    { ...headBody.attachments.balls[0], parent: 0, sizeReference: 0 },
+    { ...headBody.attachments.balls[0], parent: 0, sizeReference: null },
+  ];
+  setAgeAdded(source);
+  source.ageScales.anatomy.juvenile.thinFat = [
+    { ball: 0, thin: 0, fat: 2 }, { ball: 67, thin: 0, fat: 200 }, { ball: 68, thin: 0, fat: 200 },
+  ];
+  const model = prepareBodyModel(source, { sizes: true, scales: true, attachments: true, age: 56, ageAnatomy: true, fatness: 75 });
+  assert(model.frameRadii[0][0] === 1 && model.frameRadii[0][67] === 5 && model.frameRadii[0][68] === 27,
+    "Fatness was interpolated after adjustment or a referenced added ball used its own Thin/Fat offset");
+  const neutral = prepareBodyModel(source, { sizes: true, scales: true, attachments: true, age: 56, ageAnatomy: true });
+  assert(neutral.frameRadii[0][0] === 0, "Neutral fatness applied a juvenile offset");
+});
+test("age Thin/Fat retains signed product overflow at juvenile ages and rejects invalid endpoint metadata", () => {
+  const source = ageAnatomyBody();
+  source.ageScales.anatomy.juvenile.thinFat = [{ ball: 0, thin: 2147483647, fat: 2147483647 }];
+  for (const age of [0, 12]) {
+    const model = prepareBodyModel(source, { sizes: true, scales: true, age, ageAnatomy: true });
+    assert(model.sizing.thinFat[0].thin === -1 && model.sizing.thinFat[0].fat === -1, "Native endpoint product overflow skipped");
+  }
+  for (const rows of [null, [{ ball: 67, thin: 0, fat: 0 }], [{ ball: 0, thin: .5, fat: 0 }],
+    [{ ball: 0, thin: 0, fat: 2147483648 }]]) {
+    const bad = ageAnatomyBody(); bad.ageScales.anatomy.juvenile.thinFat = rows;
+    let rejected = false;
+    try { prepareBodyModel(bad, { sizes: true, scales: true, age: 12, ageAnatomy: true }); } catch { rejected = true; }
+    assert(rejected, "Invalid age Thin/Fat metadata accepted");
+  }
+  const mismatch = ageAnatomyBody();
+  mismatch.ageScales.anatomy.adult.thinFat = [{ ball: 0, thin: -1, fat: 1 }];
+  let message = "";
+  try { prepareBodyModel(mismatch, { sizes: true, scales: true, age: 12, ageAnatomy: true }); } catch (error) { message = error.message; }
+  assert(message.includes("does not match the adult tables"), "Adult Thin/Fat disagreement accepted");
+});
+test("resolved size overrides compose with BHD enlargement, fatness, frame deltas and added references", () => {
+  const source = sizingBody();
+  source.sizing = { ...source.sizing, sizeOffsets: [0, -5],
+    thinFat: [{ ball: 1, thin: -7, fat: 13 }, { ball: 2, thin: -100, fat: 100 }],
+    changes: [[{ ball: 1, delta: 3 }], []] };
+  source.head = { ...source.head, sizeOffsets: [0, -5] };
+  source.attachments = { ...source.attachments,
+    balls: [{ ...source.attachments.balls[0], sizeValue: 8 }] };
+  source.scales = { points: 110, balls: 130 };
+  const before = JSON.stringify(source);
+  const model = prepareBodyModel(source, { sizes: true, scales: true, head: true, attachments: true, fatness: 100 });
+  assert(model.frameRadii[0].join() === "8,12,16" && model.frameRadii[1].join() === "8,12,16",
+    "Override replaced BHD diameter, added to the old offset or changed referenced own-size arithmetic");
+  const thin = prepareBodyModel(source, { sizes: true, head: true, attachments: true, fatness: 0 });
+  assert(thin.frameRadii[0].join() === "16,15,23" && thin.frameRadii[1].join() === "16,14,22",
+    "Thin/Fat did not use the replaced offset or referenced ball used its own Thin/Fat row");
+  assert(JSON.stringify(source) === before, "Resolved overrides mutated the source");
+});
+test("resolved negative added size overrides remain signed and do not turn inactive groups visible", () => {
+  const source = sizingBody();
+  source.attachments = { ...source.attachments,
+    balls: [{ ...source.attachments.balls[0], sizeValue: -10, sizeReference: null }] };
+  assert(prepareBodyModel(source, { attachments: true, sizes: true }).frameRadii[0][2] === 0,
+    "Negative own-size override was treated as an absent value");
+  source.attachments.balls[0] = { ...source.attachments.balls[0], sizeValue: 40, addGroup: 1, visible: false };
+  const inactive = prepareBodyModel(source, { attachments: true, sizes: true });
+  assert(inactive.frameRadii[0][2] === 0 && inactive.frames[0][2].every(value => value === 0x5000),
+    "Override activated a hidden group");
+});
 test("native age scales use the juvenile threshold, adult-based interpolation and early offsets", () => {
   for (const [age, points, balls, weight, offset] of [
     [0, 63, 72, 100, -24], [6, 75, 84, 100, -12], [11, 85, 94, 100, -2],

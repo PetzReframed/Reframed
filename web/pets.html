@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Petz Online | Original save inspector</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/pets.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">p.</span> petz<span class="brand-light">online</span></a>
+    <span class="edition">PET SAVES <span class="badge">READ-ONLY RESEARCH</span></span>
+    <a href="/">Back to the playroom</a>
+  </header>
+  <main>
+    <section class="intro">
+      <div>
+        <p class="eyebrow">INDIVIDUAL PETS, VERIFIED FILE STRUCTURE</p>
+        <h1>Inside an original save.</h1>
+        <p>Choose a copy of a .pet file. By default only its first 816 bytes are read, locally in this browser.
+          Optional saved-state inspection reads the first 3,335 bytes instead.
+          Individual LNZ/checksum inspection reads the whole file (up to 16 MiB).
+          Inspection does not upload anything. The separate preview button below sends only the decoded LNZ
+          definitions to this server. Nothing is imported into the playroom, written back or saved in browser storage.</p>
+      </div>
+    </section>
+    <div id="error" role="alert" hidden></div>
+    <section class="card texture-controls">
+      <label for="pet-file">Original .pet file</label>
+      <input id="pet-file" type="file" accept=".pet">
+      <label class="transition-toggle"><input id="pet-state-mode" type="checkbox">
+        Also inspect saved brain values (3,335-byte prefix)</label>
+      <label class="transition-toggle"><input id="pet-appearance-mode" type="checkbox">
+        Inspect individual LNZ and payload checksum (whole file; includes saved brain values)</label>
+      <button id="clear">Clear inspection</button>
+      <p id="status" role="status">No file selected.</p>
+      <p class="texture-warning">Partial inspection only, not a valid-save or compatibility guarantee.
+        Whole-file mode checks the payload sum up to a unique native picture marker; ambiguous markers are rejected.
+        The picture is excluded from that checksum. Genetics, personality, remaining payload structure and
+        LNZ rendering semantics are not validated. Additive checksums do not prove authenticity or an intact pet.</p>
+      <p class="small-note">This reader follows the 0x0acb0003 header written by the supplied Petz 5 executable.
+        That value alone does not identify which game release created a file. Older formats are rejected.
+        Validation uses generated fixtures based on the original save/load instructions and fresh
+        Scottie and Calico saves from this installation. Other releases and locales remain unverified.</p>
+      <p class="small-note">Saved brain values are snapshots, not a running simulation. Age is an internal
+        0-100 value, not days. The displayed age band uses deterministic 0/6/12/30 boundaries;
+        some original adult/juvenile behavior tests also involve randomness.
+        Channel names are corroborated by <a href="https://github.com/mnemoli/PetzA">PetzA</a>.
+        No needs, growth or behavior are applied to the playroom.</p>
+    </section>
+    <section id="pet-report" class="card" hidden>
+      <h2>Inspected fields</h2>
+      <dl id="pet-fields" class="pet-fields"></dl>
+      <p class="small-note">Text is displayed as Windows-1252 for the English installation; the original
+        text encoding has not been verified for other locales. Stored paths are displayed only, never opened.
+        The character ID is a raw native field, not an established unique pet identifier.
+        The 16-byte extension is retained as hex without assigning it an unverified meaning.</p>
+      <details>
+        <summary>Raw header bytes, including undecoded fields</summary>
+        <pre id="pet-hex" class="execution-trace"></pre>
+      </details>
+      <details id="pet-state-details" hidden>
+        <summary>Raw saved-state prefix, including undecoded fields (see checksum status above)</summary>
+        <pre id="pet-state-hex" class="execution-trace"></pre>
+      </details>
+      <div id="pet-appearance-details" hidden>
+        <p class="small-note">These are the individual's saved definitions, not replacements loaded from its stock
+          breed. Empty definitions remain empty. Text is displayed only; texture paths are never fetched,
+          and no appearance is applied to the playroom.</p>
+        <details>
+          <summary>Individual adult LNZ</summary>
+          <pre id="pet-adult-lnz" class="execution-trace"></pre>
+        </details>
+        <details>
+          <summary>Individual juvenile LNZ</summary>
+          <pre id="pet-juvenile-lnz" class="execution-trace"></pre>
+        </details>
+      </div>
+    </section>
+    <section class="card texture-placement">
+      <div>
+        <h2>Preview this individual pet</h2>
+        <p>Optional: clicking Preview sends both decoded LNZ definitions and the animation index to this server.
+          It generates geometry and coat textures in memory, using installed breed resources for the palette
+          and texture lookup, not for replacement anatomy. The save file, picture and brain values are not sent.
+          No pet data or preview textures are stored on the server.</p>
+        <p class="texture-warning">Experimental appearance, not original-game parity or pet import.
+          Saved age and fatness initialize the preview; changes below affect only this canvas.
+          Adult styling and coat assignments are retained during the reconstructed partial age interpolation.
+          Fuzz, paintballs, native outlines, eye expressions and actor/head tracking remain missing.</p>
+        <label for="pet-preview-animation">Animation index (0 through 4095)</label>
+        <input id="pet-preview-animation" type="number" min="0" max="4095" step="1" value="1" disabled>
+        <label for="pet-preview-age">Preview native age (0 through 100, not days)</label>
+        <input id="pet-preview-age" type="number" min="0" max="100" step="1" value="12" disabled>
+        <label for="pet-preview-fatness">Preview fatness (0 through 100)</label>
+        <input id="pet-preview-fatness" type="number" min="0" max="100" step="1" value="50" disabled>
+        <button id="pet-preview-load" disabled>Preview: send LNZ to this server</button>
+        <p id="pet-preview-error" role="alert" hidden></p>
+        <label for="pet-preview-frame">Animation frame</label>
+        <input id="pet-preview-frame" type="range" min="0" max="0" value="0" disabled>
+        <button id="pet-preview-play" disabled>Play once</button>
+        <button id="pet-preview-pause" disabled>Pause</button>
+        <label class="transition-toggle"><input id="pet-preview-textures" type="checkbox" checked disabled>
+          Show saved coat textures</label>
+        <p id="pet-preview-status" role="status">Inspect an individual LNZ first to enable the optional preview.</p>
+        <details>
+          <summary>Applied geometry and rendering limitations</summary>
+          <ul id="pet-preview-limitations" class="small-note"></ul>
+        </details>
+      </div>
+      <canvas id="pet-preview-canvas" width="640" height="480" aria-label="Experimental individual pet preview"></canvas>
+    </section>
+  </main>
+</body>
+</html>

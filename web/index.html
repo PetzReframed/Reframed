@@ -15,7 +15,7 @@
   </header>
   <main>
     <section class="intro">
-      <div><p class="eyebrow">A LITTLE NOSTALGIA. A NEW HOME.</p><h1>Welcome to the playroom.</h1>
+      <div><p class="eyebrow">A LITTLE NOSTALGIA. A NEW HOME.</p><h1 id="playroom-title">Welcome to the playroom.</h1>
       <p>Your original Petz assets, brought to life in your browser.</p></div>
       <div class="save-status"><span class="status-dot"></span><span id="save-status">Loading your playroom</span></div>
     </section>
@@ -46,9 +46,54 @@
           <div class="need"><label for="fullness">Fullness</label><span id="fullness-text"></span><meter id="fullness" min="0" max="100" value="80"></meter></div>
           <div class="need"><label for="happiness">Happiness</label><span id="happiness-text"></span><meter id="happiness" min="0" max="100" value="80"></meter></div>
           <div class="need"><label for="energy">Energy</label><span id="energy-text"></span><meter id="energy" min="0" max="100" value="90"></meter></div>
-          <p class="small-note">New prototype needs, not the original game AI. Time pauses when this tab is hidden.</p>
+          <p id="needs-note" class="small-note">New prototype needs, not the original game AI. Time pauses when this tab is hidden.</p>
+          <p id="original-identity" class="small-note"></p>
         </section>
-        <section class="card">
+        <section class="card" id="original-import" hidden>
+          <h2>Bring an original copy home</h2>
+          <p class="small-note">This playroom uses a separate browser save. Import verifies the file, sends the two
+            decoded LNZ definitions to this server for rendering, and stores an appearance/state copy in this browser.
+            Your prototype slot and original files are never replaced. Genetics, relationships and original AI
+            are not imported; interaction rules remain experimental.</p>
+          <label for="original-sample">Private server demo copy</label>
+          <select id="original-sample"></select>
+          <button id="original-sample-load" disabled>Import selected demo copy</button>
+          <form id="original-import-form">
+            <label for="original-file">Or choose a local .pet file</label>
+            <input id="original-file" type="file" accept=".pet" required>
+            <button id="original-import-submit" disabled>Import local appearance copy</button>
+          </form>
+          <p class="small-note">Reload restores this separate copy. Fullness and energy begin at their saved values;
+            native age and fatness remain fixed snapshots. This is not writable .pet compatibility.
+            View zoom, yaw and texture placement remain approximate.</p>
+          <a href="/">Return to the prototype playroom</a>
+        </section>
+        <section class="card" id="original-behavior" hidden>
+          <h2>Original scripted motion</h2>
+          <form id="original-action-form">
+            <label for="original-action">Base-species action ID (variant 0)</label>
+            <input id="original-action" type="number" min="0" max="99999999" step="1" value="1244" required disabled>
+            <label class="transition-toggle"><input id="original-action-audio" type="checkbox" disabled> Play original sounds</label>
+            <label class="transition-toggle"><input id="original-transitions" type="checkbox" disabled> Include native state transitions</label>
+            <label for="original-start-state">Starting script state (blank uses native default)</label>
+            <input id="original-start-state" type="number" min="0" max="4095" step="1" placeholder="Native default" disabled>
+            <button id="original-action-run" disabled>Play original action once</button>
+          </form>
+          <button id="original-action-stop" disabled>Stop original action</button>
+          <p id="original-action-status" class="small-note" role="status">No original action running.</p>
+          <p id="original-state-status" class="small-note" role="status">No state-aware action traced.</p>
+          <p class="small-note">Executes supported original script commands on this pet's saved body, including
+            yaw and explicit glue joins. At most 256 frames; unsupported commands stop the request without
+            replacing the current animation. Needs pause during playback; ordinary interactions interrupt it.
+            Optional transitions use the original action eligibility and numeric state table. The starting
+            state is a research input, not inferred from this pet's current animation; each trace returns
+            to the previous animation and does not retain its final state. Try Jester, starting state 130,
+            action 10. Action selection, world targets and cue consumers are not implemented.
+            Sounds are off by default. Enable them before running an action; hiding the page stops audio
+            and cancels pending action loads. Completion sounds may finish after the motion; Stop or
+            another interaction silences them. Randomness uses research seed 1. This is not original AI.</p>
+        </section>
+        <section class="card" id="prototype-adoption">
           <p class="eyebrow">MAKE YOURSELF AT HOME</p><h2>Meet a new pet</h2>
           <form id="adopt-form">
             <label for="breed">Breed</label><select id="breed" required disabled></select>
@@ -56,6 +101,10 @@
             <button class="primary" id="adopt" disabled>Bring home</button>
           </form>
           <p class="small-note">One pet per browser save. Bringing home a new pet replaces this prototype slot. Original saves are never touched.</p>
+        </section>
+        <section id="original-link" class="card">
+          <a href="/original" target="_blank" rel="noopener">Open the original-copy playroom</a>
+          <p class="small-note">Play with a copy of Chip, Jester or your own .pet. Your current prototype pet stays separate.</p>
         </section>
         <details class="card lab">
           <summary>Inside the prototype <span>+</span></summary>
@@ -68,6 +117,7 @@
           <p class="small-note">Preservation target: the complete native engine. Current needs and interaction logic remain placeholders, not reconstructed original behavior.</p>
           <p><a href="/scripts" target="_blank" rel="noopener">Open the behavior-script lab</a></p>
           <p><a href="/textures" target="_blank" rel="noopener">Inspect original coat textures</a></p>
+          <p><a href="/pets" target="_blank" rel="noopener">Inspect and preview an original save (read-only)</a></p>
         </details>
       </aside>
     </div>

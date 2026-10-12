@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import threading
+import tempfile
 from http.server import ThreadingHTTPServer
 import unittest
 from unittest.mock import patch
@@ -44,10 +45,20 @@ class TestStore:
         return {"scope": "scales-only", "adult": {"points": 110, "balls": 110},
                 "juvenile": {"points": 87, "balls": 96}}
 
+    def age_anatomy(self, breed_id):
+        return {**self.age_scales(breed_id), "scope": "partial-anatomy", "anatomy": {}}
+
+    def individual_model(self, breed_id, adult, juvenile, animation=0, *, frame_ids=None):
+        if not isinstance(adult, str) or not isinstance(juvenile, str) or not adult or not juvenile:
+            raise AssetError("Unsupported individual LNZ")
+        return {"source": "individual", **self.model(breed_id, animation, frame_ids=frame_ids)}, ["hair.bmp 1 256 256"]
+
 
 class ServerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.sample_directory = tempfile.TemporaryDirectory()
+        cls.sample_root = Path(cls.sample_directory.name)
         with (patch("petz.server.ScriptLibrary") as library, patch("petz.server.SoundLibrary") as sound_library,
               patch("petz.server.TextureLibrary") as texture_library):
             cls.scripts = library.return_value
@@ -56,9 +67,10 @@ class ServerTests(unittest.TestCase):
             cls.textures = texture_library.return_value
             cls.textures.describe.return_value = {"textures": []}
             cls.textures.clip.return_value = ({"index": 0}, b"\x89PNG-test")
+            cls.textures.individual.return_value = [{"key": "0:65", "png": "fixture"}]
             cls.scripts.describe.return_value = {"source": "species:CAT", "actionCount": 2}
             cls.scripts.preview.return_value = {"frameIds": [1, 2, 3]}
-            cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(TestStore()))
+            cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(TestStore(), pet_sample_root=cls.sample_root))
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.url = f"http://127.0.0.1:{cls.server.server_port}"
@@ -68,6 +80,7 @@ class ServerTests(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
         cls.thread.join(timeout=5)
+        cls.sample_directory.cleanup()
 
     def fetch(self, path, data=None, content_type="application/json"):
         try:
@@ -81,10 +94,13 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(json.load(response)["status"], "ok")
 
     def test_static_and_headers(self):
-        for path in ("/", "/app.js", "/renderer.js", "/motion.js", "/audio.js", "/style.css", "/scripts", "/scripts.js",
+        for path in ("/", "/app.js", "/renderer.js", "/motion.js", "/eyelids.js", "/audio.js", "/style.css", "/scripts", "/scripts.js",
                      "/tests/renderer", "/tests/renderer.test.js", "/script-vm.js", "/transitions.js",
                      "/tests/scripts", "/tests/script-vm.test.js", "/textures", "/textures.js", "/texture-placement.js",
-                     "/texture-orientation.js", "/texture-body.js"):
+                     "/texture-orientation.js", "/texture-body.js", "/pets", "/pets.js", "/pet-save.js",
+                     "/tests/pet-save", "/tests/pet-save.test.js", "/pet-preview.js",
+                     "/original", "/original-pet.js", "/individual-model.js", "/script-trace.js", "/goal-selection.js",
+                     "/tests/original-pet", "/tests/original-pet.test.js"):
             with self.subTest(path=path), self.fetch(path) as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
@@ -94,6 +110,103 @@ class ServerTests(unittest.TestCase):
     def test_catalog(self):
         with self.fetch("/api/catalog") as response:
             self.assertEqual(json.load(response), {"breeds": [], "scenes": []})
+
+    def test_sample_catalog_and_exact_bytes(self):
+        chip = self.sample_root / "Chip.pet"
+        unrelated = self.sample_root / "Unlisted.pet"
+        try:
+            chip.write_bytes(b"private fixture\0\xff")
+            unrelated.write_bytes(b"not allowlisted")
+            with self.fetch("/api/pet-samples") as response:
+                self.assertEqual(json.load(response), {"pets": [{"id": "chip", "name": "Chip.pet"}]})
+            with self.fetch("/api/pet-samples/chip") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers["Content-Type"], "application/octet-stream")
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+                self.assertEqual(response.read(), chip.read_bytes())
+        finally:
+            chip.unlink(missing_ok=True)
+            unrelated.unlink(missing_ok=True)
+
+    def test_sample_routes_reject_missing_unknown_paths_and_queries(self):
+        with self.fetch("/api/pet-samples") as response:
+            self.assertEqual(json.load(response), {"pets": []})
+        for suffix in ("chip", "jester", "unknown", "../Chip.pet", "%2e%2e%2fChip.pet", "chip?path=x"):
+            with self.subTest(suffix=suffix), self.fetch(f"/api/pet-samples/{suffix}") as response:
+                self.assertEqual(response.status, 404)
+        with self.fetch("/api/pet-samples?path=x") as response:
+            self.assertEqual(response.status, 400)
+
+    def test_sample_size_limit(self):
+        chip = self.sample_root / "Chip.pet"
+        try:
+            with chip.open("wb") as source:
+                source.truncate(16 * 1024 * 1024 + 1)
+            with self.fetch("/api/pet-samples/chip") as response:
+                self.assertEqual(response.status, 422)
+                self.assertIn("16 MiB", json.load(response)["error"])
+        finally:
+            chip.unlink(missing_ok=True)
+
+    def test_individual_preview_contract_and_no_store_mutation(self):
+        payload = json.dumps({"adult": "adult fixture", "juvenile": "child fixture", "animation": 1}).encode()
+        with self.fetch("/api/individual-preview/cat-test", payload) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.load(response), {"model": {"source": "individual", "animation": 1},
+                                                  "textures": [{"key": "0:65", "png": "fixture"}]})
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.textures.individual.assert_called_with("cat-test", ["hair.bmp 1 256 256"],
+                                                   {"source": "individual", "animation": 1})
+        with self.fetch("/api/texture-model/cat-test?animation=1") as response:
+            self.assertNotIn("source", json.load(response))
+
+    def test_individual_preview_rejects_invalid_requests(self):
+        valid = {"adult": "adult", "juvenile": "child", "animation": 1}
+        cases = [[], {}, {**valid, "path": "arbitrary.pet"}, {**valid, "animation": True},
+                 *({**valid, "animation": value} for value in (-1, 4096, 1.5, "1"))]
+        for payload in cases:
+            with self.subTest(payload=payload), self.fetch("/api/individual-preview/cat-test",
+                                                         json.dumps(payload).encode()) as response:
+                self.assertEqual(response.status, 400)
+        for path, data, content, code in (
+                ("/api/individual-preview/cat-test", b"{", "application/json", 400),
+                ("/api/individual-preview/cat-test", b"x" * 1048577, "application/json", 400),
+                ("/api/individual-preview/cat-test", json.dumps(valid).encode(), "text/plain", 400),
+                ("/api/individual-preview/cat-test?path=test", json.dumps(valid).encode(), "application/json", 400),
+                ("/api/individual-preview/unknown", json.dumps(valid).encode(), "application/json", 404),
+                ("/api/individual-preview/cat-test", json.dumps({**valid, "adult": None}).encode(), "application/json", 422)):
+            with self.subTest(path=path, code=code), self.fetch(path, data, content) as response:
+                self.assertEqual(response.status, code)
+
+    def test_individual_frame_trace_contract_and_limits(self):
+        valid = {"adult": "adult", "juvenile": "child", "frameIds": [2, 1, 2]}
+        for frames in ([2, 1, 2], [1] * 256):
+            with self.fetch("/api/individual-preview/cat-test", json.dumps({**valid, "frameIds": frames}).encode()) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response)["model"], {"source": "individual", "frameIds": frames})
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+        for frames in ([], [1] * 257, [True], [1.5], [-1], [0x40000000], ["1"], None):
+            with self.subTest(frames=str(frames)[:40]), self.fetch(
+                    "/api/individual-preview/cat-test", json.dumps({**valid, "frameIds": frames}).encode()) as response:
+                self.assertEqual(response.status, 400)
+        for patch, status in (({"animation": 1}, 400), ({"frameIds": [99999]}, 422)):
+            with self.fetch("/api/individual-preview/cat-test", json.dumps({**valid, **patch}).encode()) as response:
+                self.assertEqual(response.status, status)
+
+    def test_individual_failure_does_not_log_lnz_or_return_partial_success(self):
+        for target in ("individual_model",):
+            with patch.object(TestStore, target, side_effect=AssetError("private LNZ content")):
+                with self.assertLogs("petz", "WARNING") as logs:
+                    with self.fetch("/api/individual-preview/cat-test",
+                                    b'{"adult":"a","juvenile":"b","animation":1}') as response:
+                        self.assertEqual(response.status, 422)
+                        self.assertNotIn("model", json.load(response))
+                self.assertNotIn("private LNZ content", " ".join(logs.output))
+        with patch.object(self.textures, "individual", side_effect=AssetError("Missing coat")):
+            with self.fetch("/api/individual-preview/cat-test",
+                            b'{"adult":"a","juvenile":"b","animation":1}') as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing coat"})
 
     def test_texture_body(self):
         with self.fetch("/api/texture-model/cat-test?animation=1") as response:
@@ -121,6 +234,23 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(json.load(response)["error"], "Missing juvenile definition")
             with self.fetch("/api/texture-model/cat-test?animation=1") as response:
                 self.assertEqual(response.status, 200)
+
+    def test_age_anatomy_metadata(self):
+        with self.fetch("/api/age-anatomy/cat-test") as response:
+            self.assertEqual(json.load(response), TestStore().age_anatomy("cat-test"))
+        with self.fetch("/api/age-anatomy/nope") as response:
+            self.assertEqual(response.status, 404)
+        with self.fetch("/api/age-anatomy/cat-test?age=12") as response:
+            self.assertEqual(response.status, 400)
+
+    def test_age_anatomy_failure_does_not_break_other_profiles(self):
+        with patch.object(TestStore, "age_anatomy", side_effect=AssetError("Malformed juvenile head")):
+            with self.fetch("/api/age-anatomy/cat-test") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response)["error"], "Malformed juvenile head")
+            for route in ("/api/age-scales/cat-test", "/api/texture-model/cat-test?animation=1"):
+                with self.fetch(route) as response:
+                    self.assertEqual(response.status, 200)
 
     def test_raw_orientation(self):
         with self.fetch("/api/orientation/cat-test?animation=1&ball=2") as response:

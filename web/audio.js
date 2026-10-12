@@ -1,3 +1,27 @@
+export async function resumeSoundContext(context) {
+  let timeout;
+  try {
+    await Promise.race([context.resume(), new Promise((_, reject) => {
+      timeout = setTimeout(() => reject(new Error("Browser audio did not start; run the action again")), 5000);
+    })]);
+  } finally {
+    clearTimeout(timeout);
+  }
+  if (context.state !== "running") throw new Error("Browser audio is blocked; run the action again to enable it");
+}
+
+export async function resolveSound(breedId, id) {
+  const response = await fetch(`/api/sounds/${encodeURIComponent(breedId)}?id=${id}`);
+  const metadata = await response.json();
+  if (!response.ok) throw new Error(metadata.error || `Sound request failed (${response.status})`);
+  const audio = await fetch(metadata.url);
+  if (!audio.ok) {
+    const failure = await audio.json();
+    throw new Error(failure.error || `Sound request failed (${audio.status})`);
+  }
+  return { metadata, data: await audio.arrayBuffer() };
+}
+
 export class SoundPreview {
   constructor(context) {
     this.context = context;
@@ -37,7 +61,13 @@ export class SoundPreview {
       source.buffer = buffer;
       source.connect(this.context.destination);
       source.onended = () => { source.disconnect(); this.active.delete(source); };
-      source.start();
+      try {
+        source.start();
+      } catch (cause) {
+        source.onended = null;
+        source.disconnect();
+        throw cause;
+      }
       this.active.add(source);
     }
   }

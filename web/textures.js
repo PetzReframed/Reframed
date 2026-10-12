@@ -1,11 +1,64 @@
 import { sampleTexture } from "./texture-placement.js";
 import { rawOrientationTrace } from "./texture-orientation.js";
 import { BaseTexturePreview, bodyTextureRequests, prepareBodyModel } from "./texture-body.js";
+import { headAimTrace } from "./motion.js";
+import { eyelidExpressionTargets, eyelidPose, blinkTrace, eyelidAimTrace } from "./eyelids.js";
 
 const breed = document.getElementById("breed");
 const reload = document.getElementById("reload");
 const status = document.getElementById("status");
 const error = document.getElementById("error");
+const eyelidStatus = document.getElementById("eyelid-status");
+const eyelidError = document.getElementById("eyelid-error");
+const eyelidExpression = document.getElementById("eyelid-expression");
+const eyelidInputs = new Map(["leftClosure", "rightClosure", "leftSlant", "rightSlant"].map(key =>
+  [key, document.getElementById(`eyelid-${key.replace(/[A-Z]/g, char => `-${char.toLowerCase()}`)}`)]));
+const eyelidRotations = ["left", "right", "head"].map(part => document.getElementById(`eyelid-${part}-rotation`));
+
+function clearEyelids() {
+  eyelidStatus.textContent = "No eyelid pose calculated.";
+  eyelidError.hidden = true;
+}
+
+function readEyelids() {
+  return Object.fromEntries([...eyelidInputs].map(([key, input]) => {
+    if (!input.checkValidity() || input.value === "") throw new Error("Enter integer closure values from 0 through 100 and slants from -128 through 128.");
+    return [key, input.valueAsNumber];
+  }));
+}
+
+document.getElementById("eyelid-preset").addEventListener("click", () => {
+  clearEyelids();
+  try {
+    const state = eyelidExpressionTargets(readEyelids(), eyelidExpression.value);
+    for (const [key, input] of eyelidInputs) input.value = state[key];
+  } catch (cause) {
+    eyelidError.textContent = `Could not apply eyelid targets: ${cause.message}`;
+    eyelidError.hidden = false;
+  }
+});
+document.getElementById("eyelid-calculate").addEventListener("click", () => {
+  clearEyelids();
+  try {
+    const rotations = eyelidRotations.map(input => {
+      if (!/^\s*[+-]?\d+\s*,\s*[+-]?\d+\s*,\s*[+-]?\d+\s*$/.test(input.value)) {
+        throw new Error("Each rotation requires exactly three comma-separated integers.");
+      }
+      return input.value.split(",").map(Number);
+    });
+    const pose = eyelidPose(readEyelids(), ...rotations);
+    eyelidStatus.textContent = ["left", "right"].map(side => {
+      const value = pose[side];
+      return `${side === "left" ? "Left" : "Right"}: ${value.angle === null ? "open; no lid pass" :
+        `adjusted closure ${value.closure}/100, edge angle ${value.angle}`}.`;
+    }).join(" ");
+  } catch (cause) {
+    eyelidError.textContent = `Could not calculate eyelid pose: ${cause.message}`;
+    eyelidError.hidden = false;
+  }
+});
+[...eyelidInputs.values(), ...eyelidRotations].forEach(input => input.addEventListener("input", clearEyelids));
+eyelidExpression.addEventListener("change", clearEyelids);
 const gallery = document.getElementById("textures");
 const limitations = document.getElementById("limitations");
 const placementCanvas = document.getElementById("placement-canvas");
@@ -22,6 +75,8 @@ const orientationAnimation = document.getElementById("orientation-animation");
 const orientationLoad = document.getElementById("orientation-load");
 const orientationFrame = document.getElementById("orientation-frame");
 const orientationStatus = document.getElementById("orientation-status");
+const orientationHead = document.getElementById("orientation-head");
+const orientationHeadAngles = ["yaw", "pitch", "roll"].map(axis => document.getElementById(`orientation-head-${axis}`));
 let orientationGeneration = 0;
 let orientationTrace = null;
 let selectedPixels = null;
@@ -39,11 +94,24 @@ const bodyAttachments = document.getElementById("body-attachments");
 const bodyProjections = document.getElementById("body-projections");
 const bodyMoves = document.getElementById("body-moves");
 const bodyHead = document.getElementById("body-head");
+const bodyHeadRotation = document.getElementById("body-head-rotation");
+const bodyHeadAim = document.getElementById("body-head-aim");
+const bodyHeadAngles = ["yaw", "pitch", "roll"].map(axis => document.getElementById(`body-head-${axis}`));
 const bodyExtensions = document.getElementById("body-extensions");
 const bodyLegs = document.getElementById("body-legs");
 const bodyEars = document.getElementById("body-ears");
 const bodyFeet = document.getElementById("body-feet");
 const bodySizes = document.getElementById("body-sizes");
+const bodyEyelids = document.getElementById("body-eyelids");
+const bodyEyeExpression = document.getElementById("body-eye-expression");
+const bodyEyeAim = document.getElementById("body-eye-aim");
+const bodyEyeGaze = document.getElementById("body-eye-gaze");
+const bodyEyeOffsets = ["x", "y"].map(axis => document.getElementById(`body-eye-${axis}`));
+let bodyGaze = null;
+const bodyBlink = document.getElementById("body-blink");
+const bodyBlinkInputs = ["countdown", "close", "reopen"].map(name => document.getElementById(`body-blink-${name}`));
+let bodyBlinkFrames = null;
+let bodyEyeFrames = null;
 const bodyScale = document.getElementById("body-scale");
 const bodyFatness = document.getElementById("body-fatness");
 const bodyAge = document.getElementById("body-age");
@@ -67,6 +135,9 @@ function clearBody() {
   bodyGeneration++;
   pauseBody();
   bodyPreview = null;
+  bodyBlinkFrames = null;
+  bodyEyeFrames = null;
+  bodyGaze = null;
   bodyFrame.disabled = bodyPlay.disabled = bodyStop.disabled = bodyTextures.disabled = true;
   bodyFrame.value = "0";
   bodyFrame.max = "0";
@@ -83,13 +154,23 @@ function renderBody() {
     const frame = Number(bodyFrame.value);
     bodyPreview.draw(bodyContext, frame, bodyTextures.checked);
     const model = bodyPreview.model;
-    const added = model.balls.slice(model.baseBallCount).filter((ball, index) => ball.visible &&
+    const added = model.balls.slice(model.baseBallCount).filter((ball, index) => ball.visible && !ball.whiskerTip &&
       (model.frameRadii ? model.frameRadii[frame][model.baseBallCount + index] : ball.radius) > 0).length;
     const projection = model.projectionStats;
+    const eyes = bodyEyeFrames?.[frame].eyes;
     bodyStatus.textContent = `${bodyPreview.model.breed}, animation ${bodyPreview.model.animation}: ` +
       `frame ${frame + 1}/${model.frames.length}, ${bodyPreview.traces.size} ${model.frameRadii ? "texture-tracked" : "textured"} balls. ` +
       `${bodyTextures.checked ? "Textures enabled." : "Flat-color comparison."} ` +
-      (model.attachmentMode ? `${added} visible added balls with raw parent rotation.` : "Added balls excluded.") +
+      (bodyPreview.eyelids ? `Native eye pass: ${bodyEyeExpression.options[bodyEyeExpression.selectedIndex].text}. ` : "") +
+      (bodyGaze?.mode === 1 ? `Iris offset: ${bodyGaze.x}, ${bodyGaze.y}. ` :
+        bodyGaze?.mode === 2 ? "Iris centered before eyelid adjustment. " : "") +
+      (eyes ? `Eyelid channels: closure ${eyes.leftClosure}/${eyes.rightClosure}; slant ${eyes.leftSlant}/${eyes.rightSlant}. ` : "") +
+      (bodyBlinkFrames ? `Blink phase: ${bodyBlinkFrames[frame].closed ? "holding" : "waiting"}; countdown ${bodyBlinkFrames[frame].countdown}. ` : "") +
+      (model.headRotationStats ? `Head rotation: ${model.headRotationStats.balls} balls around neck ${model.headRotationStats.pivot}. ` +
+        `Head angles: ${model.headRotationFrames[frame].join(", ")}. ` : "") +
+      `Whiskers: ${model.whiskers?.length ?? 0} connections. ` +
+      (model.attachmentMode ? `${added} visible added balls with raw parent rotation.` :
+        "Added balls excluded; breed ears and other details may be missing.") +
       (projection ? ` Project Ball: ${projection.base} base + ${projection.added} added-ball rules applied; ` +
         `${projection.excluded} excluded.` : " Project Ball off.") +
       (model.moveStats ? ` Native Move: ${model.moveStats.rules} rows using raw reference rotations.` : " Move offsets use fixed XYZ shifts.") +
@@ -109,8 +190,24 @@ function renderBody() {
         `${model.sizeStats.references} added size references; ${model.ageStats ? "age-dependent" : model.scaleStats ? "breed" : "neutral"} ball scale ` +
         `${model.sizeStats.scale}/256, fatness ${model.sizeStats.fatness}/100, radii 0..64.` : " Native frame sizing off.") +
       (model.scaleStats ? ` ${model.ageStats ? "Age-dependent" : "Breed"} point scale: ${model.scaleStats.points}/256.` : "") +
-      (model.ageStats ? ` Age scales only: age ${model.ageStats.age}/100, juvenile weight ${model.ageStats.juvenileWeight}%, ` +
-        `early offset ${model.ageStats.earlyOffset}; adult anatomy retained.` : "");
+      (model.sizing?.overrides?.length ? ` Ball Size Override: ${model.sizing.overrides.length} source rows resolved.` : "") +
+      (model.ageStats ? ` ${model.ageAnatomyStats ? "Partial age anatomy" : "Age scales only"}: age ${model.ageStats.age}/100, ` +
+        `juvenile weight ${model.ageStats.juvenileWeight}%, early scale offset ${model.ageStats.earlyOffset}; ` +
+        (model.ageAnatomyStats ? `${model.ageAnatomyStats.changedBaseOffsets} changed base-size offsets. ` +
+          `Age Thin/Fat: ${model.ageAnatomyStats.changedThinFat} changed ball entries. ` +
+          `Age Move: ${model.ageAnatomyStats.moves.matched} matched, ${model.ageAnatomyStats.moves.adultOnly} adult-only, ` +
+          `${model.ageAnatomyStats.moves.juvenileOnly} juvenile-only rows. ` +
+          (model.ageAnatomyStats.moves.juvenileOnly ? "Juvenile-only Move rows remain active even at age 100. " : "") +
+          `Age Project Ball: ${model.ageAnatomyStats.projections.matched} matched, ` +
+          `${model.ageAnatomyStats.projections.adultOnly} adult-only, ${model.ageAnatomyStats.projections.juvenileOnly} juvenile-only, ` +
+          `${model.ageAnatomyStats.projections.mismatched.length} mismatched row slots. ` +
+          (model.ageAnatomyStats.projections.mismatched.length
+            ? "Warning: mismatched juvenile Project Ball rows ignored; adult endpoints fade toward 100%. " : "") +
+          `Age added balls: ${model.ageAnatomyStats.added.changedOffsets} changed offsets, ` +
+          `${model.ageAnatomyStats.added.changedSizes} changed own sizes, ${model.ageAnatomyStats.added.changedFuzz} changed fuzz values; ` +
+          `${model.ageAnatomyStats.added.flattened} parent chains flattened. ` +
+          (!model.ageAnatomyStats.added.compatible ? "Warning: added-list counts differ; adult added parameters retained. " : "") +
+          "Adult added styling, groups, references, coats and whiskers retained." : "adult anatomy retained.") : "");
   } catch (cause) {
     clearBody();
     error.textContent = `Could not draw skeleton: ${cause.message}`;
@@ -147,19 +244,49 @@ async function loadBody() {
     if (!bodyAnimation.checkValidity() || bodyAnimation.value === "") {
       throw new Error("Animation must be an integer from 0 through 4095.");
     }
-    if (bodySizes.checked && !["neutral", "breed", "growth"].includes(bodyScale.value)) {
+    if (bodySizes.checked && !["neutral", "breed", "growth", "anatomy"].includes(bodyScale.value)) {
       throw new Error("Choose a valid native sizing scale profile.");
+    }
+    if (bodyEyelids.checked && !bodySizes.checked) throw new Error("Enable native frame sizing to render eyelids.");
+    const eyeState = bodyEyelids.checked ? eyelidExpressionTargets(
+      { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 }, bodyEyeExpression.value) : null;
+    const aimEyes = eyeState !== null && bodyEyeAim.checked;
+    let gaze = null;
+    if (eyeState) {
+      if (!["0", "1", "2"].includes(bodyEyeGaze.value)) throw new Error("Choose a valid iris direction mode.");
+      if (bodyEyeGaze.value === "1") {
+        if (bodyEyeOffsets.some(input => !input.checkValidity() || input.value === "")) {
+          throw new Error("Iris offsets must be integers from -32767 through 32767.");
+        }
+        const [x, y] = bodyEyeOffsets.map(input => input.valueAsNumber);
+        gaze = { mode: 1, x, y };
+      } else if (bodyEyeGaze.value === "2") {
+        gaze = { mode: 2 };
+      }
+    }
+    let blinkOptions = null;
+    if (eyeState && bodyBlink.checked) {
+      if (bodyBlinkInputs.some(input => !input.checkValidity() || input.value === "")) {
+        throw new Error("Blink timing requires an integer countdown 0..256 and raw random samples 0..32767.");
+      }
+      const [initialCountdown, closeSample, reopenSample] = bodyBlinkInputs.map(input => input.valueAsNumber);
+      blinkOptions = { initialCountdown, closeSample, reopenSample };
     }
     if (bodySizes.checked && (!bodyFatness.checkValidity() || bodyFatness.value === "")) {
       throw new Error("Native fatness must be an integer from 0 through 100.");
     }
-    const useAge = bodySizes.checked && bodyScale.value === "growth";
+    const useAge = bodySizes.checked && ["growth", "anatomy"].includes(bodyScale.value);
+    const useAgeAnatomy = useAge && bodyScale.value === "anatomy";
     if (useAge && (!bodyAge.checkValidity() || bodyAge.value === "")) {
       throw new Error("Native age must be an integer from 0 through 100.");
     }
+    const headRotation = bodyHeadRotation.checked ? bodyHeadAngles.map(input => input.valueAsNumber) : null;
+    if (headRotation?.some(value => !Number.isInteger(value) || value < -128 || value > 128)) {
+      throw new Error("Body head rotation angles must be integers from -128 through 128.");
+    }
     const [base, ageScales] = await Promise.all([
       json(`/api/texture-model/${encodeURIComponent(breed.value)}?animation=${bodyAnimation.value}`),
-      useAge ? json(`/api/age-scales/${encodeURIComponent(breed.value)}`) : Promise.resolve(null),
+      useAge ? json(`/api/${useAgeAnatomy ? "age-anatomy" : "age-scales"}/${encodeURIComponent(breed.value)}`) : Promise.resolve(null),
     ]);
     if (current !== bodyGeneration) return;
     const model = prepareBodyModel(useAge ? { ...base, ageScales } : base, {
@@ -171,6 +298,9 @@ async function loadBody() {
       scales: bodySizes.checked && bodyScale.value !== "neutral",
       fatness: bodySizes.checked ? Number(bodyFatness.value) : 50,
       age: useAge ? Number(bodyAge.value) : null,
+      ageAnatomy: useAgeAnatomy,
+      headRotations: headRotation === null ? null : bodyHeadAim.checked
+        ? headAimTrace([0, 0, 0], headRotation, base.frames.length) : base.frames.map(() => headRotation),
     });
     const requests = bodyTextureRequests(model);
     const pixels = new Map(await Promise.all([...requests].map(async ([key, request]) => {
@@ -186,7 +316,13 @@ async function loadBody() {
       return [key, context.getImageData(0, 0, source.width, source.height)];
     })));
     if (current !== bodyGeneration) return;
-    bodyPreview = new BaseTexturePreview(model, pixels);
+    const eyeFrames = aimEyes ? eyelidAimTrace(
+      { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 }, eyeState, model.frames.length, blinkOptions)
+      : blinkOptions ? blinkTrace(eyeState, model.frames.length, blinkOptions) : null;
+    bodyPreview = new BaseTexturePreview(model, pixels, { eyelids: eyeFrames ? eyeFrames.map(frame => frame.eyes) : eyeState, gaze });
+    bodyBlinkFrames = blinkOptions ? eyeFrames : null;
+    bodyEyeFrames = aimEyes ? eyeFrames : null;
+    bodyGaze = gaze;
     bodyFrame.max = model.frames.length - 1;
     bodyFrame.value = "0";
     bodyFrame.disabled = bodyPlay.disabled = bodyTextures.disabled = false;
@@ -254,7 +390,8 @@ function renderPlacement() {
     if (frame) {
       orientationStatus.textContent = `Frame ${Number(orientationFrame.value) + 1}/${orientationTrace.length}: ` +
         `rotation bytes (${frame.rotation.join(", ")}), angle deltas (${frame.deltaX}, ${frame.deltaY}). ` +
-        "Raw rotations only; neutral actor/head transforms, fixed sampling diameter.";
+        (frame.headRotation ? `Explicit head rotation (${frame.headRotation.join(", ")}); texture-only experiment, neutral body rotation. `
+          : "Raw rotations only; neutral actor/head transforms. ") + "Fixed sampling diameter.";
     }
   } catch (cause) {
     clearPlacement();
@@ -404,7 +541,7 @@ async function load() {
     bodyAnimation.disabled = bodyAttachments.disabled = bodyProjections.disabled = bodyMoves.disabled = bodyHead.disabled =
       bodyExtensions.disabled = bodyLegs.disabled = bodyEars.disabled = bodyFeet.disabled = bodySizes.disabled = bodyLoad.disabled = false;
     bodyScale.disabled = bodyFatness.disabled = !bodySizes.checked;
-    bodyAge.disabled = !bodySizes.checked || bodyScale.value !== "growth";
+    bodyAge.disabled = !bodySizes.checked || !["growth", "anatomy"].includes(bodyScale.value);
     limitations.replaceChildren(...result.limitations.map(text => element("li", text)));
     const missing = result.textures.filter(item => !item.available).length;
     status.textContent = `${result.breed}: ${result.textures.length} texture entries, ${count} PNG swatches, ${missing} unavailable resources.`;
@@ -448,10 +585,15 @@ async function loadOrientation() {
     if (!orientationAnimation.checkValidity() || orientationAnimation.value === "") {
       throw new Error("Animation must be an integer from 0 through 4095.");
     }
+    const headRotation = orientationHead.checked ? orientationHeadAngles.map(input => input.valueAsNumber) : null;
+    if (headRotation?.some(value => !Number.isInteger(value) || value < -128 || value > 128)) {
+      throw new Error("Head rotation angles must be integers from -128 through 128.");
+    }
     const result = await json(`/api/orientation/${encodeURIComponent(breed.value)}?animation=${orientationAnimation.value}&ball=${orientationBall.value}`);
     if (current !== orientationGeneration) return;
     if (!selectedPixels) throw new Error("No texture selected.");
-    const trace = rawOrientationTrace(result.rotations, selectedPixels.width, selectedPixels.height, Number(diameter.value));
+    const trace = rawOrientationTrace(result.rotations, selectedPixels.width, selectedPixels.height, Number(diameter.value),
+      headRotation === null ? null : result.rotations.map(() => headRotation));
     orientationTrace = trace;
     orientationFrame.max = trace.length - 1;
     orientationFrame.value = "0";
@@ -469,6 +611,15 @@ async function loadOrientation() {
   }
 }
 orientationLoad.addEventListener("click", loadOrientation);
+orientationHead.addEventListener("change", () => {
+  orientationHeadAngles.forEach(input => { input.disabled = !orientationHead.checked; });
+  clearOrientation();
+  renderPlacement();
+});
+orientationHeadAngles.forEach(input => input.addEventListener("input", () => {
+  clearOrientation();
+  renderPlacement();
+}));
 orientationFrame.addEventListener("input", renderPlacement);
 [orientationBall, orientationAnimation].forEach(control => control.addEventListener("change", () => {
   clearOrientation();
@@ -480,17 +631,45 @@ bodyAttachments.addEventListener("change", clearBody);
 bodyProjections.addEventListener("change", clearBody);
 bodyMoves.addEventListener("change", clearBody);
 bodyHead.addEventListener("change", clearBody);
+bodyEyelids.addEventListener("change", () => {
+  bodyEyeExpression.disabled = !bodyEyelids.checked;
+  bodyEyeAim.disabled = !bodyEyelids.checked;
+  bodyEyeGaze.disabled = !bodyEyelids.checked;
+  bodyEyeOffsets.forEach(input => { input.disabled = !bodyEyelids.checked || bodyEyeGaze.value !== "1"; });
+  bodyBlink.disabled = !bodyEyelids.checked;
+  bodyBlinkInputs.forEach(input => { input.disabled = !bodyEyelids.checked || !bodyBlink.checked; });
+  clearBody();
+});
+bodyEyeExpression.addEventListener("change", clearBody);
+bodyEyeAim.addEventListener("change", clearBody);
+bodyEyeGaze.addEventListener("change", () => {
+  bodyEyeOffsets.forEach(input => { input.disabled = !bodyEyelids.checked || bodyEyeGaze.value !== "1"; });
+  clearBody();
+});
+bodyEyeOffsets.forEach(input => input.addEventListener("input", clearBody));
+bodyBlink.addEventListener("change", () => {
+  bodyBlinkInputs.forEach(input => { input.disabled = !bodyEyelids.checked || !bodyBlink.checked; });
+  clearBody();
+});
+bodyBlinkInputs.forEach(input => input.addEventListener("input", clearBody));
+bodyHeadRotation.addEventListener("change", () => {
+  bodyHeadAngles.forEach(input => { input.disabled = !bodyHeadRotation.checked; });
+  bodyHeadAim.disabled = !bodyHeadRotation.checked;
+  clearBody();
+});
+bodyHeadAim.addEventListener("change", clearBody);
+bodyHeadAngles.forEach(input => input.addEventListener("input", clearBody));
 bodyExtensions.addEventListener("change", clearBody);
 bodyLegs.addEventListener("change", clearBody);
 bodyEars.addEventListener("change", clearBody);
 bodyFeet.addEventListener("change", clearBody);
 bodySizes.addEventListener("change", () => {
   bodyScale.disabled = bodyFatness.disabled = !breedTextures || !bodySizes.checked;
-  bodyAge.disabled = bodyScale.disabled || bodyScale.value !== "growth";
+  bodyAge.disabled = bodyScale.disabled || !["growth", "anatomy"].includes(bodyScale.value);
   clearBody();
 });
 bodyScale.addEventListener("change", () => {
-  bodyAge.disabled = !breedTextures || !bodySizes.checked || bodyScale.value !== "growth";
+  bodyAge.disabled = !breedTextures || !bodySizes.checked || !["growth", "anatomy"].includes(bodyScale.value);
   clearBody();
 });
 bodyFatness.addEventListener("input", clearBody);

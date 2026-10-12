@@ -26,6 +26,43 @@ function minimumYawDifference(from, to) {
   return difference > 128 ? difference - 256 : difference;
 }
 
+export function advanceAim({ value, target, velocity, rate, acceleration, damping, braking },
+  difference = target - value, work = () => {}) {
+  signedInteger(value, "Aim value");
+  signedInteger(target, "Aim target");
+  signedInteger(difference, "Aim difference");
+  if (!Number.isFinite(velocity) || !Number.isFinite(rate) || rate < 0 ||
+      !Number.isFinite(acceleration) || acceleration < 1 || !Number.isFinite(damping) || damping < 0 || damping > 1 ||
+      !Number.isInteger(braking) || braking < 0 || braking >= 0x7fffffff || typeof work !== "function") {
+    throw new Error("Aim stepping requires finite velocity/rate, acceleration >= 1, damping 0..1 and bounded nonnegative braking.");
+  }
+  let stoppingDistance = 0;
+  let speed = velocity;
+  const positive = speed > 0;
+  if (speed !== 0) {
+    for (let i = 0; i < 10000; i++) {
+      work();
+      stoppingDistance += speed;
+      speed += positive ? -acceleration : acceleration;
+      if ((speed > 0) !== positive) break;
+    }
+  }
+  stoppingDistance /= braking + 1;
+  const low = value + velocity - acceleration;
+  const high = value + velocity + acceleration;
+  // Native capture/braking comparisons use raw targets, even for circular channels.
+  if (Math.abs(velocity) <= acceleration && low <= target && target <= high) {
+    return { value: target, velocity: 0 };
+  }
+  const predicted = value + stoppingDistance;
+  const accelerate = (value < target && predicted < target) || (value > target && predicted > target);
+  const direction = accelerate ? (difference > 0 ? 1 : -1) : (velocity > 0 ? -1 : 1);
+  velocity = Math.max(-rate, Math.min(rate, velocity + direction * acceleration));
+  const output = roundAwayFromZero(value + velocity);
+  signedInteger(output, "Aim output");
+  return { value: output, velocity: velocity * damping };
+}
+
 export class YawMotion {
   constructor() {
     this.yaw = 0;
@@ -106,6 +143,10 @@ export class YawMotion {
     return true;
   }
 
+  aimDifference(from, to) {
+    return minimumYawDifference(from, to);
+  }
+
   advance(work = () => {}) {
     work();
     let step = 0;
@@ -120,37 +161,12 @@ export class YawMotion {
       if (--this.alignment.remaining === 0) this.mode = "idle";
     } else if (this.mode === "aim" && this.aimEnabled) {
       const previous = this.yaw;
-      const difference = minimumYawDifference(previous, this.target);
-      let stoppingDistance = 0;
-      let speed = this.velocity;
-      const positive = speed > 0;
-      if (speed !== 0) {
-        for (let i = 0; i < 10000; i++) {
-          work();
-          stoppingDistance += speed;
-          speed += positive ? -this.acceleration : this.acceleration;
-          if ((speed > 0) !== positive) break;
-        }
-      }
-      stoppingDistance /= this.braking + 1;
-      const low = previous + this.velocity - this.acceleration;
-      const high = previous + this.velocity + this.acceleration;
-      let output;
-      // Native capture/braking comparisons use raw target coordinates, not angular distance.
-      if (Math.abs(this.velocity) <= this.acceleration && low <= this.target && this.target <= high) {
-        output = this.target;
-        this.velocity = 0;
-      } else {
-        const predicted = previous + stoppingDistance;
-        const accelerate = (previous < this.target && predicted < this.target) ||
-          (previous > this.target && predicted > this.target);
-        const direction = accelerate ? (difference > 0 ? 1 : -1) : (this.velocity > 0 ? -1 : 1);
-        this.velocity = Math.max(-this.rate, Math.min(this.rate, this.velocity + direction * this.acceleration));
-        output = roundAwayFromZero(previous + this.velocity);
-        this.velocity *= this.damping;
-      }
-      step = output - previous;
-      this.yaw = normalizePetzAngle(output);
+      const next = advanceAim({ value: previous, target: this.target, velocity: this.velocity,
+        rate: this.rate, acceleration: this.acceleration, damping: this.damping, braking: this.braking },
+      this.aimDifference(previous, this.target), work);
+      this.velocity = next.velocity;
+      step = next.value - previous;
+      this.yaw = normalizePetzAngle(next.value);
     }
     this.channelYaw = this.yaw;
     return { yaw: this.yaw, step };
@@ -168,4 +184,25 @@ export class YawMotion {
       acceleration: this.acceleration, damping: this.damping, braking: this.braking,
       alignment: { ...this.alignment } };
   }
+}
+
+class HeadYawMotion extends YawMotion {
+  aimDifference(from, to) {
+    return to - from;
+  }
+}
+
+export function headAimTrace(initial, target, frames) {
+  const angles = value => Array.isArray(value) && value.length === 3 &&
+    [0, 1, 2].every(axis => Number.isInteger(value[axis]) && value[axis] >= -128 && value[axis] <= 128);
+  if (!angles(initial) || !angles(target) || !Number.isInteger(frames) || frames < 1 || frames > 256) {
+    throw new Error("Head aim requires initial/target angle triples from -128 through 128 and 1 through 256 frames.");
+  }
+  const channels = [new HeadYawMotion(), new YawMotion(), new YawMotion()];
+  channels.forEach((channel, axis) => {
+    channel.yaw = channel.channelYaw = initial[axis];
+    channel.enableAim(0, true);
+    channel.setTarget(0, target[axis]);
+  });
+  return Array.from({ length: frames }, () => channels.map(channel => channel.advance().yaw));
 }

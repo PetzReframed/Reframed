@@ -1,10 +1,11 @@
 import { drawModel, prepareTraceModel } from "./renderer.js";
-import { runTrace } from "./script-vm.js";
+import { traceAction } from "./script-trace.js";
 import { createTransitionModel } from "./transitions.js";
-import { SoundPreview } from "./audio.js";
+import { SoundPreview, resumeSoundContext, resolveSound } from "./audio.js";
+import { idleGoalFilter, initialIdlePlan, idleActionForSpecies } from "./goal-selection.js";
 
 const $ = (id) => document.getElementById(id);
-const controls = ["breed", "source", "action-filter", "action", "script", "preview", "run-trace", "seed", "transitions", "initial-state", "preview-audio"];
+const controls = ["breed", "source", "action-filter", "action", "script", "preview", "run-trace", "seed", "transitions", "initial-state", "preview-audio", "idle-inputs", "idle-load-action"];
 const canvas = $("motion");
 const ctx = canvas.getContext("2d");
 let actions = [];
@@ -21,6 +22,7 @@ let audioContext = null;
 let audioPreview = null;
 let soundEvents = null;
 let playhead = 0;
+let idleProbe = null;
 
 function error(message) {
   $("error").textContent = message;
@@ -104,6 +106,8 @@ async function load(work, preserveDetail = false) {
     $("script").disabled = $("script").options.length === 0;
     $("preview").disabled = !detail?.motionPreview.available;
     $("run-trace").disabled = !detail;
+    $("idle-inputs").disabled = !$("breed").selectedOptions[0]?.dataset.species;
+    $("idle-load-action").disabled = idleProbe === null;
   }
 }
 function url(action = false, preview = false) {
@@ -167,7 +171,7 @@ async function readDetail(resetVariant = false) {
     : next.motionPreview.reason;
   detail = next;
 }
-async function readSource() {
+async function readSource(selectedAction = null) {
   stop(true);
   const result = await json(url());
   sourceSummary = result;
@@ -177,6 +181,12 @@ async function readSource() {
   $("summary").textContent = `${result.stateCount} states; initial state ${result.startState}; ${result.actionCount} actions; ${result.scriptCount} scripts.`;
   $("action-filter").value = "";
   showActionChoices();
+  if (selectedAction !== null) {
+    if (!actions.some(action => action.id === selectedAction)) {
+      throw new Error(`Mapped idle action ${selectedAction} is missing from this species resource.`);
+    }
+    $("action").value = String(selectedAction);
+  }
   await readDetail(true);
 }
 async function readBreed() {
@@ -187,7 +197,57 @@ async function readBreed() {
   $("descriptor-notes").textContent = `${result.commands.length} descriptors read from the original executable. ${result.descriptorNotes.join(" ")}`;
   await readSource();
 }
-$("breed").addEventListener("change", () => void load(readBreed));
+function clearIdleProbe() {
+  idleProbe = null;
+  $("idle-result").textContent = "No idle probe run.";
+  $("idle-load-action").disabled = true;
+}
+$("breed").addEventListener("change", () => {
+  clearIdleProbe();
+  void load(readBreed);
+});
+$("idle-goal-form").addEventListener("input", clearIdleProbe);
+$("idle-goal-form").addEventListener("submit", event => {
+  event.preventDefault();
+  if (loading) return;
+  clearIdleProbe();
+  $("error").hidden = true;
+  try {
+    const species = $("breed").selectedOptions[0]?.dataset.species;
+    const filter = idleGoalFilter($("idle-age").valueAsNumber, $("idle-context").valueAsNumber,
+      $("idle-primary").checked, $("idle-secondary").checked);
+    if (!filter.eligible) {
+      $("idle-result").textContent = `Ineligible: ${filter.reason}. Filter weight 0; no plan selected.`;
+      return;
+    }
+    let randomCalls = 0;
+    const plan = initialIdlePlan(species, $("idle-shell").valueAsNumber, $("idle-parameter").valueAsNumber, () => {
+      randomCalls++;
+      return $("idle-random").valueAsNumber;
+    });
+    const prefix = `Eligible: filter weight ${filter.filterValue}, priority ${filter.priority}. Random samples consumed: ${randomCalls}. `;
+    if (plan.planIndex === 12) {
+      $("idle-result").textContent = `${prefix}Plan 12 (CatMoment). Requires an unimplemented world-target state; no single mapped action.`;
+      return;
+    }
+    const actionId = idleActionForSpecies(species, plan.parameters[0]);
+    idleProbe = { breedId: $("breed").value, source: `species:${species.toUpperCase()}`, actionId };
+    $("idle-result").textContent = `${prefix}Plan 53 (Metascript), parameters [${plan.parameters.join(", ")}]. Unified action ${plan.parameters[0]} maps to ${species.toUpperCase()} SCP action ${actionId}.`;
+    $("idle-load-action").disabled = false;
+  } catch (cause) {
+    $("idle-result").textContent = "Idle probe failed. See the error above.";
+    error(cause.message);
+  }
+});
+$("idle-load-action").addEventListener("click", () => void load(async () => {
+  const choice = idleProbe;
+  if (!choice || choice.breedId !== $("breed").value) throw new Error("Run the idle probe again for this breed.");
+  if (![...$("source").options].some(option => option.value === choice.source)) {
+    throw new Error(`Mapped idle source ${choice.source} is unavailable.`);
+  }
+  $("source").value = choice.source;
+  await readSource(choice.actionId);
+}));
 $("source").addEventListener("change", () => void load(readSource));
 $("action").addEventListener("change", () => void load(() => readDetail(true)));
 $("script").addEventListener("change", () => void load(() => readDetail()));
@@ -215,42 +275,13 @@ $("preview-audio").addEventListener("change", () => {
 $("run-trace").addEventListener("click", () => void load(async () => {
   stop(true);
   $("execution-trace").textContent = "Running bounded trace...";
-  const cache = new Map([[`${detail.action.id}:${detail.scriptIndex}`, detail]]);
   const source = $("source").value;
   const breed = $("breed").value;
-  const resolve = async (id, variant) => {
-    const key = `${id}:${variant}`;
-    if (!cache.has(key)) {
-      const query = new URLSearchParams({ source, action: id, script: variant });
-      cache.set(key, await json(`/api/scripts/${breed}?${query}`));
-    }
-    return cache.get(key);
-  };
-  const glueCache = new Map();
-  const resolveGlue = async frameIds => {
-    const key = frameIds.join(":");
-    if (!glueCache.has(key)) {
-      const next = await json(`/api/frames/${breed}`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ frameIds }),
-      });
-      glueCache.set(key, { frameIds: next.frameIds, frameHeadings: next.frameHeadings,
-        baseBallCount: next.baseBallCount, defaultGlueBall: next.defaultGlueBall });
-    }
-    return glueCache.get(key);
-  };
   try {
     let playback = null;
     if ($("preview-audio").checked) {
       audioContext ??= new AudioContext();
-      let timeout;
-      try {
-        await Promise.race([audioContext.resume(), new Promise((_, reject) => {
-          timeout = setTimeout(() => reject(new Error("Browser audio did not start; click Run trace again")), 5000);
-        })]);
-      } finally {
-        clearTimeout(timeout);
-      }
-      if (audioContext.state !== "running") throw new Error("Browser audio is blocked; click Run trace to enable it");
+      await resumeSoundContext(audioContext);
       playback = new SoundPreview(audioContext);
     }
     const rawSeed = $("seed").value;
@@ -261,18 +292,14 @@ $("run-trace").addEventListener("click", () => void load(async () => {
       if (!/^\d{1,8}$/.test(rawState)) throw new Error("Enter a valid initial state ID");
       transition = { model: createTransitionModel(sourceSummary), initialState: Number(rawState) };
     }
-    const trace = await runTrace(detail, actions, resolve, Number(rawSeed), transition, resolveGlue);
+    const trace = await traceAction(detail, actions, { breedId: breed, source, seed: Number(rawSeed), transition });
     const soundNotes = [];
     if (playback) {
       await playback.prepare(trace.sounds, async id => {
-        const metadata = await json(`/api/sounds/${breed}?id=${id}`);
-        const response = await fetch(metadata.url);
-        if (!response.ok) {
-          const failure = await response.json();
-          throw new Error(failure.error || `Sound request failed (${response.status})`);
-        }
+        const sound = await resolveSound(breed, id);
+        const { metadata } = sound;
         soundNotes.push(`Sound ${id}: ${metadata.name}; ${metadata.duration.toFixed(3)}s, ${metadata.sampleRate} Hz. ${metadata.warnings.join(" ")}`);
-        return { metadata, data: await response.arrayBuffer() };
+        return sound;
       });
     }
     audioPreview = playback;
@@ -361,7 +388,11 @@ document.addEventListener("visibilitychange", () => {
 });
 void load(async () => {
   const catalog = await json("/api/catalog");
-  $("breed").replaceChildren(...catalog.breeds.map((breed) => new Option(`${breed.name} (${breed.species})`, breed.id)));
+  $("breed").replaceChildren(...catalog.breeds.map((breed) => {
+    const option = new Option(`${breed.name} (${breed.species})`, breed.id);
+    option.dataset.species = breed.species;
+    return option;
+  }));
   await readBreed();
 });
 requestAnimationFrame(render);

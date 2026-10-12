@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from functools import lru_cache
 from hashlib import sha256
 import json
@@ -157,6 +158,10 @@ class TextureLibrary:
         if type(index) is not int or not 0 <= index < len(definitions):
             raise AssetError("Texture index is outside the breed Texture List")
         name, _ = definitions[index]
+        return self._resource_named(breed_id, name)
+
+    @lru_cache(maxsize=64)
+    def _resource_named(self, breed_id: str, name: str) -> tuple[Path, str, str, bytes]:
         species, breed_path = self.assets.breeds[breed_id]
         paths = (breed_path, self.assets.resource_root / ("Catz 5 Rez.dll" if species == "cat" else "Dogz 5 Rez.dll"),
                  self.assets.resource_root / "Petz 5 Rez.dll")
@@ -171,10 +176,7 @@ class TextureLibrary:
             raise AssetError(f"Texture {name} has ambiguous resource overrides")
         return matches[0]
 
-    def clip(self, breed_id: str, index: int, color: int | None = None, *, persist: bool = True) -> tuple[dict, bytes]:
-        definitions, _ = self.definitions(breed_id)
-        path, name, language, data = self.resource(breed_id, index)
-        mode = definitions[index][1]
+    def _render(self, breed_id: str, data: bytes, mode: int, color: int | None) -> tuple[int, int, list[str], bytes, bytes]:
         width, height, pixels, colors = indexed_bitmap(data)
         tables = b""
         if color is not None:
@@ -182,6 +184,41 @@ class TextureLibrary:
             pixels = remap_pixels(pixels, mode, color, tables)
             colors = self.assets.breed_palette(breed_id)
         png = png_image(width, height, pixels, colors)
+        return width, height, colors, tables, png
+
+    def individual(self, breed_id: str, rows: list[str], model: dict) -> list[dict]:
+        definitions = []
+        for row in rows:
+            parts = row.split()
+            if len(parts) != 4 or parts[2:] != ["256", "256"] or len(parts[1]) > 3:
+                raise AssetError("Saved texture preview requires four fields with native 256/256 tiling defaults")
+            definitions.extend(texture_list([" ".join(parts[:2])]))
+        if len(definitions) > 256:
+            raise AssetError("Saved texture list exceeds 256 entries")
+        balls = [*model["balls"], *model["attachments"]["balls"]]
+        requests = set()
+        for ball in balls:
+            index = ball["texture"]
+            if (not isinstance(index, (int, float)) or not -1 <= index < len(definitions)
+                    or index != int(index)):
+                raise AssetError("Individual ball texture index is outside its saved Texture List")
+            if ball["visible"] and not ball.get("whiskerTip") and index >= 0 and 10 <= ball["colorIndex"] < 150:
+                requests.add((int(index), ball["colorIndex"]))
+        if len(requests) > 64:
+            raise AssetError("Individual preview exceeds the 64-texture limit")
+        result = []
+        for index, color in sorted(requests):
+            name, mode = definitions[index]
+            _, _, _, data = self._resource_named(breed_id, name)
+            _, _, _, _, png = self._render(breed_id, data, mode, color)
+            result.append({"key": f"{index}:{color}", "png": base64.b64encode(png).decode("ascii")})
+        return result
+
+    def clip(self, breed_id: str, index: int, color: int | None = None, *, persist: bool = True) -> tuple[dict, bytes]:
+        definitions, _ = self.definitions(breed_id)
+        path, name, language, data = self.resource(breed_id, index)
+        mode = definitions[index][1]
+        width, height, colors, tables, png = self._render(breed_id, data, mode, color)
         key = f"{breed_id}/texture-{index}/{'original' if color is None else f'color-{color}'}.png"
         destination = (self.root / key).resolve()
         if not destination.is_relative_to(self.root):

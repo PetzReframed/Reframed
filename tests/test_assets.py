@@ -6,10 +6,10 @@ import unittest
 from unittest.mock import patch
 
 from petz.assets import (
-    AssetError, AssetStore, PeFile, Resource, animation_directory, animation_frames, animation_size_changes,
+    AssetError, AssetStore, PeFile, Resource, added_anatomy_specs, animation_directory, animation_frames, animation_size_changes,
     bitmap, breed_geometry, default_glue_ball, default_scale_specs, draw_small_balls, ear_extension_specs, extension_specs, feet_specs,
-    frame_alignment, head_specs, leg_extension_specs,
-    lnz_sections, move_specs, numbers, palette, project_ball_specs, size_override_specs, thin_fat_specs, unpack,
+    frame_alignment, head_specs, head_rotation_specs, leg_extension_specs, eye_specs,
+    lnz_sections, move_specs, numbers, palette, project_ball_specs, size_override_specs, thin_fat_specs, unpack, whisker_specs,
 )
 
 
@@ -30,6 +30,37 @@ def synthetic_pe() -> bytearray:
     struct.pack_into("<IIII", data, 608, 4096 + 128, 4, 0, 0)
     data[640:644] = b"test"
     return data
+
+
+class EyeSpecTests(unittest.TestCase):
+    def specs(self, sections=None):
+        return eye_specs({"eyes": ["0, 1", "2, 3"]}, sections or {},
+                         [{"colorIndex": color} for color in (0, 255, 8, 9)],
+                         [f"#{index:06x}" for index in range(256)])
+
+    def test_native_sides_default_lid_and_render_palette_aliases(self):
+        result = self.specs()
+        self.assertEqual(result["right"], {"ball": 0, "iris": 2, "color": "#0000f5", "irisColor": "#000007"})
+        self.assertEqual(result["left"], {"ball": 1, "iris": 3, "color": "#0000f4", "irisColor": "#0000f8"})
+        self.assertEqual(result["lidColor"], "#0000f4")
+        self.assertEqual(result["material"], 0)
+
+    def test_eye_override_and_lid_info_aliases(self):
+        result = self.specs({"eyes": ["1, 0", "3, 2"], "256 eyelid color": ["91, 2"]})
+        self.assertEqual(result["left"]["ball"], 0)
+        self.assertEqual(result["right"]["iris"], 3)
+        self.assertEqual(result["colorIndex"], 91)
+        self.assertEqual(result["material"], 2)
+        for raw, expected in ((0, 244), (255, 245), (8, 248), (9, 7)):
+            self.assertEqual(self.specs({"256 eyelid color": [str(raw)]})["colorIndex"], expected)
+        self.assertEqual(self.specs({"256 eyelid color": []})["colorIndex"], 244)
+
+    def test_invalid_metadata_fails_explicitly(self):
+        for sections in ({"eyes": []}, {"eyes": ["0,1", "0,3"]}, {"eyes": ["0,1", "2,4"]},
+                         {"eyes": ["0,1", "2.5,3"]}, {"256 eyelid color": ["256"]},
+                         {"256 eyelid color": ["bad"]}, {"256 eyelid color": ["1,2,3"]}):
+            with self.subTest(sections=sections), self.assertRaises(AssetError):
+                self.specs(sections)
 
 
 class AgeScaleTests(unittest.TestCase):
@@ -82,6 +113,111 @@ class AgeScaleTests(unittest.TestCase):
                               b"[Default Linez File]\nta.lnz\n[Default Scales]\n" + scales)
 
 
+class AgeAnatomyTests(unittest.TestCase):
+    def metadata(self, juvenile, **adult):
+        store = object.__new__(AssetStore)
+        store.resource_root = Path("Resource")
+        sections = {"ballz info": ["65 -1 -1 0 0 9 0 0"] * 67,
+                    "body extension": ["-5"], "face extension": ["-5"],
+                    "leg extension": ["2", "-2"], "ear extension": ["95"],
+                    "head enlargement": ["115", "0"], "feet enlargement": ["80", "10"], **adult}
+        scales = {"species": "cat", "scope": "scales-only",
+                  "adult": {"points": 110, "balls": 110}, "juvenile": {"points": 87, "balls": 96}}
+        with (patch.object(store, "_age_definitions", return_value=(scales, sections, juvenile)),
+              patch.object(store, "pe"), patch("petz.assets.animation_directory", return_value=([31] * 67, []))):
+            return store.age_anatomy("test")
+
+    def test_missing_and_empty_scalars_inherit_adult_parameters(self):
+        for juvenile in ({}, {key: [] for key in ("body extension", "face extension", "leg extension",
+                                                   "ear extension", "head enlargement", "feet enlargement")}):
+            result = self.metadata(juvenile)
+            self.assertEqual(result["anatomy"]["adult"], result["anatomy"]["juvenile"])
+            self.assertEqual(result["scope"], "partial-anatomy")
+
+    def test_explicit_fields_and_base_overrides_leave_other_channels_inherited(self):
+        result = self.metadata({"head enlargement": ["123", "-4"], "feet enlargement": ["110", "0"],
+                                "body extension": ["0"], "leg extension": ["-3", "0"],
+                                "ball size override": ["24,-1", "24,0", "67,28"]},
+                               **{"ball size override": ["19,-5"], "add ball": ["0 0 0 0 65 -1 0 0 0 0 10 0 0"]})
+        juvenile = result["anatomy"]["juvenile"]
+        self.assertEqual(juvenile["head"], {"percent": 123, "balance": -4})
+        self.assertEqual(juvenile["feet"], {"percent": 110, "balance": 0})
+        self.assertEqual(juvenile["extensions"], {"body": 0, "face": -5})
+        self.assertEqual(juvenile["legs"], {"front": -3, "hind": 0})
+        self.assertEqual(juvenile["ears"], {"percent": 95})
+        self.assertEqual(juvenile["sizeOffsets"][24], 0)
+        self.assertEqual(juvenile["sizeOffsets"][19], -5)
+        self.assertEqual(juvenile["sizeOffsets"][0], 9)
+        self.assertEqual(result["addedSizeOverrides"], 1)
+        self.assertEqual(juvenile["added"][0]["sizeValue"], 28)
+        self.assertEqual(result["anatomy"]["adult"]["sizeOffsets"][24], 9)
+
+    def test_replacement_added_list_uses_its_inventory_without_reapplying_adult_overrides(self):
+        row = "0 0 0 0 65 -1 0 0 0 0 10 0 0"
+        result = self.metadata({"add ball": [row, row], "ball size override": ["0,-5", "68,30"]},
+                               **{"add ball": [row], "ball size override": ["67,20"]})
+        self.assertEqual(result["anatomy"]["adult"]["added"][0]["sizeValue"], 20)
+        self.assertEqual([ball["sizeValue"] for ball in result["anatomy"]["juvenile"]["added"]], [10, 30])
+        self.assertEqual(result["anatomy"]["juvenile"]["sizeOffsets"][0], -5)
+        self.assertEqual(result["addedSizeOverrides"], 1)
+        empty = self.metadata({"add ball": []}, **{"add ball": [row], "ball size override": ["67,20"]})
+        self.assertEqual(empty["anatomy"]["juvenile"]["added"], [])
+
+    def test_malformed_supported_sections_and_base_replacement_fail(self):
+        for juvenile in ({"head enlargement": ["120"]}, {"feet enlargement": ["110", "1.5"]},
+                         {"body extension": ["nan"]}, {"leg extension": ["3"]},
+                         {"ear extension": ["2147483648"]}, {"ball size override": ["67,5"]},
+                         {"ballz info": ["65 -1 -1 0 0 9 0 0"] * 67},
+                         {"thin/fat": ["0,1"]}, {"thin/fat": ["67,1,2"]},
+                         {"move": ["0,32768,0,0"]}, {"move": ["67,0,0,0"]},
+                         {"project ball": ["0,1"]}, {"project ball": ["0,67,100"]},
+                         {"project ball": ["0,1,1.5"]}, {"project ball": ["0,1,2147483648"]}):
+            with self.subTest(juvenile=juvenile), self.assertRaises(AssetError):
+                self.metadata(juvenile)
+
+    def test_missing_move_and_thin_fat_inherit_but_present_empty_sections_clear(self):
+        adult = {"thin/fat": ["0,-15,20", "1,-4,8"], "move": ["0,1,2,3", "1,4,5,6,0"]}
+        inherited = self.metadata({}, **adult)["anatomy"]
+        self.assertEqual(inherited["juvenile"]["thinFat"], inherited["adult"]["thinFat"])
+        self.assertEqual(inherited["juvenile"]["moves"], inherited["adult"]["moves"])
+        cleared = self.metadata({"thin/fat": [], "move": []}, **adult)["anatomy"]
+        self.assertEqual(cleared["juvenile"]["thinFat"], [])
+        self.assertEqual(cleared["juvenile"]["moves"], [])
+        self.assertEqual(len(cleared["adult"]["thinFat"]), 2)
+        self.assertEqual(len(cleared["adult"]["moves"]), 2)
+
+    def test_nonempty_lists_replace_inherited_rows_and_preserve_order(self):
+        result = self.metadata({"thin/fat": ["1,-2,4", "1,-6,8"], "move": ["1,7,8,9,0"]},
+                               **{"thin/fat": ["0,-15,20", "1,-4,8"], "move": ["0,1,2,3"]})["anatomy"]
+        self.assertEqual(result["juvenile"]["thinFat"],
+                         [{"ball": 1, "thin": -2, "fat": 4}, {"ball": 1, "thin": -6, "fat": 8}])
+        self.assertEqual(result["juvenile"]["moves"], [{"target": 1, "reference": 0, "offset": [7, 8, 9]}])
+        self.assertEqual(result["adult"]["moves"], [{"target": 0, "reference": 0, "offset": [1, 2, 3]}])
+
+    def test_project_ball_missing_inherits_and_present_empty_replaces(self):
+        adult = {"project ball": ["0,1,80", "0,1,60"]}
+        inherited = self.metadata({}, **adult)["anatomy"]
+        self.assertEqual(inherited["juvenile"]["projections"], inherited["adult"]["projections"])
+        cleared = self.metadata({"project ball": []}, **adult)["anatomy"]
+        self.assertEqual(cleared["juvenile"]["projections"], [])
+        self.assertEqual(len(cleared["adult"]["projections"]), 2)
+
+    def test_project_ball_preserves_positional_duplicates_mismatches_and_added_endpoints(self):
+        result = self.metadata({"project ball": ["0,1,50", "0,1,30", "67,1,-10"]},
+                               **{"project ball": ["0,1,80", "0,1,60", "0,67,150"],
+                                  "add ball": ["0 0 0 0 65 -1 0 0 0 0 10 0 0"]})["anatomy"]
+        self.assertEqual(result["juvenile"]["projections"], [
+            {"anchor": 0, "target": 1, "percent": 50}, {"anchor": 0, "target": 1, "percent": 30},
+            {"anchor": 67, "target": 1, "percent": -10},
+        ])
+        self.assertEqual(result["adult"]["projections"][-1], {"anchor": 0, "target": 67, "percent": 150})
+
+    def test_project_ball_rejects_endpoints_requiring_unimplemented_juvenile_added_list(self):
+        with self.assertRaisesRegex(AssetError, "endpoint is outside"):
+            self.metadata({"project ball": ["0,67,100"],
+                           "add ball": ["0 0 0 0 65 -1 0 0 0 0 10 0 0"]})
+
+
 class ThinFatTests(unittest.TestCase):
     def test_defaults(self):
         self.assertEqual(thin_fat_specs({}, 67), [])
@@ -104,6 +240,46 @@ class ThinFatTests(unittest.TestCase):
                 thin_fat_specs({}, count)
         with self.assertRaises(AssetError):
             thin_fat_specs({"thin/fat": ["0,0,0"] * 513}, 67)
+
+
+class AddedAnatomyTests(unittest.TestCase):
+    def row(self, parent=0, x=1, size=10, fuzz=2):
+        return f"{parent},{x},2,3,65,-1,0,{fuzz},0,-1,{size},0,0,-1"
+
+    def test_missing_inherits_resolved_overrides_but_replacement_resets_own_size(self):
+        adult = added_anatomy_specs({"add ball": [self.row()], "ball size override": ["67,20"]}, 67)
+        self.assertEqual(adult[0]["sizeValue"], 20)
+        self.assertEqual(added_anatomy_specs({}, 67, adult), adult)
+        inherited = added_anatomy_specs({"ball size override": ["67,-1", "67,30"]}, 67, adult)
+        self.assertEqual(inherited[0]["sizeValue"], 30)
+        self.assertEqual(adult[0]["sizeValue"], 20)
+        replaced = added_anatomy_specs({"add ball": [self.row(x=4, size=12)]}, 67, adult)
+        self.assertEqual(replaced[0]["sizeValue"], 12)
+        self.assertEqual(added_anatomy_specs({"add ball": []}, 67, adult), [])
+
+    def test_chains_flatten_in_source_order_before_averaging(self):
+        result = added_anatomy_specs({"add ball": [self.row(parent=4), self.row(parent=67, x=-3),
+                                                 self.row(parent=68, x=5)]}, 67)
+        self.assertEqual([row["parent"] for row in result], [4, 4, 4])
+        self.assertEqual([row["offset"] for row in result], [[1, 2, 3], [-2, 4, 6], [3, 6, 9]])
+        self.assertEqual(result[2]["fuzz"], 2)
+
+    def test_signed_own_size_and_fuzz_are_not_clamped_or_treated_as_missing(self):
+        result = added_anatomy_specs({"add ball": [self.row(size=-(1 << 31), fuzz=(1 << 31) - 1)]}, 67)
+        self.assertEqual(result[0]["sizeValue"], -(1 << 31))
+        self.assertEqual(result[0]["fuzz"], (1 << 31) - 1)
+
+    def test_invalid_parent_fields_overrides_and_flattened_bounds_fail(self):
+        for sections in ({"add ball": ["0,1"]}, {"add ball": [self.row(parent=67)]},
+                         {"add ball": [self.row(x=1.5)]}, {"add ball": [self.row(fuzz=1 << 31)]},
+                         {"add ball": [self.row(x=32767), self.row(parent=67, x=1)]},
+                         {"add ball": [] ,"ball size override": ["67,20"]},
+                         {"add ball": [self.row()] * 446}):
+            with self.subTest(sections=sections), self.assertRaises(AssetError):
+                added_anatomy_specs(sections, 67)
+        for count in (0, 257, True):
+            with self.assertRaises(AssetError):
+                added_anatomy_specs({}, count)
 
 
 class SizeOverrideTests(unittest.TestCase):
@@ -432,6 +608,61 @@ class HeadSpecTests(unittest.TestCase):
                 head_specs(self.sections(), species, sizes)
 
 
+class HeadRotationSpecTests(unittest.TestCase):
+    def metadata(self, species="cat", *, master=None, sections=None, lines=(), whiskers=()):
+        sections = sections or {}
+        additions = sections.get("add ball", [])
+        model = {"species": species, "baseBallCount": 67,
+                 "balls": [{} for _ in range(67)] + [{"parent": int(numbers(row)[0])} for row in additions],
+                 "lines": [{"start": a, "end": b} for a, b in lines],
+                 "whiskers": [{"start": a, "end": b} for a, b in whiskers]}
+        head = head_specs({"ballz info": ["65 -1 -1 0 0 0 0 0"] * 67, **sections}, species, [20] * 67)
+        master = {"key balls": ["24", "6", "36"]} if master is None else master
+        return head_rotation_specs(master, sections, model, head)
+
+    @staticmethod
+    def added(parent, area=0):
+        return f"{parent} 1 2 3 65 -1 -1 0 0 0 10 {area} 0 -1"
+
+    def test_neck_not_enlargement_pivot_and_key_list_replacement(self):
+        self.assertEqual(self.metadata()["pivot"], 36)
+        self.assertEqual(self.metadata("dog", master={"key balls": ["52", "50", "54"]})["pivot"], 54)
+        self.assertEqual(self.metadata(sections={"key balls": ["24", "6", "7 neck"]})["pivot"], 7)
+        for rows in ([], ["24"], ["24", "6"], ["24", "6", "-1"]):
+            self.assertIsNone(self.metadata(sections={"key balls": rows})["pivot"])
+        self.assertIsNone(self.metadata(master={})["pivot"])
+        for value in ("67", "-2", "1.5", "nan"):
+            with self.subTest(value=value), self.assertRaises(AssetError):
+                self.metadata(sections={"key balls": ["24", "6", value]})
+
+    def test_added_inheritance_explicit_categories_and_chains(self):
+        for area in range(21):
+            result = self.metadata(sections={"add ball": [self.added(3, area)]})
+            self.assertEqual(67 in result["balls"], area in (8, 11, 12, 14, 15, 16, 17, 18, 20))
+        result = self.metadata(sections={"add ball": [self.added(24), self.added(67), self.added(24, 1)]})
+        self.assertIn(67, result["balls"])
+        self.assertIn(68, result["balls"])
+        self.assertNotIn(69, result["balls"])
+
+    def test_added_head_connections_use_reverse_order_before_base_overrides(self):
+        rows = {"add ball": [self.added(24)]}
+        self.assertNotIn(67, self.metadata(sections=rows, lines=[(67, 43)])["balls"])
+        self.assertIn(67, self.metadata(sections=rows, lines=[(67, 3)])["balls"])
+        self.assertNotIn(67, self.metadata(sections=rows, lines=[(67, 43), (67, 8)])["balls"])
+        self.assertIn(67, self.metadata(sections=rows, lines=[(67, 8), (67, 43)])["balls"])
+        overridden = self.metadata(sections={**rows, "lnz version": ["2"], "extra balls": ["24", "67"]})
+        self.assertNotIn(24, overridden["balls"])
+        self.assertIn(67, overridden["balls"])
+        self.assertIn(67, self.metadata(sections={"add ball": [self.added(3)]}, whiskers=[(4, 67)])["balls"])
+
+    def test_invalid_added_categories_and_parents_fail(self):
+        for area in (-1, 21, 0.5, "nan"):
+            with self.subTest(area=area), self.assertRaises(AssetError):
+                self.metadata(sections={"add ball": [self.added(3, area)]})
+        with self.assertRaises(AssetError):
+            self.metadata(sections={"add ball": [self.added(67)]})
+
+
 class EarExtensionSpecTests(unittest.TestCase):
     def test_percentage_comments_and_signed_bounds(self):
         self.assertEqual(ear_extension_specs({"ear extension": ["55 // Scottish Fold"]}), {"percent": 55})
@@ -611,6 +842,60 @@ class GlueMetadataTests(unittest.TestCase):
             frame_alignment([[0, 0, 0]] * 67, "unknown")
 
 
+class WhiskerTests(unittest.TestCase):
+    def test_two_or_three_columns_preserve_order_and_ignore_authored_color(self):
+        self.assertEqual(whisker_specs({"whiskers": ["0,1", "0,2,248", "0,1,-1"]}, 3),
+                         [{"start": 0, "end": 1}, {"start": 0, "end": 2}, {"start": 0, "end": 1}])
+        self.assertEqual(whisker_specs({}, 3), [])
+        self.assertEqual(whisker_specs({"whiskers": []}, 3), [])
+
+    def test_self_pair_terminates_list(self):
+        self.assertEqual(whisker_specs({"whiskers": ["0,1", "2,2", "invalid unused row"]}, 3),
+                         [{"start": 0, "end": 1}])
+        self.assertEqual(len(whisker_specs({"whiskers": ["0,1"] * 16}, 2)), 16)
+
+    def test_malformed_rows_counts_and_references_fail(self):
+        for line in ("0", "0,1,2,3", "0,1.5", "-1,1", "0,3", "0,nan", "0,1,2147483648"):
+            with self.subTest(line=line), self.assertRaises(AssetError):
+                whisker_specs({"whiskers": [line]}, 3)
+        for count in (0, 513, True):
+            with self.assertRaises(AssetError):
+                whisker_specs({}, count)
+        with self.assertRaises(AssetError):
+            whisker_specs({"whiskers": ["0,1"] * 17}, 3)
+
+    def test_master_inheritance_missing_versus_explicit_empty_and_replacement(self):
+        store = object.__new__(AssetStore)
+        store.resource_root = Path("Resource")
+        source = {"default linez file": [r"\ptzfiles\cat\catmaster.lnz"]}
+        with patch.object(store, "pe") as pe:
+            pe.return_value.get.return_value = b"[Whiskers]\n0,1\n0,2\n"
+            self.assertEqual(store._with_master_whiskers("cat", source)["whiskers"], ["0,1", "0,2"])
+            pe.return_value.get.assert_called_once_with("LNZ", "CATMASTER")
+            self.assertNotIn("whiskers", source)
+        for rows in ([], ["0,2,248"]):
+            explicit = {**source, "whiskers": rows}
+            with patch.object(store, "pe") as pe:
+                self.assertIs(store._with_master_whiskers("cat", explicit), explicit)
+                pe.assert_not_called()
+        with patch.object(store, "pe") as pe:
+            self.assertEqual(store._with_master_whiskers("cat", {}), {})
+            pe.assert_not_called()
+
+    def test_unknown_or_unsafe_master_inheritance_fails_without_loading_paths(self):
+        store = object.__new__(AssetStore)
+        for names in (["dogmaster.lnz"], ["unknown.lnz"], ["catmaster.lnz", "catmaster.lnz"],
+                      [r"C:\catmaster.lnz"], [r"..\catmaster.lnz"], ["catmaster.txt"]):
+            with self.subTest(names=names), patch.object(store, "pe") as pe, self.assertRaises(AssetError):
+                store._with_master_whiskers("cat", {"default linez file": names})
+            pe.assert_not_called()
+
+    def test_two_column_whiskers_share_head_and_feet_fixups(self):
+        sections = {"ballz info": ["65 -1 -1 0 0 0 0 -1"] * 67, "whiskers": ["4,19"]}
+        self.assertIn(19, head_specs(sections, "cat", [31] * 67)["balls"])
+        self.assertNotIn(19, feet_specs(sections, "cat", [31] * 67)["balls"])
+
+
 class GeometryTests(unittest.TestCase):
     def setUp(self):
         self.sections = {
@@ -631,6 +916,18 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(model["frames"][1][2], [16, 12, 48])
         self.assertEqual(model["balls"][2]["radius"], 4)
         self.assertEqual(len(self.frames[0]), 2)
+
+    def test_whisker_tips_keep_coordinates_color_and_radius_but_are_classified_separately(self):
+        self.sections["whiskers"] = ["0,1,0", "0,2,0"]
+        model = self.geometry()
+        self.assertEqual(model["whiskers"], [{"start": 0, "end": 1}, {"start": 0, "end": 2}])
+        self.assertNotIn("whiskerTip", model["balls"][0])
+        for index, radius in ((1, 15), (2, 4)):
+            self.assertTrue(model["balls"][index]["whiskerTip"])
+            self.assertEqual(model["balls"][index]["color"], "#eeeeee")
+            self.assertEqual(model["balls"][index]["radius"], radius)
+        self.assertEqual(model["frames"][0][1], [40, 50, 60])
+        self.assertEqual(len(model["lines"]), 1)
 
     def test_hidden_parent_still_drives_children(self):
         self.sections["omissions"] = ["0 hidden parent"]
@@ -716,6 +1013,82 @@ class InstalledAssetTests(unittest.TestCase):
     def setUpClass(cls):
         cls.store = AssetStore(Path(os.environ["PETZ_GAME_DIR"]))
 
+    def individual_fixture(self, species):
+        key = next(key for key, (kind, _) in self.store.breeds.items() if kind == species)
+        _, definition = self.store.breed_definition(key)
+        sections = self.store._with_master_whiskers(species, definition)
+        sections = {name: list(rows) for name, rows in sections.items() if name != "default linez file"}
+        sections["species"] = ["1" if species == "cat" else "2"]
+        return key, sections
+
+    @staticmethod
+    def individual_text(sections):
+        return "\n".join(f"[{name}]\n" + "\n".join(rows) for name, rows in sections.items())
+
+    def test_individual_appearance_uses_saved_adult_and_complete_juvenile_without_stock_mutation(self):
+        for species in ("cat", "dog"):
+            key, adult = self.individual_fixture(species)
+            original = self.store.texture_model(key, 1)
+            row = numbers(adult["ballz info"][0])
+            color = (int(row[0]) + 10) % 140 + 10
+            row[0] = color
+            adult["ballz info"][0] = " ".join(str(int(v)) if v.is_integer() else str(v) for v in map(float, row))
+            juvenile = {name: list(rows) for name, rows in adult.items()}
+            row[5] += 7
+            juvenile["ballz info"][0] = " ".join(str(int(v)) if v.is_integer() else str(v) for v in map(float, row))
+            juvenile["default scales"] = ["83", "91"]
+            model, rows = self.store.individual_model(key, self.individual_text(adult),
+                                                     self.individual_text(juvenile), 1)
+            self.assertEqual(model["balls"][0]["colorIndex"], color)
+            self.assertEqual(model["ageScales"]["juvenile"], {"points": 83, "balls": 91})
+            anatomy = model["ageScales"]["anatomy"]
+            self.assertEqual(anatomy["juvenile"]["sizeOffsets"][0], anatomy["adult"]["sizeOffsets"][0] + 7)
+            self.assertEqual(model["source"]["appearance"], "individual-saved-lnz")
+            self.assertEqual(rows, adult["texture list"])
+            self.assertEqual(self.store.texture_model(key, 1), original)
+
+    def test_individual_definitions_reject_incomplete_inherited_and_unresolved_inputs(self):
+        key, sections = self.individual_fixture("cat")
+        text = self.individual_text(sections)
+        for invalid in ("", "\0", "a" * 262145, "\u2603", None, [],
+                        text + "\n# variation\n", text + "\n[Default Linez File]\nexternal.lnz\n"):
+            with self.subTest(invalid=str(invalid)[:30]), self.assertRaises(AssetError):
+                self.store.individual_model(key, invalid, text, 1)
+            with self.assertRaises(AssetError):
+                self.store.individual_model(key, text, invalid, 1)
+        for name, rows in (("species", ["2"]), ("ballz info", sections["ballz info"][:-1]),
+                           ("add ball", ["0 0 0 0 65 -1 0 0 0 0 1 0 0"] * 513)):
+            changed = self.individual_text({**sections, name: rows})
+            with self.subTest(name=name), self.assertRaises(AssetError):
+                self.store.individual_model(key, changed, text, 1)
+        with self.assertRaises(AssetError):
+            self.store.individual_model(key, text, text, 4095)
+
+    def test_individual_trace_preserves_requested_order_rotations_sizes_and_anatomy(self):
+        for species in ("cat", "dog"):
+            key, sections = self.individual_fixture(species)
+            text = self.individual_text(sections)
+            container = "Catz 5 Rez.dll" if species == "cat" else "Dogz 5 Rez.dll"
+            _, directory = animation_directory(self.store.pe(self.store.resource_root / container).get("BHD", species.upper()))
+            first = sum(len(offsets) for offsets in directory[:1])
+            second = first + len(directory[1])
+            ids = [second, first, first + 1, second]
+            one, _ = self.store.individual_model(key, text, text, 1)
+            two, _ = self.store.individual_model(key, text, text, 2)
+            trace, _ = self.store.individual_model(key, text, text, frame_ids=ids)
+            self.assertIsNone(trace["animation"])
+            self.assertEqual(trace["frameIds"], ids)
+            for field in ("frames", "rawFrames", "frameRotations", "frameHeadings"):
+                self.assertEqual(trace[field], [two[field][0], one[field][0], one[field][1], two[field][0]])
+            self.assertEqual(trace["sizing"]["changes"], [two["sizing"]["changes"][0], one["sizing"]["changes"][0],
+                                                        one["sizing"]["changes"][1], two["sizing"]["changes"][0]])
+            self.assertEqual(trace["ageScales"], one["ageScales"])
+            self.assertEqual(trace["attachments"], one["attachments"])
+            self.assertEqual(trace["balls"], one["balls"])
+            for invalid in ([], [0] * 257, [-1], [True], [10**9]):
+                with self.subTest(species=species, invalid=str(invalid)[:40]), self.assertRaises(AssetError):
+                    self.store.individual_model(key, text, text, frame_ids=invalid)
+
     def test_all_breeds(self):
         self.assertGreater(len(self.store.breeds), 0)
         for key, (_, path) in self.store.breeds.items():
@@ -781,7 +1154,7 @@ class InstalledAssetTests(unittest.TestCase):
         self.assertEqual(len(seen), 32)
 
     def test_juvenile_size_override_rows_in_isolated_adult_geometry(self):
-        populated, added_rows, duplicate_rows = 0, 0, 0
+        populated, records, added_rows, duplicate_rows = 0, 0, 0, 0
         for key, (_, path) in self.store.breeds.items():
             adult, sections = self.store.breed_definition(key)
             juvenile_name = PureWindowsPath(sections["little one"][0]).stem.upper()
@@ -791,6 +1164,7 @@ class InstalledAssetTests(unittest.TestCase):
             fixture = {**sections, "ball size override": juvenile.get("ball size override", [])}
             rows = size_override_specs(fixture, len(original["balls"]))
             populated += bool(rows)
+            records += len(rows)
             added_rows += sum(row["ball"] >= 67 for row in rows)
             duplicate_rows += len(rows) - len({row["ball"] for row in rows})
             with self.subTest(breed=path.stem), patch.object(
@@ -822,8 +1196,138 @@ class InstalledAssetTests(unittest.TestCase):
                 if not rows:
                     self.assertEqual(preview, baseline)
         self.assertEqual(populated, 30)
-        self.assertGreater(added_rows, 0)
-        self.assertGreater(duplicate_rows, 0)
+        self.assertEqual((records, added_rows, duplicate_rows), (550, 17, 15))
+
+    def test_stock_whiskers_reach_playroom_traces_and_both_inspector_inventories(self):
+        total = 0
+        for key, (species, path) in self.store.breeds.items():
+            with self.subTest(breed=path.stem):
+                model = self.store.model(key, 1)
+                preview = self.store.texture_model(key, 1)
+                expected = 6 if species == "cat" and path.stem != "Bunny" else 4 if path.stem == "Chihuahua" else 0
+                self.assertEqual(len(model["whiskers"]), expected)
+                self.assertEqual(preview["whiskers"] + preview["attachments"]["whiskers"], model["whiskers"])
+                self.assertEqual(len(preview["attachments"]["whiskers"]), 4 if path.stem == "Chihuahua" else 0)
+                for row in model["whiskers"]:
+                    self.assertTrue(model["balls"][row["end"]]["whiskerTip"])
+                total += expected
+                if path.stem == "Tabby":
+                    self.assertEqual(model["whiskers"], [
+                        {"start": 30 if end < 60 else 31, "end": end} for end in range(57, 63)
+                    ])
+                    self.assertTrue(all(model["balls"][row["end"]]["colorIndex"] == 244 for row in model["whiskers"]))
+                    trace = self.store.model(key, frame_ids=[0, 1])
+                    self.assertEqual(trace["whiskers"], model["whiskers"])
+        self.assertEqual(total, 94)
+
+    def test_all_breed_age_anatomy_matches_adult_and_inherited_juvenile_fields(self):
+        excluded = 0
+        move_changes = set()
+        projection_changes = set()
+        juvenile_projection_rows = changed_projection_slots = 0
+        added_changes = set()
+        changed_added_sizes = changed_added_offsets = 0
+        fatness_rows = 0
+        for key, (_, path) in self.store.breeds.items():
+            with self.subTest(breed=path.stem):
+                data = self.store.age_anatomy(key)
+                preview = self.store.texture_model(key, 1)
+                scale_data = self.store.age_scales(key)
+                self.assertEqual(data["adult"], scale_data["adult"])
+                self.assertEqual(data["juvenile"], scale_data["juvenile"])
+                for area in ("extensions", "legs", "ears", "head", "feet"):
+                    self.assertEqual(data["anatomy"]["adult"][area],
+                                     {field: preview[area][field] for field in data["anatomy"]["adult"][area]})
+                self.assertEqual(data["anatomy"]["adult"]["sizeOffsets"], preview["sizing"]["sizeOffsets"])
+                child = data["anatomy"]["juvenile"]
+                adult_added = data["anatomy"]["adult"]["added"]
+                self.assertEqual(len(adult_added), len(preview["attachments"]["balls"]))
+                self.assertEqual(len(child["added"]), len(adult_added))
+                for index, (a, j) in enumerate(zip(adult_added, child["added"])):
+                    self.assertLess(a["parent"], 67)
+                    self.assertEqual(a["sizeValue"], preview["attachments"]["balls"][index]["sizeValue"])
+                    self.assertEqual(a["fuzz"], j["fuzz"])
+                    if a != j:
+                        added_changes.add(path.stem)
+                    changed_added_sizes += a["sizeValue"] != j["sizeValue"]
+                    changed_added_offsets += a["offset"] != j["offset"]
+                self.assertEqual(data["anatomy"]["adult"]["moves"], preview["moves"])
+                self.assertEqual(data["anatomy"]["adult"]["thinFat"], preview["sizing"]["thinFat"])
+                self.assertEqual(child["thinFat"], preview["sizing"]["thinFat"])
+                self.assertEqual(data["anatomy"]["adult"]["projections"], preview["projections"])
+                self.assertEqual(len(child["projections"]), len(preview["projections"]))
+                if child["projections"] != preview["projections"]:
+                    projection_changes.add(path.stem)
+                    juvenile_projection_rows += len(child["projections"])
+                    changed_projection_slots += sum(a != b for a, b in zip(child["projections"], preview["projections"]))
+                fatness_rows += len(child["thinFat"])
+                if child["moves"] != preview["moves"]:
+                    move_changes.add(path.stem)
+                self.assertEqual(len(child["sizeOffsets"]), 67)
+                excluded += data["addedSizeOverrides"]
+                if path.stem == "Chinchilla Persian":
+                    self.assertEqual([child["added"][i]["offset"][0] for i in (13, 16)], [-30, 30])
+                    self.assertEqual([child["added"][i]["sizeValue"] for i in (14, 17)], [40, 40])
+                if path.stem == "Golden Retriever":
+                    self.assertEqual(child["added"][35]["sizeValue"], 75)
+                    self.assertEqual(adult_added[39]["parent"], 58)
+                    self.assertEqual(adult_added[39]["offset"], [0, 0, 20])
+                if path.stem == "Tabby":
+                    self.assertEqual(child["extensions"], {"body": -14, "face": -2})
+                    self.assertEqual(child["head"], {"percent": 123, "balance": 0})
+                    self.assertEqual(child["feet"], {"percent": 110, "balance": 0})
+                    self.assertEqual(child["sizeOffsets"][24], 4)
+                    self.assertEqual(child["projections"][-5:], [
+                        {"anchor": index, "target": index + 1, "percent": 50} for index in range(43, 48)
+                    ])
+                    self.assertTrue(all(row["percent"] == 100 for row in preview["projections"][-5:]))
+                if path.stem == "Bunny":
+                    self.assertEqual(preview["projections"][:2], [
+                        {"anchor": 63, "target": 22, "percent": 100},
+                        {"anchor": 64, "target": 23, "percent": 100},
+                    ])
+                    self.assertEqual(child["projections"][:2], [
+                        {"anchor": 12, "target": 63, "percent": 85},
+                        {"anchor": 13, "target": 64, "percent": 85},
+                    ])
+                if path.stem == "Alley Cat":
+                    for area in ("legs", "ears"):
+                        self.assertEqual(child[area], data["anatomy"]["adult"][area])
+                if path.stem == "Bulldog":
+                    self.assertEqual(len(data["anatomy"]["adult"]["moves"]), 4)
+                    self.assertEqual(len(child["moves"]), 6)
+                    self.assertEqual(child["moves"][-2:], [
+                        {"target": 18, "reference": 18, "offset": [0, 0, 10]},
+                        {"target": 42, "reference": 42, "offset": [0, 0, 10]},
+                    ])
+                if path.stem == "Poodle":
+                    self.assertEqual(child["head"], {"percent": 92, "balance": -8})
+                    self.assertEqual(child["feet"], {"percent": 125, "balance": 0})
+                    self.assertEqual(child["sizeOffsets"], data["anatomy"]["adult"]["sizeOffsets"])
+        self.assertEqual(excluded, 17)
+        self.assertEqual(fatness_rows, 786)
+        self.assertEqual(move_changes, {"Chinchilla Persian", "Desert Lynx", "Russian Blue", "Bulldog", "Labrador"})
+        self.assertEqual(projection_changes, {"B+W Shorthair", "Bunny", "Calico", "Chinchilla Persian",
+                         "Egyptian Mau", "Honey Bear", "Japanese Bobtail", "Maine Coon", "Orange Shorthair",
+                         "Persian", "Scottish Fold", "Siamese", "Tabby", "Labrador"})
+        self.assertEqual(juvenile_projection_rows, 230)
+        self.assertEqual(changed_projection_slots, 72)
+        self.assertEqual(added_changes, {"Chinchilla Persian", "Dalmatian", "Golden Retriever", "Great Dane",
+                         "Jack Russell", "Labrador", "Mutt", "Pig"})
+        self.assertEqual(changed_added_sizes, 17)
+        self.assertEqual(changed_added_offsets, 2)
+
+    def test_bad_juvenile_anatomy_does_not_break_scale_only_metadata(self):
+        key = next(key for key, (_, path) in self.store.breeds.items() if path.stem == "Tabby")
+        original = self.store._age_definitions(key)
+        for invalid in ({"head enlargement": ["invalid"]}, {"thin/fat": ["0,1"]}, {"move": ["67,0,0,0"]},
+                        {"project ball": ["0,512,100"]}):
+            with self.subTest(invalid=invalid), patch.object(
+                self.store, "_age_definitions", return_value=(original[0], original[1], {**original[2], **invalid})
+            ):
+                self.assertEqual(self.store.age_scales(key), original[0])
+                with self.assertRaises(AssetError):
+                    self.store.age_anatomy(key)
 
     def test_size_override_zero_negative_and_wrapping_values_reach_preview(self):
         key = next(key for key, (_, path) in self.store.breeds.items() if path.stem == "Tabby")

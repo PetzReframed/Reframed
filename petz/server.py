@@ -17,10 +17,14 @@ from petz.scp import ScriptLibrary
 from petz.textures import TEXTURE_ROOT, TextureLibrary
 
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
+PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
+PET_SAMPLES = {"chip": "Chip.pet", "jester": "Jester.pet"}
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
+          "/original": ("index.html", "text/html; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/renderer.js": ("renderer.js", "text/javascript; charset=utf-8"),
           "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
+          "/eyelids.js": ("eyelids.js", "text/javascript; charset=utf-8"),
           "/audio.js": ("audio.js", "text/javascript; charset=utf-8"),
           "/scripts": ("scripts.html", "text/html; charset=utf-8"),
           "/scripts.js": ("scripts.js", "text/javascript; charset=utf-8"),
@@ -29,6 +33,18 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/texture-placement.js": ("texture-placement.js", "text/javascript; charset=utf-8"),
           "/texture-orientation.js": ("texture-orientation.js", "text/javascript; charset=utf-8"),
           "/texture-body.js": ("texture-body.js", "text/javascript; charset=utf-8"),
+          "/pets": ("pets.html", "text/html; charset=utf-8"),
+          "/pets.js": ("pets.js", "text/javascript; charset=utf-8"),
+          "/pet-save.js": ("pet-save.js", "text/javascript; charset=utf-8"),
+          "/pet-preview.js": ("pet-preview.js", "text/javascript; charset=utf-8"),
+          "/individual-model.js": ("individual-model.js", "text/javascript; charset=utf-8"),
+          "/script-trace.js": ("script-trace.js", "text/javascript; charset=utf-8"),
+          "/goal-selection.js": ("goal-selection.js", "text/javascript; charset=utf-8"),
+          "/original-pet.js": ("original-pet.js", "text/javascript; charset=utf-8"),
+          "/tests/pet-save": (WEB_ROOT.parent / "tests" / "pet-save.html", "text/html; charset=utf-8"),
+          "/tests/pet-save.test.js": (WEB_ROOT.parent / "tests" / "pet-save.test.js", "text/javascript; charset=utf-8"),
+          "/tests/original-pet": (WEB_ROOT.parent / "tests" / "original-pet.html", "text/html; charset=utf-8"),
+          "/tests/original-pet.test.js": (WEB_ROOT.parent / "tests" / "original-pet.test.js", "text/javascript; charset=utf-8"),
           "/script-vm.js": ("script-vm.js", "text/javascript; charset=utf-8"),
           "/transitions.js": ("transitions.js", "text/javascript; charset=utf-8"),
           "/tests/scripts": (WEB_ROOT.parent / "tests" / "scripts.html", "text/html; charset=utf-8"),
@@ -61,7 +77,7 @@ def query_integer(query: dict[str, list[str]], key: str) -> int | None:
 
 
 def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
-                texture_root: Path = TEXTURE_ROOT) -> type[BaseHTTPRequestHandler]:
+                texture_root: Path = TEXTURE_ROOT, pet_sample_root: Path = PET_SAMPLE_ROOT) -> type[BaseHTTPRequestHandler]:
     scripts = ScriptLibrary(store)
     sounds = SoundLibrary(store, audio_root)
     textures = TextureLibrary(store, texture_root)
@@ -83,46 +99,80 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
         def send_json(self, status: int, payload: dict) -> None:
             self.send_data(status, json.dumps(payload).encode(), "application/json")
 
+        def json_body(self, limit: int, label: str) -> object:
+            lengths = self.headers.get_all("Content-Length", [])
+            if (len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit()
+                    or len(lengths[0]) > len(str(limit)) or not 0 < int(lengths[0]) <= limit
+                    or self.headers.get("Transfer-Encoding")):
+                raise RequestError(f"{label} requires a single Content-Length of 1 to {limit} bytes")
+            if self.headers.get_content_type() != "application/json":
+                raise RequestError(f"{label} requires application/json")
+            self.connection.settimeout(5)
+            data = self.rfile.read(int(lengths[0]))
+            if len(data) != int(lengths[0]):
+                raise RequestError(f"Truncated {label.lower()} body")
+            try:
+                return json.loads(data)
+            except (ValueError, RecursionError) as exc:
+                raise RequestError(f"Invalid {label.lower()} JSON") from exc
+
+        @staticmethod
+        def frame_ids(value: object, limit: int) -> list[int]:
+            if (not isinstance(value, list) or not 1 <= len(value) <= limit
+                    or any(type(frame) is not int or not 0 <= frame < 0x40000000 for frame in value)):
+                raise RequestError(f"frameIds must contain 1 to {limit} non-negative frame integers")
+            return value
+
         def do_POST(self) -> None:
             self.close_connection = True
             parsed = urlsplit(self.path)
-            prefix = "/api/frames/"
+            individual = parsed.path.startswith("/api/individual-preview/")
+            prefix = "/api/individual-preview/" if individual else "/api/frames/"
             breed_id = parsed.path.removeprefix(prefix)
             if not parsed.path.startswith(prefix) or breed_id not in store.breeds:
-                self.send_json(404, {"error": "Unknown frame endpoint or breed"})
+                self.send_json(404, {"error": "Unknown individual preview breed" if individual else "Unknown frame endpoint or breed"})
                 return
             try:
-                lengths = self.headers.get_all("Content-Length", [])
-                if (len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit()
-                        or len(lengths[0]) > 6 or not 0 < int(lengths[0]) <= 65536
-                        or self.headers.get("Transfer-Encoding")):
-                    raise RequestError("Frame request requires a single Content-Length of 1 to 65536 bytes")
-                if self.headers.get_content_type() != "application/json":
-                    raise RequestError("Frame request requires application/json")
-                self.connection.settimeout(5)
-                try:
-                    payload = json.loads(self.rfile.read(int(lengths[0])))
-                except (ValueError, RecursionError) as exc:
-                    raise RequestError("Invalid frame request JSON") from exc
+                payload = self.json_body(1048576 if individual else 65536,
+                                         "Individual preview request" if individual else "Frame request")
+                if individual:
+                    if (parsed.query or not isinstance(payload, dict)
+                            or set(payload) not in ({"adult", "juvenile", "animation"}, {"adult", "juvenile", "frameIds"})):
+                        raise RequestError("Individual preview requires adult, juvenile and either animation or frameIds, without query parameters")
+                    if "frameIds" in payload:
+                        frames = self.frame_ids(payload["frameIds"], 256)
+                        model, rows = store.individual_model(breed_id, payload["adult"], payload["juvenile"], frame_ids=frames)
+                    else:
+                        animation = payload["animation"]
+                        if type(animation) is not int or not 0 <= animation <= 4095:
+                            raise RequestError("Individual animation must be an integer from 0 to 4095")
+                        model, rows = store.individual_model(breed_id, payload["adult"], payload["juvenile"], animation)
+                    self.send_json(200, {"model": model, "textures": textures.individual(breed_id, rows, model)})
+                    return
                 if not isinstance(payload, dict) or set(payload) != {"frameIds"}:
                     raise RequestError("Frame request must contain only frameIds")
-                frames = payload["frameIds"]
-                if (not isinstance(frames, list) or not 1 <= len(frames) <= MAX_FRAME_TRACE
-                        or any(type(frame) is not int or not 0 <= frame < 0x40000000 for frame in frames)):
-                    raise RequestError(f"frameIds must contain 1 to {MAX_FRAME_TRACE} non-negative frame integers")
+                frames = self.frame_ids(payload["frameIds"], MAX_FRAME_TRACE)
                 self.send_json(200, store.model(breed_id, frame_ids=frames))
             except RequestError as exc:
-                LOG.warning("Invalid frame request: %s", exc)
+                if individual:
+                    LOG.warning("Invalid individual preview request")
+                else:
+                    LOG.warning("Invalid frame request: %s", exc)
                 self.send_json(400, {"error": str(exc)})
             except AssetError as exc:
-                LOG.warning("Frame request failed: %s", exc)
+                if individual:
+                    LOG.warning("Individual preview failed")
+                else:
+                    LOG.warning("Frame request failed: %s", exc)
                 self.send_json(422, {"error": str(exc)})
             except TimeoutError:
-                LOG.warning("Frame request body timed out")
-                self.send_json(408, {"error": "Frame request body timed out"})
+                message = "Individual preview body timed out" if individual else "Frame request body timed out"
+                LOG.warning(message)
+                self.send_json(408, {"error": message})
             except OSError:
-                LOG.exception("Could not read requested frame assets")
-                self.send_json(500, {"error": "Could not read requested frame assets; see server log"})
+                message = "Could not read individual preview assets" if individual else "Could not read requested frame assets"
+                LOG.exception(message)
+                self.send_json(500, {"error": message + "; see server log"})
 
         def do_GET(self) -> None:
             parsed = urlsplit(self.path)
@@ -134,14 +184,32 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     self.send_json(200, {"status": "ok", "mode": "native-browser-prototype"})
                 elif parsed.path == "/api/catalog":
                     self.send_json(200, store.catalog())
-                elif parsed.path.startswith("/api/age-scales/"):
-                    breed_id = parsed.path.removeprefix("/api/age-scales/")
+                elif parsed.path == "/api/pet-samples":
+                    if parsed.query:
+                        raise RequestError("Demo catalog does not accept query parameters")
+                    self.send_json(200, {"pets": [
+                        {"id": key, "name": name} for key, name in PET_SAMPLES.items()
+                        if (pet_sample_root / name).is_file()]})
+                elif parsed.path.startswith("/api/pet-samples/"):
+                    key = parsed.path.removeprefix("/api/pet-samples/")
+                    if parsed.query or key not in PET_SAMPLES or not (pet_sample_root / PET_SAMPLES[key]).is_file():
+                        self.send_json(404, {"error": "Unknown private demo copy"})
+                    else:
+                        with (pet_sample_root / PET_SAMPLES[key]).open("rb") as source:
+                            data = source.read(16 * 1024 * 1024 + 1)
+                        if len(data) > 16 * 1024 * 1024:
+                            raise AssetError("Demo copy exceeds the 16 MiB inspection limit")
+                        self.send_data(200, data, "application/octet-stream")
+                elif parsed.path.startswith(("/api/age-scales/", "/api/age-anatomy/")):
+                    anatomy = parsed.path.startswith("/api/age-anatomy/")
+                    prefix = "/api/age-anatomy/" if anatomy else "/api/age-scales/"
+                    breed_id = parsed.path.removeprefix(prefix)
                     if breed_id not in store.breeds:
                         self.send_json(404, {"error": "Unknown breed"})
                         return
                     if parsed.query:
-                        raise RequestError("Age scale metadata does not accept query parameters")
-                    self.send_json(200, store.age_scales(breed_id))
+                        raise RequestError("Age metadata does not accept query parameters")
+                    self.send_json(200, store.age_anatomy(breed_id) if anatomy else store.age_scales(breed_id))
                 elif parsed.path.startswith("/api/texture-model/"):
                     breed_id = parsed.path.removeprefix("/api/texture-model/")
                     if breed_id not in store.breeds:

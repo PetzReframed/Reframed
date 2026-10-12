@@ -34,13 +34,52 @@ export function rotateRawPoint(point, rotation) {
   return [x, y, z];
 }
 
-export function rotationBasis(rotation) {
-  return identity().map(point => rotateRawPoint(point, rotation));
+function integerVector(value, low, high) {
+  return Array.isArray(value) && value.length === 3 &&
+    [0, 1, 2].every(index => Number.isInteger(value[index]) && value[index] >= low && value[index] <= high);
 }
 
-export function rawOrientationTrace(rotations, width, height, diameter) {
+export function rotateHeadPoint(point, rotation, pivot = null) {
+  if (!integerVector(point, -0x80000000, 0x7fffffff) ||
+      !integerVector(rotation, -128, 128) ||
+      (pivot !== null && !integerVector(pivot, -32768, 32767))) {
+    throw new Error("Head rotation requires signed 32-bit XYZ, three angles from -128 through 128 and an optional signed 16-bit pivot.");
+  }
+  let [x, y, z] = point.map((value, axis) => (value - (pivot?.[axis] ?? 0)) | 0);
+  let c, s;
+  // DoHeadRotation uses XY, YZ, XZ, unlike the raw animation rotation order.
+  if (rotation[2] !== 0) {
+    [c, s] = trig(rotation[2]);
+    [x, y] = [(Math.imul(c, x) + Math.imul(s, y)) >> 8,
+      (Math.imul(c, y) - Math.imul(s, x)) >> 8];
+  }
+  if (rotation[1] !== 0) {
+    [c, s] = trig(rotation[1]);
+    [y, z] = [(Math.imul(c, y) + Math.imul(s, z)) >> 8,
+      (Math.imul(c, z) - Math.imul(s, y)) >> 8];
+  }
+  if (rotation[0] !== 0) {
+    [c, s] = trig(rotation[0]);
+    [x, z] = [(Math.imul(c, x) + Math.imul(s, z)) >> 8,
+      (Math.imul(c, z) - Math.imul(s, x)) >> 8];
+  }
+  return [x, y, z].map((value, axis) => (value + (pivot?.[axis] ?? 0)) | 0);
+}
+
+export function rotationBasis(rotation, headRotation = null) {
+  return identity().map(point => {
+    const raw = rotateRawPoint(point, rotation);
+    return headRotation === null ? raw : rotateHeadPoint(raw, headRotation);
+  });
+}
+
+export function rawOrientationTrace(rotations, width, height, diameter, headRotations = null) {
   if (!Array.isArray(rotations) || rotations.length < 1 || rotations.length > 4096) {
     throw new Error("Raw orientation trace requires 1 through 4096 frames");
+  }
+  if (headRotations !== null && (!Array.isArray(headRotations) || headRotations.length !== rotations.length ||
+      !Array.from(headRotations).every(rotation => integerVector(rotation, -128, 128)))) {
+    throw new Error("Head orientation trace requires one valid head rotation per raw frame.");
   }
   const diameters = Array.isArray(diameter) ? diameter : null;
   if (diameters) {
@@ -53,11 +92,13 @@ export function rawOrientationTrace(rotations, width, height, diameter) {
   let previous = identity();
   let horizontal = 0, vertical = 0;
   return rotations.map((rotation, index) => {
-    const basis = rotationBasis(rotation);
+    const headRotation = headRotations?.[index] ?? null;
+    const basis = rotationBasis(rotation, headRotation);
+    const head = headRotation === null ? {} : { headRotation: [...headRotation] };
     const currentDiameter = diameters ? diameters[index] : diameter;
     // The native zero-radius draw guard skips both basis updates and sampling.
     if (diameters && currentDiameter === 0) {
-      return { rotation: [...rotation], deltaX: 0, deltaY: 0, horizontal, vertical, placement: null };
+      return { rotation: [...rotation], ...head, deltaX: 0, deltaY: 0, horizontal, vertical, placement: null };
     }
     const relativeZ = [0, 1, 2].map(column =>
       // Native integer zero has no sign; JS -0 would reverse atan2 at the seam.
@@ -69,7 +110,7 @@ export function rawOrientationTrace(rotations, width, height, diameter) {
     horizontal += deltaX;
     vertical += deltaY;
     const placement = texturePlacement(width, height, currentDiameter, horizontal, vertical);
-    const frame = { rotation: [...rotation], deltaX, deltaY, horizontal, vertical, placement };
+    const frame = { rotation: [...rotation], ...head, deltaX, deltaY, horizontal, vertical, placement };
     horizontal = placement.horizontal;
     vertical = placement.vertical;
     previous = basis;
