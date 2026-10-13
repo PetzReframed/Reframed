@@ -839,6 +839,387 @@ are not fully validated. The separate canvas preview and opt-in `/original`
 playroom use the reconstructed rendering stages, while the default prototype
 playroom remains unchanged. No compatible-save writing is implemented.
 
+### Copy-only LNZ patch foundation
+
+[`patchPetLnz`](web/pet-save.js) is an internal, synchronous byte-copy primitive
+for the future editor, **not a native-compatible export feature**. The inspector
+UI is still read-only. It accepts the complete supported `.pet` bytes and an
+array of `{ offset, before, after }` patches:
+
+- `offset` is an absolute file-byte offset, not a decoded character position.
+- `before` and `after` are equally sized, nonempty `Uint8Array` views.
+  Expected bytes must match the original file; stale edits fail.
+- Each patch must fit entirely inside the decoded adult or juvenile LNZ text.
+  Terminators, sentinels, headers, brain values, unknown blocks and pictures
+  cannot be patched through this API. Resizing, inserted NULs, overlapping
+  patches and more than 4096 patches fail explicitly.
+- A complete appearance/checksum inspection is required before editing. Bad
+  inputs are not automatically repaired. After applying all patches to a new
+  byte array, the payload checksum is updated first, then the header checksum,
+  and the resulting appearance/checksum framing is checked again.
+- Apart from the specified LNZ bytes and the two checksum words, every byte is
+  retained exactly. There is no decode/re-encode serialization, whitespace
+  normalization or reconstruction of unknown fields. All offsets and total
+  file length remain unchanged. Empty and identity transactions return
+  independent, byte-identical copies.
+
+This provides guarded fixed-width hex edits, including raw Windows-1252 bytes.
+It does **not** validate arbitrary LNZ commands, model constraints, genetics,
+native gameplay compatibility, or unparsed sections. Structural acceptance
+does not mean an edit is meaningful or safe for the original game. It does not
+access files, browser storage or the network, and is not connected to an export
+button. `.dog` and `.cat` breed libraries are PE resource containers, not this
+`.pet` serialization; the separate breed-resource foundation is described below.
+
+The save harness now passes **72 groups**, including eight fixed-width copy-patch groups
+covering no-op round trips, atomic failures, stale/overlapping patches, exact
+budget limits, byte-view offsets, 1020 boundary/byte-value combinations and
+post-edit framing. With the server running and the existing private demo
+copies available, run the independent Edge check:
+
+```powershell
+python tests\check_pet_writeback_browser.py
+```
+
+It also checks Chip and Jester in memory: exact no-op bytes, same-width numeric
+whitespace edits in both definitions, independent Python checksum calculations,
+unchanged behavior/association snapshots and byte-identical inverse edits.
+Original-file hashes, browser saves and the no-upload boundary remain intact.
+No modified pet files are written by the test, and no original game code runs.
+The variable-length helper below extends this foundation. Structured editing
+and native compatibility remain readiness work before enabling the advanced editor.
+
+### Variable-length pet definition copies
+
+[`replacePetLnz`](web/pet-save.js) replaces complete adult and/or juvenile
+definitions in a new in-memory `.pet` copy. It accepts zero to two
+`{ stage, before, after }` entries: `stage` is exactly `adult` or `juvenile`,
+and both byte arrays contain the entire definition without its NUL terminator.
+The expected original bytes must match exactly. Empty definitions, growth and
+shrink are supported; duplicate stages, stale/partial expectations, non-byte
+inputs and embedded NULs fail explicitly. Omitted stages remain unchanged.
+Callers supply raw bytes, not strings that could silently change encoding.
+
+The source must pass whole-file appearance/checksum inspection. Replacements
+are ordered by their original positions, so both apply to the same source
+snapshot even if supplied in reverse order. Only the definition byte spans are
+replaced; their original terminators and four-byte sentinels, all intervening
+bytes and the complete following payload/picture are copied verbatim. No
+unknown binary fields are interpreted as pointers or heuristically rewritten.
+The combined output size, including the picture, must fit the existing
+**16 MiB** browser budget; exactly that limit is allowed. A large intermediate
+file is not constructed when one definition grows and the other shrinks.
+
+Both checksums are regenerated using the shifted payload boundary, and the
+result must pass appearance inspection again before it is returned. A new
+ambiguous picture marker, including one completed by an existing terminator,
+rejects the transaction. Original byte arrays and caller entry order remain
+unchanged even if validation fails. Empty and identity transactions return
+independent, byte-identical copies. An inverse transaction uses the new
+definition as `before` and the original bytes as `after`.
+
+Evidence and limits:
+
+- The [recorded native serialization](#individual-lnz-and-payload-checksum)
+  writes NUL-terminated adult/juvenile strings and then sequential fixed and
+  length-prefixed appearance records, rather than an LNZ length/offset table.
+- The pinned external
+  [`petz-common` decoder](https://github.com/thenickdude/petz-common/blob/c456eb5ea36fd62f250e45e47bad6139268fc830/petdecoder.pas)
+  was re-inspected for `savetostream`: it writes the two definitions and
+  preserves following block streams before recomputing the checksums. This
+  corroborates the approach; it is not a native compatibility oracle and its
+  implementation was not copied.
+- Eight new generated groups cover replacement identity, both resize
+  directions, empty/omitted definitions, all 255 nonzero byte values, byte
+  views, stale/duplicate input, shifted known blocks, exact output limits and
+  rejected framing. The existing fixed-width and read-only tests still pass.
+- The same `check_pet_writeback_browser.py` command additionally checks three
+  resize scenarios per private Chip/Jester copy. Python independently builds
+  the expected bytes, computes checksums and walks the shifted variable
+  appearance records. Browser checks read the shifted associations and compare
+  the complete remaining serialized payload/picture. Each inverse transaction
+  reproduces the entire original file exactly. No changed files are written.
+
+This is still an **internal research copy helper**, not enabled export.
+Unchanged opaque bytes may contain semantics not yet understood; neither a
+checksum nor successful reinspection certifies the original game's response
+to arbitrary changed LNZ or proves every unknown field independent of length.
+The original executables were not run. Broader semantic compatibility remains
+a prerequisite for the advanced editor. The append-only breed replacement
+foundation below addresses resource growth without moving existing sections.
+
+### Copy-only breed resource foundation
+
+[`inspectBreedFile` and `patchBreedLnz`](web/breed-file.js) now provide browser-local
+resource inspection and guarded **fixed-length LNZ byte edits** for the supported
+`.dog`/`.cat` PE layout. They never load native code. This is an internal editor
+foundation, not an enabled editing/export UI or a general PE validator.
+
+Inspection supports x86 PE32 DLL containers with 16 data directories and
+non-executable, fully file-backed resource data. It exposes resource type, name,
+language, code page, absolute file offset and byte length. Numeric resource IDs
+remain numbers, distinct from identically spelled string names; UTF-16 names
+are validated without stripping literal BOM characters. No species or adult/
+juvenile role is inferred from a resource name or a filename extension.
+
+The patch API uses the same `{ offset, before, after }` byte transactions as
+the `.pet` helper, via the shared [patch guards](web/byte-patches.js). A patch
+must fit entirely inside one exact `LNZ`-type resource. Source and output are
+both inspected. No resources are resized or relocated, and directory records,
+resource sizes, section offsets, executable sections, other resources and
+opaque trailing file data remain byte-identical. Empty and inverse transactions
+reproduce the original bytes exactly.
+All 32 supplied breeds also carry COFF symbol/string tables in their trailing
+data. Their 18-byte symbol records and length-prefixed string-table extents are
+bounds-checked and protected from LNZ writes, not stripped or reconstructed;
+the meaning of individual symbol records is not decoded by this editor helper.
+
+Checksum policy is explicit:
+
+- All **32 supplied breeds** have a zero PE checksum and no certificate table.
+  Zero is retained as zero; it is **not** reported as a verified checksum.
+- Nonzero checksums must validate before editing. They are recomputed over the
+  complete output, including odd-length overlays, excluding the checksum field.
+  The four-byte checksum field is the only permitted difference outside the patched LNZ
+  bytes in this mode.
+- Certificate-bearing files are rejected rather than invalidating or stripping
+  signatures. Stale nonzero checksums are rejected, not silently repaired.
+
+Ambiguous section/resource aliases, malformed resource trees, metadata/debug
+payload overlaps, executable resource sections, malformed COFF symbol/string
+tables, section-level COFF line/relocation tables, NUL-bearing LNZ and
+unsupported layouts fail explicitly. There is a
+64 MiB input limit, 96-section limit and 16384-entry resource-tree budget.
+These restrictions are intentional: success is a checked copy operation on
+this supported subset, not proof that every PE structure or LNZ command is
+native-compatible. The separate append-only replacement helper below extends
+the supported subset without compacting or rewriting existing resource data.
+
+The **27-group** generated harness at **http://127.0.0.1:8000/tests/breed-file** covers malformed
+headers/trees, every truncation inside declared section data, aliases, debug
+overlaps, Unicode names, byte views, opaque overlays and both checksum modes.
+With the server and private imported assets available, run on Windows:
+
+```powershell
+python -m tests.check_breed_writeback_browser
+```
+
+The check runs the breed and existing `.pet` harnesses, then compares the full
+resource inventory against the independent Python `PeFile` reader for all
+**32 breeds / 71 LNZ resources**. Each breed is tested in zero and nonzero
+checksum modes: no-op, fixed-width raw edits to every LNZ resource, exact
+expected output and inverse edits. Whole-file SHA-256 comparisons cover all
+unrelated bytes, including opaque overlays. Windows `MapFileAndCheckSumW`
+independently verifies source and edited-output checksum calculations without
+executing the game libraries. Disposable candidate copies are created only in
+a scoped temporary directory and removed when the test exits; original asset
+hashes remain unchanged. The test also rejects uploads/external requests and
+browser-save changes. These raw-edit tests do not certify edited LNZ semantics.
+
+### Append-only breed definition copies
+
+[`replaceBreedLnz`](web/breed-file.js) accepts complete resource replacements:
+`{ name, language, before, after }`. `name` and `language` must match the exact
+typed identity returned by inspection (a number is not interchangeable with
+its string representation). Only exact `LNZ`-type resources are eligible.
+The byte arrays omit terminators; NUL-bearing replacements, duplicates, stale
+or partial expected bytes and unknown identities fail explicitly. An empty
+array or unchanged replacements return an independent byte-identical copy.
+
+For a transaction with changes, the helper appends one `.petzlnz` section after
+the **entire original file**, not merely the last section. It requires an unused
+zero-filled 40-byte section-header slot, standard supported PE alignment and
+capacity within the 96-section/64 MiB budgets. All 32 supplied breeds have five
+sections, at least 3400 spare header bytes, and 4096-byte file/section alignment.
+No existing headers are moved to make room.
+
+- New resource payloads are four-byte aligned within a read-only initialized
+  data section (`0x40000040`), never an executable section.
+- The section's file extent is file-aligned; its virtual address begins at
+  the previous `SizeOfImage`. `NumberOfSections`, `SizeOfInitializedData` and
+  aligned `SizeOfImage` are updated.
+- Each changed resource's existing data-entry RVA and byte length are updated.
+  Code page, reserved fields, resource identity/tree records, the original
+  resource directory RVA/size and all unselected resource records remain intact.
+  Data-entry aliases with other metadata or any resource payload are rejected.
+- All original payload bytes are retained at their old file offsets, even for
+  replaced resources. COFF symbols/strings, debug pointers and payloads,
+  executable bytes and opaque trailing data are therefore not relocated.
+  Empty replacements get a backed RVA and a zero byte length.
+- The existing checksum policy still applies: zero remains zero; valid
+  nonzero checksums are recalculated. Output inspection must succeed.
+
+The resource parser now resolves payload RVAs through any backed,
+non-executable section, rather than requiring every payload inside the
+resource-directory extent. Resource-tree offsets remain bounded relative to
+the resource-directory root. This follows the distinction between tree-relative
+offsets and data RVAs in the
+[Microsoft PE/COFF format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format).
+Windows data-only resource access is now checked independently below; this is
+not a claim that all Petz-specific consumers accept the layout.
+
+**This is append-only copy construction, not compaction or an undo system.**
+Resource shrink does not shrink the file, and old definitions remain in it.
+Replacing text again consumes another section slot unless no bytes change.
+Applying the original definition as a later replacement restores its content,
+not the original file layout. The [document-history core](#exact-document-history)
+now retains original bytes and reversible byte changes for exact undo; a future editor should
+build exports from its retained source rather than repeatedly appending on each
+keystroke. Do not use this helper to erase private data from a file.
+
+Eight additional generated groups cover exact output bytes, both checksum
+modes, empty/omitted resources, typed identities, atomic rejection, metadata
+aliases, byte views, all nonzero raw byte values, alignment/header capacity and
+the exact 64 MiB output limit including padding. Fixed-length patching works
+on appended resource payloads as well as the original section.
+
+The same Windows/Edge integration command above now exercises replacements
+across all **32 breeds / 71 LNZ resources** in both checksum modes. Python
+independently walks resource data entries, constructs the expected appended
+section and header/pointer updates, and compares the complete output bytes.
+Its separate `PeFile` reader verifies selected and unselected resources;
+Windows independently verifies checksums. Growth/shrink and empty replacements
+are included, original file hashes stay unchanged, and temporary candidate
+files are cleaned up. No game code runs.
+
+These are still internal research helpers with no editing/export UI. General
+PE rebuilding, Petz-specific consumer/gameplay compatibility, arbitrary LNZ
+semantics, editor UI and history persistence across reloads remain unverified
+or unimplemented. In-memory exact document undo/redo is implemented below.
+
+### Windows resource access verification
+
+The optional [breed-copy Edge check](tests/check_breed_writeback_browser.py)
+now also compares each resource against Windows' own `FindResourceExW`,
+`SizeofResource`, `LoadResource` and `LockResource` APIs. It checks temporary
+source copies, fixed-width edited copies and append-only resized copies, in
+both zero and valid nonzero PE checksum modes. All temporary files use absolute
+paths in the test's private scratch directory; original assets are never mapped
+as executable libraries or changed on disk.
+
+The test binds only Windows system APIs with explicit pointer-width signatures.
+Game-file mapping uses `LoadLibraryExW` with the hard-coded flags
+`LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE` (`0x40`) and
+`LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE` (`0x60`).
+According to [Microsoft's documentation](https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-loadlibraryexw#loading-a-dll-as-a-data-file-or-image-resource),
+these map resource data without executing DLL initialization or loading static
+imports. The helper checks the documented `LDR_IS_RESOURCE` handle bits and
+rejects an executable-module handle. It never uses normal DLL loading,
+`DONT_RESOLVE_DLL_REFERENCES`, game exports or `GetProcAddress`. Each mapping is
+released in `finally`, including failed comparisons.
+
+On the checked Windows host, the two flag choices produced **192 data-file
+mappings and 192 image-resource mappings**. Windows resolved **2497 resources
+across 32 breeds**, compared **29964 resource results**, and matched **852 LNZ
+results** across the source/edit/resize and checksum/mapping combinations.
+The test derives type/name identities from the original resource tree, keeping
+string names distinct from numeric IDs, and requests the recorded language.
+All nonempty resource bytes are copied from Windows' returned pointer and
+compared exactly to the independent parser's file bytes. For **12 empty LNZ
+results**, successful lookup plus a zero size with no Windows error is checked;
+no payload pointer is dereferenced or claimed for an empty resource.
+
+Missing resources, nonzero Windows errors, size mismatches and byte differences
+fail explicitly. A deliberately incorrect expected LNZ byte proves the oracle
+rejects mismatches and releases its mapping on failure. File hashes and
+no-upload/browser-storage checks remain in place. Run the same command:
+
+```powershell
+python -m tests.check_breed_writeback_browser
+```
+
+This establishes **Windows resource lookup/read compatibility for the tested
+copies on this host**, beyond Python/JavaScript parser or checksum agreement.
+The combined `0x60` flags allow Windows to choose the mapping type; the test
+reports the observed handle kinds rather than assuming an image mapping.
+It does **not** execute Petz 5, validate its library registration/loading path,
+prove compatibility with another Windows version, or certify edited LNZ
+commands, behavior, adoption or save operations. Those remain separate from
+this verified resource-container milestone.
+
+### Exact document history
+
+[`PetDocument`](web/pet-document.js) is the internal byte-level document/history
+core for the future editor. It accepts `pet` or `breed` as the container format
+(`breed` covers both `.dog` and `.cat`, without inferring species). Opening and
+committing validate the bytes with the existing appearance or PE reader.
+This validation is still structural, not a certificate of native gameplay or
+arbitrary hex-edit semantics.
+
+The document owns private original and current bytes. `snapshot()` returns an
+independent `{ revision, bytes }` copy; `originalBytes()` also returns a copy.
+Mutating those copies, caller inputs or the returned metadata cannot change the
+document. No file, browser storage, server, or network is accessed by this core.
+The retained original lasts for the lifetime of the document object, **not**
+across page reloads.
+
+```javascript
+const document = new PetDocument("breed", importedBytes);
+const source = document.snapshot();
+const editedBytes = replaceBreedLnz(source.bytes, replacements);
+const result = document.commit(source.revision, editedBytes, "Replace LNZ");
+document.undo(document.state.revision);
+document.redo(document.state.revision);
+```
+
+Edits use complete validated output buffers, so the same core handles
+fixed-width patches, `.pet` resizing and append-only breed replacements.
+History retains a reversible byte span per edit after trimming identical
+prefix/suffix bytes. Undo/redo splice the exact old/new bytes; they never rerun
+a serializer or append another section. Undoing an appended breed edit
+therefore restores the original file length, section table, resource pointers,
+checksums and trailing data exactly. Redo restores the exact edited file.
+
+Every mutation requires the current integer revision. Commit, undo, redo,
+clear-history and reset invalidate older snapshots; stale calls fail before
+state changes. A byte-identical commit changes neither revision nor history
+and preserves redo. A new nonempty edit after undo discards the redo branch.
+Bad bytes, unsupported formats, invalid labels/options and unavailable undo/
+redo fail explicitly without changing current bytes or stacks. `dirty` is
+computed from actual byte equality with the original, not revision numbers.
+
+History follows the user's selected policy: **discard oldest undo steps and
+clearly report remaining history**, always retaining the original for reset.
+
+- Defaults are **64 MiB of retained before/after history bytes** and **256
+  steps**, shared by undo and redo. Internal constructor options may lower
+  these budgets, including zero; invalid or larger budgets are rejected.
+  Original/current buffers, caller snapshots, parser allocations and object/
+  label overhead are not included in `historyBytes`; it is not a browser heap
+  limit. Labels are bounded to 200 characters and entry metadata is bounded
+  by the step limit.
+- `state` exposes byte usage/budgets, undo/redo counts and next labels, revision,
+  dirty status and cumulative involuntary `discardedUndoCount`.
+- `commit` returns `{ state, changed, discardedUndoCount, discardedRedoCount }`,
+  where discard counts describe that transaction. A future UI must surface
+  these counts rather than implying unlimited undo; there is no history UI yet.
+- If a single edit exceeds the undo budget, it still applies, but the edit
+  itself and earlier undo steps are discarded and counted. Undo cannot jump
+  across that unrecorded edit. Later affordable edits can again be undone.
+- `clearHistory(revision)` keeps current bytes but drops both stacks.
+  `reset(revision)` restores the retained original and drops both stacks.
+  Neither action is undoable, and both advance revision even if the file bytes
+  were already unchanged. The cumulative eviction count remains available.
+
+Ten generated pet groups and two breed groups check ownership, exact
+growth/shrink undo/redo, stale/invalid failure atomicity, branch changes,
+byte/step budget boundaries (including the default 256/257-step boundary), oldest eviction, oversized-edit barriers,
+reset after eviction and a 400-operation full-snapshot reference comparison.
+Repeated breed undo/redo restores and reuses the original header space rather
+than exhausting section slots.
+
+The existing checks now also verify exact document undo/redo/reset on Chip and
+Jester resize scenarios and all 32 supplied breeds in both checksum modes:
+
+```powershell
+python tests\check_pet_writeback_browser.py
+python -m tests.check_breed_writeback_browser
+```
+
+These are in-memory tests on copies. The inspector remains read-only; document
+history does not itself add editing controls, export, autosave, crash recovery,
+cross-reload history, or safe interpretation of undecoded fields.
+
 ### Saved brain values and age
 
 Enable **Also inspect saved brain values** to read a bounded state prefix.
@@ -1067,7 +1448,7 @@ bias, **not a complete personality attitude or final goal weight**. It does not
 change live AI, rendering, original files or browser storage.
 
 See [native layout, lookup rules and limitations](docs/behavior-traits.md#saved-association-memory).
-Validation passes 179 script groups, 46 save-parser groups and nine original-copy
+Validation passes 186 script groups, 46 save-parser groups and nine original-copy
 groups. Edge independently compares both full matrices and 310 lookup cases,
 and checks errors, mode isolation, cancellation and visible mobile layout.
 
@@ -1085,7 +1466,7 @@ This is not final goal-request weighting or live target selection. See the
 [constructor trace, arithmetic boundaries and remaining scope](docs/behavior-traits.md#projected-personality-goal-attitude).
 
 Saved goal keys now show verified executable class labels, with code/name
-suggestions for 104 classes plus the no-specific-goal key. Examples include
+suggestions for 108 executable classes, Back Yard's additional class and the no-specific-goal key. Examples include
 `20074: GoalPropUsed` and `20085: GoalSharpenClawsOnSprite`. Unknown keys remain
 usable numerically; saved keys do not retain library identity.
 
@@ -1094,6 +1475,60 @@ code array and classified target into association inputs: null/EmptySprite is
 untargeted, pets retain their GUID/class ID, and non-pets use a zero GUID/class ID.
 It does not invent the live registry from catalog order or infer target type
 from saved GUIDs. See [native token fields, virtual methods and limits](docs/behavior-traits.md#goal-token-resolution-and-executable-class-labels).
+
+The inspector also offers an opt-in **native default registry** lookup. Its
+107-entry order is now verified from the actual registration pass, including
+four non-exported constructors identified through RTTI. GoalIdle is index 43;
+the exported GoalDefendMe is not registered by that pass. Identity registration
+preserves native library/class deduplication and append order.
+This is a startup snapshot, not a recovered live registry after library loading.
+See [startup evidence, APIs and verification](docs/behavior-traits.md#native-default-registry-snapshot).
+
+The additional **Back Yard registration event** scenario applies its verified
+`GoalDistantDogBarking` (20113) registration immediately after defaults.
+That event appends index 107; repeats retain it, while earlier registrations
+can change the resulting index. This projects one registration call, not the
+whole area initializer, scene unloading, goal execution or barking audio.
+The [library research](docs/behavior-traits.md#library-registration-back-yard)
+documents the ordinal-import trace and all 13 supplied assets importing RegisterGoal.
+
+The **Native distant-barking goal probe** at **http://127.0.0.1:8000/scripts**
+now reconstructs that goal's event filter and dispatch as a separate read-only
+projection. The registered goal excludes newborns/infants, requires the exact
+`DistantDog` event source and Confidence above 75, then performs a strict random
+check and copied-trait match. Successful external script patching requests
+Metascript plan 53 with parameters `[100000,0,0]`; it does not automatically
+advance goal status. The UI's patch checkbox is explicitly synthetic: it does
+not load downloaded actions, produce events, play sounds or run autonomous AI.
+[Native evidence and remaining timing/loader work](docs/behavior-traits.md#distant-dog-event-response)
+include the corrected primary-area vtable, sequential trait reads, modifier-free
+matching, target/priority writes and the real loader's strict 180-tick gate.
+Validation passes **202 script groups**, **8262 independent copied-trait matches**
+and the existing **3355 range comparisons**, with Edge probe/privacy/mobile and
+idle playback checks.
+
+The probe can now optionally apply Back Yard's actual **patch gate** before the
+simulated load: last-match slot selection, existing-download/removal/flag checks,
+strict 180-tick delay, and a second clock sample stored even when loading fails.
+Returned state can drive the next projection without losing failed-attempt timing.
+The original direct-result mode remains available and no playback is enabled.
+
+**Source blocker:** `_dog_backyard.scp` was not found among the supplied
+installation's loose files or compiled resources. The imported Resource bundle
+contains 399 libraries and 54 SCP resources; the full installation has 67 SCP
+resources, none with that name. Unshield 1.6.2 subsequently integrity-tested and
+extracted all 1720 valid InstallShield cabinet files: 418 resource-bearing PE files
+contain 67 SCP resources, again without that script or any loose `.scp`.
+The extracted Back Yard library and separate loose installer executable match
+the installed source hashes. The
+[loader trace, inventory limits and repeatable check](docs/behavior-traits.md#back-yard-patch-gate-and-unavailable-script)
+record this explicitly. Native action installation remains unimplemented;
+another animation is not substituted for the missing script.
+
+The requested advanced `.pet`/`.dog`/`.cat` browser editor is now part of the
+[project requirements and readiness roadmap](docs/README.md#current-research-priorities).
+Safe, lossless write-back on copies is its prerequisite; the existing read-only
+inspectors are not yet a comprehensive pet editor.
 
 ### External reference work
 

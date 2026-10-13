@@ -1,10 +1,11 @@
 from dataclasses import asdict
+from hashlib import sha256
 from pathlib import Path
 import os
 import struct
 import unittest
 
-from petz.assets import AssetError, AssetStore
+from petz.assets import AssetError, AssetStore, PeFile
 from petz.scp import (
     OPCODE_BASE, Expression, ScpFile, ScriptLibrary, command_table, motion_frames,
 )
@@ -166,12 +167,74 @@ class ScpTests(unittest.TestCase):
             motion_frames(scp.scripts[0])
 
 
+@unittest.skipUnless(os.environ.get("PETZ_INSTALLER_EXTRACT_DIR"),
+                     "Set PETZ_INSTALLER_EXTRACT_DIR for the supplied cabinet integration test")
+class InstallerScpTests(unittest.TestCase):
+    def test_supplied_archive_has_no_back_yard_download_script(self):
+        root = Path(os.environ["PETZ_INSTALLER_EXTRACT_DIR"])
+        paths = sorted((path for path in root.rglob("*") if path.is_file()),
+                       key=lambda path: tuple(part.casefold() for part in path.relative_to(root).parts))
+        self.assertEqual(len(paths), 1720)
+        self.assertEqual([path for path in paths if path.suffix.lower() == ".scp"], [])
+        scene = root / "Area_File_Group" / "Back Yard.env"
+        self.assertEqual(sha256(scene.read_bytes()).hexdigest(),
+                         "0b1f5bb6861adaca9ed4e721a206ffd60b17682861d34bfc69c842b4bafbe459")
+        exclusions = {
+            ("Main_Program_Files", "cjpeg.exe"): "Empty PE resource directory",
+            ("Main_Program_Files", "MMouse.VxD"): "Invalid PE signature",
+        }
+        seen_exclusions = set()
+        manifest = sha256()
+        byte_count = mz_count = pe_count = scp_count = 0
+        for path in paths:
+            data = path.read_bytes()
+            relative = "\\".join(path.relative_to(root).parts)
+            manifest.update(f"{relative}\0{len(data)}\0{sha256(data).hexdigest()}\n".encode("utf-8"))
+            byte_count += len(data)
+            if data[:2] != b"MZ":
+                continue
+            mz_count += 1
+            parts = path.relative_to(root).parts
+            with self.subTest(path=relative):
+                if parts in exclusions:
+                    with self.assertRaisesRegex(AssetError, exclusions[parts]):
+                        PeFile(path)
+                    seen_exclusions.add(parts)
+                    continue
+                pe = PeFile(path)
+                pe_count += 1
+                for resource in pe.resources:
+                    if resource.kind.upper() == "SCP":
+                        scp_count += 1
+                        self.assertNotEqual(resource.name.lower(), "_dog_backyard")
+        self.assertEqual(seen_exclusions, set(exclusions))
+        self.assertEqual((byte_count, mz_count, pe_count, scp_count), (491951460, 420, 418, 67))
+        self.assertEqual(manifest.hexdigest(),
+                         "3ccecfab598119981df2a9ded2bf53c459fed22ce959098d9765dbc60cedccaa")
+
+
 @unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for SCP integration tests")
 class InstalledScpTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.assets = AssetStore(Path(os.environ["PETZ_GAME_DIR"]))
         cls.library = ScriptLibrary(cls.assets)
+
+    def test_supplied_back_yard_download_script_is_not_in_resource_bundle(self):
+        scene = self.assets.resource_root / "Area" / "Back Yard.env"
+        self.assertEqual(sha256(scene.read_bytes()).hexdigest(),
+                         "0b1f5bb6861adaca9ed4e721a206ffd60b17682861d34bfc69c842b4bafbe459")
+        paths = [path for path in self.assets.resource_root.rglob("*")
+                 if path.suffix.lower() in {".dll", ".env", ".cat", ".dog", ".clo", ".toy"}]
+        self.assertEqual(len(paths), 399)
+        scp_count = 0
+        for path in paths:
+            for resource in self.assets.pe(path).resources:
+                if resource.kind.upper() == "SCP":
+                    scp_count += 1
+                    self.assertNotEqual(resource.name.upper(), "_DOG_BACKYARD", str(path))
+        self.assertEqual(scp_count, 54)
+        self.assertFalse(list(self.assets.resource_root.rglob("*.scp")))
 
     def test_transition_metadata_is_exposed_without_guessing_from_state_changes(self):
         breed = next(key for key, (species, _) in self.assets.breeds.items() if species == "cat")

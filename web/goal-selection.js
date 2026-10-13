@@ -1,3 +1,5 @@
+import { NATIVE_DEFAULT_GOAL_CODES, NATIVE_DEFAULT_GOAL_LIBRARY_ID } from "./native-goals.js";
+
 const MAX_TOTAL = 0x7ffffffe;
 const MAX_CANDIDATES = 4096;
 const isSignedInteger = value => Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff;
@@ -12,7 +14,7 @@ export const BEHAVIOR_TRAIT_NAMES = Object.freeze([
   "Libido", "OffspringSex",
 ]);
 
-export function stepBehaviorValue(state, nextMilliseconds) {
+function validateBehaviorValue(state, nextMilliseconds) {
   if (!state || !isSignedInteger(state.base) || !isSignedInteger(state.modifier) ||
       !Number.isInteger(state.period) || state.period < 1 || state.period > 71582788 ||
       !Number.isInteger(state.stamp) || state.stamp < 0 || state.stamp > 0xffffffff ||
@@ -20,6 +22,10 @@ export function stepBehaviorValue(state, nextMilliseconds) {
       typeof nextMilliseconds !== "function") {
     throw new Error("Behavior value requires signed base/modifier, period 1..71582788, unsigned stamp, byte flag12 and a clock callback.");
   }
+}
+
+export function stepBehaviorValue(state, nextMilliseconds) {
+  validateBehaviorValue(state, nextMilliseconds);
   const next = { ...state };
   let tick = null, steps = 0, updated = false;
   if (next.flag12 === 0 && next.modifier !== 0) {
@@ -159,6 +165,27 @@ export function resolveGoalAssociationToken(goalCodes, token) {
   return { goalCode: token.goalIndex === -1 ? 20000 : goalCodes[token.goalIndex], target: identity };
 }
 
+export function createDefaultGoalRegistry() {
+  return NATIVE_DEFAULT_GOAL_CODES.map(classId => ({ libraryId: NATIVE_DEFAULT_GOAL_LIBRARY_ID, classId }));
+}
+
+export function registerGoalIdentity(registry, goal) {
+  const validIdentity = entry => entry && isShort(entry.classId) &&
+    Number.isInteger(entry.libraryId) && entry.libraryId >= 0 && entry.libraryId <= 0xffffffff;
+  if (!Array.isArray(registry) || registry.length > ASSOCIATION_ITEM_LIMIT ||
+      !Array.from(registry).every(validIdentity) || !validIdentity(goal)) {
+    throw new Error("Goal registry identities require unsigned 32-bit library IDs, signed 16-bit class IDs and at most 65536 entries.");
+  }
+  const existing = registry.findIndex(entry => entry.libraryId === goal.libraryId && entry.classId === goal.classId);
+  const added = existing === -1;
+  if (added && registry.length === ASSOCIATION_ITEM_LIMIT) {
+    throw new Error("Goal registry exceeds the 65536-entry projection budget.");
+  }
+  const next = registry.map(({ libraryId, classId }) => ({ libraryId, classId }));
+  if (added) next.push({ libraryId: goal.libraryId, classId: goal.classId });
+  return { registry: next, index: added ? registry.length : existing, added };
+}
+
 export function randomSample(nextRandom) {
   const sample = nextRandom();
   if (!Number.isInteger(sample) || sample < 0 || sample > 32767) {
@@ -180,6 +207,142 @@ export function idleGoalFilter(age, searchContext, hasPrimaryTarget, hasSecondar
   else if (hasSecondaryTarget) reason = "secondary-target";
   return { eligible: reason === null, filterValue: reason === null ? 50 : 0,
     priority: reason === null ? 75 : null, reason };
+}
+
+export function matchBehaviorTrait(trait, desiredBase, desiredField08) {
+  if (!trait || !isSignedInteger(trait.base) || !isSignedInteger(trait.field08) ||
+      !Number.isInteger(trait.flag12) || trait.flag12 < 0 || trait.flag12 > 255 ||
+      !isSignedInteger(desiredBase) || !isSignedInteger(desiredField08)) {
+    throw new Error("Trait matching requires signed base/field08 values, a byte flag12 and signed comparison values.");
+  }
+  // MatchAttitude copy-constructs the trait: modifier becomes zero, unlike assignment.
+  if (trait.base === -1 || desiredBase === -1) return 50;
+  if (trait.flag12 !== 0) return (trait.base & desiredBase) !== 0 ? 100 : 0;
+  const divisor = (trait.field08 + desiredField08 + 1) | 0;
+  const numerator = Math.imul(Math.abs((trait.base - desiredBase) | 0), 100);
+  if (divisor === 0 || (numerator === -0x80000000 && divisor === -1)) {
+    throw new Error("Native trait overlap would fault on signed integer division.");
+  }
+  return Math.max(0, (100 - Math.trunc(numerator / divisor)) | 0);
+}
+
+export function distantDogBarkingFilter(input, confidence, nextMilliseconds, nextRandom) {
+  validateBehaviorValue(confidence, nextMilliseconds);
+  if (!input || !Number.isInteger(input.age) || input.age < 0 || input.age > 100 ||
+      !isShort(input.petField4900) ||
+      ![input.searchContext, input.adjective1, input.shellField30, input.eventName].every(isSignedInteger) ||
+      typeof input.shellFlag2b !== "boolean" || typeof input.okayToDoStuff !== "boolean" ||
+      typeof input.stimulusName !== "string" || input.stimulusName.includes("\0") || !isSignedInteger(confidence.field08) ||
+      typeof nextRandom !== "function") {
+    throw new Error("Distant barking requires age 0..100, a signed short pet field, signed context/adjective/shell/event fields, explicit flags, a stimulus name, confidence field08 and a random provider.");
+  }
+  const result = { eligible: false, filterValue: 0, priority: null, clearTargets: false,
+    reason: null, confidence: { ...confidence }, draw: null };
+  if (input.petField4900 !== -1) result.reason = "pet-field-4900";
+  else if (input.age < 6) result.reason = "newborn";
+  else if (input.age < 12) result.reason = "infant";
+  else if (input.searchContext !== 0) result.reason = "search-context";
+  else if (input.adjective1 !== 1) result.reason = "adjective-1";
+  else if (input.shellFlag2b) result.reason = "shell-flag-2b";
+  else if (input.shellField30 === 0) result.reason = "shell-field-30";
+  else if (!input.okayToDoStuff) result.reason = "not-okay-to-do-stuff";
+  else if (input.eventName !== 13) result.reason = "event";
+  else if (input.stimulusName !== "DistantDog") result.reason = "stimulus-name";
+  if (result.reason !== null) return result;
+  result.clearTargets = true;
+  result.priority = 98;
+  const read = readBehaviorTrait(result.confidence, nextMilliseconds);
+  result.confidence = read.source.state;
+  if (read.value <= 75) {
+    result.reason = "confidence";
+    return result;
+  }
+  const mapped = mapTraitToRange(result.confidence, 0, 100, nextMilliseconds);
+  result.confidence = mapped.trait.source.state;
+  result.draw = (randomSample(nextRandom) >> 2) % 100;
+  if (result.draw >= mapped.value) {
+    result.reason = "random";
+    return result;
+  }
+  result.filterValue = matchBehaviorTrait(result.confidence, 100, 75);
+  result.eligible = result.filterValue !== 0;
+  result.reason = result.eligible ? null : "confidence-match";
+  return result;
+}
+
+export function distantDogBarkingPlan(status, petField338c, adjective1, patchDownloadedScripts) {
+  if (![status, petField338c, adjective1].every(isSignedInteger) || typeof patchDownloadedScripts !== "function") {
+    throw new Error("Distant barking dispatch requires signed status/pet/adjective fields and an explicit script-patch callback.");
+  }
+  const result = { status, patchRequest: null, plan: null };
+  if (status !== 0) {
+    if (status > 2 && status <= 4) result.status = 5;
+    return result;
+  }
+  if (petField338c > 0) {
+    result.status = 5;
+    return result;
+  }
+  result.patchRequest = { script: adjective1 === 1 ? "\\ptzfiles\\dog\\_dog_backyard\\_dog_backyard.scp" : "none",
+    flag: false };
+  const patched = patchDownloadedScripts({ ...result.patchRequest });
+  if (typeof patched !== "boolean") throw new Error("The external script-patch result must be an explicit boolean.");
+  if (!patched) {
+    result.status = 5;
+    return result;
+  }
+  result.plan = { planIndex: 53, parameters: [100000, 0, 0], tokenFlag138: 1,
+    copyPetField3ce0: true, detachSprites: [-1, 666] };
+  return result;
+}
+
+export function patchBackYardScripts(state, input, request, nextMilliseconds, loadScripts) {
+  const unsigned = value => Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
+  const identity = value => typeof value === "string" && value.length > 0;
+  if (!state || !Array.isArray(state.stamps) || state.stamps.length !== 8 ||
+      !Array.from(state.stamps).every(unsigned) ||
+      (state.patchedPetId !== null && !identity(state.patchedPetId)) || !isSignedInteger(state.patchedSlot) ||
+      !input || !identity(input.petId) || !Array.isArray(input.matchedPetIds) ||
+      input.matchedPetIds.length > MAX_CANDIDATES || !Array.from(input.matchedPetIds).every(identity) ||
+      !isSignedInteger(input.downloadedActionCount) ||
+      ![input.removeDownloadRequested, input.petFlag3e0c, input.controllerFlag20].every(value => typeof value === "boolean") ||
+      !request || typeof request.script !== "string" || !request.script || request.script.includes("\0") ||
+      typeof request.flag !== "boolean" || typeof nextMilliseconds !== "function" || typeof loadScripts !== "function") {
+    throw new Error("Back Yard patching requires eight unsigned stamps, explicit owner/list identities (at most 4096 matches), signed count/slot, boolean flags, a script request, clock and loader.");
+  }
+  let slot = input.matchedPetIds.lastIndexOf(input.petId);
+  if (slot < 0 || slot >= 8) slot = 0;
+  const result = { loaded: false, reason: null, slot, tick: null, stampTick: null, loadAttempted: false,
+    state: { stamps: [...state.stamps], patchedPetId: state.patchedPetId, patchedSlot: state.patchedSlot } };
+  if (input.downloadedActionCount > 0) result.reason = "downloaded-actions";
+  else if (input.removeDownloadRequested) result.reason = "remove-download-requested";
+  else if (input.petFlag3e0c) result.reason = "pet-flag-3e0c";
+  else if (!input.controllerFlag20) result.reason = "controller-flag-20";
+  if (result.reason !== null) return result;
+  const readTick = () => {
+    const milliseconds = nextMilliseconds();
+    if (!unsigned(milliseconds)) throw new Error("Back Yard clock sample must be an unsigned 32-bit millisecond value.");
+    return Math.floor(milliseconds / 17);
+  };
+  result.tick = readTick();
+  if (((state.stamps[slot] + 180) >>> 0) >= result.tick) {
+    result.reason = "patch-delay";
+    return result;
+  }
+  // Native stores a second sample before the loader, including failed load attempts.
+  result.stampTick = readTick();
+  result.state.stamps[slot] = result.stampTick;
+  result.loadAttempted = true;
+  const loaded = loadScripts({ ...request });
+  if (typeof loaded !== "boolean") throw new Error("The downloaded-script loader result must be an explicit boolean.");
+  result.loaded = loaded;
+  if (loaded) {
+    result.state.patchedPetId = input.petId;
+    result.state.patchedSlot = slot;
+  } else {
+    result.reason = "load-failed";
+  }
+  return result;
 }
 
 export function initialIdlePlan(species, shellField30, goalParameter, nextRandom) {

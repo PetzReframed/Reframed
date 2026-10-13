@@ -1,3 +1,5 @@
+import { patchLnzRegions } from "./byte-patches.js";
+
 export const PET_HEADER_BYTES = 0x330;
 export const PET_STATE_BYTES = 3335;
 export const PET_INSPECTION_MAX_BYTES = 16 * 1024 * 1024;
@@ -12,6 +14,17 @@ const BRAIN_NAMES = ["Energy", "Fullness", "Fatness", "Sickness", "Catnip effect
 
 function hex(bytes) {
   return Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+}
+
+function sum16(bytes) {
+  let sum = 0;
+  for (const value of bytes) sum += value;
+  return sum & 0xffff;
+}
+
+function headerChecksum(bytes) {
+  return (sum16(bytes.subarray(0, PET_HEADER_BYTES)) -
+    bytes[CHECKSUM_OFFSET] - bytes[CHECKSUM_OFFSET + 1]) & 0xffff;
 }
 
 function headerText(bytes, start, length, label) {
@@ -32,11 +45,7 @@ export function inspectPetHeader(bytes) {
   if (version !== FORMAT_VERSION) {
     throw new Error(`Unsupported pet header version 0x${version.toString(16).padStart(8, "0")}; only 0x0acb0003 is reconstructed.`);
   }
-  let checksum = 0;
-  for (let index = 0; index < header.length; index++) {
-    if (index !== CHECKSUM_OFFSET && index !== CHECKSUM_OFFSET + 1) checksum += header[index];
-  }
-  checksum &= 0xffff;
+  const checksum = headerChecksum(header);
   const stored = view.getUint16(CHECKSUM_OFFSET, true);
   if (stored !== checksum) {
     throw new Error(`Pet header checksum mismatch: stored ${stored}, calculated ${checksum}.`);
@@ -98,9 +107,7 @@ export function inspectPetAppearance(bytes) {
     payloadEnd = index;
   }
   if (payloadEnd < PET_STATE_BYTES) throw new Error("Missing native picture marker after the saved state prefix.");
-  let checksum = 0;
-  for (let index = PET_HEADER_BYTES; index < payloadEnd; index++) checksum += bytes[index];
-  checksum &= 0xffff;
+  const checksum = sum16(bytes.subarray(PET_HEADER_BYTES, payloadEnd));
   if (checksum !== state.payloadChecksum) {
     throw new Error(`Pet payload checksum mismatch: stored ${state.payloadChecksum}, calculated ${checksum}.`);
   }
@@ -162,6 +169,62 @@ export function inspectPetAppearance(bytes) {
     pictureBytes: bytes.length - payloadEnd - PICTURE_MARKER.length,
     appearance: { adult, juvenile, records, endOffset: position },
     undecodedPayloadBytes: payloadEnd - position };
+}
+
+function sealPetCopy(result, payloadEnd) {
+  const view = new DataView(result.buffer);
+  view.setUint16(0x31e, sum16(result.subarray(PET_HEADER_BYTES, payloadEnd)), true);
+  view.setUint16(CHECKSUM_OFFSET, headerChecksum(result), true);
+  inspectPetAppearance(result);
+  return result;
+}
+
+export function patchPetLnz(bytes, patches) {
+  const inspection = inspectPetAppearance(bytes);
+  const definitions = [inspection.appearance.adult, inspection.appearance.juvenile];
+  const result = patchLnzRegions(bytes, patches, definitions, "Pet");
+  return sealPetCopy(result, inspection.payloadOffset + inspection.payloadBytes);
+}
+
+export function replacePetLnz(bytes, replacements) {
+  const inspection = inspectPetAppearance(bytes);
+  if (!Array.isArray(replacements) || replacements.length > 2) {
+    throw new Error("Pet LNZ replacements require an array of at most two definitions.");
+  }
+  const seen = new Set();
+  const ordered = Array.from(replacements, replacement => {
+    if (!replacement || !["adult", "juvenile"].includes(replacement.stage) ||
+        !(replacement.before instanceof Uint8Array) || !(replacement.after instanceof Uint8Array)) {
+      throw new Error("Each pet LNZ replacement requires adult/juvenile stage and before/after byte arrays.");
+    }
+    const { stage, before, after } = replacement;
+    if (seen.has(stage)) throw new Error(`Duplicate pet LNZ replacement for ${stage}.`);
+    seen.add(stage);
+    const definition = inspection.appearance[stage];
+    if (before.length !== definition.byteLength ||
+        !before.every((value, index) => bytes[definition.offset + index] === value)) {
+      throw new Error(`Stale pet LNZ replacement for ${stage}: expected complete definition bytes do not match.`);
+    }
+    if (after.length > PET_INSPECTION_MAX_BYTES) throw new Error("Replacement LNZ exceeds the 16 MiB copy budget.");
+    if (after.includes(0)) throw new Error("Pet LNZ replacements cannot contain NUL bytes.");
+    return { offset: definition.offset, byteLength: definition.byteLength, after };
+  }).sort((left, right) => left.offset - right.offset);
+  const delta = ordered.reduce((sum, replacement) => sum + replacement.after.length - replacement.byteLength, 0);
+  if (bytes.length + delta > PET_INSPECTION_MAX_BYTES) {
+    throw new Error("Resized pet exceeds the 16 MiB copy budget.");
+  }
+  const result = new Uint8Array(bytes.length + delta);
+  let sourceOffset = 0, targetOffset = 0;
+  for (const replacement of ordered) {
+    const unchanged = bytes.subarray(sourceOffset, replacement.offset);
+    result.set(unchanged, targetOffset);
+    targetOffset += unchanged.length;
+    result.set(replacement.after, targetOffset);
+    targetOffset += replacement.after.length;
+    sourceOffset = replacement.offset + replacement.byteLength;
+  }
+  result.set(bytes.subarray(sourceOffset), targetOffset);
+  return sealPetCopy(result, inspection.payloadOffset + inspection.payloadBytes + delta);
 }
 
 export function inspectPetBehavior(bytes) {

@@ -1,4 +1,4 @@
-// Class IDs recovered from the supplied executable's Goal constructors; these are not registry indices.
+// Class IDs recovered from native Goal constructors; these are not registry indices.
 export const NATIVE_GOAL_LABELS = Object.freeze({
   20000: "No specific goal",
   20001: "GoalActNeglected",
@@ -44,11 +44,13 @@ export const NATIVE_GOAL_LABELS = Object.freeze({
   20041: "GoalGroomOther",
   20042: "GoalHairball",
   20043: "GoalHoardSprites",
+  20044: "GoalHostPassThrough",
   20045: "GoalIdle",
   20046: "GoalIdleWithPet",
   20047: "GoalInBasket",
   20048: "GoalInsanity",
   20049: "GoalInvestigateSprite",
+  20050: "GoalJumpThroughHoop",
   20051: "GoalLickNoses",
   20052: "GoalLonely",
   20053: "GoalLookAroundAtToys",
@@ -75,6 +77,8 @@ export const NATIVE_GOAL_LABELS = Object.freeze({
   20074: "GoalPropUsed",
   20075: "GoalPushWithNose",
   20076: "GoalPutToBed",
+  20077: "GoalReactToSound",
+  20078: "GoalReactToYesNo",
   20079: "GoalRideOnSprite",
   20080: "GoalRollOnGround",
   20081: "GoalRunAround",
@@ -105,4 +109,20 @@ export const NATIVE_GOAL_LABELS = Object.freeze({
   20106: "GoalWatchClouds",
   20107: "GoalWatchObject",
   20108: "GoalWrestlePet",
+  20113: "GoalDistantDogBarking",
 });
+
+export const NATIVE_DEFAULT_GOAL_LIBRARY_ID = 0x44454620;
+export const NATIVE_BACK_YARD_GOAL = Object.freeze({ libraryId: 0x44454620, classId: 20113 });
+// RegisterDefaultGoals call order, including non-exported constructors; GoalDefendMe is not registered.
+export const NATIVE_DEFAULT_GOAL_CODES = Object.freeze([
+  20001, 20002, 20003, 20004, 20005, 20006, 20007, 20008, 20009, 20010, 20011, 20012,
+  20013, 20014, 20015, 20016, 20017, 20018, 20019, 20020, 20021, 20023, 20024, 20025,
+  20026, 20027, 20028, 20029, 20030, 20031, 20032, 20033, 20034, 20035, 20036, 20037,
+  20038, 20039, 20040, 20041, 20042, 20043, 20044, 20045, 20046, 20047, 20048, 20049,
+  20050, 20051, 20052, 20053, 20054, 20055, 20056, 20057, 20058, 20059, 20060, 20061,
+  20062, 20063, 20064, 20065, 20066, 20067, 20068, 20069, 20070, 20071, 20072, 20073,
+  20074, 20075, 20076, 20077, 20078, 20079, 20080, 20081, 20082, 20083, 20084, 20085,
+  20086, 20087, 20088, 20089, 20090, 20091, 20092, 20093, 20094, 20095, 20096, 20097,
+  20098, 20099, 20100, 20101, 20102, 20103, 20104, 20105, 20106, 20107, 20108,
+]);

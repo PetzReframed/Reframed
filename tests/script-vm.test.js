@@ -2,8 +2,11 @@ import { runTrace, TRACE_LIMITS } from "/script-vm.js";
 import { traceAction } from "/script-trace.js";
 import { goalRequestWeight, chooseGoalRequest, idleGoalFilter, initialIdlePlan, idleActionForSpecies,
   BEHAVIOR_TRAIT_NAMES, stepBehaviorValue, readBehaviorTrait, map0To100ToRange, mapTraitToRange,
-  lookupGoalAssociation, validateGoalAssociations, projectGoalAttitude, resolveGoalAssociationToken } from "/goal-selection.js";
-import { NATIVE_GOAL_LABELS } from "/native-goals.js";
+  lookupGoalAssociation, validateGoalAssociations, projectGoalAttitude, resolveGoalAssociationToken,
+  createDefaultGoalRegistry, registerGoalIdentity, matchBehaviorTrait,
+  distantDogBarkingFilter, distantDogBarkingPlan, patchBackYardScripts } from "/goal-selection.js";
+import { NATIVE_GOAL_LABELS, NATIVE_DEFAULT_GOAL_CODES, NATIVE_DEFAULT_GOAL_LIBRARY_ID,
+  NATIVE_BACK_YARD_GOAL } from "/native-goals.js";
 import { createTransitionModel } from "/transitions.js";
 import { normalizePetzAngle, YawMotion, headAimTrace } from "/motion.js";
 
@@ -27,6 +30,217 @@ async function test(name, work) {
 const noCalls = async () => { throw new Error("Unexpected resolver call"); };
 const run = (body, seed = 1) => runTrace(script(body), [], noCalls, seed);
 const traitState = { base: 50, modifier: 12, period: 60, stamp: 0, flag12: 0 };
+const barkingInput = Object.freeze({ age: 12, petField4900: -1, searchContext: 0, adjective1: 1,
+  shellFlag2b: false, shellField30: 1, okayToDoStuff: true, eventName: 13, stimulusName: "DistantDog" });
+const barkingConfidence = Object.freeze({ base: 80, field08: 0, modifier: 0, period: 60, stamp: 0, flag12: 0 });
+const unexpectedSample = () => { throw new Error("Unexpected clock/random/patch call"); };
+const patchState = Object.freeze({ stamps: Object.freeze([0,1,2,3,4,5,6,7]), patchedPetId: "previous", patchedSlot: 4 });
+const patchInput = Object.freeze({ petId: "pet", matchedPetIds: Object.freeze(["pet"]), downloadedActionCount: 0,
+  removeDownloadRequested: false, petFlag3e0c: false, controllerFlag20: true });
+const patchRequest = Object.freeze({script:"\\ptzfiles\\dog\\_dog_backyard\\_dog_backyard.scp",flag:false});
+await test("Back Yard patch slot uses the last identity match and defaults absent or ninth-plus matches to zero", () => {
+  for (const [matchedPetIds,slot] of [[[],0],[["other"],0],[["pet","other","pet"],2],
+    [[...Array(7).fill("other"),"pet"],7],[["pet",...Array(7).fill("other"),"pet"],0]]) {
+    const result=patchBackYardScripts(patchState,{...patchInput,matchedPetIds},patchRequest,()=>17000,()=>true);
+    equal([result.slot,result.state.patchedSlot,result.state.patchedPetId],[slot,slot,"pet"]);
+    equal(result.state.stamps,patchState.stamps.map((stamp,index)=>index===slot?1000:stamp));
+    assert(result.state!==patchState&&result.state.stamps!==patchState.stamps,"Shared patch state");
+  }
+  equal(patchState.stamps,[0,1,2,3,4,5,6,7]);
+});
+await test("Back Yard world gates preserve state and consume neither clock nor loader", () => {
+  for (const [patch,reason] of [[{downloadedActionCount:1},"downloaded-actions"],
+    [{removeDownloadRequested:true},"remove-download-requested"],[{petFlag3e0c:true},"pet-flag-3e0c"],
+    [{controllerFlag20:false},"controller-flag-20"]]) {
+    equal(patchBackYardScripts(patchState,{...patchInput,...patch},patchRequest,unexpectedSample,unexpectedSample),
+      {loaded:false,reason,slot:0,tick:null,stampTick:null,loadAttempted:false,state:patchState});
+  }
+  equal(patchBackYardScripts(patchState,{...patchInput,downloadedActionCount:-1},patchRequest,()=>3077,()=>true).loaded,true);
+});
+await test("Back Yard patch delay is strictly greater than 180 ticks, with an independent second sample", () => {
+  for (const [milliseconds,tick,allowed] of [[0,0,false],[16,0,false],[3059,179,false],[3060,180,false],
+    [3076,180,false],[3077,181,true]]) {
+    let clocks=0,loads=0;
+    const result=patchBackYardScripts(patchState,patchInput,patchRequest,
+      ()=>{clocks++;return clocks===1?milliseconds:3094;},()=>{loads++;return true;});
+    equal([result.tick,result.loaded,clocks,loads,result.stampTick],[tick,allowed,allowed?2:1,allowed?1:0,allowed?182:null]);
+    equal(result.state.stamps[0],allowed?182:0);
+    equal(result.state.patchedPetId,allowed?"pet":"previous");
+  }
+});
+await test("Back Yard patch clock preserves unsigned deadline wrap and accepts a wrapped second sample", () => {
+  const state={...patchState,stamps:[0xffffffff,...patchState.stamps.slice(1)]};
+  let index=0;
+  const samples=[3060,0];
+  const result=patchBackYardScripts(state,patchInput,patchRequest,()=>samples[index++],()=>true);
+  equal([result.loaded,result.tick,result.stampTick,index],[true,180,0,2]);
+  equal(patchBackYardScripts(state,patchInput,patchRequest,()=>3043,unexpectedSample).reason,"patch-delay");
+  const wrapped={...state,stamps:[0xffffff4c,...state.stamps.slice(1)]};
+  equal(patchBackYardScripts(wrapped,patchInput,patchRequest,()=>17,()=>true).loaded,true);
+  const future={...state,stamps:[252645135,...state.stamps.slice(1)]};
+  equal(patchBackYardScripts(future,patchInput,patchRequest,()=>0xffffffff,unexpectedSample).reason,"patch-delay");
+});
+await test("failed Back Yard loads retain their new stamp and old owner, delaying the next attempt", () => {
+  let calls=0;
+  const failed=patchBackYardScripts(patchState,patchInput,patchRequest,()=>calls++===0?3077:3094,
+    request=>{equal(request,patchRequest);request.script="modified";return false;});
+  equal([failed.loaded,failed.reason,failed.loadAttempted,failed.state.stamps[0]], [false,"load-failed",true,182]);
+  equal([failed.state.patchedPetId,failed.state.patchedSlot],["previous",4]);
+  equal(patchRequest.script,"\\ptzfiles\\dog\\_dog_backyard\\_dog_backyard.scp");
+  const blocked=patchBackYardScripts(failed.state,patchInput,patchRequest,()=>6154,unexpectedSample);
+  equal([blocked.reason,blocked.tick,blocked.state.stamps[0]],["patch-delay",362,182]);
+  const retry=patchBackYardScripts(failed.state,patchInput,patchRequest,()=>6171,()=>true);
+  equal([retry.loaded,retry.state.stamps[0],retry.state.patchedPetId,retry.state.patchedSlot],[true,363,"pet",0]);
+});
+await test("Back Yard patch gates compose with goal dispatch without installing a plan on failed load", () => {
+  for (const loaded of [false,true]) {
+    let gate=null;
+    const dispatch=distantDogBarkingPlan(0,0,1,request=>{
+      gate=patchBackYardScripts(patchState,patchInput,request,()=>3077,()=>loaded);
+      return gate.loaded;
+    });
+    equal([gate.state.stamps[0],dispatch.status,dispatch.plan?.planIndex??null],[181,loaded?0:5,loaded?53:null]);
+  }
+});
+await test("Back Yard patch rejects malformed snapshots and propagates clock and loader errors", async () => {
+  for (const state of [null,{...patchState,stamps:[]},{...patchState,stamps:new Array(8)},
+    {...patchState,stamps:Array(8).fill(-1)},{...patchState,stamps:Array(8).fill(0x100000000)},
+    {...patchState,patchedPetId:undefined},{...patchState,patchedSlot:NaN}]) {
+    await rejects(()=>patchBackYardScripts(state,patchInput,patchRequest,unexpectedSample,unexpectedSample),/Back Yard patching/);
+  }
+  for (const input of [null,{...patchInput,matchedPetIds:new Array(1)},
+    {...patchInput,matchedPetIds:Array(4097).fill("pet")},{...patchInput,petId:""},
+    {...patchInput,downloadedActionCount:0.5},{...patchInput,removeDownloadRequested:1},
+    {...patchInput,controllerFlag20:undefined}]) {
+    await rejects(()=>patchBackYardScripts(patchState,input,patchRequest,unexpectedSample,unexpectedSample),/Back Yard patching/);
+  }
+  for (const request of [null,{script:"",flag:false},{script:"a\0b",flag:false},{script:"test",flag:0}]) {
+    await rejects(()=>patchBackYardScripts(patchState,patchInput,request,unexpectedSample,unexpectedSample),/Back Yard patching/);
+  }
+  equal(patchBackYardScripts(patchState,{...patchInput,matchedPetIds:Array(4096).fill("pet")},
+    patchRequest,()=>3077,()=>true).slot,0);
+  for (const sample of [-1,0x100000000,1.5,undefined]) {
+    await rejects(()=>patchBackYardScripts(patchState,patchInput,patchRequest,()=>sample,unexpectedSample),/clock sample/);
+  }
+  let samples=0;
+  await rejects(()=>patchBackYardScripts(patchState,patchInput,patchRequest,()=>samples++===0?3077:-1,unexpectedSample),/clock sample/);
+  for (const value of [undefined,1,Promise.resolve(true)]) {
+    await rejects(()=>patchBackYardScripts(patchState,patchInput,patchRequest,()=>3077,()=>value),/explicit boolean/);
+  }
+  await rejects(()=>patchBackYardScripts(patchState,patchInput,patchRequest,()=>3077,()=>{throw new Error("load exploded");}),/load exploded/);
+  equal(patchState.stamps,[0,1,2,3,4,5,6,7]);
+});
+await test("native copied-trait matching discards modifiers and preserves don't-care and bitset branches", () => {
+  for (const [base,expected] of [[0,0],[75,68],[76,69],[80,74],[100,100],[200,0],[-1,50]]) {
+    equal(matchBehaviorTrait({...barkingConfidence,base,modifier:900},100,75),expected);
+  }
+  for (const flag12 of [1,128,255]) {
+    equal(matchBehaviorTrait({...barkingConfidence,base:4,flag12},100,75),100);
+    equal(matchBehaviorTrait({...barkingConfidence,base:8,flag12},100,75),0);
+    equal(matchBehaviorTrait({...barkingConfidence,base:-1,flag12},100,75),50);
+  }
+  equal(matchBehaviorTrait(barkingConfidence,-1,0),50);
+  equal(matchBehaviorTrait({...barkingConfidence,field08:24},100,75),80);
+  equal(barkingConfidence.modifier,0);
+});
+await test("native copied-trait overlap wraps arithmetic and rejects native IDIV faults", async () => {
+  equal(matchBehaviorTrait({...barkingConfidence,field08:-77},100,75),2100);
+  equal(matchBehaviorTrait({...barkingConfidence,base:-2147483648},0,0),100);
+  await rejects(()=>matchBehaviorTrait({...barkingConfidence,field08:-76},100,75),/division/);
+  await rejects(()=>matchBehaviorTrait({...barkingConfidence,base:536870912,field08:-2},0,0),/division/);
+  for (const trait of [null,{}, {...barkingConfidence,base:1.5},{...barkingConfidence,field08:NaN},
+    {...barkingConfidence,flag12:256}]) {
+    await rejects(()=>matchBehaviorTrait(trait,100,75),/Trait matching/);
+  }
+  await rejects(()=>matchBehaviorTrait(barkingConfidence,0x80000000,75),/Trait matching/);
+});
+await test("distant barking rejects each event gate without touching targets, priority, confidence or random", () => {
+  for (const [patch,reason] of [
+    [{petField4900:0},"pet-field-4900"],[{age:5},"newborn"],[{age:6},"infant"],[{age:11},"infant"],
+    [{searchContext:3},"search-context"],[{adjective1:0},"adjective-1"],
+    [{shellFlag2b:true},"shell-flag-2b"],[{shellField30:0},"shell-field-30"],
+    [{okayToDoStuff:false},"not-okay-to-do-stuff"],[{eventName:12},"event"],
+    [{stimulusName:"distantdog"},"stimulus-name"],[{stimulusName:"DistantDogX"},"stimulus-name"]]) {
+    equal(distantDogBarkingFilter({...barkingInput,...patch},barkingConfidence,unexpectedSample,unexpectedSample),
+      {eligible:false,filterValue:0,priority:null,clearTargets:false,reason,confidence:barkingConfidence,draw:null});
+  }
+});
+await test("distant barking clears targets and writes priority before strict confidence and random rejection", () => {
+  const weak=distantDogBarkingFilter(barkingInput,{...barkingConfidence,base:75},unexpectedSample,unexpectedSample);
+  equal([weak.reason,weak.filterValue,weak.priority,weak.clearTargets,weak.draw],["confidence",0,98,true,null]);
+  const accepted=distantDogBarkingFilter(barkingInput,barkingConfidence,unexpectedSample,()=>0);
+  equal(accepted,{eligible:true,filterValue:74,priority:98,clearTargets:true,reason:null,
+    confidence:barkingConfidence,draw:0});
+  assert(accepted.confidence!==barkingConfidence,"Shared confidence state");
+  for (const age of [12,100]) {
+    equal(distantDogBarkingFilter({...barkingInput,age,shellField30:-1},barkingConfidence,unexpectedSample,()=>0).eligible,true);
+  }
+  const zeroMatch=distantDogBarkingFilter(barkingInput,{...barkingConfidence,base:200},unexpectedSample,()=>0);
+  equal([zeroMatch.eligible,zeroMatch.reason,zeroMatch.priority],[false,"confidence-match",98]);
+});
+await test("distant barking checks every raw random sample with strict mapped-confidence comparison", () => {
+  let calls=0;
+  for (let sample=0; sample<32768; sample++) {
+    const result=distantDogBarkingFilter(barkingInput,barkingConfidence,unexpectedSample,()=>{calls++;return sample;});
+    const draw=Math.floor(sample/4)%100;
+    equal([result.draw,result.eligible,result.filterValue],[draw,draw<80,draw<80?74:0]);
+  }
+  equal(calls,32768);
+});
+await test("distant barking preserves sequential source decay but match uses the unmodified base", () => {
+  let calls=0;
+  const source=Object.freeze({...barkingConfidence,modifier:12});
+  const result=distantDogBarkingFilter(barkingInput,source,()=>{calls++;return 61200;},()=>356);
+  equal([calls,result.filterValue,result.confidence.modifier,result.confidence.stamp],[4,74,11,7200]);
+  equal(source.modifier,12);
+  let index=0;
+  const samples=[0,0,61200,0];
+  const later=distantDogBarkingFilter(barkingInput,{...source,base:60,modifier:20},
+    ()=>samples[index++],()=>316);
+  equal([index,later.reason,later.draw,later.confidence.modifier,later.confidence.stamp],[4,"random",79,19,7200]);
+  let weakCalls=0;
+  const weak=distantDogBarkingFilter(barkingInput,{...source,base:64},()=>{weakCalls++;return 61200;},unexpectedSample);
+  equal([weakCalls,weak.reason,weak.confidence.modifier],[2,"confidence",11]);
+});
+await test("distant barking validates explicit observations and propagates clock and random failures", async () => {
+  for (const patch of [{age:101},{age:NaN},{petField4900:32768},{searchContext:0.5},{adjective1:null},
+    {shellFlag2b:0},{shellField30:Infinity},{okayToDoStuff:1},{eventName:"13"},{stimulusName:null},
+    {stimulusName:"DistantDog\0suffix"}]) {
+    await rejects(()=>distantDogBarkingFilter({...barkingInput,...patch},barkingConfidence,unexpectedSample,()=>0),/Distant barking/);
+  }
+  await rejects(()=>distantDogBarkingFilter(barkingInput,{...barkingConfidence,field08:undefined},unexpectedSample,()=>0),/Distant barking/);
+  await rejects(()=>distantDogBarkingFilter(barkingInput,{...barkingConfidence,period:0},unexpectedSample,()=>0),/Behavior value/);
+  await rejects(()=>distantDogBarkingFilter(barkingInput,barkingConfidence,unexpectedSample,()=>32768),/rand sample/);
+  await rejects(()=>distantDogBarkingFilter(barkingInput,{...barkingConfidence,modifier:1},()=>-1,()=>0),/clock sample/);
+});
+await test("distant barking execution preserves noninitial status and handles blocked or failed patch requests", () => {
+  for (const status of [-2147483648,-1,1,2,3,4,5,2147483647]) {
+    equal(distantDogBarkingPlan(status,0,1,unexpectedSample),
+      {status:status===3||status===4?5:status,patchRequest:null,plan:null});
+  }
+  equal(distantDogBarkingPlan(0,1,1,unexpectedSample),{status:5,patchRequest:null,plan:null});
+  let calls=0;
+  for (const adjective1 of [0,1,2]) {
+    const result=distantDogBarkingPlan(0,-1,adjective1,request=>{
+      calls++;equal(request,{script:adjective1===1?"\\ptzfiles\\dog\\_dog_backyard\\_dog_backyard.scp":"none",flag:false});
+      return false;
+    });
+    equal([result.status,result.plan],[5,null]);
+  }
+  equal(calls,3);
+});
+await test("distant barking successful patch projects exact plan and side effects without advancing token status", async () => {
+  const result=distantDogBarkingPlan(0,0,1,request=>{request.script="changed";return true;});
+  equal(result,{status:0,patchRequest:{script:"\\ptzfiles\\dog\\_dog_backyard\\_dog_backyard.scp",flag:false},
+    plan:{planIndex:53,parameters:[100000,0,0],tokenFlag138:1,copyPetField3ce0:true,detachSprites:[-1,666]}});
+  result.plan.parameters[0]=1;
+  equal(distantDogBarkingPlan(0,0,1,()=>true).plan.parameters[0],100000);
+  for (const returned of [undefined,null,1,"true",Promise.resolve(true)]) {
+    await rejects(()=>distantDogBarkingPlan(0,0,1,()=>returned),/explicit boolean/);
+  }
+  await rejects(()=>distantDogBarkingPlan(0,NaN,1,()=>true),/signed/);
+  await rejects(()=>distantDogBarkingPlan(0,0,1,()=>{throw new Error("Patch failed");}),/Patch failed/);
+});
 await test("native behavior name-table order retains all 22 distinct labels", () => {
   equal(BEHAVIOR_TRAIT_NAMES.join(","),
     "Liveliness,Playfulness,Independence,Confidence,Naughtiness,Acrobaticness,Patience,Kindness,Nurturing,Finickiness,Intelligence,Messiness,Quirkiness,Insanity,Constitution,Metabolism,Dogginess,LoveDestiny,Fertility,LoveLoyalty,Libido,OffspringSex");
@@ -363,14 +577,16 @@ await test("attitude projection never turns malformed input or native division f
   await rejects(()=>projectGoalAttitude(matrix,20000,null),/divide by zero/);
   equal(projectGoalAttitude(matrix,20000,matrix.spriteKeys[0]).value,50);
 });
-await test("native goal labels preserve class codes, reserved absence and gaps rather than registry indices", () => {
-  equal(Object.keys(NATIVE_GOAL_LABELS).length,105);
+await test("native goal labels preserve class codes and reserved absence rather than registry indices", () => {
+  equal(Object.keys(NATIVE_GOAL_LABELS).length,110);
   assert(Object.isFrozen(NATIVE_GOAL_LABELS),"Native labels are mutable");
   equal(NATIVE_GOAL_LABELS[20000],"No specific goal");
   equal(NATIVE_GOAL_LABELS[20045],"GoalIdle");
   equal(NATIVE_GOAL_LABELS[20074],"GoalPropUsed");
   equal(NATIVE_GOAL_LABELS[20085],"GoalSharpenClawsOnSprite");
-  for (const code of [0,44,20044,20050,20077,20078,32767]) equal(NATIVE_GOAL_LABELS[code],undefined);
+  equal([20044,20050,20077,20078].map(code=>NATIVE_GOAL_LABELS[code]),
+    ["GoalHostPassThrough","GoalJumpThroughHoop","GoalReactToSound","GoalReactToYesNo"]);
+  for (const code of [0,44,20109,32767]) equal(NATIVE_GOAL_LABELS[code],undefined);
 });
 await test("goal tokens resolve explicit registry order, not arithmetic class-code offsets", () => {
   const registry=Object.freeze([20085,20045,-123,20074,20045]);
@@ -420,6 +636,96 @@ await test("unsupported registry, token and target inputs fail instead of becomi
     {kind:"pet",id:40000,guidHex:"0".repeat(32)},{kind:"object",id:32768}]) {
     await rejects(()=>resolveGoalAssociationToken([20000],{goalIndex:0,target}),/Goal token target/);
   }
+});
+await test("the native default registry includes private constructors but omits exported GoalDefendMe", () => {
+  const registry=createDefaultGoalRegistry();
+  equal(registry.length,107);
+  equal(new Set(registry.map(entry=>entry.classId)).size,107);
+  assert(Object.isFrozen(NATIVE_DEFAULT_GOAL_CODES),"Default registration order is mutable");
+  equal(NATIVE_DEFAULT_GOAL_LIBRARY_ID,0x44454620);
+  for (const [index,classId] of [[0,20001],[20,20021],[21,20023],[42,20044],[43,20045],
+    [48,20050],[72,20074],[75,20077],[76,20078],[83,20085],[106,20108]]) {
+    equal(registry[index],{libraryId:0x44454620,classId});
+  }
+  assert(!registry.some(entry=>[20000,20022].includes(entry.classId)),"Registered an absent default goal");
+  equal(NATIVE_GOAL_LABELS[20022],"GoalDefendMe");
+  let registered=[];
+  for (const classId of NATIVE_DEFAULT_GOAL_CODES) {
+    const result=registerGoalIdentity(registered,{libraryId:0x44454620,classId});
+    equal([result.index,result.added],[registered.length,true]);
+    registered=result.registry;
+  }
+  equal(registered,registry);
+});
+await test("goal registration deduplicates library and class together and never reorders existing entries", () => {
+  const original=createDefaultGoalRegistry();
+  const duplicate=registerGoalIdentity(original,{libraryId:0x44454620,classId:20045});
+  equal([duplicate.index,duplicate.added],[43,false]);
+  equal(duplicate.registry,original);
+  const otherLibrary=registerGoalIdentity(original,{libraryId:0xffffffff,classId:20045});
+  equal([otherLibrary.index,otherLibrary.added],[107,true]);
+  equal(otherLibrary.registry.slice(0,107),original);
+  const defend=registerGoalIdentity(otherLibrary.registry,{libraryId:0x44454620,classId:20022});
+  equal([defend.index,defend.added],[108,true]);
+  const token=resolveGoalAssociationToken(defend.registry.map(entry=>entry.classId),{goalIndex:108,target:null});
+  equal(token,{goalCode:20022,target:null});
+  equal(registerGoalIdentity([{libraryId:0,classId:-1},{libraryId:0,classId:-1}],
+    {libraryId:0,classId:-1}).index,0);
+});
+await test("goal registry projections return independent identities even on duplicate registration", () => {
+  const source=Object.freeze(createDefaultGoalRegistry().map(Object.freeze));
+  const goal=Object.freeze({libraryId:0x44454620,classId:20045});
+  const result=registerGoalIdentity(source,goal);
+  result.registry[0].classId=1;
+  equal(source[0].classId,20001);
+  equal(createDefaultGoalRegistry()[0].classId,20001);
+  const added=registerGoalIdentity([],{libraryId:0,classId:-32768});
+  equal(added,{registry:[{libraryId:0,classId:-32768}],index:0,added:true});
+});
+await test("goal registration rejects malformed identity projections without native defaults", async () => {
+  const valid={libraryId:0x44454620,classId:20045};
+  for (const registry of [null,{},new Array(1),[{}],new Array(65537).fill(valid)]) {
+    await rejects(()=>registerGoalIdentity(registry,valid),/Goal registry/);
+  }
+  for (const goal of [null,{}, {libraryId:-1,classId:0},{libraryId:0x100000000,classId:0},
+    {libraryId:1.5,classId:0},{libraryId:0,classId:32768},{libraryId:0,classId:NaN}]) {
+    await rejects(()=>registerGoalIdentity([],goal),/Goal registry/);
+  }
+});
+await test("a full registry accepts existing identities but explicitly rejects one more entry", async () => {
+  const goal={libraryId:0,classId:1}, registry=new Array(65536).fill(goal);
+  const result=registerGoalIdentity(registry,goal);
+  equal([result.index,result.added,result.registry.length],[0,false,65536]);
+  await rejects(()=>registerGoalIdentity(registry,{libraryId:1,classId:1}),/budget/);
+  equal(registry.length,65536);
+});
+await test("Back Yard's goal-registration event appends its verified identity and repeats retain the index", () => {
+  assert(Object.isFrozen(NATIVE_BACK_YARD_GOAL),"Back Yard identity is mutable");
+  equal(NATIVE_BACK_YARD_GOAL,{libraryId:0x44454620,classId:20113});
+  equal(NATIVE_GOAL_LABELS[20113],"GoalDistantDogBarking");
+  const defaults=createDefaultGoalRegistry(), added=registerGoalIdentity(defaults,NATIVE_BACK_YARD_GOAL);
+  equal([added.index,added.added,added.registry.length],[107,true,108]);
+  equal(added.registry.slice(0,107),defaults);
+  const repeated=registerGoalIdentity(added.registry,NATIVE_BACK_YARD_GOAL);
+  equal([repeated.index,repeated.added,repeated.registry.length],[107,false,108]);
+  equal(repeated.registry,added.registry);
+  equal(resolveGoalAssociationToken(repeated.registry.map(entry=>entry.classId),{goalIndex:107,target:null}),
+    {goalCode:20113,target:null});
+  const matrix=associationFixture();
+  matrix.goalKeys[0].id=20113;
+  equal(projectGoalAttitude(matrix,20113,null).value,65);
+  equal(projectGoalAttitude(matrix,20113,matrix.spriteKeys[0]).value,80);
+});
+await test("Back Yard registration depends on prior library order without inserting into default indices", () => {
+  const defaults=createDefaultGoalRegistry();
+  const prior=registerGoalIdentity(defaults,{libraryId:0x44454620,classId:20114}).registry;
+  const added=registerGoalIdentity(prior,NATIVE_BACK_YARD_GOAL);
+  equal([added.index,added.added],[108,true]);
+  equal(added.registry[107].classId,20114);
+  const foreign=registerGoalIdentity(defaults,{libraryId:1,classId:20113}).registry;
+  equal(registerGoalIdentity(foreign,NATIVE_BACK_YARD_GOAL).index,108);
+  equal(registerGoalIdentity(added.registry,{...NATIVE_BACK_YARD_GOAL}).index,108);
+  equal(defaults.length,107);
 });
 await test("native head aim advances with default acceleration and damping without input mutation", () => {
   const initial = [0, 0, 0], target = [64, -64, 0];

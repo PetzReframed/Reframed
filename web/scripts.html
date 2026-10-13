@@ -115,6 +115,56 @@
           <button id="idle-load-action" disabled>Inspect mapped base-species action</button>
           <p class="small-note">The shell field's meaning and goal lifecycle remain undecoded. CatMoment needs world-target behavior. A mapped action may also contain unsupported commands; inspecting it does not imply it can play.</p>
         </details>
+        <details>
+          <summary>Native distant-barking goal probe</summary>
+          <p class="small-note">Read-only Back Yard event response, independent of the selected breed.
+            Fixed snapshot: adjective 1 = 1, search context 0, event 13, pet field +0x4900 = -1,
+            shell +0x2b = 0 and +0x30 = 1, AmIOKToDoStuff = true.
+            Confidence has no temporary modifier. No saved traits, world events or sounds are used.</p>
+          <form id="barking-form" novalidate>
+            <fieldset>
+              <legend>Explicit distant-barking inputs</legend>
+              <label for="barking-age">Native age</label>
+              <input id="barking-age" type="number" min="0" max="100" step="1" value="12" required>
+              <label for="barking-stimulus">Event source name (case-sensitive)</label>
+              <input id="barking-stimulus" value="DistantDog">
+              <label for="barking-confidence">Confidence base</label>
+              <input id="barking-confidence" type="number" min="-2147483648" max="2147483647" step="1" value="80" required>
+              <label for="barking-width">Confidence field +0x08</label>
+              <input id="barking-width" type="number" min="-2147483648" max="2147483647" step="1" value="0" required>
+              <label for="barking-random">Raw MSVCRT rand sample</label>
+              <input id="barking-random" type="number" min="0" max="32767" step="1" value="0" required>
+              <label for="barking-status">Goal token status (execution probe)</label>
+              <input id="barking-status" type="number" min="-2147483648" max="2147483647" step="1" value="0" required>
+              <label for="barking-pet-field">Downloaded action count, pet +0x338c (execution probe)</label>
+              <input id="barking-pet-field" type="number" min="-2147483648" max="2147483647" step="1" value="0" required>
+              <label class="transition-toggle" for="barking-patched"><input id="barking-patched" type="checkbox"> <span id="barking-patched-label">Simulate a successful external script-patch result</span></label>
+              <label class="transition-toggle" for="barking-native-gate"><input id="barking-native-gate" type="checkbox"> Apply the native Back Yard patch gate before the simulated load</label>
+              <fieldset id="barking-gate-inputs" disabled>
+                <legend>Explicit patch-gate snapshot</legend>
+                <label for="barking-match-index">Synthetic match-list position (-1 absent; positions 8+ use slot 0)</label>
+                <input id="barking-match-index" type="number" min="-1" max="4095" step="1" value="0" required>
+                <label for="barking-last-patch">Previous stamp (all eight simulated slots)</label>
+                <input id="barking-last-patch" type="number" min="0" max="4294967295" step="1" value="0" required>
+                <label for="barking-clock-first">First timeGetTime sample (milliseconds)</label>
+                <input id="barking-clock-first" type="number" min="0" max="4294967295" step="1" value="3077" required>
+                <label for="barking-clock-second">Second timeGetTime sample (only after delay passes)</label>
+                <input id="barking-clock-second" type="number" min="0" max="4294967295" step="1" value="3094" required>
+                <label class="transition-toggle" for="barking-remove-request"><input id="barking-remove-request" type="checkbox"> Download removal requested (pet +0x3389)</label>
+                <label class="transition-toggle" for="barking-blocked-flag"><input id="barking-blocked-flag" type="checkbox"> Pet flag +0x3e0c is nonzero</label>
+                <label class="transition-toggle" for="barking-controller-flag"><input id="barking-controller-flag" type="checkbox" checked> Controller flag +0x20 is nonzero</label>
+              </fieldset>
+              <button type="submit">Inspect distant-barking response</button>
+            </fieldset>
+          </form>
+          <p id="barking-result" class="small-note" role="status">No distant-barking probe run.</p>
+          <p class="small-note">Filter and execution are separate native calls; the execution probe is shown only for a nonzero filter.
+            The checkbox does not load scripts or bypass a real loader. The optional gate uses a synthetic ordered pet list and eight stamps;
+            its previous owner is null with slot -1. Returned stamps are displayed, not written back to inputs.
+            Research of the supplied installation did not find the requested _dog_backyard.scp, so simulated success is not evidence of available playback.
+            Plan 53 parameter 100000 belongs to downloaded-script dispatch, not a 100000ms delay or a base-species action.
+            No playback, detachment, goal scheduling or pet-field writes are performed.</p>
+        </details>
       </aside>
       <section class="card script-content">
         <h2 id="action-title">Loading command metadata...</h2>

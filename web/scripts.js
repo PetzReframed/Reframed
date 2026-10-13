@@ -2,7 +2,8 @@ import { drawModel, prepareTraceModel } from "./renderer.js";
 import { traceAction } from "./script-trace.js";
 import { createTransitionModel } from "./transitions.js";
 import { SoundPreview, resumeSoundContext, resolveSound } from "./audio.js";
-import { idleGoalFilter, initialIdlePlan, idleActionForSpecies, BEHAVIOR_TRAIT_NAMES, stepBehaviorValue, readBehaviorTrait, mapTraitToRange } from "./goal-selection.js";
+import { idleGoalFilter, initialIdlePlan, idleActionForSpecies, BEHAVIOR_TRAIT_NAMES, stepBehaviorValue, readBehaviorTrait, mapTraitToRange,
+  distantDogBarkingFilter, distantDogBarkingPlan, patchBackYardScripts } from "./goal-selection.js";
 
 const $ = (id) => document.getElementById(id);
 const controls = ["breed", "source", "action-filter", "action", "script", "preview", "run-trace", "seed", "transitions", "initial-state", "preview-audio", "idle-inputs", "idle-load-action"];
@@ -262,6 +263,69 @@ $("trait-value-form").addEventListener("submit", event => {
     }
   } catch (cause) {
     $("trait-result").textContent = "Trait-value probe failed. See the error above.";
+    error(cause.message);
+  }
+});
+function syncBarkingGate() {
+  const gated = $("barking-native-gate").checked;
+  $("barking-gate-inputs").disabled = !gated;
+  $("barking-patched-label").textContent = gated ? "Simulate a successful downloaded-script load after the gate"
+    : "Simulate a successful external script-patch result";
+}
+syncBarkingGate();
+$("barking-form").addEventListener("input", () => {
+  syncBarkingGate();
+  $("barking-result").textContent = "No distant-barking probe run.";
+});
+$("barking-form").addEventListener("submit", event => {
+  event.preventDefault();
+  $("error").hidden = true;
+  try {
+    const fields = ["age", "confidence", "width", "random", "status", "pet-field"].map(name => $(`barking-${name}`));
+    const gateFields = ["match-index", "last-patch", "clock-first", "clock-second"].map(name => $(`barking-${name}`));
+    const gated = $("barking-native-gate").checked;
+    if ([...fields, ...(gated ? gateFields : [])].some(input => input.value === "" || !input.checkValidity())) {
+      throw new Error("Distant-barking inputs must be integers within the displayed bounds.");
+    }
+    const [age, base, field08, sample, status, petField] = fields.map(input => input.valueAsNumber);
+    let randomCalls = 0;
+    const filter = distantDogBarkingFilter({ age, petField4900: -1, searchContext: 0, adjective1: 1,
+      shellFlag2b: false, shellField30: 1, okayToDoStuff: true, eventName: 13, stimulusName: $("barking-stimulus").value },
+    { base, field08, modifier: 0, period: 60, stamp: 0, flag12: 0 },
+    () => { throw new Error("A modifier-free confidence probe must not sample the clock."); },
+    () => { randomCalls++; return sample; });
+    const prefix = `Filter ${filter.filterValue}; priority ${filter.priority ?? "unchanged"}; ` +
+      `targets ${filter.clearTargets ? "would become EmptySprite" : "unchanged"}. Random samples: ${randomCalls}. `;
+    if (!filter.eligible) {
+      $("barking-result").textContent = `${prefix}Ineligible: ${filter.reason}. Execution not probed.`;
+      return;
+    }
+    let gate = null, clockCalls = 0, loadCalls = 0;
+    const [matchIndex, lastStamp, firstMilliseconds, secondMilliseconds] = gateFields.map(input => input.valueAsNumber);
+    const dispatch = distantDogBarkingPlan(status, petField, 1, request => {
+      if (!gated) return $("barking-patched").checked;
+      const matchedPetIds = Array.from({ length: matchIndex + 1 },
+        (_, index) => index === matchIndex ? "probe-pet" : `other-${index}`);
+      const samples = [firstMilliseconds, secondMilliseconds];
+      gate = patchBackYardScripts({ stamps: Array(8).fill(lastStamp), patchedPetId: null, patchedSlot: -1 },
+        { petId: "probe-pet", matchedPetIds, downloadedActionCount: petField,
+          removeDownloadRequested: $("barking-remove-request").checked,
+          petFlag3e0c: $("barking-blocked-flag").checked, controllerFlag20: $("barking-controller-flag").checked },
+        request, () => samples[clockCalls++], () => { loadCalls++; return $("barking-patched").checked; });
+      return gate.loaded;
+    });
+    const gateSummary = gated ? gate
+      ? `Patch gate: ${gate.reason ?? "loaded"}; slot ${gate.slot}; clock samples ${clockCalls}; ` +
+        `stamp ${lastStamp} -> ${gate.state.stamps[gate.slot]}; loader calls ${loadCalls}. `
+      : "Patch gate not reached. " : "";
+    const patch = dispatch.patchRequest ? `External patch request: ${dispatch.patchRequest.script}, flag false. ` : "No patch request. ";
+    const plan = dispatch.plan
+      ? `Plan ${dispatch.plan.planIndex} (Metascript), parameters [${dispatch.plan.parameters.join(", ")}]. ` +
+        "Would copy pet field +0x3ce0, call DetachSprites(-1, 666), and set token +0x138 to 1. "
+      : "No plan dispatched. ";
+    $("barking-result").textContent = `${prefix}${gateSummary}${patch}Token status ${dispatch.status}. ${plan}Research projection only; no game state changed.`;
+  } catch (cause) {
+    $("barking-result").textContent = "Distant-barking probe failed. See the error above.";
     error(cause.message);
   }
 });

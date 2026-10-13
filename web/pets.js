@@ -1,6 +1,7 @@
 import { readPetHeader, readPetState, readPetAppearance, readPetBehavior, readPetAssociations } from "./pet-save.js";
-import { lookupGoalAssociation, projectGoalAttitude } from "./goal-selection.js";
-import { NATIVE_GOAL_LABELS } from "./native-goals.js";
+import { lookupGoalAssociation, projectGoalAttitude, createDefaultGoalRegistry, resolveGoalAssociationToken,
+  registerGoalIdentity } from "./goal-selection.js";
+import { NATIVE_GOAL_LABELS, NATIVE_BACK_YARD_GOAL } from "./native-goals.js";
 import { clearPetPreview, setPreviewPet } from "./pet-preview.js";
 
 const input = document.getElementById("pet-file");
@@ -28,11 +29,24 @@ const associationTarget = document.getElementById("association-target");
 const associationCode = document.getElementById("association-goal-code");
 const associationResult = document.getElementById("association-result");
 const attitudeMode = document.getElementById("association-attitude-mode");
+const registryMode = document.getElementById("association-registry-mode");
+const registryIndex = document.getElementById("association-registry-index");
+const backYardMode = document.getElementById("association-backyard-mode");
+let registryGoalCodes = [];
 let associationSnapshot = null;
 let generation = 0;
 
 document.getElementById("association-goal-codes").replaceChildren(
   ...Object.entries(NATIVE_GOAL_LABELS).map(([code, name]) => new Option(name, code)));
+function updateRegistrySnapshot(selectedIndex) {
+  const defaults = createDefaultGoalRegistry();
+  const registry = backYardMode.checked ? registerGoalIdentity(defaults, NATIVE_BACK_YARD_GOAL).registry : defaults;
+  registryGoalCodes = registry.map(entry => entry.classId);
+  registryIndex.replaceChildren(new Option("-1: No specific goal (20000)", "-1"),
+    ...registryGoalCodes.map((code, index) => new Option(`${index}: ${NATIVE_GOAL_LABELS[code]} (${code})`, String(index))));
+  registryIndex.value = selectedIndex;
+}
+updateRegistrySnapshot("-1");
 
 function reset() {
   generation++;
@@ -167,7 +181,11 @@ stateMode.addEventListener("change", loadInspection);
 appearanceMode.addEventListener("change", loadInspection);
 behaviorMode.addEventListener("change", loadInspection);
 associationMode.addEventListener("change", loadInspection);
-document.getElementById("association-form").addEventListener("input", () => {
+document.getElementById("association-form").addEventListener("input", event => {
+  if (event.target === backYardMode) updateRegistrySnapshot(registryIndex.value);
+  associationCode.disabled = registryMode.checked;
+  registryIndex.disabled = !registryMode.checked;
+  backYardMode.disabled = !registryMode.checked;
   associationResult.textContent = "No association lookup run.";
 });
 document.getElementById("association-form").addEventListener("submit", event => {
@@ -176,16 +194,23 @@ document.getElementById("association-form").addEventListener("submit", event => 
   try {
     if (!associationSnapshot) throw new Error("Inspect a saved association matrix before running a lookup.");
     const index = Number(associationTarget.value);
-    if (!associationCode.value || !associationCode.checkValidity() || associationTarget.value === "" ||
+    if ((!registryMode.checked && (!associationCode.value || !associationCode.checkValidity())) || associationTarget.value === "" ||
         !Number.isInteger(index) || index < -1 || index >= associationSnapshot.spriteKeys.length) {
       throw new Error("Choose a saved target and a signed 16-bit goal key code.");
     }
+    let goalCode = associationCode.valueAsNumber;
+    if (registryMode.checked) {
+      if (registryIndex.value === "") throw new Error("Choose an index in the selected native registry snapshot.");
+      goalCode = resolveGoalAssociationToken(registryGoalCodes, { goalIndex: Number(registryIndex.value), target: null }).goalCode;
+    }
     const target = index === -1 ? null : associationSnapshot.spriteKeys[index];
     const attitude = attitudeMode.checked
-      ? projectGoalAttitude(associationSnapshot, associationCode.valueAsNumber, target) : null;
+      ? projectGoalAttitude(associationSnapshot, goalCode, target) : null;
     const result = attitude ? attitude.association
-      : lookupGoalAssociation(associationSnapshot, associationCode.valueAsNumber, target);
-    associationResult.textContent = `Goal ${associationCode.valueAsNumber}: ${NATIVE_GOAL_LABELS[associationCode.valueAsNumber] ?? "Unmapped native key"}. ` +
+      : lookupGoalAssociation(associationSnapshot, goalCode, target);
+    associationResult.textContent = (registryMode.checked
+      ? `${backYardMode.checked ? "Default + Back Yard" : "Default"} registry index ${registryIndex.value}. ` : "") +
+      `Goal ${goalCode}: ${NATIVE_GOAL_LABELS[goalCode] ?? "Unmapped native key"}. ` +
       `Stored association ${result.value}; returned timestamp ${result.timestamp}; ` +
       `matched indices [${result.indices.join(", ")}]. ${index === -1 ? "Untargeted signed average." : "First shared targeted entry; timestamp remains zero."} ` +
       (attitude

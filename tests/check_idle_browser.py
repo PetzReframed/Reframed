@@ -1,4 +1,4 @@
-"""Opt-in native idle/trait probe regressions against local assets in isolated Edge."""
+"""Opt-in native goal/trait probe regressions against local assets in isolated Edge."""
 
 from fractions import Fraction
 from urllib.parse import parse_qs, urlsplit
@@ -21,6 +21,24 @@ def range_reference(value: int, first: int, last: int) -> int:
         ratio = round53(1 - ratio)
     offset = signed(int(round53(ratio * signed(upper - lower))))
     return signed(offset + lower)
+
+
+def match_reference(base: int, field08: int, flag12: int) -> int | None:
+    def signed(word: int) -> int:
+        return (word + 2**31) % 2**32 - 2**31
+
+    if base == -1:
+        return 50
+    if flag12:
+        return 100 if base & 100 else 0
+    numerator = signed(abs(signed(base - 100)) * 100)
+    divisor = signed(field08 + 76)
+    if divisor == 0 or (numerator == -2**31 and divisor == -1):
+        return None
+    quotient = abs(numerator) // abs(divisor)
+    if (numerator < 0) != (divisor < 0):
+        quotient = -quotient
+    return max(0, signed(100 - quotient))
 
 
 with sync_playwright() as p:
@@ -182,6 +200,115 @@ with sync_playwright() as p:
         expected = range_reference(*args)
         assert actual == expected, (args, actual, expected)
 
+    match_cases = [[base, width, flag] for base in list(range(-100, 201)) +
+                   [-2147483648, -2147483647, 536870912, 2147483646, 2147483647]
+                   for width in [-2147483648, -77, -76, -75, -2, 0, 24, 75, 2147483647]
+                   for flag in [0, 1, 255]]
+    matches = page.evaluate("""async cases => {
+        const { matchBehaviorTrait } = await import('/goal-selection.js');
+        return cases.map(([base,field08,flag12]) => {
+            try { return matchBehaviorTrait({base,field08,flag12},100,75); }
+            catch (error) {
+                if (!error.message.includes('signed integer division')) throw error;
+                return null;
+            }
+        });
+    }""", match_cases)
+    assert len(matches) == len(match_cases) == 8262
+    for args, actual in zip(match_cases, matches):
+        assert actual == match_reference(*args), (args, actual, match_reference(*args))
+
+    page.get_by_text("Native distant-barking goal probe", exact=True).click()
+    page.locator("#barking-form button").click()
+    expect(page.locator("#barking-result")).to_contain_text("Filter 74; priority 98; targets would become EmptySprite. Random samples: 1.")
+    expect(page.locator("#barking-result")).to_contain_text("Token status 5. No plan dispatched.")
+    page.locator("#barking-patched").check()
+    expect(page.locator("#barking-result")).to_have_text("No distant-barking probe run.")
+    page.locator("#barking-form button").click()
+    expect(page.locator("#barking-result")).to_contain_text("Token status 0. Plan 53 (Metascript), parameters [100000, 0, 0].")
+    expect(page.locator("#barking-result")).to_contain_text("DetachSprites(-1, 666)")
+    for field, value, expected in [
+        ("age", "6", "Ineligible: infant"),
+        ("confidence", "75", "Ineligible: confidence"),
+        ("random", "320", "Ineligible: random"),
+        ("stimulus", "distantdog", "Ineligible: stimulus-name"),
+        ("status", "3", "No patch request. Token status 5. No plan dispatched."),
+        ("pet-field", "1", "No patch request. Token status 5. No plan dispatched."),
+    ]:
+        control = page.locator(f"#barking-{field}")
+        previous = control.input_value()
+        control.fill(value)
+        page.locator("#barking-form button").click()
+        expect(page.locator("#barking-result")).to_contain_text(expected)
+        control.fill(previous)
+    for field, invalid in [("confidence", ""), ("random", "32768"), ("age", "1.5"), ("width", "-76")]:
+        control = page.locator(f"#barking-{field}")
+        previous = control.input_value()
+        control.fill(invalid)
+        page.locator("#barking-form button").click()
+        expect(page.locator("#barking-result")).to_contain_text("Distant-barking probe failed.")
+        expect(page.locator("#error")).to_be_visible()
+        control.fill(previous)
+    page.locator("#barking-form button").click()
+    expect(page.locator("#error")).to_be_hidden()
+    expect(page.locator("#barking-result")).to_contain_text("Plan 53")
+    expect(page.locator("#barking-gate-inputs input")).to_have_count(7)
+    for control in page.locator("#barking-gate-inputs input").all():
+        expect(control).to_be_disabled()
+    page.locator("#barking-native-gate").check()
+    for control in page.locator("#barking-gate-inputs input").all():
+        expect(control).to_be_enabled()
+    expect(page.locator("#barking-patched-label")).to_contain_text("downloaded-script load after the gate")
+    page.locator("#barking-form button").click()
+    expect(page.locator("#barking-result")).to_contain_text("Patch gate: loaded; slot 0; clock samples 2; stamp 0 -> 182; loader calls 1.")
+    expect(page.locator("#barking-result")).to_contain_text("Plan 53")
+    page.locator("#barking-clock-first").fill("3060")
+    page.locator("#barking-form button").click()
+    expect(page.locator("#barking-result")).to_contain_text("Patch gate: patch-delay; slot 0; clock samples 1; stamp 0 -> 0; loader calls 0.")
+    expect(page.locator("#barking-result")).to_contain_text("Token status 5. No plan dispatched.")
+    page.locator("#barking-clock-first").fill("3077")
+    page.locator("#barking-patched").uncheck()
+    page.locator("#barking-form button").click()
+    expect(page.locator("#barking-result")).to_contain_text("Patch gate: load-failed; slot 0; clock samples 2; stamp 0 -> 182; loader calls 1.")
+    expect(page.locator("#barking-last-patch")).to_have_value("0")
+    page.locator("#barking-last-patch").fill("182")
+    page.locator("#barking-clock-first").fill("6154")
+    page.locator("#barking-form button").click()
+    expect(page.locator("#barking-result")).to_contain_text("stamp 182 -> 182; loader calls 0.")
+    page.locator("#barking-clock-first").fill("6171")
+    page.locator("#barking-clock-second").fill("6188")
+    page.locator("#barking-patched").check()
+    for position, slot in [("7", 7), ("8", 0), ("-1", 0)]:
+        page.locator("#barking-match-index").fill(position)
+        page.locator("#barking-form button").click()
+        expect(page.locator("#barking-result")).to_contain_text(
+            f"Patch gate: loaded; slot {slot}; clock samples 2; stamp 182 -> 364; loader calls 1.")
+    for field, checked, reason in [("remove-request", True, "remove-download-requested"),
+                                   ("blocked-flag", True, "pet-flag-3e0c"),
+                                   ("controller-flag", False, "controller-flag-20")]:
+        page.locator(f"#barking-{field}").set_checked(checked)
+        page.locator("#barking-form button").click()
+        expect(page.locator("#barking-result")).to_contain_text(
+            f"Patch gate: {reason}; slot 0; clock samples 0; stamp 182 -> 182; loader calls 0.")
+        page.locator(f"#barking-{field}").set_checked(not checked)
+    page.locator("#barking-clock-first").fill("-1")
+    page.locator("#barking-form button").click()
+    expect(page.locator("#barking-result")).to_contain_text("Distant-barking probe failed.")
+    expect(page.locator("#error")).to_be_visible()
+    page.locator("#barking-native-gate").uncheck()
+    for control in page.locator("#barking-gate-inputs input").all():
+        expect(control).to_be_disabled()
+    expect(page.locator("#barking-patched-label")).to_contain_text("external script-patch result")
+    page.locator("#barking-form button").click()
+    expect(page.locator("#error")).to_be_hidden()
+    expect(page.locator("#barking-result")).to_contain_text("Plan 53")
+    page.locator("#barking-native-gate").check()
+    page.locator("#barking-clock-first").fill("6171")
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Barking controls overflow mobile width"
+    expect(page.locator("#barking-form button")).to_be_visible()
+    page.set_viewport_size({"width": 1280, "height": 1000})
+
     expect(page.locator("#stop")).to_be_disabled()
     expect(page.locator("#frame-status")).to_have_text("No preview loaded.")
     page.get_by_text("Native idle-goal probe", exact=True).click()
@@ -281,4 +408,4 @@ with sync_playwright() as p:
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "Idle controls overflow mobile width"
     assert errors == [], errors
     browser.close()
-    print("PASS: all 22 trait labels in update/read/range modes, 3355 exact-rational range checks, ordered clock gates, explicit missing descriptor, input errors/recovery; idle mappings, CatMoment, storage, mobile and native sniff playback")
+    print("PASS: 22 trait labels, 3355 range checks, 8262 copied-trait matches, distant-barking filter/dispatch and Back Yard patch timing/failure state, input recovery; idle mappings, CatMoment, storage, mobile and native sniff playback")

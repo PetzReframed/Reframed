@@ -501,7 +501,7 @@ write storage, upload saves or change gameplay/appearance.
 
 ### Verification
 
-- Installed script harness: **179/179** groups passed, including five
+- Installed script harness: **186/186** groups passed, including five
   association groups covering ordering, duplicates, wrapping, signed timestamps,
   targeted lookup, native absence, empty-key faults and input/budget validation.
 - Save harness: **46/46** groups passed, including four new groups covering all
@@ -626,10 +626,13 @@ all 3,355 independent range comparisons.
 
 The inspector now labels saved goal keys and offers code/name suggestions
 from [`NATIVE_GOAL_LABELS`](../web/native-goals.js). The catalog contains
-**104 verified executable goal classes**, plus the reserved code 20000
+**108 verified executable goal classes**, the additional Back Yard library
+class documented below, and the reserved code 20000
 (`No specific goal`). It is an immutable lookup table, **not a goal registry**.
-Unmapped valid codes still work numerically; gaps such as 20044, 20050, 20077
-and 20078 are not filled by inference.
+Unmapped valid codes still work numerically. The four former catalog gaps
+(20044, 20050, 20077 and 20078) are now identified through constructor calls
+and RTTI in the [default registration trace below](#native-default-registry-snapshot),
+not inferred from neighboring codes.
 
 ### Class codes versus registry indices
 
@@ -644,9 +647,9 @@ That base constructor stores:
 | `+0x28` | Signed 16-bit class code |
 
 For example, exported `GoalActNeglected::GoalActNeglected()` at `0x536450`
-pushes code 20001 at `0x536460` and calls the base at `0x536465`. All 104
+pushes code 20001 at `0x536460` and calls the base at `0x536465`. All 108
 cataloged constructors pass library identifier **`0x44454620`**. Labels come
-from exported class names, not guessed action names or localized display text.
+from exported class names or native RTTI, not guessed action names or localized display text.
 
 `SBehaviorRegistry::RegisterGoal`, `0x50be90`, checks **library identifier
 and class code** for duplicates, appends a clone when absent, then stores
@@ -747,29 +750,583 @@ GUIDs, bad codes/indices and oversized registries fail explicitly.
 
 The helper is a research API for future callers, not a live registry loader or
 a serialized GoalToken decoder. The existing inspector intentionally continues
-to use saved identifiers directly. Actual runtime registration order, browser
-world-object classification/identity and scheduling still need reconstruction;
+to use saved target identifiers directly. The default startup goal order is now
+available as a separate opt-in snapshot below. Later registration changes,
+browser world-object classification/identity and scheduling still need reconstruction;
 constructing a fake registry from the catalog or saved-key order would be wrong.
 
 ### Verification
 
-- All **104** shipped class labels were independently compared with the
-  executable's export names, constructor arguments and library identifier.
-- **179/179** script groups pass, including six new groups for catalog gaps,
+- The first **104** class labels were independently compared with the
+  executable's export names, constructor arguments and library identifier;
+  the remaining four are verified by the startup/RTTI trace below.
+- **186/186** script groups pass, including six groups for catalog identities,
   non-arithmetic registry order, the -1 sentinel, EmptySprite, pet/non-pet
   identity, unused-field bypass, immutability and explicit validation failures.
 - **46/46** save and **9/9** original-copy groups still pass.
-- Edge verifies 105 code/name suggestions, labels for all saved keys in both
+- Edge verifies 110 code/name suggestions, labels for all saved keys in both
   pets, usable unmapped codes, raw-data preservation and the visible 390px
   layout. Existing 310 association, 310 attitude, cancellation/privacy and
   3,355 range comparisons pass.
 - The static-route/header unittest passes with the new module route; the
   restarted local server serves the module successfully.
 
+## Native default registry snapshot
+
+The association form now offers **Resolve the goal index using a native
+registry snapshot**, off by default. Its default scenario resolves indices against the verified
+startup identity snapshot, then uses the existing saved target and association/
+attitude operations. Direct code entry is disabled and ignored in this mode;
+turning the option off restores it without changing the entered value.
+This does not claim the snapshot is the live registry after library loading.
+
+### Initialization and exact order
+
+`SBehaviorRegistry::Initialize`, `0x50bc70..0x50bdec`, explicitly clears the
+goal count at `0x50bceb`, then calls `RegisterDefaultGoals` at `0x50bdda`.
+Plan and state registration follow at `0x50bddf` and `0x50bde4`; the snapshot
+here represents the completed **default-goal pass**, not the whole startup.
+
+`RegisterDefaultGoals`, `0x50c390..0x50dfd9`, visits **107 constructors**:
+29 registrations use an inline search/clone/append path, and 78 call
+`SBehaviorRegistry::RegisterGoal`. The inline equality helper at
+`0x50e020..0x50e044` compares library ID and class ID, just like RegisterGoal.
+No normal branch skips a constructor, and the only normal return is at
+`0x50dfd9`. Starting from the cleared registry, all 107 identities are distinct
+and are appended in that call order.
+
+All entries have library ID `0x44454620`. The observed class-code sequence is
+20001 through 20108 **excluding 20022**. The implementation stores the explicit
+decoded sequence in [`NATIVE_DEFAULT_GOAL_CODES`](../web/native-goals.js),
+rather than sorting the label catalog or calculating indices from class codes.
+
+| Default index | Class code | Class |
+|---:|---:|---|
+| 0 | 20001 | GoalActNeglected |
+| 20 | 20021 | GoalDealWithEnemy |
+| 21 | 20023 | GoalDefendToy |
+| 42 | 20044 | GoalHostPassThrough |
+| 43 | 20045 | GoalIdle |
+| 48 | 20050 | GoalJumpThroughHoop |
+| 72 | 20074 | GoalPropUsed |
+| 75 | 20077 | GoalReactToSound |
+| 76 | 20078 | GoalReactToYesNo |
+| 83 | 20085 | GoalSharpenClawsOnSprite |
+| 106 | 20108 | GoalWrestlePet |
+
+The exported **GoalDefendMe (20022) is not registered by this pass**.
+The no-specific-goal key 20000 is not an entry either; token index -1 resolves
+to it separately. Initial allocation capacity 100 is not a registration limit:
+the native append path grows the vector beyond it.
+
+### Four non-exported constructors
+
+Counting exported constructor names alone missed four default registrations.
+Their direct call targets invoke the same base Goal constructor with explicit
+class and library IDs. Their vtable RTTI supplies the class names:
+
+| Code | Constructor | Vtable | RTTI type descriptor | Class |
+|---:|---|---|---|---|
+| 20044 | `0x540790` | `0x5be524` | `0x64da00` | GoalHostPassThrough |
+| 20050 | `0x541b40` | `0x5be59c` | `0x64dac8` | GoalJumpThroughHoop |
+| 20077 | `0x547c20` | `0x5be7b8` | `0x64de38` | GoalReactToSound |
+| 20078 | `0x547de0` | `0x5be7cc` | `0x64de58` | GoalReactToYesNo |
+
+The vtable's preceding word points to a complete-object locator; its
+type-descriptor pointer is at `+0x0c`. The descriptor's name at `+8` has the
+form `.?AVGoalHostPassThrough@@`. These identities also agree with the
+constructor's native name strings (`hostPassThrough`, `jumpThroughHoop`,
+`reactToSound`, `reactToYesNo`).
+
+### Registry identity operations
+
+[`createDefaultGoalRegistry`](../web/goal-selection.js) returns a fresh array
+of `{libraryId, classId}` records in the verified order.
+[`registerGoalIdentity`](../web/goal-selection.js) accepts an explicit registry
+and identity, returning `{registry, index, added}`:
+
+- Match both the unsigned 32-bit library ID and signed 16-bit class ID.
+- Return the first existing match without replacement or reordering.
+- Otherwise append a copied identity and return the old array length.
+- Preserve same-code entries from different libraries as different identities.
+- Do not mutate or share returned identity objects with the input.
+- Reject malformed projections and enforce a 65,536-entry browser budget.
+  A full registry still accepts an existing identity; only a new append fails.
+
+The native new-entry index assignment is at `0x50bf1b..0x50bf23`; duplicate
+registration returns the existing index via `0x50bf58`. The Goal copy
+constructor preserves library/class fields at `0x51af2f..0x51af39`.
+Library-list ownership is separate: `SetLibraryList` at `0x50dfe0` changes
+the object at `+4`, not the identity at `+0x24/+0x28`.
+
+These APIs project **identity and index behavior only**. They do not instantiate
+native Goal objects, clone library lists, execute filters/plans, remove libraries,
+or restore registration state from a save. A later registration of GoalDefendMe
+would append it rather than inserting it into catalog order. Association lookup
+still drops the library namespace when extracting the class-code key.
+
+### Verification
+
+An independent native disassembly/RTTI comparison checked **every one of the
+107 returned identities and their order**, plus their class labels. It also
+checked that normal branches do not skip constructor calls and that no early
+return bypasses registrations.
+
+Five new script groups cover startup membership/index fixtures, replaying
+registrations, duplicate and cross-library behavior, appending the omitted
+class, first-match order, independent copies, malformed identities and the
+exact budget boundary. **186/186** script groups, **46/46** save groups and
+**9/9** original-copy groups pass.
+
+The real-pet Edge regression checks the 108 index choices (107 entries plus -1),
+both association branches through selected indices, ignored invalid direct
+input, restoration of raw mode, invalid-index error clearing and visible
+390px controls. Existing 310 association, 310 attitude, 3,355 range, cancellation,
+source-integrity, storage/privacy and idle checks still pass.
+
+## Library registration: Back Yard
+
+The next verified registry event comes from the original
+`Resource\Area\Back Yard.env`, not the executable's default pass. The inspector
+can apply this **single registration event immediately after defaults**.
+It does not execute the rest of the area initializer or infer the game's full
+asset load order.
+
+### Ordinal imports matter
+
+A read-only import-table scan covered **399** supplied `.cat`, `.dog`, `.clo`,
+`.toy`, `.env` and `.dll` files under the installed `Resource` directory.
+392 import `Petz 5.exe`. These use ordinal imports; a name-only search for
+`RegisterGoal` missed their calls. Resolve the ordinal against the matching
+executable's export ordinal base/table, not another Petz version's ordinals.
+
+For this executable, ordinal **`0x16aa`** is
+`SBehaviorRegistry::RegisterGoal` at `0x50be90`. Thirteen assets import it:
+
+| Resource-relative file | RegisterGoal IAT RVA |
+|---|---|
+| `Area\Back Yard.env` | `0x652c` |
+| `Area\Family Room.env` | `0x6540` |
+| `Area\Snow Scene.env` | `0x7518` |
+| `Catz\Bunny.cat` | `0x4a30` |
+| `Dogz\Pig.dog` | `0x8080` |
+| `Toyz\Catz Plush.toy` | `0x5380` |
+| `Toyz\Dogz Plush.toy` | `0x4380` |
+| `Toyz\Enchanted Box.toy` | `0x63b0` |
+| `Toyz\Haunted Box.toy` | `0x6410` |
+| `Toyz\Music Box.toy` | `0x6374` |
+| `Toyz\Parrot Plush.toy` | `0x4380` |
+| `Toyz\Sled.toy` | `0x5390` |
+| `Toyz\Snowballz.toy` | `0x4364` |
+
+Seven assets import RegisterState and ten import RegisterPlan. None of these
+399 import ReplaceGoal or GetGoalByClassID, including by ordinal. Import
+inspection is not a proof that no indirect/dynamic caller can exist.
+Only Back Yard's concrete goal-registration callback is reconstructed here;
+the other twelve importing assets remain research targets.
+
+### Native event evidence
+
+Back Yard image base: **`0x10000000`**. Source SHA-256:
+`0b1f5bb6861adaca9ed4e721a206ffd60b17682861d34bfc69c842b4bafbe459`.
+
+- The primary vtable at `0x10006a20` has RTTI type `Area_BackYard` and
+  complete-object-locator offset zero. Its slot `+0x30`,
+  at `0x10006a50`, points to `0x100029e0`.
+- The corresponding primary DownloadArea vtable is `0x5b5a7c`; slot `+0x30` is
+  `DownloadArea::RealInitArea`, `0x4b0060`. The Back Yard override calls that
+  base method through IAT `0x10006544` at `0x100029fe`.
+- Near the end of the override, `0x10002ea7` pushes library ID `0x44454620`
+  and `0x10002eaf` pushes class ID **20113** (`0x4e91`).
+- The base Goal constructor call at `0x10002eb8` uses IAT `0x10006040`,
+  ordinal `0x00a0`, resolving to the verified constructor at `0x51ae60`.
+- The local goal's vtable is `0x1000665c`; RTTI identifies it as
+  **`GoalDistantDogBarking`**.
+- At `0x10002eda`, IAT `0x1000652c` calls RegisterGoal with the local goal and
+  the area's library list, obtained from `+0xaec`. The local goal is destroyed
+  afterwards; the registry retains its clone on a new registration.
+
+This is an area-initialization callback, not evidence that barking happens
+whenever the area loads. The [event-response projection below](#distant-dog-event-response)
+now covers its filter and goal dispatch, but not live scheduling or sound playback.
+The earlier vtable attribution started at the adjacent secondary table
+`0x10006a14` (subobject offset `0xae8`). Its apparent `+0x3c` crossed into the
+primary table; the callback address was correct, but the slot attribution was not.
+
+### Reconstructed scenario and lifetime limits
+
+[`NATIVE_BACK_YARD_GOAL`](../web/native-goals.js) preserves the verified
+`{libraryId:0x44454620, classId:20113}` identity. Notice that its library ID is
+the **same as the executable defaults**; it is not a hash or namespace derived
+from the `.env` filename.
+
+The inspector reuses `registerGoalIdentity` rather than a separate append rule:
+
+- Defaults followed immediately by this event append the goal at **index 107**.
+- Repeating the event returns index 107 without appending or replacing.
+- A different earlier registration can shift its resulting index. The
+  snapshot does not assume that native RealInitArea has no earlier side effects
+  or that another asset was not initialized first.
+- A same-code entry with a different library ID does not count as a duplicate.
+
+In the native RegisterGoal duplicate path, the incoming library list is not
+installed in the existing goal. New registrations clone/attach it. The browser
+identity projection does not simulate library-list ownership or DLL lifetimes.
+
+Changing the checkbox changes a **research scenario**, not native scene
+unloading. A still-valid selected index is preserved; if index 107 disappears
+when returning to defaults, selection becomes empty and submission reports an
+explicit error rather than substituting index -1 or a default attitude.
+
+The separately traced `ReplaceGoal`, `0x50c2a0..0x50c2e2`, replaces a slot with
+a clone and returns the old object without shifting the vector. It does not
+rewrite the clone's internal `+0x20` index, and invalid indices still perform
+an out-of-bounds write. It is **not implemented** as a safe guessed replacement
+or unload operation. `GetGoalByClassID`, `0x50c1f0`, returns the first non-null
+class-code match regardless of library ID. `Finalize`, `0x50bdf0`, destroys
+registered objects and clears the goal count; it is not a per-scene unregister.
+
+### Verification
+
+Two additional script groups test this real registration identity, repeated
+events, earlier registrations, cross-library keys, resolved class codes and
+association/attitude composition. **186/186** script, **46/46** save and
+**9/9** original-copy groups pass.
+
+Edge checks both pet files with the new 109-choice snapshot (108 identities
+plus -1), class labels/results, valid-selection preservation, unavailable-index
+errors, recovery, disabled controls and visible 390px layout. Existing 310
+association, 310 attitude and 3,355 range comparisons, source-file preservation,
+cancellation, storage/privacy and idle regressions still pass.
+
+## Distant dog event response
+
+The same Back Yard source hash recorded above contains the four-entry
+`GoalDistantDogBarking` vtable at `0x1000665c`: destructor, Execute
+(`0x10001520`), Clone (`0x10001140`), and Filter (`0x100011f0`).
+This goal responds to an event; registration alone does not trigger it.
+
+### Filter and confidence
+
+For the goal as registered by `RealInitArea`, the flags at `+0x19/+0x1a/+0x1b`
+remain zero. The explicit write at `0x10002ec3` changes `+0x18`, not the
+infant/newborn flags. Filter rejects, in order:
+
+1. Pet signed-short field `+0x4900` is not -1.
+2. `GetIsNewborn` or `GetIsInfant` is true. In the supported 0..100 age domain,
+   these exclude ages 0..5 and 6..11 respectively, unlike the idle filter.
+   Pet vtable slots `+0x47c/+0x480` resolve to `0x4cfdf0/0x4cfe00`;
+   the underlying PetzInfo predicates are `0x4db1a0/0x4db1e0`.
+3. Search context is not 0, or `GetAdjValue(1)` is not 1.
+4. Shell flag `+0x2b` is nonzero, or signed shell field `+0x30` is zero.
+5. `AmIOKToDoStuff` (pet slot `+0x7e8`, `0x520320`) is false.
+6. A repeated newborn check is true, or event number is not 13.
+7. The primary stimulus's name at `+0x3696` does not exactly equal
+   `DistantDog`, case-sensitively (`0x100012f4..0x10001330`).
+
+The projection takes stable explicit observations, a non-null shell snapshot,
+and an already decoded stimulus name with no embedded NUL. It does not
+dereference live pointers, implement `AmIOKToDoStuff`, allow custom goal flags,
+or infer undocumented field meanings. With stable age, the repeated newborn
+check cannot change the result.
+
+After those gates, the native function **clears both targets to EmptySprite**
+and writes priority **98** (`0x10001471`) before the later rejection paths:
+
+- Read trait index **3, Confidence**, using `GetTraitValue2(self, 3)`.
+  A value **<=75** returns zero (`0x1000147f`).
+- Separately call `MapTraitToRange(3, 0, 100)`; do not reuse the first read.
+  The existing source/local read and floating-point truncation rules apply.
+- Consume exactly one `rand` sample and calculate `(sample >> 2) % 100`.
+  A draw **>= the mapped value** returns zero (`0x10001496..0x100014a9`).
+- Construct **DataValue(100,75)** and return
+  `Personality::MatchAttitude(comparison, 3)` (`0x100014ab..0x100014cf`).
+
+[`distantDogBarkingFilter`](../web/goal-selection.js) returns filter value,
+eligibility (nonzero filter), reason, priority, whether targets would be cleared,
+the updated **source** confidence snapshot and the random draw. Failed early
+gates leave outputs unchanged; late rejection still reports target clearing and
+priority 98. Clock/random providers are only consumed on reached paths.
+Returned source state never incorporates local-copy decay.
+
+### Copied-trait matching is not a normal trait read
+
+`Personality::MatchAttitude`, `0x530a80..0x530af8`, directly copy-constructs a
+trait and calls `DataValue::Overlap`, `0x4be290..0x4be32f`.
+The copy constructor at `0x4be180..0x4be1ce` copies base/flags and, in numeric
+mode, field `+8`; it **resets modifier to zero and period to 60**, while copying
+the stamp. It neither updates nor modifies the source. Thus this particular
+match consumes no clock sample and ignores temporary modifiers, even if they
+helped pass the preceding confidence threshold.
+
+[`matchBehaviorTrait`](../web/goal-selection.js) covers this copied-trait
+overlap against a fresh integer DataValue comparator:
+
+- Either base is -1: return 50.
+- Copied trait flag `+0x12` nonzero: return 100 if the base bit masks intersect,
+  otherwise 0.
+- Otherwise calculate signed-32 `difference = sourceBase - desiredBase`,
+  wrapped `numerator = abs(difference) * 100`, wrapped
+  `divisor = sourceField08 + desiredField08 + 1`, then signed IDIV.
+  Return `max(0, signed32(100 - quotient))`.
+
+No 100 upper clamp is added. Zero divisors and INT_MIN/-1 division overflow
+throw explicitly rather than emulating a native fault. For Confidence base80,
+field08=0, the barking filter returns **74**, not 80 or the generic getter's
+similarity 50. Field08=24 instead returns 80.
+
+This is not general populated-descriptor Similarity, nor arbitrary
+modifier-bearing `DataValue::Overlap`. It does not change the separately
+verified default-comparison result of `projectGoalAttitude`.
+
+### Goal dispatch and downloaded scripts
+
+`Execute`, `0x10001520..0x100015ec`, reads GoalToken status at `+0x34`.
+Nonzero statuses are untouched except **3 and 4 become 5**. At status zero:
+
+- A positive pet signed field `+0x338c` sets status 5 without patching.
+- Call the current area's primary vtable slot `+0x11c`,
+  `PatchDownloadedScripts(pet, filename, false)`. Adjective1=1 chooses
+  `\ptzfiles\dog\_dog_backyard\_dog_backyard.scp`; other values choose `none`.
+- False patch result sets status 5; no plan or later side effects occur.
+- Success copies the dword at `pet[+0x3d50]->virtual(+0xc) result +4` into pet
+  field `+0x3ce0`, calls `DetachSprites(-1,666)` (pet slot `+0x3a0`, `0x4b6ee0`),
+  writes token byte `+0x138=1`, plan index `+0x44=53`, and parameters
+  `+0x68/+0x6c/+0x70 = [100000,0,0]`. **It does not advance status zero.**
+
+[`distantDogBarkingPlan`](../web/goal-selection.js) accepts an explicit external
+patch callback and projects these requests without executing native code,
+patching scripts, dereferencing controller pointers, or detaching anything.
+Its `copyPetField3ce0` marker describes the copy above; unresolved fields retain
+offset-based names. Callback exceptions and non-boolean results fail explicitly.
+
+Plan53 is Metascript. Its Execute (`0x5604e0`) compares the first parameter
+against **100000** at `0x56054d`; the high-ID path selects PlayDogAction4 or
+PlayCatAction4, rather than PlayUAction4. This is a downloaded action ID,
+**not a millisecond delay** and not an entry in the existing base-species mapping.
+
+### Patch timing and remaining loader boundary
+
+The primary Back Yard vtable is `0x10006a20`, not its neighboring secondary
+table. Slot `+0x11c` resolves to its patch override at `0x100037a0`.
+This function finds a pet slot, checks additional world/controller flags, then
+requires `unsigned32(lastPatchTick + 180) < floor(timeGetTime()/17)` at
+`0x100038bc..0x100038de`. It samples the clock again and updates the selected
+stamp at area `+0xcd4 + slot*4` **before** calling
+`ScriptSprite::LoadDownloadedScripts` (`0x47d2f0`), even if loading fails.
+Equality is not enough. These are patch-attempt gates, not the frequency of
+the distant-dog sound or event.
+
+The [patch-gate projection below](#back-yard-patch-gate-and-unavailable-script)
+now covers slot selection and these timing/state writes from explicit inputs.
+World matching, downloaded action installation, the stimulus producer and
+autonomous playback remain unimplemented. The lab's checkbox supplies a clearly
+labeled synthetic load/patch result, not evidence of available script data.
+
+### Verification and lab scope
+
+The **Native distant-barking goal probe** at `/scripts` exposes a documented
+fixed event snapshot, explicit age/stimulus, modifier-free Confidence and width,
+raw random sample, goal status, pet field and simulated patch result.
+It is independent of the selected breed and never loads scripts or starts audio.
+Both native calls remain separately available; the UI only shows the execution
+projection when the filter is nonzero, without claiming to select a winning goal.
+
+Nine added script groups cover all gates, output-write order, all **32768**
+random samples, sequential source decay, matcher branches and native arithmetic
+faults, status handling and exact dispatch output. **195/195** installed script
+groups pass. The extended Edge check independently compares **8262** copied-trait
+matches using integer arithmetic and retains **3355** range comparisons, idle
+mapping/playback, storage, error clearing and mobile-layout checks.
+Native source hashes, primary-vtable offsets and key constants were independently
+checked against the supplied executable and Back Yard bytes.
+
+## Back Yard patch gate and unavailable script
+
+### Exact patch ordering
+
+[`patchBackYardScripts`](../web/goal-selection.js) reconstructs
+`Area_BackYard::PatchDownloadedScripts`, `0x100037a0..0x1000396c`, for an
+explicit already-matched pet list and observed flags. The native function's
+world-list builder is not reconstructed. Identities supplied to the projection
+are opaque stable strings representing pointer identity, not inferred pet GUIDs.
+
+Its state contains exactly eight unsigned `stamps`, `patchedPetId` and
+`patchedSlot`, corresponding to area fields `+0xcd4..+0xcf0`, `+0xcac` and
+`+0xcb4`. The function returns a copied state, selected slot, reason, clock
+observations, whether loading was attempted and the loader's boolean result.
+It never mutates inputs or runs a native library.
+
+1. Search the provided match list for the **last** pointer-equivalent pet.
+   Absent pets use slot 0. Matches at index 8 or later also use slot 0, rather
+   than rejecting the request or creating more stamps
+   (`0x10003854..0x1000387f`). The 4096-entry input limit is a browser budget,
+   not a native list limit.
+2. Reject positive downloaded-action count (`pet +0x338c`), a pending removal
+   request (`GetHasRemoveDownloadActionReqest`, main pet slot `+0x134`,
+   `0x420d20`, reads byte `+0x3389`), nonzero pet flag `+0x3e0c`, or zero
+   controller flag `+0x20` at the object referenced by pet `+0x3d50`.
+   These paths do not sample the clock or invoke the loader.
+3. Read `timeGetTime`, divide its unsigned milliseconds by 17, and require
+   `unsigned32(stamp + 180) < tick`. Equality rejects. With stamp zero,
+   3060ms and 3076ms reject; **3077ms** is the first passing millisecond.
+4. Read the clock **again** and store that tick in the selected slot
+   (`0x100038e0..0x100038f6`) before the loader call. The second sample can
+   differ or wrap; no monotonicity assumption is added.
+5. Call the supplied loader with the original script name/flag. A normal
+   boolean false reports `load-failed`, **retaining the new stamp and old
+   patched owner/slot**. True also updates owner/slot (`0x10003916/0x1000391e`).
+
+The loader callback is a dependency, not an implementation of native loading.
+Unexpected exceptions or non-boolean returns fail explicitly; the immutable
+projection does not promise native partial-write behavior for unsupported
+exceptional exits. Ordinary false results preserve the native failed-attempt
+stamp and can be passed back into the next call. The gate composes directly
+with `distantDogBarkingPlan`: false sets goal status 5 without issuing a plan,
+while true retains status zero and requests plan 53.
+
+### What the actual script loader does
+
+Read-only tracing of `ScriptSprite::LoadDownloadedScripts`,
+`0x47d2f0..0x47d7f1`, established:
+
+- It first calls `UnloadDownloadedScripts` (`0x47d800`), which clears
+  `+0x3389/+0x338c` and restores/reinitializes action/transition storage.
+  Pet `+0x338c` is therefore a **downloaded-action count**, not a generic busy
+  flag; the goal and patch gate both use it.
+- It loads through `XMemory::XLoadFromFile` (`0x441ce0`) with binary mode and
+  throwing-error behavior. Source bytes use the existing SCP V2.001 framing,
+  with 32-byte action records and a repeated footer.
+- `XLoadFromFile` tries file-first or resource-first according to shell byte
+  `+0x18`, then tries the other source. It does not synthesize a replacement.
+- `XFindNamedResource`, `0x442300..0x442451`, derives resource type from the
+  extension and name from the final backslash-delimited basename without its
+  extension (`GetExtension` at `0x4902d0`, `GetFilenameWOExtension` at
+  `0x490320`). It searches the explicit library list, then shell-managed
+  resource handles. The complete live handle ordering is not reconstructed.
+- Thus the requested
+  `\ptzfiles\dog\_dog_backyard\_dog_backyard.scp` requires the named **SCP**
+  resource **_dog_backyard**, or a readable file at its native file-search path.
+- Existing base-action IDs are overridden; additional actions are assigned
+  slots at **100000 + downloaded-action count** (`0x47d4ed..0x47d4f3`),
+  not blindly exposed using their file IDs. Installed records receive a flag
+  at record `+0x1a`. The count increments only for appended actions
+  (`0x47d63c..0x47d643`).
+- Loading errors clean up through `UnloadDownloadedScripts`.
+  The return at `0x47d7d4..0x47d7ea` is **downloaded count >0**, not merely
+  "the SCP parser accepted the file." A file containing only base overrides
+  does not satisfy that return test.
+
+Action-table installation, transition-table changes, optional downloaded
+frames, native file fallback and library ownership are **not implemented**.
+Exposing parsed raw rows as installed action100000 would be incorrect.
+
+### Missing source data: verified scope and limits
+
+The exact requested script could not be located in the supplied data:
+
+| Scope checked read-only | Evidence |
+|---|---|
+| Imported project Resource bundle | 399 PE libraries, **54 SCP resources**, no `_dog_backyard` SCP and no loose `.scp` files. |
+| Full installed game tree | 424 resource-bearing PE files, **67 SCP resources**, no matching script resource or loose script. `cjpeg.exe` has no resources and was explicitly excluded. |
+| Installer's loose files | 12 resource-bearing PE files, no matching script resource or loose script. |
+| InstallShield header | No loose `.scp` filename strings. The installed Back Yard MD5 bytes `6bb4ac2a8dd1c47264c41376be610fa3` occur once at byte67885; executable MD5 bytes `0a5ae8c8965c5f8dbb1f22b4ee6f252f` occur once at byte67450. |
+| Verified InstallShield payloads | Unshield 1.6.2 integrity-tested and extracted **1720 valid files**, totaling **491951460 bytes**. All files were checked by signature: 420 start with `MZ`; 418 have readable PE resource directories containing **67 SCP resources**, none named `_dog_backyard`. There are no loose `.scp` files. |
+
+The SCP counts have different scopes: the full installation has additional
+resources outside the imported Resource tree. They are not interchangeable.
+The Back Yard SHA-256 remains the one recorded above.
+
+7-Zip could not open this InstallShield format. The later verification used
+[Unshield 1.6.2](https://github.com/twogood/unshield/tree/1.6.2), commit
+`51de441ba6893f11026d4671ccef9e8e2a4634fa`, built locally with its own MD5
+implementation and zlib 1.3.2. Both the archive integrity test and extraction
+returned zero, reported 1720 files and emitted no errors. No installer, original
+executable or game library was executed; extraction wrote only isolated copies.
+
+Unshield's CLI traverses file groups rather than every header record. A separate
+check of its public `unshield_file_count`, `unshield_file_is_valid` and file-group
+ranges found **1744 records, 1720 valid records, 37 groups and zero valid ungrouped
+records**. The remaining 24 records are rejected by the library's validity check,
+not failed extractions. Record609 names `Petz 5.exe`; it is not a valid cabinet
+payload. The separate loose installer executable matches the installed SHA-256
+`908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab`.
+The extracted `Area_File_Group\Back Yard.env` also matches the installed hash.
+Do not confuse the different `Main_Program_Files\Publisher.exe` with the game
+executable or infer a payload match from header digest bytes alone.
+
+The two excluded `MZ` files are explicit: `Main_Program_Files\cjpeg.exe` has an
+empty PE resource directory, while `Main_Program_Files\MMouse.VxD` has an `LE`
+signature rather than `PE`. Unexpected parse failures are not silently ignored.
+
+| Supplied archive input | SHA-256 |
+|---|---|
+| `data1.hdr` | `b095e727ef1fcf96c4a50268a0e108270389658a48d05af4918635e54728909a` |
+| `data1.cab` | `3aa9b19c3ff26d7cee98939ef45521300a2b08549d51a128ae5322d4ec471a3e` |
+| `data2.cab` | `3bd03265829c35b657d076d7ffb7b862b5722457d8f8bb654c940de7d470c482` |
+
+This rules out the exact loose filename and named SCP resource in the checked
+valid cabinet payloads as well as the previously checked installed/loose data.
+It does not establish the absence of the live event producer, explain why the
+script is unavailable or rule out other releases/downloads. No missing scripts
+were downloaded, invented or replaced with convenient base-species actions.
+
+The repeatable imported-bundle check is
+[`test_supplied_back_yard_download_script_is_not_in_resource_bundle`](../tests/test_scp.py):
+
+```powershell
+$env:PETZ_GAME_DIR = (Resolve-Path .\assets\source).Path
+python -m unittest tests.test_scp.InstalledScpTests.test_supplied_back_yard_download_script_is_not_in_resource_bundle
+```
+
+The optional extracted-cabinet regression is
+[`InstallerScpTests`](../tests/test_scp.py). Keep the three archive inputs together;
+use a fresh output directory outside the project and original inputs. With
+Unshield available, run:
+
+```powershell
+unshield -D 1 t 'D:\Others\Petz 5 Installer Disk\data1.cab'
+# Proceed only after a zero exit status and no extraction/checksum errors.
+unshield -D 1 -d 'C:\PetzResearch\installer-extract' x 'D:\Others\Petz 5 Installer Disk\data1.cab'
+$env:PETZ_INSTALLER_EXTRACT_DIR = 'C:\PetzResearch\installer-extract'
+python -m unittest tests.test_scp.InstallerScpTests
+```
+
+The test checks the full extracted-file count, byte count, Back Yard hash, both
+explicit exclusions, resource counts and script absence. It also pins a
+SHA-256 fingerprint of all 1720 files: sort relative path components
+case-insensitively, then hash UTF-8 records
+`relative-backslash-path\0decimal-byte-length\0file-sha256\n`.
+The fingerprint is
+`3ccecfab598119981df2a9ded2bf53c459fed22ce959098d9765dbc60cedccaa`.
+Use default Unshield path conversion, without `-j`, `-L` or `-R`.
+This is a fixture-specific check, not a claim that another installer revision
+must have the same contents.
+
+### Lab and verification
+
+The existing distant-barking probe has a default-off **Apply the native Back
+Yard patch gate** checkbox. Its enabled inputs describe a synthetic match-list
+position, eight equally initialized stamps, two explicit clock samples and
+the three flags. The success checkbox then supplies the **loader** result,
+rather than bypassing the gate. With the gate off, the prior direct external
+patch-result probe is preserved. The UI clearly warns that the requested
+script was not found in the supplied installation; no success choice implies
+that it exists or has played.
+
+Seven added script groups cover slot aliasing/last-match behavior, all world
+gates, the exact 180-tick boundary, unsigned wrap, independent clock samples,
+failed-attempt stamp retention, retry timing, goal composition, copy isolation
+and explicit errors. **202/202** installed script groups pass. The extended
+Edge check verifies the enabled/disabled child inputs, both modes, failure and
+recovery, mobile layout and unchanged inputs; all prior 8262 match comparisons,
+3355 range comparisons, idle mappings, privacy and sniff playback checks pass.
+The imported-bundle absence test passes independently.
+
 ## Still missing
 
 Complete structural save/genome decoding; native trait acquisition and inheritance;
-per-trait effects and thresholds; other `DataValue` lifecycles and live caller
+remaining per-trait effects and thresholds; other `DataValue` lifecycles and live caller
 scheduling; toy-property filters; live personality attitudes and goal feedback.
 The spreadsheet's quirks are useful questions to investigate, not formulas to
 encode merely because the labels now match.

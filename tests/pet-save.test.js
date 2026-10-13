@@ -1,6 +1,7 @@
 import { inspectPetHeader, readPetHeader, PET_HEADER_BYTES, inspectPetState, readPetState, PET_STATE_BYTES,
   inspectPetAppearance, readPetAppearance, inspectPetBehavior, readPetBehavior,
-  inspectPetAssociations, readPetAssociations, PET_INSPECTION_MAX_BYTES } from "/pet-save.js";
+  inspectPetAssociations, readPetAssociations, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "/pet-save.js";
+import { PetDocument, DOCUMENT_HISTORY_MAX_BYTES, DOCUMENT_HISTORY_MAX_STEPS } from "/pet-document.js";
 
 const results = [];
 function assert(value, message) {
@@ -597,6 +598,445 @@ await test("association inspection preserves byte views and older trait-only mod
   const old=behaviorFixture().bytes;
   assert(inspectPetBehavior(old).behavior.traits.length===22, "Trait-only mode acquired matrix validation");
   rejects(()=>inspectPetAssociations(old),"Truncated saved association matrix");
+});
+
+await test("empty and identity LNZ transactions return independent byte-identical copies", () => {
+  const { bytes } = associationFixture(), before = bytes.slice();
+  const { adult } = inspectPetAppearance(bytes).appearance;
+  for (const patches of [[], [{ offset: adult.offset, before: bytes.subarray(adult.offset, adult.offset + 3),
+    after: bytes.subarray(adult.offset, adult.offset + 3) }]]) {
+    const result = patchPetLnz(bytes, patches);
+    assert(result !== bytes && result.buffer !== bytes.buffer && result.length === bytes.length &&
+      result.every((value, index) => value === bytes[index]), "No-op transaction changed bytes or aliased input");
+    result[0] ^= 1;
+    assert(bytes.every((value, index) => value === before[index]), "Output mutation reached input");
+  }
+});
+await test("adult and juvenile edits preserve all other bytes and reseal payload before header", () => {
+  const { bytes, payloadEnd } = associationFixture(), original = bytes.slice();
+  const { adult, juvenile } = inspectPetAppearance(bytes).appearance;
+  const patches = [juvenile, adult].map(definition => ({ offset: definition.offset + 1,
+    before: bytes.slice(definition.offset + 1, definition.offset + 3), after: new Uint8Array([0x80, 0xe9]) }));
+  const beforePatches = JSON.stringify(patches);
+  const result = patchPetLnz(bytes, patches), expected = bytes.slice();
+  for (const patch of patches) expected.set(patch.after, patch.offset);
+  sealPayload(expected, payloadEnd);
+  assert(result.every((value, index) => value === expected[index]), "Output differs from independent checksum reference");
+  assert(bytes.every((value, index) => value === original[index]) && JSON.stringify(patches) === beforePatches,
+    "Transaction mutated its source or patch list");
+  const before = inspectPetAssociations(bytes), after = inspectPetAssociations(result);
+  assert(JSON.stringify(before.behavior) === JSON.stringify(after.behavior) &&
+    JSON.stringify(before.associations) === JSON.stringify(after.associations), "Saved behavior or memory changed");
+  assert(after.appearance.adult.text.includes("\u20ac\u00e9") &&
+    after.appearance.juvenile.text.includes("\u20ac\u00e9"), "Raw Windows-1252 bytes were transcoded");
+});
+await test("LNZ transactions respect nonzero input and patch byte-view offsets", () => {
+  const { bytes } = appearanceFixture(), storage = new Uint8Array(bytes.length + 37).fill(0xab);
+  storage.set(bytes, 19);
+  const source = storage.subarray(19, 19 + bytes.length), snapshot = storage.slice();
+  const { adult } = inspectPetAppearance(source).appearance;
+  const replacement = new Uint8Array([7, 65, 66, 8]);
+  const result = patchPetLnz(source, [{ offset: adult.offset,
+    before: source.subarray(adult.offset, adult.offset + 2), after: replacement.subarray(1, 3) }]);
+  assert(result.length === source.length && result[adult.offset] === 65 && result[adult.offset + 1] === 66,
+    "A byte-view offset was lost");
+  assert(storage.every((value, index) => value === snapshot[index]), "Source or surrounding bytes changed");
+  replacement[1] = 0;
+  assert(result[adult.offset] === 65, "Output aliases replacement bytes");
+});
+await test("LNZ edits reject invalid patches, resizing, NUL, stale bytes and out-of-region writes atomically", () => {
+  const { bytes } = appearanceFixture(), original = bytes.slice();
+  const { adult, juvenile } = inspectPetAppearance(bytes).appearance;
+  const valid = { offset: adult.offset, before: bytes.slice(adult.offset, adult.offset + 1),
+    after: new Uint8Array([65]) };
+  for (const patches of [null, {}, new Array(4097).fill(valid)]) {
+    rejects(() => patchPetLnz(bytes, patches), "array of at most");
+  }
+  rejects(() => patchPetLnz(bytes, new Array(1)), "Each pet LNZ patch");
+  for (const patch of [null, {}, { ...valid, offset: NaN }, { ...valid, offset: 1.5 },
+    { ...valid, offset: Number.MAX_SAFE_INTEGER + 1 }, { ...valid, before: [91] },
+    { ...valid, after: [65] }, { ...valid, before: new Uint8Array(), after: new Uint8Array() },
+    { ...valid, after: new Uint8Array(2) }]) {
+    rejects(() => patchPetLnz(bytes, [valid, patch]), "Each pet LNZ patch");
+  }
+  for (const offset of [-1, 0, 0x31c, 0x31e, 3299, adult.offset - 1,
+    adult.offset + adult.byteLength, juvenile.offset + juvenile.byteLength, bytes.length - 1,
+    Number.MAX_SAFE_INTEGER]) {
+    rejects(() => patchPetLnz(bytes, [{ ...valid, offset }]), "inside one decoded text region");
+  }
+  rejects(() => patchPetLnz(bytes, [{ ...valid, after: new Uint8Array([0]) }]), "NUL");
+  rejects(() => patchPetLnz(bytes, [{ ...valid, before: new Uint8Array([0]) }]), "Stale");
+  const crossing = bytes.slice(adult.offset, juvenile.offset + 1);
+  rejects(() => patchPetLnz(bytes, [{ offset: adult.offset, before: crossing, after: crossing }]), "inside one");
+  assert(bytes.every((value, index) => value === original[index]), "Rejected transaction mutated source");
+});
+await test("overlapping patches reject in either order, while adjacent patches remain valid", () => {
+  const { bytes } = appearanceFixture(), { adult } = inspectPetAppearance(bytes).appearance;
+  const patch = (offset, count) => ({ offset, before: bytes.slice(offset, offset + count),
+    after: new Uint8Array(count).fill(65) });
+  const first = patch(adult.offset, 3), overlap = patch(adult.offset + 2, 1);
+  for (const patches of [[first, overlap], [overlap, first], [first, first]]) {
+    rejects(() => patchPetLnz(bytes, patches), "Overlapping");
+  }
+  const result = patchPetLnz(bytes, [patch(adult.offset + 3, 1), first]);
+  assert(result.subarray(adult.offset, adult.offset + 4).every(value => value === 65), "Adjacent edits rejected");
+});
+await test("post-edit framing is revalidated and corrupt originals are never repaired", () => {
+  const { bytes, payloadEnd } = appearanceFixture("abcdefghijklmn", "juvenile");
+  const { adult } = inspectPetAppearance(bytes).appearance, original = bytes.slice();
+  // The existing LNZ terminator would complete a second native picture marker.
+  rejects(() => patchPetLnz(bytes, [{ offset: adult.offset,
+    before: bytes.slice(adult.offset, adult.offset + adult.byteLength),
+    after: encoded("PFMAGICPETZIII") }]), "Ambiguous");
+  assert(bytes.every((value, index) => value === original[index]), "Failed final validation changed the source");
+  for (const offset of [2, 0x31c, adult.offset]) {
+    const corrupted = bytes.slice();
+    corrupted[offset] ^= 1;
+    rejects(() => patchPetLnz(corrupted, []), "checksum mismatch");
+  }
+  rejects(() => patchPetLnz(bytes.subarray(0, payloadEnd), []), "Missing native picture marker");
+  rejects(() => patchPetLnz(new Uint8Array(PET_INSPECTION_MAX_BYTES + 1), []), "limited to 16 MiB");
+  rejects(() => patchPetLnz({}, []), "byte array");
+});
+
+await test("all nonzero byte values and both text-region boundaries survive without transcoding", () => {
+  const { bytes, payloadEnd } = appearanceFixture(), { adult, juvenile } = inspectPetAppearance(bytes).appearance;
+  for (const definition of [adult, juvenile]) {
+    for (const offset of [definition.offset, definition.offset + definition.byteLength - 1]) {
+      for (let value = 1; value <= 255; value++) {
+        const result = patchPetLnz(bytes, [{ offset, before: bytes.slice(offset, offset + 1),
+          after: new Uint8Array([value]) }]), expected = bytes.slice();
+        expected[offset] = value;
+        sealPayload(expected, payloadEnd);
+        assert(result.every((byte, index) => byte === expected[index]), `Byte ${value} changed at ${offset}`);
+      }
+    }
+  }
+});
+await test("the exact patch-count budget works without changing caller order", () => {
+  const { bytes } = appearanceFixture("A".repeat(4096));
+  const { adult } = inspectPetAppearance(bytes).appearance;
+  const patches = Array.from({ length: 4096 }, (_, index) => ({
+    offset: adult.offset + 4095 - index, before: new Uint8Array([65]), after: new Uint8Array([66]),
+  }));
+  const result = patchPetLnz(bytes, patches);
+  assert(result.subarray(adult.offset, adult.offset + 4096).every(value => value === 66), "Budget-edge edit failed");
+  assert(patches[0].offset === adult.offset + 4095, "Caller patch order changed");
+});
+
+function replacementFor(bytes, stage, after) {
+  const definition = inspectPetAppearance(bytes).appearance[stage];
+  return { stage, before: bytes.slice(definition.offset, definition.offset + definition.byteLength), after };
+}
+await test("definition replacement no-op and identity copies are byte-identical and independent", () => {
+  const { bytes } = associationFixture();
+  for (const replacements of [[], ["adult", "juvenile"].map(stage =>
+    replacementFor(bytes, stage, replacementFor(bytes, stage, new Uint8Array()).before))]) {
+    const result = replacePetLnz(bytes, replacements);
+    assert(result.buffer !== bytes.buffer && result.length === bytes.length &&
+      result.every((value, index) => value === bytes[index]), "Replacement no-op changed or aliased bytes");
+    result[0] ^= 1;
+    assert(result[0] !== bytes[0], "Copy mutation reached source");
+  }
+});
+await test("growing and shrinking definitions retain exact prefix, sentinels, records, tail and picture", () => {
+  const { bytes, payloadEnd } = appearanceFixture("adult old", "juvenile old", ["", "record payload"]);
+  const before = bytes.slice(), inspection = inspectPetAppearance(bytes);
+  const { adult, juvenile } = inspection.appearance;
+  const adultAfter = encoded("adult replacement\r\nwith more bytes"), juvenileAfter = encoded("J");
+  const replacements = [replacementFor(bytes, "juvenile", juvenileAfter), replacementFor(bytes, "adult", adultAfter)];
+  const result = replacePetLnz(bytes, replacements);
+  const expected = join([bytes.subarray(0, adult.offset), adultAfter,
+    bytes.subarray(adult.offset + adult.byteLength, juvenile.offset), juvenileAfter,
+    bytes.subarray(juvenile.offset + juvenile.byteLength)]);
+  const delta = expected.length - bytes.length;
+  sealPayload(expected, payloadEnd + delta);
+  assert(result.every((value, index) => value === expected[index]) && result.length === expected.length,
+    "Resize differs from independent concatenation/checksum reference");
+  const after = inspectPetAppearance(result);
+  assert(after.appearance.adult.offset === adult.offset &&
+    after.appearance.juvenile.offset === juvenile.offset + adultAfter.length - adult.byteLength &&
+    after.appearance.endOffset === inspection.appearance.endOffset + delta &&
+    after.pictureOffset === inspection.pictureOffset + delta &&
+    after.pictureBytes === inspection.pictureBytes && after.undecodedPayloadBytes === inspection.undecodedPayloadBytes,
+    "Incorrect rebased boundaries");
+  const restored = replacePetLnz(result, replacements.map(replacement => ({
+    stage: replacement.stage, before: replacement.after, after: replacement.before,
+  })));
+  assert(restored.every((value, index) => value === bytes[index]) && restored.length === bytes.length, "Lossy inverse");
+  assert(bytes.every((value, index) => value === before[index]) && replacements[0].stage === "juvenile", "Inputs mutated");
+});
+await test("single-stage and empty replacements preserve omitted definitions without a fallback", () => {
+  for (const stage of ["adult", "juvenile"]) {
+    const { bytes } = appearanceFixture(), original = inspectPetAppearance(bytes);
+    const replacement = replacementFor(bytes, stage, new Uint8Array());
+    const result = replacePetLnz(bytes, [replacement]), after = inspectPetAppearance(result);
+    const other = stage === "adult" ? "juvenile" : "adult";
+    assert(after.appearance[stage].byteLength === 0 && after.appearance[other].text === original.appearance[other].text,
+      "Cleared or omitted definition was changed incorrectly");
+    const restored = replacePetLnz(result, [{stage, before: new Uint8Array(), after: replacement.before}]);
+    assert(restored.every((value, index) => value === bytes[index]), "Empty definition cannot be restored");
+  }
+  const { bytes } = appearanceFixture("", "");
+  const result = replacePetLnz(bytes, [
+    {stage: "adult", before: new Uint8Array(), after: encoded("grown")},
+    {stage: "juvenile", before: new Uint8Array(), after: encoded("also grown")},
+  ]);
+  assert(inspectPetAppearance(result).appearance.juvenile.text === "also grown", "Empty-source insertion failed");
+});
+await test("resizing honors input views and preserves every nonzero raw byte without text transcoding", () => {
+  const { bytes } = appearanceFixture();
+  const storage = new Uint8Array(bytes.length + 20).fill(99); storage.set(bytes, 7);
+  const source = storage.subarray(7, 7 + bytes.length), original = storage.slice();
+  const raw = new Uint8Array(257); raw.set(Array.from({length: 255}, (_, index) => index + 1), 1);
+  const replacement = replacementFor(source, "adult", raw.subarray(1, 256));
+  const result = replacePetLnz(source, [replacement]), definition = inspectPetAppearance(result).appearance.adult;
+  assert(definition.byteLength === 255 && result.subarray(definition.offset, definition.offset + 255)
+    .every((value, index) => value === index + 1), "Raw bytes were transcoded");
+  raw.fill(0);
+  assert(result[definition.offset] === 1 && storage.every((value, index) => value === original[index]), "Aliased bytes");
+});
+await test("resizing rejects invalid, duplicate, partial and stale definitions atomically", () => {
+  const { bytes } = appearanceFixture(), original = bytes.slice();
+  const valid = replacementFor(bytes, "adult", encoded("new"));
+  for (const replacements of [null, {}, [valid, valid, valid]]) {
+    rejects(() => replacePetLnz(bytes, replacements), "array of at most two");
+  }
+  for (const replacement of [undefined, {}, {...valid, stage: "child"}, {...valid, stage: "__proto__"},
+    {...valid, before: []}, {...valid, after: []}]) {
+    rejects(() => replacePetLnz(bytes, [replacement]), "Each pet LNZ replacement");
+  }
+  rejects(() => replacePetLnz(bytes, new Array(1)), "Each pet LNZ replacement");
+  rejects(() => replacePetLnz(bytes, [valid, valid]), "Duplicate");
+  rejects(() => replacePetLnz(bytes, [{...valid, before: valid.before.subarray(1)}]), "Stale");
+  const stale = valid.before.slice(); stale[0] ^= 1;
+  rejects(() => replacePetLnz(bytes, [{...valid, before: stale}]), "Stale");
+  rejects(() => replacePetLnz(bytes, [{...valid, after: encoded("new\0text")}]), "NUL");
+  assert(bytes.every((value, index) => value === original[index]), "Rejected replacements mutated source");
+});
+await test("resizing never repairs corrupt sources and revalidates changed picture framing", () => {
+  const { bytes, payloadEnd } = appearanceFixture(), original = bytes.slice();
+  for (const offset of [2, 0x31c, 6000]) {
+    const corrupted = bytes.slice(); corrupted[offset] ^= 1;
+    rejects(() => replacePetLnz(corrupted, []), "checksum mismatch");
+  }
+  rejects(() => replacePetLnz(bytes.subarray(0, payloadEnd), []), "Missing native picture marker");
+  rejects(() => replacePetLnz(bytes, [replacementFor(bytes, "adult", encoded("PFMAGICPETZIII"))]), "Ambiguous");
+  assert(bytes.every((value, index) => value === original[index]), "Output failure mutated input");
+});
+await test("known behavior and association blocks rebase together and keep their serialized bytes", () => {
+  const { bytes } = associationFixture(), before = inspectPetAssociations(bytes);
+  const result = replacePetLnz(bytes, [replacementFor(bytes, "adult", encoded("X"))]);
+  const after = inspectPetAssociations(result), delta = result.length - bytes.length;
+  assert(after.associations.offset === before.associations.offset + delta &&
+    after.associations.endOffset === before.associations.endOffset + delta, "Association offsets were not rebased");
+  const oldTail = bytes.subarray(before.appearance.endOffset);
+  assert(result.subarray(after.appearance.endOffset).every((value, index) => value === oldTail[index]),
+    "Known or opaque trailing payload/picture bytes changed");
+  assert(JSON.stringify(after.associations.values) === JSON.stringify(before.associations.values) &&
+    JSON.stringify(after.associations.timestamps) === JSON.stringify(before.associations.timestamps), "Memory values changed");
+});
+await test("resize output budget is exact, covers the entire file and checks combined deltas", () => {
+  const { bytes } = appearanceFixture(), info = inspectPetAppearance(bytes);
+  const count = PET_INSPECTION_MAX_BYTES - bytes.length + info.appearance.adult.byteLength;
+  const after = new Uint8Array(count).fill(65), replacement = replacementFor(bytes, "adult", after);
+  assert(replacePetLnz(bytes, [replacement]).length === PET_INSPECTION_MAX_BYTES, "Exact 16 MiB output rejected");
+  rejects(() => replacePetLnz(bytes, [{...replacement, after: new Uint8Array(count + 1).fill(65)}]), "16 MiB copy budget");
+  rejects(() => replacePetLnz(bytes, [{...replacement, after: new Uint8Array(PET_INSPECTION_MAX_BYTES + 1)}]),
+    "16 MiB copy budget");
+  rejects(() => replacePetLnz(new Uint8Array(PET_INSPECTION_MAX_BYTES + 1), []), "limited to 16 MiB");
+  const largeJuvenile = new Uint8Array(info.appearance.juvenile.byteLength + 1).fill(66);
+  rejects(() => replacePetLnz(bytes, [replacement, replacementFor(bytes, "juvenile", largeJuvenile)]), "16 MiB copy budget");
+});
+
+function assertBytes(actual, expected, label) {
+  assert(actual.length === expected.length && actual.every((value, index) => value === expected[index]), label);
+}
+function pictureChange(bytes, value) {
+  const result = bytes.slice();
+  result[result.length - 1] = value;
+  return result;
+}
+await test("document construction validates format and budgets and owns every incoming/outgoing byte view", () => {
+  const {bytes} = appearanceFixture(), original = bytes.slice();
+  const storage = new Uint8Array(bytes.length + 10); storage.set(bytes, 3);
+  const document = new PetDocument("pet", storage.subarray(3, 3 + bytes.length));
+  storage.fill(0);
+  assertBytes(document.snapshot().bytes, original, "Constructor retained input storage");
+  document.snapshot().bytes.fill(0); document.originalBytes().fill(0);
+  const state = document.state; state.revision = 100; state.historyByteLimit = 0;
+  assertBytes(document.originalBytes(), original, "Original accessor exposed storage");
+  assert(document.state.revision === 0 && document.state.historyByteLimit === DOCUMENT_HISTORY_MAX_BYTES &&
+    document.state.historyStepLimit === DOCUMENT_HISTORY_MAX_STEPS, "State accessor exposed mutable internals");
+  for (const format of ["dog", "cat", "", null]) rejects(() => new PetDocument(format, bytes), "format");
+  for (const options of [{historyByteLimit: -1}, {historyByteLimit: 1.5}, {historyByteLimit: Infinity},
+    {historyByteLimit: DOCUMENT_HISTORY_MAX_BYTES + 1}, {historyStepLimit: -1}, {historyStepLimit: 257}]) {
+    rejects(() => new PetDocument("pet", bytes, options), "history limits");
+  }
+  for (const options of [null, [], 1, "limits", {historyBytes: 10}]) {
+    rejects(() => new PetDocument("pet", bytes, options), "history options");
+  }
+  rejects(() => new PetDocument("pet", {}), "byte array");
+  rejects(() => new PetDocument("pet", bytes.subarray(0, 10)), "Truncated");
+});
+await test("document resize undo/redo restores exact serialized bytes, lengths, checksums and labels", () => {
+  const {bytes} = associationFixture(), document = new PetDocument("pet", bytes);
+  const grown = replacePetLnz(bytes, [replacementFor(bytes, "adult", encoded("larger definition\r\n".repeat(20)))]);
+  const first = document.commit(0, grown, "Grow adult definition");
+  assert(first.changed && first.discardedUndoCount === 0 && first.state.undoLabel === "Grow adult definition" &&
+    first.state.dirty && first.state.revision === 1, "Commit state incorrect");
+  const saved = grown.slice(); grown.fill(0);
+  assertBytes(document.snapshot().bytes, saved, "Commit retained caller storage");
+  const usage = document.state.historyBytes;
+  document.undo(1);
+  assertBytes(document.snapshot().bytes, bytes, "Undo failed to restore original bytes");
+  assert(!document.state.dirty && document.state.redoLabel === "Grow adult definition" &&
+    document.state.historyBytes === usage, "Undo accounting changed");
+  document.redo(2);
+  assertBytes(document.snapshot().bytes, saved, "Redo did not reproduce edited bytes");
+  assert(document.state.undoCount === 1 && document.state.redoCount === 0, "Redo stack incorrect");
+});
+await test("no-op commits preserve redo and revision; invalid or stale edits fail atomically", () => {
+  const {bytes} = appearanceFixture(), document = new PetDocument("pet", bytes);
+  const a = pictureChange(bytes, 42);
+  document.commit(0, a, "A"); document.undo(1);
+  const before = document.state, snapshot = document.snapshot();
+  const noop = document.commit(2, snapshot.bytes, "Identity");
+  assert(!noop.changed && JSON.stringify(document.state) === JSON.stringify(before), "No-op discarded redo");
+  for (const revision of [0, 1, "2", NaN, -1]) {
+    rejects(() => document.commit(revision, a, "Stale"), "Stale document");
+    rejects(() => document.undo(revision), "Stale document");
+    rejects(() => document.redo(revision), "Stale document");
+    rejects(() => document.reset(revision), "Stale document");
+    rejects(() => document.clearHistory(revision), "Stale document");
+  }
+  for (const label of ["", "   ", "bad\0label", "x".repeat(201), null]) {
+    rejects(() => document.commit(2, a, label), "edit label");
+  }
+  const damaged = a.slice(); damaged[6000] ^= 1;
+  rejects(() => document.commit(2, damaged, "Broken"), "checksum mismatch");
+  rejects(() => document.commit(2, {}, "Invalid"), "byte array");
+  rejects(() => document.undo(2), "No undo");
+  assert(JSON.stringify(document.state) === JSON.stringify(before), "Failure mutated history");
+  assertBytes(document.snapshot().bytes, bytes, "Failure mutated bytes");
+  document.redo(2);
+  rejects(() => document.redo(3), "No redo");
+});
+await test("new edits after undo invalidate redo without counting it as budget eviction", () => {
+  const {bytes} = appearanceFixture(), document = new PetDocument("pet", bytes);
+  document.commit(0, pictureChange(bytes, 21), "A");
+  document.commit(1, pictureChange(bytes, 22), "B");
+  document.undo(2);
+  const result = document.commit(3, pictureChange(bytes, 23), "C");
+  assert(result.discardedRedoCount === 1 && result.discardedUndoCount === 0 &&
+    result.state.undoCount === 2 && result.state.redoCount === 0 && result.state.historyBytes === 4,
+    "Branch history accounting incorrect");
+  document.undo(4); document.undo(5);
+  assertBytes(document.snapshot().bytes, bytes, "Branch undo failed");
+});
+await test("exact history byte and step limits evict only oldest undo entries and report counts", () => {
+  const {bytes} = appearanceFixture();
+  for (const options of [{historyByteLimit: 4}, {historyByteLimit: 64, historyStepLimit: 2}]) {
+    const document = new PetDocument("pet", bytes, options);
+    document.commit(0, pictureChange(bytes, 21), "A");
+    const second = document.commit(1, pictureChange(bytes, 22), "B");
+    assert(second.state.historyBytes === 4 && second.discardedUndoCount === 0, "Exact limit incorrectly evicted");
+    const third = document.commit(2, pictureChange(bytes, 23), "C");
+    assert(third.discardedUndoCount === 1 && third.state.discardedUndoCount === 1 &&
+      third.state.undoCount === 2 && third.state.historyBytes === 4, "Oldest eviction not reported");
+    document.undo(3); document.undo(4);
+    assertBytes(document.snapshot().bytes, pictureChange(bytes, 21), "Retained undo order changed");
+    rejects(() => document.undo(5), "No undo");
+    assert(document.state.redoCount === 2 && document.state.historyBytes === 4, "Redo escaped shared budget");
+    document.reset(5);
+    assertBytes(document.snapshot().bytes, bytes, "Eviction removed the permanent original");
+  }
+});
+await test("oversized edit evicts itself and prior undo as a barrier without blocking subsequent edits or reset", () => {
+  const {bytes} = appearanceFixture(), document = new PetDocument("pet", bytes, {historyByteLimit: 4});
+  document.commit(0, pictureChange(bytes, 21), "A");
+  const large = replacePetLnz(document.snapshot().bytes, [
+    replacementFor(document.snapshot().bytes, "adult", encoded("X".repeat(200))),
+  ]);
+  const result = document.commit(1, large, "Too large for undo");
+  assert(result.changed && result.discardedUndoCount === 2 && result.state.historyBytes === 0 &&
+    result.state.undoCount === 0 && result.state.dirty, "Unrecordable step not reported");
+  rejects(() => document.undo(2), "No undo");
+  document.commit(2, pictureChange(large, 42), "After barrier");
+  document.undo(3);
+  assertBytes(document.snapshot().bytes, large, "Undo crossed an unrecorded edit");
+  document.reset(4);
+  assertBytes(document.snapshot().bytes, bytes, "Reset after oversized edit is not exact");
+});
+await test("zero history budgets explicitly discard edits while retaining original reset", () => {
+  const {bytes} = appearanceFixture();
+  for (const options of [{historyByteLimit: 0}, {historyStepLimit: 0}]) {
+    const document = new PetDocument("pet", bytes, options);
+    const result = document.commit(0, pictureChange(bytes, 21), "Unrecorded");
+    assert(result.discardedUndoCount === 1 && result.state.historyBytes === 0, "Disabled history silently reported retention");
+    document.reset(1);
+    assertBytes(document.snapshot().bytes, bytes, "Disabled history lost original");
+  }
+});
+await test("the default 256-step boundary retains exactly 256 steps and reports the 257th-step eviction", () => {
+  const {bytes} = appearanceFixture(), document = new PetDocument("pet", bytes);
+  for (let index = 0; index < 257; index++) {
+    const result = document.commit(document.state.revision, pictureChange(bytes, index % 2 ? 21 : 22),
+      index === 0 ? "x".repeat(200) : `Edit ${index}`);
+    assert(result.discardedUndoCount === (index === 256 ? 1 : 0), "Default step budget evicted at wrong boundary");
+    if (index === 0) assert(document.state.undoLabel.length === 200, "Exact label limit was shortened");
+  }
+  assert(document.state.undoCount === 256 && document.state.historyBytes === 512, "Default retention totals incorrect");
+  for (let index = 0; index < 256; index++) document.undo(document.state.revision);
+  assertBytes(document.snapshot().bytes, pictureChange(bytes, 22), "Default eviction changed remaining chain");
+  assert(document.state.redoCount === 256 && document.state.historyBytes === 512, "Default redo budget changed");
+  document.reset(document.state.revision);
+  assertBytes(document.snapshot().bytes, bytes, "Default history limit lost original");
+});
+await test("clear and reset invalidate old snapshots; byte equality rather than revision determines dirty state", () => {
+  const {bytes} = appearanceFixture(), document = new PetDocument("pet", bytes);
+  document.commit(0, pictureChange(bytes, 21), "A");
+  document.clearHistory(1);
+  assert(document.state.dirty && document.state.revision === 2 && document.state.undoCount === 0 &&
+    document.state.historyBytes === 0, "Clearing history changed document or retained entries");
+  document.commit(2, bytes, "Restore original content");
+  assert(!document.state.dirty && document.state.undoCount === 1, "Original content incorrectly marked dirty");
+  document.undo(3);
+  assert(document.state.dirty, "Undo to changed content not marked dirty");
+  document.reset(4);
+  assert(!document.state.dirty && document.state.redoCount === 0 && document.state.revision === 5, "Reset state incorrect");
+  document.reset(5);
+  assert(document.state.revision === 6, "Explicit reset did not invalidate snapshots");
+});
+await test("deterministic mixed document operations match a full-snapshot history oracle", () => {
+  const {bytes} = appearanceFixture(), document = new PetDocument("pet", bytes);
+  let current = bytes.slice(), undo = [], redo = [], revision = 0, seed = 13579;
+  for (let index = 0; index < 400; index++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const operation = seed % 7;
+    if (operation < 3) {
+      const next = pictureChange(current, (seed >>> 16) & 255);
+      const result = document.commit(revision, next, `Edit ${index}`);
+      if (next[next.length - 1] !== current[current.length - 1]) {
+        undo.push([current, next]); redo = []; current = next; revision++;
+        assert(result.changed, "Oracle edit treated as no-op");
+      } else assert(!result.changed, "Oracle no-op committed");
+    } else if (operation === 3 && undo.length) {
+      const step = undo.pop(); redo.push(step); current = step[0];
+      document.undo(revision++);
+    } else if (operation === 4 && redo.length) {
+      const step = redo.pop(); undo.push(step); current = step[1];
+      document.redo(revision++);
+    } else if (operation === 5) {
+      document.clearHistory(revision++); undo = []; redo = [];
+    } else if (operation === 6) {
+      document.reset(revision++); current = bytes; undo = []; redo = [];
+    }
+    assertBytes(document.snapshot().bytes, current, `Oracle mismatch at operation ${index}`);
+    assert(document.state.revision === revision && document.state.undoCount === undo.length &&
+      document.state.redoCount === redo.length && document.state.historyBytes === (undo.length + redo.length) * 2,
+      `History metadata mismatch at operation ${index}`);
+  }
 });
 
 const failed = results.filter(line => line.startsWith("FAIL")).length;

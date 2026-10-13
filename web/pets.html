@@ -99,12 +99,24 @@
         <p class="small-note">Stored sprite/goal keys, linked biases, timestamps and raw affinity fields.
           Codes are native association keys, not SCP action IDs. No memory is reinforced or aged here.
           This lookup uses an explicitly selected saved identifier, not a live game target.
-          Labels identify 104 verified executable goal classes; saved keys omit library identity.
+          Labels identify 108 verified executable classes and Back Yard's additional goal; saved keys omit library identity.
           Unmapped keys remain usable as numbers.</p>
         <form id="association-form" novalidate>
           <label for="association-goal-code">Goal key code (20000 is the native no-specific-goal key)</label>
           <input id="association-goal-code" type="number" min="-32768" max="32767" step="1" value="20000" list="association-goal-codes" required>
           <datalist id="association-goal-codes"></datalist>
+          <label class="transition-toggle"><input id="association-registry-mode" type="checkbox">
+            Resolve the goal index using a native registry snapshot</label>
+          <label class="transition-toggle"><input id="association-backyard-mode" type="checkbox" disabled>
+            Apply Back Yard's goal-registration event immediately after defaults</label>
+          <label for="association-registry-index">Snapshot registry index (direct goal key above is ignored in this mode)</label>
+          <select id="association-registry-index" disabled required></select>
+          <p class="small-note">The verified default pass registers 107 goals, not every known class.
+            Back Yard's registration adds GoalDistantDogBarking as entry 107 in this explicit event-order scenario.
+            Only that registration is projected, not the rest of area initialization or scene unloading.
+            This is not a recovered live registry after arbitrary library loading. Changing snapshots preserves
+            valid selections; an unavailable index must be reselected. Saved targets remain unchanged.
+            No scene is loaded and no barking goal or sound is executed here.</p>
           <label for="association-target">Target identifier</label>
           <select id="association-target"></select>
           <label class="transition-toggle"><input id="association-attitude-mode" type="checkbox">
