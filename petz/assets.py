@@ -994,7 +994,7 @@ class AssetStore:
                 reference = ball["sizeReference"]
                 ball["radius"] = max(0, ball["sizeValue"] / 2 +
                                      (balls[reference]["radius"] if reference is not None else 0))
-        return {**model, "balls": balls[:count],
+        return {**model, "palette": colors, "balls": balls[:count],
                 "lines": [line for line in model["lines"] if line["start"] < count and line["end"] < count],
                 "whiskers": [row for row in model["whiskers"] if row["start"] < count and row["end"] < count],
                 "frames": [frame[:count] for frame in model["frames"]], "frameRotations": rotations,

@@ -117,8 +117,13 @@ game or native scheduler.
    undo/redo, including removal/restoration of appended PE sections. Per the
    user's choice, bounded history evicts oldest steps and exposes discard and
    remaining-history counts; it never discards the document's original bytes.
-   Editing UI, export and cross-reload history persistence remain unimplemented.
-   This is not native compatibility certification or an enabled editor.
+   The user-approved [experimental split editor](../README.md#experimental-local-pet-editor)
+   is now available at `/editor`: filtered resources, Windows-1252 LNZ text,
+   synchronized read-only hex, validation, exact history and acknowledged copy downloads.
+   It keeps files local, preserves untouched newline bytes, rejects unsupported text,
+   displays eviction limits/counts and confirms discard/reset operations.
+   This is not native compatibility certification or the complete advanced editor.
+   Cross-reload history, guided identity/genetics/traits and visual previews remain open.
    Test on copies, distinguish structural validity from native compatibility,
    and label unsupported semantics explicitly. Once ready, combine guided
    identity, appearance/LNZ and trait editing with synchronized hex/field/offset

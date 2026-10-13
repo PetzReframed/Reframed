@@ -842,7 +842,7 @@ playroom remains unchanged. No compatible-save writing is implemented.
 ### Copy-only LNZ patch foundation
 
 [`patchPetLnz`](web/pet-save.js) is an internal, synchronous byte-copy primitive
-for the future editor, **not a native-compatible export feature**. The inspector
+for the experimental editor, **not a native-compatible export guarantee**. The inspector
 UI is still read-only. It accepts the complete supported `.pet` bytes and an
 array of `{ offset, before, after }` patches:
 
@@ -867,8 +867,8 @@ This provides guarded fixed-width hex edits, including raw Windows-1252 bytes.
 It does **not** validate arbitrary LNZ commands, model constraints, genetics,
 native gameplay compatibility, or unparsed sections. Structural acceptance
 does not mean an edit is meaningful or safe for the original game. It does not
-access files, browser storage or the network, and is not connected to an export
-button. `.dog` and `.cat` breed libraries are PE resource containers, not this
+access files, browser storage or the network. The separate opt-in editor below
+uses it for copy-only exports. `.dog` and `.cat` breed libraries are PE resource containers, not this
 `.pet` serialization; the separate breed-resource foundation is described below.
 
 The save harness now passes **72 groups**, including eight fixed-width copy-patch groups
@@ -953,7 +953,7 @@ foundation below addresses resource growth without moving existing sections.
 [`inspectBreedFile` and `patchBreedLnz`](web/breed-file.js) now provide browser-local
 resource inspection and guarded **fixed-length LNZ byte edits** for the supported
 `.dog`/`.cat` PE layout. They never load native code. This is an internal editor
-foundation, not an enabled editing/export UI or a general PE validator.
+foundation, used by the experimental editor below, not a general PE validator.
 
 Inspection supports x86 PE32 DLL containers with 16 data directories and
 non-executable, fully file-backed resource data. It exposes resource type, name,
@@ -1063,9 +1063,10 @@ Resource shrink does not shrink the file, and old definitions remain in it.
 Replacing text again consumes another section slot unless no bytes change.
 Applying the original definition as a later replacement restores its content,
 not the original file layout. The [document-history core](#exact-document-history)
-now retains original bytes and reversible byte changes for exact undo; a future editor should
-build exports from its retained source rather than repeatedly appending on each
-keystroke. Do not use this helper to erase private data from a file.
+now retains original bytes and reversible byte changes for exact undo. The editor
+applies one transaction per **Apply draft**, never per keystroke, and uses fixed-width
+patches when text length is unchanged. Resized edits still append a section each time.
+Do not use this helper to erase private data from a file.
 
 Eight additional generated groups cover exact output bytes, both checksum
 modes, empty/omitted resources, typed identities, atomic rejection, metadata
@@ -1082,10 +1083,10 @@ Windows independently verifies checksums. Growth/shrink and empty replacements
 are included, original file hashes stay unchanged, and temporary candidate
 files are cleaned up. No game code runs.
 
-These are still internal research helpers with no editing/export UI. General
+These research helpers now underpin the opt-in local editor below. General
 PE rebuilding, Petz-specific consumer/gameplay compatibility, arbitrary LNZ
-semantics, editor UI and history persistence across reloads remain unverified
-or unimplemented. In-memory exact document undo/redo is implemented below.
+semantics and history persistence across reloads remain unverified or
+unimplemented. In-memory exact document undo/redo is implemented below.
 
 ### Windows resource access verification
 
@@ -1191,8 +1192,8 @@ clearly report remaining history**, always retaining the original for reset.
 - `state` exposes byte usage/budgets, undo/redo counts and next labels, revision,
   dirty status and cumulative involuntary `discardedUndoCount`.
 - `commit` returns `{ state, changed, discardedUndoCount, discardedRedoCount }`,
-  where discard counts describe that transaction. A future UI must surface
-  these counts rather than implying unlimited undo; there is no history UI yet.
+  where discard counts describe that transaction. The experimental editor surfaces
+  these counts, remaining undo/redo steps and both limits rather than implying unlimited undo.
 - If a single edit exceeds the undo budget, it still applies, but the edit
   itself and earlier undo steps are discarded and counted. Undo cannot jump
   across that unrecorded edit. Later affordable edits can again be undone.
@@ -1216,9 +1217,66 @@ python tests\check_pet_writeback_browser.py
 python -m tests.check_breed_writeback_browser
 ```
 
-These are in-memory tests on copies. The inspector remains read-only; document
-history does not itself add editing controls, export, autosave, crash recovery,
-cross-reload history, or safe interpretation of undecoded fields.
+These are in-memory tests on copies. The inspector remains read-only. The
+separate editor uses document history for its editing controls and exports,
+but adds no autosave, crash recovery, cross-reload history or safe interpretation
+of undecoded fields.
+
+### Experimental local pet editor
+
+Open **<http://127.0.0.1:8000/editor>**, also linked from the playroom and save
+inspector. This is the initial split workspace approved by the user, **not the
+completed comprehensive editor or native-compatible save certification**.
+
+- Open a local `.pet` (up to 16 MiB), `.dog` or `.cat` (up to 64 MiB). The
+  browser validates a private in-memory copy. File bytes are not uploaded,
+  sent to a preview endpoint, saved in browser storage or imported into the playroom.
+- Filter the resource list, select adult/juvenile pet LNZ or any breed LNZ
+  resource, and edit its Windows-1252 text. All other bytes are read-only.
+  Breed names and numeric/string resource IDs remain distinct; no species or
+  adult/juvenile role is guessed from resource names.
+- **Apply draft** (or Ctrl+Enter) creates one validated byte-copy transaction.
+  Same-width edits use fixed patches; resized breed edits append sections and
+  retain older definitions. Unsupported characters and embedded NUL are
+  rejected without losing the draft. Structural checks do not validate LNZ commands.
+- Textarea newline normalization never changes an untouched resource's bytes.
+  Edited uniform CRLF/LF/CR text retains its source style. Mixed styles require
+  an explicit choice; adding newlines to a newline-free resource does too.
+  Explicitly choosing a style can normalize the whole selected definition.
+- The paged, read-only hex panel displays 256 bytes at a time, supports decimal/
+  hexadecimal offsets and bounded 1-64-byte searches with wraparound, and
+  synchronizes committed LNZ text selections with byte positions, including
+  CRLF. Synchronization pauses for unapplied drafts and original-byte inspection.
+  The original/current selector compares file offsets, not relocated resource offsets.
+- Exact undo/redo restores bytes, including appended PE layouts. The UI shows
+  remaining steps, the 256-step/64-MiB history budgets and eviction notices.
+  Original bytes remain available for confirmed exact reset, even after eviction.
+  Replacing/closing dirty documents, discarding drafts through navigation, and
+  resetting require confirmation. Failed or superseded imports do not replace
+  the current document.
+- Export requires an explicit compatibility/privacy acknowledgement and no
+  unapplied draft. **Download edited copy** downloads committed bytes under a
+  separate `.edited.pet`, `.edited.dog` or `.edited.cat` name; it never opens the
+  source file for writing. Export always uses committed bytes, even while the hex
+  panel displays the original. Downloads retain unknown/private data, and are
+  not secure erasure. History disappears when the document/page closes.
+
+The focused Edge regression checks all 255 nonzero byte values through the text
+codec, 501 hex-search cases, all newline modes, exact pet checksums/export bytes,
+juvenile/empty edits, breed resource preservation and append/undo layouts, invalid
+Unicode/import rollback, deterministic asynchronous import races, the real
+256/257-step eviction threshold, filename safety, desktop/mobile layout, and
+no uploads/browser-storage changes/original-file mutations:
+
+```powershell
+python -m tests.check_editor_browser
+```
+
+It uses the existing private Chip sample and one supplied breed per extension.
+Temporary breed-copy oracle files and browser downloads are removed. The broader
+all-breed and native-resource checks remain separate commands above. Guided
+identity/genetics/traits editing, visual previews, arbitrary hex writes, general
+PE rebuilding, autosave and complete native-game compatibility are not implemented.
 
 ### Saved brain values and age
 
