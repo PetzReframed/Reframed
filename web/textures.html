@@ -87,6 +87,26 @@
         <label class="transition-toggle" for="body-sizes">
           <input id="body-sizes" type="checkbox" disabled> Apply native frame sizing (experimental)
         </label>
+        <label class="transition-toggle" for="body-fur">
+          <input id="body-fur" type="checkbox" disabled> Native ball fills and fur/fuzz (experimental)
+        </label>
+        <label class="transition-toggle" for="body-paintballs">
+          <input id="body-paintballs" type="checkbox" disabled> Native clipped paintball markings (experimental)
+        </label>
+        <p class="small-note">Requires native frame sizing. Replaces browser ball circles with recovered scanline
+          coverage, breed fuzz, original outline modes, layered nose highlights and original-resolution coat sampling.
+          Connecting lines use native integer widths, scanline fills, fuzz and edge modes.
+          Textured views also sample inherited connecting-line coats at their original resolution;
+          explicit-color lines remain flat.
+          Separate browser-generated ball and line lookups are retained for this page: scrubbing, playback and reloads do not
+          regenerate fur. It is not the original game's random seed. Eye/lid rendering, when enabled, takes
+          precedence and retains its existing zero-fuzz, unoutlined rendering. Native viewport clipping,
+          dynamic palette changes and exact ball depth ordering are not included.
+          The separate paintball option requires native ball surfaces and supports clipped fills, fuzz, thick outlines
+          and original-resolution coats with stable replay. It uses static definition colors, not dynamic color-group
+          overrides. Paintballs on eye/iris parents with the separate eyelid pass, layered-highlight parents,
+          non-neutral cameras and actor yaw are not yet supported and report an error.
+          Off by default; no pet saves are changed.</p>
         <details>
           <summary>Rendered eyelids and irises</summary>
           <label class="transition-toggle" for="body-eyelids"><input id="body-eyelids" type="checkbox"> Render recovered eye circles and lids</label>

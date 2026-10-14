@@ -1,0 +1,823 @@
+"""Opt-in read-only landmarks for native eye updates, geometry and target conversion."""
+
+from hashlib import sha256
+import os
+from pathlib import Path
+import struct
+import unittest
+
+from petz.assets import PeFile
+
+
+@unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for native eye-order evidence")
+class NativeEyeUpdateOrderTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.pe = PeFile(Path(os.environ["PETZ_GAME_DIR"]) / "Petz 5.exe")
+        expected = "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab"
+        if sha256(cls.pe.data).hexdigest() != expected:
+            raise AssertionError("Eye-order landmarks require the verified supplied executable revision")
+
+    def read(self, address: int, size: int) -> bytes:
+        offset = self.pe.rva_offset(address - 0x400000, size)
+        return self.pe.data[offset:offset + size]
+
+    def uint(self, address: int) -> int:
+        return struct.unpack("<I", self.read(address, 4))[0]
+
+    def assert_call(self, address: int, target: int) -> None:
+        self.assertEqual(self.read(address, 1), bytes([0xE8]))
+        displacement = struct.unpack("<i", self.read(address + 1, 4))[0]
+        self.assertEqual(address + 5 + displacement, target)
+
+    def assert_virtual_call(self, address: int, register: int, slot: int) -> None:
+        instruction = (bytes([0xFF, 0x50 + register, slot]) if slot < 0x80 else
+                       bytes([0xFF, 0x90 + register]) + struct.pack("<I", slot))
+        self.assertEqual(self.read(address, len(instruction)), instruction)
+
+    def test_fuzz_lookup_allocates_eight_triangular_tables_and_consumes_shifted_raw_rand(self):
+        self.assertEqual(self.read(0x46488F, 10), bytes.fromhex("bf 08 00 00 00 68 c1 20 00 00"))
+        self.assertEqual(self.read(0x464B07, 16), bytes.fromhex(
+            "0f be 1c 2a 8a c3 d0 e0 2a c8 88 8d 30 35 66 00"))
+        self.assertEqual(self.read(0x464B2B, 53), bytes.fromhex(
+            "ff 15 a8 73 5a 00 c1 f8 02 99 8d 4f 01 f7 f9 8b c7 8b ca 99 "
+            "2b c2 8a d3 d1 f8 2b c8 8d 04 76 02 d1 46 8b 0c 85 28 33 66 00 "
+            "83 fe 08 89 74 24 14 88 14 29 7c b9"))
+        self.assertEqual(self.read(0x464B70, 7), bytes.fromhex("41 81 f9 81 00 00 00"))
+        self.assertEqual(129 * 130 // 2, 0x20c1)
+
+    def test_normal_fuzzy_circles_use_separate_fixed_widths_and_shifted_texture_windows(self):
+        self.assertEqual(self.read(0x465862, 23), bytes.fromhex(
+            "8d 88 30 35 66 00 89 4c 24 10 8b 4a 0c 8d 0c 49 8b 4c 8f 2c 8d 34 41"))
+        self.assertEqual(self.read(0x4658BC, 18), bytes.fromhex(
+            "8b 44 24 10 8b 5c 24 38 33 d2 8b f1 8a 10 80 7b 18 00"))
+        self.assertEqual(self.read(0x46482C, 11), bytes.fromhex("66 0f be 5c 33 ff 2b eb 66 01 2a"))
+        self.assertEqual(self.read(0x464413, 11), bytes.fromhex("8b 7b 0c 8b 44 24 3c 8b 16 03 f8"))
+        self.assert_call(0x46588D, 0x4643D0)
+
+    def test_circle_dispatch_clamps_signed_fuzz_and_combined_extent_before_normal_fill(self):
+        self.assertEqual(self.read(0x467535, 8), bytes.fromhex("c7 44 24 14 07 00 00 00"))
+        self.assertEqual(self.read(0x46753D, 30), bytes.fromhex(
+            "3b d3 89 5c 24 10 7d 06 8d 54 24 10 eb 0b 83 fa 07 8d 54 24 14 7f 02 8b d0 8b 12 89 10 8b"))
+        self.assertEqual(self.read(0x46755F, 7), bytes.fromhex("8d 44 10 ff 83 f8 7f"))
+        self.assertEqual(self.read(0x467587, 7), bytes.fromhex("b8 80 00 00 00 2b c2"))
+        self.assert_call(0x467715, 0x4657C0)
+
+    def test_circle_outline_modes_dispatch_to_distinct_native_material_paths(self):
+        self.assertEqual([self.uint(0x467764 + index * 4) for index in range(5)],
+                         [0x4676df, 0x4676c4, 0x46772d, 0x467712, 0x46772d])
+        self.assert_call(0x4676C7, 0x467360)
+        self.assert_call(0x467715, 0x4657C0)
+        self.assert_call(0x467730, 0x465A70)
+        self.assert_call(0x46774B, 0x466000)
+        self.assertEqual(self.read(0x465B6B, 16), bytes.fromhex(
+            "8b 41 1c 85 c0 0f 94 c0 83 79 10 00 88 44 24 13"))
+        self.assertEqual(self.read(0x465BF5, 11), bytes.fromhex("8b 43 14 33 d2 47 8a 16 8b f1 4a"))
+
+    def test_thick_outline_uses_smaller_fuzzy_lookup_and_asymmetric_left_edge_clamp(self):
+        self.assertEqual(self.read(0x4660DE, 17), bytes.fromhex(
+            "8b 42 1c 48 89 44 24 28 8d 0c 00 3b e9 89 4c 24 34"))
+        self.assertEqual(self.read(0x4660EF, 2), bytes.fromhex("7f 73"))
+        self.assert_call(0x46617C, 0x4643D0)
+        self.assertEqual(self.read(0x4663DB, 51), bytes.fromhex(
+            "8a 0e 2b d1 8b 4c 24 34 89 54 24 40 0f be 31 0f be 0f 2b ce 03 c8 "
+            "83 f9 01 89 4c 24 44 7d 06 8d 44 24 3c eb 0c 3b ca 8d 44 24 40 "
+            "7f 04 8d 44 24 44 8b 08"))
+        # Texture orientation is updated before material dispatch, even if its fill never samples.
+        self.assert_call(0x459687, 0x458740)
+        self.assert_call(0x4596AE, 0x467500)
+
+    def test_textured_one_pixel_two_edge_outline_differs_from_flat_right_edge_addressing(self):
+        self.assertEqual(self.read(0x4661E6, 16), bytes.fromhex(
+            "8a 08 8b 54 24 20 83 e9 02 80 7b 18 00 8d 45 03"))
+        self.assertEqual(self.read(0x4662E5, 6), bytes.fromhex("8a 17 8b 74 24 20"))
+        self.assertEqual(self.read(0x4662EB, 2), bytes.fromhex("88 10"))
+        self.assertEqual(self.read(0x4666BE, 13), bytes.fromhex("8a 10 33 c9 8a 0f 8d 2c 4e 88 54 29 fd"))
+
+    def test_highlight_material_uses_fixed_palette_layers_and_zero_fuzz_untextured_children(self):
+        self.assertEqual(self.read(0x467368, 7), bytes.fromhex("33 db b8 f4 00 00 00"))
+        self.assertEqual(self.read(0x467378, 36), bytes.fromhex(
+            "89 5c 24 30 89 44 24 34 89 44 24 38 89 5c 24 3c 89 5c 24 40 89 5c 24 44 "
+            "88 5c 24 48 c7 44 24 4c ff ff ff ff"))
+        for index, color in enumerate((27, 20, 19, 17, 14, 12, 10)):
+            instruction = 0x4673D4 + index * 8
+            self.assertEqual(self.read(instruction, 4), bytes([0xc7, 0x44, 0x24, 0x18 + index * 4]))
+            self.assertEqual(self.uint(instruction + 4), color)
+        self.assert_call(0x467410, 0x467500)
+        self.assert_call(0x4674CD, 0x467500)
+        self.assertEqual(self.uint(0x467420), 0x99999999)
+        self.assertEqual(self.read(0x467434, 3), bytes.fromhex("c1 fa 02"))
+        self.assertEqual(self.read(0x467459, 2), bytes.fromhex("d1 fa"))
+        self.assertEqual(self.uint(0x46746D), 0xd5555555)
+        self.assertEqual(self.read(0x467475, 2), bytes.fromhex("d1 fa"))
+        self.assertEqual(self.read(0x46748F, 9), bytes.fromhex("f7 ea 8b c2 c1 e8 1f 03 d0"))
+
+    def test_line_layering_defaults_before_balls_and_tenth_field_overrides_after_flag(self):
+        self.assertEqual(self.read(0x46E9D8, 5), bytes.fromhex("bd 01 00 00 00"))
+        self.assertEqual(self.read(0x46E9E0, 6), bytes.fromhex("89 ae 20 32 00 00"))
+        self.assertEqual(self.read(0x46ED82, 6), bytes.fromhex("8d 91 20 32 00 00"))
+        self.assertEqual(self.uint(0x46EE01), 0x640D58)
+        name = b"[Draw Linez Before Ballz]\0"
+        self.assertEqual(self.read(0x640D58, len(name)), name)
+        self.assertEqual(self.read(0x4712D3, 18), bytes.fromhex(
+            "8b 85 20 32 00 00 3b c3 8d bc d5 d4 37 00 00 0f 94 c1"))
+        self.assert_call(0x4712EC, 0x472A80)
+        self.assertEqual(self.read(0x472CFE, 16), bytes.fromhex(
+            "83 f9 ff 74 07 85 c9 0f 95 c1 eb 04 8a 4c 24 40"))
+        self.assertEqual(self.read(0x472D15, 3), bytes.fromhex("88 4e 24"))
+
+    def test_line_widths_use_odd_diameters_integer_percentages_and_symmetric_corner_rounding(self):
+        self.assertEqual(self.uint(0x5A9498), 127)
+        self.assertEqual(self.read(0x45A691, 12), bytes.fromhex("0f bf 94 71 44 01 00 00 8d 44 12 ff"))
+        self.assertEqual(self.read(0x45A6E1, 27), bytes.fromhex(
+            "8b 49 0c 0f af c8 b8 1f 85 eb 51 f7 e9 c1 fa 05 8b 4c 24 60 8b c2 c1 e8 1f 03 d0"))
+        for address in (0x468575, 0x4685A2, 0x4685F7, 0x46861F):
+            self.assert_call(address, 0x45B320)
+        self.assertEqual(struct.unpack("<d", self.read(0x5A9570, 8))[0], 0.5)
+        self.assertEqual(struct.unpack("<d", self.read(0x5A9578, 8))[0], 0.0)
+        self.assertEqual(self.read(0x45B356, 4), bytes.fromhex("8d 41 01 c3"))
+        self.assertEqual(self.read(0x45B38C, 4), bytes.fromhex("8d 41 ff c3"))
+
+    def test_line_scanlines_are_inclusive_with_native_edge_ties_and_separate_lazy_fuzz(self):
+        self.assertEqual(self.read(0x468134, 46), bytes.fromhex(
+            "8b 51 30 8b c3 2b c6 2b de 8d 44 10 01 8b d5 2b d7 89 41 28 42 "
+            "89 51 2c 8b 41 30 99 2b c2 8b d6 d1 f8 2b d0 89 79 24 85 db 89 51 20 7f 10"))
+        self.assertEqual(self.read(0x468308, 4), bytes.fromhex("85 db 7c 0c"))
+        self.assertEqual(self.read(0x468353, 4), bytes.fromhex("85 db 7c 08"))
+        self.assertEqual(self.read(0x4683BD, 13), bytes.fromhex("3b f8 7d 76 8b 1d 8c 34 66 00 8b ce 53"))
+        self.assertEqual(self.read(0x468409, 34), bytes.fromhex(
+            "8b 54 24 14 8b 5a 30 ff d5 c1 f8 02 99 8d 4b 01 f7 f9 8b c3 8b ca "
+            "99 2b c2 8b 16 d1 f8 2b c8 89 0c ba"))
+
+    def test_flat_line_outline_modes_distinguish_scanline_edges_from_straight_overlays(self):
+        self.assertEqual(self.read(0x468D42, 30), bytes.fromhex(
+            "8b 4e 38 83 f9 ff 0f 84 54 01 00 00 85 c9 74 0e 83 f9 01 "
+            "0f 84 47 01 00 00 e9 99 01 00 00"))
+        self.assertEqual(self.read(0x468D73, 15), bytes.fromhex(
+            "8b 4d 04 2b c8 41 83 f9 02 0f 8e ce 00 00 00"))
+        self.assertEqual(self.read(0x468EFD, 10), bytes.fromhex("83 7e 38 01 0f 85 44 03 00 00"))
+
+    def test_paintball_parser_defaults_projection_normalizes_direction_and_resolves_materials(self):
+        self.assertEqual(self.read(0x47424F, 7), bytes.fromhex("c6 45 44 01 89 7d 48"))
+        self.assertEqual(self.read(0x4743FA, 12), bytes.fromhex("8b 44 24 58 85 c0 0f 95 c1 88 4d 44"))
+        self.assertEqual(self.read(0x474414, 42), bytes.fromhex(
+            "81 7d 38 ff 00 00 00 75 07 c7 45 38 f5 00 00 00 83 7d 38 08 75 07 "
+            "c7 45 38 f8 00 00 00 83 7d 38 09 75 07 c7 45 38 07 00 00 00"))
+        self.assertEqual(self.read(0x474476, 31), bytes.fromhex(
+            "8b 45 68 8b 55 38 83 f8 ff 89 55 50 74 0a 83 f8 fc 74 05 83 f8 fd 75 07 c7 45 54 ff ff ff ff"))
+        self.assertEqual(self.read(0x4744B0, 10), bytes.fromhex("de c1 d9 fa dc 3d 40 95 5a 00"))
+        self.assertEqual(struct.unpack("<d", self.read(0x5A9540, 8))[0], 1.0)
+
+    def test_paintball_parent_size_integer_percentage_and_front_projection(self):
+        self.assertEqual(self.read(0x458B97, 20), bytes.fromhex(
+            "8b 42 28 2b c5 49 48 83 f8 04 89 44 24 1c 0f 8c 35 02 00 00"))
+        self.assertEqual(self.read(0x474659, 32), bytes.fromhex(
+            "8b 4b 18 b8 1f 85 eb 51 0f af ce f7 e9 c1 fa 05 8b c2 57 c1 e8 1f 03 d0 b9 06 00 00 00 89 53 24"))
+        self.assertEqual(self.read(0x4748E4, 9), bytes.fromhex("8b 43 08 33 f6 3b c6 7c 0c"))
+        self.assertEqual(self.read(0x4748F9, 36), bytes.fromhex(
+            "8b 57 20 8d 4f 20 f7 d8 3b d0 89 44 24 2c 8b d1 7c 04 8d 54 24 2c "
+            "8b 47 24 0f af 02 99 f7 39 83 f8 01 7f 0c"))
+
+    def test_paintball_rear_pole_culls_and_rear_offsets_use_radius_plus_depth(self):
+        self.assertEqual(self.read(0x47499F, 36), bytes.fromhex(
+            "8b 4b 08 85 c9 0f 8e 57 01 00 00 8b 2b 85 ed 75 13 8b 43 04 85 c0 75 0c "
+            "5f 5e 5d 32 c0 5b 83 c4 18 c2 08 00"))
+        self.assertEqual(self.read(0x4749C3, 43), bytes.fromhex(
+            "8b 43 04 8b d5 8b d8 0f af d5 0f af d8 03 d3 8b 7f 20 89 54 24 2c "
+            "03 f9 db 44 24 2c 0f af c7 d9 fa 89 44 24 2c db 44 24 2c d8 f1"))
+
+    def test_paintballs_draw_after_parent_with_clipping_and_persistent_texture_offsets(self):
+        self.assert_call(0x4596DF, 0x458B70)
+        self.assert_call(0x458BFF, 0x474640)
+        self.assert_call(0x458C29, 0x456070)
+        self.assert_call(0x458C6B, 0x456170)
+        self.assert_call(0x458C7D, 0x458E00)
+        self.assertEqual(self.read(0x474B53, 7), bytes.fromhex("52 89 be 88 00 00 00"))
+        self.assert_call(0x474B5A, 0x467500)
+        self.assertEqual(self.read(0x458D9C, 12), bytes.fromhex("8b 13 03 d1 89 13 8b 50 04 01 53 04"))
+
+    def test_paintball_clipping_insets_parent_and_visits_definitions_backwards(self):
+        self.assertEqual(self.read(0x466A72, 22), bytes.fromhex(
+            "8b 51 1c 89 5c 24 2c 4a 8d 44 24 54 89 54 24 50 78 04 8d 44 24 50"))
+        self.assertEqual(self.read(0x458DC2, 23), bytes.fromhex(
+            "8b 4c 24 14 8b 44 24 18 81 e9 90 00 00 00 48 89 4c 24 14 89 44 24 18"))
+
+    def test_paintball_texture_branch_advances_clipped_source_and_bypasses_flat_outline(self):
+        self.assertEqual(self.read(0x466B56, 29), bytes.fromhex(
+            "8b 43 10 85 c0 0f 84 58 02 00 00 8b 54 24 74 8d 4c 24 3c 51 56 52 8b cd e8 5d d8 ff ff"))
+        self.assertEqual(self.read(0x466C58, 16), bytes.fromhex(
+            "8b 4c 24 40 8d 14 43 8d 34 08 8b 4c 24 74 03 c2"))
+        self.assertEqual(self.read(0x466DB9, 31), bytes.fromhex(
+            "8b 4c 24 3c 8d 04 09 3b f0 0f 8e 60 03 00 00 83 7b 1c ff 0f 84 56 03 00 00 8b ce 2b c8 8d 41"))
+
+    def test_line_coats_select_inherited_endpoint_and_share_texture_remapping(self):
+        self.assertEqual(self.read(0x45A823, 24), bytes.fromhex(
+            "83 f9 ff 8b ee 74 02 8b ef 8b 4c 24 10 8b 8c a9 d4 d7 00 00 89 4c 24 18"))
+        self.assertEqual(self.read(0x45A8B0, 23), bytes.fromhex(
+            "8b 34 aa 3b f7 74 47 83 f9 0a 7c 42 81 f9 96 00 00 00 7d 3a 51 8b ce"))
+        self.assert_call(0x45A8C7, 0x492360)
+
+    def test_line_coats_center_rectangles_and_sample_interior_after_left_edge(self):
+        self.assertEqual(self.read(0x46894F, 19), bytes.fromhex(
+            "8b 54 24 18 2b c2 8b cb 99 2b c2 8b 13 d1 f8 89 44 24 2c"))
+        self.assertEqual(self.read(0x468977, 19), bytes.fromhex(
+            "8b 54 24 1c 2b c2 8b cb 99 2b c2 8b 13 d1 f8 89 44 24 30"))
+        self.assertEqual(self.read(0x468A25, 19), bytes.fromhex(
+            "8b 54 24 1c 8b 4d 00 8d 42 fe 8b 54 24 24 8d 54 11 01 41"))
+        self.assertEqual(self.read(0x468D0F, 24), bytes.fromhex(
+            "8b 44 24 24 8b 4c 24 10 8b 54 24 28 03 c1 8b 4c 24 14 83 ed 08 03 fa 49"))
+
+    def test_lines_are_endpoint_owned_reverse_order_once_and_skip_zero_radius(self):
+        self.assert_call(0x45957D, 0x458E30)
+        self.assert_call(0x4596AE, 0x467500)
+        self.assertEqual(self.read(0x459731, 8), bytes.fromhex("c6 84 37 14 90 00 00 01"))
+        self.assert_call(0x459794, 0x458E30)
+        self.assertEqual(self.read(0x458E62, 8), bytes.fromhex("8b 8c 28 d4 87 00 00 49"))
+        self.assertEqual(self.read(0x458E90, 7), bytes.fromhex("8a 14 1e 84 d2 75 4f"))
+        self.assertEqual(self.read(0x458E97, 43), bytes.fromhex(
+            "8a 90 f8 37 00 00 84 d2 74 21 8b 90 d4 37 00 00 "
+            "80 bc 3a 14 90 00 00 00 74 35 8b 80 d8 37 00 00 "
+            "8a 94 38 14 90 00 00 84 d2 74 24"))
+        self.assert_call(0x458ED9, 0x45A570)
+        self.assertEqual(self.read(0x458EE2, 5), bytes.fromhex("c6 04 1e 01 49"))
+        self.assertEqual(self.read(0x45A60F, 30), bytes.fromhex(
+            "66 83 bc 70 44 01 00 00 00 0f 8e 16 03 00 00 "
+            "66 83 bc 78 44 01 00 00 00 0f 8e 07 03 00 00"))
+
+    def test_pet_vtables_resolve_update_and_script_methods(self):
+        primary = 0x5B7E28
+        for slot, target in [
+            (0x120, 0x47E700), (0x124, 0x485960), (0x128, 0x4824F0),
+            (0x4A0, 0x4D35D0), (0x4F0, 0x51D770), (0x4F4, 0x51D8D0), (0x50C, 0x51D5E0),
+        ]:
+            with self.subTest(slot=hex(slot)):
+                self.assertEqual(self.uint(primary + slot), target)
+        self.assertEqual(self.uint(0x4CFB23 + 2), primary)
+        self.assertEqual(self.uint(0x4CFB3D + 6), 0x5B7DC0)
+        self.assertEqual(self.uint(0x5B7DC0 + 0x10), 0x48FD00)
+        self.assertEqual(self.uint(0x5B7DC0 + 4), 0x4D33C0)
+
+    def test_normal_update_blinks_before_state_dispatch(self):
+        self.assert_virtual_call(0x4D315F, 2, 0x4F4)
+        self.assert_virtual_call(0x4D3169, 0, 0x50C)
+        self.assert_virtual_call(0x51D5E5, 0, 0x4F0)
+        # Host + 0x8d0 is primary + 0x3d00, the state-machine subobject.
+        self.assertEqual(self.read(0x4D2DB6, 2), bytes([0x8D, 0xB7]))
+        self.assertEqual(struct.unpack("<i", self.read(0x4D2DB8, 4))[0], -0x3430)
+        self.assertEqual(self.read(0x4D31C8, 6), bytes([0x8D, 0x8F]) + struct.pack("<I", 0x8D0))
+        self.assert_virtual_call(0x4D31CE, 2, 0x10)
+        self.assertEqual(self.read(0x48FD0A, 3), bytes([0xFF, 0x50, 4]))
+        self.assert_call(0x4D33E5, 0x50C100)
+        self.assert_virtual_call(0x50502A, 0, 0x4A0)
+
+    def test_script_gate_uses_tick_equality_and_completion_bit(self):
+        self.assertEqual(self.read(0x4D35D8, 6), bytes([0x8B, 0x8E]) + struct.pack("<I", 0x3E18))
+        self.assertEqual(self.read(0x4D35DE, 6), bytes([0x8B, 0x90]) + struct.pack("<I", 0x368))
+        self.assertEqual(self.read(0x4D35E4, 2), bytes([0x3B, 0xCA]))
+        self.assertEqual(self.read(0x4D35E6, 2), bytes([0x75, 0x4D35EE - 0x4D35E8]))
+        self.assertEqual(self.read(0x4D35E8, 6), bytes([0xB0, 1, 0x5E, 0xC2, 4, 0]))
+        self.assert_call(0x4D35F0, 0x4826C0)
+        self.assertEqual(self.read(0x4D35F9, 2), bytes([0xA8, 1]))
+        self.assertEqual(self.read(0x4D35FB, 2), bytes([0x89, 2]))
+        self.assertEqual(self.read(0x4D35FD, 2), bytes([0x75, 0x4D3610 - 0x4D35FF]))
+        self.assertEqual(self.read(0x4D3604, 6), bytes([0x8B, 0x80]) + struct.pack("<I", 0x368))
+        self.assertEqual(self.read(0x4D360A, 6), bytes([0x89, 0x86]) + struct.pack("<I", 0x3E18))
+
+    def test_full_and_light_script_paths_update_existing_eye_outputs(self):
+        self.assert_virtual_call(0x485167, 0, 0x124)
+        self.assert_virtual_call(0x48261A, 2, 0x124)
+        self.assert_call(0x48263D, 0x454B50)
+        for read_at, call_at, write_at, output in [
+            (0x485C6A, 0x485C82, 0x485C8D, 0x322C),
+            (0x485C93, 0x485CAB, 0x485CB6, 0x3228),
+        ]:
+            with self.subTest(output=hex(output)):
+                self.assertEqual(self.read(read_at, 6), bytes([0x8B, 0x86]) + struct.pack("<I", output))
+                self.assert_call(call_at, 0x46A4A0)
+                self.assertEqual(self.read(write_at, 6), bytes([0x89, 0x86]) + struct.pack("<I", output))
+
+    def test_screen_targets_use_projected_neck_and_only_set_aim_targets(self):
+        self.assertEqual(self.uint(0x5B7E28 + 0xC4), 0x480CB0)
+        self.assertEqual(self.uint(0x5B7E28 + 0xC8), 0x480BA0)
+        for key_at, call_at in [(0x480BF2, 0x480C0A), (0x480D48, 0x480D60)]:
+            with self.subTest(call=hex(call_at)):
+                self.assertEqual(self.read(key_at, 6), bytes([0x8B, 0x82]) + struct.pack("<I", 0x87C))
+                self.assert_call(call_at, 0x455140)
+        self.assert_call(0x455147, 0x4564B0)
+        for at in (0x455162, 0x455181):
+            self.assertEqual(self.read(at, 2)[0], 0x2B)
+        for at in (0x45516A, 0x455186):
+            self.assertEqual(self.read(at, 2)[0], 0x03)
+        for at in (0x480BB6, 0x480C71, 0x480C99, 0x480CDA, 0x480CE6,
+                   0x480CF2, 0x480CFE, 0x480DD7, 0x480DFF, 0x480F95, 0x480FA1):
+            self.assert_call(at, 0x469BE0)
+        self.assertEqual(self.read(0x480C9E, 10),
+                         bytes([0xC7, 0x86]) + struct.pack("<II", 0x3240, 1))
+
+    def test_iris_conversion_uses_negative_ten_and_explicit_reverse_flag(self):
+        self.assertEqual(struct.unpack("<f", self.read(0x5AA910, 4))[0], -1.0)
+        for at in (0x480C26, 0x480D7A):
+            self.assertEqual(self.read(at, 6), bytes([0x8A, 0x86]) + struct.pack("<I", 0x3048))
+        for at in (0x480C59, 0x480C81, 0x480DBF, 0x480DE7):
+            with self.subTest(multiply=hex(at)):
+                self.assertEqual(self.read(at, 5), bytes([0xB8]) + struct.pack("<I", 0x99999999))
+                self.assertEqual(self.read(at + 5, 5), bytes([0xF7, 0xE9, 0xC1, 0xFA, 2]))
+        for at in (0x480C52, 0x480C7A, 0x480DB8, 0x480DE0, 0x480E58, 0x480E93, 0x480EA0):
+            self.assert_call(at, 0x594300)
+        self.assertEqual(self.read(0x594300, 6), bytes([0xFF, 0x25]) + struct.pack("<I", 0x5A73B0))
+
+    def test_head_target_distance_and_seam_thresholds(self):
+        self.assertEqual(self.read(0x480E42, 2), bytes([0xD9, 0xF3]))  # fpatan
+        self.assertEqual(self.read(0x480E56, 2), bytes([0xD9, 0xFA]))  # fsqrt
+        self.assertEqual(self.read(0x480E5E, 6), bytes([0xF7, 0xBE]) + struct.pack("<I", 0x303C))
+        self.assertEqual(self.read(0x480E64, 5), bytes([0x8D, 0x04, 0x40, 0xD1, 0xE0]))
+        self.assertEqual(self.read(0x480E69, 3), bytes([0x83, 0xF8, 64]))
+        self.assertEqual(self.read(0x480E7C, 3), bytes([0x83, 0xF8, 192]))
+        self.assertEqual(self.read(0x480E8F, 2), bytes([0xD9, 0xFF]))  # fcos
+        self.assertEqual(self.read(0x480E9A, 2), bytes([0xD9, 0xFE]))  # fsin
+        self.assertEqual(self.read(0x480EF9, 3), bytes([0x83, 0xF8, 64]))
+        self.assertEqual(self.uint(0x480F3B + 2), 130)
+        self.assertEqual(self.uint(0x480F5F + 2), (-130) & 0xFFFFFFFF)
+        self.assertEqual(self.read(0x480F56, 3), bytes([0x83, 0xF8, 192]))
+        self.assertEqual(self.read(0x480F7E, 3), bytes([0x83, 0xF8, 64]))
+        self.assert_call(0x480F86, 0x490760)
+
+    def test_pet_initialization_overrides_generic_head_yaw_and_pitch_rates(self):
+        for at in (0x4D0DB3, 0x4D0DC9):
+            with self.subTest(setup=hex(at)):
+                self.assertEqual(self.read(at, 11),
+                                 bytes([0x6A, 0, 0x6A, 90, 0x6A, 2, 0x68]) + struct.pack("<I", 2000))
+        self.assertEqual(self.read(0x4D0DBE, 6), bytes([0x8D, 0x8E]) + struct.pack("<I", 0x408))
+        self.assertEqual(self.read(0x4D0DD4, 6), bytes([0x8D, 0x8E]) + struct.pack("<I", 0x4C0))
+        self.assert_call(0x4D0DC4, 0x469C10)
+        self.assert_call(0x4D0DDA, 0x469C10)
+
+    def test_tracked_refresh_uses_hold_point_and_preserves_absent_or_eyes_only_gates(self):
+        self.assertEqual(self.read(0x484C8D, 6), bytes([0x8B, 0x8E]) + struct.pack("<I", 0x3384))
+        self.assertEqual(self.read(0x484C95, 2), bytes([0x74, 0x484CFA - 0x484C97]))
+        self.assert_virtual_call(0x484C9E, 2, 0x34)
+        self.assertEqual(self.read(0x484CA1, 6), bytes([0x8A, 0x86]) + struct.pack("<I", 0x3034))
+        self.assertEqual(self.read(0x484CA9, 2), bytes([0x74, 0x484CBC - 0x484CAB]))
+        self.assert_virtual_call(0x484CB4, 2, 0xC8)
+        self.assertEqual(self.read(0x484CBA, 2), bytes([0xEB, 0x484CFA - 0x484CBC]))
+        self.assert_virtual_call(0x484CC9, 2, 0x58)
+        self.assertEqual(self.read(0x484CD0, 5), bytes([0xBF]) + struct.pack("<I", 1))
+        self.assert_virtual_call(0x484CE0, 2, 0x54)
+        self.assertEqual(self.read(0x484CE7, 3), bytes([0x83, 0xCF, 0xFF]))
+        self.assert_virtual_call(0x484CF4, 0, 0xC4)
+        self.assertEqual(self.read(0x4819DE, 6), bytes([0x8D, 0x8E]) + struct.pack("<I", 0x3378))
+        self.assertEqual(self.read(0x481A32, 6), bytes([0x88, 0x9E]) + struct.pack("<I", 0x3034))
+
+    def test_pet_depth_relations_compare_draw_bottoms_strictly(self):
+        for slot, target in [(0x34, 0x48D490), (0x54, 0x420C30), (0x58, 0x420C60)]:
+            self.assertEqual(self.uint(0x5B7E28 + slot), target)
+        for start, condition in [(0x420C30, 0x9F), (0x420C60, 0x9C)]:
+            with self.subTest(getter=hex(start)):
+                self.assert_virtual_call(start + 0x0A, 0, 0x28)
+                self.assert_virtual_call(start + 0x13, 2, 0x28)
+                self.assertEqual(self.read(start + 0x16, 6), bytes([0x8B, 0x40, 0x0C, 0x8B, 0x57, 0x0C]))
+                self.assertEqual(self.read(start + 0x1E, 5), bytes([0x3B, 0xC2, 0x0F, condition, 0xC1]))
+
+    def test_target_refresh_precedes_swing_overlays_easing_and_alignment_cache_write(self):
+        self.assert_virtual_call(0x484CF4, 0, 0xC4)
+        self.assert_virtual_call(0x484D08, 2, 0x128)
+        self.assertEqual(self.read(0x484D0E, 6), bytes([0x8B, 0x86]) + struct.pack("<I", 0x2D54))
+        self.assertEqual(self.read(0x484D1C, 2), bytes([0x0F, 0x8E]))
+        displacement = struct.unpack("<i", self.read(0x484D1E, 4))[0]
+        self.assertEqual(0x484D22 + displacement, 0x485163)
+        self.assertEqual(self.read(0x484D22, 6), bytes([0x8D, 0xBE]) + struct.pack("<I", 0x341C))
+        self.assertEqual(self.read(0x48513E, 2), bytes([0x7E, 0x485163 - 0x485140]))
+        self.assert_virtual_call(0x485167, 0, 0x124)
+        self.assert_call(0x485186, 0x452750)
+        self.assertEqual(self.read(0x48518B, 5), bytes([0x2B, 0xF8, 0x83, 0xC7, 64]))
+        self.assert_call(0x485191, 0x490760)
+        self.assertEqual(self.read(0x48519F, 6), bytes([0x89, 0x86]) + struct.pack("<I", 0x32DC))
+        self.assert_call(0x485230, 0x454B50)
+
+    def test_look_geometry_uses_primary_ball_state_and_cartesian_cache_key(self):
+        self.assertEqual(self.read(0x480BFE, 6), bytes([0x8D, 0x86]) + struct.pack("<I", 0x31B8))
+        self.assert_call(0x480C0A, 0x455140)
+        self.assert_call(0x455147, 0x4564B0)
+        self.assertEqual(self.read(0x456510, 5), bytes([0xB9]) + struct.pack("<I", 0x39))
+        self.assertEqual(self.read(0x456519, 2), bytes([0xF3, 0xA7]))
+        self.assertEqual(self.read(0x456525, 5), bytes([0xB9]) + struct.pack("<I", 4))
+        self.assertEqual(self.read(0x4565C6, 6), bytes([0x8D, 0xBB]) + struct.pack("<I", 0xB4))
+        self.assertEqual(self.read(0x4565D2, 3), bytes([0x8B, 0x4F, 0x14]))
+        self.assertEqual(self.read(0x4565FC, 7), bytes([0x8A, 0x84, 0x1E]) + struct.pack("<I", 0xDC))
+        self.assert_call(0x456612, 0x455920)
+        self.assertEqual(self.read(0x45661F, 3), bytes([0x83, 0xFE, 5]))
+
+    def test_native_frame_origin_includes_radii_margin_and_short_storage(self):
+        self.assertEqual(self.read(0x4564D5, 5), bytes([0xB8]) + struct.pack("<I", 9999))
+        self.assert_call(0x456C67, 0x457010)
+        # Radius zero still reaches subtraction/comparison; it is not a visibility gate.
+        self.assertEqual(self.read(0x456CE6, 16),
+                         bytes.fromhex("0f bf 10 03 4c 24 24 0f bf 01 2b c2 3b c6 7d 04"))
+        self.assertEqual(self.read(0x456D13, 2), bytes([0x2B, 0xC2]))
+        self.assertEqual(self.read(0x456D93, 6), bytes([0x83, 0xE9, 5, 0x83, 0xEA, 5]))
+        self.assertEqual(self.read(0x456DFB, 3), bytes([0x66, 0x89, 0x0F]))
+        self.assertEqual(self.read(0x456E03, 4), bytes([0x66, 0x89, 0x4F, 2]))
+        self.assertEqual(self.read(0x45515F, 3), bytes([0x0F, 0xBF, 0x10]))
+        self.assertEqual(self.read(0x45517D, 4), bytes([0x0F, 0xBF, 0x78, 2]))
+
+    def test_cartesian_cache_starts_empty_and_scans_valid_slots_in_index_order(self):
+        self.assertEqual(self.read(0x453953, 2), bytes.fromhex("33 db"))
+        for address, field in [(0x4539FA, 0x7B28), (0x453A00, 0x7B2C)]:
+            self.assertEqual(self.read(address, 6), bytes([0x89, 0x9E]) + struct.pack("<I", field))
+        self.assertEqual(self.read(0x4543C0, 10),
+                         bytes([0xC7, 0x85]) + struct.pack("<II", 0x130, 0))
+        self.assertEqual(self.read(0x4564F7, 2), bytes.fromhex("33 c0"))
+        self.assertEqual(self.read(0x456506, 6), bytes([0x8B, 0x8E]) + struct.pack("<I", 0x120))
+        self.assertEqual(self.read(0x45650C, 4), bytes.fromhex("85 c9 74 11"))
+        self.assertEqual(self.read(0x45652A, 5), bytes.fromhex("40 03 f1 3b c1"))
+
+    def test_normal_fudgers_write_head_packet_consumed_by_cartesian_rotation(self):
+        self.assertEqual(self.read(0x485B86, 6), bytes([0x8B, 0x86]) + struct.pack("<I", 0x2D5C))
+        self.assertEqual(self.read(0x485B8C, 8), bytes.fromhex("85 c0 0f 85 7b 02 00 00"))
+        for address, field in [(0x485BC0, 0x320C), (0x485BE9, 0x3210), (0x485C12, 0x3214)]:
+            self.assertEqual(self.read(address, 6), bytes([0x89, 0x86]) + struct.pack("<I", field))
+        self.assertEqual(self.read(0x456A1A, 3), bytes.fromhex("8d 4b 54"))
+        self.assert_call(0x456A26, 0x456170)
+
+    def test_eye_outputs_use_left_slant_60_right_slant_64_but_reversed_closure_order(self):
+        for address, field in [(0x485C3B, 0x3218), (0x485C64, 0x321C),
+                               (0x485C8D, 0x322C), (0x485CB6, 0x3228)]:
+            self.assertEqual(self.read(address, 6), bytes([0x89, 0x86]) + struct.pack("<I", field))
+        self.assertEqual(self.read(0x45A0EF, 18),
+                         bytes.fromhex("3b 88 a4 08 00 00 75 05 8b 7f 60 eb 05 8b 7f 64 f7 df"))
+        self.assertEqual(self.read(0x459BD2, 18),
+                         bytes.fromhex("3b d1 75 08 8b 45 10 8b 40 74 eb 06 8b 4d 10 8b 41 70"))
+
+    def test_iris_output_storage_matches_draw_mode_and_offset_fields(self):
+        for address, field in [(0x485CDF, 0x3238), (0x485D08, 0x323C)]:
+            self.assertEqual(self.read(address, 6), bytes([0x89, 0x86]) + struct.pack("<I", field))
+        self.assertEqual(self.read(0x480C9E, 10),
+                         bytes([0xC7, 0x86]) + struct.pack("<II", 0x3240, 1))
+        self.assertEqual(self.read(0x459C4F, 6), bytes.fromhex("8b 92 88 00 00 00"))
+        self.assertEqual(self.read(0x459C6A, 6), bytes.fromhex("03 82 80 00 00 00"))
+        self.assertEqual(self.read(0x459C70, 6), bytes.fromhex("03 8a 84 00 00 00"))
+
+    def test_cartesian_misses_advance_round_robin_but_hits_only_set_selected_slot(self):
+        self.assertEqual(self.read(0x456535, 15),
+                         bytes.fromhex("8b 95 2c 7b 00 00 42 8b c2 89 95 2c 7b 00 00"))
+        self.assertEqual(self.read(0x456544, 14),
+                         bytes.fromhex("3b c1 7c 0a c7 85 2c 7b 00 00 00 00 00 00"))
+        self.assertEqual(self.read(0x45655D, 6), bytes([0x89, 0x85]) + struct.pack("<I", 0x7B28))
+        self.assertEqual(self.read(0x456733, 13),
+                         bytes.fromhex("89 85 28 7b 00 00 8b 8c 85 cc 10 00 00"))
+
+    def test_cartesian_copies_key_before_generation_can_rewrite_transform(self):
+        self.assertEqual(self.read(0x456558, 5), bytes([0xB9]) + struct.pack("<I", 0x4D))
+        self.assertEqual(self.read(0x456575, 14),
+                         bytes.fromhex("8b 90 e4 00 00 00 f3 a5 89 90 e4 00 00 00"))
+        self.assertEqual(self.read(0x4565AE, 10),
+                         bytes([0xC7, 0x80]) + struct.pack("<II", 0x120, 1))
+        self.assert_call(0x456A87, 0x4562A0)
+        self.assertEqual(self.read(0x456A8C, 3), bytes.fromhex("89 43 4c"))
+
+    def test_explicit_cache_invalidation_clears_validity_without_resetting_cursor(self):
+        self.assertEqual(self.read(0x4545B0, 39), bytes.fromhex(
+            "81 c1 cc 10 00 00 ba 04 00 00 00 8b 01 83 c1 04 83 c0 10 4a "
+            "c7 80 20 01 00 00 00 00 00 00 c7 00 ff ff ff ff 75 e5 c3"))
+
+    def test_native_bounds_skip_inactive_groups_and_omissions_not_whisker_roles(self):
+        self.assertEqual(self.read(0x456CA3, 6), bytes([0x3B, 0x8D]) + struct.pack("<I", 0x150))
+        self.assertEqual(self.read(0x456CB5, 7), bytes([0x8B, 0x94, 0x29]) + struct.pack("<I", 0x9CC))
+        self.assertEqual(self.read(0x456CBE, 2), bytes([0x0F, 0x8E]))
+        self.assertEqual(self.read(0x456CCE, 8), bytes([0x80, 0xBC, 0x11]) + struct.pack("<I", 0x35CC) + b"\0")
+        self.assertEqual(self.read(0x456CD6, 2), bytes([0x75, 0x456D55 - 0x456CD8]))
+        self.assertEqual(self.read(0x640EC0, 12), b"[Omissions]\0")
+        self.assertEqual(self.read(0x470ED7, 5), bytes([0x68]) + struct.pack("<I", 0x640EC0))
+        self.assertEqual(self.read(0x470EE7, 6), bytes([0x8D, 0x9D]) + struct.pack("<I", 0x35CC))
+
+    def test_secondary_pair_reuses_scratch_and_rotates_wide_deltas_before_short_addition(self):
+        self.assertEqual(self.read(0x455987, 6), bytes([0x8B, 0x83]) + struct.pack("<I", 0x7B34))
+        self.assertEqual(self.read(0x455991, 4), bytes([0x3B, 0xC5, 0x74, 0x4559E1 - 0x455995]))
+        self.assertEqual(self.read(0x455BA6, 2), bytes([0x2B, 0xCF]))
+        self.assertEqual(self.read(0x455BAB, 2), bytes([0x2B, 0xC7]))
+        self.assertEqual(self.read(0x455BB5, 2), bytes([0x2B, 0xD7]))
+        self.assertEqual(self.read(0x455BD4, 2), bytes([0x75, 0x455C09 - 0x455BD6]))
+        self.assert_call(0x455BFD, 0x456070)
+        self.assertEqual(self.read(0x455C15, 5), bytes([0x66, 0x01, 0x4C, 0x02, 0x0E]))
+        self.assertEqual(self.read(0x455C2D, 4), bytes([0x66, 0x01, 0x50, 4]))
+
+    def test_primary_frame_uses_required_lookup_while_secondary_slots_gate_before_optional_lookup(self):
+        self.assertEqual(self.read(0x4565B8, 3), bytes.fromhex("8b 13 52"))
+        self.assert_call(0x4565BB, 0x451F80)
+        self.assertEqual(self.read(0x4565CC, 17),
+                         bytes.fromhex("8b 07 85 c0 7c 49 8b 4f 14 85 c9 7c 42 3b c1 74 3e"))
+        self.assertEqual(self.read(0x4565DD, 3), bytes.fromhex("6a 00 50"))
+        self.assert_call(0x4565E2, 0x451EF0)
+        self.assertEqual(self.read(0x4565E7, 4), bytes.fromhex("85 c0 74 30"))
+        self.assert_call(0x4565F3, 0x451EF0)
+        self.assertEqual(self.read(0x4565F8, 4), bytes.fromhex("85 c0 74 1f"))
+
+    def test_resource_lookup_searches_linked_ranges_and_can_return_null_without_throwing(self):
+        self.assertEqual(self.read(0x451EF8, 22), bytes.fromhex(
+            "8b 90 58 01 00 00 3b f2 7c 0c 8b b8 54 01 00 00 03 fa 3b f7 7c 60"))
+        self.assertEqual(self.read(0x451F0E, 15),
+                         bytes.fromhex("8b 40 04 3b c1 75 e3 8a 44 24 10 84 c0 74 4f"))
+        self.assertEqual(self.read(0x451F6C, 7), bytes.fromhex("33 c0 5f 5e c2 08 00"))
+
+    def test_secondary_plain_frames_write_reference_target_slots_and_completion_clears_both(self):
+        self.assertEqual(self.read(0x484D22, 6), bytes([0x8D, 0xBE]) + struct.pack("<I", 0x341C))
+        self.assertEqual(self.read(0x485110, 18), bytes.fromhex(
+            "8b 87 4c f9 ff ff 89 87 50 fe ff ff 89 af 64 fe ff ff"))
+        self.assertEqual(self.read(0x484D90, 15), bytes.fromhex(
+            "83 c8 ff 89 87 64 fe ff ff 89 87 50 fe ff ff"))
+        self.assertEqual(self.read(0x485145, 6), bytes([0x8D, 0x86]) + struct.pack("<I", 0x3294))
+        self.assertEqual(self.read(0x48514D, 8), bytes.fromhex("8a 90 24 fb ff ff 88 10"))
+
+    def test_secondary_sizes_use_area_16_maxima_and_emit_nonzero_accumulators_as_shorts(self):
+        self.assertEqual(self.read(0x455A29, 2), bytes([0x29, 0x16]))
+        self.assertEqual(self.read(0x455A45, 4), bytes([0x01, 0x54, 0x8C, 0x58]))
+        self.assertEqual(self.read(0x455B00, 5), bytes([0x83, 0x7C, 0x81, 0x74, 0x10]))
+        self.assertEqual(self.read(0x455B4A, 2), bytes([0x03, 0xCA]))
+        self.assertEqual(self.read(0x455EA2, 3), bytes([0x83, 0x3A, 0]))
+        self.assertEqual(self.read(0x455EAA, 3), bytes([0x66, 0x8B, 0x3A]))
+        self.assertEqual(self.read(0x455EAD, 4), bytes([0x66, 0x89, 0x79, 2]))
+
+    def test_secondary_tongue_correction_uses_jaw_basis_and_integer_size_weight(self):
+        for address, field in [(0x455C60, 0x89E), (0x455C8E, 0x880), (0x455C94, 0x884)]:
+            self.assertEqual(self.uint(address + 2), field)
+        self.assert_call(0x455D58, 0x456070)
+        self.assertEqual(self.read(0x455D96, 4), bytes([0xF7, 0x7C, 0x24, 0x48]))
+        self.assertEqual(self.read(0x455D9A, 4), bytes([0x2B, 0x6C, 0x24, 0x38]))
+        self.assertEqual(self.read(0x455DA0, 5), bytes([0xB8]) + struct.pack("<I", 0x51EB851F))
+        self.assertEqual(self.read(0x455DB6, 2), bytes([0x03, 0xD0]))
+        self.assertEqual(self.read(0x48B0B6, 6), bytes([0x88, 0x86]) + struct.pack("<I", 0x89E))
+
+    def test_frame_rect_compares_state_before_dispatching_glue(self):
+        self.assertEqual(self.read(0x454B61, 5), bytes([0xB9]) + struct.pack("<I", 0x39))
+        self.assertEqual(self.read(0x454B70, 2), bytes([0xF3, 0xA7]))
+        self.assertEqual(self.read(0x454B72, 6), bytes([0x0F, 0x84]) + struct.pack("<i", 0x454C6C - 0x454B78))
+        self.assertEqual(self.read(0x454B78, 6), bytes([0x8B, 0x8B]) + struct.pack("<I", 0xA0))
+        self.assertEqual(self.read(0x454B80, 2), bytes([0x7C, 0x454B9B - 0x454B82]))
+        self.assert_call(0x454B8C, 0x454C80)
+        self.assertEqual(self.read(0x454B98, 3), bytes([0xC2, 12, 0]))
+
+    def test_secondary_loop_skips_inactive_references_and_reads_one_plain_word_per_slot(self):
+        self.assertEqual(self.read(0x484D2C, 14), bytes.fromhex(
+            "8b 87 4c f9 ff ff 85 c0 0f 8c e8 03 00 00"))
+        self.assertEqual(self.read(0x484D3C, 16), bytes.fromhex(
+            "8b 81 90 00 00 00 8b 91 98 00 00 00 3b c2 7f 6c"))
+        self.assertEqual(self.read(0x484DC4, 3), bytes.fromhex("8b 2c 82"))
+        self.assertEqual(self.read(0x484DD8, 7), bytes.fromhex("40 89 81 98 00 00 00"))
+        self.assertEqual(self.read(0x484DDF, 12), bytes.fromhex(
+            "81 fd 00 00 00 40 0f 8c 25 03 00 00"))
+        self.assertEqual(self.read(0x48511C, 6), bytes.fromhex("89 af 64 fe ff ff"))
+        self.assertEqual(self.read(0x485128, 6), bytes.fromhex("43 83 c7 04 3b d8"))
+
+    def test_secondary_entry_exhaustion_decrements_repeat_and_clears_reference_action_and_flag(self):
+        self.assertEqual(self.read(0x484D4C, 17), bytes.fromhex(
+            "8b 87 74 f9 ff ff 48 85 c0 89 87 74 f9 ff ff 7e 33"))
+        self.assertEqual(self.read(0x484D90, 35), bytes.fromhex(
+            "83 c8 ff 89 87 64 fe ff ff 89 87 50 fe ff ff "
+            "89 87 4c f9 ff ff 89 87 60 f9 ff ff c6 84 33 b8 2d 00 00 00"))
+        self.assertEqual(self.read(0x485145, 6), bytes.fromhex("8d 86 94 32 00 00"))
+        self.assertEqual(self.read(0x48514D, 8), bytes.fromhex("8a 90 24 fb ff ff 88 10"))
+
+    def test_secondary_repeat_999_is_restored_and_restarts_action_selection_not_cursor(self):
+        self.assertEqual(self.read(0x484D5D, 17), bytes.fromhex(
+            "3d e6 03 00 00 75 0a c7 87 74 f9 ff ff e7 03 00 00"))
+        self.assertEqual(self.read(0x484D7C, 7), bytes.fromhex("6a ff 53 50 6a ff 51"))
+        self.assert_virtual_call(0x484D85, 2, 0xB8)
+        self.assertEqual(self.uint(0x5B7E28 + 0xB8), 0x480690)
+        self.assertEqual(self.read(0x480701, 9), bytes.fromhex("8b 44 24 10 83 f8 ff 75 2c"))
+        self.assertEqual(self.read(0x48072C, 3), bytes.fromhex("8b 04 90"))
+        self.assertEqual(self.read(0x480761, 3), bytes.fromhex("f7 7f 04"))
+
+    def test_secondary_variant_selector_wraps_before_read_and_increments_once(self):
+        self.assertEqual(self.read(0x48070A, 22), bytes.fromhex(
+            "81 be c0 2d 00 00 96 00 00 00 7c 0a c7 86 c0 2d 00 00 00 00 00 00"))
+        self.assertEqual(self.read(0x480720, 22), bytes.fromhex(
+            "8b 96 c0 2d 00 00 8b 86 f4 33 00 00 8b 04 90 42 89 96 c0 2d 00 00"))
+        self.assertEqual(self.read(0x480760, 4), bytes.fromhex("99 f7 7f 04"))
+        self.assertEqual(self.read(0x480788, 18), bytes.fromhex(
+            "85 d2 8b 49 1c 8d 3c 8b 7e 08 8b 07 4a 8d 3c 87 75 f8"))
+
+    def test_script_selector_fills_150_dwords_from_shifted_imported_rand_samples(self):
+        self.assertEqual(self.read(0x47CBFB, 6), bytes.fromhex("8b 3d a8 73 5a 00"))
+        self.assertEqual(self.read(0x400000 + self.uint(0x5A73A8) + 2, 5), b"rand\0")
+        self.assertEqual(self.read(0x47CC01, 6), bytes.fromhex("89 86 f4 33 00 00"))
+        self.assertEqual(self.read(0x47CC07, 28), bytes.fromhex(
+            "33 ed ff d7 8b 8e f4 33 00 00 83 c5 04 c1 f8 02 "
+            "89 44 29 fc 81 fd 58 02 00 00 7c e6"))
+
+    def test_script_selector_cursor_reset_uses_a_separate_shifted_draw_modulo_150(self):
+        self.assertEqual(self.read(0x47D94B, 15), bytes.fromhex(
+            "ff 15 a8 73 5a 00 c1 f8 02 99 b9 96 00 00 00"))
+        self.assertEqual(self.read(0x47D960, 2), bytes.fromhex("f7 f9"))
+        self.assertEqual(self.read(0x47D96D, 6), bytes.fromhex("89 93 c0 2d 00 00"))
+
+    def test_selector_cursor_reset_precedes_script_file_loading_on_verified_call_paths(self):
+        self.assertEqual(self.read(0x47D910, 3), bytes.fromhex("55 8b ec"))
+        self.assertEqual(self.read(0x47D92D, 2), bytes.fromhex("8b d9"))
+        self.assertEqual(self.read(0x47D9D3, 12), bytes.fromhex(
+            "8b 55 08 6a 01 56 68 9c b7 63 00 52"))
+        self.assertEqual(self.read(0x63B79C, 3), b"rb\0")
+        self.assert_call(0x47D9E6, 0x441CE0)
+        self.assert_call(0x47DA2E, 0x441CE0)
+        warning = b'#####WARNING:  Child script file "%s"'
+        self.assertEqual(self.read(0x643804, len(warning)), warning)
+        for address in (0x4CB2C4, 0x4D1B52, 0x4EC47D):
+            with self.subTest(address=hex(address)):
+                self.assert_call(address, 0x47D910)
+        # Two callers initialize geometry/table storage before loading scripts.
+        self.assert_call(0x4CB2B5, 0x47C9F0)
+        self.assert_call(0x4EC468, 0x47C9F0)
+        self.assertEqual(self.uint(0x4CB2BD + 1), 0x649588)
+        self.assertEqual(self.read(0x649588, 26), b"\\ptzfiles\\mouse\\mouse.scp\0")
+
+    def test_native_operand_reads_literals_or_two_raw_rand_bounds_without_recursion(self):
+        self.assertEqual(self.read(0x480FB5, 16), bytes.fromhex(
+            "8b 16 8b 02 83 c2 04 3d 2f 00 00 40 89 16 75 52"))
+        self.assertEqual(self.read(0x480FC6, 29), bytes.fromhex(
+            "8b 3a 83 c2 04 89 16 8b 02 83 c2 04 2b c7 89 16 "
+            "40 8b f0 83 fe 01 7d 05 be 01 00 00 00"))
+        self.assertEqual(self.read(0x481017, 4), bytes.fromhex("5e c2 04 00"))
+
+    def test_random_operands_and_plain_sampler_use_the_same_selector_fields(self):
+        wrap = bytes.fromhex("81 b9 c0 2d 00 00 96 00 00 00 7c 0a c7 81 c0 2d 00 00 00 00 00 00")
+        consume = bytes.fromhex("8b 91 c0 2d 00 00 8b 81 f4 33 00 00 8b 04 90 42 89 91 c0 2d 00 00")
+        self.assertEqual(self.read(0x47D2C0, len(wrap)), wrap)
+        self.assertEqual(self.read(0x480FE3, len(wrap)), wrap)
+        self.assertEqual(self.read(0x47D2D6, len(consume)), consume)
+        self.assertEqual(self.read(0x480FF9, len(consume)), consume)
+        self.assertEqual(self.read(0x48100F, 7), bytes.fromhex("99 f7 fe 8b c2 03 c7"))
+
+    def test_sequence_preparation_consumes_random_endpoints_from_the_shared_table_in_order(self):
+        self.assertEqual(self.read(0x48130C, 1), b"\0")
+        self.assertEqual(self.uint(0x4812F8), 0x481058)
+        self.assertEqual(self.read(0x48105D, 6), bytes.fromhex("81 f9 2f 00 00 40"))
+        self.assertEqual(self.read(0x481079, 10), bytes.fromhex("83 fb 01 7d 05 bb 01 00 00 00"))
+        self.assertEqual(self.read(0x48109F, 6), bytes.fromhex("8b 85 f4 33 00 00"))
+        self.assertEqual(self.read(0x4810A9, 3), bytes.fromhex("99 f7 fb"))
+        self.assertEqual(self.read(0x4810BF, 6), bytes.fromhex("81 fa 2f 00 00 40"))
+        self.assertEqual(self.read(0x4810D5, 17), bytes.fromhex(
+            "83 f8 01 89 44 24 1c 7d 08 c7 44 24 1c 01 00 00 00"))
+        self.assertEqual(self.read(0x481102, 6), bytes.fromhex("8b 85 f4 33 00 00"))
+        self.assertEqual(self.read(0x481112, 7), bytes.fromhex("99 f7 7c 24 1c 03 d3"))
+
+    def test_boundary_sequence_preparation_samples_one_operand_from_the_selector_table(self):
+        self.assertEqual(self.read(0x48130D, 2), bytes([1, 2]))
+        self.assertEqual(self.uint(0x4812FC), 0x481169)
+        self.assertEqual(self.uint(0x481300), 0x481219)
+        for address in (0x481169, 0x481219):
+            with self.subTest(address=hex(address)):
+                self.assertEqual(self.read(address, 13), bytes.fromhex("8b 17 83 c7 04 81 fa 2f 00 00 40 75 53"))
+                self.assertEqual(self.read(address + 13, 20), bytes.fromhex(
+                    "8b 0f 8b 47 04 83 c7 04 2b c1 83 c7 04 40 8b d8 89 4c 24 1c"))
+                self.assertEqual(self.read(address + 33, 10), bytes.fromhex("83 fb 01 7d 05 bb 01 00 00 00"))
+                self.assertEqual(self.read(address + 43, 22), bytes.fromhex(
+                    "81 bd c0 2d 00 00 96 00 00 00 7c 0a c7 85 c0 2d 00 00 00 00 00 00"))
+                self.assertEqual(self.read(address + 65, 31), bytes.fromhex(
+                    "8b 8d c0 2d 00 00 8b 95 f4 33 00 00 8b 04 8a 41 99 f7 fb "
+                    "8b 44 24 1c 89 8d c0 2d 00 00 03 d0"))
+
+    def test_boundary_sequences_append_inclusive_frames_before_testing_unsigned_header_flags(self):
+        for setup, loop, step, lookup, flags, unlock, test, mask in (
+                (0x4811C9, 0x4811CC, 0x4811D8, 0x4811F4, 0x4811FC, 0x481208, 0x48120D, 2),
+                (0x481279, 0x48127C, 0x481288, 0x4812A4, 0x4812AC, 0x4812B8, 0x4812BD, 1)):
+            with self.subTest(mask=mask):
+                self.assertEqual(self.read(setup, 3), bytes.fromhex("8d 5a ff" if mask == 2 else "8d 5a 01"))
+                self.assertEqual(self.read(step, 4), bytes.fromhex("43 89 1c 81" if mask == 2 else "4b 89 1c 81"))
+                self.assert_call(lookup, 0x451F80)
+                self.assertEqual(self.read(flags - 3, 3), bytes.fromhex("33 c9 53"))
+                self.assertEqual(self.read(flags, 8), bytes.fromhex("66 8b 48 0c 89 4c 24 18"))
+                self.assert_call(unlock, 0x452580)
+                self.assertEqual(self.read(test, 7), bytes.fromhex("f6 44 24 14") + bytes([mask, 0x74, 0xb8]))
+                self.assertEqual(test + 7 - 72, loop)
+        # The resource-release call removes its argument, making saved +18 become +14.
+        self.assertEqual(self.read(0x452639, 3), bytes.fromhex("c2 04 00"))
+
+    def test_native_frame_pointer_adds_resource_directory_offset_before_returning_header(self):
+        self.assertEqual(self.read(0x452549, 15), bytes.fromhex(
+            "8b 8f 64 01 00 00 8b b4 9a 66 0c 00 00 03 f0"))
+        self.assert_call(0x452558, 0x442700)
+        self.assertEqual(self.read(0x452560, 2), bytes.fromhex("8b c6"))
+
+    def test_sequence_expansion_writes_before_signed_inclusive_comparisons_in_both_directions(self):
+        self.assertEqual(self.read(0x481119, 4), bytes.fromhex("3b ca 7f 26"))
+        self.assertEqual(self.read(0x481129, 3), bytes.fromhex("89 0c 83"))
+        self.assertEqual(self.read(0x481132, 12), bytes.fromhex(
+            "40 41 3b ca 89 86 90 00 00 00 7e df"))
+        self.assertEqual(self.read(0x48114F, 3), bytes.fromhex("89 0c 83"))
+        self.assertEqual(self.read(0x481158, 12), bytes.fromhex(
+            "40 49 3b ca 89 86 90 00 00 00 7d df"))
+
+    def test_script_preparation_appends_plain_words_and_continues_after_each_sequence(self):
+        self.assertEqual(self.read(0x48103A, 15), bytes.fromhex(
+            "8d 88 cd ff ff bf 83 f9 30 0f 87 7d 02 00 00"))
+        self.assertEqual(self.read(0x481035, 5), bytes.fromhex("8b 07 83 c7 04"))
+        self.assertEqual(self.read(0x4812D2, 3), bytes.fromhex("89 04 91"))
+        self.assertEqual(self.read(0x4812DB, 7), bytes.fromhex("40 89 86 90 00 00 00"))
+        for address in (0x48113E, 0x481164):
+            self.assertEqual(self.read(address, 1), b"\xe9")
+            displacement = struct.unpack("<i", self.read(address + 1, 4))[0]
+            self.assertEqual(address + 5 + displacement, 0x4812E2)
+        self.assertEqual(self.read(0x4812EB, 6), bytes.fromhex("0f 85 44 fd ff ff"))
+
+    def test_stack_random_resolution_advances_three_words_and_calls_raw_rand_in_both_span_branches(self):
+        self.assertEqual(self.read(0x48D6C9, 6), bytes.fromhex("89 91 98 00 00 00"))
+        for address in (0x48D6DD, 0x48D6E9):
+            self.assertEqual(self.read(address, 6), bytes.fromhex("89 81 98 00 00 00"))
+        for address in (0x48D6F4, 0x48D712):
+            self.assertEqual(self.read(address, 6), bytes.fromhex("ff 15 a8 73 5a 00"))
+        for address in (0x48D6FA, 0x48D718):
+            self.assertEqual(self.read(address, 3), bytes.fromhex("c1 f8 02"))
+        self.assertEqual(self.read(0x400000 + self.uint(0x5A73A8) + 2, 5), b"rand\0")
+
+    def test_stack_random_negative_span_uses_upper_bound_unlike_selector_operands(self):
+        self.assertEqual(self.read(0x48D6EF, 5), bytes.fromhex("2b f3 46 79 14"))
+        self.assertEqual(self.read(0x48D6FD, 7), bytes.fromhex("99 f7 fe 8b c2 03 c7"))
+        self.assertEqual(self.read(0x48D708, 10), bytes.fromhex("83 fe 01 7d 05 be 01 00 00 00"))
+        self.assertEqual(self.read(0x48D71B, 3), bytes.fromhex("99 f7 fe"))
+        self.assertEqual(self.read(0x48D720, 4), bytes.fromhex("8b c2 03 c3"))
+
+    def test_secondary_random_base_scan_and_emission_resolve_separately_restoring_only_queue_position(self):
+        self.assertEqual(self.read(0x484DC7, 8), bytes.fromhex("81 fd 2f 00 00 40 75 09"))
+        self.assert_call(0x484DCF, 0x48D6C0)
+        self.assertEqual(self.read(0x484FA2, 7), bytes.fromhex("3d 2f 00 00 40 75 07"))
+        self.assert_call(0x484FA9, 0x48D6C0)
+        self.assertEqual(self.read(0x485001, 31), bytes.fromhex(
+            "8b 54 88 5c 89 90 98 00 00 00 8b 88 84 00 00 00 "
+            "49 85 db 89 88 84 00 00 00 75 04 89 5c 24 20"))
+
+    def test_secondary_restart_prepares_layered_base_prefix_before_selected_script(self):
+        self.assertEqual(self.read(0x4807B3, 17), bytes.fromhex(
+            "68 63 00 00 40 50 8b 44 24 2c 50 68 3e 00 00 40 56"))
+        self.assert_virtual_call(0x4807CA, 2, 0x90)
+        self.assertEqual(self.uint(0x5B7E28 + 0x90), 0x481340)
+        self.assertEqual(self.read(0x4807E5, 3), bytes.fromhex("83 c7 04"))
+        self.assert_virtual_call(0x4807F5, 2, 0xA4)
+        self.assertEqual(self.uint(0x5B7E28 + 0xA4), 0x481020)
+        self.assert_call(0x48102C, 0x48D730)
+        self.assertEqual(self.read(0x48D76A, 18), bytes.fromhex(
+            "2b d0 c7 81 98 00 00 00 00 00 00 00 89 91 90 00 00 00"))
+        # Restart exits to the next slot, not back to this slot's token loop.
+        self.assertEqual(self.read(0x484D8B, 5), bytes([0xE9]) + struct.pack("<i", 0x485122 - 0x484D90))
+
+    def test_secondary_restart_pushes_only_the_selected_record_after_variant_traversal(self):
+        self.assertEqual(self.read(0x480792, 8), bytes.fromhex("8b 07 4a 8d 3c 87 75 f8"))
+        self.assertEqual(self.read(0x4807E5, 16), bytes.fromhex(
+            "83 c7 04 8b 84 9e 1c 34 00 00 8b ce 50 6a 00 57"))
+        self.assert_virtual_call(0x4807F5, 2, 0xA4)
+        self.assertEqual(self.uint(0x5B7E28 + 0xA4), 0x481020)
+
+    def test_layered_base_prefix_scans_first_frame_then_restores_cursor_before_emission(self):
+        self.assertEqual(self.read(0x484F42, 9), bytes.fromhex("83 fb ff 0f 85 d5 00 00 00"))
+        self.assertEqual(self.read(0x484F67, 4), bytes.fromhex("89 54 88 5c"))
+        self.assertEqual(self.read(0x484FB7, 11), bytes.fromhex("3d 00 00 00 40 89 44 24 20 7c 32"))
+        self.assertEqual(self.read(0x485001, 10), bytes.fromhex("8b 54 88 5c 89 90 98 00 00 00"))
+        self.assertEqual(self.read(0x48502C, 9), bytes.fromhex("89 84 ae 68 2d 00 00 eb 67"))
+
+    def test_frame_rect_requeries_previous_pose_with_current_transform_then_restores(self):
+        self.assert_call(0x454B9E, 0x4564B0)
+        self.assertEqual(self.read(0x454BA3, 3), bytes([0x8D, 0x75, 0x40]))
+        self.assertEqual(self.read(0x454BC2, 3), bytes([0x8D, 0x53, 0x40]))
+        self.assertEqual(self.read(0x454BCB, 2), bytes([0x89, 8]))
+        self.assertEqual(self.read(0x454BD0, 3), bytes([0x89, 0x48, 4]))
+        self.assertEqual(self.read(0x454BD6, 3), bytes([0x89, 0x48, 8]))
+        self.assertEqual(self.read(0x454BE4, 3), bytes([0x89, 0x50, 12]))
+        self.assertEqual(self.read(0x454BE0, 4), bytes([0xC6, 0x45, 0x50, 1]))
+        self.assert_call(0x454BE7, 0x4564B0)
+        self.assertEqual(self.read(0x456A72, 3), bytes([0x8A, 0x43, 0x50]))
+        self.assertEqual(self.read(0x456A77, 2), bytes([0x75, 0x456A8F - 0x456A79]))
+        self.assert_call(0x456A87, 0x4562A0)
+        self.assertEqual(self.read(0x454C59, 2), bytes([0x89, 6]))
+        self.assertEqual(self.read(0x454C5F, 3), bytes([0x89, 0x4E, 4]))
+        self.assertEqual(self.read(0x454C62, 3), bytes([0x89, 0x56, 8]))
+        self.assertEqual(self.read(0x454C65, 3), bytes([0x89, 0x46, 12]))
+        self.assertEqual(self.read(0x454C68, 4), bytes([0xC6, 0x45, 0x50, 0]))
+
+    def test_frame_rect_translates_minima_and_replaces_extents(self):
+        for address, field in [(0x454BEC, 0x108), (0x454BF2, 0x108), (0x454BF8, 0x104),
+                               (0x454C00, 0x104), (0x454C25, 0x10C), (0x454C2B, 0x104),
+                               (0x454C3A, 0x110), (0x454C40, 0x108)]:
+            self.assertEqual(self.uint(address + 2), field)
+        for address, instruction in [
+            (0x454BFE, "2b ca"), (0x454C06, "2b d0"), (0x454C11, "03 fa"), (0x454C1B, "03 f9"),
+            (0x454C31, "2b ca"), (0x454C35, "03 ca"), (0x454C37, "89 48 08"),
+            (0x454C46, "2b d1"), (0x454C4C, "03 d7"), (0x454C4E, "89 50 0c"),
+        ]:
+            expected = bytes.fromhex(instruction)
+            self.assertEqual(self.read(address, len(expected)), expected)
+
+    def test_cartesian_cache_restores_short_bounds_unlike_fresh_state_fields(self):
+        self.assertEqual(self.read(0x4564E6, 5), bytes([0xB8]) + struct.pack("<i", -9999))
+        for address in (0x456DA7, 0x456DB2):
+            self.assertEqual(self.read(address, 3), bytes([0x83, 0xC2, 5]))
+        for address, instruction in [
+            (0x456742, "0f bf 11"), (0x456745, "89 93 04 01 00 00"),
+            (0x45674B, "0f bf 51 02"), (0x45674F, "89 93 08 01 00 00"),
+            (0x456755, "0f bf 51 06"), (0x456759, "89 93 0c 01 00 00"),
+            (0x45675F, "0f bf 49 08"), (0x456763, "89 8b 10 01 00 00"),
+            (0x456DEF, "89 8b 04 01 00 00"), (0x456DFB, "66 89 0f"),
+        ]:
+            expected = bytes.fromhex(instruction)
+            self.assertEqual(self.read(address, len(expected)), expected)
+
+
+if __name__ == "__main__":
+    unittest.main()

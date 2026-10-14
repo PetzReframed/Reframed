@@ -513,19 +513,43 @@ def head_specs(sections: dict[str, list[str]], species: str, sizes: list[int]) -
     return _enlargement_specs(sections, species, sizes, "head")
 
 
+_BASE_BODY_AREAS = {
+    "cat": (3, 2, 1, 1, 15, 15, 1, 15, 12, 12, 11, 11, 10, 9, 8, 8, 5, 5, 5, 4, 4, 4, 5, 4,
+            8, 3, 2, 8, 8, 15, 15, 15, 3, 2, 7, 6, 8, 15, 10, 9, 15, 7, 6, 13, 13, 13, 13, 13,
+            13, 7, 7, 7, 6, 6, 6, 16, 16, 14, 14, 14, 14, 14, 14, 10, 9, 0, 0),
+    "dog": (3, 18, 18, 18, 12, 12, 12, 10, 8, 5, 5, 5, 7, 5, 8, 15, 3, 15, 10, 3, 7, 7, 7, 10,
+            2, 17, 17, 17, 11, 11, 11, 9, 8, 4, 4, 4, 6, 4, 8, 15, 2, 15, 9, 2, 6, 6, 6, 9,
+            1, 1, 1, 15, 8, 15, 8, 15, 15, 13, 13, 13, 13, 13, 13, 16, 16, 0, 0),
+}
+
+
+def frame_composition_specs(master: dict[str, list[str]], sections: dict[str, list[str]], model: dict) -> dict:
+    if model["species"] not in _BASE_BODY_AREAS or model["baseBallCount"] != 67:
+        raise AssetError("Secondary frames require a stock cat/dog skeleton")
+    roles = [-1, -1, -1]
+    for source in (master, sections):
+        if "key balls" not in source:
+            continue
+        roles = [-1, -1, -1]
+        rows = source["key balls"]
+        for slot in range(3):
+            if len(rows) <= slot + 3:
+                continue
+            values = numbers(rows[slot + 3])
+            if not values or not math.isfinite(values[0]) or not values[0].is_integer() or not -1 <= values[0] < 67:
+                raise AssetError("Secondary frame jaw/tongue keys must be -1 or base-ball indices")
+            roles[slot] = int(values[0])
+    return {
+        "maxSizeBalls": [i for i, area in enumerate(_BASE_BODY_AREAS[model["species"]]) if area == 16],
+        "tongue": dict(zip(("jaw", "first", "second"), roles)) if all(role >= 0 for role in roles) else None,
+    }
+
+
 def head_rotation_specs(master: dict[str, list[str]], sections: dict[str, list[str]],
                         model: dict, head: dict) -> dict:
-    defaults = {
-        "cat": (3, 2, 1, 1, 15, 15, 1, 15, 12, 12, 11, 11, 10, 9, 8, 8, 5, 5, 5, 4, 4, 4, 5, 4,
-                8, 3, 2, 8, 8, 15, 15, 15, 3, 2, 7, 6, 8, 15, 10, 9, 15, 7, 6, 13, 13, 13, 13, 13,
-                13, 7, 7, 7, 6, 6, 6, 16, 16, 14, 14, 14, 14, 14, 14, 10, 9, 0, 0),
-        "dog": (3, 18, 18, 18, 12, 12, 12, 10, 8, 5, 5, 5, 7, 5, 8, 15, 3, 15, 10, 3, 7, 7, 7, 10,
-                2, 17, 17, 17, 11, 11, 11, 9, 8, 4, 4, 4, 6, 4, 8, 15, 2, 15, 9, 2, 6, 6, 6, 9,
-                1, 1, 1, 15, 8, 15, 8, 15, 15, 13, 13, 13, 13, 13, 13, 16, 16, 0, 0),
-    }
-    if model["species"] not in defaults or model["baseBallCount"] != 67 or len(model["balls"]) > 512:
+    if model["species"] not in _BASE_BODY_AREAS or model["baseBallCount"] != 67 or len(model["balls"]) > 512:
         raise AssetError("Head rotation requires a stock cat/dog skeleton and at most 512 balls")
-    categories = list(defaults[model["species"]])
+    categories = list(_BASE_BODY_AREAS[model["species"]])
     pivot = None
     for source in (master, sections):
         if "key balls" not in source:
@@ -660,6 +684,48 @@ def added_anatomy_specs(
     return result
 
 
+def paintball_specs(sections: dict[str, list[str]], ball_count: int, colors: list[str]) -> list[dict]:
+    rows = sections.get("paint ballz", [])
+    if len(rows) > 512:
+        raise AssetError("Paint Ballz exceeds the 512-marking preview limit")
+    result = []
+    aliases = {0: 244, 255: 245, 8: 248, 9: 7}
+
+    def paint_color(value: int) -> str | None:
+        if value == -1:
+            return None
+        resolved = aliases.get(value, value)
+        if not 0 <= value <= 255 or not 0 <= resolved < len(colors):
+            raise AssetError("Paint Ballz color exceeds the breed palette")
+        return colors[resolved]
+
+    for line in rows:
+        row = numbers(line)
+        if len(row) not in (11, 12) or not all(math.isfinite(value) for value in row):
+            raise AssetError("Paint Ballz requires 11 or 12 finite values per marking")
+        if any(not row[i].is_integer() or not -(1 << 31) <= row[i] < (1 << 31)
+               for i in (0, 1, *range(5, len(row)))):
+            raise AssetError("Paint Ballz indices, size, materials and projection flag must be signed 32-bit integers")
+        ball, percent = int(row[0]), int(row[1])
+        if not 0 <= ball < ball_count or not 0 <= percent <= 100:
+            raise AssetError("Paint Ballz requires an existing parent and size from 0 through 100 percent")
+        length = math.hypot(*row[2:5])
+        if length == 0 or not math.isfinite(length):
+            raise AssetError("Paint Ballz direction must have a finite nonzero length")
+        fill, edge, fuzz, outline, group, texture = map(int, row[5:11])
+        if fill < 0 or texture < -1 or texture >= len(sections.get("texture list", [])):
+            raise AssetError("Paint Ballz requires a palette fill and a valid texture index or -1")
+        color, outline_color = paint_color(fill), paint_color(edge)
+        result.append({
+            "ball": ball, "sizePercent": percent, "direction": row[2:5],
+            "colorIndex": fill, "color": color,
+            "outlineColorIndex": edge, "outlineColor": None if outline in (-1, -3, -4) else outline_color,
+            "fuzz": fuzz, "outline": outline, "colorGroup": group, "texture": texture,
+            "project": bool(row[11]) if len(row) == 12 else True,
+        })
+    return result
+
+
 def breed_geometry(
     sections: dict[str, list[str]], sizes: list[int],
     frames: list[list[list[int]]], colors: list[str],
@@ -725,6 +791,12 @@ def breed_geometry(
     for parent, offset in additions:
         for frame in points:
             frame.append([frame[parent][axis] + offset[axis] for axis in range(3)])
+    before_rows = sections.get("draw linez before ballz", ["1"])
+    before_values = numbers(before_rows[0]) if len(before_rows) == 1 else []
+    if (len(before_values) != 1 or not math.isfinite(before_values[0]) or
+            not before_values[0].is_integer() or not -(1 << 31) <= before_values[0] < (1 << 31)):
+        raise AssetError("Invalid [Draw Linez Before Ballz]: expected one signed 32-bit integer")
+    default_draw_after = before_values[0] == 0
     lines = []
     for line in sections.get("linez", []):
         row = row_values("Linez", line, 8)
@@ -732,17 +804,27 @@ def breed_geometry(
         end = index(row[1], len(balls), "line end")
         if min(row[6:8]) < 0:
             raise AssetError("Line thickness percentages cannot be negative")
+        texture_ball = start if row[3] == -1 else end if row[3] == -2 else None
+        draw_after = default_draw_after
+        if len(row) > 9:
+            if not row[9].is_integer() or not -(1 << 31) <= row[9] < (1 << 31):
+                raise AssetError("Line draw-after override must be a signed 32-bit integer")
+            if row[9] != -1:
+                draw_after = row[9] != 0
         lines.append({
             "start": start, "end": end, "fuzz": row[2],
-            "color": balls[start]["color"] if row[3] == -1 else color(row[3]),
+            "color": balls[texture_ball]["color"] if texture_ball is not None else color(row[3]),
+            "textureBall": texture_ball,
             "leftColor": color(row[4], True), "rightColor": color(row[5], True),
             "startWidth": row[6] / 100, "endWidth": row[7] / 100,
+            "drawAfter": draw_after,
             "extra": row[8:],
         })
     whiskers = whisker_specs(sections, len(balls))
     for whisker in whiskers:
         balls[whisker["end"]]["whiskerTip"] = True
-    return {"baseBallCount": len(sizes), "balls": balls, "lines": lines, "whiskers": whiskers, "frames": points}
+    return {"baseBallCount": len(sizes), "balls": balls, "lines": lines, "whiskers": whiskers, "frames": points,
+            "paintballs": paintball_specs(sections, len(balls), colors)}
 
 
 class AssetStore:
@@ -929,7 +1011,7 @@ class AssetStore:
             "limitations": [
                 "Added balls follow their parents with fixed XYZ offsets; animated local-axis rotation is not yet reconstructed.",
                 "Textures, fuzz, paintballs, Project Ball, breed scaling and exact depth/outline rules are not implemented.",
-                "LNZ random variations are skipped. Extra Linez fields are retained but not interpreted.",
+                "LNZ random variations are skipped. Line draw-before/after flags are applied; ninth-field outlines require the opt-in native surface preview. Other extras are retained but not interpreted.",
                 "Nonzero add groups are hidden; their original activation behavior is not implemented.",
                 "Non-positive diameter markers stay zero-sized; dynamic tongue sizes are not yet reconstructed.",
                 "Whiskers use inherited connections and tip colors; tip circles are suppressed. Canvas strokes omit native random twitch.",
@@ -965,6 +1047,10 @@ class AssetStore:
         if frame_ids is not None:
             directory = [(index, frame) for index, offsets in enumerate(animations) for frame in range(len(offsets))]
             selections = [directory[frame_id] for frame_id in frame_ids]
+            resource_frame_ids = list(frame_ids)
+        else:
+            first = sum(len(offsets) for offsets in animations[:animation])
+            resource_frame_ids = list(range(first, first + len(selections)))
         decoded = {}
         for index in dict.fromkeys(index for index, _ in selections):
             data = pe.get("BDT", f"{species}{index}")
@@ -974,6 +1060,7 @@ class AssetStore:
                 [[list(unpack(data, "<3b", offset + 14 + ball * 10 + 6))
                   for ball in range(count)] for offset in offsets],
                 animation_size_changes(data, offsets, count),
+                [unpack(data, "<H", offset + 12)[0] for offset in offsets],
             )
         raw_frames = [decoded[index][0][frame] for index, frame in selections]
         rotations = [decoded[index][1][frame] for index, frame in selections]
@@ -997,13 +1084,17 @@ class AssetStore:
         return {**model, "palette": colors, "balls": balls[:count],
                 "lines": [line for line in model["lines"] if line["start"] < count and line["end"] < count],
                 "whiskers": [row for row in model["whiskers"] if row["start"] < count and row["end"] < count],
+                "paintballs": [row for row in model.get("paintballs", []) if row["ball"] < count],
                 "frames": [frame[:count] for frame in model["frames"]], "frameRotations": rotations,
-                "rawFrames": raw_frames,
+                "rawFrames": raw_frames, "resourceFrameIds": resource_frame_ids,
+                "frameFlags": [decoded[index][3][frame] for index, frame in selections],
                 "extensions": extension_specs(sections),
                 "legs": leg_extension_specs(sections),
                 "head": head,
                 "headRotation": head_rotation_specs(
                     lnz_sections(pe.get("LNZ", f"{species}MASTER")), sections, model, head),
+                "frameComposition": frame_composition_specs(
+                    lnz_sections(pe.get("LNZ", f"{species}MASTER")), sections, model),
                 "eyes": eye_specs(lnz_sections(pe.get("LNZ", f"{species}MASTER")),
                                   sections, balls[:count], colors),
                 "ears": ear_extension_specs(sections),
@@ -1022,6 +1113,7 @@ class AssetStore:
                     "balls": balls[count:],
                     "lines": [line for line in model["lines"] if line["start"] >= count or line["end"] >= count],
                     "whiskers": [row for row in model["whiskers"] if row["start"] >= count or row["end"] >= count],
+                    "paintballs": [row for row in model.get("paintballs", []) if row["ball"] >= count],
                 },
                 "limitations": [
                     "Experimental base skeleton only; all added balls and their connecting lines are excluded.",
@@ -1029,7 +1121,7 @@ class AssetStore:
                     *([f"Ball Size Override: {len(overrides)} rows replace base breed offsets or added own sizes; "
                        "BHD sizes are unchanged. Native frame sizing is required for exact radius arithmetic."] if overrides else []),
                     "Texture orientation uses raw species frames with neutral actor/head transforms.",
-                    "Circle coverage, depth sorting, line fills and preview sizing are approximate; fuzz and paintballs are absent.",
+                    "Depth sorting, line fills and preview sizing are approximate. Native ball coverage/fuzz requires sizing and the surface pass; paintballs are unsupported.",
                 ]}
 
     def individual_model(self, breed_id: str, adult_text: str, juvenile_text: str, animation: int = 0,

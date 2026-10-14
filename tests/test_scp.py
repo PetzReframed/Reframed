@@ -1,9 +1,10 @@
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from hashlib import sha256
 from pathlib import Path
 import os
 import struct
 import unittest
+from unittest.mock import Mock, patch
 
 from petz.assets import AssetError, AssetStore, PeFile
 from petz.scp import (
@@ -14,7 +15,8 @@ from petz.scp import (
 def descriptors() -> bytes:
     entries = [
         ("startPos", 0, ""), ("actionDone0", 0, ""), ("sequence2", 2, "ss"),
-        ("rand2", 2, "##"), ("playAction2", 2, "a#"), ("endPos", 0, ""),
+        ("rand2", 2, "##"), ("playAction2", 2, "a#"),
+        ("sequenceToEnd1", 1, "s"), ("sequenceToStart1", 1, "s"), ("endPos", 0, ""),
     ]
     result = bytearray(b"synthetic executable padding".ljust(64, b"\0"))
     for name, count, signature in entries:
@@ -24,7 +26,7 @@ def descriptors() -> bytes:
     return bytes(result)
 
 
-START, DONE, SEQUENCE, RANDOM, CALL, END = [OPCODE_BASE + i for i in range(6)]
+START, DONE, SEQUENCE, RANDOM, CALL, TO_END, TO_START, END = [OPCODE_BASE + i for i in range(8)]
 
 
 def fixture(bodies: list[list[int]]) -> bytearray:
@@ -43,7 +45,8 @@ def fixture(bodies: list[list[int]]) -> bytearray:
 class DescriptorTests(unittest.TestCase):
     def test_descriptors_are_discovered_without_absolute_offsets(self):
         table = command_table(b"prefix" + descriptors())
-        self.assertEqual([spec.name for spec in table], ["startPos", "actionDone0", "sequence2", "rand2", "playAction2", "endPos"])
+        self.assertEqual([spec.name for spec in table], [
+            "startPos", "actionDone0", "sequence2", "rand2", "playAction2", "sequenceToEnd1", "sequenceToStart1", "endPos"])
         self.assertEqual(table[2].argument_count, 2)
         self.assertEqual(table[2].type_signature, "ss")
         self.assertEqual(table[2].opcode, SEQUENCE)
@@ -167,6 +170,153 @@ class ScpTests(unittest.TestCase):
             motion_frames(scp.scripts[0])
 
 
+class SecondaryActionTests(unittest.TestCase):
+    def test_boundary_sequences_preserve_single_operands_without_inventing_endpoints(self):
+        result = self.prepare([[START, 100, TO_END, 101, TO_START, RANDOM, 102, 104, END]], sequence=True)
+        self.assertEqual(result["sequenceVariants"], [[100, 0x40000034, 101, 0x40000035, 0x4000002f, 102, 104]])
+        with self.assertRaisesRegex(AssetError, "no commands were skipped"):
+            self.prepare([[START, TO_END, 101, END]])
+        for operand in [[0xffffffff], [RANDOM, RANDOM, 1, 2, 3], [CALL, 1, 2]]:
+            with self.subTest(operand=operand), self.assertRaises(AssetError):
+                self.prepare([[START, TO_START, *operand, END]], sequence=True)
+
+    def test_boundary_program_import_budget_counts_encoded_not_expanded_words(self):
+        result = self.prepare([[START, *([TO_END, 0] * 2048), END]], sequence=True)
+        self.assertEqual(len(result["sequenceVariants"][0]), 4096)
+        with self.assertRaisesRegex(AssetError, "word import limit"):
+            self.prepare([[START, *([TO_START, 0] * 2048), 0, END]], sequence=True)
+
+    def prepare(self, bodies, source="species:CAT", action_id=10, script_count=None, sequence=False):
+        scp = ScpFile(fixture(bodies), command_table(descriptors()))
+        offsets = tuple(scp.scripts)
+        if script_count is not None:
+            offsets = (offsets[0],) * script_count
+        scp.actions[10] = replace(scp.actions[10], scripts=offsets)
+        library = ScriptLibrary(Mock(spec=AssetStore))
+        with (patch.object(library, "sources", return_value={"species:CAT": (Path("test.dll"), "CAT")}),
+              patch.object(library, "read", return_value=scp) as read):
+            prepare = library.secondary_sequence_action if sequence else library.secondary_action
+            result = prepare("cat-test", source, action_id)
+            read.assert_called_once_with(Path("test.dll"), "CAT")
+            return result
+
+    def test_secondary_action_preserves_variant_order_and_inclusive_sequence_direction(self):
+        result = self.prepare([[START, SEQUENCE, 4, 2, END], [START, 8, SEQUENCE, 9, 10, 8, END]])
+        self.assertEqual(result, {"source": "species:CAT", "id": 10, "variants": [[4, 3, 2], [8, 9, 10, 8]]})
+
+    def test_secondary_action_rejects_any_unsupported_variant_without_filtering(self):
+        for body in [[START, DONE, END], [START, CALL, 1, 1, END],
+                     [START, SEQUENCE, RANDOM, 1, 2, 3, END], [START, END]]:
+            with self.subTest(body=body), self.assertRaisesRegex(AssetError, "action 10 variant 1"):
+                self.prepare([[START, 4, END], body])
+
+    def test_secondary_action_total_expansion_has_an_exact_4096_frame_budget(self):
+        result = self.prepare([[START, SEQUENCE, 0, 2047, END], [START, SEQUENCE, 2047, 0, END]])
+        self.assertEqual([len(variant) for variant in result["variants"]], [2048, 2048])
+        self.assertEqual(result["variants"][0][-1], 2047)
+        self.assertEqual(result["variants"][1][-1], 0)
+        with self.assertRaisesRegex(AssetError, "variant 1.*limit"):
+            self.prepare([[START, SEQUENCE, 0, 2047, END], [START, SEQUENCE, 2048, 0, END]])
+
+    def test_secondary_action_variant_count_bounds_and_repeated_records(self):
+        result = self.prepare([[START, 7, END]], script_count=256)
+        self.assertEqual(len(result["variants"]), 256)
+        result["variants"][0][0] = 9
+        self.assertEqual(result["variants"][1], [7])
+        for count in (0, 257):
+            with self.subTest(count=count), self.assertRaisesRegex(AssetError, "1 through 256"):
+                self.prepare([[START, 7, END]], script_count=count)
+
+    def test_secondary_action_does_not_fallback_sources_or_action_ids(self):
+        for source, action_id in [("breed:CAT", 10), ("species:CAT", 11),
+                                  ("species:CAT", -1), ("species:CAT", True)]:
+            with self.subTest(source=source, action_id=action_id), self.assertRaises(AssetError):
+                self.prepare([[START, 7, END]], source, action_id)
+
+    def test_sequence_action_preserves_literals_and_random_expressions_in_native_word_format(self):
+        result = self.prepare([
+            [START, SEQUENCE, 4, 2, END],
+            [START, SEQUENCE, RANDOM, 10, 12, RANDOM, 20, 22, END],
+            [START, SEQUENCE, RANDOM, 0xffffffff, 0x80000000, 1, END],
+        ], sequence=True)
+        self.assertEqual(result, {"source": "species:CAT", "id": 10, "sequenceVariants": [
+            [0x40000033, 4, 2],
+            [0x40000033, 0x4000002f, 10, 12, 0x4000002f, 20, 22],
+            [0x40000033, 0x4000002f, -1, -0x80000000, 1],
+        ]})
+
+    def test_sequence_action_rejects_any_unsupported_variant_without_filtering(self):
+        for body in [[START, END], [START, DONE, END],
+                     [START, SEQUENCE, 1, 2, DONE, END],
+                     [START, RANDOM, RANDOM, 1, 2, 3, END], [START, SEQUENCE, 0xffffffff, 2, END],
+                     [START, SEQUENCE, RANDOM, RANDOM, 0, 1, 2, 3, END]]:
+            with self.subTest(body=body), self.assertRaisesRegex(AssetError, "action 10 variant 1"):
+                self.prepare([[START, SEQUENCE, 1, 2, END], body], sequence=True)
+
+    def test_sequence_action_does_not_evaluate_bounds_or_expand_unselected_sequences(self):
+        result = self.prepare([
+            [START, SEQUENCE, 0, 4096, END],
+            [START, SEQUENCE, RANDOM, 0xffffffff, 0xffffffff, 1, END],
+            [START, SEQUENCE, RANDOM, 7, 3, RANDOM, 5, 5, END],
+        ], sequence=True)
+        self.assertEqual(result["sequenceVariants"], [
+            [0x40000033, 0, 4096],
+            [0x40000033, 0x4000002f, -1, -1, 1],
+            [0x40000033, 0x4000002f, 7, 3, 0x4000002f, 5, 5],
+        ])
+
+    def test_sequence_action_preserves_mixed_frames_multiple_sequences_and_duplicates(self):
+        result = self.prepare([[START, 9, 9, SEQUENCE, 4, 2, 9,
+                                SEQUENCE, RANDOM, 10, 12, RANDOM, 15, 17, 9, END],
+                               [START, 7, 7, END]], sequence=True)
+        self.assertEqual(result["sequenceVariants"], [
+            [9, 9, 0x40000033, 4, 2, 9, 0x40000033, 0x4000002f, 10, 12, 0x4000002f, 15, 17, 9],
+            [7, 7],
+        ])
+
+    def test_sequence_action_preserves_deferred_random_frames_and_eager_sequence_expressions(self):
+        result = self.prepare([[START, RANDOM, 100, 102, SEQUENCE, RANDOM, 200, 202, 203,
+                                RANDOM, 5, 0xffffffff, END]], sequence=True)
+        self.assertEqual(result["sequenceVariants"], [
+            [0x4000002f, 100, 102, 0x40000033, 0x4000002f, 200, 202, 203, 0x4000002f, 5, -1],
+        ])
+        with self.assertRaisesRegex(AssetError, "cannot execute rand2"):
+            self.prepare([[START, RANDOM, 100, 102, END]])
+
+    def test_sequence_action_counts_deferred_runtime_bounds_in_import_budget(self):
+        body = [START, *([RANDOM, 100, 102] * 1365), 100, END]
+        result = self.prepare([body], sequence=True)
+        self.assertEqual(len(result["sequenceVariants"][0]), 4096)
+        self.assertEqual(result["sequenceVariants"][0][-4:], [0x4000002f, 100, 102, 100])
+        with self.assertRaisesRegex(AssetError, "word import limit"):
+            self.prepare([body[:-1] + [100, END]], sequence=True)
+
+    def test_sequence_action_enforces_exact_cumulative_encoded_word_budget(self):
+        result = self.prepare([[START, *([7] * 2048), END], [START, *([8] * 2048), END]], sequence=True)
+        self.assertEqual(sum(map(len, result["sequenceVariants"])), 4096)
+        for bodies in [[[START, *([7] * 4097), END]],
+                       [[START, *([7] * 2048), END], [START, *([8] * 2049), END]]]:
+            with self.subTest(lengths=list(map(len, bodies))), self.assertRaisesRegex(AssetError, "word import limit"):
+                self.prepare(bodies, sequence=True)
+
+    def test_sequence_action_variant_count_and_output_aliasing(self):
+        result = self.prepare([[START, SEQUENCE, RANDOM, 1, 3, RANDOM, 5, 7, END]],
+                              script_count=256, sequence=True)
+        self.assertEqual(len(result["sequenceVariants"]), 256)
+        self.assertEqual(sum(map(len, result["sequenceVariants"])), 1792)
+        result["sequenceVariants"][0][2] = 999
+        self.assertEqual(result["sequenceVariants"][1], [0x40000033, 0x4000002f, 1, 3, 0x4000002f, 5, 7])
+        for count in (0, 257):
+            with self.subTest(count=count), self.assertRaisesRegex(AssetError, "1 through 256"):
+                self.prepare([[START, SEQUENCE, 1, 2, END]], script_count=count, sequence=True)
+
+    def test_sequence_action_does_not_fallback_sources_or_action_ids(self):
+        for source, action_id in [("breed:CAT", 10), ("species:CAT", 11),
+                                  ("species:CAT", -1), ("species:CAT", True), ("species:CAT", 0x80000000)]:
+            with self.subTest(source=source, action_id=action_id), self.assertRaises(AssetError):
+                self.prepare([[START, SEQUENCE, 1, 2, END]], source, action_id, sequence=True)
+
+
 @unittest.skipUnless(os.environ.get("PETZ_INSTALLER_EXTRACT_DIR"),
                      "Set PETZ_INSTALLER_EXTRACT_DIR for the supplied cabinet integration test")
 class InstallerScpTests(unittest.TestCase):
@@ -249,6 +399,10 @@ class InstalledScpTests(unittest.TestCase):
     def test_native_command_descriptor_counts(self):
         specs = self.library.specs()
         self.assertEqual(len(specs), 100)
+        self.assertEqual([(s.name, s.argument_count) for s in specs[52:54]],
+                         [("sequenceToEnd1", 1), ("sequenceToStart1", 1)])
+        self.assertEqual(specs[47].name, "rand2")
+        self.assertEqual(specs[47].argument_count, 2)
         self.assertEqual(specs[51].name, "sequence2")
         self.assertEqual(specs[51].argument_count, 2)
         self.assertEqual(specs[55].argument_count, 5)
@@ -283,6 +437,41 @@ class InstalledScpTests(unittest.TestCase):
         self.assertEqual(model["frameIds"], list(range(15258, 15266)))
         self.assertEqual(len(model["frames"]), 8)
         self.assertIsNone(model["animation"])
+
+    def test_real_secondary_actions_prepare_all_variants_from_the_selected_source(self):
+        for species, action_id, expected in [
+            ("cat", 361, [list(range(514, 529)), list(range(528, 543))]),
+            ("dog", 45, [list(range(675, 665, -1)), list(range(695, 701))]),
+        ]:
+            breed_id = next(key for key, (kind, _) in self.assets.breeds.items() if kind == species)
+            source = f"species:{species.upper()}"
+            result = self.library.secondary_action(breed_id, source, action_id)
+            self.assertEqual(result, {"source": source, "id": action_id, "variants": expected})
+            for index, variant in enumerate(expected):
+                self.assertEqual(self.library.preview(breed_id, source, action_id, index)["frameIds"], variant)
+
+    def test_real_secondary_sequence_actions_preserve_resource_ranges_and_cached_source(self):
+        for species, action_id, ranges in [
+            ("cat", 361, [(514, 528), (528, 542)]), ("dog", 45, [(675, 666), (695, 700)]),
+        ]:
+            breed = next(key for key, (kind, _) in self.assets.breeds.items() if kind == species)
+            source = f"species:{species.upper()}"
+            expected = {"source": source, "id": action_id,
+                        "sequenceVariants": [[0x40000033, start, end] for start, end in ranges]}
+            result = self.library.secondary_sequence_action(breed, source, action_id)
+            self.assertEqual(result, expected)
+            result["sequenceVariants"][0][1] = 0
+            self.assertEqual(self.library.secondary_sequence_action(breed, source, action_id), expected)
+
+    def test_real_mixed_frame_programs_preserve_all_source_commands(self):
+        for species, action_id, words in [
+            ("cat", 147, [10596, 10604, 10609, 10614, 10621]),
+            ("cat", 168, [0x40000033, 13112, 13113, 0x40000033, 13114, 13118]),
+            ("dog", 8, [0x40000033, 2184, 2191, 0x40000033, 2192, 2197]),
+        ]:
+            breed = next(key for key, (kind, _) in self.assets.breeds.items() if kind == species)
+            result = self.library.secondary_sequence_action(breed, f"species:{species.upper()}", action_id)
+            self.assertEqual(result["sequenceVariants"], [words])
 
     def test_trace_crosses_animation_boundaries_without_reordering(self):
         breed_id = next(iter(self.assets.breeds))

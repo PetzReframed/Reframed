@@ -110,7 +110,7 @@ export function validateWhiskers(model) {
   return rows;
 }
 
-export function drawModel(ctx, model, { time, angle, scale, x, y, centered = false, ballImages = null, eyeImages = null, frame = null }) {
+export function drawModel(ctx, model, { time, angle, scale, x, y, centered = false, ballImages = null, eyeImages = null, ballSurfaces = null, lineSurfaces = null, frame = null }) {
   const whiskers = validateWhiskers(model);
   const projected = projectModel(model, time, angle, scale, frame);
   const visible = projected.filter((point) => model.balls[point.index].visible);
@@ -128,25 +128,62 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
   }
   if (centered) x -= (originLeft + originRight) / 2;
   const bounds = { x: x + (left + right) / 2, y: y + bottom - originBottom, width: right - left, height: bottom - top };
+  const irises = new Set(eyeImages ? [...eyeImages.values()].map(eye => eye.iris) : []);
+  const orderedBalls = visible.filter(point => model.balls[point.index].radius > 0 &&
+    !model.balls[point.index].whiskerTip && !irises.has(point.index)).sort((a, b) => b.depth - a.depth);
+  const connections = model.balls.map(() => []);
+  model.lines.forEach((line, index) => {
+    if (line.drawAfter !== undefined && typeof line.drawAfter !== "boolean") {
+      throw new Error("Line drawAfter must be a boolean when supplied.");
+    }
+    if (model.balls[line.start].visible && model.balls[line.end].visible &&
+        model.balls[line.start].radius > 0 && model.balls[line.end].radius > 0) {
+      connections[line.start].push(index);
+      connections[line.end].push(index);
+    }
+  });
+  const shapes = [], drawnLines = new Set(), drawnBalls = new Set();
+  const queueLines = (ball, after) => {
+    const rows = connections[ball];
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const index = rows[i], line = model.lines[index];
+      if (drawnLines.has(index) || (line.drawAfter ?? false) !== after ||
+          (after && (!drawnBalls.has(line.start) || !drawnBalls.has(line.end)))) continue;
+      if (lineSurfaces !== null && (!lineSurfaces.has(index) ||
+          (lineSurfaces.get(index) !== null && !lineSurfaces.get(index)?.image))) {
+        throw new Error("Native line surfaces must explicitly contain every rendered connection.");
+      }
+      shapes.push({ kind: "line", line, index });
+      drawnLines.add(index);
+    }
+  };
+  for (const point of orderedBalls) {
+    // Native connectors are endpoint-owned, not independent average-depth shapes.
+    queueLines(point.index, false);
+    shapes.push({ kind: "ball", point });
+    drawnBalls.add(point.index);
+    queueLines(point.index, true);
+  }
   ctx.save();
   ctx.fillStyle = "#24331f30";
   ctx.beginPath();
   ctx.ellipse(centered ? bounds.x : x, y + 3, Math.max(35, (right - left) * 0.45), 13, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.translate(x, y - originBottom);
-  const irises = new Set(eyeImages ? [...eyeImages.values()].map(eye => eye.iris) : []);
-  const shapes = visible.filter(point => !model.balls[point.index].whiskerTip && !irises.has(point.index))
-    .map((point) => ({ kind: "ball", depth: point.depth, point }));
-  for (const line of model.lines) {
-    if (model.balls[line.start].visible && model.balls[line.end].visible) {
-      shapes.push({ kind: "line", depth: (projected[line.start].depth + projected[line.end].depth) / 2, line });
-    }
-  }
-  shapes.sort((a, b) => b.depth - a.depth);
   for (const shape of shapes) {
     if (shape.kind === "line") {
       const line = shape.line;
       const a = projected[line.start], b = projected[line.end];
+      if (lineSurfaces !== null) {
+        const surface = lineSurfaces.get(shape.index);
+        if (surface === null) continue;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(surface.image, a.x + surface.offsetX * scale, a.y + surface.offsetY * scale,
+          surface.image.width * scale, surface.image.height * scale);
+        ctx.restore();
+        continue;
+      }
       const vertices = lineVertices(a, b,
         model.balls[line.start].radius * scale * line.startWidth,
         model.balls[line.end].radius * scale * line.endWidth);
@@ -170,10 +207,17 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
       const radius = ball.radius * scale;
       if (radius === 0) continue;
       const eye = eyeImages?.get(point.index);
+      const surface = ballSurfaces?.get(point.index);
       if (eye?.image) {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
         ctx.drawImage(eye.image, point.x - radius, point.y - radius, radius * 2, radius * 2);
+        ctx.restore();
+      } else if (surface) {
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(surface.image, point.x + surface.offsetX * scale, point.y + surface.offsetY * scale,
+          surface.image.width * scale, surface.image.height * scale);
         ctx.restore();
       } else {
         ctx.fillStyle = ball.color;

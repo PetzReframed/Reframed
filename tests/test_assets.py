@@ -8,8 +8,8 @@ from unittest.mock import patch
 from petz.assets import (
     AssetError, AssetStore, PeFile, Resource, added_anatomy_specs, animation_directory, animation_frames, animation_size_changes,
     bitmap, breed_geometry, default_glue_ball, default_scale_specs, draw_small_balls, ear_extension_specs, extension_specs, feet_specs,
-    frame_alignment, head_specs, head_rotation_specs, leg_extension_specs, eye_specs,
-    lnz_sections, move_specs, numbers, palette, project_ball_specs, size_override_specs, thin_fat_specs, unpack, whisker_specs,
+    frame_alignment, frame_composition_specs, head_specs, head_rotation_specs, leg_extension_specs, eye_specs,
+    lnz_sections, move_specs, numbers, palette, paintball_specs, project_ball_specs, size_override_specs, thin_fat_specs, unpack, whisker_specs,
 )
 
 
@@ -663,6 +663,33 @@ class HeadRotationSpecTests(unittest.TestCase):
             self.metadata(sections={"add ball": [self.added(67)]})
 
 
+class FrameCompositionSpecTests(unittest.TestCase):
+    def test_stock_size_categories_and_jaw_tongue_roles(self):
+        for species, keys, maximum, tongue in [
+            ("cat", ["24", "6", "36", "-1", "55", "56"], [55, 56], None),
+            ("dog", ["52", "50", "54", "53", "63", "64"], [63, 64], {"jaw": 53, "first": 63, "second": 64}),
+        ]:
+            result = frame_composition_specs({"key balls": keys}, {}, {"species": species, "baseBallCount": 67})
+            self.assertEqual(result, {"maxSizeBalls": maximum, "tongue": tongue})
+
+    def test_breed_key_list_replaces_not_merges_and_disabled_roles_are_explicit(self):
+        model = {"species": "dog", "baseBallCount": 67}
+        master = {"key balls": ["52", "50", "54", "53", "63", "64"]}
+        result = frame_composition_specs(master, {"key balls": ["52", "50", "54", "10", "11", "12"]}, model)
+        self.assertEqual(result["tongue"], {"jaw": 10, "first": 11, "second": 12})
+        for rows in ([], ["52", "50", "54", "10"], ["52", "50", "54", "10", "-1", "12"]):
+            self.assertIsNone(frame_composition_specs(master, {"key balls": rows}, model)["tongue"])
+
+    def test_invalid_roles_and_skeletons_fail(self):
+        model = {"species": "dog", "baseBallCount": 67}
+        for role in ("67", "-2", "0.5", "nan"):
+            with self.subTest(role=role), self.assertRaises(AssetError):
+                frame_composition_specs({"key balls": ["52", "50", "54", role, "63", "64"]}, {}, model)
+        for invalid in ({"species": "dog", "baseBallCount": 66}, {"species": "bird", "baseBallCount": 67}):
+            with self.assertRaises(AssetError):
+                frame_composition_specs({}, {}, invalid)
+
+
 class EarExtensionSpecTests(unittest.TestCase):
     def test_percentage_comments_and_signed_bounds(self):
         self.assertEqual(ear_extension_specs({"ear extension": ["55 // Scottish Fold"]}), {"percent": 55})
@@ -896,6 +923,66 @@ class WhiskerTests(unittest.TestCase):
         self.assertNotIn(19, feet_specs(sections, "cat", [31] * 67)["balls"])
 
 
+class PaintballTests(unittest.TestCase):
+    def setUp(self):
+        self.colors = [f"#{i:02x}{i:02x}{i:02x}" for i in range(256)]
+        self.row = "0 50 0 1 .3 29 -1 0 -1 -1 -1"
+
+    def decode(self, row=None):
+        return paintball_specs({"paint ballz": [self.row if row is None else row]}, 3, self.colors)[0]
+
+    def test_fields_and_default_projection_preserve_source_direction(self):
+        mark = self.decode()
+        self.assertEqual(mark, {"ball": 0, "sizePercent": 50, "direction": [0, 1, .3],
+                                "colorIndex": 29, "color": "#1d1d1d", "outlineColorIndex": -1,
+                                "outlineColor": None, "fuzz": 0, "outline": -1,
+                                "colorGroup": -1, "texture": -1, "project": True})
+        for flag in (0, 1, -2):
+            self.assertEqual(self.decode(f"{self.row} {flag}")["project"], flag != 0)
+
+    def test_paint_color_aliases_are_resolved_without_losing_numeric_indices(self):
+        for raw, resolved in ((0, 244), (255, 245), (8, 248), (9, 7), (29, 29)):
+            with self.subTest(raw=raw):
+                mark = self.decode(f"0 50 0 0 -1 {raw} {raw} 0 3 -1 -1")
+                self.assertEqual(mark["colorIndex"], raw)
+                self.assertEqual(mark["outlineColorIndex"], raw)
+                self.assertEqual(mark["color"], self.colors[resolved])
+                self.assertEqual(mark["outlineColor"], self.colors[resolved])
+        for outline in (-1, -3, -4):
+            self.assertIsNone(self.decode(f"0 50 0 0 -1 29 15 0 {outline} -1 -1")["outlineColor"])
+
+    def test_added_parent_texture_color_group_and_source_order_are_preserved(self):
+        sections = {"paint ballz": [self.row, "2 40 -.5 -.7 -.2 45 15 2 -1 1 0 0"],
+                    "texture list": ["coat.bmp 1"]}
+        before = repr(sections)
+        marks = paintball_specs(sections, 3, self.colors)
+        self.assertEqual([mark["ball"] for mark in marks], [0, 2])
+        self.assertEqual((marks[1]["texture"], marks[1]["colorGroup"], marks[1]["fuzz"]), (0, 1, 2))
+        self.assertFalse(marks[1]["project"])
+        self.assertEqual(repr(sections), before)
+
+    def test_malformed_unbounded_and_unresolved_records_fail_explicitly(self):
+        rows = [
+            "0 50 0 1 .3 29 -1 0 -1 -1", self.row + " 0 1",
+            "0 50 0 0 0 29 -1 0 -1 -1 -1", "0 50 nan 1 0 29 -1 0 -1 -1 -1",
+            "3 50 0 1 0 29 -1 0 -1 -1 -1", "0.5 50 0 1 0 29 -1 0 -1 -1 -1",
+            "0 101 0 1 0 29 -1 0 -1 -1 -1", "0 -1 0 1 0 29 -1 0 -1 -1 -1",
+            "0 50 0 1 0 -1 -1 0 -1 -1 -1", "0 50 0 1 0 256 -1 0 -1 -1 -1",
+            "0 50 0 1 0 29 -2 0 -1 -1 -1", "0 50 0 1 0 29 -1 .5 -1 -1 -1",
+            "0 50 0 1 0 29 -1 2147483648 -1 -1 -1", "0 50 0 1 0 29 -1 0 -1 -1 0",
+            self.row + " .5",
+        ]
+        for row in rows:
+            with self.subTest(row=row), self.assertRaisesRegex(AssetError, "Paint Ballz"):
+                self.decode(row)
+        with self.assertRaisesRegex(AssetError, "512"):
+            paintball_specs({"paint ballz": [self.row] * 513}, 3, self.colors)
+        with self.assertRaisesRegex(AssetError, "palette"):
+            paintball_specs({"paint ballz": ["0 50 0 1 0 0 -1 0 -1 -1 -1"]}, 3, self.colors[:244])
+        self.assertEqual(paintball_specs({}, 3, self.colors), [])
+        self.assertEqual(self.decode("0 0 0 1 0 29 -1 0 -1 -1 -1")["sizePercent"], 0)
+
+
 class GeometryTests(unittest.TestCase):
     def setUp(self):
         self.sections = {
@@ -968,15 +1055,59 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual((line["start"], line["end"]), (0, 2))
         self.assertEqual((line["startWidth"], line["endWidth"]), (.5, 1))
         self.assertEqual(line["color"], "#111111")
+        self.assertEqual(line["textureBall"], 0)
         self.assertIsNone(line["leftColor"])
         self.assertEqual(line["rightColor"], "#eeeeee")
+        self.assertFalse(line["drawAfter"])
+
+    def test_paintballs_preserve_base_and_added_parents_in_geometry(self):
+        self.sections["paint ballz"] = ["0 50 0 0 -1 1 -1 0 -1 -1 -1",
+                                       "2 60 0 1 0 1 -1 2 -1 -1 -1 0"]
+        model = self.geometry()
+        self.assertEqual([mark["ball"] for mark in model["paintballs"]], [0, 2])
+        self.assertEqual(model["paintballs"][1]["color"], "#eeeeee")
+        self.assertFalse(model["paintballs"][1]["project"])
 
     def test_explicit_line_color_and_extra_fields_preserved(self):
         self.sections["linez"] = ["0 2 0 1 -1 -1 0 100 75 12"]
         line = self.geometry()["lines"][0]
         self.assertEqual(line["color"], "#eeeeee")
+        self.assertIsNone(line["textureBall"])
         self.assertEqual(line["extra"], [75, 12])
         self.assertEqual(line["startWidth"], 0)
+        self.assertTrue(line["drawAfter"])
+
+    def test_line_coat_inheritance_preserves_start_end_and_explicit_color(self):
+        for endpoint in (1, 2):
+            for selector, owner in ((-1, 0), (-2, endpoint), (0, None), (1, None)):
+                with self.subTest(endpoint=endpoint, selector=selector):
+                    self.sections["linez"] = [f"0 {endpoint} 0 {selector} -1 -1 100 100"]
+                    model = self.geometry()
+                    line = model["lines"][0]
+                    self.assertEqual(line["textureBall"], owner)
+                    self.assertEqual(line["color"], model["balls"][owner]["color"] if owner is not None
+                                     else ["#111111", "#eeeeee"][selector])
+
+    def test_line_layering_header_and_tenth_field_override(self):
+        for before in (0, 1, -2):
+            self.sections["draw linez before ballz"] = [str(before)]
+            for override, expected in ((None, before == 0), (-1, before == 0), (0, False), (1, True), (-2, True)):
+                with self.subTest(before=before, override=override):
+                    self.sections["linez"] = ["0 2 0 -1 -1 1 50 100 0" +
+                                              ("" if override is None else f" {override}")]
+                    self.assertEqual(self.geometry()["lines"][0]["drawAfter"], expected)
+
+    def test_invalid_line_layering_header_is_rejected(self):
+        for rows in ([], ["0", "1"], ["1 0"], ["0.5"], ["2147483648"], ["nan"]):
+            with self.subTest(rows=rows), self.assertRaisesRegex(AssetError, "Draw Linez Before Ballz"):
+                self.sections["draw linez before ballz"] = rows
+                self.geometry()
+
+    def test_invalid_line_layering_override_is_rejected(self):
+        for value in ("0.5", "2147483648", "-2147483649"):
+            with self.subTest(value=value), self.assertRaisesRegex(AssetError, "draw-after"):
+                self.sections["linez"] = [f"0 2 0 -1 -1 1 50 100 0 {value}"]
+                self.geometry()
 
     def test_invalid_references_report_errors(self):
         for section, row in [
@@ -1012,6 +1143,25 @@ class InstalledAssetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.store = AssetStore(Path(os.environ["PETZ_GAME_DIR"]))
+
+    def test_texture_resource_ids_match_global_bhd_order_without_changing_trace_marker(self):
+        for species in ("cat", "dog"):
+            key = next(key for key, (kind, _) in self.store.breeds.items() if kind == species)
+            container = "Catz 5 Rez.dll" if species == "cat" else "Dogz 5 Rez.dll"
+            _, directory = animation_directory(self.store.pe(self.store.resource_root / container).get(
+                "BHD", species.upper()))
+            for animation in (0, 1, 2):
+                with self.subTest(species=species, animation=animation):
+                    model = self.store.texture_model(key, animation)
+                    first = sum(len(offsets) for offsets in directory[:animation])
+                    expected = list(range(first, first + len(directory[animation])))
+                    self.assertEqual(model["resourceFrameIds"], expected)
+                    data = self.store.pe(self.store.resource_root / container).get("BDT", f"{species.upper()}{animation}")
+                    self.assertEqual(model["frameFlags"], [
+                        struct.unpack_from("<H", data, offset + 12)[0] for offset in directory[animation]])
+                    self.assertEqual(len(expected), len(model["rawFrames"]))
+                    self.assertIsNone(model["frameIds"])
+                    self.assertEqual(model["animation"], animation)
 
     def test_reference_anatomy_and_great_dane_attachments(self):
         expected = {
@@ -1086,6 +1236,7 @@ class InstalledAssetTests(unittest.TestCase):
             model, rows = self.store.individual_model(key, self.individual_text(adult),
                                                      self.individual_text(juvenile), 1)
             self.assertEqual(model["balls"][0]["colorIndex"], color)
+            self.assertEqual(model["palette"], self.store.breed_palette(key))
             self.assertEqual(model["ageScales"]["juvenile"], {"points": 83, "balls": 91})
             anatomy = model["ageScales"]["anatomy"]
             self.assertEqual(anatomy["juvenile"]["sizeOffsets"][0], anatomy["adult"]["sizeOffsets"][0] + 7)
@@ -1124,7 +1275,9 @@ class InstalledAssetTests(unittest.TestCase):
             trace, _ = self.store.individual_model(key, text, text, frame_ids=ids)
             self.assertIsNone(trace["animation"])
             self.assertEqual(trace["frameIds"], ids)
-            for field in ("frames", "rawFrames", "frameRotations", "frameHeadings"):
+            self.assertEqual(trace["resourceFrameIds"], ids)
+            self.assertIsNot(trace["resourceFrameIds"], ids)
+            for field in ("frames", "rawFrames", "frameRotations", "frameHeadings", "frameFlags"):
                 self.assertEqual(trace[field], [two[field][0], one[field][0], one[field][1], two[field][0]])
             self.assertEqual(trace["sizing"]["changes"], [two["sizing"]["changes"][0], one["sizing"]["changes"][0],
                                                         one["sizing"]["changes"][1], two["sizing"]["changes"][0]])
@@ -1433,6 +1586,22 @@ class InstalledAssetTests(unittest.TestCase):
                 with self.assertRaises(AssetError):
                     self.store.orientation(key, animation, ball)
 
+    def test_texture_model_partitions_synthetic_added_paintballs_without_losing_per_parent_order(self):
+        key = next(key for key, (kind, _) in self.store.breeds.items() if kind == "cat")
+        resource, original = self.store.breed_definition(key)
+        sections = {**original, "paint ballz": ["0 50 0 0 -1 29 -1 0 -1 -1 -1",
+                                               "67 60 0 1 0 29 -1 2 -1 -1 -1 0",
+                                               "0 40 1 0 0 29 -1 0 -1 -1 -1"]}
+        before = repr(sections)
+        model = self.store._definition_model(key, resource.name, sections, 1)
+        preview = self.store._texture_model(model, sections, 1, self.store.breed_palette(key))
+        self.assertEqual([mark["ball"] for mark in preview["paintballs"]], [0, 0])
+        self.assertEqual([mark["sizePercent"] for mark in preview["paintballs"]], [50, 40])
+        self.assertEqual([mark["ball"] for mark in preview["attachments"]["paintballs"]], [67])
+        self.assertFalse(preview["attachments"]["paintballs"][0]["project"])
+        self.assertEqual([mark["ball"] for mark in model["paintballs"]], [0, 67, 0])
+        self.assertEqual(repr(sections), before)
+
     def test_textured_body_contains_only_matching_base_geometry(self):
         for key in self.store.breeds:
             original = self.store.model(key, 1)
@@ -1442,6 +1611,9 @@ class InstalledAssetTests(unittest.TestCase):
             self.assertEqual(preview["attachments"]["balls"], original["balls"][count:])
             self.assertEqual(preview["attachments"]["lines"],
                              [line for line in original["lines"] if line["start"] >= count or line["end"] >= count])
+            self.assertEqual(preview["paintballs"], [row for row in original["paintballs"] if row["ball"] < count])
+            self.assertEqual(preview["attachments"]["paintballs"],
+                             [row for row in original["paintballs"] if row["ball"] >= count])
             self.assertEqual(preview["frames"], [frame[:count] for frame in original["frames"]])
             _, sections = self.store.breed_definition(key)
             head_values = [int(numbers(row)[0]) for row in sections.get("head enlargement", [])] or [100, 0]

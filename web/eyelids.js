@@ -1,6 +1,7 @@
 import { advanceAim, normalizePetzAngle } from "./motion.js";
 import { rotationBasis } from "./texture-orientation.js";
 import { randomSample } from "./goal-selection.js";
+import { nativeCircleRows as surfaceCircleRows } from "./ball-surface.js";
 
 const round = value => (value < 0 ? -Math.floor(-value + .5) : Math.floor(value + .5)) || 0;
 const angle = (y, x) => x === 0 && y === 0 ? 0 : round(Math.atan2(y, x) * 256 / (2 * Math.PI));
@@ -14,6 +15,105 @@ function validateState(state) {
       state[key] >= -128 && state[key] <= 128)) {
     throw new Error("Eyelids require signed 32-bit closure values and slants from -128 through 128.");
   }
+}
+
+const signed32 = value => Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff;
+const point2 = (point, low, high) => point && ["x", "y"].every(key =>
+  Number.isInteger(point[key]) && point[key] >= low && point[key] <= high);
+
+export function nativeBallScreenPoint(ball, frameOrigin, drawOrigin) {
+  if (!point2(ball, -32768, 32767) || !point2(frameOrigin, -32768, 32767) ||
+      !point2(drawOrigin, -0x80000000, 0x7fffffff)) {
+    throw new Error("Native ball screen points require signed-short ball/frame coordinates and a signed 32-bit draw origin.");
+  }
+  return { x: (ball.x - frameOrigin.x + drawOrigin.x) | 0,
+    y: (ball.y - frameOrigin.y + drawOrigin.y) | 0 };
+}
+
+function screenTargetDelta(target, context) {
+  if (!point2(target, -0x80000000, 0x7fffffff) ||
+      !point2(context?.neck, -0x80000000, 0x7fffffff) || typeof context.reverse !== "boolean") {
+    throw new Error("Screen targets require signed 32-bit target/neck points and an explicit reverse flag.");
+  }
+  const x = (context.neck.x - target.x) | 0, y = (context.neck.y - target.y) | 0;
+  // Bound the research domain before x87 float conversion or distance arithmetic.
+  if (Math.abs(x) > 65535 || Math.abs(y) > 65535) {
+    throw new Error("Screen target deltas beyond -65535..65535 are not reconstructed.");
+  }
+  return context.reverse ? { x: -x, y: -y } : { x, y };
+}
+
+function irisTarget(delta) {
+  return { mode: 1, x: Math.trunc(delta.x / -10) || 0, y: Math.trunc(delta.y / -10) || 0 };
+}
+
+export function irisTargetFromScreen(target, context) {
+  if (target === null) return { mode: 1, x: 0, y: 0 };
+  return irisTarget(screenTargetDelta(target, context));
+}
+
+export function headTargetFromScreen(target, context) {
+  if (target === null) return { head: { yaw: 0, pitch: 0 }, iris: { mode: 1, x: 0, y: 0 } };
+  const delta = screenTargetDelta(target, context);
+  const { distanceDivisor, bodyAlignment, trackingMode, facing, yawLimits } = context;
+  if (!signed32(distanceDivisor) || !Number.isInteger(bodyAlignment) || Math.abs(bodyAlignment) > 128 ||
+      !signed32(trackingMode) || !signed32(facing) || !yawLimits ||
+      !signed32(yawLimits.min) || !signed32(yawLimits.max) || yawLimits.min > yawLimits.max) {
+    throw new Error("Head targets require a signed divisor/mode/facing, alignment from -128..128 and ordered signed yaw limits.");
+  }
+  let yaw = 0, pitch = 0;
+  if (delta.x !== 0 || delta.y !== 0) {
+    if (distanceDivisor === 0) throw new Error("Noncoincident head targets require a nonzero distance divisor.");
+    const distance = Math.trunc(Math.sqrt(delta.x * delta.x + delta.y * delta.y));
+    const magnitude = Math.max(-64, Math.min(64, Math.trunc(distance / distanceDivisor) * 6));
+    const direction = Math.atan2(delta.y, delta.x);
+    yaw = Math.trunc(Math.cos(direction) * magnitude) || 0;
+    pitch = Math.trunc(Math.sin(direction) * magnitude) || 0;
+    if (trackingMode === 1) {
+      yaw = facing < 0 || (facing === 0 && Math.abs(bodyAlignment) > 64) ?
+        normalizePetzAngle(128 - bodyAlignment - yaw) : normalizePetzAngle(yaw - bodyAlignment);
+    } else {
+      yaw -= bodyAlignment;
+    }
+  }
+  if (trackingMode === 0) {
+    const { min, max } = yawLimits;
+    if (yaw > max && yaw > 130 && normalizePetzAngle((max - bodyAlignment) | 0) < -64) {
+      yaw = max;
+    } else if (yaw < max && yaw < -130 && normalizePetzAngle((min - bodyAlignment) | 0) > 64) {
+      // The native negative-seam branch compares yaw to max, not min.
+      yaw = min;
+    }
+  }
+  return { head: { yaw: normalizePetzAngle(yaw), pitch }, iris: irisTarget(delta) };
+}
+
+export function refreshTrackedLookTargets(previous, input) {
+  if (!previous?.head || !["yaw", "pitch"].every(key => Number.isInteger(previous.head[key]) &&
+      Math.abs(previous.head[key]) <= 128) || !previous.iris || ![0, 1, 2].includes(previous.iris.mode) ||
+      !point2(previous.iris, -32767, 32767) || !input || !Object.hasOwn(input, "tracked")) {
+    throw new Error("Tracked look refresh requires explicit head/iris targets and a tracked snapshot or null.");
+  }
+  const retained = { head: { ...previous.head }, iris: { ...previous.iris } };
+  // An absent tracked sprite skips the setters; it is not a null-target reset.
+  if (input.tracked === null) return { targets: retained, refreshed: "none", neck: null, target: null, facing: null };
+  if (!point2(input.tracked?.holdPoint, -0x80000000, 0x7fffffff) || typeof input.eyesOnly !== "boolean") {
+    throw new Error("Tracked look refresh requires a signed hold point and an explicit eyes-only flag.");
+  }
+  const geometry = input.geometry;
+  const neck = nativeBallScreenPoint(geometry?.neckBall, geometry?.frameOrigin, geometry?.drawOrigin);
+  const target = { ...input.tracked.holdPoint };
+  if (input.eyesOnly) {
+    const iris = irisTargetFromScreen(target, { neck, reverse: input.context?.reverse });
+    return { targets: { head: retained.head, iris }, refreshed: "eyes", neck, target, facing: null };
+  }
+  if (!signed32(geometry.drawBottom) || !signed32(input.tracked.drawBottom)) {
+    throw new Error("Head tracking requires explicit signed actor and target draw-rectangle bottoms.");
+  }
+  const facing = geometry.drawBottom < input.tracked.drawBottom ? 1 :
+    geometry.drawBottom > input.tracked.drawBottom ? -1 : 0;
+  const targets = headTargetFromScreen(target, { ...input.context, neck, facing });
+  return { targets, refreshed: "head", neck, target, facing };
 }
 
 export function eyelidExpressionTargets(state, expression) {
@@ -74,12 +174,73 @@ export function blinkTrace(eyes, frames, { initialCountdown, closeSample, reopen
 }
 
 export function eyelidAimTrace(initial, target, frames, blink = null) {
+  validateAimStates(initial, target);
+  return eyeControllerTrace(initial, frames, target, blink);
+}
+
+function validateAimStates(initial, target) {
   validateState(initial);
   validateState(target);
   if (![initial, target].every(state => ["leftClosure", "rightClosure"].every(key => state[key] >= 0 && state[key] <= 100))) {
     throw new Error("Eyelid aiming requires initial and target closures from 0 through 100.");
   }
-  return eyeControllerTrace(initial, frames, target, blink);
+}
+
+function validateBlinkOptions(blink) {
+  if (!blink || !Number.isInteger(blink.initialCountdown) || blink.initialCountdown < 0 || blink.initialCountdown > 256) {
+    throw new Error("Blink preview requires an initial countdown from 0 through 256.");
+  }
+  randomSample(() => blink.closeSample);
+  randomSample(() => blink.reopenSample);
+}
+
+function advanceEyelidChannels(current, target, velocities) {
+  for (const key of Object.keys(velocities)) {
+    const rate = key.endsWith("Closure") ? 50 : 10;
+    const next = advanceAim({ value: current[key], target: target[key], velocity: velocities[key],
+      rate, acceleration: rate / 3, damping: .9, braking: 0 });
+    current[key] = next.value;
+    velocities[key] = next.velocity;
+  }
+  validateState(current);
+}
+
+// A normal RunUpdate slice, not a scheduler: callers supply attempts and base-script results.
+export function petEyelidUpdateTrace(initial, target, updates, options) {
+  validateAimStates(initial, target);
+  validateBlinkOptions(options);
+  const signed = value => Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff;
+  if (!signed(options.lastScriptFrame) || !Array.isArray(updates) || updates.length < 1 || updates.length > 256 ||
+      !Array.from(updates).every(update => update && signed(update.shellFrame) &&
+        Array.isArray(update.scriptResults) && update.scriptResults.length <= 32 &&
+        Array.from(update.scriptResults).every(signed))) {
+    throw new Error("Pet eye updates require an explicit signed last-script frame, 1..256 updates and at most 32 signed script results per update.");
+  }
+  const current = { ...initial };
+  const velocities = { leftClosure: 0, rightClosure: 0, leftSlant: 0, rightSlant: 0 };
+  let lastScriptFrame = options.lastScriptFrame;
+  let state = { countdown: options.initialCountdown, closed: false, special: false,
+    leftClosure: initial.leftClosure, rightClosure: initial.rightClosure, savedClosure: initial.leftClosure };
+  const context = { shellField30: 0, asleep: false, fullness: 0, fatness: 0 };
+  const snapshot = () => ({ eyes: { ...current }, velocities: { ...velocities } });
+  return updates.map(({ shellFrame, scriptResults }) => {
+    const blink = stepBlink({ ...state, leftClosure: current.leftClosure, rightClosure: current.rightClosure },
+      context, () => state.closed ? options.reopenSample : options.closeSample,
+      () => { throw new Error("The sound-free pet eye trace unexpectedly requested audio."); });
+    state = blink.state;
+    current.leftClosure = state.leftClosure;
+    current.rightClosure = state.rightClosure;
+    const afterBlink = snapshot();
+    const scriptCalls = scriptResults.map(result => {
+      if (lastScriptFrame === shellFrame) return { skipped: true, result: null, ...snapshot() };
+      advanceEyelidChannels(current, target, velocities);
+      // Bit 0 set permits another base-script call during this same shell tick.
+      if ((result & 1) === 0) lastScriptFrame = shellFrame;
+      return { skipped: false, result, ...snapshot() };
+    });
+    return { shellFrame, afterBlink, scriptCalls, ...snapshot(), lastScriptFrame,
+      countdown: state.countdown, closed: state.closed, transition: blink.transition };
+  });
 }
 
 function eyeControllerTrace(eyes, frames, target, blink) {
@@ -88,11 +249,7 @@ function eyeControllerTrace(eyes, frames, target, blink) {
     throw new Error("Eye controller preview requires 1..256 frames.");
   }
   if (blink !== null) {
-    if (!blink || !Number.isInteger(blink.initialCountdown) || blink.initialCountdown < 0 || blink.initialCountdown > 256) {
-      throw new Error("Blink preview requires an initial countdown from 0 through 256.");
-    }
-    randomSample(() => blink.closeSample);
-    randomSample(() => blink.reopenSample);
+    validateBlinkOptions(blink);
   }
   let current = { ...eyes };
   const velocities = { leftClosure: 0, rightClosure: 0, leftSlant: 0, rightSlant: 0 };
@@ -101,14 +258,7 @@ function eyeControllerTrace(eyes, frames, target, blink) {
   const context = { shellField30: 0, asleep: false, fullness: 0, fatness: 0 };
   return Array.from({ length: frames }, () => {
     if (target !== null) {
-      for (const key of Object.keys(velocities)) {
-        const rate = key.endsWith("Closure") ? 50 : 10;
-        const next = advanceAim({ value: current[key], target: target[key], velocity: velocities[key],
-          rate, acceleration: rate / 3, damping: .9, braking: 0 });
-        current[key] = next.value;
-        velocities[key] = next.velocity;
-      }
-      validateState(current);
+      advanceEyelidChannels(current, target, velocities);
     }
     let transition = null;
     if (blink !== null) {
@@ -168,33 +318,11 @@ export function eyelidPose(state, leftRotation, rightRotation, headRotation = nu
   return { left: eye("left"), right: eye("right") };
 }
 
-const circleRows = new Map();
-
 export function nativeCircleRows(size) {
   if (!Number.isInteger(size) || size < 1 || size > 127) {
     throw new Error("Native eye circle size must be an integer from 1 through 127.");
   }
-  if (!circleRows.has(size)) {
-    const radius = size / 2;
-    const integral = x => .5 * (x * Math.sqrt(radius * radius - x * x) + radius * radius * Math.asin(x / radius));
-    const rows = [];
-    for (let row = 1; row <= Math.trunc((size + 1) / 2); row++) {
-      const height = radius - row;
-      const root = -Math.sqrt(radius * radius - height * height);
-      let offset = Math.floor(radius + root);
-      if (height >= 0) {
-        let area = integral(offset + 1 - radius) - integral(root) - height;
-        while (area < .5) {
-          offset++;
-          area = integral(offset + 1 - radius) - integral(offset - radius) - height;
-        }
-      }
-      rows.push(Object.freeze({ start: offset, end: size - offset }));
-    }
-    while (rows.length < size) rows.push(rows[size - rows.length - 1]);
-    circleRows.set(size, Object.freeze(rows));
-  }
-  return circleRows.get(size);
+  return surfaceCircleRows(size);
 }
 
 export function eyelidRows(radius, pose) {

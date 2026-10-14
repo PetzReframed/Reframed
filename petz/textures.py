@@ -258,7 +258,9 @@ class TextureLibrary:
                 textures.append({"index": index, "name": definitions[index][0], "mode": definitions[index][1],
                                  "balls": used, "available": False, "error": str(exc)})
                 continue
-            colors = sorted({model["balls"][i]["colorIndex"] for i in used if 10 <= model["balls"][i]["colorIndex"] < 150})
+            colors = sorted({model["balls"][i]["colorIndex"] for i in used if 10 <= model["balls"][i]["colorIndex"] < 150} |
+                            {mark["colorIndex"] for mark in model.get("paintballs", [])
+                             if mark["texture"] == index and 10 <= mark["colorIndex"] < 150})
             swatches = [self.clip(breed_id, index, color, persist=persist)[0] for color in colors]
             textures.append({**metadata, "available": True, "balls": used, "swatches": swatches,
                              "baseBalls": [{"id": i, "color": model["balls"][i]["colorIndex"]}

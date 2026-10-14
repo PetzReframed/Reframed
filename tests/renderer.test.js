@@ -1,15 +1,358 @@
 import { drawModel, lineVertices, prepareTraceModel, projectModel } from "/renderer.js";
 import { YawMotion, advanceAim } from "/motion.js";
 import { sampleTexture, texturePlacement } from "/texture-placement.js";
+import { NativeFuzzLookup, NATIVE_FUZZ_SAMPLE_COUNT, nativeBallSize, rasterNativeBall } from "/ball-surface.js";
+import { NativeLineFuzzLookup, nativeLineGeometry, rasterNativeLine } from "/line-surface.js";
+import { nativePaintballGeometry, preparePaintballFrames } from "/paintball-geometry.js";
+import { paintballClipGeometry, rasterNativePaintball, preparePaintballRendering } from "/paintball-surface.js";
 import { rawOrientationTrace, rotationBasis, rotateRawPoint, rotateHeadPoint } from "/texture-orientation.js";
-import { BaseTexturePreview, bodyTextureRequests, rawAttachmentModel, prepareBodyModel } from "/texture-body.js";
+import { BaseTexturePreview, bodyTextureRequests, rawAttachmentModel, prepareBodyModel,
+  nativeFrameBounds, nativeLookGeometry, moveNativeDrawRect, nativeBallStatesEqual,
+  NativeFrameBoundsCache, moveNativeDrawRectFromStates, readNativeLookState, withNativeLookState,
+  nativeFrameSelection, stepNativeSecondaryFrames, selectNativeSecondaryVariant,
+  initializeNativeScriptSelector, resetNativeScriptSelectorCursor, readNativeScriptOperand,
+  prepareNativeFrameSequence, prepareNativeFrameProgram, readNativeStackOperand } from "/texture-body.js";
 import { eyelidExpressionTargets, eyelidPose, nativeCircleRows, eyelidRows, irisPosition, rasterEye,
-  stepBlink, blinkTrace, eyelidAimTrace, irisGazeOffset, irisAimTrace } from "/eyelids.js";
+  stepBlink, blinkTrace, eyelidAimTrace, petEyelidUpdateTrace, irisGazeOffset, irisAimTrace,
+  nativeBallScreenPoint, irisTargetFromScreen, headTargetFromScreen, refreshTrackedLookTargets } from "/eyelids.js";
 
 const results = [];
 const neutralEyes = { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 };
 const blinkState = { countdown: 0, closed: false, special: false, leftClosure: 20, rightClosure: 40, savedClosure: 0 };
 const blinkContext = { shellField30: 0, asleep: false, fullness: 50, fatness: 50 };
+const petEyeOptions = { initialCountdown: 0, closeSample: 0, reopenSample: 0, lastScriptFrame: -1 };
+const lookContext = { neck: { x: 0, y: 0 }, reverse: false, distanceDivisor: 24,
+  bodyAlignment: 0, trackingMode: 0, facing: 0, yawLimits: { min: -64, max: 64 } };
+const previousLook = { head: { yaw: 12, pitch: -8 }, iris: { mode: 2, x: 7, y: -9 } };
+const trackedLookInput = {
+  tracked: { holdPoint: { x: 76, y: 100 }, drawBottom: 300 }, eyesOnly: false,
+  geometry: { neckBall: { x: 20, y: 10 }, frameOrigin: { x: 10, y: 20 },
+    drawOrigin: { x: 90, y: 110 }, drawBottom: 200 },
+  context: { reverse: false, distanceDivisor: 24, bodyAlignment: 100,
+    trackingMode: 1, yawLimits: { min: -64, max: 64 } },
+};
+test("tracked look refresh uses hold-point and pre-easing neck geometry, not rectangle center", () => {
+  const refreshed = refreshTrackedLookTargets(previousLook, trackedLookInput);
+  assert(JSON.stringify(refreshed.neck) === '{"x":100,"y":100}', "Neck did not use frame/draw translation");
+  assert(JSON.stringify(refreshed.target) === '{"x":76,"y":100}', "Virtual hold point was replaced by a guessed center");
+  assert(refreshed.refreshed === "head" && refreshed.facing === 1, "Behind relation was inverted");
+  assert(refreshed.targets.head.yaw === -94 && refreshed.targets.head.pitch === 0 &&
+    refreshed.targets.iris.mode === 1 && refreshed.targets.iris.x === -2 && refreshed.targets.iris.y === 0,
+  "Tracked target conversion did not consume the sampled geometry");
+  const override = refreshTrackedLookTargets(previousLook, { ...trackedLookInput,
+    context: { ...trackedLookInput.context, neck: { x: 900, y: 900 }, facing: -1 } });
+  assert(JSON.stringify(override) === JSON.stringify(refreshed), "Caller-supplied neck/facing overrode the native geometry");
+});
+test("tracked pet depth uses strict rectangle-bottom comparisons and equal depth selects automatic facing", () => {
+  for (const [drawBottom, facing, yaw] of [[199, -1, 22], [200, 0, 22], [201, 1, -94],
+    [-0x80000000, -1, 22], [0x7fffffff, 1, -94]]) {
+    const result = refreshTrackedLookTargets(previousLook, { ...trackedLookInput,
+      tracked: { ...trackedLookInput.tracked, drawBottom } });
+    assert(result.facing === facing && result.targets.head.yaw === yaw, "Native before/behind/equal-depth choice differs");
+  }
+  const equal = refreshTrackedLookTargets(previousLook, { ...trackedLookInput,
+    tracked: { ...trackedLookInput.tracked, drawBottom: 200 },
+    context: { ...trackedLookInput.context, bodyAlignment: 64 } });
+  assert(equal.facing === 0 && equal.targets.head.yaw === -58, "Equal depth bypassed the existing alignment threshold");
+});
+test("eyes-only tracking does not require depth or head context and preserves both head targets", () => {
+  const result = refreshTrackedLookTargets(previousLook, {
+    tracked: { holdPoint: { x: 450, y: -130 } }, eyesOnly: true,
+    geometry: { ...trackedLookInput.geometry, drawBottom: undefined }, context: { reverse: false },
+  });
+  assert(result.refreshed === "eyes" && result.facing === null, "Eye-only path attempted depth comparison");
+  assert(JSON.stringify(result.targets) === '{"head":{"yaw":12,"pitch":-8},"iris":{"mode":1,"x":35,"y":-23}}',
+    "Eye tracking reset or refreshed head targets");
+  assert(result.targets.head !== previousLook.head, "Retained head target aliases input");
+});
+test("missing tracked sprite retains targets rather than calling null-target setters", () => {
+  const result = refreshTrackedLookTargets(previousLook, { tracked: null });
+  assert(result.refreshed === "none" && result.neck === null && result.target === null && result.facing === null,
+    "Absent tracking still sampled geometry");
+  assert(JSON.stringify(result.targets) === JSON.stringify(previousLook), "Losing a tracked sprite reset targets or gaze mode");
+  result.targets.head.yaw = 99;
+  result.targets.iris.x = 99;
+  assert(previousLook.head.yaw === 12 && previousLook.iris.x === 7, "No-refresh state is shared");
+  assert(headTargetFromScreen(null).head.yaw === 0 && irisTargetFromScreen(null).mode === 1,
+    "Explicit null-target setter behavior was changed to match the no-tracked-sprite gate");
+});
+test("moving actor geometry refreshes iris targets before each composed aim step without clearing velocity", () => {
+  const targetXs = [], outputXs = [], velocities = [];
+  let previous = previousLook, channel = { value: 0, velocity: 0 };
+  for (const x of [20, 40, 60]) {
+    const result = refreshTrackedLookTargets(previous, { ...trackedLookInput, eyesOnly: true,
+      tracked: { holdPoint: { x: 500, y: 100 } },
+      geometry: { ...trackedLookInput.geometry, neckBall: { x, y: 10 } } });
+    targetXs.push(result.targets.iris.x);
+    channel = advanceAim({ ...channel, target: result.targets.iris.x,
+      rate: 10, acceleration: 10, damping: .9, braking: 0 });
+    outputXs.push(channel.value);
+    velocities.push(channel.velocity);
+    previous = result.targets;
+  }
+  assert(JSON.stringify(targetXs) === "[40,38,36]" && JSON.stringify(outputXs) === "[10,20,36]",
+    "Target refresh used stale or post-easing geometry");
+  assert(JSON.stringify(velocities) === "[9,9,0]", "Refresh cleared iris velocity between updates");
+  const held = refreshTrackedLookTargets(previous, { tracked: null });
+  assert(held.targets.iris.x === 36, "Tracking loss invented a neutral target");
+});
+test("tracked refresh is isolated across head, eye-only and tracking-loss transitions", () => {
+  const previous = Object.freeze({ head: Object.freeze({ ...previousLook.head }), iris: Object.freeze({ ...previousLook.iris }) });
+  const input = Object.freeze({ ...trackedLookInput, tracked: Object.freeze({ ...trackedLookInput.tracked,
+    holdPoint: Object.freeze({ ...trackedLookInput.tracked.holdPoint }) }) });
+  const head = refreshTrackedLookTargets(previous, input);
+  const eyes = refreshTrackedLookTargets(head.targets, { ...input, eyesOnly: true, context: { reverse: true } });
+  const held = refreshTrackedLookTargets(eyes.targets, { tracked: null });
+  assert(head.targets.head.yaw === eyes.targets.head.yaw && eyes.targets.iris.x === 2 &&
+    JSON.stringify(held.targets) === JSON.stringify(eyes.targets), "Refresh transition changed unrelated state");
+  const repeat = refreshTrackedLookTargets(previous, input);
+  head.targets.head.yaw = 99;
+  head.targets.iris.x = 99;
+  head.neck.x = 99;
+  head.target.x = 99;
+  assert(repeat.targets.head.yaw === -94 && eyes.targets.head.yaw === -94 && repeat.neck.x === 100 &&
+    input.tracked.holdPoint.x === 76, "Refresh snapshots share caller or prior result data");
+});
+test("tracked refresh rejects missing snapshots and invalid active inputs without guessing", () => {
+  const calls = [
+    ...[null, {}, { ...previousLook, head: { yaw: 129, pitch: 0 } }, { ...previousLook, iris: { mode: 3, x: 0, y: 0 } },
+      { ...previousLook, iris: { mode: 1, x: 32768, y: 0 } }]
+      .map(previous => () => refreshTrackedLookTargets(previous, trackedLookInput)),
+    ...[null, {}, { tracked: undefined }, { tracked: {} }, { ...trackedLookInput, eyesOnly: 1 },
+      { ...trackedLookInput, geometry: null }, { ...trackedLookInput, context: null },
+      { ...trackedLookInput, tracked: { holdPoint: { x: NaN, y: 0 }, drawBottom: 1 } },
+      { ...trackedLookInput, tracked: { holdPoint: { x: 0, y: 0 } } },
+      { ...trackedLookInput, geometry: { ...trackedLookInput.geometry, drawBottom: 0x80000000 } },
+      { ...trackedLookInput, geometry: { ...trackedLookInput.geometry, neckBall: { x: .5, y: 0 } } }]
+      .map(input => () => refreshTrackedLookTargets(previousLook, input)),
+  ];
+  for (const call of calls) {
+    let rejected = false;
+    try { call(); } catch { rejected = true; }
+    assert(rejected, "Malformed tracked refresh produced a success-shaped snapshot");
+  }
+});
+test("native ball screen lookup subtracts frame origin before adding draw origin", () => {
+  const ball = Object.freeze({ x: 120, y: -40 }), frame = Object.freeze({ x: 20, y: -60 });
+  const draw = Object.freeze({ x: 400, y: 300 });
+  const neck = nativeBallScreenPoint(ball, frame, draw);
+  assert(JSON.stringify(neck) === '{"x":500,"y":320}', "Native frame/draw translation differs");
+  assert(JSON.stringify(irisTargetFromScreen({ x: 525, y: 285 }, { neck, reverse: false })) ===
+    '{"mode":1,"x":2,"y":-3}', "Target conversion used model zero rather than the translated neck");
+  assert(JSON.stringify(nativeBallScreenPoint({ x: 1, y: -1 }, { x: 0, y: 0 },
+    { x: 0x7fffffff, y: -0x80000000 })) === '{"x":-2147483648,"y":2147483647}', "Native screen addition did not wrap");
+  assert(ball.x === 120 && frame.y === -60 && draw.x === 400, "Screen lookup mutated input geometry");
+});
+test("iris screen targets divide neck-minus-target by negative ten with truncation", () => {
+  for (const [delta, expected] of [[-11, 1], [-10, 1], [-9, 0], [0, 0], [9, 0], [10, -1], [11, -1],
+    [-65535, 6553], [65535, -6553]]) {
+    for (const reverse of [false, true]) {
+      const result = irisTargetFromScreen({ x: -delta, y: delta }, { ...lookContext, reverse });
+      const x = reverse ? -expected : expected;
+      assert(result.mode === 1 && result.x === x && result.y === -x, "Iris truncation, sign or reversal differs");
+      assert(!Object.is(result.x, -0) && !Object.is(result.y, -0), "Native integer zero retained a JS sign");
+    }
+  }
+  const wrapped = irisTargetFromScreen({ x: 0x7fffffff, y: -0x80000000 },
+    { neck: { x: -0x80000000, y: 0x7fffffff }, reverse: false });
+  assert(wrapped.x === 0 && wrapped.y === 0, "Native delta subtraction did not wrap before range validation");
+});
+test("null targets zero only the requested channels without requiring projected geometry", () => {
+  assert(JSON.stringify(irisTargetFromScreen(null)) === '{"mode":1,"x":0,"y":0}', "Null eye target differs");
+  assert(JSON.stringify(headTargetFromScreen(null)) ===
+    '{"head":{"yaw":0,"pitch":0},"iris":{"mode":1,"x":0,"y":0}}', "Null head target changed roll or omitted iris targets");
+  const coincident = headTargetFromScreen({ x: 0, y: 0 },
+    { ...lookContext, distanceDivisor: 0, bodyAlignment: 100, trackingMode: 1, facing: -1 });
+  assert(coincident.head.yaw === 0 && coincident.head.pitch === 0, "Coincident target subtracted alignment or divided by zero");
+  const near = headTargetFromScreen({ x: -1, y: 0 }, { ...lookContext, bodyAlignment: 30 });
+  assert(near.head.yaw === -30, "Noncoincident zero-magnitude target incorrectly used the coincident branch");
+});
+test("head target radial magnitude divides before multiplying and clamps at 64", () => {
+  for (const [distance, yaw] of [[23, 0], [24, 6], [25, 6], [47, 6], [48, 12], [263, 60], [264, 64], [65535, 64]]) {
+    const target = headTargetFromScreen({ x: -distance, y: 0 }, lookContext);
+    assert(target.head.yaw === yaw && target.head.pitch === 0, "Distance quantization or magnitude cap differs");
+    assert(JSON.stringify(target.iris) === JSON.stringify(irisTargetFromScreen({ x: -distance, y: 0 }, lookContext)),
+      "Head target uses different iris conversion within the supported domain");
+  }
+  const negative = headTargetFromScreen({ x: -48, y: 0 }, { ...lookContext, distanceDivisor: -24 });
+  assert(negative.head.yaw === -12 && negative.iris.x === -4, "Signed divisor changed iris targets or lost signed magnitude");
+  assert(headTargetFromScreen({ x: -65535, y: 0 }, { ...lookContext, distanceDivisor: -1 }).head.yaw === -64,
+    "Negative radial magnitude was not capped");
+});
+test("head target quadrants, reversal and vertical direction use the native neck delta", () => {
+  for (const [x, y, yaw, pitch] of [
+    [24, 0, 6, 0], [-24, 0, -6, 0], [0, 24, 0, 6], [0, -24, 0, -6],
+    [71, 71, 16, 16], [-71, 71, -16, 16], [-71, -71, -16, -16], [71, -71, 16, -16],
+    [300, 400, 38, 51], [-300, 400, -38, 51],
+  ]) {
+    const target = { x: -x, y: -y };
+    const result = headTargetFromScreen(target, lookContext);
+    assert(result.head.yaw === yaw && result.head.pitch === pitch, "Head target quadrant or truncation differs");
+    const reversed = headTargetFromScreen(target, { ...lookContext, reverse: true });
+    assert(reversed.head.yaw === -yaw && reversed.head.pitch === -pitch, "Reverse flag failed to negate both target axes");
+  }
+});
+test("tracking mode one honors explicit facing and the strict absolute-alignment threshold", () => {
+  for (const [bodyAlignment, facing, expected] of [
+    [100, 1, -36], [100, -1, -36], [64, 0, 0], [65, 0, -1], [-64, 0, 128], [-65, 0, -127],
+  ]) {
+    const result = headTargetFromScreen({ x: -264, y: 0 }, { ...lookContext, trackingMode: 1, bodyAlignment, facing });
+    assert(result.head.yaw === expected, "Tracking facing/64-unit threshold differs");
+  }
+  for (const [facing, expected] of [[1, -94], [-1, 22], [0, 22]]) {
+    assert(headTargetFromScreen({ x: -24, y: 0 },
+      { ...lookContext, trackingMode: 1, bodyAlignment: 100, facing }).head.yaw === expected,
+    "Explicit facing did not override the automatic choice");
+  }
+});
+test("mode-zero yaw seam correction preserves strict 130 and 64 comparisons rather than clamping", () => {
+  for (const [x, bodyAlignment, expected] of [
+    [-264, -66, -126], [-264, -67, 64], [264, 66, 126], [264, 67, -64],
+    [-264, -128, -64], [264, 128, 64],
+  ]) {
+    assert(headTargetFromScreen({ x, y: 0 }, { ...lookContext, bodyAlignment }).head.yaw === expected,
+      "Yaw seam correction threshold differs");
+  }
+  const atSeam = { ...lookContext, bodyAlignment: 100 };
+  assert(headTargetFromScreen({ x: 264, y: 0 }, atSeam).head.yaw === -64, "Mode zero missed its lower seam correction");
+  for (const trackingMode of [1, 2, -1]) {
+    const result = headTargetFromScreen({ x: 264, y: 0 }, { ...atSeam, trackingMode, facing: 1 });
+    assert(result.head.yaw === 92, "Nonzero mode incorrectly used mode-zero bounds");
+  }
+  const unusual = headTargetFromScreen({ x: 264, y: 0 },
+    { ...atSeam, yawLimits: { min: -300, max: 64 } });
+  assert(unusual.head.yaw === -44, "Native negative seam branch was replaced with an ordinary lower-bound clamp");
+});
+test("screen target helpers compose with iris aiming and do not mutate or alias explicit inputs", () => {
+  const context = Object.freeze({ ...lookContext, neck: Object.freeze({ x: 100, y: 100 }),
+    yawLimits: Object.freeze({ min: -64, max: 64 }) });
+  const point = Object.freeze({ x: 450, y: -130 });
+  const targets = headTargetFromScreen(point, context);
+  assert(targets.iris.x === 35 && targets.iris.y === -23, "Screen target units differ from iris aim units");
+  assert(JSON.stringify(irisAimTrace({ x: 0, y: 0 }, targets.iris, 3).map(({ x, y }) => [x, y])) ===
+    "[[10,-10],[20,-23],[35,-23]]", "Converted target does not compose with the existing iris solver");
+  const again = headTargetFromScreen(point, context);
+  targets.head.yaw = 99;
+  targets.iris.x = 99;
+  assert(again.iris.x === 35 && context.neck.x === 100 && point.x === 450, "Targets share caller or prior result state");
+});
+test("screen target helpers reject malformed geometry and unsupported numerical domains", () => {
+  const point = { x: 1, y: 0 };
+  const calls = [
+    () => nativeBallScreenPoint({ x: 32768, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }),
+    () => nativeBallScreenPoint({ x: 0, y: 0 }, null, { x: 0, y: 0 }),
+    () => nativeBallScreenPoint({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0x80000000, y: 0 }),
+    ...[undefined, {}, { x: NaN, y: 0 }, { x: .5, y: 0 }, { x: 0x80000000, y: 0 },
+      { x: 65536, y: 0 }, { x: 0, y: -65536 }].flatMap(target => [
+      () => irisTargetFromScreen(target, lookContext), () => headTargetFromScreen(target, lookContext)]),
+    ...[null, {}, { neck: point, reverse: 0 }, { ...lookContext, neck: { x: Infinity, y: 0 } }]
+      .flatMap(context => [() => irisTargetFromScreen(point, context), () => headTargetFromScreen(point, context)]),
+    ...[{ distanceDivisor: 0 }, { distanceDivisor: .5 }, { bodyAlignment: 129 }, { trackingMode: "1" },
+      { facing: NaN }, { yawLimits: null }, { yawLimits: { min: 10, max: -10 } },
+      { yawLimits: { min: -0x80000001, max: 0 } }].map(invalid =>
+      () => headTargetFromScreen(point, { ...lookContext, ...invalid })),
+  ];
+  for (const call of calls) {
+    let rejected = false;
+    try { call(); } catch { rejected = true; }
+    assert(rejected, "Invalid screen target input received invented output");
+  }
+});
+test("normal pet update slice blinks before state-script eyelid easing", () => {
+  const updates = Array.from({ length: 7 }, (_, shellFrame) => ({ shellFrame, scriptResults: [0] }));
+  const trace = petEyelidUpdateTrace(neutralEyes, neutralEyes, updates, petEyeOptions);
+  assert(JSON.stringify(trace.map(frame => frame.eyes.leftClosure)) === "[83,51,39,20,20,20,20]",
+    "Native blink-before-state-script feedback or retained velocity differs");
+  assert(JSON.stringify(trace.map(frame => frame.afterBlink.eyes.leftClosure)) === "[100,83,51,20,20,20,20]",
+    "Blink snapshot ran after the Fudgers");
+  assert(JSON.stringify(trace.map(frame => frame.countdown)) === "[2,1,0,30,29,28,27]", "Blink call count differs");
+  assert(Math.abs(trace[0].velocities.leftClosure + 15) < 1e-10 &&
+    Math.abs(trace[1].velocities.leftClosure + 28.5) < 1e-10,
+    "Script calls lost closure velocity");
+  assert(trace[3].transition === "opened" && trace[3].velocities.leftClosure === 0,
+    "Reopen feedback did not reach the aim solver");
+  const explicit = eyelidAimTrace(neutralEyes, neutralEyes, 7, petEyeOptions);
+  assert(explicit[0].eyes.leftClosure === 100 && explicit[1].eyes.leftClosure === 83,
+    "Existing explicit aim-before-blink experiment changed");
+});
+test("same-tick script gate neither advances channels nor suppresses a separate blink call", () => {
+  const trace = petEyelidUpdateTrace(neutralEyes, neutralEyes, [
+    { shellFrame: 10, scriptResults: [0, 1] },
+    { shellFrame: 10, scriptResults: [0] },
+    { shellFrame: 11, scriptResults: [0] },
+  ], petEyeOptions);
+  assert(trace[0].scriptCalls[0].result === 0 && trace[0].scriptCalls[1].result === null &&
+    trace[0].scriptCalls[1].skipped && trace[1].scriptCalls[0].skipped, "Stamp did not guard repeated attempts");
+  assert(trace[0].lastScriptFrame === 10 && trace[1].lastScriptFrame === 10 && trace[2].lastScriptFrame === 11,
+    "Wrong stamp retained");
+  assert(trace[0].eyes.leftClosure === 83 && trace[1].eyes.leftClosure === 83 && trace[2].eyes.leftClosure === 51,
+    "Skipped script advanced or reset the Fudgers");
+  assert(trace[1].countdown === 1 && trace[2].countdown === 0, "Script gate incorrectly gated blinking");
+  const held = petEyelidUpdateTrace(neutralEyes, neutralEyes, [{ shellFrame: 10, scriptResults: [0] }],
+    { ...petEyeOptions, lastScriptFrame: 10 });
+  assert(held[0].eyes.leftClosure === 100 && held[0].velocities.leftClosure === 0,
+    "Explicit initial same-tick stamp was ignored");
+});
+test("completion bit allows repeated script updates before a non-completion stamps the tick", () => {
+  const trace = petEyelidUpdateTrace(neutralEyes, neutralEyes, [
+    { shellFrame: 7, scriptResults: [1, 3, 2, 0] },
+    { shellFrame: 8, scriptResults: [] },
+  ], petEyeOptions);
+  assert(JSON.stringify(trace[0].scriptCalls.map(call => call.eyes.leftClosure)) === "[83,51,39,39]",
+    "Multiple base-script calls were collapsed to one rendered-frame step");
+  assert(JSON.stringify(trace[0].scriptCalls.map(call => call.skipped)) === "[false,false,false,true]",
+    "Gate used whole-result truthiness rather than bit zero");
+  assert(trace[0].lastScriptFrame === 7 && trace[1].lastScriptFrame === 7 &&
+    trace[1].eyes.leftClosure === 39 && trace[1].countdown === 1, "No-script update invented an aim step or stamp");
+  const completed = petEyelidUpdateTrace(neutralEyes, neutralEyes,
+    [{ shellFrame: 7, scriptResults: [1, -1] }], petEyeOptions);
+  assert(completed[0].lastScriptFrame === -1, "Completion-only calls wrote a stamp");
+});
+test("normal eye slice preserves asymmetry until blink and copies every exposed snapshot", () => {
+  const eyes = Object.freeze({ ...neutralEyes, rightClosure: 40 });
+  const updates = Object.freeze([
+    Object.freeze({ shellFrame: 0x7fffffff, scriptResults: Object.freeze([0]) }),
+    Object.freeze({ shellFrame: -0x80000000, scriptResults: Object.freeze([0]) }),
+  ]);
+  const options = Object.freeze({ ...petEyeOptions, initialCountdown: 1 });
+  const trace = petEyelidUpdateTrace(eyes, eyes, updates, options);
+  assert(trace[0].eyes.rightClosure === 40 && trace[1].afterBlink.eyes.rightClosure === 100 &&
+    !trace[1].scriptCalls[0].skipped, "Asymmetry or signed tick rollover changed");
+  assert(JSON.stringify(trace) === JSON.stringify(petEyelidUpdateTrace(eyes, eyes, updates, options)),
+    "Trace depends on previous calls");
+  trace[0].afterBlink.eyes.leftClosure = 91;
+  trace[0].scriptCalls[0].eyes.leftClosure = 92;
+  trace[0].scriptCalls[0].velocities.leftClosure = 93;
+  trace[0].eyes.leftClosure = 94;
+  assert(eyes.leftClosure === 20 && trace[1].eyes.leftClosure === 83 && trace[0].velocities.leftClosure === 0,
+    "Snapshots alias inputs, one another or subsequent updates");
+});
+test("normal eye slice rejects malformed, sparse and over-budget scheduling inputs", () => {
+  const update = { shellFrame: 0, scriptResults: [0] };
+  for (const [initial, target, updates, options] of [
+    [null, neutralEyes, [update], petEyeOptions],
+    [neutralEyes, { ...neutralEyes, leftClosure: 101 }, [update], petEyeOptions],
+    [neutralEyes, neutralEyes, [], petEyeOptions],
+    [neutralEyes, neutralEyes, new Array(1), petEyeOptions],
+    [neutralEyes, neutralEyes, Array(257).fill(update), petEyeOptions],
+    [neutralEyes, neutralEyes, [{ shellFrame: 0, scriptResults: new Array(1) }], petEyeOptions],
+    [neutralEyes, neutralEyes, [{ shellFrame: 0, scriptResults: Array(33).fill(0) }], petEyeOptions],
+    ...[null, {}, { shellFrame: 0 }, { shellFrame: 0.5, scriptResults: [] },
+      { shellFrame: 0x80000000, scriptResults: [] }, { shellFrame: 0, scriptResults: [NaN] },
+      { shellFrame: 0, scriptResults: [0x80000000] }].map(bad => [neutralEyes, neutralEyes, [bad], petEyeOptions]),
+    ...[null, {}, { ...petEyeOptions, lastScriptFrame: undefined }, { ...petEyeOptions, closeSample: 32768 },
+      { ...petEyeOptions, reopenSample: -1 }, { ...petEyeOptions, initialCountdown: 257 }]
+      .map(bad => [neutralEyes, neutralEyes, [update], bad]),
+  ]) {
+    let rejected = false;
+    try { petEyelidUpdateTrace(initial, target, updates, options); } catch { rejected = true; }
+    assert(rejected, "Malformed pet eye schedule was accepted");
+  }
+  const boundary = petEyelidUpdateTrace(neutralEyes, neutralEyes,
+    Array.from({ length: 256 }, (_, shellFrame) => ({ shellFrame, scriptResults: Array(32).fill(1) })), petEyeOptions);
+  assert(boundary.length === 256 && boundary.every(frame => frame.scriptCalls.length === 32),
+    "Valid research budget boundary rejected");
+});
 test("native iris aim retains velocity and captures targets using eye-specific defaults", () => {
   const trace = irisAimTrace({x:0,y:0}, {x:35,y:-23}, 5);
   assert(JSON.stringify(trace.map(({x,y}) => [x,y])) === "[[10,-10],[20,-23],[35,-23],[35,-23],[35,-23]]",
@@ -269,6 +612,543 @@ test("blink input failures are explicit and do not return partially changed stat
     assert(failed, "Invalid blink input was accepted");
   }
   assert(JSON.stringify(blinkState) === before, "Failed blink call mutated state");
+});
+test("native fuzz lookup consumes every size-row-level sample once and shifts without changing widths", () => {
+  let calls = 0;
+  const lookup = new NativeFuzzLookup(() => (calls++ * 4) % 32768);
+  assert(calls === 58695 && calls === NATIVE_FUZZ_SAMPLE_COUNT, "Native lookup draw count changed");
+  for (let size = 1; size <= 129; size++) for (let fuzz = 0; fuzz < 8; fuzz++) {
+    const plain = lookup.rows(size, 0), rows = lookup.rows(size, fuzz);
+    const amplitude = Math.min(fuzz, Math.floor((size + 1) / 2) - 1);
+    for (let row = 0; row < size; row++) {
+      const sampleIndex = (size * (size - 1) / 2 + row) * 7 + fuzz - 1;
+      const shift = fuzz ? (sampleIndex % 8192) % (amplitude + 1) - Math.floor(amplitude / 2) : 0;
+      assert(rows[row].start === plain[row].start + shift &&
+        rows[row].end - rows[row].start === plain[row].end - plain[row].start, "Fuzz changed row width or sample order");
+    }
+    assert(Object.isFrozen(rows) && rows.every(Object.isFrozen) && rows === lookup.rows(size, fuzz), "Lookup is mutable or unstable");
+  }
+  assert(calls === 58695, "Drawing rows consumed fresh randomness");
+});
+test("native fuzz validates raw providers and propagates errors without retry", () => {
+  for (const invalid of [-1, 32768, 1.5, NaN, Promise.resolve(1)]) {
+    let calls = 0, rejected = false;
+    try { new NativeFuzzLookup(() => { calls++; return invalid; }); } catch { rejected = true; }
+    assert(rejected && calls === 1, "Invalid lookup sample was replaced or retried");
+  }
+  const failure = Error("lookup source failed");
+  let calls = 0, caught;
+  try { new NativeFuzzLookup(() => { if (++calls === 17) throw failure; return 0; }); } catch (error) { caught = error; }
+  assert(caught === failure && calls === 17, "Raw provider failure was swallowed");
+});
+test("native ball sizing clamps fuzz and combined sampling extent using native limits", () => {
+  for (const fuzz of [-1, 0, 1, 7, 20]) {
+    const level = Math.max(0, Math.min(7, fuzz)), sized = nativeBallSize(64, fuzz);
+    assert(sized.fuzz === level && sized.extent === 128 - level && sized.size === 127 - level &&
+      sized.diameter === 127, "Combined fuzz/diameter limit differs");
+    assert(nativeBallSize(0, fuzz).diameter === 0, "Zero-radius balls acquired a sampling window");
+  }
+  for (const [radius, fuzz] of [[65, 0], [-1, 0], [1.5, 0], [1, undefined], [1, 1.5], [1, 0x80000000]]) {
+    let rejected = false;
+    try { nativeBallSize(radius, fuzz); } catch { rejected = true; }
+    assert(rejected, "Invalid native sizing accepted");
+  }
+});
+test("native outline modes select distinct left, right and thickness-dependent borders", () => {
+  const lookup = new NativeFuzzLookup(() => 0);
+  for (const [outline, expected] of [[-1, "FFFFFFF."], [-2, "FFFFFFE."], [0, "EFFFFFF."],
+    [1, "EFFFFFE."], [2, "EFFFFFE."], [3, "EEFFFEE."], [4, "EEEFEEE."], [0x40000000, "EEEEEEE."]]) {
+    const result = rasterNativeBall({ radius: 4, fuzz: 0, color: "#ff0000", outlineColor: "#0000ff", outline, lookup });
+    const row = Array.from({ length: 8 }, (_, x) => {
+      const at = (3 * result.width + x) * 4;
+      return !result.data[at + 3] ? "." : result.data[at] ? "F" : "E";
+    }).join("");
+    assert(row === expected, `Native outline ${outline} differs: ${row}`);
+    if (outline === 2) {
+      for (let x = 0; x < result.width; x++) {
+        const at = (6 * result.width + x) * 4;
+        assert(!result.data[at + 3] || result.data[at + 2] === 255, "Thick outline omitted its solid cap");
+      }
+    }
+  }
+});
+test("native left-edge outlines shift texture texels but right and two-sided outlines do not", () => {
+  const lookup = new NativeFuzzLookup(() => 0);
+  const source = { width: 256, height: 1, data: new Uint8ClampedArray(1024) };
+  for (let x = 0; x < 256; x++) source.data.set([x, 42, 0, 255], x * 4);
+  for (const [outline, firstX, expectedRed] of [[0, 1, 125], [-2, 0, 125], [1, 1, 126]]) {
+    const result = rasterNativeBall({ radius: 3, fuzz: 0, color: "#ff0000", outlineColor: "#0000ff", outline, lookup, source });
+    const at = (2 * result.width + firstX) * 4;
+    assert(result.data[at] === expectedRed && result.data[at + 1] === 42, "Outline texture start advanced incorrectly");
+  }
+  const options = { radius: 1, fuzz: 0, color: "#ff0000", outlineColor: "#0000ff", outline: 1, lookup };
+  const flat = rasterNativeBall(options), textured = rasterNativeBall({ ...options, source });
+  assert(flat.data.filter((_, i) => i % 4 === 3 && flat.data[i]).length === 1 &&
+    textured.data.filter((_, i) => i % 4 === 3 && textured.data[i]).length === 2 &&
+    textured.data.slice(0, 8).join() === "0,0,255,255,0,0,255,255",
+    "Lost the native one-pixel textured two-edge write");
+});
+test("fuzzy thick outlines use the inner lookup and native asymmetric left-edge clamp", () => {
+  let calls = 0, low = 0, high = 0;
+  const lookup = new NativeFuzzLookup(() => calls++ % 3 ? 0 : 32764);
+  for (const radius of [4, 8, 16, 32, 64]) for (const fuzz of [3, 7]) for (const outline of [2, 3, 4]) {
+    const result = rasterNativeBall({ radius, fuzz, outline, color: "#ff0000", outlineColor: "#0000ff", lookup });
+    const { size } = nativeBallSize(radius, fuzz), inset = outline - 1, padding = Math.ceil(fuzz / 2);
+    const outer = lookup.rows(size, fuzz), inner = size > 2 * inset ? lookup.rows(size - 2 * inset, fuzz) : [];
+    for (let row = 0; row < size; row++) {
+      const middle = inner[row - inset], span = outer[row], width = span.end - span.start;
+      let first = span.start, last = first;
+      if (middle) {
+        const count = middle.end - middle.start, difference = width - count;
+        const candidate = middle.start - span.start + inset;
+        low += candidate < 1;
+        high += candidate >= 1 && candidate > difference;
+        first += candidate < 1 ? 1 : candidate > difference ? difference : candidate;
+        last = first + count;
+      }
+      for (let x = span.start; x < Math.max(span.end, last); x++) {
+        const at = ((size - 1 - row) * result.width + x + padding) * 4;
+        assert(result.data[at + 3] === 255 && result.data[at] === (x >= first && x < last ? 255 : 0),
+          "Fuzzy border used a concentric smooth circle or lost its native clamp");
+      }
+    }
+  }
+  assert(low > 0 && high > 0 && calls === 58695,
+    `Clamp branches or stable lookup reuse were not exercised: low=${low}, high=${high}, draws=${calls}`);
+});
+const nativeLineFixture = { a: { x: 0, y: 0 }, b: { x: 10, y: 0 }, startRadius: 4, endRadius: 4,
+  startWidth: 1, endWidth: 1, fuzz: 0, color: "#123456" };
+const paintGeometryFixture = { parentExtent: 21, sizePercent: 50, direction: [0, 0, -3] };
+test("paintball geometry uses parent extent minus one, normalized direction and integer percentages", () => {
+  const result = nativePaintballGeometry(paintGeometryFixture);
+  assert(result.point.join() === "0,0,-10" && result.diameter === 10 && result.extent === 11 &&
+    JSON.stringify(result.bounds) === '{"left":-5,"top":-5,"right":6,"bottom":6}', "Front-facing paintball size or centering changed");
+  const angled = nativePaintballGeometry({ parentExtent: 20, sizePercent: 55, direction: [1,0,-1] });
+  assert(angled.point.join() === "6,0,-6" && angled.diameter === 6 &&
+    JSON.stringify(angled.bounds) === '{"left":3,"top":-3,"right":10,"bottom":4}', "Parent radius or projected percentage rounded too early");
+});
+test("projected paintballs cull the back, tangent and sub-two-pixel projected diameters", () => {
+  for (const direction of [[0,0,1],[1,0,0],[1,0,-.15]]) {
+    assert(nativePaintballGeometry({ ...paintGeometryFixture, direction }) === null, "Hidden/tiny projected marking was retained");
+  }
+  for (const parentExtent of [0,1,2,3,4]) {
+    assert(nativePaintballGeometry({ ...paintGeometryFixture, parentExtent }) === null, "Too-small parent received a marking");
+  }
+  assert(nativePaintballGeometry({ ...paintGeometryFixture, parentExtent: 5 }).extent === 3, "Smallest supported parent was culled");
+  assert(nativePaintballGeometry({ ...paintGeometryFixture, sizePercent: 0, project: false }) === null, "Zero-sized marking was rendered");
+});
+test("unprojected rear paintballs move beyond the rim instead of scaling down or flipping forward", () => {
+  for (const sign of [-1, 1]) {
+    const result = nativePaintballGeometry({ ...paintGeometryFixture, direction: [3 * sign, 0, 4], project: false });
+    assert(result.point.join() === [6 * sign, 0, 8].join() && result.center.join() === [18 * sign, 0].join() &&
+      result.extent === 11, "Rear-rim placement ignored positive depth or changed marking size");
+  }
+  assert(nativePaintballGeometry({ ...paintGeometryFixture, direction: [0,0,1], project: false }) === null,
+    "Rear pole with no planar direction was accepted");
+  assert(nativePaintballGeometry({ ...paintGeometryFixture, direction: [1,0,0], project: false }).center[0] === 10,
+    "Disabling projection still culled the tangent");
+});
+test("paintball offsets round halves away from zero before raw and head rotations", () => {
+  for (const sign of [-1,1]) {
+    const result = nativePaintballGeometry({ parentExtent: 11, sizePercent: 50,
+      direction: [sign,sign * Math.sqrt(3),0], project: false });
+    assert(result.point.join() === [3 * sign,4 * sign,0].join(), "Paintball half case used asymmetric JS rounding");
+  }
+  const result = nativePaintballGeometry({ ...paintGeometryFixture, project: false,
+    rotation: [0,64,0], headRotation: [0,0,64] });
+  assert(result.point.join() === "0,10,0", "Head rotation ran before the raw parent transform");
+});
+test("paintball frame preparation follows radii, fuzz, head membership and hidden parents immutably", () => {
+  const model = { balls: [{ visible: true, fuzz: 7 }, { visible: false, fuzz: 0 }],
+    paintballs: [{ ball: 0, sizePercent: 50, direction: [0,0,-1], project: false },
+      { ball: 1, sizePercent: 50, direction: [0,0,-1], project: true }],
+    frameRadii: [[64,64],[0,64],[11,64]],
+    frameRotations: [[[0,0,0],[0,0,0]],[[0,0,0],[0,0,0]],[[0,64,0],[0,0,0]]],
+    headRotationBalls: [0], headRotationFrames: [[0,0,0],[0,0,0],[0,0,64]] };
+  const before = JSON.stringify(model), frames = preparePaintballFrames(model);
+  assert(frames.length === 3 && frames[0][0].point.join() === "0,0,-60" && frames[0][0].extent === 61,
+    "Paintball size ignored the parent fuzz-capped extent");
+  assert(frames[1][0] === null && frames.every(frame => frame[1] === null) && frames[2][0].point.join() === "0,10,0",
+    "Hidden/zero-size parents or frame/head rotations were mishandled");
+  assert(JSON.stringify(model) === before && JSON.stringify(preparePaintballFrames(model)) === JSON.stringify(frames),
+    "Paintball preparation mutated its source or depended on previous frames");
+});
+test("paintball geometry and frame inputs fail explicitly when malformed or outside the supported envelope", () => {
+  for (const patch of [{ parentExtent: 129 }, { parentExtent: .5 }, { sizePercent: 101 }, { sizePercent: -1 },
+    { sizePercent: .5 }, { direction: [0,0,0] }, { direction: [NaN,0,1] }, { direction: new Array(3) },
+    { project: 0 }, { rotation: [0,128,0] }, { headRotation: [0,129,0] }]) {
+    let rejected = false;
+    try { nativePaintballGeometry({ ...paintGeometryFixture, ...patch }); } catch { rejected = true; }
+    assert(rejected, "Invalid paintball geometry was accepted");
+  }
+  const model = { balls: [{ visible: false, fuzz: 0 }], frameRadii: [[4]], frameRotations: [[[0,0,0]]],
+    paintballs: [{ ball: 0, sizePercent: 50, direction: [0,0,-1], project: true }] };
+  for (const patch of [{ frameRadii: undefined }, { frameRadii: [[65]] }, { frameRadii: [new Array(1)] },
+    { frameRotations: [new Array(1)] }, { paintballs: [{ ...model.paintballs[0], ball: 1 }] },
+    { paintballs: [{ ...model.paintballs[0], direction: [0,0,0] }] }, { paintballs: new Array(513) },
+    { paintballs: null }, { headRotationBalls: null },
+    { headRotationBalls: [0] }, { headRotationBalls: [1], headRotationFrames: [[0,0,0]] },
+    { motionFrames: [{ yaw: 1 }] }]) {
+    let rejected = false;
+    try { preparePaintballFrames({ ...model, ...patch }); } catch { rejected = true; }
+    assert(rejected, "Invalid or unsupported paintball frame state was silently accepted");
+  }
+});
+const lineTextureFixture = { width: 3, height: 5, data: new Uint8ClampedArray(3 * 5 * 4) };
+for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) {
+  lineTextureFixture.data.set([x, y, x + y, 255], (y * 3 + x) * 4);
+}
+const paintMaterial = { ball: 0, sizePercent: 100, direction: [0,0,-1], project: false,
+  color: "#00ff00", colorIndex: 65, outlineColor: "#ff0000", outline: -1, fuzz: 0, texture: -1, colorGroup: -1 };
+const paintLookup = new NativeFuzzLookup(() => 32764);
+test("native paintballs intersect both circle spans and retain the empty final row", () => {
+  const parent = { radius: 3, fuzz: 0, outline: -1 };
+  const coverage = image => Array.from({ length: image.height }, (_, y) =>
+    Array.from({ length: image.width }, (_, x) => image.data[(y * image.width + x) * 4 + 3] ? "1" : "0").join("")).join(",");
+  const render = direction => rasterNativePaintball({ parent, mark: paintMaterial, lookup: paintLookup,
+    geometry: nativePaintballGeometry({ parentExtent: 6, sizePercent: 100, direction, project: false }) });
+  const full = render([0,0,-1]), right = render([1,0,0]), down = render([0,1,0]);
+  assert(coverage(full) === "011100,111110,111110,111110,011100,000000" && full.paintedPixels === 21,
+    "Full paint did not match native parent coverage");
+  assert(coverage(right) === "000100,001110,001110,001110,000100,000000" && right.paintedPixels === 11,
+    "Side paint leaked outside the parent or used a circular Canvas clip");
+  assert(coverage(down) === "000000,000000,011100,111110,011100,000000", "Vertical clipping was off by one row");
+});
+test("paint clipping uses parent outline insets, not parent alpha or a smaller fuzzy circle", () => {
+  for (const fuzz of [0,1,3,7]) for (const outline of [-2,-1,0,1,3]) {
+    const parent = { radius: 8, fuzz, outline };
+    const geometry = nativePaintballGeometry({ parentExtent: 16, sizePercent: 100, direction: [0,0,-1], project: false });
+    const paint = rasterNativePaintball({ parent, geometry, mark: { ...paintMaterial, fuzz }, lookup: paintLookup });
+    const rows = paintLookup.rows(15, fuzz), padding = Math.ceil(fuzz / 2), inset = Math.max(0, outline - 1);
+    for (let y = 0; y < paint.height; y++) for (let x = 0; x < paint.width; x++) {
+      const span = rows[14-y];
+      const covered = y >= inset && y < 15-inset && span && x-padding >= span.start+inset && x-padding < span.end-inset;
+      assert(Boolean(paint.data[(y*paint.width+x)*4+3]) === Boolean(covered), "Parent clipping lost its row inset/fuzz rule");
+    }
+  }
+  const parent = { radius: 64, fuzz: 0, outline: -1 };
+  const clip = paintballClipGeometry(parent, { extent: 127, bounds: { left: -65, top: -65, right: 62, bottom: 62 } }, 7);
+  assert(clip.extent === 121 && clip.left === -61 && clip.top === -61, "Fuzz cap did not recenter with signed truncation");
+});
+test("flat paintball thick outlines share independent inner fuzz and fall back to edge-only tiny fills", () => {
+  const parent = { radius: 8, fuzz: 0, outline: -1 };
+  const geometry = { extent: 8, bounds: { left: -4, top: -4, right: 4, bottom: 4 } };
+  const image = rasterNativePaintball({ parent, geometry, mark: { ...paintMaterial, outline: 3 }, lookup: paintLookup });
+  let green = 0, red = 0;
+  for (let at = 0; at < image.data.length; at += 4) {
+    if (!image.data[at+3]) continue;
+    if (image.data[at+1]) green++; else red++;
+  }
+  assert(green === 9 && red === 28, "Paintball outline thickness or inner circle coverage changed");
+  const tiny = rasterNativePaintball({ parent, geometry, mark: { ...paintMaterial, outline: 9 }, lookup: paintLookup });
+  assert(tiny.data.every((value, i) => i%4!==1 || value===0), "Fully covered paint still retained interior fill");
+});
+test("textured paint clips advance source X without restarting, stretching or retaining flat outlines", () => {
+  const parent = { radius: 3, fuzz: 0, outline: -1 };
+  const geometry = nativePaintballGeometry({ parentExtent: 6, sizePercent: 100, direction: [-1,0,0], project: false });
+  const image = rasterNativePaintball({ parent, geometry, mark: { ...paintMaterial, outline: 3 },
+    lookup: paintLookup, source: lineTextureFixture });
+  assert(image.placement.x === 125 && image.placement.y === 125 && image.paintedPixels === 11, "Paint coat window changed");
+  const at = (2*image.width)*4;
+  assert([...image.data.slice(at,at+4)].join() === "1,2,3,255", "Clipped texture restarted from the first child texel");
+  for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width; x++) {
+    const to = (y*image.width+x)*4;
+    if (!image.data[to+3]) continue;
+    const sx = (125+x+2)%3, sy = 4-((125+4-y)%5);
+    assert([...image.data.slice(to,to+4)].join() === [sx,sy,sx+sy,255].join(), "Paint coat lost bottom-up orientation");
+  }
+});
+test("paint texture offsets persist across culled frames and rebase after native placement", () => {
+  const model = { balls: [{ radius: 10, visible: true, fuzz: 0, outline: -1 }],
+    paintballs: [{ ...paintMaterial, direction: [0,0,1], project: true, texture: 1 }],
+    frameRadii: [[10],[10],[10],[10]],
+    frameRotations: [[[0,0,0]],[[0,0,0]],[[0,-128,0]],[[0,-128,0]]] };
+  const pixels = new Map([["1:65",lineTextureFixture]]);
+  const parentTextures = new Map([[0,{ trace: Array.from({length:4},()=>({horizontal:1000,vertical:0})) }]]);
+  const before = JSON.stringify(model), prepared = preparePaintballRendering(model,pixels,parentTextures);
+  assert(prepared.frames[0][0] === null && prepared.frames[1][0] === null && prepared.frames[2][0].horizontal === 3000,
+    "Culled marks reset or skipped parent angle accumulation");
+  assert(prepared.frames[2][0].placement.rebased &&
+    prepared.frames[3][0].horizontal === prepared.frames[2][0].placement.horizontal+1000,
+    "Paint offset did not retain placement rebasing");
+  assert(JSON.stringify(model) === before &&
+    JSON.stringify(preparePaintballRendering(model,pixels,parentTextures).frames) === JSON.stringify(prepared.frames),
+    "Paint texture replay mutated source geometry or depended on prior rendering");
+});
+test("paintball pixels reject unsupported materials, malformed sources and invalid clipping bounds", () => {
+  const parent = { radius: 3, fuzz: 0, outline: -1 };
+  const geometry = nativePaintballGeometry({ parentExtent: 6, sizePercent: 100, direction: [0,0,-1], project: false });
+  for (const patch of [{ mark: { ...paintMaterial, outline: 0 } }, { mark: { ...paintMaterial, color: "green" } },
+    { parent: { ...parent, outline: -3 } }, { source: { ...lineTextureFixture, data: [] } },
+    { geometry: { ...geometry, extent: 129 } }, { geometry: { ...geometry, bounds: { ...geometry.bounds, right: 99 } } }]) {
+    let rejected = false;
+    try { rasterNativePaintball({ parent, geometry, mark: paintMaterial, lookup: paintLookup, ...patch }); }
+    catch { rejected = true; }
+    assert(rejected, "Invalid paint input silently produced a fallback marking");
+  }
+  assert(rasterNativePaintball({ parent, geometry: null, mark: paintMaterial, lookup: paintLookup }) === null,
+    "A culled marking was rendered");
+});
+test("native line coats center odd rectangular windows in a bottom-up repeated 256 tile", () => {
+  const lookup = new NativeLineFuzzLookup(() => 0), before = lineTextureFixture.data.slice();
+  const image = rasterNativeLine({ ...nativeLineFixture, lookup, source: lineTextureFixture });
+  assert(image.width === 11 && image.height === 7 && image.placement.x === 122 && image.placement.y === 124,
+    "Line coat was centered in the small source bitmap or a square ball window");
+  assert([...image.data.slice(0, 8)].join() === "2,4,6,255,0,4,4,255" &&
+    [...image.data.slice(-4)].join() === "0,0,0,255", "Odd crop rounding, bottom-up orientation or repetition changed");
+  const even = rasterNativeLine({ ...nativeLineFixture, b: { x: 9, y: 0 }, lookup, source: lineTextureFixture });
+  assert(even.placement.x === 123 && [...even.data.slice(0, 4)].join() === "0,4,4,255", "Even crop was shifted");
+  const wide = rasterNativeLine({ ...nativeLineFixture, b: { x: 255, y: 0 }, lookup, source: lineTextureFixture });
+  assert(wide.width === 256 && wide.placement.x === 0, "Rectangular line sampling inherited the 128-pixel ball limit");
+  assert(lineTextureFixture.data.every((value, i) => value === before[i]), "Line rendering modified source pixels");
+});
+test("textured line mode zero preserves sides without the ball mode-zero texel displacement", () => {
+  const lookup = new NativeLineFuzzLookup(() => 0), options = { ...nativeLineFixture, lookup, source: lineTextureFixture };
+  const normal = rasterNativeLine(options);
+  const edged = rasterNativeLine({ ...options, outline: 0, leftColor: "#ff0000", rightColor: "#0000ff" });
+  for (let y = 0; y < edged.height; y++) for (let x = 0; x < edged.width; x++) {
+    const at = (y * edged.width + x) * 4;
+    const expected = x === 0 ? [255, 0, 0, 255] : x === edged.width - 1 ? [0, 0, 255, 255] : normal.data.slice(at, at + 4);
+    assert(expected.every((value, i) => value === edged.data[at + i]), "Line coat shifted or overwrote its side colors");
+  }
+  const thin = rasterNativeLine({ ...options, b: { x: 2, y: 4 }, startRadius: 1, endRadius: 1,
+    outline: 0, leftColor: "#ff0000", rightColor: "#0000ff" });
+  for (let at = 0; at < thin.data.length; at += 4) {
+    if (thin.data[at + 3]) assert([...thin.data.slice(at, at + 4)].join() === "255,0,0,255",
+      "A one/two-pixel row sampled the coat instead of the left edge color");
+  }
+});
+test("textured line fuzz samples actual shifted X positions before straight mode-one sides", () => {
+  const image = rasterNativeLine({ ...nativeLineFixture, b: { x: 0, y: 4 }, startRadius: 1, endRadius: 1,
+    fuzz: 7, outline: 1, source: lineTextureFixture, leftColor: "#ff0000", rightColor: "#0000ff",
+    lookup: new NativeLineFuzzLookup(() => 32764) });
+  assert(image.placement.x === 124 && image.placement.y === 125, "Fuzz padding was excluded from the texture window");
+  for (let y = 0; y < 5; y++) {
+    const side = (y * 8 + 3) * 4, fill = (y * 8 + 7) * 4;
+    assert([...image.data.slice(side, side + 4)].join() === "0,0,255,255", "Texturing replaced straight side overlays");
+    assert([...image.data.slice(fill, fill + 4)].join() === [2, y, 2 + y, 255].join(),
+      "Coat stretched with fuzz or did not sample the displaced pixel");
+  }
+});
+test("native line coats reject malformed pixels and oversized windows before consuming fuzz", () => {
+  let draws = 0;
+  const lookup = new NativeLineFuzzLookup(() => draws++), options = { ...nativeLineFixture, lookup, fuzz: 1 };
+  for (const patch of [{ source: {} }, { source: { ...lineTextureFixture, width: 0 } },
+    { source: { ...lineTextureFixture, width: 257 } }, { source: { ...lineTextureFixture, data: [] } },
+    { source: { ...lineTextureFixture, data: new Uint8ClampedArray(4) } },
+    { source: lineTextureFixture, b: { x: 256, y: 0 } },
+    { source: lineTextureFixture, b: { x: 0, y: 256 }, startRadius: 1, endRadius: 1 }]) {
+    let rejected = false;
+    try { rasterNativeLine({ ...options, ...patch }); } catch { rejected = true; }
+    assert(rejected, "Invalid line coat silently fell back to flat fill or stretched pixels");
+  }
+  assert(draws === 0, "Invalid coats advanced the line fuzz stream");
+});
+test("native lines use odd diameters, integer percentages, pixel-center offsets and symmetric rounding", () => {
+  const geometry = nativeLineGeometry(nativeLineFixture);
+  assert(geometry.width === 11 && geometry.height === 7 && geometry.left === -1 && geometry.top === -4,
+    "Native line size still used Canvas radius-based widths");
+  assert(JSON.stringify(geometry.vertices) === JSON.stringify([{x:-1,y:2},{x:-1,y:-4},{x:9,y:-4},{x:9,y:2}]),
+    "Native quadrilateral vertex order or pixel-center offset changed");
+  const wide = nativeLineGeometry({ ...nativeLineFixture, startRadius: 64, endRadius: 64, startWidth: .95, endWidth: .95 });
+  assert(wide.startWidth === 120 && wide.height === 121 && wide.top === -61, "Half-integer offsets did not round away from zero");
+  const tapered = nativeLineGeometry({ ...nativeLineFixture, startWidth: 0 });
+  assert(tapered.startWidth === 1 && tapered.vertices[0].y === -1 && tapered.vertices[1].y === -1,
+    "A single zero-percent end was not promoted to one pixel");
+});
+test("native lines skip zero radii, coincident points and two subpixel widths", () => {
+  for (const patch of [{ startRadius: 0 }, { endRadius: 0 }, { b: { x: 0, y: 0 } },
+    { startWidth: 0, endWidth: 0 }, { startWidth: .01, endWidth: .01 }]) {
+    assert(nativeLineGeometry({ ...nativeLineFixture, ...patch }) === null, "Inactive native line was not suppressed");
+  }
+});
+test("line fuzz tables grow lazily by row capacity and preserve per-level prefixes", () => {
+  let draws = 0;
+  const lookup = new NativeLineFuzzLookup(() => draws++ * 4);
+  assert(lookup.offsets(3, 0).join() === "0,0,0" && draws === 0, "Zero fuzz consumed random draws");
+  const prefix = lookup.offsets(2, 1);
+  assert(prefix.join() === "0,1" && draws === 3 && Object.isFrozen(prefix), "First level did not use row capacity");
+  lookup.offsets(4, 0);
+  lookup.offsets(2, 1);
+  assert(draws === 3, "A covered prefix grew eagerly after another level");
+  assert(lookup.offsets(4, 1).join() === "0,1,0,1" && draws === 6, "Growth replaced an existing fuzz prefix");
+  assert(lookup.offsets(4, 3).join() === "1,2,-1,0" && draws === 12, "Fuzz levels shared offsets or used circle amplitude clamping");
+  lookup.offsets(7, 3);
+  assert(draws === 18 && lookup.offsets(2, 1).join() === prefix.join(), "Capacity doubling or replay mutated earlier samples");
+});
+test("native edge walking keeps inclusive coverage and opposite-direction tie pixels", () => {
+  const lookup = new NativeLineFuzzLookup(() => 0);
+  const flat = rasterNativeLine({ ...nativeLineFixture, lookup });
+  assert(flat.data.filter((value, i) => i % 4 === 3 && value === 255).length === 77, "Inclusive rectangle coverage changed");
+  const thin = rasterNativeLine({ ...nativeLineFixture, b: { x: 2, y: 4 }, startRadius: 1, endRadius: 1, lookup });
+  const rows = Array.from({ length: thin.height }, (_, y) =>
+    Array.from({ length: thin.width }, (_, x) => thin.data[(y * thin.width + x) * 4 + 3] ? "1" : "0").join(""));
+  assert(rows.join() === "100,110,010,011,001", "Native >=0 edge-walk ties became a generic Canvas/Bresenham stroke");
+});
+test("native line fuzz shifts whole scanlines even for one-pixel widths", () => {
+  const image = rasterNativeLine({ ...nativeLineFixture, b: { x: 0, y: 4 }, startRadius: 1, endRadius: 1,
+    fuzz: 7, lookup: new NativeLineFuzzLookup(() => 32764) });
+  assert(image.width === 8 && image.height === 5 && image.offsetX === -4, "Line fuzz bounds changed");
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 8; x++) {
+    assert(image.data[(y * 8 + x) * 4 + 3] === (x === 7 ? 255 : 0), "Line fuzz shrank with width or added hair dots");
+  }
+});
+test("native line mode zero uses scanline edges and left color for rows at most two pixels wide", () => {
+  const lookup = new NativeLineFuzzLookup(() => 0);
+  const image = rasterNativeLine({ ...nativeLineFixture, lookup, leftColor: "#ff0000", rightColor: "#0000ff" });
+  const at = x => [...image.data.slice(x * 4, x * 4 + 3)].join();
+  assert(at(0) === "255,0,0" && at(1) === "18,52,86" && at(10) === "0,0,255", "Mode-zero edge colors changed");
+  const thin = rasterNativeLine({ ...nativeLineFixture, b: { x: 2, y: 4 }, startRadius: 1, endRadius: 1,
+    lookup, leftColor: "#ff0000", rightColor: "#0000ff" });
+  for (let at = 0; at < thin.data.length; at += 4) {
+    if (thin.data[at + 3]) assert(thin.data[at] === 255 && thin.data[at + 2] === 0, "Tiny row used the right edge instead of left");
+  }
+});
+test("native line mode one draws straight sides after fuzzy fill", () => {
+  const image = rasterNativeLine({ ...nativeLineFixture, b: { x: 0, y: 4 }, startRadius: 1, endRadius: 1,
+    fuzz: 7, outline: 1, leftColor: "#ff0000", rightColor: "#0000ff", lookup: new NativeLineFuzzLookup(() => 32764) });
+  for (let y = 0; y < 5; y++) {
+    const side = (y * 8 + 3) * 4, fill = (y * 8 + 7) * 4;
+    assert(image.data[side + 2] === 255 && image.data[side + 3] === 255 &&
+      image.data[fill] === 18 && image.data[fill + 3] === 255, "Straight sides were fuzzed or drawn before the fill");
+  }
+});
+test("native flat line coverage is translation and endpoint-reversal invariant in every octant", () => {
+  const lookup = new NativeLineFuzzLookup(() => 12344);
+  for (const [x, y] of [[12,5],[5,12],[-5,12],[-12,5],[-12,-5],[-5,-12],[5,-12],[12,-5]]) {
+    const options = { ...nativeLineFixture, b: { x, y }, endRadius: 2, fuzz: 3, lookup, outline: -1 };
+    const image = rasterNativeLine(options);
+    const reversed = rasterNativeLine({ ...options, a: options.b, b: options.a, startRadius: 2, endRadius: 4 });
+    const shifted = rasterNativeLine({ ...options, a: { x: 100, y: -100 }, b: { x: x + 100, y: y - 100 } });
+    for (const other of [reversed, shifted]) assert(image.width === other.width && image.height === other.height &&
+      image.data.every((value, i) => value === other.data[i]), "Octant, translation or endpoint order changed line coverage");
+  }
+});
+test("native line inputs and raw random failures are explicit and bounded", () => {
+  const lookup = new NativeLineFuzzLookup(() => 0);
+  for (const patch of [{ a: { x: .5, y: 0 } }, { b: { x: 32768, y: 0 } }, { startRadius: 65 },
+    { startWidth: -.1 }, { startWidth: .005 }, { endWidth: Infinity }, { fuzz: .5 }, { outline: 2 },
+    { color: "red" }, { leftColor: "#bad" }, { b: { x: 3000, y: 0 } }]) {
+    let rejected = false;
+    try { rasterNativeLine({ ...nativeLineFixture, lookup, ...patch }); } catch { rejected = true; }
+    assert(rejected, "Invalid native line metadata was silently rendered");
+  }
+  for (const sample of [-1, 32768, .5, NaN, Promise.resolve(0)]) {
+    let rejected = false;
+    try { new NativeLineFuzzLookup(() => sample).offsets(1, 1); } catch { rejected = true; }
+    assert(rejected, "Invalid raw line sample was accepted");
+  }
+  const failure = Error("line provider");
+  let caught;
+  try { new NativeLineFuzzLookup(() => { throw failure; }).offsets(1, 1); } catch (error) { caught = error; }
+  assert(caught === failure, "Line provider failure was swallowed");
+});
+
+test("native highlight material matches signed multiply-shift rectangle arithmetic and fixed palette layers", () => {
+  const lookup = new NativeFuzzLookup(() => 32764);
+  const palette = Array.from({ length: 255 }, (_, i) => `#${i.toString(16).padStart(2, "0").repeat(3)}`);
+  const quotient = (value, multiplier, shift) => {
+    const high = Number((BigInt(value) * BigInt(multiplier)) >> 32n) >> shift;
+    return high + (high >>> 31);
+  };
+  for (const radius of [1, 4, 31, 64]) for (const fuzz of [0, 7]) {
+    const result = rasterNativeBall({ radius, fuzz, color: "#ff0000", outline: -3, palette, lookup,
+      source: { get width() { throw Error("Highlight material inspected texture"); } } });
+    const expected = new Uint8ClampedArray(result.data.length);
+    let rect = [0, 0, result.width, result.height];
+    const draw = color => {
+      const size = rect[2] - rect[0] - 1;
+      if (size < 1) return;
+      const rows = nativeCircleRows(size);
+      for (let row = 0; row < size; row++) for (let x = rows[row].start; x < rows[row].end; x++) {
+        const at = ((rect[3] - 2 - row) * result.width + rect[0] + x) * 4;
+        expected.set([color, color, color, 255], at);
+      }
+    };
+    draw(244);
+    let delta = quotient(rect[2] - rect[0], -1717986919, 2);
+    rect = rect.map(value => value + delta);
+    delta = quotient(rect[2] - rect[0], -1717986919, 1);
+    rect = rect.map((value, index) => value + (index < 2 ? -delta : delta));
+    for (const color of [27, 20, 19, 17, 14, 12, 10]) {
+      delta = quotient(rect[2] - rect[0], -715827883, 1);
+      rect = rect.map(value => value + delta);
+      delta = quotient(rect[2] - rect[0], -715827883, 0);
+      rect = rect.map((value, index) => value + (index < 2 ? -delta : delta));
+      if (rect[3] - rect[1] > 1) draw(color);
+    }
+    assert(result.placement === null && result.data.every((value, i) => value === expected[i]),
+      "Highlight material used a generic gradient, texture, fur, wrong palette or rounding");
+  }
+});
+test("outline material validation is strict and opaque borders never sample an unused texture", () => {
+  const lookup = new NativeFuzzLookup(() => 0), base = { radius: 4, fuzz: 0, color: "#ff0000", lookup };
+  for (const patch of [{ outline: -4 }, { outline: .5 }, { outline: 0x40000001 }, { outline: NaN },
+    { outline: 0 }, { outline: 1, outlineColor: "#bad" }, { outline: -3 },
+    { outline: -3, palette: Array(244).fill("#000000") },
+    { outline: -3, palette: Array(257).fill("#000000") },
+    { outline: -3, palette: Array(256).fill("invalid") }]) {
+    let rejected = false;
+    try { rasterNativeBall({ ...base, ...patch }); } catch { rejected = true; }
+    assert(rejected, "Invalid material silently used normal fill or invented a color");
+  }
+  for (const length of [245, 255, 256]) {
+    const palette = Array(length).fill("#123456");
+    const highlight = rasterNativeBall({ ...base, outline: -3, palette });
+    assert(highlight.placement === null && highlight.data.some((value, i) => i % 4 === 3 && value === 255),
+      "A valid declared palette size was rejected or produced no highlight");
+  }
+  for (const index of [244, 27, 20, 19, 17, 14, 12, 10]) {
+    const palette = Array(255).fill("#123456");
+    delete palette[index];
+    let rejected = false;
+    try { rasterNativeBall({ ...base, outline: -3, palette }); } catch { rejected = true; }
+    assert(rejected, `Missing highlight palette index ${index} was silently replaced`);
+  }
+  const result = rasterNativeBall({ ...base, outline: 5, outlineColor: "#0000ff",
+    source: { get width() { throw Error("Opaque outline sampled"); } } });
+  assert(result.placement === null && !nativeBallSize(4, 0, 5).samplesTexture &&
+    nativeBallSize(4, 0, 4).samplesTexture, "Exact full-outline threshold changed");
+});
+test("native ball surfaces preserve shifted row coverage, bottom-up order and exact palette colors", () => {
+  const lookup = new NativeFuzzLookup(() => 0);
+  for (const fuzz of [0, 1, 7, 20, -1]) {
+    const result = rasterNativeBall({ radius: 10, fuzz, color: "#123456", lookup });
+    const { size } = nativeBallSize(10, fuzz), rows = lookup.rows(size, fuzz);
+    const padding = Math.ceil(Math.max(0, Math.min(7, fuzz)) / 2);
+    let pixels = 0;
+    for (let y = 0; y < result.height; y++) for (let x = 0; x < result.width; x++) {
+      const row = rows[size - 1 - y], index = (y * result.width + x) * 4;
+      const inside = row && x - padding >= row.start && x - padding < row.end;
+      assert(result.data[index + 3] === (inside ? 255 : 0), "Circle clipped fur, changed widths or inverted lookup rows");
+      if (inside) {
+        pixels++;
+        assert(result.data.slice(index, index + 3).join() === "18,52,86", "Native fill added browser shading");
+      }
+    }
+    assert(pixels === rows.reduce((sum, row) => sum + row.end - row.start, 0), "Fuzzy edge pixels were lost");
+    const repeated = rasterNativeBall({ radius: 10, fuzz, color: "#123456", lookup });
+    assert(repeated.data.every((value, i) => value === result.data[i]), "Redraw regenerated fur");
+  }
+});
+test("native fuzzy textures sample the padded window at original scale with bottom-up tile addressing", () => {
+  const lookup = new NativeFuzzLookup(() => 0), source = { width: 4, height: 4, data: new Uint8ClampedArray(64) };
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) source.data.set([x, y, x + y * 4, 255], (y * 4 + x) * 4);
+  const before = source.data.join();
+  const result = rasterNativeBall({ radius: 4, fuzz: 3, color: "#123456", lookup, source });
+  assert(result.placement.diameter === 10 && result.placement.x === 123 && result.placement.y === 123,
+    "Sampling omitted fuzz or used display-scaled diameter");
+  const rows = lookup.rows(7, 3);
+  for (let row = 0; row < 7; row++) for (let x = rows[row].start; x < rows[row].end; x++) {
+    const index = ((6 - row) * result.width + x + 2) * 4;
+    const sx = (123 + x) % 4, sy = 3 - (123 + row) % 4;
+    assert(result.data.slice(index, index + 4).join() === [sx, sy, sx + sy * 4, 255].join(), "Texture stretched or lost native tile orientation");
+  }
+  assert(source.data.join() === before, "Surface generation changed source pixels");
+  let rejected = false;
+  try { rasterNativeBall({ radius: 4, fuzz: 3, color: "#123456", lookup, source: { ...source, data: new Uint8ClampedArray(3) } }); }
+  catch { rejected = true; }
+  assert(rejected, "Malformed RGBA source accepted");
 });
 test("native zero-fuzz circle rows preserve area threshold, symmetry and immutable caching", () => {
   for (const [size, widths] of [[1, [1]], [2, [2, 2]], [3, [3, 3, 3]],
@@ -560,6 +1440,53 @@ test("hidden endpoint suppresses its connecting line", () => {
   const ctx = canvas.getContext("2d");
   drawModel(ctx, hidden, { time: 0, angle: 0, scale: 1, x: 50, y: 70 });
   assert(ctx.getImageData(70, 60, 1, 1).data[3] === 0, "Hidden endpoint line was drawn");
+});
+test("connecting wedges stay behind both endpoint balls, including depth ties", () => {
+  const canvas = new OffscreenCanvas(200, 200), ctx = canvas.getContext("2d");
+  for (const depths of [[10, 0], [0, 10], [0, 0]]) {
+    const source = {
+      balls: [{ radius: 30, color: "#ff0000", visible: true }, { radius: 5, color: "#ff0000", visible: true }],
+      frames: [[[0, 0, depths[0]], [10, 0, depths[1]]]],
+      lines: [{ start: 0, end: 1, startWidth: 1, endWidth: 1, color: "#0000ff", leftColor: null, rightColor: null }],
+    };
+    for (const drawAfter of [undefined, false, true]) {
+      source.lines[0].drawAfter = drawAfter;
+      ctx.clearRect(0, 0, 200, 200);
+      drawModel(ctx, source, { time: 0, angle: 0, scale: 1, x: 90, y: 100 });
+      const pixel = ctx.getImageData(92, 85, 1, 1).data;
+      assert(drawAfter ? pixel[2] === 255 && pixel[0] === 0 : pixel[0] > 200 && pixel[2] < 50,
+        `Connector painted over an endpoint or ignored draw-after at depths ${depths}`);
+    }
+  }
+});
+test("connections visit each endpoint's rows backwards and draw each row once", () => {
+  const canvas = new OffscreenCanvas(200, 200), ctx = canvas.getContext("2d");
+  const source = { ...model, lines: [
+    { ...model.lines[0], color: "#0000ff", drawAfter: true },
+    { ...model.lines[0], color: "#00ff00", drawAfter: true },
+  ] };
+  drawModel(ctx, source, { time: 0, angle: 0, scale: 1, x: 50, y: 70 });
+  const pixel = ctx.getImageData(70, 60, 1, 1).data;
+  assert(pixel[2] === 255 && pixel[1] === 0, "Connection list order was not reversed");
+  let fills = 0;
+  const fill = ctx.fill.bind(ctx);
+  ctx.fill = (...args) => { if (ctx.fillStyle === "#0000ff") fills++; fill(...args); };
+  drawModel(ctx, { ...model, lines: [model.lines[0]] }, { time: 0, angle: 0, scale: 1, x: 50, y: 70 });
+  assert(fills === 1, "Connection was drawn again at its second endpoint");
+});
+test("zero-radius endpoints suppress connecting triangles and invalid layering fails explicitly", () => {
+  const canvas = new OffscreenCanvas(200, 200), ctx = canvas.getContext("2d");
+  const source = { ...model, balls: model.balls.map((ball, i) => i === 1 ? { ...ball, radius: 0 } : ball) };
+  drawModel(ctx, source, { time: 0, angle: 0, scale: 1, x: 50, y: 70 });
+  assert(ctx.getImageData(70, 60, 1, 1).data[3] === 0, "Collapsed endpoint left a connecting triangle");
+  for (const drawAfter of [null, 0, "false"]) {
+    let rejected = false;
+    try { drawModel(ctx, { ...model, lines: [{ ...model.lines[0], drawAfter }] },
+      { time: 0, angle: 0, scale: 1, x: 50, y: 70 }); } catch (error) {
+      rejected = error.message.includes("drawAfter");
+    }
+    assert(rejected, "Malformed line layering was silently accepted");
+  }
 });
 test("rendering leaves its source model unchanged", () => {
   const before = JSON.stringify(model);
@@ -928,6 +1855,22 @@ test("raw texture trace carries wrapped state into the following frame", () => {
   near(trace[2].horizontal, 64);
   near(trace[4].horizontal, 64);
 });
+test("visible unsampled material frames advance texture bases without rebasing their angles", () => {
+  const rotations = [[0, 64, 0], [0, -128, 0], [0, -64, 0], [0, 0, 0]];
+  const sampling = [true, false, true, true], before = JSON.stringify([rotations, sampling]);
+  const trace = rawOrientationTrace(rotations, 32, 32, 128, null, sampling);
+  assert(trace[1].placement === null && trace[1].horizontal === 128 && trace[2].deltaX === 64 &&
+    trace[2].horizontal === 192 && trace[2].placement !== null, "Suppressed sampling skipped the basis update or rebased angles");
+  assert(JSON.stringify([rotations, sampling]) === before, "Material trace changed its input");
+  for (const mask of [[], [true], new Array(4), [true, 0, true, false]]) {
+    let rejected = false;
+    try { rawOrientationTrace(rotations, 32, 32, 128, null, mask); } catch { rejected = true; }
+    assert(rejected, "Malformed material sampling gate accepted");
+  }
+  let rejected = false;
+  try { rawOrientationTrace(rotations, 0, 32, 128, null, [false, false, false, false]); } catch { rejected = true; }
+  assert(rejected, "No-sampling gates bypassed texture configuration validation");
+});
 test("raw texture trace vertical channel uses relative basis and preserves pure roll", () => {
   const pitch = rawOrientationTrace([[32, 0, 0], [64, 0, 0]], 32, 32, 64);
   near(pitch[0].deltaY, 32); near(pitch[1].deltaY, 32);
@@ -956,6 +1899,74 @@ const baseBody = {
   lines: [], frames: [[[0, 0, 0]], [[10, 0, 0]]],
   frameRotations: [[[0, 0, 0]], [[0, 32, 0]]],
 };
+test("paintball preview loads paint-only coats, composites reverse order and preserves toggles and replay", () => {
+  const model = { baseBallCount: 1,
+    balls: [{ radius: 3, color: "#123456", colorIndex: 65, texture: -1, visible: true, fuzz: 0, outline: -1, outlineColor: null }],
+    lines: [], frames: [[[0,0,0]],[[0,0,0]]], frameRotations: [[[0,0,0]],[[0,64,0]]], frameRadii: [[3],[3]],
+    paintballs: [{ ...paintMaterial, texture: 1 }, { ...paintMaterial, color: "#ff0000" }] };
+  const before = JSON.stringify(model), pixels = new Map([["1:65",lineTextureFixture]]);
+  assert(bodyTextureRequests(model).size === 0 && bodyTextureRequests(model,{paintballs:true}).has("1:65"),
+    "Paint-only coat request was omitted or leaked into opt-out");
+  let rejected = false;
+  try { new BaseTexturePreview(model,new Map(),{fur:paintLookup,paintballs:true}); }
+  catch (error) { rejected = error.message.includes("Missing required"); }
+  assert(rejected, "Missing paint coat used a success-shaped flat fallback");
+  rejected = false;
+  try { new BaseTexturePreview(model,pixels,{paintballs:true}); } catch { rejected = true; }
+  assert(rejected, "Paintballs did not require native parent surfaces");
+  const preview = new BaseTexturePreview(model,pixels,{fur:paintLookup,paintballs:true});
+  const ctx = new OffscreenCanvas(64,64).getContext("2d");
+  const data = () => {
+    const image = preview.surfaces.get(0).image;
+    return image.getContext("2d").getImageData(0,0,image.width,image.height).data;
+  };
+  preview.draw(ctx,0,true);
+  const coat = data(), image = preview.surfaces.get(0).image;
+  assert(preview.paintballStats.markings === 2 && preview.paintballStats.pixels === 42, "Paint composition missed a source row");
+  preview.draw(ctx,0,true);
+  assert(preview.surfaces.get(0).image === image, "Unchanged paint frame missed the surface cache");
+  preview.draw(ctx,0,false);
+  const flat = data();
+  assert(flat.some((value,i)=>value!==coat[i]), "Texture toggle kept coated paint pixels");
+  for (let at=0;at<flat.length;at+=4) if(flat[at+3]) {
+    assert([...flat.slice(at,at+4)].join() === "0,255,0,255", "Later definition overpainted the first row instead of reverse traversal");
+  }
+  preview.draw(ctx,1,true);
+  preview.draw(ctx,0,true);
+  assert(data().every((value,i)=>value===coat[i]) && JSON.stringify(model)===before, "Paint replay was stateful or mutated its model");
+  rejected = false;
+  try { preview.draw(ctx,0,true,{angle:1}); } catch (error) { rejected = error.message.includes("neutral preview camera"); }
+  assert(rejected, "Paintball camera rotation silently used unrotated markings");
+  new BaseTexturePreview(model,new Map(),{fur:paintLookup}).draw(ctx,0,true);
+});
+test("native line previews cache by frame and camera, retain replay and respect zero-sized endpoints", () => {
+  const source = { baseBallCount: 2,
+    balls: [{ radius: 4, color: "#ff0000", colorIndex: 244, texture: -1, visible: true },
+      { radius: 3, color: "#ff0000", colorIndex: 244, texture: -1, visible: true }],
+    lines: [{ start: 0, end: 1, startWidth: 1, endWidth: 1, fuzz: 3, color: "#123456",
+      leftColor: null, rightColor: null, extra: [-1] }],
+    frames: [[[0,0,0],[16,7,0]],[[0,0,0],[16,7,0]]],
+    frameRotations: [[[0,0,0],[0,0,0]],[[0,0,0],[0,0,0]]], frameRadii: [[4,3],[3,0]] };
+  let draws = 0;
+  const before = JSON.stringify(source), lookup = new NativeLineFuzzLookup(() => draws++ * 4);
+  const preview = new BaseTexturePreview(source, new Map(), { lineFur: lookup });
+  const ctx = new OffscreenCanvas(128,128).getContext("2d");
+  preview.draw(ctx, 0, false);
+  const first = ctx.getImageData(0,0,128,128).data, image = preview.lineSurfaces.get(0).image, samples = draws;
+  preview.draw(ctx, 0, false, {viewScale:1});
+  assert(preview.lineSurfaces.get(0).image === image && draws === samples, "Display scale changed native line preparation");
+  preview.draw(ctx, 1, false);
+  assert(preview.lineSurfaces.get(0) === null, "Zero-radius endpoint retained its line");
+  preview.draw(ctx, 0, false, {angle:90});
+  assert(preview.lineSurfaces.get(0).image.width !== image.width, "Camera angle did not invalidate line pixels");
+  preview.draw(ctx, 0, false);
+  assert(ctx.getImageData(0,0,128,128).data.every((value,i)=>value===first[i]) && JSON.stringify(source) === before,
+    "Native line replay changed pixels or source data");
+  let rejected = false;
+  try { new BaseTexturePreview({ ...source, frameRadii: undefined }, new Map(), { lineFur: lookup }); }
+  catch { rejected = true; }
+  assert(rejected, "Line surfaces accepted prototype-only radii");
+});
 test("body texture requests include only visible eligible base balls and deduplicate", () => {
   const requests = bodyTextureRequests(baseBody);
   assert(requests.size === 1 && requests.has("0:65"), "Missing texture request");
@@ -964,10 +1975,89 @@ test("body texture requests include only visible eligible base balls and dedupli
       "Ineligible ball requested a texture");
   }
 });
+test("line-only coats load independently of ball traces and invalidate texture toggles with exact replay", () => {
+  const model = { baseBallCount: 2,
+    balls: [{ radius: 4, color: "#123456", colorIndex: 65, texture: 0, visible: true, whiskerTip: true },
+      { radius: 4, color: "#123456", colorIndex: 65, texture: -1, visible: true }],
+    lines: [{ ...nativeLineFixture, start: 0, end: 1, textureBall: 0, fuzz: 3 }],
+    frames: [[[0,0,0],[10,0,0]],[[0,0,0],[10,0,0]]],
+    frameRotations: [[[0,64,0],[0,0,0]],[[0,-128,0],[0,0,0]]], frameRadii: [[4,4],[4,4]] };
+  const before = JSON.stringify(model), pixels = new Map([["0:65", lineTextureFixture]]);
+  assert(bodyTextureRequests(model).size === 0 && bodyTextureRequests(model, { lineCoats: true }).has("0:65"),
+    "Line-only coat requests relied on ball-circle eligibility or changed legacy requests");
+  let missing = false;
+  try { new BaseTexturePreview(model, new Map(), { lineFur: new NativeLineFuzzLookup(() => 0) }); }
+  catch (error) { missing = error.message.includes("Missing required body texture"); }
+  assert(missing, "Missing inherited line source silently used a flat color");
+  new BaseTexturePreview(model, new Map());
+  let draws = 0;
+  const preview = new BaseTexturePreview(model, pixels, { lineFur: new NativeLineFuzzLookup(() => draws++ * 4) });
+  assert(preview.traces.size === 0 && preview.lineTextures.get(0) === lineTextureFixture, "Line source depended on rotated ball traces");
+  const ctx = new OffscreenCanvas(64,64).getContext("2d");
+  const imageData = () => {
+    const image = preview.lineSurfaces.get(0).image;
+    return image.getContext("2d").getImageData(0,0,image.width,image.height).data;
+  };
+  preview.draw(ctx, 0, true);
+  const coated = imageData(), first = preview.lineSurfaces.get(0).image, samples = draws;
+  preview.draw(ctx, 0, true, { viewScale: 1 });
+  assert(preview.lineSurfaces.get(0).image === first, "Display scale invalidated the line coat");
+  preview.draw(ctx, 0, false);
+  assert(preview.lineSurfaces.get(0).placement === null && imageData().some((value, i) => value !== coated[i]),
+    "Texture toggle reused a cached coated connector");
+  preview.draw(ctx, 1, true);
+  assert(imageData().every((value, i) => value === coated[i]), "Endpoint rotations moved the centered connector coat");
+  preview.draw(ctx, 0, true);
+  assert(imageData().every((value, i) => value === coated[i]) && draws === samples && JSON.stringify(model) === before,
+    "Line coat replay changed source state, random draws or pixels");
+});
+test("native line coats select only explicit endpoint metadata and reject invalid owners", () => {
+  const model = { baseBallCount: 2,
+    balls: [{ ...baseBody.balls[0], texture: 0 }, { ...baseBody.balls[0], texture: 1 }],
+    lines: [{ ...nativeLineFixture, start: 0, end: 1, color: baseBody.balls[0].color }],
+    frames: [[[0,0,0],[10,0,0]]], frameRotations: [[[0,0,0],[0,0,0]]], frameRadii: [[4,4]] };
+  const end = { width: 1, height: 1, data: new Uint8ClampedArray([210, 40, 70, 255]) };
+  const pixels = new Map([["0:65", lineTextureFixture], ["1:65", end]]);
+  const options = { lineFur: new NativeLineFuzzLookup(() => 0) };
+  for (const owner of [undefined, null, 0, 1]) {
+    const input = { ...model, lines: [{ ...model.lines[0], textureBall: owner }] };
+    const preview = new BaseTexturePreview(input, pixels, options);
+    assert(preview.lineTextures.get(0) === (owner === 0 ? lineTextureFixture : owner === 1 ? end : undefined),
+      "Inherited endpoint selection was inferred from RGB or always selected the start ball");
+  }
+  for (const owner of [-1, 2, .5, "0", true]) {
+    let rejected = false;
+    try { new BaseTexturePreview({ ...model, lines: [{ ...model.lines[0], textureBall: owner }] }, pixels, options); }
+    catch (error) { rejected = error.message.includes("line endpoints"); }
+    assert(rejected, "Malformed inherited endpoint was accepted");
+  }
+});
 test("body preview fails rather than rendering a partial missing coat", () => {
   let rejected = false;
   try { new BaseTexturePreview(baseBody, new Map()); } catch { rejected = true; }
   assert(rejected, "Missing body texture was silently skipped");
+});
+test("native body surfaces use original outlines and suppress only material texture sampling", () => {
+  const lookup = new NativeFuzzLookup(() => 0);
+  const model = { ...baseBody, balls: [{ ...baseBody.balls[0], fuzz: 0, outline: 5, outlineColor: "#0000ff" }],
+    frameRadii: [[1], [16]] };
+  const pixels = new Map([["0:65", textureFixture]]), before = JSON.stringify(model);
+  const preview = new BaseTexturePreview(model, pixels, { fur: lookup });
+  const trace = preview.traces.get(0).trace;
+  assert(trace[0].placement === null && trace[1].placement !== null && trace[1].deltaX === 32,
+    "Material sampling mask was not connected to body orientation");
+  const ctx = new OffscreenCanvas(128, 128).getContext("2d");
+  preview.draw(ctx, 0, true);
+  const image = preview.surfaces.get(0).image, data = image.getContext("2d").getImageData(0, 0, image.width, image.height).data;
+  assert(data.some((value, i) => i % 4 === 3 && value === 255) &&
+    data.every((value, i) => i % 4 > 1 || value === 0), "Opaque native outline did not use the imported outline color");
+  assert(JSON.stringify(model) === before, "Native material preparation changed model metadata");
+  for (const patch of [{ outline: -4 }, { outlineColor: null }, { outline: 1.5 }]) {
+    let rejected = false;
+    try { new BaseTexturePreview({ ...model, balls: [{ ...model.balls[0], ...patch }] }, pixels, { fur: lookup }); }
+    catch { rejected = true; }
+    assert(rejected, "Invalid outline metadata was deferred until a partial draw");
+  }
 });
 test("body preview draws recolored pixels and leaves source model unchanged", () => {
   const before = JSON.stringify(baseBody);
@@ -1106,6 +2196,1746 @@ const attachmentBody = {
   frameRotations: [[[0, 0, 0]], [[0, 64, 0]]],
   attachments: { balls: [attachmentBall], lines: [] },
 };
+function secondaryModel() {
+  const rawFrames = [
+    [[10, 20, 30], [20, 20, 30], [30, 20, 30]],
+    [[0, 0, 0], [10, 0, 0], [20, 0, 0]],
+    [[2, 4, 6], [14, 0, 0], [28, 0, 0]],
+  ];
+  return { ...baseBody, baseBallCount: 3,
+    balls: Array.from({ length: 3 }, () => ({ ...baseBody.balls[0] })),
+    rawFrames, frames: rawFrames.map(frame => frame.map(point => [...point])),
+    frameRotations: [[[0, 64, 0], [0, 64, 0], [0, 0, 0]],
+      [[0, 0, 0], [0, 0, 0], [0, 0, 0]], [[0, 0, 0], [0, 0, 0], [0, 0, 0]]],
+    sizing: { baseSizes: [10, 10, 10], sizeOffsets: [0, 0, 0], drawSmallBalls: false,
+      changes: [[{ ball: 0, delta: 2 }, { ball: 1, delta: 4 }, { ball: 2, delta: 2 }],
+        [{ ball: 0, delta: 1 }, { ball: 1, delta: 1 }, { ball: 2, delta: 1 }],
+        [{ ball: 0, delta: 5 }, { ball: 1, delta: 5 }, { ball: 2, delta: 3 }]] },
+    frameComposition: { maxSizeBalls: [1, 2], tongue: null },
+    moves: [], projections: [], attachments: { balls: [], lines: [] },
+    headRotation: { pivot: 0, balls: [0, 1, 2] } };
+}
+const secondaryPair = { reference: 1, target: 2, unrotated: true };
+const secondaryOptions = { sizes: true, moves: true, secondaryFrames: [[secondaryPair], [], []] };
+test("secondary frames apply raw coordinate differences and native size merging before prepared geometry", () => {
+  const source = secondaryModel(), before = JSON.stringify(source);
+  const result = prepareBodyModel(source, secondaryOptions);
+  assert(JSON.stringify(result.rawFrames[0]) === "[[12,24,36],[24,20,30],[38,20,30]]", "Wrong secondary delta sign");
+  assert(JSON.stringify(result.sizing.changes[0]) ===
+    '[{"ball":0,"delta":6},{"ball":1,"delta":4},{"ball":2,"delta":2}]', "Additive/max size paths differ");
+  assert(result.frameRadii[0].join() === "8,7,6", "Composed sizes did not reach native radii");
+  const geometry = nativeLookGeometry(result, 0, { left: 100, top: 100, right: 160, bottom: 150 });
+  assert(geometry.frameOrigin.x === -1 && geometry.frameOrigin.y === 8, "Look geometry ignored composed bounds");
+  assert(JSON.stringify(source) === before, "Composition mutated its source");
+  assert(JSON.stringify(result.frameRotations) === JSON.stringify(source.frameRotations), "Secondary rotations were added");
+  const off = prepareBodyModel(source, { sizes: true, moves: true });
+  assert(JSON.stringify(off.rawFrames) === JSON.stringify(source.rawFrames), "Default preparation composed secondary frames");
+});
+test("secondary offsets use primary ball rotations and keep full signed-short differences until storage", () => {
+  const source = secondaryModel();
+  const options = { ...secondaryOptions, secondaryFrames: [[{ ...secondaryPair, unrotated: false }], [], []] };
+  assert(JSON.stringify(prepareBodyModel(source, options).rawFrames[0]) ===
+    "[[16,24,28],[20,20,26],[38,20,30]]", "Offset rotation used secondary angles or wrong axis order");
+  source.rawFrames[0][0] = [0, 0, 0];
+  source.rawFrames[1][0] = [-32768, 0, 0];
+  source.rawFrames[2][0] = [32767, 0, 0];
+  assert(prepareBodyModel(source, secondaryOptions).rawFrames[0][0].join() === "-1,0,0", "Delta was clamped before addition");
+  assert(prepareBodyModel(source, options).rawFrames[0][0].join() === "0,0,1", "Wide rotated delta wrapped too early");
+});
+test("secondary tongue positioning blends about the original jaw and copies its rotation bytes", () => {
+  const source = secondaryModel();
+  source.frameComposition.tongue = { jaw: 0, first: 1, second: 2 };
+  const result = prepareBodyModel(source, secondaryOptions);
+  assert(JSON.stringify(result.rawFrames[0]) === "[[12,24,36],[22,20,30],[34,20,30]]",
+    "Tongue blend used updated jaw or additive rather than weighted offsets");
+  assert(result.frameRotations[0][2].join() === "0,64,0", "Tongue did not inherit the copied jaw record");
+  const rotated = prepareBodyModel(source, { ...secondaryOptions,
+    secondaryFrames: [[{ ...secondaryPair, unrotated: false }], [], []] });
+  assert(JSON.stringify(rotated.rawFrames[0]) === "[[16,24,28],[15,20,23],[20,20,16]]",
+    "Tongue candidate was not rotated in the jaw basis");
+});
+test("successive secondary pairs preserve native scratch-frame aliasing during tongue correction", () => {
+  const source = secondaryModel();
+  source.frameComposition.tongue = { jaw: 0, first: 1, second: 2 };
+  const result = prepareBodyModel(source, { ...secondaryOptions,
+    secondaryFrames: [[secondaryPair, secondaryPair], [], []] });
+  assert(JSON.stringify(result.rawFrames[0]) === "[[14,28,42],[27,24,36],[42,24,36]]",
+    "Later pair used an immutable prior-frame copy instead of the native scratch source");
+  assert(result.sizing.changes[0][0].delta === 10 && result.secondaryFrameStats.applied === 2,
+    "Later pair lost the preceding size records");
+});
+test("secondary tongue weights quantize the percentage before signed coordinate division", () => {
+  const source = secondaryModel();
+  source.frameComposition.tongue = { jaw: 0, first: 1, second: 2 };
+  source.sizing.changes[2][1].delta = 3;
+  for (const [targetX, expectedX] of [[16, 21], [4, 19]]) {
+    source.rawFrames[2][1][0] = targetX;
+    assert(prepareBodyModel(source, secondaryOptions).rawFrames[0][1][0] === expectedX,
+      "Tongue blending skipped integer percent quantization or rounded negative division down");
+  }
+});
+test("secondary tongue size deltas clamp before blending and zero sizes skip the jaw-copy path", () => {
+  const source = secondaryModel();
+  source.frameComposition.tongue = { jaw: 0, first: 1, second: 2 };
+  source.sizing.changes[2] = [];
+  const held = prepareBodyModel(source, secondaryOptions);
+  assert(held.rawFrames[0][1].join() === "20,20,30" && held.sizing.changes[0][1].delta === 4,
+    "Negative tongue contribution reduced the primary tongue");
+  source.sizing.changes[0] = [];
+  const skipped = prepareBodyModel(source, secondaryOptions);
+  assert(skipped.rawFrames[0][1].join() === "24,20,30" && skipped.frameRotations[0][2].join() === "0,0,0",
+    "Zero tongue sizes still copied or blended the jaw");
+});
+test("secondary size output accumulates duplicate rows and preserves a nonzero accumulator that wraps to zero", () => {
+  const source = secondaryModel();
+  source.sizing.changes = [[], [], [{ ball: 0, delta: 32767 }, { ball: 0, delta: 32767 }, { ball: 0, delta: 2 }]];
+  const result = prepareBodyModel(source, secondaryOptions);
+  assert(JSON.stringify(result.sizing.changes[0]) === '[{"ball":0,"delta":0}]', "Native short-zero record was discarded");
+  source.sizing.changes = [[{ ball: 0, delta: -4 }, { ball: 1, delta: -4 }], [], []];
+  assert(JSON.stringify(prepareBodyModel(source, secondaryOptions).sizing.changes[0]) === '[{"ball":0,"delta":-4}]',
+    "Area-16 size maximum incorrectly added a negative primary change");
+});
+test("secondary equal-frame gates use native frame identity, and at most five pairs run in order", () => {
+  const source = secondaryModel();
+  source.frameIds = [100, 101, 101];
+  const skipped = prepareBodyModel(source, secondaryOptions);
+  assert(skipped.secondaryFrameStats.applied === 0 &&
+    JSON.stringify(skipped.sizing.changes) === JSON.stringify(source.sizing.changes), "Equal frame IDs still composed");
+  delete source.frameIds;
+  const result = prepareBodyModel(source, { ...secondaryOptions,
+    secondaryFrames: [Array(5).fill(secondaryPair), [], []] });
+  assert(result.secondaryFrameStats.applied === 5 && result.rawFrames[0][0].join() === "20,40,60",
+    "Five-slot composition did not retain all ordered differences");
+});
+test("secondary composition precedes rotated Move and rejects incomplete or ambiguous snapshots", () => {
+  const source = secondaryModel();
+  source.moves = [{ target: 1, reference: 0, offset: [4, 0, 0] }];
+  const result = prepareBodyModel(source, secondaryOptions);
+  assert(result.frames[0][1].join() === "24,20,26" && result.rawFrames[0][1].join() === "24,20,30",
+    "Move was applied before composition or contaminated the raw frame");
+  const badOptions = [
+    { ...secondaryOptions, sizes: false }, { ...secondaryOptions, moves: false },
+    { ...secondaryOptions, secondaryFrames: new Array(3) },
+    { ...secondaryOptions, secondaryFrames: [[{ ...secondaryPair, target: 3 }], [], []] },
+    { ...secondaryOptions, secondaryFrames: [[{ ...secondaryPair, unrotated: 1 }], [], []] },
+    { ...secondaryOptions, secondaryFrames: [Array(6).fill(secondaryPair), [], []] },
+  ];
+  const badModels = [
+    { ...source, frameComposition: null },
+    { ...source, frameComposition: { maxSizeBalls: [1, 1], tongue: null } },
+    { ...source, frameComposition: { maxSizeBalls: [], tongue: { jaw: 0, first: 0, second: 1 } } },
+    { ...source, rawFrames: [new Array(3), ...source.rawFrames.slice(1)] },
+    { ...source, frameRotations: [new Array(3), ...source.frameRotations.slice(1)] },
+    { ...source, frameIds: [100, null, 102] },
+    { ...source, sizing: { ...source.sizing, changes: [new Array(1), [], []] } },
+  ];
+  for (const call of [...badOptions.map(options => () => prepareBodyModel(source, options)),
+    ...badModels.map(model => () => prepareBodyModel(model, secondaryOptions))]) {
+    let rejected = false;
+    try { call(); } catch { rejected = true; }
+    assert(rejected, "Invalid composition succeeded with partial geometry");
+  }
+});
+function lookGeometryModel() {
+  return { ...baseBody, baseBallCount: 3,
+    balls: Array.from({ length: 3 }, () => ({ ...baseBody.balls[0] })),
+    frames: [[[0, 0, 0], [-40, 0, 0], [10, 10, 0]]], frameRadii: [[2, 3, 1]],
+    frameRotations: [[[0, 0, 0], [0, 0, 0], [0, 0, 0]]],
+    headRotation: { pivot: 0, balls: [0, 1] }, attachments: { balls: [], lines: [] } };
+}
+const lookDrawRect = { left: 100, top: 100, right: 165, bottom: 120 };
+function ballState(frame = 0) {
+  const state = new Uint8Array(0x134), view = new DataView(state.buffer);
+  view.setInt32(0, frame, true);
+  view.setInt32(0xa0, -1, true);
+  return state;
+}
+const cacheBounds = { left: -48, top: -8, right: 16, bottom: 16 };
+function frameSelectionState(primaryId, slots = []) {
+  const state = ballState(primaryId), view = new DataView(state.buffer);
+  for (let slot = 0; slot < 5; slot++) {
+    view.setInt32(0xb4 + slot * 4, slots[slot]?.[0] ?? -1, true);
+    view.setInt32(0xc8 + slot * 4, slots[slot]?.[1] ?? -1, true);
+    state[0xdc + slot] = slots[slot]?.[2] ?? 0;
+  }
+  return state;
+}
+const secondaryScriptSlot = (patch = {}) => ({
+  referenceId: 100, actionId: 42, repeats: 1, cursor: 0, words: [200, 300], flag: 255, ...patch,
+});
+const secondarySelector = (cursor = 0) => ({ cursor, values: Array.from({ length: 150 }, (_, i) => i) });
+test("native frame sequences expand both directions inclusively without reading a selector for literals", () => {
+  const selector = { get cursor() { throw Error("Literal sequence sampled"); } };
+  for (const [start, end, expected] of [[10, 13, [10, 11, 12, 13]], [13, 10, [13, 12, 11, 10]],
+    [0, 0, [0]], [0x3fffffff, 0x3fffffff, [0x3fffffff]]]) {
+    const input = [42, 0x40000033, start, end, 777], before = input.join();
+    const prepared = prepareNativeFrameSequence(input, 1, selector);
+    assert(prepared.words.join() === expected.join() && prepared.cursor === 4 &&
+      prepared.selector === null && prepared.samples.every(sample => sample === null),
+      "Literal sequence excluded an endpoint, skipped a word or consumed selector state");
+    prepared.words[0] = 999;
+    assert(input.join() === before, "Expanded frame storage aliases its source");
+  }
+});
+test("native random endpoints consume the shared table first-to-last across wrap before expansion", () => {
+  const selector = secondarySelector(149);
+  selector.values[149] = 2;
+  selector.values[0] = 1;
+  const input = [0x40000033, 0x4000002f, 100, 102, 0x4000002f, 99, 101, 777];
+  const before = JSON.stringify([input, selector]);
+  const prepared = prepareNativeFrameSequence(input, 0, selector);
+  assert(prepared.words.join() === "102,101,100" && prepared.cursor === 7 &&
+    prepared.samples.join() === "2,1" && prepared.selector.cursor === 1,
+    "Endpoint order, random consumption, descending expansion or source cursor differs");
+  prepared.selector.values[0] = 999;
+  assert(JSON.stringify([input, selector]) === before, "Sequence preparation changed or aliased inputs");
+});
+test("native mixed and fixed-range endpoints consume only the required draws", () => {
+  for (const [input, samples, cursor] of [
+    [[0x40000033, 0x4000002f, 20, 20, 22], [3, null], 4],
+    [[0x40000033, 20, 0x4000002f, 22, 22], [null, 3], 4],
+    [[0x40000033, 0x4000002f, 20, 20, 0x4000002f, 22, 22], [3, 4], 5],
+  ]) {
+    const prepared = prepareNativeFrameSequence(input, 0, secondarySelector(3));
+    assert(prepared.words.join() === "20,21,22" && prepared.cursor === input.length &&
+      prepared.selector.cursor === cursor && JSON.stringify(prepared.samples) === JSON.stringify(samples),
+      "Fixed range skipped a draw or a literal consumed one");
+  }
+});
+test("native sequences preserve signed rand2 behavior before enforcing supported frame endpoints", () => {
+  const selector = secondarySelector();
+  selector.values[0] = -1;
+  const prepared = prepareNativeFrameSequence([0x40000033, 0x4000002f, 10, 12, 10], 0, selector);
+  assert(prepared.words.join() === "9,10", "Negative remainder was clamped back into the raw bounds");
+  const reversed = prepareNativeFrameSequence([0x40000033, 0x4000002f, 10, 8, 12], 0, selector);
+  assert(reversed.words.join() === "10,11,12" && reversed.selector.cursor === 1,
+    "Reversed random bounds were reordered or skipped instead of using the native span clamp");
+});
+test("native sequence output limit accepts exactly 4096 frames and rejects 4097 in both directions", () => {
+  for (const [start, end] of [[0, 4095], [4095, 0]]) {
+    const prepared = prepareNativeFrameSequence([0x40000033, start, end], 0);
+    assert(prepared.words.length === 4096 && prepared.words[0] === start && prepared.words.at(-1) === end,
+      "Exact sequence budget or inclusive endpoints differ");
+  }
+  for (const [start, end] of [[0, 4096], [4096, 0], [0, 0x3fffffff]]) {
+    let rejected = false;
+    try { prepareNativeFrameSequence([0x40000033, start, end], 0); }
+    catch (error) { rejected = error.message.includes("4096-frame"); }
+    assert(rejected, "Over-budget sequence was expanded");
+  }
+  const padded = Array(4096).fill(0);
+  padded.splice(4093, 3, 0x40000033, 5, 5);
+  const prepared = prepareNativeFrameSequence(padded, 4093);
+  assert(prepared.cursor === 4096 && prepared.words.join() === "5", "Exact source-word budget rejected");
+});
+test("native sequence preparation rejects malformed or unsupported inputs without committing partial draws", () => {
+  const selector = secondarySelector(149), before = JSON.stringify(selector);
+  const randomFirst = [0x40000033, 0x4000002f, 10, 10];
+  for (const [input, cursor] of [[null, 0], [[], 0], [[0x40000033, 1, 2], -1],
+    [[0x40000033, 1, 2], .5], [[0x40000033, 1, 2], 3], [[123, 1, 2], 0],
+    [new Array(3), 0], [[0x40000033, NaN, 2], 0], [Array(4097).fill(0), 0],
+    [[0x40000033], 0], [[0x40000033, 1], 0], [randomFirst, 0],
+    [[...randomFirst, 0x4000002f, 10], 0], [[...randomFirst, -1], 0],
+    [[0x40000033, -1, 2], 0], [[0x40000033, 0x40000000, 0x40000000], 0],
+    [[0x40000033, 0x7fffffff, 0x7fffffff], 0], [[...randomFirst, 5000], 0]]) {
+    let rejected = false;
+    try { prepareNativeFrameSequence(input, cursor, selector); } catch { rejected = true; }
+    assert(rejected && JSON.stringify(selector) === before, "Invalid preparation succeeded or consumed input state");
+  }
+  let rejected = false;
+  try { prepareNativeFrameSequence([...randomFirst, 10], 0); } catch { rejected = true; }
+  assert(rejected, "Random endpoint accepted a missing selector");
+});
+test("prepared random sequences emit fixed frames then pass their selector to secondary restart", () => {
+  const selector = secondarySelector(148);
+  selector.values[148] = 1;
+  selector.values[149] = 2;
+  selector.values[0] = 1;
+  const prepared = prepareNativeFrameSequence(
+    [0x40000033, 0x4000002f, 199, 201, 0x4000002f, 200, 202], 0, selector);
+  const snapshot = JSON.stringify(prepared);
+  let state = frameSelectionState(100);
+  let slots = [secondaryScriptSlot({ referenceId: 200, words: prepared.words, repeats: 2, pendingBaseFrame: true })];
+  for (const expected of [200, 201, 202]) {
+    const step = stepNativeSecondaryFrames(state, slots);
+    state = step.state;
+    slots = step.slots;
+    assert(new DataView(state.buffer).getInt32(0xc8, true) === expected && step.selector === null,
+      "Prepared sequence resampled endpoints while stepping or emitted incorrect frames");
+  }
+  const restart = stepNativeSecondaryFrames(state, slots, {
+    selector: prepared.selector, actions: [{ id: 42, variants: [[300], [400]] }],
+  });
+  assert(restart.events[0].sample === 1 && restart.events[0].variant === 1 &&
+    restart.selector.cursor === 1 && JSON.stringify(prepared) === snapshot && selector.cursor === 148,
+    "Restart did not follow both endpoint draws or mutated prepared state");
+  const replay = stepNativeSecondaryFrames(frameSelectionState(100), [
+    secondaryScriptSlot({ referenceId: 200, words: prepared.words }),
+  ]);
+  assert(new DataView(replay.state.buffer).getInt32(0xc8, true) === 200 && replay.selector === null,
+    "Replaying a prepared sequence consumed fresh randomness");
+});
+test("native frame programs preserve literal and multiple-sequence ordering with shared draws", () => {
+  const selector = secondarySelector(149);
+  selector.values[149] = 2;
+  selector.values[0] = 1;
+  selector.values[1] = 0;
+  selector.values[2] = 2;
+  const source = [77, 0x40000033, 0x4000002f, 100, 102, 0x4000002f, 99, 101,
+    88, 0x40000033, 0x4000002f, 50, 50, 0x4000002f, 52, 52, 77];
+  const before = JSON.stringify([source, selector]);
+  const result = prepareNativeFrameProgram(source, selector);
+  assert(result.words.join() === "77,102,101,100,88,50,51,52,77" &&
+    result.cursor === source.length && result.samples.join() === "2,1,0,2" && result.selector.cursor === 3,
+    "Program reordered commands, resampled literals or lost endpoint draws across sequences");
+  result.words[0] = result.selector.values[0] = 999;
+  assert(JSON.stringify([source, selector]) === before, "Prepared program aliases its inputs");
+});
+test("native literal programs and repeated literal frames do not read a selector", () => {
+  const selector = { get cursor() { throw Error("Literal program sampled"); } };
+  const result = prepareNativeFrameProgram([9, 9, 0x40000033, 4, 2, 0x40000033, 2, 3, 9], selector);
+  assert(result.words.join() === "9,9,4,3,2,2,3,9" && result.selector === null &&
+    result.samples.length === 4 && result.samples.every(sample => sample === null),
+    "Literal boundaries lost duplicates or consumed randomness");
+  const frames = prepareNativeFrameProgram(Array(4096).fill(7), selector);
+  assert(frames.words.length === 4096 && frames.cursor === 4096 && frames.samples.length === 0,
+    "Exact literal-only input/output budget rejected");
+});
+test("native frame programs enforce a cumulative 4096-frame budget including literals", () => {
+  for (const source of [[9, 0x40000033, 0, 4093, 9],
+    [0x40000033, 0, 2047, 0x40000033, 2047, 0]]) {
+    assert(prepareNativeFrameProgram(source).words.length === 4096, "Exact cumulative frame budget rejected");
+  }
+  for (const source of [[0x40000033, 0, 4095, 9], [9, 0x40000033, 0, 4095],
+    [0x40000033, 0, 2047, 0x40000033, 0, 2048]]) {
+    let rejected = false;
+    try { prepareNativeFrameProgram(source); }     catch (error) { rejected = error.message.includes("cumulative 4096 queue-word"); }
+    assert(rejected, "Program applied a separate budget per sequence or omitted literal frames");
+  }
+});
+test("native frame programs reject later malformed commands before sampling and preserve inputs on evaluation failure", () => {
+  for (const tail of [[0x40000063], [0x4000002f, 1], [-1], [0x40000033, 1], [NaN]]) {
+    let rejected = false;
+    try {
+      prepareNativeFrameProgram([0x40000033, 0x4000002f, 10, 10, 11, ...tail],
+        { get cursor() { throw Error("Sampled before syntax validation"); } });
+    } catch (error) { rejected = !error.message.includes("Sampled before"); }
+    assert(rejected, "Program ignored invalid trailing instructions or sampled before whole-program validation");
+  }
+  const selector = secondarySelector(), before = JSON.stringify(selector);
+  let rejected = false;
+  try { prepareNativeFrameProgram([0x40000033, 0x4000002f, 10, 10, 11,
+    0x40000033, 0x4000002f, -1, -1, 1], selector); } catch { rejected = true; }
+  assert(rejected && JSON.stringify(selector) === before, "Later preparation failure committed endpoint draws");
+});
+test("mixed frame programs are prepared only after variant selection and emitted without further draws", () => {
+  const selector = secondarySelector();
+  selector.values[0] = 1;
+  const actions = [{ id: 42, sequenceVariants: [
+    [0x40000033, 0, 4096],
+    [200, 0x40000033, 0x4000002f, 201, 201, 202, 202, 0x40000033, 204, 203],
+  ] }];
+  const result = stepNativeSecondaryFrames(frameSelectionState(100), [
+    secondaryScriptSlot({ words: [], repeats: 2 }),
+  ], { selector, actions });
+  assert(result.slots[0].words.join() === "200,201,202,202,204,203" &&
+    result.selector.cursor === 2 && result.slots[0].pendingBaseFrame, "Selected program preparation consumed wrong draws or frames");
+  let next = result;
+  for (const frame of result.slots[0].words) {
+    next = stepNativeSecondaryFrames(next.state, next.slots);
+    assert(next.selector === null && new DataView(next.state.buffer).getInt32(0xc8, true) === frame,
+      "Prepared program resampled while emitting");
+  }
+  assert(stepNativeSecondaryFrames(next.state, next.slots).events[0].kind === "completed", "Program completion timing differs");
+});
+test("sequence inventories enforce a cumulative encoded-word budget independently of output expansion", () => {
+  const slots = [secondaryScriptSlot({ words: [], repeats: 2 })];
+  const variants = [Array(2048).fill(100), Array(2048).fill(200)];
+  const result = stepNativeSecondaryFrames(ballState(), slots, {
+    selector: secondarySelector(), actions: [{ id: 42, sequenceVariants: variants }],
+  });
+  assert(result.slots[0].words.length === 2048, "Exact encoded inventory budget rejected");
+  variants[1].push(200);
+  let rejected = false;
+  try {
+    stepNativeSecondaryFrames(ballState(), slots, { actions: [{ id: 42, sequenceVariants: variants }],
+      get selector() { throw Error("Selector read before input budget check"); } });
+  } catch (error) { rejected = error.message.includes("4096-word"); }
+  assert(rejected, "Oversized encoded inventory was sampled or accepted");
+});
+test("program preparation retains runtime rand2 triples but eagerly samples sequence endpoints", () => {
+  const source = [0x4000002f, 100, 102, 0x40000033, 0x4000002f, 200, 202, 203, 0x4000002f, 300, 302];
+  const selector = secondarySelector(1), before = JSON.stringify([source, selector]);
+  const result = prepareNativeFrameProgram(source, selector);
+  assert(result.words.join() === [0x4000002f, 100, 102, 201, 202, 203, 0x4000002f, 300, 302].join() &&
+    result.selector.cursor === 2 && result.samples.length === 2 && result.samples[0] === 1 &&
+    result.samples[1] === null && result.cursor === source.length, "Runtime tokens were evaluated or sequence endpoints were deferred");
+  result.words[1] = 999;
+  assert(JSON.stringify([source, selector]) === before, "Prepared runtime queue aliases input");
+  const deferred = prepareNativeFrameProgram([0x4000002f, 5, -1],
+    { get cursor() { throw Error("Deferred runtime token inspected table"); } });
+  assert(deferred.words.join() === [0x4000002f, 5, -1].join() && deferred.selector === null &&
+    deferred.samples.length === 0, "Runtime-only program consumed a table sample or rejected signed bounds");
+});
+test("prepared runtime tokens count as three queue words at the exact cumulative output boundary", () => {
+  const result = prepareNativeFrameProgram([0x40000033, 0, 4092, 0x4000002f, 10, 12]);
+  assert(result.words.length === 4096 && result.words.slice(-3).join() === [0x4000002f, 10, 12].join(),
+    "Exact queue-word budget rejected or token was collapsed into one frame");
+  for (const source of [[0x40000033, 0, 4093, 0x4000002f, 10, 12],
+    [0x4000002f, 10, 12, 0x40000033, 0, 4093]]) {
+    let rejected = false;
+    try { prepareNativeFrameProgram(source); } catch (error) { rejected = error.message.includes("4096 queue-word"); }
+    assert(rejected, "Expanded queue exceeded slot storage limit despite fewer than 4096 frame tokens");
+  }
+});
+test("runtime token preparation rejects truncated and command-shaped bounds without evaluating earlier endpoints", () => {
+  for (const tail of [[0x4000002f], [0x4000002f, 100],
+    [0x4000002f, 0x4000002f, 100], [0x4000002f, 100, 0x40000033],
+    [0x4000002f, 0x40000063, 100], [0x4000002f, 100, 0x7fffffff]]) {
+    let rejected = false;
+    try {
+      prepareNativeFrameProgram([0x40000033, 0x4000002f, 200, 200, 201, ...tail],
+        { get cursor() { throw Error("Premature table read"); } });
+    } catch (error) { rejected = !error.message.includes("Premature"); }
+    assert(rejected, "Invalid runtime bounds reached preparation or consumed selector state");
+  }
+});
+test("selected mixed programs defer raw draws until base lookup and playback after restart", () => {
+  const action = { id: 42, sequenceVariants: [
+    [0x4000002f, 100, 102, 0x40000033, 0x4000002f, 200, 202, 203, 0x4000002f, 300, 302],
+  ] };
+  const before = JSON.stringify(action), selector = secondarySelector();
+  let result = stepNativeSecondaryFrames(frameSelectionState(100), [
+    secondaryScriptSlot({ words: [], repeats: 2 }),
+  ], { selector, actions: [action] }, () => { throw Error("Restart consumed a raw draw"); });
+  assert(result.selector.cursor === 2 && result.slots[0].pendingBaseFrame &&
+    result.slots[0].cursor === 0 && result.slots[0].words[0] === 0x4000002f,
+    "Restart failed to preserve runtime tokens or shared selector ordering");
+  const raw = [4, 8, 0];
+  let calls = 0;
+  for (const frame of [102, 201, 202, 203, 300]) {
+    result = stepNativeSecondaryFrames(result.state, result.slots, null, () => raw[calls++]);
+    assert(result.events[0].referenceId === 101 && result.events[0].targetId === frame && result.selector === null,
+      "Runtime base scan/playback or prepared sequence emission consumed the wrong source");
+  }
+  result = stepNativeSecondaryFrames(result.state, result.slots, null, () => { throw Error("Completion sampled"); });
+  assert(result.events[0].kind === "completed" && calls === 3 && JSON.stringify(action) === before &&
+    selector.cursor === 0, "Mixed queue did not finish atomically or mutated source inventories");
+});
+test("native operand reader consumes one literal without inspecting the selector or dispatching commands", () => {
+  const selector = { get cursor() { throw Error("Literal inspected selector"); } };
+  const words = [42, -0x80000000, 0x7fffffff, 0x40000033, -1];
+  for (let cursor = 0; cursor < words.length; cursor++) {
+    const result = readNativeScriptOperand(words, cursor, selector);
+    assert(result.value === words[cursor] && result.cursor === cursor + 1 &&
+      result.sample === null && result.selector === null, "Literal was dispatched, sampled or advanced incorrectly");
+  }
+});
+test("native stack rand2 shifts a fresh raw sample instead of reading the selector table", () => {
+  for (const [low, high, raw, expected] of [[100, 102, 8, 102], [10, 5, 28, 8],
+    [10, 9, 32767, 10], [10, 8, 32767, 8], [5, 5, 32767, 5]]) {
+    let calls = 0;
+    const result = readNativeStackOperand([0x4000002f, low, high, 999], 0, () => { calls++; return raw; });
+    assert(result.value === expected && result.sample === raw >> 2 && result.cursor === 3 && calls === 1,
+      "Stack rand2 reused selector arithmetic, skipped a fixed range or consumed the wrong raw sample");
+  }
+  const literal = readNativeStackOperand([-1], 0, () => { throw Error("Literal sampled"); });
+  assert(literal.value === -1 && literal.cursor === 1 && literal.sample === null, "Literal stack operand drew randomness");
+});
+test("native stack rand2 matches signed span branching and wrapped addition at extreme bounds", () => {
+  const bounds = [-0x80000000, -0x7fffffff, -17, -1, 0, 1, 17, 0x7ffffffe, 0x7fffffff];
+  for (const low of bounds) for (const high of bounds) for (const raw of [0, 3, 4, 32767]) {
+    const span = BigInt.asIntN(32, BigInt(high) - BigInt(low) + 1n);
+    const divisor = span < 0n ? span : span < 1n ? 1n : span;
+    const expected = Number(BigInt.asIntN(32, BigInt(span < 0n ? high : low) + BigInt(raw >> 2) % divisor));
+    const result = readNativeStackOperand([0x4000002f, low, high], 0, () => raw);
+    assert(result.value === expected, `Stack arithmetic differs for ${low}, ${high}, ${raw}`);
+  }
+});
+test("runtime random base lookup restores the queue cursor but not its raw draw before frame emission", () => {
+  const state = frameSelectionState(100);
+  const slots = [secondaryScriptSlot({ words: [0x4000002f, 100, 102], pendingBaseFrame: true })];
+  const before = JSON.stringify([Array.from(state), slots]);
+  const raw = [4, 8];
+  let calls = 0;
+  const result = stepNativeSecondaryFrames(state, slots, {
+    get selector() { throw Error("Runtime frame accessed table"); },
+    get actions() { throw Error("Runtime frame accessed inventory"); },
+  }, () => raw[calls++]);
+  const view = new DataView(result.state.buffer);
+  assert(calls === 2 && view.getInt32(0xb4, true) === 101 && view.getInt32(0xc8, true) === 102 &&
+    result.slots[0].cursor === 3 && !result.slots[0].pendingBaseFrame && result.selector === null,
+    "Base lookup reused a random result, rewound raw state or failed to restore word cursor");
+  assert(JSON.stringify([Array.from(state), slots]) === before, "Random stepping mutated snapshots");
+  const next = stepNativeSecondaryFrames(result.state, result.slots, null, () => { throw Error("Completion sampled"); });
+  assert(next.events[0].kind === "completed", "Random last frame did not retain delayed completion");
+});
+test("runtime draws are shared across slots but independent of intervening selector-based restart preparation", () => {
+  const slots = [
+    secondaryScriptSlot({ words: [0x4000002f, 10, 12] }),
+    secondaryScriptSlot({ words: [], repeats: 2 }),
+    secondaryScriptSlot({ words: [0x4000002f, 20, 22], pendingBaseFrame: true }),
+  ];
+  const raw = [4, 8, 0];
+  let calls = 0;
+  const selector = secondarySelector(149);
+  const result = stepNativeSecondaryFrames(frameSelectionState(100), slots, {
+    selector, actions: [{ id: 42, sequenceVariants: [[0x40000033, 0x4000002f, 300, 302, 303]] }],
+  }, () => raw[calls++]);
+  assert(result.events.map(event => event.kind).join() === "frame,restarted,frame" &&
+    result.events[0].targetId === 11 && result.events[2].referenceId === 22 && result.events[2].targetId === 20 &&
+    calls === 3 && result.selector.cursor === 1 && result.slots[1].words.join() === "300,301,302,303" &&
+    selector.cursor === 149, "Runtime and table consumers were merged or reordered");
+});
+test("runtime frame validation rejects malformed streams and operand-interior cursors before sampling", () => {
+  for (const patch of [{ words: [0x4000002f] }, { words: [0x4000002f, 100] },
+    { words: [0x4000002f, 100, 102], cursor: 1 }, { words: [0x4000002f, 100, 102], cursor: 2 },
+    { words: [0x4000002f, 100, 102, 0x40000033, 100, 102] },
+    { words: [0x4000002f, 100, 102, -1], pendingBaseFrame: true }]) {
+    let calls = 0, rejected = false;
+    try { stepNativeSecondaryFrames(ballState(), [secondaryScriptSlot(patch)], null, () => { calls++; return 0; }); }
+    catch { rejected = true; }
+    assert(rejected && calls === 0, "Invalid stream or word cursor consumed raw randomness");
+  }
+  const queue = [200, 0x4000002f, 100, 102];
+  const first = stepNativeSecondaryFrames(ballState(), [secondaryScriptSlot({ words: queue })]);
+  assert(first.slots[0].cursor === 1, "A future valid random frame demanded a provider too early");
+  let rejected = false;
+  try { stepNativeSecondaryFrames(first.state, first.slots); } catch (error) { rejected = error.message.includes("provider"); }
+  assert(rejected, "Encountered random token silently invented a provider");
+});
+test("runtime frame failures preserve snapshots but cannot undo already consumed raw draws", () => {
+  const state = frameSelectionState(100);
+  const slots = [secondaryScriptSlot({ words: [0x4000002f, 100, 102], pendingBaseFrame: true })];
+  const before = JSON.stringify([Array.from(state), slots]), failure = Error("Raw source failed");
+  let calls = 0, caught;
+  try {
+    stepNativeSecondaryFrames(state, slots, null, () => { if (++calls === 2) throw failure; return 4; });
+  } catch (error) { caught = error; }
+  assert(caught === failure && calls === 2 && JSON.stringify([Array.from(state), slots]) === before,
+    "Raw source error was swallowed, retried or committed state");
+  for (const raw of [-1, 32768, 1.5, NaN, Promise.resolve(1)]) {
+    let rejected = false;
+    try { readNativeStackOperand([0x4000002f, 100, 102], 0, () => raw); } catch { rejected = true; }
+    assert(rejected, "Invalid raw sample was accepted");
+  }
+  for (const frame of [-1, 0x40000000]) {
+    let rejected = false;
+    try { stepNativeSecondaryFrames(state, [secondaryScriptSlot({ words: [0x4000002f, frame, frame] })], null, () => 0); }
+    catch (error) { rejected = error.message.includes("plain-frame IDs"); }
+    assert(rejected, "Random frame result entered unsupported negative/control dispatch");
+  }
+});
+test("signed random bounds are not mistaken for negative literal frames during pending base lookup", () => {
+  let calls = 0;
+  const result = stepNativeSecondaryFrames(frameSelectionState(100), [
+    secondaryScriptSlot({ words: [0x4000002f, 5, -1], pendingBaseFrame: true }),
+  ], null, () => [16, 12][calls++]);
+  assert(calls === 2 && result.events[0].referenceId === 3 && result.events[0].targetId === 2,
+    "Raw negative bounds were rejected as literal frames or used selector span clamping");
+});
+test("boundary sequences include both ends, walk resource IDs and stop on header bits, not array edges", () => {
+  const inventory = { resourceFrameIds: [103, 100, 104, 102, 101], frameFlags: [0x8000, 1, 3, 0x82, 0] };
+  for (const [opcode, start, expected] of [[0x40000034, 100, "100,101,102"], [0x40000035, 103, "103,102,101,100"],
+    [0x40000034, 102, "102"], [0x40000035, 100, "100"], [0x40000034, 104, "104"], [0x40000035, 104, "104"]]) {
+    const result = prepareNativeFrameSequence([999, opcode, start, 888], 1, null, inventory);
+    assert(result.words.join() === expected && result.cursor === 3 && result.samples.length === 1 &&
+      result.samples[0] === null && result.selector === null, "Boundary traversal inferred an endpoint or excluded a flag frame");
+  }
+});
+test("mixed boundary programs sample starts in order and preserve deferred runtime triples", () => {
+  const inventory = { resourceFrameIds: [100, 101, 102, 103], frameFlags: [1, 0, 0, 2] };
+  const selector = secondarySelector(149);
+  selector.values[149] = 1;
+  selector.values[0] = -1;
+  const words = [9, 0x40000034, 0x4000002f, 100, 102, 0x4000002f, 10, 11,
+    0x40000035, 0x4000002f, 103, 104, 0x40000033, 8, 7];
+  const before = JSON.stringify([words, selector, inventory]);
+  const result = prepareNativeFrameProgram(words, selector, inventory);
+  assert(result.words.join() === [9, 101, 102, 103, 0x4000002f, 10, 11, 102, 101, 100, 8, 7].join() &&
+    result.selector.cursor === 1 && JSON.stringify(result.samples) === "[1,-1,null,null]" &&
+    result.cursor === words.length, "Boundary starts sampled runtime randomness or used normalized signed remainder");
+  result.selector.values[0] = 999;
+  result.words[0] = 999;
+  assert(JSON.stringify([words, selector, inventory]) === before, "Boundary preparation aliased or changed inputs");
+});
+test("boundary inventories reject ambiguity, missing frames and nonterminal array edges", () => {
+  for (const inventory of [null, {}, { resourceFrameIds: [], frameFlags: [] },
+    { resourceFrameIds: [100, 100], frameFlags: [1, 2] }, { resourceFrameIds: [100], frameFlags: [] },
+    { resourceFrameIds: [100], frameFlags: [65536] }, { resourceFrameIds: [100], frameFlags: [-1] },
+    { resourceFrameIds: [100], frameFlags: [1.5] }, { resourceFrameIds: [100], frameFlags: new Array(1) },
+    { resourceFrameIds: new Array(1), frameFlags: [2] }, { resourceFrameIds: [-1], frameFlags: [2] },
+    { resourceFrameIds: [0x40000000], frameFlags: [2] }]) {
+    let rejected = false;
+    try { prepareNativeFrameProgram([0x40000034, 100], null, inventory); }
+    catch (error) { rejected = error.message.includes("resourceFrameIds"); }
+    assert(rejected, "Malformed flag inventory was accepted");
+  }
+  for (const ids of [[100], [100, 102], [101, 102]]) {
+    let rejected = false;
+    try { prepareNativeFrameProgram([0x40000034, 100], null, { resourceFrameIds: ids, frameFlags: ids.map(id => id === 102 ? 2 : 0) }); }
+    catch (error) { rejected = error.message.includes("native availability is unknown"); }
+    assert(rejected, "Incomplete resources were silently treated as a sequence endpoint");
+  }
+  for (const [opcode, id] of [[0x40000035, 0], [0x40000034, 0x3fffffff]]) {
+    let rejected = false;
+    try { prepareNativeFrameProgram([opcode, id], null, { resourceFrameIds: [id], frameFlags: [0] }); }
+    catch (error) { rejected = error.message.includes("frame domain"); }
+    assert(rejected, "Traversal crossed the supported frame domain");
+  }
+});
+test("boundary programs enforce exact 4096-frame and cumulative queue-word limits", () => {
+  const inventory = { resourceFrameIds: Array.from({ length: 4096 }, (_, i) => i), frameFlags: Array(4096).fill(0) };
+  inventory.frameFlags[0] = 1;
+  inventory.frameFlags[4095] = 2;
+  for (const [opcode, start, last] of [[0x40000034, 0, 4095], [0x40000035, 4095, 0]]) {
+    const result = prepareNativeFrameProgram([opcode, start], null, inventory);
+    assert(result.words.length === 4096 && result.words[0] === start && result.words.at(-1) === last, "Exact boundary budget rejected");
+    let rejected = false;
+    try { prepareNativeFrameProgram([7, opcode, start], null, inventory); }
+    catch (error) { rejected = error.message.includes("cumulative 4096"); }
+    assert(rejected, "Earlier queue words were excluded from the budget");
+  }
+  const exact = prepareNativeFrameProgram([0x4000002f, 9, 9, 0x40000034, 3], null, inventory);
+  assert(exact.words.length === 4096, "Deferred token word storage was miscounted");
+  inventory.frameFlags[4095] = 0;
+  let rejected = false;
+  try { prepareNativeFrameProgram([0x40000034, 0], null, inventory); }
+  catch (error) { rejected = error.message.includes("4096-frame"); }
+  assert(rejected, "Unterminated sequence escaped the expansion budget");
+});
+test("boundary restarts prepare only selected programs with variant then start draws", () => {
+  const frameInventory = { resourceFrameIds: [100, 101, 102], frameFlags: [1, 0, 2] };
+  const selector = secondarySelector(149);
+  selector.values[149] = 0;
+  selector.values[0] = 1;
+  const restart = { selector, frameInventory, actions: [{ id: 42,
+    sequenceVariants: [[0x40000034, 0x4000002f, 100, 101], [0x40000035, 999]] }] };
+  const state = frameSelectionState(100), slots = [secondaryScriptSlot({ words: [], repeats: 2 })];
+  const before = JSON.stringify([Array.from(state), slots, restart]);
+  const result = stepNativeSecondaryFrames(state, slots, restart, () => { throw Error("Boundary preparation drew raw randomness"); });
+  assert(result.selector.cursor === 1 && result.slots[0].words.join() === "101,102" &&
+    result.slots[0].pendingBaseFrame && result.events[0].sample === 0, "Selection evaluated an unselected boundary or emitted early");
+  assert(JSON.stringify([Array.from(state), slots, restart]) === before, "Boundary restart mutated snapshots");
+  const first = stepNativeSecondaryFrames(result.state, result.slots);
+  assert(first.events[0].referenceId === 101 && first.events[0].targetId === 101, "Prepared boundary queue did not initialize its base");
+  selector.values[149] = 1;
+  const failureBefore = JSON.stringify([Array.from(state), slots, restart]);
+  let rejected = false;
+  try { stepNativeSecondaryFrames(state, slots, restart); }
+  catch (error) { rejected = error.message.includes("native availability is unknown"); }
+  assert(rejected && JSON.stringify([Array.from(state), slots, restart]) === failureBefore, "Missing selected boundary failed nonatomically");
+});
+test("boundary syntax is validated before selector access and no-boundary programs ignore flag metadata", () => {
+  const selector = { get cursor() { throw Error("Unexpected selector access"); } };
+  for (const words of [[0x40000034], [0x40000035, 0x4000002f, 100],
+    [0x40000034, -1], [0x40000035, 0x40000033],
+    [0x40000034, 0x4000002f, 100, 102, 0x40000035]]) {
+    let rejected = false;
+    try { prepareNativeFrameProgram(words, selector); }
+    catch (error) { rejected = !error.message.includes("Unexpected selector access"); }
+    assert(rejected, "Malformed boundary program consumed selector state");
+  }
+  const inventory = { get frameFlags() { throw Error("Unexpected inventory access"); } };
+  assert(prepareNativeFrameProgram([0x40000033, 7, 8], selector, inventory).words.join() === "7,8",
+    "Legacy sequence expansion demanded frame metadata");
+});
+test("native rand2 consumes three words and one shared table entry using inclusive signed remainder", () => {
+  const words = [999, 0x4000002f, 10, 12, 888], before = words.join();
+  for (const [sample, value] of [[0, 10], [1, 11], [2, 12], [3, 10], [8191, 11], [-1, 9], [-5, 8]]) {
+    const selector = secondarySelector(149);
+    selector.values[149] = sample;
+    const result = readNativeScriptOperand(words, 1, selector);
+    assert(result.value === value && result.sample === sample && result.cursor === 4 &&
+      result.selector.cursor === 150, "rand2 used floating scaling, exclusive bounds or positive modulo");
+    result.selector.values[149] = 777;
+    assert(selector.cursor === 149 && selector.values[149] === sample && words.join() === before,
+      "Evaluation changed or aliased its inputs");
+  }
+});
+test("native rand2 clamps wrapped nonpositive spans to one but still consumes a sample", () => {
+  for (const [low, high, value] of [[7, 7, 7], [7, 3, 7], [0, 0x7fffffff, 0],
+    [-0x80000000, 0x7fffffff, -0x80000000], [0x7fffffff, -0x80000000, -0x80000000]]) {
+    const selector = secondarySelector(150);
+    selector.values[0] = 1;
+    const result = readNativeScriptOperand([0x4000002f, low, high], 0, selector);
+    assert(result.value === value && result.sample === 1 && result.selector.cursor === 1,
+      "Reordered bounds, missed signed overflow or skipped a fixed-result sample");
+  }
+});
+test("native rand2 matches independent signed-dword arithmetic across extreme bounds and samples", () => {
+  const bounds = [-0x80000000, -0x7fffffff, -17, -1, 0, 1, 17, 0x7ffffffe, 0x7fffffff];
+  for (const low of bounds) for (const high of bounds) for (const sample of bounds) {
+    const selector = secondarySelector();
+    selector.values[0] = sample;
+    const wrapped = BigInt.asIntN(32, BigInt(high) - BigInt(low) + 1n);
+    const span = wrapped < 1n ? 1n : wrapped;
+    const expected = Number(BigInt.asIntN(32, BigInt(low) + BigInt(sample) % span));
+    const result = readNativeScriptOperand([0x4000002f, low, high], 0, selector);
+    assert(result.value === expected && !Object.is(result.value, -0),
+      `Signed rand2 arithmetic differs for ${low}, ${high}, ${sample}`);
+  }
+});
+test("native operand reader does not recursively interpret raw rand2 bounds", () => {
+  const selector = secondarySelector();
+  selector.values[0] = 1;
+  const result = readNativeScriptOperand([0x4000002f, 0x4000002f, 0x40000030, 123], 0, selector);
+  assert(result.value === 0x40000030 && result.cursor === 3 && result.selector.cursor === 1,
+    "Command-shaped bound was recursively evaluated instead of treated as a dword");
+});
+test("native operand reader rejects malformed inputs and truncated random operands without mutating snapshots", () => {
+  const selector = secondarySelector(149), before = JSON.stringify(selector);
+  for (const [words, cursor] of [[null, 0], [[], 0], [[1], -1], [[1], .5], [[1], 1],
+    [new Array(3), 0], [[0x80000000], 0], [[NaN], 0], [[0x4000002f], 0],
+    [[0x4000002f, 1], 0], [Array(4097).fill(0), 0]]) {
+    let rejected = false;
+    try { readNativeScriptOperand(words, cursor, selector); } catch { rejected = true; }
+    assert(rejected && JSON.stringify(selector) === before, "Invalid operand returned success or modified selector");
+  }
+  for (const invalid of [null, secondarySelector(-1), { cursor: 0, values: [1] }]) {
+    let rejected = false;
+    try { readNativeScriptOperand([0x4000002f, 1, 2], 0, invalid); } catch { rejected = true; }
+    assert(rejected, "Random operand accepted a malformed table snapshot");
+  }
+});
+test("random operands and secondary restarts share ordered table consumption through cursor wrap", () => {
+  const selector = secondarySelector(148);
+  selector.values[148] = 4;
+  selector.values[149] = 2;
+  const before = JSON.stringify(selector);
+  const operand = readNativeScriptOperand([0x4000002f, 200, 202], 0, selector);
+  const first = stepNativeSecondaryFrames(frameSelectionState(100), [
+    secondaryScriptSlot({ words: [operand.value], repeats: 2 }),
+  ]);
+  assert(new DataView(first.state.buffer).getInt32(0xc8, true) === 201,
+    "Explicit random frame did not reach the rendered pair");
+  const restarted = stepNativeSecondaryFrames(first.state, first.slots, {
+    selector: operand.selector, actions: [{ id: 42, variants: [[100], [200], [300]] }],
+  });
+  assert(restarted.events[0].variant === 2 && restarted.events[0].sample === 2 &&
+    restarted.selector.cursor === 150, "Restart did not consume the entry following operand evaluation");
+  const next = readNativeScriptOperand([0x4000002f, 50, 50], 0, restarted.selector);
+  assert(next.value === 50 && next.sample === 0 && next.selector.cursor === 1,
+    "Fixed-range operand failed to consume the wrapped entry");
+  const emitted = stepNativeSecondaryFrames(restarted.state, restarted.slots);
+  assert(new DataView(emitted.state.buffer).getInt32(0xb4, true) === 300 &&
+    new DataView(emitted.state.buffer).getInt32(0xc8, true) === 300 &&
+    JSON.stringify(selector) === before, "Shared consumption corrupted the deferred base frame or source snapshot");
+});
+test("native selector initialization consumes exactly 150 shifted raw samples and preserves the explicit cursor", () => {
+  let calls = 0;
+  const selector = initializeNativeScriptSelector(151, () => calls++ * 4 + 3);
+  assert(calls === 150 && selector.cursor === 151 && selector.values.length === 150 &&
+    selector.values.every((value, i) => value === i), "Table fill count, order, shift or cursor preservation differs");
+  assert(selectNativeSecondaryVariant(selector, 3).sample === 0 && calls === 150,
+    "Selection refilled the table or failed to wrap an existing cursor");
+});
+test("native table shift matches every MSVCRT raw sample without modulo or rounding", () => {
+  for (let first = 0; first <= 32767; first += 150) {
+    let index = 0;
+    const selector = initializeNativeScriptSelector(0, () => Math.min(32767, first + index++));
+    assert(selector.values.every((value, i) => value === Math.floor(Math.min(32767, first + i) / 4)),
+      `Incorrect raw-to-selector mapping at ${first}`);
+  }
+  const highest = initializeNativeScriptSelector(0, () => 32767);
+  assert(highest.values.every(value => value === 8191), "15-bit raw values did not produce a 13-bit table");
+});
+test("native cursor reset consumes one new raw sample without refilling or aliasing the table", () => {
+  const selector = secondarySelector(149);
+  for (const [sample, expected] of [[0, 0], [3, 0], [4, 1], [599, 149], [600, 0], [32767, 91]]) {
+    let calls = 0;
+    const reset = resetNativeScriptSelectorCursor(selector, () => { calls++; return sample; });
+    assert(calls === 1 && reset.cursor === expected && reset.values.join() === selector.values.join(),
+      "Cursor reset used the wrong shift/modulo order or replaced the table");
+    reset.values[0] = 999;
+    assert(selector.cursor === 149 && selector.values[0] === 0, "Reset mutated its input");
+  }
+});
+test("native selector generation and reset reject invalid samples without consuming subsequent draws", () => {
+  for (const invalid of [-1, 32768, 1.5, NaN, undefined, Promise.resolve(1)]) {
+    let calls = 0, rejected = false;
+    try { initializeNativeScriptSelector(0, () => ++calls === 7 ? invalid : 4); } catch { rejected = true; }
+    assert(rejected && calls === 7, "Invalid raw sample was accepted or extra samples were consumed after failure");
+    calls = 0;
+    rejected = false;
+    try { resetNativeScriptSelectorCursor(secondarySelector(), () => { calls++; return invalid; }); }
+    catch { rejected = true; }
+    assert(rejected && calls === 1, "Reset silently accepted an invalid raw sample");
+  }
+  const failure = Error("Random source failed");
+  let caught;
+  try { initializeNativeScriptSelector(0, () => { throw failure; }); } catch (error) { caught = error; }
+  assert(caught === failure, "Random source exception was swallowed or replaced");
+  for (const cursor of [-1, 1.5, 0x80000000, undefined]) {
+    let calls = 0, rejected = false;
+    try { initializeNativeScriptSelector(cursor, () => { calls++; return 0; }); } catch { rejected = true; }
+    assert(rejected && calls === 0, "Invalid cursor consumed random input");
+  }
+  let rejected = false;
+  try { resetNativeScriptSelectorCursor({ cursor: 0, values: [] }, () => { throw Error("Unexpected sample"); }); }
+  catch (error) { rejected = error.message.includes("150-value"); }
+  assert(rejected, "Malformed selector was sampled before validation");
+});
+test("generated selector tables drive shared restart choices without drawing again on wrap", () => {
+  let calls = 0;
+  const nextRandom = () => { const index = calls++; return index < 150 ? index * 4 : 596; };
+  let selector = resetNativeScriptSelectorCursor(initializeNativeScriptSelector(0, nextRandom), nextRandom);
+  const restart = { selector, actions: [{ id: 42, variants: [[100], [200], [300]] }] };
+  const state = stepNativeSecondaryFrames(ballState(), [
+    secondaryScriptSlot({ words: [], repeats: 2 }),
+    secondaryScriptSlot({ words: [], repeats: 2 }),
+  ], restart);
+  assert(calls === 151 && state.events.map(event => event.variant).join() === "2,0" &&
+    state.events.map(event => event.sample).join() === "149,0" && state.selector.cursor === 1,
+    "Generated table did not feed ordered native variant selection through wrap");
+  selector = state.selector;
+  for (let i = 0; i < 300; i++) selector = selectNativeSecondaryVariant(selector, 1).selector;
+  assert(calls === 151 && selector.cursor === 1, "Repeated cycles regenerated randomness or advanced incorrectly");
+});
+test("secondary variant selection uses signed remainder, including negative samples selecting the first record", () => {
+  for (const [sample, variant] of [[0, 0], [1, 1], [5, 2], [6, 0], [-1, 0], [-5, 0],
+    [-0x80000000, 0], [0x7fffffff, 1]]) {
+    const selector = secondarySelector();
+    selector.values[0] = sample;
+    const selected = selectNativeSecondaryVariant(selector, 3);
+    assert(selected.variant === variant && selected.sample === sample &&
+      selected.selector.cursor === 1 && selector.cursor === 0, "Used normalized modulo/random scaling or mutated selector");
+  }
+});
+test("secondary selector wraps before sampling at 150 and still consumes for a single variant", () => {
+  for (const [cursor, sample, next] of [[149, 149, 150], [150, 0, 1], [151, 0, 1], [0x7fffffff, 0, 1]]) {
+    const selector = secondarySelector(cursor), selected = selectNativeSecondaryVariant(selector, 1);
+    assert(selected.variant === 0 && selected.sample === sample && selected.selector.cursor === next,
+      "Selector wrapped after the read, normalized a large cursor modulo150 or skipped a one-variant draw");
+    selected.selector.values[0] = 12345;
+    assert(selector.values[0] === 0, "Returned table aliases input");
+  }
+});
+test("secondary selector rejects incomplete tables, invalid cursors and zero variants", () => {
+  for (const selector of [null, secondarySelector(-1), secondarySelector(1.5),
+    { cursor: 0, values: new Array(150) }, { cursor: 0, values: [0] },
+    { cursor: 0, values: Array(150).fill(0x80000000) }]) {
+    let rejected = false;
+    try { selectNativeSecondaryVariant(selector, 2); } catch { rejected = true; }
+    assert(rejected, "Invalid selector accepted");
+  }
+  for (const count of [0, -1, 1.5, 257, NaN]) {
+    let rejected = false;
+    try { selectNativeSecondaryVariant(secondarySelector(), count); } catch { rejected = true; }
+    assert(rejected, "Invalid variant count accepted");
+  }
+});
+test("secondary restart reselects a variant, retains last rendered pair and defers base prefix until next update", () => {
+  const state = frameSelectionState(100, [[100, 300, 7]]);
+  const slots = [secondaryScriptSlot({ cursor: 2, repeats: 2, flag: 7 })];
+  const restart = { selector: secondarySelector(1), actions: [{ id: 42, variants: [[400], [500, 600]] }] };
+  const before = JSON.stringify([Array.from(state), slots, restart]);
+  const first = stepNativeSecondaryFrames(state, slots, restart);
+  assert(first.events[0].kind === "restarted" && first.events[0].variant === 1 &&
+    first.selector.cursor === 2 && first.slots[0].words.join() === "500,600" &&
+    first.slots[0].cursor === 0 && first.slots[0].pendingBaseFrame && first.slots[0].referenceId === 100,
+    "Restart rewound the old variant or resolved the new base too early");
+  assert(first.state.every((v, i) => v === state[i]) && first.slots[0].repeats === 1,
+    "Restart emitted a frame or changed retained pair/flag");
+  const next = stepNativeSecondaryFrames(first.state, first.slots);
+  const nextView = new DataView(next.state.buffer);
+  assert(nextView.getInt32(0xb4, true) === 500 && nextView.getInt32(0xc8, true) === 500 &&
+    next.slots[0].referenceId === 500 && !next.slots[0].pendingBaseFrame && next.slots[0].cursor === 1 &&
+    next.selector === null, "Inferred base scan consumed the first frame twice or drew a new selector value");
+  const third = stepNativeSecondaryFrames(next.state, next.slots);
+  assert(third.slots[0].referenceId === 500 && new DataView(third.state.buffer).getInt32(0xc8, true) === 600,
+    "New reference drifted after prefix processing");
+  const completed = stepNativeSecondaryFrames(third.state, third.slots);
+  assert(completed.events[0].kind === "completed" && completed.slots[0].repeats === 0, "Finite repeat did not finish");
+  assert(JSON.stringify([Array.from(state), slots, restart]) === before, "Restart mutated supplied snapshots or variants");
+});
+test("sequence restart selects before endpoint draws and finishes preparation before selecting the next slot", () => {
+  const selector = secondarySelector(149);
+  selector.values[149] = 1;
+  selector.values[0] = 2;
+  selector.values[1] = 1;
+  selector.values[2] = 0;
+  const actions = [
+    { id: 42, sequenceVariants: [
+      [0x40000033, 0x4000002f, 100, 100, 0x4000002f, 101, 101],
+      [0x40000033, 0x4000002f, 300, 302, 0x4000002f, 303, 305],
+    ] },
+    { id: 43, variants: [[600], [700]] },
+  ];
+  const state = frameSelectionState(100, [[100, 200, 255], [100, 300, 255]]);
+  const slots = [secondaryScriptSlot({ words: [], repeats: 2 }),
+    secondaryScriptSlot({ actionId: 43, words: [], repeats: 2 })];
+  const before = JSON.stringify([Array.from(state), slots, actions, selector]);
+  const result = stepNativeSecondaryFrames(state, slots, { selector, actions });
+  assert(result.events.map(event => `${event.variant}:${event.sample}`).join() === "1:1,0:0" &&
+    result.slots[0].words.join() === "302,303,304" && result.slots[1].words.join() === "600" &&
+    result.selector.cursor === 3, "Prepared unselected variants or selected all slots before their endpoint draws");
+  assert(result.state.every((value, index) => value === state[index]) &&
+    result.slots.every(slot => slot.pendingBaseFrame && slot.cursor === 0 && slot.referenceId === 100),
+    "Sequence preparation emitted a frame or changed its deferred reference");
+  const next = stepNativeSecondaryFrames(result.state, result.slots);
+  assert(new DataView(next.state.buffer).getInt32(0xb4, true) === 302 &&
+    new DataView(next.state.buffer).getInt32(0xc8, true) === 302 && next.selector === null,
+    "First prepared frame was consumed twice or sampled again");
+  result.slots[0].words[0] = 999;
+  result.selector.values[0] = 999;
+  assert(JSON.stringify([Array.from(state), slots, actions, selector]) === before,
+    "Prepared output aliases the source state, inventory or selector");
+});
+test("repeating a sequence variant resamples only at restart rather than replaying cached endpoints", () => {
+  let selector = secondarySelector();
+  selector.values.fill(0);
+  selector.values[4] = selector.values[5] = 1;
+  const actions = [{ id: 42, sequenceVariants: [
+    [0x40000033, 0x4000002f, 200, 201, 0x4000002f, 202, 203],
+  ] }];
+  let result = stepNativeSecondaryFrames(frameSelectionState(100),
+    [secondaryScriptSlot({ words: [], repeats: 999 })], { selector, actions });
+  assert(result.slots[0].words.join() === "200,201,202" && result.selector.cursor === 3 &&
+    result.slots[0].repeats === 999, "Initial preparation skipped single-variant selection or repeat sentinel");
+  selector = result.selector;
+  for (const frame of [200, 201, 202]) {
+    result = stepNativeSecondaryFrames(result.state, result.slots, { selector, actions });
+    assert(result.selector === null && new DataView(result.state.buffer).getInt32(0xc8, true) === frame,
+      "Playback consumed selector entries");
+  }
+  result = stepNativeSecondaryFrames(result.state, result.slots, { selector, actions });
+  assert(result.slots[0].words.join() === "201,202,203" && result.selector.cursor === 6 &&
+    result.events[0].kind === "restarted" && result.slots[0].repeats === 999,
+    "Repeated variant reused stale endpoint expansion or incorrect draw ordering");
+});
+test("literal sequence restarts match pre-expanded variants without consuming extra selector entries", () => {
+  const state = frameSelectionState(100), slots = [secondaryScriptSlot({ words: [], repeats: 2 })];
+  const selector = secondarySelector();
+  for (const [start, end, words] of [[202, 200, [202, 201, 200]], [200, 202, [200, 201, 202]], [0, 0, [0]]]) {
+    const literal = stepNativeSecondaryFrames(state, slots, { selector,
+      actions: [{ id: 42, sequenceVariants: [[0x40000033, start, end]] }] });
+    const prepared = stepNativeSecondaryFrames(state, slots, { selector,
+      actions: [{ id: 42, variants: [words] }] });
+    assert(JSON.stringify(literal) === JSON.stringify(prepared), "Literal sequence changed existing prepared-variant behavior");
+  }
+});
+test("sequence inventory validation rejects unsupported unselected structures before reading the selector", () => {
+  const invalid = [[], [0x40000063], [0x40000033], [0x40000033, 1],
+    [0x40000033, 0x4000002f, 1, 1], [0x40000033, 1, 0x4000002f, 2],
+    [0x40000033, 1, 2, 0x4000002f, 1], [0x40000033, -1, 1], [0x40000033, 1, 0x40000063],
+    [0x40000033, 0x4000002f, NaN, 1, 2], new Array(3), Array(4097).fill(1)];
+  for (const bad of invalid) {
+    const actions = [{ id: 42, sequenceVariants: [[0x40000033, 1, 2], bad] }];
+    let rejected = false;
+    try {
+      stepNativeSecondaryFrames(ballState(), [secondaryScriptSlot({ words: [], repeats: 2 })], {
+        actions, get selector() { throw Error("Selector read before validation"); },
+      });
+    } catch (error) { rejected = !error.message.includes("Selector read"); }
+    assert(rejected, "Unsupported unselected structure was ignored or evaluated with a selector");
+  }
+});
+test("unselected random endpoint results are not evaluated or charged against the selected expansion budget", () => {
+  const variants = [[0x40000033, 0x4000002f, -1, -1, 100],
+    [0x40000033, 0, 4096], [0x40000033, 100, 101]];
+  const result = stepNativeSecondaryFrames(ballState(), [secondaryScriptSlot({ words: [], repeats: 2 })], {
+    selector: secondarySelector(2), actions: [{ id: 42, sequenceVariants: variants }],
+  });
+  assert(result.events[0].variant === 2 && result.selector.cursor === 3 && result.slots[0].words.join() === "100,101",
+    "Evaluated an unselected random endpoint or expanded an unselected oversized sequence");
+});
+test("selected sequence failures discard earlier slot changes and intermediate selector draws", () => {
+  for (const sequence of [[0x40000033, 0x4000002f, -1, -1, 100],
+    [0x40000033, 0x4000002f, 0, 0, 4096]]) {
+    const state = frameSelectionState(100);
+    const slots = [secondaryScriptSlot({ words: [], repeats: 2 }),
+      secondaryScriptSlot({ actionId: 43, words: [], repeats: 2 })];
+    const restart = { selector: secondarySelector(), actions: [
+      { id: 42, sequenceVariants: [[0x40000033, 0x4000002f, 200, 200, 201]] },
+      { id: 43, sequenceVariants: [sequence] },
+    ] };
+    const before = JSON.stringify([Array.from(state), slots, restart]);
+    let rejected = false;
+    try { stepNativeSecondaryFrames(state, slots, restart); } catch { rejected = true; }
+    assert(rejected && JSON.stringify([Array.from(state), slots, restart]) === before,
+      "A failed selected sequence returned a partial update or mutated caller state");
+  }
+});
+test("sequence restart inventories enforce exclusive formats and exact variant and frame limits", () => {
+  const sequence = [0x40000033, 0, 4095], slots = [secondaryScriptSlot({ words: [], repeats: 2 })];
+  const valid = stepNativeSecondaryFrames(ballState(), slots, { selector: secondarySelector(),
+    actions: [{ id: 42, sequenceVariants: Array.from({ length: 256 }, () => sequence) }] });
+  assert(valid.slots[0].words.length === 4096 && valid.slots[0].words.at(-1) === 4095,
+    "Exact sequence variant/frame budget rejected");
+  for (const action of [
+    { id: 42, variants: [[100]], sequenceVariants: [sequence] },
+    { id: 42, sequenceVariants: null }, { id: 42, sequenceVariants: [] },
+    { id: 42, sequenceVariants: new Array(1) },
+    { id: 42, sequenceVariants: Array(257).fill(sequence) },
+  ]) {
+    let rejected = false;
+    try { stepNativeSecondaryFrames(ballState(), slots, { selector: secondarySelector(), actions: [action] }); }
+    catch { rejected = true; }
+    assert(rejected, "Ambiguous or oversized sequence inventory was accepted");
+  }
+});
+test("multiple secondary restarts share selector order and wrap across slots", () => {
+  const selector = secondarySelector(149);
+  const restart = { selector, actions: [
+    { id: 42, variants: [[100], [200], [300]] }, { id: 43, variants: [[400], [500]] },
+  ] };
+  const result = stepNativeSecondaryFrames(ballState(), [
+    secondaryScriptSlot({ words: [], repeats: 999 }),
+    secondaryScriptSlot({ actionId: 43, words: [], repeats: 1000 }),
+  ], restart);
+  assert(result.events.map(e => `${e.variant}:${e.sample}`).join() === "2:149,0:0" &&
+    result.selector.cursor === 1 && result.slots.every(slot => slot.repeats === 999),
+    "Each slot used its own cursor, sample ordering changed or repeat sentinel was lost");
+  result.slots[0].words[0] = 9999;
+  assert(restart.actions[0].variants[2][0] === 300 && selector.cursor === 149, "Restart output retained mutable inventory");
+});
+test("secondary restart inputs remain lazy when streams advance, are inactive or complete", () => {
+  const restart = { get actions() { throw Error("Unused action inventory read"); },
+    get selector() { throw Error("Unused selector read"); } };
+  const output = stepNativeSecondaryFrames(ballState(), [
+    secondaryScriptSlot(), secondaryScriptSlot({ referenceId: -1 }), secondaryScriptSlot({ words: [] }),
+  ], restart);
+  assert(output.selector === null && output.events.map(e => e.kind).join() === "frame,inactive,completed",
+    "Nonrestart paths read action selection inputs");
+});
+test("secondary restart rejects missing actions, ambiguous inventories and unprepared variants without partial results", () => {
+  const valid = { selector: secondarySelector(), actions: [{ id: 42, variants: [[200]] }] };
+  const invalid = [
+    {}, { ...valid, actions: [] }, { ...valid, actions: [{ id: 43, variants: [[200]] }] },
+    { ...valid, actions: [valid.actions[0], valid.actions[0]] },
+    { ...valid, selector: secondarySelector(-1) },
+  ];
+  for (const variants of [[], [[]], [[-1]], [[200, 0x40000000]], [[200], [0x4000002f]],
+    new Array(1), [new Array(1)], [Array(4097).fill(200)]]) {
+    invalid.push({ ...valid, actions: [{ id: 42, variants }] });
+  }
+  for (const restart of invalid) {
+    const state = frameSelectionState(100), slots = [secondaryScriptSlot(), secondaryScriptSlot({ words: [], repeats: 2 })];
+    const before = JSON.stringify([Array.from(state), slots, restart]);
+    let rejected = false;
+    try { stepNativeSecondaryFrames(state, slots, restart); } catch { rejected = true; }
+    assert(rejected && JSON.stringify([Array.from(state), slots, restart]) === before,
+      "Invalid restart silently succeeded, fell back to an action or mutated earlier slot state");
+  }
+});
+test("pending secondary base prefixes reject invalid frame streams and cursor states", () => {
+  for (const patch of [{ words: [] }, { words: [-1] }, { cursor: 1 }, { pendingBaseFrame: 1 }]) {
+    let rejected = false;
+    try { stepNativeSecondaryFrames(ballState(), [secondaryScriptSlot({ pendingBaseFrame: true, ...patch })]); }
+    catch { rejected = true; }
+    assert(rejected, "Invalid deferred prefix state was accepted");
+  }
+});
+test("reselected secondary variant flows through composition, retains restart geometry and removes it after completion", () => {
+  const source = { ...secondaryModel(), resourceFrameIds: [700, 12, 900] }, cache = new NativeFrameBoundsCache();
+  let state = frameSelectionState(700), slots = [secondaryScriptSlot({ referenceId: 12, words: [900], repeats: 2, flag: 1 })];
+  let selector = secondarySelector(1);
+  const actions = [{ id: 42, variants: [[12], [700, 900]] }];
+  const poses = [], events = [], hits = [];
+  for (let tick = 0; tick < 5; tick++) {
+    const step = stepNativeSecondaryFrames(state, slots, { actions, selector });
+    state = step.state;
+    slots = step.slots;
+    selector = step.selector ?? selector;
+    const selection = nativeFrameSelection(source, state), timeline = source.frames.map(() => []);
+    timeline[selection.primary] = selection.secondaryFrames;
+    const prepared = prepareBodyModel(source, { sizes: true, moves: true, secondaryFrames: timeline });
+    poses.push(prepared.rawFrames[0]);
+    events.push(step.events[0].kind);
+    hits.push(cache.query(state, () => nativeFrameBounds(prepared, 0).computed).cacheHit);
+  }
+  assert(events.join() === "frame,restarted,frame,frame,completed" && hits[1],
+    "Restart changed rendered state or emitted a frame too soon");
+  assert(JSON.stringify(poses[0]) === JSON.stringify(poses[1]) &&
+    JSON.stringify(poses[2]) === JSON.stringify(source.rawFrames[0]) &&
+    JSON.stringify(poses[3]) === JSON.stringify(source.rawFrames[2]) &&
+    JSON.stringify(poses[4]) === JSON.stringify(source.rawFrames[0]), "Reselected base/target IDs did not reach composition");
+});
+test("secondary frame stepping emits one token per slot and completes only on the next call", () => {
+  const input = frameSelectionState(100), slot = secondaryScriptSlot();
+  const first = stepNativeSecondaryFrames(input, [slot]);
+  const second = stepNativeSecondaryFrames(first.state, first.slots);
+  const third = stepNativeSecondaryFrames(second.state, second.slots);
+  const fourth = stepNativeSecondaryFrames(third.state, third.slots);
+  const pair = state => [0xb4, 0xc8].map(at => new DataView(state.buffer).getInt32(at, true));
+  assert(JSON.stringify([pair(first.state), pair(second.state), pair(third.state)]) === "[[100,200],[100,300],[-1,-1]]",
+    "Last frame was cleared immediately or reference drifted to the previous target");
+  assert(first.slots[0].cursor === 1 && second.slots[0].cursor === 2 && second.slots[0].repeats === 1 &&
+    third.slots[0].cursor === 2 && third.slots[0].repeats === 0 &&
+    third.slots[0].referenceId === -1 && third.slots[0].actionId === -1, "Cursor/repeat/completion fields differ");
+  assert(first.state[0xdc] === 255 && second.state[0xdc] === 255 && third.state[0xdc] === 0 &&
+    fourth.events[0].kind === "inactive" && fourth.slots[0].repeats === 0, "Completion did not clear flag or inactive slot kept decrementing");
+  assert(slot.cursor === 0 && new DataView(input.buffer).getInt32(0xc8, true) === -1, "Input snapshots were mutated");
+});
+test("secondary slots advance independently in slot order and copy flags even for inactive slots", () => {
+  const state = frameSelectionState(100, [[12, 13], [14, 15], [16, 17], [18, 19], [20, 21]]);
+  const result = stepNativeSecondaryFrames(state, [
+    secondaryScriptSlot({ words: [201] }),
+    secondaryScriptSlot({ referenceId: -2, flag: 7, words: [0x4000002f], repeats: 99 }),
+    secondaryScriptSlot({ words: [], flag: 9 }),
+    secondaryScriptSlot({ words: [500, 600], cursor: 1, flag: 0 }),
+    secondaryScriptSlot({ referenceId: -1, flag: 128 }),
+  ]);
+  assert(result.events.map(event => `${event.slot}:${event.kind}`).join() ===
+    "0:frame,1:inactive,2:completed,3:frame,4:inactive", "Slots were reordered or processed as one queue");
+  assert([0, 1, 2, 3, 4].map(i => result.state[0xdc + i]).join() === "255,7,0,0,128",
+    "Post-loop flag copy omitted inactive slots");
+  const view = new DataView(result.state.buffer);
+  assert(view.getInt32(0xc8 + 4, true) === 15 && view.getInt32(0xb4 + 4, true) === 14 &&
+    view.getInt32(0xc8 + 12, true) === 600 && result.slots[1].repeats === 99,
+    "Inactive pair was cleared or an active cursor was ignored");
+});
+test("secondary stepping writes only counted slot pairs and flag bytes and respects offset views", () => {
+  const storage = Uint8Array.from({ length: 0x144 }, (_, i) => i & 255), input = storage.subarray(8, 0x13c);
+  const before = new Uint8Array(input);
+  const result = stepNativeSecondaryFrames(input, [secondaryScriptSlot()]);
+  for (let i = 0; i < input.length; i++) {
+    assert(input[i] === before[i], "Input subview changed");
+    if (!(i >= 0xb4 && i < 0xb8) && !(i >= 0xc8 && i < 0xcc) && i !== 0xdc) {
+      assert(result.state[i] === before[i], `Uncounted state byte ${i} changed`);
+    }
+  }
+  assert(new DataView(result.state.buffer).getInt32(0xb4, true) === 100, "Subview offset was ignored");
+  const empty = stepNativeSecondaryFrames(input, []);
+  assert(empty.state !== input && empty.state.every((v, i) => v === input[i]) && empty.events.length === 0,
+    "Zero-slot loop changed state");
+});
+test("secondary end checks use cursor >= length and signed wrapping repeat subtraction", () => {
+  for (const [repeats, expected] of [[1, 0], [0, -1], [-1, -2], [-2147483647, -2147483648]]) {
+    const result = stepNativeSecondaryFrames(ballState(), [secondaryScriptSlot({ cursor: 0x7fffffff, repeats })]);
+    assert(result.events[0].kind === "completed" && result.slots[0].repeats === expected,
+      "End check required exact length or repeat arithmetic did not match signed subtraction");
+  }
+});
+test("secondary repeats require native reselection, including sentinel 999 and signed underflow", () => {
+  for (const [repeats, remaining] of [[2, 1], [999, 999], [1000, 999], [-0x80000000, 0x7fffffff]]) {
+    const state = frameSelectionState(100), slot = secondaryScriptSlot({ words: [], repeats });
+    const before = JSON.stringify([Array.from(state), slot]);
+    let message = "";
+    try { stepNativeSecondaryFrames(state, [slot]); } catch (error) { message = error.message; }
+    assert(message.includes("action reselection for action 42") && message.includes(`repeat count ${remaining}`),
+      "Repeat was rewound, treated as completion or lost native sentinel handling");
+    assert(JSON.stringify([Array.from(state), slot]) === before, "Restart rejection partially mutated input");
+  }
+});
+test("secondary prepared streams reject hidden commands and truncated random tokens atomically", () => {
+  for (const word of [0x40000000, 0x4000002f, 0x4000003e, 0x7fffffff]) {
+    const state = frameSelectionState(100), slots = [secondaryScriptSlot(), secondaryScriptSlot({ words: [200, word] })];
+    const before = JSON.stringify([Array.from(state), slots]);
+    let message = "";
+    try { stepNativeSecondaryFrames(state, slots); } catch (error) { message = error.message; }
+    const expected = word === 0x4000002f ? "requires two following literal signed bounds" : "unsupported control words";
+    assert(message.includes(expected) && JSON.stringify([Array.from(state), slots]) === before,
+      "Unreached control word was ignored or earlier slot writes leaked");
+  }
+});
+test("negative plain tokens are stored and then skipped by geometry selection, not treated as script completion", () => {
+  const source = { frames: [[]], resourceFrameIds: [100] };
+  const step = stepNativeSecondaryFrames(frameSelectionState(100), [secondaryScriptSlot({ words: [-12] })]);
+  assert(step.events[0].kind === "frame" && step.events[0].targetId === -12 &&
+    step.slots[0].referenceId === 100 && step.slots[0].cursor === 1 &&
+    nativeFrameSelection(source, step.state).secondaryFrames.length === 0,
+    "Signed plain token was misclassified as a command or end marker");
+});
+test("secondary slot and stream validation rejects sparse, oversized and invalid values", () => {
+  const invalidSlots = [null, new Array(1), Array(6).fill(secondaryScriptSlot())];
+  for (const patch of [{ words: new Array(2) }, { words: [NaN] }, { words: Array(4097).fill(1) },
+    { cursor: -1 }, { cursor: 1.5 }, { repeats: 0x80000000 }, { actionId: undefined },
+    { referenceId: "100" }, { flag: true }, { flag: 256 }]) invalidSlots.push([secondaryScriptSlot(patch)]);
+  for (const slots of invalidSlots) {
+    let rejected = false;
+    try { stepNativeSecondaryFrames(ballState(), slots); } catch { rejected = true; }
+    assert(rejected, "Invalid slot snapshot succeeded");
+  }
+  let rejected = false;
+  try { stepNativeSecondaryFrames(new Uint8Array(0xe4), []); } catch { rejected = true; }
+  assert(rejected, "Truncated state was accepted");
+  const original = secondaryScriptSlot(), output = stepNativeSecondaryFrames(ballState(), [original]);
+  output.slots[0].words[0] = 999;
+  output.slots[0].cursor = 999;
+  assert(original.words[0] === 200 && original.cursor === 0, "Returned script state aliases caller storage");
+});
+test("secondary script frame, exhaustion and inactive states feed composition and cache without guessed pairs", () => {
+  const source = { ...secondaryModel(), resourceFrameIds: [700, 12, 900] };
+  let state = frameSelectionState(700), slots = [secondaryScriptSlot({ referenceId: 12, words: [900], flag: 1 })];
+  const cache = new NativeFrameBoundsCache(), applied = [];
+  for (let tick = 0; tick < 3; tick++) {
+    const step = stepNativeSecondaryFrames(state, slots);
+    state = step.state;
+    slots = step.slots;
+    const selection = nativeFrameSelection(source, state);
+    const timeline = source.frames.map(() => []);
+    timeline[selection.primary] = selection.secondaryFrames;
+    const prepared = prepareBodyModel(source, { sizes: true, moves: true, secondaryFrames: timeline });
+    applied.push(prepared.secondaryFrameStats.applied);
+    const query = cache.query(state, () => nativeFrameBounds(prepared, selection.primary).computed);
+    assert(query.cacheHit === (tick === 2), "Completion and later inactive state produced incorrect cache reuse");
+    assert(prepared.rawFrames[0][0].join() === (tick === 0 ? "12,24,36" : "10,20,30"),
+      "Completed secondary script kept deforming the primary pose");
+  }
+  assert(applied.join() === "1,0,0", "Script output was not wired through selection and composition");
+});
+test("native frame selection resolves resource IDs rather than local indices and keeps slot order", () => {
+  const model = { frames: [[], [], []], resourceFrameIds: [700, 12, 900] };
+  const state = frameSelectionState(900, [[12, 900, 0], [-1, 9999, 0], [9999, 9999, 1], [700, 12, 255]]);
+  const before = Array.from(state), result = nativeFrameSelection(model, state);
+  assert(result.primary === 2 && result.primaryId === 900, "Primary resource ID was treated as a local index");
+  assert(JSON.stringify(result.secondaryFrames) ===
+    '[{"slot":0,"reference":1,"target":2,"unrotated":false},{"slot":3,"reference":0,"target":1,"unrotated":true}]',
+    "Active pairs were reordered or a nonzero flag was treated as false");
+  assert(JSON.stringify(result.skipped) ===
+    '[{"slot":1,"reason":"negative"},{"slot":2,"reason":"equal"},{"slot":4,"reason":"negative"}]',
+    "Skipped slot evidence was lost");
+  const storage = new Uint8Array(0x144), subview = storage.subarray(8, 0x13c);
+  subview.set(state);
+  assert(JSON.stringify(nativeFrameSelection(model, subview)) === JSON.stringify(result) &&
+    state.every((v, i) => v === before[i]), "Selection ignored byte offsets or mutated input");
+});
+test("native negative and equal secondary IDs skip before imported-resource lookup", () => {
+  const model = { frames: [[]], resourceFrameIds: [100] };
+  const result = nativeFrameSelection(model, frameSelectionState(100,
+    [[-1, 9999], [9999, -2], [9999, 9999], [-0x80000000, -0x80000000], [100, 100]]));
+  assert(result.secondaryFrames.length === 0 &&
+    result.skipped.map(row => row.reason).join() === "negative,negative,equal,negative,equal",
+    "Inactive slots attempted resolution or used the wrong skip precedence");
+});
+test("missing imports are explicit unknown availability errors, never native missing-resource skips", () => {
+  const model = { frames: [[], []], resourceFrameIds: [100, 200] };
+  for (const [primary, slots, missing] of [[0, [], 0], [-1, [], -1], [999, [], 999],
+    [100, [[999, 200]], 999], [100, [[200, 999]], 999]]) {
+    let message = "";
+    try { nativeFrameSelection(model, frameSelectionState(primary, slots)); } catch (error) { message = error.message; }
+    assert(message.includes(`Native frame ${missing}`) && message.includes("availability is unknown"),
+      "Unimported frame was guessed, silently skipped or substituted by index");
+  }
+});
+test("native frame selection rejects ambiguous or incomplete resource inventories", () => {
+  for (const ids of [undefined, [], [100], [100, 100], [100, -1], [100, 0x80000000], [100, 1.5], new Array(2)]) {
+    let rejected = false;
+    try { nativeFrameSelection({ frames: [[], []], resourceFrameIds: ids, frameIds: [100, 200] }, frameSelectionState(100)); }
+    catch { rejected = true; }
+    assert(rejected, "Invalid inventory was accepted or legacy labels supplied a guessed fallback");
+  }
+  let rejected = false;
+  try { nativeFrameSelection({ frames: [[]], resourceFrameIds: [100] }, new Uint8Array(0xe4)); } catch { rejected = true; }
+  assert(rejected, "Truncated BallState was accepted");
+});
+test("state-selected resource pairs feed native composition and size records without source mutation", () => {
+  const source = { ...secondaryModel(), resourceFrameIds: [700, 12, 900] }, before = JSON.stringify(source);
+  const selected = nativeFrameSelection(source, frameSelectionState(700, [[12, 900, 9]]));
+  const timeline = source.frames.map(() => []);
+  timeline[selected.primary] = selected.secondaryFrames;
+  const result = prepareBodyModel(source, { sizes: true, moves: true, secondaryFrames: timeline });
+  assert(JSON.stringify(result.rawFrames[0]) === "[[12,24,36],[24,20,30],[38,20,30]]" &&
+    result.frameRadii[0].join() === "8,7,6" && result.secondaryFrameStats.applied === 1,
+    "Resolved native IDs did not reach raw composition and native radii");
+  assert(JSON.stringify(source) === before, "Selection/composition mutated the imported inventory");
+});
+test("composition uses imported resource identity while retaining legacy explicit-pair behavior", () => {
+  const source = { ...secondaryModel(), resourceFrameIds: [700, 12, 12] };
+  const skipped = prepareBodyModel(source, secondaryOptions);
+  assert(skipped.secondaryFrameStats.applied === 0 &&
+    JSON.stringify(skipped.rawFrames) === JSON.stringify(source.rawFrames), "Same resource was composed as distinct frame indices");
+  source.resourceFrameIds = [700, 12, 900];
+  source.frameIds = [0, 1, 1];
+  assert(prepareBodyModel(source, secondaryOptions).secondaryFrameStats.applied === 1,
+    "Legacy trace labels overrode explicit imported resource identity");
+  const malformed = { ...source, resourceFrameIds: [700] };
+  let rejected = false;
+  try { prepareBodyModel(malformed, secondaryOptions); } catch { rejected = true; }
+  assert(rejected, "Composition accepted incomplete resource identities");
+});
+const nativeLookOutput = { headRotation: [-128, 64, 128],
+  eyelids: { leftClosure: 123, rightClosure: -17, leftSlant: 11, rightSlant: -22 },
+  gaze: { mode: 1, x: -32767, y: 32767 } };
+test("look outputs use exact native head, asymmetric eye and iris field offsets", () => {
+  const state = Uint8Array.from({ length: 0x134 }, (_, i) => i & 255);
+  const before = new Uint8Array(state), patched = withNativeLookState(state, nativeLookOutput);
+  const fields = [[0x54, -128], [0x58, 64], [0x5c, 128], [0x60, 11], [0x64, -22],
+    [0x70, -17], [0x74, 123], [0x80, -32767], [0x84, 32767], [0x88, 1]];
+  const view = new DataView(patched.buffer), touched = new Set();
+  for (const [offset, expected] of fields) {
+    assert(view.getInt32(offset, true) === expected, `Incorrect look output at ${offset}`);
+    for (let byte = offset; byte < offset + 4; byte++) touched.add(byte);
+  }
+  for (let byte = 0; byte < state.length; byte++) {
+    assert(state[byte] === before[byte], "Look patch mutated the input snapshot");
+    if (!touched.has(byte)) assert(patched[byte] === before[byte], `Unrelated byte ${byte} changed`);
+  }
+  const look = readNativeLookState(patched);
+  assert(look.headRotation.join() === "-128,64,128" &&
+    Object.keys(nativeLookOutput.eyelids).every(key => look.eyelids[key] === nativeLookOutput.eyelids[key]) &&
+    Object.keys(nativeLookOutput.gaze).every(key => look.gaze[key] === nativeLookOutput.gaze[key]), "Decoded field roles differ");
+});
+test("look snapshot reads respect byte offsets and expose no mutable aliases", () => {
+  const storage = new Uint8Array(0x144).fill(0xaa), subview = storage.subarray(8, 0x13c);
+  subview.set(withNativeLookState(ballState(), nativeLookOutput));
+  const decoded = readNativeLookState(subview), output = withNativeLookState(subview, decoded);
+  decoded.headRotation[0] = 0;
+  decoded.eyelids.leftClosure = 0;
+  decoded.gaze.x = 0;
+  assert(readNativeLookState(output).headRotation[0] === -128 &&
+    readNativeLookState(subview).eyelids.leftClosure === 123 && storage[7] === 0xaa &&
+    storage[0x13c] === 0xaa, "Snapshot or decoded output retained mutable storage");
+});
+test("look field serialization is lossless signed32 storage rather than renderer clamping", () => {
+  for (const value of [-0x80000000, 0x7fffffff]) {
+    const look = { headRotation: [value, value, value],
+      eyelids: { leftClosure: value, rightClosure: value, leftSlant: value, rightSlant: value },
+      gaze: { mode: value, x: value, y: value } };
+    const encoded = withNativeLookState(ballState(), look), decoded = readNativeLookState(encoded);
+    assert(decoded.headRotation.every(v => v === value) && Object.values(decoded.eyelids).every(v => v === value) &&
+      Object.values(decoded.gaze).every(v => v === value), "Native outputs were normalized or clamped");
+    assert(withNativeLookState(encoded, decoded).every((v, i) => v === encoded[i]), "Signed storage did not round trip");
+    let rejected = false;
+    try { irisGazeOffset([0, 0], decoded.gaze); } catch { rejected = true; }
+    assert(rejected, "Lossless decoding bypassed the renderer's narrower gaze domain");
+  }
+});
+test("look fields require complete dense outputs, including inactive iris offsets", () => {
+  const invalid = [null, {}, { ...nativeLookOutput, headRotation: new Array(3) },
+    { ...nativeLookOutput, headRotation: [0, 0] },
+    { ...nativeLookOutput, gaze: { mode: 2, x: 0 } },
+    { ...nativeLookOutput, eyelids: { ...nativeLookOutput.eyelids, rightSlant: undefined } }];
+  for (const value of [0x80000000, -0x80000001, 1.5, NaN, Infinity, "1"]) {
+    invalid.push({ ...nativeLookOutput, gaze: { ...nativeLookOutput.gaze, x: value } });
+  }
+  for (const look of invalid) {
+    let rejected = false;
+    try { withNativeLookState(ballState(), look); } catch { rejected = true; }
+    assert(rejected, "Partial or noninteger look output was accepted");
+  }
+  for (const state of [null, [], new Uint8Array(0xe4), new Uint8Array(0x135)]) {
+    for (const operation of [() => readNativeLookState(state), () => withNativeLookState(state, nativeLookOutput)]) {
+      let rejected = false;
+      try { operation(); } catch { rejected = true; }
+      assert(rejected, "Invalid state packet was accepted by the look bridge");
+    }
+  }
+});
+test("eyelid-only output changes drive cache misses and rectangle resizing without cache invalidation", () => {
+  const cache = new NativeFrameBoundsCache();
+  const previous = withNativeLookState(ballState(), nativeLookOutput);
+  cache.query(previous, () => cacheBounds);
+  const current = withNativeLookState(previous, { ...nativeLookOutput,
+    eyelids: { ...nativeLookOutput.eyelids, leftClosure: 99 } });
+  const result = moveNativeDrawRectFromStates(lookDrawRect, { currentState: current, previousState: previous, cache,
+    computeBounds: () => cacheBounds });
+  assert(result.changed && !result.currentQuery.cacheHit &&
+    JSON.stringify(result.drawRect) === '{"left":100,"top":100,"right":164,"bottom":124}',
+    "Equal Cartesian geometry bypassed changed eye state or retained stale extents");
+  assert(cache.query(previous).cacheHit, "Look update cleared still-valid old cache entries");
+});
+test("inactive gaze offsets still participate in the native state cache key", () => {
+  const a = withNativeLookState(ballState(), { ...nativeLookOutput, gaze: { mode: 2, x: 0, y: 0 } });
+  const b = withNativeLookState(a, { ...readNativeLookState(a), gaze: { mode: 2, x: 9, y: -4 } });
+  assert(irisGazeOffset([7, 8], readNativeLookState(a).gaze).join() === "0,0" &&
+    irisGazeOffset([7, 8], readNativeLookState(b).gaze).join() === "0,0" &&
+    !nativeBallStatesEqual(a, b), "Rendered gaze equivalence was substituted for key equality");
+  const cache = new NativeFrameBoundsCache();
+  cache.query(a, () => cacheBounds);
+  assert(!cache.query(b, () => cacheBounds).cacheHit && cache.query(a).cacheHit, "Inactive output bytes were dropped from lookup");
+});
+test("normal-update eyelid outputs bridge into state keys without applying targets on skipped calls", () => {
+  const trace = petEyelidUpdateTrace(neutralEyes, { ...neutralEyes, leftClosure: 100, rightClosure: 100 },
+    [{ shellFrame: 7, scriptResults: [0] }, { shellFrame: 7, scriptResults: [0] }, { shellFrame: 8, scriptResults: [0] }],
+    { ...petEyeOptions, initialCountdown: 20 });
+  const packets = trace.map(update => withNativeLookState(ballState(), { ...nativeLookOutput, eyelids: update.eyes }));
+  assert(trace[1].scriptCalls[0].skipped && nativeBallStatesEqual(packets[0], packets[1]) &&
+    !nativeBallStatesEqual(packets[1], packets[2]), "Skipped script call advanced stored eye outputs");
+  for (let index = 0; index < trace.length; index++) {
+    const decoded = readNativeLookState(packets[index]);
+    assert(Object.keys(neutralEyes).every(key => decoded.eyelids[key] === trace[index].eyes[key]),
+      "Target values replaced the actual post-update eye outputs");
+  }
+});
+test("native state equality compares every key byte and ignores the entire trailing record", () => {
+  const state = ballState();
+  for (let byte = 0; byte < 0x134; byte++) {
+    const other = new Uint8Array(state);
+    other[byte] ^= 1;
+    assert(nativeBallStatesEqual(state, other) === (byte >= 0xe4), `Incorrect comparison boundary at ${byte}`);
+  }
+  const storage = new Uint8Array(0x144), subview = storage.subarray(8, 0x13c);
+  subview.set(state);
+  assert(nativeBallStatesEqual(state, subview), "Byte offset was ignored");
+});
+test("native bounds cache fills slots 1,2,3,0 and hits do not promote replacement order", () => {
+  const cache = new NativeFrameBoundsCache(), states = [0, 1, 2, 3, 4].map(ballState);
+  const misses = states.slice(0, 4).map(state => cache.query(state, () => cacheBounds));
+  assert(misses.map(result => result.slot).join() === "1,2,3,0" && misses.every(result => !result.cacheHit),
+    "Cache did not start empty at native cursor zero");
+  for (const [frame, slot] of [[0, 1], [1, 2]]) {
+    const hit = cache.query(states[frame]);
+    assert(hit.cacheHit && hit.slot === slot, "Resident state missed or moved");
+  }
+  assert(cache.query(states[4], () => cacheBounds).slot === 1, "Hit advanced the miss cursor");
+  assert(cache.query(states[2]).cacheHit, "Unrelated resident was evicted");
+  const evicted = cache.query(states[0], () => cacheBounds);
+  assert(!evicted.cacheHit && evicted.slot === 2, "Recently hit slot was protected as if this were LRU");
+});
+test("cache hits restore signed-short bounds into the caller's offset byte view", () => {
+  const storage = new Uint8Array(0x144).fill(0xaa), state = storage.subarray(8, 0x13c);
+  state.set(ballState());
+  const cache = new NativeFrameBoundsCache();
+  const wide = { left: 9994, top: -32837, right: 32836, bottom: -9994 };
+  const fresh = cache.query(state, () => wide);
+  const view = new DataView(state.buffer, state.byteOffset, state.byteLength);
+  assert(!fresh.cacheHit && view.getInt32(0x108, true) === -32837, "Miss narrowed the fresh field");
+  state[0xe4] = 99;
+  state[0x120] = 0;
+  const hit = cache.query(state);
+  assert(hit.cacheHit && JSON.stringify(hit.bounds) === '{"left":9994,"top":32699,"right":-32700,"bottom":-9994}',
+    "Tail bytes affected lookup or cached shorts were not sign-extended");
+  for (const [index, field] of ["left", "top", "right", "bottom"].entries()) {
+    assert(view.getInt32(0x104 + 4 * index, true) === hit.bounds[field], "Bound field offset/endian differs");
+  }
+  assert(storage[7] === 0xaa && storage[0x13c] === 0xaa && state[0x103] === 0 &&
+    state[0x114] === 0 && state[0xe4] === 99, "Query changed unrelated bytes");
+});
+test("cache captures the pre-generation key rather than rewritten transform fields", () => {
+  const cache = new NativeFrameBoundsCache(), state = ballState(), original = new Uint8Array(state);
+  const compute = working => {
+    new DataView(working.buffer, working.byteOffset).setInt32(0x4c, 123, true);
+    return cacheBounds;
+  };
+  assert(cache.query(state, compute).slot === 1, "First miss slot differs");
+  const second = cache.query(state, compute);
+  assert(!second.cacheHit && second.slot === 2, "Mutated state matched a post-generation key");
+  assert(cache.query(state).cacheHit && cache.query(original).slot === 1, "Original or rewritten key was lost");
+});
+test("cache key and rectangle storage do not alias callers or returned samples", () => {
+  const cache = new NativeFrameBoundsCache(), state = ballState(), bounds = { ...cacheBounds };
+  const fresh = cache.query(state, () => bounds);
+  bounds.left = 1000;
+  fresh.bounds.top = 1000;
+  state[0] = 99;
+  const hit = cache.query(ballState());
+  assert(hit.cacheHit && JSON.stringify(hit.bounds) === JSON.stringify(cacheBounds), "Cache retained mutable input");
+  hit.bounds.right = 999;
+  assert(cache.query(ballState()).bounds.right === 16, "Hit exposed cache storage");
+});
+test("explicit cache invalidation clears all residents without resetting the replacement cursor", () => {
+  const cache = new NativeFrameBoundsCache();
+  for (const frame of [0, 1, 2]) cache.query(ballState(frame), () => cacheBounds);
+  cache.invalidate();
+  for (const [frame, slot] of [[0, 0], [1, 1], [2, 2]]) {
+    const result = cache.query(ballState(frame), () => cacheBounds);
+    assert(!result.cacheHit && result.slot === slot, "Invalidation retained a key or reset the cursor");
+  }
+});
+test("invalid snapshots and failed computations do not create cache entries or consume slots", () => {
+  const cache = new NativeFrameBoundsCache();
+  for (const state of [null, [], new Uint8Array(0xe4), new Uint8Array(0x135), new Int8Array(0x134)]) {
+    let rejected = false;
+    try { cache.query(state, () => cacheBounds); } catch { rejected = true; }
+    assert(rejected, "Invalid snapshot accepted");
+  }
+  const failure = Error("Geometry failed");
+  const computes = [undefined, () => null, () => ({ ...cacheBounds, right: 0x80000000 }),
+    () => Promise.resolve(cacheBounds), () => cache.query(ballState(), () => cacheBounds),
+    () => cache.invalidate(), () => { throw failure; }];
+  for (const compute of computes) {
+    let error;
+    try { cache.query(ballState(), compute); } catch (caught) { error = caught; }
+    assert(error instanceof Error, "Failed computation silently succeeded");
+    if (compute === computes.at(-1)) assert(error === failure, "Computation error was swallowed or replaced");
+  }
+  const result = cache.query(ballState(), () => cacheBounds);
+  assert(!result.cacheHit && result.slot === 1, "Failed computation partially committed the cache");
+});
+test("state-driven rectangle equality skips glue, cache and transforms even when tail fields differ", () => {
+  const current = ballState(), previous = new Uint8Array(current);
+  new DataView(current.buffer).setInt32(0xa0, 0, true);
+  new DataView(previous.buffer).setInt32(0xa0, 0, true);
+  previous[0x104] = 99;
+  current[0x50] = previous[0x50] = 7;
+  const result = moveNativeDrawRectFromStates(lookDrawRect, { currentState: current, previousState: previous,
+    get cache() { throw Error("Skipped cache read"); } });
+  assert(!result.changed && result.currentQuery === null && result.previousQuery === null &&
+    JSON.stringify(result.drawRect) === JSON.stringify(lookDrawRect), "Equal key performed rectangle work");
+  assert(result.currentState !== current && result.previousState !== previous &&
+    result.previousState[0x50] === 7 && result.previousState[0x104] === 99, "Equality gate changed state");
+});
+test("state-driven rectangle queries current then rebased previous and restores transform fields", () => {
+  const current = ballState(1), previous = ballState(0), calls = [];
+  for (const [state, fields] of [[current, [10, 20, 30, 40]], [previous, [1, 2, 3, 4]]]) {
+    const view = new DataView(state.buffer);
+    fields.forEach((value, index) => view.setInt32(0x40 + 4 * index, value, true));
+  }
+  previous[0x50] = 7;
+  const before = JSON.stringify([Array.from(current), Array.from(previous)]);
+  const result = moveNativeDrawRectFromStates({ left: 100, top: 200, right: 999, bottom: 999 }, {
+    currentState: current, previousState: previous, cache: new NativeFrameBoundsCache(),
+    computeBounds: state => {
+      const view = new DataView(state.buffer);
+      calls.push([view.getInt32(0, true), ...[0x40, 0x44, 0x48, 0x4c].map(at => view.getInt32(at, true)), state[0x50]]);
+      if (!state[0x50]) view.setInt32(0x4c, 99, true);
+      return view.getInt32(0, true) === 1 ? { left: -20, top: 5, right: 70, bottom: 60 } :
+        { left: -10, top: -20, right: 50, bottom: 40 };
+    },
+  });
+  assert(JSON.stringify(calls) === "[[1,10,20,30,40,0],[0,10,20,30,99,1]]", "Query order or current transform rebasing differs");
+  assert(JSON.stringify(result.drawRect) === '{"left":90,"top":225,"right":180,"bottom":280}', "Cached query bounds were not applied");
+  const restored = new DataView(result.previousState.buffer);
+  assert([0x40, 0x44, 0x48, 0x4c].map(at => restored.getInt32(at, true)).join() === "1,2,3,4" &&
+    result.previousState[0x50] === 0 && restored.getInt32(0x108, true) === -20, "Restoration lost fields or bound side effects");
+  assert(new DataView(result.currentState.buffer).getInt32(0x4c, true) === 99 &&
+    JSON.stringify([Array.from(current), Array.from(previous)]) === before, "Output mutation leaked into input snapshots");
+});
+test("state-driven rectangle uses a real miss followed by a prewarmed rebased cache hit", () => {
+  const cache = new NativeFrameBoundsCache(), previous = ballState(), current = ballState(1);
+  const rebased = new Uint8Array(previous);
+  rebased[0x50] = 1;
+  cache.query(rebased, () => ({ left: 9994, top: -32837, right: 32836, bottom: -9994 }));
+  let calls = 0;
+  const result = moveNativeDrawRectFromStates(lookDrawRect, { currentState: current, previousState: previous, cache,
+    computeBounds: () => { calls++; return cacheBounds; } });
+  assert(calls === 1 && !result.currentQuery.cacheHit && result.previousQuery.cacheHit, "Rebased query missed its resident state");
+  assert(JSON.stringify(result.drawRect) === '{"left":-9942,"top":-32607,"right":-9878,"bottom":-32583}',
+    "Movement used fresh rather than cache-restored previous minima");
+});
+test("state-driven head feedback keeps neck gaze stable through a cache-backed round trip", () => {
+  const source = lookGeometryModel(), turned = prepareBodyModel(source, { headRotations: [[64, 0, 0]] });
+  const models = [source, turned], cache = new NativeFrameBoundsCache();
+  const computeBounds = state => nativeFrameBounds(models[new DataView(state.buffer).getInt32(0, true)], 0).computed;
+  let previous = ballState(), rect = { left: 100, top: 100, right: 164, bottom: 124 };
+  cache.query(previous, computeBounds);
+  for (const frame of [1, 0]) {
+    const result = moveNativeDrawRectFromStates(rect, { currentState: ballState(frame), previousState: previous, cache, computeBounds });
+    rect = result.drawRect;
+    previous = result.currentState;
+    assert(cache.query(previous).cacheHit, "Post-movement look query lost the current cache entry");
+    const look = refreshTrackedLookTargets(previousLook, { eyesOnly: true,
+      geometry: nativeLookGeometry(models[frame], 0, rect), context: { reverse: false },
+      tracked: { holdPoint: { x: 500, y: 100 } } });
+    assert(look.neck.x === 148 && look.targets.iris.x === 35, "Cached state movement introduced head-bound drift");
+  }
+  assert(JSON.stringify(rect) === '{"left":100,"top":100,"right":164,"bottom":124}', "Round trip accumulated drift");
+});
+test("state-driven movement rejects glue and malformed active inputs before computing geometry", () => {
+  for (const glue of [0, 1, 0x7fffffff]) {
+    const state = ballState(1);
+    new DataView(state.buffer).setInt32(0xa0, glue, true);
+    let rejected = false;
+    try {
+      moveNativeDrawRectFromStates(lookDrawRect, { currentState: state, previousState: ballState(),
+        get cache() { throw Error("Glue read the cache"); } });
+    } catch (error) { rejected = error.message.includes("Glued native"); }
+    assert(rejected, "Glue dispatch was guessed or evaluated too late");
+  }
+  for (const input of [null, {}, { currentState: ballState(1), previousState: ballState(), cache: {} }]) {
+    let rejected = false;
+    try { moveNativeDrawRectFromStates(lookDrawRect, input); } catch { rejected = true; }
+    assert(rejected, "Missing active state/cache input succeeded");
+  }
+});
+test("native frame bounds include padded maxima and keep computed/cache snapshots independent", () => {
+  const source = lookGeometryModel(), before = JSON.stringify(source);
+  const bounds = nativeFrameBounds(source, 0);
+  assert(JSON.stringify(bounds.computed) === '{"left":-48,"top":-8,"right":16,"bottom":16}' &&
+    JSON.stringify(bounds.cached) === JSON.stringify(bounds.computed), "Native padded bounds differ");
+  bounds.computed.left = 99;
+  assert(bounds.cached.left === -48 && JSON.stringify(source) === before, "Bounds share input or cache storage");
+  source.balls[2].visible = false;
+  assert(nativeFrameBounds(source, 0).computed.right === 7, "Omitted ball enlarged the maximum");
+  source.frameRadii[0][2] = 0;
+  source.balls[2].visible = true;
+  assert(nativeFrameBounds(source, 0).computed.right === 15, "Visible zero-radius ball was skipped by maxima");
+});
+test("native bounds distinguish fresh 32-bit fields from signed-short cache restoration", () => {
+  const source = lookGeometryModel();
+  source.frames[0] = Array.from({ length: 3 }, () => [32767, -32768, 0]);
+  source.frameRadii[0] = [64, 64, 64];
+  const bounds = nativeFrameBounds(source, 0);
+  assert(JSON.stringify(bounds.computed) === '{"left":9994,"top":-32837,"right":32836,"bottom":-9994}',
+    "Native extrema seeds or full-width field storage differ");
+  assert(JSON.stringify(bounds.cached) === '{"left":9994,"top":32699,"right":-32700,"bottom":-9994}',
+    "Cached bounds did not sign-extend all four header shorts");
+  const zero = { left: 0, top: 0, right: 0, bottom: 0 };
+  for (const currentBounds of [bounds.computed, bounds.cached]) {
+    const result = moveNativeDrawRect(zero, { changed: true, glueBall: -1,
+      currentBounds, previousBoundsAtCurrentTransform: zero });
+    assert(JSON.stringify(result) === JSON.stringify(currentBounds), "Movement silently chose a different cache representation");
+  }
+  const geometry = nativeLookGeometry(source, 0, zero);
+  assert(geometry.frameOrigin.x === bounds.cached.left && geometry.frameOrigin.y === bounds.cached.top,
+    "Look geometry used the wider BallState fields instead of header shorts");
+});
+test("native rectangle movement uses rebased minima then replaces the width and height", () => {
+  const rect = Object.freeze({ left: 100, top: 200, right: 999, bottom: 999 });
+  const previous = Object.freeze({ left: -10, top: -20, right: 50, bottom: 40 });
+  const current = Object.freeze({ left: -20, top: 5, right: 70, bottom: 60 });
+  const result = moveNativeDrawRect(rect, { changed: true, glueBall: -1,
+    currentBounds: current, previousBoundsAtCurrentTransform: previous,
+    previousBounds: { left: -100, top: -100, right: 1, bottom: 1 } });
+  assert(JSON.stringify(result) === '{"left":90,"top":225,"right":180,"bottom":280}',
+    "Used stale prior bounds, reversed origin delta, or retained the old rectangle size");
+  assert(rect.right === 999 && previous.left === -10 && current.left === -20, "Movement mutated its snapshots");
+});
+test("unchanged native state skips glue and geometry while equal bounds alone do not skip resizing", () => {
+  const input = { changed: false,
+    get glueBall() { throw Error("Skipped glue was read"); },
+    get currentBounds() { throw Error("Skipped geometry was read"); } };
+  const retained = moveNativeDrawRect(lookDrawRect, input);
+  assert(retained !== lookDrawRect && JSON.stringify(retained) === JSON.stringify(lookDrawRect), "No-op did not return an independent rectangle");
+  assert(moveNativeDrawRect(lookDrawRect, { changed: false, glueBall: 0 }).right === 165, "Glue gate ran before equality gate");
+  const bounds = nativeFrameBounds(lookGeometryModel(), 0).computed;
+  const resized = moveNativeDrawRect(lookDrawRect, { changed: true, glueBall: -1,
+    currentBounds: bounds, previousBoundsAtCurrentTransform: bounds });
+  assert(resized.left === 100 && resized.top === 100 && resized.right === 164 && resized.bottom === 124,
+    "Geometry equality was substituted for native BallState equality");
+});
+test("native draw-rectangle feedback cancels head-bound drift in the next neck/iris lookup", () => {
+  const source = lookGeometryModel(), turned = prepareBodyModel(source, { headRotations: [[64, 0, 0]] });
+  const firstBounds = nativeFrameBounds(source, 0).computed, nextBounds = nativeFrameBounds(turned, 0).computed;
+  const firstRect = { left: 100, top: 100, right: 164, bottom: 124 };
+  const nextRect = moveNativeDrawRect(firstRect, { changed: true, glueBall: -1,
+    currentBounds: nextBounds, previousBoundsAtCurrentTransform: firstBounds });
+  assert(JSON.stringify(nextRect) === '{"left":140,"top":100,"right":164,"bottom":124}', "Head bounds did not move/resize the rectangle");
+  const snapshots = [[source, firstRect], [turned, firstRect], [turned, nextRect]];
+  const looks = snapshots.map(([model, rect]) => refreshTrackedLookTargets(previousLook, {
+    tracked: { holdPoint: { x: 500, y: 100 } }, eyesOnly: true,
+    geometry: nativeLookGeometry(model, 0, rect), context: { reverse: false },
+  }));
+  assert(looks.map(look => look.targets.iris.x).join() === "35,39,35" &&
+    looks.map(look => look.neck.x).join() === "148,108,148", "Next look used a stale draw origin");
+  const returned = moveNativeDrawRect(nextRect, { changed: true, glueBall: -1,
+    currentBounds: firstBounds, previousBoundsAtCurrentTransform: nextBounds });
+  assert(JSON.stringify(returned) === JSON.stringify(firstRect), "Head-only round trip accumulated origin drift");
+});
+test("native rectangle size feedback can change facing while preserving the neck screen point", () => {
+  const source = lookGeometryModel(), enlarged = { ...source, frameRadii: [[20, 3, 1]] };
+  const rect = { left: 100, top: 100, right: 164, bottom: 124 };
+  const updated = moveNativeDrawRect(rect, { changed: true, glueBall: -1,
+    currentBounds: nativeFrameBounds(enlarged, 0).computed,
+    previousBoundsAtCurrentTransform: nativeFrameBounds(source, 0).computed });
+  const samples = [[source, rect], [enlarged, updated]].map(([model, drawRect]) =>
+    refreshTrackedLookTargets(previousLook, { eyesOnly: false,
+      tracked: { holdPoint: { x: 76, y: 100 }, drawBottom: 130 },
+      geometry: nativeLookGeometry(model, 0, drawRect), context: trackedLookInput.context }));
+  assert(updated.bottom === 133 && samples[0].facing === 1 && samples[1].facing === -1,
+    "Updated draw bottom did not feed the next strict depth comparison");
+  assert(JSON.stringify(samples[0].neck) === JSON.stringify(samples[1].neck) &&
+    samples[0].targets.head.yaw === -83 && samples[1].targets.head.yaw === 11, "Facing feedback used a shifted neck");
+});
+test("native rectangle differences, translation and extents wrap as signed 32-bit arithmetic", () => {
+  const current = { left: -0x80000000, top: 0x7fffffff, right: -2147483640, bottom: -2147483640 };
+  const previous = { left: 0x7fffffff, top: -0x80000000, right: 0, bottom: 0 };
+  const rect = { left: 0x7fffffff, top: -0x80000000, right: 0, bottom: 0 };
+  const moved = moveNativeDrawRect(rect, { changed: true, glueBall: -2,
+    currentBounds: current, previousBoundsAtCurrentTransform: previous });
+  assert(JSON.stringify(moved) === JSON.stringify(current), "Native integer wrap was replaced with unbounded or normalized rectangles");
+});
+test("native rectangle movement rejects unsupported glue and missing rebased/cache samples", () => {
+  const bounds = nativeFrameBounds(lookGeometryModel(), 0).computed;
+  const input = { changed: true, glueBall: -1, currentBounds: bounds, previousBoundsAtCurrentTransform: bounds };
+  const calls = [
+    ...[null, {}, { ...lookDrawRect, right: 0x80000000 }].map(rect => () => moveNativeDrawRect(rect, input)),
+    ...[null, {}, { ...input, changed: 1 }, { ...input, glueBall: null }, { ...input, glueBall: 0 },
+      { ...input, glueBall: 67 }, { ...input, glueBall: -0x80000001 }, { ...input, currentBounds: null },
+      { ...input, currentBounds: nativeFrameBounds(lookGeometryModel(), 0) },
+      { ...input, previousBoundsAtCurrentTransform: undefined, previousBounds: bounds },
+      { ...input, previousBoundsAtCurrentTransform: { ...bounds, left: NaN } }]
+      .map(sample => () => moveNativeDrawRect(lookDrawRect, sample)),
+  ];
+  for (const call of calls) {
+    let rejected = false;
+    try { call(); } catch { rejected = true; }
+    assert(rejected, "Unsupported native movement returned guessed geometry");
+  }
+});
+test("prepared look geometry derives padded native frame origin before screen translation", () => {
+  const source = lookGeometryModel(), before = JSON.stringify(source);
+  const geometry = nativeLookGeometry(source, 0, lookDrawRect);
+  assert(JSON.stringify(geometry) === '{"neckBall":{"x":0,"y":0},"frameOrigin":{"x":-48,"y":-8},' +
+    '"drawOrigin":{"x":100,"y":100},"drawBottom":120}', "Native minimum/radius/margin or draw snapshot differs");
+  const result = refreshTrackedLookTargets(previousLook, { tracked: { holdPoint: { x: 500, y: 100 } },
+    eyesOnly: true, geometry, context: { reverse: false } });
+  assert(result.neck.x === 148 && result.neck.y === 108 && result.targets.iris.x === 35,
+    "Prepared geometry did not reach the tracked target converter");
+  geometry.neckBall.x = 99; geometry.frameOrigin.x = 99; geometry.drawOrigin.x = 99;
+  assert(JSON.stringify(source) === before && lookDrawRect.left === 100, "Geometry snapshot aliases its inputs");
+});
+test("pre-easing look geometry cannot be replaced by the final head pose with the same draw rectangle", () => {
+  const source = lookGeometryModel();
+  const turned = prepareBodyModel(source, { headRotations: [[64, 0, 0]] });
+  assert(turned.frames[0][0].join() === source.frames[0][0].join(), "Neck pivot moved during head rotation");
+  const before = nativeLookGeometry(source, 0, lookDrawRect), after = nativeLookGeometry(turned, 0, lookDrawRect);
+  assert(before.frameOrigin.x === -48 && after.frameOrigin.x === -8, "Head turn did not change the whole-frame origin");
+  const xs = [before, after].map(geometry => refreshTrackedLookTargets(previousLook, {
+    tracked: { holdPoint: { x: 500, y: 100 } }, eyesOnly: true, geometry, context: { reverse: false },
+  }).targets.iris.x);
+  assert(xs.join() === "35,39", "Final-pose substitution did not expose the changed look target");
+});
+test("native look bounds include visible zero-radius balls but exclude omissions", () => {
+  const source = lookGeometryModel();
+  source.frameRadii[0][1] = 0;
+  assert(nativeLookGeometry(source, 0, lookDrawRect).frameOrigin.x === -45, "Zero radius was treated as an omission");
+  source.balls[1].visible = false;
+  assert(nativeLookGeometry(source, 0, lookDrawRect).frameOrigin.x === -7, "Omitted ball enlarged native bounds");
+  source.balls[0].visible = false;
+  assert(nativeLookGeometry(source, 0, lookDrawRect).neckBall.x === 0, "Hidden neck lost its coordinate");
+});
+test("native look bounds retain whisker tips and active added balls, not inactive sentinel geometry", () => {
+  const source = lookGeometryModel();
+  source.attachments.balls = [
+    { ...attachmentBall, offset: [-80, 0, 0], whiskerTip: true },
+    { ...attachmentBall, visible: false, addGroup: 1 },
+  ];
+  source.attachments.whiskers = [{ start: 0, end: 3 }];
+  delete source.frameRadii;
+  const prepared = prepareBodyModel(source, { attachments: true });
+  prepared.frameRadii = [[2, 3, 1, 0, 64]];
+  assert(nativeLookGeometry(prepared, 0, lookDrawRect).frameOrigin.x === -85, "Added whisker tip was excluded from bounds");
+  prepared.frames[0][4] = [-32768, -32768, 0];
+  assert(nativeLookGeometry(prepared, 0, lookDrawRect).frameOrigin.x === -85, "Inactive group leaked into frame origin");
+  prepared.balls[4].visible = true;
+  let rejected = false;
+  try { nativeLookGeometry(prepared, 0, lookDrawRect); } catch { rejected = true; }
+  assert(rejected, "Unreconstructed active nonzero group was silently omitted");
+});
+test("native look origin retains the 9999 seed and signed-short header wrap", () => {
+  const source = lookGeometryModel();
+  source.frames[0] = [[30000, -32768, 0], [30000, -32768, 0], [30000, -32768, 0]];
+  source.frameRadii[0] = [64, 64, 64];
+  const geometry = nativeLookGeometry(source, 0, lookDrawRect);
+  assert(geometry.frameOrigin.x === 9994 && geometry.frameOrigin.y === 32699,
+    "Native bounds seed or signed-short storage was replaced by unbounded preview bounds");
+});
+test("native look geometry samples frame-specific radii without advancing or retaining mutable state", () => {
+  const source = lookGeometryModel();
+  source.frames.push(source.frames[0].map(point => [...point]));
+  source.frameRotations.push(source.frameRotations[0].map(rotation => [...rotation]));
+  source.frameRadii.push([2, 13, 1]);
+  const first = nativeLookGeometry(source, 0, lookDrawRect);
+  assert(nativeLookGeometry(source, 1, lookDrawRect).frameOrigin.x === -58, "Second frame used static ball radius");
+  assert(JSON.stringify(nativeLookGeometry(source, 0, lookDrawRect)) === JSON.stringify(first),
+    "Scrubbing changed the geometry sample");
+});
+test("native look geometry rejects incomplete or unapplied geometry rather than using preview bounds", () => {
+  const source = lookGeometryModel();
+  const invalid = [
+    { ...source, frameRadii: undefined }, { ...source, headRotation: { pivot: 3 } },
+    { ...source, frames: [[[.5, 0, 0], [-40, 0, 0], [10, 10, 0]]] },
+    { ...source, frames: [new Array(3)] }, { ...source, frameRadii: [new Array(3)] },
+    { ...source, frameRadii: [[2, 65, 1]] },
+    { ...source, balls: source.balls.map(ball => ({ ...ball, visible: false })) },
+    { ...source, balls: source.balls.map(ball => ({ ...ball, visible: 1 })) },
+    { ...source, attachments: { balls: [attachmentBall], lines: [] } },
+    { ...source, motionFrames: [{ yaw: 64, step: 0 }] },
+    { ...source, frameGlueBalls: [null] },
+  ];
+  const calls = invalid.map(model => () => nativeLookGeometry(model, 0, lookDrawRect));
+  calls.push(...[-1, .5, 1].map(frame => () => nativeLookGeometry(source, frame, lookDrawRect)),
+    ...[null, {}, { ...lookDrawRect, left: 0x80000000 }].map(rect => () => nativeLookGeometry(source, 0, rect)));
+  for (const call of calls) {
+    let rejected = false;
+    try { call(); } catch { rejected = true; }
+    assert(rejected, "Unsupported geometry produced a guessed tracking snapshot");
+  }
+});
 test("body head geometry rotates head members about neck while coat basis uses the origin", () => {
   const source = { ...baseBody, baseBallCount: 3,
     balls: Array.from({ length: 3 }, () => ({ ...baseBody.balls[0] })),
@@ -1203,6 +4033,23 @@ test("raw point rotation preserves inputs and rejects fractional or out-of-range
     let rejected = false;
     try { rotateRawPoint(point, rotation); } catch { rejected = true; }
     assert(rejected, "Unsupported offset was silently rounded");
+  }
+});
+test("paintball attachment merging preserves parent IDs, per-parent source order and base-only opt-out", () => {
+  const first = { ball: 0, sizePercent: 50, direction: [0,0,-1], project: true };
+  const added = { ...first, ball: 1, project: false };
+  const source = { ...attachmentBody, paintballs: [first],
+    attachments: { ...attachmentBody.attachments, paintballs: [added, { ...added, sizePercent: 40 }] } };
+  const before = JSON.stringify(source), model = rawAttachmentModel(source);
+  assert(model.paintballs.map(mark => mark.ball).join() === "0,1,1" &&
+    model.paintballs.map(mark => mark.sizePercent).join() === "50,50,40", "Attachment merge renumbered or reordered markings");
+  assert(prepareBodyModel(source).paintballs.length === 1 && JSON.stringify(source) === before,
+    "Base-only preview included added markings or changed its source");
+  for (const paintballs of [null, {}, new Array(513)]) {
+    let rejected = false;
+    try { rawAttachmentModel({ ...source, attachments: { ...source.attachments, paintballs } }); }
+    catch (error) { rejected = error.message.includes("Paintball attachments"); }
+    assert(rejected, "Malformed attachment markings were silently discarded");
   }
 });
 test("raw added balls inherit parent bytes and rotate offsets before translating", () => {

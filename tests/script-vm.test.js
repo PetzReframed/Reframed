@@ -921,6 +921,15 @@ await test("random loop count is inclusive and evaluated at entry", async () => 
 await test("unsupported effects fail even in a zero-count block", async () => {
   await rejects(() => run([op("startBlockLoop1", 0), op("alignBallToPtSetup3", 0, 0, 0), op("endBlock0")]), /Unsupported alignBallToPtSetup3.*pool word/);
 });
+await test("screen-target research helpers do not enable world-look commands or skip their effects", async () => {
+  for (const command of ["lookAtRandomPt0", "lookAtUser0", "lookFoward0"]) {
+    const error = new RegExp(`Unsupported ${command}.*no effects were skipped`);
+    await rejects(() => run([op(command), op("frame", 1)]), error);
+    await rejects(() => run([op("startBlockChance1", 0), op(command), op("endBlock0")]), error);
+    await rejects(() => runTrace(script([op("playAction2", 2, 1)]), [{ id: 2, scriptCount: 1 }],
+      async () => script([op(command), op("frame", 1)], 2)), error);
+  }
+});
 await test("missing action fails without resource fallback", async () => {
   await rejects(() => run([op("playAction2", 123, 1)]), /missing.*selected resource/);
 });

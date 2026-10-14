@@ -97,11 +97,9 @@ class ServerTests(unittest.TestCase):
         for path in ("/", "/app.js", "/renderer.js", "/motion.js", "/eyelids.js", "/audio.js", "/style.css", "/scripts", "/scripts.js",
                      "/tests/renderer", "/tests/renderer.test.js", "/script-vm.js", "/transitions.js",
                      "/tests/scripts", "/tests/script-vm.test.js", "/textures", "/textures.js", "/texture-placement.js",
-                     "/texture-orientation.js", "/texture-body.js", "/pets", "/pets.js", "/pet-save.js",
+                     "/texture-orientation.js", "/texture-body.js", "/ball-surface.js", "/paintball-geometry.js", "/paintball-surface.js", "/pets", "/pets.js", "/pet-save.js",
                      "/tests/pet-save", "/tests/pet-save.test.js", "/pet-preview.js", "/byte-patches.js", "/pet-document.js",
                      "/breed-file.js", "/tests/breed-file", "/tests/breed-file.test.js",
-                     "/editor", "/editor.js", "/editor.css", "/lnz-text.js",
-                     "/lnz-fields.js", "/visual-editor.js",
                      "/original", "/original-pet.js", "/individual-model.js", "/script-trace.js", "/goal-selection.js", "/native-goals.js",
                      "/tests/original-pet", "/tests/original-pet.test.js"):
             with self.subTest(path=path), self.fetch(path) as response:
@@ -109,6 +107,12 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
                 self.assertIn("object-src 'none'", response.headers["Content-Security-Policy"])
                 self.assertGreater(len(response.read()), 100)
+
+    def test_editor_routes_moved(self):
+        for path in ("/editor", "/editor.js", "/editor.css", "/lnz-text.js",
+                     "/lnz-fields.js", "/visual-editor.js"):
+            with self.subTest(path=path), self.fetch(path) as response:
+                self.assertEqual(response.status, 404)
 
     def test_catalog(self):
         with self.fetch("/api/catalog") as response:
@@ -333,6 +337,69 @@ class ServerTests(unittest.TestCase):
         with self.fetch("/api/motion/cat-test?source=species:CAT&action=1&script=2") as response:
             self.assertEqual(json.load(response)["frameIds"], [1, 2, 3])
         self.scripts.preview.assert_called_with("cat-test", "species:CAT", 1, 2)
+
+    def test_secondary_action_returns_complete_prepared_variants(self):
+        result = {"source": "species:CAT", "id": 361, "variants": [[514, 515], [528, 529]]}
+        with patch.object(self.scripts, "secondary_action", return_value=result) as prepare:
+            with self.fetch("/api/secondary-action/cat-test?source=species:CAT&action=361") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), result)
+            prepare.assert_called_once_with("cat-test", "species:CAT", 361)
+
+    def test_secondary_action_requires_exact_unambiguous_query(self):
+        queries = ["", "?source=species:CAT", "?action=361", "?source=&action=361",
+                   "?source=species:CAT&action=", "?source=species:CAT&action=-1",
+                   "?source=species:CAT&action=361&script=0",
+                   "?source=species:CAT&source=breed:CAT&action=361",
+                   "?source=species:CAT&action=361&action=362"]
+        with patch.object(self.scripts, "secondary_action") as prepare:
+            for query in queries:
+                with self.subTest(query=query), self.fetch("/api/secondary-action/cat-test" + query) as response:
+                    self.assertEqual(response.status, 400)
+                    self.assertIn("error", json.load(response))
+            prepare.assert_not_called()
+
+    def test_secondary_action_preserves_unknown_breed_and_unsupported_variant_errors(self):
+        with self.fetch("/api/secondary-action/nope?source=species:CAT&action=361") as response:
+            self.assertEqual(response.status, 404)
+        with patch.object(self.scripts, "secondary_action",
+                          side_effect=AssetError("Secondary action 361 variant 1: unsupported command")):
+            with self.fetch("/api/secondary-action/cat-test?source=species:CAT&action=361") as response:
+                self.assertEqual(response.status, 422)
+                self.assertIn("variant 1", json.load(response)["error"])
+
+    def test_secondary_sequence_action_returns_unevaluated_variants(self):
+        result = {"source": "species:CAT", "id": 10,
+                  "sequenceVariants": [[0x4000002f, 8, 10, 0x40000033, 0x4000002f, 10, 12, 20,
+                                        0x40000033, 22, 21, 8, 0x40000034, 9, 0x40000035, 10]]}
+        with patch.object(self.scripts, "secondary_sequence_action", return_value=result) as prepare:
+            with self.fetch("/api/secondary-sequence-action/cat-test?source=species:CAT&action=10") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), result)
+            prepare.assert_called_once_with("cat-test", "species:CAT", 10)
+        self.scripts.secondary_action.assert_not_called()
+
+    def test_secondary_sequence_action_requires_exact_unambiguous_query(self):
+        queries = ["", "?source=species:CAT", "?action=10", "?source=&action=10",
+                   "?source=species:CAT&action=", "?source=species:CAT&action=-1",
+                   "?source=species:CAT&action=10&script=0", "?source=species:CAT&action=10&seed=1",
+                   "?source=species:CAT&source=breed:CAT&action=10",
+                   "?source=species:CAT&action=10&action=11"]
+        with patch.object(self.scripts, "secondary_sequence_action") as prepare:
+            for query in queries:
+                with self.subTest(query=query), self.fetch("/api/secondary-sequence-action/cat-test" + query) as response:
+                    self.assertEqual(response.status, 400)
+                    self.assertIn("error", json.load(response))
+            prepare.assert_not_called()
+
+    def test_secondary_sequence_action_preserves_unknown_breed_and_variant_errors(self):
+        with self.fetch("/api/secondary-sequence-action/nope?source=species:CAT&action=10") as response:
+            self.assertEqual(response.status, 404)
+        with patch.object(self.scripts, "secondary_sequence_action",
+                          side_effect=AssetError("Secondary action 10 variant 1: unsupported sequence")):
+            with self.fetch("/api/secondary-sequence-action/cat-test?source=species:CAT&action=10") as response:
+                self.assertEqual(response.status, 422)
+                self.assertIn("variant 1", json.load(response)["error"])
 
     def test_browser_frame_trace_preserves_order_and_repeats(self):
         frames = [5, 4, 4, 2, 8]

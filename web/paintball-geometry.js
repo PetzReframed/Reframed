@@ -1,0 +1,88 @@
+import { nativeBallSize } from "./ball-surface.js";
+import { rotateRawPoint, rotateHeadPoint } from "./texture-orientation.js";
+
+const round = value => Math.sign(value) * Math.floor(Math.abs(value) + .5);
+
+export function nativePaintballGeometry({ parentExtent, sizePercent, direction, project = true,
+  rotation = [0, 0, 0], headRotation = null }) {
+  if (!Number.isInteger(parentExtent) || parentExtent < 0 || parentExtent > 128 ||
+      !Number.isInteger(sizePercent) || sizePercent < 0 || sizePercent > 100 || typeof project !== "boolean") {
+    throw new Error("Paintball geometry requires parent extent 0..128, size 0..100 percent and a boolean projection flag.");
+  }
+  if (!Array.isArray(direction) || direction.length !== 3 ||
+      ![0, 1, 2].every(i => Number.isFinite(direction[i]))) {
+    throw new Error("Paintball direction requires three finite coordinates.");
+  }
+  const length = Math.hypot(...direction);
+  if (!length || !Number.isFinite(length)) throw new Error("Paintball direction must have a finite nonzero length.");
+  const normal = direction.map(value => value / length), normalLength = Math.hypot(...normal);
+  const parentSize = parentExtent - 1, radius = Math.trunc(parentSize / 2);
+  let point = rotateRawPoint(normal.map(value => round(value * radius / normalLength)), rotation);
+  if (headRotation !== null) point = rotateHeadPoint(point, headRotation);
+  if (parentSize < 4) return null;
+  let diameter = Math.trunc(Math.imul(sizePercent, parentSize) / 100);
+  const [x, y, z] = point;
+  if (project) {
+    if (z >= 0) return null;
+    diameter = Math.trunc(Math.imul(diameter, Math.min(radius, -z)) / radius);
+    if (diameter <= 1) return null;
+  }
+  if (diameter < 1) return null;
+  let center = [x, y];
+  if (z > 0) {
+    if (x === 0 && y === 0) return null;
+    const distance = Math.hypot(x, y);
+    center = [x, y].map(value => round(value * (radius + z) / distance));
+  }
+  const extent = diameter + 1, half = Math.trunc(extent / 2);
+  const left = center[0] - half, top = center[1] - half;
+  return { point, center, diameter, extent, bounds: { left, top, right: left + extent, bottom: top + extent } };
+}
+
+export function preparePaintballFrames(model) {
+  const count = model.balls?.length, frames = model.frameRadii?.length;
+  const markings = model.paintballs === undefined ? [] : model.paintballs;
+  if (!Array.isArray(model.balls) || !Number.isInteger(count) || count < 1 || count > 512 ||
+      Array.from(model.balls).some(ball => !ball || typeof ball.visible !== "boolean") ||
+      !Number.isInteger(frames) || frames < 1 || frames > 256 ||
+      !Array.isArray(model.frameRadii) || !Array.isArray(model.frameRotations) || model.frameRotations.length !== frames ||
+      Array.from(model.frameRadii).some(row => !Array.isArray(row) || row.length !== count ||
+        Array.from(row).some(radius => !Number.isInteger(radius) || radius < 0 || radius > 64)) ||
+      Array.from(model.frameRotations).some(row => !Array.isArray(row) || row.length !== count) ||
+      !Array.isArray(markings) || markings.length > 512) {
+    throw new Error("Paintball preparation requires bounded, aligned native radii, rotations and markings.");
+  }
+  if (model.motionFrames !== undefined && (!Array.isArray(model.motionFrames) || model.motionFrames.length !== frames ||
+      Array.from(model.motionFrames).some(frame => !frame || frame.yaw !== 0))) {
+    throw new Error("Paintball preparation currently requires neutral actor yaw.");
+  }
+  const members = model.headRotationBalls === undefined ? [] : model.headRotationBalls;
+  if (!Array.isArray(members) || new Set(members).size !== members.length ||
+      Array.from(members).some(id => !Number.isInteger(id) || id < 0 || id >= count) ||
+      (members.length && model.headRotationFrames === undefined) ||
+      (model.headRotationFrames !== undefined && (!Array.isArray(model.headRotationFrames) || model.headRotationFrames.length !== frames))) {
+    throw new Error("Paintball head transforms require matching frames and valid, unique membership.");
+  }
+  const head = new Set(members);
+  for (let frame = 0; frame < frames; frame++) {
+    for (const rotation of model.frameRotations[frame]) rotateRawPoint([0, 0, 0], rotation);
+    if (model.headRotationFrames) rotateHeadPoint([0, 0, 0], model.headRotationFrames[frame]);
+    model.balls.forEach((ball, id) => nativeBallSize(model.frameRadii[frame][id], ball.fuzz));
+  }
+  for (const mark of markings) {
+    if (!mark || !Number.isInteger(mark.ball) || mark.ball < 0 || mark.ball >= count) {
+      throw new Error("Paintball parent must reference a ball in the prepared model.");
+    }
+    nativePaintballGeometry({ ...mark, parentExtent: 0 });
+  }
+  return model.frameRadii.map((radii, frame) => markings.map(mark => {
+    const ball = model.balls[mark.ball];
+    if (!ball.visible) return null;
+    return nativePaintballGeometry({
+      parentExtent: nativeBallSize(radii[mark.ball], ball.fuzz).extent,
+      sizePercent: mark.sizePercent, direction: mark.direction, project: mark.project,
+      rotation: model.frameRotations[frame][mark.ball],
+      headRotation: head.has(mark.ball) ? model.headRotationFrames[frame] : null,
+    });
+  }));
+}

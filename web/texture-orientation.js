@@ -8,14 +8,23 @@ const trig = angle => {
 };
 
 export function rotateRawPoint(point, rotation) {
-  if (!Array.isArray(rotation) || rotation.length !== 3 ||
-      rotation.some(value => !Number.isInteger(value) || value < -128 || value > 127)) {
+  if (!integerVector(rotation, -128, 127)) {
     throw new Error("Raw point rotation requires three signed bytes");
   }
-  if (!Array.isArray(point) || point.length !== 3 ||
-      point.some(value => !Number.isInteger(value) || value < -32768 || value > 32767)) {
+  if (!integerVector(point, -32768, 32767)) {
     throw new Error("Raw point rotation requires three signed 16-bit coordinates");
   }
+  return rotateRawVector(point, rotation);
+}
+
+export function rotateRawOffset(offset, rotation) {
+  if (!integerVector(offset, -65535, 65535) || !integerVector(rotation, -128, 127)) {
+    throw new Error("Raw frame offsets require signed-short differences and three signed rotation bytes.");
+  }
+  return rotateRawVector(offset, rotation);
+}
+
+function rotateRawVector(point, rotation) {
   // RotateBallPoint passes bytes 7, 8, 6 to the XZ, XY, YZ stages.
   let [x, y, z] = point;
   let c, s;
@@ -73,13 +82,17 @@ export function rotationBasis(rotation, headRotation = null) {
   });
 }
 
-export function rawOrientationTrace(rotations, width, height, diameter, headRotations = null) {
+export function rawOrientationTrace(rotations, width, height, diameter, headRotations = null, sampling = null) {
   if (!Array.isArray(rotations) || rotations.length < 1 || rotations.length > 4096) {
     throw new Error("Raw orientation trace requires 1 through 4096 frames");
   }
   if (headRotations !== null && (!Array.isArray(headRotations) || headRotations.length !== rotations.length ||
       !Array.from(headRotations).every(rotation => integerVector(rotation, -128, 128)))) {
     throw new Error("Head orientation trace requires one valid head rotation per raw frame.");
+  }
+  if (sampling !== null && (!Array.isArray(sampling) || sampling.length !== rotations.length ||
+      !Array.from(sampling).every(value => typeof value === "boolean"))) {
+    throw new Error("Texture sampling gates require one explicit boolean per raw frame.");
   }
   const diameters = Array.isArray(diameter) ? diameter : null;
   if (diameters) {
@@ -88,6 +101,8 @@ export function rawOrientationTrace(rotations, width, height, diameter, headRota
       throw new Error("Per-frame sampling diameters must align with rotations and be integers from 0 through 128");
     }
     texturePlacement(width, height, 1);
+  } else {
+    texturePlacement(width, height, diameter);
   }
   let previous = identity();
   let horizontal = 0, vertical = 0;
@@ -109,10 +124,12 @@ export function rawOrientationTrace(rotations, width, height, diameter, headRota
     const deltaY = y === 0 && basis[0][1] === 0 ? 0 : rounded(Math.atan2(y, z) * 256 / (2 * Math.PI));
     horizontal += deltaX;
     vertical += deltaY;
-    const placement = texturePlacement(width, height, currentDiameter, horizontal, vertical);
+    const placement = sampling?.[index] === false ? null : texturePlacement(width, height, currentDiameter, horizontal, vertical);
     const frame = { rotation: [...rotation], ...head, deltaX, deltaY, horizontal, vertical, placement };
-    horizontal = placement.horizontal;
-    vertical = placement.vertical;
+    if (placement) {
+      horizontal = placement.horizontal;
+      vertical = placement.vertical;
+    }
     previous = basis;
     return frame;
   });

@@ -33,14 +33,12 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/texture-placement.js": ("texture-placement.js", "text/javascript; charset=utf-8"),
           "/texture-orientation.js": ("texture-orientation.js", "text/javascript; charset=utf-8"),
           "/texture-body.js": ("texture-body.js", "text/javascript; charset=utf-8"),
+          "/ball-surface.js": ("ball-surface.js", "text/javascript; charset=utf-8"),
+          "/line-surface.js": ("line-surface.js", "text/javascript; charset=utf-8"),
+          "/paintball-geometry.js": ("paintball-geometry.js", "text/javascript; charset=utf-8"),
+          "/paintball-surface.js": ("paintball-surface.js", "text/javascript; charset=utf-8"),
           "/pets": ("pets.html", "text/html; charset=utf-8"),
           "/pets.js": ("pets.js", "text/javascript; charset=utf-8"),
-          "/editor": ("editor.html", "text/html; charset=utf-8"),
-          "/editor.js": ("editor.js", "text/javascript; charset=utf-8"),
-          "/editor.css": ("editor.css", "text/css; charset=utf-8"),
-          "/lnz-text.js": ("lnz-text.js", "text/javascript; charset=utf-8"),
-          "/lnz-fields.js": ("lnz-fields.js", "text/javascript; charset=utf-8"),
-          "/visual-editor.js": ("visual-editor.js", "text/javascript; charset=utf-8"),
           "/pet-save.js": ("pet-save.js", "text/javascript; charset=utf-8"),
           "/pet-document.js": ("pet-document.js", "text/javascript; charset=utf-8"),
           "/byte-patches.js": ("byte-patches.js", "text/javascript; charset=utf-8"),
@@ -272,6 +270,22 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                         self.send_json(200, metadata)
                     else:
                         self.send_data(200, pcm, "audio/wav")
+                elif parsed.path.startswith(("/api/secondary-action/", "/api/secondary-sequence-action/")):
+                    sequence = parsed.path.startswith("/api/secondary-sequence-action/")
+                    prefix = "/api/secondary-sequence-action/" if sequence else "/api/secondary-action/"
+                    breed_id = parsed.path.removeprefix(prefix)
+                    if breed_id not in store.breeds:
+                        self.send_json(404, {"error": "Unknown breed"})
+                        return
+                    query = parse_qs(parsed.query, keep_blank_values=True)
+                    if set(query) != {"source", "action"}:
+                        raise RequestError("Secondary action requires exactly source and action")
+                    source = query_value(query, "source")
+                    action = query_integer(query, "action")
+                    if source is None or action is None:
+                        raise RequestError("Secondary action requires source and action")
+                    prepare = scripts.secondary_sequence_action if sequence else scripts.secondary_action
+                    self.send_json(200, prepare(breed_id, source, action))
                 elif parsed.path.startswith(("/api/scripts/", "/api/motion/")):
                     prefix = "/api/scripts/" if parsed.path.startswith("/api/scripts/") else "/api/motion/"
                     breed_id = parsed.path.removeprefix(prefix)

@@ -192,6 +192,50 @@ def motion_frames(script: Script, maximum_frames: int = MAX_FRAME_TRACE) -> list
     return frames
 
 
+def _random_words(arguments: tuple[int | Expression, ...]) -> list[int]:
+    if len(arguments) != 2:
+        raise AssetError("rand2 requires two literal signed bounds")
+    words = [OPCODE_BASE + 0x2f]
+    for bound in arguments:
+        if type(bound) is not int or not -0x80000000 <= bound <= 0x7fffffff:
+            raise AssetError("rand2 requires two literal signed bounds; nested expressions are unsupported")
+        words.append(bound)
+    return words
+
+
+def sequence_words(script: Script, maximum_words: int = MAX_FRAME_TRACE) -> list[int]:
+    """Encode frame programs while preserving deferred runtime random tokens."""
+    code = script.instructions
+    if (len(code) < 3 or code[0].command != "startPos" or code[-1].command != "endPos"
+            or code[0].arguments or code[-1].arguments):
+        raise AssetError("Frame programs require nonempty content between startPos and endPos")
+    words = []
+    for instruction in code[1:-1]:
+        args = instruction.arguments
+        if instruction.command == "frame" and len(args) == 1 and type(args[0]) is int and 0 <= args[0] < OPCODE_BASE:
+            words.append(args[0])
+        elif instruction.command == "rand2":
+            token = _random_words(args)
+            if any(bound >= OPCODE_BASE for bound in token[1:]):
+                raise AssetError("Runtime random bounds must be literal signed words below the command threshold")
+            words.extend(token)
+        elif (instruction.command in ("sequence2", "sequenceToEnd1", "sequenceToStart1")
+              and len(args) == (2 if instruction.command == "sequence2" else 1)):
+            words.append(OPCODE_BASE + {"sequence2": 0x33, "sequenceToEnd1": 0x34, "sequenceToStart1": 0x35}[instruction.command])
+            for argument in args:
+                if type(argument) is int and 0 <= argument < OPCODE_BASE:
+                    words.append(argument)
+                elif isinstance(argument, Expression) and argument.command == "rand2":
+                    words.extend(_random_words(argument.arguments))
+                else:
+                    raise AssetError("Sequence endpoints require plain nonnegative frame literals or rand2 with two literal signed bounds")
+        else:
+            raise AssetError(f"Frame programs cannot prepare {instruction.command}; no commands were skipped")
+        if len(words) > maximum_words:
+            raise AssetError(f"Frame program exceeds the remaining {maximum_words}-word import limit")
+    return words
+
+
 class ScriptLibrary:
     def __init__(self, assets: AssetStore):
         self.assets = assets
@@ -268,6 +312,47 @@ class ScriptLibrary:
                 "Random choices use a research RNG, not original random state.",
             ],
         }
+
+    def _resolve_secondary_action(self, breed_id: str, source: str, action_id: int) -> tuple[ScpFile, Action]:
+        sources = self.sources(breed_id)
+        if source not in sources:
+            raise AssetError("Unknown SCP source for this breed")
+        if type(action_id) is not int or not 0 <= action_id <= 0x7fffffff:
+            raise AssetError("Secondary action ID must be a non-negative signed 32-bit integer")
+        path, resource = sources[source]
+        scp = self.read(path, resource)
+        action = scp.actions.get(action_id)
+        if action is None:
+            raise AssetError(f"Unknown action {action_id} in {source}; no resource fallback")
+        if not 1 <= len(action.scripts) <= 256:
+            raise AssetError("Secondary actions require 1 through 256 variants")
+        return scp, action
+
+    def secondary_action(self, breed_id: str, source: str, action_id: int) -> dict:
+        scp, action = self._resolve_secondary_action(breed_id, source, action_id)
+        variants = []
+        remaining = MAX_FRAME_TRACE
+        for index, offset in enumerate(action.scripts):
+            try:
+                frames = motion_frames(scp.scripts[offset], maximum_frames=remaining)
+            except AssetError as exc:
+                raise AssetError(f"Secondary action {action_id} variant {index}: {exc}") from exc
+            variants.append(frames)
+            remaining -= len(frames)
+        return {"source": source, "id": action_id, "variants": variants}
+
+    def secondary_sequence_action(self, breed_id: str, source: str, action_id: int) -> dict:
+        scp, action = self._resolve_secondary_action(breed_id, source, action_id)
+        variants = []
+        remaining = MAX_FRAME_TRACE
+        for index, offset in enumerate(action.scripts):
+            try:
+                words = sequence_words(scp.scripts[offset], maximum_words=remaining)
+            except AssetError as exc:
+                raise AssetError(f"Secondary action {action_id} variant {index}: {exc}") from exc
+            variants.append(words)
+            remaining -= len(words)
+        return {"source": source, "id": action_id, "sequenceVariants": variants}
 
     def preview(self, breed_id: str, source: str, action_id: int, script_index: int) -> dict:
         sources = self.sources(breed_id)

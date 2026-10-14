@@ -1,11 +1,514 @@
-import { drawModel, validateWhiskers } from "./renderer.js";
-import { rawOrientationTrace, rotateRawPoint, rotateHeadPoint } from "./texture-orientation.js";
-import { sampleTexture } from "./texture-placement.js";
+import { drawModel, projectModel, validateWhiskers } from "./renderer.js";
+import { rawOrientationTrace, rotateRawPoint, rotateRawOffset, rotateHeadPoint } from "./texture-orientation.js";
+import { sampleTexture, validateTextureSource } from "./texture-placement.js";
 import { eyelidPose, irisGazeOffset, irisPosition, rasterEye } from "./eyelids.js";
+import { randomSample } from "./goal-selection.js";
+import { NativeFuzzLookup, nativeBallSize, nativeBallMaterial, rasterNativeBall } from "./ball-surface.js";
+import { NativeLineFuzzLookup, rasterNativeLine } from "./line-surface.js";
+import { paintballTextureRequests, preparePaintballRendering, rasterNativePaintball } from "./paintball-surface.js";
 
 export const BODY_SCALE = .75;
 
-export function bodyTextureRequests(model) {
+const signed32 = value => Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff;
+const signedRect = rect => rect && ["left", "top", "right", "bottom"].every(key => signed32(rect[key]));
+
+const shortBounds = bounds => ({ left: (bounds.left << 16) >> 16, top: (bounds.top << 16) >> 16,
+  right: (bounds.right << 16) >> 16, bottom: (bounds.bottom << 16) >> 16 });
+
+function validateNativeBallState(state) {
+  if (!(state instanceof Uint8Array) || state.length !== 0x134) {
+    throw new Error("Native BallState snapshots must contain exactly 0x134 bytes.");
+  }
+}
+
+function nativeBallStateKey(state) {
+  validateNativeBallState(state);
+  return new Uint8Array(state.subarray(0, 0xe4));
+}
+
+const nativeLookFields = [
+  ["headRotation", 0, 0x54], ["headRotation", 1, 0x58], ["headRotation", 2, 0x5c],
+  ["eyelids", "leftSlant", 0x60], ["eyelids", "rightSlant", 0x64],
+  ["eyelids", "rightClosure", 0x70], ["eyelids", "leftClosure", 0x74],
+  ["gaze", "x", 0x80], ["gaze", "y", 0x84], ["gaze", "mode", 0x88],
+];
+
+export function readNativeLookState(state) {
+  validateNativeBallState(state);
+  const view = new DataView(state.buffer, state.byteOffset, state.byteLength);
+  const look = { headRotation: [], eyelids: {}, gaze: {} };
+  for (const [group, field, offset] of nativeLookFields) look[group][field] = view.getInt32(offset, true);
+  return look;
+}
+
+export function withNativeLookState(state, look) {
+  validateNativeBallState(state);
+  if (!Array.isArray(look?.headRotation) || look.headRotation.length !== 3 ||
+      !nativeLookFields.every(([group, field]) => signed32(look?.[group]?.[field]))) {
+    throw new Error("Native look outputs require three head angles and all eyelid/gaze fields as signed 32-bit integers.");
+  }
+  const result = new Uint8Array(state), view = new DataView(result.buffer);
+  for (const [group, field, offset] of nativeLookFields) view.setInt32(offset, look[group][field], true);
+  return result;
+}
+
+export function nativeFrameSelection(model, state) {
+  validateNativeBallState(state);
+  const ids = model?.resourceFrameIds;
+  if (!Array.isArray(model?.frames) || model.frames.length < 1 || model.frames.length > 256 ||
+      !Array.isArray(ids) || ids.length !== model.frames.length ||
+      !Array.from(ids).every(id => signed32(id) && id >= 0) || new Set(ids).size !== ids.length) {
+    throw new Error("Native frame selection requires one unique imported resource ID per frame (1 through 256).");
+  }
+  const resolve = id => {
+    const index = ids.indexOf(id);
+    if (index < 0) throw new Error(`Native frame ${id} is not in the imported resource inventory; native availability is unknown.`);
+    return index;
+  };
+  const view = new DataView(state.buffer, state.byteOffset, state.byteLength);
+  const primaryId = view.getInt32(0, true), primary = resolve(primaryId);
+  const secondaryFrames = [], skipped = [];
+  for (let slot = 0; slot < 5; slot++) {
+    const referenceId = view.getInt32(0xb4 + slot * 4, true), targetId = view.getInt32(0xc8 + slot * 4, true);
+    if (referenceId < 0 || targetId < 0 || referenceId === targetId) {
+      skipped.push({ slot, reason: referenceId < 0 || targetId < 0 ? "negative" : "equal" });
+      continue;
+    }
+    secondaryFrames.push({ slot, reference: resolve(referenceId), target: resolve(targetId),
+      unrotated: state[0xdc + slot] !== 0 });
+  }
+  return { primaryId, primary, secondaryFrames, skipped };
+}
+
+function validateNativeScriptSelector(selector) {
+  if (!selector || !signed32(selector.cursor) || selector.cursor < 0 ||
+      !Array.isArray(selector.values) || selector.values.length !== 150 ||
+      !Array.from(selector.values).every(signed32)) {
+    throw new Error("Native script selection requires an explicit 150-value signed selector with a nonnegative cursor.");
+  }
+}
+
+export function initializeNativeScriptSelector(cursor, nextRandom) {
+  if (!signed32(cursor) || cursor < 0 || typeof nextRandom !== "function") {
+    throw new Error("Native selector initialization requires an explicit nonnegative cursor and raw random sample provider.");
+  }
+  return { cursor, values: Array.from({ length: 150 }, () => randomSample(nextRandom) >> 2) };
+}
+
+export function resetNativeScriptSelectorCursor(selector, nextRandom) {
+  validateNativeScriptSelector(selector);
+  if (typeof nextRandom !== "function") throw new Error("Native selector cursor reset requires a raw random sample provider.");
+  return { cursor: (randomSample(nextRandom) >> 2) % 150, values: [...selector.values] };
+}
+
+function sampleNativeScriptSelector(selector) {
+  validateNativeScriptSelector(selector);
+  const cursor = selector.cursor >= 150 ? 0 : selector.cursor;
+  return { sample: selector.values[cursor], selector: { cursor: cursor + 1, values: [...selector.values] } };
+}
+
+function validateNativeScriptWords(words, cursor) {
+  if (!Array.isArray(words) || words.length < 1 || words.length > 4096 ||
+      !Array.from(words).every(signed32) || !Number.isInteger(cursor) || cursor < 0 || cursor >= words.length) {
+    throw new Error("Native script input requires 1..4096 signed words and an in-range word cursor.");
+  }
+}
+
+function nativeScriptOperandEnd(words, cursor) {
+  if (cursor >= words.length) throw new Error("Native script input is missing an operand.");
+  const end = cursor + (words[cursor] === 0x4000002f ? 3 : 1);
+  if (end > words.length) throw new Error("Native rand2 operand requires two following literal signed bounds.");
+  return end;
+}
+
+export function readNativeScriptOperand(words, cursor, selector = null) {
+  validateNativeScriptWords(words, cursor);
+  const end = nativeScriptOperandEnd(words, cursor);
+  if (end === cursor + 1) return { value: words[cursor], cursor: end, sample: null, selector: null };
+  const low = words[cursor + 1], high = words[cursor + 2];
+  const span = Math.max(1, (high - low + 1) | 0);
+  const selected = sampleNativeScriptSelector(selector);
+  return { value: (low + selected.sample % span) | 0, cursor: end, ...selected };
+}
+
+export function readNativeStackOperand(words, cursor, nextRandom = null) {
+  validateNativeScriptWords(words, cursor);
+  const end = nativeScriptOperandEnd(words, cursor);
+  if (end === cursor + 1) return { value: words[cursor], cursor: end, sample: null };
+  if (typeof nextRandom !== "function") throw new Error("Native stack rand2 requires an explicit raw random sample provider.");
+  const low = words[cursor + 1], high = words[cursor + 2], span = (high - low + 1) | 0;
+  const sample = randomSample(nextRandom) >> 2;
+  const base = span < 0 ? high : low, divisor = span < 0 ? span : Math.max(1, span);
+  return { value: (base + sample % divisor) | 0, cursor: end, sample };
+}
+
+function readNativeSecondaryFrame(words, cursor, nextRandom) {
+  const token = readNativeStackOperand(words, cursor, nextRandom);
+  if (token.sample !== null && (token.value < 0 || token.value >= 0x40000000)) {
+    throw new Error("Native random secondary frames must resolve to nonnegative plain-frame IDs; control dispatch is unsupported.");
+  }
+  return token;
+}
+
+export function prepareNativeFrameSequence(words, cursor, selector = null, frameInventory = null) {
+  validateNativeScriptWords(words, cursor);
+  const opcode = words[cursor];
+  if (![0x40000033, 0x40000034, 0x40000035].includes(opcode)) {
+    throw new Error("Native frame sequence preparation requires sequence2, sequenceToEnd1 or sequenceToStart1.");
+  }
+  const first = readNativeScriptOperand(words, cursor + 1, selector);
+  if (opcode !== 0x40000033) {
+    const ids = frameInventory?.resourceFrameIds, flags = frameInventory?.frameFlags;
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 4096 ||
+        !Array.from(ids).every(id => signed32(id) && id >= 0 && id < 0x40000000) ||
+        new Set(ids).size !== ids.length || !Array.isArray(flags) || flags.length !== ids.length ||
+        !Array.from(flags).every(flag => Number.isInteger(flag) && flag >= 0 && flag <= 0xffff)) {
+      throw new Error("Boundary sequences require 1..4096 unique resourceFrameIds with matching unsigned-16 frameFlags.");
+    }
+    const inventory = new Map(ids.map((id, index) => [id, flags[index]]));
+    const direction = opcode === 0x40000034 ? 1 : -1, mask = direction === 1 ? 2 : 1, frames = [];
+    for (let id = first.value; frames.length < 4096; id += direction) {
+      if (id < 0 || id >= 0x40000000) throw new Error("Boundary sequence left the supported nonnegative frame domain.");
+      const flag = inventory.get(id);
+      if (flag === undefined) throw new Error(`Boundary frame ${id} is not in the imported inventory; native availability is unknown.`);
+      frames.push(id);
+      if (flag & mask) return { words: frames, cursor: first.cursor, selector: first.selector, samples: [first.sample] };
+    }
+    throw new Error("Native boundary sequence exceeds the 4096-frame limit without a terminal flag.");
+  }
+  const last = readNativeScriptOperand(words, first.cursor, first.selector ?? selector);
+  if ([first.value, last.value].some(value => value < 0 || value >= 0x40000000)) {
+    throw new Error("Native frame sequence preparation supports only nonnegative plain-frame endpoints.");
+  }
+  const length = Math.abs(last.value - first.value) + 1;
+  if (length > 4096) throw new Error("Native frame sequence preparation exceeds the 4096-frame limit.");
+  const direction = last.value >= first.value ? 1 : -1;
+  return { words: Array.from({ length }, (_, index) => first.value + index * direction),
+    cursor: last.cursor, selector: last.selector ?? first.selector, samples: [first.sample, last.sample] };
+}
+
+export function selectNativeSecondaryVariant(selector, count) {
+  if (!Number.isInteger(count) || count < 1 || count > 256) {
+    throw new Error("Native secondary selection requires 1..256 variants.");
+  }
+  const selected = sampleNativeScriptSelector(selector);
+  // Native signed remainder <= 0 performs no script-record traversal.
+  const variant = Math.max(0, selected.sample % count) || 0;
+  return { variant, ...selected };
+}
+
+function validateNativeFrameProgram(words) {
+  validateNativeScriptWords(words, 0);
+  let cursor = 0;
+  while (cursor < words.length) {
+    const word = words[cursor++];
+    if (word >= 0 && word < 0x40000000) continue;
+    if (word === 0x4000002f) {
+      const end = nativeScriptOperandEnd(words, cursor - 1);
+      if (words[cursor] >= 0x40000000 || words[cursor + 1] >= 0x40000000) {
+        throw new Error("Runtime random bounds must be literal signed words below the command threshold.");
+      }
+      cursor = end;
+      continue;
+    }
+    if (![0x40000033, 0x40000034, 0x40000035].includes(word)) {
+      throw new Error("Native frame programs support only literal frames, runtime rand2 and sequence commands.");
+    }
+    for (let endpoint = 0; endpoint < (word === 0x40000033 ? 2 : 1); endpoint++) {
+      const end = nativeScriptOperandEnd(words, cursor);
+      if (end === cursor + 1 && (words[cursor] < 0 || words[cursor] >= 0x40000000)) {
+        throw new Error("Native sequences require nonnegative plain-frame literals or rand2 endpoints.");
+      }
+      cursor = end;
+    }
+  }
+}
+
+export function prepareNativeFrameProgram(words, selector = null, frameInventory = null) {
+  validateNativeFrameProgram(words);
+  const queue = [], samples = [];
+  let cursor = 0, nextSelector = null;
+  while (cursor < words.length) {
+    if ([0x40000033, 0x40000034, 0x40000035].includes(words[cursor])) {
+      let end = nativeScriptOperandEnd(words, cursor + 1);
+      if (words[cursor] === 0x40000033) end = nativeScriptOperandEnd(words, end);
+      const prepared = prepareNativeFrameSequence(words.slice(cursor, end), 0, nextSelector ?? selector, frameInventory);
+      if (queue.length + prepared.words.length > 4096) throw new Error("Native frame program exceeds the cumulative 4096 queue-word limit.");
+      queue.push(...prepared.words);
+      samples.push(...prepared.samples);
+      nextSelector = prepared.selector ?? nextSelector;
+      cursor = end;
+    } else {
+      const end = nativeScriptOperandEnd(words, cursor);
+      if (queue.length + end - cursor > 4096) throw new Error("Native frame program exceeds the cumulative 4096 queue-word limit.");
+      queue.push(...words.slice(cursor, end));
+      cursor = end;
+    }
+  }
+  return { words: queue, cursor, selector: nextSelector, samples };
+}
+
+function secondaryRestartAction(restart, actionId) {
+  if (!Array.isArray(restart?.actions) || restart.actions.length < 1 || restart.actions.length > 256 ||
+      !Array.from(restart.actions).every(action => action && signed32(action.id) && action.id >= 0) ||
+      new Set(restart.actions.map(action => action.id)).size !== restart.actions.length) {
+    throw new Error("Secondary restart requires a distinct resolved action inventory (1..256 actions).");
+  }
+  const action = restart.actions.find(action => action.id === actionId);
+  if (!action) throw new Error(`Secondary restart action ${actionId} is not in the resolved inventory; no resource fallback was applied.`);
+  const sequences = action.sequenceVariants !== undefined;
+  if (sequences && action.variants !== undefined) {
+    throw new Error("Secondary restart actions must supply either prepared variants or sequenceVariants, not both.");
+  }
+  const variants = sequences ? action.sequenceVariants : action.variants;
+  if (!Array.isArray(variants) || variants.length < 1 || variants.length > 256) {
+    throw new Error("Secondary restart actions require 1..256 variants.");
+  }
+  if (sequences) {
+    let total = 0;
+    for (const words of variants) {
+      validateNativeFrameProgram(words);
+      total += words.length;
+      if (total > 4096) throw new Error("Secondary sequence inventories exceed the cumulative 4096-word limit.");
+    }
+  } else if (!Array.from(variants).every(words => Array.isArray(words) && words.length >= 1 && words.length <= 4096 &&
+      Array.from(words).every(word => Number.isInteger(word) && word >= 0 && word < 0x40000000))) {
+    throw new Error("Secondary restart variants require nonempty, prepared nonnegative frame-only streams; controls and empty scripts are not reconstructed.");
+  }
+  return { variants, sequences };
+}
+
+export function stepNativeSecondaryFrames(state, slots, restart = null, nextRandom = null) {
+  validateNativeBallState(state);
+  if (!Array.isArray(slots) || slots.length > 5 || !Array.from(slots).every(slot => slot &&
+      ["referenceId", "actionId", "repeats", "cursor"].every(field => signed32(slot[field])) &&
+      slot.cursor >= 0 && (slot.pendingBaseFrame === undefined || typeof slot.pendingBaseFrame === "boolean") &&
+      Number.isInteger(slot.flag) && slot.flag >= 0 && slot.flag <= 255 &&
+      Array.isArray(slot.words) && slot.words.length <= 4096 && Array.from(slot.words).every(signed32))) {
+    throw new Error("Secondary frame stepping requires up to five explicit slots with signed fields, a byte flag and at most 4096 words.");
+  }
+  const nextSlots = slots.map(slot => ({ ...slot, words: [...slot.words] }));
+  const result = new Uint8Array(state), view = new DataView(result.buffer), events = [];
+  let selector = null;
+  nextSlots.forEach((slot, index) => {
+    if (slot.referenceId < 0) {
+      events.push({ slot: index, kind: "inactive" });
+      return;
+    }
+    let cursor = 0, validCursor = slot.cursor >= slot.words.length, negativeFrame = false;
+    while (cursor < slot.words.length) {
+      if (cursor === slot.cursor) validCursor = true;
+      const word = slot.words[cursor];
+      if (word === 0x4000002f) {
+        cursor = nativeScriptOperandEnd(slot.words, cursor);
+      } else {
+        if (word >= 0x40000000) {
+          throw new Error(`Secondary slot ${index} contains unsupported control words; no partial update was applied.`);
+        }
+        negativeFrame ||= word < 0;
+        cursor++;
+      }
+    }
+    if (!validCursor) throw new Error("Secondary frame cursor must not point inside a rand2 operand.");
+    if (slot.pendingBaseFrame) {
+      if (slot.cursor !== 0 || slot.words.length === 0 || negativeFrame) {
+        throw new Error("A pending secondary base-frame prefix requires an unconsumed stream without negative literal frames.");
+      }
+      slot.referenceId = readNativeSecondaryFrame(slot.words, 0, nextRandom).value;
+      slot.pendingBaseFrame = false;
+    }
+    if (slot.cursor >= slot.words.length) {
+      slot.repeats = (slot.repeats - 1) | 0;
+      if (slot.repeats > 0) {
+        if (slot.repeats === 998) slot.repeats = 999;
+        if (restart === null) {
+          throw new Error(`Secondary slot ${index} requires native action reselection for action ${slot.actionId} ` +
+            `with repeat count ${slot.repeats}; supply explicit restart inputs.`);
+        }
+        const action = secondaryRestartAction(restart, slot.actionId);
+        const chosen = selectNativeSecondaryVariant(selector ?? restart.selector, action.variants.length);
+        const prepared = action.sequences
+          ? prepareNativeFrameProgram(action.variants[chosen.variant], chosen.selector, restart.frameInventory) : null;
+        selector = prepared?.selector ?? chosen.selector;
+        slot.words = prepared?.words ?? [...action.variants[chosen.variant]];
+        slot.cursor = 0;
+        slot.pendingBaseFrame = true;
+        events.push({ slot: index, kind: "restarted", actionId: slot.actionId,
+          repeats: slot.repeats, variant: chosen.variant, sample: chosen.sample });
+        return;
+      }
+      view.setInt32(0xb4 + index * 4, -1, true);
+      view.setInt32(0xc8 + index * 4, -1, true);
+      slot.referenceId = slot.actionId = -1;
+      slot.flag = 0;
+      events.push({ slot: index, kind: "completed" });
+      return;
+    }
+    const token = readNativeSecondaryFrame(slot.words, slot.cursor, nextRandom);
+    const targetId = token.value;
+    slot.cursor = token.cursor;
+    view.setInt32(0xb4 + index * 4, slot.referenceId, true);
+    view.setInt32(0xc8 + index * 4, targetId, true);
+    events.push({ slot: index, kind: "frame", referenceId: slot.referenceId, targetId });
+  });
+  nextSlots.forEach((slot, index) => { result[0xdc + index] = slot.flag; });
+  return { state: result, slots: nextSlots, events, selector };
+}
+
+export function nativeBallStatesEqual(current, previous) {
+  const a = nativeBallStateKey(current), b = nativeBallStateKey(previous);
+  return a.every((value, index) => value === b[index]);
+}
+
+export class NativeFrameBoundsCache {
+  #slots = Array(4).fill(null);
+  #replacement = 0;
+  #computing = false;
+
+  invalidate() {
+    if (this.#computing) throw new Error("Native bounds cache cannot be invalidated during computation.");
+    this.#slots.fill(null);
+  }
+
+  query(state, computeBounds) {
+    if (this.#computing) throw new Error("Native bounds cache queries cannot be nested.");
+    // The native copy precedes generation, which may rewrite state + 0x4c.
+    const key = nativeBallStateKey(state);
+    let slot = this.#slots.findIndex(entry => entry && entry.key.every((value, index) => value === key[index]));
+    const cacheHit = slot !== -1;
+    let bounds;
+    if (cacheHit) {
+      bounds = { ...this.#slots[slot].bounds };
+    } else {
+      if (typeof computeBounds !== "function") throw new Error("A native bounds cache miss requires a synchronous bounds computation.");
+      this.#computing = true;
+      try {
+        const computed = computeBounds(state);
+        if (!signedRect(computed)) throw new Error("Native bounds computation must return signed 32-bit rectangle fields.");
+        bounds = { left: computed.left, top: computed.top, right: computed.right, bottom: computed.bottom };
+      } finally {
+        this.#computing = false;
+      }
+      slot = (this.#replacement + 1) % 4;
+    }
+    const view = new DataView(state.buffer, state.byteOffset, state.byteLength);
+    ["left", "top", "right", "bottom"].forEach((field, index) => view.setInt32(0x104 + index * 4, bounds[field], true));
+    if (!cacheHit) {
+      this.#slots[slot] = { key, bounds: shortBounds(bounds) };
+      this.#replacement = slot;
+    }
+    return { bounds, cacheHit, slot };
+  }
+}
+
+export function nativeFrameBounds(model, frame) {
+  bodyTextureRequests(model);
+  if (!Number.isInteger(frame) || frame < 0 || frame >= model.frames.length || !model.frameRadii) {
+    throw new Error("Native frame bounds require an explicit sized frame.");
+  }
+  if (!Array.isArray(model.attachments?.balls) ||
+      model.balls.length !== model.baseBallCount + model.attachments.balls.length ||
+      model.motionFrames !== undefined || model.frameGlueBalls !== undefined) {
+    throw new Error("Native frame bounds require complete attachments and no unapplied script motion/glue timeline.");
+  }
+  const points = model.frames[frame], radii = model.frameRadii[frame];
+  if (!Array.from(points).every(point => Array.isArray(point) && point.length === 3 &&
+      [0, 1, 2].every(axis => Number.isInteger(point[axis]) && point[axis] >= -32768 && point[axis] <= 32767)) ||
+      !Array.from(radii).every(radius => Number.isInteger(radius) && radius >= 0 && radius <= 64) ||
+      !Array.from(model.balls).every((ball, index) => ball && typeof ball.visible === "boolean" &&
+        (index < model.baseBallCount || (Number.isInteger(ball.addGroup) && ball.addGroup >= 0 &&
+          (ball.addGroup === 0 || !ball.visible))))) {
+    throw new Error("Native frame bounds require dense signed-short Cartesian points, radii and explicit visibility/group flags.");
+  }
+  // Native extrema start at +/-9999 and include zero-radius balls.
+  let left = 9999, top = 9999, right = -9999, bottom = -9999, included = false;
+  model.balls.forEach((ball, index) => {
+    if (!ball.visible || (index >= model.baseBallCount && ball.addGroup !== 0)) return;
+    included = true;
+    left = Math.min(left, points[index][0] - radii[index]);
+    top = Math.min(top, points[index][1] - radii[index]);
+    right = Math.max(right, points[index][0] + radii[index]);
+    bottom = Math.max(bottom, points[index][1] + radii[index]);
+  });
+  if (!included) throw new Error("Native frame bounds with no included balls are not reconstructed.");
+  const computed = { left: left - 5, top: top - 5, right: right + 5, bottom: bottom + 5 };
+  const cached = shortBounds(computed);
+  return { computed, cached };
+}
+
+export function nativeLookGeometry(model, frame, drawRect) {
+  const { cached } = nativeFrameBounds(model, frame);
+  const pivot = model.headRotation?.pivot;
+  if (!Number.isInteger(pivot) || pivot < 0 || pivot >= model.baseBallCount || !signedRect(drawRect)) {
+    throw new Error("Native look geometry requires a native neck pivot and signed draw rectangle.");
+  }
+  const neck = model.frames[frame][pivot];
+  return {
+    neckBall: { x: neck[0], y: neck[1] },
+    frameOrigin: { x: cached.left, y: cached.top },
+    drawOrigin: { x: drawRect.left, y: drawRect.top },
+    drawBottom: drawRect.bottom,
+  };
+}
+
+export function moveNativeDrawRect(drawRect, input) {
+  if (!signedRect(drawRect) || !input || typeof input.changed !== "boolean") {
+    throw new Error("Native rectangle movement requires a signed draw rectangle and explicit state-change flag.");
+  }
+  if (!input.changed) return { ...drawRect };
+  if (!Number.isInteger(input.glueBall) || input.glueBall < -0x80000000 || input.glueBall > 0x7fffffff) {
+    throw new Error("Native rectangle movement requires an explicit signed glue selector.");
+  }
+  if (input.glueBall >= 0) throw new Error("Glued native rectangle movement is not reconstructed.");
+  const { currentBounds, previousBoundsAtCurrentTransform } = input;
+  if (!signedRect(currentBounds) || !signedRect(previousBoundsAtCurrentTransform)) {
+    throw new Error("Native rectangle movement requires current bounds and previous bounds sampled at the current transform.");
+  }
+  const dx = (currentBounds.left - previousBoundsAtCurrentTransform.left) | 0;
+  const dy = (currentBounds.top - previousBoundsAtCurrentTransform.top) | 0;
+  const left = (drawRect.left + dx) | 0, top = (drawRect.top + dy) | 0;
+  return { left, top, right: (left + ((currentBounds.right - currentBounds.left) | 0)) | 0,
+    bottom: (top + ((currentBounds.bottom - currentBounds.top) | 0)) | 0 };
+}
+
+export function moveNativeDrawRectFromStates(drawRect, input) {
+  if (!signedRect(drawRect) || !input) throw new Error("Native state movement requires a signed draw rectangle and state snapshots.");
+  const changed = !nativeBallStatesEqual(input.currentState, input.previousState);
+  const currentState = new Uint8Array(input.currentState), previousState = new Uint8Array(input.previousState);
+  if (!changed) {
+    return { drawRect: { ...drawRect }, currentState, previousState, changed, currentQuery: null, previousQuery: null };
+  }
+  const glueBall = new DataView(currentState.buffer).getInt32(0xa0, true);
+  if (glueBall >= 0) throw new Error("Glued native rectangle movement is not reconstructed.");
+  const { cache, computeBounds } = input;
+  if (!(cache instanceof NativeFrameBoundsCache)) throw new Error("Native state movement requires an explicit bounds cache.");
+  const currentQuery = cache.query(currentState, computeBounds);
+  const oldTransform = previousState.slice(0x40, 0x50);
+  previousState.set(currentState.subarray(0x40, 0x50), 0x40);
+  previousState[0x50] = 1;
+  const previousQuery = cache.query(previousState, computeBounds);
+  previousState.set(oldTransform, 0x40);
+  previousState[0x50] = 0;
+  const moved = moveNativeDrawRect(drawRect, { changed, glueBall,
+    currentBounds: currentQuery.bounds, previousBoundsAtCurrentTransform: previousQuery.bounds });
+  return { drawRect: moved, currentState, previousState, changed, currentQuery, previousQuery };
+}
+
+function lineTextureBall(model, line) {
+  const id = line.textureBall;
+  if (id === undefined || id === null) return null;
+  if (!Number.isInteger(id) || (id !== line.start && id !== line.end)) {
+    throw new Error("Inherited line textures must select one of the line endpoints.");
+  }
+  const start = model.balls[line.start], end = model.balls[line.end], ball = model.balls[id];
+  const active = model.frameRadii
+    ? model.frameRadii.some(frame => frame[line.start] > 0 && frame[line.end] > 0)
+    : start.radius > 0 && end.radius > 0;
+  if (!start.visible || !end.visible || !active || ball.texture < 0 || ball.colorIndex < 10 || ball.colorIndex >= 150) return null;
+  return ball;
+}
+
+export function bodyTextureRequests(model, { lineCoats = false, paintballs = false } = {}) {
   validateWhiskers(model);
   const count = model.balls.length;
   if (!Number.isInteger(model.baseBallCount) || model.baseBallCount < 1 || model.baseBallCount > 256 ||
@@ -46,6 +549,15 @@ export function bodyTextureRequests(model) {
     if (!ball.visible || ball.whiskerTip || !active || ball.texture < 0 || ball.colorIndex < 10 || ball.colorIndex >= 150) return;
     requests.set(`${ball.texture}:${ball.colorIndex}`, { index: ball.texture, color: ball.colorIndex });
   });
+  if (lineCoats) {
+    for (const line of model.lines) {
+      const ball = lineTextureBall(model, line);
+      if (ball) requests.set(`${ball.texture}:${ball.colorIndex}`, { index: ball.texture, color: ball.colorIndex });
+    }
+  }
+  if (paintballs) {
+    for (const [key, request] of paintballTextureRequests(model)) requests.set(key, request);
+  }
   if (requests.size > 64) throw new Error("Body preview exceeds the 64-texture limit.");
   return requests;
 }
@@ -59,6 +571,11 @@ export function rawAttachmentModel(base) {
   }
   const addedWhiskers = base.attachments.whiskers === undefined ? [] : base.attachments.whiskers;
   if (!Array.isArray(addedWhiskers)) throw new Error("Added whiskers require an array of connections.");
+  const paintballs = base.paintballs === undefined ? [] : base.paintballs;
+  const addedPaintballs = base.attachments.paintballs === undefined ? [] : base.attachments.paintballs;
+  if (!Array.isArray(paintballs) || !Array.isArray(addedPaintballs) || paintballs.length + addedPaintballs.length > 512) {
+    throw new Error("Paintball attachments require arrays with at most 512 total markings.");
+  }
   const balls = [...base.balls, ...base.attachments.balls];
   for (let index = base.baseBallCount; index < balls.length; index++) {
     const ball = balls[index];
@@ -100,6 +617,7 @@ export function rawAttachmentModel(base) {
   const model = {
     ...base, balls, lines: [...base.lines, ...base.attachments.lines], frames, frameRotations,
     whiskers: [...validateWhiskers(base), ...addedWhiskers],
+    paintballs: [...paintballs, ...addedPaintballs],
     attachmentMode: "raw-parent-offsets",
     limitations: [
       "Added group-0 balls inherit parent rotations and use rotated local offsets, including chained attachments.",
@@ -107,7 +625,7 @@ export function rawAttachmentModel(base) {
       "Breed colors and radii still use the prototype geometry decoder.",
       base.moveStats ? "Move offsets use raw reference-ball rotations." : "Move offsets remain fixed XYZ prototype shifts.",
       "Raw species rotations only: head tracking, actor/species adjustments, morphing and Project Ball are excluded.",
-      "Lines remain flat colored; circle coverage, depth sorting and preview sizing are approximate. No fuzz or paintballs.",
+      "Lines remain flat colored; depth sorting and preview sizing are approximate. Native ball coverage/fuzz requires the surface pass; paintballs are unsupported.",
     ],
   };
   bodyTextureRequests(model);
@@ -382,7 +900,7 @@ function rawMoveModel(base, { frames: source = base.rawFrames, rotate = true } =
       "Move offsets rotate with raw reference-ball bytes and replace, rather than add to, prototype fixed shifts.",
       "Anatomical enlargement and extension stages are off; dynamic actor/head tracking remains unimplemented.",
       "Base skeleton only; added balls and Project Ball are disabled in this mode.",
-      "Breed radii, circle coverage and depth sorting remain approximate. No fuzz or paintballs.",
+      "Breed radii and depth sorting remain approximate. Native ball coverage/fuzz requires the surface pass; paintballs are unsupported.",
     ],
   };
 }
@@ -680,6 +1198,93 @@ function validateHeadRotations(rotations, count) {
   }
 }
 
+function secondaryFrameModel(base, timeline) {
+  bodyTextureRequests(base);
+  const count = base.baseBallCount, frames = base.frames.length, spec = base.frameComposition;
+  const index = value => Number.isInteger(value) && value >= 0 && value < count;
+  const vector = value => Array.isArray(value) && value.length === 3 &&
+    [0, 1, 2].every(axis => Number.isInteger(value[axis]) && value[axis] >= -32768 && value[axis] <= 32767);
+  if (base.balls.length !== count || !Array.isArray(base.rawFrames) || base.rawFrames.length !== frames ||
+      !Array.from(base.rawFrames).every(frame => Array.isArray(frame) && frame.length === count && Array.from(frame).every(vector)) ||
+      !Array.isArray(base.sizing?.changes) || base.sizing.changes.length !== frames ||
+      !Array.from(base.sizing.changes).every(rows => Array.isArray(rows) && rows.length <= count &&
+        Array.from(rows).every(row => row && index(row.ball) && Number.isInteger(row.delta) &&
+          row.delta >= -32768 && row.delta <= 32767)) ||
+      !spec || !Array.isArray(spec.maxSizeBalls) || new Set(spec.maxSizeBalls).size !== spec.maxSizeBalls.length ||
+      !Array.from(base.frameRotations).every(frame => Array.isArray(frame) && frame.length === count &&
+        Array.from(frame).every(rotation => Array.isArray(rotation) && rotation.length === 3 &&
+          [0, 1, 2].every(axis => Number.isInteger(rotation[axis]) && rotation[axis] >= -128 && rotation[axis] <= 127))) ||
+      !Array.from(spec.maxSizeBalls).every(index) || (spec.tongue !== null &&
+        (!spec.tongue || !["jaw", "first", "second"].every(key => index(spec.tongue[key])) ||
+          new Set([spec.tongue.jaw, spec.tongue.first, spec.tongue.second]).size !== 3))) {
+    throw new Error("Secondary composition requires dense raw base frames, size records and explicit native size/tongue metadata.");
+  }
+  const frameIds = base.resourceFrameIds ?? base.frameIds;
+  if (!Array.isArray(timeline) || timeline.length !== frames || !Array.from(timeline).every(slots =>
+      Array.isArray(slots) && slots.length <= 5 && Array.from(slots).every(slot => slot &&
+        [slot.reference, slot.target].every(value => Number.isInteger(value) && value >= 0 && value < frames) &&
+        typeof slot.unrotated === "boolean")) ||
+      (frameIds != null && (!Array.isArray(frameIds) || frameIds.length !== frames ||
+        !Array.from(frameIds).every(value => Number.isInteger(value) && value >= 0 && value <= 0x7fffffff)))) {
+    throw new Error("Secondary composition requires up to five explicit frame pairs per primary frame.");
+  }
+  const short = value => (value << 16) >> 16;
+  const maxima = new Set(spec.maxSizeBalls);
+  const tongues = spec.tongue === null ? [] : [spec.tongue.first, spec.tongue.second];
+  const rawFrames = [], frameRotations = [], changes = [];
+  let applied = 0;
+  base.rawFrames.forEach((frame, frameIndex) => {
+    const output = { points: frame.map(point => [...point]),
+      rotations: base.frameRotations[frameIndex].map(rotation => [...rotation]),
+      changes: base.sizing.changes[frameIndex].map(row => ({ ...row })) };
+    let primary = { points: frame, rotations: base.frameRotations[frameIndex], changes: base.sizing.changes[frameIndex] };
+    for (const slot of timeline[frameIndex]) {
+      if ((frameIds?.[slot.reference] ?? slot.reference) === (frameIds?.[slot.target] ?? slot.target)) continue;
+      const before = base.rawFrames[slot.reference], after = base.rawFrames[slot.target];
+      const sizes = Array(count).fill(0), extra = Array(count).fill(0), original = Array(count).fill(0);
+      for (const row of base.sizing.changes[slot.reference]) sizes[row.ball] = (sizes[row.ball] - row.delta) | 0;
+      for (const row of base.sizing.changes[slot.target]) sizes[row.ball] = (sizes[row.ball] + row.delta) | 0;
+      for (const ball of tongues) extra[ball] = sizes[ball] = Math.max(0, sizes[ball]);
+      for (const { ball, delta } of primary.changes) {
+        if (maxima.has(ball)) {
+          original[ball] = Math.max(0, delta);
+          sizes[ball] = Math.max(sizes[ball], original[ball]);
+        } else sizes[ball] = (sizes[ball] + delta) | 0;
+      }
+      for (let ball = 0; ball < count; ball++) {
+        let offset = after[ball].map((value, axis) => value - before[ball][axis]);
+        if (!slot.unrotated) offset = rotateRawOffset(offset, output.rotations[ball]);
+        output.points[ball] = output.points[ball].map((value, axis) => short(value + offset[axis]));
+      }
+      if (tongues.some(ball => sizes[ball] > 0)) {
+        const jaw = spec.tongue.jaw;
+        for (const ball of tongues) {
+          const originalOffset = primary.points[ball].map((value, axis) => value - primary.points[jaw][axis]);
+          let offset = after[ball].map((value, axis) => value - before[jaw][axis]);
+          if (!slot.unrotated) offset = rotateRawOffset(offset, output.rotations[jaw]);
+          const total = (extra[ball] + original[ball]) | 0;
+          if (total > 0) {
+            const percent = Math.trunc(Math.imul(extra[ball], 100) / total);
+            offset = offset.map((value, axis) =>
+              (originalOffset[axis] + Math.trunc(Math.imul(value - originalOffset[axis], percent) / 100)) | 0);
+          }
+          output.points[ball] = primary.points[jaw].map((value, axis) => short(value + offset[axis]));
+          output.rotations[ball] = [...primary.rotations[jaw]];
+        }
+      }
+      output.changes = sizes.flatMap((value, ball) => value === 0 ? [] : [{ ball, delta: short(value) }]);
+      // Later native calls reuse the scratch frame as both source and destination.
+      primary = output;
+      applied++;
+    }
+    rawFrames.push(output.points);
+    frameRotations.push(output.rotations);
+    changes.push(output.changes);
+  });
+  return { ...base, rawFrames, frameRotations, sizing: { ...base.sizing, changes },
+    secondaryFrameStats: { applied } };
+}
+
 function headRotationModel(base, rotations) {
   bodyTextureRequests(base);
   validateHeadRotations(rotations, base.frames.length);
@@ -711,8 +1316,12 @@ function headRotationModel(base, rotations) {
 export function prepareBodyModel(base, {
   attachments = false, projections = false, moves = false, head = false, extensions = false, legs = false,
   ears = false, feet = false, sizes = false, scales = false, fatness = 50, age = null, ageAnatomy = false,
-  headRotations = null,
+  headRotations = null, secondaryFrames = null,
 } = {}) {
+  if (secondaryFrames !== null) {
+    if (!sizes || !moves) throw new Error("Secondary frames require native sizing and rotated Move processing.");
+    base = secondaryFrameModel(base, secondaryFrames);
+  }
   if (typeof ageAnatomy !== "boolean" || (ageAnatomy && age === null)) {
     throw new Error("Partial age anatomy requires an explicit native age and a boolean option.");
   }
@@ -743,6 +1352,10 @@ export function prepareBodyModel(base, {
   return {
     ...model,
     limitations: [
+      ...(secondaryFrames !== null ? [
+        "Explicit secondary frame pairs compose raw positions and size records before anatomy, Move and attachments.",
+        "Frame pairs are caller-selected snapshots; secondary script scheduling and live world-look commands remain disabled.",
+      ] : []),
       ...(headRotations !== null ? [
         "Explicit head angles rotate native head members around the neck after projections/attachments and before scale.",
         "Matching head texture bases are rotated after raw animation bases. Eye targeting and automatic head tracking are not simulated.",
@@ -786,7 +1399,7 @@ export function prepareBodyModel(base, {
             ...(model.ageAnatomyStats.projections.mismatched.length ? [
               `Project Ball endpoint mismatch in source rows ${model.ageAnatomyStats.projections.mismatched.map(index => index + 1).join(", ")}: juvenile rows are ignored; adult endpoints fade toward 100% as in the original engine.`,
             ] : []),
-            "Age added balls retain the adult inventory and styling, flatten parent chains, and blend offsets, own sizes and fuzz when list counts agree. Fuzz rendering remains unsupported.",
+            "Age added balls retain the adult inventory and styling, flatten parent chains, and blend offsets, own sizes and fuzz when list counts agree. Ball fuzz rendering requires the native surface pass.",
             ...(!model.ageAnatomyStats.added.compatible ? [
               `Added-ball list count mismatch (${model.ageAnatomyStats.added.adultCount} adult, ${model.ageAnatomyStats.added.juvenileCount} juvenile): native fallback retains all adult added parameters.`,
             ] : []),
@@ -802,8 +1415,8 @@ export function prepareBodyModel(base, {
       "Dynamic leg adjustments, full anatomical growth and automatic actor/head tracking remain unimplemented.",
       "Whiskers follow their animated root/tip points, use tip colors and draw with their root; tip circles and textures are suppressed. Native random twitch is not simulated.",
       sizes
-        ? "Native radius arithmetic is reconstructed; Canvas coverage and depth sorting remain approximate. No fuzz or paintballs."
-        : "Final radius conversion, added-ball size offsets, circle coverage and depth sorting remain approximate. No fuzz or paintballs.",
+        ? "Native radius arithmetic is reconstructed; depth sorting remains approximate. Native ball coverage/fuzz requires the surface pass; paintballs are unsupported."
+        : "Final radius conversion, added-ball size offsets and depth sorting remain approximate. Native ball coverage/fuzz requires sizing and the surface pass; paintballs are unsupported.",
     ],
   };
 }
@@ -852,13 +1465,31 @@ function projectBodyModel(base, { attachments, projections }) {
       "Projection changes XYZ only, not sizes, rotation bytes, visibility or textures.",
       base.moveStats ? "Move offsets use raw reference-ball rotations before projection." : "Move offsets remain fixed XYZ prototype shifts.",
       "Anatomical enlargement and extension stages are off; dynamic actor/head adjustments remain unimplemented.",
-      "Breed radii still use the prototype decoder; fuzz, paintballs and native circle rendering are absent.",
+      "Breed radii still use the prototype decoder; native ball coverage/fuzz requires sizing and the surface pass. Paintballs are unsupported.",
     ],
   };
 }
 
 export class BaseTexturePreview {
-  constructor(model, pixels, { eyelids = null, gaze = null } = {}) {
+  constructor(model, pixels, { eyelids = null, gaze = null, fur = null, lineFur = null, paintballs = false } = {}) {
+    if (typeof paintballs !== "boolean" || (paintballs && fur === null)) {
+      throw new Error("Paintball rendering requires native ball surfaces and an explicit boolean option.");
+    }
+    if (fur !== null && (!(fur instanceof NativeFuzzLookup) || !model.frameRadii)) {
+      throw new Error("Native ball fur requires native frame sizing and an initialized fuzz lookup.");
+    }
+    this.fur = fur;
+    if (lineFur !== null && (!(lineFur instanceof NativeLineFuzzLookup) || !model.frameRadii)) {
+      throw new Error("Native line fur requires native frame sizing and an initialized line-fuzz lookup.");
+    }
+    this.lineFur = lineFur;
+    this.lineSurfaces = null;
+    this.lastLineFrame = -1;
+    this.lastLineAngle = null;
+    this.lastLineTextured = null;
+    this.surfaces = null;
+    this.lastSurfaceFrame = -1;
+    this.lastSurfaceTextured = null;
     if (gaze !== null && eyelids === null) throw new Error("Iris gaze requires the native eyelid/eye pass.");
     if (Array.isArray(gaze)) {
       if (gaze.length !== model.frames.length) throw new Error("Iris gaze timeline must match the body frame count.");
@@ -869,11 +1500,21 @@ export class BaseTexturePreview {
     } else {
       irisGazeOffset([0, 0], gaze);
     }
-    const requests = bodyTextureRequests(model);
+    const requests = bodyTextureRequests(model, { lineCoats: lineFur !== null, paintballs });
     for (const key of requests.keys()) {
       if (!pixels.has(key)) throw new Error(`Missing required body texture ${key}`);
     }
     this.model = model;
+    this.lineTextures = new Map();
+    if (lineFur !== null) {
+      model.lines.forEach((line, index) => {
+        const ball = lineTextureBall(model, line);
+        if (!ball) return;
+        const source = pixels.get(`${ball.texture}:${ball.colorIndex}`);
+        validateTextureSource(source);
+        this.lineTextures.set(index, source);
+      });
+    }
     this.traces = new Map();
     this.images = new Map();
     this.lastFrame = -1;
@@ -914,18 +1555,33 @@ export class BaseTexturePreview {
       this.eyelids = { eyes, poses, offsets };
     }
     model.balls.forEach((ball, index) => {
-      const diameters = model.frameRadii?.map(frame => frame[index] === 0 ? 0 : Math.max(1, Math.round(frame[index] * BODY_SCALE * 2)));
+      const nativeSizes = fur ? model.frameRadii.map(frame => nativeBallSize(frame[index], ball.fuzz, ball.outline)) : null;
+      const diameters = nativeSizes ? nativeSizes.map(size => size.diameter)
+        : model.frameRadii?.map(frame => frame[index] === 0 ? 0 : Math.max(1, Math.round(frame[index] * BODY_SCALE * 2)));
+      if (fur) nativeBallMaterial(ball.outline, ball.outlineColor, model.palette);
+      if (fur && (typeof ball.color !== "string" || !/^#[0-9a-f]{6}$/i.test(ball.color))) {
+        throw new Error("Native ball fur requires hexadecimal ball colors.");
+      }
       if (!ball.visible || ball.whiskerTip || (diameters ? !diameters.some(value => value > 0) : ball.radius === 0) ||
           ball.texture < 0 || ball.colorIndex < 10 || ball.colorIndex >= 150) return;
       const source = pixels.get(`${ball.texture}:${ball.colorIndex}`);
       const diameter = diameters ? diameters[0] : Math.max(1, Math.round(ball.radius * BODY_SCALE * 2));
       const trace = rawOrientationTrace(model.frameRotations.map(frame => frame[index]),
         source.width, source.height, diameters || diameter,
-        headMembers.has(index) ? model.headRotationFrames : null);
+        headMembers.has(index) ? model.headRotationFrames : null, nativeSizes?.map(size => size.samplesTexture) ?? null);
       // Validate pixel payloads before any partial body can be drawn.
       sampleTexture(source, diameters ? diameters.find(value => value > 0) : diameter);
       this.traces.set(index, { source, diameter, diameters, trace });
     });
+    this.paintballs = paintballs ? preparePaintballRendering(model, pixels, this.traces) : null;
+    this.paintballStats = null;
+    if (this.paintballs && this.eyelids) {
+      const eyes = this.eyelids.eyes;
+      const ids = new Set([eyes.left.ball, eyes.left.iris, eyes.right.ball, eyes.right.iris]);
+      if ([...this.paintballs.byBall.keys()].some(id => ids.has(id))) {
+        throw new Error("Paintballs on eye/iris parents are not yet supported with the separate eyelid pass.");
+      }
+    }
   }
 
   draw(context, frame, textured = true, {
@@ -939,6 +1595,72 @@ export class BaseTexturePreview {
       throw new Error("Body preview frame is out of range.");
     }
     if (this.eyelids && angle !== 0) throw new Error("Eyelid rendering requires the neutral preview camera.");
+    if (this.paintballs && angle !== 0) throw new Error("Paintball rendering requires the neutral preview camera.");
+    if (this.lineFur && (this.lastLineFrame !== frame || this.lastLineAngle !== angle || this.lastLineTextured !== textured)) {
+      const points = projectModel(this.model, 0, angle, 1, frame);
+      const surfaces = new Map();
+      this.model.lines.forEach((line, index) => {
+        if (!this.model.balls[line.start].visible || !this.model.balls[line.end].visible) return;
+        const a = { x: Math.trunc(points[line.start].x), y: Math.trunc(points[line.start].y) };
+        const b = { x: Math.trunc(points[line.end].x), y: Math.trunc(points[line.end].y) };
+        const result = rasterNativeLine({ ...line, a, b, lookup: this.lineFur,
+          source: textured ? this.lineTextures.get(index) ?? null : null,
+          outline: line.extra?.[0] ?? -2,
+          startRadius: this.model.frameRadii[frame][line.start], endRadius: this.model.frameRadii[frame][line.end] });
+        if (result === null) { surfaces.set(index, null); return; }
+        const image = new OffscreenCanvas(result.width, result.height), target = image.getContext("2d");
+        if (!target) throw new Error("Canvas 2D is required for native line fur.");
+        target.putImageData(new ImageData(result.data, result.width, result.height), 0, 0);
+        surfaces.set(index, { image, placement: result.placement,
+          offsetX: result.offsetX + a.x - points[line.start].x,
+          offsetY: result.offsetY + a.y - points[line.start].y });
+      });
+      this.lineSurfaces = surfaces;
+      this.lastLineFrame = frame;
+      this.lastLineAngle = angle;
+      this.lastLineTextured = textured;
+    }
+    if (this.fur && (this.lastSurfaceFrame !== frame || this.lastSurfaceTextured !== textured)) {
+      const surfaces = new Map();
+      const paintballStats = { markings: 0, pixels: 0 };
+      this.model.balls.forEach((ball, index) => {
+        const radius = this.model.frameRadii[frame][index];
+        if (!ball.visible || ball.whiskerTip || radius === 0) return;
+        const texture = textured ? this.traces.get(index) : null;
+        const result = rasterNativeBall({ radius, fuzz: ball.fuzz, color: ball.color, lookup: this.fur,
+          outline: ball.outline, outlineColor: ball.outlineColor, palette: this.model.palette,
+          source: texture?.source ?? null, horizontal: texture?.trace[frame].horizontal ?? 0,
+          vertical: texture?.trace[frame].vertical ?? 0 });
+        const marks = this.paintballs?.byBall.get(index) ?? [];
+        for (let i = marks.length - 1; i >= 0; i--) {
+          const id = marks[i], state = this.paintballs.frames[frame][id];
+          if (!state) continue;
+          const paint = rasterNativePaintball({ parent: { ...ball, radius }, geometry: state.geometry,
+            mark: this.paintballs.rows[id], lookup: this.fur,
+            source: textured ? this.paintballs.sources.get(id) ?? null : null,
+            horizontal: state.horizontal, vertical: state.vertical });
+          if (!paint) continue;
+          if (paint.width !== result.width || paint.height !== result.height ||
+              paint.offsetX !== result.offsetX || paint.offsetY !== result.offsetY) {
+            throw new Error("Paintball surface does not match its prepared parent.");
+          }
+          for (let at = 0; at < paint.data.length; at += 4) {
+            if (paint.data[at + 3]) result.data.set(paint.data.subarray(at, at + 4), at);
+          }
+          if (paint.paintedPixels) paintballStats.markings++;
+          paintballStats.pixels += paint.paintedPixels;
+        }
+        const image = new OffscreenCanvas(result.width, result.height);
+        const target = image.getContext("2d");
+        if (!target) throw new Error("Canvas 2D is required for native ball fur.");
+        target.putImageData(new ImageData(result.data, result.width, result.height), 0, 0);
+        surfaces.set(index, { image, offsetX: result.offsetX, offsetY: result.offsetY });
+      });
+      this.surfaces = surfaces;
+      this.lastSurfaceFrame = frame;
+      this.lastSurfaceTextured = textured;
+      this.paintballStats = this.paintballs ? paintballStats : null;
+    }
     if (this.eyelids && this.lastEyeFrame !== frame) {
       const images = new Map();
       const { eyes, poses, offsets } = this.eyelids;
@@ -962,7 +1684,7 @@ export class BaseTexturePreview {
       this.eyeImages = images;
       this.lastEyeFrame = frame;
     }
-    if (this.lastFrame !== frame && textured) {
+    if (!this.fur && this.lastFrame !== frame && textured) {
       const images = new Map();
       for (const [index, { source, diameter: fixedDiameter, diameters, trace }] of this.traces) {
         const diameter = diameters ? diameters[frame] : fixedDiameter;
@@ -985,7 +1707,8 @@ export class BaseTexturePreview {
     const model = { ...this.model, balls, frames: traced ? this.model.frames : [this.model.frames[frame]] };
     return drawModel(context, model, {
       time: 0, frame: traced ? frame : null, angle, scale: viewScale, x, y,
-      centered: true, ballImages: textured ? this.images : null, eyeImages: this.eyeImages,
+      centered: true, ballImages: textured ? this.images : null, eyeImages: this.eyeImages, ballSurfaces: this.surfaces,
+      lineSurfaces: this.lineSurfaces,
     });
   }
 }

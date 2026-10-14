@@ -3,6 +3,8 @@ import { rawOrientationTrace } from "./texture-orientation.js";
 import { BaseTexturePreview, bodyTextureRequests, prepareBodyModel } from "./texture-body.js";
 import { headAimTrace } from "./motion.js";
 import { eyelidExpressionTargets, eyelidPose, blinkTrace, eyelidAimTrace, irisAimTrace } from "./eyelids.js";
+import { NativeFuzzLookup, NATIVE_FUZZ_SAMPLE_COUNT } from "./ball-surface.js";
+import { NativeLineFuzzLookup } from "./line-surface.js";
 
 const breed = document.getElementById("breed");
 const reload = document.getElementById("reload");
@@ -102,6 +104,34 @@ const bodyLegs = document.getElementById("body-legs");
 const bodyEars = document.getElementById("body-ears");
 const bodyFeet = document.getElementById("body-feet");
 const bodySizes = document.getElementById("body-sizes");
+const bodyFur = document.getElementById("body-fur");
+const bodyPaintballs = document.getElementById("body-paintballs");
+let bodyFurLookup = null;
+let bodyLineFurLookup = null;
+
+function previewLineFurLookup() {
+  if (bodyLineFurLookup === null) {
+    const sample = new Uint16Array(1);
+    bodyLineFurLookup = new NativeLineFuzzLookup(() => crypto.getRandomValues(sample)[0] & 32767);
+  }
+  return bodyLineFurLookup;
+}
+
+function previewFurLookup() {
+  if (bodyFurLookup === null) {
+    const samples = new Uint16Array(NATIVE_FUZZ_SAMPLE_COUNT);
+    for (let offset = 0; offset < samples.length; offset += 32768) {
+      crypto.getRandomValues(samples.subarray(offset, offset + 32768));
+    }
+    let cursor = 0;
+    bodyFurLookup = new NativeFuzzLookup(() => {
+      const sample = samples[cursor++];
+      if (sample === undefined) throw new Error("Fur preview sample inventory exhausted.");
+      return sample & 32767;
+    });
+  }
+  return bodyFurLookup;
+}
 const bodyEyelids = document.getElementById("body-eyelids");
 const bodyEyeExpression = document.getElementById("body-eye-expression");
 const bodyEyeAim = document.getElementById("body-eye-aim");
@@ -165,6 +195,11 @@ function renderBody() {
     bodyStatus.textContent = `${bodyPreview.model.breed}, animation ${bodyPreview.model.animation}: ` +
       `frame ${frame + 1}/${model.frames.length}, ${bodyPreview.traces.size} ${model.frameRadii ? "texture-tracked" : "textured"} balls. ` +
       `${bodyTextures.checked ? "Textures enabled." : "Flat-color comparison."} ` +
+      (bodyPreview.fur ? "Native ball fills and fur enabled. Original outline/material modes active. " : "") +
+      (bodyPreview.lineFur ? `Native fuzzy connecting lines enabled${bodyTextures.checked ? " with inherited coat sampling" : ""}. ` : "") +
+      (bodyPreview.paintballs ? `Native clipped paintballs enabled: ${bodyPreview.paintballStats.markings} nonempty marking surfaces. ` +
+        "Static definition colors; dynamic color-group overrides are not applied. " :
+        model.paintballs?.length ? `${model.paintballs.length} paintball definitions imported; paintball drawing is disabled. ` : "") +
       (bodyPreview.eyelids ? `Native eye pass: ${bodyEyeExpression.options[bodyEyeExpression.selectedIndex].text}. ` : "") +
       (gaze?.mode === 1 ? `Iris offset: ${gaze.x}, ${gaze.y}. ` :
         gaze?.mode === 2 ? "Iris centered before eyelid adjustment. " : "") +
@@ -253,6 +288,8 @@ async function loadBody() {
       throw new Error("Choose a valid native sizing scale profile.");
     }
     if (bodyEyelids.checked && !bodySizes.checked) throw new Error("Enable native frame sizing to render eyelids.");
+    if (bodyFur.checked && !bodySizes.checked) throw new Error("Enable native frame sizing to render ball fur.");
+    if (bodyPaintballs.checked && !bodyFur.checked) throw new Error("Enable native ball fills and fur to render paintballs.");
     const eyeState = bodyEyelids.checked ? eyelidExpressionTargets(
       { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 }, bodyEyeExpression.value) : null;
     const aimEyes = eyeState !== null && bodyEyeAim.checked;
@@ -308,7 +345,7 @@ async function loadBody() {
       headRotations: headRotation === null ? null : bodyHeadAim.checked
         ? headAimTrace([0, 0, 0], headRotation, base.frames.length) : base.frames.map(() => headRotation),
     });
-    const requests = bodyTextureRequests(model);
+    const requests = bodyTextureRequests(model, { lineCoats: bodyFur.checked, paintballs: bodyPaintballs.checked });
     const pixels = new Map(await Promise.all([...requests].map(async ([key, request]) => {
       const texture = breedTextures.textures.find(item => item.index === request.index);
       if (!texture?.available) throw new Error(texture?.error || `Missing texture ${request.index}`);
@@ -328,6 +365,9 @@ async function loadBody() {
     const gazeFrames = aimGaze ? irisAimTrace({ x: 0, y: 0 }, gaze, model.frames.length) : null;
     bodyPreview = new BaseTexturePreview(model, pixels, {
       eyelids: eyeFrames ? eyeFrames.map(frame => frame.eyes) : eyeState, gaze: gazeFrames ?? gaze,
+      fur: bodyFur.checked ? previewFurLookup() : null,
+      lineFur: bodyFur.checked ? previewLineFurLookup() : null,
+      paintballs: bodyPaintballs.checked,
     });
     bodyBlinkFrames = blinkOptions ? eyeFrames : null;
     bodyEyeFrames = aimEyes ? eyeFrames : null;
@@ -523,7 +563,7 @@ async function load() {
   breedTextures = null;
   clearBody();
   bodyAnimation.disabled = bodyAttachments.disabled = bodyProjections.disabled = bodyMoves.disabled = bodyHead.disabled =
-    bodyExtensions.disabled = bodyLegs.disabled = bodyEars.disabled = bodyFeet.disabled = bodySizes.disabled =
+    bodyExtensions.disabled = bodyLegs.disabled = bodyEars.disabled = bodyFeet.disabled = bodySizes.disabled = bodyFur.disabled = bodyPaintballs.disabled =
     bodyScale.disabled = bodyFatness.disabled = bodyAge.disabled = true;
   clearPlacement();
   error.hidden = true;
@@ -549,7 +589,7 @@ async function load() {
     gallery.replaceChildren(...cards);
     breedTextures = result;
     bodyAnimation.disabled = bodyAttachments.disabled = bodyProjections.disabled = bodyMoves.disabled = bodyHead.disabled =
-      bodyExtensions.disabled = bodyLegs.disabled = bodyEars.disabled = bodyFeet.disabled = bodySizes.disabled = bodyLoad.disabled = false;
+      bodyExtensions.disabled = bodyLegs.disabled = bodyEars.disabled = bodyFeet.disabled = bodySizes.disabled = bodyFur.disabled = bodyPaintballs.disabled = bodyLoad.disabled = false;
     bodyScale.disabled = bodyFatness.disabled = !bodySizes.checked;
     bodyAge.disabled = !bodySizes.checked || !["growth", "anatomy"].includes(bodyScale.value);
     limitations.replaceChildren(...result.limitations.map(text => element("li", text)));
@@ -638,6 +678,8 @@ orientationFrame.addEventListener("input", renderPlacement);
 bodyLoad.addEventListener("click", loadBody);
 bodyAnimation.addEventListener("input", clearBody);
 bodyAttachments.addEventListener("change", clearBody);
+bodyFur.addEventListener("change", clearBody);
+bodyPaintballs.addEventListener("change", clearBody);
 bodyProjections.addEventListener("change", clearBody);
 bodyMoves.addEventListener("change", clearBody);
 bodyHead.addEventListener("change", clearBody);

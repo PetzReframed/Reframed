@@ -295,9 +295,192 @@ with sync_playwright() as p:
     expect(page.locator("#error")).to_be_hidden()
     print("PASS pending eye changes cancel stale previews; malformed metadata fails and recovers")
 
+    imported_actions = page.evaluate("""async () => {
+      const {prepareBodyModel, BaseTexturePreview, bodyTextureRequests, nativeFrameBounds,
+        nativeLookGeometry, nativeFrameSelection, NativeFrameBoundsCache,
+        stepNativeSecondaryFrames, moveNativeDrawRectFromStates,
+        initializeNativeScriptSelector, resetNativeScriptSelectorCursor,
+        prepareNativeFrameProgram} = await import('/texture-body.js');
+      const {refreshTrackedLookTargets} = await import('/eyelids.js');
+      const get = async url => {
+        const response = await fetch(url);
+        const result = await response.json();
+        if (!response.ok) throw Error(result.error || `Request failed: ${response.status}`);
+        return result;
+      };
+      const catalog = await get('/api/catalog');
+      const fixtures = [{species:'cat',id:361,animation:13,boundaries:[504,550],ranges:[[514,528],[528,542]]},
+        {species:'dog',id:45,animation:19,boundaries:[666,700],ranges:[[675,666],[695,700]]},
+        {species:'cat',id:168,animation:397,boundaries:[13112,13118],
+          programs:[[0x40000033,13112,13113,0x40000033,13114,13118]],
+          expected:[Array.from({length:7},(_,i)=>13112+i)]},
+        {species:'dog',id:8,animation:70,boundaries:[2184,2217],
+          programs:[[0x40000033,2184,2191,0x40000033,2192,2197]],
+          expected:[Array.from({length:14},(_,i)=>2184+i)]}];
+      for (const fixture of fixtures) for (const mode of ['literal','sequence','runtime','boundary-end','boundary-start']) {
+        const randomEndpoints = mode==='sequence', runtimeFrames = mode==='runtime';
+        const boundaryDirection = mode==='boundary-end' ? 1 : mode==='boundary-start' ? -1 : 0;
+        const breed = catalog.breeds.find(breed=>breed.species===fixture.species);
+        if (!breed) throw Error(`Missing fixture species ${fixture.species}`);
+        const source = `species:${fixture.species.toUpperCase()}`;
+        const importedAction = await get(`/api/secondary-action/${breed.id}?${new URLSearchParams({source,action:fixture.id})}`);
+        const expected = fixture.expected ?? fixture.ranges.map(([start,end])=>
+          Array.from({length:Math.abs(end-start)+1},(_,i)=>start+i*Math.sign(end-start)));
+        const expectedPrograms = fixture.programs ?? fixture.ranges.map(([start,end])=>[0x40000033,start,end]);
+        if (importedAction.source!==source || importedAction.id!==fixture.id || JSON.stringify(importedAction.variants)!==JSON.stringify(expected)) {
+          throw Error(`Imported action variant order/expansion differs: ${source} ${fixture.id}`);
+        }
+        const importedSequenceAction = await get(
+          `/api/secondary-sequence-action/${breed.id}?${new URLSearchParams({source,action:fixture.id})}`);
+        if (importedSequenceAction.source!==source || importedSequenceAction.id!==fixture.id ||
+            JSON.stringify(importedSequenceAction.sequenceVariants)!==
+              JSON.stringify(expectedPrograms)) {
+          throw Error('Imported sequence inventory changed source, variant order or original endpoints');
+        }
+        const importedSequenceBefore = JSON.stringify(importedSequenceAction);
+        const action = boundaryDirection ? {...importedAction,variants:importedAction.variants.map(frames=>{
+          const start = boundaryDirection===1 ? frames[0] : frames.at(-1);
+          const end = fixture.boundaries[boundaryDirection===1 ? 1 : 0];
+          return Array.from({length:Math.abs(end-start)+1},(_,i)=>start+i*boundaryDirection);
+        })} : importedAction;
+        const expectedQueues = runtimeFrames
+          ? action.variants.map(frames=>frames.flatMap(frame=>[0x4000002f,frame,frame])) : action.variants;
+        const sequenceAction = boundaryDirection ? {...importedSequenceAction,
+          sequenceVariants:action.variants.map(frames=>[boundaryDirection===1 ? 0x40000034 : 0x40000035,
+            0x4000002f,frames[0],frames[0]])}
+          : runtimeFrames ? {...importedSequenceAction,sequenceVariants:expectedQueues}
+          : randomEndpoints ? {...importedSequenceAction,
+          sequenceVariants:importedSequenceAction.sequenceVariants.map(program=>{
+            const words = [];
+            for (let cursor=0;cursor<program.length;) {
+              const word = program[cursor++];
+              if (word!==0x40000033) { words.push(word); continue; }
+              const start = program[cursor++], end = program[cursor++];
+              words.push(word,0x4000002f,start,start,0x4000002f,end,end);
+            }
+            return words;
+          })} : importedSequenceAction;
+        const sequenceBefore = JSON.stringify(sequenceAction);
+        const sequenceCount = program => program.filter(word=>word===0x40000033).length;
+        const chosenVariant = action.variants.length>1 ? 1 : 0;
+        const firstDraws = boundaryDirection ? 1 : randomEndpoints ? sequenceCount(expectedPrograms[0])*2 : 0;
+        const restartDraws = 1+(boundaryDirection ? 1 : randomEndpoints ? sequenceCount(expectedPrograms[chosenVariant])*2 : 0);
+        const cursorAfter = draws => draws===0 ? 149 : (149+draws-1)%150+1;
+        const base = await get(`/api/texture-model/${breed.id}?animation=${fixture.animation}`);
+        const sourceBefore = JSON.stringify(base), actionBefore = JSON.stringify(action);
+        const initial = new Uint8Array(0x134), initialView = new DataView(initial.buffer);
+        initialView.setInt32(0,base.resourceFrameIds[0],true);
+        initialView.setInt32(0xa0,-1,true);
+        for (let slot=0;slot<5;slot++) {
+          initialView.setInt32(0xb4+slot*4,-1,true);
+          initialView.setInt32(0xc8+slot*4,-1,true);
+        }
+        const poseFor = packet => {
+          const selection = nativeFrameSelection(base,packet);
+          const timeline = base.frames.map(()=>[]);
+          timeline[selection.primary] = selection.secondaryFrames;
+          return prepareBodyModel(base,{sizes:true,moves:true,attachments:true,projections:true,scales:true,
+            secondaryFrames:timeline});
+        };
+        const cache = new NativeFrameBoundsCache();
+        const computeBounds = packet => nativeFrameBounds(poseFor(packet),0).computed;
+        let rawDraws = 0;
+        const nextRaw = () => ++rawDraws <= 150 ? 4 : 596;
+        let state = initial, previous = initial;
+        let selector = resetNativeScriptSelectorCursor(initializeNativeScriptSelector(0,nextRaw),nextRaw);
+        const prepared = prepareNativeFrameProgram(sequenceAction.sequenceVariants[0],selector,base);
+        if (JSON.stringify(prepared.words)!==JSON.stringify(expectedQueues[0]) ||
+            prepared.cursor!==sequenceAction.sequenceVariants[0].length ||
+            prepared.samples.length!==(boundaryDirection?1:runtimeFrames?0:sequenceCount(expectedPrograms[0])*2) ||
+            (randomEndpoints || boundaryDirection ? prepared.selector?.cursor!==cursorAfter(firstDraws) || prepared.samples.some(sample=>sample!==1)
+              : prepared.selector!==null || prepared.samples.some(sample=>sample!==null))) {
+          throw Error('Sequence preparation differs from imported frame expansion or draw order');
+        }
+        selector = prepared.selector ?? selector;
+        const preparedBefore = JSON.stringify(prepared);
+        let slots = [{referenceId:action.variants[0][0],actionId:action.id,repeats:2,cursor:0,flag:1,
+          words:prepared.words,pendingBaseFrame:true}];
+        const firstBounds = cache.query(previous,computeBounds).bounds;
+        let rect = {left:100,top:100,right:100+firstBounds.right-firstBounds.left,
+          bottom:100+firstBounds.bottom-firstBounds.top};
+        const anchor = {x:100-firstBounds.left,y:100-firstBounds.top};
+        const canvas = new OffscreenCanvas(640,480), ctx = canvas.getContext('2d',{willReadFrequently:true});
+        if (!ctx) throw Error('Canvas unavailable');
+        const previewFor = model => new BaseTexturePreview(model,
+          new Map([...bodyTextureRequests(model)].map(([key])=>
+            [key,{width:1,height:1,data:new Uint8ClampedArray([128,128,128,255])}])),
+          {eyelids:{leftClosure:0,rightClosure:0,leftSlant:10,rightSlant:10}});
+        const baseline = previewFor(poseFor(initial));
+        baseline.draw(ctx,0,false);
+        const baselinePixels = ctx.getImageData(0,0,640,480).data;
+        const firstLength = action.variants[0].length, total = firstLength+action.variants[chosenVariant].length+2;
+        const snapshots = [];
+        let changedPixels = false;
+        for (let tick=0;tick<total;tick++) {
+          const step = stepNativeSecondaryFrames(state,slots,{selector,actions:[sequenceAction],frameInventory:base},nextRaw);
+          state = step.state;
+          slots = step.slots;
+          selector = step.selector ?? selector;
+          const expectedKind = tick===firstLength ? 'restarted' : tick===total-1 ? 'completed' : 'frame';
+          if (step.events[0].kind!==expectedKind) throw Error(`Imported action update timing differs: ${source} tick ${tick}`);
+          if (expectedKind==='restarted' && (step.events[0].variant!==chosenVariant || step.events[0].sample!==1 ||
+              selector.cursor!==cursorAfter(firstDraws+restartDraws) ||
+              JSON.stringify(slots[0].words)!==JSON.stringify(expectedQueues[chosenVariant]))) {
+            throw Error('Imported variant reselection used the wrong record or selector cursor');
+          }
+          const beforeRect = JSON.stringify(rect);
+          const moved = moveNativeDrawRectFromStates(rect,{currentState:state,previousState:previous,cache,computeBounds});
+          rect = moved.drawRect;
+          state = previous = moved.currentState;
+          if (expectedKind==='restarted' && (moved.changed || JSON.stringify(rect)!==beforeRect)) {
+            throw Error('Imported restart changed rendered state before its deferred prefix');
+          }
+          const prepared = poseFor(state), bounds = nativeFrameBounds(prepared,0);
+          if (JSON.stringify(bounds.computed)!==JSON.stringify(bounds.cached)) throw Error('Fixture bounds exceed short storage');
+          const look = refreshTrackedLookTargets({head:{yaw:0,pitch:0},iris:{mode:2,x:0,y:0}},
+            {eyesOnly:true,geometry:nativeLookGeometry(prepared,0,rect),
+              context:{reverse:false},tracked:{holdPoint:{x:640,y:240}}});
+          const neck = prepared.frames[0][prepared.headRotation.pivot];
+          if (look.neck.x!==neck[0]+anchor.x || look.neck.y!==neck[1]+anchor.y) {
+            throw Error('Imported action rectangle feedback drifted');
+          }
+          const preview = previewFor(prepared);
+          preview.draw(ctx,0,false);
+          const pixels = ctx.getImageData(0,0,640,480).data;
+          if (pixels.some((v,i)=>v!==baselinePixels[i])) changedPixels = true;
+          if ([0,firstLength+1,total-1].includes(tick) && pixels.some((v,i)=>v!==baselinePixels[i])) {
+            throw Error('Equal-frame or completed imported action did not restore base pixels');
+          }
+          if ([0,firstLength-1,firstLength,firstLength+1,total-2,total-1].includes(tick)) {
+            snapshots.push({preview,pixels});
+          }
+        }
+        for (const snapshot of snapshots.reverse()) {
+          snapshot.preview.draw(ctx,0,false);
+          if (ctx.getImageData(0,0,640,480).data.some((v,i)=>v!==snapshot.pixels[i])) {
+            throw Error('Imported secondary pose changed after backward scrubbing');
+          }
+        }
+        if (!changedPixels || slots[0].referenceId!==-1 || selector.cursor!==cursorAfter(firstDraws+restartDraws) ||
+            rawDraws!==151+(runtimeFrames?firstLength+action.variants[chosenVariant].length+2:0) ||
+            JSON.stringify(prepared)!==preparedBefore || JSON.stringify(sequenceAction)!==sequenceBefore ||
+            JSON.stringify(importedSequenceAction)!==importedSequenceBefore ||
+            JSON.stringify(base)!==sourceBefore || JSON.stringify(action)!==actionBefore) {
+          throw Error('Imported action did not animate/complete or mutated its sources');
+        }
+      }
+      return fixtures.length*5;
+    }""")
+    print(f"PASS {imported_actions} original/synthetic action scenarios: sequence/runtime randomness and header-boundary sequences, native draw counts/reselection, composition, rectangle/look feedback and exact rendering/scrubbing")
+
     count = page.evaluate("""async () => {
-      const {prepareBodyModel, BaseTexturePreview, bodyTextureRequests} = await import('/texture-body.js');
-      const {eyelidExpressionTargets, nativeCircleRows, blinkTrace, eyelidAimTrace, irisAimTrace, rasterEye} = await import('/eyelids.js');
+      const {prepareBodyModel, BaseTexturePreview, bodyTextureRequests, nativeLookGeometry,
+        nativeFrameBounds, NativeFrameBoundsCache, moveNativeDrawRectFromStates,
+        readNativeLookState, withNativeLookState, nativeFrameSelection, stepNativeSecondaryFrames,
+        initializeNativeScriptSelector, resetNativeScriptSelectorCursor} = await import('/texture-body.js');
+      const {eyelidExpressionTargets, nativeCircleRows, blinkTrace, eyelidAimTrace, irisAimTrace, rasterEye,
+        refreshTrackedLookTargets, petEyelidUpdateTrace} = await import('/eyelids.js');
+      const {headAimTrace} = await import('/motion.js');
       const {drawModel} = await import('/renderer.js');
       const get = async url => {
         const response = await fetch(url);
@@ -307,6 +490,7 @@ with sync_playwright() as p:
       const catalog = await get('/api/catalog');
       const state = eyelidExpressionTargets({leftClosure:20,rightClosure:20,leftSlant:10,rightSlant:10}, 'closed');
       let tabbyEarsChecked = false;
+      let secondaryChanged = false;
       for (const breed of catalog.breeds) {
         const base = await get(`/api/texture-model/${breed.id}?animation=1`);
         const source = JSON.stringify(base);
@@ -317,6 +501,22 @@ with sync_playwright() as p:
         }
         const model = prepareBodyModel(base, {sizes:true, scales:true, attachments:true, moves:true, projections:true,
           headRotations:base.frames.map((_,i) => [i % 2 ? -32 : 32, -16, 8])});
+        const previousLook = {head:{yaw:12,pitch:-8},iris:{mode:2,x:0,y:0}};
+        for (let frame=0;frame<model.frames.length;frame++) {
+          const geometry = nativeLookGeometry(model,frame,{left:100,top:100,right:600,bottom:450});
+          const included = model.balls.map((ball,id)=>ball.visible &&
+            (id<model.baseBallCount || ball.addGroup===0) ? id : null).filter(id=>id!==null);
+          const expectedNeck = [0,1].map(axis=>model.frames[frame][model.headRotation.pivot][axis] -
+            (Math.min(9999,...included.map(id=>model.frames[frame][id][axis]-model.frameRadii[frame][id]))-5)+100);
+          const look = refreshTrackedLookTargets(previousLook,{eyesOnly:true,geometry,context:{reverse:false},
+            tracked:{holdPoint:{x:640,y:240}}});
+          if (look.neck.x!==expectedNeck[0] || look.neck.y!==expectedNeck[1] ||
+              look.targets.iris.x!==Math.trunc((640-expectedNeck[0])/10) ||
+              look.targets.iris.y!==Math.trunc((240-expectedNeck[1])/10) ||
+              look.targets.head.yaw!==12 || look.targets.head.pitch!==-8) {
+            throw Error(`Prepared native look geometry differs: ${breed.id} frame ${frame}`);
+          }
+        }
         const pixels = new Map([...bodyTextureRequests(model)].map(([key]) =>
           [key, {width:1,height:1,data:new Uint8ClampedArray([128,128,128,255])}]));
         const plain = new BaseTexturePreview(model,pixels);
@@ -324,6 +524,121 @@ with sync_playwright() as p:
         // Keep pixel readbacks on one backend rather than triggering adaptive GPU/CPU switching.
         const canvas = new OffscreenCanvas(640,480), ctx = canvas.getContext('2d',{willReadFrequently:true});
         if (!ctx) throw Error('Canvas unavailable');
+        const pair = {reference:0,target:Math.min(1,base.frames.length-1),unrotated:false};
+        const headOutputs = headAimTrace([0,0,0],[32,-16,8],base.frames.length);
+        const eyeOutputs = petEyelidUpdateTrace(eyelidExpressionTargets(state,'wide'),state,
+          base.frames.map((_,i)=>({shellFrame:i,scriptResults:[0]})),
+          {initialCountdown:2,closeSample:0,reopenSample:0,lastScriptFrame:-1});
+        const irisOutputs = irisAimTrace({x:0,y:0},{x:35,y:-23},base.frames.length);
+        const lookOutputs = base.frames.map((_,i)=>({
+          headRotation:headOutputs[i],eyelids:eyeOutputs[i].eyes,gaze:irisOutputs[i]}));
+        const repeatSecondary = base.frames.length>=5;
+        let rawDraws = 0;
+        const nextRaw = () => { const index = rawDraws++; return index<150 ? index*4 : 4; };
+        let selector = resetNativeScriptSelectorCursor(initializeNativeScriptSelector(0,nextRaw),nextRaw);
+        const restartActions = [{id:0,variants:[
+          [base.resourceFrameIds[pair.reference]],
+          [base.resourceFrameIds[pair.target],base.resourceFrameIds[pair.reference]],
+        ]}];
+        let secondarySlots = [
+          {referenceId:base.resourceFrameIds[pair.reference],actionId:0,repeats:repeatSecondary?2:1,cursor:0,flag:0,
+            words:(repeatSecondary?[0]:base.frames).map(()=>base.resourceFrameIds[pair.target])},
+          {referenceId:base.resourceFrameIds[pair.reference],actionId:1,repeats:1,cursor:0,flag:1,
+            words:base.frames.slice(0,Math.max(1,Math.floor(base.frames.length/2))).map(()=>base.resourceFrameIds[pair.target])},
+        ];
+        let previousPacket = null;
+        const makeState = frame => {
+          const state = previousPacket === null ? new Uint8Array(0x134) : new Uint8Array(previousPacket);
+          const view = new DataView(state.buffer);
+          view.setInt32(0,base.resourceFrameIds[frame],true);
+          view.setInt32(0xa0,-1,true);
+          if (previousPacket === null) {
+            for (let slot=0;slot<5;slot++) {
+              view.setInt32(0xb4+slot*4,-1,true);
+              view.setInt32(0xc8+slot*4,-1,true);
+            }
+          }
+          const advanced = stepNativeSecondaryFrames(state,secondarySlots,{selector,actions:restartActions});
+          selector = advanced.selector ?? selector;
+          secondarySlots = advanced.slots;
+          previousPacket = withNativeLookState(advanced.state,lookOutputs[frame]);
+          return previousPacket;
+        };
+        const lookStates = base.frames.map((_,frame)=>makeState(frame));
+        const finished = stepNativeSecondaryFrames(previousPacket,secondarySlots);
+        if (finished.slots.some(slot=>slot.referenceId!==-1) ||
+            nativeFrameSelection(base,finished.state).secondaryFrames.length!==0 ||
+            selector.cursor!==(repeatSecondary?2:1) || rawDraws!==151) {
+          throw Error(`Secondary script completion left an active frame pair: ${breed.id}`);
+        }
+        const selections = lookStates.map(packet=>nativeFrameSelection(base,packet));
+        if (selections.some((selection,frame)=>selection.primary!==frame)) {
+          throw Error(`Imported native primary frame IDs differ: ${breed.id}`);
+        }
+        const composed = prepareBodyModel(base,{sizes:true,scales:true,moves:true,attachments:true,projections:true,
+          headRotations:lookStates.map(packet=>readNativeLookState(packet).headRotation),
+          secondaryFrames:selections.map(selection=>selection.secondaryFrames)});
+        if (JSON.stringify(composed.rawFrames)!==JSON.stringify(base.rawFrames)) secondaryChanged = true;
+        const composedPixels = new Map([...bodyTextureRequests(composed)].map(([key]) =>
+          [key,{width:1,height:1,data:new Uint8ClampedArray([128,128,128,255])}]));
+        const cache = new NativeFrameBoundsCache();
+        const computeBounds = packet => {
+          const frame = nativeFrameSelection(base,packet).primary;
+          if (readNativeLookState(packet).headRotation.join()!==composed.headRotationFrames[frame].join()) {
+            throw Error(`Cached geometry does not match head outputs: ${breed.id}`);
+          }
+          return nativeFrameBounds(composed,frame).computed;
+        };
+        let previousState = new Uint8Array(lookStates[0]);
+        const priorBounds = cache.query(previousState,computeBounds).bounds;
+        let drawRect = {left:100,top:100,right:100+priorBounds.right-priorBounds.left,
+          bottom:100+priorBounds.bottom-priorBounds.top};
+        const anchor = {x:100-priorBounds.left,y:100-priorBounds.top};
+        // Prepared frame-only streams advance once per explicit update; action selection remains caller-supplied.
+        const composedLook = composed.frames.map((points,frame)=>{
+          const bounds = nativeFrameBounds(composed,frame);
+          if (JSON.stringify(bounds.computed)!==JSON.stringify(bounds.cached)) {
+            throw Error(`Fixed-transform fixture requires short-representable bounds: ${breed.id}`);
+          }
+          const movement = moveNativeDrawRectFromStates(drawRect,{currentState:lookStates[frame],previousState,
+            cache,computeBounds});
+          drawRect = movement.drawRect;
+          previousState = movement.currentState;
+          const nextQuery = cache.query(previousState);
+          if (!nextQuery.cacheHit || JSON.stringify(nextQuery.bounds)!==JSON.stringify(bounds.cached)) {
+            throw Error(`Post-movement cache lookup differs: ${breed.id} frame ${frame}`);
+          }
+          const look = refreshTrackedLookTargets(previousLook,{
+            eyesOnly:true,geometry:nativeLookGeometry(composed,frame,drawRect),
+            context:{reverse:false},tracked:{holdPoint:{x:640,y:240}},
+          });
+          const neck = points[composed.headRotation.pivot];
+          if (look.neck.x!==neck[0]+anchor.x || look.neck.y!==neck[1]+anchor.y ||
+              drawRect.right-drawRect.left!==bounds.computed.right-bounds.computed.left ||
+              drawRect.bottom-drawRect.top!==bounds.computed.bottom-bounds.computed.top ||
+              look.targets.iris.x!==Math.trunc((640-neck[0]-anchor.x)/10) ||
+              look.targets.iris.y!==Math.trunc((240-neck[1]-anchor.y)/10)) {
+            throw Error(`Rectangle feedback drifted: ${breed.id} frame ${frame}`);
+          }
+          return readNativeLookState(previousState);
+        });
+        const composedPreview = new BaseTexturePreview(composed,composedPixels,{
+          eyelids:composedLook.map(look=>look.eyelids),gaze:composedLook.map(look=>look.gaze)});
+        const directPreview = new BaseTexturePreview(composed,composedPixels,{
+          eyelids:lookOutputs.map(look=>look.eyelids),gaze:lookOutputs.map(look=>look.gaze)});
+        for (const frame of new Set([0,Math.min(1,composed.frames.length-1),composed.frames.length-1])) {
+          composedPreview.draw(ctx,frame,true);
+          const expected = ctx.getImageData(0,0,640,480).data;
+          directPreview.draw(ctx,frame,true);
+          if (ctx.getImageData(0,0,640,480).data.some((value,i)=>value!==expected[i])) {
+            throw Error(`BallState eye outputs changed rendered pixels: ${breed.id}`);
+          }
+          composedPreview.draw(ctx,0,true);
+          composedPreview.draw(ctx,frame,true);
+          if (ctx.getImageData(0,0,640,480).data.some((value,i)=>value!==expected[i])) {
+            throw Error(`Composed frame changed after scrubbing: ${breed.id}`);
+          }
+        }
         const aimedGaze = irisAimTrace({x:0,y:0},{x:35,y:-23},model.frames.length);
         for (const mode of [1,2,'aim']) {
           const gaze = mode === 'aim' ? aimedGaze.map(frame => ({...frame})) : {mode,x:9,y:-4};
@@ -439,9 +754,10 @@ with sync_playwright() as p:
         if (JSON.stringify(base) !== source) throw Error('Eye preview mutated source metadata');
       }
       if (!tabbyEarsChecked) throw Error('Installed Tabby is required for the ear surface regression');
+      if (!secondaryChanged) throw Error('Secondary pairs did not change any real breed geometry');
       return catalog.breeds.length;
     }""")
-    print(f"PASS all {count} breeds: static/aimed gaze pixels, immutable timelines, lid coverage, eased blink/static parity; both Tabby ears retain all 16 surface connections")
+    print(f"PASS all {count} breeds: secondary advancement/reselection, native resource selection and look-output packets, secondary composition, cache-backed rectangle feedback and prepared look geometry, static/aimed gaze pixels, immutable timelines, lid coverage, eased blink/static parity; both Tabby ears retain all 16 surface connections")
     assert page.evaluate("() => localStorage.length") == 0, "Eye lab accessed browser saves"
     assert not audio_requests, f"Sound-free eye lab requested audio: {audio_requests}"
     page.set_viewport_size({"width": 390, "height": 844})

@@ -1,4 +1,4 @@
-const TILE_SIZE = 256;
+export const TILE_SIZE = 256;
 const MAX_ANGLE = 32767;
 
 function integer(value, low, high, label) {
@@ -41,11 +41,18 @@ export function texturePlacement(width, height, diameter, horizontal = 0, vertic
   };
 }
 
-export function sampleTexture(source, diameter, horizontal = 0, vertical = 0) {
-  const placement = texturePlacement(source.width, source.height, diameter, horizontal, vertical);
+export function validateTextureSource(source) {
+  if (!source) throw new Error("Texture source is required");
+  integer(source.width, 1, TILE_SIZE, "Texture width");
+  integer(source.height, 1, TILE_SIZE, "Texture height");
   if (!(source.data instanceof Uint8ClampedArray) || source.data.length !== source.width * source.height * 4) {
     throw new Error("Texture source must contain one RGBA pixel per source image pixel");
   }
+}
+
+export function sampleTexture(source, diameter, horizontal = 0, vertical = 0) {
+  validateTextureSource(source);
+  const placement = texturePlacement(source.width, source.height, diameter, horizontal, vertical);
   const data = new Uint8ClampedArray(diameter * diameter * 4);
   for (let y = 0; y < diameter; y++) {
     for (let x = 0; x < diameter; x++) {

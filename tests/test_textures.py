@@ -174,6 +174,16 @@ class TextureLibraryTests(unittest.TestCase):
             with self.subTest(index=index), self.assertRaises(AssetError):
                 self.library.clip("cat-test", index)
 
+    def test_description_includes_paint_only_coats_and_deduplicates_shared_colors(self):
+        model = {**self.store.model("cat-test"),
+                 "paintballs": [{"texture": 0, "colorIndex": 75}, {"texture": 0, "colorIndex": 65},
+                                {"texture": 0, "colorIndex": 244}, {"texture": -1, "colorIndex": 85}]}
+        with patch.object(self.store, "model", return_value=model), self.assertLogs("petz", level="WARNING"):
+            description = self.library.describe("cat-test")
+        swatches = description["textures"][0]["swatches"]
+        self.assertEqual([swatch["color"] for swatch in swatches], [65, 75])
+        self.assertTrue(all(swatch["url"] for swatch in swatches))
+
     def test_manifest_failure_is_explicit(self):
         self.library.root.mkdir()
         for text in ("[]", '{"version": true, "entries": {}}', '{"version": 1, "entries": {"bad": []}}'):
@@ -269,7 +279,7 @@ class ImportedTextureTests(unittest.TestCase):
                                                         for value in expected_pixels[y * w:(y + 1) * w]) for y in range(h))
                     self.assertEqual(rows, expected)
                     self.assertEqual(sha256(data).hexdigest(), library.entries[metadata["assetFile"]]["pngSha256"])
-        self.assertEqual(count, 283)
+        self.assertEqual(count, 285)
 
 
 if __name__ == "__main__":
