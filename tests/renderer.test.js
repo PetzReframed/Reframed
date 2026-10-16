@@ -1,6 +1,6 @@
 import { drawModel, lineVertices, prepareTraceModel, projectModel, createNativeDepthOrder, stepNativeDepthOrder,
   createNativeDepthOrderState, updateNativeDepthOrderGroups, stepNativeDepthOrderState, setNativeDepthOrderGroup } from "/renderer.js";
-import { YawMotion, advanceAim } from "/motion.js";
+import { YawMotion, advanceAim, nativeFudgerChannels, setNativeFudgerTargets } from "/motion.js";
 import { sampleTexture, texturePlacement } from "/texture-placement.js";
 import { NativeFuzzLookup, NATIVE_FUZZ_SAMPLE_COUNT, nativeBallSize, rasterNativeBall } from "/ball-surface.js";
 import { NativeLineFuzzLookup, nativeLineGeometry, rasterNativeLine } from "/line-surface.js";
@@ -12,13 +12,16 @@ import { rawOrientationTrace, rotationBasis, rotateRawPoint, rotateNativeAddedOf
 import { BaseTexturePreview, bodyTextureRequests, rawAttachmentModel, prepareBodyModel,
   nativeFrameBounds, nativeShadeFrame, prepareNativeShading, prepareNativeDepthOrder, prepareNativeAddedActivity, prepareNativeGroupTimeline,
   setNativeAddedGroupGeometry, stepNativeAddedPose, stepNativeFrameRadii, nativeLookGeometry, moveNativeDrawRect, nativeBallStatesEqual,
-  NativeFrameBoundsCache, moveNativeDrawRectFromStates, readNativeLookState, withNativeLookState,
-  nativeFrameSelection, stepNativeSecondaryFrames, selectNativeSecondaryVariant,
+  NativeFrameBoundsCache, moveNativeDrawRectFromStates, moveNativeGluedDrawRectFromStates, readNativeLookState, withNativeLookState,
+  nativeFrameSelection, stepNativeSecondaryFrames, startNativeLayeredAction, selectNativeSecondaryVariant,
   initializeNativeScriptSelector, resetNativeScriptSelectorCursor, readNativeScriptOperand,
-  prepareNativeFrameSequence, prepareNativeFrameProgram, readNativeStackOperand } from "/texture-body.js";
+  prepareNativeFrameSequence, prepareNativeFrameProgram, readNativeStackOperand,
+  applyNativeFudgerTarget, NATIVE_PRIMARY_LIMITS, prepareNativePrimaryProgram, prepareNativeStoredAction,
+  stepNativePrimaryCommands } from "/texture-body.js";
 import { eyelidExpressionTargets, eyelidPose, nativeCircleRows, eyelidRows, eyelidExtentRows, irisPosition, rasterEye, rasterNativeEye,
   stepBlink, blinkTrace, eyelidAimTrace, petEyelidUpdateTrace, irisGazeOffset, irisAimTrace,
-  nativeBallScreenPoint, irisTargetFromScreen, headTargetFromScreen, refreshTrackedLookTargets } from "/eyelids.js";
+  nativeBallScreenPoint, irisTargetFromScreen, headTargetFromScreen, refreshTrackedLookTargets,
+  applyScriptLookCommand, retargetScriptLookAfterGlue } from "/eyelids.js";
 
 const results = [];
 function depthOrderFrame(depths, extra = {}) {
@@ -1090,6 +1093,98 @@ const neutralEyes = { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSla
 const blinkState = { countdown: 0, closed: false, special: false, leftClosure: 20, rightClosure: 40, savedClosure: 0 };
 const blinkContext = { shellField30: 0, asleep: false, fullness: 50, fatness: 50 };
 const petEyeOptions = { initialCountdown: 0, closeSample: 0, reopenSample: 0, lastScriptFrame: -1 };
+function nativeFudgerFixture() {
+  return Array.from({ length: 59 }, (_, index) => ({ fudgeMode: index % 3, mode: "drift",
+    value: 17, target: -12, velocity: 3, rate: 20, acceleration: 10,
+    damping: .9, braking: 0, aimEnabled: false, resetTarget: 8 }));
+}
+test("native Fudger selectors select individual channels, exact groups and the all-channel group", () => {
+  for (let selector = 0; selector < 59; selector++) {
+    assert(nativeFudgerChannels(selector).join() === String(selector), "Individual selector was treated as a group");
+  }
+  for (const [selector, expected] of [[59,[6,7]],[60,[8,9]],[61,[19,20]],
+    [72,Array.from({length:59},(_,index)=>index)]]) {
+    assert(nativeFudgerChannels(selector).join() === expected.join(), "Native grouped selector differs");
+  }
+  for (const selector of [...Array.from({length:10},(_,index)=>62+index),73,2147483647]) {
+    assert(nativeFudgerChannels(selector).length === 0, "Native empty selector acquired guessed channels");
+  }
+  const selected = nativeFudgerChannels(59);
+  selected[0] = 0;
+  assert(nativeFudgerChannels(59).join() === "6,7", "Returned selection aliases shared state");
+});
+test("native aim target writes preserve dynamics and normalize only FudgeModes one and two", () => {
+  const channels = nativeFudgerFixture();
+  channels[3].fudgeMode = 3; channels[4].fudgeMode = -1;
+  const before = JSON.stringify(channels);
+  for (const [target, angular] of [[-2147483648,0],[-384,-128],[-129,127],[-128,-128],
+    [0,0],[128,128],[129,-127],[384,128],[2147483647,-1]]) {
+    const result = setNativeFudgerTargets(channels,72,target);
+    assert(result.selected.length === 59, "All-channel target missed a slot");
+    for (let index = 0; index < 59; index++) {
+      const old = channels[index], expected = [1,2].includes(old.fudgeMode) ? angular : target;
+      assert(JSON.stringify(result.channels[index]) === JSON.stringify({ ...old,mode:"aim",target:expected }),
+        "SetAimTarget changed a current output, velocity, defaults, enable flag or linear target");
+      assert(result.channels[index] !== old, "Changed channel aliases source");
+    }
+  }
+  assert(JSON.stringify(channels) === before, "Target setter mutated inputs");
+});
+test("selector 59 changes only eyelid closure targets without clamping or retaining a previous selection", () => {
+  const channels = nativeFudgerFixture();
+  channels[6].fudgeMode = channels[7].fudgeMode = 0;
+  const first = setNativeFudgerTargets(channels,59,2147483647);
+  assert(first.selected.join() === "6,7" &&
+    first.channels[6].target === 2147483647 && first.channels[7].target === 2147483647,
+  "Closure targets were clamped or angle-normalized");
+  for (let index = 0; index < 59; index++) if (![6,7].includes(index)) {
+    assert(first.channels[index] === channels[index], "Closure group changed an unrelated channel");
+  }
+  const second = setNativeFudgerTargets(first.channels,0,30);
+  assert(second.selected.join() === "0" && second.channels[6] === first.channels[6] &&
+    second.channels[7] === first.channels[7], "Requested-channel list accumulated across commands");
+  const empty = setNativeFudgerTargets(second.channels,62,-9);
+  assert(empty.selected.length === 0 && empty.channels.every((channel,index)=>channel===second.channels[index]),
+    "Verified empty selection changed channel state");
+});
+test("native target command resolves selector then shared target exactly once even for an empty selection", () => {
+  const channels = nativeFudgerFixture(), samples = [4,8];
+  const result = applyNativeFudgerTarget(channels,
+    [9,0x4000003a,0x4000002f,59,60,0x4000002f,129,131,100],1,()=>samples.shift());
+  assert(samples.length === 0 && result.cursor === 8 && result.selector === 60 && result.target === 131 &&
+    result.selected.join() === "8,9" && result.channels[8].target === -125 && result.channels[9].target === 131,
+  "Target was resampled per channel, operands reversed or native kind ignored");
+  let draws = 0;
+  const empty = applyNativeFudgerTarget(Array(59).fill(null),
+    [0x4000003a,0x4000002f,62,62,0x4000002f,30,30],0,()=>{draws++;return 0;});
+  assert(draws === 2 && empty.selected.length === 0 && empty.cursor === 7,
+    "Empty selection skipped operand evaluation or accessed inactive channels");
+});
+test("native Fudger dispatch rejects missing selected state and unsafe selectors without partial writes", () => {
+  const channels = nativeFudgerFixture(), before = JSON.stringify(channels);
+  const missing = [...channels]; missing[7] = null;
+  const calls = [
+    ...[-1,-2147483648,1.5,NaN,2147483648].map(selector=>()=>nativeFudgerChannels(selector)),
+    () => setNativeFudgerTargets([],59,30),
+    () => setNativeFudgerTargets(missing,59,30),
+    () => setNativeFudgerTargets(channels.map(channel=>({...channel,fudgeMode:undefined})),0,30),
+    () => setNativeFudgerTargets(channels,0,2147483648),
+    () => applyNativeFudgerTarget(channels,[0x4000003b,59,30],0),
+    () => applyNativeFudgerTarget(channels,[0x4000003a,59],0),
+    () => applyNativeFudgerTarget(channels,[0x4000003a,59,0x4000002f,0,100],0),
+    () => applyNativeFudgerTarget(channels,[0x4000003a,59,0x4000002f,0,100],0,()=>Promise.resolve(0)),
+  ];
+  for (const call of calls) {
+    let rejected = false; try { call(); } catch { rejected = true; }
+    assert(rejected,"Invalid native target command produced a partial success");
+  }
+  let draws = 0, rejected = false;
+  try { applyNativeFudgerTarget(channels,[0x4000003a,0x4000002f,59,59,0x4000002f,0,100],0,
+    ()=>{if(++draws===2)throw new Error("Random provider unavailable");return 0;}); }
+  catch(error) { rejected = error.message === "Random provider unavailable"; }
+  assert(rejected && draws === 2 && JSON.stringify(channels) === before,
+    "Provider failure was hidden, draws rolled back or source state changed");
+});
 const lookContext = { neck: { x: 0, y: 0 }, reverse: false, distanceDivisor: 24,
   bodyAlignment: 0, trackingMode: 0, facing: 0, yawLimits: { min: -64, max: 64 } };
 const previousLook = { head: { yaw: 12, pitch: -8 }, iris: { mode: 2, x: 7, y: -9 } };
@@ -1100,6 +1195,131 @@ const trackedLookInput = {
   context: { reverse: false, distanceDivisor: 24, bodyAlignment: 100,
     trackingMode: 1, yawLimits: { min: -64, max: 64 } },
 };
+function scriptLookState() {
+  return { defaultDistanceDivisor: 24, distanceDivisor: 7, headMode: 9, gazeMode: 0,
+    eyesOnly: true, tracked: trackedLookInput.tracked, lookAtUserPending: false,
+    channels: Object.fromEntries(["headYaw", "headPitch", "irisX", "irisY", "headRoll"].map(key =>
+      [key, { mode: "drift", target: 33, value: 17, velocity: 3, aimEnabled: false,
+        rate: 20, acceleration: 10, damping: .9, braking: 0 }])) };
+}
+test("script look forward resets tracking and targets without resetting channel dynamics or roll", () => {
+  const state = scriptLookState(), before = JSON.stringify(state);
+  const next = applyScriptLookCommand(state, "lookFoward0", null, () => { throw new Error("Unexpected random draw"); });
+  assert(next.distanceDivisor === 24 && next.headMode === 0 && next.gazeMode === 1 &&
+    next.eyesOnly === false && next.tracked === null && next.lookAtUserPending === false,
+  "ResetHeadEyes fields or forward mode differ");
+  for (const key of ["headYaw", "headPitch", "irisX", "irisY"]) {
+    assert(JSON.stringify(next.channels[key]) === JSON.stringify({ ...state.channels[key], mode: "aim", target: 0 }),
+      "SetAimTarget changed current output, velocity, rate or enable flag");
+    assert(next.channels[key] !== state.channels[key], "Changed channel aliases its source");
+  }
+  assert(JSON.stringify(next.channels.headRoll) === JSON.stringify(state.channels.headRoll), "SCP forward reset character-level roll");
+  assert(JSON.stringify(state) === before, "Look command mutated its source");
+});
+test("script look at user negates current body yaw including both signed endpoints", () => {
+  for (let bodyYaw = -128; bodyYaw <= 128; bodyYaw++) {
+    const next = applyScriptLookCommand(scriptLookState(), "lookAtUser0", { bodyYaw },
+      () => { throw new Error("Unexpected random draw"); });
+    assert(next.channels.headYaw.target === -bodyYaw && next.channels.headPitch.target === 0 &&
+      next.channels.irisX.target === 0 && next.channels.irisY.target === 0 &&
+      next.gazeMode === 2 && next.lookAtUserPending && next.tracked === null,
+    "User look used a screen point, alignment cache or incorrect head/iris mode");
+  }
+});
+test("random script look uses two ordered raw draws and shell bounds with reset divisor and facing zero", () => {
+  const state = scriptLookState(), before = JSON.stringify(state);
+  const input = { shellRect: { left: -20, top: 10, right: 81, bottom: 65 },
+    geometry: trackedLookInput.geometry,
+    context: { ...trackedLookInput.context, distanceDivisor: 1, neck: { x: 900, y: 900 }, facing: 1 } };
+  const samples = [123 * 4 + 3, 67 * 4 + 2];
+  const next = applyScriptLookCommand(state, "lookAtRandomPt0", input, () => samples.shift());
+  const expected = headTargetFromScreen({ x: 2, y: 22 }, { ...trackedLookInput.context,
+    neck: { x: 100, y: 100 }, facing: 0, distanceDivisor: 24 });
+  assert(samples.length === 0 && next.channels.headYaw.target === expected.head.yaw &&
+    next.channels.headPitch.target === expected.head.pitch && next.channels.irisX.target === -9 &&
+    next.channels.irisY.target === -7 && next.gazeMode === 1 && next.distanceDivisor === 24,
+  "Shell sampling, reset divisor or native geometry conversion differs");
+  assert(JSON.stringify(state) === before, "Random command mutated state");
+});
+test("random script look exhausts raw samples with exclusive edges and no research RNG substitution", () => {
+  const state = scriptLookState(), shellRect = { left: -50, top: -80, right: 51, bottom: 89 };
+  const input = { shellRect, geometry: trackedLookInput.geometry, context: lookContext };
+  for (let raw = 0; raw < 32768; raw++) {
+    let draws = 0;
+    const next = applyScriptLookCommand(state, "lookAtRandomPt0", input, () => ++draws === 1 ? raw : 32767 - raw);
+    const target = { x: -50 + (raw >> 2) % 101, y: -80 + ((32767 - raw) >> 2) % 169 };
+    const expected = headTargetFromScreen(target, { ...lookContext, neck: { x: 100, y: 100 } });
+    assert(draws === 2 && next.channels.headYaw.target === expected.head.yaw &&
+      next.channels.headPitch.target === expected.head.pitch &&
+      next.channels.irisX.target === expected.iris.x && next.channels.irisY.target === expected.iris.y,
+    "Raw draw count/order, shift or rectangle modulus differs");
+  }
+  let draws = 0;
+  const next = applyScriptLookCommand({ ...state, defaultDistanceDivisor: 0 }, "lookAtRandomPt0",
+    { ...input, shellRect: { left: 100, top: 100, right: 101, bottom: 101 } }, () => { draws++; return 32767; });
+  assert(draws === 2 && next.channels.headYaw.target === 0 && next.channels.irisX.target === 0,
+    "One-pixel/coincident rectangle skipped draws or divided by zero");
+});
+test("look-at-user glue retarget is per call, sticky across later look commands and strictly outside six units", () => {
+  const user = applyScriptLookCommand(scriptLookState(), "lookAtUser0", { bodyYaw: 126 });
+  const forward = applyScriptLookCommand(user, "lookFoward0");
+  assert(forward.lookAtUserPending && forward.gazeMode === 1, "Later forward command cleared the per-call flag");
+  for (const headingDifference of [-7, -6, 0, 6, 7]) {
+    const motion = new YawMotion();
+    motion.yaw = 126;
+    if (Math.abs(headingDifference) > 6) motion.correctFrameHeading(headingDifference);
+    const next = retargetScriptLookAfterGlue(forward, { headingDifference, bodyYaw: motion.yaw });
+    assert(next.channels.headYaw.target === (Math.abs(headingDifference) > 6 ? -motion.yaw : 0),
+      "Glue retarget ignored the strict threshold or corrected wrapped yaw");
+    assert(next.gazeMode === 1 && next.channels.headPitch.target === 0 &&
+      next.channels.headYaw.value === 17 && next.channels.headYaw.velocity === 3 && next.lookAtUserPending,
+    "Glue retarget advanced channels, changed gaze mode or consumed the per-call flag");
+  }
+  const fresh = { ...forward, lookAtUserPending: false };
+  assert(retargetScriptLookAfterGlue(fresh, { headingDifference: 7 }) === fresh &&
+    retargetScriptLookAfterGlue(forward, { headingDifference: 6 }) === forward,
+  "Skipped retarget read an unused body yaw");
+  assert(forward.channels.headYaw.target === 0, "Glue retarget mutated prior state");
+});
+test("script look clears tracking before the existing tracked-target refresh", () => {
+  const next = applyScriptLookCommand(scriptLookState(), "lookAtUser0", { bodyYaw: 64 });
+  const targets = { head: { yaw: next.channels.headYaw.target, pitch: next.channels.headPitch.target },
+    iris: { mode: next.gazeMode, x: next.channels.irisX.target, y: next.channels.irisY.target } };
+  const refreshed = refreshTrackedLookTargets(targets, { tracked: next.tracked });
+  assert(refreshed.refreshed === "none" && JSON.stringify(refreshed.targets) === JSON.stringify(targets),
+    "Previously tracked sprite overwrote the script command or null tracking reset targets");
+});
+test("script look rejects missing facts, invalid raw samples and unsupported numerical domains", () => {
+  const state = scriptLookState();
+  const input = { shellRect: { left: 0, top: 0, right: 20, bottom: 20 },
+    geometry: trackedLookInput.geometry, context: lookContext };
+  const calls = [
+    () => applyScriptLookCommand(state, "LookForward"),
+    ...[null, {}, { ...state, defaultDistanceDivisor: .5 }, { ...state, lookAtUserPending: 0 },
+      { ...state, channels: {} }].map(bad => () => applyScriptLookCommand(bad, "lookFoward0")),
+    ...[undefined, NaN, .5, -129, 129].map(bodyYaw => () => applyScriptLookCommand(state, "lookAtUser0", { bodyYaw })),
+    ...[undefined, {}, { left: 0, top: 0, right: 0, bottom: 1 },
+      { left: 1, top: 0, right: 0, bottom: 1 }, { left: -2147483648, top: 0, right: 0, bottom: 1 }]
+      .map(shellRect => () => applyScriptLookCommand(state, "lookAtRandomPt0", { ...input, shellRect }, () => 0)),
+    ...[-1, .5, 32768, Promise.resolve(0)].map(sample =>
+      () => applyScriptLookCommand(state, "lookAtRandomPt0", input, () => sample)),
+    () => applyScriptLookCommand(state, "lookAtRandomPt0", input),
+    () => applyScriptLookCommand(state, "lookAtRandomPt0", { ...input, geometry: null }, () => 0),
+    () => applyScriptLookCommand(state, "lookAtRandomPt0", { ...input, context: null }, () => 0),
+    () => applyScriptLookCommand({ ...state, defaultDistanceDivisor: 0 }, "lookAtRandomPt0", input, () => 0),
+    () => retargetScriptLookAfterGlue(state, { headingDifference: NaN }),
+    () => retargetScriptLookAfterGlue({ ...state, lookAtUserPending: true }, { headingDifference: 7, bodyYaw: 129 }),
+  ];
+  for (const call of calls) {
+    let rejected = false;
+    try { call(); } catch { rejected = true; }
+    assert(rejected, "Invalid script look input produced a guessed result");
+  }
+  let draws = 0, rejected = false;
+  try { applyScriptLookCommand(state, "lookAtRandomPt0", input, () => { if (++draws === 2) throw new Error("RNG unavailable"); return 0; }); }
+  catch (error) { rejected = error.message === "RNG unavailable"; }
+  assert(rejected && draws === 2, "Random provider failure was hidden or extra samples consumed");
+});
 test("tracked look refresh uses hold-point and pre-easing neck geometry, not rectangle center", () => {
   const refreshed = refreshTrackedLookTargets(previousLook, trackedLookInput);
   assert(JSON.stringify(refreshed.neck) === '{"x":100,"y":100}', "Neck did not use frame/draw translation");
@@ -1827,6 +2047,24 @@ test("paintball offsets round halves away from zero before raw and head rotation
     rotation: [0,64,0], headRotation: [0,0,64] });
   assert(result.point.join() === "0,10,0", "Head rotation ran before the raw parent transform");
 });
+test("paintball actor yaw follows raw and head rotations before projection and rear-rim placement", () => {
+  const result = nativePaintballGeometry({ ...paintGeometryFixture, project: false,
+    rotation: [0,0,64], headRotation: [0,64,0], actorYaw: 64 });
+  assert(result.point.join() === "0,-10,0", "Actor yaw ran before the head transform");
+  const diagonal = nativePaintballGeometry({ ...paintGeometryFixture, actorYaw: 32 });
+  assert(diagonal.point.join() === "-8,0,-8" && diagonal.diameter === 8,
+    "Actor yaw lost fixed-point rounding before projected sizing");
+  for (const actorYaw of [-128, -64, 64, 128]) {
+    assert(nativePaintballGeometry({ ...paintGeometryFixture, actorYaw }) === null,
+      "Actor yaw did not cull tangent/back-facing projected paint");
+  }
+  const rear = nativePaintballGeometry({ ...paintGeometryFixture, actorYaw: 96, project: false });
+  assert(rear.point.join() === "-8,0,7" && rear.center.join() === "-17,0",
+    "Actor yaw did not feed the native unprojected rear-rim path");
+  const camera = nativePaintballGeometry({ ...paintGeometryFixture, actorYaw: 64, cameraAngle: -90 });
+  assert(camera.point.join() === "0,0,-10" && camera.diameter === 10,
+    "Preview camera did not follow the native actor transform before culling");
+});
 test("paintball frame preparation follows radii, fuzz, head membership and hidden parents immutably", () => {
   const model = { balls: [{ visible: true, fuzz: 7 }, { visible: false, fuzz: 0 }],
     paintballs: [{ ball: 0, sizePercent: 50, direction: [0,0,-1], project: false },
@@ -1842,10 +2080,25 @@ test("paintball frame preparation follows radii, fuzz, head membership and hidde
   assert(JSON.stringify(model) === before && JSON.stringify(preparePaintballFrames(model)) === JSON.stringify(frames),
     "Paintball preparation mutated its source or depended on previous frames");
 });
+test("paintball frame preparation follows actor turns and rebuilds camera history immutably", () => {
+  const model = { balls: [{ visible: true, fuzz: 0 }],
+    paintballs: [{ ball: 0, sizePercent: 50, direction: [0,0,-1], project: true }],
+    frameRadii: [[11],[11],[11]], frameRotations: [[[0,0,0]],[[0,0,0]],[[0,0,0]]],
+    motionFrames: [{ yaw: 0 }, { yaw: 64 }, { yaw: 128 }] };
+  const before = JSON.stringify(model), neutral = preparePaintballFrames(model);
+  assert(neutral[0][0] !== null && neutral[1][0] === null && neutral[2][0] === null,
+    "Actor motion did not reach paint visibility");
+  const turned = preparePaintballFrames(model, -90);
+  assert(turned[0][0] === null && turned[1][0].point.join() === "0,0,-10" && turned[2][0] === null,
+    "Camera changes retained stale paint culling");
+  assert(JSON.stringify(model) === before && JSON.stringify(preparePaintballFrames(model)) === JSON.stringify(neutral),
+    "Camera preparation advanced state or mutated input");
+});
 test("paintball geometry and frame inputs fail explicitly when malformed or outside the supported envelope", () => {
   for (const patch of [{ parentExtent: 129 }, { parentExtent: .5 }, { sizePercent: 101 }, { sizePercent: -1 },
     { sizePercent: .5 }, { direction: [0,0,0] }, { direction: [NaN,0,1] }, { direction: new Array(3) },
-    { project: 0 }, { rotation: [0,128,0] }, { headRotation: [0,129,0] }]) {
+    { project: 0 }, { rotation: [0,128,0] }, { headRotation: [0,129,0] },
+    { actorYaw: 129 }, { actorYaw: -129 }, { actorYaw: .5 }, { cameraAngle: Infinity }]) {
     let rejected = false;
     try { nativePaintballGeometry({ ...paintGeometryFixture, ...patch }); } catch { rejected = true; }
     assert(rejected, "Invalid paintball geometry was accepted");
@@ -1857,7 +2110,8 @@ test("paintball geometry and frame inputs fail explicitly when malformed or outs
     { paintballs: [{ ...model.paintballs[0], direction: [0,0,0] }] }, { paintballs: new Array(513) },
     { paintballs: null }, { headRotationBalls: null },
     { headRotationBalls: [0] }, { headRotationBalls: [1], headRotationFrames: [[0,0,0]] },
-    { motionFrames: [{ yaw: 1 }] }]) {
+    { motionFrames: [{ yaw: 129 }] }, { motionFrames: [{ yaw: .5 }] },
+    { motionFrames: [{}] }, { motionFrames: new Array(1) }, { motionFrames: [] }]) {
     let rejected = false;
     try { preparePaintballFrames({ ...model, ...patch }); } catch { rejected = true; }
     assert(rejected, "Invalid or unsupported paintball frame state was silently accepted");
@@ -2314,6 +2568,33 @@ const nativeEyeFixture = {
   iris: { radius: 4, fuzz: 0, color: "#000000", outline: 3, outlineColor: "#00ff00" },
   offset: [0,0], pose: { closure: 0, angle: null }, lidColor: "#ff0000", lookup: paintLookup,
 };
+test("idle closure target command reaches eased BallState outputs and native eye pixels without snapping", () => {
+  const channels = Array(59).fill(null);
+  for (const index of [6,7]) channels[index] = { fudgeMode:0,mode:"idle",value:100,target:100,
+    velocity:0,rate:50,acceleration:50/3,damping:.9,braking:0,aimEnabled:true };
+  const command = applyNativeFudgerTarget(channels,[0x4000003a,59,30],0);
+  const right = advanceAim(command.channels[6]), left = advanceAim(command.channels[7]);
+  const eyes = readNativeLookState(withNativeLookState(new Uint8Array(0x134), {
+    headRotation:[0,0,0],eyelids:{...neutralEyes,leftClosure:left.value,rightClosure:right.value},
+    gaze:{mode:1,x:0,y:0},
+  })).eyelids;
+  assert(left.value === 83 && right.value === 83 && Math.abs(left.velocity + 15) < 1e-10 &&
+    Math.abs(right.velocity + 15) < 1e-10 &&
+    command.channels[6].target === 30 && command.channels[6].value === 100 &&
+    eyes.leftSlant === 10 && eyes.rightSlant === 10, "Target write snapped outputs, reset dynamics or changed slants");
+  const closurePixels = closure => {
+    const pose = eyelidPose({...eyes,leftClosure:closure,rightClosure:closure},[0,0,0],[0,0,0]).left;
+    const image = rasterNativeEye({...nativeEyeFixture,eye:{...nativeEyeFixture.eye,radius:20},pose});
+    let count = 0;
+    for(let at=0;at<image.data.length;at+=4) if(image.data[at]===255 && image.data[at+1]===0 &&
+      image.data[at+2]===0 && image.data[at+3]===255) count++;
+    return count;
+  };
+  assert(closurePixels(100) > closurePixels(eyes.leftClosure) &&
+    closurePixels(eyes.leftClosure) > closurePixels(command.channels[7].target),
+  "Eased native lid pixels matched a snap or failed to move toward the target");
+  assert(channels[6].target === 100 && channels[7].value === 100, "Eye composition mutated input channels");
+});
 test("native eye preserves exact iris fill and thick border pixels over an outlined parent", () => {
   const image = rasterNativeEye(nativeEyeFixture), counts = new Map();
   for (let at=0;at<image.data.length;at+=4) if (image.data[at+3]) {
@@ -3193,9 +3474,10 @@ test("paintball preview loads paint-only coats, composites reverse order and pre
   preview.draw(ctx,1,true);
   preview.draw(ctx,0,true);
   assert(data().every((value,i)=>value===coat[i]) && JSON.stringify(model)===before, "Paint replay was stateful or mutated its model");
-  rejected = false;
-  try { preview.draw(ctx,0,true,{angle:1}); } catch (error) { rejected = error.message.includes("neutral preview camera"); }
-  assert(rejected, "Paintball camera rotation silently used unrotated markings");
+  preview.draw(ctx,0,true,{angle:180});
+  assert(preview.paintballStats.markings === 0, "Rear camera retained front-pole paint");
+  preview.draw(ctx,0,true);
+  assert(data().every((value,i)=>value===coat[i]), "Camera replay retained stale surfaces or advanced paint offsets");
   new BaseTexturePreview(model,new Map(),{fur:paintLookup}).draw(ctx,0,true);
 });
 test("color snapshot material requests and painted pixels use resolved groups without losing original definitions", () => {
@@ -3803,6 +4085,903 @@ const secondaryScriptSlot = (patch = {}) => ({
   referenceId: 100, actionId: 42, repeats: 1, cursor: 0, words: [200, 300], flag: 255, ...patch,
 });
 const secondarySelector = (cursor = 0) => ({ cursor, values: Array.from({ length: 150 }, (_, i) => i) });
+function primaryScriptFixture(words) {
+  const channels = nativeFudgerFixture().map(channel=>({...channel,fudgeMode:0}));
+  channels[0].fudgeMode = channels[4].fudgeMode = 1;
+  channels[3].fudgeMode = 2;
+  const ballState = frameSelectionState(100);
+  new DataView(ballState.buffer).setInt32(0x40,64,true);
+  return { words,cursor:0,ballState,channels,scriptFrameCount:0,selector:secondarySelector(),
+    slots:[secondaryScriptSlot({referenceId:-1,actionId:-1,repeats:0,cursor:0,words:[],flag:7})],
+    look:{defaultDistanceDivisor:24,distanceDivisor:7,headMode:9,eyesOnly:true,
+      tracked:trackedLookInput.tracked,lookAtUserPending:true} };
+}
+function primaryBlockFixture(words) {
+  return {...primaryScriptFixture(words),blockState:{stack:[],previousResults:Array(10).fill(0)}};
+}
+function runPrimaryProgram(state, input = null, nextRandom = null) {
+  const steps = [], frames = [];
+  for(let call=0;call<100;call++) {
+    const step = stepNativePrimaryCommands(state,input,nextRandom);
+    steps.push(step);
+    if(step.frameId !== null) frames.push(step.frameId);
+    if(step.complete) return {state:step.state,steps,frames};
+    state = step.state;
+  }
+  throw new Error("Test primary program did not finish within 100 calls");
+}
+function storedActionFixture(actions, patch = {}) {
+  return {summary:{stateCount:20,startState:19,headerWords:[0,0],
+    actions:actions.map(action=>({id:action.id,startState:action.startState,endState:action.endState,
+      transitionEligible:action.transitionEligible??false,scriptCount:action.scriptVariants.length}))},
+    actions,selector:secondarySelector(),plannedState:1,transitionSuppressed:false,...patch};
+}
+function storedAction(id, startState, endState, bodies, transitionEligible = false) {
+  return {id,startState,endState,transitionEligible,
+    metadata:[0xffff,0,Number(transitionEligible),3,0xffff,0],
+    scriptVariants:bodies.map(body=>[0x40000000,...body,0x40000063])};
+}
+function primaryActionFixture(words, patch = {}) {
+  const state=primaryScriptFixture(words);
+  state.channels[0]={...state.channels[0],aimEnabled:true};
+  return {...state,scriptFrameCount:50,actionState:{currentAction:-1,liveState:1,plannedState:9,callDepth:0,
+    field1d8:0,flag3014:true,field304c:77,flag3388:false,flag3389:false,field32ec:0,
+    alignmentPending:false,...patch}};
+}
+function primaryCallFixture(words, patch = {}) {
+  return {...primaryActionFixture(words,{queueCapacity:6,transitionSuppressed:false,...patch}),callStack:[],
+    blockState:{stack:[],previousResults:Array(10).fill(0)}};
+}
+test("native primary calls prepare every repetition before yielding and restore only the saved parent state", () => {
+  const inventory=storedActionFixture([storedAction(42,1,1,[[100],[200],[300]])]);
+  const state=primaryCallFixture([0x40000027,42,3,900,901],{currentAction:7,field1d8:4});
+  state.selector.values.splice(0,3,2,0,1);
+  const before=JSON.stringify(state),input={actionBoundary:inventory};
+  const first=stepNativePrimaryCommands(state,input),snapshot=JSON.stringify(first);
+  assert(first.frameId === 300 && first.state.selector.cursor === 3 && first.state.callStack.length === 1 &&
+    first.state.actionState.callDepth === 1 && first.state.actionState.plannedState === 1 &&
+    first.state.callStack[0].cursor === 3 && first.state.callStack[0].plannedState === 9 &&
+    first.state.callStack[0].currentAction === 7 &&
+    first.events.filter(event=>event.kind==="selected").map(event=>event.variant).join() === "2,0,1",
+  "Call selected repetitions lazily, saved the wrong parent or yielded before preparing its child queue");
+  const second=stepNativePrimaryCommands(first.state,input),third=stepNativePrimaryCommands(second.state,input);
+  const returned=stepNativePrimaryCommands(third.state,input);
+  assert(second.frameId === 100 && third.frameId === 200 && returned.frameId === 900 &&
+    second.state.scriptFrameCount === 1 && third.state.scriptFrameCount === 1 &&
+    returned.state.scriptFrameCount === 2 && returned.state.callStack.length === 0 &&
+    returned.state.actionState.callDepth === 0 && returned.state.actionState.currentAction === 7 &&
+    returned.state.actionState.plannedState === 9 && returned.state.actionState.liveState === 1 &&
+    returned.state.actionState.field1d8 === 4 && returned.state.actionState.alignmentPending &&
+    !returned.state.channels[0].aimEnabled && !returned.complete,
+  "Return invented an extra yield, restored child-global effects or lost the parent's queued state");
+  const last=stepNativePrimaryCommands(returned.state,input);
+  assert(last.frameId === 901 && last.complete && last.state.actionState.plannedState === 1 &&
+    JSON.stringify(state) === before && JSON.stringify(first) === snapshot,
+  "Final completion/state transfer or immutable call snapshots differ");
+});
+test("native call lookahead consumes and discards randomness even for nonpositive repeats", () => {
+  for(const count of [0,-1,-2147483648]) {
+    const state=primaryCallFixture([0x40000027,0x4000002f,42,43,0x4000002f,count,count,0x4000002f,100,101]);
+    state.selector={get cursor(){throw Error("Skipped call read selector");}};
+    const samples=[4,0,0,4], result=stepNativePrimaryCommands(state,null,()=>samples.shift());
+    assert(result.frameId === 101 && result.complete && samples.length === 0 &&
+      result.state.callStack.length === 0 && result.state.scriptFrameCount === 51 &&
+      result.events[0].kind === "call-lookahead" && result.events[0].value === 100 &&
+      result.events[0].actionId === 43 && result.events[0].repeats === count &&
+      result.events[1].kind === "call-skipped",
+    "Nonpositive repetition skipped an operand/lookahead draw or looked up an action resource");
+  }
+  const inventory=storedActionFixture([storedAction(42,1,1,[[0x4000002f,200,201]])]);
+  const state=primaryCallFixture([0x40000027,42,1,0x4000002f,100,101,900]), samples=[0,4,0];
+  const first=stepNativePrimaryCommands(state,{actionBoundary:inventory},()=>samples.shift());
+  assert(first.frameId === 201 && samples.length === 1 && first.state.callStack[0].cursor === 3 &&
+    first.events[0].value === 100,"Positive call failed to restore lookahead cursor without rewinding RNG");
+  const next=stepNativePrimaryCommands(first.state,{actionBoundary:inventory},()=>samples.shift());
+  assert(next.frameId === 100 && samples.length === 0,"Parent random frame reused the discarded lookahead sample");
+});
+test("native child preparation plans from live state instead of the saved queued state", () => {
+  const inventory=storedActionFixture([storedAction(42,2,3,[[100]]),
+    storedAction(6,1,2,[[600]],true),storedAction(7,9,2,[[700]],true)]);
+  const state=primaryCallFixture([0x40000027,42,1,900,901],{currentAction:8});
+  const input={actionBoundary:inventory},first=stepNativePrimaryCommands(state,input);
+  assert(first.frameId === 600 && first.state.actionState.plannedState === 3 &&
+    first.events.filter(event=>event.kind==="selected").map(event=>event.actionId).join() === "42,6",
+  "Child transition planning started from the parent's queued end state");
+  const body=stepNativePrimaryCommands(first.state,input),returned=stepNativePrimaryCommands(body.state,input);
+  assert(body.frameId === 100 && returned.frameId === 900 && returned.state.actionState.currentAction === 8 &&
+    returned.state.actionState.plannedState === 9 && returned.state.actionState.liveState === 3,
+  "Child return overwrote live state or failed to restore saved parent fields");
+});
+test("native nested calls retain global block counters and callback results across queue-local cursors", () => {
+  const inventory=storedActionFixture([
+    storedAction(42,1,1,[[0x40000055,2,0x40000027,43,1,700,0x40000011]]),
+    storedAction(43,1,1,[[0x40000056,2,1,800,0x40000011]]),
+  ]);
+  const state=primaryCallFixture([0x40000055,2,0x40000027,42,1,900,0x40000011,901]);
+  let callbacks=0;
+  const result=runPrimaryProgram(state,{actionBoundary:inventory,resolveCallback:()=>{callbacks++;return 2;}});
+  assert(result.frames.join() === "800,800,700,800,800,700,900,800,800,700,800,800,700,900,901" &&
+    callbacks === 4 && result.state.selector.cursor === 6 && result.state.callStack.length === 0 &&
+    result.state.blockState.stack.length === 0 && result.state.blockState.previousResults.slice(0,3).join() === "2,2,2" &&
+    Math.max(...result.steps.map(step=>step.state.callStack.length)) === 2 &&
+    Math.max(...result.steps.map(step=>step.state.blockState.stack.length)) === 3,
+  "Nested return lost loop ownership, reevaluated a callback or reset sprite-level previous results");
+});
+test("native child block results remain shared with parent else branches and later sibling calls", () => {
+  const inventory=storedActionFixture([storedAction(42,1,1,[[0x40000055,1,700,0x40000011]])]);
+  const result=runPrimaryProgram(primaryCallFixture([0x40000055,0,55,0x40000011,
+    0x40000027,42,1,0x40000059,900,0x40000011,901]),{actionBoundary:inventory});
+  assert(result.frames.join() === "700,901","Parent else used a saved local result instead of the child's sprite-level result");
+  const sibling=storedActionFixture([storedAction(42,1,1,[[0x40000059,700,0x40000011]])]);
+  const next=runPrimaryProgram(primaryCallFixture([0x40000055,2,0x40000027,42,1,900,0x40000011,901]),
+    {actionBoundary:sibling});
+  assert(next.frames.join() === "700,900,900,901" && next.state.blockState.previousResults.slice(0,2).join() === "2,0",
+    "Sibling child queues reset their inherited-depth else result or inserted a frame for an empty branch");
+});
+test("native empty children return in the same call and retain the per-invocation user-look flag", () => {
+  const inventory=storedActionFixture([storedAction(42,1,1,[[0x4000001e]])]);
+  const state=primaryCallFixture([0x4000001d,0x40000027,42,2,101,102]);
+  const first=stepNativePrimaryCommands(state,{actionBoundary:inventory});
+  assert(first.frameId === 101 && first.state.scriptFrameCount === 1 && first.state.callStack.length === 0 &&
+    first.state.selector.cursor === 2 && first.state.look.lookAtUserPending &&
+    new DataView(first.state.ballState.buffer).getInt32(0x88,true) === 1 &&
+    first.events.filter(event=>event.kind==="action-done").length === 2 &&
+    first.events.filter(event=>event.kind==="call-return").length === 1,
+  "Empty repeated children added an artificial frame/counter increment or reset the same-call user-look flag");
+  assert(!stepNativePrimaryCommands(first.state).state.look.lookAtUserPending,
+    "User-look flag persisted into a separate invocation after returning");
+});
+test("native completion can mark an exhausted child frame before the next invocation restores its parent", () => {
+  const inventory=storedActionFixture([storedAction(42,1,1,[[700]])]);
+  const started=stepNativePrimaryCommands(primaryCallFixture([0x40000027,42,1,900,901]),{actionBoundary:inventory});
+  const frameOnly={...started.state,words:[701],cursor:0};
+  const last=stepNativePrimaryCommands(frameOnly);
+  assert(last.frameId === 701 && last.complete && last.state.callStack.length === 1,
+    "Final child frame returned to its parent early or hid current-queue exhaustion");
+  const returned=stepNativePrimaryCommands(last.state);
+  assert(returned.frameId === 900 && !returned.complete && returned.state.callStack.length === 0 &&
+    returned.events[0].kind === "call-return","Next invocation failed to resume the parent before emitting another frame");
+});
+test("native primary calls respect allocated queue slots and cumulative repeated-action words exactly", () => {
+  const actions=Array.from({length:5},(_,index)=>storedAction(40+index,1,1,
+    [index===4?[744]:[0x40000027,41+index,1,740+index]]));
+  const inventory=storedActionFixture(actions);
+  const result=runPrimaryProgram(primaryCallFixture([0x40000027,40,1,900]),{actionBoundary:inventory});
+  assert(NATIVE_PRIMARY_LIMITS.queues === 6 && Math.max(...result.steps.map(step=>step.state.callStack.length)) === 5 &&
+    result.frames.join() === "744,743,742,741,740,900","Six allocated queues failed to support five nested children");
+  for(const queueCapacity of [1,2,5]) {
+    const state=primaryCallFixture([0x40000027,40,1,900],{queueCapacity}),before=JSON.stringify(state);
+    let message="";
+    try {stepNativePrimaryCommands(state,{actionBoundary:inventory});} catch(error) {message=error.message;}
+    assert(message.includes("allocated queue capacity") && JSON.stringify(state) === before,
+      "Call exceeded native allocation or published a partially prepared stack");
+  }
+  const empty=storedActionFixture([storedAction(42,1,1,[[]])]);
+  const exact=stepNativePrimaryCommands(primaryCallFixture([0x40000027,42,819,900]),{actionBoundary:empty});
+  assert(exact.frameId === 900 && exact.complete && exact.state.selector.cursor === 69 &&
+    exact.events.filter(event=>event.kind==="prepared").length === 819,
+  "Largest five-word repeated queue below 4096 words was truncated or selected lazily");
+  const overflow=primaryCallFixture([0x40000027,42,820,900]),before=JSON.stringify(overflow);
+  let message="";
+  try {stepNativePrimaryCommands(overflow,{actionBoundary:empty});} catch(error) {message=error.message;}
+  assert(message.includes("repeated-action queue") && JSON.stringify(overflow) === before,
+    "Combined repeated queue overflow was accepted or changed caller state");
+});
+test("native cross-queue blocks enforce combined depth and reject unmatched child exits into a parent loop", () => {
+  const inventory=storedActionFixture([storedAction(42,1,1,[[0x40000055,1,700,0x40000011]])]);
+  const root=depth=>[...Array.from({length:depth},()=>[0x40000055,1]).flat(),
+    0x40000027,42,1,...Array(depth).fill(0x40000011),900];
+  const safe=stepNativePrimaryCommands(primaryCallFixture(root(8)),{actionBoundary:inventory});
+  assert(safe.frameId === 700 && safe.state.blockState.stack.length === 9,"Safe combined block depth was rejected");
+  let message="";
+  try {stepNativePrimaryCommands(primaryCallFixture(root(9)),{actionBoundary:inventory});}
+  catch(error) {message=error.message;}
+  assert(message.includes("across queues"),"Ten combined block levels bypassed the native safe bound");
+  const unmatched=storedActionFixture([storedAction(42,1,1,[[0x40000011,700]])]);
+  message="";
+  try {stepNativePrimaryCommands(primaryCallFixture(root(1)),{actionBoundary:unmatched});}
+  catch(error) {message=error.message;}
+  assert(message.includes("cross-queue block termination"),"Unmatched child endBlock silently rewound the wrong queue");
+});
+test("native frame-free call loops share one instruction budget across child entries and returns", () => {
+  const inventory=storedActionFixture([storedAction(42,1,1,[[]])]);
+  const state=primaryCallFixture([0x40000055,999,0x40000027,42,1,0x40000011]),before=JSON.stringify(state);
+  let message="";
+  try {stepNativePrimaryCommands(state,{actionBoundary:inventory});} catch(error) {message=error.message;}
+  assert(message.includes("instruction budget") && JSON.stringify(state) === before,
+    "Queue switches reset the work budget or a non-yielding call loop published partial state");
+});
+test("native call snapshots and unsupported talking lookahead fail explicitly before partial execution", () => {
+  const inventory=storedActionFixture([storedAction(42,1,1,[[700]])]);
+  const state=primaryCallFixture([0x40000027,42,1,0x4000002f,900,901]);
+  let draws=0;
+  for(const invalid of [
+    {...state,callStack:undefined},
+    {...state,actionState:{...state.actionState,callDepth:1}},
+    {...state,actionState:{...state.actionState,queueCapacity:7}},
+    {...state,actionState:{...state.actionState,transitionSuppressed:undefined}},
+    {...state,words:[0x40000027,42,1]},
+    ...[0x4000000d,0x4000000e,0x40000028,0x40000029].map(opcode=>({...state,words:[0x40000027,42,1,opcode]})),
+  ]) {
+    let rejected=false;
+    try {stepNativePrimaryCommands(invalid,{actionBoundary:inventory},()=>{draws++;return 0;});} catch {rejected=true;}
+    assert(rejected,"Invalid call snapshot or unimplemented talking/recall/store effect was accepted");
+  }
+  assert(draws === 0,"Invalid call structure consumed raw randomness");
+  const started=stepNativePrimaryCommands(state,{actionBoundary:inventory},()=>0);
+  for(const patch of [{cursor:0},{plannedState:-1},{currentAction:1.5},{words:[100]}]) {
+    let rejected=false;
+    try {stepNativePrimaryCommands({...started.state,callStack:[{...started.state.callStack[0],...patch}]});}
+    catch {rejected=true;}
+    assert(rejected,"Corrupt parent resume state was accepted");
+  }
+  const dynamic=primaryCallFixture([0x40000027,42,0,0x4000002f,-2147483648,0x3fffffff]);
+  const before=JSON.stringify(dynamic);let message="";
+  try {stepNativePrimaryCommands(dynamic,null,()=>56);} catch(error) {message=error.message;}
+  assert(message.includes("talking control word") && JSON.stringify(dynamic) === before,
+    "A sampled doneTalking token was ignored or partially committed");
+  const samples=[4,0],discarded=stepNativePrimaryCommands(dynamic,null,()=>samples.shift());
+  assert(discarded.events[0].value === 0x40000000 && discarded.frameId === 0x3fffffff && samples.length === 0,
+    "A non-talking lookahead value was dispatched instead of discarded before the later frame draw");
+});
+test("prepared native actions execute start/body/alignment/done without snapping or advancing yaw", () => {
+  const inventory=storedActionFixture([storedAction(42,3,4,[[101,102]])],{plannedState:3});
+  const prepared=prepareNativeStoredAction(42,inventory);
+  const state=primaryActionFixture(prepared.words,{plannedState:prepared.plannedState});
+  const before=JSON.stringify(state), input={actionBoundary:{...inventory,partner:null}};
+  const first=stepNativePrimaryCommands(state,input), snapshot=JSON.stringify(first);
+  assert(first.frameId === 101 && !first.complete && first.state.scriptFrameCount === 1 &&
+    first.state.actionState.currentAction === 42 && first.state.actionState.liveState === 3 &&
+    first.state.actionState.plannedState === 4 && !first.state.actionState.flag3014 &&
+    first.state.channels[0].aimEnabled && !first.state.actionState.alignmentPending &&
+    first.events.map(event=>event.kind).join() === "action-start,source-start,frame",
+  "Action start failed to reset its counter/state or executed completion effects before its frames");
+  const second=stepNativePrimaryCommands(first.state,input), done=stepNativePrimaryCommands(second.state,input);
+  assert(second.frameId === 102 && !second.complete && second.state.scriptFrameCount === 2 &&
+    done.frameId === null && done.complete && done.state.scriptFrameCount === 3 &&
+    done.state.actionState.currentAction === -1 && done.state.actionState.liveState === 4 &&
+    done.state.actionState.plannedState === 4 && done.state.actionState.flag3014 &&
+    done.state.actionState.field304c === -2 && done.state.actionState.alignmentPending &&
+    done.events.map(event=>event.kind).join() === "alignment-request,action-done" &&
+    JSON.stringify(done.state.channels[0]) === JSON.stringify({...state.channels[0],aimEnabled:false}) &&
+    new DataView(done.state.ballState.buffer).getInt32(0,true) === 102,
+  "Action tail lost completion flags, consumed another frame or changed yaw dynamics");
+  assert(JSON.stringify(state) === before && JSON.stringify(first) === snapshot,"Action execution mutated earlier snapshots");
+});
+test("native action starts apply the metadata sentinel, preserve-state gate and every same-call counter reset", () => {
+  const inventory=storedActionFixture([storedAction(42,3,4,[[]]),storedAction(7,0,0,[[]])]);
+  inventory.actions[1].metadata[0]=0xfffe;
+  const state=primaryActionFixture([0x40000002,42,0x40000002,7,101]);
+  const result=stepNativePrimaryCommands(state,{actionBoundary:inventory});
+  assert(result.state.actionState.currentAction === 7 && result.state.actionState.liveState === 3 &&
+    result.state.actionState.plannedState === 3 && result.state.actionState.flag3014 &&
+    result.state.scriptFrameCount === 1 && result.complete,
+  "Second start did not preserve live state, use the -2 metadata sentinel or reset the counter");
+});
+test("native action start dispatches the interaction field only when the existing field is zero", () => {
+  for(const mode of [0,1,3,4,0xffff]) for(const old of [0,2,-1]) {
+    const inventory=storedActionFixture([storedAction(42,1,1,[[]])]);
+    inventory.actions[0].metadata[3]=mode;
+    Object.defineProperty(inventory,"partner",{get(){throw Error("Unneeded partner read");}});
+    const result=stepNativePrimaryCommands(primaryActionFixture([0x40000002,42,101],{field1d8:old}),
+      {actionBoundary:inventory},()=>{throw Error("Unexpected role draw");});
+    const expected=old!==0?old:mode===0?3:mode===1?4:0;
+    assert(result.state.actionState.field1d8 === expected,"Native action role metadata or existing-field gate differs");
+  }
+});
+test("native partner-dependent starts swap roles or consume one shifted parity draw after the action operand", () => {
+  for(const partner of [3,4,5,0,1,2,6,-1]) for(const raw of [0,3,4,7,8,32767]) {
+    const inventory=storedActionFixture([storedAction(42,1,1,[[]])]);
+    inventory.actions[0].metadata[3]=2; inventory.partner={field1d8:partner};
+    let draws=0;
+    const result=stepNativePrimaryCommands(primaryActionFixture([0x40000002,42,101]),
+      {actionBoundary:inventory},()=>{draws++;return raw;});
+    const expected=partner===3?4:partner===4?3:partner===5?3+((raw>>2)%2):0;
+    assert(result.state.actionState.field1d8 === expected && draws === Number(partner===5),
+      "Partner role inversion, shifted random parity or draw gate differs");
+  }
+  const inventory=storedActionFixture([storedAction(42,1,1,[[]]),storedAction(43,1,1,[[]])]);
+  inventory.actions[1].metadata[3]=2; inventory.partner={field1d8:5};
+  const samples=[4,0];
+  const result=stepNativePrimaryCommands(primaryActionFixture([0x40000002,0x4000002f,42,43,101]),
+    {actionBoundary:inventory},()=>samples.shift());
+  assert(result.state.actionState.currentAction === 43 && result.state.actionState.field1d8 === 3 &&
+    samples.length === 0,"Action operand and partner role drew in the wrong order");
+});
+test("native action completion preserves declared state and skips root partner handling inside child queues", () => {
+  const inventory=storedActionFixture([storedAction(42,3,0,[[]])]);
+  Object.defineProperty(inventory,"partner",{get(){throw Error("Child completion read partner");}});
+  const state=primaryActionFixture([0x40000001,101,102],{currentAction:42,field1d8:4,callDepth:1});
+  const first=stepNativePrimaryCommands(state,{actionBoundary:inventory});
+  assert(first.state.actionState.currentAction === -1 && first.state.actionState.liveState === 1 &&
+    first.state.actionState.plannedState === 9 && first.state.actionState.field1d8 === 4 &&
+    !first.state.channels[0].aimEnabled && first.state.scriptFrameCount === 51,
+  "Child completion reset root interaction state or overwrote the queued/live preserve state");
+  const last=stepNativePrimaryCommands(first.state);
+  assert(last.complete && last.state.actionState.plannedState === 1,
+    "Queue exhaustion failed to transfer live state into queued state on the final frame");
+  const negative=stepNativePrimaryCommands(primaryActionFixture([0x40000001],
+    {currentAction:-7,field1d8:4,flag3388:true}));
+  assert(negative.state.actionState.field1d8 === 4 && negative.state.actionState.flag3388 &&
+    negative.state.actionState.currentAction === -1,"Negative current action incorrectly read metadata or cleared gated fields");
+});
+test("native root completion clears its interaction field and rejects an unimplemented partner notification", () => {
+  const inventory=storedActionFixture([storedAction(42,1,4,[[]])]);
+  for(const partner of [null,{field1d8:0},{field1d8:3}]) {
+    const result=stepNativePrimaryCommands(primaryActionFixture([0x40000001],
+      {currentAction:42,field1d8:4}),{actionBoundary:{...inventory,partner}});
+    assert(result.state.actionState.field1d8 === 0 && result.state.actionState.liveState === 4,
+      "Root completion failed to apply its declared end and interaction reset");
+  }
+  const state=primaryActionFixture([0x40000001],{currentAction:42,field1d8:4}),before=JSON.stringify(state);
+  let message="";
+  try {stepNativePrimaryCommands(state,{actionBoundary:{...inventory,partner:{field1d8:2}}});}
+  catch(error) {message=error.message;}
+  assert(message.includes("partner") && message.includes("no partner effect was skipped") &&
+    JSON.stringify(state) === before,"Partner interruption was silently omitted or failure leaked local updates");
+});
+test("native completion availability checks preserve gate order and examine reference then previous primary frame", () => {
+  const inventory=storedActionFixture([storedAction(42,1,4,[[]])]);
+  const base={...inventory,partner:null,actionLimit339c:100,referenceFrame3084:55};
+  for(const [reference,current,expected,calls] of [[false,true,false,[55]],[true,false,false,[55,100]],
+    [true,true,true,[55,100]]]) {
+    const seen=[];
+    const result=stepNativePrimaryCommands(primaryActionFixture([0x40000001,101],
+      {currentAction:42,flag3389:true}),{actionBoundary:{...base,
+      frameLookup:id=>{seen.push(id);return id===55?reference:current;}}});
+    assert(result.state.actionState.flag3388 === expected && JSON.stringify(seen) === JSON.stringify(calls) &&
+      result.frameId === 101,"Completion lookup order, short circuit or previous-frame selection differs");
+  }
+  const absent=stepNativePrimaryCommands(primaryActionFixture([0x40000001],{currentAction:42,flag3389:true}),
+    {actionBoundary:{...base,referenceFrame3084:undefined,frameLookup:null}});
+  assert(absent.state.actionState.flag3388,"Absent native lookup table did not bypass both frame checks");
+  for(const patch of [{flag3389:false},{flag3389:true,field32ec:1}]) {
+    const context={...base};
+    Object.defineProperty(context,"frameLookup",{get(){throw Error("Gated frame lookup read");}});
+    const result=stepNativePrimaryCommands(primaryActionFixture([0x40000001],
+      {currentAction:42,flag3388:true,...patch}),{actionBoundary:context});
+    assert(result.state.actionState.flag3388,"Disabled completion gate changed the retained pending flag");
+  }
+  for(const excluded of ["negative","limit","alternate"]) {
+    const context={...base,actions:base.actions.map(action=>({...action,metadata:[...action.metadata]}))};
+    if(excluded==="limit") context.actionLimit339c=42;
+    if(excluded==="alternate") context.actions[0].metadata[5]=1;
+    Object.defineProperty(context,"frameLookup",{get(){throw Error("Excluded frame lookup read");}});
+    const result=stepNativePrimaryCommands(primaryActionFixture([0x40000001],
+      {currentAction:excluded==="negative"?-1:42,flag3389:true,flag3388:true}),{actionBoundary:context});
+    assert(!result.state.actionState.flag3388,"Excluded action failed to clear pending completion");
+  }
+});
+test("native action boundary failures are explicit and leave partial state changes unpublished", () => {
+  const inventory=storedActionFixture([storedAction(42,1,4,[[]])]);
+  const state=primaryActionFixture([0x40000001],{currentAction:42,flag3389:true}),before=JSON.stringify(state);
+  const context={...inventory,partner:null,actionLimit339c:100,referenceFrame3084:55};
+  for(const frameLookup of [undefined,()=>1,()=>Promise.resolve(true)]) {
+    let rejected=false;
+    try {stepNativePrimaryCommands(state,{actionBoundary:{...context,frameLookup}});} catch {rejected=true;}
+    assert(rejected && JSON.stringify(state) === before,"Invalid frame lookup was accepted or changed input");
+  }
+  const pending={...state,actionState:{...state.actionState,flag3388:true}};
+  const snapshot=JSON.stringify(pending);
+  let message="";
+  try {stepNativePrimaryCommands(pending,{actionBoundary:{...context,frameLookup:()=>true}});}
+  catch(error) {message=error.message;}
+  assert(message.includes("recovery path") && JSON.stringify(pending) === snapshot,
+    "Repeated native completion was silently recovered or partially committed");
+  const starts=primaryActionFixture([0x40000002,42,101]);
+  const partnerDependent={...inventory,actions:[{...inventory.actions[0],metadata:[0xffff,0,0,2,0xffff,0]}]};
+  for(const input of [undefined,{actionBoundary:{...inventory,actions:[]}},
+    {actionBoundary:{...partnerDependent,partner:null}},{actionBoundary:{...partnerDependent,partner:{field1d8:5}}}]) {
+    let rejected=false;
+    try {stepNativePrimaryCommands(starts,input);} catch {rejected=true;}
+    assert(rejected,"Missing boundary metadata, partner or raw provider was silently accepted");
+  }
+});
+test("native action snapshots validate before draws and skipped action commands do not reset counters or flags", () => {
+  let draws=0;
+  const state=primaryActionFixture([0x40000002,0x4000002f,42,43,101]);
+  for(const actionState of [undefined,{...state.actionState,callDepth:-1},{...state.actionState,flag3014:1},
+    {...state.actionState,liveState:-1},{...state.actionState,field32ec:NaN}]) {
+    let rejected=false;
+    try {stepNativePrimaryCommands({...state,actionState},null,()=>{draws++;return 0;});} catch {rejected=true;}
+    assert(rejected,"Invalid native action snapshot was accepted");
+  }
+  const skipped={...primaryActionFixture([0x40000055,0,0x40000002,0x4000002f,42,43,
+    0x40000003,0x40000001,0x40000011,101]),blockState:{stack:[],previousResults:Array(10).fill(0)}};
+  const result=stepNativePrimaryCommands(skipped,null,()=>{draws++;return 0;});
+  assert(draws === 0 && result.state.scriptFrameCount === 51 && result.state.actionState.currentAction === -1 &&
+    result.state.actionState.field304c === 77 && !result.state.actionState.alignmentPending &&
+    result.state.channels[0].aimEnabled,"Skipped boundaries consumed operands, reset counters or applied completion effects");
+});
+test("native stored actions select the requested variant before bridge variants and prepare bridge endpoints before the requested body", () => {
+  const input = storedActionFixture([
+    storedAction(42,3,4,[[0x40000033,0x4000002f,100,102,103],[200]]),
+    storedAction(7,1,3,[[0x40000033,0x4000002f,10,12,13],[20]],true),
+  ],{selector:secondarySelector(149)});
+  input.selector.values[149]=0; input.selector.values[0]=0;
+  input.selector.values[1]=2; input.selector.values[2]=1;
+  const before=JSON.stringify(input), result=prepareNativeStoredAction(42,input);
+  assert(result.words.join() === [0x40000002,7,0x40000000,12,13,0x40000003,0x40000001,
+    0x40000002,42,0x40000000,101,102,103,0x40000003,0x40000001].join(),
+  "Stored-action preparation lost boundary/alignment commands or changed preparation order");
+  assert(result.events.filter(event=>event.kind==="selected").map(event=>event.actionId).join() === "42,7" &&
+    result.events.filter(event=>event.kind==="prepared").map(event=>event.actionId).join() === "7,42" &&
+    JSON.stringify(result.events.filter(event=>event.kind==="prepared").map(event=>event.sequenceSamples)) === "[[2,null],[1,null]]" &&
+    result.events.at(-1).wordOffset === 7 && result.events.at(-1).end === 15 &&
+    result.selector.cursor === 3 && result.plannedState === 4 && !result.transitionSuppressed &&
+    result.variantResult === 0 && JSON.stringify(input) === before,
+  "Selector wrap, queued-state advancement, source isolation or preparation events differ");
+});
+test("native stored-action repetition preparation chains queued end states and clears transition suppression", () => {
+  const input=storedActionFixture([
+    storedAction(42,3,4,[[100],[200],[0x4000002f,300,301]]),
+    storedAction(7,4,3,[[700]],true),
+  ],{transitionSuppressed:true});
+  input.selector.values.splice(0,5,2,1,0,0,0);
+  const first=prepareNativeStoredAction(42,input);
+  const second=prepareNativeStoredAction(42,{...input,...first});
+  const third=prepareNativeStoredAction(42,{...input,...second});
+  assert(first.events.filter(event=>event.kind==="selected").map(event=>event.actionId).join() === "42" &&
+    first.words.includes(0x4000002f) && first.plannedState === 4 && !first.transitionSuppressed,
+  "First suppressed transition was inserted or runtime randomness was evaluated");
+  assert(second.events.filter(event=>event.kind==="selected").map(event=>event.actionId).join() === "42,7" &&
+    third.events.filter(event=>event.kind==="selected").map(event=>event.actionId).join() === "42,7" &&
+    [first.variantResult,second.variantResult,third.variantResult].join() === "2,1,0" &&
+    third.selector.cursor === 5 && second.words.slice(0,6).join() ===
+      [0x40000002,7,0x40000000,700,0x40000003,0x40000001].join(),
+  "Later repeats planned from stale state, retained suppression or chose variants lazily");
+});
+test("native stored-action preparation preserves default/preserve gates and only non-preserve ends clear suppression", () => {
+  for(const [from,to,suppressed,expected] of [[1,3,true,1],[1,0,false,1],[1,19,false,19],
+    [19,3,false,19],[3,3,false,3]]) {
+    const input=storedActionFixture([storedAction(42,to,0,[[100]])],
+      {plannedState:from,transitionSuppressed:suppressed});
+    const result=prepareNativeStoredAction(42,input);
+    assert(result.plannedState === expected && result.transitionSuppressed === suppressed &&
+      result.selector.cursor === 1 && result.events.length === 2,
+    "A bypassed transition changed queued state or a preserve end cleared suppression");
+  }
+  const result=prepareNativeStoredAction(42,storedActionFixture([storedAction(42,3,4,[[100]])],
+    {transitionSuppressed:true}));
+  assert(result.plannedState === 4 && !result.transitionSuppressed,"Declared non-preserve end failed to clear suppression");
+});
+test("native stored-action preparation retains every bridge in a five-action route", () => {
+  const bridges=Array.from({length:5},(_,index)=>storedAction(100+index,1+index,2+index,[[500+index]],true));
+  const input=storedActionFixture([storedAction(42,6,7,[[900]]),...bridges]);
+  const result=prepareNativeStoredAction(42,input);
+  assert(result.events.filter(event=>event.kind==="prepared").map(event=>event.actionId).join() === "100,101,102,103,104,42" &&
+    result.events.filter(event=>event.kind==="selected").map(event=>event.actionId).join() === "42,100,101,102,103,104" &&
+    result.selector.cursor === 6 && result.plannedState === 7 && result.words.length === 36,
+  "Native ordered transition route was replaced, truncated or selected after its bridges");
+  const preserved=prepareNativeStoredAction(42,storedActionFixture([
+    storedAction(42,3,4,[[900]]),storedAction(100,1,0,[[500]],true),storedAction(101,0,3,[[501]],true),
+  ]));
+  assert(preserved.plannedState === 4 && preserved.selector.cursor === 3,
+    "Preserve-state intermediate caused recursive bridging or lost the queued end state");
+});
+test("native stored-action selection retains a negative remainder while selecting the first record", () => {
+  const input=storedActionFixture([storedAction(42,1,1,[[100],[200],[300]])]);
+  input.selector.values[0]=-2;
+  const result=prepareNativeStoredAction(42,input);
+  assert(result.variantResult === -2 && result.events[0].variant === 0 && result.events[0].sample === -2 &&
+    result.words[3] === 100 && result.selector.cursor === 1,"Negative native return value was confused with its script-record index");
+  const single=prepareNativeStoredAction(42,storedActionFixture([storedAction(42,1,1,[[]])]));
+  assert(single.words.join() === [0x40000002,42,0x40000000,0x40000003,0x40000001].join() &&
+    single.selector.cursor === 1,"Empty body lost its boundaries or singleton selection skipped its sample");
+});
+test("native stored actions defer block operands and require explicit action execution state", () => {
+  const body=[0x40000055,0x4000002f,1,2,0x4000001d,0x4000002f,100,101,0x40000011];
+  const result=prepareNativeStoredAction(42,storedActionFixture([storedAction(42,1,1,[body])]));
+  assert(result.words.slice(3,-2).join() === body.join() && result.selector.cursor === 1,
+    "Stored-action preparation consumed runtime operands or dropped body commands");
+  let draws=0, message="";
+  try {stepNativePrimaryCommands(primaryBlockFixture(result.words),null,()=>{draws++;return 0;});}
+  catch(error) {message=error.message;}
+  assert(message.includes("explicit native action state") && draws === 0,
+    "Action-boundary effects ran without explicit runtime state");
+});
+test("native stored actions enforce exact expanded queue bounds including injected commands and bridges", () => {
+  const exact=prepareNativeStoredAction(42,storedActionFixture([storedAction(42,1,1,[[0x40000033,0,4090]])]));
+  assert(exact.words.length === 4096 && exact.words[4093] === 4090 &&
+    exact.words.slice(-2).join() === [0x40000003,0x40000001].join(),"Exact queue limit lost alignment/done markers");
+  const bridged=prepareNativeStoredAction(42,storedActionFixture([
+    storedAction(42,3,4,[[0x40000033,0,4084]]),storedAction(7,1,3,[[700]],true),
+  ]));
+  assert(bridged.words.length === 4096,"Exact bridged queue limit was rejected");
+  for(const input of [
+    storedActionFixture([storedAction(42,1,1,[[0x40000033,0,4091]])]),
+    storedActionFixture([storedAction(42,3,4,[[0x40000033,0,4085]]),storedAction(7,1,3,[[700]],true)]),
+  ]) {
+    const before=JSON.stringify(input);
+    let message="";
+    try {prepareNativeStoredAction(42,input);} catch(error) {message=error.message;}
+    assert(message.includes("cumulative 4096-word limit") && JSON.stringify(input) === before,
+      "Oversized queue was accepted, truncated or mutated its inputs");
+  }
+});
+test("native stored-action preparation validates all resolved variants before reading the selector", () => {
+  let reads=0;
+  const base=storedActionFixture([storedAction(42,1,1,[[100]])]);
+  const invalid=[
+    {...base,plannedState:-1},
+    {...base,transitionSuppressed:0},
+    {...base,actions:[]},
+    {...base,actions:[base.actions[0],base.actions[0]]},
+    {...base,actions:[storedAction(43,1,1,[[100]])]},
+    {...base,summary:{...base.summary,actions:[{...base.summary.actions[0],scriptCount:2}]}},
+    {...base,actions:[{...base.actions[0],scriptVariants:[[100]]}]},
+    storedActionFixture([storedAction(42,1,1,[[100],[0x40000028,13,1]])]),
+    storedActionFixture([storedAction(42,1,1,[[0x40000055,1,100]])]),
+    storedActionFixture([storedAction(42,1,1,[Array(2047).fill(100),Array(2047).fill(100)])]),
+  ];
+  for(const input of invalid) {
+    Object.defineProperty(input,"selector",{get(){reads++;throw Error("Unexpected selector read");}});
+    let rejected=false;
+    try {prepareNativeStoredAction(42,input);} catch {rejected=true;}
+    assert(rejected,"Invalid stored-action resource or state was accepted");
+  }
+  assert(reads === 0,"Invalid inventory consumed selector state");
+});
+test("native stored-action preparation rejects missing routes and unresolved bridges without mutating input", () => {
+  const noRoute=storedActionFixture([storedAction(42,3,4,[[100]])]);
+  const missing=storedActionFixture([storedAction(42,3,4,[[100]]),storedAction(7,1,3,[[700]],true)]);
+  missing.actions=missing.actions.slice(0,1);
+  for(const [input,expected] of [[noRoute,"No eligible transition"],[missing,"stored action 7 is missing"]]) {
+    const before=JSON.stringify(input);
+    let message="";
+    try {prepareNativeStoredAction(42,input);} catch(error) {message=error.message;}
+    assert(message.includes(expected) && JSON.stringify(input) === before,"Missing transition was skipped or failure mutated source state");
+  }
+});
+test("native primary nested loops retain counters and frame cursors without resampling their entry operands", () => {
+  const state = primaryBlockFixture([0x40000055,0x4000002f,1,2,101,
+    0x40000055,2,0x4000002f,200,201,0x40000011,102,0x40000011,103]);
+  const before = JSON.stringify(state), samples = [4,0,4,0,4];
+  const first = stepNativePrimaryCommands(state,null,()=>samples.shift()), snapshot = JSON.stringify(first);
+  assert(first.frameId === 101 && first.state.cursor === 5 && first.instructions === 2 &&
+    first.state.blockState.stack[0].remaining === 2 && samples.length === 4,
+  "Loop did not yield before entering the nested block");
+  const rest = runPrimaryProgram(first.state,null,()=>samples.shift());
+  assert([first.frameId,...rest.frames].join() === "101,200,201,102,101,200,201,102,103" &&
+    samples.length === 0 && rest.state.blockState.stack.length === 0 &&
+    rest.state.blockState.previousResults.slice(0,2).join() === "2,2" &&
+    rest.state.scriptFrameCount === 9,"Nested loop entry, rewind, exhaustion or shared results differ");
+  assert(JSON.stringify(state) === before && JSON.stringify(first) === snapshot,
+    "Resuming blocks mutated an earlier snapshot");
+});
+test("native primary callbacks evaluate both random operands in order and retain integer counts across yields", () => {
+  const samples = [4,8], calls = [];
+  const state = primaryBlockFixture([0x40000056,0x4000002f,1,2,0x4000002f,20,22,101,0x40000011]);
+  const result = runPrimaryProgram(state,{resolveCallback:(type,parameter)=>{
+    calls.push([type,parameter,samples.length]);return 3;
+  }},()=>samples.shift());
+  assert(JSON.stringify(calls) === "[[2,22,0]]" && result.frames.join() === "101,101,101" &&
+    result.steps.map(step=>step.state.blockState.stack[0]?.remaining??0).join() === "3,2,1,0" &&
+    result.steps.map(step=>step.complete).join() === "false,false,false,true" &&
+    result.steps.at(-1).frameId === null && result.state.blockState.previousResults[0] === 3 &&
+    new DataView(result.state.ballState.buffer).getInt32(0,true) === 101,
+  "Callback was coerced to boolean, re-evaluated on repeat or completed before its closing command");
+});
+test("native primary chance blocks always draw and use shifted strict unclamped thresholds", () => {
+  for(const threshold of [-1,0,1,50,99,100,101]) for(const raw of [0,3,4,196,199,200,396,399,400,32767]) {
+    let draws = 0;
+    const result = runPrimaryProgram(primaryBlockFixture([0x40000057,threshold,101,0x40000011,
+      0x40000059,102,0x40000011]),null,()=>{draws++;return raw;});
+    const chosen = (raw>>2)%100 < threshold;
+    assert(result.frames.join() === (chosen?"101":"102") && draws === 1 &&
+      result.state.blockState.previousResults[0] === Number(!chosen),
+    `Chance/else threshold ${threshold} at raw sample ${raw} differs`);
+  }
+  const samples = [4,200];
+  const result = runPrimaryProgram(primaryBlockFixture([0x40000057,0x4000002f,49,51,101,
+    0x40000011,102]),null,()=>samples.shift());
+  assert(result.frames.join() === "102" && samples.length === 0 &&
+    result.steps[0].events[0].threshold === 50 && result.steps[0].events[0].roll === 50,
+  "Chance sampled its roll before its random threshold or used a non-strict comparison");
+});
+test("native primary loop rewinds re-enter chance and else but preserve the enclosing block result", () => {
+  const samples = [0,396,0];
+  const result = runPrimaryProgram(primaryBlockFixture([0x40000055,3,
+    0x40000057,50,101,0x40000011,0x40000059,102,0x40000011,0x40000011]),
+  null,()=>samples.shift());
+  assert(result.frames.join() === "101,102,101" && samples.length === 0 &&
+    result.state.blockState.previousResults.slice(0,2).join() === "3,0" &&
+    result.steps.flatMap(step=>step.events).filter(event=>event.command==="startBlockChance1").length === 3,
+  "Nested branch re-entry lost the previous-result depth or reused its chance draw");
+});
+test("native block skipping samples standalone random frames but not random command operands or callbacks", () => {
+  const state = primaryBlockFixture([0x40000055,0,
+    0x40000056,0x4000002f,0,2,0x4000002f,1,2,
+    0x4000003a,0x4000002f,6,7,0x4000002f,20,30,
+    0x40000055,0x4000002f,1,3,0x4000002f,200,201,0x40000011,
+    0x40000011,0x40000059,0x4000001d,0x40000011,0x40000011,0x4000002f,300,301]);
+  state.blockState.previousResults[1] = 7;
+  const before = JSON.stringify(state), samples = [4,0];
+  const result = stepNativePrimaryCommands(state,{get resolveCallback(){throw Error("Skipped callback read");}},
+    ()=>samples.shift());
+  assert(result.frameId === 300 && result.complete && samples.length === 0 &&
+    result.events.map(event=>event.kind).join() === "block,skipped-random-frame,frame" &&
+    result.events[1].value === 201 && result.state.channels[6].target === state.channels[6].target &&
+    result.state.blockState.previousResults.slice(0,2).join() === "0,7" &&
+    !result.state.look.lookAtUserPending && JSON.stringify(state) === before,
+  "Skip traversal evaluated command operands, executed a nested effect or failed to discard its frame draw");
+  const negative = stepNativePrimaryCommands(primaryBlockFixture([0x40000055,0,
+    0x4000002f,-1,-1,0x40000011,101]),null,()=>0);
+  assert(negative.frameId === 101 && negative.events[1].value === -1,
+    "A discarded negative random token was incorrectly treated as a displayed frame");
+});
+test("native primary preparation expands sequences even inside a subsequently skipped block", () => {
+  const selector = secondarySelector();
+  selector.values[0] = 1;
+  const prepared = prepareNativePrimaryProgram([0x40000055,0,0x40000033,0x4000002f,100,102,103,
+    0x40000011,104],selector);
+  const result = stepNativePrimaryCommands({...primaryBlockFixture(prepared.words),selector:prepared.selector},
+    null,()=>{throw Error("Prepared sequence consumed raw randomness");});
+  assert(prepared.words.join() === [0x40000055,0,101,102,103,0x40000011,104].join() &&
+    prepared.selector.cursor === 1 && selector.cursor === 0 && result.frameId === 104 &&
+    result.instructions === 6,"False branch prevented native sequence preparation or dispatched skipped frames");
+});
+test("native primary else reads explicit retained sprite results across queues and a root endBlock is a no-op", () => {
+  const state = primaryBlockFixture([0x40000011,0x40000059,101,0x40000011,102]);
+  state.blockState.previousResults[0] = 3;
+  const first = runPrimaryProgram(state);
+  const next = runPrimaryProgram({...first.state,words:[0x40000059,103,0x40000011],cursor:0});
+  assert(first.frames.join() === "102" && first.steps[0].events[0].remaining === null &&
+    first.state.blockState.previousResults[0] === 0 && next.frames.join() === "103" &&
+    next.state.blockState.previousResults[0] === 1,
+  "Else required a lexical predecessor, used a child result or failed to store its inverse");
+});
+test("native primary counts preserve signed negative entry, decrement wrap and the nondecrementing 999 sentinel", () => {
+  for(const count of [-1,-2147483647]) {
+    const result = runPrimaryProgram(primaryBlockFixture([0x40000055,count,101,0x40000011]));
+    assert(result.frames.join() === "101" && result.steps.length === 2 &&
+      result.state.blockState.previousResults[0] === count,
+    "A negative nonzero count skipped its first body execution");
+  }
+  for(const count of [-2147483648,999,1000]) {
+    const state = primaryBlockFixture([0x40000056,2,0,101,0x40000011]);
+    const input = {resolveCallback:()=>count};
+    const first = stepNativePrimaryCommands(state,input), second = stepNativePrimaryCommands(first.state,input);
+    assert(first.frameId === 101 && second.frameId === 101 && !second.complete &&
+      second.state.blockState.stack[0].remaining === (count>=999?999:2147483647),
+    "Callback count lost signed decrement wrapping or decremented the 999 sentinel");
+    if(count >= 999) assert(stepNativePrimaryCommands(second.state,input).state.blockState.stack[0].remaining === 999,
+      "A count that reached 999 did not retain the native sentinel");
+  }
+});
+test("native primary blocks enforce the exact dispatch budget without mutating state on frame-free loops", () => {
+  assert(NATIVE_PRIMARY_LIMITS.instructions === 20000 && NATIVE_PRIMARY_LIMITS.blocks === 9 &&
+    NATIVE_PRIMARY_LIMITS.words === 4096,"Documented primary safety limits changed");
+  const words = [0x40000055,20,0x40000055,997,0x40000011,0x40000011,...Array(19).fill(0x40000011)];
+  const exact = stepNativePrimaryCommands(primaryBlockFixture(words));
+  assert(exact.complete && exact.frameId === null && exact.instructions === 20000,
+    "Exact dispatch budget was rejected or miscounted");
+  for(const count of [20000,999]) {
+    const state = primaryBlockFixture([0x40000055,count,0x4000003a,59,30,0x40000011]);
+    const before = JSON.stringify(state);
+    let message = "";
+    try {stepNativePrimaryCommands(state);} catch(error) {message=error.message;}
+    assert(message.includes("instruction budget") && JSON.stringify(state) === before,
+      "Frame-free loop was not bounded or leaked partially applied target/block state");
+  }
+  let rejected = false;
+  try {stepNativePrimaryCommands(primaryBlockFixture([...words,0x40000011]));}
+  catch(error) {rejected=error.message.includes("instruction budget");}
+  assert(rejected,"One instruction beyond the budget was accepted");
+});
+test("native primary blocks accept nine active levels and reject unsafe structure before selector access", () => {
+  const words = [...Array.from({length:9},()=>[0x40000055,1]).flat(),101,...Array(9).fill(0x40000011)];
+  const prepared = prepareNativePrimaryProgram(words), first = stepNativePrimaryCommands(primaryBlockFixture(prepared.words));
+  assert(first.frameId === 101 && first.state.blockState.stack.length === 9 &&
+    stepNativePrimaryCommands(first.state).complete,"Safe native block depth or closing-only resumption differs");
+  let reads = 0;
+  const selector = {get cursor(){reads++;throw Error("Unexpected selector access");}};
+  for(const invalid of [
+    [0x40000055,1,...words,0x40000011],
+    [0x40000055,1,101],
+    [0x40000059,101],
+    ...[0x40000012,0x40000058,0x4000005a,0x40000027].map(opcode=>[0x40000055,0,opcode,0x40000011]),
+  ]) {
+    let rejected = false;
+    try {prepareNativePrimaryProgram([0x40000033,0x4000002f,1,2,3,...invalid],selector);}
+    catch {rejected=true;}
+    assert(rejected,"Unbalanced, unsupported or unsafe block structure was accepted");
+  }
+  assert(reads === 0,"Invalid block structure consumed preparation randomness");
+});
+test("native primary block snapshots reject missing results and mismatched saved cursors before raw draws", () => {
+  const state = primaryBlockFixture([0x40000055,2,0x4000002f,101,102,0x40000011]);
+  const first = stepNativePrimaryCommands(state,null,()=>0), block = first.state.blockState.stack[0];
+  let draws = 0;
+  for(const invalid of [
+    {...state,blockState:undefined},
+    {...state,blockState:{stack:[],previousResults:Array(10)}},
+    {...state,blockState:{stack:[],previousResults:[0]}},
+    {...first.state,blockState:{...first.state.blockState,stack:[]}},
+    ...[{...block,start:3},{...block,end:4},{...block,wordOffset:2},{...block,remaining:0},
+      {...block,remaining:1.5}].map(record=>({...first.state,
+      blockState:{...first.state.blockState,stack:[record]}})),
+  ]) {
+    let rejected = false;
+    try {stepNativePrimaryCommands(invalid,null,()=>{draws++;return 0;});} catch {rejected=true;}
+    assert(rejected,"Inconsistent primary block snapshot was accepted");
+  }
+  assert(draws === 0,"Invalid block snapshots reached a raw draw");
+});
+test("native primary block failures reject async or noninteger callbacks and invalid raw samples explicitly", () => {
+  const state = primaryBlockFixture([0x4000003a,59,30,0x40000056,2,0,101,0x40000011]);
+  const before = JSON.stringify(state);
+  for(const value of [undefined,null,true,1.5,NaN,2147483648,-2147483649,Promise.resolve(1)]) {
+    let message = "";
+    try {stepNativePrimaryCommands(state,{resolveCallback:()=>value});} catch(error) {message=error.message;}
+    assert(message.includes("synchronously return a signed integer") && JSON.stringify(state) === before,
+      "Invalid callback count was accepted or leaked partial state");
+  }
+  let message = "";
+  try {stepNativePrimaryCommands(state,{resolveCallback:()=>{throw Error("Native callback failed");}});}
+  catch(error) {message=error.message;}
+  assert(message === "Native callback failed" && JSON.stringify(state) === before,"Callback error was hidden or mutated input");
+  const chance = primaryBlockFixture([0x40000057,100,101,0x40000011]);
+  for(const call of [
+    ()=>stepNativePrimaryCommands(state),
+    ()=>stepNativePrimaryCommands(chance),
+    ...[-1,32768,NaN,1.5].map(raw=>()=>stepNativePrimaryCommands(chance,null,()=>raw)),
+    ()=>stepNativePrimaryCommands(primaryBlockFixture([0x40000055,0,0x4000002f,1,2,0x40000011])),
+  ]) {
+    let rejected = false;
+    try {call();} catch {rejected=true;}
+    assert(rejected,"Missing callback/raw provider or invalid sample was silently accepted");
+  }
+});
+test("primary preparation expands sequences with table samples while leaving command and frame randomness deferred", () => {
+  const selector = secondarySelector(149);
+  selector.values[149] = 1; selector.values[0] = 2;
+  const words = [0x4000001e,0x40000033,0x4000002f,100,101,0x4000002f,102,104,
+    0x4000003a,59,0x4000002f,20,30,0x4000002f,200,202];
+  const before = JSON.stringify([words,selector]);
+  const program = prepareNativePrimaryProgram(words,selector);
+  assert(program.words.join() === [0x4000001e,101,102,103,104,0x4000003a,59,0x4000002f,20,30,
+    0x4000002f,200,202].join() && program.samples.join() === "1,2" &&
+    program.selector.cursor === 1 && program.cursor === words.length,
+  "Primary preparation consumed runtime draws or changed sequence preparation order");
+  assert(JSON.stringify([words,selector]) === before,"Primary preparation mutated source words or selector");
+  const boundary = prepareNativePrimaryProgram([0x40000034,10,0x4000001d],null,
+    {resourceFrameIds:[10,11],frameFlags:[0,2]});
+  assert(boundary.words.join() === [10,11,0x4000001d].join() && boundary.selector === null,
+    "Primary boundary sequence failed to reuse native frame flags");
+  assert(prepareNativePrimaryProgram([0x40000033,0,4095]).words.length === 4096,
+    "Exact primary queue-word limit was rejected");
+});
+test("incremental primary dispatch executes commands only up to one frame and retains state for the next call", () => {
+  const words = [0x4000001e,101,0x4000003a,59,30,0x4000002a,42,2,0,0x4000001d,102];
+  const state = primaryScriptFixture(words), before = JSON.stringify(state);
+  const first = stepNativePrimaryCommands(state);
+  assert(first.frameId === 101 && !first.complete && first.state.cursor === 2 &&
+    first.state.scriptFrameCount === 1 && first.events.map(event=>event.kind).join() === "look,frame" &&
+    first.state.channels[6].target === -12 && first.state.slots[0].referenceId === -1,
+  "Primary dispatch ran commands beyond its frame boundary");
+  const second = stepNativePrimaryCommands(first.state,{secondary:{actions:[{id:42,variants:[[300,301]]}]}});
+  const view = new DataView(second.state.ballState.buffer);
+  assert(second.frameId === 102 && second.complete && second.state.cursor === words.length &&
+    second.state.scriptFrameCount === 2 && second.events.map(event=>event.kind).join() === "aim-target,started,look,frame",
+  "Retained primary cursor or command order differs");
+  assert(second.state.channels[6].target === 30 && second.state.channels[7].target === 30 &&
+    second.state.channels[3].target === -64 && second.state.channels[3].value === 17 &&
+    second.state.channels[3].velocity === 3 && second.state.channels[3].aimEnabled === false &&
+    second.state.look.tracked === null && second.state.look.lookAtUserPending && view.getInt32(0x88,true) === 2,
+  "Commands failed to share authoritative channel/output state or advanced easing prematurely");
+  assert(second.state.slots[0].referenceId === 0 && second.state.slots[0].pendingBaseFrame &&
+    second.state.selector.cursor === 1 && view.getInt32(0xb4,true) === -1 &&
+    view.getInt32(0xc8,true) === -1,"Layer start ran secondary frames during primary dispatch");
+  const secondary = stepNativeSecondaryFrames(second.state.ballState,second.state.slots);
+  assert(secondary.events[0].referenceId === 300 && secondary.events[0].targetId === 300 &&
+    secondary.state[0xdc] === 7,"Queued layer failed in the following secondary phase");
+  assert(JSON.stringify(state) === before && first.state.channels[6].target === -12,
+    "Later calls mutated earlier primary snapshots");
+});
+test("primary target and look commands share channels and look-at-user reads current body yaw rather than its new target", () => {
+  const state = primaryScriptFixture([0x4000003a,0,12,0x4000003a,3,77,
+    0x4000001d,0x4000001e,0x4000003a,3,15,101,102]);
+  const first = stepNativePrimaryCommands(state,{look:{bodyYaw:99}});
+  assert(first.state.channels[0].target === 12 && first.state.channels[3].target === 15 &&
+    first.state.channels[4].target === 0 && first.state.look.lookAtUserPending &&
+    !Object.hasOwn(first.state.look,"channels") && new DataView(first.state.ballState.buffer).getInt32(0x88,true) === 1,
+  "Separate look/target stores lost a command or a later forward cleared the per-call flag");
+  const second = stepNativePrimaryCommands(first.state);
+  assert(!second.state.look.lookAtUserPending && second.state.channels[3].target === 15,
+    "Next call retained the local flag or reset persistent targets");
+  const user = stepNativePrimaryCommands(primaryScriptFixture([0x4000003a,0,12,0x4000001d,101]),
+    {look:{bodyYaw:99}});
+  assert(user.state.channels[3].target === -64,"User look used a target or caller override instead of BallState body yaw");
+});
+test("primary completion is reported on the last frame, while trailing commands require another call", () => {
+  const state = primaryScriptFixture([101,102]);
+  state.scriptFrameCount = 2147483647;
+  const first = stepNativePrimaryCommands(state), last = stepNativePrimaryCommands(first.state);
+  assert(!first.complete && first.state.scriptFrameCount === -2147483648 &&
+    last.complete && last.frameId === 102 && last.state.scriptFrameCount === -2147483647,
+  "Primary last-frame completion or signed frame-counter increment differs");
+  const trailing = stepNativePrimaryCommands(primaryScriptFixture([101,0x4000003a,59,30]));
+  assert(!trailing.complete && trailing.state.channels[6].target === -12,"Trailing target ran early");
+  const finished = stepNativePrimaryCommands(trailing.state);
+  const held = stepNativePrimaryCommands(finished.state);
+  assert(finished.complete && finished.frameId === null && finished.state.channels[6].target === 30 &&
+    held.complete && held.frameId === null && held.state.scriptFrameCount === 3 &&
+    new DataView(held.state.ballState.buffer).getInt32(0,true) === 101,
+  "Command-only/exhausted call invented a frame, failed to retain the pose or skipped the native counter increment");
+  const empty = stepNativePrimaryCommands(primaryScriptFixture(prepareNativePrimaryProgram([]).words));
+  assert(empty.complete && empty.frameId === null && empty.state.scriptFrameCount === 1,"Empty primary queue did not retain its pose");
+});
+test("primary random-frame operands are resolved only on entry to that frame boundary", () => {
+  const state = primaryScriptFixture([0x4000002f,100,110,0x4000002f,200,210]);
+  const samples = [4,40], provider = ()=>samples.shift();
+  const first = stepNativePrimaryCommands(state,null,provider);
+  assert(first.frameId === 101 && first.state.cursor === 3 && samples.length === 1 &&
+    first.state.selector === state.selector,"First frame eagerly sampled future tokens or used the selector table");
+  const second = stepNativePrimaryCommands(first.state,null,provider);
+  assert(second.frameId === 210 && second.complete && samples.length === 0,
+    "Second runtime frame reused the previous draw or advanced the wrong cursor");
+});
+test("primary random look consumes current-call geometry and clears tracking before the later refresh", () => {
+  let draws = 0;
+  const input = {look:{shellRect:{left:0,top:0,right:1,bottom:1},
+    geometry:{neckBall:{x:0,y:0},frameOrigin:{x:0,y:0},drawOrigin:{x:0,y:0}},context:lookContext}};
+  const state = primaryScriptFixture([0x40000019,101,0x40000019,102]);
+  const first = stepNativePrimaryCommands(state,input,()=>{draws++;return 0;});
+  assert(draws === 2 && first.state.channels[10].target === 0 && first.state.look.tracked === null,
+    "Random look used future geometry or deferred its two draws past the frame");
+  const second = stepNativePrimaryCommands(first.state,{look:{...input.look,
+    geometry:{...input.look.geometry,drawOrigin:{x:100,y:0}}}},()=>{draws++;return 0;});
+  assert(draws === 4 && second.state.channels[10].target === -10 && second.state.channels[3].target === 24,
+    "Later call reused stale neck geometry or failed to restore the divisor");
+  const targets = {head:{yaw:second.state.channels[3].target,pitch:second.state.channels[4].target},
+    iris:{mode:1,x:second.state.channels[10].target,y:second.state.channels[11].target}};
+  const refreshed = refreshTrackedLookTargets(targets,{tracked:second.state.look.tracked});
+  assert(refreshed.refreshed === "none" && JSON.stringify(refreshed.targets) === JSON.stringify(targets),
+    "Tracked refresh overwrote the just-executed primary look command");
+});
+test("primary phase preserves every unrelated BallState byte and accepts offset views without modifying their backing store", () => {
+  const state = primaryScriptFixture([0x4000001e,321]);
+  const storage = new Uint8Array(0x144).fill(0xaa), view = storage.subarray(8,8+0x134);
+  view.set(state.ballState); state.ballState = view;
+  const before = storage.slice(), next = stepNativePrimaryCommands(state);
+  for(let byte=0;byte<0x134;byte++) if(byte>=4 && !(byte>=0x88 && byte<0x8c)) {
+    assert(next.state.ballState[byte] === view[byte],`Primary command changed unrelated BallState byte ${byte}`);
+  }
+  assert(storage.every((value,index)=>value===before[index]),"Primary phase mutated a subview's backing storage");
+});
+test("primary preparation and stepping reject unsupported effects and malformed cursors before consuming randomness", () => {
+  const state = primaryScriptFixture([0x4000001e,101]), before = JSON.stringify(state);
+  let draws = 0, selectorReads = 0;
+  const selector = {get cursor(){selectorReads++;throw new Error("Unexpected selector read");}};
+  const calls = [
+    ()=>prepareNativePrimaryProgram([0x40000033,0x4000002f,100,101,102,0x40000055,0],selector),
+    ()=>prepareNativePrimaryProgram([0x40000000,101,0x40000063]),
+    ()=>prepareNativePrimaryProgram([0x40000033,0,4095,0x4000001e]),
+    ()=>prepareNativePrimaryProgram([0x4000002f,0,0x4000002f]),
+    ()=>stepNativePrimaryCommands({...state,words:[101,0x40000027,42,1]},null,()=>{draws++;return 0;}),
+    ()=>stepNativePrimaryCommands({...state,words:[0x40000033,100,101]}),
+    ()=>stepNativePrimaryCommands({...state,words:[0x4000003a,59,30,101],cursor:1}),
+    ()=>stepNativePrimaryCommands({...state,words:[0x4000002f,100,101],cursor:2}),
+    ()=>stepNativePrimaryCommands({...state,cursor:3}),
+    ()=>stepNativePrimaryCommands({...state,scriptFrameCount:2147483648}),
+    ()=>stepNativePrimaryCommands({...state,channels:[]}),
+    ()=>stepNativePrimaryCommands({...state,ballState:new Uint8Array(10)}),
+    ()=>stepNativePrimaryCommands({...state,look:null}),
+    ()=>stepNativePrimaryCommands({...state,look:{...state.look,channels:{}}}),
+    ()=>stepNativePrimaryCommands({...state,look:{...state.look,gazeMode:2}}),
+    ()=>stepNativePrimaryCommands({...state,words:[0x4000002f,-1,-1]},null,()=>0),
+  ];
+  for(const call of calls) {
+    let rejected=false;try{call();}catch{rejected=true;}
+    assert(rejected,"Invalid primary stream or state was accepted");
+  }
+  let failed=false;
+  try { stepNativePrimaryCommands({...state,words:[0x4000001e,0x4000002f,100,101]},null,
+    ()=>{throw new Error("Raw RNG failed");}); } catch(error) { failed=error.message==="Raw RNG failed"; }
+  assert(failed && draws===0 && selectorReads===0 && JSON.stringify(state)===before,
+    "Unsupported preparation consumed inputs, an error was hidden or a failed call mutated state");
+});
 test("native frame sequences expand both directions inclusively without reading a selector for literals", () => {
   const selector = { get cursor() { throw Error("Literal sequence sampled"); } };
   for (const [start, end, expected] of [[10, 13, [10, 11, 12, 13]], [13, 10, [13, 12, 11, 10]],
@@ -4463,6 +5642,138 @@ test("secondary selector rejects incomplete tables, invalid cursors and zero var
     try { selectNativeSecondaryVariant(secondarySelector(), count); } catch { rejected = true; }
     assert(rejected, "Invalid variant count accepted");
   }
+});
+test("layered action start activates its explicit slot while deferring the reference and preserving orientation", () => {
+  const slots = [secondaryScriptSlot({ referenceId: -7, cursor: 2, flag: 255 }), secondaryScriptSlot()];
+  const restart = { selector: secondarySelector(1), actions: [{ id: 42, variants: [[400], [500,600]] }] };
+  const before = JSON.stringify([slots, restart]);
+  const started = startNativeLayeredAction(slots, [0x4000002a,42,2,0,77], 0, restart);
+  assert(started.cursor === 4 && started.selector.cursor === 2 && started.events[0].variant === 1 &&
+    started.slots[0].words.join() === "500,600" && started.slots[0].referenceId === 0 &&
+    started.slots[0].cursor === 0 && started.slots[0].pendingBaseFrame && started.slots[0].flag === 255 &&
+    started.slots[0].repeats === 2, "Start eagerly resolved base, reset orientation or chose an invented slot");
+  assert(JSON.stringify(started.slots[1]) === JSON.stringify(slots[1]) &&
+    started.slots[1].words !== slots[1].words, "Other slot was changed or aliases its input stream");
+  const first = stepNativeSecondaryFrames(frameSelectionState(100, [[100,300,255]]), started.slots);
+  assert(first.events[0].kind === "frame" && first.events[0].referenceId === 500 &&
+    first.events[0].targetId === 500 && first.slots[0].cursor === 1,
+  "New layer did not emit its first frame in the following secondary pass");
+  assert(JSON.stringify([slots, restart]) === before, "Layer start mutated inputs");
+});
+test("layered operands resolve in action-count-slot order before variant and sequence selector consumption", () => {
+  const selector = secondarySelector(149);
+  selector.values[149] = 1; selector.values[0] = 2; selector.values[1] = 1;
+  const restart = { selector, actions: [{ id: 42, sequenceVariants: [
+    [100], [0x40000033,0x4000002f,300,302,0x4000002f,303,305],
+  ] }] };
+  const samples = [0,4,4], words = [9,0x4000002a,0x4000002f,42,42,
+    0x4000002f,2,3,0x4000002f,0,1,99];
+  const started = startNativeLayeredAction([secondaryScriptSlot(), secondaryScriptSlot()], words, 1, restart,
+    () => samples.shift());
+  assert(samples.length === 0 && started.cursor === 11 && started.events[0].slot === 1 &&
+    started.slots[1].repeats === 3 && started.slots[1].words.join() === "302,303,304" &&
+    started.selector.cursor === 2 && started.events[0].sample === 1,
+  "Runtime operands and preparation selector samples were reordered or conflated");
+});
+test("zero layered repeats still evaluate every operand but do not resolve actions, slots or selectors", () => {
+  const slots = [secondaryScriptSlot()], before = JSON.stringify(slots);
+  const samples = [0,0,0];
+  const started = startNativeLayeredAction(slots,
+    [0x4000002a,0x4000002f,-99,-99,0x4000002f,0,0,0x4000002f,99,99], 0, null, () => samples.shift());
+  assert(samples.length === 0 && started.cursor === 10 && started.selector === null &&
+    started.events[0].kind === "zero-repeats" && JSON.stringify(started.slots) === before,
+  "Zero repeat changed a slot, skipped an operand or looked up unused metadata");
+});
+test("replacing a layer twice before the secondary pass consumes both selections but only plays the final queue", () => {
+  const slots = [secondaryScriptSlot({ referenceId: 100, flag: 7 })];
+  const actions = [{ id: 42, variants: [[200]] }, { id: 43, variants: [[300]] }];
+  const first = startNativeLayeredAction(slots, [0x4000002a,42,1,0], 0, { actions, selector: secondarySelector() });
+  const second = startNativeLayeredAction(first.slots, [0x4000002a,43,1,0], 0, { actions, selector: first.selector });
+  assert(first.slots[0].referenceId === 100 && second.slots[0].referenceId === 100 &&
+    second.selector.cursor === 2 && second.slots[0].actionId === 43 && second.slots[0].flag === 7,
+  "Replacement eagerly changed the reference or omitted a single-variant selection");
+  const frame = stepNativeSecondaryFrames(frameSelectionState(100), second.slots);
+  assert(frame.events[0].referenceId === 300 && frame.events[0].targetId === 300,
+    "Replaced queue emitted a frame before the secondary pass");
+});
+test("layer start defers random base lookup and playback to separate raw draws", () => {
+  const restart = { selector: secondarySelector(), actions: [{ id: 42, sequenceVariants: [[0x4000002f,100,110]] }] };
+  let draws = 0;
+  const nextRandom = () => (++draws === 1 ? 0 : 40);
+  const started = startNativeLayeredAction([secondaryScriptSlot({ referenceId: -1 })],
+    [0x4000002a,42,1,0], 0, restart, nextRandom);
+  assert(draws === 0 && started.slots[0].referenceId === 0, "Start consumed a runtime frame draw");
+  const frame = stepNativeSecondaryFrames(frameSelectionState(100), started.slots, null, nextRandom);
+  assert(draws === 2 && frame.events[0].referenceId === 100 && frame.events[0].targetId === 110,
+    "Base scan and playback shared a draw or cursor rewind rolled back randomness");
+});
+test("nonzero negative layer counts start once and 999 retains native repeat-boundary behavior", () => {
+  const actions = [{ id: 42, variants: [[100]] }];
+  for (const repeats of [-2,-1,1,999]) {
+    const started = startNativeLayeredAction([secondaryScriptSlot({ referenceId: -1 })],
+      [0x4000002a,42,repeats,0], 0, { actions, selector: secondarySelector() });
+    const frame = stepNativeSecondaryFrames(frameSelectionState(100), started.slots);
+    const end = stepNativeSecondaryFrames(frame.state, frame.slots, { actions, selector: started.selector });
+    assert(frame.events[0].kind === "frame" && frame.slots[0].repeats === repeats,
+      "Negative count was treated as zero or last frame completed too early");
+    assert(end.events[0].kind === (repeats === 999 ? "restarted" : "completed") &&
+      end.slots[0].repeats === (repeats === 999 ? 999 : repeats - 1),
+    "Native exhaustion decrement or sentinel differs");
+  }
+});
+test("layered starts reject unsupported streams and missing runtime facts without changing snapshots", () => {
+  const slots = [secondaryScriptSlot()], words = [0x4000002a,42,1,0];
+  const restart = { selector: secondarySelector(), actions: [{ id: 42, variants: [[100]] }] };
+  const before = JSON.stringify([slots, restart]);
+  const calls = [
+    () => startNativeLayeredAction(slots, [0x4000002b,42,1,0], 0, restart),
+    () => startNativeLayeredAction(slots, [0x4000002a,42,1], 0, restart),
+    () => startNativeLayeredAction(slots, [0x4000002a,42,1,-1], 0, restart),
+    () => startNativeLayeredAction(slots, [0x4000002a,42,1,1], 0, restart),
+    () => startNativeLayeredAction(slots, [0x4000002a,43,1,0], 0, restart),
+    () => startNativeLayeredAction(slots, words, 0, null),
+    () => startNativeLayeredAction(slots, words, 0, { ...restart, selector: null }),
+    () => startNativeLayeredAction(slots, words, 0,
+      { ...restart, actions: [{ id: 42, sequenceVariants: [[100],[0x4000001d]] }] }),
+    () => startNativeLayeredAction(slots, [0x4000002a,42,0x4000002f,1,2,0], 0, restart, () => 32768),
+  ];
+  for (const call of calls) {
+    let rejected = false; try { call(); } catch { rejected = true; }
+    assert(rejected, "Invalid layer request produced a partial success");
+  }
+  let draws = 0, rejected = false;
+  try { startNativeLayeredAction(slots, [0x4000002a,0x4000002f,42,42,0x4000002f,1,2,0],
+    0, restart, () => { if (++draws === 2) throw new Error("Raw source failed"); return 0; }); }
+  catch (error) { rejected = error.message === "Raw source failed"; }
+  assert(draws === 2 && rejected && JSON.stringify([slots, restart]) === before,
+    "Failure was hidden, external draws rewound or snapshots mutated");
+  let selectorRead = false;
+  rejected = false;
+  try { startNativeLayeredAction(slots, words, 0, {
+    actions: [{ id: 42, sequenceVariants: [[100],[0x4000001d]] }],
+    get selector() { selectorRead = true; throw new Error("Unexpected selector access"); },
+  }); } catch (error) { rejected = error.message.includes("frame programs"); }
+  assert(rejected && !selectorRead, "Unsupported inventory accessed the selector before validation");
+});
+test("layer start and subsequent frames reach native composition then remove the layer on exhaustion", () => {
+  const source = { ...secondaryModel(), resourceFrameIds: [700,12,900] };
+  let state = frameSelectionState(700);
+  const started = startNativeLayeredAction([secondaryScriptSlot({ referenceId: -1, flag: 1 })],
+    [0x4000002a,42,1,0], 0, { selector: secondarySelector(), actions: [{ id: 42, variants: [[12,900]] }] });
+  let slots = started.slots;
+  const poses = [], events = [];
+  for (let tick = 0; tick < 3; tick++) {
+    const step = stepNativeSecondaryFrames(state, slots);
+    state = step.state; slots = step.slots; events.push(step.events[0].kind);
+    const selected = nativeFrameSelection(source, state), timeline = source.frames.map(() => []);
+    timeline[selected.primary] = selected.secondaryFrames;
+    poses.push(prepareBodyModel(source, { sizes: true, moves: true, secondaryFrames: timeline }).rawFrames[0]);
+  }
+  assert(events.join() === "frame,frame,completed" &&
+    JSON.stringify(poses[0]) === JSON.stringify(source.rawFrames[0]) &&
+    JSON.stringify(poses[1]) === "[[12,24,36],[24,20,30],[38,20,30]]" &&
+    JSON.stringify(poses[2]) === JSON.stringify(source.rawFrames[0]),
+  "Queued native layer did not pass through deferred reference, pose composition and final removal");
 });
 test("secondary restart reselects a variant, retains last rendered pair and defers base prefix until next update", () => {
   const state = frameSelectionState(100, [[100, 300, 7]]);
@@ -5153,21 +6464,232 @@ test("state-driven head feedback keeps neck gaze stable through a cache-backed r
   }
   assert(JSON.stringify(rect) === '{"left":100,"top":100,"right":164,"bottom":124}', "Round trip accumulated drift");
 });
-test("state-driven movement rejects glue and malformed active inputs before computing geometry", () => {
-  for (const glue of [0, 1, 0x7fffffff]) {
-    const state = ballState(1);
-    new DataView(state.buffer).setInt32(0xa0, glue, true);
-    let rejected = false;
-    try {
-      moveNativeDrawRectFromStates(lookDrawRect, { currentState: state, previousState: ballState(),
-        get cache() { throw Error("Glue read the cache"); } });
-    } catch (error) { rejected = error.message.includes("Glued native"); }
-    assert(rejected, "Glue dispatch was guessed or evaluated too late");
-  }
+test("state-driven movement rejects malformed active inputs before computing geometry", () => {
   for (const input of [null, {}, { currentState: ballState(1), previousState: ballState(), cache: {} }]) {
     let rejected = false;
     try { moveNativeDrawRectFromStates(lookDrawRect, input); } catch { rejected = true; }
     assert(rejected, "Missing active state/cache input succeeded");
+  }
+});
+test("geometry cache retains Cartesian points without exposing mutable storage", () => {
+  const cache = new NativeFrameBoundsCache(), points = [[-32768, 32767, 3], [4, 5, 6]];
+  const fresh = cache.queryGeometry(ballState(), () => ({ bounds: cacheBounds, points }));
+  points[0][0] = 7;
+  fresh.points[1][2] = 8;
+  const hit = cache.queryGeometry(ballState());
+  assert(hit.cacheHit && hit.slot === 1 && JSON.stringify(hit.points) === "[[-32768,32767,3],[4,5,6]]",
+    "Geometry cache retained a mutable point array");
+  hit.points[0][1] = 9;
+  assert(cache.queryGeometry(ballState()).points[0][1] === 32767 && cache.query(ballState()).cacheHit,
+    "Geometry hit exposed storage or could not serve a bounds query");
+  cache.query(ballState(1), () => cacheBounds);
+  let rejected = false;
+  try { cache.queryGeometry(ballState(1), () => { throw Error("Recomputed resident"); }); }
+  catch (error) { rejected = error.message.includes("bounds-only"); }
+  assert(rejected, "Bounds-only resident invented missing Cartesian points");
+});
+test("invalid Cartesian computations fail without committing geometry cache slots", () => {
+  const cache = new NativeFrameBoundsCache();
+  for (const points of [null, [], Array(1), [[1, 2]], [[1, 2, 32768]], [[1.5, 2, 3]], [Array(3)]]) {
+    let rejected = false;
+    try { cache.queryGeometry(ballState(), () => ({ bounds: cacheBounds, points })); } catch { rejected = true; }
+    assert(rejected, "Invalid Cartesian points accepted");
+  }
+  for (const compute of [() => Promise.resolve({ bounds: cacheBounds, points: [[0, 0, 0]] }),
+    () => cache.queryGeometry(ballState(), () => ({ bounds: cacheBounds, points: [[0, 0, 0]] }))]) {
+    let rejected = false;
+    try { cache.queryGeometry(ballState(), compute); } catch { rejected = true; }
+    assert(rejected, "Asynchronous or nested geometry computation accepted");
+  }
+  assert(cache.queryGeometry(ballState(), () => ({ bounds: cacheBounds, points: [[0, 0, 0]] })).slot === 1,
+    "Failed geometry computation consumed a replacement slot");
+});
+test("glued movement preserves the screen anchor and queries previous then current twice", () => {
+  const current = ballState(1), previous = ballState(), calls = [];
+  current[0x40] = 8;
+  previous[0x40] = 9;
+  previous[0x50] = 7;
+  const before = JSON.stringify([Array.from(current), Array.from(previous)]);
+  const result = moveNativeGluedDrawRectFromStates({ left: 100, top: 200, right: 999, bottom: 999 }, {
+    currentState: current, previousState: previous, glueBall: 0, cache: new NativeFrameBoundsCache(),
+    computeGeometry: state => {
+      calls.push([state[0], state[0x40], state[0x50]]);
+      return state[0] === 0 ? { bounds: { left: -10, top: -20, right: 40, bottom: 50 }, points: [[10, 20, 30]] } :
+        { bounds: { left: -30, top: -10, right: 70, bottom: 80 }, points: [[25, -5, 10]] };
+    },
+  });
+  assert(JSON.stringify(calls) === "[[0,9,7],[1,8,0]]" && !result.previousQuery.cacheHit &&
+    !result.currentBoundsQuery.cacheHit && result.currentQuery.cacheHit, "Native query order or transforms differ");
+  assert(JSON.stringify(result.drawRect) === '{"left":65,"top":235,"right":165,"bottom":325}',
+    "Glue anchor or current dimensions differ");
+  assert(result.previousState[0x50] === 7 && result.previousState[0x40] === 9 &&
+    JSON.stringify([Array.from(current), Array.from(previous)]) === before, "Glued movement rebased or mutated input states");
+});
+test("glued movement retains full-width first-current dimensions despite the repeated short-bound hit", () => {
+  const result = moveNativeGluedDrawRectFromStates({ left: 100, top: 200, right: 0, bottom: 0 }, {
+    currentState: ballState(1), previousState: ballState(), glueBall: 0, cache: new NativeFrameBoundsCache(),
+    computeGeometry: state => state[0] === 0 ?
+      { bounds: { left: 0, top: 0, right: 10, bottom: 10 }, points: [[1, 2, 3]] } :
+      { bounds: { left: -32837, top: -20, right: 32836, bottom: 40 }, points: [[2, 3, 4]] },
+  });
+  assert(JSON.stringify(result.drawRect) === '{"left":32798,"top":179,"right":98471,"bottom":239}',
+    "Glue used wide origins or narrowed the saved dimensions");
+  assert(result.currentBoundsQuery.bounds.left === -32837 && result.currentQuery.bounds.left === 32699 &&
+    new DataView(result.currentState.buffer).getInt32(0x104, true) === 32699, "Repeated query did not restore cached shorts");
+});
+test("glued movement re-queries rewritten current keys but sizes from the earlier bounds", () => {
+  const calls = [];
+  const result = moveNativeGluedDrawRectFromStates({ left: 100, top: 200, right: 0, bottom: 0 }, {
+    currentState: ballState(1), previousState: ballState(), glueBall: 0, cache: new NativeFrameBoundsCache(),
+    computeGeometry: state => {
+      calls.push([state[0], state[0x4c]]);
+      if (state[0] === 0) return { bounds: { left: 0, top: 0, right: 10, bottom: 10 }, points: [[0, 0, 0]] };
+      if (state[0x4c] === 0) {
+        state[0x4c] = 1;
+        return { bounds: { left: 0, top: 0, right: 10, bottom: 10 }, points: [[90, 90, 90]] };
+      }
+      return { bounds: { left: 5, top: 7, right: 25, bottom: 37 }, points: [[20, 40, 60]] };
+    },
+  });
+  assert(JSON.stringify(calls) === "[[0,0],[1,0],[1,1]]" && !result.currentQuery.cacheHit,
+    "Repeated native query was collapsed into the earlier result");
+  assert(JSON.stringify(result.drawRect) === '{"left":85,"top":167,"right":95,"bottom":177}',
+    "Glue used earlier Cartesian points or later dimensions");
+});
+test("glued depth offset uses either nonzero tail flag and wraps signed32 without changing callers", () => {
+  for (const [oldFlag, newFlag] of [[0, 0], [1, 0], [0, 2], [255, 255]]) {
+    const current = ballState(1), previous = ballState();
+    current[0xe8] = newFlag;
+    previous[0xe8] = oldFlag;
+    new DataView(current.buffer).setInt32(0x100, 0x7fffffff, true);
+    const result = moveNativeGluedDrawRectFromStates(lookDrawRect, {
+      currentState: current, previousState: previous, glueBall: 0, cache: new NativeFrameBoundsCache(),
+      computeGeometry: state => ({ bounds: cacheBounds, points: [[0, 0, state[0] === 0 ? 32767 : -32768]] }),
+    });
+    assert(new DataView(result.currentState.buffer).getInt32(0x100, true) ===
+      (oldFlag || newFlag ? -2147418114 : 2147483647), "Depth gate, subtraction direction or signed wrapping differs");
+    assert(new DataView(current.buffer).getInt32(0x100, true) === 2147483647 &&
+      new DataView(result.previousState.buffer).getInt32(0x100, true) === 0, "Depth update mutated the wrong snapshot");
+  }
+});
+test("glued equality ignores tail flags and skips selector and geometry inputs", () => {
+  const current = ballState(), previous = ballState();
+  current[0xe8] = 1;
+  previous[0x100] = 99;
+  const result = moveNativeGluedDrawRectFromStates(lookDrawRect, { currentState: current, previousState: previous,
+    get glueBall() { throw Error("Read skipped selector"); }, get cache() { throw Error("Read skipped cache"); } });
+  assert(!result.changed && result.currentQuery === null && result.currentBoundsQuery === null &&
+    result.previousQuery === null && result.currentState[0x100] === 0 &&
+    JSON.stringify(result.drawRect) === JSON.stringify(lookDrawRect), "Equality gate performed glue or depth work");
+});
+test("glued depth reads the previous cache slot after replacement while XY retains its original anchor", () => {
+  for (const rewrite of [false, true]) {
+    const cache = new NativeFrameBoundsCache(), current = ballState(1), previous = ballState();
+    current[0xe8] = 1;
+    new DataView(current.buffer).setInt32(0x100, 100, true);
+    const computeGeometry = state => {
+      if (state[0] !== 1) return { bounds: cacheBounds, points: [[7, 8, 99]] };
+      const first = state[0x4c] === 0;
+      if (rewrite) state[0x4c] = 1;
+      return { bounds: cacheBounds, points: [first ? [20, 30, 40] : [50, 60, 10]] };
+    };
+    for (const frame of [0, 10, 11, 12]) cache.queryGeometry(ballState(frame), computeGeometry);
+    const result = moveNativeGluedDrawRectFromStates(lookDrawRect, {
+      currentState: current, previousState: previous, glueBall: 0, cache, computeGeometry,
+    });
+    assert(result.previousQuery.cacheHit && result.previousQuery.slot === result.currentBoundsQuery.slot &&
+      result.currentQuery.cacheHit === !rewrite, "Fixture did not replace the previous geometry resident");
+    assert(new DataView(result.currentState.buffer).getInt32(0x100, true) === (rewrite ? 130 : 100),
+      "Depth used a frozen previous point rather than the replaced cache slot");
+    assert(result.drawRect.left === lookDrawRect.left + 7 - (rewrite ? 50 : 20) &&
+      result.drawRect.top === lookDrawRect.top + 8 - (rewrite ? 60 : 30), "XY anchor was read after replacement");
+    const point = cache.pointAt(result.previousQuery.slot, 0);
+    point[2] = 999;
+    assert(cache.pointAt(result.previousQuery.slot, 0)[2] === 40, "Live slot reader exposed mutable storage");
+  }
+});
+test("native live cache point reads reject absent invalid and invalidated residents", () => {
+  const cache = new NativeFrameBoundsCache();
+  cache.query(ballState(), () => cacheBounds);
+  for (const [slot, ball] of [[0, 0], [1, 0], [-1, 0], [4, 0], [0.5, 0]]) {
+    let rejected = false;
+    try { cache.pointAt(slot, ball); } catch { rejected = true; }
+    assert(rejected, "Missing Cartesian resident was accepted");
+  }
+  const query = cache.queryGeometry(ballState(1), () => ({ bounds: cacheBounds, points: [[1, 2, 3]] }));
+  for (const ball of [-1, 0.5, 1]) {
+    let rejected = false;
+    try { cache.pointAt(query.slot, ball); } catch { rejected = true; }
+    assert(rejected, "Invalid live point index was accepted");
+  }
+  cache.invalidate();
+  let rejected = false;
+  try { cache.pointAt(query.slot, 0); } catch { rejected = true; }
+  assert(rejected, "Invalidation left live Cartesian data readable");
+});
+test("glued rectangle coordinates wrap at signed32 edges", () => {
+  const result = moveNativeGluedDrawRectFromStates({ left: 2147483647, top: -2147483648, right: 0, bottom: 0 }, {
+    currentState: ballState(1), previousState: ballState(), glueBall: 0, cache: new NativeFrameBoundsCache(),
+    computeGeometry: state => ({ bounds: { left: 0, top: 0, right: 20, bottom: 20 },
+      points: [state[0] === 0 ? [32767, -32768, 0] : [-32768, 32767, 0]] }),
+  });
+  assert(JSON.stringify(result.drawRect) === '{"left":-2147418114,"top":2147418113,"right":-2147418094,"bottom":2147418133}',
+    "Native signed rectangle arithmetic differs");
+});
+test("state movement dispatches its nonnegative glue selector using the same geometry cache", () => {
+  const cache = new NativeFrameBoundsCache(), current = ballState(1), previous = ballState();
+  new DataView(current.buffer).setInt32(0xa0, 1, true);
+  const computeGeometry = state => ({ bounds: cacheBounds, points: [[999, 999, 999], [state[0] * 10, 0, 0]] });
+  cache.queryGeometry(previous, computeGeometry);
+  const result = moveNativeDrawRectFromStates(lookDrawRect, { currentState: current, previousState: previous, cache, computeGeometry });
+  assert(result.previousQuery.cacheHit && result.currentQuery.cacheHit &&
+    result.drawRect.left === lookDrawRect.left - 10, "State glue selector or shared cache was bypassed");
+});
+test("normal movement can populate full geometry residents for subsequent glued movement", () => {
+  const cache = new NativeFrameBoundsCache();
+  const computeGeometry = state => ({ bounds: cacheBounds, points: [[state[0] * 10, 0, 0]] });
+  const normal = moveNativeDrawRectFromStates(lookDrawRect, {
+    currentState: ballState(1), previousState: ballState(), cache, computeGeometry,
+  });
+  const glued = moveNativeGluedDrawRectFromStates(normal.drawRect, {
+    currentState: ballState(2), previousState: normal.currentState, glueBall: 0, cache, computeGeometry,
+  });
+  assert(glued.previousQuery.cacheHit && glued.drawRect.left === normal.drawRect.left - 10,
+    "Normal movement left a bounds-only resident or glue used a separate cache");
+});
+test("native head geometry conserves the glued neck anchor across a cache-backed round trip", () => {
+  const source = lookGeometryModel(), models = [source, prepareBodyModel(source, { headRotations: [[64, 0, 0]] })];
+  const cache = new NativeFrameBoundsCache(), glueBall = source.headRotation.pivot;
+  const computeGeometry = state => {
+    const model = models[state[0]];
+    return { bounds: nativeFrameBounds(model, 0).computed, points: model.frames[0] };
+  };
+  let previous = ballState(), rect = { left: 100, top: 100, right: 164, bottom: 124 };
+  const origin = nativeFrameBounds(source, 0).cached, point = source.frames[0][glueBall];
+  const anchor = [rect.left + point[0] - origin.left, rect.top + point[1] - origin.top];
+  for (const frame of [1, 0]) {
+    const moved = moveNativeGluedDrawRectFromStates(rect, {
+      currentState: ballState(frame), previousState: previous, glueBall, cache, computeGeometry,
+    });
+    rect = moved.drawRect;
+    previous = moved.currentState;
+    const bounds = moved.currentQuery.bounds, nextPoint = moved.currentQuery.points[glueBall];
+    assert(rect.left + nextPoint[0] - bounds.left === anchor[0] &&
+      rect.top + nextPoint[1] - bounds.top === anchor[1], "Prepared head geometry displaced the glued anchor");
+  }
+  assert(JSON.stringify(rect) === '{"left":100,"top":100,"right":164,"bottom":124}', "Glued round trip drifted");
+});
+test("glued movement rejects missing selectors geometry and out-of-range points explicitly", () => {
+  const valid = { currentState: ballState(1), previousState: ballState(), glueBall: 0,
+    computeGeometry: () => ({ bounds: cacheBounds, points: [[0, 0, 0]] }) };
+  for (const patch of [{ glueBall: -1 }, { glueBall: 0.5 }, { glueBall: 2147483648 }, { glueBall: 1 },
+    { computeGeometry: undefined }, { computeBounds: () => cacheBounds }, { computeGeometry: state => ({
+      bounds: cacheBounds, points: state[0] === 0 ? [[0, 0, 0], [1, 1, 1]] : [[0, 0, 0]],
+    }), glueBall: 1 }]) {
+    let rejected = false;
+    try { moveNativeGluedDrawRectFromStates(lookDrawRect, { ...valid, cache: new NativeFrameBoundsCache(), ...patch }); }
+    catch { rejected = true; }
+    assert(rejected, "Invalid glue inputs silently succeeded");
   }
 });
 test("native frame bounds include padded maxima and keep computed/cache snapshots independent", () => {
@@ -5451,6 +6973,32 @@ test("body head geometry rotates head members about neck while coat basis uses t
   assert(JSON.stringify(source) === before, "Head rotation mutated source model");
   const neutral = prepareBodyModel(source, { headRotations: [[0, 0, 0]] });
   assert(JSON.stringify(neutral.frames) === JSON.stringify(source.frames), "Neutral head moved points");
+});
+test("script look targets reach native head geometry through easing and BallState outputs without snapping", () => {
+  const state = scriptLookState();
+  for (const channel of Object.values(state.channels)) { channel.velocity = 0; channel.aimEnabled = true; }
+  state.channels.headYaw.value = state.channels.headPitch.value = 0;
+  const next = applyScriptLookCommand(state, "lookAtUser0", { bodyYaw: -64 });
+  const yaw = advanceAim(next.channels.headYaw), pitch = advanceAim(next.channels.headPitch);
+  const irisX = advanceAim(next.channels.irisX), irisY = advanceAim(next.channels.irisY);
+  const output = readNativeLookState(withNativeLookState(new Uint8Array(0x134), {
+    headRotation: [yaw.value, pitch.value, 0], eyelids: neutralEyes,
+    gaze: { mode: next.gazeMode, x: irisX.value, y: irisY.value },
+  }));
+  const source = { ...baseBody, baseBallCount: 3,
+    balls: Array.from({ length: 3 }, () => ({ ...baseBody.balls[0] })),
+    frames: [[[10,20,30],[20,20,30],[30,40,50]]],
+    frameRotations: [[[0,0,0],[0,0,0],[0,0,0]]],
+    headRotation: { pivot: 0, balls: [0,1] }, attachments: { balls: [], lines: [] } };
+  const prepared = prepareBodyModel(source, { headRotations: [output.headRotation] });
+  assert(output.headRotation.join() === "10,0,0" && yaw.velocity === 9 &&
+    output.gaze.mode === 2 && output.gaze.x === 7 && output.gaze.y === 7,
+  "Targets snapped to final outputs or were eased with guessed defaults");
+  assert(prepared.frames[0][1].join() === "19,20,27" &&
+    prepared.frames[0][0].join() === "10,20,30" && prepared.frames[0][2].join() === "30,40,50",
+  "Eased script head output did not rotate only native head members around the neck");
+  assert(state.channels.headYaw.value === 0 && state.channels.headYaw.target === 33 &&
+    next.channels.headYaw.target === 64, "Composition mutated command state or source");
 });
 test("head rotation follows attachments and projections, preserving inactive placeholders and whisker lines", () => {
   const source = { ...attachmentBody,

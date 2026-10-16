@@ -13,6 +13,38 @@ function signedInteger(value, name) {
   }
 }
 
+export function nativeFudgerChannels(selector) {
+  signedInteger(selector, "Fudger selector");
+  if (selector < 0) throw new Error("Negative native Fudger selectors are unsafe and are not supported.");
+  if (selector < 59) return [selector];
+  switch (selector) {
+    case 59: return [6, 7];
+    case 60: return [8, 9];
+    case 61: return [19, 20];
+    case 72: return Array.from({ length: 59 }, (_, index) => index);
+    default: return [];
+  }
+}
+
+export function setNativeFudgerTargets(channels, selector, target) {
+  const selected = nativeFudgerChannels(selector);
+  signedInteger(target, "Fudger target");
+  if (!Array.isArray(channels) || channels.length !== 59) {
+    throw new Error("Native Fudger targets require an explicit 59-slot channel inventory.");
+  }
+  const next = [...channels];
+  for (const index of selected) {
+    const channel = channels[index];
+    if (!channel || typeof channel !== "object" || Array.isArray(channel)) {
+      throw new Error(`Native Fudger channel ${index} requires an explicit state; no target was applied.`);
+    }
+    signedInteger(channel.fudgeMode, `Fudger channel ${index} mode`);
+    next[index] = { ...channel, mode: "aim",
+      target: channel.fudgeMode === 1 || channel.fudgeMode === 2 ? normalizePetzAngle(target) : target };
+  }
+  return { channels: next, selected };
+}
+
 function yawChannel(channel) {
   if (channel !== 0) throw new Error(`Unsupported Fudger channel ${channel}; only global yaw (0) is implemented`);
 }

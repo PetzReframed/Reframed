@@ -4,11 +4,14 @@ import { goalRequestWeight, chooseGoalRequest, idleGoalFilter, initialIdlePlan, 
   BEHAVIOR_TRAIT_NAMES, stepBehaviorValue, readBehaviorTrait, map0To100ToRange, mapTraitToRange,
   lookupGoalAssociation, validateGoalAssociations, projectGoalAttitude, resolveGoalAssociationToken,
   createDefaultGoalRegistry, registerGoalIdentity, matchBehaviorTrait,
-  distantDogBarkingFilter, distantDogBarkingPlan, patchBackYardScripts } from "/goal-selection.js";
+  distantDogBarkingFilter, distantDogBarkingPlan, patchBackYardScripts,
+  createCatMomentState, stepCatMoment, evaluatePetScriptCallback } from "/goal-selection.js";
 import { NATIVE_GOAL_LABELS, NATIVE_DEFAULT_GOAL_CODES, NATIVE_DEFAULT_GOAL_LIBRARY_ID,
   NATIVE_BACK_YARD_GOAL } from "/native-goals.js";
 import { createTransitionModel } from "/transitions.js";
 import { normalizePetzAngle, YawMotion, headAimTrace } from "/motion.js";
+import { startNativeLayeredAction, stepNativeSecondaryFrames, applyNativeFudgerTarget,
+  prepareNativePrimaryProgram, prepareNativeStoredAction, stepNativePrimaryCommands } from "/texture-body.js";
 
 const results = [];
 const op = (command, ...args) => ({ command, arguments: args });
@@ -791,11 +794,133 @@ await test("initial idle planning preserves native random consumption and separa
   equal(initialIdlePlan("cat", 0, -1, () => 200), { planIndex: 53, parameters: [601, 0, 0] });
 });
 await test("verified idle unified actions map to different species SCP IDs without a fallback", async () => {
+  equal([1, 2, 27].map(id => idleActionForSpecies("cat", id)), [210, 146, 13]);
   equal([389, 390, 601].map(id => idleActionForSpecies("cat", id)), [816, 1565, 1148]);
   equal([389, 390, 601].map(id => idleActionForSpecies("dog", id)), [260, 1542, 1235]);
-  for (const args of [["cat", 0], ["dog", 620], ["cat", "389"], ["other", 389], ["__proto__", 389], [["cat"], 389]]) {
+  for (const args of [["cat", 0], ["dog", 1], ["dog", 27], ["dog", 620], ["cat", "389"], ["other", 389], ["__proto__", 389], [["cat"], 389]]) {
     await rejects(() => idleActionForSpecies(...args), /Idle action mapping/);
   }
+});
+const catMomentViewport = { left: 10, top: 20, right: 30, bottom: 40 };
+const catMomentInput = { exiting: false, scriptSkipped: false, scriptResult: 0, offscreenHandled: false };
+function catMomentSamples(values) {
+  let index = 0;
+  return {
+    next: () => {
+      if (index === values.length) throw new Error("Unexpected CatMoment random draw");
+      return values[index++] * 4;
+    },
+    consumed: () => index,
+  };
+}
+await test("CatMoment entry consumes five native draws and keeps a nonempty local look rectangle", () => {
+  const random = catMomentSamples([2,5,6,0,0]);
+  equal(createCatMomentState(catMomentViewport, random.next), {
+    cycles:0,countdown:0,unifiedAction:1,minimumCycles:3,stopping:false,actorFlag3ea0:true,
+    lookRect:{left:15,top:26,right:16,bottom:27},
+  });
+  equal(random.consumed(),5);
+  const zero = catMomentSamples([0,10,20,89,89]);
+  const state = createCatMomentState({left:0,top:0,right:0,bottom:0}, zero.next);
+  equal(state.lookRect,{left:0,top:0,right:89,bottom:89});
+  equal(zero.consumed(),5);
+  for (let raw=0;raw<32768;raw++) {
+    const result=createCatMomentState(catMomentViewport,()=>raw);
+    const draw=raw>>2;
+    equal([result.minimumCycles,result.lookRect.left,result.lookRect.top],
+      [draw%3+1,10+draw%20,20+draw%20]);
+  }
+});
+await test("CatMoment look, aim-rate and roll commands retain native draw order and bounds", () => {
+  const state={...createCatMomentState(catMomentViewport,()=>0),lookRect:{left:10,top:20,right:15,bottom:26}};
+  const before=JSON.stringify(state),random=catMomentSamples([39,74,2,3,69,19]);
+  const result=stepCatMoment(state,catMomentInput,random.next);
+  equal([result.state.cycles,result.state.countdown,random.consumed()],[1,48,6]);
+  equal(result.commands,[
+    {type:"look-forward"},{type:"head-yaw-aim-rate",value:2500},{type:"head-pitch-aim-rate",value:2500},
+    {type:"head-target",point:{x:12,y:23},mode:0},{type:"head-roll-aim-rate",value:2000},
+    {type:"head-roll-target",value:9},
+  ]);
+  equal(JSON.stringify(state),before);
+  result.state.lookRect.left=0;
+  equal(state.lookRect.left,10);
+  const user=catMomentSamples([0,75,70]);
+  const other=stepCatMoment(state,catMomentInput,user.next);
+  equal([other.state.countdown,user.consumed(),other.commands],[9,3,[{type:"look-at-user"}]]);
+});
+await test("CatMoment wrapper skips, offscreen handling and exit preserve state and do not consume RNG", () => {
+  const state=createCatMomentState(catMomentViewport,()=>0);
+  const skipped=stepCatMoment(state,{...catMomentInput,scriptSkipped:true,scriptResult:null},unexpectedSample);
+  equal(skipped,{state,commands:[]});
+  equal(stepCatMoment(state,{...catMomentInput,offscreenHandled:true},unexpectedSample),
+    {state,commands:[{type:"plan-step-status",value:3}]});
+  equal(stepCatMoment(state,{...catMomentInput,exiting:true,offscreenHandled:true},unexpectedSample),
+    {state,commands:[{type:"stop-social-diversion"},{type:"head-roll-target",value:0},
+      {type:"head-roll-reset"},{type:"look-forward"}]});
+});
+await test("CatMoment countdown advances only after a nongated script call and does not redraw on reaching zero", () => {
+  const state={...createCatMomentState(catMomentViewport,()=>0),countdown:1};
+  const result=stepCatMoment(state,catMomentInput,unexpectedSample);
+  equal([result.state.countdown,result.state.cycles,result.commands],[0,0,[]]);
+  const ready=stepCatMoment(state,{...catMomentInput,scriptResult:1},unexpectedSample);
+  equal(ready.commands,[{type:"push-action",unifiedAction:1},{type:"pop-script"}]);
+});
+await test("CatMoment switches action 1 to 2 then toggles 2 and 27 only after five look cycles", () => {
+  for(const [action,expected] of [[1,2],[2,27],[27,2]]) {
+    const state={...createCatMomentState(catMomentViewport,()=>0),cycles:5,unifiedAction:action};
+    const random=catMomentSamples([0,75,70,39]);
+    const result=stepCatMoment(state,catMomentInput,random.next);
+    equal([result.state.cycles,result.state.unifiedAction,random.consumed()],[6,expected,4]);
+    const edge=catMomentSamples([0,75,70,40]);
+    equal(stepCatMoment(state,catMomentInput,edge.next).state.unifiedAction,action);
+  }
+  const random=catMomentSamples([0,75,70]);
+  equal(stepCatMoment({...createCatMomentState(catMomentViewport,()=>0),cycles:4},
+    catMomentInput,random.next).state.unifiedAction,1);
+  equal(random.consumed(),3);
+});
+await test("CatMoment stopping uses exact 25/90 thresholds and performs a final action before signalling status 3", () => {
+  const base={...createCatMomentState(catMomentViewport,()=>0),countdown:2,unifiedAction:27};
+  for(const cycles of [2,4,5,6]) for(let raw=0;raw<32768;raw++) {
+    let calls=0;
+    const result=stepCatMoment({...base,cycles},{...catMomentInput,scriptResult:1},()=>{calls++;return raw;});
+    const stop=(raw>>2)%100<(cycles<5?25:90);
+    equal([result.state.stopping,calls,result.commands],[
+      stop,1,[{type:"push-action",unifiedAction:stop?1:27},{type:"pop-script"}],
+    ]);
+  }
+  const first=stepCatMoment({...base,cycles:2},{...catMomentInput,scriptResult:1},()=>0);
+  const last=stepCatMoment(first.state,{...catMomentInput,scriptResult:1},unexpectedSample);
+  equal(last.commands,[{type:"plan-step-status",value:3}]);
+  equal(stepCatMoment({...base,cycles:1},{...catMomentInput,scriptResult:1},unexpectedSample).state.stopping,false);
+  equal(stepCatMoment({...base,stopping:true},{...catMomentInput,scriptResult:2},unexpectedSample).commands,[]);
+});
+await test("CatMoment retains look updates before checking an already pending stop", () => {
+  const state={...createCatMomentState(catMomentViewport,()=>0),cycles:3,stopping:true};
+  const random=catMomentSamples([0,75,70]);
+  const result=stepCatMoment(state,{...catMomentInput,scriptResult:1},random.next);
+  equal(result.commands,[{type:"look-at-user"},{type:"plan-step-status",value:3}]);
+  equal([result.state.cycles,random.consumed()],[4,3]);
+});
+await test("CatMoment rejects missing runtime inputs and propagates RNG failures without mutating state", async () => {
+  for(const viewport of [null,{}, {...catMomentViewport,left:31},{...catMomentViewport,bottom:Infinity},
+    {...catMomentViewport,right:0x7fffffff}]) {
+    await rejects(()=>createCatMomentState(viewport,()=>0),/CatMoment initialization/);
+  }
+  const state=createCatMomentState(catMomentViewport,()=>0),before=JSON.stringify(state);
+  for(const patch of [{countdown:49},{countdown:-1},{minimumCycles:0},{cycles:1.5},{stopping:0},
+    {unifiedAction:389},{actorFlag3ea0:false},{lookRect:null}]) {
+    await rejects(()=>stepCatMoment({...state,...patch},catMomentInput,()=>0),/CatMoment update/);
+  }
+  for(const patch of [{scriptSkipped:0},{scriptSkipped:true},{scriptResult:null},{scriptResult:1.5},
+    {offscreenHandled:undefined},{exiting:0}]) {
+    await rejects(()=>stepCatMoment(state,{...catMomentInput,...patch},()=>0),/CatMoment update/);
+  }
+  await rejects(()=>stepCatMoment(state,catMomentInput,()=>32768),/rand sample/);
+  const failure=Error("CatMoment RNG unavailable");let caught;
+  try { stepCatMoment(state,catMomentInput,()=>{throw failure;}); } catch(error) { caught=error; }
+  assert(caught===failure,"Random failure was replaced");
+  equal(JSON.stringify(state),before);
 });
 await test("idle primitives reject malformed or unavailable runtime inputs rather than inventing them", async () => {
   for (const args of [[-1, 3, false, false], [101, 3, false, false], [5.5, 3, false, false],
@@ -808,6 +933,43 @@ await test("idle primitives reject malformed or unavailable runtime inputs rathe
   }
   await rejects(() => initialIdlePlan("dog", 1, 0, null), /Idle planning/);
   await rejects(() => initialIdlePlan("cat", 1, 0, () => 32768), /rand sample/);
+});
+await test("pet shell callbacks test the actual shell field and ignore the evaluated parameter", () => {
+  for(const shellField30 of [-0x80000000,-1,0,1,0x7fffffff]) for(const parameter of [-1,0,1,99]) {
+    equal(evaluatePetScriptCallback(2,parameter,{shellField30},unexpectedSample),Number(shellField30===0));
+  }
+  for(const type of [-0x80000000,-1,3,100,0x7fffffff]) {
+    equal(evaluatePetScriptCallback(type,1,null,unexpectedSample),0);
+  }
+});
+await test("pet percent callbacks consume one shifted raw sample even at out-of-range thresholds", () => {
+  for(const threshold of [-1,0,1,49,50,99,100,101]) for(let raw=0;raw<32768;raw++) {
+    let calls=0;
+    equal(evaluatePetScriptCallback(0,threshold,null,()=>{calls++;return raw;}),
+      Number(Math.floor(raw/4)%100<threshold));
+    equal(calls,1);
+  }
+});
+await test("pet adult-sound callbacks invoke the supplied predicate once without inventing age rules", () => {
+  for(const value of [false,true]) {
+    let calls=0;
+    equal(evaluatePetScriptCallback(1,-1,{canSoundAdult:()=>{calls++;return value;}},unexpectedSample),Number(value));
+    equal(calls,1);
+  }
+});
+await test("pet callbacks reject missing facts, asynchronous results and invalid raw samples", async () => {
+  for(const [type,parameter] of [[null,0],[1.5,0],[2,NaN],[2,0x80000000]]) {
+    await rejects(()=>evaluatePetScriptCallback(type,parameter,{},()=>0),/signed type and parameter/);
+  }
+  await rejects(()=>evaluatePetScriptCallback(0,50,null,null),/raw random provider/);
+  await rejects(()=>evaluatePetScriptCallback(0,50,null,()=>32768),/rand sample/);
+  await rejects(()=>evaluatePetScriptCallback(1,0,{},unexpectedSample),/adult-sound predicate/);
+  for(const value of [1,null,Promise.resolve(true)]) {
+    await rejects(()=>evaluatePetScriptCallback(1,0,{canSoundAdult:()=>value},unexpectedSample),/explicit boolean/);
+  }
+  for(const shellField30 of [undefined,null,true,1.5]) {
+    await rejects(()=>evaluatePetScriptCallback(2,0,{shellField30},unexpectedSample),/explicit signed shellField30/);
+  }
 });
 
 await test("native goal weights truncate attitude before multiplying the filter result", () => {
@@ -887,6 +1049,61 @@ await test("counted nested loops execute the exact number of iterations", async 
 await test("zero loop skips its whole nested body", async () => {
   equal((await run([op("startBlockLoop1", 0), op("startBlockLoop1", 3),
     op("frame", 2), op("endBlock0"), op("endBlock0"), op("frame", 9)])).frameIds, [9]);
+});
+await test("callback blocks retain integer counts, else selection and one invocation per entry", async () => {
+  const root=script([op("startBlockCallback2",2,1),op("frame",7),op("endBlock0"),
+    op("startBlockElse0"),op("frame",9),op("endBlock0"),op("frame",4)]);
+  const before=JSON.stringify(root);
+  for(const count of [0,1,3]) {
+    const seen=[];
+    const trace=await runTrace(root,[],noCalls,1,null,null,(type,parameter)=>{seen.push([type,parameter]);return count;});
+    equal(trace.frameIds,[...(count?Array(count).fill(7):[9]),4]);
+    equal(seen,[[2,1]]);
+    assert(trace.events.includes(`Callback 2(1): ${count} at output boundary 0 (action 1, pool word 1)`),
+      "Callback result lost its execution location");
+  }
+  equal(JSON.stringify(root),before);
+});
+await test("callback operands resolve in order at every entry rather than during preparation", async () => {
+  const root=script([op("startBlockLoop1",2),op("startBlockCallback2",rand(0,1),rand(10,20)),
+    op("frame",7),op("endBlock0"),op("endBlock0")]);
+  const seen=[];
+  const trace=await runTrace(root,[],noCalls,1,null,null,(type,parameter)=>{seen.push([type,parameter]);return 1;});
+  equal(seen,[[0,14],[1,17]]);
+  equal(trace.frameIds,[7,7]);
+});
+await test("skipped nested callback blocks consume no operands or callback calls", async () => {
+  const body=[op("startBlockLoop1",0),op("startBlockCallback2",rand(0,10),rand(0,10)),
+    op("frame",7),op("endBlock0"),op("endBlock0"),rand(10,20)];
+  const trace=await runTrace(script(body),[],noCalls,1,null,null,unexpectedSample);
+  equal(trace.frameIds,(await run([rand(10,20)])).frameIds);
+});
+await test("callback block results remain sprite-level across called actions and following else blocks", async () => {
+  const root=script([op("playAction2",2,1),op("startBlockElse0"),op("frame",9),op("endBlock0")]);
+  const child=script([op("startBlockCallback2",2,0),op("frame",7),op("endBlock0")],2);
+  for(const count of [0,2]) {
+    const trace=await runTrace(root,[{id:2,scriptCount:1}],async()=>child,1,null,null,()=>count);
+    equal(trace.frameIds,count?[7,7]:[9]);
+  }
+});
+await test("callbacks preserve the native 999 nondecrementing sentinel and normal trace budgets", async () => {
+  const root=script([op("startBlockCallback2",2,0),op("frame",7),op("endBlock0")]);
+  let calls=0;
+  await rejects(()=>runTrace(root,[],noCalls,1,null,null,()=>{calls++;return 999;}),/budget|limit/);
+  equal(calls,1);
+});
+await test("callback inputs and provider failures are explicit and unsupported bodies are not bypassed", async () => {
+  const root=script([op("startBlockCallback2",2,0),op("frame",7),op("endBlock0")]);
+  await rejects(()=>runTrace(root,[],noCalls),/explicit runtime callback resolver/);
+  for(const result of [-1,1.5,true,undefined,0x80000000,Promise.resolve(1)]) {
+    await rejects(()=>runTrace(root,[],noCalls,1,null,null,()=>result),/block count synchronously/);
+  }
+  await rejects(()=>runTrace(root,[],noCalls,1,null,null,()=>{throw Error("callback failed");}),
+    /Action 1, variant 0, pool word 1: callback failed/);
+  await rejects(()=>runTrace(script([op("startBlockCallback2",2,0),op("lookAtUser0"),op("endBlock0")]),
+    [],noCalls,1,null,null,unexpectedSample),/Unsupported lookAtUser0.*no effects were skipped/);
+  await rejects(()=>runTrace(script([op("startBlockCallback2",2),op("endBlock0")]),
+    [],noCalls,1,null,null,()=>1),/Invalid operands/);
 });
 await test("literal-bound random endpoints and seed replay", async () => {
   equal((await run([rand(10, 13)], 1972)).frameIds, [10]);
@@ -1745,6 +1962,218 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
     if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
     return result;
   }
+  await test("installed CatMoment actions preserve native mappings and explicit callback/look requirements", async () => {
+    const catalog=await read("/api/catalog"),breed=catalog.breeds.find(item=>item.species==="cat");
+    const base=`/api/scripts/${breed.id}?source=species:CAT`,summary=await read(base);
+    const resolve=(id,variant)=>read(`${base}&action=${id}&script=${variant}`);
+    for(const [unified,frames] of [[1,21],[2,33]]) {
+      const trace=await runTrace(await resolve(idleActionForSpecies("cat",unified),0),summary.actions,resolve,1);
+      equal(trace.frameIds.length,frames);
+      equal(trace.cues,[]);
+    }
+    await rejects(async()=>runTrace(await resolve(idleActionForSpecies("cat",27),0),summary.actions,resolve,1),
+      /Action 13, variant 0: Callback block.*explicit runtime callback resolver/);
+    for(const shellField30 of [0,1]) {
+      const seen=[];
+      const trace=await traceAction(await resolve(13,0),summary.actions,{
+        breedId:breed.id,source:"species:CAT",
+        resolveCallback:(type,parameter)=>{
+          seen.push([type,parameter]);
+          return evaluatePetScriptCallback(type,parameter,{shellField30},unexpectedSample);
+        },
+      });
+      equal(seen,[[2,1]]);
+      equal(trace.frameIds,Array.from({length:29},(_,i)=>8810+i));
+      equal(trace.calls,shellField30===0?1:2);
+      equal(trace.events.some(event=>event.startsWith("Enter action 1348,")),shellField30!==0);
+    }
+    await rejects(async()=>runTrace(await resolve(idleActionForSpecies("cat",389),0),summary.actions,resolve,1),
+      /Action 816, variant 0: Unsupported lookFoward0/);
+  });
+  await test("installed CatMoment frame actions execute incrementally with completion on their actual last frame", async () => {
+    const catalog=await read("/api/catalog"),breed=catalog.breeds.find(item=>item.species==="cat");
+    for(const [id,first,last] of [[210,0,20],[146,10564,10596]]) {
+      const action=await read(`/api/secondary-sequence-action/${breed.id}?source=species:CAT&action=${id}`);
+      const prepared=prepareNativePrimaryProgram(action.sequenceVariants[0]);
+      equal(prepared.selector,null);
+      let state={words:prepared.words,cursor:0,ballState:new Uint8Array(0x134),
+        channels:Array(59).fill(null),slots:[],selector:null,look:null,scriptFrameCount:0};
+      new DataView(state.ballState.buffer).setInt32(0,-1,true);
+      const frames=[];
+      for(let frame=first;frame<=last;frame++) {
+        const next=stepNativePrimaryCommands(state,null,unexpectedSample);
+        frames.push(next.frameId);
+        equal([next.complete,next.state.cursor,next.state.scriptFrameCount],[frame===last,frame-first+1,frame-first+1]);
+        equal(new DataView(next.state.ballState.buffer).getInt32(0,true),frame);
+        state=next.state;
+      }
+      equal(frames,Array.from({length:last-first+1},(_,i)=>first+i));
+      const exhausted=stepNativePrimaryCommands(state,null,unexpectedSample);
+      equal([exhausted.frameId,exhausted.complete,exhausted.state.scriptFrameCount],[null,true,frames.length+1]);
+      equal(new DataView(exhausted.state.ballState.buffer).getInt32(0,true),last);
+    }
+  });
+  await test("installed CAT 13 executes both native callback paths including its actual child call and return", async () => {
+    const catalog=await read("/api/catalog"),breed=catalog.breeds.find(item=>item.species==="cat");
+    const base=`/api/scripts/${breed.id}?source=species:CAT`,summary=await read(base);
+    equal([13,1348].map(id=>summary.actions.find(action=>action.id===id).scriptCount),[1,3]);
+    const details=await Promise.all([[13,0],[1348,0],[1348,1],[1348,2]]
+      .map(([id,variant])=>read(`${base}&action=${id}&script=${variant}`)));
+    const actions=[13,1348].map(id=>{
+      const variants=details.filter(detail=>detail.action.id===id);
+      return {id,metadata:variants[0].action.metadata,scriptVariants:variants.map(detail=>
+        detail.script.instructions.flatMap(instruction=>{
+          assert(instruction.arguments.every(Number.isInteger),"Fixture requires literal original operands");
+          return [instruction.opcode,...instruction.arguments];
+        }))};
+    });
+    for(const shellField30 of [0,1]) {
+      const prepared=prepareNativeStoredAction(13,{summary,actions,plannedState:116,transitionSuppressed:false,
+        selector:{cursor:0,values:Array(150).fill(0)}});
+      const channels=Array(59).fill(null);
+      channels[0]={aimEnabled:true,value:9,velocity:2,target:42};
+      let state={words:prepared.words,cursor:0,selector:prepared.selector,ballState:new Uint8Array(0x134),
+        channels,slots:[],look:null,scriptFrameCount:777,callStack:[],
+        blockState:{stack:[],previousResults:Array(10).fill(0)},
+        actionState:{currentAction:-1,liveState:116,plannedState:prepared.plannedState,callDepth:0,
+          queueCapacity:6,transitionSuppressed:prepared.transitionSuppressed,field1d8:0,flag3014:true,
+          field304c:77,flag3388:false,flag3389:false,field32ec:0,alignmentPending:false}};
+      const callbacks=[],events=[],frames=[];
+      const input={actionBoundary:{summary,actions,partner:null},resolveCallback:(type,parameter)=>{
+        callbacks.push([type,parameter]);
+        return evaluatePetScriptCallback(type,parameter,{shellField30},unexpectedSample);
+      }};
+      let maxDepth=0;
+      for(let index=0;index<29;index++) {
+        const step=stepNativePrimaryCommands(state,input,unexpectedSample);
+        frames.push(step.frameId);events.push(...step.events);
+        equal([step.frameId,step.complete,step.state.scriptFrameCount],[8810+index,false,index+1]);
+        maxDepth=Math.max(maxDepth,step.state.callStack.length);
+        state=step.state;
+      }
+      const done=stepNativePrimaryCommands(state,input,unexpectedSample);
+      events.push(...done.events);
+      equal(frames,Array.from({length:29},(_,index)=>8810+index));
+      equal(callbacks,[[2,1]]);
+      equal([done.frameId,done.complete,done.state.scriptFrameCount],[null,true,30]);
+      equal([done.state.callStack.length,done.state.actionState.callDepth,done.state.actionState.currentAction,
+        done.state.actionState.liveState,done.state.actionState.plannedState],[0,0,-1,116,116]);
+      equal([done.state.selector.cursor,maxDepth],[shellField30===0?1:2,shellField30===0?0:1]);
+      equal(events.filter(event=>event.kind==="action-start").map(event=>event.actionId),
+        shellField30===0?[13]:[13,1348]);
+      equal(events.filter(event=>event.kind==="call-return").length,shellField30===0?0:1);
+      equal(done.state.blockState.stack,[]);
+      equal(done.state.blockState.previousResults[0],Number(shellField30!==0));
+      equal(done.state.channels[0],{aimEnabled:false,value:9,velocity:2,target:42});
+    }
+  });
+  await test("installed CAT idle variant ends by aiming both eyelid closures without changing slants or current outputs", async () => {
+    const catalog = await read("/api/catalog"), breed = catalog.breeds.find(item=>item.species==="cat");
+    const idle = await read(`/api/scripts/${breed.id}?source=species:CAT&action=816&script=15`);
+    const command = idle.script.instructions.at(-2);
+    equal([command.command,command.arguments],["setFudgerTarget2",[59,30]]);
+    const channels = Array.from({length:59},(_,index)=>({fudgeMode:0,mode:"drift",target:index,
+      value:100,velocity:7,rate:50,acceleration:50/3,damping:.9,braking:0,aimEnabled:false}));
+    const result = applyNativeFudgerTarget(channels,[command.opcode,...command.arguments],0,unexpectedSample);
+    equal(result.selected,[6,7]);
+    equal(result.cursor,3);
+    for (let index=0;index<59;index++) equal(result.channels[index],
+      [6,7].includes(index)?{...channels[index],mode:"aim",target:30}:channels[index]);
+  });
+  await test("installed CAT 1348 call targets retain native action boundaries and all three selected variants", async () => {
+    const catalog=await read("/api/catalog"),breed=catalog.breeds.find(item=>item.species==="cat");
+    const base=`/api/scripts/${breed.id}?source=species:CAT`,summary=await read(base);
+    const details=await Promise.all([0,1,2].map(variant=>read(`${base}&action=1348&script=${variant}`)));
+    const scriptVariants=details.map(detail=>{
+      equal(detail.script.instructions.map(instruction=>instruction.command),["startPos","sequence2","endPos"]);
+      equal([detail.action.start_state,detail.action.end_state],[116,116]);
+      return detail.script.instructions.flatMap(instruction=>[instruction.opcode,...instruction.arguments]);
+    });
+    for(const firstVariant of [0,1,2]) {
+      let input={summary,actions:[{id:1348,scriptVariants}],plannedState:116,transitionSuppressed:false,
+        selector:{cursor:149,values:Array(150).fill(0)}};
+      input.selector.values[149]=firstVariant;
+      input.selector.values[0]=(firstVariant+1)%3;
+      input.selector.values[1]=(firstVariant+2)%3;
+      const before=JSON.stringify(input),original=input;
+      const channels=Array(59).fill(null);
+      channels[0]={aimEnabled:true,value:9,velocity:2,target:42};
+      let runtime={ballState:new Uint8Array(0x134),channels,slots:[],look:null,scriptFrameCount:999,
+        actionState:{currentAction:-1,liveState:116,plannedState:116,callDepth:0,field1d8:0,flag3014:true,
+          field304c:77,flag3388:false,flag3389:false,field32ec:0,alignmentPending:false}};
+      const actionBoundary={summary,actions:details.map(detail=>detail.action).slice(0,1),partner:null};
+      for(let repeat=0;repeat<3;repeat++) {
+        const variant=(firstVariant+repeat)%3,first=[8810,8851,8879][variant];
+        const result=prepareNativeStoredAction(1348,input);
+        equal(result.words,[0x40000002,1348,0x40000000,
+          ...Array.from({length:29},(_,index)=>first+index),0x40000003,0x40000001]);
+        equal([result.variantResult,result.plannedState,result.transitionSuppressed,result.selector.cursor],
+          [variant,116,false,repeat===0?150:repeat]);
+        equal(result.events.filter(event=>event.kind==="selected").map(event=>event.actionId),[1348]);
+        runtime={...runtime,words:result.words,cursor:0,selector:result.selector,
+          actionState:{...runtime.actionState,plannedState:result.plannedState}};
+        for(let index=0;index<29;index++) {
+          const frame=stepNativePrimaryCommands(runtime,{actionBoundary},unexpectedSample);
+          equal([frame.frameId,frame.complete,frame.state.scriptFrameCount,frame.state.cursor],
+            [first+index,false,index+1,index+4]);
+          equal([frame.state.actionState.currentAction,frame.state.actionState.liveState,frame.state.actionState.flag3014],
+            [1348,116,false]);
+          runtime=frame.state;
+        }
+        const done=stepNativePrimaryCommands(runtime,{actionBoundary},unexpectedSample);
+        equal([done.frameId,done.complete,done.state.scriptFrameCount],[null,true,30]);
+        equal([done.state.actionState.currentAction,done.state.actionState.plannedState,
+          done.state.actionState.alignmentPending,done.state.actionState.flag3014,done.state.actionState.field304c],
+          [-1,116,true,true,-2]);
+        equal(done.state.channels[0],{aimEnabled:false,value:9,velocity:2,target:42});
+        equal(new DataView(done.state.ballState.buffer).getInt32(0,true),first+28);
+        runtime=done.state;
+        input={...input,...result};
+      }
+      equal(JSON.stringify(original),before);
+    }
+  });
+  await test("installed idle layer starts every original CAT 1316 variant and repeats through native secondary boundaries", async () => {
+    const catalog = await read("/api/catalog"), breed = catalog.breeds.find(item => item.species === "cat");
+    const idle = await read(`/api/scripts/${breed.id}?source=species:CAT&action=816&script=15`);
+    const command = idle.script.instructions.find(instruction => instruction.command === "playLayeredAction3");
+    equal(command.arguments, [1316,rand(2,3),0]);
+    const action = await read(`/api/secondary-sequence-action/${breed.id}?source=species:CAT&action=1316`);
+    equal(action.sequenceVariants, [[0x40000033,13310,13324],[0x40000033,13280,13310],
+      [0x40000033,13250,13280],[0x40000033,13324,13335]]);
+    for (let variant = 0; variant < 4; variant++) {
+      for (const raw of [0,4]) {
+        let draws = 0, selector = { cursor: 0, values: [variant,...Array(149).fill(0)] };
+        const started = startNativeLayeredAction(
+          [{ referenceId:-1,actionId:-1,repeats:0,cursor:0,words:[],flag:0 }],
+          [command.opcode,command.arguments[0],0x4000002f,...command.arguments[1].arguments,command.arguments[2]],
+          0, { actions:[action],selector }, () => { draws++; return raw; });
+        const repeats = 2 + raw / 4;
+        equal(started.slots[0].repeats, repeats);
+        equal(started.events[0].variant, variant);
+        let slots = started.slots, state = new Uint8Array(0x134);
+        selector = started.selector;
+        const emitted = [], boundaries = [];
+        for (let tick = 0; tick < 150 && slots[0].referenceId >= 0; tick++) {
+          const next = stepNativeSecondaryFrames(state, slots, { actions:[action],selector },
+            () => { throw new Error("Plain CAT 1316 frames unexpectedly consumed raw RNG"); });
+          state = next.state; slots = next.slots; selector = next.selector ?? selector;
+          const event = next.events[0];
+          if (event.kind === "frame") emitted.push(event.targetId);
+          else boundaries.push(event.kind);
+        }
+        const range = index => {
+          const [,first,last] = action.sequenceVariants[index];
+          return Array.from({length:last-first+1},(_,i)=>first+i);
+        };
+        equal(emitted, [...range(variant),...Array.from({length:repeats-1},()=>range(0)).flat()]);
+        equal(boundaries, [...Array(repeats-1).fill("restarted"),"completed"]);
+        equal([draws,selector.cursor,slots[0].referenceId,slots[0].actionId], [1,repeats,-1,-1]);
+        const view = new DataView(state.buffer);
+        equal([view.getInt32(0xb4,true),view.getInt32(0xc8,true)],[-1,-1]);
+      }
+    }
+  });
   await test("installed Bulldog DOG 133 resolves and decodes both original sniff requests", async () => {
     const catalog = await read("/api/catalog");
     const breed = catalog.breeds.find(item => item.name === "Bulldog");

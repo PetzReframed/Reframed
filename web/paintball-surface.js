@@ -71,8 +71,8 @@ export function rasterNativePaintball({ parent, geometry, mark, lookup, source =
     material: mark, lookup, source, horizontal, vertical });
 }
 
-export function preparePaintballRendering(model, pixels, parentTextures) {
-  const materials = markingFrames(model), rows = materials[0], geometry = preparePaintballFrames(model);
+export function preparePaintballRendering(model, pixels, parentTextures, cameraAngle = 0) {
+  const materials = markingFrames(model), rows = materials[0], geometry = preparePaintballFrames(model, cameraAngle);
   const rowFrames = geometry.map((_, frame) => materials[model.nativeShading === undefined ? 0 : frame]);
   if (rowFrames.some(frame => frame.length !== rows.length ||
       frame.some((mark, index) => mark.ball !== rows[index].ball || mark.texture !== rows[index].texture))) {

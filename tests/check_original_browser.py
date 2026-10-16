@@ -66,13 +66,69 @@ with sync_playwright() as p:
 
     page.on("dialog", dialog_handler)
     page.goto(ROOT + "/original")
-    expect(page.locator("#original-sample-load")).to_be_enabled()
+    expect(page.locator("#original-sample-load")).to_be_enabled(timeout=20000)
     expect(page.locator("#feed")).to_be_disabled()
     page.locator("#original-sample").select_option("jester")
     page.locator("#original-sample-load").click()
     expect(page.locator("#pet-name")).to_have_text("Jester", timeout=20000)
     expect(page.locator("#feed")).to_be_enabled()
     initial = saved(page)
+    surface_checks = page.evaluate("""async () => {
+      const {loadIndividualModel,individualRenderer}=await import('/individual-model.js');
+      const {BaseTexturePreview,prepareBodyModel,bodyTextureRequests}=await import('/texture-body.js');
+      const pet=JSON.parse(localStorage.getItem('petz-online.original-copy.v1'));
+      const {base,pixels}=await loadIndividualModel(pet.breedId,pet.original.adult,pet.original.juvenile,1);
+      const before=JSON.stringify(base),age=pet.original.brainValues[8],fatness=pet.original.brainValues[2];
+      const renderer=individualRenderer(base,pixels,age,fatness);
+      if(!renderer.fur || !renderer.lineFur || !renderer.paintballs) throw Error('Playable renderer lacks native surfaces/paint');
+      for(const key of bodyTextureRequests(renderer.model,{lineCoats:true,paintballs:true}).keys()) {
+        if(!pixels.has(key)) throw Error(`Missing individual line/body/paint coat ${key}`);
+      }
+      const model=prepareBodyModel(base,{attachments:true,projections:true,moves:true,head:true,extensions:true,
+        legs:true,ears:true,feet:true,sizes:true,scales:true,ageAnatomy:true,age,fatness});
+      const legacy=new BaseTexturePreview(model,pixels);
+      const reference=new BaseTexturePreview(model,pixels,{fur:renderer.fur,lineFur:renderer.lineFur,paintballs:true});
+      const unpainted=new BaseTexturePreview(model,pixels,{fur:renderer.fur,lineFur:renderer.lineFur});
+      const rebuilt=individualRenderer(base,pixels,age,fatness);
+      if(rebuilt.fur!==renderer.fur || rebuilt.lineFur!==renderer.lineFur) throw Error('Rebuilding regenerated fur lookups');
+      const ctx=new OffscreenCanvas(480,400).getContext('2d');
+      const read=()=>ctx.getImageData(0,0,480,400).data;
+      let changed=0,checks=0,painted=0,paintChanges=0;
+      for(const frame of [0,Math.min(3,model.frames.length-1),model.frames.length-1]) {
+        for(const angle of [0,35]) {
+          renderer.draw(ctx,frame,true,{angle});const actual=read();
+          painted+=renderer.paintballStats.pixels;
+          if(!renderer.surfaces.size || !renderer.lineSurfaces.size) throw Error('Native surfaces were not built');
+          reference.draw(ctx,frame,true,{angle});
+          if(read().some((v,i)=>v!==actual[i])) throw Error('Playable pixels differ from shared native renderer');
+          legacy.draw(ctx,frame,true,{angle});
+          if(read().some((v,i)=>v!==actual[i])) changed++;
+          unpainted.draw(ctx,frame,true,{angle});
+          if(read().some((v,i)=>v!==actual[i])) paintChanges++;
+          renderer.draw(ctx,frame,false,{angle});renderer.draw(ctx,frame,true,{angle});
+          if(read().some((v,i)=>v!==actual[i])) throw Error('Texture toggle lost native replay');
+          rebuilt.draw(ctx,frame,true,{angle});
+          if(read().some((v,i)=>v!==actual[i])) throw Error('Rebuild changed native fur pixels');
+          checks++;
+        }
+      }
+      const frameIds=base.frames.map((_,i)=>i);
+      const trace={frameIds,motionFrames:base.frames.map((_,i)=>({yaw:i%2?64:-32,step:0})),
+        frameGlueBalls:base.frames.map(()=>null)};
+      const turning=individualRenderer({...base,frameIds},pixels,age,fatness,trace);
+      for(const frame of [0,Math.min(3,model.frames.length-1),model.frames.length-1]) {
+        for(const angle of [0,35]) {
+          turning.draw(ctx,frame,true,{angle});const actual=read();
+          turning.draw(ctx,frame,false,{angle:180});turning.draw(ctx,frame,true,{angle});
+          if(read().some((v,i)=>v!==actual[i])) throw Error('Actor-turn paint replay changed pixels');
+        }
+      }
+      if(!changed || JSON.stringify(base)!==before) throw Error('Surface integration had no effect or mutated saved geometry');
+      if(!painted || !paintChanges) throw Error('Paintballs were enabled but did not affect playable pixels');
+      return {checks,changed,painted,paintChanges};
+    }""")
+    assert surface_checks["checks"] == 6 and surface_checks["changed"] == 6, surface_checks
+    print(f"PASS playable native surfaces/paint, camera/toggle/rebuild and actor-turn replay: {surface_checks}")
     assert initial["energy"] == 62 and initial["fullness"] == 13
     assert initial["original"]["brainValues"] == [62, 13, 50, 0, 0, 0, 10, 0, 12]
     assert not dialogs["count"]
@@ -177,6 +233,25 @@ with sync_playwright() as p:
     expect(page.locator("#pet-name")).to_have_text("Chip", timeout=15000)
     chip = saved(page)
     assert chip["original"]["brainValues"] == [99, 49, 50, 0, 0, 0, 3, 0, 12]
+    chip_paint = page.evaluate("""async () => {
+      const {loadIndividualModel,individualRenderer}=await import('/individual-model.js');
+      const {BaseTexturePreview}=await import('/texture-body.js');
+      const pet=JSON.parse(localStorage.getItem('petz-online.original-copy.v1'));
+      const {base,pixels}=await loadIndividualModel(pet.breedId,pet.original.adult,pet.original.juvenile,1);
+      const renderer=individualRenderer(base,pixels,pet.original.brainValues[8],pet.original.brainValues[2]);
+      const unpainted=new BaseTexturePreview(renderer.model,pixels,{fur:renderer.fur,lineFur:renderer.lineFur});
+      const ctx=new OffscreenCanvas(480,400).getContext('2d');
+      let painted=0;
+      for(let frame=0;frame<base.frames.length;frame++) for(const angle of [0,35,-90]) {
+        renderer.draw(ctx,frame,true,{angle});painted+=renderer.paintballStats.pixels;
+        const actual=ctx.getImageData(0,0,480,400).data;
+        unpainted.draw(ctx,frame,true,{angle});
+        if(ctx.getImageData(0,0,480,400).data.some((v,i)=>v!==actual[i])) throw Error('Culled Chip markings changed pixels');
+      }
+      return {definitions:renderer.paintballs.rows.length,painted};
+    }""")
+    assert chip_paint == {"definitions": 16, "painted": 0}, chip_paint
+    print(f"PASS Chip saved paintball definitions retain native back-facing/tiny-mark culling: {chip_paint}")
     native_action(page, 205, chip["original"])
     page.locator("#original-transitions").check()
     expect(page.locator("#original-start-state")).to_have_value("")

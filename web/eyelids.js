@@ -117,6 +117,67 @@ export function refreshTrackedLookTargets(previous, input) {
   return { targets, refreshed: "head", neck, target, facing };
 }
 
+const scriptLookChannels = ["headYaw", "headPitch", "irisX", "irisY"];
+
+function validateScriptLookState(state) {
+  if (!signed32(state?.defaultDistanceDivisor) || typeof state.lookAtUserPending !== "boolean" ||
+      !scriptLookChannels.every(key => state.channels?.[key] &&
+        typeof state.channels[key] === "object" && !Array.isArray(state.channels[key]))) {
+    throw new Error("Script look requires a signed default distance divisor, an explicit per-call look-at-user flag and four channel states.");
+  }
+}
+
+export function applyScriptLookCommand(state, command, input, nextRandom) {
+  if (!["lookAtRandomPt0", "lookAtUser0", "lookFoward0"].includes(command)) {
+    throw new Error(`Unsupported script look command ${command}; no effects were skipped.`);
+  }
+  validateScriptLookState(state);
+  let targets = headTargetFromScreen(null);
+  if (command === "lookAtUser0") {
+    if (!Number.isInteger(input?.bodyYaw) || Math.abs(input.bodyYaw) > 128) {
+      throw new Error("Look at user requires the current body yaw from -128 through 128.");
+    }
+    targets.head.yaw = -input.bodyYaw || 0;
+    targets.iris.mode = 2;
+  } else if (command === "lookAtRandomPt0") {
+    const rect = input?.shellRect;
+    if (!rect || !["left", "top", "right", "bottom"].every(key => signed32(rect[key])) ||
+        rect.right <= rect.left || rect.bottom <= rect.top ||
+        rect.right - rect.left > 0x7fffffff || rect.bottom - rect.top > 0x7fffffff ||
+        typeof nextRandom !== "function") {
+      throw new Error("Random script look requires a nonempty signed shell rectangle with positive signed spans and a raw random provider.");
+    }
+    const target = {
+      x: rect.left + (randomSample(nextRandom) >> 2) % (rect.right - rect.left),
+      y: rect.top + (randomSample(nextRandom) >> 2) % (rect.bottom - rect.top),
+    };
+    const geometry = input.geometry;
+    const neck = nativeBallScreenPoint(geometry?.neckBall, geometry?.frameOrigin, geometry?.drawOrigin);
+    targets = headTargetFromScreen(target, { ...input.context, neck, facing: 0,
+      distanceDivisor: state.defaultDistanceDivisor });
+  }
+  const values = [targets.head.yaw, targets.head.pitch, targets.iris.x, targets.iris.y];
+  const channels = { ...state.channels };
+  scriptLookChannels.forEach((key, index) => {
+    channels[key] = { ...state.channels[key], mode: "aim", target: values[index] };
+  });
+  return { ...state, channels, distanceDivisor: state.defaultDistanceDivisor,
+    gazeMode: targets.iris.mode, headMode: 0, eyesOnly: false, tracked: null,
+    lookAtUserPending: state.lookAtUserPending || command === "lookAtUser0" };
+}
+
+export function retargetScriptLookAfterGlue(state, { headingDifference, bodyYaw }) {
+  validateScriptLookState(state);
+  if (!signed32(headingDifference)) throw new Error("Look glue retarget requires a signed heading difference.");
+  if (!state.lookAtUserPending || Math.abs(headingDifference) <= 6) return state;
+  if (!Number.isInteger(bodyYaw) || Math.abs(bodyYaw) > 128) {
+    throw new Error("Look glue retarget requires the corrected body yaw from -128 through 128.");
+  }
+  // This flag belongs to the whole PopScript call, even if a later look command changed its mode.
+  return { ...state, channels: { ...state.channels,
+    headYaw: { ...state.channels.headYaw, mode: "aim", target: -bodyYaw || 0 } } };
+}
+
 export function eyelidExpressionTargets(state, expression) {
   validateState(state);
   let closure, slant;

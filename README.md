@@ -182,7 +182,39 @@ index to the same-server individual renderer. Installed breed resources provide
 animation, palette and textures; the saved adult and juvenile definitions
 provide individual anatomy. The playroom uses reconstructed geometry,
 animated attachments, coat sampling and whiskers, with saved age/fatness.
-Display zoom, yaw and actor texture placement remain approximate.
+The playable individual and its saved-appearance preview now use the recovered
+ball scanline fills, native outlines/highlights, fur, connecting-line
+surfaces/coats and parent-clipped paintball markings by default, rather than the
+older Canvas circles and line polygons.
+Ball and line fuzz lookups are created once per page and reused across animation
+changes, action playback and appearance rebuilds. Their browser-generated
+randomness is not the original game's seed and is not written to the pet save.
+Inherited line coats are loaded from the individual's saved Texture List,
+including lines whose texture owner is a whisker-tip ball. Paint-only coat
+indices/colors also use the saved Texture List, including added-parent markings,
+within the same 64-source limit. These PNGs remain transient.
+
+Paint offsets follow raw parent rotation, head rotation and then the native
+fixed-point actor-yaw stage before front/back projection and parent clipping.
+The optional preview camera rotates those offsets separately; changing the
+camera rebuilds the paint timeline instead of accumulating offsets on redraw.
+Native action playback and animation changes use this same renderer.
+
+This integrates recovered rendering into the playable path; it does not establish
+1:1 visual parity. Native eye composition, depth shading and persistent
+native ordering remain outside this individual renderer. Display zoom, yaw and
+actor texture placement remain approximate. The default stock-breed prototype
+at `/` is unchanged.
+
+Regression checks compare six Jester frame/camera renders against the shared
+native renderer, verify differences from both the old rendering and unpainted
+native surfaces, and retain exact texture-toggle, camera replay and same-page
+rebuild pixels. Turning-frame replay is also checked. Chip's 16 imported markings
+remain culled in the tested standing animation; enabling paint must not invent
+visible pixels. Jester/Chip playroom tests cover
+actions, transitions, movement, scene/animation changes, import failure rollback
+and preservation of saved native snapshots. These are integration checks, not
+comparisons against original-game screenshots.
 
 The two definitions, nine native brain snapshots, scene, position and mutable
 prototype needs are stored under **`petz-online.original-copy.v1`** in this
@@ -319,13 +351,89 @@ Read-only disassembly of the supplied executable establishes:
   Including that registration places Metascript at 53. `DispatchPlan`,
   `0x50c160`, indexes the registry directly; the separate
   `GetPlanByPlanName` instead searches the +0x14 field.
-- `idleActionForSpecies` covers only these three verified unified actions.
+- `idleActionForSpecies` covers these three verified unified actions, plus
+  CatMoment's cat-only actions 1, 2 and 27.
   `PetSprite::MapFromUAction`, `0x57d460`, reads the cat table at `0x6527fc`
   or dog table at `0x65335c`: unified 389/390/601 map respectively to
   CAT 816/1565/1148 and DOG 260/1542/1235. These are base-species SCP IDs;
   unsupported mappings fail rather than guessing a fallback.
 
-The primitive requires externally supplied non-negative filter/weight values
+#### CatMoment runtime state
+
+`createCatMomentState` and `stepCatMoment` in
+[`web/goal-selection.js`](web/goal-selection.js) reconstruct the decision/timing
+portion of `StateCatMoment::Execute`, not a replacement animation playlist.
+Plan 12 dispatches `CatMoment0` through pet vtable slot `+0x668`, which enters
+state 51. The exported state implementation is `0x50adb0..0x50b149`.
+
+Entry consumes exactly five raw random samples: a minimum cycle count of 1..3,
+a point in the supplied viewport, and two local rectangle offsets of 0..89.
+Zero viewport extents still consume a sample using divisor one; zero local
+extents become one pixel. The initial action is unified action 1. The observed
+actor flag at `+0x3ea0` is retained explicitly, without inventing its semantics.
+
+Each update requires explicit script-wrapper and offscreen-handler results.
+A same-tick wrapper skip performs no timing, look or RNG work. A handled
+offscreen branch emits native plan-step status 3. Otherwise, a zero countdown
+starts a new cycle and selects a 9..48 update delay. The look branch uses the
+native `<75` threshold, head yaw/pitch aim rates of 2500 and a local screen
+target, or `LookAtUser`. A separate `<70` draw can set roll aim rate 2000 and
+target -10..9. After five cycles, a `<40` draw changes action 1 to 2, then
+toggles between 2 and 27. These map to CAT actions 210, 146 and 13.
+
+Only script result bit 0 permits action/stop selection. Once the cycle count
+exceeds the entry minimum, stopping uses `<25` before cycle five and `<90`
+thereafter. Selecting stop still pushes unified action 1 and retries the
+script processor; status 3 is emitted on a later completion, not immediately.
+Look/countdown updates still precede that final status check. Exit emits
+social-diversion cleanup, roll-target zero, roll reset and `LookForward`.
+Returned state and ordered commands do not mutate the input or execute scripts.
+
+Tests exhaust all 32768 raw samples for entry counts and stopping thresholds,
+and cover exact random consumption, branch edges, skips, exit, timer boundaries,
+action changes, retry ordering and failure propagation. Checksum-pinned native
+tests cover the plan/state vtables, calls, arithmetic and action mappings.
+Installed-script tests verify the 21/33-frame CAT 210/146 actions and explicit
+rejection of unsupported effects rather than selecting a different action.
+
+CAT 13's `startBlockCallback2(2, 1)` now runs with an explicit runtime callback
+resolver. Native callback 2 tests whether shell+`0x30` is zero; its second
+operand is evaluated but not compared. A zero shell field executes frames
+8810..8838 directly; a nonzero field takes the else branch and calls CAT 1348,
+which produces the same 29 frames. Tests verify both paths and their different
+script-call counts, not just their identical poses.
+
+**Not enabled in the playroom yet.** CAT 816's idle variants still require live
+`lookFoward0`, `lookAtRandomPt0`, `lookAtUser0` and `playLayeredAction3`
+handling, which the bounded trace runner rejects. The look commands now have
+verified target/channel-state transitions and same-call glue retargeting below,
+but are not yet connected to the live script scheduler. Both native idle branches must be
+connected to a live script/look runtime before replacing the existing animation
+loop; no failing branch is omitted or replaced with a random animation.
+The native layered-action start now feeds the secondary stepper with CAT 1316's
+original variants, as described below. CAT 816 variant 15 also ends with
+`setFudgerTarget2(59, 30)`: selector 59 groups both eyelid-closure channels.
+Its [native target dispatch](#native-grouped-fudger-targets) is now implemented
+with explicit channel state, but remains outside the bounded trace runner.
+These primitives still require live scheduling before this variant or the
+full idle plan is playable.
+The [incremental primary command executor](#incremental-primary-command-execution)
+now joins the recovered commands and runs the original CAT 210/146 frame actions
+one native primary boundary at a time. Counted, chance, callback and else blocks
+retain their native counters/results across these boundaries, including native
+skip-time random draws. Ordinary primary action calls now prepare and execute
+child queues and restore their parents, including both original CAT 13 callback
+paths. The complete post-primary update pipeline remains unfinished; this is
+not a replacement playlist for either idle branch.
+The [stored-action preparation adapter](#native-stored-action-preparation) now
+selects variants and inserts transition, action-boundary and alignment commands
+in native order. It retains those commands rather than
+silently dropping their effects. The
+[action-boundary executor](#native-action-boundary-execution) now applies their
+verified primary-phase state changes and retains pending alignment for the
+later update phase; unsupported partner/recovery paths still fail explicitly.
+
+The goal-request selection primitive requires externally supplied non-negative filter/weight values
 and actual 0–32767 MSVCRT-style random samples. It consumes one sample only
 when the total is positive and returns an explicit no-candidate result for an
 empty/all-zero list. Signed-overflow cases and negative candidate weights are
@@ -379,6 +487,54 @@ effects still need to be integrated and verified together before enabling these
 opcodes. The [explicit screen-target conversion](#explicit-screen-target-conversion)
 below now reconstructs the target math separately; it does not supply a live
 actor's geometry or tracked-sprite lifecycle.
+
+**Verified script look state transitions.** `applyScriptLookCommand` in
+[`web/eyelids.js`](web/eyelids.js) now applies the three SCP handlers to explicit
+runtime state. It does not alias the character-level functions or enable the
+opcodes in the bounded trace runner.
+
+- State supplies signed `defaultDistanceDivisor` (actor+`0x3040`), the boolean
+  per-call `lookAtUserPending` flag, and `channels` with `headYaw`, `headPitch`,
+  `irisX` and `irisY` records. Other state/channel fields are retained.
+- Every command restores `distanceDivisor` from that default, clears `headMode`
+  (+`0x3230`), `eyesOnly` and `tracked`, and sets the four channels' `mode` to
+  `"aim"` with the resulting `target`. Current outputs, velocities, rates,
+  enable flags and roll are **not** reset or advanced. `ResetHeadEyes` calls
+  `SetEyesTarget(null)`; it is not `Fudger::Reset`.
+- Forward sets all four targets to zero and `gazeMode` to 1. User look requires
+  `input.bodyYaw` in -128..128, targets its negative with zero pitch/iris
+  targets, selects gaze mode 2 and sets the per-call flag. Neither command
+  reads geometry or consumes randomness.
+- Random look requires `input.shellRect`, `input.geometry` with native
+  `neckBall`, `frameOrigin`, `drawOrigin`, and `input.context` with `reverse`,
+  cached `bodyAlignment`, `trackingMode` and `yawLimits`. It consumes two
+  explicit raw 0..32767 samples in X/Y order and uses the existing target
+  conversion with **facing zero** and the **restored** distance divisor.
+  Caller-supplied neck/facing/divisor overrides are not used. A one-pixel
+  rectangle still consumes both draws. Empty, reversed and signed-overflow
+  spans fail explicitly rather than receive a fallback; existing target-math
+  numerical limits also apply.
+
+`retargetScriptLookAfterGlue(state, {headingDifference, bodyYaw})` reconstructs
+the later block at `0x4851e9..0x485203`. After Fudger updates and a glue heading
+correction strictly outside -6..6, an earlier user-look command retargets head
+yaw to the negative **corrected** body yaw. It does not advance the head again
+that tick, touch pitch/iris/roll, or reselect gaze mode 2. The flag is sticky
+through subsequent forward/random commands within the same `PopScript` call;
+the scheduler must initialize it to false at the start of each call, as native
+`0x4826ef` does. This is not a persistent user-tracking mode.
+
+Tests exhaust all raw random samples, check both signed body-yaw endpoints,
+the strict glue threshold and wrapped correction, retained dynamics, cleared
+tracking, source immutability and explicit failures. A composition test passes
+the resulting targets through supplied easing settings, native BallState
+outputs and the head geometry pass: the head moves toward its target rather
+than snapping, while neck/body points stay fixed. Checksum-pinned native tests
+cover opcode dispatch, reset fields, sampling, setters and glue ordering.
+This is evidence for those reconstructed stages, not original-game visual
+parity. Live update gates, geometry feedback and script scheduling still need
+to be wired before these commands can run in the playroom.
+
 The texture lab has an opt-in **Explicit head-rotation experiment**:
 it treats the selected swatch ball as a head ball and applies fixed research
 angles to its texture basis only. It does not select native head membership,
@@ -523,9 +679,65 @@ and pitch defaults to **2000, 2, 90, 0** (rate 20, acceleration 10 per update),
 not the generic ScriptSprite defaults **1000, 3, 90, 0** used by the existing
 explicit head experiment. That experiment is unchanged and is not a simulated
 fully initialized pet. The tracked-target refresh sequence is now reconstructed
-below; roll, subsequent resets, live geometry feedback and tracking-reference
+below; character-level roll/reset handling, live geometry feedback and tracking-reference
 ownership still require lifecycle reconstruction. The script VM continues to
 reject native world-look commands.
+
+#### Native grouped Fudger targets
+
+`nativeFudgerChannels` and `setNativeFudgerTargets` in
+[`web/motion.js`](web/motion.js) implement the requested-channel table and
+`SetAimTarget` writes. The selector is not always a single channel:
+
+| Selector | Selected channel indices |
+| --- | --- |
+| 0..58 | That individual channel |
+| 59 | 6, 7: right/left eyelid closure |
+| 60 | 8, 9: right/left eyelid slant |
+| 61 | 19, 20 |
+| 72 | All 59 channels, in ascending order |
+| 62..71, greater than 72 | Empty, matching native dispatch |
+
+The native routine clears the requested list on each call, so selections never
+accumulate. Negative selectors take an unsafe native address path and are
+rejected rather than emulated.
+
+`setNativeFudgerTargets(channels, selector, target)` takes an explicit 59-slot
+array and signed target. Each selected record must supply signed `fudgeMode`,
+the native channel-kind field. Native kinds 1 and 2 angle-normalize the target;
+other kinds retain the signed target unchanged. This does not infer how those
+other kinds should subsequently advance. The returned `{channels, selected}`
+contains a new array and copied changed records with `mode: "aim"` and the
+new `target`; unselected records are retained. Current outputs, velocities,
+limits, rates, enable flags and reset targets are untouched. In particular,
+linear closure targets are not clamped to 0..100 at the setter.
+
+`applyNativeFudgerTarget(channels, words, cursor, nextRandom)` in
+[`web/texture-body.js`](web/texture-body.js) executes the raw
+`setFudgerTarget2` opcode (`0x4000003a`) using the existing native stack operand
+reader. It evaluates the selector and then the target exactly once, even for
+an empty selection. A grouped target is not resampled for each member.
+Returns `{channels, selected, cursor, selector, target}`, with the cursor after
+the two operands. Runtime `rand2` consumes the explicit raw provider, not the
+research LCG or preparation selector table. Unsupported opcodes, malformed
+operands and missing selected channel states fail explicitly without modifying
+input snapshots; already consumed external random samples cannot be undone.
+
+The actual final command in CAT 816 variant 15,
+`setFudgerTarget2(59, 30)`, is covered by installed-resource tests. Native channel
+6 at actor+`0x630` feeds BallState right closure `+0x70`; channel 7 at
+actor+`0x6e8` feeds left closure `+0x74`. Both targets become 30, while slants
+and other channels retain their state. A composition regression uses explicit
+linear easing settings: closure 100 first advances to 83, then passes through
+BallState serialization, eyelid pose calculation and the native eye raster.
+Its lid coverage lies between the closed and target poses, rather than snapping
+directly to 30. Native landmarks pin group dispatch, operand order, target
+writes and channel/output mappings.
+
+This adds command-state handling, not live primary scheduling or automatic eye
+composition in the playroom. It does not initialize a saved pet's Fudger states,
+advance channels inside the target setter, or broaden the yaw-only bounded
+trace runner to silently accept anatomical effects.
 
 #### Tracked-target refresh before easing
 
@@ -870,8 +1082,39 @@ The returned object contains `drawRect`, `currentState`, `previousState`,
 `changed`, `currentQuery` and `previousQuery`; the two queries are `null`
 on the unchanged path. It does not mutate the input state arrays.
 
-The cache stores **bounds only**, not native Cartesian frame buffers, radius
-arrays, resource pointers or the full copied native record. The miss callback
+For glue-capable callers, `cache.queryGeometry(state, computeGeometry)` uses
+the same four slots, keys and replacement order. Its miss callback returns
+`{bounds, points}`, where bounds are the full-width computed rectangle and
+points are dense signed-short `[x,y,z]` triples. Results additionally contain
+independent `points` snapshots. Geometry residents can serve ordinary bounds
+queries. A bounds-only resident cannot serve a geometry query: this fails
+explicitly rather than inventing points or recomputing a native cache hit.
+Use geometry computations from the start, or explicitly invalidate a partial
+cache before switching. The state-driven normal movement adapter accepts
+`computeGeometry` instead of `computeBounds` to populate full geometry residents.
+
+`moveNativeGluedDrawRectFromStates(drawRect, {currentState, previousState,
+glueBall, cache, computeGeometry})` reconstructs native `0x454c80`. Equal state
+keys skip all glue/cache work. Otherwise it queries previous geometry, current
+geometry, and current geometry **again**, saving the first current query's
+full-width bounds for the final width/height. The repeated query may hit cached
+short bounds or miss after generation rewrites the key; it is not collapsed.
+Signed-short Cartesian origins/points keep the selected ball's screen anchor
+fixed, with signed32 rectangle arithmetic. If either state's byte `+0xe8` is
+nonzero, current `+0x100` receives previous minus current glue-ball Z, also
+with signed32 wrapping. The result includes the usual state/movement fields
+plus `currentBoundsQuery`; all three query fields are null on the equal path.
+The old XY anchor is captured before current queries, but the native Z read
+uses the saved cache-slot pointer afterward. If replacement overwrites that
+slot, Z therefore comes from its new resident, not a frozen previous point.
+`cache.pointAt(slot, ball)` supplies this live-slot read as an independent
+point copy, without changing replacement order or restoring state bounds.
+Caller state arrays remain unchanged. `moveNativeDrawRectFromStates` delegates
+its nonnegative state `+0xa0` selector to this helper without rebasing transforms.
+The bounds-only `moveNativeDrawRect` still cannot perform glue.
+
+The cache stores bounds and optionally Cartesian points, not complete native
+frame buffers, radius arrays, resource pointers or the full copied native record. The miss callback
 must supply geometry at the requested transform and honor generation-control
 fields; this adapter does not invent their semantics. Invalid or asynchronous
 computations and nested cache operations fail explicitly. Failed computations
@@ -1015,6 +1258,449 @@ unimported resources, ambiguous inventories, native size propagation and
 unchanged source data. The baseline state, scheduling, remaining transform
 inputs and external invalidation timing still require reconstruction before
 live world-look commands can be enabled.
+
+#### Incremental primary command execution
+
+`prepareNativePrimaryProgram` and `stepNativePrimaryCommands` in
+[`web/texture-body.js`](web/texture-body.js) connect the recovered look,
+Fudger-target and layered-action handlers to a resumable primary queue.
+This is separate from `runTrace` and its research RNG.
+
+```js
+const prepared = prepareNativePrimaryProgram(bodyWords, selector, frameInventory);
+let runtime = {
+  words: prepared.words, cursor: 0, ballState, channels, slots,
+  selector: prepared.selector ?? selector,
+  look: lookMetadata, scriptFrameCount,
+  blockState: { stack: [], previousResults: explicitPreviousBlockResults },
+};
+const primary = stepNativePrimaryCommands(runtime, {
+  look: screenInputs,
+  secondary: { actions: importedSecondaryActions, frameInventory },
+  resolveCallback: (type, parameter) =>
+    evaluatePetScriptCallback(type, parameter, callbackContext, nextRawSample),
+}, nextRawSample);
+runtime = primary.state;
+```
+
+Preparation accepts a bounded **queue/body** word stream, not a length-prefixed
+SCP resource or an `endPos`-terminated source variant. A retained `startPos` is
+a runtime no-op. It expands `sequence2`, `sequenceToEnd1` and
+`sequenceToStart1` with the existing native preparation/selector helpers.
+Plain frames, runtime `rand2` frames, the three look commands,
+`setFudgerTarget2`, `playLayeredAction3`, counted/chance/callback/else blocks,
+`endBlock0`, `startPos`, `actionStart1`, `actionDone0` and `alignScripts0` are
+retained, along with ordinary `playAction2` calls. Other controls, including
+talking tokens, recall/store calls, `endBlockAlign0`, dialog-synchronization
+and listen blocks, fail explicitly
+before preparation samples are consumed, even inside skipped branches.
+The encoded and expanded queues are each limited to 4096 words. Runtime random
+tokens remain unevaluated; preparation-time sequences expand even inside a
+subsequently skipped branch.
+
+Each `stepNativePrimaryCommands` call executes commands from the retained
+cursor until it consumes **one** primary frame or drains the root queue.
+Managed child queues that drain before a frame resume their parents in the
+same invocation. It returns
+`{state, frameId, complete, events, instructions}`:
+
+- `frameId` is the emitted resource ID, or null for a command-only/already
+  exhausted call. No frame is invented in the latter case: the previous
+  BallState primary ID remains stored.
+- `complete` tests queue exhaustion **after** the consumed frame. It is true
+  on the final primary frame, not one call later. If commands follow that
+  frame, they run on the next call before completion is reported.
+  This describes the **current** queue: a final child frame can report true
+  with a parent still pending. The next invocation restores that parent.
+  Managed root completion additionally requires an empty `callStack`.
+- The signed `scriptFrameCount` (actor+`0x2f94`) increments once per call,
+  including command-only/exhausted calls, with native 32-bit wrapping.
+  An executed `actionStart1` resets it before that call's final increment.
+- Events retain execution order and queue word offsets. Target events name the
+  selected channels; layer events report their actual variant selection.
+  Future frame operands and commands are not executed early.
+- `instructions` counts dispatched entries and scanned skipped entries, including
+  closing block commands. A call may process at most 20,000 entries; exceeding
+  that safety budget throws rather than hanging on a frame-free loop or
+  reporting partial success.
+
+Block-bearing queues require explicit `blockState`: an active `stack` plus ten
+signed 32-bit `previousResults`, indexed by native depth. These results belong
+to the sprite, not a lexical action: retain them when supplying another queue.
+An empty stack is appropriate only outside a block. Returned stack records
+retain opening `wordOffset`, body `start`, closing `end` and `remaining` count;
+on resumption they must agree with the active blocks in the parent queues
+followed by the current queue/cursor. Do not reset this
+state between primary frames. Block-free existing callers may omit it.
+
+- Loop operands evaluate only on entry; rewinding resumes the body without
+  resampling the count. Nested blocks re-enter normally.
+- Chance resolves its threshold first, then always consumes a raw sample:
+  `(sample >> 2) % 100 < threshold`, without clamping or short-circuiting.
+- Callback resolves type then parameter and requires an explicit synchronous
+  `input.resolveCallback(type, parameter)`. Its signed integer result is a count,
+  not a boolean. The pet adapter above uses the same raw provider; arbitrary
+  callback implementations must supply their actual runtime semantics.
+- Else tests whether the previous result at the current depth is zero and
+  stores that inverse. Nested results do not overwrite the enclosing result.
+- Only a zero count skips the body. Negative counts enter once before their
+  signed decrement is tested; `INT_MIN` wraps to `INT_MAX`. `999` never
+  decrements, including when a larger count reaches it. Such frame-yielding
+  loops remain active across calls; the per-call budget does not invent a
+  total-duration limit.
+- Skipping traverses nested blocks without executing their commands or drawing
+  their random operands. **Standalone `rand2` frame tokens still draw and are
+  discarded**, as in native `SkipBlock`; events expose these discarded values.
+  Dynamic random control-word dispatch remains unsupported.
+- Closing commands run on the call after a block's last emitted frame. A
+  closing-only call retains the previous pose. An `endBlock0` at depth zero is
+  a no-op; unmatched openings are rejected before execution.
+
+The bounded implementation accepts up to nine lexical block levels. Native
+entry increments depth and reports an error at ten; this implementation rejects
+that unsafe structure before consuming any preparation samples, even if the
+deep branch would later be skipped. This is a safety boundary, not an assertion
+that the original game enforced the same early validation.
+
+The explicit runtime state owns one 59-slot `channels` inventory and one
+0x134-byte `ballState`. Look commands map native indices 3/4/10/11 to the
+existing head/iris handler; target commands write that same inventory, so
+successive look and Fudger commands cannot diverge into separate target stores.
+Look-at-user reads the **current BallState body yaw**, not its aim target or a
+caller override. Gaze mode is written to BallState `+0x88`; head/iris current
+outputs are not advanced by these setters.
+
+`look` is null when no look state is supplied, or metadata containing the
+default/restored distance divisor, head mode, eyes-only/tracked state and
+per-call user-look flag. It must not duplicate `channels` or `gazeMode`.
+The per-call flag resets on entry and remains sticky through commands in that
+call. Random look takes that call's explicit shell rectangle, geometry and
+cached conversion context from `input.look`; it never reuses geometry cached
+during program preparation. The secondary inventory in `input.secondary` is
+needed only when a layer actually starts. The shared selector returned by
+preparation/layer selection is retained in runtime state.
+
+Layer starts enqueue slots but do **not** run the secondary pass or write its
+displayed frame pairs here. Targets change, but velocities, output angles and
+rendered eye closures do not advance here. Tests join this result to the
+existing tracked-refresh and secondary-step APIs in their native order.
+Inputs are not mutated, including on failure; already consumed caller-owned raw
+random samples cannot be rolled back. Queue structure and cursor boundaries
+are validated before dispatch, including unsupported effects after a frame.
+
+Installed tests execute original CAT 210 frames 0..20 and CAT 146 frames
+10564..10596 incrementally, verifying every ID, cursor, counter and completion
+boundary without a research RNG. Synthetic tests cover interleaved commands,
+delayed layer emission, current-call look geometry, shared channels,
+command-only tails, signed counter wrap, exact queue limits, subview storage
+and failure isolation. Block regressions additionally cover nested suspension,
+exact draw ordering, skipped random frames versus operands, retained else
+results, signed counts, depth limits and both sides of the instruction budget.
+Native landmarks pin cursor advancement, frame assignment, counter increment
+and exhaustion, plus block entry at `0x482d72`, else at `0x482c5c`, chance at
+`0x482b91`, closing at `0x4838ab`, nested skipping at `0x481d30` and no-draw
+operand skipping at `0x48d680`.
+
+**Not the full native scheduler.** This phase does not implement talking
+completion tokens, recall/store calls, cues, pending glue, tracked
+refresh, swing, secondary stepping, Fudger updates, geometry feedback or the
+pet wrapper's shell-tick gate. `complete` is a queue-boundary fact, not the
+complete native script result bitmask. Calls must eventually be driven by that
+runtime ordering, not one invocation per browser-rendered frame. Unsupported
+idle branches are still rejected, and the playroom remains unchanged.
+Ordinary `playAction2` performs verified lookahead and prepares all repeated
+actions before child execution; it does not substitute a simple frame jump for
+stored-action preparation and its boundary commands.
+
+#### Native primary child queues
+
+Ordinary `playAction2` is supported by `stepNativePrimaryCommands` with explicit
+managed-call state:
+
+```js
+runtime.callStack = []; // Only when beginning at the root queue.
+runtime.actionState = {
+  ...actionState,
+  callDepth: 0,
+  queueCapacity: allocatedPrimaryQueueCount,
+  transitionSuppressed,
+};
+```
+
+`queueCapacity` represents actor+`0x2d50`, including the root queue. Native
+constructor modes allocate different counts; no capacity is inferred.
+The adapter accepts 1..6 allocated queues, permitting at most five child levels.
+`callDepth` must equal `callStack.length`. Resumed states retain the returned
+stack instead of replacing it with an empty one. Existing boundary-only callers
+without a managed stack may still supply contextual depth; they do not perform
+automatic parent returns.
+
+Use `input.actionBoundary` for both action-boundary metadata and resolved
+preparation inputs: `summary`, `actions` containing `id`, six-word `metadata`
+and all `scriptVariants`, and any needed `frameInventory`. The runtime's shared
+selector and action state supply preparation state; they are not taken from
+stale context copies. No resource or variant is filtered out to make a call run.
+
+Call dispatch preserves the native ordering:
+
+1. Resolve action, then repetition operands using raw runtime randomness.
+2. Inspect the following token, resolving a standalone `rand2` if present.
+   Ordinary lookahead restores the **cursor, not randomness**. The eventual
+   parent frame draws again. This inspection occurs even for zero/negative
+   repetitions; those counts do not look up resources or enqueue a child.
+3. For a positive count, save the parent's prepared words, resume cursor,
+   queued `plannedState` and `currentAction`. Initialize child planning from
+   the **live** state and preserve the sprite's transition-suppression flag.
+4. Prepare **all** repetitions and their transitions before executing the
+   first child command/frame. The combined child queue must fit 4096 words,
+   including every injected boundary command. All repetitions consume the
+   shared selector immediately in native preparation order.
+5. Execute from the new child queue. On exhaustion before another frame,
+   restore the saved parent fields and continue dispatch in the same
+   invocation. Live state, counters, channels, alignment requests, selector,
+   per-invocation user-look flag and previous block results are not restored
+   from a parent snapshot.
+
+`callStack` records are oldest-parent-first:
+`{words, cursor, plannedState, currentAction}`. Each cursor must resume just
+after a `playAction2` operand list. Parent and child structures are validated
+before resuming. Global active block records remain in `blockState.stack`;
+parent blocks retain their counters while children use deeper native result
+slots. Combined nesting is bounded to nine levels. A child attempting an
+unmatched block exit into a parent's loop is rejected rather than rewinding
+the wrong queue.
+
+`call-lookahead`, `call-enter` and `call-return` events expose control transfers.
+Preparation events include repetition and queue depth; their word offsets are
+relative to the combined child queue. Return transitions do not themselves
+consume a script frame or reset the per-invocation user-look flag.
+
+**Explicit limits:** `doneTalking0`/`doneTalking1` lookahead has additional native
+queue effects and remains unsupported, including when produced by `rand2`.
+Other sampled lookahead values are discarded normally, even if they resemble
+control words; actual random-frame dispatch retains its existing frame-only
+restriction. Recall/store call variants, partner interruption, completion
+recovery and post-primary alignment remain outside this supported path.
+
+Installed tests run both complete original CAT 13 branches with all CAT 1348
+variants supplied, no branch filtering and no research RNG. They verify the
+same 29 frames through distinct action/call paths, selector consumption,
+counter resets and actual parent return. Synthetic tests cover nested
+calls/loops, shared else results, all-repeat preparation, discarded lookahead
+draws, empty children, current-queue completion and exact capacity/word limits.
+These are bounded primary-phase tests, not automatic idle playback.
+
+#### Native action-boundary execution
+
+The incremental executor now accepts prepared stored-action queues, including
+their `actionStart1`, `startPos`, `alignScripts0` and `actionDone0` commands.
+This adds the verified **primary-phase** effects, not the full script/update
+pipeline.
+
+Supply an explicit `state.actionState` snapshot:
+
+```js
+{
+  currentAction, liveState, plannedState, callDepth,
+  field1d8, flag3014, field304c, flag3388, flag3389, field32ec,
+  alignmentPending,
+}
+```
+
+The numbered fields retain their native actor offsets rather than assigning
+unverified gameplay meanings. Integer fields are signed 32-bit; flags are
+booleans. State IDs and call depth must be nonnegative. No flag defaults or
+partner absence are inferred. Old body-only callers may omit this snapshot.
+
+`input.actionBoundary` supplies the existing resource `summary`, a distinct
+resolved `actions` inventory with each action's six unsigned 16-bit `metadata`
+words, and an explicit `partner` snapshot (`null` for known absence, otherwise
+`{field1d8}`). Declared start/end states come from the matching summary record.
+Partner data is read only on native paths that actually consult the partner.
+
+- **Start:** resolve the action operand using the raw runtime reader, set
+  `currentAction`, reset the script-frame counter, set `flag3014` from metadata
+  word 0's `0xfffe` sentinel, and apply the non-preserve declared start state.
+  Only when `field1d8` is zero does metadata word 3 select 3, 4, partner-dependent
+  behavior or zero. Partner values 3/4 swap; value 5 consumes one shifted raw
+  parity draw for 3/4. Other metadata/partner values retain the native no-op
+  behavior. A partner-dependent start with no partner fails explicitly.
+- **Source marker:** `startPos` is a no-op. Source `endPos` still terminates
+  preparation rather than becoming a runtime queue word.
+- **Alignment:** the current bounded command adapter sets retained
+  `alignmentPending` (actor+`0x2d60`); it does not yet execute the consumer.
+  Native evidence places that consumer **inside primary frame dispatch**:
+  move the old rectangle, assign an intermediate frame, correct heading,
+  glue geometry, copy the reference snapshot, then resume dispatch without
+  yielding that frame. This is neither timed interpolation nor the separate
+  post-Fudger glue pass. Pending-alignment frame results from this bounded
+  adapter must not be treated as native emitted-frame parity.
+- **Done:** for a nonnegative current action, apply its non-preserve end state.
+  At depth zero, clear `field1d8` and inspect the partner. Then set `flag3014`,
+  set `field304c` to -2, and **disable yaw aiming** without changing the yaw
+  target, output, velocity or rate. Native actor+`0x214` is the yaw controller's
+  *bypass* byte, not an enable bit. On the supported completion path,
+  `currentAction` becomes -1.
+- **Queue exhaustion:** copy `liveState` to `plannedState` on that same call,
+  including a final-frame or command-only completion. A declared preserve
+  state does not overwrite live state.
+
+When `flag3389` is true and `field32ec` is zero, completion additionally needs
+the explicit `actionLimit339c`. Eligible actions below that limit with metadata
+word 5 equal to zero check the reference frame before the displayed primary
+frame. Supply `referenceFrame3084` and a synchronous boolean
+`frameLookup(frameId)` implementing native availability; the second lookup is
+skipped if the first fails. An explicit `frameLookup: null` means the native
+lookup table is known to be absent, so both checks are bypassed. It is not a
+fallback for unknown availability. The resulting validity updates `flag3388`;
+disabled gates retain that flag.
+
+**Still rejected:** root completion requiring the partner's virtual `+0xa0`
+handler, and repeated valid completion with `flag3388` already set, which enters
+native diagnostic/script-reset recovery. These effects are not omitted or
+treated as successful completion. Failures do not publish partial local state;
+caller-owned random draws and lookup side effects cannot be rolled back.
+
+Tests execute all three original CAT 1348 variants through start, every frame
+and the closing alignment/done tail using explicit solo, completion-check-disabled
+fixtures. Synthetic tests cover partner reads/draws, preserve states, nested
+depth gates, availability ordering, failures and unchanged yaw dynamics.
+These tests establish the bounded command phase, not original live actor
+initialization or rendered-game parity. Managed child-queue entry/return is
+supported separately above; the in-dispatch alignment consumer/reference-snapshot
+lifecycle and remaining post-primary update pipeline are still required.
+
+#### Native stored-action preparation
+
+`prepareNativeStoredAction(actionId, input)` in
+[`web/texture-body.js`](web/texture-body.js) reconstructs the preparation phase
+of `PushStoredAction` for a resolved, bounded resource inventory:
+
+```js
+const prepared = prepareNativeStoredAction(actionId, {
+  summary,                         // Existing /api/scripts resource summary.
+  actions: [{ id: actionId, scriptVariants }],
+  selector, plannedState, transitionSuppressed,
+  frameInventory,                  // Needed for boundary-based sequences.
+});
+```
+
+Unlike the body-only primary preparer, each `scriptVariants` entry is a full
+source word stream with explicit `startPos` and `endPos` boundaries. Supply
+all variants declared by the summary, plus any resolved transition actions
+the existing transition planner needs. Unsupported commands, missing actions,
+missing routes and downloaded-state extensions fail explicitly. This adapter
+does not fetch resources or substitute another action.
+
+The result is `{words, selector, plannedState, transitionSuppressed,
+variantResult, events}`. Preparation:
+
+- Validates resolved source structure before reading the selector. Inventories
+  contain 1..256 actions, each with 1..256 variants, and at most 4096 source
+  words in total. The expanded queue, including all bridges and injected
+  commands, is also limited to 4096 words.
+- Selects the requested variant **before** preparing its transition actions.
+  Bridge variants and their sequence endpoints consume the shared selector
+  before the requested body's sequence endpoints. Even singleton variants
+  consume a selector value.
+- Reuses the existing ordered transition search, including its five-action
+  route limit. Explicit `transitionSuppressed` bypasses planning before the
+  preserve/default-state gates.
+- Appends `actionStart1(actionId)`, the source `startPos` and prepared body,
+  then `alignScripts0` and `actionDone0`. Source `endPos` terminates preparation
+  and is not copied into the queue. Runtime random operands remain deferred.
+- Advances queued `plannedState` (actor+`0x3028`) to a non-preserve declared end
+  and clears transition suppression (actor+`0x3015`). A preserve end leaves
+  both untouched. This is not the live state at actor+`0x302c`.
+- Returns the signed native variant remainder separately from the actual
+  selected record in events: nonpositive remainders select the first record,
+  but a negative native return value is not silently changed to zero.
+
+`selected` events expose selector order; `prepared` events expose queue order,
+word boundaries and sequence samples. These orders differ when bridges are
+needed. Inputs and prior selector snapshots are not mutated.
+
+Tests cover requested/bridge/endpoint ordering across selector wrap, suppression
+and preserve/default gates, full five-action bridges, chained preparation of
+repetitions, exact queue bounds and all three original CAT 1348 variants.
+Native-byte checks pin selection at `0x4808bd`, transition planning at
+`0x48097e`, queue construction at `0x480983..0x4809c9` and queued-state updates
+at `0x4809f2..0x480a48`.
+
+This adapter remains a preparation operation. The managed primary-call path
+above invokes it for every repetition, enforces the combined queue limit and
+executes its supported boundary effects before restoring the parent.
+Talking-token handling and the remaining partner/recovery and post-primary
+effects remain unfinished. Neither idle branch is enabled by this adapter.
+
+#### Starting native layered actions
+
+`startNativeLayeredAction(slots, words, cursor, restart, nextRandom)` in
+[`web/texture-body.js`](web/texture-body.js) connects the primary
+`playLayeredAction3` handler to the existing secondary frame stepper. This is
+explicit command dispatch, not automatic primary-script execution.
+
+```js
+const started = startNativeLayeredAction(
+  slots, [0x4000002a, 1316, 2, 0], 0,
+  { actions: [importedAction], selector },
+);
+// Later in the same native script call, after primary commands and tracked look:
+const next = stepNativeSecondaryFrames(ballState, started.slots,
+  { actions: [importedAction], selector: started.selector }, nextRawSample);
+const nextSelector = next.selector ?? started.selector;
+```
+
+The slot inventory is explicit (up to five entries), using the record shape in
+the following section. `restart` uses the same resolved action inventory,
+selector and optional boundary-frame inventory as secondary restarts. Prepared
+frame variants and sequence variants share validation/preparation; no second
+variant-selection algorithm was introduced.
+
+Verified native behavior:
+
+1. Opcode `0x4000002a` at `0x482e4b` resolves action ID, repetition count and
+   slot in that order, including any runtime `rand2` operands. All three are
+   evaluated even when the count is zero. The returned `cursor` points past
+   the command; trailing primary words are not executed by this helper.
+2. Zero repetitions leave every slot unchanged and do not access the action
+   inventory, slot index or selector. The event is `zero-repeats`. Nonzero
+   **negative** counts do start a layer; they are not clamped to zero.
+3. With an available resolved action, native virtual `+0xb8` (`0x480690`)
+   stores the action/count, selects a fresh variant and prepares its queue.
+   Variant and sequence-endpoint sampling use the supplied selector table;
+   command operands use the separate raw provider. Unsupported inventory
+   structures are rejected before reading the selector.
+4. Queue replacement sets cursor zero and `pendingBaseFrame: true`. A negative
+   slot reference becomes the native activation placeholder zero; an existing
+   nonnegative reference is retained until the prefix runs. The orientation
+   flag is retained. No BallState frame pair is written at command dispatch.
+5. The later secondary pass resolves the deferred base and emits the first
+   frame in that pass. It does not wait an extra tick just because the action
+   was newly started. Runtime random base lookup and playback still consume
+   separate draws. Subsequent exhaustion uses the existing reselection,
+   999-sentinel and completion behavior.
+
+Returns `{slots, cursor, selector, events}`. A `started` event includes the slot,
+action, repetitions, chosen variant and selector sample; `selector` is null
+only for zero repetitions. Returned slot/word snapshots do not mutate inputs.
+Multiple starts before the secondary pass consume each selection but only the
+last queue in that slot plays. No slot is automatically allocated, and nonzero
+requests outside the supplied slot inventory fail. Missing resources do not
+trigger a guessed fallback: this adapter requires resolved action data and does
+not model the native absent-script-resource no-op branch. Other layered
+opcodes and unsupported action effects remain errors.
+
+Tests cover operand order, zero/negative counts, selector wrap, independent
+runtime/selection draws, replacement, retained flags, failure isolation and
+the full start -> frame -> geometry composition -> removal path. Installed
+tests take the actual command from CAT 816 variant 15 and execute all four
+CAT 1316 variants (13310..13324, 13280..13310, 13250..13280, 13324..13335),
+with both native random repetition outcomes, verifying every emitted frame and
+restart/completion boundary. Checksum-pinned evidence covers dispatch,
+count gates, queue preparation and primary-stack restoration. This does not
+enable the bounded runner or playroom scheduler, and is not a claim of complete
+native action or visual parity.
 
 #### Plain secondary-script advancement
 
@@ -3958,7 +4644,8 @@ viewport clipping remain outside this preview.
 #### Paintball definitions and native placement
 
 Paintball pixel drawing is available through the experimental **Native clipped
-paintball markings** checkbox in the texture inspector, off by default. It
+paintball markings** checkbox in the texture inspector, off by default, and is
+enabled by default for playable saved individuals and their appearance preview. It
 requires native frame sizing and the native ball-surface pass. The geometry API preserves
 all **483 supplied paintball definitions across 30 of the 32 breeds**, rather
 than discarding them. Base-only texture models retain base-parent markings;
@@ -3979,7 +4666,8 @@ The bounded `nativePaintballGeometry` helper recovers:
   lookup pixels suppress markings.
 - Integer percentage division and a placement radius of `trunc(parentSize/2)`.
   Direction normalization precedes component rounding, with half cases away
-  from zero. Raw parent rotations precede optional head rotations.
+  from zero. Raw parent rotations precede optional head rotations, then actor
+  yaw uses the native fixed-point XZ rotation before projection/culling.
 - Default projection: nonnegative Z is culled, and diameter is scaled by
   `min(radius,-z)/radius`, with integer truncation. Results at most one pixel
   across are suppressed.
@@ -3991,10 +4679,12 @@ The bounded `nativePaintballGeometry` helper recovers:
   parent-mask clipping; they are **candidates**, not visible pixel coverage.
 
 `preparePaintballFrames(model)` uses native per-frame radii, parent fuzz caps,
-raw rotations and head membership, retaining source row order and null entries
+raw rotations, head membership and aligned `motionFrames` yaw, retaining source row order and null entries
 for suppressed candidates. Hidden parents do not produce candidates. This
-read-only preparation helper requires neutral actor yaw and does not execute
-a renderer or consume random samples. The adapter accepts at most 512 markings,
+read-only preparation helper accepts actor yaw from -128 through 128 and does
+not execute a renderer or consume random samples. Its optional second argument
+is the preview-camera angle in degrees: a separate floating-point XZ transform
+with rounded pixel offsets, not a native camera-parity claim. The adapter accepts at most 512 markings,
 512 parent balls, 256 frames and integer percentages 0..100. Malformed, sparse,
 out-of-range and unsupported data fails explicitly.
 
@@ -4028,11 +4718,14 @@ surfaces when enabled; these counts precede occlusion by other body parts.
 The inspector defaults to static definition colors, **not live color-group
 overrides**. The explicit zero-shade snapshot option below uses the same
 immutable adapter as the programmatic preview.
-Non-neutral actor yaw/camera angles, layered-highlight parents, unsupported
+Layered-highlight parents, unsupported
 paint materials, and iris-parent markings with the separate eyelid pass
 fail explicitly. Eye-parent markings are composited beneath the iris and lid.
 The supplied breeds contain no such iris-parent conflicts.
-The live playroom and individual-pet preview remain unchanged.
+The saved-pet playroom and individual preview now enable the same clipped pass.
+Actor texture orientation remains approximate; this integration does not
+certify the original game's complete rendering or RNG sequence. Combined native
+eye, shading and ordering passes still require their neutral preview camera.
 
 Checksum-pinned evidence: parser/defaults/aliases and normalization at
 `0x474230..0x4744db`; size and rounded offsets at `0x474640..0x4748c5`;
@@ -4040,7 +4733,9 @@ culling, front scaling and rear-rim bounds at `0x4748d0..0x474b2d`;
 parent-owned draw call at `0x4596df`; parent clipping at
 `0x474b53..0x474b5a` / `0x466920`; persistent angle addition at `0x458d9c`;
 reverse traversal at `0x458dc2`; parent insets at `0x466a72`;
-textured dispatch/source advancement at `0x466b56` / `0x466c58`.
+textured dispatch/source advancement at `0x466b56` / `0x466c58`;
+post-head actor transform at `0x458c70..0x458c7d` through `0x458e00`,
+using the fixed-point XZ kernel at `0x456080..0x4560af`.
 Tests cover signed rounding, bounds parity, rear poles, head-transform order,
 hidden/zero-sized parents, fuzz-capped sizing, attachment partitioning,
 input failures and immutable all-breed frame preparation: **704 frames with
@@ -5519,6 +6214,34 @@ as well as plain frames and sequences. Calls resolve only within the
 selected resource. Each trace shows action entry/return, selected variants,
 the seed, work count, and frame count.
 
+Programmatic traces also support `startBlockCallback2` through the optional
+seventh `runTrace` argument, `resolveCallback(type, parameter)`, or the matching
+`traceAction` options property. This synchronous resolver must return a
+nonnegative signed integer block count. The native handler retains the complete
+count, including the nondecrementing 999 sentinel, rather than coercing it to a
+boolean. Else selection uses the same sprite-level previous-block storage as
+counted/chance blocks. Operands resolve in order on each entry; skipped nested
+blocks do not invoke callbacks or consume their operand randomness.
+
+`evaluatePetScriptCallback` in `goal-selection.js` supplies the verified pet
+dispatch: type 0 consumes one raw random sample and tests
+`(sample >> 2) % 100 < parameter`; type 1 invokes an explicitly supplied
+`context.canSoundAdult` predicate; type 2 tests explicit signed
+`context.shellField30 === 0`. Other signed callback types return zero, matching
+the native switch default. The adult-sound predicate is a required runtime
+dependency, not an inferred age rule. Callback parameters are signed integers,
+even for types that ignore them. Missing providers/context, asynchronous
+results and invalid counts fail explicitly. Callback counts and execution
+locations appear in trace events.
+
+The inspector/playroom do not supply guessed callback context. Scripts requiring
+callbacks still fail there until their live runtime inputs are wired; no new
+inspector control is added. The existing research RNG for ordinary script
+operands remains separate from the raw callback source and is not native RNG
+parity. Tests cover all 32768 raw samples across percent thresholds, exact
+invocation/operand order, nested skips, cross-action else state, limits,
+failure propagation, and both original CAT 13 paths.
+
 Try these original species actions with **variant 0, seed 1**:
 
 | Resource | Action | Observed browser trace |
@@ -5802,7 +6525,7 @@ pre-glue `channelYaw`; the next update consumes corrected physical yaw.
 Interpolation uses the short glue correction, not an artificial full turn at
 the signed heading wrap.
 
-`runTrace(root, actions, resolveAction, seed, transition, resolveGlue)` accepts
+`runTrace(root, actions, resolveAction, seed, transition, resolveGlue, resolveCallback)` accepts
 an optional asynchronous metadata resolver. It receives the previous/current
 frame IDs and must return matching `frameIds`, `frameHeadings`,
 `baseBallCount` and `defaultGlueBall`; the existing bounded frame POST supplies
@@ -5935,7 +6658,10 @@ No original implementation or extracted binary payload is bundled.
   inclusively upwards or downwards before execution. Random sequence operands
   are resolved during preparation, so loops reuse the expanded sequence.
 - `PopScript`'s `playAction2` handler reads an action ID and a repetition count;
-  nonpositive counts enqueue nothing. The loop at `0x483511` calls
+  nonpositive counts enqueue nothing on the ordinary non-talking path.
+  Following-token lookahead precedes that count gate and can consume raw
+  randomness even when the call is skipped; restoring its cursor does not
+  restore the random source. The loop at `0x483511` calls
   `PushStoredAction` once per repetition. `PushStackList` is called once before
   this loop; `PushScript` appends the scripts to that child queue in preparation
   order. Calls resume the parent queue after the child queue drains.
@@ -5954,6 +6680,15 @@ No original implementation or extracted binary payload is bundled.
   tests the previous result at the current block depth for zero and stores
   its inverse. Block results are sprite-level state, not local variables in
   each called action.
+- Callback blocks at `0x482bdf..0x482c57` resolve the type before the
+  parameter, then call sprite vtable slot `+0x11c`. The full returned count
+  enters the shared block path at `0x482d72`. Both pet vtables point to
+  `PetSprite::HandleCallbacks` at `0x57e250`: type 0 forwards the parameter
+  to `percentChance`, type 1 calls `CanISoundAdult`, type 2 tests shell+`0x30`
+  for zero, and the default returns zero. `percentChance` at
+  `0x420b90..0x420bac` always consumes a raw sample, shifts by two and uses a
+  strict, unclamped threshold. These dispatch and arithmetic landmarks are
+  checksum-pinned; supplying adult-sound behavior remains the caller's job.
 - `cueCode1`, `0x4847f7` through `0x484838`, ORs a shifted bit into the cue mask.
   `IsCued`, `0x47e620`, tests that mask. `PopScript`, `0x482723`, clears it
   at the start of the next script-advance call. `CheckForFootstepCues`,
@@ -5972,11 +6707,20 @@ No original implementation or extracted binary payload is bundled.
 - `actionStart1` at `0x482870` and `actionDone0` at `0x482989` update the live
   state from the action's declared start/end unless that value is the
   preserve-state sentinel. Nested calls plan from this live state.
-- `PushStoredAction` also inserts alignment commands. Only its declared-state
-  and transition-planning behavior is modeled here; alignment and other
-  actor-level operations remain outside the trace runner.
+- `PushStoredAction` also inserts alignment commands. The research trace runner
+  models declared-state and transition planning, not those actor-level effects.
+  The separate native preparation adapter retains the injected commands.
+  The incremental primary runtime applies their supported action-boundary
+  state changes and sets the alignment request flag; it does not consume that
+  request inside primary frame dispatch. Native `0x48492f..0x4849df` consumes
+  an intermediate frame, applies normal movement then heading correction and
+  glued movement, saves the reference state and jumps back to dispatch.
+  The geometry helpers now support both movement paths, but this consumer and
+  reference-snapshot lifecycle are not yet wired into the incremental runtime.
 - `UpdateRequestedFudgerList`, `0x4813a0`, selects 59 individual channels,
   each 184 bytes; zero selects the first channel, not all channels.
+  Selectors 59/60/61 select pairs 6-7/8-9/19-20; selector 72 selects all
+  channels. Other nonnegative selectors above 58 select none.
   `GetXYZRotation`, `0x47f600`, returns that channel's current value as Y.
   `UpdateFudgers`, `0x485960`, applies it to the ball-state yaw at `+0x31f8`.
 - `setFudgerDrift2`, `0x483a2e`, selects channels and calls `SetDriftTarget`,

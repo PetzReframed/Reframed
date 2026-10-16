@@ -81,8 +81,79 @@ persistent texture offsets. The combined eye/native-surface pass now preserves
 parent-clipped thick iris rings and fuzz, followed by zero-fuzz lids.
 Eye-parent markings are preserved beneath the iris and lid. Iris-parent
 paintball handling, native viewport clipping, dynamic palette
-effects, exact depth and live playroom integration
+effects, exact depth and live eye/shading/order integration
 remain open; do not label the full original renderer complete.
+
+The playable idle work now includes the native
+[CatMoment decision/timing state](../README.md#catmoment-runtime-state):
+viewport sampling, look/roll commands, script-result gates, action changes and
+the final-action-before-stop sequence. It is not yet connected to the playroom.
+CAT 13's callback block now preserves both original paths with explicit shell
+context, including the else call to CAT 1348 even though both paths draw the same
+29 frames. Callback dispatch, counts, operand order and failure behavior are
+tested against native landmarks. Live look and layered-action dependencies
+remain; both idle branches must work before replacing
+the placeholder animation loop. No new inspector option or guessed animation
+playlist has been added.
+
+The SCP look commands now have explicit runtime state transitions: restored
+distance defaults, head/iris aim targets, cleared tracking, exact shell-rectangle
+random sampling and the same-call user-look glue retarget. Tests connect their
+targets through easing and BallState outputs into head geometry without snapping
+or resetting roll. This does not yet enable the opcodes in the bounded runner or
+playroom; live script/update scheduling and geometry feedback remain required.
+
+Native `playLayeredAction3` dispatch now starts explicit secondary slots using
+the same selector/preparation path as restarts. It preserves flags and displayed
+frame pairs until the later secondary pass, including deferred base sampling.
+All four actual CAT 1316 variants used by CAT 816's idle branch are tested with
+both repetition outcomes through completion. CAT 816 variant 15's final
+`setFudgerTarget2(59, 30)` is now decoded as the both-eyelid-closure group,
+not a single channel 59. Native grouped target dispatch preserves dynamics,
+slants and unrelated channels; tests carry its targets through easing,
+BallState outputs and native lid pixels without snapping. These command
+primitives are not automatic idle playback: live primary scheduling and
+playroom eye composition still need integration.
+
+The incremental primary command phase now connects look, Fudger-target and
+layer-start handlers to a retained cursor and shared actor state. It stops at
+one primary frame, defers future random draws/effects, and reports completion
+on the last consumed frame. Original CAT 210/146 actions are tested end-to-end
+through this phase. Counted, chance, callback and else blocks now retain their
+native state across frame yields, including signed counts, the 999 sentinel
+and per-depth previous results. Native skip traversal discards standalone
+random-frame draws but does not sample random command operands. Explicit
+nine-level/20,000-instruction safety bounds prevent unsafe nesting and
+frame-free hangs. It is not the full scheduler: in-dispatch alignment,
+post-primary updates and shell-tick gating remain separate, and no unsupported idle branch is
+silently omitted.
+
+Native stored-action preparation now selects the requested variant before
+bridge variants, expands sequences in native order, and retains the injected
+action-start, alignment and action-done commands. It advances queued state
+without confusing it with live state and preserves the explicit transition
+suppression/preserve gates. All three original CAT 1348 call-target variants
+are tested. The incremental executor now applies action-start/done state changes,
+resets action counters, retains alignment requests and disables yaw aiming on
+completion without snapping or resetting dynamics. Original CAT 1348 variants
+also run through their complete primary queues using explicit bounded runtime
+fixtures. Partner-interruption and repeated-completion recovery paths still
+fail explicitly. Ordinary primary calls now prepare all repetitions, execute
+child queues and restore parent queued state/current action. Native lookahead
+consumes raw randomness even for nonpositive repetition counts; block results
+remain shared across calls. Both complete original CAT 13 callback branches
+now pass through the incremental executor, including the real CAT 1348 child
+call and return. Native evidence now places alignment consumption inside primary
+frame dispatch: an intermediate frame is glued and saved before dispatch resumes,
+without yielding it. The bounded executor still only retains that request;
+pending-alignment frame results are not yet native emitted-frame parity.
+The shared geometry cache now supports Cartesian points, and glued rectangle
+movement preserves the selected ball's screen anchor, native repeated-query
+order and conditional signed depth adjustment. Normal state movement delegates
+nonnegative glue selectors to this helper. Wiring the in-dispatch consumer and
+reference-snapshot lifecycle, talking tokens, recall/store calls and remaining
+post-primary updates is unfinished, so this is not automatic idle
+support and the playroom loop remains unchanged.
 
 1. **Head/eye lifecycle:** rendering supports iris gaze modes, native iris
    aiming, lids, explicit easing and blink feedback. The
@@ -252,6 +323,17 @@ remain open; do not label the full original renderer complete.
    actual Calico pixel changes, exact all-frame opt-out and combined
    snapshot/shading replay. Live reset triggers and custom draw callbacks
    remain open; the playroom and default inspector order are unchanged.
+   Native ball fills/outlines/fur, connecting-line surfaces/coats and clipped
+   paintball markings now also
+   run by default in the playable saved-pet renderer and individual appearance
+   preview. Page-scoped fuzz tables survive animation/action rebuilds; inherited
+   line and paint-only coats use the saved Texture List. Paint offsets consume
+   actor yaw after raw/head transforms using the verified fixed-point kernel.
+   Preview-camera changes rebuild paint history for exact replay, but the camera
+   and actor texture orientation remain approximate. Jester/Chip gameplay regressions and
+   six frame/camera pixel comparisons verify the integration and saved-state
+   preservation, not original-game visual parity. Native eyes, shading
+   and persistent ordering still need integration into that playable path.
    Prefix eligibility now follows the last active or head-flagged added ball,
    not visibility/radius: inactive interior slots remain sorted, while
    ineligible tails remain stored but unsorted. All 32 stock prefixes still

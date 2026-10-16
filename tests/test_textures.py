@@ -237,6 +237,69 @@ class TextureLibraryTests(unittest.TestCase):
         self.assertEqual(self.library.individual("cat-test", ["hair.bmp 1 256 256"], model), [])
         self.assertFalse(self.library.root.exists())
 
+    def test_individual_inherited_lines_request_whisker_endpoint_coats(self):
+        balls = [{"texture": 0, "colorIndex": 65, "visible": True, "whiskerTip": True},
+                 {"texture": -1, "colorIndex": 244, "visible": True}]
+        line = {"start": 0, "end": 1, "textureBall": 0, "textureColorIndex": 85}
+        model = {"balls": balls[:1], "lines": [], "attachments": {"balls": balls[1:], "lines": [line]}}
+        rows = ["hair.bmp 1 256 256"]
+        self.assertEqual([item["key"] for item in self.library.individual("cat-test", rows, model)], ["0:85"])
+        line.pop("textureColorIndex")
+        self.assertEqual([item["key"] for item in self.library.individual("cat-test", rows, model)], ["0:65"])
+        balls[1]["visible"] = False
+        self.assertEqual(self.library.individual("cat-test", rows, model), [])
+        balls[1]["visible"] = True
+        line["textureBall"] = 2
+        with self.assertRaisesRegex(AssetError, "endpoint"):
+            self.library.individual("cat-test", rows, model)
+        self.assertFalse(self.library.root.exists())
+
+    def test_individual_paint_only_coats_include_added_parents_and_saved_remaps(self):
+        balls = [{"texture": -1, "colorIndex": 244, "visible": True},
+                 {"texture": 0, "colorIndex": 65, "visible": True}]
+        marks = [{"ball": 0, "texture": 1, "colorIndex": 85},
+                 {"ball": 1, "texture": 0, "colorIndex": 75}]
+        model = {"balls": balls[:1], "paintballs": marks[:1],
+                 "attachments": {"balls": balls[1:], "paintballs": marks[1:]}}
+        rows = ["hair.bmp 1 256 256", "hair.bmp 65 256 256"]
+        result = self.library.individual("cat-test", rows, model)
+        self.assertEqual([item["key"] for item in result], ["0:65", "0:75", "1:85"])
+        for item, mode, color in zip(result, (1, 1, 65), (65, 75, 85)):
+            expected = self.library._render("cat-test", bitmap_fixture(), mode, color)[-1]
+            self.assertEqual(base64.b64decode(item["png"]), expected)
+        balls[0]["visible"] = False
+        balls[1]["whiskerTip"] = True
+        self.assertEqual(self.library.individual("cat-test", rows, model), [])
+        balls[0]["visible"] = True
+        marks[0]["colorIndex"] = 244
+        self.assertEqual(self.library.individual("cat-test", rows, model), [])
+        marks[0]["colorIndex"] = 85
+        marks[0]["texture"] = -1
+        self.assertEqual(self.library.individual("cat-test", rows, model), [])
+        self.assertFalse(self.library.root.exists())
+
+    def test_individual_paint_texture_validation_and_combined_budget(self):
+        mark = {"ball": 0, "texture": 0, "colorIndex": 85}
+        model = {"balls": [{"texture": -1, "colorIndex": 244, "visible": True}],
+                 "paintballs": [mark], "attachments": {"balls": []}}
+        rows = ["hair.bmp 1 256 256"]
+        for index in (-2, .5, 1, float("inf"), float("nan")):
+            mark["texture"] = index
+            with self.subTest(index=index), self.assertRaisesRegex(AssetError, "paintball texture"):
+                self.library.individual("cat-test", rows, model)
+        mark["texture"] = 0
+        for parent in (-1, 1, .5):
+            mark["ball"] = parent
+            with self.subTest(parent=parent), self.assertRaisesRegex(AssetError, "paintball parent"):
+                self.library.individual("cat-test", rows, model)
+        model["balls"][0].update(texture=0, colorIndex=10)
+        model["paintballs"] = [{"ball": 0, "texture": 0, "colorIndex": color} for color in range(11, 75)]
+        with self.assertRaisesRegex(AssetError, "64-texture"):
+            self.library.individual("cat-test", rows, model)
+        model["paintballs"].pop()
+        self.assertEqual(len(self.library.individual("cat-test", rows, model)), 64)
+        self.assertFalse(self.library.root.exists())
+
 
 @unittest.skipUnless(os.environ.get("PETZ_ASSETS_DIR"), "Set PETZ_ASSETS_DIR for imported texture tests")
 class ImportedTextureTests(unittest.TestCase):

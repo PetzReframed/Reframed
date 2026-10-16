@@ -3,8 +3,10 @@ import { drawModel, projectModel, validateWhiskers, validateNativeDepthOrder,
   validateNativeDepthOrderState, validateAddedActivityFrames, ballActiveAtFrame, ballVisibleAtFrame } from "./renderer.js";
 import { rawOrientationTrace, rotateRawPoint, rotateRawOffset, rotateNativeAddedOffset, rotateHeadPoint } from "./texture-orientation.js";
 import { sampleTexture, validateTextureSource } from "./texture-placement.js";
-import { eyelidPose, irisGazeOffset, irisPosition, rasterEye, rasterNativeEye } from "./eyelids.js";
+import { eyelidPose, irisGazeOffset, irisPosition, rasterEye, rasterNativeEye, applyScriptLookCommand } from "./eyelids.js";
 import { randomSample } from "./goal-selection.js";
+import { setNativeFudgerTargets } from "./motion.js";
+import { createTransitionModel } from "./transitions.js";
 import { NativeFuzzLookup, nativeBallSize, nativeBallMaterial, rasterNativeBall } from "./ball-surface.js";
 import { NativeLineFuzzLookup, rasterNativeLine } from "./line-surface.js";
 import { paintballTextureRequests, preparePaintballRendering, rasterNativePaintball } from "./paintball-surface.js";
@@ -145,6 +147,17 @@ export function readNativeStackOperand(words, cursor, nextRandom = null) {
   return { value: (base + sample % divisor) | 0, cursor: end, sample };
 }
 
+export function applyNativeFudgerTarget(channels, words, cursor, nextRandom = null) {
+  validateNativeScriptWords(words, cursor);
+  if (words[cursor++] !== 0x4000003a) {
+    throw new Error("Native Fudger target dispatch requires setFudgerTarget2; no other control effects were skipped.");
+  }
+  const selector = readNativeStackOperand(words, cursor, nextRandom);
+  const target = readNativeStackOperand(words, selector.cursor, nextRandom);
+  return { ...setNativeFudgerTargets(channels, selector.value, target.value),
+    cursor: target.cursor, selector: selector.value, target: target.value };
+}
+
 function readNativeSecondaryFrame(words, cursor, nextRandom) {
   const token = readNativeStackOperand(words, cursor, nextRandom);
   if (token.sample !== null && (token.value < 0 || token.value >= 0x40000000)) {
@@ -281,8 +294,16 @@ function secondaryRestartAction(restart, actionId) {
   return { variants, sequences };
 }
 
-export function stepNativeSecondaryFrames(state, slots, restart = null, nextRandom = null) {
-  validateNativeBallState(state);
+function prepareNativeSecondaryAction(restart, actionId, selector = null) {
+  const action = secondaryRestartAction(restart, actionId);
+  const chosen = selectNativeSecondaryVariant(selector ?? restart.selector, action.variants.length);
+  const prepared = action.sequences
+    ? prepareNativeFrameProgram(action.variants[chosen.variant], chosen.selector, restart.frameInventory) : null;
+  return { ...chosen, words: prepared?.words ?? [...action.variants[chosen.variant]],
+    selector: prepared?.selector ?? chosen.selector };
+}
+
+function validateNativeSecondarySlots(slots) {
   if (!Array.isArray(slots) || slots.length > 5 || !Array.from(slots).every(slot => slot &&
       ["referenceId", "actionId", "repeats", "cursor"].every(field => signed32(slot[field])) &&
       slot.cursor >= 0 && (slot.pendingBaseFrame === undefined || typeof slot.pendingBaseFrame === "boolean") &&
@@ -290,6 +311,581 @@ export function stepNativeSecondaryFrames(state, slots, restart = null, nextRand
       Array.isArray(slot.words) && slot.words.length <= 4096 && Array.from(slot.words).every(signed32))) {
     throw new Error("Secondary frame stepping requires up to five explicit slots with signed fields, a byte flag and at most 4096 words.");
   }
+}
+
+export function startNativeLayeredAction(slots, words, cursor, restart, nextRandom = null) {
+  validateNativeSecondarySlots(slots);
+  validateNativeScriptWords(words, cursor);
+  if (words[cursor++] !== 0x4000002a) {
+    throw new Error("Native layered-action start requires playLayeredAction3; no other control effects were skipped.");
+  }
+  const operands = [];
+  for (let index = 0; index < 3; index++) {
+    const token = readNativeStackOperand(words, cursor, nextRandom);
+    operands.push(token.value);
+    cursor = token.cursor;
+  }
+  const [actionId, repeats, slotIndex] = operands;
+  const nextSlots = slots.map(slot => ({ ...slot, words: [...slot.words] }));
+  if (repeats === 0) {
+    return { slots: nextSlots, cursor, selector: null,
+      events: [{ slot: slotIndex, kind: "zero-repeats", actionId, repeats }] };
+  }
+  if (slotIndex < 0 || slotIndex >= slots.length) {
+    throw new Error("Layered action slot must be in the supplied native slot inventory; no slot was created.");
+  }
+  const prepared = prepareNativeSecondaryAction(restart, actionId);
+  const slot = nextSlots[slotIndex];
+  nextSlots[slotIndex] = { ...slot, actionId, repeats, referenceId: Math.max(0, slot.referenceId),
+    words: prepared.words, cursor: 0, pendingBaseFrame: true };
+  return { slots: nextSlots, cursor, selector: prepared.selector,
+    events: [{ slot: slotIndex, kind: "started", actionId, repeats, variant: prepared.variant, sample: prepared.sample }] };
+}
+
+export const NATIVE_PRIMARY_LIMITS = Object.freeze({ words: 4096, blocks: 9, queues: 6, instructions: 20000 });
+
+const nativePrimaryCommands = new Map([
+  [0x40000000, { command: "startPos", arity: 0 }],
+  [0x40000001, { command: "actionDone0", arity: 0 }],
+  [0x40000002, { command: "actionStart1", arity: 1 }],
+  [0x40000003, { command: "alignScripts0", arity: 0 }],
+  [0x40000011, { command: "endBlock0", arity: 0 }],
+  [0x40000019, { command: "lookAtRandomPt0", arity: 0 }],
+  [0x4000001d, { command: "lookAtUser0", arity: 0 }],
+  [0x4000001e, { command: "lookFoward0", arity: 0 }],
+  [0x40000027, { command: "playAction2", arity: 2 }],
+  [0x4000002a, { command: "playLayeredAction3", arity: 3 }],
+  [0x4000003a, { command: "setFudgerTarget2", arity: 2 }],
+  [0x40000055, { command: "startBlockLoop1", arity: 1 }],
+  [0x40000056, { command: "startBlockCallback2", arity: 2 }],
+  [0x40000057, { command: "startBlockChance1", arity: 1 }],
+  [0x40000059, { command: "startBlockElse0", arity: 0 }],
+]);
+const nativePrimaryBlockStarts = new Set([0x40000055, 0x40000056, 0x40000057, 0x40000059]);
+const nativePrimaryLookChannels = [["headYaw", 3], ["headPitch", 4], ["irisX", 10], ["irisY", 11]];
+
+function nativePrimaryEntries(words, allowSequences) {
+  if (Array.isArray(words) && words.length === 0) return [];
+  validateNativeScriptWords(words, 0);
+  const entries = [], blocks = [];
+  let cursor = 0;
+  while (cursor < words.length) {
+    const start = cursor, opcode = words[cursor++];
+    if (opcode >= 0 && opcode < 0x40000000) {
+      entries.push({ cursor: start, end: cursor, opcode });
+      continue;
+    }
+    if (opcode === 0x4000002f) {
+      cursor = nativeScriptOperandEnd(words, start);
+      if (words[start + 1] >= 0x40000000 || words[start + 2] >= 0x40000000) {
+        throw new Error("Primary random frames require literal bounds below the command threshold.");
+      }
+    } else {
+      const sequence = [0x40000033, 0x40000034, 0x40000035].includes(opcode);
+      const arity = sequence && allowSequences ? (opcode === 0x40000033 ? 2 : 1) :
+        nativePrimaryCommands.get(opcode)?.arity;
+      if (arity === undefined) {
+        throw new Error(`Unsupported native primary opcode ${opcode.toString(16)} at word ${start}; no effects were skipped.`);
+      }
+      for (let operand = 0; operand < arity; operand++) cursor = nativeScriptOperandEnd(words, cursor);
+    }
+    const entry = { cursor: start, end: cursor, opcode };
+    if (!allowSequences && opcode === 0x40000027 && cursor === words.length) {
+      throw new Error("Native playAction2 requires a following lookahead token in the prepared queue.");
+    }
+    if (nativePrimaryBlockStarts.has(opcode)) {
+      blocks.push(entry);
+      entry.blockDepth = blocks.length;
+      if (blocks.length > NATIVE_PRIMARY_LIMITS.blocks) throw new Error("Native primary block nesting exceeds the safe nine-level limit.");
+    } else if (opcode === 0x40000011) {
+      if (blocks.length) blocks.pop().blockEnd = start;
+      else entry.unmatchedEnd = true;
+    }
+    entries.push(entry);
+  }
+  if (blocks.length) throw new Error("Native primary program has an unclosed block.");
+  return entries;
+}
+
+function nativePrimaryQueueEntries(words, cursor) {
+  const entries = nativePrimaryEntries(words, false);
+  if (!Number.isInteger(cursor) || cursor < 0 ||
+      (cursor !== words.length && !entries.some(entry => entry.cursor === cursor))) {
+    throw new Error("Primary cursor must be at an instruction boundary or the exhausted queue end.");
+  }
+  return entries;
+}
+
+function nativePrimaryActiveBlocks(entries, cursor) {
+  return entries.filter(entry => nativePrimaryBlockStarts.has(entry.opcode) && entry.end <= cursor && cursor <= entry.blockEnd);
+}
+
+function nativePrimaryBlockState(blockState, entries, cursor, parents = []) {
+  const inherited = parents.flatMap(parent => nativePrimaryActiveBlocks(parent.entries, parent.cursor));
+  if (entries.some(entry => inherited.length + (entry.blockDepth ?? 0) > NATIVE_PRIMARY_LIMITS.blocks)) {
+    throw new Error("Native primary block nesting across queues exceeds the safe nine-level limit.");
+  }
+  if (inherited.length && entries.some(entry => entry.unmatchedEnd)) {
+    throw new Error("Native primary cross-queue block termination is unsupported; no parent loop was skipped.");
+  }
+  const openings = entries.filter(entry => nativePrimaryBlockStarts.has(entry.opcode));
+  if (blockState === undefined && !inherited.length && !openings.length &&
+      !entries.some(entry => entry.opcode === 0x40000011)) return undefined;
+  if (!blockState || !Array.isArray(blockState.previousResults) || blockState.previousResults.length !== 10 ||
+      !Array.from(blockState.previousResults).every(signed32) || !Array.isArray(blockState.stack) ||
+      blockState.stack.length > NATIVE_PRIMARY_LIMITS.blocks) {
+    throw new Error("Native primary blocks require ten explicit signed previous results and a bounded active stack.");
+  }
+  const active = [...inherited, ...nativePrimaryActiveBlocks(entries, cursor)];
+  if (active.length !== blockState.stack.length || !Array.from(blockState.stack).every((block, index) =>
+    block && signed32(block.remaining) && block.remaining !== 0 && block.wordOffset === active[index].cursor &&
+    block.start === active[index].end && block.end === active[index].blockEnd)) {
+    throw new Error("Native primary block stack does not match the current queue and cursor.");
+  }
+  return { previousResults: [...blockState.previousResults], stack: blockState.stack.map(block => ({ ...block })) };
+}
+
+export function prepareNativePrimaryProgram(words, selector = null, frameInventory = null) {
+  const entries = nativePrimaryEntries(words, true), queue = [], samples = [];
+  let nextSelector = null;
+  for (const entry of entries) {
+    if ([0x40000033, 0x40000034, 0x40000035].includes(entry.opcode)) {
+      const prepared = prepareNativeFrameSequence(words, entry.cursor, nextSelector ?? selector, frameInventory);
+      if (queue.length + prepared.words.length > NATIVE_PRIMARY_LIMITS.words) throw new Error("Native primary program exceeds the 4096-word limit.");
+      queue.push(...prepared.words);
+      samples.push(...prepared.samples);
+      nextSelector = prepared.selector ?? nextSelector;
+    } else {
+      if (queue.length + entry.end - entry.cursor > NATIVE_PRIMARY_LIMITS.words) throw new Error("Native primary program exceeds the 4096-word limit.");
+      queue.push(...words.slice(entry.cursor, entry.end));
+    }
+  }
+  return { words: queue, cursor: words.length, selector: nextSelector, samples };
+}
+
+export function prepareNativeStoredAction(actionId, input) {
+  if (!signed32(actionId) || actionId < 0 || !input ||
+      !signed32(input.plannedState) || typeof input.transitionSuppressed !== "boolean") {
+    throw new Error("Native stored-action preparation requires an action ID and explicit queued state/transition suppression.");
+  }
+  const model = createTransitionModel(input.summary);
+  model.validateState(input.plannedState);
+  const metadata = new Map(input.summary.actions.map(action => [action.id, action]));
+  if (!Array.isArray(input.actions) || input.actions.length < 1 || input.actions.length > 256 ||
+      !Array.from(input.actions).every(action => action && signed32(action.id) && action.id >= 0) ||
+      new Set(input.actions.map(action => action.id)).size !== input.actions.length) {
+    throw new Error("Native stored actions require a distinct resolved inventory of 1..256 actions.");
+  }
+  const inventory = new Map();
+  let sourceWords = 0;
+  for (const action of input.actions) {
+    const declared = metadata.get(action.id), variants = action.scriptVariants;
+    if (!declared || !Array.isArray(variants) || variants.length < 1 || variants.length > 256 ||
+        variants.length !== declared.scriptCount) {
+      throw new Error("Native stored-action variants must match their declared resource inventory.");
+    }
+    const bodies = [];
+    for (const words of variants) {
+      validateNativeScriptWords(words, 0);
+      if (words.length < 2 || words[0] !== 0x40000000 || words.at(-1) !== 0x40000063) {
+        throw new Error("Native stored-action variants require explicit startPos/endPos source boundaries.");
+      }
+      sourceWords += words.length;
+      if (sourceWords > NATIVE_PRIMARY_LIMITS.words) throw new Error("Native stored-action source inventory exceeds 4096 words.");
+      const body = words.slice(1, -1);
+      nativePrimaryEntries(body, true);
+      bodies.push(body);
+    }
+    inventory.set(action.id, { declared, bodies });
+  }
+  const resolve = id => {
+    const action = inventory.get(id);
+    if (!action) throw new Error(`Native stored action ${id} is missing from the resolved inventory; no transition or resource was skipped.`);
+    return action;
+  };
+  resolve(actionId);
+  const words = [], events = [];
+  let selector = input.selector, plannedState = input.plannedState;
+  let transitionSuppressed = input.transitionSuppressed, preparations = 0;
+  function append(id, isTransition) {
+    if (++preparations > NATIVE_PRIMARY_LIMITS.instructions) throw new Error("Native stored-action preparation budget exceeded.");
+    const { declared, bodies } = resolve(id);
+    const chosen = selectNativeSecondaryVariant(selector, bodies.length);
+    selector = chosen.selector;
+    const variantResult = (chosen.sample % bodies.length) | 0;
+    events.push({ kind: "selected", actionId: id, variant: chosen.variant, variantResult,
+      sample: chosen.sample, isTransition });
+    if (!transitionSuppressed) {
+      const plan = model.plan(plannedState, declared.startState);
+      if (plan.actionIds.length) {
+        for (const bridge of plan.actionIds) append(bridge, true);
+      } else {
+        plannedState = plan.state;
+      }
+    }
+    const prepared = prepareNativePrimaryProgram(bodies[chosen.variant], selector, input.frameInventory);
+    selector = prepared.selector ?? selector;
+    if (words.length + prepared.words.length + 5 > NATIVE_PRIMARY_LIMITS.words) {
+      throw new Error("Native stored-action queue exceeds the cumulative 4096-word limit.");
+    }
+    const wordOffset = words.length;
+    words.push(0x40000002, id, 0x40000000, ...prepared.words, 0x40000003, 0x40000001);
+    if (declared.endState !== model.preserveState) {
+      plannedState = declared.endState;
+      transitionSuppressed = false;
+    }
+    events.push({ kind: "prepared", actionId: id, variant: chosen.variant, isTransition,
+      wordOffset, end: words.length, sequenceSamples: prepared.samples });
+    return variantResult;
+  }
+  const variantResult = append(actionId, false);
+  return { words, selector, plannedState, transitionSuppressed, variantResult, events };
+}
+
+function validateNativeActionState(state) {
+  if (!state || !["currentAction", "liveState", "plannedState", "callDepth",
+    "field1d8", "field304c", "field32ec"].every(key => signed32(state[key])) ||
+      state.liveState < 0 || state.plannedState < 0 || state.callDepth < 0 ||
+      !["flag3014", "flag3388", "flag3389", "alignmentPending"].every(key => typeof state[key] === "boolean")) {
+    throw new Error("Primary action boundaries require explicit native action state, including retained flags and call depth.");
+  }
+}
+
+function nativeActionPartner(context) {
+  const partner = context?.partner;
+  if (partner !== null && (!partner || !signed32(partner.field1d8))) {
+    throw new Error("Native action boundaries require an explicit partner snapshot or null.");
+  }
+  return partner;
+}
+
+function applyNativeActionBoundary(state, actionId, context, currentFrame, nextRandom) {
+  const next = { ...state }, starting = actionId !== null;
+  const id = starting ? actionId : state.currentAction;
+  let record, declared, model;
+  if (starting || id >= 0) {
+    if (!context?.summary || !Array.isArray(context.actions) || context.actions.length < 1 ||
+        context.actions.length > 256 || !Array.from(context.actions).every(action => action &&
+          signed32(action.id) && action.id >= 0 && Array.isArray(action.metadata) && action.metadata.length === 6 &&
+          Array.from(action.metadata).every(word => Number.isInteger(word) && word >= 0 && word <= 0xffff)) ||
+        new Set(context.actions.map(action => action.id)).size !== context.actions.length) {
+      throw new Error("Native action boundaries require a resolved summary and distinct six-word action metadata records.");
+    }
+    model = createTransitionModel(context.summary);
+    model.validateState(state.liveState);
+    model.validateState(state.plannedState);
+    declared = context.summary.actions.find(action => action.id === id);
+    record = context.actions.find(action => action.id === id);
+    if (!record || !declared) throw new Error(`Native action boundary ${id} is missing from the resolved inventory.`);
+  }
+  if (starting) {
+    next.currentAction = id;
+    next.flag3014 = record.metadata[0] === 0xfffe;
+    next.liveState = model.advance(state.liveState, declared.startState);
+    if (state.field1d8 === 0) {
+      switch (record.metadata[3]) {
+        case 0: next.field1d8 = 3; break;
+        case 1: next.field1d8 = 4; break;
+        case 2: {
+          const partner = nativeActionPartner(context);
+          if (partner === null) throw new Error("Native partner-dependent action start cannot dereference a missing partner.");
+          if (partner.field1d8 === 3) next.field1d8 = 4;
+          else if (partner.field1d8 === 4) next.field1d8 = 3;
+          else if (partner.field1d8 === 5) {
+            if (typeof nextRandom !== "function") throw new Error("Native partner-dependent action start requires a raw random provider.");
+            next.field1d8 = 3 + ((randomSample(nextRandom) >> 2) % 2);
+          }
+          break;
+        }
+        case 3: next.field1d8 = 0; break;
+      }
+    }
+    return next;
+  }
+  if (id >= 0) {
+    next.liveState = model.advance(state.liveState, declared.endState);
+    if (state.callDepth === 0) {
+      next.field1d8 = 0;
+      const partner = nativeActionPartner(context);
+      if (partner?.field1d8 === 2) {
+        throw new Error("Native action completion requires the partner's action-interruption handler; no partner effect was skipped.");
+      }
+    }
+  }
+  next.flag3014 = true;
+  next.field304c = -2;
+  if (state.flag3389 && state.field32ec === 0) {
+    let available = false;
+    if (id >= 0) {
+      if (!signed32(context.actionLimit339c) || context.actionLimit339c < 0) {
+        throw new Error("Native completion checks require an explicit action limit at actor+0x339c.");
+      }
+      if (id < context.actionLimit339c && record.metadata[5] === 0) {
+        const lookup = context.frameLookup;
+        if (lookup !== null && typeof lookup !== "function") {
+          throw new Error("Native completion checks require an explicit frame-availability lookup or null.");
+        }
+        const present = frame => {
+          const result = lookup(frame);
+          if (typeof result !== "boolean") throw new Error("Native frame-availability lookups must synchronously return a boolean.");
+          return result;
+        };
+        if (lookup === null) available = true;
+        else {
+          if (!signed32(context.referenceFrame3084)) throw new Error("Native completion checks require the explicit reference frame at actor+0x3084.");
+          available = present(context.referenceFrame3084) && present(currentFrame);
+        }
+      }
+    }
+    if (available && state.flag3388) {
+      throw new Error("Repeated native completion requires its diagnostic/script-reset recovery path; no recovery was skipped.");
+    }
+    next.flag3388 = available;
+  }
+  next.currentAction = -1;
+  return next;
+}
+
+export function stepNativePrimaryCommands(state, input = null, nextRandom = null) {
+  validateNativeBallState(state?.ballState);
+  validateNativeSecondarySlots(state.slots);
+  if (!Array.isArray(state.channels) || state.channels.length !== 59 ||
+      !signed32(state.scriptFrameCount) || !Number.isInteger(state.cursor) || state.cursor < 0 ||
+      !(state.look === null || (typeof state.look === "object" && !Array.isArray(state.look))) ||
+      !(state.selector === null || (typeof state.selector === "object" && !Array.isArray(state.selector)))) {
+    throw new Error("Primary stepping requires explicit channel, counter, cursor, look and selector state.");
+  }
+  if (state.look !== null && (Object.hasOwn(state.look, "channels") || Object.hasOwn(state.look, "gazeMode"))) {
+    throw new Error("Primary look metadata must not duplicate the authoritative channel inventory or BallState gaze mode.");
+  }
+  let entries = nativePrimaryQueueEntries(state.words, state.cursor);
+  const hasActionCalls = entries.some(entry => entry.opcode === 0x40000027);
+  const hasActionCommands = entries.some(entry => [0x40000001, 0x40000002, 0x40000003, 0x40000027].includes(entry.opcode));
+  if (state.actionState !== undefined || hasActionCommands || state.callStack !== undefined) validateNativeActionState(state.actionState);
+  let actionState = state.actionState === undefined ? undefined : { ...state.actionState };
+  let callStack;
+  if (hasActionCalls || state.callStack !== undefined) {
+    if (!Array.isArray(state.callStack) || !signed32(actionState.queueCapacity) ||
+        actionState.queueCapacity < 1 || actionState.queueCapacity > NATIVE_PRIMARY_LIMITS.queues ||
+        state.callStack.length >= actionState.queueCapacity || state.callStack.length !== actionState.callDepth ||
+        typeof actionState.transitionSuppressed !== "boolean") {
+      throw new Error("Native primary calls require an explicit parent stack, matching depth, allocated queue capacity and transition suppression.");
+    }
+    callStack = Array.from(state.callStack, parent => {
+      if (!parent || !signed32(parent.plannedState) || parent.plannedState < 0 || !signed32(parent.currentAction)) {
+        throw new Error("Native parent queues require saved planned state and current action.");
+      }
+      const parentEntries = nativePrimaryQueueEntries(parent.words, parent.cursor);
+      if (!parentEntries.some(entry => entry.opcode === 0x40000027 && entry.end === parent.cursor)) {
+        throw new Error("Native parent cursor must resume immediately after a playAction2 operand list.");
+      }
+      return { words: [...parent.words], cursor: parent.cursor, plannedState: parent.plannedState,
+        currentAction: parent.currentAction, entries: parentEntries };
+    });
+  }
+  let blockState = nativePrimaryBlockState(state.blockState, entries, state.cursor, callStack);
+  let byCursor = new Map(entries.map(entry => [entry.cursor, entry]));
+  let words = [...state.words];
+  const ballState = new Uint8Array(state.ballState), view = new DataView(ballState.buffer), events = [];
+  let channels = [...state.channels], slots = state.slots.map(slot => ({ ...slot, words: [...slot.words] }));
+  let look = state.look === null ? null : { ...state.look, lookAtUserPending: false };
+  let cursor = state.cursor, selector = state.selector, frameId = null;
+  let scriptFrameCount = state.scriptFrameCount;
+  let instructions = 0;
+  const tick = () => {
+    if (++instructions > NATIVE_PRIMARY_LIMITS.instructions) {
+      throw new Error("Native primary instruction budget exceeded; a frame-free loop cannot yield.");
+    }
+  };
+  while (true) {
+    if (cursor >= words.length) {
+      if (!callStack?.length) break;
+      const parent = callStack.pop();
+      words = parent.words;
+      cursor = parent.cursor;
+      entries = parent.entries;
+      byCursor = new Map(entries.map(entry => [entry.cursor, entry]));
+      actionState.callDepth--;
+      actionState.plannedState = parent.plannedState;
+      actionState.currentAction = parent.currentAction;
+      blockState = nativePrimaryBlockState(blockState, entries, cursor, callStack);
+      events.push({ kind: "call-return", depth: actionState.callDepth, wordOffset: cursor,
+        currentAction: parent.currentAction, plannedState: parent.plannedState });
+      continue;
+    }
+    tick();
+    const wordOffset = cursor, opcode = words[cursor];
+    if (opcode < 0x40000000 || opcode === 0x4000002f) {
+      const token = readNativeStackOperand(words, cursor, nextRandom);
+      if (token.value < 0 || token.value >= 0x40000000) {
+        throw new Error("Primary random frames must resolve to nonnegative plain-frame IDs; dynamic control dispatch is unsupported.");
+      }
+      cursor = token.cursor;
+      frameId = token.value;
+      view.setInt32(0, frameId, true);
+      events.push({ kind: "frame", frameId, wordOffset });
+      break;
+    }
+    const { command } = nativePrimaryCommands.get(opcode);
+    if (command === "startPos") {
+      cursor++;
+      events.push({ kind: "source-start", wordOffset });
+    } else if (command === "alignScripts0") {
+      actionState.alignmentPending = true;
+      cursor++;
+      events.push({ kind: "alignment-request", wordOffset });
+    } else if (command === "actionStart1") {
+      const token = readNativeStackOperand(words, cursor + 1, nextRandom);
+      actionState = applyNativeActionBoundary(actionState, token.value, input?.actionBoundary,
+        view.getInt32(0, true), nextRandom);
+      cursor = token.cursor;
+      scriptFrameCount = 0;
+      events.push({ kind: "action-start", actionId: token.value, liveState: actionState.liveState, wordOffset });
+    } else if (command === "actionDone0") {
+      if (typeof channels[0]?.aimEnabled !== "boolean") throw new Error("Native action completion requires the existing yaw aim channel.");
+      const actionId = actionState.currentAction;
+      actionState = applyNativeActionBoundary(actionState, null, input?.actionBoundary,
+        view.getInt32(0, true), nextRandom);
+      channels[0] = { ...channels[0], aimEnabled: false };
+      cursor++;
+      events.push({ kind: "action-done", actionId, liveState: actionState.liveState, wordOffset });
+    } else if (command === "playAction2") {
+      const action = readNativeStackOperand(words, cursor + 1, nextRandom);
+      const count = readNativeStackOperand(words, action.cursor, nextRandom);
+      const ahead = readNativeStackOperand(words, count.cursor, nextRandom);
+      if (ahead.value === 0x4000000d || ahead.value === 0x4000000e) {
+        throw new Error("Native call lookahead resolved a talking control word; talking-token effects are unsupported.");
+      }
+      cursor = count.cursor;
+      events.push({ kind: "call-lookahead", actionId: action.value, repeats: count.value,
+        value: ahead.value, sample: ahead.sample, wordOffset: cursor });
+      if (count.value <= 0) {
+        events.push({ kind: "call-skipped", actionId: action.value, repeats: count.value, wordOffset });
+        continue;
+      }
+      if (callStack.length + 1 >= actionState.queueCapacity) throw new Error("Native primary call exceeds the allocated queue capacity.");
+      const parent = { words, cursor, entries, plannedState: actionState.plannedState, currentAction: actionState.currentAction };
+      const childWords = [];
+      let plannedState = actionState.liveState, transitionSuppressed = actionState.transitionSuppressed;
+      events.push({ kind: "call-enter", actionId: action.value, repeats: count.value,
+        depth: actionState.callDepth + 1, wordOffset });
+      for (let repeat = 0; repeat < count.value; repeat++) {
+        const prepared = prepareNativeStoredAction(action.value,
+          { ...input?.actionBoundary, selector, plannedState, transitionSuppressed });
+        if (childWords.length + prepared.words.length > NATIVE_PRIMARY_LIMITS.words) {
+          throw new Error("Native primary repeated-action queue exceeds the cumulative 4096-word limit.");
+        }
+        const offset = childWords.length;
+        childWords.push(...prepared.words);
+        selector = prepared.selector;
+        plannedState = prepared.plannedState;
+        transitionSuppressed = prepared.transitionSuppressed;
+        events.push(...prepared.events.map(event => ({ ...event, repeat, depth: actionState.callDepth + 1,
+          ...(event.kind === "prepared" ? { wordOffset: event.wordOffset + offset, end: event.end + offset } : {}) })));
+      }
+      const childEntries = nativePrimaryQueueEntries(childWords, 0);
+      callStack.push(parent);
+      blockState = nativePrimaryBlockState(blockState, childEntries, 0, callStack);
+      words = childWords;
+      cursor = 0;
+      entries = childEntries;
+      byCursor = new Map(entries.map(entry => [entry.cursor, entry]));
+      actionState.callDepth++;
+      actionState.plannedState = plannedState;
+      actionState.transitionSuppressed = transitionSuppressed;
+    } else if (nativePrimaryBlockStarts.has(opcode)) {
+      const entry = byCursor.get(cursor), depth = blockState.stack.length;
+      let count;
+      const details = {};
+      cursor++;
+      if (command === "startBlockElse0") {
+        count = Number(blockState.previousResults[depth] === 0);
+      } else {
+        const first = readNativeStackOperand(words, cursor, nextRandom);
+        cursor = first.cursor;
+        if (command === "startBlockLoop1") {
+          count = first.value;
+        } else if (command === "startBlockChance1") {
+          if (typeof nextRandom !== "function") throw new Error("Native primary chance blocks require a raw random provider.");
+          const roll = (randomSample(nextRandom) >> 2) % 100;
+          count = Number(roll < first.value);
+          Object.assign(details, { roll, threshold: first.value });
+        } else {
+          const second = readNativeStackOperand(words, cursor, nextRandom);
+          cursor = second.cursor;
+          if (typeof input?.resolveCallback !== "function") throw new Error("Native primary callback blocks require an explicit runtime resolver.");
+          count = input.resolveCallback(first.value, second.value);
+          if (!signed32(count)) throw new Error("Native primary callbacks must synchronously return a signed integer block count.");
+          Object.assign(details, { type: first.value, parameter: second.value });
+        }
+      }
+      blockState.previousResults[depth] = count;
+      events.push({ kind: "block", command, count, depth, wordOffset, ...details });
+      if (count !== 0) {
+        blockState.stack.push({ wordOffset, start: cursor, end: entry.blockEnd, remaining: count });
+      } else {
+        while (cursor <= entry.blockEnd) {
+          tick();
+          const skipped = byCursor.get(cursor);
+          if (skipped.opcode === 0x4000002f) {
+            const token = readNativeStackOperand(words, cursor, nextRandom);
+            if (token.value >= 0x40000000) throw new Error("Skipped primary random frames cannot dispatch dynamic control words.");
+            events.push({ kind: "skipped-random-frame", value: token.value, wordOffset: cursor });
+          }
+          cursor = skipped.end;
+        }
+      }
+    } else if (command === "endBlock0") {
+      const block = blockState.stack.at(-1);
+      cursor++;
+      if (block) {
+        if (block.remaining !== 999) block.remaining = (block.remaining - 1) | 0;
+        const repeat = block.remaining > 0;
+        events.push({ kind: "block-end", remaining: block.remaining, repeat, wordOffset });
+        if (repeat) cursor = block.start;
+        else blockState.stack.pop();
+      } else {
+        events.push({ kind: "block-end", remaining: null, repeat: false, wordOffset });
+      }
+    } else if (command === "setFudgerTarget2") {
+      const next = applyNativeFudgerTarget(channels, words, cursor, nextRandom);
+      channels = next.channels;
+      cursor = next.cursor;
+      events.push({ kind: "aim-target", selector: next.selector, target: next.target, selected: next.selected, wordOffset });
+    } else if (command === "playLayeredAction3") {
+      const next = startNativeLayeredAction(slots, words, cursor, { ...input?.secondary, selector }, nextRandom);
+      slots = next.slots;
+      selector = next.selector ?? selector;
+      cursor = next.cursor;
+      events.push(...next.events.map(event => ({ ...event, wordOffset })));
+    } else {
+      if (look === null) throw new Error("Primary look commands require explicit native look state.");
+      const named = Object.fromEntries(nativePrimaryLookChannels.map(([name, index]) => [name, channels[index]]));
+      const next = applyScriptLookCommand({ ...look, channels: named }, command,
+        { ...input?.look, bodyYaw: view.getInt32(0x40, true) }, nextRandom);
+      for (const [name, index] of nativePrimaryLookChannels) {
+        channels = setNativeFudgerTargets(channels, index, next.channels[name].target).channels;
+      }
+      look = { ...look, distanceDivisor: next.distanceDivisor, headMode: next.headMode,
+        eyesOnly: next.eyesOnly, tracked: next.tracked, lookAtUserPending: next.lookAtUserPending };
+      view.setInt32(0x88, next.gazeMode, true);
+      cursor++;
+      events.push({ kind: "look", command, wordOffset });
+    }
+  }
+  const complete = cursor === words.length;
+  if (complete && actionState !== undefined) actionState.plannedState = actionState.liveState;
+  return { state: { ...state, words: [...words], cursor, ballState, channels, slots, look, selector,
+    ...(blockState === undefined ? {} : { blockState }),
+    ...(actionState === undefined ? {} : { actionState }),
+    ...(callStack === undefined ? {} : { callStack: callStack.map(({ entries: _, ...parent }) => parent) }),
+    scriptFrameCount: (scriptFrameCount + 1) | 0 },
+    frameId, complete, events, instructions };
+}
+
+export function stepNativeSecondaryFrames(state, slots, restart = null, nextRandom = null) {
+  validateNativeBallState(state);
+  validateNativeSecondarySlots(slots);
   const nextSlots = slots.map(slot => ({ ...slot, words: [...slot.words] }));
   const result = new Uint8Array(state), view = new DataView(result.buffer), events = [];
   let selector = null;
@@ -328,16 +924,13 @@ export function stepNativeSecondaryFrames(state, slots, restart = null, nextRand
           throw new Error(`Secondary slot ${index} requires native action reselection for action ${slot.actionId} ` +
             `with repeat count ${slot.repeats}; supply explicit restart inputs.`);
         }
-        const action = secondaryRestartAction(restart, slot.actionId);
-        const chosen = selectNativeSecondaryVariant(selector ?? restart.selector, action.variants.length);
-        const prepared = action.sequences
-          ? prepareNativeFrameProgram(action.variants[chosen.variant], chosen.selector, restart.frameInventory) : null;
-        selector = prepared?.selector ?? chosen.selector;
-        slot.words = prepared?.words ?? [...action.variants[chosen.variant]];
+        const prepared = prepareNativeSecondaryAction(restart, slot.actionId, selector);
+        selector = prepared.selector;
+        slot.words = prepared.words;
         slot.cursor = 0;
         slot.pendingBaseFrame = true;
         events.push({ slot: index, kind: "restarted", actionId: slot.actionId,
-          repeats: slot.repeats, variant: chosen.variant, sample: chosen.sample });
+          repeats: slot.repeats, variant: prepared.variant, sample: prepared.sample });
         return;
       }
       view.setInt32(0xb4 + index * 4, -1, true);
@@ -374,21 +967,50 @@ export class NativeFrameBoundsCache {
   }
 
   query(state, computeBounds) {
+    return this.#query(state, computeBounds, false);
+  }
+
+  queryGeometry(state, computeGeometry) {
+    return this.#query(state, computeGeometry, true);
+  }
+
+  pointAt(slot, ball) {
+    if (this.#computing) throw new Error("Native geometry cache points cannot be read during computation.");
+    if (!Number.isInteger(slot) || slot < 0 || slot >= 4 || !Number.isInteger(ball) || ball < 0 ||
+        !this.#slots[slot]?.points?.[ball]) {
+      throw new Error("Native Cartesian point lookup requires a resident geometry slot and valid ball index.");
+    }
+    return this.#slots[slot].points[ball].slice();
+  }
+
+  #query(state, compute, geometry) {
     if (this.#computing) throw new Error("Native bounds cache queries cannot be nested.");
     // The native copy precedes generation, which may rewrite state + 0x4c.
     const key = nativeBallStateKey(state);
     let slot = this.#slots.findIndex(entry => entry && entry.key.every((value, index) => value === key[index]));
     const cacheHit = slot !== -1;
-    let bounds;
+    let bounds, points;
     if (cacheHit) {
       bounds = { ...this.#slots[slot].bounds };
+      if (geometry) {
+        if (!this.#slots[slot].points) throw new Error("Native geometry lookup cannot use a bounds-only cache entry.");
+        points = this.#slots[slot].points.map(point => point.slice());
+      }
     } else {
-      if (typeof computeBounds !== "function") throw new Error("A native bounds cache miss requires a synchronous bounds computation.");
+      if (typeof compute !== "function") throw new Error("A native bounds cache miss requires a synchronous computation.");
       this.#computing = true;
       try {
-        const computed = computeBounds(state);
+        const result = compute(state), computed = geometry ? result?.bounds : result;
         if (!signedRect(computed)) throw new Error("Native bounds computation must return signed 32-bit rectangle fields.");
         bounds = { left: computed.left, top: computed.top, right: computed.right, bottom: computed.bottom };
+        if (geometry) {
+          if (!Array.isArray(result.points) || result.points.length === 0 ||
+              !Array.from(result.points).every(point => Array.isArray(point) && point.length === 3 &&
+                [0, 1, 2].every(axis => Number.isInteger(point[axis]) && point[axis] >= -32768 && point[axis] <= 32767))) {
+            throw new Error("Native geometry computation requires dense signed-short Cartesian points.");
+          }
+          points = result.points.map(point => point.slice());
+        }
       } finally {
         this.#computing = false;
       }
@@ -397,10 +1019,11 @@ export class NativeFrameBoundsCache {
     const view = new DataView(state.buffer, state.byteOffset, state.byteLength);
     ["left", "top", "right", "bottom"].forEach((field, index) => view.setInt32(0x104 + index * 4, bounds[field], true));
     if (!cacheHit) {
-      this.#slots[slot] = { key, bounds: shortBounds(bounds) };
+      this.#slots[slot] = { key, bounds: shortBounds(bounds),
+        ...(geometry ? { points: points.map(point => point.slice()) } : {}) };
       this.#replacement = slot;
     }
-    return { bounds, cacheHit, slot };
+    return { bounds, cacheHit, slot, ...(geometry ? { points } : {}) };
   }
 }
 
@@ -690,7 +1313,7 @@ export function moveNativeDrawRect(drawRect, input) {
   if (!Number.isInteger(input.glueBall) || input.glueBall < -0x80000000 || input.glueBall > 0x7fffffff) {
     throw new Error("Native rectangle movement requires an explicit signed glue selector.");
   }
-  if (input.glueBall >= 0) throw new Error("Glued native rectangle movement is not reconstructed.");
+  if (input.glueBall >= 0) throw new Error("Glued native rectangle movement requires state snapshots and Cartesian geometry.");
   const { currentBounds, previousBoundsAtCurrentTransform } = input;
   if (!signedRect(currentBounds) || !signedRect(previousBoundsAtCurrentTransform)) {
     throw new Error("Native rectangle movement requires current bounds and previous bounds sampled at the current transform.");
@@ -702,6 +1325,41 @@ export function moveNativeDrawRect(drawRect, input) {
     bottom: (top + ((currentBounds.bottom - currentBounds.top) | 0)) | 0 };
 }
 
+export function moveNativeGluedDrawRectFromStates(drawRect, input) {
+  if (!signedRect(drawRect) || !input) throw new Error("Native glued movement requires a signed draw rectangle and state snapshots.");
+  const changed = !nativeBallStatesEqual(input.currentState, input.previousState);
+  const currentState = new Uint8Array(input.currentState), previousState = new Uint8Array(input.previousState);
+  if (!changed) {
+    return { drawRect: { ...drawRect }, currentState, previousState, changed,
+      currentQuery: null, currentBoundsQuery: null, previousQuery: null };
+  }
+  const { glueBall, cache, computeGeometry } = input;
+  if (!signed32(glueBall) || glueBall < 0 || !(cache instanceof NativeFrameBoundsCache)) {
+    throw new Error("Native glued movement requires a nonnegative glue ball and explicit geometry cache.");
+  }
+  if (input.computeBounds !== undefined) throw new Error("Native glued movement requires Cartesian geometry, not a bounds-only computation.");
+  const previousQuery = cache.queryGeometry(previousState, computeGeometry);
+  if (glueBall >= previousQuery.points.length) throw new Error("Native glue ball is absent from previous geometry.");
+  const previousPoint = previousQuery.points[glueBall], previousOrigin = shortBounds(previousQuery.bounds);
+  const currentBoundsQuery = cache.queryGeometry(currentState, computeGeometry);
+  // Generation may change the key; native glue queries current geometry again after saving its bounds.
+  const currentQuery = cache.queryGeometry(currentState, computeGeometry);
+  if (glueBall >= currentQuery.points.length) throw new Error("Native glue ball is absent from current geometry.");
+  const currentPoint = currentQuery.points[glueBall], currentOrigin = shortBounds(currentQuery.bounds);
+  const left = (drawRect.left + previousPoint[0] - previousOrigin.left - currentPoint[0] + currentOrigin.left) | 0;
+  const top = (drawRect.top + previousPoint[1] - previousOrigin.top - currentPoint[1] + currentOrigin.top) | 0;
+  const bounds = currentBoundsQuery.bounds;
+  const moved = { left, top, right: (left + bounds.right - bounds.left) | 0,
+    bottom: (top + bounds.bottom - bounds.top) | 0 };
+  if (previousState[0xe8] || currentState[0xe8]) {
+    const view = new DataView(currentState.buffer);
+    // Native Z reads the saved cache-slot pointer after both current queries, which may have replaced it.
+    const previousZ = cache.pointAt(previousQuery.slot, glueBall)[2];
+    view.setInt32(0x100, (view.getInt32(0x100, true) + previousZ - currentPoint[2]) | 0, true);
+  }
+  return { drawRect: moved, currentState, previousState, changed, currentQuery, currentBoundsQuery, previousQuery };
+}
+
 export function moveNativeDrawRectFromStates(drawRect, input) {
   if (!signedRect(drawRect) || !input) throw new Error("Native state movement requires a signed draw rectangle and state snapshots.");
   const changed = !nativeBallStatesEqual(input.currentState, input.previousState);
@@ -710,14 +1368,18 @@ export function moveNativeDrawRectFromStates(drawRect, input) {
     return { drawRect: { ...drawRect }, currentState, previousState, changed, currentQuery: null, previousQuery: null };
   }
   const glueBall = new DataView(currentState.buffer).getInt32(0xa0, true);
-  if (glueBall >= 0) throw new Error("Glued native rectangle movement is not reconstructed.");
-  const { cache, computeBounds } = input;
+  if (glueBall >= 0) return moveNativeGluedDrawRectFromStates(drawRect, { ...input, glueBall });
+  const { cache, computeBounds, computeGeometry } = input;
   if (!(cache instanceof NativeFrameBoundsCache)) throw new Error("Native state movement requires an explicit bounds cache.");
-  const currentQuery = cache.query(currentState, computeBounds);
+  if (computeBounds !== undefined && computeGeometry !== undefined) {
+    throw new Error("Native state movement requires one geometry or bounds computation, not both.");
+  }
+  const query = state => computeGeometry === undefined ? cache.query(state, computeBounds) : cache.queryGeometry(state, computeGeometry);
+  const currentQuery = query(currentState);
   const oldTransform = previousState.slice(0x40, 0x50);
   previousState.set(currentState.subarray(0x40, 0x50), 0x40);
   previousState[0x50] = 1;
-  const previousQuery = cache.query(previousState, computeBounds);
+  const previousQuery = query(previousState);
   previousState.set(oldTransform, 0x40);
   previousState[0x50] = 0;
   const moved = moveNativeDrawRect(drawRect, { changed, glueBall,
@@ -893,7 +1555,7 @@ export function rawAttachmentModel(base) {
       "Breed colors and radii still use the prototype geometry decoder.",
       base.moveStats ? "Move offsets use raw reference-ball rotations." : "Move offsets remain fixed XYZ prototype shifts.",
       "Raw species rotations only: head tracking, actor/species adjustments, morphing and Project Ball are excluded.",
-      "Lines remain flat colored; depth sorting and preview sizing are approximate. Native ball coverage/fuzz requires the surface pass; paintballs are unsupported.",
+      "Lines remain flat colored without the native line pass; depth sorting and preview sizing are approximate. Native ball coverage/fuzz and paintballs require their surface passes.",
     ],
   };
   bodyTextureRequests(model);
@@ -1168,7 +1830,7 @@ function rawMoveModel(base, { frames: source = base.rawFrames, rotate = true } =
       "Move offsets rotate with raw reference-ball bytes and replace, rather than add to, prototype fixed shifts.",
       "Anatomical enlargement and extension stages are off; dynamic actor/head tracking remains unimplemented.",
       "Base skeleton only; added balls and Project Ball are disabled in this mode.",
-      "Breed radii and depth sorting remain approximate. Native ball coverage/fuzz requires the surface pass; paintballs are unsupported.",
+      "Breed radii and depth sorting remain approximate. Native ball coverage/fuzz and paintballs require their surface passes.",
     ],
   };
 }
@@ -1726,8 +2388,8 @@ export function prepareBodyModel(base, {
       "Dynamic leg adjustments, full anatomical growth and automatic actor/head tracking remain unimplemented.",
       "Whiskers follow their animated root/tip points, use tip colors and draw with their root; tip circles and textures are suppressed. Native random twitch is not simulated.",
       sizes
-        ? "Native radius arithmetic is reconstructed; depth sorting remains approximate. Native ball coverage/fuzz requires the surface pass; paintballs are unsupported."
-        : "Final radius conversion, added-ball size offsets and depth sorting remain approximate. Native ball coverage/fuzz requires sizing and the surface pass; paintballs are unsupported.",
+        ? "Native radius arithmetic is reconstructed; depth sorting remains approximate. Native ball coverage/fuzz and paintballs require their surface passes."
+        : "Final radius conversion, added-ball size offsets and depth sorting remain approximate. Native ball coverage/fuzz and paintballs require sizing and their surface passes.",
     ],
   };
 }
@@ -1935,6 +2597,8 @@ export class BaseTexturePreview {
       this.traces.set(index, { source, sources, diameter, diameters, trace });
     });
     this.paintballs = paintballs ? preparePaintballRendering(model, pixels, this.traces) : null;
+    this.paintballPixels = paintballs ? pixels : null;
+    this.paintballAngle = 0;
     this.paintballStats = null;
     if (this.paintballs && this.eyelids) {
       const eyes = this.eyelids.eyes;
@@ -1956,9 +2620,13 @@ export class BaseTexturePreview {
       throw new Error("Body preview frame is out of range.");
     }
     if (this.eyelids && angle !== 0) throw new Error("Eyelid rendering requires the neutral preview camera.");
-    if (this.paintballs && angle !== 0) throw new Error("Paintball rendering requires the neutral preview camera.");
     if ((this.model.nativeShading || this.model.nativeDepthOrder) && angle !== 0) {
       throw new Error("Native shading and depth order require the prepared neutral preview camera.");
+    }
+    if (this.paintballs && this.paintballAngle !== angle) {
+      this.paintballs = preparePaintballRendering(this.model, this.paintballPixels, this.traces, angle);
+      this.paintballAngle = angle;
+      this.lastSurfaceFrame = -1;
     }
     const material = this.model.nativeShading?.frames[frame] ?? this.model;
     if (this.lineFur && (this.lastLineFrame !== frame || this.lastLineAngle !== angle || this.lastLineTextured !== textured)) {

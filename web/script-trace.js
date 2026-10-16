@@ -8,7 +8,7 @@ async function json(url, options) {
 }
 
 export async function traceAction(detail, actions, {
-  breedId, source, seed = 1, transition = null, defaultGlueBall,
+  breedId, source, seed = 1, transition = null, defaultGlueBall, resolveCallback = null,
 }) {
   const cache = new Map([[`${detail.action.id}:${detail.scriptIndex}`, detail]]);
   const resolve = async (id, variant) => {
@@ -33,5 +33,5 @@ export async function traceAction(detail, actions, {
     }
     return glueCache.get(key);
   };
-  return runTrace(detail, actions, resolve, seed, transition, resolveGlue);
+  return runTrace(detail, actions, resolve, seed, transition, resolveGlue, resolveCallback);
 }

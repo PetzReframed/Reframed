@@ -204,6 +204,27 @@ class TextureLibrary:
                 raise AssetError("Individual ball texture index is outside its saved Texture List")
             if ball["visible"] and not ball.get("whiskerTip") and index >= 0 and 10 <= ball["colorIndex"] < 150:
                 requests.add((int(index), ball["colorIndex"]))
+        for line in [*model.get("lines", []), *model["attachments"].get("lines", [])]:
+            owner = line.get("textureBall")
+            if owner is None:
+                continue
+            if owner not in (line["start"], line["end"]) or not 0 <= owner < len(balls):
+                raise AssetError("Individual inherited line texture must reference an endpoint")
+            ball = balls[owner]
+            color = line.get("textureColorIndex", ball["colorIndex"])
+            if (balls[line["start"]]["visible"] and balls[line["end"]]["visible"]
+                    and ball["texture"] >= 0 and 10 <= color < 150):
+                requests.add((int(ball["texture"]), color))
+        for mark in [*model.get("paintballs", []), *model["attachments"].get("paintballs", [])]:
+            parent, index = mark["ball"], mark["texture"]
+            if not isinstance(parent, int) or not 0 <= parent < len(balls):
+                raise AssetError("Individual paintball parent is outside its ball inventory")
+            if (not isinstance(index, (int, float)) or not -1 <= index < len(definitions)
+                    or index != int(index)):
+                raise AssetError("Individual paintball texture index is outside its saved Texture List")
+            ball = balls[parent]
+            if ball["visible"] and not ball.get("whiskerTip") and index >= 0 and 10 <= mark["colorIndex"] < 150:
+                requests.add((int(index), mark["colorIndex"]))
         if len(requests) > 64:
             raise AssetError("Individual preview exceeds the 64-texture limit")
         result = []

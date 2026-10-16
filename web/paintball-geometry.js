@@ -5,7 +5,7 @@ import { validateAddedActivityFrames, ballVisibleAtFrame } from "./renderer.js";
 const round = value => Math.sign(value) * Math.floor(Math.abs(value) + .5);
 
 export function nativePaintballGeometry({ parentExtent, sizePercent, direction, project = true,
-  rotation = [0, 0, 0], headRotation = null }) {
+  rotation = [0, 0, 0], headRotation = null, actorYaw = 0, cameraAngle = 0 }) {
   if (!Number.isInteger(parentExtent) || parentExtent < 0 || parentExtent > 128 ||
       !Number.isInteger(sizePercent) || sizePercent < 0 || sizePercent > 100 || typeof project !== "boolean") {
     throw new Error("Paintball geometry requires parent extent 0..128, size 0..100 percent and a boolean projection flag.");
@@ -14,12 +14,22 @@ export function nativePaintballGeometry({ parentExtent, sizePercent, direction, 
       ![0, 1, 2].every(i => Number.isFinite(direction[i]))) {
     throw new Error("Paintball direction requires three finite coordinates.");
   }
+  if (!Number.isInteger(actorYaw) || actorYaw < -128 || actorYaw > 128 || !Number.isFinite(cameraAngle)) {
+    throw new Error("Paintball transforms require native yaw from -128 through 128 and a finite preview camera angle.");
+  }
   const length = Math.hypot(...direction);
   if (!length || !Number.isFinite(length)) throw new Error("Paintball direction must have a finite nonzero length.");
   const normal = direction.map(value => value / length), normalLength = Math.hypot(...normal);
   const parentSize = parentExtent - 1, radius = Math.trunc(parentSize / 2);
   let point = rotateRawPoint(normal.map(value => round(value * radius / normalLength)), rotation);
   if (headRotation !== null) point = rotateHeadPoint(point, headRotation);
+  point = rotateHeadPoint(point, [actorYaw, 0, 0]);
+  if (cameraAngle !== 0) {
+    // The optional preview camera is not a native actor rotation.
+    const radians = (cameraAngle % 360) * Math.PI / 180, [x, y, z] = point;
+    point = [round(x * Math.cos(radians) + z * Math.sin(radians)), y,
+      round(z * Math.cos(radians) - x * Math.sin(radians))];
+  }
   if (parentSize < 4) return null;
   let diameter = Math.trunc(Math.imul(sizePercent, parentSize) / 100);
   const [x, y, z] = point;
@@ -40,7 +50,7 @@ export function nativePaintballGeometry({ parentExtent, sizePercent, direction, 
   return { point, center, diameter, extent, bounds: { left, top, right: left + extent, bottom: top + extent } };
 }
 
-export function preparePaintballFrames(model) {
+export function preparePaintballFrames(model, cameraAngle = 0) {
   validateAddedActivityFrames(model);
   const count = model.balls?.length, frames = model.frameRadii?.length;
   const markings = model.paintballs === undefined ? [] : model.paintballs;
@@ -54,9 +64,11 @@ export function preparePaintballFrames(model) {
       !Array.isArray(markings) || markings.length > 512) {
     throw new Error("Paintball preparation requires bounded, aligned native radii, rotations and markings.");
   }
-  if (model.motionFrames !== undefined && (!Array.isArray(model.motionFrames) || model.motionFrames.length !== frames ||
-      Array.from(model.motionFrames).some(frame => !frame || frame.yaw !== 0))) {
-    throw new Error("Paintball preparation currently requires neutral actor yaw.");
+  if (!Number.isFinite(cameraAngle) || (model.motionFrames !== undefined &&
+      (!Array.isArray(model.motionFrames) || model.motionFrames.length !== frames ||
+      Array.from(model.motionFrames).some(frame => !frame || !Number.isInteger(frame.yaw) ||
+        frame.yaw < -128 || frame.yaw > 128)))) {
+    throw new Error("Paintball preparation requires aligned native actor yaw and a finite preview camera angle.");
   }
   const members = model.headRotationBalls === undefined ? [] : model.headRotationBalls;
   if (!Array.isArray(members) || new Set(members).size !== members.length ||
@@ -85,6 +97,7 @@ export function preparePaintballFrames(model) {
       sizePercent: mark.sizePercent, direction: mark.direction, project: mark.project,
       rotation: model.frameRotations[frame][mark.ball],
       headRotation: head.has(mark.ball) ? model.headRotationFrames[frame] : null,
+      actorYaw: model.motionFrames?.[frame].yaw ?? 0, cameraAngle,
     });
   }));
 }

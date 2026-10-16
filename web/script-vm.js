@@ -6,7 +6,7 @@ export const TRACE_LIMITS = Object.freeze({ frames: 4096, instructions: 20000, c
 const arities = new Map([
   ["startPos", 0], ["endPos", 0], ["frame", 1], ["sequence2", 2],
   ["rand2", 2], ["playAction2", 2], ["startBlockLoop1", 1], ["endBlock0", 0],
-  ["cueCode1", 1], ["startBlockChance1", 1], ["startBlockElse0", 0],
+  ["cueCode1", 1], ["startBlockChance1", 1], ["startBlockElse0", 0], ["startBlockCallback2", 2],
   ["setFudgerDrift2", 2],
   ["setFudgerTarget2", 2], ["setFudgerRate2", 2], ["setFudgeAimDefaults5", 5],
   ["enableFudgeAim1", 1], ["disableFudgeAim1", 1], ["resetFudger1", 1],
@@ -17,9 +17,9 @@ const arities = new Map([
 const motionCommands = new Set(["setFudgerDrift2", "setFudgerTarget2", "setFudgerRate2",
   "setFudgeAimDefaults5", "enableFudgeAim1", "disableFudgeAim1", "resetFudger1",
   "alignFudgeBallToPtSetup2"]);
-const blockStarts = new Set(["startBlockLoop1", "startBlockChance1", "startBlockElse0"]);
+const blockStarts = new Set(["startBlockLoop1", "startBlockChance1", "startBlockElse0", "startBlockCallback2"]);
 
-export async function runTrace(root, actions, resolveAction, seed = 1, transition = null, resolveGlue = null) {
+export async function runTrace(root, actions, resolveAction, seed = 1, transition = null, resolveGlue = null, resolveCallback = null) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error("Seed must be an unsigned 32-bit integer");
   let randomState = seed;
   let instructions = 0;
@@ -97,6 +97,9 @@ export async function runTrace(root, actions, resolveAction, seed = 1, transitio
       const { command, arguments: args } = instruction;
       if (!arities.has(command)) throw new Error(`Unsupported ${command} at pool word ${instruction.word_offset}; no effects were skipped`);
       if (!Array.isArray(args) || args.length !== arities.get(command)) throw new Error(`Invalid operands for ${command}`);
+      if (command === "startBlockCallback2" && typeof resolveCallback !== "function") {
+        throw new Error(`Callback block at pool word ${instruction.word_offset} requires an explicit runtime callback resolver; no effects were skipped`);
+      }
       if (motionCommands.has(command) && args[0] !== 0 &&
           !(args[0]?.command === "rand2" && args[0].arguments?.length === 2 &&
             args[0].arguments.every(bound => bound === 0))) {
@@ -306,6 +309,7 @@ export async function runTrace(root, actions, resolveAction, seed = 1, transitio
           break;
         case "startBlockLoop1":
         case "startBlockChance1":
+        case "startBlockCallback2":
         case "startBlockElse0": {
           let count;
           if (instruction.command === "startBlockLoop1") {
@@ -316,6 +320,13 @@ export async function runTrace(root, actions, resolveAction, seed = 1, transitio
             const roll = randomInteger(0, 99);
             count = Number(roll < threshold);
             events.push(`Chance ${roll} < ${threshold}: ${count ? "enter" : "skip"} (action ${current.action.id}, pool word ${word})`);
+          } else if (instruction.command === "startBlockCallback2") {
+            const type = value(args[0]), parameter = value(args[1]);
+            count = resolveCallback(type, parameter);
+            if (!Number.isInteger(count) || count < 0 || count > 0x7fffffff) {
+              throw new Error("Runtime callback must return a nonnegative signed integer block count synchronously.");
+            }
+            events.push(`Callback ${type}(${parameter}): ${count} at output boundary ${frameIds.length} (action ${current.action.id}, pool word ${word})`);
           } else {
             if (previousBlocks[blockDepth] === undefined) throw new Error("Else has no previous block result at this nesting depth");
             count = Number(previousBlocks[blockDepth] === 0);

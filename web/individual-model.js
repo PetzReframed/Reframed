@@ -1,5 +1,18 @@
 import { BaseTexturePreview, prepareBodyModel } from "./texture-body.js";
 import { prepareTraceModel } from "./renderer.js";
+import { NativeFuzzLookup } from "./ball-surface.js";
+import { NativeLineFuzzLookup } from "./line-surface.js";
+
+let surfaceLookups = null;
+
+function individualSurfaceLookups() {
+  if (surfaceLookups === null) {
+    const sample = new Uint16Array(1);
+    const random = () => crypto.getRandomValues(sample)[0] & 32767;
+    surfaceLookups = { fur: new NativeFuzzLookup(random), lineFur: new NativeLineFuzzLookup(random) };
+  }
+  return surfaceLookups;
+}
 
 export function resourceBreed(catalog, species, name) {
   const matches = catalog.breeds.filter(item => item.species === species &&
@@ -63,5 +76,13 @@ export function individualRenderer(base, pixels, age, fatness, trace = null) {
     attachments: true, projections: true, moves: true, head: true, extensions: true,
     legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true, age, fatness,
   });
-  return new BaseTexturePreview(trace ? prepareTraceModel(model, trace) : model, pixels);
+  const prepared = trace ? prepareTraceModel(model, trace) : model;
+  return new BaseTexturePreview({
+    ...prepared,
+    limitations: [...prepared.limitations,
+      "The playable individual uses native ball fills, outlines, fur, connecting-line surfaces/coats and clipped paintball markings.",
+      "Fur lookups persist for this page; their browser-generated randomness is not the original game's seed.",
+      "Paintball offsets follow actor yaw; the optional preview camera and actor texture orientation remain approximate.",
+      "Native eye composition, depth shading and persistent native ordering are not yet integrated here."],
+  }, pixels, { ...individualSurfaceLookups(), paintballs: true });
 }

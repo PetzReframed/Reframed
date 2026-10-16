@@ -345,6 +345,32 @@ export function patchBackYardScripts(state, input, request, nextMilliseconds, lo
   return result;
 }
 
+export function evaluatePetScriptCallback(type, parameter, context, nextRandom) {
+  if (!isSignedInteger(type) || !isSignedInteger(parameter)) {
+    throw new Error("Pet script callbacks require signed type and parameter values.");
+  }
+  switch (type) {
+    case 0:
+      if (typeof nextRandom !== "function") throw new Error("Percent-chance callback requires a raw random provider.");
+      return Number((randomSample(nextRandom) >> 2) % 100 < parameter);
+    case 1: {
+      if (typeof context?.canSoundAdult !== "function") {
+        throw new Error("Adult-sound callback requires the native adult-sound predicate.");
+      }
+      const result = context.canSoundAdult();
+      if (typeof result !== "boolean") throw new Error("Adult-sound predicate must return an explicit boolean.");
+      return Number(result);
+    }
+    case 2:
+      if (!isSignedInteger(context?.shellField30)) {
+        throw new Error("Shell-mode callback requires an explicit signed shellField30.");
+      }
+      return Number(context.shellField30 === 0);
+    default:
+      return 0;
+  }
+}
+
 export function initialIdlePlan(species, shellField30, goalParameter, nextRandom) {
   if (!["cat", "dog"].includes(species) ||
       !Number.isInteger(shellField30) || shellField30 < -0x80000000 || shellField30 > 0x7fffffff ||
@@ -361,14 +387,94 @@ export function initialIdlePlan(species, shellField30, goalParameter, nextRandom
 
 export function idleActionForSpecies(species, unifiedAction) {
   const mappings = {
-    cat: { 389: 816, 390: 1565, 601: 1148 },
+    cat: { 1: 210, 2: 146, 27: 13, 389: 816, 390: 1565, 601: 1148 },
     dog: { 389: 260, 390: 1542, 601: 1235 },
   };
   if (typeof species !== "string" || !Object.hasOwn(mappings, species) || !Number.isInteger(unifiedAction) ||
       !Object.hasOwn(mappings[species], unifiedAction)) {
-    throw new Error("Idle action mapping requires cat/dog and a verified idle unified action (389, 390 or 601).");
+    throw new Error("Idle action mapping requires cat/dog and a verified species-specific idle unified action.");
   }
   return mappings[species][unifiedAction];
+}
+
+function catMomentRect(rect) {
+  return rect && ["left", "top", "right", "bottom"].every(key => isSignedInteger(rect[key])) &&
+    rect.right >= rect.left && rect.bottom >= rect.top &&
+    rect.right - rect.left <= 0x7fffffff && rect.bottom - rect.top <= 0x7fffffff;
+}
+
+export function createCatMomentState(viewport, nextRandom) {
+  if (!catMomentRect(viewport) || viewport.right > 0x7fffffa6 || viewport.bottom > 0x7fffffa6 ||
+      typeof nextRandom !== "function") {
+    throw new Error("CatMoment initialization requires a signed viewport with room for 89-pixel offsets and a random provider.");
+  }
+  const draw = span => (randomSample(nextRandom) >> 2) % span;
+  const minimumCycles = draw(3) + 1;
+  const left = viewport.left + draw(viewport.right - viewport.left || 1);
+  const top = viewport.top + draw(viewport.bottom - viewport.top || 1);
+  const right = left + draw(90), bottom = top + draw(90);
+  return { cycles: 0, countdown: 0, unifiedAction: 1, minimumCycles, stopping: false,
+    actorFlag3ea0: true, lookRect: { left, top, right: right === left ? right + 1 : right,
+      bottom: bottom === top ? bottom + 1 : bottom } };
+}
+
+export function stepCatMoment(state, input, nextRandom) {
+  if (!state || !isSignedInteger(state.cycles) || !Number.isInteger(state.countdown) ||
+      state.countdown < 0 || state.countdown > 48 || ![1, 2, 27].includes(state.unifiedAction) ||
+      !Number.isInteger(state.minimumCycles) || state.minimumCycles < 1 || state.minimumCycles > 3 ||
+      typeof state.stopping !== "boolean" || state.actorFlag3ea0 !== true ||
+      !catMomentRect(state.lookRect) || !input ||
+      !["exiting", "scriptSkipped", "offscreenHandled"].every(key => typeof input[key] === "boolean") ||
+      (input.scriptSkipped ? input.scriptResult !== null : !isSignedInteger(input.scriptResult)) ||
+      typeof nextRandom !== "function") {
+    throw new Error("CatMoment update requires initialized state and explicit exit, script-wrapper and offscreen results.");
+  }
+  const next = { ...state, lookRect: { ...state.lookRect } }, commands = [];
+  const result = () => ({ state: next, commands });
+  if (input.exiting) {
+    commands.push({ type: "stop-social-diversion" }, { type: "head-roll-target", value: 0 },
+      { type: "head-roll-reset" }, { type: "look-forward" });
+    return result();
+  }
+  if (input.scriptSkipped) return result();
+  if (input.offscreenHandled) {
+    commands.push({ type: "plan-step-status", value: 3 });
+    return result();
+  }
+  const draw = span => (randomSample(nextRandom) >> 2) % span;
+  if (next.countdown === 0) {
+    next.cycles = (next.cycles + 1) | 0;
+    next.countdown = draw(40) + 9;
+    if (draw(100) < 75) {
+      const rect = next.lookRect;
+      const x = rect.left + draw(rect.right - rect.left || 1);
+      const y = rect.top + draw(rect.bottom - rect.top || 1);
+      commands.push({ type: "look-forward" }, { type: "head-yaw-aim-rate", value: 2500 },
+        { type: "head-pitch-aim-rate", value: 2500 }, { type: "head-target", point: { x, y }, mode: 0 });
+    } else {
+      commands.push({ type: "look-at-user" });
+    }
+    if (draw(100) < 70) {
+      commands.push({ type: "head-roll-aim-rate", value: 2000 },
+        { type: "head-roll-target", value: draw(20) - 10 });
+    }
+    if (next.cycles > 5 && draw(100) < 40) {
+      next.unifiedAction = next.unifiedAction === 2 ? 27 : 2;
+    }
+  } else {
+    next.countdown--;
+  }
+  if (!(input.scriptResult & 1)) return result();
+  if (next.stopping) {
+    commands.push({ type: "plan-step-status", value: 3 });
+    return result();
+  }
+  if (next.cycles > next.minimumCycles && draw(100) < (next.cycles < 5 ? 25 : 90)) {
+    next.stopping = true;
+  }
+  commands.push({ type: "push-action", unifiedAction: next.stopping ? 1 : next.unifiedAction },
+    { type: "pop-script" });
+  return result();
 }
 
 export function goalRequestWeight(filterValue, attitude) {
