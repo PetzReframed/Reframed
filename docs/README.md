@@ -124,8 +124,8 @@ native state across frame yields, including signed counts, the 999 sentinel
 and per-depth previous results. Native skip traversal discards standalone
 random-frame draws but does not sample random command operands. Explicit
 nine-level/20,000-instruction safety bounds prevent unsafe nesting and
-frame-free hangs. It is not the full scheduler: in-dispatch alignment,
-post-primary updates and shell-tick gating remain separate, and no unsupported idle branch is
+frame-free hangs. It is not the full scheduler: post-primary updates and
+shell-tick gating remain separate, and no unsupported idle branch is
 silently omitted.
 
 Native stored-action preparation now selects the requested variant before
@@ -145,14 +145,125 @@ remain shared across calls. Both complete original CAT 13 callback branches
 now pass through the incremental executor, including the real CAT 1348 child
 call and return. Native evidence now places alignment consumption inside primary
 frame dispatch: an intermediate frame is glued and saved before dispatch resumes,
-without yielding it. The bounded executor still only retains that request;
+without yielding it. The bounded command-only entry point still only retains that request;
 pending-alignment frame results are not yet native emitted-frame parity.
 The shared geometry cache now supports Cartesian points, and glued rectangle
 movement preserves the selected ball's screen anchor, native repeated-query
 order and conditional signed depth adjustment. Normal state movement delegates
-nonnegative glue selectors to this helper. Wiring the in-dispatch consumer and
-reference-snapshot lifecycle, talking tokens, recall/store calls and remaining
-post-primary updates is unfinished, so this is not automatic idle
+nonnegative glue selectors to this helper. The new geometry-aware primary
+dispatch entry point now consumes those intermediate frames, captures reference
+snapshots with explicit resource-reference containers, preserves destination
+container identity and applies the native saved/change/serial gates. It retains
+sticky user-look correction across commands and child returns, uses live reference
+frames for completion checks and leaves rectangle commit to the later pipeline.
+Both original CAT 13 branches also run through this entry point with bounded
+geometry fixtures; a subsequent action consumes 8810 and first yields 8811.
+Geometry-aware primary exit now copies the requested state glue selector into
+BallState `+0xa0`. A separate post-Fudger geometry stage caches body alignment
+before local glue correction, preserves reference snapshots, and distinguishes
+invalid local selectors from BallState-driven glue. Its cached angle feeds
+next-call random look. Native Fudger advancement now covers idle, suspended,
+aim, drift, timed alignment and coasting, including forced-target priority,
+inclusive aim limits and the original 10,000-iteration braking-estimate cap.
+The actor adapter preserves channel order, breed-relative scales, mode gates,
+self-output channel 58 and group activity/geometry/order updates. Both CAT 13
+branches now pass through it before post-Fudger geometry, using explicit
+idle-channel fixtures and fixed geometry rather than inferred initialization.
+Active controller modes 6/7 and alignment initialization remain unsupported;
+tracked refresh and explicit secondary slots now advance through the shared
+primary-update pipeline described below. Swing still needs orchestration.
+Post-geometry motion now advances explicit positional requests with float32
+storage and unspilled-sum movement, then steps zero-seeded Y/X translation
+channels in native order. Both CAT 13 fixtures also traverse this stage with
+an explicit inactive request. Old actor hold-point capture and the pet scene
+constraint adapter now preserve signed midpoint arithmetic, script/area gates,
+ordered foot/ground sampling, the strict five-pixel override and partial room
+overlap. Both CAT 13 fixtures traverse this stage with explicit bounded area
+inputs. Ground eligibility, foot-policy predicates and point/height samples
+remain caller-resolved; live scene integration is not inferred from fixtures.
+Native primary execution now handles cue operands and per-invocation mask reset,
+retaining cues across child returns and consumed alignment frames. Contact
+dispatch visits paired foot cues and cue 27 in native order, forwarding exact
+point/species/kind/flag arguments to a required synchronous sink. Installed
+CAT 15 emits contacts on frames 2815 and 2818; both CAT 13 fixtures also pass
+through the no-cue path. The DownloadArea/TransitionArea consumer now samples
+explicit surface grids and requests native sound IDs followed by the gated
+`Sprite_Foot` effect. The final contact flag suppresses sprites, not sound.
+Surface coordinates clamp only for lookup; sprite requests retain the original
+point. CAT 15 verifies two ordered sound/foot request pairs and two random draws.
+This is request verification, not live sound/world effects: sound resolution,
+sprite allocation/world insertion and unrestricted positional prediction
+remain unfinished. The common rectangle/hold-point setters now publish actual
+geometry, invalidate local or parent-sprite state, select scene/game bounds and
+apply ordered correction with native auxiliary-cache midpoint arithmetic.
+Parent dirty-region propagation requires an explicit synchronous sink.
+Both CAT 13 geometry fixtures publish after contacts, then rebuild completed
+queues with an unexecuted `alignScripts0` tail without dropping parent/block
+state. Channel-only setup/go now defers pending Fudger initialization until this
+post-publication stage: a cursor-preserving lexical scan counts remaining
+frames, samples random frames but skips random operands, and stops at alignment
+or action boundaries. Zero-frame scans leave targets pending; successful
+processing clears the per-invocation flag. Positional setup now reads key/X/Y
+and cancels an earlier same-invocation deferral. Bounded clone/predict/restore
+uses the shared primary-update orchestration, which both CAT 13 fixtures now
+also use. It restores actor fields and the current queue cursor without
+rewinding random draws, shared group/cache changes or parent invalidations.
+While a snapshot exists, prediction skips scene constraints/contacts but still publishes rectangles,
+then derives float32 motion from the predicted actual midpoint or ball point.
+Root- and child-started prediction now also execute loop/callback/chance/else blocks,
+pending alignment frames and nested setup/go. Nested initialization reuses one
+snapshot and may consume it before the outer prediction ends, so later scene
+effects can resume. Completion-rewritten words remain shared when the saved
+cursor is restored; invalid cursor/block restoration fails explicitly rather
+than reviving old words. Browser-specific depth and shared work budgets bound
+recursive prediction, with exact-threshold tests. Ordinary child actions can
+execute and return during prediction; restoration selects the snapshot's saved
+allocated queue slot, retaining its latest words even after child return/reuse
+within a single update. Only its cursor rewinds: parent cursors and saved return
+metadata stay shared. Restored parents may therefore resume beyond the original
+call, including at a completed parent's rebuilt queue. Incompatible restored
+block counters and progressed parent cursors still fail explicitly.
+The stored selector cursor rewinds with
+actor state, while external random draws remain consumed. Both CAT 13 callback
+branches have installed root- and child-owned prediction regressions, with
+snapshots at depths one and two. Nested requests can consume a root snapshot
+and later create a child-owned one. External snapshots remain unsupported.
+The shared full-update orchestrator now advances up to five explicit secondary
+slots after primary dispatch and before Fudgers/geometry, including when primary
+execution completes without yielding. Layered starts emit in the same update;
+restarts retain their rendered pair until the following update, and completion
+clears it. Starts/restarts share the latest actor selector. Both CAT 13 branches
+are tested alongside installed CAT 1316 frames in a harness-supplied combined
+schedule, not an invented installed behavior. Tracked-look refresh now runs
+between primary dispatch and secondary frames/Fudgers, using the current pose,
+actual actor rectangle, earlier alignment cache and authoritative controller
+limits/targets. Eyes-only refresh leaves head targets unchanged; absent targets
+skip geometry/context reads. Script look commands clear tracking before refresh.
+Prediction executes refresh and restores tracked references/targets/pose without
+rewinding raw draws. Both CAT 13 branches exercise this with explicit target and
+geometry snapshots, not autonomous world tracking. Swing and live target
+acquisition remain unfinished.
+Positional prediction now advances secondary slots and permits
+layered starts. Restoration rewinds actor slot metadata, rendered pairs and the
+selector, but retains shared words, cursors and pending-base-prefix progress,
+including through replacement, completion and nested snapshot recreation.
+Both CAT 13 child-owned prediction paths cross an installed CAT 1316 restart
+and resume at the progressed secondary cursor. Exact prediction-budget tests
+also cover secondary restarts. Channel-only alignment performs no speculative
+updates.
+A CAT 13 frame-window integration uses harness-supplied alignment and loop
+commands, not an invented installed action.
+The other deferred native hook initializes `throwMe0`,
+not a second alignment request, and is also still unsupported.
+All five installed `SPR/FOOT_*` resources now decode through a bounded `FootA`
+parser and `/api/foot-sprites/{code}`. Palette-explicit browser rasterization
+preserves transparent runs and opaque palette zero. All 22 frames have
+resource/pixel hash and raster regressions; CAT 15 preloads and rasterizes real
+`G1` pixels at its request boundary. CAT 15 also applies the shared setters to
+size and place the fixture foot sprites. Live palette initialization, world
+registration and timing are not inferred from these fixtures.
+Talking tokens, recall/store calls, native resource lifetime integration and
+remaining post-primary updates are unfinished, so this is not automatic idle
 support and the playroom loop remains unchanged.
 
 1. **Head/eye lifecycle:** rendering supports iris gaze modes, native iris

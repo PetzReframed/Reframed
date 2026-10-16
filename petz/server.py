@@ -195,6 +195,10 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     self.send_json(200, {"status": "ok", "mode": "native-browser-prototype"})
                 elif parsed.path == "/api/catalog":
                     self.send_json(200, store.catalog())
+                elif parsed.path.startswith("/api/foot-sprites/"):
+                    if parsed.query:
+                        raise RequestError("Foot sprite requests do not accept query parameters")
+                    self.send_json(200, store.foot_sprite(parsed.path.removeprefix("/api/foot-sprites/")))
                 elif parsed.path == "/api/pet-samples":
                     if parsed.query:
                         raise RequestError("Demo catalog does not accept query parameters")

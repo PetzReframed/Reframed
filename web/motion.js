@@ -45,6 +45,43 @@ export function setNativeFudgerTargets(channels, selector, target) {
   return { channels: next, selected };
 }
 
+export function setNativeFudgerAlignmentTargets(channels, selector, target) {
+  const selected = nativeFudgerChannels(selector);
+  signedInteger(target, "Fudger alignment target");
+  if (!Array.isArray(channels) || channels.length !== 59) {
+    throw new Error("Native Fudger alignment targets require an explicit 59-slot channel inventory.");
+  }
+  const next = [...channels];
+  for (const index of selected) {
+    const channel = channels[index];
+    if (!channel || typeof channel !== "object" || Array.isArray(channel) ||
+        (channel.alignment !== undefined && (!channel.alignment || typeof channel.alignment !== "object" || Array.isArray(channel.alignment)))) {
+      throw new Error(`Native Fudger channel ${index} requires an explicit state and valid alignment metadata.`);
+    }
+    next[index] = { ...channel, alignment: { ...channel.alignment, target, pending: true } };
+  }
+  return { channels: next, selected };
+}
+
+export function initializeNativeFudgerAlignment(channel, steps) {
+  if (typeof channel?.alignment?.pending !== "boolean") {
+    throw new Error("Native Fudger alignment initialization requires an explicit pending flag.");
+  }
+  if (!channel.alignment.pending) return channel;
+  signedInteger(steps, "Fudger alignment steps");
+  if (steps === 0) throw new Error("Native zero-step alignment produces a nonfinite increment and is unsupported.");
+  signedInteger(channel.fudgeMode, "Fudger mode");
+  let difference = 0;
+  if ([0, 1, 2].includes(channel.fudgeMode)) {
+    signedInteger(channel.value, "Fudger value");
+    signedInteger(channel.alignment.target, "Fudger alignment target");
+    difference = channel.fudgeMode === 1 ? minimumYawDifference(channel.value, channel.alignment.target) :
+      (channel.value - channel.alignment.target) | 0;
+  }
+  return { ...channel, mode: "align", alignment: { ...channel.alignment,
+    pending: false, steps, elapsed: 0, accumulated: 0, increment: difference / steps } };
+}
+
 function yawChannel(channel) {
   if (channel !== 0) throw new Error(`Unsupported Fudger channel ${channel}; only global yaw (0) is implemented`);
 }
@@ -54,8 +91,11 @@ function roundAwayFromZero(value) {
 }
 
 function minimumYawDifference(from, to) {
-  const difference = ((to - from) % 256 + 256) % 256;
-  return difference > 128 ? difference - 256 : difference;
+  // Native MinDiffAngle subtracts at most one turn after folding descending targets.
+  let value = to;
+  if (to < from) value = ((((from - to + 255) >>> 8) << 8) + to) | 0;
+  const difference = (value - from) | 0;
+  return difference > 128 ? (difference - 256) | 0 : difference;
 }
 
 export function advanceAim({ value, target, velocity, rate, acceleration, damping, braking },
@@ -93,6 +133,77 @@ export function advanceAim({ value, target, velocity, rate, acceleration, dampin
   const output = roundAwayFromZero(value + velocity);
   signedInteger(output, "Aim output");
   return { value: output, velocity: velocity * damping };
+}
+
+export function stepNativeFudger(channel, inputValue, work = () => {}) {
+  if (!channel || typeof channel.mode !== "string" || typeof channel.forceTarget !== "boolean" ||
+      typeof work !== "function") {
+    throw new Error("Native Fudger stepping requires explicit mode, forced-target flag and a synchronous work callback.");
+  }
+  for (const field of ["fudgeMode", "value", "previousValue", "min", "max"]) signedInteger(channel[field], `Fudger ${field}`);
+  signedInteger(inputValue, "Fudger input");
+  work();
+  const state = { ...channel, value: inputValue };
+  if (channel.mode === "idle" && !channel.forceTarget) return { state, value: inputValue, updated: false };
+  state.previousValue = inputValue;
+  const angular = channel.fudgeMode === 1 || channel.fudgeMode === 2;
+  const normalize = value => angular ? normalizePetzAngle(value) : value;
+  if (channel.forceTarget) {
+    signedInteger(channel.target, "Forced Fudger target");
+    state.forceTarget = false;
+    state.value = channel.target;
+  } else switch (channel.mode) {
+    case "suspended": break;
+    case "aim": {
+      if (typeof channel.aimEnabled !== "boolean") throw new Error("Native aim stepping requires an explicit aim-enabled flag.");
+      if (!channel.aimEnabled) break;
+      signedInteger(channel.target, "Fudger target");
+      const difference = channel.fudgeMode === 1 ? minimumYawDifference(inputValue, channel.target) :
+        channel.fudgeMode === 0 || channel.fudgeMode === 2 ? (channel.target - inputValue) | 0 : 0;
+      const next = advanceAim({ ...channel, value: inputValue }, difference, work);
+      state.value = normalize(next.value);
+      state.velocity = next.velocity;
+      if (state.value <= channel.min) { state.value = channel.min; state.velocity = 0; }
+      if (state.value >= channel.max) { state.value = channel.max; state.velocity = 0; }
+      break;
+    }
+    case "drift":
+      signedInteger(channel.drift, "Fudger drift");
+      state.value = normalize((inputValue + channel.drift) | 0);
+      break;
+    case "align": {
+      const alignment = channel.alignment;
+      if (!alignment || !Number.isFinite(alignment.accumulated) || !Number.isFinite(alignment.increment)) {
+        throw new Error("Native alignment stepping requires explicit finite accumulated motion and increment.");
+      }
+      signedInteger(alignment.steps, "Fudger alignment steps");
+      signedInteger(alignment.elapsed, "Fudger alignment elapsed");
+      const accumulated = alignment.accumulated + alignment.increment;
+      const previous = Math.trunc(alignment.accumulated), current = Math.trunc(accumulated);
+      signedInteger(previous, "Previous alignment truncation");
+      signedInteger(current, "Current alignment truncation");
+      const elapsed = (alignment.elapsed + 1) | 0;
+      state.alignment = { ...alignment, accumulated, elapsed };
+      state.value = normalize((inputValue + ((current - previous) | 0)) | 0);
+      if (elapsed >= alignment.steps) state.mode = "idle";
+      break;
+    }
+    case "coast": {
+      if (!Number.isFinite(channel.velocity)) throw new Error("Native coasting requires finite velocity.");
+      signedInteger(channel.coastDeceleration, "Fudger coast deceleration");
+      signedInteger(channel.drift, "Fudger drift");
+      const rounded = roundAwayFromZero(inputValue + channel.velocity);
+      signedInteger(rounded, "Fudger coast output");
+      state.value = (normalize(rounded) + channel.drift) | 0;
+      state.velocity = channel.velocity + (channel.velocity > 0 ? (-channel.coastDeceleration) | 0 : channel.coastDeceleration);
+      if (!Number.isFinite(state.velocity)) throw new Error("Native coasting velocity overflow is unsupported.");
+      if ((state.velocity > 0) !== (channel.velocity > 0)) state.mode = "idle";
+      break;
+    }
+    default: throw new Error(`Native Fudger mode ${channel.mode} is not reconstructed; no controller effect was skipped.`);
+  }
+  state.value = Math.min(channel.max, Math.max(channel.min, state.value)) | 0;
+  return { state, value: state.value, updated: true };
 }
 
 export class YawMotion {

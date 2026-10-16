@@ -10,8 +10,13 @@ import { NATIVE_GOAL_LABELS, NATIVE_DEFAULT_GOAL_CODES, NATIVE_DEFAULT_GOAL_LIBR
   NATIVE_BACK_YARD_GOAL } from "/native-goals.js";
 import { createTransitionModel } from "/transitions.js";
 import { normalizePetzAngle, YawMotion, headAimTrace } from "/motion.js";
+import { createNativeDepthOrderState } from "/renderer.js";
 import { startNativeLayeredAction, stepNativeSecondaryFrames, applyNativeFudgerTarget,
-  prepareNativePrimaryProgram, prepareNativeStoredAction, stepNativePrimaryCommands } from "/texture-body.js";
+  prepareNativePrimaryProgram, prepareNativeStoredAction, stepNativePrimaryCommands,
+  dispatchNativeSceneContacts,
+  consumeNativeDownloadAreaContact, rasterNativeFootSprite, setNativeActorDrawRect, setNativeActorHoldPoint,
+  stepNativePrimaryUpdate, stepNativePostPublicationTail,
+  NativeFrameBoundsCache } from "/texture-body.js";
 
 const results = [];
 const op = (command, ...args) => ({ command, arguments: args });
@@ -2027,11 +2032,13 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
           return [instruction.opcode,...instruction.arguments];
         }))};
     });
-    for(const shellField30 of [0,1]) {
+    for(const dispatch of [false,true]) for(const shellField30 of [0,1]) {
       const prepared=prepareNativeStoredAction(13,{summary,actions,plannedState:116,transitionSuppressed:false,
         selector:{cursor:0,values:Array(150).fill(0)}});
-      const channels=Array(59).fill(null);
-      channels[0]={aimEnabled:true,value:9,velocity:2,target:42};
+      const channels=dispatch?Array.from({length:59},()=>({fudgeMode:0,mode:"idle",forceTarget:false,
+        value:0,previousValue:-77,target:0,min:-0x80000000,max:0x7fffffff,velocity:0,
+        rate:20,acceleration:10,damping:.9,braking:0,aimEnabled:true})):Array(59).fill(null);
+      channels[0]={...channels[0],aimEnabled:true,value:9,velocity:2,target:42};
       let state={words:prepared.words,cursor:0,selector:prepared.selector,ballState:new Uint8Array(0x134),
         channels,slots:[],look:null,scriptFrameCount:777,callStack:[],
         blockState:{stack:[],previousResults:Array(10).fill(0)},
@@ -2043,15 +2050,56 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
         callbacks.push([type,parameter]);
         return evaluatePetScriptCallback(type,parameter,{shellField30},unexpectedSample);
       }};
+      if(dispatch) {
+        const view=new DataView(state.ballState.buffer);
+        view.setInt32(0xa0,-1,true);view.setInt32(0x3c,130,true);view.setInt32(0x14,100,true);
+        state.actionState.field304c=-1;
+        state.positionalAlignment={active:false};
+        state.groups={state:createNativeDepthOrderState(1,1),geometry:{offsets:[],diameters:[],addedActivity:[]}};
+        state.geometry={drawRect:{left:100,top:100,right:120,bottom:120},references:{records:[],resource:0},
+          reference:{ballState:new Uint8Array(state.ballState),references:{records:[],resource:0}},
+          referenceSaved:false,referenceChanged:false};
+        state.actorGeometry={drawRect:{...state.geometry.drawRect},
+          auxiliaryRect:{left:0,top:0,right:0,bottom:0},
+          field137:false,field13c:false,field3665:true,field3bcc:false};
+        input.geometry={cache:new NativeFrameBoundsCache(),baseBallCount:1,defaultGlueBall:0,frameHeading:()=>0,
+          computeGeometry:()=>({bounds:{left:0,top:0,right:20,bottom:20},points:[[0,0,0]]})};
+        input.fudgers={field2d5c:0,scales:{balls:130,points:100},groupDefinitions:[],headBalls:[]};
+        input.glueBall=-1;
+        input.sceneConstraints={scene:{bounds:{left:0,top:0,right:1000,bottom:1000},groundEligible:false}};
+        input.contacts={contactPredicate64:true};
+        input.publication={owner:{kind:"area"},
+          scene:{matchesActor:false,bounds:{left:0,top:0,right:1000,bottom:1000}}};
+      }
+      const advance=dispatch?stepNativePrimaryUpdate:stepNativePrimaryCommands;
+      const checkFrame=result=>{
+        equal(result.events.filter(event=>event.kind==="fudger").map(event=>event.channel),
+          [0,1,2,17,18,14,15,16,3,4,5,9,8,7,6,10,11,31,58,19,20]);
+        equal(result.state.channels[0].value,0);
+        equal(result.events.filter(event=>event.kind==="translation-fudger").map(event=>[event.kind,event.channel,event.value]),
+          [["translation-fudger",13,0],["translation-fudger",12,0]]);
+        equal(result.state.previousHoldPoint,{x:110,y:110});
+        equal(result.events.filter(event=>event.kind==="scene-contact"),[]);
+        const publication=result.events.findIndex(event=>event.kind==="actor-rectangle");
+        equal(result.events.slice(publication).map(event=>event.kind),
+          ["actor-rectangle","actor-invalidation","actor-bounds",...(result.complete?["completion-tail"]:[])]);
+        equal(result.state.actorGeometry.drawRect,result.state.geometry.drawRect);
+        equal([result.state.actorGeometry.field137,result.state.actorGeometry.field13c,
+          result.state.actorGeometry.field3bcc],[true,true,true]);
+        if(result.complete) equal([result.state.words,result.state.cursor],[[0x40000003],0]);
+      };
       let maxDepth=0;
       for(let index=0;index<29;index++) {
-        const step=stepNativePrimaryCommands(state,input,unexpectedSample);
+        const step=advance(state,input,unexpectedSample);
         frames.push(step.frameId);events.push(...step.events);
         equal([step.frameId,step.complete,step.state.scriptFrameCount],[8810+index,false,index+1]);
         maxDepth=Math.max(maxDepth,step.state.callStack.length);
+        if(dispatch) checkFrame(step);
         state=step.state;
+        if(dispatch) equal([state.geometry.bodyAlignment,state.geometry.drawRect.left,state.geometry.drawRect.top],[64,100,100]);
       }
-      const done=stepNativePrimaryCommands(state,input,unexpectedSample);
+      const done=advance(state,input,unexpectedSample);
+      if(dispatch) checkFrame(done);
       events.push(...done.events);
       equal(frames,Array.from({length:29},(_,index)=>8810+index));
       equal(callbacks,[[2,1]]);
@@ -2063,8 +2111,186 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
         shellField30===0?[13]:[13,1348]);
       equal(events.filter(event=>event.kind==="call-return").length,shellField30===0?0:1);
       equal(done.state.blockState.stack,[]);
+      if(dispatch) {
+        const repeated=prepareNativeStoredAction(13,{summary,actions,plannedState:done.state.actionState.plannedState,
+          transitionSuppressed:done.state.actionState.transitionSuppressed,selector:done.state.selector});
+        const next=advance({...done.state,words:repeated.words,cursor:0,selector:repeated.selector},input,unexpectedSample);
+        equal([next.frameId,next.state.scriptFrameCount,next.state.actionState.alignmentPending],[8811,1,false]);
+        equal(next.events.filter(event=>event.kind==="alignment-frame").map(event=>event.frameId),[8810]);
+        equal(new DataView(next.state.geometry.reference.ballState.buffer).getInt32(0,true),8810);
+        checkFrame(next);
+        equal(next.state.geometry.bodyAlignment,64);
+        // Alignment and looping are harness-supplied; CAT 13 supplies the verified frame window.
+        let aligned={...done.state,words:[0x40000004,-11,120,120,0x40000005,frames[0],
+          0x40000055,2,...frames.slice(1,3),0x40000011,0x40000006],
+          cursor:0,actionState:{...done.state.actionState,alignmentPending:false},
+          channels:done.state.channels.map(channel=>({...channel,alignment:{pending:false}}))};
+        const predicted=advance(aligned,input,unexpectedSample);
+        equal(predicted.events.filter(event=>event.kind==="prediction-frame").map(event=>event.frameId),frames.slice(1,3));
+        equal(predicted.state.positionalAlignment.increment,[5,5]);
+        equal(predicted.state.blockState.stack,[]);
+        aligned=advance(predicted.state,input,unexpectedSample).state;
+        aligned=advance(aligned,input,unexpectedSample).state;
+        equal(aligned.actorGeometry.drawRect,{left:110,top:110,right:130,bottom:130});
+        equal(aligned.positionalAlignment.active,false);
+        equal(aligned.blockState.stack[0].remaining,2);
+        const root={...done.state,words:[0x40000027,13,1,frames[0],frames[1],0x40000006],cursor:0,
+          actionState:{...done.state.actionState,alignmentPending:false},deferredAlignment:true,
+          positionalAlignment:{active:false,setupPending:false,key:-11,target:{x:120,y:120}},
+          channels:done.state.channels.map(channel=>({...channel,alignment:{pending:false}}))};
+        const called=stepNativePostPublicationTail(root,unexpectedSample,input);
+        equal(called.events.filter(event=>event.kind==="prediction-frame").map(event=>event.frameId),frames.slice(0,2));
+        equal([called.state.words,called.state.cursor,called.state.callStack],[root.words,0,[]]);
+        equal(called.state.selector.cursor,root.selector.cursor);
+        equal(called.state.positionalAlignment.increment,[5,5]);
+        const entered=advance({...root,deferredAlignment:false},input,unexpectedSample);
+        const childPrediction=stepNativePostPublicationTail({...entered.state,deferredAlignment:true},unexpectedSample,input);
+        equal(childPrediction.events.filter(event=>event.kind==="prediction-frame").map(event=>event.frameId),frames.slice(1));
+        equal(childPrediction.events.find(event=>event.kind==="prediction-snapshot").depth,shellField30===0?1:2);
+        equal([childPrediction.state.words,childPrediction.state.cursor,childPrediction.state.callStack],
+          [entered.state.words,entered.state.cursor,entered.state.callStack]);
+        equal(childPrediction.state.blockState,entered.state.blockState);
+        equal([childPrediction.state.selector.cursor,childPrediction.state.scriptFrameCount,
+          childPrediction.state.actionState.callDepth,childPrediction.state.actionState.field32ec],
+          [entered.state.selector.cursor,entered.state.scriptFrameCount,entered.state.actionState.callDepth,0]);
+        // This combined schedule is harness-supplied; both actions retain their installed scripts.
+        const overlay=await read(`/api/secondary-sequence-action/${breed.id}?source=species:CAT&action=1316`);
+        const layeredInput={...input,secondary:{actions:[overlay]}},layerEvents=[],primaryFrames=[];
+        let layered={...root,words:[0x4000002a,1316,2,0,0x40000027,13,1,...frames.slice(0,4),0x40000006],
+          deferredAlignment:false,selector:{cursor:0,values:Array(150).fill(0)},
+          slots:[{referenceId:-1,actionId:-1,repeats:0,cursor:0,words:[],flag:0}]};
+        for(let tick=0;tick<32;tick++) {
+          const updated=advance(layered,layeredInput,unexpectedSample);
+          layered=updated.state;
+          primaryFrames.push(updated.frameId);
+          const phase=updated.events.filter(event=>event.kind.startsWith("secondary-"));
+          equal(phase.length,1);
+          assert(updated.events.indexOf(phase[0])<updated.events.findIndex(event=>event.kind==="fudger"),
+            "Installed overlay advanced after controller work");
+          layerEvents.push(...phase);
+          if(tick===0) {
+            const snapshot={...layered,deferredAlignment:true};
+            const predictedLayer=stepNativePostPublicationTail(snapshot,unexpectedSample,layeredInput);
+            const predictedFrames=predictedLayer.events.filter(event=>event.kind==="prediction-frame");
+            equal(predictedFrames.map(event=>event.frameId),frames.slice(1));
+            equal(predictedLayer.events.find(event=>event.kind==="prediction-snapshot").depth,shellField30===0?1:2);
+            const secondaryEvents=predictedFrames.flatMap(event=>event.events.filter(item=>item.kind.startsWith("secondary-")));
+            equal(secondaryEvents.filter(event=>event.kind==="secondary-frame").map(event=>event.targetId),
+              [...Array.from({length:14},(_,index)=>13311+index),...Array.from({length:13},(_,index)=>13310+index)]);
+            equal(secondaryEvents.filter(event=>event.kind!=="secondary-frame").map(event=>event.kind),
+              ["secondary-restarted"]);
+            equal([predictedLayer.state.cursor,predictedLayer.state.callStack,predictedLayer.state.blockState,
+              predictedLayer.state.selector.cursor,predictedLayer.state.scriptFrameCount],
+              [snapshot.cursor,snapshot.callStack,snapshot.blockState,snapshot.selector.cursor,snapshot.scriptFrameCount]);
+            equal(predictedLayer.state.slots[0],{...snapshot.slots[0],cursor:13,pendingBaseFrame:false});
+            assert(predictedLayer.state.ballState===snapshot.ballState,"Installed prediction retained speculative overlay pairs");
+            const resumed=advance(predictedLayer.state,layeredInput,unexpectedSample);
+            equal([resumed.frameId,resumed.events.find(event=>event.kind==="secondary-frame").targetId,
+              resumed.state.slots[0].cursor,resumed.state.slots[0].repeats,resumed.state.selector.cursor],
+              [8811,13323,14,2,snapshot.selector.cursor]);
+          }
+        }
+        equal(primaryFrames.slice(0,29),frames);
+        equal(layerEvents.filter(event=>event.kind==="secondary-frame").map(event=>event.targetId),
+          [...Array.from({length:15},(_,index)=>13310+index),...Array.from({length:15},(_,index)=>13310+index)]);
+        equal(layerEvents.filter(event=>event.kind!=="secondary-frame").map(event=>event.kind),
+          ["secondary-restarted","secondary-completed"]);
+        equal([layered.selector.cursor,layered.slots[0].referenceId,layered.slots[0].actionId],
+          [shellField30===0?3:4,-1,-1]);
+        const layeredView=new DataView(layered.ballState.buffer);
+        equal([layeredView.getInt32(0xb4,true),layeredView.getInt32(0xc8,true)],[-1,-1]);
+        const trackedInput={...input,geometry:{...input.geometry,neckBall:0},
+          look:{context:{reverse:false,trackingMode:1}}};
+        const tracked=advance({...root,deferredAlignment:false,
+          look:{defaultDistanceDivisor:24,distanceDivisor:24,headMode:0,eyesOnly:false,
+            tracked:{holdPoint:{x:76,y:100},drawBottom:300},lookAtUserPending:false}},trackedInput,unexpectedSample);
+        const refresh=tracked.events.find(event=>event.kind==="tracked-look");
+        equal([tracked.frameId,refresh.refreshed,refresh.neck,refresh.facing,refresh.targets.head.yaw],
+          [8810,"head",{x:100,y:100},1,-58]);
+        assert(tracked.events.indexOf(refresh)<tracked.events.findIndex(event=>event.kind==="fudger"),
+          "Installed tracked refresh ran after easing");
+        const trackedPrediction=stepNativePostPublicationTail({...tracked.state,deferredAlignment:true},
+          unexpectedSample,trackedInput);
+        const trackedFrames=trackedPrediction.events.filter(event=>event.kind==="prediction-frame");
+        equal(trackedFrames.map(event=>event.frameId),frames.slice(1));
+        assert(trackedFrames.every(frame=>frame.events.some(event=>event.kind==="tracked-look"&&event.refreshed==="head")),
+          "Installed prediction skipped tracked refresh");
+        equal([trackedPrediction.state.look,trackedPrediction.state.channels[3],trackedPrediction.state.geometry.bodyAlignment],
+          [tracked.state.look,tracked.state.channels[3],tracked.state.geometry.bodyAlignment]);
+      }
       equal(done.state.blockState.previousResults[0],Number(shellField30!==0));
-      equal(done.state.channels[0],{aimEnabled:false,value:9,velocity:2,target:42});
+      equal(done.state.channels[0],{...channels[0],aimEnabled:false,value:dispatch?0:9});
+    }
+  });
+  await test("installed CAT 15 dispatches native foot contacts on frames 2815 and 2818 without replaying cues", async () => {
+    const catalog=await read("/api/catalog"),breed=catalog.breeds.find(item=>item.species==="cat");
+    const detail=await read(`/api/scripts/${breed.id}?source=species:CAT&action=15&script=0`);
+    equal(detail.script.instructions.at(-1).command,"endPos");
+    const words=detail.script.instructions.slice(0,-1).flatMap(instruction=>
+      instruction.command==="frame"?instruction.arguments:[instruction.opcode,...instruction.arguments]);
+    const prepared=prepareNativePrimaryProgram(words);
+    let state={words:prepared.words,cursor:0,ballState:new Uint8Array(0x134),channels:Array(59).fill(null),
+      slots:[],selector:null,look:null,scriptFrameCount:0,
+      actionState:{currentAction:-1,liveState:0,plannedState:0,callDepth:0,field1d8:0,flag3014:false,
+        field304c:-1,flag3388:false,flag3389:false,field32ec:0,alignmentPending:false}};
+    const sprite=await read("/api/foot-sprites/G1"),palette=Array(256).fill("#123456"),rasters=[],placements=[];
+    const frames=[],masks=[],contacts=[],effects=[];
+    let draws=0;
+    const area={surface:{bounds:{left:0,top:0,right:640,bottom:480},width:1,cellSize:640,
+      values:new Uint8Array([2])},soundBases:[100,101,102],
+      emitSound:event=>{effects.push(event);},emitFootSprite:event=>{
+        effects.push(event);equal(event.code,sprite.code);
+        const image=rasterNativeFootSprite(sprite.frames[0],palette);
+        rasters.push([image.width,image.height,image.data.filter((value,index)=>index%4===3&&value===255).length]);
+        const frame=sprite.frames[0],blank={left:0,top:0,right:0,bottom:0};
+        const initial={actorGeometry:{drawRect:{...blank},auxiliaryRect:{...blank},
+          field137:false,field13c:false,field3665:false,field3bcc:false}};
+        const sized=setNativeActorDrawRect(initial,{left:frame.left,top:frame.top,
+          right:frame.left+frame.width,bottom:frame.top+frame.height},{owner:null});
+        const placed=setNativeActorHoldPoint(sized.state,event.point,{owner:null});
+        equal(placed.point,event.point);
+        placements.push(placed.state.actorGeometry.drawRect);
+      }};
+    for(let index=0;index<12;index++) {
+      const step=stepNativePrimaryCommands(state,null,unexpectedSample);
+      frames.push(step.frameId);masks.push(step.state.cueMask);
+      const dispatched=dispatchNativeSceneContacts(step.state,{contactPredicate64:true,species:"cat",
+        actorDrawRect:{left:100,top:200,right:140,bottom:240},
+        ballPoint:(key,rect)=>({x:rect.left+key,y:rect.top+key}),
+        emitContact:event=>{
+          contacts.push({frameId:step.frameId,...event});
+          consumeNativeDownloadAreaContact(event,area,()=>{draws++;return 4;});
+        }});
+      state=dispatched.state;
+    }
+    equal(frames,Array.from({length:12},(_,index)=>2807+index));
+    equal(masks,Array.from({length:12},(_,index)=>index===8?1<<19:index===11?1<<20:0));
+    equal(contacts,[{frameId:2815,kind:"scene-contact",key:6,point:{x:106,y:206},species:0,contactKind:0,flag:false},
+      {frameId:2818,kind:"scene-contact",key:7,point:{x:107,y:207},species:0,contactKind:0,flag:false}]);
+    equal(draws,2);
+    equal(rasters,[[21,11,106],[21,11,106]]);
+    equal(placements,[{left:96,top:201,right:117,bottom:212},{left:97,top:202,right:118,bottom:213}]);
+    equal(effects,[
+      {kind:"scene-sound",surface:2,id:1021,parameters:[0,100,0,0]},
+      {kind:"scene-foot-sprite",surface:2,code:"G1",point:{x:106,y:206},idStart:4000,insertionIndex:-1},
+      {kind:"scene-sound",surface:2,id:1021,parameters:[0,100,0,0]},
+      {kind:"scene-foot-sprite",surface:2,code:"G1",point:{x:107,y:207},idStart:4000,insertionIndex:-1},
+    ]);
+    const exhausted=stepNativePrimaryCommands(state,null,unexpectedSample);
+    equal([exhausted.frameId,exhausted.complete,exhausted.state.cueMask],[null,true,0]);
+    equal(dispatchNativeSceneContacts(exhausted.state,{contactPredicate64:true}).events,[]);
+  });
+  await test("all installed FootA resources rasterize their exact opaque pixel counts", async () => {
+    const palette=Array.from({length:256},(_,index)=>`#${index.toString(16).padStart(2,"0").repeat(3)}`);
+    for(const [code,counts] of Object.entries({C1:[29,20,10,6],D1:[139,121,86,49],
+      G1:[106,95,69,49,97],S1:[94,81,58,16],W1:[338,547,550,411,312]})) {
+      const sprite=await read(`/api/foot-sprites/${code}`);
+      equal([sprite.sequence,sprite.flags,sprite.frames.length],["FootA",8,counts.length]);
+      for(let index=0;index<sprite.frames.length;index++) {
+        const image=rasterNativeFootSprite(sprite.frames[index],palette);
+        equal(image.data.filter((value,offset)=>offset%4===3&&value===255).length,counts[index]);
+        equal(image.data.length,image.width*image.height*4);
+      }
     }
   });
   await test("installed CAT idle variant ends by aiming both eyelid closures without changing slants or current outputs", async () => {

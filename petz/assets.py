@@ -241,6 +241,55 @@ def bitmap(data: bytes) -> bytes:
     return struct.pack("<2sIHHI", b"BM", len(data) + 14, 0, 0, pixel_offset) + data
 
 
+def decode_foot_sprite(data: bytes) -> dict:
+    if unpack(data, "<II", 0) != (1, 0) or data[8:15] != b"\x05FootA\0":
+        raise AssetError("Foot sprite requires one FootA sequence at offset zero")
+    flags, count = unpack(data, "<II", 15)
+    if flags != 8 or not 1 <= count <= 256:
+        raise AssetError("Unsupported foot sprite flags or frame count")
+    payload = 23 + count * 24 + 4
+    size = unpack(data, "<I", payload - 4)[0]
+    if payload + size != len(data):
+        raise AssetError("Foot sprite payload size does not match its resource")
+    frames, next_offset, total_pixels = [], 0, 0
+    for index in range(count):
+        left, top, extra_x, extra_y, height, width, offset, raw_offset, encoding = unpack(
+            data, "<hhhhHHIII", 23 + index * 24)
+        pixels = width * height
+        if (extra_x != 0 or extra_y != 0 or encoding != 1 or pixels == 0
+                or total_pixels + pixels > 1048576):
+            raise AssetError("Unsupported foot sprite frame metadata or pixel limit")
+        if offset != next_offset or raw_offset != total_pixels:
+            raise AssetError("Foot sprite frame offsets are not contiguous")
+        start = payload + offset
+        length = unpack(data, "<I", start)[0]
+        end = start + length
+        if length < 4 or end > len(data):
+            raise AssetError("Invalid foot sprite run-stream length")
+        indices: list[int | None] = [None] * pixels
+        cursor, written = start + 4, 0
+        while cursor < end:
+            command = data[cursor]
+            cursor += 1
+            run = (command & 0x7f) or 128
+            if written + run > pixels or written % width + run > width:
+                raise AssetError("Foot sprite run exceeds its row or frame")
+            if not command & 0x80:
+                if cursor + run > end:
+                    raise AssetError("Truncated foot sprite literal run")
+                indices[written:written + run] = data[cursor:cursor + run]
+                cursor += run
+            written += run
+        if written != pixels:
+            raise AssetError("Foot sprite run stream does not fill its frame")
+        frames.append({"left": left, "top": top, "width": width, "height": height, "indices": indices})
+        next_offset += length
+        total_pixels += pixels
+    if next_offset != size:
+        raise AssetError("Foot sprite payload contains unclaimed bytes")
+    return {"sequence": "FootA", "flags": flags, "frames": frames}
+
+
 def palette(data: bytes) -> list[str]:
     image = bitmap(data)
     if unpack(image, "<H", 28)[0] != 8 or unpack(image, "<I", 14)[0] != 40:
@@ -881,6 +930,13 @@ class AssetStore:
     @lru_cache(maxsize=6)
     def pe(path: Path) -> PeFile:
         return PeFile(path)
+
+    def foot_sprite(self, code: str) -> dict:
+        if code not in ("C1", "D1", "G1", "S1", "W1"):
+            raise AssetError("Unsupported native foot sprite code")
+        resource = f"FOOT_{code}"
+        data = self.pe(self.resource_root / "Petz 5 Rez.dll").get("SPR", resource)
+        return {"code": code, "resource": resource, **decode_foot_sprite(data)}
 
     def catalog(self) -> dict:
         return {

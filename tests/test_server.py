@@ -31,6 +31,11 @@ class TestStore:
     def scene(self, scene_id):
         return b"BM-test"
 
+    def foot_sprite(self, code):
+        if code not in ("C1", "D1", "G1", "S1", "W1"):
+            raise AssetError("Unsupported native foot sprite code")
+        return {"code": code, "sequence": "FootA", "frames": []}
+
     def orientation(self, breed_id, animation, ball):
         if animation > 10 or ball >= 67:
             raise AssetError("Raw orientation out of range")
@@ -327,6 +332,17 @@ class ServerTests(unittest.TestCase):
         with self.fetch("/api/scenes/scene-test") as response:
             self.assertEqual(response.headers["Content-Type"], "image/bmp")
             self.assertEqual(response.read(), b"BM-test")
+
+    def test_foot_sprite_route_and_invalid_requests(self):
+        for code in ("C1", "D1", "G1", "S1", "W1"):
+            with self.subTest(code=code), self.fetch(f"/api/foot-sprites/{code}") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), {"code": code, "sequence": "FootA", "frames": []})
+        for suffix, status in (("d1", 422), ("unknown", 422), ("", 422), ("D1?frame=0", 400),
+                               ("..%2FD1", 422)):
+            with self.subTest(suffix=suffix), self.fetch("/api/foot-sprites/" + suffix) as response:
+                self.assertEqual(response.status, status)
+                self.assertIn("error", json.load(response))
 
     def test_script_summary(self):
         with self.fetch("/api/scripts/cat-test?source=species:CAT") as response:

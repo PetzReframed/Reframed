@@ -1,6 +1,7 @@
 import { drawModel, lineVertices, prepareTraceModel, projectModel, createNativeDepthOrder, stepNativeDepthOrder,
   createNativeDepthOrderState, updateNativeDepthOrderGroups, stepNativeDepthOrderState, setNativeDepthOrderGroup } from "/renderer.js";
-import { YawMotion, advanceAim, nativeFudgerChannels, setNativeFudgerTargets } from "/motion.js";
+import { YawMotion, advanceAim, nativeFudgerChannels, setNativeFudgerTargets, stepNativeFudger,
+  setNativeFudgerAlignmentTargets, initializeNativeFudgerAlignment } from "/motion.js";
 import { sampleTexture, texturePlacement } from "/texture-placement.js";
 import { NativeFuzzLookup, NATIVE_FUZZ_SAMPLE_COUNT, nativeBallSize, rasterNativeBall } from "/ball-surface.js";
 import { NativeLineFuzzLookup, nativeLineGeometry, rasterNativeLine } from "/line-surface.js";
@@ -17,7 +18,11 @@ import { BaseTexturePreview, bodyTextureRequests, rawAttachmentModel, prepareBod
   initializeNativeScriptSelector, resetNativeScriptSelectorCursor, readNativeScriptOperand,
   prepareNativeFrameSequence, prepareNativeFrameProgram, readNativeStackOperand,
   applyNativeFudgerTarget, NATIVE_PRIMARY_LIMITS, prepareNativePrimaryProgram, prepareNativeStoredAction,
-  stepNativePrimaryCommands } from "/texture-body.js";
+  stepNativePrimaryCommands, stepNativePrimaryDispatch, stepNativeFudgers, stepNativePostFudgerGeometry,
+  stepNativePostGeometryMotion, stepNativeSceneConstraints, dispatchNativeSceneContacts,
+  sampleNativeAreaSurface, consumeNativeDownloadAreaContact, rasterNativeFootSprite,
+  setNativeActorDrawRect, setNativeActorHoldPoint, stepNativePostPublicationTail, stepNativePrimaryUpdate,
+  copyNativeBallStateSnapshot } from "/texture-body.js";
 import { eyelidExpressionTargets, eyelidPose, nativeCircleRows, eyelidRows, eyelidExtentRows, irisPosition, rasterEye, rasterNativeEye,
   stepBlink, blinkTrace, eyelidAimTrace, petEyelidUpdateTrace, irisGazeOffset, irisAimTrace,
   nativeBallScreenPoint, irisTargetFromScreen, headTargetFromScreen, refreshTrackedLookTargets,
@@ -1098,6 +1103,180 @@ function nativeFudgerFixture() {
     value: 17, target: -12, velocity: 3, rate: 20, acceleration: 10,
     damping: .9, braking: 0, aimEnabled: false, resetTarget: 8 }));
 }
+function steppingFudger(patch = {}) {
+  return { fudgeMode: 0, mode: "idle", forceTarget: false, value: 999, previousValue: -77,
+    target: 100, min: -0x80000000, max: 0x7fffffff, velocity: 0, rate: 20,
+    acceleration: 10, damping: .9, braking: 0, aimEnabled: true, drift: 0, ...patch };
+}
+test("native pending alignment targets preserve modes and raw targets without angular normalization", () => {
+  const channels = Array.from({ length: 59 }, () => steppingFudger({ fudgeMode: 1, mode: "coast",
+    alignment: { pending: false, target: 7, accumulated: 9 } }));
+  const before = JSON.stringify(channels), result = setNativeFudgerAlignmentTargets(channels, 59, 600);
+  assert(result.selected.join() === "6,7" && result.channels[6].alignment.target === 600 &&
+    result.channels[7].alignment.pending && result.channels[6].alignment.accumulated === 9 &&
+    result.channels[6].mode === "coast" && result.channels[5] === channels[5] &&
+    JSON.stringify(channels) === before, "Alignment setup normalized the target, switched mode or mutated channels");
+});
+test("native alignment initialization preserves angular versus reversed linear differences", () => {
+  for (const [fudgeMode, value, target, difference] of [[0, 30, 10, 20], [2, 30, 10, 20],
+    [1, 0, 600, 344], [1, 120, -120, 16], [0, -0x80000000, 1, 0x7fffffff], [7, 30, 10, 0]]) {
+    const channel = steppingFudger({ fudgeMode, value, forceTarget: true, velocity: 7,
+      alignment: { pending: true, target, accumulated: 999, elapsed: 8, steps: 9, increment: -5 } });
+    const before = JSON.stringify(channel), result = initializeNativeFudgerAlignment(channel, 4);
+    assert(result.mode === "align" && !result.alignment.pending && result.alignment.target === target &&
+      result.alignment.steps === 4 && result.alignment.elapsed === 0 && result.alignment.accumulated === 0 &&
+      result.alignment.increment === difference / 4 && result.forceTarget && result.velocity === 7 &&
+      result.value === value && JSON.stringify(channel) === before, "Alignment initialization changed native arithmetic or unrelated state");
+  }
+});
+test("native alignment initialization ignores inactive requests but rejects active zero-step division", () => {
+  const inactive = { alignment: { pending: false } };
+  assert(initializeNativeFudgerAlignment(inactive, 0) === inactive &&
+    initializeNativeFudgerAlignment(inactive) === inactive, "Inactive alignment required unused channel fields or steps");
+  const channel = steppingFudger({ value: 30, alignment: { pending: true, target: 10 } });
+  assert(initializeNativeFudgerAlignment(channel, -2).alignment.increment === -10, "Signed step count was clamped");
+  for (const [candidate, steps] of [[channel, 0], [channel, 1.5], [{}, 3],
+    [{ ...channel, alignment: { pending: true, target: .5 } }, 3]]) {
+    let error;
+    try { initializeNativeFudgerAlignment(candidate, steps); } catch (caught) { error = caught; }
+    assert(error instanceof Error, "Invalid alignment initialization silently succeeded");
+  }
+});
+test("idle Fudgers seed authoritative input without history refresh or clamps", () => {
+  const channel = steppingFudger({ min: -10, max: 10, velocity: 7 }), before = JSON.stringify(channel);
+  const result = stepNativeFudger(channel, 300);
+  assert(result.value === 300 && result.state.value === 300 && result.state.previousValue === -77 &&
+    result.state.velocity === 7 && !result.updated && JSON.stringify(channel) === before, "Idle caller gate differs");
+});
+test("suspended Fudgers refresh history and clamp without normalizing or clearing velocity", () => {
+  const result = stepNativeFudger(steppingFudger({ mode: "suspended", fudgeMode: 1, max: 280, velocity: 7 }), 300);
+  assert(result.value === 280 && result.state.previousValue === 300 && result.state.velocity === 7 &&
+    result.state.mode === "suspended" && result.updated, "Suspended mode used the idle fast path");
+});
+test("forced targets bypass mode and aim gates but retain velocity and outer clamps", () => {
+  for (const mode of ["idle", "aim", "unreconstructed-spring"]) {
+    const result = stepNativeFudger(steppingFudger({ mode, fudgeMode: 1, forceTarget: true,
+      aimEnabled: false, target: 300, max: 290, velocity: 7 }), -20);
+    assert(result.value === 290 && result.state.previousValue === -20 && !result.state.forceTarget &&
+      result.state.velocity === 7 && result.state.mode === mode, "Forced target was normalized or changed controller mode");
+  }
+});
+test("disabled aim retains raw input and velocity but still applies outer clamps", () => {
+  const result = stepNativeFudger(steppingFudger({ mode: "aim", fudgeMode: 2, aimEnabled: false,
+    max: 270, velocity: 8 }), 300);
+  assert(result.value === 270 && result.state.velocity === 8 && result.state.previousValue === 300,
+    "Aim bypass normalized or applied inclusive aim limits");
+});
+test("native circular and linear-angle aiming diverge across the wrap boundary", () => {
+  for (const [fudgeMode, expected] of [[0, -110], [1, 126], [2, -110], [3, -130]]) {
+    const result = stepNativeFudger(steppingFudger({ mode: "aim", fudgeMode, target: 120 }), -120);
+    assert(result.value === expected, "Native aim difference mode differs");
+  }
+});
+test("native minimum-angle differences retain positive half-turn ties and single subtraction", () => {
+  for (const [value, target, expected] of [[0, 128, 10], [128, 0, -118], [0, 650, 10], [-200, -100, 66]]) {
+    const result = stepNativeFudger(steppingFudger({ mode: "aim", fudgeMode: 1, target }), value);
+    assert(result.value === expected, "Native MinDiffAngle was replaced with a generic modulo");
+  }
+});
+test("linear aim differences wrap signed32 before selecting acceleration", () => {
+  const result = stepNativeFudger(steppingFudger({ mode: "aim", target: 0x7fffffff,
+    rate: 1, acceleration: 1 }), -1);
+  assert(result.value === -2 && result.state.velocity === -.9, "Signed target subtraction did not wrap");
+});
+test("inclusive aim limits clear velocity even when the output exactly equals a bound", () => {
+  for (const sign of [-1, 1]) {
+    const result = stepNativeFudger(steppingFudger({ mode: "aim", target: sign * 100, min: -10, max: 10 }), 0);
+    assert(result.value === sign * 10 && result.state.velocity === 0, "Exact aim limit retained velocity");
+  }
+  const inverted = stepNativeFudger(steppingFudger({ mode: "aim", min: 20, max: -20 }), 0);
+  assert(inverted.value === -20 && inverted.state.velocity === 0, "Inverted native bounds were reordered");
+});
+test("outer limits are sequential and never clear drifting velocity", () => {
+  const result = stepNativeFudger(steppingFudger({ mode: "drift", drift: 10, min: 20, max: -20, velocity: 7 }), 0);
+  assert(result.value === -20 && result.state.velocity === 7, "Outer clamp order or velocity changed");
+});
+test("drift wraps signed addition and normalizes only angular FudgeModes", () => {
+  for (const [fudgeMode, expected] of [[0, 140], [1, -116], [2, -116], [3, 140]]) {
+    const result = stepNativeFudger(steppingFudger({ mode: "drift", fudgeMode, drift: 20 }), 120);
+    assert(result.value === expected && result.state.mode === "drift", "Drift normalization differs");
+  }
+  assert(stepNativeFudger(steppingFudger({ mode: "drift", drift: 1 }), 0x7fffffff).value === -0x80000000,
+    "Linear drift did not wrap signed32");
+});
+test("alignment uses differences of truncated totals and preserves fractional state immutably", () => {
+  const original = steppingFudger({ mode: "align", velocity: 7,
+    alignment: { steps: 4, elapsed: 0, accumulated: 0, increment: -.75, pending: false } });
+  const before = JSON.stringify(original), values = [];
+  let channel = original, value = 10;
+  for (let i = 0; i < 4; i++) {
+    const result = stepNativeFudger(channel, value);
+    channel = result.state; value = result.value; values.push(value);
+  }
+  assert(values.join() === "10,9,8,7" && channel.mode === "idle" && channel.velocity === 7 &&
+    channel.alignment.elapsed === 4 && channel.alignment.accumulated === -3 &&
+    channel.alignment.pending === false && JSON.stringify(original) === before, "Alignment accumulated or truncated incorrectly");
+});
+test("alignment normalizes angular output and wraps elapsed counters before completion comparison", () => {
+  const result = stepNativeFudger(steppingFudger({ mode: "align", fudgeMode: 2,
+    alignment: { steps: 0x7fffffff, elapsed: 0x7fffffff, accumulated: .5, increment: 10.5 } }), 120);
+  assert(result.value === -125 && result.state.alignment.elapsed === -0x80000000 && result.state.mode === "align",
+    "Alignment normalization or signed elapsed overflow differs");
+  const wrapped = stepNativeFudger(steppingFudger({ mode: "align",
+    alignment: { steps: 1, elapsed: 0, accumulated: 0, increment: 1 } }), 0x7fffffff);
+  assert(wrapped.value === -0x80000000 && wrapped.state.mode === "idle", "Alignment output failed to wrap");
+});
+test("coasting rounds half away and preserves residual velocity after sign changes", () => {
+  for (const sign of [-1, 1]) {
+    const result = stepNativeFudger(steppingFudger({ mode: "coast", velocity: sign * .5,
+      coastDeceleration: 2 }), 0);
+    assert(result.value === sign && result.state.velocity === sign * -1.5 && result.state.mode === "idle",
+      "Coasting rounded, damped or zeroed residual velocity incorrectly");
+  }
+});
+test("coasting distinguishes positive-to-zero from negative-to-zero completion", () => {
+  const positive = stepNativeFudger(steppingFudger({ mode: "coast", velocity: 2, coastDeceleration: 2 }), 0);
+  const negative = stepNativeFudger(steppingFudger({ mode: "coast", velocity: -2, coastDeceleration: 2 }), 0);
+  const next = stepNativeFudger(negative.state, negative.value);
+  assert(positive.state.mode === "idle" && negative.state.mode === "coast" &&
+    negative.state.velocity === 0 && next.state.mode === "idle" && next.state.velocity === 2 &&
+    next.value === -2, "Coasting zero-sign asymmetry was lost");
+});
+test("coasting adds drift after angular normalization and negates deceleration as signed32", () => {
+  const result = stepNativeFudger(steppingFudger({ mode: "coast", fudgeMode: 1,
+    velocity: 10, coastDeceleration: 2, drift: -20 }), 120);
+  assert(result.value === -146 && result.state.velocity === 8, "Coasting drift was normalized or damped");
+  const wrapped = stepNativeFudger(steppingFudger({ mode: "coast", velocity: 1,
+    coastDeceleration: -0x80000000 }), 0);
+  assert(wrapped.state.velocity === -2147483647 && wrapped.state.mode === "idle", "Signed deceleration negation differs");
+});
+test("native aim preserves its own 10000-iteration stopping-distance cap", () => {
+  let calls = 0;
+  const result = advanceAim({ value: 0, target: 50015001, velocity: 10001,
+    rate: 20000, acceleration: 1, damping: 1, braking: 0 }, 50015001, () => calls++);
+  assert(calls === 10000 && result.value === 10002 && result.velocity === 10002,
+    "Native capped estimate was rejected or replaced with a full stopping-distance estimate");
+});
+test("native Fudger validation rejects missing state, unsupported modes and invalid conversions", () => {
+  for (const patch of [{ forceTarget: undefined }, { min: undefined }, { previousValue: undefined },
+    { mode: "spring" }, { mode: "drift", drift: .5 }, { mode: "aim", aimEnabled: undefined },
+    { mode: "aim", acceleration: 0 }, { mode: "coast", velocity: Infinity, coastDeceleration: 1 },
+    { mode: "coast", velocity: 0x80000000, coastDeceleration: 1 },
+    { mode: "align", alignment: { steps: 2, elapsed: 0, accumulated: 0, increment: Infinity } },
+    { mode: "align", alignment: { steps: 2, elapsed: 0, accumulated: 0x7fffffff, increment: 1 } }]) {
+    const channel = steppingFudger(patch), before = JSON.stringify(channel);
+    let error;
+    try { stepNativeFudger(channel, 0); } catch (caught) { error = caught; }
+    assert(error instanceof Error && JSON.stringify(channel) === before, "Invalid Fudger input succeeded or mutated input");
+  }
+});
+test("native Fudger work failures propagate without publishing partial state", () => {
+  const channel = steppingFudger({ mode: "aim", velocity: 15 }), before = JSON.stringify(channel);
+  const failure = new Error("Fudger work budget exhausted");
+  let calls = 0, caught;
+  try { stepNativeFudger(channel, 20, () => { if (++calls === 2) throw failure; }); } catch (error) { caught = error; }
+  assert(caught === failure && JSON.stringify(channel) === before, "Controller swallowed work failure or mutated input");
+});
 test("native Fudger selectors select individual channels, exact groups and the all-channel group", () => {
   for (let selector = 0; selector < 59; selector++) {
     assert(nativeFudgerChannels(selector).join() === String(selector), "Individual selector was treated as a group");
@@ -4132,6 +4311,2286 @@ function primaryCallFixture(words, patch = {}) {
   return {...primaryActionFixture(words,{queueCapacity:6,transitionSuppressed:false,...patch}),callStack:[],
     blockState:{stack:[],previousResults:Array(10).fill(0)}};
 }
+function primaryDispatchFixture(words, patch = {}) {
+  const state = primaryCallFixture(words, { field304c: -1, ...patch });
+  state.geometry = { drawRect: { ...lookDrawRect }, references: { records: [], resource: 0 },
+    reference: { ballState: new Uint8Array(state.ballState), references: { records: [], resource: 0 } },
+    referenceSaved: false, referenceChanged: false };
+  return state;
+}
+function primaryDispatchGeometry(patch = {}) {
+  return { cache: new NativeFrameBoundsCache(), baseBallCount: 1, defaultGlueBall: 0, neckBall: 0,
+    frameHeading: () => 0, computeGeometry: state => ({
+      bounds: { left: 0, top: 0, right: 20, bottom: 20 }, points: [[state[0], 0, 0]],
+    }), ...patch };
+}
+function postFudgerFixture() {
+  const state = primaryDispatchFixture([]);
+  new DataView(state.ballState.buffer).setInt32(0, 101, true);
+  state.look.lookAtUserPending = false;
+  return state;
+}
+function fudgerActorFixture() {
+  const state = { ballState: ballState(100), channels: Array.from({ length: 59 }, () => steppingFudger({ target: 0 })),
+    groups: { state: createNativeDepthOrderState(1, 1), geometry: { offsets: [], diameters: [], addedActivity: [] } } };
+  const view = new DataView(state.ballState.buffer);
+  view.setInt32(0x3c, 130, true); view.setInt32(0x14, 100, true);
+  return { state, input: { field2d5c: 0, scales: { balls: 130, points: 100 }, groupDefinitions: [], headBalls: [] } };
+}
+function postGeometryMotionFixture(alignment = { active: false }) {
+  return { ...fudgerActorFixture().state, positionalAlignment: alignment,
+    geometry: { drawRect: { left: 100, top: 200, right: 130, bottom: 240 }, bodyAlignment: 64 } };
+}
+function sceneConstraintFixture() {
+  const state = postGeometryMotionFixture();
+  state.actionState = { field32ec: 0 };
+  state.geometry.drawRect = { left: 20, top: 20, right: 40, bottom: 40 };
+  return { state, input: { actorDrawRect: { left: 100, top: 100, right: 120, bottom: 120 },
+    scene: { bounds: { left: 0, top: 0, right: 200, bottom: 200 }, groundEligible: false } } };
+}
+test("native primary cues OR unsigned bits and reset at each call including command-only tails", () => {
+  const state = primaryScriptFixture([0x40000009,19,0x40000009,19,101,102,0x40000009,27]);
+  state.cueMask = 0xffffffff;
+  const before = JSON.stringify(state), first = stepNativePrimaryCommands(state);
+  const second = stepNativePrimaryCommands(first.state), tail = stepNativePrimaryCommands(second.state);
+  const exhausted = stepNativePrimaryCommands(tail.state);
+  assert(first.state.cueMask === 1 << 19 && first.events.filter(event => event.kind === "cue").length === 2 &&
+    second.state.cueMask === 0 && tail.frameId === null && tail.state.cueMask === 1 << 27 &&
+    exhausted.state.cueMask === 0 && JSON.stringify(state) === before, "Cue OR, invocation reset or completion signaling differs");
+});
+test("native cue operands use the x86 low-five-bit shift count and runtime random reader", () => {
+  const words = [0x40000009,-1,0x40000009,32,0x40000009,0x4000002f,19,19,101];
+  const prepared = prepareNativePrimaryProgram(words);
+  assert(prepared.words.join() === words.join(), "Cue operand was resolved during preparation");
+  let draws = 0;
+  const result = stepNativePrimaryCommands(primaryScriptFixture(prepared.words), null, () => { draws++; return 0; });
+  assert(draws === 1 && result.state.cueMask === (0x80000001 | (1 << 19)) >>> 0 &&
+    result.events.filter(event => event.kind === "cue").map(event => event.code).join() === "-1,32,19",
+    "Native cue operands were range-clamped, signed or sampled more than once");
+});
+test("skipped cue commands do not evaluate random operands or set bits", () => {
+  const state = primaryBlockFixture([0x40000055,0,0x40000009,0x4000002f,19,22,0x40000011,101]);
+  const result = stepNativePrimaryCommands(state, null, () => { throw new Error("Skipped cue drew random data"); });
+  assert(result.state.cueMask === 0 && !result.events.some(event => event.kind === "cue"), "Skipped cue ran its effect");
+});
+test("native cue masks survive alignment frames consumed inside the same dispatcher call", () => {
+  const state = primaryDispatchFixture([0x40000009,19,101,0x40000009,20,102], { alignmentPending: true });
+  const result = stepNativePrimaryDispatch(state, { geometry: primaryDispatchGeometry() });
+  assert(result.frameId === 102 && result.state.cueMask === ((1 << 19) | (1 << 20)) &&
+    result.events.filter(event => event.kind === "alignment-frame").length === 1,
+    "Intermediate alignment consumption reset cues or yielded them as a separate call");
+});
+test("native cue masks persist through ordinary child calls and returns within one invocation", () => {
+  const inventory = storedActionFixture([storedAction(42, 1, 1, [[0x40000009,20]])]);
+  const state = primaryCallFixture([0x40000009,19,0x40000027,42,1,0x40000009,21,101]);
+  const result = stepNativePrimaryCommands(state, { actionBoundary: { ...inventory, partner: null } });
+  assert(result.frameId === 101 && result.state.cueMask === ((1 << 19) | (1 << 20) | (1 << 21)) &&
+    result.state.callStack.length === 0, "Child cue mask replaced or reset its parent's same-call signals");
+});
+function postPublicationTailFixture(words) {
+  const state = primaryActionFixture(words);
+  state.actorGeometry = actorGeometryFixture().state.actorGeometry;
+  state.channels = Array.from({ length: 59 }, () => steppingFudger({ value: 20, alignment: { pending: false } }));
+  state.positionalAlignment = { active: false, setupPending: false, key: -12 };
+  state.deferredAlignment = false;
+  return state;
+}
+test("completed primary queues rebuild an unexecuted alignScripts tail after publication", () => {
+  const state = postPublicationTailFixture([0x40000009, 19, 101]);
+  const primary = stepNativePrimaryCommands(state);
+  const published = setNativeActorDrawRect(primary.state, { left: 50, top: 60, right: 70, bottom: 80 }, { owner: null });
+  const result = stepNativePostPublicationTail(published.state), next = stepNativePrimaryCommands(result.state);
+  assert(primary.complete && result.state.words.join() === String(0x40000003) && result.state.cursor === 0 &&
+    !result.state.actionState.alignmentPending && result.state.cueMask === 1 << 19 &&
+    result.state.scriptFrameCount === primary.state.scriptFrameCount &&
+    result.state.actorGeometry === published.state.actorGeometry, "Completion tail ran immediately or changed publication/cue/counter state");
+  assert(next.complete && next.frameId === null && next.state.actionState.alignmentPending && next.state.cueMask === 0,
+    "Rebuilt alignment marker did not execute on the next primary invocation");
+});
+test("incomplete queues are not compacted and completion preserves parent and block state", () => {
+  const state = postPublicationTailFixture([101, 102]); state.cursor = 1;
+  const skipped = stepNativePostPublicationTail(state);
+  assert(skipped.state === state && skipped.events.length === 0, "Incomplete queue was compacted or replaced");
+  state.cursor = 2; state.callStack = [{ words: [201], cursor: 0 }];
+  state.blockState = { stack: [], previousResults: Array(10).fill(7) };
+  const result = stepNativePostPublicationTail(state);
+  assert(result.state.callStack === state.callStack && result.state.blockState === state.blockState &&
+    result.state.selector === state.selector && result.state.channels === state.channels,
+    "Tail rebuilding reset parent queues, block results, selector or controllers");
+});
+test("channel setup and go defer initialization until after the current frame's controller update and publication", () => {
+  const state = postPublicationTailFixture([0x40000007, 17, 10, 0x40000005, 101, 102, 103, 0x40000006]);
+  const before = JSON.stringify(state), primary = stepNativePrimaryCommands(state);
+  assert(primary.frameId === 101 && primary.state.deferredAlignment &&
+    !primary.state.positionalAlignment.setupPending && primary.state.channels[17].mode === "idle" &&
+    primary.state.channels[17].alignment.pending, "Setup/go initialized a controller before the current frame");
+  const channels = [...primary.state.channels];
+  channels[17] = stepNativeFudger(channels[17], 30).state;
+  const published = setNativeActorDrawRect({ ...primary.state, channels }, state.actorGeometry.drawRect, { owner: null });
+  const tail = stepNativePostPublicationTail(published.state);
+  const first = stepNativeFudger(tail.state.channels[17], 30), second = stepNativeFudger(first.state, first.value);
+  assert(tail.events[0].steps === 2 && tail.events[1].channels.join() === "17" &&
+    tail.state.channels[17].alignment.increment === 10 && !tail.state.deferredAlignment &&
+    tail.state.cursor === primary.state.cursor && first.value === 40 && second.value === 50 &&
+    second.state.mode === "idle" && JSON.stringify(state) === before, "Deferred scan, authoritative input or alignment stepping differs");
+});
+test("deferred alignment scans lexically, samples random frames only and restores its cursor", () => {
+  const state = postPublicationTailFixture([0x40000055, 0, 201, 0x40000011,
+    0x4000002f, 202, 203, 0x40000009, 0x4000002f, 19, 20, 204, 0x40000006, 0x4000002f, 300, 301]);
+  state.deferredAlignment = true;
+  state.channels[3].alignment = { pending: true, target: 5 };
+  state.positionalAlignment = { ...state.positionalAlignment, active: true, accumulated: [1, 2] };
+  const before = JSON.stringify(state);
+  let draws = 0;
+  const result = stepNativePostPublicationTail(state, () => { draws++; return 0; });
+  assert(draws === 1 && result.events[0].steps === 3 && result.state.cursor === 0 && result.state.words === state.words &&
+    result.state.positionalAlignment === state.positionalAlignment && JSON.stringify(state) === before,
+    "Scan executed control flow, sampled operands, continued past a marker or changed positional alignment");
+  const repeated = stepNativePostPublicationTail(result.state, () => { throw new Error("Replayed alignment scan"); });
+  assert(repeated.state === result.state && repeated.events.length === 0, "Deferred initialization replayed without another go");
+});
+test("deferred alignment stops at action boundaries and leaves requests pending when no frames remain", () => {
+  for (const boundary of [[0x40000006], [0x40000001], [0x40000002, 42]]) {
+    const state = postPublicationTailFixture([...boundary, 0x4000002f, 301, 302]);
+    state.deferredAlignment = true;
+    state.channels = null; delete state.positionalAlignment;
+    const result = stepNativePostPublicationTail(state, () => { throw new Error("Sampled beyond the boundary"); });
+    assert(result.events[0].steps === 0 && !result.state.deferredAlignment && result.state.channels === null,
+      "Zero-frame scan touched unused controller/positional state");
+  }
+  const state = postPublicationTailFixture([101]); state.cursor = 1; state.deferredAlignment = true;
+  state.channels[0].alignment = { pending: true, target: 7 };
+  const result = stepNativePostPublicationTail(state);
+  assert(result.events.map(event => event.kind).join() === "completion-tail,alignment-scan" &&
+    result.events[1].cursor === 0 && result.events[1].steps === 0 && result.state.channels[0].alignment.pending,
+    "Completion rebuilding occurred after initialization or a zero-frame scan consumed pending targets");
+});
+test("alignment go is gated by setup while stop is only a scan marker and the deferred flag resets per invocation", () => {
+  const state = postPublicationTailFixture([0x40000005, 0x40000006, 101, 102]);
+  state.deferredAlignment = true; state.positionalAlignment.active = true;
+  const first = stepNativePrimaryCommands(state), second = stepNativePrimaryCommands({ ...first.state, deferredAlignment: true });
+  assert(!first.state.deferredAlignment && !second.state.deferredAlignment && first.state.positionalAlignment.active &&
+    first.state.positionalAlignment === state.positionalAlignment, "Inactive go or stop changed positional motion or replayed deferral");
+});
+test("multiple channel setups accumulate requests and later setup does not cancel an already deferred go", () => {
+  const state = postPublicationTailFixture([0x40000007, 59, 600, 0x40000005,
+    0x40000007, 0x4000002f, 3, 3, 0x4000002f, 70, 70, 101, 102]);
+  let draws = 0;
+  const result = stepNativePrimaryCommands(state, null, () => { draws++; return 0; });
+  assert(draws === 2 && result.state.deferredAlignment && result.state.positionalAlignment.setupPending &&
+    [3, 6, 7].every(index => result.state.channels[index].alignment.pending) &&
+    result.state.channels[6].alignment.target === 600 && result.state.channels[3].alignment.target === 70,
+    "Later setup cleared deferral, lost pending channels or normalized targets");
+});
+test("skipped alignment commands do not require setup state or consume random operands", () => {
+  const state = primaryBlockFixture([0x40000055, 0, 0x40000007, 0x4000002f, 0, 58,
+    0x4000002f, 0, 100, 0x40000005, 0x40000011, 101]);
+  const result = stepNativePrimaryCommands(state, null, () => { throw new Error("Skipped alignment sampled randomness"); });
+  assert(!result.state.deferredAlignment && result.state.positionalAlignment === undefined, "Skipped alignment changed state");
+});
+test("deferred initialization rejects incomplete channels and missing positional prediction inputs without fallback", () => {
+  for (const prepare of [
+    state => { delete state.actorGeometry; },
+    state => { delete state.deferredAlignment; },
+    state => { state.channels = Array(59); },
+    state => { delete state.channels[0].alignment; },
+    state => { state.positionalAlignment.key = -11; },
+  ]) {
+    const state = postPublicationTailFixture([101]); state.deferredAlignment = true; prepare(state);
+    const before = JSON.stringify(state);
+    let error;
+    try { stepNativePostPublicationTail(state); } catch (caught) { error = caught; }
+    assert(error instanceof Error && JSON.stringify(state) === before, "Unsupported deferred work silently succeeded or mutated state");
+  }
+  for (const words of [[0x40000062]]) {
+    let error;
+    try { prepareNativePrimaryProgram(words); } catch (caught) { error = caught; }
+    assert(error instanceof Error, "Throw command was accepted without its implementation");
+  }
+});
+function positionalPredictionFixture(words = [102, 103, 0x40000006]) {
+  const state = primaryDispatchFixture(words);
+  state.look = null; state.slots = [];
+  state.channels = Array.from({ length: 59 }, () => steppingFudger({ target: 0, alignment: { pending: false } }));
+  state.groups = fudgerActorFixture().state.groups;
+  state.actorGeometry = { ...actorGeometryFixture().state.actorGeometry,
+    drawRect: { left: 100, top: 200, right: 130, bottom: 240 },
+    auxiliaryRect: { left: 1, top: 2, right: 3, bottom: 4 },
+    field3665: false, field137: false, field13c: false, field3bcc: false };
+  state.geometry.drawRect = { ...state.actorGeometry.drawRect };
+  const view = new DataView(state.ballState.buffer);
+  view.setInt32(0, 101, true); view.setInt32(0xa0, -1, true);
+  view.setInt32(0x3c, 130, true); view.setInt32(0x14, 100, true);
+  state.geometry.reference.ballState = new Uint8Array(state.ballState);
+  state.positionalAlignment = { active: false, setupPending: false, key: -11, target: { x: 120, y: 230 } };
+  state.deferredAlignment = true;
+  const geometry = primaryDispatchGeometry({ baseBallCount: 2,
+    computeGeometry: state => ({ bounds: { left: 0, top: 0, right: 30, bottom: 40 },
+      points: [[new DataView(state.buffer).getInt32(0, true) - 100, 4, 0], [5, 6, 0]] }) });
+  return { state, input: { geometry, fudgers: fudgerActorFixture().input, glueBall: -1,
+    sceneConstraints: { scene: null }, contacts: { contactPredicate64: true }, publication: { owner: null } } };
+}
+function trackedPrimaryUpdateFixture(words = [102, 103, 0x40000006]) {
+  const fixture = positionalPredictionFixture(words), { state, input } = fixture;
+  state.deferredAlignment = false;
+  state.look = { defaultDistanceDivisor: 24, distanceDivisor: 24, headMode: 9, eyesOnly: false,
+    tracked: { holdPoint: { x: 100, y: 200 }, drawBottom: 300 }, lookAtUserPending: false };
+  state.geometry.bodyAlignment = 100;
+  state.channels[3] = steppingFudger({ target: 12, min: -64, max: 64, velocity: 3, alignment: { pending: false } });
+  state.channels[4] = steppingFudger({ target: -8, alignment: { pending: false } });
+  input.geometry.computeGeometry = () => ({ bounds: { left: 0, top: 0, right: 30, bottom: 40 },
+    points: [[24, 0, 0], [5, 6, 0]] });
+  input.look = { context: { reverse: false, trackingMode: 1 } };
+  return fixture;
+}
+test("full tracked-look refresh samples current pose before overlays and easing using actual rectangle and old alignment", () => {
+  const { state, input } = trackedPrimaryUpdateFixture();
+  state.geometry.drawRect = { left: 900, top: 900, right: 930, bottom: 940 };
+  state.slots = [secondaryScriptSlot({ words: [201, 202] })];
+  input.look.context = { ...input.look.context, bodyAlignment: -50, distanceDivisor: 999,
+    yawLimits: { min: 999, max: -999 }, neck: { x: 900, y: 900 }, facing: -1 };
+  Object.defineProperty(input.look, "geometry", { get: () => { throw new Error("Stale look geometry read"); } });
+  const compute = input.geometry.computeGeometry, seen = [];
+  input.geometry.computeGeometry = working => {
+    const view = new DataView(working.buffer);
+    seen.push([view.getInt32(0, true), view.getInt32(0x54, true), view.getInt32(0xc8, true)]);
+    return compute(working);
+  };
+  const before = JSON.stringify(state), result = stepNativePrimaryUpdate(state, input);
+  const event = result.events.find(item => item.kind === "tracked-look");
+  const kinds = result.events.map(item => item.kind);
+  assert(event.refreshed === "head" && event.neck.x === 124 && event.neck.y === 200 && event.facing === 1 &&
+    event.targets.head.yaw === -94 && event.targets.head.pitch === 0 && event.targets.iris.x === -2 &&
+    seen[0].join() === "102,0,-1" && kinds.indexOf("frame") < kinds.indexOf("tracked-look") &&
+    kinds.indexOf("tracked-look") < kinds.indexOf("secondary-frame") && kinds.indexOf("secondary-frame") < kinds.indexOf("fudger"),
+    "Tracked refresh used stale/post-easing geometry, local rectangle, caller overrides or the wrong phase order");
+  const expected = stepNativeFudger({ ...state.channels[3], mode: "aim", target: -94 }, 0);
+  assert(result.state.channels[3].target === -94 && result.state.channels[3].value === expected.value &&
+    result.state.channels[3].velocity === expected.state.velocity && result.state.channels[3].value !== -94 &&
+    new DataView(result.state.ballState.buffer).getInt32(0x88, true) === 1 &&
+    result.state.geometry.bodyAlignment === 128 && result.state.look.headMode === 9 &&
+    JSON.stringify(state) === before, "Look targets snapped the pose, lost controller dynamics or used the new alignment cache");
+});
+test("tracked refresh ignores an unpublished rectangle moved by primary alignment", () => {
+  const { state, input } = trackedPrimaryUpdateFixture([0x40000003, 102, 103]);
+  state.look.tracked.drawBottom = 241;
+  input.geometry.computeGeometry = working => {
+    const frame = new DataView(working.buffer).getInt32(0, true);
+    return { bounds: { left: 0, top: 0, right: 30, bottom: 40 + (frame - 101) * 2 },
+      points: [[frame - 100, 0, 0], [5, 6, 0]] };
+  };
+  const dispatched = stepNativePrimaryDispatch(state, input);
+  assert(dispatched.state.geometry.drawRect.left === 99 && dispatched.state.geometry.drawRect.bottom === 242 &&
+    state.actorGeometry.drawRect.left === 100 && state.actorGeometry.drawRect.bottom === 240,
+    "Fixture did not separate the working and actual rectangles");
+  const result = stepNativePrimaryUpdate(state, input), event = result.events.find(item => item.kind === "tracked-look");
+  assert(result.frameId === 103 && event.neck.x === 103 && event.neck.y === 200 && event.facing === 1,
+    "Tracked refresh sampled the unpublished working origin or bottom instead of the actual actor rectangle");
+});
+test("eyes-only full updates retain head channels and do not read head context or target depth", () => {
+  const { state, input } = trackedPrimaryUpdateFixture();
+  state.look.eyesOnly = true;
+  state.look.tracked = { holdPoint: { x: 100, y: 200 },
+    get drawBottom() { throw new Error("Eyes-only target depth read"); } };
+  input.look.context = { reverse: true,
+    get trackingMode() { throw new Error("Eyes-only head context read"); } };
+  delete state.geometry.bodyAlignment;
+  const result = stepNativePrimaryUpdate(state, input), event = result.events.find(item => item.kind === "tracked-look");
+  assert(event.refreshed === "eyes" && event.facing === null && event.targets.iris.x === 2 &&
+    result.state.channels[3].target === 12 && result.state.channels[3].mode === "idle" &&
+    result.state.channels[4].target === -8 && result.state.channels[4].mode === "idle" &&
+    result.state.channels[10].mode === "aim" && result.state.channels[10].target === 2,
+    "Eye-only refresh reset head targets or required head-specific context");
+});
+test("absent tracked targets skip look geometry and preserve arbitrary existing targets and gaze mode", () => {
+  const { state, input } = trackedPrimaryUpdateFixture();
+  state.look.tracked = null;
+  state.channels[3].target = 4096; state.channels[10].target = 99999;
+  new DataView(state.ballState.buffer).setInt32(0x88, 2, true);
+  Object.defineProperty(input.geometry, "neckBall", { get: () => { throw new Error("Absent target queried neck"); },
+    enumerable: false });
+  input.look = { get context() { throw new Error("Absent target read look context"); } };
+  const result = stepNativePrimaryUpdate(state, input);
+  assert(result.events.find(event => event.kind === "tracked-look").refreshed === "none" &&
+    result.state.channels[3].target === 4096 && result.state.channels[10].target === 99999 &&
+    new DataView(result.state.ballState.buffer).getInt32(0x88, true) === 2,
+    "No-target refresh reset targets/mode or validated unused look conversion inputs");
+});
+test("primary user, forward and random look commands clear tracking before the full-update refresh", () => {
+  for (const opcode of [0x4000001d, 0x4000001e, 0x40000019]) {
+    const { state, input } = trackedPrimaryUpdateFixture([opcode, 102, 103]);
+    state.look.tracked = { get holdPoint() { throw new Error("Cleared target was sampled"); } };
+    input.look.shellRect = { left: 100, top: 200, right: 101, bottom: 201 };
+    input.look.context = { ...input.look.context, yawLimits: { min: -64, max: 64 } };
+    let draws = 0;
+    const result = stepNativePrimaryUpdate(state, input, () => { draws++; return 0; });
+    assert(result.state.look.tracked === null && result.events.find(event => event.kind === "tracked-look").refreshed === "none" &&
+      new DataView(result.state.ballState.buffer).getInt32(0x88, true) === (opcode === 0x4000001d ? 2 : 1) &&
+      draws === (opcode === 0x40000019 ? 2 : 0), "Full update resampled cleared tracking or changed command mode/random consumption");
+  }
+});
+test("tracked prediction refreshes every speculative pose then restores targets, tracking and cached alignment", () => {
+  const { state, input } = trackedPrimaryUpdateFixture();
+  state.deferredAlignment = true;
+  state.slots = [secondaryScriptSlot({ words: [201, 202, 203] })];
+  const before = JSON.stringify(state), result = stepNativePostPublicationTail(state, null, input);
+  const refreshes = result.events.filter(event => event.kind === "prediction-frame")
+    .map(frame => frame.events.find(event => event.kind === "tracked-look"));
+  assert(refreshes.map(event => event.targets.head.yaw).join() === "-94,-122" &&
+    result.state.look === state.look && result.state.look.tracked === state.look.tracked &&
+    result.state.channels[3].target === 12 && result.state.channels[3].mode === "idle" &&
+    result.state.geometry.bodyAlignment === 100 && result.state.ballState === state.ballState &&
+    result.state.slots[0].cursor === 2 && JSON.stringify(state) === before,
+    "Prediction lost tracked refresh ordering or retained speculative actor targets/cache instead of shared queue progress");
+});
+test("look commands inside prediction restore the original tracked reference without rewinding raw samples", () => {
+  for (const opcode of [0x4000001d, 0x4000001e, 0x40000019]) {
+    const { state, input } = trackedPrimaryUpdateFixture([opcode, 102, 103, 0x40000006]);
+    state.deferredAlignment = true;
+    input.look.shellRect = { left: 100, top: 200, right: 101, bottom: 201 };
+    input.look.context = { ...input.look.context, yawLimits: { min: -64, max: 64 } };
+    let draws = 0;
+    const result = stepNativePostPublicationTail(state, () => { draws++; return 0; }, input);
+    assert(result.events.filter(event => event.kind === "prediction-frame").every(frame =>
+      frame.events.find(event => event.kind === "tracked-look").refreshed === "none") &&
+      result.state.look === state.look && result.state.channels[3].target === 12 &&
+      result.state.ballState === state.ballState && result.state.cursor === 0 &&
+      draws === (opcode === 0x40000019 ? 2 : 0),
+      "Prediction skipped supported look commands, retained cleared tracking or replayed raw samples");
+  }
+});
+test("active tracked look rejects missing state and propagates geometry failures before secondary/controller work", () => {
+  for (const change of [
+    (state, input) => { delete state.look.tracked; },
+    (state, input) => { delete state.geometry.bodyAlignment; },
+    (state, input) => { delete input.look.context.reverse; },
+    (state, input) => { input.geometry.neckBall = 99; },
+    (state, input) => { state.look.tracked = {}; },
+  ]) {
+    const { state, input } = trackedPrimaryUpdateFixture(); change(state, input);
+    const before = JSON.stringify(state); let error;
+    try { stepNativePrimaryUpdate(state, input); } catch (caught) { error = caught; }
+    assert(error instanceof Error && JSON.stringify(state) === before, "Invalid active look used guessed context or mutated input");
+  }
+  const { state, input } = trackedPrimaryUpdateFixture(), failure = new Error("look geometry failed");
+  state.slots = [secondaryScriptSlot({ words: [0x4000002f, 201, 202] })];
+  input.geometry.computeGeometry = () => { throw failure; };
+  let error, draws = 0, work = 0;
+  input.work = () => { work++; };
+  try { stepNativePrimaryUpdate(state, input, () => { draws++; return 0; }); } catch (caught) { error = caught; }
+  assert(error === failure && draws === 0 && work === 0 && state.slots[0].cursor === 0,
+    "Tracked geometry failure was hidden or secondary/easing work ran first");
+});
+test("full primary updates advance secondary slots before Fudgers and expose their pairs to geometry", () => {
+  const { state, input } = positionalPredictionFixture([102, 103]);
+  state.deferredAlignment = false;
+  state.slots = [
+    secondaryScriptSlot({ referenceId: 100, words: [201, 202], flag: 7 }),
+    secondaryScriptSlot({ referenceId: -1, words: [], flag: 5 }),
+    secondaryScriptSlot({ referenceId: 100, words: [301], flag: 1 }),
+    secondaryScriptSlot({ referenceId: 100, words: [401], flag: 2 }),
+    secondaryScriptSlot({ referenceId: 100, words: [], repeats: 1, flag: 9 }),
+  ];
+  const compute = input.geometry.computeGeometry, seen = [];
+  input.geometry.computeGeometry = (working, references, groups) => {
+    seen.push(new DataView(working.buffer).getInt32(0xc8, true));
+    return compute(working, references, groups);
+  };
+  const before = JSON.stringify(state), result = stepNativePrimaryUpdate(state, input);
+  const view = new DataView(result.state.ballState.buffer), events = result.events;
+  assert(result.frameId === 102 && result.state.scriptFrameCount === 51 && result.state.cursor === 1 &&
+    events.filter(event => event.kind.startsWith("secondary-")).map(event => event.kind).join() ===
+      "secondary-frame,secondary-inactive,secondary-frame,secondary-frame,secondary-completed" &&
+    events.findIndex(event => event.kind === "frame") < events.findIndex(event => event.kind === "secondary-frame") &&
+    events.findIndex(event => event.kind === "secondary-completed") < events.findIndex(event => event.kind === "fudger") &&
+    view.getInt32(0xb4, true) === 100 && view.getInt32(0xc8, true) === 201 &&
+    view.getInt32(0xb4 + 16, true) === -1 && view.getInt32(0xc8 + 16, true) === -1 &&
+    Array.from(result.state.ballState.slice(0xdc, 0xe1)).join() === "7,5,1,2,0" && seen.includes(201) &&
+    result.state.selector === state.selector && JSON.stringify(state) === before,
+    "Secondary scheduling skipped a slot, ran after easing/geometry, changed primary progress or mutated input");
+});
+test("full updates share the current selector between layered starts and ordered secondary restarts", () => {
+  const { state, input } = positionalPredictionFixture([0x4000002a, 42, 2, 0, 102, 103, 104, 105]);
+  state.deferredAlignment = false;
+  state.selector = secondarySelector(149);
+  state.selector.values[149] = 1; state.selector.values[0] = 1;
+  state.slots = [secondaryScriptSlot({ referenceId: -1, words: [] }),
+    secondaryScriptSlot({ actionId: 43, words: [], repeats: 2 })];
+  const view = new DataView(state.ballState.buffer);
+  view.setInt32(0xb8, 100, true); view.setInt32(0xcc, 200, true);
+  input.secondary = { selector: secondarySelector(99),
+    actions: [{ id: 42, variants: [[300], [301, 302]] }, { id: 43, variants: [[500], [501]] }] };
+  const before = JSON.stringify([state, input.secondary]), first = stepNativePrimaryUpdate(state, input);
+  assert(first.frameId === 102 && first.state.selector.cursor === 1 &&
+    first.state.slots[0].referenceId === 301 && first.state.slots[0].cursor === 1 &&
+    !first.state.slots[0].pendingBaseFrame && first.state.slots[1].words.join() === "501" &&
+    first.state.slots[1].pendingBaseFrame && first.state.slots[1].cursor === 0 &&
+    new DataView(first.state.ballState.buffer).getInt32(0xcc, true) === 200 &&
+    first.events.find(event => event.kind === "secondary-restarted").variant === 1,
+    "Layer start did not emit this update or restart used stale selector state/emitted early");
+  const second = stepNativePrimaryUpdate(first.state, input);
+  assert(second.state.selector === first.state.selector &&
+    second.events.filter(event => event.kind === "secondary-frame").map(event => event.targetId).join() === "302,501",
+    "Restart did not defer its base frame until the next update or selection replayed without a restart");
+  const third = stepNativePrimaryUpdate(second.state, input);
+  assert(third.state.selector.cursor === 2 && third.state.slots[0].pendingBaseFrame &&
+    third.state.slots[1].referenceId === -1 && third.state.slots[1].flag === 0 &&
+    JSON.stringify([state, input.secondary]) === before, "Repeat/completion did not persist or modified caller data");
+});
+test("secondary frames still advance when primary execution completes without yielding a frame", () => {
+  const { state, input } = positionalPredictionFixture([]);
+  state.deferredAlignment = false;
+  state.slots = [secondaryScriptSlot({ words: [201], repeats: 1 })];
+  const first = stepNativePrimaryUpdate(state, input), second = stepNativePrimaryUpdate(first.state, input);
+  assert(first.complete && first.frameId === null && first.state.cursor === 0 &&
+    first.state.words.join() === String(0x40000003) && first.state.slots[0].cursor === 1 &&
+    first.events.findIndex(event => event.kind === "secondary-frame") <
+      first.events.findIndex(event => event.kind === "completion-tail") &&
+    second.complete && second.frameId === null && second.state.slots[0].referenceId === -1 &&
+    second.events.filter(event => event.kind === "secondary-completed").length === 1,
+    "Primary completion bypassed the secondary phase or rebuilt a secondary queue instead of the primary");
+});
+test("channel-only deferred alignment permits secondary stepping without speculative extra frames", () => {
+  const { state, input } = positionalPredictionFixture([0x40000007, 17, 10, 0x40000005, 102, 103, 104, 0x40000006]);
+  state.slots = [secondaryScriptSlot({ words: [201, 202, 203] })];
+  const first = stepNativePrimaryUpdate(state, input);
+  assert(first.state.slots[0].cursor === 1 && first.state.positionalAlignment.key === -12 &&
+    first.state.channels[17].alignment.steps === 2 && first.state.channels[17].alignment.elapsed === 0 &&
+    first.events.filter(event => event.kind === "secondary-frame").length === 1 &&
+    !first.events.some(event => event.kind === "prediction-snapshot"),
+    "Channel-only alignment unnecessarily predicted secondary frames or lost its deferred initialization");
+});
+test("full secondary updates propagate restart and raw-provider failures without publishing partial state", () => {
+  const { state, input } = positionalPredictionFixture([102, 103]);
+  state.deferredAlignment = false;
+  const failure = new Error("secondary raw provider failed");
+  for (const slot of [secondaryScriptSlot({ words: [], repeats: 2 }),
+    secondaryScriptSlot({ words: [0x4000002f, 201, 202], pendingBaseFrame: true })]) {
+    const saved = { ...state, slots: [slot] }, before = JSON.stringify(saved);
+    let error, draws = 0, work = 0;
+    try {
+      stepNativePrimaryUpdate(saved, { ...input, work: () => { work++; } }, () => {
+        if (++draws === 2) throw failure;
+        return 0;
+      });
+    } catch (caught) { error = caught; }
+    assert(slot.pendingBaseFrame ? error === failure && draws === 2 :
+      error instanceof Error && /requires native action reselection/.test(error.message),
+      "Secondary phase hid a missing restart inventory or swallowed the provider error");
+    assert(work === 0 && JSON.stringify(saved) === before, "Failed secondary work reached Fudgers or mutated its input");
+  }
+});
+test("positional prediction retains secondary cursor progress but restores actor slots and rendered pairs", () => {
+  for (const referenceId of [-1, 100]) {
+    const { state, input } = positionalPredictionFixture();
+    state.slots = [secondaryScriptSlot({ referenceId, words: [201, 202] })];
+    state.positionalAlignment.key = 0;
+    const compute = input.geometry.computeGeometry;
+    input.geometry.computeGeometry = (working, references, groups) => {
+      const geometry = compute(working, references, groups);
+      geometry.points[0][0] = new DataView(working.buffer).getInt32(0xc8, true);
+      return geometry;
+    };
+    const before = JSON.stringify(state), result = stepNativePostPublicationTail(state, null, input);
+    const frames = result.events.filter(event => event.kind === "prediction-frame");
+    assert(result.state.slots[0].cursor === (referenceId < 0 ? 0 : 2) &&
+      result.state.slots[0].referenceId === referenceId && result.state.slots[0].actionId === 42 &&
+      result.state.slots[0].repeats === 1 && result.state.slots[0].flag === 255 &&
+      result.state.ballState === state.ballState && result.state.selector === state.selector &&
+      result.events.at(-1).point.x === (referenceId < 0 ? 99 : 302) &&
+      frames.every(frame => frame.events.some(event => event.kind ===
+        (referenceId < 0 ? "secondary-inactive" : "secondary-frame"))) &&
+      JSON.stringify(state) === before, "Prediction rewound shared secondary progress or retained speculative actor fields");
+  }
+});
+test("secondary completion during prediction rewinds metadata without undoing queue exhaustion", () => {
+  const { state, input } = positionalPredictionFixture();
+  state.slots = [secondaryScriptSlot({ words: [201], flag: 7 })];
+  const result = stepNativePostPublicationTail(state, null, input), slot = result.state.slots[0];
+  assert(result.events.filter(event => event.kind === "prediction-frame")[1].events
+    .some(event => event.kind === "secondary-completed") &&
+    slot.referenceId === 100 && slot.actionId === 42 && slot.repeats === 1 && slot.flag === 7 && slot.cursor === 1 &&
+    result.state.ballState === state.ballState, "Completion was wholly retained or its shared exhausted cursor was rewound");
+  const resumed = stepNativePrimaryUpdate(result.state, input);
+  assert(resumed.events.some(event => event.kind === "secondary-completed") &&
+    !resumed.events.some(event => event.kind === "secondary-frame") &&
+    resumed.state.slots[0].referenceId === -1 && resumed.state.slots[0].flag === 0,
+    "Restored slot replayed its exhausted stream instead of completing again");
+});
+test("secondary restart during prediction retains replacement words and pending prefix but rewinds the selector", () => {
+  const { state, input } = positionalPredictionFixture([102, 0x40000006]);
+  state.slots = [secondaryScriptSlot({ words: [201], cursor: 1, repeats: 2 })];
+  state.selector = secondarySelector(149); state.selector.values[149] = 1;
+  input.secondary = { actions: [{ id: 42, variants: [[301], [401, 402]] }] };
+  const before = JSON.stringify(state), result = stepNativePostPublicationTail(state, null, input);
+  const slot = result.state.slots[0];
+  assert(slot.words.join() === "401,402" && slot.cursor === 0 && slot.pendingBaseFrame &&
+    slot.referenceId === 100 && slot.actionId === 42 && slot.repeats === 2 &&
+    result.state.selector.cursor === 149 && result.state.ballState === state.ballState &&
+    JSON.stringify(state) === before, "Restart revived the old stream or retained predicted selector/repeat state");
+  const resumed = stepNativePrimaryUpdate(result.state, input);
+  assert(resumed.events.find(event => event.kind === "secondary-frame").targetId === 401 &&
+    resumed.state.slots[0].referenceId === 401 && !resumed.state.slots[0].pendingBaseFrame &&
+    resumed.state.selector.cursor === 149, "Restored replacement stream was reselected instead of emitting its pending prefix");
+});
+test("prediction does not replay a consumed secondary base prefix or rewind raw random samples", () => {
+  const { state, input } = positionalPredictionFixture([102, 0x40000006]);
+  state.slots = [secondaryScriptSlot({ words: [0x4000002f, 201, 202, 203, 204], pendingBaseFrame: true })];
+  const samples = [0, 4], result = stepNativePostPublicationTail(state, () => samples.shift(), input);
+  const event = result.events.find(event => event.kind === "prediction-frame").events
+    .find(event => event.kind === "secondary-frame");
+  assert(event.referenceId === 201 && event.targetId === 202 && samples.length === 0 &&
+    result.state.slots[0].referenceId === 100 && result.state.slots[0].cursor === 3 &&
+    !result.state.slots[0].pendingBaseFrame && result.state.ballState === state.ballState,
+    "Base-prefix progress was treated as actor metadata or raw RNG was replayed");
+  const resumed = stepNativePrimaryUpdate(result.state, input, () => { throw new Error("Base prefix sampled again"); });
+  const next = resumed.events.find(event => event.kind === "secondary-frame");
+  assert(next.referenceId === 100 && next.targetId === 203 && resumed.state.slots[0].cursor === 4,
+    "Consumed prefix reran or the predicted reference replaced the restored actor reference");
+});
+test("layered starts in prediction replace shared secondary queues without retaining the new action metadata", () => {
+  for (const referenceId of [-1, 100]) {
+    const { state, input } = positionalPredictionFixture([0x4000002a, 43, 2, 0, 102, 103, 0x40000006]);
+    state.slots = [secondaryScriptSlot({ referenceId, actionId: 42, repeats: 9, words: [201], flag: 7 })];
+    input.secondary = { actions: [{ id: 43, variants: [[301, 302, 303]] }] };
+    const before = JSON.stringify(state), result = stepNativePostPublicationTail(state, null, input);
+    const slot = result.state.slots[0];
+    assert(slot.words.join() === "301,302,303" && slot.cursor === 2 && !slot.pendingBaseFrame &&
+      slot.referenceId === referenceId && slot.actionId === 42 && slot.repeats === 9 && slot.flag === 7 &&
+      result.state.selector.cursor === 0 && result.state.ballState === state.ballState && JSON.stringify(state) === before,
+      "Layered start deep-rewound replacement words or kept the new actor action/reference/repeat fields");
+    const resumed = stepNativeSecondaryFrames(result.state.ballState, result.state.slots);
+    assert(referenceId < 0 ? resumed.events[0].kind === "inactive" && resumed.slots[0].cursor === 2 :
+      resumed.events[0].referenceId === 100 && resumed.events[0].targetId === 303 && resumed.slots[0].cursor === 3,
+      "Restored slot did not use its original activity gate and current shared stream");
+  }
+});
+test("nested snapshot consumption and recreation preserve cumulative secondary queue progress", () => {
+  const { state, input } = positionalPredictionFixture([0x40000005, 102, 103, 0x40000006]);
+  state.positionalAlignment.setupPending = true;
+  state.slots = [secondaryScriptSlot({ words: [201, 202, 203, 204, 205] })];
+  const result = stepNativePostPublicationTail(state, null, input);
+  const frames = result.events.filter(event => event.kind === "prediction-frame");
+  const targets = [];
+  const visit = events => events.forEach(event => {
+    if (event.kind === "secondary-frame") targets.push(event.targetId);
+    if (event.kind === "prediction-frame") visit(event.events);
+  });
+  visit(result.events);
+  assert(targets.join() === "201,202,203,204" && result.state.slots[0].cursor === 4 &&
+    result.state.slots[0].referenceId === 100 && new DataView(result.state.ballState.buffer).getInt32(0xc8, true) === 203 &&
+    frames[0].events.some(event => event.kind === "prediction-snapshot" && event.reused) &&
+    frames[1].events.some(event => event.kind === "prediction-snapshot" && !event.reused) &&
+    result.events.some(event => event.kind === "prediction-restore-skipped"),
+    "Nested restoration replayed secondary frames or failed to restore the surviving snapshot's rendered pair");
+  const resumed = stepNativePrimaryUpdate(result.state, input);
+  assert(resumed.events.find(event => event.kind === "secondary-frame").targetId === 205,
+    "Secondary progress was lost after returning from nested prediction");
+});
+test("positional setup reads signed runtime operands in order and cancels an earlier deferred go", () => {
+  const words = [0x40000007, 17, 10, 0x40000005, 0x40000004,
+    0x4000002f, -11, -11, 0x4000002f, -7, -7, 0x4000002f, 2147483647, 2147483647, 101];
+  const state = postPublicationTailFixture(prepareNativePrimaryProgram(words).words);
+  state.positionalAlignment.active = true;
+  let draws = 0;
+  const before = JSON.stringify(state), result = stepNativePrimaryCommands(state, null, () => { draws++; return 0; });
+  assert(draws === 3 && result.frameId === 101 && !result.state.deferredAlignment &&
+    result.state.positionalAlignment.active && result.state.positionalAlignment.setupPending &&
+    result.state.positionalAlignment.key === -11 && result.state.positionalAlignment.target.x === -7 &&
+    result.state.positionalAlignment.target.y === 2147483647 && result.state.channels[17].alignment.pending &&
+    JSON.stringify(state) === before, "Positional setup changed active motion, pending channels, operand order or cancellation");
+});
+test("skipped positional setup does not require a snapshot or sample its three operands", () => {
+  const state = primaryBlockFixture([0x40000055, 0, 0x40000004, 0x4000002f, -11, -11,
+    0x4000002f, 0, 1, 0x4000002f, 0, 1, 0x40000011, 101]);
+  const result = stepNativePrimaryCommands(state, null, () => { throw new Error("Skipped positional operand sampled"); });
+  assert(result.state.positionalAlignment === undefined && !result.state.deferredAlignment, "Skipped setup changed alignment");
+});
+test("positional prediction executes full bounded updates then restores snapshot fields and only the queue cursor", () => {
+  const { state, input } = positionalPredictionFixture([0x40000009, 19, 102, 103, 0x40000006]);
+  state.cueMask = 123;
+  const before = JSON.stringify(state), result = stepNativePostPublicationTail(state, null, input);
+  const frames = result.events.filter(event => event.kind === "prediction-frame");
+  assert(frames.map(event => event.frameId).join() === "102,103" &&
+    frames.every(frame => frame.events.some(event => event.kind === "scene-contacts-skipped") &&
+      frame.events.some(event => event.kind === "scene-constraints-skipped") &&
+      frame.events.some(event => event.kind === "actor-rectangle")), "Prediction skipped update stages or delivered speculative contacts");
+  assert(result.state.cursor === 0 && result.state.words === state.words &&
+    result.state.scriptFrameCount === state.scriptFrameCount && result.state.ballState === state.ballState &&
+    result.state.cueMask === 123 && result.state.actionState.field32ec === 0 &&
+    result.state.actorGeometry.drawRect.left === 100 && !result.state.actorGeometry.field137 &&
+    result.state.actorGeometry.field3bcc && result.state.actorGeometry.auxiliaryRect.left === 0 &&
+    result.state.positionalAlignment.increment.join() === "2.5,5" &&
+    result.state.positionalAlignment.accumulated.join() === "0,0" &&
+    !result.state.deferredAlignment && JSON.stringify(state) === before, "Snapshot restoration or derived-field retention differs");
+  const repeated = stepNativePostPublicationTail(result.state, () => { throw new Error("Prediction replayed"); });
+  assert(repeated.state === result.state && repeated.events.length === 0, "Prediction was repeated without a new request");
+});
+test("positional prediction initializes pending channels before snapshotting and retains shared group mutations", () => {
+  const { state, input } = positionalPredictionFixture();
+  state.positionalAlignment.key = 0;
+  state.channels[17] = steppingFudger({ value: 20, target: 0, alignment: { pending: true, target: 10 } });
+  state.channels[43] = steppingFudger({ mode: "align", target: 2,
+    alignment: { pending: false, steps: 2, elapsed: 0, accumulated: 0, increment: 1 } });
+  const computeGeometry = input.geometry.computeGeometry, seen = [];
+  input.geometry.computeGeometry = (working, references, groups) => {
+    const geometry = computeGeometry(working, references), activity = groups.state.groupActivity[1];
+    seen.push(activity);
+    geometry.points[0][0] += activity;
+    return geometry;
+  };
+  const result = stepNativePostPublicationTail(state, null, input);
+  assert(result.state.channels[17].alignment.increment === 5 && result.state.channels[17].alignment.elapsed === 0 &&
+    !result.state.channels[17].alignment.pending && result.state.channels[43].alignment.elapsed === 0 &&
+    result.state.groups.state.groupActivity[1] === 2 && state.groups.state.groupActivity[1] === 0 &&
+    seen.includes(1) && seen.includes(2) && result.events.at(-1).point.x === 105,
+    "Prediction rewound channel initialization, retained stepping or used stale shared groups for geometry");
+});
+test("positional prediction selects actual midpoint, signed-short ball geometry and other negative key zero", () => {
+  for (const [key, point, increment] of [[-11, [115, 220], [2.5, 5]], [0, [103, 204], [8.5, 13]],
+    [-3, [0, 0], [60, 115]]]) {
+    const { state, input } = positionalPredictionFixture();
+    state.positionalAlignment.key = key;
+    const result = stepNativePostPublicationTail(state, null, input), event = result.events.at(-1);
+    assert([event.point.x, event.point.y].join() === point.join() &&
+      event.increment.join() === increment.join(), "Predicted point did not use the native key branch");
+  }
+});
+test("positional prediction includes old active motion and bounds publication before computing the new increment", () => {
+  const { state, input } = positionalPredictionFixture();
+  state.positionalAlignment = { ...state.positionalAlignment, active: true,
+    steps: 9, elapsed: 0, accumulated: [0, 0], increment: [2, 3] };
+  state.actorGeometry.field3665 = true;
+  input.publication = { owner: { kind: "area" },
+    scene: { matchesActor: false, bounds: { left: 0, top: 0, right: 132, bottom: 243 } } };
+  const result = stepNativePostPublicationTail(state, null, input), event = result.events.at(-1);
+  assert(event.point.x === 117 && event.point.y === 223 && event.increment.join() === "1.5,3.5" &&
+    result.state.actorGeometry.drawRect.left === 100 && result.state.positionalAlignment.elapsed === 0,
+    "Prediction used a working rectangle instead of the corrected actual rectangle or omitted active motion");
+});
+test("prediction keeps parent invalidations ordered and does not replay them while restoring", () => {
+  const { state, input } = positionalPredictionFixture(), delivered = [];
+  state.actorGeometry.field13c = true;
+  state.actorGeometry.dirtyRegions = [{ left: 1, top: 2, right: 3, bottom: 4 }];
+  input.publication = { owner: { kind: "sprite", emitInvalidation: event => { delivered.push(event); } } };
+  const result = stepNativePostPublicationTail(state, null, input);
+  assert(delivered.map(event => event.slot).join() === "72,68,72,68" &&
+    result.state.actorGeometry.field13c && !result.state.actorGeometry.field137 &&
+    result.state.actorGeometry.dirtyRegions !== state.actorGeometry.dirtyRegions,
+    "Parent invalidation was suppressed/replayed or copied regions alias the snapshot");
+});
+test("positional prediction consumes random frame and target samples without rolling back the random stream", () => {
+  const { state, input } = positionalPredictionFixture([0x4000002f, 102, 103,
+    0x4000003a, 17, 0x4000002f, 0, 0, 104, 0x40000006]);
+  const samples = [0, 4, 0]; let draws = 0;
+  const result = stepNativePostPublicationTail(state, () => samples[draws++], input);
+  assert(draws === 3 && result.events.filter(event => event.kind === "prediction-frame")
+    .map(event => event.frameId).join() === "103,104" && result.state.cursor === 0,
+    "Random scan, execution or target operand order differs");
+});
+test("positional increments wrap signed deltas and round to float32 after division", () => {
+  const { state, input } = positionalPredictionFixture([102, 103, 104, 0x40000006]);
+  state.positionalAlignment.target = { x: -2147483648, y: 221 };
+  const result = stepNativePostPublicationTail(state, null, input);
+  assert(result.state.positionalAlignment.increment[0] === Math.fround(2147483533 / 3) &&
+    result.state.positionalAlignment.increment[1] === Math.fround(1 / 3),
+    "Signed subtraction or stored single-precision division differs");
+});
+test("bounded primary orchestration wires setup through prediction and then applies restored motion on real frames", () => {
+  const { state, input } = positionalPredictionFixture([0x40000004, -11, 120, 230, 0x40000005,
+    101, 102, 103, 0x40000006]);
+  const first = stepNativePrimaryUpdate(state, input);
+  const second = stepNativePrimaryUpdate(first.state, input);
+  const third = stepNativePrimaryUpdate(second.state, input);
+  assert(first.frameId === 101 && first.state.positionalAlignment.increment.join() === "2.5,5" &&
+    second.frameId === 102 && second.state.actorGeometry.drawRect.left === 102 &&
+    third.frameId === 103 && third.state.actorGeometry.drawRect.left === 105 &&
+    third.state.actorGeometry.drawRect.top === 210 && !third.state.positionalAlignment.active &&
+    third.state.scriptFrameCount === state.scriptFrameCount + 3, "Prediction leaked into the real timeline or motion did not reach its target");
+});
+test("positional prediction rejects external snapshots and unsupported queue/lifecycle paths without mutating state", () => {
+  for (const change of [
+    state => { state.actionState.field32ec = 5; },
+    state => { state.callStack = [{}]; },
+    state => { state.blockState.stack = [{}]; },
+    state => { state.look = {}; },
+    state => { state.slots = [secondaryScriptSlot({ cursor: -1 })]; },
+    state => { state.words = [0x40000027, 42, 1, 102, 0x40000006]; },
+    state => { state.positionalAlignment.key = 999; },
+    state => { delete state.positionalAlignment.target; },
+  ]) {
+    const { state, input } = positionalPredictionFixture(); change(state);
+    const before = JSON.stringify(state); let error;
+    try { stepNativePostPublicationTail(state, null, input); } catch (caught) { error = caught; }
+    assert(error instanceof Error && JSON.stringify(state) === before, "Unsupported prediction silently succeeded or mutated its input");
+  }
+});
+test("nested positional alignment consumes the shared snapshot instead of stacking an independent rewind", () => {
+  const { state, input } = positionalPredictionFixture([0x40000009, 19, 0x40000005, 102,
+    0x40000009, 20, 103, 0x40000006]);
+  state.positionalAlignment.setupPending = true;
+  const delivered = [];
+  input.contacts = { contactPredicate64: true, species: "cat",
+    ballPoint: (key, rect) => ({ x: rect.left + key, y: rect.top + key }),
+    emitContact: event => { delivered.push(event); } };
+  const before = JSON.stringify(state), result = stepNativePostPublicationTail(state, null, input);
+  const frames = result.events.filter(event => event.kind === "prediction-frame");
+  assert(frames.map(event => event.frameId).join() === "102,102" &&
+    frames[0].events.some(event => event.kind === "prediction-snapshot" && event.reused) &&
+    frames[1].events.some(event => event.kind === "prediction-snapshot" && !event.reused) &&
+    result.events.some(event => event.kind === "prediction-restore-skipped"),
+    "Nested alignment allocated a fresh snapshot each time or the outer initializer restored a consumed snapshot");
+  assert(result.state.actorGeometry.drawRect.left === 105 && result.state.actorGeometry.drawRect.top === 210 &&
+    result.state.scriptFrameCount === state.scriptFrameCount + 1 && result.state.cursor === 4 &&
+    result.state.positionalAlignment.increment.join() === "0,0" &&
+    result.state.actionState.field32ec === 0 && delivered.length === 1 && delivered[0].key === 6 &&
+    JSON.stringify(state) === before, "Snapshot consumption did not retain later motion/cursor/counter or reenable contacts");
+});
+test("nested prediction selects the key before restoration but reads the target after restoration", () => {
+  const { state, input } = positionalPredictionFixture([0x40000004, -3, 900, 900,
+    0x40000005, 102, 103, 0x40000006]);
+  const result = stepNativePostPublicationTail(state, null, input);
+  const first = result.events.find(event => event.kind === "prediction-frame");
+  const inner = first.events.find(event => event.kind === "positional-alignment-initialized");
+  assert(inner.point.x === 0 && inner.point.y === 0 && inner.increment.join() === "120,230" &&
+    result.state.positionalAlignment.key === -3 && result.state.positionalAlignment.target.x === 900 &&
+    result.state.positionalAlignment.increment.join() === "450,450",
+    "Prediction retained the entry key or used the pre-restore target instead of the restored actor fields");
+});
+test("nested channel-only initialization does not consume the positional snapshot", () => {
+  const { state, input } = positionalPredictionFixture([0x40000007, 17, 10, 0x40000005, 102, 103, 0x40000006]);
+  const result = stepNativePostPublicationTail(state, null, input);
+  assert(result.events.some(event => event.kind === "prediction-restored") &&
+    !result.events.some(event => event.kind === "prediction-restore-skipped") &&
+    result.events.at(-1).point.x === 0 && result.events.at(-1).point.y === 0 &&
+    result.state.positionalAlignment.key === -11 && result.state.positionalAlignment.increment.join() === "60,115" &&
+    result.state.channels[17].mode === state.channels[17].mode && result.state.cursor === 0,
+    "Channel-only initialization consumed the snapshot or the outer point used its stale entry key");
+});
+test("prediction follows child frames but restores the root queue and saved selector cursor", () => {
+  const { state, input } = positionalPredictionFixture([0x40000027, 42, 1, 0x4000002f, 102, 103, 104, 0x40000006]);
+  const inventory = storedActionFixture([storedAction(42, 1, 1, [[201, 202, 203], [211, 212, 213]])]);
+  input.actionBoundary = { ...inventory, partner: null };
+  state.selector = secondarySelector(1); state.positionalAlignment.key = 0;
+  let draws = 0;
+  const result = stepNativePostPublicationTail(state, () => { draws++; return 0; }, input);
+  assert(result.events[0].steps === 2 && result.events.filter(event => event.kind === "prediction-frame")
+    .map(event => event.frameId).join() === "211,212" && result.events.at(-1).point.x === 212 &&
+    result.state.words === state.words && result.state.cursor === 0 &&
+    result.state.callStack.length === 0 && result.state.actionState.callDepth === 0 &&
+    result.state.selector.cursor === 1 && draws === 2, "Child queue or selector cursor replaced the root snapshot");
+  const replay = stepNativePrimaryUpdate(result.state, input, () => { draws++; return 0; });
+  assert(replay.frameId === 211 && replay.state.selector.cursor === 2 && draws === 3,
+    "Saved selector consumption failed to rewind or raw lookahead randomness was rewound");
+});
+test("prediction returns through child completion and consumes the parent's alignment frame before restoring", () => {
+  const { state, input } = positionalPredictionFixture([0x40000027, 42, 1, 102, 103, 104, 0x40000006]);
+  input.actionBoundary = { ...storedActionFixture([storedAction(42, 1, 1, [[201]])]), partner: null };
+  state.positionalAlignment.key = 0;
+  const result = stepNativePostPublicationTail(state, null, input);
+  const frames = result.events.filter(event => event.kind === "prediction-frame");
+  assert(frames.map(event => event.frameId).join() === "201,103,104" &&
+    frames[1].events.some(event => event.kind === "call-return") &&
+    frames[1].events.some(event => event.kind === "alignment-frame" && event.frameId === 102) &&
+    result.state.actionState.plannedState === state.actionState.plannedState &&
+    result.state.scriptFrameCount === state.scriptFrameCount && result.state.selector.cursor === 0 &&
+    result.state.words === state.words && result.state.callStack.length === 0,
+    "Prediction failed to return from the child or restored the child's queue instead of the root");
+});
+test("nested alignment inside a child consumes the root snapshot and later calls retain their selector progress", () => {
+  const { state, input } = positionalPredictionFixture([0x40000027, 42, 1, 102, 103, 104, 0x40000006]);
+  input.actionBoundary = { ...storedActionFixture([storedAction(42, 1, 1,
+    [[201, 0x40000004, -3, 900, 900, 0x40000005, 202, 203]])]), partner: null };
+  const result = stepNativePostPublicationTail(state, null, input);
+  const frames = result.events.filter(event => event.kind === "prediction-frame");
+  assert(frames.map(event => event.frameId).join() === "201,202,201" &&
+    frames[1].events.some(event => event.kind === "prediction-snapshot" && event.reused) &&
+    result.events.some(event => event.kind === "prediction-restore-skipped") &&
+    result.state.callStack.length === 1 && result.state.callStack[0].words.join() === state.words.join() &&
+    result.state.selector.cursor === 1 && result.state.actionState.field32ec === 0,
+    "Child alignment failed to restore/delete the root snapshot or rewound later preparation");
+});
+test("prediction snapshots created inside child queues restore their own cursor and actor state", () => {
+  const { state, input } = positionalPredictionFixture([0x40000027, 42, 1, 102, 0x40000006]);
+  input.actionBoundary = { ...storedActionFixture([storedAction(42, 1, 1,
+    [[201, 0x40000004, -11, 120, 230, 0x40000005, 202, 203]])]), partner: null };
+  const child = stepNativePrimaryUpdate({ ...state, deferredAlignment: false }, input);
+  assert(child.state.callStack.length === 1, "Fixture did not enter a native child queue");
+  const before = JSON.stringify(child.state), result = stepNativePrimaryUpdate(child.state, input);
+  assert(result.frameId === 202 && result.state.cursor === result.state.words.indexOf(203) &&
+    result.events.some(event => event.kind === "prediction-snapshot" && !event.reused && event.depth === 1) &&
+    result.events.some(event => event.kind === "prediction-restored" && event.depth === 1) &&
+    result.events.find(event => event.kind === "prediction-frame").frameId === 203 &&
+    result.state.actionState.callDepth === 1 && result.state.actionState.currentAction === 42 &&
+    result.state.actionState.field32ec === 0 && result.state.selector.cursor === 1 &&
+    result.state.scriptFrameCount === 2 && result.state.positionalAlignment.increment.join() === "5,10" &&
+    JSON.stringify(result.state.callStack) === JSON.stringify(child.state.callStack) &&
+    JSON.stringify(child.state) === before, "Child-owned snapshot restored the root or retained predicted actor state");
+});
+test("child-owned prediction retains progressed parent cursors after returning at either allocated depth", () => {
+  for (const depth of [1, 2]) {
+    const parent = [0x40000027, 42, 1, 102, 103, 104, 105, 106, 0x40000006];
+    const { state, input } = positionalPredictionFixture(depth === 1 ? parent : [0x40000027, 43, 1, 902, 903]);
+    input.actionBoundary = { ...storedActionFixture([
+      storedAction(42, 1, 1, [[201, 0x40000055, 0, 202, 203, 0x40000011]]),
+      storedAction(43, 1, 1, [parent]),
+    ]), partner: null };
+    const child = stepNativePrimaryUpdate({ ...state, deferredAlignment: false }, input);
+    const saved = { ...child.state, deferredAlignment: true }, before = JSON.stringify(saved);
+    const result = stepNativePostPublicationTail(saved, null, input), restoredParent = result.state.callStack.at(-1);
+    assert(result.events.filter(event => event.kind === "prediction-frame").map(event => event.frameId).join() === "103,104" &&
+      result.state.cursor === saved.cursor && result.state.words === saved.words &&
+      result.state.actionState.callDepth === depth && result.state.selector.cursor === depth &&
+      result.state.scriptFrameCount === saved.scriptFrameCount &&
+      restoredParent.cursor === restoredParent.words.indexOf(105) &&
+      result.state.blockState.previousResults.every(value => value === 0) &&
+      JSON.stringify(saved) === before, "Child restore rewound parent progress or failed to restore actor counters");
+    const resumed = stepNativePrimaryUpdate(result.state, input);
+    assert(resumed.frameId === 106 && resumed.state.actionState.callDepth === depth - 1,
+      "Restored parent cursor was rejected or returned to the original call instead of its progressed boundary");
+  }
+});
+test("child-owned prediction retains a reused queue and overwritten parent metadata even across frame-free calls", () => {
+  const { state, input } = positionalPredictionFixture([0x40000027, 42, 1, 0x40000002, 7,
+    0x40000027, 44, 1, 102, 103, 104, 105, 106, 0x40000006]);
+  const inventory = storedActionFixture([
+    storedAction(42, 1, 1, [[201, 0x40000055, 0, 202, 203, 0x40000011]]),
+    storedAction(44, 1, 1, [[0x40000003, 0x40000009, 19]]),
+    storedAction(7, 1, 1, [[]]),
+  ]);
+  input.actionBoundary = { ...inventory, partner: null };
+  const child = stepNativePrimaryUpdate({ ...state, deferredAlignment: false }, input);
+  const result = stepNativePostPublicationTail({ ...child.state, deferredAlignment: true }, null, input);
+  const frames = result.events.filter(event => event.kind === "prediction-frame"), parent = result.state.callStack[0];
+  assert(frames[0].events.filter(event => event.kind === "call-return").length === 2 &&
+    frames[0].events.some(event => event.kind === "call-enter" && event.actionId === 44) &&
+    frames.map(event => event.frameId).join() === "103,104" &&
+    result.state.words.join() === prepareNativeStoredAction(44, inventory).words.join() &&
+    result.state.cursor === child.state.cursor && result.state.actionState.currentAction === 42 &&
+    parent.currentAction === 7 && parent.plannedState === 9 && parent.cursor === parent.words.indexOf(105) &&
+    result.state.selector.cursor === 1 &&
+    result.events.some(event => event.kind === "prediction-restored" && event.depth === 1 && event.queueChanged),
+    "Inactive queue storage or saved parent metadata was lost between two returns in one update");
+  input.contacts = { contactPredicate64: true, species: "cat",
+    ballPoint: (key, rect) => ({ x: rect.left + key, y: rect.top + key }), emitContact: () => {} };
+  const resumed = stepNativePrimaryUpdate(result.state, input);
+  assert(resumed.frameId === 106 && resumed.state.actionState.currentAction === 7 &&
+    resumed.state.actionState.plannedState === 9 && resumed.state.cueMask === 1 << 19,
+    "Reused child words or overwritten parent return fields were replaced by snapshot values");
+});
+test("child-owned prediction preserves a completed parent's rebuilt queue and zero cursor", () => {
+  const { state, input } = positionalPredictionFixture([0x40000027, 42, 1, 0x40000003]);
+  input.actionBoundary = { ...storedActionFixture([
+    storedAction(42, 1, 1, [[201, 0x40000055, 0, 202, 203, 0x40000011]]),
+  ]), partner: null };
+  const child = stepNativePrimaryUpdate({ ...state, deferredAlignment: false }, input);
+  const result = stepNativePostPublicationTail({ ...child.state, deferredAlignment: true }, null, input);
+  const parent = result.state.callStack[0];
+  assert(parent.words.join() === String(0x40000003) && parent.cursor === 0 &&
+    parent.plannedState === 9 && parent.currentAction === -1 && result.state.cursor === child.state.cursor &&
+    result.state.actionState.callDepth === 1, "Child restore resurrected a completed parent program or reset its saved fields");
+  const resumed = stepNativePrimaryUpdate(result.state, input);
+  assert(resumed.complete && resumed.state.callStack.length === 0 && resumed.state.cursor === 0 &&
+    resumed.state.words.join() === String(0x40000003), "Restored parent zero cursor could not finish normally");
+});
+test("a reused child queue rejects a saved cursor beyond its new words without reviving the old program", () => {
+  const { state, input } = positionalPredictionFixture([0x40000027, 42, 1, 0x40000027, 44, 1, 102, 103, 104]);
+  input.actionBoundary = { ...storedActionFixture([
+    storedAction(42, 1, 1, [[201, 202, 203, 0x40000055, 0, 204, 205, 0x40000011]]),
+    storedAction(44, 1, 1, [[]]),
+  ]), partner: null };
+  let child = stepNativePrimaryUpdate({ ...state, deferredAlignment: false }, input);
+  child = stepNativePrimaryUpdate(child.state, input);
+  child = stepNativePrimaryUpdate(child.state, input);
+  const saved = { ...child.state, deferredAlignment: true }, before = JSON.stringify(saved);
+  let error;
+  try { stepNativePostPublicationTail(saved, null, input); } catch (caught) { error = caught; }
+  assert(error instanceof Error && /cursor.*boundary/.test(error.message) && JSON.stringify(saved) === before,
+    "Invalid child queue restoration was clamped, revived old words or mutated its input");
+});
+test("child snapshots restore inherited block counters only while shared parent cursors still match them", () => {
+  for (const skipped of [false, true]) {
+    const { state, input } = positionalPredictionFixture([
+      0x40000055, 1, 0x40000027, 42, 1, 102, 0x40000011, 103, 104, 0x40000006,
+    ]);
+    input.actionBoundary = { ...storedActionFixture([
+      storedAction(42, 1, 1, [skipped ? [201, 0x40000055, 0, 202, 203, 0x40000011] : [201, 202, 203]]),
+    ]), partner: null };
+    const child = stepNativePrimaryUpdate({ ...state, deferredAlignment: false }, input);
+    const saved = { ...child.state, deferredAlignment: true }, before = JSON.stringify(saved);
+    let result, error;
+    try { result = stepNativePostPublicationTail(saved, null, input); } catch (caught) { error = caught; }
+    if (skipped) {
+      assert(error instanceof Error && /block stack does not match/.test(error.message),
+        "Restore revived a parent loop already exited by its shared cursor");
+    } else {
+      assert(!error && result.state.blockState.stack.length === 1 &&
+        JSON.stringify(result.state.blockState) === JSON.stringify(saved.blockState) &&
+        result.state.callStack[0].cursor === saved.callStack[0].cursor,
+        "Child restoration lost the inherited active loop or its remaining count");
+    }
+    assert(JSON.stringify(saved) === before, "Child block restoration mutated its caller");
+  }
+});
+test("nested prediction can consume a root snapshot then create and consume a child-owned snapshot", () => {
+  const { state, input } = positionalPredictionFixture([0x40000027, 42, 1, 102, 103, 104, 105, 0x40000006]);
+  input.actionBoundary = { ...storedActionFixture([storedAction(42, 1, 1,
+    [[201, 0x40000004, -3, 900, 900, 0x40000005, 202, 203]])]), partner: null };
+  const result = stepNativePostPublicationTail(state, null, input);
+  const frames = result.events.filter(event => event.kind === "prediction-frame");
+  const snapshots = frames.flatMap(frame => frame.events.filter(event => event.kind === "prediction-snapshot"));
+  assert(frames.map(event => event.frameId).join() === "201,202,201,202" &&
+    snapshots.length === 2 && snapshots[0].reused && snapshots[0].depth === 0 &&
+    !snapshots[1].reused && snapshots[1].depth === 1 &&
+    frames[3].events.some(event => event.kind === "prediction-restored" && event.depth === 1) &&
+    result.events.some(event => event.kind === "prediction-restore-skipped") &&
+    result.state.cursor === result.state.words.indexOf(203) && result.state.callStack.length === 1 &&
+    result.state.selector.cursor === 1 && result.state.actionState.field32ec === 0,
+    "Snapshot recreation retained the old owner queue or incorrectly restored the outer root");
+});
+test("prediction counts loop frames lexically but executes and restores native loop counters", () => {
+  const { state, input } = positionalPredictionFixture([0x40000055, 3, 102, 0x40000011, 103, 0x40000006]);
+  state.positionalAlignment.key = 0;
+  const result = stepNativePostPublicationTail(state, null, input);
+  assert(result.events[0].steps === 2 && result.events.filter(event => event.kind === "prediction-frame")
+    .map(event => event.frameId).join() === "102,102" && result.events.at(-1).point.x === 102 &&
+    result.state.cursor === 0 && result.state.blockState.stack.length === 0 &&
+    result.state.blockState.previousResults.every(value => value === 0),
+    "Prediction multiplied the lexical count or retained speculative loop bookkeeping");
+});
+test("prediction can begin inside an active loop and restores its saved cursor and remaining count", () => {
+  const fixture = positionalPredictionFixture([0x40000055, 3, 102, 0x40000011, 103, 0x40000006]);
+  const first = stepNativePrimaryUpdate({ ...fixture.state, deferredAlignment: false }, fixture.input);
+  const state = { ...first.state, deferredAlignment: true }, before = JSON.stringify(state);
+  const result = stepNativePostPublicationTail(state, null, fixture.input);
+  assert(result.events[0].steps === 1 &&
+    result.events.find(event => event.kind === "prediction-frame").frameId === 102 &&
+    result.state.cursor === 3 && result.state.blockState.stack[0].remaining === 3 &&
+    JSON.stringify(state) === before, "Active-loop prediction failed to restore actor-owned block counters");
+});
+test("callback prediction samples skipped random frames and retains completion-rewritten queue contents", () => {
+  const { state, input } = positionalPredictionFixture([0x40000056, 7, 9,
+    0x4000002f, 102, 103, 0x40000011, 104, 105, 0x40000006]);
+  state.positionalAlignment.key = 0;
+  let draws = 0; const calls = [];
+  input.resolveCallback = (type, parameter) => { calls.push([type, parameter]); return 0; };
+  const result = stepNativePostPublicationTail(state, () => (++draws === 1 ? 0 : 4), input);
+  assert(result.events[0].steps === 3 && draws === 2 && JSON.stringify(calls) === "[[7,9]]" &&
+    result.events.filter(event => event.kind === "prediction-frame").map(event => event.frameId).join() === "104,105," &&
+    result.state.words.join() === String(0x40000003) && result.state.cursor === 0 &&
+    result.state.blockState.stack.length === 0 && result.events.at(-1).point.x === 105 &&
+    result.events.some(event => event.kind === "prediction-restored" && event.queueChanged),
+    "Prediction executed the lexical scan, rewound random/callback effects or resurrected an overwritten queue");
+});
+test("chance and else blocks execute during prediction without replacing the lexical scan count", () => {
+  const { state, input } = positionalPredictionFixture([0x40000057, 0, 102, 0x40000011,
+    0x40000059, 103, 0x40000011, 104, 0x40000006]);
+  let draws = 0;
+  const result = stepNativePostPublicationTail(state, () => { draws++; return 0; }, input);
+  const frames = result.events.filter(event => event.kind === "prediction-frame");
+  assert(result.events[0].steps === 3 && draws === 1 && frames.map(event => event.frameId).join() === "103,104," &&
+    frames[0].events.filter(event => event.kind === "block").map(event => event.count).join() === "0,1" &&
+    result.state.blockState.previousResults.every(value => value === 0),
+    "Chance/else used a scan-time draw or leaked speculative previous results");
+});
+test("pending alignment frames are consumed in prediction while the number of full updates stays lexical", () => {
+  const { state, input } = positionalPredictionFixture([102, 103, 0x40000006]);
+  state.actionState.alignmentPending = true;
+  const result = stepNativePostPublicationTail(state, null, input);
+  const frames = result.events.filter(event => event.kind === "prediction-frame");
+  assert(frames.map(event => event.frameId).join() === "103," &&
+    frames[0].events.some(event => event.kind === "alignment-frame" && event.frameId === 102) &&
+    result.state.actionState.alignmentPending && result.state.words.join() === String(0x40000003) &&
+    result.state.cursor === 0, "Prediction counted yields instead of native updates or undid shared queue rewriting");
+});
+test("prediction completion rewrites shared words and only restores a representable saved cursor", () => {
+  for (const cursor of [0, 1]) {
+    const { state, input } = positionalPredictionFixture([101, 102, 103]); state.cursor = cursor;
+    const result = stepNativePostPublicationTail(state, null, input);
+    assert(result.state.words.join() === String(0x40000003) && result.state.cursor === cursor,
+      "Completion restore put old words back or reset the saved cursor");
+    const next = stepNativePrimaryUpdate(result.state, input);
+    assert(next.complete && next.state.cursor === 0 && next.state.words[0] === 0x40000003,
+      "Restored queue could not continue through native completion handling");
+  }
+  const { state, input } = positionalPredictionFixture([101, 102, 103]); state.cursor = 2;
+  let error;
+  try { stepNativePostPublicationTail(state, null, input); } catch (caught) { error = caught; }
+  assert(error instanceof Error && /cursor.*boundary/.test(error.message) && state.words.length === 3 && state.cursor === 2,
+    "An out-of-bounds native restore was clamped, silently rewound or mutated its input");
+});
+test("recursive positional prediction has a shared depth budget rather than exhausting the JS call stack", () => {
+  const words = Array.from({ length: NATIVE_PRIMARY_LIMITS.predictionDepth + 1 },
+    (_, index) => [0x40000004, -3, 0, 0, 0x40000005, 100 + index]).flat();
+  words.push(0x40000006);
+  const { state, input } = positionalPredictionFixture(words);
+  state.positionalAlignment = { ...state.positionalAlignment, key: -3, target: { x: 0, y: 0 } };
+  const before = JSON.stringify(state); let error;
+  try { stepNativePostPublicationTail(state, null, input); } catch (caught) { error = caught; }
+  assert(error instanceof Error && /prediction depth budget/.test(error.message) && JSON.stringify(state) === before,
+    "Nested prediction overflowed the host stack or failed to enforce the explicit depth budget");
+});
+test("nested predictions share an update budget across snapshot destruction and recreation", () => {
+  for (const secondary of [false, true]) for (const count of [1366, 1367]) {
+    const { state, input } = positionalPredictionFixture([0x40000005, ...Array(count).fill(102), 0x40000006]);
+    state.positionalAlignment = { ...state.positionalAlignment, setupPending: true, key: -3, target: { x: 0, y: 0 } };
+    if (secondary) {
+      state.slots = [secondaryScriptSlot({ words: [201], repeats: 999 })];
+      input.secondary = { actions: [{ id: 42, variants: [[201]] }] };
+    }
+    let error, work = 0;
+    input.work = () => { work++; };
+    try { stepNativePostPublicationTail(state, null, input); } catch (caught) { error = caught; }
+    assert(work === NATIVE_PRIMARY_LIMITS.predictionUpdates * 23 &&
+      (count === 1366 ? error === undefined : error instanceof Error && /prediction update budget/.test(error.message)),
+      `Expected exactly 4096 updates ${count === 1366 ? "without" : "before"} failure (secondary=${secondary}), got ${work / 23}: ${error?.message ?? "no error"}`);
+  }
+});
+test("prediction sink failures propagate without retrying already delivered invalidations", () => {
+  const { state, input } = positionalPredictionFixture(), failure = new Error("parent invalidation failed");
+  state.actorGeometry.field13c = true; state.actorGeometry.dirtyRegions = [];
+  let calls = 0, error;
+  input.publication = { owner: { kind: "sprite", emitInvalidation: () => { if (++calls === 2) throw failure; } } };
+  try { stepNativePostPublicationTail(state, null, input); } catch (caught) { error = caught; }
+  assert(error === failure && calls === 2 && state.cursor === 0 && state.actionState.field32ec === 0,
+    "Prediction swallowed a failure, retried effects or left the input marked as predicting");
+});
+function sceneContactFixture(mask = 0) {
+  const delivered = [];
+  return { state: { actionState: { field32ec: 0 }, cueMask: mask, previousHoldPoint: { x: -9, y: -9 } },
+    input: { contactPredicate64: true, species: "cat", actorDrawRect: { left: 100, top: 200, right: 121, bottom: 240 },
+      ballPoint: (key, rect) => ({ x: rect.left + key, y: rect.top + key }),
+      emitContact: event => { delivered.push(event); } }, delivered };
+}
+test("scene contacts dispatch paired foot cues in key order with primary precedence and species bytes", () => {
+  for (const species of ["cat", "dog"]) {
+    const { state, input, delivered } = sceneContactFixture(
+      (1 << 19) | (1 << 23) | (1 << 24) | (1 << 21) | (1 << 26) | (1 << 27));
+    input.species = species;
+    const before = JSON.stringify(state), result = dispatchNativeSceneContacts(state, input);
+    assert(delivered.map(event => `${event.key}:${event.contactKind}`).join() === "6:0,7:1,8:0,9:1,null:2" &&
+      delivered.every(event => event.species === (species === "cat" ? 0 : 1) && !event.flag),
+      "Contact pairing, ordering, primary precedence or species-byte mapping differs");
+    assert(delivered[0].point.x === 106 && delivered[0].point.y === 206 &&
+      delivered[4].point.x === 110 && delivered[4].point.y === 240 &&
+      result.state === state && JSON.stringify(state) === before, "Contact location used stale hold/working coordinates or mutated actor state");
+    delivered[0].point.x = -100;
+    assert(result.events[0].point.x === 106, "Effect sink and returned event share mutable point storage");
+  }
+});
+test("each foot contact resolves its point immediately before delivery and retains the inverted predicate", () => {
+  const { state, input } = sceneContactFixture((1 << 19) | (1 << 20)), calls = [];
+  input.contactPredicate64 = false;
+  input.ballPoint = (key, rect) => { calls.push(`point:${key}:${rect.left}`); rect.left = -1; return { x: key, y: 0 }; };
+  input.emitContact = event => {
+    calls.push(`emit:${event.key}:${event.flag}`);
+    input.contactPredicate64 = true;
+  };
+  dispatchNativeSceneContacts(state, input);
+  assert(calls.join() === "point:6:100,emit:6:true,point:7:100,emit:7:true" && input.actorDrawRect.left === 100,
+    "Contact points were eagerly batched, predicate was resampled, or rectangle input was mutated");
+});
+test("cue 27 samples actual rectangle bottom-center with signed midpoint wrapping", () => {
+  const { state, input, delivered } = sceneContactFixture(1 << 27);
+  input.actorDrawRect = { left: 0x7fffffff, right: 0x7fffffff, top: -100, bottom: 7 };
+  delete input.ballPoint;
+  dispatchNativeSceneContacts(state, input);
+  assert(delivered.length === 1 && delivered[0].point.x === -1 && delivered[0].point.y === 7 &&
+    delivered[0].contactKind === 2, "Cue 27 used the saved hold point, geometric Y midpoint or a foot query");
+});
+test("contact script gate bypasses all inputs but zero cues still require the native predicate", () => {
+  const state = { actionState: { field32ec: 1 } };
+  assert(dispatchNativeSceneContacts(state).events[0].reason === "script-mode", "Script-mode gate read contact dependencies");
+  state.actionState.field32ec = 0; state.cueMask = 0x80000001;
+  assert(dispatchNativeSceneContacts(state, { contactPredicate64: false }).events.length === 0,
+    "Unrelated cues invented contact effects or required unused geometry");
+  let error;
+  try { dispatchNativeSceneContacts(state, {}); } catch (caught) { error = caught; }
+  assert(error instanceof Error, "Uncued contact invocation skipped its predicate contract");
+});
+test("no-area constraints do not suppress contact dispatch and contacts do not consume cue bits", () => {
+  const fixture = sceneConstraintFixture(), contacts = sceneContactFixture(1 << 19);
+  fixture.state.cueMask = contacts.state.cueMask;
+  const constrained = stepNativeSceneConstraints(fixture.state, { ...fixture.input, scene: null });
+  const first = dispatchNativeSceneContacts(constrained.state, contacts.input);
+  dispatchNativeSceneContacts(first.state, contacts.input);
+  assert(contacts.delivered.length === 2 && first.state.cueMask === 1 << 19 &&
+    first.state.geometry.drawRect.left === 20, "Contact dispatch was gated by room eligibility or consumed its cue bit");
+});
+test("contact dispatch rejects missing sinks, invalid snapshots and asynchronous results", () => {
+  for (const prepare of [
+    state => { delete state.actionState; },
+    state => { state.cueMask = -1; },
+    (state, input) => { delete input.contactPredicate64; },
+    (state, input) => { delete input.actorDrawRect; },
+    (state, input) => { input.species = "unknown"; },
+    (state, input) => { delete input.ballPoint; },
+    (state, input) => { input.ballPoint = () => Promise.resolve({ x: 0, y: 0 }); },
+    (state, input) => { input.ballPoint = () => ({ x: .5, y: 0 }); },
+    (state, input) => { delete input.emitContact; },
+    (state, input) => { input.emitContact = () => Promise.resolve(); },
+    (state, input) => { input.emitContact = () => true; },
+  ]) {
+    const { state, input } = sceneContactFixture(1 << 19); prepare(state, input);
+    const before = JSON.stringify(state);
+    let error;
+    try { dispatchNativeSceneContacts(state, input); } catch (caught) { error = caught; }
+    assert(error instanceof Error && JSON.stringify(state) === before, "Invalid contact dispatch silently succeeded or changed actor state");
+  }
+});
+test("contact sink failures propagate in order without retrying earlier effects", () => {
+  const { state, input } = sceneContactFixture((1 << 19) | (1 << 20) | (1 << 21));
+  const calls = [], failure = new Error("Contact sink failed"), before = JSON.stringify(state);
+  input.emitContact = event => { calls.push(event.key); if (event.key === 7) throw failure; };
+  let error;
+  try { dispatchNativeSceneContacts(state, input); } catch (caught) { error = caught; }
+  assert(error === failure && calls.join() === "6,7" && JSON.stringify(state) === before,
+    "Contact failure was swallowed, later contacts ran, or prior external effects were retried");
+});
+function actorGeometryFixture() {
+  return { state: { geometry: { drawRect: { left: 100, top: 100, right: 120, bottom: 120 } },
+    previousHoldPoint: { x: -7, y: -8 }, ballState: new Uint8Array(0x134),
+    actorGeometry: { drawRect: { left: 10, top: 20, right: 30, bottom: 40 },
+      auxiliaryRect: { left: 1, top: 2, right: 3, bottom: 4 }, dirtyRegions: [{ left: 2, top: 3, right: 4, bottom: 5 }],
+      field137: false, field13c: false, field3665: true, field3bcc: false } },
+    input: { owner: { kind: "area" },
+      scene: { matchesActor: false, bounds: { left: 0, top: 0, right: 200, bottom: 200 } } } };
+}
+test("actor publication clears auxiliary geometry and dirties the actor without replacing the working rectangle", () => {
+  const { state, input } = actorGeometryFixture(), before = JSON.stringify(state);
+  const result = setNativeActorDrawRect(state, state.geometry.drawRect, input), actor = result.state.actorGeometry;
+  assert(actor.drawRect.left === 100 && actor.field3bcc && actor.field137 && actor.field13c &&
+    Object.values(actor.auxiliaryRect).every(value => value === 0), "Rectangle publication omitted native invalidation");
+  assert(result.state.geometry === state.geometry && result.state.ballState === state.ballState &&
+    result.state.previousHoldPoint === state.previousHoldPoint && actor.dirtyRegions === state.actorGeometry.dirtyRegions &&
+    JSON.stringify(state) === before, "Publication altered working geometry, saved hold point, pose or input state");
+  result.events[0].drawRect.left = -100;
+  assert(actor.drawRect.left === 100, "Published rectangle shares storage with its event");
+});
+test("actor bounds gates avoid unused scene dependencies but still invalidate geometry", () => {
+  for (const [owner, enabled, reason] of [[null, true, "no-area"], [{ kind: "host" }, true, "no-area"],
+    [{ kind: "area" }, false, "disabled"]]) {
+    const { state } = actorGeometryFixture(); state.actorGeometry.field3665 = enabled;
+    const result = setNativeActorDrawRect(state, state.geometry.drawRect, { owner });
+    assert(result.events.at(-1).reason === reason && result.state.actorGeometry.field137 &&
+      result.state.actorGeometry.field13c, "Bounds gate skipped invalidation or required unused scene state");
+  }
+});
+test("parent-sprite invalidation forwards new rectangle before old regions only when field13c is set", () => {
+  for (const dirty of [false, true]) {
+    const { state } = actorGeometryFixture(), calls = []; state.actorGeometry.field13c = dirty;
+    const result = setNativeActorDrawRect(state, state.geometry.drawRect, {
+      owner: { kind: "sprite", emitInvalidation: event => { calls.push(event); } } });
+    assert(calls.map(event => event.slot).join() === (dirty ? "72,68" : "68") &&
+      calls.every(event => event.force) && !result.state.actorGeometry.field137 &&
+      result.state.actorGeometry.field13c === dirty, "Parent invalidation order or child dirty flags differ");
+    assert(calls.at(-1).regions[0].left === 2, "Dirty region collection was confused with a rectangle");
+    calls.at(-1).regions[0].left = 500;
+    assert(state.actorGeometry.dirtyRegions[0].left === 2 &&
+      result.events.find(event => event.slot === 0x44).regions[0].left === 2,
+      "Owner sink shares dirty region storage with state or events");
+    if (dirty) {
+      assert(calls[0].rect.left === 100, "Parent received the pre-publication rectangle");
+      calls[0].rect.left = 400;
+      assert(result.state.actorGeometry.drawRect.left === 100 &&
+        result.events.find(event => event.slot === 0x48).rect.left === 100, "Parent rect request aliases state or events");
+    }
+  }
+});
+test("parent invalidation delivers even an empty dirty-region collection", () => {
+  const { state } = actorGeometryFixture(), calls = [];
+  state.actorGeometry.dirtyRegions = [];
+  setNativeActorDrawRect(state, state.geometry.drawRect,
+    { owner: { kind: "sprite", emitInvalidation: event => { calls.push(event); } } });
+  assert(calls.length === 1 && calls[0].slot === 0x44 && calls[0].regions.length === 0,
+    "Empty dirty regions incorrectly bypassed the parent's dirty flag update");
+});
+test("actor bounds select game bounds for an absent scene or matching reference sprite", () => {
+  for (const scene of [null, { matchesActor: true }, { matchesActor: false,
+    bounds: { left: 20, top: 30, right: 60, bottom: 70 } }]) {
+    const { state } = actorGeometryFixture();
+    const input = { owner: { kind: "area" }, scene };
+    if (scene?.matchesActor === false) {
+      Object.defineProperty(input, "gameBounds", { get() { throw new Error("Unused game bounds read"); } });
+    } else input.gameBounds = { left: 0, top: 0, right: 50, bottom: 50 };
+    const result = setNativeActorDrawRect(state, { left: 80, top: 90, right: 100, bottom: 110 }, input);
+    const actor = result.state.actorGeometry, game = scene === null || scene.matchesActor;
+    assert(actor.drawRect.right === (game ? 50 : 60) && actor.drawRect.bottom === (game ? 50 : 70) &&
+      result.events.find(event => event.kind === "actor-bounds").source === (game ? "game" : "scene"),
+      "Scene identity gate chose the wrong bounds");
+  }
+});
+test("actor clamps right bottom left top once and retains oversized rectangles", () => {
+  const { state, input } = actorGeometryFixture();
+  input.scene.bounds = { left: 0, top: 0, right: 10, bottom: 10 };
+  const result = setNativeActorDrawRect(state, { left: -15, top: -25, right: 15, bottom: 25 }, input);
+  assert(result.events.filter(event => event.kind === "actor-edge").map(event => event.edge).join() ===
+    "right,bottom,left,top", "Actor bounds correction order differs");
+  assert(JSON.stringify(result.state.actorGeometry.drawRect) === JSON.stringify({ left: 0, top: 0, right: 30, bottom: 50 }) &&
+    result.events.filter(event => event.kind === "actor-invalidation").length === 2,
+    "Oversized actor was resized, repeatedly clamped or failed to invalidate after correction");
+});
+test("an actor exactly on bounds does not receive a second invalidation or an auxiliary rectangle", () => {
+  const { state, input } = actorGeometryFixture(), rect = input.scene.bounds;
+  const result = setNativeActorDrawRect(state, rect, input);
+  assert(result.events.map(event => event.kind).join() === "actor-rectangle,actor-invalidation,actor-bounds" &&
+    Object.values(result.state.actorGeometry.auxiliaryRect).every(value => value === 0),
+    "Equality triggered correction or retained the cleared auxiliary cache");
+});
+test("actor auxiliary correction uses midpoint differences rather than the edge translation", () => {
+  const { state, input } = actorGeometryFixture();
+  input.scene.bounds = { left: 1, top: 0, right: 100, bottom: 100 };
+  const result = setNativeActorDrawRect(state, { left: -1, top: 0, right: 0, bottom: 1 }, input);
+  assert(result.state.actorGeometry.drawRect.left === 1 && result.state.actorGeometry.drawRect.right === 2 &&
+    result.state.actorGeometry.auxiliaryRect.left === 0 && result.state.actorGeometry.auxiliaryRect.right === 1,
+    "Auxiliary rectangle incorrectly copied corrected geometry instead of truncated midpoint movement");
+});
+test("an all-zero actual rectangle keeps the auxiliary sentinel after bounds correction", () => {
+  const { state, input } = actorGeometryFixture();
+  input.scene.bounds = { left: 10, top: 20, right: 30, bottom: 40 };
+  const result = setNativeActorDrawRect(state, { left: 0, top: 0, right: 0, bottom: 0 }, input);
+  assert(result.state.actorGeometry.drawRect.left === 10 && result.state.actorGeometry.drawRect.top === 20 &&
+    Object.values(result.state.actorGeometry.auxiliaryRect).every(value => value === 0) &&
+    !result.events.some(event => event.kind === "actor-auxiliary-rectangle"), "Zero auxiliary sentinel was translated");
+});
+test("actor edge and midpoint arithmetic preserves signed32 wrapping independently", () => {
+  const { state, input } = actorGeometryFixture();
+  input.scene.bounds = { left: 0x7ffffffe, top: 0, right: 0x7fffffff, bottom: 10 };
+  const result = setNativeActorDrawRect(state, { left: -0x80000000, top: 0, right: -0x7fffffff, bottom: 2 }, input);
+  assert(result.events.find(event => event.kind === "actor-edge").value === -2 &&
+    result.state.actorGeometry.drawRect.left === 0x7ffffffe &&
+    result.state.actorGeometry.auxiliaryRect.left === 0x7fffffff &&
+    result.state.actorGeometry.auxiliaryRect.right === -0x80000000, "Signed wrapping was replaced by geometric arithmetic");
+});
+test("hold-point setter returns the actual post-clamp point and not the requested target", () => {
+  const { state, input } = actorGeometryFixture();
+  state.actorGeometry.drawRect = { left: 20, top: 20, right: 30, bottom: 30 };
+  input.scene.bounds = { left: 0, top: 0, right: 10, bottom: 10 };
+  const before = JSON.stringify(state), result = setNativeActorHoldPoint(state, { x: 3, y: 4 }, input);
+  assert(result.point.x === 5 && result.point.y === 5 && result.state.actorGeometry.drawRect.left === 0 &&
+    result.state.actorGeometry.drawRect.top === 0 && JSON.stringify(state) === before,
+    "Hold-point placement skipped bounds, returned the request or mutated its input");
+});
+test("hold-point setter preserves native signed midpoint behavior across zero and integer wrap", () => {
+  const { state } = actorGeometryFixture();
+  state.actorGeometry.drawRect = { left: 0, top: 0, right: 1, bottom: 1 };
+  const negative = setNativeActorHoldPoint(state, { x: -1, y: -1 }, { owner: null });
+  assert(negative.state.actorGeometry.drawRect.left === -1 && negative.point.x === 0 && negative.point.y === 0,
+    "Odd negative rectangles were forced to the requested midpoint");
+  state.actorGeometry.drawRect = { left: 0x7fffffff, top: 0, right: 0x7fffffff, bottom: 0 };
+  const wrapped = setNativeActorHoldPoint(state, { x: 0, y: 0 }, { owner: null });
+  assert(wrapped.state.actorGeometry.drawRect.left === -0x80000000 && wrapped.point.x === 0,
+    "Hold-point offset or final midpoint did not wrap signed32");
+});
+test("publication rejects incomplete snapshots and missing reached owner or bounds dependencies", () => {
+  for (const prepare of [
+    (state, input) => { delete state.actorGeometry; },
+    (state, input) => { state.actorGeometry.field3665 = 1; },
+    (state, input) => { state.actorGeometry.auxiliaryRect.left = .5; },
+    (state, input) => { delete input.owner; },
+    (state, input) => { input.owner = { kind: "unknown" }; },
+    (state, input) => { delete input.scene; },
+    (state, input) => { input.scene = { matchesActor: true }; },
+    (state, input) => { input.scene.bounds.left = .5; },
+    (state, input) => { input.owner = { kind: "sprite" }; },
+    (state, input) => { input.owner = { kind: "sprite", emitInvalidation: () => {} }; delete state.actorGeometry.dirtyRegions; },
+    (state, input) => { input.owner = { kind: "sprite", emitInvalidation: () => Promise.resolve() }; },
+  ]) {
+    const { state, input } = actorGeometryFixture(); prepare(state, input);
+    const before = JSON.stringify(state);
+    let error;
+    try { setNativeActorDrawRect(state, state.geometry.drawRect, input); } catch (caught) { error = caught; }
+    assert(error instanceof Error && JSON.stringify(state) === before, "Invalid publication silently succeeded or mutated state");
+  }
+  const { state } = actorGeometryFixture();
+  let error;
+  try { setNativeActorHoldPoint(state, { x: .5, y: 0 }, { owner: null }); } catch (caught) { error = caught; }
+  assert(error instanceof Error, "Invalid hold target was rounded silently");
+});
+test("owner invalidation failures propagate without retrying or delivering later requests", () => {
+  for (const slot of [0x48, 0x44]) {
+    const { state } = actorGeometryFixture(), calls = [], failure = new Error("Owner failed");
+    state.actorGeometry.field13c = true;
+    const before = JSON.stringify(state);
+    let error;
+    try {
+      setNativeActorDrawRect(state, state.geometry.drawRect, { owner: { kind: "sprite", emitInvalidation: event => {
+        calls.push(event.slot); if (event.slot === slot) throw failure;
+      } } });
+    } catch (caught) { error = caught; }
+    assert(error === failure && calls.join() === (slot === 0x48 ? "72" : "72,68") && JSON.stringify(state) === before,
+      "Owner failure was hidden, retried, or continued through later effects");
+  }
+});
+test("contacts sample old actor geometry before publishing the working rectangle", () => {
+  const { state, input } = actorGeometryFixture(), contacts = sceneContactFixture(1 << 19), points = [];
+  state.actionState = contacts.state.actionState; state.cueMask = contacts.state.cueMask;
+  const dispatched = dispatchNativeSceneContacts(state, { ...contacts.input, actorDrawRect: state.actorGeometry.drawRect,
+    emitContact: event => { points.push(event.point); } });
+  const published = setNativeActorDrawRect(dispatched.state, dispatched.state.geometry.drawRect, input);
+  assert(points[0].x === 16 && points[0].y === 26 && published.state.actorGeometry.drawRect.left === 100 &&
+    state.actorGeometry.drawRect.left === 10, "Publication occurred before contact sampling or changed prior state");
+});
+test("native foot rasterization preserves top-down rows, opaque zero and transparent gaps", () => {
+  const frame = { width: 3, height: 2, indices: [null, 0, 255, 7, null, 1] };
+  const palette = Array.from({ length: 256 }, (_, index) => `#${index.toString(16).padStart(2, "0").repeat(3)}`);
+  const before = JSON.stringify({ frame, palette }), result = rasterNativeFootSprite(frame, palette);
+  assert(result.width === 3 && result.height === 2 && Array.from(result.data).join() ===
+    "0,0,0,0,0,0,0,255,255,255,255,255,7,7,7,255,0,0,0,0,1,1,1,255",
+    "Sprite raster flipped rows, lost opaque zero or colored transparent runs");
+  const canvas = document.createElement("canvas"); canvas.width = 3; canvas.height = 2;
+  const context = canvas.getContext("2d");
+  context.putImageData(new ImageData(result.data, 3, 2), 0, 0);
+  assert(context.getImageData(0, 1, 1, 1).data.join() === "7,7,7,255" &&
+    JSON.stringify({ frame, palette }) === before, "Canvas sprite pixels differ or rasterization mutated its inputs");
+});
+test("native foot rasterization requires complete indices and an explicit valid scene palette", () => {
+  for (const prepare of [
+    (frame, palette) => { frame.width = 0; },
+    (frame, palette) => { frame.height = 1.5; },
+    (frame, palette) => { frame.width = 65536; },
+    (frame, palette) => { frame.width = 2048; frame.height = 2048; },
+    (frame, palette) => { frame.indices = []; },
+    (frame, palette) => { frame.indices = Array(1); },
+    (frame, palette) => { frame.indices = [256]; },
+    (frame, palette) => { frame.indices = [-1]; },
+    (frame, palette) => { palette.pop(); },
+    (frame, palette) => { delete palette[3]; },
+    (frame, palette) => { palette[3] = "red"; },
+  ]) {
+    const frame = { width: 1, height: 1, indices: [null] }, palette = Array(256).fill("#123456");
+    prepare(frame, palette);
+    let error;
+    try { rasterNativeFootSprite(frame, palette); } catch (caught) { error = caught; }
+    assert(error instanceof Error, "Invalid sprite data or missing palette silently rasterized");
+  }
+});
+function downloadAreaContactFixture(surface = 1) {
+  const delivered = [];
+  return { contact: { point: { x: 2, y: 2 }, species: 0, contactKind: 0, flag: false },
+    input: { surface: { bounds: { left: 0, top: 0, right: 4, bottom: 4 },
+      width: 2, cellSize: 2, values: new Uint8Array(4).fill(surface) },
+      soundBases: Array.from({ length: 13 }, (_, index) => 100 + index),
+      emitSound: event => { delivered.push(event); },
+      emitFootSprite: event => { delivered.push(event); } }, delivered };
+}
+test("area surface sampling clamps all edges and uses absolute screen grid coordinates", () => {
+  const input = { bounds: { left: 2, top: 2, right: 6, bottom: 6 }, width: 3, cellSize: 2,
+    values: Uint8Array.from({ length: 9 }, (_, index) => index) };
+  for (const [point, expected] of [
+    [{ x: -50, y: -50 }, 4], [{ x: 6, y: 6 }, 8], [{ x: 500, y: 500 }, 8],
+    [{ x: 2, y: 5 }, 7], [{ x: 5, y: 2 }, 5], [{ x: 3, y: 3 }, 4],
+  ]) assert(sampleNativeAreaSurface(point, input) === expected, "Surface grid origin or edge clamping differs");
+});
+test("area surface division truncates signed coordinates and grid addressing wraps signed32", () => {
+  const input = { bounds: { left: -2, top: -2, right: 4, bottom: 5 }, width: 2, cellSize: 4,
+    values: new Uint8Array([7, 8, 9, 10]) };
+  assert(sampleNativeAreaSurface({ x: -1, y: -1 }, input) === 7, "Negative coordinate division used floor");
+  input.bounds = { left: 0, top: 0, right: 2, bottom: 5 };
+  input.width = 0x40000000; input.cellSize = 1;
+  assert(sampleNativeAreaSurface({ x: 1, y: 4 }, input) === 8, "Native grid address did not wrap");
+});
+test("area surfaces reject incomplete or invalid grid snapshots instead of inventing a material", () => {
+  for (const prepare of [
+    (point, input) => { point.x = .5; },
+    (point, input) => { input.bounds.right = input.bounds.left; },
+    (point, input) => { input.cellSize = 0; },
+    (point, input) => { input.width = -1; },
+    (point, input) => { input.values = [1, 1, 1, 1]; },
+    (point, input) => { input.values = new Uint8Array(1); },
+  ]) {
+    const { contact, input } = downloadAreaContactFixture(); prepare(contact.point, input.surface);
+    let error;
+    try { sampleNativeAreaSurface(contact.point, input.surface); } catch (caught) { error = caught; }
+    assert(error instanceof Error, "Invalid surface snapshot silently sampled a fallback");
+  }
+});
+test("DownloadArea sound IDs use every species/kind group and exactly one shifted random draw", () => {
+  for (const species of [0, 1]) for (const contactKind of [0, 1, 2]) for (const raw of [0, 3, 4, 36, 40, 32767]) {
+    const { contact, input, delivered } = downloadAreaContactFixture(3);
+    Object.assign(contact, { species, contactKind });
+    let draws = 0;
+    const result = consumeNativeDownloadAreaContact(contact, input, () => { draws++; return raw; });
+    assert(draws === 1 && result.events.length === 1 && delivered[0].id ===
+      1030 + 40 * (3 * species + contactKind) + (raw >> 2) % 10 &&
+      delivered[0].parameters.join() === "0,100,0,0", "Sound grouping, variation or call parameters differ");
+  }
+});
+test("DownloadArea sound arithmetic retains signed32 wrapping", () => {
+  const { contact, input, delivered } = downloadAreaContactFixture(0);
+  input.soundBases[0] = 0x7fffffff;
+  consumeNativeDownloadAreaContact(contact, input, () => 36);
+  assert(delivered[0].id === -1, "Native sound ID arithmetic did not wrap");
+});
+test("DownloadArea foot sprite codes cover only the five native surfaces and retain original points", () => {
+  for (let surface = 0; surface <= 12; surface++) {
+    const { contact, input, delivered } = downloadAreaContactFixture(surface);
+    contact.point = { x: -20, y: 90 };
+    const before = JSON.stringify({ contact, surface: input.surface, soundBases: input.soundBases });
+    const result = consumeNativeDownloadAreaContact(contact, input, () => 0);
+    const code = ({ 1: "D1", 2: "G1", 5: "C1", 11: "S1", 12: "W1" })[surface];
+    assert(delivered.length === (code ? 2 : 1) && delivered[0].kind === "scene-sound",
+      "Foot effect preceded sound or an unsupported surface spawned a sprite");
+    if (code) {
+      const sprite = delivered[1];
+      assert(sprite.code === code && sprite.point.x === -20 && sprite.point.y === 90 &&
+        sprite.idStart === 4000 && sprite.insertionIndex === -1, "Sprite request used clamped coordinates or wrong native parameters");
+      sprite.point.x = 999;
+      assert(result.events[1].point.x === -20, "Foot sink shares point storage with returned events");
+    }
+    delivered[0].parameters[0] = 1;
+    assert(result.events[0].parameters[0] === 0 &&
+      JSON.stringify({ contact, surface: input.surface, soundBases: input.soundBases }) === before,
+      "Contact consumer mutated its input or shares sound parameters with its sink");
+  }
+});
+test("DownloadArea final flag and kind two suppress only foot sprites, never sound or random consumption", () => {
+  for (const contactKind of [0, 1, 2]) for (const flag of [false, true]) {
+    const { contact, input, delivered } = downloadAreaContactFixture();
+    Object.assign(contact, { contactKind, flag });
+    if (flag || contactKind === 2) delete input.emitFootSprite;
+    let draws = 0;
+    consumeNativeDownloadAreaContact(contact, input, () => { draws++; return 0; });
+    assert(draws === 1 && delivered.length === (flag || contactKind === 2 ? 1 : 2),
+      "Flag muted sound, skipped randomness or failed to gate the sprite");
+  }
+});
+test("DownloadArea rejects missing sound mappings, sinks, invalid contacts and asynchronous effects", () => {
+  for (const prepare of [
+    (contact, input) => { contact.species = "cat"; },
+    (contact, input) => { contact.contactKind = 3; },
+    (contact, input) => { delete contact.flag; },
+    (contact, input) => { delete input.soundBases[1]; },
+    (contact, input) => { input.soundBases[1] = .5; },
+    (contact, input) => { delete input.emitSound; },
+    (contact, input) => { input.emitSound = () => Promise.resolve(); },
+    (contact, input) => { delete input.emitFootSprite; },
+    (contact, input) => { input.emitFootSprite = () => Promise.resolve(); },
+  ]) {
+    const { contact, input } = downloadAreaContactFixture(); prepare(contact, input);
+    let error;
+    try { consumeNativeDownloadAreaContact(contact, input, () => 0); } catch (caught) { error = caught; }
+    assert(error instanceof Error, "Invalid DownloadArea contact silently succeeded");
+  }
+});
+test("DownloadArea failures stop at the failing effect without replaying sound", () => {
+  for (const stage of ["random", "sound", "sprite"]) {
+    const { contact, input } = downloadAreaContactFixture(), calls = [], failure = new Error(stage);
+    const invoke = name => { calls.push(name); if (name === stage) throw failure; };
+    input.emitSound = () => { invoke("sound"); };
+    input.emitFootSprite = () => { invoke("sprite"); };
+    let error;
+    try { consumeNativeDownloadAreaContact(contact, input, () => { invoke("random"); return 0; }); }
+    catch (caught) { error = caught; }
+    assert(error === failure && calls.join() ===
+      (stage === "random" ? "random" : stage === "sound" ? "random,sound" : "random,sound,sprite"),
+      "Effect failure was swallowed, retried or allowed later effects to run");
+  }
+});
+test("cue dispatch drives DownloadArea sound and foot requests before the next key query", () => {
+  const { state, input } = sceneContactFixture((1 << 19) | (1 << 24) | (1 << 27));
+  const area = downloadAreaContactFixture(), calls = [];
+  input.ballPoint = key => { calls.push(`point:${key}`); return { x: 2, y: 2 }; };
+  area.input.emitSound = event => { calls.push(`sound:${event.id}`); };
+  area.input.emitFootSprite = event => { calls.push(`foot:${event.code}`); };
+  input.emitContact = contact => { consumeNativeDownloadAreaContact(contact, area.input,
+    () => { calls.push("random"); return 0; }); };
+  dispatchNativeSceneContacts(state, input);
+  assert(calls.join() === "point:6,random,sound:1010,foot:D1,point:7,random,sound:1050,foot:D1,random,sound:1090",
+    "Scene consumer effects were batched, reordered or added a kind-two sprite");
+});
+test("scene constraints save the old actor hold point before the script-mode bypass", () => {
+  const { state, input } = sceneConstraintFixture();
+  state.actionState.field32ec = -1; state.previousHoldPoint = { x: 1, y: 2 };
+  delete input.scene;
+  const before = JSON.stringify(state), result = stepNativeSceneConstraints(state, input);
+  assert(result.state.previousHoldPoint.x === 110 && result.state.previousHoldPoint.y === 110 &&
+    result.events.map(event => event.kind).join() === "hold-point,scene-constraints-skipped" &&
+    result.events[1].reason === "script-mode", "Hold point came from the working rectangle or was skipped by field32ec");
+  assert(result.state.geometry.drawRect.left === 20 && result.state.channels === state.channels &&
+    result.state.ballState === state.ballState && JSON.stringify(state) === before, "Hold capture advanced unrelated state or mutated input");
+});
+test("native hold points wrap signed edge sums and truncate negative halves toward zero", () => {
+  const { state, input } = sceneConstraintFixture();
+  input.scene = null;
+  input.actorDrawRect = { left: 0x7fffffff, right: 0x7fffffff, top: -3, bottom: 0 };
+  const result = stepNativeSceneConstraints(state, input);
+  assert(result.state.previousHoldPoint.x === -1 && result.state.previousHoldPoint.y === -1 &&
+    result.events[1].reason === "no-area", "Native midpoint arithmetic or no-area gate differs");
+  input.actorDrawRect.top = -1;
+  assert(Object.is(stepNativeSceneConstraints(state, input).state.previousHoldPoint.y, 0), "Midpoint preserved negative zero");
+});
+test("scene edge constraints preserve partial overlap and exact edge contact", () => {
+  const { state, input } = sceneConstraintFixture();
+  for (const rect of [
+    { left: -20, top: -20, right: 10, bottom: 10 },
+    { left: 190, top: 190, right: 220, bottom: 220 },
+    { left: -20, top: -20, right: 0, bottom: 0 },
+    { left: 200, top: 200, right: 220, bottom: 220 },
+  ]) {
+    state.geometry.drawRect = rect;
+    const result = stepNativeSceneConstraints(state, input);
+    assert(JSON.stringify(result.state.geometry.drawRect) === JSON.stringify(rect) && result.events.length === 1,
+      "Native overlap constraint became a whole-rectangle clamp or moved exact contact");
+  }
+});
+test("scene edge constraints restore fully outside rectangles in native sequential order", () => {
+  const { state, input } = sceneConstraintFixture();
+  state.geometry.drawRect = { left: -30, top: -40, right: -10, bottom: -20 };
+  let result = stepNativeSceneConstraints(state, input);
+  assert(JSON.stringify(result.state.geometry.drawRect) === '{"left":-20,"top":-20,"right":0,"bottom":0}' &&
+    result.events.slice(1).map(event => event.edge).join() === "left,top", "Left/top overlap correction differs");
+  state.geometry.drawRect = { left: 210, top: 220, right: 230, bottom: 240 };
+  result = stepNativeSceneConstraints(state, input);
+  assert(JSON.stringify(result.state.geometry.drawRect) === '{"left":200,"top":200,"right":220,"bottom":220}' &&
+    result.events.slice(1).map(event => event.edge).join() === "right,bottom", "Right/bottom overlap correction differs");
+  state.geometry.drawRect = { left: 20, top: 20, right: -20, bottom: -20 };
+  input.scene.bounds = { left: 0, top: 0, right: 10, bottom: 10 };
+  result = stepNativeSceneConstraints(state, input);
+  assert(result.events.slice(1).map(event => event.edge).join() === "left,top,right,bottom" &&
+    JSON.stringify(result.state.geometry.drawRect) === '{"left":10,"top":10,"right":-30,"bottom":-30}',
+    "Later edge tests used the original rectangle or normalized an inverted rectangle");
+});
+test("ground correction samples the working midpoint then foot keys using the actual actor rectangle", () => {
+  const { state, input } = sceneConstraintFixture(), calls = [];
+  Object.assign(input.scene, { groundEligible: true, forceFootChecks: false, frameFlags: 0,
+    groundY: point => { calls.push(["ground", point.x, point.y]); return 150; },
+    ballPoint: (key, rect) => {
+      calls.push(["foot", key, rect.left, rect.top]); rect.left = -999;
+      return { x: key, y: 100 + key };
+    } });
+  const before = JSON.stringify({ state, input }), result = stepNativeSceneConstraints(state, input);
+  assert(JSON.stringify(calls) === JSON.stringify([["ground",30,30],
+    ["foot",6,100,100],["ground",6,106],["foot",7,100,100],["ground",7,107],
+    ["foot",8,100,100],["ground",8,108],["foot",9,100,100],["ground",9,109]]),
+    "Ground sampling order or foot coordinate origin differs");
+  assert(result.state.geometry.drawRect.top === 64 && result.state.geometry.drawRect.bottom === 84 &&
+    result.events.at(-1).kind === "ground-correction" && result.events.at(-1).value === 44 &&
+    JSON.stringify({ state, input }) === before, "Ground correction did not choose maximum positive displacement or mutated inputs");
+});
+test("frame masks skip their foot samples unless boundary proximity or the force predicate overrides", () => {
+  for (const [right, forceFootChecks, expected] of [[5, false, ""], [4, false, "6,7,8,9"], [5, true, "6,7,8,9"]]) {
+    const { state, input } = sceneConstraintFixture(), keys = [];
+    state.geometry.drawRect = { left: -10, top: 20, right, bottom: 40 };
+    Object.assign(input.scene, { groundEligible: true, forceFootChecks, frameFlags: 0x78,
+      groundY: () => 100, ballPoint: key => { keys.push(key); return { x: 0, y: 100 }; } });
+    const result = stepNativeSceneConstraints(state, input);
+    assert(keys.join() === expected && result.state.geometry.drawRect.top === 20, "Strict five-pixel boundary override differs");
+  }
+  const { state, input } = sceneConstraintFixture(), keys = [];
+  Object.assign(input.scene, { groundEligible: true, forceFootChecks: false, frameFlags: 8 | 32,
+    groundY: () => 100, ballPoint: key => { keys.push(key); return { x: 0, y: 100 }; } });
+  stepNativeSceneConstraints(state, input);
+  assert(keys.join() === "7,9", "Frame masks were paired with the wrong foot keys");
+  input.scene.frameFlags = 0x78;
+  delete input.scene.ballPoint;
+  assert(stepNativeSceneConstraints(state, input).events.filter(event => event.kind === "ground-foot-skipped").length === 4,
+    "Skipped foot queries required a synthetic provider");
+});
+test("right-edge proximity also forces masked feet and foot correction precedes edge correction", () => {
+  const { state, input } = sceneConstraintFixture(), keys = [];
+  state.geometry.drawRect = { left: 201, top: 20, right: 221, bottom: 40 };
+  Object.assign(input.scene, { groundEligible: true, forceFootChecks: false, frameFlags: 0x78,
+    groundY: () => 100, ballPoint: key => { keys.push(key); return { x: 0, y: 90 }; } });
+  const result = stepNativeSceneConstraints(state, input);
+  assert(keys.join() === "6,7,8,9" && result.state.geometry.drawRect.left === 200 &&
+    result.state.geometry.drawRect.top === 30 &&
+    result.events.slice(-2).map(event => event.kind).join() === "ground-correction,scene-edge",
+    "Right proximity or ground-before-edges ordering differs");
+});
+test("scene proximity and edge translation use signed wrapping rather than unbounded distances", () => {
+  const { state, input } = sceneConstraintFixture(), keys = [];
+  input.scene.bounds = { left: -0x80000000, top: -100, right: 0x7fffffff, bottom: 200 };
+  Object.assign(input.scene, { groundEligible: true, forceFootChecks: false, frameFlags: 0x78,
+    groundY: () => 100, ballPoint: key => { keys.push(key); return { x: 0, y: 100 }; } });
+  stepNativeSceneConstraints(state, input);
+  assert(keys.join() === "6,7,8,9", "Overflowed left margin did not force foot sampling");
+  input.scene.groundEligible = false;
+  input.scene.bounds.left = 0x7fffffff;
+  state.geometry.drawRect = { left: -2147483638, top: 0, right: -0x80000000, bottom: 20 };
+  const result = stepNativeSceneConstraints(state, input);
+  assert(result.events[1].value === -1 && result.state.geometry.drawRect.left === -2147483639 &&
+    result.state.geometry.drawRect.right === 0x7fffffff, "Edge translation did not wrap its delta and both coordinates");
+});
+test("ground eligibility and strict midpoint-height gates bypass unavailable foot data", () => {
+  const { state, input } = sceneConstraintFixture();
+  input.scene.groundY = () => { throw new Error("Ground query must be skipped"); };
+  assert(stepNativeSceneConstraints(state, input).events.length === 1, "Ground-ineligible pet queried scene height");
+  input.scene.groundEligible = true;
+  for (const height of [19, 20]) {
+    input.scene.groundY = () => height;
+    assert(stepNativeSceneConstraints(state, input).events.length === 2, "Top at or below sampled ground queried foot state");
+  }
+});
+test("ground correction never moves upward and uses signed32 height differences", () => {
+  const { state, input } = sceneConstraintFixture();
+  Object.assign(input.scene, { groundEligible: true, forceFootChecks: false, frameFlags: 0,
+    groundY: () => 100, ballPoint: () => ({ x: 0, y: 110 }) });
+  assert(stepNativeSceneConstraints(state, input).state.geometry.drawRect.top === 20,
+    "Nonpositive foot displacement moved the rectangle upward");
+  state.geometry.drawRect = { left: 0, top: 0, right: 20, bottom: 20 };
+  input.scene.bounds = { left: -0x80000000, top: -0x80000000, right: 0x7fffffff, bottom: 0x7fffffff };
+  input.scene.ballPoint = () => ({ x: 0, y: 1 });
+  let calls = 0;
+  input.scene.groundY = () => calls++ === 0 ? 100 : -0x80000000;
+  const result = stepNativeSceneConstraints(state, input);
+  assert(result.events.find(event => event.kind === "ground-correction").value === 0x7fffffff &&
+    result.state.geometry.drawRect.top === 0x7fffffff && result.state.geometry.drawRect.bottom === -2147483629,
+    "Ground difference or rectangle translation failed to wrap signed32");
+});
+test("scene constraints reject missing snapshots and malformed synchronous provider results", () => {
+  for (const prepare of [
+    (state, input) => { delete input.actorDrawRect; },
+    state => { delete state.actionState.field32ec; },
+    (state, input) => { delete input.scene; },
+    (state, input) => { input.scene.bounds.left = .5; },
+    (state, input) => { delete input.scene.groundEligible; },
+    (state, input) => { input.scene.groundY = () => Promise.resolve(100); },
+    (state, input) => { input.scene.frameFlags = 0x10000; },
+    (state, input) => { input.scene.forceFootChecks = undefined; },
+    (state, input) => { input.scene.ballPoint = () => Promise.resolve({ x: 0, y: 0 }); },
+    (state, input) => { input.scene.ballPoint = () => ({ x: 0, y: .5 }); },
+  ]) {
+    const { state, input } = sceneConstraintFixture();
+    Object.assign(input.scene, { groundEligible: true, forceFootChecks: false, frameFlags: 0,
+      groundY: () => 100, ballPoint: () => ({ x: 0, y: 0 }) });
+    prepare(state, input);
+    const before = JSON.stringify({ state, input });
+    let error;
+    try { stepNativeSceneConstraints(state, input); } catch (caught) { error = caught; }
+    assert(error instanceof Error && JSON.stringify({ state, input }) === before,
+      "Invalid constraint inputs silently succeeded or mutated input state");
+  }
+});
+test("late scene-provider errors propagate without publishing the saved hold point or correction", () => {
+  const { state, input } = sceneConstraintFixture(), failure = new Error("Scene provider failed");
+  Object.assign(input.scene, { groundEligible: true, forceFootChecks: false, frameFlags: 0,
+    groundY: () => 100, ballPoint: key => { if (key === 9) throw failure; return { x: 0, y: 0 }; } });
+  const before = JSON.stringify(state);
+  let error;
+  try { stepNativeSceneConstraints(state, input); } catch (caught) { error = caught; }
+  assert(error === failure && JSON.stringify(state) === before && state.previousHoldPoint === undefined,
+    "Scene failure was swallowed or published partial state");
+});
+test("post-geometry translation seeds zero in Y then X without advancing other channels", () => {
+  const state = postGeometryMotionFixture(), before = JSON.stringify(state);
+  const result = stepNativePostGeometryMotion(state);
+  assert(result.events.map(event => `${event.channel}:${event.axis}:${event.value}:${event.updated}`).join() ===
+    "13:y:0:false,12:x:0:false", "Translation order, zero input or idle gate differs");
+  for (const index of [12, 13]) {
+    assert(result.state.channels[index].value === 0 && result.state.channels[index].previousValue === -77,
+      "Idle translation reused stale output or refreshed history");
+  }
+  assert(result.state.channels[0] === state.channels[0] && JSON.stringify(result.state.geometry) === JSON.stringify(state.geometry) &&
+    result.state.geometry.drawRect !== state.geometry.drawRect && JSON.stringify(state) === before,
+    "Translation advanced unrelated state or failed input isolation");
+});
+test("translation uses forced targets and active clamping even though its input is zero", () => {
+  const state = postGeometryMotionFixture();
+  state.channels[13] = steppingFudger({ forceTarget: true, target: -7, velocity: 3 });
+  state.channels[12] = steppingFudger({ mode: "suspended", min: 5 });
+  const result = stepNativePostGeometryMotion(state);
+  assert(JSON.stringify(result.state.geometry.drawRect) === JSON.stringify({ left: 105, top: 193, right: 135, bottom: 233 }),
+    "Translation changed rectangle size or used the wrong axes");
+  assert(result.state.channels[12].previousValue === 0 && result.state.channels[13].previousValue === 0 &&
+    result.state.channels[13].velocity === 3 && !result.state.channels[13].forceTarget,
+    "Translation bypassed controller history, velocity or force semantics");
+});
+test("translation drift is a per-tick offset rather than feedback from the previous output", () => {
+  let state = postGeometryMotionFixture();
+  state.channels[12] = steppingFudger({ mode: "drift", drift: 3 });
+  state.channels[13] = steppingFudger({ mode: "drift", drift: -2 });
+  for (let tick = 1; tick <= 3; tick++) {
+    state = stepNativePostGeometryMotion(state).state;
+    assert(state.geometry.drawRect.left === 100 + tick * 3 && state.geometry.drawRect.top === 200 - tick * 2 &&
+      state.channels[12].value === 3 && state.channels[13].value === -2 &&
+      state.channels[12].previousValue === 0, "Translation accumulated controller output instead of reseeding zero");
+  }
+});
+test("positional alignment retains float32 totals but moves from the live unspilled sum", () => {
+  const state = postGeometryMotionFixture({ active: true, steps: 2, elapsed: 0,
+    accumulated: [16777216, -16777216], increment: [1, -1], pending: true });
+  const before = JSON.stringify(state), first = stepNativePostGeometryMotion(state);
+  assert(first.state.positionalAlignment.accumulated.join() === "16777216,-16777216" &&
+    first.state.geometry.drawRect.left === 101 && first.state.geometry.drawRect.top === 199 &&
+    first.state.positionalAlignment.active && first.state.positionalAlignment.pending,
+    "Movement used the rounded accumulator or changed unrelated request metadata");
+  const second = stepNativePostGeometryMotion(first.state);
+  assert(second.state.geometry.drawRect.left === 102 && second.state.geometry.drawRect.top === 198 &&
+    !second.state.positionalAlignment.active && second.state.positionalAlignment.elapsed === 2 &&
+    JSON.stringify(state) === before, "Alignment completion or state isolation differs");
+  const done = stepNativePostGeometryMotion(second.state);
+  assert(done.state.geometry.drawRect.left === 102 && done.state.positionalAlignment.elapsed === 2 &&
+    done.events.every(event => event.kind === "translation-fudger"), "Completed request moved or counted again");
+});
+test("positional alignment subtracts the previous truncated total before truncating motion", () => {
+  const state = postGeometryMotionFixture({ active: true, steps: 5, elapsed: 0,
+    accumulated: [1.75, -1.75], increment: [-1.25, 1.25] });
+  const result = stepNativePostGeometryMotion(state);
+  assert(result.events[0].x === 0 && result.events[0].y === 0 &&
+    result.state.positionalAlignment.accumulated.join() === "0.5,-0.5" &&
+    result.state.geometry.drawRect.left === 100 && result.state.geometry.drawRect.top === 200,
+    "Positional motion used differences of truncated totals like the channel alignment mode");
+});
+test("fractional positional motion retains remainder and executes before translation channels", () => {
+  const state = postGeometryMotionFixture({ active: true, steps: 4, elapsed: 0,
+    accumulated: [0, 0], increment: [.75, -.75] });
+  state.channels[12] = steppingFudger({ mode: "drift", drift: 2 });
+  state.channels[13] = steppingFudger({ mode: "drift", drift: -1 });
+  const before = JSON.stringify(state), positions = [];
+  let next = state;
+  for (let tick = 0; tick < 4; tick++) {
+    const result = stepNativePostGeometryMotion(next); next = result.state;
+    assert(result.events.map(event => event.kind).join() === "positional-alignment,translation-fudger,translation-fudger",
+      "Positional motion ran after channel translation");
+    positions.push([next.geometry.drawRect.left, next.geometry.drawRect.top]);
+  }
+  assert(JSON.stringify(positions) === "[[102,199],[105,197],[108,195],[111,193]]" &&
+    next.positionalAlignment.accumulated.join() === "3,-3" && !next.positionalAlignment.active &&
+    JSON.stringify(state) === before, "Fractional motion or input isolation differs");
+});
+test("positional elapsed counters wrap before comparing completion and zero-step requests still move once", () => {
+  for (const [steps, elapsed, active, expected] of [[0x7fffffff, 0x7fffffff, true, -0x80000000], [0, 0, false, 1]]) {
+    const result = stepNativePostGeometryMotion(postGeometryMotionFixture({ active: true, steps, elapsed,
+      accumulated: [0, 0], increment: [1, 1] }));
+    assert(result.state.positionalAlignment.elapsed === expected && result.state.positionalAlignment.active === active &&
+      result.state.geometry.drawRect.left === 101, "Completion was checked before motion or without signed wrapping");
+  }
+});
+test("post-geometry movement wraps all four edges without normalizing the rectangle", () => {
+  const state = postGeometryMotionFixture({ active: true, steps: 1, elapsed: 0,
+    accumulated: [0, 0], increment: [1, -1] });
+  state.geometry.drawRect = { left: 0x7fffffff, top: -0x80000000, right: 10, bottom: -10 };
+  state.channels[12] = steppingFudger({ mode: "drift", drift: 1 });
+  state.channels[13] = steppingFudger({ mode: "drift", drift: -1 });
+  const rect = stepNativePostGeometryMotion(state).state.geometry.drawRect;
+  assert(rect.left === -2147483647 && rect.top === 2147483646 && rect.right === 12 && rect.bottom === -12,
+    "Screen movement overflow did not preserve native signed arithmetic");
+});
+test("inactive positional requests bypass unavailable fields but translation still executes", () => {
+  const state = postGeometryMotionFixture({ active: false, accumulated: null, increment: null });
+  state.channels[12] = steppingFudger({ mode: "drift", drift: 4 });
+  const result = stepNativePostGeometryMotion(state);
+  assert(result.state.geometry.drawRect.left === 104 && result.state.positionalAlignment === state.positionalAlignment,
+    "Inactive request read uninitialized fields or bypassed channel translation");
+});
+test("post-geometry motion rejects unknown flags, non-native floats and unsupported conversions immutably", () => {
+  const valid = { active: true, steps: 2, elapsed: 0, accumulated: [0, 0], increment: [1, 1] };
+  for (const patch of [{ active: undefined }, { elapsed: .5 }, { steps: undefined }, { accumulated: [0] },
+    { increment: [.1, 0] }, { increment: [Infinity, 0] }, { increment: [0x80000000, 0] },
+    { accumulated: [0x80000000, 0] },
+    { accumulated: [1073741824, 0], increment: [Math.fround(1 - 2 ** -24), 0] }]) {
+    const state = postGeometryMotionFixture({ ...valid, ...patch }), before = JSON.stringify(state);
+    let error;
+    try { stepNativePostGeometryMotion(state); } catch (caught) { error = caught; }
+    assert(error instanceof Error && JSON.stringify(state) === before, "Invalid or precision-sensitive positional request silently succeeded");
+  }
+});
+test("post-geometry channel failures do not publish earlier positional or Y updates", () => {
+  const state = postGeometryMotionFixture({ active: true, steps: 1, elapsed: 0,
+    accumulated: [0, 0], increment: [2, 3] });
+  state.channels[13] = steppingFudger({ forceTarget: true, target: 7 });
+  state.channels[12] = steppingFudger({ mode: "unreconstructed" });
+  const before = JSON.stringify(state);
+  let error;
+  try { stepNativePostGeometryMotion(state); } catch (caught) { error = caught; }
+  assert(error instanceof Error && JSON.stringify(state) === before, "Late channel failure published a partial motion update");
+  state.channels[12] = steppingFudger();
+  const failure = new Error("Translation budget exhausted"), snapshot = JSON.stringify(state);
+  let calls = 0;
+  try { stepNativePostGeometryMotion(state, () => { if (++calls === 2) throw failure; }); } catch (caught) { error = caught; }
+  assert(error === failure && JSON.stringify(state) === snapshot, "Translation swallowed budget failure or mutated input");
+});
+test("primary targets, actor outputs, glued geometry and positional translation compose without committing", () => {
+  const state = primaryDispatchFixture([0x4000003a, 0, 100, 0x4000003a, 12, 20, 0x4000003a, 13, -30, 101]);
+  const fixture = fudgerActorFixture();
+  state.channels = fixture.state.channels; state.groups = fixture.state.groups;
+  state.channels[0].fudgeMode = 1;
+  state.positionalAlignment = { active: true, steps: 1, elapsed: 0, accumulated: [0, 0], increment: [2, 3] };
+  const geometry = primaryDispatchGeometry({ computeGeometry: working => ({
+    bounds: { left: 0, top: 0, right: 20, bottom: 20 }, points: [[new DataView(working.buffer).getInt32(0x40, true), 0, 0]],
+  }) }), before = JSON.stringify(state);
+  const primary = stepNativePrimaryDispatch(state, { geometry });
+  const controllers = stepNativeFudgers(primary.state, fixture.input);
+  assert(controllers.state.channels[12].value === 999 && controllers.state.channels[13].value === 999,
+    "Actor controller stage prematurely advanced screen translation");
+  const post = stepNativePostFudgerGeometry(controllers.state, { geometry, glueBall: 0 });
+  const result = stepNativePostGeometryMotion(post.state);
+  assert(JSON.stringify(result.state.geometry.drawRect) === JSON.stringify({ left: 102, top: 93, right: 122, bottom: 113 }) &&
+    result.state.channels[12].value === 10 && result.state.channels[13].value === -10 &&
+    !result.state.positionalAlignment.active && result.state.geometry.bodyAlignment === -118,
+    "Post-geometry motion failed to use current script targets and the glued working rectangle");
+  assert(result.state.geometry.reference === post.state.geometry.reference &&
+    result.state.ballState === post.state.ballState && result.state.scriptFrameCount === primary.state.scriptFrameCount &&
+    JSON.stringify(state) === before, "Translation rewrote pose/reference lifecycle or committed into input actor state");
+  const constrained = stepNativeSceneConstraints(result.state, { actorDrawRect: state.geometry.drawRect,
+    scene: { bounds: { left: 0, top: 0, right: 100, bottom: 200 }, groundEligible: false } });
+  assert(constrained.state.previousHoldPoint.x === 132 && constrained.state.previousHoldPoint.y === 110 &&
+    constrained.state.geometry.drawRect.left === 100 && constrained.state.geometry.drawRect.right === 120 &&
+    constrained.state.geometry.drawRect.top === 93 && constrained.state.channels === result.state.channels &&
+    JSON.stringify(state) === before, "Scene constraints used the new rectangle as the old hold point or committed into the actor");
+});
+test("actor Fudgers write the exact native pose order and leave unvisited channels and bytes intact", () => {
+  const { state, input } = fudgerActorFixture();
+  const mapping = [[0,0x40],[1,0x48],[2,0x44],[17,0x3c],[18,0x14],[14,8],[15,0xc],[16,0x10],
+    [3,0x54],[4,0x58],[5,0x5c],[9,0x60],[8,0x64],[7,0x74],[6,0x70],[10,0x80],[11,0x84],
+    [31,0x1c],[58,null],[19,0x6c],[20,0x68]];
+  const expected = new Uint8Array(state.ballState), view = new DataView(expected.buffer);
+  for (const [channel, offset] of mapping) {
+    state.channels[channel] = steppingFudger({ forceTarget: true, target: 100 + channel });
+    if (offset !== null) view.setInt32(offset, 100 + channel + (channel === 17 ? 130 : channel === 18 ? 100 : 0), true);
+  }
+  const before = JSON.stringify(state), result = stepNativeFudgers(state, input);
+  assert(result.events.filter(event => event.kind === "fudger").map(event => event.channel).join() ===
+    mapping.map(([channel]) => channel).join(), "Actor controller order differs");
+  assert(result.state.ballState.every((value, index) => value === expected[index]) &&
+    result.state.channels[58].value === 158 && result.state.channels[58].previousValue === 999,
+    "Pose mapping, relative scale or self-output channel differs");
+  for (const channel of [12,13,21,30,32,38,39,40,41,42,43,57]) {
+    assert(JSON.stringify(result.state.channels[channel]) === JSON.stringify(state.channels[channel]), "Unvisited channel advanced");
+  }
+  assert(JSON.stringify(state) === before, "Actor controller stepping mutated input");
+});
+test("actor Fudgers subtract breed defaults before stepping and restore them after clamping", () => {
+  const { state, input } = fudgerActorFixture(), view = new DataView(state.ballState.buffer);
+  view.setInt32(0x3c, 150, true); view.setInt32(0x14, 90, true);
+  state.channels[17] = steppingFudger({ mode: "drift", drift: 3, max: 21 });
+  state.channels[18] = steppingFudger({ mode: "idle", min: 0 });
+  const result = stepNativeFudgers(state, input), output = new DataView(result.state.ballState.buffer);
+  assert(result.state.channels[17].previousValue === 20 && result.state.channels[17].value === 21 &&
+    output.getInt32(0x3c, true) === 151 && result.state.channels[18].value === -10 &&
+    result.state.channels[18].previousValue === -77 && output.getInt32(0x14, true) === 90,
+    "Breed defaults, idle seeding or relative clamp differ");
+  input.scales.balls = 0x7fffffff; view.setInt32(0x3c, -0x80000000, true);
+  state.channels[17] = steppingFudger({ mode: "drift", drift: 1 });
+  const wrapped = stepNativeFudgers(state, input);
+  assert(wrapped.state.channels[17].previousValue === 1 &&
+    new DataView(wrapped.state.ballState.buffer).getInt32(0x3c, true) === -2147483647, "Relative scale arithmetic did not wrap");
+});
+test("actor field2d5c gates the special packet and bypasses head and group work", () => {
+  for (const field2d5c of [-1, 1, 2, 3]) {
+    const { state, input } = fudgerActorFixture();
+    input.field2d5c = field2d5c;
+    delete state.groups; delete input.groupDefinitions;
+    for (const channel of [3, 58, 43]) state.channels[channel].mode = "unreconstructed";
+    for (const channel of [39, 40, 41]) state.channels[channel] = steppingFudger({ forceTarget: true, target: channel });
+    const result = stepNativeFudgers(state, input);
+    assert(result.events.map(event => event.channel).join() ===
+      (field2d5c === 2 ? "0,1,2,17,18,39,40,41,14,15,16" : "0,1,2,17,18"), "Actor gate visited the wrong channels");
+    const view = new DataView(result.state.ballState.buffer);
+    assert(view.getInt32(0xa4, true) === (field2d5c === 2 ? 39 : 0) &&
+      view.getInt32(0xac, true) === (field2d5c === 2 ? 40 : 0) &&
+      view.getInt32(0xa8, true) === (field2d5c === 2 ? 41 : 0), "Special packet order differs");
+  }
+});
+test("group target equality and exact-minus-one locks skip even pending forced targets", () => {
+  const { state, input } = fudgerActorFixture();
+  state.channels[43] = steppingFudger({ mode: "spring", forceTarget: true, target: 0 });
+  state.channels[44] = steppingFudger({ mode: "spring", forceTarget: true, target: 30 });
+  state.groups.state.groupActivity[2] = -1;
+  const result = stepNativeFudgers(state, input);
+  assert(result.events.find(event => event.channel === 43).reason === "at-target" &&
+    result.events.find(event => event.channel === 44).reason === "locked", "Group skip precedence differs");
+  for (const channel of [43, 44]) {
+    assert(result.state.channels[channel].value === 999 && result.state.channels[channel].previousValue === -77 &&
+      result.state.channels[channel].forceTarget, "Skipped group was seeded, stepped or consumed its force flag");
+  }
+});
+test("group Fudgers rescale cached geometry and retain pending depth-order resets", () => {
+  const { state, input } = fudgerActorFixture(), fixture = addedGroupFixture();
+  state.groups = { state: updateNativeDepthOrderGroups(fixture.state, depthGroups([0,1,0], [100,0])),
+    geometry: fixture.geometry };
+  state.groups.state.pendingReset = false;
+  input.groupDefinitions = fixture.definitions;
+  state.channels[43] = steppingFudger({ mode: "drift", drift: 10, target: 50 });
+  const before = JSON.stringify(state), result = stepNativeFudgers(state, input);
+  assert(result.state.channels[43].previousValue === 0 && result.state.channels[43].value === 10 &&
+    result.state.groups.state.groupActivity[1] === 10 && result.state.groups.state.pendingReset &&
+    result.state.groups.state.groupMasks[0] === 3, "Group output failed to update native ordering lifecycle");
+  assert(result.state.groups.geometry.offsets[1].join() === "1,-1,0" &&
+    result.state.groups.geometry.diameters[1] === 1 &&
+    result.state.groups.geometry.addedActivity.join() === "100,10,100" &&
+    result.state.groups.geometry.offsets[0].join() === "90,91,92" && JSON.stringify(state) === before,
+    "Group cache update did not reuse original offsets or mutated unrelated geometry");
+  result.state.groups.state.pendingReset = false;
+  const magnitude = stepNativeFudgers(result.state, input);
+  assert(magnitude.state.groups.state.groupActivity[1] === 20 && !magnitude.state.groups.state.pendingReset,
+    "Positive magnitude-only change incorrectly invalidated depth ordering");
+});
+test("group updates visit channel57 as group15 and do not force same-value setters", () => {
+  const { state, input } = fudgerActorFixture();
+  state.channels[43] = steppingFudger({ target: 30 });
+  state.channels[57] = steppingFudger({ target: 50, forceTarget: true });
+  const result = stepNativeFudgers(state, input), first = result.events.find(event => event.channel === 43);
+  const last = result.events.at(-1);
+  assert(first.kind === "group-fudger" && !first.updated && result.state.channels[43].value === 0 &&
+    result.state.channels[43].previousValue === -77, "Idle group seeded stale output or forced a cache update");
+  assert(last.channel === 57 && last.group === 15 && last.updated && result.state.groups.state.groupActivity[15] === 50 &&
+    result.state.groups.state.groupActivity[0] === 0, "Group index range differs");
+});
+test("actor Fudger errors and late unsupported groups do not mutate any input", () => {
+  for (const prepare of [
+    (state, input) => { delete input.scales; },
+    (state, input) => { input.field2d5c = .5; },
+    state => { state.channels.pop(); },
+    state => { state.channels[0].forceTarget = undefined; },
+    state => { delete state.groups; },
+    (state, input) => { input.groupDefinitions = null; },
+    state => { state.channels[57] = steppingFudger({ mode: "spring", target: 1 }); },
+  ]) {
+    const { state, input } = fudgerActorFixture(); prepare(state, input);
+    const before = JSON.stringify({ state, input });
+    let error;
+    try { stepNativeFudgers(state, input); } catch (caught) { error = caught; }
+    assert(error instanceof Error && JSON.stringify({ state, input }) === before, "Invalid actor update succeeded or mutated input");
+  }
+  const { state, input } = fudgerActorFixture(), before = JSON.stringify(state), failure = new Error("Actor work stopped");
+  let calls = 0, caught;
+  try { stepNativeFudgers(state, input, () => { if (++calls === 3) throw failure; }); } catch (error) { caught = error; }
+  assert(caught === failure && JSON.stringify(state) === before, "Actor update swallowed work failure");
+});
+test("primary targets feed real controller outputs into post-Fudger glue geometry", () => {
+  const state = primaryDispatchFixture([0x4000003a, 0, 100, 101]), fixture = fudgerActorFixture();
+  state.channels = fixture.state.channels; state.groups = fixture.state.groups;
+  state.channels[0].fudgeMode = 1;
+  const geometry = primaryDispatchGeometry({ computeGeometry: working => ({
+    bounds: { left: 0, top: 0, right: 20, bottom: 20 }, points: [[new DataView(working.buffer).getInt32(0x40, true), 0, 0]],
+  }) }), before = JSON.stringify(state);
+  const primary = stepNativePrimaryDispatch(state, { geometry });
+  assert(primary.state.channels[0].target === 100 && primary.state.channels[0].value === 999,
+    "Primary command prematurely advanced controller output");
+  const controllers = stepNativeFudgers(primary.state, fixture.input);
+  const result = stepNativePostFudgerGeometry(controllers.state, { geometry, glueBall: 0 });
+  assert(controllers.state.channels[0].value === 74 && result.state.geometry.bodyAlignment === -118 &&
+    result.state.geometry.drawRect.left === 90 && result.state.geometry.reference.ballState[0] === 100 &&
+    result.state.scriptFrameCount === primary.state.scriptFrameCount && JSON.stringify(state) === before,
+    "Target-to-controller-to-geometry integration used a stale pose or advanced reference lifecycle");
+});
+test("post-Fudger geometry caches body alignment before glue correction and retains reference lifecycle", () => {
+  const state = postFudgerFixture(), headings = [];
+  const view = new DataView(state.ballState.buffer);
+  view.setInt32(0x40, 100, true);
+  view.setInt32(4, 17, true);
+  state.geometry.referenceSaved = true;
+  state.geometry.referenceChanged = true;
+  state.actionState.alignmentPending = true;
+  const before = JSON.stringify(state);
+  const result = stepNativePostFudgerGeometry(state, { glueBall: 0, geometry: primaryDispatchGeometry({
+    frameHeading: frame => { headings.push(frame); return frame === 101 ? 10 : 0; },
+  }) });
+  assert(headings.join() === "101,101,100" && result.state.geometry.bodyAlignment === -102 &&
+    new DataView(result.state.ballState.buffer).getInt32(0x40, true) === 110, "Look cache was computed after glue or heading queries were collapsed");
+  assert(result.state.geometry.referenceSaved && result.state.geometry.referenceChanged &&
+    result.state.geometry.reference.ballState[0] === 100 && result.state.actionState.alignmentPending &&
+    result.state.scriptFrameCount === state.scriptFrameCount &&
+    new DataView(result.state.ballState.buffer).getInt32(4, true) === 17, "Post-primary geometry captured a reference, consumed primary alignment or advanced a counter");
+  assert(result.state.geometry.drawRect.left === 99 &&
+    result.events.map(event => event.kind).join() === "alignment-cache,post-primary-glue" &&
+    JSON.stringify(result.state.channels) === JSON.stringify(state.channels) && JSON.stringify(state) === before,
+    "Glue movement, event order, controller preservation or input isolation differs");
+});
+test("geometry-aware primary exit copies field304c into the BallState selector on frames and empty tails", () => {
+  const state = primaryDispatchFixture([101], { field304c: 0 });
+  const input = { geometry: primaryDispatchGeometry() }, first = stepNativePrimaryDispatch(state, input);
+  assert(new DataView(first.state.ballState.buffer).getInt32(0xa0, true) === 0 &&
+    new DataView(first.state.geometry.reference.ballState.buffer).getInt32(0xa0, true) === -1,
+    "Primary selector copy was omitted or performed before reference capture");
+  const post = stepNativePostFudgerGeometry(first.state, { ...input, glueBall: -1 });
+  assert(post.state.geometry.drawRect.left === 99, "Post-Fudger normal movement missed the copied state glue selector");
+  const exhausted = stepNativePrimaryDispatch({ ...post.state,
+    actionState: { ...post.state.actionState, field304c: -2 } }, input);
+  assert(exhausted.frameId === null && new DataView(exhausted.state.ballState.buffer).getInt32(0xa0, true) === -2,
+    "Command-only queue exhaustion retained a stale BallState glue selector");
+});
+test("post-Fudger invalid local glue selectors use normal movement without default-ball fallback", () => {
+  for (const glueBall of [-2147483648, -1, 1, 2147483647]) {
+    const state = postFudgerFixture(), headings = [], geometryCalls = [];
+    const result = stepNativePostFudgerGeometry(state, { glueBall, geometry: primaryDispatchGeometry({
+      frameHeading: frame => { headings.push(frame); return 10; },
+      computeGeometry: working => {
+        geometryCalls.push([working[0], working[0x50]]);
+        return { bounds: { left: 0, top: 0, right: 20, bottom: 20 }, points: [[working[0], 0, 0]] };
+      },
+    }) });
+    assert(headings.join() === "101" && JSON.stringify(geometryCalls) === "[[101,0],[100,1]]" &&
+      result.state.geometry.drawRect.left === 100 && result.state.geometry.bodyAlignment === 118 &&
+      result.events.at(-1).kind === "post-primary-move", "Invalid local selector fell back to default glue or resolved extra headings");
+  }
+});
+test("normal post-Fudger movement still honors BallState glue without local heading correction", () => {
+  const state = postFudgerFixture(), headings = [];
+  new DataView(state.ballState.buffer).setInt32(0xa0, 0, true);
+  const result = stepNativePostFudgerGeometry(state, { glueBall: -1, geometry: primaryDispatchGeometry({
+    frameHeading: frame => { headings.push(frame); return frame === 101 ? 30 : 0; },
+  }) });
+  assert(result.state.geometry.drawRect.left === 99 && headings.join() === "101" &&
+    new DataView(result.state.ballState.buffer).getInt32(0x40, true) === 64 &&
+    result.events.at(-1).kind === "post-primary-move", "State glue was ignored or mistaken for the local correction request");
+});
+test("post-Fudger absent headings map to zero for the cache but suppress heading differences", () => {
+  for (const glueBall of [-1, 0]) {
+    const state = postFudgerFixture();
+    const result = stepNativePostFudgerGeometry(state, { glueBall, geometry: primaryDispatchGeometry({
+      frameHeading: () => 9999,
+    }) });
+    assert(result.state.geometry.bodyAlignment === 128 &&
+      new DataView(result.state.ballState.buffer).getInt32(0x40, true) === 64 &&
+      (glueBall < 0 || result.events.at(-1).headingDifference === 0), "Absent heading contaminated conversion angle or correction");
+  }
+});
+test("post-Fudger alignment-cache arithmetic wraps signed32 before normalizing", () => {
+  const state = postFudgerFixture();
+  new DataView(state.ballState.buffer).setInt32(0x40, 2147483647, true);
+  const result = stepNativePostFudgerGeometry(state, { glueBall: -1,
+    geometry: primaryDispatchGeometry({ frameHeading: () => -2147483648 }) });
+  assert(result.state.geometry.bodyAlignment === 63 &&
+    new DataView(result.state.ballState.buffer).getInt32(0x40, true) === 2147483647,
+    "Cache arithmetic failed to wrap or rewrote body yaw on the normal path");
+});
+test("post-Fudger glue uses strict thresholds and retargets sticky user look without re-easing", () => {
+  for (const [difference, yaw, target] of [[-7, 57, -57], [-6, 64, 33], [6, 64, 33], [7, 71, -71]]) {
+    const state = postFudgerFixture();
+    state.look.lookAtUserPending = true;
+    state.channels[3] = { ...state.channels[3], target: 33, value: 9, velocity: 2 };
+    const result = stepNativePostFudgerGeometry(state, { glueBall: 0, geometry: primaryDispatchGeometry({
+      frameHeading: frame => frame === 101 ? difference : 0,
+    }) });
+    assert(new DataView(result.state.ballState.buffer).getInt32(0x40, true) === yaw &&
+      result.state.channels[3].target === target && result.state.channels[3].value === 9 &&
+      result.state.channels[3].velocity === 2, "Post-Fudger correction threshold or target-only update differs");
+  }
+});
+test("post-Fudger cache propagates into next-call look conversion rather than stale caller context", () => {
+  const input = { geometry: primaryDispatchGeometry({ frameHeading: frame => frame === 101 ? 10 : 20 }) };
+  const primary = stepNativePrimaryDispatch(primaryDispatchFixture([0x4000001d, 0x40000003, 101, 102, 0x40000019, 103]), input);
+  const afterFudgers = { ...primary.state, ballState: new Uint8Array(primary.state.ballState) };
+  new DataView(afterFudgers.ballState.buffer).setInt32(0x40, 80, true);
+  const post = stepNativePostFudgerGeometry(afterFudgers, { ...input, glueBall: 0 });
+  assert(post.state.geometry.bodyAlignment === 124 && post.state.channels[3].target === -90 &&
+    post.state.geometry.reference.ballState[0] === 101, "Same-call user look or intermediate reference was lost");
+  const actorRect = { left: 500, top: 600, right: 520, bottom: 620 };
+  const next = stepNativePrimaryDispatch({ ...post.state, geometry: { ...post.state.geometry, drawRect: actorRect } },
+    { ...input, look: { shellRect: { left: 0, top: 0, right: 1, bottom: 1 },
+      context: { ...trackedLookInput.context, bodyAlignment: 0 } } }, () => 0);
+  const expected = headTargetFromScreen({ x: 0, y: 0 }, {
+    ...trackedLookInput.context, bodyAlignment: 124, neck: { x: 602, y: 600 }, facing: 0, distanceDivisor: 24,
+  });
+  const stale = headTargetFromScreen({ x: 0, y: 0 }, {
+    ...trackedLookInput.context, bodyAlignment: 0, neck: { x: 602, y: 600 }, facing: 0, distanceDivisor: 24,
+  });
+  assert(next.frameId === 103 && next.state.channels[3].target === expected.head.yaw &&
+    expected.head.yaw !== stale.head.yaw && !next.state.look.lookAtUserPending,
+    "Next tick ignored the retained native cache, guessed actor position or kept a prior user-look flag");
+});
+test("post-Fudger geometry preserves reference resource containers and offset byte snapshots", () => {
+  const state = postFudgerFixture(), storage = new Uint8Array(0x144).fill(0xaa), seen = [];
+  const subview = storage.subarray(8, 0x13c);
+  subview.set(state.ballState);
+  state.ballState = subview;
+  state.geometry.references = { records: [11], resource: 12 };
+  state.geometry.reference.references = { records: [21], resource: 22 };
+  const before = JSON.stringify(state);
+  const result = stepNativePostFudgerGeometry(state, { glueBall: 0, geometry: primaryDispatchGeometry({
+    computeGeometry: (working, references) => {
+      seen.push([working[0], references.records[0], references.resource]);
+      return { bounds: { left: 0, top: 0, right: 20, bottom: 20 }, points: [[0, 0, 0]] };
+    },
+  }) });
+  assert(JSON.stringify(seen) === "[[100,21,22],[101,11,12]]" &&
+    result.state.geometry.reference.references.records[0] === 21 && storage[7] === 0xaa &&
+    storage[0x13c] === 0xaa && JSON.stringify(state) === before, "Post-Fudger stage copied current resources over the reference or ignored byte offsets");
+});
+test("post-Fudger geometry rejects unknown inputs without publishing state or swallowing provider failures", () => {
+  const state = postFudgerFixture(), before = JSON.stringify(state), failure = Error("Missing native geometry resource");
+  const cases = [
+    () => stepNativePostFudgerGeometry(state),
+    () => stepNativePostFudgerGeometry(state, { glueBall: 0.5, geometry: primaryDispatchGeometry() }),
+    () => stepNativePostFudgerGeometry(state, { glueBall: 0, geometry: primaryDispatchGeometry({ baseBallCount: 0 }) }),
+    ...[9998, undefined, Promise.resolve(0)].map(value => () =>
+      stepNativePostFudgerGeometry(state, { glueBall: -1, geometry: primaryDispatchGeometry({ frameHeading: () => value }) })),
+    () => stepNativePostFudgerGeometry(state, { glueBall: 0, geometry: primaryDispatchGeometry({
+      computeGeometry: () => { throw failure; },
+    }) }),
+  ];
+  for (const [index, run] of cases.entries()) {
+    let error;
+    try { run(); } catch (caught) { error = caught; }
+    assert(error instanceof Error && JSON.stringify(state) === before, "Invalid post-Fudger work silently succeeded or mutated input");
+    if (index === cases.length - 1) assert(error === failure, "Geometry provider failure was replaced");
+  }
+});
+test("native snapshot copying preserves container identity and copies resource handles independently", () => {
+  const source = { ballState: ballState(12), references: { records: [0, 123, 0xffffffff], resource: 456 } };
+  const destination = { ballState: ballState(34), references: { records: [999], resource: 888 } };
+  new DataView(source.ballState.buffer).setUint32(0xe4, 0x12345678, true);
+  new DataView(destination.ballState.buffer).setUint32(0xe4, 0x87654321, true);
+  source.ballState[0x133] = 77;
+  const before = JSON.stringify([source, destination]), copied = copyNativeBallStateSnapshot(destination, source);
+  assert(new DataView(copied.ballState.buffer).getUint32(0xe4, true) === 0x87654321 &&
+    copied.ballState[0] === 12 && copied.ballState[0x133] === 77 &&
+    JSON.stringify(copied.references) === '{"records":[0,123,4294967295],"resource":456}', "Snapshot data or owner identity differs");
+  copied.ballState[0] = 99;
+  copied.references.records[1] = 0;
+  assert(JSON.stringify([source, destination]) === before, "Snapshot copy aliases its source or destination");
+  const empty = copyNativeBallStateSnapshot(source, { ballState: ballState(), references: { records: [], resource: 0 } });
+  assert(empty.references.records.length === 0 && empty.references.resource === 0, "Shrinking copy retained old resource references");
+  for (const references of [null, {}, { records: Array(1), resource: 0 }, { records: [-1], resource: 0 },
+    { records: [], resource: 0x100000000 }]) {
+    let rejected = false;
+    try { copyNativeBallStateSnapshot(destination, { ...source, references }); } catch { rejected = true; }
+    assert(rejected, "Unknown or invalid resource references were discarded");
+  }
+});
+test("native dispatch captures before incrementing serial and respects a pre-saved reference", () => {
+  const state = primaryDispatchFixture([101, 102]);
+  new DataView(state.ballState.buffer).setInt32(4, 0x7fffffff, true);
+  const input = { geometry: primaryDispatchGeometry() }, first = stepNativePrimaryDispatch(state, input);
+  assert(new DataView(first.state.geometry.reference.ballState.buffer).getInt32(4, true) === 0x7fffffff &&
+    new DataView(first.state.ballState.buffer).getInt32(4, true) === -2147483648 &&
+    first.state.geometry.referenceChanged && !first.state.geometry.referenceSaved, "Entry snapshot/increment order differs");
+  first.state.geometry.referenceSaved = true;
+  const second = stepNativePrimaryDispatch(first.state, input);
+  assert(second.state.geometry.reference.ballState[0] === 100 &&
+    new DataView(second.state.ballState.buffer).getInt32(4, true) === -2147483648 &&
+    !second.state.geometry.referenceSaved, "Pre-saved reference was overwritten or serial incremented");
+});
+test("native alignment consumes an intermediate frame then yields only the following frame", () => {
+  const state = primaryDispatchFixture([0x40000003, 101, 102]), before = JSON.stringify(state);
+  const result = stepNativePrimaryDispatch(state, { geometry: primaryDispatchGeometry() });
+  assert(result.frameId === 102 && result.complete && result.instructions === 3 &&
+    result.state.scriptFrameCount === 51 && result.state.ballState[0] === 102, "Intermediate alignment frame yielded or counted twice");
+  assert(result.events.map(event => event.kind).join() === "alignment-request,alignment-frame,frame" &&
+    result.state.geometry.reference.ballState[0] === 101 && result.state.geometry.referenceSaved &&
+    !result.state.actionState.alignmentPending && result.state.geometry.drawRect.left === 99,
+    "Alignment did not glue, save its reference or clear the request");
+  assert(JSON.stringify(state) === before, "Alignment mutated the caller's runtime state");
+});
+test("native alignment at queue end yields no frame and still finishes one invocation", () => {
+  const result = stepNativePrimaryDispatch(primaryDispatchFixture([0x40000003, 101]), { geometry: primaryDispatchGeometry() });
+  assert(result.frameId === null && result.complete && result.state.ballState[0] === 101 &&
+    result.state.scriptFrameCount === 51 && result.state.geometry.referenceSaved &&
+    result.state.actionState.plannedState === result.state.actionState.liveState, "Final intermediate frame was emitted or completion was skipped");
+});
+test("native alignment resolves raw frame draws but defers random draws beyond the emitted frame", () => {
+  let draws = 0;
+  const state = primaryDispatchFixture([0x40000003, 0x4000002f, 101, 102, 103, 0x4000002f, 104, 105]);
+  const result = stepNativePrimaryDispatch(state, { geometry: primaryDispatchGeometry() }, () => { draws++; return 4; });
+  assert(draws === 1 && result.frameId === 103 && !result.complete && result.state.cursor === 5 &&
+    result.events.find(event => event.kind === "alignment-frame").frameId === 102, "Intermediate random frame draw was omitted or future randomness consumed");
+});
+test("native alignment uses raw heading differences strict six-unit thresholds and normalized body yaw", () => {
+  for (const [difference, expected] of [[-7, 119], [-6, 126], [0, 126], [6, 126], [7, -123], [250, 120]]) {
+    const state = primaryDispatchFixture([0x40000003, 101, 102]);
+    new DataView(state.ballState.buffer).setInt32(0x40, 126, true);
+    const channels = JSON.stringify(state.channels), seen = [];
+    const result = stepNativePrimaryDispatch(state, { geometry: primaryDispatchGeometry({
+      frameHeading: frame => { seen.push(frame); return frame === 101 ? difference : 0; },
+    }) });
+    assert(new DataView(result.state.ballState.buffer).getInt32(0x40, true) === expected &&
+      result.events.find(event => event.kind === "alignment-frame").headingDifference === difference &&
+      seen.join() === "101,100", "Heading subtraction, threshold or lookup order differs");
+    assert(JSON.stringify(result.state.channels) === channels, "Alignment eased or synchronized controller outputs");
+  }
+  for (const absent of [100, 101]) {
+    const result = stepNativePrimaryDispatch(primaryDispatchFixture([0x40000003, 101]), {
+      geometry: primaryDispatchGeometry({ frameHeading: frame => frame === absent ? 9999 : 42 }),
+    });
+    assert(result.events.at(-1).headingDifference === 0, "Native absent-heading sentinel did not suppress correction");
+  }
+});
+test("native alignment retains sticky user-look retargeting across a later forward look", () => {
+  const state = primaryDispatchFixture([0x4000001d, 0x4000001e, 0x40000003, 101, 102]);
+  const result = stepNativePrimaryDispatch(state, { geometry: primaryDispatchGeometry({
+    frameHeading: frame => frame === 101 ? 10 : 0,
+  }) });
+  assert(result.state.channels[3].target === -74 && result.state.channels[3].value === state.channels[3].value &&
+    result.state.channels[0].value === state.channels[0].value && result.state.look.lookAtUserPending,
+    "Alignment lost sticky user look or advanced a controller");
+});
+test("native alignment carries reference resources into geometry and captures them without changing owner pointers", () => {
+  const state = primaryDispatchFixture([0x40000003, 101, 102]), seen = [];
+  state.geometry.referenceSaved = true;
+  state.geometry.reference.ballState[0] = 99;
+  state.geometry.references = { records: [11], resource: 12 };
+  state.geometry.reference.references = { records: [21], resource: 22 };
+  new DataView(state.ballState.buffer).setUint32(0xe4, 123, true);
+  new DataView(state.geometry.reference.ballState.buffer).setUint32(0xe4, 456, true);
+  const result = stepNativePrimaryDispatch(state, { geometry: primaryDispatchGeometry({
+    computeGeometry: (working, references) => {
+      seen.push([working[0], references.records[0], references.resource]);
+      return { bounds: { left: 0, top: 0, right: 20, bottom: 20 }, points: [[0, 0, 0]] };
+    },
+  }) });
+  assert(seen.some(([frame, record, resource]) => frame === 99 && record === 21 && resource === 22) &&
+    seen.some(([frame, record, resource]) => frame === 101 && record === 11 && resource === 12),
+    "Geometry received another state's resource references");
+  assert(new DataView(result.state.geometry.reference.ballState.buffer).getUint32(0xe4, true) === 456 &&
+    JSON.stringify(result.state.geometry.reference.references) === '{"records":[11],"resource":12}',
+    "Reference copy lost resources or replaced destination ownership");
+});
+test("native completion after alignment checks the updated reference rather than a stale caller frame", () => {
+  const inventory = storedActionFixture([storedAction(42, 1, 1, [[101]])]), checked = [];
+  const state = primaryDispatchFixture([0x40000003, 101, 0x40000001], { currentAction: 42, flag3389: true });
+  const result = stepNativePrimaryDispatch(state, { geometry: primaryDispatchGeometry(),
+    actionBoundary: { ...inventory, partner: null, actionLimit339c: 43, referenceFrame3084: 999,
+      frameLookup: frame => { checked.push(frame); return true; } } });
+  assert(checked.join() === "101,101" && result.state.actionState.flag3388 &&
+    result.state.actionState.currentAction === -1, "Completion used a pre-alignment reference snapshot");
+});
+test("native random look after alignment samples first then queries current geometry at the actor rectangle", () => {
+  const calls = [];
+  class ObservedCache extends NativeFrameBoundsCache {
+    queryGeometry(state, compute) {
+      calls.push(["geometry", state[0]]);
+      return super.queryGeometry(state, compute);
+    }
+  }
+  const state = primaryDispatchFixture([0x40000003, 101, 0x40000019, 102]);
+  const result = stepNativePrimaryDispatch(state, {
+    geometry: primaryDispatchGeometry({ cache: new ObservedCache() }),
+    look: { shellRect: { left: 0, top: 0, right: 1, bottom: 1 }, context: trackedLookInput.context,
+      get geometry() { throw Error("Read stale command-only look geometry"); } },
+  }, () => { calls.push(["random"]); return 0; });
+  const expected = headTargetFromScreen({ x: 0, y: 0 }, {
+    ...trackedLookInput.context, neck: { x: 201, y: 100 }, facing: 0, distanceDivisor: 24,
+  });
+  assert(JSON.stringify(calls.slice(-3)) === '[["random"],["random"],["geometry",101]]' &&
+    result.state.geometry.drawRect.left === 99 && result.state.channels[3].target === expected.head.yaw &&
+    result.state.channels[4].target === expected.head.pitch, "Random look sampled stale geometry or the uncommitted local rectangle");
+});
+test("native child alignment consumes sibling and parent intermediate frames within one dispatch", () => {
+  const inventory = storedActionFixture([storedAction(42, 1, 1, [[100], [200], [300]])]);
+  const state = primaryDispatchFixture([0x40000027, 42, 3, 900, 901], { currentAction: 7 });
+  state.selector.values.splice(0, 3, 2, 0, 1);
+  const input = { geometry: primaryDispatchGeometry(), actionBoundary: { ...inventory, partner: null } };
+  const first = stepNativePrimaryDispatch(state, input), second = stepNativePrimaryDispatch(first.state, input);
+  assert(first.frameId === 300 && second.frameId === 901 && second.complete && second.state.callStack.length === 0 &&
+    second.state.scriptFrameCount === 1 && second.state.actionState.currentAction === 7, "Child alignment yielded intermediate sibling/parent frames");
+  assert(second.events.filter(event => event.kind === "alignment-frame").map(event => event.frameId).join() === "100,200,900" &&
+    second.events.filter(event => event.kind === "call-return").length === 1, "Alignment request or return was lost across queues");
+});
+test("native alignment instruction budget covers loops that consume frames without emitting them", () => {
+  const state = primaryDispatchFixture([0x40000055, 999, 0x40000003, 100, 0x40000011]);
+  const before = JSON.stringify(state);
+  let error;
+  try { stepNativePrimaryDispatch(state, { geometry: primaryDispatchGeometry() }); } catch (caught) { error = caught; }
+  assert(error?.message.includes("instruction budget") && JSON.stringify(state) === before, "Intermediate-frame loop escaped the budget or published partial state");
+});
+test("native dispatch rejects missing context unresolved headings and command-only reuse without mutating inputs", () => {
+  const state = primaryDispatchFixture([0x40000003, 101]), before = JSON.stringify(state);
+  const cases = [
+    () => stepNativePrimaryDispatch(state),
+    () => stepNativePrimaryDispatch(state, { geometry: primaryDispatchGeometry({ defaultGlueBall: 1 }) }),
+    ...[9998, undefined, Promise.resolve(0)].map(value => () =>
+      stepNativePrimaryDispatch(state, { geometry: primaryDispatchGeometry({ frameHeading: () => value }) })),
+    () => stepNativePrimaryCommands(state),
+  ];
+  for (const run of cases) {
+    let rejected = false;
+    try { run(); } catch { rejected = true; }
+    assert(rejected && JSON.stringify(state) === before, "Dispatch silently omitted a required effect or mutated inputs after failure");
+  }
+});
 test("native primary calls prepare every repetition before yielding and restore only the saved parent state", () => {
   const inventory=storedActionFixture([storedAction(42,1,1,[[100],[200],[300]])]);
   const state=primaryCallFixture([0x40000027,42,3,900,901],{currentAction:7,field1d8:4});
@@ -4309,7 +6768,7 @@ test("native call snapshots and unsupported talking lookahead fail explicitly be
   }
   assert(draws === 0,"Invalid call structure consumed raw randomness");
   const started=stepNativePrimaryCommands(state,{actionBoundary:inventory},()=>0);
-  for(const patch of [{cursor:0},{plannedState:-1},{currentAction:1.5},{words:[100]}]) {
+  for(const patch of [{cursor:1},{plannedState:-1},{currentAction:1.5},{words:[100]}]) {
     let rejected=false;
     try {stepNativePrimaryCommands({...started.state,callStack:[{...started.state.callStack[0],...patch}]});}
     catch {rejected=true;}

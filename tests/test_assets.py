@@ -1,3 +1,4 @@
+from hashlib import sha256
 from pathlib import Path, PureWindowsPath
 import os
 import struct
@@ -7,7 +8,7 @@ from unittest.mock import patch
 
 from petz.assets import (
     AssetError, AssetStore, PeFile, Resource, added_anatomy_specs, animation_directory, animation_frames, animation_size_changes,
-    bitmap, breed_geometry, default_glue_ball, default_scale_specs, draw_small_balls, ear_extension_specs, extension_specs, feet_specs,
+    bitmap, breed_geometry, decode_foot_sprite, default_glue_ball, default_scale_specs, draw_small_balls, ear_extension_specs, extension_specs, feet_specs,
     frame_alignment, frame_composition_specs, head_specs, head_rotation_specs, leg_extension_specs, eye_specs,
     lnz_sections, move_specs, numbers, palette, paintball_specs, project_ball_specs, shading_specs, depth_order_specs, size_override_specs, thin_fat_specs, unpack, whisker_specs,
 )
@@ -30,6 +31,93 @@ def synthetic_pe() -> bytearray:
     struct.pack_into("<IIII", data, 608, 4096 + 128, 4, 0, 0)
     data[640:644] = b"test"
     return data
+
+
+def synthetic_foot_sprite(frames=None) -> bytearray:
+    frames = frames if frames is not None else [(-2, 3, 3, 2, b"\x81\x02\x00\x07\x81\x02\x09\x0a")]
+    records, payload, raw_offset = bytearray(), bytearray(), 0
+    for left, top, width, height, runs in frames:
+        records += struct.pack("<hhhhHHIII", left, top, 0, 0, height, width, len(payload), raw_offset, 1)
+        payload += struct.pack("<I", len(runs) + 4) + runs
+        raw_offset += width * height
+    return bytearray(struct.pack("<II", 1, 0) + b"\x05FootA\0" +
+                     struct.pack("<II", 8, len(frames)) + records + struct.pack("<I", len(payload)) + payload)
+
+
+class FootSpriteTests(unittest.TestCase):
+    def test_indexed_runs_preserve_opaque_zero_transparency_and_top_down_rows(self):
+        self.assertEqual(decode_foot_sprite(synthetic_foot_sprite()), {
+            "sequence": "FootA", "flags": 8, "frames": [
+                {"left": -2, "top": 3, "width": 3, "height": 2, "indices": [None, 0, 7, None, 9, 10]}]})
+
+    def test_zero_run_length_bits_mean_128_for_both_literal_and_transparent_runs(self):
+        data = synthetic_foot_sprite([(0, 0, 128, 2, b"\0" + bytes(range(128)) + b"\x80")])
+        self.assertEqual(decode_foot_sprite(data)["frames"][0]["indices"], list(range(128)) + [None] * 128)
+
+    def test_multiple_frames_keep_independent_offsets_and_signed_positions(self):
+        data = synthetic_foot_sprite([(32767, -32768, 1, 1, b"\x01\xff"), (3, 4, 2, 1, b"\x82")])
+        frames = decode_foot_sprite(data)["frames"]
+        self.assertEqual(frames, [
+            {"left": 32767, "top": -32768, "width": 1, "height": 1, "indices": [255]},
+            {"left": 3, "top": 4, "width": 2, "height": 1, "indices": [None, None]}])
+
+    def test_all_resource_truncations_and_trailing_bytes_fail_explicitly(self):
+        data = synthetic_foot_sprite()
+        for end in range(len(data)):
+            with self.subTest(end=end), self.assertRaises(AssetError):
+                decode_foot_sprite(data[:end])
+        with self.assertRaises(AssetError):
+            decode_foot_sprite(data + b"\0")
+
+    def test_unsupported_headers_metadata_and_offsets_are_rejected(self):
+        for offset, fmt, value in [
+            (0, "<I", 2), (4, "<I", 1), (8, "<B", 4), (14, "<B", 1),
+            (15, "<I", 0), (19, "<I", 0), (19, "<I", 257),
+            (27, "<h", 1), (29, "<h", -1), (31, "<H", 0), (33, "<H", 0),
+            (35, "<I", 1), (39, "<I", 1), (43, "<I", 2), (51, "<I", 3),
+            (51, "<I", 1000),
+        ]:
+            with self.subTest(offset=offset, value=value), self.assertRaises(AssetError):
+                data = synthetic_foot_sprite()
+                struct.pack_into(fmt, data, offset, value)
+                decode_foot_sprite(data)
+        data = synthetic_foot_sprite()
+        struct.pack_into("<HH", data, 31, 65535, 65535)
+        with self.assertRaisesRegex(AssetError, "pixel limit"):
+            decode_foot_sprite(data)
+
+    def test_runs_cannot_cross_rows_overrun_or_underfill_frames(self):
+        for runs in (b"\x84\x82", b"\x83", b"\x83\x83\x81", b"\x03\x01", b"\x00"):
+            with self.subTest(runs=runs), self.assertRaises(AssetError):
+                decode_foot_sprite(synthetic_foot_sprite([(0, 0, 3, 2, runs)]))
+
+    def test_unclaimed_payload_and_noncontiguous_later_frames_are_rejected(self):
+        data = synthetic_foot_sprite()
+        data += b"\0"
+        struct.pack_into("<I", data, 47, len(data) - 51)
+        with self.assertRaisesRegex(AssetError, "unclaimed"):
+            decode_foot_sprite(data)
+        for offset in (59, 63):
+            data = synthetic_foot_sprite([(0, 0, 1, 1, b"\x81"), (0, 0, 1, 1, b"\x81")])
+            struct.pack_into("<I", data, offset, 0)
+            with self.subTest(offset=offset), self.assertRaisesRegex(AssetError, "contiguous"):
+                decode_foot_sprite(data)
+
+    def test_asset_store_resolves_only_the_five_verified_codes(self):
+        store = object.__new__(AssetStore)
+        store.resource_root = Path("Resource")
+        with patch.object(AssetStore, "pe") as pe:
+            pe.return_value.get.return_value = synthetic_foot_sprite()
+            for code in ("C1", "D1", "G1", "S1", "W1"):
+                result = store.foot_sprite(code)
+                self.assertEqual((result["code"], result["resource"]), (code, f"FOOT_{code}"))
+                pe.assert_called_with(Path("Resource") / "Petz 5 Rez.dll")
+                pe.return_value.get.assert_called_with("SPR", f"FOOT_{code}")
+            pe.reset_mock()
+            for code in ("d1", "../D1", "unknown", ""):
+                with self.subTest(code=code), self.assertRaises(AssetError):
+                    store.foot_sprite(code)
+            pe.assert_not_called()
 
 
 class ShadingSpecTests(unittest.TestCase):
@@ -1207,6 +1295,31 @@ class InstalledAssetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.store = AssetStore(Path(os.environ["PETZ_GAME_DIR"]))
+
+    def test_all_installed_foot_frames_match_resource_and_decoded_pixel_hashes(self):
+        expected = [
+            ("C1", [29, 20, 10, 6], "c6f2dc3e672d778fa2cf5660809ef537e806da74bfd75abebd55247e4fcba1c3",
+             "5df49f68e36cce9c18b677cf95ede32ac7b15877481df68c932889e061f4714d"),
+            ("D1", [139, 121, 86, 49], "8c0fd087794de670f3794411c6eba53c1364e3faed8aedf1e6c968946e582e47",
+             "2d57a060917db2b9d2bf10959a5c4244ca3ae55e7c6d113f1b7770062b30be38"),
+            ("G1", [106, 95, 69, 49, 97], "94dba002430843efb1228878f93b9ce9a98e61e6602b34282f6416f5a611f435",
+             "f6394e35794d8d9689e7536ab2317b7b0303d7267a5f39e0d0363c4c4ebb2adf"),
+            ("S1", [94, 81, 58, 16], "4bb7cc0067b88bc9e4b8079ab713bedd9bfdf73fcc710ee38cf8b1e4a2793f95",
+             "5f03013e8a49385156bac4f3f70e39a5eb97ada626ec58ff67a60404ad1b8c30"),
+            ("W1", [338, 547, 550, 411, 312], "01ef1176ed3f65aa81e63056f7998a21a7f4116bcba5e748d7912f3d3840f2c3",
+             "a0e67c812552098f7775d74446182b493fa543cfdfbbf15d25107c1cc5adf778"),
+        ]
+        for code, counts, resource_hash, pixel_hash in expected:
+            with self.subTest(code=code):
+                data = self.store.pe(self.store.resource_root / "Petz 5 Rez.dll").get("SPR", f"FOOT_{code}")
+                self.assertEqual(sha256(data).hexdigest(), resource_hash)
+                frames = self.store.foot_sprite(code)["frames"]
+                self.assertEqual([sum(value is not None for value in frame["indices"]) for frame in frames], counts)
+                digest = sha256()
+                for frame in frames:
+                    digest.update(struct.pack(f"<{len(frame['indices'])}H",
+                                              *(256 if value is None else value for value in frame["indices"])))
+                self.assertEqual(digest.hexdigest(), pixel_hash)
 
     def test_texture_resource_ids_match_global_bhd_order_without_changing_trace_marker(self):
         for species in ("cat", "dog"):
