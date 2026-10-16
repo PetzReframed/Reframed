@@ -72,6 +72,25 @@ with sync_playwright() as p:
     page.locator("#body-load").click()
     expect(page.locator("#body-frame")).to_be_enabled(timeout=30000)
     assert page.locator("#body-canvas").screenshot() == furry, "Paintball opt-out changed native rendering"
+    page.get_by_text("Rendered eyelids and irises", exact=True).click()
+    page.locator("#body-eyelids").check()
+    page.locator("#body-load").click()
+    expect(page.locator("#body-frame")).to_be_enabled(timeout=30000)
+    expect(page.locator("#body-status")).to_contain_text("Native eye/iris outlines and fuzz active")
+    material_eyes = page.locator("#body-canvas").screenshot()
+    page.locator("#body-frame").fill("4")
+    page.locator("#body-textures").uncheck()
+    page.locator("#body-frame").fill("0")
+    page.locator("#body-textures").check()
+    assert page.locator("#body-canvas").screenshot() == material_eyes, "Native eye material replay changed pixels"
+    page.locator("#body-load").click()
+    expect(page.locator("#body-frame")).to_be_enabled(timeout=30000)
+    assert page.locator("#body-canvas").screenshot() == material_eyes, "Native eye reload changed pixels"
+    page.locator("#body-fur").uncheck()
+    page.locator("#body-load").click()
+    expect(page.locator("#body-frame")).to_be_enabled(timeout=30000)
+    assert page.locator("#body-canvas").screenshot() != material_eyes, "Eye material opt-in did not change output"
+    page.locator("#body-eyelids").uncheck()
     page.locator("#body-fur").uncheck()
     page.locator("#body-load").click()
     expect(page.locator("#body-frame")).to_be_enabled(timeout=30000)
@@ -83,6 +102,7 @@ with sync_playwright() as p:
       const {NativeLineFuzzLookup} = await import('/line-surface.js');
       const {preparePaintballFrames} = await import('/paintball-geometry.js');
       const {rasterNativePaintball,paintballClipGeometry} = await import('/paintball-surface.js');
+      const {rasterEye,rasterNativeEye} = await import('/eyelids.js');
       const {prepareBodyModel, BaseTexturePreview, bodyTextureRequests} = await import('/texture-body.js');
       const get = async url => {
         const response = await fetch(url);
@@ -92,8 +112,10 @@ with sync_playwright() as p:
       let draws = 0, texturedChanges = 0, materialChanges = 0, excludedMissingCoat = 0, drawAfterLines = 0, calicoChecks = 0;
       let lineDraws = 0, lineChanges = 0, lineImages = 0, coatedLineImages = 0, coatedLineBreeds = 0, checkedLineTexels = 0;
       let paintballDefinitions = 0, paintballBreeds = 0, paintballCandidates = 0, paintballFrames = 0;
-      let paintedMarkings = 0, paintedPixels = 0, checkedPaintTexels = 0, paintedBreeds = 0, paintEyeConflicts = 0;
-      let rejectedEyeFixture = false;
+      let paintedMarkings = 0, paintedPixels = 0, checkedPaintTexels = 0, paintedBreeds = 0, paintIrisConflicts = 0;
+      let rejectedIrisFixture = false;
+      let nativeEyeImages=0, changedEyeImages=0, closedLidPixels=0;
+      const eyeModes=new Set(), irisModes=new Set();
       const modes = new Set(), lineModes = new Set();
       const lookup = new NativeFuzzLookup(()=> (draws++ * 4) % 32768);
       const lineLookup = new NativeLineFuzzLookup(()=> (lineDraws++ * 4) % 32768);
@@ -218,6 +240,27 @@ with sync_playwright() as p:
         const unpainted = new BaseTexturePreview(model,pixels,{fur:lookup});
         let changedBreed = false;
         for (let frame=0;frame<model.frames.length;frame++) {
+          eyes.draw(ctx,frame,true);
+          for (const side of ['left','right']) {
+            const meta=model.eyes[side], image=eyes.eyeImages.get(meta.ball).image;
+            if (!image) continue;
+            const radius=model.frameRadii[frame][meta.ball], irisRadius=model.frameRadii[frame][meta.iris];
+            eyeModes.add(model.balls[meta.ball].outline);irisModes.add(model.balls[meta.iris].outline);
+            const offset=eyes.eyelids.offsets[frame][side], pose=eyes.eyelids.poses[frame][side];
+            const actual=image.getContext('2d').getImageData(0,0,image.width,image.height).data;
+            const legacy=rasterEye({radius,irisRadius,offset,pose,eyeColor:meta.color,
+              irisColor:meta.irisColor,lidColor:model.eyes.lidColor});
+            nativeEyeImages++;
+            if (actual.some((v,i)=>v!==legacy.data[i])) changedEyeImages++;
+            const closed=rasterNativeEye({eye:{...model.balls[meta.ball],radius,color:meta.color},
+              iris:{...model.balls[meta.iris],radius:irisRadius,color:meta.irisColor},offset,
+              pose:{closure:100,angle:0},lidColor:model.eyes.lidColor,lookup});
+            const lid=[1,3,5].map(start=>parseInt(model.eyes.lidColor.slice(start,start+2),16));
+            for (let at=0;at<closed.data.length;at+=4) if(closed.data[at+3]) {
+              if(lid.some((v,i)=>v!==closed.data[at+i])) throw Error(`Iris leaked through closed lid: ${breed.id},${frame},${side}`);
+              closedLidPixels++;
+            }
+          }
           painted.draw(ctx,frame,true);
           unpainted.draw(ctx,frame,true);
           paintedMarkings += painted.paintballStats.markings;
@@ -257,26 +300,26 @@ with sync_playwright() as p:
         painted.draw(ctx,model.frames.length-1,false);
         painted.draw(ctx,0,true);
         if (ctx.getImageData(0,0,480,400).data.some((value,index)=>value!==paintFirst[index])) throw Error('Paint replay differs');
-        const eyeIds = new Set(Object.values(eyes.eyelids.eyes).flatMap(eye=>[eye.ball,eye.iris]));
+        const eyeIds = new Set(Object.values(eyes.eyelids.eyes).map(eye=>eye.iris));
         const conflict = [...painted.paintballs.byBall.keys()].some(id=>eyeIds.has(id));
         try {
           new BaseTexturePreview(model,pixels,{fur:lookup,paintballs:true,
             eyelids:{leftClosure:20,rightClosure:20,leftSlant:10,rightSlant:10}}).draw(ctx,0,true);
           if (conflict) throw Error('Eye paint was silently accepted');
         } catch(error) {
-          if (!conflict || !error.message.includes('eye/iris parents')) throw error;
-          paintEyeConflicts++;
+          if (!conflict || !error.message.includes('iris parents')) throw error;
+          paintIrisConflicts++;
         }
-        if (!rejectedEyeFixture && model.paintballs.length) {
-          const eyeFixture = {...model,paintballs:[{...model.paintballs[0],ball:eyes.eyelids.eyes.left.ball,texture:-1}]};
+        if (!rejectedIrisFixture && model.paintballs.length) {
+          const eyeFixture = {...model,paintballs:[{...model.paintballs[0],ball:eyes.eyelids.eyes.left.iris,texture:-1}]};
           try {
             new BaseTexturePreview(eyeFixture,pixels,{fur:lookup,paintballs:true,
               eyelids:{leftClosure:20,rightClosure:20,leftSlant:10,rightSlant:10}});
           } catch(error) {
-            if (!error.message.includes('eye/iris parents')) throw error;
-            rejectedEyeFixture = true;
+            if (!error.message.includes('iris parents')) throw error;
+            rejectedIrisFixture = true;
           }
-          if (!rejectedEyeFixture) throw Error('Explicit eye-parent paint fixture was silently accepted');
+          if (!rejectedIrisFixture) throw Error('Explicit iris-parent paint fixture was silently accepted');
         }
         if (breed.name==='Calico') {
           const face = prepareBodyModel(base,{attachments:true,sizes:true,moves:true,projections:true,
@@ -318,12 +361,16 @@ with sync_playwright() as p:
         excludedMissingCoat,draws,drawAfterLines,calicoChecks,lineDraws,lineChanges,lineImages,
         coatedLineImages,coatedLineBreeds,checkedLineTexels,
         paintballDefinitions,paintballBreeds,paintballCandidates,paintballFrames,
-        paintedMarkings,paintedPixels,checkedPaintTexels,paintedBreeds,paintEyeConflicts,rejectedEyeFixture,
+        paintedMarkings,paintedPixels,checkedPaintTexels,paintedBreeds,paintIrisConflicts,rejectedIrisFixture,
         lineModes:[...lineModes].sort((a,b)=>a-b)};
+      Object.assign(coverage,{nativeEyeImages,changedEyeImages,closedLidPixels,
+        eyeModes:[...eyeModes].sort(),irisModes:[...irisModes].sort()});
       if (draws!==58695 || excludedMissingCoat!==1 || texturedChanges<20 || materialChanges<20 ||
           drawAfterLines!==4 || calicoChecks!==3 ||
           paintedMarkings!==975 || paintedPixels!==37261 || checkedPaintTexels!==20400 ||
-          paintedBreeds!==21 || paintEyeConflicts!==0 || !rejectedEyeFixture ||
+          paintedBreeds!==21 || paintIrisConflicts!==0 || !rejectedIrisFixture ||
+          nativeEyeImages!==1408 || changedEyeImages!==1408 || closedLidPixels!==273920 ||
+          coverage.eyeModes.join()!=='1,2,3' || coverage.irisModes.join()!=='3,4' ||
           lineDraws<=0 || lineChanges<20 || lineImages<128 || coverage.lineModes.join()!=='-1,0,1' ||
           coatedLineImages!==1914 || coatedLineBreeds!==32 || checkedLineTexels!==164615 ||
           paintballDefinitions!==483 || paintballBreeds!==30 || paintballCandidates!==1106 || paintballFrames!==704 ||

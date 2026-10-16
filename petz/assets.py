@@ -292,7 +292,7 @@ def eye_specs(master: dict[str, list[str]], sections: dict[str, list[str]],
                "color": rendered_color(balls[ids[index]]["colorIndex"]),
                "irisColor": rendered_color(balls[ids[index + 2]]["colorIndex"])}
         for index, side in enumerate(("right", "left"))
-    } | {"lidColor": rendered_color(color), "colorIndex": color, "material": material}
+    } | {"lidColor": rendered_color(color), "colorIndex": color, "defaultColorIndex": color, "material": material}
 
 
 def default_glue_ball(master: dict[str, list[str]], breed: dict[str, list[str]], count: int) -> int:
@@ -521,6 +521,36 @@ _BASE_BODY_AREAS = {
             2, 17, 17, 17, 11, 11, 11, 9, 8, 4, 4, 4, 6, 4, 8, 15, 2, 15, 9, 2, 6, 6, 6, 9,
             1, 1, 1, 15, 8, 15, 8, 15, 15, 13, 13, 13, 13, 13, 13, 16, 16, 0, 0),
 }
+
+
+def _key_ball_references(master: dict[str, list[str]], sections: dict[str, list[str]],
+                         ball_count: int, slots: tuple[int, ...], label: str) -> list[int]:
+    if type(ball_count) is not int or not 1 <= ball_count <= 256:
+        raise AssetError(f"Native {label} requires 1 through 256 base balls")
+    references = [-1] * len(slots)
+    for source in (master, sections):
+        if "key balls" not in source:
+            continue
+        references = [-1] * len(slots)
+        rows = source["key balls"]
+        for slot, row in enumerate(slots):
+            if len(rows) <= row:
+                continue
+            values = numbers(rows[row])
+            if (not values or not math.isfinite(values[0]) or not values[0].is_integer() or
+                    not -(1 << 31) <= values[0] < ball_count):
+                raise AssetError(f"Native {label} reference keys must be signed negative sentinels or base-ball indices")
+            references[slot] = int(values[0])
+    return references
+
+
+def shading_specs(master: dict[str, list[str]], sections: dict[str, list[str]], ball_count: int) -> dict:
+    return {"referenceBalls": _key_ball_references(master, sections, ball_count, (1, 8), "shading")}
+
+
+def depth_order_specs(master: dict[str, list[str]], sections: dict[str, list[str]], ball_count: int) -> dict:
+    keys = _key_ball_references(master, sections, ball_count, (0, 3, 6, 4, 5), "depth ordering")
+    return {"headBall": keys[0], "mouthBalls": keys[1:]}
 
 
 def frame_composition_specs(master: dict[str, list[str]], sections: dict[str, list[str]], model: dict) -> dict:
@@ -755,7 +785,7 @@ def breed_geometry(
             "radius": max(0, (size + row[5]) / 2),
             "color": color(row[0]), "colorIndex": int(row[0]), "outlineColor": color(row[1], True),
             "fuzz": row[3], "outline": row[4], "texture": row[7],
-            "visible": True, "parent": None,
+            "visible": True, "omitted": False, "parent": None,
         })
     additions = []
     for line in sections.get("add ball", []):
@@ -770,12 +800,14 @@ def breed_geometry(
             "radius": max(0, diameter / 2), "sizeValue": row[10], "color": color(row[4]), "colorIndex": int(row[4]),
             "outlineColor": color(row[5], True), "fuzz": row[7],
             "outline": row[9], "texture": row[13] if len(row) >= 14 else -1,
-            "visible": row[12] == 0, "parent": parent, "offset": row[1:4],
+            "visible": row[12] == 0, "omitted": False, "parent": parent, "offset": row[1:4],
             "addGroup": row[12], "sizeReference": reference,
         })
     for line in sections.get("omissions", []):
         row = row_values("Omissions", line, 1)
-        balls[index(row[0], len(balls), "omitted ball")]["visible"] = False
+        ball = balls[index(row[0], len(balls), "omitted ball")]
+        ball["visible"] = False
+        ball["omitted"] = True
     if not any(ball["visible"] and ball["radius"] > 0 for ball in balls):
         raise AssetError("Breed has no visible geometry")
     points = [[list(map(float, point)) for point in frame] for frame in frames]
@@ -814,7 +846,7 @@ def breed_geometry(
         lines.append({
             "start": start, "end": end, "fuzz": row[2],
             "color": balls[texture_ball]["color"] if texture_ball is not None else color(row[3]),
-            "textureBall": texture_ball,
+            "textureBall": texture_ball, "colorIndex": int(row[3]),
             "leftColor": color(row[4], True), "rightColor": color(row[5], True),
             "startWidth": row[6] / 100, "endWidth": row[7] / 100,
             "drawAfter": draw_after,
@@ -1095,6 +1127,8 @@ class AssetStore:
                     lnz_sections(pe.get("LNZ", f"{species}MASTER")), sections, model, head),
                 "frameComposition": frame_composition_specs(
                     lnz_sections(pe.get("LNZ", f"{species}MASTER")), sections, model),
+                "shading": shading_specs(lnz_sections(pe.get("LNZ", f"{species}MASTER")), sections, count),
+                "depthOrder": depth_order_specs(lnz_sections(pe.get("LNZ", f"{species}MASTER")), sections, count),
                 "eyes": eye_specs(lnz_sections(pe.get("LNZ", f"{species}MASTER")),
                                   sections, balls[:count], colors),
                 "ears": ear_extension_specs(sections),

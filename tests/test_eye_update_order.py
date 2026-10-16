@@ -187,7 +187,9 @@ class NativeEyeUpdateOrderTests(unittest.TestCase):
             "03 f9 db 44 24 2c 0f af c7 d9 fa 89 44 24 2c db 44 24 2c d8 f1"))
 
     def test_paintballs_draw_after_parent_with_clipping_and_persistent_texture_offsets(self):
+        self.assert_call(0x4596AE, 0x467500)
         self.assert_call(0x4596DF, 0x458B70)
+        self.assert_call(0x459705, 0x459BA0)
         self.assert_call(0x458BFF, 0x474640)
         self.assert_call(0x458C29, 0x456070)
         self.assert_call(0x458C6B, 0x456170)
@@ -201,6 +203,419 @@ class NativeEyeUpdateOrderTests(unittest.TestCase):
             "8b 51 1c 89 5c 24 2c 4a 8d 44 24 54 89 54 24 50 78 04 8d 44 24 50"))
         self.assertEqual(self.read(0x458DC2, 23), bytes.fromhex(
             "8b 4c 24 14 8b 44 24 18 81 e9 90 00 00 00 48 89 4c 24 14 89 44 24 18"))
+
+    def test_color_snapshot_copies_512_mask_bytes_15_group_colors_and_512_ball_colors(self):
+        self.assertEqual(self.read(0x457737, 26), bytes.fromhex(
+            "8b f5 8b c2 2b f2 8d be e9 78 00 00 be 00 02 00 00 8a 18 88 1c 07 40 4e 75 f7"))
+        self.assertEqual(self.read(0x457751, 32), bytes.fromhex(
+            "8d 81 08 02 00 00 8b f5 2b f0 8d be ec 7a 00 00 be 0f 00 00 00 "
+            "8b 18 89 1c 07 83 c0 04 4e 75 f5"))
+        self.assertEqual(self.read(0x4577FD, 30), bytes.fromhex(
+            "8d 8e ec 7a 00 00 8d ba 08 02 00 00 2b f9 bd 0f 00 00 00 8b 19 89 1c 0f 83 c1 04 4d 75 f5"))
+        self.assertEqual(self.read(0x45781B, 38), bytes.fromhex(
+            "8b 4e 0c 5d be 00 02 00 00 5b 8b 89 84 01 00 00 81 c1 d4 d7 00 00 "
+            "81 c2 44 02 00 00 8b 39 83 c1 04 89 3a 83 c2 04"))
+
+    def test_paint_colors_reset_then_apply_nonnegative_group_overrides(self):
+        self.assertEqual(self.read(0x4748B8, 6), bytes.fromhex("8b 43 38 89 43 50"))
+        self.assertEqual(self.read(0x458C82, 24), bytes.fromhex(
+            "8b 45 48 83 c4 08 85 c0 7c 0e 8b 84 87 ec 7a 00 00 85 c0 7c 03 89 43 04"))
+
+    def test_color_snapshot_restore_keeps_inactive_balls_and_restores_original_lid_for_negative_values(self):
+        self.assertEqual(self.read(0x45771D, 23), bytes.fromhex(
+            "8b 51 04 8b 80 84 01 00 00 05 c0 35 00 00 85 d2 7d 03 8b 50 04 89 10"))
+        self.assertEqual(self.read(0x46D9AB, 5), bytes.fromhex("8b 16 89 56 04"))
+        self.assertEqual(self.read(0x457771, 40), bytes.fromhex(
+            "b8 d4 d7 00 00 80 3a 00 74 13 8b 75 0c 8b bc 01 70 2a ff ff 8b b6 84 01 00 00 "
+            "89 3c 06 83 c0 04 42 3d d4 df 00 00 7c dd"))
+        self.assertEqual(self.read(0x46881D, 47), bytes.fromhex(
+            "3d ff 00 00 00 75 07 b8 f4 00 00 00 eb 21 85 c0 75 07 b8 f5 00 00 00 eb 16 "
+            "83 f8 08 75 07 b8 07 00 00 00 eb 0a 83 f8 09 75 05 b8 f8 00 00 00"))
+
+    def test_native_depth_order_initializes_identity_and_marks_first_draw_for_zero_threshold(self):
+        self.assertEqual(self.read(0x453A4A, 23), bytes.fromhex(
+            "8d ae 20 a2 00 00 8d be 04 11 00 00 8b 54 24 48 53 89 95 00 f8 ff ff"))
+        self.assertEqual(self.read(0x453AEB, 16), bytes.fromhex(
+            "40 3d 00 02 00 00 89 44 24 48 0f 8c 5b ff ff ff"))
+        self.assertEqual(self.read(0x453B87, 7), bytes.fromhex("c6 86 e8 78 00 00 01"))
+
+    def test_native_depth_order_swaps_adjacent_signed_depths_only_above_threshold_and_repeats(self):
+        self.assertEqual(self.read(0x458390, 21), bytes.fromhex(
+            "83 fd 01 c6 44 24 13 00 7e 5e 4d 8d 87 20 9a 00 00 89 6c 24 14"))
+        self.assertEqual(self.read(0x4583AC, 50), bytes.fromhex(
+            "8b 48 04 8b b2 44 05 00 00 8b 10 8d 1c 89 8d 2c 92 "
+            "0f bf 5c 5e 04 0f bf 74 6e 04 2b de 8b b4 24 40 08 00 00 "
+            "3b de 7e 0a 89 50 04 89 08 c6 44 24 13 01"))
+        self.assertEqual(self.read(0x4583DE, 26), bytes.fromhex(
+            "8b 4c 24 14 83 c0 04 49 89 4c 24 14 75 b9 8a 44 24 13 8b 6c 24 18 84 c0 75 98"))
+
+    def test_native_draw_selects_zero_or_four_threshold_then_visits_persistent_order(self):
+        self.assertEqual(self.read(0x4592D1, 2), bytes.fromhex("33 f6"))
+        self.assertEqual(self.read(0x459319, 46), bytes.fromhex(
+            "8a 87 e8 78 00 00 84 c0 74 16 8b 54 24 14 56 52 8b cf e8 e0 ef ff ff "
+            "c6 87 e8 78 00 00 00 eb 0e 8b 44 24 14 6a 04 50 8b cf e8 c9 ef ff ff"))
+        self.assertEqual(self.read(0x45934F, 26), bytes.fromhex(
+            "8d 8f 20 9a 00 00 89 6c 24 34 89 4c 24 28 8b 54 24 28 8b 87 84 01 00 00 8b 32"))
+
+    def test_native_eye_fields_follow_first_and_second_parsed_eye_columns(self):
+        self.assertEqual(self.read(0x48B0C5, 23), bytes.fromhex(
+            "8d 86 a4 08 00 00 6a 00 8d 8e a0 08 00 00 50 51 8b cf e8 f4 8c fa ff"))
+
+    def test_native_order_prefix_ends_after_last_positive_activity_or_head_flag_addition(self):
+        self.assertEqual(self.read(0x45462E, 10), bytes.fromhex("89 be c0 10 00 00 89 7c 24 10"))
+        self.assertEqual(self.read(0x454796, 67), bytes.fromhex(
+            "8b 09 8b 54 24 18 8b 84 8e 88 09 00 00 85 c0 89 02 7f 23 "
+            "8b 86 50 01 00 00 8b 4c 24 10 8b 96 84 01 00 00 03 c1 "
+            "8b 44 82 74 8a 14 c5 9c aa 5a 00 84 d2 74 0f eb 04 "
+            "8b 4c 24 10 8d 51 01 89 96 c0 10 00 00"))
+        self.assertEqual([area for area in range(21) if self.read(0x5AAA9C + area * 8, 1)[0]],
+                         [8, 11, 12, 14, 15, 16, 17, 18, 20])
+
+    def test_native_order_reset_cache_starts_with_all_bits_set_and_pending_reset(self):
+        self.assertEqual(self.read(0x453B72, 28), bytes.fromhex(
+            "83 c8 ff 89 86 c4 10 00 00 89 86 c8 10 00 00 89 86 14 92 00 00 c6 86 e8 78 00 00 01"))
+
+    def test_native_group_reset_masks_test_positive_activity_not_magnitude(self):
+        self.assertEqual(self.read(0x454804, 32), bytes.fromhex(
+            "8b 8e 84 01 00 00 33 c0 89 44 24 10 89 44 24 14 "
+            "8b 91 0c 51 01 00 3b d0 7e 35 8d 9e 88 09 00 00"))
+        self.assertEqual(self.read(0x454824, 39), bytes.fromhex(
+            "83 3b 00 7e 22 83 f8 20 73 0f bf 01 00 00 00 8b c8 d3 e7 "
+            "09 7c 24 10 eb 0e 8d 48 e0 bf 01 00 00 00 d3 e7 09 7c 24 14"))
+        self.assertEqual(self.read(0x454853, 28), bytes.fromhex(
+            "8b 54 24 10 8b 86 c4 10 00 00 3b d0 75 0e "
+            "8b 44 24 14 8b 8e c8 10 00 00 3b c1 74 7b"))
+        self.assertEqual(self.read(0x4548EA, 20), bytes.fromhex(
+            "8b 44 24 10 8b 4c 24 14 89 86 c4 10 00 00 89 8e c8 10 00 00"))
+
+    def test_native_group_activity_initializes_sixteen_signed_slots(self):
+        self.assertEqual(self.read(0x453B60, 14), bytes.fromhex(
+            "8d 8e 88 09 00 00 6a 10 51 e8 22 e4 02 00"))
+        self.assertEqual(self.read(0x481F90, 17), bytes.fromhex(
+            "8b 4c 24 08 57 8b 7c 24 08 33 c0 f3 ab 5f c2 08 00"))
+
+    def test_native_group_setter_checks_minus_one_lock_before_equality_and_force(self):
+        self.assertEqual(self.read(0x4545F1, 16), bytes.fromhex(
+            "8b 8c 96 88 09 00 00 83 f9 ff 0f 84 fd 02 00 00"))
+        self.assertEqual(self.read(0x454601, 18), bytes.fromhex(
+            "8b 45 0c 3b c8 75 0b 8a 4d 10 84 c9 0f 84 eb 02 00 00"))
+        self.assertEqual(self.read(0x45461D, 7), bytes.fromhex("89 84 96 88 09 00 00"))
+
+    def test_native_declared_group_count_is_highest_added_group_plus_one(self):
+        self.assertEqual(self.read(0x472912, 50), bytes.fromhex(
+            "8b 46 0c c7 86 0c 51 01 00 00 00 00 00 85 c0 7e 21 "
+            "8d 8e 3c 51 01 00 8b d0 8b 01 8b be 0c 51 01 00 "
+            "40 3b c7 7e 06 89 86 0c 51 01 00 83 c1 38 4a 75 e7"))
+
+    def test_native_group_geometry_scale_zero_extends_the_requested_activity_word(self):
+        self.assertEqual(self.read(0x454613, 21), bytes.fromhex(
+            "33 ff 89 44 24 20 89 7c 24 24 89 84 96 88 09 00 00 df 6c 24 20"))
+        self.assertEqual(self.read(0x454638, 13), bytes.fromhex(
+            "dc 0d e8 89 5a 00 39 78 0c dd 5c 24 20"))
+        self.assertEqual(struct.unpack("<d", self.read(0x5A89E8, 8))[0], .01)
+
+    def test_native_group_geometry_restores_only_matching_original_offsets(self):
+        self.assertEqual(self.read(0x454664, 24), bytes.fromhex(
+            "39 94 07 3c 51 01 00 8d 8c 07 3c 51 01 00 89 4c 24 1c 0f 85 1a 01 00 00"))
+        self.assertEqual(self.read(0x45467C, 26), bytes.fromhex(
+            "8d 94 07 14 51 01 00 8d 4b f8 8b 1a 89 19 8b 5a 04 89 59 04 8b 52 08 89 51 08"))
+
+    def test_native_group_geometry_preserves_referenced_size_cache_and_rounds_own_size(self):
+        self.assertEqual(self.read(0x454696, 32), bytes.fromhex(
+            "8b 8c 07 44 51 01 00 85 c9 7d 34 db 84 07 34 51 01 00 "
+            "8b 9e 50 01 00 00 dc 4c 24 20 dd 5c 24 28"))
+        self.assert_call(0x4546C0, 0x45B320)
+        self.assertEqual(self.read(0x4546C5, 16), bytes.fromhex(
+            "8b 54 24 18 83 c4 08 03 da 89 84 9e 88 01 00 00"))
+
+    def test_native_group_geometry_rounds_xyz_with_shared_factor_and_signed_half_steps(self):
+        self.assertEqual(self.read(0x4546D9, 11), bytes.fromhex(
+            "db 43 f8 dc 4c 24 20 dd 5c 24 28"))
+        self.assert_call(0x4546EE, 0x45B320)
+        self.assertEqual(self.read(0x4546F3, 14), bytes.fromhex(
+            "db 43 fc 89 43 f8 dc 4c 24 28 dd 5c 24 30"))
+        self.assert_call(0x45470B, 0x45B320)
+        self.assertEqual(self.read(0x454710, 12), bytes.fromhex(
+            "db 03 89 43 fc 83 c4 10 dc 4c 24 20"))
+        self.assert_call(0x45472B, 0x594300)
+        self.assert_call(0x454763, 0x594300)
+        self.assertEqual(self.read(0x45473A, 8), bytes.fromhex("d8 e9 dc 1d 70 95 5a 00"))
+        self.assertEqual(self.read(0x454772, 8), bytes.fromhex("d8 e1 dc 1d 70 95 5a 00"))
+        self.assertEqual(self.read(0x45474F, 3), bytes.fromhex("8d 41 01"))
+        self.assertEqual(self.read(0x454787, 3), bytes.fromhex("8d 41 ff"))
+        self.assertEqual(struct.unpack("<d", self.read(0x5A9570, 8))[0], .5)
+        self.assertEqual(struct.unpack("<d", self.read(0x5A9578, 8))[0], 0.)
+
+    def test_native_group_geometry_refreshes_every_added_activity_cache_after_geometry(self):
+        self.assertEqual(self.read(0x454790, 23), bytes.fromhex(
+            "8b 4c 24 1c 89 03 8b 09 8b 54 24 18 8b 84 8e 88 09 00 00 85 c0 89 02"))
+
+    def test_native_added_pose_visits_only_extent_and_tests_cached_signed_activity(self):
+        self.assertEqual(self.read(0x4566D4, 20), bytes.fromhex(
+            "8b 85 c0 10 00 00 33 c9 3b c1 89 4c 24 10 0f 8e 6a 01 00 00"))
+        self.assertEqual(self.read(0x4566E8, 12), bytes.fromhex(
+            "8d 95 cc 09 00 00 8d 85 40 7b 00 00"))
+        self.assertEqual(self.read(0x456718, 6), bytes.fromhex("8b 08 85 c9 7f 5a"))
+        self.assertEqual(self.read(0x456832, 14), bytes.fromhex(
+            "8b 85 c0 10 00 00 83 c6 0c 83 c2 38 3b c8"))
+
+    def test_native_inactive_added_pose_writes_all_xyz_but_retains_rotation_bytes(self):
+        self.assertEqual(self.read(0x45671E, 21), bytes.fromhex(
+            "b8 00 50 00 00 66 89 46 04 66 89 46 02 66 89 06 e9 e7 00 00 00"))
+
+    def test_native_active_added_pose_copies_parent_before_rotating_cached_int32_offsets(self):
+        self.assertEqual(self.read(0x456778, 17), bytes.fromhex(
+            "8b 8d 84 01 00 00 8b 44 24 28 8b 8c 01 10 51 01 00"))
+        self.assertEqual(self.read(0x456792, 18), bytes.fromhex(
+            "8b 3a 89 38 8b 7a 04 89 78 04 66 8b 52 08 66 89 50 08"))
+        self.assertEqual(self.read(0x4567A4, 23), bytes.fromhex(
+            "8b 54 24 20 8b 42 f8 85 c0 75 0c 8b 7a fc 85 ff 75 05 83 3a 00 74 5b"))
+        self.assertEqual(self.read(0x4567DE, 20), bytes.fromhex(
+            "0f be 48 06 0f be 50 08 0f be 40 07 51 52 8d 4c 24 44 50 51"))
+        self.assert_call(0x4567F2, 0x456070)
+        self.assertEqual(self.read(0x456806, 14), bytes.fromhex(
+            "66 01 16 66 01 46 02 83 c4 14 66 01 4e 04"))
+        self.assertEqual(self.read(0x456097, 22), bytes.fromhex(
+            "0f af e9 0f af d7 0f af cb 0f af f7 2b d5 03 ce c1 fa 08 c1 f9 08"))
+
+    def test_native_group_reset_repairs_prefix_by_swapping_tail_entries_not_reinitializing_order(self):
+        self.assertEqual(self.read(0x45488E, 21), bytes.fromhex(
+            "c6 86 e8 78 00 00 01 85 c9 7e 51 8d be 20 9a 00 00 89 4c 24 18"))
+        self.assertEqual(self.read(0x4548A3, 57), bytes.fromhex(
+            "8b 07 3b c1 89 44 24 1c 7c 2f 3b cb 8b c1 7d 29 "
+            "8d 94 8e 20 9a 00 00 39 0a 7c 0a 40 83 c2 04 3b c3 7c f4 eb 14 "
+            "8b 94 86 20 9a 00 00 89 17 8b 54 24 1c 89 94 86 20 9a 00 00"))
+
+    def test_native_radius_initialization_zeroes_inactive_added_slots_before_dynamic_references(self):
+        self.assertEqual(self.read(0x456B09, 29), bytes.fromhex(
+            "8b 85 50 01 00 00 8b 4c 24 10 3b c8 7c 23 8b d1 2b d0 "
+            "8b 84 95 cc 09 00 00 85 c0 7f 14"))
+        self.assertEqual(self.read(0x456B26, 20), bytes.fromhex(
+            "b8 00 50 00 00 89 44 24 30 89 44 24 2c 33 c0 e9 c9 00 00 00"))
+        self.assertEqual(self.read(0x456BE6, 25), bytes.fromhex(
+            "c1 f8 09 83 ba 3c 32 00 00 00 74 0d 85 c0 7f 09 85 c9 7e 05 b8 01 00 00 00"))
+        self.assertEqual(self.read(0x456C07, 3), bytes.fromhex("66 89 02"))
+
+    def test_native_head_rotation_skips_nonpositive_added_activity_and_keeps_raw_bytes(self):
+        self.assertEqual(self.read(0x4569C8, 25), bytes.fromhex(
+            "8b 8d 50 01 00 00 3b c1 7c 0f 8b d0 2b d1 8b 8c 95 cc 09 00 00 85 c9 7e 72"))
+        self.assertEqual(self.read(0x456A35, 26), bytes.fromhex(
+            "66 8b 4c 24 2c 66 89 08 66 8b 54 24 30 66 89 50 02 "
+            "66 8b 4c 24 34 66 89 48 04"))
+
+    def test_native_projection_passes_partition_rows_by_base_endpoints_only(self):
+        self.assert_call(0x45BB2B, 0x450CC0)
+        self.assert_call(0x4607BB, 0x450CC0)
+        self.assertEqual(self.read(0x450D63, 29), bytes.fromhex(
+            "8b 0c 16 8b bb 50 01 00 00 3b cf 0f 8d 9c 00 00 00 "
+            "8b 44 16 04 3b c7 0f 8d 90 00 00 00"))
+        self.assertEqual(self.read(0x456885, 23), bytes.fromhex(
+            "8b 4c 10 04 8b b5 50 01 00 00 3b ce 7d 09 39 34 10 0f 8c d0 00 00 00"))
+
+    def test_native_added_projection_addresses_full_storage_without_activity_or_extent_checks(self):
+        self.assertEqual(self.read(0x45689C, 52), bytes.fromhex(
+            "8b 44 24 28 8d 0c 89 d1 e1 8b 7c 10 08 8b 34 10 8b 54 24 14 "
+            "8d 34 b6 8b 9a 44 05 00 00 8d 82 44 05 00 00 d1 e6 "
+            "0f bf 14 19 66 8b 04 33 89 44 24 24 0f bf c0"))
+        self.assertEqual(self.read(0x4568D0, 32), bytes.fromhex(
+            "2b d0 b8 1f 85 eb 51 0f af d7 f7 ea c1 fa 05 8b c2 c1 e8 1f "
+            "03 d0 8b 44 24 24 03 d0 66 89 14 19"))
+        self.assertEqual(self.read(0x456963, 5), bytes.fromhex("66 89 54 19 04"))
+        self.assertEqual(self.read(0x456977, 9), bytes.fromhex("83 c0 0c 8b b2 6c b2 01 00"))
+
+    def test_native_inactive_scaling_carries_the_previous_z_local_before_short_storage(self):
+        self.assertEqual(self.read(0x456B26, 20), bytes.fromhex(
+            "b8 00 50 00 00 89 44 24 30 89 44 24 2c 33 c0 e9 c9 00 00 00"))
+        self.assertEqual(self.read(0x456B71, 19), bytes.fromhex(
+            "0f bf 54 0e 04 0f af 54 24 40 c1 fa 08 84 c0 89 54 24 34"))
+        self.assertEqual(self.read(0x456C29, 9), bytes.fromhex("66 8b 54 24 34 66 89 50 04"))
+
+    def test_native_radius_records_replace_cached_diameter_results_before_eye_word_offsets(self):
+        self.assertEqual(self.read(0x45705A, 25), bytes.fromhex(
+            "0f bf 37 8b 94 b1 18 92 00 00 8b 84 b1 88 01 00 00 03 d0 "
+            "0f bf 47 02 03 d0"))
+        self.assertEqual(self.read(0x45709C, 4), bytes.fromhex("66 89 04 73"))
+        self.assertEqual(self.read(0x4570C0, 8), bytes.fromhex("66 8b 55 6c 66 01 14 43"))
+        self.assertEqual(self.read(0x4570D8, 8), bytes.fromhex("66 8b 55 68 66 01 14 43"))
+
+    def test_native_radius_references_read_cached_own_size_without_activity_or_fatness_gate(self):
+        self.assertEqual(self.read(0x457106, 41), bytes.fromhex(
+            "8b 94 10 44 51 01 00 85 d2 7c 1e 8b 81 50 01 00 00 03 c6 "
+            "8b bc 81 88 01 00 00 0f af 7d 3c c1 ff 08 66 03 3c 53 66 89 3c 43"))
+        self.assertEqual(self.read(0x457133, 18), bytes.fromhex(
+            "8b 81 c0 10 00 00 46 83 c2 38 3b f0 89 54 24 18 7c b7"))
+
+    def test_native_radius_final_clamp_visits_only_base_plus_eligible_added_extent(self):
+        self.assertEqual(self.read(0x457011, 6), bytes.fromhex("8b 81 50 01 00 00"))
+        self.assertEqual(self.read(0x457019, 19), bytes.fromhex(
+            "8b b1 c0 10 00 00 8b d0 57 03 d6 8b 74 24 18 89 54 24 0c"))
+        self.assertEqual(self.read(0x45714E, 16), bytes.fromhex(
+            "c7 44 24 18 40 00 00 00 c7 44 24 14 00 00 00 00"))
+        self.assertEqual(self.read(0x45717C, 12), bytes.fromhex(
+            "66 8b 09 66 89 08 83 c0 02 4a 75 da"))
+
+    def test_additional_presentation_paths_set_pending_order_reset(self):
+        self.assertEqual(self.read(0x4D37C1, 13), bytes.fromhex(
+            "8b 86 80 30 00 00 c6 80 e8 78 00 00 01"))
+        self.assertEqual(self.read(0x4D3A46, 21), bytes.fromhex(
+            "8b 85 80 30 00 00 6a 00 6a 00 8d 4c 24 24 c6 80 e8 78 00 00 01"))
+
+    def test_native_dispatch_filters_inactive_additions_irises_and_nonpositive_radii_after_sorting(self):
+        self.assertEqual(self.read(0x4593D5, 29), bytes.fromhex(
+            "8b 87 50 01 00 00 3b f0 7c 13 8b ce 2b c8 8b 84 8f cc 09 00 00 85 c0 0f 8e a7 03 00 00"))
+        self.assertEqual(self.read(0x459414, 24), bytes.fromhex(
+            "3b b0 a8 08 00 00 0f 84 79 03 00 00 3b b0 ac 08 00 00 0f 84 6d 03 00 00"))
+        self.assertEqual(self.read(0x45946D, 35), bytes.fromhex(
+            "8b 54 24 14 0f bf 8c 72 44 01 00 00 85 c9 89 4c 24 20 0f 8e 14 03 00 00 "
+            "83 7c b0 74 0e 0f 84 09 03 00 00"))
+
+    def test_native_face_order_requires_head_both_eyes_and_jaw_before_strict_eye_repairs(self):
+        self.assertEqual(self.read(0x4584DC, 62), bytes.fromhex(
+            "8b 87 84 01 00 00 8b 90 74 08 00 00 85 d2 0f 8c 1c 02 00 00 "
+            "8b 88 a0 08 00 00 85 c9 0f 8c 0e 02 00 00 "
+            "8b b0 a4 08 00 00 85 f6 0f 8c 00 02 00 00 "
+            "8b 88 80 08 00 00 85 c9 0f 8c f2 01 00 00"))
+        self.assertEqual(self.read(0x458547, 24), bytes.fromhex(
+            "66 8b 4c 48 04 66 3b 4c 68 04 7d 66 8b 44 b4 38 8b 4c 94 38 3b c1 7d 5a"))
+        self.assertEqual(self.read(0x4585D7, 24), bytes.fromhex(
+            "66 8b 74 72 04 66 3b 74 5a 04 7d 66 8b 4c 8c 38 8b 54 84 38 3b ca 7d 5a"))
+
+    def test_native_mouth_order_uses_jaw_chin_tongue_keys_and_fixed_growing_prefixes(self):
+        self.assertEqual(self.read(0x458649, 76), bytes.fromhex(
+            "8b 87 84 01 00 00 8a 88 9e 08 00 00 84 c9 0f 84 af 00 00 00 "
+            "8a 88 9d 08 00 00 84 c9 0f 84 a1 00 00 00 "
+            "8b 88 80 08 00 00 8b 90 8c 08 00 00 89 4c 24 28 "
+            "8b 88 84 08 00 00 89 54 24 2c 8b 90 88 08 00 00 33 c0 89 4c 24 30 89 54 24 34"))
+        self.assertEqual(self.read(0x458699, 16), bytes.fromhex(
+            "85 c0 7e 65 8d 4c 24 28 89 44 24 1c 89 4c 24 14"))
+        self.assertEqual(self.read(0x4586E8, 36), bytes.fromhex(
+            "8b 44 24 14 83 c0 04 89 44 24 14 8b 44 24 1c 48 89 44 24 1c 75 ad "
+            "8b 44 24 18 40 83 f8 04 89 44 24 18 7c 8d"))
+
+    def test_native_mouth_flags_require_both_tongues_and_chin_or_jaw(self):
+        self.assertEqual(self.read(0x48B054, 27), bytes.fromhex(
+            "8b 86 84 08 00 00 85 c0 7c 11 8b 86 88 08 00 00 85 c0 7c 07 b8 01 00 00 00 eb 02"))
+        self.assertEqual(self.read(0x48B079, 23), bytes.fromhex(
+            "74 11 8b 8e 8c 08 00 00 85 c9 7c 07 b9 01 00 00 00 eb 02 33 c9 84 c0"))
+        self.assertEqual(self.read(0x48B096, 21), bytes.fromhex(
+            "74 11 8b 86 80 08 00 00 85 c0 7c 07 b8 01 00 00 00 eb 02 33 c0"))
+
+    def test_body_shading_bypass_checks_eye_parents_not_color_snapshot_masks(self):
+        self.assertEqual(self.read(0x4593F2, 34), bytes.fromhex(
+            "8b 87 84 01 00 00 3b b0 a0 08 00 00 74 0f "
+            "8b 88 a4 08 00 00 c6 44 24 12 00 3b f1 75 05 c6 44 24 12 01"))
+        self.assertEqual(self.read(0x4595D3, 21), bytes.fromhex(
+            "8a 4c 24 12 84 c9 74 0d 8b 94 b0 d4 d7 00 00 89 54 24 54 eb 67"))
+
+    def test_line_masks_force_inheritance_and_only_minus_one_selects_start(self):
+        self.assertEqual(self.read(0x45A784, 30), bytes.fromhex(
+            "8a 84 1e e9 78 00 00 84 c0 0f 85 90 00 00 00 "
+            "8a 84 1f e9 78 00 00 84 c0 0f 85 81 00 00 00"))
+        self.assertEqual(self.read(0x45A823, 24), bytes.fromhex(
+            "83 f9 ff 8b ee 74 02 8b ef 8b 4c 24 10 8b 8c a9 d4 d7 00 00 89 4c 24 18"))
+
+    def test_depth_shading_initializes_512_zero_shades_and_9999_cached_offsets(self):
+        self.assertEqual(self.read(0x453953, 2), bytes.fromhex("33 db"))
+        self.assertEqual(self.read(0x453A4A, 36), bytes.fromhex(
+            "8d ae 20 a2 00 00 8d be 04 11 00 00 8b 54 24 48 53 89 95 00 f8 ff ff "
+            "89 5d 00 c7 85 00 08 00 00 0f 27 00 00"))
+        self.assertEqual(self.read(0x453AEB, 16), bytes.fromhex(
+            "40 3d 00 02 00 00 89 44 24 48 0f 8c 5b ff ff ff"))
+
+    def test_depth_shading_requires_two_references_and_nonzero_scale_then_truncates_signed_midpoint(self):
+        self.assertEqual(self.read(0x458352, 62), bytes.fromhex(
+            "8b 88 78 08 00 00 85 c9 7c 34 8b 80 94 08 00 00 85 c0 7c 2a 85 d2 74 26 "
+            "8b 96 44 05 00 00 8d 04 80 8d 0c 89 c6 44 24 12 01 0f bf 44 42 04 "
+            "0f bf 54 4a 04 03 c2 99 2b c2 d1 f8 89 44 24 1c"))
+        self.assertEqual(self.read(0x45842C, 25), bytes.fromhex(
+            "8b 87 50 01 00 00 3b c8 7c 0f 8b d1 2b d0 8b 84 97 cc 09 00 00 85 c0 7e 7c"))
+
+    def test_shading_reference_fields_are_second_and_ninth_entries_in_reset_key_ball_table(self):
+        self.assertEqual(self.read(0x64402C, 12), b"[Key Balls]\x00")
+        self.assertEqual(self.read(0x48AFF8, 38), bytes.fromhex(
+            "68 2c 40 64 00 8d 8f 7c 01 00 00 e8 98 7f fa ff 84 c0 74 48 "
+            "8d 96 74 08 00 00 b9 0a 00 00 00 83 c8 ff 8b fa f3 ab"))
+        self.assertEqual(self.read(0x48B038, 23), bytes.fromhex(
+            "8b 4c 24 10 55 e8 3e 8d fa ff 84 c0 74 09 47 83 c5 04 83 ff 0a 7c e9"))
+        self.assertEqual((0x878 - 0x874) // 4, 1)
+        self.assertEqual((0x894 - 0x874) // 4, 8)
+
+    def test_added_shading_eligibility_copies_group_activity_not_ball_size(self):
+        self.assertEqual(self.read(0x453B55, 5), bytes.fromhex("68 bd 01 00 00"))
+        self.assertEqual(self.read(0x45464B, 6), bytes.fromhex("8d 8e cc 09 00 00"))
+        self.assertEqual(self.read(0x454796, 19), bytes.fromhex(
+            "8b 09 8b 54 24 18 8b 84 8e 88 09 00 00 85 c0 89 02 7f 23"))
+
+    def test_shading_denominator_is_full_width_unpadded_cartesian_depth_span(self):
+        self.assertEqual(self.read(0x4564DA, 29), bytes.fromhex(
+            "89 44 24 44 89 44 24 48 89 44 24 4c b8 f1 d8 ff ff "
+            "89 44 24 50 89 44 24 54 89 44 24 58"))
+        self.assertEqual(self.read(0x456D2F, 38), bytes.fromhex(
+            "0f bf 49 04 8b 74 24 4c 8b c1 2b c2 3b c6 7d 06 8b f0 89 74 24 4c "
+            "8b 44 24 58 03 d1 3b d0 7e 06 8b c2 89 44 24 58"))
+        self.assertEqual(self.read(0x456E1C, 56), bytes.fromhex(
+            "89 87 28 01 00 00 89 83 18 01 00 00 89 87 28 01 00 00 "
+            "89 b7 24 01 00 00 89 b3 14 01 00 00 2b c6 89 b7 24 01 00 00 "
+            "89 87 2c 01 00 00 89 83 1c 01 00 00 89 87 2c 01 00 00"))
+
+    def test_depth_shading_uses_strict_ten_unit_deadband_and_only_commits_updated_offsets(self):
+        self.assertEqual(self.read(0x45845A, 34), bytes.fromhex(
+            "8b 44 24 14 0f bf 74 02 04 8b 44 24 1c 8b 93 00 08 00 00 2b f0 "
+            "8b c6 2b c2 79 02 f7 d8 83 f8 0a 7e 45"))
+        self.assertEqual(self.read(0x45849F, 34), bytes.fromhex(
+            "83 f8 06 89 03 7e 06 c7 03 06 00 00 00 83 3b fa 7d 06 c7 03 fa ff ff ff "
+            "8b 4c 24 18 89 b3 00 08 00 00"))
+
+    def test_depth_shading_scales_six_times_offset_and_uses_signed_half_away_rounding(self):
+        self.assertEqual(self.read(0x458406, 22), bytes.fromhex(
+            "db 80 30 32 00 00 dc 0d 88 95 5a 00 dc 05 80 95 5a 00 dd 5c 24 28"))
+        self.assertEqual(struct.unpack("<d", self.read(0x5A9580, 8))[0], 2.2)
+        self.assertEqual(struct.unpack("<d", self.read(0x5A9588, 8))[0], .02)
+        self.assertEqual(self.read(0x45847C, 27), bytes.fromhex(
+            "8d 0c 76 83 ec 08 d1 e1 89 4c 24 2c db 44 24 2c dc 4c 24 30 da 74 24 28 dd 1c 24"))
+        self.assert_call(0x458497, 0x45B320)
+        self.assertEqual(struct.unpack("<d", self.read(0x5A9570, 8))[0], .5)
+        self.assert_call(0x45B333, 0x594300)
+        self.assert_call(0x45B369, 0x594300)
+        self.assertEqual(self.read(0x45B344, 22), bytes.fromhex(
+            "dc 1d 70 95 5a 00 df e0 f6 c4 01 dd d8 74 03 8b c1 c3 8d 41 01 c3"))
+        self.assertEqual(self.read(0x45B37A, 22), bytes.fromhex(
+            "dc 1d 70 95 5a 00 df e0 f6 c4 01 dd d8 74 03 8b c1 c3 8d 41 ff c3"))
+
+    def test_ball_and_paint_use_parent_shade_but_lines_truncate_the_endpoint_average(self):
+        self.assertEqual(self.read(0x4595E8, 14), bytes.fromhex(
+            "8b ac b0 d4 d7 00 00 8b 8c b7 20 a2 00 00"))
+        self.assertEqual(self.read(0x458C9A, 10), bytes.fromhex("8b 84 b7 20 a2 00 00 8b 73 04"))
+        self.assertEqual(self.read(0x45A7A2, 23), bytes.fromhex(
+            "8b 84 bb 20 a2 00 00 8b bc b3 20 a2 00 00 03 c7 99 2b c2 8b f0 d1 fe"))
+        self.assertEqual(self.read(0x45A83B, 21), bytes.fromhex(
+            "8b 84 bb 20 a2 00 00 03 84 b3 20 a2 00 00 99 2b c2 8b f0 d1 fe"))
+
+    def test_paint_shading_uses_signed_addition_and_both_native_clamp_edges(self):
+        self.assert_call(0x458CB6, 0x45ADC0)
+        self.assertEqual(self.read(0x458CBB, 59), bytes.fromhex(
+            "8d 0c 80 8d 44 80 05 d1 e0 8d 54 09 13 8b 4c 24 2c 89 54 24 30 89 44 24 34 "
+            "8d 54 24 30 03 f1 8d 44 24 34 52 8d 4c 24 30 50 51 89 74 24 38 e8 22 27 00 00 "
+            "8b 30 83 c4 10 89 73 04"))
+        self.assertEqual(self.read(0x45B410, 29), bytes.fromhex(
+            "8b 54 24 04 8b 44 24 08 56 8b 0a 8b 30 3b ce 7c 0a 8b 44 24 10 3b 08 7f 02 8b c2 5e c3"))
+
+    def test_iris_draw_uses_definition_outline_colors_fuzz_and_parent_but_no_texture(self):
+        self.assertEqual(self.read(0x459D02, 4), bytes.fromhex("89 54 24 7c"))
+        self.assertEqual(self.read(0x459D9C, 61), bytes.fromhex(
+            "8b 8c b8 d4 ef 00 00 89 8c 24 84 00 00 00 8b 94 b8 d4 d7 00 00 89 54 24 6c "
+            "8b 8c b8 d4 e7 00 00 89 4c 24 70 8b 4d 18 8b 94 b8 70 ca 01 00 "
+            "89 8c 24 a4 00 00 00 8b 4c 24 24 89 54 24 74"))
+        self.assertEqual(self.read(0x459DD9, 4), bytes.fromhex("85 c9 75 16"))
+        self.assert_call(0x459DE5, 0x467500)
+        self.assert_call(0x45A4E4, 0x467500)
+
+    def test_lid_draw_follows_iris_clears_fuzz_and_parent_and_uses_rotated_circle_mode(self):
+        self.assertEqual(self.read(0x45A525, 57), bytes.fromhex(
+            "89 44 24 6c 33 c0 89 44 24 74 89 84 24 a4 00 00 00 8d 44 24 68 "
+            "89 8c 24 a0 00 00 00 50 8b cf c7 44 24 74 f4 00 00 00 "
+            "c7 84 24 88 00 00 00 fc ff ff ff 89 94 24 a0 00 00 00"))
+        self.assert_call(0x45A55E, 0x467500)
 
     def test_paintball_texture_branch_advances_clipped_source_and_bypasses_flat_outline(self):
         self.assertEqual(self.read(0x466B56, 29), bytes.fromhex(

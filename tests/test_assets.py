@@ -9,7 +9,7 @@ from petz.assets import (
     AssetError, AssetStore, PeFile, Resource, added_anatomy_specs, animation_directory, animation_frames, animation_size_changes,
     bitmap, breed_geometry, default_glue_ball, default_scale_specs, draw_small_balls, ear_extension_specs, extension_specs, feet_specs,
     frame_alignment, frame_composition_specs, head_specs, head_rotation_specs, leg_extension_specs, eye_specs,
-    lnz_sections, move_specs, numbers, palette, paintball_specs, project_ball_specs, size_override_specs, thin_fat_specs, unpack, whisker_specs,
+    lnz_sections, move_specs, numbers, palette, paintball_specs, project_ball_specs, shading_specs, depth_order_specs, size_override_specs, thin_fat_specs, unpack, whisker_specs,
 )
 
 
@@ -32,6 +32,62 @@ def synthetic_pe() -> bytearray:
     return data
 
 
+class ShadingSpecTests(unittest.TestCase):
+    def test_shading_reads_second_and_ninth_key_balls(self):
+        master = {"key balls": ["24", "6", "36", "-1", "55", "56", "-1", "37", "3", "2"]}
+        self.assertEqual(shading_specs(master, {}, 67), {"referenceBalls": [6, 3]})
+        override = {"key balls": ["52", "50 chest", "54", "53", "63", "64", "51", "55", "49 body", "48"]}
+        self.assertEqual(shading_specs(master, override, 67), {"referenceBalls": [50, 49]})
+
+    def test_partial_override_resets_missing_reference_instead_of_inheriting_it(self):
+        master = {"key balls": ["24", "6", "36", "-1", "55", "56", "-1", "37", "3", "2"]}
+        self.assertEqual(shading_specs(master, {"key balls": []}, 67), {"referenceBalls": [-1, -1]})
+        self.assertEqual(shading_specs(master, {"key balls": ["24", "7"]}, 67), {"referenceBalls": [7, -1]})
+        self.assertEqual(shading_specs({}, {}, 67), {"referenceBalls": [-1, -1]})
+
+    def test_negative_reference_sentinels_are_preserved(self):
+        rows = ["-1"] * 10
+        rows[1], rows[8] = "-2147483648", "-13"
+        self.assertEqual(shading_specs({}, {"key balls": rows}, 67), {"referenceBalls": [-2147483648, -13]})
+
+    def test_invalid_selected_references_and_ball_counts_fail_explicitly(self):
+        for value in ("67", "1.5", "nan", "inf", "-2147483649", "invalid", ""):
+            for slot in (1, 8):
+                with self.subTest(value=value, slot=slot):
+                    rows = ["-1"] * 10
+                    rows[slot] = value
+                    with self.assertRaises(AssetError):
+                        shading_specs({}, {"key balls": rows}, 67)
+        for count in (0, 257, 1.5, True, None):
+            with self.subTest(count=count), self.assertRaises(AssetError):
+                shading_specs({}, {}, count)
+
+
+class DepthOrderSpecTests(unittest.TestCase):
+    def test_head_and_native_mouth_order_use_first_fourth_seventh_fifth_sixth_keys(self):
+        master = {"key balls": ["52", "50", "54", "53 jaw", "63", "64", "51 chin", "55", "49", "48"]}
+        self.assertEqual(depth_order_specs(master, {}, 67), {"headBall": 52, "mouthBalls": [53, 51, 63, 64]})
+        self.assertEqual(depth_order_specs(master, {"key balls": ["24"]}, 67),
+                         {"headBall": 24, "mouthBalls": [-1, -1, -1, -1]})
+        self.assertEqual(depth_order_specs(master, {"key balls": []}, 67),
+                         {"headBall": -1, "mouthBalls": [-1, -1, -1, -1]})
+        self.assertEqual(depth_order_specs({}, {}, 67), depth_order_specs(master, {"key balls": []}, 67))
+
+    def test_missing_face_keys_remain_signed_sentinels_and_invalid_selected_keys_fail(self):
+        rows = ["-2147483648"] * 10
+        self.assertEqual(depth_order_specs({}, {"key balls": rows}, 67),
+                         {"headBall": -2147483648, "mouthBalls": [-2147483648] * 4})
+        for value in ("67", "0.5", "nan", "inf", "-2147483649", "invalid", ""):
+            for slot in (0, 3, 6, 4, 5):
+                with self.subTest(value=value, slot=slot), self.assertRaises(AssetError):
+                    changed = rows.copy()
+                    changed[slot] = value
+                    depth_order_specs({}, {"key balls": changed}, 67)
+        for count in (0, 257, 1.5, True, None):
+            with self.subTest(count=count), self.assertRaises(AssetError):
+                depth_order_specs({}, {}, count)
+
+
 class EyeSpecTests(unittest.TestCase):
     def specs(self, sections=None):
         return eye_specs({"eyes": ["0, 1", "2, 3"]}, sections or {},
@@ -44,12 +100,14 @@ class EyeSpecTests(unittest.TestCase):
         self.assertEqual(result["left"], {"ball": 1, "iris": 3, "color": "#0000f4", "irisColor": "#0000f8"})
         self.assertEqual(result["lidColor"], "#0000f4")
         self.assertEqual(result["material"], 0)
+        self.assertEqual(result["defaultColorIndex"], 244)
 
     def test_eye_override_and_lid_info_aliases(self):
         result = self.specs({"eyes": ["1, 0", "3, 2"], "256 eyelid color": ["91, 2"]})
         self.assertEqual(result["left"]["ball"], 0)
         self.assertEqual(result["right"]["iris"], 3)
         self.assertEqual(result["colorIndex"], 91)
+        self.assertEqual(result["defaultColorIndex"], 91)
         self.assertEqual(result["material"], 2)
         for raw, expected in ((0, 244), (255, 245), (8, 248), (9, 7)):
             self.assertEqual(self.specs({"256 eyelid color": [str(raw)]})["colorIndex"], expected)
@@ -1019,7 +1077,9 @@ class GeometryTests(unittest.TestCase):
     def test_hidden_parent_still_drives_children(self):
         self.sections["omissions"] = ["0 hidden parent"]
         self.assertFalse(self.geometry()["balls"][0]["visible"])
+        self.assertTrue(self.geometry()["balls"][0]["omitted"])
         self.assertTrue(self.geometry()["balls"][2]["visible"])
+        self.assertFalse(self.geometry()["balls"][2]["omitted"])
         self.assertEqual(self.geometry()["frames"][0][2], [15, 10, 45])
 
     def test_hidden_added_ball_does_not_renumber_later_ball(self):
@@ -1039,6 +1099,9 @@ class GeometryTests(unittest.TestCase):
     def test_add_group_is_not_shown(self):
         self.sections["add ball"] = ["0 0 0 0 1 -1 -1 0 -1 -1 8 0 1"]
         self.assertFalse(self.geometry()["balls"][2]["visible"])
+        self.assertFalse(self.geometry()["balls"][2]["omitted"])
+        self.sections["omissions"] = ["2"]
+        self.assertTrue(self.geometry()["balls"][2]["omitted"])
 
     def test_reference_size_offset(self):
         self.sections["add ball"] = ["0 0 0 0 1 -1 -1 0 -1 -1 -2 0 0 -1 1"]
@@ -1085,6 +1148,7 @@ class GeometryTests(unittest.TestCase):
                     model = self.geometry()
                     line = model["lines"][0]
                     self.assertEqual(line["textureBall"], owner)
+                    self.assertEqual(line["colorIndex"], selector)
                     self.assertEqual(line["color"], model["balls"][owner]["color"] if owner is not None
                                      else ["#111111", "#eeeeee"][selector])
 
@@ -1182,6 +1246,12 @@ class InstalledAssetTests(unittest.TestCase):
                 eyes = expected[species][1]
                 self.assertEqual(model["baseBallCount"], 67)
                 self.assertEqual(model["headRotation"]["pivot"], expected[species][2][2])
+                self.assertEqual(model["shading"]["referenceBalls"],
+                                 [6, -1] if path.stem == "Bunny" else [expected[species][2][i] for i in (1, 8)])
+                self.assertEqual(model["depthOrder"], {
+                    "headBall": expected[species][2][0],
+                    "mouthBalls": [expected[species][2][i] for i in (3, 6, 4, 5)],
+                })
                 for side, index in (("right", 0), ("left", 1)):
                     self.assertEqual(model["eyes"][side]["ball"], eyes[0][index])
                     self.assertEqual(model["eyes"][side]["iris"], eyes[1][index])

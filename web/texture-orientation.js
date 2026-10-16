@@ -24,6 +24,13 @@ export function rotateRawOffset(offset, rotation) {
   return rotateRawVector(offset, rotation);
 }
 
+export function rotateNativeAddedOffset(offset, rotation) {
+  if (!integerVector(offset, -0x80000000, 0x7fffffff) || !integerVector(rotation, -128, 127)) {
+    throw new Error("Native added offsets require signed 32-bit coordinates and signed rotation bytes.");
+  }
+  return rotateRawVector(offset, rotation);
+}
+
 function rotateRawVector(point, rotation) {
   // RotateBallPoint passes bytes 7, 8, 6 to the XZ, XY, YZ stages.
   let [x, y, z] = point;

@@ -1,5 +1,6 @@
 import { nativeBallSize } from "./ball-surface.js";
 import { rotateRawPoint, rotateHeadPoint } from "./texture-orientation.js";
+import { validateAddedActivityFrames, ballVisibleAtFrame } from "./renderer.js";
 
 const round = value => Math.sign(value) * Math.floor(Math.abs(value) + .5);
 
@@ -40,6 +41,7 @@ export function nativePaintballGeometry({ parentExtent, sizePercent, direction, 
 }
 
 export function preparePaintballFrames(model) {
+  validateAddedActivityFrames(model);
   const count = model.balls?.length, frames = model.frameRadii?.length;
   const markings = model.paintballs === undefined ? [] : model.paintballs;
   if (!Array.isArray(model.balls) || !Number.isInteger(count) || count < 1 || count > 512 ||
@@ -77,7 +79,7 @@ export function preparePaintballFrames(model) {
   }
   return model.frameRadii.map((radii, frame) => markings.map(mark => {
     const ball = model.balls[mark.ball];
-    if (!ball.visible) return null;
+    if (!ballVisibleAtFrame(model, mark.ball, frame)) return null;
     return nativePaintballGeometry({
       parentExtent: nativeBallSize(radii[mark.ball], ball.fuzz).extent,
       sizePercent: mark.sizePercent, direction: mark.direction, project: mark.project,

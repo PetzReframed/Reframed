@@ -1,7 +1,8 @@
 import { advanceAim, normalizePetzAngle } from "./motion.js";
 import { rotationBasis } from "./texture-orientation.js";
 import { randomSample } from "./goal-selection.js";
-import { nativeCircleRows as surfaceCircleRows } from "./ball-surface.js";
+import { nativeCircleRows as surfaceCircleRows, NativeFuzzLookup, nativeBallSize, nativeBallMaterial, rasterNativeBall,
+  rasterNativeClippedCircle, validateClippedMaterial, rgbColor } from "./ball-surface.js";
 
 const round = value => (value < 0 ? -Math.floor(-value + .5) : Math.floor(value + .5)) || 0;
 const angle = (y, x) => x === 0 && y === 0 ? 0 : round(Math.atan2(y, x) * 256 / (2 * Math.PI));
@@ -326,15 +327,22 @@ export function nativeCircleRows(size) {
 }
 
 export function eyelidRows(radius, pose) {
-  if (!Number.isInteger(radius) || radius < 1 || radius > 64 ||
+  if (!Number.isInteger(radius) || radius < 1 || radius > 64) {
+    throw new Error("Eyelid coverage requires radius 1..64.");
+  }
+  return eyelidExtentRows(radius * 2, pose);
+}
+
+export function eyelidExtentRows(extent, pose) {
+  if (!Number.isInteger(extent) || extent < 2 || extent > 128 ||
       !pose || !Number.isInteger(pose.closure) || pose.closure < 0 || pose.closure > 100 ||
       (pose.closure === 0 ? pose.angle !== null :
         !Number.isInteger(pose.angle) || pose.angle < -128 || pose.angle > 128)) {
-    throw new Error("Eyelid coverage requires radius 1..64 and a valid adjusted eyelid pose.");
+    throw new Error("Eyelid coverage requires extent 2..128 and a valid adjusted eyelid pose.");
   }
-  const size = radius * 2 - 1;
+  const size = extent - 1;
   const circle = nativeCircleRows(size);
-  const height = Math.trunc(radius * 2 * pose.closure / 100) - 1;
+  const height = Math.trunc(extent * pose.closure / 100) - 1;
   const rotation = pose.angle === null ? 0 : normalizePetzAngle(128 - pose.angle);
   const magnitude = Math.abs(rotation);
   let slope = 0, intersection = 0;
@@ -421,6 +429,55 @@ export function irisPosition(radius, offset, pose) {
     }
   }
   return [x, y];
+}
+
+export function rasterNativeEye({ eye, iris, offset, pose, lidColor, lookup,
+  source = null, horizontal = 0, vertical = 0, parentSurface = null }) {
+  const { extent, fuzz } = nativeBallSize(eye.radius, eye.fuzz, eye.outline);
+  if (extent === 0 || eye.outline === -3) {
+    throw new Error("Native eyes require a nonzero radius and a non-highlight parent material.");
+  }
+  nativeBallSize(iris.radius, iris.fuzz, iris.outline);
+  validateClippedMaterial(iris);
+  rgbColor(eye.color);
+  nativeBallMaterial(eye.outline, eye.outlineColor);
+  if (!(lookup instanceof NativeFuzzLookup)) throw new Error("Native eyes require an initialized native fuzz lookup.");
+  const lid = rgbColor(lidColor), lids = eyelidExtentRows(extent, pose);
+  const [dx, dy] = irisPosition(eye.radius, offset, pose);
+  let result;
+  if (parentSurface !== null) {
+    const width = extent + 2 * Math.ceil(fuzz / 2), top = -Math.trunc(extent / 2);
+    if (source !== null || horizontal !== 0 || vertical !== 0 ||
+        parentSurface.width !== width || parentSurface.height !== extent ||
+        parentSurface.offsetX !== top - Math.ceil(fuzz / 2) || parentSurface.offsetY !== top ||
+        !(parentSurface.data instanceof Uint8ClampedArray) || parentSurface.data.length !== width * extent * 4) {
+      throw new Error("Prepared eye surfaces must match the native parent and cannot be combined with coat sampling inputs.");
+    }
+    result = { ...parentSurface, data: parentSurface.data.slice() };
+  } else {
+    result = rasterNativeBall({ ...eye, lookup, source, horizontal, vertical });
+  }
+  if (iris.radius) {
+    const geometry = { extent: iris.radius * 2, bounds: {
+      left: dx - iris.radius, top: dy - iris.radius, right: dx + iris.radius, bottom: dy + iris.radius,
+    } };
+    // DrawEyeball supplies the iris material and parent clip, but no texture source.
+    const pupil = rasterNativeClippedCircle({ parent: eye, geometry, material: iris, lookup });
+    if (pupil) {
+      for (let at = 0; at < result.data.length; at += 4) {
+        if (pupil.data[at + 3]) result.data.set(pupil.data.subarray(at, at + 4), at);
+      }
+    }
+  }
+  const padding = -Math.trunc(extent / 2) - result.offsetX;
+  for (let y = 0; y < lids.length; y++) {
+    for (let x = lids[y].start; x < lids[y].end; x++) {
+      const at = (y * result.width + x + padding) * 4;
+      result.data.set(lid, at);
+      result.data[at + 3] = 255;
+    }
+  }
+  return result;
 }
 
 export function rasterEye({ radius, irisRadius, offset, pose, eyeColor, irisColor, lidColor }) {

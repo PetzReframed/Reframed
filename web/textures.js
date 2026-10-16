@@ -1,10 +1,11 @@
 import { sampleTexture } from "./texture-placement.js";
 import { rawOrientationTrace } from "./texture-orientation.js";
-import { BaseTexturePreview, bodyTextureRequests, prepareBodyModel } from "./texture-body.js";
+import { BaseTexturePreview, bodyTextureRequests, prepareBodyModel, prepareNativeShading, prepareNativeDepthOrder } from "./texture-body.js";
 import { headAimTrace } from "./motion.js";
 import { eyelidExpressionTargets, eyelidPose, blinkTrace, eyelidAimTrace, irisAimTrace } from "./eyelids.js";
 import { NativeFuzzLookup, NATIVE_FUZZ_SAMPLE_COUNT } from "./ball-surface.js";
 import { NativeLineFuzzLookup } from "./line-surface.js";
+import { NATIVE_COLOR_STATE_BYTES, readNativeColorState, applyNativeColorState } from "./color-state.js";
 
 const breed = document.getElementById("breed");
 const reload = document.getElementById("reload");
@@ -106,8 +107,52 @@ const bodyFeet = document.getElementById("body-feet");
 const bodySizes = document.getElementById("body-sizes");
 const bodyFur = document.getElementById("body-fur");
 const bodyPaintballs = document.getElementById("body-paintballs");
+const bodyShading = document.getElementById("body-shading");
+const bodyOrder = document.getElementById("body-order");
+const bodyColors = document.getElementById("body-colors");
+const bodyColorFile = document.getElementById("body-color-file");
+const bodyColorClear = document.getElementById("body-color-clear");
+const bodyColorStatus = document.getElementById("body-color-status");
+let bodyColorBytes = null;
+let bodyColorGeneration = 0;
 let bodyFurLookup = null;
 let bodyLineFurLookup = null;
+
+function clearColorSnapshot() {
+  bodyColorGeneration++;
+  bodyColorBytes = null;
+  bodyColorFile.value = "";
+  bodyColors.checked = false;
+  bodyColorClear.disabled = true;
+  bodyColorStatus.textContent = "No color snapshot selected.";
+}
+
+async function readColorSnapshot() {
+  const current = ++bodyColorGeneration, file = bodyColorFile.files[0];
+  bodyColorBytes = null;
+  bodyColors.checked = Boolean(file);
+  bodyColorClear.disabled = !file;
+  clearBody();
+  error.hidden = true;
+  if (!file) {
+    bodyColorStatus.textContent = "No color snapshot selected.";
+    return;
+  }
+  bodyColorStatus.textContent = "Reading color snapshot...";
+  try {
+    if (file.size !== NATIVE_COLOR_STATE_BYTES) throw new Error("A native color snapshot must contain exactly 2,628 bytes.");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    readNativeColorState(bytes);
+    if (current !== bodyColorGeneration) return;
+    bodyColorBytes = bytes;
+    bodyColorStatus.textContent = `${file.name}: 2,628 bytes read locally. Load the skeleton to validate and apply; shading is controlled separately.`;
+  } catch (cause) {
+    if (current !== bodyColorGeneration) return;
+    bodyColorStatus.textContent = "No valid color snapshot loaded.";
+    error.textContent = `Could not read color snapshot: ${cause.message}`;
+    error.hidden = false;
+  }
+}
 
 function previewLineFurLookup() {
   if (bodyLineFurLookup === null) {
@@ -198,9 +243,16 @@ function renderBody() {
       (bodyPreview.fur ? "Native ball fills and fur enabled. Original outline/material modes active. " : "") +
       (bodyPreview.lineFur ? `Native fuzzy connecting lines enabled${bodyTextures.checked ? " with inherited coat sampling" : ""}. ` : "") +
       (bodyPreview.paintballs ? `Native clipped paintballs enabled: ${bodyPreview.paintballStats.markings} nonempty marking surfaces. ` +
-        "Static definition colors; dynamic color-group overrides are not applied. " :
+        (model.nativeColorState ? "Snapshot color-group overrides applied. " : model.nativeShading ?
+          "Definition paint colors with prepared parent shading. " :
+          "Static definition colors; dynamic color-group overrides are not applied. ") :
         model.paintballs?.length ? `${model.paintballs.length} paintball definitions imported; paintball drawing is disabled. ` : "") +
+      (model.nativeShading ? "Prepared native depth shading enabled at contrast 0; no live state capture. " : "") +
+      (model.nativeDepthOrder ? "Prepared native draw order enabled: first threshold 0, then 4; no live reset capture. " : "") +
+      (model.nativeColorState ? model.nativeShading ? "Explicit color snapshot applied before shading. " :
+        "Explicit color snapshot applied at zero shade; live shading is not simulated. " : "") +
       (bodyPreview.eyelids ? `Native eye pass: ${bodyEyeExpression.options[bodyEyeExpression.selectedIndex].text}. ` : "") +
+      (bodyPreview.eyelids && bodyPreview.fur ? "Native eye/iris outlines and fuzz active; lids remain zero-fuzz. " : "") +
       (gaze?.mode === 1 ? `Iris offset: ${gaze.x}, ${gaze.y}. ` :
         gaze?.mode === 2 ? "Iris centered before eyelid adjustment. " : "") +
       (bodyGazeFrames ? `Iris aim target: ${bodyGaze.x}, ${bodyGaze.y}. ` : "") +
@@ -290,6 +342,13 @@ async function loadBody() {
     if (bodyEyelids.checked && !bodySizes.checked) throw new Error("Enable native frame sizing to render eyelids.");
     if (bodyFur.checked && !bodySizes.checked) throw new Error("Enable native frame sizing to render ball fur.");
     if (bodyPaintballs.checked && !bodyFur.checked) throw new Error("Enable native ball fills and fur to render paintballs.");
+    if (bodyShading.checked && !bodyFur.checked) throw new Error("Enable native ball fills and fur to apply depth shading.");
+    if (bodyShading.checked && !bodyAttachments.checked) throw new Error("Enable breed details to prepare complete native depth bounds.");
+    if (bodyOrder.checked && (!bodyAttachments.checked || !bodyFur.checked || !bodyEyelids.checked)) {
+      throw new Error("Enable breed details, native ball fills/fur and rendered eyelids/irises to apply prepared draw order.");
+    }
+    if (bodyColors.checked && bodyColorBytes === null) throw new Error("Select a valid color snapshot and wait for it to finish reading.");
+    if (bodyColors.checked && !bodyFur.checked) throw new Error("Enable native ball fills and fur to apply a color snapshot.");
     const eyeState = bodyEyelids.checked ? eyelidExpressionTargets(
       { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 }, bodyEyeExpression.value) : null;
     const aimEyes = eyeState !== null && bodyEyeAim.checked;
@@ -332,7 +391,7 @@ async function loadBody() {
       useAge ? json(`/api/${useAgeAnatomy ? "age-anatomy" : "age-scales"}/${encodeURIComponent(breed.value)}`) : Promise.resolve(null),
     ]);
     if (current !== bodyGeneration) return;
-    const model = prepareBodyModel(useAge ? { ...base, ageScales } : base, {
+    const prepared = prepareBodyModel(useAge ? { ...base, ageScales } : base, {
       attachments: bodyAttachments.checked, projections: bodyProjections.checked, moves: bodyMoves.checked, head: bodyHead.checked,
       extensions: bodyExtensions.checked,
       legs: bodyLegs.checked,
@@ -345,11 +404,19 @@ async function loadBody() {
       headRotations: headRotation === null ? null : bodyHeadAim.checked
         ? headAimTrace([0, 0, 0], headRotation, base.frames.length) : base.frames.map(() => headRotation),
     });
-    const requests = bodyTextureRequests(model, { lineCoats: bodyFur.checked, paintballs: bodyPaintballs.checked });
+    const colors = bodyColors.checked ? applyNativeColorState(prepared, bodyColorBytes) : prepared;
+    const ordered = bodyOrder.checked ? prepareNativeDepthOrder(colors) : colors;
+    const model = bodyShading.checked ? prepareNativeShading(ordered, 0) : ordered;
+    const requests = bodyTextureRequests(model, {
+      lineCoats: bodyFur.checked, paintballs: bodyPaintballs.checked, eyePass: bodyEyelids.checked,
+    });
     const pixels = new Map(await Promise.all([...requests].map(async ([key, request]) => {
       const texture = breedTextures.textures.find(item => item.index === request.index);
       if (!texture?.available) throw new Error(texture?.error || `Missing texture ${request.index}`);
-      const metadata = texture.swatches.find(item => item.color === request.color);
+      const metadata = model.nativeColorState || model.nativeShading ? {
+        ...texture, color: request.color,
+        url: `/api/texture/${encodeURIComponent(breed.value)}?index=${request.index}&color=${request.color}`,
+      } : texture.swatches.find(item => item.color === request.color);
       if (!metadata) throw new Error(`Missing color ${request.color} for texture ${request.index}`);
       const image = await textureImage(metadata);
       const source = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
@@ -561,10 +628,11 @@ async function load() {
   gallery.replaceChildren();
   limitations.replaceChildren();
   breedTextures = null;
+  clearColorSnapshot();
   clearBody();
   bodyAnimation.disabled = bodyAttachments.disabled = bodyProjections.disabled = bodyMoves.disabled = bodyHead.disabled =
     bodyExtensions.disabled = bodyLegs.disabled = bodyEars.disabled = bodyFeet.disabled = bodySizes.disabled = bodyFur.disabled = bodyPaintballs.disabled =
-    bodyScale.disabled = bodyFatness.disabled = bodyAge.disabled = true;
+    bodyScale.disabled = bodyFatness.disabled = bodyAge.disabled = bodyColors.disabled = bodyColorFile.disabled = bodyShading.disabled = bodyOrder.disabled = true;
   clearPlacement();
   error.hidden = true;
   status.textContent = "Loading original textures and remapped swatches...";
@@ -589,7 +657,8 @@ async function load() {
     gallery.replaceChildren(...cards);
     breedTextures = result;
     bodyAnimation.disabled = bodyAttachments.disabled = bodyProjections.disabled = bodyMoves.disabled = bodyHead.disabled =
-      bodyExtensions.disabled = bodyLegs.disabled = bodyEars.disabled = bodyFeet.disabled = bodySizes.disabled = bodyFur.disabled = bodyPaintballs.disabled = bodyLoad.disabled = false;
+      bodyExtensions.disabled = bodyLegs.disabled = bodyEars.disabled = bodyFeet.disabled = bodySizes.disabled = bodyFur.disabled = bodyPaintballs.disabled =
+      bodyColors.disabled = bodyColorFile.disabled = bodyShading.disabled = bodyOrder.disabled = bodyLoad.disabled = false;
     bodyScale.disabled = bodyFatness.disabled = !bodySizes.checked;
     bodyAge.disabled = !bodySizes.checked || !["growth", "anatomy"].includes(bodyScale.value);
     limitations.replaceChildren(...result.limitations.map(text => element("li", text)));
@@ -680,6 +749,15 @@ bodyAnimation.addEventListener("input", clearBody);
 bodyAttachments.addEventListener("change", clearBody);
 bodyFur.addEventListener("change", clearBody);
 bodyPaintballs.addEventListener("change", clearBody);
+bodyShading.addEventListener("change", clearBody);
+bodyOrder.addEventListener("change", clearBody);
+bodyColors.addEventListener("change", clearBody);
+bodyColorFile.addEventListener("change", readColorSnapshot);
+bodyColorClear.addEventListener("click", () => {
+  clearColorSnapshot();
+  clearBody();
+  error.hidden = true;
+});
 bodyProjections.addEventListener("change", clearBody);
 bodyMoves.addEventListener("change", clearBody);
 bodyHead.addEventListener("change", clearBody);

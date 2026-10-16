@@ -1,11 +1,14 @@
-import { drawModel, projectModel, validateWhiskers } from "./renderer.js";
-import { rawOrientationTrace, rotateRawPoint, rotateRawOffset, rotateHeadPoint } from "./texture-orientation.js";
+import { drawModel, projectModel, validateWhiskers, validateNativeDepthOrder,
+  createNativeDepthOrderState, setNativeDepthOrderGroup, stepNativeDepthOrderState,
+  validateNativeDepthOrderState, validateAddedActivityFrames, ballActiveAtFrame, ballVisibleAtFrame } from "./renderer.js";
+import { rawOrientationTrace, rotateRawPoint, rotateRawOffset, rotateNativeAddedOffset, rotateHeadPoint } from "./texture-orientation.js";
 import { sampleTexture, validateTextureSource } from "./texture-placement.js";
-import { eyelidPose, irisGazeOffset, irisPosition, rasterEye } from "./eyelids.js";
+import { eyelidPose, irisGazeOffset, irisPosition, rasterEye, rasterNativeEye } from "./eyelids.js";
 import { randomSample } from "./goal-selection.js";
 import { NativeFuzzLookup, nativeBallSize, nativeBallMaterial, rasterNativeBall } from "./ball-surface.js";
 import { NativeLineFuzzLookup, rasterNativeLine } from "./line-surface.js";
 import { paintballTextureRequests, preparePaintballRendering, rasterNativePaintball } from "./paintball-surface.js";
+import { createNativeShadeState, stepNativeShadeState, nativeShadeMaterials, nativeSignedRound } from "./color-state.js";
 
 export const BODY_SCALE = .75;
 
@@ -417,23 +420,251 @@ export function nativeFrameBounds(model, frame) {
       !Array.from(radii).every(radius => Number.isInteger(radius) && radius >= 0 && radius <= 64) ||
       !Array.from(model.balls).every((ball, index) => ball && typeof ball.visible === "boolean" &&
         (index < model.baseBallCount || (Number.isInteger(ball.addGroup) && ball.addGroup >= 0 &&
-          (ball.addGroup === 0 || !ball.visible))))) {
+          (model.frameAddedActivity !== undefined || ball.addGroup === 0 || !ball.visible))))) {
     throw new Error("Native frame bounds require dense signed-short Cartesian points, radii and explicit visibility/group flags.");
   }
   // Native extrema start at +/-9999 and include zero-radius balls.
-  let left = 9999, top = 9999, right = -9999, bottom = -9999, included = false;
+  let left = 9999, top = 9999, near = 9999, right = -9999, bottom = -9999, far = -9999, included = false;
   model.balls.forEach((ball, index) => {
-    if (!ball.visible || (index >= model.baseBallCount && ball.addGroup !== 0)) return;
+    if (!ballVisibleAtFrame(model, index, frame) ||
+        (model.frameAddedActivity === undefined && index >= model.baseBallCount && ball.addGroup !== 0)) return;
     included = true;
     left = Math.min(left, points[index][0] - radii[index]);
     top = Math.min(top, points[index][1] - radii[index]);
     right = Math.max(right, points[index][0] + radii[index]);
     bottom = Math.max(bottom, points[index][1] + radii[index]);
+    near = Math.min(near, points[index][2] - radii[index]);
+    far = Math.max(far, points[index][2] + radii[index]);
   });
   if (!included) throw new Error("Native frame bounds with no included balls are not reconstructed.");
   const computed = { left: left - 5, top: top - 5, right: right + 5, bottom: bottom + 5 };
   const cached = shortBounds(computed);
-  return { computed, cached };
+  return { computed, cached, depth: { near, far, span: far - near } };
+}
+
+export function nativeShadeFrame(model, frame, contrast) {
+  const { depth } = nativeFrameBounds(model, frame), references = model.shading?.referenceBalls;
+  if (!signed32(contrast) || !Array.isArray(references) || references.length !== 2 ||
+      !Array.from(references).every(index => signed32(index) && index < model.baseBallCount)) {
+    throw new Error("Native shade frames require two explicit base reference-ball indices and a signed contrast.");
+  }
+  return {
+    depths: model.frames[frame].map(point => point[2]), baseBallCount: model.baseBallCount,
+    addedActivity: model.frameAddedActivity?.[frame].slice() ??
+      model.balls.slice(model.baseBallCount).map(ball => ball.addGroup === 0 ? 1 : 0),
+    referenceBalls: references.slice(), depthScale: depth.span, contrast,
+  };
+}
+
+export function prepareNativeShading(model, contrast, initialState = createNativeShadeState()) {
+  if (model.nativeShading !== undefined) throw new Error("Prepare native shading from the unshaded model, not an existing material timeline.");
+  bodyTextureRequests(model);
+  let state = initialState;
+  const states = [], frames = model.frames.map((_, index) => {
+    state = stepNativeShadeState(state, nativeShadeFrame(model, index, contrast));
+    states.push(state);
+    return nativeShadeMaterials(model, state.shades);
+  });
+  return { ...model, nativeShading: { contrast, states, frames } };
+}
+
+export function prepareNativeDepthOrder(model) {
+  if (model.frameAddedActivity !== undefined) {
+    throw new Error("Changing activity requires explicit command/reset history, not reset-once order preparation.");
+  }
+  if (model.nativeDepthOrder !== undefined) throw new Error("Prepare native depth order from a model without an existing order timeline.");
+  bodyTextureRequests(model);
+  const headBall = model.depthOrder?.headBall, mouthBalls = model.depthOrder?.mouthBalls;
+  const eyeBalls = [model.eyes?.right?.ball, model.eyes?.left?.ball];
+  if (!Array.isArray(mouthBalls) || mouthBalls.length !== 4 ||
+      !Array.from([headBall, ...eyeBalls, ...mouthBalls]).every(value => signed32(value) && value < model.baseBallCount)) {
+    throw new Error("Prepared depth order requires explicit base head, native eye and jaw/chin/tongue keys.");
+  }
+  const added = model.balls.slice(model.baseBallCount), members = model.headRotation?.balls;
+  if (added.some(ball => ball.addGroup !== 0) && (!Array.isArray(members) ||
+      new Set(members).size !== members.length || !Array.from(members).every(index =>
+        Number.isInteger(index) && index >= 0 && index < model.balls.length))) {
+    throw new Error("Inactive ordering slots require explicit native head membership.");
+  }
+  let { state } = setNativeDepthOrderGroup(createNativeDepthOrderState(model.baseBallCount, model.balls.length), {
+    group: 0, value: 1, force: true,
+    addedGroups: added.map(ball => ball.addGroup), headBalls: members ?? [],
+  });
+  const frames = model.frames.map((_, frame) => {
+    nativeFrameBounds(model, frame);
+    state = stepNativeDepthOrderState(state, {
+      depths: model.frames[frame].map(point => point[2]), forceReset: false,
+      headBall, eyeBalls, mouthBalls,
+    });
+    return state.order;
+  });
+  return { ...model, nativeDepthOrder: { activeCount: state.activeCount, frames } };
+}
+
+function validateNativeAddedGeometry(state, definitions, geometry) {
+  const count = state?.order?.length - state?.baseBallCount;
+  const triple = value => Array.isArray(value) && value.length === 3 && Array.from(value).every(signed32);
+  if (!Array.isArray(definitions) || definitions.length !== count ||
+      !Array.from(definitions).every(ball => ball && triple(ball.offset) && signed32(ball.sizeValue) &&
+        Number.isInteger(ball.addGroup) && ball.addGroup >= 0 && ball.addGroup < 16 &&
+        (ball.sizeReference === null || (Number.isInteger(ball.sizeReference) &&
+          ball.sizeReference >= 0 && ball.sizeReference < state.baseBallCount))) ||
+      !Array.isArray(geometry?.offsets) || geometry.offsets.length !== count ||
+      !Array.from(geometry.offsets).every(triple) ||
+      !Array.isArray(geometry.diameters) || geometry.diameters.length !== count ||
+      !Array.from(geometry.diameters).every(signed32) ||
+      !Array.isArray(geometry.addedActivity) || geometry.addedActivity.length !== count ||
+      !Array.from(geometry.addedActivity).every(signed32)) {
+    throw new Error("Native added-group geometry requires original signed offsets/sizes, base size references and complete signed cache arrays.");
+  }
+}
+
+export function setNativeAddedGroupGeometry(state, definitions, geometry, command) {
+  validateNativeAddedGeometry(state, definitions, geometry);
+  const result = setNativeDepthOrderGroup(state, { ...command, addedGroups: definitions.map(ball => ball.addGroup) });
+  const next = { ...geometry, offsets: geometry.offsets.map(offset => offset.slice()),
+    diameters: geometry.diameters.slice(), addedActivity: geometry.addedActivity.slice() };
+  if (result.updated) {
+    const factor = (command.value >>> 0) * .01;
+    definitions.forEach((ball, index) => {
+      if (ball.addGroup === command.group) {
+        next.offsets[index] = ball.offset.map(value => nativeSignedRound(value * factor));
+        if (ball.sizeReference === null) next.diameters[index] = nativeSignedRound(ball.sizeValue * factor);
+      }
+      next.addedActivity[index] = result.state.groupActivity[ball.addGroup];
+    });
+  }
+  return { ...result, geometry: next };
+}
+
+export function prepareNativeGroupTimeline(model, input) {
+  const definitions = model.attachments?.balls, count = model.balls?.length;
+  const baseCount = model.baseBallCount, head = model.headRotation;
+  if (!input || typeof input.projections !== "boolean" || model.nativeShading !== undefined ||
+      model.nativeDepthOrder !== undefined || model.frameAddedActivity !== undefined ||
+      model.motionFrames !== undefined || model.frameGlueBalls !== undefined ||
+      model.headRotationFrames !== undefined ||
+      !Array.isArray(input.frames) || !input.frames.length || input.frames.length > 256 ||
+      !Array.isArray(model.frames) || input.frames.length !== model.frames.length ||
+      !head || !Number.isInteger(head.pivot) || head.pivot < 0 || head.pivot >= baseCount ||
+      !Array.isArray(head.balls) || new Set(head.balls).size !== head.balls.length ||
+      !Array.from(head.balls).every(ball => Number.isInteger(ball) && ball >= 0 && ball < count)) {
+    throw new Error("Group timelines require explicit frame snapshots, native head metadata and a projection flag, before activity/material/order preparation.");
+  }
+  validateNativeDepthOrderState(input.state);
+  if (input.state.baseBallCount !== baseCount || input.state.order.length !== count) {
+    throw new Error("Group timeline state must match the complete model inventory.");
+  }
+  validateNativeAddedGeometry(input.state, definitions, input.geometry);
+  if (input.projections) validateProjectRows(model.projections, count);
+  const face = { headBall: model.depthOrder?.headBall, mouthBalls: model.depthOrder?.mouthBalls,
+    eyeBalls: [model.eyes?.right?.ball, model.eyes?.left?.ball] };
+  if (!Array.isArray(face.mouthBalls) || face.mouthBalls.length !== 4 ||
+      !Array.from([face.headBall, ...face.eyeBalls, ...face.mouthBalls]).every(value => signed32(value) && value < baseCount)) {
+    throw new Error("Group timelines require explicit base head, eye and mouth ordering keys.");
+  }
+  let state = { ...input.state, order: input.state.order.slice(),
+    groupActivity: input.state.groupActivity.slice(), groupMasks: input.state.groupMasks.slice() };
+  let geometry = { ...input.geometry, offsets: input.geometry.offsets.map(row => row.slice()),
+    diameters: input.geometry.diameters.slice(), addedActivity: input.geometry.addedActivity.slice() };
+  const frames = [], rotations = [], radii = [], activities = [], orders = [], activeCounts = [], trace = [], headRotations = [];
+  for (const snapshot of input.frames) {
+    if (!snapshot || !Array.isArray(snapshot.commands) || snapshot.commands.length > 512 ||
+        !signed32(snapshot.pointScale) || typeof snapshot.forceReset !== "boolean") {
+      throw new Error("Each group frame requires bounded commands, an explicit point scale and a draw-reset flag.");
+    }
+    validateHeadRotations([snapshot.headRotation], 1);
+    const updated = [];
+    for (const command of snapshot.commands) {
+      const result = setNativeAddedGroupGeometry(state, definitions, geometry, { ...command, headBalls: head.balls });
+      state = result.state; geometry = result.geometry; updated.push(result.updated);
+    }
+    if (geometry.addedActivity.slice(state.activeCount - baseCount).some(value => value > 0)) {
+      throw new Error("Group activity caches cannot contain positive slots outside the eligible prefix.");
+    }
+    const pose = stepNativeAddedPose(definitions, geometry, {
+      ...snapshot.pose, baseBallCount: baseCount, activeCount: state.activeCount,
+    }, input.projections ? model.projections : null);
+    const points = pose.points.map(point => point.slice()), pivot = pose.points[head.pivot];
+    for (const ball of head.balls) {
+      if (ball < state.activeCount && (ball < baseCount || geometry.addedActivity[ball - baseCount] > 0)) {
+        points[ball] = rotateHeadPoint(pose.points[ball], snapshot.headRotation, pivot).map(value => (value << 16) >> 16);
+      }
+    }
+    let lastDepth = 0;
+    for (let ball = 0; ball < state.activeCount; ball++) {
+      if (ball >= baseCount && geometry.addedActivity[ball - baseCount] <= 0) {
+        // The native scaling branch writes only X/Y; its Z local retains the preceding visit.
+        points[ball] = [0x5000, 0x5000, (lastDepth << 16) >> 16];
+      } else {
+        const scaled = points[ball].map(value => Math.imul(value, snapshot.pointScale) >> 8);
+        lastDepth = scaled[2];
+        points[ball] = scaled.map(value => (value << 16) >> 16);
+      }
+    }
+    const sized = stepNativeFrameRadii(definitions, geometry, {
+      ...snapshot.sizing, baseBallCount: baseCount, activeCount: state.activeCount,
+    });
+    const threshold = state.pendingReset || snapshot.forceReset ? 0 : 4;
+    state = stepNativeDepthOrderState(state, { ...face, depths: points.map(point => point[2]), forceReset: snapshot.forceReset });
+    frames.push(points); rotations.push(pose.rotations); radii.push(sized.radii);
+    activities.push(geometry.addedActivity.slice()); orders.push(state.order.slice()); activeCounts.push(state.activeCount);
+    headRotations.push(snapshot.headRotation.slice());
+    trace.push({ updated, threshold, pointScale: snapshot.pointScale, ballScale: snapshot.sizing.scale });
+  }
+  const { scaleStats, sizeStats, headRotationStats, projectionStats, ...inventory } = model;
+  const baseProjections = input.projections
+    ? model.projections.filter(row => row.anchor < baseCount && row.target < baseCount).length : 0;
+  const prepared = prepareNativeAddedActivity({
+    ...inventory, frames, frameRotations: rotations, frameRadii: radii,
+    balls: model.balls.map((ball, index) => ({ ...ball, radius: radii[0][index] })),
+    headRotationFrames: headRotations, headRotationBalls: head.balls.slice(),
+    ...(input.projections ? { projectionStats: {
+      base: baseProjections, added: model.projections.length - baseProjections, excluded: 0,
+    } } : {}),
+  }, activities);
+  return { model: { ...prepared, nativeDepthOrder: { activeCounts, frames: orders }, nativeGroupTimeline: trace },
+    state, geometry };
+}
+
+export function stepNativeAddedPose(definitions, geometry, frame, projections = null) {
+  const baseCount = frame?.baseBallCount, activeCount = frame?.activeCount;
+  const count = baseCount + definitions?.length;
+  const rows = (values, length, low, high) => Array.isArray(values) && values.length === length &&
+    Array.from(values).every(row => Array.isArray(row) && row.length === 3 &&
+      Array.from(row).every(value => Number.isInteger(value) && value >= low && value <= high));
+  if (!Number.isInteger(baseCount) || baseCount < 1 || count > 512 ||
+      !Number.isInteger(activeCount) || activeCount < baseCount || activeCount > count ||
+      !Array.isArray(definitions) || !Array.from(definitions).every((ball, index) =>
+        ball && Number.isInteger(ball.parent) && ball.parent >= 0 && ball.parent < baseCount + index) ||
+      !rows(geometry?.offsets, definitions.length, -0x80000000, 0x7fffffff) ||
+      !Array.isArray(geometry?.addedActivity) || geometry.addedActivity.length !== definitions.length ||
+      !Array.from(geometry.addedActivity).every(signed32) ||
+      !rows(frame?.points, count, -32768, 32767) || !rows(frame?.rotations, count, -128, 127)) {
+    throw new Error("Native added poses require a bounded prefix, earlier parents, signed offset/activity caches and complete short-position/byte-rotation scratch arrays.");
+  }
+  const baseRules = [], addedRules = [];
+  if (projections !== null) {
+    validateProjectRows(projections, count);
+    for (const row of projections) {
+      (row.anchor < baseCount && row.target < baseCount ? baseRules : addedRules).push(row);
+    }
+  }
+  const points = frame.points.map(point => point.slice()), rotations = frame.rotations.map(rotation => rotation.slice());
+  projectFrame(points, baseRules);
+  for (let ball = baseCount; ball < activeCount; ball++) {
+    const index = ball - baseCount;
+    if (geometry.addedActivity[index] <= 0) {
+      points[ball] = [0x5000, 0x5000, 0x5000];
+      continue;
+    }
+    const parent = definitions[index].parent;
+    const offset = rotateNativeAddedOffset(geometry.offsets[index], rotations[parent]);
+    points[ball] = points[parent].map((value, axis) => ((value + offset[axis]) << 16) >> 16);
+    rotations[ball] = rotations[parent].slice();
+  }
+  projectFrame(points, addedRules);
+  return { ...frame, points, rotations };
 }
 
 export function nativeLookGeometry(model, frame, drawRect) {
@@ -494,21 +725,39 @@ export function moveNativeDrawRectFromStates(drawRect, input) {
   return { drawRect: moved, currentState, previousState, changed, currentQuery, previousQuery };
 }
 
-function lineTextureBall(model, line) {
+export function prepareNativeAddedActivity(model, frames) {
+  if (!model.frameRadii || model.nativeShading !== undefined || model.nativeDepthOrder !== undefined ||
+      model.frameAddedActivity !== undefined ||
+      !Array.isArray(model.attachments?.balls) ||
+      model.balls.length !== model.baseBallCount + model.attachments.balls.length ||
+      !Array.from(model.balls).every(ball => ball && typeof ball.omitted === "boolean")) {
+    throw new Error("Prepare added activity from complete sized geometry with explicit omission flags, before materials and ordering.");
+  }
+  const prepared = { ...model, frameAddedActivity: frames,
+    balls: model.balls.map(ball => ({ ...ball, visible: !ball.omitted })) };
+  bodyTextureRequests(prepared);
+  return { ...prepared, frameAddedActivity: frames.map(row => row.slice()) };
+}
+
+function lineTextureBall(model, line, frame = null) {
   const id = line.textureBall;
   if (id === undefined || id === null) return null;
   if (!Number.isInteger(id) || (id !== line.start && id !== line.end)) {
     throw new Error("Inherited line textures must select one of the line endpoints.");
   }
   const start = model.balls[line.start], end = model.balls[line.end], ball = model.balls[id];
+  const colorIndex = line.textureColorIndex ?? ball.colorIndex;
   const active = model.frameRadii
-    ? model.frameRadii.some(frame => frame[line.start] > 0 && frame[line.end] > 0)
+    ? model.frameRadii.some((radii, index) => (frame === null || frame === index) &&
+      ballVisibleAtFrame(model, line.start, index) && ballVisibleAtFrame(model, line.end, index) &&
+      radii[line.start] > 0 && radii[line.end] > 0)
     : start.radius > 0 && end.radius > 0;
-  if (!start.visible || !end.visible || !active || ball.texture < 0 || ball.colorIndex < 10 || ball.colorIndex >= 150) return null;
-  return ball;
+  if (!start.visible || !end.visible || !active || ball.texture < 0 || colorIndex < 10 || colorIndex >= 150) return null;
+  return line.textureColorIndex === undefined ? ball : { ...ball, colorIndex };
 }
 
-export function bodyTextureRequests(model, { lineCoats = false, paintballs = false } = {}) {
+export function bodyTextureRequests(model, { lineCoats = false, paintballs = false, eyePass = false } = {}) {
+  validateAddedActivityFrames(model);
   validateWhiskers(model);
   const count = model.balls.length;
   if (!Number.isInteger(model.baseBallCount) || model.baseBallCount < 1 || model.baseBallCount > 256 ||
@@ -538,15 +787,34 @@ export function bodyTextureRequests(model, { lineCoats = false, paintballs = fal
       throw new Error("Head texture membership must contain unique ball indices in this model.");
     }
   }
+  if (model.nativeShading !== undefined) {
+    const frames = model.nativeShading?.frames, requests = new Map();
+    if (!Array.isArray(frames) || frames.length !== model.frames.length) {
+      throw new Error("Native material frames must match the prepared geometry timeline.");
+    }
+    for (const material of frames) {
+      if (!material || !Array.isArray(material.balls) || material.balls.length !== count ||
+          !Array.isArray(material.lines) || material.lines.length !== model.lines.length ||
+          !Array.isArray(material.paintballs) || material.paintballs.length !== (model.paintballs?.length ?? 0)) {
+        throw new Error("Native material frames must preserve all ball, line and paint indices.");
+      }
+      const view = { ...model, ...material, nativeShading: undefined, nativeColorState: undefined };
+      for (const [key, request] of bodyTextureRequests(view, { lineCoats, paintballs, eyePass })) requests.set(key, request);
+    }
+    if (requests.size > 64) throw new Error("Body preview exceeds the 64-texture limit.");
+    return requests;
+  }
   const requests = new Map();
+  const irises = eyePass ? new Set([model.eyes?.left?.iris, model.eyes?.right?.iris]) : new Set();
   model.balls.forEach((ball, index) => {
     if (!Number.isFinite(ball.radius) || ball.radius < 0 || !Number.isInteger(ball.texture) ||
         ball.texture < -1 || !Number.isInteger(ball.colorIndex) || ball.colorIndex < 0 || ball.colorIndex > 255 ||
         (ball.whiskerTip !== undefined && typeof ball.whiskerTip !== "boolean")) {
       throw new Error("Body preview has invalid ball size, texture or color metadata.");
     }
-    const active = model.frameRadii ? model.frameRadii.some(frame => frame[index] > 0) : ball.radius > 0;
-    if (!ball.visible || ball.whiskerTip || !active || ball.texture < 0 || ball.colorIndex < 10 || ball.colorIndex >= 150) return;
+    const active = model.frameRadii ? model.frameRadii.some((frame, id) =>
+      ballVisibleAtFrame(model, index, id) && frame[index] > 0) : ball.radius > 0;
+    if (!ball.visible || ball.whiskerTip || irises.has(index) || !active || ball.texture < 0 || ball.colorIndex < 10 || ball.colorIndex >= 150) return;
     requests.set(`${ball.texture}:${ball.colorIndex}`, { index: ball.texture, color: ball.colorIndex });
   });
   if (lineCoats) {
@@ -1132,6 +1400,53 @@ function nativeFatnessOffsets(base, fatness) {
   return offsets;
 }
 
+export function stepNativeFrameRadii(definitions, geometry, frame) {
+  const baseCount = frame?.baseBallCount, activeCount = frame?.activeCount;
+  const count = baseCount + definitions?.length;
+  const vector = (values, length, valid) => Array.isArray(values) && values.length === length &&
+    Array.from(values).every(valid);
+  const short = value => Number.isInteger(value) && value >= -32768 && value <= 32767;
+  if (!Number.isInteger(baseCount) || baseCount < 1 || count > 512 ||
+      !Number.isInteger(activeCount) || activeCount < baseCount || activeCount > count ||
+      !Array.isArray(definitions) || !Array.from(definitions).every(ball => ball &&
+        (ball.sizeReference === null || (Number.isInteger(ball.sizeReference) &&
+          ball.sizeReference >= 0 && ball.sizeReference < baseCount))) ||
+      !vector(geometry?.diameters, definitions.length, signed32) ||
+      !vector(geometry?.addedActivity, definitions.length, signed32) ||
+      !vector(frame?.baseDiameters, baseCount, signed32) ||
+      !vector(frame?.sizeOffsets, count, signed32) || !vector(frame?.radii, count, short) ||
+      !signed32(frame?.scale) || typeof frame?.drawSmallBalls !== "boolean" ||
+      !Array.isArray(frame?.changes) || frame.changes.length > baseCount ||
+      !Array.from(frame.changes).every(row => row && Number.isInteger(row.ball) &&
+        row.ball >= 0 && row.ball < baseCount && short(row.delta)) ||
+      !vector(frame?.eyeOffsets, 2, row => row && signed32(row.ball) && row.ball < baseCount && signed32(row.delta))) {
+    throw new Error("Native radii require a bounded prefix, signed diameter/offset/activity caches, base references, short scratch radii and frame changes, two eye offsets and explicit scale/small-ball settings.");
+  }
+  const diameters = [...frame.baseDiameters, ...geometry.diameters], radii = frame.radii.slice();
+  const radiusFor = diameter => {
+    const radius = Math.imul(diameter, frame.scale) >> 9;
+    return ((frame.drawSmallBalls && diameter > 0 && radius <= 0 ? 1 : radius) << 16) >> 16;
+  };
+  for (let ball = 0; ball < activeCount; ball++) {
+    radii[ball] = ball >= baseCount && geometry.addedActivity[ball - baseCount] <= 0
+      ? 0 : radiusFor((diameters[ball] + frame.sizeOffsets[ball]) | 0);
+  }
+  for (const { ball, delta } of frame.changes) {
+    radii[ball] = radiusFor(((diameters[ball] + frame.sizeOffsets[ball]) + delta) | 0);
+  }
+  for (const { ball, delta } of frame.eyeOffsets) {
+    if (ball >= 0) radii[ball] = ((radii[ball] + delta) << 16) >> 16;
+  }
+  for (let ball = baseCount; ball < activeCount; ball++) {
+    const reference = definitions[ball - baseCount].sizeReference;
+    if (reference !== null) {
+      radii[ball] = (((Math.imul(diameters[ball], frame.scale) >> 8) + radii[reference]) << 16) >> 16;
+    }
+  }
+  for (let ball = 0; ball < activeCount; ball++) radii[ball] = Math.max(0, Math.min(64, radii[ball]));
+  return { ...frame, radii };
+}
+
 function nativeFrameSizeModel(base, { head, feet, scale = 256, fatness = 50 }) {
   bodyTextureRequests(base);
   const spec = base.sizing;
@@ -1158,7 +1473,6 @@ function nativeFrameSizeModel(base, { head, feet, scale = 256, fatness = 50 }) {
     for (const id of enlargement.balls) sizes[id] = scaledBhdSize(sizes[id], base[`${area}Stats`].sizePercent);
   }
   const fatnessOffsets = nativeFatnessOffsets(base, fatness);
-  const diameters = sizes.map((size, index) => (size + ((spec.sizeOffsets[index] + fatnessOffsets[index]) | 0)) | 0);
   const additions = base.balls.slice(count);
   for (const ball of additions) {
     if (!int32(ball.sizeValue) || (ball.sizeReference !== null &&
@@ -1166,21 +1480,15 @@ function nativeFrameSizeModel(base, { head, feet, scale = 256, fatness = 50 }) {
       throw new Error("Native frame sizing requires signed 32-bit added sizes and base-ball size references.");
     }
   }
-  const radiusFor = diameter => {
-    const radius = Math.imul(diameter, scale) >> 9;
-    return ((spec.drawSmallBalls && diameter > 0 && radius <= 0 ? 1 : radius) << 16) >> 16;
-  };
-  const frameRadii = spec.changes.map(changes => {
-    const radii = [...diameters.map(radiusFor), ...additions.map((ball, index) =>
-      ball.addGroup === 0 ? radiusFor((ball.sizeValue + fatnessOffsets[count + index]) | 0) : 0)];
-    for (const { ball, delta } of changes) radii[ball] = radiusFor((diameters[ball] + delta) | 0);
-    additions.forEach((ball, index) => {
-      if (ball.sizeReference === null) return;
-      const size = ball.addGroup === 0 ? ball.sizeValue : 0;
-      radii[count + index] = (((Math.imul(size, scale) >> 8) + radii[ball.sizeReference]) << 16) >> 16;
-    });
-    return radii.map(radius => Math.max(0, Math.min(64, radius)));
-  });
+  const geometry = { diameters: additions.map(ball => ball.addGroup === 0 ? ball.sizeValue : 0),
+    addedActivity: additions.map(ball => ball.addGroup === 0 ? 1 : 0) };
+  const sizeOffsets = fatnessOffsets.map((value, index) =>
+    index < count ? (spec.sizeOffsets[index] + value) | 0 : value);
+  const frameRadii = spec.changes.map(changes => stepNativeFrameRadii(additions, geometry, {
+    baseBallCount: count, activeCount: base.balls.length, baseDiameters: sizes, sizeOffsets, changes,
+    radii: Array(base.balls.length).fill(0), scale, drawSmallBalls: spec.drawSmallBalls,
+    eyeOffsets: [{ ball: -1, delta: 0 }, { ball: -1, delta: 0 }],
+  }).radii);
   const model = {
     ...base, frameRadii, balls: base.balls.map((ball, index) => ({ ...ball, radius: frameRadii[0][index] })),
     sizeStats: { scale, fatness, records: spec.changes.reduce((sum, frame) => sum + frame.length, 0),
@@ -1318,6 +1626,9 @@ export function prepareBodyModel(base, {
   ears = false, feet = false, sizes = false, scales = false, fatness = 50, age = null, ageAnatomy = false,
   headRotations = null, secondaryFrames = null,
 } = {}) {
+  if (base.nativeShading !== undefined || base.nativeDepthOrder !== undefined || base.frameAddedActivity !== undefined) {
+    throw new Error("Prepare geometry before preparing native shading or depth order.");
+  }
   if (secondaryFrames !== null) {
     if (!sizes || !moves) throw new Error("Secondary frames require native sizing and rotated Move processing.");
     base = secondaryFrameModel(base, secondaryFrames);
@@ -1472,6 +1783,25 @@ function projectBodyModel(base, { attachments, projections }) {
 
 export class BaseTexturePreview {
   constructor(model, pixels, { eyelids = null, gaze = null, fur = null, lineFur = null, paintballs = false } = {}) {
+    if (model.nativeDepthOrder !== undefined) {
+      if (fur === null || eyelids === null || (model.lines.length && lineFur === null)) {
+        throw new Error("Prepared depth order requires native ball/line surfaces and the eye pass.");
+      }
+      const frames = model.nativeDepthOrder?.frames;
+      const activeCount = model.nativeDepthOrder?.activeCount;
+      const activeCounts = model.nativeDepthOrder?.activeCounts;
+      const validCount = count => Number.isInteger(count) && count >= model.baseBallCount && count <= model.balls.length;
+      if ((activeCounts === undefined ? !validCount(activeCount) :
+          activeCount !== undefined || !Array.isArray(activeCounts) || activeCounts.length !== model.frames.length ||
+          !Array.from(activeCounts).every(validCount)) ||
+          !Array.isArray(frames) || frames.length !== model.frames.length) {
+        throw new Error("Prepared depth order requires a complete ball permutation for every geometry frame.");
+      }
+      Array.from(frames).forEach(order => validateNativeDepthOrder(order, model.balls.length));
+    }
+    if (model.nativeShading !== undefined && (fur === null || (model.lines.length && lineFur === null))) {
+      throw new Error("Native shaded materials require native ball and connecting-line surfaces.");
+    }
     if (typeof paintballs !== "boolean" || (paintballs && fur === null)) {
       throw new Error("Paintball rendering requires native ball surfaces and an explicit boolean option.");
     }
@@ -1500,28 +1830,45 @@ export class BaseTexturePreview {
     } else {
       irisGazeOffset([0, 0], gaze);
     }
-    const requests = bodyTextureRequests(model, { lineCoats: lineFur !== null, paintballs });
-    for (const key of requests.keys()) {
+    const requests = bodyTextureRequests(model, { lineCoats: lineFur !== null, paintballs, eyePass: eyelids !== null });
+    const dimensions = new Map();
+    for (const [key, request] of requests) {
       if (!pixels.has(key)) throw new Error(`Missing required body texture ${key}`);
+      if (model.nativeShading !== undefined) {
+        const source = pixels.get(key);
+        validateTextureSource(source);
+        const previous = dimensions.get(request.index);
+        if (previous && (previous.width !== source.width || previous.height !== source.height)) {
+          throw new Error("Shaded remaps must retain the original texture dimensions.");
+        }
+        dimensions.set(request.index, source);
+      }
     }
     this.model = model;
-    this.lineTextures = new Map();
+    this.lineTextureFrames = model.frames.map(() => new Map());
     if (lineFur !== null) {
-      model.lines.forEach((line, index) => {
-        const ball = lineTextureBall(model, line);
-        if (!ball) return;
-        const source = pixels.get(`${ball.texture}:${ball.colorIndex}`);
-        validateTextureSource(source);
-        this.lineTextures.set(index, source);
+      this.lineTextureFrames.forEach((sources, frame) => {
+        const material = model.nativeShading?.frames[frame] ?? model;
+        material.lines.forEach((line, index) => {
+          const ball = lineTextureBall({ ...model, balls: material.balls }, line,
+            model.frameAddedActivity === undefined ? null : frame);
+          if (!ball) return;
+          const source = pixels.get(`${ball.texture}:${ball.colorIndex}`);
+          validateTextureSource(source);
+          sources.set(index, source);
+        });
       });
     }
+    this.lineTextures = this.lineTextureFrames[0];
     this.traces = new Map();
     this.images = new Map();
     this.lastFrame = -1;
     const headMembers = new Set(model.headRotationBalls ?? []);
     this.eyelids = null;
     this.eyeImages = null;
+    this.eyeBases = null;
     this.lastEyeFrame = -1;
+    this.lastEyeTextured = null;
     if (eyelids !== null) {
       const eyes = model.eyes;
       if (!model.frameRadii || !eyes || !["left", "right"].every(side => eyes[side] &&
@@ -1555,31 +1902,45 @@ export class BaseTexturePreview {
       this.eyelids = { eyes, poses, offsets };
     }
     model.balls.forEach((ball, index) => {
-      const nativeSizes = fur ? model.frameRadii.map(frame => nativeBallSize(frame[index], ball.fuzz, ball.outline)) : null;
+      const nativeSizes = fur ? model.frameRadii.map((frame, id) =>
+        nativeBallSize(ballActiveAtFrame(model, index, id) ? frame[index] : 0, ball.fuzz, ball.outline)) : null;
       const diameters = nativeSizes ? nativeSizes.map(size => size.diameter)
-        : model.frameRadii?.map(frame => frame[index] === 0 ? 0 : Math.max(1, Math.round(frame[index] * BODY_SCALE * 2)));
+        : model.frameRadii?.map((frame, id) => frame[index] === 0 || !ballActiveAtFrame(model, index, id)
+          ? 0 : Math.max(1, Math.round(frame[index] * BODY_SCALE * 2)));
       if (fur) nativeBallMaterial(ball.outline, ball.outlineColor, model.palette);
       if (fur && (typeof ball.color !== "string" || !/^#[0-9a-f]{6}$/i.test(ball.color))) {
         throw new Error("Native ball fur requires hexadecimal ball colors.");
       }
-      if (!ball.visible || ball.whiskerTip || (diameters ? !diameters.some(value => value > 0) : ball.radius === 0) ||
+      if (!ball.visible || ball.whiskerTip ||
+          (this.eyelids && [this.eyelids.eyes.left.iris, this.eyelids.eyes.right.iris].includes(index)) ||
+          (diameters ? !diameters.some(value => value > 0) : ball.radius === 0) ||
           ball.texture < 0 || ball.colorIndex < 10 || ball.colorIndex >= 150) return;
-      const source = pixels.get(`${ball.texture}:${ball.colorIndex}`);
+      const sources = model.frames.map((_, frame) => {
+        if (!ballActiveAtFrame(model, index, frame)) return null;
+        const colorIndex = model.nativeShading?.frames[frame].balls[index].colorIndex ?? ball.colorIndex;
+        const source = pixels.get(`${ball.texture}:${colorIndex}`);
+        validateTextureSource(source);
+        return source;
+      });
+      const source = sources.find(candidate => candidate !== null);
+      if (sources.some(candidate => candidate !== null && (candidate.width !== source.width || candidate.height !== source.height))) {
+        throw new Error("Per-frame ball remaps must retain the original texture dimensions.");
+      }
       const diameter = diameters ? diameters[0] : Math.max(1, Math.round(ball.radius * BODY_SCALE * 2));
       const trace = rawOrientationTrace(model.frameRotations.map(frame => frame[index]),
         source.width, source.height, diameters || diameter,
         headMembers.has(index) ? model.headRotationFrames : null, nativeSizes?.map(size => size.samplesTexture) ?? null);
       // Validate pixel payloads before any partial body can be drawn.
       sampleTexture(source, diameters ? diameters.find(value => value > 0) : diameter);
-      this.traces.set(index, { source, diameter, diameters, trace });
+      this.traces.set(index, { source, sources, diameter, diameters, trace });
     });
     this.paintballs = paintballs ? preparePaintballRendering(model, pixels, this.traces) : null;
     this.paintballStats = null;
     if (this.paintballs && this.eyelids) {
       const eyes = this.eyelids.eyes;
-      const ids = new Set([eyes.left.ball, eyes.left.iris, eyes.right.ball, eyes.right.iris]);
+      const ids = new Set([eyes.left.iris, eyes.right.iris]);
       if ([...this.paintballs.byBall.keys()].some(id => ids.has(id))) {
-        throw new Error("Paintballs on eye/iris parents are not yet supported with the separate eyelid pass.");
+        throw new Error("Paintballs on iris parents are not yet supported with the separate eyelid pass.");
       }
     }
   }
@@ -1596,15 +1957,19 @@ export class BaseTexturePreview {
     }
     if (this.eyelids && angle !== 0) throw new Error("Eyelid rendering requires the neutral preview camera.");
     if (this.paintballs && angle !== 0) throw new Error("Paintball rendering requires the neutral preview camera.");
+    if ((this.model.nativeShading || this.model.nativeDepthOrder) && angle !== 0) {
+      throw new Error("Native shading and depth order require the prepared neutral preview camera.");
+    }
+    const material = this.model.nativeShading?.frames[frame] ?? this.model;
     if (this.lineFur && (this.lastLineFrame !== frame || this.lastLineAngle !== angle || this.lastLineTextured !== textured)) {
       const points = projectModel(this.model, 0, angle, 1, frame);
       const surfaces = new Map();
-      this.model.lines.forEach((line, index) => {
-        if (!this.model.balls[line.start].visible || !this.model.balls[line.end].visible) return;
+      material.lines.forEach((line, index) => {
+        if (!ballVisibleAtFrame(this.model, line.start, frame) || !ballVisibleAtFrame(this.model, line.end, frame)) return;
         const a = { x: Math.trunc(points[line.start].x), y: Math.trunc(points[line.start].y) };
         const b = { x: Math.trunc(points[line.end].x), y: Math.trunc(points[line.end].y) };
         const result = rasterNativeLine({ ...line, a, b, lookup: this.lineFur,
-          source: textured ? this.lineTextures.get(index) ?? null : null,
+          source: textured ? this.lineTextureFrames[frame].get(index) ?? null : null,
           outline: line.extra?.[0] ?? -2,
           startRadius: this.model.frameRadii[frame][line.start], endRadius: this.model.frameRadii[frame][line.end] });
         if (result === null) { surfaces.set(index, null); return; }
@@ -1622,22 +1987,25 @@ export class BaseTexturePreview {
     }
     if (this.fur && (this.lastSurfaceFrame !== frame || this.lastSurfaceTextured !== textured)) {
       const surfaces = new Map();
+      const eyeBases = new Map();
+      const eyeColors = new Map(this.eyelids ? ["left", "right"].map(side =>
+        [this.eyelids.eyes[side].ball, this.eyelids.eyes[side].color]) : []);
       const paintballStats = { markings: 0, pixels: 0 };
-      this.model.balls.forEach((ball, index) => {
+      material.balls.forEach((ball, index) => {
         const radius = this.model.frameRadii[frame][index];
-        if (!ball.visible || ball.whiskerTip || radius === 0) return;
+        if (!ballVisibleAtFrame(this.model, index, frame) || ball.whiskerTip || radius === 0) return;
         const texture = textured ? this.traces.get(index) : null;
-        const result = rasterNativeBall({ radius, fuzz: ball.fuzz, color: ball.color, lookup: this.fur,
+        const result = rasterNativeBall({ radius, fuzz: ball.fuzz, color: eyeColors.get(index) ?? ball.color, lookup: this.fur,
           outline: ball.outline, outlineColor: ball.outlineColor, palette: this.model.palette,
-          source: texture?.source ?? null, horizontal: texture?.trace[frame].horizontal ?? 0,
+          source: texture?.sources[frame] ?? null, horizontal: texture?.trace[frame].horizontal ?? 0,
           vertical: texture?.trace[frame].vertical ?? 0 });
         const marks = this.paintballs?.byBall.get(index) ?? [];
         for (let i = marks.length - 1; i >= 0; i--) {
           const id = marks[i], state = this.paintballs.frames[frame][id];
           if (!state) continue;
           const paint = rasterNativePaintball({ parent: { ...ball, radius }, geometry: state.geometry,
-            mark: this.paintballs.rows[id], lookup: this.fur,
-            source: textured ? this.paintballs.sources.get(id) ?? null : null,
+            mark: this.paintballs.rowFrames[frame][id], lookup: this.fur,
+            source: textured ? this.paintballs.sourceFrames[frame].get(id) ?? null : null,
             horizontal: state.horizontal, vertical: state.vertical });
           if (!paint) continue;
           if (paint.width !== result.width || paint.height !== result.height ||
@@ -1650,6 +2018,7 @@ export class BaseTexturePreview {
           if (paint.paintedPixels) paintballStats.markings++;
           paintballStats.pixels += paint.paintedPixels;
         }
+        if (eyeColors.has(index)) eyeBases.set(index, result);
         const image = new OffscreenCanvas(result.width, result.height);
         const target = image.getContext("2d");
         if (!target) throw new Error("Canvas 2D is required for native ball fur.");
@@ -1657,32 +2026,44 @@ export class BaseTexturePreview {
         surfaces.set(index, { image, offsetX: result.offsetX, offsetY: result.offsetY });
       });
       this.surfaces = surfaces;
+      this.eyeBases = eyeBases;
       this.lastSurfaceFrame = frame;
       this.lastSurfaceTextured = textured;
       this.paintballStats = this.paintballs ? paintballStats : null;
     }
-    if (this.eyelids && this.lastEyeFrame !== frame) {
+    if (this.eyelids && (this.lastEyeFrame !== frame || (this.fur && this.lastEyeTextured !== textured))) {
       const images = new Map();
       const { eyes, poses, offsets } = this.eyelids;
       for (const side of ["left", "right"]) {
         const { ball, iris, color, irisColor } = eyes[side];
         const radius = this.model.frameRadii[frame][ball];
         let image = null;
-        if (radius) {
-          const result = rasterEye({
+        let placement = {};
+        if (radius && this.model.balls[ball].visible && !this.model.balls[ball].whiskerTip) {
+          const input = {
             radius, irisRadius: this.model.balls[iris].visible ? this.model.frameRadii[frame][iris] : 0,
             offset: offsets[frame][side],
             pose: poses[frame][side], eyeColor: color, irisColor, lidColor: eyes.lidColor,
-          });
+          };
+          const parentSurface = this.fur ? this.eyeBases.get(ball) : null;
+          if (this.fur && !parentSurface) throw new Error("Missing prepared native eye surface.");
+          const result = this.fur ? rasterNativeEye({
+            eye: { ...this.model.balls[ball], radius, color },
+            iris: { ...this.model.balls[iris], radius: input.irisRadius, color: irisColor },
+            offset: input.offset, pose: input.pose, lidColor: input.lidColor, lookup: this.fur,
+            parentSurface,
+          }) : rasterEye(input);
+          if (this.fur) placement = { offsetX: result.offsetX, offsetY: result.offsetY };
           image = new OffscreenCanvas(result.width, result.height);
           const target = image.getContext("2d");
           if (!target) throw new Error("Canvas 2D is required for eyelid rendering.");
           target.putImageData(new ImageData(result.data, result.width, result.height), 0, 0);
         }
-        images.set(ball, { image, iris });
+        images.set(ball, { image, iris, ...placement });
       }
       this.eyeImages = images;
       this.lastEyeFrame = frame;
+      this.lastEyeTextured = textured;
     }
     if (!this.fur && this.lastFrame !== frame && textured) {
       const images = new Map();
@@ -1702,13 +2083,14 @@ export class BaseTexturePreview {
     }
     if (clear) context.clearRect(0, 0, context.canvas.width, context.canvas.height);
     const balls = this.model.frameRadii
-      ? this.model.balls.map((ball, index) => ({ ...ball, radius: this.model.frameRadii[frame][index] })) : this.model.balls;
-    const traced = Boolean(this.model.motionFrames);
-    const model = { ...this.model, balls, frames: traced ? this.model.frames : [this.model.frames[frame]] };
+      ? material.balls.map((ball, index) => ({ ...ball, radius: this.model.frameRadii[frame][index] })) : material.balls;
+    const explicitFrame = Boolean(this.model.motionFrames) || this.model.frameAddedActivity !== undefined;
+    const model = { ...this.model, balls, lines: material.lines, frames: explicitFrame ? this.model.frames : [this.model.frames[frame]] };
     return drawModel(context, model, {
-      time: 0, frame: traced ? frame : null, angle, scale: viewScale, x, y,
+      time: 0, frame: explicitFrame ? frame : null, angle, scale: viewScale, x, y,
       centered: true, ballImages: textured ? this.images : null, eyeImages: this.eyeImages, ballSurfaces: this.surfaces,
       lineSurfaces: this.lineSurfaces,
+      ballOrder: this.model.nativeDepthOrder?.frames[frame] ?? null,
     });
   }
 }

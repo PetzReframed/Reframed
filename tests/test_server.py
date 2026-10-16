@@ -97,7 +97,7 @@ class ServerTests(unittest.TestCase):
         for path in ("/", "/app.js", "/renderer.js", "/motion.js", "/eyelids.js", "/audio.js", "/style.css", "/scripts", "/scripts.js",
                      "/tests/renderer", "/tests/renderer.test.js", "/script-vm.js", "/transitions.js",
                      "/tests/scripts", "/tests/script-vm.test.js", "/textures", "/textures.js", "/texture-placement.js",
-                     "/texture-orientation.js", "/texture-body.js", "/ball-surface.js", "/paintball-geometry.js", "/paintball-surface.js", "/pets", "/pets.js", "/pet-save.js",
+                     "/texture-orientation.js", "/texture-body.js", "/ball-surface.js", "/color-state.js", "/paintball-geometry.js", "/paintball-surface.js", "/pets", "/pets.js", "/pet-save.js",
                      "/tests/pet-save", "/tests/pet-save.test.js", "/pet-preview.js", "/byte-patches.js", "/pet-document.js",
                      "/breed-file.js", "/tests/breed-file", "/tests/breed-file.test.js",
                      "/original", "/original-pet.js", "/individual-model.js", "/script-trace.js", "/goal-selection.js", "/native-goals.js",

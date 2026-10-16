@@ -1,22 +1,1091 @@
-import { drawModel, lineVertices, prepareTraceModel, projectModel } from "/renderer.js";
+import { drawModel, lineVertices, prepareTraceModel, projectModel, createNativeDepthOrder, stepNativeDepthOrder,
+  createNativeDepthOrderState, updateNativeDepthOrderGroups, stepNativeDepthOrderState, setNativeDepthOrderGroup } from "/renderer.js";
 import { YawMotion, advanceAim } from "/motion.js";
 import { sampleTexture, texturePlacement } from "/texture-placement.js";
 import { NativeFuzzLookup, NATIVE_FUZZ_SAMPLE_COUNT, nativeBallSize, rasterNativeBall } from "/ball-surface.js";
 import { NativeLineFuzzLookup, nativeLineGeometry, rasterNativeLine } from "/line-surface.js";
+import { NATIVE_COLOR_STATE_BYTES, readNativeColorState, nativePaintballColor, applyNativeColorState,
+  createNativeShadeState, stepNativeShadeState, nativeShadedColor, nativeShadeMaterials, nativeSignedRound } from "/color-state.js";
 import { nativePaintballGeometry, preparePaintballFrames } from "/paintball-geometry.js";
 import { paintballClipGeometry, rasterNativePaintball, preparePaintballRendering } from "/paintball-surface.js";
-import { rawOrientationTrace, rotationBasis, rotateRawPoint, rotateHeadPoint } from "/texture-orientation.js";
+import { rawOrientationTrace, rotationBasis, rotateRawPoint, rotateNativeAddedOffset, rotateHeadPoint } from "/texture-orientation.js";
 import { BaseTexturePreview, bodyTextureRequests, rawAttachmentModel, prepareBodyModel,
-  nativeFrameBounds, nativeLookGeometry, moveNativeDrawRect, nativeBallStatesEqual,
+  nativeFrameBounds, nativeShadeFrame, prepareNativeShading, prepareNativeDepthOrder, prepareNativeAddedActivity, prepareNativeGroupTimeline,
+  setNativeAddedGroupGeometry, stepNativeAddedPose, stepNativeFrameRadii, nativeLookGeometry, moveNativeDrawRect, nativeBallStatesEqual,
   NativeFrameBoundsCache, moveNativeDrawRectFromStates, readNativeLookState, withNativeLookState,
   nativeFrameSelection, stepNativeSecondaryFrames, selectNativeSecondaryVariant,
   initializeNativeScriptSelector, resetNativeScriptSelectorCursor, readNativeScriptOperand,
   prepareNativeFrameSequence, prepareNativeFrameProgram, readNativeStackOperand } from "/texture-body.js";
-import { eyelidExpressionTargets, eyelidPose, nativeCircleRows, eyelidRows, irisPosition, rasterEye,
+import { eyelidExpressionTargets, eyelidPose, nativeCircleRows, eyelidRows, eyelidExtentRows, irisPosition, rasterEye, rasterNativeEye,
   stepBlink, blinkTrace, eyelidAimTrace, petEyelidUpdateTrace, irisGazeOffset, irisAimTrace,
   nativeBallScreenPoint, irisTargetFromScreen, headTargetFromScreen, refreshTrackedLookTargets } from "/eyelids.js";
 
 const results = [];
+function depthOrderFrame(depths, extra = {}) {
+  return { depths, threshold: 4, headBall: -1, eyeBalls: [-1, -1], mouthBalls: [-1, -1, -1, -1], ...extra };
+}
+function depthGroups(addedGroups, values, headBalls = []) {
+  return { addedGroups, groupActivity:Array.from({length:16},(_,group)=>values[group]??0), headBalls };
+}
+function depthDraw(depths, extra = {}) {
+  return {...depthOrderFrame(depths),forceReset:false,...extra};
+}
+function addedGroupFixture() {
+  return { state:createNativeDepthOrderState(2,5),definitions:[
+    {addGroup:0,offset:[3,-3,1],sizeValue:5,sizeReference:null},
+    {addGroup:1,offset:[8,-8,4],sizeValue:10,sizeReference:null},
+    {addGroup:0,offset:[-5,5,-1],sizeValue:7,sizeReference:1},
+  ],geometry:{offsets:[[90,91,92],[80,81,82],[70,71,72]],diameters:[91,81,71],addedActivity:[-9,-8,-7]} };
+}
+function cachedRadiusFixture() {
+  return {
+    definitions:[{sizeReference:0},{sizeReference:null}],
+    geometry:{diameters:[-50,4],addedActivity:[-1,50]},
+    frame:{baseBallCount:2,activeCount:4,baseDiameters:[200,10],sizeOffsets:[0,0,9,99],
+      radii:[9,9,-12,100],scale:256,drawSmallBalls:true,
+      changes:[{ball:0,delta:2},{ball:0,delta:0}],eyeOffsets:[{ball:0,delta:-10},{ball:1,delta:3}]},
+  };
+}
+test("cached native radii apply records and eye offsets before unclamped references", () => {
+  const {definitions,geometry,frame}=cachedRadiusFixture(),before=JSON.stringify({definitions,geometry,frame});
+  const result=stepNativeFrameRadii(definitions,geometry,frame);
+  assert(result.radii.join()==="64,8,40,51","Cached reference, activity, fatness or last-wins record ordering differs");
+  assert(geometry.addedActivity[0]<0 && result.radii[2]>0,"Inactive referenced radius was incorrectly forced to zero");
+  const repeated=stepNativeFrameRadii(definitions,geometry,result);
+  assert(repeated.radii.join()===result.radii.join(),"Frame changes accumulated across draws");
+  const reset=stepNativeFrameRadii(definitions,geometry,{...result,changes:[],
+    eyeOffsets:[{ball:-1,delta:0},{ball:-1,delta:0}]});
+  assert(reset.radii.join()==="64,5,50,51","Frame changes or eye deltas leaked into later frames");
+  assert(JSON.stringify({definitions,geometry,frame})===before,"Radius update mutated its inputs");
+});
+test("group-scaled own diameters and preserved reference caches feed final radii independently", () => {
+  const fixture=addedGroupFixture();
+  fixture.geometry.diameters[2]=6;
+  const frame={baseBallCount:2,activeCount:5,baseDiameters:[20,30],sizeOffsets:[0,0,0,0,999],
+    radii:[0,0,0,0,0],scale:256,drawSmallBalls:true,changes:[],
+    eyeOffsets:[{ball:-1,delta:0},{ball:-1,delta:0}]};
+  let result=setNativeAddedGroupGeometry(fixture.state,fixture.definitions,fixture.geometry,
+    {group:0,value:50,force:true,headBalls:[4]});
+  const half=stepNativeFrameRadii(fixture.definitions,result.geometry,{...frame,activeCount:result.state.activeCount});
+  assert(half.radii.join()==="10,15,1,0,21","Geometry percentage was reapplied or reference cache used definition size/fatness");
+  result=setNativeAddedGroupGeometry(result.state,fixture.definitions,result.geometry,
+    {group:0,value:0,force:true,headBalls:[4]});
+  const off=stepNativeFrameRadii(fixture.definitions,result.geometry,{...half,activeCount:result.state.activeCount});
+  assert(off.radii.join()==="10,15,0,0,21" && result.geometry.addedActivity[2]===0,
+    "Inactive head-eligible reference was suppressed or mistaken for positive activity");
+});
+test("native radius prefix clamp leaves scratch tails untouched through shrink and growth", () => {
+  const {definitions,geometry,frame}=cachedRadiusFixture();
+  const small=stepNativeFrameRadii(definitions,geometry,{...frame,activeCount:2});
+  assert(small.radii.join()==="64,8,-12,100","Unvisited tail was initialized or clamped");
+  const grown=stepNativeFrameRadii(definitions,geometry,{...small,activeCount:4});
+  assert(grown.radii.join()==="64,8,40,51","Grown extent failed to recompute cached radii");
+  small.radii[2]=0;
+  assert(frame.radii[2]===-12,"Scratch radii were shared");
+});
+test("native radius arithmetic preserves fixed-point overflow short wrapping and small-ball order", () => {
+  const definitions=[{sizeReference:0}],geometry={diameters:[1],addedActivity:[1]};
+  const frame={baseBallCount:1,activeCount:2,baseDiameters:[65534],sizeOffsets:[0,0],radii:[0,0],
+    scale:256,drawSmallBalls:false,changes:[],eyeOffsets:[{ball:0,delta:1},{ball:0,delta:65536}]};
+  assert(stepNativeFrameRadii(definitions,geometry,frame).radii.join()==="0,0",
+    "Eye/reference short wrapping or two sequential eye offsets differ");
+  for(const scale of [0,-1,2147483647]) {
+    const input={...frame,baseDiameters:[2],scale,drawSmallBalls:true,
+      eyeOffsets:[{ball:-1,delta:0},{ball:-1,delta:0}]};
+    assert(stepNativeFrameRadii(definitions,{diameters:[0],addedActivity:[0]},input).radii.join()==="1,1",
+      "Small-ball correction did not precede reference replacement");
+    assert(stepNativeFrameRadii(definitions,{diameters:[0],addedActivity:[0]},
+      {...input,drawSmallBalls:false}).radii.join()==="0,0","Disabled small-ball correction changed");
+  }
+  assert(stepNativeFrameRadii([], {diameters:[],addedActivity:[]},
+    {...frame,activeCount:1,radii:[0],sizeOffsets:[0],baseDiameters:[8388608],drawSmallBalls:true,
+      eyeOffsets:[{ball:-1,delta:0},{ball:-1,delta:0}]}).radii[0]===1,"Signed multiply overflow lost");
+});
+test("cached native radius validation rejects malformed snapshots without partial writes", () => {
+  const {definitions,geometry,frame}=cachedRadiusFixture(),before=JSON.stringify({definitions,geometry,frame});
+  for(const patch of [{activeCount:1},{activeCount:5},{baseDiameters:Array(2)},{radii:[0,0,32768,0]},
+    {sizeOffsets:[0,0,0,.5]},{changes:[{ball:2,delta:0}]},{changes:[{ball:0,delta:32768}]},
+    {eyeOffsets:[{ball:2,delta:0},{ball:-1,delta:0}]},{eyeOffsets:Array(2)},
+    {scale:2147483648},{drawSmallBalls:1}]) {
+    let rejected=false;try {stepNativeFrameRadii(definitions,geometry,{...frame,...patch});} catch {rejected=true;}
+    assert(rejected,"Malformed native radius frame accepted");
+  }
+  for(const args of [[[{sizeReference:2},{sizeReference:null}],geometry,frame],
+    [definitions,{...geometry,diameters:Array(2)},frame],
+    [definitions,{...geometry,addedActivity:[0,NaN]},frame]]) {
+    let rejected=false;try {stepNativeFrameRadii(...args);} catch {rejected=true;}
+    assert(rejected,"Malformed native radius metadata accepted");
+  }
+  assert(JSON.stringify({definitions,geometry,frame})===before,"Failed radius update mutated snapshots");
+});
+
+test("native added offset rotation accepts signed32 caches without widening existing raw pose inputs", () => {
+  assert(rotateNativeAddedOffset([16777217,0,0],[0,64,0]).join()==="0,0,-1","Native signed32 multiply/shift wrapping differs");
+  assert(rotateNativeAddedOffset([-16777217,0,0],[0,64,0]).join()==="0,0,1","Negative wide offset wrapping differs");
+  assert(rotateNativeAddedOffset([2147483647,-2147483648,0],[0,0,0]).join()==="2147483647,-2147483648,0",
+    "Zero-angle path truncated cached offsets");
+  assert(rotateNativeAddedOffset([17,-23,41],[1,1,1]).join()==="16,-24,40","Raw staged rotation changed");
+  for(const [point,rotation] of [[[2147483648,0,0],[0,0,0]],[[0,0,0],[128,0,0]],[Array(3),[0,0,0]]]) {
+    let rejected=false;try {rotateNativeAddedOffset(point,rotation);} catch {rejected=true;}
+    assert(rejected,"Malformed cache rotation accepted");
+  }
+  let rejected=false;try {rotateRawPoint([65536,0,0],[0,0,0]);} catch {rejected=true;}
+  assert(rejected,"Existing raw point bounds were widened");
+});
+test("native added poses inherit immediate parent rotations and retain unvisited scratch slots", () => {
+  const definitions=[{parent:0},{parent:1},{parent:1}];
+  const geometry={offsets:[[17,-23,41],[0,0,0],[2,3,4]],addedActivity:[50,1,0]};
+  const frame={baseBallCount:1,activeCount:3,points:[[1,2,3],[9,9,9],[8,8,8],[77,88,99]],
+    rotations:[[1,1,1],[2,2,2],[3,3,3],[-3,-2,-1]]};
+  const before=JSON.stringify({definitions,geometry,frame});
+  const result=stepNativeAddedPose(definitions,geometry,frame);
+  assert(result.points[1].join()==="17,-22,43" && result.points[2].join()==="17,-22,43",
+    "Cached offsets or zero-offset parent copy differ");
+  assert(result.rotations[1].join()==="1,1,1" && result.rotations[2].join()==="1,1,1","Chained rotations compounded");
+  assert(result.points[3].join()==="77,88,99" && result.rotations[3].join()==="-3,-2,-1","Unvisited suffix was initialized");
+  const grown=stepNativeAddedPose(definitions,geometry,{...result,activeCount:4});
+  assert(grown.points[3].join()==="20480,20480,20480" && grown.rotations[3].join()==="-3,-2,-1",
+    "Inactive visited slot failed to reset XYZ or lost stale rotations");
+  assert(JSON.stringify({definitions,geometry,frame})===before,"Pose update mutated input snapshots");
+  result.points[0][0]=0;result.rotations[3][0]=0;
+  assert(frame.points[0][0]===1 && frame.rotations[3][0]===-3,"Untouched rows were not detached");
+});
+test("native group commands feed cached pose offsets without scaling twice or filtering inactive parents", () => {
+  const fixture=addedGroupFixture(),definitions=fixture.definitions.map((ball,index)=>({...ball,parent:index===0?0:index+1}));
+  const command={group:0,value:50,force:true,headBalls:[]};
+  const first=setNativeAddedGroupGeometry(fixture.state,definitions,fixture.geometry,command);
+  const frame={baseBallCount:2,activeCount:first.state.activeCount,
+    points:[[32767,-32768,0],[0,0,0],[0,0,0],[0,0,0],[0,0,0]],rotations:Array.from({length:5},()=>[0,0,0])};
+  const pose=stepNativeAddedPose(definitions,first.geometry,frame);
+  assert(pose.points[2].join()==="-32767,32766,1","Half activity was reapplied or short wrapping differs");
+  assert(pose.points[3].join()==="20480,20480,20480" && pose.points[4].join()==="20477,20483,20479",
+    "Active child did not use its inactive parent's current scratch record");
+  const second=setNativeAddedGroupGeometry(first.state,definitions,first.geometry,{...command,group:1,value:100});
+  const active=stepNativeAddedPose(definitions,second.geometry,{...pose,activeCount:second.state.activeCount});
+  assert(active.points[3].join()==="-32759,32758,5" && active.points[4].join()==="-32762,32761,4",
+    "Newly activated nonzero group failed to rebuild its chain");
+});
+test("native added poses preserve inactive rotations through shrink and reactivation", () => {
+  const definitions=[{parent:0}],geometry={offsets:[[1,0,0]],addedActivity:[1]};
+  const frame={baseBallCount:1,activeCount:2,points:[[0,0,0],[5,6,7]],rotations:[[0,64,0],[3,4,5]]};
+  const on=stepNativeAddedPose(definitions,geometry,frame);
+  const off=stepNativeAddedPose(definitions,{...geometry,addedActivity:[-1]},on);
+  assert(off.rotations[1].join()==="0,64,0" && off.points[1].join()==="20480,20480,20480","Inactive record lost prior rotation");
+  const shrunk=stepNativeAddedPose(definitions,geometry,{...off,activeCount:1});
+  assert(shrunk.points[1].join()===off.points[1].join(),"Inactive suffix was recomputed");
+  const again=stepNativeAddedPose(definitions,geometry,{...shrunk,activeCount:2,rotations:[[0,0,0],shrunk.rotations[1]]});
+  assert(again.points[1].join()==="1,0,0" && again.rotations[1].join()==="0,0,0","Reactivation reused stale parent rotation");
+});
+test("native added poses reject invalid prefixes parents and scratch caches atomically", () => {
+  const definitions=[{parent:0}],geometry={offsets:[[1,0,0]],addedActivity:[1]};
+  const frame={baseBallCount:1,activeCount:2,points:[[0,0,0],[1,2,3]],rotations:[[0,0,0],[1,2,3]]};
+  const before=JSON.stringify({definitions,geometry,frame});
+  const cases=[
+    [definitions,geometry,{...frame,activeCount:0}],[definitions,geometry,{...frame,activeCount:3}],
+    [[{parent:1}],geometry,frame],[Array(1),geometry,frame],
+    [definitions,{...geometry,offsets:[Array(3)]},frame],
+    [definitions,{...geometry,addedActivity:[.5]},frame],
+    [definitions,geometry,{...frame,points:[[32768,0,0],[1,2,3]]}],
+    [definitions,geometry,{...frame,rotations:[[0,0,0],[128,0,0]]}],
+  ];
+  for(const args of cases) {
+    let rejected=false;try {stepNativeAddedPose(...args);} catch {rejected=true;}
+    assert(rejected,"Malformed added pose accepted");
+  }
+  assert(JSON.stringify({definitions,geometry,frame})===before,"Invalid pose committed partial state");
+});
+
+test("native signed rounding preserves half boundaries and rejects unsafe integer conversion", () => {
+  for(const [value,expected] of [[.5,1],[-.5,-1],[.49999999999999994,0],[-.49999999999999994,0],
+    [2147483647.25,2147483647],[-2147483648.25,-2147483648],[-0,0]]) {
+    assert(Object.is(nativeSignedRound(value),expected),"Native signed rounding boundary differs");
+  }
+  for(const value of [NaN,Infinity,-Infinity,2147483647.5,-2147483648.5,"1"]) {
+    let rejected=false;try {nativeSignedRound(value);} catch {rejected=true;}
+    assert(rejected,"Unsafe native rounding accepted");
+  }
+});
+test("native added-group geometry resets matching definitions and preserves referenced diameter caches", () => {
+  const fixture=addedGroupFixture(),before=JSON.stringify(fixture),command={group:0,value:50,force:false,headBalls:[]};
+  const result=setNativeAddedGroupGeometry(fixture.state,fixture.definitions,fixture.geometry,command);
+  assert(result.updated && result.geometry.offsets.map(row=>row.join()).join(";")==="2,-2,1;80,81,82;-3,3,-1",
+    "Native group offset rounding or selection differs");
+  assert(result.geometry.diameters.join()==="3,81,71","Own diameter scaling overwrote a reference or another group");
+  assert(result.geometry.addedActivity.join()==="50,0,50","Setter did not refresh all added activity slots");
+  const repeat=setNativeAddedGroupGeometry(result.state,fixture.definitions,result.geometry,{...command,force:true});
+  assert(JSON.stringify(repeat.geometry)===JSON.stringify(result.geometry),"Forced update compounded previously scaled geometry");
+  const restored=setNativeAddedGroupGeometry(repeat.state,fixture.definitions,repeat.geometry,{...command,value:100});
+  assert(restored.geometry.offsets[0].join()==="3,-3,1" && restored.geometry.offsets[2].join()==="-5,5,-1" &&
+    restored.geometry.diameters.join()==="5,81,71","Full activity did not restore original definitions");
+  assert(JSON.stringify(fixture)===before,"Group geometry update mutated its inputs");
+});
+test("native added-group geometry honors no-op and lock guards before changing any cache", () => {
+  const fixture=addedGroupFixture(),command={group:1,value:0,force:false,headBalls:[]};
+  const skipped=setNativeAddedGroupGeometry(fixture.state,fixture.definitions,fixture.geometry,command);
+  assert(!skipped.updated && JSON.stringify(skipped.geometry)===JSON.stringify(fixture.geometry),"Skipped update refreshed stale caches");
+  const forced=setNativeAddedGroupGeometry(fixture.state,fixture.definitions,fixture.geometry,{...command,force:true});
+  assert(forced.updated && forced.geometry.offsets[1].join()==="0,0,0" &&
+    forced.geometry.diameters.join()==="91,0,71" && forced.geometry.addedActivity.join()==="0,0,0",
+    "Forced zero activity failed to refresh geometry and activity caches");
+  const locked=updateNativeDepthOrderGroups(fixture.state,depthGroups([0,1,0],[-1,0]));
+  const unchanged=setNativeAddedGroupGeometry(locked,fixture.definitions,fixture.geometry,{...command,group:0,value:100,force:true});
+  assert(!unchanged.updated && JSON.stringify(unchanged.geometry)===JSON.stringify(fixture.geometry),"Locked group recomputed geometry");
+  skipped.geometry.offsets[0][0]=0;skipped.geometry.diameters[0]=0;skipped.geometry.addedActivity[0]=0;
+  assert(fixture.geometry.offsets[0][0]===90 && fixture.geometry.diameters[0]===91 &&
+    fixture.geometry.addedActivity[0]===-9,"Skipped update returned shared geometry arrays");
+});
+test("native group geometry reinterprets the raw activity word as unsigned only for its scale", () => {
+  const definitions=[{addGroup:0,offset:[-1,0,1],sizeValue:1,sizeReference:null}];
+  const geometry={offsets:[[0,0,0]],diameters:[0],addedActivity:[0]};
+  const result=setNativeAddedGroupGeometry(createNativeDepthOrderState(1,2),definitions,geometry,
+    {group:0,value:-1,force:true,headBalls:[]});
+  assert(result.geometry.offsets[0].join()==="-42949673,0,42949673" && result.geometry.diameters[0]===42949673,
+    "Native scale used signed activity rather than the zero-extended raw word");
+  assert(result.geometry.addedActivity[0]===-1 && result.state.groupActivity[0]===-1 &&
+    result.state.activeCount===1,"Unsigned scale leaked into signed activity/eligibility");
+});
+test("native group geometry rejects malformed caches and rolls back staged order state on overflow", () => {
+  const fixture=addedGroupFixture(),before=JSON.stringify(fixture),command={group:0,value:200,force:true,headBalls:[]};
+  for(const patch of [{offset:[2147483647,0,0]},{offset:[0,0,0],sizeValue:2147483647},
+    {offset:Array(3)},{offset:[0,.5,0]},{sizeReference:2},{sizeReference:undefined},{addGroup:16}]) {
+    const definitions=fixture.definitions.map((ball,index)=>index===0?{...ball,...patch}:ball);
+    let rejected=false;try {setNativeAddedGroupGeometry(fixture.state,definitions,fixture.geometry,command);} catch {rejected=true;}
+    assert(rejected,"Invalid or overflowing group geometry accepted");
+  }
+  for(const patch of [{offsets:[]},{offsets:Array(3)},{diameters:[0,0]},{diameters:Array(3)},
+    {addedActivity:Array(3)},{addedActivity:[0,0,2147483648]}]) {
+    let rejected=false;try {setNativeAddedGroupGeometry(fixture.state,fixture.definitions,{...fixture.geometry,...patch},command);} catch {rejected=true;}
+    assert(rejected,"Malformed group geometry cache accepted");
+  }
+  const references=fixture.definitions.map(ball=>({...ball,offset:[0,0,0],sizeValue:2147483647,sizeReference:0}));
+  const result=setNativeAddedGroupGeometry(fixture.state,references,fixture.geometry,command);
+  assert(result.geometry.diameters.join()===fixture.geometry.diameters.join(),"Referenced slots unnecessarily scaled overflowing own sizes");
+  assert(JSON.stringify(fixture)===before,"Failed group geometry update committed order or cache changes");
+});
+
+test("native group commands skip unchanged values unless forced without confusing setter force with draw reset", () => {
+  const initial=createNativeDepthOrderState(2,3),command={group:1,value:0,force:false,addedGroups:[1],headBalls:[]};
+  const skipped=setNativeDepthOrderGroup(initial,command);
+  assert(!skipped.updated && JSON.stringify(skipped.state)===JSON.stringify(initial),
+    "Unchanged command committed group masks or altered pending state");
+  const forced=setNativeDepthOrderGroup(initial,{...command,force:true});
+  assert(forced.updated && forced.state.groupMasks.join()==="0,0" && forced.state.pendingReset,
+    "Forced unchanged command did not execute the group observation");
+  const drawn=stepNativeDepthOrderState(forced.state,depthDraw([0,0,0]));
+  const refreshed=setNativeDepthOrderGroup(drawn,{...command,force:true});
+  assert(refreshed.updated && !refreshed.state.pendingReset,"Setter force incorrectly forced a zero-threshold draw");
+  assert(initial.groupActivity.every(value=>value===0) && initial.groupMasks.join()==="-1,-1","Command mutated constructor state");
+});
+test("native current minus-one group lock precedes both equality and force checks", () => {
+  const observed=updateNativeDepthOrderGroups(createNativeDepthOrderState(2,3),depthGroups([1],[1,-1]));
+  const locked=stepNativeDepthOrderState(observed,depthDraw([0,0,0])),before=JSON.stringify(locked);
+  for(const value of [-1,0,100]) for(const force of [false,true]) {
+    const result=setNativeDepthOrderGroup(locked,{group:1,value,force,addedGroups:[1],headBalls:[]});
+    assert(!result.updated && JSON.stringify(result.state)===before,"Locked group accepted a forced or changed command");
+    result.state.groupActivity[1]=0;result.state.groupMasks[0]=99;result.state.order[0]=99;
+    assert(JSON.stringify(locked)===before,"Skipped command returned shared mutable state");
+  }
+  const otherNegative=updateNativeDepthOrderGroups(createNativeDepthOrderState(2,3),depthGroups([1],[1,-2]));
+  assert(setNativeDepthOrderGroup(otherNegative,{group:1,value:1,force:false,addedGroups:[1],headBalls:[]}).updated,
+    "A negative value other than minus one was treated as locked");
+});
+test("native group commands update one raw word and feed sign resets, declared masks and lock transitions", () => {
+  let state=updateNativeDepthOrderGroups(createNativeDepthOrderState(2,3),depthGroups([1],[1,0]));
+  state=stepNativeDepthOrderState(state,depthDraw([0,0,0]));
+  const original=JSON.stringify(state),metadata={addedGroups:[1],headBalls:[]};
+  const activated=setNativeDepthOrderGroup(state,{...metadata,group:1,value:50,force:false});
+  assert(activated.updated && activated.state.activeCount===3 && activated.state.pendingReset &&
+    activated.state.groupActivity.join()===[1,50,...Array(14).fill(0)].join(),"Command failed to update exactly its activity word");
+  const drawn=stepNativeDepthOrderState(activated.state,depthDraw([0,0,0]));
+  const magnitude=setNativeDepthOrderGroup(drawn,{...metadata,group:1,value:75,force:false});
+  assert(magnitude.updated && !magnitude.state.pendingReset,"Positive magnitude update reset ordering");
+  const unused=setNativeDepthOrderGroup(magnitude.state,{...metadata,group:15,value:47,force:false});
+  assert(unused.updated && unused.state.groupActivity[15]===47 && !unused.state.pendingReset &&
+    unused.state.groupMasks.join()==="3,0","Unused activity storage affected declared group masks");
+  const lock=setNativeDepthOrderGroup(unused.state,{...metadata,group:1,value:-1,force:false});
+  assert(lock.updated && lock.state.groupActivity[1]===-1 && lock.state.activeCount===2 &&
+    lock.state.pendingReset,"Minus-one write did not update order-side state");
+  assert(!setNativeDepthOrderGroup(lock.state,{...metadata,group:1,value:0,force:true}).updated,
+    "Forced command unlocked a stored minus-one value");
+  assert(JSON.stringify(state)===original,"Command chain mutated an earlier state");
+});
+test("native group command validation and all lifecycle branches preserve detached activity storage", () => {
+  const initial=createNativeDepthOrderState(2,3),before=JSON.stringify(initial);
+  const command={group:1,value:1,force:false,addedGroups:[1],headBalls:[]};
+  for(const patch of [{group:-1},{group:16},{group:.5},{value:2147483648},{value:-2147483649},{value:NaN},
+    {force:1},{force:undefined},{addedGroups:[]},{headBalls:[3]}]) {
+    let rejected=false;try {setNativeDepthOrderGroup(initial,{...command,...patch});} catch {rejected=true;}
+    assert(rejected,"Invalid group command accepted");
+  }
+  for(const groupActivity of [undefined,Array(15).fill(0),Array(16),Array(16).fill(NaN)]) {
+    let rejected=false;try {setNativeDepthOrderGroup({...initial,groupActivity},command);} catch {rejected=true;}
+    assert(rejected,"Invalid current activity storage accepted");
+  }
+  assert(JSON.stringify(initial)===before,"Invalid command changed its input");
+  const observation=depthGroups([1],[1,1]),observed=updateNativeDepthOrderGroups(initial,observation);
+  observation.groupActivity[1]=99;
+  assert(observed.groupActivity[1]===1,"Observation retained input activity storage");
+  const drawn=stepNativeDepthOrderState(observed,depthDraw([0,0,0]));
+  drawn.groupActivity[1]=99;
+  assert(observed.groupActivity[1]===1 && initial.groupActivity[1]===0,"Draw retained previous activity storage");
+});
+
+test("native reset state starts with identity storage, base-only prefix and a pending zero-threshold draw", () => {
+  for(const [base,total] of [[0,2],[257,300],[3,2],[2,513],[1,undefined],[1,1.5]]) {
+    let rejected=false;try {createNativeDepthOrderState(base,total);} catch {rejected=true;}
+    assert(rejected,"Invalid lifecycle storage size accepted");
+  }
+  const initial=createNativeDepthOrderState(2,4);
+  assert(initial.order.join()==="0,1,2,3" && initial.activeCount===2,"Initial lifecycle prefix/storage differs");
+  assert(initial.groupMasks.join()==="-1,-1" && initial.pendingReset,"Initial reset cache differs");
+  const observed=updateNativeDepthOrderGroups(initial,depthGroups([1,2],[1,1,1]));
+  assert(observed.activeCount===4 && observed.groupMasks.join()==="7,0" && observed.pendingReset,"Initial group observation differs");
+  const drawn=stepNativeDepthOrderState(observed,depthDraw([0,1,2,3]));
+  assert(drawn.order.join()==="3,2,1,0" && !drawn.pendingReset,"First draw did not consume exactly one zero-threshold reset");
+  assert(initial.order.join()==="0,1,2,3" && initial.groupMasks.join()==="-1,-1","Initialization or observation was mutated");
+});
+test("native group magnitude changes retain four-unit ordering while explicit presentation resets sort at zero", () => {
+  const groups=depthGroups([1],[100,100]);
+  let state=updateNativeDepthOrderGroups(createNativeDepthOrderState(2,3),groups);
+  state=stepNativeDepthOrderState(state,depthDraw([0,1,2]));
+  const changed=updateNativeDepthOrderGroups(state,depthGroups([1],[1,37]));
+  assert(!changed.pendingReset && changed.order.join()==="2,1,0","Positive magnitude change caused an ordering reset");
+  const normal=stepNativeDepthOrderState(changed,depthDraw([-2,1,0]));
+  assert(normal.order.join()==="2,1,0","Ordinary draw ignored the four-unit deadband");
+  const forced=stepNativeDepthOrderState(changed,depthDraw([-2,1,0],{forceReset:true}));
+  assert(forced.order.join()==="1,2,0" && !forced.pendingReset,"Explicit reset was not consumed at zero threshold");
+  const next=stepNativeDepthOrderState(forced,depthDraw([0,0,1]));
+  assert(next.order.join()==="1,2,0","Forced reset leaked into the next draw");
+});
+test("native group resets remain latched when activity and prefix changes are undone before drawing", () => {
+  const groups=depthGroups([1,2],[1,1,1]),draw=depthDraw([0,1,2,3]);
+  let state=updateNativeDepthOrderGroups(createNativeDepthOrderState(2,4),groups);
+  state=stepNativeDepthOrderState(state,draw);
+  const off=updateNativeDepthOrderGroups(state,depthGroups([1,2],[1,1,0]));
+  assert(off.order.join()==="0,2,1,3" && off.activeCount===3 && off.pendingReset,
+    "Group observation sorted instead of only repairing the prefix");
+  const back=updateNativeDepthOrderGroups(off,groups);
+  assert(back.groupMasks.join()===state.groupMasks.join() && back.order.join()==="0,2,1,3" && back.pendingReset,
+    "Returning to old group signs erased an unconsumed reset or restored an old permutation");
+  const drawn=stepNativeDepthOrderState(back,draw);
+  assert(drawn.order.join()==="3,2,1,0" && !drawn.pendingReset,"Latched reset did not affect the eventual draw");
+  const repeat=stepNativeDepthOrderState(updateNativeDepthOrderGroups(
+    updateNativeDepthOrderGroups(state,depthGroups([1,2],[1,1,0])),groups),draw);
+  assert(JSON.stringify(repeat)===JSON.stringify(drawn),"Multiple-update draw replay differs");
+});
+test("native group masks cover declared gaps but ignore storage beyond the highest added group", () => {
+  let state=updateNativeDepthOrderGroups(createNativeDepthOrderState(2,4),depthGroups([1,2],[1,0,0],[3]));
+  assert(state.activeCount===4,"Inactive native head-flag exception did not retain the prefix");
+  state=stepNativeDepthOrderState(state,depthDraw([0,0,0,0]));
+  const activities=Array(16).fill(0);activities[0]=1;activities[15]=100;
+  const unused=updateNativeDepthOrderGroups(state,{addedGroups:[1,2],groupActivity:activities,headBalls:[3]});
+  assert(!unused.pendingReset && unused.groupMasks.join()==="1,0","Undeclared storage activity changed the masks");
+  activities[1]=1;
+  const sameCount=updateNativeDepthOrderGroups(unused,{addedGroups:[1,2],groupActivity:activities,headBalls:[3]});
+  assert(sameCount.activeCount===4 && sameCount.pendingReset,"Sign change was ignored because the prefix length stayed fixed");
+  const high=updateNativeDepthOrderGroups(createNativeDepthOrderState(1,2),depthGroups([15],Array(16).fill(1)));
+  assert(high.groupMasks.join()==="65535,0","Declared group gaps or stock bit 15 were lost");
+  const none=updateNativeDepthOrderGroups(createNativeDepthOrderState(2,2),depthGroups([],Array(16).fill(1)));
+  assert(none.groupMasks.join()==="0,0" && none.activeCount===2,"No-addition model read undeclared group activity");
+  const negative=updateNativeDepthOrderGroups(createNativeDepthOrderState(1,2),depthGroups([0],[-1]));
+  assert(negative.activeCount===1 && negative.groupMasks.join()==="0,0","Negative activity was treated as active");
+});
+test("native group lifecycle rejects malformed observations and failures preserve pending state", () => {
+  const state=createNativeDepthOrderState(2,3),groups=depthGroups([1],[1,1]),before=JSON.stringify(state);
+  for(const patch of [{groupActivity:Array(15).fill(0)},{groupActivity:Array(17).fill(0)},
+    {groupActivity:Array(16)},{groupActivity:Array(16).fill(2147483648)},
+    {addedGroups:[]},{addedGroups:[16]},{addedGroups:[-1]},{addedGroups:[.5]},
+    {headBalls:[3]},{headBalls:[0,0]},{headBalls:Array(1)}]) {
+    let rejected=false;try {updateNativeDepthOrderGroups(state,{...groups,...patch});} catch {rejected=true;}
+    assert(rejected,"Invalid native group observation accepted");
+  }
+  for(const patch of [{pendingReset:1},{groupMasks:[0]},{groupMasks:Array(2)},
+    {activeCount:1},{activeCount:4},{order:[2,1,0]},{baseBallCount:257}]) {
+    let rejected=false;try {updateNativeDepthOrderGroups({...state,...patch},groups);} catch {rejected=true;}
+    assert(rejected,"Malformed lifecycle state accepted");
+  }
+  for(const frame of [undefined,depthOrderFrame([0,0,0]),depthDraw([0,0]),depthDraw([0,0,0],{forceReset:1})]) {
+    let rejected=false;try {stepNativeDepthOrderState(state,frame);} catch {rejected=true;}
+    assert(rejected,"Invalid native draw consumed reset state");
+  }
+  assert(JSON.stringify(state)===before,"Failed observation/draw consumed the pending reset");
+  for(const invalid of [null,undefined]) {
+    let rejected=false;try {updateNativeDepthOrderGroups(state,invalid);} catch {rejected=true;}
+    assert(rejected,"Missing group observation accepted");
+  }
+  const observed=updateNativeDepthOrderGroups(state,groups),drawn=stepNativeDepthOrderState(observed,depthDraw([0,1,2]));
+  drawn.order[0]=99;drawn.groupMasks[0]=99;
+  assert(!observed.order.includes(99) && observed.groupMasks[0]!==99 && state.groupMasks[0]===-1,
+    "Lifecycle results share order or mask arrays");
+});
+
+test("native depth order initializes detached identity slots through the 512-ball limit", () => {
+  const first=createNativeDepthOrder(512),second=createNativeDepthOrder(512);
+  assert(first.every((value,index)=>value===index),"Initial order is not identity");
+  first.reverse();
+  assert(second[0]===0 && second[511]===511,"Initial depth orders share storage");
+  assert(stepNativeDepthOrder([0],depthOrderFrame([-32768])).join()==="0","Single-slot order differs");
+});
+test("native depth order uses strict four-unit hysteresis and retains previous ties", () => {
+  let order=createNativeDepthOrder(2);
+  for(const [depth,expected] of [[4,"0,1"],[5,"1,0"],[0,"1,0"],[-4,"1,0"],[-5,"0,1"]]) {
+    order=stepNativeDepthOrder(order,depthOrderFrame([0,depth]));
+    assert(order.join()===expected,"Depth hysteresis lost the previous ordering or used an inclusive threshold");
+  }
+  assert(stepNativeDepthOrder([0,1],depthOrderFrame([0,4],{threshold:0})).join()==="1,0",
+    "Zero-threshold reset did not sort a small positive difference");
+  assert(stepNativeDepthOrder([1,0],depthOrderFrame([7,7],{threshold:0})).join()==="1,0",
+    "Zero-threshold sort replaced persistent ties with index order");
+  assert(stepNativeDepthOrder([0,1],depthOrderFrame([-32768,32767])).join()==="1,0",
+    "Signed-short depth difference wrapped before comparison");
+});
+test("native depth order repeats whole adjacent passes and includes every slot", () => {
+  const depths=Array.from({length:512},(_,index)=>index*6-1536),original=createNativeDepthOrder(512);
+  const order=stepNativeDepthOrder(original,depthOrderFrame(depths));
+  assert(order.every((value,index)=>value===511-index),"Bubble passes stopped early or discarded slots");
+  assert(original.every((value,index)=>value===index),"Depth ordering mutated its input");
+  assert(stepNativeDepthOrder([0,1,2],depthOrderFrame([0,3,6])).join()==="0,1,2",
+    "Local deadband was replaced with a global comparison or intermediate slots were filtered");
+  for(const a of [-1,0,1]) for(const b of [-1,0,1]) for(const c of [-1,0,1]) {
+    const values=[a,b,c], prior=[2,0,1];
+    const expected=prior.slice().sort((x,y)=>values[y]-values[x]);
+    assert(stepNativeDepthOrder(prior,depthOrderFrame(values,{threshold:0})).join()===expected.join(),
+      "Zero-threshold result differs from stable descending depth");
+  }
+});
+test("native prefix repair swaps first eligible tail entries without filtering or resetting ties", () => {
+  const initial=[4,2,0,5,1,3],frame=depthOrderFrame(Array(6).fill(0),{activeCount:3,threshold:0});
+  const shrunk=stepNativeDepthOrder(initial,frame);
+  assert(shrunk.join()==="1,2,0,5,4,3","Native repair was replaced with stable filtering or identity initialization");
+  const grown=stepNativeDepthOrder(shrunk,{...frame,activeCount:5});
+  assert(grown.join()==="1,2,0,3,4,5","Growing prefix lost its stored tail or previous tie order");
+  assert(initial.join()==="4,2,0,5,1,3" && shrunk.join()==="1,2,0,5,4,3","Prefix repair mutated prior states");
+  const reversed=[5,4,3,2,1,0];
+  const small=stepNativeDepthOrder(reversed,{...frame,activeCount:2});
+  assert(small.join()==="1,0,3,2,5,4","Repair did not restart its tail search for each displaced slot");
+  assert(stepNativeDepthOrder(small,{...frame,activeCount:6}).join()===small.join(),"Growth reset tied slots to identity");
+});
+test("native prefix sorting excludes tail depths and repairs before signed depth and face ordering", () => {
+  const frame=depthOrderFrame([0,9,3,32767,-32768,100],{activeCount:3,threshold:0});
+  const result=stepNativeDepthOrder([4,2,0,5,1,3],frame);
+  assert(result.join()==="1,2,0,5,4,3","Stored tail depths participated in prefix sorting");
+  const eyes=depthOrderFrame([4,3,2,0,32767,32767],{
+    activeCount:4,threshold:0,headBall:0,eyeBalls:[1,2],mouthBalls:[3,-1,-1,-1],
+  });
+  const initial=[5,1,2,3,4,0],prepared=stepNativeDepthOrder(initial,eyes);
+  assert(prepared.join()==="0,1,2,3,4,5","Face corrections or prefix repair moved inactive tail IDs");
+  const mouth=depthOrderFrame(Array(9).fill(0),{
+    activeCount:7,threshold:0,headBall:4,eyeBalls:[5,6],mouthBalls:[0,1,2,3],
+  });
+  assert(stepNativeDepthOrder([2,3,1,0,4,5,8,7,6],mouth).join()==="0,2,1,3,4,5,6,7,8",
+    "Mouth schedule did not consume the repaired prefix positions");
+});
+test("native prefix schedules replay shrink and growth without sharing or discarding state", () => {
+  const initial=Array.from({length:512},(_,index)=>511-index);
+  const depths=Array.from({length:512},(_,index)=>index%17-8);
+  const schedule=[512,67,1,256,68,512,67];
+  const run=()=>{
+    let order=initial;
+    return schedule.map(activeCount=>order=stepNativeDepthOrder(order,depthOrderFrame(depths,{activeCount,threshold:0})));
+  };
+  const first=run(),second=run();
+  assert(JSON.stringify(first)===JSON.stringify(second),"Prefix transition replay differs");
+  first.forEach((order,frame)=>{
+    const count=schedule[frame];
+    assert(order.length===512 && new Set(order).size===512,"Prefix transition lost stored slots");
+    assert(order.slice(0,count).every(ball=>ball<count) && order.slice(count).every(ball=>ball>=count),
+      "Prefix transition retained an out-of-prefix ID");
+    assert(order.slice(1,count).every((ball,index)=>depths[order[index]]>=depths[ball]),
+      "Zero-threshold transition did not sort the repaired prefix");
+    assert(stepNativeDepthOrder(order,depthOrderFrame(depths,{activeCount:count})).join()===order.join(),
+      "Unchanged four-unit step disturbed repaired order");
+  });
+  first[0][0]=-1;
+  assert(!first[1].includes(-1) && !second[0].includes(-1) && initial[0]===511,"Prefix timeline arrays alias each other");
+});
+test("native prefix transitions reject invalid counts, out-of-prefix keys and unprepared four-unit steps", () => {
+  const initial=[2,1,0],frame=depthOrderFrame([0,0,0],{activeCount:2,threshold:0}),before=JSON.stringify(frame);
+  for(const patch of [{activeCount:0},{activeCount:4},{activeCount:1.5},{activeCount:null},{activeCount:NaN},
+    {activeCount:true},{headBall:2},{eyeBalls:[0,2]},{mouthBalls:[0,-1,-1,2]},{threshold:4}]) {
+    let rejected=false;try {stepNativeDepthOrder(initial,{...frame,...patch});} catch {rejected=true;}
+    assert(rejected,"Invalid active-prefix transition accepted");
+  }
+  assert(initial.join()==="2,1,0" && JSON.stringify(frame)===before,"Failed prefix repair mutated its inputs");
+  assert(stepNativeDepthOrder([1,0,2],{...frame,threshold:4}).join()==="1,0,2",
+    "Valid persisted prefix incorrectly required another zero-threshold step");
+});
+test("native eye order repairs second then first eye and requires head, both eyes and jaw", () => {
+  const frame=depthOrderFrame([4,3,2,0],{headBall:0,eyeBalls:[1,2],mouthBalls:[3,-1,-1,-1]});
+  assert(stepNativeDepthOrder([1,2,0,3],frame).join()==="0,1,2,3","Eye repair order differs");
+  for(const extra of [{headBall:-1},{eyeBalls:[-1,2]},{eyeBalls:[1,-1]},{mouthBalls:[-1,3,2,1]}]) {
+    assert(stepNativeDepthOrder([1,2,0,3],{...frame,...extra}).join()==="1,2,0,3",
+      "Incomplete native face keys did not bypass all face corrections");
+  }
+  for(const depths of [[3,3,3,0],[0,1,2,0]]) {
+    assert(stepNativeDepthOrder([1,2,0,3],{...frame,depths}).join()==="1,2,0,3",
+      "Eye repair ignored its strictly-closer depth condition");
+  }
+});
+test("native mouth correction preserves the fixed growing-prefix schedule rather than fully sorting", () => {
+  const frame=depthOrderFrame(Array(7).fill(0),{headBall:4,eyeBalls:[5,6],mouthBalls:[0,1,2,3]});
+  const initial=[2,3,1,0,4,5,6],once=stepNativeDepthOrder(initial,frame);
+  assert(once.join()==="0,2,1,3,4,5,6","Mouth correction was replaced with a complete sort");
+  const twice=stepNativeDepthOrder(once,frame);
+  assert(twice.join()==="0,1,2,3,4,5,6","Subsequent mouth repair lost persistent positions");
+  assert(stepNativeDepthOrder(twice,frame).join()===twice.join(),"Settled mouth correction changed");
+  for(let slot=1;slot<4;slot++) {
+    const mouthBalls=frame.mouthBalls.slice();mouthBalls[slot]=-1;
+    assert(stepNativeDepthOrder(initial,{...frame,mouthBalls}).join()===initial.join(),"Incomplete mouth keys enabled mouth repair");
+  }
+});
+test("native order replay is immutable and histories inside the deadband remain distinct", () => {
+  const frames=[[0,9,-2],[0,4,-2],[1,1,1],[0,-5,8]].map(depths=>depthOrderFrame(depths));
+  const before=JSON.stringify(frames),initial=createNativeDepthOrder(3);
+  const run=()=>{let order=initial;return frames.map(frame=>(order=stepNativeDepthOrder(order,frame)));};
+  const first=run(),second=run();
+  assert(JSON.stringify(first)===JSON.stringify(second),"Depth order replay differs");
+  assert(JSON.stringify(frames)===before && initial.join()==="0,1,2","Order replay mutated geometry or initial state");
+  first[0][0]=99;
+  assert(second[0][0]!==99 && !first[1].includes(99),"Order frame arrays are shared");
+  const frame=depthOrderFrame([0,4]);
+  assert(stepNativeDepthOrder([0,1],frame).join()!==stepNativeDepthOrder([1,0],frame).join(),
+    "Order was recomputed from scratch instead of preserving history");
+});
+test("native order rejects incomplete permutations, invalid depths and ambiguous face inputs", () => {
+  const frame=depthOrderFrame([0,1]),initial=[0,1],before=JSON.stringify(frame);
+  for(const count of [0,513,-1,1.5,undefined]) {
+    let rejected=false;try {createNativeDepthOrder(count);} catch {rejected=true;}
+    assert(rejected,"Invalid native slot count accepted");
+  }
+  for(const order of [[],[0,0],[0,2],[0,-1],Array(2),[0,.5],null]) {
+    let rejected=false;try {stepNativeDepthOrder(order,frame);} catch {rejected=true;}
+    assert(rejected,"Invalid native permutation accepted");
+  }
+  for(const extra of [{depths:[0]},{depths:[0,32768]},{depths:[-32769,0]},{depths:Array(2)},
+    {depths:[0,NaN]},{depths:[0,.5]},{threshold:-1},{threshold:1},{threshold:undefined},
+    {headBall:2},{headBall:-2147483649},{eyeBalls:[0]},{eyeBalls:Array(2)},
+    {mouthBalls:[-1,-1,-1]},{mouthBalls:[-1,-1,2,-1]},{mouthBalls:undefined}]) {
+    let rejected=false;try {stepNativeDepthOrder(initial,{...frame,...extra});} catch {rejected=true;}
+    assert(rejected,"Invalid native ordering frame accepted");
+  }
+  assert(initial.join()==="0,1" && JSON.stringify(frame)===before,"Invalid order inputs were mutated");
+});
+
+function depthOrderModel() {
+  const palette=Array(256).fill("#555555");palette[10]="#ff0000";palette[11]="#00ff00";
+  const frames=[[0,0,0,0,0,0],[0,3,6,0,0,0],[0,3,9,0,0,0]].map(depths=>depths.map(z=>[0,0,z]));
+  return {
+    baseBallCount:6,palette,frames,frameRadii:frames.map(()=>Array(6).fill(6)),
+    frameRotations:frames.map(()=>Array.from({length:6},()=>[0,0,0])),
+    balls:Array.from({length:6},(_,index)=>({radius:6,visible:index===0 || index===2,
+      colorIndex:index===2?11:10,color:palette[index===2?11:10],texture:-1,fuzz:0,outline:-1,outlineColor:"#000000"})),
+    lines:[],paintballs:[],attachments:{balls:[],lines:[]},shading:{referenceBalls:[-1,-1]},
+    depthOrder:{headBall:-1,mouthBalls:[-1,-1,-1,-1]},
+    eyes:{right:{ball:1,iris:4,color:palette[10],irisColor:palette[10]},
+      left:{ball:3,iris:5,color:palette[10],irisColor:palette[10]},
+      lidColor:palette[10],colorIndex:10,defaultColorIndex:10,material:0},
+  };
+}
+function groupTimelineFixture() {
+  const base=depthOrderModel();
+  const additions=[{...base.balls[0],parent:0,offset:[3,-3,4],sizeValue:8,sizeReference:null,addGroup:0,omitted:false},
+    {...base.balls[0],parent:0,offset:[0,0,6],sizeValue:4,sizeReference:0,addGroup:1,omitted:false,visible:false}];
+  const commands=[
+    [{group:0,value:100,force:false},{group:1,value:100,force:false}],
+    [{group:0,value:0,force:false},{group:0,value:100,force:false}],
+    [{group:0,value:50,force:false}],
+    [{group:0,value:50,force:false},{group:1,value:0,force:false}],
+    [{group:0,value:50,force:true}],[],
+    [{group:0,value:-1,force:false}],
+    [{group:0,value:100,force:true},{group:1,value:100,force:false}],
+  ];
+  const pose=()=>({points:[[0,0,5],[0,0,3],[0,0,1],[0,0,0],[0,0,-2],[0,0,-9],[99,99,99],[99,99,99]],
+    rotations:Array.from({length:8},()=>[0,0,0])});
+  const model={...base,balls:[...base.balls.map(ball=>({...ball,omitted:!ball.visible})),...additions],
+    attachments:{balls:additions,lines:[]},attachmentMode:"raw-parent-offsets",headRotation:{pivot:0,balls:[0,6]},
+    frames:commands.map(()=>pose().points),frameRotations:commands.map(()=>pose().rotations),frameRadii:commands.map(()=>Array(8).fill(6))};
+  const input={projections:false,state:createNativeDepthOrderState(6,8),
+    geometry:{offsets:additions.map(ball=>ball.offset.slice()),diameters:[8,4],addedActivity:[0,0]},
+    frames:commands.map((commands,index)=>({commands,pose:pose(),headRotation:index===2?[0,64,0]:[0,0,0],
+      pointScale:index===2?128:256,forceReset:index===5,
+      sizing:{baseDiameters:Array(6).fill(12),sizeOffsets:Array(8).fill(0),radii:Array(8).fill(0),scale:256,
+        drawSmallBalls:true,changes:[],eyeOffsets:[{ball:-1,delta:0},{ball:-1,delta:0}]}}))};
+  return {model,input};
+}
+test("group timelines latch between-draw command resets and keep setter force separate", () => {
+  const {model,input}=groupTimelineFixture(),before=JSON.stringify({model,input});
+  const result=prepareNativeGroupTimeline(model,input),prepared=result.model;
+  assert(prepared.nativeGroupTimeline.map(frame=>frame.threshold).join()==="0,0,4,0,4,0,0,0",
+    "Command batches lost reset latches or confused setter force with draw reset");
+  assert(prepared.nativeDepthOrder.activeCounts.join()==="8,8,8,7,7,7,7,8","Group extent history differs");
+  assert(prepared.nativeGroupTimeline[3].updated.join()==="false,true" &&
+    prepared.nativeGroupTimeline[7].updated.join()==="false,true","Equality or locked command guards were lost");
+  assert(result.state.groupActivity[0]===-1 && !result.state.pendingReset,"Final state did not consume the draw reset");
+  assert(JSON.stringify(prepareNativeGroupTimeline(model,input))===JSON.stringify(result),"Timeline replay is nondeterministic");
+  assert(JSON.stringify({model,input})===before,"Timeline preparation mutated initial snapshots");
+});
+test("group timeline coordinates use scaled caches then head rotation and retain inactive scaling Z", () => {
+  const {model,input}=groupTimelineFixture(),result=prepareNativeGroupTimeline(model,input).model;
+  assert(result.frames[2][6].join()==="1,1,3","Head rotation or point scaling ran before cached attachment construction");
+  assert(result.frames[6][6].join()==="20480,20480,-9","Inactive scaling guessed a Z sentinel instead of retaining the prior local");
+  assert(result.frames[3][7].join()==="99,99,99" && result.frameRadii[3][7]===0,"Unvisited scratch tail was rewritten");
+  assert(result.frameRadii[2][6]===2 && result.frameRadii[2][7]===10,"Own cache scaling or preserved reference diameter differs");
+  assert(result.frameAddedActivity[6].join()==="-1,0" && result.headRotationFrames[2].join()==="0,64,0" &&
+    result.headRotationBalls.join()==="0,6","Material activity or head basis inputs were not connected");
+  assert(result.frameRotations[2][6].join()==="0,0,0","Head rotation replaced raw parent bytes");
+});
+test("cached poses split projection passes without rebuilding already-created children", () => {
+  const definitions=[{parent:1},{parent:2}],geometry={offsets:[[10,0,0],[10,0,0]],addedActivity:[100,100]};
+  const frame={baseBallCount:2,activeCount:4,points:[[10,0,0],[30,0,0],[99,99,99],[99,99,99]],
+    rotations:Array.from({length:4},()=>[0,0,0])};
+  const projections=[{anchor:1,target:2,percent:200},{anchor:0,target:1,percent:50},{anchor:2,target:1,percent:50}];
+  const before=JSON.stringify({definitions,geometry,frame,projections});
+  const result=stepNativeAddedPose(definitions,geometry,frame,projections);
+  assert(result.points.map(point=>point[0]).join()==="10,30,40,40","Projection pass split or child rebuilding differs");
+  assert(stepNativeAddedPose(definitions,geometry,frame).points.map(point=>point[0]).join()==="10,30,40,50",
+    "Projection opt-out changed attachment construction");
+  assert(JSON.stringify(result.rotations)===JSON.stringify(frame.rotations) &&
+    JSON.stringify({definitions,geometry,frame,projections})===before,"Projection changed rotations or source snapshots");
+});
+test("added projection pass uses inactive sentinels and can read or write beyond the eligible prefix", () => {
+  const definitions=[{parent:0},{parent:1}],geometry={offsets:[[1,2,3],[4,5,6]],addedActivity:[0,-1]};
+  const frame={baseBallCount:2,activeCount:3,points:[[10,20,30],[30,40,50],[9,9,9],[100,200,300]],
+    rotations:[[0,0,0],[1,2,3],[4,5,6],[7,8,9]]};
+  const result=stepNativeAddedPose(definitions,geometry,frame,[
+    {anchor:2,target:0,percent:0},{anchor:0,target:3,percent:50},{anchor:3,target:1,percent:0},
+  ]);
+  assert(result.points[0].join()==="20480,20480,20480" && result.points[2].join()==="20480,20480,20480",
+    "Inactive anchor was filtered out of projection");
+  assert(result.points[1].join()==="10290,10340,10390" && result.points[3].join()==="10290,10340,10390",
+    "Stored-tail endpoint was skipped or read before the preceding projection");
+  assert(JSON.stringify(result.rotations)===JSON.stringify(frame.rotations),"Inactive or tail projection overwrote rotation bytes");
+});
+test("cached pose projection retains signed multiply division and word wrapping", () => {
+  const definitions=[{parent:0}],geometry={offsets:[[20,-20,0]],addedActivity:[1]};
+  const frame={baseBallCount:1,activeCount:2,points:[[32760,-32760,-1],[0,0,0]],rotations:[[0,0,0],[0,0,0]]};
+  const result=stepNativeAddedPose(definitions,geometry,frame,[
+    {anchor:0,target:1,percent:2147483647},{anchor:1,target:1,percent:-2147483648},
+  ]);
+  assert(result.points[1].join()==="-32121,32121,-1","Projection overflow, truncation or self-reference differs");
+  for(const projections of [Array(1),Array(513).fill({anchor:0,target:1,percent:100}),
+    [{anchor:0,target:2,percent:100}],[{anchor:0,target:1,percent:.5}]]) {
+    let rejected=false;try {stepNativeAddedPose(definitions,geometry,frame,projections);} catch {rejected=true;}
+    assert(rejected,"Malformed projection rows were accepted");
+  }
+});
+test("group timeline applies both projection passes before head scale and draw ordering", () => {
+  const {model,input}=groupTimelineFixture();
+  model.projections=[{anchor:0,target:6,percent:200},{anchor:0,target:2,percent:0}];
+  const before=JSON.stringify({model,input});
+  const projected=prepareNativeGroupTimeline(model,{...input,projections:true}).model;
+  assert(projected.frames[2][6].join()==="2,2,4" && projected.frames[2][2].join()==="0,0,2",
+    "Projection ran after head rotation or point scaling");
+  assert(projected.projectionStats.base===1 && projected.projectionStats.added===1 &&
+    projected.projectionStats.excluded===0,"Projection pass counts differ");
+  const off=prepareNativeGroupTimeline({...model,projectionStats:{base:99,added:99,excluded:99}},input).model;
+  assert(off.frames[2][6].join()==="1,1,3" && off.projectionStats===undefined,"Opt-out retained projection geometry or stale counts");
+  assert(projected.frameRadii[2].join()===off.frameRadii[2].join() &&
+    JSON.stringify(projected.frameRotations)===JSON.stringify(off.frameRotations),"Projection changed radius or raw rotations");
+  assert(JSON.stringify({model,input})===before,"Projected timeline mutated inputs");
+  for(const projections of [undefined,null,Array(1),[{anchor:8,target:0,percent:100}]]) {
+    let rejected=false;try {prepareNativeGroupTimeline({...model,projections},{...input,projections:true});} catch {rejected=true;}
+    assert(rejected,"Enabled timeline silently ignored missing or invalid projections");
+  }
+});
+test("group timeline renderer accepts changing prefixes and replays prepared orders exactly", () => {
+  const {model,input}=groupTimelineFixture(),result=prepareNativeGroupTimeline(model,input).model;
+  const options={fur:new NativeFuzzLookup(()=>0),eyelids:{leftClosure:0,rightClosure:0,leftSlant:0,rightSlant:0}};
+  const preview=new BaseTexturePreview(result,new Map(),options),ctx=new OffscreenCanvas(96,96).getContext("2d");
+  preview.draw(ctx,0,false);const first=ctx.getImageData(0,0,96,96).data;
+  for(let frame=1;frame<result.frames.length;frame++) preview.draw(ctx,frame,false);
+  preview.draw(ctx,0,false);
+  assert(ctx.getImageData(0,0,96,96).data.every((value,index)=>value===first[index]),"Changing-prefix draw replay differs");
+  for(const activeCounts of [[],Array(8),Array(8).fill(5),Array(8).fill(9)]) {
+    let rejected=false;try {new BaseTexturePreview({...result,nativeDepthOrder:{...result.nativeDepthOrder,activeCounts}},new Map(),options);}
+    catch {rejected=true;}
+    assert(rejected,"Malformed active prefix timeline accepted");
+  }
+});
+test("group timeline late failures preserve prior state and reject inferred transform schedules", () => {
+  const {model,input}=groupTimelineFixture(),before=JSON.stringify({model,input});
+  for(const patch of [{projections:true},{frames:Array(8)},{frames:input.frames.slice(1)},
+    {frames:input.frames.map((row,index)=>index===7?{...row,pointScale:.5}:row)},
+    {frames:input.frames.map((row,index)=>index===7?{...row,commands:[{group:16,value:1,force:false}]}:row)},
+    {frames:input.frames.map((row,index)=>index===7?{...row,sizing:{...row.sizing,scale:NaN}}:row)},
+    {frames:input.frames.map((row,index)=>index===7?{...row,headRotation:[0,129,0]}:row)}]) {
+    let rejected=false;try {prepareNativeGroupTimeline(model,{...input,...patch});} catch {rejected=true;}
+    assert(rejected,"Invalid timeline input was accepted");
+  }
+  const definitions=model.attachments.balls.map((ball,index)=>index===1?{...ball,offset:[2147483647,0,0]}:ball);
+  let rejected=false;
+  try {prepareNativeGroupTimeline({...model,attachments:{...model.attachments,balls:definitions}},
+    {...input,frames:input.frames.map((row,index)=>index===7?{...row,commands:[{group:1,value:200,force:true}]}:row)});}
+  catch {rejected=true;}
+  assert(rejected && JSON.stringify({model,input})===before,"Overflow committed a partial timeline or changed original definitions");
+});
+
+test("prepared native order uses full pose slots and immutable sequential zero/four thresholds", () => {
+  const model=depthOrderModel(),before=JSON.stringify(model),ordered=prepareNativeDepthOrder(model);
+  assert(ordered.nativeDepthOrder.frames[0].join()==="0,1,2,3,4,5","First prepared order differs");
+  assert(ordered.nativeDepthOrder.activeCount===6,"Base-only ordering prefix differs");
+  assert(ordered.nativeDepthOrder.frames[1].join()==="0,1,2,3,4,5","Hidden intermediate slot was removed before sorting");
+  assert(ordered.nativeDepthOrder.frames[2].join()==="2,0,1,3,4,5","Later order did not consume previous state");
+  assert(JSON.stringify(model)===before,"Order preparation mutated the input model");
+  const face={...model,depthOrder:{headBall:0,mouthBalls:[2,-1,-1,-1]}};
+  face.frames=model.frames.map(()=>[[0,0,4],[0,0,3],[0,0,0],[0,0,2],[0,0,0],[0,0,0]]);
+  const prepared=prepareNativeDepthOrder(face);
+  let state=createNativeDepthOrder(6);
+  face.frames.forEach((points,frame)=>{
+    state=stepNativeDepthOrder(state,{depths:points.map(p=>p[2]),threshold:frame===0?0:4,
+      headBall:0,eyeBalls:[1,3],mouthBalls:[2,-1,-1,-1]});
+    assert(prepared.nativeDepthOrder.frames[frame].join()===state.join(),"Native right/left eye field order was reversed");
+  });
+  test("prepared native order excludes inactive tails but retains head-flag exceptions and interior slots", () => {
+    const make=(groups,members=[])=>{
+      const base=depthOrderModel();
+      const added=groups.map(group=>({...base.balls[0],visible:false,addGroup:group,parent:0}));
+      return {...base,balls:[...base.balls,...added],attachments:{balls:added,lines:[]},attachmentMode:"raw-parent-offsets",
+        headRotation:{balls:members,pivot:0},
+        frames:base.frames.map(points=>[...points,...groups.map(()=>[0x5000,0x5000,0x5000])]),
+        frameRadii:base.frameRadii.map(row=>[...row,...groups.map(()=>0)]),
+        frameRotations:base.frameRotations.map(row=>[...row,...groups.map(()=>[0,0,0])])};
+    };
+    for(const [groups,members,count] of [[[1,1],[],6],[[1,1],[6],7],[[1,1],[7],8],[[1,0,1],[],8],[[0,1],[],7]]) {
+      const model=make(groups,members),before=JSON.stringify(model),ordered=prepareNativeDepthOrder(model);
+      assert(ordered.nativeDepthOrder.activeCount===count,"Native prefix ignored activity or a retained head flag");
+      for(const order of ordered.nativeDepthOrder.frames) {
+        assert(order.slice(0,count).every(id=>id<count),"Inactive tail entered the sorted prefix");
+        assert(order.slice(count).every((id,index)=>id===count+index),"Unsorted tail lost its initial storage order");
+        assert(order.length===model.balls.length && new Set(order).size===order.length,"Prefix preparation discarded slots");
+      }
+      assert(JSON.stringify(model)===before,"Prefix preparation mutated its source");
+    }
+    const inactive=make([1,1]),omittedActive=make([1,0,1]);
+    assert(prepareNativeDepthOrder(omittedActive).nativeDepthOrder.activeCount===8,
+      "Hidden zero-radius active attachment did not extend the prefix");
+    for(const headRotation of [undefined,{balls:[6,6]},{balls:[8]},{balls:Array(2)}]) {
+      let rejected=false;try {prepareNativeDepthOrder({...inactive,headRotation});} catch {rejected=true;}
+      assert(rejected,"Inactive prefix accepted missing or malformed native head flags");
+    }
+  });
+});
+test("prepared order changes exact native occlusion with replay, shading compatibility and opt-out", () => {
+  const model=depthOrderModel(),ordered=prepareNativeDepthOrder(model),before=JSON.stringify(ordered);
+  const settings={fur:new NativeFuzzLookup(()=>0),eyelids:{leftClosure:0,rightClosure:0,leftSlant:0,rightSlant:0}};
+  const ctx=new OffscreenCanvas(64,64).getContext("2d"),placement={x:32,y:32,viewScale:1};
+  const pixel=()=>ctx.getImageData(32,26,1,1).data.join();
+  const legacy=new BaseTexturePreview(model,new Map(),settings),native=new BaseTexturePreview(ordered,new Map(),settings);
+  legacy.draw(ctx,1,false,placement);assert(pixel()==="255,0,0,255","Legacy fixture is not red in front");
+  native.draw(ctx,1,false,placement);assert(pixel()==="0,255,0,255","Prepared slot order did not put green in front");
+  const first=ctx.getImageData(0,0,64,64).data;
+  native.draw(ctx,2,true,placement);assert(pixel()==="255,0,0,255","Later frame did not change native occlusion");
+  native.draw(ctx,1,true,placement);
+  assert(ctx.getImageData(0,0,64,64).data.every((v,i)=>v===first[i]),"Nonsequential native order/texture replay differs");
+  new BaseTexturePreview(prepareNativeShading(ordered,0),new Map(),settings).draw(ctx,1,false,placement);
+  assert(pixel()==="0,255,0,255","Shading preparation discarded native order");
+  legacy.draw(ctx,1,false,placement);assert(pixel()==="255,0,0,255","Opt-out retained prepared ordering");
+  assert(JSON.stringify(ordered)===before,"Native draw mutated the prepared timeline");
+  for(const patch of [{visible:false},{whiskerTip:true}]) {
+    const hidden={...ordered,balls:ordered.balls.map((ball,index)=>index===2?{...ball,...patch}:ball)};
+    new BaseTexturePreview(hidden,new Map(),settings).draw(ctx,1,false,placement);
+    assert(pixel()==="255,0,0,255","Native order bypassed a draw filter");
+  }
+  const zero={...ordered,frameRadii:ordered.frameRadii.map(row=>row.map((radius,index)=>index===2?0:radius))};
+  new BaseTexturePreview(zero,new Map(),settings).draw(ctx,1,false,placement);
+  assert(pixel()==="255,0,0,255","Zero radius was not filtered after ordering");
+});
+test("prepared ordering rejects stale geometry, incomplete timelines and unsupported display modes", () => {
+  const model=depthOrderModel(),ordered=prepareNativeDepthOrder(model);
+  const settings={fur:new NativeFuzzLookup(()=>0),eyelids:{leftClosure:0,rightClosure:0,leftSlant:0,rightSlant:0}};
+  for(const patch of [{depthOrder:undefined},{depthOrder:{headBall:6,mouthBalls:[-1,-1,-1,-1]}},
+    {depthOrder:{headBall:-1,mouthBalls:Array(4)}},{eyes:undefined},{frameRadii:undefined},
+    {attachments:{balls:[{radius:1}],lines:[]}},{motionFrames:[]},{frameGlueBalls:[]}]) {
+    let rejected=false;try {prepareNativeDepthOrder({...model,...patch});} catch {rejected=true;}
+    assert(rejected,"Unsupported ordering input accepted");
+  }
+  for(const operation of [()=>prepareNativeDepthOrder(ordered),()=>prepareBodyModel(ordered),
+    ()=>new BaseTexturePreview(ordered,new Map(),{...settings,fur:null}),
+    ()=>new BaseTexturePreview(ordered,new Map(),{...settings,eyelids:null}),
+    ...[null,[],Array(3),[[0,0,2,3,4,5],[0,1,2,3,4,5],[0,1,2,3,4,5]]].map(frames=>
+      ()=>new BaseTexturePreview({...ordered,nativeDepthOrder:{...ordered.nativeDepthOrder,frames}},new Map(),settings)),
+    ...[undefined,null,5,7,1.5].map(activeCount=>
+      ()=>new BaseTexturePreview({...ordered,nativeDepthOrder:{...ordered.nativeDepthOrder,activeCount}},new Map(),settings)),
+    ()=>new BaseTexturePreview(ordered,new Map(),settings).draw(new OffscreenCanvas(64,64).getContext("2d"),0,false,{angle:1})]) {
+    let rejected=false;try {operation();} catch {rejected=true;}
+    assert(rejected,"Invalid prepared order/display combination accepted");
+  }
+});
+
+function shadeFrame(depths, extra = {}) {
+  return { depths, baseBallCount: depths.length, addedActivity: [], referenceBalls: [0, 1],
+    depthScale: 36, contrast: 40, ...extra };
+}
+test("native shade initialization owns all 512 zero shades and sentinel offsets", () => {
+  const first=createNativeShadeState(), second=createNativeShadeState();
+  assert(first.shades.length===512 && first.shades.every(value=>value===0),"Initial shade array differs");
+  assert(first.depthOffsets.length===512 && first.depthOffsets.every(value=>value===9999),"Initial depth sentinels differ");
+  first.shades[511]=6;first.depthOffsets[511]=1;
+  assert(second.shades[511]===0 && second.depthOffsets[511]===9999,"Shade initialization shares arrays");
+});
+test("native shade production truncates reference midpoints and rounds signed halves away from zero", () => {
+  for(const first of [-1,1]) {
+    const frame=shadeFrame([first,0,0,1,10,-10,11,-11,100,-100]);
+    const result=stepNativeShadeState(createNativeShadeState(),frame);
+    assert(result.shades.slice(0,10).join()===[first,0,0,1,5,-5,6,-6,6,-6].join(),"Signed midpoint, rounding or clamp differs");
+    assert(result.depthOffsets.slice(0,10).join()===frame.depths.join(),"Rounded midpoint shifted depth offsets");
+    assert(result.depthOffsets[10]===9999,"Unused shade slots were initialized by a short frame");
+  }
+  const initial=createNativeShadeState();
+  const half=stepNativeShadeState(initial,shadeFrame([0,0,1],{depthScale:120,contrast:390}));
+  assert(half.shades[2]===1,"Exact positive half was not rounded up");
+  const below=stepNativeShadeState(initial,shadeFrame([0,0,75,-75],{depthScale:3762,contrast:99}));
+  assert(below.shades[2]===0 && below.shades[3]===0,"Binary64 values below a half were rounded by adding 0.5");
+  const negativeScale=stepNativeShadeState(initial,shadeFrame([0,0,1],{depthScale:-36}));
+  assert(negativeScale.shades[2]===-1,"Signed native depth denominator was replaced with its magnitude");
+});
+test("native shade deadband retains both shade and last accepted offset at ten but updates at eleven", () => {
+  const initial=createNativeShadeState(), frame=shadeFrame([0,0,0],{depthScale:100,contrast:0});
+  let state=stepNativeShadeState(initial,frame);
+  for(const [depth,shade,cached] of [[10,0,0],[11,1,11],[21,1,11],[22,3,22],[11,1,11],[1,1,11],[0,0,0]]) {
+    state=stepNativeShadeState(state,{...frame,depths:[0,0,depth]});
+    assert(state.shades[2]===shade && state.depthOffsets[2]===cached,"Deadband advanced its cache or used the wrong boundary");
+  }
+  state=stepNativeShadeState(state,{...frame,depths:[0,0,11]});
+  const same=stepNativeShadeState(state,{...frame,depths:[0,0,11],depthScale:1,contrast:100});
+  assert(JSON.stringify(same)===JSON.stringify(state),"Changing shading parameters bypassed the depth deadband");
+  const translated=stepNativeShadeState(state,{...frame,depths:[100,100,111]});
+  assert(JSON.stringify(translated)===JSON.stringify(state),"Common depth translation changed relative shading");
+  const sentinel=stepNativeShadeState(initial,{...frame,depths:[0,0,9999]});
+  assert(sentinel.shades[2]===0 && sentinel.depthOffsets[2]===9999,"The native 9999 sentinel was treated as a forced-update flag");
+});
+test("native shades preserve disabled references, zero scales and inactive added groups without aliasing", () => {
+  const frame=shadeFrame([0,0,11],{baseBallCount:2,addedActivity:[1]}), initial=createNativeShadeState();
+  const active=stepNativeShadeState(initial,frame), before=JSON.stringify(active);
+  for(const extra of [{referenceBalls:[-1,1]},{referenceBalls:[0,-2147483648]},{depthScale:0},
+    {addedActivity:[0]},{addedActivity:[-3]}]) {
+    const next=stepNativeShadeState(active,{...frame,depths:[0,0,-100],...extra});
+    assert(JSON.stringify(next)===before,"Disabled shading cleared or refreshed persistent state");
+    next.shades[2]=0;next.depthOffsets[2]=0;
+    assert(JSON.stringify(active)===before,"Unchanged shading returned aliased arrays");
+  }
+  assert(initial.shades[2]===0 && initial.depthOffsets[2]===9999,"Active update mutated input state");
+});
+test("native shades cover signed-short extremes, all 512 slots and deterministic timeline replay", () => {
+  const depths=Array(512).fill(32767);depths[511]=-32768;
+  const frame=shadeFrame(depths,{baseBallCount:67,addedActivity:Array(445).fill(1)});
+  const first=stepNativeShadeState(createNativeShadeState(),frame);
+  assert(first.shades[511]===-6 && first.depthOffsets[511]===-65535,"Last added slot or signed-short subtraction differs");
+  const opposite=stepNativeShadeState(first,{...frame,depths:depths.map(value=>value===32767?-32768:32767)});
+  assert(opposite.shades[511]===6 && opposite.depthOffsets[511]===65535,"Opposite signed-short edge differs");
+  assert(JSON.stringify(stepNativeShadeState(opposite,frame))===JSON.stringify(first),"Replayed shade timeline differs");
+});
+test("native shade state rejects incomplete frames, sparse slots and unsafe rounding without mutation", () => {
+  const state=createNativeShadeState(), frame=shadeFrame([0,0,1]), before=JSON.stringify(state);
+  for(const extra of [{depths:[0,0,32768]},{depths:[0,0,-32769]},{depths:[0,,1]},
+    {depths:[]},{baseBallCount:0},{baseBallCount:257},{addedActivity:undefined},{addedActivity:[1]},
+    {referenceBalls:[0,3]},{referenceBalls:[0]},{referenceBalls:[0,.5]},
+    {depthScale:undefined},{depthScale:.5},{contrast:NaN},{contrast:2147483648},
+    {depths:[0,0,32767],depthScale:1,contrast:2147483647}]) {
+    let rejected=false;try { stepNativeShadeState(state,{...frame,...extra}); } catch { rejected=true; }
+    assert(rejected,"Malformed shade frame or unsafe conversion accepted");
+    assert(JSON.stringify(state)===before,"Failed shading changed the caller's state");
+  }
+  for(const invalid of [null,{...state,shades:Array(511).fill(0)},{...state,shades:Array(512).fill(7)},
+    {...state,depthOffsets:Array(512).fill(-65536)},{...state,depthOffsets:new Array(512)}]) {
+    let rejected=false;try { stepNativeShadeState(invalid,frame); } catch { rejected=true; }
+    assert(rejected,"Malformed persistent shade state accepted");
+  }
+});
+test("shared native shade resolution preserves all circle aliases and palette families", () => {
+  for(let color=0;color<256;color++) for(const shade of [-2147483648,-6,0,6,2147483647]) {
+    const first=10+Math.trunc((color-10)/10)*10;
+    const expected=color>=10 && color<150 ? Math.max(first,Math.min(first+9,(color+shade)|0)) : color;
+    const result=nativeShadedColor(color,shade);
+    assert(result.colorIndex===expected && result.paletteIndex===({0:245,255:244,8:7,9:248}[expected]??expected),
+      "Shared shade resolution changed band bounds or circle aliases");
+  }
+  for(const [color,shade] of [[-1,0],[256,0],[65,NaN],[65,.5],[65,2147483648]]) {
+    let rejected=false;try { nativeShadedColor(color,shade); } catch { rejected=true; }
+    assert(rejected,"Invalid shade or palette color accepted");
+  }
+});
+test("prepared native parent shade state reaches paint groups without accumulating previous colors", () => {
+  const state=stepNativeShadeState(createNativeShadeState(),shadeFrame([0,0,11,-11]));
+  const groups=Array(15).fill(-1), definition={colorIndex:65,colorGroup:1};
+  assert(nativePaintballColor(definition,groups,state.shades[2]).colorIndex===69,"Positive parent shading missed paint");
+  assert(nativePaintballColor(definition,groups,state.shades[3]).colorIndex===60,"Negative parent shading missed paint");
+  groups[1]=105;
+  assert(nativePaintballColor(definition,groups,state.shades[2]).colorIndex===109,"Group selection followed shading instead of preceding it");
+  groups[1]=-1;
+  assert(nativePaintballColor(definition,groups,0).colorIndex===65 && definition.colorIndex===65,"Shading overwrote the paint definition");
+});
+test("native material shading bypasses eyes but not masked bodies and averages raw line endpoint shades", () => {
+  const palette=Array.from({length:256},(_,i)=>`#${i.toString(16).padStart(6,"0")}`);
+  const model={palette,balls:[65,75,85,95,65,85].map(colorIndex=>({colorIndex,color:palette[colorIndex],outlineColor:"#123456"})),
+    eyes:{left:{ball:0,iris:2},right:{ball:1,iris:3},lidColor:palette[95]},
+    lines:[-1,-2,125].map(colorIndex=>({start:4,end:5,colorIndex,leftColor:"#010203",rightColor:"#040506"})),
+    paintballs:[{ball:0,colorIndex:65,colorGroup:-1},{ball:4,colorIndex:25,colorGroup:1}]};
+  const shades=Array(512).fill(6);shades[5]=-3;
+  const before=JSON.stringify(model), material=nativeShadeMaterials(model,shades);
+  assert(material.balls.slice(0,4).map(ball=>ball.colorIndex).join()==="65,75,85,95","Eye/iris definitions were shaded");
+  assert(material.balls[4].colorIndex===69 && material.balls[5].colorIndex===82,"Ordinary body shade differs");
+  assert(material.lines.map(line=>line.textureColorIndex).join()==="66,86,126","Lines copied an endpoint shade or shaded twice");
+  assert(material.lines.map(line=>line.textureBall).join()==="4,5,","Explicit line unexpectedly inherited a coat");
+  assert(material.paintballs[0].colorIndex===69,"Eye-parent paint incorrectly inherited the eye shading bypass");
+  const mask=Array(512).fill(0);mask[4]=255;
+  const groups=Array(15).fill(-1);groups[1]=105;
+  const masked=nativeShadeMaterials({...model,nativeColorState:{ballMask:mask,groupColors:groups}},shades);
+  assert(masked.balls[4].colorIndex===69,"Snapshot mask disabled ordinary body shading");
+  assert(masked.lines[2].textureBall===5 && masked.lines[2].textureColorIndex===86,"A masked endpoint did not select the native end-ball override");
+  assert(masked.paintballs[1].colorIndex===109,"Group override did not precede parent shading");
+  assert(masked.balls[4].outlineColor==="#123456" && masked.lines[0].leftColor==="#010203" &&
+    masked.lines[0].rightColor==="#040506" && JSON.stringify(model)===before,"Shading mutated edge colors or source definitions");
+});
+test("native material plans reject missing raw colors and malformed shade or snapshot state", () => {
+  const palette=Array(256).fill("#000000"), model={palette,balls:[{colorIndex:65}],lines:[],paintballs:[]};
+  const shades=Array(512).fill(0);
+  for(const [value,values] of [[model,Array(511).fill(0)],[model,Array(512).fill(7)],
+    [{...model,balls:[{}]},shades],[{...model,palette:Array(245).fill("#000000"),balls:[{colorIndex:0}]},shades],
+    [{...model,lines:[{start:0,end:0}]},shades],[{...model,paintballs:[{ball:1,colorIndex:65,colorGroup:-1}]},shades],
+    [{...model,nativeColorState:{ballMask:new Array(512),groupColors:Array(15).fill(-1)}},shades]]) {
+    let rejected=false;try { nativeShadeMaterials(value,values); } catch { rejected=true; }
+    assert(rejected,"Malformed native material plan accepted");
+  }
+});
+test("native color snapshots decode exact fields, signed values and nonzero byte offsets without mutation", () => {
+  const buffer = new Uint8Array(NATIVE_COLOR_STATE_BYTES + 7), bytes = buffer.subarray(3,3+NATIVE_COLOR_STATE_BYTES);
+  const view = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  bytes.set([1,0,0xa5,0x5a]);view.setInt32(4,-1,true);bytes[8]=255;bytes[0x207]=2;
+  for(let i=0;i<15;i++) view.setInt32(0x208+i*4,i===14?-2147483648:i+10,true);
+  for(let i=0;i<512;i++) view.setInt32(0x244+i*4,i===511?2147483647:i-1,true);
+  const before=buffer.slice(), state=readNativeColorState(bytes);
+  assert(state.header.join()==="1,0,165,90" && state.lidColor===-1,"Snapshot header or lid differs");
+  assert(state.ballMask.length===512 && state.ballMask[0]===255 && state.ballMask[511]===2,"Ball mask bytes were normalized or shifted");
+  assert(state.groupColors.length===15 && state.groupColors[0]===10 && state.groupColors[14]===-2147483648,"Group table bounds/sign differ");
+  assert(state.ballColors.length===512 && state.ballColors[0]===-1 && state.ballColors[511]===2147483647,"Ball color table differs");
+  state.groupColors[0]=99;state.ballMask[0]=0;
+  assert(buffer.every((v,i)=>v===before[i]),"Decoded color snapshot aliases its input buffer");
+  for(const invalid of [null,Array(NATIVE_COLOR_STATE_BYTES).fill(0),new Uint8Array(NATIVE_COLOR_STATE_BYTES-1),
+    new Uint8Array(NATIVE_COLOR_STATE_BYTES+1),new Int8Array(NATIVE_COLOR_STATE_BYTES)]) {
+    let rejected=false;try { readNativeColorState(invalid); } catch { rejected=true; }
+    assert(rejected,"Malformed color snapshot accepted");
+  }
+});
+test("native paint color definitions and runtime groups use distinct alias stages and reset on each draw", () => {
+  const groups=Array(15).fill(-1);
+  for(const [input,base,runtime] of [[0,244,245],[255,245,244],[8,248,7],[9,7,248]]) {
+    const definition={colorIndex:input,colorGroup:14}, before=JSON.stringify(definition);
+    groups[14]=-1;
+    assert(nativePaintballColor(definition,groups,0).paletteIndex===base,"Definition alias differs");
+    groups[14]=input;
+    assert(nativePaintballColor(definition,groups,0).paletteIndex===runtime,"Runtime override incorrectly used parser aliases");
+    groups[14]=-17;
+    assert(nativePaintballColor(definition,groups,0).paletteIndex===base && JSON.stringify(definition)===before,
+      "Negative group retained the previous draw override");
+  }
+  groups[0]=65;
+  assert(nativePaintballColor({colorIndex:45,colorGroup:-2147483648},groups,2).colorIndex===47,"Negative binding used group zero");
+});
+test("native paint shade offsets clamp to both band edges after signed addition", () => {
+  const groups=Array(15).fill(-1), definition={colorIndex:65,colorGroup:0};
+  for(const [shade,expected] of [[0,65],[4,69],[-5,60],[5,69],[-6,60],[2147483647,60],[-2147483648,60]]) {
+    assert(nativePaintballColor(definition,groups,shade).colorIndex===expected,"Native shade-band selection differs");
+  }
+  for(let color=10;color<150;color++) for(const shade of [-10,-1,0,1,10]) {
+    groups[0]=color;
+    const first=10+Math.floor((color-10)/10)*10, candidate=color+shade;
+    assert(nativePaintballColor(definition,groups,shade).colorIndex===
+      Math.max(first,Math.min(first+9,candidate)),"Palette-band boundary differs");
+  }
+  for(const color of [9,150,244,255]) {
+    groups[0]=color;
+    assert(nativePaintballColor(definition,groups,2147483647).colorIndex===color,"Non-shaded color changed");
+  }
+});
+test("native paint color resolution consumes decoded groups and rejects missing or unsafe state", () => {
+  const bytes=new Uint8Array(NATIVE_COLOR_STATE_BYTES),view=new DataView(bytes.buffer);
+  for(let i=0;i<15;i++) view.setInt32(0x208+i*4,-1,true);
+  view.setInt32(0x208+4,105,true);
+  const definition={colorIndex:15,colorGroup:1}, state=readNativeColorState(bytes);
+  assert(nativePaintballColor(definition,state.groupColors,2).colorIndex===107,"Decoded group state did not reach paint resolution");
+  for(const [mark,groups,shade] of [
+    [{...definition,colorGroup:15},state.groupColors,0],
+    [{...definition,colorGroup:undefined},state.groupColors,0],
+    [{...definition,colorIndex:256},state.groupColors,0],
+    [definition,new Array(15),0], [definition,Array(14).fill(-1),0],
+    [definition,state.groupColors,.5], [definition,state.groupColors,2147483648],
+    [definition,Array(15).fill(256),0],
+  ]) {
+    let rejected=false;try { nativePaintballColor(mark,groups,shade); } catch { rejected=true; }
+    assert(rejected,"Incomplete or unsafe native color state accepted");
+  }
+});
+function colorSnapshotFixture() {
+  const palette=Array.from({length:256},(_,i)=>`#${i.toString(16).padStart(6,"0")}`);
+  const ball=index=>({colorIndex:index,color:palette[index]});
+  const line=(start,end,textureBall)=>({start,end,textureBall,color:"#123456"});
+  const model={baseBallCount:4,palette,balls:[ball(10),ball(20),ball(30),ball(40)],
+    lines:[line(0,1,0),line(0,1,1),line(0,1,null)],
+    attachments:{balls:[ball(50)],lines:[line(0,4,4)]},
+    eyes:{left:{ball:0,iris:2},right:{ball:1,iris:3},colorIndex:91,defaultColorIndex:91,lidColor:palette[91],material:2}};
+  const bytes=new Uint8Array(NATIVE_COLOR_STATE_BYTES),view=new DataView(bytes.buffer);
+  view.setInt32(4,-1,true);
+  for(let i=0;i<15;i++) view.setInt32(0x208+i*4,-1,true);
+  return {model,bytes,view};
+}
+test("native color snapshot restores active fills across base/added balls, inherited lines and eyes", () => {
+  const {model,bytes,view}=colorSnapshotFixture(),before=JSON.stringify(model);
+  for(const [id,color] of [[0,0],[2,8],[4,105]]) {bytes[8+id]=2;view.setInt32(0x244+id*4,color,true);}
+  view.setInt32(0x244+4,2147483647,true);
+  view.setInt32(4,255,true);
+  view.setInt32(0x208,65,true);
+  const result=applyNativeColorState(model,bytes);
+  assert(result.balls[0].colorIndex===0 && result.balls[0].color===model.palette[245],"Active ball aliases differ");
+  assert(result.balls[1].colorIndex===20 && result.balls[1].color===model.balls[1].color,"Inactive slot applied invalid raw color");
+  assert(result.attachments.balls[0].colorIndex===105 && result.attachments.lines[0].color===model.palette[105],
+    "Added ball or its inherited line missed the snapshot");
+  assert(result.lines[0].color===model.palette[245] && result.lines[1].color===model.palette[20] &&
+    result.lines[2].color==="#123456","Inherited or explicit line color differs");
+  assert(result.eyes.left.color===model.palette[245] && result.eyes.left.irisColor===model.palette[7] &&
+    result.eyes.lidColor===model.palette[244] && result.eyes.defaultColorIndex===91,"Eye color synchronization or original lid color lost");
+  assert(result.nativeColorState.groupColors[0]===65 && JSON.stringify(model)===before,"Snapshot state was not preserved immutably");
+  bytes.fill(0);view.setInt32(4,-1,true);
+  for(let i=0;i<15;i++) view.setInt32(0x208+i*4,-1,true);
+  const restored=applyNativeColorState(result,bytes);
+  assert(restored.eyes.lidColor===model.palette[91] && restored.balls[0].colorIndex===0,
+    "Negative lid did not restore original color or inactive ball reset to breed defaults");
+  assert(result.nativeColorState.groupColors[0]===65,"Later input buffer changes mutated prior snapshot");
+});
+test("native color snapshot handles merged attachments and rejects unsafe active state", () => {
+  const {model,bytes,view}=colorSnapshotFixture();
+  const merged={...model,balls:[...model.balls,...model.attachments.balls],lines:[...model.lines,...model.attachments.lines]};
+  bytes[12]=255;view.setInt32(0x244+4*4,8,true);
+  const result=applyNativeColorState(merged,bytes);
+  assert(result.balls[4].color===model.palette[7] && result.attachments.balls[0].color===result.balls[4].color,
+    "Combined and partitioned added color copies diverged");
+  for(const bad of [
+    {...model,palette:new Array(256)}, {...model,balls:new Array(4)},
+    {...model,eyes:{...model.eyes,defaultColorIndex:undefined}},
+    {...model,lines:[{...model.lines[0],textureBall:2}]},
+    {...model,attachments:{...model.attachments,balls:new Array(1)}},
+    {...model,balls:[...model.balls,...model.attachments.balls,...model.attachments.balls]},
+  ]) {
+    let rejected=false;try { applyNativeColorState(bad,bytes); } catch { rejected=true; }
+    assert(rejected,"Malformed snapshot geometry accepted");
+  }
+  for(const [offset,color] of [[4,256],[0x244+4*4,-1]]) {
+    const invalid=bytes.slice();new DataView(invalid.buffer).setInt32(offset,color,true);
+    let rejected=false;try { applyNativeColorState(model,invalid); } catch { rejected=true; }
+    assert(rejected,"Unsafe active snapshot color accepted");
+  }
+  view.setInt32(0x244+4*4,255,true);
+  assert(applyNativeColorState({...model,palette:model.palette.slice(0,255)},bytes).attachments.balls[0].color===model.palette[244],
+    "255-entry palette rejected a valid alias");
+  view.setInt32(0x244+4*4,254,true);
+  let rejected=false;
+  try { applyNativeColorState({...model,palette:model.palette.slice(0,245)},bytes); } catch { rejected=true; }
+  assert(rejected,"Missing resolved palette entry was accepted");
+});
 const neutralEyes = { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 };
 const blinkState = { countdown: 0, closed: false, special: false, leftClosure: 20, rightClosure: 40, savedClosure: 0 };
 const blinkContext = { shellField30: 0, asleep: false, fullness: 50, fatness: 50 };
@@ -1240,6 +2309,112 @@ test("eye raster rejects malformed radii, colors, offsets and sparse coordinate 
     assert(rejected, "Invalid raster input was accepted");
   }
 });
+const nativeEyeFixture = {
+  eye: { radius: 6, fuzz: 0, color: "#ffffff", outline: 1, outlineColor: "#0000ff" },
+  iris: { radius: 4, fuzz: 0, color: "#000000", outline: 3, outlineColor: "#00ff00" },
+  offset: [0,0], pose: { closure: 0, angle: null }, lidColor: "#ff0000", lookup: paintLookup,
+};
+test("native eye preserves exact iris fill and thick border pixels over an outlined parent", () => {
+  const image = rasterNativeEye(nativeEyeFixture), counts = new Map();
+  for (let at=0;at<image.data.length;at+=4) if (image.data[at+3]) {
+    const key = [...image.data.slice(at,at+3)].join();
+    counts.set(key,(counts.get(key)??0)+1);
+  }
+  assert(counts.get("0,0,0")===9 && counts.get("0,255,0")===28 && counts.get("0,0,255")===22,
+    `Native eye/iris borders differ: ${JSON.stringify([...counts])}`);
+  const tiny = rasterNativeEye({...nativeEyeFixture, eye:{...nativeEyeFixture.eye,radius:1,outline:-1},
+    iris:{...nativeEyeFixture.iris,radius:1}});
+  assert([...tiny.data.slice(0,4)].join()==="0,255,0,255",
+    "Tiny iris incorrectly inherited paintball's four-pixel parent guard");
+});
+test("native zero-material eyes match the existing raster exactly across lids and gaze offsets", () => {
+  for (const radius of [1,2,6,64]) for (const pose of [{closure:0,angle:null},{closure:45,angle:31},{closure:100,angle:0}]) {
+    const eye = {...nativeEyeFixture.eye,radius,outline:-1}, iris = {...nativeEyeFixture.iris,radius,outline:-1};
+    const input = {...nativeEyeFixture,eye,iris,pose,offset:[4,-2]};
+    const native = rasterNativeEye(input);
+    const legacy = rasterEye({radius,irisRadius:radius,pose,offset:input.offset,
+      eyeColor:eye.color,irisColor:iris.color,lidColor:input.lidColor});
+    assert(native.width===legacy.width && native.data.every((v,i)=>v===legacy.data[i]), "Zero-material eye changed existing coverage");
+  }
+});
+test("native fuzzy eyes clip iris rows to parent insets and draw zero-fuzz lids last at capped extents", () => {
+  for (const fuzz of [0,1,2,3,4,5,6,7]) for (const radius of [6,64]) {
+    const eye = {...nativeEyeFixture.eye,radius,fuzz,outline:3};
+    const iris = {...nativeEyeFixture.iris,radius:64,fuzz};
+    const open = rasterNativeEye({...nativeEyeFixture,eye,iris});
+    const base = rasterNativeBall({...eye,lookup:paintLookup});
+    const {extent,size} = nativeBallSize(radius,fuzz,eye.outline), padding=Math.ceil(fuzz/2), inset=eye.outline-1;
+    const parent = paintLookup.rows(size,fuzz);
+    for (let y=0;y<extent;y++) for(let x=0;x<open.width;x++) {
+      const at=(y*open.width+x)*4, span=parent[size-1-y];
+      const inside=span && y>=inset && y<size-inset && x>=padding+span.start+inset && x<padding+span.end-inset;
+      if (!inside) assert(open.data.slice(at,at+4).every((v,i)=>v===base.data[at+i]), "Iris escaped native parent row inset");
+    }
+    for (const pose of [{closure:50,angle:35},{closure:100,angle:0}]) {
+      const image=rasterNativeEye({...nativeEyeFixture,eye,iris,pose}), lids=eyelidExtentRows(extent,pose);
+      assert(image.height===extent && image.width===extent+padding*2 &&
+        image.offsetX===-Math.trunc(extent/2)-padding && image.offsetY===-Math.trunc(extent/2), "Fuzz-capped eye placement differs");
+      for (let y=0;y<lids.length;y++) for(let x=lids[y].start;x<lids[y].end;x++) {
+        const at=(y*image.width+x+padding)*4;
+        assert([...image.data.slice(at,at+4)].join()==="255,0,0,255", "Iris or parent outline leaked through lid");
+      }
+    }
+  }
+});
+test("native eye coat sampling affects the parent but iris textures never enter the clipped draw", () => {
+  const iris={...nativeEyeFixture.iris,texture:9,colorIndex:65};
+  const flat=rasterNativeEye({...nativeEyeFixture,iris});
+  const coat=rasterNativeEye({...nativeEyeFixture,iris,source:lineTextureFixture,horizontal:200,vertical:-300});
+  let different=0;
+  for(let at=0;at<flat.data.length;at+=4) {
+    const pixel=[...flat.data.slice(at,at+3)].join();
+    if(pixel==="0,0,0" || pixel==="0,255,0") assert(flat.data.slice(at,at+4).every((v,i)=>v===coat.data[at+i]),
+      "Iris sampled parent's coat");
+    if(flat.data.slice(at,at+4).some((v,i)=>v!==coat.data[at+i])) different++;
+  }
+  assert(different>0,"Parent coat was discarded");
+});
+test("native eye materials reject unsupported parents, iris modes and malformed coverage", () => {
+  for(const change of [
+    {eye:{...nativeEyeFixture.eye,radius:0}}, {eye:{...nativeEyeFixture.eye,outline:-3}},
+    {iris:{...nativeEyeFixture.iris,outline:1}}, {iris:{...nativeEyeFixture.iris,fuzz:NaN}},
+    {lookup:null}, {lidColor:"red"}, {pose:{closure:101,angle:0}},
+  ]) {
+    let rejected=false;
+    try { rasterNativeEye({...nativeEyeFixture,...change}); } catch { rejected=true; }
+    assert(rejected,"Unsupported native eye input was accepted");
+  }
+});
+test("prepared eye paint stays beneath iris and lids without mutating the parent surface", () => {
+  const parentSurface = rasterNativeBall({...nativeEyeFixture.eye,color:"#ff00ff",lookup:paintLookup});
+  const before = parentSurface.data.slice();
+  const open = rasterNativeEye({...nativeEyeFixture,parentSurface});
+  const plain = rasterNativeEye(nativeEyeFixture);
+  let exposed = 0, iris = 0;
+  for(let at=0;at<open.data.length;at+=4) if(open.data[at+3]) {
+    const color=[...plain.data.slice(at,at+3)].join();
+    if(color==="0,0,0" || color==="0,255,0") {
+      assert(open.data.slice(at,at+4).every((v,i)=>v===plain.data[at+i]),"Eye paint overlaid the iris");
+      iris++;
+    } else {
+      assert(open.data.slice(at,at+4).every((v,i)=>v===before[at+i]),"Eye base lost its prepared paint pixels");
+      exposed++;
+    }
+  }
+  const closed=rasterNativeEye({...nativeEyeFixture,parentSurface,pose:{closure:100,angle:0}});
+  for(let at=0;at<closed.data.length;at+=4) if(closed.data[at+3]) {
+    assert([...closed.data.slice(at,at+4)].join()==="255,0,0,255","Eye paint leaked through the lid");
+  }
+  assert(exposed>0 && iris===37 && parentSurface.data.every((v,i)=>v===before[i]),"Paint handoff mutated the parent or lost iris coverage");
+  for(const change of [{width:1},{offsetX:0},{data:new Uint8ClampedArray(1)}]) {
+    let rejected=false;
+    try { rasterNativeEye({...nativeEyeFixture,parentSurface:{...parentSurface,...change}}); } catch { rejected=true; }
+    assert(rejected,"Mismatched prepared eye shape was accepted");
+  }
+  let rejected=false;
+  try { rasterNativeEye({...nativeEyeFixture,parentSurface,source:lineTextureFixture}); } catch { rejected=true; }
+  assert(rejected,"Ambiguous prepared pixels and coat inputs were accepted");
+});
 test("native eyelid expression targets preserve independent slants for closed and wide eyes", () => {
   const input = { leftClosure: 12, rightClosure: 34, leftSlant: -17, rightSlant: 23 };
   for (const [expression, closure, slant] of [
@@ -1451,11 +2626,13 @@ test("connecting wedges stay behind both endpoint balls, including depth ties", 
     };
     for (const drawAfter of [undefined, false, true]) {
       source.lines[0].drawAfter = drawAfter;
-      ctx.clearRect(0, 0, 200, 200);
-      drawModel(ctx, source, { time: 0, angle: 0, scale: 1, x: 90, y: 100 });
-      const pixel = ctx.getImageData(92, 85, 1, 1).data;
-      assert(drawAfter ? pixel[2] === 255 && pixel[0] === 0 : pixel[0] > 200 && pixel[2] < 50,
-        `Connector painted over an endpoint or ignored draw-after at depths ${depths}`);
+      for(const ballOrder of [null,[0,1],[1,0]]) {
+        ctx.clearRect(0, 0, 200, 200);
+        drawModel(ctx, source, { time: 0, angle: 0, scale: 1, x: 90, y: 100, ballOrder });
+        const pixel = ctx.getImageData(92, 85, 1, 1).data;
+        assert(drawAfter ? pixel[2] === 255 && pixel[0] === 0 : pixel[0] > 200 && pixel[2] < 50,
+          `Connector painted over an endpoint or ignored draw-after at depths ${depths}`);
+      }
     }
   }
 });
@@ -1899,6 +3076,88 @@ const baseBody = {
   lines: [], frames: [[[0, 0, 0]], [[10, 0, 0]]],
   frameRotations: [[[0, 0, 0]], [[0, 32, 0]]],
 };
+test("native eye preview requests only parent coats and preserves fuzzy placement, cache and replay", () => {
+  const eye={...nativeEyeFixture.eye,fuzz:3,colorIndex:65,texture:0,visible:true};
+  const iris={...nativeEyeFixture.iris,colorIndex:65,texture:1,visible:true};
+  const model={baseBallCount:4,balls:[eye,{...eye},iris,{...iris}],lines:[],
+    frames:[[[-10,0,0],[10,0,0],[-10,0,0],[10,0,0]],[[-10,0,0],[10,0,0],[-9,1,0],[11,1,0]]],
+    frameRadii:[[6,6,4,4],[6,6,4,4]],
+    frameRotations:Array.from({length:2},()=>Array.from({length:4},()=>[0,0,0])),
+    eyes:{left:{ball:0,iris:2,color:eye.color,irisColor:iris.color},
+      right:{ball:1,iris:3,color:eye.color,irisColor:iris.color},lidColor:"#ff0000",material:0}};
+  const before=JSON.stringify(model),pixels=new Map([["0:65",lineTextureFixture]]);
+  assert(bodyTextureRequests(model).has("1:65") && !bodyTextureRequests(model,{eyePass:true}).has("1:65"),
+    "Eye pass requested an unused iris coat or changed opt-out requests");
+  const preview=new BaseTexturePreview(model,pixels,{fur:paintLookup,eyelids:neutralEyes});
+  const ctx=new OffscreenCanvas(160,100).getContext("2d"), calls=[],draw=ctx.drawImage.bind(ctx);
+  ctx.drawImage=(...args)=>{calls.push(args);draw(...args);};
+  preview.draw(ctx,0,true);
+  const first=preview.eyeImages.get(0), read=()=> {
+    const image=preview.eyeImages.get(0).image;
+    return image.getContext("2d").getImageData(0,0,image.width,image.height).data;
+  },coat=read();
+  assert(first.offsetX===-8 && first.offsetY===-6 && first.image.width===16 && first.image.height===12,
+    "Fuzzy eye surface lost native padding or placement");
+  const call=calls.find(args=>args[0]===first.image);
+  assert(call && call[3]===12 && call[4]===9, "Renderer stretched fuzzy eye back into nominal radius");
+  preview.draw(ctx,0,true);
+  assert(preview.eyeImages.get(0).image===first.image,"Unchanged eye missed cache");
+  preview.draw(ctx,0,false);
+  assert(read().some((v,i)=>v!==coat[i]),"Eye cache retained parent coat on flat toggle");
+  preview.draw(ctx,1,true);preview.draw(ctx,0,true);
+  assert(read().every((v,i)=>v===coat[i]) && JSON.stringify(model)===before,"Eye replay changed pixels or source model");
+  const legacy=new BaseTexturePreview(model,pixels,{eyelids:neutralEyes});
+  legacy.draw(ctx,0,true);
+  assert(legacy.eyeImages.get(0).offsetX===undefined && legacy.eyeImages.get(0).image.width===12,
+    "Opt-out changed legacy eye raster placement");
+});
+test("eye-parent paintballs survive native eye composition, toggle and replay while iris-parent paint stays explicit", () => {
+  const eye={...nativeEyeFixture.eye,colorIndex:245,texture:-1,visible:true};
+  const iris={...nativeEyeFixture.iris,colorIndex:244,texture:-1,visible:true};
+  const model={baseBallCount:4,balls:[eye,{...eye},iris,{...iris}],lines:[],
+    frames:[[[-10,0,0],[10,0,0],[-10,0,0],[10,0,0]],[[-10,0,0],[10,0,0],[-9,1,0],[11,1,0]]],
+    frameRadii:[[6,6,4,4],[6,6,4,4]],
+    frameRotations:Array.from({length:2},()=>Array.from({length:4},()=>[0,0,0])),
+    eyes:{left:{ball:0,iris:2,color:eye.color,irisColor:iris.color},
+      right:{ball:1,iris:3,color:eye.color,irisColor:iris.color},lidColor:"#ff0000",material:0},
+    paintballs:[{...paintMaterial,ball:0,texture:1,color:"#ff00ff"}]};
+  const before=JSON.stringify(model),pixels=new Map([["1:65",lineTextureFixture]]),ctx=new OffscreenCanvas(160,100).getContext("2d");
+  const open={leftClosure:0,rightClosure:0,leftSlant:0,rightSlant:0};
+  const preview=new BaseTexturePreview(model,pixels,{fur:paintLookup,paintballs:true,eyelids:open});
+  const data = item => item.image.getContext("2d").getImageData(0,0,item.image.width,item.image.height).data;
+  preview.draw(ctx,0,true);
+  const coated=data(preview.eyeImages.get(0)), parent=preview.eyeBases.get(0).data.slice();
+  assert(preview.paintballStats.markings===1,"Eye-parent paint was not drawn");
+  assert(data(preview.surfaces.get(0)).every((v,i)=>v===parent[i]),"Iris or lid mutated cached painted parent");
+  preview.draw(ctx,0,false);
+  const flat=data(preview.eyeImages.get(0));
+  assert(flat.some((v,i)=>v!==coated[i]),"Paint coat toggle failed on eye parent");
+  let magenta=0;
+  for(let at=0;at<flat.length;at+=4) if([...flat.slice(at,at+4)].join()==="255,0,255,255") magenta++;
+  assert(magenta>0,"Eye rerasterization discarded prepared markings");
+  preview.draw(ctx,1,true);preview.draw(ctx,0,true);
+  assert(data(preview.eyeImages.get(0)).every((v,i)=>v===coated[i]),"Eye paint replay changed pixels");
+  const closed=new BaseTexturePreview(model,pixels,{fur:paintLookup,paintballs:true,
+    eyelids:{...open,leftClosure:100,rightClosure:100}});
+  closed.draw(ctx,0,true);
+  const shut=data(closed.eyeImages.get(0));
+  for(let at=0;at<shut.length;at+=4) if(shut[at+3]) {
+    assert([...shut.slice(at,at+4)].join()==="255,0,0,255","Paintball showed through closed eye");
+  }
+  const disabled=new BaseTexturePreview(model,new Map(),{fur:paintLookup,eyelids:open});
+  disabled.draw(ctx,0,false);
+  assert(data(disabled.eyeImages.get(0)).some((v,i)=>v!==flat[i]),"Opt-out retained eye paint");
+  const hidden={...model,balls:model.balls.map((ball,i)=>i===0?{...ball,visible:false}:ball)};
+  const hiddenPreview=new BaseTexturePreview(hidden,new Map(),{fur:paintLookup,paintballs:true,eyelids:open});
+  hiddenPreview.draw(ctx,0,true);
+  assert(hiddenPreview.eyeImages.get(0).image===null && hiddenPreview.paintballStats.markings===0,"Hidden eye drew paint or iris");
+  let rejected=false;
+  try {
+    new BaseTexturePreview({...model,paintballs:[{...model.paintballs[0],ball:2}]},pixels,
+      {fur:paintLookup,paintballs:true,eyelids:open});
+  } catch(error) { rejected=error.message.includes("iris parents"); }
+  assert(rejected && JSON.stringify(model)===before,"Iris-parent restriction or model immutability was lost");
+});
 test("paintball preview loads paint-only coats, composites reverse order and preserves toggles and replay", () => {
   const model = { baseBallCount: 1,
     balls: [{ radius: 3, color: "#123456", colorIndex: 65, texture: -1, visible: true, fuzz: 0, outline: -1, outlineColor: null }],
@@ -1939,6 +3198,186 @@ test("paintball preview loads paint-only coats, composites reverse order and pre
   assert(rejected, "Paintball camera rotation silently used unrotated markings");
   new BaseTexturePreview(model,new Map(),{fur:paintLookup}).draw(ctx,0,true);
 });
+test("color snapshot material requests and painted pixels use resolved groups without losing original definitions", () => {
+  const palette=Array.from({length:256},(_,i)=>`#${i.toString(16).padStart(6,"0")}`);
+  const ball={radius:6,color:palette[65],colorIndex:65,texture:0,visible:true,fuzz:0,outline:-1,outlineColor:null};
+  const model={baseBallCount:1,balls:[ball],lines:[],palette,frames:[[[0,0,0]],[[0,0,0]]],
+    frameRotations:[[[0,0,0]],[[0,32,0]]],frameRadii:[[6],[6]],
+    paintballs:[{...paintMaterial,sizePercent:50,colorIndex:65,color:palette[65],colorGroup:0,texture:1}]};
+  const bytes=new Uint8Array(NATIVE_COLOR_STATE_BYTES),view=new DataView(bytes.buffer);
+  view.setInt32(4,-1,true);bytes[8]=1;view.setInt32(0x244,75,true);
+  for(let i=0;i<15;i++) view.setInt32(0x208+i*4,i===0?105:-1,true);
+  const before=JSON.stringify(model),changed=applyNativeColorState(model,bytes);
+  const requests=bodyTextureRequests(changed,{paintballs:true});
+  assert(requests.has("0:75") && requests.has("1:105") && !requests.has("1:65"),"Snapshot coat requests retained source-definition colors");
+  const pixels=new Map([["0:75",lineTextureFixture],["1:105",lineTextureFixture],["1:65",lineTextureFixture]]);
+  const preview=new BaseTexturePreview(changed,pixels,{fur:paintLookup,paintballs:true});
+  const ctx=new OffscreenCanvas(80,80).getContext("2d");
+  preview.draw(ctx,0,false);
+  const image=preview.surfaces.get(0).image,data=image.getContext("2d").getImageData(0,0,image.width,image.height).data;
+  const colors=new Set();
+  for(let at=0;at<data.length;at+=4) if(data[at+3]) colors.add([...data.slice(at,at+3)].join());
+  assert(colors.has("0,0,75") && colors.has("0,0,105"),"Resolved body or paint colors did not reach pixels");
+  assert(changed.paintballs[0].colorIndex===65 && preview.paintballs.rows[0].colorIndex===105,
+    "Resolution overwrote original paint definition");
+  bytes[8]=0;view.setInt32(0x208,-1,true);
+  const restored=applyNativeColorState(changed,bytes);
+  const reset=new BaseTexturePreview(restored,pixels,{fur:paintLookup,paintballs:true});
+  reset.draw(ctx,0,false);
+  assert(reset.paintballs.rows[0].colorIndex===65 && restored.balls[0].colorIndex===75,"Group fallback or inactive ball semantics changed");
+  assert(JSON.stringify(model)===before,"Snapshot rendering mutated original breed model");
+});
+test("shaded body, line and paint coats use their frame remaps with exact flat toggles and replay", () => {
+  const palette=Array.from({length:256},(_,i)=>`#${i.toString(16).padStart(6,"0")}`);
+  const ball={radius:6,color:palette[65],colorIndex:65,texture:0,visible:true,fuzz:0,outline:-1,outlineColor:null};
+  const model={baseBallCount:2,palette,balls:[{...ball},{...ball}],attachments:{balls:[],lines:[]},
+    shading:{referenceBalls:[0,1]},frames:[[[0,0,-10],[24,0,10]],[[0,0,10],[24,0,-10]]],
+    frameRotations:[[[0,0,0],[0,0,0]],[[0,32,0],[0,0,0]]],frameRadii:[[6,6],[6,6]],
+    lines:[{start:0,end:1,color:palette[65],colorIndex:-1,textureBall:0,fuzz:0,
+      leftColor:null,rightColor:null,startWidth:1,endWidth:1,extra:[-2]}],
+    paintballs:[{...paintMaterial,sizePercent:50,colorIndex:105,color:palette[105],colorGroup:-1,texture:1}]};
+  const before=JSON.stringify(model), shaded=prepareNativeShading(model,0);
+  assert(shaded.nativeShading.frames[0].balls.map(ball=>ball.colorIndex).join()==="61,69" &&
+    shaded.nativeShading.frames[1].balls.map(ball=>ball.colorIndex).join()==="69,61","Shading did not follow prepared depth history");
+  const requests=bodyTextureRequests(shaded,{lineCoats:true,paintballs:true});
+  assert([...requests.keys()].sort().join()==="0:61,0:65,0:69,1:101,1:109",
+    `Shaded source request union differs: ${[...requests.keys()].sort().join()}`);
+  const pixels=new Map([...requests].map(([key,{color}])=>{
+    const data=new Uint8ClampedArray(16*16*4);
+    for(let i=0;i<data.length;i+=4)data.set([color,20,40,255],i);
+    return [key,{width:16,height:16,data}];
+  }));
+  const options={fur:paintLookup,lineFur:new NativeLineFuzzLookup(()=>4),paintballs:true};
+  const preview=new BaseTexturePreview(shaded,pixels,options),ctx=new OffscreenCanvas(100,100).getContext("2d");
+  const read=image=>image.getContext("2d").getImageData(0,0,image.width,image.height).data;
+  preview.draw(ctx,0,true);
+  const first=read(preview.surfaces.get(1).image),line=read(preview.lineSurfaces.get(0).image);
+  assert(first.some((_,i)=>i%4===3 && first[i]) && line.some((_,i)=>i%4===3 && line[i]),"Expected shaded surfaces are empty");
+  for(let at=0;at<first.length;at+=4)if(first[at+3])assert(first[at]===69,"Body sampled an unshaded or wrong-frame source");
+  for(let at=0;at<line.length;at+=4)if(line[at+3])assert(line[at]===65,"Line sampled the body's shaded source rather than the endpoint average");
+  assert(preview.paintballs.sourceFrames[0].get(0)===pixels.get("1:101") &&
+    preview.paintballs.sourceFrames[1].get(0)===pixels.get("1:109"),"Paint source did not follow parent shading");
+  const painted=read(preview.surfaces.get(0).image);
+  assert(painted.some((value,i)=>i%4===0 && painted[i+3] && value===101),"Shaded paint coat did not reach pixels");
+  preview.draw(ctx,0,false);
+  const flat=read(preview.surfaces.get(1).image);
+  for(let at=0;at<flat.length;at+=4)if(flat[at+3])assert(flat[at]===0 && flat[at+2]===69,"Flat mode lost body shading");
+  preview.draw(ctx,1,true);
+  assert(read(preview.surfaces.get(1).image).some((value,i)=>i%4===0 && value===61),"Second frame retained the first remap");
+  preview.draw(ctx,0,true);
+  assert(read(preview.surfaces.get(1).image).every((value,i)=>value===first[i]) &&
+    read(preview.surfaces.get(0).image).every((value,i)=>value===painted[i]) && JSON.stringify(model)===before,
+    "Shaded replay advanced offsets or mutated source geometry");
+  const badDimensions=new Map(pixels);badDimensions.set("1:109",{width:8,height:8,data:new Uint8ClampedArray(8*8*4)});
+  const missing=new Map(pixels);missing.delete("0:69");
+  for(const action of [()=>new BaseTexturePreview(shaded,missing,options),()=>new BaseTexturePreview(shaded,badDimensions,options),
+    ()=>new BaseTexturePreview(shaded,pixels,{fur:paintLookup}),()=>preview.draw(ctx,0,true,{angle:1}),
+    ()=>prepareNativeShading(shaded,0),()=>prepareBodyModel(shaded),
+    ()=>applyNativeColorState(shaded,new Uint8Array(NATIVE_COLOR_STATE_BYTES))]) {
+    let rejected=false;try { action(); } catch { rejected=true; }
+    assert(rejected,"Invalid shaded source, renderer or preparation order was accepted");
+  }
+});
+function activityRenderFixture() {
+  const ball={radius:4,color:"#123456",colorIndex:65,texture:-1,visible:true,omitted:false,fuzz:0,outline:-1,outlineColor:null};
+  const added=[{...ball,addGroup:1,visible:false,texture:0},
+    {...ball,addGroup:1,visible:false,omitted:true,texture:2},
+    {...ball,addGroup:1,visible:false,whiskerTip:true}];
+  return {baseBallCount:1,balls:[ball,...added],attachments:{balls:added,lines:[]},attachmentMode:"raw-parent-offsets",
+    shading:{referenceBalls:[0,0]},frames:Array.from({length:5},()=>[[0,0,0],[20,0,0],[40,0,0],[60,0,0]]),
+    frameRotations:[0,64,-64,32,0].map(angle=>[[0,0,0],[0,angle,0],[0,0,0],[0,0,0]]),
+    frameRadii:Array.from({length:5},()=>[4,4,4,4]),
+    lines:[{start:0,end:1,color:"#123456",colorIndex:-2,textureBall:1,fuzz:0,
+      leftColor:null,rightColor:null,startWidth:1,endWidth:1,extra:[-2]}],
+    whiskers:[{start:0,end:3}],paintballs:[{...paintMaterial,ball:1,texture:1}]};
+}
+const activityRenderFrames=[[100,100,100],[0,100,0],[-1,100,-1],[50,100,50],[0,100,0]];
+test("prepared activity keeps omissions independent and controls bounds shade and coat requests", () => {
+  const source=activityRenderFixture(),before=JSON.stringify(source);
+  const frames=activityRenderFrames.map(row=>row.slice()),model=prepareNativeAddedActivity(source,frames);
+  assert(model.balls[1].visible && !model.balls[2].visible,"Activation lost omission metadata");
+  assert(bodyTextureRequests(model,{lineCoats:true,paintballs:true}).size===2 &&
+    !bodyTextureRequests(model,{lineCoats:true,paintballs:true}).has("2:65"),"Omitted coat was requested");
+  assert(nativeFrameBounds(model,0).computed.right===69 && nativeFrameBounds(model,1).computed.right===9,
+    "Inactive geometry or omitted balls leaked into bounds");
+  assert(nativeShadeFrame(model,2,0).addedActivity.join()==="-1,100,-1","Shade input inferred activity from group number");
+  const never=prepareNativeAddedActivity(source,frames.map(()=>[0,100,0]));
+  assert(bodyTextureRequests(never,{lineCoats:true,paintballs:true}).size===0,"Never-active coats were requested");
+  frames[0][0]=0;
+  assert(model.frameAddedActivity[0][0]===100 && JSON.stringify(source)===before,"Activity preparation aliases input state");
+});
+test("activity-gated surfaces lines paint and whiskers replay without advancing inactive texture state", () => {
+  const model=prepareNativeAddedActivity(activityRenderFixture(),activityRenderFrames);
+  const pixels=new Map([["0:65",lineTextureFixture],["1:65",lineTextureFixture]]);
+  const options={fur:paintLookup,lineFur:new NativeLineFuzzLookup(()=>4),paintballs:true};
+  const preview=new BaseTexturePreview(model,pixels,options);
+  const context=new OffscreenCanvas(128,96).getContext("2d");
+  const read=()=>context.getImageData(0,0,128,96).data;
+  preview.draw(context,0,true);const first=read();
+  assert(preview.surfaces.has(1) && !preview.surfaces.has(2) && preview.lineSurfaces.has(0),
+    "Activated or omitted surfaces differ");
+  for(const frame of [1,2,4]) {
+    preview.draw(context,frame,true);
+    assert(!preview.surfaces.has(1) && preview.lineSurfaces.size===0 && preview.paintballStats.markings===0,
+      "Inactive positive-radius ball, connector or paint was drawn");
+    assert(preview.traces.get(1).trace[frame].placement===null &&
+      preview.paintballs.frames[frame][0]===null && preview.paintballs.sourceFrames[frame].size===0,
+      "Inactive texture/paint state advanced");
+  }
+  const compact={...model,frames:[model.frames[0],model.frames[3]],frameRotations:[model.frameRotations[0],model.frameRotations[3]],
+    frameRadii:[model.frameRadii[0],model.frameRadii[3]],frameAddedActivity:[activityRenderFrames[0],activityRenderFrames[3]]};
+  const reference=new BaseTexturePreview(compact,pixels,options);
+  assert(JSON.stringify(preview.traces.get(1).trace[3])===JSON.stringify(reference.traces.get(1).trace[1]) &&
+    JSON.stringify(preview.paintballs.frames[3][0])===JSON.stringify(reference.paintballs.frames[1][0]),
+    "Inactive rotations affected resumed body or paint sampling");
+  preview.draw(context,3,true);const resumed=read();
+  reference.draw(context,1,true);
+  assert(read().every((value,index)=>value===resumed[index]),"Activity resume pixels differ from omitted-frame reference");
+  preview.draw(context,0,false);preview.draw(context,0,true);
+  assert(read().every((value,index)=>value===first[index]),"Activity replay or texture toggle mutated stored traces");
+  const hidden={...model,frameAddedActivity:undefined,balls:model.balls.map((ball,index)=>({...ball,visible:index===0}))};
+  const inactive=new BaseTexturePreview(hidden,new Map(),options);
+  inactive.draw(context,1,true);const off=read();
+  preview.draw(context,1,true);
+  assert(read().every((value,index)=>value===off[index]),"Inactive whisker or geometry remained in output pixels");
+});
+test("prepared activity accepts first-frame inactivity and refuses malformed timelines or inferred ordering", () => {
+  const source=activityRenderFixture();
+  const frames=activityRenderFrames.map(row=>row.slice());frames[0]=[0,100,0];
+  const model=prepareNativeAddedActivity(source,frames);
+  const preview=new BaseTexturePreview(model,new Map([["0:65",lineTextureFixture],["1:65",lineTextureFixture]]),
+    {fur:paintLookup,paintballs:true});
+  assert(preview.traces.get(1).sources[0]===null && preview.traces.get(1).trace[0].placement===null,
+    "First inactive frame required a body source or sampled");
+  for(const bad of [[],Array(5),frames.map(()=>Array(3)),frames.map(()=>[0,0,.5]),frames.map(()=>[0,0,2147483648])]) {
+    let rejected=false;try {prepareNativeAddedActivity(source,bad);} catch {rejected=true;}
+    assert(rejected,"Malformed activity timeline accepted");
+  }
+  for(const run of [()=>prepareNativeAddedActivity({...source,balls:source.balls.map(({omitted,...ball})=>ball)},frames),
+    ()=>prepareNativeAddedActivity({...source,frameRadii:undefined},frames),
+    ()=>prepareNativeAddedActivity({...source,motionFrames:[]},frames),
+    ()=>prepareNativeAddedActivity(model,frames),()=>prepareBodyModel(model),()=>prepareNativeDepthOrder(model),
+    ()=>new BaseTexturePreview(model,new Map(),{fur:paintLookup,paintballs:true}),
+    ()=>drawModel(new OffscreenCanvas(96,96).getContext("2d"),model,{time:0,angle:0,scale:1,x:0,y:0})]) {
+    let rejected=false;try {run();} catch {rejected=true;}
+    assert(rejected,"Unsupported activity preparation or implicit frame selection accepted");
+  }
+});
+test("explicit draw order still filters inactive positive-radius slots before lines and whiskers", () => {
+  const model=prepareNativeAddedActivity(activityRenderFixture(),activityRenderFrames);
+  const context=new OffscreenCanvas(128,96).getContext("2d");
+  const options={time:0,frame:1,angle:0,scale:1,x:64,y:64,centered:true};
+  drawModel(context,model,options);
+  const expected=context.getImageData(0,0,128,96).data;
+  context.clearRect(0,0,128,96);
+  drawModel(context,model,{...options,ballOrder:[3,2,1,0]});
+  assert(context.getImageData(0,0,128,96).data.every((value,index)=>value===expected[index]),
+    "Explicit order bypassed activity or omission filtering");
+  const invisible={...model,balls:model.balls.map(ball=>({...ball,visible:false}))};
+  let rejected=false;try {drawModel(context,invisible,options);} catch {rejected=true;}
+  assert(rejected,"All-hidden activity silently generated invalid bounds");
+});
+
 test("native line previews cache by frame and camera, retain replay and respect zero-sized endpoints", () => {
   const source = { baseBallCount: 2,
     balls: [{ radius: 4, color: "#ff0000", colorIndex: 244, texture: -1, visible: true },
@@ -3743,6 +5182,64 @@ test("native frame bounds include padded maxima and keep computed/cache snapshot
   source.frameRadii[0][2] = 0;
   source.balls[2].visible = true;
   assert(nativeFrameBounds(source, 0).computed.right === 15, "Visible zero-radius ball was skipped by maxima");
+});
+test("native shade inputs use unpadded Cartesian Z extents and explicit reference metadata", () => {
+  const source=lookGeometryModel();
+  source.shading={referenceBalls:[0,1]};
+  source.frames[0]=[[0,0,-10],[-40,0,10],[10,10,40]];
+  const before=JSON.stringify(source), bounds=nativeFrameBounds(source,0), frame=nativeShadeFrame(source,0,0);
+  assert(JSON.stringify(bounds.depth)==='{"near":-12,"far":41,"span":53}',"Depth bounds included XY padding or omitted radii");
+  assert(frame.depths.join()==="-10,10,40" && frame.depthScale===53 && frame.contrast===0 &&
+    frame.referenceBalls.join()==="0,1" && frame.addedActivity.length===0,"Native shading frame fields differ");
+  const state=stepNativeShadeState(createNativeShadeState(),frame);
+  assert(state.shades.slice(0,3).join()==="-2,2,6","Prepared Cartesian inputs did not reach native shading");
+  frame.depths[0]=100;frame.referenceBalls[0]=-1;bounds.depth.near=100;
+  assert(JSON.stringify(source)===before,"Shade inputs alias the prepared model");
+  source.balls[2].visible=false;
+  const omitted=nativeShadeFrame(source,0,0);
+  assert(omitted.depthScale===25 && omitted.depths.length===3,"Omission changed indices or contributed to depth bounds");
+  assert(stepNativeShadeState(createNativeShadeState(),omitted).shades[2]===6,"An omitted base ball was incorrectly excluded from shade updates");
+});
+test("native depth span retains wide extrema and seeds while zero spans preserve prior shading", () => {
+  const source=lookGeometryModel();source.shading={referenceBalls:[0,1]};
+  source.frames[0]=[[0,0,-32768],[0,0,32767],[0,0,0]];source.frameRadii[0]=[64,64,0];
+  assert(nativeShadeFrame(source,0,0).depthScale===65663,"Depth span wrapped through the short frame header");
+  source.frames[0]=[[0,0,32767],[0,0,32767],[0,0,32767]];source.frameRadii[0]=[64,64,64];
+  assert(JSON.stringify(nativeFrameBounds(source,0).depth)==='{"near":9999,"far":32831,"span":22832}',
+    "Depth extrema lost the native 9999 seed");
+  const state=stepNativeShadeState(createNativeShadeState(),shadeFrame([0,0,11]));
+  source.frames[0]=[[0,0,0],[0,0,0],[0,0,0]];source.frameRadii[0]=[0,0,0];
+  const frame=nativeShadeFrame(source,0,0);
+  assert(frame.depthScale===0 && JSON.stringify(stepNativeShadeState(state,frame))===JSON.stringify(state),
+    "Zero depth span inherited the XY margin or reset existing shade state");
+});
+test("native shade inputs use group activity rather than added-ball size or omission", () => {
+  const source=lookGeometryModel();source.shading={referenceBalls:[0,1]};
+  const additions=[{...source.balls[0],parent:0,addGroup:0,sizeValue:0},
+    {...source.balls[0],parent:0,addGroup:1,sizeValue:100,visible:false}];
+  source.balls.push(...additions);source.attachments.balls=additions;source.attachmentMode="raw-parent-offsets";
+  source.frames[0].push([0,0,30],[0x5000,0x5000,0x5000]);
+  source.frameRadii[0].push(0,64);source.frameRotations[0].push([0,0,0],[0,0,0]);
+  const frame=nativeShadeFrame(source,0,0);
+  assert(frame.addedActivity.join()==="1,0" && frame.depthScale===33,"Zero-size active or positive-size inactive group was misclassified");
+  const state=stepNativeShadeState(createNativeShadeState(),frame);
+  assert(state.shades[3]===6 && state.shades[4]===0 && state.depthOffsets[4]===9999,
+    "Added activity was replaced with radius, own size or sentinel depth");
+  source.balls[3].visible=false;
+  const hidden=nativeShadeFrame(source,0,0);
+  assert(hidden.depthScale===6 && hidden.addedActivity[0]===1,"Omission changed activity rather than only bounds inclusion");
+});
+test("native shade inputs reject missing runtime contrast, invalid references and unapplied geometry", () => {
+  const source=lookGeometryModel();source.shading={referenceBalls:[0,1]};
+  for(const contrast of [undefined,null,.5,NaN,2147483648]) {
+    let rejected=false;try { nativeShadeFrame(source,0,contrast); } catch { rejected=true; }
+    assert(rejected,"Invalid or missing explicit contrast was defaulted");
+  }
+  for(const patch of [{shading:undefined},{shading:{referenceBalls:[0,3]}},{shading:{referenceBalls:[0,]}},
+    {shading:{referenceBalls:new Array(2)}},{motionFrames:[]},{frameGlueBalls:[]},{attachments:{balls:[{}],lines:[]}}]) {
+    let rejected=false;try { nativeShadeFrame({...source,...patch},0,0); } catch { rejected=true; }
+    assert(rejected,"Unresolved shade inputs or geometry were accepted");
+  }
 });
 test("native bounds distinguish fresh 32-bit fields from signed-short cache restoration", () => {
   const source = lookGeometryModel();

@@ -754,6 +754,9 @@ geometry:
   `nativeLookGeometry`: complete static-group geometry, native radii, omissions,
   zero-radius points and the five-pixel X/Y margin. Minima start at 9999 and
   maxima at -9999, matching native initialization.
+- Its additional `depth: {near, far, span}` result uses the same included
+  balls' Z coordinates plus/minus radius, but **no five-pixel margin** and no
+  signed-short truncation. `span` is the native shading denominator.
 - `computed` represents the fresh 32-bit BallState bounds. `cached` represents
   restoration from the frame header's signed shorts on a cache hit. They can
   differ at short-overflow boundaries; the helper does not choose or emulate a
@@ -1718,7 +1721,8 @@ Rendering details:
   half-pixel area threshold, not a browser arc or center-distance mask.
   The first candidate uses the circle intersection; subsequent candidates
   integrate each whole pixel separately. Large circles can trim several pixels.
-  Nonzero fuzz tables additionally consume native randomness and are not used.
+  Nonzero fuzz tables additionally consume native randomness; they are used by
+  the optional native eye-material pass below, not by the baseline eye raster.
 - A radius `r` circle uses the native `2*r - 1` lookup size inside a `2*r`
   image extent. Supported radii are 1..64; zero-radius eyes do not draw.
   These exact eye images replace the old generic eye/iris ball draws without
@@ -1737,9 +1741,68 @@ Rendering details:
 
 The pass requires native frame sizing and neutral global actor/camera yaw.
 Each eye independently respects head membership. Unsupported camera changes
-fail before drawing. Fuzz, iris outlines, paintballs, eyelid material adjustments,
-dynamic eye-size changes and world-target tracking remain absent. Other body
+fail before drawing. The baseline eye pass remains zero-fuzz and unoutlined.
+Iris-parent paintballs, dynamic eyelid material adjustments, dynamic eye-size
+changes and world-target tracking remain absent. Other body
 coverage/depth limitations still apply; this is not a claim of complete visual parity.
+
+##### Native eye and iris materials
+
+Enabling **Native ball fills and fur/fuzz** together with **Rendered eyelids and
+irises** selects `rasterNativeEye`. With native surfaces off, the baseline eye
+images and their placement remain unchanged.
+
+The native material pass follows the verified draw order:
+
+1. Draw the eye's own fill/coat, fuzz and outline using the ordinary native ball
+   raster. The supplied eye outline modes are 1, 2 and 3.
+2. Position the iris using the existing gaze/lid displacement. Draw its fill,
+   edge color, fuzz and outline through the shared parent-clipped circle path.
+   Supplied iris modes 3 and 4 produce thick colored rings around their fills.
+   Parent row insets protect thick eye outlines; the iris is not merely clipped
+   against a generic alpha mask. Unlike paintballs, irises can draw on parents
+   smaller than four lookup pixels.
+3. Draw the rotated lid last, with **zero fuzz and no parent clip**, using the
+   eye's already-clamped rectangle extent. It can overwrite the eye outline.
+   Odd extents from fuzz clamping use their actual extent for lid coverage,
+   rather than inventing a rounded radius.
+
+`DrawEyeball` copies the iris definition's outline, fill/edge colors and fuzz,
+and installs the eye as its parent (`0x459d9c..0x459dd5`). Its texture pointer
+stays zero (`0x459d02`): iris texture-list entries do **not** make this native
+draw sample a coat. Parent eye coats still work, and flat/textured toggles
+invalidate the eye image cache. Iris-only coats are not requested by the eye
+pass. The iris is drawn directly when the lid is open (`0x459de5`), or after
+lid displacement (`0x45a4e4`).
+
+The final lid draw clears fuzz and the parent pointer, sets outline mode -4,
+and calls the rotated-circle path (`0x45a525..0x45a55e`). The exported eyelid
+`material` value is retained; no unverified dynamic effect is inferred from it.
+Eye surfaces preserve fuzz padding and native offsets when placed on the body;
+they are not stretched back into the nominal radius square.
+
+When paintballs are enabled, the eye pass reuses the prepared parent surface
+including its markings, instead of rerasterizing a clean eye. This preserves
+the native order: parent circle (`0x4596ae`), parent paintballs (`0x4596df`),
+then `DrawEyeball` (`0x459705`) with iris and lid. Iris and lid composition
+copies the parent's pixels; it does not mutate the cached parent surface.
+Markings remain visible outside the iris and open lid and are covered by a
+closed lid. Hidden eyes do not draw or request paint-only coats.
+Iris-parent markings remain explicitly unsupported with the eye pass: the
+verified iris draw does not establish a separate paintball call.
+
+Tests cover exact thick-ring pixels, tiny parents, all eight fuzz levels,
+fuzz-capped extents, parent row insets, lid precedence, original-resolution eye
+coats, texture requests, image-cache invalidation, replay and exact baseline
+opt-out. The supplied eye/iris fuzz values are zero or negative (clamped to
+zero); positive fuzz is covered with explicit synthetic fixtures.
+The animation-1 browser fixture covers all 32 breeds and 704 frames: all
+**1,408 eye images** differ from the unoutlined baseline, and **273,920
+closed-lid pixels** retain the lid color with no iris leakage. Existing paintball
+and original coat-texel counters remain unchanged.
+Layered-highlight eye parents and clipped iris modes other than -1 or integer
+thickness modes fail explicitly. Iris-parent paintball handling, dynamic
+palette/material changes and full native viewport/depth scheduling remain open.
 
 **Iris direction mode** exposes the recovered native gaze stage:
 
@@ -3260,8 +3323,8 @@ All eight supplied outline modes (`-3,-2,-1,0,1,2,3,4`) are exercised.
 Each of the 32 breeds produces different pixels with its original materials
 than with an explicit normal-fill-only copy.
 
-**Still open:** eye-parent paintball integration, eye/iris fuzz and outlines in the
-separate eye pass, native viewport clipping, dynamic palette effects, exact depth ordering and global
+**Still open:** iris-parent paintball handling, native viewport clipping,
+dynamic palette effects, exact depth ordering and global
 render/RNG scheduling. Normal fills and supplied outline/material modes are
 implemented; the entire original renderer and live playroom coat pipeline
 are not finished.
@@ -3306,8 +3369,474 @@ at `0x459731`; reverse traversal, drawn-row flags and both-endpoints gating at
 `0x458e62..0x458eeb`; nonpositive-radius rejection at `0x45a60f..0x45a62d`.
 
 The opt-in flat/fuzzy line rasterizer below replaces Canvas coverage without
-changing that endpoint schedule. Ball-to-ball depth sorting remains an
-approximation.
+changing that endpoint schedule. The default ball-to-ball depth sort remains
+an approximation; the separate prepared ordering option below uses the
+recovered persistent state transition.
+
+#### Stateful native ball ordering probes
+
+[renderer.js](web/renderer.js) exposes `createNativeDepthOrder(count)` and
+`stepNativeDepthOrder(previous, frame)` for the ordering part of `0x458310`.
+These helpers do not change the default inspector or playroom draw order.
+They retain a complete 1..512-slot storage permutation with an explicit native
+sorting prefix, including hidden, zero-size, iris and inactive interior
+attachment slots; filtering belongs to the later draw pass.
+
+The native array at `XBallz + 0x9a20` starts in identity order
+(`0x453a5b`) and persists across calls. The draw dispatcher chooses threshold
+zero when its reset flag is set, clears that flag, and otherwise supplies four
+(`0x459319..0x459342`). The core sorter repeatedly scans adjacent pairs from
+the beginning and swaps only when **next Z - current Z > threshold**.
+Signed-short Z values are promoted before subtraction. Equal depths and
+differences of exactly four preserve prior order; this is not a fresh stable
+sort or a global four-unit comparison. For example, `[0, 3, 6]` can retain all
+three slots at threshold four, even though its outer depths differ by six.
+Removing a hidden middle slot before sorting would change that result.
+
+Frame input requires `depths`, explicit `threshold` (0 or 4), `headBall`,
+`eyeBalls` in native field order (`+0x8a0`, `+0x8a4`), and `mouthBalls` in
+**jaw, chin, tongue1, tongue2** order. Optional `activeCount` selects the
+sorting prefix; omitting it uses the entire permutation. Depths cover the
+complete storage array, while nonnegative face keys must be inside the active
+prefix. Keys accept signed negative sentinels:
+
+- Any missing head, either eye, or jaw skips all face corrections
+  (`0x4584dc`). This jaw prerequisite also applies to the eye repairs.
+- The second eye field is repaired first, then the first. An eye swaps slots
+  with the head only when its Z is strictly smaller **and** it currently
+  precedes the head. Updated inverse positions feed the next repair.
+- Mouth correction additionally requires both tongues and the chin, matching
+  parser flags `+0x89d`/`+0x89e` (`0x48b054..0x48b0b6`).
+  The native routine compares adjacent mouth-role positions in prefixes of
+  length **1, then 2, then 3** (`0x458699..0x45870a`). This fixed schedule is
+  deliberately not replaced with a complete sort: some initial permutations
+  need another call to settle, even with unchanged depths.
+
+The helpers return detached arrays and reject malformed permutations, sparse
+inputs, out-of-range depths/keys and unsupported thresholds before mutation.
+Synthetic tests cover all 512 slots, strict boundaries, signed extremes,
+eye ordering/gates, the non-complete mouth schedule, immutable failure and
+history-dependent replay. All 32 breeds / 704 prepared poses also exercise
+the core sorter with explicit first-frame-zero/subsequent-four thresholds
+and face corrections disabled. This is a **sort-only probe**, not proof of
+the game's full reset schedule.
+
+**Prepared draw-order integration (opt-in).** The texture-model exporter
+provides `depthOrder.headBall` and `depthOrder.mouthBalls` from key slots
+0 and 3/6/4/5. A partial breed key section resets omitted keys to negative
+sentinels, rather than inheriting master values. Native eye-field order is
+**right, left**, matching the first/second `[Eyes]` columns (`0x48b0c5`).
+`prepareNativeDepthOrder(model)` in [texture-body.js](web/texture-body.js)
+uses those keys after complete geometry preparation and stores a detached
+permutation for every frame in `nativeDepthOrder.frames`.
+
+The inspector's **Prepared native draw order (reset-once probe)** is off by
+default and requires breed details, native sizing/fur and rendered
+eyelids/irises. Requiring the eye pass keeps iris drawing attached to its eye
+parent instead of drawing an independently sorted iris ball. The timeline
+starts from identity, uses threshold zero for frame zero, then four for each
+following frame. Scrubbing, reloads and texture toggles replay that fixed
+sequence; they do not feed display history back into the sort.
+
+The prepared adapter records `nativeDepthOrder.activeCount`: all base slots,
+through the last added slot with positive group activity **or a native head
+flag** (`0x454796..0x4547d3`). It reuses the verified `headRotation.balls`
+membership for those flags, including whisker-category fixups; missing or
+malformed membership is rejected when inactive additions need classification.
+The supported static-group probe treats group 0 as active, independently of
+omission or zero radius. Inactive slots inside the prefix remain in the sort;
+an ineligible trailing suffix remains in permutation storage but is not sorted.
+All 32 imported breeds currently extend the prefix through their last
+attachment, so this correction preserves their previous results.
+
+All slots within that prefix participate in ordering. The draw pass then filters hidden,
+nonpositive-radius and whisker-tip balls, and the separate iris slots.
+Native inactive-addition, iris and nonpositive-radius checks occur **after**
+the order lookup (`0x4593d5`, `0x459414`, `0x45946d`). Supported line
+before/after visits, reverse per-endpoint traversal and parent paint/iris/lid
+composition remain unchanged. Ordering requires a neutral camera and rejects
+unapplied script motion/glue. Geometry must be prepared before the order;
+color snapshots and prepared shading can coexist without changing the
+required texture sources or dimensions.
+
+Tests cover all **32 breeds / 704 complete order frames**, with **416 frames**
+differing from sort-only timelines after face corrections. Exact synthetic
+pixels demonstrate the effect of retaining a hidden intermediate slot,
+frame replay, texture toggles, opt-out and draw filters. Real Calico tests
+find **48 changed renders** across base, shaded and shaded-snapshot probes.
+Inspector tests cover every displayed frame's exact opt-out, prerequisites,
+reloads, combined options and stale-load cancellation.
+
+This is an explicit **reset-once prepared schedule**, not live reset capture.
+Native reset triggers during animation transitions, custom draw callbacks,
+viewport clipping and global RNG scheduling remain outside this probe.
+Uncheck ordering and load the skeleton to restore the previous depth sort.
+No pet saves or playroom rendering are changed.
+
+**Group-mask reset evidence.** Native cache words at `XBallz + 0x10c4/+0x10c8`
+start at all bits set; the pending zero-threshold flag also starts set
+(`0x453b72`). The added-group update builds two bitmasks from **activity > 0**,
+compares both cached words and sets the pending flag only when these masks
+change (`0x454804..0x45488e`). A positive-to-positive magnitude change alone
+does not change those masks. The routine then commits both cached words.
+
+When a changed group mask changes the usable prefix, native code swaps
+out-of-prefix IDs with eligible IDs found in the stored tail
+(`0x4548a3..0x4548d5`); it does **not** replace the order with identity.
+The subsequent threshold-zero sort therefore still preserves depth ties
+from its previous permutation. Two further reset writes are pinned at
+`0x4d37c7` and `0x4d3a54` in rectangle/scale-related presentation paths.
+These findings do not yet define a complete live event schedule.
+
+**Explicit prefix transitions.** `stepNativeDepthOrder` now implements that
+repair before a zero-threshold sort: for each out-of-prefix ID encountered
+in the prefix, swap with the **first eligible ID in the stored tail**, restarting
+the tail search for each displaced slot. This is neither stable filtering nor
+identity initialization. For example, with equal depths, reducing
+`[4, 2, 0, 5, 1, 3]` to `activeCount: 3` produces
+`[1, 2, 0, 5, 4, 3]`; growing that stored state to five produces
+`[1, 2, 0, 3, 4, 5]`. All six slots remain stored.
+
+Four-threshold steps require an already valid prefix and reject misplaced
+tail IDs rather than silently repairing them without a reset. Only prefix
+depths participate in sorting; face corrections consume the repaired
+positions. Callers explicitly supply count/reset transitions, including a
+zero threshold when required by a group-mask change; the helper does not
+capture group state or infer live reset triggers. The prepared adapter now
+uses this full-storage transition instead of slicing off and reconstructing
+the tail.
+
+The inspector keeps its documented fixed-group, reset-once schedule.
+Synthetic tests cover inactive tails, retained head-flag exceptions, inactive
+interior slots, omitted/zero-radius active additions, exact swap outcomes,
+shrink/grow replay through 512 stored slots, face ordering after repair,
+immutable failure and invalid prefix metadata. All 704 existing prepared
+frames and their rendering/UI probes remain unchanged. Live group scheduling
+and reset-event capture remain separate work.
+
+**Latched group-reset lifecycle.** The same renderer module now exposes:
+
+- `createNativeDepthOrderState(baseBallCount, totalCount)`: identity storage,
+  a base-only active prefix, 16 zeroed activity words, two cached masks set
+  to `-1`, and a pending reset.
+- `setNativeDepthOrderGroup(state, command)`: accepts `group`, raw signed
+  `value`, boolean `force`, and the `addedGroups`/`headBalls` metadata.
+  Returns `{state, updated}` after applying the native command guards and,
+  when applicable, feeding the changed activity word into group observation.
+- `updateNativeDepthOrderGroups(state, observation)`: accepts 16 signed
+  `groupActivity` values, one `addedGroups` index per added slot, and the
+  verified `headBalls` membership. It derives the active prefix and observes
+  group signs. A changed mask repairs the prefix **without sorting depths**
+  and latches the pending reset.
+- `stepNativeDepthOrderState(state, frame)`: consumes explicit full-storage
+  depths, head/eye/mouth keys and a boolean `forceReset`. It sorts with
+  threshold zero if a reset is pending or forced, otherwise four, and clears
+  the pending flag only after a successful draw-order transition.
+
+Observation and drawing are separate on purpose. Turning a group off and
+back on before drawing can restore the old masks but must **not** erase the
+pending reset or undo the intermediate prefix swaps. Comparing only the
+latest activity snapshot with the last drawn snapshot would lose this state.
+Positive-to-positive magnitude changes do not request another reset.
+
+The single-group setter at `0x4545e0` checks the **current** activity word
+for exactly `-1` first (`0x4545f1`); this locks the slot even when `force` is
+true. Other negative values are not that lock. Otherwise, an unchanged value
+skips the update unless forced (`0x454601`). Skipped commands return detached
+state with `updated: false`, preserving activity, masks, pending resets and
+the permutation. Applied commands change only their selected raw activity
+word before running the existing observation phase.
+
+**Setter force is not draw-reset force.** Forcing an unchanged activity runs
+the update, but only changed sign masks latch an ordering reset. In contrast,
+the draw phase's explicit `forceReset` selects threshold zero. Tests
+distinguish these cases, including initial uncommitted masks, locked slots,
+sign changes, magnitude-only updates, writes to unused activity storage,
+and failures/no-ops that retain independent arrays.
+
+The probe is bounded to the **16 initialized activity slots** verified at
+`0x453b60`/`0x481f90`, and rejects added-group indices outside `0..15`.
+The declared group count is the highest added-group index plus one, or zero
+without additions (`0x472912..0x472942`). Masking includes unused gaps below
+that count but ignores activity storage above it. Both native cache words
+remain represented; the supported 16-slot observations produce a zero second
+word. These activity groups are separate from the 15 paint-color groups.
+
+The prepared inspector now runs this lifecycle with one explicit forced
+group-0 command (value 1 as a positive-sign probe, all other groups initially
+zero), then ordinary draws.
+It retains its existing first-zero/subsequent-four behavior. Tests cover
+activity magnitude changes, sign transitions with unchanged prefix length,
+multiple observations before drawing, forced resets, declared gaps, bit 15,
+unused storage, detached arrays and errors that preserve pending state.
+
+These APIs model **order-side command guards, activity observations and draw
+consumption**, not the native setter's coordinate/radius recomputation or
+live presentation-event capture. An `updated: true` command is not a newly
+reconstructed pose: callers still supply matching geometry explicitly,
+including for forced same-value updates. No automatic group animation or
+reset inference is enabled in the inspector or playroom.
+
+`setNativeAddedGroupGeometry(state, definitions, geometry, command)` in
+`web/texture-body.js` now provides a separate transactional cache probe.
+Definitions supply original signed32 `offset` triples, `sizeValue`,
+`sizeReference` (null or a base-ball index), and `addGroup`. The explicit
+starting cache has `offsets`, `diameters`, and `addedActivity` arrays, each
+indexed by **added slot**, not by full-model ball ID. The command supplies
+`group`, `value`, `force`, and verified `headBalls`; group assignments come
+from the definitions. It returns `{state, geometry, updated}`.
+
+The probe reuses the order-side guards and observation lifecycle above:
+
+- Applied commands restore matching offsets from their original definitions
+  before scaling, so repeated forced updates do not compound.
+- The factor is `(value >>> 0) * .01`: native code zero-extends the raw word
+  before conversion (`0x454613..0x454641`). Negative words remain negative
+  for activity gating, despite their large unsigned geometry factor.
+- Only definitions without a size reference overwrite the cached diameter
+  (`0x454696..0x4546d5`). Referenced diameters and nonmatching geometry retain
+  their explicit starting values.
+- Every applied command refreshes **all** added activity-cache entries from
+  the resulting activity table (`0x454796..0x4547a5`). Skipped/locked commands
+  leave even deliberately stale caches unchanged, returning detached arrays.
+- Offset and own-size scaling share the shade probe's signed, half-away-from-zero
+  binary64 rounding. Invalid inputs or signed32 overflow reject the entire
+  result without mutating definitions, previous caches or order state.
+
+This is an explicit cache update, **not final radii or a reconstructed pose**.
+Starting native cache initialization, downstream reference sizing, visibility,
+pose preparation and live event schedules are not supplied automatically.
+Binary64 tests do not establish equivalence for every native x87 precision or
+control-word boundary; overflow is rejected rather than emulating unchecked
+native conversion. The default preview remains unchanged.
+
+Regression probes seed caches from definitions for all 32 imported breeds,
+then apply 100%, 25%, 50%, 75%, zero and 100% activity: 192 updates across
+923 added definitions. Diameter seeds use group-0 definition sizes and zero
+for inactive groups; full activity restores group-0 original offsets and own sizes.
+These are **definition-seeded probes**, not captured native caches. Synthetic
+tests additionally cover reference preservation, stale-cache no-ops, locks,
+unsigned negative activity, non-compounding updates and atomic overflow errors.
+
+`stepNativeAddedPose(definitions, geometry, frame, projections = null)` consumes the offset and
+activity caches as a separate added-position pass **before added-endpoint
+Project Ball, head rotation and point scaling**. `frame` supplies `baseBallCount`, the lifecycle's
+`activeCount`, and complete `points` (signed-short XYZ) and `rotations`
+(three signed bytes) arrays. Base positions/rotations must already be prepared;
+added rows are explicit previous scratch values, not guessed initialization.
+Definitions supply earlier `parent` indices. The returned frame has detached
+point and rotation arrays.
+
+- The native loop visits only the added extent (`0x4566d4`, `0x456832`).
+  Rows beyond that prefix retain their supplied positions and rotations.
+- Visited activity `<= 0` writes **all three** XYZ components to `0x5000`
+  but leaves rotation bytes untouched (`0x456718..0x45672e`).
+- Positive activity copies the immediate parent's current record, rotates
+  the **cached** offset, and adds it with signed-short wrapping
+  (`0x456778..0x456810`). No second percentage scale is applied.
+  Chained attachments inherit rotations rather than compounding them.
+- Active children of inactive parents use the parent's sentinel position
+  and retained rotation, as the native loop does. The older static attachment
+  inspector still deliberately rejects this case.
+- The shared raw-rotation kernel now has a separately validated signed32
+  added-offset entry point. Existing raw-point bounds remain unchanged.
+  Integer multiply/add wrapping and the arithmetic shift after each rotation
+  stage are preserved.
+
+Synthetic probes cover nonzero-group activation, inactive-parent chains,
+short wrapping, wide offsets, shrink/grow transitions and stale rotations.
+All **4,224 frames** across the six activity probes and 32 breeds match the
+existing static attachment reference with equivalent offsets and activity.
+An optional explicit projection-row array now applies the two Project Ball
+passes around attachment construction; `null` retains the original opt-out.
+This models the XYZ/rotation portion of native scratch records, not their
+remaining fields. It does not apply diameter caches, final radii,
+head transforms, point scales, draw visibility or live command scheduling.
+The texture inspector and playroom do not automatically consume these probes.
+
+`stepNativeFrameRadii(definitions, geometry, frame)` now consumes explicit
+added `diameters` and `addedActivity` caches. Definitions supply nullable
+base-ball `sizeReference` indices. The frame supplies:
+
+- `baseBallCount`, `activeCount` and full-storage signed-short scratch `radii`.
+- Signed32 `baseDiameters`, after any BHD enlargement but before breed/fatness
+  offsets; full-storage signed32 `sizeOffsets`, already including those offsets.
+- Signed32 fixed-point `scale` and boolean `drawSmallBalls`.
+- Base-ball `changes` with signed-short deltas, and exactly two `eyeOffsets`
+  rows `{ball, delta}` in native right/left order. Negative ball IDs disable
+  an eye row; signed32 deltas contribute their low signed word.
+
+The returned frame has detached radii. The ordered stages are:
+
+1. Initialize base and eligible added radii using cached diameter plus size
+   offset, fixed-point multiplication and small-ball correction. Inactive
+   additions initially get zero.
+2. Apply last-wins frame records from original diameter/offset caches, then
+   sequential eye-size word additions.
+3. Replace referenced added radii using the **cached own diameter** as a
+   full-radius offset plus the still-unclamped base radius. This stage ignores
+   the added ball's fatness offset **and activity sign**.
+4. Clamp only the eligible prefix to 0..64. The stored tail remains untouched.
+
+This explains why a visited inactive reference can finish with positive radius:
+the native dispatcher still rejects its nonpositive activity separately.
+Likewise, a forced percentage update preserves a reference's cached own-size
+offset rather than rescaling its original definition. Neither cached radius
+nor `activeCount` alone is a draw-visibility mask.
+
+The static sizing adapter now shares this arithmetic, retaining its existing
+fixed group-0 schedule and zero eye offsets. Validation covers **8,448 cached
+radius frames**, six activity probes at fatness 50 and 75, all 32 breeds and
+15 reference-sized additions. Synthetic cases cover inactive references,
+pre-clamp inheritance, preserved cache values, dynamic record replacement,
+eye-word overflow, fixed-point overflow, small-ball correction and untouched
+tails. The default inspector/rendering regressions remain unchanged.
+
+Native landmarks: inactive initial-radius gate `0x456b09..0x456b35`,
+small-ball correction `0x456be6..0x456c07`, frame/eye updates
+`0x45705a..0x4570dc`, cached reference replacement `0x457106..0x457143`,
+and prefix-only final clamp `0x457145..0x457186`. Downstream pose transforms
+and live command scheduling are still not supplied by this cache probe.
+
+`prepareNativeAddedActivity(model, frames)` now attaches an explicit
+`frameAddedActivity` timeline to **already prepared, fully sized geometry**.
+Each dense row contains one signed32 cached activity word per added slot.
+This is a rendering adapter, not an animation command or a geometry builder:
+callers must supply corresponding points, rotations, radii and any head texture
+transforms. Motion/glue timelines awaiting application are rejected.
+
+Geometry exports retain the legacy `visible` field and now separately expose
+boolean `omitted` flags for base and added balls. Group inactivity is not an
+omission. The adapter requires these explicit flags, restores omission-only
+visibility and copies activity rows without mutating its input. Thus a positive
+nonzero group can render, while an omitted ball stays omitted. Base balls are
+unaffected by the added-activity table.
+
+Activity gates are shared across:
+
+- Shared renderer bounds, ball filtering, endpoint-owned Linez and added
+  whisker tips, including draws with explicit full permutations.
+- Native frame bounds and shading input; a positive referenced radius does
+  not make an inactive added ball visible.
+- Body, line and paint coat requests, including coats first needed in a later
+  frame. Never-active and omitted parts do not require their own coats.
+- Native surfaces, painted markings and persistent texture history. Inactive
+  body frames do not advance the stored orientation basis; inactive paint
+  frames do not accumulate offsets. Reactivation and backward replay use the
+  precomputed timeline rather than sampling again.
+
+The renderer requires an explicit frame for multi-frame activity. All-hidden
+bounds remain unsupported and fail explicitly. Omitted or zero-radius whisker
+tips still supply coordinates when their activity is positive, preserving the
+existing root-owned whisker behavior.
+
+Prepare activity **before shading and prepared ordering**. Automatic
+`prepareBodyModel` reruns and reset-once `prepareNativeDepthOrder` calls reject
+activity-bearing models: neither can infer the required changing geometry or
+latched command/reset history. Callers may provide explicit prepared orders;
+no automatic live group command scheduling or new inspector control is enabled.
+
+Tests cover nonzero-group activation, independent omissions, positive-radius
+inactive references, body/line/paint/whisker filtering, first-frame inactivity,
+texture-history retention, exact replay, and malformed timeline rejection.
+Across the stock breeds, the unchanged group-0 schedule matches **704 native
+bounds frames and all coat request sets**. Actual Calico checks preserve
+**51 base/shaded/snapshot renders** and verify **eight inactive-group renders**
+against explicitly hidden geometry. The default preview remains unchanged.
+
+`prepareNativeGroupTimeline(model, input)` now composes these probes into a
+transactional, explicitly supplied command timeline. Its model argument is a
+complete material/attachment inventory with original added definitions,
+omission flags and native head/eye/mouth metadata. The input supplies:
+
+```javascript
+{
+  projections: false, // explicit boolean; true applies model.projections
+  state,       // previous native depth-order lifecycle
+  geometry,    // explicit previous offset/diameter/activity caches
+  frames: [{
+    commands: [{group, value, force}], // may be empty; applied in order
+    pose: {points, rotations},        // full scratch arrays; base pose already prepared
+    headRotation: [yaw, pitch, roll],
+    pointScale,                      // uniform signed fixed-point factor
+    sizing: {baseDiameters, sizeOffsets, radii, scale, drawSmallBalls, changes, eyeOffsets},
+    forceReset                       // explicit draw reset, not setter force
+  }]
+}
+```
+
+It returns `{model, state, geometry}` only after the complete timeline succeeds.
+The returned model contains prepared points, raw rotations, radii, activity,
+head texture bases and full draw permutations. `nativeDepthOrder.activeCounts`
+records each frame's eligible prefix; the existing single `activeCount` form
+remains supported for static probes. `nativeGroupTimeline` records command
+`updated` results, consumed sort thresholds and point/ball scale factors.
+Stale scalar size/scale statistics are removed rather than reported for a
+changing timeline.
+
+Each frame applies its commands, optionally projects base points, constructs
+added coordinates from the resulting caches, optionally projects added-endpoint
+rows, rotates active head members around the neck, applies uniform point
+scaling, computes radii and consumes the pending depth-order reset. Explicit
+scratch inputs are required for **every** frame; native scratch allocation or
+reuse is not inferred. Base anatomy and Move must already be reflected in the
+input points and diameter/offset arrays. When projections are enabled, base
+points must be supplied **before** the base projection pass to avoid applying
+it twice. Actor rotations/translations are outside this bounded neutral-actor probe.
+
+Multiple commands before a draw remain observable: off/on changes can return
+to the same activity mask while retaining both a latched reset **and intermediate
+permutation repairs**. An unchanged forced setter still does not itself force
+a zero-threshold draw. Locked groups, non-compounding cache updates and
+overflow rejection keep their existing semantics. Failure late in a timeline
+does not mutate the supplied initial state, geometry or frame snapshots.
+
+The composed scaling pass also retains a previously isolated native detail:
+the inactive branch writes only X/Y sentinel locals, leaving the preceding
+Z local in place before signed-short storage (`0x456b26..0x456b35`,
+`0x456c29..0x456c2e`). With neutral actor transforms, inactive interior slots
+therefore inherit the preceding visited depth, not an invented Z sentinel.
+That depth remains relevant to persistent sorting even though the slot does
+not draw. The old static preview deliberately retains its all-XYZ sentinel
+approximation, so this new behavior does **not** silently alter default renders.
+
+Head membership is additionally gated by positive added activity
+(`0x4569c8..0x4569df`); the coordinate pass changes XYZ but preserves raw rotation
+bytes. The timeline supplies matching head angles/membership to texture
+preparation. Slots beyond the eligible prefix retain their explicit scratch
+coordinates unless a projection row writes them; their radii remain untouched.
+
+Project Ball uses the existing signed multiply/divide/short-storage kernel.
+Rows with two base endpoints run first, in declaration order; all remaining
+rows run after attachment construction. Children are **not rebuilt** after
+their added parent is projected. Projection changes coordinates only, not
+cached diameters, radii, raw rotation bytes or activity.
+
+Unlike the conservative static inspector, the explicit timeline supports
+inactive and trailing endpoints. The native second pass selects rows solely
+by whether either endpoint is added (`0x456885..0x456896`), then addresses the
+full stored point array without checking activity or eligible extent
+(`0x45689c..0x4568cd`). Consequently, an inactive sentinel or an explicit
+trailing scratch value can move an active base ball; a row can also overwrite
+a trailing slot that later head/scale passes do not visit. Subsequent rows
+observe those writes. These inputs are explicit, not guessed live scratch data.
+
+Enabling projection requires a valid `model.projections` array, including an
+explicit empty array for no rules. The model reports the applied base/added
+row counts in `projectionStats`. Disabling projection removes stale counts
+and preserves the prior timeline behavior. The static inspector's inactive
+endpoint restriction is unchanged.
+
+Verification includes locked/forced/skipped commands, magnitude changes,
+between-draw off/on batches, varying prefixes, head/scale ordering, late failures
+and rendering replay, plus inactive/tail projection endpoints, pass ordering,
+no child rebuilding, integer overflow and malformed-row rejection.
+Definition-seeded stock tests cover **1,408 composed frames across all 32 breeds**
+with projection off/on, all **646 projection rows**, **14,080 inactive-depth
+carries** and **34 actual Calico renders**, including changing head angles and
+periodic off/on command batches.
+The model can be passed to the shared renderer and then optionally shaded;
+live command sources, actor transforms and an inspector control remain disabled.
 
 #### Native flat and fuzzy connecting surfaces
 
@@ -3496,10 +4025,13 @@ swatches, not pre-rendered marking masks.
 
 The inspector reports imported definitions when disabled and nonempty marking
 surfaces when enabled; these counts precede occlusion by other body parts.
-Rendering uses static definition colors, **not dynamic color-group overrides**.
+The inspector defaults to static definition colors, **not live color-group
+overrides**. The explicit zero-shade snapshot option below uses the same
+immutable adapter as the programmatic preview.
 Non-neutral actor yaw/camera angles, layered-highlight parents, unsupported
-paint materials, and eye/iris-parent markings with the separate eyelid pass
-fail explicitly. The supplied breeds contain no such eye-parent conflicts.
+paint materials, and iris-parent markings with the separate eyelid pass
+fail explicitly. Eye-parent markings are composited beneath the iris and lid.
+The supplied breeds contain no such iris-parent conflicts.
 The live playroom and individual-pet preview remain unchanged.
 
 Checksum-pinned evidence: parser/defaults/aliases and normalization at
@@ -3521,6 +4053,275 @@ Markings change parent pixels in 21 breeds in this animation; not all imported
 markings face the camera. Calico's opaque head interior still has zero leaked
 cheek-connector pixels with painting enabled. JavaScript double
 arithmetic is not an x87 numerical-parity certification.
+
+#### Native color snapshots and paint color resolution
+
+`web/color-state.js` adds **read-only, explicit-state probes**, not a live palette
+controller. The visible preview still uses static definition colors.
+
+`readNativeColorState(bytes)` accepts exactly `0xa44` (2,628) bytes from the
+verified native color snapshot layout. It respects typed-array byte offsets
+and returns detached arrays without modifying the source:
+
+| Offset | Field |
+|---|---|
+| `0x000` | Four raw header/padding bytes, preserved without assigning unverified meanings. |
+| `0x004` | Signed little-endian eyelid color. |
+| `0x008` | 512 raw ball override-mask bytes. Nonzero values are not normalized. |
+| `0x208` | 15 signed little-endian group colors. |
+| `0x244` | 512 signed little-endian ball colors. |
+
+The decoder preserves negative sentinels and inactive raw values; it does not
+pretend every stored integer is an active palette index. The native snapshot
+restore/capture loops at `0x457737`, `0x457751`, `0x4577fd` and `0x45781b`
+pin the masks, table counts, strides and offsets.
+
+`nativePaintballColor(definition, groupColors, parentShade)` requires all
+15 signed group values and an explicit signed per-parent shade output.
+It returns `{colorIndex, paletteIndex}` for later texture selection and RGB
+lookup. Its recovered order is:
+
+1. Reset from the original definition every draw (`0x4748b8`), applying the
+   paint parser aliases `0 -> 244`, `255 -> 245`, `8 -> 248`, `9 -> 7`.
+2. If the binding is nonnegative and its runtime group value is nonnegative,
+   replace the color with that value (`0x458c82`). A negative group value falls
+   back to the original definition, not the previous draw's override.
+3. For color indices 10..149, add the parent shade with signed 32-bit wrapping,
+   then clamp to the **lower and upper edges** of the original ten-color band
+   (`0x458cbb`, `0x45b410`). For example, 65 plus 5 becomes 69; 65 minus 6
+   becomes 60. Other color indices are not shade-adjusted.
+4. Apply circle-render aliases to obtain the palette index:
+   `0 -> 245`, `255 -> 244`, `8 -> 7`, `9 -> 248`.
+
+Runtime overrides bypass the paint parser's alias stage. Thus an original
+definition of zero resolves to palette 244, while a runtime group override of
+zero resolves to palette 245. Nonnegative bindings above 14 and selected
+colors outside 0..255 fail explicitly rather than imitating native out-of-bounds
+memory access.
+
+`tests/check_color_browser.py` checks all **483 markings across 32 breeds**:
+explicit absent overrides and zero shade reproduce every exported static RGB
+color. **13 markings in six breeds** also exercise override, shade and reset
+probes. Unit tests cover all 14 shade bands, both clamp edges, signed overflow,
+alias-stage differences, sparse inputs and immutable snapshot decoding.
+
+`applyNativeColorState(model, bytes)` now restores an **explicit snapshot at
+zero shade** into an immutable model for the existing preview pipeline:
+
+- Nonzero mask bytes replace the corresponding base/added ball's numeric fill
+  and resolved RGB. Inactive slots preserve the model's current fill, even if
+  their stored raw snapshot value would not be a valid palette color.
+- Added-ball metadata is updated both before and after attachment merging.
+  Inherited line fills follow their selected endpoint; explicit line colors
+  and outline colors are unchanged.
+- Eye and iris RGB metadata follows the restored ball fills. A nonnegative lid
+  color overrides the current lid. Any negative value restores the breed's
+  original `eyes.defaultColorIndex`, not the last applied snapshot's color.
+- The model carries the detached `nativeColorState`. Paint material preparation
+  resolves its group colors from the **original** definitions with zero shade,
+  without overwriting those definitions. Removing a group override therefore
+  restores the original paint color, not the previous resolved value.
+- Body, inherited-line and paint texture requests use the restored indices.
+  The existing `/api/texture/<breed>?index=<index>&color=<color>` endpoint
+  supplies requested remapped source pixels, including colors absent from the
+  static swatch list. Missing sources still fail explicitly.
+
+The adapter accepts the existing 245..256-entry palette bound and checks each
+selected resolved entry. Nineteen supplied breeds have 255 entries; palette
+aliases are resolved before indexing. Sparse metadata, mismatched attachments,
+invalid active fills, missing default lid metadata and missing selected palette
+entries fail explicitly.
+
+The color browser regression verifies no-op restoration on all 32 complete
+models, including attachments. An explicit Calico fixture additionally renders
+restored body/added colors, inherited line coats, a group-bound paint coat and
+the lid, then checks flat/textured toggles and nonsequential replay. A no-op
+snapshot produces identical pixels to the ordinary native preview.
+
+The texture inspector exposes this adapter under **Native color snapshot
+(zero-shade probe)**:
+
+1. Choose the matching breed, enable native frame sizing and native ball
+   fills/fur, then select a standalone **2,628-byte color-state record**.
+   This is not a `.pet` file. The record has no verified breed identifier;
+   matching it to the chosen breed is the caller's responsibility.
+2. File selection checks the byte layout locally and enables **Apply selected
+   color snapshot**. **Load skeleton** validates the selected colors against
+   the model and applies the snapshot. Paintballs and the eye pass retain
+   their separate opt-in controls.
+3. Unchecking and reloading restores definition colors while retaining the
+   file for re-enabling. **Clear color snapshot**, changing breed, or reloading
+   the texture catalog discards it. Pending reads and preview loads cannot
+   restore a cleared or superseded selection.
+
+The file remains in browser memory only: no upload, browser storage, save
+changes, or automatic capture. Only ordinary GET requests for model metadata
+and remapped textures go to the local server. Snapshot-selected swatches can
+use colors absent from the static catalog; unavailable sources still fail
+visibly rather than substituting textures. Browser regressions cover new
+swatch requests, exact opt-out/re-enable/clear pixels, both native prerequisites,
+wrong-size and invalid-color records, file/texture read errors, and delayed
+file/preview completion across option and breed changes.
+
+Native restore evidence: negative-lid fallback at `0x45771d`, original lid
+capture at `0x46d9ab`, active-mask writes at `0x457771`, and line palette aliases
+at `0x46881d`. The snapshot does **not** contain the parent shade array
+(`XBallz + 0xa220`). Runtime capture and per-frame changing color-state
+scheduling remain open. The separate prepared shading option below supplies
+body/line/paint shades while preserving unshaded eye/iris/lid fills. The ordinary inspector
+does not automatically load a snapshot or infer palette state from browser pet
+saves; its default rendering remains static.
+
+#### Stateful native parent-shade probes
+
+The same [color-state module](web/color-state.js) now exposes
+`createNativeShadeState()`, `stepNativeShadeState(state, frame)` and
+`nativeShadedColor(colorIndex, shade)`. These are explicit research helpers;
+**the inspector renders snapshots at zero shade unless the separate prepared
+depth-shading probe is enabled**.
+
+The recovered shade producer is part of the native depth-sort routine at
+`0x458310`. Its shade table at `XBallz + 0xa220` is separate from the color
+snapshot, as is its cached relative-depth table at `+0xaa20`:
+
+- Initialization fills all 512 shades with zero and cached offsets with 9999
+  (`0x453a4a`, loop bound at `0x453aeb`). The latter is an ordinary comparison
+  value, not an unconditional first-update flag.
+- Two nonnegative reference-ball indices and a nonzero depth denominator
+  enable updates. The reference depth is their signed-short depth average,
+  **truncated toward zero**, not floored.
+- Base balls are eligible; an added ball additionally needs positive
+  **group activity**, not a positive size. Disabled references, zero
+  denominator and inactive added groups preserve prior state rather than
+  clearing it. The activity table copies the group's current value from
+  `XBallz + 0x988` (`0x454796`); it is distinct from added-ball own sizes.
+- For an eligible ball, subtract the reference depth. Recompute only when
+  `abs(offset - cachedOffset) > 10`. Exactly ten retains **both** the previous
+  shade and cached offset. Changes in the scale/contrast inputs alone do not
+  invalidate this depth-only threshold.
+- The arithmetic is `6 * offset * (2.2 + 0.02 * contrast) / depthScale`,
+  followed by signed half-away-from-zero rounding, clamping to `[-6, 6]`,
+  and committing the new offset. Evidence covers the threshold at `0x45845a`,
+  arithmetic at `0x458406`/`0x45847c`, round helper `0x45b320`, and clamp/cache
+  writes at `0x45849f`.
+
+The frame adapter requires every input explicitly:
+
+| Input | Native source / bounded adapter contract |
+|---|---|
+| `depths` | 1..512 signed-short depths; native records are ten bytes, with depth at `+4`, through the frame pointer at `+0x544`. |
+| `baseBallCount` | 1..256 base slots; at most 512 total slots. The stock 67-ball skeleton can have 445 additional slots. |
+| `addedActivity` | One signed runtime group-activity value per additional slot, corresponding to the native array at `XBallz + 0x9cc`. |
+| `referenceBalls` | Second and ninth `[Key Balls]` entries, at data fields `+0x878` and `+0x894`; negative disables updates, nonnegative must identify supplied depths. |
+| `depthScale` | Full-width, unpadded Z span stored at frame field `+0x12c`; zero skips updates. |
+| `contrast` | Explicit signed value read from data field `+0x3230` through `XBallz + 0x184`. Its higher-level runtime meaning is not inferred. |
+
+```javascript
+const initial = createNativeShadeState();
+const shaded = stepNativeShadeState(initial, {
+  depths: [0, 0, 11], baseBallCount: 3, addedActivity: [],
+  referenceBalls: [0, 1], depthScale: 100, contrast: 0,
+});
+// The third shade is +1; initial remains unchanged.
+nativeShadedColor(65, shaded.shades[2]); // { colorIndex: 66, paletteIndex: 66 }
+```
+
+Every transition returns detached 512-slot arrays, including skipped updates.
+Sparse/misaligned data, out-of-range depths/state, and calculations exceeding
+the supported signed integer rounding range reject without partial mutation.
+The implementation uses JavaScript binary64 arithmetic; native floating-point
+control-word changes are not modeled. Tests distinguish exact half values
+from adjacent binary64 values rather than approximating rounding by adding
+`0.5`.
+
+`nativeShadedColor` centralizes the existing signed addition, ten-color-band
+clamp and final circle aliases. Paint resolution reuses it **after** parser
+aliases and group selection, preserving the previous zero-shade behavior.
+Prepared shade states are tested through positive/negative paint-group probes,
+all palette indices, strict threshold boundaries, cached-parameter changes,
+disabled/added slots, signed-short extremes, immutable failure and replay.
+
+Native consumers are not interchangeable: ordinary body and paint fills read
+the parent slot (`0x4595ef`, `0x458c9a`), while both explicit and inherited
+connecting-line paths truncate the **average of both endpoint shades**
+(`0x45a7a2`, `0x45a83b`). Simply copying a shaded endpoint RGB to a line would
+therefore be incorrect. Live depth/scale capture, exact global depth ordering
+and native scheduling remain open. No guessed browser projection is fed into this state transition,
+and no automatic shading is enabled in the inspector, pet saves or playroom.
+
+**Prepared geometry input adapter.** `nativeShadeFrame(model, frame, contrast)`
+in [texture-body.js](web/texture-body.js) now constructs the explicit input
+above from a complete, natively sized Cartesian pose. It uses the same
+omission/static-group rules as `nativeFrameBounds`, retains all ball indices
+in its depth array, and requires an explicit signed contrast value. Native Z
+extrema are updated at `0x456d2f`; their unpadded full-width difference is
+stored at `+0x12c` at `0x456e42`, before any browser projection. Zero spans,
+zero-radius included balls, extrema beyond signed-short range, and the
+native `+/-9999` seeds are preserved.
+
+The exporter provides `model.shading.referenceBalls`. Native parsing resets
+all ten keys when a `[Key Balls]` section is present (`0x48aff0`), so a partial
+breed override does not retain missing master keys. Supplied cats normally
+use `[6, 3]` and dogs `[50, 49]`. **Bunny explicitly overrides the ninth
+reference to `-1`**, yielding `[6, -1]` and disabling shade updates; it must
+not inherit the ordinary cat value.
+
+Supported group-0 attachments supply activity `1`, and inactive groups supply
+`0`. These are sign-equivalent activity probes, not captured native group
+percentages. A zero-size active attachment can affect the depth span and
+receive shading; an omitted active ball is excluded from bounds but remains
+eligible for shade updates. Positive-size inactive attachments remain
+ineligible. No activity is inferred from a rendered radius.
+
+```javascript
+let shades = createNativeShadeState();
+const shadeFrames = preparedModel.frames.map((_, frame) => {
+  shades = stepNativeShadeState(shades, nativeShadeFrame(preparedModel, frame, 0));
+  return shades;
+});
+```
+
+Here `0` is an explicit contrast probe, not an inferred live runtime value.
+The adapter rejects incomplete attachments and unapplied script motion/glue.
+Browser checks cover all **32 breeds / 704 frames**, immutable inputs and
+exact state replay; 31 breeds produce nonzero shade state, while Bunny keeps
+its untouched zero/9999 state.
+
+**Prepared material timeline (opt-in).** `prepareNativeShading(model, contrast)`
+in [texture-body.js](web/texture-body.js) prepares detached frame materials
+after geometry and any explicit color snapshot. The inspector exposes this
+as **Prepared native depth shading (contrast 0 probe)**, off by default.
+It requires complete breed details, native frame sizing and native surfaces.
+Uncheck it and load the skeleton to restore the unshaded preview exactly.
+
+- Ordinary body fills use their own shade, even when a snapshot mask is set.
+  The native body bypass compares **eye-parent IDs**, not masks
+  (`0x4593f2`, `0x4595d3`). Eye/iris/lid fills retain their unshaded colors;
+  paint on an eye parent still uses its parent's shade.
+- Lines shade the raw fill or raw inherited endpoint color using the truncated
+  endpoint average. Either endpoint's nonzero mask forces inheritance even
+  for an explicit line fill (`0x45a784`): raw selector `-1` chooses the start,
+  all other supported selectors choose the end (`0x45a823`).
+- Paint resolves original parser aliases, snapshot groups, then parent shade.
+  Body/line/paint outlines remain unchanged. Inherited line coats follow the
+  selected endpoint's original texture and the line's averaged color.
+- Remap requests cover every prepared frame, retain original texture
+  dimensions and the **64-source limit**, and reject missing sources explicitly.
+  Geometry, persistent texture offsets and fur lookup tables do not change.
+  Nonsequential scrubbing and texture toggles replay the same pixels.
+
+All **704 material frames** across 32 breeds are checked against the shade
+timeline, with a measured maximum of **53/64 requested sources** for animation
+1. Actual Calico coats are rendered with and without an explicit snapshot.
+Synthetic tests check exact body/line/paint texels, flat colors, dimension
+mismatches and preparation order; browser controls test prerequisites,
+replay, exact opt-out, failed remaps and stale-load cancellation. Bunny's
+missing COTTONGREY source remains an explicit error, not a substituted coat.
+
+This is a fixed prepared timeline at explicit contrast zero, not a captured
+live contrast/state schedule. It requires the neutral prepared camera and
+does not implement native global depth/RNG scheduling, per-frame changing
+snapshots or playroom integration. It does not modify pet saves.
 
 #### Native outline modes and layered highlights
 

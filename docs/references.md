@@ -113,6 +113,24 @@ These are supporting references, not all direct user submissions.
 | [LNZ wiki](https://petz.miraheze.org/wiki/LNZ) | Community field/section documentation. | Earlier corroboration for installed LNZ structures; version and breed overrides still matter. |
 | [LNZ Pro field guide](https://petz.filthyhippie.net/lnz-pro-101.html) | Hexing/field guidance, including Add Ball and Linez. | Reference terminology is useful; actual rows and native behavior remain authoritative for this port. |
 
+## User-shared community mechanics pages
+
+Links supplied and initially checked **2026-10-16**:
+
+| Source | Research use / inspection boundary |
+|---|---|
+| [Thor's Trick Reference](https://thorzpetz.neocities.org/downloadz/tricks/reference) | The introduction describes extracted cat/dog trick data grouped by toy and direction, with acrobatic annotations and credit to Reflet. Useful as a lead for trick/action mappings; individual table entries have not been checked against this executable. |
+| [Yabiko breeding guide](https://reflettage.wixsite.com/yabiko/breeding-guide) | Community explanations of inherited body parts, scales and marking factors. Useful for genetics and appearance hypotheses, not an independently verified native formula. |
+| [Yabiko behavior traits](https://reflettage.wixsite.com/yabiko/behavior-traits) | Describes 22 ordered behavior traits and breed-dependent initialization. Cross-reference with our pinned native trait table and saved-state tests before extending behavior. |
+| [Yabiko toy adjectives](https://reflettage.wixsite.com/yabiko/toy-adjectives) | User-supplied lead for toy descriptors. Initial automated retrieval returned a Wix HTML shell rather than readable article content; detailed claims remain unreviewed. |
+| [Yabiko scripts / SCP](https://reflettage.wixsite.com/yabiko/scripts-scp) | Community observations about script headers and transition-table indexing. Compare with the existing native script decoder, selector and transition evidence; the page also includes author hypotheses. |
+
+These are secondary research leads, not version-pinned specifications. The
+initial check read introductory excerpts, not every article or table.
+No page text, downloadable data or implementation was imported. Reuse rights
+must be checked separately; native behavior still requires local evidence and
+regressions.
+
 ## Developer interview and supplied screenshots
 
 - [RKC developer interview thread](https://petzforum.proboards.com/thread/65792/official-interview-petz-dev).

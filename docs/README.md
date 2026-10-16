@@ -76,8 +76,11 @@ now add integer widths/corners, inclusive scanline coverage, separate lazy fuzz
 tables, supplied line-edge modes and inherited coat sampling. Experimental
 [clipped paintball markings](../README.md#paintball-definitions-and-native-placement)
 now include parent row clipping, outlines/fuzz, original-resolution coats and
-persistent texture offsets. Eye-parent paintball integration,
-separate eye-pass outlines and fuzz, native viewport clipping, dynamic palette
+persistent texture offsets. The combined eye/native-surface pass now preserves
+[eye and iris materials](../README.md#native-eye-and-iris-materials), including
+parent-clipped thick iris rings and fuzz, followed by zero-fuzz lids.
+Eye-parent markings are preserved beneath the iris and lid. Iris-parent
+paintball handling, native viewport clipping, dynamic palette
 effects, exact depth and live playroom integration
 remain open; do not label the full original renderer complete.
 
@@ -189,18 +192,118 @@ remain open; do not label the full original renderer complete.
    These helpers are not a live scheduler or x87 numerical-parity certification.
 2. **Rendering fidelity:** use the anatomy charts to check species IDs and
    added-ball parents; retain the working ear surfaces. Research remaining
-   eye-pass outlines/fuzz, eye-parent paintballs, dynamic palette effects and native viewport
+   iris-parent paintballs, dynamic palette effects and native viewport
    clipping independently. Native connecting surfaces now include centered,
    original-resolution inherited coats with explicit endpoint metadata, alongside
    their verified widths, fuzz, outlines and endpoint-owned layering.
    Paintball definitions, native candidate bounds, parent-clipped pixels and
    persistent texture offsets are tested across the supplied breeds and exposed
    through a separate opt-in. Ordinary ball stamps are not equivalent.
-   Static colors are supported; dynamic color-group overrides and layered-highlight
-   parents remain unsupported, as do eye/iris-parent markings with the eyelid pass.
+   Static colors remain the default; live color-group/shade state and layered-highlight
+   parents remain unsupported, as do iris-parent markings with the eyelid pass.
+   Eye-parent markings reuse the prepared parent surface before iris/lid composition.
 3. **Palette semantics:** preserve numeric indices, distinguish raw LNZ aliases
    from resolved colors, and separate community palette-swap extensions from
    native Petz 5. Do not treat magenta RGB as a universal transparency rule.
+   [Native color snapshot and paint-resolution probes](../README.md#native-color-snapshots-and-paint-color-resolution)
+   now decode the 15-group/512-ball snapshot and verify paint reset, runtime
+   overrides, signed shade-band clamping and distinct alias stages.
+   All 483 imported markings retain their static RGB values with explicit absent
+   overrides. An immutable snapshot adapter now updates masked base/added fills,
+   inherited lines, eye/iris/lid metadata and paint-group material/coat requests
+   at zero shade. No-op snapshots preserve all 32 breed models and native pixels;
+   an explicit Calico snapshot is rendered with exact replay. The inspector
+   now accepts an opt-in, browser-local 2,628-byte color-state file (not a pet
+   save), including remap colors absent from the static swatch catalog.
+   Clear/opt-out restores definition colors; breed/catalog changes discard the
+   file. Malformed inputs, read/source failures and stale asynchronous
+   completions are covered by browser regressions.
+   [Stateful parent-shade probes](../README.md#stateful-native-parent-shade-probes)
+   now implement the separate 512-slot shade/depth cache: signed reference
+   midpoint, strict greater-than-ten depth threshold, added-group activity gating,
+   signed rounding and `[-6, 6]` clamping. Inputs remain explicit; no guessed
+   projected depths drive visible rendering. Paint resolution reuses the
+   shared shade-band kernel, while native line evidence identifies averaging
+   both endpoint shades rather than copying one endpoint's shaded RGB.
+   A prepared-pose adapter now derives the unpadded full-width Z span and
+   imports the second/ninth key-ball references. All 32 breeds / 704 frames
+   verify state replay at explicit zero contrast; Bunny's `-1` reference
+   correctly disables updates rather than inheriting the ordinary cat key.
+   Group activity is not ball size; zero-size active attachments remain
+   eligible. A separate default-off **Prepared native depth shading (contrast 0
+   probe)** now applies those states to body/line/paint materials and per-frame
+   coat remaps. Eye/iris/lid fills remain unshaded; ordinary masked body fills
+   do not bypass shading. Either endpoint mask forces line inheritance, using
+   the average of both endpoint shades rather than an already-shaded RGB.
+   All 704 material frames pass, with at most 53/64 requested sources;
+   actual Calico snapshot/coat rendering and UI replay, exact opt-out, source
+   errors and cancellation are checked. Original remap dimensions are enforced.
+   Live contrast/state capture, changing snapshots and exact native depth/RNG
+   scheduling remain open; the ordinary inspector still defaults to static colors.
+   [Stateful ball-order probes](../README.md#stateful-native-ball-ordering-probes)
+   now recover persistent adjacent sorting, strict zero/four-unit thresholds,
+   eye/head repairs and the fixed, non-complete mouth correction schedule.
+   All 704 poses exercise both sort-only and complete face-corrected replay.
+   A separate default-off **Prepared native draw order (reset-once probe)**
+   now uses exported head/mouth keys and native right/left eye-field order.
+   It sorts all slots in the native active prefix before draw filtering, preserves connector and
+   parent-paint/iris/lid composition, and requires native sizing/surfaces,
+   breed details and the eye pass. Tests cover 416 face-corrected frames,
+   actual Calico pixel changes, exact all-frame opt-out and combined
+   snapshot/shading replay. Live reset triggers and custom draw callbacks
+   remain open; the playroom and default inspector order are unchanged.
+   Prefix eligibility now follows the last active or head-flagged added ball,
+   not visibility/radius: inactive interior slots remain sorted, while
+   ineligible tails remain stored but unsorted. All 32 stock prefixes still
+   span their complete models. Group-reset evidence identifies positive-activity
+   mask changes and permutation-preserving prefix repair, not identity resets;
+   the order transition now implements exact first-eligible-tail swaps for
+   explicit zero-threshold prefix changes. Shrink/grow replay retains all
+   stored slots and rejects invalid non-reset prefixes. The prepared adapter
+   uses this same transition, but live group events are still not inferred
+   by the reset-once inspector.
+   A separate observation/draw lifecycle now caches activity-sign masks and
+   latches resets across multiple group updates, even when an off/on sequence
+   returns to the previous mask. Prefix repair happens at observation;
+   depth sorting consumes the pending reset at draw time. The fixed-group
+   inspector uses this lifecycle without changing its schedule. The probe
+   validates 16 activity slots and declared group ranges. Its order-side
+   single-group command now honors the current `-1` lock and unchanged-value
+   guard; setter force refreshes observations but does not itself force a
+   zero-threshold draw. Activity words, masks and skipped-command results
+   remain detached. A separate transactional added-group cache probe now
+   restores matching original offsets and own diameters, preserves referenced
+   diameter caches, uses unsigned-word percentage scaling, and refreshes all
+   added activity caches only for applied commands. Signed binary64 rounding
+   is shared with shading; overflow rejects without committing partial state.
+   Definition-seeded regressions cover 192 updates across 923 additions in all
+   32 breeds, including exact 100% restoration. These caches are not final radii
+   or native captures. An explicit added-pose consumer now uses cached offsets
+   and signed activity through the eligible prefix, preserves inactive rotation
+   bytes and untouched tail records, and reconstructs active parent chains with
+   signed-short wrapping. All 4,224 stock-breed activity/frame comparisons match
+   the static attachment reference. A shared cached-radius consumer now applies
+   frame changes, eye-word offsets, cached reference inheritance and prefix-only
+   clamping; 8,448 radius-frame comparisons include neutral/non-neutral fatness
+   and all 15 stock reference-sized additions. Inactive references can retain
+   positive radii, so draw visibility must still check activity separately.
+   Explicit prepared activity now reaches ball/line/paint/whisker draw gates,
+   native bounds and shading, coat requests and persistent texture histories.
+   Exported omission flags stay independent from group inactivity. Regression
+   checks preserve 704 stock bounds frames and 51 Calico renders, plus eight
+   inactive-group pixel comparisons. This adapter requires matching prepared
+   geometry; automatic geometry and reset-once ordering reject activity
+   timelines rather than infer live commands. A separate explicit command
+   timeline now composes cache updates, added poses, activity-gated head
+   rotation, uniform point scales, radii and persistent order. It preserves
+   intermediate off/on prefix swaps and native inactive Z carry. Both Project
+   Ball passes now share the existing integer kernel; the added pass can use
+   inactive or trailing scratch endpoints without rebuilding children.
+   Projection off/on checks cover 1,408 stock frames, all 646 projection rows,
+   14,080 carried depths and 34 Calico renders. Per-frame scratch inputs remain
+   explicit; live scheduling, actor transforms, native x87 edge equivalence
+   and presentation-event capture remain separate.
+   The default preview is unchanged.
 4. **AI, genetics and history:** the interview and behavior workbook point
    toward object properties, competing drives, inherited traits and feedback.
    All 22 workbook behavior-trait names and their name-table order match native
