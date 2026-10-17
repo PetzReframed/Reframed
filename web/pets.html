@@ -95,10 +95,16 @@
           <summary>Raw saved record fields, byte offsets and original bytes</summary>
           <pre id="pet-behavior-raw" class="execution-trace"></pre>
         </details>
+        <details>
+          <summary>41 saved sprite-attitude records (raw indices, not behavior-trait names)</summary>
+          <pre id="pet-sprite-descriptor-raw" class="execution-trace"></pre>
+        </details>
       </div>
       <div id="pet-association-details" hidden>
         <h2>Saved association memory</h2>
         <p class="small-note">Stored sprite/goal keys, linked biases, timestamps and raw affinity fields.
+          Explicit pet preference probes also show the active affinity pair: a nonzero flag selects
+          temporary fields; otherwise base fields are used. Missing GUIDs use type 1, modifier 0.
           Codes are native association keys, not SCP action IDs. No memory is reinforced or aged here.
           This lookup uses an explicitly selected saved identifier, not a live game target.
           Labels identify 108 verified executable classes and Back Yard's additional goal; saved keys omit library identity.
@@ -132,6 +138,39 @@
         <details>
           <summary>Raw association keys, links, values, timestamps and affinity fields</summary>
           <pre id="pet-association-raw" class="execution-trace"></pre>
+        </details>
+        <h3>Sprite preference / tug comparison probe</h3>
+        <p class="small-note">Separate from the goal-axis lookup above. A sprite row averages all its linked
+          values, regardless of goal key. Null and empty targets skip learning; pets use baseline 50.
+          Objects compare the saved 41-record sprite descriptor with explicitly supplied adjectives.
+          Non-pets use a zero GUID and class ID; classification is never inferred from a saved key.</p>
+        <form id="sprite-preference-form" novalidate>
+          <label for="sprite-preference-kind">Explicit target classification</label>
+          <select id="sprite-preference-kind">
+            <option value="null">Null target</option>
+            <option value="empty">Empty-sprite singleton</option>
+            <option value="pet">Pet (saved GUID and class ID)</option>
+            <option value="object">Non-pet object (zero GUID and class ID)</option>
+          </select>
+          <label for="sprite-preference-target">Saved identifier for the assumed target</label>
+          <select id="sprite-preference-target" disabled></select>
+          <div id="sprite-preference-object" hidden>
+            <label for="sprite-preference-adjectives">37 assumed adjective values, as a JSON array (initially all don't-care)</label>
+            <textarea id="sprite-preference-adjectives" rows="4" spellcheck="false"></textarea>
+            <label for="sprite-preference-stamp">Assumed runtime stamp for every saved descriptor entry (ticks; NOT stored in the save)</label>
+            <input id="sprite-preference-stamp" type="number" min="0" max="4294967295" step="1" value="0" required>
+            <label for="sprite-preference-clock">Assumed constant clock sample (milliseconds; NOT the association timestamp)</label>
+            <input id="sprite-preference-clock" type="number" min="0" max="4294967295" step="1" value="0" required>
+            <p class="texture-warning">These are hypothetical runtime inputs, not recovered live state.
+              Zero stamp/clock holds saved modifiers unchanged; other values can decay cloned numeric
+              modifiers in native call order. The saved records and association timestamps are never updated.</p>
+          </div>
+          <button type="submit">Project sprite preference</button>
+        </form>
+        <p id="sprite-preference-result" class="small-note" role="status">No sprite preference projection run.</p>
+        <details>
+          <summary>Projection trace and cloned descriptor updates (not saved)</summary>
+          <pre id="sprite-preference-trace" class="execution-trace"></pre>
         </details>
       </div>
     </section>

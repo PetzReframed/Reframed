@@ -116,6 +116,122 @@
           <p class="small-note">The shell field's meaning and goal lifecycle remain undecoded. CatMoment needs world-target behavior. A mapped action may also contain unsupported commands; inspecting it does not imply it can play.</p>
         </details>
         <details>
+          <summary>Native tug-goal filter probe</summary>
+          <p class="small-note">Complete default-goal filter control flow with explicit world observations.
+            The template is synthetic, not saved personality. Event 20 uses primary "toy" and secondary
+            "cursor"; to test event 19, set primary to null and secondary to "partner".
+            Toy finding defaults to supplied outcomes for adjective 2 = 35, then 29. Adult-pair ages, relationship field
+            +0x08 and the secondary +0x18 predicate are explicit assumptions. Set
+            "useNativeWillingness" to true to compute the three willingness gates from each sprite's
+            "willingness" observations instead of the supplied feeling booleans.
+            Also set "useRelationshipMemory" to true to compute relationship fields from familiarity,
+            preference and affinity records. Other readers use "relationshipPersonalities";
+            "relationshipShell" supplies the shell byte +0x2b (or null for no shell).
+            With native willingness enabled, "useNativeFoodAcceptance" computes the food requirement
+            from descriptor records 7, 39 and 40 instead of a supplied boolean. It is reached only
+            for a finicky actor and a target with positive adjective 12.
+            Also enable "useNativeFoodScene" to filter "foodScene.children" by native adjective/deletion
+            rules and resolve coordinates through native shelf logic instead of supplying final placement outcomes.
+            Independently, "useNativeToySearch" plus native willingness replaces supplied toy-finder
+            outcomes with area, pet-host and open-shelf collection, familiarity/rooted filtering and random selection.
+            "useNativeWorldContext" independently replaces supplied strong-container, involvement and
+            adult-pair age results with native checks over scene fields, goal slots and biorhythm 8.</p>
+          <form id="tug-form" novalidate>
+            <label for="tug-snapshot">Synthetic filter snapshot (JSON, up to 65,536 characters)</label>
+            <textarea id="tug-snapshot" rows="14" spellcheck="false"></textarea>
+            <button type="submit">Inspect tug candidate</button>
+          </form>
+          <p id="tug-result" class="small-note" role="status">No tug filter probe run.</p>
+          <pre id="tug-trace" class="execution-trace"></pre>
+          <p class="small-note">The template assumes a don't-care sprite descriptor and constant clock,
+            random and predicate observations. Runtime callers can supply changing callbacks.
+            Native willingness mode consumes "randomSequence" in order across all willingness checks
+            and the direct nearby-pet test, plus shelf chances and toy selection when enabled;
+            exhaustion is an error, not an invented sample.
+            The trace shows primitive reads and chance thresholds. Relationship-memory mode also
+            projects event 22 requests, using Confidence and the same random stream, but never dispatches
+            them. Relationship reads and tug matches share cloned descriptor updates.
+            Native food mode shares those descriptor updates, but keeps its local copies separate.
+            Food policy selection uses the lowest set bit, not randomness; a zero mask is an explicit
+            native-nontermination error. Placement policy uses ordered "foodPlacementCandidates"
+            and resolved "foodLocation"/"foodDrawRect" observations, not live scene discovery.
+            Native scene mode replaces those observations with each sprite's "scene" fields:
+            raw point/bounds, deletion flag, host-cast identities and shelf state. It uses "foodScene"
+            case/fallback references and "relationshipShell" fields 274/30. The host list is flat;
+            children of containers are not recursively searched with the native food call's zero flags.
+            Native toy search reuses "foodScene.children" for the area, and each pet/case's "scene.children"
+            for held toys. Toys need adjective 0 = 6 and adjective 2 other than 16 or 28,
+            a familiar class/GUID in "personality.associations", and an explicit boolean "scene.rooted".
+            The template toy's adjective 0 is 0: change it to 6 and add "toy" to the area list to discover it.
+            A neutral familiar nonpet row uses id 100, a zero GUID, indices [0], values [0] and timestamps [0].
+            With event 19, primary null and secondary "partner", randomSequence [0, 200, 0]
+            passes the nearby chance, skips shelf expansion and selects the sole toy.
+            Selection preserves list order and duplicates; it is not a nearest-toy search.
+            World-context mode uses "scene.grabbing" and pet "scene.controlSprite" references to find
+            the holder, then applies native grabbability, rooted, shelf and host restrictions.
+            Its raw observations include "grabable", "predicate264", "field3c6c" and "field353c";
+            these defaults are synthetic, not inferred from a class name. Each pet has ten "goalSlots"
+            with registry "goalIndex", signed "priority", and primary/secondary sprite references.
+            Alignment lookup uses "registeredGoals[goalIndex].field14"; it stops at the other pet's
+            first -1 slot. Own involvement scans all ten slots, skips -1/65 and requires priority 98.
+            Adult-pair checks use "willingness.biorhythms[8]", not the supplied observations.actorAge/partnerAge.
+            This mode consumes no randomness and does not require native willingness.
+            The secondary +0x18 predicate and initial age gate remain explicit observations.
+            Other food policies read actor "willingness.traits" and biorhythms, or target adjective 14.
+            The displayed direct draw is not the total random consumption. Returned target assignment and cloned
+            descriptor updates survive later rejection, but are never applied to gameplay here.
+            A nonzero result is not a selection probability or proof that the tug plan can execute.</p>
+        </details>
+        <details>
+          <summary>Native favorite-toy finder probe</summary>
+          <p class="small-note">Separate generic toy search, not a change to the tug filter.
+            "preferFavorite" enables native preference ranking over saved sprite keys and the
+            first matching class instance in "globalSprites". "foodScene.children" supplies the
+            area, while "scene.hostEnabled" enables recursive child traversal for favorite availability.
+            Native favorite collection additionally excludes adjective 2 = 33 and adjective 8 above 99.
+            A missing winning favorite does not promote the next-ranked toy; the generic finder falls
+            back to its ordinary collection and random choice. Ties retain the first saved key.
+            The template's randomSequence [100] fails the 25-percent test and returns the favorite;
+            [96, 200, 0] takes normal collection instead. "milliseconds" drives descriptor updates;
+            "epochSeconds" supplies the separate native time sample. All observations are synthetic.</p>
+          <form id="toy-form" novalidate>
+            <label for="toy-snapshot">Synthetic toy-finder snapshot (JSON, up to 65,536 characters)</label>
+            <textarea id="toy-snapshot" rows="14" spellcheck="false"></textarea>
+            <button type="submit">Inspect toy selection</button>
+          </form>
+          <p id="toy-result" class="small-note" role="status">No toy finder probe run.</p>
+          <pre id="toy-trace" class="execution-trace"></pre>
+        </details>
+        <details>
+          <summary>Native tug goal and plan execution probe</summary>
+          <p class="small-note">Read-only control-flow projection with explicit goal, plan and goto operations.
+            Each operation can supply a plan "status" or whole-goal "goalStatus"; these are observations,
+            not animation outcomes. Status 3 completes a step; it does not directly complete the whole goal.
+            Synchronous jumps can execute multiple phases in one operation. The template traces cursor tug
+            from goal handoff through reward request and completion. Only plan 106 is implemented here;
+            other handoffs can be inspected without running them. For pet tug, set both secondary references
+            to "partner". "observations" supplies locomotion, mouth distance, rotation and shell geometry.
+            Holder/container checks use the native scene readers. Animation, movement, cleanup
+            and UpdateGoals scheduling remain external requests; learning is also external unless enabled below.
+            No game state, save or browser storage is changed.</p>
+          <p class="small-note">Optional "useNativeRewardLearning": true projects the tug reward into cloned
+            "personality.associations". Use randomSequence [0, 380] with the template to pass the reversed
+            95-percent gate; [0, 376] skips learning. Both still complete the goal.
+            Each update samples the supplied signed "epochSeconds". "field3694" is a sprite's instance ID,
+            distinct from class "id"; matching the owner's instance ID normalizes a target to null.
+            The template's goal ID -1 uses generic learning key 20000. Other goal IDs index
+            "registeredGoals" entries with byte "field16" and signed-short "learningKey".
+            Actor "scene.controlSprite" can cause additional reinforcement independently of the main-goal gate.
+            The trace returns changed cells and learned preference readback; no affinity record or save is edited.</p>
+          <form id="tug-execution-form" novalidate>
+            <label for="tug-execution-snapshot">Synthetic execution snapshot (JSON, up to 65,536 characters)</label>
+            <textarea id="tug-execution-snapshot" rows="14" spellcheck="false"></textarea>
+            <button type="submit">Inspect tug execution</button>
+          </form>
+          <p id="tug-execution-result" class="small-note" role="status">No tug execution probe run.</p>
+          <pre id="tug-execution-trace" class="execution-trace"></pre>
+        </details>
+        <details>
           <summary>Native distant-barking goal probe</summary>
           <p class="small-note">Read-only Back Yard event response, independent of the selected breed.
             Fixed snapshot: adjective 1 = 1, search context 0, event 13, pet field +0x4900 = -1,

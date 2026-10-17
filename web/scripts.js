@@ -4,6 +4,9 @@ import { createTransitionModel } from "./transitions.js";
 import { SoundPreview, resumeSoundContext, resolveSound } from "./audio.js";
 import { idleGoalFilter, initialIdlePlan, idleActionForSpecies, BEHAVIOR_TRAIT_NAMES, stepBehaviorValue, readBehaviorTrait, mapTraitToRange,
   distantDogBarkingFilter, distantDogBarkingPlan, patchBackYardScripts } from "./goal-selection.js";
+import { createTugProbeSample, probeTugGoal } from "./tug-goal.js";
+import { createToyProbeSample, probeToySearch } from "./toy-probe.js";
+import { createTugExecutionSample, probeTugExecution } from "./tug-execution-probe.js";
 
 const $ = (id) => document.getElementById(id);
 const controls = ["breed", "source", "action-filter", "action", "script", "preview", "run-trace", "seed", "transitions", "initial-state", "preview-audio", "idle-inputs", "idle-load-action"];
@@ -263,6 +266,83 @@ $("trait-value-form").addEventListener("submit", event => {
     }
   } catch (cause) {
     $("trait-result").textContent = "Trait-value probe failed. See the error above.";
+    error(cause.message);
+  }
+});
+$("tug-snapshot").value = JSON.stringify(createTugProbeSample(), null, 2);
+$("tug-form").addEventListener("input", () => {
+  $("tug-result").textContent = "No tug filter probe run.";
+  $("tug-trace").textContent = "";
+});
+$("tug-form").addEventListener("submit", event => {
+  event.preventDefault();
+  $("error").hidden = true;
+  $("tug-trace").textContent = "";
+  try {
+    if ($("tug-snapshot").value.length > 65536) throw new Error("Tug snapshot exceeds the 65536-character inspection budget.");
+    const snapshot = JSON.parse($("tug-snapshot").value);
+    const result = probeTugGoal(snapshot);
+    const primary = result.primary === null ? "null" : result.primary.kind === "empty" ? "EmptySprite"
+      : `class ${result.primary.id}`;
+    $("tug-result").textContent = `${result.passedGates ? "Gates passed" : `Rejected: ${result.reason}`}. ` +
+      `Filter ${result.filterValue}; priority ${result.priority ?? "unchanged"}; primary ${primary}; ` +
+      `direct random draw ${result.draw ?? "not reached"}. ` +
+      (result.randomSamples === null ? "Supplied willingness booleans. "
+        : `Native willingness; ${result.randomSamples.length} shared random samples consumed. `) +
+      (result.relationshipEvaluations === null ? ""
+        : `${result.relationshipEvaluations.length} relationship evaluations; ${result.noveltyEvents.length} projected novelty events. `) +
+      (result.foodEvaluations === null ? "" : `${result.foodEvaluations.length} native food evaluations. `) +
+      (result.foodSceneEvaluations === null ? "" : `${result.foodSceneEvaluations.length} native scene searches. `) +
+      (result.toySearchEvaluations === null ? "" : `${result.toySearchEvaluations.length} native toy searches. `) +
+      (result.worldContextCalls === null ? "" : `${result.worldContextCalls.length} native world-context queries. `) +
+      "World observations are supplied, not recovered. No goal scheduled, action played or save changed.";
+    $("tug-trace").textContent = JSON.stringify(result, null, 2);
+  } catch (cause) {
+    $("tug-result").textContent = "Tug filter probe failed. See the error above.";
+    error(cause.message);
+  }
+});
+$("toy-snapshot").value = JSON.stringify(createToyProbeSample(), null, 2);
+$("toy-form").addEventListener("input", () => {
+  $("toy-result").textContent = "No toy finder probe run.";
+  $("toy-trace").textContent = "";
+});
+$("toy-form").addEventListener("submit", event => {
+  event.preventDefault();
+  $("error").hidden = true;
+  $("toy-trace").textContent = "";
+  try {
+    if ($("toy-snapshot").value.length > 65536) throw new Error("Toy snapshot exceeds the 65536-character inspection budget.");
+    const result = probeToySearch(JSON.parse($("toy-snapshot").value));
+    $("toy-result").textContent = `${result.selected === null ? "No toy selected" : `Selected class ${result.selected.id}`}; ` +
+      `${result.reason}; ${result.randomSamples.length} random samples; ${result.favorites.length} favorite acquisitions. ` +
+      "Separate generic finder inspection: tug searches still disable favorites. No gameplay or save changed.";
+    $("toy-trace").textContent = JSON.stringify(result, null, 2);
+  } catch (cause) {
+    $("toy-result").textContent = "Toy finder probe failed. See the error above.";
+    error(cause.message);
+  }
+});
+$("tug-execution-snapshot").value = JSON.stringify(createTugExecutionSample(), null, 2);
+$("tug-execution-form").addEventListener("input", () => {
+  $("tug-execution-result").textContent = "No tug execution probe run.";
+  $("tug-execution-trace").textContent = "";
+});
+$("tug-execution-form").addEventListener("submit", event => {
+  event.preventDefault();
+  $("error").hidden = true;
+  $("tug-execution-trace").textContent = "";
+  try {
+    if ($("tug-execution-snapshot").value.length > 65536) throw new Error("Execution snapshot exceeds the 65536-character inspection budget.");
+    const result = probeTugExecution(JSON.parse($("tug-execution-snapshot").value));
+    $("tug-execution-result").textContent = `Goal status ${result.goal.status}; plan ${result.goal.plan.id}; ` +
+      `position ${result.goal.plan.position}; step status ${result.goal.plan.status}; ` +
+      `${result.randomSamples.length} random samples; ${result.requests.filter(row => !row.projected).length} external requests. ` +
+      (result.rewardLearning ? `${result.rewardLearning.evaluations.reduce((sum, row) => sum + row.changes.length, 0)} association updates; ` : "") +
+      result.boundary;
+    $("tug-execution-trace").textContent = JSON.stringify(result, null, 2);
+  } catch (cause) {
+    $("tug-execution-result").textContent = "Tug execution probe failed. See the error above.";
     error(cause.message);
   }
 });

@@ -48,7 +48,12 @@ from this implementation log:
   pet-facing rotation modes and user-tug pointer/visibility entry and cleanup,
   user-tug distance/RNG decisions, finish paths, action transitions,
   target-reference commands, yaw steering/focus bounds and
-  plan completion/reward dispatch and gated association learning,
+  plan completion/reward dispatch, gated association learning and
+  sprite-preference averaging/weighted matching and a tested read-only
+  browser preference probe, complete tug candidate-filter evaluation
+  and a synthetic filter inspector with native willingness/shared-RNG checks,
+  relationship-memory readback, active affinity pairs and projected event requests,
+  native food acceptance, deterministic food policies, scene matching and shelf-aware placement checks,
   resource-name leads, workbook coverage, and a traced Auto-Rolling Ball
   initialization slice.
   This inventories evidence; it does not implement every sprite's behavior.
@@ -5097,7 +5102,8 @@ pending image decode, no storage access and a 390px layout.
 ### Saved behavior-trait snapshot
 
 The separate **Inspect saved behavior-trait snapshot** option on `/pets`
-reads all 22 saved behavior records, alongside the existing whole-file LNZ,
+reads all 22 saved behavior records and 41 raw sprite-attitude records,
+alongside the existing whole-file LNZ,
 brain and checksum inspection. It does not change default header-only mode,
 the original-copy workflow, browser storage or gameplay.
 
@@ -5135,6 +5141,129 @@ See [native layout, lookup rules and limitations](docs/behavior-traits.md#saved-
 Validation passes 186 script groups, 46 save-parser groups and nine original-copy
 groups. Edge independently compares both full matrices and 310 lookup cases,
 and checks errors, mode isolation, cancellation and visible mobile layout.
+
+The separate **Sprite preference / tug comparison probe** now implements the
+native sprite-axis readback: first matching GUID/class row, duplicate-preserving
+signed average and timestamp maximum. It handles explicit null/empty/pet/object
+targets, constructs the 41-entry object descriptor from 37 assumed adjectives,
+and uses overlap-dependent weights before clamping baseline plus association.
+The final tug comparison is `min(100, preference + 1)`, not a goal-selection
+probability.
+
+Object projections require explicit clock/stamp assumptions because saved
+runtime stamps do not exist. Native modifier updates run in order on clones;
+raw saved records, association values and browser storage remain unchanged.
+This preference probe does not enable automatic tug behavior.
+See [the native evidence, browser API and inspector workflow](docs/sprites.md#browser-implementation-and-read-only-preference-probe).
+The synthetic check needs no installed pet saves:
+
+```powershell
+python -m tests.check_sprite_preference_browser --url http://127.0.0.1:8000
+```
+
+The **Native tug-goal filter probe** on `/scripts` now implements the complete
+candidate filter with explicitly supplied world observations: common policy
+and age gates, nearby-pet and cursor branches, direct chance draw, ordered
+toy-search requests, adult/relationship checks, learned preference matching
+and signed score composition. The default cursor snapshot returns 534;
+the neutral nearby-pet example returns 85. Both write priority 98 only after
+passing all gates. The trace preserves found targets and intermediate
+descriptor updates even when later gates reject the candidate.
+
+The optional `useNativeWillingness` mode also implements `AmIOKToDoStuff`,
+`IFeelOKAbout` and `IFeelFinickyAbout`: ordered biorhythm reads, independent
+chance checks, relationship/emotion thresholds, cursor fallthrough and
+food/target-predicate precedence. Its explicit `randomSequence` is shared
+with the filter's direct draw; exhausted input is an error. The trace reports
+primitive reads, chance results and consumed raw samples. Default and older
+snapshots keep using supplied willingness booleans.
+
+The additional `useRelationshipMemory` mode replaces supplied relationship
+fields with native familiarity, raw preference and active affinity lookup.
+It preserves repeated shell checks and projects conditional event-22 requests
+using Confidence and the shared random stream, without dispatching them.
+Actor and partner memories stay separate; relationship reads and later tug
+scoring share cloned descriptor updates. Explicit pet projections on `/pets`
+also display the active saved affinity pair and missing-GUID defaults.
+
+The additional `useNativeFoodAcceptance` mode implements the complete food
+requirement: category preferences/restrictions, source-updating descriptor
+assignment, local need thresholds, deterministic lowest-set-bit policies,
+and placement checks against every returned rectangle. It consumes no direct
+randomness and explicitly rejects the native zero-mask nontermination case.
+Food, relationship reads and later scoring share cloned descriptor changes;
+local copies remain separate.
+
+The additional `useNativeFoodScene` mode derives placement candidates from
+an ordered host snapshot using native deletion and adjective tests, then
+resolves raw geometry through shelf availability, membership, minimization
+and case/fallback rules. It preserves flat traversal, duplicate entries,
+pointer re-reads, distinct null behavior and signed rectangle arithmetic.
+The trace shows scene screening and spatial queries; supplied-placement
+mode remains available.
+
+The additional `useNativeToySearch` mode replaces supplied tug toy-finder
+outcomes with native area/pet-host gathering, optional open-shelf expansion,
+familiarity/rooted pruning, adjective matching and `(rand() >> 2) % count`
+selection. It preserves duplicates, native order and the 35-then-29 retry,
+sharing the willingness random stream. Empty initial lists skip the shelf
+coin flip; even a single final candidate consumes a selection draw. This is
+not nearest-toy selection. Native willingness is required; food modes are
+independent and retain their existing defaults.
+
+The independent `useNativeWorldContext` mode reconstructs cursor/pet-holder
+discovery, ordinary and strong-container helpers, alignment-goal involvement,
+the actor's ten-slot involvement scan and target-specific biorhythm age reads.
+It preserves pet-holder exemptions, repeated host/cursor queries, differing
+goal-slot sentinel rules and native error paths. All six native probe modes
+can run together without adding world-context random draws.
+
+The separate **Native favorite-toy finder probe** on `/scripts` now acquires
+favorites from saved-key order and the global sprite registry, ranks raw
+personality attitudes, and checks the winning pointer against recursive toy
+availability. It preserves first-instance resolution, stable ties, extra
+favorite exclusions and the native 25-percent branch. An unavailable winner
+does not promote the runner-up. The generic finder can instead fall back to
+its ordinary collection and random choice. Tug searches still disable
+favorites, exactly as their native caller does.
+
+This is a read-only research projection, not automatic goal scheduling or
+tug-plan playback. Host membership, raw geometry, cast identities, primitive
+value readers and global sprite registry acquisition remain external;
+the JSON UI labels its values as synthetic.
+See [complete native gates, formulas, API and boundaries](docs/sprites.md#complete-tug-candidate-filter).
+See also [native willingness decisions and shared RNG](docs/sprites.md#native-willingness-gates-and-shared-random-stream).
+See [relationship memory, affinity and event-request projection](docs/sprites.md#relationship-memory-familiarity-affinity-and-event-requests).
+See [food acceptance, assignment semantics and placement policy](docs/sprites.md#native-food-acceptance-and-placement-policy).
+See [native scene matching and shelf coordinates](docs/sprites.md#native-food-scene-matching-and-shelf-coordinates).
+See [native toy gathering, filtering and selection](docs/sprites.md#native-toy-gathering-and-selection).
+See [native holder, container and goal-context gates](docs/sprites.md#native-tug-world-context).
+See [favorite ranking and recursive availability](docs/sprites.md#native-favorite-toy-acquisition).
+
+The separate **Native tug goal and plan execution probe** now traces holder-based
+goal handoff, signed phase/counter progression, synchronous jumps, user/pet tug
+branches, exact retry thresholds and reward-before-success ordering. Its explicit
+operations and supplied statuses do not execute animation, movement,
+ownership cleanup or the broader `UpdateGoals` scheduler. Native context and affinity
+readers are reused; callbacks, random consumption and projected state remain inspectable.
+The default sequence reaches whole-goal status 5 without changing the filter defaults.
+See [execution API, native evidence and boundaries](docs/sprites.md#native-tug-goal-and-plan-execution).
+
+Optional `useNativeRewardLearning` now projects the reversed chance95 gate,
+active/temporary/control-sprite reinforcement and sparse association updates into
+cloned memory. It shares execution RNG, samples explicit epoch seconds per update,
+preserves duplicate increments and saturation, and returns learned preference
+readback. Raw instance IDs used for self-filtering remain distinct from matrix
+class IDs. A regression verifies that this memory changes the existing favorite
+finder's winner. The default execution mode still only requests reward.
+See [native reward learning and preference feedback](docs/sprites.md#native-tug-reward-learning-and-preference-feedback).
+
+Validation passes 474 script groups, 76 save-parser groups, 151 targeted native
+checks, the static-route/header test and desktop/mobile filter, finder and execution probes:
+
+```powershell
+python -m tests.check_tug_goal_browser --url http://127.0.0.1:8000
+```
 
 The additional, default-off **Also project native personality attitude** option
 now reconstructs `Personality::GetAttitudeTowardsGoal` after goal/target

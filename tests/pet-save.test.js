@@ -2,6 +2,7 @@ import { inspectPetHeader, readPetHeader, PET_HEADER_BYTES, inspectPetState, rea
   inspectPetAppearance, readPetAppearance, inspectPetBehavior, readPetBehavior,
   inspectPetAssociations, readPetAssociations, patchPetLnz, replacePetLnz, PET_INSPECTION_MAX_BYTES } from "/pet-save.js";
 import { PetDocument, DOCUMENT_HISTORY_MAX_BYTES, DOCUMENT_HISTORY_MAX_STEPS } from "/pet-document.js";
+import { lookupSpriteAffinity } from "/sprite-relationships.js";
 
 const results = [];
 function assert(value, message) {
@@ -505,6 +506,36 @@ await test("saved behavior records preserve the native 23-byte layout without in
   assert(parsed.behavior.traits[0].name === "Liveliness" &&
     parsed.behavior.traits[21].name === "OffspringSex", "Trait order changed");
 });
+await test("all 41 saved sprite descriptor records retain raw fields, offsets and signed sums without runtime stamps", () => {
+  const sample = behaviorFixture(), view = new DataView(sample.bytes.buffer);
+  for (let index = 0; index < 41; index++) {
+    const offset = sample.markerOffset + 17 + 4 + index * 23;
+    view.setInt32(offset, index === 0 ? 2147483647 : -index, true);
+    view.setInt32(offset + 4, 99 - index, true);
+    view.setUint8(offset + 8, index % 2 ? 255 : 0);
+    view.setInt32(offset + 9, -100 + index, true);
+    view.setUint8(offset + 13, index === 40 ? 255 : 2);
+    view.setUint8(offset + 14, 7);
+    view.setInt32(offset + 15, 1, true);
+    view.setInt32(offset + 19, index - 3, true);
+  }
+  sealPayload(sample.bytes, sample.payloadEnd);
+  const storage = new Uint8Array(sample.bytes.length + 9);
+  storage.set(sample.bytes, 9);
+  const parsed = inspectPetBehavior(storage.subarray(9)), records = parsed.behavior.spriteDescriptor;
+  assert(records.length === 41, "Sprite records were skipped");
+  for (const record of records) {
+    const i = record.index, offset = sample.markerOffset + 21 + i * 23;
+    assert(record.offset === offset && record.base === (i === 0 ? 2147483647 : -i) &&
+      record.field08 === 99 - i && record.flag12 === (i % 2 ? 255 : 0) &&
+      record.field0c === -100 + i && record.flag10 === (i === 40 ? 255 : 2) &&
+      record.flag11 === 7 && record.modifier === 1 && record.period === i - 3 &&
+      record.storedValue === (i === 0 ? -2147483648 : 1 - i), "Sprite record fields changed");
+    assert(!("stamp" in record) && !("name" in record) && record.rawHex.length === 46,
+      "Sprite record invented a timestamp/name or lost original bytes");
+  }
+  assert(parsed.behavior.traits[0].name === "Liveliness", "Behavior-trait decoding changed");
+});
 await test("unsupported descriptor counts fail before interpreting or allocating records", () => {
   for (const descriptor of ["sprite", "behavior"]) for (const count of [-1, 0, 1, 40, 42, 0x7fffffff]) {
     const { bytes, markerOffset, payloadEnd } = behaviorFixture();
@@ -575,6 +606,29 @@ function associationFixture(matrix) {
   const payloadEnd=original.payloadEnd+data.length-3;
   return {bytes:sealPayload(bytes,payloadEnd),start,payloadEnd,matrixBytes:data};
 }
+export function spritePreferenceFixture(emptyRow = false, matchingAffinity = false) {
+  if (emptyRow) return associationFixture(join([signed(1), signed(0), new Uint8Array(16), short(7),
+    signed(0), signed(0), signed(0), signed(0)])).bytes;
+  const sample = associationFixture(), parsed = inspectPetAssociations(sample.bytes);
+  const view = new DataView(sample.bytes.buffer);
+  for (const entry of parsed.behavior.spriteDescriptor) {
+    const offset = entry.offset;
+    view.setInt32(offset, -1, true);
+    view.setInt32(offset + 9, 100, true);
+    view.setUint8(offset + 13, 1);
+    view.setInt32(offset + 19, 60, true);
+  }
+  const numeric = parsed.behavior.spriteDescriptor[8].offset;
+  view.setInt32(numeric, 50, true); view.setInt32(numeric + 4, 99, true);
+  view.setInt32(numeric + 15, 10, true); view.setInt32(numeric + 19, 1, true);
+  sample.bytes.fill(0, sample.start + 16, sample.start + 32);
+  if (matchingAffinity) {
+    const offset = parsed.associations.affinities[0].offset;
+    sample.bytes.fill(0, offset, offset + 16);
+  }
+  sealPayload(sample.bytes, sample.payloadEnd);
+  return sample.bytes;
+}
 await test("all five saved association sections decode exactly to the family boundary", async () => {
   const {bytes,start,matrixBytes}=associationFixture(), result=inspectPetAssociations(bytes);
   const matrix=result.associations;
@@ -588,6 +642,17 @@ await test("all five saved association sections decode exactly to the family bou
     matrix.affinities[0].field14===4 && matrix.affinities[0].field18===-5 && matrix.affinities[0].field1c===6 &&
     matrix.affinities[0].flag20===255, "Affinity raw fields changed");
   assert((await readPetAssociations(new Blob([bytes]))).inspectedBytes===bytes.length, "File scope changed");
+});
+await test("decoded affinity fields select native base, temporary and missing-GUID results without changing raw records", () => {
+  const matrix = inspectPetAssociations(spritePreferenceFixture(false, true)).associations;
+  const before = JSON.stringify(matrix), guid = matrix.spriteKeys[0].guidHex;
+  const temporary = lookupSpriteAffinity(matrix.affinities, guid);
+  assert(temporary.found && temporary.temporary && temporary.type === -5 && temporary.modifier === 6, "Wrong temporary pair");
+  assert(JSON.stringify(matrix) === before, "Affinity lookup changed decoded fields");
+  const base = lookupSpriteAffinity(matrix.affinities.map(row => ({ ...row, flag20: 0 })), guid);
+  assert(base.type === -3 && base.modifier === 4 && !base.temporary, "Wrong base pair");
+  const missing = lookupSpriteAffinity(matrix.affinities, "ff".repeat(16));
+  assert(!missing.found && missing.type === 1 && missing.modifier === 0, "Wrong missing affinity defaults");
 });
 await test("association matrices support empty sections and reject every truncated byte and trailing data", () => {
   const empty=associationFixture(new Uint8Array(20));

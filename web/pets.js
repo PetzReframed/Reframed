@@ -1,7 +1,8 @@
 import { readPetHeader, readPetState, readPetAppearance, readPetBehavior, readPetAssociations } from "./pet-save.js";
 import { lookupGoalAssociation, projectGoalAttitude, createDefaultGoalRegistry, resolveGoalAssociationToken,
-  registerGoalIdentity } from "./goal-selection.js";
+  registerGoalIdentity, matchSpriteAttitude } from "./goal-selection.js";
 import { NATIVE_GOAL_LABELS, NATIVE_BACK_YARD_GOAL } from "./native-goals.js";
+import { lookupSpriteAffinity } from "./sprite-relationships.js";
 import { clearPetPreview, setPreviewPet } from "./pet-preview.js";
 
 const input = document.getElementById("pet-file");
@@ -32,10 +33,22 @@ const attitudeMode = document.getElementById("association-attitude-mode");
 const registryMode = document.getElementById("association-registry-mode");
 const registryIndex = document.getElementById("association-registry-index");
 const backYardMode = document.getElementById("association-backyard-mode");
+const preferenceForm = document.getElementById("sprite-preference-form");
+const preferenceKind = document.getElementById("sprite-preference-kind");
+const preferenceTarget = document.getElementById("sprite-preference-target");
+const preferenceObject = document.getElementById("sprite-preference-object");
+const preferenceAdjectives = document.getElementById("sprite-preference-adjectives");
+const preferenceStamp = document.getElementById("sprite-preference-stamp");
+const preferenceClock = document.getElementById("sprite-preference-clock");
+const preferenceResult = document.getElementById("sprite-preference-result");
+const preferenceTrace = document.getElementById("sprite-preference-trace");
+const spriteRaw = document.getElementById("pet-sprite-descriptor-raw");
 let registryGoalCodes = [];
 let associationSnapshot = null;
+let spriteSnapshot = null;
 let generation = 0;
 
+preferenceAdjectives.value = JSON.stringify(Array(37).fill(-1));
 document.getElementById("association-goal-codes").replaceChildren(
   ...Object.entries(NATIVE_GOAL_LABELS).map(([code, name]) => new Option(name, code)));
 function updateRegistrySnapshot(selectedIndex) {
@@ -62,6 +75,11 @@ function reset() {
   behaviorValues.replaceChildren();
   behaviorRaw.textContent = "";
   associationSnapshot = null;
+  spriteSnapshot = null;
+  spriteRaw.textContent = "";
+  preferenceTarget.replaceChildren();
+  preferenceResult.textContent = "No sprite preference projection run.";
+  preferenceTrace.textContent = "";
   associationDetails.hidden = true;
   associationRaw.textContent = "";
   associationTarget.replaceChildren();
@@ -141,6 +159,8 @@ async function loadInspection() {
       appearanceDetails.hidden = false;
     }
     if (header.behavior) {
+      spriteSnapshot = header.behavior.spriteDescriptor;
+      spriteRaw.textContent = JSON.stringify(spriteSnapshot, null, 2);
       for (const trait of header.behavior.traits) {
         const term = document.createElement("dt"), description = document.createElement("dd");
         term.textContent = `${trait.index}: ${trait.name}`;
@@ -154,6 +174,8 @@ async function loadInspection() {
       associationSnapshot = header.associations;
       associationRaw.textContent = JSON.stringify(associationSnapshot, null, 2);
       associationTarget.replaceChildren(new Option("No target: average the goal's entries", "-1"),
+        ...associationSnapshot.spriteKeys.map((key, index) => new Option(`${index}: code ${key.id}, GUID ${key.guidHex}`, String(index))));
+      preferenceTarget.replaceChildren(new Option("Choose a saved identifier", ""),
         ...associationSnapshot.spriteKeys.map((key, index) => new Option(`${index}: code ${key.id}, GUID ${key.guidHex}`, String(index))));
       associationDetails.hidden = false;
     }
@@ -220,6 +242,62 @@ document.getElementById("association-form").addEventListener("submit", event => 
         : "This is not a final personality attitude or goal weight.");
   } catch (cause) {
     associationResult.textContent = "Association lookup failed.";
+    error.textContent = cause.message;
+    error.hidden = false;
+  }
+});
+
+preferenceForm.addEventListener("input", () => {
+  preferenceTarget.disabled = !["pet", "object"].includes(preferenceKind.value);
+  preferenceObject.hidden = preferenceKind.value !== "object";
+  preferenceResult.textContent = "No sprite preference projection run.";
+  preferenceTrace.textContent = "";
+});
+preferenceForm.addEventListener("submit", event => {
+  event.preventDefault();
+  error.hidden = true;
+  preferenceTrace.textContent = "";
+  try {
+    if (!associationSnapshot || !spriteSnapshot) throw new Error("Inspect saved association memory before projecting sprite preference.");
+    const kind = preferenceKind.value;
+    if (!["null", "empty", "pet", "object"].includes(kind)) throw new Error("Choose an explicit sprite target classification.");
+    let target = kind === "null" ? null : { kind };
+    let descriptor = null;
+    if (kind === "pet" || kind === "object") {
+      const index = Number(preferenceTarget.value);
+      if (preferenceTarget.value === "" || !Number.isInteger(index) || index < 0 || index >= associationSnapshot.spriteKeys.length) {
+        throw new Error("Choose a saved sprite identifier; its classification is not inferred from its GUID.");
+      }
+      const key = associationSnapshot.spriteKeys[index];
+      target = { kind, id: key.id, guidHex: key.guidHex };
+    }
+    if (kind === "object") {
+      const adjectives = JSON.parse(preferenceAdjectives.value);
+      if (!Array.isArray(adjectives) || adjectives.length !== 37 ||
+          !adjectives.every(value => Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff)) {
+        throw new Error("Provide exactly 37 signed integer adjectives; -1 explicitly means don't-care.");
+      }
+      for (const field of [preferenceStamp, preferenceClock]) {
+        if (field.value === "" || !field.checkValidity()) throw new Error("Provide explicit unsigned 32-bit stamp and millisecond clock assumptions.");
+      }
+      descriptor = spriteSnapshot.map(entry => ({ ...entry, stamp: preferenceStamp.valueAsNumber }));
+      target.getAdjective = index => adjectives[index];
+    }
+    const result = matchSpriteAttitude(associationSnapshot, target, descriptor, 100, 100,
+      () => preferenceClock.valueAsNumber);
+    const affinity = kind === "pet" ? lookupSpriteAffinity(associationSnapshot.affinities, target.guidHex) : null;
+    preferenceResult.textContent = `Baseline ${result.similarity}; ` +
+      (result.association === null ? "association lookup skipped; " :
+        `sprite-row association ${result.association.value}; maximum timestamp ${result.association.timestamp}; ` +
+        `indices [${result.association.indices.join(", ")}]; `) +
+      `clamped preference ${result.value}; tug comparison ${result.score}. ` +
+      (kind === "object" ? `Assumed stamp ${preferenceStamp.value} ticks and constant clock ${preferenceClock.value} ms. ` : "") +
+      (affinity === null ? "" : `Affinity type ${affinity.type}, modifier ${affinity.modifier}; ` +
+        `${affinity.found ? affinity.temporary ? "temporary pair" : "base pair" : "missing GUID uses native defaults"}. `) +
+      "This is not tug eligibility, a final filter weight or a selection probability. No changes saved.";
+    preferenceTrace.textContent = JSON.stringify({ ...result, affinity }, null, 2);
+  } catch (cause) {
+    preferenceResult.textContent = "Sprite preference projection failed.";
     error.textContent = cause.message;
     error.hidden = false;
   }

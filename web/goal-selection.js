@@ -2,9 +2,9 @@ import { NATIVE_DEFAULT_GOAL_CODES, NATIVE_DEFAULT_GOAL_LIBRARY_ID } from "./nat
 
 const MAX_TOTAL = 0x7ffffffe;
 const MAX_CANDIDATES = 4096;
-const isSignedInteger = value => Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff;
-const isShort = value => Number.isInteger(value) && value >= -32768 && value <= 32767;
-const isGuidHex = value => typeof value === "string" && /^[0-9a-f]{32}$/i.test(value);
+export const isSignedInteger = value => Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff;
+export const isShort = value => Number.isInteger(value) && value >= -32768 && value <= 32767;
+export const isGuidHex = value => typeof value === "string" && /^[0-9a-f]{32}$/i.test(value);
 export const ASSOCIATION_ITEM_LIMIT = 65536;
 
 export const BEHAVIOR_TRAIT_NAMES = Object.freeze([
@@ -141,6 +141,158 @@ export function projectGoalAttitude(matrix, goalCode, target) {
   return { value: Math.max(0, Math.min(100, signedSum)), similarity, signedSum, association };
 }
 
+export function lookupSpriteAssociation(matrix, target) {
+  validateGoalAssociations(matrix);
+  if (!target || !isShort(target.id) || !isGuidHex(target.guidHex)) {
+    throw new Error("Sprite association lookup requires a signed 16-bit class ID and a 16-byte GUID.");
+  }
+  const sprite = matrix.spriteKeys.find(key =>
+    key.id === target.id && key.guidHex.toLowerCase() === target.guidHex.toLowerCase());
+  if (!sprite) return { value: 0, timestamp: 0, indices: [] };
+  if (!sprite.indices.length) throw new Error("Native sprite association lookup would divide by zero for this empty sprite key.");
+  let sum = 0, timestamp = 0;
+  for (const index of sprite.indices) {
+    sum = (sum + matrix.values[index]) | 0;
+    timestamp = Math.max(timestamp, matrix.timestamps[index]);
+  }
+  return { value: Math.trunc(sum / sprite.indices.length) | 0, timestamp, indices: [...sprite.indices] };
+}
+
+export function createDefaultDataValue() {
+  return { base: -1, field08: 0, flag12: 0, field0c: 100, flag10: 1, flag11: 0,
+    modifier: 0, period: 60, stamp: 0 };
+}
+
+export function assignDataValue(destination, source, nextMilliseconds) {
+  validateOverlapState(destination, nextMilliseconds);
+  validateOverlapState(source, nextMilliseconds);
+  if (!isSignedInteger(source.field0c) || ![source.flag10, source.flag11].every(value =>
+    Number.isInteger(value) && value >= 0 && value <= 255)) {
+    throw new Error("DataValue assignment requires signed field0c and byte flags10/11.");
+  }
+  const updated = stepBehaviorValue(source, nextMilliseconds);
+  const value = updated.state;
+  return { source: updated, state: { ...(destination === source ? value : destination),
+    base: value.base, field08: value.flag12 === 0 ? value.field08 : destination.field08,
+    flag12: value.flag12, field0c: value.field0c, flag10: value.flag10, flag11: value.flag11,
+    modifier: value.modifier, period: value.period } };
+}
+
+export function createSpriteDescriptor(getAdjective) {
+  if (typeof getAdjective !== "function") throw new Error("Sprite descriptor requires an adjective reader.");
+  const read = index => {
+    const value = getAdjective(index);
+    if (!isSignedInteger(value)) throw new Error(`Sprite adjective ${index} must be a signed 32-bit integer.`);
+    return value;
+  };
+  return Array.from({ length: 41 }, (_, index) => {
+    const entry = createDefaultDataValue();
+    if (index < 37) {
+      entry.flag12 = index < 8 ? 1 : 0;
+      if (read(index) !== -1) {
+        const value = read(index);
+        entry.base = index < 8 ? 1 << (value & 31) : value;
+      }
+    }
+    return entry;
+  });
+}
+
+function validateOverlapState(state, nextMilliseconds) {
+  validateBehaviorValue(state, nextMilliseconds);
+  if (!isSignedInteger(state.field08)) throw new Error("DataValue overlap requires a signed field08.");
+}
+
+function numericOverlap(value, field08, desiredValue, desiredField08) {
+  const divisor = (field08 + desiredField08 + 1) | 0;
+  const numerator = Math.imul(Math.abs((value - desiredValue) | 0), 100);
+  if (divisor === 0 || (numerator === -0x80000000 && divisor === -1)) {
+    throw new Error("Native trait overlap would fault on signed integer division.");
+  }
+  return Math.max(0, (100 - Math.trunc(numerator / divisor)) | 0);
+}
+
+export function overlapDataValues(receiver, desired, nextMilliseconds) {
+  validateOverlapState(receiver, nextMilliseconds);
+  validateOverlapState(desired, nextMilliseconds);
+  const shared = receiver === desired;
+  let left = stepBehaviorValue(receiver, nextMilliseconds).state;
+  let right = shared ? left : { ...desired };
+  let value = 50;
+  if (left.base !== -1 && right.base !== -1) {
+    if (left.flag12 !== 0) value = (left.base & right.base) !== 0 ? 100 : 0;
+    else {
+      // Overlap updates its receiver, then GetValue updates the desired value before the receiver again.
+      right = stepBehaviorValue(right, nextMilliseconds).state;
+      const desiredValue = (right.base + right.modifier) | 0;
+      left = stepBehaviorValue(shared ? right : left, nextMilliseconds).state;
+      if (shared) right = left;
+      value = numericOverlap((left.base + left.modifier) | 0, left.field08,
+        desiredValue, right.field08);
+    }
+  }
+  return { value, receiver: left, desired: right };
+}
+
+export function descriptorSimilarity(left, right, nextMilliseconds) {
+  if (!Array.isArray(left) || !Array.isArray(right) || left.length > 41 ||
+      right.length > 41 || right.length < left.length) {
+    throw new Error("Descriptor comparison requires at most 41 entries and a right entry for every left entry.");
+  }
+  for (const entry of [...left, ...right]) {
+    validateOverlapState(entry, nextMilliseconds);
+    if (!isSignedInteger(entry.field0c) || !Number.isInteger(entry.flag10) || entry.flag10 < 0 || entry.flag10 > 255) {
+      throw new Error("Descriptor entries require signed field0c weights and byte flag10 modes.");
+    }
+  }
+  const receiver = left.map(entry => ({ ...entry }));
+  const desired = left === right ? receiver : right.map(entry => ({ ...entry }));
+  const entries = [];
+  let weightSum = 0, weightedSum = 0;
+  for (let index = 0; index < receiver.length; index++) {
+    const entry = receiver[index];
+    if (entry.field0c === 0 || entry.base === -1 || desired[index].base === -1) continue;
+    const overlap = overlapDataValues(entry, desired[index], nextMilliseconds);
+    receiver[index] = overlap.receiver;
+    desired[index] = overlap.desired;
+    const scaled = Math.trunc(Math.imul(entry.field0c, overlap.value) / 100) | 0;
+    const adjustedWeight = entry.flag10 === 2 ? (entry.field0c - scaled) | 0 : scaled;
+    weightSum = (weightSum + adjustedWeight) | 0;
+    weightedSum = (weightedSum + Math.imul(adjustedWeight, overlap.value)) | 0;
+    entries.push({ index, overlap: overlap.value, adjustedWeight });
+  }
+  return { value: entries.length && weightSum > 0 ? Math.trunc(weightedSum / weightSum) | 0 : 50,
+    weightSum, weightedSum, entries, receiver, desired };
+}
+
+export function matchSpriteAttitude(matrix, target, descriptor, desiredBase, desiredField08, nextMilliseconds) {
+  if (!isSignedInteger(desiredBase) || !isSignedInteger(desiredField08)) {
+    throw new Error("Sprite attitude matching requires signed desired base and field08 values.");
+  }
+  const attitude = projectSpriteAttitude(matrix, target, descriptor, nextMilliseconds);
+  return { ...attitude,
+    score: matchBehaviorTrait({ base: attitude.value, field08: 0, flag12: 0 }, desiredBase, desiredField08) };
+}
+
+export function projectSpriteAttitude(matrix, target, descriptor, nextMilliseconds) {
+  const identity = resolveSpriteTarget(target);
+  validateGoalAssociations(matrix);
+  let similarity = 50, association = null, comparison = null;
+  if (identity !== null) {
+    if (target.kind === "object") {
+      if (!Array.isArray(descriptor) || descriptor.length !== 41) {
+        throw new Error("Object attitude matching requires all 41 sprite descriptor records.");
+      }
+      comparison = descriptorSimilarity(descriptor, createSpriteDescriptor(target.getAdjective), nextMilliseconds);
+      similarity = comparison.value;
+    }
+    association = lookupSpriteAssociation(matrix, identity);
+  }
+  const signedSum = (similarity + (association === null ? 0 : association.value)) | 0;
+  const value = Math.max(0, Math.min(100, signedSum));
+  return { value, similarity, signedSum, association, comparison };
+}
+
 export function resolveGoalAssociationToken(goalCodes, token) {
   if (!Array.isArray(goalCodes) || goalCodes.length > ASSOCIATION_ITEM_LIMIT ||
       !Array.from(goalCodes).every(isShort)) {
@@ -149,7 +301,10 @@ export function resolveGoalAssociationToken(goalCodes, token) {
   if (!token || !isSignedInteger(token.goalIndex) || token.goalIndex < -1 || token.goalIndex >= goalCodes.length) {
     throw new Error("Goal token index must be -1 or an existing registry index; native invalid-index dereferences are unsupported.");
   }
-  const target = token.target;
+  return { goalCode: token.goalIndex === -1 ? 20000 : goalCodes[token.goalIndex], target: resolveSpriteTarget(token.target) };
+}
+
+export function resolveSpriteTarget(target) {
   let identity = null;
   if (target !== null) {
     if (!target || !["empty", "pet", "object"].includes(target.kind)) {
@@ -162,7 +317,7 @@ export function resolveGoalAssociationToken(goalCodes, token) {
       identity = { id: target.id, guidHex: target.kind === "pet" ? target.guidHex.toLowerCase() : "0".repeat(32) };
     }
   }
-  return { goalCode: token.goalIndex === -1 ? 20000 : goalCodes[token.goalIndex], target: identity };
+  return identity;
 }
 
 export function createDefaultGoalRegistry() {
@@ -249,12 +404,7 @@ export function matchBehaviorTrait(trait, desiredBase, desiredField08) {
   // MatchAttitude copy-constructs the trait: modifier becomes zero, unlike assignment.
   if (trait.base === -1 || desiredBase === -1) return 50;
   if (trait.flag12 !== 0) return (trait.base & desiredBase) !== 0 ? 100 : 0;
-  const divisor = (trait.field08 + desiredField08 + 1) | 0;
-  const numerator = Math.imul(Math.abs((trait.base - desiredBase) | 0), 100);
-  if (divisor === 0 || (numerator === -0x80000000 && divisor === -1)) {
-    throw new Error("Native trait overlap would fault on signed integer division.");
-  }
-  return Math.max(0, (100 - Math.trunc(numerator / divisor)) | 0);
+  return numericOverlap(trait.base, trait.field08, desiredBase, desiredField08);
 }
 
 export function distantDogBarkingFilter(input, confidence, nextMilliseconds, nextRandom) {

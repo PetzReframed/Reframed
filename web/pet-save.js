@@ -258,22 +258,23 @@ export function inspectPetBehavior(bytes) {
     const actual = view.getInt32(take(4), true);
     if (actual !== expected) throw new Error(`Unsupported saved ${label} count ${actual}; expected ${expected}.`);
   }
-  count(41, "sprite descriptor");
-  take(41 * 23);
-  count(BEHAVIOR_TRAIT_NAMES.length, "behavior descriptor");
-  const traits = BEHAVIOR_TRAIT_NAMES.map((name, index) => {
+  function record(index) {
     const offset = take(23);
     const base = view.getInt32(offset, true), modifier = view.getInt32(offset + 15, true);
-    return { index, name, offset, base, field08: view.getInt32(offset + 4, true),
+    return { index, offset, base, field08: view.getInt32(offset + 4, true),
       flag12: view.getUint8(offset + 8), field0c: view.getInt32(offset + 9, true),
       flag10: view.getUint8(offset + 13), flag11: view.getUint8(offset + 14),
       modifier, period: view.getInt32(offset + 19, true), storedValue: (base + modifier) | 0,
       rawHex: hex(bytes.subarray(offset, offset + 23)) };
-  });
+  }
+  count(41, "sprite descriptor");
+  const spriteDescriptor = Array.from({ length: 41 }, (_, index) => record(index));
+  count(BEHAVIOR_TRAIT_NAMES.length, "behavior descriptor");
+  const traits = BEHAVIOR_TRAIT_NAMES.map((name, index) => ({ index, name, ...record(index) }));
   return { ...appearance, scope: "pet-behavior-snapshot",
     behavior: { framing: "unique-native-markers", markerOffset, offset: start, endOffset: position,
       opaqueBeforeBytes: markerOffset - appearance.appearance.endOffset,
-      opaqueDescriptorTailBytes: familyOffset - position, spriteRecords: 41, traits } };
+      opaqueDescriptorTailBytes: familyOffset - position, spriteRecords: 41, spriteDescriptor, traits } };
 }
 
 export function inspectPetAssociations(bytes) {

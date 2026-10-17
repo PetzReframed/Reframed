@@ -4,10 +4,25 @@ import { goalRequestWeight, chooseGoalRequest, idleGoalFilter, initialIdlePlan, 
   BEHAVIOR_TRAIT_NAMES, stepBehaviorValue, readBehaviorTrait, map0To100ToRange, mapTraitToRange,
   lookupGoalAssociation, validateGoalAssociations, projectGoalAttitude, resolveGoalAssociationToken,
   createDefaultGoalRegistry, registerGoalIdentity, matchBehaviorTrait,
+  lookupSpriteAssociation, createSpriteDescriptor, overlapDataValues, descriptorSimilarity, matchSpriteAttitude, projectSpriteAttitude,
   distantDogBarkingFilter, distantDogBarkingPlan, patchBackYardScripts,
   createCatMomentState, stepCatMoment, evaluatePetScriptCallback, NativeRandom, nativeTimerRandomSeed } from "/goal-selection.js";
 import { NATIVE_GOAL_LABELS, NATIVE_DEFAULT_GOAL_CODES, NATIVE_DEFAULT_GOAL_LIBRARY_ID,
   NATIVE_BACK_YARD_GOAL } from "/native-goals.js";
+import { nearbyPetInteractionChance, findTugToy, tugGoalFilter, createTugProbeSample, probeTugGoal } from "/tug-goal.js";
+import { createPetWillingness, samplePercentChance } from "/pet-willingness.js";
+import { knowsSprite, lookupSpriteAffinity, isTrainableTreat, getSpriteRelationship } from "/sprite-relationships.js";
+import { alleleHasState, allelePickState, meetFoodFinickinessRequirement } from "/food-acceptance.js";
+import { assignDataValue, createDefaultDataValue } from "/goal-selection.js";
+import { testAdjectiveValue, screenAdjectiveMatch, findFoodSceneCandidates, createSpriteSpatialReaders } from "/sprite-scene.js";
+import { collectSceneToys, genericFindToyMatch } from "/toy-search.js";
+import { createNativeSpriteContext } from "/sprite-context.js";
+import { scanRecursiveHostChildren } from "/sprite-scene.js";
+import { findFavoriteSprite, findFavoriteToy } from "/favorite-toy.js";
+import { createToyProbeSample, probeToySearch } from "/toy-probe.js";
+import { createTugExecution, createTugPlanToken, planPhasePosition } from "/tug-execution.js";
+import { createTugExecutionSample, probeTugExecution } from "/tug-execution-probe.js";
+import { createTugRewardLearning, reinforceAssociation } from "/tug-reward.js";
 import { createTransitionModel } from "/transitions.js";
 import { normalizePetzAngle, YawMotion, headAimTrace } from "/motion.js";
 import { createNativeDepthOrderState } from "/renderer.js";
@@ -46,6 +61,1923 @@ const patchState = Object.freeze({ stamps: Object.freeze([0,1,2,3,4,5,6,7]), pat
 const patchInput = Object.freeze({ petId: "pet", matchedPetIds: Object.freeze(["pet"]), downloadedActionCount: 0,
   removeDownloadRequested: false, petFlag3e0c: false, controllerFlag20: true });
 const patchRequest = Object.freeze({script:"\\ptzfiles\\dog\\_dog_backyard\\_dog_backyard.scp",flag:false});
+function foodCase() {
+  const snapshot = createTugProbeSample();
+  snapshot.useNativeWillingness = true;
+  snapshot.useNativeFoodAcceptance = true;
+  snapshot.randomSequence = [40];
+  const actor = snapshot.sprites.actor, target = snapshot.sprites.toy;
+  actor.willingness.finickiness = 51;
+  target.adjectives[7] = 2;
+  target.adjectives[12] = 1;
+  const descriptor = snapshot.personality.spriteDescriptor;
+  descriptor[7].base = 0;
+  descriptor[40].base = 0;
+  descriptor[39].base = 2;
+  const world = {
+    getAdjective: (value, index) => value.adjectives[index],
+    getTraitValue: (value, index) => index === 9 ? value.willingness.finickiness : value.willingness.traits[index],
+    getBiorhythm: (value, index) => value.willingness.biorhythms[index],
+    findFoodPlacementCandidates: () => snapshot.foodPlacementCandidates.map(key => snapshot.sprites[key]),
+    getSpriteLocation: (_reader, value) => value.foodLocation,
+    getSpriteDrawRect: (_reader, value) => value.foodDrawRect,
+  };
+  return { snapshot, actor, target, descriptor, world,
+    run: (clock = unexpectedSample) => meetFoodFinickinessRequirement(actor, target, snapshot.personality, world, clock) };
+}
+function rejectsFood(work, text) {
+  let message = null;
+  try { work(); } catch (error) { if (!(error instanceof Error)) throw error; message = error.message; }
+  assert(message?.includes(text), `Expected ${text}, got ${message}`);
+}
+const foodSceneRequest = { tests: [{ adjective: 8, test: 1, value: 75 }, { adjective: 23, test: 1, value: 75 }],
+  mode: 0, flag: false, searchArguments: [0, 0] };
+function spatialCase() {
+  const snapshot = createTugProbeSample(), sprites = snapshot.sprites;
+  const world = {
+    getCase: () => sprites.case, getArea: () => snapshot.foodScene.area,
+    getHostAsArea: value => value.scene.hostArea,
+    getHostAsSprite: value => value.scene.hostSprite === null ? null : sprites[value.scene.hostSprite],
+    getCaseState: value => value.scene.caseState,
+    predicate1c: value => value.willingness.predicate1c,
+    getTargetShelfState: value => value.scene.shelfState,
+    getShell: () => snapshot.relationshipShell,
+    getShelfFallback: () => sprites.shelfFallback,
+    getCursor: () => sprites.cursor,
+    getLocation: value => value.scene.point, getDrawRect: value => value.scene.drawRect,
+    getAdjective: (value, index) => value.adjectives[index],
+    getShouldIBeDeleted: value => value.scene.deleteFlag !== 0,
+  };
+  return { snapshot, sprites, world, readers: createSpriteSpatialReaders(sprites.actor, world) };
+}
+function toySearchCase() {
+  const fixture = spatialCase(), { snapshot, sprites } = fixture;
+  sprites.toy.adjectives[0] = 6;
+  Object.assign(snapshot, { useNativeWillingness: true, useNativeToySearch: true,
+    eventName: 19, primary: null, secondary: "partner", randomSequence: [0, 200, 0] });
+  snapshot.foodScene.children = ["toy", "partner"];
+  Object.assign(snapshot.personality.associations, {
+    spriteKeys: [{ id: 100, guidHex: "0".repeat(32), indices: [0] }], values: [0], timestamps: [0] });
+  const world = { ...fixture.world,
+    getAreaChildren: () => snapshot.foodScene.children.map(key => sprites[key]),
+    getHostChildren: value => value.scene.children.map(key => sprites[key]),
+    isPet: value => value.kind === "pet",
+    getAllToys: () => [sprites.toy],
+    getRooted: value => value.scene.rooted,
+    isShelfHere: () => false, isShelfMinimized: () => false,
+    getFavoriteToy: () => sprites.toy, isSpriteInContainer: () => false,
+  };
+  const match = { tests: [{ adjective: 2, test: 0, value: 35 }], mode: 0 }, consumed = [];
+  const run = (samples = [200, 0], preferFavorite = false) => {
+    consumed.length = 0;
+    return genericFindToyMatch(sprites.actor, match, preferFavorite, snapshot.personality, world, () => {
+      if (consumed.length >= samples.length) throw new Error("Test toy random exhausted.");
+      const raw = samples[consumed.length]; consumed.push(raw); return raw;
+    });
+  };
+  return { ...fixture, world, match, run, consumed };
+}
+function worldContextCase() {
+  const fixture = spatialCase(), { sprites, snapshot } = fixture;
+  const world = { ...fixture.world,
+    getAreaChildren: () => snapshot.foodScene.children.map(key => sprites[key]),
+    getCursor: () => sprites.cursor, getGrabbing: value => value.scene.grabbing === null ? null : sprites[value.scene.grabbing],
+    getControlSprite: value => value.scene.controlSprite === null ? null : sprites[value.scene.controlSprite],
+    isPet: value => value.kind === "pet",
+    getRooted: value => value.scene.rooted, getGrabable: value => value.scene.grabable,
+    predicate264: value => value.scene.predicate264, getField3c6c: value => value.scene.field3c6c,
+    getField353c: value => value.scene.field353c,
+    isShelfHere: fixture.readers.isShelfHere, isShelfMinimized: fixture.readers.isShelfMinimized,
+    getGoalSlot: (value, index) => value.goalSlots[index],
+    getGoalTarget: (request, field) => request[field] === null ? null : sprites[request[field]],
+    getRegisteredGoal: index => snapshot.registeredGoals[index] ?? null,
+    getBiorhythm: (value, index) => value.willingness.biorhythms[index],
+  };
+  return { ...fixture, world, context: createNativeSpriteContext(sprites.actor, world) };
+}
+function favoriteCase() {
+  const snapshot = createToyProbeSample(), sprites = snapshot.sprites;
+  const world = {
+    getGlobalSprites: () => snapshot.globalSprites.map(key => sprites[key]),
+    getClassId: value => value.id, isPet: value => value.kind === "pet",
+    getAdjective: (value, index) => value.adjectives[index],
+    getEpochSeconds: () => snapshot.epochSeconds, getEmptySprite: () => sprites.empty,
+    getAreaChildren: () => snapshot.foodScene.children.map(key => sprites[key]),
+    getHostChildren: value => value.scene.children.map(key => sprites[key]),
+    getHostEnabled: value => value.scene.hostEnabled,
+    getShouldIBeDeleted: value => value.scene.deleteFlag !== 0,
+  };
+  const second = (weight = 30) => {
+    Object.assign(sprites.support.adjectives, { 0: 6, 2: 29 });
+    snapshot.globalSprites.push("support");
+    snapshot.foodScene.children.push("support");
+    snapshot.personality.associations.spriteKeys.push({ id: 102, guidHex: "0".repeat(32), indices: [1] });
+    snapshot.personality.associations.values.push(weight); snapshot.personality.associations.timestamps.push(0);
+  };
+  return { snapshot, sprites, world, second,
+    rank: (clock = unexpectedSample) => findFavoriteSprite(snapshot.personality, 6, world, clock),
+    available: () => findFavoriteToy(snapshot.personality, world, unexpectedSample) };
+}
+function rewardCase() {
+  const sample = createTugExecutionSample(), { actor, toy, cursor, partner, empty } = sample.sprites;
+  const goal = { id: -1, primary: toy, secondary: cursor, plan: { primary: toy } };
+  const matrix = { spriteKeys: [], goalKeys: [], values: [], timestamps: [], affinities: [] };
+  const clocks = [], draws = [], registry = [{ field16: 1, learningKey: 77 }];
+  const world = { getActiveGoal: () => goal, getEmptySprite: () => empty, getControlSprite: () => null,
+    getInstanceId: value => value.field3694, getRegisteredGoal: id => registry[id] };
+  const learning = createTugRewardLearning(actor, matrix, world,
+    () => { draws.push(380); return 380; }, () => { clocks.push(100 + clocks.length); return clocks.at(-1); });
+  return { actor, toy, cursor, partner, empty, goal, matrix, world, learning, registry, clocks, draws };
+}
+const toyIdentity = { id: 100, guidHex: "0".repeat(32) };
+
+await test("reinforcement inserts both sparse keys and one linked cell without mutating input", () => {
+  const matrix = { spriteKeys: [], goalKeys: [], values: [], timestamps: [], affinities: [{ untouched: true }] };
+  const before = JSON.stringify(matrix), result = reinforceAssociation(matrix, toyIdentity, 77, 1, () => 123);
+  equal(result.associations, { spriteKeys: [{ ...toyIdentity, indices: [0] }], goalKeys: [{ id: 77, indices: [0] }],
+    values: [1], timestamps: [123], affinities: [{ untouched: true }] });
+  equal([result.change.createdSprite, result.change.createdGoal, result.change.createdCell], [true, true, true]);
+  equal(JSON.stringify(matrix), before);
+});
+await test("reinforcement reuses first keys and sprite-ordered intersections, not goal order", () => {
+  const matrix = { spriteKeys: [{ ...toyIdentity, indices: [2, 0] }, { ...toyIdentity, indices: [1] }],
+    goalKeys: [{ id: 77, indices: [0, 2] }, { id: 77, indices: [1] }],
+    values: [10, 20, 30], timestamps: [1, 2, 3] };
+  const result = reinforceAssociation(matrix, toyIdentity, 77, 1, () => 9);
+  equal(result.associations.values, [10, 20, 31]); equal(result.change.index, 2);
+  equal(result.associations.spriteKeys[1].indices, [1]);
+});
+await test("reinforcement appends a missing pair without flattening existing cross-key indices", () => {
+  const matrix = { spriteKeys: [{ ...toyIdentity, indices: [0] }], goalKeys: [{ id: 77, indices: [1] }],
+    values: [20, 30], timestamps: [1, 2] };
+  const result = reinforceAssociation(matrix, toyIdentity, 77, -3, () => 10);
+  equal(result.associations.spriteKeys[0].indices, [0, 2]);
+  equal(result.associations.goalKeys[0].indices, [1, 2]);
+  equal(result.associations.values, [20, 30, -3]); equal(result.associations.timestamps, [1, 2, 10]);
+});
+await test("reinforcement distinguishes exact generic-null keys from untargeted averages", () => {
+  const c = rewardCase();
+  const first = reinforceAssociation(c.matrix, toyIdentity, 77, 20, () => 1).associations;
+  const second = reinforceAssociation(first, null, 77, 4, () => 2).associations;
+  equal(second.spriteKeys.map(key => key.id), [100, -1]);
+  equal(second.values, [20, 4]);
+  equal(lookupGoalAssociation(second, 77, null).value, 12);
+  equal(lookupSpriteAssociation(second, { id: -1, guidHex: "0".repeat(32) }).value, 4);
+});
+await test("reinforcement clamps after signed addition and still refreshes saturated timestamps", () => {
+  for (const [before, strength, after] of [[99, 1, 100], [100, 1, 100], [-100, -1, -100],
+    [2147483647, 1, -100], [-2147483648, -1, 100]]) {
+    const matrix = { spriteKeys: [{ ...toyIdentity, indices: [0] }], goalKeys: [{ id: 77, indices: [0] }],
+      values: [before], timestamps: [0] };
+    const result = reinforceAssociation(matrix, toyIdentity, 77, strength, () => -1);
+    equal([result.associations.values[0], result.associations.timestamps[0]], [after, -1]);
+  }
+});
+await test("new reinforcement clamps strength directly and matches GUID case insensitively", () => {
+  const c = rewardCase(), identity = { id: 2, guidHex: "A".repeat(32) };
+  const first = reinforceAssociation(c.matrix, identity, -32768, -2147483648, () => 0).associations;
+  const second = reinforceAssociation(first, { ...identity, guidHex: "a".repeat(32) }, -32768, 2, () => 1);
+  equal(second.associations.values, [-98]); equal(second.associations.spriteKeys.length, 1);
+});
+await test("reinforcement validates input and growth budgets before sampling time", () => {
+  const c = rewardCase();
+  rejectsFood(() => reinforceAssociation(c.matrix, toyIdentity, 32768, 1, unexpectedSample), "short learning key");
+  rejectsFood(() => reinforceAssociation(c.matrix, toyIdentity, 1, 1, () => 2147483648), "epoch seconds");
+  const full = { spriteKeys: [{ ...toyIdentity, indices: [0] }], goalKeys: [{ id: 1, indices: [0] }],
+    values: Array(32766).fill(0), timestamps: Array(32766).fill(0) };
+  equal(reinforceAssociation(full, toyIdentity, 1, 1, () => 7).associations.values[0], 1);
+  rejectsFood(() => reinforceAssociation(full, { ...toyIdentity, id: 101 }, 1, 1, unexpectedSample), "65536-item");
+  equal(full.values[0], 0);
+});
+await test("both empty singletons bypass reward randomness and all memory reads", () => {
+  const c = rewardCase();
+  const learning = createTugRewardLearning(c.actor, null, { getEmptySprite: () => c.empty },
+    unexpectedSample, unexpectedSample);
+  equal(learning.handleTugReward(c.empty, c.empty).reason, "empty-targets");
+  equal(learning.preferences(), []);
+});
+await test("reward gate returns for bucket94 and reinforces for bucket95", () => {
+  for (const [raw, reason, updates] of [[379, "chance95-skipped", 0], [380, "reinforced", 4], [399, "reinforced", 4]]) {
+    const c = rewardCase();
+    const learning = createTugRewardLearning(c.actor, c.matrix, c.world, () => raw, () => 1);
+    const result = learning.handleTugReward(c.toy, c.empty);
+    equal([result.reason, result.changes.length], [reason, updates]);
+  }
+});
+await test("reward skip does not require a valid registry, matrix or epoch clock", () => {
+  const c = rewardCase(); c.world.getActiveGoal = unexpectedSample;
+  const learning = createTugRewardLearning(c.actor, null, c.world, () => 0, unexpectedSample);
+  equal(learning.handleTugReward(c.toy, c.empty).reason, "chance95-skipped");
+});
+await test("reward reinforces active then fresh target-only tokens without deduplicating cells", () => {
+  const c = rewardCase(), result = c.learning.handleTugReward(c.toy, c.empty);
+  equal(result.changes.map(row => [row.source, row.field, row.identity.id, row.after]),
+    [["active", "primary", 100, 1], ["active", "secondary", 101, 1],
+      ["temporary", "primary", 100, 2], ["temporary", "secondary", -1, 1]]);
+  equal(c.learning.associations.values, [2, 1, 1]); equal(c.clocks, [100, 101, 102, 103]);
+  equal(c.learning.associations.timestamps, [102, 101, 103]); equal(c.draws, [380]);
+  equal(c.matrix.values, []);
+});
+await test("null reward arguments are not empty-sprite sentinels", () => {
+  const c = rewardCase(); c.goal.primary = null; c.goal.secondary = null;
+  const result = c.learning.handleTugReward(null, null);
+  equal(result.reason, "reinforced"); equal(c.learning.associations.values, [4]); equal(c.draws, [380]);
+});
+await test("self normalization compares instance IDs rather than class IDs or GUIDs", () => {
+  const c = rewardCase(); c.toy.id = c.actor.id; c.goal.secondary = null;
+  c.learning.handleTugReward(c.toy, c.empty);
+  equal(c.learning.associations.spriteKeys.map(key => key.id), [c.actor.id, -1]);
+  const d = rewardCase(); d.toy.field3694 = d.actor.field3694; d.goal.secondary = null;
+  d.learning.handleTugReward(d.toy, d.empty);
+  equal(d.learning.associations.spriteKeys.map(key => key.id), [-1]);
+  equal(d.learning.associations.values, [4]);
+});
+await test("missing instance IDs error only when reached and never fall back to class IDs", () => {
+  const c = rewardCase(); delete c.toy.field3694;
+  rejectsFood(() => c.learning.handleTugReward(c.toy, c.empty), "field3694");
+  equal(c.matrix.values, []);
+});
+await test("registered goals supply separate learning keys while temporary tokens stay generic", () => {
+  const c = rewardCase(); c.goal.id = 0;
+  const result = c.learning.handleTugReward(c.toy, c.empty);
+  equal(result.changes.map(row => row.learningKey), [77, 77, 20000, 20000]);
+  equal(c.learning.associations.goalKeys.map(key => key.id), [77, 20000]);
+});
+await test("zero eligibility skips only the main call, not control or temporary reinforcement", () => {
+  const c = rewardCase(); c.goal.id = 0; c.registry[0] = { field16: 0 };
+  c.world.getControlSprite = () => c.partner;
+  const result = c.learning.handleTugReward(c.toy, c.empty);
+  equal(result.learning[0].main, "goal-disabled");
+  equal(result.changes.map(row => row.source),
+    ["active-control", "active-control", "temporary", "temporary", "temporary-control", "temporary-control"]);
+  equal(c.learning.associations.values, [2, 3, 1]);
+});
+await test("control comparison uses embedded plan primary and is independent for each outer call", () => {
+  const c = rewardCase(); c.world.getControlSprite = () => c.toy;
+  const result = c.learning.handleTugReward(c.toy, c.empty);
+  equal(result.changes.length, 6);
+  equal(result.changes.slice(-2).map(row => row.source), ["temporary-control", "temporary-control"]);
+  const d = rewardCase(); d.goal.primary = d.partner; d.world.getControlSprite = () => d.partner;
+  equal(d.learning.handleTugReward(d.toy, d.empty).changes.length, 8);
+});
+await test("control comparison captures plan primary before invoking the control getter", () => {
+  const c = rewardCase();
+  c.world.getControlSprite = () => { c.goal.plan.primary = c.partner; return c.partner; };
+  equal(c.learning.handleTugReward(c.toy, c.empty).changes.length, 8);
+});
+await test("reinforcement copies token targets but re-reads each registered learning key", () => {
+  const c = rewardCase(); c.goal.id = 0;
+  let ticks = 0;
+  const learning = createTugRewardLearning(c.actor, c.matrix, c.world, () => 380, () => {
+    if (ticks++ === 0) { c.goal.secondary = c.empty; c.registry[0].learningKey = 88; }
+    return ticks;
+  });
+  const result = learning.handleTugReward(c.toy, c.empty);
+  equal(result.changes.slice(0, 2).map(row => [row.identity.id, row.learningKey]), [[100, 77], [101, 88]]);
+});
+await test("invalid goal registrations fail even when callbacks offer a negative-index entry", () => {
+  const c = rewardCase(); c.goal.id = -2; c.world.getRegisteredGoal = () => c.registry[0];
+  rejectsFood(() => c.learning.handleTugReward(c.toy, c.empty), "null registered goal");
+  const d = rewardCase(); d.goal.id = 0; d.registry[0].field16 = 256;
+  rejectsFood(() => d.learning.handleTugReward(d.toy, d.empty), "byte field16");
+  const e = rewardCase(); e.goal.id = 0; e.registry[0].learningKey = 65535;
+  rejectsFood(() => e.learning.handleTugReward(e.toy, e.empty), "short learning key");
+});
+await test("pet matrix identity retains GUID plus class and never edits affinity records", () => {
+  const c = rewardCase(); c.goal.primary = c.partner;
+  const learning = createTugRewardLearning(c.actor, { ...c.matrix, affinities: [{ unchanged: 5 }] },
+    c.world, () => 380, () => 1);
+  learning.handleTugReward(c.partner, c.empty);
+  equal(learning.associations.spriteKeys[0].guidHex, c.partner.guidHex);
+  equal(learning.associations.affinities, [{ unchanged: 5 }]);
+});
+await test("reward readback averages actual learned cells rather than reporting update counts", () => {
+  const c = rewardCase(); c.goal.id = 0;
+  const initial = reinforceAssociation(c.matrix, toyIdentity, 77, 50, () => 1).associations;
+  const learning = createTugRewardLearning(c.actor, initial, c.world, () => 380, () => 2);
+  learning.handleTugReward(c.toy, c.empty);
+  const preference = learning.preferences().find(row => row.identity.id === 100);
+  equal(preference.association.value, 26); equal(preference.association.indices.length, 2);
+});
+await test("learned reward memory changes the existing favorite finder winner", () => {
+  const finder = createToyProbeSample();
+  finder.sprites.other = structuredClone(finder.sprites.toy); finder.sprites.other.id = 105;
+  finder.globalSprites = ["toy", "other"]; finder.foodScene.children = ["toy", "other"];
+  const c = rewardCase();
+  const initial = reinforceAssociation(c.matrix, { ...toyIdentity, id: 105 }, 20000, 1, () => 1).associations;
+  finder.personality.associations = initial;
+  equal(probeToySearch(finder).selected.id, 105);
+  const learning = createTugRewardLearning(c.actor, initial, c.world, () => 380, () => 2);
+  learning.handleTugReward(c.toy, c.empty);
+  finder.personality.associations = learning.associations;
+  equal(probeToySearch(finder).selected.id, 100);
+});
+await test("execution reward mode shares RNG, preserves input and completes after gated learning", () => {
+  const sample = createTugExecutionSample(); sample.useNativeRewardLearning = true; sample.randomSequence = [0, 380];
+  const before = JSON.stringify(sample), result = probeTugExecution(sample);
+  equal(result.goal.status, 5); equal(result.randomSamples, [0, 380]);
+  equal(result.rewardLearning.associations.values, [2, 1, 1]);
+  equal(result.rewardLearning.epochSamples, Array(4).fill(1700000000));
+  equal(result.rewardLearning.preferences.find(row => row.identity.id === 100).association.value, 2);
+  equal(JSON.stringify(sample), before);
+});
+await test("execution reward skip still succeeds, and disabled mode retains one random draw", () => {
+  const sample = createTugExecutionSample();
+  equal(probeTugExecution(sample).rewardLearning, null);
+  sample.useNativeRewardLearning = true; sample.randomSequence = [0, 376];
+  const result = probeTugExecution(sample);
+  equal(result.goal.status, 5); equal(result.rewardLearning.evaluations[0].reason, "chance95-skipped");
+  equal(result.rewardLearning.epochSamples, []); equal(result.rewardLearning.associations.values, []);
+});
+await test("execution reward errors are explicit for flag, RNG, epoch and missing instance observations", () => {
+  const sample = createTugExecutionSample(); sample.useNativeRewardLearning = "true";
+  rejectsFood(() => probeTugExecution(sample), "must be a boolean");
+  sample.useNativeRewardLearning = true;
+  rejectsFood(() => probeTugExecution(sample), "randomSequence exhausted");
+  sample.randomSequence = [0, 380]; sample.epochSeconds = "123";
+  rejectsFood(() => probeTugExecution(sample), "epoch seconds");
+  sample.epochSeconds = 1; delete sample.sprites.toy.field3694;
+  rejectsFood(() => probeTugExecution(sample), "field3694");
+  const c = rewardCase(); let recursive;
+  recursive = createTugRewardLearning(c.actor, c.matrix, c.world,
+    () => recursive.handleTugReward(c.toy, c.empty), unexpectedSample);
+  rejectsFood(() => recursive.handleTugReward(c.toy, c.empty), "512-entry control budget");
+});
+
+function executionCase() {
+  const sample = createTugExecutionSample(), { actor, toy, cursor, partner, empty } = sample.sprites;
+  const plan = { ...createTugPlanToken(toy, cursor), id: 106, status: 1, position: 9 };
+  const goal = { ...sample.goal, status: 1, stage: 2, primary: toy, secondary: cursor, plan };
+  const calls = [], draws = [];
+  const world = { planCount: 107, mapPlan: id => id, getRegisteredPlan: () => (_actor, token) => driver.executeTugPlan(token),
+    getActiveGoal: () => goal, getEmptySprite: () => empty, getCursor: () => cursor,
+    getSpriteHoldingSprite: () => cursor, isSpriteInStrongContainer: () => false, isSpriteInContainer: () => false,
+    isPet: value => value?.kind === "pet", isSpriteBeingHeldByCursor: () => true,
+    isLocomotionTargetReached: () => 1, getToyDistFromPetMouth: () => 19, getAffinityType: () => 1,
+    getSpriteDrawRect: () => ({ left: 0, right: 100 }), getShellField2b4: () => 640, getSpriteRotation: () => -64 };
+  for (const name of ["resetLocomoteVariables", "locomoteToSprite", "waitAndWatchSprite", "eyesMean",
+    "userTugSprite", "handleRewarded", "bounceToRotation", "lookAtSprite", "pushEvent",
+    "cleanUpAfterPreviousGoal", "updateGoals", "printOutGoals"]) world[name] = (...args) => calls.push({ name, args });
+  const driver = createTugExecution(actor, world, () => { draws.push(0); return 0; });
+  return { actor, toy, cursor, partner, empty, plan, goal, world, calls, draws, driver,
+    names: () => calls.map(call => call.name) };
+}
+
+await test("plan phase arithmetic uses signed remainder and wraps at int32", () => {
+  equal([-5, -4, -3, -1, 0, 5, 2147483647].map(value => planPhasePosition(value, 2)),
+    [-2, -2, 2, 2, 2, 6, 2147483646]);
+  equal(planPhasePosition(2147483647, 4), -2147483648);
+  rejectsFood(() => planPhasePosition(1.5, 0), "signed position");
+});
+await test("native plan initialization keeps status and position distinct", () => {
+  const plan = createTugPlanToken(null, null);
+  equal([plan.id, plan.status, plan.position, plan.resume, plan.field28, plan.field2c, plan.retries],
+    [-1, 0, -1, -1, -1, -1, 0]);
+});
+await test("plan updates wrap tick counters and truncate negative seconds", () => {
+  const c = executionCase(); c.world.getRegisteredPlan = () => () => {};
+  Object.assign(c.plan, { totalTicks: 2147483647, stepTicks: -20 });
+  c.driver.updatePlan(c.plan);
+  equal([c.plan.totalTicks, c.plan.totalSeconds, c.plan.stepTicks, c.plan.stepSeconds],
+    [-2147483648, -107374182, -19, 0]);
+  assert(Object.is(c.plan.stepSeconds, 0), "Native integer zero must not become negative zero");
+});
+await test("plan status preprocessing preserves native resume and phase behavior", () => {
+  for (const [status, resume, position, expectedStatus, ticks] of [
+    [0, -1, 1, 0, 21], [2, -1, 9, 1, 21], [2, 17, 17, 1, 0],
+    [3, -1, 10, 3, 21], [4, -1, 11, 4, 21], [5, 17, 13, 1, 0], [7, -1, 9, 7, 21]]) {
+    const c = executionCase(); c.world.getRegisteredPlan = () => () => {};
+    Object.assign(c.plan, { status, resume, stepTicks: 20 });
+    c.driver.updatePlan(c.plan);
+    equal([c.plan.position, c.plan.status, c.plan.stepTicks], [position, expectedStatus, ticks]);
+    if (status === 5) equal(c.plan.resume, -1);
+  }
+});
+await test("SetupGoToStep synchronously dispatches and resets only on a different step", () => {
+  for (const [position, ticks] of [[8, 41], [12, 1]]) {
+    const c = executionCase(); let observed;
+    c.world.getRegisteredPlan = () => (_actor, plan) => { observed = [plan.position, plan.status, plan.stepTicks]; };
+    c.plan.stepTicks = 40; c.driver.setupGoToStep(c.plan, position);
+    equal(observed, [position, 1, ticks]); equal(c.plan.position, position + 1);
+  }
+});
+await test("plan step notifications use signed quotient and the post-callback position", () => {
+  const c = executionCase(); c.plan.position = -1;
+  c.world.getRegisteredPlan = () => (_actor, plan) => { plan.position = 0; };
+  c.driver.updatePlan(c.plan); equal(c.names(), []); equal(c.plan.position, 1);
+  c.world.getRegisteredPlan = () => (_actor, plan) => { plan.position = 12; plan.id = 50; };
+  c.driver.updatePlan(c.plan); equal(c.names(), ["printOutGoals"]); equal(c.plan.position, 13);
+});
+await test("mapped registry handles invalid and null entries without pretending to execute", () => {
+  for (const mapped of [-1, 107, 106]) {
+    const c = executionCase(); c.world.mapPlan = () => mapped; c.world.getRegisteredPlan = () => null;
+    c.driver.updatePlan(c.plan);
+    equal(c.driver.trace.at(-1).reason, mapped === 106 ? "null-registry-entry" : "registry-index");
+  }
+  const c = executionCase(); c.plan.id = 7; c.world.mapPlan = id => { equal(id, 7); return 106; };
+  c.plan.position = 8; c.driver.updatePlan(c.plan);
+  equal(c.names(), ["userTugSprite"]); equal(c.plan.id, 7);
+});
+await test("tug goal handoff preserves holder-dependent plan IDs and flags", () => {
+  for (const [holder, contained, id, stage, field28] of [
+    [null, true, 96, 0, -1], [null, false, 64, 1, 1],
+    ["actor", false, 106, 2, 1], ["cursor", false, 106, 2, 0]]) {
+    const c = executionCase(); c.goal.status = 0; c.goal.field28 = -1;
+    c.world.getSpriteHoldingSprite = () => holder === null ? null : c[holder];
+    c.world.isSpriteInContainer = () => contained; c.driver.executeGoal(c.goal);
+    equal([c.plan.id, c.goal.stage, c.goal.field28, c.goal.flag139], [id, stage, field28, 1]);
+    if (id === 64) equal([c.plan.field28, c.plan.field2c], [1, 0]);
+    if (id === 106) equal(c.goal.flag138, 1);
+  }
+});
+await test("strong-container rejection happens after holder lookup without touching the plan", () => {
+  const c = executionCase(); const order = [];
+  c.goal.status = 0; c.plan.id = 17;
+  c.world.getSpriteHoldingSprite = () => { order.push("holder"); return null; };
+  c.world.isSpriteInStrongContainer = () => { order.push("strong"); return true; };
+  c.world.isSpriteInContainer = unexpectedSample;
+  c.driver.executeGoal(c.goal);
+  equal(order, ["holder", "strong"]); equal([c.goal.status, c.plan.id, c.goal.flag139], [5, 17, 1]);
+});
+await test("goal success restarts earlier stages but completes the tug stage", () => {
+  for (const stage of [0, 1, 2]) {
+    const c = executionCase(); Object.assign(c.goal, { status: 3, stage });
+    c.driver.executeGoal(c.goal);
+    equal(c.goal.status, stage < 2 ? 0 : 5);
+    equal(c.names(), stage < 2 ? ["updateGoals"] : []);
+  }
+});
+await test("goal failure restarts only for the current cursor holder and reloads the active goal", () => {
+  const c = executionCase(), other = { status: 99 };
+  c.goal.status = 4; c.world.getActiveGoal = () => other;
+  c.driver.executeGoal(c.goal); equal(other.status, 0); equal(c.goal.status, 4);
+  c.world.getSpriteHoldingSprite = () => c.actor;
+  c.driver.executeGoal(c.goal); equal(c.goal.status, 5);
+});
+await test("inactive goal statuses only set flag139 and perform no world queries", () => {
+  for (const status of [1, 2, 5, -1]) {
+    const c = executionCase(); c.goal.status = status; c.world.getSpriteHoldingSprite = unexpectedSample;
+    c.driver.executeGoal(c.goal); equal([c.goal.status, c.goal.flag139], [status, 1]);
+  }
+});
+await test("user tug entry initializes aim fields and uses the exact chance50 boundary", () => {
+  for (const [raw, passed] of [[199, true], [200, false]]) {
+    const c = executionCase(); Object.assign(c.plan, { status: 0, position: -1, retries: 99 });
+    const driver = createTugExecution(c.actor, c.world, () => raw);
+    c.world.getRegisteredPlan = () => (_actor, plan) => driver.executeTugPlan(plan);
+    driver.updatePlan(c.plan);
+    equal([c.plan.position, c.plan.status, c.plan.retries], [1, 1, 0]);
+    equal([c.actor.execution.field3d60, c.actor.execution.field3d64, c.actor.execution.field3d68,
+      c.actor.execution.flag3d70], [-64, 64, 64, passed]);
+    equal(c.names(), ["resetLocomoteVariables", "locomoteToSprite"]);
+  }
+});
+await test("user tug success synchronously advances, rewards, cleans up and changes whole-goal status", () => {
+  const c = executionCase(); c.plan.status = 3;
+  c.driver.updatePlan(c.plan);
+  equal([c.plan.position, c.plan.status, c.goal.status, c.plan.totalTicks], [13, 1, 3, 2]);
+  equal(c.names(), ["handleRewarded", "cleanUpAfterPreviousGoal", "updateGoals", "printOutGoals", "printOutGoals"]);
+  equal(c.calls[0].args, [c.actor, c.toy, c.empty, true, false]);
+});
+await test("reward reads the active goal target and cleanup precedes a fresh active-goal read", () => {
+  const c = executionCase(), replacement = { status: 0 };
+  c.goal.primary = c.partner; c.plan.position = 12;
+  c.world.cleanUpAfterPreviousGoal = () => { c.world.getActiveGoal = () => replacement; };
+  c.driver.executeTugPlan(c.plan);
+  equal(c.calls[0].args[1], c.partner); equal(replacement.status, 3); equal(c.goal.status, 1);
+});
+await test("step five fails immediately when cursor release is observed", () => {
+  const c = executionCase(); c.plan.position = 5; c.world.isSpriteBeingHeldByCursor = () => false;
+  c.world.isLocomotionTargetReached = unexpectedSample; c.driver.updatePlan(c.plan);
+  equal(c.goal.status, 4); equal(c.plan.status, 1);
+  equal(c.names(), ["cleanUpAfterPreviousGoal", "updateGoals"]);
+});
+await test("step five accepts only byte one as reached and uses strict mouth distance twenty", () => {
+  for (const reached of [0, 2]) {
+    const c = executionCase(); c.plan.position = 5; c.world.isLocomotionTargetReached = () => reached;
+    c.world.getToyDistFromPetMouth = unexpectedSample; c.driver.updatePlan(c.plan);
+    equal(c.plan.position, 1); equal(c.draws, [0]);
+  }
+  for (const distance of [19, 20]) {
+    const c = executionCase(); c.plan.position = 5; c.world.getToyDistFromPetMouth = () => distance;
+    c.driver.updatePlan(c.plan); equal(c.plan.position, distance < 20 ? 9 : 5);
+    equal(c.names().includes("userTugSprite"), distance < 20);
+    if (distance < 20) equal(c.plan.resume, 0);
+  }
+});
+await test("step six retries the waiting action rather than advancing directly to user tug", () => {
+  const c = executionCase(); Object.assign(c.plan, { position: 5, status: 3, stepTicks: 40 });
+  c.driver.updatePlan(c.plan);
+  equal([c.plan.position, c.plan.stepTicks], [5, 42]);
+  equal(c.names(), ["waitAndWatchSprite", "eyesMean"]);
+  equal(c.calls[0].args, [c.actor, c.toy, 222, false]);
+});
+await test("pet secondary enters step44 synchronously and uses affinity and signed size doubling", () => {
+  const c = executionCase(); Object.assign(c.plan, { status: 0, secondary: c.partner });
+  c.world.getAffinityType = () => 0; c.actor.execution.field3e04 = 2147483647;
+  c.driver.updatePlan(c.plan);
+  equal([c.plan.position, c.plan.retries, c.actor.execution.flag3d71, c.actor.execution.field3d5c], [45, 0, 0, -2]);
+  equal(c.names().slice(0, 3), ["eyesMean", "resetLocomoteVariables", "locomoteToSprite"]);
+  equal(c.calls[2].args[1], c.partner); equal(c.draws, []);
+});
+await test("pet turn uses a strict 25-unit angle threshold and queues event33 before action266", () => {
+  for (const difference of [24, 25]) {
+    const c = executionCase(); c.plan.position = 48; c.plan.secondary = c.partner;
+    c.world.getSpriteRotation = () => -64 + difference;
+    c.driver.updatePlan(c.plan);
+    equal(c.plan.position, difference < 25 ? 53 : 49);
+    if (difference < 25) {
+      equal(c.names().slice(0, 2), ["pushEvent", "waitAndWatchSprite"]);
+      equal(c.calls[0].args, [c.partner, 33, c.empty, c.actor]);
+      equal(c.calls[1].args, [c.actor, c.partner, 266, false]);
+    } else {
+      equal(c.names(), ["bounceToRotation", "lookAtSprite"]); equal(c.actor.execution.field303c, 4);
+    }
+  }
+});
+await test("pet turn preserves signed subtraction and native INT_MIN absolute overflow", () => {
+  const c = executionCase(); c.plan.position = 48;
+  c.world.getShellField2b4 = () => -2147483648; c.world.getSpriteDrawRect = () => ({ left: 0, right: 1 });
+  c.world.getSpriteRotation = () => 2147483584;
+  c.driver.updatePlan(c.plan); equal(c.plan.position, 53);
+  const d = executionCase(); d.plan.position = 48;
+  d.world.getShellField2b4 = () => 19; d.world.getSpriteRotation = () => 0;
+  d.driver.updatePlan(d.plan); equal(d.calls[0].args[1], 64);
+});
+await test("rotation callback ID changes skip looking and actor state writes", () => {
+  const c = executionCase(); c.plan.position = 48; c.world.getSpriteRotation = () => 0;
+  c.world.bounceToRotation = () => { c.plan.id = 4; };
+  c.driver.updatePlan(c.plan); equal(c.names(), []); equal(c.plan.position, 49);
+  assert(!Object.hasOwn(c.actor.execution, "field303c"), "Must skip the actor write");
+});
+await test("pet turn uses the copied rectangle right edge, not the decompiler's left edge", () => {
+  const c = executionCase(), rect = { left: 0, right: 630 }; c.plan.position = 48;
+  c.world.getSpriteDrawRect = () => rect;
+  c.world.getShellField2b4 = () => { rect.right = 0; return 640; };
+  c.world.getSpriteRotation = () => 0;
+  c.driver.updatePlan(c.plan); equal(c.calls[0].args[1], 64);
+});
+await test("waiting action ID changes still run EyesMean before the common identity guard", () => {
+  const c = executionCase(); c.plan.position = 4;
+  c.world.waitAndWatchSprite = () => { c.plan.id = 4; c.plan.position = 11; };
+  c.driver.executeTugPlan(c.plan); equal(c.names(), ["eyesMean"]); equal(c.goal.status, 1);
+});
+await test("turn retry timeout is greater than ten, not greater than or equal", () => {
+  for (const seconds of [10, 11]) {
+    const c = executionCase(); Object.assign(c.plan, { position: 51, stepSeconds: seconds, stepTicks: seconds * 20 });
+    c.driver.executeTugPlan(c.plan);
+    equal(c.goal.status, seconds > 10 ? 4 : 1);
+    equal(c.plan.position, seconds > 10 ? 51 : 53);
+  }
+});
+await test("pet tug retry threshold is greater than five and increment wraps", () => {
+  for (const retries of [5, 6]) {
+    const c = executionCase(); Object.assign(c.plan, { position: 53, retries });
+    c.driver.executeTugPlan(c.plan); equal(c.goal.status, retries > 5 ? 4 : 1);
+  }
+  const c = executionCase(); Object.assign(c.plan, { position: 54, retries: 2147483647 });
+  c.driver.executeTugPlan(c.plan); equal([c.plan.retries, c.plan.position], [-2147483648, 53]);
+});
+await test("six pet completions queue six retries before the next ongoing phase fails", () => {
+  const c = executionCase(); c.plan.position = 52; c.driver.updatePlan(c.plan);
+  for (let index = 0; index < 6; index++) { c.plan.status = 3; c.driver.updatePlan(c.plan); }
+  equal(c.names().filter(name => name === "pushEvent").length, 7);
+  equal([c.plan.position, c.plan.retries, c.goal.status], [53, 6, 1]);
+  c.driver.updatePlan(c.plan); equal(c.goal.status, 4);
+});
+await test("step56 rewards as well as step12, and ordinary phase3 fails", () => {
+  const c = executionCase(); c.plan.position = 56; c.driver.executeTugPlan(c.plan);
+  equal(c.names()[0], "handleRewarded"); equal(c.goal.status, 3);
+  const d = executionCase(); d.plan.position = 11; d.driver.executeTugPlan(d.plan);
+  equal(d.goal.status, 4);
+});
+await test("common container gate reloads callback-mutated phase before advancing", () => {
+  const c = executionCase();
+  c.world.isSpriteInContainer = () => { c.plan.position = 10; return false; };
+  c.driver.executeTugPlan(c.plan); equal(c.goal.status, 3); equal(c.plan.position, 13);
+  const d = executionCase(); d.world.isSpriteInContainer = () => true;
+  d.driver.executeTugPlan(d.plan); equal(d.goal.status, 4);
+});
+await test("negative phases do not masquerade as positive failure or completion phases", () => {
+  const c = executionCase(); c.world.isSpriteInContainer = unexpectedSample;
+  for (const position of [-1, -2, -3]) { c.plan.position = position; c.driver.executeTugPlan(c.plan); }
+  equal(c.names(), []); equal(c.goal.status, 1);
+});
+await test("execution fails explicitly on missing reached inputs and recursive callback cycles", () => {
+  const c = executionCase(); c.plan.position = 5; delete c.world.getToyDistFromPetMouth;
+  rejectsFood(() => c.driver.executeTugPlan(c.plan), "requires getToyDistFromPetMouth");
+  const d = executionCase(); d.plan.position = 8;
+  d.world.userTugSprite = () => d.driver.setupGoToStep(d.plan, 8);
+  rejectsFood(() => d.driver.executeTugPlan(d.plan), "512-entry control budget");
+  const e = executionCase(); e.world.updateGoals = () => e.driver.planSuccess();
+  rejectsFood(() => e.driver.planSuccess(), "512-entry control budget");
+  const f = executionCase(); f.goal.status = 0; f.world.getSpriteHoldingSprite = () => undefined;
+  rejectsFood(() => f.driver.executeGoal(f.goal), "explicit null");
+  const g = executionCase(); g.plan.position = 12; g.world.getEmptySprite = () => undefined;
+  rejectsFood(() => g.driver.executeTugPlan(g.plan), "explicit null");
+});
+await test("execution probe completes the user sequence without mutating input or consuming reward RNG", () => {
+  const sample = createTugExecutionSample(), before = JSON.stringify(sample), result = probeTugExecution(sample);
+  equal(result.frames.map(frame => frame.plan.position), [-1, 1, 5, 9, 13, 13]);
+  equal([result.goal.status, result.goal.plan.status], [5, 1]); equal(result.randomSamples, [0]);
+  equal(result.requests.filter(row => row.name === "handleRewarded").length, 1);
+  equal(JSON.stringify(sample), before);
+});
+await test("execution probe can inspect other handoffs but rejects running unimplemented plans", () => {
+  const sample = createTugExecutionSample(); sample.sprites.toy.scene.grabbing = null;
+  sample.operations = [{ op: "goal" }];
+  equal(probeTugExecution(sample).goal.plan.id, 64);
+  sample.operations.push({ op: "plan" });
+  rejectsFood(() => probeTugExecution(sample), "outside this tug execution probe");
+  const contained = createTugExecutionSample(); contained.operations = [{ op: "goal" }];
+  contained.sprites.toy.scene.hostSprite = "support";
+  equal(probeTugExecution(contained).goal.plan.id, 96);
+  const held = createTugExecutionSample(); held.operations = [{ op: "goal" }];
+  held.sprites.toy.scene.grabbing = null; held.foodScene.children = ["actor"];
+  held.sprites.actor.scene.controlSprite = "toy";
+  const result = probeTugExecution(held);
+  equal([result.goal.plan.id, result.goal.field28], [106, 1]);
+  const blocked = createTugExecutionSample(); blocked.operations = [{ op: "goal" }];
+  blocked.sprites.toy.scene.rooted = true;
+  equal([probeTugExecution(blocked).goal.status, probeTugExecution(blocked).goal.plan.id], [5, -1]);
+});
+await test("execution probe traces pet tug alignment, event request and explicit step advance to reward", () => {
+  const sample = createTugExecutionSample();
+  sample.goal.secondary = "partner"; sample.goal.plan.secondary = "partner";
+  sample.operations = [{ op: "goal" }, { op: "plan", goalStatus: 1 }, { op: "plan", status: 3 },
+    { op: "plan", status: 5 }, { op: "goal" }];
+  const before = JSON.stringify(sample), result = probeTugExecution(sample);
+  equal(result.frames.map(frame => frame.plan.position), [-1, 45, 53, 57, 57]);
+  equal(result.goal.status, 5); equal(result.randomSamples, []);
+  equal(result.requests.find(row => row.name === "pushEvent").args, ["partner", 33, "empty", "actor"]);
+  equal(JSON.stringify(sample), before);
+});
+await test("execution probe rejects malformed operations, missing randomness and stale references", () => {
+  const sample = createTugExecutionSample(); sample.randomSequence = [];
+  rejectsFood(() => probeTugExecution(sample), "randomSequence exhausted");
+  sample.operations = [{ op: "surprise" }]; rejectsFood(() => probeTugExecution(sample), "Unknown execution operation");
+  sample.operations = [{ op: "plan", status: "3" }]; rejectsFood(() => probeTugExecution(sample), "signed status");
+  sample.goal.primary = "missing"; rejectsFood(() => probeTugExecution(sample), "Unknown execution sprite reference");
+});
+
+await test("favorite ranking uses saved-key order and the highest raw attitude above zero", () => {
+  const fixture = favoriteCase(); fixture.second(30);
+  const result = fixture.rank();
+  equal(result.rows.map(row => row.value), [50, 80]);
+  equal(result.selected.id, 102); equal(result.score, 80);
+  fixture.snapshot.personality.associations.values[1] = 0;
+  equal(fixture.rank().selected.id, 100);
+  fixture.snapshot.personality.associations.values = [-50, -100];
+  equal(fixture.rank().selected, null);
+});
+await test("favorite global resolution uses the first class instance even if its type fails", () => {
+  const fixture = favoriteCase(), wrong = { ...fixture.sprites.toy, adjectives: Array(37).fill(-1) };
+  fixture.world.getGlobalSprites = () => [wrong, fixture.sprites.toy];
+  equal(fixture.rank().selected, null);
+  equal(fixture.rank().rows[0].candidate, wrong);
+});
+await test("favorite global selection reloads the matched slot and accepts a late null cast", () => {
+  const fixture = favoriteCase(), values = [fixture.sprites.toy];
+  fixture.world.getGlobalSprites = () => values;
+  fixture.world.getClassId = value => { values[0] = null; return value.id; };
+  equal(fixture.rank().selected, null);
+  values[0] = fixture.sprites.toy;
+  fixture.world.getClassId = value => { fixture.snapshot.personality.associations.spriteKeys[0].id = 102; return value.id; };
+  const result = fixture.rank();
+  equal(result.selected.id, 100);
+  equal(result.rows[0].id, 100);
+});
+await test("favorite row GUID is not used for class resolution or as a shortcut to association weight", () => {
+  const fixture = favoriteCase();
+  fixture.snapshot.personality.associations.spriteKeys[0].guidHex = "f".repeat(32);
+  fixture.snapshot.personality.associations.values[0] = 100;
+  equal(fixture.rank().score, 50);
+});
+await test("favorite screening excludes pets wrong types and categories five and three in order", () => {
+  for (const value of [5, 3, 35]) {
+    const fixture = favoriteCase(); fixture.sprites.toy.adjectives[2] = value;
+    const result = fixture.rank();
+    equal(result.selected !== null, value === 35);
+    equal(result.calls.filter(call => call.name === "getEpochSeconds").length, value === 35 ? 1 : 0);
+    if (value !== 35) equal(result.calls.filter(call => call.name === "getAdjective" && call.args[1] === 2).length, value === 5 ? 1 : 2);
+  }
+  const fixture = favoriteCase(); fixture.world.isPet = () => true;
+  equal(fixture.rank().selected, null);
+});
+await test("favorite ranking repeats pet classification and samples time before descriptor reads", () => {
+  const fixture = favoriteCase(), result = fixture.rank();
+  equal(result.calls.filter(call => call.name === "isPet").length, 2);
+  const names = result.calls.map(call => call.name);
+  assert(names.indexOf("getEpochSeconds") < names.indexOf("getEmptySprite"), "Time call moved after empty check");
+  equal(result.rows[0].epochSeconds, 1700000000);
+});
+await test("favorite empty singleton uses fifty without association lookup or second pet test", () => {
+  const fixture = favoriteCase();
+  fixture.world.getEmptySprite = () => fixture.sprites.toy;
+  fixture.snapshot.personality.associations.spriteKeys[0].indices = [];
+  const result = fixture.rank();
+  equal(result.score, 50);
+  equal(result.rows[0].attitude, null);
+  equal(result.calls.filter(call => call.name === "isPet").length, 1);
+});
+await test("favorite descriptor updates flow between rows without changing input personality", () => {
+  const fixture = favoriteCase(); fixture.second();
+  Object.assign(fixture.snapshot.personality.spriteDescriptor[8], { base: 50, modifier: 10, period: 1 });
+  fixture.sprites.toy.adjectives[8] = 50;
+  const before = JSON.stringify(fixture.snapshot);
+  const result = fixture.rank(() => 1020);
+  equal(result.spriteDescriptor[8].modifier, 9);
+  equal(result.rows[1].attitude.comparison.receiver[8].modifier, 9);
+  equal(JSON.stringify(fixture.snapshot), before);
+});
+await test("favorite availability checks only the winning pointer rather than promoting a lower-ranked toy", () => {
+  const fixture = favoriteCase(); fixture.second();
+  fixture.snapshot.foodScene.children = ["toy"];
+  const result = fixture.available();
+  equal(result.favorite.selected.id, 102);
+  equal(result.collection.matches.map(value => value.id), [100]);
+  equal(result.selected, null);
+});
+await test("favorite collection still runs when memory has no keys", () => {
+  const fixture = favoriteCase(); fixture.snapshot.personality.associations.spriteKeys = [];
+  fixture.world.getGlobalSprites = unexpectedSample;
+  const result = fixture.available();
+  equal(result.favorite.calls, []);
+  equal(result.collection.matches.map(value => value.id), [100]);
+  equal(result.selected, null);
+});
+await test("favorite ranking does not screen deletion but availability does", () => {
+  const fixture = favoriteCase(); fixture.second();
+  fixture.sprites.support.scene.deleteFlag = 255;
+  const result = fixture.available();
+  equal(result.favorite.selected.id, 102);
+  equal(result.selected, null);
+});
+await test("extra favorite exclusions preserve normal toy collection while rejecting type thirty-three and adjective eight above ninety-nine", () => {
+  const fixture = favoriteCase();
+  for (const [type, value, accepted] of [[33, 99, false], [35, 100, false], [35, 99, true], [35, -1, true]]) {
+    fixture.sprites.toy.adjectives[2] = type; fixture.sprites.toy.adjectives[8] = value;
+    equal(collectSceneToys(null, fixture.world).matches.length, 1);
+    equal(collectSceneToys(null, fixture.world, { excludeSpecial: true }).matches.length, accepted ? 1 : 0);
+  }
+});
+await test("recursive toy gathering is preorder and descends through rejected and deleted enabled hosts", () => {
+  const fixture = favoriteCase();
+  fixture.snapshot.foodScene.children = ["support"];
+  fixture.sprites.support.scene.hostEnabled = true; fixture.sprites.support.scene.children = ["toy"];
+  equal(collectSceneToys(null, fixture.world).matches, []);
+  equal(collectSceneToys(null, fixture.world, { recursive: true }).matches, [fixture.sprites.toy]);
+  fixture.sprites.support.scene.deleteFlag = 1;
+  equal(fixture.available().selected, fixture.sprites.toy);
+});
+await test("recursive area gathering can duplicate pet-held toys but the separate pet-host pass stays flat", () => {
+  const fixture = favoriteCase(); fixture.snapshot.foodScene.children = ["partner"];
+  fixture.sprites.partner.scene.children = ["toy"]; fixture.sprites.partner.scene.hostEnabled = true;
+  equal(fixture.available().collection.matches.map(value => value.id), [100, 100]);
+  fixture.sprites.partner.scene.hostEnabled = false;
+  fixture.sprites.partner.scene.children = ["support"]; fixture.sprites.support.scene.hostEnabled = true;
+  fixture.sprites.support.scene.children = ["toy"];
+  equal(fixture.available().collection.matches, []);
+});
+await test("recursive scans skip initial nulls but error if a screen replaces the host slot with null", () => {
+  const fixture = favoriteCase();
+  equal(scanRecursiveHostChildren([null], unexpectedSample, unexpectedSample).screenings, []);
+  const children = [fixture.sprites.toy];
+  rejectsFood(() => scanRecursiveHostChildren(children, () => {
+    children[0] = null; return { matched: false };
+  }, unexpectedSample), "null sprite");
+});
+await test("recursive scans retain duplicates, traverse unmatched hosts and bound cycles without stack recursion", () => {
+  const fixture = favoriteCase(), toy = fixture.sprites.toy, host = fixture.sprites.support;
+  const result = scanRecursiveHostChildren([host, toy], value => ({ matched: value === toy }),
+    value => value === host ? [toy] : null);
+  equal(result.matches, [toy, toy]);
+  equal(result.screenings.map(row => row.depth), [0, 1, 0]);
+  rejectsFood(() => scanRecursiveHostChildren([host], () => ({ matched: false }), () => [host], 8), "inspection budget");
+});
+await test("recursive collection shares its aggregate budget with the later flat pet scan", () => {
+  const fixture = favoriteCase();
+  fixture.world.getAreaChildren = () => Array(32768).fill(null);
+  equal(collectSceneToys(null, fixture.world, { recursive: true }).matches, []);
+  fixture.world.getAreaChildren = () => Array(32769).fill(null);
+  rejectsFood(() => collectSceneToys(null, fixture.world, { recursive: true }), "65536-entry");
+});
+await test("favorite global search bounds repeated failed class lookups and reached null registry entries", () => {
+  const fixture = favoriteCase();
+  fixture.world.getGlobalSprites = () => [null];
+  rejectsFood(fixture.rank, "null sprite");
+  fixture.world.getGlobalSprites = () => Array(65536).fill(fixture.sprites.support);
+  rejectsFood(fixture.rank, "inspection budget");
+});
+await test("favorite projection exposes missing clocks and native empty-link errors rather than inventing preferences", () => {
+  const fixture = favoriteCase();
+  fixture.world.getEpochSeconds = () => undefined;
+  rejectsFood(fixture.rank, "signed integer");
+  fixture.world.getEpochSeconds = () => 0;
+  fixture.snapshot.personality.associations.spriteKeys[0].indices = [];
+  rejectsFood(fixture.rank, "divide by zero");
+});
+await test("generic favorite probe returns the acquired favorite on the failed twenty-five-percent branch", () => {
+  const snapshot = createToyProbeSample(), before = JSON.stringify(snapshot);
+  snapshot.match.tests[0].value = 29;
+  const result = probeToySearch(snapshot);
+  equal(result.reason, "favorite"); equal(result.selected.id, 100);
+  equal(result.randomSamples, [100]); equal(result.favorites[0].favorite.score, 50);
+  snapshot.match.tests[0].value = 35;
+  equal(JSON.stringify(snapshot), before);
+});
+await test("generic favorite probe continues through normal search on a successful twenty-five-percent branch", () => {
+  const snapshot = createToyProbeSample(); snapshot.randomSequence = [96, 200, 0];
+  const result = probeToySearch(snapshot);
+  equal(result.reason, "random-candidate"); equal(result.randomSamples, [96, 200, 0]);
+  equal(result.collections.length, 1);
+});
+await test("generic favorite probe uses native container gating and skips its favorite chance for rooted toys", () => {
+  const snapshot = createToyProbeSample(); snapshot.sprites.toy.scene.rooted = true;
+  snapshot.randomSequence = [200];
+  const result = probeToySearch(snapshot);
+  equal(result.selected, null); equal(result.randomSamples, [200]);
+  equal(result.favorites[0].selected.id, 100);
+});
+await test("generic favorite probe can fall back after its winning favorite is unavailable", () => {
+  const fixture = favoriteCase(); fixture.second();
+  fixture.snapshot.foodScene.children = ["toy"]; fixture.snapshot.randomSequence = [200, 0];
+  const result = probeToySearch(fixture.snapshot);
+  equal(result.favorites[0].favorite.selected.id, 102);
+  equal(result.favorites[0].selected, null);
+  equal(result.selected.id, 100); equal(result.randomSamples, [200, 0]);
+});
+await test("favorite-disabled probe avoids favorite inputs and reports reached random exhaustion", () => {
+  const snapshot = createToyProbeSample();
+  snapshot.preferFavorite = false; delete snapshot.globalSprites; delete snapshot.epochSeconds;
+  snapshot.randomSequence = [200, 0];
+  const result = probeToySearch(snapshot);
+  equal(result.favorites, []); equal(result.reason, "random-candidate");
+  assert(result.spriteDescriptor !== snapshot.personality.spriteDescriptor, "Output descriptor aliases input");
+  snapshot.randomSequence = [200];
+  rejectsFood(() => probeToySearch(snapshot), "randomSequence exhausted");
+});
+await test("native holder and container null paths do not query the world", () => {
+  const { context } = worldContextCase();
+  equal(context.getSpriteHoldingSprite(null), null);
+  equal(context.isSpriteInContainer(null), false);
+  equal(context.isSpriteInStrongContainer(null), false);
+  equal(context.calls, []);
+});
+await test("native holder prioritizes cursor identity and rereads the cursor after a grabbing match", () => {
+  const fixture = worldContextCase(), { sprites, world, context } = fixture;
+  world.getAreaChildren = unexpectedSample;
+  equal(context.getSpriteHoldingSprite(sprites.cursor), sprites.cursor);
+  equal(context.calls.map(call => call.name), ["getCursor", "getCursor"]);
+  context.calls.length = 0;
+  const cursors = [sprites.cursor, sprites.case, sprites.support];
+  world.getCursor = () => cursors.shift(); world.getGrabbing = () => sprites.case;
+  equal(context.getSpriteHoldingSprite(sprites.toy), sprites.support);
+  equal(context.calls.map(call => call.name), ["getCursor", "getGrabbing", "getCursor", "getCursor"]);
+});
+await test("native holder screens all area pets then returns the first matching control pointer", () => {
+  const { snapshot, sprites, context } = worldContextCase();
+  snapshot.foodScene.children = ["partner", "actor"];
+  sprites.actor.scene.controlSprite = "toy"; sprites.partner.scene.controlSprite = "toy";
+  equal(context.getSpriteHoldingSprite(sprites.toy), sprites.partner);
+  equal(context.calls.filter(call => call.name === "isPet").map(call => call.args[0].id), [2, 1]);
+  equal(context.calls.filter(call => call.name === "getControlSprite").map(call => call.args[0].id), [2]);
+});
+await test("native holder skips deleted pets and does not recurse through host children", () => {
+  const { snapshot, sprites, context } = worldContextCase();
+  snapshot.foodScene.children = ["partner"]; sprites.partner.scene.deleteFlag = 1;
+  sprites.partner.scene.controlSprite = "toy"; sprites.support.scene.children = ["actor"];
+  equal(context.getSpriteHoldingSprite(sprites.toy), null);
+  equal(context.calls.filter(call => call.name === "getControlSprite"), []);
+});
+await test("native holder identity is not class equality and a reloaded null pet is an explicit error", () => {
+  const { sprites, world, context } = worldContextCase();
+  world.getAreaChildren = () => [sprites.partner];
+  world.getControlSprite = () => ({ ...sprites.toy });
+  equal(context.getSpriteHoldingSprite(sprites.toy), null);
+  const children = [sprites.partner];
+  world.getAreaChildren = () => children;
+  world.isPet = () => { children[0] = null; return true; };
+  rejectsFood(() => context.getSpriteHoldingSprite(sprites.toy), "null sprite");
+});
+await test("pet-held sprites bypass both container checks even when rooted or ungrabbable", () => {
+  const { snapshot, sprites, world, context } = worldContextCase();
+  snapshot.foodScene.children = ["partner"]; sprites.partner.scene.controlSprite = "toy";
+  sprites.toy.scene.rooted = true; sprites.toy.scene.grabable = false;
+  world.predicate1c = unexpectedSample; world.getRooted = unexpectedSample;
+  equal(context.isSpriteInContainer(sprites.toy), false);
+  equal(context.isSpriteInStrongContainer(sprites.toy), false);
+});
+await test("ordinary containers distinguish nonpet hosts pet hosts and rooted free sprites", () => {
+  const { sprites, context } = worldContextCase();
+  sprites.toy.scene.hostSprite = "case";
+  equal(context.isSpriteInContainer(sprites.toy), true);
+  sprites.toy.scene.hostSprite = "partner";
+  equal(context.isSpriteInContainer(sprites.toy), false);
+  sprites.toy.scene.rooted = true;
+  equal(context.isSpriteInContainer(sprites.toy), true);
+  sprites.toy.scene.hostSprite = null;
+  equal(context.isSpriteInContainer(sprites.toy), true);
+});
+await test("container host rereads retain native disappearing-pointer errors", () => {
+  const { sprites, world, context } = worldContextCase();
+  let hosts = [sprites.case, null];
+  world.getHostAsSprite = () => hosts.shift();
+  rejectsFood(() => context.isSpriteInContainer(sprites.toy), "null sprite");
+  hosts = [null, sprites.case, null];
+  rejectsFood(() => context.isSpriteInStrongContainer(sprites.toy), "null sprite");
+});
+await test("strong container special predicate returns state-equals-one without later rooted checks", () => {
+  const { sprites, world, context } = worldContextCase();
+  sprites.toy.willingness.predicate1c = true; world.getRooted = unexpectedSample;
+  for (const state of [-1, 0, 1, 2]) {
+    sprites.toy.scene.shelfState = state;
+    equal(context.isSpriteInStrongContainer(sprites.toy), state === 1);
+  }
+});
+await test("strong container grabbability uses predicate264 only when required", () => {
+  const { sprites, world, context } = worldContextCase();
+  world.predicate264 = unexpectedSample;
+  equal(context.isSpriteInStrongContainer(sprites.toy), false);
+  sprites.toy.scene.grabable = false;
+  world.predicate264 = () => false;
+  equal(context.isSpriteInStrongContainer(sprites.toy), true);
+  world.predicate264 = () => true;
+  equal(context.isSpriteInStrongContainer(sprites.toy), false);
+});
+await test("strong container type-ten byte is captured early but tested after rooted and shelf checks", () => {
+  const { sprites, world, context } = worldContextCase();
+  sprites.toy.adjectives[2] = 10; sprites.toy.scene.field3c6c = 0;
+  equal(context.isSpriteInStrongContainer(sprites.toy), true);
+  assert(context.calls.some(call => call.name === "getRooted"), "Rooted read was incorrectly skipped");
+  sprites.toy.scene.field3c6c = 255;
+  equal(context.isSpriteInStrongContainer(sprites.toy), false);
+  world.getField3c6c = () => -1;
+  rejectsFood(() => context.isSpriteInStrongContainer(sprites.toy), "byte");
+  sprites.toy.adjectives[2] = 35;
+  equal(context.isSpriteInStrongContainer(sprites.toy), false);
+});
+await test("strong container checks minimized shelf before rooted and host restrictions", () => {
+  const { sprites, world, context } = worldContextCase();
+  sprites.toy.scene.hostSprite = "case"; sprites.case.scene.caseState = 0;
+  world.getRooted = unexpectedSample;
+  equal(context.isSpriteInStrongContainer(sprites.toy), true);
+  sprites.case.scene.caseState = 1; world.getRooted = () => false;
+  equal(context.isSpriteInStrongContainer(sprites.toy), false);
+  sprites.case.scene.field353c = 0;
+  equal(context.isSpriteInStrongContainer(sprites.toy), true);
+});
+await test("strong container final type-sixteen test belongs to actor rather than target or container", () => {
+  const { sprites, context } = worldContextCase();
+  sprites.toy.scene.hostSprite = "case"; sprites.toy.adjectives[2] = 16;
+  equal(context.isSpriteInStrongContainer(sprites.toy), false);
+  sprites.actor.adjectives[2] = 16;
+  equal(context.isSpriteInStrongContainer(sprites.toy), true);
+  sprites.toy.scene.hostSprite = null;
+  equal(context.isSpriteInStrongContainer(sprites.toy), false);
+});
+await test("alignment involvement examines the other pet and slot zero ignores the priority threshold", () => {
+  const { snapshot, sprites, context } = worldContextCase();
+  snapshot.registeredGoals = [{ field14: 1 }];
+  sprites.partner.goalSlots[0] = { goalIndex: 0, priority: -2147483648, secondary: "partner" };
+  equal(context.alreadyInvolvedWith(sprites.partner, 19, false), true);
+  equal(context.calls.filter(call => call.name === "getGoalSlot").map(call => call.args[0].id), [2]);
+});
+await test("alignment later slots require priority ninety-eight and stop at the first inactive slot", () => {
+  const { snapshot, sprites, context } = worldContextCase();
+  snapshot.registeredGoals = [{ field14: 255 }];
+  sprites.partner.goalSlots[0] = { goalIndex: 0, priority: 0, secondary: null };
+  sprites.partner.goalSlots[1] = { goalIndex: 0, priority: 97, secondary: "actor" };
+  equal(context.isPetInAlignmentGoal(sprites.partner), false);
+  sprites.partner.goalSlots[1].priority = 98;
+  equal(context.isPetInAlignmentGoal(sprites.partner), true);
+  sprites.partner.goalSlots[0].goalIndex = -1;
+  equal(context.isPetInAlignmentGoal(sprites.partner), false);
+});
+await test("alignment requires a flagged registry goal and pet secondary with explicit invalid-registry errors", () => {
+  const { snapshot, sprites, world, context } = worldContextCase();
+  snapshot.registeredGoals = [{ field14: 0 }];
+  sprites.partner.goalSlots[0] = { goalIndex: 0, priority: 98, secondary: "actor" };
+  equal(context.isPetInAlignmentGoal(sprites.partner), false);
+  snapshot.registeredGoals[0].field14 = 1; sprites.partner.goalSlots[0].secondary = "toy";
+  equal(context.isPetInAlignmentGoal(sprites.partner), false);
+  sprites.partner.goalSlots[0].goalIndex = 99;
+  rejectsFood(() => context.isPetInAlignmentGoal(sprites.partner), "null goal");
+  sprites.partner.goalSlots[0].secondary = null;
+  equal(context.isPetInAlignmentGoal(sprites.partner), false);
+  sprites.partner.goalSlots[0].goalIndex = -2; sprites.partner.goalSlots[0].secondary = "actor";
+  world.getRegisteredGoal = () => ({ field14: 1 });
+  rejectsFood(() => context.isPetInAlignmentGoal(sprites.partner), "null goal");
+});
+await test("own involvement scans ten slots through holes and excludes registry index sixty-five", () => {
+  const { sprites, context } = worldContextCase();
+  sprites.actor.goalSlots[9] = { goalIndex: 123, priority: 98, primary: "partner", secondary: "missing" };
+  equal(context.alreadyInvolvedWith(sprites.partner, 19, false), true);
+  assert(!context.calls.some(call => call.name === "getGoalTarget" && call.args[1] === "secondary"), "Read bypassed secondary");
+  sprites.actor.goalSlots[9].goalIndex = 65;
+  equal(context.alreadyInvolvedWith(sprites.partner, 19, false), false);
+  sprites.actor.goalSlots[9].goalIndex = 123; sprites.actor.goalSlots[9].priority = 97;
+  equal(context.alreadyInvolvedWith(sprites.partner, 19, false), false);
+});
+await test("own involvement checks secondary identity and ignores eleventh slot", () => {
+  const { sprites, context } = worldContextCase();
+  sprites.actor.goalSlots[9] = { goalIndex: -2, priority: 98, primary: "toy", secondary: "partner" };
+  equal(context.alreadyInvolvedWith(sprites.partner, 19, false), true);
+  sprites.actor.goalSlots[10] = sprites.actor.goalSlots[9];
+  sprites.actor.goalSlots[9] = { goalIndex: -1 };
+  equal(context.alreadyInvolvedWith(sprites.partner, 19, false), false);
+});
+await test("involvement event exemption and override bypass even target and goal dereferences", () => {
+  const { world, context } = worldContextCase(); world.getGoalSlot = unexpectedSample;
+  for (const event of [24, 25, 36, 37]) equal(context.alreadyInvolvedWith(null, event, false), false);
+  for (const event of [23, 38]) {
+    equal(context.alreadyInvolvedWith(null, event, true), false);
+    rejectsFood(() => context.alreadyInvolvedWith(null, event, false), "requires a pet");
+  }
+});
+await test("native biorhythm getter reads the target pet but returns fifty for nonpets", () => {
+  const { sprites, world, context } = worldContextCase();
+  sprites.partner.willingness.biorhythms[8] = 29;
+  equal(context.getPetBiorhythm(sprites.partner, 8), 29);
+  world.getBiorhythm = unexpectedSample;
+  equal(context.getPetBiorhythm(sprites.toy, 8), 50);
+  rejectsFood(() => context.getPetBiorhythm(null, 8), "null sprite");
+});
+await test("world context probe independently replaces supplied container observations", () => {
+  const snapshot = createTugProbeSample();
+  snapshot.useNativeWorldContext = true; snapshot.observations.strongContainer = true;
+  equal(probeTugGoal(snapshot).filterValue, 534);
+  snapshot.sprites.toy.scene.rooted = true;
+  equal(probeTugGoal(snapshot).reason, "strong-container");
+  snapshot.foodScene.children = ["partner"]; snapshot.sprites.partner.scene.controlSprite = "toy";
+  equal(probeTugGoal(snapshot).filterValue, 534);
+  snapshot.useNativeWorldContext = false;
+  equal(probeTugGoal(snapshot).reason, "strong-container");
+});
+await test("world context and native toy search share the probe without additional random draws", () => {
+  const { snapshot } = toySearchCase();
+  snapshot.useNativeWorldContext = true; snapshot.observations.alreadyInvolved = true;
+  snapshot.observations.actorAge = 100;
+  const before = JSON.stringify(snapshot), result = probeTugGoal(snapshot);
+  equal(result.filterValue, 85); equal(result.randomSamples, [0, 200, 0]);
+  equal(result.worldContextCalls.filter(call => call.name === "getBiorhythm").map(call => call.args[1]), [8, 8]);
+  equal(JSON.stringify(snapshot), before);
+  snapshot.sprites.actor.willingness.biorhythms[8] = 50;
+  equal(probeTugGoal(snapshot).reason, "adult-relationship-range");
+});
+await test("world context involvement rejects before native toy discovery and preserves only nearby randomness", () => {
+  const { snapshot } = toySearchCase(); snapshot.useNativeWorldContext = true;
+  snapshot.sprites.actor.goalSlots[9] = { goalIndex: 20, priority: 98, primary: "partner", secondary: "missing" };
+  const result = probeTugGoal(snapshot);
+  equal(result.reason, "already-involved"); equal(result.randomSamples, [0]); equal(result.toySearchEvaluations, []);
+  assert(JSON.stringify(result).length > 0, "Trace serialization evaluated an unused target");
+});
+await test("world context invalid reached observations are explicit while early rejection skips them", () => {
+  const snapshot = createTugProbeSample(); snapshot.useNativeWorldContext = true;
+  snapshot.sprites.toy.scene.grabable = 1;
+  rejectsFood(() => probeTugGoal(snapshot), "boolean");
+  snapshot.age = 5; delete snapshot.foodScene;
+  equal(probeTugGoal(snapshot).worldContextCalls, []);
+  snapshot.useNativeWorldContext = "true";
+  rejectsFood(() => probeTugGoal(snapshot), "must be a boolean");
+});
+await test("all native tug modes preserve shared state and randomness through discovery memory and food placement", () => {
+  const { snapshot: s } = toySearchCase();
+  Object.assign(s, { useNativeWorldContext: true, useRelationshipMemory: true,
+    useNativeFoodAcceptance: true, useNativeFoodScene: true });
+  s.foodScene.children.push("support");
+  s.sprites.actor.willingness.finickiness = 51; s.sprites.partner.willingness.finickiness = 51;
+  s.sprites.toy.adjectives[7] = 2; s.sprites.toy.adjectives[12] = 1;
+  s.personality.spriteDescriptor[7].base = 0; s.personality.spriteDescriptor[40].base = 0;
+  s.personality.spriteDescriptor[39].base = 8;
+  s.personality.associations.spriteKeys.push({ id: 2, guidHex: "2".repeat(32), indices: [0] });
+  Object.assign(s.relationshipPersonalities.partner.associations, {
+    spriteKeys: [{ id: 1, guidHex: "1".repeat(32), indices: [0] }], values: [0], timestamps: [0] });
+  const before = JSON.stringify(s), result = probeTugGoal(s);
+  equal(result.filterValue, 85); equal(result.randomSamples, [0, 200, 0]);
+  equal(result.relationshipEvaluations.length, 5); equal(result.foodEvaluations.length, 1);
+  equal(result.toySearchEvaluations.length, 1); equal(result.foodSceneEvaluations.length, 1);
+  equal(result.worldContextCalls.length, 15);
+  equal(JSON.stringify(s), before);
+});
+await test("toy collection checks type six and excludes types sixteen and twenty-eight in native order", () => {
+  for (const [kind, type, accepted, indices] of [[6, 35, true, [0, 2, 2]], [6, 16, false, [0, 2]],
+    [6, 28, false, [0, 2, 2]], [0, 35, false, [0]], [6, 33, true, [0, 2, 2]]]) {
+    const fixture = toySearchCase();
+    fixture.sprites.toy.adjectives[0] = kind; fixture.sprites.toy.adjectives[2] = type;
+    fixture.sprites.case.scene.children = ["toy"];
+    const result = collectSceneToys(fixture.sprites.case, fixture.world);
+    equal(result.matches.length, accepted ? 1 : 0);
+    equal(result.scans[0].screenings[0].calls.filter(call => call.name === "getAdjective").map(call => call.args[1]), indices);
+    equal(result.calls.map(call => call.name), ["getHostChildren"]);
+  }
+});
+await test("toy collection appends pet-held toys after area toys and retains duplicates without recursive descent", () => {
+  const fixture = toySearchCase();
+  fixture.sprites.partner.scene.children = ["toy"];
+  fixture.sprites.toy.scene.children = ["toy"];
+  const before = JSON.stringify(fixture.snapshot);
+  const result = collectSceneToys(null, fixture.world);
+  equal(result.matches.map(value => value.id), [100, 100]);
+  equal(result.scans.map(scan => typeof scan.source === "string" ? scan.source : scan.source.id),
+    ["area", "area-pets", 2]);
+  equal(result.calls.map(call => call.name), ["getAreaChildren", "getAreaChildren",
+    "getShouldIBeDeleted", "isPet", "getShouldIBeDeleted", "isPet", "getHostChildren"]);
+  equal(JSON.stringify(fixture.snapshot), before);
+});
+await test("toy collection rereads the area for pet discovery and ignores deleted pet hosts", () => {
+  const fixture = toySearchCase();
+  fixture.sprites.partner.scene.children = ["toy"];
+  let reads = 0;
+  fixture.world.getAreaChildren = () => ++reads === 1 ? [] : [fixture.sprites.partner];
+  equal(collectSceneToys(null, fixture.world).matches, [fixture.sprites.toy]);
+  fixture.sprites.partner.scene.deleteFlag = 255; reads = 0;
+  fixture.world.getHostChildren = unexpectedSample;
+  equal(collectSceneToys(null, fixture.world).matches, []);
+});
+await test("toy collection drops nulls reloaded from successful host slots before publication", () => {
+  const fixture = toySearchCase(), children = [fixture.sprites.toy];
+  fixture.world.getHostChildren = () => children;
+  fixture.world.getShouldIBeDeleted = () => { children[0] = null; return false; };
+  const result = collectSceneToys(fixture.sprites.case, fixture.world);
+  equal(result.scans[0].matches, [null]);
+  equal(result.matches, []);
+});
+await test("generic toy search consumes a shelf coin flip before pruning and a choice even for one survivor", () => {
+  const fixture = toySearchCase(), result = fixture.run();
+  equal(fixture.consumed, [200, 0]);
+  equal(result.selection, { raw: 0, draw: 0, count: 1, index: 0 });
+  equal(result.reason, "random-candidate");
+  assert(result.selected === fixture.sprites.toy, "Lost selected sprite identity");
+  equal(result.collections[0].recursive, false);
+  equal(result.collections[0].excludeSpecial, false);
+  equal(result.collections[0].append, false);
+});
+await test("generic toy search empty collection skips the fifty-percent draw but still checks the shelf", () => {
+  const fixture = toySearchCase(); fixture.world.getAllToys = () => [];
+  const result = fixture.run([]);
+  equal(result.reason, "no-unrooted-known-toys");
+  equal(fixture.consumed, []);
+  equal(result.calls.map(call => call.name), ["getAllToys", "isShelfHere"]);
+});
+await test("generic toy search appends shelf candidates only after a successful coin flip and open shelf", () => {
+  const fixture = toySearchCase(); fixture.world.isShelfHere = () => true;
+  const result = fixture.run([196, 4]);
+  equal(result.collections.map(item => [item.holder?.id ?? null, item.append]), [[null, false], [103, true]]);
+  equal(result.candidates.length, 2);
+  equal(result.selection.index, 1);
+  fixture.world.isShelfMinimized = () => true;
+  equal(fixture.run([196, 0]).collections.length, 1);
+  fixture.world.isShelfHere = unexpectedSample;
+  equal(fixture.run([200, 0]).collections.length, 1);
+});
+await test("generic toy search can fall back to shelf without a coin flip and passes a late null case through", () => {
+  const fixture = toySearchCase();
+  fixture.world.isShelfHere = () => true; fixture.world.getCase = () => null;
+  let calls = 0;
+  fixture.world.getAllToys = request => {
+    calls++; equal(request.holder, null);
+    return request.append ? [fixture.sprites.toy] : [];
+  };
+  const result = fixture.run([0]);
+  equal(calls, 2);
+  equal(result.selected, fixture.sprites.toy);
+  equal(fixture.consumed, [0]);
+});
+await test("generic toy pruning keeps familiarity before rooted checks and adjective screening", () => {
+  const fixture = toySearchCase(), toy = fixture.sprites.toy;
+  const unknown = { ...toy, id: 106 }, rooted = { ...toy, scene: { ...toy.scene, rooted: true } };
+  fixture.world.getAllToys = () => [unknown, rooted, toy];
+  const result = fixture.run();
+  equal(result.familiarity.map(item => item.known), [false, true, true]);
+  equal(result.rooted.map(item => item.rooted), [true, false]);
+  equal(result.screenings.map(item => item.target), [toy]);
+  equal(result.selected, toy);
+});
+await test("generic toy search does not draw a final choice for unknown rooted or mismatched lists", () => {
+  for (const reason of ["unknown", "rooted", "mismatch"]) {
+    const fixture = toySearchCase();
+    if (reason === "unknown") fixture.snapshot.personality.associations.spriteKeys = [];
+    if (reason === "rooted") fixture.sprites.toy.scene.rooted = true;
+    if (reason === "mismatch") fixture.match.tests[0].value = 29;
+    const result = fixture.run([200]);
+    equal(result.selected, null);
+    equal(result.selection, null);
+    equal(result.screenings.length, reason === "mismatch" ? 1 : 0);
+    equal(fixture.consumed, [200]);
+  }
+});
+await test("generic toy favorite branch uses strict twenty-five percent and bypasses later matching", () => {
+  const fixture = toySearchCase();
+  fixture.match.tests[0].value = 29;
+  fixture.world.getAllToys = unexpectedSample;
+  const result = fixture.run([100], true);
+  equal(result.reason, "favorite");
+  equal(result.selected, fixture.sprites.toy);
+  equal(result.familiarity, []);
+  equal(result.selection, null);
+  equal(fixture.consumed, [100]);
+});
+await test("generic toy favorite null or container paths skip the twenty-five-percent sample", () => {
+  const fixture = toySearchCase();
+  fixture.world.getFavoriteToy = () => null;
+  fixture.world.isSpriteInContainer = unexpectedSample;
+  equal(fixture.run([200, 0], true).reason, "random-candidate");
+  fixture.world.getFavoriteToy = () => fixture.sprites.toy;
+  fixture.world.isSpriteInContainer = () => true;
+  equal(fixture.run([200, 0], true).reason, "random-candidate");
+  fixture.world.isSpriteInContainer = () => false;
+  equal(fixture.run([96, 200, 0], true).reason, "random-candidate");
+  equal(fixture.consumed, [96, 200, 0]);
+});
+await test("generic toy selection uses raw shifted by two modulo count rather than a percent bucket", () => {
+  const fixture = toySearchCase();
+  const toys = [fixture.sprites.toy, { ...fixture.sprites.toy }, { ...fixture.sprites.toy }];
+  fixture.world.getAllToys = () => toys;
+  for (const raw of [0, 3, 4, 7, 8, 12, 399, 400, 32767]) {
+    const result = fixture.run([200, raw]);
+    assert(result.selected === toys[(raw >> 2) % 3], `Wrong choice for raw ${raw}`);
+  }
+  fixture.world.getAllToys = () => Array(8200).fill(fixture.sprites.toy);
+  equal(fixture.run([200, 32767]).selection.index, 8191);
+});
+await test("generic toy errors stay explicit and favorite-only branches do not pre-read unrelated inputs", () => {
+  const fixture = toySearchCase();
+  fixture.world.getAllToys = () => null;
+  rejectsFood(fixture.run, "must return an array");
+  fixture.world.getAllToys = () => [fixture.sprites.toy]; fixture.world.getRooted = () => 0;
+  rejectsFood(fixture.run, "return a boolean");
+  equal(fixture.run([100], true).reason, "favorite");
+  fixture.world.getRooted = () => false;
+  rejectsFood(() => fixture.run([200]), "random exhausted");
+  rejectsFood(() => fixture.run([200, 32768]), "32767");
+});
+await test("native toy probe replaces supplied search outcomes and shares the ordered random stream", () => {
+  const fixture = toySearchCase(); fixture.snapshot.observations.found35 = null;
+  const before = JSON.stringify(fixture.snapshot), result = probeTugGoal(fixture.snapshot);
+  equal(result.filterValue, 85); equal(result.priority, 98);
+  equal(result.randomSamples, [0, 200, 0]);
+  equal(result.toySearchEvaluations.length, 1);
+  equal(result.toyCollections[0].matches.map(value => value.id), [100]);
+  equal(JSON.stringify(fixture.snapshot), before);
+});
+await test("toy collection bounds aggregate inspections including rejected entries and appended lists", () => {
+  const fixture = toySearchCase();
+  fixture.world.getAreaChildren = () => Array(32768).fill(null);
+  equal(collectSceneToys(null, fixture.world).matches, []);
+  fixture.world.getAreaChildren = () => Array(32769).fill(null);
+  rejectsFood(() => collectSceneToys(null, fixture.world), "65536-entry");
+  fixture.world.getAllToys = () => Array(65536).fill(null);
+  equal(fixture.run([200]).selected, null);
+  fixture.world.getAllToys = () => Array(65537).fill(null);
+  rejectsFood(fixture.run, "65536-entry");
+  fixture.world.getAllToys = request => Array(request.append ? 32769 : 32768).fill(null);
+  fixture.world.isShelfHere = () => true;
+  rejectsFood(() => fixture.run([0]), "65536-entry");
+  fixture.world.getHostChildren = undefined;
+  rejectsFood(() => collectSceneToys(fixture.sprites.case, fixture.world), "getHostChildren");
+});
+await test("native toy probe reruns collection and shelf randomness before type twenty-nine fallback", () => {
+  const fixture = toySearchCase();
+  fixture.sprites.toy.adjectives[2] = 29; fixture.snapshot.randomSequence = [0, 200, 200, 0];
+  const result = probeTugGoal(fixture.snapshot);
+  equal(result.filterValue, 85);
+  equal(result.toySearchEvaluations.map(entry => entry.reason), ["no-match", "random-candidate"]);
+  equal(result.toyCollections.length, 2);
+  equal(result.randomSamples, [0, 200, 200, 0]);
+});
+await test("native toy probe finds pet-held and open-shelf toys without inventing recursive discovery", () => {
+  const fixture = toySearchCase();
+  fixture.snapshot.foodScene.children = ["partner"]; fixture.sprites.partner.scene.children = ["toy"];
+  equal(probeTugGoal(fixture.snapshot).filterValue, 85);
+  fixture.snapshot.foodScene.children = []; fixture.sprites.case.scene.children = ["toy"];
+  fixture.snapshot.randomSequence = [0, 0];
+  const result = probeTugGoal(fixture.snapshot);
+  equal(result.filterValue, 85);
+  equal(result.toySearchEvaluations[0].collections.map(entry => entry.append), [false, true]);
+  equal(result.randomSamples, [0, 0]);
+});
+await test("native toy probe retains the found toy through later rejection and rejects unfamiliar targets", () => {
+  const fixture = toySearchCase(); fixture.snapshot.observations.actorAge = 50;
+  const result = probeTugGoal(fixture.snapshot);
+  equal(result.reason, "adult-relationship-range");
+  equal(result.primary.id, 100);
+  fixture.snapshot.observations.actorAge = 30;
+  fixture.snapshot.personality.associations.spriteKeys = [];
+  fixture.snapshot.randomSequence = [0, 200, 200];
+  equal(probeTugGoal(fixture.snapshot).reason, "no-toy-found");
+});
+await test("native toy discovery and food placement share the scene without mixing their traces or random draws", () => {
+  const fixture = toySearchCase(), snapshot = fixture.snapshot;
+  snapshot.useNativeFoodAcceptance = true; snapshot.useNativeFoodScene = true;
+  snapshot.foodScene.children.push("support");
+  fixture.sprites.actor.willingness.finickiness = 51;
+  fixture.sprites.partner.willingness.finickiness = 51;
+  fixture.sprites.toy.adjectives[7] = 2; fixture.sprites.toy.adjectives[12] = 1;
+  snapshot.personality.spriteDescriptor[7].base = 0;
+  snapshot.personality.spriteDescriptor[40].base = 0;
+  snapshot.personality.spriteDescriptor[39].base = 8;
+  const before = JSON.stringify(snapshot), result = probeTugGoal(snapshot);
+  equal(result.passedGates, true);
+  equal(result.randomSamples, [0, 200, 0]);
+  equal(result.toyCollections[0].matches.map(value => value.id), [100]);
+  equal(result.foodSceneEvaluations[0].matches.map(value => value.id), [102]);
+  assert(result.foodSpatialCalls.length > 0, "Food geometry was not evaluated");
+  equal(result.toySpatialCalls, []);
+  equal(JSON.stringify(snapshot), before);
+});
+await test("native toy probe modes are opt-in and inputs are only read when toy finding is reached", () => {
+  const fixture = toySearchCase(); fixture.snapshot.useNativeToySearch = "true";
+  rejectsFood(() => probeTugGoal(fixture.snapshot), "must be a boolean");
+  fixture.snapshot.useNativeToySearch = true; fixture.snapshot.useNativeWillingness = false;
+  rejectsFood(() => probeTugGoal(fixture.snapshot), "requires native willingness");
+  fixture.snapshot.useNativeWillingness = true; fixture.snapshot.age = 5;
+  delete fixture.snapshot.foodScene;
+  equal(probeTugGoal(fixture.snapshot).toySearchEvaluations, []);
+  fixture.snapshot.useNativeToySearch = false;
+  equal(probeTugGoal(fixture.snapshot).toySearchEvaluations, null);
+});
+await test("native adjective comparisons retain equality and inclusive ordering", () => {
+  for (const [actual, expected] of [[74, 75], [75, 75], [76, 75], [-2147483648, 2147483647]]) {
+    equal([0, 1, 2, 3].map(op => testAdjectiveValue(actual, op, expected)),
+      [actual === expected, actual >= expected, actual <= expected, actual !== expected]);
+  }
+});
+await test("native adjective near tests keep strict ten and twenty limits with signed overflow", () => {
+  for (const [op, limit] of [[4, 10], [5, 20]]) {
+    for (const delta of [-limit, -limit + 1, 0, limit - 1, limit]) {
+      equal(testAdjectiveValue(50 + delta, op, 50), Math.abs(delta) < limit);
+    }
+    equal(testAdjectiveValue(-2147483648, op, 0), true);
+    equal(testAdjectiveValue(-2147483648, op, 2147483647), true);
+    equal(testAdjectiveValue(2147483647, op, 0), false);
+  }
+  equal(testAdjectiveValue(undefined, 6, undefined), false);
+  rejectsFood(() => testAdjectiveValue(0, "1", 0), "signed integer");
+  rejectsFood(() => testAdjectiveValue(0, 1, undefined), "signed values");
+});
+await test("native many-match null and deletion paths skip all adjective reads", () => {
+  equal(screenAdjectiveMatch(null, [], 0, {}).calls, []);
+  const fixture = spatialCase();
+  fixture.sprites.support.scene.deleteFlag = 255;
+  fixture.world.getAdjective = unexpectedSample;
+  const result = screenAdjectiveMatch(fixture.sprites.support, foodSceneRequest.tests, 0, fixture.world);
+  equal(result.matched, false);
+  equal(result.calls.map(call => call.name), ["getShouldIBeDeleted"]);
+});
+await test("native many-match all any and none preserve short-circuit order", () => {
+  const fixture = spatialCase();
+  const tests = [{ adjective: 8, test: 0, value: 75 }, { adjective: 23, test: 0, value: 74 },
+    { adjective: 0, test: 0, value: -1 }];
+  for (const [mode, matched, reads] of [[0, false, [8, 23]], [1, true, [8]], [2, false, [8]], [3, false, []]]) {
+    const result = screenAdjectiveMatch(fixture.sprites.support, tests, mode, fixture.world);
+    equal(result.matched, matched);
+    equal(result.calls.filter(call => call.name === "getAdjective").map(call => call.args[1]), reads);
+  }
+  for (const [mode, matched] of [[0, true], [1, false], [2, true], [-1, false]]) {
+    equal(screenAdjectiveMatch(fixture.sprites.support, [], mode, fixture.world).matched, matched);
+  }
+});
+await test("native many-match unknown operations skip the adjective getter rather than coercing values", () => {
+  const fixture = spatialCase();
+  fixture.world.getAdjective = unexpectedSample;
+  const result = screenAdjectiveMatch(fixture.sprites.support, [{ test: 99 }], 2, fixture.world);
+  equal(result.matched, true);
+  equal(result.tests[0].actual, null);
+  fixture.world.getShouldIBeDeleted = () => 1;
+  rejectsFood(() => screenAdjectiveMatch(fixture.sprites.support, [], 0, fixture.world), "return a boolean");
+});
+await test("native food host scan is ordered flat duplicate-preserving and excludes null/deleted entries", () => {
+  const fixture = spatialCase();
+  const support = fixture.sprites.support, low = fixture.sprites.toy;
+  low.children = [support];
+  low.adjectives[8] = 74;
+  const deleted = { ...support, scene: { ...support.scene, deleteFlag: 1 } };
+  const children = [low, null, support, deleted, support], before = JSON.stringify(children);
+  const result = findFoodSceneCandidates(children, foodSceneRequest, fixture.world);
+  equal(result.matches, [support, support]);
+  equal(result.screenings.length, 5);
+  equal(result.screenings[0].tests.length, 1);
+  equal(result.screenings[3].tests, []);
+  equal(JSON.stringify(children), before);
+});
+await test("native food host scan reloads the original slot after a successful screen", () => {
+  const fixture = spatialCase(), children = [fixture.sprites.support];
+  fixture.world.getShouldIBeDeleted = () => { children[0] = fixture.sprites.cursor; return false; };
+  const result = findFoodSceneCandidates(children, foodSceneRequest, fixture.world);
+  assert(result.screenings[0].target === fixture.sprites.support, "Screened the replacement instead of the original");
+  assert(result.matches[0] === fixture.sprites.cursor, "Did not reload the selected host slot");
+});
+await test("native food host scan validates supported flags and the exact inspection budget", () => {
+  equal(findFoodSceneCandidates(Array(65536).fill(null), foodSceneRequest, {}).screenings.length, 65536);
+  rejectsFood(() => findFoodSceneCandidates(Array(65537).fill(null), foodSceneRequest, {}), "65536");
+  for (const args of [[1, 0], [0, 1], [0], [], null]) {
+    rejectsFood(() => findFoodSceneCandidates([], { ...foodSceneRequest, searchArguments: args }, {}), "zero/zero");
+  }
+});
+await test("native spatial null location uses the actor while null rectangle uses the cursor", () => {
+  const fixture = spatialCase();
+  fixture.sprites.actor.scene.point = { x: 7, y: 9 };
+  fixture.sprites.cursor.scene.drawRect = { left: 1, top: 2, right: 3, bottom: 4 };
+  equal(fixture.readers.getSpriteLocation(null), { x: 7, y: 9 });
+  equal(fixture.readers.getSpriteDrawRect(null), { left: 1, top: 2, right: 3, bottom: 4 });
+  equal(fixture.readers.calls.map(call => call.name), ["getLocation", "getCursor", "getDrawRect"]);
+});
+await test("native shelf availability rereads the case and compares cast host identity", () => {
+  const fixture = spatialCase();
+  equal(fixture.readers.isShelfHere(), true);
+  equal(fixture.readers.calls.map(call => call.name), ["getCase", "getCase", "getHostAsArea", "getArea"]);
+  fixture.sprites.case.scene.hostArea = "other-room";
+  equal(fixture.readers.isShelfHere(), false);
+  fixture.sprites.case.scene.hostArea = null; fixture.snapshot.foodScene.area = null;
+  equal(fixture.readers.isShelfHere(), true);
+});
+await test("native shelf availability distinguishes absent case from a disappearing second pointer", () => {
+  const fixture = spatialCase();
+  fixture.world.getCase = () => null;
+  equal(fixture.readers.isShelfHere(), false);
+  equal(fixture.readers.calls.length, 1);
+  const sequence = [fixture.sprites.case, null];
+  fixture.world.getCase = () => sequence.shift();
+  rejectsFood(fixture.readers.isShelfHere, "dereference a null sprite");
+});
+await test("native shelf minimization rereads state and tests exact zero", () => {
+  for (const state of [-1, 0, 1, 2]) {
+    const fixture = spatialCase();
+    fixture.sprites.case.scene.caseState = state;
+    equal(fixture.readers.isShelfMinimized(), state === 0);
+    equal(fixture.readers.calls.filter(call => call.name === "getCase").length, 3);
+  }
+});
+await test("native shelf special predicate returns its state-one decision without consulting the case", () => {
+  for (const state of [-1, 0, 1, 2]) {
+    const fixture = spatialCase();
+    fixture.sprites.toy.willingness.predicate1c = true;
+    fixture.sprites.toy.scene.shelfState = state;
+    fixture.world.getCase = unexpectedSample;
+    equal(fixture.readers.isSpriteInShelf(fixture.sprites.toy), state === 1);
+    equal(fixture.readers.calls.map(call => call.name), ["predicate1c", "getTargetShelfState"]);
+  }
+});
+await test("native ordinary shelf membership uses cast sprite identity after checking shelf presence", () => {
+  const fixture = spatialCase();
+  fixture.sprites.toy.scene.hostSprite = "case";
+  equal(fixture.readers.isSpriteInShelf(fixture.sprites.toy), true);
+  equal(fixture.readers.calls.at(-2).name, "getHostAsSprite");
+  equal(fixture.readers.calls.at(-1).name, "getCase");
+  fixture.sprites.case.scene.hostArea = "other-room";
+  fixture.world.getHostAsSprite = unexpectedSample;
+  equal(fixture.readers.isSpriteInShelf(fixture.sprites.toy), false);
+});
+await test("native spatial normal paths keep target geometry without reading shell fields", () => {
+  const fixture = spatialCase();
+  fixture.sprites.toy.scene.hostSprite = "case";
+  fixture.world.getShell = unexpectedSample;
+  equal(fixture.readers.getSpriteLocation(fixture.sprites.toy), { x: 50, y: 50 });
+  equal(fixture.readers.getSpriteDrawRect(fixture.sprites.toy), { left: 0, top: 0, right: 100, bottom: 100 });
+});
+await test("native minimized shelf uses the distinct fallback and skips the second shell read when field274 is zero", () => {
+  const fixture = spatialCase();
+  fixture.sprites.toy.scene.hostSprite = "case";
+  fixture.sprites.case.scene.caseState = 0;
+  delete fixture.snapshot.relationshipShell.field30;
+  equal(fixture.readers.getSpriteLocation(fixture.sprites.toy), { x: 250, y: 250 });
+  equal(fixture.readers.calls.filter(call => call.name === "getShell").length, 1);
+  equal(fixture.readers.calls.filter(call => call.name === "getCase").length, 6);
+  equal(fixture.readers.getSpriteDrawRect(fixture.sprites.toy), { left: 240, top: 240, right: 260, bottom: 260 });
+});
+await test("native shelf substitution reads the second shell anew and uses case only for two nonzero fields", () => {
+  for (const field30 of [0, -1, 1]) {
+    const fixture = spatialCase();
+    fixture.sprites.toy.scene.hostSprite = "case";
+    fixture.sprites.case.scene.caseState = 0;
+    const shells = [{ field274: -1 }, { field30 }];
+    fixture.world.getShell = () => shells.shift();
+    equal(fixture.readers.getSpriteLocation(fixture.sprites.toy),
+      field30 === 0 ? { x: 250, y: 250 } : { x: 150, y: 150 });
+    equal(shells, []);
+  }
+});
+await test("native substitute rectangles preserve signed overflow and by-value points", () => {
+  const fixture = spatialCase();
+  fixture.sprites.toy.scene.hostSprite = "case"; fixture.sprites.case.scene.caseState = 0;
+  fixture.sprites.shelfFallback.scene.point = { x: 2147483647, y: -2147483648 };
+  equal(fixture.readers.getSpriteDrawRect(fixture.sprites.toy),
+    { left: 2147483637, top: 2147483638, right: -2147483639, bottom: -2147483638 });
+  const result = fixture.readers.getSpriteLocation(fixture.sprites.toy);
+  fixture.sprites.shelfFallback.scene.point.x = 0;
+  equal(result.x, 2147483647);
+  equal(fixture.readers.calls.at(-1).value.x, 2147483647);
+});
+await test("native spatial reached missing identities states and geometry are explicit errors", () => {
+  let fixture = spatialCase(); fixture.world.getHostAsArea = () => undefined;
+  rejectsFood(fixture.readers.isShelfHere, "explicit host identity");
+  fixture = spatialCase(); fixture.sprites.toy.willingness.predicate1c = 1;
+  rejectsFood(() => fixture.readers.getSpriteLocation(fixture.sprites.toy), "return a boolean");
+  fixture = spatialCase(); fixture.world.getLocation = () => ({ x: "1", y: 2 });
+  rejectsFood(() => fixture.readers.getSpriteLocation(null), "signed x/y");
+  fixture = spatialCase(); fixture.world.getCursor = () => null;
+  rejectsFood(() => fixture.readers.getSpriteDrawRect(null), "dereference a null sprite");
+  fixture = spatialCase(); fixture.sprites.toy.scene.hostSprite = "case"; fixture.sprites.case.scene.caseState = 0;
+  fixture.world.getShell = () => null;
+  rejectsFood(() => fixture.readers.getSpriteLocation(fixture.sprites.toy), "requires shell field274");
+});
+await test("native scene probe replaces supplied placement with screened children and native spatial outputs", () => {
+  const fixture = foodCase();
+  fixture.snapshot.useNativeFoodScene = true; fixture.descriptor[39].base = 8;
+  fixture.snapshot.foodPlacementCandidates = [];
+  fixture.target.foodLocation = null; fixture.snapshot.sprites.support.foodDrawRect = null;
+  const before = JSON.stringify(fixture.snapshot);
+  const result = probeTugGoal(fixture.snapshot);
+  equal(result.passedGates, true);
+  equal(result.foodSceneEvaluations[0].matches.map(value => value.id), [102]);
+  equal(result.foodSceneEvaluations[0].screenings[0].tests.map(test => test.actual), [75, 75]);
+  equal(result.randomSamples, [40]);
+  equal(JSON.stringify(fixture.snapshot), before);
+});
+await test("native scene probe enforces both 75 thresholds deletion flags and flat host membership", () => {
+  for (const [first, second, deleted, accepted] of [[74, 75, 0, false], [75, 74, 0, false],
+    [75, 75, 0, true], [76, 76, 0, true], [75, 75, 255, false]]) {
+    const fixture = foodCase();
+    fixture.snapshot.useNativeFoodScene = true; fixture.descriptor[39].base = 8;
+    const support = fixture.snapshot.sprites.support;
+    support.adjectives[8] = first; support.adjectives[23] = second; support.scene.deleteFlag = deleted;
+    const result = probeTugGoal(fixture.snapshot);
+    equal(result.passedGates, accepted);
+    if (!accepted) equal(result.foodEvaluations[0].placement.rectangles, []);
+  }
+});
+await test("native scene probe minimized-shelf geometry can reject otherwise matching food placement", () => {
+  const fixture = foodCase();
+  fixture.snapshot.useNativeFoodScene = true; fixture.descriptor[39].base = 8;
+  fixture.target.scene.hostSprite = "case";
+  fixture.snapshot.sprites.support.scene.hostSprite = "case";
+  fixture.snapshot.sprites.case.scene.caseState = 0;
+  const result = probeTugGoal(fixture.snapshot);
+  equal(result.reason, "primary-finicky");
+  equal(result.foodSceneEvaluations[0].matches.length, 1);
+  equal(result.foodEvaluations[0].placement.point, { x: 250, y: 250 });
+  equal(result.foodEvaluations[0].placement.rectangles[0].inset,
+    { left: 260, top: 240, right: 240, bottom: 260 });
+  equal(result.randomSamples, []);
+});
+await test("native scene probe respects opt-in prerequisites lazy input validation and legacy defaults", () => {
+  const fixture = foodCase();
+  equal(probeTugGoal(fixture.snapshot).foodSceneEvaluations, null);
+  fixture.snapshot.useNativeFoodScene = "yes";
+  rejectsFood(() => probeTugGoal(fixture.snapshot), "must be a boolean");
+  fixture.snapshot.useNativeFoodScene = true; fixture.snapshot.useNativeFoodAcceptance = false;
+  rejectsFood(() => probeTugGoal(fixture.snapshot), "requires native food acceptance");
+  fixture.snapshot.useNativeFoodAcceptance = true; delete fixture.snapshot.foodScene;
+  equal(probeTugGoal(fixture.snapshot).reason, "primary-finicky");
+  fixture.descriptor[39].base = 8;
+  rejectsFood(() => probeTugGoal(fixture.snapshot), "explicit host children array");
+});
+await test("native scene food and relationship modes preserve shared decay through successful scoring", () => {
+  const fixture = foodCase();
+  fixture.snapshot.useNativeFoodScene = true; fixture.snapshot.useRelationshipMemory = true;
+  fixture.descriptor[39].base = 8; fixture.snapshot.milliseconds = 1020;
+  Object.assign(fixture.descriptor[7], { modifier: 10, period: 1, flag12: 0 });
+  Object.assign(fixture.descriptor[40], { modifier: 10, period: 1 });
+  Object.assign(fixture.snapshot.personality.associations, {
+    spriteKeys: [{ id: 100, guidHex: "0".repeat(32), indices: [0] }], values: [100], timestamps: [0] });
+  fixture.snapshot.sprites.cursor.adjectives[2] = 12;
+  const before = JSON.stringify(fixture.snapshot), result = probeTugGoal(fixture.snapshot);
+  equal(result.passedGates, true);
+  equal(result.relationshipEvaluations.length, 2);
+  equal(result.foodSceneEvaluations.length, 1);
+  equal(result.foodEvaluations[0].copies[0].source.state, result.relationshipEvaluations[0].spriteDescriptor[7]);
+  equal(result.spriteDescriptor[40].modifier, 9);
+  equal(result.randomSamples, [40]);
+  equal(JSON.stringify(fixture.snapshot), before);
+});
+await test("food allele membership uses every bit and masked signed shifts", () => {
+  for (let bit = 0; bit < 32; bit++) {
+    for (let state = 0; state < 32; state++) equal(alleleHasState(1 << bit, state), bit === state);
+    equal(alleleHasState(1 << bit, bit + 32), true);
+    equal(alleleHasState(1 << bit, bit - 32), true);
+    equal(alleleHasState(-1, bit), true);
+    equal(alleleHasState(0, bit), false);
+  }
+  equal(alleleHasState(-2147483648, 2147483647), true);
+  equal(alleleHasState(1, -2147483648), true);
+});
+await test("food allele selection deterministically picks the lowest set bit and rejects native nontermination", () => {
+  equal(allelePickState(-1), -1);
+  for (let bit = 0; bit < 32; bit++) {
+    equal(allelePickState(1 << bit), bit);
+    equal(allelePickState((1 << bit) | -2147483648), bit);
+  }
+  equal(allelePickState(30), 1);
+  rejectsFood(() => allelePickState(0), "would not terminate");
+  for (const bad of [null, undefined, "2", 1.2, Infinity, 2147483648, -2147483649]) {
+    rejectsFood(() => allelePickState(bad), "signed mask");
+    rejectsFood(() => alleleHasState(1, bad), "signed mask and state");
+    rejectsFood(() => alleleHasState(bad, 1), "signed mask and state");
+  }
+});
+await test("DataValue assignment updates its source but preserves destination stamp and categorical width", () => {
+  const destination = { ...createDefaultDataValue(), stamp: 123, field08: 17 };
+  const source = { ...createDefaultDataValue(), base: 8, field08: 99, flag12: 255, field0c: 20,
+    flag10: 3, flag11: 4, modifier: 10, period: 1, stamp: 999 };
+  const before = JSON.stringify([source, destination]);
+  const assigned = assignDataValue(destination, source, unexpectedSample);
+  equal(assigned.state, { ...source, field08: 17, stamp: 123 });
+  equal(JSON.stringify([source, destination]), before);
+  source.flag12 = 0; source.stamp = 0;
+  const numeric = assignDataValue(destination, source, () => 1020);
+  equal(numeric.source.state.modifier, 9);
+  equal(numeric.source.state.stamp, 120);
+  equal(numeric.state, { ...source, modifier: 9, stamp: 123 });
+});
+await test("DataValue self-assignment keeps the updated source stamp", () => {
+  const value = { ...createDefaultDataValue(), modifier: 10, period: 1 };
+  const result = assignDataValue(value, value, () => 1020);
+  equal(result.state, result.source.state);
+  equal(result.state.stamp, 120);
+  equal(value.stamp, 0);
+});
+await test("food null target skips all descriptor, clock and primitive reads", () => {
+  const fixture = foodCase();
+  const result = meetFoodFinickinessRequirement(fixture.actor, null, null, {}, unexpectedSample);
+  equal([result.accepted, result.reason, result.calls, result.copies], [false, "null-target", [], []]);
+});
+await test("food membership always copies record forty before preferred and exempt exits", () => {
+  for (const category of [2, 6, 14]) {
+    const fixture = foodCase();
+    fixture.target.adjectives[7] = category;
+    if (category === 2) fixture.descriptor[7].base = 4;
+    Object.assign(fixture.descriptor[40], { modifier: 10, period: 1 });
+    let clocks = 0;
+    const before = JSON.stringify(fixture.snapshot);
+    const result = fixture.run(() => { clocks++; return 1020; });
+    equal([result.accepted, clocks, result.thresholdUpdate], [true, 1, null]);
+    equal(result.copies.map(copy => copy.index), [7, 40]);
+    equal(result.copies[1].state.stamp, 0);
+    equal(result.spriteDescriptor[40].modifier, 9);
+    equal(JSON.stringify(fixture.snapshot), before);
+  }
+});
+await test("food category one follows adjective, Dogginess, Independence and lazy Finickiness order", () => {
+  const fixture = foodCase();
+  fixture.target.adjectives[7] = 1;
+  fixture.target.adjectives[2] = 5;
+  fixture.actor.willingness.traits[2] = 49;
+  delete fixture.actor.willingness.finickiness;
+  const result = fixture.run();
+  equal([result.accepted, result.reason], [false, "category-restriction"]);
+  equal(result.calls.map(call => [call.name, call.index ?? call.args?.at(-1)]),
+    [["getAdjective", 7], ["getSpriteAttitude", 7], ["getSpriteAttitude", 40],
+      ["getAdjective", 2], ["getTraitValue", 16], ["getTraitValue", 2]]);
+});
+await test("food preferred category one still performs the special trait reads", () => {
+  const fixture = foodCase();
+  fixture.target.adjectives[7] = 1; fixture.target.adjectives[2] = 5;
+  fixture.descriptor[7].base = 2;
+  const result = fixture.run();
+  equal(result.accepted, true);
+  equal(result.calls.filter(call => call.name === "getTraitValue").map(call => call.args[1]), [16, 2, 9]);
+  delete fixture.actor.willingness.finickiness;
+  rejectsFood(fixture.run, "signed integer");
+});
+await test("food category one exact thresholds and short circuits permit default policy", () => {
+  for (const [type, dogginess, independence, finickiness, restricted] of [
+    [5, 0, 50, 0, false], [5, 0, 50, 1, true], [5, 0, 49, 0, true],
+    [5, 1, 0, 99, false], [5, -1, 0, 99, false], [4, 0, 0, 99, false],
+  ]) {
+    const fixture = foodCase();
+    fixture.target.adjectives[7] = 1; fixture.target.adjectives[2] = type;
+    Object.assign(fixture.actor.willingness.traits, { 16: dogginess, 2: independence });
+    fixture.actor.willingness.finickiness = finickiness;
+    fixture.descriptor[39].base = -1;
+    const result = fixture.run();
+    equal(result.accepted, !restricted);
+    equal(result.reason, restricted ? "category-restriction" : "default-policy");
+  }
+});
+await test("food category seven uses strict Intelligence and Liveliness thresholds", () => {
+  for (const [intelligence, liveliness, restricted] of [[90, 80, false], [90, 81, true], [91, undefined, true]]) {
+    const fixture = foodCase();
+    fixture.target.adjectives[7] = 7; fixture.descriptor[39].base = -1;
+    Object.assign(fixture.actor.willingness.traits, { 10: intelligence, 0: liveliness });
+    equal(fixture.run().accepted, !restricted);
+    fixture.descriptor[7].base = 128;
+    const preferred = fixture.run();
+    equal(preferred.accepted, true);
+    equal(preferred.calls.filter(call => call.name === "getTraitValue").map(call => call.args[1]),
+      intelligence > 90 ? [10] : [10, 0]);
+  }
+});
+await test("food need equality accepts while the next integer reaches the policy", () => {
+  const fixture = foodCase(); fixture.descriptor[40].base = 50;
+  equal(fixture.run().reason, "need-threshold");
+  fixture.actor.willingness.biorhythms[1] = 51;
+  equal(fixture.run().reason, "policy-reject");
+});
+await test("food threshold captures signed wrapped base plus modifier", () => {
+  const fixture = foodCase();
+  Object.assign(fixture.descriptor[40], { base: 2147483647, modifier: 1, flag12: 1 });
+  const result = fixture.run();
+  equal(result.thresholdUpdate.value, -2147483648);
+  equal(result.reason, "policy-reject");
+});
+await test("food source updates, local threshold update and reused policy stamp remain distinct", () => {
+  const fixture = foodCase();
+  Object.assign(fixture.descriptor[7], { modifier: 3, period: 1, flag12: 0 });
+  Object.assign(fixture.descriptor[40], { modifier: 10, period: 1 });
+  Object.assign(fixture.descriptor[39], { modifier: 4, period: 1 });
+  const samples = [1020, 1020, 1020, 2040], before = JSON.stringify(fixture.snapshot);
+  const result = fixture.run(() => { assert(samples.length, "Extra food clock"); return samples.shift(); });
+  equal(samples, []);
+  equal(result.spriteDescriptor[7].modifier, 2);
+  equal(result.spriteDescriptor[40].modifier, 9);
+  equal(result.thresholdUpdate.value, 8);
+  equal(result.spriteDescriptor[39].modifier, 2);
+  equal(result.spriteDescriptor[39].stamp, 180);
+  equal(result.copies[2].state.stamp, 120);
+  equal(result.copies[2].state.modifier, 2);
+  equal(result.policy, 1);
+  equal(JSON.stringify(fixture.snapshot), before);
+});
+await test("food categorical policy assignment keeps the previous local width and stamp", () => {
+  const fixture = foodCase();
+  Object.assign(fixture.descriptor[40], { modifier: 10, period: 1, field08: 17 });
+  Object.assign(fixture.descriptor[39], { flag12: 1, field08: 99, stamp: 999 });
+  let clocks = 0;
+  const result = fixture.run(() => { clocks++; return 1020; });
+  equal(clocks, 2);
+  equal([result.copies[2].state.field08, result.copies[2].state.stamp], [17, 120]);
+});
+await test("food policies minus one, zero and five through thirty-one accept without extra readers", () => {
+  for (const state of [-1, 0, ...Array.from({ length: 27 }, (_, i) => i + 5)]) {
+    const fixture = foodCase();
+    fixture.descriptor[39].base = state === -1 ? -1 : 1 << state;
+    const result = fixture.run();
+    equal([result.accepted, result.policy, result.reason], [true, state, "default-policy"]);
+    equal(result.calls.at(-1).name, "getSpriteAttitude");
+  }
+});
+await test("food adjective-fourteen and biorhythm-four policies use strictly positive observations", () => {
+  for (const policy of [2, 4]) for (const value of [-1, 0, 1, 100]) {
+    const fixture = foodCase(); fixture.descriptor[39].base = 1 << policy;
+    fixture.target.adjectives[14] = value; fixture.actor.willingness.biorhythms[4] = value;
+    const result = fixture.run();
+    equal(result.accepted, value > 0);
+    equal(result.calls.at(-1).name, policy === 2 ? "getAdjective" : "getBiorhythm");
+  }
+});
+await test("food zero-mask error is lazy and never replaced with a default policy", () => {
+  const fixture = foodCase(); fixture.descriptor[39].base = 0;
+  rejectsFood(fixture.run, "would not terminate");
+  fixture.descriptor[7].base = -1;
+  equal(fixture.run().accepted, true);
+});
+await test("food placement requests both inclusive adjective thresholds and reads every rectangle", () => {
+  const fixture = foodCase(); fixture.descriptor[39].base = 8;
+  fixture.snapshot.foodPlacementCandidates.push("support");
+  let reads = 0;
+  fixture.world.getSpriteDrawRect = () => { reads++; return { left: 0, top: 0, right: 100, bottom: 100 }; };
+  const result = fixture.run();
+  equal([result.accepted, reads], [true, 2]);
+  equal(result.placement.request, { tests: [{ adjective: 8, test: 1, value: 75 }, { adjective: 23, test: 1, value: 75 }],
+    flag: false, mode: 0, searchArguments: [0, 0] });
+  equal(result.calls.slice(-4).map(call => call.name),
+    ["findFoodPlacementCandidates", "getSpriteLocation", "getSpriteDrawRect", "getSpriteDrawRect"]);
+});
+await test("food placement empty search still queries the target location", () => {
+  const fixture = foodCase(); fixture.descriptor[39].base = 8;
+  fixture.snapshot.foodPlacementCandidates = [];
+  const result = fixture.run();
+  equal(result.accepted, false);
+  equal(result.calls.at(-1).name, "getSpriteLocation");
+  delete fixture.target.foodLocation;
+  rejectsFood(fixture.run, "signed x/y");
+});
+await test("food placement location is a by-value observation, not a live target point", () => {
+  const fixture = foodCase(); fixture.descriptor[39].base = 8;
+  fixture.world.getSpriteDrawRect = () => {
+    fixture.target.foodLocation.x = 80;
+    return fixture.snapshot.sprites.support.foodDrawRect;
+  };
+  const result = fixture.run();
+  equal(result.accepted, true);
+  equal(result.placement.point.x, 50);
+  equal(result.calls.find(call => call.name === "getSpriteLocation").value.x, 50);
+});
+await test("food placement keeps its returned candidate list across later world changes", () => {
+  const fixture = foodCase(); fixture.descriptor[39].base = 8;
+  const candidates = [fixture.snapshot.sprites.support];
+  fixture.world.findFoodPlacementCandidates = () => candidates;
+  fixture.world.getSpriteLocation = () => { candidates.length = 0; return fixture.target.foodLocation; };
+  const result = fixture.run();
+  equal(result.accepted, true);
+  equal(result.calls.find(call => call.name === "findFoodPlacementCandidates").value.length, 1);
+});
+await test("food placement insets only horizontal bounds and keeps half-open edges", () => {
+  for (const [x, y, expected] of [[19, 50, false], [20, 50, true], [79, 50, true], [80, 50, false],
+    [50, -1, false], [50, 0, true], [50, 99, true], [50, 100, false]]) {
+    const fixture = foodCase(); fixture.descriptor[39].base = 8;
+    fixture.target.foodLocation = { x, y };
+    equal(fixture.run().accepted, expected);
+  }
+});
+await test("food placement never normalizes narrow inverted or signed-overflow rectangles", () => {
+  for (const [left, right, top, bottom, x, expected] of [
+    [0, 40, 0, 100, 20, false], [60, 40, 0, 100, 50, false], [0, 100, 100, 0, 50, false],
+    [2147483640, 2147483647, 0, 100, 0, true], [-2147483648, -2147483640, 0, 100, 0, true],
+  ]) {
+    const fixture = foodCase(); fixture.descriptor[39].base = 8;
+    fixture.target.foodLocation = { x, y: 50 };
+    fixture.snapshot.sprites.support.foodDrawRect = { left, right, top, bottom };
+    equal(fixture.run().accepted, expected);
+  }
+});
+await test("food placement errors after an earlier match are not swallowed", () => {
+  const fixture = foodCase(); fixture.descriptor[39].base = 8;
+  fixture.snapshot.foodPlacementCandidates.push("support");
+  let reads = 0;
+  fixture.world.getSpriteDrawRect = () => ++reads === 1 ? { left: 0, top: 0, right: 100, bottom: 100 } : null;
+  rejectsFood(fixture.run, "four signed bounds");
+  equal(reads, 2);
+});
+await test("food missing reached queries and invalid descriptors fail explicitly", () => {
+  let fixture = foodCase(); delete fixture.world.getBiorhythm;
+  rejectsFood(fixture.run, "world query getBiorhythm");
+  fixture = foodCase(); fixture.descriptor.pop();
+  rejectsFood(fixture.run, "exactly 41");
+  fixture = foodCase(); fixture.descriptor[40].period = 0;
+  rejectsFood(fixture.run, "period 1..71582788");
+  fixture = foodCase(); fixture.descriptor[39].base = 8;
+  fixture.world.findFoodPlacementCandidates = () => null;
+  rejectsFood(fixture.run, "ordered candidate array");
+  fixture = foodCase(); fixture.target.adjectives[7] = "2";
+  rejectsFood(fixture.run, "signed integer");
+});
+await test("native food probe rejects without random draws and preserves copied source decay", () => {
+  const fixture = foodCase(); fixture.snapshot.randomSequence = [];
+  fixture.snapshot.milliseconds = 1020;
+  Object.assign(fixture.descriptor[40], { modifier: 10, period: 1 });
+  const before = JSON.stringify(fixture.snapshot);
+  const result = probeTugGoal(fixture.snapshot);
+  equal(result.reason, "primary-finicky");
+  equal(result.foodEvaluations.length, 1);
+  equal(result.randomSamples, []);
+  equal(result.relationshipEvaluations, null);
+  equal(result.spriteDescriptor[40].modifier, 9);
+  equal(result.foodEvaluations[0].thresholdUpdate.value, 8);
+  equal(JSON.stringify(fixture.snapshot), before);
+});
+await test("native food probe placement feeds willingness without consuming a policy draw", () => {
+  const fixture = foodCase(); fixture.descriptor[39].base = 8;
+  const result = probeTugGoal(fixture.snapshot);
+  equal(result.passedGates, true);
+  equal(result.foodEvaluations[0].accepted, true);
+  equal(result.randomSamples, [40]);
+  equal(result.foodEvaluations[0].placement.rectangles.length, 1);
+});
+await test("native food probe shares relationship state and stops before later scoring on rejection", () => {
+  const fixture = foodCase();
+  fixture.snapshot.useRelationshipMemory = true;
+  fixture.snapshot.randomSequence = [0];
+  fixture.snapshot.milliseconds = 1020;
+  Object.assign(fixture.descriptor[7], { modifier: 10, period: 1, flag12: 0 });
+  Object.assign(fixture.descriptor[40], { modifier: 10, period: 1 });
+  Object.assign(fixture.snapshot.personality.associations, {
+    spriteKeys: [{ id: 100, guidHex: "0".repeat(32), indices: [0] }], values: [100], timestamps: [0] });
+  const result = probeTugGoal(fixture.snapshot);
+  equal(result.reason, "primary-finicky");
+  equal(result.relationshipEvaluations.length, 1);
+  equal(result.relationshipEvaluations[0].known, true);
+  equal(result.relationshipEvaluations[0].spriteDescriptor[7].modifier, 9);
+  equal(result.foodEvaluations[0].copies[0].source.state,
+    result.relationshipEvaluations[0].spriteDescriptor[7]);
+  equal(result.spriteDescriptor[40], result.foodEvaluations[0].spriteDescriptor[40]);
+  equal(result.targetMatches, []);
+});
+await test("native food updates survive successful later tug scoring", () => {
+  const fixture = foodCase(); fixture.descriptor[39].base = 8;
+  fixture.snapshot.milliseconds = 1020;
+  Object.assign(fixture.descriptor[40], { modifier: 10, period: 1 });
+  const result = probeTugGoal(fixture.snapshot);
+  equal(result.passedGates, true);
+  equal(result.targetMatches.length, 2);
+  equal(result.spriteDescriptor[40], result.foodEvaluations[0].spriteDescriptor[40]);
+  equal(result.spriteDescriptor[40].modifier, 9);
+  equal(fixture.descriptor[40].modifier, 10);
+});
+await test("native food mode preserves legacy observations and lazily validates placement input", () => {
+  const fixture = foodCase(); fixture.snapshot.useNativeFoodAcceptance = false;
+  fixture.target.willingness.meetsFoodRequirement = true;
+  equal(probeTugGoal(fixture.snapshot).foodEvaluations, null);
+  fixture.snapshot.useNativeFoodAcceptance = "true";
+  rejectsFood(() => probeTugGoal(fixture.snapshot), "must be a boolean");
+  fixture.snapshot.useNativeFoodAcceptance = true; fixture.snapshot.useNativeWillingness = false;
+  rejectsFood(() => probeTugGoal(fixture.snapshot), "requires native willingness");
+  fixture.snapshot.useNativeWillingness = true; delete fixture.snapshot.foodPlacementCandidates;
+  equal(probeTugGoal(fixture.snapshot).reason, "primary-finicky");
+  fixture.descriptor[39].base = 8;
+  rejectsFood(() => probeTugGoal(fixture.snapshot), "explicit foodPlacementCandidates");
+});
 await test("native random streams match independent system CRT seed vectors", () => {
   const vectors=[
     [0,[38,7719,21238,2437,8855,11797,8365,32285,10450,30612,5853,28100]],
@@ -538,9 +2470,918 @@ await test("invalid range inputs fail explicitly without consuming clocks or swa
   assert(caught===failure,"Trait read failure was hidden by range mapping");
   equal(calls,2);
 });
+function rememberSprite(personality, sprite, bias = 0) {
+  const matrix = personality.associations, index = matrix.values.length;
+  matrix.values.push(bias); matrix.timestamps.push(0);
+  matrix.spriteKeys.push({ id: sprite.id, guidHex: sprite.kind === "pet" ? sprite.guidHex : "0".repeat(32), indices: [index] });
+}
+function relationshipCase(samples = []) {
+  const sample = createTugProbeSample();
+  let used = 0;
+  const world = { getShell: () => null, getAdjective: (sprite, index) => sprite.adjectives[index],
+    getEmptySprite: () => sample.sprites.empty, mapTraitToRange: () => 30 };
+  const nextRandom = () => { assert(used < samples.length, "Unexpected relationship random draw"); return samples[used++]; };
+  return { ...sample, world, nextRandom, run: (sprite, suppress = false) =>
+    getSpriteRelationship(sample.personality, sprite, suppress, world, nextRandom, () => sample.milliseconds) };
+}
+const affinityRow = (guidHex, flag20 = 0) => ({ guidHex, field10: 2, field14: -4, field18: 3, field1c: 7, flag20 });
+await test("familiarity matches pets by GUID alone and objects by class alone, without requiring links", () => {
+  const value = relationshipCase(), { partner, toy } = value.sprites, matrix = value.personality.associations;
+  matrix.spriteKeys.push({ id: 999, guidHex: partner.guidHex, indices: [] });
+  equal(knowsSprite(matrix, partner), true);
+  equal(knowsSprite(matrix, { ...partner, guidHex: "f".repeat(32) }), false);
+  matrix.spriteKeys.push({ id: toy.id, guidHex: "f".repeat(32), indices: [] });
+  equal(knowsSprite(matrix, toy), true);
+  equal(knowsSprite(matrix, null), false);
+  equal(knowsSprite(matrix, { kind: "empty", id: toy.id }), true);
+});
+await test("affinity alone never makes a sprite familiar and empty-row familiarity does not hide division faults", async () => {
+  const value = relationshipCase(), partner = value.sprites.partner, matrix = value.personality.associations;
+  matrix.affinities.push(affinityRow(partner.guidHex));
+  equal(knowsSprite(matrix, partner), false);
+  equal(knowsSprite(matrix, { kind: "empty" }), false);
+  matrix.spriteKeys.push({ id: partner.id, guidHex: partner.guidHex, indices: [] });
+  await rejects(() => value.run(partner), /divide by zero/);
+  await rejects(() => knowsSprite(matrix, { kind: "empty" }), /class ID/);
+});
+await test("affinity lookup selects the first GUID and switches pairs on any nonzero byte", () => {
+  const guid = "ab".repeat(16);
+  for (const flag of [0,1,128,255]) {
+    const rows = [affinityRow(guid, flag), { ...affinityRow(guid), field10: 99 }], before = JSON.stringify(rows);
+    equal(lookupSpriteAffinity(rows, guid.toUpperCase()), { found: true, index: 0,
+      type: flag ? 3 : 2, modifier: flag ? 7 : -4, temporary: !!flag });
+    equal(JSON.stringify(rows), before);
+  }
+  equal(lookupSpriteAffinity([], guid), { found: false, index: null, type: 1, modifier: 0, temporary: false });
+});
+await test("affinity lookup rejects malformed rows and oversized collections instead of defaulting", async () => {
+  const guid = "a".repeat(32);
+  for (const rows of [undefined, [null], [{ ...affinityRow(guid), flag20: 256 }],
+    [{ ...affinityRow(guid), field18: NaN }], Array(65537).fill(affinityRow(guid))]) {
+    await rejects(() => lookupSpriteAffinity(rows, guid), /Affinity lookup/);
+  }
+  await rejects(() => lookupSpriteAffinity([], "invalid"), /Affinity lookup/);
+});
+await test("sprite attitude projection returns raw preference, not the tug overlap score", () => {
+  const value = relationshipCase(), partner = value.sprites.partner;
+  rememberSprite(value.personality, partner, -1);
+  const raw = projectSpriteAttitude(value.personality.associations, partner, null, unexpectedSample);
+  equal([raw.value, raw.similarity, raw.association.value, Object.hasOwn(raw, "score")], [49,50,-1,false]);
+  equal(matchSpriteAttitude(value.personality.associations, partner, null, 100, 100, unexpectedSample).score, 50);
+  for (const target of [null, { kind: "empty" }]) {
+    equal(projectSpriteAttitude(value.personality.associations, target, null, unexpectedSample).value, 50);
+  }
+});
+await test("trainable treats use ordered adjective 11 >=90, adjective 2 !=5, and adjective 12 ==100", () => {
+  const toy = createTugProbeSample().sprites.toy;
+  for (const [a,b,c,expected,indices] of [[89,35,100,false,[11]],[90,5,100,false,[11,2]],
+    [90,35,99,false,[11,2,12]],[90,35,100,true,[11,2,12]],[100,35,101,false,[11,2,12]]]) {
+    const reads = [], values = { 11: a, 2: b, 12: c };
+    equal(isTrainableTreat(toy, (_sprite, index) => { reads.push(index); return values[index]; }), expected);
+    equal(reads, indices);
+  }
+  equal(isTrainableTreat(null, unexpectedSample), false);
+});
+await test("unknown pet relationships use neutral defaults without shell, affinity, adjective or random reads", () => {
+  const value = relationshipCase(); value.world.getShell = unexpectedSample;
+  delete value.personality.associations.affinities;
+  const result = value.run(value.sprites.partner);
+  equal([result.field00,result.known,result.field08,result.field0c,result.calls,result.events], [50,false,1,0,[],[]]);
+});
+await test("known pet relationships combine raw association preference with independently selected affinity", () => {
+  const value = relationshipCase(), partner = value.sprites.partner;
+  rememberSprite(value.personality, partner, 20);
+  value.personality.associations.affinities.push(affinityRow(partner.guidHex, 255));
+  const result = value.run(partner);
+  equal([result.field00,result.known,result.field08,result.field0c,result.affinity.temporary], [70,true,3,7,true]);
+  value.personality.associations.spriteKeys[0].id = 999;
+  equal(value.run(partner).field00, 50);
+});
+await test("known object relationships use the sprite descriptor but never pet affinities or novelty chance", () => {
+  const value = relationshipCase(), toy = value.sprites.toy;
+  rememberSprite(value.personality, toy, 10); delete value.personality.associations.affinities;
+  const result = value.run(toy);
+  equal([result.field00,result.known,result.field08,result.affinity,result.events], [60,true,1,null,[]]);
+  assert(result.attitude.comparison !== null, "Object descriptor was skipped");
+});
+await test("shell overrides reset values without clearing known status and repeat both pointer reads", () => {
+  const value = relationshipCase(), toy = value.sprites.toy;
+  rememberSprite(value.personality, toy, 30);
+  value.world.getShell = () => ({ flag2b: 1 });
+  const result = value.run(toy);
+  equal([result.known,result.field00,result.attitude,result.events], [true,50,null,[]]);
+  equal(result.calls.map(call => call.name), ["getShell","getShell","getAdjective","getShell","getShell"]);
+});
+await test("a shell override changing between checks can request novelty even while known remains true", () => {
+  const value = relationshipCase([0]), toy = value.sprites.toy;
+  rememberSprite(value.personality, toy);
+  const shells = [{}, { flag2b: 1 }, {}, { flag2b: 0 }];
+  value.world.getShell = () => shells.shift();
+  const result = value.run(toy);
+  equal([result.known,result.field00,result.events.length,shells.length], [true,50,1,0]);
+});
+await test("suppressed unknown and null relationships avoid novelty, while unsupported null dereferences fail explicitly", async () => {
+  const value = relationshipCase(); value.world.getShell = unexpectedSample;
+  equal(value.run(null, true).field00, 50);
+  equal(value.run(value.sprites.toy, true).events, []);
+  value.world.getShell = () => null;
+  await rejects(() => value.run(null), /dereference a null target/);
+  value.world.getShell = () => ({ flag2b: 1 });
+  equal(value.run(null).events, []);
+});
+await test("trainable treats and adjective-2 category twelve suppress novelty before any chance draw", () => {
+  const value = relationshipCase(), toy = value.sprites.toy;
+  Object.assign(toy.adjectives, { 11: 90, 2: 35, 12: 100 });
+  value.world.getShell = unexpectedSample;
+  equal(value.run(toy).events, []);
+  Object.assign(toy.adjectives, { 11: -1, 2: 12 });
+  value.world.getShell = () => null;
+  equal(value.run(toy).calls.map(call => call.name), ["getAdjective","getShell","getAdjective"]);
+});
+await test("novelty uses Confidence mapped 50 to 10 and records event 22 without learning or dispatching", () => {
+  for (const [raw, count] of [[116,1],[120,0]]) {
+    const value = relationshipCase([raw]), before = JSON.stringify(value.personality), toy = value.sprites.toy;
+    const result = value.run(toy), mapping = result.calls.find(call => call.name === "mapTraitToRange");
+    equal(mapping.args, [3,50,10]); equal(result.events.length, count);
+    if (count) {
+      equal(result.events[0].eventName, 22);
+      assert(result.events[0].primary === toy && result.events[0].secondary === value.sprites.empty, "Event identities changed");
+    }
+    equal(JSON.stringify(value.personality), before);
+  }
+});
+await test("relationship errors surface missing queries, disappearing shells and invalid event singletons", async () => {
+  const value = relationshipCase([0]);
+  rememberSprite(value.personality, value.sprites.partner);
+  delete value.world.getShell;
+  await rejects(() => value.run(value.sprites.partner), /world query getShell/);
+  let read = 0; value.world.getShell = () => ++read === 1 ? {} : null;
+  await rejects(() => value.run(value.sprites.partner), /second read/);
+  value.world.getShell = () => null; value.world.getEmptySprite = () => value.sprites.toy;
+  await rejects(() => value.run(value.sprites.toy), /EmptySprite singleton/);
+});
+await test("relationship-memory probe projects repeated unknown-object events on the shared stream without mutation", () => {
+  const sample = createTugProbeSample();
+  Object.assign(sample, { useNativeWillingness: true, useRelationshipMemory: true, randomSequence: [0,0] });
+  const before = JSON.stringify(sample), result = probeTugGoal(sample);
+  equal([result.filterValue,result.priority,result.randomSamples,result.relationshipEvaluations.length,result.noveltyEvents.length],
+    [534,98,[0,0],2,2]);
+  equal(result.noveltyEvents.map(event => [event.eventName,event.primary.id,event.secondary.kind]),
+    [[22,100,"empty"],[22,101,"empty"]]);
+  equal(JSON.stringify(sample), before);
+});
+await test("nearby memory evaluation uses separate actor and partner personalities before repeated feeling reads", () => {
+  const sample = createTugProbeSample();
+  Object.assign(sample, { useNativeWillingness: true, useRelationshipMemory: true, eventName: 19,
+    primary: null, secondary: "partner", randomSequence: [0,0] });
+  sample.observations.forwardRelationship08 = 3; sample.observations.reverseRelationship08 = 3;
+  const result = probeTugGoal(sample);
+  equal([result.filterValue,result.randomSamples,result.noveltyEvents.length], [85,[0,0],1]);
+  equal(result.relationshipEvaluations.map(entry => [entry.reader,entry.target]), [[1,2],[2,1],[1,2],[1,100],[1,2]]);
+});
+await test("active affinity pairs affect range gates only after familiarity and preserve a found toy on rejection", () => {
+  const sample = createTugProbeSample(), partner = sample.sprites.partner;
+  Object.assign(sample, { useNativeWillingness: true, useRelationshipMemory: true, eventName: 19,
+    primary: null, secondary: "partner", randomSequence: [0,0] });
+  const row = affinityRow(partner.guidHex, 1);
+  sample.personality.associations.affinities.push(row);
+  equal(probeTugGoal(sample).filterValue, 85);
+  rememberSprite(sample.personality, partner);
+  let result = probeTugGoal(sample);
+  equal([result.reason,result.primary.id,result.priority], ["relationship-field08-range",100,null]);
+  row.flag20 = 0; result = probeTugGoal(sample);
+  equal(result.passedGates, true);
+});
+await test("memory willingness reads raw preference 49 rather than its tug score 50", () => {
+  const sample = createTugProbeSample();
+  Object.assign(sample, { useNativeWillingness: true, useRelationshipMemory: true, eventName: 19,
+    primary: null, secondary: "partner", randomSequence: [0,0] });
+  rememberSprite(sample.personality, sample.sprites.partner, -1);
+  const result = probeTugGoal(sample);
+  equal([result.reason,result.randomSamples,result.relationshipEvaluations[0].field00], ["relationship-not-okay",[0,0],49]);
+});
+await test("relationship descriptor decay survives rejection before the first tug score comparison", () => {
+  const sample = createTugProbeSample();
+  Object.assign(sample, { useNativeWillingness: true, useRelationshipMemory: true, randomSequence: [0], milliseconds: 1020 });
+  rememberSprite(sample.personality, sample.sprites.toy, -100);
+  Object.assign(sample.personality.spriteDescriptor[8], { base: 50, field08: 99, modifier: 10, period: 1 });
+  sample.sprites.toy.adjectives[8] = 100;
+  const result = probeTugGoal(sample);
+  equal([result.reason,result.targetMatches.length,result.spriteDescriptor[8].modifier,sample.personality.spriteDescriptor[8].modifier],
+    ["primary-not-okay",0,9,10]);
+});
+await test("world factories share owned descriptor state across relationship and tug comparisons in both directions", () => {
+  const value = tugCase(20), decays = [];
+  rememberSprite(value.personality, value.input.primary); rememberSprite(value.personality, value.input.secondary);
+  Object.assign(value.personality.spriteDescriptor[8], { base: 50, field08: 99, modifier: 10, period: 1 });
+  value.input.primary.adjectives[8] = 100; value.input.secondary.adjectives[8] = 100;
+  let clock = 0; value.nextMilliseconds = () => (clock += 1020);
+  const world = value.world;
+  value.world = state => ({ ...world, feelOkay: sprite => {
+    const result = getSpriteRelationship(state, sprite, false, { getShell: () => null,
+      getAdjective: world.getAdjective }, unexpectedSample, value.nextMilliseconds);
+    state.spriteDescriptor = result.spriteDescriptor; decays.push(result.spriteDescriptor[8].modifier);
+    return true;
+  } });
+  const result = filterTug(value);
+  equal(decays, [9,7]);
+  equal(result.targetMatches.map(entry => entry.match.comparison.receiver[8].modifier), [8,6]);
+  equal([result.spriteDescriptor[8].modifier,value.personality.spriteDescriptor[8].modifier], [6,10]);
+});
+await test("memory novelty retains Confidence source updates and rejects missing reverse memories or invalid modes", async () => {
+  const sample = createTugProbeSample();
+  Object.assign(sample, { useNativeWillingness: true, useRelationshipMemory: true, randomSequence: [0,0], milliseconds: 1020 });
+  Object.assign(sample.personality.confidence, { modifier: 10, period: 1 });
+  const result = probeTugGoal(sample);
+  equal(result.noveltyReads.map(read => read.trait.source.state.modifier), [9,9]);
+  equal(sample.personality.confidence.modifier, 10);
+  Object.assign(sample, { eventName: 19, primary: null, secondary: "partner" });
+  delete sample.relationshipPersonalities.partner;
+  await rejects(() => probeTugGoal(sample), /Missing relationship personality/);
+  sample.useNativeWillingness = false;
+  await rejects(() => probeTugGoal(sample), /requires native willingness/);
+  sample.useRelationshipMemory = "true";
+  await rejects(() => probeTugGoal(sample), /boolean/);
+  const factory = tugCase(); factory.world = () => null;
+  await rejects(() => filterTug(factory), /world factory/);
+});
+function willingnessCase(samples = []) {
+  const { actor, toy, cursor, partner } = createTugProbeSample().sprites;
+  const world = { getBiorhythm: (_sprite, index) => index === 3 ? 0 : 50,
+    getTraitValue: () => 0, relationshipField00: () => 50, getEmotion: () => 0,
+    getCursor: () => cursor, getAdjective: (sprite, index) => sprite.adjectives[index],
+    meetsFoodRequirement: () => true, predicate20: () => false, predicate1c: () => false };
+  let used = 0;
+  const nextRandom = () => {
+    assert(used < samples.length, "Unexpected willingness random draw");
+    return samples[used++];
+  };
+  return { actor, toy, cursor, partner, world, gates: createPetWillingness(actor, world, nextRandom) };
+}
+await test("native percent chance preserves all raw MSVCRT buckets and never skips deterministic thresholds", () => {
+  for (const percent of [-1, 0, 10, 25, 50, 90, 99, 100, 101]) {
+    let accepted = 0, calls = 0;
+    for (let raw = 0; raw < 32768; raw++) {
+      const sample = samplePercentChance(percent, () => { calls++; return raw; });
+      equal(sample.draw, Math.floor(raw / 4) - 100 * Math.floor(raw / 400));
+      accepted += Number(sample.passed);
+    }
+    const threshold = Math.min(100, Math.max(0, percent));
+    equal([accepted, calls], [328 * Math.min(threshold, 92) + 324 * Math.max(0, threshold - 92), 32768]);
+  }
+});
+await test("native percent chance rejects malformed inputs and propagates provider failures", async () => {
+  for (const percent of [NaN, 1.5, 2147483648, undefined]) {
+    await rejects(() => samplePercentChance(percent, unexpectedSample), /signed threshold/);
+  }
+  for (const raw of [-1, 32768, 1.5, NaN, undefined]) {
+    await rejects(() => samplePercentChance(50, () => raw), /MSVCRT/);
+  }
+  await rejects(() => samplePercentChance(0, undefined), /provider/);
+  await rejects(() => samplePercentChance(100, unexpectedSample), /Unexpected/);
+});
+await test("general willingness reads biorhythms 0,1,3 before all three independent chance decisions", () => {
+  const value = willingnessCase([80, 0, 0]);
+  value.world.getBiorhythm = (_sprite, index) => index === 3 ? 50 : 20;
+  equal(value.gates.amIOKToDoStuff(), false);
+  equal(value.gates.calls.map(call => call.name), ["amIOKToDoStuff", "getBiorhythm", "getBiorhythm", "getBiorhythm",
+    "percentChance", "percentChance", "percentChance"]);
+  equal(value.gates.calls.filter(call => call.name === "getBiorhythm").map(call => call.args), [["actor",0],["actor",1],["actor",3]]);
+  equal(value.gates.calls.filter(call => call.name === "percentChance").map(call => [call.percent, call.passed]),
+    [[20,false],[20,true],[50,true]]);
+});
+await test("general willingness preserves strict 20 and 50 boundaries without short-circuiting later checks", () => {
+  for (const [index, input, samples, expected] of [[0,20,[80],false],[0,21,[],true],[1,20,[76],true],
+    [1,0,[0],false],[3,49,[],true],[3,50,[200],false],[3,50,[196],true],[3,100,[0],false],
+    [3,2147483647,[0],false]]) {
+    const value = willingnessCase(samples);
+    value.world.getBiorhythm = (_sprite, channel) => channel === index ? input : channel === 3 ? 0 : 50;
+    equal(value.gates.amIOKToDoStuff(), expected);
+    equal(value.gates.calls.filter(call => call.name === "percentChance").length, samples.length);
+  }
+});
+await test("okay feelings bypass null and EmptySprite but otherwise read relationship field zero with false flag", () => {
+  for (const sprite of [null, { kind: "empty" }]) {
+    const value = willingnessCase(); value.world.relationshipField00 = unexpectedSample;
+    equal(value.gates.feelOkay(sprite), true);
+    equal(value.gates.calls, [{ name: "feelOkay" }]);
+  }
+  const value = willingnessCase();
+  equal(value.gates.feelOkay(value.toy), true);
+  equal(value.gates.calls[1].args, [{ kind: "object", id: 100 }, false]);
+});
+await test("okay feelings use the strict relationship threshold and draw before pet emotion queries", () => {
+  for (const [attitude, raw, expected] of [[49,200,false],[49,204,true],[0,396,false],
+    [50,null,true],[100,null,true],[-2147483648,0,true]]) {
+    const value = willingnessCase(raw === null ? [] : [raw]);
+    value.world.relationshipField00 = () => attitude;
+    equal(value.gates.feelOkay(value.partner), expected);
+    const emotions = value.gates.calls.filter(call => call.name === "getEmotion");
+    equal(emotions.length, expected ? 5 : 0);
+    if (attitude === -2147483648) equal(value.gates.calls[2].percent, -2147483548);
+  }
+});
+await test("okay feelings test emotion channels 2,4,6,8,10 in order and stop only above 50", () => {
+  const channels = [2,4,6,8,10];
+  for (let index = 0; index < channels.length; index++) {
+    const value = willingnessCase();
+    value.world.getEmotion = channel => channel === channels[index] ? 51 : 50;
+    equal(value.gates.feelOkay(value.partner), false);
+    equal(value.gates.calls.filter(call => call.name === "getEmotion").map(call => call.args[0]), channels.slice(0, index + 1));
+  }
+  const value = willingnessCase(); value.world.getEmotion = () => 50;
+  equal(value.gates.feelOkay(value.partner), true);
+  value.world.getEmotion = unexpectedSample;
+  equal(value.gates.feelOkay(value.toy), true);
+});
+await test("finicky feelings bypass null but do not treat EmptySprite as null", () => {
+  const value = willingnessCase();
+  value.world.getTraitValue = unexpectedSample;
+  equal(value.gates.feelFinicky(null), false);
+  value.world.getTraitValue = () => 50;
+  equal(value.gates.feelFinicky({ kind: "empty" }), false);
+  equal(value.gates.calls.map(call => call.name), ["feelFinicky","feelFinicky","getTraitValue"]);
+});
+await test("finicky feelings read trait nine then biorhythm one and cursor even for non-cursor targets", () => {
+  const value = willingnessCase();
+  value.world.getTraitValue = () => 51;
+  equal(value.gates.feelFinicky(value.toy), false);
+  equal(value.gates.calls.map(call => call.name), ["feelFinicky","getTraitValue","getBiorhythm","getCursor",
+    "getAdjective","predicate20","predicate1c"]);
+  equal(value.gates.calls[1].args, ["actor",9]);
+  equal(value.gates.calls[2].args, ["actor",1]);
+});
+await test("cursor finickiness has strict 90, 10 and 25 thresholds and ordered short-circuit draws", () => {
+  for (const [need, samples, expected, thresholds] of [[90,[36,96],true,[10,25]],
+    [90,[40],false,[10]],[91,[96],true,[25]],[91,[100],false,[25]]]) {
+    const value = willingnessCase(samples);
+    value.world.getTraitValue = () => 51;
+    value.world.getBiorhythm = () => need;
+    equal(value.gates.feelFinicky(value.cursor), expected);
+    equal(value.gates.calls.filter(call => call.name === "percentChance").map(call => call.percent), thresholds);
+  }
+});
+await test("failed cursor chances continue into food classification and same-ID targets are not cursor pointers", () => {
+  const value = willingnessCase([100]);
+  value.world.getTraitValue = () => 51; value.world.getBiorhythm = () => 91;
+  value.cursor.adjectives[12] = 1; value.world.meetsFoodRequirement = () => false;
+  equal(value.gates.feelFinicky(value.cursor), true);
+  equal(value.gates.calls.at(-1).name, "meetsFoodRequirement");
+  const other = willingnessCase(); other.world.getTraitValue = () => 51;
+  equal(other.gates.feelFinicky({ ...other.cursor }), false);
+  assert(!other.gates.calls.some(call => call.name === "percentChance"), "Cursor identity was replaced by ID equality");
+});
+await test("food finickiness negates the requirement and bypasses all later target predicates", () => {
+  for (const meets of [false, true]) {
+    const value = willingnessCase(); value.world.getTraitValue = () => 51;
+    value.toy.adjectives[12] = 1; value.world.meetsFoodRequirement = () => meets;
+    value.world.predicate20 = unexpectedSample;
+    equal(value.gates.feelFinicky(value.toy), !meets);
+  }
+});
+await test("target predicate 20 checks adjectives 29 then 31 and has precedence over predicate 1c", () => {
+  for (const [first, second, samples, expected, indices] of [[1,0,[],false,[12,29]],
+    [0,1,[],false,[12,29,31]],[0,0,[196],true,[12,29,31]],[-1,-1,[200],false,[12,29,31]]]) {
+    const value = willingnessCase(samples); value.world.getTraitValue = () => 51;
+    value.world.predicate20 = () => true; value.world.predicate1c = unexpectedSample;
+    value.toy.adjectives[29] = first; value.toy.adjectives[31] = second;
+    equal(value.gates.feelFinicky(value.toy), expected);
+    equal(value.gates.calls.filter(call => call.name === "getAdjective").map(call => call.args[1]), indices);
+  }
+});
+await test("target predicate 1c uses strict ninety percent and precedes the other-pet trait read", () => {
+  for (const [raw, expected] of [[356,true],[360,false]]) {
+    const value = willingnessCase([raw]);
+    value.world.getTraitValue = sprite => { assert(sprite === value.actor, "Unexpected partner trait read"); return 51; };
+    value.world.predicate1c = () => true;
+    equal(value.gates.feelFinicky(value.partner), expected);
+    equal(value.gates.calls.at(-1).percent, 90);
+  }
+});
+await test("finicky pet comparison uses partner trait nine at most fifty and does not cache repeated reads", () => {
+  for (const [other, expected] of [[50,true],[51,false]]) {
+    const value = willingnessCase();
+    value.world.getTraitValue = sprite => sprite === value.actor ? 51 : other;
+    equal(value.gates.feelFinicky(value.partner), expected);
+    equal(value.gates.calls.at(-1).args, [{ kind: "pet", id: 2 },9]);
+  }
+  const value = willingnessCase(); let reads = 0;
+  value.world.getTraitValue = () => ++reads === 1 ? 51 : 50;
+  equal(value.gates.feelFinicky(value.actor), true);
+  equal(reads, 2);
+});
+await test("willingness validates reached observations without inventing defaults or pre-reading unused queries", async () => {
+  const value = willingnessCase();
+  value.world.getEmotion = undefined;
+  equal(value.gates.feelOkay(value.toy), true);
+  await rejects(() => value.gates.feelOkay(value.partner), /world query getEmotion/);
+  value.world.getTraitValue = () => NaN;
+  await rejects(() => value.gates.feelFinicky(value.toy), /signed integer/);
+  value.world.getTraitValue = () => 51; value.world.predicate20 = () => 1;
+  await rejects(() => value.gates.feelFinicky(value.toy), /boolean/);
+  value.world.getCursor = () => undefined;
+  await rejects(() => value.gates.feelFinicky(value.toy), /target/);
+});
+await test("native willingness probe preserves legacy defaults, scores and input state", () => {
+  const sample = createTugProbeSample();
+  sample.useNativeWillingness = true; sample.randomSequence = [];
+  sample.observations.feelOkay = false; sample.observations.okayToDoStuff = false;
+  const before = JSON.stringify(sample), result = probeTugGoal(sample);
+  equal([result.filterValue, result.randomSamples], [534, []]);
+  equal(JSON.stringify(sample), before);
+  sample.eventName = 19; sample.primary = null; sample.secondary = "partner"; sample.randomSequence = [0];
+  equal(probeTugGoal(sample).filterValue, 85);
+  const legacy = createTugProbeSample(); delete legacy.useNativeWillingness; delete legacy.randomSequence;
+  for (const sprite of Object.values(legacy.sprites)) delete sprite.willingness;
+  equal([probeTugGoal(legacy).filterValue, probeTugGoal(legacy).willingnessCalls], [534, null]);
+});
+await test("native tug willingness and direct nearby chance consume a single ordered random stream", () => {
+  const sample = createTugProbeSample();
+  Object.assign(sample, { useNativeWillingness: true, eventName: 19, primary: null, secondary: "partner",
+    randomSequence: [0,0,0,360] });
+  sample.sprites.actor.willingness.biorhythms = { 0: 20, 1: 20, 3: 50 };
+  const result = probeTugGoal(sample);
+  equal([result.reason, result.draw, result.randomSamples, result.priority], ["nearby-pet-chance",90,[0,0,0,360],null]);
+  equal(result.willingnessCalls.filter(call => call.name === "percentChance").map(call => call.percent), [20,20,50]);
+});
+await test("repeated native partner feelings resample and late rejection retains the found target and descriptor", () => {
+  const sample = createTugProbeSample();
+  Object.assign(sample, { useNativeWillingness: true, eventName: 19, primary: null, secondary: "partner",
+    randomSequence: [0,396,0], milliseconds: 1020 });
+  sample.sprites.partner.willingness.relationship00 = 49;
+  Object.assign(sample.personality.spriteDescriptor[8], { base: 50, field08: 99, modifier: 10, period: 1 });
+  sample.sprites.toy.adjectives[8] = 100;
+  const result = probeTugGoal(sample);
+  equal([result.reason, result.primary.id, result.targetMatches.length, result.priority, result.spriteDescriptor[8].modifier],
+    ["secondary-not-okay",100,1,null,9]);
+  equal(result.randomSamples, [0,396,0]);
+  equal(result.willingnessCalls.filter(call => call.name === "relationshipField00").map(call => call.args[0].id), [2,100,2]);
+});
+await test("native cursor finickiness draws even without a direct nearby-pet draw", () => {
+  const sample = createTugProbeSample(); sample.useNativeWillingness = true; sample.randomSequence = [96];
+  sample.sprites.actor.willingness.finickiness = 51; sample.sprites.actor.willingness.biorhythms[1] = 91;
+  const result = probeTugGoal(sample);
+  equal([result.reason, result.draw, result.randomSamples, result.priority], ["secondary-finicky",null,[96],null]);
+});
+await test("native willingness random exhaustion and missing observations are explicit probe errors", async () => {
+  const sample = createTugProbeSample(); sample.useNativeWillingness = true; sample.randomSequence = [];
+  sample.sprites.actor.willingness.biorhythms[0] = 0;
+  await rejects(() => probeTugGoal(sample), /exhausted/);
+  sample.randomSequence = [-1];
+  await rejects(() => probeTugGoal(sample), /MSVCRT/);
+  delete sample.sprites.actor.willingness.biorhythms[0];
+  await rejects(() => probeTugGoal(sample), /signed integer/);
+  sample.useNativeWillingness = "true";
+  await rejects(() => probeTugGoal(sample), /boolean/);
+  sample.useNativeWillingness = true; sample.randomSequence = null;
+  await rejects(() => probeTugGoal(sample), /randomSequence array/);
+});
+function tugCase(eventName = 19) {
+  const sample = createTugProbeSample(), { actor, toy, cursor, partner } = sample.sprites;
+  return { input: { ...sample, eventName, actor, primary: eventName === 19 ? null : toy,
+    secondary: eventName === 19 ? partner : cursor }, personality: sample.personality,
+  world: { cursor, getAdjective: (sprite, index) => sprite.adjectives[index],
+    amIOKToDoStuff: () => true, secondaryPredicate18: () => true, alreadyInvolvedWith: () => false,
+    findMatchingToy: () => toy, isSpriteInStrongContainer: () => false,
+    getAge: () => 30, relationshipField08: () => 1, feelOkay: () => true, feelFinicky: () => false },
+  nextRandom: () => 0, nextMilliseconds: unexpectedSample };
+}
+function filterTug(value) {
+  return tugGoalFilter(value.input, value.personality, value.world, value.nextRandom, value.nextMilliseconds);
+}
+await test("tug constructor-default common gates short-circuit before world queries and randomness", () => {
+  for (const [patch, reason] of [[{ petField4900: 0 }, "pet-field-4900"], [{ age: 0 }, "newborn"],
+    [{ age: 5 }, "newborn"], [{ age: 6 }, "infant"], [{ age: 11 }, "infant"], [{ searchContext: 1 }, "search-context"]]) {
+    const value = tugCase(); Object.assign(value.input, patch); value.nextRandom = unexpectedSample;
+    const result = filterTug(value);
+    equal([result.reason, result.filterValue, result.priority, result.calls, result.draw], [reason, 0, null, [], null]);
+  }
+  equal(filterTug(tugCase()).filterValue, 85);
+});
+await test("tug world common gates retain order and original-primary adjective reads are independent", () => {
+  for (const [name, returned, reason] of [["getAdjective", 0, "actor-adjective-1"],
+    ["amIOKToDoStuff", false, "not-okay-to-do-stuff"]]) {
+    const value = tugCase(); value.world[name] = () => returned; value.nextRandom = unexpectedSample;
+    equal(filterTug(value).reason, reason);
+  }
+  const shell = tugCase(); shell.input.shellField30 = 0; shell.world.amIOKToDoStuff = unexpectedSample;
+  equal(filterTug(shell).reason, "shell-field-30");
+  for (const first of [3, 4]) {
+    const value = tugCase(20); let reads = 0;
+    value.world.getAdjective = (sprite, index) => sprite === value.input.primary && index === 0 ? (++reads === 1 ? first : 5)
+      : sprite.adjectives[index];
+    equal(filterTug(value).reason, first === 4 ? "primary-adjective-0-four" : "primary-adjective-0-five");
+    equal(reads, first === 4 ? 1 : 2);
+  }
+  const unknown = tugCase(99);
+  equal(filterTug(unknown).reason, "event");
+});
+await test("nonzero tug goal flags independently permit occupied state, newborns or infants", async () => {
+  for (const age of [0, 5, 6, 11, 12]) {
+    const value = tugCase(20); value.input.age = age; value.input.petField4900 = 0;
+    value.input.goalFlags.field19 = 255;
+    if (age < 6) value.input.goalFlags.field1a = 128;
+    else if (age < 12) value.input.goalFlags.field1b = 1;
+    assert(filterTug(value).passedGates, "Independent goal permission was lost");
+  }
+  const invalid = tugCase();
+  invalid.input.goalFlags.field1a = 256;
+  await rejects(() => filterTug(invalid), /byte goal flags/);
+});
+await test("nearby-pet chance has exact signed 600 and 1200 boundaries", async () => {
+  for (const [field, chance] of [[-2147483648, 90], [599, 90], [600, 70], [1199, 70], [1200, 40], [2147483647, 40]]) {
+    equal(nearbyPetInteractionChance(field), chance);
+  }
+  for (const field of [null, NaN, 1.5, 2147483648]) await rejects(() => nearbyPetInteractionChance(field), /signed/);
+});
+await test("all nearby chance buckets use a strict comparison and one direct shifted CRT draw", () => {
+  for (const field of [0, 600, 1200]) for (let draw = 0; draw < 100; draw++) {
+    const value = tugCase(); let calls = 0;
+    value.input.petField3e1c = field;
+    value.nextRandom = () => { calls++; return draw * 4; };
+    const result = filterTug(value), allowed = draw < nearbyPetInteractionChance(field);
+    equal([result.passedGates, result.draw, result.chance, calls], [allowed, draw, nearbyPetInteractionChance(field), 1]);
+    if (!allowed) equal(result.reason, "nearby-pet-chance");
+  }
+  const value = tugCase(); value.nextRandom = () => 32767;
+  equal(filterTug(value).draw, 91);
+});
+await test("pet-event tug checks pet and slot18 before its draw but involvement and occupied primary after it", () => {
+  for (const patch of [null, { kind: "empty" }, { kind: "object", id: 4 }]) {
+    const value = tugCase(); value.input.secondary = patch; value.nextRandom = unexpectedSample;
+    equal(filterTug(value).reason, "secondary-not-pet");
+  }
+  const predicate = tugCase(); predicate.world.secondaryPredicate18 = () => false; predicate.nextRandom = unexpectedSample;
+  equal(filterTug(predicate).reason, "secondary-predicate-18");
+  for (const involved of [false, true]) {
+    const value = tugCase(20); value.input.eventName = 19; value.input.secondary = value.input.sprites.partner;
+    let draws = 0;
+    value.nextRandom = () => { draws++; return 0; };
+    value.world.alreadyInvolvedWith = (_target, event, flag) => { equal([event, flag], [19, false]); return involved; };
+    value.world.findMatchingToy = unexpectedSample;
+    equal(filterTug(value).reason, involved ? "already-involved" : "primary-already-present");
+    equal(draws, 1);
+  }
+});
+await test("tug toy search tries adjective2 equality35 before29 and stops on any non-null result", async () => {
+  const toy = tugCase(20).input.primary;
+  for (const first of [toy, { kind: "empty" }, null]) {
+    const requests = [];
+    const found = findTugToy(request => { requests.push(request); return requests.length === 1 ? first : toy; });
+    equal(requests, (first === null ? [35, 29] : [35]).map(value => ({ adjective: 2, test: 0, value, flag: false })));
+    assert(found === (first === null ? toy : first), "Search lost result identity");
+  }
+  equal(findTugToy(() => null), null);
+  await rejects(() => findTugToy(() => undefined), /target/);
+});
+await test("found primary assignment survives failure and is not subjected to the original-primary gates again", () => {
+  const value = tugCase(), found = value.input.sprites.toy;
+  found.adjectives[0] = 4; found.adjectives[2] = 29;
+  value.world.findMatchingToy = request => request.value === 35 ? null : found;
+  const success = filterTug(value);
+  assert(success.passedGates && success.primary === found && value.input.primary === null, "Found target was rechecked or input changed");
+  value.world.getAge = (_reader, sprite) => sprite === value.input.actor ? 50 : 30;
+  const rejected = filterTug(value);
+  assert(rejected.primary === found && !rejected.passedGates && rejected.priority === null, "Late rejection rolled back the target");
+  value.world.findMatchingToy = () => null;
+  equal(filterTug(value).reason, "no-toy-found");
+});
+await test("adult-to-partner exclusion uses inclusive 50 and 30 with directional reader context", () => {
+  for (const [age, peer, rejected] of [[49, 30, false], [50, 30, true], [50, 31, false], [30, 50, true], [31, 50, false]]) {
+    const value = tugCase(), calls = [];
+    value.world.getAge = (reader, sprite) => {
+      calls.push([reader === value.input.actor ? "a" : "p", sprite === value.input.actor ? "a" : "p"]);
+      return sprite === value.input.actor ? age : peer;
+    };
+    const result = filterTug(value);
+    equal(result.reason, rejected ? "adult-relationship-range" : null);
+    if (age === 50 && peer === 30) equal(calls, [["a", "a"], ["a", "p"]]);
+    if (age === 30 && peer === 50) equal(calls, [["a", "a"], ["p", "p"], ["p", "a"]]);
+  }
+});
+await test("tug relationship range reads both directions then feeling predicates before inclusive field08 tests", () => {
+  for (const forward of [0, 1, 2, 3]) for (const reverse of [0, 1, 2, 3]) {
+    const value = tugCase(), calls = [];
+    value.world.relationshipField08 = from => { calls.push("relationship"); return from === value.input.actor ? forward : reverse; };
+    value.world.feelOkay = () => { calls.push("okay"); return true; };
+    value.world.feelFinicky = () => { calls.push("finicky"); return false; };
+    const result = filterTug(value);
+    equal(calls.slice(0, 4), ["relationship", "relationship", "okay", "finicky"]);
+    equal(result.passedGates, [1, 2].includes(forward) && [1, 2].includes(reverse));
+  }
+});
+await test("relationship feeling rejection short-circuits and the later secondary feeling is not cached", () => {
+  const value = tugCase(); let calls = 0;
+  value.world.feelOkay = sprite => sprite !== value.input.secondary || ++calls === 1;
+  const result = filterTug(value);
+  equal([result.reason, calls, result.targetMatches.length, result.priority], ["secondary-not-okay", 2, 1, null]);
+  value.world.feelOkay = () => false; value.world.feelFinicky = unexpectedSample;
+  equal(filterTug(value).reason, "relationship-not-okay");
+});
+await test("cursor tug has distinct target and container gates, no direct random draw and a 500 bonus", () => {
+  const valid = tugCase(20); valid.nextRandom = unexpectedSample;
+  const result = filterTug(valid);
+  equal([result.filterValue, result.priority, result.draw, result.components],
+    [534, 98, null, { primary: 17, secondary: 17, petTraits: 0, userTraits: 0, bonus: 500 }]);
+  for (const primary of [null, { kind: "empty", adjectives: Array(37).fill(-1) }]) {
+    const value = tugCase(20); value.input.primary = primary;
+    equal(filterTug(value).reason, "missing-user-toy");
+  }
+  const contained = tugCase(20); contained.world.isSpriteInStrongContainer = () => true;
+  equal(filterTug(contained).reason, "strong-container");
+  const fallback = tugCase(20); fallback.input.primary.adjectives[2] = 29;
+  equal(filterTug(fallback).reason, "not-user-tug-toy");
+  const wrongCursor = tugCase(20); wrongCursor.input.secondary = { ...wrongCursor.world.cursor };
+  equal(filterTug(wrongCursor).reason, "secondary-not-cursor");
+});
+await test("tug trait order and widths differ by event and discard saved modifiers", () => {
+  for (const event of [19, 20]) {
+    const value = tugCase(event);
+    value.personality.liveliness.modifier = 9999; value.personality.playfulness.modifier = -9999;
+    const result = filterTug(value);
+    equal(result.traitMatches.map(entry => [entry.index, entry.width]),
+      event === 19 ? [[1, 100], [0, 100]] : [[0, 50], [1, 50]]);
+    equal(result.filterValue, event === 19 ? 85 : 534);
+  }
+});
+function tugBiases(value, bias) {
+  const sprites = [value.input.eventName === 19 ? value.input.sprites.toy : value.input.primary, value.input.secondary];
+  value.personality.associations = { spriteKeys: sprites.map((sprite, index) =>
+    ({ id: sprite.id, guidHex: sprite.kind === "pet" ? sprite.guidHex : "0".repeat(32), indices: [index] })),
+  goalKeys: [], values: [bias, bias], timestamps: [0, 0] };
+}
+await test("tug score keeps separate thirds and reaches 166 or599 rather than rounded combined scores", () => {
+  for (const event of [19, 20]) {
+    const value = tugCase(event); tugBiases(value, 50);
+    value.personality.liveliness.base = 100; value.personality.playfulness.base = 100;
+    equal(filterTug(value).filterValue, event === 19 ? 166 : 599);
+    tugBiases(value, -49);
+    const result = filterTug(value);
+    equal(result.targetMatches.map(match => match.value), [2, 2]);
+    equal(result.filterValue, event === 19 ? 100 : 533);
+  }
+});
+await test("empty found sprites contribute zero rather than the neutral matcher score", () => {
+  const value = tugCase(); value.world.findMatchingToy = () => ({ kind: "empty" });
+  const result = filterTug(value);
+  equal([result.filterValue, result.targetMatches[0].value, result.targetMatches[0].match], [68, 0, null]);
+});
+await test("priority is written after all gates even for a zero filter result", () => {
+  const value = tugCase(); tugBiases(value, -50);
+  value.personality.liveliness.base = 201; value.personality.playfulness.base = 201;
+  const result = filterTug(value);
+  equal([result.passedGates, result.filterValue, result.priority, result.reason], [true, 0, 98, null]);
+});
+await test("tug trait sums wrap before signed division and final score is not clamped", () => {
+  const value = tugCase();
+  for (const trait of [value.personality.liveliness, value.personality.playfulness]) Object.assign(trait, { base: 10737520, field08: -102 });
+  const result = filterTug(value);
+  equal(result.traitMatches.map(match => match.value), [1073742100, 1073742100]);
+  equal([result.components.petTraits, result.filterValue, result.priority], [-1073741548, -1073741514, 98]);
+});
+await test("target preferences update one shared cloned descriptor sequentially with no input mutation", () => {
+  const value = tugCase(20), clocks = [60, 180, 300, 420];
+  Object.assign(value.personality.spriteDescriptor[8], { base: 50, field08: 99, modifier: 10, period: 1 });
+  value.input.primary.adjectives[8] = 100; value.input.secondary.adjectives[8] = 100;
+  value.nextMilliseconds = () => { assert(clocks.length, "Extra clock sample"); return clocks.shift() * 17; };
+  const before = JSON.stringify(value.personality), result = filterTug(value);
+  equal(result.targetMatches.map(match => match.match.comparison.receiver[8].modifier), [8, 6]);
+  equal([result.spriteDescriptor[8].modifier, clocks], [6, []]);
+  equal(JSON.stringify(value.personality), before);
+  result.spriteDescriptor[8].base = 999;
+  equal(JSON.stringify(value.personality), before);
+});
+await test("late secondary rejection retains primary descriptor updates but never writes priority", () => {
+  const value = tugCase(20);
+  Object.assign(value.personality.spriteDescriptor[8], { base: 50, field08: 99, modifier: 10, period: 1 });
+  value.input.primary.adjectives[8] = 100;
+  value.nextMilliseconds = () => 1020;
+  value.world.feelFinicky = sprite => sprite === value.input.secondary;
+  const result = filterTug(value);
+  equal([result.reason, result.spriteDescriptor[8].modifier, result.targetMatches.length, result.priority],
+    ["secondary-finicky", 9, 1, null]);
+});
+await test("tug missing observations and malformed query results fail explicitly rather than returning ineligible", async () => {
+  for (const bad of [undefined, null, 1]) {
+    const value = tugCase(); value.world.amIOKToDoStuff = () => bad;
+    await rejects(() => filterTug(value), /boolean/);
+  }
+  const missing = tugCase(); delete missing.world.findMatchingToy;
+  await rejects(() => filterTug(missing), /world query/);
+  const badAge = tugCase(); badAge.world.getAge = () => NaN;
+  await rejects(() => filterTug(badAge), /signed integer/);
+  for (const raw of [-1, 32768, NaN, undefined]) {
+    const value = tugCase(); value.nextRandom = () => raw;
+    await rejects(() => filterTug(value), /MSVCRT/);
+  }
+  for (const patch of [{ age: 101 }, { petField4900: 32768 }, { searchContext: 1.5 }]) {
+    const value = tugCase(); Object.assign(value.input, patch);
+    await rejects(() => filterTug(value), /Tug filter requires/);
+  }
+});
+await test("synthetic tug snapshots preserve reference identity, validate inputs and never mutate their template", async () => {
+  const sample = createTugProbeSample(), before = JSON.stringify(sample);
+  equal(probeTugGoal(sample).filterValue, 534);
+  equal(JSON.stringify(sample), before);
+  sample.eventName = 19; sample.primary = null; sample.secondary = "partner";
+  equal(probeTugGoal(sample).filterValue, 85);
+  sample.primary = "absent";
+  await rejects(() => probeTugGoal(sample), /reference/);
+  sample.primary = null; sample.observations.found35 = "absent";
+  await rejects(() => probeTugGoal(sample), /reference/);
+  await rejects(() => probeTugGoal({}), /explicit/);
+});
 const associationFixture = () => ({
   spriteKeys: [{id:7,guidHex:"abcdef0123456789abcdef0123456789",indices:[2,0]}],
   goalKeys: [{id:20000,indices:[0,1,2]}], values:[25,-10,30], timestamps:[100,200,-5],
+});
+const dataValue = (base, patch = {}) => ({ base, field08: 0, flag12: 0, field0c: 100, flag10: 1,
+  flag11: 0, modifier: 0, period: 60, stamp: 0, ...patch });
+await test("sprite associations average their row across goal keys with duplicates and first identity match", () => {
+  const matrix = associationFixture(), target = matrix.spriteKeys[0];
+  matrix.spriteKeys[0].indices = [2, 0, 0];
+  matrix.spriteKeys.push({ ...target, indices: [1] });
+  matrix.goalKeys = [];
+  const before = JSON.stringify(matrix);
+  const result = lookupSpriteAssociation(matrix, { ...target, guidHex: target.guidHex.toUpperCase() });
+  equal(result, { value: 26, timestamp: 100, indices: [2, 0, 0] });
+  result.indices.push(100);
+  equal(JSON.stringify(matrix), before);
+  equal(lookupSpriteAssociation(matrix, { ...target, id: 8 }), { value: 0, timestamp: 0, indices: [] });
+  equal(lookupSpriteAssociation(matrix, { ...target, guidHex: "0".repeat(32) }), { value: 0, timestamp: 0, indices: [] });
+});
+await test("sprite row sums wrap, timestamps start at zero and signed division does not return negative zero", () => {
+  const matrix = associationFixture(), target = matrix.spriteKeys[0];
+  target.indices = [0, 1];
+  matrix.values = [0x7fffffff, 1, 0];
+  matrix.timestamps = [-1, -2, 99];
+  equal(lookupSpriteAssociation(matrix, target), { value: -1073741824, timestamp: 0, indices: [0, 1] });
+  matrix.values = [-1, 0, 0];
+  const result = lookupSpriteAssociation(matrix, target);
+  assert(result.value === 0 && !Object.is(result.value, -0), "Incorrect truncated signed zero");
+});
+await test("sprite lookup rejects malformed inputs and matched empty rows rather than inventing neutral results", async () => {
+  const matrix = associationFixture(), target = matrix.spriteKeys[0];
+  target.indices = [];
+  await rejects(() => lookupSpriteAssociation(matrix, target), /divide by zero/);
+  equal(lookupSpriteAssociation(matrix, { ...target, id: 8 }).value, 0);
+  for (const bad of [null, undefined, {}, { id: 32768, guidHex: "0".repeat(32) }, { id: 1, guidHex: "bad" }]) {
+    await rejects(() => lookupSpriteAssociation(matrix, bad), /Sprite association/);
+  }
+  await rejects(() => lookupSpriteAssociation({ ...matrix, values: [] }, target), /Association/);
+});
+await test("sprite descriptor initializes all 41 entries and reads only 37 adjectives with native repeat ordering", () => {
+  const reads = [], values = Array(37).fill(-1);
+  values[0] = 35; values[1] = 31; values[8] = 75;
+  const descriptor = createSpriteDescriptor(index => { reads.push(index); return values[index]; });
+  equal(reads, values.flatMap((value, index) => value === -1 ? [index] : [index, index]));
+  equal(descriptor.length, 41);
+  equal(descriptor[0], dataValue(8, { flag12: 1 }));
+  equal(descriptor[1].base, -2147483648);
+  equal(descriptor[7], dataValue(-1, { flag12: 1 }));
+  equal(descriptor[8], dataValue(75));
+  equal(descriptor.slice(37), Array.from({ length: 4 }, () => dataValue(-1)));
+  descriptor[37].base = 99;
+  equal(descriptor[38].base, -1);
+});
+await test("descriptor construction uses the second adjective read, including masked negative states", async () => {
+  let count = 0;
+  const descriptor = createSpriteDescriptor(index => index === 0 ? (++count === 1 ? 1 : -1) : -1);
+  equal(descriptor[0].base, -2147483648);
+  await rejects(() => createSpriteDescriptor(null), /adjective reader/);
+  for (const bad of [undefined, null, 1.5, 2147483648]) {
+    await rejects(() => createSpriteDescriptor(() => bad), /signed 32-bit/);
+  }
+  count = 0;
+  await rejects(() => createSpriteDescriptor(() => ++count === 1 ? 1 : NaN), /signed 32-bit/);
+});
+await test("numeric overlap updates receiver, desired getter and receiver getter in order without mutating inputs", () => {
+  const left = dataValue(0, { field08: 100, modifier: 10, period: 1 });
+  const right = dataValue(0, { field08: 100, modifier: 20, period: 1 });
+  const before = JSON.stringify([left, right]), clocks = [60, 120, 180];
+  const result = overlapDataValues(left, right, () => {
+    assert(clocks.length, "Extra clock read");
+    return clocks.shift() * 17;
+  });
+  equal([result.value, result.receiver.modifier, result.receiver.stamp,
+    result.desired.modifier, result.desired.stamp, clocks], [96, 8, 240, 18, 180, []]);
+  equal(JSON.stringify([left, right]), before);
+});
+await test("overlap preserves self-alias timing and the desired getter's earlier captured value", () => {
+  const state = dataValue(0, { modifier: 10, period: 1 }), clocks = [60, 180, 300];
+  const result = overlapDataValues(state, state, () => clocks.shift() * 17);
+  equal([result.value, result.receiver.modifier, result.receiver.stamp, clocks], [0, 7, 360, []]);
+  assert(result.receiver === result.desired && state.modifier === 10, "Self-alias or input preservation changed");
+});
+await test("don't-care overlap still updates its receiver while categorical overlap avoids numeric getters", () => {
+  let clocks = 0;
+  const result = overlapDataValues(dataValue(-1, { modifier: 10, period: 1 }),
+    dataValue(10, { modifier: 20 }), () => { clocks++; return 60 * 17; });
+  equal([result.value, result.receiver.modifier, result.desired.modifier, clocks], [50, 9, 20, 1]);
+  for (const [desired, score] of [[8, 100], [16, 0], [-1, 50]]) {
+    equal(overlapDataValues(dataValue(8, { flag12: 1, modifier: 5 }),
+      dataValue(desired, { modifier: 7 }), unexpectedSample).value, score);
+  }
+});
+await test("stateful overlap shares signed arithmetic with trait matching including faults and unclamped highs", async () => {
+  for (const [base, width, desired, desiredWidth] of [
+    [0, 0, 100, 100], [50, 0, 100, 100], [99, 0, 100, 100], [-2147483648, 0, 0, 0],
+    [2147483647, 0, -2147483648, 100], [0, -3, 1, 0], [-1, 0, 50, -1],
+  ]) {
+    equal(overlapDataValues(dataValue(base, { field08: width }),
+      dataValue(desired, { field08: desiredWidth }), unexpectedSample).value,
+    matchBehaviorTrait({ base, field08: width, flag12: 0 }, desired, desiredWidth));
+  }
+  await rejects(() => overlapDataValues(dataValue(0), dataValue(1, { field08: -1 }), unexpectedSample), /division/);
+  await rejects(() => overlapDataValues(dataValue(0, { stamp: undefined }), dataValue(1), unexpectedSample), /Behavior value/);
+  await rejects(() => overlapDataValues(dataValue(0, { field08: NaN }), dataValue(1), unexpectedSample), /field08/);
+});
+await test("similarity weights depend on overlap and mode two complements rather than negates them", () => {
+  const right = [dataValue(100, { field08: 99 }), dataValue(100, { field08: 99 })];
+  for (const [mode, score, weights] of [[1, 68, [20, 80]], [2, 32, [80, 20]], [255, 68, [20, 80]]]) {
+    const result = descriptorSimilarity([dataValue(20, { flag10: mode }), dataValue(80, { flag10: mode })],
+      right, unexpectedSample);
+    equal([result.value, result.weightSum, result.entries.map(entry => entry.adjustedWeight)], [score, 100, weights]);
+  }
+});
+await test("similarity gates avoid clocks and zero or negative accumulated weights return 50", () => {
+  const left = [dataValue(50, { field0c: 0, modifier: 3 }), dataValue(-1, { modifier: 3 }), dataValue(50, { modifier: 3 })];
+  const right = [dataValue(50), dataValue(50), dataValue(-1)];
+  const result = descriptorSimilarity(left, right, unexpectedSample);
+  equal([result.value, result.entries, result.weightSum], [50, [], 0]);
+  for (const entry of [dataValue(50, { field0c: -100 }), dataValue(50, { flag10: 2 })]) {
+    equal(descriptorSimilarity([entry], [dataValue(50)], unexpectedSample).value, 50);
+  }
+  equal(descriptorSimilarity([], [], unexpectedSample).value, 50);
+});
+await test("similarity accumulators retain native signed products and sum wrapping", () => {
+  const left = [dataValue(50, { field0c: 0x7fffffff }), dataValue(50, { field0c: 0x7fffffff })];
+  const result = descriptorSimilarity(left, [dataValue(50), dataValue(50)], unexpectedSample);
+  equal(result.entries.map(entry => entry.adjustedWeight), [-1, -1]);
+  equal([result.weightSum, result.weightedSum, result.value], [-2, -200, 50]);
+  const wrapped = descriptorSimilarity([dataValue(0, { field08: -3, field0c: 20000000 })], [dataValue(1)], unexpectedSample);
+  equal(wrapped.entries[0].overlap, 150);
+  equal([wrapped.weightSum, wrapped.weightedSum, wrapped.value], [-12949672, -1942450800, 50]);
+});
+await test("similarity returns independent updated descriptors and rejects unsafe record shapes", async () => {
+  const left = [dataValue(0)], right = [dataValue(0)], before = JSON.stringify([left, right]);
+  const result = descriptorSimilarity(left, right, unexpectedSample);
+  result.receiver[0].base = 9; result.desired[0].modifier = 9;
+  equal(JSON.stringify([left, right]), before);
+  for (const [a, b] of [[null, []], [left, []], [new Array(1), right], [Array(42).fill(dataValue(0)), []],
+    [[dataValue(0, { field0c: NaN })], right], [[dataValue(0, { flag10: 256 })], right]]) {
+    await rejects(() => descriptorSimilarity(a, b, unexpectedSample), /Descriptor|Behavior/);
+  }
+});
+await test("sprite matcher separates neutral, pet and object branches without reading unused descriptors", () => {
+  const matrix = associationFixture(), identity = matrix.spriteKeys[0];
+  for (const target of [null, { kind: "empty" }]) {
+    equal(matchSpriteAttitude(matrix, target, null, 100, 100, unexpectedSample),
+      { value: 50, similarity: 50, signedSum: 50, association: null, comparison: null, score: 51 });
+  }
+  const pet = matchSpriteAttitude(matrix, { ...identity, kind: "pet" }, null, 100, 100, unexpectedSample);
+  equal([pet.value, pet.similarity, pet.score, pet.association.indices], [77, 50, 78, [2, 0]]);
+  const owner = createSpriteDescriptor(() => -1);
+  const object = { kind: "object", id: identity.id, guidHex: identity.guidHex, getAdjective: () => -1 };
+  equal(matchSpriteAttitude(matrix, object, owner, 100, 100, unexpectedSample).value, 50);
+  matrix.spriteKeys[0].guidHex = "0".repeat(32);
+  const result = matchSpriteAttitude(matrix, object, owner, 100, 100, unexpectedSample);
+  equal([result.value, result.score], [77, 78]);
+});
+await test("object matcher applies weighted baseline before association and preserves input state", () => {
+  const owner = createSpriteDescriptor(() => -1), matrix = associationFixture();
+  owner[8] = dataValue(20, { field08: 99 }); owner[9] = dataValue(80, { field08: 99 });
+  matrix.spriteKeys[0].guidHex = "0".repeat(32);
+  const before = JSON.stringify([owner, matrix]);
+  const target = { kind: "object", id: 7, getAdjective: index => index === 8 || index === 9 ? 100 : -1 };
+  const result = matchSpriteAttitude(matrix, target, owner, 100, 100, unexpectedSample);
+  equal([result.similarity, result.association.value, result.signedSum, result.value, result.score], [68, 27, 95, 95, 96]);
+  result.comparison.receiver[8].modifier = 999;
+  equal(JSON.stringify([owner, matrix]), before);
+});
+await test("all 101 clamped preference inputs produce the verified tug score with signed overflow boundaries", () => {
+  for (let preference = 0; preference <= 100; preference++) {
+    const matrix = { spriteKeys: [{ id: 7, guidHex: "0".repeat(32), indices: [0] }],
+      goalKeys: [], values: [preference - 50], timestamps: [99] };
+    const result = matchSpriteAttitude(matrix, { ...matrix.spriteKeys[0], kind: "pet" }, null, 100, 100, unexpectedSample);
+    equal([result.value, result.score], [preference, Math.min(100, preference + 1)]);
+  }
+  for (const [bias, value] of [[-51, 0], [51, 100], [2147483598, 0]]) {
+    const matrix = associationFixture();
+    matrix.values = [bias, bias, bias]; matrix.spriteKeys[0].indices = [0];
+    equal(matchSpriteAttitude(matrix, { ...matrix.spriteKeys[0], kind: "pet" }, null, 100, 100, unexpectedSample).value, value);
+  }
+});
+await test("sprite matcher surfaces invalid classification, missing descriptors and division faults", async () => {
+  const matrix = associationFixture(), owner = createSpriteDescriptor(() => -1);
+  for (const target of [undefined, {}, { kind: "pet", id: 7, guidHex: "bad" }]) {
+    await rejects(() => matchSpriteAttitude(matrix, target, owner, 100, 100, unexpectedSample), /target/);
+  }
+  await rejects(() => matchSpriteAttitude(matrix, { kind: "object", id: 7 }, null, 100, 100, unexpectedSample), /41/);
+  await rejects(() => matchSpriteAttitude(matrix, null, null, NaN, 100, unexpectedSample), /signed desired/);
+  await rejects(() => matchSpriteAttitude(matrix, null, null, 100, -1, unexpectedSample), /division/);
+  matrix.spriteKeys[0].indices = [];
+  await rejects(() => matchSpriteAttitude(matrix, { ...matrix.spriteKeys[0], kind: "pet" }, null, 100, 100, unexpectedSample), /divide by zero/);
 });
 await test("native goal association distinguishes untargeted mean from first shared targeted entry", () => {
   const matrix=associationFixture();

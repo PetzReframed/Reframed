@@ -108,7 +108,8 @@ class ServerTests(unittest.TestCase):
                      "/texture-orientation.js", "/texture-body.js", "/ball-surface.js", "/color-state.js", "/paintball-geometry.js", "/paintball-surface.js", "/pets", "/pets.js", "/pet-save.js",
                      "/tests/pet-save", "/tests/pet-save.test.js", "/pet-preview.js", "/byte-patches.js", "/pet-document.js",
                      "/breed-file.js", "/tests/breed-file", "/tests/breed-file.test.js",
-                     "/original", "/original-pet.js", "/individual-model.js", "/script-trace.js", "/goal-selection.js", "/native-goals.js",
+                     "/original", "/original-pet.js", "/individual-model.js", "/script-trace.js", "/goal-selection.js", "/tug-goal.js", "/food-acceptance.js", "/sprite-scene.js", "/toy-search.js", "/sprite-context.js", "/favorite-toy.js", "/toy-probe.js", "/pet-willingness.js", "/sprite-relationships.js", "/native-goals.js",
+                     "/tug-execution.js", "/tug-execution-probe.js", "/tug-reward.js",
                      "/tests/original-pet", "/tests/original-pet.test.js"):
             with self.subTest(path=path), self.fetch(path) as response:
                 self.assertEqual(response.status, 200)

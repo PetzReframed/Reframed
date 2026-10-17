@@ -307,7 +307,8 @@ modes, while retaining the existing idle, storage, mobile and sniff-playback che
 The `/pets` inspector now has a separate **Inspect saved behavior-trait
 snapshot** option. It reads the whole local file, verifies the existing header
 and delimiter-framed payload checksums, includes LNZ/brain inspection, and
-displays all 22 saved behavior records. Default header-only inspection and the
+displays all 22 saved behavior records and the 41 raw sprite-attitude records.
+Default header-only inspection and the
 older opt-in modes remain independent. This is not a new import or a running
 personality simulation.
 
@@ -365,7 +366,12 @@ native trace identifies the stored descriptors in that region separately.
 observed **41 sprite records followed by 22 behavior records**. Their counts
 and 23-byte records occupy 1,457 bytes. Other counts, including absent
 descriptor variants, fail explicitly; they do not become default-50 traits.
-Sprite records are skipped, not assigned unverified property names.
+Sprite records use the same raw field layout and retain indices instead of
+unverified adjective names. They are exposed as `behavior.spriteDescriptor`,
+without a runtime stamp. The opt-in
+[sprite preference probe](sprites.md#browser-implementation-and-read-only-preference-probe)
+uses explicitly supplied timing assumptions on cloned records; inspection
+itself still performs no modifier updates.
 
 This mode is deliberately **delimiter-framed**, not a complete structural
 decoder of the intervening state. Starting after the structurally read LNZ/
@@ -441,8 +447,22 @@ than reordering them into a guessed textual UUID convention.
 The shared integer-vector writer is `0x533a20..0x533a68`. Sprite and goal rows
 have runtime strides `0x24` and `0x14`, respectively; those are not serialized
 row sizes. Affinity fields retain raw runtime-offset names `field10`,
-`field14`, `field18`, `field1c`, and `flag20`; their meaning is not established.
+`field14`, `field18`, `field1c`, and `flag20`. Native readback now identifies
+`field10`/`field14` as the base affinity type/modifier and `field18`/`field1c`
+as the temporary pair. Any nonzero `flag20` selects temporary fields.
+The first matching GUID wins; no match returns type 1/modifier 0.
+See [the verified affinity and relationship pipeline](sprites.md#relationship-memory-familiarity-affinity-and-event-requests).
+Raw fields are preserved; temporary-affinity update/expiry is not simulated.
 Association timestamps are not the omitted `DataValue` runtime stamp.
+
+The [native food-acceptance projection](sprites.md#native-food-acceptance-and-placement-policy)
+now uses sprite-attitude records **7**, **40**, then conditionally **39**.
+Record 7 supplies categorical membership, record 40 the local need threshold,
+and record 39 a lowest-set-bit policy (not a random choice).
+`GetSpriteAttitude` uses source-updating `DataValue::operator=`; it preserves
+the destination stamp and, for categorical sources, destination width.
+Only source updates are published to the working descriptor. These are runtime
+uses of existing raw records, not a saved-format change or pet-file rewrite.
 
 | Supplied snapshot | Matrix bytes | Sprite keys | Goal keys | Values | Timestamps | Affinities |
 |---|---:|---:|---:|---:|---:|---:|
@@ -494,8 +514,9 @@ This raw association bias is **not the final personality attitude or goal
 weight**. `Personality::GetAttitudeTowardsGoal`, `0x52fd00..0x52fe1c`, combines
 `BehaviorDescriptor::Similarity` with this lookup and clamps the result to
 0..100. The [getter-specific projection below](#projected-personality-goal-attitude)
-now resolves its similarity contribution. General similarity, full caller/context
-resolution, reinforcement and affinity semantics remain unfinished.
+now resolves its similarity contribution. Sprite similarity and active
+affinity readback are also implemented in the linked sprite guide.
+Full caller/context resolution and affinity update lifecycles remain separate work.
 The inspector does not learn, advance clocks,
 write storage, upload saves or change gameplay/appearance.
 
