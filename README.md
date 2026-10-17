@@ -5258,7 +5258,54 @@ class IDs. A regression verifies that this memory changes the existing favorite
 finder's winner. The default execution mode still only requests reward.
 See [native reward learning and preference feedback](docs/sprites.md#native-tug-reward-learning-and-preference-feedback).
 
-Validation passes 474 script groups, 76 save-parser groups, 151 targeted native
+Optional `useNativeAcquisitionPlans` completes the pickup (64) and swat (96)
+handoffs, including docking, pouncing, held-target patience, consumption, ledges,
+shelf geometry and exact random-duration/deadline rules. Two loadable templates
+demonstrate reward and whole-goal restart without inventing movement or attachment.
+Their rewards can use the same cloned-memory learning mode.
+See [native acquisition plans and evidence](docs/sprites.md#native-pickup-and-swat-acquisition-plans).
+
+Optional `useNativeActionSetup` now projects ten native reset/action-entry
+primitives: locomotion, docking, pickup, ledge leaning, pounce and swat.
+It preserves scalar write order and logical reference changes, with per-step
+snapshots and two additional UI templates. Downstream stack/state execution,
+movement, attachment and scheduler behavior remain explicit external requests.
+See [native action setup and reference boundaries](docs/sprites.md#native-action-setup-and-logical-references).
+
+Optional `useNativeActionRuntime` builds on action setup with native pet/base
+state changes, selective pet/script stack resets, distance/speed readers,
+locomotion-reached checks and toy-to-mouth geometry. It exposes state histories,
+stack snapshots and remaining downstream requests without simulating playback.
+Raw geometry now determines the user-tug mouth threshold instead of the supplied
+final-distance observation.
+See [native runtime bodies and remaining boundaries](docs/sprites.md#native-state-stack-and-execution-readers).
+
+Optional `useNativeStackMachinery` now adds native RAND decoding, encoded-operand
+skipping, stack compression/queue insertion and Fudger reset/alignment setup.
+It requires the runtime option. Two further UI templates use the original command
+descriptors and explicit synthetic backing storage; word/cursor/Fudger changes
+are inspectable independently at each operation. RAND shares the locomotion and
+reward stream. Queue playback and alignment stepping remain external.
+See [native stack machinery and Fudger setup](docs/sprites.md#native-stack-machinery-and-fudger-setup).
+
+Optional `useNativePlayback` adds explicit supported command-core steps,
+full stack save/restore, eleven Fudger controls and raw Fudger stepping through
+the native sprite-wide pass. The pickup/swat presets yield frames 8 and 9,
+restore the saved queue, and advance alignment through 96, 72, 48, 24, 0.
+This is not full `PopScript`: its prefix/suffix, rendering, geometry/reference
+callbacks and unsupported command branches remain explicit boundaries.
+See [playback primitives and Fudger ticks](docs/sprites.md#native-playback-primitives-and-fudger-ticks).
+
+Optional `useNativeFrameLifecycle` builds on playback with native reference-state
+copying, requested-controller selection, nested stack return, swing/light/hold
+updates and supported primary frame sequencing. Two additional pickup/swat
+presets run four frames and then light/hold updates, reporting return masks,
+counters, queue changes and rectangle arithmetic. Transformed poses and selected
+frame/target metadata remain supplied observations; secondary interpretation,
+rendering and contact physics are not implemented by this probe.
+See [native frame lifecycle](docs/sprites.md#native-frame-lifecycle).
+
+Validation passes 1092 script groups, 76 save-parser groups, 181 targeted native
 checks, the static-route/header test and desktop/mobile filter, finder and execution probes:
 
 ```powershell

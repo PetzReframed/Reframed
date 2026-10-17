@@ -1,0 +1,203 @@
+import { nativeBallScreenPoint } from "./eyelids.js";
+
+// Original Petz 5.exe SHA256:
+// 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
+// Whole bodies [entry,end), through final RET (not following alignment bytes):
+// 454b50..454c76 (294): 946655679a6e8dee9dd7eb397c382e6ea132ed4749b9b57ba61dc9a9b1ac44eb
+// 454c80..454deb (363): fa909573e90e1e6ff1bc021bb62bc0f0fa9b824264e8c112e57f7cfbac94d5ff
+// 4528d0..452aef (543): c95b11e2f0f1fe2e516f173ef8e4aa25ea2cae589f0a881bd6b720710efe18db
+// 47e790..47e7c8 (56): 251849bc8d9da7cbfd8e2b411abfe1f9cbf21669c021dfeaa98f8d44cdf57dd9
+// Pins: 454b61=b939000000; 454b70=f3a7; 454be0=c6455001;
+// 454c68=c6455000; 454ca0=f3a7; 454d9f=8a88e8000000;
+// 454ddb=898300010000; 4529c8=813c900e270000;
+// 452ac5=3d0f270000; 452adf=2bc3; 47e7a8=8b7208;
+// 47e7b0=8b8180300000; 47e7bf=8b822c320000.
+//
+// The four returned functions are synchronous, actor-first world callbacks for
+// native-stack-playback. They mutate context.rect in place; return undefined
+// except checkStackPlaybackAlignment (signed delta) and getStackPlaybackGlueBall
+// (signed index). They neither advance actors nor draw anything.
+//
+// Live BallState projection: actor.execution.field<hex absolute offset>, signed
+// raw DWORDs, at current=31b8 and reference=3084. Equality compares ONLY 57 words
+// (+0..+e0), in order, stopping on the first mismatch. +40..+4c are temporarily
+// copied rotations; +50 and +e8 use the LOW BYTE of their packed DWORD, preserving
+// other bytes. +a0 is the explicit glue ball; +100 is z; +104/108/10c/110 are
+// signed rect bounds. Do not also maintain flag aliases or copied BallStates.
+//
+// Resources: actor.stackReset.resources is the legacy resource identity;
+// field8 is the signed model-ball count, field322c its signed default glue ball.
+// Optional getFrameGeometryResources(actor) -> native XBallz receiver overrides
+// ONLY MoveFrameRect's receiver (e.g. execution.field3080). It is captured once
+// at method entry, before the BallState comparison, and retained across all pose
+// calls / the glue branch. Without it, the legacy lookup remains lazy.
+// Optional getFrameGeometryBallCount(actor) -> signed count and
+// getFrameGeometryDefaultGlueBall(actor) -> signed default independently override
+// GetGlueBall's legacy field8/field322c observations. Negative selectors read ONLY
+// the default; nonnegative selectors capture count once, then read the default
+// only if selector >= count. The default lookup is fresh, not captured with count.
+// Native source is actor+3080 -> XBallz+0c -> data+184 -> model+08 (count);
+// fallback repeats that chain and reads model+322c. 47e7bf addresses EDX+322c,
+// NOT ScriptSprite+322c. Adapters may explicitly project that value elsewhere.
+// MoveFrameRectBall uses its explicit resources argument, never a fresh lookup.
+// Context: {rect:{left,top,right,bottom}} with signed i32 edges; extra keys ignored.
+//
+// Raw readers (all synchronous, called with their world receiver):
+// getFrameGeometryPose(actor, resources, stateBase) -> {points:[[x,y,z],...],
+//   bounds:{left,top}}. Observes GetCartesianCoordinates 4564b0: final Cartesian
+//   signed-short points/origin, not model-space input. Owns that call's cache and
+//   execution.field(base+104..110) updates. May return a reused/live pose object.
+// getFrameGeometryData(actor) -> XBallzData ring head with field4=next node,
+//   signed field158=first frame, field154=count, field144=indexed raw headings.
+//   Nodes are runtime identities only: callers may hydrate flat records into a
+//   ring and expose flat snapshots. This module never serializes those nodes.
+// loadFrameGeometryRawFrame(actor, node, frame) -> opaque lease, materializes
+//   node.field144 when it is 9998 (GetRawFramePtr/_GetRealData).
+// releaseFrameGeometryRawFrame(actor, node, frame, lease) -> void, releases that
+//   acquisition (ReleaseRawFramePtr or native XMemory unlocks). Required only
+//   when 9998 is reached; both loads/releases precede final heading reads.
+// These supply raw asset/pose observations, NOT final rects or alignment deltas.
+// 9999 yields zero alignment; subtraction is i32, NOT angle-normalized here.
+// Missing frame throws with nativeCode=0x24. Unsupported/missing observations
+// throw where reached, without rollback of earlier native mutations.
+export function createNativeFrameGeometry(actor, world) {
+  const CURRENT = 0x31b8, REFERENCE = 0x3084;
+  const fail = message => { throw new Error(`Native frame geometry ${message}.`); };
+  const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
+    if (!Number.isInteger(value) || value < low || value > high) fail(`requires signed ${name}`);
+    return value;
+  };
+  const object = (value, name) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) fail(`requires ${name}`);
+    return value;
+  };
+  const execution = () => object(actor?.execution, "actor.execution");
+  const key = offset => `field${offset.toString(16)}`;
+  const read = offset => integer(execution()[key(offset)], key(offset));
+  const write = (offset, value) => { execution()[key(offset)] = value; };
+  const byte = offset => read(offset) & 255;
+  const writeByte = (offset, value) => write(offset, (read(offset) & ~255) | value);
+  const resources = () => object(actor?.stackReset?.resources, "stackReset.resources");
+  const target = value => { if (value !== actor) fail("requires the bound actor"); };
+  const call = (name, ...args) => {
+    if (typeof world?.[name] !== "function") fail(`requires ${name}`);
+    const result = world[name](actor, ...args);
+    if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
+    return result;
+  };
+  const same = () => {
+    for (let offset = 0; offset < 0xe4; offset += 4) {
+      if (read(CURRENT + offset) !== read(REFERENCE + offset)) return false;
+    }
+    return true;
+  };
+  const rect = context => {
+    const value = object(context?.rect, "context.rect");
+    for (const edge of ["left", "top", "right", "bottom"]) integer(value[edge], `rect.${edge}`);
+    return value;
+  };
+  const pose = (resource, base) => object(call("getFrameGeometryPose", resource, base), "Cartesian pose");
+  const point = (value, ball, origin) => {
+    const coordinates = value.points?.[ball];
+    if (!coordinates || coordinates.length < 2) fail(`requires Cartesian ball ${ball}`);
+    return nativeBallScreenPoint({ x: coordinates[0], y: coordinates[1] },
+      { x: value.bounds?.left, y: value.bounds?.top }, origin);
+  };
+  const z = (value, ball) => integer(value.points?.[ball]?.[2], "Cartesian ball z", -32768, 32767);
+
+  function moveBall(resource, context, ball) {
+    if (same()) return;
+    integer(ball, "ball", 0);
+    const destination = rect(context), origin = { x: destination.left, y: destination.top };
+    const previous = pose(resource, REFERENCE), oldPoint = point(previous, ball, origin);
+    pose(resource, CURRENT);
+    const left = read(CURRENT + 0x104), right = read(CURRENT + 0x10c);
+    const top = read(CURRENT + 0x108), bottom = read(CURRENT + 0x110);
+    const current = pose(resource, CURRENT), newPoint = point(current, ball, { x: 0, y: 0 });
+    destination.left = (oldPoint.x - newPoint.x) | 0;
+    destination.top = (oldPoint.y - newPoint.y) | 0;
+    destination.right = (destination.left - left + right) | 0;
+    destination.bottom = (destination.top - top + bottom) | 0;
+    if (byte(REFERENCE + 0xe8) !== 0 || byte(CURRENT + 0xe8) !== 0) {
+      // Native rereads z from the retained pose pointers AFTER all three calls.
+      write(CURRENT + 0x100, (read(CURRENT + 0x100) + z(previous, ball) - z(current, ball)) | 0);
+    }
+  }
+
+  function moveStackPlaybackRect(value, context) {
+    target(value);
+    let resource;
+    if (world?.getFrameGeometryResources !== undefined) {
+      resource = object(call("getFrameGeometryResources"), "getFrameGeometryResources result");
+    }
+    if (same()) return;
+    resource ??= resources();
+    const ball = read(CURRENT + 0xa0);
+    if (ball >= 0) return moveBall(resource, context, ball);
+    const destination = rect(context);
+    pose(resource, CURRENT);
+    const saved = [0x40, 0x44, 0x48, 0x4c].map(offset => read(REFERENCE + offset));
+    for (const offset of [0x40, 0x44, 0x48, 0x4c]) write(REFERENCE + offset, read(CURRENT + offset));
+    writeByte(REFERENCE + 0x50, 1);
+    pose(resource, REFERENCE);
+    destination.left = (destination.left + read(CURRENT + 0x104) - read(REFERENCE + 0x104)) | 0;
+    destination.top = (destination.top + read(CURRENT + 0x108) - read(REFERENCE + 0x108)) | 0;
+    destination.right = (destination.left + read(CURRENT + 0x10c) - read(CURRENT + 0x104)) | 0;
+    destination.bottom = (destination.top + read(CURRENT + 0x110) - read(CURRENT + 0x108)) | 0;
+    for (const [index, offset] of [0x40, 0x44, 0x48, 0x4c].entries()) write(REFERENCE + offset, saved[index]);
+    writeByte(REFERENCE + 0x50, 0);
+  }
+
+  function findFrame(head, frame) {
+    const visited = new Set();
+    let node = head;
+    do {
+      object(node, "XBallzData node");
+      if (visited.has(node)) fail("requires a ring returning to its head");
+      visited.add(node);
+      const first = integer(node.field158, "XBallzData.field158");
+      const count = integer(node.field154, "XBallzData.field154");
+      if (frame >= first && frame < ((first + count) | 0)) return node;
+      node = node.field4;
+    } while (node !== head);
+    const error = new Error(`Native frame geometry frame ${frame} is absent (XApex error 0x24).`);
+    error.nativeCode = 0x24;
+    throw error;
+  }
+  const heading = (node, frame) => integer(node.field144?.[(frame - node.field158) | 0], "raw frame heading");
+  function checkStackPlaybackAlignment(value, frame, referenceFrame) {
+    target(value);
+    integer(frame, "frame");
+    integer(referenceFrame, "referenceFrame");
+    const head = object(call("getFrameGeometryData"), "XBallzData head");
+    const current = findFrame(head, frame), reference = findFrame(head, referenceFrame);
+    for (const [node, id] of [[current, frame], [reference, referenceFrame]]) {
+      if (heading(node, id) === 9998) {
+        const lease = call("loadFrameGeometryRawFrame", node, id);
+        call("releaseFrameGeometryRawFrame", node, id, lease);
+      }
+    }
+    const angle = heading(current, frame);
+    if (angle === 9999) return 0;
+    const previous = heading(reference, referenceFrame);
+    return previous === 9999 ? 0 : (angle - previous) | 0;
+  }
+  function getStackPlaybackGlueBall(value, selector) {
+    target(value);
+    integer(selector, "selector");
+    if (selector >= 0) {
+      const count = world?.getFrameGeometryBallCount === undefined
+        ? integer(resources().field8, "resources.field8")
+        : integer(call("getFrameGeometryBallCount"), "getFrameGeometryBallCount result");
+      if (selector < count) return selector;
+    }
+    return world?.getFrameGeometryDefaultGlueBall === undefined
+      ? integer(resources().field322c, "resources.field322c")
+      : integer(call("getFrameGeometryDefaultGlueBall"), "getFrameGeometryDefaultGlueBall result");
+  }
+  function moveStackPlaybackRectBall(value, resource, context, ball) {
+    target(value);
+    return moveBall(resource, context, ball);
+  }
+  return { moveStackPlaybackRect, checkStackPlaybackAlignment, getStackPlaybackGlueBall, moveStackPlaybackRectBall };
+}

@@ -625,11 +625,287 @@ def main() -> None:
         execution_button.click()
         expect(error).to_be_hidden()
         assert json.loads(execution_trace.text_content())["rewardLearning"] is None
+        for width in (390, 1280):
+            page.set_viewport_size({"width": width, "height": 1000})
+            for kind, plan_id, positions in (
+                ("pickup", 64, [-1, 1, 9, 13, 29, 29]),
+                ("swat", 96, [-1, 1, 5, 9, 9]),
+            ):
+                page.locator(f"#tug-load-{kind}").click()
+                expect(execution_result).to_have_text("No tug execution probe run.")
+                expect(execution_trace).to_have_text("")
+                expect(error).to_be_hidden()
+                entered = execution_field.input_value()
+                assert len(entered) < 65536
+                execution_button.click()
+                expect(execution_result).to_contain_text(f"Goal status 0; plan {plan_id}; position {positions[-1]}")
+                projection = json.loads(execution_trace.text_content())
+                assert [frame["plan"]["position"] for frame in projection["frames"]] == positions
+                assert projection["requests"][-1]["name"] == "updateGoals"
+                assert projection["randomSamples"] == [0]
+                assert execution_field.input_value() == entered
+                acquisition = json.loads(entered)
+                acquisition.update(useNativeRewardLearning=True, randomSequence=[0, 380])
+                execution_field.fill(json.dumps(acquisition))
+                execution_button.click()
+                expect(execution_result).to_contain_text("4 association updates")
+                assert json.loads(execution_trace.text_content())["rewardLearning"]["associations"]["values"] == [2, 1, 1]
+                assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Acquisition overflow at {width}px"
+                del acquisition["sprites"]["toy"]["scene"]["isMouse" if kind == "swat" else "ledge"]
+                if kind == "swat":
+                    acquisition["operations"].insert(2, {"op": "plan"})
+                execution_field.fill(json.dumps(acquisition))
+                execution_button.click()
+                expect(error).to_contain_text("scene.isMouse" if kind == "swat" else "ledge reference")
+                expect(execution_trace).to_have_text("")
+        page.locator("#tug-load-pickup").click()
+        execution_button.click()
+        expect(error).to_be_hidden()
+        expect(execution_result).to_contain_text("Goal status 0; plan 64")
+        for width in (390, 1280):
+            page.set_viewport_size({"width": width, "height": 1000})
+            for kind, plan_id in (("pickup", 64), ("swat", 96)):
+                page.locator(f"#tug-load-{kind}-setup").click()
+                expect(execution_result).to_have_text("No tug execution probe run.")
+                expect(execution_trace).to_have_text("")
+                entered = execution_field.input_value()
+                assert len(entered) < 65536
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text(f"Goal status 0; plan {plan_id}")
+                expect(execution_result).to_contain_text("native action setups")
+                projection = json.loads(execution_trace.text_content())
+                assert projection["actionSetup"]["evaluations"]
+                assert projection["actionSetup"]["references"]
+                assert any(row.get("projected") for row in projection["requests"])
+                assert execution_field.input_value() == entered
+                assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Action setup overflow at {width}px"
+                setup = json.loads(entered)
+                setup.update(useNativeRewardLearning=True, randomSequence=[0, 380])
+                execution_field.fill(json.dumps(setup))
+                execution_button.click()
+                expect(execution_result).to_contain_text("4 association updates")
+                assert json.loads(execution_trace.text_content())["randomSamples"] == [0, 380]
+                setup["useNativeActionSetup"] = "true"
+                execution_field.fill(json.dumps(setup))
+                execution_button.click()
+                expect(error).to_contain_text("useNativeActionSetup must be a boolean")
+                expect(execution_trace).to_have_text("")
+        execution_field.fill(execution_initial)
+        execution_button.click()
+        expect(error).to_be_hidden()
+        assert json.loads(execution_trace.text_content())["actionSetup"] is None
+        for width in (390, 1280):
+            page.set_viewport_size({"width": width, "height": 1000})
+            for kind, plan_id in (("pickup", 64), ("swat", 96)):
+                page.locator(f"#tug-load-{kind}-runtime").click()
+                expect(execution_result).to_have_text("No tug execution probe run.")
+                expect(execution_trace).to_have_text("")
+                entered = execution_field.input_value()
+                assert len(entered) < 65536
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text(f"Goal status 0; plan {plan_id}")
+                expect(execution_result).to_contain_text("runtime updates")
+                projection = json.loads(execution_trace.text_content())
+                assert projection["actionRuntime"]["evaluations"]
+                assert execution_field.input_value() == entered
+                assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Runtime overflow at {width}px"
+                runtime = json.loads(entered)
+                runtime.update(useNativeRewardLearning=True, randomSequence=[0, 380])
+                execution_field.fill(json.dumps(runtime))
+                execution_button.click()
+                expect(execution_result).to_contain_text("4 association updates")
+                assert json.loads(execution_trace.text_content())["randomSamples"] == [0, 380]
+                runtime["useNativeActionRuntime"] = "true"
+                execution_field.fill(json.dumps(runtime))
+                execution_button.click()
+                expect(error).to_contain_text("useNativeActionRuntime must be a boolean")
+                expect(execution_trace).to_have_text("")
+                runtime.update(useNativeActionRuntime=True, useNativeActionSetup=False)
+                execution_field.fill(json.dumps(runtime))
+                execution_button.click()
+                expect(error).to_contain_text("requires useNativeActionSetup")
+                runtime = json.loads(entered)
+                runtime["runtimeInputs"]["milliseconds"] = "0"
+                execution_field.fill(json.dumps(runtime))
+                execution_button.click()
+                expect(error).to_contain_text("unsigned milliseconds")
+                expect(execution_trace).to_have_text("")
+                runtime["runtimeInputs"]["milliseconds"] = 0
+                runtime["sprites"]["actor"]["stackReset"]["stacks"]["main"]["words"] = [0x4000002f]
+                execution_field.fill(json.dumps(runtime))
+                execution_button.click()
+                expect(error).to_contain_text("requires resolveStackRand")
+                expect(execution_trace).to_have_text("")
+        execution_field.fill(execution_initial)
+        execution_button.click()
+        expect(error).to_be_hidden()
+        assert json.loads(execution_trace.text_content())["actionRuntime"] is None
+        for width in (390, 1280):
+            page.set_viewport_size({"width": width, "height": 1000})
+            for kind, plan_id in (("pickup", 64), ("swat", 96)):
+                page.locator(f"#tug-load-{kind}-stack").click()
+                expect(execution_result).to_have_text("No tug execution probe run.")
+                expect(execution_trace).to_have_text("")
+                entered = execution_field.input_value()
+                assert len(entered) < 65536
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text(f"Goal status 0; plan {plan_id}")
+                expect(execution_result).to_contain_text("native stack operations")
+                projection = json.loads(execution_trace.text_content())
+                assert projection["stackMachinery"]["evaluations"]
+                assert any(row["name"] == "queueStackWords" and row.get("projected") for row in projection["requests"])
+                assert execution_field.input_value() == entered
+                assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Stack mutation overflow at {width}px"
+                assert projection["stackMachinery"]["stackReset"]["stacks"]["main"]["field90"] == 6
+                assert projection["stackMachinery"]["fudgers"]["0x1828"]["field8"] == 2
+                composed = json.loads(entered)
+                composed.update(useNativeRewardLearning=True, randomSequence=[0, 380])
+                composed["sprites"]["actor"]["execution"].update(field31fc=1, field3200=1)
+                execution_field.fill(json.dumps(composed))
+                execution_button.click()
+                expect(error).to_be_hidden()
+                projection = json.loads(execution_trace.text_content())
+                assert projection["randomSamples"] == [0, 380]
+                assert projection["rewardLearning"]["associations"]["values"] == [2, 1, 1]
+                for offset in ("0x350", "0x298"):
+                    fudger = projection["stackMachinery"]["fudgers"][offset]
+                    assert [fudger["field8"], fudger["field80"], fudger["field84"]] == [4, 5, 0]
+                    assert [fudger["field90"], fudger["field94"]] == [0, 0xC0380000]
+                composed["sprites"]["actor"]["fudgers"]["0x1828"]["field44"] = -1
+                execution_field.fill(json.dumps(composed))
+                execution_button.click()
+                expect(error).to_contain_text("field44 in 0..4294967295")
+                expect(execution_trace).to_have_text("")
+                machinery = json.loads(entered)
+                machinery["useNativeStackMachinery"] = "true"
+                execution_field.fill(json.dumps(machinery))
+                execution_button.click()
+                expect(error).to_contain_text("useNativeStackMachinery must be a boolean")
+                expect(execution_trace).to_have_text("")
+                machinery.update(useNativeStackMachinery=True, useNativeActionRuntime=False)
+                execution_field.fill(json.dumps(machinery))
+                execution_button.click()
+                expect(error).to_contain_text("requires useNativeActionRuntime")
+        execution_field.fill(execution_initial)
+        execution_button.click()
+        expect(error).to_be_hidden()
+        assert json.loads(execution_trace.text_content())["stackMachinery"] is None
+        for width in (390, 1280):
+            page.set_viewport_size({"width": width, "height": 1000})
+            for kind in ("pickup", "swat"):
+                page.locator(f"#tug-load-{kind}-playback").click()
+                expect(execution_result).to_have_text("No tug execution probe run.")
+                expect(execution_trace).to_have_text("")
+                entered = execution_field.input_value()
+                assert len(entered) < 65536
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text("15 playback operations")
+                projection = json.loads(execution_trace.text_content())
+                evaluations = projection["playback"]["evaluations"]
+                steps = [row for row in evaluations if row["operation"]["op"] == "scriptStep"]
+                assert [row["result"]["frame"] for row in steps] == [8, 9, None]
+                passes = [row for row in evaluations if row["operation"]["op"] == "fudgerPass"]
+                assert [row["actorFields"]["field31fc"] for row in passes] == [96, 72, 48, 24, 0, 0, 0, 0]
+                assert [row["actorFields"]["field31f8"] for row in passes][-2:] == [-121, -116]
+                assert projection["stackMachinery"]["stackReset"]["stacks"]["main"]["field98"] == 0
+                assert projection["actorFields"]["field3084"] == 3
+                assert "Full PopScript prefix/suffix" in projection["boundary"]
+                assert execution_field.input_value() == entered
+                assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Playback overflow at {width}px"
+                composed = json.loads(entered)
+                composed.update(useNativeRewardLearning=True, randomSequence=[0, 380, 8])
+                next(row for row in composed["operations"] if row["op"] == "queueScript")["words"] = [
+                    0x4000002F, 7, 9, 8, 9, 0x40000063]
+                execution_field.fill(json.dumps(composed))
+                execution_button.click()
+                expect(error).to_be_hidden()
+                projection = json.loads(execution_trace.text_content())
+                assert projection["randomSamples"] == [0, 380, 8]
+                assert projection["rewardLearning"]["associations"]["values"] == [2, 1, 1]
+                next(row for row in composed["operations"] if row["op"] == "queueScript")["words"] = [
+                    0x40000002, 0x40000063]
+                execution_field.fill(json.dumps(composed))
+                execution_button.click()
+                expect(error).to_contain_text("unsupported reached opcode")
+                expect(execution_trace).to_have_text("")
+                malformed = json.loads(entered)
+                malformed["useNativePlayback"] = "true"
+                execution_field.fill(json.dumps(malformed))
+                execution_button.click()
+                expect(error).to_contain_text("useNativePlayback must be a boolean")
+                malformed.update(useNativePlayback=True, useNativeStackMachinery=False)
+                execution_field.fill(json.dumps(malformed))
+                execution_button.click()
+                expect(error).to_contain_text("requires useNativeStackMachinery")
+                execution_field.fill(entered)
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text("15 playback operations")
+        for width in (390, 1280):
+            page.set_viewport_size({"width": width, "height": 1000})
+            for kind in ("pickup", "swat"):
+                page.locator(f"#tug-load-{kind}-frames").click()
+                expect(execution_trace).to_have_text("")
+                entered = execution_field.input_value()
+                assert len(entered) < 65536 and "\n" not in entered
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text("32 frame lifecycle operations")
+                projection = json.loads(execution_trace.text_content())
+                steps = [row for row in projection["playback"]["evaluations"]
+                         if row["operation"]["op"] == "frameStep"]
+                assert [row["result"] for row in steps] == [0, 1, 1, 1]
+                assert [row["actorFields"]["field2f94"] for row in steps] == [1, 2, 3, 4]
+                assert projection["actorFields"]["field31bc"] == 3
+                assert projection["actorFields"]["field3088"] == 3
+                assert projection["frameLifecycle"]["drawRect"] == {
+                    "left": 133, "top": 118, "right": 173, "bottom": 178}
+                assert projection["frameLifecycle"]["holdPoint"] == {"x": 10, "y": 20}
+                stack = projection["stackMachinery"]["stackReset"]["stacks"]["main"]
+                assert [stack["field98"], stack["field90"], stack["words"][0]] == [0, 1, 0x40000003]
+                assert execution_field.input_value() == entered
+                assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Frame overflow at {width}px"
+                composed = json.loads(entered)
+                composed.update(useNativeRewardLearning=True, randomSequence=[0, 380, 8])
+                next(row for row in composed["operations"] if row["op"] == "queueScript")["words"] = [
+                    0x4000002F, 7, 9, 8, 9, 0x40000063]
+                execution_field.fill(json.dumps(composed, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_be_hidden()
+                projection = json.loads(execution_trace.text_content())
+                assert projection["randomSamples"] == [0, 380, 8]
+                assert projection["rewardLearning"]["associations"]["values"] == [2, 1, 1]
+                composed["sprites"]["actor"]["execution"]["field2d54"] = 1
+                execution_field.fill(json.dumps(composed, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("stepSecondaryStackCommands")
+                expect(execution_trace).to_have_text("")
+                malformed = json.loads(entered)
+                malformed["useNativeFrameLifecycle"] = "true"
+                execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("useNativeFrameLifecycle must be a boolean")
+                malformed.update(useNativeFrameLifecycle=True, useNativePlayback=False)
+                execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("requires useNativePlayback")
+                execution_field.fill(entered)
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text("32 frame lifecycle operations")
+        execution_field.fill(execution_initial)
+        execution_button.click()
+        expect(error).to_be_hidden()
+        assert json.loads(execution_trace.text_content())["playback"] is None
         assert page.evaluate(storage) == storage_before
         assert not errors, errors
         assert not writes, writes
         browser.close()
-        print("PASS: tug filters, favorite finder, user/pet execution and reward learning, shared RNG, errors, mobile layout and read-only UI.")
+        print("PASS: tug filters, favorite finder, user/pet execution, acquisition, native action setup/runtime, stack mutations, playback primitives, frame lifecycle, reward learning, shared RNG, errors, mobile layout and read-only UI.")
 
 
 if __name__ == "__main__":

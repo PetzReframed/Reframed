@@ -1,0 +1,148 @@
+// Original Petz 5.exe (8679424 bytes), SHA256:
+// 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
+// BallState::operator= 4512b0..4513a4 (244 bytes, exclusive end):
+// 1e2b4c3dfb6010f6b5b42d3f125038024f08a31b040cf6e837529f60220b790d.
+// ScriptSprite::AdvanceToNextBallState 47e700..47e749 (73 bytes):
+// 9ddb85a685751211047c68d7cd5d41cd2f5336f96cff42aaeebbdd38a80d7f93.
+// Pins: 4512bb=b94d000000; 4512ca=f3a5; 4512cc=8998e4000000;
+// 45132d=8b2b; 451346=e8350b0300; 451395=ff5204;
+// 47e712=b939000000; 47e71e=f3a7; 47e723=888b482d0000;
+// 47e734=c683492d000001; 47e73f=ff4504.
+//
+// BallStates are LIVE execution.field<hex> DWORDs, not byte-array snapshots.
+// +3084..+31b4 and +31b8..+32e8 (stride 4) contain signed i32 words,
+// except +3168/+329c, the reference-list pointers (BallState+e4).
+// Output bytes +2d48/+2d49 use execution.flag2d48/flag2d49 (numeric 0/1).
+// Raw helpers also copy opaque object/null pointer words at other offsets,
+// allowing overlapping projections without converting pointers to JS numbers.
+// Comparison stops at the first unequal word among 57; assignment copies 77
+// forward DWORDs, including the pointer, then restores the destination pointer.
+// This agrees with texture-body's byte lengths, but its immutable snapshot copy
+// cannot preserve REP MOVSD overlap, helper side effects or reference ownership.
+//
+// Reference list: field0 is an array allocation (or null when never indexed),
+// field4 signed count, field8 signed capacity, fieldc the embedded link at +c.
+// That link has field0 (vtable identity), field4 (next), field8 (previous),
+// fieldc (resource identity or null); link.fieldc is list+18, NOT a second copy.
+// Links are object identities; an unlinked link points next/previous to itself.
+// Every 16-byte array record is an object with fieldc (resource or null).
+// A non-null list resource has field130.field4: signed virtual-base displacement.
+//
+// Synchronous world hooks, required only on the native paths that call them:
+// ballStateCapacity(list, signedCount) -> signed capacity             [42e0b0]
+// resizeBallStateReferences(list, capacity)                          [45b240]
+// constructBallStateReferences(list, allocation, byteOffset, count)  [45b1f0]
+// destroyBallStateReferences(list, allocation, byteOffset, count)    [4eaa20]
+// assignBallStateReference(destinationRecord, resource)              [481e80]
+// linkBallStateResource(link, vtable, resource, signedAdjustedOffset) [vtable+4]
+// Helpers own their native mutations; no guessed resize/assignment defaults.
+// adjustedOffset is (0x130 + resource.field130.field4)|0, relative to resource.
+// Hooks retain the world receiver; returned promises are rejected.
+const fail = message => { throw new Error(`Native frame reference requires ${message}.`); };
+const object = (value, name) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
+  return value;
+};
+const integer = (value, name) => {
+  if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) fail(`${name} signed DWORD`);
+  return value === 0 ? 0 : value;
+};
+const key = offset => `field${offset.toString(16)}`;
+const read = (memory, offset) => integer(memory[key(offset)], key(offset));
+const word = (memory, offset) => {
+  const value = memory[key(offset)];
+  return value === null || (value && typeof value === "object")
+    ? value : integer(value, key(offset));
+};
+const offset = value => {
+  if (!Number.isSafeInteger(value) || value < 0 || value % 4 !== 0 || value > 0xfffffecc) fail("aligned DWORD offset");
+};
+const call = (world, name, ...args) => {
+  const callback = world?.[name];
+  if (typeof callback !== "function") fail(name);
+  const result = callback.call(world, ...args);
+  if (result && typeof result.then === "function") fail(`synchronous ${name}`);
+  return result;
+};
+const pointer = (value, name) => value === null ? null : object(value, name);
+const allocation = value => {
+  if (value !== null && !Array.isArray(value)) fail("reference allocation or null");
+  return value;
+};
+const entry = (storage, index) => object(storage?.[index], `reference record ${index}`);
+
+// Offsets identify BallState starts within the supplied raw memory objects.
+export function nativeBallStatesEqualRaw(left, leftOffset, right, rightOffset) {
+  object(left, "left memory"); object(right, "right memory");
+  offset(leftOffset); offset(rightOffset);
+  for (let i = 0; i < 0xe4; i += 4) {
+    if (read(left, leftOffset + i) !== read(right, rightOffset + i)) return false;
+  }
+  return true;
+}
+
+export function copyNativeBallStateRaw(destination, destinationOffset, source, sourceOffset, world) {
+  object(destination, "destination memory"); object(source, "source memory");
+  offset(destinationOffset); offset(sourceOffset);
+  const retained = object(destination[key(destinationOffset + 0xe4)], "destination reference list");
+  for (let i = 0; i < 0x134; i += 4) {
+    destination[key(destinationOffset + i)] = word(source, sourceOffset + i);
+  }
+  destination[key(destinationOffset + 0xe4)] = retained;
+  // The source pointer is loaded AFTER the restore, even for self-assignment.
+  const incoming = object(source[key(sourceOffset + 0xe4)], "source reference list");
+  const capacity = read(retained, 8), count = read(incoming, 4);
+  if (count > capacity) {
+    const next = integer(call(world, "ballStateCapacity", retained, count), "capacity result");
+    call(world, "resizeBallStateReferences", retained, next);
+  }
+  const previousCount = read(retained, 4);
+  if (previousCount < count) {
+    call(world, "constructBallStateReferences", retained, allocation(retained.field0),
+      previousCount << 4, (count - previousCount) | 0);
+  } else if (count < previousCount) {
+    call(world, "destroyBallStateReferences", retained, allocation(retained.field0),
+      count << 4, (previousCount - count) | 0);
+  }
+  const destinationRecords = allocation(retained.field0);
+  retained.field4 = count;
+  const sourceRecords = allocation(incoming.field0);
+  for (let i = 0; i < count; i++) {
+    const target = entry(destinationRecords, i);
+    const resource = pointer(entry(sourceRecords, i).fieldc, "record resource or null");
+    call(world, "assignBallStateReference", target, resource);
+  }
+  const link = object(retained.fieldc, "destination embedded link");
+  const resource = pointer(object(incoming.fieldc, "source embedded link").fieldc, "list resource or null");
+  if (resource !== pointer(link.fieldc, "destination list resource or null")) {
+    const next = object(link.field4, "next link");
+    if (next !== link) {
+      next.field8 = object(link.field8, "previous link");
+      // Native reloads these pointers between writes; aliases can change them.
+      object(link.field8, "previous link").field4 = object(link.field4, "next link");
+      link.field8 = link;
+      link.field4 = link;
+    }
+    link.fieldc = resource;
+    if (resource !== null) {
+      const base = object(resource.field130, "resource.field130");
+      const vtable = object(link.field0, "link vtable");
+      const displacement = read(base, 4);
+      call(world, "linkBallStateResource", link, vtable, resource, (displacement + 0x130) | 0);
+    }
+  }
+  return destination;
+}
+
+export function createNativeFrameReference(actor, world) {
+  return {
+    advanceToNextBallState(flag) {
+      if (typeof flag !== "boolean") fail("boolean advance flag");
+      const execution = object(actor?.execution, "actor.execution");
+      execution.flag2d48 = Number(!nativeBallStatesEqualRaw(execution, 0x3084, execution, 0x31b8));
+      copyNativeBallStateRaw(execution, 0x3084, execution, 0x31b8, world);
+      execution.flag2d49 = 1;
+      if (flag) execution.field31bc = (read(execution, 0x31bc) + 1) | 0;
+    },
+  };
+}

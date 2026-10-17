@@ -1,0 +1,122 @@
+import { isSignedInteger, resolveSpriteTarget } from "./goal-selection.js";
+
+// Native bodies through final RET, excluding alignment; SHA-256:
+// 004d32f0, 201 bytes: 429f67716ea90cdc5ec4853c1c34cd0b59b0462df709dbe9283b981e511fb3b6
+// 0048fc20, 212 bytes: a5246483c609573ec88a8bef1be137eaf2b4ad6275e469933adec7c0d75ffa92
+// Pins: 004d3305=ff5014; 004d3345=e8a665f3ff; 004098f0=c3;
+// 004d3369=c7470c00000000; 0048fc64=b909000000; 0048fcc2=ff1524765a00;
+// 0048fce4=c6464001. The apparent destructor at 4098f0 is a debug no-op RET.
+export const NATIVE_PET_STATE_TRANSITION_LIMIT = 256;
+
+// actor.stateMachine is separate from actor.execution (offsets below are relative
+// to the embedded StateMachine at pet +3d00): field4=current, field8=requested,
+// fieldc..field30=ten history DWORDs, field34=tick, field38/field3c=unsigned
+// XMemory handles (0=null), flag40/flag41=entry/exit bytes. No inferred defaults.
+// Callbacks are synchronous and may mutate these records. The owner selects the
+// actual vtable+14 implementation via petStateMachineNewState; it can explicitly
+// wire that callback to baseNewState. dispatchPetState is vtable+4, not a scheduler.
+export function createNativePetState(actor, world) {
+  resolveSpriteTarget(actor);
+  if (actor?.kind !== "pet" || !actor.execution || typeof actor.execution !== "object" ||
+      Array.isArray(actor.execution)) {
+    throw new Error("Native pet state requires a pet actor with execution fields.");
+  }
+  const integer = (value, name) => {
+    if (!isSignedInteger(value)) throw new Error(`Native pet state requires signed ${name}.`);
+    return value;
+  };
+  const unsigned = (value, name, maximum = 0xffffffff) => {
+    if (!Number.isInteger(value) || value < 0 || value > maximum) {
+      throw new Error(`Native pet state requires unsigned ${name} (0..${maximum}).`);
+    }
+    return value;
+  };
+  const call = (name, ...args) => {
+    if (typeof world?.[name] !== "function") throw new Error(`Native pet state requires ${name}.`);
+    const result = world[name](...args);
+    if (result && typeof result.then === "function") {
+      throw new Error(`Native pet state requires synchronous ${name}.`);
+    }
+    return result;
+  };
+  let depth = 0, transitions = 0;
+  function bounded(work) {
+    if (depth === 0) transitions = 0;
+    if (++transitions > NATIVE_PET_STATE_TRANSITION_LIMIT) {
+      throw new Error("Native pet state transition budget exceeded.");
+    }
+    depth++;
+    try { return work(); } finally { depth--; }
+  }
+  function baseNewState(requested) {
+    return bounded(() => {
+      integer(requested, "state");
+      const machine = actor.stateMachine;
+      if (!machine || typeof machine !== "object" || Array.isArray(machine)) {
+        throw new Error("Native pet state requires an explicit stateMachine record.");
+      }
+      const memory = unsigned(machine.field38, "stateMachine.field38");
+      if (memory !== 0) {
+        call("unlockStateMemory", actor, memory);
+        call("unlockStateMemory", actor, unsigned(machine.field3c, "stateMachine.field3c"));
+      }
+      const entering = unsigned(machine.flag40, "stateMachine.flag40", 255) !== 0;
+      if (entering) machine.flag40 = 0;
+      machine.flag41 = 1;
+      machine.field8 = requested;
+      call("dispatchPetState", actor, machine, 0, 1);
+      machine.flag41 = 0;
+      if (entering) machine.flag40 = 1;
+      for (let offset = 0x30; offset >= 0x10; offset -= 4) {
+        const source = `field${(offset - 4).toString(16)}`;
+        machine[`field${offset.toString(16)}`] = integer(machine[source], `stateMachine.${source}`);
+      }
+      machine.fieldc = requested;
+      if (entering) {
+        // Native only passes the low byte of each bool meaningfully; EDX's upper
+        // bytes retain the last history value, not an additional callback input.
+        const exit = unsigned(machine.flag41, "stateMachine.flag41", 255);
+        const enter = unsigned(machine.flag40, "stateMachine.flag40", 255);
+        machine.field4 = requested;
+        call("dispatchPetState", actor, machine, enter, exit);
+      } else {
+        const milliseconds = unsigned(call("nextMilliseconds"), "milliseconds");
+        const exit = unsigned(machine.flag41, "stateMachine.flag41", 255);
+        machine.field34 = Math.floor(milliseconds / 17);
+        machine.field4 = requested;
+        machine.flag40 = 1;
+        call("dispatchPetState", actor, machine, 1, exit);
+      }
+      machine.flag40 = 0;
+    });
+  }
+  function newState(requested) {
+    return bounded(() => {
+      integer(requested, "state");
+      call("petStateMachineNewState", actor, requested);
+      if ([9, 10, 17, 34].includes(requested)) return;
+      const state = actor.execution;
+      if (integer(state.field31fc, "field31fc") === 0 &&
+          integer(state.field3200, "field3200") === 0) return;
+      const target = call("getSmartReferenceTarget", actor, 0x3358);
+      resolveSpriteTarget(target);
+      if (target !== null) {
+        const linked = call("isSmartReferenceLinked", actor, 0x3358);
+        if (typeof linked !== "boolean") {
+          throw new Error("Native pet state requires boolean isSmartReferenceLinked.");
+        }
+        if (linked) call("unlinkSmartReference", actor, 0x3358);
+        call("setSmartReferenceTarget", actor, 0x3358, null);
+      }
+      if (integer(state.field31fc, "field31fc") !== 0) {
+        call("setupStateAlignment", actor, 0x350, 0);
+        call("startStateAlignment", actor, 0x350, 5);
+      }
+      if (integer(state.field3200, "field3200") !== 0) {
+        call("setupStateAlignment", actor, 0x298, 0);
+        call("startStateAlignment", actor, 0x298, 5);
+      }
+    });
+  }
+  return { newState, baseNewState };
+}

@@ -6,7 +6,7 @@ import { idleGoalFilter, initialIdlePlan, idleActionForSpecies, BEHAVIOR_TRAIT_N
   distantDogBarkingFilter, distantDogBarkingPlan, patchBackYardScripts } from "./goal-selection.js";
 import { createTugProbeSample, probeTugGoal } from "./tug-goal.js";
 import { createToyProbeSample, probeToySearch } from "./toy-probe.js";
-import { createTugExecutionSample, probeTugExecution } from "./tug-execution-probe.js";
+import { createTugExecutionSample, createTugAcquisitionSample, createTugStackSample, createTugPlaybackSample, createTugFrameSample, probeTugExecution } from "./tug-execution-probe.js";
 
 const $ = (id) => document.getElementById(id);
 const controls = ["breed", "source", "action-filter", "action", "script", "preview", "run-trace", "seed", "transitions", "initial-state", "preview-audio", "idle-inputs", "idle-load-action"];
@@ -14,6 +14,7 @@ const canvas = $("motion");
 const ctx = canvas.getContext("2d");
 let actions = [];
 let sourceSummary = null;
+let stackCommands = null;
 let detail = null;
 let model = null;
 let frameCueMasks = null;
@@ -196,6 +197,10 @@ async function readSource(selectedAction = null) {
 async function readBreed() {
   stop(true);
   const result = await json(`/api/scripts/${$("breed").value}`);
+  stackCommands = result.commands;
+  for (const kind of ["pickup", "swat"]) for (const mode of ["-stack", "-playback", "-frames"]) {
+    $("tug-load-" + kind + mode).disabled = false;
+  }
   $("source").replaceChildren(...result.sources.map((source) =>
     new Option(`${source.container} / SCP/${source.resource}`, source.id)));
   $("descriptor-notes").textContent = `${result.commands.length} descriptors read from the original executable. ${result.descriptorNotes.join(" ")}`;
@@ -324,6 +329,20 @@ $("toy-form").addEventListener("submit", event => {
   }
 });
 $("tug-execution-snapshot").value = JSON.stringify(createTugExecutionSample(), null, 2);
+for (const kind of ["pickup", "swat"]) for (const mode of ["", "-setup", "-runtime", "-stack", "-playback", "-frames"]) $("tug-load-" + kind + mode).addEventListener("click", () => {
+  const sample = mode === "-frames" ? createTugFrameSample(kind, stackCommands)
+    : mode === "-playback" ? createTugPlaybackSample(kind, stackCommands)
+    : mode === "-stack" ? createTugStackSample(kind, stackCommands) : createTugAcquisitionSample(kind);
+  sample.useNativeActionSetup = mode !== "";
+  sample.useNativeActionRuntime = ["-runtime", "-stack", "-playback", "-frames"].includes(mode);
+  sample.useNativeStackMachinery = ["-stack", "-playback", "-frames"].includes(mode);
+  sample.useNativePlayback = ["-playback", "-frames"].includes(mode);
+  sample.useNativeFrameLifecycle = mode === "-frames";
+  $("tug-execution-snapshot").value = JSON.stringify(sample, null, sample.useNativePlayback ? 0 : 2);
+  $("tug-execution-result").textContent = "No tug execution probe run.";
+  $("tug-execution-trace").textContent = "";
+  $("error").hidden = true;
+});
 $("tug-execution-form").addEventListener("input", () => {
   $("tug-execution-result").textContent = "No tug execution probe run.";
   $("tug-execution-trace").textContent = "";
@@ -339,6 +358,11 @@ $("tug-execution-form").addEventListener("submit", event => {
       `position ${result.goal.plan.position}; step status ${result.goal.plan.status}; ` +
       `${result.randomSamples.length} random samples; ${result.requests.filter(row => !row.projected).length} external requests. ` +
       (result.rewardLearning ? `${result.rewardLearning.evaluations.reduce((sum, row) => sum + row.changes.length, 0)} association updates; ` : "") +
+      (result.actionSetup ? `${result.actionSetup.evaluations.length} native action setups; ` : "") +
+      (result.actionRuntime ? `${result.actionRuntime.evaluations.length} runtime updates; ${result.actionRuntime.readings.length} native readings; ` : "") +
+      (result.stackMachinery ? `${result.stackMachinery.evaluations.length} native stack operations; ` : "") +
+      (result.playback ? `${result.playback.evaluations.length} playback operations; ` : "") +
+      (result.frameLifecycle ? `${result.frameLifecycle.evaluations.length} frame lifecycle operations; ` : "") +
       result.boundary;
     $("tug-execution-trace").textContent = JSON.stringify(result, null, 2);
   } catch (cause) {

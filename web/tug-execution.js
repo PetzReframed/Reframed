@@ -159,7 +159,8 @@ export function createTugExecution(actor, world, nextRandom) {
       plan.field2c = 0;
     }
     if (integer(plan.field2c, "field2c") === 1) {
-      if (plan.primary === required(call("getActiveGoal"), "active goal").primary) {
+      const active = required(call("getActiveGoal"), "active goal");
+      if (plan.primary === active.primary) {
         const empty = sprite("getEmptySprite");
         required(call("getActiveGoal"), "active goal").primary = empty;
       }
@@ -239,24 +240,28 @@ export function createTugExecution(actor, world, nextRandom) {
         call("bounceDockToSprite", actor, plan.primary, -1); break;
       case 11: case 19:
         plan.flag6c = 1; setupGoToStep(plan, 0); return;
-      case 12:
-        if (plan.primary === sprite("getEmptySprite")) { finishPlan(4); return; }
+      case 12: {
+        const empty = sprite("getEmptySprite");
+        if (plan.primary === empty) { finishPlan(4); return; }
         pickupAction(plan, false); break;
+      }
       case 16:
         plan.resume = 0; call("resetDockingVariables", actor);
         call("pounceOnSprite", actor, plan.primary); break;
       case 20: pickupAction(plan, true); break;
       case 24: call("playUAction", actor, 610, false, plan.primary, plan.secondary, true); break;
-      case 25:
+      case 25: {
         if (sprite("getSpriteHoldingSprite", plan.primary) === null ||
             number("getDistanceToSprite", plan.primary) > (field("field3e04") << 1)) {
           call("resetStack", actor, 0, 5); setupGoToStep(plan, 0); return;
         }
         plan.retries = (integer(plan.retries, "retries") + 1) | 0;
-        if (plan.retries > Math.imul(number("mapTraitToRange", actor, 2, 8, 2), 20)) {
+        const patienceLimit = Math.imul(number("mapTraitToRange", actor, 2, 8, 2), 20);
+        if (integer(plan.retries, "retries") > patienceLimit) {
           call("resetStack", actor, 0, 5); finishPlan(4); return;
         }
         break;
+      }
       case 26: setupGoToStep(plan, 24); return;
       case 28: case 48: rewardSuccess(); return;
       case 36: {

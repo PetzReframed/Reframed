@@ -21,8 +21,33 @@ import { scanRecursiveHostChildren } from "/sprite-scene.js";
 import { findFavoriteSprite, findFavoriteToy } from "/favorite-toy.js";
 import { createToyProbeSample, probeToySearch } from "/toy-probe.js";
 import { createTugExecution, createTugPlanToken, planPhasePosition } from "/tug-execution.js";
-import { createTugExecutionSample, probeTugExecution } from "/tug-execution-probe.js";
+import { createTugExecutionSample, createTugAcquisitionSample, createTugStackSample, createTugPlaybackSample, createTugFrameSample, probeTugExecution } from "/tug-execution-probe.js";
 import { createTugRewardLearning, reinforceAssociation } from "/tug-reward.js";
+import runNativeResetTests from "/tests/native-action-resets.test.js";
+import runNativeDockingTests from "/tests/native-docking-actions.test.js";
+import runNativePickupTests from "/tests/native-pickup-action.test.js";
+import runNativePlayTests from "/tests/native-play-actions.test.js";
+import runNativeLocomotionTests from "/tests/native-locomotion-action.test.js";
+import runNativePetStateTests from "/tests/native-pet-state.test.js";
+import runNativeStackResetTests from "/tests/native-stack-reset.test.js";
+import runNativeKinematicsTests from "/tests/native-sprite-kinematics.test.js";
+import runNativeReachedTests from "/tests/native-locomotion-reached.test.js";
+import runNativeMouthDistanceTests from "/tests/native-toy-mouth-distance.test.js";
+import runNativeStackRandTests from "/tests/native-stack-rand.test.js";
+import runNativeStackOperandTests from "/tests/native-stack-operands.test.js";
+import runNativeStackCompressTests from "/tests/native-stack-compress.test.js";
+import runNativeScriptQueueTests from "/tests/native-script-queue.test.js";
+import runNativeFudgerSetupTests from "/tests/native-fudger-setup.test.js";
+import runNativeFudgerStepTests from "/tests/native-fudger-step.test.js";
+import runNativeFudgerControlTests from "/tests/native-fudger-controls.test.js";
+import runNativeFudgerPassTests from "/tests/native-fudger-pass.test.js";
+import runNativeStackStateTests from "/tests/native-stack-state.test.js";
+import runNativeStackPlaybackTests from "/tests/native-stack-playback.test.js";
+import runNativeFrameReferenceTests from "/tests/native-frame-reference.test.js";
+import runNativePlaybackContextTests from "/tests/native-playback-context.test.js";
+import runNativeLightFrameTests from "/tests/native-light-frame-update.test.js";
+import runNativeFrameUpdateTests from "/tests/native-frame-update.test.js";
+import runNativeFrameGeometryTests from "/tests/native-frame-geometry.test.js";
 import { createTransitionModel } from "/transitions.js";
 import { normalizePetzAngle, YawMotion, headAimTrace } from "/motion.js";
 import { createNativeDepthOrderState } from "/renderer.js";
@@ -51,6 +76,31 @@ async function test(name, work) {
   catch (cause) { results.push(`FAIL ${name}: ${cause.message}`); }
 }
 const noCalls = async () => { throw new Error("Unexpected resolver call"); };
+await runNativeResetTests(test, equal, assert);
+await runNativeDockingTests(test, equal, assert);
+await runNativePickupTests(test, equal, assert);
+await runNativePlayTests(test, equal, assert);
+await runNativeLocomotionTests(test, equal, assert);
+await runNativePetStateTests(test, equal, assert);
+await runNativeStackResetTests(test, equal, assert);
+await runNativeKinematicsTests(test, equal, assert);
+await runNativeReachedTests(test, equal, assert);
+await runNativeMouthDistanceTests(test, equal, assert);
+await runNativeStackRandTests(test, equal, assert);
+await runNativeStackOperandTests(test, equal, assert);
+await runNativeStackCompressTests(test, equal, assert);
+await runNativeScriptQueueTests(test, equal, assert);
+await runNativeFudgerSetupTests(test, equal, assert);
+await runNativeFudgerStepTests(test, equal, assert);
+await runNativeFudgerControlTests(test, equal, assert);
+await runNativeFudgerPassTests(test, equal, assert);
+await runNativeStackStateTests(test, equal, assert);
+await runNativeStackPlaybackTests(test, equal, assert);
+await runNativeFrameReferenceTests(test, equal, assert);
+await runNativePlaybackContextTests(test, equal, assert);
+await runNativeLightFrameTests(test, equal, assert);
+await runNativeFrameUpdateTests(test, equal, assert);
+await runNativeFrameGeometryTests(test, equal, assert);
 const run = (body, seed = 1) => runTrace(script(body), [], noCalls, seed);
 const traitState = { base: 50, modifier: 12, period: 60, stamp: 0, flag12: 0 };
 const barkingInput = Object.freeze({ age: 12, petField4900: -1, searchContext: 0, adjective1: 1,
@@ -422,6 +472,1022 @@ function executionCase() {
   return { actor, toy, cursor, partner, empty, plan, goal, world, calls, draws, driver,
     names: () => calls.map(call => call.name) };
 }
+
+function acquisitionCase(kind = "pickup") {
+  const c = executionCase();
+  Object.assign(c.plan, { id: kind === "pickup" ? 64 : 96, position: 0, field2c: 0, limitSeconds: 20 });
+  Object.assign(c.world, {
+    getRegisteredPlan: id => (_actor, plan) => {
+      if (id === 64) c.driver.executePickUpPlan(plan);
+      else if (id === 96) c.driver.executeSwatPlan(plan);
+      else c.driver.executeTugPlan(plan);
+    },
+    getSpriteHoldingSprite: () => null, getLedge: () => null, getLedgeEnabled: value => value.flag28 !== 0,
+    getAdjective: (value, index) => value.adjectives[index], getPetBiorhythm: () => 30,
+    amIAttachedToSprite: () => false, mapFromUBall: (_actor, ball) => ball,
+    areWeAsleep: () => false, predicate39c: () => false, predicate398: () => false,
+    isShelfHere: () => false, isSpriteJuxtaposedWithShelf: () => false, getSpriteSpeed: () => 0,
+    predicate0c: () => false, isDogLieDownNeutral: () => false, getDistanceToSprite: () => 0,
+    mapTraitToRange: () => 8, getSpriteLocation: () => ({ x: 50, y: 40 }), getFloorHeight: () => 100,
+    getDockingSprite: () => c.cursor, getSwatCone: (_actor, shelf) => shelf ? 64 : 32,
+    isSpriteInShelf: () => false, isMouse: () => false,
+  });
+  for (const name of ["detachSprites", "resetPickUpVariables", "pickUpSprite", "resetDockingVariables",
+    "blendDockToSprite", "bounceDockToSprite", "pounceOnSprite", "playUAction", "resetStack",
+    "setDockingSpriteLocation", "setLedgeTarget", "leanOnLedge", "swatSprite"]) {
+    c.world[name] = (...args) => c.calls.push({ name, args });
+  }
+  return c;
+}
+await test("pickup entry initializes flags, requests detach and uses chance10", () => {
+  for (const [raw, passed] of [[39, true], [40, false]]) {
+    const c = acquisitionCase(); c.plan.status = 0; c.plan.flag6c = 255;
+    c.driver = createTugExecution(c.actor, c.world, () => raw);
+    c.world.areWeAsleep = () => true; c.actor.execution.field3d80 = 9;
+    c.driver.updatePlan(c.plan);
+    equal([c.plan.status, c.plan.position, c.plan.flag6c], [1, 1, 0]);
+    equal([c.actor.execution.flag3d70, c.actor.execution.field3d80, c.actor.execution.field3d84,
+      c.actor.execution.field3da4, c.actor.execution.field3d6c], [passed, 0, 1, 1, 2]);
+    equal(c.names(), ["detachSprites", "resetLocomoteVariables", "locomoteToSprite"]);
+    equal(c.calls[0].args, [c.actor, -1, 666]);
+  }
+});
+await test("pickup rejects the empty singleton and null dereference without consuming RNG", () => {
+  const c = acquisitionCase(); c.plan.primary = c.empty; c.driver.executePickUpPlan(c.plan);
+  equal(c.goal.status, 4); equal(c.draws, []);
+  const d = acquisitionCase(); d.plan.primary = null;
+  rejectsFood(() => d.driver.executePickUpPlan(d.plan), "pickup target");
+});
+await test("pickup ledges require dog adjective and juvenile age twelve even when disabled", () => {
+  for (const [species, age, status] of [[2, 30, 4], [1, 11, 4], [1, 12, 1]]) {
+    const c = acquisitionCase(); c.world.getLedge = () => ({ flag28: 0 });
+    c.world.getAdjective = () => species; c.world.getPetBiorhythm = () => age;
+    c.driver.updatePlan(c.plan); equal(c.goal.status, status);
+    equal(c.draws.length, status === 4 ? 0 : 1);
+  }
+});
+await test("pickup enabled ledge stores the reloaded pointer and synchronously positions its proxy", () => {
+  const c = acquisitionCase(), first = { flag28: 0 }, second = { flag28: 1 }; let reads = 0, floorPoint;
+  c.world.getLedge = () => ++reads === 1 ? first : second;
+  c.world.getFloorHeight = point => { floorPoint = point; return 100; };
+  c.driver.updatePlan(c.plan);
+  equal(c.plan.position, 37); assert(c.plan.ledge === second, "Must store the refreshed ledge");
+  equal(floorPoint, { x: 25, y: 40 });
+  equal(c.calls[0].args, [c.cursor, 25, 105]);
+  equal(c.calls[2].name, "setLedgeTarget");
+  equal([c.actor.execution.field3d60, c.actor.execution.field3d64], [100, -100]);
+  equal(c.draws, []);
+});
+await test("ledge geometry preserves signed x subtraction and floor-height addition", () => {
+  const c = acquisitionCase(); c.plan.position = 36;
+  c.world.getSpriteLocation = () => ({ x: -2147483648, y: 20 }); c.world.getFloorHeight = () => 2147483647;
+  c.driver.executePickUpPlan(c.plan);
+  equal(c.calls[0].args.slice(1), [2147483623, -2147483644]);
+});
+await test("pickup attachment shortcuts use mapped balls and bypass ordinary locomotion", () => {
+  for (const [ball, position, action] of [[3, 29, "handleRewarded"], [20, 21, "resetPickUpVariables"]]) {
+    const c = acquisitionCase(); c.world.amIAttachedToSprite = () => true; c.actor.execution.field3310 = ball;
+    c.driver.updatePlan(c.plan); equal(c.plan.position, position); equal(c.names()[0], action); equal(c.draws, []);
+  }
+});
+await test("pickup holder cone and shelf retry use ordered independent observations", () => {
+  const c = acquisitionCase(); c.plan.flag6c = 1; c.world.getSpriteHoldingSprite = () => c.cursor;
+  c.world.isShelfHere = () => true; const queries = [];
+  c.world.isSpriteJuxtaposedWithShelf = value => { queries.push(value); return value === c.actor; };
+  c.driver.executePickUpPlan(c.plan);
+  equal(queries, [c.toy, c.actor]); equal([c.actor.execution.field3d68, c.actor.execution.flag3d74], [32, 1]);
+});
+await test("pickup ongoing blend docking requires byte one and zero speed", () => {
+  for (const [flag, speed, position] of [[1, 0, 5], [2, 0, 1], [1, 1, 1]]) {
+    const c = acquisitionCase(); c.plan.position = 1; c.actor.execution.flag3d88 = flag;
+    c.world.getSpriteSpeed = () => speed; c.driver.updatePlan(c.plan); equal(c.plan.position, position);
+    if (position === 5) equal(c.names()[1], "blendDockToSprite");
+  }
+});
+await test("pickup completion chooses bounce or pounce with strict speed five", () => {
+  for (const [speed, pounce, position] of [[5, true, 9], [6, false, 9], [6, true, 17]]) {
+    const c = acquisitionCase(); Object.assign(c.plan, { position: 1, status: 3 });
+    c.world.getSpriteSpeed = () => speed; c.world.predicate398 = () => pounce;
+    c.driver.updatePlan(c.plan); equal(c.plan.position, position);
+    equal(c.names()[1], position === 17 ? "pounceOnSprite" : "bounceDockToSprite");
+  }
+});
+await test("pickup waiting branch uses two holder reads and requests action610", () => {
+  const c = acquisitionCase(); c.plan.position = 2; let reads = 0;
+  c.world.getSpriteHoldingSprite = () => { reads++; return c.cursor; };
+  c.driver.executePickUpPlan(c.plan); equal(reads, 2); equal([c.plan.position, c.plan.retries], [25, 0]);
+  equal(c.calls[0].args, [c.actor, 610, false, c.toy, c.cursor, true]);
+  const d = acquisitionCase(); d.plan.position = 2; let next = 0;
+  d.world.getSpriteHoldingSprite = () => ++next === 1 ? d.cursor : d.actor;
+  d.driver.executePickUpPlan(d.plan); equal(d.plan.position, 9);
+});
+await test("pickup docking completions jump to reward rather than general next-step arithmetic", () => {
+  for (const position of [6, 14, 22]) {
+    const c = acquisitionCase(); c.plan.position = position; c.driver.executePickUpPlan(c.plan);
+    equal([c.plan.position, c.goal.status], [29, 3]); equal(c.names()[0], "handleRewarded");
+  }
+});
+await test("pickup failure phases retry with the right persistent shelf flag", () => {
+  for (const [position, expected] of [[7, 0], [11, 1], [19, 1]]) {
+    const c = acquisitionCase(); c.plan.position = position; c.driver.executePickUpPlan(c.plan);
+    equal([c.plan.position, c.plan.flag6c], [1, expected]); equal(c.goal.status, 1);
+  }
+});
+await test("pickup action preserves its target while consumption clears goal and plan references", () => {
+  const c = acquisitionCase(); Object.assign(c.plan, { position: 12, field28: 7, field2c: 1, resume: 99 });
+  c.driver.executePickUpPlan(c.plan);
+  assert(c.plan.primary === c.empty && c.goal.primary === c.empty, "Both matching targets must clear");
+  equal(c.calls[1].args, [c.actor, c.toy, 76, null, true]);
+  equal([c.plan.resume, c.actor.execution.field3cbc], [99, 7]);
+});
+await test("pickup predicate0c disables consumption and other nonzero flags do not clear references", () => {
+  for (const [mode, predicate, consume] of [[1, true, false], [2, false, true], [-1, false, true]]) {
+    const c = acquisitionCase(); Object.assign(c.plan, { position: 12, field2c: mode, resume: 99 });
+    c.world.predicate0c = () => predicate;
+    c.driver.executePickUpPlan(c.plan);
+    assert(c.plan.primary === c.toy && c.goal.primary === c.toy, "Targets must remain");
+    equal(c.plan.resume, 0); equal(c.calls[1].args[4], consume);
+  }
+});
+await test("pickup consumption re-reads active goals and never clears a different goal target", () => {
+  const c = acquisitionCase(); Object.assign(c.plan, { position: 12, field2c: 1 });
+  c.goal.primary = c.partner; c.driver.executePickUpPlan(c.plan);
+  assert(c.goal.primary === c.partner && c.plan.primary === c.empty, "Only plan target should clear");
+  const d = acquisitionCase(), replacement = { primary: d.partner };
+  Object.assign(d.plan, { position: 12, field2c: 1 }); let reads = 0;
+  d.world.getActiveGoal = () => ++reads === 1 ? d.goal : replacement;
+  d.driver.executePickUpPlan(d.plan);
+  assert(replacement.primary === d.empty && d.goal.primary === d.toy, "Setter must use the refreshed active goal");
+});
+await test("pickup entry re-reads primary after the empty-sprite callback", () => {
+  const c = acquisitionCase(); c.plan.position = 12;
+  c.world.getEmptySprite = () => { c.plan.primary = c.empty; return c.empty; };
+  c.driver.executePickUpPlan(c.plan); equal(c.goal.status, 4);
+  assert(!c.names().includes("pickUpSprite"), "Empty callback replacement must fail");
+});
+await test("floor pickup chooses actions90/91 and captures flags before the dog predicate", () => {
+  for (const [species, neutral, action] of [[1, false, 90], [1, true, 91], [2, true, 90]]) {
+    const c = acquisitionCase(); Object.assign(c.plan, { position: 20, field2c: 2 });
+    c.world.getAdjective = () => species;
+    c.world.isDogLieDownNeutral = () => { c.plan.field2c = 0; return neutral; };
+    c.driver.executePickUpPlan(c.plan);
+    equal(c.calls[1].args, [c.actor, c.toy, action, null, true]);
+  }
+});
+await test("pickup waiting stops on holder loss or distance strictly beyond doubled size", () => {
+  for (const [holder, distance, position] of [[false, 0, 1], [true, 40, 25], [true, 41, 1]]) {
+    const c = acquisitionCase(); c.plan.position = 25;
+    c.world.getSpriteHoldingSprite = () => holder ? c.cursor : null;
+    c.world.getDistanceToSprite = () => distance;
+    c.driver.updatePlan(c.plan); equal(c.plan.position, position);
+    equal(c.names().includes("resetStack"), position === 1);
+  }
+});
+await test("pickup patience increments before comparison and fails strictly above mapped seconds times20", () => {
+  for (const [retries, status] of [[159, 1], [160, 4]]) {
+    const c = acquisitionCase(); Object.assign(c.plan, { position: 25, retries });
+    c.world.getSpriteHoldingSprite = () => c.cursor;
+    c.world.mapTraitToRange = (...args) => { equal(args, [c.actor, 2, 8, 2]); return 8; };
+    c.driver.executePickUpPlan(c.plan); equal(c.goal.status, status); equal(c.plan.retries, retries + 1);
+  }
+  const c = acquisitionCase(); Object.assign(c.plan, { position: 25, retries: 2147483647 });
+  c.world.getSpriteHoldingSprite = () => c.cursor;
+  c.driver.executePickUpPlan(c.plan); equal(c.plan.retries, -2147483648); equal(c.goal.status, 1);
+  const d = acquisitionCase(); d.plan.position = 25;
+  d.world.getSpriteHoldingSprite = () => d.cursor;
+  d.world.mapTraitToRange = () => { d.plan.retries = 161; return 8; };
+  d.driver.executePickUpPlan(d.plan); equal(d.goal.status, 4);
+});
+await test("pickup waiting completion retries action610 without resetting patience", () => {
+  const c = acquisitionCase(); Object.assign(c.plan, { position: 26, retries: 8 });
+  c.driver.executePickUpPlan(c.plan); equal([c.plan.position, c.plan.retries], [25, 8]);
+  equal(c.calls[0].args[1], 610);
+});
+await test("ledge docking maps ball6 and uses a strict ten-second retry threshold", () => {
+  for (const [seconds, status, position] of [[10, 1, 41], [11, 4, 43]]) {
+    const c = acquisitionCase(); Object.assign(c.plan, { position: 43, stepSeconds: seconds, stepTicks: seconds * 20 });
+    c.driver.executePickUpPlan(c.plan); equal([c.goal.status, c.plan.position], [status, position]);
+    if (status === 1) equal([c.actor.execution.field3cb0, c.actor.execution.field3c80], [6, 128]);
+  }
+});
+await test("ledge leaning forwards the saved ledge, then terminal position48 rewards", () => {
+  const c = acquisitionCase(); c.plan.position = 44; c.plan.ledge = { flag28: 1 };
+  c.driver.executePickUpPlan(c.plan);
+  equal(c.calls[0].args, [c.actor, c.plan.ledge, c.toy]); equal(c.plan.resume, 0);
+  c.plan.position = 48; c.driver.executePickUpPlan(c.plan); equal(c.goal.status, 3);
+});
+await test("pickup actor-holder shortcut remains unreachable instead of granting false success", () => {
+  for (const position of [1, 5, 9, 13, 17, 21, 29]) {
+    const c = acquisitionCase(); c.plan.position = position;
+    c.world.getSpriteHoldingSprite = () => c.actor; c.world.isSpriteInContainer = unexpectedSample;
+    c.driver.executePickUpPlan(c.plan); equal(c.goal.status, 1);
+  }
+});
+await test("pickup common gate fails containers and restricted holders, with live ID guards", () => {
+  for (const container of [true, false]) {
+    const c = acquisitionCase(); c.plan.position = 13;
+    c.world.isSpriteInContainer = () => container; c.world.getSpriteHoldingSprite = () => c.cursor;
+    c.world.predicate39c = () => true; c.driver.executePickUpPlan(c.plan); equal(c.goal.status, 4);
+  }
+  const c = acquisitionCase(); c.plan.position = 8;
+  c.world.bounceDockToSprite = () => { c.plan.id = 106; c.plan.position = 3; };
+  c.driver.executePickUpPlan(c.plan); equal(c.goal.status, 1);
+});
+await test("swat initialization samples inclusive durations in native cone/query order", () => {
+  for (const [contained, sequence, limit] of [[true, [40], 30], [false, [0, 20], 15], [false, [200, 80], 30]]) {
+    const c = acquisitionCase("swat"); c.plan.status = 0; const order = [];
+    c.world.isSpriteInContainer = () => contained;
+    c.world.getSwatCone = (_actor, shelf) => { order.push(shelf); return shelf ? 64 : 32; };
+    let i = 0; c.driver = createTugExecution(c.actor, c.world, () => sequence[i++]);
+    c.driver.updatePlan(c.plan);
+    equal([c.plan.limitSeconds, i], [limit, sequence.length]); equal(order, contained ? [false, true] : [false]);
+    equal(c.actor.execution.field3d68, contained ? 64 : 32);
+  }
+});
+await test("swat shelf geometry uses target y minus case top and strict one hundred", () => {
+  for (const [y, expected] of [[119, 20], [120, 10]]) {
+    const c = acquisitionCase("swat"); c.world.isShelfHere = () => true; c.world.isSpriteInShelf = () => true;
+    c.world.getCase = () => c.cursor;
+    c.world.getSpriteDrawRect = (_actor, value) => { assert(value === c.cursor, "Must read the case"); return { top: 20 }; };
+    c.world.getSpriteLocation = () => ({ x: -999, y });
+    c.driver.executeSwatPlan(c.plan); equal(c.actor.execution.field3d5c, expected);
+  }
+  const c = acquisitionCase("swat"); c.actor.execution.field3e04 = -3;
+  c.driver.executeSwatPlan(c.plan); equal(c.actor.execution.field3d5c, -1);
+});
+await test("swat retry transfers its flag, clears it, uses the normal cone and does not resample duration", () => {
+  const c = acquisitionCase("swat"); c.plan.position = 5; c.world.getDistanceToSprite = () => 21;
+  c.driver.executeSwatPlan(c.plan);
+  equal([c.plan.position, c.plan.flag6c, c.actor.execution.flag3d74, c.actor.execution.field3d68], [1, 0, 1, 32]);
+  equal(c.plan.limitSeconds, 20); equal(c.draws, []);
+  const d = acquisitionCase("swat"); d.plan.position = 5; d.world.getDistanceToSprite = () => 20;
+  d.driver.executeSwatPlan(d.plan); equal(d.plan.position, 5);
+});
+await test("swat entry requests the action, and completion synchronously rewards", () => {
+  const c = acquisitionCase("swat"); c.plan.position = 4; c.driver.updatePlan(c.plan);
+  equal(c.names(), ["swatSprite"]); equal(c.plan.resume, 0); equal(c.plan.position, 5);
+  c.plan.status = 3; c.driver.updatePlan(c.plan); equal([c.plan.position, c.goal.status], [9, 3]);
+});
+await test("swat deadline uses total seconds, is strict and precedes mouse-container rejection", () => {
+  for (const [seconds, expected] of [[20, 4], [21, 3]]) {
+    const c = acquisitionCase("swat"); Object.assign(c.plan, { position: 1, totalSeconds: seconds, stepSeconds: 999 });
+    c.world.isMouse = () => { assert(seconds === 20, "Deadline must short-circuit mouse query"); return true; };
+    c.world.isSpriteInContainer = () => true;
+    c.driver.executeSwatPlan(c.plan); equal(c.goal.status, expected);
+  }
+});
+await test("swat failures and callback plan-ID changes do not invent completion", () => {
+  const c = acquisitionCase("swat"); c.plan.position = 3; c.driver.executeSwatPlan(c.plan); equal(c.goal.status, 4);
+  const d = acquisitionCase("swat"); d.plan.position = 4;
+  d.world.swatSprite = () => { d.plan.id = 64; d.plan.position = 3; };
+  d.driver.executeSwatPlan(d.plan); equal(d.goal.status, 1);
+});
+await test("acquisition templates complete their earlier stage and request a goal restart", () => {
+  for (const [kind, positions, id] of [["pickup", [-1, 1, 9, 13, 29, 29], 64], ["swat", [-1, 1, 5, 9, 9], 96]]) {
+    const sample = createTugAcquisitionSample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
+    equal(result.frames.map(frame => frame.plan.position), positions);
+    equal([result.goal.status, result.goal.plan.id], [0, id]);
+    equal(result.randomSamples, [0]); equal(JSON.stringify(sample), before);
+    equal(result.requests.at(-1).name, "updateGoals");
+  }
+});
+await test("acquisition reward learning shares the stream and preserves the explicit restart boundary", () => {
+  for (const kind of ["pickup", "swat"]) {
+    const sample = createTugAcquisitionSample(kind); sample.useNativeRewardLearning = true; sample.randomSequence = [0, 380];
+    const result = probeTugExecution(sample); equal(result.randomSamples, [0, 380]); equal(result.goal.status, 0);
+    equal(result.rewardLearning.associations.values, [2, 1, 1]);
+  }
+});
+await test("acquisition mode uses native shelf substitution and validates newly reached inputs", () => {
+  const sample = createTugAcquisitionSample("swat"); sample.operations = [{ op: "goal" }, { op: "plan", goalStatus: 1 }];
+  sample.sprites.toy.scene.hostSprite = "case";
+  sample.sprites.case.scene.drawRect.top = 200; sample.sprites.toy.scene.point.y = 299;
+  const result = probeTugExecution(sample); equal(result.actorFields.field3d5c, 20);
+  assert(result.spatialCalls.some(row => row.name === "getDrawRect"), "Must use shared native spatial readers");
+  const invalid = createTugAcquisitionSample("pickup"); delete invalid.sprites.toy.scene.ledge;
+  rejectsFood(() => probeTugExecution(invalid), "Unknown acquisition ledge");
+  invalid.useNativeAcquisitionPlans = "true";
+  rejectsFood(() => probeTugExecution(invalid), "must be a boolean");
+});
+await test("missing acquisition primitives, invalid bytes and callback cycles fail explicitly", () => {
+  const c = acquisitionCase(); delete c.world.getLedge;
+  rejectsFood(() => c.driver.executePickUpPlan(c.plan), "requires getLedge");
+  const d = acquisitionCase("swat"); d.plan.flag6c = 256;
+  rejectsFood(() => d.driver.executeSwatPlan(d.plan), "byte flag6c");
+  const e = acquisitionCase(); e.plan.position = 8;
+  e.world.bounceDockToSprite = () => e.driver.setupGoToStep(e.plan, 8);
+  rejectsFood(() => e.driver.executePickUpPlan(e.plan), "512-entry control budget");
+});
+await test("acquisition common phases re-read callback-mutated positions and preserve signed remainder", () => {
+  const c = acquisitionCase(); c.plan.position = 13;
+  c.world.isSpriteInContainer = () => { c.plan.position = 10; return false; };
+  c.driver.executePickUpPlan(c.plan); equal(c.plan.position, 13);
+  assert(c.names().includes("pickUpSprite"), "Callback completion must enter pickup");
+  const d = acquisitionCase("swat"); d.plan.position = 1;
+  d.world.isMouse = () => { d.plan.position = 6; return false; };
+  d.driver.executeSwatPlan(d.plan); equal([d.plan.position, d.goal.status], [9, 3]);
+  for (const kind of ["pickup", "swat"]) {
+    const e = acquisitionCase(kind); e.plan.position = -1;
+    if (kind === "pickup") e.driver.executePickUpPlan(e.plan); else e.driver.executeSwatPlan(e.plan);
+    equal(e.goal.status, 1); equal(e.names(), []);
+  }
+});
+await test("pickup active-goal comparison reads the plan target after the callback", () => {
+  const c = acquisitionCase(); Object.assign(c.plan, { position: 12, field2c: 1 });
+  c.goal.primary = c.partner;
+  c.world.getActiveGoal = () => { c.plan.primary = c.partner; return c.goal; };
+  c.driver.executePickUpPlan(c.plan);
+  assert(c.goal.primary === c.empty, "Comparison must use refreshed plan primary");
+  equal(c.calls[1].args, [c.actor, c.toy, 76, null, true]);
+});
+await test("pickup probe executes the full ledge route using native biorhythm and spatial readers", () => {
+  const sample = createTugAcquisitionSample("pickup");
+  sample.sprites.toy.scene.ledge = "ledge"; sample.sprites.toy.scene.point = { x: 50, y: 40 };
+  sample.randomSequence = [];
+  const result = probeTugExecution(sample);
+  equal(result.frames.map(frame => frame.plan.position), [-1, 37, 41, 45, 49, 49]);
+  equal(result.goal.status, 0); equal(result.randomSamples, []);
+  equal(result.requests.find(row => row.name === "setDockingSpriteLocation").args, ["dock", 25, 5]);
+  equal(result.requests.find(row => row.name === "leanOnLedge").args, ["actor", { flag28: 1 }, "toy"]);
+  assert(result.contextCalls.some(row => row.name === "getBiorhythm"), "Must use native pet biorhythm reader");
+  delete sample.sprites.actor.willingness.biorhythms[8];
+  rejectsFood(() => probeTugExecution(sample), "getBiorhythm");
+});
+await test("swat probe validates the mouse observation only on reached ongoing phases", () => {
+  const sample = createTugAcquisitionSample("swat"); delete sample.sprites.toy.scene.isMouse;
+  equal(probeTugExecution(sample).goal.status, 0);
+  sample.operations.splice(2, 0, { op: "plan" });
+  rejectsFood(() => probeTugExecution(sample), "scene.isMouse");
+  sample.sprites.toy.scene.isMouse = true;
+  sample.operations = sample.operations.slice(0, 3);
+  equal(probeTugExecution(sample).goal.status, 4);
+});
+
+await test("native action setup remains opt-in and unused reference observations stay lazy", () => {
+  const sample = createTugExecutionSample(); delete sample.actionReferences; delete sample.acquisition.mappedBalls;
+  const result = probeTugExecution(sample);
+  equal(result.actionSetup, null); equal(result.goal.status, 5);
+  sample.useNativeActionSetup = "true";
+  rejectsFood(() => probeTugExecution(sample), "useNativeActionSetup must be a boolean");
+  sample.useNativeActionSetup = true; sample.operations = [];
+  equal(probeTugExecution(sample).actionSetup.evaluations, []);
+});
+await test("pickup action setup wires all six primitives and preserves the restart boundary", () => {
+  const sample = createTugAcquisitionSample("pickup"); sample.useNativeActionSetup = true;
+  const before = JSON.stringify(sample), result = probeTugExecution(sample);
+  equal(result.actionSetup.evaluations.map(row => row.name), ["resetLocomoteVariables", "locomoteToSprite",
+    "resetDockingVariables", "bounceDockToSprite", "resetPickUpVariables", "pickUpSprite"]);
+  equal(result.requests.filter(row => row.name === "newState").map(row => row.args[1]), [3, 19, 24]);
+  equal([result.actorFields.field4b30, result.actorFields.flag4b88, result.actorFields.field3c7c], [76, 0, -1]);
+  equal(result.actionSetup.references["3dc8"], { target: "toy", linked: true });
+  equal(result.actionSetup.references["4b10"], { target: "toy", linked: true });
+  equal(result.actionSetup.references["4b20"], { target: null, linked: false });
+  equal(result.goal.status, 0); equal(JSON.stringify(sample), before);
+  equal(result.goal.primary.scene.grabbing, null);
+});
+await test("swat action setup preserves cone overrides and native state-request ordering", () => {
+  const sample = createTugAcquisitionSample("swat"); sample.useNativeActionSetup = true;
+  const result = probeTugExecution(sample);
+  equal(result.actionSetup.evaluations.map(row => row.name), ["resetLocomoteVariables", "locomoteToSprite", "swatSprite"]);
+  equal(result.requests.filter(row => row.name === "newState").map(row => row.args[1]), [3, 62]);
+  equal([result.actorFields.field3d68, result.actorFields.field3d6c], [64, 2]);
+  equal(result.frames.map(frame => frame.plan.position), [-1, 1, 5, 9, 9]);
+  equal(result.randomSamples, [0]); equal(result.goal.status, 0);
+});
+await test("ledge action setup binds proxy and final target without pretending the proxy moved", () => {
+  const sample = createTugAcquisitionSample("pickup"); sample.useNativeActionSetup = true;
+  sample.sprites.toy.scene.ledge = "ledge"; sample.randomSequence = [];
+  const result = probeTugExecution(sample);
+  equal(result.frames.map(frame => frame.plan.position), [-1, 37, 41, 45, 49, 49]);
+  equal(result.actionSetup.references["3dc8"], { target: "dock", linked: true });
+  equal(result.actionSetup.references["4b10"], { target: "toy", linked: true });
+  equal(result.actionSetup.references["4b20"], { target: "dock", linked: true });
+  equal(result.requests.filter(row => row.name === "newState").map(row => row.args[1]), [3, 19, 29]);
+  equal(result.actionSetup.evaluations.length, 5); equal(result.randomSamples, []);
+  assert(result.requests.some(row => row.name === "setDockingSpriteLocation" && !row.projected),
+    "Proxy placement must remain an external request");
+});
+await test("action setup snapshots retain earlier scalar and reference states", () => {
+  const sample = createTugAcquisitionSample("pickup"); sample.useNativeActionSetup = true;
+  const result = probeTugExecution(sample), evaluations = result.actionSetup.evaluations;
+  equal(evaluations[0].references["3dc8"], { target: null, linked: false });
+  equal(evaluations[1].references["3dc8"], { target: "toy", linked: true });
+  equal(evaluations[3].references["4b20"], { target: "toy", linked: true });
+  equal(evaluations[5].references["4b20"], { target: null, linked: false });
+  assert(!Object.hasOwn(result.frames[0].actorFields, "field4b30"), "Initial frame must not alias later action writes");
+  equal(result.frames[3].actorFields.field4b30, 76);
+});
+await test("action setup preserves identical bindings and clears linked secondary references", () => {
+  const sample = createTugAcquisitionSample("pickup"); sample.useNativeActionSetup = true;
+  sample.actionReferences["3dc8"] = { target: "toy", linked: true };
+  sample.actionReferences["4b10"] = { target: "toy", linked: true };
+  sample.actionReferences["4b20"] = { target: "partner", linked: true };
+  const result = probeTugExecution(sample);
+  const stores = result.requests.filter(row => row.name === "setSmartReferenceTarget");
+  assert(stores.every(row => row.args[1] === 0x4b20), "Identical references must skip stores");
+  equal(stores.map(row => row.args[2]), [null, "toy", null]);
+  equal(result.requests.filter(row => row.name === "unlinkSmartReference").length, 2);
+});
+await test("action setup rejects reached missing mappings, references and invalid linkage", () => {
+  const sample = createTugAcquisitionSample("pickup"); sample.useNativeActionSetup = true;
+  delete sample.acquisition.mappedBalls[0];
+  rejectsFood(() => probeTugExecution(sample), "signed readActionValue");
+  sample.acquisition.mappedBalls[0] = 0;
+  delete sample.actionReferences["3dc8"];
+  rejectsFood(() => probeTugExecution(sample), "explicit reference 3dc8");
+  sample.actionReferences["3dc8"] = { target: null, linked: "false" };
+  rejectsFood(() => probeTugExecution(sample), "boolean isSmartReferenceLinked");
+});
+await test("action setup and reward learning compose without extra RNG or input mutations", () => {
+  for (const kind of ["pickup", "swat"]) {
+    const sample = createTugAcquisitionSample(kind);
+    Object.assign(sample, { useNativeActionSetup: true, useNativeRewardLearning: true, randomSequence: [0, 380] });
+    const before = JSON.stringify(sample), result = probeTugExecution(sample);
+    equal(result.randomSamples, [0, 380]); equal(result.rewardLearning.associations.values, [2, 1, 1]);
+    equal(result.goal.status, 0); equal(JSON.stringify(sample), before);
+  }
+});
+await test("native pounce and floor pickup setup retain speed routing and dog action selection", () => {
+  for (const neutral of [false, true]) {
+    const sample = createTugAcquisitionSample("pickup"); sample.useNativeActionSetup = true;
+    sample.sprites.toy.scene.speed = 6; sample.acquisition.predicate398 = true;
+    sample.acquisition.dogLieDownNeutral = neutral;
+    const result = probeTugExecution(sample);
+    equal(result.frames.map(frame => frame.plan.position), [-1, 1, 17, 21, 29, 29]);
+    equal(result.requests.filter(row => row.name === "newState").map(row => row.args[1]), [3, 32, 24]);
+    equal(result.actorFields.field4b30, neutral ? 91 : 90); equal(result.goal.status, 0);
+  }
+});
+await test("direct blend and consume setups preserve original target and explicit state boundaries", () => {
+  const blend = createTugAcquisitionSample("pickup"); blend.useNativeActionSetup = true;
+  blend.operations = [{ op: "goal" }, { op: "goto", position: 4 }];
+  const blended = probeTugExecution(blend);
+  equal(blended.requests.filter(row => row.name === "newState").map(row => row.args[1]), [18]);
+  equal(blended.requests.find(row => row.name === "resetStack").args, ["actor", 1, 5]);
+  equal(blended.actorFields.flag3c74, 1);
+  const consume = createTugAcquisitionSample("pickup"); consume.useNativeActionSetup = true;
+  Object.assign(consume.goal.plan, { id: 64, field2c: 1 });
+  consume.operations = [{ op: "goto", position: 12 }];
+  const consumed = probeTugExecution(consume);
+  equal(consumed.goal.primary.kind, "empty"); equal(consumed.goal.plan.primary.kind, "empty");
+  equal(consumed.actionSetup.references["4b10"], { target: "toy", linked: true });
+  equal([consumed.actorFields.field4b30, consumed.actorFields.flag4b88], [76, 1]);
+});
+
+function runtimeSample(kind = "pickup") {
+  return Object.assign(kind === "tug" ? createTugExecutionSample() : createTugAcquisitionSample(kind),
+    { useNativeActionSetup: true, useNativeActionRuntime: true });
+}
+await test("native runtime requires explicit setup and leaves default execution unchanged", () => {
+  const sample = createTugExecutionSample();
+  equal(probeTugExecution(sample).actionRuntime, null);
+  sample.useNativeActionRuntime = "true";
+  rejectsFood(() => probeTugExecution(sample), "must be a boolean");
+  sample.useNativeActionRuntime = true;
+  rejectsFood(() => probeTugExecution(sample), "requires useNativeActionSetup");
+});
+await test("native runtime integrates pickup and swat state histories and stack requests", () => {
+  for (const [kind, states] of [["pickup", [3, 19, 24]], ["swat", [3, 62]]]) {
+    const result = probeTugExecution(runtimeSample(kind));
+    equal(result.actionRuntime.evaluations.filter(row => row.name === "newState").map(row => row.args[0]), states);
+    equal(result.actionRuntime.stateMachine.field4, states.at(-1));
+    equal(result.actionRuntime.evaluations.length, states.length * 2);
+    equal(result.goal.status, 0);
+    const queued = result.requests.filter(row => row.name === "queueStackWords");
+    equal(queued.length, states.length);
+    equal(queued[0].args, ["actor", [0x4000000b, 0, 0x40000032, -1, 0x40000003, 0x40000063]]);
+    assert(queued.every(row => !row.projected), "Queue execution must remain external");
+  }
+});
+await test("runtime state and stack snapshots do not alias later updates or original input", () => {
+  const sample = runtimeSample(), before = JSON.stringify(sample), result = probeTugExecution(sample);
+  equal(result.frames[0].stateMachine.field4, 40);
+  equal(result.frames[1].stateMachine.field4, 3);
+  equal(result.frames[2].stateMachine.field4, 19);
+  equal(result.frames[3].stateMachine.field4, 24);
+  equal(result.frames[0].stackReset.stacks.main.savedPositions, []);
+  equal(result.frames[1].stackReset.stacks.main.savedPositions, [0]);
+  equal(JSON.stringify(sample), before);
+  equal(result.goal.primary.scene.grabbing, null);
+});
+await test("runtime user tug ignores supplied final reached and mouth-distance observations", () => {
+  const sample = runtimeSample("tug");
+  sample.observations.locomotionTargetReached = 0; sample.observations.mouthDistance = 999;
+  const result = probeTugExecution(sample);
+  equal(result.goal.status, 5); equal(result.randomSamples, [0]);
+  equal(result.actionRuntime.readings.map(row => [row.name, row.result]),
+    [["isLocomotionTargetReached", true], ["getToyDistFromPetMouth", 19]]);
+});
+await test("runtime mouth geometry preserves the strict nineteen-versus-twenty tug threshold", () => {
+  for (const [distance, position] of [[19, 9], [20, 5]]) {
+    const sample = runtimeSample("tug"); sample.operations = sample.operations.slice(0, 4);
+    sample.sprites.actor.scene.cartesianPose.points[0][0] = distance;
+    sample.observations.mouthDistance = 0;
+    const result = probeTugExecution(sample);
+    equal(result.goal.plan.position, position);
+    equal(result.actionRuntime.readings.at(-1).result, distance);
+  }
+});
+await test("runtime target geometry can reject a previously supplied successful reached result", () => {
+  const sample = runtimeSample("tug"); sample.operations = sample.operations.slice(0, 4);
+  sample.randomSequence = [0, 0];
+  sample.sprites.toy.scene.point = { x: 1000, y: 1000 };
+  sample.sprites.toy.scene.drawRect = { left: 1000, top: 1000, right: 1100, bottom: 1100 };
+  const result = probeTugExecution(sample);
+  equal(result.frames.map(frame => frame.plan.position), [-1, 1, 5, 1]);
+  equal(result.actionRuntime.readings, [{ name: "isLocomotionTargetReached", args: ["toy"], result: false }]);
+  equal(result.randomSamples, [0, 0]);
+});
+await test("runtime speed uses raw polar magnitude and cursor history instead of scene.speed", () => {
+  const sample = runtimeSample(); sample.sprites.toy.scene.speed = 999;
+  sample.sprites.toy.scene.field3bd0 = 6.9; sample.acquisition.predicate398 = true;
+  const result = probeTugExecution(sample);
+  equal(result.frames[2].plan.position, 17);
+  equal(result.actionRuntime.readings[0].result, 6);
+  const held = runtimeSample();
+  Object.assign(held.goal.plan, { id: 64, status: 1, position: 1 });
+  held.sprites.actor.execution.flag3d88 = 1;
+  held.sprites.toy.scene.grabbing = "cursor";
+  held.runtimeInputs.cursorPosition = { x: 3, y: 4 };
+  held.operations = [{ op: "plan" }];
+  equal(probeTugExecution(held).actionRuntime.readings[0].result, 5);
+});
+await test("runtime waiting-distance checks use spatial points at the doubled-size boundary", () => {
+  for (const [distance, position] of [[40, 25], [41, 1]]) {
+    const sample = runtimeSample();
+    Object.assign(sample.goal.plan, { id: 64, status: 1, position: 25 });
+    sample.sprites.actor.scene.point = { x: 0, y: 0 };
+    sample.sprites.toy.scene.point = { x: distance, y: 0 };
+    sample.sprites.toy.scene.grabbing = "cursor"; sample.sprites.toy.scene.distance = 999;
+    sample.operations = [{ op: "plan" }];
+    const result = probeTugExecution(sample);
+    equal(result.goal.plan.position, position);
+    equal(result.actionRuntime.readings[0].result, distance);
+  }
+});
+await test("runtime rejects invalid clock and unsupported RAND scanning instead of fabricating effects", () => {
+  const sample = runtimeSample(); sample.runtimeInputs.milliseconds = "0";
+  rejectsFood(() => probeTugExecution(sample), "unsigned milliseconds");
+  sample.runtimeInputs.milliseconds = 0;
+  sample.sprites.actor.stackReset.stacks.main.words = [0x4000002f];
+  rejectsFood(() => probeTugExecution(sample), "requires resolveStackRand");
+});
+await test("native runtime composes with reward learning without additional random consumption", () => {
+  for (const kind of ["pickup", "swat", "tug"]) {
+    const sample = runtimeSample(kind); sample.useNativeRewardLearning = true;
+    sample.randomSequence = [0, 380];
+    const before = JSON.stringify(sample), result = probeTugExecution(sample);
+    equal(result.randomSamples, [0, 380]); equal(result.rewardLearning.associations.values, [2, 1, 1]);
+    equal(result.goal.status, kind === "tug" ? 5 : 0);
+    equal(JSON.stringify(sample), before);
+  }
+});
+
+let stackCommands;
+await test("stack machinery reuses all original command descriptors", async () => {
+  const catalogResponse = await fetch("/api/catalog");
+  assert(catalogResponse.ok, "Catalog request failed");
+  const catalog = await catalogResponse.json();
+  const response = await fetch(`/api/scripts/${catalog.breeds[0].id}`);
+  assert(response.ok, "Command metadata request failed");
+  stackCommands = (await response.json()).commands;
+  equal(stackCommands.length, 100);
+  equal(stackCommands[11].argument_count, 1);
+});
+const stackSample = (kind = "pickup") => createTugStackSample(kind, stackCommands);
+await test("native playback rejects malformed modes and requires explicit stack machinery", () => {
+  const sample = createTugExecutionSample();
+  sample.useNativePlayback = "true";
+  rejectsFood(() => probeTugExecution(sample), "useNativePlayback must be a boolean");
+  sample.useNativePlayback = true;
+  rejectsFood(() => probeTugExecution(sample), "requires useNativeStackMachinery");
+});
+await test("stack machinery is default off and requires an explicit runtime", () => {
+  const sample = createTugExecutionSample();
+  equal(probeTugExecution(sample).stackMachinery, null);
+  sample.useNativeStackMachinery = "true";
+  rejectsFood(() => probeTugExecution(sample), "must be a boolean");
+  sample.useNativeStackMachinery = true;
+  rejectsFood(() => probeTugExecution(sample), "requires useNativeActionRuntime");
+});
+await test("stack machinery projects repeated pickup and swat queues without accumulating stale commands", () => {
+  for (const [kind, count] of [["pickup", 3], ["swat", 2]]) {
+    const sample = stackSample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
+    const stack = result.stackMachinery.stackReset.stacks.main;
+    equal([stack.field90, stack.field98, stack.field94, stack.field84], [6, 0, 64, -1]);
+    equal(stack.words.slice(0, 6), [0x40000001, 0x4000000b, 0, 0x40000032, -1, 0x40000003]);
+    equal(stack.words.slice(6), Array(58).fill(0));
+    equal(stack.savedPositions, [0]);
+    equal(result.requests.filter(row => row.name === "queueStackWords" && row.projected).length, count);
+    equal(result.goal.status, 0); equal(result.randomSamples, [0]);
+    equal(JSON.stringify(sample), before);
+  }
+});
+await test("stack mutation frames preserve historical words and untouched inactive stacks", () => {
+  const sample = stackSample();
+  const inactive = { field84: -1, field90: 1, field94: 2, field98: 0, savedPositions: [9], words: [77, 88] };
+  sample.sprites.actor.stackReset.stacks.inactive = inactive;
+  sample.sprites.actor.stackReset.stackSlots.push("inactive");
+  const result = probeTugExecution(sample);
+  equal(result.frames[0].stackReset.stacks.main.field90, 1);
+  equal(result.frames[1].stackReset.stacks.main.field90, 6);
+  equal(result.frames[0].stackReset.stacks.main.words[1], 0);
+  equal(result.frames[1].stackReset.stacks.main.words[1], 0x4000000b);
+  equal(result.stackMachinery.stackReset.stacks.inactive, inactive);
+  equal(result.stackMachinery.stackReset.stackSlots, ["main", "inactive"]);
+  result.frames[1].stackReset.stacks.main.words[1] = 999;
+  equal(result.stackMachinery.stackReset.stacks.main.words[1], 0x4000000b);
+});
+await test("stack RAND shares locomotion and reward draws in actual callback order", () => {
+  const sample = stackSample(), stack = sample.sprites.actor.stackReset.stacks.main;
+  stack.words.splice(0, 3, 0x4000002f, 0x40000001, 0x40000001); stack.field90 = 3;
+  sample.randomSequence = [0, 8, 9, 10, 380]; sample.useNativeRewardLearning = true;
+  const before = JSON.stringify(sample), result = probeTugExecution(sample);
+  equal(result.randomSamples, [0, 8, 9, 10, 380]);
+  equal(result.stackMachinery.evaluations.filter(row => row.name === "resolveStackRand").map(row => row.result),
+    [0x40000001, 0x40000001, 0x40000001]);
+  equal(result.rewardLearning.associations.values, [2, 1, 1]);
+  equal(result.stackMachinery.stackReset.stacks.main.field90, 8);
+  equal(JSON.stringify(sample), before);
+});
+await test("stack operand skipping consumes encoded RAND width without drawing randomness", () => {
+  const sample = stackSample(), stack = sample.sprites.actor.stackReset.stacks.main;
+  stack.words.splice(0, 5, 0x4000000b, 0x4000002f, 88, 99, 0x40000001); stack.field90 = 5;
+  const result = probeTugExecution(sample);
+  equal(result.randomSamples, [0]);
+  equal(result.stackMachinery.evaluations.filter(row => row.name === "getStackVerbOperandCount").map(row => row.result),
+    [1, 1, 1]);
+  equal(result.stackMachinery.evaluations.filter(row => row.name === "skipStackOperands").length, 3);
+  equal(result.stackMachinery.stackReset.stacks.main.words.slice(0, 5),
+    [0x4000000b, 0x4000002f, 88, 99, 0x40000001]);
+  equal(result.stackMachinery.stackReset.stacks.main.field90, 10);
+});
+await test("stack compression composes with cursor restoration before inserting queued words", () => {
+  const sample = stackSample(), stack = sample.sprites.actor.stackReset.stacks.main;
+  stack.words.splice(0, 4, 777, 888, 42, 0x40000001); stack.field98 = 2; stack.field90 = 4;
+  const result = probeTugExecution(sample), final = result.stackMachinery.stackReset.stacks.main;
+  equal(final.words.slice(0, final.field90), [42, 0x40000001, 0x4000000b, 0, 0x40000032, -1, 0x40000003]);
+  equal(result.frames[0].stackReset.stacks.main.field98, 2);
+  equal(result.frames[1].stackReset.stacks.main.savedPositions, [2]);
+  equal(final.field98, 0);
+});
+await test("stack machinery reports exhausted RAND input without modifying the supplied snapshot", () => {
+  const sample = stackSample(), stack = sample.sprites.actor.stackReset.stacks.main;
+  stack.words.splice(0, 3, 0x4000002f, 0x40000001, 0x40000001); stack.field90 = 3;
+  const before = JSON.stringify(sample);
+  rejectsFood(() => probeTugExecution(sample), "randomSequence exhausted");
+  equal(JSON.stringify(sample), before);
+});
+
+await test("stack Fudger reset and state alignment setup preserve raw bits and callback ordering", () => {
+  const sample = stackSample();
+  Object.assign(sample.sprites.actor.execution, { field31fc: 1, field3200: 1 });
+  const before = JSON.stringify(sample), result = probeTugExecution(sample), records = result.stackMachinery.fudgers;
+  equal([records["0x1828"].field10, records["0x1828"].field8], [44, 2]);
+  for (const offset of ["0x350", "0x298"]) {
+    const record = records[offset];
+    equal([record.field78, record.field7c, record.field80, record.field84, record.field8], [0, 0, 5, 0, 4]);
+    equal([record.field90, record.field94], [0, 0xc0380000]);
+    equal(record.field20, 120);
+    equal(result.frames[0].fudgers[offset].field78, -120);
+    equal(result.frames[1].fudgers[offset].field78, 0);
+  }
+  equal(result.stackMachinery.evaluations.filter(row => row.name.includes("Alignment")).map(row => [row.name, row.args]),
+    Array.from({ length: 3 }, () => [
+      ["setupStateAlignment", ["actor", 0x350, 0]], ["startStateAlignment", ["actor", 0x350, 5]],
+      ["setupStateAlignment", ["actor", 0x298, 0]], ["startStateAlignment", ["actor", 0x298, 5]],
+    ]).flat());
+  assert(result.requests.filter(row => row.name.includes("Alignment")).every(row => row.projected),
+    "Alignment setup must be projected");
+  assert(result.boundary.includes("alignment stepping"), "Alignment playback must remain an explicit boundary");
+  equal(JSON.stringify(sample), before);
+});
+await test("stack machinery leaves disabled alignment records untouched and copies reset snapshots", () => {
+  const sample = stackSample(), result = probeTugExecution(sample);
+  for (const offset of ["0x350", "0x298"]) equal(result.stackMachinery.fudgers[offset], sample.sprites.actor.fudgers[offset]);
+  equal(result.frames[0].fudgers["0x1828"].field8, undefined);
+  equal(result.frames[1].fudgers["0x1828"].field8, 2);
+  result.frames[1].fudgers["0x1828"].field8 = 99;
+  equal(result.stackMachinery.fudgers["0x1828"].field8, 2);
+});
+await test("stack machinery swaps the selected slot before queueing into its existing allocation", () => {
+  const sample = stackSample(), data = sample.sprites.actor.stackReset;
+  data.stackSlots.push("selected");
+  data.stacks.selected = structuredClone(data.stacks.main);
+  sample.sprites.actor.execution.field2d64 = 1;
+  sample.operations = sample.operations.slice(0, 2);
+  const result = probeTugExecution(sample), final = result.stackMachinery.stackReset;
+  equal(final.stackSlots, ["selected", "main"]); equal(final.activeStack, "selected");
+  equal(final.stacks.main.field90, 1); equal(final.stacks.selected.field90, 6);
+  equal(result.actorFields.field2d64, 0);
+  equal(final.stacks.selected.words.slice(0, 6), [0x40000001, 0x4000000b, 0, 0x40000032, -1, 0x40000003]);
+});
+await test("stack machinery rejects reached missing metadata, backing memory and invalid Fudger halves", () => {
+  for (const [change, message] of [
+    [sample => { sample.sprites.actor.stackReset.stacks.main.words = [0x40000001]; }, "backing capacity"],
+    [sample => {
+      sample.stackCommands = [];
+      const stack = sample.sprites.actor.stackReset.stacks.main;
+      stack.words.splice(0, 3, 0x4000000b, 0, 0x40000001); stack.field90 = 3;
+    }, "stackCommands[11]"],
+    [sample => { sample.sprites.actor.fudgers["0x1828"].field44 = -1; }, "field44 in 0..4294967295"],
+  ]) {
+    const sample = stackSample(); change(sample);
+    const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), message);
+    equal(JSON.stringify(sample), before);
+  }
+});
+
+const playbackSample = (kind = "pickup") => createTugPlaybackSample(kind, stackCommands);
+const frameSample = (kind = "pickup") => createTugFrameSample(kind, stackCommands);
+await test("frame lifecycle presets roundtrip within actual input and operation budgets", () => {
+  for (const kind of ["pickup", "swat"]) {
+    const sample = frameSample(kind), encoded = JSON.stringify(sample);
+    assert(encoded.length < 65536, "Frame preset exceeds the JSON input budget");
+    assert(sample.operations.length <= 256, "Frame preset exceeds the operation budget");
+    equal(Object.keys(sample.sprites.actor.fudgers).length, 59);
+    const result = probeTugExecution(JSON.parse(encoded));
+    equal(result.playback.evaluations.map(row => row.operation.op),
+      ["queueScript", "frameStep", "frameStep", "frameStep", "frameStep", "lightFrame", "holdFrame"]);
+    equal(result.playback.evaluations.slice(1, 5).map(row => row.result), [0, 1, 1, 1]);
+    equal(result.actorFields.field2f94, 4);
+    equal(result.frameLifecycle.drawRect, { left: 133, top: 118, right: 173, bottom: 178 });
+    equal(result.frameLifecycle.holdPoint, { x: 10, y: 20 });
+    equal(result.goal.status, 0); equal(result.randomSamples, [0]);
+    equal(JSON.stringify(sample), encoded);
+    assert(JSON.stringify(result).length > 0, "Trace must remain JSON-safe");
+  }
+});
+await test("frame lifecycle copies reference counters in native order and leaves light counters unchanged", () => {
+  const result = probeTugExecution(frameSample()), rows = result.playback.evaluations.slice(1);
+  equal(rows.map(row => [row.actorFields.field2f94, row.actorFields.field31bc,
+    row.actorFields.field3088, row.actorFields.flag2d49]),
+  [[1, 1, 1, 1], [2, 1, 1, 0], [3, 2, 1, 0], [4, 3, 2, 0], [4, 3, 3, 0], [4, 3, 3, 0]]);
+  equal(rows.at(-1).result, 0);
+  const stack = result.stackMachinery.stackReset.stacks.main;
+  equal([stack.field98, stack.field90, stack.words[0]], [0, 1, 0x40000003]);
+  const calls = result.requests.map(row => row.name);
+  const queued = calls.reduce((indices, name, index) =>
+    name === "queueFrameUpdateAlignment" ? [...indices, index] : indices, []);
+  equal(queued.length, 3);
+  assert(queued.every(index => calls[index - 1] === "publishFrameUpdateRect"),
+    "Completion must queue alignment after rectangle publication");
+});
+await test("reference copy preserves list identities and copies 77 words after comparing only 57", () => {
+  const sample = frameSample(), state = sample.sprites.actor.execution;
+  state.field31bc = 7;
+  for (let offset = 0; offset < 57 * 4; offset += 4) {
+    state[`field${(0x3084 + offset).toString(16)}`] = state[`field${(0x31b8 + offset).toString(16)}`];
+  }
+  state.field32e8 = 123; state.field31b4 = 0;
+  sample.operations = [{ op: "advanceReference", increment: true }];
+  const result = probeTugExecution(sample), fields = result.actorFields;
+  equal([fields.field3088, fields.field31bc, fields.flag2d48, fields.flag2d49, fields.field31b4],
+    [7, 8, 0, 1, 123]);
+  assert(fields.field3168 !== fields.field329c, "Assignment must preserve the destination reference-list identity");
+  sample.operations[0].increment = 1;
+  rejectsFood(() => probeTugExecution(sample), "boolean");
+});
+await test("standalone light and hold updates preserve the primary queue and reference-copy flag", () => {
+  const sample = frameSample();
+  Object.assign(sample.sprites.actor.execution, { field31bc: 7, flag2d49: 77 });
+  sample.operations = [{ op: "lightFrame" }, { op: "holdFrame" }];
+  const before = structuredClone(sample.sprites.actor.stackReset), result = probeTugExecution(sample);
+  equal(result.stackMachinery.stackReset, before);
+  equal(result.playback.evaluations.map(row => [row.actorFields.field2f94, row.actorFields.field31bc,
+    row.actorFields.field3088, row.actorFields.flag2d49]), [[0, 7, 7, 77], [0, 7, 7, 77]]);
+  equal(result.frameLifecycle.holdPoint, { x: 10, y: 20 });
+});
+await test("active swing composes native signed targets and damping with the shared controllers", () => {
+  const sample = frameSample(), state = sample.sprites.actor.execution;
+  Object.assign(state, { field3364: {}, flag2d38: 0, flag2d39: 1, flag2d3a: 1,
+    field2d3c: 12, field2d40: 0, field2d44: 0x3ff00000 });
+  state.field3080.field9a1c = 2;
+  for (const key of ["0x298", "0x350"]) sample.sprites.actor.fudgers[key].field10 = 0;
+  Object.assign(sample.runtimeInputs.frameLifecycle, {
+    drawRect: { left: 1, top: 2, right: 21, bottom: 42 }, swing: { x: 7, y: -9 },
+  });
+  sample.operations = [{ op: "swing" }];
+  const result = probeTugExecution(sample), controllers = result.stackMachinery.fudgers;
+  equal(result.actorFields.field2d3c, 20);
+  equal([controllers["0x298"].field8, controllers["0x298"].field10,
+    controllers["0x350"].field8, controllers["0x350"].field10], [6, -7, 7, 4]);
+});
+await test("lifecycle command core computes requested selections instead of consuming old observations", () => {
+  for (const [type, indices] of [[0, [0]], [59, [6, 7]], [60, [8, 9]], [61, [19, 20]],
+    [72, Array.from({ length: 59 }, (_, index) => index)]]) {
+    const sample = frameSample();
+    delete sample.runtimeInputs.stackPlayback.requestedFudgerLists;
+    sample.operations = [{ op: "queueScript", words: [0x4000000b, type, 17, 0x40000063] }, { op: "scriptStep" }];
+    const result = probeTugExecution(sample), selected = result.stackMachinery.stackReset.requestedFudgers;
+    equal(selected.filter(value => value !== null), indices.map(index => `0x${(0x1e0 + index * 0xb8).toString(16)}`));
+    assert(indices.every(index => result.stackMachinery.fudgers[`0x${(0x1e0 + index * 0xb8).toString(16)}`].field34 === 1),
+      "Native command must write each selected target");
+  }
+});
+await test("lifecycle restores the nested parent stack without rewinding its cursor", () => {
+  const sample = frameSample(), actor = sample.sprites.actor, data = actor.stackReset;
+  Object.assign(data.stacks.main, { field88: 55, field8c: -1, field90: 2, field98: 1 });
+  data.stacks.main.words[1] = 12;
+  data.stacks.child = { field90: 0, field98: 0, words: [] };
+  data.stackSlots = ["main", "child"]; data.activeStack = "child"; actor.execution.field2d64 = 1;
+  sample.operations = [{ op: "scriptStep" }];
+  const result = probeTugExecution(sample);
+  equal(result.playback.evaluations[0].result.frame, 12);
+  equal([result.actorFields.field2d64, result.actorFields.field3028, result.actorFields.field3030], [0, 55, -1]);
+  equal(result.stackMachinery.stackReset.activeStack, "main");
+  equal(result.stackMachinery.stackReset.stacks.main.field98, 2);
+});
+await test("lifecycle geometry reads the actual Ballz default and publishes a flat lazy heading cache", () => {
+  const sample = frameSample();
+  sample.sprites.actor.execution.field322c = 99;
+  sample.sprites.actor.stackReset.resources.field322c = 99;
+  sample.runtimeInputs.frameLifecycle.frameData[0].field144[7] = 9998;
+  sample.runtimeInputs.frameLifecycle.rawHeadings = { 7: 10 };
+  const result = probeTugExecution(sample);
+  equal(result.frameLifecycle.evaluations.find(row => row.name === "getStackPlaybackGlueBall").result, 0);
+  equal(result.frameLifecycle.frameData[0].field144[7], 10);
+  assert(!Object.hasOwn(result.frameLifecycle.frameData[0], "field4"), "Internal cache ring must not escape into JSON");
+  equal(result.requests.filter(row => row.name === "loadFrameGeometryRawFrame").length, 1);
+  equal(result.requests.filter(row => row.name === "releaseFrameGeometryRawFrame").length, 1);
+  equal(sample.runtimeInputs.frameLifecycle.frameData[0].field144[7], 9998);
+});
+await test("frame target status uses half-open bounds and combines independently with queue exhaustion", () => {
+  for (const [x, y, expected] of [[10, 10, [2, 3, 3, 3]], [19, 19, [2, 3, 3, 3]],
+    [20, 15, [0, 1, 1, 1]], [15, 20, [0, 1, 1, 1]]]) {
+    const sample = frameSample();
+    Object.assign(sample.sprites.actor.execution, { field3374: sample.sprites.toy,
+      field305c: 0, field3060: 0, field3064: 0, flag3034: 0 });
+    Object.assign(sample.runtimeInputs.frameLifecycle, { holdPoints: { toy: { x, y } },
+      targetRect: { left: 10, top: 10, right: 20, bottom: 20 }, compare58: 0, compare54: 0 });
+    equal(probeTugExecution(sample).playback.evaluations.filter(row => row.operation.op === "frameStep")
+      .map(row => row.result), expected);
+  }
+});
+await test("lifecycle snapshots retain independent nested model and reference state", () => {
+  const sample = frameSample(), result = probeTugExecution(sample), first = result.playback.evaluations[0];
+  result.actorFields.field3080.fieldc.field184.field322c = 99;
+  result.actorFields.field3168.fieldc.fieldc = 99;
+  equal(first.actorFields.field3080.fieldc.field184.field322c, 0);
+  equal(first.actorFields.field3168.fieldc.fieldc, null);
+  equal(sample.sprites.actor.execution.field3168.fieldc.fieldc, null);
+  equal(sample.sprites.actor.execution.field3080.fieldc.field184.field322c, 0);
+});
+await test("lifecycle composes locomotion, reward and command RAND on the same stream", () => {
+  const sample = frameSample();
+  sample.useNativeRewardLearning = true; sample.randomSequence = [0, 380, 8];
+  sample.operations.find(row => row.op === "queueScript").words = [0x4000002f, 7, 9, 8, 9, 0x40000063];
+  const result = probeTugExecution(sample);
+  equal(result.randomSamples, [0, 380, 8]);
+  equal(result.rewardLearning.associations.values, [2, 1, 1]);
+  equal(result.playback.evaluations.filter(row => row.operation.op === "frameStep").map(row => row.result), [0, 1, 1, 1]);
+});
+await test("lifecycle rejects missing observations and unsupported stages without mutating input", () => {
+  for (const [change, message] of [
+    [sample => { sample.sprites.actor.execution.field2d54 = 1; }, "stepSecondaryStackCommands"],
+    [sample => { sample.sprites.actor.execution.flag2dc4 = 1; }, "processFrameUpdateAlignRequest"],
+    [sample => { delete sample.runtimeInputs.frameLifecycle.poses["0x31b8"].rect; }, "Cartesian cache rectangle"],
+    [sample => { sample.runtimeInputs.frameLifecycle.frameData[0].field144[7] = 9998; }, "raw heading observation"],
+  ]) {
+    const sample = frameSample(); change(sample); const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), message);
+    equal(JSON.stringify(sample), before);
+  }
+  equal(probeTugExecution(playbackSample()).frameLifecycle, null);
+});
+await test("native frame lifecycle requires an explicit playback mode and boolean flag", () => {
+  const sample = createTugExecutionSample();
+  sample.useNativeFrameLifecycle = "true";
+  rejectsFood(() => probeTugExecution(sample), "useNativeFrameLifecycle must be a boolean");
+  sample.useNativeFrameLifecycle = true;
+  rejectsFood(() => probeTugExecution(sample), "requires useNativePlayback");
+});
+await test("playback presets fit the actual JSON inspection and operation budgets", () => {
+  for (const kind of ["pickup", "swat"]) {
+    const sample = playbackSample(kind);
+    assert(JSON.stringify(sample).length < 65536, "Playback preset exceeds the input budget");
+    assert(sample.operations.length <= 256, "Playback preset exceeds the operation budget");
+    equal(Object.keys(sample.sprites.actor.fudgers).length, 39);
+  }
+});
+await test("playback command core yields frames then empty without running native prefix or suffix", () => {
+  for (const kind of ["pickup", "swat"]) {
+    const sample = playbackSample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
+    const steps = result.playback.evaluations.filter(row => row.operation.op === "scriptStep");
+    equal(steps.map(row => row.result), [
+      { kind: "frame", frame: 8, continuation: 0x484a86 },
+      { kind: "frame", frame: 9, continuation: 0x484a86 },
+      { kind: "empty", frame: null, continuation: 0x484a86 },
+    ]);
+    equal(steps.map(row => row.stackReset.stacks.main.field98), [8, 9, 9]);
+    equal(steps.map(row => row.actorFields.field2f94), [1, 1, 1]);
+    equal(steps.map(row => row.actorFields.field3258), [undefined, undefined, undefined]);
+    equal(result.goal.status, 0); equal(result.randomSamples, [0]);
+    equal(JSON.stringify(sample), before);
+    assert(result.boundary.includes("Full PopScript prefix/suffix"), "Do not claim full PopScript playback");
+  }
+});
+await test("full sprite passes advance alignment to its target and continue aim and drift", () => {
+  const result = probeTugExecution(playbackSample());
+  const passes = result.playback.evaluations.filter(row => row.operation.op === "fudgerPass");
+  equal(passes.map(row => row.actorFields.field31fc), [96, 72, 48, 24, 0, 0, 0, 0]);
+  equal(passes.map(row => row.actorFields.field3200), [96, 72, 48, 24, 0, 0, 0, 0]);
+  equal(passes.map(row => row.actorFields.field31d4), [1, 3, 5, 7, 9, 11, 13, 15]);
+  equal(passes.map(row => row.actorFields.field31f8), [-126, -126, -126, -126, -126, -126, -121, -116]);
+  equal(result.playback.readings.length, 20);
+});
+await test("full stack snapshots restore cursors and saved backing identity but not actor commands", () => {
+  const result = probeTugExecution(playbackSample());
+  const saved = result.playback.evaluations.find(row => row.operation.op === "saveStack");
+  const restored = result.playback.evaluations.find(row => row.operation.op === "restoreStack");
+  const stack = saved.stackReset.stacks.main, final = restored.stackReset.stacks.main;
+  equal([stack.field4, stack.field84, stack.field98], [1, -1, 0]);
+  assert(stack.savedStates[0][17] === stack.words, "Snapshot must retain its own backing pointer identity");
+  equal([final.field4, final.field84, final.field98, final.field90], [0, -1, 0, 9]);
+  equal(final.savedStates[0], null); equal(final.savedWords[0], null);
+  equal(final.words.slice(0, 9), stack.words.slice(0, 9));
+  equal(restored.actorFields.field31f8, -126);
+});
+await test("playback retains independent nested execution and controller histories", () => {
+  const sample = playbackSample(), result = probeTugExecution(sample);
+  const first = result.playback.evaluations[0], frame = result.frames[0];
+  result.actorFields.field3080.field98c = 99;
+  result.stackMachinery.fudgers["0x350"].field20 = 999;
+  equal(first.actorFields.field3080.field98c, 0);
+  equal(frame.actorFields.field3080.field98c, 0);
+  equal(sample.sprites.actor.execution.field3080.field98c, 0);
+  equal(first.fudgers["0x350"].field20, 120);
+});
+await test("playback geometry and reference requests do not fabricate external changes", () => {
+  const result = probeTugExecution(playbackSample());
+  equal(result.actorFields.field3084, 3);
+  for (const name of ["moveStackPlaybackRect", "moveStackPlaybackRectBall", "saveStackPlaybackReference"]) {
+    const calls = result.requests.filter(row => row.name === name);
+    equal(calls.length, 1);
+    assert(calls.every(row => !row.projected), `${name} is still an external boundary`);
+  }
+  assert(!result.requests.some(row => row.name === "morphAddedBallz"), "Inactive groups must not request morphs");
+});
+await test("playback consumes command RAND after earlier locomotion and reward draws", () => {
+  const sample = playbackSample();
+  sample.useNativeRewardLearning = true; sample.randomSequence = [0, 380, 8];
+  sample.operations.find(row => row.op === "queueScript").words = [0x4000002f, 7, 9, 8, 9, 0x40000063];
+  const before = JSON.stringify(sample), result = probeTugExecution(sample);
+  equal(result.randomSamples, [0, 380, 8]);
+  equal(result.rewardLearning.associations.values, [2, 1, 1]);
+  equal(result.playback.evaluations.filter(row => row.operation.op === "scriptStep").map(row => row.result.frame),
+    [8, 9, null]);
+  equal(JSON.stringify(sample), before);
+});
+await test("explicit controls compose immediate values, drift, suspension and resume with raw ticks", () => {
+  const sample = playbackSample();
+  const control = (method, ...args) => ({ op: "fudgerControl", method, offset: 0x350, args });
+  const tick = input => ({ op: "fudgerTick", offset: 0x350, input });
+  sample.operations = [control("setFudgerNow", 10), tick(0), control("setDriftTarget", 5), tick(10),
+    control("suspend"), tick(15), control("resume"), tick(15)];
+  const result = probeTugExecution(sample);
+  equal(result.playback.evaluations.filter(row => row.operation.op === "fudgerTick").map(row => row.result),
+    [10, 15, 15, 20]);
+  equal(result.randomSamples, []);
+  equal(result.stackMachinery.fudgers["0x350"].field8, 3);
+});
+await test("command core applies supplied requested-list observations before native target writes", () => {
+  const sample = playbackSample();
+  sample.runtimeInputs.stackPlayback.requestedFudgerLists[0][0] = "0x1e0";
+  sample.operations = sample.operations.slice(0, sample.operations.findIndex(row => row.op === "scriptStep") + 1);
+  const result = probeTugExecution(sample);
+  equal(result.stackMachinery.fudgers["0x1e0"].field34, 1);
+  equal(sample.sprites.actor.fudgers["0x1e0"].field34, 0);
+  assert(result.requests.some(row => row.name === "updateRequestedFudgerList" && row.observation),
+    "Requested-list selection must remain a supplied observation");
+});
+await test("playback rejects unsupported commands, nested restoration and missing requested lists", () => {
+  for (const [change, message] of [
+    [sample => { sample.operations.find(row => row.op === "queueScript").words = [0x40000002, 0x40000063]; },
+      "unsupported reached opcode"],
+    [sample => {
+      sample.operations = [{ op: "scriptStep" }];
+      sample.sprites.actor.execution.field2d64 = 1; sample.sprites.actor.stackReset.stacks.main.field90 = 0;
+    }, "does not implement nested stack restoration"],
+    [sample => { delete sample.runtimeInputs.stackPlayback.requestedFudgerLists; }, "observed 59-entry"],
+  ]) {
+    const sample = playbackSample(); change(sample);
+    const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), message);
+    equal(JSON.stringify(sample), before);
+  }
+});
+await test("playback does not dispatch inherited control properties or unknown operations", () => {
+  const sample = playbackSample();
+  sample.operations = [{ op: "fudgerControl", method: "constructor", offset: 0x350, args: [] }];
+  rejectsFood(() => probeTugExecution(sample), "known Fudger control");
+  sample.operations = [{ op: "constructor" }];
+  rejectsFood(() => probeTugExecution(sample), "Unknown execution operation");
+  sample.operations = [{ op: "fudgerTick", offset: 0x350, input: 0 }]; sample.useNativePlayback = false;
+  rejectsFood(() => probeTugExecution(sample), "Unknown execution operation");
+  equal(probeTugExecution(createTugExecutionSample()).playback, null);
+});
 
 await test("plan phase arithmetic uses signed remainder and wraps at int32", () => {
   equal([-5, -4, -3, -1, 0, 5, 2147483647].map(value => planPhasePosition(value, 2)),

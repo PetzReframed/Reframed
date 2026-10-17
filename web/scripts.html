@@ -208,8 +208,9 @@
             Each operation can supply a plan "status" or whole-goal "goalStatus"; these are observations,
             not animation outcomes. Status 3 completes a step; it does not directly complete the whole goal.
             Synchronous jumps can execute multiple phases in one operation. The template traces cursor tug
-            from goal handoff through reward request and completion. Only plan 106 is implemented here;
-            other handoffs can be inspected without running them. For pet tug, set both secondary references
+            from goal handoff through reward request and completion. Plan 106 runs by default;
+            "useNativeAcquisitionPlans": true also enables pickup plan 64 and swat plan 96.
+            For pet tug, set both secondary references
             to "partner". "observations" supplies locomotion, mouth distance, rotation and shell geometry.
             Holder/container checks use the native scene readers. Animation, movement, cleanup
             and UpdateGoals scheduling remain external requests; learning is also external unless enabled below.
@@ -223,6 +224,43 @@
             "registeredGoals" entries with byte "field16" and signed-short "learningKey".
             Actor "scene.controlSprite" can cause additional reinforcement independently of the main-goal gate.
             The trace returns changed cells and learned preference readback; no affinity record or save is edited.</p>
+          <p class="small-note">Acquisition templates reach reward and whole-goal status 0: the earlier stage
+            requests a goal restart, not automatic pickup physics or immediate tug. They use explicit completion
+            statuses and synthetic "acquisition", "scene" and "ledges" observations. Pickup includes docking,
+            held-target patience, consumption and ledge branches. Swat includes shelf geometry, random duration,
+            distance retries and mouse/container rejection. Actual motion, attachment and full scheduling remain external.</p>
+          <p><button id="tug-load-pickup" type="button">Load loose-toy pickup</button>
+            <button id="tug-load-swat" type="button">Load contained-toy swat</button></p>
+          <p class="small-note">Optional "useNativeActionSetup": true also projects native reset and action-entry
+            fields for locomotion, pickup, docking, ledge leaning, pounce and swat.
+            Reference assignments are recorded separately. Downstream stack/state requests do not play animations,
+            move or attach sprites, or supply completion statuses. Reward learning remains independently optional.</p>
+          <p><button id="tug-load-pickup-setup" type="button">Load pickup with action setup</button>
+            <button id="tug-load-swat-setup" type="button">Load swat with action setup</button></p>
+          <p class="small-note">Optional "useNativeActionRuntime": true requires action setup and also projects
+            native state/stack dispatch and execution readers. It uses explicit raw state and geometry inputs,
+            not supplied final distance or reached results. Animation playback, attachment physics and
+            automatic goal scheduling are still separate from these explicit operations.</p>
+          <p><button id="tug-load-pickup-runtime" type="button">Load native pickup runtime</button>
+            <button id="tug-load-swat-runtime" type="button">Load native swat runtime</button></p>
+          <p class="small-note">Optional "useNativeStackMachinery": true additionally enables native RAND/operand
+            handling, stack compression and insertion, and Fudger reset/alignment setup. It requires the runtime
+            option. Stack words, cursors and Fudger records change only in the cloned projection; queued words
+            are not automatically played and still do not supply animation completion or attachment physics.</p>
+          <p><button id="tug-load-pickup-stack" type="button" disabled>Load pickup with stack mutations</button>
+            <button id="tug-load-swat-stack" type="button" disabled>Load swat with stack mutations</button></p>
+          <p class="small-note">Optional "useNativePlayback": true requires stack machinery and enables explicit
+            supported script steps, Fudger ticks/controls and stack save/restore operations. These operations
+            inspect cloned native state; they do not run an automatic game loop or supply attachment physics.
+            Unsupported command paths fail explicitly instead of being skipped. Playback presets use compact
+            JSON to keep large snapshot editing responsive; result traces remain formatted.</p>
+          <p><button id="tug-load-pickup-playback" type="button" disabled>Load pickup playback primitives</button>
+            <button id="tug-load-swat-playback" type="button" disabled>Load swat playback primitives</button></p>
+          <p class="small-note">Optional "useNativeFrameLifecycle": true requires playback primitives and enables
+            native frame-state helpers and supported update sequencing. External model observations remain
+            explicit; unsupported rendering or physics effects are not treated as completed movement.</p>
+          <p><button id="tug-load-pickup-frames" type="button" disabled>Load pickup frame lifecycle</button>
+            <button id="tug-load-swat-frames" type="button" disabled>Load swat frame lifecycle</button></p>
           <form id="tug-execution-form" novalidate>
             <label for="tug-execution-snapshot">Synthetic execution snapshot (JSON, up to 65,536 characters)</label>
             <textarea id="tug-execution-snapshot" rows="14" spellcheck="false"></textarea>

@@ -3874,7 +3874,7 @@ It mutates caller-owned **projection** tokens and actor fields; the separate
 before invoking these primitives. Existing candidate-filter modes are unchanged.
 
 `createTugExecution(actor, world, nextRandom)` exposes `executeGoal`,
-`executeTugPlan`, `updatePlan`, `setupGoToStep`, `moveToPhase`,
+`executeTugPlan`, `executePickUpPlan`, `executeSwatPlan`, `updatePlan`, `setupGoToStep`, `moveToPhase`,
 `advanceToNextStep`, `planSuccess`, `planFailure` and an ordered control trace.
 Callbacks are synchronous and receive live references. This preserves plan-ID
 replacement guards, active-goal reloads after cleanup, and callback-modified
@@ -3950,8 +3950,9 @@ For a pet sequence set both secondary references to `"partner"` and use
 `plan` with `status:5`, then `goal`: positions are `-1,45,53,57,57`.
 These externally supplied statuses are deliberately separate from real playback.
 
-The probe's bounded registry has 107 slots and implements only ID 106;
-other in-range entries throw as unsupported, not as native null registrations.
+The probe's bounded registry has 107 slots and enables ID 106 by default.
+Optional `useNativeAcquisitionPlans: true` also enables IDs 64 and 96, as
+described below. Other in-range entries throw as unsupported, not as native null registrations.
 This is a fixture, **not** the recovered global registry size. Context uses the
 native holder/container readers, while affinity reuses saved active-affinity
 lookup. Mouth distance, reached byte, rotation, shell width and draw rectangle
@@ -3971,6 +3972,540 @@ five native regressions; that milestone passed 448 script groups,
 76 save-parser groups and 149 native/server tests. User and pet execution,
 input isolation, reset/error recovery, unique control IDs and unchanged
 filter/favorite workflows pass at 390 and 1280 pixels.
+
+##### Native pickup and swat acquisition plans
+
+The execution driver now includes every recovered switch/common branch of
+`PlanPickUpSprite::Execute` (plan 64) and `PlanSwatSprite::Execute` (plan 96).
+These are the two earlier-stage plans selected by the tug goal for loose and
+ordinarily contained targets. The separate execution probe enables them only
+with `useNativeAcquisitionPlans: true`; existing default behavior is unchanged.
+The **Load loose-toy pickup** and **Load contained-toy swat** buttons supply
+complete synthetic templates through `createTugAcquisitionSample(kind)`.
+
+Pickup projects the following control paths:
+
+- Initial empty-target rejection; a ledge target requires dog adjective 1 and
+  biorhythm 8 at least **12**, even if its ledge is disabled. The ledge pointer
+  is reloaded after these readers. Attachment checks independently map balls
+  **3** and **20** before choosing immediate success or floor pickup.
+- Ordinary entry requests detach/reset, consumes chance **10**, and writes the
+  sleep, locomotion, holder-cone and shelf-retry fields. Ongoing blend docking
+  requires byte `3d88` **exactly 1** and target speed **exactly 0**. Completion
+  chooses held-target waiting, pounce (speed **above 5**) or bounce docking.
+- Pickup action **76**, and floor actions **90/91**, preserve the original
+  target reference while optional consumption clears plan and matching active
+  goal references. Active-goal and empty-singleton readers remain ordered.
+  Floor pickup captures its consume flag before the dog-neutral predicate.
+- Held-target action **610** retries until the holder disappears, distance
+  exceeds wrapped `field3e04 * 2`, or incremented patience exceeds wrapped
+  `MapTraitToRange(actor, 2, 8, 2) * 20`. Resets and failures are explicit requests.
+- Ledge approach subtracts **25 from x**, queries floor height using that point,
+  and requests proxy placement at `(x, floor + 5)`, with signed wrapping.
+  Docking maps ball **6**; its retry fails only above **10 step seconds**.
+  The plan forwards its saved ledge reference to leaning; the action-entry
+  primitive below ignores that argument. Terminal positions **28/48** reward
+  before success.
+
+An apparent actor-holder success shortcut is deliberately **not repaired**:
+the original x86 tests the same position for `< 16` and `>= 24`, an impossible
+conjunction. Actor ownership therefore skips the common container rejection
+but does not independently grant success. Unresolved virtual predicates remain
+named `predicate398`, `predicate39c` and target `predicate0c`; these names do
+not claim recovered semantics.
+
+Swat always queries the ordinary cone before other work. Initial contained
+targets sample inclusive **20..30 seconds**, then query the shelf cone.
+Uncontained targets first consume chance **50**, then sample inclusive
+**10..15** or **10..30**. Re-entry does not resample the duration. Its approach
+uses half the actor size, except that a shelved target's `y - case.rect.top`
+**below 100** selects full size. Position 4 requests swatting; an uncontained
+target beyond the actor size retries approach and transfers the shelf flag.
+Position 8 rewards. The ongoing total-time deadline is strict `>` and means
+**success**, before mouse/container rejection. Both plans preserve the common
+saved-ID guard, callback-modified positions and signed phase arithmetic.
+
+The probe adds explicit `acquisition` observations, per-sprite `scene` inputs
+and a named `ledges` map. Reached missing readers fail visibly. Ledge age uses
+the shared native pet-biorhythm reader; geometry uses the shared spatial
+readers, including shelf substitution. The sample's mapped balls, cone values,
+patience result and floor height are supplied observations, not newly recovered
+implementations of those primitives.
+
+Pickup's default positions are `-1,1,9,13,29,29`; swat's are `-1,1,5,9,9`.
+Both end at whole-goal status **0**, requesting an earlier-stage restart.
+They do **not** attach the toy, move sprites, play an action or run the full
+goal scheduler. The full synthetic ledge route also passes:
+`-1,37,41,45,49,49`, with no locomotion random sample.
+Enabling `useNativeRewardLearning` shares the same random stream and updates
+only cloned associations, just as in the tug plan.
+
+Evidence covers pickup at `0x562960` (ordinal 3736), its complete code and
+switch tables through `0x5634b0`, and swat at `0x56be60` (3767), through
+`0x56c183`. Cached Ghidra analysis is corroborated with original x86, including
+the impossible shortcut at `0x562c35..0x562c46`, juvenile constant at
+`0x4db210`, ledge geometry at `0x563253`, floor-action argument order at
+`0x563107`, shelf rectangle top at `0x56bf9d`, and deadline at `0x56c054`.
+The milestone adds **38 script groups and five native regressions**:
+**512 script groups, 76 save-parser groups and 157 native/server tests** pass.
+Both acquisition templates, reward mode, reached-input errors, reset,
+desktop/mobile layout and unchanged filter/favorite workflows pass at
+390 and 1280 pixels. Original executable and toy assets remain read-only.
+
+##### Native action setup and logical references
+
+`useNativeActionSetup: true` extends the execution probe past ten previously
+external reset/action-entry requests. It updates cloned scalar fields and
+logical references, while leaving downstream `ResetStack` and `NewState`
+execution external. Two additional UI templates enable it for pickup and swat.
+The default remains off, independently of acquisition and reward-learning modes.
+
+The implementation is split into five independently tested groups:
+
+| Module/factory | Methods | Native entries |
+| --- | --- | --- |
+| [`createNativeActionResets`](../web/native-action-resets.js) | `resetLocomoteVariables`, `resetDockingVariables`, `resetPickUpVariables` | `0x4f5a70`, `0x4f5ba0`, `0x4f5c40` |
+| [`createNativeDockingActions`](../web/native-docking-actions.js) | `blendDockToSprite`, `bounceDockToSprite`, `leanOnLedge` | `0x4f3bc0`, `0x4f3cb0`, `0x4f48b0` |
+| [`createNativePickupAction`](../web/native-pickup-action.js) | `pickUpSprite` | `0x4f4c10` |
+| [`createNativePlayActions`](../web/native-play-actions.js) | `pounceOnSprite`, `swatSprite` | `0x4f50f0`, `0x4f55e0` |
+| [`createNativeLocomotionAction`](../web/native-locomotion-action.js) | `locomoteToSprite` | `0x4f4990` |
+
+Each factory receives `(actor, world)` and returns synchronous methods.
+`actor.execution` holds native-width scalar projections: `fieldHEX` for signed
+DWORDs and `flagHEX` for bytes. Unrelated fields are preserved. Reached missing
+readers, invalid values and asynchronous callbacks fail explicitly.
+
+Reset behavior is not a generic zero-fill:
+
+- Locomotion captures size `3e04` before writing defaults, sets `3d5c` to that
+  captured size, sets limits `3d60/3d64/3d68` to `-128/128/128`, writes the
+  native flags, `3d78=10000`, `3d8c=-1`, and clears the `3dd8` reference.
+  Plan-specific writes happen afterward, so the swat cone and pickup flags
+  override the reset defaults in their original order.
+- Docking writes `3c6c=1`, byte `3c74=0`, `3c80=-999`, `3c70=2`, the mapped
+  ball fields and zero offsets, then clears the secondary `4b20` reference.
+- Pickup writes `3cbc=0` and a mapped ball into `3cc0`.
+- All six dynamic reset reads use `MapFromUBall`, virtual slot `0xe8`.
+  The probe reuses `acquisition.mappedBalls`: reset selectors are `[0,3]`,
+  `[22,17,3]`, and `[3]` respectively. Missing reached selectors are errors,
+  not an implicit identity map.
+
+Action entries then preserve the following native order:
+
+| Entry | Reference assignments | Downstream requests and scalar writes |
+| --- | --- | --- |
+| Locomote | `3dc8=target` | `ResetStack(0,5)`, `NewState(3)` |
+| Blend | `4b10=target` | `ResetStack(1,5)`, `NewState(0x12)` |
+| Bounce | `4b10=target`, then `4b20=target` | `ResetStack(0,5)`, `3c7c=index`, `NewState(0x13)` |
+| Pickup | `4b10=target`, then `4b20=secondary` | `4b30=action`, byte `4b88=consume`, `ResetStack(0,5)`, `NewState(0x18)` |
+| Lean | `4b10=target` | `ResetStack(0,5)`, `NewState(0x1d)` |
+| Pounce | `4b10=target` | `ResetStack(0,5)`, `NewState(0x20)` |
+| Swat | After `ResetStack(0,5)`: `4b10=target` | `NewState(0x3e)` |
+
+Lean does **not** read its ledge argument, even when null. Bounce uses its
+actual second stack argument for the index, not Ghidra's apparent return
+address. Swat reloads its actual target argument after the stack callback;
+the decompiler's `unaff_ESI` was not a valid recovered argument.
+These are instruction-backed corrections, not inferred gameplay rules.
+
+Input `actionReferences` has explicit records keyed by hexadecimal smart-node
+offset: `"3dc8"`, `"3dd8"`, `"4b10"`, `"4b20"`. Each record contains
+`target` (a sprite key or null) and `linked` (boolean). These are **logical
+observations**, not native pointers or a reconstruction of the intrusive graph.
+Identical targets skip reassignment. Changed targets conditionally unlink,
+store the new target, and attach only when nonnull. Reset clearing first checks
+the current target and skips the entire operation when already null.
+
+Library callbacks expose those steps separately:
+`getSmartReferenceTarget`, `isSmartReferenceLinked`, `unlinkSmartReference`,
+`setSmartReferenceTarget`, `attachSmartReference`, plus `readActionValue`,
+`setAction` (native virtual `0x84`, `ResetStack`) and `newState`.
+The probe owns only logical target/link state; reference virtual-base adjustment
+and native neighbor-pointer maintenance remain outside this representation.
+Other plan-level requests, including ledge-target assignment and proxy placement,
+also remain external.
+
+Output `actionSetup` contains ordered `evaluations` with scalar/reference
+snapshots and final `references`. Enabled frames also retain their own actor
+fields and reference snapshots. High-level projected requests are marked
+`projected: true`; downstream stack/state requests are still external.
+No snapshot aliases a later scalar or reference update.
+
+The loose pickup template invokes six projected primitives and requests states
+`3,19,24`; swat invokes three and requests `3,62`. The ledge route invokes five
+and requests `3,19,29`. All retain earlier-stage whole-goal restart status 0.
+Pounce, blend, consumption and floor actions 90/91 also have end-to-end coverage.
+Reward mode still consumes the same shared sequence and updates only cloned
+associations. No action setup supplies animation completion, updates attachment
+physics, moves the proxy or runs the goal scheduler.
+
+Five Astra implementation agents worked on disjoint modules/test files; shared
+integration was performed afterward. A single checksum-bound PyGhidra batch
+reused the saved project without reanalysis in **18.09 seconds**. Original x86
+corroborates all ten bodies, including the stack-argument corrections.
+The milestone adds **110 module test groups, ten integration groups and five
+native regression groups**. Validation passes **632 script groups and
+162 native/server tests**, including every new static route. Both action-setup
+templates, combined reward mode, errors, reset, input isolation and read-only
+desktop/mobile workflows are exercised at 390 and 1280 pixels.
+
+##### Native state, stack and execution readers
+
+`useNativeActionRuntime: true` requires `useNativeActionSetup: true`.
+It projects the next native bodies behind action setup and replaces the
+supplied final speed, distance, locomotion-reached and mouth-distance results.
+The default remains off. **Load native pickup runtime** and **Load native swat
+runtime** provide explicit synthetic fixtures, not guessed save initialization.
+
+| Module | Implemented bodies | Native address / byte length |
+| --- | --- | --- |
+| [`native-pet-state.js`](../web/native-pet-state.js) | Pet `NewState`, `BaseNewState` | `0x4d32f0` / 201; `0x48fc20` / 212 |
+| [`native-stack-reset.js`](../web/native-stack-reset.js) | Pet and Script `ResetStack` | `0x57f980` / 35; `0x47e820` / 1302 |
+| [`native-sprite-kinematics.js`](../web/native-sprite-kinematics.js) | Distance and speed readers | `0x4b5050` / 223; `0x4b5390` / 243 |
+| [`native-locomotion-reached.js`](../web/native-locomotion-reached.js) | `IsLocomotionTargetReached` | `0x5285b0` / 610 |
+| [`native-toy-mouth-distance.js`](../web/native-toy-mouth-distance.js) | `GetToyDistFromPetMouth` | `0x4ed570` / 173 |
+
+**State bodies.** `createNativePetState(actor, world)` provides `newState` and
+`baseNewState`. The probe explicitly selects `baseNewState` for the embedded
+machine's virtual `+0x14` callback. The supplied `actor.stateMachine` record
+retains current/previous states, history, unsigned resource/timing fields and
+byte flags. Native updates and callback ordering are preserved, including
+reference node `0x3358`, resource unlock requests, alignment requests and the
+state-specific exclusions. The apparent decompiler destructor at `0x4098f0`
+is only `ret`; it does not create an affinity/destructor side effect.
+
+`runtimeInputs.milliseconds` supplies an unsigned DWORD clock observation.
+State-handler virtual `+4`, memory unlocking and alignment execution are
+explicit requests; selecting BaseNewState does **not** implement every state
+handler. Synchronous callback re-entry is supported with a 256-transition
+control bound.
+
+**Selective stack resets.** `createNativeStackReset(actor, world)` supplies
+`resetStack(type, flags)` and the Script-only `resetScriptStack`. The Pet wrapper
+requests its Fudger reset before entering the Script body. Unknown reset types
+retain the native initial clears without inventing another reset policy.
+Type zero scans/truncates selectively; types one/two preserve backing words and
+inactive stacks. Signed flag handling, normal/special action selection, signed
+WORD resource fields, recursive virtual dispatch and resource fallbacks remain
+in the native order.
+
+`actor.stackReset` is an explicit serializable model: `activeStack`, `stackSlots`,
+named `stacks`, action tables, `resources` and `capturedValues`.
+Each stack's `field98` is a **word index**, not a byte offset. Scans have a
+4096-iteration bound and cycle detection; recursive reset calls have a
+32-entry bound. Callback errors do not roll back earlier native-order writes
+inside the cloned projection.
+
+The fixture uses one stop word `0x40000001`. Three successive `ResetStack(0,5)`
+calls each request Fudger reset, compression, then scheduling of:
+
+```text
+0x4000000b, 0, 0x40000032, -1, 0x40000003, 0x40000063
+```
+
+The stop read temporarily advances the cursor; native restoration returns it
+to zero and records `savedPositions=[0]`. Compression, Fudger execution and
+queued-word execution remain **external requests**. The repeatability of this
+fixture assumes those external callbacks leave its stack records unchanged;
+it is not proof of completed interpreter playback.
+
+The library exposes operand/RAND callbacks for other scans. Without the separate
+stack-machinery option below, the probe does
+not invent these helpers: reaching `0x4000002f` fails explicitly with a
+`resolveStackRand` requirement. Arbitrary operand skipping is likewise not
+approximated by blindly adding an operand count.
+
+**Native execution readers.**
+
+- Distance queries target location, then actor location, through the shared
+  spatial readers. Signed wrapping, square-root/rounding and conversion behavior
+  are preserved.
+- A null speed target returns zero. Cursor-held targets use current then previous
+  cursor positions. Other targets read binary64 polar magnitude `field3bd0`
+  through virtual `+0x27c`, **not** a hypotenuse of Cartesian velocity components.
+  Signed truncation is preserved: `-4.9` becomes `-4`.
+- Locomotion completion combines the recovered rectangle/location, shelf,
+  horizon, rotation and reference gates. It re-reads live observations in order
+  and returns a boolean, adapted to native byte 0/1 for the plan.
+  `scene.aboveHorizon`, `scene.rotation` and `runtimeInputs.pointAngle` remain
+  explicit primitive observations; the point-to-point angle helper is not
+  newly implemented here.
+- Mouth distance queries the toy model-ball index, toy rectangle/pose, universal
+  snap selector, pet selector conversion, then pet rectangle/pose. It reuses
+  `nativeBallScreenPoint` on signed-short Cartesian points and preserves native
+  integer conversion. Pose observations have shape
+  `{points:[[x,y,z],...], bounds:{left,top}}`, plus `scene.field3c68`,
+  `scene.snapToUBall` and `scene.uballToBall`. These are final pose inputs,
+  not a reconstruction of the entire pose engine.
+
+Runtime fixtures additionally expose cursor history through
+`runtimeInputs.cursorPosition` and `previousCursorPosition`.
+`scene.speed`, `scene.distance`, `observations.locomotionTargetReached` and
+`observations.mouthDistance` no longer determine these readers when enabled.
+The user-tug fixture derives mouth distance **19** and completes even when the
+supplied final-distance observation is 999. Moving the raw mouth point to
+**20** keeps it waiting; distant target geometry can restart locomotion despite
+a supplied successful reached result.
+
+Output `actionRuntime` includes ordered `evaluations`, `readings`, final
+`stateMachine` and `stackReset`. Enabled operation frames hold independent
+state/stack snapshots. Pickup records state sequence `3,19,24`; swat records
+`3,62`; both still end at earlier-stage goal restart 0. User tug still reaches
+goal status 5. Reward-learning mode composes without extra RNG draws.
+
+Five parallel agents implemented the independent groups; shared adapters,
+native pins, UI and integration checks were completed separately. The shared
+Ghidra batch reused its checksum-bound project without reanalysis in
+**17.06 seconds**. Original x86 corroborates all nine bodies.
+The milestone adds **112 module groups, ten integration groups and five native
+regression groups**: **754 script groups and 167 native/server tests** pass.
+Runtime-only mode still does not execute state handlers, stack compression/scheduling,
+alignment, animation, movement, attachment physics or automatic goal selection.
+
+##### Native stack machinery and Fudger setup
+
+The additional, default-off `useNativeStackMachinery: true` option requires
+`useNativeActionRuntime: true` (and therefore action setup). It replaces the
+remaining stack-helper request stubs with actual cloned-memory changes:
+
+| Helper | Native entry | Browser implementation |
+|---|---|---|
+| `Stack::ResolveRand` | `0x48d6c0` | [native-stack-rand.js](../web/native-stack-rand.js) |
+| `Stack::Skip`, operand-count lookup | `0x48d680`, inline `0x47e952`/`0x47ec1f` | [native-stack-operands.js](../web/native-stack-operands.js) |
+| `Stack::Compress` | `0x48d730` | [native-stack-compress.js](../web/native-stack-compress.js) |
+| `PushScriptElements`, `PushScript`, `InsertElement` | `0x481340`, `0x481020`, `0x48d870` | [native-script-queue.js](../web/native-script-queue.js) |
+| Fudger reset, setup, start | `0x469b80`, `0x469cf0`, `0x469d00` | [native-fudger-setup.js](../web/native-fudger-setup.js) |
+
+`createTugStackSample(kind, stackCommands)` creates explicit synthetic pickup,
+swat or `"tug"` fixtures. The two stack-mutation UI presets use the existing
+`/api/scripts/<breed>` command descriptors; they remain disabled until that
+metadata loads. `stackCommands` is the ordinal-indexed descriptor array, with
+signed `argument_count` fields. No second hard-coded opcode-count table is used.
+Existing runtime-only templates keep their original request-only behavior.
+
+**Words, cursors and randomness.** RAND reads two literal bounds and advances
+the word cursor in native order. It shares the same RNG as locomotion/reward.
+Native signed arithmetic, inclusive bounds and degenerate ranges are preserved;
+nested expression evaluation is not invented. Skip advances one word for a
+scalar and three for an encoded RAND operand, without reading RAND payloads or
+consuming randomness. The descriptor lookup uses the native wrapping
+`opcode * 48` address calculation, not type-signature length.
+
+Compression copies forward in the existing backing array and preserves stale
+tail words and saved positions. Queueing writes into the existing selected
+stack; these bodies do **not** allocate or select slots, and `PushScript` does
+not call `InsertElement`. ResetStack's existing slot swap still happens before
+queueing. Both queue and reset paths reuse the same compression implementation.
+Actual capacity is `words.length`, not the `field94` watermark. The templates
+explicitly provide 64 words, selector observations and `field2dc0`; these are
+synthetic inputs, not recovered constructor defaults.
+
+Repeated pickup/swat resets leave six live words:
+`[0x40000001,0x4000000b,0,0x40000032,-1,0x40000003]`, cursor 0,
+and saved positions `[0]`. The request's `endPos` terminator is not appended.
+Queue dispatch lengths retain native do/while semantics and encoded sequence
+handling. Reached frame-boundary expansion reads explicitly supplied
+`runtimeInputs.rawFrames[frame].fieldc`; native resource acquisition/release
+and queued-script playback are not simulated.
+
+**Fudger records.** `actor.fudgers` holds `"0x1828"`, `"0x350"` and `"0x298"`
+records. Raw doubles are unsigned low/high DWORD pairs, including increment
+`field90/field94`; numeric JSON doubles must not replace these halves.
+This retains infinity, negative-zero and x87-indefinite bits through JSON.
+Pet stack reset updates the first record. Nonzero `field31fc`/`field3200`
+enable state-exit setup/start at `0x350` then `0x298`, respectively. The fixture's
+five-step alignment preserves `field20=120`, starts at step zero and records
+increment bits `[0,0xc0380000]`: setup is real, but no alignment tick is run.
+
+Output `stackMachinery` contains ordered `evaluations`, final `stackReset` and
+`fudgers`. Operations and runtime evaluations include independent historical
+snapshots; implemented requests are marked `projected`. Missing backing memory,
+reached missing descriptors, malformed raw halves and exhausted RNG fail
+explicitly without modifying input. Scan/recursion, insertion/expansion and
+compression budgets remain bounded and reported, never silent truncation.
+
+Five parallel agents delivered **90 module groups**; shared integration adds
+**12 groups** and five native-evidence tests. **856 script groups, 76 save-parser
+groups and 172 native/server tests pass**, including mobile/desktop presets,
+Fudger/reward composition, error recovery, shared RNG, selected-slot ordering,
+unchanged inactive stacks and no browser-storage or network writes.
+The checksum-bound Ghidra batch reused its project in **16.55 seconds**.
+State handlers, queued-script playback, alignment stepping, animation, movement,
+attachment physics and automatic goal selection remain explicit boundaries.
+
+##### Native playback primitives and Fudger ticks
+
+`useNativePlayback: true` requires stack machinery and enables explicit
+operations on the same cloned actor. `createTugPlaybackSample(kind, commands)`
+provides pickup/swat presets; existing modes remain unchanged and return
+`playback: null`. No operation automatically pumps a game loop.
+
+| Component | Native entry | Implementation |
+|---|---|---|
+| Full stack SaveState / RestoreState | `0x48d780`, `0x48d7f0` | [native-stack-state.js](../web/native-stack-state.js) |
+| Supported command phase | `0x48272f` through continuation `0x484a86` | [native-stack-playback.js](../web/native-stack-playback.js) |
+| InternalUpdate and five Fudger mode bodies | `0x46a4a0`, `0x469e40`, `0x46a1c0`, `0x46a1f0`, `0x46a260`, `0x46a370` | [native-fudger-step.js](../web/native-fudger-step.js) |
+| Eleven Fudger control primitives | `0x469b20` through `0x469da0`, plus `0x45b730` | [native-fudger-controls.js](../web/native-fudger-controls.js) |
+| ScriptSprite UpdateFudgers | `0x485960` | [native-fudger-pass.js](../web/native-fudger-pass.js) |
+
+Supported explicit operation shapes (JavaScript notation):
+
+```js
+{ op: "queueScript", words: [7, 8, 9, 0x40000063] }
+{ op: "saveStack" }
+{ op: "scriptStep", context: {} }
+{ op: "restoreStack" }
+{ op: "fudgerTick", offset: 0x350, input: 120 }
+{ op: "fudgerControl", offset: 0x1e0, method: "setDriftTarget", args: [5] }
+{ op: "fudgerPass" }
+```
+
+**The command core is not full PopScript.** It supports command ordinals
+`00,01,03,06,0b,20,32,63`, signed frame words and shared-stream RAND.
+It returns `{kind:"frame", frame, continuation:0x484a86}` or
+`{kind:"empty", frame:null, continuation:0x484a86}`. An alignment frame is
+consumed without being yielded; END is a no-op here, not termination.
+The preset's reset queue plus frames 7,8,9 yields **8, 9, empty**, with cursors
+**8,9,9**. It does not increment the caller's `field2f94`, publish `field3258`,
+advance secondary layers, execute the suffix or signal plan/animation completion.
+The full inspected PopScript body is 11,422 bytes; hashing that body does not
+claim every branch is implemented. Unsupported opcodes, downloaded-action
+residency and nested stack restoration fail explicitly.
+
+`runtimeInputs.stackPlayback` supplies `alignment`, `glueBall`, `otherPet`
+and ordinal-keyed `requestedFudgerLists`, each with 59 nulls or raw Fudger keys.
+These are primitive observations, not reconstructed geometry or list selection.
+The core applies the native `field34` writes after the observed list is supplied.
+Rectangle movement, other-pet notification and reference saving remain visible
+external requests. In particular, the preset's `field3084` stays **3** rather
+than fabricating a reference-state copy. Optional `scriptStep.context` passes
+through to these callbacks; it does not supply an implemented draw-rect pipeline.
+
+**Full stack state is separate from a saved cursor.** SaveState copies the
+18-DWORD header at `+58..+9c`, including the backing words identity, plus saved
+word data. Restore reinstates that identity before its native-order copy and
+nulls the consumed saved slots. `field4` is the full-state depth, independent
+of cursor depth `field84`; ten full-state slots are supported. The preset
+restores cursor 0/end 9 without rolling back actor heading or command effects.
+Backing capacity, watermark and stale tails remain distinct.
+
+**Actual Fudger progression.** Raw InternalUpdate supports native modes 0..7,
+suspension, forced targets, clamps and unknown-mode fallthrough. All eleven
+controls are exposed: immediate value, lower/upper limits, suspend/resume,
+aim target/default rate/rate, drift, decay and swing. Arguments retain native
+order; `decayToTarget` genuinely ignores its first target argument. Swing's
+alternate flag uses the low byte, and damping accepts numeric or raw halves.
+Native CRT 53-bit precision and conversion sites are pinned. The implementation
+reuses compatible motion helpers; it is not a general x87 instruction or
+transcendental emulator.
+
+`fudgerTick` consumes an explicit external current value and returns the new
+signed value. `fudgerPass` performs the whole recovered sprite pass and publishes
+its scalar destinations. Its inventory contains **39 controllers**, distinct
+from the 59-entry requested-pointer list. Ballz observations live at
+`execution.field3080`, with breed scales at `fieldc.field184` and group activity
+fields `field98c..field9c4`. Added-ball morphing remains external; it is never
+replaced with invented geometry/activity writes.
+
+The preset's first six passes advance both alignment channels through
+**96,72,48,24,0,0**. Aim continues through **1,3,5,7,9,11**; a later drift
+control changes heading from -126 to **-121,-116**. Save/restore, queue
+consumption and these passes share one actor but retain independent historical
+snapshots, including nested Ballz observations. Output `playback.evaluations`
+records each explicit operation/result and snapshots; `playback.readings`
+records actual per-controller calls without repeating an entire snapshot per
+channel.
+
+Playback presets use compact JSON (about 40,000 characters with the original
+descriptor table). An observed mobile-Edge paste of the 61,176-character
+indented version took 34 seconds versus 0.08 seconds for compact JSON, so only
+these large input presets change formatting; results remain formatted. The
+65,536-character and 256-operation budgets are unchanged and tested against the
+actual serialized presets.
+
+Five parallel implementations and shared integration add **125 script groups**
+and **five native regression checks**. **981 script groups, 76 save-parser
+groups and 177 native/server tests pass**. Desktop/mobile checks cover frame
+yields, restoration, successive alignment/drift, reward/RAND ordering,
+unsupported commands, mode prerequisites and error recovery. The shared Ghidra
+batch reused its checksum-bound project without reanalysis in **29.96 seconds**.
+Full native prefix/suffix execution, rendering, geometry/reference callbacks,
+requested-list selection, added-ball morphing, attachment physics and automatic
+scheduling remain outside this milestone.
+
+##### Native frame lifecycle
+
+Default-off `useNativeFrameLifecycle: true` requires `useNativePlayback`.
+`createTugFrameSample(kind, commands)` and the pickup/swat frame presets add
+explicit `frameStep`, `lightFrame`, `holdFrame`, `swing` and
+`advanceReference` operations. The last takes a boolean `increment`.
+There is still no automatic game loop. Old playback-only projections retain
+their external callbacks and return `frameLifecycle: null`.
+
+Five parallel implementation tracks share the checksum-bound Ghidra export
+and compose through [tug-execution-probe.js](../web/tug-execution-probe.js):
+
+| Projection | Native entry | Implementation |
+| --- | --- | --- |
+| BallState assignment / reference advancement | `0x4512b0` / `0x47e700` | [native-frame-reference.js](../web/native-frame-reference.js) |
+| Requested Fudger selection / nested stack return | `0x4813a0` / `0x47f770` | [native-playback-context.js](../web/native-playback-context.js) |
+| Swing / light / hold-point update | `0x4824f0` / `0x4825c0` / `0x47f1a0` | [native-light-frame-update.js](../web/native-light-frame-update.js) |
+| Supported primary prefix/suffix | `0x4826c0`, around the existing command core | [native-frame-update.js](../web/native-frame-update.js) |
+| Rectangle / ball movement, heading alignment and glue lookup | `0x454b50` / `0x454c80` / `0x4528d0` / `0x47e790` | [native-frame-geometry.js](../web/native-frame-geometry.js) |
+
+Reference equality examines **57 DWORDs**; assignment performs **77 forward
+DWORD stores**, preserves the destination reference-list identity and then
+handles list/resource work. `flag2d48` records inequality; advancing sets
+`flag2d49` and optionally increments the current counter **after** copying.
+The empty, null-resource list fixture is acyclic and survives JSON roundtrips.
+Nonempty/resource-changing paths require explicit management callbacks and
+fail if an unsupported helper is reached; they are not silently approximated.
+
+Requested selection now computes the native single/pair/all lists rather than
+accepting the older 59-entry observation. Nested return decrements depth,
+selects the parent stack and restores its action metadata without rewinding
+its cursor. Swing uses the shared controllers and native signed target
+arithmetic; null/zero `field3364` skips it. Light/hold updates do not advance
+the primary counter or overwrite `flag2d49`.
+
+Geometry uses the actual Ballz receiver. The model count and default glue ball
+are reached through `actor+3080 -> +0c -> +184`, at model offsets `+08` and
+`+322c`; the default is **not** actor execution `field322c`.
+`runtimeInputs.frameLifecycle` supplies transformed Cartesian poses/cache
+rectangles, frame-data headings, alignment/raw-offset observations, draw/hold
+points and any reached target/swing observations. Flat frame-data records
+become an internal ring lazily. Sentinel heading 9998 requires an explicit
+raw-heading observation; output remains flat and JSON-safe. These bindings
+implement geometry arithmetic, not model generation.
+
+`frameStep` wraps the supported primary command core in recovered ordering,
+including the actual `+124` sprite-wide Fudger pass. Its return mask combines
+**1 = queue exhausted** and **2 = target inside half-open bounds**.
+Rectangle publication precedes completion's real queue insertion of
+`[ALIGN, END]`. Secondary execution, deferred alignment and unsupported
+primary continuation flags fail explicitly if reached. Constraint/contact
+and other physics callbacks remain external requests, not fabricated effects.
+The secondary span is pinned as evidence, not claimed as implemented.
+
+Both presets run four frame steps, then light and hold updates. Masks are
+**0,1,1,1**; the primary counter reaches **4** and stays there through light/
+hold. Current/reference counters finish **3/3**. The supplied pose fixture
+produces rectangle **{left:133, top:118, right:173, bottom:178}**, preserves
+hold point **{x:10,y:20}**, and leaves an ALIGN word at cursor 0/end 1.
+These are synthetic regression results, not measurements of a live pet.
+`playback.evaluations` retains independent actor/stack/controller snapshots;
+`frameLifecycle` exposes helper evaluations and published geometry.
+
+This milestone adds **111 script groups and five native evidence checks**:
+**1092 script groups, 76 save-parser groups and 182 native/server tests pass**.
+Desktop/mobile checks exercise both compact presets, actual masks/counters/
+rectangles, reward/RAND composition, prerequisites, explicit unsupported-stage
+errors, recovery, layout and read-only behavior. Compact presets remain under
+65,536 characters and 256 operations. The expanded shared Ghidra batch reused
+the cached project in **21.91 seconds**. Original game-file hashes are unchanged.
+Full primary coverage, secondary interpretation, nonempty reference-resource
+management, rendering, generated poses, contact physics and scheduling remain
+outside this milestone.
 
 ##### Tug success does not guarantee a learning update
 
