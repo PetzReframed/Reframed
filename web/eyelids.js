@@ -337,15 +337,15 @@ function eyeControllerTrace(eyes, frames, target, blink) {
   });
 }
 
-export function eyelidPose(state, leftRotation, rightRotation, headRotation = null, rightHeadRotation = headRotation) {
+export function eyelidPose(state, leftRotation, rightRotation, headRotation = null, rightHeadRotation = headRotation, actorRotation = null) {
   validateState(state);
   if (!triple(leftRotation, -128, 127) || !triple(rightRotation, -128, 127) ||
       (headRotation !== null && !triple(headRotation, -128, 128)) ||
       (rightHeadRotation !== null && !triple(rightHeadRotation, -128, 128))) {
     throw new Error("Eyelid pose requires two raw signed-byte rotation triples and optional head angles from -128 through 128.");
   }
-  const left = rotationBasis(leftRotation, headRotation);
-  const right = rotationBasis(rightRotation, rightHeadRotation);
+  const left = rotationBasis(leftRotation, headRotation, actorRotation);
+  const right = rotationBasis(rightRotation, rightHeadRotation, actorRotation);
   // DrawEyeball averages the two eyes' rotated bases, truncating each component.
   const average = row => left[row].map((value, axis) => Math.trunc((value + right[row][axis]) / 2) || 0);
   const up = average(1), across = average(0);

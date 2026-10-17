@@ -19,14 +19,15 @@ class TestStore:
     def catalog(self):
         return {"breeds": [], "scenes": []}
 
-    def model(self, breed_id, animation=0, *, frame_ids=None):
+    def model(self, breed_id, animation=0, *, frame_ids=None, variation_seed=None):
+        source = {"source": {"variationSeed": variation_seed}} if variation_seed is not None else {}
         if frame_ids is not None:
             if 99999 in frame_ids:
                 raise AssetError("Frame index out of range")
-            return {"frameIds": frame_ids}
+            return {"frameIds": frame_ids, **source}
         if animation > 10:
             raise AssetError("Animation index out of range")
-        return {"animation": animation}
+        return {"animation": animation, **source}
 
     def scene(self, scene_id):
         return b"BM-test"
@@ -41,17 +42,19 @@ class TestStore:
             raise AssetError("Raw orientation out of range")
         return {"animation": animation, "ball": ball, "rotations": [[-128, 0, 127]]}
 
-    def texture_model(self, breed_id, animation):
+    def texture_model(self, breed_id, animation, *, variation_seed=None):
         if animation > 10:
             raise AssetError("Animation out of range")
-        return {"animation": animation, "frameRotations": [[[-128, 0, 127]]]}
+        return {**self.model(breed_id, animation, variation_seed=variation_seed),
+                "frameRotations": [[[-128, 0, 127]]]}
 
-    def age_scales(self, breed_id):
+    def age_scales(self, breed_id, *, variation_seed=None):
         return {"scope": "scales-only", "adult": {"points": 110, "balls": 110},
+                **({"source": {"variationSeed": variation_seed}} if variation_seed is not None else {}),
                 "juvenile": {"points": 87, "balls": 96}}
 
-    def age_anatomy(self, breed_id):
-        return {**self.age_scales(breed_id), "scope": "partial-anatomy", "anatomy": {}}
+    def age_anatomy(self, breed_id, *, variation_seed=None):
+        return {**self.age_scales(breed_id, variation_seed=variation_seed), "scope": "partial-anatomy", "anatomy": {}}
 
     def individual_model(self, breed_id, adult, juvenile, animation=0, *, frame_ids=None):
         if not isinstance(adult, str) or not isinstance(juvenile, str) or not adult or not juvenile:
@@ -230,6 +233,54 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(response.status, 404)
         with self.fetch("/api/texture-model/cat-test?animation=9999") as response:
             self.assertEqual(response.status, 422)
+
+    def test_explicit_variation_seed_reaches_model_age_and_frame_routes(self):
+        routes = (("/api/breeds/cat-test?animation=1", None),
+                  ("/api/texture-model/cat-test?animation=1", None),
+                  ("/api/age-scales/cat-test?", None), ("/api/age-anatomy/cat-test?", None),
+                  ("/api/frames/cat-test?", b'{"frameIds":[0,1,0]}'))
+        for seed in (0, 1, 0xffffffff):
+            for route, payload in routes:
+                with self.subTest(route=route, seed=seed), self.fetch(
+                    f"{route}&variationSeed={seed}", payload
+                ) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(json.load(response)["source"]["variationSeed"], seed)
+        with self.fetch("/api/breeds/cat-test") as response:
+            self.assertEqual(json.load(response), {"animation": 0})
+
+    def test_explicit_variation_seed_reaches_texture_inventory(self):
+        for seed in (0, 1, 0xffffffff):
+            with self.subTest(seed=seed), self.fetch(f"/api/textures/cat-test?variationSeed={seed}") as response:
+                self.assertEqual(response.status, 200)
+                self.textures.describe.assert_called_with("cat-test", variation_seed=seed)
+
+    def test_all_seeded_routes_reject_invalid_seed_syntax_and_range(self):
+        routes = (("/api/breeds/cat-test?animation=0", None),
+                  ("/api/texture-model/cat-test?animation=0", None),
+                  ("/api/age-scales/cat-test?", None), ("/api/age-anatomy/cat-test?", None),
+                  ("/api/textures/cat-test?", None), ("/api/frames/cat-test?", b'{"frameIds":[0]}'))
+        for value in ("", "-1", "+1", "1.0", "0x1", "true", "null", "%EF%BC%91", "4294967296",
+                      "00000000000", "0&variationSeed=1"):
+            for route, payload in routes:
+                with self.subTest(route=route, value=value), self.fetch(
+                    f"{route}&variationSeed={value}", payload
+                ) as response:
+                    self.assertEqual(response.status, 400)
+                    self.assertIn("variationSeed", json.load(response)["error"])
+        for route in ("/api/age-scales/", "/api/age-anatomy/"):
+            with self.fetch(f"{route}cat-test?variationSeed=1&age=12") as response:
+                self.assertEqual(response.status, 400)
+        with self.fetch("/api/individual-preview/cat-test?variationSeed=1",
+                        b'{"adult":"a","juvenile":"b","animation":1}') as response:
+            self.assertEqual(response.status, 400)
+
+    def test_seeded_model_failure_is_not_retried_without_its_seed(self):
+        with patch.object(TestStore, "model", side_effect=AssetError("unchanged Texture List required")) as model:
+            with self.fetch("/api/breeds/cat-test?variationSeed=0") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response)["error"], "unchanged Texture List required")
+            model.assert_called_once_with("cat-test", 0, variation_seed=0)
 
     def test_age_scale_metadata(self):
         with self.fetch("/api/age-scales/cat-test") as response:

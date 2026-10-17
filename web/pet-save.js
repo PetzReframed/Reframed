@@ -8,6 +8,7 @@ const CHECKSUM_OFFSET = 0x31c;
 const STATE_MARKER = new TextEncoder().encode("p.f.magicpetzIII\0");
 const PICTURE_MARKER = new TextEncoder().encode("PFMAGICPETZIII\0");
 const LNZ_SENTINEL = new Uint8Array([0xaa, 0xcc, 0xbb, 0x03]);
+const LNZ_VARIATION_SEED_OFFSET = PET_HEADER_BYTES + 79;
 const BRAIN_OFFSET = PET_HEADER_BYTES + 83 + 0x960;
 const BRAIN_NAMES = ["Energy", "Fullness", "Fatness", "Sickness", "Catnip effect", "Fleas",
   "Breeding drive", "Neglect", "Age"];
@@ -87,6 +88,7 @@ export function inspectPetState(bytes) {
   });
   const age = biorhythms[8].value;
   return { ...header, scope: "pet-state-prefix", biorhythms,
+    lnzVariationSeed: view.getUint32(LNZ_VARIATION_SEED_OFFSET, true),
     ageBand: age < 6 ? "newborn" : age < 12 ? "infant" : age < 30 ? "juvenile" : "adult",
     rawStateHex: hex(bytes.subarray(PET_HEADER_BYTES, PET_STATE_BYTES)) };
 }

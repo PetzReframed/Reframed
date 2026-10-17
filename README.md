@@ -1,4 +1,9 @@
-# Petz Online: browser-native prototype
+# Petz5Reframed: browser-native Petz 5 reimplementation
+
+Formerly Petz5Online. The repository and local checkout are now named
+`Petz5Reframed`. Existing `petz-online.*` browser storage keys are retained
+for compatibility with saved local data. The independent Petz5OnlineEditor
+project is unchanged.
 
 A local, browser-native starting point for exploring Petz 5 assets. Python reads
 project-local imported files as data; JavaScript renders the scene and pet using Canvas 2D.
@@ -24,6 +29,29 @@ from this implementation log:
 - [Native behavior-trait values](docs/behavior-traits.md): verified name-table
   ordering, saved 23-byte behavior snapshots, native modifier decay,
   source/local trait-read timing, range mapping and read-only research probes.
+- [Native sprite inventory](docs/sprites.md): 553 `Sprite_` classes across the
+  supplied native modules, a 100-class main-engine method index with secondary
+  dispatch and deletion wrappers, stool lifecycle, ball animation, basket
+  behavior, present/lid geometry, bowl consumption/refill, food/crumb creation,
+  milk/bone rotation and attachment, brush/chew contact feedback and spray/mist
+  activation and target effects, seed planting/growth and harvesting,
+  mug drinking and host-entry refill, crab hiding and roaming, feather
+  animation triggers and grabbability, clock wall mounting and local-time hands,
+  pillow drop/use side effects and resource/removal exceptions,
+  stick rotation, attachment and surface-dependent sound selection,
+  hoop hold coordinates and pet-drop/grabbability ordering,
+  dirt-pile initialization, rotation-controller updates and dig/fill dispatch,
+  flying-disk launch, off-screen turnarounds, landing and sound selection,
+  watering-can contact, target effects and loop-sound cleanup,
+  tug hold/attachment, shared tugging dispatch and closest-pet selection,
+  two-point scale fitting, endpoint anchoring and mouth/hand placement,
+  pet-facing rotation modes and user-tug pointer/visibility entry and cleanup,
+  user-tug distance/RNG decisions, finish paths, action transitions,
+  target-reference commands, yaw steering/focus bounds and
+  plan completion/reward dispatch and gated association learning,
+  resource-name leads, workbook coverage, and a traced Auto-Rolling Ball
+  initialization slice.
+  This inventories evidence; it does not implement every sprite's behavior.
 
 ## Preservation goal
 
@@ -201,8 +229,12 @@ camera rebuilds the paint timeline instead of accumulating offsets on redraw.
 Native action playback and animation changes use this same renderer.
 
 This integrates recovered rendering into the playable path; it does not establish
-1:1 visual parity. Native eye composition, depth shading and persistent
-native ordering remain outside this individual renderer. Display zoom, yaw and
+1:1 visual parity. Native eye composition is available as an opt-in in the
+neutral-view saved-appearance preview, with explicit expression presets.
+That preview also offers reset-once native draw order and prepared depth shading
+at explicit contrast zero. These stay off in the camera-driven playroom: the
+passes do not support its preview camera or unprepared legacy actor-yaw traces.
+Live contrast and ordering lifecycle integration remain outside this individual renderer. Display zoom, yaw and
 actor texture placement remain approximate. The default stock-breed prototype
 at `/` is unchanged.
 
@@ -1648,6 +1680,9 @@ At entry, an unset `referenceSaved` captures the current state, records whether
 the native `0xe4` key differs, sets the saved flag, and increments current
 BallState `+4` with signed32 wrapping **after** copying. An already saved reference
 skips this capture/increment. Both paths then clear the saved flag for this call.
+The native draw path also reads this same serial for
+[whisker twitch](#native-whisker-twitch-with-explicit-draw-inputs); rendering
+does not maintain a separate animation-frame or wall-clock counter.
 
 For each frame reached while alignment is pending, dispatch:
 
@@ -1706,13 +1741,15 @@ when their branch executes:
 | `drift` (3) | Signed `drift` | Adds with signed32 wrapping, then normalizes angular output. |
 | `align` (4) | `alignment: {steps, elapsed, accumulated, increment}` | Adds the difference of truncated cumulative totals; increments the signed elapsed counter and selects idle upon completion. |
 | `coast` (5) | Finite `velocity`, signed `coastDeceleration` and `drift` | Rounds input plus velocity half away from zero, normalizes, changes velocity, then adds drift without another normalization. |
+| `swing` (6), `swing-alt` (7) | Signed `target`; `swing: {previousTarget, velocity, length, damping}` | Converts the input angle to radians, accounts for target displacement, integrates gravity/damping, rounds half away from zero, then applies outer limits without angular normalization. |
 
 - A forced target takes priority over every mode, including disabled aim and
   unreconstructed modes. It clears only `forceTarget`, assigns the signed target,
   and applies outer limits without normalization or velocity reset.
 - Outer limits apply minimum then maximum, even for inverted bounds, without
   clearing velocity. Disabled aim bypasses the inner inclusive limits.
-- FudgeModes 1/2 normalize angular output, but only mode 1 uses native
+- For aim, drift, alignment and coasting, FudgeModes 1/2 normalize angular output,
+  but only mode 1 uses native
   `MinDiffAngle`; mode 2 uses signed linear subtraction. The native difference
   preserves positive half-turn ties and is not a general modulo for arbitrary
   unnormalized ascending targets.
@@ -1722,10 +1759,36 @@ when their branch executes:
   cap (`0x469eff`), rather than estimating an unlimited stopping distance.
   An optional synchronous work callback can impose a stricter external budget;
   its errors propagate without publishing partial state.
-- Active modes 6/7, malformed state and unsupported integer conversions fail
-  explicitly. Pending alignment initialization is not implemented. Floating arithmetic uses
+- Malformed state and unsupported integer conversions fail
+  explicitly. Pending alignment uses the separate initializer described below. Floating arithmetic uses
   JavaScript binary64; these bounded fixtures do not certify every native x87
   rounding boundary.
+
+`setNativeFudgerSwing(channel, target, alternate, length, damping)` reconstructs
+`0x469da0`. It stores the raw signed target without angle normalization, floors
+the controller length at 5 and damping at 0.001, and selects mode 6 or 7.
+Continuing the same mode preserves the separate angular `swing.velocity` and
+saves the old target as `previousTarget`. Changing modes instead zeros that
+velocity and sets both targets to the new value. Existing pose output and aim/
+coasting velocity are untouched.
+
+Both modes dispatch to `0x46a370`. Although the caller passes a different flag,
+the reconstructed handler does not read it; the mode difference still matters
+to setter reinitialization. Let `delta` be signed32 `target - previousTarget`,
+`angle = inputValue * (2*pi/256)`, and `length` the configured length.
+For nonzero delta, replace angle with
+`atan2(sin(angle)*length + delta, cos(angle)*length)`. Then:
+
+```text
+acceleration = -sin(angle) * (10/length) - damping * angularVelocity
+outputAngle = angle + angularVelocity + 0.5*acceleration
+angularVelocity += acceleration
+output = roundHalfAway(outputAngle * (256/(2*pi)))
+```
+
+The outer min/max clamp does not clear angular momentum. Stepping does not
+advance `previousTarget`; the next setter does. These binary64/transcendental
+fixtures reconstruct the equations and integer outputs, not all x87 edge cases.
 
 `stepNativeFudgers(state, input, work?)` in `web/texture-body.js` wires this
 stepper into actor `UpdateFudgers` (`0x485960..0x485e13`), returning
@@ -2234,7 +2297,8 @@ argument is needed only when positive-count positional prediction is reached.
 ##### Bounded positional prediction
 
 `stepNativePrimaryUpdate(state, input, nextRandom)` composes the existing
-geometry-aware primary dispatcher, tracked-look refresh, secondary frames, Fudgers, post-Fudger geometry, positional/XY
+geometry-aware primary dispatcher, tracked-look refresh, swing target setup,
+secondary frames, Fudgers, post-Fudger geometry, positional/XY
 motion, scene constraints, contacts, rectangle publication and completion tail.
 Each call starts its working rectangle from the **actual** actor rectangle,
 matching native `0x4826c0`. Its explicit input is:
@@ -2245,6 +2309,7 @@ matching native `0x4826c0`. Its explicit input is:
   actionBoundary,      // Existing resolved action inventory when reached.
   resolveCallback,     // Existing primary callback provider when reached.
   look,                // Script-look inputs and resolved tracked conversion context when reached.
+  swing,               // {verticalDivisor}: resolved resource +0x9a1c when a swing target exists.
   secondary,           // Resolved secondary actions/frame inventory for starts or restarts.
   fudgers,             // Existing controller update inputs.
   glueBall,            // Signed local post-primary glue selector.
@@ -2263,10 +2328,40 @@ distance divisor and channel-3 limits; it does not accept stale caller geometry
 or recompute alignment from the upcoming eased pose. Existing conversion bounds
 apply. `tracked-look` events distinguish `"none"`, `"eyes"` and `"head"` refreshes.
 The no-target branch retains targets and gaze mode without sampling geometry.
-Swing remains unimplemented.
+
+`state.swing` is explicitly null, or a snapshot with a `target` that is null or
+contains `{holdPoint:{x,y}}`. An active target also requires
+`alternateX`, `alternateY`, `growLength`, signed `length` and finite `damping`.
+`stepNativeSwing(state, input.swing)` implements virtual +`0x128` / `0x4824f0`
+between tracked refresh and secondary frames. It configures channel 1 (pitch)
+with signed32 `-holdPoint.x`, and channel 2 (roll) with
+`-trunc(holdPoint.y/verticalDivisor)`. Zero divisors and native signed-division
+overflow fail explicitly; the resource divisor is not guessed.
+If requested, actor length grows to the greater of its prior value and half
+the signed actual rectangle height, truncated toward zero. It never uses the
+unpublished working rectangle. The controller's minimum length of 5 is separate
+from the actor's stored length. Setup emits `swing-targets` but does not step
+the pose; the normal Fudger phase does so later.
+
+Absent targets skip setup without clearing previously configured controllers.
+Snapshots restore actor swing length/flags, the target reference and both
+controller histories. Tests cover both installed CAT 13 branches with explicit
+swing target/controller snapshots and child-owned prediction; they do not infer
+live target acquisition, swing initialization commands or target lifetimes.
+Moving-target regressions also traverse all 29 frames and completion on both
+CAT 13 paths, checking retained target history and pitch/roll BallState outputs.
+Synthetic regressions cover 256-tick mirrored trajectories, continued oscillation
+after a target stops, previous-publication height feedback (including odd heights and
+non-shrinking length), and retry after interrupted easing. These validate the
+explicit update contract, not playroom integration. The separate
+[prepared actor-rotation path](#explicit-native-actor-rotations) now accepts
+these pitch/roll outputs for geometry and material rendering.
+Positive damping is not a promise of convergence for this discrete integrator:
+the length-20, damping-0.1 binary64 fixture retains an oscillating integer pose.
+Do not add an automatic settling threshold or substitute a stabilized solver.
 
 The explicit `slots` inventory may contain up to five
-secondary slots. After primary dispatch and tracked refresh, it advances them once, in index order,
+secondary slots. After primary dispatch, tracked refresh and swing setup, it advances them once, in index order,
 before Fudgers and geometry correction, matching native `0x484d0e..0x485167`.
 A layered action started by the primary dispatcher therefore emits its first
 secondary frame in the same full update. A secondary restart retains its last
@@ -2435,7 +2530,7 @@ actual versus unpublished working rectangles, eyes-only/no-target gates, cleared
 tracking after look commands, preserved controller dynamics, and restored tracked
 references without replaying random samples.
 Externally owned snapshots, invalid cursor/block restoration after queue mutation,
-swing orchestration, live tracked-target acquisition and resource lifetimes remain unfinished;
+live tracked/swing-target acquisition and resource lifetimes remain unfinished;
 the playroom loop is unchanged.
 
 The second deferred call at `0x48534f` is **throw initialization**
@@ -2795,7 +2890,7 @@ Regressions cover negative selector values, wrap across simultaneous restarts,
 atomicity. Connected tests verify retained geometry on the restart update,
 equal-frame composition on the next update, the newly selected deformation,
 final clearing, cache reuse and exact all-breed rendering/scrubbing.
-Original random-stream seeding and consumption order, resolving live action
+Live random-stream seed/reseed timing and consumption order, resolving live action
 ownership, compiling general scripts and native scheduling remain outside
 this path. Explicit table construction and cursor reset are available below.
 
@@ -2846,6 +2941,410 @@ verify no further raw draws occur while stepping. These fixtures are not a
 recovered original random stream. No PRNG seed is invented, the research RNG
 in `runTrace` is unchanged, and native global consumption/scheduling remain
 unresolved.
+
+#### Native CRT random stream
+
+`NativeRandom` in [goal-selection.js](web/goal-selection.js) now supplies the
+MSVCRT `rand`/`srand` stream used by the native imports, rather than a uniformly
+scaled research random number. Its full unsigned 32-bit state advances as:
+
+```text
+state = (state * 214013 + 2531011) modulo 2^32
+rawSample = (state >>> 16) & 32767
+```
+
+The constructor requires an explicit unsigned seed. `next()` returns the raw
+0..32767 value, **without** shifting it by two or reducing it by a consumer's
+range. `state` exposes the complete checkpoint, not the latest 15-bit sample.
+`reseed(seed)` implements assignment without consuming a draw; constructing
+another stream from a checkpoint resumes the same sequence. Invalid seeds
+fail before changing state. Use a single shared instance for consumers on the
+same emulated CRT thread, not a fresh generator for each actor or subsystem.
+
+`nativeTimerRandomSeed(milliseconds)` reproduces the native unsigned
+`timeGetTime() / 17` seed conversion. It accepts a supplied uint32 timer sample
+and returns `floor(milliseconds / 17)`. It does not read `Date.now`, assume a
+browser clock has the same epoch, or invent a fixed seed:
+
+```js
+const random = new NativeRandom(nativeTimerRandomSeed(recordedMilliseconds));
+const nextRawRandom = () => random.next();
+```
+
+That callback can be shared by the existing selector initialization/reset,
+native stack operands, goal selection, ball fuzz, lazy line fuzz and whisker
+twitch APIs. Each consumer retains its verified draw/shift/modulo rules.
+Reading an already initialized script-selector table consumes no fresh raw
+draws. No implicit startup draws or reseeds are added by this adapter.
+
+The original game imports `rand` at `0x5a73a8` and `srand` at `0x5a73d4`.
+Timer seeding is pinned at `0x490570..0x49058a` and at startup
+`0x490592..0x4905aa`; startup calls that initializer at `0x4f1ee2`.
+**Startup is not the only seeding event.** Additional field-based calls occur
+at `0x433464`, `0x433b4e`, `0x433c22` and `0x488fcb`. The timer-reseed helper
+is also called from `0x433c91`, `0x433cd5` and `0x48974b`. These call sites
+are pinned. The `0x433...` sites are now traced to the LNZ parser lifecycle
+below; complete owner/lifecycle scheduling for all reseeds is not reconstructed.
+One uninterrupted seed-to-session sequence would therefore be an incorrect
+substitute for the original behavior.
+
+The recurrence was checked against the installed x86 MSVCRT export disassembly
+(`rand` at RVA `0x5e300`, `srand` at RVA `0x5e330`), version
+`7.0.26100.9711`, SHA-256
+`ee42755429a48f9101d014bfb0e6b9a8c639d28eebe954db928476d38271fc63`.
+Independent seed vectors were obtained from the system CRT in an isolated
+test process; the game executable and its libraries were not launched.
+Tests cover five 12-sample vectors, 10,000 state transitions against exact
+BigInt arithmetic, unsigned boundaries, reseed/restore isolation and timer
+division boundaries. A controlled selector/fur/line/operand/whisker sequence
+shares **58,851 raw draws** and matches independent CRT checkpoints, including
+the next value after the mixed consumers. That test's order is explicit,
+not a claim about the full game's initialization or render schedule.
+
+The mathematical stream and timer-seeding rule are now available. Actual
+per-thread seed values, later reseed timing and complete cross-consumer draw
+order still require original execution inputs. Existing playroom fur and
+`runTrace`'s separately labeled research RNG remain unchanged; replacing one
+generator in isolation would not establish 1:1 live behavior.
+
+#### Native LNZ parser reseed boundaries
+
+The stored-seed calls in `0x433b80` / `0x433450` belong to the native
+**LinezCache parser**, not the script selector. The LNZ loading path calls
+`0x433b80` at `0x470670`, checks its result, then queries `[Texture List]`.
+This establishes an asset-loading consumer of the same CRT stream.
+
+The verified sequence is:
+
+1. Store the supplied seed at parser `+0x104`, then call `srand` with
+   **seed plus one**, wrapping as a 32-bit increment (`0x433c1a..0x433c22`).
+2. Consume exactly **26 raw samples**, storing each `sample >> 2` in the
+   table at `+0x108`. The loop fills indices **25 down to 0**, not forwards.
+   The first sample therefore belongs to the last letter slot.
+3. Each call into block parser `0x433450` reseeds with the **original stored
+   seed**, not seed plus one. It clears the indexed random-cache length and
+   its sequential cursor, but retains the separate 26-entry table.
+4. Letter-indexed choices read that retained table and return
+   `storedValue % choiceCount + 1` without another raw draw.
+   Numeric-indexed choices extend the separate cache with shifted raw
+   samples when necessary; sequential choices consume entries through their
+   own cursor. This is not the 150-entry script selector.
+5. Normal completion calls the timer-reseed helper at `0x433c91`.
+   The registered typed-error handler at `0x433cd5` also timer-reseeds before
+   reporting and rethrowing the native error. This does not imply that every
+   possible exception or process failure takes that handler.
+
+The final seed is a fresh unsigned `timeGetTime() / 17` value. The parser
+does **not** restore the pre-parse CRT checkpoint. Thus loading LNZ cannot be
+modeled as either uninterrupted consumption from one startup seed or an
+isolated random generator that leaves the shared stream untouched.
+
+Checksum-pinned tests verify the LNZ call site, reverse table fill, per-block
+reseed/cache reset, cached-choice arithmetic, and the exception-handler
+registration linking the error reseed to this routine. The explicit-seed
+choice adapter below now implements the deterministic single-block phase.
+Existing importer callers still skip variations by default, and individual
+previews still require resolved LNZ. The persisted primary-LNZ seed is now
+decoded by the [saved-state inspector](#stored-lnz-variation-seed); live timer
+samples, resource/include loading and cross-consumer scheduling remain open. Existing
+script-selector helpers and preview defaults are unchanged; no parser seed is
+guessed from a pet name or browser clock.
+
+#### Explicit-seed LNZ variation selection
+
+`lnz_sections(data, variation_seed=recorded_seed)` in
+[assets.py](petz/assets.py) accepts an explicit unsigned 32-bit integer seed
+and returns the existing section dictionary with selected variation rows.
+Omitting the keyword, or passing `None`, retains the existing skip-all-variations
+behavior. Boolean, negative, fractional and out-of-range seeds fail explicitly.
+
+```python
+data = b"[Default Scales]\n#2\n150\n175\n#1\n200\n210\n##\n"
+lnz_sections(data, variation_seed=0)  # {"default scales": ["150", "175"]}
+lnz_sections(data, variation_seed=1)  # {"default scales": ["200", "210"]}
+lnz_sections(data)                  # {"default scales": []}
+```
+
+At the first `#N` directive, the adapter chooses `value % N + 1`.
+Subsequent numeric directives are **branch labels**, not new random choices
+or nested groups. Rows are retained when the label matches the chosen value;
+`##` clears that selection. Empty branches and an active branch at EOF are
+supported. Ordinary headers and blank-line section closing do not independently
+reset the branch selection. Directives outside a section are ignored, while
+directives in duplicate sections still advance choice state even though their
+payloads are suppressed.
+
+Three choice forms follow the native parser:
+
+- `#N.A` through `#N.Z`, case-insensitively, read the reverse-filled 26-entry
+  table generated from `uint32(seed + 1)`. They do not advance the block stream.
+- `#N.index` uses a zero-based cached sample from the stream seeded with the
+  original seed. It fills every missing prefix entry, but does not advance
+  the sequential cursor.
+- Bare `#N` reads that same cache at the sequential cursor and increments the
+  cursor. A one-choice group still consumes its cache entry. `##` does not
+  clear the cache or cursor.
+
+Both streams use the verified MSVCRT recurrence and store `raw >> 2`, not
+uniform floating-point random values. Trailing label annotations such as
+`#1rust` remain supported. Selectors on later branch labels are ignored, as
+in the native control flow. The bounded adapter accepts positive signed-32-bit
+decimal counts and ASCII letter/nonnegative decimal selectors, with at most
+ten digits per numeric token and **65,536 cached values per input block**.
+Malformed or over-budget directives raise `AssetError` with the source line;
+they do not fall back to unseeded skipping.
+
+Tests cover independent CRT values for every letter slot, case folding,
+indexed/sequential reuse, fixed-choice consumption, 32-bit seed wrap, section
+boundaries, duplicate payload suppression, input budgets and replay. Selected
+rows feed existing native-scale parsing without a second format. All **71
+supplied breed LNZ resources** pass explicit seeds zero, one and `0xffffffff`;
+seed zero changes 35 resources versus skipping, and seeds zero/one differ on
+33. Default callers remain unchanged.
+
+This is a pure, single-input-block choice evaluation, **not automatic pet
+generation**. It neither discovers a pet's original seed nor resolves external
+LNZ inheritance, serializes a new saved pet, or applies live CRT/timer reseed
+side effects. No server endpoint or preview control implicitly opts in.
+
+#### Explicit-seed model preparation
+
+The Python `AssetStore` methods in [assets.py](petz/assets.py) now accept a
+keyword-only `variation_seed`: `breed_definition`, `model`, `texture_model`,
+`age_scales`, and `age_anatomy`. Omitting it (or passing `None`) preserves the
+existing variation-skipping path. For example, with an existing store and
+breed identifier:
+
+```python
+seed = 1  # Explicit research input, not a recovered pet seed.
+model = store.texture_model(breed_id, 0, variation_seed=seed)
+age = store.age_anatomy(breed_id, variation_seed=seed)
+trace = store.model(breed_id, frame_ids=[0, 1, 0], variation_seed=seed)
+assert model["source"]["variationSeed"] == seed
+assert age["adult"] == model["scales"]
+```
+
+Selected rows reach supported geometry, ball/line/paintball materials, added
+balls, moves, scales, and preparation metadata. The same seed reaches the
+adult, juvenile, inherited-whisker, and species-master readers. Each block
+starts its indexed stream at that seed and recreates the same reverse letter
+table; no clock or process-global random state is involved. The texture-model
+helpers share one parsed master dictionary rather than independently parsing
+it for each metadata field. Seeded model/age output records
+`source.variationSeed`; unseeded output retains its original shape.
+
+This remains a **bounded preparation API**, not full native appearance
+generation:
+
+- Existing local juvenile and species-master inheritance rules still apply;
+  arbitrary external includes and original per-pet seed discovery are not
+  implemented.
+- A selected adult `[Texture List]` must equal the unseeded list. A changed
+  list raises `AssetError`, rather than letting a selected texture index
+  silently resolve through the wrong unseeded resource catalog. All 32
+  supplied adult lists meet this constraint for the three tested seeds.
+  Existing texture lookup/remapping can therefore use the selected model's
+  texture indices and colors; the unseeded texture catalog's used-ball and
+  swatch inventory is not a seeded appearance inventory.
+- Age metadata retains its scales-only/partial-anatomy scope, not a complete
+  juvenile appearance.
+- Browser controls still use unseeded requests. Explicit HTTP callers can opt
+  in as described below; no preview control is added. Raw orientation remains
+  seed-independent species BDT data. Resolved embedded saved-pet LNZ still
+  rejects variation directives and is never implicitly rerandomized.
+
+Regressions cover exact selected colors, moved coordinates, adult/juvenile
+scales, inherited master glue values, repeated frame traces, malformed seeds,
+texture-list rejection, and replay. All **32 breeds pass seeds zero, one, and
+`0xffffffff`**; their prepared model payloads change in **22, 23, and 23 breeds**
+respectively, excluding provenance and limitation text. Aggregate digests pin
+all **128 unseeded outputs** across base models, texture models, age scales,
+and age anatomy. The later native definition palette correction below changes
+only the verified added-ball outline colors; reversing just those fields
+recovers the original pre-seeding digest. Default calls remain unchanged after
+interleaved seeded calls.
+
+#### Explicit-seed HTTP preparation
+
+The following routes accept an optional `variationSeed` query parameter:
+
+| Method | Route | Selected output |
+| --- | --- | --- |
+| GET | `/api/breeds/<breed-id>` | Base geometry for the requested animation |
+| GET | `/api/texture-model/<breed-id>` | Geometry and native texture-preparation metadata; requires `animation` |
+| GET | `/api/age-scales/<breed-id>` | Adult/juvenile scales |
+| GET | `/api/age-anatomy/<breed-id>` | Existing partial adult/juvenile anatomy |
+| GET | `/api/textures/<breed-id>` | Selected ball ownership and ball/paintball color swatches |
+| POST | `/api/frames/<breed-id>` | Selected geometry for the JSON body's `frameIds` |
+
+For example, use the same seed for related requests:
+
+```text
+GET /api/texture-model/<breed-id>?animation=1&variationSeed=1
+GET /api/age-anatomy/<breed-id>?variationSeed=1
+GET /api/textures/<breed-id>?variationSeed=1
+POST /api/frames/<breed-id>?variationSeed=1
+Content-Type: application/json
+
+{"frameIds":[0,1,0]}
+```
+
+The seed must be one nonempty ASCII decimal integer from **0 through
+4294967295**, with at most ten digits. Empty, duplicate, signed, fractional,
+hexadecimal, non-ASCII, and out-of-range values return HTTP 400. Omitting the
+parameter retains variation skipping; zero is an explicit seed, not omission.
+Unsupported selected definitions return HTTP 422 without retrying unseeded.
+The frame request body still accepts only `frameIds`, and the saved-individual
+preview endpoint continues to reject query parameters.
+
+Seeded model, age, and texture-inventory responses record
+`source.variationSeed`. `TextureLibrary.describe(..., variation_seed=seed)`
+builds and validates an uncached selected inventory, leaving the default
+definition cache unchanged. Texture PNG URLs and conversion keys remain
+seed-independent: the unchanged-`[Texture List]` guard above guarantees the
+same resource and remap mode for a given index, and each swatch URL already
+includes its selected color. A varying list remains unsupported rather than
+aliasing another seed's texture. Derived PNGs use the existing conversion
+cache; original resources and saves are not edited.
+
+The seed selects **LNZ rows only**. It does not seed script decisions, circle
+fuzz, whisker twitch, or a complete native actor lifecycle. Browser regressions
+exercise all 32 breeds with three seeds through the HTTP model/age routes,
+plus Calico inventory, global-frame traces, and material rendering with fixed
+surface lookup inputs to isolate the selected appearance: **2,112 seeded
+geometry frames and six Calico material frames** pass, including changed pixels
+and exact replay. The 852 renderer tests, 549 related Python tests, and existing
+saved-pet/playroom browser checks also pass; default metadata remains unchanged.
+
+#### Native LNZ section boundaries and comments
+
+`lnz_sections` in [assets.py](petz/assets.py) now follows the verified native
+section-control rules instead of merging unrelated rows:
+
+- A blank or whitespace-only line closes the current section. Data after
+  that boundary is not appended to the previous section; another header is
+  needed to resume section data.
+- Full-line `;` and `//` comments are ignored **without closing** the current
+  section. Inline comments end the payload at the earliest `;` or `//`.
+  Single slashes, including `[Thin/Fat]` and texture path components, remain.
+- The first occurrence of a section wins; later headers with the same
+  normalized name do not append or replace its payload. This includes a
+  first section that is empty or becomes empty under variation skipping.
+
+The importer's existing lower-case section keys, Windows-1252 validation and
+unseeded variation skipping remain unchanged. Explicit seeded choice evaluation
+is available above, but this is not a full LinezCache implementation. It applies
+through the shared parser to breed, texture and individual-model imports without
+adding a new preview option.
+
+Native landmarks pin comment bypass and blank-line header reset at
+`0x4334f0..0x433538`, the existing-section flag at `0x4335ed`, header/payload
+suppression at `0x433649` and `0x43384f`, and earliest inline-comment selection
+at `0x433aa4..0x433ab6`. Synthetic tests reproduce the previous failures.
+Complete texture-model outputs for all **32 installed breeds** were compared
+against the previous parser and remained identical; saved-pet/playroom browser
+regressions and the **285 imported texture PNG** checks also pass.
+
+#### Native surface lookup ownership
+
+`NativeSurfaceLookups` in [line-surface.js](web/line-surface.js) owns retained
+circle and line fuzz tables for an explicit shared native context. Reuse that
+owner across ports and actors; do not construct it again when reseeding its
+random provider:
+
+```js
+const random = new NativeRandom(recordedSeed);
+const surfaces = new NativeSurfaceLookups(() => random.next());
+const plainPort = surfaces.forPort(false); // No circle-table initialization.
+const ballPort = surfaces.forPort(true);   // First request: 58,695 raw draws.
+const anotherBallPort = surfaces.forPort(true); // Same fur and lineFur objects.
+random.reseed(recordedLaterSeed);          // Existing tables remain intact.
+```
+
+The explicit boolean models the lookup-preparation flag, not viewport bounds
+or a complete draw-port allocation. `false` returns `fur: null`; it neither
+initializes nor discards the context's circle table. Every descriptor exposes
+the same lazy `lineFur` owner. Its existing rows survive reseeding; only new
+nonzero-fuzz capacity consumes the current shared stream. Descriptors cannot
+replace the owner's retained tables. Provider failures propagate, with no
+partially constructed circle table published and no implicit RNG rewind.
+
+Native evidence: draw-port setup tests its third argument at `0x464388` and
+conditionally calls `0x464790`. That routine checks global byte `0x66561c`,
+calls the circle-table generator at `0x4647a2` only while the flag is clear,
+and sets the flag after generation returns. It then prepares eight per-port
+stride-specific tables at port `+0x2c`; this is distinct from regenerating
+the global random rows. The adapter retains row geometry, not native
+stride-packed memory. Checksum-pinned tests cover the flag branch, global
+guard and table setup.
+
+Saved-individual previews now use this shared owner in place of their manual
+pair of page-persistent lookups. Their browser-generated random source and
+rendering defaults are unchanged. The texture inspector retains its existing
+page-persistent caches and batched browser samples. Tests verify zero draws
+for unflagged preparation, exactly 58,695 on first flagged preparation,
+identity retention across ports/reseeding, lazy line growth using the reseeded
+stream, input validation and explicit retry after provider failure.
+
+This establishes lookup lifetime, **not full startup order**. The main-port
+startup path is now traced below, but earlier ports, all intervening random
+consumers, live seed values and later reseed scheduling remain unresolved.
+Circle fuzz is not assumed to consume the first samples immediately after
+timer seeding.
+
+#### Native main backing-port initialization
+
+The startup wrapper at `0x4f1e90` calls `InitMath` at `0x4f1ee2`, constructs
+the port manager at `0x4f1f3b`, then calls its setup routine `0x48dd40` at
+`0x4f1f72`. The second setup argument is always one; the first is conditional
+on application byte `+0x2a`. This distinguishes two ports:
+
+- The optional port at manager `+8` passes **zero** as the circle-lookup flag
+  at `0x48de35`.
+- The backing port at manager `+0xc` is requested by the second argument.
+  Its setup at `0x48debf` passes **one** as the circle-lookup flag and
+  explicitly selects **24 bits per pixel**.
+
+The backing rectangle is expanded on all four sides before allocation
+(`0x48de50..0x48de7e`). Its margin is **128 pixels**, not a ball radius or a
+Canvas display-space padding guess: the supplied executable's dword at
+`0x5ab488` is 128, and registered initializer `0x48da90` rounds it up to a
+multiple of four before storing it at `0x668e20`. The initializer pointer is
+at `0x6395b8`.
+
+Drawing setup at `0x48e350` calls virtual slot `+0x20` with that margin for
+both axes. The verified draw-port method, `0x469840`, writes those arguments
+to port `+0xc` and `+0x10`. Circle admission uses the negative origin for its
+minimum edges and port width/height minus that origin for its maximum edges.
+For a **640 by 480** source rectangle, this yields:
+
+```text
+backing dimensions: 896 by 736
+logical draw origin in backing storage: (128, 128)
+logical admission bounds: left=-128, top=-128, right=768, bottom=608
+visible window bounds:    left=0,    top=0,    right=640, bottom=480
+```
+
+These bounds are deliberately different. A radius-six root centered at
+`(-122, 240)` fits the backing port exactly and can dispatch its whiskers,
+despite being outside the visible window. Moving it one pixel farther left
+rejects the whole root. Substituting visible-window bounds would reject both
+and could skip a required twitch sample, changing the shared random stream.
+This is native admission, not evidence that the offscreen pixels are
+presented in the window.
+
+Checksum-pinned tests cover the startup call/argument chain, padding,
+24-bit setup and origin setter. A prepared-body regression exercises exact
+admission and one-pixel rejection at all four padded edges, verifies four
+required captured twitch samples versus none under premature visible-window
+culling, and checks reverse replay. Existing explicit viewport APIs already
+represent these bounds; no new preview control or inferred actor-to-window
+translation is added.
+
+This does **not** establish that this is the first flagged port in the entire
+process or that no random consumer runs between timer seeding and table
+creation. Native port allocation/presentation, live screen placement and the
+complete shared RNG schedule remain open.
 
 #### Shared selector consumption by script operands
 
@@ -3303,8 +3802,9 @@ Rendering details:
 The pass requires native frame sizing and neutral global actor/camera yaw.
 Each eye independently respects head membership. Unsupported camera changes
 fail before drawing. The baseline eye pass remains zero-fuzz and unoutlined.
-Iris-parent paintballs, dynamic eyelid material adjustments, dynamic eye-size
-changes and world-target tracking remain absent. Other body
+Dynamic eyelid material adjustments and world-target tracking remain absent.
+[State-driven eye-size offsets](#native-eye-size-state-offsets) are available
+through the explicit BallState bridge, not automatically scheduled by this inspector. Other body
 coverage/depth limitations still apply; this is not a claim of complete visual parity.
 
 ##### Native eye and iris materials
@@ -3349,8 +3849,18 @@ then `DrawEyeball` (`0x459705`) with iris and lid. Iris and lid composition
 copies the parent's pixels; it does not mutate the cached parent surface.
 Markings remain visible outside the iris and open lid and are covered by a
 closed lid. Hidden eyes do not draw or request paint-only coats.
-Iris-parent markings remain explicitly unsupported with the eye pass: the
-verified iris draw does not establish a separate paintball call.
+Iris-parent markings are retained in the model but skipped with the eye pass,
+matching native dispatch rather than rejecting the model or painting the iris.
+The main loop compares both iris IDs at `0x459414..0x459426` and jumps to the
+next ball at `0x459799`, bypassing ordinary ball/paint rendering. `DrawEyeball`
+draws clipped iris/lid circles directly; its open and closing paths return
+after those draws (`0x459de5..0x459df2`, `0x45a55e..0x45a56b`) without an
+iris paintball pass. Skipped marks request no coats, retain their original
+definition indices and shaded material rows, and produce null prepared paint
+frames without advancing persistent texture offsets. Eye-parent paint still
+draws normally. With the separate eye pass disabled, standalone iris balls and
+their marks remain available for inspection. Malformed marking data still fails
+validation; dispatch suppression does not sanitize invalid definitions.
 
 Tests cover exact thick-ring pixels, tiny parents, all eight fuzz levels,
 fuzz-capped extents, parent row insets, lid precedence, original-resolution eye
@@ -3362,7 +3872,7 @@ The animation-1 browser fixture covers all 32 breeds and 704 frames: all
 closed-lid pixels** retain the lid color with no iris leakage. Existing paintball
 and original coat-texel counters remain unchanged.
 Layered-highlight eye parents and clipped iris modes other than -1 or integer
-thickness modes fail explicitly. Iris-parent paintball handling, dynamic
+thickness modes fail explicitly. Dynamic
 palette/material changes and full native viewport/depth scheduling remain open.
 
 **Iris direction mode** exposes the recovered native gaze stage:
@@ -3794,7 +4304,7 @@ access files, browser storage or the network. The separate opt-in editor below
 uses it for copy-only exports. `.dog` and `.cat` breed libraries are PE resource containers, not this
 `.pet` serialization; the separate breed-resource foundation is described below.
 
-The save harness now passes **72 groups**, including eight fixed-width copy-patch groups
+The save harness now passes **74 groups**, including eight fixed-width copy-patch groups
 covering no-op round trips, atomic failures, stale/overlapping patches, exact
 budget limits, byte-view offsets, 1020 boundary/byte-value combinations and
 post-edit framing. With the server running and the existing private demo
@@ -4275,7 +4785,7 @@ autosave and complete native-game compatibility are not implemented.
 
 ### Saved brain values and age
 
-Enable **Also inspect saved brain values** to read a bounded state prefix.
+Enable **Also inspect saved LNZ seed and brain values** to read a bounded state prefix.
 Header-only mode remains independent: a bad or truncated state prefix does
 not prevent explicit header-only inspection. Switching modes or files, and
 clearing the selection, invalidates pending reads. A state-read failure never
@@ -4286,12 +4796,13 @@ For the supported version, `PetzInfoPOD` serialization after the header is:
 | File offset | Bytes | Contents |
 | --- | ---: | --- |
 | 816 | 17 | `p.f.magicpetzIII` followed by NUL |
-| 833 | 66 | Packed scalar fields, currently uninterpreted |
+| 833 | 62 | Packed scalar fields, currently uninterpreted |
+| 895 (`0x37f`) | 4 | Stored LNZ variation seed, little-endian unsigned 32-bit |
 | 899 | 2400 | Opaque fixed block |
 | 3299 | 36 | Nine little-endian signed 32-bit brain values |
 
 The inspector retains the entire 2,519-byte state prefix as raw hex, but
-interprets only the marker and nine values. `XBrain` occupies 44 bytes in
+interprets only the marker, stored LNZ seed, and nine brain values. `XBrain` occupies 44 bytes in
 memory but serializes **only its current four-byte value**. Object pointers,
 periodicity and other runtime settings are not nine 44-byte on-disk records.
 
@@ -4325,6 +4836,56 @@ testing uses read-only snapshots, not assumed permanent values.
 header checksum does not protect these decoded values. The separate whole-file
 option below checks the payload sum. Full structural validation, genetics,
 ancestry and import into the playroom remain separate work.
+
+#### Stored LNZ variation seed
+
+`inspectPetState` in [pet-save.js](web/pet-save.js) now exposes
+`lnzVariationSeed` from file bytes **895 through 898**. Whole-file appearance,
+behavior, and association inspection retain the same field through their
+existing state-prefix reader. Header-only inspection neither reads nor returns
+it. The inspector displays **Stored LNZ variation seed**, without using it to
+regenerate definitions, alter previews, or send seeded API requests.
+
+The mapping is backed by the supplied executable, not inferred from plausible
+numbers in sample files:
+
+- Getter `0x46dea0` reads the loaded LinezCache at owner `+0x8b0` and returns
+  its seed at cache `+0x104` unchanged.
+- At `0x57ea52..0x57ea63` and `0x57f00a..0x57f01b`, the game obtains pet info
+  from the sprite's `+0x4b64`, calls that getter on the primary model at info
+  `+0x1414`, and stores the returned value at info **`+0x4c`**.
+- The enclosing writer at `0x4db450` passes the same info base to
+  `PetzInfoPOD::StreamOut`, then writes the model at `+0x1414`. Its packed
+  scalar writer and reader (`0x4dc29b..0x4dc34d` and
+  `0x4dc3be..0x4dc470`) transfer the same 18 fields: two single bytes and
+  sixteen four-byte values. The `+0x4c` seed is last, after 62 scalar bytes.
+  Thus its file offset is `816 + 17 + 62 = 895`, immediately before the
+  2,400-byte opaque block. Tests pin every scalar transfer and its width.
+
+This is **recorded source-selection provenance, not a complete appearance
+recipe**. Resolved embedded LNZ remains authoritative for saved-pet previews;
+mixed ancestry, later appearance changes, external inheritance, and other
+random consumers are not recoverable from this one field.
+
+Zero is retained as zero, and high-bit values remain unsigned. In the native
+loading wrapper at `0x47060a..0x470637`, a *requested* zero seed instead draws
+exactly one unshifted CRT sample and uses `max(1, sample)`; any nonzero 32-bit
+pattern bypasses that draw. The inspector does not execute that policy.
+Likewise, the explicit parser/HTTP API evaluates a supplied seed literally,
+including zero; it is not the entire native loading wrapper.
+
+The separate `srand` field at object `+0x1ec70` in `0x488f50` belongs to the
+RTTI-identified **XSex** class (vtable `0x5aa99c`, slot `+0x94`), not this
+LinezCache/PetzInfo field. Its saved-format mapping remains unverified.
+
+Generated tests cover zero, unsigned boundaries, neighboring-byte isolation,
+byte-view offsets, checksum status, tampering, and unchanged embedded LNZ.
+The immutable private Chip/Jester copies contain **4361 / 29423**, matching an
+independent Python little-endian read. Browser checks cover prefix/whole-file
+display, header-only opt-out, exact copy/undo operations, no seeded API requests,
+no uploads, and unchanged original-file hashes. Prefix-only values remain
+**payload-checksum unverified**; whole-file inspection checks the seed bytes
+under the existing delimiter-framed checksum.
 
 ### Individual LNZ and payload checksum
 
@@ -4423,14 +4984,84 @@ the inspected save and are applied locally. Changing those two controls rebuilds
 the preview without resending the definitions. Frame scrubbing, 15-fps play-once,
 pause and a flat-color comparison are available.
 
+**Preview native eyelids and iris materials** is off by default. Enabling it
+adds the native eye pass with a local expression selector: normal, wide, closed,
+sad, mean, pleased and tired. Each preset starts from zero closure/slant rather
+than inheriting the preceding preview expression. These are explicit preview
+choices, not recovered saved emotions, automatic blinking or live gaze tracking.
+Toggling eyes or changing expression rebuilds locally without additional
+requests, reusing the page's native fuzz lookups. Clearing or replacing the
+inspection resets the eye controls; switching eyes off restores the ordinary
+preview. The camera-driven playroom is unchanged.
+
+**Preview native draw order (reset-once; requires native eyes)** is also off by
+default and becomes available when native eyes are enabled. It prepares the
+existing static-group order timeline after individual geometry/age/fatness,
+starting from frame zero. Scrubbing, texture toggles and play-once replay that
+same timeline rather than feeding display history into the sort. Eye materials,
+connecting lines and parent paint follow the native ordered pass. Changes rebuild
+locally using already loaded assets. Turning eyes off also turns order off;
+clearing or replacing the inspection resets both controls.
+
+This is not live group/reset scheduling.
+
+**Preview native depth shading (contrast 0 probe)** is independently opt-in.
+It works with or without native eyes/order and prepares materials after geometry
+and any selected ordering pass. Contrast zero is an explicit probe, not a value
+inferred from the save. Shading, age/fatness and expression changes remap coat
+colors locally without resending definitions or requesting more textures.
+Turning shading off restores the unshaded pixels exactly; clearing or replacing
+the inspection resets it. Live contrast/state scheduling is not implemented.
+
+The existing individual response retains its PNGs and includes one indexed
+`source` on the first texture row for each used saved Texture List index.
+Each source carries width/height (at most 256 each), base64 row-major byte
+`indices`, and base64 `remaps`: 140 consecutive 256-byte mappings for target
+colors 10 through 149. The server generates these with the existing verified
+native remapper, including saved per-texture modes, rather than duplicating that
+algorithm in JavaScript or trying to reverse RGB PNGs. The browser applies the
+selected mapping through the model's breed palette. Sources and regenerated
+images remain transient; the request body and no-store contract are unchanged.
+Required material requests still obey the 64-source limit. Malformed sources,
+dimension mismatches and missing required remaps fail explicitly.
+
+The shared `individualRenderer` helper accepts an optional sixth argument
+`{eyelids, gaze, eyeBallStates, depthOrder, shading, textureSources}` after its optional trace argument.
+`depthOrder` defaults to `false` and must be boolean; enabling it requires an
+eye pass (explicit settings or BallState playback) and no unapplied motion/glue.
+`shading` also defaults to `false` and must be boolean. Pass the `textureSources`
+map returned alongside `base` and `pixels` by the individual loader when enabling
+it. Shading constructs its own pixel map without mutating the caller's sources.
+These options
+follow the shared native renderer's validation, including mutually exclusive
+explicit eye settings and BallState playback, and the neutral-camera restriction.
+Geometry transforms and eye sizing must already be reflected in the model;
+eye playback does not apply them again.
+
 The preview enables the reconstructed extension, head/ear/feet, rotated Move,
 Project Ball, added-ball, native sizing and partial-age stages. Adult structural
 inventory, styling, coats and whiskers remain in use while supported numerical
-anatomy fields blend toward the juvenile definition. This is still incomplete:
-fuzz, paintballs, native outlines/coverage, eye expressions, dynamic leg and
-actor/head adjustments, clothing and genetics are not reproduced. Canvas
-parameters are not a growth/needs simulation. Neither age/fatness edits nor
-playback change either original or browser saves.
+anatomy fields blend toward the juvenile definition. Native ball/line surfaces,
+fuzz, outlines and parent-clipped paintballs are enabled by default. This is
+still incomplete: live dynamic leg and actor/head adjustments, clothing and
+genetics are not reproduced here. Canvas parameters are not a growth/needs
+simulation. Neither age/fatness edits, eye presets nor playback change either
+original or browser saves.
+
+Isolated Edge checks exercise every eye preset, play/scrub, texture toggles,
+age/fatness rebuilds, invalid-input recovery, exact opt-out pixels, control reset
+and mobile layout. They verify that local changes send no additional definitions
+and leave browser saves unchanged, alongside the existing playroom regressions.
+Native order is compared against direct preparation/rendering across every
+Jester animation-1 frame in textured and flat modes, including nonsequential
+replay and same-page rebuilds. Chip also exercises the combined eye/order UI.
+The combined shaded pass matches direct native preparation across the same
+17 frames and exercises 33 additional local remaps. Tests compare indexed
+reconstruction to the original server PNGs, all 140 color mappings to the
+Python remapper, and every byte index to browser RGB output. Jester/Chip UI
+checks include combined shading, malformed-source rejection and missing-remap
+recovery without additional submissions.
+These checks validate integration, not original-game screenshot parity.
 
 Supported preview input is deliberately bounded: JSON bodies up to 1 MiB,
 each nonempty Windows-1252 definition up to 262,144 characters without NUL,
@@ -4884,11 +5515,86 @@ All eight supplied outline modes (`-3,-2,-1,0,1,2,3,4`) are exercised.
 Each of the 32 breeds produces different pixels with its original materials
 than with an explicit normal-fill-only copy.
 
-**Still open:** iris-parent paintball handling, native viewport clipping,
+**Still open:** full native viewport composition (circle admission and connecting-line
+vertex clamping are reconstructed below),
 dynamic palette effects, exact depth ordering and global
 render/RNG scheduling. Normal fills and supplied outline/material modes are
 implemented; the entire original renderer and live playroom coat pipeline
 are not finished.
+
+#### Native circle viewport admission
+
+The [main backing port](#native-main-backing-port-initialization) has a
+128-pixel margin and translated origin. Its admission bounds must not be
+replaced with the visible window rectangle or the fitted preview canvas.
+
+The normal circle dispatcher does not crop a circle crossing its draw port.
+After capping its rectangle by `128 - fuzz`, it requires the entire rectangle
+to fit inside the translated port bounds. Equality at every edge is accepted;
+crossing any edge returns false before material dispatch
+(`0x4675fc..0x467638`). Bounds use the rectangle extent, not the occupied alpha
+pixels, the smaller `extent - 1` row lookup or the padded fuzzy output image.
+
+`rasterNativeBall` in [ball-surface.js](web/ball-surface.js) now accepts an
+optional `viewport: {left, top, right, bottom}` in native pixel units **relative
+to the ball center**. Subtract the ball's center from the corresponding
+translated port edges before passing them. These must be ordered signed-32-bit
+integers; empty viewports reject positive-radius balls. An admitted ball returns
+the existing, unchanged raster; a crossing or disjoint ball returns `null`.
+Omitting the option (or passing `null`) preserves existing behavior.
+
+For example, radius 4 with zero fuzz fits exactly inside
+`{left: -4, top: -4, right: 4, bottom: 4}`. Raising `left` to -3 rejects the
+whole ball rather than drawing its remaining pixels. Radius 64 with fuzz 7
+is tested against its capped 121-pixel rectangle `[-60, 61]` on each axis,
+not its original 128-pixel extent. Admission deliberately does not trim fuzzy
+pixels that extend beyond that rectangle.
+
+This is an **admission check, not a full viewport compositor**. A
+non-null parent CircleRenderBlock bypasses the check and uses the separate
+parent-clipped routine (`0x4675f5`, `0x467694`). The normal body caller checks
+the circle result at `0x4596b3`: a rejection skips its subsequent paint and eye
+dispatch, as well as root-owned whiskers (`0x45972c`). It still marks the
+endpoint visited (`0x459731`) and processes after-ball connections (`0x459794`).
+Parent-clipped raster APIs have not acquired an independent viewport gate.
+
+**Prepared body integration (opt-in).** `BaseTexturePreview` accepts
+`ballViewport: {left, top, right, bottom}` in the model's prepared native frame
+coordinates, **not** the relative-to-center coordinates used by
+`rasterNativeBall`, and not Canvas display coordinates. It snapshots the bounds
+and prepares one admission result per ball/frame. Native ball surfaces,
+signed-short geometry and a neutral camera are required; unapplied legacy
+motion/glue timelines are rejected. Prepared actor rotations remain supported.
+Omitting the option preserves existing behavior.
+
+Rejected balls receive an explicit null surface, not a Canvas-circle fallback.
+Their paint, iris/lid composition and root whiskers are skipped; endpoint-owned
+connecting lines still run. An admitted eye keeps its parent-clipped iris even
+if the standalone iris rectangle would cross the viewport. Parent coat traces
+still advance before rejection. Paint texture offsets do **not** advance on
+rejected-parent frames, unlike a back-facing marking on an admitted parent,
+whose offsets still accumulate before geometry culling. All of this history is
+prepared up front, so scrubbing and flat/textured toggles replay the same state.
+
+The existing material requests and validation remain unchanged: viewport
+admission does not prune resource requirements or hide missing/malformed coats.
+Display placement, zoom and preview shadow are not cropped. Connecting lines
+remain unchanged unless the independent `lineViewport` option below is supplied.
+The texture-lab, saved-preview and playroom controls retain their defaults;
+whisker admission uses a separate opt-in described under
+[native whisker surfaces](#native-whisker-surfaces-and-endpoint-admission).
+Complete draw-port lifecycle behavior remains open.
+
+Synthetic tests cover all eight supported outline modes, flat and textured
+surfaces, signed bounds, exact-edge admission, every rejection edge, malformed
+inputs, extent capping, unchanged fuzz padding and immutable viewport inputs.
+Read-only executable landmarks pin the gate, parent bypass and caller branch.
+Body regressions cover explicit null surfaces, child/whisker suppression,
+after-ball lines even when both endpoints are rejected, parent-clipped iris
+bypass, immutable input bounds, invalid cameras/geometry, paint-offset freezing
+and re-entry. Calico's 17 prepared actor/material frames exercise 624 rejected
+circle rectangles, while a wide viewport preserves the original pixels exactly;
+bounded frames also replay exactly in reverse order after texture toggles.
 
 #### Native connecting-line layering
 
@@ -5437,9 +6143,34 @@ partially initialized table; external random draws cannot be undone.
 `BaseTexturePreview(...,{lineFur: lookup})` requires native frame sizing.
 Line buffers cache only the current frame, camera angle and texture-toggle
 state; display scaling reuses them. The browser retains separate ball and line
-lookups across preview reloads. Buffers are prepared in definition order and
-drawn in the verified endpoint order: this preview does **not** reconstruct
-the game's shared multi-actor allocation/RNG schedule or original seed.
+lookups across preview reloads. Buffers are now prepared in the same
+endpoint-owned sequence used to paint them, rather than definition order.
+Preparation and painting share `modelDrawSequence` in
+[renderer.js](web/renderer.js): reverse connection traversal, before/after
+dispatch, once-only ownership, prepared depth order (or projected depth in
+the camera preview), activity and zero-radius filtering all stay aligned.
+Separately composed irises and whisker tips do not visit their own connection
+lists; after-lines waiting on those unvisited endpoints remain unprepared.
+Rejected parent circles still visit their endpoints, so their eligible lines
+continue to allocate and draw.
+
+This corrects a shared-stream mismatch even when the old line pixels looked
+plausible. A three-line fixture with heights 4, 9 and 6 and fuzz levels 1, 2
+and 3 previously allocated in definition order, consuming 22 samples.
+Native endpoint order visits the height-nine line first, establishing capacity
+nine for all three fuzz tables and consuming **27 samples**. With CRT seed
+one, the next raw value is **18716**, not **3902**; both checkpoints were
+obtained independently from the system CRT. Camera/depth changes that
+legitimately choose the other order retain the 22-sample result.
+Tests exercise both orders, explicit native depth overriding projected depth,
+unvisited iris/tip connections, rejected-circle endpoint visits, texture
+toggle caching and exact replay.
+
+This fixes allocation order among dispatched lines in one prepared draw.
+The preview still does **not** reconstruct the game's shared multi-actor
+allocation/RNG schedule, live interleaving with whisker/script consumers,
+or original seed. Previously initialized lookup prefixes remain unchanged;
+they are not regenerated when a preview changes order.
 Old callers that supply only `fur` retain their existing Canvas lines.
 Turning the UI option off restores both legacy surface paths exactly.
 
@@ -5464,10 +6195,71 @@ edge walking and per-row extrema at `0x468256..0x468498`; separate lazy fuzz
 tables at `0x46839a..0x468466`; flat outline dispatch and tiny-row behavior at
 `0x468d42..0x468efd`; straight-edge overlays at `0x468f07..0x46924b`.
 
-**Still open for lines:** dynamic palette effects and the original viewport's
-vertex-clipping behavior.
-Canvas clips the finished bitmap; this is not native clipping parity at a
-viewport edge. Whiskers retain their separate thin-stroke path.
+**Still open for lines:** dynamic palette effects and complete draw-port
+lifecycle/global RNG scheduling. Opt-in native vertex clamping is described
+below; without it, Canvas still clips the finished bitmap. Whiskers use a
+separate thin-line path with optional native surfaces and endpoint admission.
+
+#### Native connecting-line viewport clamping
+
+The native line dispatcher clamps **each of its four integer vertices**
+independently before rebuilding bounds. This is neither polygon-edge
+intersection clipping nor cropping a finished bitmap. A wholly outside line
+can become a horizontal or vertical edge strip; only collapse of all four
+vertices to a single point suppresses the raster.
+
+`nativeLineGeometry` and `rasterNativeLine` in
+[line-surface.js](web/line-surface.js) accept optional
+`viewport: {left, top, right, bottom}` bounds in the same native pixel
+coordinates as their endpoints. Right and bottom are exclusive. After clamping
+fuzz to 0..7, the inclusive vertex limits are:
+
+```text
+minimum X = left + floor(fuzz / 2)
+maximum X = right - ceil(fuzz / 2) - 1
+minimum Y = top
+maximum Y = bottom - 1
+```
+
+The horizontal margins reserve the full row-fuzz footprint. Bounds, texture
+window centering, lazy fuzz allocation and straight outline overlays all use
+the clamped vertices. Textured dimensions are checked afterward: clipping can
+make an originally over-256-pixel line fit the native tile. Point collapse
+consumes no fuzz samples. Flat/coated lines and all three outline modes use
+the same geometry; no final alpha mask is added.
+
+The bounded adapter requires ordered signed-32-bit integer edges, positive
+height and width **greater than the clamped fuzz level**. Inverted or empty
+fuzz-adjusted ranges fail explicitly, including on otherwise degenerate
+geometry. Pathologically narrow native draw ports remain outside the supported
+envelope. Omitting `viewport` or passing `null` preserves existing behavior.
+
+`BaseTexturePreview(..., {lineViewport: bounds, lineFur: lookup})` snapshots
+these bounds in prepared model coordinates, not Canvas display coordinates.
+It requires native line surfaces, signed-short geometry, a neutral camera and
+no unapplied legacy motion/glue. Every material frame's fuzz footprint is
+validated up front. `ballViewport` and `lineViewport` are independent; pass
+the same bounds to both for their combined behavior. Rejected ball endpoints
+still own their connections, while a point-collapsed line has an explicit null
+surface and never falls back to a Canvas polygon. Resource requirements are
+not pruned. Default texture-lab, saved-preview and playroom controls are unchanged.
+
+Synthetic checks cover exact corners and exclusive edges, off-port strips,
+point collapse, odd/even fuzz margins, both random extremes, all outline modes,
+bottom-up texture recentering, post-clamp tile limits, translated/wide viewport
+parity, immutable inputs, invalid configurations, caches and replay. Calico's
+17 material frames exercise **363 clamped connectors**, with changed line-only
+pixels in **16 frames**. Wide viewports preserve exact pixels; separate and
+combined ball/line bounds replay exactly after reverse scrubbing and texture
+toggles. Existing circle checks still exercise 624 rejections.
+
+Checksum-pinned evidence: translated fuzz-adjusted limits at
+`0x468641..0x46868f`; four-vertex clamp loop at `0x468690..0x4686f3`;
+post-clamp bounds call `0x4686f8 -> 0x4680e0`; point-collapse test at
+`0x46815b..0x468171`; caller rejection at `0x4686fd`.
+Whiskers use the separate endpoint-admission gate described below, not these
+vertex clamps. Preview-shadow clipping, full draw-port ownership and shared
+multi-actor RNG scheduling remain open; this is not full native viewport parity.
 
 #### Native connecting-line coat sampling
 
@@ -5513,8 +6305,49 @@ texture/color eligibility and shared `XTexture::SetRemap` at
 `0x45a8b0..0x45a8c7`; window-size guards at `0x46877d..0x4687da`;
 centered rectangular crop at `0x46894f..0x46899f`; mode-zero interior source
 offset at `0x468a25`; bottom-up row progression at `0x468d0f..0x468d2f`.
-Dynamic palette/lighting state, special actor color overrides and native
-viewport clipping remain outside this preview.
+Dynamic palette/lighting state and special actor color overrides remain
+outside this preview. Opt-in connecting-line viewport clamping above recenters
+the same sampling window after modifying the vertices.
+
+#### Native definition palette aliases
+
+The shared importer applies the native LNZ initialization aliases
+`0 -> 244`, `255 -> 245`, `8 -> 248`, and `9 -> 7` to base-ball and added-ball
+fills/outlines and all three explicit connecting-line colors. Ball and explicit
+line `colorIndex` values contain the initialized native index, matching their
+RGB colors. Line selectors `-1`/`-2` still inherit their start/end ball, and
+absent outline/edge sentinel `-1` stays absent. Already initialized saved
+indices are unchanged. Invalid source indices and missing resolved palette
+entries fail explicitly, rather than falling back to an unrelated color.
+
+This reuses the definition aliases already used for eyelids and paintballs.
+Paintball numeric source fields remain raw for their existing marking adapter.
+The later runtime circle aliases (`255 -> 244`, `0 -> 245`, `8 -> 7`,
+`9 -> 248`) are a distinct stage; runtime color snapshots are not passed
+through the definition conversion.
+
+Read-only, checksum-pinned native evidence covers the added-ball fill/outline
+blocks at `0x470cbb`/`0x470cf3`, base-ball blocks at `0x471543`/`0x471583`,
+and the line initializer's three alias blocks at `0x472d18`, `0x472d47`,
+and `0x472d76` (called through `0x4712ec -> 0x472a80`).
+
+All **32 stock breeds contain 840 raw-zero added-ball outline fields**.
+The correction changes **488 outline RGB fields across 19 breeds** from
+white to native black; the other 13 palettes already have black at index zero.
+It intentionally improves default previews as well as seeded preparation.
+The 128-output regression checks both the corrected digest and exact recovery
+of the old digest by restoring only those outline fields, preserving all
+other geometry, materials, age metadata, and output shapes.
+
+Regressions cover all 256 source palette entries on balls and lines,
+sentinels, endpoint inheritance, invalid inputs, and missing palette entries.
+The actual HTTP-to-native-renderer path checks Calico balls 77/78 in two
+frames: **four surfaces and exactly 28 outline pixels** change from white to
+black, with identical dimensions, coverage, and every other pixel.
+The stored-seed Scottie/Calico models now match all base/added outline colors
+in the private Chip/Jester saved appearances; the originals remain unchanged.
+This is a palette-initialization correction, not complete saved-appearance
+regeneration, inheritance, or full engine parity.
 
 #### Paintball definitions and native placement
 
@@ -5530,7 +6363,7 @@ renumbering when attachments are enabled.
 `paintball_specs` decodes the parent, size percentage, raw XYZ direction,
 numeric fill/outline colors, fuzz, outline mode, color-group binding, texture
 index and optional projection flag. The flag defaults to true; explicit zero
-disables it and other signed integers enable it. Paint-specific palette aliases
+disables it and other signed integers enable it. Definition-time palette aliases
 resolve `0 -> 244`, `255 -> 245`, `8 -> 248`, `9 -> 7`, while the source indices
 remain available. Outline modes `-1`, `-3`, `-4` clear the parsed edge color.
 Color-group bindings are preserved, **not dynamically resolved**.
@@ -5593,10 +6426,12 @@ surfaces when enabled; these counts precede occlusion by other body parts.
 The inspector defaults to static definition colors, **not live color-group
 overrides**. The explicit zero-shade snapshot option below uses the same
 immutable adapter as the programmatic preview.
-Layered-highlight parents, unsupported
-paint materials, and iris-parent markings with the separate eyelid pass
-fail explicitly. Eye-parent markings are composited beneath the iris and lid.
-The supplied breeds contain no such iris-parent conflicts.
+Layered-highlight parents and unsupported paint materials fail explicitly.
+Eye-parent markings are composited beneath the iris and lid. Iris-parent
+markings are skipped by the separate native eye pass without requesting
+their textures; standalone inspection with that pass disabled is unchanged.
+The supplied breeds contain no iris-parent markings, so regression coverage
+adds explicit ones to synthetic fixtures and the real Calico replay.
 The saved-pet playroom and individual preview now enable the same clipped pass.
 Actor texture orientation remains approximate; this integration does not
 certify the original game's complete rendering or RNG sequence. Combined native
@@ -6028,6 +6863,359 @@ Read-only native evidence:
 No new runtime imports are needed: the frame trailers were already present
 in the project-local source resource bundle.
 
+#### Explicit native actor rotations
+
+`prepareBodyModel(base, {actorRotations})` accepts one explicit
+`{yaw, pitch, roll, tilt}` snapshot per animation frame. All four fields are
+required. Numeric angles are integers from **-128 through 128**, in native
+256-units-per-turn units; `tilt` additionally accepts `"auto"` to resolve the
+native value as described below. Omit the option to retain the existing neutral behavior.
+These are actor transforms, **not an editor/preview camera**:
+
+| Field | BallState offset | Ordered coordinate stage |
+| --- | --- | --- |
+| `yaw` | `0x40` | XZ |
+| `pitch` | `0x48` | XY |
+| `roll` | `0x44` | YZ |
+| `tilt` | `0x4c` | A second, separate YZ stage |
+
+The field names follow the controller inventory, not conventional Euler-axis
+names. Do not replace this with head rotation (XY, YZ, XZ), reorder the stages,
+or combine roll and tilt: each nonzero stage performs its own signed-32-bit
+products and arithmetic shifts. `rotateNativeActorPoint` implements those
+stages in `web/texture-orientation.js`.
+
+Geometry is built in the existing anatomy/Move/attachment/Project Ball/head
+order, then scaled, actor-rotated, and finally stored as signed shorts.
+In particular, scaled coordinates must not wrap to shorts before actor
+rotation. Radii, original animation rotation bytes, and omissions are
+unchanged. Static inactive attachment placeholders remain hidden.
+
+Prepared models retain detached `actorRotationFrames`. The same snapshot
+rotates coat bases **after** raw animation and head orientation, both eye
+bases **before** averaging, and paintball directions **before** projection
+and clipping. Connecting lines and whiskers use the transformed coordinates.
+Native bounds, shading and depth order are prepared from those coordinates;
+they do not apply a second rotation. Hidden/zero-radius texture history and
+backward scrubbing retain the existing behavior.
+
+`prepareNativeGroupTimeline` also accepts `actorRotation` in every frame
+snapshot. Either omit it from the entire timeline or provide every snapshot;
+partial timelines fail. Rotation follows point scaling and precedes short
+storage and depth sorting. Inactive visited slots retain the preceding
+rotated Z local, while unvisited scratch tails remain untouched.
+
+This contract cannot be combined with the older unapplied
+`motionFrames`/`frameGlueBalls` timeline or reapplied to already prepared actor
+geometry. Prepared `actorRotationFrames` always contain resolved numeric tilt,
+never `"auto"`. Coordinate-only scale offsets and auxiliary rotations use the
+separate explicit contract below; automatic playroom scheduling is **not** inferred.
+Out-of-range swing outputs fail rather than being silently normalized.
+The existing restrictions on non-neutral preview cameras remain.
+No new inspector control or default playroom behavior
+is enabled by this API.
+
+Read-only native evidence:
+
+- `GetCartesianCoordinates`, `0x456b3a..0x456bc4`, scales signed coordinates
+  and passes fields `0x40/0x48/0x44/0x4c` to `0x456070`.
+  Short writes follow at `0x456c17..0x456c2e`.
+- `0x456070..0x456168` performs XZ, XY, YZ, YZ with distinct conditional
+  branches, fixed-point products and arithmetic shifts.
+- `RotateBallPoint`, `0x456420..0x4564a5`, applies raw rotation, optional head
+  rotation, then the same actor fields. Texture-basis calls are at
+  `0x4587e7`, `0x4587f6` and `0x458805`.
+- Eye up/across bases use that same helper at `0x459e33`, `0x459e5a`,
+  `0x459ecd` and `0x459ef4`, before averaging at `0x459e6e`/`0x459f0b`.
+- Paintballs apply head rotation at `0x458c6b`, then the actor wrapper
+  `0x458e00` at `0x458c7d`; that wrapper preserves the same field order.
+
+Regression coverage includes an independent BigInt arithmetic oracle,
+scale/short-overflow ordering, a swing-output-to-geometry fixture, inactive
+group state, coat history, eye/paint transforms, rejected mixed contracts,
+and combined material pixel replay. The isolated Edge head-orientation check
+also verifies **1,408 geometry frames across all 32 breeds**, plus **17 Calico
+frames** with original coats, lines, eyes, markings, shading and depth order.
+These establish the bounded implementation contract, not original-game
+capture parity or a complete live actor renderer.
+
+##### Native automatic tilt
+
+Use `tilt: "auto"` in a body or group-frame actor snapshot to reconstruct
+`0x4562a0`, rather than supplying the final BallState `0x4c` value. Numeric
+tilt remains the forced-value path and does not read tilt metadata. Automatic
+and explicit frames may coexist in one timeline; there is no change to
+existing callers that omit actor rotations.
+
+Texture-model responses now expose `actorTilt: {base, referenceBall}`.
+The verified native constructor initializes `base` to **-7**. The reference
+is the second `[Key Balls]` entry, with the existing master/breed replacement
+semantics; a missing entry stays negative rather than becoming ball zero.
+Stock references are cat ball 6 and dog ball 50. The decoder shared by breed
+and copied-pet texture models provides this metadata from local resources.
+
+`nativeActorTilt(base, yaw, referenceRotation)` implements the calculation:
+
+1. A zero base returns zero before reading yaw or the reference rotation.
+2. A negative reference key uses yaw alone. Otherwise rotate **`(0,0,100)`**
+   using that ball's current raw rotation bytes, without head, actor, point-scale
+   or camera transforms. The 100-unit vector matters because integer stage
+   rounding differs from a unit or 256-unit orientation basis.
+3. If X and Z are both zero, the additional heading is zero. Otherwise use
+   `roundHalfAway(atan2(X,Z) * 256 / (2*pi))`.
+4. Add this heading to yaw with signed32 wrapping, then normalize the angle.
+   Let `distance = abs(angle > 0 ? 64-angle : angle+64)`.
+5. Return signed32 **`base - trunc(distance/10)`**. The baseline is not a
+   multiplier or a percentage.
+
+For base -7 with no reference rotation, yaw 0/32/64/96/128 produces
+tilt **-13/-10/-7/-10/-13**. The negative correction is intentional.
+In a rounding-sensitive fixture, raw bytes `(-64,7,-33)` rotate the 100-unit
+vector to `(11,-98,12)` and produce heading 30; a 256-unit basis would give
+31 and the wrong tilt at yaw -85.
+
+Body preparation resolves auto tilt after secondary/raw-pose composition and
+before scale/actor rotation. Group timelines use each snapshot's current raw
+pose, not the model's older rotation inventory. The resolved snapshot is then
+shared by geometry, coats, eyes and paintballs. Missing metadata, unsafe
+references, malformed raw rotations or final angles outside the supported
+range fail explicitly. Zero-base and forced-value gates do not require unused
+reference inputs.
+
+Native landmarks cover the -7 initialization (`0x453afb..0x453b0b`),
+BallState `0x50` forced-tilt gate and result write (`0x456a72..0x456a8c`),
+zero-base/reference gates and raw vector (`0x4562a4..0x456306`), heading
+normalization and signed divide-by-ten correction (`0x4563c0..0x45641d`).
+The 2*pi divisor is initialized at `0x453e30` from `0x5a9490`.
+Tests include native arithmetic/overflow, reference reset semantics, missing
+inputs, mixed forced/auto frames, all-breed geometry and Calico material replay.
+This recovers tilt derivation, not a live actor scheduler or full BallState
+cache/write-back integration.
+
+##### Native coordinate modifiers
+
+`prepareBodyModel` accepts an optional `coordinateTransforms` array with one
+explicit snapshot per frame:
+
+```js
+{
+  scaleOffsets: [64, -32, 48],
+  auxiliaryRotation: { yaw: 16, pitch: -8, roll: 4, tilt: 2 }
+}
+```
+
+Offsets are signed 32-bit **fixed-point factor additions**, not percentages or
+translations. Auxiliary angles use the same bounded integer range `-128..128`
+and XZ/XY/YZ/YZ order as primary actor rotations. Auxiliary tilt must be numeric;
+`"auto"` belongs only to the primary actor contract. Omitting the timeline
+preserves existing behavior; explicit zero offsets and zero angles are neutral.
+
+After anatomy, Move, attachments, projections and head rotation:
+
+1. For each axis, add its offset to the uniform point factor with signed32 wrap.
+   The uniform factor is 256 when scale preparation is off, otherwise the
+   selected adult/age-dependent point factor.
+2. Multiply each signed-short coordinate by its axis factor, wrap the product
+   to signed32, then arithmetic-shift right by eight.
+3. Apply the auxiliary rotation, then the primary actor rotation if supplied.
+4. Store the final coordinates as signed shorts. Do not truncate between these
+   stages or merge their separately rounded rotations.
+
+`transformNativeActorPoint(point, pointScale, transform, actorRotation)` exposes
+this arithmetic without the final short write. Both transform arguments default
+to `null`. Prepared models contain detached `coordinateTransformFrames`.
+`prepareNativeGroupTimeline` accepts the same object as `coordinateTransform`
+on **every** frame snapshot, alongside its existing explicit `pointScale`.
+Visited inactive slots retain the preceding transformed Z local; unvisited
+scratch tails stay untouched. Static body previews retain their all-axis hidden
+sentinel. Partial, malformed, duplicate and legacy motion/glue-mixed timelines
+fail explicitly.
+
+These modifiers affect **coordinates, not material orientation bases or radii**.
+Coats, eyelid bases and paintball directions still use raw/head/primary actor
+rotation only. Centers, lines, projected eye positions, bounds, shading and
+depth order consume the resulting geometry. Automatic primary tilt still reads
+the raw reference-ball rotation, not modified coordinates.
+
+Read-only evidence: `0x456a8f..0x456aa9` adds BallState offsets `0x08/0x0c/0x10`
+to uniform factor `0x14`; `0x456b3a..0x456b7b` multiplies and shifts.
+The auxiliary nonzero gate is at `0x456aa9..0x456adf`; the call at `0x456ba7`
+passes `0xa4/0xac/0xa8/0xb0` before the primary call at `0x456bc4`.
+`RotateBallPoint` and the paintball wrapper use only the primary fields, as
+described above, rather than these auxiliary fields.
+
+Regression checks cover independent BigInt overflow arithmetic, stage ordering,
+age/head composition, unchanged radii/material bases, inactive group history,
+snapshot isolation, invalid contracts and Fudger channel outputs
+14/15/16 and 39/40/41 reaching prepared coordinates. The isolated Edge check
+includes these modifiers in all **1,408 geometry frames across 32 breeds**
+and **17 Calico material frames**, with backward/toggle replay.
+This is an opt-in prepared-frame API, not automatic BallState scheduling,
+cache/write-back integration or proof of original-game visual parity.
+
+##### BallState-to-geometry bridge
+
+`readNativeTransformState(snapshot)` reads an explicit `0x134`-byte
+`Uint8Array`, including views into a larger buffer. It returns detached values:
+
+- `pointScale` and `ballScale` from signed dwords `0x14` and `0x3c`.
+- `headRotation` from the existing look-state reader (`0x54/0x58/0x5c`).
+- `actorRotation` from `0x40/0x48/0x44/0x4c`, and `forceTilt` from byte
+  `0x50` (**any nonzero value** is true).
+- `coordinateTransform`, containing signed axis offsets `0x08/0x0c/0x10`
+  and auxiliary angles `0xa4/0xac/0xa8/0xb0`.
+
+Like the look-state reader, this preserves signed stored values without
+clamping, normalizing or validating renderer angle ranges.
+
+`prepareNativeBallStateTimeline(model, input)` connects these outputs to
+`prepareNativeGroupTimeline`. It accepts the same initial group `state`,
+`geometry`, `projections` flag and aligned frame inventory. Each frame supplies
+`{ballState, commands, pose, sizing, forceReset}` instead of explicit transform
+fields. Omit `sizing.scale`: the bridge reads the ball scale from BallState.
+Explicit `pointScale`, `headRotation`, `actorRotation`, `coordinateTransform`
+or `sizing.scale` overrides are rejected rather than given implicit precedence.
+
+With force byte zero, stored tilt is ignored and the existing raw-reference
+automatic tilt calculation runs. Otherwise stored tilt is used unchanged,
+without requiring auto-tilt metadata. The usual renderer angle limits still
+apply to consumed/resolved angles; auxiliary tilt is always an explicit value.
+
+The result includes the existing `{model, state, geometry}` plus detached
+`ballStates`. Only automatic-tilt dword `0x4c` is rewritten in these returned
+snapshots. Forced tilt, control bytes, resource IDs, bounds and unknown fields
+are preserved. Input snapshots and group data are not mutated, including when
+a later frame fails validation. This is **transform write-back**, not a complete
+native frame-buffer or BallState serializer.
+
+For a caller-owned single-frame geometry cache provider:
+
+```js
+function computeGeometry(workingState) {
+  const result = prepareNativeBallStateTimeline(singleFrameModel, {
+    ...groupInput,
+    frames: [{ ...frameSnapshot, ballState: workingState }],
+  });
+  const bounds = nativeFrameBounds(result.model, 0).computed;
+  workingState.set(result.ballStates[0]);
+  return { bounds, points: result.model.frames[0] };
+}
+```
+
+`NativeFrameBoundsCache.queryGeometry` owns bounds publication at
+`0x104..0x110`; the bridge does not preempt it. The cache snapshots its key
+before this callback, so automatic tilt write-back can cause the following
+query to miss once more. Hits do not recompute or replay tilt writes.
+Callers must supply established pose/group inputs, retain group outputs as
+appropriate, and invalidate the owner cache when external resources/group
+data change. Do not hide controller scheduling inside a miss-only callback.
+Resource/frame selection, anatomical pose construction, live scheduling and
+full geometry-cache lifecycle ownership remain explicit. Eye-size offsets can
+be supplied directly or read from state through the opt-in path below.
+
+Tests cover byte-view offsets, signed fields, nonboolean force flags,
+forced/automatic tilt, rejected overrides, failure isolation, controller outputs
+reaching coordinates/radii and real cache miss/hit/invalidation behavior.
+Isolated Edge checks compare the bridge against explicit group preparation for
+**704 frames across all 32 breeds**, including resolved state outputs and input
+preservation. Existing body/material replay checks remain enabled. This does
+not enable a new UI mode or establish original-game capture parity.
+
+##### Native eye-size state offsets
+
+`prepareNativeBallStateTimeline(model, input)` accepts
+`input.eyeSizesFromState: true` to derive the two eye-radius adjustments from
+each frame's BallState. Omit `sizing.eyeOffsets` when enabling this flag;
+explicit overrides are rejected, including an explicitly undefined property.
+The flag defaults to **false**, preserving the existing explicit-offset API.
+It must be boolean. This does not change static body preparation or inspector
+defaults.
+
+`readNativeEyeSizeOffsets(model, snapshot)` exposes the same mapping:
+
+| Native order | Target key | BallState field | Fudger channel |
+|---|---|---|---|
+| First | `model.eyes.right.ball` | `0x6c` | 19 |
+| Second | `model.eyes.left.ball` | `0x68` | 20 |
+
+It returns detached `{ball, delta}` rows, using each field's **low signed
+16-bit word**. The upper words are not size inputs, even though controllers
+store full dwords. Negative eye keys remain disabled rows; missing, fractional
+or out-of-inventory keys fail instead of becoming ball zero. The reader accepts
+byte-offset views of a complete `0x134`-byte state.
+
+The existing native radius pipeline adds these words **after** frame-size
+record replacement, without multiplying the eye offsets by the ball scale.
+Each addition wraps to a signed short. Referenced added balls then inherit
+the still-unclamped base radius, followed by the final 0..64 radius clamp.
+Shared eye keys receive both additions sequentially. Iris radii and Cartesian
+coordinates are not directly adjusted. Rendered eye coverage, bounds, shading
+extent and attachment radii consume the updated sizes.
+
+The bridge preserves eye-size state bytes, including unused upper words.
+Changing any of those bytes still changes the native cache key: an upper-word
+change can therefore cause a cache miss without changing geometry or radii.
+Automatic tilt remains the only field written into the returned state copies.
+
+Read-only evidence at `0x4570b6..0x4570dc` selects descriptor keys
+`0x8a0/0x8a4`, skips negative keys and adds words from `0x6c/0x68`.
+Frame records precede that block; reference inheritance starts at `0x457106`
+and final radius clamping follows at `0x457145`.
+
+Tests cover signed-word overflow, high-word independence, negative/shared
+keys, explicit-offset opt-out, conflict rejection, pre-clamp attachment
+inheritance, cache invalidation and channels 19/20 reaching native eye pixels.
+The all-32-breed check exercises **704 state-driven frames** with asymmetric
+eye offsets and nonzero unused upper words against explicit radius preparation.
+Live eye-controller scheduling remains caller-owned; this is not a complete
+original-game visual-parity claim.
+
+##### BallState eye playback
+
+`BaseTexturePreview` accepts an optional `eyeBallStates` array containing one
+complete `0x134`-byte `Uint8Array` per prepared geometry frame. It reuses
+`readNativeLookState` to decode current eyelid closures/slants and iris gaze
+mode/X/Y, enabling the eye pass without constructing separate manual timelines:
+
+```js
+const preview = new BaseTexturePreview(prepared.model, pixels, {
+  fur, lineFur, paintballs: true,
+  eyeBallStates: prepared.ballStates,
+});
+```
+
+Request the corresponding textures with `bodyTextureRequests(prepared.model,
+{lineCoats: true, paintballs: true, eyePass: true})` before constructing the
+preview. Native iris coats and iris-parent paint remain excluded. The native
+ball/line surface requirements for prepared depth ordering still apply.
+
+The option defaults to `null`; existing `eyelids`/`gaze` callers and UI behavior
+are unchanged. Non-null manual eyelid or gaze settings cannot be combined with
+`eyeBallStates`. Sparse, incomplete or frame-count-mismatched arrays fail
+before drawing. Byte-offset views are accepted, and decoded values are detached
+at construction: mutating the input bytes or replacing timeline entries later
+does not alter the prepared preview.
+
+This consumes **current eye outputs**, not controller targets. Closure
+overshoot reaches the existing draw-time clamp. Gaze modes retain animation,
+add explicit offsets, or center the iris; unused mode-0/mode-2 X/Y values are
+not clamped or interpreted. Unsupported slants, gaze modes and active offset
+ranges still fail at the existing renderer validation boundary.
+
+Only eye-expression and gaze fields are consumed here. Head/actor rotations,
+point/ball scales and optional eye-size offsets must already be reflected in
+the supplied geometry, for example through `prepareNativeBallStateTimeline`.
+They are not applied a second time. The option also works with the baseline
+eye raster when native surfaces and prepared native ordering are absent.
+
+Tests compare direct state playback with explicit decoded timelines, verify
+open/closed pixels and Fudger outputs, input isolation, rejected combinations,
+native iris dispatch and backward/flat-textured replay. The isolated Edge
+check also compares all **17 Calico material frames** pixel-for-pixel with
+manually decoded closures/slants/gaze, alongside the existing all-breed geometry
+checks. Automatic controller scheduling and live playroom integration remain
+separate work.
+
 #### Breed default scale profile
 
 Enable **Apply native frame sizing**, then select **Breed defaults** to apply
@@ -6069,7 +7257,8 @@ Native evidence:
   Factors at `0x456a8f..0x456aa9` combine the uniform point field with
   anisotropic offsets (zero here), without percentage conversion.
 - Coordinate multiplication and arithmetic shifts are at
-  `0x456b3a..0x456b7b`, followed by neutral actor rotations and short storage.
+  `0x456b3a..0x456b7b`, followed by actor rotations and short storage.
+  Actor rotations remain neutral unless explicit snapshots are supplied.
   Attachment construction at `0x456700..0x45684c` and added-endpoint
   projections at `0x456852..0x456990` both precede this stage.
   Inactive added points bypass this branch at `0x456b09..0x456b35`.
@@ -6901,10 +8090,11 @@ between the base model and `attachments.whiskers`. Legacy models without a
 whisker field still render normally. Malformed connections fail explicitly.
 Whisker connections remain adult definitions in the partial age profile.
 
-This restores the missing geometry, not exact native rasterization: Canvas
-antialiasing/clipping remains approximate, and the original occasional random
-subpixel-scale tip twitch is deliberately not introduced into deterministic
-preview scrubbing.
+The default path restores the missing geometry, not exact native rasterization:
+Canvas antialiasing/clipping remains approximate. The optional prepared native
+path below removes those stroke approximations. Native tip twitch now supports
+explicit draw-counter/random inputs; it is not automatically scheduled from
+preview animation frames.
 
 Native evidence:
 
@@ -6918,7 +8108,151 @@ Native evidence:
   circle/texture. `DrawAllWhiskers` (`0x458f00..0x458fc6`) uses projected
   root/tip XY and walks the root's lookup in reverse.
 - `XDrawWhiskerLine` (`0x467e50`) calls the one-pixel line rasterizer at
-  `0x467bf0`. Its optional random endpoint perturbation is not reproduced.
+  `0x467bf0`. Its random endpoint perturbation is reconstructed below with
+  caller-supplied counter and random inputs.
+
+#### Native whisker surfaces and endpoint admission
+
+`rasterNativeWhisker({a, b, color, viewport: null})` in
+[line-surface.js](web/line-surface.js) supplies the deterministic,
+**unperturbed-endpoint** native thin-line pass. Unlike connecting Linez, it has
+no radius, width percentage, coat, outline or fuzz lookup. It walks from root
+to tip, including both endpoints, using integer error accumulation and the
+native `error >= 0` tie rule. Reversing a half-slope line can change its tie
+pixels. Admitted pixels are opaque tip RGB, without Canvas antialiasing.
+Coincident endpoints produce no raster, matching the whisker wrapper.
+
+Optional `viewport: {left, top, right, bottom}` bounds are in the same native
+pixel coordinates as the endpoints. Both endpoints must satisfy
+`left <= x < right` and `top <= y < bottom`. **Either endpoint outside rejects
+the whole whisker**, including a line crossing the port with both endpoints
+outside. There is no endpoint clamping or geometric/bitmap clipping. Empty
+ports reject every whisker. Admitted output is byte-identical to the
+unbounded raster.
+
+The bounded adapter accepts signed-short integer endpoints, six-digit RGB
+colors and ordered signed-32-bit viewport bounds. It validates inputs
+explicitly and limits admitted buffers to 2048 pixels per axis and 1,048,576
+pixels total. Admission happens before buffer allocation. Rejected whiskers
+return `null`; nonempty results contain RGBA data, dimensions and offsets
+relative to the original root. The implementation reuses the verified
+connecting-line edge walk, not a second rasterization algorithm.
+
+`BaseTexturePreview(..., {nativeWhiskers: true, whiskerViewport: bounds})`
+enables prepared native surfaces. The viewport is optional, copied at
+construction, and uses prepared model coordinates, not display coordinates.
+This requires native frame sizing, signed-short geometry, a neutral camera
+and no unapplied motion/glue. It does not require ball/Linez surface options.
+`whiskerViewport` without `nativeWhiskers: true` fails explicitly.
+
+The renderer preserves reverse source order at each root, after its circle,
+paint and iris/lid but before nearer balls. A rejected circle skips its
+whiskers. Omitted or zero-radius tips still supply coordinates; inactive added
+groups do not. Prepared activity overrides legacy group flags. Explicit null
+surfaces suppress strokes; missing surfaces are errors, not Canvas fallbacks.
+Native buffers cache by frame, independent of texture toggles, and scale as
+native pixels with display zoom. All three viewport options can be combined
+or used independently. Texture-lab, saved-preview and playroom defaults are
+unchanged; this is an API opt-in, not a new UI control.
+
+Regressions cover all octants, directional ties, axes/diagonals, both endpoints
+at every edge, crossing-line rejection, malformed input/allocation limits,
+tip colors, layering, parent suppression, inactive/omitted tips, bounds
+snapshots, cache reuse and reverse replay. Real-breed checks exercise
+**1,638 whisker rasters / 48,073 opaque pixels across 16 breeds**. Calico's
+17 material frames all change with native whiskers, and exercise **48 whole
+whisker rejections**. Wide-viewport pixels and combined ball/line/whisker
+replay remain exact.
+
+Checksum-pinned evidence: dispatch `0x467ff9 -> 0x467bf0`, both endpoint
+admission branches at `0x467c12..0x467c85`, inclusive X-major termination/ties
+at `0x467d78..0x467d92`, and Y-major termination/ties at
+`0x467e07..0x467e23`. Live twitch scheduling and the draw-port lifecycle remain
+unsupported; do not label this full native whisker or viewport parity.
+
+#### Native whisker twitch with explicit draw inputs
+
+The original whisker wrapper skips coincident endpoints first. For other
+whiskers it tests the **supplied draw counter modulo six**, not the animation
+frame index. On divisible counters it consumes one MSVCRT `rand` sample,
+including when the resulting offset is zero, and computes:
+
+```text
+factor = (rawSample >> 2) % 6 - 3
+dx = root.x - tip.x
+dy = tip.y - root.y
+divisor = 2 * sqrt(dx*dx + dy*dy)
+tip.x += signedRound(dy * factor / divisor)
+tip.y += signedRound(dx * factor / divisor)
+```
+
+`signedRound` rounds halves away from zero. Only the tip moves, using integer
+temporaries without wrapping the perturbed result back to signed short.
+The six factors are -3 through 2, not a symmetric random -3 through 3 range.
+**Twitch precedes endpoint viewport admission.** A tip can move out of or into
+the port; an eventually rejected whisker can still consume its random sample.
+Coincident endpoints and nondivisible counters consume none.
+
+The low-level rasterizer accepts
+`twitch: {counter, nextRandom}` in addition to its existing options. Counter
+must be signed-32-bit; the explicit provider must return raw integers 0..32767.
+Provider failures propagate. Overflowing signed-32-bit squared distances are
+outside the supported adapter and rejected, not approximated. Omitting twitch
+retains the unperturbed path exactly.
+
+Prepared replay accepts `whiskerTwitchFrames` alongside `nativeWhiskers: true`.
+Supply one `{ballState, samples}` row per geometry frame to read the verified
+serial directly from a complete `0x134`-byte snapshot. The earlier
+`{counter, samples}` form remains supported for explicit-input probes; supplying
+both sources is an error, even when their values agree. Each row has one raw sample or
+`null` per whisker in **definition order**. A required null sample fails with
+its frame and connection index. Null is valid when no draw occurs, including
+inactive/omitted/zero-radius roots, rejected circles, separately composed
+irises, whisker-tip roots, coincident points and nondivisible counters.
+Supplied samples for skipped connections are unused. The constructor copies
+both counters and sample arrays; reverse scrubbing, cache rebuilds and texture
+toggles never draw fresh randomness.
+
+**Counter source verified and connected.** `readNativeWhiskerCounter` reads the
+signed little-endian dword at `BallState + 4`, respecting offset byte views and
+leaving unrelated bytes untouched. The live draw wrapper passes the actor's
+current BallState (`actor + 0x31b8`) to body drawing, which forwards it to
+`DrawAllWhiskers`; that routine copies `+4` into the twitch block. This is the
+same serial already updated by `stepNativePrimaryDispatch`: reference capture
+copies the old state before incrementing current `+4`, and a pre-saved reference
+suppresses the increment. It is not the frame ID at `+0`, script frame count,
+an independently advancing draw clock or wall-clock time.
+
+Primary-dispatch output snapshots can now feed rendering directly, without a
+second counter. Tests retain one frame ID across dispatches with serials
+`6,6,7`, including the pre-saved-reference skip, and verify different supplied
+samples on the repeated serial. A divisible serial still permits a draw on
+each eligible invocation; it is not an RNG-deduplication key. Other tests cover
+signed wraparound, negative serials, offset views, malformed snapshots and
+source mutation after preview construction.
+
+This is still prepared replay, **not the live RNG seed/reseed schedule,
+cross-actor draw ordering or live update/presentation loop**. The
+[native CRT stream](#native-crt-random-stream) can supply its raw draws, but
+does not infer their global consumption order. It does not derive counters from
+the animation index or choose browser-random samples. The existing UI/playroom
+paths are unchanged. Achieving 1:1 live behavior still requires those original
+random inputs and their dispatch schedule.
+
+Checksum-pinned landmarks verify the live BallState argument at
+`0x481bb0..0x481bc7`, its body-draw forwarding at `0x459177` / `0x45971d`,
+the reference-capture serial source and increment at `0x47e705` / `0x47e73f`,
+the caller's counter copy at `0x458f03`,
+coincidence/modulo-six gate at `0x467e69`, single random draw and displacement
+arithmetic at `0x467e99`, signed half-rounding at `0x467f08` / `0x467f3a`,
+tip-only writes at `0x467fd1`, and subsequent thin-line call at `0x467ff9`.
+Synthetic tests cover all factors, discarded low random bits, modulo wrap,
+signed half ties, zero-draw branches, admission order, input snapshots and
+failure propagation. A controlled BallState/sample trace exercises 102 Calico
+surfaces across 17 material frames: an independent squared-integer rounding
+oracle matches every raster, six frames visibly change, and combined
+ball/line/whisker viewport replay remains exact. This trace is a test probe,
+not recorded original-game RNG state.
 
 #### Project Ball geometry reconstruction
 

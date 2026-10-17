@@ -1,4 +1,5 @@
 import { texturePlacement } from "./texture-placement.js";
+import { normalizePetzAngle } from "./motion.js";
 
 const identity = () => [[256, 0, 0], [0, 256, 0], [0, 0, 256]];
 const rounded = value => value < 0 ? -Math.floor(-value + .5) : Math.floor(value + .5);
@@ -55,6 +56,68 @@ function integerVector(value, low, high) {
     [0, 1, 2].every(index => Number.isInteger(value[index]) && value[index] >= low && value[index] <= high);
 }
 
+function validActorRotation(rotation) {
+  return rotation && typeof rotation === "object" && !Array.isArray(rotation) && ["yaw", "pitch", "roll", "tilt"].every(key =>
+    Number.isInteger(rotation[key]) && rotation[key] >= -128 && rotation[key] <= 128);
+}
+
+export function nativeActorTilt(base, yaw, referenceRotation) {
+  const signed32 = value => Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff;
+  if (!signed32(base)) throw new Error("Native actor tilt requires an explicit signed 32-bit base value.");
+  if (base === 0) return 0;
+  if (!signed32(yaw)) throw new Error("Native actor tilt requires signed 32-bit yaw.");
+  let heading = 0;
+  if (referenceRotation !== null) {
+    const [x, , z] = rotateRawPoint([0, 0, 100], referenceRotation);
+    if (x !== 0 || z !== 0) heading = rounded(Math.atan2(x, z) * 256 / (2 * Math.PI));
+  }
+  const angle = normalizePetzAngle((yaw + heading) | 0);
+  const distance = Math.abs(angle > 0 ? 64 - angle : angle + 64);
+  return (base - Math.trunc(distance / 10)) | 0;
+}
+
+export function validateNativeActorRotations(rotations, count) {
+  if (!Array.isArray(rotations) || rotations.length !== count ||
+      !Array.from(rotations).every(validActorRotation)) {
+    throw new Error("Actor rotations require explicit yaw, pitch, roll and resolved tilt from -128 through 128 for every frame.");
+  }
+}
+
+export function rotateNativeActorPoint(point, rotation) {
+  if (!integerVector(point, -0x80000000, 0x7fffffff) || !validActorRotation(rotation)) {
+    throw new Error("Actor rotation requires signed 32-bit XYZ and explicit yaw, pitch, roll and resolved tilt from -128 through 128.");
+  }
+  // Native fields +0x40/+0x48/+0x44/+0x4c use XZ, XY, YZ, then a separate YZ stage.
+  const rotated = rotateRawVector(point, [rotation.roll, rotation.yaw, rotation.pitch]);
+  return rotateRawVector(rotated, [rotation.tilt, 0, 0]);
+}
+
+function validCoordinateTransform(transform) {
+  return transform && typeof transform === "object" && !Array.isArray(transform) &&
+    integerVector(transform.scaleOffsets, -0x80000000, 0x7fffffff) &&
+    validActorRotation(transform.auxiliaryRotation);
+}
+
+export function validateNativeCoordinateTransforms(transforms, count) {
+  if (!Array.isArray(transforms) || transforms.length !== count ||
+      !Array.from(transforms).every(validCoordinateTransform)) {
+    throw new Error("Coordinate transforms require signed 32-bit XYZ scale offsets and an explicit numeric auxiliary rotation for every frame.");
+  }
+}
+
+export function transformNativeActorPoint(point, pointScale, transform = null, actorRotation = null) {
+  if (!integerVector(point, -32768, 32767) ||
+      !Number.isInteger(pointScale) || pointScale < -0x80000000 || pointScale > 0x7fffffff ||
+      (transform !== null && !validCoordinateTransform(transform))) {
+    throw new Error("Native coordinate transforms require signed-short XYZ, a signed 32-bit point scale and valid coordinate modifiers.");
+  }
+  let scaled = point.map((value, axis) =>
+    Math.imul(value, (pointScale + (transform?.scaleOffsets[axis] ?? 0)) | 0) >> 8);
+  if (transform !== null) scaled = rotateNativeActorPoint(scaled, transform.auxiliaryRotation);
+  // Keep full integers through both rotations; callers perform the final short writes.
+  return actorRotation === null ? scaled : rotateNativeActorPoint(scaled, actorRotation);
+}
+
 export function rotateHeadPoint(point, rotation, pivot = null) {
   if (!integerVector(point, -0x80000000, 0x7fffffff) ||
       !integerVector(rotation, -128, 128) ||
@@ -82,14 +145,15 @@ export function rotateHeadPoint(point, rotation, pivot = null) {
   return [x, y, z].map((value, axis) => (value + (pivot?.[axis] ?? 0)) | 0);
 }
 
-export function rotationBasis(rotation, headRotation = null) {
+export function rotationBasis(rotation, headRotation = null, actorRotation = null) {
   return identity().map(point => {
     const raw = rotateRawPoint(point, rotation);
-    return headRotation === null ? raw : rotateHeadPoint(raw, headRotation);
+    const head = headRotation === null ? raw : rotateHeadPoint(raw, headRotation);
+    return actorRotation === null ? head : rotateNativeActorPoint(head, actorRotation);
   });
 }
 
-export function rawOrientationTrace(rotations, width, height, diameter, headRotations = null, sampling = null) {
+export function rawOrientationTrace(rotations, width, height, diameter, headRotations = null, sampling = null, actorRotations = null) {
   if (!Array.isArray(rotations) || rotations.length < 1 || rotations.length > 4096) {
     throw new Error("Raw orientation trace requires 1 through 4096 frames");
   }
@@ -101,6 +165,7 @@ export function rawOrientationTrace(rotations, width, height, diameter, headRota
       !Array.from(sampling).every(value => typeof value === "boolean"))) {
     throw new Error("Texture sampling gates require one explicit boolean per raw frame.");
   }
+  if (actorRotations !== null) validateNativeActorRotations(actorRotations, rotations.length);
   const diameters = Array.isArray(diameter) ? diameter : null;
   if (diameters) {
     if (diameters.length !== rotations.length ||
@@ -115,12 +180,14 @@ export function rawOrientationTrace(rotations, width, height, diameter, headRota
   let horizontal = 0, vertical = 0;
   return rotations.map((rotation, index) => {
     const headRotation = headRotations?.[index] ?? null;
-    const basis = rotationBasis(rotation, headRotation);
+    const actorRotation = actorRotations?.[index] ?? null;
+    const basis = rotationBasis(rotation, headRotation, actorRotation);
     const head = headRotation === null ? {} : { headRotation: [...headRotation] };
+    const actor = actorRotation === null ? {} : { actorRotation: { ...actorRotation } };
     const currentDiameter = diameters ? diameters[index] : diameter;
     // The native zero-radius draw guard skips both basis updates and sampling.
     if (diameters && currentDiameter === 0) {
-      return { rotation: [...rotation], ...head, deltaX: 0, deltaY: 0, horizontal, vertical, placement: null };
+      return { rotation: [...rotation], ...head, ...actor, deltaX: 0, deltaY: 0, horizontal, vertical, placement: null };
     }
     const relativeZ = [0, 1, 2].map(column =>
       // Native integer zero has no sign; JS -0 would reverse atan2 at the seam.
@@ -132,7 +199,7 @@ export function rawOrientationTrace(rotations, width, height, diameter, headRota
     horizontal += deltaX;
     vertical += deltaY;
     const placement = sampling?.[index] === false ? null : texturePlacement(width, height, currentDiameter, horizontal, vertical);
-    const frame = { rotation: [...rotation], ...head, deltaX, deltaY, horizontal, vertical, placement };
+    const frame = { rotation: [...rotation], ...head, ...actor, deltaX, deltaY, horizontal, vertical, placement };
     if (placement) {
       horizontal = placement.horizontal;
       vertical = placement.vertical;

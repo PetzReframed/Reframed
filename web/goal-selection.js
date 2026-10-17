@@ -186,6 +186,37 @@ export function registerGoalIdentity(registry, goal) {
   return { registry: next, index: added ? registry.length : existing, added };
 }
 
+export function nativeTimerRandomSeed(milliseconds) {
+  if (!Number.isInteger(milliseconds) || milliseconds < 0 || milliseconds > 0xffffffff) {
+    throw new Error("Native random timer seeding requires an unsigned 32-bit millisecond sample.");
+  }
+  return Math.floor(milliseconds / 17) >>> 0;
+}
+
+export class NativeRandom {
+  #state;
+
+  constructor(seed) {
+    this.reseed(seed);
+  }
+
+  get state() {
+    return this.#state;
+  }
+
+  reseed(seed) {
+    if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
+      throw new Error("Native random seeding requires an explicit unsigned 32-bit state.");
+    }
+    this.#state = seed >>> 0;
+  }
+
+  next() {
+    this.#state = (Math.imul(this.#state, 214013) + 2531011) >>> 0;
+    return (this.#state >>> 16) & 32767;
+  }
+}
+
 export function randomSample(nextRandom) {
   const sample = nextRandom();
   if (!Number.isInteger(sample) || sample < 0 || sample > 32767) {

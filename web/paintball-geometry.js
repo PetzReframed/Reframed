@@ -1,11 +1,12 @@
 import { nativeBallSize } from "./ball-surface.js";
-import { rotateRawPoint, rotateHeadPoint } from "./texture-orientation.js";
+import { rotateRawPoint, rotateHeadPoint, rotateNativeActorPoint, validateNativeActorRotations,
+  validateNativeCoordinateTransforms } from "./texture-orientation.js";
 import { validateAddedActivityFrames, ballVisibleAtFrame } from "./renderer.js";
 
 const round = value => Math.sign(value) * Math.floor(Math.abs(value) + .5);
 
 export function nativePaintballGeometry({ parentExtent, sizePercent, direction, project = true,
-  rotation = [0, 0, 0], headRotation = null, actorYaw = 0, cameraAngle = 0 }) {
+  rotation = [0, 0, 0], headRotation = null, actorYaw = 0, cameraAngle = 0, actorRotation = null }) {
   if (!Number.isInteger(parentExtent) || parentExtent < 0 || parentExtent > 128 ||
       !Number.isInteger(sizePercent) || sizePercent < 0 || sizePercent > 100 || typeof project !== "boolean") {
     throw new Error("Paintball geometry requires parent extent 0..128, size 0..100 percent and a boolean projection flag.");
@@ -17,13 +18,16 @@ export function nativePaintballGeometry({ parentExtent, sizePercent, direction, 
   if (!Number.isInteger(actorYaw) || actorYaw < -128 || actorYaw > 128 || !Number.isFinite(cameraAngle)) {
     throw new Error("Paintball transforms require native yaw from -128 through 128 and a finite preview camera angle.");
   }
+  if (actorRotation !== null && actorYaw !== 0) {
+    throw new Error("Paintball actor rotation cannot be combined with legacy actor yaw.");
+  }
   const length = Math.hypot(...direction);
   if (!length || !Number.isFinite(length)) throw new Error("Paintball direction must have a finite nonzero length.");
   const normal = direction.map(value => value / length), normalLength = Math.hypot(...normal);
   const parentSize = parentExtent - 1, radius = Math.trunc(parentSize / 2);
   let point = rotateRawPoint(normal.map(value => round(value * radius / normalLength)), rotation);
   if (headRotation !== null) point = rotateHeadPoint(point, headRotation);
-  point = rotateHeadPoint(point, [actorYaw, 0, 0]);
+  point = actorRotation === null ? rotateHeadPoint(point, [actorYaw, 0, 0]) : rotateNativeActorPoint(point, actorRotation);
   if (cameraAngle !== 0) {
     // The optional preview camera is not a native actor rotation.
     const radians = (cameraAngle % 360) * Math.PI / 180, [x, y, z] = point;
@@ -70,6 +74,18 @@ export function preparePaintballFrames(model, cameraAngle = 0) {
         frame.yaw < -128 || frame.yaw > 128)))) {
     throw new Error("Paintball preparation requires aligned native actor yaw and a finite preview camera angle.");
   }
+  if (model.actorRotationFrames !== undefined) {
+    validateNativeActorRotations(model.actorRotationFrames, frames);
+    if (model.motionFrames !== undefined || model.frameGlueBalls !== undefined) {
+      throw new Error("Prepared actor rotations cannot be combined with unapplied script motion/glue.");
+    }
+  }
+  if (model.coordinateTransformFrames !== undefined) {
+    validateNativeCoordinateTransforms(model.coordinateTransformFrames, frames);
+    if (model.motionFrames !== undefined || model.frameGlueBalls !== undefined) {
+      throw new Error("Prepared coordinate transforms cannot be combined with unapplied script motion/glue.");
+    }
+  }
   const members = model.headRotationBalls === undefined ? [] : model.headRotationBalls;
   if (!Array.isArray(members) || new Set(members).size !== members.length ||
       Array.from(members).some(id => !Number.isInteger(id) || id < 0 || id >= count) ||
@@ -98,6 +114,7 @@ export function preparePaintballFrames(model, cameraAngle = 0) {
       rotation: model.frameRotations[frame][mark.ball],
       headRotation: head.has(mark.ball) ? model.headRotationFrames[frame] : null,
       actorYaw: model.motionFrames?.[frame].yaw ?? 0, cameraAngle,
+      actorRotation: model.actorRotationFrames?.[frame] ?? null,
     });
   }));
 }

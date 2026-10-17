@@ -5,7 +5,7 @@ import { goalRequestWeight, chooseGoalRequest, idleGoalFilter, initialIdlePlan, 
   lookupGoalAssociation, validateGoalAssociations, projectGoalAttitude, resolveGoalAssociationToken,
   createDefaultGoalRegistry, registerGoalIdentity, matchBehaviorTrait,
   distantDogBarkingFilter, distantDogBarkingPlan, patchBackYardScripts,
-  createCatMomentState, stepCatMoment, evaluatePetScriptCallback } from "/goal-selection.js";
+  createCatMomentState, stepCatMoment, evaluatePetScriptCallback, NativeRandom, nativeTimerRandomSeed } from "/goal-selection.js";
 import { NATIVE_GOAL_LABELS, NATIVE_DEFAULT_GOAL_CODES, NATIVE_DEFAULT_GOAL_LIBRARY_ID,
   NATIVE_BACK_YARD_GOAL } from "/native-goals.js";
 import { createTransitionModel } from "/transitions.js";
@@ -46,6 +46,56 @@ const patchState = Object.freeze({ stamps: Object.freeze([0,1,2,3,4,5,6,7]), pat
 const patchInput = Object.freeze({ petId: "pet", matchedPetIds: Object.freeze(["pet"]), downloadedActionCount: 0,
   removeDownloadRequested: false, petFlag3e0c: false, controllerFlag20: true });
 const patchRequest = Object.freeze({script:"\\ptzfiles\\dog\\_dog_backyard\\_dog_backyard.scp",flag:false});
+await test("native random streams match independent system CRT seed vectors", () => {
+  const vectors=[
+    [0,[38,7719,21238,2437,8855,11797,8365,32285,10450,30612,5853,28100]],
+    [1,[41,18467,6334,26500,19169,15724,11478,29358,26962,24464,5705,28145]],
+    [0x80000000,[38,7719,21238,2437,8855,11797,8365,32285,10450,30612,5853,28100]],
+    [0xffffffff,[35,29739,3374,11141,31308,7870,5253,2445,26706,3992,6001,28056]],
+    [252645135,[38,32145,8622,29934,15958,21203,21675,7400,30682,13626,5862,22315]],
+  ];
+  for(const [seed,expected] of vectors) {
+    const random=new NativeRandom(seed);
+    equal(expected.map(()=>random.next()),expected);
+    random.reseed(seed);
+    equal(expected.map(()=>random.next()),expected);
+  }
+  const first=new NativeRandom(1),second=new NativeRandom(1);
+  first.next();first.next();
+  equal(second.next(),41);
+});
+await test("native random state wraps exactly, snapshots resume and failed reseeds retain state", () => {
+  const random=new NativeRandom(0xffffffff);
+  let exact=0xffffffffn;
+  for(let i=0;i<10000;i++) {
+    exact=(exact*214013n+2531011n)&0xffffffffn;
+    equal(random.next(),Number((exact>>16n)&32767n));
+    equal(random.state,Number(exact));
+  }
+  const resumed=new NativeRandom(random.state);
+  for(let i=0;i<32;i++) equal(random.next(),resumed.next());
+  const before=random.state;
+  for(const invalid of [undefined,null,false,-1,1.5,NaN,Infinity,0x100000000,"1"]) {
+    let rejected=false;
+    try {random.reseed(invalid);} catch(error) {if(!(error instanceof Error)) throw error;rejected=true;}
+    assert(rejected && random.state===before,"Bad reseed silently changed the shared stream");
+    rejected=false;
+    try {new NativeRandom(invalid);} catch(error) {if(!(error instanceof Error)) throw error;rejected=true;}
+    assert(rejected,"Native stream invented a default seed");
+  }
+});
+await test("native random timer seeding divides unsigned milliseconds by seventeen", () => {
+  assert(Object.is(nativeTimerRandomSeed(-0),0) && Object.is(new NativeRandom(-0).state,0),"Native unsigned seed retained a negative zero");
+  for(const [milliseconds,seed] of [[0,0],[16,0],[17,1],[33,1],[34,2],[17000,1000],[0xffffffff,252645135]]) {
+    equal(nativeTimerRandomSeed(milliseconds),seed);
+    equal(new NativeRandom(nativeTimerRandomSeed(milliseconds)).state,seed);
+  }
+  for(const invalid of [-1,1.5,NaN,Infinity,0x100000000,null,undefined,"17"]) {
+    let rejected=false;
+    try {nativeTimerRandomSeed(invalid);} catch(error) {if(!(error instanceof Error)) throw error;rejected=true;}
+    assert(rejected,"Invalid timer sample was converted into a random seed");
+  }
+});
 await test("Back Yard patch slot uses the last identity match and defaults absent or ninth-plus matches to zero", () => {
   for (const [matchedPetIds,slot] of [[[],0],[["other"],0],[["pet","other","pet"],2],
     [[...Array(7).fill("other"),"pet"],7],[["pet",...Array(7).fill("other"),"pet"],0]]) {
@@ -2040,7 +2090,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
         rate:20,acceleration:10,damping:.9,braking:0,aimEnabled:true})):Array(59).fill(null);
       channels[0]={...channels[0],aimEnabled:true,value:9,velocity:2,target:42};
       let state={words:prepared.words,cursor:0,selector:prepared.selector,ballState:new Uint8Array(0x134),
-        channels,slots:[],look:null,scriptFrameCount:777,callStack:[],
+        channels,slots:[],look:null,swing:null,scriptFrameCount:777,callStack:[],
         blockState:{stack:[],previousResults:Array(10).fill(0)},
         actionState:{currentAction:-1,liveState:116,plannedState:prepared.plannedState,callDepth:0,
           queueCapacity:6,transitionSuppressed:prepared.transitionSuppressed,field1d8:0,flag3014:true,
@@ -2217,6 +2267,45 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
           "Installed prediction skipped tracked refresh");
         equal([trackedPrediction.state.look,trackedPrediction.state.channels[3],trackedPrediction.state.geometry.bodyAlignment],
           [tracked.state.look,tracked.state.channels[3],tracked.state.geometry.bodyAlignment]);
+        const swingInput={...trackedInput,swing:{verticalDivisor:2}};
+        const swingStart={...root,deferredAlignment:false,
+          swing:{target:{holdPoint:{x:30,y:-11}},alternateX:false,alternateY:true,growLength:true,length:7,damping:.1}};
+        const swingView=new DataView(swingStart.ballState.slice().buffer);
+        swingView.setInt32(0x48,64,true);swingView.setInt32(0x44,-64,true);
+        swingStart.ballState=new Uint8Array(swingView.buffer);
+        const swung=advance(swingStart,swingInput,unexpectedSample);
+        equal([swung.frameId,swung.state.swing.length,swung.state.channels[1].value,
+          swung.state.channels[2].value,swung.state.channels[1].swing.velocity],[8810,10,44,-44,-1]);
+        const swingPrediction=stepNativePostPublicationTail({...swung.state,deferredAlignment:true},
+          unexpectedSample,swingInput);
+        equal(swingPrediction.events.filter(event=>event.kind==="prediction-frame").map(event=>event.frameId),frames.slice(1));
+        equal([swingPrediction.state.swing,swingPrediction.state.channels[1],swingPrediction.state.channels[2]],
+          [swung.state.swing,swung.state.channels[1],swung.state.channels[2]]);
+        let movingSwing=swung.state;
+        const movingFrames=[swung.frameId];
+        for(let tick=1;tick<frames.length;tick++) {
+          const prior=movingSwing;
+          const point={x:30+tick*3,y:-11-tick*2};
+          movingSwing={...prior,swing:{...prior.swing,target:{holdPoint:point}}};
+          const before=JSON.stringify(movingSwing);
+          const updated=advance(movingSwing,swingInput,unexpectedSample);
+          equal(JSON.stringify(movingSwing),before);
+          equal(updated.events.find(event=>event.kind==="swing-targets").point,point);
+          equal([updated.state.channels[1].swing.previousTarget,updated.state.channels[2].swing.previousTarget],
+            [prior.channels[1].target,prior.channels[2].target]);
+          equal([updated.state.channels[1].target,updated.state.channels[2].target],
+            [-point.x,-Math.trunc(point.y/2)]);
+          const pose=new DataView(updated.state.ballState.buffer);
+          equal([pose.getInt32(0x48,true),pose.getInt32(0x44,true)],
+            [updated.state.channels[1].value,updated.state.channels[2].value]);
+          assert([1,2].every(channel=>Number.isFinite(updated.state.channels[channel].swing.velocity)),
+            "Installed moving swing produced nonfinite angular history");
+          movingFrames.push(updated.frameId);
+          movingSwing=updated.state;
+        }
+        equal(movingFrames,frames);
+        const swingDone=advance(movingSwing,swingInput,unexpectedSample);
+        equal([swingDone.frameId,swingDone.complete,swingDone.state.actionState.callDepth],[null,true,0]);
       }
       equal(done.state.blockState.previousResults[0],Number(shellField30!==0));
       equal(done.state.channels[0],{...channels[0],aimEnabled:false,value:dispatch?0:9});

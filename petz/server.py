@@ -78,13 +78,20 @@ def query_value(query: dict[str, list[str]], key: str) -> str | None:
     return values[0]
 
 
-def query_integer(query: dict[str, list[str]], key: str) -> int | None:
+def query_integer(query: dict[str, list[str]], key: str, *, max_digits: int = 8) -> int | None:
     value = query_value(query, key)
     if value is None:
         return None
-    if not value.isascii() or not value.isdigit() or len(value) > 8:
-        raise RequestError(f"{key} must be a non-negative integer of at most 8 digits")
+    if not value.isascii() or not value.isdigit() or len(value) > max_digits:
+        raise RequestError(f"{key} must be a non-negative integer of at most {max_digits} digits")
     return int(value)
+
+
+def query_variation_seed(query: dict[str, list[str]]) -> int | None:
+    seed = query_integer(query, "variationSeed", max_digits=10)
+    if seed is not None and seed > 0xffffffff:
+        raise RequestError("variationSeed must be an unsigned 32-bit integer")
+    return seed
 
 
 def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
@@ -163,7 +170,8 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                 if not isinstance(payload, dict) or set(payload) != {"frameIds"}:
                     raise RequestError("Frame request must contain only frameIds")
                 frames = self.frame_ids(payload["frameIds"], MAX_FRAME_TRACE)
-                self.send_json(200, store.model(breed_id, frame_ids=frames))
+                seed = query_variation_seed(parse_qs(parsed.query, keep_blank_values=True))
+                self.send_json(200, store.model(breed_id, frame_ids=frames, variation_seed=seed))
             except RequestError as exc:
                 if individual:
                     LOG.warning("Invalid individual preview request")
@@ -222,18 +230,22 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     if breed_id not in store.breeds:
                         self.send_json(404, {"error": "Unknown breed"})
                         return
-                    if parsed.query:
-                        raise RequestError("Age metadata does not accept query parameters")
-                    self.send_json(200, store.age_anatomy(breed_id) if anatomy else store.age_scales(breed_id))
+                    query = parse_qs(parsed.query, keep_blank_values=True)
+                    if set(query) - {"variationSeed"}:
+                        raise RequestError("Age metadata accepts only the variationSeed query parameter")
+                    seed = query_variation_seed(query)
+                    self.send_json(200, store.age_anatomy(breed_id, variation_seed=seed) if anatomy else
+                                   store.age_scales(breed_id, variation_seed=seed))
                 elif parsed.path.startswith("/api/texture-model/"):
                     breed_id = parsed.path.removeprefix("/api/texture-model/")
                     if breed_id not in store.breeds:
                         self.send_json(404, {"error": "Unknown breed"})
                         return
-                    animation = query_integer(parse_qs(parsed.query, keep_blank_values=True), "animation")
+                    query = parse_qs(parsed.query, keep_blank_values=True)
+                    animation = query_integer(query, "animation")
                     if animation is None:
                         raise RequestError("Texture body preview requires animation")
-                    self.send_json(200, store.texture_model(breed_id, animation))
+                    self.send_json(200, store.texture_model(breed_id, animation, variation_seed=query_variation_seed(query)))
                 elif parsed.path.startswith("/api/orientation/"):
                     breed_id = parsed.path.removeprefix("/api/orientation/")
                     if breed_id not in store.breeds:
@@ -252,7 +264,8 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                         self.send_json(404, {"error": "Unknown breed"})
                         return
                     if prefix == "/api/textures/":
-                        self.send_json(200, textures.describe(breed_id))
+                        seed = query_variation_seed(parse_qs(parsed.query, keep_blank_values=True))
+                        self.send_json(200, textures.describe(breed_id, variation_seed=seed))
                     else:
                         query = parse_qs(parsed.query, keep_blank_values=True)
                         index = query_integer(query, "index")
@@ -314,7 +327,7 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     if breed_id not in store.breeds:
                         self.send_json(404, {"error": "Unknown breed"})
                         return
-                    query = parse_qs(parsed.query)
+                    query = parse_qs(parsed.query, keep_blank_values=True)
                     raw_animation = query.get("animation", ["0"])
                     if len(raw_animation) != 1 or not raw_animation[0].isascii() or not raw_animation[0].isdigit():
                         self.send_json(400, {"error": "Animation must be a non-negative integer"})
@@ -322,7 +335,8 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     if len(raw_animation[0]) > 4:
                         self.send_json(400, {"error": "Animation index is too large"})
                         return
-                    self.send_json(200, store.model(breed_id, int(raw_animation[0])))
+                    self.send_json(200, store.model(breed_id, int(raw_animation[0]),
+                                                   variation_seed=query_variation_seed(query)))
                 elif parsed.path.startswith("/api/scenes/"):
                     scene_id = parsed.path.removeprefix("/api/scenes/")
                     if scene_id not in store.scenes:

@@ -71,7 +71,12 @@ export function rasterNativePaintball({ parent, geometry, mark, lookup, source =
     material: mark, lookup, source, horizontal, vertical });
 }
 
-export function preparePaintballRendering(model, pixels, parentTextures, cameraAngle = 0) {
+export function preparePaintballRendering(model, pixels, parentTextures, cameraAngle = 0, parentAdmission = null) {
+  if (parentAdmission !== null && (!Array.isArray(parentAdmission) || parentAdmission.length !== model.frameRadii?.length ||
+      !Array.from(parentAdmission).every(frame => Array.isArray(frame) && frame.length === model.balls.length &&
+        Array.from(frame).every(value => typeof value === "boolean")))) {
+    throw new Error("Paintball parent admission requires one boolean per ball and geometry frame.");
+  }
   const materials = markingFrames(model), rows = materials[0], geometry = preparePaintballFrames(model, cameraAngle);
   const rowFrames = geometry.map((_, frame) => materials[model.nativeShading === undefined ? 0 : frame]);
   if (rowFrames.some(frame => frame.length !== rows.length ||
@@ -104,6 +109,7 @@ export function preparePaintballRendering(model, pixels, parentTextures, cameraA
     const mark = rowFrames[frameIndex][index], ball = model.balls[mark.ball];
     const parent = { ...ball, radius: model.frameRadii[frameIndex][mark.ball] };
     if (!byBall.has(mark.ball) || !ballVisibleAtFrame(model, mark.ball, frameIndex) ||
+        parentAdmission?.[frameIndex][mark.ball] === false ||
         nativeBallSize(parent.radius, parent.fuzz, parent.outline).size < 4) return null;
     const source = sourceFrames[frameIndex].get(index), state = offsets[index], trace = parentTextures.get(mark.ball)?.trace;
     if (source && trace) {

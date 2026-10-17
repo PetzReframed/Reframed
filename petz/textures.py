@@ -143,9 +143,12 @@ class TextureLibrary:
 
     @lru_cache(maxsize=8)
     def definitions(self, breed_id: str) -> tuple[list[tuple[str, int]], dict]:
-        _, sections = self.assets.breed_definition(breed_id)
+        return self._prepare_definitions(breed_id)
+
+    def _prepare_definitions(self, breed_id: str, *, variation_seed: int | None = None) -> tuple[list[tuple[str, int]], dict]:
+        _, sections = self.assets.breed_definition(breed_id, variation_seed=variation_seed)
         definitions = texture_list(sections.get("texture list", []))
-        model = self.assets.model(breed_id)
+        model = self.assets.model(breed_id, variation_seed=variation_seed)
         for ball in model["balls"]:
             value = ball["texture"]
             if not isinstance(value, (int, float)) or value != int(value) or not -1 <= value < len(definitions):
@@ -228,11 +231,25 @@ class TextureLibrary:
         if len(requests) > 64:
             raise AssetError("Individual preview exceeds the 64-texture limit")
         result = []
+        sources = set()
+        remaps = {}
         for index, color in sorted(requests):
             name, mode = definitions[index]
             _, _, _, data = self._resource_named(breed_id, name)
             _, _, _, _, png = self._render(breed_id, data, mode, color)
-            result.append({"key": f"{index}:{color}", "png": base64.b64encode(png).decode("ascii")})
+            item = {"key": f"{index}:{color}", "png": base64.b64encode(png).decode("ascii")}
+            if index not in sources:
+                width, height, indices, _ = indexed_bitmap(data)
+                if width > 256 or height > 256:
+                    raise AssetError("Individual texture dimensions exceed the native tile")
+                if mode not in remaps:
+                    mappings = b"".join(remap_pixels(bytes(range(256)), mode, target, self.tables())
+                                        for target in range(10, 150))
+                    remaps[mode] = base64.b64encode(mappings).decode("ascii")
+                item["source"] = {"width": width, "height": height,
+                                  "indices": base64.b64encode(indices).decode("ascii"), "remaps": remaps[mode]}
+                sources.add(index)
+            result.append(item)
         return result
 
     def clip(self, breed_id: str, index: int, color: int | None = None, *, persist: bool = True) -> tuple[dict, bytes]:
@@ -267,8 +284,9 @@ class TextureLibrary:
             atomic_write(self.manifest, json.dumps({"version": TEXTURE_VERSION, "entries": self.entries},
                                                    indent=2, sort_keys=True).encode("utf-8"))
 
-    def describe(self, breed_id: str, *, persist: bool = True) -> dict:
-        definitions, model = self.definitions(breed_id)
+    def describe(self, breed_id: str, *, persist: bool = True, variation_seed: int | None = None) -> dict:
+        definitions, model = (self.definitions(breed_id) if variation_seed is None else
+                              self._prepare_definitions(breed_id, variation_seed=variation_seed))
         textures = []
         for index, _ in enumerate(definitions):
             used = [i for i, ball in enumerate(model["balls"]) if ball["texture"] == index]
@@ -287,6 +305,7 @@ class TextureLibrary:
                              "baseBalls": [{"id": i, "color": model["balls"][i]["colorIndex"]}
                                            for i in used if i < model["baseBallCount"]]})
         return {"breed": model["breed"], "textures": textures,
+                **({"source": {"variationSeed": variation_seed}} if variation_seed is not None else {}),
                 "limitations": ["Swatches reconstruct normal-circle palette remapping, not animated surface placement.",
                                 "Texture rotation, tiling scale, fuzz, outlines and paintballs are not applied.",
                                 "Colors use the same adult-breed palette as the current geometry renderer.",

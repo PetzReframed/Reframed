@@ -1,0 +1,4866 @@
+import csv
+from hashlib import sha256
+from io import StringIO
+import json
+import math
+import os
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from petz.assets import AssetError, PeFile
+from petz.scp import command_table
+from tests.test_assets import synthetic_pe
+from tools.export_sprite_inventory import (
+    OUTPUT, WORKBOOK, build_inventory, class_metadata, deleting_destructor, engine_sprite_bases, export_inventory,
+    named_exports, primary_sprite_metadata, vtable_slots, workbook_columns,
+)
+
+
+def sprite_fixture(image_base=0x400000):
+    data = synthetic_pe()
+    struct.pack_into("<I", data, 180, image_base)
+    struct.pack_into("<I", data, 412, 0x60000020)
+
+    def va(offset):
+        return image_base + 4096 + offset - 512
+
+    for offset, name in ((660, b".?AVSprite_Test@@\0"), (704, b".?AVToySprite@@\0")):
+        struct.pack_into("<II", data, offset, va(1008), 0)
+        data[offset + 8:offset + 8 + len(name)] = name
+    struct.pack_into("<IIIII", data, 752, 0, 0, 0, va(660), va(776))
+    struct.pack_into("<IIII", data, 776, 0, 0, 2, va(792))
+    struct.pack_into("<II", data, 792, va(800), va(824))
+    struct.pack_into("<IIiiiI", data, 800, va(660), 1, 0, -1, 0, 0)
+    struct.pack_into("<IIiiiI", data, 824, va(704), 0, 0, -1, 0, 0)
+    struct.pack_into("<II", data, 856, va(752), va(1008))
+    data[1008] = 0xC3
+    return data
+
+
+def engine_fixture():
+    data = sprite_fixture()
+    data.extend(b"\0" * (4096 - len(data)))
+    struct.pack_into("<I", data, 208, 0x4000)
+    struct.pack_into("<I", data, 384, 0x2000)
+    struct.pack_into("<I", data, 392, len(data) - 512)
+
+    def va(offset):
+        return 0x400000 + 4096 + offset - 512
+
+    struct.pack_into("<IIIII", data, 1024, 0, 0x30, 0, va(660), va(776))
+    struct.pack_into("<III", data, 1048, va(1024), va(1009), 0)
+    struct.pack_into("<IIIII", data, 1080, 0, 0, 0, va(704), va(1100))
+    struct.pack_into("<IIII", data, 1100, 0, 0, 1, va(1116))
+    struct.pack_into("<I", data, 1116, va(824))
+    struct.pack_into("<III", data, 1120, va(1080), va(1010), 0)
+    struct.pack_into("<III", data, 860, va(1008), va(1009), 0)
+    data[1009:1011] = b"\xc3\xc3"
+    return data
+
+
+def deletion_fixture():
+    data = engine_fixture()
+    wrapper = bytes.fromhex(
+        "56 8b f1 e8 00 00 00 00 8d 8e 30 00 00 00 e8 00 00 00 00 "
+        "f6 44 24 08 01 74 09 56 e8 00 00 00 00 83 c4 04 8b c6 5e c2 04 00")
+    data[2300:2300 + len(wrapper)] = wrapper
+    struct.pack_into("<I", data, 860, 0x4016FC)
+    for position, target in ((3, 0x4011F0), (14, 0x4011F1), (27, 0x4011F2)):
+        struct.pack_into("<i", data, 2300 + position + 1, target - (0x4016FC + position + 5))
+    return data
+
+
+def add_exports(data, entries):
+    def rva(offset):
+        return 4096 + offset - 512
+
+    struct.pack_into("<II", data, 248, rva(1400), 100)
+    struct.pack_into("<IIHHIIIIIII", data, 1400, 0, 0, 0, 0, 0, 17,
+                     len(entries), len(entries), rva(1520), rva(1600), rva(1680))
+    cursor = 1800
+    for index, (name, target) in enumerate(entries):
+        struct.pack_into("<I", data, 1520 + index * 4, target)
+        struct.pack_into("<I", data, 1600 + index * 4, rva(cursor))
+        struct.pack_into("<H", data, 1680 + index * 2, index)
+        encoded = name.encode("ascii") + b"\0"
+        data[cursor:cursor + len(encoded)] = encoded
+        cursor += len(encoded)
+
+
+def imported_symbols(pe, image_base):
+    def read(rva, fmt):
+        return struct.unpack_from(fmt, pe.data, pe.rva_offset(rva, struct.calcsize(fmt)))
+
+    def text(rva):
+        offset = pe.rva_offset(rva, 1)
+        return pe.data[offset:pe.data.index(0, offset)].decode("ascii")
+
+    header = struct.unpack_from("<I", pe.data, 60)[0]
+    directory = struct.unpack_from("<I", pe.data, header + 128)[0]
+    result = {}
+    while True:
+        original, stamp, chain, name, iat = read(directory, "<5I")
+        if not any((original, stamp, chain, name, iat)):
+            return result
+        index = 0
+        while entry := read((original or iat) + index * 4, "<I")[0]:
+            symbol = entry & 0xFFFF if entry & 0x80000000 else text(entry + 2)
+            result[image_base + iat + index * 4] = (text(name), symbol)
+            index += 1
+        directory += 20
+
+
+def imported_executable_target(pe, image_base, imports, exports, target):
+    offset = pe.rva_offset(target - image_base, 6)
+    if pe.data[offset:offset + 2] != b"\xff\x25":
+        return None
+    dll, ordinal = imports[struct.unpack_from("<I", pe.data, offset + 2)[0]]
+    if dll.lower() == "petz 5.exe" and isinstance(ordinal, int):
+        return exports[ordinal]
+    return None
+
+
+class SpriteInventoryTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.game = self.root / "game"
+        (self.game / "Resource").mkdir(parents=True)
+        self.exe = self.game / "Petz 5.exe"
+        self.data = sprite_fixture()
+        self.exe.write_bytes(self.data)
+        self.workbook = self.root / "reference.tsv"
+        self.workbook.write_text(
+            "cell\ttype\tvalue\tformula\nD1\ts\tSprite_Test\t\nE1\ts\tSprite_Test\t\n"
+            "F1\ts\tSprite Test\t\nD3\tn\t0.0\t\nC3\ts\tType\t\n", encoding="utf-8")
+
+    def metadata(self, data=None):
+        self.exe.write_bytes(self.data if data is None else data)
+        return primary_sprite_metadata(PeFile(self.exe))
+
+    def test_recovers_qualified_addresses_without_assuming_raw_offsets_equal_rvas(self):
+        for base in (0x400000, 0x10000000):
+            with self.subTest(base=base):
+                result = self.metadata(sprite_fixture(base))
+                self.assertEqual(result["imageBase"], f"{base:#010x}")
+                self.assertEqual(len(result["types"]), 1)
+                entry = result["types"][0]
+                self.assertEqual(entry["name"], "Sprite_Test")
+                self.assertEqual(entry["fileOffset"], 660)
+                self.assertEqual(entry["typeDescriptor"], f"{base + 4244:#010x}")
+                table, = entry["primaryTables"]
+                self.assertEqual(table["locator"], f"{base + 4336:#010x}")
+                self.assertEqual(table["directBases"], ["ToySprite"])
+                self.assertEqual([row["name"] for row in table["hierarchy"]], ["Sprite_Test", "ToySprite"])
+                self.assertEqual(table["vtables"], [{"address": f"{base + 4444:#010x}",
+                                                     "firstFunction": f"{base + 4592:#010x}"}])
+                self.assertEqual(table["hierarchy"][1]["vbtableDisplacement"], -1)
+
+    def test_missing_primary_table_remains_unresolved_not_invented_from_class_name(self):
+        for offset, value in ((756, 12), (860, 0), (412, 0x40000040)):
+            with self.subTest(offset=offset):
+                data = self.data[:]
+                struct.pack_into("<I", data, offset, value)
+                result = self.metadata(data)
+                self.assertEqual(result["types"][0]["name"], "Sprite_Test")
+                self.assertEqual(result["types"][0]["primaryTables"], [])
+
+    def test_bad_hierarchy_signature_count_pointer_root_and_subtree_fail(self):
+        for offset, value in ((776, 1), (784, 0), (784, 257), (788, 0xFFFFFFFF),
+                              (800, 0x4010C0), (804, 0), (828, 2)):
+            with self.subTest(offset=offset, value=value):
+                data = self.data[:]
+                struct.pack_into("<I", data, offset, value)
+                with self.assertRaises(AssetError):
+                    self.metadata(data)
+
+    def test_base_name_must_be_supported_and_null_terminated(self):
+        for offset in (712, 727):
+            with self.subTest(offset=offset):
+                data = self.data[:]
+                data[offset] = ord("X")
+                with self.assertRaisesRegex(AssetError, "RTTI type"):
+                    self.metadata(data)
+
+    def test_secondary_tables_are_opt_in_and_construction_tables_are_excluded(self):
+        data = engine_fixture()
+        before = self.metadata(data)
+        result = class_metadata(PeFile(self.exe), {"Sprite_Test"}, include_secondary=True)["types"][0]
+        self.assertEqual(result["primaryTables"], before["types"][0]["primaryTables"])
+        secondary, = result["secondaryTables"]
+        self.assertEqual(secondary["objectOffset"], 0x30)
+        self.assertEqual(secondary["vtables"][0]["address"], "0x0040121c")
+        struct.pack_into("<I", data, 1032, 4)
+        self.exe.write_bytes(data)
+        self.assertEqual(class_metadata(PeFile(self.exe), {"Sprite_Test"},
+                                        include_secondary=True)["types"][0]["secondaryTables"], [])
+
+    def test_named_exports_preserve_ordinals_forwarders_and_virtual_only_data(self):
+        data = engine_fixture()
+        add_exports(data, [("function", 4592), ("forwarded", 5044), ("data", 0x3000)])
+        data[1460:1473] = b"other.symbol\0"
+        self.exe.write_bytes(data)
+        pe = PeFile(self.exe)
+        self.assertEqual(named_exports(pe), [
+            {"name": "function", "ordinal": 17, "address": "0x004011f0", "forwarder": None},
+            {"name": "forwarded", "ordinal": 18, "address": "0x004013b4", "forwarder": "other.symbol"},
+            {"name": "data", "ordinal": 19, "address": "0x00403000", "forwarder": None},
+        ])
+        with self.assertRaises(AssetError):
+            pe.rva_offset(0x3000, 1)
+
+    def test_malformed_named_exports_fail_explicitly(self):
+        for offset, fmt, value in ((252, "<I", 39), (1680, "<H", 1),
+                                   (1520, "<I", 0), (1520, "<I", 0x4000),
+                                   (1600, "<I", 0xFFFFFFFF), (1800, "<B", 255)):
+            with self.subTest(offset=offset, value=value):
+                data = engine_fixture()
+                add_exports(data, [("function", 4592)])
+                struct.pack_into(fmt, data, offset, value)
+                self.exe.write_bytes(data)
+                with self.assertRaises(AssetError):
+                    named_exports(PeFile(self.exe))
+
+    def test_vtable_prefix_terminates_on_data_and_rejects_unbounded_code_entries(self):
+        data = engine_fixture()
+        self.exe.write_bytes(data)
+        self.assertEqual(vtable_slots(PeFile(self.exe), 0x40115C), ([0x4011F0, 0x4011F1], 0))
+        data.extend(struct.pack("<I", 0x4011F0) * 1024)
+        struct.pack_into("<I", data, 392, len(data) - 512)
+        self.exe.write_bytes(data)
+        with self.assertRaisesRegex(AssetError, "1024-slot"):
+            vtable_slots(PeFile(self.exe), 0x401E00)
+
+    def test_engine_comparison_maps_secondary_members_but_does_not_count_data_as_methods(self):
+        data = engine_fixture()
+        add_exports(data, [
+            ("??0Sprite_Test@@QAE@XZ", 4594),
+            ("?RunUpdate@Sprite_Test@@UAEXXZ", 4593),
+            ("?Helper@Sprite_Test@@IAEXXZ", 4592),
+            ("?Static@Sprite_Test@@SAXXZ", 4594),
+            ("??_7Sprite_Test@@6B@", 4444),
+            ("??_8Sprite_Test@@7B@", 0x3000),
+            ("?Foreign@ToySprite@@UAEXXZ", 4592),
+        ])
+        self.exe.write_bytes(data)
+        item, = engine_sprite_bases(PeFile(self.exe))
+        self.assertIsNone(item["deletingDestructor"])
+        self.assertEqual(item["primaryParent"], "ToySprite")
+        self.assertEqual(item["primaryComparison"], "executable-pointer-prefix")
+        self.assertEqual(item["parentPrimarySlotCount"], 1)
+        self.assertEqual([(s["slot"], s["function"], s["parentFunction"]) for s in item["primarySlotChanges"]],
+                         [("0x0", "0x004011f0", "0x004011f2"), ("0x4", "0x004011f1", None)])
+        members = {m["member"]: m for m in item["declaredExports"]}
+        self.assertEqual({name: m["kind"] for name, m in members.items()},
+                         {"constructor": "nonvirtual", "RunUpdate": "virtual", "Helper": "nonvirtual",
+                          "Static": "static", "vftable": "vftable", "vbtable": "vbtable"})
+        self.assertEqual(members["RunUpdate"]["vtableMatches"], [
+            {"table": "0x0040115c", "objectOffset": 0, "slot": "0x4"},
+            {"table": "0x0040121c", "objectOffset": 0x30, "slot": "0x0"},
+        ])
+        self.assertEqual(members["vbtable"]["vtableMatches"], [])
+        for offset, value in ((832, 4), (836, 0), (1124, 0)):
+            with self.subTest(offset=offset):
+                changed = data[:]
+                struct.pack_into("<I", changed, offset, value)
+                self.exe.write_bytes(changed)
+                unresolved, = engine_sprite_bases(PeFile(self.exe))
+                self.assertEqual(unresolved["primaryComparison"], "primary-table-unresolved")
+                self.assertIsNone(unresolved["primarySlotChanges"])
+
+    def test_deletion_wrapper_decodes_signed_calls_and_relocated_addresses(self):
+        for base in (0x400000, 0x10000000):
+            with self.subTest(base=base):
+                data = deletion_fixture()
+                struct.pack_into("<I", data, 180, base)
+                self.exe.write_bytes(data)
+                self.assertEqual(deleting_destructor(PeFile(self.exe), base + 0x16FC), {
+                    "wrapper": f"{base + 0x16FC:#010x}",
+                    "destructor": f"{base + 0x11F0:#010x}",
+                    "virtualBaseDestructor": f"{base + 0x11F1:#010x}",
+                    "deallocator": f"{base + 0x11F2:#010x}", "virtualBaseOffset": 0x30,
+                })
+
+    def test_deletion_wrapper_requires_the_complete_known_instruction_shape(self):
+        for position in (0, 1, 2, 3, 8, 9, 14, *range(19, 28), *range(32, 41)):
+            with self.subTest(position=position):
+                data = deletion_fixture()
+                data[2300 + position] ^= 1
+                self.exe.write_bytes(data)
+                self.assertIsNone(deleting_destructor(PeFile(self.exe), 0x4016FC))
+        data = deletion_fixture()
+        data[4076:4096] = data[2300:2320]
+        self.exe.write_bytes(data)
+        self.assertIsNone(deleting_destructor(PeFile(self.exe), 0x401DEC))
+
+    def test_recognized_deletion_wrapper_rejects_non_executable_call_targets(self):
+        for position in (3, 14, 27):
+            with self.subTest(position=position):
+                data = deletion_fixture()
+                struct.pack_into("<i", data, 2300 + position + 1, 0x403000 - (0x4016FC + position + 5))
+                self.exe.write_bytes(data)
+                with self.assertRaisesRegex(AssetError, "non-executable"):
+                    deleting_destructor(PeFile(self.exe), 0x4016FC)
+
+    def test_deletion_body_exports_remain_distinct_from_literal_vtable_matches(self):
+        data = deletion_fixture()
+        add_exports(data, [("??1Sprite_Test@@UAE@XZ", 4592)])
+        self.exe.write_bytes(data)
+        item, = engine_sprite_bases(PeFile(self.exe))
+        deletion = item["deletingDestructor"]
+        self.assertEqual(deletion["table"], "0x0040115c")
+        self.assertEqual(deletion["slot"], "0x0")
+        self.assertEqual(deletion["destructorExports"], ["??1Sprite_Test@@UAE@XZ"])
+        member, = item["declaredExports"]
+        self.assertEqual(member["member"], "destructor")
+        self.assertEqual(member["kind"], "virtual")
+        self.assertEqual(member["address"], deletion["destructor"])
+        self.assertEqual(member["vtableMatches"], [])
+        data = deletion_fixture()
+        self.exe.write_bytes(data)
+        item, = engine_sprite_bases(PeFile(self.exe))
+        self.assertEqual(item["deletingDestructor"]["destructor"], "0x004011f0")
+        self.assertEqual(item["deletingDestructor"]["destructorExports"], [])
+
+    def test_workbook_keeps_duplicate_labels_coordinates_numeric_text_and_unknown_names(self):
+        before = self.workbook.read_bytes()
+        result = workbook_columns(self.workbook, {"Sprite_Test"})
+        self.assertEqual(result["cellCount"], 5)
+        self.assertEqual(result["sha256"], sha256(before).hexdigest())
+        self.assertEqual([c["cell"] for c in result["columns"]], ["D1", "E1", "F1"])
+        self.assertEqual([c["nativeClass"] for c in result["columns"]], ["Sprite_Test", "Sprite_Test", None])
+        self.assertEqual([c["populatedCells"] for c in result["columns"]], [2, 1, 1])
+        self.assertEqual(self.workbook.read_bytes(), before)
+
+    def test_malformed_workbook_cells_fail_instead_of_disappearing(self):
+        header = "cell\ttype\tvalue\tformula\n"
+        for data in ("", header, "bad\theader\n1\t2\n", header + "A0\ts\tbad\t\n",
+                     header + "A1\ts\tone\t\nA1\ts\ttwo\t\n",
+                     header + "A1\ts\tone\t\nB1\ts\ttwo\t\textra\n",
+                     header + "A1\ts\n"):
+            with self.subTest(data=data):
+                self.workbook.write_text(data, encoding="utf-8")
+                with self.assertRaises(AssetError):
+                    workbook_columns(self.workbook, {"Sprite_Test"})
+
+    def test_unverified_executable_fails_before_output_is_created(self):
+        destination = self.root / "export"
+        with self.assertRaisesRegex(AssetError, "verified"):
+            export_inventory(self.game, destination, self.workbook)
+        self.assertFalse(destination.exists())
+
+    def test_malformed_native_module_is_not_silently_skipped(self):
+        (self.game / "Resource" / "broken.toy").write_bytes(b"broken")
+        with patch("tools.export_sprite_inventory.EXE_SHA256", sha256(self.data).hexdigest()):
+            with self.assertRaisesRegex(AssetError, "Expected a native PE"):
+                build_inventory(self.game, self.workbook)
+
+    def test_export_deduplicates_classes_but_preserves_modules_and_resource_ownership(self):
+        toy = self.game / "Resource" / "Example.toy"
+        toy.write_bytes(self.data)
+        (self.game / "Resource" / "plain.txt").write_text("not a module", encoding="utf-8")
+        destination = self.root / "export"
+        with patch("tools.export_sprite_inventory.EXE_SHA256", sha256(self.data).hexdigest()):
+            counts = export_inventory(self.game, destination, self.workbook)
+            first = {p.name: p.read_bytes() for p in destination.iterdir()}
+            self.assertEqual(counts, {"classes": 1, "modules": 2, "workbookColumns": 3,
+                                      "matchedWorkbookColumns": 2})
+            export_inventory(self.game, destination, self.workbook)
+            self.assertEqual(first, {p.name: p.read_bytes() for p in destination.iterdir()})
+        inventory = json.loads(first["inventory.json"])
+        self.assertEqual(inventory["version"], 3)
+        self.assertEqual(set(first), {"inventory.json", "classes.tsv", "engine-bases.tsv"})
+        engine_rows = list(csv.DictReader(StringIO(first["engine-bases.tsv"].decode()), delimiter="\t"))
+        self.assertEqual(engine_rows[0]["class"], "Sprite_Test")
+        self.assertEqual(engine_rows[0]["primary_slot_changes"], "unresolved")
+        self.assertEqual(engine_rows[0]["destructor_body"], "unresolved")
+        item, = inventory["classes"]
+        self.assertEqual([o["module"] for o in item["occurrences"]],
+                         ["Petz 5.exe", r"Resource\Example.toy"])
+        self.assertEqual(item["workbookCells"], ["D1", "E1"])
+        self.assertEqual(item["resourceNameLeads"], [])
+        for module in inventory["modules"]:
+            resource, = module["resources"]
+            self.assertEqual(resource["kind"], "10")
+            self.assertEqual(resource["sha256"], sha256(b"test").hexdigest())
+        rows = list(csv.DictReader(StringIO(first["classes.tsv"].decode()), delimiter="\t"))
+        self.assertEqual(rows[0]["class"], "Sprite_Test")
+        self.assertEqual(rows[0]["primary_vtables"], "2")
+        self.assertEqual(self.exe.read_bytes(), self.data)
+        self.assertEqual(toy.read_bytes(), self.data)
+
+    def test_exact_resource_name_lead_retains_its_module_kind_and_language(self):
+        data = self.data[:]
+        struct.pack_into("<HH", data, 556, 1, 0)
+        struct.pack_into("<I", data, 560, 0x80000088)
+        struct.pack_into("<H", data, 648, 4)
+        data[650:658] = "TEST".encode("utf-16-le")
+        self.exe.write_bytes(data)
+        with patch("tools.export_sprite_inventory.EXE_SHA256", sha256(data).hexdigest()):
+            inventory = build_inventory(self.game, self.workbook)
+        self.assertEqual(inventory["classes"][0]["resourceNameLeads"],
+                         [{"module": "Petz 5.exe", "kind": "10", "name": "TEST", "language": "1033"}])
+        self.assertTrue(any("not verified" in text for text in inventory["limitations"]))
+
+    def test_output_overlap_and_unexpected_files_are_rejected_without_changes(self):
+        for destination in (self.game, self.game / "export", self.root):
+            with self.subTest(destination=destination), self.assertRaisesRegex(AssetError, "separate"):
+                export_inventory(self.game, destination, self.workbook)
+        destination = self.root / "export"
+        destination.mkdir()
+        keep = destination / "notes.txt"
+        keep.write_text("keep", encoding="utf-8")
+        with self.assertRaisesRegex(AssetError, "unexpected"):
+            export_inventory(self.game, destination, self.workbook)
+        self.assertEqual(keep.read_text(), "keep")
+        self.assertEqual(list(destination.iterdir()), [keep])
+
+
+@unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for native sprite inventory evidence")
+class InstalledSpriteInventoryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = Path(os.environ["PETZ_GAME_DIR"])
+        cls.inventory = build_inventory(cls.root)
+        cls.native = PeFile(cls.root / "Petz 5.exe")
+        cls.classes = {entry["name"]: entry for entry in cls.inventory["classes"]}
+        cls.toy = PeFile(cls.root / "Resource" / "Toyz" / "Auto-Rolling Ball.toy")
+        if sha256(cls.toy.data).hexdigest() != "6a20731506cbcf6009b419d76918a159bf1fc8fe7f5ca40e1f4eb0cf1f116516":
+            raise AssertionError("Toy landmarks require the verified Auto-Rolling Ball revision")
+
+    def toy_bytes(self, address, size):
+        offset = self.toy.rva_offset(address - 0x10000000, size)
+        return self.toy.data[offset:offset + size]
+
+    def native_bytes(self, address, size):
+        offset = self.native.rva_offset(address - 0x400000, size)
+        return self.native.data[offset:offset + size]
+
+    def assert_native_export(self, ordinal, name, address):
+        pe = PeFile(self.root / "Petz 5.exe")
+
+        def read(rva, fmt):
+            return struct.unpack_from(fmt, pe.data, pe.rva_offset(rva, struct.calcsize(fmt)))
+
+        header = struct.unpack_from("<I", pe.data, 60)[0]
+        directory = struct.unpack_from("<I", pe.data, header + 120)[0]
+        _, _, _, _, _, base, _, count, functions, names, ordinals = read(directory, "<IIHHIIIIIII")
+        index = ordinal - base
+        self.assertEqual(0x400000 + read(functions + 4 * index, "<I")[0], address)
+        matches = [pointer for pointer, entry in zip(read(names, f"<{count}I"), read(ordinals, f"<{count}H"))
+                   if entry == index]
+        self.assertEqual(len(matches), 1)
+        offset = pe.rva_offset(matches[0], len(name) + 1)
+        self.assertEqual(pe.data[offset:offset + len(name) + 1], name.encode("ascii") + b"\0")
+
+    def test_complete_inventory_matches_the_persistent_export(self):
+        expected = json.loads((OUTPUT / "inventory.json").read_text(encoding="utf-8"))
+        canonical = lambda value: sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+        self.assertEqual(canonical(self.inventory), canonical(expected))
+        self.assertEqual(len(self.classes), 553)
+        self.assertEqual(len(self.inventory["modules"]), 400)
+        self.assertEqual(sum(len(c["occurrences"]) for c in self.classes.values()), 912)
+        self.assertEqual(sum(len(m["resources"]) for m in self.inventory["modules"]), 9291)
+        self.assertTrue(all(any(o["primaryTables"] for o in c["occurrences"]) for c in self.classes.values()))
+        self.assertEqual(sum(len(t["vtables"]) for c in self.classes.values() for o in c["occurrences"]
+                             for t in o["primaryTables"]), 566)
+        self.assertEqual(sum(bool(c["resourceNameLeads"]) for c in self.classes.values()), 397)
+
+    def test_foot_and_ball_variant_use_verified_tables_not_name_based_inheritance(self):
+        foot = next(o for o in self.classes["Sprite_Foot"]["occurrences"] if o["module"] == "Petz 5.exe")
+        self.assertEqual(foot["typeDescriptor"], "0x0064acd0")
+        self.assertEqual(foot["primaryTables"][0]["vtables"][0]["address"], "0x005bb078")
+        self.assertEqual(foot["primaryTables"][0]["directBases"], ["AlpoSprite"])
+        ball = self.classes["Sprite_Ball_A1"]["occurrences"][0]
+        self.assertEqual(ball["module"], r"Resource\Toyz\Auto-Rolling Ball.toy")
+        self.assertEqual(ball["typeDescriptor"], "0x10006570")
+        self.assertEqual(ball["primaryTables"][0]["vtables"][0]["address"], "0x10004530")
+        self.assertEqual(ball["primaryTables"][0]["directBases"], ["ToySprite3D"])
+        self.assertNotEqual(ball["primaryTables"][0]["directBases"], ["Sprite_Ball"])
+        self.assertTrue(any(r["kind"] == "SPR" and r["name"] == "BALL_A1"
+                            for r in self.classes["Sprite_Ball_A1"]["resourceNameLeads"]))
+
+    def test_reference_coverage_preserves_unresolved_and_duplicate_columns(self):
+        workbook = self.inventory["workbook"]
+        self.assertEqual(workbook["sha256"], sha256(WORKBOOK.read_bytes()).hexdigest())
+        self.assertEqual(workbook["cellCount"], 7298)
+        self.assertEqual(len(workbook["columns"]), 184)
+        matched = [c for c in workbook["columns"] if c["nativeClass"] is not None]
+        self.assertEqual(len(matched), 172)
+        self.assertEqual(len({c["nativeClass"] for c in matched}), 171)
+        self.assertEqual(self.classes["Sprite_Stol_S1"]["workbookCells"], ["DZ1", "EA1"])
+        unresolved = {c["cell"]: c["label"] for c in workbook["columns"] if c["nativeClass"] is None}
+        self.assertEqual(len(unresolved), 12)
+        self.assertEqual(unresolved["ED1"], "Sprite Xmas_T1")
+        self.assertIn("Sprite_Xmas_T1", self.classes)
+        self.assertEqual(self.classes["Sprite_Xmas_T1"]["workbookCells"], [])
+
+    def test_all_module_hashes_still_match_read_only_inputs(self):
+        for module in self.inventory["modules"]:
+            path = self.root.joinpath(*module["path"].split("\\"))
+            with self.subTest(module=module["path"]):
+                self.assertEqual(sha256(path.read_bytes()).hexdigest(), module["sha256"])
+
+    def test_engine_bases_include_secondary_dispatch_and_distinguish_exported_data(self):
+        bases = {entry["name"]: entry for entry in self.inventory["engineBases"]}
+        self.assertEqual(len(bases), 100)
+        self.assertEqual(set(bases), {name for name, item in self.classes.items()
+                                     if any(o["module"] == "Petz 5.exe" for o in item["occurrences"])})
+        self.assertEqual({b["primaryParent"] for b in bases.values()},
+                         {"AlpoSprite", "Clot", "Sprite_WeatherMaker", "Sprite_WeatherParticle",
+                          "ToySprite", "ToySprite3D"})
+        self.assertTrue(all(b["primaryComparison"] == "executable-pointer-prefix" for b in bases.values()))
+        self.assertEqual(sum(t["objectOffset"] != 0 for b in bases.values() for t in b["tables"]), 305)
+        exports = [m for b in bases.values() for m in b["declaredExports"]]
+        self.assertEqual({kind: sum(m["kind"] == kind for m in exports) for kind in {m["kind"] for m in exports}},
+                         {"virtual": 386, "nonvirtual": 95, "vftable": 182, "vbtable": 90})
+        self.assertEqual(sum(m["kind"] == "virtual" and not m["vtableMatches"] for m in exports), 52)
+        stool = bases["Sprite_Stol"]
+        self.assertEqual(stool["primaryParent"], "ToySprite")
+        self.assertEqual(stool["parentPrimarySlotCount"], 187)
+        self.assertEqual([(s["slot"], s["function"]) for s in stool["primarySlotChanges"]],
+                         [("0x0", "0x004a4090"), ("0x1fc", "0x004a4150"),
+                          ("0x200", "0x004a4270"), ("0x2ec", "0x00594306")])
+        methods = {m["member"]: m for m in stool["declaredExports"]}
+        self.assertEqual(set(methods), {"constructor", "AddInHostExtraCode", "RemInHostExtraCode", "RunUpdate"})
+        for name, ordinal, address in (("constructor", 3447, 0x4A3FA0), ("AddInHostExtraCode", 3446, 0x4A4150),
+                                       ("RemInHostExtraCode", 3445, 0x4A4270), ("RunUpdate", 3444, 0x4A45B0)):
+            self.assert_native_export(ordinal, methods[name]["name"], address)
+        self.assertEqual(methods["AddInHostExtraCode"]["vtableMatches"],
+                         [{"table": "0x005b3fd8", "objectOffset": 0, "slot": "0x1fc"}])
+        self.assertEqual(methods["RemInHostExtraCode"]["vtableMatches"],
+                         [{"table": "0x005b3fd8", "objectOffset": 0, "slot": "0x200"}])
+        self.assertEqual(methods["RunUpdate"]["vtableMatches"],
+                         [{"table": "0x005b3fa4", "objectOffset": 0x3430, "slot": "0x8"}])
+
+    def test_ball_base_initializes_container_flags_and_dispatches_update_through_host(self):
+        ball = next(i for i in self.inventory["engineBases"] if i["name"] == "Sprite_Ball")
+        self.assertEqual(ball["primaryParent"], "ToySprite")
+        self.assertEqual([s["slot"] for s in ball["primarySlotChanges"]], ["0x0"])
+        update, = [m for m in ball["declaredExports"] if m["member"] == "RunUpdate"]
+        self.assertEqual(update["vtableMatches"],
+                         [{"table": "0x005ab5cc", "objectOffset": 0x3430, "slot": "0x8"}])
+        self.assert_native_export(704, "??0Sprite_Ball@@QAE@XZ", 0x492C10)
+        self.assert_native_export(5966, "?RunUpdate@Sprite_Ball@@UAEXXZ", 0x492E80)
+        exports = {e["name"]: e["address"] for e in named_exports(self.native)}
+        self.assertEqual(exports["??0ToySprite@@QAE@XZ"], "0x004eb7d0")
+        self.assertEqual(self.native_bytes(0x492C74, 5),
+                         b"\xe8" + struct.pack("<i", 0x4EB7D0 - 0x492C79))
+        self.assertEqual(self.native_bytes(0x492C3C, 5), b"\xbb\x01\0\0\0")
+        flags = (("Baskable", 0x365C, 0x4205A0), ("Caseable", 0x365D, 0x4205B0),
+                 ("Holeable", 0x365E, 0x4205D0), ("Presable", 0x3660, 0x4205F0))
+        for index, (name, field, getter) in enumerate(flags):
+            self.assertEqual(exports[f"?Get{name}@AlpoSprite@@UBE_NXZ"], f"{getter:#010x}")
+            self.assertEqual(self.native_bytes(getter, 7), b"\x8a\x81" + struct.pack("<I", field) + b"\xc3")
+            self.assertEqual(self.native_bytes(0x492CAD + 6 * index, 6),
+                             b"\x88\x9e" + struct.pack("<I", field))
+        self.assertEqual(self.native_bytes(0x492CC5, 16), bytes.fromhex(
+            "c7 86 6c 36 00 00 05 00 00 00 88 9e 68 3c 00 00"))
+        self.assertEqual(exports["?GetGrabCurs@AlpoSprite@@UBE?AW4CursorType@@XZ"], "0x004206a0")
+        self.assertEqual(self.native_bytes(0x4206A0, 7), bytes.fromhex("8b 81 6c 36 00 00 c3"))
+
+    def test_ball_update_direction_groups_and_strict_speed_thresholds_are_native(self):
+        self.assertEqual(sha256(self.native_bytes(0x492E80, 0x239)).hexdigest(),
+                         "1fd06aa4f8bf1d07085fd18e2c63872f8c10448bd797f58462679a8a53f5e8d3")
+        exports = {e["name"]: e["address"] for e in named_exports(self.native)}
+        slots, _ = vtable_slots(self.native, 0x5AB600)
+        for slot, name in ((0x21C, "?GetGrabbing@AlpoSprite@@UBEPAV1@XZ"),
+                           (0x1D8, "?GetBounced@AlpoSprite@@UBE_NXZ"),
+                           (0x2A8, "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z"),
+                           (0x1F8, "?UpdateFilmstripAndRect@AlpoSprite@@UAEXXZ")):
+            self.assertEqual(slots[slot // 4], int(exports[name], 16))
+        self.assertEqual(exports["?RunUpdate@AlpoSprite@@UAEXXZ"], "0x004a7670")
+        self.assertEqual(self.native_bytes(0x492E84, 5),
+                         b"\xe8" + struct.pack("<i", 0x4A7670 - 0x492E89))
+        for address, value in ((0x5ABC50, 3.0), (0x5ABC48, 5.0), (0x5A9578, 0.0),
+                               (0x5A9570, 0.5), (0x5ABC40, -0.5), (0x5AB590, math.pi)):
+            self.assertEqual(struct.unpack("<d", self.native_bytes(address, 8))[0], value)
+        self.assertEqual(self.native_bytes(0x492B30, 23), bytes.fromhex(
+            "a1 90 b5 5a 00 8b 0d 94 b5 5a 00 a3 60 97 66 00 89 0d 64 97 66 00 c3"))
+        for name, address, field in (("Speed", 0x420B50, 0x3BD0), ("Angle", 0x420B70, 0x3BD8)):
+            self.assertEqual(exports[f"?Get{name}@AlpoSprite@@UAENXZ"], f"{address:#010x}")
+            self.assertEqual(self.native_bytes(address, 7), b"\xdd\x81" + struct.pack("<I", field) + b"\xc3")
+        self.assertEqual(self.native_bytes(0x492EAB, 13), bytes.fromhex(
+            "dc 1d 50 bc 5a 00 df e0 f6 c4 41 75 1b"))
+        for address, fast, slow, letters in (
+            (0x492F52, 0x645114, 0x64510C, b"AB"),
+            (0x492FA7, 0x645104, 0x6450FC, b"CD"),
+            (0x492FFC, 0x6450F4, 0x6450EC, b"EF"),
+            (0x49303E, 0x6450E4, 0x6450DC, b"GH"),
+        ):
+            self.assertEqual(self.native_bytes(slow, 6), b"Used" + letters[:1] + b"\0")
+            self.assertEqual(self.native_bytes(fast, 6), b"Used" + letters[1:] + b"\0")
+            expected = (bytes.fromhex("dd 86 a0 07 00 00 dc 1d 48 bc 5a 00 df e0 f6 c4 41 b8")
+                        + struct.pack("<I", fast) + b"\x74\x05\xb8" + struct.pack("<I", slow)
+                        + bytes.fromhex("8b 8e f4 07 00 00 50"))
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+            call = address + len(expected)
+            self.assertEqual(self.native_bytes(call, 5),
+                             b"\xe8" + struct.pack("<i", 0x4351A0 - call - 5))
+        self.assertEqual(self.native_bytes(0x493067, 24), bytes.fromhex(
+            "8b 07 6a ff 6a 05 8b cf ff 90 a8 02 00 00 8b 17 8b cf ff 92 f8 01 00 00"))
+
+    def test_ball_pending_queue_latch_and_resets_use_verified_filmstrip_fields(self):
+        exports = {e["name"]: e["address"] for e in named_exports(self.native)}
+        self.assertEqual(exports["?Reset@Petz5Filmstrip@@QAEX_N@Z"], "0x00435b00")
+        self.assertEqual(exports["?PushGroup@Petz5Filmstrip@@QAEXPBD@Z"], "0x004351a0")
+        self.assertEqual(self.native_bytes(0x435B00, 33), bytes.fromhex(
+            "8b 81 14 01 00 00 33 d2 89 90 98 00 00 00 89 90 90 00 00 00 "
+            "8a 44 24 04 88 81 18 01 00 00 c2 04 00"))
+        self.assertEqual(self.native_bytes(0x435299, 3), bytes.fromhex("89 0c b7"))
+        self.assertEqual(self.native_bytes(0x4352A2, 12), bytes.fromhex(
+            "47 41 3b ca 89 b8 90 00 00 00 7c d9"))
+        self.assertEqual(self.native_bytes(0x435DFA, 9), bytes.fromhex("40 8b ea 89 81 98 00 00 00"))
+        self.assertEqual(self.native_bytes(0x493082, 42), bytes.fromhex(
+            "f6 c4 40 74 1e 8a 86 38 08 00 00 84 c0 75 14 6a 00 e8 68 2a fa ff "
+            "8b 17 8b cf ff 92 f8 01 00 00 5f 5e c3 c6 86 38 08 00 00 00"))
+        for call in (0x492ECE, 0x493093):
+            self.assertEqual(self.native_bytes(call - 2, 2), b"\x6a\0")
+            self.assertEqual(self.native_bytes(call, 5),
+                             b"\xe8" + struct.pack("<i", 0x435B00 - call - 5))
+        self.assertEqual(self.native_bytes(0x4930AC, 13), bytes.fromhex(
+            "8b 17 8b cf ff 92 f8 01 00 00 5f 5e c3"))
+
+    def test_ball_variants_preserve_local_update_exceptions_and_foley_overrides(self):
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        parent, _ = vtable_slots(self.native, 0x5AB600)
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Ball" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual({name for name, _ in children},
+                         {f"Sprite_Ball_{suffix}" for suffix in ("B2", "C1", "C2", "D1", "H1", "J1", "S1", "S2", "T1", "Y1")})
+        self.assertEqual(len(children), 10)
+        for name, occurrence in children:
+            with self.subTest(name=name):
+                pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                imports = imported_symbols(pe, 0x10000000)
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                table = occurrence["primaryTables"][0]["vtables"][0]["address"]
+                slots, _ = vtable_slots(pe, int(table, 16))
+                self.assertEqual(len(slots), 187)
+                changes = [index * 4 for index, target in enumerate(slots) if resolve(target) != parent[index]]
+                expected = {"Sprite_Ball_B2": [0, 0x19C, 0x2A8, 0x2E4],
+                            "Sprite_Ball_Y1": [0, 0x74, 0x200, 0x2E4]}.get(name, [0, 0x2A8, 0x2E4])
+                self.assertEqual(changes, expected)
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                host, = [t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430]
+                slots, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                if name in {"Sprite_Ball_B2", "Sprite_Ball_Y1"}:
+                    entry, call, iat, target = ((0x100013F0, 0x100013F8, 0x10003378, 0x4A7670)
+                                               if name == "Sprite_Ball_B2" else
+                                               (0x10001460, 0x10001487, 0x1000336C, 0x492E80))
+                    self.assertEqual(slots[2], entry)
+                    offset = pe.rva_offset(call - 0x10000000, 6)
+                    self.assertEqual(pe.data[offset:offset + 6], b"\xff\x15" + struct.pack("<I", iat))
+                    dll, ordinal = imports[iat]
+                    self.assertEqual(dll.lower(), "petz 5.exe")
+                    self.assertEqual(exports[ordinal], target)
+                else:
+                    self.assertEqual(resolve(slots[2]), 0x492E80)
+
+    def test_basket_engine_dispatch_and_shared_present_methods_are_not_inheritance(self):
+        bases = {i["name"]: i for i in self.inventory["engineBases"]}
+        basket, present = bases["Sprite_Bask"], bases["Sprite_Pres"]
+        self.assertEqual((basket["primaryParent"], present["primaryParent"]), ("ToySprite", "ToySprite"))
+        self.assertEqual(len(basket["primarySlotChanges"]), 14)
+        methods = {m["member"]: m for m in basket["declaredExports"]}
+        for name, slot, address in (("GetDropTest", 0x1A4, 0x493450), ("FixRects", 0x1AC, 0x493730),
+                                    ("PutStuffInShelf", 0x1CC, 0x493560), ("SetRects", 0x2F0, 0x4939C0),
+                                    ("Draw", 0x74, 0x493AC0)):
+            self.assertEqual(methods[name]["address"], f"{address:#010x}")
+            self.assertEqual(methods[name]["vtableMatches"],
+                             [{"table": "0x005abcd0", "objectOffset": 0, "slot": f"{slot:#x}"}])
+        for name, slot in (("RunUpdate", 8), ("MoveAlpoInside", 0x14),
+                           ("AddAlpoExtraCode", 0x28), ("RemAlpoExtraCode", 0x2C)):
+            self.assertEqual(methods[name]["vtableMatches"],
+                             [{"table": "0x005abc9c", "objectOffset": 0x3430, "slot": f"{slot:#x}"}])
+        shared = {m["member"]: m for m in present["declaredExports"]}
+        for name in ("InitToyHostStuff", "GetCleanUpOrder", "CanBeBasketLike"):
+            self.assertEqual(methods[name]["address"], shared[name]["address"])
+        self.assertEqual(self.native_bytes(0x4932B0, 6), b"\xb8\x02\0\0\0\xc3")
+        self.assertEqual(self.native_bytes(0x4CFDB0, 3), b"\xb0\x01\xc3")
+        for name in ("IsBasketLike", "CanBeBasketLike", "GetMoreRoom"):
+            self.assertEqual(methods[name]["address"], "0x004cfdb0")
+        self.assertEqual(self.native_bytes(0x49327C, 31), bytes.fromhex(
+            "c6 86 5d 36 00 00 01 89 be 68 3c 00 00 89 be 6c 3c 00 00 "
+            "89 be 70 3c 00 00 89 be 74 3c 00 00"))
+
+    def test_basket_drop_gate_preserves_signed_half_open_bounds_and_numeric_results(self):
+        self.assertEqual(sha256(self.native_bytes(0x493450, 0xDA)).hexdigest(),
+                         "5cb4de22c6ac913e46ce93aa7257b915d4e6522560c4bc9030887b70c2c6087a")
+        for address, expected in (
+            (0x49346F, "3b ca 7c 1d"), (0x493473, "3b 8e 70 3c 00 00 7d 15"),
+            (0x493484, "3b c1 7c 08"), (0x493488, "3b 86 74 3c 00 00 7c 37"),
+            (0x4934A6, "3b ca 7c 78"), (0x4934AA, "3b 8e 70 3c 00 00 7d 70"),
+            (0x4934BB, "3b c1 7c 63"), (0x4934BF, "3b 86 74 3c 00 00 7d 5b"),
+            (0x493495, "8b 88 f8 02 00 00"), (0x493464, "ff 50 34"),
+            (0x4934C7, "8b 86 64 3b 00 00 85 c0 74 51"),
+            (0x4934F0, "ff 92 40 01 00 00 84 c0 74 1b 8b 06 8b ce ff 90 a8 01 00 00 84 c0 74 0d"),
+            (0x493509, "b8 02 00 00 00"), (0x493516, "b8 01 00 00 00"),
+            (0x493523, "33 c0"),
+        ):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+        self.assertEqual(self.native_bytes(0x4934D1, 20), bytes.fromhex(
+            "6a 00 68 98 3c 64 00 68 30 bf 63 00 6a 00 50 e8 27 0e 10 00"))
+        slots, _ = vtable_slots(self.native, 0x5ABCD0)
+        self.assertEqual(slots[0x140 // 4], 0x4205A0)
+        self.assertEqual(slots[0x1A8 // 4], 0x4CFDB0)
+        self.assertEqual(self.native_bytes(0x4205A0, 7), bytes.fromhex("8a 81 5c 36 00 00 c3"))
+
+    def test_basket_host_initialization_update_and_membership_callbacks(self):
+        exports = {e["name"]: e["address"] for e in named_exports(self.native)}
+        for name, address in (
+            ("?InitHost@Host@@QAEXW4EOpen@@_NH@Z", 0x4C0790),
+            ("?MoveAlpoInside@Host@@UAE_NAAVAlpoSprite@@PAV2@@Z", 0x4C1C60),
+            ("?AddAlpoExtraCode@AlpoSprite@@UAEXAAV1@@Z", 0x4A7E00),
+            ("?RemAlpoExtraCode@AlpoSprite@@UAEXAAV1@@Z", 0x4A7E00),
+        ):
+            self.assertEqual(exports[name], f"{address:#010x}")
+        self.assertEqual(self.native_bytes(0x4933E0, 18), bytes.fromhex(
+            "6a 00 6a 00 6a 03 81 c1 30 34 00 00 e8 9f d3 02 00 c3"))
+        self.assertEqual(self.native_bytes(0x493400, 78), bytes.fromhex(
+            "56 8b f1 e8 68 42 01 00 8b 86 08 08 00 00 85 c0 74 28 "
+            "8b 8e f4 07 00 00 57 8b 81 14 01 00 00 8b 90 90 00 00 00 "
+            "8b b8 98 00 00 00 3b d7 5f 7f 0a 68 4c 52 64 00 e8 66 1d fa ff "
+            "8b 86 d0 cb ff ff 8d 8e d0 cb ff ff ff 90 f8 01 00 00 5e c3"))
+        self.assertEqual(self.native_bytes(0x64524C, 9), b"GrabbedA\0")
+        self.assertEqual(self.native_bytes(0x420960, 7), bytes.fromhex("8b 81 38 3c 00 00 c3"))
+        for address, arithmetic in ((0x4936D0, b"\x03\xf2"), (0x493700, b"\x2b\xf2")):
+            expected = (bytes.fromhex("8b 44 24 04 56 8b b1 08 cd ff ff 50 8b 90 38 01 00 00")
+                        + arithmetic + bytes.fromhex("89 b1 08 cd ff ff"))
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+            call = address + len(expected)
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x4A7E00 - call - 5))
+        self.assertEqual(self.native_bytes(0x493544, 9), bytes.fromhex("6a 01 57 ff 90 f0 02 00 00"))
+        self.assertEqual(self.native_bytes(0x493555, 5),
+                         b"\xe8" + struct.pack("<i", 0x4C1C60 - 0x49355A))
+
+    def test_basket_geometry_keeps_ordered_shifts_and_distinct_grab_rectangle(self):
+        self.assertEqual(sha256(self.native_bytes(0x4939C0, 0xFD)).hexdigest(),
+                         "3505c8e4b2203e3a0ed02cb3292780fef22e209597d6b49b9e5c4aaa7ad83994")
+        self.assertEqual(sha256(self.native_bytes(0x493730, 0x290)).hexdigest(),
+                         "24200b3f2ebbc0d4acb5b255641eef4b01bf2f96cfad1a52e7eb7e3d11ce2c0d")
+        for start, offset in ((0x4932C0, 50), (0x4932F0, 35)):
+            self.assertEqual(self.native_bytes(start + 10, 3), b"\xff\x50\x34")
+            self.assertEqual(self.native_bytes(start + 13, 6), b"\x8b\x48\x04\x83\xc1" + bytes([offset]))
+        for address, expected in (
+            (0x4939F6, "0f 84 9d 00 00 00"),
+            (0x493A02, "8d 68 14 3b cd 7d 11"),
+            (0x493A20, "8d 68 ec 3b f5 7e 11"),
+            (0x493A3E, "8d 41 ec 3b d0 7e 13"),
+            (0x493A5E, "3b d0 7d 0e"),
+            (0x493A70, "8d 41 0a 3b f8 7e 11"),
+            (0x493A96, "ff 52 2c"),
+            (0x493A99, "8b 8b 74 3c 00 00"),
+            (0x493AA6, "89 4c 24 1c 50 8b cd ff 92 2c 02 00 00"),
+            (0x49389A, "8b 86 6c 3c 00 00 eb 12 8b 86 6c 3c 00 00 83 c0 37 "
+                       "89 86 6c 3c 00 00 83 c0 28 89 86 74 3c 00 00"),
+        ):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+        slots, _ = vtable_slots(self.native, 0x5ABCD0)
+        self.assertEqual((slots[0x28 // 4], slots[0x2C // 4], slots[0x22C // 4]),
+                         (0x420C10, 0x4A8040, 0x4209A0))
+
+    def test_basket_storage_removal_and_extra_draw_pass_keep_native_call_order(self):
+        for address, length, digest in (
+            (0x493560, 0x170, "2d6997ff4effa0e7a307ffb0435184809a3ddeb4dff8a0cd0f16522feacb741a"),
+            (0x4A07B0, 0xA7, "76169a84d66bb0268ed2cb6d83a685d0de8b2098ea8ac4e5054ec42f7c84f44c"),
+            (0x493AC0, 0x1CF, "4860ccb77d72c95a734d47c0ee8d2944a367586ce7d5cf7b4cc902058d1d2776"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for call, target in ((0x4935D5, 0x4C0C90), (0x493617, 0x4E0950), (0x493691, 0x4CDEC0),
+                             (0x4A07CA, 0x4E0950), (0x4A0811, 0x435B00), (0x4A0821, 0x4351A0),
+                             (0x4A0831, 0x4351A0), (0x4A084A, 0x4EBE10), (0x493B25, 0x4AC7E0),
+                             (0x493B58, 0x4C0C90), (0x493BC8, 0x435010), (0x493BD9, 0x435010),
+                             (0x493C22, 0x4354D0), (0x493C37, 0x435B30), (0x493C53, 0x435540)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        for address, expected in (
+            (0x493608, "ff 90 44 01 00 00"), (0x49363C, "ff 52 14"),
+            (0x493B83, "ff 50 70"), (0x493BDE, "66 3b f0 7e 75"),
+            (0x493C27, "8d 34 38"), (0x493C46, "68 fd 00 00 00"),
+            (0x4A081C, "68 58 52 64 00"), (0x4A082C, "68 4c 52 64 00"),
+        ):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+        self.assertEqual(self.native_bytes(0x645258, 9), b"TakeOutA\0")
+
+    def test_basket_variants_inherit_drop_geometry_and_host_callbacks(self):
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        parent, _ = vtable_slots(self.native, 0x5ABCD0)
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Bask" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual({name for name, _ in children}, {"Sprite_Bask_N1", "Sprite_Bask_X1"})
+        self.assertEqual(len(children), 2)
+        for name, occurrence in children:
+            with self.subTest(name=name):
+                pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                imports = imported_symbols(pe, 0x10000000)
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                table = occurrence["primaryTables"][0]["vtables"][0]["address"]
+                slots, _ = vtable_slots(pe, int(table, 16))
+                self.assertEqual((len(parent), len(slots)), (189, 189))
+                changes = [i * 4 for i, target in enumerate(slots) if resolve(target) != parent[i]]
+                self.assertEqual(changes, [0, 0x40, 0x2A8, 0x2E0, 0x2E4] if name == "Sprite_Bask_N1"
+                                 else [0, 0x2A8, 0x2E4])
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                host, = [t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430]
+                slots, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                self.assertEqual([resolve(slots[s // 4]) for s in (8, 0x14, 0x28, 0x2C)],
+                                 [0x493400, 0x493530, 0x4936D0, 0x493700])
+
+    def test_present_host_state_distinguishes_exact_capacity_from_basket_like_nonzero(self):
+        present = next(i for i in self.inventory["engineBases"] if i["name"] == "Sprite_Pres")
+        methods = {m["member"]: m for m in present["declaredExports"]}
+        self.assertEqual(present["primaryParent"], "ToySprite")
+        self.assertEqual(methods["GetMoreRoom"]["address"], "0x004a0bd0")
+        self.assertEqual(self.native_bytes(0x4A0BD0, 15), bytes.fromhex(
+            "8b 91 3c 35 00 00 33 c0 83 fa 03 0f 94 c0 c3"))
+        self.assertEqual(sha256(self.native_bytes(0x4A0BE0, 0x38)).hexdigest(),
+                         "549d1de08bd502e7aaab6e7609426df86155103d0c8b85062f9faf0d72a1aff4")
+        self.assertEqual(self.native_bytes(0x4A0BE0, 22), bytes.fromhex(
+            "8b 81 3c 35 00 00 85 c0 74 2b 8b 81 64 3b 00 00 85 c0 74 21 6a 00"))
+        exports = {e["name"]: e["address"] for e in named_exports(self.native)}
+        self.assertEqual(exports["?InitHost@Host@@QAEXW4EOpen@@_NH@Z"], "0x004c0790")
+        self.assertEqual(self.native_bytes(0x4C0806, 30), bytes.fromhex(
+            "8a 44 24 1c 8b 54 24 18 b9 01 00 00 00 88 83 09 01 00 00 "
+            "84 c0 88 4b 08 89 93 0c 01 00 00"))
+        self.assertEqual(0x3430 + 0x10C, 0x353C)
+        self.assertEqual(methods["InitToyHostStuff"]["address"], "0x004933e0")
+        slots, _ = vtable_slots(self.native, 0x5B2768)
+        self.assertEqual(slots[0x2F4 // 4], 0x594306)
+        for name, slot in (("RunClicks", 0), ("RunUpdate", 8), ("RealFillOnce", 0x1C),
+                           ("AddAlpoExtraCode", 0x28), ("RemAlpoExtraCode", 0x2C)):
+            self.assertEqual(methods[name]["vtableMatches"],
+                             [{"table": "0x005b2734", "objectOffset": 0x3430, "slot": f"{slot:#x}"}])
+
+    def test_present_drop_gate_changes_basket_eligibility_to_presable_only(self):
+        basket_start, present_start = 0x493450, 0x4A0F70
+        expected = bytearray(self.native_bytes(basket_start, 0xDA))
+        for original_call, target in ((0x493490, 0x4783F0), (0x4934E0, 0x59430C)):
+            offset = original_call - basket_start
+            self.assertEqual(expected[offset], 0xE8)
+            struct.pack_into("<i", expected, offset + 1, target - (present_start + offset + 5))
+        self.assertEqual(struct.unpack_from("<I", expected, 0xA2)[0], 0x140)
+        struct.pack_into("<I", expected, 0xA2, 0x154)
+        self.assertEqual(self.native_bytes(present_start, 0xDA), expected)
+        slots, _ = vtable_slots(self.native, 0x5B2768)
+        self.assertEqual(slots[0x154 // 4], 0x4205F0)
+        self.assertEqual(slots[0x1A8 // 4], 0x4A0BD0)
+        self.assertEqual(self.native_bytes(0x4205F0, 7), bytes.fromhex("8a 81 60 36 00 00 c3"))
+
+    def test_present_membership_transitions_and_notifications_are_lid_adjective_gated(self):
+        for address, size, digest in (
+            (0x4A1270, 0x98, "aa0f148e642d9b9a90bb606190bb432759ab35cbb254897dbae457013a33bd5c"),
+            (0x4A1310, 0xA8, "b6d6b22eee7c108451c2fce56cbd6949a613457e741612ae52da74386baa2931"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, size)).hexdigest(), digest)
+        for call in (0x4A127E, 0x4A131E):
+            self.assertEqual(self.native_bytes(call, 11), bytes.fromhex("ff 90 8c 01 00 00 83 f8 19 75") +
+                             (b"\x5d" if call == 0x4A127E else b"\x6e"))
+        for address in (0x4A1278, 0x4A131A):
+            self.assertEqual(self.native_bytes(address, 2), b"\x6a\x02")
+        self.assertEqual(self.native_bytes(0x4A12BA, 10), bytes.fromhex("c7 86 0c 01 00 00 00 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4A1332, 5), b"\xbf\x03\0\0\0")
+        self.assertEqual(self.native_bytes(0x4A135E, 6), bytes.fromhex("89 be 0c 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4A12CA, 5), b"\x68" + struct.pack("<I", 0x6453F4))
+        self.assertEqual(self.native_bytes(0x4A136A, 5), b"\x68" + struct.pack("<I", 0x64542C))
+        for address in (0x4A12B4, 0x4A1358):
+            self.assertEqual(self.native_bytes(address, 6), bytes.fromhex("ff 15 5c 75 5a 00"))
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A755C], ("USER32.dll", "PostMessageA"))
+        for address in (0x4A129F, 0x4A1343):
+            self.assertEqual(self.native_bytes(address, 12), bytes.fromhex(
+                "6a 00 68 00 00 a5 84 68 5d 08 00 00"))
+        for call, target in ((0x4A12CF, 0x4351A0), (0x4A136F, 0x4351A0),
+                             (0x4A12FD, 0x4A7E00), (0x4A13AE, 0x4A7E00)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        self.assertEqual(self.native_bytes(0x4A1388, 14), bytes.fromhex(
+            "8b 07 6a ff 6a 0a 8b cf ff 90 a8 02 00 00"))
+
+    def test_present_click_update_and_use_paths_preserve_order_and_animation_variants(self):
+        for address, size, digest in (
+            (0x4A0DB0, 0xEF, "006109cdabda90f513644824a7be4e1ae04599fd8466710cdbd563745c40748a"),
+            (0x4A0EA0, 0x7C, "075d142fc59445ad3ca41c97bcaf44538a0a19130ae60cc5cf9a568f1f2ab129"),
+            (0x4A18F0, 0x88, "48c5c68b8f028677a176634a80902e4cfbb3cbd530d9a37beb0ecba52d43a770"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, size)).hexdigest(), digest)
+        slots, _ = vtable_slots(self.native, 0x5B2768)
+        exports = {e["name"]: int(e["address"], 16) for e in named_exports(self.native)}
+        for slot, name in (
+            (0x18C, "?GetAdjValue@AlpoSprite@@UBEHW4EAdj@@@Z"),
+            (0x2B8, "?percentChance@AlpoSprite@@UBE_NH@Z"),
+            (0x210, "?GetContainsPet@AlpoSprite@@UBE_NXZ"),
+            (0x220, "?SetGrabbing@AlpoSprite@@UAEPAV1@PAV1@0@Z"),
+        ):
+            self.assertEqual(slots[slot // 4], exports[name])
+        for call, target in ((0x4A0E1D, 0x4C0C90), (0x4A0E6F, 0x4A7070), (0x4A0EA4, 0x4A7670),
+                             (0x4A0F02, 0x4351A0), (0x4A0F35, 0x4EBAD0), (0x4A0F64, 0x4EBB50),
+                             (0x4A192A, 0x4351A0), (0x4A194A, 0x4351A0)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        for address, expected in (
+            (0x4A0E44, "ff 90 8c 01 00 00 83 f8 19 75 15"),
+            (0x4A0E62, "ff 12"), (0x4A0EA9, "8b 86 0c 01 00 00 85 c0 75 54"),
+            (0x4A0EBF, "6a 02 8b cf ff 90 b8 02 00 00 84 c0 74 3a"),
+            (0x4A0ED9, "8b 90 90 00 00 00 8b 88 98 00 00 00 3b d1 7f 1e"),
+            (0x4A0EED, "ff 90 10 02 00 00 84 c0 74 10"),
+            (0x4A0F13, "ff 92 f8 01 00 00"),
+            (0x4A194F, "8b 06 6a ff 6a 01 8b ce ff 90 a8 02 00 00"),
+            (0x4A1961, "8b 44 24 08 85 c0 74 0d 8b 16 50 6a 00 8b ce ff 92 20 02 00 00 5e c2 04 00"),
+        ):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+        self.assertEqual(self.native_bytes(0x4A0F20, 29), bytes.fromhex(
+            "8b 81 3c 35 00 00 85 c0 b8 20 54 64 00 75 05 b8 4c 52 64 00 50 e8 96 ab 04 00 c2 04 00"))
+        self.assertEqual(self.native_bytes(0x4A0F40, 44), bytes.fromhex(
+            "8b 81 3c 35 00 00 ba 2c 54 64 00 85 c0 75 05 ba f4 53 64 00 85 c0 "
+            "b8 24 65 64 00 75 05 b8 00 54 64 00 52 50 e8 e7 ab 04 00 c2 08 00"))
+        for address, name in ((0x64524C, "GrabbedA"), (0x645420, "GrabbedB"),
+                               (0x6453F4, "RestingA"), (0x64542C, "RestingB"),
+                               (0x645400, "DroppedA"), (0x646524, "DroppedB"),
+                               (0x64510C, "UsedA"), (0x645114, "UsedB")):
+            self.assertEqual(self.native_bytes(address, len(name) + 1), name.encode() + b"\0")
+
+    def test_present_default_fill_and_inside_move_have_pre_move_side_effects(self):
+        for address, size, digest in (
+            (0x4A0D40, 0x70, "22f901a5877caf3bdded5d3589c3091eacd9679e5737d4cdfa4e18b245312f6b"),
+            (0x4A1050, 0x84, "2d2dfcb41dcac660659cddc5b60ce7932bb252dcbca10945ee9fe58c219dc9c0"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, size)).hexdigest(), digest)
+        for address, expected in (
+            (0x4A0D40, "8a 44 24 08 83 ec 10 84 c0"),
+            (0x4A0D4E, "75 57"), (0x4A0D5E, "ff 90 f4 02 00 00"),
+            (0x4A0D64, "8b f0 85 f6 74 3d"),
+            (0x4A0D6C, "6a 00 6a 01 8b ce ff 92 d8 02 00 00"),
+            (0x4A0D87, "83 c1 ce"), (0x4A0DA4, "ff 52 14"),
+            (0x4A1066, "6a 01 57 8b ce ff 90 f0 02 00 00"),
+            (0x4A107F, "ff 55 48"), (0x4A108F, "ff 50 44"),
+            (0x4A1096, "85 c0 74 26"), (0x4A109E, "6a ff 6a 02"),
+            (0x4A10AA, "83 e8 19 8b ce f7 d8 1b c0 83 e0 02 83 c0 09"),
+        ):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+        self.assertEqual(self.native_bytes(0x4A10C8, 5),
+                         b"\xe8" + struct.pack("<i", 0x4C1C60 - 0x4A10CD))
+
+    def test_surprise_variant_inherits_present_state_but_fills_content_before_lid(self):
+        pe = PeFile(self.root / "Resource" / "Toyz" / "Surprise.toy")
+        self.assertEqual(sha256(pe.data).hexdigest(),
+                         "f9a3097ae4f4747ca0bb1c30559f6a35ab7d679332f08921b3c918cf07d2b426")
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        imports = imported_symbols(pe, 0x10000000)
+
+        def raw(address, size):
+            offset = pe.rva_offset(address - 0x10000000, size)
+            return pe.data[offset:offset + size]
+
+        def resolve(target):
+            return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+        for name, parent_name, expected in (
+            ("Sprite_Pres_W1", "Sprite_Pres", [0, 0x2A8, 0x2E4, 0x2F4]),
+            ("Sprite_PLid_W1", "Sprite_PLid", [0, 0x2A8, 0x2E0, 0x2E4]),
+        ):
+            with self.subTest(name=name):
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                self.assertEqual(item["primaryTables"][0]["directBases"], [parent_name])
+                parent_item, = class_metadata(self.native, {parent_name}, include_secondary=True)["types"]
+                parent_table = int(parent_item["primaryTables"][0]["vtables"][0]["address"], 16)
+                parent, _ = vtable_slots(self.native, parent_table)
+                child, _ = vtable_slots(pe, int(item["primaryTables"][0]["vtables"][0]["address"], 16))
+                self.assertEqual(len(child), 190 if name == "Sprite_Pres_W1" else 188)
+                self.assertEqual(len(child), len(parent))
+                self.assertEqual([i * 4 for i, t in enumerate(child) if resolve(t) != parent[i]], expected)
+                host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                parent_host = next(t for t in parent_item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                child, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                parent, _ = vtable_slots(self.native, int(parent_host["vtables"][0]["address"], 16))
+                self.assertEqual([i * 4 for i, t in enumerate(child) if resolve(t) != parent[i]],
+                                 [0x1C] if name == "Sprite_Pres_W1" else [])
+        self.assertEqual(raw(0x100022EB, 12), bytes.fromhex("8b 06 6a 19 6a 02 ff 90 90 01 00 00"))
+        self.assertEqual(raw(0x1000241B, 12), bytes.fromhex("8b 06 6a 18 6a 02 ff 90 90 01 00 00"))
+        lid_slots, _ = vtable_slots(pe, 0x10004CE0)
+        self.assertEqual(resolve(lid_slots[0x190 // 4]), 0x4206D0)
+        for address, selector in ((0x1000249E, 2), (0x1000291E, 1)):
+            self.assertEqual(raw(address, 9), b"\x6a" + bytes([selector]) +
+                             b"\x68" + struct.pack("<I", 0x100077DC) + b"\x6a\x02")
+        path = br"\Resource\Toyz\Surprise.toy" + b"\0"
+        self.assertEqual(raw(0x100077DC, len(path)), path)
+        for call in (0x100024A7, 0x10002927):
+            self.assertEqual(raw(call, 6), bytes.fromhex("ff 15 dc 43 00 10"))
+        export_names = {e["ordinal"]: e["name"] for e in named_exports(self.native)}
+        for iat, name in (
+            (0x100043DC, "?DLLNew@XDownload@@SAPAV1@W4ELoadType@@PBDH@Z"),
+            (0x100043E0, "?RealFillOnce@Sprite_Pres@@UAEXW4ERunMode@@_N@Z"),
+            (0x10004458, "??0Sprite_PLid@@QAE@XZ"),
+            (0x1000445C, "??0Sprite_Pres@@QAE@XZ"),
+        ):
+            dll, ordinal = imports[iat]
+            self.assertEqual(dll.lower(), "petz 5.exe")
+            self.assertEqual(export_names[ordinal], name)
+        self.assertEqual(raw(0x10002FC8, 6), bytes.fromhex("ff 25 28 40 00 10"))
+        self.assertEqual(imports[0x10004028], ("MSVCRT.dll", "__RTDynamicCast"))
+        for call in (0x100024B1, 0x10002931):
+            self.assertEqual(raw(call, 5), b"\xe8" + struct.pack("<i", 0x10002FC8 - call - 5))
+        for table in (0x10004CE0, 0x10004980):
+            slots, _ = vtable_slots(pe, table)
+            self.assertEqual(resolve(slots[0x2D8 // 4]), 0x4EB890)
+        self.assertEqual(raw(0x1000250C, 6), bytes.fromhex("ff 15 e0 43 00 10"))
+        self.assertEqual(exports[imports[0x100043E0][1]], 0x4A0D40)
+        self.assertEqual(raw(0x1000248A, 6), bytes.fromhex("84 db 8b f9 75 74"))
+        self.assertEqual(raw(0x100024E4, 3), bytes.fromhex("83 c1 ce"))
+        self.assertEqual(raw(0x10002501, 3), bytes.fromhex("ff 52 14"))
+        self.assertEqual(struct.unpack("<5I", raw(0x100028F0, 20)),
+                         (0x100026E7, 0x1000276C, 0x100027F1, 0x1000288D, 0x100028B2))
+        for address, table in ((0x1000273F, 0x10005038), (0x100027C4, 0x10004CE0),
+                               (0x10002849, 0x10004980)):
+            self.assertEqual(raw(address, 6), b"\xc7\x06" + struct.pack("<I", table))
+        content, = class_metadata(pe, {"Sprite_Bubl_B1"})["types"]
+        self.assertEqual(content["primaryTables"][0]["vtables"][0]["address"], "0x10004980")
+
+    def test_present_fix_rects_preserves_state_dependent_bands_and_lower_body_rectangle(self):
+        self.assertEqual(sha256(self.native_bytes(0x4A14B0, 0x275)).hexdigest(),
+                         "1db699898697881f0f25dcbbb4e7154d7ebbe5c78fff098e111db46fbb8e652f")
+        self.assertEqual(self.native_bytes(0x4A161E, 62), bytes.fromhex(
+            "8b 86 6c 3c 00 00 83 c0 0a 89 86 74 3c 00 00 eb 2d "
+            "8b 86 3c 35 00 00 3b c7 8b 86 6c 3c 00 00 74 0b "
+            "8d 48 1e 89 8e 74 3c 00 00 eb 09 8d 50 2d 89 96 74 3c 00 00 "
+            "83 c0 f6 89 86 6c 3c 00 00"))
+        for call, target in ((0x4A1509, 0x4C0C90), (0x4A1543, 0x439320), (0x4A1612, 0x59430C)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        for address, expected in (
+            (0x4A15AB, "ff 92 38 02 00 00"), (0x4A15CB, "ff 90 3c 02 00 00"),
+            (0x4A15B3, "75 0c"), (0x4A15B5, "8a 44 24 54 84 c0 0f 84 9b 00 00 00"),
+            (0x4A1605, "57 68 b0 bf 63 00 68 30 bf 63 00 57 50"),
+            (0x4A1687, "ff 90 f0 02 00 00"), (0x4A169F, "ff 55 48"), (0x4A16B5, "ff 52 44"),
+            (0x4A16C5, "ff 52 28"),
+            (0x4A16F3, "8b 86 74 3c 00 00 89 86 b4 3b 00 00"),
+        ):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+
+    def test_present_set_rects_has_nested_host_shortcut_lid_alignment_and_distinct_margins(self):
+        self.assertEqual(sha256(self.native_bytes(0x4A1730, 0x1B1)).hexdigest(),
+                         "eb38382dc55d408ebec6c9adfdd0ad7fe6605d66565c11aab40d907320dcb832")
+        self.assertEqual(self.native_bytes(0x4A1740, 23), bytes.fromhex(
+            "6a 00 68 b0 bf 63 00 68 30 bf 63 00 6a 00 50 e8 b8 2b 0f 00 83 c4 14"))
+        self.assertEqual(self.native_bytes(0x4A175B, 26), bytes.fromhex(
+            "8b 4c 24 18 81 c3 68 3c 00 00 53 8b 01 ff 90 2c 02 00 00 "
+            "5b 83 c4 10 c2 08 00"))
+        self.assertEqual(self.native_bytes(0x4A17BF, 17), bytes.fromhex(
+            "6a 02 ff 92 8c 01 00 00 83 f8 19 0f 84 b0 00 00 00"))
+        for address, expected in (
+            (0x4A17A2, "0f 84 18 01 00 00"),
+            (0x4A17DA, "8d 50 0a 3b ca 7d 15"),
+            (0x4A1800, "8d 70 f6 3b d6 7e 11"),
+            (0x4A1822, "8d 51 ec 3b c2 7e 15"),
+            (0x4A1844, "8d 51 fb 3b c2 7d 15"),
+            (0x4A1864, "8d 4d f6 3b d1 7e 41"),
+            (0x4A17B5, "8b 30 8b 78 04 8b 68 0c"),
+            (0x4A1888, "2b f1 2b f8 03 ce 03 c7"),
+            (0x4A18A0, "03 ce 03 c7 89 4c 24 18 89 44 24 1c"),
+            (0x4A18B7, "ff 52 2c"),
+            (0x4A18C0, "8b 8b 74 3c 00 00"),
+            (0x4A18CC, "89 4c 24 14 50 8b ce ff 92 2c 02 00 00"),
+        ):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+        slots, _ = vtable_slots(self.native, 0x5B2768)
+        self.assertEqual((slots[0x28 // 4], slots[0x2C // 4], slots[0x22C // 4]),
+                         (0x420C10, 0x4A8040, 0x4209A0))
+        self.assertEqual(self.native_bytes(0x4A0C2A, 12), bytes.fromhex(
+            "ff 50 34 8b 48 04 83 c1 14 89 48 04"))
+        self.assertEqual(self.native_bytes(0x4A0C50, 35), bytes.fromhex(
+            "8b 01 83 ec 08 8d 54 24 00 52 ff 50 34 8b 4c 24 0c 8b 10 89 11 "
+            "8b 40 04 89 41 04 8b c1 83 c4 08 c2 04 00"))
+
+    def test_present_draw_skips_explicit_contents_when_closed_and_uses_takeout_b_boundary(self):
+        self.assertEqual(sha256(self.native_bytes(0x4A19D0, 0x1DF)).hexdigest(),
+                         "07e06d63b62a2f1906ab2d05b7b4ea973b7560fbcaa67593082d903f1b043e3b")
+        self.assertEqual(self.native_bytes(0x4A1A3A, 14), bytes.fromhex(
+            "8b 85 3c 35 00 00 3b c7 0f 84 30 01 00 00"))
+        for call, target in ((0x4A1A35, 0x4AC7E0), (0x4A1A76, 0x4C0C90),
+                             (0x4A1AE6, 0x435010), (0x4A1AF7, 0x435010),
+                             (0x4A1B38, 0x435010), (0x4A1B40, 0x4354D0),
+                             (0x4A1B55, 0x435B30), (0x4A1B71, 0x435540)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        self.assertEqual(self.native_bytes(0x4A1AA1, 3), bytes.fromhex("ff 50 70"))
+        self.assertEqual(self.native_bytes(0x4A1AEF, 5), b"\x68" + struct.pack("<I", 0x64692C))
+        self.assertEqual(self.native_bytes(0x64692C, 9), b"TakeOutB\0")
+        self.assertEqual(self.native_bytes(0x4A1AFC, 5), bytes.fromhex("66 3b f0 7e 75"))
+        self.assertEqual(self.native_bytes(0x4A1B45, 3), bytes.fromhex("8d 34 38"))
+        self.assertEqual(self.native_bytes(0x4A1B64, 5), b"\x68\xfd\0\0\0")
+
+    def test_present_away_frame_uses_state_group_plus_requested_offset(self):
+        self.assertEqual(sha256(self.native_bytes(0x4A1980, 0x44)).hexdigest(),
+                         "f688234d516e670302ca29fadcf7bf1345fa24d72300f57027857458a22fa8b0")
+        self.assertEqual(self.native_bytes(0x4A1984, 20), bytes.fromhex(
+            "8b 86 3c 35 00 00 85 c0 b8 30 65 64 00 75 05 b8 38 65 64 00"))
+        self.assertEqual(self.native_bytes(0x646530, 6), b"AwayB\0")
+        self.assertEqual(self.native_bytes(0x646538, 6), b"AwayA\0")
+        self.assertEqual(self.native_bytes(0x4A19A3, 6), bytes.fromhex("8b 8e 60 3c 00 00"))
+        self.assertEqual(self.native_bytes(0x4A19AB, 5),
+                         b"\xe8" + struct.pack("<i", 0x435010 - 0x4A19B0))
+        self.assertEqual(self.native_bytes(0x4A19B0, 15), bytes.fromhex(
+            "8b 54 24 14 8b ce 03 c2 50 ff 97 d0 02 00 00"))
+        slots, _ = vtable_slots(self.native, 0x5B2768)
+        self.assertEqual(slots[0x2D0 // 4], 0x4EBC20)
+
+    def test_present_shelving_leaves_lid_and_removal_selects_state_specific_sequences(self):
+        for address, size, digest in (
+            (0x4A10E0, 0x18B, "a62808331a098baa27573ac980860b6b4f4ec0a24df534f7ccc198d5321a4d0b"),
+            (0x4A13C0, 0xE5, "634587a666b8e84b69e831aad9af099ae10cd668b1c7b62fc44b2969e15e6beb"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, size)).hexdigest(), digest)
+        for call, target in ((0x4A1155, 0x4C0C90), (0x4A11B1, 0x4E0950), (0x4A122B, 0x4CDEC0),
+                             (0x4A13DE, 0x4E0950), (0x4A1425, 0x435B00),
+                             (0x4A1445, 0x4351A0), (0x4A1465, 0x4351A0), (0x4A1498, 0x4EBE10)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        for address, expected in (
+            (0x4A1183, "6a 02"), (0x4A118A, "ff 90 8c 01 00 00"),
+            (0x4A1190, "83 f8 19 0f 84 97 00 00 00"),
+            (0x4A1230, "8b 44 24 10 46 3b f0"),
+            (0x4A11A2, "ff 92 44 01 00 00"), (0x4A11D6, "ff 52 14"),
+            (0x4A13CB, "8b 86 38 3c 00 00 85 c0 0f 84 98 00 00 00"),
+            (0x4A1423, "6a 00"),
+            (0x4A142A, "8b 86 3c 35 00 00 85 c0 b8 2c 69 64 00 75 05 b8 58 52 64 00"),
+            (0x4A144A, "8b 86 3c 35 00 00 85 c0 b8 20 54 64 00 75 05 b8 4c 52 64 00"),
+            (0x4A146A, "c6 86 66 36 00 00 00"),
+            (0x4A1471, "8b 86 3c 35 00 00 b9 2c 54 64 00 85 c0 75 05 b9 f4 53 64 00"),
+            (0x4A1485, "85 c0 b8 20 54 64 00 75 05 b8 4c 52 64 00 51 50 57 8b ce"),
+        ):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+
+    def test_bowl_defaults_and_consumption_keep_quantity_separate_from_animation_stage(self):
+        bowl = next(i for i in self.inventory["engineBases"] if i["name"] == "Sprite_Bowl")
+        methods = {m["member"]: m for m in bowl["declaredExports"]}
+        for name, slot in (("Eat", 0x254), ("IncrementSize", 0x2EC), ("SetRush", 0x2F0)):
+            self.assertEqual(methods[name]["vtableMatches"],
+                             [{"table": "0x005ac7a8", "objectOffset": 0, "slot": f"{slot:#x}"}])
+        self.assertEqual(self.native_bytes(0x4948AC, 34), bytes.fromhex(
+            "89 9e 68 3c 00 00 c7 86 6c 3c 00 00 64 00 00 00 89 9e 70 3c 00 00 "
+            "88 9e 74 3c 00 00 89 9e 78 3c 00 00"))
+        self.assertEqual(self.native_bytes(0x4948DD, 10), bytes.fromhex("c7 86 80 3c 00 00 03 00 00 00"))
+        for address, expected in ((0x494910, "8b 81 6c 3c 00 00 c3"),
+                                   (0x494960, "8b 81 80 3c 00 00 c3"),
+                                   (0x494970, "8a 81 84 3c 00 00 c3"),
+                                   (0x494980, "8a 44 24 04 88 81 84 3c 00 00 c2 04 00")):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+        self.assertEqual(sha256(self.native_bytes(0x494920, 0x3E)).hexdigest(),
+                         "109d399f1fdcc3cafb9a4d0f0e332d11dc2e18c12dd6e4e7ee1b1b571f989808")
+        self.assertEqual(sha256(self.native_bytes(0x494DB0, 0xDF)).hexdigest(),
+                         "e2f9d9a0271c7bffaad2e31b39b038197861de9ff1e01a00a1248a7eb856e1d2")
+        for address, expected in (
+            (0x494925, "8b 91 6c 3c 00 00 03 c2"),
+            (0x494935, "83 f8 64"), (0x49493C, "7e 10"),
+            (0x494DB8, "8b 8e 68 3c 00 00 85 c9 74 51"),
+            (0x494DCE, "2b c7"), (0x494DDC, "85 c0 8d 44 24 0c 7f 04"),
+            (0x494DEC, "89 be 6c 3c 00 00 74 12"),
+            (0x494DF4, "b8 64 00 00 00 99 f7 f9 8b d8 8b c7 99 f7 fb 2b c8 49"),
+            (0x494E06, "85 ff 89 8e 70 3c 00 00 0f 94 c3 eb 02 32 db"),
+        ):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+
+    def test_bowl_rng_draws_and_refill_rush_order_are_native(self):
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A73A8], ("MSVCRT.dll", "rand"))
+        for call, modulus, lower in (
+            (0x494B16, 80, 320), (0x494B2F, 160, 1280),
+            (0x494D46, 80, 320), (0x494D5F, 160, 1280),
+            (0x494E1F, 80, 320), (0x494E38, 160, 1280),
+        ):
+            expected = (bytes.fromhex("ff 15 a8 73 5a 00 c1 f8 02 99 b9") + struct.pack("<I", modulus)
+                        + bytes.fromhex("f7 f9 81 c2") + struct.pack("<I", lower))
+            self.assertEqual(self.native_bytes(call, len(expected)), expected)
+        for address, size, digest in (
+            (0x494A50, 0x15D, "0a18a719d27545404c97f5c01fe6b6a72ea3d05833d603a64b35cc21457fa643"),
+            (0x494CE0, 0xC4, "694dc7bdc0a6af3508b311f28f7612d8ffb1974e7a7847ca76e99644dc5e09e3"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, size)).hexdigest(), digest)
+        for address, expected in (
+            (0x494A72, "0f 85 2f 01 00 00"), (0x494A82, "49"),
+            (0x494A8B, "78 04"), (0x494AA7, "8b 8e 40 08 00 00 85 c9 0f 84 f2 00 00 00"),
+            (0x494AB5, "8a 96 44 08 00 00 84 d2 0f 84 e4 00 00 00"),
+            (0x494AC3, "85 c0 0f 85 dc 00 00 00"),
+            (0x494AEF, "8b be 38 08 00 00 8b c7 2b c1 8d 04 80 8d 04 80 c1 e0 02 99 f7 ff 5f 89 86 3c 08 00 00"),
+            (0x494B52, "4a"), (0x494B7B, "83 b8 0c 01 00 00 03 75 19"),
+            (0x494BA0, "6a 01 8b cd ff 50 4c"),
+            (0x494CE3, "8a 86 74 3c 00 00 84 c0 0f 84 ad 00 00 00"),
+            (0x494D22, "8b 8e 70 3c 00 00 8b 54 24 08 8d 86 70 3c 00 00 "
+                       "3b ca 7c 04 8d 44 24 08 8b 00 85 c0 89 86 78 3c 00 00"),
+            (0x494D76, "8b 8e 7c 3c 00 00 8d 86 7c 3c 00 00 3b ca 89 54 24 08 "
+                       "8b c8 7c 04 8d 4c 24 08 8b 11 89 10 8b 86 78 3c 00 00"),
+        ):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+        for call, target in ((0x494A57, 0x4A7500), (0x494B98, 0x4351A0),
+                             (0x494D1D, 0x4351A0), (0x494E7F, 0x4351A0)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+
+    def test_bowl_animation_tables_update_and_use_preserve_stage_index(self):
+        for address, prefix in ((0x645588, "Grabbed"), (0x6455A0, "Dropped"),
+                                 (0x6455B8, "Resting"), (0x6455D0, "Used")):
+            pointers = struct.unpack("<6I", self.native_bytes(address, 24))
+            for pointer, suffix in zip(pointers, "ABCDEF"):
+                expected = (prefix + suffix).encode() + b"\0"
+                self.assertEqual(self.native_bytes(pointer, len(expected)), expected)
+        self.assertEqual(sha256(self.native_bytes(0x494BB0, 0x8A)).hexdigest(),
+                         "599cc4264e9e8b9c9a68001228b6bc74036cfaa980ac6e83b5fc76432458c8fd")
+        for call, target in ((0x494BB4, 0x4A7670), (0x494BF9, 0x4BA5A0), (0x494C20, 0x4351A0),
+                             (0x494C4E, 0x4EBAD0), (0x494C77, 0x4EBB50),
+                             (0x494CAE, 0x4351A0), (0x494CC7, 0x4351A0), (0x494F4C, 0x4EBE10)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        for address, expected in (
+            (0x494C0C, "8b 8e 40 08 00 00 8b 14 8d 88 55 64 00"),
+            (0x494C31, "ff 90 f8 01 00 00"),
+            (0x494C40, "8b 81 70 3c 00 00 8b 14 85 88 55 64 00"),
+            (0x494C69, "8b 90 b8 55 64 00 8b 80 a0 55 64 00"),
+            (0x494C9E, "7f 2c"),
+            (0x494CCC, "8b 16 6a ff 6a 01 8b ce ff 92 a8 02 00 00"),
+        ):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+
+    def test_bowl_host_reset_draw_layers_and_eating_offset(self):
+        for address, size, digest in (
+            (0x494E90, 0x93, "df85b96a49c83f6cba71cea7e7a43fa7f9dcbd57a385191152b23724f3984d25"),
+            (0x494F60, 0xD7, "f5efda4ee8514aaecfdbf10ffe1ed6e05f4e19cad141a200732b91e10bdf7fac"),
+            (0x4A2630, 0x56, "7b97f1b40d8504e9b8accc7c2b6f22edc264ce498ce12d3d4e519dd1c94f43af"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, size)).hexdigest(), digest)
+        for call, target in ((0x494EA8, 0x59430C), (0x494F18, 0x4EBDB0),
+                             (0x494F98, 0x435010), (0x494FAA, 0x435010),
+                             (0x494FE9, 0x435B30), (0x495009, 0x435540), (0x495029, 0x4AC7E0)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        for address, expected in (
+            (0x494EC2, "83 f8 04 74 11"), (0x494ED3, "83 f8 05 75 3d"),
+            (0x494EE2, "c7 86 6c 3c 00 00 64 00 00 00 c7 86 70 3c 00 00 00 00 00 00"),
+            (0x494EF8, "6a 07"), (0x494F02, "83 f8 06 75 0e"),
+            (0x494F09, "6a 00 6a 11 8b ce ff 92 90 01 00 00"),
+            (0x494F6E, "0f 8c ba 00 00 00"), (0x494F74, "83 f8 01 0f 8e 9a 00 00 00"),
+            (0x494F7D, "83 f8 02 0f 85 a8 00 00 00"),
+            (0x494FAF, "66 3b d8 7c 7a"), (0x494FB4, "66 83 ff ff 74 74"),
+            (0x494FF6, "68 fd 00 00 00"),
+            (0x4A2635, "b8 32 00 00 00"), (0x4A2658, "83 f8 ce"),
+            (0x4A266B, "99 83 e2 03 03 c2 ba fb ff ff ff c1 f8 02 f7 d8"),
+        ):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+        self.assertEqual(self.native_bytes(0x64570C, 7), b"FrontA\0")
+
+    def test_bowl_variant_dispatch_keeps_flower_updates_and_catnip_configuration_distinct(self):
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        parent, _ = vtable_slots(self.native, 0x5AC7A8)
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Bowl" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual(len(children), 9)
+        self.assertEqual({name for name, _ in children},
+                         {f"Sprite_Bowl_{suffix}" for suffix in ("C1", "C2", "D1", "D2", "F1", "N1", "T1", "W1", "W2")})
+        for name, occurrence in children:
+            with self.subTest(name=name):
+                pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                imports = imported_symbols(pe, 0x10000000)
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                table = int(occurrence["primaryTables"][0]["vtables"][0]["address"], 16)
+                slots, _ = vtable_slots(pe, table)
+                self.assertEqual((len(parent), len(slots)), (191, 191))
+                expected = {"Sprite_Bowl_F1": [0, 0x258, 0x2CC, 0x2E4],
+                            "Sprite_Bowl_N1": [0, 0x200, 0x258, 0x2A8, 0x2CC, 0x2E4]}.get(name, [0, 0x2A8, 0x2E4])
+                self.assertEqual([i * 4 for i, t in enumerate(slots) if resolve(t) != parent[i]], expected)
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                slots, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                if name == "Sprite_Bowl_F1":
+                    self.assertEqual(slots[1:3], [0x10002730, 0x10002940])
+                else:
+                    self.assertEqual([resolve(t) for t in slots[1:3]], [0x494A50, 0x494BB0])
+                if name in {"Sprite_Bowl_C1", "Sprite_Bowl_C2", "Sprite_Bowl_D1", "Sprite_Bowl_D2", "Sprite_Bowl_T1"}:
+                    offset = pe.rva_offset(0x1237, 10)
+                    self.assertEqual(pe.data[offset:offset + 10], bytes.fromhex("c7 86 68 3c 00 00 05 00 00 00"))
+                if name == "Sprite_Bowl_N1":
+                    expected = bytes.fromhex(
+                        "c7 86 68 3c 00 00 05 00 00 00 c6 86 74 3c 00 00 01 c7 86 80 3c 00 00 0a 00 00 00")
+                    offset = pe.rva_offset(0x11FE, len(expected))
+                    self.assertEqual(pe.data[offset:offset + len(expected)], expected)
+                if name in {"Sprite_Bowl_W1", "Sprite_Bowl_W2"}:
+                    offset = pe.rva_offset(0x1236, 6)
+                    self.assertEqual(pe.data[offset:offset + 6], bytes.fromhex("5f 5b 5e c2 08 00"))
+
+    def test_food_and_crumb_engine_defaults_and_dispatch(self):
+        for name, table, changes in (
+                ("Sprite_Food", 0x5AF94C, [0, 0x2EC, 0x2F0]),
+                ("Sprite_Crum", 0x5AF5F8, [0, 0x198, 0x19C])):
+            with self.subTest(name=name):
+                item = next(e for e in self.inventory["engineBases"] if e["name"] == name)
+                self.assertEqual(item["primaryParent"], "ToySprite")
+                self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]], changes)
+                self.assertEqual(int(item["tables"][0]["address"], 16), table)
+        self.assert_native_export(721, "??0Sprite_Food@@QAE@XZ", 0x49B1A0)
+        self.assert_native_export(717, "??0Sprite_Crum@@QAE@XZ", 0x49AFD0)
+        self.assertEqual(self.native_bytes(0x49B204, 5), bytes.fromhex("e8 c7 05 05 00"))
+        self.assertEqual(self.native_bytes(0x49B034, 5), bytes.fromhex("e8 97 07 05 00"))
+        self.assert_native_export(942, "??0ToySprite@@QAE@XZ", 0x4EB7D0)
+        for address in (0x49B1CC, 0x49AFFC):
+            self.assertEqual(self.native_bytes(address, 5), bytes.fromhex("bb 01 00 00 00"))
+        self.assertEqual(self.native_bytes(0x49B23D, 24), bytes.fromhex(
+            "88 9e 5c 36 00 00 88 9e 5d 36 00 00 88 9e 5e 36 00 00 88 9e 60 36 00 00"))
+        self.assertEqual(self.native_bytes(0x49B06D, 25), bytes.fromhex(
+            "88 9e 5e 36 00 00 88 9e 61 36 00 00 88 9e 62 36 00 00 c6 86 6a 36 00 00 00"))
+        for address, offset in ((0x4205A0, 0x365C), (0x4205B0, 0x365D), (0x4205D0, 0x365E),
+                                (0x4205F0, 0x3660), (0x420600, 0x3661), (0x420610, 0x3662),
+                                (0x420680, 0x366A)):
+            self.assertEqual(self.native_bytes(address, 7), b"\x8a\x81" + struct.pack("<I", offset) + b"\xc3")
+
+    def test_food_crumb_creation_preserves_null_gate_and_initialization_order(self):
+        self.assert_native_export(4702, "?GetNewCrum@Sprite_Food@@UAEPAVSprite_Crum@@XZ", 0x49B330)
+        slots, _ = vtable_slots(self.native, 0x5AF94C)
+        self.assertEqual(slots[0x2EC // 4:], [0x49B330, 0x594306])
+        self.assertEqual(self.native_bytes(0x594306, 6), bytes.fromhex("ff 25 44 73 5a 00"))
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A7344], ("MSVCRT.dll", "_purecall"))
+        self.assertEqual([slots[i // 4] for i in (0x34, 0x38, 0x2D8)], [0x48D490, 0x4A80A0, 0x4EB890])
+        self.assert_native_export(4324, "?GetDrawPoint@XSprite@@UBE?AU?$XTPoint@H@@XZ", 0x48D490)
+        self.assert_native_export(6119, "?SetDrawPoint@AlpoSprite@@UAE?AU?$XTPoint@H@@U2@@Z", 0x4A80A0)
+        self.assert_native_export(5218, "?InitToy@ToySprite@@UAEX_NPAVHost@@@Z", 0x4EB890)
+        self.assertEqual(self.native_bytes(0x49B330, 0x54), bytes.fromhex(
+            "83 ec 10 56 57 8b f9 8b 07 ff 90 f0 02 00 00 8b f0 85 f6 74 37 "
+            "8b 16 53 6a 00 6a 01 8b ce ff 92 d8 02 00 00 8b 07 8b 1e "
+            "8d 4c 24 0c 51 8b cf ff 50 34 8b 50 04 8d 4c 24 14 52 8b 00 "
+            "50 51 8b ce ff 53 38 5b 8b c6 5f 5e 83 c4 10 c3 5f 33 c0 5e 83 c4 10 c3"))
+
+    def test_crumb_clicks_select_indexed_groups_without_bowl_consumption(self):
+        self.assert_native_export(5947, "?RunClicksGrabbed@Sprite_Crum@@UAEXPBD@Z", 0x49B160)
+        self.assert_native_export(5933, "?RunClicksDropped@Sprite_Crum@@UAEXPBD0@Z", 0x49B180)
+        self.assertEqual(self.native_bytes(0x49B160, 0x16), bytes.fromhex(
+            "8b 81 68 3c 00 00 8b 14 85 0c 5f 64 00 52 e8 5d 09 05 00 c2 04 00"))
+        self.assertEqual(self.native_bytes(0x49B180, 0x1F), bytes.fromhex(
+            "8b 81 68 3c 00 00 c1 e0 02 8b 90 3c 5f 64 00 8b 80 24 5f 64 00 "
+            "52 50 e8 b4 09 05 00 c2 08 00"))
+        for address, prefix in ((0x645F0C, "Grabbed"), (0x645F24, "Dropped"), (0x645F3C, "Resting")):
+            pointers = struct.unpack("<6I", self.native_bytes(address, 24))
+            names = [self.native_bytes(p, 16).split(b"\0", 1)[0].decode("ascii") for p in pointers]
+            self.assertEqual(names, [prefix + letter for letter in "ABCDEF"])
+
+    def test_cheese_food_and_crumb_keep_engine_behavior_except_three_primary_slots(self):
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        for base, name, table, host_table, count, changes in (
+                ("Sprite_Food", "Sprite_Food_C1", 0x5AF94C, 0x5AF918, 189, [0, 0x2E4, 0x2F0]),
+                ("Sprite_Crum", "Sprite_Crum_C1", 0x5AF5F8, 0x5AF5C4, 187, [0, 0x2E0, 0x2E4])):
+            with self.subTest(name=name):
+                children = [(n, o) for n, item in self.classes.items() for o in item["occurrences"]
+                            if any(base in t["directBases"] for t in o["primaryTables"])]
+                self.assertEqual([(n, o["module"]) for n, o in children], [(name, r"Resource\Toyz\Cheese.toy")])
+                _, occurrence = children[0]
+                pe = PeFile(self.root / "Resource" / "Toyz" / "Cheese.toy")
+                imports = imported_symbols(pe, 0x10000000)
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                parent, _ = vtable_slots(self.native, table)
+                slots, _ = vtable_slots(pe, int(occurrence["primaryTables"][0]["vtables"][0]["address"], 16))
+                self.assertEqual((len(parent), len(slots)), (count, count))
+                self.assertEqual([i * 4 for i, t in enumerate(slots) if resolve(t) != parent[i]], changes)
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                child_host, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                parent_host, _ = vtable_slots(self.native, host_table)
+                self.assertEqual([resolve(t) for t in child_host], parent_host)
+
+    def test_cheese_crumb_factory_and_random_variant_are_not_bowl_depletion(self):
+        pe = PeFile(self.root / "Resource" / "Toyz" / "Cheese.toy")
+        imports = imported_symbols(pe, 0x10000000)
+
+        def read(address, size):
+            offset = pe.rva_offset(address - 0x10000000, size)
+            return pe.data[offset:offset + size]
+
+        self.assertEqual(imports[0x100033AC], ("Petz 5.exe", 3293))
+        self.assert_native_export(3293, "?DLLNew@XDownload@@SAPAV1@W4ELoadType@@PBDH@Z", 0x463600)
+        self.assertEqual(imports[0x10003010], ("MSVCRT.dll", "__RTDynamicCast"))
+        self.assertEqual(imports[0x10003014], ("MSVCRT.dll", "rand"))
+        self.assertEqual(sha256(read(0x10001650, 0x2A)).hexdigest(),
+                         "4af50b3860ee649b01b12e70c05311b1ce8215f6a6331bf43aef6641308629ad")
+        self.assertEqual(read(0x1000165C, 17), bytes.fromhex(
+            "6a 00 6a 01 68 a0 52 00 10 6a 02 ff 15 ac 33 00 10"))
+        for address, expected in ((0x100052A0, b"\\Resource\\Toyz\\Cheese.toy\0"),
+                                  (0x100050A0, b".?AVXDownload@@\0"),
+                                  (0x10005250, b".?AVToySprite@@\0")):
+            self.assertEqual(read(address, len(expected)), expected)
+        self.assertEqual(read(0x10001928, 6), bytes.fromhex("ff 25 10 30 00 10"))
+        self.assertEqual(struct.unpack("<I", read(0x10001640, 4))[0], 0x1000155C)
+        self.assertEqual(imports[0x1000339C], ("Petz 5.exe", 717))
+        self.assertEqual(read(0x100015A8, 6), bytes.fromhex("ff 15 9c 33 00 10"))
+        self.assertEqual(read(0x100015B4, 6), bytes.fromhex("c7 06 0c 35 00 10"))
+        self.assertEqual(sha256(read(0x100011E0, 0x151)).hexdigest(),
+                         "117b48c4141e9bece6fd2fc98967827ef310cf131ad1b10f3d9b05dba637e51e")
+        self.assertEqual(read(0x100011F0, 6), bytes.fromhex("0f 84 1f 01 00 00"))
+        self.assertEqual(read(0x10001315, 28), bytes.fromhex(
+            "ff d7 c1 f8 02 25 01 00 00 80 79 05 48 83 c8 fe 40 89 86 68 3c 00 00 5f 5e c2 08 00"))
+
+    def test_milk_engine_defaults_and_virtual_z_delegation(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Milk")
+        self.assertEqual(item["primaryParent"], "ToySprite3D")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]],
+                         [0, 0x2B0, 0x324, 0x330, 0x334])
+        slots, _ = vtable_slots(self.native, 0x5B0E28)
+        self.assertEqual(len(slots), 206)
+        self.assertEqual([slots[i // 4] for i in (0x324, 0x330)], [0x49D1C0, 0x49D1D0])
+        self.assert_native_export(726, "??0Sprite_Milk@@QAE@XZ", 0x49D0D0)
+        self.assert_native_export(941, "??0ToySprite3D@@QAE@XZ", 0x4EBF50)
+        self.assertEqual(self.native_bytes(0x49D134, 5), bytes.fromhex("e8 17 ee 04 00"))
+        self.assertEqual(sha256(self.native_bytes(0x49D0D0, 0xE4)).hexdigest(),
+                         "b627c51db3d5575b97412f6dc91601871985e56dbb72c05c5c347e4951051307")
+        self.assertEqual(self.native_bytes(0x49D16D, 56), bytes.fromhex(
+            "88 9e 5c 36 00 00 88 9e 5d 36 00 00 88 9e 5e 36 00 00 88 9e 60 36 00 00 "
+            "c7 86 6c 36 00 00 05 00 00 00 c7 86 68 3c 00 00 03 00 00 00 "
+            "89 9e 6c 3c 00 00 88 9e 70 3c 00 00"))
+        self.assert_native_export(4422, "?GetGrabbedZ@Sprite_Milk@@UAEHXZ", 0x49D1C0)
+        self.assert_native_export(4846, "?GetRestingZ@Sprite_Milk@@UAEH_N@Z", 0x49D1D0)
+        self.assertEqual(self.native_bytes(0x49D1C0, 6), bytes.fromhex("b8 40 00 00 00 c3"))
+        self.assertEqual(self.native_bytes(0x49D1D0, 11), bytes.fromhex("8b 01 ff 90 24 03 00 00 c2 04 00"))
+        self.assertEqual(slots[0x110 // 4], 0x47F530)
+        self.assert_native_export(6314, "?SetXYZRotation@ScriptSprite@@UAEXHHH_N@Z", 0x47F530)
+        self.assertEqual(self.native_bytes(0x4EC621, 49), bytes.fromhex(
+            "8b 2e 6a 00 6a 00 8b ce ff 95 30 03 00 00 8b 16 50 6a 00 8b ce "
+            "ff 92 2c 03 00 00 50 8b 06 6a 00 8b ce ff 90 28 03 00 00 "
+            "50 8b ce ff 95 10 01 00 00"))
+
+    def test_milk_nonconst_hold_point_keeps_signed_gate_and_ball_zero_projection(self):
+        slots, _ = vtable_slots(self.native, 0x5B0E28)
+        self.assertEqual([slots[i // 4] for i in (0x28, 0x3C, 0x334)], [0x420C10, 0x4A8180, 0x49D210])
+        self.assert_native_export(4454, "?GetHoldPoint@Sprite_Milk@@UAE?AU?$XTPoint@H@@XZ", 0x49D210)
+        self.assert_native_export(4452, "?GetHoldPoint@AlpoSprite@@UBE?AU?$XTPoint@H@@XZ", 0x4A8180)
+        self.assert_native_export(4326, "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ", 0x420C10)
+        self.assert_native_export(
+            4167, "?GetBallOffset@XBallz@@QAEPBVBallFrameEx@@PAU?$XTPoint@H@@PAVBallState@@ABU?$XTRect@HJ@@H@Z",
+            0x455140)
+        self.assertEqual(sha256(self.native_bytes(0x49D210, 0x60)).hexdigest(),
+                         "a093d413423c8be7e5ce246381154e9bf707c3f03f03c1ce2d279eb24b390247")
+        self.assertEqual(self.native_bytes(0x49D217, 9), bytes.fromhex("83 be 10 33 00 00 ff 7e 14"))
+        self.assertEqual(self.native_bytes(0x49D225, 5), bytes.fromhex("e8 56 af 00 00"))
+        self.assertEqual(self.native_bytes(0x49D234, 35), bytes.fromhex(
+            "8b 06 8b be 80 30 00 00 6a 00 8b ce ff 50 28 81 c6 b8 31 00 00 "
+            "50 8d 4c 24 10 56 51 8b cf e8 e9 7e fb ff"))
+
+    def test_milk_attachment_outputs_cover_both_selectors_and_default(self):
+        slots, _ = vtable_slots(self.native, 0x5B0E28)
+        self.assertEqual(slots[0x2B0 // 4], 0x49D270)
+        self.assert_native_export(4386, "?GetFreeBallToAttachTo@Sprite_Milk@@UAEXW4E3DToyAttach@@HPAH1@Z", 0x49D270)
+        self.assertEqual(self.native_bytes(0x49D270, 0x53), bytes.fromhex(
+            "83 7c 24 04 01 75 35 83 7c 24 08 02 75 17 8b 44 24 0c 8b 4c 24 10 "
+            "c7 00 01 00 00 00 c7 01 40 00 00 00 c2 10 00 "
+            "8b 54 24 0c 8b 44 24 10 c7 02 02 00 00 00 c7 00 c0 ff ff ff c2 10 00 "
+            "8b 4c 24 0c 8b 54 24 10 c7 01 00 00 00 00 c7 02 00 00 00 00 c2 10 00"))
+
+    def test_milk_host_update_runs_parent_then_virtual_tugging(self):
+        host, _ = vtable_slots(self.native, 0x5B0DF4)
+        primary, _ = vtable_slots(self.native, 0x5B0E28)
+        self.assertEqual(host[2], 0x4A5B30)
+        self.assertEqual(primary[0x2EC // 4], 0x4EC930)
+        self.assert_native_export(5981, "?RunUpdate@Sprite_Milk@@UAEXXZ", 0x4A5B30)
+        self.assert_native_export(5993, "?RunUpdate@ToySprite3D@@UAEXXZ", 0x4EC570)
+        self.assert_native_export(5996, "?RunUpdateTugging@ToySprite3D@@UAEXXZ", 0x4EC930)
+        self.assertEqual(self.native_bytes(0x4A5B30, 0x1C), bytes.fromhex(
+            "56 8b f1 e8 38 6a 04 00 8b 86 d0 cb ff ff 8d 8e d0 cb ff ff ff 90 ec 02 00 00 5e c3"))
+
+    def test_milk_bottle_inherits_geometry_and_updates_and_initializes_lnz_before_fresh_gate(self):
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Milk" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual([(name, o["module"]) for name, o in children],
+                         [("Sprite_Milk_X1", r"Resource\Toyz\Milk Bottle.toy")])
+        pe = PeFile(self.root / "Resource" / "Toyz" / "Milk Bottle.toy")
+        imports = imported_symbols(pe, 0x10000000)
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+
+        def resolve(target):
+            return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+        def read(address, size):
+            offset = pe.rva_offset(address - 0x10000000, size)
+            return pe.data[offset:offset + size]
+
+        parent, _ = vtable_slots(self.native, 0x5B0E28)
+        child, _ = vtable_slots(pe, 0x100024DC)
+        self.assertEqual((len(parent), len(child)), (206, 206))
+        self.assertEqual([(i * 4, t) for i, t in enumerate(child) if resolve(t) != parent[i]],
+                         [(0, 0x100014A0), (0x2A8, 0x10001250), (0x2E4, 0x10001110)])
+        item, = class_metadata(pe, {"Sprite_Milk_X1"}, include_secondary=True)["types"]
+        host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+        child_host, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+        parent_host, _ = vtable_slots(self.native, 0x5B0DF4)
+        self.assertEqual([resolve(t) for t in child_host], parent_host)
+        self.assertEqual(resolve(child[0x318 // 4]), 0x4EC320)
+        self.assert_native_export(5235, "?InitToyLnzAndScp@ToySprite3D@@UAEXPBDI0@Z", 0x4EC320)
+        self.assertEqual(read(0x10003064, 5), b"Milk\0")
+        self.assertEqual(read(0x10001110, 35), bytes.fromhex(
+            "56 8b f1 6a 00 68 b4 3c 00 00 8b 06 68 64 30 00 10 ff 90 18 03 00 00 "
+            "8a 44 24 08 84 c0 0f 84 0c 01 00 00"))
+        self.assertEqual(imports[0x10002024], ("MSVCRT.dll", "rand"))
+        self.assertEqual(sha256(read(0x10001110, 0x133)).hexdigest(),
+                         "8dbf5c621dc6735fa21adabf22fd33b25245409f9da0c88f4f9b76511e00a57b")
+        self.assertEqual(read(0x1000123D, 6), bytes.fromhex("5f 5b 5e c2 08 00"))
+
+    def test_bone_engine_defaults_distinguish_shared_exports_from_slot_changes(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Bone")
+        self.assertEqual(item["primaryParent"], "ToySprite3D")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]], [0, 0x2B0, 0x328, 0x32C])
+        primary, _ = vtable_slots(self.native, 0x5AC3E8)
+        self.assertEqual(len(primary), 205)
+        self.assertEqual([primary[i // 4] for i in (0x328, 0x32C, 0x330)], [0x494620, 0x494620, 0x494680])
+        self.assert_native_export(706, "??0Sprite_Bone@@QAE@XZ", 0x494530)
+        self.assertEqual(sha256(self.native_bytes(0x494530, 0xD8)).hexdigest(),
+                         "e285e8ea0b4edfbe2eabdd7c79a2e692edc86d717aee9bb8ff05aa331f35deb6")
+        self.assertEqual(self.native_bytes(0x494594, 5), bytes.fromhex("e8 b7 79 05 00"))
+        self.assertEqual(self.native_bytes(0x4945CD, 44), bytes.fromhex(
+            "88 9e 5c 36 00 00 88 9e 5d 36 00 00 88 9e 5e 36 00 00 88 9e 60 36 00 00 "
+            "c7 86 68 3c 00 00 02 00 00 00 c7 86 6c 3c 00 00 04 00 00 00"))
+        host, _ = vtable_slots(self.native, 0x5AC3B4)
+        self.assertEqual(host[2], 0x4EC570)
+        self.assert_native_export(5993, "?RunUpdate@ToySprite3D@@UAEXXZ", host[2])
+
+    def test_bone_resting_xy_rng_gates_preserve_positive_half_turn(self):
+        self.assert_native_export(4837, "?GetRestingX@Sprite_Bone@@UAEH_N@Z", 0x494620)
+        self.assert_native_export(4841, "?GetRestingY@Sprite_Bone@@UAEH_N@Z", 0x494620)
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A73A8], ("MSVCRT.dll", "rand"))
+        self.assertEqual(self.native_bytes(0x494620, 0x5B), bytes.fromhex(
+            "8a 44 24 04 56 84 c0 74 06 33 c0 5e c2 04 00 "
+            "8b 35 a8 73 5a 00 ff d6 c1 f8 02 25 01 00 00 80 79 05 48 83 c8 fe 40 "
+            "74 16 ff d6 c1 f8 02 99 b9 11 00 00 00 5e f7 f9 8b c2 83 e8 08 c2 04 00 "
+            "ff d6 c1 f8 02 99 b9 11 00 00 00 f7 f9 83 c2 78 52 e8 ec c0 ff ff "
+            "83 c4 04 5e c2 04 00"))
+        self.assert_native_export(5598, "?NormalizeAngleFunc@@YAHH@Z", 0x490760)
+        self.assertEqual(self.native_bytes(0x490760, 0x2D), bytes.fromhex(
+            "8b 44 24 04 83 f8 80 7d 0f b9 7f 00 00 00 2b c8 c1 e9 08 c1 e1 08 03 c1 "
+            "3d 80 00 00 00 7e 0d 8d 50 7f c1 ea 08 f7 da c1 e2 08 03 c2 c3"))
+
+    def test_bone_resting_z_is_parent_code_and_always_draws_once(self):
+        self.assert_native_export(4845, "?GetRestingZ@Sprite_Bone@@UAEH_N@Z", 0x494680)
+        self.assert_native_export(4849, "?GetRestingZ@ToySprite3D@@UAEH_N@Z", 0x494680)
+        self.assertEqual(self.native_bytes(0x494680, 0x19), bytes.fromhex(
+            "ff 15 a8 73 5a 00 c1 f8 02 99 b9 11 00 00 00 f7 f9 8b c2 83 e8 08 c2 04 00"))
+
+    def test_bone_attachment_default_is_ball_three_not_milk_zero(self):
+        self.assert_native_export(4384, "?GetFreeBallToAttachTo@Sprite_Bone@@UAEXW4E3DToyAttach@@HPAH1@Z", 0x4946B0)
+        slots, _ = vtable_slots(self.native, 0x5AC3E8)
+        self.assertEqual(slots[0x2B0 // 4], 0x4946B0)
+        self.assertEqual(self.native_bytes(0x4946B0, 0x53), bytes.fromhex(
+            "83 7c 24 04 01 75 35 83 7c 24 08 04 75 17 8b 44 24 0c 8b 4c 24 10 "
+            "c7 00 02 00 00 00 c7 01 40 00 00 00 c2 10 00 "
+            "8b 54 24 0c 8b 44 24 10 c7 02 04 00 00 00 c7 00 c0 ff ff ff c2 10 00 "
+            "8b 4c 24 0c 8b 54 24 10 c7 01 03 00 00 00 c7 02 00 00 00 00 c2 10 00"))
+
+    def test_bone_variants_inherit_engine_rotation_but_have_distinct_lnz_keys(self):
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Bone" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual({(name, o["module"]) for name, o in children},
+                         {("Sprite_Bone_X1", r"Resource\Toyz\Bone.toy"),
+                          ("Sprite_Bone_F1", r"Resource\Toyz\Fish Bone.toy")})
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        parent, _ = vtable_slots(self.native, 0x5AC3E8)
+        parent_host, _ = vtable_slots(self.native, 0x5AC3B4)
+        for name, occurrence in children:
+            with self.subTest(name=name):
+                pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                imports = imported_symbols(pe, 0x10000000)
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                def read(address, size):
+                    offset = pe.rva_offset(address - 0x10000000, size)
+                    return pe.data[offset:offset + size]
+
+                table = int(occurrence["primaryTables"][0]["vtables"][0]["address"], 16)
+                slots, _ = vtable_slots(pe, table)
+                self.assertEqual((len(parent), len(slots)), (205, 205))
+                expected = [0, 0x2E4] if name == "Sprite_Bone_F1" else [0, 0x2A8, 0x2E4]
+                self.assertEqual([i * 4 for i, t in enumerate(slots) if resolve(t) != parent[i]], expected)
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                child_host, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                self.assertEqual([resolve(t) for t in child_host], parent_host)
+                self.assertEqual((slots[0x2E4 // 4], resolve(slots[0x318 // 4])), (0x10001110, 0x4EC320))
+                key = b"Bone_F1\0" if name == "Sprite_Bone_F1" else b"Bone\0"
+                self.assertEqual(read(0x10003064, len(key)), key)
+                self.assertEqual(sha256(read(0x10001110, 0x133)).hexdigest(),
+                                 "88ea248ea0eef17724f17be8c8cffed19b2dc74bfd57e7537cd41b2bbb542687")
+                self.assertEqual(read(0x10001110, 35), bytes.fromhex(
+                    "56 8b f1 6a 00 68 b4 3c 00 00 8b 06 68 64 30 00 10 ff 90 18 03 00 00 "
+                    "8a 44 24 08 84 c0 0f 84 0c 01 00 00"))
+                self.assertEqual(imports[0x10002008], ("MSVCRT.dll", "rand"))
+
+    def test_brush_and_chew_defaults_and_primary_interfaces(self):
+        for name, table, constructor, size, digest, flags in (
+                ("Sprite_Brus", 0x5ACB30, 0x495140, 0xC4,
+                 "bcbfe73705124750cd28e908421e568c1ab13379e85791bbbc4220d4fb283dfd", 0x4951DD),
+                ("Sprite_Chew", 0x5AD220, 0x495910, 0xCE,
+                 "d86ee07314c9e4e71c3ae6babc03b6fc67d00fa7ff00f68148e8417dc54a995d", 0x4959AD)):
+            with self.subTest(name=name):
+                item = next(e for e in self.inventory["engineBases"] if e["name"] == name)
+                self.assertEqual(item["primaryParent"], "ToySprite")
+                self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]], [0, 0x274])
+                slots, _ = vtable_slots(self.native, table)
+                self.assertEqual(len(slots), 187)
+                self.assertEqual(sha256(self.native_bytes(constructor, size)).hexdigest(), digest)
+                self.assertEqual(self.native_bytes(flags, 24), bytes.fromhex(
+                    "88 9e 5c 36 00 00 88 9e 5d 36 00 00 88 9e 5e 36 00 00 88 9e 60 36 00 00"))
+        self.assert_native_export(708, "??0Sprite_Brus@@QAE@XZ", 0x495140)
+        self.assert_native_export(712, "??0Sprite_Chew@@QAE@XZ", 0x495910)
+        self.assertEqual(self.native_bytes(0x4959C5, 10), bytes.fromhex("c7 86 6c 36 00 00 05 00 00 00"))
+
+    def test_brush_set_used_only_hands_actor_to_set_grabbing(self):
+        self.assert_native_export(6292, "?SetUsed@Sprite_Brus@@UAEXPAVAlpoSprite@@@Z", 0x4954A0)
+        self.assert_native_export(6152, "?SetGrabbing@AlpoSprite@@UAEPAV1@PAV1@0@Z", 0x4A86E0)
+        slots, _ = vtable_slots(self.native, 0x5ACB30)
+        self.assertEqual([slots[i // 4] for i in (0x220, 0x274)], [0x4A86E0, 0x4954A0])
+        self.assertEqual(self.native_bytes(0x4954A0, 0x12), bytes.fromhex(
+            "8b 54 24 04 8b 01 52 6a 00 ff 90 20 02 00 00 c2 04 00"))
+
+    def test_chew_set_used_gates_both_group_and_foley_on_queue_exhaustion(self):
+        self.assert_native_export(6294, "?SetUsed@Sprite_Chew@@UAEXPAVAlpoSprite@@@Z", 0x495AA0)
+        self.assert_native_export(5737, "?PushGroup@Petz5Filmstrip@@QAEXPBD@Z", 0x4351A0)
+        self.assert_native_export(5666, "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z", 0x4A8CE0)
+        slots, _ = vtable_slots(self.native, 0x5AD220)
+        self.assertEqual([slots[i // 4] for i in (0x274, 0x2A8)], [0x495AA0, 0x4A8CE0])
+        self.assertEqual(self.native_bytes(0x64510C, 6), b"UsedA\0")
+        self.assertEqual(self.native_bytes(0x495AA0, 0x3D), bytes.fromhex(
+            "56 8b f1 57 8b 8e 24 3c 00 00 8b 81 14 01 00 00 8b 90 90 00 00 00 "
+            "8b b8 98 00 00 00 3b d7 7f 18 68 0c 51 64 00 e8 d6 f6 f9 ff "
+            "8b 06 6a ff 6a 05 8b ce ff 90 a8 02 00 00 5f 5e c2 04 00"))
+        host, _ = vtable_slots(self.native, 0x5AD1EC)
+        self.assertEqual(host[2], 0x58BD00)
+        self.assert_native_export(5994, "?RunUpdate@ToySprite@@UAEXXZ", host[2])
+
+    def test_brush_update_pet_query_strict_overlap_and_repeated_feedback(self):
+        self.assert_native_export(5969, "?RunUpdate@Sprite_Brus@@UAEXXZ", 0x4952D0)
+        self.assert_native_export(5957, "?RunUpdate@AlpoSprite@@UAEXXZ", 0x4A7670)
+        self.assertEqual(sha256(self.native_bytes(0x4952D0, 0x1C4)).hexdigest(),
+                         "0248d9667fe4b3017a3ddf974e20bbe0fb301bcf2b27c8483e4a257cad47bdce")
+        host, _ = vtable_slots(self.native, 0x5ACAFC)
+        self.assertEqual(host[2], 0x4952D0)
+        self.assertEqual(self.native_bytes(0x49530F, 5), bytes.fromhex("e8 5c 23 01 00"))
+        self.assertEqual(self.native_bytes(0x49532C, 8), bytes.fromhex("3b ca 0f 8f 22 01 00 00"))
+        self.assertEqual(self.native_bytes(0x495348, 8), bytes.fromhex("85 c0 0f 84 06 01 00 00"))
+        self.assertEqual(self.native_bytes(0x49535C, 21), bytes.fromhex(
+            "e8 3f 52 02 00 3b f8 74 0c 39 9d f0 fe ff ff 0f 84 e5 00 00 00"))
+        self.assert_native_export(1981, "??_7PetzMatch@@6B@", 0x5A76E0)
+        self.assert_native_export(6472, "?Test@PetzMatch@@UBE_NPAVAlpoSprite@@H@Z", 0x405940)
+        match, _ = vtable_slots(self.native, 0x5A76E0)
+        self.assertEqual(match[5], 0x405940)
+        self.assertEqual(self.native_bytes(0x405940, 12), bytes.fromhex("8b 4c 24 04 8b 01 ff 50 10 c2 08 00"))
+        self.assertEqual(self.native_bytes(0x49537A, 12), bytes.fromhex("c7 44 24 1c e0 76 5a 00 89 5c 24 28"))
+        self.assertEqual(self.native_bytes(0x495386, 5), bytes.fromhex("a1 20 a8 66 00"))
+        self.assertEqual(self.native_bytes(0x49539D, 5), bytes.fromhex("e8 ee 65 f8 ff"))
+        self.assertEqual(self.native_bytes(0x41B9F2, 5), bytes.fromhex("e8 99 52 0a 00"))
+        self.assert_native_export(4468, "?GetHostList@Host@@QBEHAAV?$pfvector@PAVAlpoSprite@@PBD@@ABVMatch@@H@Z", 0x4C0C90)
+        self.assertEqual(self.native_bytes(0x4953F3, 4), bytes.fromhex("3b f8 74 54"))
+        self.assertEqual(self.native_bytes(0x495407, 38), bytes.fromhex(
+            "8b 08 8b 57 08 3b ca 7d 3b 8b 50 04 8b 4f 0c 3b d1 7d 31 "
+            "8b 48 08 8b 17 3b ca 7e 28 8b 50 0c 8b 47 04 3b d0 7e 1e"))
+        self.assertEqual(self.native_bytes(0x49542D, 41), bytes.fromhex(
+            "8b 8d f4 07 00 00 68 0c 51 64 00 e8 63 fd f9 ff "
+            "8b 06 6a ff 6a 05 8b ce ff 90 a8 02 00 00 "
+            "8b 44 24 14 43 3b d8 7c 8e 33 db"))
+        primary, _ = vtable_slots(self.native, 0x5ACB30)
+        self.assertEqual([primary[i // 4] for i in (0x28, 0x1F8, 0x21C)], [0x420C10, 0x4A7F70, 0x420960])
+        self.assert_native_export(6516, "?UpdateFilmstripAndRect@AlpoSprite@@UAEXXZ", 0x4A7F70)
+        self.assertEqual(self.native_bytes(0x495456, 18), bytes.fromhex(
+            "8b 95 d0 cb ff ff 8d 8d d0 cb ff ff ff 92 f8 01 00 00"))
+
+    def test_brush_and_chew_variants_keep_explicit_use_and_update_exceptions(self):
+        brush = {
+            "Sprite_Brus_C1": ([0, 0x2A8, 0x2E4], {}),
+            "Sprite_Brus_D1": ([0, 0x2A8, 0x2E4], {}),
+            "Sprite_Spon_S1": ([0, 0x40, 0x2A8, 0x2E4], {}),
+            "Sprite_Towl_T1": ([0, 0x40, 0x2A8, 0x2E4], {8: 0x10001110}),
+        }
+        chew = {
+            "Sprite_Chew_C1": ([0, 0x1EC, 0x274, 0x2A8, 0x2E4], {8: 0x10001700}),
+            "Sprite_Chew_D1": ([0, 0x1EC, 0x274, 0x2A8, 0x2E4], {8: 0x100015F0}),
+            "Sprite_Chew_P1": ([0, 0x1EC, 0x274, 0x2A8, 0x2E4], {8: 0x100015F0}),
+            "Sprite_Chew_K1": ([0, 0x2A8, 0x2E4], {}),
+            "Sprite_Chew_L1": ([0, 0x2A8, 0x2E4], {}),
+            "Sprite_Chew_W1": ([0, 0x2A8, 0x2E4], {}),
+            "Sprite_Chew_R1": ([0, 0x40, 0x198, 0x19C, 0x200, 0x2A8, 0x2CC, 0x2E0, 0x2E4], {}),
+            "Sprite_Chew_U1": ([0, 0x40, 0x198, 0x19C, 0x200, 0x2A8, 0x2CC, 0x2E0, 0x2E4], {}),
+        }
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        for base, table, host_table, expected in (
+                ("Sprite_Brus", 0x5ACB30, 0x5ACAFC, brush), ("Sprite_Chew", 0x5AD220, 0x5AD1EC, chew)):
+            children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                        if any(base in t["directBases"] for t in o["primaryTables"])]
+            self.assertEqual(len(children), len(expected))
+            self.assertEqual({name for name, _ in children}, set(expected))
+            parent, _ = vtable_slots(self.native, table)
+            parent_host, _ = vtable_slots(self.native, host_table)
+            for name, occurrence in children:
+                with self.subTest(name=name):
+                    pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                    imports = imported_symbols(pe, 0x10000000)
+
+                    def resolve(target):
+                        return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                    child, _ = vtable_slots(pe, int(occurrence["primaryTables"][0]["vtables"][0]["address"], 16))
+                    self.assertEqual((len(child), len(parent)), (187, 187))
+                    self.assertEqual([i * 4 for i, t in enumerate(child) if resolve(t) != parent[i]], expected[name][0])
+                    item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                    host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                    child_host, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                    self.assertEqual((len(child_host), len(parent_host)), (12, 12))
+                    self.assertEqual({i * 4: t for i, t in enumerate(child_host) if resolve(t) != parent_host[i]},
+                                     expected[name][1])
+
+    def test_spray_bottle_defaults_and_host_factory_link_mist_after_initialization(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Spra")
+        self.assertEqual(item["primaryParent"], "ToySprite")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]],
+                         [0, 0x6C, 0x19C, 0x2DC, 0x2E8, 0x2EC])
+        slots, _ = vtable_slots(self.native, 0x5B389C)
+        self.assertEqual(len(slots), 188)
+        self.assertEqual([slots[i // 4] for i in (0x2DC, 0x2E8, 0x2EC)], [0x4CFDB0, 0x4A3A30, 0x594306])
+        self.assert_native_export(740, "??0Sprite_Spra@@QAE@XZ", 0x4A3890)
+        self.assertEqual(sha256(self.native_bytes(0x4A3890, 0xDF)).hexdigest(),
+                         "56e0e46d74ab328701c0556ace044f5f9dfa1b09d241fc0a2598f5fde547add1")
+        self.assertEqual(self.native_bytes(0x4A3934, 44), bytes.fromhex(
+            "88 9e 5c 36 00 00 88 9e 5d 36 00 00 88 9e 5e 36 00 00 88 9e 60 36 00 00 "
+            "c7 86 6c 36 00 00 05 00 00 00 c7 86 68 3c 00 00 00 00 00 00"))
+        self.assert_native_export(4316, "?GetDontBringToScreenSaver@Sprite_Spra@@UBE_NXZ", 0x4CFDB0)
+        self.assertEqual(self.native_bytes(0x4CFDB0, 3), bytes.fromhex("b0 01 c3"))
+        self.assert_native_export(5232, "?InitToyHostStuff@Sprite_Spra@@UAEXXZ", 0x4A3A30)
+        self.assert_native_export(5190, "?InitHost@Host@@QAEXW4EOpen@@_NH@Z", 0x4C0790)
+        self.assertEqual(self.native_bytes(0x4A3A30, 0x44), bytes.fromhex(
+            "56 8b f1 6a 00 6a 00 6a 00 8d 8e 30 34 00 00 e8 4c cd 01 00 "
+            "8b 06 8b ce ff 90 ec 02 00 00 85 c0 89 86 68 3c 00 00 74 1a "
+            "8b 10 6a 00 6a 01 8b c8 ff 92 d8 02 00 00 8b 86 68 3c 00 00 "
+            "89 b0 68 3c 00 00 5e c3"))
+
+    def test_spray_deletion_request_forwards_to_mist_before_parent_for_either_flag(self):
+        self.assert_native_export(6254, "?SetShouldIBeDeleted@Sprite_Spra@@UAE_N_N@Z", 0x499CC0)
+        self.assert_native_export(6251, "?SetShouldIBeDeleted@AlpoSprite@@UAE_N_N@Z", 0x4A85E0)
+        slots, _ = vtable_slots(self.native, 0x5B389C)
+        self.assertEqual(slots[0x6C // 4], 0x499CC0)
+        self.assertEqual(self.native_bytes(0x499CC0, 0x25), bytes.fromhex(
+            "56 8b f1 57 8b 7c 24 0c 8b 8e 68 3c 00 00 85 c9 74 06 "
+            "8b 01 57 ff 50 6c 57 8b ce e8 00 e9 00 00 5f 5e c2 04 00"))
+
+    def test_spray_click_speed_gates_only_sound_and_reactivates_stored_mist(self):
+        self.assert_native_export(5940, "?RunClicksDropped@Sprite_Spra@@UAEXPBD0@Z", 0x4A3A80)
+        self.assertEqual(sha256(self.native_bytes(0x4A3A80, 0xE7)).hexdigest(),
+                         "e3adf64d08f49ae2b2699987d90d5e0945fc18b8f15bf48eaecde65a646593b3")
+        self.assertEqual(self.native_bytes(0x4A3A92, 5), bytes.fromhex("e8 b9 80 04 00"))
+        self.assertEqual(self.native_bytes(0x4A3A97, 14), bytes.fromhex("8b 86 68 3c 00 00 85 c0 0f 84 bb 00 00 00"))
+        self.assert_native_export(4905, "?GetSpeed@AlpoSprite@@UAENXZ", 0x420B50)
+        slots, _ = vtable_slots(self.native, 0x5B389C)
+        self.assertEqual(slots[0x27C // 4], 0x420B50)
+        self.assertEqual(struct.unpack("<d", self.native_bytes(0x5B34E8, 8))[0], 30.0)
+        self.assertEqual(self.native_bytes(0x4A3AAF, 27), bytes.fromhex(
+            "dc 1d e8 34 5b 00 df e0 f6 c4 01 75 0e "
+            "8b 06 6a ff 6a 01 8b ce ff 90 a8 02 00 00"))
+        self.assertEqual(self.native_bytes(0x4A3AE5, 12), bytes.fromhex("8b b6 68 3c 00 00 6a ff 56 8b 58 04"))
+        self.assert_native_export(5554, "?MoveAlpoToHere@Oberon@@QBEAAVAlpoSprite@@AAV2@H@Z", 0x4CDEC0)
+        self.assert_native_export(5860, "?Reset@Petz5Filmstrip@@QAEX_N@Z", 0x435B00)
+        self.assert_native_export(10023, "?GetBounds@Petz5Filmstrip@@QBE?AU?$XTRect@HJ@@PBD@Z", 0x4391E0)
+        for address, expected in (
+                (0x4A3AF1, "b9 10 a8 66 00 e8 c5 a3 02 00"),
+                (0x4A3B01, "6a 00 e8 f8 1f f9 ff"),
+                (0x4A3B0E, "68 0c 51 64 00 e8 88 16 f9 ff"),
+                (0x4A3B2A, "e8 b1 56 f9 ff"),
+                (0x4A3B35, "8b 86 74 3c 00 00 8b 8e 70 3c 00 00"),
+                (0x4A3B59, "89 8e 6c 3c 00 00")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(expected))), bytes.fromhex(expected))
+
+    def test_mist_nonvirtual_spray_preserves_activation_bounds_offsets_and_actor_argument(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Mist")
+        member = next(e for e in item["declaredExports"] if e["member"] == "Spray")
+        self.assertEqual(member["kind"], "nonvirtual")
+        self.assert_native_export(6350, "?Spray@Sprite_Mist@@QAEXU?$XTPoint@H@@PAVAlpoSprite@@@Z", 0x4A3800)
+        self.assertEqual(sha256(self.native_bytes(0x4A3800, 0x86)).hexdigest(),
+                         "6bf4357704c42c0e358443fc64dfaef2bd705a6946733b63b1d9f5f166404957")
+        self.assertEqual(self.native_bytes(0x4A3807, 26), bytes.fromhex(
+            "6a ff 56 b9 10 a8 66 00 e8 ac a6 02 00 8b 8e 24 3c 00 00 6a 00 e8 df 22 f9 ff"))
+        self.assertEqual(self.native_bytes(0x4A384E, 28), bytes.fromhex(
+            "8b 4c 24 20 8b 96 74 3c 00 00 8b 44 24 1c 8b be 70 3c 00 00 "
+            "03 ca 8b 16 03 c7 51 50"))
+        self.assertEqual(self.native_bytes(0x4A3874, 18), bytes.fromhex(
+            "8b 4c 24 24 5f 89 8e 6c 3c 00 00 5e 83 c4 10 c2 0c 00"))
+
+    def test_spray_factories_link_four_mist_variants_with_love_update_exception(self):
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        bottles = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                   if any("Sprite_Spra" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual({name for name, _ in bottles}, {f"Sprite_Spra_{s}" for s in ("W1", "F1", "P1", "L1")})
+        self.assertEqual(len(bottles), 4)
+        for name, occurrence in bottles:
+            with self.subTest(name=name):
+                pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                imports = imported_symbols(pe, 0x10000000)
+
+                def read(address, size):
+                    offset = pe.rva_offset(address - 0x10000000, size)
+                    return pe.data[offset:offset + size]
+
+                def word(address):
+                    return struct.unpack("<I", read(address, 4))[0]
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                mist = "Sprite_Mist_" + name[-2:]
+                items = {t["name"]: t for t in class_metadata(pe, {name, mist}, include_secondary=True)["types"]}
+                for child_name, table, host_table, changes, count in (
+                        (name, 0x5B389C, 0x5B3868, [0, 0x2A8, 0x2E4, 0x2EC], 188),
+                        (mist, 0x5B3548, 0x5B3514, [0, 0x2E0, 0x2E4], 187)):
+                    item = items[child_name]
+                    parent, _ = vtable_slots(self.native, table)
+                    child, _ = vtable_slots(pe, int(item["primaryTables"][0]["vtables"][0]["address"], 16))
+                    self.assertEqual((len(parent), len(child)), (count, count))
+                    self.assertEqual([i * 4 for i, t in enumerate(child) if resolve(t) != parent[i]], changes)
+                    host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                    child_host, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                    parent_host, _ = vtable_slots(self.native, host_table)
+                    self.assertEqual((len(child_host), len(parent_host)), (12, 12))
+                    expected_host = {8: 0x100012F0} if child_name == "Sprite_Mist_L1" else {}
+                    self.assertEqual({i * 4: t for i, t in enumerate(child_host) if resolve(t) != parent_host[i]},
+                                     expected_host)
+                bottle, _ = vtable_slots(pe, int(items[name]["primaryTables"][0]["vtables"][0]["address"], 16))
+                factory = bottle[0x2EC // 4]
+                for offset, expected in ((0, "6a 00 68"), (7, "68"), (12, "6a 00 6a 01 68"),
+                                         (21, "6a 02 ff 15"), (29, "83 c4 0c 50 e8"), (38, "83 c4 14 c3")):
+                    self.assertEqual(read(factory + offset, len(bytes.fromhex(expected))), bytes.fromhex(expected))
+                for address, expected in ((word(factory + 3) + 8, b".?AVToySprite@@\0"),
+                                          (word(factory + 8) + 8, b".?AVXDownload@@\0"),
+                                          (word(factory + 17), ("\\" + occurrence["module"]).encode("ascii") + b"\0")):
+                    self.assertEqual(read(address, len(expected)), expected)
+                self.assertEqual(imports[word(factory + 25)], ("Petz 5.exe", 3293))
+                cast = factory + 38 + struct.unpack("<i", read(factory + 34, 4))[0]
+                self.assertEqual(read(cast, 2), bytes.fromhex("ff 25"))
+                self.assertEqual(imports[word(cast + 2)], ("MSVCRT.dll", "__RTDynamicCast"))
+                get_sprite = int(next(e["address"] for e in named_exports(pe) if e["name"] == "GetSprite"), 16)
+                self.assertEqual(read(get_sprite + 0x11, 18), bytes.fromhex(
+                    "8b 87 08 03 00 00 83 f8 04 0f 87 64 01 00 00 ff 24 85"))
+                branch = word(word(get_sprite + 0x23) + 4)
+                self.assertEqual(read(branch + 0x4C, 2), bytes.fromhex("ff 15"))
+                self.assertEqual(imports[word(branch + 0x4E)], ("Petz 5.exe", 727))
+                self.assertEqual(read(branch + 0x58, 2), bytes.fromhex("c7 06"))
+                self.assertEqual(word(branch + 0x5A),
+                                 int(items[mist]["primaryTables"][0]["vtables"][0]["address"], 16))
+
+    def test_mist_defaults_keep_owner_actor_and_offsets_zero_and_use_secondary_update(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Mist")
+        self.assertEqual(item["primaryParent"], "ToySprite")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]], [0])
+        host, _ = vtable_slots(self.native, 0x5B3514)
+        self.assertEqual(host[2], 0x4A31F0)
+        self.assert_native_export(727, "??0Sprite_Mist@@QAE@XZ", 0x4A3050)
+        self.assert_native_export(5982, "?RunUpdate@Sprite_Mist@@UAEXXZ", 0x4A31F0)
+        self.assertEqual(sha256(self.native_bytes(0x4A3050, 0xDB)).hexdigest(),
+                         "930dda082bf58f2e0576d47c22291f8c3c7435d58a6f96b744cdba037194dca1")
+        self.assertEqual(self.native_bytes(0x4A306E, 2), bytes.fromhex("33 db"))
+        self.assertEqual(self.native_bytes(0x4A30EC, 48), bytes.fromhex(
+            "88 9e 65 36 00 00 88 9e 67 36 00 00 88 9e 69 36 00 00 88 9e 6a 36 00 00 "
+            "89 9e 68 3c 00 00 89 9e 6c 3c 00 00 89 9e 70 3c 00 00 89 9e 74 3c 00 00"))
+
+    def test_mist_expiry_continues_to_frame_two_gate_and_queries_all_matching_hosts(self):
+        self.assertEqual(sha256(self.native_bytes(0x4A31F0, 0x603)).hexdigest(),
+                         "a5dc4dc224f2344ad036139b155c44e383ced71a36a8ed1f72b215d1f6b25a59")
+        self.assertEqual(self.native_bytes(0x4A3235, 5), bytes.fromhex("e8 36 44 00 00"))
+        self.assertEqual(self.native_bytes(0x4A3252, 45), bytes.fromhex(
+            "3b ca 7f 29 6a ff 68 44 6f 64 00 b9 10 a8 66 00 89 bd 3c 08 00 00 "
+            "e8 c3 ba 02 00 8d 95 d0 cb ff ff 50 52 b9 10 a8 66 00 e8 81 ac 02 00"))
+        self.assert_native_export(4137, "?GetArea@Oberon@@QBEPAVArea@@PBD@Z", 0x4CED30)
+        self.assert_native_export(5555, "?MoveAlpoToHost@Oberon@@QBEAAVAlpoSprite@@AAV2@AAVHost@@H@Z", 0x4CDF00)
+        self.assertEqual(self.native_bytes(0x646F44, 5), b"Crib\0")
+        self.assertEqual(self.native_bytes(0x4A327F, 23), bytes.fromhex(
+            "8b 85 f4 07 00 00 66 8b 80 12 01 00 00 66 3d 02 00 0f 85 1d 05 00 00"))
+        self.assertEqual(self.native_bytes(0x4A32B4, 3), bytes.fromhex("83 eb 1e"))
+        self.assert_native_export(1962, "??_7Match@@6B@", 0x5A79B8)
+        self.assert_native_export(6469, "?Test@Match@@UBE_NPAVAlpoSprite@@H@Z", 0x40D200)
+        self.assertEqual(self.native_bytes(0x40D200, 5), bytes.fromhex("b0 01 c2 08 00"))
+        self.assertEqual(self.native_bytes(0x4A32CC, 12), bytes.fromhex("c7 44 24 48 b8 79 5a 00 89 7c 24 54"))
+        self.assertEqual(self.native_bytes(0x4A32F2, 5), bytes.fromhex("e8 99 86 f7 ff"))
+        self.assertEqual(self.native_bytes(0x4A379F, 38), bytes.fromhex(
+            "8b 44 24 24 47 3b f8 89 7c 24 18 0f 8c 6c fb ff ff 33 ff 5e "
+            "8b 85 d0 cb ff ff 8d 8d d0 cb ff ff ff 90 f8 01 00 00"))
+
+    def test_mist_pet_case_occlusion_threshold_and_both_event_paths(self):
+        self.assert_native_export(10030, "?Get_g_Case@@YA?AV?$XTSmartPtr@PAVSprite_Case@@@@XZ", 0x4E0950)
+        self.assert_native_export(4533, "?GetIsBehind@AlpoSprite@@UBE_NABVXSprite@@_N@Z", 0x4A7A70)
+        self.assert_native_export(5732, "?PushEvent@PetSprite@@UAEXW4EventName@@PAVAlpoSprite@@1@Z", 0x4FFD90)
+        pet, _ = vtable_slots(self.native, 0x5B7E28)
+        self.assertEqual([pet[i // 4] for i in (0x1B8, 0x790)], [0x4A7A70, 0x4FFD90])
+        self.assertEqual(self.native_bytes(0x4A334E, 3), bytes.fromhex("6a 01 50"))
+        self.assertEqual(self.native_bytes(0x4A335B, 6), bytes.fromhex("ff 92 b8 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4A3388, 8), bytes.fromhex("84 db 0f 84 35 01 00 00"))
+        self.assertEqual(self.native_bytes(0x439310, 16), bytes.fromhex(
+            "8b c1 33 c9 89 08 89 48 04 89 48 08 89 48 0c c3"))
+        self.assertEqual(self.native_bytes(0x4A3459, 5), bytes.fromhex("e8 b2 5e f9 ff"))
+        self.assertEqual(sha256(self.native_bytes(0x4A348B, 0x3E)).hexdigest(),
+                         "ac71411c5e786c6eadec1016d4c8a90d93ec267ba90ae7d343f7083bb74e591b")
+        self.assertEqual(self.native_bytes(0x4A34AF, 26), bytes.fromhex(
+            "83 ff 32 7d 0d 83 f9 32 7d 08 8b 7c 24 18 32 db eb 08 8b 7c 24 18 8a 5c 24 13"))
+        for address, event, cursor_call in ((0x4A34FF, 14, "e8 92 70 01 00"),
+                                           (0x4A352B, 13, "e8 66 70 01 00")):
+            expected = (bytes.fromhex("8b 85 3c 08 00 00 85 c0 75 05") + bytes.fromhex(cursor_call) +
+                        bytes.fromhex("8b 16 50 8b 85 38 08 00 00 8b ce 50 6a") + bytes([event]) +
+                        bytes.fromhex("ff 92 90 07 00 00"))
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+
+    def test_mist_mouse_contact_uses_state_brain_and_owner_property_gates(self):
+        mouse, _ = vtable_slots(self.native, 0x5B7124)
+        self.assertEqual(mouse[0x3A0 // 4], 0x4B6EE0)
+        self.assert_native_export(3326, "?DetachSprites@CharacterSprite@@UAEXHH@Z", 0x4B6EE0)
+        state, _ = vtable_slots(self.native, 0x5B70BC)
+        self.assertEqual(state[2], 0x45B580)
+        self.assert_native_export(4292, "?GetCurState@StateMachine@@UAEHXZ", 0x45B580)
+        brain, _ = vtable_slots(self.native, 0x5A95BC)
+        self.assertEqual(brain[4], 0x45B590)
+        self.assert_native_export(968, "??0XBrain@@QAE@XZ", 0x45B4E0)
+        self.assert_native_export(6303, "?SetVal@XBrain@@UAEXH@Z", 0x45B590)
+        self.assertEqual(self.native_bytes(0x4CC65A, 8), bytes.fromhex("e8 81 ee f8 ff 83 c6 2c"))
+        self.assertEqual(sha256(self.native_bytes(0x4A35AE, 0x67)).hexdigest(),
+                         "3803a01d2907637f937235661d1d80697171c807c92f5c35bcd971a3ad16ae68")
+        self.assertEqual(self.native_bytes(0x4A35BD, 9), bytes.fromhex("83 f8 01 0f 84 d9 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4A35C6, 34), bytes.fromhex(
+            "8b 06 68 9a 02 00 00 6a ff 8b ce ff 90 a0 03 00 00 "
+            "8b 86 4c 3d 00 00 6a 64 8b 50 2c 8d 48 2c ff 52 10"))
+        self.assertEqual(self.native_bytes(0x4A3600, 16), bytes.fromhex(
+            "83 f8 1a 0f 85 96 01 00 00 c6 86 a4 3d 00 00 01"))
+
+    def test_mist_toy_property_updates_and_bowl_seed_refill_are_separate_branches(self):
+        self.assertEqual(sha256(self.native_bytes(0x4A366C, 0x133)).hexdigest(),
+                         "8874086ec099b7150ab28b0b571713d52fba2e7e7489b6f3517432fe369407dc")
+        self.assertEqual(self.native_bytes(0x4A366C, 30), bytes.fromhex(
+            "8b 16 6a 0e 8b ce ff 92 8c 01 00 00 85 c0 75 0e "
+            "8b 06 6a 01 6a 0e 8b ce ff 90 90 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4A3696, 9), bytes.fromhex("83 f8 05 0f 85 80 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4A36AB, 5), bytes.fromhex("83 f8 04 74 6f"))
+        self.assertEqual(self.native_bytes(0x4A36C4, 5), bytes.fromhex("83 f8 17 75 4a"))
+        self.assertEqual(self.native_bytes(0x4A36D5, 5), bytes.fromhex("83 f8 06 75 45"))
+        self.assertEqual(self.native_bytes(0x4A372B, 5), bytes.fromhex("83 f8 1f 75 6f"))
+        self.assertEqual(self.native_bytes(0x4A3744, 5), bytes.fromhex("83 f8 17 75 4a"))
+        self.assertEqual(self.native_bytes(0x4A3755, 5), bytes.fromhex("83 f8 06 75 45"))
+        for address, expected in (
+                (0x4A36EE, "83 c0 14 89 44 24 18 83 f8 64 8d 44 24 18 7c 04 8d 44 24 1c"),
+                (0x4A376E, "83 c0 14 89 44 24 1c 83 f8 64 8d 44 24 1c 7c 04 8d 44 24 18"),
+                (0x4A3713, "8b 16 6a 03 8b ce ff 92 f0 02 00 00"),
+                (0x4A3793, "8b 16 6a 03 8b ce ff 92 f8 02 00 00")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(expected))), bytes.fromhex(expected))
+        bowl, _ = vtable_slots(self.native, 0x5AC7A8)
+        seed, _ = vtable_slots(self.native, 0x5B2AE8)
+        self.assertEqual((bowl[0x2F0 // 4], seed[0x2F8 // 4]), (0x494CE0, 0x4A23F0))
+        self.assert_native_export(6241, "?SetRush@Sprite_Bowl@@UAEHH@Z", 0x494CE0)
+        self.assert_native_export(6242, "?SetRush@Sprite_Seed@@UAEHH@Z", 0x4A23F0)
+
+    def test_seed_constructor_keeps_packet_live_variant_stage_and_quantity_separate(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Seed")
+        self.assertEqual(item["primaryParent"], "ToySprite")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]],
+                         [0, 0x198, 0x19C, 0x200, 0x250, 0x254, 0x258, 0x25C, 0x260, 0x274, 0x2E4,
+                          0x2EC, 0x2F0, 0x2F4, 0x2F8])
+        self.assert_native_export(738, "??0Sprite_Seed@@QAE@XZ", 0x4A1CD0)
+        self.assertEqual(sha256(self.native_bytes(0x4A1CD0, 0x142)).hexdigest(),
+                         "597a058f5c93527453e2dae5d47680199a95b6200c2104bd4b60cb992a5e2719")
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A73A8], ("MSVCRT.dll", "rand"))
+        for address in (0x4A1D98, 0x4A1DD9):
+            self.assertEqual(self.native_bytes(address, 5), bytes.fromhex("ff d7 c1 f8 02"))
+        self.assertEqual(self.native_bytes(0x4A1D9E, 5), bytes.fromhex("b9 03 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4A1DDF, 5), bytes.fromhex("b9 00 05 00 00"))
+        self.assertEqual(self.native_bytes(0x4A1DF7, 6), bytes.fromhex("81 c2 a0 00 00 00"))
+        for ordinal, name, address, expected in (
+                (4619, "?GetLive@Sprite_Seed@@UAE_NXZ", 0x4A1E20, "8a 81 70 3c 00 00 c3"),
+                (4855, "?GetRooted@Sprite_Seed@@UAE_NXZ", 0x4A2690, "8a 81 70 3c 00 00 c3"),
+                (4350, "?GetEatenSize@Sprite_Seed@@UAEHXZ", 0x49E3B0, "8b 81 7c 3c 00 00 c3"),
+                (4393, "?GetFullyEatenSize@Sprite_Seed@@UAEHXZ", 0x4A1E30, "8b 81 88 3c 00 00 c3")):
+            self.assert_native_export(ordinal, name, address)
+            self.assertEqual(self.native_bytes(address, 7), bytes.fromhex(expected))
+
+    def test_seed_live_dead_and_false_initialization_do_not_restore_packet_defaults(self):
+        for ordinal, name, address, size, digest in (
+                (6193, "?SetLive@Sprite_Seed@@UAEXXZ", 0x4A24C0, 0x57,
+                 "da45c174e608aaa963331ac8398b6832f0374fc6afd4de3ec86a404615cebea0"),
+                (6100, "?SetDead@Sprite_Seed@@UAEXXZ", 0x4A2520, 0x16,
+                 "28e7ad32c4edba5bdcebfbb53c2ca43990a33682c07cdd99ee2d8dfe4286bb26"),
+                (5225, "?InitToyExtraCode@Sprite_Seed@@UAEX_NPAVHost@@@Z", 0x4A1F00, 0x89,
+                 "fc6aaf8dc1350fe89ecaf6e797363caa02e17c057db42bed55ca75a9e3d1bdfb")):
+            self.assert_native_export(ordinal, name, address)
+            self.assertEqual(sha256(self.native_bytes(address, size)).hexdigest(), digest)
+        self.assertEqual(self.native_bytes(0x4A2520, 0x16), bytes.fromhex(
+            "32 c0 c6 81 65 36 00 00 01 88 81 6a 36 00 00 88 81 70 3c 00 00 c3"))
+        self.assertEqual(self.native_bytes(0x4A1F09, 10), bytes.fromhex("75 7a 8b 06 ff 90 f0 02 00 00"))
+        self.assertEqual(self.native_bytes(0x4A1F19, 20), bytes.fromhex(
+            "c7 86 78 3c 00 00 01 00 00 00 c7 86 80 3c 00 00 00 00 00 00"))
+
+    def test_seed_planting_uses_area_region_and_falls_through_to_live_countdown(self):
+        self.assert_native_export(5910, "?RunAlways@Sprite_Seed@@UAEXXZ", 0x4A1F90)
+        self.assertEqual(sha256(self.native_bytes(0x4A1F90, 0x327)).hexdigest(),
+                         "b11d0ab8ecbed999d93deeac10e812182b96983636008a876d23b87308b84818")
+        host, _ = vtable_slots(self.native, 0x5B2AB4)
+        self.assertEqual(host[1:3], [0x4A1F90, 0x58BD00])
+        for address, expected in ((0x63BF38, b".?AVHost@@\0"), (0x643CA0, b".?AVArea@@\0")):
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+        self.assertEqual(self.native_bytes(0x4A1FEA, 8), bytes.fromhex("85 c0 0f 85 f2 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4A201E, 6), bytes.fromhex("8b 3d 20 a8 66 00"))
+        self.assert_native_export(4110, "?GetAdjRegion@Area@@UBEABVXRegion@@W4EAreaAdj@@@Z", 0x4AD510)
+        area, _ = vtable_slots(self.native, 0x5B590C)
+        self.assertEqual(area[0xB0 // 4], 0x4AD510)
+        self.assertEqual(self.native_bytes(0x4A2040, 25), bytes.fromhex(
+            "8b f8 8b 4f 2c 85 c9 0f 84 46 01 00 00 8b 57 30 8b 01 53 52 ff 50 04 84 c0"))
+        self.assertEqual(self.native_bytes(0x4A2C70, 0x30), bytes.fromhex(
+            "8b 54 24 04 56 8b 31 8b 02 3b c6 7c 1d 3b 41 08 7d 18 "
+            "8b 42 04 8b 51 04 3b c2 7c 0e 3b 41 0c 7d 09 "
+            "b8 01 00 00 00 5e c2 04 00 33 c0 5e c2 04 00"))
+        self.assertEqual(self.native_bytes(0x4A2064, 18), bytes.fromhex(
+            "ff 92 f0 02 00 00 8b 86 44 08 00 00 89 86 48 08 00 00"))
+        self.assertEqual(self.native_bytes(0x4A20DF, 19), bytes.fromhex(
+            "e8 bc 30 f9 ff 8a 86 40 08 00 00 84 c0 0f 84 92 01 00 00"))
+
+    def test_seed_growth_rush_and_eating_preserve_native_timer_gates(self):
+        self.assert_native_export(6242, "?SetRush@Sprite_Seed@@UAEHH@Z", 0x4A23F0)
+        self.assert_native_export(3529, "?Eat@Sprite_Seed@@UAE_NXZ", 0x4A2540)
+        self.assertEqual(sha256(self.native_bytes(0x4A23F0, 0xC6)).hexdigest(),
+                         "efb5371fec5e12cb2be41e898ca6506aff33028f3723f99ccfe8031d774f2a53")
+        self.assertEqual(sha256(self.native_bytes(0x4A2540, 0xE9)).hexdigest(),
+                         "391727bf9521c4c22ddc664243a36f70e3bca5eae3e06e30f36213375479b6ac")
+        self.assertEqual(self.native_bytes(0x4A23FB, 2), bytes.fromhex("74 3d"))
+        self.assertEqual(self.native_bytes(0x4A2419, 2), bytes.fromhex("7f 1f"))
+        self.assertEqual(self.native_bytes(0x4A244A, 18), bytes.fromhex(
+            "3b ca 7c 04 8d 44 24 08 8b 00 85 c0 89 86 80 3c 00 00"))
+        self.assertEqual(self.native_bytes(0x4A245C, 2), bytes.fromhex("74 19"))
+        self.assertEqual(self.native_bytes(0x4A2550, 2), bytes.fromhex("74 51"))
+        self.assertEqual(self.native_bytes(0x4A25FF, 2), bytes.fromhex("7f 1f"))
+        self.assertEqual(self.native_bytes(0x4A2171, 6), bytes.fromhex("0f 84 8c 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4A2220, 7), bytes.fromhex("8b 96 50 08 00 00 4a"))
+        slots, _ = vtable_slots(self.native, 0x5B2AE8)
+        self.assertEqual(slots[0x218 // 4], 0x420950)
+        self.assert_native_export(6151, "?SetGrabable@AlpoSprite@@UAE_N_N@Z", 0x420950)
+        self.assertEqual(self.native_bytes(0x4A2278, 12), bytes.fromhex("3b eb 0f 94 c0 50 ff 92 18 02 00 00"))
+        self.assertEqual(self.native_bytes(0x4A22A0, 15), bytes.fromhex(
+            "f6 d8 1b c0 25 f0 d8 ff ff 89 86 3c 07 00 00"))
+
+    def test_seed_animation_matrices_keep_native_planted_names_and_use_foley_fallback(self):
+        tables = (
+            (0x646A4C, [f"Used{variant}{stage}" for variant in "ABC" for stage in "ABCDEF"]),
+            (0x646A94, [f"Bloom{variant}A" if stage == "A" else f"Used{variant}{stage}"
+                        for variant in "ABC" for stage in "ABCDEF"]),
+            (0x646ADC, ["PlantedAA", "PlantedAB", "PlantedAC", "PlantedAD", "PlantedDE", "PlantedDF"] +
+             [f"Planted{variant}{stage}" for variant in "BC" for stage in "ABCDEF"]),
+        )
+        for address, expected in tables:
+            pointers = struct.unpack("<18I", self.native_bytes(address, 72))
+            self.assertEqual([self.native_bytes(p, 16).split(b"\0", 1)[0].decode("ascii") for p in pointers], expected)
+        self.assertEqual(sha256(self.native_bytes(0x4A2360, 0x85)).hexdigest(),
+                         "0a9625638abf06219d53323a94eed41ff9f67fdcee0ba4058dddc15c2a446c34")
+        self.assertEqual(self.native_bytes(0x4A236B, 2), bytes.fromhex("74 66"))
+        self.assertEqual(self.native_bytes(0x4A2389, 2), bytes.fromhex("7f 48"))
+        self.assertEqual(self.native_bytes(0x4A23CF, 4), bytes.fromhex("5e c2 04 00"))
+        self.assertEqual(self.native_bytes(0x4A23D3, 18), bytes.fromhex(
+            "8b 16 6a ff 6a 01 8b ce ff 92 a8 02 00 00 5e c2 04 00"))
+        for address, size, digest in (
+                (0x4A22C0, 0x35, "424c48d505ae2c3a505a7ea09e6ab48c5f9ce7fd62ed6c18143ad628c26f997b"),
+                (0x4A2300, 0x54, "b1397e119418be79ee0f9b3e6775368e7fa2b27c40b22ce20b3224121f3c984c"),
+                (0x4A26A0, 0x5A, "1fe6b037471ae27bcbc5efcd49cf999e06736e31debd8a331ede8b0dba5fe28b")):
+            self.assertEqual(sha256(self.native_bytes(address, size)).hexdigest(), digest)
+        self.assertEqual(self.native_bytes(0x4A22DF, 6), bytes.fromhex("ff 90 f4 02 00 00"))
+        self.assertEqual(self.native_bytes(0x646524, 9), b"DroppedB\0")
+        self.assert_native_export(4347, "?GetEatOffset@Sprite_Seed@@UAE?AU?$XTPoint@H@@H@Z", 0x4A2630)
+
+    def test_seed_variants_inherit_growth_with_carrot_added_slot_and_parent_init_calls(self):
+        expected = {
+            "Sprite_Seed_C1": (192, [0, 0x19C, 0x200, 0x2E0, 0x2E4, 0x2FC], 0x100019B4),
+            "Sprite_Seed_C2": (191, [0, 0x2E0, 0x2E4], 0x10001344),
+            "Sprite_Seed_D1": (191, [0, 0x2E0, 0x2E4], 0x10001336),
+            "Sprite_Seed_R1": (191, [0, 0x2E0, 0x2E4], 0x10001336),
+            "Sprite_Seed_T1": (191, [0, 0x2E0, 0x2E4], 0x10001336),
+            "Sprite_Seed_V1": (191, [0, 0x2E0, 0x2E4], 0x10001344),
+        }
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Seed" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual(len(children), 6)
+        self.assertEqual({name for name, _ in children}, set(expected))
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        parent, _ = vtable_slots(self.native, 0x5B2AE8)
+        parent_host, _ = vtable_slots(self.native, 0x5B2AB4)
+        for name, occurrence in children:
+            with self.subTest(name=name):
+                pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                imports = imported_symbols(pe, 0x10000000)
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                child, _ = vtable_slots(pe, int(occurrence["primaryTables"][0]["vtables"][0]["address"], 16))
+                count, changes, init_call = expected[name]
+                self.assertEqual((len(parent), len(child)), (191, count))
+                self.assertEqual([i * 4 for i, t in enumerate(child) if i >= len(parent) or resolve(t) != parent[i]], changes)
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                child_host, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                self.assertEqual([resolve(t) for t in child_host], parent_host)
+                offset = pe.rva_offset(init_call - 0x10000000, 6)
+                self.assertEqual(pe.data[offset:offset + 2], bytes.fromhex("ff 15"))
+                iat = struct.unpack_from("<I", pe.data, offset + 2)[0]
+                self.assertEqual(imports[iat], ("Petz 5.exe", 5225))
+                if name == "Sprite_Seed_C1":
+                    self.assertEqual(child[0x2FC // 4], 0x10001640)
+                    offset = pe.rva_offset(0x1640, 0x57)
+                    self.assertEqual(pe.data[offset:offset + 0x57], bytes.fromhex(
+                        "32 c0 b2 01 88 81 61 36 00 00 88 81 62 36 00 00 "
+                        "88 81 5c 36 00 00 88 81 5d 36 00 00 88 81 5e 36 00 00 "
+                        "88 81 60 36 00 00 88 91 6a 36 00 00 88 81 69 36 00 00 "
+                        "88 91 67 36 00 00 c7 81 6c 36 00 00 05 00 00 00 "
+                        "88 81 68 3c 00 00 88 91 65 36 00 00 88 81 70 3c 00 00 c3"))
+
+    def test_hotc_drinkable_secondary_interface_consumes_one_serving_without_queue_gate(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_HotC")
+        self.assertEqual(item["primaryParent"], "ToySprite")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]],
+                         [0, 0x198, 0x19C, 0x1FC, 0x200, 0x258, 0x274])
+        occurrence = next(o for o in self.classes["Sprite_HotC"]["occurrences"] if o["module"] == "Petz 5.exe")
+        self.assertEqual(occurrence["primaryTables"][0]["directBases"], ["ToySprite", "SpriteDrinkable"])
+        methods = {m["member"]: m for m in item["declaredExports"]}
+        for member, slot in (("DoDrink", 0), ("IsMoreToDrink", 4)):
+            self.assertEqual(methods[member]["vtableMatches"],
+                             [{"table": "0x005b06ec", "objectOffset": 0x3C68, "slot": f"{slot:#x}"}])
+        self.assert_native_export(6943, "??0Sprite_HotC@@QAE@XZ", 0x49C6A0)
+        self.assertEqual(sha256(self.native_bytes(0x49C6A0, 0xF3)).hexdigest(),
+                         "2b369cecc17386df03953ced02c00c495c80d659a184331a9a3862ff0066628c")
+        self.assertEqual(self.native_bytes(0x49C73A, 10), bytes.fromhex("c7 86 68 3c 00 00 ec 06 5b 00"))
+        self.assertEqual(self.native_bytes(0x49C758, 0x2C), bytes.fromhex(
+            "88 9e 5c 36 00 00 88 9e 5d 36 00 00 88 9e 5e 36 00 00 88 9e 60 36 00 00 "
+            "c7 86 6c 36 00 00 05 00 00 00 c7 86 6c 3c 00 00 00 00 00 00"))
+        self.assert_native_export(6946, "?DoDrink@Sprite_HotC@@UAEXAAVPetSprite@@@Z", 0x49C900)
+        self.assert_native_export(6938, "?IsMoreToDrink@Sprite_HotC@@UAE_NXZ", 0x49C930)
+        self.assertEqual(vtable_slots(self.native, 0x5B06EC)[0], [0x49C900, 0x49C930])
+        self.assertEqual(self.native_bytes(0x49C900, 0x22), bytes.fromhex(
+            "56 8b f1 8b 46 04 85 c0 75 14 8b 4e bc 68 98 62 64 00 "
+            "e8 89 88 f9 ff c7 46 04 01 00 00 00 5e c2 04 00"))
+        self.assertEqual(self.native_bytes(0x49C930, 11), bytes.fromhex("8b 51 04 33 c0 85 d2 0f 94 c0 c3"))
+        self.assertEqual(self.native_bytes(0x646298, 7), b"DrinkA\0")
+        self.assert_native_export(6936, "?RunUpdate@Sprite_HotC@@UAEXXZ", 0x58BD00)
+        self.assert_native_export(5994, "?RunUpdate@ToySprite@@UAEXXZ", 0x58BD00)
+        self.assertEqual(vtable_slots(self.native, 0x5B0708)[0][2], 0x58BD00)
+
+    def test_hotc_full_empty_animation_tables_and_use_keep_unconditional_foley(self):
+        for address, expected in (
+                (0x646250, ["GrabbedA", "GrabbedE"]),
+                (0x646258, ["DroppedA", "DroppedE"]),
+                (0x646260, ["RestingA", "RestingE"]),
+                (0x646268, ["DrinkA", "DrinkE"]),
+                (0x646270, ["AnimateA", "AnimateE"])):
+            pointers = struct.unpack("<2I", self.native_bytes(address, 8))
+            self.assertEqual([self.native_bytes(p, 16).split(b"\0", 1)[0].decode("ascii") for p in pointers], expected)
+        for ordinal, name, address, size, digest in (
+                (6942, "?RunClicksGrabbed@Sprite_HotC@@UAEXPBD@Z", 0x49C860, 0x16,
+                 "868ec42d171dfa900c482666f2a2fc77f5cbf23616e2f4a94155836ba98bc05f"),
+                (6941, "?RunClicksDropped@Sprite_HotC@@UAEXPBD0@Z", 0x49C880, 0x1F,
+                 "6ec499545d3b334001a706a64a5533b111e2bbc0793f48909270f0b83aae93c9"),
+                (6937, "?SetUsed@Sprite_HotC@@UAEXPAVAlpoSprite@@@Z", 0x49C8A0, 0x5F,
+                 "df6d5053fe3fc40eb3e90ba2e9df8e7d75d12f9b0dc74a62732993568bd6e650")):
+            self.assert_native_export(ordinal, name, address)
+            self.assertEqual(sha256(self.native_bytes(address, size)).hexdigest(), digest)
+        self.assertEqual(self.native_bytes(0x49C8BC, 4), bytes.fromhex("3b d7 7f 2c"))
+        self.assertEqual(self.native_bytes(0x49C8EC, 0x13), bytes.fromhex(
+            "8b 16 6a ff 6a 01 8b ce ff 92 a8 02 00 00 5f 5e c2 04 00"))
+        for call, target in ((0x49C86E, 0x4EBAD0), (0x49C897, 0x4EBB50),
+                             (0x49C8CE, 0x4351A0), (0x49C8E7, 0x4351A0)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+
+    def test_hotc_host_refill_uses_typed_category_gate_before_parent_and_removal_keeps_state(self):
+        self.assert_native_export(6940, "?AddInHostExtraCode@Sprite_HotC@@UAEXAAVHost@@@Z", 0x49C9A0)
+        self.assert_native_export(6939, "?RemInHostExtraCode@Sprite_HotC@@UAEXAAVHost@@PBD1@Z", 0x49CA00)
+        self.assertEqual(sha256(self.native_bytes(0x49C9A0, 0x60)).hexdigest(),
+                         "dc89451fe790edbe304d80546c7ccd02634836cefb0c6e4c0cc0da3da0f3c966")
+        self.assertEqual(sha256(self.native_bytes(0x49CA00, 0x24)).hexdigest(),
+                         "c55e34ba38f34e89ff32ead94fdb883e9a5ef7df7adc6dbcafee31005af172d8")
+        for address, name in ((0x63BF38, b".?AVHost@@\0"), (0x63BFB8, b".?AVAlpoSprite@@\0")):
+            self.assertEqual(self.native_bytes(address, len(name)), name)
+        self.assertEqual(self.native_bytes(0x49C9A7, 17), bytes.fromhex(
+            "6a 00 68 b0 bf 63 00 68 30 bf 63 00 6a 00 8b f9 53"))
+        self.assertEqual(self.native_bytes(0x49C9C2, 4), bytes.fromhex("85 f6 74 2c"))
+        self.assert_native_export(4111, "?GetAdjValue@AlpoSprite@@UBEHW4EAdj@@@Z", 0x4206C0)
+        self.assertEqual(vtable_slots(self.native, 0x5B073C)[0][0x18C // 4], 0x4206C0)
+        self.assertEqual(self.native_bytes(0x49C9C8, 15), bytes.fromhex(
+            "6a 00 8b ce ff 90 8c 01 00 00 83 f8 04 74 11"))
+        self.assertEqual(self.native_bytes(0x49C9E3, 15), bytes.fromhex(
+            "83 f8 05 75 0a c7 87 6c 3c 00 00 00 00 00 00"))
+        for call, target in ((0x49C9B8, 0x59430C), (0x49C9F5, 0x4EBDB0), (0x49CA1C, 0x4EBE10)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+
+    def test_hotc_eating_offset_clamps_to_twenty_before_signed_quarter_rounding(self):
+        self.assert_native_export(6945, "?GetEatOffset@Sprite_HotC@@UAE?AU?$XTPoint@H@@H@Z", 0x49C940)
+        self.assertEqual(sha256(self.native_bytes(0x49C940, 0x56)).hexdigest(),
+                         "a29540099a528602f218ad4e4764fa549b43c843066cb5df7f042e597b446431")
+        self.assertEqual(self.native_bytes(0x49C945, 5), b"\xb8" + struct.pack("<i", 20))
+        self.assertEqual(self.native_bytes(0x49C95C, 8), bytes.fromhex("c7 44 24 00") + struct.pack("<i", -20))
+        self.assertEqual(self.native_bytes(0x49C975, 0x21), bytes.fromhex(
+            "8b 00 8b 4c 24 08 99 83 e2 03 03 c2 ba fb ff ff ff "
+            "c1 f8 02 f7 d8 89 01 89 51 04 8b c1 59 c2 08 00"))
+
+    def test_hotc_three_mugs_inherit_drinking_and_differ_only_in_one_initializer_value(self):
+        expected = {"Sprite_HotC_H1": 10, "Sprite_HotC_S1": 5, "Sprite_HotC_S2": 3}
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_HotC" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual(len(children), 3)
+        self.assertEqual({name for name, _ in children}, set(expected))
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        parent, _ = vtable_slots(self.native, 0x5B073C)
+        parent_host, _ = vtable_slots(self.native, 0x5B0708)
+        self.assert_native_export(6040, "?SetAdjValue@AlpoSprite@@UAEHW4EAdj@@H@Z", 0x4206D0)
+        self.assertEqual(parent[0x190 // 4], 0x4206D0)
+        for name, occurrence in children:
+            with self.subTest(name=name):
+                pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                imports = imported_symbols(pe, 0x10000000)
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                child, _ = vtable_slots(pe, int(occurrence["primaryTables"][0]["vtables"][0]["address"], 16))
+                self.assertEqual((len(parent), len(child)), (187, 187))
+                self.assertEqual([i * 4 for i, t in enumerate(child) if resolve(t) != parent[i]], [0, 0x2A8, 0x2E4])
+                self.assertEqual(child[0x2E4 // 4], 0x10001110)
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                for root_offset, expected_slots in ((0x3430, parent_host), (0x3C68, [0x49C900, 0x49C930])):
+                    table = next(t for t in item["secondaryTables"] if t["objectOffset"] == root_offset)
+                    slots, _ = vtable_slots(pe, int(table["vtables"][0]["address"], 16))
+                    self.assertEqual([resolve(t) for t in slots], expected_slots)
+                offset = pe.rva_offset(0x1110, 0x10F)
+                body = pe.data[offset:offset + 0x10F]
+                self.assertEqual(body[0x1F:0x21], bytes((0x6A, expected[name])))
+                self.assertEqual(sha256(body[:0x20] + b"\x0a" + body[0x21:]).hexdigest(),
+                                 "47694aa9215bf80d5927bc69766d354318c8e8c2670f7a3c7ae0bffa46db6398")
+                self.assertEqual(body[9:15], bytes.fromhex("0f 84 fc 00 00 00"))
+                self.assertEqual(body[0x13:0x1D], bytes.fromhex("6a 05 6a 02 ff 90 90 01 00 00"))
+                self.assertEqual(body[0x2D:0x39], bytes.fromhex("6a 04 6a 07 8b ce ff 90 90 01 00 00"))
+                self.assertEqual(imports[0x10002008], ("MSVCRT.dll", "rand"))
+                for call in (0x10001151, 0x1000116E, 0x1000118B, 0x100011A8,
+                             0x100011C4, 0x100011E1, 0x100011FE):
+                    start = call - 0x10001110
+                    self.assertEqual(body[start:start + 5], bytes.fromhex("ff d7 c1 f8 02"))
+
+    def test_crab_defaults_open_hide_and_use_preserve_distinct_timers_and_grabbability(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Crab")
+        self.assertEqual(item["primaryParent"], "ToySprite")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]], [0, 0x274, 0x2E0])
+        for ordinal, name, address, size, digest in (
+                (716, "??0Sprite_Crab@@QAE@XZ", 0x4974B0, 0xFA,
+                 "cf6fddda7cd56d3531d3a5a195b5ef8346be9146906bb237f271720e6eb3c2da"),
+                (5608, "?Open@Sprite_Crab@@QAEXXZ", 0x498100, 0x91,
+                 "39329ba8bd0827311400b48102ef8ffe099586eb7e0b564df3e3fc0cf7016df0"),
+                (5098, "?Hide@Sprite_Crab@@QAEXXZ", 0x4981A0, 0x93,
+                 "9095954271ae71ac52126d5f329eee890bd13095eeb8be6d8bafbc1ee21439c2"),
+                (6295, "?SetUsed@Sprite_Crab@@UAEXPAVAlpoSprite@@@Z", 0x4975B0, 0xB3,
+                 "29c859b611ff1679bc1d3dda9b9c79ea8c8a8c0dfe04603bfc7ad5bb3699f242")):
+            self.assert_native_export(ordinal, name, address)
+            self.assertEqual(sha256(self.native_bytes(address, size)).hexdigest(), digest)
+        for modulus_at, lower_at, modulus, lower in (
+                (0x497550, 0x49758F, 2000, 300), (0x4975CE, 0x4975FE, 2000, 300),
+                (0x498110, 0x49813F, 200, 1000), (0x4981B0, 0x4981E0, 2000, 300)):
+            self.assertEqual(self.native_bytes(modulus_at, 5), b"\xb9" + struct.pack("<I", modulus))
+            self.assertEqual(self.native_bytes(lower_at, 6), bytes.fromhex("81 c2") + struct.pack("<I", lower))
+        self.assertEqual(self.native_bytes(0x4975B3, 14), bytes.fromhex(
+            "8a 86 6c 3c 00 00 84 c0 0f 84 92 00 00 00"))
+        self.assertEqual(self.native_bytes(0x498182, 12), bytes.fromhex(
+            "8b 16 6a 00 8b ce ff 92 18 02 00 00"))
+        self.assert_native_export(4414, "?GetGrabable@AlpoSprite@@UBE_NXZ", 0x420940)
+        self.assert_native_export(6151, "?SetGrabable@AlpoSprite@@UAE_N_N@Z", 0x420950)
+        self.assertEqual(self.native_bytes(0x420940, 7), bytes.fromhex("8a 81 67 36 00 00 c3"))
+        self.assertEqual(self.native_bytes(0x420950, 13), bytes.fromhex(
+            "8a 44 24 04 88 81 67 36 00 00 c2 04 00"))
+        for call, target in ((0x49765A, 0x4A88F0), (0x49817D, 0x4351A0),
+                             (0x49821B, 0x435B00), (0x49822B, 0x4351A0)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+
+    def test_crab_resources_build_sprite_sound_and_banner_paths_from_string_1002(self):
+        self.assert_native_export(5236, "?InitToyResources@Sprite_Crab@@UAEXXZ", 0x497730)
+        self.assertEqual(sha256(self.native_bytes(0x497730, 0x152)).hexdigest(),
+                         "5fe08c98161ed2b18d168f6c45d01dd615f4caa13a6c3cbd98c532b7f890df68")
+        imports = imported_symbols(self.native, 0x400000)
+        self.assertEqual(imports[0x5A7524], ("USER32.dll", "LoadStringA"))
+        self.assertEqual(imports[0x5A7324], ("MSVCRT.dll", "sprintf"))
+        self.assertEqual(self.native_bytes(0x497768, 12), bytes.fromhex(
+            "68 00 01 00 00 51 68 ea 03 00 00 52"))
+        for address, expected in ((0x640B2C, "\\Art\\Sprites\\Toyz\\"),
+                                   (0x6453E0, "%s%s\\%s.spr"),
+                                   (0x6453CC, "%s%s\\Sounds_%s.txt"),
+                                   (0x6453B8, "%s%s\\BEvent_%s.txt")):
+            self.assertEqual(self.native_bytes(address, 64).split(b"\0", 1)[0].decode("ascii"), expected)
+        self.assertEqual(self.native_bytes(0x4977FC, 9), bytes.fromhex("66 c7 80 12 01 00 00 00 00"))
+        self.assert_native_export(4180, "?GetBannerDataFromFile@BannerAble@@UBEXPBDAAV?$pfvector@UBanner@@PBD@@@Z",
+                                  0x4B3AF0)
+        self.assertEqual(vtable_slots(self.native, 0x5AE034)[0][2], 0x4B3AF0)
+        for call, target in ((0x4977C4, 0x434980), (0x4977E8, 0x434C40), (0x497827, 0x48BA90)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+
+    def test_crab_update_pet_and_shell_point_hide_paths_have_different_continuations(self):
+        self.assert_native_export(5974, "?RunUpdate@Sprite_Crab@@UAEXXZ", 0x497890)
+        self.assertEqual(sha256(self.native_bytes(0x497890, 0x864)).hexdigest(),
+                         "5a43547ee8d220b90623e39c86b782dc268cecc15edf5ee1daa0066b726205b2")
+        self.assertEqual(vtable_slots(self.native, 0x5AE044)[0][2], 0x497890)
+        self.assert_native_export(1962, "??_7Match@@6B@", 0x5A79B8)
+        self.assert_native_export(6469, "?Test@Match@@UBE_NPAVAlpoSprite@@H@Z", 0x40D200)
+        self.assertEqual(vtable_slots(self.native, 0x5A79B8)[0][5], 0x40D200)
+        self.assert_native_export(4568, "?GetIsPetz@PetSprite@@UBE_NXZ", 0x4CFDB0)
+        self.assertEqual(vtable_slots(self.native, 0x5B7E28)[0][4], 0x4CFDB0)
+        self.assertEqual(self.native_bytes(0x497941, 7), bytes.fromhex("ff 52 10 84 c0 74 48"))
+        for address, expected in ((0x49796F, "7d 1d"), (0x497979, "7d 13"),
+                                   (0x497982, "7e 0a"), (0x49798C, "7f 11"),
+                                   (0x497A2C, "e9 d8 00 00 00"), (0x497AFE, "e9 bb 05 00 00")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(expected))), bytes.fromhex(expected))
+        self.assertEqual(self.native_bytes(0x497A46, 6), bytes.fromhex("81 c3 f8 02 00 00"))
+        for call, target in ((0x4978D5, 0x4A7670), (0x497914, 0x41B990),
+                             (0x497A15, 0x435B00), (0x497A25, 0x4351A0)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+
+    def test_crab_timers_test_old_zero_and_wait_for_hide_animation_before_grabbability(self):
+        for address, expected in (
+                (0x497B09, "8b 87 38 08 00 00 3b c5 0f 84 3a 04 00 00 48"),
+                (0x497B58, "7f 07 c6 87 3d 08 00 00 00"),
+                (0x497B69, "0f 85 4f 05 00 00"),
+                (0x497FAE, "ff 92 1c 02 00 00 85 c0 74 22"),
+                (0x497FDA, "8b 87 38 08 00 00 3b c5 74 58 48"),
+                (0x498029, "0f 8f 8f 00 00 00 c6 87 3d 08 00 00 00 8b 16 6a 01 eb 7a"),
+                (0x4980BE, "8b 06 8b ce ff 90 f8 01 00 00")):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+        self.assertEqual(self.native_bytes(0x497FB8, 29), bytes.fromhex(
+            "ff 15 a8 73 5a 00 c1 f8 02 99 b9 d0 07 00 00 f7 f9 "
+            "81 c2 2c 01 00 00 89 97 38 08 00 00"))
+        slots, _ = vtable_slots(self.native, 0x5AE078)
+        self.assertEqual(slots[0x21C // 4], 0x420960)
+        self.assertEqual(slots[0x218 // 4], 0x420950)
+        self.assertEqual(slots[0x1F8 // 4], 0x4A7F70)
+
+    def test_crab_motion_preserves_speed_bands_and_independent_chance_draws(self):
+        for address, value in ((0x5AE390, 0.2), (0x5AE388, 4.0), (0x5AA918, 0.1),
+                                (0x5A9570, 0.5), (0x5AE380, 6.0), (0x5AE378, 1.5), (0x5ABC50, 3.0)):
+            self.assertEqual(struct.unpack("<d", self.native_bytes(address, 8))[0], value)
+        for address, expected in (
+                (0x497BEA, "ff d3 c1 f8 02 99 b9 05 00 00 00 f7 f9 83 ea 02"),
+                (0x497C90, "ff d3 c1 f8 02 99 b9 05 00 00 00 f7 f9 83 ea 02"),
+                (0x497CF5, "ff d3 c1 f8 02 99 b9 03 00 00 00 f7 f9 4a"),
+                (0x497C30, "8b 16 6a 05 8b ce ff 92 b8 02 00 00 84 c0"),
+                (0x497C50, "8b 06 6a 05 8b ce ff 90 b8 02 00 00 84 c0"),
+                (0x497D76, "8b 06 6a 02 8b ce ff 90 b8 02 00 00 84 c0")):
+            raw = bytes.fromhex(expected)
+            self.assertEqual(self.native_bytes(address, len(raw)), raw)
+        self.assert_native_export(6830, "?percentChance@AlpoSprite@@UBE_NH@Z", 0x420B90)
+        self.assertEqual(vtable_slots(self.native, 0x5AE078)[0][0x2B8 // 4], 0x420B90)
+        self.assertEqual(self.native_bytes(0x420B90, 0x1F), bytes.fromhex(
+            "ff 15 a8 73 5a 00 c1 f8 02 99 b9 64 00 00 00 f7 f9 "
+            "8b 4c 24 04 33 c0 3b d1 0f 9c c0 c2 04 00"))
+        self.assertEqual(self.native_bytes(0x497D39, 0x3D), bytes.fromhex(
+            "dd 87 40 08 00 00 dc 1d 78 e3 5a 00 df e0 f6 c4 01 74 07 "
+            "b8 9c 5b 64 00 eb 1d dd 87 40 08 00 00 dc 1d 50 bc 5a 00 "
+            "df e0 f6 c4 01 b8 94 5b 64 00 75 05 b8 8c 5b 64 00 50 e8 2a d4 f9 ff"))
+        for address, name in ((0x645B7C, "HideA"), (0x645B84, "CrabA"), (0x645B8C, "WalkC"),
+                               (0x645B94, "WalkB"), (0x645B9C, "WalkA")):
+            self.assertEqual(self.native_bytes(address, 8).split(b"\0", 1)[0].decode("ascii"), name)
+
+    def test_crab_boundary_motion_uses_initialized_radians_and_exact_horizon_slot(self):
+        for initializer, source, destination, registration, value in (
+                (0x4973D0, 0x5AE008, 0x669990, 0x639748, math.pi),
+                (0x497410, 0x5AE018, 0x6699A0, 0x639750, math.tau)):
+            self.assertEqual(struct.unpack("<d", self.native_bytes(source, 8))[0], value)
+            self.assertEqual(struct.unpack("<I", self.native_bytes(registration, 4))[0], initializer)
+            expected = (b"\xa1" + struct.pack("<I", source) + bytes.fromhex("8b 0d") +
+                        struct.pack("<I", source + 4) + b"\xa3" + struct.pack("<I", destination) +
+                        bytes.fromhex("89 0d") + struct.pack("<I", destination + 4) + b"\xc3")
+            self.assertEqual(self.native_bytes(initializer, len(expected)), expected)
+        self.assert_native_export(6343, "?SmoothPolarOffset@AlpoSprite@@UAEXNN@Z", 0x4AC660)
+        self.assertEqual(vtable_slots(self.native, 0x5AE078)[0][0x2C8 // 4], 0x4AC660)
+        self.assert_native_export(4462, "?GetHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z", 0x4AFD20)
+        self.assert_native_export(4896, "?GetSmoothHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z", 0x4AFE60)
+        area, _ = vtable_slots(self.native, 0x5B5A7C)
+        self.assertEqual((area[0xBC // 4], area[0xC4 // 4]), (0x4AFD20, 0x4AFE60))
+        self.assertEqual(self.native_bytes(0x497EF5, 13), bytes.fromhex(
+            "8b 11 8d 44 24 24 50 ff 92 bc 00 00 00"))
+        self.assertEqual(self.native_bytes(0x497F0B, 11), bytes.fromhex("2b 78 04 3b fd 0f 8e a8 01 00 00"))
+
+    def test_crab_hermit_variant_inherits_roaming_and_uses_verified_resource_stem(self):
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Crab" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual([name for name, _ in children], ["Sprite_Crab_H1"])
+        name, occurrence = children[0]
+        pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+        imports = imported_symbols(pe, 0x10000000)
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+
+        def resolve(target):
+            return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+        parent, _ = vtable_slots(self.native, 0x5AE078)
+        child, _ = vtable_slots(pe, int(occurrence["primaryTables"][0]["vtables"][0]["address"], 16))
+        self.assertEqual((len(parent), len(child)), (187, 187))
+        self.assertEqual([i * 4 for i, t in enumerate(child) if resolve(t) != parent[i]], [0, 0x264, 0x2A8, 0x2E4])
+        self.assertEqual(child[0x2E4 // 4], 0x10001110)
+        item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+        host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+        slots, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+        self.assertEqual([resolve(t) for t in slots], vtable_slots(self.native, 0x5AE044)[0])
+        offset = pe.rva_offset(0x1110, 0xC7)
+        self.assertEqual(sha256(pe.data[offset:offset + 0xC7]).hexdigest(),
+                         "788672eb13cf5d945803cdbfb2522d995735ee3d3514fad51c8d0b1b0540a2a0")
+        offset = pe.rva_offset(child[0x264 // 4] - 0x10000000, 3)
+        self.assertEqual(pe.data[offset:offset + 3], bytes.fromhex("b0 01 c3"))
+        block = pe.get("6", "63")
+        offset = 0
+        strings = []
+        for _ in range(16):
+            length = struct.unpack_from("<H", block, offset)[0]
+            offset += 2
+            strings.append(block[offset:offset + 2 * length].decode("utf-16-le"))
+            offset += 2 * length
+        self.assertEqual(strings[1002 % 16], "Crab_H1")
+
+    def test_feather_constructor_enables_physical_storage_save_and_grab_flags(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Fthr")
+        self.assertEqual(item["primaryParent"], "ToySprite")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]], [0, 0x274])
+        self.assert_native_export(1551, "??0Sprite_Fthr@@QAE@XZ", 0x49B4B0)
+        self.assertEqual(sha256(self.native_bytes(0x49B4B0, 0xD6)).hexdigest(),
+                         "e7588677da81c17a8aee8f20f0d8999e706b82b79451cc746c79702c4ef49df1")
+        self.assertEqual(self.native_bytes(0x49B54D, 42), bytes.fromhex(
+            "88 9e 69 36 00 00 88 9e 5d 36 00 00 88 9e 5c 36 00 00 "
+            "88 9e 5e 36 00 00 88 9e 60 36 00 00 88 9e 6a 36 00 00 88 9e 67 36 00 00"))
+        self.assertEqual(vtable_slots(self.native, 0x5AFCC8)[0][0x274 // 4], 0x49B790)
+        self.assertEqual(vtable_slots(self.native, 0x5AFC94)[0][2], 0x49B680)
+
+    def test_feather_observed_label_is_written_at_frame_block_entry_not_group_enqueue(self):
+        self.assert_native_export(6506, "?Update@Petz5Filmstrip@@QAE_NAAU?$XTRect@HJ@@@Z", 0x435DA0)
+        self.assertEqual(sha256(self.native_bytes(0x436020, 0x6F)).hexdigest(),
+                         "a32b66389409b0191e3bf618e73df88e140b2c49f3ee430f085902b1c74b1bd4")
+        self.assertEqual(self.native_bytes(0x434664, 0x12), bytes.fromhex(
+            "8b 50 14 8b 03 2b c2 5f 5e 89 03 5d b0 01 5b c2 08 00"))
+        self.assertEqual(self.native_bytes(0x436020, 12), bytes.fromhex(
+            "84 c0 74 3f 8b 44 24 10 85 c0 75 37"))
+        self.assertEqual(self.native_bytes(0x436063, 8), bytes.fromhex("8a 44 24 68 84 c0 74 24"))
+        self.assertEqual(self.native_bytes(0x436074, 3), bytes.fromhex("8d 53 10"))
+        self.assertEqual(sha256(self.native_bytes(0x4351A0, 0x12C)).hexdigest(),
+                         "155e6475d3e06d1395189adefab225c8f1964ff0b814ef7917cb2222e084ff57")
+
+    def test_feather_update_sets_grabbability_before_resting_only_modulo_thousand_draw(self):
+        self.assert_native_export(1549, "?RunUpdate@Sprite_Fthr@@UAEXXZ", 0x49B680)
+        self.assertEqual(sha256(self.native_bytes(0x49B680, 0x109)).hexdigest(),
+                         "910286b011446e39162dd352ebcafad84221e07a51b286ddfc2454dfc7353fe6")
+        self.assertEqual(self.native_bytes(0x645FB4, 6), b"Blown\0")
+        self.assertEqual(self.native_bytes(0x6453F4, 9), b"RestingA\0")
+        self.assertEqual(self.native_bytes(0x49B6F1, 11), bytes.fromhex(
+            "85 c0 0f 95 c0 88 85 37 02 00 00"))
+        self.assertEqual(0x3430 + 0x237, 0x3667)
+        self.assertEqual(self.native_bytes(0x420940, 7), bytes.fromhex("8a 81 67 36 00 00 c3"))
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A73A8], ("MSVCRT.dll", "rand"))
+        self.assertEqual(self.native_bytes(0x49B732, 26), bytes.fromhex(
+            "85 c0 75 36 ff 15 a8 73 5a 00 c1 f8 02 99 b9 e8 03 00 00 f7 f9 83 fa 02 7d 20"))
+        for call, target in ((0x49B68C, 0x4A7670), (0x49B757, 0x4351A0), (0x49B767, 0x4351A0)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        self.assertEqual(self.native_bytes(0x49B778, 6), bytes.fromhex("ff 92 f8 01 00 00"))
+        self.assertEqual(vtable_slots(self.native, 0x5AFCC8)[0][0x1F8 // 4], 0x4A7F70)
+
+    def test_feather_use_has_twenty_threshold_without_queue_reset_or_foley(self):
+        self.assert_native_export(1550, "?SetUsed@Sprite_Fthr@@UAEXPAVAlpoSprite@@@Z", 0x49B790)
+        self.assertEqual(self.native_bytes(0x49B790, 0x35), bytes.fromhex(
+            "56 8b f1 6a 14 8b 06 ff 90 b8 02 00 00 84 c0 74 20 "
+            "8b 8e 24 3c 00 00 68 b4 5f 64 00 e8 ef 99 f9 ff "
+            "8b 8e 24 3c 00 00 68 f4 53 64 00 e8 df 99 f9 ff 5e c2 04 00"))
+        self.assert_native_export(6830, "?percentChance@AlpoSprite@@UBE_NH@Z", 0x420B90)
+        self.assertEqual(vtable_slots(self.native, 0x5AFCC8)[0][0x2B8 // 4], 0x420B90)
+        self.assertEqual(self.native_bytes(0x420B90, 0x1F), bytes.fromhex(
+            "ff 15 a8 73 5a 00 c1 f8 02 99 b9 64 00 00 00 f7 f9 "
+            "8b 4c 24 04 33 c0 3b d1 0f 9c c0 c2 04 00"))
+
+    def test_feather_colors_inherit_use_and_updates_with_one_initializer_immediate_difference(self):
+        expected = {"Sprite_Fthr_B1": 5, "Sprite_Fthr_P1": 1, "Sprite_Fthr_R1": 2}
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Fthr" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual(len(children), 3)
+        self.assertEqual({name for name, _ in children}, set(expected))
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        parent, _ = vtable_slots(self.native, 0x5AFCC8)
+        parent_host, _ = vtable_slots(self.native, 0x5AFC94)
+        for name, occurrence in children:
+            with self.subTest(name=name):
+                pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                imports = imported_symbols(pe, 0x10000000)
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                child, _ = vtable_slots(pe, int(occurrence["primaryTables"][0]["vtables"][0]["address"], 16))
+                self.assertEqual((len(parent), len(child)), (187, 187))
+                self.assertEqual([i * 4 for i, t in enumerate(child) if resolve(t) != parent[i]], [0, 0x2E4])
+                self.assertEqual(child[0x2E4 // 4], 0x10001110)
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                slots, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                self.assertEqual([resolve(t) for t in slots], parent_host)
+                offset = pe.rva_offset(0x1110, 0x9C)
+                body = pe.data[offset:offset + 0x9C]
+                self.assertEqual(body[0x1F:0x21], bytes((0x6A, expected[name])))
+                self.assertEqual(sha256(body[:0x20] + b"\x05" + body[0x21:]).hexdigest(),
+                                 "b4a4c403150bb1326b7821a9d794522c425f31b9b0699daa746963a491672cd0")
+                self.assertEqual(imports[0x10002008], ("MSVCRT.dll", "rand"))
+                for call in (0x10001151, 0x1000116E, 0x1000118B):
+                    start = call - 0x10001110
+                    self.assertEqual(body[start:start + 5], bytes.fromhex("ff d7 c1 f8 02"))
+
+    def test_clock_dispatch_defaults_and_update_dirty_the_separate_face_rect(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Cloc")
+        self.assertEqual(item["primaryParent"], "ToySprite")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]],
+                         [0, 0x74, 0x19C, 0x1AC, 0x200, 0x2E4, 0x2EC])
+        self.assert_native_export(713, "??0Sprite_Cloc@@QAE@XZ", 0x495BE0)
+        self.assert_native_export(5973, "?RunUpdate@Sprite_Cloc@@UAEXXZ", 0x495F10)
+        self.assertEqual(sha256(self.native_bytes(0x495BE0, 0xEF)).hexdigest(),
+                         "601afa95e131ae63f0ee3ce4dc60ce2ccd5fca2c4fd85effc40e49b95a0414c8")
+        self.assertEqual(self.native_bytes(0x495CA2, 30), bytes.fromhex(
+            "88 9e 69 36 00 00 89 9e 68 3c 00 00 89 9e 6c 3c 00 00 "
+            "89 9e 70 3c 00 00 89 9e 74 3c 00 00"))
+        self.assertEqual(self.native_bytes(0x420660, 7), bytes.fromhex("8a 81 69 36 00 00 c3"))
+        self.assertEqual(vtable_slots(self.native, 0x5AD578)[0][2], 0x495F10)
+        self.assertEqual(self.native_bytes(0x495F10, 0x30), bytes.fromhex(
+            "56 57 8b f9 e8 57 17 01 00 8b 87 d0 cb ff ff 8d b7 d0 cb ff ff "
+            "81 c7 38 08 00 00 6a 01 57 8b ce ff 50 48 8b 16 8b ce ff 92 f8 01 00 00 5f 5e c3"))
+        self.assertEqual(0x3430 + 0x838, 0x3C68)
+        slots, _ = vtable_slots(self.native, 0x5AD5AC)
+        self.assertEqual((slots[0x48 // 4], slots[0x1F8 // 4]), (0x4207B0, 0x4A7F70))
+
+    def test_clock_initializer_reads_physical_state_and_selects_hanging_without_argument_gate(self):
+        self.assert_native_export(5219, "?InitToyExtraCode@Sprite_Cloc@@UAEX_NPAVHost@@@Z", 0x495E90)
+        self.assertEqual(sha256(self.native_bytes(0x495E90, 0x79)).hexdigest(),
+                         "da30ba0a973f66e16ef2345fa5d90323f489925e10e242ef42b43568d6c7169c")
+        self.assertEqual(self.native_bytes(0x5AD540, 17), b"%s %d's Physical\0")
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A7324], ("MSVCRT.dll", "sprintf"))
+        self.assertEqual(self.native_bytes(0x495ECB, 8), bytes.fromhex("6a 00 6a 03 6a 01 57 50"))
+        self.assertEqual(self.native_bytes(0x495ED3, 5),
+                         b"\xe8" + struct.pack("<i", 0x477E40 - 0x495ED8))
+        self.assertEqual(self.native_bytes(0x495ED8, 38), bytes.fromhex(
+            "80 3f 00 75 21 8b 8e 24 3c 00 00 68 a4 58 64 00 e8 b3 f2 f9 ff "
+            "c7 86 6c 3b 00 00 b0 3c ff ff c6 86 78 3b 00 00 01"))
+        self.assertEqual(self.native_bytes(0x6458A4, 9), b"HangingA\0")
+        self.assertEqual(self.native_bytes(0x6458B0, 9), b"MountedA\0")
+
+    def test_clock_drop_rejects_grabable_overlap_and_speed_above_one_before_mounting(self):
+        self.assert_native_export(5930, "?RunClicksDropped@Sprite_Cloc@@UAEXPBD0@Z", 0x495F40)
+        self.assertEqual(sha256(self.native_bytes(0x495F40, 0x285)).hexdigest(),
+                         "e79c4ddfc696edb5103e07b6ac52843900d082f690855534807c388f152970c4")
+        self.assertEqual(self.native_bytes(0x495FCF, 4), bytes.fromhex("3b ce 74 60"))
+        self.assertEqual(self.native_bytes(0x495FDA, 4), bytes.fromhex("3b f8 74 4f"))
+        self.assertEqual(self.native_bytes(0x495FE2, 10), bytes.fromhex("ff 90 14 02 00 00 84 c0 74 41"))
+        self.assertEqual(vtable_slots(self.native, 0x5AD5AC)[0][0x214 // 4], 0x420940)
+        for address, raw in ((0x49600A, "7d 21"), (0x496014, "7d 17"),
+                             (0x49601D, "7e 0e"), (0x496027, "0f 8f 43 01 00 00")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(raw))), bytes.fromhex(raw))
+        self.assertEqual(self.native_bytes(0x420B50, 7), bytes.fromhex("dd 81 d0 3b 00 00 c3"))
+        self.assertEqual(struct.unpack("<d", self.native_bytes(0x5A9540, 8))[0], 1.0)
+        self.assertEqual(self.native_bytes(0x49603C, 23), bytes.fromhex(
+            "dd 86 d0 3b 00 00 dc 1d 40 95 5a 00 df e0 f6 c4 41 0f 84 1d 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4960A3, 58), bytes.fromhex(
+            "8b 16 6a 00 8b ce ff 92 74 01 00 00 8b 06 6a ff 6a 05 8b ce "
+            "c7 86 6c 3b 00 00 b0 3c ff ff c6 86 78 3b 00 00 01 ff 90 a8 02 00 00 "
+            "68 a4 58 64 00 68 b0 58 64 00 e9 b3 00 00 00"))
+        self.assertEqual(self.native_bytes(0x496170, 39), bytes.fromhex(
+            "8b 16 6a 01 8b ce ff 92 74 01 00 00 8b 44 24 4c 8b 4c 24 48 50 "
+            "c7 86 6c 3b 00 00 00 00 00 00 51 8b ce e8 b9 59 05 00"))
+
+    def test_clock_mount_region_uses_callback_or_inclusive_bounds_and_summed_intersections(self):
+        self.assert_native_export(4110, "?GetAdjRegion@Area@@UBEABVXRegion@@W4EAreaAdj@@@Z", 0x4AD510)
+        self.assertEqual(vtable_slots(self.native, 0x5B5A7C)[0][0xB0 // 4], 0x4AD510)
+        self.assertEqual(self.native_bytes(0x49607D, 12), bytes.fromhex(
+            "6a 03 8b cb 8b f8 ff 92 b0 00 00 00"))
+        self.assertEqual(self.native_bytes(0x49608B, 8), bytes.fromhex("8b 4d 2c 85 c9 74 4b 8b"))
+        self.assertEqual(self.native_bytes(0x49609B, 8), bytes.fromhex("84 c0 0f 84 cd 00 00 00"))
+        self.assertEqual(sha256(self.native_bytes(0x496690, 0x50)).hexdigest(),
+                         "0c24e99d74abe77edd58b3de7769a567e7ab0b67db8a26629a103fc51a17150e")
+        self.assertEqual(sha256(self.native_bytes(0x47B6B0, 0x83)).hexdigest(),
+                         "0432aa5fa6c933cfa74ed51dbd42b1187f77cd52267f2fdfb55e5e71f5cd2224")
+        for address in (0x4966A4, 0x4966B5, 0x4966C0, 0x4966CB):
+            self.assertEqual(self.native_bytes(address, 1), b"\x7f")
+        for call, target in ((0x4960E1, 0x496690), (0x49612E, 0x47B6B0)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        self.assertEqual(self.native_bytes(0x496144, 17), bytes.fromhex(
+            "0f af d1 03 c2 3b c3 89 44 24 14 0f 8d 4e ff ff ff"))
+
+    def test_clock_face_rect_uses_minimum_frame_plus_fourteen_and_removal_uses_physical_labels(self):
+        self.assert_native_export(4043, "?FixRects@Sprite_Cloc@@UAEX_N@Z", 0x4961D0)
+        self.assertEqual(sha256(self.native_bytes(0x4961D0, 0xFF)).hexdigest(),
+                         "bc915358ffe148c9d3cf7bd3b1294ef611fedfc6159ab47c08d44decf7607319")
+        self.assertEqual(self.native_bytes(0x4961D6, 36), bytes.fromhex(
+            "8b 06 ff 90 38 02 00 00 84 c0 75 0c 8a 44 24 1c 84 c0 0f 84 da 00 00 00 "
+            "8b 16 6a 00 8b ce ff 92 3c 02 00 00"))
+        self.assertEqual(self.native_bytes(0x49621B, 17), bytes.fromhex(
+            "66 3b d0 89 54 24 1c 8d 44 24 1c 7c 04 8d 44 24 04"))
+        self.assertEqual(self.native_bytes(0x496254, 3), bytes.fromhex("83 c7 0e"))
+        for call, target in ((0x496205, 0x435010), (0x496238, 0x435080), (0x496265, 0x435080)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        self.assertEqual(sha256(self.native_bytes(0x4962D0, 0x45)).hexdigest(),
+                         "0ace0dc80b054066a71a783ce53d1b416a4716104e93dfd2349f8f6517faeac1")
+        self.assertEqual(self.native_bytes(0x4962DE, 12), bytes.fromhex(
+            "bf f4 53 64 00 75 05 bf a4 58 64 00"))
+        self.assertEqual(self.native_bytes(0x4962F6, 12), bytes.fromhex(
+            "b8 4c 52 64 00 75 05 b8 b0 58 64 00"))
+
+    def test_clock_face_draws_local_hour_and_minute_hands_with_native_rounding(self):
+        self.assert_native_export(3509, "?DrawFace@Sprite_Cloc@@UAEXAAVXDrawPort@@@Z", 0x496320)
+        self.assertEqual(sha256(self.native_bytes(0x496320, 0x335)).hexdigest(),
+                         "8f4d3824945164de83cd69a5b3a069eca02029f3c5fd77c17bcaf0148eccfeb3")
+        self.assertEqual(sha256(self.native_bytes(0x496660, 0x2F)).hexdigest(),
+                         "1e86c1a9a41271326ac9254f54608bdce44eec6b691cba500f64b51527aa24c1")
+        imports = imported_symbols(self.native, 0x400000)
+        self.assertEqual(imports[0x5A740C], ("MSVCRT.dll", "time"))
+        self.assertEqual(imports[0x5A73A4], ("MSVCRT.dll", "localtime"))
+        for address, value in ((0x5AD528, math.pi), (0x5AD530, math.pi / 2),
+                               (0x5AD8B0, 1 / 12), (0x5AD8B8, 1 / 60),
+                               (0x5ABC50, 3.0), (0x5A9570, 0.5), (0x5A9578, 0.0)):
+            self.assertEqual(struct.unpack("<d", self.native_bytes(address, 8))[0], value)
+        self.assertEqual(self.native_bytes(0x495B00, 23), bytes.fromhex(
+            "a1 28 d5 5a 00 8b 0d 2c d5 5a 00 a3 20 99 66 00 89 0d 24 99 66 00 c3"))
+        self.assertEqual(self.native_bytes(0x495B20, 23), bytes.fromhex(
+            "a1 30 d5 5a 00 8b 0d 34 d5 5a 00 a3 10 99 66 00 89 0d 14 99 66 00 c3"))
+        self.assertEqual(struct.unpack("<II", self.native_bytes(0x639710, 8)), (0x495B00, 0x495B20))
+        for call in (0x4964E5, 0x496647):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x467BF0 - call - 5))
+        for address in (0x4964D8, 0x496630):
+            self.assertEqual(self.native_bytes(address, 5), bytes.fromhex("68 f4 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4963E8, 9), bytes.fromhex("74 04 8b c1 eb 41 8d 41 01"))
+        self.assertEqual(self.native_bytes(0x496420, 9), bytes.fromhex("74 04 8b c1 eb 09 8d 41 ff"))
+        self.assertEqual(self.native_bytes(0x496684, 6), bytes.fromhex("ff 90 ec 02 00 00"))
+
+    def test_clock_family_keeps_six_distinct_primary_and_host_override_maps(self):
+        expected = {
+            "Sprite_Cloc_B1": ([0, 0x40, 0x74, 0x198, 0x19C, 0x1AC, 0x2A8, 0x2E0, 0x2E4, 0x2EC], None),
+            "Sprite_Cloc_C1": ([0, 0x74, 0x19C, 0x2A8, 0x2E4], 0x10001340),
+            "Sprite_Cloc_C2": ([0, 0x40, 0x74, 0x198, 0x19C, 0x1AC, 0x2A8, 0x2E0, 0x2E4, 0x2EC], 0x100015D0),
+            "Sprite_Cloc_M1": ([0, 0x2A8, 0x2E4], 0x100012D0),
+            "Sprite_Cloc_O1": ([0, 0x2A8, 0x2E4], 0x100012D0),
+            "Sprite_Cloc_P1": ([0, 0x40, 0x74, 0x198, 0x19C, 0x1AC, 0x2A8, 0x2E0, 0x2E4, 0x2EC], 0x100015D0),
+        }
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Cloc" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual(len(children), 6)
+        self.assertEqual({name for name, _ in children}, set(expected))
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        parent, _ = vtable_slots(self.native, 0x5AD5AC)
+        parent_host, _ = vtable_slots(self.native, 0x5AD578)
+        for name, occurrence in children:
+            with self.subTest(name=name):
+                pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                imports = imported_symbols(pe, 0x10000000)
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                child, _ = vtable_slots(pe, int(occurrence["primaryTables"][0]["vtables"][0]["address"], 16))
+                self.assertEqual((len(parent), len(child)), (188, 188))
+                changed, update = expected[name]
+                self.assertEqual([i * 4 for i, t in enumerate(child) if resolve(t) != parent[i]], changed)
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                slots, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                self.assertEqual(len(slots), 12)
+                self.assertEqual([i * 4 for i, t in enumerate(slots) if resolve(t) != parent_host[i]],
+                                 [] if update is None else [8])
+                if update is not None:
+                    self.assertEqual(slots[2], update)
+                if 0x2EC in changed:
+                    offset = pe.rva_offset(child[0x2EC // 4] - 0x10000000, 3)
+                    self.assertEqual(pe.data[offset:offset + 3], bytes.fromhex("c2 04 00"))
+
+    def test_pillow_constructor_and_dispatch_add_caseability_not_container_state(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Pill")
+        self.assertEqual(item["primaryParent"], "ToySprite")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]], [0, 0x1A4, 0x200])
+        self.assert_native_export(733, "??0Sprite_Pill@@QAE@XZ", 0x4A0260)
+        self.assertEqual(sha256(self.native_bytes(0x4A0260, 0xB0)).hexdigest(),
+                         "96120886a5f4b6f884551231a1235086c74ffb2a12c4096806e965a95dc58dc1")
+        self.assertEqual(self.native_bytes(0x4A02FB, 7), bytes.fromhex("c6 86 5d 36 00 00 01"))
+        self.assertEqual(self.native_bytes(0x4205B0, 7), bytes.fromhex("8a 81 5d 36 00 00 c3"))
+        self.assertEqual(item["deletingDestructor"]["virtualBaseOffset"], 0x3C68)
+        slots, _ = vtable_slots(self.native, 0x5B1D20)
+        self.assertEqual((len(slots), slots[0x1A4 // 4], slots[0x200 // 4]), (187, 0x4A0460, 0x4A07B0))
+        self.assertEqual(vtable_slots(self.native, 0x5B1CEC)[0][2], 0x4A03D0)
+
+    def test_pillow_update_requires_idle_queue_and_cursor_or_backing_field_before_grabbed(self):
+        self.assert_native_export(5986, "?RunUpdate@Sprite_Pill@@UAEXXZ", 0x4A03D0)
+        self.assertEqual(sha256(self.native_bytes(0x4A03D0, 0x81)).hexdigest(),
+                         "db0ab61c3757e3a9f2bad3f3fbaab912526163fdc2686a2bffb49c4c11754b43")
+        self.assertEqual(self.native_bytes(0x4A03D4, 5),
+                         b"\xe8" + struct.pack("<i", 0x4A7670 - 0x4A03D9))
+        self.assertEqual(self.native_bytes(0x4A03D9, 28), bytes.fromhex(
+            "8b 86 f4 07 00 00 8b 80 14 01 00 00 8b 88 90 00 00 00 "
+            "8b 90 98 00 00 00 3b ca 7f 47"))
+        self.assertEqual(self.native_bytes(0x4A0403, 57), bytes.fromhex(
+            "ff 92 1c 02 00 00 85 c0 74 2f 8b 07 8b cf ff 90 1c 02 00 00 "
+            "8b f8 e8 82 a1 01 00 3b f8 74 0a 8b 86 f0 fe ff ff 85 c0 74 10 "
+            "8b 8e f4 07 00 00 68 4c 52 64 00 e8 64 4d f9 ff"))
+        self.assertEqual(0x3430 - 0x110, 0x3320)
+        self.assertEqual(self.native_bytes(0x64524C, 9), b"GrabbedA\0")
+        self.assertEqual(self.native_bytes(0x4A0448, 6), bytes.fromhex("ff 92 f8 01 00 00"))
+
+    def test_pillow_drop_uses_lower_rectangles_strict_overlap_and_a_successful_area_cast(self):
+        self.assert_native_export(4338, "?GetDropTest@Sprite_Pill@@UBE?AW4EDrop@@ABVAlpoSprite@@@Z", 0x4A0460)
+        self.assertEqual(sha256(self.native_bytes(0x4A0460, 0xC3)).hexdigest(),
+                         "7750c2c534582fbcff2aef993d62ad204518c241ed7d18e201820188dba9eef4")
+        self.assertEqual(self.native_bytes(0x4A049D, 28), bytes.fromhex(
+            "8b 44 24 1c 2b c7 99 83 e2 03 03 c2 c1 f8 02 03 f8 "
+            "8b c3 2b c1 99 2b c2 d1 f8 03 c8"))
+        for address, raw in ((0x4A04BF, "7d 56"), (0x4A04C3, "7d 52"),
+                             (0x4A04CF, "7e 46"), (0x4A04D5, "7e 40"),
+                             (0x4A04DF, "74 36"), (0x4A04FA, "74 1b")):
+            self.assertEqual(self.native_bytes(address, 2), bytes.fromhex(raw))
+        self.assertEqual(self.native_bytes(0x4A04E1, 15), bytes.fromhex(
+            "6a 00 68 98 3c 64 00 68 30 bf 63 00 6a 00 50"))
+        self.assertEqual(self.native_bytes(0x4A0517, 12), bytes.fromhex(
+            "5f 5e 5d 33 c0 5b 83 c4 20 c2 04 00"))
+
+    def test_pillow_successful_drop_dispatches_use_and_preserves_inherited_use_fallback(self):
+        self.assertEqual(self.native_bytes(0x4A04FC, 27), bytes.fromhex(
+            "8b 16 6a 00 8b ce ff 92 74 02 00 00 5f 5e 5d b8 01 00 00 00 "
+            "5b 83 c4 20 c2 04 00"))
+        self.assertEqual(vtable_slots(self.native, 0x5B1D20)[0][0x274 // 4], 0x4A88F0)
+        self.assert_native_export(6290, "?SetUsed@AlpoSprite@@UAEXPAV1@@Z", 0x4A88F0)
+        self.assertEqual(sha256(self.native_bytes(0x4A88F0, 0x9C)).hexdigest(),
+                         "b2c5460660b3233a9de6a9b6e88abf1df9f159b66aa65837c98a914aaf5962db")
+        self.assertEqual(self.native_bytes(0x64510C, 6), b"UsedA\0")
+        self.assertEqual(self.native_bytes(0x6453F4, 9), b"RestingA\0")
+        self.assertEqual(self.native_bytes(0x4A8907, 5), bytes.fromhex("66 85 c0 7c 4a"))
+        self.assertEqual(self.native_bytes(0x4A8928, 2), bytes.fromhex("7f 1a"))
+        self.assertEqual(self.native_bytes(0x4A8944, 14), bytes.fromhex(
+            "8b 06 6a ff 6a 01 8b ce ff 90 a8 02 00 00"))
+        self.assertEqual(self.native_bytes(0x4A8956, 17), bytes.fromhex(
+            "8b 44 24 08 8b 16 50 6a 00 8b ce ff 92 20 02 00 00"))
+        self.assertEqual(vtable_slots(self.native, 0x5B1D20)[0][0x220 // 4], 0x4A86E0)
+        self.assertEqual(struct.unpack("<d", self.native_bytes(0x5B5490, 8))[0], 30.0)
+        self.assertEqual(self.native_bytes(0x4A8978, 2), bytes.fromhex("75 0e"))
+
+    def test_pillow_shared_removal_resets_only_while_grabbed_and_leaving_the_global_case(self):
+        self.assert_native_export(5836, "?RemInHostExtraCode@Sprite_Pill@@UAEXAAVHost@@PBD1@Z", 0x4A07B0)
+        self.assertEqual(sha256(self.native_bytes(0x4A07B0, 0xA7)).hexdigest(),
+                         "76169a84d66bb0268ed2cb6d83a685d0de8b2098ea8ac4e5054ec42f7c84f44c")
+        self.assertEqual(self.native_bytes(0x4A07BB, 10), bytes.fromhex("8b 86 38 3c 00 00 85 c0 74 78"))
+        self.assertEqual(self.native_bytes(0x4A07D9, 5), bytes.fromhex("05 30 34 00 00"))
+        self.assertEqual(self.native_bytes(0x4A0805, 4), bytes.fromhex("84 c0 74 34"))
+        self.assertEqual(self.native_bytes(0x4A080F, 2), b"\x6a\0")
+        for call, target in ((0x4A07CA, 0x4E0950), (0x4A0811, 0x435B00),
+                             (0x4A0821, 0x4351A0), (0x4A0831, 0x4351A0), (0x4A084A, 0x4EBE10)):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        self.assertEqual(self.native_bytes(0x645258, 9), b"TakeOutA\0")
+        self.assertEqual(self.native_bytes(0x4A0836, 7), bytes.fromhex("c6 86 66 36 00 00 00"))
+
+    def test_pillow_variants_preserve_initializer_resource_and_removal_exceptions(self):
+        expected = {"B1": 5, "H1": 5, "R1": 2, "R2": 2, "S1": 2, "W1": 0}
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Pill" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual(len(children), 6)
+        self.assertEqual({name for name, _ in children}, {f"Sprite_Pill_{suffix}" for suffix in expected})
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        parent, _ = vtable_slots(self.native, 0x5B1D20)
+        parent_host, _ = vtable_slots(self.native, 0x5B1CEC)
+        for name, occurrence in children:
+            with self.subTest(name=name):
+                suffix = name.removeprefix("Sprite_Pill_")
+                bypass_removal = suffix in {"R2", "S1"}
+                pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                imports = imported_symbols(pe, 0x10000000)
+
+                def read(rva, size):
+                    offset = pe.rva_offset(rva, size)
+                    return pe.data[offset:offset + size]
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                child, _ = vtable_slots(pe, int(occurrence["primaryTables"][0]["vtables"][0]["address"], 16))
+                self.assertEqual((len(parent), len(child)), (187, 187))
+                self.assertEqual([i * 4 for i, t in enumerate(child) if resolve(t) != parent[i]],
+                                 [0, 0x200, 0x2E0, 0x2E4] if bypass_removal else [0, 0x2E0, 0x2E4])
+                self.assertEqual(child[0x2E0 // 4:0x2E4 // 4 + 1], [0x10001110, 0x100012D0])
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                slots, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                self.assertEqual([resolve(t) for t in slots], parent_host)
+                body = read(0x12D0, 0x101)
+                self.assertEqual(body[0x1F:0x21], bytes((0x6A, expected[suffix])))
+                self.assertEqual(sha256(body[:0x20] + b"\x05" + body[0x21:]).hexdigest(),
+                                 "d7120d6f831dacd03b3d1d5472265629ded8cf6f42558d7b4b398bf2a1503a15")
+                self.assertEqual(imports[0x1000200C], ("MSVCRT.dll", "rand"))
+                for call in (0x131F, 0x133C, 0x1359, 0x1376, 0x1393, 0x13B0):
+                    self.assertEqual(read(call, 5), bytes.fromhex("ff d7 c1 f8 02"))
+                digest = ("836a00b222d7b2b1f242b842002bac3aefa506f04ebbedaf50d02c5a1024badc"
+                          if bypass_removal else
+                          "07b5fa349db905c7d3f1c85be65ad8a879b2775fccde154c84ce83bc30b80fb0")
+                self.assertEqual(sha256(read(0x1110, 0x196)).hexdigest(), digest)
+                self.assertEqual(imports[0x10002054], ("Petz 5.exe", 10000))
+                self.assertEqual(imports[0x10002058], ("Petz 5.exe", 142))
+                for rva, text in ((0x4104, b"%s%s\\%s.spr\0"), (0x40F0, b"%s%s\\%s_Away.spr\0"),
+                                  (0x4110, b"\\Art\\Sprites\\Toyz\\\0")):
+                    self.assertEqual(read(rva, len(text)), text)
+                banner_folder = "R2" if suffix == "S1" else suffix
+                banner = f"\\Art\\Sprites\\Toyz\\Pill_{banner_folder}\\BEvent_Pill_{suffix}.txt\0".encode("ascii")
+                self.assertEqual(read(0x40C0, len(banner)), banner)
+                block = pe.get("6", "63")
+                offset = 0
+                strings = []
+                for _ in range(16):
+                    length = struct.unpack_from("<H", block, offset)[0]
+                    offset += 2
+                    strings.append(block[offset:offset + 2 * length].decode("utf-16-le"))
+                    offset += 2 * length
+                self.assertEqual(strings[1002 % 16], f"Pill_{suffix}")
+                if bypass_removal:
+                    self.assertEqual(child[0x200 // 4], 0x100013E0)
+                    self.assertEqual(read(0x13E0, 24), bytes.fromhex(
+                        "8b 44 24 0c 8b 54 24 08 50 8b 44 24 08 52 50 ff 15 6c 20 00 10 c2 0c 00"))
+                    self.assertEqual(imports[0x1000206C], ("Petz 5.exe", 5841))
+                    self.assertEqual(exports[5841], 0x4EBE10)
+
+    def test_stick_defaults_and_dispatch_keep_parent_update_and_separate_hold_interfaces(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Stic")
+        self.assertEqual(item["primaryParent"], "ToySprite3D")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]],
+                         [0, 0x2B0, 0x324, 0x328, 0x32C, 0x334])
+        self.assert_native_export(741, "??0Sprite_Stic@@QAE@XZ", 0x4A3C90)
+        self.assertEqual(sha256(self.native_bytes(0x4A3C90, 0xDF)).hexdigest(),
+                         "288b028b21a0932129fff4dd5460998b0aee3fb919c1dc9e5ab520dd33749d17")
+        self.assertEqual(self.native_bytes(0x4A3D34, 44), bytes.fromhex(
+            "88 9e 5c 36 00 00 88 9e 5d 36 00 00 88 9e 5e 36 00 00 88 9e 60 36 00 00 "
+            "c7 86 68 3c 00 00 00 00 00 00 c7 86 6c 3c 00 00 06 00 00 00"))
+        slots, _ = vtable_slots(self.native, 0x5B3C18)
+        self.assertEqual(len(slots), 206)
+        self.assertEqual([slots[i // 4] for i in (0x34, 0x3C, 0x334)],
+                         [0x48D490, 0x4A8180, 0x4A3DF0])
+        self.assertEqual(vtable_slots(self.native, 0x5B3BE4)[0][2], 0x4EC570)
+
+    def test_stick_resting_xy_true_draws_once_instead_of_bone_zero_draw_shortcut(self):
+        self.assert_native_export(4838, "?GetRestingX@Sprite_Stic@@UAEH_N@Z", 0x4A3D80)
+        self.assert_native_export(4842, "?GetRestingY@Sprite_Stic@@UAEH_N@Z", 0x4A3D80)
+        self.assertEqual(sha256(self.native_bytes(0x4A3D80, 0x6F)).hexdigest(),
+                         "1870699e4f466241efffdd73ce121e3da70878e79e6a4e80868b03f11f66d4f0")
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A73A8], ("MSVCRT.dll", "rand"))
+        self.assertEqual(self.native_bytes(0x4A3D80, 0x23), bytes.fromhex(
+            "8a 44 24 04 56 84 c0 74 1a ff 15 a8 73 5a 00 c1 f8 02 99 "
+            "b9 11 00 00 00 5e f7 f9 8b c2 83 e8 08 c2 04 00"))
+        self.assertEqual(self.native_bytes(0x4A3DA3, 0x40), self.native_bytes(0x49462F, 0x40))
+        self.assertEqual(self.native_bytes(0x4A3DE3, 5),
+                         b"\xe8" + struct.pack("<i", 0x490760 - 0x4A3DE8))
+
+    def test_stick_grabbed_z_and_inherited_resting_z_preserve_distinct_angles_and_rng(self):
+        self.assert_native_export(4423, "?GetGrabbedZ@Sprite_Stic@@UAEHXZ", 0x4A3D70)
+        self.assert_native_export(4847, "?GetRestingZ@Sprite_Stic@@UAEH_N@Z", 0x494680)
+        slots, _ = vtable_slots(self.native, 0x5B3C18)
+        self.assertEqual([slots[i // 4] for i in (0x31C, 0x320, 0x324, 0x328, 0x32C, 0x330)],
+                         [0x494610, 0x494610, 0x4A3D70, 0x4A3D80, 0x4A3D80, 0x494680])
+        self.assertEqual(self.native_bytes(0x494610, 3), bytes.fromhex("33 c0 c3"))
+        self.assertEqual(self.native_bytes(0x4A3D70, 6), bytes.fromhex("b8 a0 ff ff ff c3"))
+        self.assertEqual(self.native_bytes(0x494680, 0x19), bytes.fromhex(
+            "ff 15 a8 73 5a 00 c1 f8 02 99 b9 11 00 00 00 f7 f9 8b c2 83 e8 08 c2 04 00"))
+        self.assertEqual(self.native_bytes(0x4EC621, 49), bytes.fromhex(
+            "8b 2e 6a 00 6a 00 8b ce ff 95 30 03 00 00 8b 16 50 6a 00 8b ce "
+            "ff 92 2c 03 00 00 50 8b 06 6a 00 8b ce ff 90 28 03 00 00 "
+            "50 8b ce ff 95 10 01 00 00"))
+
+    def test_stick_nonconst_hold_point_projects_ball_three_only_below_signed_gate(self):
+        self.assert_native_export(4455, "?GetHoldPoint@Sprite_Stic@@UAE?AU?$XTPoint@H@@XZ", 0x4A3DF0)
+        self.assertEqual(sha256(self.native_bytes(0x4A3DF0, 0x6A)).hexdigest(),
+                         "7da1a9ac6d32bea5b02a28519ea7717c8cfdb8dab3084e069aa95be53042515c")
+        self.assertEqual(self.native_bytes(0x4A3DF9, 8), bytes.fromhex("89 44 24 08 89 44 24 0c"))
+        self.assertEqual(self.native_bytes(0x4A3E01, 9), bytes.fromhex("83 be 10 33 00 00 ff 7e 14"))
+        self.assertEqual(self.native_bytes(0x4A3E0F, 5),
+                         b"\xe8" + struct.pack("<i", 0x4A8180 - 0x4A3E14))
+        self.assertEqual(self.native_bytes(0x4A3E1E, 35), bytes.fromhex(
+            "8b 06 8b be 80 30 00 00 6a 03 8b ce ff 50 28 81 c6 b8 31 00 00 "
+            "50 8d 4c 24 10 56 51 8b cf e8 ff 12 fb ff"))
+
+    def test_stick_attachment_outputs_select_endpoints_zero_and_six_with_default_three(self):
+        self.assert_native_export(4387, "?GetFreeBallToAttachTo@Sprite_Stic@@UAEXW4E3DToyAttach@@HPAH1@Z",
+                                  0x4A3E60)
+        self.assertEqual(self.native_bytes(0x4A3E60, 0x53), bytes.fromhex(
+            "83 7c 24 04 01 75 35 83 7c 24 08 06 75 17 8b 44 24 0c 8b 4c 24 10 "
+            "c7 00 00 00 00 00 c7 01 40 00 00 00 c2 10 00 "
+            "8b 54 24 0c 8b 44 24 10 c7 02 06 00 00 00 c7 00 c0 ff ff ff c2 10 00 "
+            "8b 4c 24 0c 8b 54 24 10 c7 01 03 00 00 00 c7 02 00 00 00 00 c2 10 00"))
+
+    def test_stick_variants_share_initializers_but_keep_distinct_pre_gate_lnz_keys(self):
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Stic" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual({(name, o["module"]) for name, o in children},
+                         {("Sprite_Stic_D1", r"Resource\Toyz\Driftwood.toy"),
+                          ("Sprite_Stic_X1", r"Resource\Toyz\Stick.toy")})
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        parent, _ = vtable_slots(self.native, 0x5B3C18)
+        parent_host, _ = vtable_slots(self.native, 0x5B3BE4)
+        for name, occurrence in children:
+            with self.subTest(name=name):
+                pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                imports = imported_symbols(pe, 0x10000000)
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                def read(rva, size):
+                    offset = pe.rva_offset(rva, size)
+                    return pe.data[offset:offset + size]
+
+                child, _ = vtable_slots(pe, int(occurrence["primaryTables"][0]["vtables"][0]["address"], 16))
+                self.assertEqual((len(parent), len(child)), (206, 206))
+                self.assertEqual([i * 4 for i, t in enumerate(child) if resolve(t) != parent[i]],
+                                 [0, 0x2A8, 0x2E4])
+                self.assertEqual(child[0x2E4 // 4], 0x10001110)
+                self.assertEqual(resolve(child[0x318 // 4]), 0x4EC320)
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                slots, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                self.assertEqual([resolve(t) for t in slots], parent_host)
+                key = b"Stic_D1\0" if name == "Sprite_Stic_D1" else b"Stic\0"
+                self.assertEqual(read(0x3064, len(key)), key)
+                self.assertEqual(sha256(read(0x1110, 0x141)).hexdigest(),
+                                 "00849b0baa348c0f4ca74a08e0c48f20c912e1293bb921e45daed26372a89f22")
+                self.assertEqual(read(0x1110, 35), bytes.fromhex(
+                    "56 8b f1 6a 00 68 b4 3c 00 00 8b 06 68 64 30 00 10 ff 90 18 03 00 00 "
+                    "8a 44 24 08 84 c0 0f 84 1a 01 00 00"))
+                self.assertEqual(imports[0x10002008], ("MSVCRT.dll", "rand"))
+                for call in (0x1167, 0x1184, 0x11AF, 0x11CB, 0x11E8, 0x1205, 0x1222):
+                    self.assertEqual(read(call, 5), bytes.fromhex("ff d7 c1 f8 02"))
+
+    def test_stick_foley_variants_preserve_surface_contact_speed_gate_and_index_banks(self):
+        slots, _ = vtable_slots(self.native, 0x5B3C18)
+        self.assertEqual([slots[i // 4] for i in (0x34, 0x27C, 0x2A4, 0x2AC)],
+                         [0x48D490, 0x420B50, 0x4A8C90, 0x4A9320])
+        self.assertEqual(vtable_slots(self.native, 0x5B5A7C)[0][0xB8 // 4], 0x4B04E0)
+        for toy in ("Stick.toy", "Driftwood.toy"):
+            with self.subTest(toy=toy):
+                pe = PeFile(self.root / "Resource" / "Toyz" / toy)
+                imports = imported_symbols(pe, 0x10000000)
+
+                def read(rva, size):
+                    offset = pe.rva_offset(rva, size)
+                    return pe.data[offset:offset + size]
+
+                self.assertEqual(sha256(read(0x1260, 0xE8)).hexdigest(),
+                                 "9cb5d76b0b4702241b3c6fd0aba232ec3fb8e148b7996f99690aa2b327e49a66")
+                self.assertEqual(imports[0x10002094], ("Petz 5.exe", 5666))
+                self.assertEqual(imports[0x100021F8], ("Petz 5.exe", 6816))
+                self.assertEqual(read(0x126D, 17), bytes.fromhex(
+                    "83 e8 00 0f 84 9a 00 00 00 48 74 1b 83 e8 03 74 16"))
+                self.assertEqual(read(0x1299, 6), bytes.fromhex("ff 92 ac 02 00 00"))
+                self.assertEqual(read(0x12BE, 6), bytes.fromhex("83 f8 03 5b 74 17"))
+                self.assertEqual(struct.unpack("<d", read(0x2478, 8))[0], 10.0)
+                self.assertEqual(read(0x12D6, 5), bytes.fromhex("f6 c4 41 75 65"))
+                for call in (0x12E5, 0x131A):
+                    self.assertEqual(read(call, 14), bytes.fromhex(
+                        "ff 15 08 20 00 10 c1 f8 02 25 03 00 00 80"))
+                self.assertEqual(read(0x132F, 3), bytes.fromhex("83 c0 04"))
+                for call in (0x1302, 0x133A):
+                    self.assertEqual(read(call, 6), bytes.fromhex("ff 97 a4 02 00 00"))
+
+    def test_hoop_constructor_and_hold_magic_keep_distinct_coordinate_interfaces(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Hoop")
+        self.assertEqual(item["primaryParent"], "ToySprite")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]], [0, 0x19C, 0x204])
+        self.assert_native_export(3442, "??0Sprite_Hoop@@QAE@XZ", 0x49C320)
+        self.assertEqual(sha256(self.native_bytes(0x49C320, 0xD4)).hexdigest(),
+                         "96f63942551bbe0af8af24e1d699a6cdbca92fa3922696362137a61c7b460af8")
+        self.assertEqual(self.native_bytes(0x49C3BD, 40), bytes.fromhex(
+            "88 9e 5d 36 00 00 88 9e 5c 36 00 00 88 9e 5e 36 00 00 "
+            "88 9e 60 36 00 00 88 9e 6a 36 00 00 c7 86 6c 36 00 00 05 00 00 00"))
+        self.assert_native_export(3415, "?GetHoldMagic@Sprite_Hoop@@UBE?AU?$XTPoint@H@@XZ", 0x49C4C0)
+        self.assertEqual(self.native_bytes(0x49C4C0, 0x16), bytes.fromhex(
+            "8b 44 24 04 b9 c0 00 00 00 ba 9a 00 00 00 89 08 89 50 04 c2 04 00"))
+        slots, _ = vtable_slots(self.native, 0x5B03B8)
+        self.assertEqual([slots[i // 4] for i in (0x34, 0x3C, 0x204)],
+                         [0x48D490, 0x4A8180, 0x49C4C0])
+
+    def test_hoop_hold_magic_is_offset_from_frame_center_not_an_absolute_screen_point(self):
+        self.assertEqual(sha256(self.native_bytes(0x4A820E, 0x83)).hexdigest(),
+                         "f9a179f23b1467a0c3b480884ecaff8fb5dac4391da8f0fb2a96fb8af5c0fa09")
+        self.assertEqual(self.native_bytes(0x4A8216, 7), bytes.fromhex("66 8b 81 12 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4A8223, 5),
+                         b"\xe8" + struct.pack("<i", 0x435080 - 0x4A8228))
+        self.assertEqual(self.native_bytes(0x4A824C, 10), bytes.fromhex(
+            "d1 ff d1 fb ff 92 04 02 00 00"))
+        self.assertEqual(self.native_bytes(0x4A825A, 2), bytes.fromhex("2b ef"))
+        self.assertEqual(self.native_bytes(0x4A8266, 5), bytes.fromhex("2b fb ff 52 34"))
+        self.assertEqual(self.native_bytes(0x4A8270, 4), bytes.fromhex("03 d5 03 cf"))
+
+    def test_hoop_update_checks_recorded_dropped_label_after_parent_filmstrip_update(self):
+        self.assert_native_export(3416, "?RunUpdate@Sprite_Hoop@@UAEXXZ", 0x49C4E0)
+        self.assertEqual(vtable_slots(self.native, 0x5B0384)[0][2], 0x49C4E0)
+        self.assertEqual(sha256(self.native_bytes(0x49C4E0, 0x87)).hexdigest(),
+                         "864e6a82c4b7025d7e436d1dbb4216ee86e9ba581db610ac9a45d741edbd4fe7")
+        self.assertEqual(self.native_bytes(0x49C4EC, 5),
+                         b"\xe8" + struct.pack("<i", 0x58BD00 - 0x49C4F1))
+        self.assertEqual(self.native_bytes(0x58BD00, 0x1C), bytes.fromhex(
+            "56 8b f1 e8 68 b9 f1 ff 8b 86 d0 cb ff ff 8d 8e d0 cb ff ff "
+            "ff 90 f8 01 00 00 5e c3"))
+        self.assertEqual(self.native_bytes(0x49C4F1, 12), bytes.fromhex(
+            "8b bd f4 07 00 00 83 c9 ff 83 c7 10"))
+        self.assertEqual(self.native_bytes(0x645400, 9), b"DroppedA\0")
+        self.assertEqual(self.native_bytes(0x49C551, 12), bytes.fromhex(
+            "85 c0 0f 95 c0 5f 88 85 37 02 00 00"))
+        self.assertEqual(0x3430 + 0x237, 0x3667)
+
+    def test_hoop_pet_drop_replaces_only_the_first_label_and_handles_null_old_grabber(self):
+        self.assert_native_export(3443, "?RunClicksDropped@Sprite_Hoop@@UAEXPBD0@Z", 0x49C570)
+        self.assertEqual(self.native_bytes(0x49C570, 0x30), bytes.fromhex(
+            "56 8b f1 8b 86 48 3c 00 00 8b 16 50 ff 92 6c 02 00 00 84 c0 "
+            "b8 f4 53 64 00 75 04 8b 44 24 08 8b 4c 24 0c 51 50 8b ce "
+            "e8 b4 f5 04 00 5e c2 08 00"))
+        self.assertEqual(vtable_slots(self.native, 0x5B03B8)[0][0x26C // 4], 0x420B10)
+        self.assert_native_export(5349, "?IsThisAPet@AlpoSprite@@UBE_NPAVXSprite@@@Z", 0x420B10)
+        self.assertEqual(self.native_bytes(0x420B10, 0x15), bytes.fromhex(
+            "8b 4c 24 04 85 c9 74 08 8b 01 ff 50 10 c2 04 00 32 c0 c2 04 00"))
+        self.assertEqual(self.native_bytes(0x6453F4, 9), b"RestingA\0")
+
+    def test_hoop_drop_actor_is_the_old_grabbing_smart_pointer_payload(self):
+        self.assert_native_export(396, "?SetGrabbingOldNull@AlpoSprite@@QAEXXZ", 0x4A99C0)
+        self.assertEqual(sha256(self.native_bytes(0x4A99C0, 0x34)).hexdigest(),
+                         "89f1735a80a9199e3ca3523b880fa29d9a5368f79237402ed2ce739463bbb40f")
+        self.assertEqual(self.native_bytes(0x4A99C0, 12), bytes.fromhex(
+            "8d 81 3c 3c 00 00 8b 89 48 3c 00 00"))
+        self.assertEqual(self.native_bytes(0x4A99EC, 7), bytes.fromhex("c7 40 0c 00 00 00 00"))
+        self.assertEqual(0x3C3C + 0xC, 0x3C48)
+        self.assert_native_export(4343, "?GetDropped@AlpoSprite@@UBE_NXZ", 0x420740)
+        self.assertEqual(sha256(self.native_bytes(0x420740, 0x24)).hexdigest(),
+                         "503ca6d80b9e0a70131fce53ab3229ee2a3948b72ad17f58f5b08eddc1af5544")
+        self.assertEqual(self.native_bytes(0x42074B, 14), bytes.fromhex(
+            "85 c0 75 11 8b 86 48 3c 00 00 85 c0 74 07"))
+
+    def test_hoop_gold_and_silver_inherit_behavior_and_have_identical_initializers(self):
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Hoop" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual({(name, o["module"]) for name, o in children},
+                         {("Sprite_Hoop_G1", r"Resource\Toyz\Gold Hoop.toy"),
+                          ("Sprite_Hoop_S1", r"Resource\Toyz\Silver Hoop.toy")})
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        parent, _ = vtable_slots(self.native, 0x5B03B8)
+        parent_host, _ = vtable_slots(self.native, 0x5B0384)
+        for name, occurrence in children:
+            with self.subTest(name=name):
+                pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                imports = imported_symbols(pe, 0x10000000)
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                child, _ = vtable_slots(pe, int(occurrence["primaryTables"][0]["vtables"][0]["address"], 16))
+                self.assertEqual((len(parent), len(child)), (187, 187))
+                self.assertEqual([i * 4 for i, t in enumerate(child) if resolve(t) != parent[i]], [0, 0x2E4])
+                self.assertEqual(child[0x2E4 // 4], 0x100012A0)
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                slots, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                self.assertEqual([resolve(t) for t in slots], parent_host)
+                offset = pe.rva_offset(0x12A0, 0x89)
+                body = pe.data[offset:offset + 0x89]
+                self.assertEqual(sha256(body).hexdigest(),
+                                 "2b6c08e6d85626a894284cf8d3411b06283682e1423b75eb49654957b6f912cc")
+                self.assertEqual(body[:11], bytes.fromhex("8a 44 24 04 56 84 c0 8b f1 74 7a"))
+                self.assertEqual(body[0x1B:0x1F], bytes.fromhex("6a 04 6a 06"))
+                self.assertEqual(imports[0x10002010], ("MSVCRT.dll", "rand"))
+                for start in (0x4B, 0x68):
+                    self.assertEqual(body[start:start + 5], bytes.fromhex("ff d7 c1 f8 02"))
+
+    def test_dirt_constructor_and_dispatch_are_engine_owned(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Dirt")
+        self.assertEqual(item["primaryParent"], "ToySprite3D")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]], [0, 0x188, 0x334])
+        self.assertEqual({o["module"] for o in self.classes["Sprite_Dirt"]["occurrences"]},
+                         {"Petz 5.exe"})
+        self.assertFalse([o for item in self.classes.values() for o in item["occurrences"]
+                          if any("Sprite_Dirt" in t["directBases"] for t in o["primaryTables"])])
+        self.assert_native_export(719, "??0Sprite_Dirt@@QAE@XZ", 0x499EF0)
+        self.assertEqual(sha256(self.native_bytes(0x499EF0, 0xBD)).hexdigest(),
+                         "ed1330eac51100c51e878c60ab7600d6e6079893f71b0434765d3b35074916a7")
+        self.assertEqual(self.native_bytes(0x499F8C, 18), bytes.fromhex(
+            "88 9e 65 36 00 00 88 9e 67 36 00 00 88 9e 6a 36 00 00"))
+        self.assert_native_export(4268, "?GetClipable@AlpoSprite@@UBE_NXZ", 0x420620)
+        self.assertEqual(self.native_bytes(0x420620, 7), bytes.fromhex("8a 81 65 36 00 00 c3"))
+        self.assert_native_export(4250, "?GetClassID@Sprite_Dirt@@UBEFXZ", 0x499FB0)
+        self.assertEqual(self.native_bytes(0x499FB0, 5), bytes.fromhex("66 b8 cb 00 c3"))
+        slots, _ = vtable_slots(self.native, 0x5AEEC0)
+        self.assertEqual(len(slots), 206)
+        self.assertEqual([slots[i // 4] for i in (0x38, 0x84, 0x98, 0xAC, 0x1F4, 0x318, 0x334)],
+                         [0x4A80A0, 0x47E820, 0x480490, 0x480860, 0x4A6E00, 0x4EC320, 0x499FC0])
+
+    def test_dirt_initializer_loads_named_resources_before_adjectives_and_scene_insertion(self):
+        self.assert_native_export(5173, "?InitDirt@Sprite_Dirt@@UAEXFABU?$XTPoint@H@@PBD@Z", 0x499FC0)
+        self.assertEqual(sha256(self.native_bytes(0x499FC0, 0xDB)).hexdigest(),
+                         "b748aa557ecc14c6dd43b3020c15c594549e0846316a8878e55010b4a23eb9e3")
+        self.assertEqual(self.native_bytes(0x645E7C, 5), b"Dirt\0")
+        self.assertEqual(self.native_bytes(0x499FCA, 12), bytes.fromhex(
+            "6a 06 68 7c 5e 64 00 68 d0 07 00 00"))
+        self.assertEqual(self.native_bytes(0x499FDC, 5),
+                         b"\xe8" + struct.pack("<i", 0x4C8F70 - 0x499FE1))
+        self.assertEqual(self.native_bytes(0x499FE4, 6), bytes.fromhex("ff 97 f4 01 00 00"))
+        self.assertEqual(self.native_bytes(0x499FEA, 7), bytes.fromhex("8b 84 24 48 04 00 00"))
+        self.assertEqual(self.native_bytes(0x499FF3, 17), bytes.fromhex(
+            "c7 86 6c 3b 00 00 c0 63 ff ff c6 86 78 3b 00 00 01"))
+        self.assertEqual(self.native_bytes(0x49A012, 10), bytes.fromhex(
+            "ff 52 38 8b 84 24 4c 04 00 00"))
+        self.assertEqual(self.native_bytes(0x49A01E, 19), bytes.fromhex(
+            "68 7c 5e 64 00 68 b4 3c 00 00 50 8b ce ff 92 18 03 00 00"))
+        for address, adjective, value in (
+            (0x49A033, 2, 13), (0x49A041, 6, 9), (0x49A04F, 7, 15),
+            (0x49A05D, 8, 60), (0x49A06B, 9, 60), (0x49A079, 10, 100),
+        ):
+            self.assertEqual(self.native_bytes(address, 4), bytes([0x6A, value, 0x6A, adjective]))
+        self.assertEqual(self.native_bytes(0x49A085, 6), bytes.fromhex("56 b9 10 a8 66 00"))
+        self.assertEqual(self.native_bytes(0x49A08B, 5),
+                         b"\xe8" + struct.pack("<i", 0x4CDCA0 - 0x49A090))
+        self.assertEqual(self.native_bytes(0x49A098, 3), bytes.fromhex("c2 0c 00"))
+
+    def test_dirt_update_clears_rotational_aim_bypasses_before_pop_script(self):
+        self.assert_native_export(5976, "?RunUpdate@Sprite_Dirt@@UAEXXZ", 0x49A0A0)
+        self.assertEqual(vtable_slots(self.native, 0x5AEE8C)[0][2], 0x49A0A0)
+        self.assertEqual(self.native_bytes(0x49A0A0, 0x1F), bytes.fromhex(
+            "32 c0 88 81 54 cf ff ff 88 81 e4 cd ff ff 88 81 9c ce ff ff "
+            "81 c1 d0 cb ff ff e9 01 86 fe ff"))
+        for displacement, channel in ((-0x30AC, 2), (-0x321C, 0), (-0x3164, 1)):
+            self.assertEqual(0x3430 + displacement, 0x1E0 + channel * 0xB8 + 0x34)
+        self.assert_native_export(5682, "?PopScript@ScriptSprite@@QAEHXZ", 0x4826C0)
+        self.assertEqual(self.native_bytes(0x49A0BA, 5),
+                         b"\xe9" + struct.pack("<i", 0x4826C0 - 0x49A0BF))
+
+    def test_dirt_dig_gate_skips_position_yaw_and_action_changes_when_frames_remain(self):
+        self.assert_native_export(3361, "?DoDirtDigsAnimation@Sprite_Dirt@@QAEXU?$XTPoint@H@@H@Z", 0x49A0C0)
+        self.assertEqual(sha256(self.native_bytes(0x49A0C0, 0x49)).hexdigest(),
+                         "5abd746cb91ba44e2ce8541d7602ba50739df62f3257cad3b12e4d36faef1261")
+        self.assertEqual(self.native_bytes(0x49A0C5, 10), bytes.fromhex(
+            "ff 90 98 00 00 00 85 c0 75 36"))
+        self.assertEqual(self.native_bytes(0x49A0CF, 8), bytes.fromhex(
+            "8b 44 24 0c 8b 4c 24 08"))
+        self.assertEqual(self.native_bytes(0x49A0E2, 14), bytes.fromhex(
+            "ff 52 38 8b 4c 24 10 51 8d 8e e0 01 00 00"))
+        self.assertEqual(self.native_bytes(0x49A0F0, 5),
+                         b"\xe8" + struct.pack("<i", 0x469B20 - 0x49A0F5))
+        self.assertEqual(self.native_bytes(0x49A0F7, 18), bytes.fromhex(
+            "6a 00 6a ff 6a 00 8b ce ff 92 ac 00 00 00 5e c2 0c 00"))
+
+    def test_dirt_fill_resets_first_and_uses_caller_yaw_not_the_reset_argument(self):
+        self.assert_native_export(3362, "?DoDirtFillAnimation@Sprite_Dirt@@QAEXU?$XTPoint@H@@H@Z", 0x49A110)
+        self.assertEqual(sha256(self.native_bytes(0x49A110, 0x49)).hexdigest(),
+                         "bdd34603265452cca2d53847dd22ea6690970f66f02bb5858658bd393225168c")
+        self.assert_native_export(5881, "?ResetStack@ScriptSprite@@UAEXW4ResetType@@H@Z", 0x47E820)
+        self.assertEqual(self.native_bytes(0x49A113, 12), bytes.fromhex(
+            "6a 05 6a 02 8b 06 ff 90 84 00 00 00"))
+        self.assertEqual(self.native_bytes(0x49A11F, 8), bytes.fromhex(
+            "8b 44 24 0c 8b 4c 24 08"))
+        self.assertEqual(self.native_bytes(0x49A132, 14), bytes.fromhex(
+            "ff 52 38 8b 4c 24 10 51 8d 8e e0 01 00 00"))
+        self.assertEqual(self.native_bytes(0x49A140, 5),
+                         b"\xe8" + struct.pack("<i", 0x469B20 - 0x49A145))
+        self.assertEqual(self.native_bytes(0x49A147, 18), bytes.fromhex(
+            "6a 00 6a ff 6a 01 8b ce ff 92 ac 00 00 00 5e c2 0c 00"))
+        self.assert_native_export(6141, "?SetFudgerNow@Fudger@@QAEXJ@Z", 0x469B20)
+        self.assertEqual(self.native_bytes(0x469B20, 0x18), bytes.fromhex(
+            "8b 44 24 04 c7 41 08 00 00 00 00 c6 41 04 01 "
+            "89 41 10 89 41 20 c2 04 00"))
+
+    def test_dirt_frame_gate_can_resolve_random_tokens_despite_restoring_stack_cursor(self):
+        self.assert_native_export(4733, "?GetNumFramesRemainingInCurAction@ScriptSprite@@UBEHXZ", 0x480490)
+        self.assertEqual(sha256(self.native_bytes(0x480490, 0xBE)).hexdigest(),
+                         "324cb4f01526045155da426da0366731eb4e83c934e526766d55ce2008478c30")
+        self.assertEqual(self.native_bytes(0x4804D8, 5), bytes.fromhex("3d 2f 00 00 40"))
+        self.assert_native_export(5883, "?ResolveRand@Stack@@QAEJXZ", 0x48D6C0)
+        self.assertEqual(self.native_bytes(0x4804DF, 5),
+                         b"\xe8" + struct.pack("<i", 0x48D6C0 - 0x4804E4))
+        self.assertEqual(self.native_bytes(0x480532, 23), bytes.fromhex(
+            "8b 88 84 00 00 00 8b 54 88 5c 49 89 90 98 00 00 00 89 88 84 00 00 00"))
+
+    def test_toss_constructor_initializes_flight_state_and_keeps_shared_interfaces(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Toss")
+        self.assertEqual(item["primaryParent"], "ToySprite")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]], [0, 0x19C, 0x2EC])
+        self.assert_native_export(744, "??0Sprite_Toss@@QAE@XZ", 0x4A5060)
+        self.assertEqual(sha256(self.native_bytes(0x4A5060, 0x118)).hexdigest(),
+                         "c037a486ef066df7ff3e11c9707ac635a868cff047c1ebdfb299f2f69b127d8f")
+        for address, field in ((0x4A5109, 0x365C), (0x4A5110, 0x365D),
+                               (0x4A5117, 0x365E), (0x4A511E, 0x3660)):
+            self.assertEqual(self.native_bytes(address, 7),
+                             bytes.fromhex("c6 85") + struct.pack("<I", field) + b"\x01")
+        for index, field in enumerate(range(0x3C68, 0x3C7C, 4)):
+            self.assertEqual(self.native_bytes(0x4A5125 + index * 6, 6),
+                             bytes.fromhex("89 9d") + struct.pack("<I", field))
+        self.assertEqual(self.native_bytes(0x4A5143, 6), bytes.fromhex("88 9d 7c 3c 00 00"))
+        self.assertEqual(self.native_bytes(0x658824, 1), b"\0")
+        self.assertEqual(self.native_bytes(0x4A50EE, 5), b"\xbf" + struct.pack("<I", 0x658824))
+        slots, _ = vtable_slots(self.native, 0x5B4A30)
+        self.assertEqual(len(slots), 188)
+        self.assertEqual([slots[i // 4] for i in (0x164, 0x170, 0x174, 0x2C8, 0x2EC)],
+                         [0x420630, 0x420660, 0x420670, 0x4AC660, 0x4A5890])
+        self.assertEqual(vtable_slots(self.native, 0x5B49FC)[0][2], 0x4A5240)
+
+    def test_toss_drop_launches_at_speed_thirty_and_caps_only_the_upper_pass_count(self):
+        self.assert_native_export(5941, "?RunClicksDropped@Sprite_Toss@@UAEXPBD0@Z", 0x4A5720)
+        self.assertEqual(sha256(self.native_bytes(0x4A5720, 0x164)).hexdigest(),
+                         "22f6b9ae9ce79a5f7b094fd4e9094529436427582df3960c5eb635964f61a12d")
+        self.assert_native_export(4905, "?GetSpeed@AlpoSprite@@UAENXZ", 0x420B50)
+        self.assertEqual(self.native_bytes(0x420B50, 7), bytes.fromhex("dd 81 d0 3b 00 00 c3"))
+        for address, value in ((0x5B49D0, 20.0), (0x5AA3A8, 10.0), (0x5B49C8, 30.0)):
+            self.assertEqual(struct.unpack("<d", self.native_bytes(address, 8))[0], value)
+        self.assertEqual(self.native_bytes(0x4A5735, 7), bytes.fromhex("df e0 f6 c4 41 75 2d"))
+        self.assertEqual(self.native_bytes(0x4A5748, 5),
+                         b"\xe8" + struct.pack("<i", 0x4EBB50 - 0x4A574D))
+        self.assertEqual(self.native_bytes(0x4A5765, 4), bytes.fromhex("5e c2 08 00"))
+        self.assertEqual(self.native_bytes(0x4A5798, 6), bytes.fromhex("81 c7 f8 02 00 00"))
+        self.assertEqual(self.native_bytes(0x4A57A3, 6), bytes.fromhex("8b 88 00 03 00 00"))
+        self.assertEqual(self.native_bytes(0x4A57DA, 6), bytes.fromhex("dc 25 c8 49 5b 00"))
+        self.assertEqual(self.native_bytes(0x4A57E7, 17), bytes.fromhex(
+            "b8 1f 85 eb 51 f7 e9 c1 fa 03 8b c2 c1 e8 1f 03 d0"))
+        self.assertEqual(self.native_bytes(0x4A57FC, 18), bytes.fromhex(
+            "83 fa 07 89 54 24 14 7c 04 8d 44 24 10 8b 00 8b 16 40"))
+        self.assertEqual(self.native_bytes(0x4A5820, 3), bytes.fromhex("8d 0c 00"))
+        self.assertEqual(self.native_bytes(0x4A586B, 16), bytes.fromhex(
+            "8b 8e 48 3c 00 00 53 51 56 6a 05 e8 55 97 02 00"))
+
+    def test_toss_flying_loop_forces_used_b_without_rng_but_rerolls_on_turnaround(self):
+        self.assert_native_export(6137, "?SetFlyingLoop@Sprite_Toss@@UAEX_N@Z", 0x4A5890)
+        self.assertEqual(sha256(self.native_bytes(0x4A5890, 0x62)).hexdigest(),
+                         "8095a0d87a420ea5346d536928362637c38be27b2deb51744debf167c0a6a098")
+        self.assertEqual(self.native_bytes(0x645114, 6), b"UsedB\0")
+        self.assertEqual(self.native_bytes(0x64510C, 6), b"UsedA\0")
+        self.assertEqual(self.native_bytes(0x4A589A, 2), bytes.fromhex("74 0d"))
+        self.assertEqual(self.native_bytes(0x4A58A2, 7), bytes.fromhex("bf 14 51 64 00 eb 27"))
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A73A8], ("MSVCRT.dll", "rand"))
+        self.assertEqual(self.native_bytes(0x4A58A9, 14), bytes.fromhex(
+            "ff 15 a8 73 5a 00 c1 f8 02 25 03 00 00 80"))
+        self.assertEqual(self.native_bytes(0x4A58BE, 12), bytes.fromhex(
+            "bf 14 51 64 00 75 05 bf 0c 51 64 00"))
+
+    def test_toss_update_runs_parent_before_physical_and_cooldown_gates_and_clamps_drift(self):
+        self.assert_native_export(5990, "?RunUpdate@Sprite_Toss@@UAEXXZ", 0x4A5240)
+        self.assertEqual(sha256(self.native_bytes(0x4A5240, 0x4DA)).hexdigest(),
+                         "2f082f62f2064aaabca8fc5ea7e185b2abcf2cd4630df0a60ef8285962d64301")
+        self.assertEqual(self.native_bytes(0x4A524F, 5),
+                         b"\xe8" + struct.pack("<i", 0x4A7670 - 0x4A5254))
+        self.assertEqual(self.native_bytes(0x4A5262, 14), bytes.fromhex(
+            "ff 90 70 01 00 00 84 c0 0f 85 90 04 00 00"))
+        self.assertEqual(self.native_bytes(0x4A5276, 15), bytes.fromhex(
+            "85 c0 74 19 48 8b cf 89 86 40 08 00 00 8b 17"))
+        for address in (0x4A5285, 0x4A5704):
+            self.assertEqual(self.native_bytes(address, 6), bytes.fromhex("ff 92 f8 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4A52A9, 6), bytes.fromhex("74 03 48 eb 01 40"))
+        self.assertEqual(self.native_bytes(0x4A5303, 6), bytes.fromhex("ff 90 c8 02 00 00"))
+        self.assertEqual(self.native_bytes(0x4A5315, 18), bytes.fromhex(
+            "f6 d8 1b c0 c7 44 24 10 05 00 00 00 83 e0 05 83 c0 fb"))
+        self.assertEqual(self.native_bytes(0x4A532D, 13), bytes.fromhex(
+            "ff d3 c1 f8 02 99 b9 03 00 00 00 f7 f9"))
+        self.assertEqual(self.native_bytes(0x4A5348, 21), bytes.fromhex(
+            "83 f8 05 8d 44 24 14 7c 04 8d 44 24 10 39 28 7f 04 8d 44 24 18"))
+
+    def test_toss_landing_waits_for_idle_animation_and_announces_each_active_pass(self):
+        self.assertEqual(self.native_bytes(0x4A53A5, 36), bytes.fromhex(
+            "8b 90 90 00 00 00 8b a8 98 00 00 00 3b d5 7f 74 "
+            "8a 86 4c 08 00 00 84 c0 74 5e 8b 86 44 08 00 00 85 c0 75 54"))
+        for address, label in ((0x4A53C9, 0x645400), (0x4A53D9, 0x6453F4)):
+            self.assertEqual(self.native_bytes(address, 5), b"\x68" + struct.pack("<I", label))
+        self.assertEqual(self.native_bytes(0x4A53E5, 10), bytes.fromhex(
+            "6a 01 8b cf ff 90 64 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4A53F1, 10), bytes.fromhex(
+            "6a 01 8b cf ff 92 74 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4A5407, 4), bytes.fromhex("6a ff 6a 01"))
+        self.assertEqual(self.native_bytes(0x4A5431, 11), bytes.fromhex(
+            "8d 48 01 89 8e 48 08 00 00 75 21"))
+        self.assertEqual(self.native_bytes(0x4A543E, 4), bytes.fromhex("6a ff 6a 06"))
+        self.assertEqual(self.native_bytes(0x4A544C, 5),
+                         b"\xe8" + struct.pack("<i", 0x4BA5A0 - 0x4A5451))
+        self.assertEqual(self.native_bytes(0x4A5455, 5),
+                         b"\xe8" + struct.pack("<i", 0x4CEFD0 - 0x4A545A))
+
+    def test_toss_turnaround_uses_strict_rectangle_overlap_and_initialized_radians(self):
+        self.assertEqual(self.native_bytes(0x4A5484, 38), bytes.fromhex(
+            "3b ca 7d 22 8b 50 04 8b 4d 0c 3b d1 7d 18 8b 48 08 8b 55 00 "
+            "3b ca 7e 0e 8b 50 0c 8b 45 04 3b d0 0f 8f 56 02 00 00"))
+        for initializer, source, destination, registration, value in (
+            (0x4A4F80, 0x5B49B0, 0x669E98, 0x6399CC, math.pi),
+            (0x4A4FA0, 0x5B49B8, 0x669E88, 0x6399D0, math.pi / 2),
+            (0x4A4FC0, 0x5B49C0, 0x669EA8, 0x6399D4, math.tau),
+        ):
+            self.assertEqual(struct.unpack("<d", self.native_bytes(source, 8))[0], value)
+            self.assertEqual(struct.unpack("<I", self.native_bytes(registration, 4))[0], initializer)
+            expected = (b"\xa1" + struct.pack("<I", source) + bytes.fromhex("8b 0d") +
+                        struct.pack("<I", source + 4) + b"\xa3" + struct.pack("<I", destination) +
+                        bytes.fromhex("89 0d") + struct.pack("<I", destination + 4) + b"\xc3")
+            self.assertEqual(self.native_bytes(initializer, len(expected)), expected)
+        self.assertEqual(self.native_bytes(0x4A54AC, 10), bytes.fromhex(
+            "6a 00 8b cf ff 90 ec 02 00 00"))
+        self.assertEqual(self.native_bytes(0x4A54D2, 5), bytes.fromhex("8b e8 c1 fd 02"))
+        self.assertEqual(self.native_bytes(0x4A54DB, 16), bytes.fromhex(
+            "ff d3 c1 f8 02 99 8d 4c 2d 00 8b 5c 24 24 f7 f9"))
+        self.assertEqual(self.native_bytes(0x4A552B, 5), bytes.fromhex("f6 c4 01 74 61"))
+        self.assertEqual(self.native_bytes(0x4A553E, 5), bytes.fromhex("f6 c4 01 74 4e"))
+
+    def test_toss_final_pass_threshold_horizon_and_pause_preserve_conditional_rng(self):
+        self.assertEqual(self.native_bytes(0x4A5653, 13), bytes.fromhex(
+            "48 89 86 3c 08 00 00 0f 85 b2 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4A5666, 9), bytes.fromhex(
+            "b9 0a 00 00 00 3b c1 7e 2c"))
+        self.assertEqual(self.native_bytes(0x4A5671, 6), bytes.fromhex("ff 15 a8 73 5a 00"))
+        self.assertEqual(self.native_bytes(0x4A56B5, 6), bytes.fromhex("ff 90 bc 00 00 00"))
+        self.assertEqual(vtable_slots(self.native, 0x5B5A7C)[0][0xBC // 4], 0x4AFD20)
+        self.assertEqual(self.native_bytes(0x4A56C1, 10), bytes.fromhex(
+            "3b d3 7d 19 ff 15 a8 73 5a 00"))
+        self.assertEqual(self.native_bytes(0x4A56CF, 11), bytes.fromhex(
+            "b9 64 00 00 00 f7 f9 8d 54 1a 64"))
+        self.assertEqual(self.native_bytes(0x4A56E4, 20), bytes.fromhex(
+            "c7 86 40 08 00 00 0e 00 00 00 8d 4c 24 20 89 ae 48 08 00 00"))
+        self.assertEqual(self.native_bytes(0x4A5712, 8), bytes.fromhex("89 ae 44 08 00 00 eb c8"))
+
+    def test_toss_disk_variants_inherit_flight_and_only_change_the_initializer_color(self):
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Toss" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual({(name, o["module"]) for name, o in children},
+                         {("Sprite_Toss_G1", r"Resource\Toyz\Green Flying Disk.toy"),
+                          ("Sprite_Toss_Y1", r"Resource\Toyz\Yellow Flying Disk.toy")})
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+        parent = vtable_slots(self.native, 0x5B4A30)[0]
+        parent_host = vtable_slots(self.native, 0x5B49FC)[0]
+        for name, occurrence in children:
+            with self.subTest(name=name):
+                pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+                imports = imported_symbols(pe, 0x10000000)
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                slots = vtable_slots(pe, int(occurrence["primaryTables"][0]["vtables"][0]["address"], 16))[0]
+                self.assertEqual(len(slots), 188)
+                self.assertEqual([i * 4 for i, t in enumerate(slots) if resolve(t) != parent[i]],
+                                 [0, 0x2A8, 0x2E4])
+                self.assertEqual((slots[0x2A8 // 4], slots[0x2E4 // 4]), (0x10001220, 0x10001110))
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+                self.assertEqual(list(map(resolve, vtable_slots(pe, int(host["vtables"][0]["address"], 16))[0])),
+                                 parent_host)
+                offset = pe.rva_offset(0x1110, 0x110)
+                body = bytearray(pe.data[offset:offset + 0x110])
+                self.assertEqual(body[0x20], 3 if name.endswith("G1") else 4)
+                body[0x20] = 0
+                self.assertEqual(sha256(body).hexdigest(),
+                                 "131828fa6ae7c067e1d11e5484d919d91554bae17e3231ca4a7299bbd0102e1a")
+                self.assertEqual(body[:15], bytes.fromhex("8a 44 24 04 56 84 c0 8b f1 0f 84 fd 00 00 00"))
+                self.assertEqual(body[0x13:0x17], bytes.fromhex("6a 22 6a 02"))
+                self.assertEqual(body[0x2D:0x31], bytes.fromhex("6a 08 6a 07"))
+                for call, assignment, adjective, minimum in (
+                    (0x1151, 0x1160, 8, 40), (0x116E, 0x117D, 9, 75),
+                    (0x118B, 0x119A, 10, 18), (0x11A8, 0x11B7, 19, 55),
+                    (0x11C5, 0x11D4, 25, 90), (0x11E2, 0x11EF, 26, 35),
+                    (0x11FF, 0x120E, 34, 90),
+                ):
+                    start = call - 0x1110
+                    self.assertEqual(body[start:start + 2], bytes.fromhex("ff d7"))
+                    start = assignment - 0x1110
+                    self.assertEqual(body[start:start + 6], bytes([0x83, 0xC2, minimum, 0x52, 0x6A, adjective]))
+
+    def test_toss_disk_foley_keeps_contact_sound_and_distinct_launch_landing_banks(self):
+        for filename in ("Green Flying Disk.toy", "Yellow Flying Disk.toy"):
+            with self.subTest(filename=filename):
+                pe = PeFile(self.root / "Resource" / "Toyz" / filename)
+                imports = imported_symbols(pe, 0x10000000)
+                offset = pe.rva_offset(0x1220, 0xEE)
+                body = pe.data[offset:offset + 0xEE]
+                self.assertEqual(sha256(body).hexdigest(),
+                                 "451a3936c09328875ccb57de0884860e23b7ab3d4a42e32a5fe0a6d9a283a5e2")
+                self.assertEqual(imports[0x100021D0], ("Petz 5.exe", 5666))
+                self.assertEqual(imports[0x10002028], ("MSVCRT.dll", "rand"))
+                self.assertEqual(body[0x19:0x1E], bytes.fromhex("83 e8 05 74 16"))
+                self.assertEqual(body[0x47:0x4C], bytes.fromhex("25 01 00 00 80"))
+                self.assertEqual(body[0x53:0x56], bytes.fromhex("83 c0 04"))
+                self.assertEqual(body[0x71:0x77], bytes.fromhex("ff 92 ac 02 00 00"))
+                self.assertEqual(body[0x96:0x9C], bytes.fromhex("83 f8 03 5b 75 4a"))
+                self.assertEqual(body[0xDB:0xDD], bytes.fromhex("6a 03"))
+
+    def test_wcan_constructor_owns_pouring_flag_and_twenty_byte_sound_handle(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_WCan")
+        self.assertEqual(item["primaryParent"], "ToySprite")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]], [0, 0x1FC])
+        self.assert_native_export(748, "??0Sprite_WCan@@QAE@XZ", 0x4A5D30)
+        self.assertEqual(sha256(self.native_bytes(0x4A5D30, 0xD6)).hexdigest(),
+                         "db345807e77afdc87c4471dfe90d04cbdcfbd4c9e2c3fae8be18c0bd8ef40d51")
+        self.assertEqual(self.native_bytes(0x4A5D98, 30), bytes.fromhex(
+            "89 9e 6c 3c 00 00 89 9e 70 3c 00 00 88 9e 74 3c 00 00 "
+            "89 9e 78 3c 00 00 89 9e 7c 3c 00 00"))
+        self.assertEqual(self.native_bytes(0x4A5DEA, 13), bytes.fromhex(
+            "c6 86 5d 36 00 00 01 88 9e 68 3c 00 00"))
+        self.assertEqual(vtable_slots(self.native, 0x5B5134)[0][2], 0x4A5ED0)
+        self.assertEqual(vtable_slots(self.native, 0x5B5168)[0][0x1FC // 4], 0x4A64F0)
+
+    def test_wcan_held_gate_and_contact_width_use_preexisting_pouring_state(self):
+        self.assert_native_export(5992, "?RunUpdate@Sprite_WCan@@UAEXXZ", 0x4A5ED0)
+        self.assertEqual(sha256(self.native_bytes(0x4A5ED0, 0x61D)).hexdigest(),
+                         "5e57d34a6e547ef82c68a2bbdcbd862635b05487c100c74f05a875307c3c450a")
+        self.assertEqual(self.native_bytes(0x4A5F16, 5),
+                         b"\xe8" + struct.pack("<i", 0x4A7670 - 0x4A5F1B))
+        self.assertEqual(self.native_bytes(0x4A5F2D, 14), bytes.fromhex(
+            "ff 90 1c 02 00 00 85 c0 0f 84 78 05 00 00"))
+        self.assertEqual(self.native_bytes(0x4A5F4C, 16), bytes.fromhex(
+            "3b f0 74 0c 39 af f0 fe ff ff 0f 84 57 05 00 00"))
+        self.assertEqual(0x3430 - 0x110, 0x3320)
+        self.assertEqual(self.native_bytes(0x4A5F72, 26), bytes.fromhex(
+            "8a 97 38 08 00 00 f6 da 1b d2 89 44 24 38 83 e2 fe "
+            "8b c1 83 c2 04 2b c3 8b ca"))
+        self.assertEqual(self.native_bytes(0x4A5F99, 23), bytes.fromhex(
+            "8b 44 24 38 2b c1 03 f3 99 2b c2 89 74 24 34 d1 f8 03 c8 89 4c 24 30"))
+        self.assertEqual(self.native_bytes(0x4A5FBB, 8), bytes.fromhex("c7 44 24 4c b8 79 5a 00"))
+        self.assertEqual(self.native_bytes(0x4A5FE1, 5),
+                         b"\xe8" + struct.pack("<i", 0x41B990 - 0x4A5FE6))
+        self.assertEqual(self.native_bytes(0x4A6027, 3), bytes.fromhex("ff 50 0c"))
+        self.assertEqual(self.native_bytes(0x4A6037, 3), bytes.fromhex("ff 52 20"))
+
+    def test_wcan_start_skips_effects_and_stop_waits_for_animation_queue_exhaustion(self):
+        for address, label in ((0x647274, b"PourA\0"), (0x64727C, b"PourB\0"), (0x64726C, b"PourC\0")):
+            self.assertEqual(self.native_bytes(address, len(label)), label)
+        self.assertEqual(self.native_bytes(0x4A6083, 8), bytes.fromhex("84 c0 0f 84 63 03 00 00"))
+        self.assertEqual(self.native_bytes(0x4A63F4, 5), b"\x68" + struct.pack("<I", 0x647274))
+        self.assertEqual(self.native_bytes(0x4A6402, 13), bytes.fromhex(
+            "c6 87 38 08 00 00 01 6a ff 6a 07 8b 01"))
+        self.assertEqual(self.native_bytes(0x4A60A3, 9), bytes.fromhex(
+            "3b d6 7f 0a 68 7c 72 64 00"))
+        self.assertEqual(self.native_bytes(0x4A642D, 14), bytes.fromhex(
+            "3b d6 7f 46 8a 87 38 08 00 00 84 c0 74 3c"))
+        self.assertEqual(self.native_bytes(0x4A643B, 5), b"\x68" + struct.pack("<I", 0x64726C))
+        self.assertEqual(self.native_bytes(0x4A6481, 6), bytes.fromhex("ff 90 f8 01 00 00"))
+
+    def test_wcan_pets_keep_case_threshold_but_only_emit_hit_events_with_current_grabber(self):
+        self.assertEqual(self.native_bytes(0x4A60F0, 6), bytes.fromhex("ff 92 b8 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4A61EE, 5),
+                         b"\xe8" + struct.pack("<i", 0x439310 - 0x4A61F3))
+        self.assertEqual(self.native_bytes(0x4A6244, 26), bytes.fromhex(
+            "83 ff 32 7d 0d 83 f9 32 7d 08 8b 7c 24 1c 32 db eb 08 "
+            "8b 7c 24 1c 8a 5c 24 13"))
+        self.assertEqual(self.native_bytes(0x4A6294, 24), bytes.fromhex(
+            "8b 87 08 08 00 00 8b 16 50 8b 44 24 1c 50 6a 0e 8b ce ff 92 90 07 00 00"))
+        self.assertEqual(0x3430 + 0x808, 0x3C38)
+        self.assert_native_export(4426, "?GetGrabbing@AlpoSprite@@UBEPAV1@XZ", 0x420960)
+        self.assertEqual(self.native_bytes(0x420960, 7), bytes.fromhex("8b 81 38 3c 00 00 c3"))
+        pet, _ = vtable_slots(self.native, 0x5B7E28)
+        self.assertEqual([pet[i // 4] for i in (0x1B8, 0x790)], [0x4A7A70, 0x4FFD90])
+
+    def test_wcan_mouse_effect_sets_brain_before_detachment_unlike_mist(self):
+        self.assertEqual(self.native_bytes(0x4A6309, 20), bytes.fromhex(
+            "8b 96 00 3d 00 00 8d 8e 00 3d 00 00 ff 52 08 83 f8 01 74 93"))
+        self.assertEqual(self.native_bytes(0x4A631D, 34), bytes.fromhex(
+            "8b 86 4c 3d 00 00 6a 64 8d 48 2c 8b 40 2c ff 50 10 "
+            "8b 16 68 9a 02 00 00 6a ff 8b ce ff 92 a0 03 00 00"))
+        self.assertEqual(vtable_slots(self.native, 0x5A95BC)[0][4], 0x45B590)
+        self.assertEqual(vtable_slots(self.native, 0x5B7124)[0][0x3A0 // 4], 0x4B6EE0)
+
+    def test_wcan_other_targets_keep_existing_property_and_separate_bowl_seed_rush(self):
+        self.assertEqual(self.native_bytes(0x4A637C, 30), bytes.fromhex(
+            "8b 16 6a 0e 8b ce ff 92 8c 01 00 00 85 c0 75 0e "
+            "8b 06 6a 01 6a 0e 8b ce ff 90 90 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4A63A6, 5), bytes.fromhex("83 f8 05 75 1d"))
+        self.assertEqual(self.native_bytes(0x4A63B7, 5), bytes.fromhex("83 f8 04 74 0c"))
+        self.assertEqual(self.native_bytes(0x4A63BE, 10), bytes.fromhex(
+            "6a 03 8b ce ff 92 f0 02 00 00"))
+        self.assertEqual(self.native_bytes(0x4A63D4, 9), bytes.fromhex(
+            "83 f8 1f 0f 85 d3 fe ff ff"))
+        self.assertEqual(self.native_bytes(0x4A63DF, 10), bytes.fromhex(
+            "6a 03 8b ce ff 92 f8 02 00 00"))
+        self.assert_native_export(6241, "?SetRush@Sprite_Bowl@@UAEHH@Z", 0x494CE0)
+        self.assert_native_export(6242, "?SetRush@Sprite_Seed@@UAEHH@Z", 0x4A23F0)
+
+    def test_wcan_sound_cleanup_is_validity_gated_and_host_entry_clears_before_parent(self):
+        self.assert_native_export(2670, "?AddInHostExtraCode@Sprite_WCan@@UAEXAAVHost@@@Z", 0x4A64F0)
+        self.assertEqual(sha256(self.native_bytes(0x4A64F0, 0x4D)).hexdigest(),
+                         "79b7f5c8511c0e0ca948f64fd30a46cfcb16f06f1fa9f9cf0cdf40d44479de2f")
+        self.assert_native_export(5355, "?IsValid@DxSHandle@@QBE_NXZ", 0x42EB80)
+        self.assert_native_export(6615, "?XSoundStop@XSound@@QBEXABVDxSHandle@@@Z", 0x48C810)
+        for valid, stop in ((0x4A6454, 0x4A6464), (0x4A64C5, 0x4A64D1), (0x4A6506, 0x4A6512)):
+            self.assertEqual(self.native_bytes(valid, 5), b"\xe8" + struct.pack("<i", 0x42EB80 - valid - 5))
+            self.assertEqual(self.native_bytes(stop, 5), b"\xe8" + struct.pack("<i", 0x48C810 - stop - 5))
+        self.assertEqual(self.native_bytes(0x4A64B3, 27), bytes.fromhex(
+            "8a 87 38 08 00 00 84 c0 74 27 8d b7 3c 08 00 00 8b ce "
+            "e8 b6 86 f8 ff 84 c0 74 16"))
+        self.assertEqual(self.native_bytes(0x4A64E4, 9), bytes.fromhex("c6 87 38 08 00 00 00 eb 90"))
+        self.assertEqual(self.native_bytes(0x4A6525, 19), bytes.fromhex(
+            "8b 4c 24 0c c6 86 68 3c 00 00 00 51 8b ce e8 78 58 04 00"))
+        self.assertEqual(self.native_bytes(0x4A6533, 5),
+                         b"\xe8" + struct.pack("<i", 0x4EBDB0 - 0x4A6538))
+
+    def test_wcan_concrete_variant_inherits_pouring_and_has_three_initialization_draws(self):
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_WCan" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual([(name, o["module"]) for name, o in children],
+                         [("Sprite_WCan_X1", r"Resource\Toyz\Watering Can.toy")])
+        name, occurrence = children[0]
+        pe = PeFile(self.root.joinpath(*occurrence["module"].split("\\")))
+        imports = imported_symbols(pe, 0x10000000)
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+
+        def resolve(target):
+            return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+        parent = vtable_slots(self.native, 0x5B5168)[0]
+        slots = vtable_slots(pe, 0x1000249C)[0]
+        self.assertEqual((len(parent), len(slots)), (187, 187))
+        self.assertEqual([i * 4 for i, t in enumerate(slots) if resolve(t) != parent[i]], [0, 0x2A8, 0x2E4])
+        self.assertEqual((slots[0x2A8 // 4], slots[0x2E4 // 4]), (0x100011C0, 0x10001110))
+        item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+        host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+        self.assertEqual(list(map(resolve, vtable_slots(pe, int(host["vtables"][0]["address"], 16))[0])),
+                         vtable_slots(self.native, 0x5B5134)[0])
+        offset = pe.rva_offset(0x1110, 0xAA)
+        body = pe.data[offset:offset + 0xAA]
+        self.assertEqual(sha256(body).hexdigest(),
+                         "8b4ce5b1b7dc1838bb9347f2712b9a3e7ec6df6026b141d39cfaea821f73ebdb")
+        self.assertEqual(body[:15], bytes.fromhex("8a 44 24 04 56 84 c0 8b f1 0f 84 97 00 00 00"))
+        for offset, adjective, value in ((0x13, 2, 37), (0x1F, 6, 10), (0x2D, 7, 13), (0x3B, 8, 100)):
+            self.assertEqual(body[offset:offset + 4], bytes([0x6A, value, 0x6A, adjective]))
+        for call, assignment, adjective, minimum in ((0x4F, 0x5E, 9, 90),
+                                                     (0x6C, 0x7B, 10, 28),
+                                                     (0x89, 0x98, 26, 15)):
+            self.assertEqual(body[call:call + 2], bytes.fromhex("ff d7"))
+            self.assertEqual(body[assignment:assignment + 6],
+                             bytes([0x83, 0xC2, minimum, 0x52, 0x6A, adjective]))
+
+    def test_wcan_foley_switch_saves_loop_handle_and_separates_contact_from_index_selection(self):
+        pe = PeFile(self.root / "Resource" / "Toyz" / "Watering Can.toy")
+        imports = imported_symbols(pe, 0x10000000)
+        offset = pe.rva_offset(0x11C0, 0x110)
+        body = pe.data[offset:offset + 0xF0]
+        self.assertEqual(sha256(body).hexdigest(),
+                         "efdf61bbce52f5a99e480b11e82e976ce0b13374bafb263fd8e75aed35614cf0")
+        self.assertEqual(struct.unpack_from("<8I", pe.data, offset + 0xF0),
+                         (0x100011DB, 0x1000120E, 0x1000129A, 0x1000129A,
+                          0x1000120E, 0x10001218, 0x10001279, 0x10001249))
+        self.assertEqual(imports[0x10002028], ("MSVCRT.dll", "rand"))
+        self.assertEqual(imports[0x10002390], ("Petz 5.exe", 5666))
+        self.assertEqual(body[0x52:0x58], bytes.fromhex("ff 90 ac 02 00 00"))
+        self.assertEqual(body[0x91:0x93], bytes.fromhex("6a 01"))
+        self.assertEqual(body[0x97:0x99], bytes.fromhex("6a 06"))
+        self.assertEqual(body[0xA2:0xB1], bytes.fromhex(
+            "8d be 6c 3c 00 00 b9 05 00 00 00 8b f0 f3 a5"))
+        self.assertEqual(body[0xC1:0xC3], bytes.fromhex("6a 00"))
+        self.assertEqual(body[0xC7:0xC9], bytes.fromhex("6a 07"))
+
+    def test_tugs_constructor_defaults_and_shared_host_dispatch(self):
+        item = next(e for e in self.inventory["engineBases"] if e["name"] == "Sprite_Tugs")
+        self.assertEqual(item["primaryParent"], "ToySprite3D")
+        self.assertEqual([int(c["slot"], 16) for c in item["primarySlotChanges"]], [0, 0x2B0, 0x334])
+        slots, _ = vtable_slots(self.native, 0x5B4DA8)
+        self.assertEqual(len(slots), 206)
+        self.assertEqual([slots[i // 4] for i in (0, 0x2B0, 0x2EC, 0x334)],
+                         [0x49D1E0, 0x4A5BD0, 0x4EC930, 0x4A5B60])
+        self.assertEqual(vtable_slots(self.native, 0x5B4D74)[0][2], 0x4A5B30)
+        self.assert_native_export(5991, "?RunUpdate@Sprite_Tugs@@UAEXXZ", 0x4A5B30)
+        self.assert_native_export(746, "??0Sprite_Tugs@@QAE@XZ", 0x4A5A00)
+        self.assertEqual(sha256(self.native_bytes(0x4A5A00, 0x12E)).hexdigest(),
+                         "00587b125efd0cb5a65840b9e492839968c6a2ca264f62b5ca930962f349e825")
+        for index, field in enumerate((0x3C84, 0x3C90, 0x3C7C, 0x3C88, 0x3C94, 0x3C80, 0x3C98)):
+            self.assertEqual(self.native_bytes(0x4A5A9E + index * 6, 6),
+                             b"\x89\xbe" + struct.pack("<I", field))
+        for index, field in enumerate((0x365C, 0x365D, 0x365E, 0x3660, 0x2D38)):
+            self.assertEqual(self.native_bytes(0x4A5AC8 + index * 6, 6),
+                             b"\x88\x9e" + struct.pack("<I", field))
+        for address, field, value in ((0x4A5AE6, 0x3C68, 13), (0x4A5AF0, 0x3C6C, 16),
+                                      (0x4A5B00, 0x3C74, 100), (0x4A5B0A, 0x3C78, -64),
+                                      (0x4A5B14, 0x3C8C, 64)):
+            self.assertEqual(self.native_bytes(address, 10), b"\xc7\x86" + struct.pack("<Ii", field, value))
+        self.assertEqual(self.native_bytes(0x4A5AFA, 6), bytes.fromhex("88 9e 70 3c 00 00"))
+
+    def test_tugs_rotation_aliases_keep_zero_xy_and_one_unconditional_z_draw(self):
+        slots, _ = vtable_slots(self.native, 0x5B4DA8)
+        self.assertEqual(slots[0x31C // 4:0x334 // 4],
+                         [0x494610, 0x494610, 0x494610, 0x4A5B50, 0x4A5B50, 0x494680])
+        for ordinal, axis in ((4417, "X"), (4420, "Y"), (4424, "Z")):
+            self.assert_native_export(ordinal, f"?GetGrabbed{axis}@Sprite_Tugs@@UAEHXZ", 0x494610)
+        for ordinal, axis in ((4839, "X"), (4843, "Y")):
+            self.assert_native_export(ordinal, f"?GetResting{axis}@Sprite_Tugs@@UAEH_N@Z", 0x4A5B50)
+        self.assert_native_export(4848, "?GetRestingZ@Sprite_Tugs@@UAEH_N@Z", 0x494680)
+        self.assertEqual(self.native_bytes(0x494610, 3), bytes.fromhex("33 c0 c3"))
+        self.assertEqual(self.native_bytes(0x4A5B50, 5), bytes.fromhex("33 c0 c2 04 00"))
+        self.assertEqual(self.native_bytes(0x494680, 0x19), bytes.fromhex(
+            "ff 15 a8 73 5a 00 c1 f8 02 99 b9 11 00 00 00 f7 f9 8b c2 83 e8 08 c2 04 00"))
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A73A8], ("MSVCRT.dll", "rand"))
+
+    def test_tugs_nonconst_hold_point_uses_signed_gate_and_model_ball_four(self):
+        slots, _ = vtable_slots(self.native, 0x5B4DA8)
+        self.assertEqual([slots[i // 4] for i in (0x34, 0x3C, 0x334)],
+                         [0x48D490, 0x4A8180, 0x4A5B60])
+        self.assert_native_export(4456, "?GetHoldPoint@Sprite_Tugs@@UAE?AU?$XTPoint@H@@XZ", 0x4A5B60)
+        self.assertEqual(sha256(self.native_bytes(0x4A5B60, 0x6A)).hexdigest(),
+                         "be0cdafef5d838c15056f8577fd9128966aa3e3b4fc761a04aa400cb89ee1e19")
+        self.assertEqual(self.native_bytes(0x4A5B71, 9), bytes.fromhex("83 be 10 33 00 00 ff 7e 14"))
+        self.assertEqual(self.native_bytes(0x4A5B7F, 5),
+                         b"\xe8" + struct.pack("<i", 0x4A8180 - 0x4A5B84))
+        self.assertEqual(self.native_bytes(0x4A5B8E, 35), bytes.fromhex(
+            "8b 06 8b be 80 30 00 00 6a 04 8b ce ff 50 28 81 c6 b8 31 00 00 "
+            "50 8d 4c 24 10 56 51 8b cf e8 8f f5 fa ff"))
+
+    def test_tugs_attachment_outputs_cover_zero_nonzero_and_other_enum(self):
+        self.assert_native_export(4388, "?GetFreeBallToAttachTo@Sprite_Tugs@@UAEXW4E3DToyAttach@@HPAH1@Z",
+                                  0x4A5BD0)
+        self.assertEqual(self.native_bytes(0x4A5BD0, 0x54), bytes.fromhex(
+            "83 7c 24 04 01 75 36 8b 44 24 08 85 c0 75 17 "
+            "8b 44 24 0c 8b 4c 24 10 c7 00 04 00 00 00 c7 01 80 00 00 00 c2 10 00 "
+            "8b 54 24 0c 8b 44 24 10 c7 02 00 00 00 00 c7 00 00 00 00 00 c2 10 00 "
+            "8b 4c 24 0c 8b 54 24 10 c7 01 03 00 00 00 c7 02 40 00 00 00 c2 10 00"))
+
+    def test_tugging_dispatcher_gates_held_cursor_and_active_pet_paths(self):
+        self.assert_native_export(5996, "?RunUpdateTugging@ToySprite3D@@UAEXXZ", 0x4EC930)
+        self.assertEqual(sha256(self.native_bytes(0x4EC930, 0x2F1)).hexdigest(),
+                         "e57f1e0bf4aa36659b30d0fab4ade63d31de4bd85f1aa874adfb973d18e6791d")
+        self.assertEqual(self.native_bytes(0x4EC938, 14), bytes.fromhex(
+            "ff 90 1c 02 00 00 85 c0 0f 84 d6 02 00 00"))
+        self.assertEqual(self.native_bytes(0x4ECC1C, 5), bytes.fromhex("5e 83 c4 2c c3"))
+        self.assertEqual(self.native_bytes(0x4EC95A, 22), bytes.fromhex(
+            "3b f8 0f 85 3b 02 00 00 8b be a0 3c 00 00 85 ff 0f 84 11 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4EC9A6, 14), bytes.fromhex(
+            "8a 86 70 3c 00 00 84 c0 0f 84 a5 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4ECA59, 28), bytes.fromhex(
+            "8b 16 57 8b ce ff 92 00 03 00 00 8b 06 57 8b ce ff 90 f8 02 00 00 "
+            "8b 06 8b ce ff 90"))
+        for address, modrm in ((0x4ECA4B, 0x90), (0x4ECA73, 0x90),
+                               (0x4ECB37, 0x90), (0x4ECC13, 0x90)):
+            self.assertEqual(self.native_bytes(address, 6), bytes([0xFF, modrm, 0x08, 0x02, 0, 0]))
+        for call in (0x4EC97D, 0x4EC98F, 0x4EC9A1):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x469BE0 - call - 5))
+        self.assertEqual(self.native_bytes(0x4EC970, 13), bytes.fromhex(
+            "8b 86 84 3c 00 00 8d 8e e8 1d 00 00 50"))
+        self.assertEqual(self.native_bytes(0x4EC982, 13), bytes.fromhex(
+            "8b 8e 90 3c 00 00 51 8d 8e a0 1e 00 00"))
+        self.assertEqual(self.native_bytes(0x4EC994, 13), bytes.fromhex(
+            "8b 96 78 3c 00 00 8d 8e 58 1f 00 00 52"))
+
+    def test_tugging_cursor_alignment_profiles_and_no_pet_smart_pointer_path(self):
+        self.assertEqual(self.native_bytes(0x4ECA85, 16), bytes.fromhex(
+            "ff 92 f4 02 00 00 8b f8 85 ff 0f 84 b0 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4EC9E7, 4), bytes.fromhex("88 5c 24 1c"))
+        self.assertEqual(self.native_bytes(0x4ECACE, 5), bytes.fromhex("c6 44 24 1c 00"))
+        for start in (0x4EC9B8, 0x4ECA99):
+            self.assertEqual(self.native_bytes(start, 8), bytes.fromhex("b8 7f ff ff ff 83 c9 ff"))
+        for snap, conversion, projection, align in ((0x4ECA00, 0x4ECA09, 0x4ECA22, 0x4ECA41),
+                                                    (0x4ECAE2, 0x4ECAEB, 0x4ECB04, 0x4ECB23)):
+            self.assertEqual(self.native_bytes(snap, 6), bytes.fromhex("ff 92 14 03 00 00"))
+            self.assertEqual(self.native_bytes(conversion, 6), bytes.fromhex("ff 95 e8 00 00 00"))
+            self.assertEqual(self.native_bytes(projection, 5),
+                             b"\xe8" + struct.pack("<i", 0x455140 - projection - 5))
+            self.assertEqual(self.native_bytes(align, 6), bytes.fromhex("ff 97 10 03 00 00"))
+        self.assertEqual(self.native_bytes(0x4ECB2D, 6), bytes.fromhex("ff 92 fc 02 00 00"))
+        self.assertEqual(self.native_bytes(0x4ECB4A, 16), bytes.fromhex(
+            "8b 96 64 33 00 00 8d 8e 58 33 00 00 3b c2 74 39"))
+        self.assertEqual(self.native_bytes(0x4ECB93, 10), bytes.fromhex(
+            "6a 00 8d 8e 58 1f 00 00 eb 6d"))
+
+    def test_tugging_non_cursor_reset_sets_adjective_then_zyx_and_three_aim_targets(self):
+        self.assertEqual(self.native_bytes(0x4ECB9D, 10), bytes.fromhex(
+            "8b 86 a0 3c 00 00 85 c0 75 68"))
+        self.assertEqual(self.native_bytes(0x4ECBA9, 12), bytes.fromhex(
+            "6a 28 6a 0a 8b ce ff 92 90 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4ECBB5, 51), bytes.fromhex(
+            "8b 3e bb 01 00 00 00 6a 00 53 8b ce ff 97 30 03 00 00 50 8b 06 53 8b ce "
+            "ff 90 2c 03 00 00 8b 16 50 53 8b ce ff 92 28 03 00 00 50 8b ce ff 97 10 01 00 00"))
+        for start, field in ((0x4ECBE8, 0x1F58), (0x4ECBF5, 0x1DE8), (0x4ECC02, 0x1EA0)):
+            self.assertEqual(self.native_bytes(start, 8), b"\x6a\x00\x8d\x8e" + struct.pack("<I", field))
+            self.assertEqual(self.native_bytes(start + 8, 5),
+                             b"\xe8" + struct.pack("<i", 0x469BE0 - start - 13))
+
+    def test_tugging_closest_pet_uses_strict_distance_comparison_without_local_cutoff(self):
+        self.assert_native_export(4005, "?FindClosestPet@ToySprite3D@@UAEPAVPetSprite@@XZ", 0x4ED080)
+        self.assertEqual(sha256(self.native_bytes(0x4ED080, 0x13F)).hexdigest(),
+                         "bec7ac5639d1373ad08be5d7f33bd7eeaf1a8171ad040688b49e7451b5d226fb")
+        self.assertEqual(self.native_bytes(0x4ED0C5, 8), bytes.fromhex("c7 44 24 18 e0 76 5a 00"))
+        self.assertEqual(self.native_bytes(0x4ED0E8, 5),
+                         b"\xe8" + struct.pack("<i", 0x41B6B0 - 0x4ED0ED))
+        self.assertEqual(self.native_bytes(0x4ED134, 9), bytes.fromhex("bf ff ff ff 7f 85 c0 7e 24"))
+        self.assertEqual(self.native_bytes(0x4ED14A, 14), bytes.fromhex(
+            "ff 92 04 03 00 00 3b c7 7d 04 8b f8 8b de"))
+
+    def test_tugging_snap_universal_ball_is_distinct_from_toy_model_ball(self):
+        self.assert_native_export(4898, "?GetSnapToUBall@ToySprite3D@@UAE?AW4UBall@@XZ", 0x4EDBC0)
+        self.assertEqual(self.native_bytes(0x4EDBC0, 0x17), bytes.fromhex(
+            "8b 01 6a 02 ff 90 8c 01 00 00 83 e8 12 f7 d8 1b c0 24 f0 83 c0 13 c3"))
+        slots, _ = vtable_slots(self.native, 0x5B4DA8)
+        self.assertEqual([slots[i // 4] for i in (0x2F4, 0x310, 0x314)],
+                         [0x4ED080, 0x4ED740, 0x4EDBC0])
+
+    def test_tugs_concrete_variant_inherits_geometry_and_initializes_lnz_before_boolean(self):
+        children = [(name, o) for name, item in self.classes.items() for o in item["occurrences"]
+                    if any("Sprite_Tugs" in t["directBases"] for t in o["primaryTables"])]
+        self.assertEqual([(name, o["module"]) for name, o in children],
+                         [("Sprite_Tugs_X1", r"Resource\Toyz\Tug Toy.toy")])
+        pe = PeFile(self.root / "Resource" / "Toyz" / "Tug Toy.toy")
+        imports = imported_symbols(pe, 0x10000000)
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(self.native)}
+
+        def resolve(target):
+            return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+        parent = vtable_slots(self.native, 0x5B4DA8)[0]
+        child = vtable_slots(pe, 0x100024DC)[0]
+        self.assertEqual((len(parent), len(child)), (206, 206))
+        self.assertEqual([(i * 4, t) for i, t in enumerate(child) if resolve(t) != parent[i]],
+                         [(0, 0x10001400), (0x2A8, 0x10001240), (0x2E4, 0x10001110)])
+        item, = class_metadata(pe, {"Sprite_Tugs_X1"}, include_secondary=True)["types"]
+        host = next(t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430)
+        self.assertEqual(list(map(resolve, vtable_slots(pe, int(host["vtables"][0]["address"], 16))[0])),
+                         vtable_slots(self.native, 0x5B4D74)[0])
+        self.assertEqual(resolve(child[0x318 // 4]), 0x4EC320)
+        offset = pe.rva_offset(0x3064, 5)
+        self.assertEqual(pe.data[offset:offset + 5], b"Tugs\0")
+        offset = pe.rva_offset(0x1110, 0x125)
+        body = pe.data[offset:offset + 0x125]
+        self.assertEqual(sha256(body).hexdigest(),
+                         "1af06e82e1ea1b24da62a11471688bc78439638f858fa02e635e57c6d85e81c0")
+        self.assertEqual(body[:35], bytes.fromhex(
+            "56 8b f1 6a 00 68 b4 3c 00 00 8b 06 68 64 30 00 10 ff 90 18 03 00 00 "
+            "8a 44 24 08 84 c0 0f 84 fe 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4EC56B, 3), bytes.fromhex("c2 0c 00"))
+        self.assertEqual(body[-6:], bytes.fromhex("5f 5b 5e c2 08 00"))
+        for offset, adjective, value in ((0x27, 2, 35), (0x35, 6, 2), (0x43, 7, 9)):
+            self.assertEqual(body[offset:offset + 4], bytes([0x6A, value, 0x6A, adjective]))
+        self.assertEqual(imports[0x10002024], ("MSVCRT.dll", "rand"))
+        self.assertEqual(body[0x4F:0x55], bytes.fromhex("8b 3d 24 20 00 10"))
+        for call, assignment, divisor, minimum, adjective in (
+                (0x57, 0x66, 11, 55, 8), (0x74, 0x83, 11, 55, 9),
+                (0x91, 0xA0, 5, 28, 10), (0xAE, 0xBB, 11, 90, 11),
+                (0xCA, 0xD9, 11, 75, 19), (0xE7, 0xF4, 11, 90, 20),
+                (0x104, 0x113, 11, 55, 26)):
+            self.assertEqual(body[call:call + 13],
+                             bytes.fromhex("ff d7 c1 f8 02 99 b9") + struct.pack("<I", divisor) + b"\xf7\xf9")
+            push_index = b"\x51" if adjective == 11 else bytes([0x6A, adjective])
+            expected = bytes([0x83, 0xC2, minimum, 0x52]) + push_index
+            self.assertEqual(body[assignment:assignment + len(expected)], expected)
+
+    def test_tugs_foley_only_event_one_adds_contact_then_fixed_index_without_rng(self):
+        pe = PeFile(self.root / "Resource" / "Toyz" / "Tug Toy.toy")
+        imports = imported_symbols(pe, 0x10000000)
+        self.assertEqual(imports[0x100023C8], ("Petz 5.exe", 5666))
+        offset = pe.rva_offset(0x1240, 0x4E)
+        self.assertEqual(pe.data[offset:offset + 0x4E], bytes.fromhex(
+            "83 ec 14 56 8b f1 8b 4c 24 1c 8b c1 48 74 15 "
+            "8b 44 24 20 50 51 8b ce ff 15 c8 23 00 10 5e 83 c4 14 c2 08 00 "
+            "8b 16 8b ce ff 92 ac 02 00 00 8b 06 6a 00 6a 00 6a 64 6a 00 "
+            "8d 4c 24 14 6a 00 51 8b ce ff 90 a4 02 00 00 5e 83 c4 14 c2 08 00"))
+
+    def test_toy_alignment_shared_slots_exports_and_complete_bodies(self):
+        slots = (0x2F8, 0x2FC, 0x304, 0x308, 0x30C, 0x310)
+        addresses = [0x4ED1C0, 0x4ED290, 0x4ED570, 0x4ED620, 0x4ED6C0, 0x4ED740]
+        for table in (0x5B4DA8, 0x5B0E28):
+            primary, _ = vtable_slots(self.native, table)
+            self.assertEqual([primary[slot // 4] for slot in slots], addresses)
+        for ordinal, name, address, size, digest in (
+                (5757, "?PutToyInMouth@ToySprite3D@@UAEXPAVPetSprite@@@Z", 0x4ED1C0, 0xC8,
+                 "bc58ecdc6ad425b8f1668d2f1764754ae3c661fb8115123bdd8d9800f0002aef"),
+                (5756, "?PutToyInHand@ToySprite3D@@UAEXXZ", 0x4ED290, 0xA8,
+                 "c21d0aa070c47f801600dbb6e372878da3d678bc5a1d0a7e25ca06420087e6d9"),
+                (4996, "?GetToyDistFromPetMouth@ToySprite3D@@UAEHPAVPetSprite@@@Z", 0x4ED570, 0xAD,
+                 "a8b2555e3976b730c452266d63cfa68bb69127467b866986882a9189ec2049bd"),
+                (4434, "?GetHandDistFromPetMouth@ToySprite3D@@UAEHPAVPetSprite@@@Z", 0x4ED620, 0x9E,
+                 "ddd869563acfc4af1ab213c067b6bf38e934197aa376193a788a98c834e42d39"),
+                (4433, "?GetHandDistFromHandBall@ToySprite3D@@UAEHXZ", 0x4ED6C0, 0x7B,
+                 "751a2e125a8004ff4523d54dd1e4c2bdb1eff4aea9de962aa3469dc43f045252"),
+                (2705, "?AlignToPoints@ToySprite3D@@UAEXPBVBallState@@ABU?$XTPoint@H@@1PBVAlignToyPoints@@@Z",
+                 0x4ED740, 0x476, "cb3e8894507aaa9e40ecdabdb6082b952ca0ce3333e5831cfa7ff51ed4bb3f24")):
+            with self.subTest(address=hex(address)):
+                self.assert_native_export(ordinal, name, address)
+                self.assertEqual(sha256(self.native_bytes(address, size)).hexdigest(), digest)
+
+    def test_toy_alignment_profile_defaults_and_distinct_override_sentinels(self):
+        self.assertEqual(self.native_bytes(0x4ED74E, 12), bytes.fromhex(
+            "8b 86 68 3c 00 00 8b 8e 6c 3c 00 00"))
+        self.assertEqual(self.native_bytes(0x4ED75A, 12), bytes.fromhex(
+            "8b 96 84 3c 00 00 8b ae 78 3c 00 00"))
+        self.assertEqual(self.native_bytes(0x4ED76A, 6), bytes.fromhex("8b 86 90 3c 00 00"))
+        self.assertEqual(self.native_bytes(0x4ED77C, 6), bytes.fromhex("8b 8e 74 3c 00 00"))
+        for address, stack_offset, default in ((0x4ED749, 0x11, 0), (0x4ED784, 0x10, 0),
+                                                (0x4ED789, 0x13, 1), (0x4ED78E, 0x12, 0)):
+            self.assertEqual(self.native_bytes(address, 5), bytes([0xC6, 0x44, 0x24, stack_offset, default]))
+        self.assertEqual(self.native_bytes(0x4ED797, 2), bytes.fromhex("74 65"))
+        self.assertEqual(self.native_bytes(0x4ED799, 13), bytes.fromhex(
+            "8a 48 01 88 4c 24 11 8a 08 88 4c 24 10"))
+        for address, field, stack_offset in ((0x4ED7A6, 4, 0x14), (0x4ED7B1, 8, 0x18)):
+            self.assertEqual(self.native_bytes(address, 11),
+                             bytes([0x8B, 0x48, field, 0x85, 0xC9, 0x7C, 4, 0x89, 0x4C, 0x24, stack_offset]))
+        self.assertEqual(self.native_bytes(0x4ED7BC, 14), bytes.fromhex(
+            "8a 48 0c 88 4c 24 13 8a 48 0d 88 4c 24 12"))
+        for address, field in ((0x4ED7CA, 0x10), (0x4ED7D7, 0x14), (0x4ED7E6, 0x18)):
+            self.assertEqual(self.native_bytes(address, 9),
+                             bytes([0x8B, 0x48, field, 0x81, 0xF9]) + struct.pack("<i", -129))
+        self.assertEqual(self.native_bytes(0x4ED7F3, 11), bytes.fromhex(
+            "8b 40 1c 85 c0 7c 04 89 44 24 24"))
+
+    def test_toy_alignment_equal_points_return_before_controller_or_geometry_mutation(self):
+        self.assertEqual(self.native_bytes(0x4ED7FE, 30), bytes.fromhex(
+            "8b 7c 24 50 8b 5c 24 54 8b 07 8b 0b 3b c1 75 0e "
+            "8b 4f 04 8b 43 04 3b c8 0f 84 90 03 00 00"))
+        self.assertEqual(self.native_bytes(0x4EDBAC, 10), bytes.fromhex(
+            "5f 5e 5d 5b 83 c4 38 c2 10 00"))
+        for address, field in ((0x4ED81C, 0x1E1C), (0x4ED823, 0x1ED4), (0x4ED831, 0x1F8C)):
+            self.assertEqual(self.native_bytes(address, 7), b"\xc6\x86" + struct.pack("<I", field) + b"\0")
+        for call in (0x4ED838, 0x4ED848, 0x4ED854):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x469BE0 - call - 5))
+        self.assertEqual(self.native_bytes(0x4ED859, 10), bytes.fromhex("c7 86 c8 31 00 00 00 00 00 00"))
+
+    def test_toy_alignment_angle_uses_dx_over_dy_and_registered_full_turn_constant(self):
+        self.assertEqual(struct.unpack("<d", self.native_bytes(0x5A7678, 8))[0], 256.0)
+        self.assertEqual(struct.unpack("<d", self.native_bytes(0x5BC150, 8))[0], 2 * math.pi)
+        self.assertEqual(self.native_bytes(0x639E6C, 4), struct.pack("<I", 0x4EB730))
+        self.assertEqual(self.native_bytes(0x4EB730, 0x17), bytes.fromhex(
+            "a1 50 c1 5b 00 8b 0d 54 c1 5b 00 a3 58 ad 66 00 89 0d 5c ad 66 00 c3"))
+        self.assertEqual(self.native_bytes(0x4ED863, 24), bytes.fromhex(
+            "8b 43 04 8b 6f 04 8b 0b 8b 1f 2b c5 2b cb 89 44 24 1c 85 c0 89 4c 24 58"))
+        self.assertEqual(self.native_bytes(0x4ED881, 22), bytes.fromhex(
+            "db 44 24 58 db 44 24 1c d9 f3 dc 0d 78 76 5a 00 dc 35 58 ad 66 00"))
+        self.assertEqual(self.native_bytes(0x4ED8A5, 5),
+                         b"\xe8" + struct.pack("<i", 0x45B320 - 0x4ED8AA))
+        self.assertEqual(self.native_bytes(0x4ED8AD, 6), bytes.fromhex("89 86 00 32 00 00"))
+
+    def test_toy_alignment_runs_two_fit_passes_then_reprojects_both_selected_endpoints(self):
+        self.assert_native_export(4169,
+                                  "?GetBallPoint@XBallz@@QAE?AU?$XTPoint@H@@PAVBallState@@ABU?$XTRect@HJ@@H@Z",
+                                  0x455190)
+        self.assert_native_export(4228, "?GetCartesianCoordinates@XBallz@@QAEPBVBallFrameEx@@PAVBallState@@@Z",
+                                  0x4564B0)
+        self.assertEqual(self.native_bytes(0x4ED8B3, 14), bytes.fromhex(
+            "8d 9e b8 31 00 00 c7 44 24 1c 02 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4EDA5B, 15), bytes.fromhex(
+            "8b 44 24 1c 48 89 44 24 1c 0f 85 57 fe ff ff"))
+        for call in (0x4ED8C8, 0x4EDA71):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x4564B0 - call - 5))
+        for call in (0x4ED90B, 0x4ED92B, 0x4EDAB4, 0x4EDAD4):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x455190 - call - 5))
+        for address, expected in ((0x4ED8ED, "8b 44 24 14"), (0x4ED912, "8b 54 24 18"),
+                                   (0x4EDA96, "8b 44 24 14"), (0x4EDABB, "8b 54 24 18")):
+            self.assertEqual(self.native_bytes(address, 4), bytes.fromhex(expected))
+        self.assertEqual(self.native_bytes(0x455190, 7), bytes.fromhex("8b 44 24 08 56 57 50"))
+        self.assertEqual(self.native_bytes(0x455197, 5),
+                         b"\xe8" + struct.pack("<i", 0x4564B0 - 0x45519C))
+        self.assertEqual(self.native_bytes(0x45519C, 4), bytes.fromhex("8b 4c 24 18"))
+        self.assertEqual(self.native_bytes(0x4551D6, 3), bytes.fromhex("c2 10 00"))
+
+    def test_toy_alignment_scale_fit_caps_target_distance_and_gates_each_offset_sign(self):
+        self.assertEqual(self.native_bytes(0x4ED930, 27), bytes.fromhex(
+            "8a 54 24 10 8b c8 84 d2 8b 01 8b 49 04 75 0c "
+            "8a 54 24 11 84 d2 0f 84 10 01 00 00"))
+        self.assertEqual(self.native_bytes(0x4EDA0B, 34), bytes.fromhex(
+            "3b d0 7e 02 8b d0 33 ed 3b fd 74 44 8b 8e cc 31 00 00 "
+            "8b c1 03 86 c8 31 00 00 0f af c2 99 f7 ff 2b c1"))
+        self.assertEqual(self.native_bytes(0x4EDA2D, 46), bytes.fromhex(
+            "8a 4c 24 10 84 c9 89 86 c8 31 00 00 75 0a 3b c5 7e 06 "
+            "89 ae c8 31 00 00 8a 44 24 11 84 c0 75 0e "
+            "39 ae c8 31 00 00 7d 06 89 ae c8 31 00 00"))
+        self.assertEqual(self.native_bytes(0x456A8F, 26), bytes.fromhex(
+            "8b 43 14 8b 4b 08 03 c8 89 4c 24 38 8b 4b 0c 03 c8 "
+            "89 4c 24 3c 8b 4b 10 03 c8"))
+
+    def test_toy_alignment_anchor_flags_choose_first_second_midpoint_or_no_translation(self):
+        self.assertEqual(self.native_bytes(0x4EDADE, 16), bytes.fromhex(
+            "8a 44 24 13 84 c0 8a 44 24 12 75 62 84 c0 75 71"))
+        self.assertEqual(self.native_bytes(0x4EDB4C, 32), bytes.fromhex(
+            "84 c0 75 44 8b 4c 24 50 8b 01 8b 49 04 2b c7 2b cd eb 0d "
+            "8b 7c 24 54 8b 07 2b c1 8b 4f 04 2b ca"))
+        self.assertEqual(self.native_bytes(0x4EDB10, 7), bytes.fromhex("99 2b fd 2b c2 03 f9"))
+        self.assertEqual(self.native_bytes(0x4EDB23, 11), bytes.fromhex(
+            "99 2b c2 8b 54 24 40 d1 f9 d1 f8"))
+        self.assertEqual(self.native_bytes(0x4EDB94, 24), bytes.fromhex(
+            "8b 06 8d 4c 24 38 51 8b ce ff 50 2c 53 8d 8e 84 30 00 00 e8 04 37 f6 ff"))
+        self.assert_native_export(1563, "??4BallState@@QAEAAV0@ABV0@@Z", 0x4512B0)
+        self.assert_native_export(6123, "?SetDrawRect@AlpoSprite@@UAEABU?$XTRect@HJ@@ABU2@@Z", 0x4A8040)
+        self.assertEqual(vtable_slots(self.native, 0x5B4DA8)[0][0x2C // 4], 0x4A8040)
+
+    def test_toy_alignment_mouth_placement_translates_by_pet_minus_selected_toy_ball(self):
+        self.assertEqual(self.native_bytes(0x4ED1C9, 6), bytes.fromhex("8b 86 68 3c 00 00"))
+        for call in (0x4ED1EA, 0x4ED225):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x455140 - call - 5))
+        self.assertEqual(self.native_bytes(0x4ED1FF, 6), bytes.fromhex("ff 92 14 03 00 00"))
+        self.assertEqual(self.native_bytes(0x4ED208, 6), bytes.fromhex("ff 95 e8 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4ED233, 8), bytes.fromhex("8b 4c 24 10 8b 54 24 18"))
+        self.assertEqual(self.native_bytes(0x4ED242, 6), bytes.fromhex("2b ca 8b 54 24 14"))
+        self.assertEqual(self.native_bytes(0x4ED24F, 4), bytes.fromhex("2b 54 24 1c"))
+        self.assertEqual(self.native_bytes(0x4ED25A, 6), bytes.fromhex("03 f9 03 d9 03 c2"))
+        self.assertEqual(self.native_bytes(0x4ED27B, 3), bytes.fromhex("ff 50 2c"))
+
+    def test_toy_alignment_hand_placement_uses_second_model_ball_and_shell_point(self):
+        self.assertEqual(self.native_bytes(0x4ED297, 6), bytes.fromhex("8b 86 6c 3c 00 00"))
+        self.assertEqual(self.native_bytes(0x4ED2B8, 5),
+                         b"\xe8" + struct.pack("<i", 0x455140 - 0x4ED2BD))
+        self.assertEqual(self.native_bytes(0x4ED2DF, 5),
+                         b"\xe8" + struct.pack("<i", 0x4783F0 - 0x4ED2E4))
+        self.assertEqual(self.native_bytes(0x4ED2E4, 21), bytes.fromhex(
+            "8b 88 f8 02 00 00 8b 54 24 08 8b 7c 24 0c 05 f8 02 00 00 2b ca"))
+        self.assertEqual(self.native_bytes(0x4ED2FD, 7), bytes.fromhex("8b 40 04 03 d1 2b c7"))
+        self.assertEqual(self.native_bytes(0x4ED310, 4), bytes.fromhex("03 f8 03 d1"))
+        self.assertEqual(self.native_bytes(0x4ED32F, 3), bytes.fromhex("ff 50 2c"))
+
+    def test_toy_alignment_distance_helpers_use_matching_mouth_and_hand_endpoints(self):
+        self.assertEqual(self.native_bytes(0x4ED579, 6), bytes.fromhex("8b 86 68 3c 00 00"))
+        self.assertEqual(self.native_bytes(0x4ED6E4, 6), bytes.fromhex("8b 86 6c 3c 00 00"))
+        for call in (0x4ED59A, 0x4ED5D5, 0x4ED67E, 0x4ED6FD):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x455140 - call - 5))
+        for snap, snap_modrm, convert, convert_modrm in (
+                (0x4ED5AF, 0x92, 0x4ED5B8, 0x95), (0x4ED652, 0x90, 0x4ED65F, 0x92)):
+            self.assertEqual(self.native_bytes(snap, 6), bytes([0xFF, snap_modrm, 0x14, 3, 0, 0]))
+            self.assertEqual(self.native_bytes(convert, 6), bytes([0xFF, convert_modrm, 0xE8, 0, 0, 0]))
+        for call in (0x4ED629, 0x4ED6C9):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x4783F0 - call - 5))
+        for address, expected in ((0x4ED62E, "8b 98 f8 02 00 00"), (0x4ED63A, "8b a8 fc 02 00 00"),
+                                   (0x4ED6CE, "8b b8 f8 02 00 00"), (0x4ED6DE, "8b 98 fc 02 00 00")):
+            self.assertEqual(self.native_bytes(address, 6), bytes.fromhex(expected))
+
+    def test_toy_alignment_fit_rounds_integer_squared_distances_but_query_helpers_truncate_float_squares(self):
+        self.assertEqual(self.native_bytes(0x4ED94B, 26), bytes.fromhex(
+            "2b f8 2b e9 8b d5 8b c7 0f af d5 0f af c7 03 d0 89 54 24 58 db 44 24 58 d9 fa"))
+        self.assertEqual(self.native_bytes(0x4ED965, 6), bytes.fromhex("dc 15 78 95 5a 00"))
+        self.assertEqual(self.native_bytes(0x4ED985, 6), bytes.fromhex("dc 1d 70 95 5a 00"))
+        self.assertEqual(self.native_bytes(0x4ED994, 3), bytes.fromhex("47 eb 36"))
+        self.assertEqual(self.native_bytes(0x4ED9FD, 5),
+                         b"\xe8" + struct.pack("<i", 0x45B320 - 0x4EDA02))
+        self.assertEqual(struct.unpack("<d", self.native_bytes(0x5A9570, 8))[0], .5)
+        self.assertEqual(struct.unpack("<d", self.native_bytes(0x5A9578, 8))[0], 0.0)
+        for start, call in ((0x4ED5FE, 0x4ED60E), (0x4ED69F, 0x4ED6AF), (0x4ED71E, 0x4ED72E)):
+            self.assertEqual(self.native_bytes(start, 16), bytes.fromhex(
+                "d9 c0 d8 c9 d9 c2 d8 cb de c1 d9 fa dd da dd d8"))
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x594300 - call - 5))
+        self.assertEqual(self.native_bytes(0x594300, 6), bytes.fromhex("ff 25 b0 73 5a 00"))
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A73B0], ("MSVCRT.dll", "_ftol"))
+
+    def test_pet_alignment_entries_modes_and_complete_native_bodies(self):
+        slots, _ = vtable_slots(self.native, 0x5B4DA8)
+        self.assertEqual([slots[i // 4] for i in (0x2F0, 0x300)], [0x4ECC30, 0x4ED340])
+        self.assert_native_export(2704, "?AlignToPet@ToySprite3D@@UAEXPAVPetSprite@@_N11@Z", 0x4ECC30)
+        self.assert_native_export(2702, "?AlignHeldToyToPet@ToySprite3D@@UAEXPAVPetSprite@@@Z", 0x4ED340)
+        self.assertEqual(sha256(self.native_bytes(0x4ECC30, 0x444)).hexdigest(),
+                         "8c9d689fd61e795ebb3af8df27cf358856c33bccabcf807b98804ff94ca65dbd")
+        self.assertEqual(sha256(self.native_bytes(0x4ED340, 0x225)).hexdigest(),
+                         "4da8d49138a884f7dd3750c186f440670b897c79cd77a4e3e407125461fe3b1d")
+        self.assertEqual(self.native_bytes(0x4ECC39, 15), bytes.fromhex(
+            "8b 87 a4 3c 00 00 83 f8 02 0f 85 c1 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4ECD09, 9), bytes.fromhex("83 f8 03 0f 85 5a 02 00 00"))
+
+    def test_pet_alignment_mode_two_projects_two_pet_balls_and_disables_all_four_flags(self):
+        for push, value, convert in ((0x4ECC74, 21, 0x4ECC92), (0x4ECCB6, 20, 0x4ECCBA)):
+            self.assertEqual(self.native_bytes(push, 2), bytes([0x6A, value]))
+            self.assertEqual(self.native_bytes(convert, 2)[0], 0xFF)
+            self.assertEqual(self.native_bytes(convert + 2, 4), struct.pack("<I", 0xE8))
+        for call in (0x4ECCA9, 0x4ECCD1):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x455140 - call - 5))
+        self.assertEqual(self.native_bytes(0x4ECC4C, 8), bytes.fromhex("b8 7f ff ff ff 83 c9 ff"))
+        self.assertEqual(self.native_bytes(0x4ECCD8, 18), bytes.fromhex(
+            "8d 44 24 2c 50 8d 4c 24 1c 8d 44 24 14 51 50 53 8b cf"))
+        self.assertEqual(self.native_bytes(0x4ECCEA, 26), bytes.fromhex(
+            "c6 44 24 3d 00 c6 44 24 3c 00 c6 44 24 48 00 c6 44 24 49 00 ff 92 10 03 00 00"))
+
+    def test_pet_alignment_mode_three_sets_two_aim_defaults_and_uses_snap_minus_ball_twenty(self):
+        self.assertEqual(self.native_bytes(0x4ECD12, 8), bytes.fromhex("6a 0c 8d 8f 58 1f 00 00"))
+        self.assertEqual(self.native_bytes(0x4ECD1F, 8), bytes.fromhex("6a 40 8d 8f a0 1e 00 00"))
+        for call in (0x4ECD1A, 0x4ECD27):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x469BE0 - call - 5))
+        self.assertEqual(self.native_bytes(0x4ECD30, 2), bytes.fromhex("6a 14"))
+        self.assertEqual(self.native_bytes(0x4ECD6E, 6), bytes.fromhex("ff 90 14 03 00 00"))
+        for call in (0x4ECD59, 0x4ECD90):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x455140 - call - 5))
+        self.assertEqual(self.native_bytes(0x4ECD95, 18), bytes.fromhex(
+            "8b 6c 24 14 8b 4c 24 1c 8b 5c 24 18 8b 54 24 10 2b e9"))
+        self.assertEqual(self.native_bytes(0x4ECDB2, 2), bytes.fromhex("2b da"))
+        self.assertEqual(self.native_bytes(0x4ECF5C, 11), bytes.fromhex(
+            "8b 07 56 8b cf ff 90 f8 02 00 00"))
+
+    def test_pet_alignment_general_mode_preserves_boolean_roles_and_mode_indexed_aims(self):
+        self.assertEqual(self.native_bytes(0x4ECF6C, 22), bytes.fromhex(
+            "8a 44 24 58 8b 74 24 50 84 c0 74 08 8b 8e 10 32 00 00 eb 02 33 c9"))
+        self.assertEqual(self.native_bytes(0x4ECF9B, 9), bytes.fromhex("74 07 bd 9a 02 00 00 eb 25"))
+        for address, field in ((0x4ECF82, 0x31FC), (0x4ECFB6, 0x31F8), (0x4ECFDB, 0x3200)):
+            self.assertEqual(self.native_bytes(address, 9), b"\x8b\x86" + struct.pack("<I", field) + b"\x03\xc8\x51")
+        for address, field in ((0x4ECF78, 0x3210), (0x4ECFAC, 0x320C), (0x4ECFD1, 0x3214)):
+            self.assertEqual(self.native_bytes(address, 6), b"\x8b\x8e" + struct.pack("<I", field))
+        for call in (0x4ECF8B, 0x4ECFBF, 0x4ECFE4):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x490760 - call - 5))
+        self.assertEqual(self.native_bytes(0x4ECFE9, 21), bytes.fromhex(
+            "8b 4c 24 58 8b 17 83 c4 04 51 50 55 53 8b cf ff 92 10 01 00 00"))
+        for address, instruction, field in ((0x4ED00A, "8b 84 97", 0x3C88),
+                                             (0x4ED01D, "8b 94 8f", 0x3C94),
+                                             (0x4ED036, "8b 8c 87", 0x3C7C)):
+            self.assertEqual(self.native_bytes(address, 7), bytes.fromhex(instruction) + struct.pack("<I", field))
+        for call in (0x4ED012, 0x4ED02B, 0x4ED044):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x469BE0 - call - 5))
+
+    def test_pet_alignment_all_modes_mark_pet_dirty_with_toy_rect_then_region(self):
+        pet, _ = vtable_slots(self.native, 0x5B7E28)
+        self.assertEqual([pet[i // 4] for i in (0x44, 0x48)], [0x420840, 0x4207B0])
+        self.assert_native_export(6106, "?SetDirty@AlpoSprite@@UAEABU?$XTRect@HJ@@ABU2@_N@Z", 0x4207B0)
+        self.assert_native_export(6107, "?SetDirty@AlpoSprite@@UAEABVXRegion@@ABV2@_N@Z", 0x420840)
+        self.assertEqual(self.native_bytes(0x4ED049, 33), bytes.fromhex(
+            "8b 17 8b 1e 6a 00 8b cf ff 52 28 50 8b ce ff 53 48 "
+            "8b 06 81 c7 60 01 00 00 6a 00 57 8b ce ff 50 44"))
+        for call in (0x4ECD04, 0x4ECF67):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe9" + struct.pack("<i", 0x4ED049 - call - 5))
+
+    def test_pet_alignment_held_vector_uses_cursor_and_signed_cosine_division(self):
+        self.assertEqual(self.native_bytes(0x4ED357, 6), bytes.fromhex("ff 90 14 03 00 00"))
+        self.assertEqual(self.native_bytes(0x4ED360, 6), bytes.fromhex("ff 95 e8 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4ED37D, 5),
+                         b"\xe8" + struct.pack("<i", 0x455140 - 0x4ED382))
+        self.assertEqual(self.native_bytes(0x4ED387, 16), bytes.fromhex(
+            "8b 7c 24 10 8b 90 f8 02 00 00 2b fa 89 7c 24 18"))
+        self.assertEqual(self.native_bytes(0x4ED39C, 12), bytes.fromhex(
+            "8b b0 fc 02 00 00 8b 4c 24 14 2b f1"))
+        self.assertEqual(self.native_bytes(0x4ED3A8, 11), bytes.fromhex(
+            "8b 8b f8 31 00 00 b8 67 66 66 66"))
+        self.assertEqual(self.native_bytes(0x4ED3B7, 18), bytes.fromhex(
+            "8b 0c 8d 74 94 66 00 f7 e9 d1 fa 8b c2 c1 e8 1f 03 d0"))
+        self.assertEqual(self.native_bytes(0x4ED3CF, 8), bytes.fromhex("0f af d6 0f af cd 03 ca"))
+        self.assertEqual(self.native_bytes(0x4ED3E3, 7), bytes.fromhex("d9 fa e8 16 6f 0a 00"))
+        self.assertEqual(self.native_bytes(0x4ED3EA, 28), bytes.fromhex(
+            "85 c0 89 44 24 28 75 08 85 ff 0f 84 57 01 00 00 "
+            "85 ed 75 08 85 f6 0f 84 4b 01 00 00"))
+
+    def test_pet_alignment_angle_pairs_round_then_update_pitch_roll_before_placement(self):
+        for address, first, second in ((0x4ED412, 0x28, 0x18), (0x4ED4AA, 0x20, 0x1C),
+                                        (0x4ECE19, 0x58, 0x20), (0x4ECEB5, 0x28, 0x24)):
+            self.assertEqual(self.native_bytes(address, 22), bytes.fromhex(
+                f"db 44 24 {first:02x} db 44 24 {second:02x} d9 f3 "
+                "dc 0d 78 76 5a 00 dc 35 58 ad 66 00"))
+        for address in (0x4ED448, 0x4ED480, 0x4ED4E0, 0x4ED518,
+                         0x4ECE4F, 0x4ECE87, 0x4ECEEB, 0x4ECF23):
+            self.assertEqual(self.native_bytes(address, 6), bytes.fromhex("dc 1d 70 95 5a 00"))
+        self.assertEqual(self.native_bytes(0x4ED536, 10), bytes.fromhex(
+            "83 c7 c0 8d 8b 98 02 00 00 57"))
+        self.assertEqual(self.native_bytes(0x4ECF41, 10), bytes.fromhex(
+            "83 c3 c0 8d 8f 98 02 00 00 53"))
+        for call in (0x4ED540, 0x4ED54C, 0x4ECF4B, 0x4ECF57):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x469BE0 - call - 5))
+        self.assertEqual(self.native_bytes(0x4ED551, 10), bytes.fromhex(
+            "8b 03 8b cb ff 90 fc 02 00 00"))
+
+    def test_pet_alignment_cosine_table_is_centered_signed_and_scaled_by_256(self):
+        self.assert_native_export(5192, "?InitMath@@YAXXZ", 0x490590)
+        self.assertEqual(sha256(self.native_bytes(0x490590, 0x170)).hexdigest(),
+                         "af5cc69bd92e741143c373979e095e273921feb571f5c9d559f2474f41c61aae")
+        self.assertEqual(struct.unpack("<d", self.native_bytes(0x5AB4D8, 8))[0], math.pi)
+        self.assertEqual(struct.unpack("<d", self.native_bytes(0x5AB4F0, 8))[0], 1 / 128)
+        self.assertEqual(self.native_bytes(0x490E10, 0x17), bytes.fromhex(
+            "a1 d8 b4 5a 00 8b 0d dc b4 5a 00 a3 88 96 66 00 89 0d 8c 96 66 00 c3"))
+        self.assertEqual(self.native_bytes(0x4905BD, 33), bytes.fromhex(
+            "8d 56 80 89 54 24 04 db 44 24 04 dc 0d 88 96 66 00 "
+            "dc 0d f0 b4 5a 00 d9 c0 d9 ff dc 0d 78 76 5a 00"))
+        self.assertEqual(self.native_bytes(0x490654, 7), bytes.fromhex("89 04 b5 74 92 66 00"))
+        self.assertEqual(self.native_bytes(0x4906DC, 13), bytes.fromhex(
+            "46 81 fe 00 01 00 00 0f 8e d4 fe ff ff"))
+        self.assertEqual(self.native_bytes(0x4906E9, 10), bytes.fromhex(
+            "c7 05 90 96 66 00 74 94 66 00"))
+
+    def test_pet_alignment_rotation_setter_skips_666_and_keeps_inclusive_signed_endpoints(self):
+        self.assert_native_export(6314, "?SetXYZRotation@ScriptSprite@@UAEXHHH_N@Z", 0x47F530)
+        self.assertEqual(sha256(self.native_bytes(0x47F530, 0xCC)).hexdigest(),
+                         "6b6343f030d763276edb6b304bded6568b4868587ad13ed348aca89d29bb1880")
+        self.assertEqual(self.native_bytes(0x47F530, 15), bytes.fromhex(
+            "8a 44 24 10 56 84 c0 8b 44 24 08 8b f1 74 54"))
+        for lower, upper in ((0x47F53F, 0x47F544), (0x47F55B, 0x47F560), (0x47F577, 0x47F57C),
+                              (0x47F593, 0x47F598), (0x47F5B6, 0x47F5BB), (0x47F5D9, 0x47F5DE)):
+            self.assertEqual(self.native_bytes(lower, 4), bytes.fromhex("83 f8 80 7c"))
+            self.assertEqual(self.native_bytes(upper, 6), bytes.fromhex("3d 80 00 00 00 7f"))
+        for call in (0x47F552, 0x47F56E, 0x47F58A):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x469B20 - call - 5))
+        for call in (0x47F5AD, 0x47F5D0, 0x47F5F3):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x469BE0 - call - 5))
+        for address, field in ((0x47F5A6, 0x384), (0x47F5C9, 0x214), (0x47F5EC, 0x2CC)):
+            self.assertEqual(self.native_bytes(address, 7), b"\xc6\x86" + struct.pack("<I", field) + b"\0")
+
+    def test_tug_lifecycle_user_entry_sets_raw_pet_mode_three_and_hides_model_ball_thirteen(self):
+        self.assert_native_export(3861, "?Execute@StateUserTugToyTugging@@UAEXAAVCharacterSprite@@_N1@Z",
+                                  0x57C950)
+        self.assertEqual(self.native_bytes(0x57C971, 15), bytes.fromhex(
+            "8a 44 24 44 83 c4 14 84 c0 0f 84 ff 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57C9AC, 22), bytes.fromhex(
+            "89 b2 a0 3c 00 00 8b 86 9c 4a 00 00 c7 80 a4 3c 00 00 03 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57C9A6, 4), bytes.fromhex("6a 0d 6a 03"))
+        self.assertEqual(self.native_bytes(0x57C9D0, 14), bytes.fromhex(
+            "50 6a 00 6a ff 53 8b ce ff 97 fc 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57C9E4, 4), bytes.fromhex("6a 00 6a 0d"))
+        self.assertEqual(self.native_bytes(0x57C9EE, 5),
+                         b"\xe8" + struct.pack("<i", 0x456FF0 - 0x57C9F3))
+        self.assertEqual(self.native_bytes(0x57CA7F, 18), bytes.fromhex(
+            "8a 44 24 34 84 c0 74 14 8b 16 8b ce ff 92 28 06 00 00"))
+        pet = vtable_slots(self.native, 0x5B7E28)[0]
+        self.assertEqual((pet[0xFC // 4], pet[0x628 // 4]), (0x47F200, 0x57D240))
+        self.assert_native_export(6095,
+                                  "?SetControlSprite@ScriptSprite@@UAEPAV1@PAV1@W4EShiftMode@@W4EStackMode@@HH@Z",
+                                  0x47F200)
+
+    def test_tug_lifecycle_cleanup_clears_pointer_selects_mode_and_restores_visibility(self):
+        self.assert_native_export(3546, "?EndUserTugToyTugging@PetSprite@@UAEXXZ", 0x57D240)
+        self.assertEqual(sha256(self.native_bytes(0x57D240, 0xD6)).hexdigest(),
+                         "ae7d5b63bb53d65aa68c11a89aab488dd7ca28a3be46578c4faf98109f8d2506")
+        self.assertEqual(self.native_bytes(0x57D244, 25), bytes.fromhex(
+            "8a 86 88 4b 00 00 84 c0 75 0f 8b 06 68 9a 02 00 00 6a ff ff 90 a0 03 00 00"))
+        self.assertEqual(self.native_bytes(0x57D2A5, 20), bytes.fromhex(
+            "8b 86 9c 4a 00 00 85 c0 74 43 c7 80 a0 3c 00 00 00 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57D2BF, 30), bytes.fromhex(
+            "39 86 0c 33 00 00 75 0c c7 80 a4 3c 00 00 01 00 00 00 eb 0a "
+            "c7 80 a4 3c 00 00 00 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57D2E3, 4), bytes.fromhex("6a 01 6a 0d"))
+        self.assertEqual(self.native_bytes(0x57D2ED, 5),
+                         b"\xe8" + struct.pack("<i", 0x456FF0 - 0x57D2F2))
+        self.assert_native_export(6333, "?ShowOrHideBall@XBallz@@QAEXH_N@Z", 0x456FF0)
+        self.assertEqual(self.native_bytes(0x456FF0, 0x20), bytes.fromhex(
+            "8b 49 0c 8a 44 24 08 84 c0 8b 91 84 01 00 00 8b 4c 24 04 "
+            "0f 94 c0 88 84 0a cc 35 00 00 c2 08 00"))
+        for call in (0x57D2F8, 0x57D303, 0x57D30E):
+            self.assertEqual(self.native_bytes(call, 5), b"\xe8" + struct.pack("<i", 0x469B80 - call - 5))
+
+    def test_tug_lifecycle_constructor_default_and_distinct_drop_area_resets(self):
+        self.assertEqual(self.native_bytes(0x4EBF6E, 2), bytes.fromhex("33 db"))
+        self.assertEqual(self.native_bytes(0x4EC085, 16), bytes.fromhex(
+            "89 9e a0 3c 00 00 c7 86 a4 3c 00 00 01 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4EC7BB, 2), bytes.fromhex("33 db"))
+        self.assertEqual(self.native_bytes(0x4EC81C, 15), bytes.fromhex(
+            "8b 8e 64 33 00 00 8d 86 58 33 00 00 3b cb 74"))
+        self.assertEqual(self.native_bytes(0x4EC848, 13), bytes.fromhex(
+            "89 58 0c 8b 06 8b ce 89 9e a0 3c 00 00"))
+        self.assertEqual(self.native_bytes(0x4AF553, 7), bytes.fromhex("ff 52 20 84 c0 74 23"))
+        self.assertEqual(self.native_bytes(0x4AF55E, 2), bytes.fromhex("6a 05"))
+        self.assertEqual(self.native_bytes(0x4AF565, 12), bytes.fromhex(
+            "ff 92 8c 01 00 00 83 f8 64 75 0d 8b"))
+        self.assertEqual(self.native_bytes(0x4AF577, 6), bytes.fromhex("89 98 a0 3c 00 00"))
+
+    def test_user_tug_update_complete_body_includes_post_return_action_selection(self):
+        self.assertEqual(vtable_slots(self.native, 0x5BF7C4)[0][1], 0x57C950)
+        self.assertEqual(sha256(self.native_bytes(0x57C950, 0x619)).hexdigest(),
+                         "fd793adac3cb66aa0bd0b86f85fee2eb6a2de9170cc8abdc18f93b84c02c3cef")
+        self.assertEqual(self.native_bytes(0x57CEC9, 6), bytes.fromhex("c2 0c 00 83 ff 14"))
+        self.assertEqual(self.native_bytes(0x57CF64, 5),
+                         b"\xe9" + struct.pack("<i", 0x57CE78 - 0x57CF69))
+        self.assert_native_export(6533, "?UserTugSprite1@PetSprite@@UAEXPAVAlpoSprite@@@Z", 0x4F5870)
+        self.assertEqual(self.native_bytes(0x4F5878, 16), bytes.fromhex(
+            "8b 96 1c 4b 00 00 8d 8e 10 4b 00 00 3b c2 74 39"))
+        self.assertEqual(self.native_bytes(0x4F58C1, 14), bytes.fromhex(
+            "8b 16 6a 05 6a 00 8b ce ff 92 84 00 00 00"))
+        self.assertEqual(self.native_bytes(0x4F58CF, 9), bytes.fromhex("6a 3d 8b ce e8 18 da fd ff"))
+        self.assert_native_export(5591, "?NewState@PetSprite@@QAEXW4PetState@@@Z", 0x4D32F0)
+
+    def test_user_tug_update_samples_toy_hand_pet_universal_three_and_cursor_hold_point(self):
+        self.assertEqual(self.native_bytes(0x57CA9B, 22), bytes.fromhex(
+            "8b be 9c 4a 00 00 8b cf 8b 87 6c 3c 00 00 8b 17 8b af 80 30 00 00"))
+        self.assertEqual(self.native_bytes(0x57CAC4, 5),
+                         b"\xe8" + struct.pack("<i", 0x455140 - 0x57CAC9))
+        self.assertEqual(self.native_bytes(0x57CACB, 10), bytes.fromhex(
+            "6a 03 8b ce ff 97 e8 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57CADD, 6), bytes.fromhex("ff 97 f8 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57CAE3, 5),
+                         b"\xe8" + struct.pack("<i", 0x4BA5A0 - 0x57CAE8))
+        self.assertEqual(self.native_bytes(0x57CAEA, 10), bytes.fromhex(
+            "8d 4c 24 18 51 8b c8 ff 52 34"))
+        self.assert_native_export(4168, "?GetBallPoint@ScriptSprite@@UAE?AU?$XTPoint@H@@H@Z", 0x47F0C0)
+        pet = vtable_slots(self.native, 0x5B7E28)[0]
+        self.assertEqual((pet[0xE8 // 4], pet[0xF8 // 4]), (0x57D6D0, 0x47F0C0))
+
+    def test_user_tug_update_subtracts_rounded_distances_then_snapshots_z_offset(self):
+        self.assertEqual(self.native_bytes(0x57CAF4, 44), bytes.fromhex(
+            "8b 5c 24 14 8b 54 24 1c 8b 6c 24 10 8b 7c 24 18 "
+            "8b cb 8b c5 2b ca 2b c7 8b d1 0f af d1 8b c8 0f af c8 03 d1 "
+            "89 54 24 30 db 44 24 30"))
+        self.assertEqual(self.native_bytes(0x57CB8A, 34), bytes.fromhex(
+            "8b 44 24 20 8b 54 24 24 2b e8 2b da 8b d3 8b c5 "
+            "0f af d3 0f af c5 03 d0 89 54 24 30 db 44 24 30 d9 fa"))
+        for address in (0x57CB42, 0x57CB74, 0x57CBCC, 0x57CC04):
+            self.assertEqual(self.native_bytes(address, 6), bytes.fromhex("dc 1d 70 95 5a 00"))
+        self.assertEqual(self.native_bytes(0x57CC20, 30), bytes.fromhex(
+            "8b 8e 9c 4a 00 00 2b f8 8a 86 6c 4b 00 00 89 7c 24 34 "
+            "8b a9 c8 31 00 00 84 c0 89 6c 24 30"))
+        self.assertEqual(self.native_bytes(0x57CC3E, 6), bytes.fromhex("0f 85 cb 01 00 00"))
+
+    def test_user_tug_update_rng_draws_precede_cursor_check_and_layer_gate_is_after_chance(self):
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A73A8], ("MSVCRT.dll", "rand"))
+        self.assertEqual(self.native_bytes(0x57CC44, 6), bytes.fromhex("8b 1d a8 73 5a 00"))
+        for call, cutoff, jump in ((0x57CC4A, 5, 0x7D), (0x57CC7F, 10, 0x7D),
+                                    (0x57CD0C, 50, 0x7C), (0x57CD8F, 50, 0x7C)):
+            self.assertEqual(self.native_bytes(call, 17), bytes.fromhex(
+                f"ff d3 c1 f8 02 99 b9 64 00 00 00 f7 f9 83 fa {cutoff:02x} {jump:02x}"))
+        self.assertEqual(self.native_bytes(0x57CC5E, 14), bytes.fromhex(
+            "6a 02 8b ce ff 92 94 00 00 00 85 c0 75 13"))
+        self.assertEqual(self.native_bytes(0x57CC6E, 17), bytes.fromhex(
+            "6a 02 6a 01 68 d3 02 00 00 8b ce ff 90 d0 08 00 00"))
+        self.assertEqual(self.native_bytes(0x57CC93, 10), bytes.fromhex(
+            "6a 26 8b ce ff 92 20 08 00 00"))
+        self.assertEqual(self.native_bytes(0x57D66D, 5), bytes.fromhex("83 f8 01 75 1d"))
+        self.assert_native_export(5730, "?PushDogLayeredAction@PetSprite@@UAEXHHH@Z", 0x57D660)
+        self.assert_native_export(4597, "?GetLayeredFramesRemaining@ScriptSprite@@UBEHH@Z", 0x480550)
+        self.assert_native_export(5485, "?MapAndPlayPetSound@PetSprite@@UAEXW4PetSoundType@@@Z", 0x56E230)
+
+    def test_user_tug_update_cursor_predicate_accepts_cursor_itself_and_rejects_null(self):
+        self.assert_native_export(5334, "?IsSpriteBeingHeldByCursor1@CharacterSprite@@UBE_NPAVAlpoSprite@@@Z",
+                                  0x4B5710)
+        self.assertEqual(self.native_bytes(0x4B5710, 0x38), bytes.fromhex(
+            "56 8b 74 24 08 85 f6 74 29 8b 06 57 8b ce ff 90 1c 02 00 00 "
+            "8b f8 e8 75 4e 00 00 3b f8 5f 74 09 e8 6b 4e 00 00 3b f0 75 09 "
+            "b8 01 00 00 00 5e c2 04 00 33 c0 5e c2 04 00"))
+        self.assertEqual(self.native_bytes(0x57CCA8, 14), bytes.fromhex(
+            "ff 92 30 03 00 00 84 c0 0f 85 b7 00 00 00"))
+
+    def test_user_tug_update_cursor_loss_attaches_before_finish_choice_and_preserves_samples(self):
+        self.assert_native_export(2750,
+                                  "?AttachSprite@CharacterSprite@@UAEXPAVAlpoSprite@@HW4E3DToyAttach@@H0_NW4EStackMode@@@Z",
+                                  0x4B6C90)
+        self.assertEqual(self.native_bytes(0x57CCC4, 29), bytes.fromhex(
+            "6a 00 6a 01 50 6a ff 6a 01 6a 03 8b ce ff 95 e8 00 00 00 "
+            "50 57 8b ce ff 95 94 03 00 00"))
+        self.assertEqual(self.native_bytes(0x57CCE1, 23), bytes.fromhex(
+            "c6 86 88 4b 00 00 01 8b 86 9c 4a 00 00 c7 80 a4 3c 00 00 01 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57CCFE, 14), bytes.fromhex(
+            "3d ce 00 00 00 74 32 3d cd 00 00 00 75 12"))
+        self.assertEqual(self.native_bytes(0x57CD3F, 13), bytes.fromhex(
+            "c6 86 6c 4b 00 00 01 ff 90 84 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57CD50, 6), bytes.fromhex("ff 92 bc 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57CD58, 13), bytes.fromhex(
+            "68 d5 00 00 00 8b ce ff 90 b8 08 00 00"))
+        self.assertEqual(self.native_bytes(0x57CD65, 13), bytes.fromhex(
+            "8b 6c 24 30 8b 7c 24 34 83 ff 32 7f 09"))
+
+    def test_user_tug_update_break_thresholds_are_strict_and_finish_choice_uses_existing_action(self):
+        self.assertEqual(self.native_bytes(0x57CD6D, 14), bytes.fromhex(
+            "83 ff 32 7f 09 83 fd 1e 0f 8e 94 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57CD81, 14), bytes.fromhex(
+            "3d d3 00 00 00 74 4f 3d cb 00 00 00 75 12"))
+        self.assertEqual(self.native_bytes(0x57CD9C, 5), bytes.fromhex("83 fa 32 7c 36"))
+        self.assertEqual(self.native_bytes(0x57CDD9, 19), bytes.fromhex(
+            "6a 05 6a 02 8b ce c6 86 6c 4b 00 00 01 ff 90 84 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57CDF0, 6), bytes.fromhex("ff 92 bc 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57CDF8, 23), bytes.fromhex(
+            "68 d1 00 00 00 8b ce ff 90 b8 08 00 00 8b 16 8b ce ff 92 28 06 00 00"))
+
+    def test_user_tug_update_immediate_exits_report_plan_status_not_direct_new_state(self):
+        self.assertEqual(vtable_slots(self.native, 0x5BF1EC)[0][0x5C // 4], 0x51BB30)
+        self.assert_native_export(6220, "?SetPlanStepStatus@GoalManager@@UAEXW4PlanStatus@@@Z", 0x51BB30)
+        self.assertEqual(self.native_bytes(0x51BB30, 0x12), bytes.fromhex(
+            "8b 41 14 8b 54 24 04 89 50 74 8b 01 ff 50 14 c2 04 00"))
+        self.assertEqual(self.native_bytes(0x57CD1E, 15), bytes.fromhex(
+            "8b b6 50 3d 00 00 6a 03 8b ce 8b 16 ff 52 5c"))
+        self.assertEqual(self.native_bytes(0x57CDA3, 29), bytes.fromhex(
+            "6a 00 8b ce ff 92 b4 00 00 00 8b 06 6a 00 6a 01 "
+            "68 09 02 00 00 8b ce ff 90 c8 08 00 00"))
+        self.assertEqual(self.native_bytes(0x57CDC0, 13), bytes.fromhex(
+            "8b 8e 50 3d 00 00 6a 03 8b 11 ff 52 5c"))
+        self.assertEqual(self.native_bytes(0x57CE3B, 15), bytes.fromhex(
+            "8b b6 50 3d 00 00 6a 03 8b ce 8b 16 ff 52 5c"))
+
+    def test_user_tug_update_script_gate_checks_boolean_before_output_and_finish_latch(self):
+        self.assertEqual(self.native_bytes(0x57CE0F, 34), bytes.fromhex(
+            "8b 06 8d 4c 24 2c 51 8b ce ff 90 a0 04 00 00 84 c0 "
+            "0f 85 9c 00 00 00 f6 44 24 2c 01 0f 84 91 00 00 00"))
+        self.assertEqual(self.native_bytes(0x57CE31, 10), bytes.fromhex(
+            "8a 86 6c 4b 00 00 84 c0 74 19"))
+        self.assert_native_export(5681, "?PopScript@PetSprite@@UAE_NPAH@Z", 0x4D35D0)
+        self.assertEqual(self.native_bytes(0x4D35D8, 22), bytes.fromhex(
+            "8b 8e 18 3e 00 00 8b 90 68 03 00 00 3b ca 75 06 b0 01 5e c2 04 00"))
+        self.assertEqual(self.native_bytes(0x57CEB3, 15), bytes.fromhex(
+            "8b 16 8d 44 24 2c 50 8b ce ff 92 a0 04 00 00"))
+
+    def test_user_tug_update_completed_action_rules_keep_negative_and_low_pull_boundaries(self):
+        self.assertEqual(self.native_bytes(0x57CE54, 36), bytes.fromhex(
+            "85 ff 7d 74 85 ed 75 70 8b 96 30 4b 00 00 33 c0 "
+            "81 fa cd 00 00 00 0f 94 c0 05 cd 00 00 00 89 86 30 4b 00 00"))
+        self.assertEqual(self.native_bytes(0x57CECC, 9), bytes.fromhex("83 ff 14 7f 33 85 ed 7f 2f"))
+        self.assertEqual(self.native_bytes(0x57CEDB, 41), bytes.fromhex(
+            "3d ce 00 00 00 75 0c c7 86 30 4b 00 00 cd 00 00 00 eb 8a "
+            "3d d3 00 00 00 75 83 c7 86 30 4b 00 00 cb 00 00 00 e9 74 ff ff ff"))
+        self.assertEqual(self.native_bytes(0x57CF04, 19), bytes.fromhex(
+            "8b 8e 30 4b 00 00 b8 cb 00 00 00 3b c8 0f 85 5b ff ff ff"))
+
+    def test_user_tug_update_pull_action_enqueues_signed_cursor_stream_before_action_then_zero_stream(self):
+        self.assert_native_export(6045, "?SetAimRate@Fudger@@QAEXJ@Z", 0x469C90)
+        self.assertEqual(self.native_bytes(0x57CF17, 23), bytes.fromhex(
+            "6a 64 8d 8e e0 01 00 00 c7 86 30 4b 00 00 d3 00 00 00 e8 62 cd ee ff"))
+        self.assertEqual(self.native_bytes(0x57CF33, 7), bytes.fromhex("66 8b 80 94 36 00 00"))
+        self.assertEqual(self.native_bytes(0x57CF42, 34), bytes.fromhex(
+            "68 63 00 00 40 6a 03 52 8b 96 04 3e 00 00 0f bf c0 52 50 "
+            "68 61 00 00 40 56 ff 91 90 00 00 00 83 c4 1c"))
+        self.assertEqual(self.native_bytes(0x57CE78, 17), bytes.fromhex(
+            "8b 86 30 4b 00 00 8b 16 50 8b ce ff 92 b8 08 00 00"))
+        self.assertEqual(self.native_bytes(0x57CE89, 12), bytes.fromhex(
+            "81 be 30 4b 00 00 d3 00 00 00 75 1e"))
+        self.assertEqual(self.native_bytes(0x57CE97, 28), bytes.fromhex(
+            "68 63 00 00 40 6a 00 6a 00 6a 00 6a 00 68 61 00 00 40 56 "
+            "ff 91 90 00 00 00 83 c4 1c"))
+
+    def test_user_tug_update_unified_actions_keep_species_maps_and_missing_action_fallback(self):
+        self.assert_native_export(5489, "?MapFromUAction@PetSprite@@UAEHW4UAction@@@Z", 0x57D460)
+        for action, cat, dog in ((0xCB, -1, 399), (0xCD, -1, 403), (0xCE, -1, 401),
+                                 (0xD1, -1, 495), (0xD3, -1, 742), (0xD5, -1, 537),
+                                 (0x209, 859, 358)):
+            for base, expected in ((0x6527FC, cat), (0x65335C, dog)):
+                self.assertEqual(struct.unpack("<i", self.native_bytes(base + action * 4, 4))[0], expected)
+        self.assertEqual(self.native_bytes(0x57D492, 36), bytes.fromhex(
+            "8b 11 6a 01 ff 92 8c 01 00 00 85 c0 75 0b "
+            "8b 04 b5 fc 27 65 00 5e c2 04 00 8b 04 b5 5c 33 65 00 5e c2 04 00"))
+        self.assertEqual(self.native_bytes(0x57D411, 5), bytes.fromhex("83 f8 ff 75 31"))
+        self.assertEqual(self.native_bytes(0x57D43C, 11), bytes.fromhex(
+            "f7 d8 1b c0 24 c7 05 4a 01 00 00"))
+        self.assertEqual(self.native_bytes(0x57D447, 15), bytes.fromhex(
+            "8b 16 6a 00 6a ff 50 8b ce ff 92 ac 00 00 00"))
+
+    def test_user_tug_target_command_descriptor_and_dispatch_are_not_rotation(self):
+        specs = {spec.opcode: spec for spec in command_table(self.native.data)}
+        for opcode, name, arity, signature, index, target in (
+            (0x61, "targetSprite4", 4, "o###", 57, 0x4844B7),
+            (0x63, "endPos", 0, "", 0, 0x48272F),
+        ):
+            spec = specs[0x40000000 + opcode]
+            self.assertEqual((spec.name, spec.argument_count, spec.type_signature), (name, arity, signature))
+            self.assertEqual(self.native_bytes(0x485450 + opcode, 1), bytes([index]))
+            self.assertEqual(self.native_bytes(0x485360 + index * 4, 4), struct.pack("<I", target))
+        self.assertEqual(sha256(self.native_bytes(0x4844B7, 0x1A9)).hexdigest(),
+                         "4bc97116e7c51c5e353eb6813967c1b33d947facedb52eb423269a0fb132c30e")
+
+    def test_user_tug_target_nonzero_token_resolves_before_smart_pointer_and_parameter_writes(self):
+        self.assert_native_export(4919,
+                                  "?GetSpritePtrFromGenericType@CharacterSprite@@UBEPAVXSprite@@W4EScriptSpriteToken@@@Z",
+                                  0x4B6950)
+        self.assertEqual(vtable_slots(self.native, 0x5B7E28)[0][0x118 // 4], 0x4B6950)
+        for address, encoded in (
+            (0x4844E1, "85 c0 0f 85 85 00 00 00"),
+            (0x48456E, "8b 16 50 8b ce ff 92 18 01 00 00"),
+            (0x484579, "8b 96 74 33 00 00 8d 8e 68 33 00 00 3b c2 74 39"),
+            (0x4845A5, "85 c0 89 41 0c 74 16"),
+            (0x4845EC, "89 86 5c 30 00 00"),
+            (0x48461C, "89 86 60 30 00 00"),
+            (0x484643, "89 86 64 30 00 00"),
+            (0x484655, "89 86 64 30 00 00"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+
+    def test_user_tug_target_zero_unlinks_but_only_consumes_remaining_parameters(self):
+        for address, encoded in (
+            (0x4844E9, "8b 8e 74 33 00 00 8d 86 68 33 00 00 85 c9 74 23"),
+            (0x4844F9, "8b 48 04 3b c8 74 15 8b 50 08 89 51 08 8b 48 08 "
+                       "8b 50 04 89 51 04 89 40 08 89 40 04"),
+            (0x484515, "c7 40 0c 00 00 00 00"),
+            (0x48455E, "0f 85 5f f2 ff ff"),
+            (0x484569, "e9 5c f2 ff ff"),
+            (0x4837C3, "40 89 81 98 00 00 00"),
+            (0x4837EF, "40 89 81 98 00 00 00 e9 34 ef ff ff"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+        self.assertEqual(sha256(self.native_bytes(0x4837C3, 0x38)).hexdigest(),
+                         "7dbe7850f3aa228b3ed19ae10d0ad7dc8332ffbdcac3f965c7437b752ae1cef5")
+        self.assert_native_export(5883, "?ResolveRand@Stack@@QAEJXZ", 0x48D6C0)
+        for address in (0x484537, 0x484564, 0x4837E5):
+            self.assertEqual(self.native_bytes(address, 5),
+                             b"\xe8" + struct.pack("<i", 0x48D6C0 - address - 5))
+
+    def test_user_tug_target_ids_use_signed_threshold_and_first_matching_sprite_word(self):
+        for address, encoded in (
+            (0x4B6996, "83 fe 64 7c 55"),
+            (0x4B699B, "8b 15 60 a8 66 00"),
+            (0x4B69A8, "8b 3d 5c a8 66 00 8b cf"),
+            (0x4B69B0, "8b 29 66 39 b5 94 36 00 00 74 1e 40 83 c1 04 3b c2 7c ed"),
+            (0x4B69C3, "5d 5f 33 c0"),
+            (0x4B69D9, "8b 04 87"),
+            (0x4B69F0, "85 f6 0f 8c ec 00 00 00"),
+            (0x4B6AE4, "8b 4c 24 28 5f 33 c0 5e 64 89 0d 00 00 00 00 83 c4 2c c2 04 00"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+
+    def test_user_tug_plan_progress_requires_enabled_goal_processing_and_active_goal(self):
+        manager = vtable_slots(self.native, 0x5BF1EC)[0]
+        self.assertEqual((manager[0x14 // 4], manager[0x50 // 4]), (0x51B520, 0x51CBD0))
+        self.assert_native_export(6518, "?UpdateGoals@GoalManager@@UAEXXZ", 0x51B520)
+        for address, encoded in (
+            (0x51BB30, "8b 41 14 8b 54 24 04 89 50 74 8b 01 ff 50 14 c2 04 00"),
+            (0x51B526, "8a 46 20 84 c0 0f 84 58 01 00 00"),
+            (0x51B560, "bb 01 00 00 00"),
+            (0x51B64A, "8b 46 14 8b 48 34"),
+            (0x51B67A, "3b cb 75 0b 8b 16 83 c0 40 50 8b ce ff 52 50"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+
+    def test_user_tug_plan_status_three_selects_phase_two_before_plan_dispatch(self):
+        self.assert_native_export(6524, "?UpdatePlan@GoalManager@@UAEXAAVPlanToken@@@Z", 0x51CBD0)
+        self.assertEqual(sha256(self.native_bytes(0x51CBD0, 0x105)).hexdigest(),
+                         "17f0449709269b0b62b34758abc30f3fc02e2ed045196b094f56e3f4f541cfce")
+        self.assertEqual(struct.unpack("<6I", self.native_bytes(0x51CCD8, 24)),
+                         (0x51CC23, 0x51CC82, 0x51CC2C, 0x51CC54, 0x51CC60, 0x51CC6C))
+        for address, encoded in (
+            (0x51CC54, "8b 07 6a 02 56 8b cf ff 50 64 eb 22"),
+            (0x51CC60, "8b 17 6a 03 56 8b cf ff 52 64 eb 16"),
+            (0x51CC6C, "8b 07 56 8b cf ff 50 60 c7 46 34 01 00 00 00 c7 46 4c ff ff ff ff"),
+            (0x51CC82, "8b 4f 10 56 8b 11 ff 92 f8 02 00 00"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+
+    def test_user_tug_plan_phase_helpers_preserve_signed_remainder_and_reset_only_step_counters(self):
+        manager = vtable_slots(self.native, 0x5BF1EC)[0]
+        self.assertEqual((manager[0x60 // 4], manager[0x64 // 4]), (0x51CCF0, 0x51CD20))
+        self.assert_native_export(2699, "?AdvanceToNextStep@GoalManager@@UAEXAAVPlanToken@@@Z", 0x51CCF0)
+        self.assert_native_export(5571,
+                                  "?MoveToPhase@GoalManager@@UAEXAAVPlanToken@@W4PlanStepIndex@@@Z", 0x51CD20)
+        self.assertEqual(self.native_bytes(0x51CD20, 0x24), bytes.fromhex(
+            "8b 4c 24 04 8b 41 38 8b d0 81 e2 03 00 00 80 79 05 4a 83 ca fc 42 "
+            "2b c2 8b 54 24 08 03 c2 89 41 38 c2 08 00"))
+        self.assertEqual(self.native_bytes(0x51CCF0, 0x29), bytes.fromhex(
+            "8b 4c 24 04 8b 41 38 8b d0 81 e2 03 00 00 80 79 05 4a 83 ca fc 42 "
+            "2b c2 83 c0 04 89 41 38 33 c0 89 41 48 89 41 40 c2 04 00"))
+
+    def test_user_tug_plan_entry_and_completion_indices_dispatch_to_verified_tug_methods(self):
+        self.assert_native_export(3777,
+                                  "?Execute@PlanTugOnSprite@@UAEXAAVCharacterSprite@@AAVPlanToken@@@Z", 0x56D060)
+        self.assertEqual(vtable_slots(self.native, 0x5BF080)[0][1], 0x56D060)
+        self.assertEqual(self.native_bytes(0x56D087, 2), bytes.fromhex("33 db"))
+        for phase, index, target in ((8, 4, 0x56D240), (9, 12, 0x56D142),
+                                     (10, 12, 0x56D142), (11, 12, 0x56D142), (12, 5, 0x56D3E7)):
+            self.assertEqual(self.native_bytes(0x56D474 + phase, 1), bytes([index]))
+            self.assertEqual(self.native_bytes(0x56D440 + index * 4, 4), struct.pack("<I", target))
+        self.assertEqual(self.native_bytes(0x56D240, 0x16), bytes.fromhex(
+            "89 5f 4c 8b 4f 14 8b 06 51 8b ce ff 90 1c 07 00 00 e9 ec fe ff ff"))
+        self.assertEqual(vtable_slots(self.native, 0x5B7E28)[0][0x71C // 4], 0x4F5870)
+
+    def test_user_tug_plan_completion_reenters_update_after_identity_guard_and_rewards_before_success(self):
+        for address, encoded in (
+            (0x56D142, "3b 6f 04 0f 85 de 02 00 00"),
+            (0x56D176, "8b 47 38 25 03 00 00 80 79 05 48 83 c8 fc 40 83 f8 02 "
+                       "0f 85 8b 02 00 00 c7 47 34 05 00 00 00"),
+            (0x56D195, "8b 8e 50 3d 00 00 57 8b 11 ff 52 50"),
+            (0x56D3EF, "ff 52 0c 8b 78 14 8b 2e 83 c0 08 53 6a 01"),
+            (0x56D402, "50 57 8b ce ff 95 a8 08 00 00 8b 8e 50 3d 00 00 8b 01 ff 50 54"),
+            (0x51BB5E, "8b 4e 14 c7 41 34 03 00 00 00 8b 16 8b ce ff 52 14"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+        self.assert_native_export(5654, "?PlanSuccess@GoalManager@@UAEXXZ", 0x51BB50)
+        self.assert_native_export(5064, "?HandleRewarded@PetSprite@@UAEXPAVAlpoSprite@@0_N1@Z", 0x57A750)
+        self.assertEqual(vtable_slots(self.native, 0x5B7E28)[0][0x8A8 // 4], 0x57A750)
+        self.assertEqual(vtable_slots(self.native, 0x5BF1EC)[0][0x54 // 4], 0x51BB50)
+
+    def test_user_tug_plan_dispatch_uses_mapped_registry_entry_not_a_fixed_next_state(self):
+        self.assert_native_export(3350, "?DispatchPlans@PetSprite@@UAEXAAVPlanToken@@@Z", 0x56DD40)
+        self.assert_native_export(3348,
+                                  "?DispatchPlan@SBehaviorRegistry@@SAXAAVCharacterSprite@@AAVPlanToken@@H@Z",
+                                  0x50C160)
+        pet = vtable_slots(self.native, 0x5B7E28)[0]
+        self.assertEqual((pet[0x2F8 // 4], pet[0x458 // 4]), (0x56DD40, 0x551FC0))
+        self.assertEqual(self.native_bytes(0x551FC0, 7), bytes.fromhex("8b 44 24 04 c2 04 00"))
+        self.assertEqual(self.native_bytes(0x56DD59, 5),
+                         b"\xe8" + struct.pack("<i", 0x50C160 - 0x56DD5E))
+        self.assertEqual(self.native_bytes(0x50C160, 0x2D), bytes.fromhex(
+            "8b 44 24 0c 85 c0 7c 24 3b 05 dc b0 66 00 7d 1c 8b 0d d8 b0 66 00 "
+            "8b 0c 81 85 c9 74 0f 8b 44 24 08 8b 11 50 8b 44 24 08 50 ff 52 04 c3"))
+
+    def test_user_tug_focus_refresh_uses_two_live_hold_points_and_key_ball_zero(self):
+        self.assertEqual(sha256(self.native_bytes(0x484AC9, 0xA0)).hexdigest(),
+                         "3bc7c25dd515d6303ff24b2971f667dfad21799e13440a144607978636b7fd10")
+        for address, encoded in (
+            (0x484AC9, "8b 8e 74 33 00 00 85 c9 0f 84 92 00 00 00"),
+            (0x484ADE, "ff 52 34"),
+            (0x484AEA, "ff 92 c0 00 00 00"),
+            (0x484AF0, "8b 86 64 30 00 00 8b 8e 60 30 00 00 50 8b 86 5c 30 00 00 51"),
+            (0x484B0D, "8b 41 0c 8b 88 84 01 00 00 8b 81 74 08 00 00"),
+            (0x484B24, "ff 92 d0 00 00 00"),
+            (0x484B2A, "8b 8e 74 33 00 00 8d 44 24 2c 50 8b 11 ff 52 34"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+
+    def test_user_tug_focus_yaw_uses_key_ball_nine_and_leaves_coincident_target_unchanged(self):
+        self.assert_native_export(6269, "?SetTargetLocation@ScriptSprite@@UAEXPAU?$XTPoint@H@@@Z", 0x480A70)
+        self.assertEqual(vtable_slots(self.native, 0x5B7E28)[0][0xC0 // 4], 0x480A70)
+        for address, encoded in (
+            (0x480A79, "ff 50 28"),
+            (0x480A9D, "8b 41 0c 8b 90 84 01 00 00 8b 82 98 08 00 00"),
+            (0x480AD0, "2b c1 8b 4c 24 14 2b cf 89 44 24 08 85 c0 89 4c 24 0c "
+                       "75 08 85 c9 0f 84 a2 00 00 00"),
+            (0x480AEC, "db 44 24 0c db 44 24 08 d9 f3"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+        self.assertEqual(self.native_bytes(0x480ABE, 5),
+                         b"\xe8" + struct.pack("<i", 0x455140 - 0x480AC3))
+        self.assertEqual((0x898 - 0x874) // 4, 9)
+
+    def test_user_tug_focus_yaw_rounds_before_quarter_turn_normalization_and_sets_only_aim(self):
+        self.assertEqual(sha256(self.native_bytes(0x480A70, 0x126)).hexdigest(),
+                         "ebff6cd37680fa5f3032631ffac3424a3df9517fe95011c9e442eceb01905c33")
+        for address, encoded in (
+            (0x480AF6, "dc 0d 78 76 5a 00 dc 35 e8 8a 66 00"),
+            (0x480B22, "dc 1d 70 95 5a 00"),
+            (0x480B35, "8d 41 01"),
+            (0x480B5A, "dc 1d 70 95 5a 00"),
+            (0x480B6D, "8d 41 ff"),
+            (0x480B76, "83 c0 40 50 e8 e1 fb 00 00 83 c4 04 8d 8e e0 01 00 00 50"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+        self.assertEqual(self.native_bytes(0x480B89, 5),
+                         b"\xe8" + struct.pack("<i", 0x469BE0 - 0x480B8E))
+
+    def test_user_tug_focus_ball_helper_projects_current_state_before_rect_virtual(self):
+        self.assert_native_export(5471, "?MakeFocusRectBall@ScriptSprite@@UAEXPAU?$XTRect@HJ@@HHHH@Z", 0x47F6F0)
+        self.assert_native_export(5470,
+                                  "?MakeFocusRect@ScriptSprite@@UAEXPAU?$XTRect@HJ@@PAU?$XTPoint@H@@HHH@Z",
+                                  0x47F630)
+        pet = vtable_slots(self.native, 0x5B7E28)[0]
+        self.assertEqual((pet[0xD0 // 4], pet[0xCC // 4]), (0x47F6F0, 0x47F630))
+        self.assertEqual(sha256(self.native_bytes(0x47F6F0, 0x71)).hexdigest(),
+                         "6258d31def9f9675d0c522d2566ab6c84c8d2b9f331186e22290f29c3faad671")
+        self.assertEqual(self.native_bytes(0x47F71F, 6), bytes.fromhex("8d 96 b8 31 00 00"))
+        self.assertEqual(self.native_bytes(0x47F732, 5),
+                         b"\xe8" + struct.pack("<i", 0x455140 - 0x47F737))
+        self.assertEqual(self.native_bytes(0x47F754, 6), bytes.fromhex("ff 92 cc 00 00 00"))
+
+    def test_user_tug_focus_extents_use_current_angles_float_hypotenuse_then_integer_divisor(self):
+        self.assertEqual(sha256(self.native_bytes(0x47F630, 0xBC)).hexdigest(),
+                         "b17fd607857ea36da7088baa2a9facd229adb7eb7a75491a4742ba43af5880bb")
+        for address, encoded in (
+            (0x47F634, "8b 86 fc 31 00 00 50"),
+            (0x47F640, "8b b6 f8 31 00 00 8b f8 56"),
+            (0x47F64E, "db 44 24 1c db 44 24 20 83 c4 08 8b f0 d9 c0 d8 c9 "
+                       "d9 c2 d8 cb de c1 d9 fa"),
+            (0x47F66C, "99 dd d8 f7 7c 24 1c dd d8 8b c8"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+        for address in (0x47F63B, 0x47F649):
+            self.assertEqual(self.native_bytes(address, 5),
+                             b"\xe8" + struct.pack("<i", 0x490760 - address - 5))
+        self.assertEqual(self.native_bytes(0x47F667, 5),
+                         b"\xe8" + struct.pack("<i", 0x594300 - 0x47F66C))
+
+    def test_user_tug_focus_center_offsets_multiply_before_signed_truncating_division(self):
+        for address, encoded in (
+            (0x47F677, "8b 04 b5 70 90 66 00 0f af 04 bd 74 94 66 00 0f af c1 "
+                       "99 81 e2 ff ff 00 00 03 c2 8b f0"),
+            (0x47F694, "8b 04 bd 70 90 66 00 0f af c1 99 81 e2 ff 00 00 00"),
+            (0x47F6AB, "8b 54 24 10 c1 fe 10 8b 0a 2b ce 8b 72 04 c1 f8 08 2b f0"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+
+    def test_user_tug_focus_half_sizes_truncate_signed_odd_values_without_extra_pixel(self):
+        self.assertEqual(self.native_bytes(0x47F6BE, 41), bytes.fromhex(
+            "8b 44 24 14 99 2b c2 8b d1 d1 f8 2b d0 03 c1 89 47 08 "
+            "8b 44 24 18 89 17 8b ce 99 2b c2 d1 f8 2b c8 03 c6 89 4f 04 89 47 0c"))
+
+    def test_user_tug_focus_hit_is_half_open_bit_two_not_script_completion(self):
+        self.assertEqual(self.native_bytes(0x484B46, 35), bytes.fromhex(
+            "3b c2 8b 49 04 7c 1c 3b 44 24 68 7d 16 3b 4c 24 64 7c 10 "
+            "3b 4c 24 6c 7d 0a 8b 44 24 24 0c 02 89 44 24 24"))
+        self.assertEqual(self.native_bytes(0x48530D, 9), bytes.fromhex("8b 5c 24 24 f6 c3 01 74 16"))
+        self.assertEqual(self.native_bytes(0x485354, 10), bytes.fromhex("5f 5e 8b c3 5d 5b 83 c4 60 c3"))
+        self.assertEqual(self.native_bytes(0x57CE26, 5), bytes.fromhex("f6 44 24 2c 01"))
+
+    def test_user_tug_focus_precedes_separate_look_tracking_and_controller_update(self):
+        self.assertEqual(self.native_bytes(0x484C8D, 6), bytes.fromhex("8b 8e 84 33 00 00"))
+        self.assertEqual(self.native_bytes(0x485167, 6), bytes.fromhex("ff 90 24 01 00 00"))
+        self.assertEqual(vtable_slots(self.native, 0x5B7E28)[0][0x124 // 4], 0x485960)
+        self.assert_native_export(6517, "?UpdateFudgers@ScriptSprite@@UAEXXZ", 0x485960)
+        self.assertEqual(self.native_bytes(0x47EE26, 10), bytes.fromhex("c7 86 64 30 00 00 04 00 00 00"))
+
+    def test_user_tug_focus_trig_constants_and_centered_sine_cosine_tables(self):
+        self.assertEqual(struct.unpack("<d", self.native_bytes(0x5AA770, 8))[0], 2 * math.pi)
+        self.assertEqual(struct.unpack("<d", self.native_bytes(0x5A7678, 8))[0], 256)
+        self.assertEqual(self.native_bytes(0x47E640, 0x17), bytes.fromhex(
+            "a1 70 a7 5a 00 8b 0d 74 a7 5a 00 a3 e8 8a 66 00 89 0d ec 8a 66 00 c3"))
+        self.assertEqual(self.native_bytes(0x6394C0, 4), struct.pack("<I", 0x47E640))
+        self.assertEqual(self.native_bytes(0x490652, 15), bytes.fromhex(
+            "d9 fe 89 04 b5 74 92 66 00 dc 0d 78 76 5a 00"))
+        self.assertEqual(self.native_bytes(0x4906D5, 7), bytes.fromhex("89 04 b5 70 8e 66 00"))
+        self.assertEqual((0x669070 - 0x668E70, 0x669474 - 0x669274), (128 * 4, 128 * 4))
+
+    def test_user_tug_reward_empty_sentinel_check_precedes_the_probability_gate(self):
+        self.assertEqual(sha256(self.native_bytes(0x57A750, 0x317)).hexdigest(),
+                         "ec57093c6f8a04709a4fdc4433bcd4854b35b30cc4ce1a14e4a606cbd0424686")
+        for address in (0x57A771, 0x57A781):
+            self.assertEqual(self.native_bytes(address, 5),
+                             b"\xe8" + struct.pack("<i", 0x4EACE0 - address - 5))
+        self.assertEqual(self.native_bytes(0x57A77D, 4), bytes.fromhex("3b f8 75 12"))
+        self.assertEqual(self.native_bytes(0x57A786, 13), bytes.fromhex(
+            "39 84 24 9c 01 00 00 0f 84 b9 02 00 00"))
+        self.assertEqual(self.native_bytes(0x57A793, 11), bytes.fromhex(
+            "8b 9c 24 a0 01 00 00 84 db 74 14"))
+
+    def test_user_tug_reward_only_samples_ninety_five_through_ninety_nine_proceed(self):
+        self.assert_native_export(6830, "?percentChance@AlpoSprite@@UBE_NH@Z", 0x420B90)
+        self.assertEqual(vtable_slots(self.native, 0x5B7E28)[0][0x2B8 // 4], 0x420B90)
+        self.assertEqual(self.native_bytes(0x57A79E, 20), bytes.fromhex(
+            "8b 06 6a 5f 8b ce ff 90 b8 02 00 00 84 c0 0f 85 9a 02 00 00"))
+        self.assertEqual(self.native_bytes(0x420B90, 0x1F), bytes.fromhex(
+            "ff 15 a8 73 5a 00 c1 f8 02 99 b9 64 00 00 00 f7 f9 "
+            "8b 4c 24 04 33 c0 3b d1 0f 9c c0 c2 04 00"))
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A73A8], ("MSVCRT.dll", "rand"))
+
+    def test_user_tug_reward_reinforces_active_goal_then_a_separate_target_only_token(self):
+        self.assert_native_export(5387, "?LearnByReinforcement@PetSprite@@UAEXAAVGoalToken@@_N11@Z", 0x57B300)
+        self.assertEqual(vtable_slots(self.native, 0x5B7E28)[0][0x8B0 // 4], 0x57B300)
+        for address, encoded in (
+            (0x57A7B2, "8b 8e 50 3d 00 00 8b 11 ff 52 0c"),
+            (0x57A7BD, "8b ac 24 a4 01 00 00 8b 16 55 53 6a 01 50 8b ce ff 92 b0 08 00 00"),
+            (0x57A81F, "89 7c 24 2c"),
+            (0x57A841, "8b 84 24 9c 01 00 00"),
+            (0x57A880, "89 44 24 3c"),
+            (0x57A8A2, "8b 16 55 53 8d 44 24 20 6a 01 50 8b ce ff 92 b0 08 00 00"),
+            (0x51A34D, "c7 46 04 ff ff ff ff"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+        self.assert_native_export(377, "??0GoalToken@@QAE@XZ", 0x51A2F0)
+        self.assertEqual(self.native_bytes(0x57A7D7, 5),
+                         b"\xe8" + struct.pack("<i", 0x51A2F0 - 0x57A7DC))
+
+    def test_user_tug_reward_gated_path_skips_reaction_branch_and_banner_copy(self):
+        self.assertEqual(self.native_bytes(0x57A8B5, 4), bytes.fromhex("84 db 74 69"))
+        self.assertEqual(self.native_bytes(0x57A91D, 5),
+                         b"\xe9" + struct.pack("<i", 0x57AA4C - 0x57A922))
+        for address, encoded in (
+            (0x57B36C, "8a 84 24 64 01 00 00 84 c0 74 33"),
+            (0x57B377, "8a 84 24 68 01 00 00 84 c0 75 28"),
+            (0x57B382, "8a 84 24 6c 01 00 00 84 c0 74 1d"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+
+    def test_user_tug_reward_goal_eligibility_does_not_bypass_control_sprite_learning(self):
+        for address, encoded in (
+            (0x57B325, "8b 43 04 57 83 f8 ff 8b e9 74 20"),
+            (0x57B330, "85 c0 7c 13 3b 05 c4 b0 66 00 7d 0b"),
+            (0x57B349, "8a 48 16 84 c9 74 5a"),
+            (0x57B3AA, "8b 55 00 8b 5b 54 8b cd ff 92 00 01 00 00 8b f0 "
+                       "85 f6 0f 84 9c 01 00 00 3b f3 0f 84 94 01 00 00"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+        self.assert_native_export(4287, "?GetControlSprite@ScriptSprite@@UBEPAV1@XZ", 0x420D10)
+        self.assertEqual(vtable_slots(self.native, 0x5B7E28)[0][0x100 // 4], 0x420D10)
+        self.assertEqual(self.native_bytes(0x420D10, 7), bytes.fromhex("8b 81 fc 32 00 00 c3"))
+        for address in (0x57B367, 0x57B44F):
+            self.assertEqual(self.native_bytes(address, 5),
+                             b"\xe8" + struct.pack("<i", 0x530560 - address - 5))
+
+    def test_user_tug_reward_normalizes_empty_or_self_targets_but_keeps_both_matrix_calls(self):
+        self.assert_native_export(5809, "?ReinforceAssociation@Personality@@QAEXABVGoalToken@@_N1@Z", 0x530560)
+        self.assertEqual(sha256(self.native_bytes(0x530560, 0x306)).hexdigest(),
+                         "b34b8b74bc6df402f3248bd5b66095c72d68f547b3f472b866865e5c7dc3d6e0")
+        for address, encoded in (
+            (0x5305B5, "8b 4f 14 66 8b 82 94 36 00 00 66 3b 81 94 36 00 00 75 1d"),
+            (0x5305E1, "89 74 24 48"),
+            (0x5306CA, "8b 4f 14 66 8b 82 94 36 00 00 66 3b 81 94 36 00 00 75 21"),
+            (0x5306F6, "c7 44 24 58 00 00 00 00"),
+            (0x530603, "66 8b 68 28"),
+            (0x530611, "bd 20 4e 00 00"),
+            (0x53071C, "66 8b 68 28"),
+            (0x53072A, "bd 20 4e 00 00"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+        for address in (0x5305A3, 0x5306B8):
+            self.assertEqual(self.native_bytes(address, 5),
+                             b"\xe8" + struct.pack("<i", 0x4EACE0 - address - 5))
+        for address in (0x5306AB, 0x5307C6):
+            self.assertEqual(self.native_bytes(address, 5),
+                             b"\xe8" + struct.pack("<i", 0x5310F0 - address - 5))
+
+    def test_user_tug_reward_gated_positive_mode_uses_one_for_both_association_strengths(self):
+        for address, encoded in (
+            (0x53063E, "84 db 74 07 be 01 00 00 00 eb 26"),
+            (0x53066F, "8a 84 24 88 01 00 00 84 c0 75 02 f7 de"),
+            (0x53068D, "56 55 83 ec 10"),
+            (0x53075B, "74 07 be 01 00 00 00 eb 26"),
+            (0x53078A, "8a 84 24 88 01 00 00 84 c0 75 02 f7 de"),
+            (0x5307A8, "56 55 83 ec 10"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+
+    def test_user_tug_reward_matrix_identifies_nonpets_by_class_and_pets_by_guid_plus_class(self):
+        for address, encoded in (
+            (0x53113D, "ff 92 6c 02 00 00"),
+            (0x531147, "84 c0 74 08 8d b1 b4 39 00 00 eb 16"),
+            (0x531153, "33 c0 8d 74 24 14 89 44 24 14 89 44 24 18 89 44 24 1c 89 44 24 20"),
+            (0x53116B, "ff 92 88 01 00 00"),
+            (0x53118C, "66 89 44 24 48"),
+            (0x533145, "85 c0 74 14 66 8b 4e 10 66 3b 4f 10 75 0a"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+        self.assert_native_export(1731, "??8SpriteIdentifier@@QBE_NABV0@@Z", 0x533130)
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A743C], ("RPCRT4.dll", "UuidEqual"))
+
+    def test_user_tug_reward_existing_cells_add_clamp_and_refresh_time_even_at_limit(self):
+        self.assert_native_export(5808,
+                                  "?ReinforceAssociation@AssociationMatrix@@QAEXV?$XTSmartPtr@PAVAlpoSprite@@@@FH@Z",
+                                  0x5310F0)
+        self.assertEqual(sha256(self.native_bytes(0x5310F0, 0x31B)).hexdigest(),
+                         "4e6026d1d307c2acfd56af549a515109a2f819accc4886af56ad32f75e9fa9a4")
+        self.assertEqual(self.native_bytes(0x531326, 4), bytes.fromhex("03 d9 89 18"))
+        self.assertEqual(self.native_bytes(0x531333, 43), bytes.fromhex(
+            "83 f9 9c 7d 08 c7 00 9c ff ff ff eb 0b 83 f9 64 7e 06 c7 00 64 00 00 00 "
+            "6a 00 ff 15 0c 74 5a 00 8b 4f 30 83 c4 04 89 04 b1 eb 7b"))
+        self.assertEqual(imported_symbols(self.native, 0x400000)[0x5A740C], ("MSVCRT.dll", "time"))
+
+    def test_user_tug_reward_new_cells_clamp_initial_strength_and_store_creation_time(self):
+        for address, encoded in (
+            (0x5312FF, "8b 5c 24 70 83 fb 9c 7d 56 bb 9c ff ff ff eb 59"),
+            (0x53135E, "83 fb 64 7e 05 bb 64 00 00 00"),
+            (0x531390, "6a 00 89 5d 00 ff 15 0c 74 5a 00"),
+            (0x5313D7, "89 1f"),
+            (0x531408, "c2 18 00"),
+        ):
+            expected = bytes.fromhex(encoded)
+            self.assertEqual(self.native_bytes(address, len(expected)), expected)
+
+    def test_engine_deletion_wrappers_explain_every_unmatched_virtual_export(self):
+        pe = PeFile(self.root / "Petz 5.exe")
+        exports = {e["name"]: e["address"] for e in named_exports(pe)}
+        self.assertEqual(exports["??1XSmartObject@@UAE@XZ"], "0x004058d0")
+        self.assertEqual(exports["?PetzDelete@@YAXPAX@Z"], "0x00463fe0")
+        self.assertEqual(exports["??1AlpoSprite@@UAE@XZ"], "0x004a6bf0")
+        unexported, matched = 0, 0
+        for item in self.inventory["engineBases"]:
+            with self.subTest(name=item["name"]):
+                deletion = item["deletingDestructor"]
+                self.assertIsNotNone(deletion)
+                self.assertEqual(deletion["slot"], "0x0")
+                wrapper = int(deletion["wrapper"], 16)
+                slot = pe.rva_offset(int(deletion["table"], 16) - 0x400000, 4)
+                self.assertEqual(struct.unpack_from("<I", pe.data, slot)[0], wrapper)
+                self.assertEqual(deletion["virtualBaseDestructor"], "0x004058d0")
+                self.assertEqual(deletion["deallocator"], "0x00463fe0")
+                self.assertIn(deletion["virtualBaseOffset"], [t["objectOffset"] for t in item["tables"]])
+                offset = pe.rva_offset(wrapper - 0x400000, 41)
+                expected = bytearray(deletion_fixture()[2300:2341])
+                struct.pack_into("<i", expected, 10, deletion["virtualBaseOffset"])
+                for name, position in (("destructor", 3), ("virtualBaseDestructor", 14), ("deallocator", 27)):
+                    struct.pack_into("<i", expected, position + 1,
+                                     int(deletion[name], 16) - (wrapper + position + 5))
+                self.assertEqual(pe.data[offset:offset + 41], expected)
+                unexported += not deletion["destructorExports"]
+                for member in item["declaredExports"]:
+                    if member["kind"] == "virtual" and not member["vtableMatches"]:
+                        self.assertEqual(member["member"], "destructor")
+                        self.assertEqual(member["address"], deletion["destructor"])
+                        self.assertIn(member["name"], deletion["destructorExports"])
+                        matched += 1
+        self.assertEqual((unexported, matched), (48, 52))
+        stool = next(i for i in self.inventory["engineBases"] if i["name"] == "Sprite_Stol")["deletingDestructor"]
+        self.assertEqual((stool["wrapper"], stool["destructor"], stool["virtualBaseOffset"]),
+                         ("0x004a4090", "0x004a40c0", 0x3C78))
+        for address, expected in (
+            (0x4A40E3, bytes.fromhex("c7 06 54 b9 5a 00")),
+            (0x4A410B, bytes.fromhex("8b 8e 60 3c 00 00")),
+            (0x4A4119, bytes.fromhex("85 c9 74 10 8b 11 6a 01 ff 12")),
+            (0x4A4123, bytes.fromhex("c7 86 60 3c 00 00 00 00 00 00")),
+            (0x4A4137, b"\xe8" + struct.pack("<i", 0x4A6BF0 - 0x4A413C)),
+        ):
+            offset = pe.rva_offset(address - 0x400000, len(expected))
+            self.assertEqual(pe.data[offset:offset + len(expected)], expected)
+
+    def test_stool_variants_inherit_185_primary_slots_after_import_resolution(self):
+        native = PeFile(self.root / "Petz 5.exe")
+        exports = {e["ordinal"]: int(e["address"], 16) for e in named_exports(native)}
+        parent, _ = vtable_slots(native, 0x5B3FD8)
+        offset = native.rva_offset(0x594306 - 0x400000, 6)
+        self.assertEqual(native.data[offset:offset + 6], bytes.fromhex("ff 25 44 73 5a 00"))
+        dll, symbol = imported_symbols(native, 0x400000)[0x5A7344]
+        self.assertEqual((dll.lower(), symbol), ("msvcrt.dll", "_purecall"))
+        for filename, name, digest in (
+            ("Short Stool.toy", "Sprite_Stol_S1", "42ddefd7e7d736447ebe5ab978de5139a42c91c5a2db2098b2746a0c0e045065"),
+            ("Tall Stool.toy", "Sprite_Stol_T1", "a9a427e562db3bb3f7bc0c126008fe9aac399841c7c6a3383ebf244410e969bc"),
+        ):
+            with self.subTest(module=filename):
+                pe = PeFile(self.root / "Resource" / "Toyz" / filename)
+                self.assertEqual(sha256(pe.data).hexdigest(), digest)
+                item, = class_metadata(pe, {name}, include_secondary=True)["types"]
+                self.assertEqual(item["primaryTables"][0]["directBases"], ["Sprite_Stol"])
+                imports = imported_symbols(pe, 0x10000000)
+
+                def resolve(target):
+                    return imported_executable_target(pe, 0x10000000, imports, exports, target)
+
+                child, _ = vtable_slots(pe, 0x10002490)
+                self.assertEqual(len(child), len(parent))
+                self.assertEqual(len(child), 188)
+                changes = [(index * 4, target) for index, target in enumerate(child)
+                           if resolve(target) != parent[index]]
+                self.assertEqual(changes, [(0, 0x100011D0), (0x2E4, 0x100012A0), (0x2EC, 0x10001330)])
+                host, = [t for t in item["secondaryTables"] if t["objectOffset"] == 0x3430]
+                slots, _ = vtable_slots(pe, int(host["vtables"][0]["address"], 16))
+                self.assertEqual(resolve(slots[2]), 0x4A45B0)
+                for address, expected in ((0x10001340, "83 c6 05"), (0x1000134A, "83 ef 05"),
+                                          (0x1000134D, "8d 51 0c"), (0x1000135C, "c2 14 00")):
+                    raw = bytes.fromhex(expected)
+                    offset = pe.rva_offset(address - 0x10000000, len(raw))
+                    self.assertEqual(pe.data[offset:offset + len(raw)], raw)
+
+    def test_stool_engine_owns_ledge_registration_updates_and_removal(self):
+        pe = PeFile(self.root / "Petz 5.exe")
+
+        def raw(address, size):
+            offset = pe.rva_offset(address - 0x400000, size)
+            return pe.data[offset:offset + size]
+
+        exports = {e["name"]: e["address"] for e in named_exports(pe)}
+        for name, address in (
+            ("??0Ledge@@QAE@ABU?$XTRect@HJ@@_N1@Z", "0x004c6b50"),
+            ("?AddLedge@Area@@QAEXPAVLedge@@@Z", "0x004ae2e0"),
+            ("?RemoveLedge@Area@@QAEXPAVLedge@@@Z", "0x004ae3c0"),
+            ("?SetBounds@Ledge@@QAEABU?$XTRect@HJ@@ABU2@@Z", "0x004c6cc0"),
+            ("?RunUpdate@ToySprite@@UAEXXZ", "0x0058bd00"),
+        ):
+            self.assertEqual(exports[name], address)
+        for call, target in ((0x4A4171, 0x4EBDB0), (0x4A41ED, 0x4C6B50), (0x4A4231, 0x4C6B50),
+                             (0x4A4207, 0x4AE2E0), (0x4A424B, 0x4AE2E0), (0x4A4285, 0x4EBE10),
+                             (0x4A42B4, 0x4AE3C0), (0x4A42DD, 0x4AE3C0), (0x4A45BB, 0x58BD00),
+                             (0x4A4656, 0x4A4420), (0x4A46B0, 0x4C6CC0), (0x4A46D9, 0x4C6CC0),
+                             (0x4A472D, 0x4C6CC0), (0x4A473D, 0x4C6CC0), (0x4A4752, 0x4A4310)):
+            self.assertEqual(raw(call, 5), b"\xe8" + struct.pack("<i", target - call - 5))
+        self.assertEqual(raw(0x6453F4, 9), b"RestingA\0")
+        self.assertEqual(raw(0x63BF38, 12), b".?AVHost@@\0\0")
+        self.assertEqual(raw(0x643CA0, 12), b".?AVArea@@\0\0")
+        self.assertEqual(raw(0x4A462E, 6), bytes.fromhex("8d b3 d0 cb ff ff"))
+        self.assertEqual(raw(0x4A4684, 6), bytes.fromhex("ff 97 ec 02 00 00"))
+        self.assertEqual(raw(0x4A46BD, 9), bytes.fromhex("b8 0f 00 00 00 03 d0 2b c8"))
+        self.assertEqual(raw(0x4A46DE, 7), bytes.fromhex("c6 83 40 08 00 00 01"))
+        self.assertEqual(raw(0x4A4757, 7), bytes.fromhex("c6 83 40 08 00 00 00"))
+
+    def test_auto_rolling_ball_factory_and_lnz_scp_initializer_are_native_linked(self):
+        self.assertEqual(self.toy_bytes(0x100028F8, 22), bytes.fromhex(
+            "8b 87 08 03 00 00 83 f8 04 0f 87 82 00 00 00 ff 24 85 90 29 00 10"))
+        self.assertEqual(struct.unpack("<5I", self.toy_bytes(0x10002990, 20)),
+                         (0x1000290E, 0x10002933, 0x10002933, 0x10002933, 0x10002954))
+        self.assertEqual(self.toy_bytes(0x1000290E, 5), bytes.fromhex("68 1c 3d 00 00"))
+        self.assertEqual(self.toy_bytes(0x10002924, 5),
+                         b"\xe8" + struct.pack("<i", 0x10001110 - 0x10002929))
+        self.assertEqual(self.toy_bytes(0x1000118F, 6), bytes.fromhex("c7 03 30 45 00 10"))
+        self.assertEqual(struct.unpack("<I", self.toy_bytes(0x10004530 + 0x2E4, 4))[0], 0x10001360)
+        self.assertEqual(self.toy_bytes(0x10001360, 23), bytes.fromhex(
+            "56 8b f1 6a 00 68 1c 3d 00 00 8b 06 68 90 65 00 10 ff 90 18 03 00 00"))
+        self.assertEqual(self.toy_bytes(0x10006590, 8), b"Ball_A1\0")
+        self.assertEqual(struct.unpack("<I", self.toy_bytes(0x10004530 + 0x318, 4))[0], 0x1000349A)
+        self.assertEqual(self.toy_bytes(0x1000349A, 6), bytes.fromhex("ff 25 7c 40 00 10"))
+        self.assertEqual(struct.unpack("<I", self.toy_bytes(0x1000407C, 4))[0], 0x80000000 | 5235)
+        self.assert_native_export(5235, "?InitToyLnzAndScp@ToySprite3D@@UAEXPBDI0@Z", 0x4EC320)
+        self.assert_native_export(941, "??0ToySprite3D@@QAE@XZ", 0x4EBF50)
+
+    def test_auto_rolling_ball_three_conditional_adjective_writes_match_reference(self):
+        self.assertEqual(self.toy_bytes(0x10001377, 12), bytes.fromhex(
+            "8a 44 24 08 84 c0 0f 84 64 01 00 00"))
+        self.assertEqual(self.toy_bytes(0x10001383, 44), bytes.fromhex(
+            "8b 16 53 57 6a 01 6a 02 8b ce ff 92 90 01 00 00 "
+            "8b 06 6a 03 6a 06 8b ce ff 90 90 01 00 00 "
+            "8b 16 6a 09 6a 07 8b ce ff 92 90 01 00 00"))
+        self.assertEqual(struct.unpack("<I", self.toy_bytes(0x10004530 + 0x190, 4))[0], 0x100036C8)
+        self.assertEqual(self.toy_bytes(0x100036C8, 6), bytes.fromhex("ff 25 f0 41 00 10"))
+        self.assertEqual(struct.unpack("<I", self.toy_bytes(0x100041F0, 4))[0], 0x80000000 | 6040)
+        self.assert_native_export(6040, "?SetAdjValue@AlpoSprite@@UAEHW4EAdj@@H@Z", 0x4206D0)
+        with WORKBOOK.open(encoding="utf-8", newline="") as stream:
+            cells = {row["cell"]: row["value"] for row in csv.DictReader(stream, delimiter="\t")}
+        self.assertEqual([(cells[f"B{row}"], cells[f"E{row}"]) for row in (5, 9, 10)],
+                         [("2.0", "1.0"), ("6.0", "3.0"), ("7.0", "9.0")])

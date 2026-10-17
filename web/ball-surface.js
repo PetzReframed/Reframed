@@ -196,8 +196,20 @@ export function rasterNativeClippedCircle({ parent, geometry, material, lookup, 
   return { width, height: parentExtent, data, placement, paintedPixels, offsetX: parentLeft - padding, offsetY: parentTop };
 }
 
+export function nativeViewportContains(bounds, viewport) {
+  for (const rect of [bounds, viewport]) {
+    if (!rect || !["left", "top", "right", "bottom"].every(key =>
+      Number.isInteger(rect[key]) && rect[key] >= -0x80000000 && rect[key] <= 0x7fffffff) ||
+      rect.left > rect.right || rect.top > rect.bottom) {
+      throw new Error("Native viewport requires ordered signed-32-bit integer bounds.");
+    }
+  }
+  return bounds.left >= viewport.left && bounds.right <= viewport.right &&
+    bounds.top >= viewport.top && bounds.bottom <= viewport.bottom;
+}
+
 export function rasterNativeBall({ radius, fuzz, color, lookup, source = null, horizontal = 0, vertical = 0,
-  outline = -1, outlineColor = null, palette = null }) {
+  outline = -1, outlineColor = null, palette = null, viewport = null }) {
   const { extent, size, fuzz: level, diameter, samplesTexture } = nativeBallSize(radius, fuzz, outline);
   if (extent === 0) throw new Error("Zero-radius native balls must be skipped before rasterization.");
   if (!(lookup instanceof NativeFuzzLookup)) throw new Error("Native ball rendering requires an initialized fuzz lookup.");
@@ -205,6 +217,11 @@ export function rasterNativeBall({ radius, fuzz, color, lookup, source = null, h
   const placement = samplesTexture && source !== null ? texturePlacement(source.width, source.height, diameter, horizontal, vertical) : null;
   if (placement && (!(source.data instanceof Uint8ClampedArray) || source.data.length !== source.width * source.height * 4)) {
     throw new Error("Native ball texture must contain one RGBA pixel per source pixel.");
+  }
+  if (viewport !== null) {
+    const first = -Math.trunc(extent / 2), last = first + extent;
+    // Native admission tests the capped rectangle, not padded fuzz pixels or a cropped alpha mask.
+    if (!nativeViewportContains({ left: first, top: first, right: last, bottom: last }, viewport)) return null;
   }
   const padding = outline === -3 ? 0 : Math.ceil(level / 2), width = extent + padding * 2;
   const data = new Uint8ClampedArray(width * extent * 4);

@@ -13,6 +13,7 @@ HASHES = {
     "Chip.pet": "1f9a310921376c8a1a8af9a3ae7854ef5c0eb2939eef74b7ba37a466cc659c7c",
     "Jester.pet": "e63e34851314ba94440cc7deadc978d2791e41d37643e409f6824c25eb4a31fc",
 }
+LNZ_SEEDS = {"Chip.pet": 4361, "Jester.pet": 29423}
 
 with sync_playwright() as p:
     browser = p.chromium.launch(channel="msedge", headless=True)
@@ -50,15 +51,18 @@ with sync_playwright() as p:
             if (JSON.stringify(inspection.behavior) !== JSON.stringify(after.behavior) ||
                 JSON.stringify(inspection.associations) !== JSON.stringify(after.associations))
                 throw new Error('Saved behavior or associations changed');
+            if (inspection.lnzVariationSeed !== after.lnzVariationSeed)
+                throw new Error('LNZ patch changed the stored variation seed');
             if (!bytes.every((value, index) => value === original[index]))
                 throw new Error('Source bytes changed');
             const reverse = patches.map(patch => ({offset: patch.offset, before: patch.after, after: patch.before}));
             const restored = patchPetLnz(edited, reverse);
             if (!restored.every((value, index) => value === original[index]))
                 throw new Error('Reverse transaction did not restore the original file');
-            return {noop: Array.from(noop), edited: Array.from(edited),
+            return {noop: Array.from(noop), edited: Array.from(edited), storedSeed: inspection.lnzVariationSeed,
                 patches: patches.map(patch => ({offset: patch.offset, value: patch.after[0]}))};
         }""", list(source))
+        assert result["storedSeed"] == struct.unpack_from("<I", source, 895)[0] == LNZ_SEEDS[name]
         assert bytes(result["noop"]) == source
         expected = bytearray(source)
         for patch in result["patches"]:
@@ -70,6 +74,21 @@ with sync_playwright() as p:
         expected[796:798] = (sum(expected[:816]) & 65535).to_bytes(2, "little")
         assert bytes(result["edited"]) == expected
         assert bytes(result["edited"]) != source
+        page.goto(f"{ROOT}/pets")
+        page.locator("#pet-file").set_input_files(path)
+        expect(page.locator("#status")).to_contain_text("payload has not been inspected")
+        seed_label = page.get_by_text("Stored LNZ variation seed", exact=True)
+        expect(seed_label).to_have_count(0)
+        page.locator("#pet-state-mode").check()
+        expect(seed_label.locator("xpath=following-sibling::dd[1]")).to_have_text(str(LNZ_SEEDS[name]))
+        expect(page.locator("#status")).to_contain_text("payload checksum remains unverified")
+        page.locator("#pet-appearance-mode").check()
+        expect(page.locator("#status")).to_contain_text("payload checksums matched")
+        expect(seed_label.locator("xpath=following-sibling::dd[1]")).to_have_text(str(LNZ_SEEDS[name]))
+        page.locator("#pet-appearance-mode").uncheck()
+        page.locator("#pet-state-mode").uncheck()
+        expect(page.locator("#status")).to_contain_text("payload has not been inspected")
+        expect(seed_label).to_have_count(0)
         assert hashlib.sha256(path.read_bytes()).hexdigest() == digest, f"{name} was modified on disk"
         print(f"PASS {name}: exact no-op, fixed-width edits, independent checksums and full undo")
         adult_start = 5998
@@ -158,6 +177,7 @@ with sync_playwright() as p:
         print(f"PASS {name}: resized records/picture preservation; exact inverse and document undo/redo/reset")
     assert not errors, errors
     assert all(request.method == "GET" and request.url.startswith(ROOT + "/") for request in requests)
+    assert all("variationSeed=" not in request.url for request in requests), "Inspector reused a stored seed in an API request"
     assert page.evaluate("() => localStorage.getItem('petz-online.original-copy.v1')") == "unchanged"
     print("PASS no uploads, external requests, browser-save changes or original-file writes")
     browser.close()

@@ -160,6 +160,22 @@ await test("native packed serialization locates nine four-byte brain values, not
   assert(state.rawStateHex.length === (3335 - 816) * 2 && state.payloadChecksumVerified === false,
     "Partial prefix discarded bytes or claimed payload verification");
 });
+await test("stored LNZ seed is an unsigned read-only field at byte 895, including zero and high-bit values", () => {
+  for (const seed of [0, 1, 4361, 29423, 0x7fffffff, 0x80000000, 0xffffffff]) {
+    const bytes = stateFixture(), view = new DataView(bytes.buffer);
+    bytes[894] = 0xa5; bytes[899] = 0x5a;
+    view.setUint32(895, seed, true);
+    const original = bytes.slice(), result = inspectPetState(bytes);
+    assert(result.lnzVariationSeed === seed, `Stored seed ${seed} changed or was read at the wrong offset`);
+    assert(result.payloadChecksumVerified === false, "Prefix inspection claimed to verify its stored seed");
+    assert(!Object.hasOwn(inspectPetHeader(bytes), "lnzVariationSeed"), "Header-only mode inspected a payload field");
+    const storage = new Uint8Array(bytes.length + 42).fill(0xcc);
+    storage.set(bytes, 21);
+    assert(inspectPetState(storage.subarray(21, 21 + bytes.length)).lnzVariationSeed === seed,
+      "Stored seed ignored the byte-view offset");
+    assert(bytes.every((value, index) => value === original[index]), "Seed inspection mutated input bytes");
+  }
+});
 await test("deterministic native age bands cover every supported age with boundaries at 6, 12 and 30", () => {
   for (let age = 0; age <= 100; age++) {
     const expected = age <= 5 ? "newborn" : age <= 11 ? "infant" : age <= 29 ? "juvenile" : "adult";
@@ -271,6 +287,18 @@ function appearanceFixture(adult = "[Ballz Info]\r\n; adult\r\n", juvenile = "[M
   chunks.push(encoded("PFMAGICPETZIII\0"), new Uint8Array([9, 10, 11, 12]));
   return { bytes: sealPayload(join(chunks), payloadEnd), payloadEnd };
 }
+await test("whole-file inspection verifies the stored seed without rerandomizing saved definitions", () => {
+  const { bytes, payloadEnd } = appearanceFixture(), original = inspectPetAppearance(bytes);
+  new DataView(bytes.buffer).setUint32(895, 0xffffffff, true);
+  assert(inspectPetState(bytes).lnzVariationSeed === 0xffffffff, "Prefix reader discarded an unverified seed");
+  rejects(() => inspectPetAppearance(bytes), "payload checksum mismatch");
+  sealPayload(bytes, payloadEnd);
+  const inspected = inspectPetAppearance(bytes);
+  assert(inspected.lnzVariationSeed === 0xffffffff && inspected.payloadChecksumVerified,
+    "Whole-file reader lost the checked stored seed");
+  assert(JSON.stringify(inspected.appearance) === JSON.stringify(original.appearance),
+    "Reading a stored seed altered the embedded appearance");
+});
 await test("individual definitions and checksum framing follow the packed native writer", () => {
   const { bytes, payloadEnd } = appearanceFixture(), result = inspectPetAppearance(bytes);
   assert(result.scope === "pet-appearance" && result.payloadChecksumVerified &&

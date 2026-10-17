@@ -193,6 +193,9 @@ export function stepNativeDepthOrder(previous, frame) {
 }
 
 export function prepareTraceModel(model, trace) {
+  if (model.actorRotationFrames !== undefined || model.coordinateTransformFrames !== undefined) {
+    throw new Error("Prepared actor/coordinate transforms cannot be combined with unapplied script motion/glue.");
+  }
   const count = model.frames.length;
   if (trace.motionFrames.length !== count || trace.frameGlueBalls.length !== count ||
       !Array.isArray(model.frameIds) || model.frameIds.length !== count ||
@@ -300,7 +303,44 @@ export function validateWhiskers(model) {
   return rows;
 }
 
-export function drawModel(ctx, model, { time, angle, scale, x, y, centered = false, ballImages = null, eyeImages = null, ballSurfaces = null, lineSurfaces = null, frame = null, ballOrder = null }) {
+export function modelDrawSequence(model, projected, { frame = 0, ballOrder = null, irises = new Set() } = {}) {
+  const isVisible = index => ballVisibleAtFrame(model, index, frame);
+  const orderedBalls = (ballOrder === null ? projected.filter(point => isVisible(point.index)).sort((a, b) => b.depth - a.depth) :
+    ballOrder.map(index => projected[index])).filter(point => isVisible(point.index) &&
+      model.balls[point.index].radius > 0 && !model.balls[point.index].whiskerTip && !irises.has(point.index));
+  const connections = model.balls.map(() => []);
+  model.lines.forEach((line, index) => {
+    if (line.drawAfter !== undefined && typeof line.drawAfter !== "boolean") {
+      throw new Error("Line drawAfter must be a boolean when supplied.");
+    }
+    if (isVisible(line.start) && isVisible(line.end) &&
+        model.balls[line.start].radius > 0 && model.balls[line.end].radius > 0) {
+      connections[line.start].push(index);
+      connections[line.end].push(index);
+    }
+  });
+  const shapes = [], drawnLines = new Set(), drawnBalls = new Set();
+  const queueLines = (ball, after) => {
+    const rows = connections[ball];
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const index = rows[i], line = model.lines[index];
+      if (drawnLines.has(index) || (line.drawAfter ?? false) !== after ||
+          (after && (!drawnBalls.has(line.start) || !drawnBalls.has(line.end)))) continue;
+      shapes.push({ kind: "line", line, index });
+      drawnLines.add(index);
+    }
+  };
+  for (const point of orderedBalls) {
+    // Native connectors are endpoint-owned, not independent average-depth shapes.
+    queueLines(point.index, false);
+    shapes.push({ kind: "ball", point });
+    drawnBalls.add(point.index);
+    queueLines(point.index, true);
+  }
+  return shapes;
+}
+
+export function drawModel(ctx, model, { time, angle, scale, x, y, centered = false, ballImages = null, eyeImages = null, ballSurfaces = null, lineSurfaces = null, whiskerSurfaces = null, frame = null, ballOrder = null }) {
   validateAddedActivityFrames(model);
   if (model.frameAddedActivity !== undefined && (frame === null ? model.frames.length !== 1 :
       !Number.isInteger(frame) || frame < 0 || frame >= model.frames.length)) {
@@ -335,41 +375,14 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
   if (centered) x -= (originLeft + originRight) / 2;
   const bounds = { x: x + (left + right) / 2, y: y + bottom - originBottom, width: right - left, height: bottom - top };
   const irises = new Set(eyeImages ? [...eyeImages.values()].map(eye => eye.iris) : []);
-  const orderedBalls = (ballOrder === null ? visible.slice().sort((a, b) => b.depth - a.depth) :
-    ballOrder.map(index => projected[index])).filter(point => isVisible(point.index) &&
-      model.balls[point.index].radius > 0 && !model.balls[point.index].whiskerTip && !irises.has(point.index));
-  const connections = model.balls.map(() => []);
-  model.lines.forEach((line, index) => {
-    if (line.drawAfter !== undefined && typeof line.drawAfter !== "boolean") {
-      throw new Error("Line drawAfter must be a boolean when supplied.");
-    }
-    if (isVisible(line.start) && isVisible(line.end) &&
-        model.balls[line.start].radius > 0 && model.balls[line.end].radius > 0) {
-      connections[line.start].push(index);
-      connections[line.end].push(index);
-    }
-  });
-  const shapes = [], drawnLines = new Set(), drawnBalls = new Set();
-  const queueLines = (ball, after) => {
-    const rows = connections[ball];
-    for (let i = rows.length - 1; i >= 0; i--) {
-      const index = rows[i], line = model.lines[index];
-      if (drawnLines.has(index) || (line.drawAfter ?? false) !== after ||
-          (after && (!drawnBalls.has(line.start) || !drawnBalls.has(line.end)))) continue;
-      if (lineSurfaces !== null && (!lineSurfaces.has(index) ||
+  const shapes = modelDrawSequence(model, projected, { frame: frame ?? 0, ballOrder, irises });
+  if (lineSurfaces !== null) {
+    for (const { kind, index } of shapes) {
+      if (kind === "line" && (!lineSurfaces.has(index) ||
           (lineSurfaces.get(index) !== null && !lineSurfaces.get(index)?.image))) {
         throw new Error("Native line surfaces must explicitly contain every rendered connection.");
       }
-      shapes.push({ kind: "line", line, index });
-      drawnLines.add(index);
     }
-  };
-  for (const point of orderedBalls) {
-    // Native connectors are endpoint-owned, not independent average-depth shapes.
-    queueLines(point.index, false);
-    shapes.push({ kind: "ball", point });
-    drawnBalls.add(point.index);
-    queueLines(point.index, true);
   }
   ctx.save();
   ctx.fillStyle = "#24331f30";
@@ -415,6 +428,7 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
       if (radius === 0) continue;
       const eye = eyeImages?.get(point.index);
       const surface = ballSurfaces?.get(point.index);
+      if (surface === null) continue;
       if (eye?.image) {
         ctx.save();
         ctx.imageSmoothingEnabled = false;
@@ -454,6 +468,19 @@ export function drawModel(ctx, model, { time, angle, scale, x, y, centered = fal
         const inactive = model.frameAddedActivity === undefined
           ? tip.addGroup !== undefined && tip.addGroup !== 0 : !ballActiveAtFrame(model, whisker.end, frame ?? 0);
         if (inactive || (point.x === end.x && point.y === end.y)) continue;
+        if (whiskerSurfaces !== null) {
+          const surface = whiskerSurfaces.get(i);
+          if (!whiskerSurfaces.has(i) || (surface !== null && !surface?.image)) {
+            throw new Error("Native whisker surfaces must explicitly contain every rendered connection.");
+          }
+          if (surface === null) continue;
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(surface.image, point.x + surface.offsetX * scale, point.y + surface.offsetY * scale,
+            surface.image.width * scale, surface.image.height * scale);
+          ctx.restore();
+          continue;
+        }
         ctx.strokeStyle = tip.color;
         ctx.lineWidth = 1;
         ctx.lineCap = "butt";

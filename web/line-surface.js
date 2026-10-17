@@ -1,8 +1,23 @@
-import { fuzzLevel, nativeBallSize, rgbColor } from "./ball-surface.js";
+import { NativeFuzzLookup, fuzzLevel, nativeBallSize, nativeViewportContains, rgbColor } from "./ball-surface.js";
 import { randomSample } from "./goal-selection.js";
+import { nativeSignedRound } from "./color-state.js";
 import { TILE_SIZE, validateTextureSource } from "./texture-placement.js";
 
 const MAX_EXTENT = 2048;
+
+function validateEndpoints(a, b) {
+  for (const point of [a, b]) {
+    if (!point || ![point.x, point.y].every(value => Number.isInteger(value) && value >= -32768 && value <= 32767)) {
+      throw new Error("Native line endpoints require signed-16-bit integer coordinates.");
+    }
+  }
+}
+
+function validateSurfaceSize(width, height) {
+  if (width > MAX_EXTENT || height > MAX_EXTENT || width * height > 1048576) {
+    throw new Error("Native line surface exceeds 2048 pixels per axis or 1048576 pixels total.");
+  }
+}
 
 function percentage(factor) {
   const value = Math.round(factor * 100);
@@ -12,16 +27,23 @@ function percentage(factor) {
   return value;
 }
 
-export function nativeLineGeometry({ a, b, startRadius, endRadius, startWidth, endWidth, fuzz = 0 }) {
-  for (const point of [a, b]) {
-    if (!point || ![point.x, point.y].every(value => Number.isInteger(value) && value >= -32768 && value <= 32767)) {
-      throw new Error("Native line endpoints require signed-16-bit integer coordinates.");
-    }
+export function nativeLineViewport(viewport, fuzz = 0) {
+  nativeViewportContains(viewport, viewport);
+  fuzz = fuzzLevel(fuzz);
+  if (viewport.right - viewport.left <= fuzz || viewport.bottom <= viewport.top) {
+    throw new Error("Native line viewport must have positive height and width greater than its clamped fuzz.");
   }
+  return { left: viewport.left + Math.trunc(fuzz / 2), top: viewport.top,
+    right: viewport.right - Math.ceil(fuzz / 2) - 1, bottom: viewport.bottom - 1 };
+}
+
+export function nativeLineGeometry({ a, b, startRadius, endRadius, startWidth, endWidth, fuzz = 0, viewport = null }) {
+  validateEndpoints(a, b);
   const start = nativeBallSize(startRadius, 0), end = nativeBallSize(endRadius, 0);
   let first = Math.trunc(Math.imul(start.size, percentage(startWidth)) / 100);
   let last = Math.trunc(Math.imul(end.size, percentage(endWidth)) / 100);
   fuzz = fuzzLevel(fuzz);
+  const clip = viewport === null ? null : nativeLineViewport(viewport, fuzz);
   const dx = b.x - a.x, dy = b.y - a.y, squared = dx * dx + dy * dy;
   if (squared > 0x7fffffff) throw new Error("Native line distance overflows the supported signed-32-bit square.");
   if (!start.extent || !end.extent || !squared || (first < 1 && last < 1)) return null;
@@ -37,13 +59,15 @@ export function nativeLineGeometry({ a, b, startRadius, endRadius, startWidth, e
       { x: point.x - 1 + x, y: point.y - 1 + y }];
   };
   const [al, ar] = corners(a, first), [bl, br] = corners(b, last);
-  const vertices = [al, ar, br, bl];
+  const vertices = [al, ar, br, bl].map(point => clip ? {
+    x: Math.max(clip.left, Math.min(clip.right, point.x)),
+    y: Math.max(clip.top, Math.min(clip.bottom, point.y)),
+  } : point);
+  if (clip && vertices.every(point => point.x === vertices[0].x && point.y === vertices[0].y)) return null;
   const minX = Math.min(...vertices.map(point => point.x)), top = Math.min(...vertices.map(point => point.y));
   const width = Math.max(...vertices.map(point => point.x)) - minX + fuzz + 1;
   const height = Math.max(...vertices.map(point => point.y)) - top + 1;
-  if (width > MAX_EXTENT || height > MAX_EXTENT || width * height > 1048576) {
-    throw new Error("Native line surface exceeds 2048 pixels per axis or 1048576 pixels total.");
-  }
+  validateSurfaceSize(width, height);
   return { vertices, left: minX - Math.trunc(fuzz / 2), top, width, height, fuzz,
     startWidth: first, endWidth: last };
 }
@@ -70,6 +94,38 @@ function walkEdge(a, b, visit) {
       visit(x, y);
     }
   }
+}
+
+export function rasterNativeWhisker({ a, b, color, viewport = null, twitch = null }) {
+  validateEndpoints(a, b);
+  const rgb = rgbColor(color);
+  if (twitch !== null && (!twitch || !Number.isInteger(twitch.counter) ||
+      twitch.counter < -0x80000000 || twitch.counter > 0x7fffffff || typeof twitch.nextRandom !== "function")) {
+    throw new Error("Native whisker twitch requires a signed-32-bit draw counter and an explicit raw-random provider.");
+  }
+  if (viewport !== null) nativeViewportContains(viewport, viewport);
+  if (a.x === b.x && a.y === b.y) return null;
+  if (twitch !== null && twitch.counter % 6 === 0) {
+    const dx = a.x - b.x, dy = b.y - a.y, squared = dx * dx + dy * dy;
+    if (squared > 0x7fffffff) throw new Error("Native whisker twitch distance overflows the supported signed-32-bit square.");
+    const displacement = (randomSample(twitch.nextRandom) >> 2) % 6 - 3;
+    const divisor = 2 * Math.sqrt(squared);
+    b = { x: b.x + nativeSignedRound(dy * displacement / divisor),
+      y: b.y + nativeSignedRound(dx * displacement / divisor) };
+  }
+  const left = Math.min(a.x, b.x), top = Math.min(a.y, b.y);
+  const width = Math.abs(b.x - a.x) + 1, height = Math.abs(b.y - a.y) + 1;
+  if (viewport !== null && !nativeViewportContains({
+    left, top, right: left + width, bottom: top + height,
+  }, viewport)) return null;
+  validateSurfaceSize(width, height);
+  const data = new Uint8ClampedArray(width * height * 4);
+  walkEdge(a, b, (x, y) => {
+    const at = ((y - top) * width + x - left) * 4;
+    data.set(rgb, at);
+    data[at + 3] = 255;
+  });
+  return { width, height, data, offsetX: left - a.x, offsetY: top - a.y };
 }
 
 export class NativeLineFuzzLookup {
@@ -101,6 +157,24 @@ export class NativeLineFuzzLookup {
     }
     this.#capacity = capacity;
     return Object.freeze(this.#tables[fuzz].slice(0, height));
+  }
+}
+
+export class NativeSurfaceLookups {
+  #nextRandom;
+  #fur = null;
+  #lineFur;
+
+  constructor(nextRandom) {
+    if (typeof nextRandom !== "function") throw new Error("Native surface lookups require an explicit shared raw-random provider.");
+    this.#nextRandom = nextRandom;
+    this.#lineFur = new NativeLineFuzzLookup(nextRandom);
+  }
+
+  forPort(prepareBallLookup) {
+    if (typeof prepareBallLookup !== "boolean") throw new Error("Native port lookup preparation requires an explicit boolean flag.");
+    if (prepareBallLookup && this.#fur === null) this.#fur = new NativeFuzzLookup(this.#nextRandom);
+    return { fur: prepareBallLookup ? this.#fur : null, lineFur: this.#lineFur };
   }
 }
 

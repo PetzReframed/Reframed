@@ -1,34 +1,72 @@
 import { drawModel, lineVertices, prepareTraceModel, projectModel, createNativeDepthOrder, stepNativeDepthOrder,
   createNativeDepthOrderState, updateNativeDepthOrderGroups, stepNativeDepthOrderState, setNativeDepthOrderGroup } from "/renderer.js";
-import { YawMotion, advanceAim, nativeFudgerChannels, setNativeFudgerTargets, stepNativeFudger,
+import { YawMotion, advanceAim, normalizePetzAngle, nativeFudgerChannels, setNativeFudgerTargets, stepNativeFudger, setNativeFudgerSwing,
   setNativeFudgerAlignmentTargets, initializeNativeFudgerAlignment } from "/motion.js";
 import { sampleTexture, texturePlacement } from "/texture-placement.js";
+import { remapIndividualTexture } from "/individual-model.js";
+import { NativeRandom } from "/goal-selection.js";
 import { NativeFuzzLookup, NATIVE_FUZZ_SAMPLE_COUNT, nativeBallSize, rasterNativeBall } from "/ball-surface.js";
-import { NativeLineFuzzLookup, nativeLineGeometry, rasterNativeLine } from "/line-surface.js";
+import { NativeLineFuzzLookup, NativeSurfaceLookups, nativeLineGeometry, nativeLineViewport, rasterNativeLine, rasterNativeWhisker } from "/line-surface.js";
 import { NATIVE_COLOR_STATE_BYTES, readNativeColorState, nativePaintballColor, applyNativeColorState,
   createNativeShadeState, stepNativeShadeState, nativeShadedColor, nativeShadeMaterials, nativeSignedRound } from "/color-state.js";
 import { nativePaintballGeometry, preparePaintballFrames } from "/paintball-geometry.js";
 import { paintballClipGeometry, rasterNativePaintball, preparePaintballRendering } from "/paintball-surface.js";
-import { rawOrientationTrace, rotationBasis, rotateRawPoint, rotateNativeAddedOffset, rotateHeadPoint } from "/texture-orientation.js";
+import { rawOrientationTrace, rotationBasis, rotateRawPoint, rotateNativeAddedOffset, rotateHeadPoint,
+  rotateNativeActorPoint, nativeActorTilt, transformNativeActorPoint } from "/texture-orientation.js";
 import { BaseTexturePreview, bodyTextureRequests, rawAttachmentModel, prepareBodyModel,
   nativeFrameBounds, nativeShadeFrame, prepareNativeShading, prepareNativeDepthOrder, prepareNativeAddedActivity, prepareNativeGroupTimeline,
   setNativeAddedGroupGeometry, stepNativeAddedPose, stepNativeFrameRadii, nativeLookGeometry, moveNativeDrawRect, nativeBallStatesEqual,
-  NativeFrameBoundsCache, moveNativeDrawRectFromStates, moveNativeGluedDrawRectFromStates, readNativeLookState, withNativeLookState,
+  NativeFrameBoundsCache, moveNativeDrawRectFromStates, moveNativeGluedDrawRectFromStates, readNativeLookState, readNativeWhiskerCounter, withNativeLookState,
   nativeFrameSelection, stepNativeSecondaryFrames, startNativeLayeredAction, selectNativeSecondaryVariant,
   initializeNativeScriptSelector, resetNativeScriptSelectorCursor, readNativeScriptOperand,
   prepareNativeFrameSequence, prepareNativeFrameProgram, readNativeStackOperand,
   applyNativeFudgerTarget, NATIVE_PRIMARY_LIMITS, prepareNativePrimaryProgram, prepareNativeStoredAction,
-  stepNativePrimaryCommands, stepNativePrimaryDispatch, stepNativeFudgers, stepNativePostFudgerGeometry,
+  stepNativePrimaryCommands, stepNativePrimaryDispatch, stepNativeFudgers, stepNativeSwing, stepNativePostFudgerGeometry,
   stepNativePostGeometryMotion, stepNativeSceneConstraints, dispatchNativeSceneContacts,
   sampleNativeAreaSurface, consumeNativeDownloadAreaContact, rasterNativeFootSprite,
   setNativeActorDrawRect, setNativeActorHoldPoint, stepNativePostPublicationTail, stepNativePrimaryUpdate,
-  copyNativeBallStateSnapshot } from "/texture-body.js";
+  copyNativeBallStateSnapshot, readNativeTransformState, readNativeEyeSizeOffsets, prepareNativeBallStateTimeline } from "/texture-body.js";
 import { eyelidExpressionTargets, eyelidPose, nativeCircleRows, eyelidRows, eyelidExtentRows, irisPosition, rasterEye, rasterNativeEye,
   stepBlink, blinkTrace, eyelidAimTrace, petEyelidUpdateTrace, irisGazeOffset, irisAimTrace,
   nativeBallScreenPoint, irisTargetFromScreen, headTargetFromScreen, refreshTrackedLookTargets,
   applyScriptLookCommand, retargetScriptLookAfterGlue } from "/eyelids.js";
 
 const results = [];
+test("individual indexed remaps cover all source indices and 140 target colors without mutation", () => {
+  const palette=Array.from({length:256},(_,i)=>`#${[i,255-i,(i*17)&255].map(v=>v.toString(16).padStart(2,"0")).join("")}`);
+  const indices=Uint8Array.from({length:256},(_,i)=>i);
+  const remaps=Uint8Array.from({length:140*256},(_,i)=>((i>>8)+10+(i&255))&255);
+  const before=remaps.slice(),source={width:16,height:16,indices,remaps};
+  for(let color=10;color<150;color++) {
+    const image=remapIndividualTexture(source,color,palette);
+    assert(image.width===16 && image.height===16,"Remapping changed tile dimensions");
+    for(let pixel=0;pixel<256;pixel++) {
+      const value=(color+pixel)&255,offset=pixel*4;
+      assert(image.data[offset]===value && image.data[offset+1]===255-value &&
+        image.data[offset+2]===((value*17)&255) && image.data[offset+3]===255,"Incorrect remap row, palette or alpha");
+    }
+  }
+  assert(indices.every((value,i)=>value===i) && remaps.every((value,i)=>value===before[i]),"Source bytes mutated");
+  const maximum=remapIndividualTexture({...source,width:256,height:256,indices:new Uint8Array(65536)},149,palette);
+  assert(maximum.data.length===262144,"Native tile limit was not accepted");
+});
+test("individual indexed remaps reject malformed sources, colors and missing palette entries", () => {
+  const source={width:1,height:1,indices:new Uint8Array([0]),remaps:new Uint8Array(140*256)};
+  const rejects=(tile,color,palette)=> {
+    let failed=false;
+    try {remapIndividualTexture(tile,color,palette);} catch(error) {
+      if(!(error instanceof Error) || !error.message.startsWith("Individual ")) throw error;
+      failed=true;
+    }
+    assert(failed,"Invalid remap input was accepted");
+  };
+  for(const tile of [null,{...source,width:0},{...source,height:257},{...source,width:1.5},
+    {...source,indices:new Uint8Array(2)},{...source,indices:[0]},
+    {...source,remaps:new Uint8Array(140*256-1)},{...source,remaps:[]}]) rejects(tile,10,["#000000"]);
+  for(const color of [9,150,10.5,"10",NaN]) rejects(source,color,["#000000"]);
+  for(const palette of [null,[],["red"],new Array(256),Array(257).fill("#000000")]) rejects(source,10,palette);
+  rejects({...source,remaps:new Uint8Array(140*256).fill(1)},10,["#000000"]);
+});
 function depthOrderFrame(depths, extra = {}) {
   return { depths, threshold: 4, headBall: -1, eyeBalls: [-1, -1], mouthBalls: [-1, -1, -1, -1], ...extra };
 }
@@ -1250,6 +1288,97 @@ test("coasting adds drift after angular normalization and negates deceleration a
     coastDeceleration: -0x80000000 }), 0);
   assert(wrapped.state.velocity === -2147483647 && wrapped.state.mode === "idle", "Signed deceleration negation differs");
 });
+test("swing setup floors length and damping and resets angular velocity only when the mode changes", () => {
+  const initial = steppingFudger({ target: 70, velocity: 9, fudgeMode: 1 });
+  const before = JSON.stringify(initial), first = setNativeFudgerSwing(initial, 300, false, -1, -2);
+  assert(first.target === 300 && first.mode === "swing" && first.swing.previousTarget === 300 &&
+    first.swing.velocity === 0 && first.swing.length === 5 && first.swing.damping === .001 &&
+    first.velocity === 9 && first.value === initial.value && JSON.stringify(initial) === before,
+    "Swing setup normalized its target, changed pose/aim velocity or missed its native minimums");
+  const continued = setNativeFudgerSwing({ ...first, swing: { ...first.swing, velocity: .25 } }, 310, false, 20, .2);
+  assert(continued.swing.previousTarget === 300 && continued.swing.velocity === .25 &&
+    continued.swing.length === 20 && continued.swing.damping === .2, "Same-mode setup erased target delta or angular momentum");
+  const changed = setNativeFudgerSwing(continued, 320, true, 20, .2);
+  assert(changed.mode === "swing-alt" && changed.swing.previousTarget === 320 && changed.swing.velocity === 0,
+    "Changing the native mode flag retained old pendulum velocity");
+});
+test("both native swing modes share gravity, target-displacement and damped angular integration", () => {
+  const cases = [
+    [0,0,0,0,20,.1,0,0], [64,0,0,0,20,.1,54,-.5], [-64,0,0,0,20,.1,-54,.5],
+    [0,10,0,0,20,.1,14,-.22360679774997896], [20,5,0,.125,30,.05,27,-.0766389030819368],
+    [256,0,0,1,20,.1,295,.9000000000000001],
+  ];
+  for (const mode of ["swing", "swing-alt"]) for (const [value,target,previousTarget,velocity,length,damping,output,nextVelocity] of cases) {
+    const channel = steppingFudger({ mode, target, fudgeMode: 1, velocity: 7,
+      swing: { previousTarget, velocity, length, damping } }), before = JSON.stringify(channel);
+    const result = stepNativeFudger(channel, value);
+    assert(result.value === output && Math.abs(result.state.swing.velocity - nextVelocity) < 1e-12 &&
+      result.state.swing.previousTarget === previousTarget && result.state.velocity === 7 &&
+      result.state.previousValue === value && result.state.mode === mode && JSON.stringify(channel) === before,
+      "Swing used aim velocity, normalized angles, changed its target history or integrated the wrong terms");
+  }
+});
+test("swing clamps output without erasing angular velocity and forced targets bypass missing swing state", () => {
+  const channel = steppingFudger({ mode: "swing", min: -10, max: 10, target: 0,
+    swing: { previousTarget: 0, velocity: 0, length: 20, damping: .1 } });
+  const result = stepNativeFudger(channel, 64);
+  assert(result.value === 10 && result.state.swing.velocity === -.5, "Output limits erased swing momentum");
+  const forced = stepNativeFudger(steppingFudger({ mode: "swing", forceTarget: true, target: 7 }), 64);
+  assert(forced.value === 7 && !forced.state.forceTarget, "Forced output incorrectly entered the swing handler");
+  const wrapped = stepNativeFudger({ ...channel, min: -1000, max: 1000, target: -0x80000000,
+    swing: { ...channel.swing, previousTarget: 0x7fffffff } }, 0);
+  const deltaOne = stepNativeFudger({ ...channel, min: -1000, max: 1000, target: 1 }, 0);
+  assert(wrapped.value === deltaOne.value && wrapped.state.swing.velocity === deltaOne.state.swing.velocity,
+    "Swing target displacement did not wrap as signed32");
+});
+test("swing rejects missing history, invalid parameters and overflowing numeric output", () => {
+  const channel = steppingFudger({ mode: "swing", target: 0,
+    swing: { previousTarget: 0, velocity: 0, length: 20, damping: .1 } });
+  for (const patch of [{ swing: undefined }, { swing: { ...channel.swing, length: 4 } },
+    { swing: { ...channel.swing, velocity: Infinity } }, { swing: { ...channel.swing, damping: 0 } },
+    { swing: { ...channel.swing, velocity: 1e308, damping: 1e308 } }]) {
+    let error;
+    try { stepNativeFudger({ ...channel, ...patch }, 0); } catch (caught) { error = caught; }
+    assert(error instanceof Error, "Malformed swing state returned a success-shaped result");
+  }
+  for (const run of [
+    () => setNativeFudgerSwing(steppingFudger({ mode: "swing" }), 0, false, 20, .1),
+    () => setNativeFudgerSwing(channel, 0, 1, 20, .1),
+    () => setNativeFudgerSwing(channel, 0, false, .5, .1),
+    () => setNativeFudgerSwing(channel, 0, false, 20, NaN),
+  ]) {
+    let error;
+    try { run(); } catch (caught) { error = caught; }
+    assert(error instanceof Error, "Invalid swing setup silently defaulted state");
+  }
+});
+test("moving swing targets preserve mirrored trajectories and independent controller histories over repeated updates", () => {
+  for (const alternate of [false, true]) {
+    let positive = steppingFudger({ target: 0 }), negative = steppingFudger({ target: 0 });
+    let value = 64, opposite = -64;
+    const tail = [];
+    for (let tick = 0; tick < 256; tick++) {
+      const target = tick < 64 ? tick * 3 : tick < 128 ? (128 - tick) * 3 : 0;
+      const before = JSON.stringify([positive, negative]);
+      const forward = setNativeFudgerSwing(positive, target, alternate, 20, .1);
+      const reverse = setNativeFudgerSwing(negative, -target, alternate, 20, .1);
+      assert(JSON.stringify([positive, negative]) === before, "Moving target setup mutated the previous tick");
+      assert(forward.swing.previousTarget === (tick ? positive.target : target) &&
+        forward.swing.velocity === (tick ? positive.swing.velocity : 0),
+        "Repeated target setup lost the previous target or angular momentum");
+      const first = stepNativeFudger(forward, value), second = stepNativeFudger(reverse, opposite);
+      assert(first.value === -second.value &&
+        Math.abs(first.state.swing.velocity + second.state.swing.velocity) < 1e-12 &&
+        first.state.swing !== forward.swing && second.state.swing !== reverse.swing,
+        "Mirrored swing diverged or shared mutable controller history");
+      positive = first.state; negative = second.state;
+      value = first.value; opposite = second.value;
+      if (tick >= 240) tail.push(value);
+    }
+    assert(tail.join() === "38,82,104,109,103,88,60,16,-38,-82,-104,-109,-103,-88,-60,-16",
+      "Native discrete swing was stabilized or snapped to rest after its target stopped moving");
+  }
+});
 test("native aim preserves its own 10000-iteration stopping-distance cap", () => {
   let calls = 0;
   const result = advanceAim({ value: 0, target: 50015001, velocity: 10001,
@@ -2098,6 +2227,77 @@ test("native fuzz lookup consumes every size-row-level sample once and shifts wi
   }
   assert(calls === 58695, "Drawing rows consumed fresh randomness");
 });
+test("native selector, fur, lazy line fuzz, stack operands and whisker twitch share one CRT stream", () => {
+  const random=new NativeRandom(1),samples=[];
+  const nextRandom=()=>{const value=random.next();samples.push(value);return value;};
+  const selector=initializeNativeScriptSelector(0,nextRandom);
+  assert(samples.length===150 && selector.values[0]===10 && selector.values[149]===4647,
+    "Selector initialization lost its raw shifted CRT draws");
+  const fur=new NativeFuzzLookup(nextRandom);
+  assert(samples.length===58845 && samples[150]===6422 && samples[58844]===24198,
+    "Ball fuzz did not continue the shared CRT stream after the selector");
+  fur.rows(64,7);fur.rows(64,0);
+  const line=new NativeLineFuzzLookup(nextRandom),offsets=line.offsets(4,3);
+  assert(samples.length===58849 && offsets.join()==="0,2,-1,-1",
+    "Lazy line fuzz restarted or replaced the shared random stream");
+  line.offsets(4,3);line.offsets(4,0);
+  const operand=readNativeStackOperand([0x4000002f,10,20],0,nextRandom);
+  assert(operand.sample===5281 && operand.value===11 && samples.length===58850,
+    "Native stack operand did not consume the next shifted CRT value");
+  const options={a:{x:0,y:0},b:{x:10,y:0},color:"#123456"};
+  rasterNativeWhisker({...options,twitch:{counter:5,nextRandom}});
+  const image=rasterNativeWhisker({...options,twitch:{counter:6,nextRandom}});
+  assert(samples.length===58851 && samples[58850]===15605 && image.height===2 && image.offsetY===0,
+    "Whisker twitch did not consume exactly the next shared raw sample");
+  const checkpoint=random.state;
+  const selected=readNativeScriptOperand([0x4000002f,1,100],0,selector);
+  assert(selected.sample===10 && selected.value===11 && random.state===checkpoint,
+    "Stored script-selector reads consumed fresh global randomness");
+  assert(random.next()===1735,"Shared stream ended at the wrong position");
+});
+test("native port lookup ownership initializes ball fuzz once and survives ports and shared-stream reseeds", () => {
+  const random=new NativeRandom(1);let draws=0;
+  const lookups=new NativeSurfaceLookups(()=>{draws++;return random.next();});
+  const disabled=lookups.forPort(false);
+  assert(draws===0 && random.state===1 && disabled.fur===null,"Port without circle offsets eagerly initialized ball fuzz");
+  disabled.lineFur.offsets(4,0);
+  assert(draws===0,"Zero-fuzz line capacity consumed a random sample");
+  const first=lookups.forPort(true),second=lookups.forPort(true);
+  assert(draws===NATIVE_FUZZ_SAMPLE_COUNT && first.fur===second.fur &&
+    first.lineFur===second.lineFur && first.lineFur===disabled.lineFur,"Another port regenerated global circle/line lookups");
+  const rows=first.fur.rows(64,7),offsets=first.lineFur.offsets(4,3);
+  assert(draws===NATIVE_FUZZ_SAMPLE_COUNT+4,"First nonzero line fuzz did not allocate lazily");
+  random.reseed(1);
+  const recreated=lookups.forPort(true),withoutBalls=lookups.forPort(false);
+  assert(recreated.fur===first.fur && recreated.fur.rows(64,7)===rows && withoutBalls.fur===null &&
+    withoutBalls.lineFur===first.lineFur && first.lineFur.offsets(4,3).join()===offsets.join() &&
+    random.state===1,"Reseeding or changing port flags invalidated native lookup history");
+  const grown=recreated.lineFur.offsets(5,3);
+  assert(draws===NATIVE_FUZZ_SAMPLE_COUNT+8 && grown.slice(0,4).join()===offsets.join() && grown[4]===1 &&
+    random.next()===19169,"Growing a shared line table failed to preserve old rows and use the reseeded stream for new rows");
+  recreated.fur=null;
+  assert(lookups.forPort(true).fur===first.fur,"Caller mutated the process-owned lookup through its port descriptor");
+});
+test("native port lookup initialization rejects malformed flags and never publishes a partial fuzz table", () => {
+  for(const provider of [null,undefined,1,{}]) {
+    let rejected=false;try {new NativeSurfaceLookups(provider);} catch(error) {if(!(error instanceof Error)) throw error;rejected=true;}
+    assert(rejected,"Native surface ownership accepted an implicit random source");
+  }
+  let draws=0,fail=true;
+  const failure=new Error("surface random source failed");
+  const lookups=new NativeSurfaceLookups(()=>{draws++;if(fail && draws===17) throw failure;return 0;});
+  for(const flag of [null,undefined,0,1,"true",{}]) {
+    let rejected=false;try {lookups.forPort(flag);} catch(error) {if(!(error instanceof Error)) throw error;rejected=true;}
+    assert(rejected && draws===0,"Invalid port flag consumed random input");
+  }
+  const line=lookups.forPort(false).lineFur;
+  let caught=null;try {lookups.forPort(true);} catch(error) {caught=error;}
+  assert(caught===failure && draws===17 && lookups.forPort(false).lineFur===line,"Failed circle initialization published state or replaced line ownership");
+  fail=false;
+  const completed=lookups.forPort(true);
+  assert(draws===17+NATIVE_FUZZ_SAMPLE_COUNT && completed.fur.rows(129,7).length===129 &&
+    completed.lineFur===line && lookups.forPort(true).fur===completed.fur,"Explicit retry used a partial circle table or reset sibling state");
+});
 test("native fuzz validates raw providers and propagates errors without retry", () => {
   for (const invalid of [-1, 32768, 1.5, NaN, Promise.resolve(1)]) {
     let calls = 0, rejected = false;
@@ -2377,6 +2577,30 @@ test("paint texture offsets persist across culled frames and rebase after native
     JSON.stringify(preparePaintballRendering(model,pixels,parentTextures).frames) === JSON.stringify(prepared.frames),
     "Paint texture replay mutated source geometry or depended on prior rendering");
 });
+test("viewport-rejected paint parents freeze offsets while back-facing marks still advance them", () => {
+  const model={balls:[{radius:10,visible:true,fuzz:0,outline:-1}],
+    paintballs:[{...paintMaterial,direction:[0,0,1],project:true,texture:1}],
+    frameRadii:[[10],[10],[10],[10]],frameRotations:[[[0,0,0]],[[0,0,0]],[[0,-128,0]],[[0,-128,0]]]};
+  const pixels=new Map([["1:65",lineTextureFixture]]);
+  const traces=new Map([[0,{trace:Array.from({length:4},()=>({horizontal:1000,vertical:0}))}]]);
+  const admission=[[true],[false],[true],[true]],before=JSON.stringify({model,admission});
+  const result=preparePaintballRendering(model,pixels,traces,0,admission);
+  assert(result.frames[0][0]===null && result.frames[1][0]===null && result.frames[2][0].horizontal===2000,
+    "Parent rejection advanced paint offsets or back-facing geometry incorrectly froze them");
+  assert(result.frames[3][0].horizontal===result.frames[2][0].placement.horizontal+1000,
+    "Re-entry discarded native texture rebasing");
+  assert(JSON.stringify(result.frames)===JSON.stringify(preparePaintballRendering(model,pixels,traces,0,admission).frames) &&
+    JSON.stringify({model,admission})===before,"Admission changed inputs or replay");
+  for(const invalid of [[],new Array(4),[[true],[false],[true]],[[true],[0],[true],[true]],
+    [[true],[true,true],[true],[true]]]) {
+    let rejected=false;
+    try {preparePaintballRendering(model,pixels,traces,0,invalid);} catch(error) {
+      if(error.message!=="Paintball parent admission requires one boolean per ball and geometry frame.") throw error;
+      rejected=true;
+    }
+    assert(rejected,"Malformed parent-admission timeline was accepted");
+  }
+});
 test("paintball pixels reject unsupported materials, malformed sources and invalid clipping bounds", () => {
   const parent = { radius: 3, fuzz: 0, outline: -1 };
   const geometry = nativePaintballGeometry({ parentExtent: 6, sizePercent: 100, direction: [0,0,-1], project: false });
@@ -2462,6 +2686,88 @@ test("native lines skip zero radii, coincident points and two subpixel widths", 
   for (const patch of [{ startRadius: 0 }, { endRadius: 0 }, { b: { x: 0, y: 0 } },
     { startWidth: 0, endWidth: 0 }, { startWidth: .01, endWidth: .01 }]) {
     assert(nativeLineGeometry({ ...nativeLineFixture, ...patch }) === null, "Inactive native line was not suppressed");
+  }
+});
+test("native line viewport clamps vertices before rebuilding bounds and texture placement", () => {
+  const viewport={left:0,top:-2,right:6,bottom:2},before=JSON.stringify(viewport);
+  const geometry=nativeLineGeometry({...nativeLineFixture,viewport});
+  assert(JSON.stringify(geometry.vertices)===JSON.stringify([{x:0,y:1},{x:0,y:-2},{x:5,y:-2},{x:5,y:1}]) &&
+    geometry.left===0 && geometry.top===-2 && geometry.width===6 && geometry.height===4,
+    "Line vertices were intersected/cropped instead of independently clamped");
+  const lookup=new NativeLineFuzzLookup(()=>0);
+  const image=rasterNativeLine({...nativeLineFixture,lookup,source:lineTextureFixture,viewport});
+  const plain=rasterNativeLine({...nativeLineFixture,lookup,source:lineTextureFixture});
+  assert(image.placement.x===125 && image.placement.y===126 && image.data.slice(0,4).join()==="2,0,2,255",
+    "Clamped line did not recenter its native texture window");
+  const crop=(2*plain.width+1)*4;
+  assert(image.data.slice(0,4).some((v,i)=>v!==plain.data[crop+i]),"Clamping incorrectly matched a crop of the original coat");
+  const shifted=rasterNativeLine({...nativeLineFixture,a:{x:100,y:-100},b:{x:110,y:-100},lookup,source:lineTextureFixture,
+    viewport:{left:100,top:-102,right:106,bottom:-98}});
+  assert(shifted.offsetX===image.offsetX && shifted.offsetY===image.offsetY &&
+    shifted.data.every((v,i)=>v===image.data[i]) && JSON.stringify(viewport)===before,"Viewport translation changed pixels or input bounds");
+});
+test("native line viewport retains edge strips but rejects a four-vertex point collapse", () => {
+  const viewport={left:0,top:-10,right:10,bottom:10};
+  const strip=nativeLineGeometry({...nativeLineFixture,a:{x:-30,y:0},b:{x:-20,y:0},viewport});
+  assert(strip.width===1 && strip.height===7 && strip.vertices.every(point=>point.x===0),
+    "Entirely off-port vertices were discarded instead of clamped to an edge strip");
+  let draws=0;
+  const lookup=new NativeLineFuzzLookup(()=>{draws++;return 4;});
+  const collapsed=rasterNativeLine({...nativeLineFixture,a:{x:-30,y:-30},b:{x:-20,y:-30},fuzz:3,viewport,lookup});
+  assert(collapsed===null && draws===0,"Point collapse allocated a fuzzy raster or consumed randomness");
+  assert(nativeLineGeometry({...nativeLineFixture,viewport:{left:0,top:0,right:1,bottom:1}})===null,
+    "A one-pixel port rendered a point-collapsed polygon");
+  assert(nativeLineGeometry({...nativeLineFixture,viewport:{left:0,top:-4,right:1,bottom:3}}).width===1,
+    "A nonempty one-pixel strip was rejected by area rather than extent");
+  for(const port of [{left:0,top:-4,right:1,bottom:3},{left:0,top:0,right:10,bottom:1}]) {
+    const image=rasterNativeLine({...nativeLineFixture,viewport:port,lookup});
+    assert(image.data.every((v,i)=>i%4!==3 || v===255),"A horizontal/vertical edge strip lost raster coverage");
+  }
+});
+test("native line viewport reserves asymmetric fuzz margins and allocates only clamped rows", () => {
+  const viewport={left:0,top:-2,right:10,bottom:2};
+  for(const fuzz of [0,1,2,3,4,5,6,7,20,-1]) {
+    const level=Math.max(0,Math.min(7,fuzz)),clip=nativeLineViewport(viewport,fuzz);
+    assert(clip.left===Math.trunc(level/2) && clip.right===9-Math.ceil(level/2) &&
+      clip.top===-2 && clip.bottom===1,"Fuzz viewport margin or inclusive last coordinate changed");
+    for(const outline of [-1,0,1]) for(const sample of [0,32764]) for(const source of [null,lineTextureFixture]) {
+      let draws=0;
+      const lookup=new NativeLineFuzzLookup(()=>{draws++;return sample;});
+      const image=rasterNativeLine({...nativeLineFixture,fuzz,outline,viewport,lookup,source,
+        leftColor:"#ff0000",rightColor:"#0000ff"});
+      assert(image.width===10 && image.height===4 && image.offsetX===0 && image.offsetY===-2 &&
+        draws===(level===0?0:4),"Clamping used original bounds, original row capacity or incorrect fuzz padding");
+      assert(image.data.some((v,i)=>i%4===3 && v===255),"Clamped line lost all coverage");
+    }
+  }
+});
+test("native line viewport preserves in-port rasters and checks texture limits after clamping", () => {
+  const lookup=new NativeLineFuzzLookup(()=>4),viewport={left:-100,top:-100,right:100,bottom:100};
+  for(const [x,y] of [[10,0],[0,10],[-10,0],[0,-10],[7,9],[-7,9],[7,-9],[-7,-9]]) {
+    for(const outline of [-1,0,1]) {
+      const options={...nativeLineFixture,b:{x,y},fuzz:3,outline,lookup,source:lineTextureFixture};
+      const plain=rasterNativeLine(options),bounded=rasterNativeLine({...options,viewport});
+      assert(plain.width===bounded.width && plain.height===bounded.height &&
+        plain.offsetX===bounded.offsetX && plain.offsetY===bounded.offsetY &&
+        bounded.data.every((v,i)=>v===plain.data[i]),"An in-port line changed coverage, placement or coat pixels");
+    }
+  }
+  const long=rasterNativeLine({...nativeLineFixture,b:{x:300,y:0},lookup,source:lineTextureFixture,
+    viewport:{left:0,top:-2,right:8,bottom:2}});
+  assert(long.width===8 && long.placement.width===8,"Texture bounds were tested before vertex clamping");
+});
+test("native line viewports reject malformed bounds and ports narrower than the fuzz footprint", () => {
+  for(const viewport of [false,{}, {left:0,top:0,right:0,bottom:1},{left:0,top:1,right:10,bottom:1},
+    {left:0,top:0,right:3,bottom:10},{left:0,top:0,right:2.5,bottom:10},
+    {left:-2147483649,top:0,right:10,bottom:10}]) {
+    for(const b of [nativeLineFixture.b,nativeLineFixture.a]) {
+      let rejected=false;
+      try {nativeLineGeometry({...nativeLineFixture,b,fuzz:3,viewport});} catch(error) {
+        if(!(error instanceof Error)) throw error;
+        rejected=true;
+      }
+      assert(rejected,"Invalid viewport or unsupported inverted fuzz limits silently succeeded");
+    }
   }
 });
 test("line fuzz tables grow lazily by row capacity and preserve per-level prefixes", () => {
@@ -2651,6 +2957,62 @@ test("native fuzzy textures sample the padded window at original scale with bott
   try { rasterNativeBall({ radius: 4, fuzz: 3, color: "#123456", lookup, source: { ...source, data: new Uint8ClampedArray(3) } }); }
   catch { rejected = true; }
   assert(rejected, "Malformed RGBA source accepted");
+});
+test("native ball viewport admission includes exact edges and preserves every accepted material", () => {
+  const lookup=new NativeFuzzLookup(()=>0),palette=Array(256).fill("#123456");
+  const coat={width:2,height:2,data:new Uint8ClampedArray([1,2,3,255,4,5,6,255,7,8,9,255,10,11,12,255])};
+  for(const radius of [1,4,63,64]) for(const fuzz of [-1,0,1,7,20]) {
+    const {extent}=nativeBallSize(radius,fuzz),first=-Math.trunc(extent/2);
+    const viewport={left:first,top:first,right:first+extent,bottom:first+extent},before=JSON.stringify(viewport);
+    for(const outline of [-3,-2,-1,0,1,2,3,4]) for(const source of [null,coat]) {
+      const options={radius,fuzz,outline,source,lookup,palette,color:"#abcdef",outlineColor:"#654321"};
+      const plain=rasterNativeBall(options),admitted=rasterNativeBall({...options,viewport});
+      assert(admitted!==null && admitted.width===plain.width && admitted.height===plain.height &&
+        admitted.offsetX===plain.offsetX && admitted.offsetY===plain.offsetY &&
+        JSON.stringify(admitted.placement)===JSON.stringify(plain.placement) &&
+        admitted.data.every((value,i)=>value===plain.data[i]),"Viewport altered an admitted material");
+    }
+    assert(JSON.stringify(viewport)===before,"Admission mutated viewport bounds");
+  }
+});
+test("native ball viewport admission rejects partial circles instead of cropping pixels", () => {
+  const lookup=new NativeFuzzLookup(()=>0),options={radius:4,fuzz:0,color:"#123456",lookup};
+  for(const viewport of [
+    {left:-3,top:-4,right:4,bottom:4},{left:-4,top:-3,right:4,bottom:4},
+    {left:-4,top:-4,right:3,bottom:4},{left:-4,top:-4,right:4,bottom:3},
+    {left:20,top:20,right:30,bottom:30},{left:0,top:0,right:0,bottom:0},
+  ]) assert(rasterNativeBall({...options,viewport})===null,"A crossing or disjoint circle was cropped instead of rejected");
+  assert(rasterNativeBall({...options,viewport:{left:-2147483648,top:-2147483648,right:2147483647,bottom:2147483647}})!==null,
+    "Valid signed bounds were narrowed or wrapped");
+});
+test("native ball viewport admission follows extent capping but does not trim fuzzy padding", () => {
+  const lookup=new NativeFuzzLookup(()=>0);
+  const capped=rasterNativeBall({radius:64,fuzz:7,color:"#123456",lookup,
+    viewport:{left:-60,top:-60,right:61,bottom:61}});
+  assert(capped!==null && capped.height===121,"Admission used the uncapped 128-pixel rectangle");
+  const viewport={left:-10,top:-10,right:10,bottom:10};
+  const result=rasterNativeBall({radius:10,fuzz:7,color:"#123456",lookup,viewport});
+  let outside=0;
+  for(let y=0;y<result.height;y++) for(let x=0;x<result.width;x++) {
+    if(result.data[(y*result.width+x)*4+3] && x+result.offsetX<viewport.left) outside++;
+  }
+  assert(outside>0,"Admission was replaced by output-pixel clipping");
+});
+test("native ball viewport rejects malformed bounds without changing default raster behavior", () => {
+  const lookup=new NativeFuzzLookup(()=>0),options={radius:4,fuzz:0,color:"#123456",lookup};
+  const bounds={left:-4,top:-4,right:4,bottom:4};
+  for(const viewport of [false,{},[],{...bounds,left:NaN},{...bounds,top:-4.5},{...bounds,right:"4"},
+    {...bounds,left:5},{...bounds,bottom:-5},{...bounds,right:2147483648},{...bounds,left:-2147483649}]) {
+    let rejected=false;
+    try {rasterNativeBall({...options,viewport});} catch(error) {
+      if(!error.message.startsWith("Native viewport requires")) throw error;
+      rejected=true;
+    }
+    assert(rejected,"Malformed viewport was accepted or treated as an omitted opt-in");
+  }
+  const plain=rasterNativeBall(options),explicit=rasterNativeBall({...options,viewport:null});
+  assert(plain.data.every((value,i)=>value===explicit.data[i]),
+    "Omitting viewport changed the raster contract");
 });
 test("native zero-fuzz circle rows preserve area threshold, symmetry and immutable caching", () => {
   for (const [size, widths] of [[1, [1]], [2, [2, 2]], [3, [3, 3, 3]],
@@ -3139,6 +3501,170 @@ function whiskerModel() {
     frames: [[[0, 0, 10], [40, 0, -10]], [[0, 0, 10], [20, -20, -10]]],
   };
 }
+test("native whisker pixels include both endpoints with directional integer ties in every octant", () => {
+  const golden=[[0,0],[1,1],[2,1],[3,2],[4,2]];
+  for(const swap of [false,true]) for(const sx of [-1,1]) for(const sy of [-1,1]) {
+    const points=golden.map(([x,y])=>swap?[sx*y,sy*x]:[sx*x,sy*y]);
+    const [x,y]=points.at(-1),a={x:0,y:0},b={x,y},before=JSON.stringify([a,b]);
+    const image=rasterNativeWhisker({a,b,color:"#123456"}),actual=[];
+    for(let row=0;row<image.height;row++) for(let column=0;column<image.width;column++) {
+      const at=(row*image.width+column)*4;
+      if(!image.data[at+3]) continue;
+      assert(image.data.slice(at,at+4).join()==="18,52,86,255","Whisker pixels were antialiased or recolored");
+      actual.push([column+image.offsetX,row+image.offsetY].join());
+    }
+    assert(actual.sort().join(";")===points.map(point=>point.join()).sort().join(";") &&
+      JSON.stringify([a,b])===before,"Native whisker tie pixels or endpoint immutability changed");
+  }
+  const reverse=rasterNativeWhisker({a:{x:4,y:2},b:{x:0,y:0},color:"#123456"});
+  assert(reverse.data[(0*5+1)*4+3]===255 && reverse.data[(1*5+1)*4+3]===0,
+    "Directional tie was replaced by an undirected coverage rule");
+  for(const b of [{x:4,y:0},{x:0,y:4},{x:4,y:4}]) {
+    const image=rasterNativeWhisker({a:{x:0,y:0},b,color:"#123456"});
+    assert(image.data.filter((v,i)=>i%4===3 && v===255).length===5,"Axis/diagonal endpoints were not inclusive");
+  }
+});
+test("native whisker counter reads the signed BallState serial without interpreting other bytes", () => {
+  const storage=new Uint8Array(0x134+16).fill(0xa5),state=storage.subarray(8,8+0x134);
+  const view=new DataView(state.buffer,state.byteOffset,state.byteLength);
+  for(const serial of [-2147483648,-6,0,6,2147483647]) {
+    view.setInt32(0,12345,true);view.setInt32(4,serial,true);
+    const before=storage.slice();
+    assert(readNativeWhiskerCounter(state)===serial && storage.every((v,i)=>v===before[i]),
+      "Whisker counter used the frame ID, unsigned serial or wrong byte offset, or mutated state");
+  }
+  for(const invalid of [null,{},Array(0x134).fill(0),new Uint8Array(4),new Uint8Array(0x135),new DataView(new ArrayBuffer(0x134))]) {
+    let rejected=false;try {readNativeWhiskerCounter(invalid);} catch(error) {
+      if(!(error instanceof Error)) throw error;rejected=true;
+    }
+    assert(rejected,"Unknown or truncated BallState silently supplied a whisker counter");
+  }
+});
+test("native whisker viewport rejects either outside endpoint without clipping or clamping", () => {
+  const viewport={left:-4,top:-2,right:5,bottom:3},before=JSON.stringify(viewport);
+  const options={a:{x:-4,y:-2},b:{x:4,y:2},color:"#123456",viewport};
+  const image=rasterNativeWhisker(options),plain=rasterNativeWhisker({...options,viewport:null});
+  assert(image.width===9 && image.height===5 && image.data.every((v,i)=>v===plain.data[i]),
+    "Exact last admitted coordinates changed whisker coverage");
+  for(const outside of [{x:-5,y:0},{x:5,y:0},{x:0,y:-3},{x:0,y:3}]) {
+    for(const endpoint of ["a","b"]) assert(rasterNativeWhisker({...options,[endpoint]:outside})===null,
+      "Outside endpoint produced a cropped or clamped whisker");
+  }
+  assert(rasterNativeWhisker({...options,a:{x:-5,y:0},b:{x:5,y:0}})===null,
+    "A crossing segment with both endpoints outside was clipped into the port");
+  assert(rasterNativeWhisker({...options,b:options.a})===null &&
+    rasterNativeWhisker({...options,viewport:{left:0,top:0,right:0,bottom:0}})===null &&
+    JSON.stringify(viewport)===before,"Coincidence/empty port rendered or mutated caller bounds");
+});
+test("native whisker inputs and bounded allocation fail explicitly", () => {
+  const options={a:{x:0,y:0},b:{x:4,y:2},color:"#123456"};
+  for(const patch of [{a:null},{b:{x:.5,y:0}},{b:{x:32768,y:0}},{color:"red"},
+    {viewport:{}},{viewport:{left:0,top:0,right:-1,bottom:4}},
+    {b:{x:2048,y:0}},{b:{x:1024,y:1024}},
+    {b:options.a,viewport:{left:0,top:0,right:NaN,bottom:4}}]) {
+    let rejected=false;try {rasterNativeWhisker({...options,...patch});} catch(error) {
+      if(!(error instanceof Error)) throw error;rejected=true;
+    }
+    assert(rejected,"Malformed or excessive native whisker input silently rendered");
+  }
+  assert(rasterNativeWhisker({...options,b:{x:2048,y:0},viewport:{left:0,top:0,right:5,bottom:3}})===null,
+    "Out-of-port whisker allocated its oversized buffer before admission");
+});
+test("native whisker surfaces retain root-owned reverse ordering and never fall back to strokes", () => {
+  const model=whiskerModel(),root=new OffscreenCanvas(2,2),red=new OffscreenCanvas(41,1),blue=new OffscreenCanvas(41,1);
+  model.balls.push({...model.balls[1],color:"#0000ff"});
+  model.frames.forEach(frame=>frame.push([...frame[1]]));
+  model.whiskers.push({start:0,end:2});
+  const ctx=new OffscreenCanvas(160,120).getContext("2d"),images=[];
+  let strokes=0;
+  ctx.drawImage=(...args)=>images.push(args);
+  ctx.stroke=()=>strokes++;
+  const options={time:0,angle:0,scale:2,x:40,y:80,ballImages:new Map([[0,root]]),
+    whiskerSurfaces:new Map([[0,{image:red,offsetX:0,offsetY:0}],[1,{image:blue,offsetX:0,offsetY:0}]])};
+  drawModel(ctx,model,options);
+  assert(images.length===3 && images[0][0]===root && images[1][0]===blue && images[2][0]===red &&
+    images[2][3]===82 && images[2][4]===2 && strokes===0,"Native whisker order, native-pixel scaling or stroke bypass changed");
+  images.length=0;
+  drawModel(ctx,model,{...options,whiskerSurfaces:new Map([[0,null],[1,null]])});
+  assert(images.length===1 && strokes===0,"Rejected whisker surface fell back to a Canvas stroke");
+  for(const surfaces of [new Map(),new Map([[0,{}],[1,null]])]) {
+    let rejected=false;try {drawModel(ctx,model,{...options,whiskerSurfaces:surfaces});} catch(error) {
+      if(!(error instanceof Error)) throw error;rejected=true;
+    }
+    assert(rejected,"Missing native whisker surface silently fell back to Canvas");
+  }
+});
+test("native whisker twitch uses six signed displacements with symmetric half-tie rounding", () => {
+  const cases=[
+    [{x:10,y:0},[[10,2],[10,1],[10,1],[10,0],[10,-1],[10,-1]]],
+    [{x:0,y:10},[[-2,10],[-1,10],[-1,10],[0,10],[1,10],[1,10]]],
+    [{x:6,y:8},[[5,9],[5,9],[6,8],[6,8],[6,8],[7,7]]],
+    [{x:-10,y:0},[[-10,-2],[-10,-1],[-10,-1],[-10,0],[-10,1],[-10,1]]],
+    [{x:0,y:-10},[[2,-10],[1,-10],[1,-10],[0,-10],[-1,-10],[-1,-10]]],
+  ];
+  for(const [b,tips] of cases) for(const sample of [...Array(24).keys(),24,47,32767]) {
+    const a={x:0,y:0},before=JSON.stringify([a,b]),[tx,ty]=tips[(sample>>2)%6];
+    let draws=0;
+    const image=rasterNativeWhisker({a,b,color:"#123456",twitch:{counter:6,nextRandom:()=>{draws++;return sample;}}});
+    const end=((ty-image.offsetY)*image.width+tx-image.offsetX)*4;
+    assert(draws===1 && image.width===Math.abs(tx)+1 && image.height===Math.abs(ty)+1 && image.data[end+3]===255 &&
+      JSON.stringify([a,b])===before,"Native twitch displacement, signed rounding, draw count or input immutability changed");
+  }
+});
+test("native whisker twitch consumes randomness before endpoint admission but not on skipped counters or coincident points", () => {
+  const a={x:0,y:0},b={x:10,y:0},viewport={left:0,top:0,right:11,bottom:1};
+  let draws=0;
+  const twitch={counter:0,nextRandom:()=>{draws++;return 0;}};
+  assert(rasterNativeWhisker({a,b,color:"#123456",viewport,twitch})===null && draws===1,
+    "Twitch did not move an admitted tip out before the viewport gate");
+  const admitted=rasterNativeWhisker({a,b:{x:10,y:-1},color:"#123456",viewport,twitch});
+  assert(admitted!==null && admitted.height===1 && draws===2,"An initially outside tip was rejected before twitch moved it into the port");
+  const plain=rasterNativeWhisker({a,b,color:"#123456"});
+  for(const counter of [1,5,7,-1,2147483647]) {
+    const image=rasterNativeWhisker({a,b,color:"#123456",twitch:{...twitch,counter}});
+    assert(draws===2 && image.data.every((v,i)=>v===plain.data[i]),"A non-multiple-of-six counter consumed randomness or changed pixels");
+  }
+  rasterNativeWhisker({a,b,color:"#123456",twitch:{...twitch,counter:-6}});
+  assert(draws===3,"Signed divisible counter did not trigger");
+  assert(rasterNativeWhisker({a,b:a,color:"#123456",twitch})===null && draws===3,"Coincident whisker consumed a random draw");
+  rasterNativeWhisker({a,b,color:"#123456",twitch:{...twitch,nextRandom:()=>{draws++;return 12;}}});
+  assert(draws===4,"Zero displacement skipped its required draw");
+  const edge=rasterNativeWhisker({a:{x:32767,y:0},b:{x:32767,y:10},color:"#123456",
+    twitch:{counter:6,nextRandom:()=>20}});
+  assert(edge.width===2 && edge.offsetX===0,"Perturbed integer tip incorrectly wrapped back to signed short");
+});
+test("native whisker twitch rejects invalid counters/providers/samples and propagates provider failures", () => {
+  const options={a:{x:0,y:0},b:{x:10,y:0},color:"#123456"};
+  for(const twitch of [false,{}, {counter:.5,nextRandom:()=>0},{counter:2147483648,nextRandom:()=>0},
+    {counter:6,nextRandom:null},{counter:6,nextRandom:()=>-1},{counter:6,nextRandom:()=>32768}]) {
+    let rejected=false;try {rasterNativeWhisker({...options,twitch});} catch(error) {
+      if(!(error instanceof Error)) throw error;rejected=true;
+    }
+    assert(rejected,"Malformed native twitch input silently rendered");
+  }
+  const failure=new Error("whisker RNG unavailable");
+  let actual=null;try {rasterNativeWhisker({...options,twitch:{counter:6,nextRandom:()=>{throw failure;}}});}
+  catch(error) {actual=error;}
+  assert(actual===failure,"Native whisker RNG failure was swallowed or replaced");
+  let overflow=false;
+  try {rasterNativeWhisker({...options,a:{x:-32768,y:0},b:{x:32767,y:0},twitch:{counter:6,nextRandom:()=>0}});}
+  catch(error) {overflow=error.message.includes("signed-32-bit square");}
+  assert(overflow,"Unsupported twitch squared-distance overflow silently approximated");
+});
+test("native whisker pixels overlay their root texture but remain behind nearer balls", () => {
+  const model=whiskerModel(),root=new OffscreenCanvas(2,2),image=new OffscreenCanvas(41,1);
+  const paint=root.getContext("2d");paint.fillStyle="#0000ff";paint.fillRect(0,0,2,2);
+  const raster=rasterNativeWhisker({a:{x:0,y:0},b:{x:40,y:0},color:"#ff0000"});
+  image.getContext("2d").putImageData(new ImageData(raster.data,raster.width,raster.height),0,0);
+  model.balls.push({radius:6,color:"#00ff00",visible:true});
+  model.frames.forEach(frame=>frame.push([20,0,5]));
+  const ctx=new OffscreenCanvas(160,120).getContext("2d");
+  drawModel(ctx,model,{time:0,angle:0,scale:1,x:40,y:80,ballImages:new Map([[0,root]]),
+    whiskerSurfaces:new Map([[0,{image,offsetX:0,offsetY:0}]])});
+  const atRoot=ctx.getImageData(43,72,1,1).data,atFront=ctx.getImageData(60,72,1,1).data;
+  assert(atRoot[0]===255 && atRoot[2]===0 && atFront[1]>150 && atFront[0]<50,
+    "Native whisker image was reordered above foreground balls or below its root texture");
+});
 test("whiskers render thin tip-colored connections without floating tip circles", () => {
   const source = whiskerModel(), before = JSON.stringify(source);
   const ctx = new OffscreenCanvas(160, 120).getContext("2d", { willReadFrequently: true });
@@ -3536,6 +4062,291 @@ const baseBody = {
   lines: [], frames: [[[0, 0, 0]], [[10, 0, 0]]],
   frameRotations: [[[0, 0, 0]], [[0, 32, 0]]],
 };
+function viewportBodyFixture() {
+  const eye={...nativeEyeFixture.eye,fuzz:0,colorIndex:65,texture:0,visible:true};
+  const iris={...nativeEyeFixture.iris,colorIndex:244,texture:-1,visible:true};
+  return {baseBallCount:5,balls:[eye,{...eye},iris,{...iris},
+    {...eye,radius:1,color:"#ff00ff",texture:-1,whiskerTip:true}],
+    frames:[-10,-11,-10].map(x=>[[x,0,0],[10,0,0],[x,0,0],[10,0,0],[-24,0,0]]),
+    frameRadii:Array.from({length:3},()=>[6,6,4,4,1]),
+    frameRotations:[0,64,-64].map(angle=>Array.from({length:5},(_,index)=>[0,index===0?angle:0,0])),
+    lines:[{start:0,end:1,startWidth:1,endWidth:1,color:"#123456",colorIndex:65,
+      leftColor:null,rightColor:null,fuzz:0,drawAfter:true}],
+    whiskers:[{start:0,end:4}],paintballs:[{...paintMaterial,ball:0,texture:1,color:"#ff00ff"}],
+    eyes:{left:{ball:0,iris:2,color:eye.color,irisColor:iris.color},
+      right:{ball:1,iris:3,color:eye.color,irisColor:iris.color},lidColor:"#ff0000",material:0}};
+}
+test("prepared native whiskers retain tip colors, endpoint admission, cache and exact replay", () => {
+  const model=viewportBodyFixture(),pixels=new Map([["0:65",lineTextureFixture]]);
+  const viewport={left:-24,top:0,right:-9,bottom:1},before=JSON.stringify(model);
+  const options={fur:paintLookup,nativeWhiskers:true,whiskerViewport:viewport};
+  const native=new BaseTexturePreview(model,pixels,options),unbounded=new BaseTexturePreview(model,pixels,{...options,whiskerViewport:null});
+  viewport.left=-23;
+  const ctx=new OffscreenCanvas(160,100).getContext("2d"),read=()=>ctx.getImageData(0,0,160,100).data;
+  native.draw(ctx,0,true);const first=read(),surface=native.whiskerSurfaces.get(0);
+  assert(surface.image.width===15 && surface.image.height===1 && surface.offsetX===-14 && surface.offsetY===0 &&
+    surface.image.getContext("2d").getImageData(0,0,1,1).data.join()==="255,0,255,255",
+    "Prepared native whisker changed coordinates or tip material");
+  native.draw(ctx,0,false);
+  assert(native.whiskerSurfaces.get(0).image===surface.image,"Texture toggle invalidated an unchanged native whisker");
+  unbounded.draw(ctx,0,true);
+  assert(read().every((v,i)=>v===first[i]),"Admitted endpoint bounds changed native whisker pixels");
+  native.draw(ctx,1,false);native.draw(ctx,0,true);
+  assert(read().every((v,i)=>v===first[i]) && JSON.stringify(model)===before,"Whisker replay changed pixels or source metadata");
+  const rejected=new BaseTexturePreview(model,pixels,options);
+  rejected.draw(ctx,0,true);
+  assert(rejected.whiskerSurfaces.get(0)===null && read().some((v,i)=>v!==first[i]) && rejected.surfaces.get(0)!==null,
+    "Rejected tip did not remove the whole whisker independently of its parent circle");
+  const parentRejected=new BaseTexturePreview(model,pixels,{...options,whiskerViewport:null,
+    ballViewport:{left:0,top:0,right:0,bottom:0}});
+  parentRejected.draw(ctx,0,true);
+  assert(parentRejected.whiskerSurfaces.size===0,"Rejected parent still prepared a native whisker");
+});
+test("prepared native whiskers respect omitted tips, inactive groups and explicit supported geometry", () => {
+  const base=viewportBodyFixture(),pixels=new Map([["0:65",lineTextureFixture]]);
+  const options={fur:paintLookup,nativeWhiskers:true},ctx=new OffscreenCanvas(160,100).getContext("2d");
+  for(const [root,tip,expected] of [
+    [{},{visible:false,radius:0},1],[{visible:false},{},0],[{radius:0},{},0],[{},{visible:false,addGroup:1},0],
+  ]) {
+    const model={...base,balls:base.balls.map((ball,index)=>({...ball,...(index===0?root:index===4?tip:{})})),
+      frameRadii:base.frameRadii.map(radii=>radii.map((radius,index)=>index===0?root.radius??radius:index===4?tip.radius??radius:radius))};
+    const preview=new BaseTexturePreview(model,pixels,options);preview.draw(ctx,0);
+    assert(preview.whiskerSurfaces.size===expected,"Native whisker root/tip visibility semantics changed");
+  }
+  const grouped={...base,baseBallCount:4,attachmentMode:"raw-parent-offsets",
+    balls:base.balls.map((ball,index)=>index===4?{...ball,visible:false,addGroup:1}:ball),
+    frameAddedActivity:[[0],[1],[0]]};
+  const active=new BaseTexturePreview(grouped,pixels,options);
+  for(const frame of [0,1,2,1,0]) {
+    active.draw(ctx,frame);
+    assert(active.whiskerSurfaces.size===(frame===1?1:0),"Prepared activity did not override the whisker tip's legacy group flag on replay");
+  }
+  for(const action of [
+    ()=>new BaseTexturePreview(base,pixels,{...options,nativeWhiskers:1}),
+    ()=>new BaseTexturePreview(base,pixels,{whiskerViewport:{left:0,top:0,right:1,bottom:1}}),
+    ()=>new BaseTexturePreview(base,pixels,{...options,whiskerViewport:{}}),
+    ()=>new BaseTexturePreview({...base,frameRadii:undefined},pixels,options),
+    ()=>new BaseTexturePreview({...base,motionFrames:base.frames.map(()=>({yaw:0,step:0}))},pixels,options),
+    ()=>new BaseTexturePreview({...base,frameGlueBalls:base.frames.map(()=>null)},pixels,options),
+    ()=>new BaseTexturePreview({...base,frames:base.frames.map(frame=>frame.map(([x,y,z])=>[x+.5,y,z]))},pixels,options),
+    ()=>new BaseTexturePreview(base,pixels,options).draw(ctx,0,true,{angle:1}),
+  ]) {
+    let rejected=false;try {action();} catch(error) {if(!(error instanceof Error)) throw error;rejected=true;}
+    assert(rejected,"Unsupported native whisker configuration silently rendered");
+  }
+});
+test("prepared native whisker twitch snapshots explicit counter/sample traces and replays without fresh randomness", () => {
+  const model=viewportBodyFixture(),pixels=new Map([["0:65",lineTextureFixture]]);
+  const frames=[{counter:6,samples:[0]},{counter:7,samples:[null]},{counter:12,samples:[20]}];
+  const options={fur:paintLookup,nativeWhiskers:true,whiskerTwitchFrames:frames};
+  const preview=new BaseTexturePreview(model,pixels,options),ctx=new OffscreenCanvas(160,100).getContext("2d");
+  frames[0].counter=7;frames[0].samples[0]=12;
+  const captures=[];
+  for(let frame=0;frame<3;frame++) {
+    preview.draw(ctx,frame,true);
+    const surface=preview.whiskerSurfaces.get(0);
+    assert(surface.image.height===[3,1,2][frame] && surface.offsetY===[-2,0,0][frame],
+      "Whisker twitch used the animation index instead of the supplied draw counter/sample snapshot");
+    captures.push(ctx.getImageData(0,0,160,100).data);
+    preview.draw(ctx,frame,false);
+    assert(preview.whiskerSurfaces.get(0).image===surface.image,"Texture toggle regenerated twitch pixels");
+  }
+  for(const frame of [2,1,0]) {
+    preview.draw(ctx,frame,true);
+    assert(ctx.getImageData(0,0,160,100).data.every((v,i)=>v===captures[frame][i]),"Native twitch reverse replay changed pixels");
+  }
+  const missing=model.frames.map(()=>({counter:6,samples:[null]}));
+  const rejected=new BaseTexturePreview(model,pixels,{...options,whiskerTwitchFrames:missing,
+    ballViewport:{left:0,top:0,right:0,bottom:0}});
+  rejected.draw(ctx,0);
+  assert(rejected.whiskerSurfaces.size===0,"Rejected root required a random sample");
+  const tipRoot=new BaseTexturePreview({...model,balls:model.balls.map((ball,index)=>index===0?{...ball,whiskerTip:true}:ball)},
+    pixels,{...options,whiskerTwitchFrames:missing});
+  tipRoot.draw(ctx,0);
+  assert(tipRoot.whiskerSurfaces.size===0,"A whisker-tip root required a random sample despite skipping circle dispatch");
+  const irisRoot=new BaseTexturePreview({...model,whiskers:[{start:2,end:4}]},
+    pixels,{...options,eyelids:neutralEyes,whiskerTwitchFrames:missing});
+  irisRoot.draw(ctx,0);
+  assert(irisRoot.whiskerSurfaces.size===0,"A separately composed iris required a skipped whisker random sample");
+  const absent=new BaseTexturePreview(model,pixels,{...options,whiskerTwitchFrames:missing});
+  let error="";
+  try {absent.draw(ctx,0);} catch(cause) {error=cause.message;}
+  assert(error==="Missing native whisker random sample at frame 0, connection 0." &&
+    absent.whiskerSurfaces===null && absent.lastWhiskerFrame===-1,"Missing captured random sample published partial whisker state");
+  for(const patch of [
+    {nativeWhiskers:false},{whiskerTwitchFrames:[]},
+    {whiskerTwitchFrames:model.frames.map(()=>({counter:0,samples:[]}))},
+    {whiskerTwitchFrames:model.frames.map(()=>({counter:0,samples:[32768]}))},
+    {whiskerTwitchFrames:model.frames.map(()=>({counter:0,samples:Array(1)}))},
+    {whiskerTwitchFrames:model.frames.map(()=>({counter:NaN,samples:[0]}))},
+  ]) {
+    let invalid=false;try {new BaseTexturePreview(model,pixels,{...options,...patch});} catch(cause) {
+      if(!(cause instanceof Error)) throw cause;invalid=true;
+    }
+    assert(invalid,"Malformed captured whisker timeline was accepted");
+  }
+});
+test("native main backing-port margins preserve offscreen roots and their required twitch samples", () => {
+  const cases=[
+    [-122,240,-127,240,true],[-123,240,-128,240,false],
+    [762,240,767,240,true],[763,240,768,240,false],
+    [320,-122,320,-127,true],[320,-123,320,-128,false],
+    [320,602,320,607,true],[320,603,320,608,false],
+  ];
+  const ball={radius:6,color:"#ff0000",colorIndex:65,texture:-1,visible:true,
+    fuzz:0,outline:-1,outlineColor:"#000000"};
+  const model={baseBallCount:2,balls:[ball,{...ball,radius:1,whiskerTip:true}],
+    lines:[],whiskers:[{start:0,end:1}],
+    frames:cases.map(([x,y,tx,ty])=>[[x,y,0],[tx,ty,0]]),
+    frameRadii:cases.map(()=>[6,1]),frameRotations:cases.map(()=>[[0,0,0],[0,0,0]])};
+  const backing={left:-128,top:-128,right:768,bottom:608};
+  const visible={left:0,top:0,right:640,bottom:480};
+  const options={fur:paintLookup,nativeWhiskers:true,ballViewport:backing,whiskerViewport:backing,
+    whiskerTwitchFrames:cases.map(row=>({counter:6,samples:[row[4]?12:null]}))};
+  const preview=new BaseTexturePreview(model,new Map(),options);
+  const withoutSamples={...options,whiskerTwitchFrames:cases.map(()=>({counter:6,samples:[null]}))};
+  const missing=new BaseTexturePreview(model,new Map(),withoutSamples);
+  const prematurelyCulled=new BaseTexturePreview(model,new Map(),
+    {...withoutSamples,ballViewport:visible,whiskerViewport:visible});
+  const ctx=new OffscreenCanvas(160,100).getContext("2d"),captures=[];
+  let required=0;
+  for(let frame=0;frame<cases.length;frame++) {
+    const admitted=cases[frame][4];
+    preview.draw(ctx,frame,true);
+    captures.push(ctx.getImageData(0,0,160,100).data);
+    assert(Boolean(preview.surfaces.get(0))===admitted &&
+      preview.whiskerSurfaces.has(0)===admitted,"Backing-port edge changed root/child dispatch");
+    if(admitted) assert(preview.whiskerSurfaces.get(0).image.width*preview.whiskerSurfaces.get(0).image.height===6,
+      "Offscreen native whisker lost its inclusive endpoints");
+    let message="";
+    try {missing.draw(ctx,frame,true);} catch(error) {message=error.message;}
+    assert(message===(admitted?`Missing native whisker random sample at frame ${frame}, connection 0.`:""),
+      "Captured random input was requested on the wrong side of the backing-port boundary");
+    if(admitted) required++;
+    prematurelyCulled.draw(ctx,frame,true);
+    assert(prematurelyCulled.surfaces.get(0)===null && prematurelyCulled.whiskerSurfaces.size===0,
+      "Visible-window fixture no longer demonstrates premature native culling");
+  }
+  assert(required===4,"Backing-port fixture did not exercise all four exact edges");
+  for(let frame=cases.length-1;frame>=0;frame--) {
+    preview.draw(ctx,frame,true);
+    assert(ctx.getImageData(0,0,160,100).data.every((value,index)=>value===captures[frame][index]),
+      "Offscreen root/twitch replay depends on visitation order");
+  }
+});
+test("body line viewport composes clamped coats after rejected endpoints and preserves replay", () => {
+  const base=viewportBodyFixture(),model={...base,lines:base.lines.map(line=>({...line,textureBall:0}))};
+  const pixels=new Map([["0:65",lineTextureFixture],["1:65",lineTextureFixture]]);
+  const viewport={left:-5,top:-3,right:5,bottom:3};
+  const options={fur:paintLookup,lineFur:new NativeLineFuzzLookup(()=>4),paintballs:true,eyelids:neutralEyes,
+    ballViewport:viewport,lineViewport:viewport};
+  const preview=new BaseTexturePreview(model,pixels,options),before=JSON.stringify(model);
+  viewport.right=1000;
+  const ctx=new OffscreenCanvas(160,100).getContext("2d"),read=()=>ctx.getImageData(0,0,160,100).data;
+  preview.draw(ctx,0,true);const first=read(),surface=preview.lineSurfaces.get(0);
+  assert(surface.image.width===10 && surface.image.height===6 && surface.offsetX===5 && surface.offsetY===-3 &&
+    surface.placement.width===10 && preview.surfaces.get(0)===null && preview.surfaces.get(1)===null,
+    "Body line viewport did not retain a clipped coat after endpoint rejection");
+  preview.draw(ctx,0,true);
+  assert(preview.lineSurfaces.get(0).image===surface.image,"Unchanged clamped line missed its cache");
+  preview.draw(ctx,1,false);preview.draw(ctx,0,true);
+  assert(read().every((v,i)=>v===first[i]) && JSON.stringify(model)===before,"Clamped line replay mutated pixels or geometry");
+  const only={...options,ballViewport:null,eyelids:null,lineViewport:{left:-5,top:-3,right:5,bottom:3}};
+  const lineOnly=new BaseTexturePreview(model,pixels,only);
+  for(const action of [
+    ()=>new BaseTexturePreview(model,pixels,{...only,lineFur:null}),
+    ()=>new BaseTexturePreview(model,pixels,{...only,lineViewport:{left:0,top:0,right:0,bottom:0}}),
+    ()=>new BaseTexturePreview({...model,motionFrames:model.frames.map(()=>({yaw:0,step:0}))},pixels,only),
+    ()=>new BaseTexturePreview({...model,frameGlueBalls:model.frames.map(()=>null)},pixels,only),
+    ()=>new BaseTexturePreview({...model,frames:model.frames.map(frame=>frame.map(([x,y,z])=>[x+.5,y,z]))},pixels,only),
+    ()=>new BaseTexturePreview({...model,lines:model.lines.map(line=>({...line,fuzz:7}))},pixels,
+      {...only,lineViewport:{left:0,top:0,right:7,bottom:10}}),
+    ()=>lineOnly.draw(ctx,0,true,{angle:1}),
+  ]) {
+    let rejected=false;try {action();} catch(error) {if(!(error instanceof Error)) throw error;rejected=true;}
+    assert(rejected,"Unsupported body line viewport configuration was accepted");
+  }
+  lineOnly.draw(ctx,0,true);
+  assert(lineOnly.surfaces.get(0)!==null,"Line-only viewport unexpectedly rejected a ball");
+  const point=new BaseTexturePreview(model,pixels,{...options,
+    ballViewport:{left:0,top:0,right:1,bottom:1},lineViewport:{left:0,top:0,right:1,bottom:1}});
+  let images=0,strokes=0;
+  const draw=ctx.drawImage.bind(ctx),stroke=ctx.stroke.bind(ctx);
+  ctx.drawImage=(...args)=>{images++;draw(...args);};
+  ctx.stroke=(...args)=>{strokes++;stroke(...args);};
+  point.draw(ctx,0,true);
+  assert(point.lineSurfaces.has(0) && point.lineSurfaces.get(0)===null && images===0 && strokes===0,
+    "Collapsed native line fell back to a Canvas connector");
+});
+test("body ball viewport skips rejected paint eyes and whiskers without dropping endpoint-owned lines", () => {
+  const model=viewportBodyFixture(),before=JSON.stringify(model);
+  const pixels=new Map([["0:65",lineTextureFixture],["1:65",lineTextureFixture]]);
+  const options={fur:paintLookup,lineFur:new NativeLineFuzzLookup(()=>4),paintballs:true,eyelids:neutralEyes};
+  const viewport={left:-16,top:-6,right:16,bottom:6};
+  const baseline=new BaseTexturePreview(model,pixels,options);
+  const preview=new BaseTexturePreview(model,pixels,{...options,ballViewport:viewport});
+  viewport.left=-1000;
+  const ctx=new OffscreenCanvas(160,100).getContext("2d"),read=()=>ctx.getImageData(0,0,160,100).data;
+  let strokes=0,arcs=0,images=[];
+  const stroke=ctx.stroke.bind(ctx),arc=ctx.arc.bind(ctx),draw=ctx.drawImage.bind(ctx);
+  ctx.stroke=(...args)=>{strokes++;stroke(...args);};
+  ctx.arc=(...args)=>{arcs++;arc(...args);};
+  ctx.drawImage=(...args)=>{images.push(args[0]);draw(...args);};
+  baseline.draw(ctx,0,true);const original=read();
+  strokes=0;arcs=0;images=[];
+  preview.draw(ctx,0,true);
+  assert(read().every((v,i)=>v===original[i]) && strokes===1 && arcs===0 && preview.paintballStats.markings===1,
+    "Exact-edge admission changed native materials or failed to exercise parent paint");
+  preview.draw(ctx,0,true);const cached=preview.eyeImages.get(0).image;
+  preview.draw(ctx,0,true);
+  assert(preview.eyeImages.get(0).image===cached,"Unchanged viewport frame lost caching");
+  strokes=0;arcs=0;images=[];
+  preview.draw(ctx,1,true);
+  assert(preview.surfaces.has(0) && preview.surfaces.get(0)===null && preview.eyeImages.get(0).image===null &&
+    preview.paintballStats.markings===0 && preview.paintballs.frames[1][0]===null,
+    "Rejected parent retained a fill, paint or iris/lid");
+  assert(arcs===0 && strokes===0 && images.includes(preview.lineSurfaces.get(0).image),
+    "Rejected parent fell back to Canvas, drew whiskers or suppressed an after-ball line");
+  assert(JSON.stringify(preview.traces.get(0).trace)===JSON.stringify(baseline.traces.get(0).trace),
+    "Viewport rejection stopped the earlier parent-coat update");
+  preview.draw(ctx,2,false);preview.draw(ctx,0,true);
+  assert(read().every((v,i)=>v===original[i]) && JSON.stringify(model)===before,"Re-entry/replay changed pixels or geometry");
+  const empty=new BaseTexturePreview(model,pixels,{...options,ballViewport:{left:0,top:0,right:0,bottom:0}});
+  strokes=0;arcs=0;images=[];
+  empty.draw(ctx,0,true);
+  assert(strokes===0 && arcs===0 && images.length===1 && images[0]===empty.lineSurfaces.get(0).image &&
+    empty.paintballStats.pixels===0,"Rejected endpoints stopped their connecting line or leaked child draws");
+  const outsideIris={...model,frames:model.frames.map(frame=>frame.map((point,index)=>index===3?[30,0,0]:point))};
+  const irisBaseline=new BaseTexturePreview(outsideIris,pixels,options);
+  const irisPreview=new BaseTexturePreview(outsideIris,pixels,{...options,
+    ballViewport:{left:-16,top:-6,right:16,bottom:6}});
+  irisBaseline.draw(ctx,0,true);const irisPixels=read();
+  irisPreview.draw(ctx,0,true);
+  assert(!irisPreview.ballAdmission[0][3] && irisPreview.eyeImages.get(1).image!==null &&
+    read().every((v,i)=>v===irisPixels[i]),"Parent-clipped iris acquired an independent viewport gate");
+});
+test("body ball viewport rejects unsupported geometry and cameras without weakening resource validation", () => {
+  const model=viewportBodyFixture(),pixels=new Map([["0:65",lineTextureFixture],["1:65",lineTextureFixture]]);
+  const options={fur:paintLookup,ballViewport:{left:-16,top:-6,right:16,bottom:6}};
+  const preview=new BaseTexturePreview(model,pixels,options),ctx=new OffscreenCanvas(160,100).getContext("2d");
+  const fractional={...model,frames:model.frames.map(frame=>frame.map(point=>[point[0]+.5,point[1],point[2]]))};
+  for(const action of [
+    ()=>new BaseTexturePreview(model,pixels,{...options,fur:null}),
+    ()=>new BaseTexturePreview(fractional,pixels,options),
+    ()=>new BaseTexturePreview({...model,motionFrames:model.frames.map(()=>({yaw:0,step:0}))},pixels,options),
+    ()=>new BaseTexturePreview({...model,frameGlueBalls:model.frames.map(()=>null)},pixels,options),
+    ()=>new BaseTexturePreview(model,pixels,{...options,ballViewport:{left:0,top:0,right:-1,bottom:0}}),
+    ()=>preview.draw(ctx,0,true,{angle:1}),
+    ()=>new BaseTexturePreview(model,new Map([["0:65",lineTextureFixture]]),{...options,paintballs:true,
+      ballViewport:{left:0,top:0,right:0,bottom:0}}),
+  ]) {
+    let rejected=false;
+    try {action();} catch(error) {if(!(error instanceof Error)) throw error;rejected=true;}
+    assert(rejected,"Invalid viewport inputs or missing material silently rendered");
+  }
+  preview.draw(ctx,0,true);
+  assert(preview.surfaces.get(0)!==null,"Rejected camera draw prevented recovery");
+});
 test("native eye preview requests only parent coats and preserves fuzzy placement, cache and replay", () => {
   const eye={...nativeEyeFixture.eye,fuzz:3,colorIndex:65,texture:0,visible:true};
   const iris={...nativeEyeFixture.iris,colorIndex:65,texture:1,visible:true};
@@ -3571,7 +4382,7 @@ test("native eye preview requests only parent coats and preserves fuzzy placemen
   assert(legacy.eyeImages.get(0).offsetX===undefined && legacy.eyeImages.get(0).image.width===12,
     "Opt-out changed legacy eye raster placement");
 });
-test("eye-parent paintballs survive native eye composition, toggle and replay while iris-parent paint stays explicit", () => {
+test("eye-parent paint survives composition and replay while iris-parent marks skip native eye dispatch", () => {
   const eye={...nativeEyeFixture.eye,colorIndex:245,texture:-1,visible:true};
   const iris={...nativeEyeFixture.iris,colorIndex:244,texture:-1,visible:true};
   const model={baseBallCount:4,balls:[eye,{...eye},iris,{...iris}],lines:[],
@@ -3611,12 +4422,55 @@ test("eye-parent paintballs survive native eye composition, toggle and replay wh
   const hiddenPreview=new BaseTexturePreview(hidden,new Map(),{fur:paintLookup,paintballs:true,eyelids:open});
   hiddenPreview.draw(ctx,0,true);
   assert(hiddenPreview.eyeImages.get(0).image===null && hiddenPreview.paintballStats.markings===0,"Hidden eye drew paint or iris");
+  const irisMark={...model.paintballs[0],ball:2,texture:99};
+  const irisOnly={...model,paintballs:[irisMark]};
+  assert(bodyTextureRequests(irisOnly,{paintballs:true,eyePass:true}).size===0 &&
+    bodyTextureRequests(irisOnly,{paintballs:true}).has("99:65"),
+    "Native iris dispatch requested an unused coat or changed standalone-ball inspection");
+  const standalone=new BaseTexturePreview(irisOnly,new Map([["99:65",lineTextureFixture]]),{fur:paintLookup,paintballs:true});
+  standalone.draw(ctx,0,true);
+  assert(standalone.paintballs.byBall.get(2).join()==="0" && standalone.paintballs.sourceFrames[0].has(0),
+    "Disabling the native eye pass stopped standalone iris-ball inspection");
+  const ignored=new BaseTexturePreview(irisOnly,new Map(),{fur:paintLookup,paintballs:true,eyelids:open});
+  ignored.draw(ctx,0,true);
+  const unmarked=data(disabled.eyeImages.get(0));
+  assert(data(ignored.eyeImages.get(0)).every((value,index)=>value===unmarked[index]) &&
+    ignored.paintballStats.markings===0 && ignored.paintballStats.pixels===0 &&
+    ignored.paintballs.byBall.size===0 && ignored.paintballs.frames.every(frame=>frame[0]===null),
+    "Skipped iris paint changed eye pixels, statistics or persistent orientation history");
+  const mixed=new BaseTexturePreview({...model,paintballs:[irisMark,model.paintballs[0],{...irisMark,ball:3}]},pixels,
+    {fur:paintLookup,paintballs:true,eyelids:open});
+  mixed.draw(ctx,0,true);
+  assert(mixed.paintballs.byBall.get(0).join()==="1" && mixed.paintballs.frames.every(frame=>
+    frame.length===3 && frame[0]===null && frame[2]===null) &&
+    data(mixed.eyeImages.get(0)).every((value,index)=>value===coated[index]),
+    "Iris filtering changed definition indices or overlaid the real eye-parent markings");
+  mixed.draw(ctx,1,false);mixed.draw(ctx,0,true);
+  assert(data(mixed.eyeImages.get(0)).every((value,index)=>value===coated[index]) && JSON.stringify(model)===before,
+    "Mixed eye/iris paint replay or model immutability was lost");
+});
+test("native shaded eye dispatch ignores iris paint coats without dropping material rows or masking malformed input", () => {
+  const source=depthOrderModel();
+  source.balls=source.balls.map(ball=>({...ball,visible:true}));
+  source.paintballs=[{...paintMaterial,ball:source.eyes.left.iris,texture:77},
+    {...paintMaterial,ball:source.eyes.right.iris,texture:78}];
+  const model=prepareNativeDepthOrder(prepareNativeShading(source,10)),before=JSON.stringify(model);
+  assert(bodyTextureRequests(model,{paintballs:true,eyePass:true}).size===0,
+    "Shaded iris paint requested a remapped texture");
+  const preview=new BaseTexturePreview(model,new Map(),{fur:paintLookup,paintballs:true,eyelids:neutralEyes});
+  const context=new OffscreenCanvas(160,120).getContext("2d");
+  for(const frame of [0,1,2,0]) {
+    preview.draw(context,frame,true);
+    assert(preview.paintballStats.markings===0 && preview.paintballs.rowFrames[frame].length===2 &&
+      preview.paintballs.sourceFrames[frame].size===0 && preview.paintballs.frames[frame].every(mark=>mark===null),
+      "Shaded iris dispatch changed row alignment, requested sources or emitted pixels");
+  }
   let rejected=false;
   try {
-    new BaseTexturePreview({...model,paintballs:[{...model.paintballs[0],ball:2}]},pixels,
-      {fur:paintLookup,paintballs:true,eyelids:open});
-  } catch(error) { rejected=error.message.includes("iris parents"); }
-  assert(rejected && JSON.stringify(model)===before,"Iris-parent restriction or model immutability was lost");
+    new BaseTexturePreview({...source,paintballs:[{...source.paintballs[0],direction:[NaN,0,-1]}]},new Map(),
+      {fur:paintLookup,paintballs:true,eyelids:neutralEyes});
+  } catch(error) { rejected=error instanceof Error; }
+  assert(rejected && JSON.stringify(model)===before,"Iris dispatch masked malformed input or mutated shaded material state");
 });
 test("paintball preview loads paint-only coats, composites reverse order and preserves toggles and replay", () => {
   const model = { baseBallCount: 1,
@@ -3839,6 +4693,73 @@ test("explicit draw order still filters inactive positive-radius slots before li
   assert(rejected,"All-hidden activity silently generated invalid bounds");
 });
 
+function lineAllocationFixture() {
+  const ball={radius:1,color:"#ff0000",colorIndex:244,texture:-1,visible:true,
+    fuzz:0,outline:-1,outlineColor:"#000000"};
+  const line={startWidth:1,endWidth:1,color:"#123456",leftColor:null,rightColor:null,extra:[-1]};
+  return {baseBallCount:3,balls:Array.from({length:3},()=>({...ball})),
+    lines:[{...line,start:0,end:1,fuzz:1},{...line,start:0,end:2,fuzz:2},
+      {...line,start:1,end:2,fuzz:3,drawAfter:true}],
+    frames:[[[30,0,20],[0,3,10],[20,8,0]]],
+    frameRotations:[[[0,0,0],[0,0,0],[0,0,0]]],frameRadii:[[1,1,1]]};
+}
+test("native line allocation follows endpoint dispatch rather than definition order", () => {
+  for(const [angle,order,count,next] of [[0,[1,0,2],27,18716],[90,[0,1,2],22,3902]]) {
+    const source=lineAllocationFixture(),random=new NativeRandom(1),calls=[];
+    let draws=0;
+    const lookup=new NativeLineFuzzLookup(()=>{draws++;return random.next();});
+    const offsets=lookup.offsets.bind(lookup);
+    lookup.offsets=(height,fuzz)=>{calls.push([height,fuzz]);return offsets(height,fuzz);};
+    const preview=new BaseTexturePreview(source,new Map(),{lineFur:lookup});
+    const ctx=new OffscreenCanvas(128,128).getContext("2d"),painted=[];
+    const drawImage=ctx.drawImage.bind(ctx);
+    ctx.drawImage=(image,...args)=>{
+      painted.push([...preview.lineSurfaces].find(([,surface])=>surface?.image===image)?.[0]);
+      drawImage(image,...args);
+    };
+    preview.draw(ctx,0,false,{angle});
+    assert(painted.join()===order.join(),"Fixture did not exercise the expected endpoint dispatch");
+    assert(calls.map(([,fuzz])=>fuzz-1).join()===order.join(),
+      `Line allocation order ${calls.map(([,fuzz])=>fuzz-1)} differs from draw order ${order}`);
+    assert(draws===count && random.next()===next,"Endpoint-ordered line allocation left the shared CRT stream at the wrong checkpoint");
+    const captured=ctx.getImageData(0,0,128,128).data;
+    preview.draw(ctx,0,true,{angle});
+    preview.draw(ctx,0,false,{angle});
+    assert(draws===count && ctx.getImageData(0,0,128,128).data.every((value,index)=>value===captured[index]),
+      "Texture toggling regenerated native fuzz or changed flat-line replay");
+  }
+});
+test("native line allocation honors explicit depth and skips connections with no dispatching endpoints", () => {
+  for(const rejectBalls of [false,true]) {
+    const source=lineAllocationFixture(),ball=source.balls[0],line=source.lines[0];
+    source.balls.push({...ball},{...ball},{...ball,whiskerTip:true});
+    source.frames[0].push([30,40,20],[0,60,10],[0,120,0]);
+    source.frameRadii[0].push(1,1,1);
+    source.frameRotations[0].push([0,0,0],[0,0,0],[0,0,0]);
+    source.baseBallCount=6;
+    source.eyes={left:{ball:0,iris:3,color:ball.color,irisColor:"#000000"},
+      right:{ball:1,iris:4,color:ball.color,irisColor:"#000000"},lidColor:ball.color,material:0};
+    source.nativeDepthOrder={activeCount:6,frames:[[1,0,2,3,4,5]]};
+    source.lines.push({...line,start:3,end:4,fuzz:7},
+      {...line,start:0,end:3,fuzz:6,drawAfter:true},
+      {...line,start:0,end:5,fuzz:5,drawAfter:true});
+    const random=new NativeRandom(1),calls=[];let draws=0;
+    const lookup=new NativeLineFuzzLookup(()=>{draws++;return random.next();});
+    const offsets=lookup.offsets.bind(lookup);
+    lookup.offsets=(height,fuzz)=>{calls.push(fuzz);return offsets(height,fuzz);};
+    const preview=new BaseTexturePreview(source,new Map(),{fur:paintLookup,lineFur:lookup,eyelids:neutralEyes,
+      ballViewport:rejectBalls?{left:0,top:0,right:0,bottom:0}:null});
+    const ctx=new OffscreenCanvas(128,128).getContext("2d");
+    preview.draw(ctx,0,false);
+    assert(calls.join()==="1,2,3" && draws===22 && random.next()===3902,
+      "Explicit ball order or skipped iris/tip ownership changed the line random stream");
+    assert([0,1,2].every(index=>preview.lineSurfaces.get(index)?.image) &&
+      [3,4,5].every(index=>preview.lineSurfaces.get(index)===null),
+      "Unvisited connections allocated surfaces or suppressed dispatched connections");
+    if(rejectBalls) assert([0,1,2].every(index=>preview.surfaces.get(index)===null),
+      "Rejected-circle fixture did not exercise endpoint visits after parent rejection");
+  }
+});
 test("native line previews cache by frame and camera, retain replay and respect zero-sized endpoints", () => {
   const source = { baseBallCount: 2,
     balls: [{ radius: 4, color: "#ff0000", colorIndex: 244, texture: -1, visible: true },
@@ -4510,7 +5431,7 @@ test("deferred initialization rejects incomplete channels and missing positional
 });
 function positionalPredictionFixture(words = [102, 103, 0x40000006]) {
   const state = primaryDispatchFixture(words);
-  state.look = null; state.slots = [];
+  state.look = null; state.slots = []; state.swing = null;
   state.channels = Array.from({ length: 59 }, () => steppingFudger({ target: 0, alignment: { pending: false } }));
   state.groups = fudgerActorFixture().state.groups;
   state.actorGeometry = { ...actorGeometryFixture().state.actorGeometry,
@@ -4530,6 +5451,154 @@ function positionalPredictionFixture(words = [102, 103, 0x40000006]) {
   return { state, input: { geometry, fudgers: fudgerActorFixture().input, glueBall: -1,
     sceneConstraints: { scene: null }, contacts: { contactPredicate64: true }, publication: { owner: null } } };
 }
+function swingPrimaryUpdateFixture(words = [102, 103, 0x40000006]) {
+  const fixture = positionalPredictionFixture(words);
+  fixture.state.deferredAlignment = false;
+  fixture.state.swing = { target: { holdPoint: { x: 30, y: -11 } },
+    alternateX: false, alternateY: true, growLength: true, length: 7, damping: .1 };
+  fixture.input.swing = { verticalDivisor: 2 };
+  return fixture;
+}
+test("swing samples the target hold point and grows length from actual height without changing pose until easing", () => {
+  const { state, input } = swingPrimaryUpdateFixture(), before = JSON.stringify(state);
+  state.geometry.drawRect = { left: 0, top: 0, right: 300, bottom: 900 };
+  const result = stepNativeSwing(state, input.swing);
+  assert(result.state.swing.length === 20 && result.state.channels[1].target === -30 &&
+    result.state.channels[2].target === 5 && result.state.channels[1].mode === "swing" &&
+    result.state.channels[2].mode === "swing-alt" && result.state.ballState === state.ballState &&
+    result.state.channels[0] === state.channels[0] && result.state.channels[1].value === state.channels[1].value,
+    "Swing used the working rectangle, rounded signed division, wrong channels or advanced the pose");
+  state.geometry.drawRect = JSON.parse(before).geometry.drawRect;
+  assert(JSON.stringify(state) === before, "Swing modified its caller's state");
+});
+test("swing null gates do not read unused inputs and active setup retains signed height and negation semantics", () => {
+  const absent = { swing: null }, noTarget = { swing: { target: null } };
+  assert(stepNativeSwing(absent).state === absent && stepNativeSwing(noTarget).state === noTarget,
+    "Absent target required unused controller or geometry inputs");
+  const { state, input } = swingPrimaryUpdateFixture();
+  state.actorGeometry.drawRect.bottom = 241;
+  state.swing.target.holdPoint = { x: -0x80000000, y: -11 };
+  state.swing.length = 21;
+  const first = stepNativeSwing(state, input.swing);
+  assert(first.state.swing.length === 21 && first.state.channels[1].target === -0x80000000 &&
+    first.state.channels[2].target === 5, "Swing length shrank or x86 negation/division semantics changed");
+  const negative = stepNativeSwing({ ...state, swing: { ...state.swing, length: -9 },
+    actorGeometry: { ...state.actorGeometry, drawRect: { left: 0, right: 0, top: 0, bottom: -5 } } }, input.swing);
+  assert(negative.state.swing.length === -2 && negative.state.channels[1].swing.length === 5,
+    "Actor length and separately floored controller length were conflated");
+});
+test("full updates configure swing after tracked look and before secondary frames and Fudgers", () => {
+  const { state, input } = swingPrimaryUpdateFixture();
+  state.look = { tracked: null, lookAtUserPending: false };
+  state.slots = [secondaryScriptSlot({ words: [201, 202] })];
+  new DataView(state.ballState.buffer).setInt32(0x48, 64, true);
+  new DataView(state.ballState.buffer).setInt32(0x44, -64, true);
+  const result = stepNativePrimaryUpdate(state, input), kinds = result.events.map(event => event.kind);
+  const view = new DataView(result.state.ballState.buffer);
+  assert(kinds.indexOf("tracked-look") < kinds.indexOf("swing-targets") &&
+    kinds.indexOf("swing-targets") < kinds.indexOf("secondary-frame") &&
+    kinds.indexOf("secondary-frame") < kinds.indexOf("fudger") &&
+    view.getInt32(0x48, true) === 54 && view.getInt32(0x44, true) === -54 &&
+    result.state.channels[1].swing.velocity === -.5 && result.state.channels[2].swing.velocity === .5,
+    "Swing setup ran in the wrong phase or pitch/roll did not use their native controller outputs");
+  const next = stepNativePrimaryUpdate(result.state, input);
+  assert(next.state.channels[1].swing.velocity !== -.5 && next.state.channels[1].swing.velocity !== 0 &&
+    next.state.swing.length === 20, "Repeated setup reset same-mode angular momentum or shrank the actor length");
+});
+test("swing length follows previously published geometry rather than the upcoming frame bounds", () => {
+  const { state, input } = swingPrimaryUpdateFixture([102, 103, 104, 105]);
+  input.geometry.computeGeometry = ballState => {
+    const frame = new DataView(ballState.buffer).getInt32(0, true);
+    return { bounds: { left: 0, top: 0, right: 30, bottom: frame === 102 ? 81 : 10 },
+      points: [[0, 0, 0], [5, 6, 0]] };
+  };
+  const first = stepNativePrimaryUpdate(state, input);
+  const second = stepNativePrimaryUpdate(first.state, input);
+  const third = stepNativePrimaryUpdate(second.state, input);
+  const height = result => result.state.actorGeometry.drawRect.bottom - result.state.actorGeometry.drawRect.top;
+  assert(height(first) === 81 && height(second) === 10 &&
+    [first, second, third].map(result => result.state.swing.length).join() === "20,40,40",
+    "Swing used upcoming geometry, rounded odd heights upward or shrank after rectangle publication");
+  assert([first, second, third].every(result => [1, 2].every(channel =>
+    result.state.channels[channel].swing.length === result.state.swing.length)),
+    "Published height feedback did not reach both swing controllers");
+});
+test("failed swing setup and interrupted easing leave actor snapshots reusable", () => {
+  const { state, input } = swingPrimaryUpdateFixture();
+  state.channels[2] = { ...state.channels[2], mode: "swing-alt" };
+  let before = JSON.stringify(state), error;
+  try { stepNativeSwing(state, input.swing); } catch (caught) { error = caught; }
+  assert(error instanceof Error && /angular velocity/.test(error.message) && JSON.stringify(state) === before,
+    "Failure setting the second swing controller published the first controller or grown length");
+  state.channels[2] = { ...state.channels[2], mode: "idle" };
+  new DataView(state.ballState.buffer).setInt32(0x48, 64, true);
+  before = JSON.stringify(state);
+  const failure = new Error("Interrupted after swing pitch"), expected = stepNativePrimaryUpdate(state, input);
+  let calls = 0;
+  try {
+    stepNativePrimaryUpdate(state, { ...input, work: () => { if (++calls === 3) throw failure; } });
+  } catch (caught) { error = caught; }
+  assert(error === failure && calls === 3 && JSON.stringify(state) === before,
+    "Interrupted swing easing swallowed the failure or retained partial actor/controller changes");
+  const retried = stepNativePrimaryUpdate(state, input);
+  assert(JSON.stringify(retried.state) === JSON.stringify(expected.state),
+    "Retry after interrupted swing changed the resulting actor snapshot");
+});
+test("swing prediction restores grown length, target reference and both controller histories", () => {
+  const { state, input } = swingPrimaryUpdateFixture();
+  state.deferredAlignment = true;
+  new DataView(state.ballState.buffer).setInt32(0x48, 64, true);
+  state.slots = [secondaryScriptSlot({ words: [201, 202, 203] })];
+  const before = JSON.stringify(state), result = stepNativePostPublicationTail(state, null, input);
+  assert(result.events.filter(event => event.kind === "prediction-frame").every(frame =>
+    frame.events.some(event => event.kind === "swing-targets" && event.length === 20)) &&
+    result.state.swing === state.swing && result.state.swing.length === 7 &&
+    result.state.channels[1].mode === "idle" && result.state.channels[1].swing === undefined &&
+    result.state.ballState === state.ballState && result.state.slots[0].cursor === 2 &&
+    JSON.stringify(state) === before, "Prediction retained swing actor/controller changes or rewound shared secondary cursors");
+});
+test("disabling swing target refresh does not silently stop already configured swing controllers", () => {
+  const { state, input } = swingPrimaryUpdateFixture();
+  new DataView(state.ballState.buffer).setInt32(0x48, 64, true);
+  const first = stepNativePrimaryUpdate(state, input);
+  const continued = stepNativePrimaryUpdate({ ...first.state, swing: { target: null } }, input);
+  const expected = stepNativeFudger(first.state.channels[1], first.state.channels[1].value);
+  assert(!continued.events.some(event => event.kind === "swing-targets") &&
+    continued.state.channels[1].mode === "swing" && continued.state.channels[1].value === expected.value &&
+    continued.state.channels[1].swing.velocity === expected.state.swing.velocity,
+    "Absent target reset or stopped the existing controller instead of only skipping refresh");
+});
+test("fixed-length swing setup skips rectangle reads and preserves same-mode target movement", () => {
+  const { state, input } = swingPrimaryUpdateFixture();
+  state.swing.growLength = false;
+  Object.defineProperty(state, "actorGeometry", { get: () => { throw new Error("Fixed swing queried actor rectangle"); },
+    enumerable: false });
+  const first = stepNativeSwing(state, { verticalDivisor: -2 });
+  assert(first.state.swing.length === 7 && first.state.channels[2].target === -5,
+    "Fixed swing length or signed negative divisor was ignored");
+  const next = stepNativeSwing({ ...first.state, swing: { ...first.state.swing, target: { holdPoint: { x: 40, y: -15 } } } },
+    input.swing);
+  assert(next.state.channels[1].target === -40 && next.state.channels[1].swing.previousTarget === -30 &&
+    next.state.channels[1].swing.length === 7 && next.state.channels[2].target === 7 &&
+    next.state.channels[2].swing.previousTarget === -5, "Target movement did not retain the prior signed swing targets");
+});
+test("invalid swing inputs fail before advancing secondary slots or controllers", () => {
+  for (const patch of [undefined, { verticalDivisor: 0 }, { verticalDivisor: .5 }]) {
+    const { state, input } = swingPrimaryUpdateFixture();
+    let error, work = 0;
+    input.work = () => { work++; };
+    try { stepNativePrimaryUpdate(state, { ...input, swing: patch }); } catch (caught) { error = caught; }
+    assert(error instanceof Error && work === 0, "Invalid swing divisor was guessed or reached easing");
+  }
+  const { state, input } = swingPrimaryUpdateFixture();
+  state.swing.target.holdPoint.y = -0x80000000;
+  let error;
+  try { stepNativeSwing(state, { verticalDivisor: -1 }); } catch (caught) { error = caught; }
+  assert(error instanceof Error && /division overflow/.test(error.message), "Native idiv overflow was silently wrapped");
+  let missing;
+  try { stepNativePrimaryUpdate({ ...state, swing: undefined }, input); } catch (caught) { missing = caught; }
+  assert(missing instanceof Error && /explicit snapshot/.test(missing.message), "Missing swing state was silently treated as inactive");
+});
 function trackedPrimaryUpdateFixture(words = [102, 103, 0x40000006]) {
   const fixture = positionalPredictionFixture(words), { state, input } = fixture;
   state.deferredAlignment = false;
@@ -6453,6 +7522,49 @@ test("native dispatch captures before incrementing serial and respects a pre-sav
   assert(second.state.geometry.reference.ballState[0] === 100 &&
     new DataView(second.state.ballState.buffer).getInt32(4, true) === -2147483648 &&
     !second.state.geometry.referenceSaved, "Pre-saved reference was overwritten or serial incremented");
+});
+test("native whisker rendering consumes primary-dispatch BallState serials including pre-saved references and repeated frame IDs", () => {
+  let state=primaryDispatchFixture([101,101,101]);
+  new DataView(state.ballState.buffer).setInt32(4,5,true);
+  const input={geometry:primaryDispatchGeometry()},snapshots=[];
+  for(let frame=0;frame<3;frame++) {
+    if(frame===1) state.geometry.referenceSaved=true;
+    state=stepNativePrimaryDispatch(state,input).state;
+    snapshots.push(new Uint8Array(state.ballState));
+  }
+  assert(snapshots.map(readNativeWhiskerCounter).join()==="6,6,7" &&
+    snapshots.every(snapshot=>new DataView(snapshot.buffer).getInt32(0,true)===101),
+    "Primary-dispatch fixture did not retain a pre-saved serial independently of its repeated frame ID");
+  const model=viewportBodyFixture(),pixels=new Map([["0:65",lineTextureFixture]]);
+  const frames=snapshots.map((ballState,index)=>({ballState,samples:[[0],[20],[null]][index]}));
+  const options={fur:paintLookup,nativeWhiskers:true,whiskerTwitchFrames:frames};
+  const preview=new BaseTexturePreview(model,pixels,options);
+  const explicit=new BaseTexturePreview(model,pixels,{...options,
+    whiskerTwitchFrames:frames.map(row=>({counter:readNativeWhiskerCounter(row.ballState),samples:row.samples}))});
+  new DataView(snapshots[0].buffer).setInt32(4,7,true);frames[1].samples[0]=12;
+  const ctx=new OffscreenCanvas(160,100).getContext("2d"),captures=[];
+  for(let frame=0;frame<3;frame++) {
+    preview.draw(ctx,frame,true);const actual=ctx.getImageData(0,0,160,100).data;
+    assert(preview.whiskerSurfaces.get(0).image.height===[3,2,1][frame],
+      "Whisker renderer ignored the BallState serial or reused a sample when the serial repeated");
+    explicit.draw(ctx,frame,true);
+    assert(ctx.getImageData(0,0,160,100).data.every((v,i)=>v===actual[i]),"State-derived whisker counter differs from explicit native serial");
+    captures.push(actual);
+  }
+  for(const frame of [2,1,0]) {
+    preview.draw(ctx,frame,false);preview.draw(ctx,frame,true);
+    assert(ctx.getImageData(0,0,160,100).data.every((v,i)=>v===captures[frame][i]),"State-derived whisker replay changed pixels");
+  }
+  for(const row of [
+    {ballState:new Uint8Array(4),samples:[0]},
+    {ballState:snapshots[0],counter:6,samples:[0]},
+    {ballState:snapshots[0],counter:undefined,samples:[0]},
+    {samples:[0]},
+  ]) {
+    let rejected=false;try {new BaseTexturePreview(model,pixels,{...options,whiskerTwitchFrames:[row,frames[1],frames[2]]});}
+    catch(error) {if(!(error instanceof Error)) throw error;rejected=true;}
+    assert(rejected,"Conflicting, missing or invalid BallState counter source silently rendered");
+  }
 });
 test("native alignment consumes an intermediate frame then yields only the following frame", () => {
   const state = primaryDispatchFixture([0x40000003, 101, 102]), before = JSON.stringify(state);
@@ -11490,6 +12602,820 @@ test("balls appearing after frame zero require textures and use current radii in
     assert(first.every((value, index) => value === again[index]), "Size scrubbing was nondeterministic");
   }
   assert(JSON.stringify(source) === before, "Dynamic sizing/drawing mutated source");
+});
+
+const neutralActorRotation = { yaw: 0, pitch: 0, roll: 0, tilt: 0 };
+function actorRotationReference(point, rotation) {
+  const round = value => Math.sign(value) * Math.floor(Math.abs(value) + .5);
+  const values = point.map(BigInt);
+  for (const [first, second, angle] of [[0, 2, rotation.yaw], [0, 1, rotation.pitch],
+    [1, 2, rotation.roll], [1, 2, rotation.tilt]]) {
+    if (angle === 0) continue;
+    const c = BigInt(round(Math.cos(angle * Math.PI / 128) * 256));
+    const s = BigInt(round(Math.sin(angle * Math.PI / 128) * 256));
+    const a = values[first], b = values[second];
+    values[first] = BigInt.asIntN(32, c * a + s * b) >> 8n;
+    values[second] = BigInt.asIntN(32, c * b - s * a) >> 8n;
+  }
+  return values.map(Number);
+}
+test("actor transforms preserve four ordered fixed-point stages and signed arithmetic", () => {
+  const angles = [-128, -64, -1, 0, 1, 32, 128];
+  const points = [[10, 20, 30], [-1, -32768, 32767], [0x7fffffff, -0x80000000, 12345]];
+  for (const yaw of angles) for (const pitch of angles) for (const roll of angles) for (const tilt of angles) {
+    const rotation = { yaw, pitch, roll, tilt };
+    for (const point of points) assert(rotateNativeActorPoint(point, rotation).join() ===
+      actorRotationReference(point, rotation).join(), "Actor stage order, product wrapping or arithmetic shifts differ");
+  }
+  assert(rotateNativeActorPoint([10, 20, 30], { yaw: 64, pitch: 64, roll: 64, tilt: 64 }).join() === "20,30,10",
+    "Actor rotation reused head order or lost the separate final tilt");
+});
+test("actor basis follows raw and head rotations and preserves hidden-frame texture history", () => {
+  const actor = { yaw: 32, pitch: 16, roll: -8, tilt: 3 }, raw = [1, 2, 3], head = [4, 5, 6];
+  assert(JSON.stringify(rotationBasis(raw, head, actor)) === JSON.stringify(
+    rotationBasis(raw, head).map(point => actorRotationReference(point, actor))),
+    "Actor coat basis was applied before raw/head transforms");
+  const rotations = [[0, 0, 0], raw, raw], actors = [actor, neutralActorRotation, actor];
+  const trace = rawOrientationTrace(rotations, 32, 32, [0, 64, 64], null, null, actors);
+  const visible = rawOrientationTrace(rotations.slice(1), 32, 32, [64, 64], null, null, actors.slice(1));
+  assert(trace[0].placement === null && JSON.stringify(trace.slice(1)) === JSON.stringify(visible),
+    "An invisible actor pose advanced stored coat orientation");
+  const plain = rawOrientationTrace(rotations, 32, 32, 64);
+  const neutral = rawOrientationTrace(rotations, 32, 32, 64, null, null, rotations.map(() => neutralActorRotation));
+  assert(JSON.stringify(plain) === JSON.stringify(neutral.map(({ actorRotation, ...frame }) => frame)),
+    "Neutral actor rotations changed existing texture offsets");
+  trace[2].actorRotation.yaw = 0;
+  assert(actor.yaw === 32, "Texture trace aliases caller actor metadata");
+});
+test("prepared actor rotation follows head and point scale before final short storage", () => {
+  const source = structuredClone(sizingBody());
+  source.scales = { points: 512, balls: 256 };
+  source.frames[0][0] = [32767, 0, -32768];
+  const actor = { yaw: 32, pitch: 16, roll: -8, tilt: 3 };
+  const actors = source.frames.map(() => actor), before = JSON.stringify(source);
+  const prepared = prepareBodyModel(source, { sizes: true, scales: true, actorRotations: actors });
+  const expected = actorRotationReference([65534, 0, -65536], actor).map(value => (value << 16) >> 16);
+  assert(prepared.frames[0][0].join() === expected.join(),
+    "Scaled coordinates were stored as shorts before actor rotation");
+  const headSource = lookGeometryModel(), head = [[64, 16, -8]];
+  const headOnly = prepareBodyModel(headSource, { headRotations: head });
+  const both = prepareBodyModel(headSource, { headRotations: head, actorRotations: [actor] });
+  assert(JSON.stringify(both.frames[0]) === JSON.stringify(headOnly.frames[0].map(point =>
+    actorRotationReference(point, actor).map(value => (value << 16) >> 16))),
+    "Actor rotation moved the head pivot in the wrong phase");
+  assert(JSON.stringify(source) === before && prepared.actorRotationFrames[0] !== actor &&
+    prepared.actorRotationFrames[0] !== prepared.actorRotationFrames[1],
+    "Actor preparation mutated input or shared snapshot objects");
+});
+test("group timelines rotate active geometry before depth ordering and retain rotated inactive Z", () => {
+  const { model, input } = groupTimelineFixture();
+  const plain = prepareNativeGroupTimeline(model, input).model;
+  const actor = { yaw: 32, pitch: 16, roll: -8, tilt: 3 };
+  const prepared = prepareNativeGroupTimeline(model, { ...input,
+    frames: input.frames.map(frame => ({ ...frame, actorRotation: actor })) }).model;
+  for (let frame = 0; frame < prepared.frames.length; frame++) {
+    const active = prepared.nativeDepthOrder.activeCounts[frame];
+    for (let ball = 0; ball < active; ball++) {
+      if (ball >= model.baseBallCount && prepared.frameAddedActivity[frame][ball - model.baseBallCount] <= 0) {
+        assert(prepared.frames[frame][ball].join() === `20480,20480,${prepared.frames[frame][ball - 1][2]}`,
+          "Inactive group failed to retain the rotated preceding Z");
+      } else {
+        assert(prepared.frames[frame][ball].join() === actorRotationReference(plain.frames[frame][ball], actor).join(),
+          "Group actor rotation omitted active cached geometry");
+      }
+    }
+    for (let ball = active; ball < model.balls.length; ball++) assert(
+      prepared.frames[frame][ball].join() === plain.frames[frame][ball].join(), "Actor rotation touched unvisited scratch slots");
+  }
+  assert(prepared.nativeDepthOrder.frames.some((order, frame) =>
+    order.join() !== plain.nativeDepthOrder.frames[frame].join()), "Depth order ignored rotated group geometry");
+  assert(prepared.actorRotationFrames[0] !== actor, "Group actor metadata aliases its caller");
+});
+test("actor turns feed paintball projection and eye bases without acting as a preview camera", () => {
+  const actor = { ...neutralActorRotation, pitch: 64 };
+  const mark = { parentExtent: 21, sizePercent: 50, direction: [1, 2, -3], project: false };
+  const base = nativePaintballGeometry(mark), turned = nativePaintballGeometry({ ...mark, actorRotation: actor });
+  assert(turned.point.join() === actorRotationReference(base.point, actor).join(),
+    "Paintball direction did not rotate with its parent");
+  const pose = eyelidPose(neutralEyes, [0, 0, 0], [0, 0, 0], null, null, actor);
+  assert(JSON.stringify(pose) === JSON.stringify(eyelidPose(neutralEyes, [0, 0, 64], [0, 0, 64])),
+    "Actor XY rotation did not reach both eye bases before averaging");
+  assert(nativePaintballGeometry({ ...paintGeometryFixture, actorRotation: { ...neutralActorRotation, yaw: 128 } }) === null,
+    "Actor rotation failed to cull a back-facing projected marking");
+});
+test("prepared actor materials render eyes coats lines paint and replay with native shade and order", () => {
+  const source = depthOrderModel();
+  source.balls = source.balls.map(ball => ({ ...ball, visible: true, texture: 0 }));
+  source.frames = source.frames.map((_, frame) =>
+    [[-16, -10, -4], [-8, -12, -3], [16, 10, 5 + frame], [8, -12, -3], [-7, -11, -4], [9, -11, -4]]);
+  source.lines = [{ start: 0, end: 2, color: "#ff0000", colorIndex: 10, textureBall: 0, fuzz: 0,
+    leftColor: null, rightColor: null, startWidth: 1, endWidth: 1, extra: [-2] }];
+  source.paintballs = [{ ...paintMaterial, ball: 0, sizePercent: 50 }];
+  const actors = [neutralActorRotation, { yaw: 24, pitch: 16, roll: -8, tilt: 3 }, neutralActorRotation];
+  const before = JSON.stringify(source);
+  const model = prepareNativeDepthOrder(prepareNativeShading(prepareBodyModel(source, { actorRotations: actors }), 10));
+  const pixels = new Map([...bodyTextureRequests(model, { lineCoats: true, paintballs: true, eyePass: true })]
+    .map(([key]) => [key, lineTextureFixture]));
+  const preview = new BaseTexturePreview(model, pixels,
+    { fur: paintLookup, lineFur: new NativeLineFuzzLookup(() => 4), paintballs: true, eyelids: neutralEyes });
+  const context = new OffscreenCanvas(160, 120).getContext("2d", { willReadFrequently: true });
+  const read = () => context.getImageData(0, 0, 160, 120).data;
+  preview.draw(context, 0, true); const first = read();
+  preview.draw(context, 1, true); const turned = read();
+  assert(turned.some((value, index) => value !== first[index]) &&
+    preview.lineSurfaces.size === 1 && preview.eyeImages.size === 2 && preview.paintballStats.markings > 0,
+    "Combined actor rendering lost native surfaces or did not move visible pixels");
+  assert(JSON.stringify(preview.eyelids.poses[1]) === JSON.stringify(
+    eyelidPose(neutralEyes, [0, 0, 0], [0, 0, 0], null, null, actors[1])),
+    "Body preview omitted actor eye orientation");
+  assert(preview.traces.get(0).trace[1].actorRotation.yaw === 24 &&
+    model.nativeShading.states.length === 3 && model.nativeDepthOrder.frames.length === 3,
+    "Actor metadata did not reach coats, shading or order");
+  preview.draw(context, 1, false); preview.draw(context, 0, true);
+  const replay = read();
+  assert(first.every((value, index) => value === replay[index]) && JSON.stringify(source) === before,
+    "Actor replay or flat/textured toggling mutated output or source");
+});
+test("swing controller BallState pitch and roll rotate prepared coordinates instead of only state", () => {
+  const { state, input } = swingPrimaryUpdateFixture();
+  new DataView(state.ballState.buffer).setInt32(0x48, 64, true);
+  new DataView(state.ballState.buffer).setInt32(0x44, -64, true);
+  const updated = stepNativePrimaryUpdate(state, input), view = new DataView(updated.state.ballState.buffer);
+  const actor = { yaw: view.getInt32(0x40, true), pitch: view.getInt32(0x48, true),
+    roll: view.getInt32(0x44, true), tilt: view.getInt32(0x4c, true) };
+  const source = lookGeometryModel(), prepared = prepareBodyModel(source, { actorRotations: [actor] });
+  assert(actor.pitch === 54 && actor.roll === -54 && prepared.frames[0][1].join() !== source.frames[0][1].join() &&
+    prepared.frames[0][1].join() === actorRotationReference(source.frames[0][1], actor).join(),
+    "Swing controller outputs were ignored, swapped or interpreted as head/camera angles");
+});
+test("actor transforms reject missing fields, partial timelines and conflicting motion without fallback", () => {
+  const source = lookGeometryModel(), actor = neutralActorRotation;
+  const prepared = prepareBodyModel(source, { actorRotations: [actor] });
+  const { model, input } = groupTimelineFixture();
+  const calls = [
+    ...[{}, null, { ...actor, tilt: undefined }, { ...actor, pitch: 129 }, { ...actor, roll: .5 }]
+      .map(rotation => () => rotateNativeActorPoint([0, 0, 0], rotation)),
+    () => rotateNativeActorPoint([0x80000000, 0, 0], actor),
+    () => rotateNativeActorPoint(new Array(3), actor),
+    ...[[], new Array(1), [actor, actor]].map(actorRotations => () => prepareBodyModel(source, { actorRotations })),
+    () => rawOrientationTrace([[0, 0, 0]], 32, 32, 64, null, null, new Array(1)),
+    () => prepareBodyModel(prepared, { actorRotations: [actor] }),
+    () => prepareBodyModel({ ...source, motionFrames: [{ yaw: 0 }] }, { actorRotations: [actor] }),
+    () => prepareTraceModel(prepared, {}),
+    () => bodyTextureRequests({ ...prepared, frameGlueBalls: [null] }),
+    () => nativePaintballGeometry({ ...paintGeometryFixture, actorYaw: 1, actorRotation: actor }),
+    () => preparePaintballFrames({ ...prepared, motionFrames: [{ yaw: 0 }] }),
+    () => prepareNativeGroupTimeline(model, { ...input, frames: input.frames.map((frame, index) =>
+      index === 0 ? { ...frame, actorRotation: actor } : frame) }),
+  ];
+  for (const [index, call] of calls.entries()) {
+    let error;
+    try { call(); } catch (caught) { error = caught; }
+    assert(error instanceof Error, `Malformed or duplicate actor transform ${index} succeeded`);
+  }
+});
+
+test("native actor tilt uses the raw forward vector and signed side-distance correction", () => {
+  assert([0, 32, 64, 96, 128].map(yaw => nativeActorTilt(-7, yaw, null)).join() === "-13,-10,-7,-10,-13",
+    "Native tilt baseline or sign of the side-distance correction differs");
+  assert(nativeActorTilt(-7, 0, [0, 64, 0]) === -7 &&
+    nativeActorTilt(-7, 0, [0, -64, 0]) === -7 &&
+    nativeActorTilt(-7, 0, [64, 0, 0]) === -13 &&
+    nativeActorTilt(-7, 64, [0, 64, 0]) === -13,
+    "Tilt used XYZ points, a head basis, the wrong raw-byte order or an undefined degenerate heading");
+  assert(rotateRawPoint([0, 0, 100], [-64, 7, -33]).join() === "11,-98,12" &&
+    nativeActorTilt(-7, -85, [-64, 7, -33]) === -7,
+    "Tilt used a unit/256-scale basis instead of the quantized 100-unit vector or rounded heading too late");
+  for (const base of [-0x80000000, -7, 7, 0x7fffffff]) {
+    for (let yaw = -512; yaw <= 512; yaw++) {
+      const angle = normalizePetzAngle(yaw), distance = Math.abs(angle > 0 ? 64 - angle : angle + 64);
+      const high = BigInt.asIntN(32, BigInt(distance) * -1717986919n >> 32n);
+      const shifted = high >> 2n, correction = shifted + (shifted < 0n ? 1n : 0n);
+      const expected = Number(BigInt.asIntN(32, BigInt(base) + correction));
+      assert(nativeActorTilt(base, yaw, null) === expected, "Native signed multiply/shift tilt correction differs");
+    }
+  }
+  for (const yaw of [-0x80000000, 0x7fffffff]) {
+    assert(nativeActorTilt(-7, yaw, [0, 64, 0]) === nativeActorTilt(-7, (yaw + 64) | 0, null),
+      "Reference heading addition did not wrap before normalization");
+  }
+});
+test("native tilt zero-base gate bypasses unused yaw and reference inputs without masking invalid active inputs", () => {
+  assert(nativeActorTilt(0) === 0, "Disabled native tilt evaluated unused inputs");
+  for (const args of [[undefined, 0, null], [NaN, 0, null], [-7, undefined, null], [-7, 0],
+    [-7, 0, [0, 128, 0]], [-7, 0, new Array(3)], [-7, .5, null]]) {
+    let error;
+    try { nativeActorTilt(...args); } catch (caught) { error = caught; }
+    assert(error instanceof Error, "Invalid active tilt metadata silently fell back to neutral");
+  }
+});
+test("auto tilt resolves before scaled actor geometry and every material receives only resolved snapshots", () => {
+  const source = structuredClone(sizingBody());
+  source.actorTilt = { base: -7, referenceBall: 0 };
+  source.frameRotations[0][0] = [0, 64, 0];
+  source.frameRotations[1][0] = [0, 0, 0];
+  source.scales = { points: 512, balls: 256 };
+  const requested = source.frames.map(() => ({ yaw: 0, pitch: 16, roll: -8, tilt: "auto" }));
+  const before = JSON.stringify({ source, requested });
+  const automatic = prepareBodyModel(source, { sizes: true, scales: true, actorRotations: requested });
+  const explicit = prepareBodyModel(source, { sizes: true, scales: true,
+    actorRotations: requested.map((rotation, index) => ({ ...rotation, tilt: index ? -13 : -7 })) });
+  assert(JSON.stringify(automatic) === JSON.stringify(explicit) &&
+    automatic.actorRotationFrames.map(rotation => rotation.tilt).join() === "-7,-13",
+    "Auto tilt was derived from a scaled/head-transformed basis or applied after geometry");
+  assert(JSON.stringify({ source, requested }) === before, "Auto tilt rewrote its request or source");
+  const preview = new BaseTexturePreview(automatic, new Map([["0:65", textureFixture]]));
+  assert([...preview.traces.values()].every(value =>
+    value.trace.every(frame => Number.isInteger(frame.actorRotation.tilt))),
+    "Unresolved auto tilt reached texture orientation");
+});
+test("explicit tilt skips reference metadata and disabled auto tilt skips reference lookup", () => {
+  const source = lookGeometryModel();
+  Object.defineProperty(source, "actorTilt", { get: () => { throw new Error("Explicit tilt queried metadata"); } });
+  assert(prepareBodyModel(source, { actorRotations: [neutralActorRotation] }).actorRotationFrames[0].tilt === 0,
+    "Explicit tilt was rederived");
+  const disabled = { ...source, actorTilt: { base: 0 } };
+  Object.defineProperty(disabled.actorTilt, "referenceBall", { get: () => { throw new Error("Disabled tilt queried key"); } });
+  assert(prepareBodyModel(disabled, { actorRotations: [{ ...neutralActorRotation, tilt: "auto" }] })
+    .actorRotationFrames[0].tilt === 0, "Zero-base tilt failed to bypass reference lookup");
+  for (const referenceBall of [-1, -0x80000000]) {
+    const model = { ...source, actorTilt: { base: -7, referenceBall } };
+    assert(prepareBodyModel(model, { actorRotations: [{ ...neutralActorRotation, tilt: "auto" }] })
+      .actorRotationFrames[0].tilt === -13, "Negative key did not use yaw alone");
+  }
+});
+test("group auto tilt uses the current raw pose and retains explicit forced tilt frames", () => {
+  const { model, input } = groupTimelineFixture();
+  model.actorTilt = { base: -7, referenceBall: 0 };
+  const frames = input.frames.map((frame, index) => ({ ...frame,
+    pose: { ...frame.pose, rotations: frame.pose.rotations.map((rotation, ball) => ball === 0 ? [0, 64, 0] : rotation) },
+    actorRotation: { ...neutralActorRotation, tilt: index === 1 ? 5 : "auto" } }));
+  const automatic = prepareNativeGroupTimeline(model, { ...input, frames }).model;
+  const explicit = prepareNativeGroupTimeline(model, { ...input,
+    frames: frames.map((frame, index) => ({ ...frame, actorRotation: { ...neutralActorRotation, tilt: index === 1 ? 5 : -7 } })) }).model;
+  assert(JSON.stringify(automatic) === JSON.stringify(explicit), "Group tilt used stale model rotations or lost forced tilt");
+});
+test("auto tilt rejects unresolved references and unsafe outputs instead of guessing", () => {
+  const source = lookGeometryModel(), requested = [{ ...neutralActorRotation, tilt: "auto" }];
+  for (const actorTilt of [undefined, {}, { base: -7 }, { base: -7, referenceBall: 3 },
+    { base: -7, referenceBall: .5 }, { base: 0x7fffffff, referenceBall: -1 }]) {
+    let error;
+    try { prepareBodyModel({ ...source, actorTilt }, { actorRotations: requested }); } catch (caught) { error = caught; }
+    assert(error instanceof Error, "Incomplete automatic tilt or out-of-range resolved rotation was accepted");
+  }
+  for (const call of [
+    () => rotateNativeActorPoint([0, 0, 0], requested[0]),
+    () => rawOrientationTrace([[0, 0, 0]], 32, 32, 64, null, null, requested),
+    () => bodyTextureRequests({ ...source, actorRotationFrames: requested }),
+  ]) {
+    let error;
+    try { call(); } catch (caught) { error = caught; }
+    assert(error instanceof Error, "Unresolved auto tilt escaped into a prepared rendering API");
+  }
+});
+
+const neutralCoordinateTransform = { scaleOffsets: [0, 0, 0], auxiliaryRotation: neutralActorRotation };
+function coordinateTransformReference(point, scale, transform, actor = neutralActorRotation) {
+  const scaled = point.map((value, axis) => Number(BigInt.asIntN(32, BigInt(value) *
+    BigInt.asIntN(32, BigInt(scale) + BigInt(transform.scaleOffsets[axis]))) >> 8n));
+  return actorRotationReference(actorRotationReference(scaled, transform.auxiliaryRotation), actor);
+}
+test("coordinate modifiers wrap per-axis factor additions and products before ordered auxiliary and actor rotations", () => {
+  const auxiliaryRotation = { yaw: 31, pitch: -17, roll: 9, tilt: -5 };
+  const actor = { yaw: -23, pitch: 11, roll: -19, tilt: 7 };
+  for (const point of [[32767, -32768, -1], [13, -29, 47], [0, 0, 0]]) {
+    for (const scale of [-0x80000000, -257, 0, 256, 512, 0x7fffffff]) {
+      for (const scaleOffsets of [[0, 0, 0], [33, -67, 129], [0x7fffffff, -0x80000000, -1]]) {
+        const transform = { scaleOffsets, auxiliaryRotation };
+        assert(transformNativeActorPoint(point, scale, transform, actor).join() ===
+          coordinateTransformReference(point, scale, transform, actor).join(),
+          "Coordinate factor wrapping, arithmetic shifts or rotation order differs");
+      }
+    }
+  }
+  const transform = { scaleOffsets: [64, -128, 512], auxiliaryRotation };
+  const expected = coordinateTransformReference([32767, -32768, 19], 512, transform, actor);
+  const reversed = coordinateTransformReference([32767, -32768, 19], 512,
+    { ...transform, auxiliaryRotation: actor }, auxiliaryRotation);
+  assert(expected.join() !== reversed.join(), "Fixture does not distinguish auxiliary-before-primary order");
+  assert(transformNativeActorPoint([10, -10, 30], 256).join() === "10,-10,30", "Omitted modifiers changed defaults");
+});
+test("prepared coordinate modifiers follow head geometry and age scale without changing radii or raw tilt references", () => {
+  const source = structuredClone(sizingBody());
+  source.scales = { points: 512, balls: 256 };
+  const transform = { scaleOffsets: [128, -64, 257], auxiliaryRotation: { yaw: 32, pitch: -16, roll: 8, tilt: 3 } };
+  source.actorTilt = { base: -7, referenceBall: 0 };
+  source.frames[0][0] = [32767, -32768, 17];
+  const before = JSON.stringify(source);
+  const actors = source.frames.map(() => ({ yaw: 24, pitch: 8, roll: -16, tilt: "auto" }));
+  const options = { sizes: true, scales: true, actorRotations: actors };
+  const plain = prepareBodyModel(source, options);
+  const prepared = prepareBodyModel(source, { ...options, coordinateTransforms: source.frames.map(() => transform) });
+  for (let frame = 0; frame < source.frames.length; frame++) {
+    for (let ball = 0; ball < source.baseBallCount; ball++) {
+      assert(prepared.frames[frame][ball].join() === coordinateTransformReference(source.frames[frame][ball],
+        prepared.scaleStats.points, transform, plain.actorRotationFrames[frame]).map(value => (value << 16) >> 16).join(),
+        "Modifiers were applied after short storage or did not reach prepared coordinates");
+    }
+  }
+  assert(JSON.stringify(prepared.frameRadii) === JSON.stringify(plain.frameRadii) &&
+    JSON.stringify(prepared.actorRotationFrames) === JSON.stringify(plain.actorRotationFrames),
+    "Coordinate-only modifiers changed radii or automatic tilt");
+  const neutral = prepareBodyModel(source, { ...options, coordinateTransforms: source.frames.map(() => neutralCoordinateTransform) });
+  assert(JSON.stringify(neutral.frames) === JSON.stringify(plain.frames), "Neutral modifiers changed prepared defaults");
+  const headSource = lookGeometryModel(), headRotations = [[32, -16, 8]];
+  const headOnly = prepareBodyModel(headSource, { headRotations });
+  const both = prepareBodyModel(headSource, { headRotations, coordinateTransforms: [transform] });
+  assert(JSON.stringify(both.frames[0]) === JSON.stringify(headOnly.frames[0].map(point =>
+    coordinateTransformReference(point, 256, transform).map(value => (value << 16) >> 16))),
+    "Coordinate modifiers ran before the native head-pivot transform");
+  const ageSource = { ...source, ageScales: { adult: source.scales, juvenile: { points: 128, balls: 128 } } };
+  const aged = prepareBodyModel(ageSource, { sizes: true, scales: true, age: 25,
+    coordinateTransforms: source.frames.map(() => transform) });
+  assert(aged.frames[0][0].join() === coordinateTransformReference(source.frames[0][0],
+    aged.scaleStats.points, transform).map(value => (value << 16) >> 16).join(), "Offsets replaced the age-dependent point factor");
+  prepared.coordinateTransformFrames[0].scaleOffsets[0] = 0;
+  prepared.coordinateTransformFrames[0].auxiliaryRotation.yaw = 0;
+  assert(transform.scaleOffsets[0] === 128 && transform.auxiliaryRotation.yaw === 32 &&
+    prepared.coordinateTransformFrames[1].scaleOffsets[0] === 128, "Prepared snapshots alias caller or sibling frames");
+  assert(JSON.stringify(source) === before, "Coordinate preparation mutated its source");
+});
+test("group coordinate modifiers preserve inactive Z history and untouched tails before depth sorting", () => {
+  const { model, input } = groupTimelineFixture();
+  const before = JSON.stringify({ model, input });
+  const raw = prepareNativeGroupTimeline(model, { ...input, frames: input.frames.map(frame => ({ ...frame, pointScale: 256 })) }).model;
+  const transform = { scaleOffsets: [128, -65, 256], auxiliaryRotation: { yaw: 96, pitch: 16, roll: -8, tilt: 4 } };
+  const actor = { yaw: 24, pitch: -16, roll: 8, tilt: -3 };
+  const prepared = prepareNativeGroupTimeline(model, { ...input, frames: input.frames.map(frame =>
+    ({ ...frame, coordinateTransform: transform, actorRotation: actor })) }).model;
+  for (let frame = 0; frame < prepared.frames.length; frame++) {
+    const active = prepared.nativeDepthOrder.activeCounts[frame];
+    for (let ball = 0; ball < active; ball++) {
+      const expected = ball >= model.baseBallCount && prepared.frameAddedActivity[frame][ball - model.baseBallCount] <= 0
+        ? [0x5000, 0x5000, prepared.frames[frame][ball - 1][2]]
+        : coordinateTransformReference(raw.frames[frame][ball], input.frames[frame].pointScale, transform, actor)
+          .map(value => (value << 16) >> 16);
+      assert(prepared.frames[frame][ball].join() === expected.join(), "Group modifier stage or inactive depth local differs");
+    }
+    for (let ball = active; ball < model.balls.length; ball++) assert(
+      prepared.frames[frame][ball].join() === raw.frames[frame][ball].join(), "Coordinate modifiers touched an unvisited tail");
+  }
+  assert(prepared.nativeDepthOrder.frames.some((order, frame) => order.join() !== raw.nativeDepthOrder.frames[frame].join()),
+    "Group ordering ignored transformed coordinates");
+  assert(JSON.stringify(prepared.frameRadii) === JSON.stringify(raw.frameRadii) &&
+    JSON.stringify({ model, input }) === before, "Modifiers changed group radii or caller snapshots");
+  prepared.coordinateTransformFrames[0].scaleOffsets[0] = 0;
+  assert(transform.scaleOffsets[0] === 128 && prepared.coordinateTransformFrames[1].scaleOffsets[0] === 128,
+    "Group modifier snapshots alias caller or sibling frames");
+});
+test("coordinate-only modifiers move material centers but leave coat eye and paint direction bases unchanged", () => {
+  const source = depthOrderModel();
+  source.balls = source.balls.map(ball => ({ ...ball, visible: true, texture: 0 }));
+  source.frames = source.frames.map(() => [[-16, -10, -4], [-8, -12, -3], [16, 10, 5], [8, -12, -3], [-7, -11, -4], [9, -11, -4]]);
+  source.lines = [{ start: 0, end: 2, color: "#ff0000", colorIndex: 10, textureBall: 0, fuzz: 0,
+    leftColor: null, rightColor: null, startWidth: 1, endWidth: 1, extra: [-2] }];
+  source.paintballs = [{ ...paintMaterial, ball: 0, sizePercent: 50 }];
+  const before = JSON.stringify(source), actors = source.frames.map(() => ({ yaw: 24, pitch: 16, roll: -8, tilt: 3 }));
+  const plain = prepareBodyModel(source, { actorRotations: actors });
+  const modified = prepareBodyModel(source, { actorRotations: actors, coordinateTransforms: source.frames.map((_, frame) =>
+    ({ scaleOffsets: [128, -64, 64], auxiliaryRotation: { yaw: frame ? 32 : -32, pitch: 16, roll: -8, tilt: 3 } })) });
+  assert(JSON.stringify(preparePaintballFrames(plain)) === JSON.stringify(preparePaintballFrames(modified)),
+    "Coordinate-only transforms leaked into paintball direction/extent");
+  const models = [plain, modified].map(model => prepareNativeDepthOrder(prepareNativeShading(model, 10)));
+  const pixels = new Map(models.flatMap(model => [...bodyTextureRequests(model,
+    { lineCoats: true, paintballs: true, eyePass: true })]).map(([key]) => [key, lineTextureFixture]));
+  const [original, preview] = models.map(model => new BaseTexturePreview(model, pixels,
+    { fur: paintLookup, lineFur: new NativeLineFuzzLookup(() => 4), paintballs: true, eyelids: neutralEyes }));
+  assert(JSON.stringify([...original.traces]) === JSON.stringify([...preview.traces]) &&
+    JSON.stringify(original.eyelids.poses) === JSON.stringify(preview.eyelids.poses),
+    "Coordinate-only transforms leaked into coat or eye orientation bases");
+  const context = new OffscreenCanvas(160, 120).getContext("2d", { willReadFrequently: true });
+  const read = () => context.getImageData(0, 0, 160, 120).data;
+  original.draw(context, 0, true); const baseline = read();
+  preview.draw(context, 0, true); const first = read();
+  assert(first.some((value, index) => value !== baseline[index]) &&
+    preview.lineSurfaces.size === 1 && preview.eyeImages.size === 2 && preview.paintballStats.markings > 0,
+    "Coordinate modifiers lost surfaces or failed to move rendered pixels");
+  preview.draw(context, 1, true); preview.draw(context, 0, false); preview.draw(context, 0, true);
+  const replay = read();
+  assert(first.every((value, index) => value === replay[index]) && JSON.stringify(source) === before,
+    "Coordinate-modified material replay changed output or mutated its source");
+});
+test("Fudger scale-offset and auxiliary channels reach prepared geometry in native field order", () => {
+  const { state, input } = fudgerActorFixture();
+  input.field2d5c = 2;
+  for (const [channel, target] of [[14, 128], [15, -64], [16, 256], [39, 32], [40, 16], [41, -8]]) {
+    state.channels[channel] = steppingFudger({ forceTarget: true, target });
+  }
+  const before = JSON.stringify(state), result = stepNativeFudgers(state, input);
+  const view = new DataView(result.state.ballState.buffer);
+  const transform = { scaleOffsets: [8, 12, 16].map(offset => view.getInt32(offset, true)),
+    auxiliaryRotation: { yaw: view.getInt32(0xa4, true), pitch: view.getInt32(0xac, true),
+      roll: view.getInt32(0xa8, true), tilt: view.getInt32(0xb0, true) } };
+  const source = sizingBody();
+  source.scales = { points: view.getInt32(0x14, true), balls: view.getInt32(0x3c, true) };
+  const prepared = prepareBodyModel(source, { sizes: true, scales: true, coordinateTransforms: source.frames.map(() => transform) });
+  assert(transform.scaleOffsets.join() === "128,-64,256" && JSON.stringify(transform.auxiliaryRotation) ===
+    JSON.stringify({ yaw: 32, pitch: 16, roll: -8, tilt: 0 }), "Controller-to-coordinate field order differs");
+  assert(prepared.frames[0][0].join() === coordinateTransformReference(source.frames[0][0],
+    source.scales.points, transform).map(value => (value << 16) >> 16).join() &&
+    JSON.stringify(state) === before, "Fudger geometry ignored modifiers or mutated caller state");
+});
+test("coordinate modifier contracts reject partial malformed duplicate and legacy mixed timelines", () => {
+  const source = lookGeometryModel(), transform = neutralCoordinateTransform;
+  const prepared = prepareBodyModel(source, { coordinateTransforms: [transform] });
+  const paintSource = sizingBody();
+  paintSource.balls = paintSource.balls.map(ball => ({ ...ball, fuzz: 0 }));
+  const paintPrepared = prepareBodyModel(paintSource, { sizes: true,
+    coordinateTransforms: paintSource.frames.map(() => transform) });
+  assert(preparePaintballFrames(paintPrepared).length === paintSource.frames.length,
+    "Coordinate-only paint preparation requires a primary actor timeline");
+  const { model, input } = groupTimelineFixture();
+  const calls = [
+    ...[{}, [], { scaleOffsets: [0, 0, 0] }, { ...transform, scaleOffsets: new Array(3) },
+      { ...transform, scaleOffsets: [0x80000000, 0, 0] }, { ...transform, scaleOffsets: [0, .5, 0] },
+      { ...transform, auxiliaryRotation: { ...neutralActorRotation, tilt: "auto" } },
+      { ...transform, auxiliaryRotation: { ...neutralActorRotation, yaw: 129 } }]
+      .map(invalid => () => prepareBodyModel(source, { coordinateTransforms: [invalid] })),
+    ...[[], new Array(1), [transform, transform]].map(coordinateTransforms => () => prepareBodyModel(source, { coordinateTransforms })),
+    () => transformNativeActorPoint([32768, 0, 0], 256, transform),
+    () => transformNativeActorPoint([0, 0, 0], 0x80000000, transform),
+    () => prepareBodyModel(prepared),
+    () => prepareBodyModel({ ...source, motionFrames: [{ yaw: 0 }] }, { coordinateTransforms: [transform] }),
+    () => prepareTraceModel(prepared, {}),
+    () => bodyTextureRequests({ ...prepared, coordinateTransformFrames: new Array(1) }),
+    () => bodyTextureRequests({ ...prepared, frameGlueBalls: [null] }),
+    () => preparePaintballFrames({ ...paintPrepared, motionFrames: paintSource.frames.map(() => ({ yaw: 0 })) }),
+    () => preparePaintballFrames({ ...paintPrepared, coordinateTransformFrames: new Array(paintSource.frames.length) }),
+    () => prepareNativeGroupTimeline({ ...model, coordinateTransformFrames: input.frames.map(() => transform) }, input),
+    () => prepareNativeGroupTimeline(model, { ...input, frames: input.frames.map((frame, index) =>
+      index ? frame : { ...frame, coordinateTransform: transform }) }),
+  ];
+  for (const [index, call] of calls.entries()) {
+    let error;
+    try { call(); } catch (caught) { error = caught; }
+    assert(error instanceof Error, `Invalid coordinate transform ${index} succeeded`);
+  }
+});
+
+function ballStateGeometryFixture() {
+  const { model, input } = groupTimelineFixture();
+  model.actorTilt = { base: -7, referenceBall: 0 };
+  const frames = input.frames.map((snapshot, index) => {
+    const state = new Uint8Array(0x134), view = new DataView(state.buffer);
+    for (const [offset, value] of [[8, 128], [12, -64], [16, 64], [0x14, snapshot.pointScale],
+      [0x3c, snapshot.sizing.scale], [0x40, 64], [0x48, 16], [0x44, -8], [0x4c, 41],
+      [0xa4, 32], [0xac, -16], [0xa8, 8], [0xb0, 3], [0x104, 12345]]) view.setInt32(offset, value, true);
+    snapshot.headRotation.forEach((angle, axis) => view.setInt32(0x54 + axis * 4, angle, true));
+    state[0x50] = index % 2 ? 0xff : 0;
+    state[0x133] = 0xaf;
+    const { pointScale, headRotation, sizing, ...frame } = snapshot;
+    const { scale, ...sizes } = sizing;
+    return { ...frame, sizing: sizes, ballState: state };
+  });
+  return { model, input: { ...input, frames } };
+}
+test("BallState transform reader preserves signed fields byte-view offsets and nonboolean force flags", () => {
+  const backing = new Uint8Array(0x160), state = backing.subarray(7, 7 + 0x134);
+  const view = new DataView(state.buffer, state.byteOffset, state.byteLength);
+  const fields = [[8, -0x80000000], [12, -33], [16, 0x7fffffff], [0x14, -257], [0x3c, 512],
+    [0x40, -128], [0x48, 17], [0x44, -19], [0x4c, 999],
+    [0x54, 11], [0x58, -12], [0x5c, 13], [0xa4, 31], [0xac, -32], [0xa8, 33], [0xb0, -34]];
+  for (const [offset, value] of fields) view.setInt32(offset, value, true);
+  state[0x50] = 0x80;
+  const before = backing.slice(), result = readNativeTransformState(state);
+  assert(JSON.stringify(result) === JSON.stringify({
+    pointScale: -257, ballScale: 512, headRotation: [11, -12, 13],
+    actorRotation: { yaw: -128, pitch: 17, roll: -19, tilt: 999 }, forceTilt: true,
+    coordinateTransform: { scaleOffsets: [-0x80000000, -33, 0x7fffffff],
+      auxiliaryRotation: { yaw: 31, pitch: -32, roll: 33, tilt: -34 } },
+  }), "Transform field mapping, sign extension or force-byte interpretation differs");
+  result.headRotation[0] = 0; result.coordinateTransform.scaleOffsets[0] = 0;
+  assert(backing.every((value, index) => value === before[index]), "Transform reader aliases or rewrites source bytes");
+  state[0x50] = 0;
+  assert(!readNativeTransformState(state).forceTilt, "Zero force byte did not select automatic tilt");
+});
+test("BallState geometry bridge matches explicit group snapshots and writes only automatic tilt into detached states", () => {
+  const { model, input } = ballStateGeometryFixture(), before = JSON.stringify({ model, input });
+  const explicit = groupTimelineFixture();
+  const expected = prepareNativeGroupTimeline(model, { ...explicit.input,
+    frames: explicit.input.frames.map((frame, index) => ({ ...frame,
+      actorRotation: { yaw: 64, pitch: 16, roll: -8, tilt: index % 2 ? 41 : -7 },
+      coordinateTransform: { scaleOffsets: [128, -64, 64], auxiliaryRotation: { yaw: 32, pitch: -16, roll: 8, tilt: 3 } },
+    })) });
+  const result = prepareNativeBallStateTimeline(model, input);
+  assert(JSON.stringify(result.model) === JSON.stringify(expected.model) &&
+    JSON.stringify(result.state) === JSON.stringify(expected.state) &&
+    JSON.stringify(result.geometry) === JSON.stringify(expected.geometry),
+    "BallState bridge diverged from explicit head/scale/actor/group preparation");
+  result.ballStates.forEach((state, frame) => {
+    assert(new DataView(state.buffer).getInt32(0x4c, true) === (frame % 2 ? 41 : -7),
+      "Forced tilt was recalculated or automatic tilt was not written back");
+    assert(state !== input.frames[frame].ballState && state.every((value, index) =>
+      (index >= 0x4c && index < 0x50) || value === input.frames[frame].ballState[index]),
+      "Bridge rewrote fields outside tilt or returned caller-owned state");
+  });
+  result.ballStates[0][8] = 0;
+  assert(JSON.stringify({ model, input }) === before && result.ballStates[1][8] === 128,
+    "Geometry bridge mutated input or shared per-frame storage");
+});
+test("BallState geometry bridge feeds native cache misses and preserves pre-generation tilt keys", () => {
+  const { model, input } = ballStateGeometryFixture();
+  const single = { ...model, frames: [model.frames[0]], frameRotations: [model.frameRotations[0]], frameRadii: [model.frameRadii[0]] };
+  const state = new Uint8Array(input.frames[0].ballState), cache = new NativeFrameBoundsCache();
+  let calls = 0;
+  const compute = working => {
+    calls++;
+    const result = prepareNativeBallStateTimeline(single, { ...input, frames: [{ ...input.frames[0], ballState: working }] });
+    const bounds = nativeFrameBounds(result.model, 0).computed;
+    working.set(result.ballStates[0]);
+    return { bounds, points: result.model.frames[0] };
+  };
+  const first = cache.queryGeometry(state, compute), second = cache.queryGeometry(state, compute);
+  const third = cache.queryGeometry(state, compute);
+  assert(!first.cacheHit && !second.cacheHit && third.cacheHit && calls === 2 &&
+    new DataView(state.buffer).getInt32(0x4c, true) === -7 &&
+    JSON.stringify(first.points) === JSON.stringify(third.points),
+    "Cache did not retain the pre-generation key or resolved tilt changed geometry on replay");
+  ["left", "top", "right", "bottom"].forEach((field, index) =>
+    assert(new DataView(state.buffer).getInt32(0x104 + index * 4, true) === third.bounds[field],
+      "Cache failed to publish computed bounds into the working state"));
+  new DataView(state.buffer).setInt32(0x10, 512, true);
+  const changed = cache.queryGeometry(state, compute);
+  assert(!changed.cacheHit && calls === 3 && JSON.stringify(changed.points) !== JSON.stringify(third.points),
+    "Changed BallState scale offsets reused stale Cartesian geometry");
+  cache.invalidate();
+  assert(!cache.queryGeometry(state, compute).cacheHit && calls === 4, "Explicit owner invalidation failed");
+});
+test("Fudger outputs reach BallState geometry without manual transform extraction", () => {
+  const { state, input } = fudgerActorFixture();
+  input.field2d5c = 2;
+  for (const [channel, target] of [[0, 64], [1, 16], [2, -8], [14, 128], [15, -64], [16, 64],
+    [39, 32], [40, -16], [41, 8]]) state.channels[channel] = steppingFudger({ forceTarget: true, target });
+  const stepped = stepNativeFudgers(state, input), fixture = ballStateGeometryFixture();
+  const source = groupTimelineFixture();
+  const single = { ...fixture.model, frames: [fixture.model.frames[0]],
+    frameRotations: [fixture.model.frameRotations[0]], frameRadii: [fixture.model.frameRadii[0]] };
+  const result = prepareNativeBallStateTimeline(single, { ...fixture.input,
+    frames: [{ ...fixture.input.frames[0], ballState: stepped.state.ballState }] });
+  const expected = prepareNativeGroupTimeline(single, { ...source.input, frames: [{
+    ...source.input.frames[0], pointScale: 100, sizing: { ...source.input.frames[0].sizing, scale: 130 },
+    actorRotation: { yaw: 64, pitch: 16, roll: -8, tilt: -7 },
+    coordinateTransform: { scaleOffsets: [128, -64, 64], auxiliaryRotation: { yaw: 32, pitch: -16, roll: 8, tilt: 0 } },
+  }] });
+  assert(JSON.stringify(result.model) === JSON.stringify(expected.model),
+    "Controller state failed to drive primary/auxiliary rotation, point or ball scaling");
+});
+test("BallState geometry rejects ambiguous overrides and invalid later frames without committing caller state", () => {
+  for (const mutate of [
+    input => { input.frames = new Array(1); },
+    input => { input.frames[0].ballState = new Uint8Array(0x133); },
+    input => { input.frames[0].pointScale = 256; },
+    input => { input.frames[0].headRotation = undefined; },
+    input => { input.frames[0].actorRotation = neutralActorRotation; },
+    input => { input.frames[0].coordinateTransform = neutralCoordinateTransform; },
+    input => { input.frames[0].sizing.scale = 256; },
+    input => { input.frames.at(-1).ballState[0x50] = 1;
+      new DataView(input.frames.at(-1).ballState.buffer).setInt32(0x4c, 999, true); },
+  ]) {
+    const { model, input } = ballStateGeometryFixture();
+    mutate(input);
+    const before = JSON.stringify({ model, input });
+    let error;
+    try { prepareNativeBallStateTimeline(model, input); } catch (caught) { error = caught; }
+    assert(error instanceof Error && JSON.stringify({ model, input }) === before,
+      "Invalid BallState timeline succeeded or partially committed into caller state");
+  }
+  const { model, input } = ballStateGeometryFixture();
+  new DataView(input.frames[0].ballState.buffer).setInt32(0x4c, 999, true);
+  assert(prepareNativeBallStateTimeline(model, input).model.actorRotationFrames[0].tilt === -7,
+    "Automatic tilt validated the unused stored tilt instead of replacing it");
+  delete model.actorTilt;
+  input.frames.forEach(frame => { frame.ballState[0x50] = 2;
+    new DataView(frame.ballState.buffer).setInt32(0x4c, 0, true); });
+  assert(prepareNativeBallStateTimeline(model, input).model.actorRotationFrames.every(rotation => rotation.tilt === 0),
+    "Forced tilt unnecessarily required automatic-tilt metadata");
+});
+
+function stateEyeSizeFixture() {
+  const fixture=ballStateGeometryFixture();
+  fixture.model.balls=fixture.model.balls.map((ball,index)=>index<fixture.model.baseBallCount
+    ? {...ball,visible:true,omitted:false} : ball);
+  fixture.input.eyeSizesFromState=true;
+  fixture.input.frames=fixture.input.frames.map(frame=>{
+    const {eyeOffsets,...sizing}=frame.sizing;
+    return {...frame,sizing};
+  });
+  return fixture;
+}
+test("native eye-size state reader uses right then left low words and honors byte-view offsets", () => {
+  const {model}=groupTimelineFixture(),storage=new Uint8Array(0x150),state=storage.subarray(5,5+0x134);
+  const view=new DataView(state.buffer,state.byteOffset,state.byteLength);
+  view.setUint32(0x6c,0x1234ffff,true);view.setUint32(0x68,0xabcd8000,true);
+  const before=storage.slice(),offsets=readNativeEyeSizeOffsets(model,state);
+  assert(JSON.stringify(offsets)===JSON.stringify([{ball:model.eyes.right.ball,delta:-1},{ball:model.eyes.left.ball,delta:-32768}]),
+    "Eye-size word width, side order or subarray addressing differs");
+  offsets[0].delta=0;
+  assert(storage.every((value,index)=>value===before[index]),"Eye-size reader mutated source state");
+  const absent={...model,eyes:{right:{ball:-1},left:{ball:-0x80000000}}};
+  assert(readNativeEyeSizeOffsets(absent,state).map(row=>row.ball).join()==="-1,-2147483648",
+    "Absent native eye keys were replaced with real balls");
+  for(const invalid of [{...model,eyes:{}},{...model,eyes:{...model.eyes,left:{ball:model.baseBallCount}}},
+    {...model,eyes:{...model.eyes,right:{ball:.5}}}]) {
+    let rejected=false;
+    try {readNativeEyeSizeOffsets(invalid,state);} catch(error) {rejected=error instanceof Error;}
+    assert(rejected,"Invalid native eye-size metadata was accepted");
+  }
+  const fixture=cachedRadiusFixture();
+  view.setInt32(0x6c,32767,true);view.setInt32(0x68,1,true);
+  const shared={baseBallCount:2,eyes:{right:{ball:0},left:{ball:0}}};
+  const radii=stepNativeFrameRadii(fixture.definitions,fixture.geometry,{...fixture.frame,
+    eyeOffsets:readNativeEyeSizeOffsets(shared,state)}).radii;
+  assert(radii[0]===0,"Shared eye keys did not add sequential signed words before final clamping");
+});
+test("state-derived eye sizes precede reference inheritance and clamp without changing coordinates or default offsets", () => {
+  const {model,input}=stateEyeSizeFixture(),right=model.eyes.right.ball,left=model.eyes.left.ball;
+  model.attachments.balls[1].sizeReference=right;
+  input.geometry.diameters[1]=-20;
+  input.frames.forEach(frame=>{
+    const view=new DataView(frame.ballState.buffer);
+    view.setInt32(0x6c,70,true);view.setInt32(0x68,-10,true);
+  });
+  const before=JSON.stringify({model,input}),prepared=prepareNativeBallStateTimeline(model,input);
+  const baseline=prepareNativeBallStateTimeline(model,{...input,eyeSizesFromState:false,
+    frames:input.frames.map(frame=>({...frame,sizing:{...frame.sizing,
+      eyeOffsets:[{ball:-1,delta:0},{ball:-1,delta:0}]}}))});
+  assert(prepared.model.frameRadii[0][right]===64 && prepared.model.frameRadii[0][left]===0 &&
+    prepared.model.frameRadii[0][7]===56,"Eye size was scaled, clamped too soon, swapped or omitted from reference inheritance");
+  assert(baseline.model.frameRadii[0][right]===6 && baseline.model.frameRadii[0][left]===6 &&
+    prepared.model.frameRadii[0][model.eyes.right.iris]===6 &&
+    JSON.stringify(prepared.model.frames)===JSON.stringify(baseline.model.frames),
+    "Opt-out changed or eye offsets affected iris radii/coordinates");
+  assert(JSON.stringify({model,input})===before &&
+    new DataView(prepared.ballStates[0].buffer).getInt32(0x6c,true)===70,
+    "Eye-size preparation mutated caller data or rewrote size fields");
+});
+test("eye-size BallState changes invalidate cached bounds while high words leave rendered sizes unchanged", () => {
+  const {model,input}=stateEyeSizeFixture();
+  model.frames=model.frames.slice(0,1);model.frameRotations=model.frameRotations.slice(0,1);
+  model.frameRadii=model.frameRadii.slice(0,1);input.frames=input.frames.slice(0,1);
+  const state=new Uint8Array(input.frames[0].ballState),view=new DataView(state.buffer);
+  state[0x50]=1;
+  const cache=new NativeFrameBoundsCache();let calls=0;
+  const compute=working=>{
+    calls++;
+    const result=prepareNativeBallStateTimeline(model,{...input,frames:[{...input.frames[0],ballState:working}]});
+    const bounds=nativeFrameBounds(result.model,0).computed;
+    working.set(result.ballStates[0]);
+    return {bounds,points:result.model.frames[0]};
+  };
+  const first=cache.queryGeometry(state,compute);
+  view.setInt32(0x6c,20,true);
+  const grown=cache.queryGeometry(state,compute);
+  assert(!grown.cacheHit && JSON.stringify(grown.bounds)!==JSON.stringify(first.bounds) &&
+    JSON.stringify(grown.points)===JSON.stringify(first.points),"Eye-size change failed to update bounds independently of coordinates");
+  view.setInt32(0x6c,0x12340014,true);
+  const upper=cache.queryGeometry(state,compute),hit=cache.queryGeometry(state,compute);
+  assert(!upper.cacheHit && hit.cacheHit && calls===3 &&
+    JSON.stringify(upper.bounds)===JSON.stringify(grown.bounds),"Unused size high words affected pixels or escaped the native full-byte cache key");
+});
+test("eye-size Fudger outputs reach radius records and native eye pixels through the state bridge", () => {
+  const {state,input:controls}=fudgerActorFixture();
+  state.channels[19]=steppingFudger({forceTarget:true,target:4});
+  state.channels[20]=steppingFudger({forceTarget:true,target:-2});
+  const stepped=stepNativeFudgers(state,controls),{model,input}=stateEyeSizeFixture();
+  const right=model.eyes.right.ball,left=model.eyes.left.ball;
+  input.frames=input.frames.map(frame=>({...frame,ballState:stepped.state.ballState,
+    sizing:{...frame.sizing,changes:[{ball:right,delta:8}]}}));
+  const prepared=prepareNativeBallStateTimeline(model,input).model;
+  assert(prepared.frameRadii.every(frame=>frame[right]===9 && frame[left]===1),
+    "Channels 19/20 did not apply eye deltas after frame-size record replacement");
+  const preview=new BaseTexturePreview(prepared,new Map(),{fur:paintLookup,eyelids:neutralEyes});
+  const context=new OffscreenCanvas(160,120).getContext("2d");
+  const read=()=>context.getImageData(0,0,160,120).data;
+  preview.draw(context,0,true);const first=read();
+  assert(preview.eyeImages.get(right).image.width===18 && preview.eyeImages.get(left).image.width===2,
+    "Native eye composition ignored state-derived radii");
+  preview.draw(context,1,false);preview.draw(context,0,true);const replay=read();
+  assert(first.every((value,index)=>value===replay[index]),"State-sized eye replay changed pixels");
+});
+test("state-derived eye sizing rejects conflicting offsets and malformed options without partial writes", () => {
+  for(const mutate of [
+    input=>{input.eyeSizesFromState=null;},
+    input=>{input.eyeSizesFromState=1;},
+    input=>{input.frames[0].sizing.eyeOffsets=undefined;},
+    input=>{input.frames.at(-1).sizing.eyeOffsets=[{ball:-1,delta:0},{ball:-1,delta:0}];},
+  ]) {
+    const {model,input}=stateEyeSizeFixture();
+    mutate(input);
+    const before=JSON.stringify({model,input});let rejected=false;
+    try {prepareNativeBallStateTimeline(model,input);} catch(error) {rejected=error instanceof Error;}
+    assert(rejected && JSON.stringify({model,input})===before,"Invalid eye-size input succeeded or partially changed caller state");
+  }
+});
+
+function eyeStatePlaybackFixture() {
+  const {model,input}=stateEyeSizeFixture();
+  model.eyes.lidColor="#0000ff";
+  for(const side of ["left","right"]) model.eyes[side].irisColor="#00ff00";
+  input.frames=input.frames.map((frame,index)=>{
+    const mode=index%3;
+    return {...frame,ballState:withNativeLookState(frame.ballState,{
+      ...readNativeLookState(frame.ballState),
+      eyelids:{leftClosure:mode===0?-50:mode===1?150:30,rightClosure:mode===0?-10:mode===1?135:40,
+        leftSlant:7,rightSlant:-11},
+      gaze:mode===2?{mode:1,x:3,y:-2}:{mode:mode===0?0:2,x:-0x80000000,y:0x7fffffff},
+    })};
+  });
+  return prepareNativeBallStateTimeline(model,input);
+}
+test("BallState eye playback matches decoded timelines through open closed and aimed native pixels", () => {
+  const {model,ballStates}=eyeStatePlaybackFixture(),before=JSON.stringify({model,ballStates});
+  const looks=ballStates.map(readNativeLookState);
+  const explicit=new BaseTexturePreview(model,new Map(),{fur:paintLookup,
+    eyelids:looks.map(look=>look.eyelids),gaze:looks.map(look=>look.gaze)});
+  const preview=new BaseTexturePreview(model,new Map(),{fur:paintLookup,eyeBallStates:ballStates});
+  assert(JSON.stringify(preview.eyelids)===JSON.stringify(explicit.eyelids),
+    "State eye decoding changed orientation, head/actor composition or gaze mode");
+  const context=new OffscreenCanvas(160,120).getContext("2d");
+  const read=()=>context.getImageData(0,0,160,120).data;
+  for(const frame of [0,1,2,7,0]) {
+    explicit.draw(context,frame,true);const expected=read();
+    preview.draw(context,frame,true);const actual=read();
+    assert(actual.every((value,index)=>value===expected[index]),"State-driven eye frame differs from explicit decoded rendering");
+    if(frame===0 || frame===1) {
+      const image=preview.eyeImages.get(model.eyes.right.ball).image;
+      const data=image.getContext("2d").getImageData(0,0,image.width,image.height).data;
+      const blue=Array.from({length:data.length/4},(_,pixel)=>pixel*4)
+        .filter(at=>data[at]===0 && data[at+1]===0 && data[at+2]===255 && data[at+3]===255).length;
+      assert(frame===0?blue===0:blue>0,"Stored closure overshoot did not render an open/closed eye");
+    }
+    preview.draw(context,frame,false);preview.draw(context,frame,true);const replay=read();
+    assert(actual.every((value,index)=>value===replay[index]),"State eye replay or flat/textured toggle changed pixels");
+  }
+  assert(JSON.stringify({model,ballStates})===before,"Eye playback mutated geometry or BallState snapshots");
+});
+test("BallState eye playback snapshots byte views and supports the baseline eye raster without retaining mutable state", () => {
+  const {model,ballStates}=eyeStatePlaybackFixture(),{nativeDepthOrder,...baseline}=model;
+  const storage=new Uint8Array(0x150),view=storage.subarray(7,7+0x134);
+  view.set(ballStates[0]);
+  const packets=[view,...ballStates.slice(1)];
+  const preview=new BaseTexturePreview(baseline,new Map(),{eyeBallStates:packets});
+  const eyes=JSON.stringify(preview.eyelids);
+  view.fill(0xff);
+  packets[1]=new Uint8Array(0x134);
+  assert(JSON.stringify(preview.eyelids)===eyes,"Eye playback retained caller-owned state views or timeline slots");
+  const context=new OffscreenCanvas(160,120).getContext("2d");
+  preview.draw(context,0,true);
+  assert(preview.eyeImages.get(model.eyes.right.ball).image!==null,
+    "BallState eye playback incorrectly required native surfaces when depth ordering was disabled");
+});
+test("BallState eye playback enables native iris coat and paint skipping before texture loading", () => {
+  const {model,ballStates}=eyeStatePlaybackFixture(),iris=model.eyes.right.iris;
+  model.balls=model.balls.map((ball,index)=>index===iris?{...ball,texture:98,colorIndex:65}:ball);
+  model.paintballs=[{...paintMaterial,ball:iris,texture:99}];
+  const preview=new BaseTexturePreview(model,new Map(),{fur:paintLookup,paintballs:true,eyeBallStates:ballStates});
+  preview.draw(new OffscreenCanvas(160,120).getContext("2d"),0,true);
+  assert(!preview.traces.has(iris) && preview.paintballs.byBall.size===0 && preview.paintballStats.markings===0,
+    "State-driven eyes requested or drew unused iris textures");
+});
+test("Fudger expression and iris outputs render through BallState eye playback rather than targets", () => {
+  const {state,input}=fudgerActorFixture();
+  for(const [channel,target] of [[6,100],[7,0],[8,-9],[9,13],[10,2],[11,-3]]) {
+    state.channels[channel]=steppingFudger({forceTarget:true,target});
+  }
+  new DataView(state.ballState.buffer).setInt32(0x88,1,true);
+  const stepped=stepNativeFudgers(state,input),fixture=stateEyeSizeFixture();
+  fixture.input.frames=fixture.input.frames.map(frame=>({...frame,ballState:stepped.state.ballState}));
+  const {model,ballStates}=prepareNativeBallStateTimeline(fixture.model,fixture.input);
+  const preview=new BaseTexturePreview(model,new Map(),{fur:paintLookup,eyeBallStates:ballStates});
+  assert(preview.eyelids.poses.every(pose=>pose.right.closure===100 && pose.left.closure===0),
+    "Controller right/left closure fields were swapped or ignored");
+  const right=model.eyes.right;
+  for(let frame=0;frame<model.frames.length;frame++) assert(
+    preview.eyelids.offsets[frame].right.join()===[model.frames[frame][right.iris][0]-model.frames[frame][right.ball][0]+2,
+      model.frames[frame][right.iris][1]-model.frames[frame][right.ball][1]-3].join(),
+    "Controller iris outputs were replaced by center or target values");
+  state.channels[6].target=0;
+  assert(preview.eyelids.poses[0].right.closure===100,"A later controller target rewrote prepared eye output");
+});
+test("BallState eye playback rejects incomplete conflicting or unsupported timelines before rendering", () => {
+  const {model,ballStates}=eyeStatePlaybackFixture();
+  const options=[
+    {eyeBallStates:[]},{eyeBallStates:new Array(ballStates.length)},
+    {eyeBallStates:[new Uint8Array(0x133),...ballStates.slice(1)]},
+    {eyeBallStates:ballStates,eyelids:neutralEyes},{eyeBallStates:ballStates,gaze:{mode:0}},
+    ...[[0x60,129],[0x88,3],[0x88,1,0x80,32768]].map(fields=>{
+      const frames=ballStates.map(state=>new Uint8Array(state)),view=new DataView(frames.at(-1).buffer);
+      for(let i=0;i<fields.length;i+=2) view.setInt32(fields[i],fields[i+1],true);
+      return {eyeBallStates:frames};
+    }),
+  ];
+  for(const option of options) {
+    const before=JSON.stringify(option);let rejected=false;
+    try {new BaseTexturePreview(model,new Map(),{fur:paintLookup,...option});} catch(error) {rejected=error instanceof Error;}
+    assert(rejected && JSON.stringify(option)===before,"Malformed eye playback succeeded or mutated input");
+  }
 });
 
 const failed = results.filter((line) => line.startsWith("FAIL")).length;

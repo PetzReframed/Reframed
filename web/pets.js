@@ -96,6 +96,7 @@ async function loadInspection() {
       [header.payloadChecksumVerified ? "Payload checksum (matched; picture excluded)" : "Payload checksum (NOT verified)",
         header.payloadChecksum], ["Undecoded extension", header.extensionHex],
       ...(header.biorhythms ? [
+        ["Stored LNZ variation seed", header.lnzVariationSeed],
         ["Deterministic native age band", header.ageBand],
         ...header.biorhythms.map(channel => [`Saved ${channel.name} (channel ${channel.index})`, channel.value]),
       ] : []),
@@ -165,7 +166,7 @@ async function loadInspection() {
       : header.appearance
       ? "Header and delimiter-framed payload checksums matched. Individual LNZ read; picture and remaining payload structure are not validated. Nothing imported."
       : header.biorhythms
-      ? "Header checksum matched. Nine saved brain values read; payload checksum remains unverified. Nothing imported."
+      ? "Header checksum matched. Stored LNZ seed and nine saved brain values read; payload checksum remains unverified. Nothing imported."
       : "Header checksum matched. The pet payload has not been inspected or imported.";
   } catch (cause) {
     if (current !== generation) return;

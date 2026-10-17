@@ -116,13 +116,13 @@ class FakeStore:
         self.rows = ["hair.bmp 1", "missing.bmp 0"]
         self.data = bitmap_fixture()
 
-    def breed_definition(self, breed_id):
+    def breed_definition(self, breed_id, *, variation_seed=None):
         return None, {"texture list": self.rows}
 
     def breed_palette(self, breed_id):
         return indexed_bitmap(self.data)[3]
 
-    def model(self, breed_id):
+    def model(self, breed_id, *, variation_seed=None):
         return {"breed": "Test", "baseBallCount": 2,
                 "balls": [{"texture": 0, "colorIndex": 65}, {"texture": 1, "colorIndex": 9}]}
 
@@ -184,6 +184,43 @@ class TextureLibraryTests(unittest.TestCase):
         self.assertEqual([swatch["color"] for swatch in swatches], [65, 75])
         self.assertTrue(all(swatch["url"] for swatch in swatches))
 
+    def test_seeded_description_uses_selected_balls_and_paint_without_caching_them_as_defaults(self):
+        self.store.rows = ["hair.bmp 1"]
+        plain = {"breed": "Test", "baseBallCount": 2,
+                 "balls": [{"texture": 0, "colorIndex": 65}, {"texture": -1, "colorIndex": 9}]}
+        selected = {**plain, "balls": [{"texture": -1, "colorIndex": 65}, {"texture": 0, "colorIndex": 75}],
+                    "paintballs": [{"texture": 0, "colorIndex": 85}]}
+
+        def model(breed_id, *, variation_seed=None):
+            return plain if variation_seed is None else selected
+
+        with (patch.object(self.store, "model", side_effect=model),
+              patch.object(self.store, "breed_definition", wraps=self.store.breed_definition) as definition):
+            baseline = self.library.describe("cat-test")
+            for seed in (0, 1, 0xffffffff):
+                description = self.library.describe("cat-test", variation_seed=seed)
+                definition.assert_any_call("cat-test", variation_seed=seed)
+                self.assertEqual(description["source"]["variationSeed"], seed)
+                texture = description["textures"][0]
+                self.assertEqual(texture["balls"], [1])
+                self.assertEqual(texture["baseBalls"], [{"id": 1, "color": 75}])
+                self.assertEqual([swatch["color"] for swatch in texture["swatches"]], [75, 85])
+                self.assertEqual(texture["url"], baseline["textures"][0]["url"])
+                for swatch in texture["swatches"]:
+                    metadata, png = self.library.clip("cat-test", 0, swatch["color"])
+                    self.assertEqual(metadata, swatch)
+                    self.assertEqual((self.library.root / swatch["assetFile"]).read_bytes(), png)
+                self.assertEqual(description, self.library.describe("cat-test", variation_seed=seed))
+            self.assertEqual(self.library.describe("cat-test"), baseline)
+            self.assertNotIn("source", baseline)
+
+    def test_seeded_description_rejects_selected_out_of_range_texture_indices(self):
+        baseline = self.library.definitions("cat-test")[1]
+        malformed = {**baseline, "balls": [{"texture": 2, "colorIndex": 65}]}
+        with patch.object(self.store, "model", return_value=malformed):
+            with self.assertRaisesRegex(AssetError, "invalid texture index"):
+                self.library.describe("cat-test", variation_seed=0)
+
     def test_manifest_failure_is_explicit(self):
         self.library.root.mkdir()
         for text in ("[]", '{"version": true, "entries": {}}', '{"version": 1, "entries": {"bad": []}}'):
@@ -225,6 +262,38 @@ class TextureLibraryTests(unittest.TestCase):
             model["balls"][0]["texture"] = index
             with self.subTest(index=index), self.assertRaises(AssetError):
                 self.library.individual("cat-test", ["hair.bmp 1 256 256"], model)
+        self.assertFalse(self.library.root.exists())
+
+    def test_individual_indexed_sources_cover_every_color_without_duplicate_tiles(self):
+        self.store.root.joinpath("texture-remap.bin").write_bytes(
+            bytes((row * 7 + column * 3) % 10 for row in range(20) for column in range(10)))
+        for mode in (0, 1, 65, 149):
+            model = {"balls": [{"texture": 0, "colorIndex": color, "visible": True} for color in (65, 85)],
+                     "attachments": {"balls": []}}
+            result = self.library.individual("cat-test", [f"hair.bmp {mode} 256 256"], model)
+            self.assertEqual([item["key"] for item in result], ["0:65", "0:85"])
+            self.assertNotIn("source", result[1])
+            source = result[0]["source"]
+            self.assertEqual((source["width"], source["height"]), (3, 2))
+            indices = base64.b64decode(source["indices"], validate=True)
+            mappings = base64.b64decode(source["remaps"], validate=True)
+            self.assertEqual(indices, indexed_bitmap(bitmap_fixture())[2])
+            self.assertEqual(len(mappings), 140 * 256)
+            for color in range(10, 150):
+                mapping = mappings[(color - 10) * 256:(color - 9) * 256]
+                self.assertEqual(mapping, remap_pixels(bytes(range(256)), mode, color, self.library.tables()))
+                self.assertEqual(png_image(3, 2, indices.translate(mapping), self.store.breed_palette("cat-test")),
+                                 self.library._render("cat-test", bitmap_fixture(), mode, color)[-1])
+        self.assertFalse(self.library.root.exists())
+        self.assertEqual(self.library.entries, {})
+
+    def test_individual_indexed_sources_reject_oversized_native_tiles(self):
+        model = {"balls": [{"texture": 0, "colorIndex": 65, "visible": True}], "attachments": {"balls": []}}
+        colors = self.store.breed_palette("cat-test")
+        for width, height in ((257, 1), (1, 257)):
+            with patch("petz.textures.indexed_bitmap", return_value=(width, height, bytes(width * height), colors)):
+                with self.assertRaisesRegex(AssetError, "native tile"):
+                    self.library.individual("cat-test", ["hair.bmp 1 256 256"], model)
         self.assertFalse(self.library.root.exists())
 
     def test_individual_texture_budget_and_hidden_whisker_exclusions(self):

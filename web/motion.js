@@ -82,6 +82,22 @@ export function initializeNativeFudgerAlignment(channel, steps) {
     pending: false, steps, elapsed: 0, accumulated: 0, increment: difference / steps } };
 }
 
+export function setNativeFudgerSwing(channel, target, alternate, length, damping) {
+  if (!channel || typeof channel.mode !== "string" || typeof alternate !== "boolean" || !Number.isFinite(damping)) {
+    throw new Error("Native swing setup requires a controller, explicit mode flag and finite damping.");
+  }
+  signedInteger(channel.target, "Previous swing target");
+  signedInteger(target, "Swing target");
+  signedInteger(length, "Swing length");
+  const mode = alternate ? "swing-alt" : "swing";
+  const retained = channel.mode === mode;
+  if (retained && !Number.isFinite(channel.swing?.velocity)) {
+    throw new Error("Continuing native swing requires its existing finite angular velocity.");
+  }
+  return { ...channel, mode, target, swing: { previousTarget: retained ? channel.target : target,
+    velocity: retained ? channel.swing.velocity : 0, length: Math.max(5, length), damping: Math.max(.001, damping) } };
+}
+
 function yawChannel(channel) {
   if (channel !== 0) throw new Error(`Unsupported Fudger channel ${channel}; only global yaw (0) is implemented`);
 }
@@ -198,6 +214,28 @@ export function stepNativeFudger(channel, inputValue, work = () => {}) {
       state.velocity = channel.velocity + (channel.velocity > 0 ? (-channel.coastDeceleration) | 0 : channel.coastDeceleration);
       if (!Number.isFinite(state.velocity)) throw new Error("Native coasting velocity overflow is unsupported.");
       if ((state.velocity > 0) !== (channel.velocity > 0)) state.mode = "idle";
+      break;
+    }
+    case "swing":
+    case "swing-alt": {
+      const swing = channel.swing;
+      if (!swing || !Number.isFinite(swing.velocity) || !Number.isFinite(swing.damping) || swing.damping < .001) {
+        throw new Error("Native swing stepping requires finite angular velocity and damping >= 0.001.");
+      }
+      signedInteger(channel.target, "Swing target");
+      signedInteger(swing.previousTarget, "Previous swing target");
+      signedInteger(swing.length, "Swing length");
+      if (swing.length < 5) throw new Error("Native swing length must be at least 5.");
+      const delta = (channel.target - swing.previousTarget) | 0;
+      let angle = inputValue * (2 * Math.PI / 256);
+      if (delta !== 0) angle = Math.atan2(Math.sin(angle) * swing.length + delta, Math.cos(angle) * swing.length);
+      const acceleration = -Math.sin(angle) * (10 / swing.length) - swing.damping * swing.velocity;
+      const velocity = swing.velocity + acceleration;
+      const output = roundAwayFromZero((angle + swing.velocity + acceleration * .5) * (256 / (2 * Math.PI)));
+      if (!Number.isFinite(velocity)) throw new Error("Native swing angular velocity overflow is unsupported.");
+      signedInteger(output, "Swing output");
+      state.swing = { ...swing, velocity };
+      state.value = output;
       break;
     }
     default: throw new Error(`Native Fudger mode ${channel.mode} is not reconstructed; no controller effect was skipped.`);

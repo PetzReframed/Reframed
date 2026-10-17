@@ -371,7 +371,7 @@ function render(time) {
 async function start() {
   setBusy(true);
   if (originalMode) {
-    document.title = "Petz Online | Original-copy playroom";
+    document.title = "Petz5Reframed | Original-copy playroom";
     $("playroom-title").textContent = "Your original pet, a separate home.";
     $("original-import").hidden = false;
     $("original-behavior").hidden = false;

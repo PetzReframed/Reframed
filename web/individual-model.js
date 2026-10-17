@@ -1,17 +1,42 @@
-import { BaseTexturePreview, prepareBodyModel } from "./texture-body.js";
+import { BaseTexturePreview, bodyTextureRequests, prepareBodyModel, prepareNativeDepthOrder, prepareNativeShading } from "./texture-body.js";
 import { prepareTraceModel } from "./renderer.js";
-import { NativeFuzzLookup } from "./ball-surface.js";
-import { NativeLineFuzzLookup } from "./line-surface.js";
+import { NativeSurfaceLookups } from "./line-surface.js";
 
 let surfaceLookups = null;
+
+function validateTextureSource(source) {
+  if (!source || !Number.isInteger(source.width) || !Number.isInteger(source.height) ||
+      source.width < 1 || source.height < 1 || source.width > 256 || source.height > 256 ||
+      !(source.indices instanceof Uint8Array) || source.indices.length !== source.width * source.height ||
+      !(source.remaps instanceof Uint8Array) || source.remaps.length !== 140 * 256) {
+    throw new Error("Individual remapping requires a bounded indexed tile and all 140 native color mappings.");
+  }
+}
+
+export function remapIndividualTexture(source, color, palette) {
+  validateTextureSource(source);
+  if (!Number.isInteger(color) || color < 10 || color >= 150 ||
+      !Array.isArray(palette) || palette.length < 1 || palette.length > 256 ||
+      !Array.from(palette).every(value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value))) {
+    throw new Error("Individual remapping requires a color from 10 through 149 and an explicit RGB palette.");
+  }
+  const colors = palette.map(value => [1, 3, 5].map(offset => parseInt(value.slice(offset, offset + 2), 16)));
+  const data = new Uint8ClampedArray(source.indices.length * 4), offset = (color - 10) * 256;
+  source.indices.forEach((index, pixel) => {
+    const rgb = colors[source.remaps[offset + index]];
+    if (!rgb) throw new Error("Individual remapped index exceeds the breed palette.");
+    data.set([...rgb, 255], pixel * 4);
+  });
+  return new ImageData(data, source.width, source.height);
+}
 
 function individualSurfaceLookups() {
   if (surfaceLookups === null) {
     const sample = new Uint16Array(1);
     const random = () => crypto.getRandomValues(sample)[0] & 32767;
-    surfaceLookups = { fur: new NativeFuzzLookup(random), lineFur: new NativeLineFuzzLookup(random) };
+    surfaceLookups = new NativeSurfaceLookups(random);
   }
-  return surfaceLookups;
+  return surfaceLookups.forPort(true);
 }
 
 export function resourceBreed(catalog, species, name) {
@@ -45,7 +70,7 @@ async function loadDefinition(breedId, adult, juvenile, selection, signal) {
       !Array.isArray(result.textures) || result.textures.length > 64) {
     throw new Error("Invalid individual model or texture response.");
   }
-  const pixels = new Map();
+  const pixels = new Map(), textureSources = new Map();
   for (const texture of result.textures) {
     signal?.throwIfAborted();
     if (!texture || typeof texture.key !== "string" || !/^\d+:\d+$/.test(texture.key) || pixels.has(texture.key) ||
@@ -63,26 +88,73 @@ async function loadDefinition(breedId, adult, juvenile, selection, signal) {
       if (!target) throw new Error("Canvas 2D is required for coat textures.");
       target.drawImage(image, 0, 0);
       pixels.set(texture.key, target.getImageData(0, 0, image.width, image.height));
+      if (texture.source !== undefined) {
+        const index = Number(texture.key.split(":")[0]), source = texture.source;
+        if (!Number.isInteger(index) || index < 0 || index > 255 || textureSources.has(index) ||
+            !source || typeof source.indices !== "string" || source.indices.length > 87384 ||
+            typeof source.remaps !== "string" || source.remaps.length !== 47788) {
+          throw new Error("Invalid or duplicate individual indexed texture source.");
+        }
+        const decoded = { width: source.width, height: source.height,
+          indices: Uint8Array.from(atob(source.indices), character => character.charCodeAt(0)),
+          remaps: Uint8Array.from(atob(source.remaps), character => character.charCodeAt(0)) };
+        validateTextureSource(decoded);
+        textureSources.set(index, decoded);
+      }
     } finally {
       image.close();
     }
   }
+  for (const [key, image] of pixels) {
+    const source = textureSources.get(Number(key.split(":")[0]));
+    if (source && (source.width !== image.width || source.height !== image.height)) {
+      throw new Error("Individual indexed sources must match their PNG dimensions.");
+    }
+  }
   signal?.throwIfAborted();
-  return { base: result.model, pixels };
+  return { base: result.model, pixels, textureSources };
 }
 
-export function individualRenderer(base, pixels, age, fatness, trace = null) {
+export function individualRenderer(base, pixels, age, fatness, trace = null,
+  { eyelids = null, gaze = null, eyeBallStates = null, depthOrder = false, shading = false, textureSources = null } = {}) {
+  if (typeof depthOrder !== "boolean") {
+    throw new Error("Individual native depth order requires an explicit boolean option.");
+  }
+  if (typeof shading !== "boolean") throw new Error("Individual native shading requires an explicit boolean option.");
   const model = prepareBodyModel(base, {
     attachments: true, projections: true, moves: true, head: true, extensions: true,
     legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true, age, fatness,
   });
-  const prepared = trace ? prepareTraceModel(model, trace) : model;
+  const geometry = trace ? prepareTraceModel(model, trace) : model;
+  const ordered = depthOrder ? prepareNativeDepthOrder(geometry) : geometry;
+  const prepared = shading ? prepareNativeShading(ordered, 0) : ordered;
+  let renderPixels = pixels;
+  if (shading) {
+    if (!(textureSources instanceof Map)) throw new Error("Individual native shading requires indexed texture sources.");
+    renderPixels = new Map(pixels);
+    for (const [key, request] of bodyTextureRequests(prepared, {
+      lineCoats: true, paintballs: true, eyePass: eyelids !== null || eyeBallStates !== null,
+    })) {
+      if (renderPixels.has(key)) continue;
+      const source = textureSources.get(request.index);
+      if (!source) throw new Error(`Missing individual indexed texture ${request.index}.`);
+      renderPixels.set(key, remapIndividualTexture(source, request.color, prepared.palette));
+    }
+  }
   return new BaseTexturePreview({
     ...prepared,
     limitations: [...prepared.limitations,
       "The playable individual uses native ball fills, outlines, fur, connecting-line surfaces/coats and clipped paintball markings.",
       "Fur lookups persist for this page; their browser-generated randomness is not the original game's seed.",
       "Paintball offsets follow actor yaw; the optional preview camera and actor texture orientation remain approximate.",
-      "Native eye composition, depth shading and persistent native ordering are not yet integrated here."],
-  }, pixels, { ...individualSurfaceLookups(), paintballs: true });
+      eyelids !== null || eyeBallStates !== null
+        ? "Native eyes use explicit preview expressions/gaze, not saved or automatically scheduled eye state."
+        : "Native eye composition is off.",
+      depthOrder
+        ? "Native draw order replays a reset-once, static-group timeline in the neutral camera, not a live ordering lifecycle."
+        : "Native draw order is off.",
+      shading
+        ? "Native depth shading replays a prepared contrast-zero probe, not saved or live contrast state."
+        : "Native depth shading is off."],
+  }, renderPixels, { ...individualSurfaceLookups(), paintballs: true, eyelids, gaze, eyeBallStates });
 }

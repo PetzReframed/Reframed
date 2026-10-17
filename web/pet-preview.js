@@ -1,4 +1,5 @@
 import { individualRenderer, loadIndividualModel, resourceBreed } from "./individual-model.js";
+import { eyelidExpressionTargets } from "./eyelids.js";
 
 const canvas = document.getElementById("pet-preview-canvas");
 const context = canvas.getContext("2d");
@@ -10,10 +11,14 @@ const frame = document.getElementById("pet-preview-frame");
 const play = document.getElementById("pet-preview-play");
 const pause = document.getElementById("pet-preview-pause");
 const textured = document.getElementById("pet-preview-textures");
+const nativeEyes = document.getElementById("pet-preview-eyes");
+const eyeExpression = document.getElementById("pet-preview-eye-expression");
+const nativeOrder = document.getElementById("pet-preview-order");
+const nativeShading = document.getElementById("pet-preview-shading");
 const status = document.getElementById("pet-preview-status");
 const error = document.getElementById("pet-preview-error");
 const limitations = document.getElementById("pet-preview-limitations");
-let pet = null, base = null, pixels = null, preview = null;
+let pet = null, base = null, pixels = null, textureSources = null, preview = null;
 let generation = 0, controller = null, playback = null;
 
 function stop() {
@@ -25,7 +30,7 @@ function stop() {
 
 function clearModel() {
   stop();
-  base = pixels = preview = null;
+  base = pixels = textureSources = preview = null;
   frame.disabled = play.disabled = textured.disabled = true;
   frame.value = frame.max = "0";
   context?.clearRect(0, 0, canvas.width, canvas.height);
@@ -39,6 +44,9 @@ export function clearPetPreview() {
   clearModel();
   pet = null;
   load.disabled = animation.disabled = age.disabled = fatness.disabled = true;
+  nativeEyes.disabled = eyeExpression.disabled = nativeOrder.disabled = nativeShading.disabled = true;
+  nativeEyes.checked = nativeOrder.checked = nativeShading.checked = false;
+  eyeExpression.value = "normal";
   error.hidden = true;
   error.textContent = "";
   status.textContent = "Inspect an individual LNZ first to enable the optional preview.";
@@ -52,6 +60,7 @@ export function setPreviewPet(inspection) {
   age.value = String(pet.biorhythms[8].value);
   fatness.value = String(pet.biorhythms[2].value);
   load.disabled = animation.disabled = age.disabled = fatness.disabled = false;
+  nativeEyes.disabled = nativeShading.disabled = false;
   status.textContent = `${pet.name}: ready to preview using saved age ${age.value} and fatness ${fatness.value}. Nothing sent yet.`;
 }
 
@@ -67,7 +76,10 @@ function draw() {
   status.textContent = `${pet.name}: individual saved appearance, animation ${preview.model.animation}, ` +
     `frame ${Number(frame.value) + 1}/${preview.model.frames.length}. Age ${age.value}, fatness ${fatness.value}. ` +
     `${preview.model.balls.length} balls, ${preview.model.whiskers.length} whisker connections. ` +
-    `${textured.checked ? "Saved coat textures" : "Flat-color comparison"}; experimental anatomy, not gameplay import.`;
+    `${textured.checked ? "Saved coat textures" : "Flat-color comparison"}; ` +
+    `${nativeEyes.checked ? `native eyes: ${eyeExpression.value}` : "native eye pass off"}; ` +
+    `${nativeOrder.checked ? "native draw order: reset-once" : "native draw order off"}; ` +
+    `${nativeShading.checked ? "native shading: contrast 0" : "native shading off"}; experimental anatomy, not gameplay import.`;
 }
 
 function showFailure(cause) {
@@ -85,7 +97,11 @@ function rebuild() {
   if (!base) return;
   stop();
   error.hidden = true;
-  preview = individualRenderer(base, pixels, parameter(age, "Native age"), parameter(fatness, "Native fatness"));
+  const eyelids = nativeEyes.checked ? eyelidExpressionTargets({
+    leftClosure: 0, rightClosure: 0, leftSlant: 0, rightSlant: 0,
+  }, eyeExpression.value) : null;
+  preview = individualRenderer(base, pixels, parameter(age, "Native age"), parameter(fatness, "Native fatness"), null,
+    { eyelids, depthOrder: nativeOrder.checked, shading: nativeShading.checked, textureSources });
   const model = preview.model;
   frame.max = String(model.frames.length - 1);
   frame.value = "0";
@@ -125,6 +141,7 @@ load.addEventListener("click", async () => {
     if (current !== generation) return;
     base = result.base;
     pixels = result.pixels;
+    textureSources = result.textureSources;
     rebuild();
   } catch (cause) {
     if (current !== generation || signal.aborted) return;
@@ -134,8 +151,10 @@ load.addEventListener("click", async () => {
   }
 });
 
-for (const input of [age, fatness]) {
+for (const input of [age, fatness, nativeEyes, eyeExpression, nativeOrder, nativeShading]) {
   input.addEventListener("change", () => {
+    eyeExpression.disabled = nativeOrder.disabled = !pet || !nativeEyes.checked;
+    if (nativeOrder.disabled) nativeOrder.checked = false;
     try { rebuild(); } catch (cause) { showFailure(cause); }
   });
 }

@@ -1,5 +1,6 @@
 from hashlib import sha256
 from pathlib import Path, PureWindowsPath
+import json
 import os
 import struct
 import tempfile
@@ -7,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from petz.assets import (
-    AssetError, AssetStore, PeFile, Resource, added_anatomy_specs, animation_directory, animation_frames, animation_size_changes,
+    AssetError, AssetStore, PeFile, Resource, actor_tilt_specs, added_anatomy_specs, animation_directory, animation_frames, animation_size_changes,
     bitmap, breed_geometry, decode_foot_sprite, default_glue_ball, default_scale_specs, draw_small_balls, ear_extension_specs, extension_specs, feet_specs,
     frame_alignment, frame_composition_specs, head_specs, head_rotation_specs, leg_extension_specs, eye_specs,
     lnz_sections, move_specs, numbers, palette, paintball_specs, project_ball_specs, shading_specs, depth_order_specs, size_override_specs, thin_fat_specs, unpack, whisker_specs,
@@ -149,6 +150,31 @@ class ShadingSpecTests(unittest.TestCase):
         for count in (0, 257, 1.5, True, None):
             with self.subTest(count=count), self.assertRaises(AssetError):
                 shading_specs({}, {}, count)
+
+
+class ActorTiltSpecTests(unittest.TestCase):
+    def test_native_base_and_second_key_ball_follow_master_and_override(self):
+        master = {"key balls": ["24", "6 chest", "36"]}
+        self.assertEqual(actor_tilt_specs(master, {}, 67), {"base": -7, "referenceBall": 6})
+        self.assertEqual(actor_tilt_specs(master, {"key balls": ["52", "50"]}, 67),
+                         {"base": -7, "referenceBall": 50})
+
+    def test_missing_partial_and_negative_references_preserve_native_gates(self):
+        master = {"key balls": ["24", "6", "36"]}
+        for rows in ([], ["24"], ["24", "-2147483648"]):
+            with self.subTest(rows=rows):
+                expected = int(rows[1]) if len(rows) > 1 else -1
+                self.assertEqual(actor_tilt_specs(master, {"key balls": rows}, 67),
+                                 {"base": -7, "referenceBall": expected})
+        self.assertEqual(actor_tilt_specs({}, {}, 67), {"base": -7, "referenceBall": -1})
+
+    def test_invalid_references_and_counts_fail_without_defaults(self):
+        for value in ("67", "1.5", "nan", "inf", "-2147483649", "invalid", ""):
+            with self.subTest(value=value), self.assertRaises(AssetError):
+                actor_tilt_specs({}, {"key balls": ["24", value]}, 67)
+        for count in (0, 257, 1.5, True, None):
+            with self.subTest(count=count), self.assertRaises(AssetError):
+                actor_tilt_specs({}, {}, count)
 
 
 class DepthOrderSpecTests(unittest.TestCase):
@@ -462,6 +488,12 @@ class SizeOverrideTests(unittest.TestCase):
 
 
 class DefaultScaleTests(unittest.TestCase):
+    def test_explicit_seeded_variations_feed_existing_scale_parsing(self):
+        data = b"[Default Scales]\n#2\n150\n175\n#1\n200\n210\n##\n"
+        self.assertEqual(default_scale_specs(lnz_sections(data)), {"points": 100, "balls": 130})
+        self.assertEqual(default_scale_specs(lnz_sections(data, variation_seed=0)), {"points": 150, "balls": 175})
+        self.assertEqual(default_scale_specs(lnz_sections(data, variation_seed=1)), {"points": 200, "balls": 210})
+
     def test_defaults(self):
         for sections in ({}, {"default scales": []}):
             self.assertEqual(default_scale_specs(sections), {"points": 100, "balls": 130})
@@ -540,6 +572,87 @@ class PeTests(unittest.TestCase):
 
 
 class FormatTests(unittest.TestCase):
+    def test_seeded_lnz_choices_use_reverse_letter_table_from_seed_plus_one(self):
+        values = [3095, 73, 38, 975, 3651, 8097, 1359, 1206, 2985, 748, 122, 2490, 4206,
+                  5820, 7036, 1426, 6116, 6740, 7339, 2869, 3931, 4792, 6625, 1583, 4616, 10]
+        rows = ["[Choices]"]
+        for index, value in enumerate(values):
+            letter = chr(ord("A") + index)
+            rows.extend((f"#8192.{letter}", f"#{value + 1}", letter, "##"))
+        data = ("\n".join(rows) + "\n").encode("ascii")
+        self.assertEqual(lnz_sections(data, variation_seed=0)["choices"], list("ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+        self.assertEqual(lnz_sections(data)["choices"], [])
+
+    def test_seeded_lnz_indexed_and_sequential_choices_share_a_cache_but_not_letter_draws(self):
+        rows = ["[Choices]"]
+        for selector, value, label in ((".3", 609, "indexed"), (".A", 3095, "letter"),
+                                        ("", 9, "first"), ("", 1929, "second"),
+                                        (".0", 9, "reused"), (".a", 3095, "lowercase"),
+                                        ("", 5309, "third")):
+            rows.extend((f"#8192{selector}", f"#{value + 1}", label, "##"))
+        data = "\n".join(rows).encode("ascii")
+        self.assertEqual(lnz_sections(data, variation_seed=0)["choices"],
+                         ["indexed", "letter", "first", "second", "reused", "lowercase", "third"])
+        self.assertEqual(lnz_sections(data, variation_seed=0), lnz_sections(data, variation_seed=0))
+        self.assertEqual(lnz_sections(b"[Choices]\n#1\nfixed\n##\n#7\n#5\nnext\n##",
+                                     variation_seed=0)["choices"], ["fixed", "next"])
+
+    def test_seeded_lnz_choices_preserve_native_branch_labels_and_section_boundaries(self):
+        data = (b"#8192\n[First]\n#2\nselected\n#1.rust\nignored\n##\n"
+                b"[First]\n#1.A\nignored duplicate\n##\n#1\nignored draw\n##\n"
+                b"[Second]\n#8192\n#5310\nthird sample\n##\n"
+                b"[Across]\n#2\n[Next]\nselected across header\n#1\nignored across header\n##\n"
+                b"\n#1\norphan\n[Last]\n#1\nlast\n##\n")
+        sections = lnz_sections(data, variation_seed=0)
+        self.assertEqual(sections["first"], ["selected"])
+        self.assertEqual(sections["second"], ["third sample"])
+        self.assertEqual(sections["across"], [])
+        self.assertEqual(sections["next"], ["selected across header"])
+        self.assertEqual(sections["last"], ["last"])
+        self.assertEqual(lnz_sections(b"[One]\n#2\nselected\n\n#1\n[Two]\nstill selected",
+                                     variation_seed=0), {"one": ["selected"], "two": ["still selected"]})
+
+    def test_seeded_lnz_seed_wrap_and_index_budget(self):
+        for seed, selector, value in ((1, ".A", 5860), (0xffffffff, ".A", 330),
+                                      (0xffffffff, "", 8)):
+            with self.subTest(seed=seed, selector=selector):
+                data = f"[Choice]\n#8192{selector}\n#{value + 1}\nselected\n##".encode("ascii")
+                self.assertEqual(lnz_sections(data, variation_seed=seed)["choice"], ["selected"])
+        self.assertEqual(lnz_sections(b"[Choice]\n#1.65535\nselected\n##", variation_seed=0),
+                         {"choice": ["selected"]})
+        for seed in (-1, 0x100000000, True, 1.0, "1"):
+            with self.subTest(seed=seed):
+                self.assertRaisesRegex(AssetError, "seed", lnz_sections,
+                                       b"[Choice]\n#1\nselected\n##", variation_seed=seed)
+        for directive in (b"#0", b"#-2", b"#2147483648", b"#999999999999", b"#2.",
+                          b"#2.-1", b"#2.65536", b"#2.999999999999"):
+            with self.subTest(directive=directive), self.assertRaisesRegex(AssetError, "line 2"):
+                lnz_sections(b"[Choice]\n" + directive + b"\nrow\n##", variation_seed=0)
+
+    def test_lnz_blank_lines_close_sections_but_comments_do_not(self):
+        sections = lnz_sections(
+            b"[Move]\r\n1, 2, 3, 4\r\n ; explanation\r\n// explanation\r\n"
+            b"2, 3, 4, 5\r\n \t\r\n9, 9, 9, 9\r\n[Breed Name]\r\nExample\r\n")
+        self.assertEqual(sections["move"], ["1, 2, 3, 4", "2, 3, 4, 5"])
+        self.assertEqual(sections["breed name"], ["Example"])
+
+    def test_lnz_first_section_wins_including_empty_and_variation_filtered_sections(self):
+        for first, expected in ((b"1, 2, 3, 4\n", ["1, 2, 3, 4"]), (b"", []),
+                                (b"#2\n1, 2, 3, 4\n#1\n5, 6, 7, 8\n##\n", [])):
+            with self.subTest(first=first):
+                sections = lnz_sections(b"[Move]\n" + first + b"[Move]\n9, 9, 9, 9\n[Breed Name]\nExample\n")
+                self.assertEqual(sections["move"], expected)
+                self.assertEqual(sections["breed name"], ["Example"])
+
+    def test_lnz_inline_comment_markers_preserve_single_slashes(self):
+        sections = lnz_sections(
+            b"[Breed Name] // heading\nExample // description ; more\n"
+            b"[Texture List]\nbody/coat.bmp ; description // more\n"
+            b"[Thin/Fat]\n0, 1, 2 // variation # marker\n")
+        self.assertEqual(sections["breed name"], ["Example"])
+        self.assertEqual(sections["texture list"], ["body/coat.bmp"])
+        self.assertEqual(sections["thin/fat"], ["0, 1, 2"])
+
     def test_lnz_comments_and_variants(self):
         sections = lnz_sections(b"; comment\n[Move]; explanation\n1, 2, 3, 4\n#2\n9, 9\n#1\n8, 8\n##\n2, 3, 4, 5\n[Breed Name]\nExample\n")
         self.assertEqual(sections["move"], ["1, 2, 3, 4", "2, 3, 4, 5"])
@@ -1137,9 +1250,61 @@ class GeometryTests(unittest.TestCase):
             "linez": ["0 2 0 -1 -1 1 50 100"],
         }
         self.frames = [[[10, 20, 30], [40, 50, 60]], [[11, 22, 33], [44, 55, 66]]]
+        self.colors = ["#111111", "#eeeeee"] + ["#777777"] * 254
+        self.colors[244] = "#111111"
 
     def geometry(self):
-        return breed_geometry(self.sections, [20, 30], self.frames, ["#111111", "#eeeeee"])
+        return breed_geometry(self.sections, [20, 30], self.frames, self.colors)
+
+    def test_native_definition_colors_resolve_all_palette_entries_on_balls_and_lines(self):
+        self.colors = [f"#{i:02x}1234" for i in range(256)]
+        for source in range(256):
+            expected = {0: 244, 255: 245, 8: 248, 9: 7}.get(source, source)
+            with self.subTest(source=source):
+                self.sections["ballz info"][0] = f"{source} {source} -1 0 0 0 0 -1"
+                self.sections["add ball"] = [f"0 5 -10 15 {source} {source} -1 0 -1 0 8 0 0 -1"]
+                self.sections["linez"] = [f"0 2 0 {source} {source} {source} 50 100"]
+                model = self.geometry()
+                for ball in (model["balls"][0], model["balls"][2]):
+                    self.assertEqual(ball["colorIndex"], expected)
+                    self.assertEqual(ball["color"], self.colors[expected])
+                    self.assertEqual(ball["outlineColor"], self.colors[expected])
+                line = model["lines"][0]
+                self.assertEqual(line["colorIndex"], expected)
+                self.assertIsNone(line["textureBall"])
+                for field in ("color", "leftColor", "rightColor"):
+                    self.assertEqual(line[field], self.colors[expected])
+
+    def test_native_definition_aliases_preserve_outline_absence_and_endpoint_inheritance(self):
+        self.colors = [f"#{i:02x}1234" for i in range(256)]
+        self.sections["add ball"] = ["0 5 -10 15 8 -1 -1 0 -1 -1 8 0 0 -1"]
+        for selector, owner, expected in ((-1, 0, 244), (-2, 2, 248)):
+            with self.subTest(selector=selector):
+                self.sections["linez"] = [f"0 2 0 {selector} -1 -1 50 100"]
+                model = self.geometry()
+                self.assertTrue(all(ball["outlineColor"] is None for ball in model["balls"]))
+                line = model["lines"][0]
+                self.assertEqual(line["colorIndex"], selector)
+                self.assertEqual(line["textureBall"], owner)
+                self.assertEqual(line["color"], self.colors[expected])
+                self.assertIsNone(line["leftColor"])
+                self.assertIsNone(line["rightColor"])
+
+    def test_native_definition_colors_reject_invalid_values_and_missing_resolved_entries(self):
+        for section, field in (("ballz info", 0), ("ballz info", 1), ("add ball", 4),
+                               ("add ball", 5), ("linez", 3), ("linez", 4), ("linez", 5)):
+            original = self.sections[section][0]
+            for value in ("-3", "256", "0.5", "255.5", "nan", "inf"):
+                with self.subTest(section=section, field=field, value=value):
+                    row = original.split()
+                    row[field] = value
+                    self.sections[section][0] = " ".join(row)
+                    with self.assertRaises(AssetError):
+                        self.geometry()
+            self.sections[section][0] = original
+        self.colors = self.colors[:244]
+        with self.assertRaisesRegex(AssetError, "palette"):
+            self.geometry()
 
     def test_added_ball_preserves_ids_and_follows_frames(self):
         model = self.geometry()
@@ -1236,7 +1401,7 @@ class GeometryTests(unittest.TestCase):
                     model = self.geometry()
                     line = model["lines"][0]
                     self.assertEqual(line["textureBall"], owner)
-                    self.assertEqual(line["colorIndex"], selector)
+                    self.assertEqual(line["colorIndex"], 244 if selector == 0 else selector)
                     self.assertEqual(line["color"], model["balls"][owner]["color"] if owner is not None
                                      else ["#111111", "#eeeeee"][selector])
 
@@ -1295,6 +1460,166 @@ class InstalledAssetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.store = AssetStore(Path(os.environ["PETZ_GAME_DIR"]))
+
+    def test_unseeded_outputs_change_only_native_added_ball_outline_aliases(self):
+        digest, previous = sha256(), sha256()
+        resolved, changed = 0, 0
+        for key in sorted(self.store.breeds):
+            _, sections = self.store.breed_definition(key)
+            colors = self.store.breed_palette(key)
+            aliases = [i for i, row in enumerate(sections["add ball"]) if numbers(row)[5] == 0]
+            for result in (self.store.model(key, 0), self.store.texture_model(key, 0),
+                           self.store.age_scales(key), self.store.age_anatomy(key)):
+                encoded = json.dumps(result, sort_keys=True, separators=(",", ":"))
+                digest.update(encoded.encode())
+                old = json.loads(encoded)
+                if "balls" in old:
+                    balls = old["balls"] + old.get("attachments", {}).get("balls", [])
+                    for index in aliases:
+                        ball = balls[old["baseBallCount"] + index]
+                        self.assertEqual(ball["outlineColor"], "#000000")
+                        changed += ball["outlineColor"] != colors[0]
+                        ball["outlineColor"] = colors[0]
+                        resolved += 1
+                previous.update(json.dumps(old, sort_keys=True, separators=(",", ":")).encode())
+        self.assertEqual(resolved, 840 * 2)
+        self.assertEqual(changed, 488 * 2)
+        self.assertEqual(digest.hexdigest(), "de1d0ba6572a5d4fe118a0a9d979cc899e2b02e53d26a34f28746bfc25754f66")
+        self.assertEqual(previous.hexdigest(), "067fe3defe8fc816e49c193e745cca1d3b7a62bfda80b09b7eff2992c529cc3f")
+
+    def test_explicit_seed_reaches_geometry_materials_age_and_master_readers(self):
+        key = next(key for key, (_, path) in self.store.breeds.items() if path.stem == "Tabby")
+        adult, sections = self.store.breed_definition(key)
+        juvenile = self.store.age_scales(key)["source"]["juvenile"]
+        pe = self.store.pe(self.store.breeds[key][1])
+        original_get = pe.get
+        master_pe = self.store.pe(self.store.resource_root / "Catz 5 Rez.dll")
+        original_master_get = master_pe.get
+        master_data = (b"[Default Glue Ball]\n#2.0\n1\n#1\n2\n##\n\n" +
+                       original_master_get("LNZ", "CATMASTER"))
+        rows = [numbers(row) for row in sections["ballz info"]]
+        choices = []
+        for color in (25, 65):
+            choices.append("\n".join(",".join(map(str, [color, *row[1:]] if i == 0 else row))
+                                     for i, row in enumerate(rows)))
+        adult_prefix = ("[Default Scales]\n#2.0\n150\n175\n#1\n200\n210\n##\n\n"
+                        f"[Ballz Info]\n#2.0\n{choices[0]}\n#1\n{choices[1]}\n##\n\n"
+                        "[Move]\n#2.0\n0,13,0,0\n#1\n0,23,0,0\n##\n\n").encode("cp1252")
+        juvenile_prefix = b"[Default Scales]\n#2.0\n90\n95\n#1\n100\n105\n##\n\n"
+
+        def fixture(kind, name):
+            data = original_get(kind, name)
+            if kind == "LNZ":
+                if name == adult.name:
+                    return adult_prefix + data
+                if name == juvenile:
+                    return juvenile_prefix + data
+            return data
+
+        def master_fixture(kind, name):
+            return master_data if (kind, name) == ("LNZ", "CATMASTER") else original_master_get(kind, name)
+
+        with (patch.object(pe, "get", side_effect=fixture),
+              patch.object(master_pe, "get", side_effect=master_fixture)):
+            for seed, color, move, scales, child in (
+                (0, 25, 13, {"points": 150, "balls": 175}, {"points": 90, "balls": 95}),
+                (1, 65, 23, {"points": 200, "balls": 210}, {"points": 100, "balls": 105}),
+            ):
+                with self.subTest(seed=seed), patch("petz.assets.lnz_sections", wraps=lnz_sections) as parser:
+                    model = self.store.texture_model(key, 0, variation_seed=seed)
+                    master_calls = [call for call in parser.call_args_list if call.args[0] == master_data]
+                    self.assertTrue(master_calls)
+                    self.assertTrue(all(call.kwargs.get("variation_seed") == seed for call in master_calls))
+                    self.assertEqual(model["source"]["variationSeed"], seed)
+                    self.assertEqual(model["defaultGlueBall"], seed + 1)
+                    self.assertEqual(model["balls"][0]["colorIndex"], color)
+                    self.assertEqual(model["frames"][0][0][0], model["rawFrames"][0][0][0] + move)
+                    self.assertEqual(model["scales"], scales)
+                    age = self.store.age_anatomy(key, variation_seed=seed)
+                    self.assertEqual((age["adult"], age["juvenile"]), (scales, child))
+                    self.assertEqual(age["source"]["variationSeed"], seed)
+                    trace = self.store.model(key, frame_ids=[0, 0], variation_seed=seed)
+                    self.assertEqual(trace["balls"][0]["colorIndex"], color)
+                    self.assertEqual(trace["frames"][0][:67], model["frames"][0])
+                    self.assertEqual(trace["frames"][0], trace["frames"][1])
+                    self.assertEqual(model, self.store.texture_model(key, 0, variation_seed=seed))
+                    self.assertNotIn("random variations are skipped", " ".join(model["limitations"]))
+
+    def test_seeded_models_resolve_all_breeds_and_keep_age_metadata_consistent(self):
+        changed = {0: 0, 1: 0, 0xffffffff: 0}
+        for key in self.store.breeds:
+            plain = self.store.texture_model(key, 0)
+            for seed in changed:
+                with self.subTest(breed=key, seed=seed):
+                    model = self.store.texture_model(key, 0, variation_seed=seed)
+                    age = self.store.age_anatomy(key, variation_seed=seed)
+                    scales = self.store.age_scales(key, variation_seed=seed)
+                    self.assertEqual(model["source"]["variationSeed"], seed)
+                    self.assertEqual(age["source"]["variationSeed"], seed)
+                    self.assertEqual(age["adult"], model["scales"])
+                    self.assertEqual(scales["adult"], age["adult"])
+                    self.assertEqual(scales["juvenile"], age["juvenile"])
+                    self.assertEqual(age["anatomy"]["adult"]["moves"], model["moves"])
+                    self.assertEqual(age["anatomy"]["adult"]["thinFat"], model["sizing"]["thinFat"])
+                    self.assertEqual(age["anatomy"]["adult"]["projections"], model["projections"])
+                    self.assertEqual(model, self.store.texture_model(key, 0, variation_seed=seed))
+                    changed[seed] += any(model[name] != value for name, value in plain.items()
+                                         if name not in ("source", "limitations"))
+            self.assertEqual(plain, self.store.texture_model(key, 0))
+        self.assertEqual(changed, {0: 22, 1: 23, 0xffffffff: 23})
+
+    def test_model_seed_validation_is_not_bypassed_after_a_valid_call(self):
+        key = next(iter(self.store.breeds))
+        for operation, args in ((self.store.breed_definition, (key,)), (self.store.model, (key,)),
+                                (self.store.texture_model, (key, 0)), (self.store.age_scales, (key,)),
+                                (self.store.age_anatomy, (key,))):
+            operation(*args, variation_seed=0)
+            for invalid in (-1, 0x100000000, True, False, 1.0, "1"):
+                with self.subTest(operation=operation.__name__, seed=invalid):
+                    self.assertRaisesRegex(AssetError, "seed", operation, *args, variation_seed=invalid)
+
+    def test_seeded_breed_rejects_a_texture_list_that_needs_a_seeded_resource_catalog(self):
+        key = next(iter(self.store.breeds))
+        resource, _ = self.store.breed_definition(key)
+        pe = self.store.pe(self.store.breeds[key][1])
+        original_get = pe.get
+
+        def fixture(kind, name):
+            data = original_get(kind, name)
+            if (kind, name) == ("LNZ", resource.name):
+                return b"[Texture List]\n#1\nvariant.bmp 0\n##\n\n" + data
+            return data
+
+        with patch.object(pe, "get", side_effect=fixture):
+            self.assertEqual(self.store.breed_definition(key)[1]["texture list"], [])
+            for operation, args in ((self.store.model, (key,)), (self.store.texture_model, (key, 0)),
+                                    (self.store.age_scales, (key,)), (self.store.age_anatomy, (key,))):
+                with self.subTest(operation=operation.__name__):
+                    self.assertRaisesRegex(AssetError, "unchanged Texture List", operation, *args, variation_seed=0)
+
+    def test_explicit_variation_seeds_resolve_all_original_lnz_resources_without_changing_defaults(self):
+        resources = changed = different = 0
+        for _, path in self.store.breeds.values():
+            pe = self.store.pe(path)
+            for resource in pe.resources:
+                if resource.kind != "LNZ":
+                    continue
+                with self.subTest(breed=path.name, resource=resource.name):
+                    data = pe.get(resource.kind, resource.name)
+                    plain = lnz_sections(data)
+                    first = lnz_sections(data, variation_seed=0)
+                    second = lnz_sections(data, variation_seed=1)
+                    wrapped = lnz_sections(data, variation_seed=0xffffffff)
+                    self.assertEqual(first.keys(), plain.keys())
+                    self.assertEqual(second.keys(), plain.keys())
+                    self.assertEqual(wrapped.keys(), plain.keys())
+                    self.assertEqual(first, lnz_sections(data, variation_seed=0))
+                    self.assertEqual(plain, lnz_sections(data))
+                    self.assertTrue(all(not row.startswith("#") for rows in first.values() for row in rows))
+                    resources += 1
+                    changed += first != plain
+                    different += first != second
+        self.assertEqual((resources, changed, different), (71, 35, 33))
 
     def test_all_installed_foot_frames_match_resource_and_decoded_pixel_hashes(self):
         expected = [
@@ -1361,6 +1686,7 @@ class InstalledAssetTests(unittest.TestCase):
                 self.assertEqual(model["headRotation"]["pivot"], expected[species][2][2])
                 self.assertEqual(model["shading"]["referenceBalls"],
                                  [6, -1] if path.stem == "Bunny" else [expected[species][2][i] for i in (1, 8)])
+                self.assertEqual(model["actorTilt"], {"base": -7, "referenceBall": expected[species][2][1]})
                 self.assertEqual(model["depthOrder"], {
                     "headBall": expected[species][2][0],
                     "mouthBalls": [expected[species][2][i] for i in (3, 6, 4, 5)],

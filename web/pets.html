@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Petz Online | Original save inspector</title>
+  <title>Petz5Reframed | Original save inspector</title>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/pets.js"></script>
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/"><span class="brand-mark">p.</span> petz<span class="brand-light">online</span></a>
+    <a class="brand" href="/" aria-label="Petz5Reframed home"><span class="brand-mark">p.</span> Petz5<span class="brand-light">Reframed</span></a>
     <span class="edition">PET SAVES <span class="badge">READ-ONLY RESEARCH</span></span>
     <a href="/">Back to the playroom</a>
   </header>
@@ -30,7 +30,7 @@
       <label for="pet-file">Original .pet file</label>
       <input id="pet-file" type="file" accept=".pet">
       <label class="transition-toggle"><input id="pet-state-mode" type="checkbox">
-        Also inspect saved brain values (3,335-byte prefix)</label>
+        Also inspect saved LNZ seed and brain values (3,335-byte prefix)</label>
       <label class="transition-toggle"><input id="pet-appearance-mode" type="checkbox">
         Inspect individual LNZ and payload checksum (whole file; includes saved brain values)</label>
       <label class="transition-toggle"><input id="pet-behavior-mode" type="checkbox">
@@ -48,6 +48,8 @@
         That value alone does not identify which game release created a file. Older formats are rejected.
         Validation uses generated fixtures based on the original save/load instructions and fresh
         Scottie and Calico saves from this installation. Other releases and locales remain unverified.</p>
+      <p class="small-note">The stored LNZ seed is read-only provenance, not a complete recipe for the saved
+        appearance. It is not used to rerandomize the embedded definitions or the preview.</p>
       <p class="small-note">Saved brain values are snapshots, not a running simulation. Age is an internal
         0-100 value, not days. The displayed age band uses deterministic 0/6/12/30 boundaries;
         some original adult/juvenile behavior tests also involve randomness.
@@ -143,13 +145,35 @@
         <p class="texture-warning">Experimental appearance, not original-game parity or pet import.
           Saved age and fatness initialize the preview; changes below affect only this canvas.
           Adult styling and coat assignments are retained during the reconstructed partial age interpolation.
-          Fuzz, paintballs, native outlines, eye expressions and actor/head tracking remain missing.</p>
+          Native fills, fuzz, outlines and clipped paintballs are enabled. The optional eye pass below
+          previews an explicit expression, not saved emotion or automatic blinking.
+          Actor/head tracking and full original-game parity remain unavailable.</p>
         <label for="pet-preview-animation">Animation index (0 through 4095)</label>
         <input id="pet-preview-animation" type="number" min="0" max="4095" step="1" value="1" disabled>
         <label for="pet-preview-age">Preview native age (0 through 100, not days)</label>
         <input id="pet-preview-age" type="number" min="0" max="100" step="1" value="12" disabled>
         <label for="pet-preview-fatness">Preview fatness (0 through 100)</label>
         <input id="pet-preview-fatness" type="number" min="0" max="100" step="1" value="50" disabled>
+        <label class="transition-toggle"><input id="pet-preview-eyes" type="checkbox" disabled>
+          Preview native eyelids and iris materials</label>
+        <label for="pet-preview-eye-expression">Preview eye expression (not saved)</label>
+        <select id="pet-preview-eye-expression" disabled>
+          <option value="normal">Normal</option>
+          <option value="wide">Wide open</option>
+          <option value="closed">Closed</option>
+          <option value="sad">Sad</option>
+          <option value="mean">Mean</option>
+          <option value="pleased">Pleased</option>
+          <option value="tired">Tired</option>
+        </select>
+        <label class="transition-toggle"><input id="pet-preview-order" type="checkbox" disabled>
+          Preview native draw order (reset-once; requires native eyes)</label>
+        <p class="small-note">Draw order replays a fixed static-group timeline from frame zero.
+          Scrubbing does not change its history.</p>
+        <label class="transition-toggle"><input id="pet-preview-shading" type="checkbox" disabled>
+          Preview native depth shading (contrast 0 probe)</label>
+        <p class="small-note">Shading uses an explicit contrast-zero timeline, not saved or live contrast state.
+          Coat colors are remapped locally from the loaded indexed textures; no additional upload is needed.</p>
         <button id="pet-preview-load" disabled>Preview: send LNZ to this server</button>
         <p id="pet-preview-error" role="alert" hidden></p>
         <label for="pet-preview-frame">Animation frame</label>
