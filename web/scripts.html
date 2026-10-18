@@ -261,6 +261,46 @@
             explicit; unsupported rendering or physics effects are not treated as completed movement.</p>
           <p><button id="tug-load-pickup-frames" type="button" disabled>Load pickup frame lifecycle</button>
             <button id="tug-load-swat-frames" type="button" disabled>Load swat frame lifecycle</button></p>
+          <p class="small-note">Optional "useNativeLayeredPlayback": true requires frame lifecycle and adds
+            secondary queues, native controller commands, sound-request decoding and deferred frame requests.
+            Audio output, action-resource restarts and unsupported prediction remain explicit boundaries.</p>
+          <p><button id="tug-load-pickup-layered" type="button" disabled>Load pickup layered playback</button>
+            <button id="tug-load-swat-layered" type="button" disabled>Load swat layered playback</button></p>
+          <p class="small-note">Optional "useNativeActionScheduling": true requires layered playback and adds
+            nested primary blocks, native callback dispatch, mutable secondary action installation/restarts
+            and stack cursor helpers. Resource script words and adult-sound/global observations stay explicit.</p>
+          <p><button id="tug-load-pickup-scheduling" type="button" disabled>Load pickup action scheduling</button>
+            <button id="tug-load-swat-scheduling" type="button" disabled>Load swat action scheduling</button></p>
+          <p class="small-note">Optional "useNativePrimaryActions": true requires action scheduling and adds
+            stored primary scripts, native automatic transitions and call/store/recall commands.
+            Script words, transition data and existing stack allocations remain explicit observations.</p>
+          <p><button id="tug-load-pickup-actions" type="button" disabled>Load pickup primary actions</button>
+            <button id="tug-load-swat-actions" type="button" disabled>Load swat primary actions</button></p>
+          <p class="small-note">Optional "useNativeGazeDialog": true requires primary actions and adds
+            body/head/eye targeting, look commands, same-frame gaze corrections and peer dialog handoff.
+            Sprite selectors, Cartesian poses and peer stack allocations are explicit observations.</p>
+          <p><button id="tug-load-pickup-gaze" type="button" disabled>Load pickup gaze and dialog</button>
+            <button id="tug-load-swat-gaze" type="button" disabled>Load swat gaze and dialog</button></p>
+          <p class="small-note">Optional "useNativeSpatialPlayback": true requires gaze/dialog and adds
+            native sprite/peer selection, blend commands, swing targets, motion scaling and raw-frame offsets.
+            Temporary references and frame leases have real lifetimes; ordered candidates and raw frames stay explicit.</p>
+          <p><button id="tug-load-pickup-spatial" type="button" disabled>Load pickup spatial playback</button>
+            <button id="tug-load-swat-spatial" type="button" disabled>Load swat spatial playback</button></p>
+          <p class="small-note">Optional "useNativeSoundPlayback": true requires layered playback and adds
+            native sound gates, filename lookup, effect conversion, cache matching and handle validation.
+            Memory and DirectSound backend results remain explicit observations; this probe does not emit audio.</p>
+          <p><button id="tug-load-pickup-sound" type="button" disabled>Load pickup sound playback</button>
+            <button id="tug-load-swat-sound" type="button" disabled>Load swat sound playback</button></p>
+          <p class="small-note">Optional "useNativeResourceLifecycle": true requires primary actions and adds
+            completed-action residency checks, original action-table restoration and downloaded frame-data destruction.
+            Geometry and frame lookup share the live resource ring; lower-level allocators remain observed.</p>
+          <p><button id="tug-load-pickup-resources" type="button" disabled>Load pickup resource lifecycle</button>
+            <button id="tug-load-swat-resources" type="button" disabled>Load swat resource lifecycle</button></p>
+          <p class="small-note">Optional "useNativeRawFrameCache": true requires resource lifecycle and adds
+            native raw-frame acquisition, cold-load validation, cache maintenance and ordered release.
+            File data, raw-data modification and low-level memory operations remain explicit observations.</p>
+          <p><button id="tug-load-pickup-cache" type="button" disabled>Load pickup frame cache</button>
+            <button id="tug-load-swat-cache" type="button" disabled>Load swat frame cache</button></p>
           <form id="tug-execution-form" novalidate>
             <label for="tug-execution-snapshot">Synthetic execution snapshot (JSON, up to 65,536 characters)</label>
             <textarea id="tug-execution-snapshot" rows="14" spellcheck="false"></textarea>

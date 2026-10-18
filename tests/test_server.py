@@ -1,15 +1,16 @@
 import json
+from contextlib import ExitStack
 from pathlib import Path
+import socket
 import threading
 import tempfile
-from http.server import ThreadingHTTPServer
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from petz.assets import AssetError
-from petz.server import handler_for
+from petz.server import PetzHTTPServer, handler_for
 
 
 class TestStore:
@@ -78,7 +79,7 @@ class ServerTests(unittest.TestCase):
             cls.textures.individual.return_value = [{"key": "0:65", "png": "fixture"}]
             cls.scripts.describe.return_value = {"source": "species:CAT", "actionCount": 2}
             cls.scripts.preview.return_value = {"frameIds": [1, 2, 3]}
-            cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(TestStore(), pet_sample_root=cls.sample_root))
+            cls.server = PetzHTTPServer(("127.0.0.1", 0), handler_for(TestStore(), pet_sample_root=cls.sample_root))
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.url = f"http://127.0.0.1:{cls.server.server_port}"
@@ -100,6 +101,13 @@ class ServerTests(unittest.TestCase):
     def test_health(self):
         with self.fetch("/api/health") as response:
             self.assertEqual(json.load(response)["status"], "ok")
+
+    def test_module_connection_burst(self):
+        with ExitStack() as cleanup:
+            server = cleanup.enter_context(PetzHTTPServer(("127.0.0.1", 0), self.server.RequestHandlerClass))
+            connections = [cleanup.enter_context(socket.create_connection(server.server_address, timeout=1))
+                           for _ in range(32)]
+            self.assertEqual(len(connections), 32)
 
     def test_static_and_headers(self):
         for path in ("/", "/app.js", "/renderer.js", "/motion.js", "/eyelids.js", "/audio.js", "/style.css", "/scripts", "/scripts.js",
@@ -132,9 +140,35 @@ class ServerTests(unittest.TestCase):
                      "/tests/native-stack-playback.test.js",
                      "/native-frame-reference.js", "/native-playback-context.js", "/native-light-frame-update.js",
                      "/native-frame-update.js", "/native-frame-geometry.js",
+                     "/native-secondary-playback.js", "/native-stack-controller-commands.js",
+                     "/native-stack-effects.js", "/native-frame-requests.js",
+                     "/native-stack-blocks.js", "/native-layered-actions.js",
+                     "/native-stack-scheduling.js", "/native-script-callbacks.js",
+                     "/native-stored-actions.js", "/native-primary-action-commands.js", "/native-action-transitions.js",
+                     "/native-gaze-targets.js", "/native-gaze-commands.js", "/native-dialog-coordination.js",
+                     "/native-spatial-commands.js", "/native-raw-frame-offsets.js", "/native-sprite-selectors.js",
+                     "/native-sound-playback.js", "/native-sound-names.js", "/native-sound-cache.js",
+                     "/native-frame-data.js", "/native-script-storage.js", "/native-action-residency.js",
+                     "/native-frame-data-destruction.js",
+                     "/native-raw-frame-cache.js", "/native-raw-frame-release.js",
                      "/tests/native-frame-reference.test.js", "/tests/native-playback-context.test.js",
                      "/tests/native-light-frame-update.test.js", "/tests/native-frame-update.test.js",
                      "/tests/native-frame-geometry.test.js",
+                     "/tests/native-secondary-playback.test.js", "/tests/native-stack-controller-commands.test.js",
+                     "/tests/native-stack-effects.test.js", "/tests/native-frame-requests.test.js",
+                     "/tests/native-stack-blocks.test.js", "/tests/native-layered-actions.test.js",
+                     "/tests/native-stack-scheduling.test.js", "/tests/native-script-callbacks.test.js",
+                     "/tests/native-stored-actions.test.js", "/tests/native-primary-action-commands.test.js",
+                     "/tests/native-action-transitions.test.js",
+                     "/tests/native-gaze-targets.test.js", "/tests/native-gaze-commands.test.js",
+                     "/tests/native-dialog-coordination.test.js",
+                     "/tests/native-spatial-commands.test.js", "/tests/native-raw-frame-offsets.test.js",
+                     "/tests/native-sprite-selectors.test.js",
+                     "/tests/native-sound-playback.test.js", "/tests/native-sound-names.test.js",
+                     "/tests/native-sound-cache.test.js",
+                     "/tests/native-frame-data.test.js", "/tests/native-script-storage.test.js",
+                     "/tests/native-action-residency.test.js", "/tests/native-frame-data-destruction.test.js",
+                     "/tests/native-raw-frame-cache.test.js", "/tests/native-raw-frame-release.test.js",
                      "/tests/original-pet", "/tests/original-pet.test.js"):
             with self.subTest(path=path), self.fetch(path) as response:
                 self.assertEqual(response.status, 200)

@@ -47,6 +47,8 @@ import { nativeBallStatesEqualRaw } from "./native-frame-reference.js";
 // setHoldPoint(actor,out,x,y) -> ignored: out is the second getHoldPoint buffer.
 // Every callback sees the original actor/resources/target identities. Only native
 // stack-local rectangles/points are allocated. No queue or full tick is implied.
+// Optional resolveLightFrameTarget(actor, rawPointer) hydrates serialized sprite
+// keys before the target's virtual hold-point call; it does not replace field3364.
 // texture-body's snapshot swing/copy helpers cannot preserve raw aliasing,
 // mutation order or NaN payloads; its compatible Fudger primitive is reused here.
 export function createNativeLightFrameUpdate(actor, world) {
@@ -67,7 +69,13 @@ export function createNativeLightFrameUpdate(actor, world) {
     `field${base.toString(16)}`, -0x80000000, 0xffffffff);
   const target = state => {
     const value = state.field3364;
-    return value === null ? null : object(value, "field3364 target or null");
+    if (value === null) return null;
+    if (world?.resolveLightFrameTarget !== undefined) {
+      const resolved = call("resolveLightFrameTarget", value);
+      if (value === 0 && resolved === null) return null;
+      return object(resolved, "resolved field3364 target");
+    }
+    return object(value, "field3364 target or null");
   };
   const call = (name, ...args) => {
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);

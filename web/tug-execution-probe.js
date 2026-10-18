@@ -18,7 +18,7 @@ import { createNativeStackReset } from "./native-stack-reset.js";
 import { createNativeStackRand } from "./native-stack-rand.js";
 import { createNativeStackOperands } from "./native-stack-operands.js";
 import { compressNativeStack } from "./native-stack-compress.js";
-import { createNativeScriptQueue } from "./native-script-queue.js";
+import { createNativeScriptQueue, NATIVE_STACK_QUEUE_WORD_LIMIT } from "./native-script-queue.js";
 import { createNativeFudgerSetup } from "./native-fudger-setup.js";
 import { saveNativeStackState, restoreNativeStackState } from "./native-stack-state.js";
 import { createNativeFudgerPass } from "./native-fudger-pass.js";
@@ -30,6 +30,33 @@ import { createNativePlaybackContext, NATIVE_REQUESTED_FUDGER_OFFSETS } from "./
 import { createNativeFrameGeometry } from "./native-frame-geometry.js";
 import { createNativeLightFrameUpdate } from "./native-light-frame-update.js";
 import { createNativeFrameUpdate } from "./native-frame-update.js";
+import { createNativeSecondaryPlayback } from "./native-secondary-playback.js";
+import { createNativeStackControllerCommands } from "./native-stack-controller-commands.js";
+import { createNativeStackEffects } from "./native-stack-effects.js";
+import { createNativeFrameRequests } from "./native-frame-requests.js";
+import { createNativeStackBlocks } from "./native-stack-blocks.js";
+import { createNativeLayeredActions } from "./native-layered-actions.js";
+import { createNativeStackScheduling } from "./native-stack-scheduling.js";
+import { createNativeScriptCallbacks } from "./native-script-callbacks.js";
+import { samplePercentChance } from "./pet-willingness.js";
+import { createNativeStoredActions } from "./native-stored-actions.js";
+import { createNativePrimaryActionCommands } from "./native-primary-action-commands.js";
+import { createNativeActionTransitions } from "./native-action-transitions.js";
+import { createNativeGazeTargets } from "./native-gaze-targets.js";
+import { createNativeGazeCommands } from "./native-gaze-commands.js";
+import { createNativeDialogCoordination } from "./native-dialog-coordination.js";
+import { createNativeSpatialCommands } from "./native-spatial-commands.js";
+import { createNativeRawFrameOffsets } from "./native-raw-frame-offsets.js";
+import { createNativeSpriteSelectors } from "./native-sprite-selectors.js";
+import { createNativeSoundPlayback } from "./native-sound-playback.js";
+import { createNativeSoundNames } from "./native-sound-names.js";
+import { createNativeSoundCache } from "./native-sound-cache.js";
+import { createNativeFrameData } from "./native-frame-data.js";
+import { createNativeScriptStorage } from "./native-script-storage.js";
+import { createNativeActionResidency } from "./native-action-residency.js";
+import { createNativeFrameDataDestruction } from "./native-frame-data-destruction.js";
+import { createNativeRawFrameCache, NativeRawFrameCacheError, NATIVE_RAW_FRAME_SIGNATURE } from "./native-raw-frame-cache.js";
+import { createNativeRawFrameRelease } from "./native-raw-frame-release.js";
 
 export function createTugExecutionSample() {
   const source = createTugProbeSample();
@@ -191,7 +218,375 @@ export function createTugFrameSample(kind, stackCommands) {
   return sample;
 }
 
+export function createTugLayeredSample(kind, stackCommands) {
+  const sample = createTugFrameSample(kind, stackCommands), actor = sample.sprites.actor;
+  sample.useNativeLayeredPlayback = true;
+  Object.assign(actor.execution, { field2d54: 2, flag2dc5: 0, field8: 0, fieldc: 0, field10: 0, flag14: 0 });
+  sample.randomSequence.push(0);
+  sample.runtimeInputs.layeredPlayback = { soundGlobal: 1, conditionResults: { "1,2": 0 },
+    frameRequestGlobals: { field2f8: 310, field2fc: -190, field300: 100,
+      field304: 10, field308: 80, field30c: 40 } };
+  actor.stackReset.secondaryStacks = ["layer0", "layer1"];
+  for (let index = 0; index < 5; index++) {
+    for (const [base, value] of [[0x2d68, index < 2 ? index + 3 : -1],
+      [0x2d7c, index < 2 ? index + 10 : -1], [0x2d90, 1], [0x2da4, 0],
+      [0x326c, -1], [0x3280, -1]]) {
+      actor.execution[`field${(base + index * 4).toString(16)}`] = value;
+    }
+  }
+  for (let index = 0; index < 2; index++) {
+    const words = index === 0 ? [0x40000009, 3, 6, 7]
+      : [0x40000046, 7, 0x40000056, 1, 2, 0x40000009, 5, 0x40000011, 7, 8];
+    actor.stackReset.stacks[`layer${index}`] = {
+      words: [...words, ...Array(12).fill(null)], field84: -1, field90: words.length,
+      field94: words.length, field98: 0, savedPositions: [],
+    };
+  }
+  sample.operations.find(operation => operation.op === "queueScript").words =
+    [7, 0x40000037, 0, 500, 5, 100, 0,
+      0x4000003b, 0, 300, 0x4000003a, 0, 300,
+      0x4000005c, 0, 0x40000031, 0, 0x4000000f, 0,
+      0x4000005d, -1, 0x40000009, 5, 8, 9, 0x40000063];
+  return sample;
+}
+
+export function createTugSchedulingSample(kind, stackCommands) {
+  const sample = createTugLayeredSample(kind, stackCommands), actor = sample.sprites.actor;
+  sample.useNativeActionScheduling = true;
+  Object.assign(actor.execution, { field2fc0: 0, field33c4: 100, field3390: 200, field33a4: 100 });
+  sample.randomSequence = [0, 0, 0];
+  sample.runtimeInputs.actionScheduling = { canSoundAdult: 1, callbackGlobals: { field30: 0 },
+    sourceWords: { 100: [4, 6, 7, 0x40000063, 3, 8, 0x40000063],
+      200: [3, 9, 0x40000063] } };
+  actor.stackReset.normalActions[0] = { ...actor.stackReset.normalActions[0], field4: 2, field1a: 0, field1c: 0 };
+  actor.stackReset.normalActions[1] = { ...actor.stackReset.normalActions[1], field4: 1, field1a: 1, field1c: 0 };
+  for (let index = 0; index < 2; index++) {
+    actor.execution[`field${(0x2d68 + index * 4).toString(16)}`] = -1;
+    const stack = actor.stackReset.stacks[`layer${index}`];
+    Object.assign(stack, { words: Array(32).fill(0), field90: 0, field94: 32, field98: 0 });
+  }
+  sample.operations = sample.operations.filter(operation => ["goal", "plan"].includes(operation.op));
+  sample.operations.push({ op: "queueScript", words: [
+    7, 0x4000002b, 0, 3, 0, 8, 0x4000002b, 1, 2, 1, 9, 0x4000005d, -1,
+    0x40000055, 2, 0x40000056, 2, 0, 0x40000055, 2, 8, 0x40000011, 0x40000011,
+    0x40000059, 10, 0x40000011, 0x40000057, 50, 9, 0x40000011, 0x40000011, 10, 0x40000063,
+  ] }, ...Array.from({ length: 10 }, () => ({ op: "frameStep" })),
+  { op: "stackRemaining" }, { op: "layerRemaining", slot: 0 }, { op: "lightFrame" }, { op: "holdFrame" });
+  return sample;
+}
+
+export function createTugPrimaryActionSample(kind, stackCommands) {
+  const sample = createTugSchedulingSample(kind, stackCommands), actor = sample.sprites.actor;
+  sample.useNativePrimaryActions = true;
+  Object.assign(actor.execution, { field301a: -999, field301e: -1, field3028: 0, field302c: 0,
+    field1d8: 0, field339c: 4, flag3015: 0, field3016: 2, field3022: 0, field33ec: 2, field33f0: 0 });
+  actor.stackReset.lastScriptIndices = [-1, -1, -1, -1];
+  actor.stackReset.normalActions[0] = { field4: 2, field8: 0, fieldc: 0, field10: -2,
+    field14: 0, field16: 3, field18: 0, field1a: 0, field1c: 0 };
+  actor.stackReset.normalActions[1] = { field4: 2, field8: 0, fieldc: 0, field10: -2,
+    field14: 0, field16: 3, field18: 2, field1a: 1, field1c: 0 };
+  actor.stackReset.normalActions[2] = { ...actor.stackReset.normalActions[0], field4: 1, fieldc: 1, field1c: 17 };
+  actor.stackReset.normalActions[3] = { ...actor.stackReset.normalActions[0], field4: 1, field8: 1, field1c: 21 };
+  actor.stackReset.neutralGraph = { normalWords: [0, 2, 3, 0], normalToSpecialWords: [], specialWords: [] };
+  actor.stackReset.selectorValues[0] = 1;
+  actor.stackReset.selectorValues[1] = 1;
+  for (const id of ["main", "call1", "call2"]) {
+    actor.stackReset.stacks[id] = { ...actor.stackReset.stacks.main,
+      words: Array(256).fill(0), field90: id === "main" ? 1 : 0, field94: 256, field98: 0,
+      field84: -1, savedPositions: Array(10).fill(0), savedStates: [], savedWords: [] };
+  }
+  actor.stackReset.stacks.main.words[0] = 0x40000001;
+  actor.stackReset.stackSlots = ["main", "call1", "call2"];
+  sample.runtimeInputs.actionScheduling.sourceWords = {
+    100: [11, 0x4000002b, 1, 2, 0, 9, 0x40000029, 1, 1, 7, 0x40000063,
+      6, 0x40000028, 1, 1, 8, 0x40000063, 4, 13, 14, 0x40000063, 3, 14, 0x40000063],
+    200: [4, 9, 10, 0x40000063, 4, 11, 12, 0x40000063],
+  };
+  sample.randomSequence = [0];
+  sample.operations = sample.operations.filter(operation => ["goal", "plan"].includes(operation.op));
+  sample.operations.push({ op: "pushStoredAction", action: 0, baseFrame: 0, flag: false },
+    { op: "pushStoredAction", action: 0, baseFrame: 1, flag: false },
+    ...Array.from({ length: 6 }, () => ({ op: "frameStep" })),
+    { op: "transitionToState", state: 1 },
+    ...Array.from({ length: 3 }, () => ({ op: "frameStep" })),
+    { op: "dialogElements", action: 1 }, { op: "stackRemaining" }, { op: "lightFrame" }, { op: "holdFrame" });
+  return sample;
+}
+
+export function createTugGazeDialogSample(kind, stackCommands) {
+  const sample = createTugPrimaryActionSample(kind, stackCommands), actor = sample.sprites.actor;
+  sample.useNativeGazeDialog = true;
+  Object.assign(actor.execution, { field303c: 20, field3040: 20, field3044: 0,
+    flag3048: 0, flag3034: 0, field3240: 1, field3230: 0, field2f88: -1,
+    field337c: "head", field3380: "head", field3384: null,
+    field336c: "body", field3370: "body", field3374: null });
+  Object.assign(actor.execution.field3080.fieldc.field184, { field87c: 0, field898: 0, field874: 0 });
+  Object.assign(actor.fudgers["0x408"], { field14: -60, field18: 60 });
+  const controls = createNativeFudgerControls(actor, {});
+  for (const offset of [0x1e0, 0x408, 0x4c0, 0x910, 0x9c8]) {
+    controls.setDefaultAimRate(offset, 500, 5, 50, 0);
+  }
+  actor.scriptReferences = { selfNodes: { "0x3378": "head", "0x3368": "body" },
+    nodes: { "partner-refs": { field4: "partner-refs", field8: "partner-refs" } } };
+  actor.stackReset.capturedValues = Array(100).fill(0);
+  sample.sprites.partner.execution = { field1d8: 4, field3030: 0, field2d64: 0,
+    field3050: 0, field3054: 2, field2df0: 0, field2df4: 0, field339c: 4 };
+  const peerStack = (words, action) => ({ words: [...words, ...Array(32 - words.length).fill(0)],
+    field90: words.length, field94: 32, field98: 0, field84: -1, savedPositions: Array(10).fill(0),
+    field8c: action });
+  sample.sprites.partner.stackReset = { activeStack: "main", stackSlots: ["main", "next"],
+    stacks: { main: peerStack([4, 5, 6, 7, 8, 9, 0x40000063], 0), next: peerStack([], -1) },
+    capturedValues: Array(100).fill(0), lastScriptIndices: [-1, -1, -1, -1] };
+  sample.runtimeInputs.stackPlayback.otherPet = "partner";
+  sample.runtimeInputs.gazeDialog = { spriteSelectors: { actor: { 3: "partner", "-1": null }, partner: { 3: "actor" } },
+    referenceHeads: { partner: "partner-refs" },
+    globals: { field2ac: 0, field2b4: 400, field2b0: 0, field2b8: 300 } };
+  Object.assign(sample.runtimeInputs.frameLifecycle, {
+    holdPoints: { partner: { x: 220, y: 80 } }, compare58: 0, compare54: 0,
+  });
+  sample.randomSequence = [0, 0, 32767, 10000, 20000, 1234];
+  const words = [
+    0x4000003c, 12, 0x4000003d, 1, 0x40000041, 0, 0x40000019, 0x4000001a,
+    0x40000017, 240, 180, 7, 0x40000018, 180, 160, 8,
+    0x4000001d, 0x40000003, 7, 9,
+    0x4000001b, 3, 0x40000061, 3, 1000, 1000, 10, 10,
+    0x4000001c, 3, 11,
+    0x4000001e, 0x4000001f, 0x40000061, -1, 0, 0, 1,
+    0x4000000e, 0x4000002f, 1, 1, 0x40000002, 0,
+    0x40000054, 0x4000005a, 12, 13, 14, 0x40000063,
+  ];
+  for (let index = 0; index < words.length; index += NATIVE_STACK_QUEUE_WORD_LIMIT) {
+    sample.operations.push({ op: "queueScript", words: words.slice(index, index + NATIVE_STACK_QUEUE_WORD_LIMIT) });
+  }
+  sample.operations.push(...Array.from({ length: 5 }, () => ({ op: "frameStep" })),
+    { op: "stopWaitingForOtherPet", receiver: "actor", sender: "partner" },
+    ...Array.from({ length: 3 }, () => ({ op: "frameStep" })));
+  return sample;
+}
+
+export function createTugSpatialSample(kind, stackCommands) {
+  const sample = createTugGazeDialogSample(kind, stackCommands), actor = sample.sprites.actor;
+  sample.useNativeSpatialPlayback = true;
+  Object.assign(actor.execution, { field3cdc: null, field335c: "swing", field3360: "swing", field3364: null });
+  actor.execution.field3080.field9a1c = 2;
+  for (const key of ["0x298", "0x350"]) actor.fudgers[key].field10 = 0;
+  actor.scriptReferences.selfNodes["0x3358"] = "swing";
+  sample.sprites.partner.execution.field3cdc = null;
+  sample.sprites.busyPet = { kind: "pet", id: 3, guidHex: "3".repeat(32), field3694: 305 };
+  for (const [index, key] of ["actor", "toy", "partner", "cursor", "case"].entries()) {
+    sample.sprites[key].field3694 = 300 + index;
+  }
+  for (const key of ["actor", "toy", "cursor", "case", "busyPet"]) {
+    const id = `${key}-refs`;
+    sample.runtimeInputs.gazeDialog.referenceHeads[key] = id;
+    actor.scriptReferences.nodes[id] = { field4: id, field8: id };
+  }
+  delete sample.runtimeInputs.gazeDialog.spriteSelectors;
+  delete sample.runtimeInputs.stackPlayback.otherPet;
+  delete sample.runtimeInputs.frameLifecycle.rawOffset;
+  delete sample.runtimeInputs.frameLifecycle.swing;
+  const frameInputs = sample.runtimeInputs.frameLifecycle;
+  const headings = frameInputs.frameData[0].field144;
+  frameInputs.frameData = [
+    { field158: 0, field154: 8, field144: headings.slice(0, 8) },
+    { field158: 8, field154: 8, field144: headings.slice(8) },
+  ];
+  Object.assign(frameInputs.holdPoints, { toy: { x: 30, y: 40 }, cursor: { x: 15, y: 25 }, case: { x: 50, y: 20 } });
+  sample.runtimeInputs.spatialPlayback = {
+    registry: { entries: ["actor", "toy", "partner", "cursor", "case", "busyPet"], count: 6 },
+    caseSprite: "case",
+    candidates: { actor: { entries: ["busyPet", "partner"], available: true },
+      partner: { entries: ["actor"], available: true } },
+    petPredicates: { actor: 1, partner: 1, busyPet: 1, cursor: 0, toy: 0, case: 0 },
+    busyPredicates: { actor: 0, partner: 0, busyPet: 1 },
+    rawFrames: Object.fromEntries(Array.from({ length: 16 }, (_, frame) =>
+      [frame, { points: [[frame * 3 + 10, frame * 2 - 5, 40 - frame]] }])),
+  };
+  for (const token of [1, 2, 3, 301, 65838, 999]) {
+    sample.operations.push({ op: "spriteSelector", receiver: "actor", token });
+  }
+  sample.operations.push({ op: "rawFrameOffset", from: 7, to: 8, ball: 0 });
+  const words = [
+    0x4000003f, 25, 0x40000042, 0, 0x40000010, 301, 0x40000008, 9, 10, 40,
+    0x40000036, 9, 10, 0, 12, 13, 0x4000000a, 99, 0x4000005e, 2, 0x4000005f, 9, 0x40000060, 1,
+    0x4000000c, 0x40000040, 11, 35, 14, 0x4000003f, 0, 0x40000008, 8, 9, 60, 7, 8, 0x40000063,
+  ];
+  for (let index = 0; index < words.length; index += NATIVE_STACK_QUEUE_WORD_LIMIT) {
+    sample.operations.push({ op: "queueScript", words: words.slice(index, index + NATIVE_STACK_QUEUE_WORD_LIMIT) });
+  }
+  sample.operations.push(...Array.from({ length: 6 }, () => ({ op: "frameStep" })),
+    { op: "lightFrame" }, { op: "holdFrame" }, { op: "spatialResources" });
+  return sample;
+}
+
+export function createTugSoundSample(kind, stackCommands) {
+  const sample = createTugSpatialSample(kind, stackCommands), state = sample.sprites.actor.execution;
+  sample.useNativeSoundPlayback = true;
+  Object.assign(state, {
+    field8: 75, fieldc: 100, field10: -15, flag14: 1, flag18: 1,
+    field1c: 9, field20: { cursor: 0, locks: 0, lines: ["9\n", ...Array.from({ length: 9 }, (_, id) => `${id}.wav\n`)] },
+    field24: { field8: 0, locks: 0, data: null }, field28: { id: "mixer" }, field2c: "Sounds",
+  });
+  const slot = (id, busy) => ({
+    field0: `Sounds\\${id}.wav`, field120: `buffer-${id}`, field124: -2500,
+    field128: 10000, field12c: -150, field134: 0,
+    handle: [id - 7, id + 80, 1, 0, id + 100], field14c: busy, flag150: 1,
+  });
+  sample.runtimeInputs.soundPlayback = {
+    shlGlobals: { flag2b: 0, flag2e: 0, flag3ec: 1, flag3ee: 0, flag28: 1, field274: 0 },
+    ssvGlobals: { flag8: 1 }, nameBuffer: { value: "" },
+    cache: { count: 2, slots: [slot(7, 0), slot(8, 1)] },
+    bufferResults: { "buffer-7": 0, "buffer-8": 0 },
+    loads: { "Sounds\\8.wav": { error: 0, size: 4, data: [1, 2, 3, 4] } },
+    coldPlays: { "Sounds\\8.wav": { slotIndex: 1, slot: slot(8, 0), handle: [1, 88, 1, 0, 108] } },
+  };
+  sample.randomSequence.push(0, 0);
+  sample.operations.push({ op: "queueScript", words: [
+    0x40000044, 1, 0x40000045, 100, 0x40000050, -15, 0x40000052, 75,
+    0x40000046, 7, 0x4000004b, 7, 0x40000043, 0x40000053, 8, 0x40000063,
+  ] }, { op: "frameStep" }, { op: "soundName", id: 8 }, { op: "soundPlay", id: 8, owner: 0 },
+    { op: "soundPlay", id: 8, owner: 0 }, { op: "soundResources" });
+  return sample;
+}
+
+export function createTugResourceSample(kind, stackCommands) {
+  const sample = createTugSoundSample(kind, stackCommands), actor = sample.sprites.actor, state = actor.execution;
+  sample.useNativeResourceLifecycle = true;
+  for (const action of actor.stackReset.normalActions) action.field0 = 0;
+  actor.stackReset.baseActions = structuredClone(actor.stackReset.normalActions);
+  actor.stackReset.baseActions.push(...Array.from({ length: 2 }, () => ({
+    field0: 0, field4: 0, field8: 0, fieldc: 0, field10: 0,
+    field14: 0, field16: 0, field18: 0, field1a: 0, field1c: 0,
+  })));
+  actor.stackReset.specialActions = [];
+  actor.stackReset.downloadActionIndices = [41, 42];
+  actor.stackReset.downloadOffsets = [51, 52];
+  Object.assign(state, { flag3389: 1, flag3388: 0, field338c: 17, field3394: 19,
+    field33a4: 4, field33a8: 4, field33b0: 0, field33b4: 0,
+    field33bc: 6, field33c0: 6, field33d8: 2, field33dc: 2, field33e4: 2, field33e8: 2 });
+  state.field3080.field17c = "downloaded";
+  const [root, base] = sample.runtimeInputs.frameLifecycle.frameData;
+  sample.runtimeInputs.resourceLifecycle = {
+    root: "root",
+    nodes: {
+      root: { ...root, field0: 0x5a955c, field4: "base", field8: "downloaded" },
+      base: { ...base, field0: 0x5a94f8, field4: "downloaded", field8: "root" },
+      downloaded: { field0: 0x5a94d4, field4: "root", field8: "base", field158: 16, field154: 4,
+        field144: [0, 0, 0, 0], field138: [21, 22], field15c: 2, field164: "download-cache",
+        field10: "download-source" },
+    },
+    memories: {
+      "download-cache": { locks: 0, header: { field496: ["cached-16", "cached-17"] } },
+      "download-source": { locks: 0, header: null },
+    },
+    errorState: { parameter: "", code: 0 },
+  };
+  delete sample.runtimeInputs.frameLifecycle.frameData;
+  sample.operations.push({ op: "resolveFrameData", frame: 8, required: false },
+    { op: "resolveFrameData", frame: 16, required: false }, { op: "resourceLifetimes" });
+  return sample;
+}
+
+export function createTugFrameCacheSample(kind, stackCommands) {
+  const sample = createTugResourceSample(kind, stackCommands);
+  sample.useNativeRawFrameCache = true;
+  const resources = sample.runtimeInputs.resourceLifecycle, { root, base, downloaded } = resources.nodes;
+  const rawFrames = sample.runtimeInputs.spatialPlayback.rawFrames;
+  const offset = index => 0x54 + index * 24;
+  const header = (first, count) => ({
+    field0: 512, field4: 15, field6: NATIVE_RAW_FRAME_SIGNATURE,
+    frames: Object.fromEntries(Array.from({ length: count }, (_, index) => {
+      const frame = first + index;
+      return [offset(index), { ...(rawFrames[frame] ?? { points: [[frame * 3 + 10, frame * 2 - 5, 40 - frame]] }),
+        fieldc: (index === 0 ? 1 : 0) | (index === count - 1 ? 2 : 0) }];
+    })),
+  });
+  const group = (next, previous, data) => ({
+    field8: data ? 512 : 0, fieldc: 0, field24: next, field28: previous, field2c: "manager", header: data,
+  });
+  for (const memory of Object.values(resources.memories)) {
+    memory.fieldc = memory.locks; delete memory.locks;
+  }
+  for (const [key, node] of [["root", root], ["base", base]]) {
+    Object.assign(node, { fieldc: { field180: "manager" }, field10: 0,
+      field14: "Frames\\", field118: `${key}\\`, field138: Array(8).fill(0), field164: `${key}-cache` });
+    resources.memories[`${key}-cache`] = { fieldc: 0, header: {
+      field496: [key === "root" ? "root-group" : 0], fieldc66: Array.from({ length: 8 }, (_, index) => offset(index)),
+    } };
+  }
+  Object.assign(downloaded, { fieldc: { field180: 0 }, field138: [0, 0, 1, 1] });
+  resources.memories["download-cache"].header.fieldc66 = [offset(0), offset(1), offset(0), offset(1)];
+  resources.memories["root-group"] = group("stale-group", "manager", header(0, 8));
+  resources.memories["stale-group"] = { ...group("manager", "root-group", {}), field8: 128 };
+  for (const [key, first] of [["cached-16", 16], ["cached-17", 18]]) {
+    resources.memories[key] = { field8: 512, fieldc: 0, field2c: 0, header: header(first, 2) };
+  }
+  sample.runtimeInputs.rawFrameCache = {
+    managers: { manager: { field24: "root-group", field28: "stale-group", field34: 640, field38: 1024 } },
+    generationState: { lastBdtFileNotFoundBase: 0, lastBdtLoadErrorCode: 0 },
+    allocations: { base: { key: "base-group", memory: group("base-group", "base-group", null) } },
+    loads: { "Frames\\base\\0.bdt": { size: 512, header: header(8, 8) } },
+    modifications: { base: { 0: { headings: Object.fromEntries(base.field144.map((value, index) => [index, value])) } } },
+    evictions: { "stale-group": { size: 0, header: null } },
+  };
+  base.field144[0] = 9998;
+  delete sample.runtimeInputs.spatialPlayback.rawFrames;
+  delete sample.runtimeInputs.rawFrames;
+  delete sample.runtimeInputs.frameLifecycle.rawHeadings;
+  sample.operations.unshift({ op: "acquireRawFrame", frame: 16 }, { op: "releaseRawFrame", frame: 16 });
+  sample.operations.push({ op: "rawFrameCacheResources" });
+  return sample;
+}
+
 export function probeTugExecution(input) {
+  if (input?.useNativeRawFrameCache !== undefined && typeof input.useNativeRawFrameCache !== "boolean") {
+    throw new Error("useNativeRawFrameCache must be a boolean.");
+  }
+  if (input?.useNativeRawFrameCache && input.useNativeResourceLifecycle !== true) {
+    throw new Error("Native raw-frame cache requires useNativeResourceLifecycle: true.");
+  }
+  if (input?.useNativeResourceLifecycle !== undefined && typeof input.useNativeResourceLifecycle !== "boolean") {
+    throw new Error("useNativeResourceLifecycle must be a boolean.");
+  }
+  if (input?.useNativeResourceLifecycle && input.useNativePrimaryActions !== true) {
+    throw new Error("Native resource lifecycle requires useNativePrimaryActions: true.");
+  }
+  if (input?.useNativeSoundPlayback !== undefined && typeof input.useNativeSoundPlayback !== "boolean") {
+    throw new Error("useNativeSoundPlayback must be a boolean.");
+  }
+  if (input?.useNativeSoundPlayback && input.useNativeLayeredPlayback !== true) {
+    throw new Error("Native sound playback requires useNativeLayeredPlayback: true.");
+  }
+  if (input?.useNativeSpatialPlayback !== undefined && typeof input.useNativeSpatialPlayback !== "boolean") {
+    throw new Error("useNativeSpatialPlayback must be a boolean.");
+  }
+  if (input?.useNativeSpatialPlayback && input.useNativeGazeDialog !== true) {
+    throw new Error("Native spatial playback requires useNativeGazeDialog: true.");
+  }
+  if (input?.useNativeGazeDialog !== undefined && typeof input.useNativeGazeDialog !== "boolean") {
+    throw new Error("useNativeGazeDialog must be a boolean.");
+  }
+  if (input?.useNativeGazeDialog && input.useNativePrimaryActions !== true) {
+    throw new Error("Native gaze/dialog requires useNativePrimaryActions: true.");
+  }
+  if (input?.useNativePrimaryActions !== undefined && typeof input.useNativePrimaryActions !== "boolean") {
+    throw new Error("useNativePrimaryActions must be a boolean.");
+  }
+  if (input?.useNativePrimaryActions && input.useNativeActionScheduling !== true) {
+    throw new Error("Native primary actions require useNativeActionScheduling: true.");
+  }
+  if (input?.useNativeActionScheduling !== undefined && typeof input.useNativeActionScheduling !== "boolean") {
+    throw new Error("useNativeActionScheduling must be a boolean.");
+  }
+  if (input?.useNativeActionScheduling && input.useNativeLayeredPlayback !== true) {
+    throw new Error("Native action scheduling requires useNativeLayeredPlayback: true.");
+  }
+  if (input?.useNativeLayeredPlayback !== undefined && typeof input.useNativeLayeredPlayback !== "boolean") {
+    throw new Error("useNativeLayeredPlayback must be a boolean.");
+  }
+  if (input?.useNativeLayeredPlayback && input.useNativeFrameLifecycle !== true) {
+    throw new Error("Native layered playback requires useNativeFrameLifecycle: true.");
+  }
   if (input?.useNativeFrameLifecycle !== undefined && typeof input.useNativeFrameLifecycle !== "boolean") {
     throw new Error("useNativeFrameLifecycle must be a boolean.");
   }
@@ -381,7 +776,7 @@ export function probeTugExecution(input) {
     };
     actionSetup = { evaluations, references: snapshot.actionReferences };
   }
-  let actionRuntime = null, stackMachinery = null, nativeQueue = null;
+  let actionRuntime = null, stackMachinery = null, nativeQueue = null, rawCacheAccess = null;
   if (snapshot.useNativeActionRuntime) {
     const evaluations = [], readings = [];
     const stackWorld = {};
@@ -407,8 +802,11 @@ export function probeTugExecution(input) {
       const resolveRand = createNativeStackRand(nextRandom);
       const operands = createNativeStackOperands({ stackCommands: snapshot.stackCommands });
       nativeQueue = createNativeScriptQueue(actor, {
-        getStackRawFrame: (_actor, _resources, frame) => snapshot.runtimeInputs?.rawFrames?.[frame],
-        releaseStackRawFrame: (_actor, _resources, frame) => {
+        ...(snapshot.useNativeActionScheduling ? { getStackQueueResources: () => actor.execution.field3080 } : {}),
+        getStackRawFrame: (_actor, resources, frame) => rawCacheAccess
+          ? rawCacheAccess.acquire(frame, resources) : snapshot.runtimeInputs?.rawFrames?.[frame],
+        releaseStackRawFrame: (_actor, resources, frame) => {
+          if (rawCacheAccess) rawCacheAccess.release(frame, resources);
           requests.push({ name: "releaseStackRawFrame", args: ["actor", frame] });
         },
       });
@@ -501,7 +899,8 @@ export function probeTugExecution(input) {
     actionRuntime = { evaluations, readings, stateMachine: actor.stateMachine, stackReset: actor.stackReset };
   }
   const playback = snapshot.useNativePlayback ? { evaluations: [], readings: [] } : null;
-  let frameLifecycle = null;
+  let frameLifecycle = null, layeredPlayback = null, actionScheduling = null, primaryActions = null, gazeDialog = null,
+    spatialPlayback = null, soundPlayback = null, resourceLifecycle = null, rawFrameCache = null;
   const playbackOperations = {};
   if (playback) {
     const activeStack = () => {
@@ -526,6 +925,7 @@ export function probeTugExecution(input) {
     });
     const supplied = name => snapshot.runtimeInputs?.stackPlayback?.[name];
     const resolveRand = createNativeStackRand(nextRandom);
+    let notifyNativeDialog, resolveNativeSprite;
     const commandWorld = {
       resolveStackRand: (_actor, stack) => resolveRand(stack),
       updateRequestedFudgerList: (_actor, type) => {
@@ -536,8 +936,10 @@ export function probeTugExecution(input) {
         actor.stackReset.requestedFudgers = [...observed];
         requests.push({ name: "updateRequestedFudgerList", args: ["actor", type], observation: true });
       },
-      getStackPlaybackOtherPet: () => sprite(supplied("otherPet")),
+      getStackPlaybackOtherPet: receiver => snapshot.useNativeSpatialPlayback
+        ? sprite(resolveNativeSprite(receiver, 3)) : sprite(supplied("otherPet")),
       notifyStackPlaybackOtherPet: (_actor, other) => {
+        if (snapshot.useNativeGazeDialog) return notifyNativeDialog(actor, other);
         requests.push({ name: "notifyStackPlaybackOtherPet", args: ["actor", label(other)] });
       },
       checkStackPlaybackAlignment: () => supplied("alignment"),
@@ -563,12 +965,14 @@ export function probeTugExecution(input) {
       };
       const context = createNativePlaybackContext(actor, {});
       const reference = createNativeFrameReference(actor, {});
-      let frameData = null;
-      const geometry = createNativeFrameGeometry(actor, {
+      let frameData = null, resourceGeometryRoot = null;
+      const geometryWorld = {
+        getFrameGeometryDrawRect: () => frameLifecycle.drawRect,
         getFrameGeometryResources: () => actor.execution.field3080,
         getFrameGeometryBallCount: () => actor.execution.field3080?.fieldc?.field184?.field8,
         getFrameGeometryDefaultGlueBall: () => actor.execution.field3080?.fieldc?.field184?.field322c,
         getFrameGeometryData: () => {
+          if (resourceGeometryRoot) return resourceGeometryRoot();
           if (frameData) return frameData[0];
           if (!Array.isArray(inputs?.frameData) || inputs.frameData.length === 0 || inputs.frameData.length > 256) {
             throw new Error("Native frame lifecycle requires 1..256 frame-data observations.");
@@ -589,6 +993,7 @@ export function probeTugExecution(input) {
           return pose;
         },
         loadFrameGeometryRawFrame: (_actor, node, frame) => {
+          if (rawCacheAccess) return rawCacheAccess.acquire(frame);
           const heading = inputs?.rawHeadings?.[frame];
           if (!isSignedInteger(heading)) throw new Error("Native frame lifecycle requires a raw heading observation.");
           node.field144[frame - node.field158] = heading;
@@ -596,9 +1001,272 @@ export function probeTugExecution(input) {
           return { frame };
         },
         releaseFrameGeometryRawFrame: (_actor, _node, frame) => {
+          if (rawCacheAccess) return rawCacheAccess.release(frame);
           requests.push({ name: "releaseFrameGeometryRawFrame", args: ["actor", frame] });
         },
-      });
+      };
+      if (snapshot.useNativeResourceLifecycle) {
+        const resourceInputs = snapshot.runtimeInputs?.resourceLifecycle;
+        if (!resourceInputs?.nodes || typeof resourceInputs.nodes !== "object" ||
+            Array.isArray(resourceInputs.nodes) || Object.keys(resourceInputs.nodes).length > 256 ||
+            !resourceInputs.memories || typeof resourceInputs.memories !== "object" || Array.isArray(resourceInputs.memories)) {
+          throw new Error("Native resource lifecycle requires a bounded node registry and memory observations.");
+        }
+        resourceLifecycle = { evaluations: [], storageLifetimes: [], dataLifetimes: [],
+          nodes: resourceInputs.nodes, memories: resourceInputs.memories, errorState: resourceInputs.errorState };
+        const fail = message => { throw new Error(`Native resource lifecycle ${message}.`); };
+        const deletedNodes = new Set(), freedStorage = new Set(), liveStorage = new Set();
+        const liveMemories = new Set(Object.keys(resourceInputs.memories)), liveCaches = new Set(), liveAllocations = new Set();
+        for (const memory of Object.values(resourceInputs.memories)) {
+          for (const pointer of memory?.header?.field496 ?? []) if (pointer !== null && pointer !== 0) liveCaches.add(pointer);
+        }
+        for (const node of Object.values(resourceInputs.nodes)) {
+          if (!node || typeof node !== "object" || Array.isArray(node)) fail("requires frame-data records");
+          for (const key of ["field144", "field138"]) {
+            if (node[key] !== undefined && node[key] !== null && node[key] !== 0) liveAllocations.add(node[key]);
+          }
+        }
+        for (const key of ["normalActions", "specialActions", "baseActions", "downloadActionIndices", "downloadOffsets"]) {
+          const value = actor.stackReset[key];
+          if (Array.isArray(value)) liveStorage.add(value);
+        }
+        const nodeFor = key => {
+          if (typeof key !== "string" || !Object.hasOwn(resourceInputs.nodes, key) || deletedNodes.has(key)) {
+            fail("requires a live frame-data node key");
+          }
+          return resourceInputs.nodes[key];
+        };
+        const lockField = snapshot.useNativeRawFrameCache ? "fieldc" : "locks";
+        const memoryLocks = memory => {
+          const count = memory?.[lockField];
+          if (!isSignedInteger(count) || count < 0) fail("requires a nonnegative memory lock count");
+          return count;
+        };
+        const memoryFor = key => {
+          const memory = resourceInputs.memories[key];
+          if (!liveMemories.has(key)) fail("requires live data memory");
+          memoryLocks(memory);
+          return memory;
+        };
+        const data = createNativeFrameData(actor, {
+          getFrameDataNode: (_actor, key) => nodeFor(key),
+          getFrameDataErrorState: () => resourceInputs.errorState,
+        });
+        const resources = actor.execution.field3080;
+        const resolveData = (_actor, receiver, frame, required) => {
+          if (receiver !== resources) fail("requires the observed Ballz receiver");
+          const result = data.getRealData(resourceInputs.root, frame, required);
+          resourceLifecycle.evaluations.push({ name: "resolveFrameData", frame, required, result });
+          return result;
+        };
+        const views = new Map();
+        const geometryView = key => {
+          nodeFor(key);
+          if (!views.has(key)) {
+            const view = {};
+            for (const field of ["field158", "field154", "field144"]) Object.defineProperty(view, field, {
+              enumerable: true, get: () => nodeFor(key)[field], set: value => { nodeFor(key)[field] = value; },
+            });
+            Object.defineProperty(view, "field4", { enumerable: true, get: () => geometryView(nodeFor(key).field4) });
+            views.set(key, view);
+          }
+          return views.get(key);
+        };
+        resourceGeometryRoot = () => geometryView(resourceInputs.root);
+        frameLifecycle.frameData = Object.values(resourceInputs.nodes);
+        const storage = createNativeScriptStorage(actor, {
+          allocateScriptStorage: (_actor, base, capacity, byteSize) => {
+            if (!Number.isInteger(capacity) || capacity < 0 || capacity > 65536) fail("exceeds the script-storage allocation budget");
+            const actions = [0x33a0, 0x33ac, 0x33b8].includes(base);
+            if (byteSize !== capacity * (actions ? 32 : 4)) fail("requires the native script-storage allocation size");
+            const value = actions ? Array.from({ length: capacity }, () => ({})) : Array(capacity).fill(null);
+            liveStorage.add(value);
+            resourceLifecycle.storageLifetimes.push({ name: "allocate", base, capacity, byteSize });
+            return value;
+          },
+          freeScriptStorage: (_actor, value, count) => {
+            if (!liveStorage.delete(value)) fail("cannot free script storage twice or free unknown storage");
+            freedStorage.add(value);
+            resourceLifecycle.storageLifetimes.push({ name: "free", count });
+          },
+        });
+        const lockMemory = (_actor, key, write, discard) => {
+          const memory = memoryFor(key);
+          if (!Object.hasOwn(memory, "header")) fail("requires a frame-data lock result");
+          if (memory.header !== null) memory[lockField] = memoryLocks(memory) + 1;
+          resourceLifecycle.dataLifetimes.push({ name: "lock", key, write, discard, acquired: memory.header !== null });
+          return memory.header;
+        };
+        const unlockMemory = (_actor, key) => {
+          const memory = memoryFor(key);
+          if (memoryLocks(memory) === 0) fail("cannot unlock unheld frame-data memory");
+          memory[lockField] = memoryLocks(memory) - 1;
+          resourceLifecycle.dataLifetimes.push({ name: "unlock", key });
+        };
+        const destroyCachedGroup = (_actor, key, flags) => {
+          if (snapshot.useNativeRawFrameCache) {
+            if (memoryLocks(memoryFor(key)) !== 0) fail("cannot observe deletion of a locked cached frame");
+            liveMemories.delete(key);
+          }
+          if (!liveCaches.delete(key)) fail("cannot destroy an unknown or freed cached frame");
+          resourceLifecycle.dataLifetimes.push({ name: "cachedFrameDelete", key, flags });
+        };
+        const destruction = createNativeFrameDataDestruction(actor, {
+          getFrameDataNode: (_actor, key) => nodeFor(key),
+          lockFrameDataMemory: lockMemory,
+          unlockFrameDataMemory: unlockMemory,
+          destroyFrameDataCache: destroyCachedGroup,
+          destroyFrameDataMemory: (_actor, key, flags) => {
+            memoryFor(key); liveMemories.delete(key);
+            resourceLifecycle.dataLifetimes.push({ name: "memoryDelete", key, flags });
+          },
+          freeFrameDataAllocation: (_actor, pointer) => {
+            if (!liveAllocations.delete(pointer)) fail("cannot free an unknown or freed frame-data allocation");
+            resourceLifecycle.dataLifetimes.push({ name: "allocationFree" });
+          },
+          freeFrameDataNode: (_actor, key) => {
+            nodeFor(key); deletedNodes.add(key);
+            resourceLifecycle.dataLifetimes.push({ name: "nodeFree", key });
+          },
+        });
+        if (snapshot.useNativeRawFrameCache) {
+          const cacheInputs = snapshot.runtimeInputs?.rawFrameCache;
+          if (!cacheInputs || !cacheInputs.managers || !cacheInputs.generationState) {
+            fail("requires raw-frame cache managers and generation state");
+          }
+          rawFrameCache = { events: [], managers: cacheInputs.managers, generationState: cacheInputs.generationState };
+          const observed = (table, key, name) => {
+            const value = table?.[key];
+            if (!value || typeof value !== "object" || Array.isArray(value)) fail(`requires ${name} observation`);
+            return value;
+          };
+          const cacheMemory = key => Object.hasOwn(cacheInputs.managers, key)
+            ? observed(cacheInputs.managers, key, "cache manager") : memoryFor(key);
+          const cacheWorld = {
+            getRawFrameNode: (_actor, key) => nodeFor(key),
+            getRawFrameMemory: (_actor, key) => cacheMemory(key),
+            getRawFrameErrorState: () => resourceInputs.errorState,
+            getRawFrameGenerationState: () => cacheInputs.generationState,
+            destroyRawFrameGroup: destroyCachedGroup,
+            lockRawFrameMemory: (_actor, key, write, discard) => {
+              const result = lockMemory(actor, key, write, discard);
+              rawFrameCache.events.push({ name: "lock", key, write, discard, acquired: result !== null });
+              return result;
+            },
+            unlockRawFrameMemory: (_actor, key) => {
+              unlockMemory(actor, key);
+              rawFrameCache.events.push({ name: "unlock", key });
+            },
+            allocateRawFrameGroup: (_actor, nodeKey) => {
+              const allocation = observed(cacheInputs.allocations, nodeKey, "raw-frame allocation");
+              const key = allocation.key;
+              if (typeof key !== "string" || Object.hasOwn(resourceInputs.memories, key)) fail("requires a fresh raw-frame memory key");
+              resourceInputs.memories[key] = structuredClone(observed(allocation, "memory", "allocated raw-frame memory"));
+              liveMemories.add(key); liveCaches.add(key);
+              rawFrameCache.events.push({ name: "allocate", nodeKey, key });
+              return key;
+            },
+            loadRawFrameGroup: (_actor, key, path, mode, kind, flag) => {
+              const load = observed(cacheInputs.loads, path, "raw-frame file load"), memory = memoryFor(key);
+              if (load.error !== undefined) {
+                if (!isSignedInteger(load.error)) fail("requires a signed raw-frame load error");
+                if (load.error !== 0) {
+                  resourceInputs.errorState.parameter = path;
+                  resourceInputs.errorState.code = load.error;
+                  rawFrameCache.events.push({ name: "loadError", key, path, code: load.error });
+                  throw new NativeRawFrameCacheError(load.error, path);
+                }
+              }
+              if (!Object.hasOwn(load, "header") || !isSignedInteger(load.size)) fail("requires raw-frame file data and size");
+              memory.header = structuredClone(load.header);
+              memory.field8 = load.size;
+              rawFrameCache.events.push({ name: "load", key, path, mode, kind, flag });
+            },
+            modifyRawBallzData: (_actor, nodeKey, group) => {
+              const modification = observed(cacheInputs.modifications?.[nodeKey], group, "raw-frame modification");
+              const headings = observed(modification, "headings", "raw-frame headings"), node = nodeFor(nodeKey);
+              for (const [index, value] of Object.entries(headings)) {
+                if (!/^(0|[1-9]\d*)$/.test(index) || Number(index) >= node.field144.length || !isSignedInteger(value)) {
+                  fail("requires bounded raw-frame heading writes");
+                }
+                node.field144[index] = value;
+              }
+              rawFrameCache.events.push({ name: "modify", nodeKey, group });
+            },
+            getRawFramePointer: (_actor, header, offset) => {
+              const raw = observed(header?.frames, offset, "raw-frame pointer");
+              rawFrameCache.events.push({ name: "pointer", offset });
+              return raw;
+            },
+            freeRawFrameMemory: (_actor, key) => {
+              const eviction = observed(cacheInputs.evictions, key, "raw-frame eviction"), memory = memoryFor(key);
+              if (memoryLocks(memory) !== 0 || !isSignedInteger(eviction.size) || !Object.hasOwn(eviction, "header")) {
+                fail("requires an unlocked raw-frame eviction observation");
+              }
+              memory.header = structuredClone(eviction.header);
+              memory.field8 = eviction.size;
+              rawFrameCache.events.push({ name: "evict", key });
+            },
+          };
+          const release = createNativeRawFrameRelease(actor, cacheWorld);
+          cacheWorld.touchRawFrameGroup = (_actor, nodeKey, groupKey) => release.touch(nodeKey, groupKey);
+          const cache = createNativeRawFrameCache(actor, cacheWorld);
+          const receiver = value => {
+            if (value !== resources) fail("requires the observed raw-frame Ballz receiver");
+          };
+          rawCacheAccess = {
+            acquire: (frame, value = resources) => {
+              receiver(value);
+              const raw = cache.acquire(resourceInputs.root, frame);
+              rawFrameCache.events.push({ name: "acquire", frame });
+              return raw;
+            },
+            release: (frame, value = resources) => {
+              receiver(value); release.release(resourceInputs.root, frame);
+              rawFrameCache.events.push({ name: "release", frame });
+            },
+          };
+          playbackOperations.acquireRawFrame = operation => rawCacheAccess.acquire(operation.frame);
+          playbackOperations.releaseRawFrame = operation => rawCacheAccess.release(operation.frame);
+          playbackOperations.rawFrameCacheResources = () => ({
+            liveGroups: [...liveCaches],
+            outstandingLocks: [...liveMemories].reduce((sum, key) => sum + memoryLocks(memoryFor(key)), 0),
+          });
+        }
+        const residency = createNativeActionResidency(actor, {
+          resizeScriptWordVector: (_actor, base, count) => storage.resizeWords(base, count),
+          getScriptStoragePointer: (_actor, base) => storage.pointer(base),
+          zeroScriptWords: (_actor, pointer, count) => storage.zeroWords(pointer, count),
+          clearScriptWordVector: (_actor, base) => storage.clearWords(base),
+          resizeScriptActionVector: (_actor, base, count) => storage.resizeActions(base, count),
+          copyScriptActions: (_actor, destination, source, count) => {
+            if (freedStorage.has(destination) || freedStorage.has(source)) fail("cannot copy freed script storage");
+            return storage.copyActions(destination, source, count);
+          },
+          clearScriptVectorLength: (_actor, base) => storage.clearLength(base),
+          resolveFrameData: resolveData,
+          destroyDownloadedFrameData: (_actor, key, flags) => destruction.destroy(key, flags),
+        });
+        commandWorld.enableResourceLifecycle = true;
+        commandWorld.completeStackActionResidency = () => {
+          const action = actor.execution.field3030, before = actor.execution.flag3389;
+          residency.completeActionResidency();
+          resourceLifecycle.evaluations.push({ name: "completeActionResidency", action,
+            flag3388: actor.execution.flag3388, flag3389: actor.execution.flag3389, unloaded: before !== 0 && actor.execution.flag3389 === 0 });
+        };
+        playbackOperations.unloadScripts = () => {
+          residency.unloadDownloadedScripts();
+          resourceLifecycle.evaluations.push({ name: "unloadDownloadedScripts" });
+        };
+        playbackOperations.resolveFrameData = operation =>
+          resolveData(actor, actor.execution.field3080, operation.frame, operation.required);
+        playbackOperations.resourceLifetimes = () => ({
+          liveStorageBuffers: liveStorage.size, freedStorageBuffers: freedStorage.size, deletedNodes: [...deletedNodes],
+          liveDataMemories: [...liveMemories], liveCachedFrames: [...liveCaches], liveDataAllocations: liveAllocations.size,
+          outstandingMemoryLocks: Object.values(resourceInputs.memories).reduce((sum, memory) => sum + memoryLocks(memory), 0),
+        });
+      }
+      const geometry = createNativeFrameGeometry(actor, geometryWorld);
       const geometryContext = value => ({ rect: value?.drawRect ?? value?.rect });
       commandWorld.getStackPlaybackResources = () => actor.execution.field3080;
       commandWorld.updateRequestedFudgerList = projected("updateRequestedFudgerList",
@@ -656,6 +1324,549 @@ export function probeTugExecution(input) {
         frameWorld[name] = (...args) => {
           requests.push({ name, args: args.map(value => value === actor ? "actor" : structuredClone(value)) });
         };
+      }
+      if (snapshot.useNativeLayeredPlayback) {
+        layeredPlayback = { evaluations: [], soundRequests: [] };
+        const layerInputs = snapshot.runtimeInputs?.layeredPlayback;
+        const operands = createNativeStackOperands({ stackCommands: snapshot.stackCommands });
+        const layerWorld = {
+          field668b38: layerInputs?.soundGlobal,
+          nextRandom,
+          resolveStackRand: (_actor, stack) => resolveRand(stack),
+          getStackVerbOperandCount: (_actor, opcode) => operands.getStackVerbOperandCount(opcode),
+          skipStackOperands: (_actor, stack, count) => operands.skipStackOperands(stack, count),
+          evaluateStackCondition: (_actor, first, second) => layerInputs?.conditionResults?.[`${first},${second}`],
+          playStackSound: (_actor, _result, soundId, fx, zero) => {
+            const request = { name: "playStackSound", soundId,
+              fx: { field8: fx.field8, fieldc: fx.fieldc, field10: fx.field10, flag14: fx.flag14 }, zero };
+            layeredPlayback.soundRequests.push(request);
+            requests.push(request);
+          },
+          queueStackSound: (_actor, soundId) => {
+            requests.push({ name: "queueStackSound", soundId, nativeNoop: true, projected: true });
+          },
+        };
+        if (snapshot.useNativeSoundPlayback) {
+          const soundInputs = snapshot.runtimeInputs?.soundPlayback;
+          soundPlayback = { evaluations: [], diagnostics: [], handles: [],
+            cache: soundInputs?.cache, nameBuffer: soundInputs?.nameBuffer };
+          let cacheDepth = 0;
+          const soundError = message => { throw new Error(`Native sound playback observations ${message}.`); };
+          const memoryRecord = memory => {
+            if (!memory || typeof memory !== "object" || Array.isArray(memory) ||
+                !Number.isInteger(memory.locks) || memory.locks < 0) soundError("require memory with a nonnegative lock count");
+            return memory;
+          };
+          const lockMemory = (memory, kind) => {
+            memoryRecord(memory).locks++;
+            soundPlayback.evaluations.push({ name: `${kind}Lock`, locks: memory.locks });
+          };
+          const unlockMemory = (memory, kind) => {
+            if (memoryRecord(memory).locks === 0) soundError("cannot unlock unheld memory");
+            memory.locks--;
+            soundPlayback.evaluations.push({ name: `${kind}Unlock`, locks: memory.locks });
+          };
+          const names = createNativeSoundNames(actor, {
+            rewindSoundList: (_actor, memory) => {
+              memoryRecord(memory).cursor = 0;
+              soundPlayback.evaluations.push({ name: "listRewind" });
+            },
+            lockSoundList: (_actor, memory) => lockMemory(memory, "list"),
+            readSoundListLine: (_actor, memory, buffer, capacity) => {
+              memoryRecord(memory);
+              buffer.value = "";
+              if (!Array.isArray(memory.lines) || !Number.isInteger(memory.cursor) || memory.cursor < 0 ||
+                  memory.cursor >= memory.lines.length || typeof memory.lines[memory.cursor] !== "string") {
+                soundError("require a reached sound-list line");
+              }
+              const line = memory.lines[memory.cursor++];
+              if (line.length >= capacity) soundError("require a sound-list read shorter than its buffer");
+              buffer.value = line;
+              soundPlayback.evaluations.push({ name: "listRead", cursor: memory.cursor });
+            },
+            unlockSoundList: (_actor, memory) => unlockMemory(memory, "list"),
+            getSoundNameBuffer: () => soundInputs?.nameBuffer,
+          });
+          const cache = createNativeSoundCache(actor, {
+            getSoundCache: () => soundInputs?.cache,
+            enterSoundCache: () => { cacheDepth++; },
+            leaveSoundCache: () => {
+              if (cacheDepth === 0) soundError("cannot leave an unheld cache lock");
+              cacheDepth--;
+            },
+            playSoundBuffer: (_actor, buffer, first, second, loop) => {
+              const result = soundInputs?.bufferResults?.[buffer];
+              if (!isSignedInteger(result)) soundError("require a signed buffer playback result");
+              soundPlayback.evaluations.push({ name: "bufferPlay", buffer, first, second, loop, result });
+              return result;
+            },
+            reportSoundError: (_actor, hresult) => {
+              soundPlayback.diagnostics.push({ source: "cache", hresult,
+                message: `Native cached sound failed: HRESULT 0x${(hresult >>> 0).toString(16)}.` });
+            },
+          });
+          const sounds = createNativeSoundPlayback(actor, {
+            getSoundShlGlobals: () => soundInputs?.shlGlobals,
+            getSoundSSvGlobals: () => soundInputs?.ssvGlobals,
+            getSoundName: (_actor, id) => names.getSoundName(id),
+            playCachedSound: (_actor, mixer, name, fx, owner) => {
+              const handle = cache.playCachedSound(mixer, name, fx, owner);
+              soundPlayback.evaluations.push({ name: "cachePlay", filename: name?.value,
+                fx: structuredClone(fx), owner, handle: [...handle] });
+              return handle;
+            },
+            isSoundHandleValid: (_actor, handle) => cache.isValid(handle),
+            loadSoundFile: (_actor, memory, name, mode, flags, option) => {
+              memoryRecord(memory);
+              const observed = soundInputs?.loads?.[name.value];
+              if (!observed || !isSignedInteger(observed.error)) soundError("require a sound-file load result");
+              soundPlayback.evaluations.push({ name: "fileLoad", filename: name.value, mode, flags, option,
+                result: observed.error });
+              if (observed.error === 0) {
+                if (!Array.isArray(observed.data) || observed.size !== observed.data.length ||
+                    observed.data.some(value => !Number.isInteger(value) || value < 0 || value > 255)) {
+                  soundError("require matching loaded byte data and size");
+                }
+                memory.field8 = observed.size;
+                memory.data = observed.data;
+              }
+              return observed.error;
+            },
+            lockSoundMemory: (_actor, memory) => {
+              if (!Array.isArray(memoryRecord(memory).data)) soundError("require loaded memory data");
+              lockMemory(memory, "file");
+              return memory.data;
+            },
+            unlockSoundMemory: (_actor, memory) => unlockMemory(memory, "file"),
+            cacheAndPlaySound: (_actor, mixer, name, data, size, fx, owner) => {
+              const observed = soundInputs?.coldPlays?.[name.value], slots = soundInputs?.cache?.slots;
+              if (!observed || !Array.isArray(slots) || !Number.isInteger(observed.slotIndex) ||
+                  observed.slotIndex < 0 || observed.slotIndex >= soundInputs.cache.count ||
+                  observed.slotIndex >= slots.length || !observed.slot ||
+                  !Array.isArray(observed.handle) || observed.handle.length !== 5 ||
+                  !observed.handle.every(isSignedInteger)) soundError("require a cold backend handle and observed cache-slot replacement");
+              slots[observed.slotIndex] = structuredClone(observed.slot);
+              soundPlayback.evaluations.push({ name: "coldPlay", filename: name.value, size,
+                fx: structuredClone(fx), owner, slotIndex: observed.slotIndex, handle: [...observed.handle],
+                externalBackend: true });
+              return observed.handle;
+            },
+            reportSoundPlaybackError: (_actor, code, detail) => {
+              soundPlayback.diagnostics.push({ source: "playback", code, detail: structuredClone(detail) });
+            },
+          });
+          const playSound = (result, id, fx, owner) => {
+            sounds.play(result, id, fx, owner);
+            soundPlayback.handles.push([...result]);
+            soundPlayback.evaluations.push({ name: "play", id, owner, handle: [...result] });
+            return result;
+          };
+          layerWorld.playStackSound = (_actor, result, soundId, fx, owner) => {
+            const request = { name: "playStackSound", soundId,
+              fx: { field8: fx.field8, fieldc: fx.fieldc, field10: fx.field10, flag14: fx.flag14 },
+              zero: owner, projected: true };
+            layeredPlayback.soundRequests.push(request);
+            requests.push(request);
+            request.handle = [...playSound(result, soundId, fx, owner)];
+          };
+          playbackOperations.soundName = operation => names.getSoundName(operation.id).value;
+          playbackOperations.soundPlay = operation => playSound(new Array(5), operation.id, actor.execution, operation.owner);
+          playbackOperations.soundHandleValid = operation => cache.isValid(operation.handle);
+          playbackOperations.soundResources = () => ({
+            listLocks: memoryRecord(actor.execution.field20).locks,
+            fileLocks: memoryRecord(actor.execution.field24).locks, cacheDepth,
+          });
+        }
+        layeredPlayback.soundGlobal = layerWorld.field668b38;
+        const effects = createNativeStackEffects(actor, layerWorld);
+        layerWorld.handleStackSoundVerb = (_actor, opcode, stack) => {
+          const result = effects.handleSoundVerb(opcode, stack);
+          layeredPlayback.soundGlobal = layerWorld.field668b38;
+          if (result) layeredPlayback.evaluations.push({ name: "soundVerb", opcode });
+          return result;
+        };
+        layerWorld.skipStackLoop = (_actor, stack) => effects.skipToEndOfLoop(stack);
+        const controllers = createNativeStackControllerCommands(actor, commandWorld);
+        commandWorld.enableExtendedCommands = true;
+        commandWorld.executeStackControllerCommand = (_actor, opcode, readOperand) => {
+          const result = controllers.execute(opcode, readOperand);
+          if (result) layeredPlayback.evaluations.push({ name: "controllerCommand", opcode });
+          return result;
+        };
+        commandWorld.handleStackSoundVerb = layerWorld.handleStackSoundVerb;
+        const secondary = createNativeSecondaryPlayback(actor, layerWorld);
+        frameWorld.stepSecondaryStackCommands = projected("stepSecondaryStackCommands", (_actor, value) => {
+          const result = secondary.stepCommands(value);
+          layeredPlayback.evaluations.push({ name: "secondaryStep", result });
+          return result;
+        });
+        playbackOperations.secondaryStep = () => frameWorld.stepSecondaryStackCommands(actor,
+          { drawRect: frameLifecycle.drawRect });
+        if (snapshot.useNativeActionScheduling) {
+          actionScheduling = { evaluations: [] };
+          const schedulingInputs = snapshot.runtimeInputs?.actionScheduling;
+          const callbacks = createNativeScriptCallbacks(actor, {
+            nextRandom,
+            percentChance: (_actor, percent) => Number(samplePercentChance(percent, nextRandom).passed),
+            canSoundAdult: () => schedulingInputs?.canSoundAdult,
+            getScriptCallbackGlobals: () => schedulingInputs?.callbackGlobals,
+          });
+          const evaluate = (_actor, type, parameter) => {
+            const result = callbacks.handlePetCallbacks(type, parameter);
+            actionScheduling.evaluations.push({ name: "petScriptCallback", type, parameter, result });
+            return result;
+          };
+          layerWorld.evaluateStackCondition = commandWorld.evaluateStackCondition = evaluate;
+          const schedulingWorld = { ...layerWorld, ...commandWorld, evaluateStackCondition: evaluate };
+          const recordScheduling = (name, work) => (...args) => {
+            const result = work(...args);
+            actionScheduling.evaluations.push({ name, args: structuredClone(args), result,
+              actorFields: structuredClone(actor.execution), stackReset: structuredClone(actor.stackReset) });
+            return result;
+          };
+          const getActionWords = (_actor, sourceBase) => {
+            if (!Number.isInteger(sourceBase) || !schedulingInputs?.sourceWords
+                || !Object.hasOwn(schedulingInputs.sourceWords, sourceBase)) {
+              throw new Error(`Action scheduling requires script words for source ${sourceBase}.`);
+            }
+            return schedulingInputs.sourceWords[sourceBase];
+          };
+          const installer = createNativeLayeredActions(actor, {
+            getLayeredActionWords: getActionWords,
+            queueStackWords: (_actor, words) => nativeQueue.queueStackWords(words),
+            pushLayeredScript: (_actor, words, offset, length, destination) =>
+              nativeQueue.pushScript(words, length, destination, offset),
+          });
+          const install = recordScheduling("pushLayeredAction", (...args) => installer.pushLayeredAction(...args));
+          commandWorld.pushLayeredStackAction = (_actor, ...args) => install(...args);
+          layerWorld.restartSecondaryStack = (_actor, ...args) => install(...args);
+          playbackOperations.installLayer = operation => install(operation.action, operation.baseFrame,
+            operation.repeats, operation.slot, operation.extra);
+          const resetLayer = recordScheduling("resetLayeredAction", slot => installer.resetLayeredAction(slot));
+          const resetLayers = recordScheduling("resetAllLayeredActions", () => installer.resetAllLayeredActions());
+          playbackOperations.resetLayer = operation => resetLayer(operation.slot);
+          playbackOperations.resetLayers = () => resetLayers();
+          const blocks = createNativeStackBlocks(actor, schedulingWorld);
+          commandWorld.enableActionScheduling = true;
+          commandWorld.executeStackBlock = (_actor, opcode, readOperand, value) => {
+            const result = blocks.execute(opcode, readOperand, value);
+            if (result) actionScheduling.evaluations.push({ name: "blockCommand", opcode });
+            return result;
+          };
+          const scheduling = createNativeStackScheduling(actor, schedulingWorld);
+          playbackOperations.pushStack = recordScheduling("pushStackList", () => scheduling.pushStackList());
+          playbackOperations.popStack = recordScheduling("popStackList", () => context.popStackList());
+          playbackOperations.stackRemaining = recordScheduling("getStackRemaining", () => scheduling.getStackRemaining());
+          playbackOperations.layerRemaining = recordScheduling("getLayeredFramesRemaining",
+            operation => scheduling.getLayeredFramesRemaining(operation.slot));
+          playbackOperations.walkFramesBackwards = recordScheduling("walkFramesBackwards",
+            operation => scheduling.walkFramesBackwards(activeStack(), operation.count));
+          playbackOperations.petScriptCallback = operation => evaluate(actor, operation.type, operation.parameter);
+          playbackOperations.baseScriptCallback = recordScheduling("baseScriptCallback",
+            operation => callbacks.handleBaseCallbacks(operation.type, operation.parameter));
+          if (snapshot.useNativePrimaryActions) {
+            primaryActions = { evaluations: [], diagnostics: [] };
+            const recordPrimary = (name, work) => (...args) => {
+              const result = work(...args);
+              primaryActions.evaluations.push({ name, args: structuredClone(args), result,
+                actorFields: structuredClone(actor.execution), stackReset: structuredClone(actor.stackReset) });
+              return result;
+            };
+            const primaryWorld = {
+              ...schedulingWorld,
+              getPrimaryActionWords: getActionWords,
+              queueStackWords: (_actor, words) => nativeQueue.queueStackWords(words),
+              pushPrimaryScript: (_actor, words, offset, length, destination) =>
+                nativeQueue.pushScript(words, length, destination, offset),
+              pushStackList: () => scheduling.pushStackList(),
+              walkFramesBackwards: (_actor, stack, count) => scheduling.walkFramesBackwards(stack, count),
+              primaryActionDiagnostic: (_actor, code, detail) => {
+                primaryActions.diagnostics.push({ code, detail: structuredClone(detail) });
+                requests.push({ name: "primaryActionDiagnostic", args: [code, structuredClone(detail)] });
+              },
+            };
+            const transitions = createNativeActionTransitions(actor, primaryWorld);
+            const stored = createNativeStoredActions(actor, primaryWorld);
+            const pushStored = recordPrimary("pushStoredAction", (...args) => stored.pushStoredAction(...args));
+            primaryWorld.pushStoredAction = primaryWorld.virtualPushStoredAction = (_actor, ...args) => pushStored(...args);
+            const transitionToState = recordPrimary("pushTransitionToNeutralPos",
+              state => transitions.pushTransitionToNeutralPos(state));
+            const transitionToAction = recordPrimary("pushTransitionToAction",
+              action => transitions.pushTransitionToAction(action));
+            primaryWorld.pushTransitionToNeutralPos = (_actor, state) => transitionToState(state);
+            primaryWorld.pushTransitionToAction = (_actor, action) => transitionToAction(action);
+            const commands = createNativePrimaryActionCommands(actor, primaryWorld);
+            commandWorld.enablePrimaryActions = true;
+            commandWorld.nextRandom = nextRandom;
+            commandWorld.executePrimaryActionCommand = (_actor, opcode, readOperand, value) => {
+              const result = commands.execute(opcode, readOperand, value);
+              if (result) primaryActions.evaluations.push({ name: "primaryActionCommand", opcode });
+              return result;
+            };
+            playbackOperations.pushStoredAction = operation => pushStored(operation.action, operation.baseFrame, operation.flag);
+            playbackOperations.transitionToState = operation => transitionToState(operation.state);
+            playbackOperations.transitionToAction = operation => transitionToAction(operation.action);
+            playbackOperations.suppressAutoTransition = recordPrimary("suppressNextAutoTransition",
+              () => stored.suppressNextAutoTransition());
+            playbackOperations.dialogElements = recordPrimary("getNumDialogElements",
+              operation => stored.getNumDialogElements(operation.action));
+            playbackOperations.buildTransition = recordPrimary("buildTransition", operation => {
+              const success = transitions.buildTransition(operation.output, operation.from, operation.to);
+              return { success, output: [...operation.output] };
+            });
+            if (snapshot.useNativeGazeDialog) {
+              gazeDialog = { evaluations: [] };
+              const gazeInputs = snapshot.runtimeInputs?.gazeDialog;
+              const observe = (name, work) => (...args) => {
+                const result = work(...args);
+                gazeDialog.evaluations.push({ name, args: args.map(value =>
+                  value === actor ? "actor" : structuredClone(value)), result });
+                return result;
+              };
+              const selectedSprite = (receiver, selector) => {
+                if (snapshot.useNativeSpatialPlayback) return resolveNativeSprite(receiver, selector);
+                const selectors = gazeInputs?.spriteSelectors?.[label(receiver)];
+                if (!selectors || !Object.hasOwn(selectors, selector)) {
+                  throw new Error(`Native gaze/dialog requires sprite selector ${selector} for ${label(receiver)}.`);
+                }
+                const key = selectors[selector];
+                sprite(key);
+                return key;
+              };
+              const dialogInstances = new Map();
+              const dialogFor = receiver => {
+                if (!dialogInstances.has(receiver)) {
+                  const queue = receiver === actor ? nativeQueue : createNativeScriptQueue(receiver, {});
+                  dialogInstances.set(receiver, createNativeDialogCoordination(receiver, {
+                    resolveStackRand: (_actor, stack) => resolveRand(stack),
+                    getStackVerbOperandCount: (_actor, opcode) => operands.getStackVerbOperandCount(opcode),
+                    skipStackOperands: (_actor, stack, count) => operands.skipStackOperands(stack, count),
+                    queueStackWords: (_actor, words) => queue.queueStackWords(words),
+                    resolveScriptSprite: (a, selector) => sprite(selectedSprite(a, selector)),
+                    notifyDialogPeer: (sender, peer) => notifyNativeDialog(sender, peer),
+                  }));
+                }
+                return dialogInstances.get(receiver);
+              };
+              notifyNativeDialog = (sender, peer) => {
+                dialogFor(peer).stopWaitingForOtherPet(sender);
+                gazeDialog.evaluations.push({ name: "stopWaitingForOtherPet", sender: label(sender), receiver: label(peer),
+                  actorFields: structuredClone(peer.execution), stackReset: structuredClone(peer.stackReset) });
+                requests.push({ name: "notifyStackPlaybackOtherPet", args: [label(sender), label(peer)], projected: true });
+              };
+              const targets = createNativeGazeTargets(actor, {
+                getGazeDrawRect: () => frameLifecycle.drawRect,
+                getGazeBallOffset: geometry.getGazeBallOffset,
+                setEyesTarget: (_actor, point) => targets.setEyesTarget(point),
+              });
+              const gaze = createNativeGazeCommands(actor, {
+                resetHeadEyes: observe("resetHeadEyes", () => targets.resetHeadEyes()),
+                resetEyes: observe("resetEyes", () => targets.resetEyes()),
+                setHeadTarget: observe("setHeadTarget", (_actor, point, side) => targets.setHeadTarget(point, side)),
+                setEyesTarget: observe("setEyesTarget", (_actor, point) => targets.setEyesTarget(point)),
+                resolveGazeSprite: selectedSprite,
+                nextRandom,
+                getShlGlobals: () => gazeInputs?.globals,
+                getGazeReferenceHead: (_actor, target) => gazeInputs?.referenceHeads?.[target],
+                attachGazeReference: (_actor, base, target) => gaze.attachReference(base, target),
+                detachGazeReference: (_actor, base) => gaze.detachReference(base),
+                attachExternalReference: (_actor, id, target) => gaze.attachExternalReference(id, target),
+                detachExternalReference: (_actor, id) => gaze.detachExternalReference(id),
+              });
+              frameWorld.enableGazeDialog = commandWorld.enableGazeDialog = true;
+              commandWorld.executeGazeDialogCommand = (_actor, opcode, readOperand, context) => {
+                const handled = gaze.execute(opcode, readOperand, context)
+                  || dialogFor(actor).execute(opcode, readOperand, context);
+                if (handled) gazeDialog.evaluations.push({ name: "command", opcode });
+                return handled;
+              };
+              frameWorld.getFrameUpdateBlendFrames = () => actor.stackReset.capturedValues;
+              frameWorld.frameUpdatePointC0 = observe("setTargetLocation", (_actor, point) => targets.setTargetLocation(point));
+              frameWorld.frameUpdatePointC4 = observe("setHeadTarget", (_actor, point, side) => targets.setHeadTarget(point, side));
+              frameWorld.frameUpdatePointC8 = observe("setEyesTarget", (_actor, point) => targets.setEyesTarget(point));
+              frameWorld.getFrameUpdateTargetRect = observe("makeFocusRectBall", geometry.makeFocusRectBall);
+              frameWorld.getFrameUpdateHoldPoint = (_actor, target) => target === actor
+                ? frameLifecycle.holdPoint : inputs?.holdPoints?.[typeof target === "string" ? target : label(target)];
+              playbackOperations.stopWaitingForOtherPet = operation =>
+                notifyNativeDialog(sprite(operation.sender), sprite(operation.receiver));
+              if (snapshot.useNativeSpatialPlayback) {
+                spatialPlayback = { evaluations: [], referenceLifetimes: [], rawFrameLifetimes: [] };
+                const spatialInputs = snapshot.runtimeInputs?.spatialPlayback;
+                const liveReferences = new Set(), liveArrays = new Set(), leases = new Map();
+                let nextReference = 0;
+                const allocateReference = (receiver, purpose) => {
+                  const id = `@selector:${nextReference++}`, nodes = actor.scriptReferences?.nodes;
+                  if (!nodes || Object.hasOwn(nodes, id)) throw new Error("Native spatial playback requires a free temporary reference ID.");
+                  nodes[id] = { field4: id, field8: id, fieldc: null };
+                  liveReferences.add(id);
+                  spatialPlayback.referenceLifetimes.push({ name: "allocate", receiver: label(receiver), purpose, id });
+                  return id;
+                };
+                const selectors = new Map();
+                const selectorFor = receiver => {
+                  if (!selectors.has(receiver)) selectors.set(receiver, createNativeSpriteSelectors(receiver, selectorWorld));
+                  return selectors.get(receiver);
+                };
+                const selectorWorld = {
+                  allocateScriptTemporaryReference: allocateReference,
+                  readScriptReference: (_receiver, id) => {
+                    if (!liveReferences.has(id)) throw new Error("Native spatial playback requires a live temporary reference.");
+                    return actor.scriptReferences.nodes[id].fieldc;
+                  },
+                  assignScriptReference: (_receiver, id, key) => {
+                    sprite(key);
+                    if (!liveReferences.has(id)) throw new Error("Native spatial playback cannot assign a released reference.");
+                    gaze.assignExternalReference(id, key);
+                  },
+                  releaseScriptTemporaryReference: (receiver, id, destruct) => {
+                    if (!liveReferences.has(id)) throw new Error("Native spatial playback cannot release a reference twice.");
+                    const node = actor.scriptReferences.nodes[id];
+                    if (destruct) gaze.detachExternalReference(id);
+                    else if (node.field4 !== id || node.field8 !== id || node.fieldc !== null) {
+                      throw new Error("Native spatial playback cannot retire a linked reference without destruction.");
+                    }
+                    delete actor.scriptReferences.nodes[id];
+                    liveReferences.delete(id);
+                    spatialPlayback.referenceLifetimes.push({ name: "release", receiver: label(receiver), id, destruct });
+                  },
+                  allocateScriptCandidateArray: () => {
+                    const array = { entries: [], count: 0 };
+                    liveArrays.add(array);
+                    return array;
+                  },
+                  enumerateSuitablePetCandidates: (receiver, array) => {
+                    const observed = spatialInputs?.candidates?.[label(receiver)];
+                    if (!observed || !Array.isArray(observed.entries) || observed.entries.length > 256) {
+                      throw new Error("Native spatial playback requires at most 256 ordered candidate observations.");
+                    }
+                    for (const key of observed.entries) {
+                      const id = allocateReference(receiver, "candidate");
+                      selectorWorld.assignScriptReference(receiver, id, key);
+                      array.entries.push(id);
+                      array.count++;
+                    }
+                    return observed.available;
+                  },
+                  freeScriptCandidateArray: (_receiver, array, clearPointer) => {
+                    if (!liveArrays.delete(array)) throw new Error("Native spatial playback cannot free a candidate array twice.");
+                    if (clearPointer) array.entries = null;
+                  },
+                  getOtherSuitablePet: (receiver, output, chrz) => selectorFor(receiver).getOtherSuitablePet(output, chrz),
+                  isScriptSpritePet: (_receiver, key) => spatialInputs?.petPredicates?.[key],
+                  isScriptSpriteBusy: (_receiver, key) => spatialInputs?.busyPredicates?.[key],
+                  getCursorSprite: () => { sprite("cursor"); return "cursor"; },
+                  getCaseSprite: () => { sprite(spatialInputs?.caseSprite); return spatialInputs.caseSprite; },
+                  getScriptSpriteRegistry: () => spatialInputs?.registry,
+                  getScriptSprite: (_receiver, key) => sprite(key),
+                };
+                resolveNativeSprite = (receiver, token) => {
+                  const result = selectorFor(receiver).getSpritePtrFromGenericType(token);
+                  spatialPlayback.evaluations.push({ name: "spriteSelector", receiver: label(receiver), token, result });
+                  return result;
+                };
+                const observedResources = actor.execution.field3080;
+                const requireResources = resources => {
+                  if (resources !== observedResources) throw new Error("Native spatial playback requires the observed Ballz receiver.");
+                };
+                const releaseFrame = (resources, frame, raw, root) => {
+                  requireResources(resources);
+                  const lease = leases.get(frame);
+                  if (!lease || lease.raw !== raw || lease.count < 1) {
+                    throw new Error("Native spatial playback requires a matching acquired raw frame.");
+                  }
+                  lease.count--;
+                  spatialPlayback.rawFrameLifetimes.push({ name: "release", frame, root, count: lease.count });
+                  if (lease.count === 0) leases.delete(frame);
+                };
+                const offsets = createNativeRawFrameOffsets(actor, {
+                  acquireRawOffsetFrame: (_actor, resources, frame) => {
+                    requireResources(resources);
+                    const raw = rawCacheAccess ? rawCacheAccess.acquire(frame) : spatialInputs?.rawFrames?.[frame];
+                    if (!raw) {
+                      const error = new Error(`Native spatial playback raw frame ${frame} is absent (XApex error 0x24).`);
+                      error.nativeCode = 0x24;
+                      throw error;
+                    }
+                    const lease = leases.get(frame) ?? { raw, count: 0 };
+                    lease.count++;
+                    leases.set(frame, lease);
+                    spatialPlayback.rawFrameLifetimes.push({ name: "acquire", frame, count: lease.count });
+                    return raw;
+                  },
+                  getRawOffsetAlignment: (_actor, resources, from, to) => {
+                    requireResources(resources);
+                    return geometry.checkStackPlaybackAlignment(actor, from, to);
+                  },
+                  getRawOffsetData: (_actor, resources) => {
+                    requireResources(resources);
+                    return geometryWorld.getFrameGeometryData();
+                  },
+                  releaseRawOffsetRootFrame: (_actor, resources, frame, raw) => {
+                    if (rawCacheAccess) rawCacheAccess.release(frame);
+                    releaseFrame(resources, frame, raw, true);
+                  },
+                  releaseRawOffsetFrame: (_actor, resources, frame, raw) => {
+                    if (rawCacheAccess) rawCacheAccess.release(frame);
+                    releaseFrame(resources, frame, raw, false);
+                  },
+                });
+                const rawOffset = (_actor, resources, from, to, ball) => {
+                  const result = offsets.getRawOffset(resources, from, to, ball);
+                  spatialPlayback.evaluations.push({ name: "rawOffset", from, to, ball, result });
+                  return result;
+                };
+                const spatialCommands = createNativeSpatialCommands(actor, {
+                  resolveSpatialSprite: selectedSprite,
+                  assignSpatialReference: (_actor, base, target) => gaze.assignReference(base, target),
+                  clearSpatialReference: (_actor, base) => gaze.clearReference(base),
+                  getFrameRect: () => frameLifecycle.drawRect,
+                  getStackPlaybackGlueBall: commandWorld.getStackPlaybackGlueBall,
+                  getSpatialRawOffset: rawOffset,
+                });
+                commandWorld.enableSpatialPlayback = true;
+                commandWorld.executeSpatialCommand = (_actor, opcode, readOperand, context) => {
+                  const result = spatialCommands.execute(opcode, readOperand, context);
+                  if (result) spatialPlayback.evaluations.push({ name: "command", opcode });
+                  return result;
+                };
+                frameWorld.getFrameUpdateRawOffset = rawOffset;
+                lightWorld.resolveLightFrameTarget = (_actor, raw) => raw === 0 ? null
+                  : typeof raw === "string" ? sprite(raw) : raw;
+                lightWorld.getSwingInputs = (_actor, target, point) => {
+                  const hold = frameWorld.getFrameUpdateHoldPoint(actor, target);
+                  if (!hold) throw new Error("Native spatial playback requires the swing target's hold point.");
+                  point.x = hold.x; point.y = hold.y;
+                };
+                playbackOperations.spriteSelector = operation => resolveNativeSprite(sprite(operation.receiver), operation.token);
+                playbackOperations.rawFrameOffset = operation =>
+                  rawOffset(actor, actor.execution.field3080, operation.from, operation.to, operation.ball);
+                playbackOperations.spatialResources = () => ({
+                  liveReferences: [...liveReferences], liveCandidateArrays: liveArrays.size, liveRawFrames: [...leases.keys()],
+                });
+              }
+            }
+          }
+        }
+        const frameRequests = createNativeFrameRequests(actor, {
+          ...layerWorld,
+          getFrameRequestGlobals: () => layerInputs?.frameRequestGlobals,
+        });
+        const frameRequest = (name, method) => projected(name, (_actor, value) => {
+          const result = method(value.drawRect);
+          layeredPlayback.evaluations.push({ name });
+          return result;
+        });
+        frameWorld.enableDeferredFrameRequests = true;
+        frameWorld.processFrameUpdateAlignRequest = frameRequest("processFrameUpdateAlignRequest",
+          frameRequests.processAlignRequest);
+        frameWorld.initializeFrameUpdateAlignment = frameRequest("initializeFrameUpdateAlignment",
+          frameRequests.initializeAlignRequest);
+        frameWorld.initializeFrameUpdateThrow = frameRequest("initializeFrameUpdateThrow",
+          frameRequests.initializeThrowRequest);
+        for (const [op, name] of [["processAlignment", "processFrameUpdateAlignRequest"],
+          ["initializeAlignment", "initializeFrameUpdateAlignment"], ["initializeThrow", "initializeFrameUpdateThrow"]]) {
+          playbackOperations[op] = () => frameWorld[name](actor, { drawRect: frameLifecycle.drawRect });
+        }
       }
       const update = createNativeFrameUpdate(actor, frameWorld);
       playbackOperations.frameStep = () => update.popScript();
@@ -722,11 +1933,38 @@ export function probeTugExecution(input) {
         stackReset: structuredClone(actor.stackReset) } : {}),
       ...(stackMachinery ? { fudgers: structuredClone(actor.fudgers) } : {}) });
   }
+  if (primaryActions) {
+    primaryActions.lastScriptIndices = Object.fromEntries(Object.entries(snapshot.sprites)
+      .filter(([, value]) => Array.isArray(value?.stackReset?.lastScriptIndices))
+      .map(([name, value]) => [name, structuredClone(value.stackReset.lastScriptIndices)]));
+  }
+  if (gazeDialog) {
+    gazeDialog.sprites = Object.fromEntries(Object.entries(snapshot.sprites)
+      .filter(([, value]) => value.execution)
+      .map(([name, value]) => [name, { actorFields: structuredClone(value.execution),
+        stackReset: structuredClone(value.stackReset), scriptReferences: structuredClone(value.scriptReferences) }]));
+  }
   return { goal, actorFields: actor.execution, frames, requests, randomSamples, trace: driver.trace,
-    contextCalls: context.calls, spatialCalls: spatial.calls, actionSetup, actionRuntime, stackMachinery, playback, frameLifecycle,
+    contextCalls: context.calls, spatialCalls: spatial.calls, actionSetup, actionRuntime, stackMachinery, playback, frameLifecycle, layeredPlayback, actionScheduling, primaryActions, gazeDialog, spatialPlayback, soundPlayback, resourceLifecycle, rawFrameCache,
     rewardLearning: learning ? { evaluations: learning.evaluations, associations: learning.associations,
       preferences: learning.preferences(), epochSamples } : null,
-    boundary: frameLifecycle
+    boundary: rawFrameCache
+      ? "Native raw-frame cache acquisition, load validation, typed-error cleanup/remapping, group accounting and ordered release share the live resource registry and downloaded-node destruction. File contents, raw-data modification and low-level memory operations remain explicit observations. Allocator-constructor unwinding, native diagnostics, resource decompression, rendering and physics remain external."
+      : resourceLifecycle
+      ? "Native action completion unloads downloaded scripts, restores original action tables, destroys frame-data nodes and repairs missing frame references on cloned live state. Shared frame lookup, geometry and raw offsets see the same ring. Lower-level memory allocation/deletion callbacks remain observed; archive downloading, rendering, pose generation and physics remain external."
+      : soundPlayback
+      ? "Native sound gates, names, effect conversion, cache selection and handle validation update cloned state. Native sound diagnostics are explicit. File loads and cold-backend cache writes are supplied observations; this probe emits no audio and does not emulate DirectSound allocation. Spatial pose generation, rendering and physics remain external."
+      : spatialPlayback
+      ? "Native sprite/peer selection, spatial commands, swing references and raw-frame offsets operate on cloned live state. Temporary references and raw-frame leases are released in native order. Candidate enumeration, singleton/registry inputs, raw frames and Cartesian poses are explicit observations; resource decompression, x87 equivalence, rendering and physics remain external."
+      : gazeDialog
+      ? "Native look commands, body/head/eye targets, focus geometry and dialog handoff mutate cloned references, controllers and peer queues. Selector/global inputs, Cartesian poses, blend offsets and stack allocations remain explicit observations. Bit-for-bit x87 floating-point equivalence, scene rendering, positional prediction, audio and contact physics are not claimed."
+      : primaryActions
+      ? "Native primary stored-action loading, transitions, call/store/recall and action-entry state change cloned queues and actor fields. Script resources, transition records and stack allocations are explicit observations. Downloaded-action residency, unsupported commands, dialog peer effects, positional prediction, audio output, generated geometry and physics remain external."
+      : actionScheduling
+      ? "Native primary blocks, pet/base callback dispatch, secondary action installation/restarts and stack scheduling helpers change cloned projections. Resource scripts and adult-sound/global inputs are explicit observations. Primary action installation, dialog peer effects, stack allocation, positional prediction, audio output, generated geometry and physics remain external."
+      : layeredPlayback
+      ? "Native primary controller commands, secondary queues, sound-request decoding and deferred frame requests change cloned projections. Audio output, secondary action-resource restarts, unsupported prediction callbacks, generated poses, rendering and contact physics remain external; unsupported primary commands still fail explicitly."
+      : frameLifecycle
       ? "Native frame-state copying, requested-list selection, stack return, geometry arithmetic and supported update sequencing change cloned projections. Cartesian poses, raw-frame metadata and target observations remain supplied. Secondary interpretation, rendering, frame generation, constraints/contact physics, nonempty reference-resource management and unsupported primary branches remain external."
       : playback
       ? "Supported native command-core steps, Fudger controls/updates and stack snapshots change cloned state only. Full PopScript prefix/suffix, frame rendering, rectangle/reference updates, requested-list selection, added-ball morphing, animation, physics and automatic scheduling remain external."

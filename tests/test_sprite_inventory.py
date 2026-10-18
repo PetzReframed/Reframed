@@ -4813,6 +4813,396 @@ class InstalledSpriteInventoryTests(unittest.TestCase):
                                  (0x485356, "8bc3"), (0x48535D, "c3")):
             self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
 
+    def test_tug_extended_request_event_and_layer_command_spans(self):
+        for start, end, digest in (
+            (0x484660, 0x484701, "fa3656a367987422684b5caf938f776560b4528e858426c7f5bbebb459c0b2ec"),
+            (0x484701, 0x484720, "b337e4effcd8b88741cbb7045d25353a384aaddf2c2f990350aa0ca328414bdc"),
+            (0x4847F7, 0x48483D, "5207ec4128856ec3f0c393d457b59b7e6f5627ec7da50cc8ec1c3c86e852c21d"),
+            (0x48483D, 0x4848A1, "da11c44e91cb737ae43bcd8e21d1eba27f89c84bdbbf2dc7e2cde0a3d1db0cc1"),
+            (0x483F21, 0x483F39, "0c006ee85e458d5b3a374d16cbd961eeccf08273ab0d96598ac133193c3a774e"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(start, end - start)).hexdigest(), digest)
+        for address, encoded in ((0x48533B, "e860c4ffff"), (0x48534F, "e83cc1ffff"),
+                                 (0x483F28, "898658030000"), (0x483F2E, "8986a0020000")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_primary_controller_command_family(self):
+        for address, length, digest in (
+            (0x48391E, 876, "d517a889ab4ec14ce0677c252803558f7de46c6f5d1aef72903cd5a07ab98e4d"),
+            (0x483CDC, 384, "8927ebaa138036a8dae593f3554308424d2d61cbdde3bcfdbd1b7cc130bd8070"),
+            (0x484720, 153, "1f57872bd49eb19c099926882f41138245332ce744415eb78b1b686adf1a9786"),
+            (0x485360, 340, "ee7b573cc580469c045e1065cc075fccefdd7270811e8dbaffad9ad7173a48cb"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+
+    def test_tug_shared_sound_and_loop_skip_helpers(self):
+        for address, length, digest in (
+            (0x485550, 753, "faefb34b196b7c52bce6116c4523cfac679b34b3d35faa00ba659b2a2b726347"),
+            (0x481D30, 155, "99aa6dcc24751045ba8196f803409307132de43d65e823906ed1eb76a4b65020"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+
+    def test_tug_secondary_command_phase_and_operand_receiver(self):
+        for address, length, digest in (
+            (0x484D0E, 1070, "40e88d70846e2840d4b5b3bb092c1d1a792ce657e931b79f60950ea90412e9a9"),
+            (0x4854DC, 109, "f85c9810f896e529fe9fb9be575fda04a6287e374e1e781cd5e2546c6b558396"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x485035, "8b8e18340000"), (0x48502C, "8984ae682d0000"),
+                                 (0x484DAB, "c68433b82d000000")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_deferred_alignment_and_throw_request_bodies(self):
+        for address, length, digest in (
+            (0x481490, 606, "820727fa2fbac9356ed295e81b6a7c2240938c4cdb9fa4cbc1a65ad0c4d768cf"),
+            (0x4816F0, 175, "a47bf8348d886598574a09a7b53692409007fac7a33b2c07dbae02e9b956e9b4"),
+            (0x4817A0, 552, "8cc877106bf9d44810b160d1a865157acc2579af27bd2687346dd9e554b786ce"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x481721, "d996dc2d0000"), (0x48173D, "d8e9"),
+                                 (0x4815C2, "8b80f8020000"), (0x4815C8, "8b0f"),
+                                 (0x48194B, "8b8eec320000"), (0x481961, "8b8ecc2d0000"),
+                                 (0x481985, "c686c42d000001")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_scheduling_producer_argument_selection(self):
+        for address, length, digest in (
+            (0x482E4B, 158, "6b50b9c616ec4b472ed4cdbe13ca940cb25d0a56868a0e25ffd4db56258f2065"),
+            (0x482EE9, 204, "ee2e073c2951f06b7ee3ed423624a1274a5e435d6219fd70c27fbd8c4b7f8406"),
+            (0x482FB5, 372, "744d9a9a3895af364cd5c62eb63afeda59f39314223224da067b4ea5a6c7f0fd"),
+            (0x483276, 153, "489913f4544efa3d1f9d918c39506bc84552bc5fc421ff36cfa1e5f26bd8d286"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x4830F4, "ff921c010000"), (0x483105, "8b442424"),
+                                 (0x483117, "8b442438"), (0x4832F1, "89bc86682d0000")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_primary_action_entry_and_null_dispatch(self):
+        self.assertEqual(sha256(self.native_bytes(0x4827D4, 385)).hexdigest(),
+                         "a4e94138ba160032c62235213a5d6fccc27f3b5ee6add359493aa81893c53371")
+        for address, encoded in ((0x482800, "898630300000"), (0x482806, "8996942f0000"),
+                                 (0x482834, "66837910fe"), (0x4828DA, "0fbf4016"),
+                                 (0x482928, "c1f802"), (0x48292B, "2501000080")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+        for opcode, expected in ((0x15, 0x484905), (0x16, 0x484905), (0x21, 0x4837CA),
+                                 (0x22, 0x484545), (0x23, 0x48451C), (0x24, 0x483792),
+                                 (0x25, 0x483769), (0x26, 0x483740)):
+            selector = self.native_bytes(0x485450 + opcode, 1)[0]
+            self.assertEqual(int.from_bytes(self.native_bytes(0x485360 + selector * 4, 4), "little"), expected)
+
+    def test_tug_primary_stored_action_loading(self):
+        for address, length, digest in (
+            (0x480860, 497, "e924c379660508fc5fa1040cfca4205af41ceba12f75be8386feb7607aac0375"),
+            (0x480820, 55, "3fccdac8fcb0cd94cad64650c76791a49ac85e4004f860b5aeeaf28c2e6ea06a"),
+            (0x480A60, 8, "bf8fca0f30a8cd53bf3e01bec2da249570def9a1e8753220c404c9bf92afef62"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x480910, "f77904"), (0x480997, "8b8618340000"),
+                                 (0x480A00, "c6861530000000")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+        self.assertEqual(vtable_slots(self.native, 0x5B7E28)[0][0xAC // 4], 0x480860)
+
+    def test_tug_gaze_ball_offset_and_focus_geometry(self):
+        for address, length, digest in (
+            (0x455140, 80, "acd51d89b5e452637c8f1637f509a6ca48a5f05931afad6d4e65b1eab36313d0"),
+            (0x47F630, 188, "b17fd607857ea36da7088baa2a9facd229adb7eb7a75491a4742ba43af5880bb"),
+            (0x47F6F0, 113, "6258d31def9f9675d0c522d2566ab6c84c8d2b9f331186e22290f29c3faad671"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x47F64E, "db44241c"), (0x47F665, "d9fa"),
+                                 (0x47F66F, "f77c241c"), (0x47F67E, "0faf04bd74946600"),
+                                 (0x47F686, "0fafc1"), (0x47F6AF, "c1fe10")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+        slots = vtable_slots(self.native, 0x5B7E28)[0]
+        self.assertEqual([slots[index // 4] for index in (0xCC, 0xD0)], [0x47F630, 0x47F6F0])
+
+    def test_tug_gaze_targets_resets_and_x87_constants(self):
+        for address, length, digest in (
+            (0x480A70, 294, "ebff6cd37680fa5f3032631ffac3424a3df9517fe95011c9e442eceb01905c33"),
+            (0x480BA0, 272, "bb7186e7fa6dfec8eb53fa933cf84fa4a92e7e5fb12c4bc59e69ecdad166f0cb"),
+            (0x480CB0, 768, "3fc706e4363b5a7785002282be0eab7f44d7636ae1a0e1774d94a78a44b2715b"),
+            (0x47E7D0, 46, "b79bcf06500b74e6944ff23a0167338f0167f2b2c508f0388ec95e8a6fc324ba"),
+            (0x47E800, 21, "04f48936e6e48fa65af32b81cda25924167fad52e96570282c0f5507202418bb"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in (
+            (0x480A90, "8b8e80300000"), (0x480AA6, "8b8298080000"),
+            (0x480BF2, "8b827c080000"), (0x480C38, "d95c240c"),
+            (0x480D8A, "d95c2418"), (0x480D92, "d95c241c"),
+            (0x480E5E, "f7be3c300000"), (0x480E64, "8d0440"), (0x480E67, "d1e0"),
+            (0x480F37, "3bfb"), (0x480F5D, "7d26"), (0x47E7F7, "ff92c8000000"),
+            (0x5A7678, "0000000000007040"), (0x5A9570, "000000000000e03f"),
+            (0x5A9578, "0000000000000000"), (0x5AA910, "000080bf"),
+            (0x5AA770, "182d4454fb211940"),
+            (0x47E640, "a170a75a00"), (0x47E645, "8b0d74a75a00"),
+            (0x47E64B, "a3e88a6600"), (0x47E650, "890dec8a6600"),
+        ):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+        slots = vtable_slots(self.native, 0x5B7E28)[0]
+        self.assertEqual([slots[index // 4] for index in (0xC0, 0xC4, 0xC8)],
+                         [0x480A70, 0x480CB0, 0x480BA0])
+
+    def test_tug_dialog_handoff_and_command_dispatch(self):
+        for address, length, digest in (
+            (0x47EE80, 454, "c8fede6af3233f7ea390eabbc33e29f14a7723bc670f5ccdab34c6fff7c90d56"),
+            (0x482DFC, 79, "9dcd00737cce7036aa624cff97b3ab77cf6c2f18cf4cbac8badba8a4eb0de427"),
+            (0x47C9E0, 11, "441dc2e8a7f495ef1d78e42cd5fdbd5d86787f1145f007df109bf35af567bb0c"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x47EED3, "8b9098000000"), (0x47EF4F, "8b8e18340000"),
+                                 (0x47EF78, "8b8e18340000"), (0x47EF63, "83f964"),
+                                 (0x47EFB5, "b805000000"), (0x47F019, "6813000040"),
+                                 (0x482E2B, "ff9018010000"), (0x482E31, "c786d801000000000000"),
+                                 (0x482E3B, "8b10")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+        for opcode, expected in ((0x0D, 0x482E25), (0x0E, 0x482DFC)):
+            selector = self.native_bytes(0x485450 + opcode, 1)[0]
+            self.assertEqual(int.from_bytes(self.native_bytes(0x485360 + selector * 4, 4), "little"), expected)
+
+    def test_tug_gaze_command_family_and_reference_attachment(self):
+        for address, length, digest in (
+            (0x483F39, 1831, "e7e385507a7feb43fed8bccbe4570065dc914b0f4c0b9021ae7558f3155b2c0b"),
+            (0x4032E0, 29, "fb0f16407240880561b6be5b48c65d505a28663c18018d59c087de056a0c6889"),
+            (0x403300, 35, "72839e247b3de61ef26722cdd9cb0ddf7bac4c2347f312892867ed02d388dad3"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x484061, "e88a43ffff"), (0x484066, "8b6d08"),
+                                 (0x4841E7, "c644241101"), (0x484350, "8b4f08"),
+                                 (0x484361, "89470c"), (0x48437B, "ff5204"),
+                                 (0x40330A, "ff10"), (0x403310, "8b4804"),
+                                 (0x403313, "894e04"), (0x403316, "897108"),
+                                 (0x403319, "894608"), (0x40331C, "897004")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+        for opcode, expected in ((0x17, 0x483F39), (0x18, 0x483FB8), (0x19, 0x484035),
+                                 (0x1A, 0x48410E), (0x1B, 0x4842F7), (0x1C, 0x4842F7),
+                                 (0x1D, 0x4841E5), (0x1E, 0x484257), (0x1F, 0x4842A8),
+                                 (0x3C, 0x4843E8), (0x3D, 0x484431), (0x41, 0x48446F),
+                                 (0x61, 0x4844B7)):
+            selector = self.native_bytes(0x485450 + opcode, 1)[0]
+            self.assertEqual(int.from_bytes(self.native_bytes(0x485360 + selector * 4, 4), "little"), expected)
+
+    def test_tug_spatial_command_dispatch_and_frame_yield(self):
+        for address, length, digest in (
+            (0x4849E4, 156, "ad299978cb1c06f20a2c0487660310a8e6ec52927b7207efa7bbabbd613ffd68"),
+            (0x483129, 139, "c8273df48498c350affb80bc81eaa2fc6f30886e6beca2d57672b1e1211a7609"),
+            (0x483E5C, 156, "7a1ab0b117e6c0917446d0f063d7393a70bcdabef883a52f7535296ec8646539"),
+            (0x483EF8, 41, "844340e6dda528def951d2fd8f47ba442ef86701129b77596798b95b71f7e8e1"),
+            (0x4847B9, 62, "5e38337cf3e27113a1bb274ec82ae76bd8006f3df68fbffba614dc1c5ec12c10"),
+            (0x4837CA, 49, "b0f4e18ecbbf335fb69430cac659e9ab21e2849b5adc83a3b18582088c73c39e"),
+            (0x4837FB, 78, "91ba3baca91547837f4806ea6656cd826d4b5ba6c694a7087a57f14a9d425263"),
+            (0x4831B4, 194, "02e139691e946d8511fab33c12d4762e04102143d58db9be5f8fd34f7220f563"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x483131, "8bbeb8310000"), (0x484A6C, "899eb8310000"),
+                                 (0x483EAC, "896f0c"), (0x483EC9, "8a863a2d0000"),
+                                 (0x483EE6, "2bc3"), (0x483EE9, "2bc2"), (0x483EEB, "d1f8"),
+                                 (0x48323F, "e84cb5ffff"), (0x483244, "8b8e80300000"),
+                                 (0x483252, "e85920fdff"), (0x4098F0, "c3")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_native_raw_frame_offsets_and_release_order(self):
+        self.assertEqual(sha256(self.native_bytes(0x4552B0, 622)).hexdigest(),
+                         "73d6766a4c337f658681ca15c8e5f715b1e0bde5988664c73563d868008b3d75")
+        for address, encoded in ((0x4552BE, "e8bdccffff"), (0x4552D9, "e8f2d5ffff"),
+                                 (0x455362, "c1f808"), (0x455379, "0fbfd1"),
+                                 (0x455381, "2bea"), (0x45540F, "e86cd1ffff"),
+                                 (0x455448, "e8b3d2feff"), (0x45551B, "c21000")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_native_sprite_selector_and_suitable_peer(self):
+        for address, length, digest in (
+            (0x4B6950, 425, "f075091ad436e852b2c1ba26f0a08e2ef625e942603d8c81253c8d32aff027ee"),
+            (0x4B8F80, 612, "843cfa21203240861f184e9cb6d092a45297261e13195e08e2be29f45858978c"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x4B699B, "8b1560a86600"), (0x4B69A8, "8b3d5ca86600"),
+                                 (0x4B69B2, "6639b594360000"), (0x4B69D9, "8b0487"),
+                                 (0x4B8FC7, "ff9020040000"), (0x4B8FE8, "8b86dc3c0000"),
+                                 (0x4B904C, "ff9238010000"), (0x4B905A, "8b442410"),
+                                 (0x4B9153, "8b4c240c"), (0x4B91B4, "ff5208"),
+                                 (0x4B91C6, "e815aefaff")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+        slots = vtable_slots(self.native, 0x5B7E28)[0]
+        self.assertEqual([slots[index // 4] for index in (0x118, 0x424)], [0x4B6950, 0x4B8F80])
+
+    def test_tug_native_raw_frame_acquisition(self):
+        self.assertEqual(sha256(self.native_bytes(0x451F80, 1522)).hexdigest(),
+                         "bf5f82eeed0ba07eedaa1cae67f8c28e58f3e1b036f2355dc4dbe569f67413aa")
+        for address, encoded in ((0x452148, "e893fbfeff"), (0x452161, "e84a05ffff"),
+                                 (0x452246, "663d0f00"), (0x4523B6, "e875e7ffff"),
+                                 (0x4523D5, "8bb4b196040000"), (0x452558, "e8a301ffff"),
+                                 (0x45234C, "e8af03ffff"), (0x452440, "a3c4966600"),
+                                 (0x4524A0, "8915c0316600")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_native_raw_frame_release(self):
+        self.assertEqual(sha256(self.native_bytes(0x452580, 188)).hexdigest(),
+                         "6aa509a95a8c5c90cb80eafe2b1bc90005cb8db605dad6c8e48365a93f6dce82")
+        for address, encoded in ((0x4525AD, "8bf8"), (0x452612, "e89900ffff"),
+                                 (0x452627, "e8d400ffff"), (0x45262C, "8b8f64010000"),
+                                 (0x452639, "c20400")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_native_raw_frame_cache_groups(self):
+        for address, length, digest in (
+            (0x4523C1, 433, "393eaa72cd85602d7af7fb059ac158444e3811e1d01b4c7aa9254366e7b97052"),
+            (0x4517B0, 58, "f5c04262a0d1917dee6884f2e07e312c3fdc8c11318ca63a8b10f2c540950a8a"),
+            (0x451790, 29, "fb0f16407240880561b6be5b48c65d505a28663c18018d59c087de056a0c6889"),
+            (0x4518E0, 31, "bd7afcb247ec4e04136c0b401e4fafdb38dc57124706d80246e00b77a0755e4e"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x4524F1, "ff5204"), (0x4524FF, "7642"),
+                                 (0x45251C, "7f07"), (0x452522, "ff5208"),
+                                 (0x4517C3, "895034"), (0x45179A, "895008")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_native_frame_data_resolution(self):
+        self.assertEqual(sha256(self.native_bytes(0x451EF0, 131)).hexdigest(),
+                         "55e9a95589872e420f7695cff380e5c816101e6c5336e1065900b35918eda9b2")
+        for address, encoded in ((0x451EF8, "8b9058010000"), (0x451F08, "03fa"),
+                                 (0x451F0E, "8b4004"), (0x451F31, "c705c096660024000000"),
+                                 (0x451F70, "c20800")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+        self.assertEqual(self.native_bytes(0x63B240, 4), b"%ld\0")
+
+    def test_tug_native_script_storage_helpers(self):
+        for address, length, digest in (
+            (0x4CA750, 181, "b518e5431b271ee604a7889b923330df3421d8884685a221bab77a446afa35e0"),
+            (0x481FB0, 196, "f15a0b848fba6aced6ba6ba1a478d9065592c3d6c43bd48a73356a6e54fed0cc"),
+            (0x481F90, 17, "4210be50542a465e077636554709b37a123ee63ab35e682091aa0b4270354d4c"),
+            (0x481F80, 16, "09958bab908cdcd659b73066ca4a4b13a5b17ca57a8c642a81699b12392d6aae"),
+            (0x482080, 51, "1c0f753670d571da3b779bc980adbfba8200c8a25fd067bccaf03805527838ed"),
+            (0x406460, 10, "599cf05ea479e2a4ab3495dfe1f0f128b7e0dd5cc97f51df2dcbad44d7fb88a2"),
+            (0x4820C0, 32, "2be1d424cf01b86aa092c6a920f81ddc3537293533226105d09c6102b0eff15e"),
+            (0x49F220, 40, "e05fe99679e52adbed26a486997a389c82cff1ee10e45e5147f66cd78bd8cf72"),
+            (0x48AD00, 30, "091ed9c8065fd0edceed3f65b440a4b468dfbc90429259642f4c276ffe9f07f2"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x4CA791, "894608"), (0x481FF4, "c1e005"),
+                                 (0x4820A9, "f3a5"), (0x48AD1B, "c20800")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_native_completed_action_residency_and_unload(self):
+        for address, length, digest in (
+            (0x47D800, 259, "2809c4a7fe9d5f94037d3d585e3a03ede3ca832c10bd71aac0f458c28073c854"),
+            (0x482A29, 284, "522a1c37f0ee3243b855379670c744c8b285f64cffb810ac39e1bd597042eea4"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x47D83F, "e83cb90900"), (0x47D85F, "8b869c330000"),
+                                 (0x47D8B5, "ff5208"), (0x47D8B8, "899f7c010000"),
+                                 (0x482A66, "6683781a00"), (0x482A91, "3b877c010000"),
+                                 (0x482ACB, "7445"), (0x482AFC, "e8ffacffff")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_native_frame_data_destructor_and_unlink(self):
+        for address, length, digest in (
+            (0x452BD0, 30, "448351506309f8a63f3f93e28d051df3969bd19e35096233f5b20081d9f0d436"),
+            (0x452BF0, 277, "cd64a00288331d82c6b4219f602a040fdd9d0bfd3512d3f4f02351fb8bd00009"),
+            (0x5A94D4, 12, "79d7d110bf89236362c73a0db894e21ecbaf89f6b2c862ce108e25e85ffbb7f8"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x452BD8, "f644240801"), (0x452C42, "8db896040000"),
+                                 (0x452C54, "891f"), (0x452C56, "8b865c010000"),
+                                 (0x452CD5, "c706ac765a00"), (0x452CE2, "894808"),
+                                 (0x452CEB, "894204"), (0x452CEE, "897608"), (0x452CF1, "897604")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_native_sound_playback_and_catch(self):
+        self.assertEqual(sha256(self.native_bytes(0x48C040, 856)).hexdigest(),
+                         "d3c74036b911a64743b1a57baaa90dea319dc19f0170f6fc3799419835c71716")
+        for address, encoded in ((0x48C31D, "8b4508"), (0x48C33C, "c21000"),
+                                 (0x48C38E, "c645d000"), (0x4098F0, "c3")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+        self.assertEqual(self.native_bytes(0x63B79C, 3), b"rb\0")
+
+    def test_tug_native_sound_name_lookup(self):
+        self.assertEqual(sha256(self.native_bytes(0x48C950, 492)).hexdigest(),
+                         "b355aa3a04695080de08548159d62c1cefb68750a3ceef2727224f5773116b9c")
+        self.assertEqual(self.native_bytes(0x63B5A4, 2), b"\\\0")
+        self.assertEqual(self.native_bytes(0x5D8A08, 16)[12:16], (0x5D8A00).to_bytes(4, "little"))
+
+    def test_tug_native_sound_cache_and_handle_validity(self):
+        for address, length, digest in (
+            (0x42F520, 548, "54a242d1b2613806f47cf7105411d4fded069e93449732d0736a17e93099e847"),
+            (0x42EB80, 79, "912b299c2e079e49dd8b251d52e4a59dcb82ac25cf2facccc04e7f22817a0c8b"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x42F619, "8b3d90b36500"), (0x42EBC6, "c6410800")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_primary_calls_recall_and_word_insertion(self):
+        for address, length, digest in (
+            (0x48330F, 70, "ea58bc01c3c3aa71c30da8f6dfd51da62c410f3c20bd98f470011de59a30b695"),
+            (0x483355, 1003, "64a1195a76bc08c1103b987b7d35d14b2b3df4c262796c1b80008e812e3b9b55"),
+            (0x47E6A0, 30, "d4b3128f13a0fe7c1e6239dc5b870a849c11f3af79f4e969c8ae61d3c022fd81"),
+            (0x48D870, 82, "37b6569903817f12e4996d7b413773dd8ed8486a98d330715a5d3e163fd760ee"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x48349A, "ff9230010000"), (0x483527, "ff92ac000000"),
+                                 (0x4836CD, "47"), (0x48371C, "e84fa10000")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_native_neutral_transition_construction(self):
+        for address, length, digest in (
+            (0x47F810, 2848, "e3211cf7fe899e8d72057031e0c5b79b9bf1a754f231e73ac48c749e7ea72e57"),
+            (0x480330, 261, "dfc1999a8df78ec3ea1e3f5f7e7cdc7c6f7511a2e31a9e50da91fb9b866f045d"),
+            (0x480440, 65, "ab910af10d827e50880cf2dab6e131a6c64eebfb4086994e857f2ca37cd26b78"),
+            (0x481F00, 95, "5db57c0b07440439cf6806871c428ef3a82efda5b8000e70079821b594c3119e"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x47F852, "8b8622300000"), (0x47F90E, "8b540808"),
+                                 (0x47FBE8, "8b530c"), (0x480319, "894a10"), (0x48040D, "ff92ac000000")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_primary_blocks_and_cursor_stores(self):
+        for address, length, digest in (
+            (0x482B45, 673, "d172452bf6f2e2f10a2e88b4676cedf715a15fb701d5d349d8318a8f0ec84a35"),
+            (0x482DE6, 22, "a63d89a3b028ff904a52e6ed85d7b735fb95beeedda62b0d3ce09c50b0ed1938"),
+            (0x4838AB, 115, "949452fa7303c4ee2aaec10874fd0c5bebac03626637ecce6d9430e961aca753"),
+            (0x4854C4, 24, "9ffda92dbdb9f9e8b7737bda87ec4daba639b4a0852779c61c7d1c2a35622281"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x482BC6, "c1f802"), (0x482BCF, "f7f9"),
+                                 (0x482D9F, "898ec02f0000"), (0x482DA5, "89bc86982f0000"),
+                                 (0x482DBE, "898496c42f0000"), (0x4838F4, "899198000000")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_layered_installation_and_resets(self):
+        for address, length, digest in (
+            (0x480690, 392, "83b5dca0c2470dc49c2d8aaaf4a68e49e1aecebbc31df7676f460d3869ff88a6"),
+            (0x480650, 61, "cbe16e56fbe9e8178c97a5b5c8cd712205435724892de3b1600070506fb16d7a"),
+            (0x480620, 41, "2ccef7f088e13daf052656b35113c83709132b53bd3ddc977713c4d315c59701"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x4806EC, "6683781a00"), (0x480761, "f77f04"),
+                                 (0x480795, "8d3c87"), (0x4807CA, "ff9290000000"),
+                                 (0x4807F5, "ff92a4000000"), (0x480682, "889c08b82d0000")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_stack_scheduling_and_remaining_scans(self):
+        for address, length, digest in (
+            (0x47F7B0, 89, "97c0c02e09d4bed79c3b5bb12169a24363df13e9ebfbc536b8dc1d5f4c1011a2"),
+            (0x481C20, 263, "bf51880af8d173ce4347969d737c96ca6383dcc2622b6ad364ab9ab3c879acf2"),
+            (0x481B90, 21, "fb3181b93df8769b805e133640b39359b791ef8e47a28f5dfc1eca95141a81eb"),
+            (0x480550, 208, "e1b1ad365b495322bf477271b1f0e9d90db2726af97dcddc5b9436606f0d6591"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        for address, encoded in ((0x47F7C2, "8b8118340000"), (0x47F7F0, "899098000000"),
+                                 (0x481CB0, "7c16"), (0x481D0D, "8b742bfc"),
+                                 (0x481BA2, "2bc2"), (0x4805FA, "8bb4be1c340000")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
+    def test_tug_base_and_pet_script_callback_dispatch(self):
+        for address, length, digest in (
+            (0x481BD0, 73, "8b2ef84c0dd8a92d3d0fc3fc54b4763038aeac7a0c2e720e82ccfa4da6379575"),
+            (0x57E250, 77, "ce4f47fdfdf520f8a99528a6e911e350c20d372405cc91d8f365763b1321cf49"),
+        ):
+            self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
+        self.assertEqual(vtable_slots(self.native, 0x5B7E28)[0][0x11C // 4], 0x57E250)
+        for address, encoded in ((0x57E27A, "ff92e4080000"), (0x57E28F, "ff90b8020000"),
+                                 (0x57E295, "25ff000000")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
     def test_tug_runtime_state_dispatch_bodies(self):
         for address, length, digest in (
             (0x4D32F0, 201, "429f67716ea90cdc5ec4853c1c34cd0b59b0462df709dbe9283b981e511fb3b6"),

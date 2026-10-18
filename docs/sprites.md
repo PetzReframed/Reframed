@@ -4507,6 +4507,815 @@ Full primary coverage, secondary interpretation, nonempty reference-resource
 management, rendering, generated poses, contact physics and scheduling remain
 outside this milestone.
 
+##### Native layered command playback
+
+Default-off `useNativeLayeredPlayback: true` requires frame lifecycle.
+`createTugLayeredSample(kind, commands)` and the pickup/swat layered presets
+compose four new native modules with the existing mutable queue, Fudger and
+frame helpers. No prototype or older playback mode changes automatically.
+
+| Projection | Native source | Implementation |
+| --- | --- | --- |
+| Secondary command phase | `0x484d0e..0x48513c` inside PopScript | [native-secondary-playback.js](../web/native-secondary-playback.js) |
+| Primary controller commands | Verified PopScript branches and jump tables | [native-stack-controller-commands.js](../web/native-stack-controller-commands.js) |
+| Sound-verb decoding / loop skipping | `0x485550` / `0x481d30` | [native-stack-effects.js](../web/native-stack-effects.js) |
+| Throw / process alignment / initialize alignment | `0x481490` / `0x4816f0` / `0x4817a0` | [native-frame-requests.js](../web/native-frame-requests.js) |
+
+**Secondary queues.** `stackReset.secondaryStacks` holds up to five existing
+stack IDs, distinct from `activeStack`. Per-slot execution fields retain their
+native scalar offsets: bases `2d68`, `2d7c`, `2d90`, `2da4`, `326c` and `3280`,
+each advancing four bytes per slot. The phase handles frame yields, control
+bits, enable/disable, reference lookahead, conditions, sound dispatch and
+descriptor-based skipping. It preserves the native quirk where secondary
+enable/disable operands come from the **primary** queue. Lookahead restores
+the cursor but not RNG: a RAND frame can be sampled again at actual playback.
+Exhaustion on entry clears the enabled byte; exhaustion after processing
+commands does not make that additional store. Repeat-count updates, including
+999 wrapping, are native; reached action-resource restart still requires an
+unimplemented external callback in this probe.
+
+`frameStep` runs this phase before the actual Fudger pass and copies the
+packed layer-enable bytes into current frame state. Explicit `secondaryStep`
+runs only the command phase, without pretending to run the rest of a frame.
+Conditions use explicit `runtimeInputs.layeredPlayback.conditionResults`,
+indexed by the reached `"first,second"` argument pair. They are observations,
+not a new implementation of the native condition evaluator.
+
+**Primary commands.** The opt-in core adds request/event/layer producers
+`04,05,09,5d,62`. The controller module adds `07,0f,30,31,37..3b,5b,5c`,
+reusing actual requested-list selection, Fudger setup and controller methods.
+Operands are consumed live with shared-stream RAND, not predecoded.
+Unsupported primary commands still fail after consuming the opcode.
+The default command core remains limited to its earlier eight opcodes.
+
+**Sound and blocks.** The shared helper decodes native FX selectors and
+candidate selection. Embedded FX at actor `+8` is represented by absolute
+execution fields `8,c,10,flag14`; it is not a second divergent copy.
+Even a single nonnegative sound candidate draws from the shared RNG when
+dispatch is enabled. `soundGlobal` projects the reached native global clear.
+Play dispatch emits an external audio request with a captured FX snapshot:
+this does **not** play audio or establish that the selected resource exists.
+The native queue callee and opcode `43` no-op are not invented audio effects.
+Loop skipping nests markers `55..59`, stops at `11`/`12` at depth zero and
+uses original descriptor arities. `63` is not its stopping marker.
+
+**Deferred requests.** Primary `04/05` and `62` set call-local initialization
+flags. The wrapper captures them and invokes alignment then throw initialization
+**after rectangle publication and completion queue insertion**, using the same
+mutable rectangle. The methods are also exposed as explicit
+`initializeAlignment`, `initializeThrow` and `processAlignment` operations.
+Throw reads supplied `frameRequestGlobals` in native order, starts alignment
+and initializes real decay channels; subsequent frame steps advance them.
+Selector `-12` alignment starts pending controller alignments without position
+prediction. Position prediction requires full native state capture,
+advancement, restoration and release; these callbacks, and reached swing-link
+management, remain absent from the probe and fail explicitly. A no-op callback
+is not used as a substitute for prediction.
+
+Alignment increments/accumulators at `2dd4..2de0` are numeric **binary32**
+values, not raw DWORD bit patterns. The processing regression's increments
+`float32(11/3), float32(-7/3)` move a rectangle by **11,-6** after three calls,
+not 11,-7: the live intermediate sum and stored binary32 value have different
+truncation behavior. Throw globals in the fixture produce decay values
+**86,-83**; a real two-frame producer/decay sequence yields rectangle
+`{left:196,top:117,right:236,bottom:177}`.
+
+The layered presets initialize aim parameters through native commands, reach
+heading **44**, and yield secondary frames **[6,7]**, then **[7,8]**, before
+both layers finish. Primary masks remain **0,1,1,1**. First-frame primary/
+secondary control masks are **32/8**, because a real conditional skip prevents
+the second secondary bit. Layer-enable bytes publish as **257,257,0,0**.
+The sound fixture requests ID 7 and consumes samples **[0,0]**; combined
+locomotion, reward, command RAND and sound selection consume **[0,380,8,0]**.
+These are explicit synthetic observations, not a claim of native scene parity.
+Presets remain compact JSON below the 65,536-character input budget.
+
+`layeredPlayback.evaluations` reports reached helper operations;
+`soundRequests` reports external audio requests, and `soundGlobal` the projected
+global. Existing per-operation histories include independent secondary stacks,
+raw controller state, references and actor fields. All inputs remain cloned.
+The four parallel tracks reused the shared Ghidra project in **28.61 seconds**.
+Complete primary coverage, condition evaluation, secondary resource installation,
+prediction snapshots, generated geometry, audio playback, contact physics and
+automatic scheduling remain separate work.
+
+This milestone adds **120 script groups and five native evidence checks**:
+**1212/1212 script groups, 76 save-parser groups and 187 native/server tests
+pass**. Desktop/mobile UI checks cover both presets, secondary frames and
+enable bits, skipped controls, sound requests, four-way shared RNG/reward,
+post-publication throw/decay, float alignment processing, prerequisites,
+missing restart errors and recovery. Original executable/toy hashes remain
+unchanged; fifteen JavaScript syntax checks, Python compilation and tracked
+whitespace checks pass.
+
+Some fresh headless Edge runs left the initial form uninitialized until the
+30-second startup assertion failed. A separate cold-load measurement reached
+readiness in 0.785 seconds without page/network errors. The complete UI suite
+then passed with request-lifecycle instrumentation and no pending requests;
+no assertions or application behavior were bypassed. This remains a startup
+validation caveat, not a claimed fix to the previously observed loading stalls.
+
+##### Native action scheduling
+
+Default-off `useNativeActionScheduling: true` requires layered playback. Three
+parallel implementation tracks and parent integration reused the cached Ghidra
+project in **24.5 seconds**. Read-only original-x86 verification covers:
+
+| Native body/span | Projection |
+|---|---|
+| `0x482b45..0x482dfc`, `0x4838ab..0x48391e` | Primary blocks `11/12/54..5a`: counted/callback/chance/else, dialog/listen state and cursor restoration. |
+| `0x482e4b..0x483129`, `0x483276..0x48330f` | Layered producers `2a..2d` and primary reference command `3e`. |
+| `0x480690`, `0x480650`, `0x480620` | Layered action installation, single reset and reset-all. |
+| `0x47f7b0`, `0x481c20`, `0x481b90`, `0x480550` | Stack push, backward frame lookup and primary/secondary remaining getters. |
+| `0x481bd0`, `0x57e250` | Base and pet script callback dispatch. |
+
+Blocks retain native scalar arrays: depth `field2fc0`, repeats at
+`0x2f98 + depth*4`, saved cursor at `0x2fc4 + depth*4`, and condition state
+at `0x2fec + depth*4`. Repeat **999** remains infinite until another native
+state change; the command core still enforces its 4096-instruction budget.
+The native depth assertion and unsupported memory/diagnostic paths fail
+explicitly rather than becoming successful no-ops. Repeating `endBlockAlign`
+and glue commands `13/14` pass their call-local glue ball through the actual
+frame suffix, selecting ball-relative geometry in that same update.
+
+Conditional layered producers read every operand before dispatching the
+callback. They select the **second operand on nonzero**, third on zero; the
+decompiler's apparent callback-type-as-action expression was disproved by x86
+stack offsets. Primary `3e` writes an active slot directly, including a `-1`
+reference; it does not perform the secondary interpreter's reference lookahead.
+
+Layer installation selects ordinary/special action records using `field33a4`,
+and own/reference script sources `field33c4`/`field3390` using signed16
+`action.field1a`. It selects a variant using signed remainder by `field4`,
+walks length-prefixed words from `field1c`, and queues the native reference
+prefix before the selected script. No allocation or Ballz lookup is invented.
+The shared queue accepts an interior word offset without slicing: compression,
+source/destination aliasing, callback mutation and pointer reload order remain
+observable. Sequence-to-end/start uses the actual `execution.field3080` Ballz
+receiver in this mode, not the older flattened resource observation.
+Secondary exhaustion now invokes this same installer for real repeat restarts.
+
+Stack push saves the previous frame/action fields, selects existing storage,
+and clears the selected queue's logical end and cursor; callers must then
+populate it. Backward lookup scans the **whole logical queue**, records
+post-read word offsets, and restores the incoming cursor but not RNG state.
+For `[7,8,9]`, incoming cursor 2 and count 1, it returns **3**, not 2.
+The secondary remaining getter is a native **0/1** result, not a frame count.
+
+Pet callback type 0 delegates to native percentage sampling, type 1 preserves
+the adult-sound virtual return's low byte, and type 2 tests shell `field30==0`.
+Base callback type 1 instead draws shifted RNG parity. Unknown types return
+zero without touching irrelevant inputs. `runtimeInputs.actionScheduling`
+supplies `sourceWords` keyed by source address, `canSoundAdult` as an explicit
+virtual-return observation and `callbackGlobals`. Pet callback dispatch
+replaces the older supplied `conditionResults` only in scheduling mode.
+
+New explicit probe operations are `installLayer`, `resetLayer`, `resetLayers`,
+`pushStack`, `popStack`, `stackRemaining`, `layerRemaining`,
+`walkFramesBackwards`, `petScriptCallback` and `baseScriptCallback`.
+`actionScheduling.evaluations` records reached blocks, callbacks and mutable
+helper results alongside the existing independent playback snapshots.
+Caller inputs and original assets remain unchanged.
+
+Pickup/swat scheduling presets stay below **50,000 characters**, use the
+original 100 command descriptors and run ten frame updates. Primary return
+masks are **0,0,0,0,0,0,1,1,1,1**; block depths are
+**3,3,2,3,3,2,0,0,0,0**. Layers yield
+`[6,9],[7,9],[7,9],[6,-1],[7,-1],[7,-1],[6,-1],[7,-1],[-1,-1],[-1,-1]`;
+five installations include three genuine restarts. Their final rectangle is
+`{left:163,top:58,right:203,bottom:118}`. Combined locomotion, reward, command
+RAND, sound, pet callback and chance blocks consume **[0,380,8,0,196,0,0]**.
+The expanded RNG test deliberately uses two bounded queue insertions rather
+than exceeding the native 31-word varargs copy limit (the first word plus 30 more).
+
+This milestone adds **99 script groups and five native evidence checks**.
+Validation totals are **1311 script groups, 76 save-parser groups and
+192 native/server tests**. Coverage includes nested true/false/else yields,
+infinite-loop bounds, source variants, repeat/reset behavior, native callback
+bytes, stack push/pop, queue aliasing, glue handoff, shared RNG, independent
+snapshots and explicit missing-source/prerequisite failures.
+Desktop/mobile pickup and swat scheduling UI checks and the saved-preference UI
+pass, including read-only storage checks. Twenty-five JavaScript syntax checks,
+Python syntax/compilation, tracked whitespace and original executable/toy hashes
+also pass. The earlier headless startup caveat persists: the normal full UI run
+stalled before form initialization, while the complete rerun with request-lifecycle
+instrumentation passed every assertion and ended with no pending requests.
+No application behavior or test assertions were bypassed.
+
+This remains a bounded research projection, not automatic whole-game action
+scheduling. Primary action installation, dialog peer effects, missing stack
+allocations, positional prediction, generated geometry, audio output and
+contact physics remain external. Original resource-script acquisition and the
+adult-sound predicate body are not implemented by these observation adapters.
+The contained-popup requirement is unchanged; no detached game dialogs have
+been introduced.
+
+##### Native primary actions and transitions
+
+Default-off `useNativePrimaryActions: true` requires action scheduling.
+Three parallel implementation tracks cover stored loading, primary call
+commands and transition construction; parent integration adds action entry,
+shared adapters, presets, diagnostics and end-to-end tests. Four cached
+Ghidra exports took **63.92 seconds** total, without reanalyzing the executable.
+
+| Native body/span | Reconstructed behavior |
+|---|---|
+| `0x480860`, `0x480820`, `0x480a60` | Stored variant loading, signed dialog-element count and transition suppression. |
+| `0x47f810`, `0x480330`, `0x480440`, matrix accessor `0x481f00` | Five-slot transition construction and neutral/action entry transition requests. |
+| `0x48330f..0x483740` | Primary transition request `2e` and nested play/store/recall `27/28/29`. |
+| `0x47e6a0`, `0x48d870` | Last-script-index storage and overlapping in-place word insertion. |
+| `0x4827d4..0x482955` | Action-entry state, signed role dispatch and shared-RNG dialog parity. |
+
+Stored loading selects the original mutable script array through the same
+`runtimeInputs.actionScheduling.sourceWords` provider as secondary loading.
+It retains the native source pointer/word offset across transition callbacks,
+queues `actionStart(action)`, pushes the selected length-prefixed body and
+appends alignment/action-done. Explicit and selector-chosen variants use
+signed remainder; an absent own source returns **-1** without reaching action
+metadata. The native flag argument is unused. Queue insertion remains bounded
+by explicit physical storage; there is no invented allocation or source copy.
+
+Primary calls use the real stack push/pop path. Recall reads
+`stackReset.lastScriptIndices`; store writes the last returned variant and
+mirrors it to the live peer when present. The native peer lookup occurs twice,
+so the second receiver is not replaced with a cached first result.
+Lookahead restores cursors but retains RAND effects. Delayed dialog insertion
+uses post-read offsets and native overlapping movement, without changing the
+backing array or silently expanding capacity.
+
+Action entry writes current action `field3030`, clears the frame counter,
+derives byte `flag3014` from signed16 metadata `field10 == -2`, and updates the
+neutral state only outside its sentinel. Dialog role `field16` is signed16;
+role two draws `(rand >> 2) & 1` only when the peer state is five.
+Null commands `21..26` consume real operands, including RAND. Despite their
+names, `15/16` map to the original default handler, not direct interruption
+flag stores; this projection does not invent those stores.
+
+Transition observations live in `stackReset.neutralGraph`:
+`normalWords`, `normalToSpecialWords` and `specialWords`. Normal cells are
+`normalWords[from * field33ec + to]`; zero fails the edge-presence test.
+Candidate counts `field3016/field3022` and matrix dimensions
+`field33ec/field33f0` are independent native observations. Downloaded states
+start at **20000**, distinct from special actions at **100000**.
+Construction preserves the five-output limit, native search/write order,
+signed entries and physically bounded reads; it consumes no RNG.
+Both the stored loader and transition helper share byte **`flag3015`**.
+Suppression skips automatic transition insertion; a stored action whose exit
+differs from the sentinel clears that same byte.
+
+New explicit operations are `pushStoredAction`, `transitionToState`,
+`transitionToAction`, `buildTransition` (with a supplied five-word output
+array), `suppressAutoTransition` and `dialogElements`.
+`primaryActions.evaluations` retains independent operation/state histories;
+`lastScriptIndices` exposes cloned actor/peer tables. Supported native
+diagnostics `recall-unset`, `dialog-no-frame` and `dialog-clamped` are recorded
+in `primaryActions.diagnostics`, the request trace and the UI warning count.
+Their verified native continuations run; missing memory/resources still
+throw explicitly. Failed transition construction returns false, while an
+unavailable requested neutral transition remains an explicit diagnostic error.
+
+Both presets fit below **53,000 characters**, retain all 100 original command
+descriptors and perform nine frame updates. Masks are
+**0,0,1,1,1,1,0,1,1**, primary frame IDs **12,12,8,8,8,8,14,14,14**, and
+primary depths **1,1,0,0,0,0,0,0,0**. The secondary slot yields
+**11,12,12,9,10,-1,-1,-1,-1**. Store and recall both select child variant one;
+only store selection advances the selector stream. A final real transition
+loads action two and finishes at neutral state **1**, with selector cursor
+**4** and rectangle `{left:165,top:-10,right:205,bottom:50}`.
+
+The milestone adds **82 script groups, four native evidence checks and a
+connection-burst regression**: **1393 script groups and 197 native/server
+tests pass**. The full HTTP suite also passes **48 tests**. Tests cover original
+byte pins, source/callback aliasing, signed metadata, nested return, reference
+sources, native diagnostics, peer memory, suppression, transition graphs,
+physical bounds, independent snapshots and immutable caller input.
+
+Cold-start investigation isolated a server-side failure behind the earlier
+headless initialization stalls: the listener remained alive while module
+requests failed with `net::ERR_CONNECTION_REFUSED`. The runtime's default
+listen backlog was **five**. Increasing it to **128** allowed three fresh,
+uninstrumented Edge launches to initialize in **0.953, 0.516 and 1.046 seconds**.
+`PetzHTTPServer` now persists that backlog in the normal CLI path. A real
+32-pending-connection regression fails with a timeout when restored to five
+and passes with the persistent setting; it does not merely assert a constant.
+HTTP protocol, handlers, loopback binding and application assertions are unchanged.
+The complete desktop/mobile UI suite now passes through the normal CLI server
+and normal test command, **without request tracing or monkeypatches**. Coverage
+includes both primary presets, masks/frame IDs, call depths, layered restarts,
+transition completion, visible native warnings, missing sources, prerequisites
+and recovery. Saved-preference UI and all **76 save-parser groups** pass.
+Thirty-one JavaScript syntax checks, Python syntax/compilation, whitespace and
+original executable/toy hashes also pass.
+
+This is not a complete primary interpreter or automatic whole-game scheduler.
+Script/graph observations and existing stack allocations remain supplied;
+downloaded-action residency, unsupported command branches, dialog peer
+effects, positional prediction, audio output, generated geometry and physics
+remain explicit boundaries. No original game file is modified, and no
+detached game dialog is introduced.
+
+##### Native gaze and dialog coordination
+
+The default-off `useNativeGazeDialog` mode requires `useNativePrimaryActions`
+and its complete prerequisite chain. Three parallel implementation tracks
+provide [target controllers](../web/native-gaze-targets.js),
+[look commands and reference links](../web/native-gaze-commands.js), and
+[dialog coordination](../web/native-dialog-coordination.js). The execution
+probe connects these to the existing command core, geometry, Fudger pass and
+frame suffix rather than recording successful-looking requests.
+
+Native helper bodies are pinned against the unchanged original executable:
+
+| Native body | Address | Bytes |
+|---|---:|---:|
+| SetTargetLocation | `480a70` | 294 |
+| SetEyesTarget | `480ba0` | 272 |
+| SetHeadTarget | `480cb0` | 768 |
+| ResetHeadEyes / ResetEyes | `47e7d0` / `47e800` | 46 / 21 |
+| GetBallOffset | `455140` | 80 |
+| MakeFocusRect / MakeFocusRectBall | `47f630` / `47f6f0` | 188 / 113 |
+| XDLink::Detach / AttachTo | `4032e0` / `403300` | 29 / 35 |
+| StopWaitingForOtherPet | `47ee80` | 454 |
+
+The primary gaze span `483f39..484660` implements `17..1f`, `3c`, `3d`,
+`41` and `61`. The `0d/0e` dialog span is `482dfc..482e4b`.
+Instruction pins cover live pointer reloads, callback order, binary32 spills,
+signed division, constants, command dispatch and actual attachment stores.
+The native head limits at actor `41c/420` remain the canonical
+`fudgers["0x408"].field14/field18`; no duplicate execution fields are created.
+
+Eyes retain integer X but spill Y to binary32; head targeting spills both.
+Integer subtraction, low-EAX `_ftol` results and head magnitude scaling wrap
+as signed DWORDs before subsequent clamps. Native division faults remain
+explicit errors. Target controllers reuse the raw Fudger controls; the focus
+rectangle reuses Cartesian pose projection and the existing native fixed
+sine/cosine table arithmetic. JavaScript floating-point functions reproduce
+the verified arithmetic order and tested cardinal/quadrant/boundary cases,
+but general bit-for-bit x87 equivalence is **not claimed**. In particular,
+the native runtime precision-control environment has not been independently
+established for extreme square-root rounding boundaries; mathematical integer
+square roots are not substituted on the unsupported assumption of 64-bit
+mantissa precision.
+
+`runtimeInputs.gazeDialog` supplies per-receiver `spriteSelectors`,
+`referenceHeads` and the live random-point `globals` record. The latter
+contains `field2ac/field2b4` (X min/max) and `field2b0/field2b8` (Y min/max).
+Each random coordinate consumes the shared CRT stream and preserves the
+native three-global-call read order. `referenceHeads` identifies the observed
+target-owned list head, including the native virtual-base adjustment; it is
+not an invented object allocator.
+
+Reference identity is serializable:
+
+```text
+actor.scriptReferences.selfNodes["0x3378"] = head-node ID
+actor.scriptReferences.selfNodes["0x3368"] = body-node ID
+actor.scriptReferences.nodes[external ID] = {field4: previous ID, field8: next ID}
+```
+
+Head-node `field4/field8` alias execution `337c/3380`; body-node aliases are
+`336c/3370`. They are not duplicated in `nodes`. Target fields `3384/3374`
+store sprite keys or null. Actual detach and attach writes run against these
+records. Head and body can share a target list, then unlink back to their own
+self IDs without cyclic JSON objects. Missing list heads/selectors fail.
+
+`lookAtUser` is call-local, not an actor-global mode. Both native alignment
+correction points re-aim head Fudger `408` after a heading change greater than
+six units in magnitude. The existing default-off frame path still rejects
+unsupported call-local flags. Later look commands do not incorrectly clear
+the same-call pending flag.
+
+Dialog notifications now invoke the peer's native helper on its cloned
+state, including action completion and ready-loop blocks. `0e` consumes its
+discarded operand through the actual RAND reader; `0d` consumes none.
+Missing dialog peers fault explicitly. StopWaiting changes states `2/3` to
+`1` and `4` to `2`, scans the active queue with native operand handling,
+captures up to 100 frames, restores the saved cursor, and only then caps the
+blend count to five. Capturing 100 frames does not terminate the scan.
+Allocated stack slots, ten saved cursor cells and native saved-action fields
+remain caller-supplied. Queue insertion and previous-stack cursor restoration
+are real mutations, not requested future effects.
+
+Frame blending reads the existing `stackReset.capturedValues` array through
+`getFrameUpdateBlendFrames`. It does not create a divergent second array at
+execution `field2df8`; the older standalone frame adapter retains its original
+default when the callback is absent. `gazeDialog.sprites` exposes final peer
+state, queues, captures and reference records. Per-operation actor snapshots
+and handoff snapshots remain independent of caller input.
+
+The pickup/swat presets fit the actual 65,536-character input budget at
+**55,042 / 55,022 characters**. They retain the preceding primary/layered
+scenario, then run random/location/eyes/user/sprite look commands, shared
+body/head references, target hit tests and bidirectional dialog handoff.
+Across 17 frame updates, masks are
+**0,0,1,1,1,1,0,1,1,0,0,2,2,0,1,1,1**. Final actor blend
+`[frame,percent]` values are **[13,33], [14,66], [-1,0]**.
+The peer captures **4,5,6,7,8,9**, caps its count to **5**, selects the
+allocated `next` stack and restores the preceding cursor to **2**.
+Shared random samples are **0,0,32767,10000,20000,1234**.
+
+This milestone adds **90 script groups and four native evidence groups**:
+**1483 script groups and 201 targeted native/server checks pass**.
+The complete desktop/mobile UI and saved-preference suites pass, including
+all **76 save-parser groups**, along with **40 JavaScript syntax checks**,
+Python syntax, whitespace and unchanged original executable/toy hashes.
+The full HTTP suite passes **48 tests** on rerun: one initial oversized-body
+case hit Windows connection-abort error 10053; its focused rerun and the
+subsequent full suite passed without handler changes.
+Desktop/mobile UI coverage includes both presets, exact completion masks and
+blend values, peer state, immutable compact input, reference errors, mode
+prerequisites and recovery. Existing modes remain default-off and unchanged.
+Generated Cartesian poses, blend offsets, scene rendering, positional
+prediction, audio and contact physics remain explicit boundaries. These
+research controls do not implement original game menus; future game dialogs
+must still remain inside the game container.
+
+##### Native spatial playback
+
+The default-off `useNativeSpatialPlayback` mode requires `useNativeGazeDialog`
+and its existing playback chain. Three independently implemented modules now
+connect to the same canonical actor, stack, Fudgers and reference graph:
+
+| Projection | Native evidence |
+| --- | --- |
+| [Spatial commands](../web/native-spatial-commands.js) | Primary `PopScript` dispatch at `0x4826c0`: `08`, `0a`, `0c`, `10`, `36`, `3f`, `40`, `42`, `5e`, `5f`, `60`; individual branch byte pins |
+| [Raw-frame offsets](../web/native-raw-frame-offsets.js) | `0x4552b0`, 622 bytes; SHA-256 `73d6766a4c337f658681ca15c8e5f715b1e0bde5988664c73563d868008b3d75` |
+| [Sprite and suitable-peer selectors](../web/native-sprite-selectors.js) | `0x4b6950`, 425 bytes; `0x4b8f80`, 612 bytes; both pinned against the original executable |
+
+Selector `1` resolves the cursor; `2` retains and releases the case singleton;
+`3` invokes suitable-peer selection. Values above `99` scan the captured
+registry and compare the signed lower WORD against the instance ID. Unknown
+selectors return native null. Suitable-peer selection uses the preferred
+`field3cdc` pet when valid, otherwise the first non-busy ordered candidate.
+The preferred pet need not pass the fallback busy predicate. Candidate
+enumeration remains an explicit virtual-call observation, not a reconstructed
+whole-scene search.
+
+Temporary outputs, case references and candidate entries use real intrusive
+attach/detach operations in the shared serializable reference graph. Candidate
+references are destroyed in forward order and their array is freed once.
+Primary action entry/end, ready-loop blocks, gaze and dialog now all use this
+selector path when enabled; there is no fallback to the old chosen-peer map.
+Swing owns the actor's `0x3358` reference, stores its target at `field3364`,
+and drives Fudgers `0x298` / `0x350` from that target's observed hold point.
+Clearing swing detaches its actual reference. The synthetic fixtures explicitly
+initialize the newly reached Fudger target fields; runtime validation is not
+relaxed for absent state.
+
+`08` consumes three operands and yields immediately to the frame suffix.
+It does not consume the following literal frame or a pending alignment flag.
+The suffix still applies an active persistent motion-scale override from
+`3f` / `40`. Command `36` obtains its glue ball, reloads the Ballz receiver,
+computes the raw offset, and stores X/Y/Z without yielding or changing the
+current frame. The dialog-blend suffix uses the same computed-offset helper.
+Native discarded-operand/debug-no-op paths still consume their real operands,
+including RAND.
+
+Raw offsets acquire both decoded frame identities, compute alignment, read
+the second point before the first, rotate its X/Z through the existing
+256-step fixed-point trig path, narrow rotated coordinates to signed shorts,
+then subtract before releasing either frame. Releases traverse the live ring
+for the source and destination independently. Root dispatch depends on node
+identity with the ring head, not with the Ballz receiver. Repeated acquisition
+of the same frame retains two leases and releases both. Raw points are never
+mutated. Missing frames produce an explicit XApex `0x24` error; unbalanced
+release or absent required observations also fail explicitly.
+
+`runtimeInputs.spatialPlayback` supplies `registry`, `caseSprite`, per-receiver
+ordered `candidates`, byte-valued `petPredicates` / `busyPredicates`, and decoded
+`rawFrames` with signed-short XYZ `points`. Existing frame-data ring,
+reference-head and hold-point observations remain shared. The trace exposes
+selector/command/offset evaluations plus reference and raw-frame lifetimes.
+The probe also accepts:
+
+```js
+{ op: "spriteSelector", receiver: "actor", token: 3 }
+{ op: "rawFrameOffset", from: 7, to: 8, ball: 0 }
+{ op: "spatialResources" }
+```
+
+Pickup/swat presets measure **57,323 / 57,303 characters**, below the real
+65,536-character UI limit. Their last six frame masks are **0,0,0,0,0,1**;
+`[current,blend,percent]` values are **[9,12,25], [13,12,25], [14,11,35],
+[8,9,60], [7,9,60], [8,9,60]**. Swing targets **[-30,-20]** use the toy's
+hold point and length **16**, then detach. Direct selectors return
+**cursor, case, partner, toy, partner, null**, including lower-WORD instance
+matching. Dialog `12 -> 13` and command `9 -> 10` offsets are **[-3,-2,1]**;
+the cross-node `7 -> 8` offset is **[-9,-2,11]**. Final resource state is:
+
+```json
+{"liveReferences":[],"liveCandidateArrays":0,"liveRawFrames":[]}
+```
+
+Integration caught a dropped-command fixture bug: native varargs copy accepts
+**31 words**, not 32. The queue exports this limit and both gaze/spatial
+presets share it, preserving the forward-head and final direct-blend commands.
+Regression coverage checks the limit and reached commands, not just final
+success. This milestone adds **100 script groups and three native evidence
+groups**, bringing validation to **1583 script groups and 204 targeted
+native/server checks**. Desktop/mobile coverage checks both presets, exact
+outputs, compact input preservation, missing-frame errors, prerequisite
+errors, recovery, no overflow and no storage or game-file writes.
+The full desktop/mobile UI and saved-preference suites pass, including
+**76 save-parser groups**. The full HTTP suite passes **48 tests**;
+**129 JavaScript syntax checks**, Python compilation/Pylance syntax and
+whitespace checks pass. Original executable and tug-toy hashes are unchanged.
+
+This is spatial playback projection, not resource decompression, generated
+animation poses, live scene rendering, contact physics, positional prediction
+or general bit-for-bit x87 emulation. Earlier modes remain default-off and
+retain their observation-based adapters. Future game menus and dialogs must
+still remain inside the game container.
+
+##### Native sound playback
+
+The default-off `useNativeSoundPlayback` mode requires layered playback, not
+spatial playback. Its combined pickup/swat presets also retain the completed
+spatial, gaze/dialog and action sequences. Three native projections now
+replace request-only sound handling in this mode:
+
+| Projection | Original executable span and SHA-256 |
+| --- | --- |
+| [XSoundPlay](../web/native-sound-playback.js) | `0x48c040`, 856 bytes including catch; `d3c74036b911a64743b1a57baaa90dea319dc19f0170f6fc3799419835c71716` |
+| [GetSoundName](../web/native-sound-names.js) | `0x48c950`, 492 bytes; `b355aa3a04695080de08548159d62c1cefb68750a3ceef2727224f5773116b9c` |
+| [PlayCachedSound](../web/native-sound-cache.js) | `0x42f520`, 548 bytes including catch; `54a242d1b2613806f47cf7105411d4fded069e93449732d0736a17e93099e847` |
+| [DxSHandle::IsValid](../web/native-sound-cache.js) | `0x42eb80`, 79 bytes; `912b299c2e079e49dd8b251d52e4a59dcb82ac25cf2facccc04e7f22817a0c8b` |
+
+Sound gates preserve repeated shell/screen-saver global reads. Disabled
+playback returns the native five-zero-DWORD handle without looking up a name,
+reading FX or touching file/cache state. Enabled playback retains the original
+FX pointer and converts volume `(volume-100)*100`, pitch `pitch*pitch*pitch/100`
+and pan `pan*10` with signed DWORD wrapping and truncating division. Loop
+conversion writes a numeric byte `0` or `1`. A cache miss rebuilds FX after
+the file load, reads the byte size before locking, reloads the mixer after
+locking and reloads memory for unlock.
+
+Name lookup rewinds and locks the supplied sound-list memory, skips its header,
+reads through the requested unsigned index and joins the path with the verified
+backslash separator. The shared native name buffer remains a mutable identity
+across calls. Byte-string, NUL and LF handling is preserved; names are not
+trimmed or silently normalized. Fgets reads are explicit callback observations,
+not a new implementation of all XMemory stream parsing.
+
+Cache matching uses name, owner, converted volume/frequency/pan and a zero
+busy field. Matching increments non-`-1` ages with native wrap, resets the
+chosen age, plays the observed buffer and clears its post-play byte. A slot's
+five-DWORD `handle` is its only handle backing: slot ID, generation, validity
+word, owner and identity are not duplicated in divergent properties.
+Validation compares native identity/generation fields and clears only the
+supplied handle's low validity byte, retaining its upper bytes.
+
+Native failures are not silently presented as playback success. Cache HRESULT
+failures report a diagnostic, leave the native critical section and return a
+zero handle before the caller attempts its fallback. XSoundPlay catches its
+known native null-pointer/file errors and typed `NativeSoundNameError`
+exceptions, reports them, then applies the original byte-only invalidation.
+The name-error type is limited to the three actual native Exceptf branches;
+the original ThrowInfo resolves to `.?AVExceptf@@`. Missing observations,
+invalid projection data and arbitrary callback errors still propagate.
+There is no blanket catch or synthetic finally/unlock: exceptional partial
+state follows the recovered body rather than claiming all errors clean up.
+The UI displays native diagnostic counts and their trace details separately
+from unhandled inspection errors.
+
+`runtimeInputs.soundPlayback` supplies shell globals, the shared `nameBuffer`,
+the shared `{count,slots}` cache, buffer HRESULT observations, file-load
+results and cold-backend slot replacements/handles. The actor's `field20`
+holds explicit sound-list reads; `field24` holds observed file data and locks;
+`field28` is the mixer identity. Actual file decoding, DirectSound allocation
+and device playback remain external. Cold-slot replacement is explicitly
+marked `externalBackend` in the trace, not claimed as reconstructed allocation.
+The probe also supports `soundName`, `soundPlay`, `soundHandleValid` and
+`soundResources` operations.
+
+The **58,755 / 58,735-character** pickup/swat presets fit the 65,536-character
+input limit. Stack `soundPlay1` produces handle **[0,87,1,0,107]**; an observed
+cold load then a cache hit each produce **[1,88,1,0,108]**. The converted FX
+is **{field0:-2500,field4:10000,field8:-150,flagc:1}**. The backend sequence is
+**bufferPlay, fileLoad, coldPlay, bufferPlay**. Final list/file lock counts and
+cache depth are zero. Queue/stop debug no-ops remain native no-ops; they do not
+invent playback or cancellation.
+
+##### Sound channel routing (intentional improvement)
+
+The original game's lack of category controls is intentionally not preserved.
+[The browser audio layer](../web/audio.js) now provides four independent buses:
+
+| Stable channel key | Future menu category |
+| --- | --- |
+| `music` | Music |
+| `ambience` | Ambient/environment sounds |
+| `petVoices` | Pet voices |
+| `effects` | Toy and UI sound effects |
+
+`getSoundChannelMixer(audioContext)` shares one mixer per context.
+`setChannel(key, {volume, muted})` accepts independent partial settings with
+linear volume `0..1` and a boolean mute. `getChannel(key)` returns a copy.
+Defaults are volume `1`, unmuted, preserving prior output level. Gain changes
+use a 15 ms ramp. Mute retains the selected volume and does not stop, skip,
+reschedule or replay voices. Settings survive replacement of a preview using
+the same context, but do not leak to other contexts or write browser storage.
+
+`SoundPreview(context, defaultChannel)` supports per-event `channel` overrides.
+Routes are copied and validated before asynchronous asset preparation.
+Unclassified generic previews default to `effects`; the current original-pet
+action and breed-script callers explicitly use `petVoices`. Future music,
+ambience, toy and UI producers must assign their categories explicitly rather
+than guess them from a numeric sound ID.
+
+Channel gain sits at the browser output stage. It does **not** change native
+gates, RNG consumption, resource IDs, converted FX or cache matching. There
+is no sound-channel menu yet, by request: routing is prepared now and the menu
+will be added with the main game UI, entirely inside its container.
+
+This combined milestone adds **99 script groups and three native byte-pin
+groups**, bringing validation to **1682 script groups and 207 targeted
+native/server checks**. Audio tests verify routing, independent mute/gain,
+immutable event routes, unchanged scheduling and actual rendered PCM gain to
+within `0.00001`, plus real original-pet PCM playback and error/cleanup paths.
+The full desktop/mobile inspection UI and saved-preference suites pass,
+including both combined sound presets, native diagnostics, observation errors,
+recovery, unchanged input/storage and **76 save-parser groups**. The full HTTP
+suite passes **48 tests**; **135 JavaScript syntax checks**, Python/Pylance
+syntax and whitespace checks pass. Original executable/toy hashes remain
+unchanged.
+
+##### Native action and resource lifecycle
+
+The default-off `useNativeResourceLifecycle` mode requires primary actions,
+independently of sound and spatial playback. It closes the raw native
+`actionDone` residency branch rather than replacing the older immutable
+preview's observation-based behavior. With the mode disabled, reaching the
+previously unsupported branch still fails explicitly.
+
+The implementation separates four recovered contracts:
+
+| Module | Native evidence | Responsibility |
+| --- | --- | --- |
+| [Frame-data resolution](../web/native-frame-data.js) | `_GetRealData`, `0x451ef0` | Signed, wrapped frame extents and circular-list traversal; optional misses return null, required misses set the native decimal parameter and error `0x24`. |
+| [Script storage](../web/native-script-storage.js) | `0x4ca750`, `0x481fb0` and related vector helpers | Live pointer/count/capacity semantics, ordered allocation/free, word zeroing and forward eight-DWORD action-record copies, including packed signed shorts. |
+| [Action residency](../web/native-action-residency.js) | Completion branch `0x482a29`; unload `0x47d800` | Eligibility checks, delayed unloading, original-table restoration, downloaded-node deletion and frame-reference repair. |
+| [Frame-data destruction](../web/native-frame-data-destruction.js) | Wrapper `0x452bd0`; destructor `0x452bf0` | Cached-frame deletion and pointer clearing, memory/header cleanup, vtable changes, intrusive-list unlinking and conditional node free. |
+
+Completion retains the existing prefix and final current-action clear. The
+residency branch runs only when `flag3389 != 0` and `field32ec == 0`.
+It selects the ordinary or special action record and reads its signed-short
+`field1a`. A nonzero value, or a reference/current frame still belonging to the
+downloaded node, prevents unloading. The first eligible completion marks
+`flag3388`; a later eligible completion unloads only with `field2d64 == 0` and
+the active stack cursor at or beyond its logical end.
+
+Unloading resets downloaded word-vector lengths while retaining stale backing
+cells, restores the original action table through the native storage helpers,
+and clears the special-vector length. It destroys the captured Ballz
+receiver's downloaded node and clears that receiver's `field17c`, then rereads
+the current receiver for frame repair. An unresolved reference frame becomes
+zero; an unresolved current frame becomes the repaired reference frame.
+Callback failures preserve mutations already performed.
+
+The [execution probe](../web/tug-execution-probe.js) uses a single serializable
+registry with stable string node keys. Private geometry views read this live
+registry, including its changing next links; neither geometry nor raw-offset
+acquisition uses a stale copied frame list. Node tombstones remain available
+for diagnostics, but access through the live resolver rejects deleted keys.
+Storage, cached-frame, memory, allocation and lock observations enforce
+ownership, and malformed lifetime counters fail instead of producing invalid
+totals. Direct `resolveFrameData`, `unloadScripts` and `resourceLifetimes`
+operations make the same behavior independently inspectable.
+
+Both combined resource presets fit the **65,536-character** input budget:
+pickup is **60,475 characters**, swat **60,455**. They preserve the sound
+preset's 24 frame results, sound handles and RNG consumption. Their completion
+trace, represented as `[action, flag3388, unloaded]`, is:
+
+```text
+[0,1,false], [1,0,false], [0,1,false],
+[1,0,false], [0,1,false], [2,1,true]
+```
+
+The final completion restores six original action records into capacity eight,
+allocating **256 bytes** and freeing the old four-record buffer exactly once.
+The two spare capacity records remain untouched. Downloaded word-vector
+lengths become zero while backing cells remain `[41,42]` and `[51,52]`.
+
+Destruction locks the downloaded cache, deletes and zeroes two cached-frame
+pointers, unlocks and deletes both memory objects, frees both downloaded
+allocations, unlinks the node and frees it. The retained root/base nodes form
+a two-node ring; the downloaded tombstone self-links, has zeroed owned
+pointers and ends with the base-link vtable `0x5a76ac`. Frame 8 still resolves
+to the base node; downloaded frame 16 no longer resolves.
+
+Final lifetime observations report **one freed storage buffer, one deleted
+node, no live downloaded memory or cached frames, and zero outstanding memory
+locks**. Five original storage buffers and two original frame-data allocations
+remain intentionally resident; these are not leaked downloaded resources.
+
+**Remaining boundaries:** low-level allocation and cache/memory virtual
+destructors are explicit callback observations, not reconstructed allocators
+or frame decompression. The higher-level cleanup order, pointer clears,
+record copies, list mutations and frame repair execute in the native
+projections. Native SEH member/base unwinding is not emulated: ordinary
+callback exceptions expose partial state without invented cleanup. This is
+not a complete live scene engine, and the older immutable preview is unchanged.
+The future sound-channel menu remains deferred and must stay inside the game
+container.
+
+This milestone adds **144 script groups and four native byte-pin groups**,
+bringing validation to **1826 script groups and 211 targeted native/server
+checks**. The full desktop/mobile inspection suite verifies both resource
+presets, completion order, restored action records, linked-node cleanup, input
+immutability/budget, invalid observations and recovery. Saved-preference tests
+and **76 save-parser groups** pass, as do all **48 HTTP tests**, **143 JavaScript
+syntax checks**, Python/Pylance syntax and whitespace checks. Original
+executable/toy hashes remain unchanged.
+
+##### Native raw-frame cache lifecycle
+
+The default-off `useNativeRawFrameCache` mode requires resource lifecycle.
+It replaces the remaining raw-frame acquisition/release observations in the
+combined probe with two native projections:
+
+| Module | Verified native code | Responsibility |
+| --- | --- | --- |
+| [Raw-frame acquisition](../web/native-raw-frame-cache.js) | `GetRawFramePtr`, `0x451f80..0x452572` | Live resource-ring lookup, warm group locks, cold allocation/load, header validation, typed native error handling and indexed frame-pointer resolution. |
+| [Release and cache groups](../web/native-raw-frame-release.js) | `ReleaseRawFramePtr`, `0x452580`; maintenance in acquisition; group Attach/Detach/free at `0x4517b0`, `0x451790`, `0x4518e0` | Ordered header/group unlocks, actual embedded-link mutations, native cache-usage accounting and eviction selection. |
+
+The same registry now serves queue sequence-to-end/start flags, geometry's
+`9998` heading-load path, spatial raw-frame offsets and downloaded-frame
+destruction. There is no separate raw-frame or heading fallback in the new
+presets. Group data pointers remain live identities, not copied poses.
+The older default-off modes retain their existing behavior.
+
+Each node's `field138` selects a group from the locked header's `field496`
+array; `fieldc66` supplies the frame's byte offset within that group's locked
+data. Native memory `fieldc` is the sole lock-count backing in this mode.
+Acquisition releases the header but retains the group lock. Release performs
+a fresh live ring traversal and header lookup, unlocks the selected group,
+then rereads and unlocks the header memory. Two frames in the same group
+therefore hold two locks until their respective releases.
+
+A warm group uses `XLock(true,false)`. A cold group loads the original
+`field14 + field118 + groupIndex + ".bdt"` path with `"rb", 2, true`, then
+locks and validates its data: signed declared size against memory size,
+version **15**, and the native **78-byte** signature comparison. Native
+raw-data modification remains a reached backend callback, supplying explicit
+heading writes before subsequent geometry reads.
+
+Cache maintenance moves the acquired group through its actual intrusive
+links. Attachment and virtual free update the manager's byte usage in the
+native code, not in supplied observations. Eviction walks the older groups,
+skips locked groups, and stops at the current group or manager sentinel.
+It does not manufacture an eviction to force a budget while all eligible
+groups are protected. The underlying memory-free callback supplies only
+the actual data/size result. An emptied group can remain linked and be
+loaded again.
+
+Native failures are distinguished from malformed observations:
+
+| Failure | Result |
+| --- | --- |
+| Frame absent from the ring | Native error `0x24` with the decimal frame parameter. |
+| Null post-load group lock | Native error `6`, outside the load catch. |
+| Invalid size/signature or version | Native `9` or `10`; validation catch unlocks the group, rereads/deletes the cached group, clears the slot, unlocks the header and rethrows. |
+| Typed load error `6` or `14` | Native load catch preserves the live error code in `lastBdtLoadErrorCode`, records the generation base and remaps to `7`. |
+| Ordinary observation/callback error | Propagates unchanged, without invented native cleanup. |
+
+Only `NativeRawFrameCacheError` enters the recovered native catches. The
+loader must publish the native error globals before throwing; exception
+payloads are not substituted for the live global reads.
+
+Both combined presets retain **24 frame results**, sound handles and shared
+RNG consumption from the resource-lifecycle presets. Pickup uses **62,897
+characters**, swat **62,877**, within the **65,536-character** input limit.
+They demonstrate a
+downloaded-frame acquire/release before automatic destruction, one cold base
+group allocation/load, repeated warm accesses and one stale-group eviction.
+The manager starts at **640 bytes**, reaches **1152** on attachment, and
+returns to its **1024-byte budget** through native subtraction before the
+underlying free callback. Root/base frame buffers remain resident, the stale
+buffer is empty, downloaded cache slots are zero, and final header/group
+lock counts are all zero. The remaining original memory objects and four
+original heading/index allocations are intentionally retained.
+
+**Boundaries:** file contents, group construction, raw-data modification and
+underlying memory allocation/free are explicit observations, not archive
+decompression or a full native memory manager. Allocation callbacks own
+constructor unwinding. Native diagnostic side effects are not reconstructed;
+allocation errors `6/14` before filename initialization remain explicitly
+unsupported after the verified prefix, rather than inventing uninitialized
+native stack contents. Cartesian pose generation, rendering and physics
+remain outside this inspection mode.
+
+This milestone adds **98 script groups**: **45 acquisition/error-path tests**,
+**41 release/group-accounting tests**, and **12 integration groups**. Validation
+passes **1924 script groups**, **214 targeted native/server checks** including
+three new byte-pin groups, all **48 HTTP tests**, and **76 save-parser groups**.
+The full desktop/mobile UI verifies both presets, cache accounting, releases,
+downloaded cleanup, input budgets/immutability, errors and recovery.
+Saved-preference regressions, **147 JavaScript syntax checks**, Python/Pylance
+syntax and whitespace checks pass. Original executable/toy hashes remain
+unchanged.
+
 ##### Tug success does not guarantee a learning update
 
 The plan calls `HandleRewarded(target, emptySprite, true, false)`

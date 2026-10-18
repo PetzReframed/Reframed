@@ -55,6 +55,31 @@ export default async function (test, equal, assert) {
       new Proxy({}, { get() { throw new Error("Unexpected callback"); } }));
     equal(api.updateSwing(), undefined);
   });
+  await test("Swing hydrates a serialized target without replacing canonical pointer storage", () => {
+    const f = fixture(), peer = { id: 7 };
+    f.execution.field3364 = "peer";
+    f.world.resolveLightFrameTarget = (a, raw) => {
+      assert(a === f.actor); equal(raw, "peer"); return peer;
+    };
+    f.world.getSwingInputs = (a, target, out) => {
+      assert(a === f.actor && target === peer); out.x = 7; out.y = -9;
+    };
+    f.api.updateSwing();
+    equal(f.execution.field3364, "peer");
+    equal([f.actor.fudgers["0x298"].field10, f.actor.fudgers["0x350"].field10], [-7, 4]);
+  });
+  await test("Swing pointer hydration rejects unresolved and asynchronous non-null references", () => {
+    const f = fixture();
+    f.execution.field3364 = "peer";
+    fails(() => f.api.updateSwing(), "field3364 target");
+    f.world.resolveLightFrameTarget = () => null;
+    fails(() => f.api.updateSwing(), "resolved field3364 target");
+    f.world.resolveLightFrameTarget = () => Promise.resolve({});
+    fails(() => f.api.updateSwing(), "synchronous resolveLightFrameTarget");
+    f.execution.field3364 = 0;
+    f.world.resolveLightFrameTarget = () => null;
+    equal(f.api.updateSwing(), undefined);
+  });
   await test("Swing uses the written output, correct damping halves, and raw Fudgers", () => {
     const f = fixture(), first = f.actor.fudgers["0x298"], second = f.actor.fudgers["0x350"];
     f.execution.field3364 = {};

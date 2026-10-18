@@ -7,6 +7,7 @@ const trig = angle => {
   const radians = angle * Math.PI / 128;
   return [rounded(Math.cos(radians) * 256), rounded(Math.sin(radians) * 256)];
 };
+export { trig as nativeAngleTrig };
 
 export function rotateRawPoint(point, rotation) {
   if (!integerVector(rotation, -128, 127)) {

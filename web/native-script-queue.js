@@ -25,6 +25,7 @@
 // getStackRawFrame(actor, resources, frame) -> {fieldc: unsigned 16-bit flags}
 // releaseStackRawFrame(actor, resources, frame) -> ignored.
 // resources is the current actor.stackReset.resources identity (native +3080).
+// Optional getStackQueueResources(actor) supplies the actual Ballz receiver.
 // Capture flags before release; retain that resource through the paired release.
 // Callbacks may mutate actor/stack/input; subsequent native reads see mutations.
 // Exceptions preserve completed native writes; no rollback, pump, or playback.
@@ -33,6 +34,8 @@
 // world.compressStack = (_, stack) => queue.compressStack(stack).
 // Compression uses the shared helper's signed/wrapped cursor semantics and
 // 1,048,576-word copy budget; insertion and queue expansion remain capped at 4096.
+export const NATIVE_STACK_QUEUE_WORD_LIMIT = 31;
+
 export function createNativeScriptQueue(actor, world) {
   const fail = message => { throw new Error(`Native script queue ${message}.`); };
   const integer = (value, name, low = -2147483648, high = 2147483647) => {
@@ -77,11 +80,12 @@ export function createNativeScriptQueue(actor, world) {
     stack.field90 = length + 1;
     words[position] = word;
   }
-  function pushScript(words, length, stack = selectedStack()) {
+  // sourceOffset represents a native interior pointer without copying the source.
+  function pushScript(words, length, stack = selectedStack(), sourceOffset = 0) {
     array(words, "script words");
     integer(length, "script length");
     compressStack(stack);
-    let cursor = 0, dispatches = 0, writes = 0;
+    let cursor = sourceOffset, dispatches = 0, writes = 0;
     const take = () => read(words, cursor++);
     const operand = () => {
       const token = take();
@@ -119,7 +123,8 @@ export function createNativeScriptQueue(actor, world) {
         const step = token === 0x40000034 ? 1 : -1, mask = step > 0 ? 2 : 1;
         for (;;) {
           append(frame);
-          const resource = record(data().resources, "resources");
+          const resource = record(typeof world?.getStackQueueResources === "function"
+            ? call("getStackQueueResources") : data().resources, "resources");
           const raw = record(call("getStackRawFrame", resource, frame), "raw frame");
           const flags = integer(raw.fieldc, "raw frame.fieldc", 0, 65535);
           call("releaseStackRawFrame", resource, frame);
@@ -137,7 +142,7 @@ export function createNativeScriptQueue(actor, world) {
     const copied = [read(words, 0)];
     // The first argument is copied unconditionally; the terminator check begins
     // at argument TWO, and native storage fits the first plus 30 more words.
-    for (let index = 1; index <= 30; index++) {
+    for (let index = 1; index < NATIVE_STACK_QUEUE_WORD_LIMIT; index++) {
       const word = read(words, index);
       copied.push(word);
       if (word === 0x40000063) break;

@@ -83,6 +83,32 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/native-light-frame-update.js": ("native-light-frame-update.js", "text/javascript; charset=utf-8"),
           "/native-frame-update.js": ("native-frame-update.js", "text/javascript; charset=utf-8"),
           "/native-frame-geometry.js": ("native-frame-geometry.js", "text/javascript; charset=utf-8"),
+          "/native-secondary-playback.js": ("native-secondary-playback.js", "text/javascript; charset=utf-8"),
+          "/native-stack-controller-commands.js": ("native-stack-controller-commands.js", "text/javascript; charset=utf-8"),
+          "/native-stack-effects.js": ("native-stack-effects.js", "text/javascript; charset=utf-8"),
+          "/native-frame-requests.js": ("native-frame-requests.js", "text/javascript; charset=utf-8"),
+          "/native-stack-blocks.js": ("native-stack-blocks.js", "text/javascript; charset=utf-8"),
+          "/native-layered-actions.js": ("native-layered-actions.js", "text/javascript; charset=utf-8"),
+          "/native-stack-scheduling.js": ("native-stack-scheduling.js", "text/javascript; charset=utf-8"),
+          "/native-script-callbacks.js": ("native-script-callbacks.js", "text/javascript; charset=utf-8"),
+          "/native-stored-actions.js": ("native-stored-actions.js", "text/javascript; charset=utf-8"),
+          "/native-primary-action-commands.js": ("native-primary-action-commands.js", "text/javascript; charset=utf-8"),
+          "/native-action-transitions.js": ("native-action-transitions.js", "text/javascript; charset=utf-8"),
+          "/native-gaze-targets.js": ("native-gaze-targets.js", "text/javascript; charset=utf-8"),
+          "/native-gaze-commands.js": ("native-gaze-commands.js", "text/javascript; charset=utf-8"),
+          "/native-dialog-coordination.js": ("native-dialog-coordination.js", "text/javascript; charset=utf-8"),
+          "/native-spatial-commands.js": ("native-spatial-commands.js", "text/javascript; charset=utf-8"),
+          "/native-raw-frame-offsets.js": ("native-raw-frame-offsets.js", "text/javascript; charset=utf-8"),
+          "/native-sprite-selectors.js": ("native-sprite-selectors.js", "text/javascript; charset=utf-8"),
+          "/native-sound-playback.js": ("native-sound-playback.js", "text/javascript; charset=utf-8"),
+          "/native-sound-names.js": ("native-sound-names.js", "text/javascript; charset=utf-8"),
+          "/native-sound-cache.js": ("native-sound-cache.js", "text/javascript; charset=utf-8"),
+          "/native-frame-data.js": ("native-frame-data.js", "text/javascript; charset=utf-8"),
+          "/native-script-storage.js": ("native-script-storage.js", "text/javascript; charset=utf-8"),
+          "/native-action-residency.js": ("native-action-residency.js", "text/javascript; charset=utf-8"),
+          "/native-frame-data-destruction.js": ("native-frame-data-destruction.js", "text/javascript; charset=utf-8"),
+          "/native-raw-frame-cache.js": ("native-raw-frame-cache.js", "text/javascript; charset=utf-8"),
+          "/native-raw-frame-release.js": ("native-raw-frame-release.js", "text/javascript; charset=utf-8"),
           "/pet-willingness.js": ("pet-willingness.js", "text/javascript; charset=utf-8"),
           "/sprite-relationships.js": ("sprite-relationships.js", "text/javascript; charset=utf-8"),
           "/native-goals.js": ("native-goals.js", "text/javascript; charset=utf-8"),
@@ -122,10 +148,41 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/tests/native-light-frame-update.test.js": (WEB_ROOT.parent / "tests" / "native-light-frame-update.test.js", "text/javascript; charset=utf-8"),
           "/tests/native-frame-update.test.js": (WEB_ROOT.parent / "tests" / "native-frame-update.test.js", "text/javascript; charset=utf-8"),
           "/tests/native-frame-geometry.test.js": (WEB_ROOT.parent / "tests" / "native-frame-geometry.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-secondary-playback.test.js": (WEB_ROOT.parent / "tests" / "native-secondary-playback.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-stack-controller-commands.test.js": (WEB_ROOT.parent / "tests" / "native-stack-controller-commands.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-stack-effects.test.js": (WEB_ROOT.parent / "tests" / "native-stack-effects.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-frame-requests.test.js": (WEB_ROOT.parent / "tests" / "native-frame-requests.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-stack-blocks.test.js": (WEB_ROOT.parent / "tests" / "native-stack-blocks.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-layered-actions.test.js": (WEB_ROOT.parent / "tests" / "native-layered-actions.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-stack-scheduling.test.js": (WEB_ROOT.parent / "tests" / "native-stack-scheduling.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-script-callbacks.test.js": (WEB_ROOT.parent / "tests" / "native-script-callbacks.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-stored-actions.test.js": (WEB_ROOT.parent / "tests" / "native-stored-actions.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-primary-action-commands.test.js": (WEB_ROOT.parent / "tests" / "native-primary-action-commands.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-action-transitions.test.js": (WEB_ROOT.parent / "tests" / "native-action-transitions.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-gaze-targets.test.js": (WEB_ROOT.parent / "tests" / "native-gaze-targets.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-gaze-commands.test.js": (WEB_ROOT.parent / "tests" / "native-gaze-commands.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-dialog-coordination.test.js": (WEB_ROOT.parent / "tests" / "native-dialog-coordination.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-spatial-commands.test.js": (WEB_ROOT.parent / "tests" / "native-spatial-commands.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-raw-frame-offsets.test.js": (WEB_ROOT.parent / "tests" / "native-raw-frame-offsets.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-sprite-selectors.test.js": (WEB_ROOT.parent / "tests" / "native-sprite-selectors.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-sound-playback.test.js": (WEB_ROOT.parent / "tests" / "native-sound-playback.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-sound-names.test.js": (WEB_ROOT.parent / "tests" / "native-sound-names.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-sound-cache.test.js": (WEB_ROOT.parent / "tests" / "native-sound-cache.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-frame-data.test.js": (WEB_ROOT.parent / "tests" / "native-frame-data.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-script-storage.test.js": (WEB_ROOT.parent / "tests" / "native-script-storage.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-action-residency.test.js": (WEB_ROOT.parent / "tests" / "native-action-residency.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-frame-data-destruction.test.js": (WEB_ROOT.parent / "tests" / "native-frame-data-destruction.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-raw-frame-cache.test.js": (WEB_ROOT.parent / "tests" / "native-raw-frame-cache.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-raw-frame-release.test.js": (WEB_ROOT.parent / "tests" / "native-raw-frame-release.test.js", "text/javascript; charset=utf-8"),
           "/tests/renderer": (WEB_ROOT.parent / "tests" / "renderer.html", "text/html; charset=utf-8"),
           "/tests/renderer.test.js": (WEB_ROOT.parent / "tests" / "renderer.test.js", "text/javascript; charset=utf-8"),
           "/style.css": ("style.css", "text/css; charset=utf-8")}
 LOG = logging.getLogger("petz")
+
+
+class PetzHTTPServer(ThreadingHTTPServer):
+    # Cold module loading can overflow the standard five-connection backlog.
+    request_queue_size = 128
 
 class RequestError(ValueError):
     """Invalid HTTP query parameters."""
@@ -435,7 +492,7 @@ def main() -> None:
         store = AssetStore(args.game_dir) if args.game_dir else load_project_assets(args.assets_dir)
         audio_root = AUDIO_ROOT if args.game_dir else args.assets_dir / "audio"
         texture_root = TEXTURE_ROOT if args.game_dir else args.assets_dir / "textures"
-        server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(store, audio_root, texture_root))
+        server = PetzHTTPServer(("127.0.0.1", args.port), handler_for(store, audio_root, texture_root))
     except (OSError, AssetError) as exc:
         parser.exit(1, f"Cannot start Petz prototype: {exc}\n")
     LOG.info("Assets: %s (%s)", store.root, "original-install research mode" if args.game_dir else "project-local")

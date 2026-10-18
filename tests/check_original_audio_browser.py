@@ -1,10 +1,13 @@
 """Opt-in isolated Edge audio checks; requires the local server and Chip demo."""
 
+import argparse
 import json
 
 from playwright.sync_api import expect, sync_playwright
 
-ROOT = "http://127.0.0.1:8000"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--url", default="http://127.0.0.1:8000")
+ROOT = parser.parse_args().url.rstrip("/")
 KEY = "petz-online.original-copy.v1"
 
 
@@ -14,11 +17,15 @@ def run_action(page):
 
 
 def probe(page):
-    return page.evaluate("""() => ({
+    return page.evaluate("""async () => {
+      const {getSoundChannelMixer} = await import('/audio.js');
+      return {
       starts: audioProbe.starts, active: audioProbe.active.size,
       resumes: audioProbe.resumes, contexts: audioProbe.contexts,
-      samples: audioProbe.samples, order: audioProbe.order
-    })""")
+      samples: audioProbe.samples, order: audioProbe.order,
+      petRoutes: audioProbe.routes.every(input =>
+        input === getSoundChannelMixer(audioProbe.context).input('petVoices'))
+    }}""")
 
 
 with sync_playwright() as playwright:
@@ -27,11 +34,11 @@ with sync_playwright() as playwright:
     context.add_init_script("""
       globalThis.audioProbe = {
         starts: 0, active: new Set(), resumes: 0, contexts: 0,
-        samples: [], order: [], rejectResume: false, rejectStart: false
+        samples: [], order: [], routes: [], rejectResume: false, rejectStart: false
       };
       const OriginalAudioContext = AudioContext;
       globalThis.AudioContext = class extends OriginalAudioContext {
-        constructor(...args) { super(...args); audioProbe.contexts++; }
+        constructor(...args) { super(...args); audioProbe.contexts++; audioProbe.context = this; }
         resume() {
           audioProbe.resumes++;
           audioProbe.order.push('resume');
@@ -44,7 +51,7 @@ with sync_playwright() as playwright:
           const gain = this.createGain();
           gain.gain.value = 0;
           gain.connect(this.destination);
-          source.connect = () => connect.call(source, gain);
+          source.connect = target => { audioProbe.routes.push(target); return connect.call(source, gain); };
           source.disconnect = () => { disconnect.call(source); gain.disconnect(); };
           source.start = (...args) => {
             if (audioProbe.rejectStart) throw Error('Injected source failure');
@@ -90,10 +97,19 @@ with sync_playwright() as playwright:
     expect(page.locator("#original-action-status")).to_have_text("Completed original action 133.", timeout=15000)
     result = probe(page)
     assert result["starts"] == 2 and result["order"][0] == "resume", result
+    assert result["petRoutes"], result
     assert all(sample["nonzero"] and sample["rate"] == 22050 and sample["length"] > 0 for sample in result["samples"])
     print("PASS native DOG 133 decodes two non-silent PCM requests; audio resumes before asset fetches")
+    page.evaluate("""async () => {
+      const {getSoundChannelMixer} = await import('/audio.js');
+      getSoundChannelMixer(audioProbe.context).setChannel('petVoices', {volume: 0.4});
+    }""")
 
     run_action(page)
+    assert page.evaluate("""async () => {
+      const {getSoundChannelMixer} = await import('/audio.js');
+      return getSoundChannelMixer(audioProbe.context).getChannel('petVoices').volume;
+    }""") == 0.4
     page.locator("#original-action-stop").click()
     stopped = probe(page)["starts"]
     page.wait_for_timeout(800)

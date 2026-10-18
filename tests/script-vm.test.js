@@ -21,7 +21,7 @@ import { scanRecursiveHostChildren } from "/sprite-scene.js";
 import { findFavoriteSprite, findFavoriteToy } from "/favorite-toy.js";
 import { createToyProbeSample, probeToySearch } from "/toy-probe.js";
 import { createTugExecution, createTugPlanToken, planPhasePosition } from "/tug-execution.js";
-import { createTugExecutionSample, createTugAcquisitionSample, createTugStackSample, createTugPlaybackSample, createTugFrameSample, probeTugExecution } from "/tug-execution-probe.js";
+import { createTugExecutionSample, createTugAcquisitionSample, createTugStackSample, createTugPlaybackSample, createTugFrameSample, createTugLayeredSample, createTugSchedulingSample, createTugPrimaryActionSample, createTugGazeDialogSample, createTugSpatialSample, createTugSoundSample, createTugResourceSample, createTugFrameCacheSample, probeTugExecution } from "/tug-execution-probe.js";
 import { createTugRewardLearning, reinforceAssociation } from "/tug-reward.js";
 import runNativeResetTests from "/tests/native-action-resets.test.js";
 import runNativeDockingTests from "/tests/native-docking-actions.test.js";
@@ -48,6 +48,32 @@ import runNativePlaybackContextTests from "/tests/native-playback-context.test.j
 import runNativeLightFrameTests from "/tests/native-light-frame-update.test.js";
 import runNativeFrameUpdateTests from "/tests/native-frame-update.test.js";
 import runNativeFrameGeometryTests from "/tests/native-frame-geometry.test.js";
+import runNativeSecondaryPlaybackTests from "/tests/native-secondary-playback.test.js";
+import runNativeStackControllerCommandTests from "/tests/native-stack-controller-commands.test.js";
+import runNativeStackEffectsTests from "/tests/native-stack-effects.test.js";
+import runNativeFrameRequestTests from "/tests/native-frame-requests.test.js";
+import runNativeStackBlockTests from "/tests/native-stack-blocks.test.js";
+import runNativeLayeredActionTests from "/tests/native-layered-actions.test.js";
+import runNativeStackSchedulingTests from "/tests/native-stack-scheduling.test.js";
+import runNativeScriptCallbackTests from "/tests/native-script-callbacks.test.js";
+import runNativeStoredActionTests from "/tests/native-stored-actions.test.js";
+import runNativePrimaryActionCommandTests from "/tests/native-primary-action-commands.test.js";
+import runNativeActionTransitionTests from "/tests/native-action-transitions.test.js";
+import runNativeGazeTargetTests from "/tests/native-gaze-targets.test.js";
+import runNativeGazeCommandTests from "/tests/native-gaze-commands.test.js";
+import runNativeDialogCoordinationTests from "/tests/native-dialog-coordination.test.js";
+import runNativeSpatialCommandTests from "/tests/native-spatial-commands.test.js";
+import runNativeRawFrameOffsetTests from "/tests/native-raw-frame-offsets.test.js";
+import runNativeSpriteSelectorTests from "/tests/native-sprite-selectors.test.js";
+import runNativeSoundPlaybackTests from "/tests/native-sound-playback.test.js";
+import runNativeSoundNameTests from "/tests/native-sound-names.test.js";
+import runNativeSoundCacheTests from "/tests/native-sound-cache.test.js";
+import runNativeFrameDataTests from "/tests/native-frame-data.test.js";
+import runNativeScriptStorageTests from "/tests/native-script-storage.test.js";
+import runNativeActionResidencyTests from "/tests/native-action-residency.test.js";
+import runNativeFrameDataDestructionTests from "/tests/native-frame-data-destruction.test.js";
+import runNativeRawFrameCacheTests from "/tests/native-raw-frame-cache.test.js";
+import runNativeRawFrameReleaseTests from "/tests/native-raw-frame-release.test.js";
 import { createTransitionModel } from "/transitions.js";
 import { normalizePetzAngle, YawMotion, headAimTrace } from "/motion.js";
 import { createNativeDepthOrderState } from "/renderer.js";
@@ -101,6 +127,32 @@ await runNativePlaybackContextTests(test, equal, assert);
 await runNativeLightFrameTests(test, equal, assert);
 await runNativeFrameUpdateTests(test, equal, assert);
 await runNativeFrameGeometryTests(test, equal, assert);
+await runNativeSecondaryPlaybackTests(test, equal, assert);
+await runNativeStackControllerCommandTests(test, equal, assert);
+await runNativeStackEffectsTests(test, equal, assert);
+await runNativeFrameRequestTests(test, equal, assert);
+await runNativeStackBlockTests(test, equal, assert);
+await runNativeLayeredActionTests(test, equal, assert);
+await runNativeStackSchedulingTests(test, equal, assert);
+await runNativeScriptCallbackTests(test, equal, assert);
+await runNativeStoredActionTests(test, equal, assert);
+await runNativePrimaryActionCommandTests(test, equal, assert);
+await runNativeActionTransitionTests(test, equal, assert);
+await runNativeGazeTargetTests(test, equal, assert);
+await runNativeGazeCommandTests(test, equal, assert);
+await runNativeDialogCoordinationTests(test, equal, assert);
+await runNativeSpatialCommandTests(test, equal, assert);
+await runNativeRawFrameOffsetTests(test, equal, assert);
+await runNativeSpriteSelectorTests(test, equal, assert);
+await runNativeSoundPlaybackTests(test, equal, assert);
+await runNativeSoundNameTests(test, equal, assert);
+await runNativeSoundCacheTests(test, equal, assert);
+await runNativeFrameDataTests(test, equal, assert);
+await runNativeScriptStorageTests(test, equal, assert);
+await runNativeActionResidencyTests(test, equal, assert);
+await runNativeFrameDataDestructionTests(test, equal, assert);
+await runNativeRawFrameCacheTests(test, equal, assert);
+await runNativeRawFrameReleaseTests(test, equal, assert);
 const run = (body, seed = 1) => runTrace(script(body), [], noCalls, seed);
 const traitState = { base: 50, modifier: 12, period: 60, stamp: 0, flag12: 0 };
 const barkingInput = Object.freeze({ age: 12, petField4900: -1, searchContext: 0, adjective1: 1,
@@ -1201,6 +1253,979 @@ await test("stack machinery rejects reached missing metadata, backing memory and
 
 const playbackSample = (kind = "pickup") => createTugPlaybackSample(kind, stackCommands);
 const frameSample = (kind = "pickup") => createTugFrameSample(kind, stackCommands);
+const layeredSample = (kind = "pickup") => createTugLayeredSample(kind, stackCommands);
+const schedulingSample = (kind = "pickup") => createTugSchedulingSample(kind, stackCommands);
+const primarySample = (kind = "pickup") => createTugPrimaryActionSample(kind, stackCommands);
+const gazeSample = (kind = "pickup") => createTugGazeDialogSample(kind, stackCommands);
+const spatialSample = (kind = "pickup") => createTugSpatialSample(kind, stackCommands);
+const nativeSoundSample = (kind = "pickup") => createTugSoundSample(kind, stackCommands);
+const resourceSample = (kind = "pickup") => createTugResourceSample(kind, stackCommands);
+const frameCacheSample = (kind = "pickup") => createTugFrameCacheSample(kind, stackCommands);
+for (const kind of ["pickup", "swat"]) await test(`raw-frame cache ${kind} shares acquisition, accounting and downloaded destruction without changing playback`, () => {
+  const sample = frameCacheSample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
+  assert(before.length < 65536, "Frame cache preset must fit the UI input budget");
+  equal(JSON.stringify(sample), before);
+  equal(sample.runtimeInputs.spatialPlayback.rawFrames, undefined);
+  equal(sample.runtimeInputs.rawFrames, undefined);
+  equal(sample.runtimeInputs.frameLifecycle.rawHeadings, undefined);
+  const baseline = probeTugExecution(resourceSample(kind));
+  equal(result.randomSamples, baseline.randomSamples);
+  equal(result.soundPlayback.handles, baseline.soundPlayback.handles);
+  const frames = value => value.playback.evaluations.filter(row => row.operation.op === "frameStep")
+    .map(row => [row.result, row.actorFields.field31b8]);
+  equal(frames(result), frames(baseline));
+  equal(result.spatialPlayback.evaluations.filter(row => row.name === "rawOffset"),
+    baseline.spatialPlayback.evaluations.filter(row => row.name === "rawOffset"));
+  const cache = result.rawFrameCache, memories = result.resourceLifecycle.memories;
+  equal(cache.events.filter(row => row.name === "load").map(row => [row.key, row.path, row.mode, row.kind, row.flag]),
+    [["base-group", "Frames\\base\\0.bdt", "rb", 2, true]]);
+  equal(cache.events.filter(row => row.name === "allocate").length, 1);
+  equal(cache.events.filter(row => row.name === "evict").map(row => row.key), ["stale-group"]);
+  equal([cache.managers.manager.field34, cache.managers.manager.field38], [1024, 1024]);
+  equal([memories["stale-group"].field8, memories["stale-group"].header], [0, null]);
+  equal(memories["download-cache"].header.field496, [0, 0]);
+  assert(Object.values(memories).every(memory => memory.fieldc === 0), "All raw/header locks must balance");
+  const lifetimes = result.playback.evaluations.at(-1).result;
+  equal(lifetimes.outstandingLocks, 0);
+  equal([...lifetimes.liveGroups].sort(), ["base-group", "root-group"]);
+  equal(result.resourceLifecycle.nodes.downloaded.field4, "downloaded");
+});
+await test("raw-frame cache shared warm group retains both frame locks until paired releases", () => {
+  const sample = frameCacheSample();
+  sample.operations = [{ op: "acquireRawFrame", frame: 0 }, { op: "acquireRawFrame", frame: 7 },
+    { op: "rawFrameCacheResources" }, { op: "releaseRawFrame", frame: 0 }, { op: "rawFrameCacheResources" },
+    { op: "releaseRawFrame", frame: 7 }, { op: "rawFrameCacheResources" }];
+  const result = probeTugExecution(sample);
+  equal(result.playback.evaluations.filter(row => row.operation.op === "rawFrameCacheResources")
+    .map(row => row.result.outstandingLocks), [2, 1, 0]);
+  equal(result.playback.evaluations[0].result.fieldc, 1);
+  equal(result.playback.evaluations[1].result.fieldc, 2);
+  equal(result.rawFrameCache.events.filter(row => ["load", "allocate", "evict"].includes(row.name)), []);
+});
+await test("raw-frame cache cross-node offset frees only the stale unlocked group", () => {
+  const sample = frameCacheSample();
+  sample.operations = [{ op: "rawFrameOffset", from: 7, to: 8, ball: 0 }, { op: "rawFrameCacheResources" }];
+  const result = probeTugExecution(sample);
+  equal(result.rawFrameCache.events.filter(row => row.name === "evict").map(row => row.key), ["stale-group"]);
+  equal(result.rawFrameCache.managers.manager.field34, 1024);
+  equal(result.playback.evaluations.at(-1).result.outstandingLocks, 0);
+  equal(result.resourceLifecycle.memories["root-group"].field8, 512);
+  equal(result.resourceLifecycle.memories["base-group"].field8, 512);
+});
+for (const [opcode, first, frames] of [[0x40000034, 5, [5, 6, 7]], [0x40000035, 2, [2, 1, 0]]]) {
+  await test(`raw-frame cache sequence ${opcode.toString(16)} reads actual cached flags and releases each frame`, () => {
+    const sample = frameCacheSample();
+    sample.operations = [{ op: "queueScript", words: [opcode, first, 0x40000063] }, { op: "rawFrameCacheResources" }];
+    const result = probeTugExecution(sample);
+    equal(result.rawFrameCache.events.filter(row => row.name === "acquire").map(row => row.frame), frames);
+    equal(result.rawFrameCache.events.filter(row => row.name === "release").map(row => row.frame), frames);
+    equal(result.playback.evaluations.at(-1).result.outstandingLocks, 0);
+  });
+}
+await test("raw-frame cache missing or released observations fail explicitly and preserve input", () => {
+  for (const operation of [{ op: "acquireRawFrame", frame: 99 }, { op: "releaseRawFrame", frame: 0 }]) {
+    const sample = frameCacheSample();
+    sample.operations = [operation];
+    const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), operation.op === "acquireRawFrame" ? "0x24" : "unheld");
+    equal(JSON.stringify(sample), before);
+  }
+  const sample = frameCacheSample();
+  sample.operations = [{ op: "unloadScripts" }, { op: "acquireRawFrame", frame: 16 }];
+  rejectsFood(() => probeTugExecution(sample), "0x24");
+});
+await test("raw-frame cache lazy geometry heading load acquires and releases through the shared registry", () => {
+  const sample = frameCacheSample();
+  sample.operations = [{ op: "queueScript", words: [0x40000003, 8, 0x40000063] },
+    { op: "frameStep" }, { op: "rawFrameCacheResources" }];
+  const result = probeTugExecution(sample);
+  equal(result.rawFrameCache.events.filter(row => row.name === "acquire").map(row => row.frame), [8]);
+  equal(result.rawFrameCache.events.filter(row => row.name === "release").map(row => row.frame), [8]);
+  equal(result.resourceLifecycle.nodes.base.field144, Object.values(sample.runtimeInputs.rawFrameCache.modifications.base[0].headings));
+  equal(result.playback.evaluations.at(-1).result.outstandingLocks, 0);
+});
+await test("raw-frame cache validates cold data instead of falling back to spatial observations", () => {
+  for (const [change, code] of [
+    [sample => { sample.runtimeInputs.rawFrameCache.loads["Frames\\base\\0.bdt"].header.field4 = 14; }, 10],
+    [sample => { sample.runtimeInputs.rawFrameCache.loads["Frames\\base\\0.bdt"].header.field0 = 513; }, 9],
+    [sample => { delete sample.runtimeInputs.rawFrameCache.loads["Frames\\base\\0.bdt"]; }, null],
+  ]) {
+    const sample = frameCacheSample(); change(sample);
+    sample.operations = [{ op: "acquireRawFrame", frame: 8 }];
+    const before = JSON.stringify(sample);
+    let thrown = false;
+    try { probeTugExecution(sample); } catch (cause) {
+      thrown = true;
+      if (code !== null) equal(cause.nativeCode, code);
+      else assert(cause.message.includes("raw-frame file load observation"), "Expected missing-load observation error");
+    }
+    assert(thrown, "Invalid cold cache input must not succeed");
+    equal(JSON.stringify(sample), before);
+  }
+});
+await test("raw-frame cache is default-off and requires resource lifecycle", () => {
+  equal(probeTugExecution(resourceSample()).rawFrameCache, null);
+  const sample = frameCacheSample();
+  sample.useNativeRawFrameCache = "true";
+  rejectsFood(() => probeTugExecution(sample), "useNativeRawFrameCache must be a boolean");
+  sample.useNativeRawFrameCache = true; sample.useNativeResourceLifecycle = false;
+  rejectsFood(() => probeTugExecution(sample), "requires useNativeResourceLifecycle");
+});
+for (const code of [6, 14]) await test(`raw-frame cache publishes load error ${code} before native remapping`, () => {
+  const sample = frameCacheSample();
+  sample.runtimeInputs.rawFrameCache.loads["Frames\\base\\0.bdt"] = { error: code };
+  sample.operations = [{ op: "acquireRawFrame", frame: 8 }];
+  const before = JSON.stringify(sample);
+  let caught;
+  try { probeTugExecution(sample); } catch (cause) { caught = cause; }
+  equal(caught?.nativeCode, 7);
+  equal(JSON.stringify(sample), before);
+});
+const actionCells = record => ["field0", "field4", "field8", "fieldc", "field10",
+  "field14", "field16", "field18", "field1a", "field1c"].map(key => record[key]);
+const releasedDownloadResources = {
+  liveStorageBuffers: 5, freedStorageBuffers: 1, deletedNodes: ["downloaded"],
+  liveDataMemories: [], liveCachedFrames: [], liveDataAllocations: 2, outstandingMemoryLocks: 0,
+};
+for (const kind of ["pickup", "swat"]) await test(`resource ${kind} combines delayed unload, restored actions and live frame-ring cleanup`, () => {
+  const sample = resourceSample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
+  assert(before.length < 65536, "Resource preset must fit the actual UI budget");
+  equal(JSON.stringify(sample), before);
+  const actor = result.gazeDialog.sprites.actor, lifecycle = result.resourceLifecycle;
+  equal(lifecycle.evaluations.filter(row => row.name === "completeActionResidency")
+    .map(row => [row.action, row.flag3388, row.unloaded]),
+  [[0, 1, false], [1, 0, false], [0, 1, false], [1, 0, false], [0, 1, false], [2, 1, true]]);
+  equal([actor.actorFields.flag3389, actor.actorFields.field338c, actor.actorFields.field3394,
+    actor.actorFields.field33a4, actor.actorFields.field33a8, actor.actorFields.field3080.field17c], [0, 0, 0, 6, 8, 0]);
+  equal(actor.stackReset.normalActions.slice(0, 6).map(actionCells),
+    sample.sprites.actor.stackReset.baseActions.map(actionCells));
+  equal(actor.stackReset.normalActions.slice(6), [{}, {}]);
+  equal([actor.actorFields.field33d8, actor.actorFields.field33e4, actor.actorFields.field33b0], [0, 0, 0]);
+  equal(actor.stackReset.downloadActionIndices, [41, 42]);
+  equal(actor.stackReset.downloadOffsets, [51, 52]);
+  equal(lifecycle.storageLifetimes, [{ name: "allocate", base: 0x33a0, capacity: 8, byteSize: 256 },
+    { name: "free", count: 4 }]);
+  equal(lifecycle.dataLifetimes.map(row => row.name), ["lock", "cachedFrameDelete", "cachedFrameDelete",
+    "unlock", "memoryDelete", "memoryDelete", "allocationFree", "allocationFree", "nodeFree"]);
+  equal(lifecycle.memories["download-cache"].header.field496, [0, 0]);
+  const { root, base, downloaded } = lifecycle.nodes;
+  equal([root.field4, root.field8, base.field4, base.field8], ["base", "base", "root", "root"]);
+  equal([downloaded.field4, downloaded.field8, downloaded.field164, downloaded.field10,
+    downloaded.field144, downloaded.field138, downloaded.field0], ["downloaded", "downloaded", 0, 0, 0, 0, 0x5a76ac]);
+  equal(result.playback.evaluations.slice(-3).map(row => row.result), ["base", null, releasedDownloadResources]);
+  const baseline = probeTugExecution(nativeSoundSample(kind));
+  equal(result.playback.evaluations.filter(row => row.operation.op === "frameStep")
+    .map(row => [row.result, row.actorFields.field31b8]),
+  baseline.playback.evaluations.filter(row => row.operation.op === "frameStep")
+    .map(row => [row.result, row.actorFields.field31b8]));
+  equal(result.soundPlayback.handles, baseline.soundPlayback.handles);
+  equal(result.spatialPlayback.evaluations.filter(row => row.name === "rawOffset"),
+    baseline.spatialPlayback.evaluations.filter(row => row.name === "rawOffset"));
+});
+for (const [reference, current, expected] of [
+  [16, 18, [0, 0]], [8, 18, [8, 8]], [16, 8, [0, 8]], [8, 9, [8, 9]],
+]) await test(`resource unload repairs frame pair ${reference}/${current} against the unlinked live ring`, () => {
+  const sample = resourceSample();
+  sample.sprites.actor.execution.field3084 = reference;
+  sample.sprites.actor.execution.field31b8 = current;
+  sample.operations = [{ op: "unloadScripts" }, { op: "resourceLifetimes" }];
+  const result = probeTugExecution(sample);
+  equal([result.actorFields.field3084, result.actorFields.field31b8], expected);
+  equal(result.playback.evaluations.at(-1).result, releasedDownloadResources);
+});
+await test("resource original-action restoration feeds the existing stored-action loader", () => {
+  const sample = resourceSample();
+  sample.sprites.actor.stackReset.normalActions[0].field4 = 0;
+  sample.operations = [{ op: "unloadScripts" }, { op: "pushStoredAction", action: 0, baseFrame: -1, flag: 0 }];
+  const result = probeTugExecution(sample);
+  equal(result.playback.evaluations.at(-1).result, 1);
+  equal(actionCells(result.gazeDialog.sprites.actor.stackReset.normalActions[0]),
+    actionCells(sample.sprites.actor.stackReset.baseActions[0]));
+});
+await test("resource repeated explicit unload retains restored storage without double destruction", () => {
+  const sample = resourceSample();
+  sample.operations = [{ op: "unloadScripts" }, { op: "unloadScripts" }, { op: "resourceLifetimes" }];
+  const result = probeTugExecution(sample);
+  equal(result.playback.evaluations.at(-1).result, releasedDownloadResources);
+  equal(result.resourceLifecycle.dataLifetimes.filter(row => row.name === "nodeFree").length, 1);
+  equal(result.resourceLifecycle.storageLifetimes.filter(row => row.name === "allocate").length, 1);
+});
+await test("resource lookups distinguish a real downloaded frame from absence after destruction", () => {
+  const sample = resourceSample();
+  sample.operations = [{ op: "resolveFrameData", frame: 16, required: true }, { op: "unloadScripts" },
+    { op: "resolveFrameData", frame: 16, required: false }];
+  const result = probeTugExecution(sample);
+  equal([result.playback.evaluations[0].result, result.playback.evaluations[2].result], ["downloaded", null]);
+  sample.operations.at(-1).required = true;
+  const before = JSON.stringify(sample);
+  rejectsFood(() => probeTugExecution(sample), "XApex error 0x24");
+  equal(JSON.stringify(sample), before);
+});
+await test("resource malformed observations and allocation overflow fail explicitly without touching input", () => {
+  for (const [change, message] of [
+    [sample => { delete sample.runtimeInputs.resourceLifecycle.memories["download-cache"].header; }, "frame-data lock result"],
+    [sample => { sample.sprites.actor.execution.field33bc = 70000; }, "allocation budget"],
+    [sample => { sample.sprites.actor.stackReset.baseActions.pop(); }, "Native script storage"],
+    [sample => { sample.runtimeInputs.resourceLifecycle.nodes.downloaded.field4 = "missing"; }, "live frame-data node key"],
+  ]) {
+    const sample = resourceSample(); change(sample);
+    sample.operations = [{ op: "unloadScripts" }];
+    const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), message);
+    equal(JSON.stringify(sample), before);
+  }
+});
+await test("resource lifecycle is default-off and requires primary actions", () => {
+  equal(probeTugExecution(nativeSoundSample()).resourceLifecycle, null);
+  const sample = resourceSample();
+  sample.useNativeResourceLifecycle = "true";
+  rejectsFood(() => probeTugExecution(sample), "useNativeResourceLifecycle must be a boolean");
+  sample.useNativeResourceLifecycle = true;
+  sample.useNativePrimaryActions = false;
+  rejectsFood(() => probeTugExecution(sample), "requires useNativePrimaryActions");
+});
+await test("resource lifetime inspection rejects malformed counters instead of returning NaN or string totals", () => {
+  for (const locks of [undefined, "0", -1, NaN]) {
+    const sample = resourceSample();
+    sample.runtimeInputs.resourceLifecycle.memories["download-cache"].locks = locks;
+    sample.operations = [{ op: "resourceLifetimes" }];
+    rejectsFood(() => probeTugExecution(sample), "nonnegative memory lock count");
+  }
+  const sample = resourceSample();
+  sample.runtimeInputs.resourceLifecycle.nodes.downloaded = null;
+  sample.operations = [{ op: "resourceLifetimes" }];
+  rejectsFood(() => probeTugExecution(sample), "frame-data records");
+});
+const noSoundLocks = { listLocks: 0, fileLocks: 0, cacheDepth: 0 };
+for (const kind of ["pickup", "swat"]) await test(`native sound ${kind} integrates stack effects, cold loading and subsequent cache hits`, () => {
+  const sample = nativeSoundSample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
+  assert(before.length < 65536, "Sound preset must fit the actual UI budget");
+  equal(JSON.stringify(sample), before);
+  equal(result.soundPlayback.handles, [[0, 87, 1, 0, 107], [1, 88, 1, 0, 108], [1, 88, 1, 0, 108]]);
+  equal(result.soundPlayback.diagnostics, []);
+  equal(result.randomSamples, [0, 0, 32767, 10000, 20000, 1234, 0, 0]);
+  equal(result.playback.evaluations.at(-1).result, noSoundLocks);
+  const events = result.soundPlayback.evaluations;
+  equal(events.filter(row => ["bufferPlay", "fileLoad", "coldPlay"].includes(row.name)).map(row => row.name),
+    ["bufferPlay", "fileLoad", "coldPlay", "bufferPlay"]);
+  equal(events.filter(row => row.name === "cachePlay").map(row => [row.filename, row.fx]),
+    ["Sounds\\7.wav", "Sounds\\8.wav", "Sounds\\8.wav"].map(name =>
+      [name, { field0: -2500, field4: 10000, field8: -150, flagc: 1 }]));
+  equal(events.filter(row => row.name === "fileLoad").map(row => [row.mode, row.flags, row.option]), [["rb", 4, false]]);
+  equal(result.soundPlayback.cache.slots.map(slot => [slot.field134, slot.flag150]), [[1, 0], [0, 0]]);
+  equal(result.soundPlayback.nameBuffer.value, "Sounds\\8.wav");
+  equal(result.layeredPlayback.soundRequests.map(row => [row.soundId, row.projected, row.handle]),
+    [[7, true, [0, 87, 1, 0, 107]]]);
+  assert(result.requests.some(row => row.name === "queueStackSound" && row.nativeNoop));
+  equal(result.playback.evaluations.findLast(row => row.operation.op === "spatialResources").result,
+    { liveReferences: [], liveCandidateArrays: 0, liveRawFrames: [] });
+});
+for (const error of [6, 14, 17]) await test(`native sound load error ${error} records its native catch rather than invented playback`, () => {
+  const sample = nativeSoundSample();
+  sample.runtimeInputs.soundPlayback.loads["Sounds\\8.wav"] = { error };
+  sample.operations = [{ op: "soundPlay", id: 8, owner: 0 }, { op: "soundResources" }];
+  const result = probeTugExecution(sample);
+  equal(result.soundPlayback.handles, [[0, 0, 0, 0, 0]]);
+  equal(result.soundPlayback.diagnostics.map(row => [row.code, row.detail.error]),
+    [[error === 17 ? "unknown-sound-file-error" : "sound-file-not-found", error]]);
+  assert(!result.soundPlayback.evaluations.some(row => row.name === "coldPlay"));
+  equal(result.playback.evaluations.at(-1).result, noSoundLocks);
+});
+await test("native sound cached HRESULT failure reports before the fallback load failure", () => {
+  const sample = nativeSoundSample();
+  sample.runtimeInputs.soundPlayback.bufferResults["buffer-7"] = -2147467259;
+  sample.runtimeInputs.soundPlayback.loads["Sounds\\7.wav"] = { error: 6 };
+  sample.operations = [{ op: "soundPlay", id: 7, owner: 0 }, { op: "soundResources" }];
+  const result = probeTugExecution(sample);
+  equal(result.soundPlayback.diagnostics.map(row => row.source), ["cache", "playback"]);
+  equal(result.soundPlayback.diagnostics[0].hresult, -2147467259);
+  equal(result.soundPlayback.handles, [[0, 0, 0, 0, 0]]);
+  equal(result.playback.evaluations.at(-1).result, noSoundLocks);
+});
+await test("native sound genuine name exceptions use the caller's native catch", () => {
+  const sample = nativeSoundSample();
+  sample.operations = [{ op: "soundPlay", id: 99, owner: 0 }, { op: "soundResources" }];
+  const result = probeTugExecution(sample);
+  equal(result.soundPlayback.handles, [[0, 0, 0, 0, 0]]);
+  equal(result.soundPlayback.diagnostics[0].code, "sound-name-error");
+  assert(result.soundPlayback.diagnostics[0].detail.message.includes("Bad sound number"));
+  equal(result.playback.evaluations.at(-1).result, noSoundLocks);
+});
+await test("native sound disabled gates leave caches and file memory untouched", () => {
+  for (const disable of [
+    sample => { sample.sprites.actor.execution.flag18 = 0; },
+    sample => { sample.runtimeInputs.soundPlayback.shlGlobals.flag3ec = 0; },
+  ]) {
+    const sample = nativeSoundSample(); disable(sample);
+    sample.operations = [{ op: "soundPlay", id: 999, owner: 0 }, { op: "soundResources" }];
+    const result = probeTugExecution(sample);
+    equal(result.soundPlayback.handles, [[0, 0, 0, 0, 0]]);
+    equal(result.soundPlayback.diagnostics, []);
+    equal(result.soundPlayback.evaluations.map(row => row.name), ["play"]);
+    equal(result.playback.evaluations.at(-1).result, noSoundLocks);
+  }
+});
+await test("native sound handle validation invalidates only the live handle's low validity byte", () => {
+  const sample = nativeSoundSample();
+  sample.operations = [{ op: "soundHandleValid", handle: [0, 999, 0x123401, 0, 107] }];
+  const before = JSON.stringify(sample), result = probeTugExecution(sample);
+  equal(result.playback.evaluations[0].result, 0);
+  equal(result.playback.evaluations[0].operation.handle, [0, 999, 0x123400, 0, 107]);
+  equal(result.soundPlayback.cache.slots[0].handle, [0, 87, 1, 0, 107]);
+  equal(JSON.stringify(sample), before);
+});
+await test("native sound observation faults propagate without mutating input or masquerading as native catches", () => {
+  for (const [change, message] of [
+    [sample => { delete sample.runtimeInputs.soundPlayback.loads["Sounds\\8.wav"]; }, "sound-file load result"],
+    [sample => { delete sample.runtimeInputs.soundPlayback.coldPlays["Sounds\\8.wav"]; }, "cold backend handle"],
+    [sample => { sample.sprites.actor.execution.field20.lines.pop(); }, "reached sound-list line"],
+  ]) {
+    const sample = nativeSoundSample(); change(sample);
+    sample.operations = [{ op: "soundPlay", id: 8, owner: 0 }];
+    const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), message);
+    equal(JSON.stringify(sample), before);
+  }
+});
+await test("native sound is independent of spatial mode but requires layered playback and remains default-off", () => {
+  equal(probeTugExecution(spatialSample()).soundPlayback, null);
+  const sample = nativeSoundSample();
+  sample.useNativeSpatialPlayback = false;
+  sample.operations = [{ op: "soundPlay", id: 7, owner: 0 }];
+  equal(probeTugExecution(sample).soundPlayback.handles, [[0, 87, 1, 0, 107]]);
+  sample.useNativeSoundPlayback = "true";
+  rejectsFood(() => probeTugExecution(sample), "useNativeSoundPlayback must be a boolean");
+  sample.useNativeSoundPlayback = true;
+  sample.useNativeLayeredPlayback = false;
+  rejectsFood(() => probeTugExecution(sample), "requires useNativeLayeredPlayback");
+});
+const noSpatialResources = { liveReferences: [], liveCandidateArrays: 0, liveRawFrames: [] };
+for (const kind of ["pickup", "swat"]) await test(`spatial ${kind} preset computes offsets, swings and yields with balanced resources`, () => {
+  const sample = spatialSample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
+  assert(before.length < 65536, "Spatial preset must fit the actual UI budget");
+  equal(JSON.stringify(sample), before);
+  assert(sample.operations.filter(row => row.op === "queueScript").every(row => row.words.length <= 31));
+  const evaluations = result.playback.evaluations, steps = evaluations.filter(row => row.operation.op === "frameStep").slice(-6);
+  equal(steps.map(row => row.result), [0, 0, 0, 0, 0, 1]);
+  equal(steps.map(row => [row.actorFields.field31b8, row.actorFields.field3244, row.actorFields.field3248]),
+    [[9, 12, 25], [13, 12, 25], [14, 11, 35], [8, 9, 60], [7, 9, 60], [8, 9, 60]]);
+  equal(steps.map(row => row.actorFields.field3364), ["toy", "toy", null, null, null, null]);
+  equal([steps[0].fudgers["0x298"].field10, steps[0].fudgers["0x350"].field10,
+    steps[0].fudgers["0x298"].fielda8], [-30, -20, 16]);
+  equal(steps.slice(0, 3).map(row => [row.actorFields.field324c, row.actorFields.field3250, row.actorFields.field3254]),
+    [[0, 0, 0], [-3, -2, 1], [0, 0, 0]]);
+  equal(evaluations.filter(row => row.operation.op === "spriteSelector").map(row => row.result),
+    ["cursor", "case", "partner", "toy", "partner", null]);
+  equal(result.spatialPlayback.evaluations.filter(row => row.name === "rawOffset")
+    .map(row => [row.from, row.to, row.result]),
+  [[12, 13, { x: -3, y: -2, z: 1 }], [7, 8, { x: -9, y: -2, z: 11 }], [9, 10, { x: -3, y: -2, z: 1 }]]);
+  equal(evaluations.at(-1).result, noSpatialResources);
+  const references = result.spatialPlayback.referenceLifetimes;
+  equal(references.filter(row => row.name === "allocate").map(row => row.id).sort(),
+    references.filter(row => row.name === "release").map(row => row.id).sort());
+  const releases = result.spatialPlayback.rawFrameLifetimes.filter(row => row.name === "release");
+  equal(releases.map(row => [row.frame, row.root, row.count]),
+    [[12, false, 0], [13, false, 0], [7, true, 0], [8, false, 0], [9, false, 0], [10, false, 0]]);
+  for (const [id, node] of Object.entries(result.gazeDialog.sprites.actor.scriptReferences.nodes)) {
+    assert(!id.startsWith("@selector:"));
+    equal([node.field4, node.field8], [id, id]);
+  }
+  equal([result.actorFields.field335c, result.actorFields.field3360], ["swing", "swing"]);
+});
+for (const [preferred, busy, entries, available, expected] of [
+  ["busyPet", 1, ["busyPet", "partner"], true, "busyPet"],
+  ["toy", 1, ["busyPet", "partner"], true, "partner"],
+  [null, 1, ["busyPet"], true, null],
+  [null, 0, [], true, null],
+  [null, 0, [], false, null],
+]) await test(`spatial peer selection ${JSON.stringify([preferred, busy, entries, available])} releases native references`, () => {
+  const sample = spatialSample();
+  sample.sprites.actor.execution.field3cdc = preferred;
+  sample.runtimeInputs.spatialPlayback.busyPredicates.busyPet = busy;
+  sample.runtimeInputs.spatialPlayback.candidates.actor = { entries, available };
+  sample.operations = [{ op: "spriteSelector", receiver: "actor", token: 3 }, { op: "spatialResources" }];
+  const result = probeTugExecution(sample);
+  equal(result.playback.evaluations[0].result, expected);
+  equal(result.playback.evaluations[1].result, noSpatialResources);
+});
+await test("spatial same-frame acquisition retains both leases and releases the root twice", () => {
+  const sample = spatialSample();
+  sample.operations = [{ op: "rawFrameOffset", from: 7, to: 7, ball: 0 }, { op: "spatialResources" }];
+  const result = probeTugExecution(sample);
+  equal(result.playback.evaluations[0].result, { x: 0, y: 0, z: 0 });
+  equal(result.playback.evaluations[1].result, noSpatialResources);
+  equal(result.spatialPlayback.rawFrameLifetimes.map(row => [row.name, row.count]),
+    [["acquire", 1], ["acquire", 2], ["release", 1], ["release", 0]]);
+});
+await test("spatial swing follows the selected target hold point instead of legacy canned inputs", () => {
+  const sample = spatialSample();
+  sample.runtimeInputs.frameLifecycle.holdPoints.toy = { x: 18, y: -22 };
+  sample.runtimeInputs.frameLifecycle.swing = { x: 900, y: 900 };
+  const result = probeTugExecution(sample), steps = result.playback.evaluations.filter(row => row.operation.op === "frameStep");
+  equal([steps.at(-6).fudgers["0x298"].field10, steps.at(-6).fudgers["0x350"].field10], [-18, 11]);
+});
+await test("spatial inputs fail explicitly without mutating the caller", () => {
+  for (const [change, message] of [
+    [sample => { delete sample.runtimeInputs.spatialPlayback.rawFrames[13]; }, "XApex error 0x24"],
+    [sample => { delete sample.runtimeInputs.spatialPlayback.candidates.actor; }, "ordered candidate observations"],
+    [sample => { sample.runtimeInputs.spatialPlayback.busyPredicates.busyPet = 256; }, "native boolean byte"],
+    [sample => { delete sample.runtimeInputs.gazeDialog.referenceHeads.case; }, "list head node/key"],
+    [sample => { delete sample.runtimeInputs.frameLifecycle.holdPoints.toy; }, "swing target's hold point"],
+  ]) {
+    const sample = spatialSample(); change(sample);
+    const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), message);
+    equal(JSON.stringify(sample), before);
+  }
+});
+await test("spatial playback stays default-off and requires gaze/dialog", () => {
+  equal(probeTugExecution(gazeSample()).spatialPlayback, null);
+  for (const [change, message] of [
+    [sample => { sample.useNativeSpatialPlayback = "true"; }, "useNativeSpatialPlayback must be a boolean"],
+    [sample => { sample.useNativeGazeDialog = false; }, "requires useNativeGazeDialog"],
+  ]) {
+    const sample = spatialSample(); change(sample);
+    rejectsFood(() => probeTugExecution(sample), message);
+  }
+});
+for (const kind of ["pickup", "swat"]) await test(`gaze/dialog ${kind} preset follows targets and hands off real peer queues`, () => {
+  const sample = gazeSample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
+  assert(before.length < 65536, "Gaze/dialog preset must fit the actual UI budget");
+  assert(sample.operations.filter(row => row.op === "queueScript").every(row => row.words.length <= 31));
+  assert(result.gazeDialog.evaluations.some(row => row.name === "command" && row.opcode === 0x4000001e),
+    "The varargs boundary must not drop the forward-head command");
+  equal(JSON.stringify(sample), before);
+  const steps = result.playback.evaluations.filter(row => row.operation.op === "frameStep");
+  equal(steps.map(row => row.result), [0, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 2, 2, 0, 1, 1, 1]);
+  equal(steps.map(row => row.actorFields.field31b8), [12, 12, 8, 8, 8, 8, 14, 14, 14, 8, 9, 10, 11, 12, 12, 12, 12]);
+  equal(steps.slice(-3).map(row => [row.actorFields.field3244, row.actorFields.field3248]), [[13, 33], [14, 66], [-1, 0]]);
+  equal(result.randomSamples, [0, 0, 32767, 10000, 20000, 1234]);
+  const peer = result.gazeDialog.sprites.partner;
+  equal([peer.actorFields.field1d8, peer.actorFields.field2df0, peer.actorFields.field2d64,
+    peer.stackReset.activeStack, peer.stackReset.stacks.main.field98], [2, 5, 1, "next", 2]);
+  equal(peer.stackReset.capturedValues.slice(0, 6), [4, 5, 6, 7, 8, 9]);
+  equal(peer.stackReset.stacks.next.words.slice(0, peer.stackReset.stacks.next.field90), [0x40000001, 0x40000013]);
+  equal(result.primaryActions.lastScriptIndices.partner, [-1, 1, -1, -1]);
+  equal(result.gazeDialog.evaluations.filter(row => row.name === "stopWaitingForOtherPet")
+    .map(row => [row.sender, row.receiver, row.actorFields.field1d8, row.actorFields.field2df0]),
+  [["actor", "partner", 2, 5], ["partner", "actor", 1, 2]]);
+  assert(result.requests.filter(row => row.name === "notifyStackPlaybackOtherPet").every(row => row.projected));
+  assert(JSON.stringify(result).length > 0, "Raw links must remain serializable");
+});
+await test("gaze/dialog shared head/body reference list attaches and returns to self links", () => {
+  const sample = gazeSample();
+  sample.operations.splice(sample.operations.findIndex(row => row.op === "stopWaitingForOtherPet"));
+  sample.operations.splice(-2);
+  const attached = probeTugExecution(sample).gazeDialog.sprites.actor;
+  equal(attached.scriptReferences.nodes["partner-refs"], { field4: "body", field8: "head" });
+  equal([attached.actorFields.field337c, attached.actorFields.field3380,
+    attached.actorFields.field336c, attached.actorFields.field3370], ["partner-refs", "body", "head", "partner-refs"]);
+  equal([attached.actorFields.field3374, attached.actorFields.field3384], ["partner", "partner"]);
+  const detached = probeTugExecution(gazeSample()).gazeDialog.sprites.actor;
+  equal(detached.scriptReferences.nodes["partner-refs"], { field4: "partner-refs", field8: "partner-refs" });
+  equal([detached.actorFields.field337c, detached.actorFields.field3380,
+    detached.actorFields.field336c, detached.actorFields.field3370], ["head", "head", "body", "body"]);
+});
+await test("gaze/dialog same-frame alignment corrects user gaze before target following", () => {
+  const result = probeTugExecution(gazeSample());
+  const steps = result.playback.evaluations.filter(row => row.operation.op === "frameStep").slice(9);
+  equal([steps[1].actorFields.field31f8, steps[1].fudgers["0x408"].field10], [-126, 126]);
+  equal(steps.slice(2, 4).map(row => [row.actorFields.field3374, row.actorFields.field3384]), [
+    ["partner", "partner"], ["partner", "partner"],
+  ]);
+  assert(result.gazeDialog.evaluations.some(row => row.name === "setTargetLocation"));
+  assert(result.gazeDialog.evaluations.some(row => row.name === "makeFocusRectBall"));
+});
+await test("gaze/dialog canonical captures feed the frame pass even with a stale legacy array", () => {
+  const sample = gazeSample();
+  sample.sprites.actor.execution.field2df8 = [900, 901, 902];
+  const result = probeTugExecution(sample);
+  equal(result.playback.evaluations.filter(row => row.operation.op === "frameStep")
+    .slice(-3).map(row => row.actorFields.field3244), [13, 14, -1]);
+  equal(result.actorFields.field2df8, [900, 901, 902]);
+});
+await test("gaze/dialog actionDone notifies a waiting peer through the native helper", () => {
+  const sample = gazeSample();
+  sample.sprites.partner.execution.field1d8 = 2;
+  sample.operations.splice(sample.operations.findIndex(row => row.op === "queueScript"));
+  const result = probeTugExecution(sample);
+  equal([result.gazeDialog.sprites.partner.actorFields.field1d8,
+    result.gazeDialog.sprites.partner.stackReset.activeStack], [1, "next"]);
+  equal(result.gazeDialog.evaluations.filter(row => row.name === "stopWaitingForOtherPet").length, 1);
+});
+await test("gaze/dialog ready-loop block performs real handoff before skipping the loop", () => {
+  const sample = gazeSample();
+  Object.assign(sample.sprites.actor.stackReset.stacks.main, {
+    words: [0x40000058, 7, 0x40000011, 8, ...Array(252).fill(0)], field90: 4, field98: 0,
+  });
+  sample.operations = [{ op: "scriptStep", context: {} }];
+  const result = probeTugExecution(sample);
+  equal(result.playback.evaluations[0].result, { kind: "frame", frame: 8, continuation: 0x484a86 });
+  equal([result.gazeDialog.sprites.partner.actorFields.field1d8,
+    result.gazeDialog.sprites.partner.actorFields.field2df0], [2, 5]);
+});
+await test("gaze/dialog rejects missing observations and exhausted shared RNG without modifying input", () => {
+  for (const [change, message] of [
+    [sample => { delete sample.runtimeInputs.gazeDialog.referenceHeads.partner; }, "list head node/key"],
+    [sample => { delete sample.runtimeInputs.gazeDialog.spriteSelectors.actor[3]; }, "sprite selector 3 for actor"],
+    [sample => { sample.randomSequence.pop(); }, "randomSequence exhausted"],
+  ]) {
+    const sample = gazeSample(); change(sample);
+    const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), message);
+    equal(JSON.stringify(sample), before);
+  }
+});
+await test("gaze/dialog null dialog peer is an explicit error, not a successful no-op", () => {
+  const sample = gazeSample();
+  Object.assign(sample.sprites.actor.stackReset.stacks.main, {
+    words: [0x4000000e, 99, 7, ...Array(253).fill(0)], field90: 3, field98: 0,
+  });
+  sample.operations = [{ op: "scriptStep", context: {} }];
+  sample.runtimeInputs.gazeDialog.spriteSelectors.actor[3] = null;
+  rejectsFood(() => probeTugExecution(sample), "non-null dialog peer");
+});
+await test("gaze/dialog mode stays default-off and requires the complete primary-action chain", () => {
+  equal(probeTugExecution(primarySample()).gazeDialog, null);
+  for (const [change, message] of [
+    [sample => { sample.useNativeGazeDialog = "true"; }, "useNativeGazeDialog must be a boolean"],
+    [sample => { sample.useNativePrimaryActions = false; }, "requires useNativePrimaryActions"],
+    [sample => { sample.useNativeGazeDialog = false; }, "unsupported reached opcode 0x4000003c"],
+  ]) {
+    const sample = gazeSample(); change(sample);
+    rejectsFood(() => probeTugExecution(sample), message);
+  }
+});
+await test("primary action presets compose stored variants, nested recall, layers and native transitions", () => {
+  for (const kind of ["pickup", "swat"]) {
+    const sample = primarySample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
+    assert(before.length < 65536, "Primary preset must fit the UI budget");
+    equal(JSON.stringify(sample), before);
+    const steps = result.playback.evaluations.filter(row => row.operation.op === "frameStep");
+    equal(steps.map(row => row.result), [0, 0, 1, 1, 1, 1, 0, 1, 1]);
+    equal(steps.map(row => row.actorFields.field31b8), [12, 12, 8, 8, 8, 8, 14, 14, 14]);
+    equal(steps.map(row => row.actorFields.field2d64), [1, 1, 0, 0, 0, 0, 0, 0, 0]);
+    equal(steps.map(row => row.actorFields.field3280), [11, 12, 12, 9, 10, -1, -1, -1, -1]);
+    equal(result.primaryActions.evaluations.filter(row => row.name === "pushStoredAction").map(row => row.args),
+      [[0, 0, false], [0, 1, false], [1, -1, 0], [1, 1, 0], [2, -1, 0]]);
+    equal(result.primaryActions.lastScriptIndices.actor, [-1, 1, -1, -1]);
+    equal([result.actorFields.field2dc0, result.actorFields.field302c], [4, 1]);
+    equal(result.primaryActions.diagnostics, []);
+    equal(result.randomSamples, [0]);
+    equal(result.frameLifecycle.drawRect, { left: 165, top: -10, right: 205, bottom: 50 });
+  }
+});
+await test("primary stored scripts append native action boundaries and preserve the original source words", () => {
+  const sample = primarySample();
+  sample.operations = [{ op: "pushStoredAction", action: 1, baseFrame: 1, flag: false }];
+  const before = JSON.stringify(sample), result = probeTugExecution(sample);
+  const main = result.stackMachinery.stackReset.stacks.main;
+  equal(main.words.slice(0, main.field90), [0x40000001, 0x40000002, 1, 11, 12, 0x40000003, 0x40000001]);
+  equal(result.playback.evaluations[0].result, 1);
+  equal(result.actorFields.field2dc0, 0);
+  equal(JSON.stringify(sample), before);
+});
+await test("primary transition builder returns explicit five-word output without guessing missing edges", () => {
+  const sample = primarySample();
+  sample.operations = [{ op: "buildTransition", from: 0, to: 1, output: [-1, -1, -1, -1, -1] },
+    { op: "buildTransition", from: 1, to: 0, output: [-1, -1, -1, -1, -1] }];
+  const result = probeTugExecution(sample);
+  equal(result.playback.evaluations.map(row => row.result),
+    [{ success: true, output: [2, -1, -1, -1, -1] }, { success: true, output: [3, -1, -1, -1, -1] }]);
+  sample.sprites.actor.stackReset.neutralGraph.normalWords.fill(0);
+  equal(probeTugExecution(sample).playback.evaluations.map(row => row.result.success), [false, false]);
+  equal(sample.operations[0].output, [-1, -1, -1, -1, -1]);
+});
+await test("primary transition suppression and stored-action exit share the same native byte", () => {
+  const sample = primarySample();
+  sample.operations = [{ op: "suppressAutoTransition" }, { op: "transitionToState", state: 1 },
+    { op: "pushStoredAction", action: 2, baseFrame: 0, flag: false }];
+  const result = probeTugExecution(sample), rows = result.playback.evaluations;
+  equal(rows[0].actorFields.flag3015, 1);
+  equal(rows[1].result, false);
+  equal(rows[1].stackReset.stacks.main.field90, 1);
+  equal([result.actorFields.flag3015, result.actorFields.field3028], [0, 1]);
+  assert(!Object.hasOwn(result.actorFields, "field3015"), "Suppression must remain a byte projection");
+});
+await test("primary unset recall records a native diagnostic and uses the native selector continuation", () => {
+  const sample = primarySample(), main = sample.sprites.actor.stackReset.stacks.main;
+  Object.assign(main, { words: [0x40000028, 1, 1, 7, ...Array(252).fill(0)], field90: 4, field98: 0 });
+  sample.operations = [{ op: "scriptStep" }];
+  const result = probeTugExecution(sample);
+  equal(result.primaryActions.diagnostics, [{ code: "recall-unset", detail: { action: 1, index: -1 } }]);
+  equal(result.playback.evaluations[0].result.frame, 11);
+  equal(result.actorFields.field2dc0, 1);
+  assert(result.requests.some(row => row.name === "primaryActionDiagnostic"), "Diagnostic must be visible in the request trace");
+});
+await test("primary store mirrors the selected index into the real peer projection without changing input", () => {
+  const sample = primarySample(), main = sample.sprites.actor.stackReset.stacks.main;
+  Object.assign(main, { words: [0x40000029, 1, 1, 7, ...Array(252).fill(0)], field90: 4, field98: 0 });
+  sample.runtimeInputs.stackPlayback.otherPet = "cursor";
+  Object.assign(sample.sprites.cursor, { execution: { field339c: 4 },
+    stackReset: { lastScriptIndices: [-1, -1, -1, -1] } });
+  sample.operations = [{ op: "scriptStep" }];
+  const before = JSON.stringify(sample), result = probeTugExecution(sample);
+  equal(result.primaryActions.lastScriptIndices, { actor: [-1, 1, -1, -1], cursor: [-1, 1, -1, -1] });
+  equal(JSON.stringify(sample), before);
+});
+await test("primary resource command RAND composes with locomotion and reward on the same stream", () => {
+  const sample = primarySample();
+  sample.useNativeRewardLearning = true; sample.randomSequence = [0, 380, 8];
+  const source = sample.runtimeInputs.actionScheduling.sourceWords[100];
+  source.splice(1, 0, 0x40000021, 0x4000002f, 7, 9); source[0] += 4;
+  sample.sprites.actor.stackReset.normalActions[2].field1c += 4;
+  sample.sprites.actor.stackReset.normalActions[3].field1c += 4;
+  const result = probeTugExecution(sample);
+  equal(result.randomSamples, [0, 380, 8]);
+  equal(result.rewardLearning.associations.values, [2, 1, 1]);
+  equal(result.primaryActions.lastScriptIndices.actor[1], 1);
+});
+await test("primary action missing resource, allocation or prerequisite failures remain explicit and atomic to callers", () => {
+  for (const [change, message] of [
+    [sample => { sample.useNativePrimaryActions = "true"; }, "must be a boolean"],
+    [sample => { sample.useNativeActionScheduling = false; }, "require useNativeActionScheduling"],
+    [sample => { delete sample.runtimeInputs.actionScheduling.sourceWords[200]; }, "script words for source 200"],
+    [sample => { sample.sprites.actor.stackReset.stackSlots[1] = null; }, "stack"],
+    [sample => { delete sample.sprites.actor.stackReset.neutralGraph; }, "neutral graph"],
+  ]) {
+    const sample = primarySample(); change(sample); const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), message);
+    equal(JSON.stringify(sample), before);
+  }
+  equal(probeTugExecution(schedulingSample()).primaryActions, null);
+});
+await test("primary absent own script source returns native minus one without reaching action metadata", () => {
+  const sample = primarySample();
+  sample.sprites.actor.execution.field33c4 = 0;
+  sample.operations = [{ op: "pushStoredAction", action: 999, baseFrame: -1, flag: false }];
+  const result = probeTugExecution(sample);
+  equal(result.playback.evaluations[0].result, -1);
+  equal(result.actorFields.field2dc0, 0);
+  equal(result.stackMachinery.stackReset.stacks.main.field90, 1);
+});
+await test("primary action histories and peer index readback are independent snapshots", () => {
+  const sample = primarySample();
+  sample.sprites.unused = null;
+  const result = probeTugExecution(sample);
+  const first = result.primaryActions.evaluations.find(row => row.name === "pushStoredAction");
+  result.stackMachinery.stackReset.stacks.main.words[0] = 99;
+  result.stackMachinery.stackReset.lastScriptIndices[1] = 99;
+  equal(first.stackReset.stacks.main.words[0], 0x40000001);
+  equal(first.stackReset.lastScriptIndices, [-1, -1, -1, -1]);
+  equal(result.primaryActions.lastScriptIndices.actor, [-1, 1, -1, -1]);
+  equal(sample.sprites.actor.stackReset.lastScriptIndices, [-1, -1, -1, -1]);
+});
+await test("scheduling presets compose nested primary blocks and actual secondary installs and restarts", () => {
+  for (const kind of ["pickup", "swat"]) {
+    const sample = schedulingSample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
+    assert(before.length < 65536, "Scheduling preset must fit the UI budget");
+    equal(JSON.stringify(sample), before);
+    equal(result.randomSamples, [0, 0, 0]);
+    const steps = result.playback.evaluations.filter(row => row.operation.op === "frameStep");
+    equal(steps.map(row => row.result), [0, 0, 0, 0, 0, 0, 1, 1, 1, 1]);
+    equal(steps.map(row => row.actorFields.field2fc0), [3, 3, 2, 3, 3, 2, 0, 0, 0, 0]);
+    equal(steps.map(row => [row.actorFields.field3280, row.actorFields.field3284]),
+      [[6, 9], [7, 9], [7, 9], [6, -1], [7, -1], [7, -1], [6, -1], [7, -1], [-1, -1], [-1, -1]]);
+    equal(result.actionScheduling.evaluations.filter(row => row.name === "pushLayeredAction").map(row => row.args),
+      [[0, -1, 3, 0, 8], [1, -1, 2, 1, 9], [1, -1, 1, 1, -1],
+        [0, -1, 2, 0, -1], [0, -1, 1, 0, -1]]);
+    equal(result.frameLifecycle.drawRect, { left: 163, top: 58, right: 203, bottom: 118 });
+  }
+});
+await test("scheduling callback dispatch preserves native receiver differences and one shared RNG stream", () => {
+  const sample = schedulingSample();
+  sample.operations = [{ op: "petScriptCallback", type: 0, parameter: 50 },
+    { op: "baseScriptCallback", type: 1, parameter: 0 },
+    { op: "petScriptCallback", type: 1, parameter: 0 },
+    { op: "petScriptCallback", type: 2, parameter: 0 }];
+  sample.randomSequence = [196, 4];
+  sample.runtimeInputs.actionScheduling.canSoundAdult = 258;
+  const result = probeTugExecution(sample);
+  equal(result.playback.evaluations.map(row => row.result), [1, 1, 2, 1]);
+  equal(result.randomSamples, [196, 4]);
+});
+await test("scheduling nested conditions and else paths resume the same primary cursor across yields", () => {
+  for (const [global, expected] of [[0, [7, 7, 7, 7, 9]], [1, [8, 8, 9]]]) {
+    const sample = schedulingSample();
+    sample.runtimeInputs.actionScheduling.callbackGlobals.field30 = global;
+    const words = [0x40000055, 2, 0x40000056, 2, 0, 0x40000055, 2, 7,
+      0x40000011, 0x40000011, 0x40000059, 8, 0x40000011, 0x40000011, 9];
+    Object.assign(sample.sprites.actor.stackReset.stacks.main, { words, field90: words.length, field98: 0 });
+    sample.operations = expected.map(() => ({ op: "scriptStep" }));
+    const result = probeTugExecution(sample);
+    equal(result.playback.evaluations.map(row => row.result.frame), expected);
+    equal(result.actorFields.field2fc0, 0);
+    equal(result.randomSamples, []);
+  }
+});
+await test("scheduling locomotion reward command sound pet callback and chance share ordered RNG", () => {
+  const sample = schedulingSample();
+  sample.useNativeRewardLearning = true;
+  sample.randomSequence = [0, 380, 8, 0, 196, 0, 0];
+  const words = sample.operations.find(row => row.op === "queueScript").words;
+  words.splice(0, 1, 0x4000002f, 7, 9, 0x40000046, 7, 0x40000056, 0, 50, 0x40000011);
+  const queueIndex = sample.operations.findIndex(row => row.op === "queueScript");
+  sample.operations.splice(queueIndex, 1, { op: "queueScript", words: [...words.slice(0, 24), 0x40000063] },
+    { op: "queueScript", words: words.slice(24) });
+  const result = probeTugExecution(sample);
+  equal(result.randomSamples, [0, 380, 8, 0, 196, 0, 0]);
+  equal(result.rewardLearning.associations.values, [2, 1, 1]);
+  equal(result.layeredPlayback.soundRequests[0].soundId, 7);
+  equal(result.actionScheduling.evaluations.find(row => row.name === "petScriptCallback").result, 1);
+});
+await test("scheduling infinite blocks retain native 999 repeats but obey the bounded instruction budget", () => {
+  const sample = schedulingSample();
+  Object.assign(sample.sprites.actor.stackReset.stacks.main,
+    { words: [0x40000055, 999, 0x40000011], field90: 3, field98: 0 });
+  sample.operations = [{ op: "scriptStep" }];
+  const before = JSON.stringify(sample);
+  rejectsFood(() => probeTugExecution(sample), "4096");
+  equal(JSON.stringify(sample), before);
+});
+await test("scheduling source variants install into existing queues and reset all native layer state", () => {
+  const sample = schedulingSample();
+  sample.operations = [{ op: "installLayer", action: 0, baseFrame: 1, repeats: 2, slot: 0, extra: 5 },
+    { op: "layerRemaining", slot: 0 }, { op: "secondaryStep" }, { op: "resetLayer", slot: 0 },
+    { op: "installLayer", action: 1, baseFrame: 0, repeats: 1, slot: 1, extra: 9 }, { op: "resetLayers" }];
+  const result = probeTugExecution(sample), rows = result.playback.evaluations;
+  equal(rows[0].stackReset.stacks.layer0.words.slice(0, 4), [0x4000003e, 5, 0, 8]);
+  equal(rows[1].result, 1);
+  equal(rows[2].actorFields.field3280, 8);
+  equal([result.actorFields.field2d68, result.actorFields.field2d6c, result.actorFields.field2d90], [-1, -1, 0]);
+  equal(result.stackMachinery.stackReset.stacks.layer1.field90, 0);
+  equal(result.randomSamples, []);
+});
+await test("scheduling primary stack push/pop preserves allocated identity and backwards scans restore cursors", () => {
+  const sample = schedulingSample(), data = sample.sprites.actor.stackReset;
+  Object.assign(sample.sprites.actor.execution, { field3028: 0, field302c: 0 });
+  data.stacks.extra = { words: [7, 8, 9], field90: 3, field98: 2, field84: -1, savedPositions: [] };
+  data.stackSlots[1] = "extra";
+  sample.operations = [{ op: "pushStack" }, { op: "queueScript", words: [7, 8, 9, 0x40000063] }, { op: "stackRemaining" },
+    { op: "scriptStep" }, { op: "scriptStep" }, { op: "walkFramesBackwards", count: 1 }, { op: "popStack" }];
+  const result = probeTugExecution(sample), rows = result.playback.evaluations;
+  equal(rows[0].stackReset.activeStack, "extra");
+  equal(rows[0].stackReset.stacks.extra.field90, 0);
+  equal(rows[2].result, 3);
+  equal(rows[5].result, 3);
+  equal(rows[5].stackReset.stacks.extra.field98, 2);
+  equal(result.stackMachinery.stackReset.activeStack, "main");
+});
+await test("scheduling callback conditions replace legacy observations and snapshots remain independent", () => {
+  const sample = schedulingSample();
+  delete sample.runtimeInputs.layeredPlayback.conditionResults;
+  const result = probeTugExecution(sample);
+  const first = result.actionScheduling.evaluations.find(row => row.name === "pushLayeredAction");
+  result.stackMachinery.stackReset.stacks.layer0.words[0] = 99;
+  equal(first.stackReset.stacks.layer0.words[0], 0x4000003e);
+  equal(first.actorFields.field2d90, 3);
+  equal(sample.sprites.actor.stackReset.stacks.layer0.words[0], 0);
+});
+await test("scheduling mode errors stay explicit and never mutate the input", () => {
+  for (const [change, message] of [
+    [sample => { sample.useNativeActionScheduling = "true"; }, "must be a boolean"],
+    [sample => { sample.useNativeLayeredPlayback = false; }, "requires useNativeLayeredPlayback"],
+    [sample => { delete sample.runtimeInputs.actionScheduling.sourceWords[100]; }, "script words for source 100"],
+    [sample => { delete sample.runtimeInputs.actionScheduling.callbackGlobals; }, "globals.field30"],
+    [sample => { sample.randomSequence = [0]; }, "randomSequence exhausted"],
+  ]) {
+    const sample = schedulingSample(); change(sample); const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), message); equal(JSON.stringify(sample), before);
+  }
+  equal(probeTugExecution(layeredSample()).actionScheduling, null);
+});
+await test("layered presets combine original descriptors, primary controls and two independent queues", () => {
+  for (const kind of ["pickup", "swat"]) {
+    const sample = layeredSample(kind), before = JSON.stringify(sample);
+    assert(before.length < 65536, "Layered preset exceeds actual input budget");
+    assert(sample.operations.length <= 256, "Layered preset exceeds operation budget");
+    const result = probeTugExecution(JSON.parse(before)), steps = result.playback.evaluations
+      .filter(row => row.operation.op === "frameStep");
+    equal(steps.map(row => row.result), [0, 1, 1, 1]);
+    equal(steps.map(row => row.actorFields.field2f94), [1, 2, 3, 4]);
+    equal(steps.map(row => [row.actorFields.field326c, row.actorFields.field3270,
+      row.actorFields.field3280, row.actorFields.field3284]),
+    [[3, 4, 6, 7], [3, 4, 7, 8], [-1, -1, -1, -1], [-1, -1, -1, -1]]);
+    equal(steps.map(row => row.actorFields.field3294), [257, 257, 0, 0]);
+    equal(steps.map(row => row.actorFields.field31f8), [44, 44, 44, 44]);
+    equal(steps.map(row => [row.actorFields.field3068, row.actorFields.field306c]),
+      [[32, 8], [0, 0], [0, 0], [0, 0]]);
+    equal(result.frameLifecycle.drawRect, { left: 133, top: 118, right: 173, bottom: 178 });
+    equal(JSON.stringify(sample), before);
+    assert(JSON.stringify(result).length > 0, "Layered output must be JSON-safe");
+  }
+});
+await test("layered controller sequence initializes native aim state and records only handled commands", () => {
+  const result = probeTugExecution(layeredSample()), controller = result.stackMachinery.fudgers["0x1e0"];
+  equal(result.layeredPlayback.evaluations.filter(row => row.name === "controllerCommand").map(row => row.opcode),
+    [0x40000037, 0x4000003b, 0x4000003a, 0x4000005c, 0x40000031, 0x4000000f]);
+  equal([controller.field10, controller.field20, controller.field8, controller.fieldc, controller.field34],
+    [44, 44, 2, 2, 0]);
+  equal([controller.field38, controller.field3c, controller.field48, controller.field4c,
+    controller.field58, controller.field5c], [0, 0x3ff00000, 0, 0x40140000, 0, 0x3ff00000]);
+});
+await test("secondary sound decoding consumes shared selection RNG but only emits an external audio request", () => {
+  const result = probeTugExecution(layeredSample());
+  equal(result.randomSamples, [0, 0]);
+  equal(result.layeredPlayback.soundGlobal, 0);
+  equal(result.layeredPlayback.soundRequests,
+    [{ name: "playStackSound", soundId: 7, fx: { field8: 0, fieldc: 0, field10: 0, flag14: 0 }, zero: 0 }]);
+  const sound = result.requests.find(row => row.name === "playStackSound");
+  assert(sound && !sound.projected, "Audio output must remain an external request");
+});
+await test("secondary conditional skip uses real descriptor arity and does not execute skipped control bits", () => {
+  const sample = layeredSample();
+  sample.operations = [{ op: "secondaryStep" }];
+  sample.sprites.actor.execution.field306c = 0;
+  const skipped = probeTugExecution(sample);
+  equal(skipped.actorFields.field306c, 8);
+  equal(skipped.actorFields.field2da8, 0);
+  equal(skipped.stackMachinery.stackReset.stacks.layer1.field98, 9);
+  sample.runtimeInputs.layeredPlayback.conditionResults["1,2"] = 1;
+  const entered = probeTugExecution(sample);
+  equal(entered.actorFields.field306c, 40);
+  equal(entered.actorFields.field2da8, 1);
+  equal(entered.actorFields.field3284, 7);
+});
+await test("secondary lookahead restores its cursor but consumes RAND again when yielding the frame", () => {
+  const sample = layeredSample(), data = sample.sprites.actor.stackReset;
+  sample.operations = [{ op: "secondaryStep" }];
+  sample.randomSequence = [0, 8];
+  sample.sprites.actor.execution.field2d54 = 1;
+  Object.assign(data.stacks.layer0, { words: [0x4000003e, -1, -1, 0x4000002f, 10, 12], field90: 6 });
+  const result = probeTugExecution(sample);
+  equal(result.randomSamples, [0, 8]);
+  equal([result.actorFields.field326c, result.actorFields.field3280], [10, 12]);
+  equal(result.stackMachinery.stackReset.stacks.layer0.field98, 6);
+  equal(result.stackMachinery.stackReset.stacks.layer0.field84, -1);
+});
+await test("secondary layer-enable operands intentionally advance the primary stack", () => {
+  const sample = layeredSample(), actor = sample.sprites.actor;
+  sample.operations = [{ op: "secondaryStep" }];
+  actor.execution.field2d54 = 1; actor.execution.field2db8 = 0;
+  Object.assign(actor.stackReset.stacks.main, { words: [-1], field90: 1, field98: 0 });
+  Object.assign(actor.stackReset.stacks.layer0, { words: [0x4000005d, 10], field90: 2 });
+  const result = probeTugExecution(sample);
+  equal(result.stackMachinery.stackReset.stacks.main.field98, 1);
+  equal(result.stackMachinery.stackReset.stacks.layer0.field98, 2);
+  equal(result.actorFields.field2db8, 1);
+  equal(result.actorFields.field3280, 10);
+});
+await test("layered snapshots preserve secondary queues, FX state and reference-list histories", () => {
+  const sample = layeredSample(), result = probeTugExecution(sample);
+  const first = result.playback.evaluations[1];
+  result.stackMachinery.stackReset.stacks.layer0.words[0] = 999;
+  result.actorFields.field8 = 999;
+  result.actorFields.field3168.fieldc.fieldc = 999;
+  equal(first.stackReset.stacks.layer0.words[0], 0x40000009);
+  equal(first.actorFields.field8, 0);
+  equal(first.actorFields.field3168.fieldc.fieldc, null);
+  equal(sample.sprites.actor.stackReset.stacks.layer0.field98, 0);
+  equal(result.layeredPlayback.soundRequests[0].fx.field8, 0);
+});
+await test("layered playback keeps locomotion reward command and sound draws on one stream", () => {
+  const sample = layeredSample();
+  sample.useNativeRewardLearning = true; sample.randomSequence = [0, 380, 8, 0];
+  const words = sample.operations.find(row => row.op === "queueScript").words;
+  words.splice(0, 1, 0x4000002f, 7, 9);
+  const result = probeTugExecution(sample);
+  equal(result.randomSamples, [0, 380, 8, 0]);
+  equal(result.rewardLearning.associations.values, [2, 1, 1]);
+  equal(result.layeredPlayback.soundRequests[0].soundId, 7);
+});
+await test("layered playback rejects missing metadata, observation and restart stages without changing caller state", () => {
+  for (const [change, message] of [
+    [sample => { sample.stackCommands = []; }, "stackCommands[9]"],
+    [sample => { sample.randomSequence = [0]; }, "randomSequence exhausted"],
+    [sample => { delete sample.runtimeInputs.layeredPlayback.conditionResults; }, "condition result"],
+    [sample => { sample.sprites.actor.execution.field2d90 = 2; }, "restartSecondaryStack"],
+    [sample => { sample.operations.find(row => row.op === "queueScript").words = [0x40000002, 0x40000063]; },
+      "unsupported reached opcode"],
+  ]) {
+    const sample = layeredSample(); change(sample); const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), message);
+    equal(JSON.stringify(sample), before);
+  }
+  equal(probeTugExecution(frameSample()).layeredPlayback, null);
+  const sample = layeredSample(); sample.useNativeLayeredPlayback = false;
+  rejectsFood(() => probeTugExecution(sample), "unsupported reached opcode");
+});
+await test("native alignment processing preserves binary32 accumulator and live truncation behavior", () => {
+  const sample = layeredSample();
+  Object.assign(sample.sprites.actor.execution, { flag2dc4: 1, field2dd4: Math.fround(11 / 3),
+    field2dd8: Math.fround(-7 / 3), field2ddc: 0, field2de0: 0, field2de4: 0, field2de8: 3 });
+  sample.runtimeInputs.frameLifecycle.drawRect = { left: 10, top: 20, right: 20, bottom: 30 };
+  sample.operations = Array.from({ length: 3 }, () => ({ op: "processAlignment" }));
+  const result = probeTugExecution(sample);
+  equal(result.frameLifecycle.drawRect, { left: 21, top: 14, right: 31, bottom: 24 });
+  equal([result.actorFields.field2ddc, result.actorFields.field2de0,
+    result.actorFields.field2de4, result.actorFields.flag2dc4], [11, -7, 3, 0]);
+  equal(result.randomSamples, []);
+});
+await test("native alignment request producer starts pending channels after publication without fake prediction", () => {
+  const sample = layeredSample(), actor = sample.sprites.actor;
+  Object.assign(actor.execution, { field2d54: 0, field304c: -2 });
+  Object.assign(actor.stackReset.stacks.main, {
+    words: [0x40000004, -12, 0, 0, 0x40000005, 4, 5, 6, 7, 0x40000001], field90: 10,
+  });
+  sample.operations = [{ op: "frameStep" }];
+  const result = probeTugExecution(sample), calls = result.requests.map(row => row.name);
+  equal(calls.at(-1), "initializeFrameUpdateAlignment");
+  equal(calls.at(-2), "publishFrameUpdateRect");
+  equal(result.stackMachinery.fudgers["0x1e0"].field7c, 0);
+  equal(result.stackMachinery.fudgers["0x1e0"].field80, 3);
+  equal(result.actorFields.flag2dc5, 0);
+  equal(result.actorFields.flag2dc4, 0);
+  assert(!calls.some(name => name.includes("Prediction")), "Selector -12 must skip positional prediction");
+});
+await test("native throw producer initializes decay after publication and advances it on the next frame", () => {
+  const sample = layeredSample(), actor = sample.sprites.actor;
+  Object.assign(actor.execution, { field3038: 9, field2d54: 0, field304c: -2 });
+  Object.assign(actor.stackReset.stacks.main, {
+    words: [0x40000062, 4, 5, 6, 7, 0x40000001], field90: 6,
+  });
+  sample.operations = [{ op: "frameStep" }, { op: "frameStep" }];
+  const result = probeTugExecution(sample), first = result.playback.evaluations[0];
+  equal([first.fudgers["0xa80"].field8, first.fudgers["0xa80"].field98,
+    first.fudgers["0xa80"].field28, first.fudgers["0xa80"].field2c], [5, 9, 0, 0x40558000]);
+  equal([first.fudgers["0xb38"].field28, first.fudgers["0xb38"].field2c,
+    first.fudgers["0xb38"].field74], [0, 0xc054c000, 20]);
+  equal(result.frameLifecycle.drawRect, { left: 196, top: 117, right: 236, bottom: 177 });
+  const calls = result.requests.map(row => row.name), initialize = calls.indexOf("initializeFrameUpdateThrow");
+  equal(calls[initialize - 1], "publishFrameUpdateRect");
+  equal(result.playback.evaluations.map(row => row.result), [0, 0]);
+});
+await test("explicit throw initialization restores the scan cursor and does not advance a frame", () => {
+  const sample = layeredSample(), actor = sample.sprites.actor;
+  actor.execution.field3038 = 9;
+  Object.assign(actor.stackReset.stacks.main, { words: [5, 6, 7, 0x40000001], field90: 4 });
+  sample.operations = [{ op: "initializeThrow" }];
+  const result = probeTugExecution(sample);
+  equal(result.actorFields.field2f94, 0);
+  equal(result.stackMachinery.stackReset.stacks.main.field98, 0);
+  equal(result.stackMachinery.stackReset.stacks.main.field84, -1);
+  equal(result.frameLifecycle.drawRect, sample.runtimeInputs.frameLifecycle.drawRect);
+  equal(result.randomSamples, []);
+});
+await test("positional prediction and reached swing-link management remain explicit missing native boundaries", () => {
+  for (const [op, change, error] of [
+    ["initializeAlignment", actor => { actor.execution.field2dc8 = -11; }, "captureFrameRequestState"],
+    ["initializeThrow", actor => { actor.execution.field3364 = {}; }, "isFrameRequestSwingLinked"],
+  ]) {
+    const sample = layeredSample(), actor = sample.sprites.actor;
+    Object.assign(actor.stackReset.stacks.main, { words: [5, 6, 7, 0x40000001], field90: 4 });
+    sample.operations = [{ op }]; change(actor);
+    const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), error);
+    equal(JSON.stringify(sample), before);
+  }
+});
+await test("native layered playback requires explicit lifecycle mode and a boolean flag", () => {
+  const sample = createTugExecutionSample();
+  sample.useNativeLayeredPlayback = "true";
+  rejectsFood(() => probeTugExecution(sample), "useNativeLayeredPlayback must be a boolean");
+  sample.useNativeLayeredPlayback = true;
+  rejectsFood(() => probeTugExecution(sample), "requires useNativeFrameLifecycle");
+});
 await test("frame lifecycle presets roundtrip within actual input and operation budgets", () => {
   for (const kind of ["pickup", "swat"]) {
     const sample = frameSample(kind), encoded = JSON.stringify(sample);
@@ -5809,16 +6834,89 @@ function soundFixture(id) {
   return { metadata: { id, sampleCount: 3, sampleRate: 22050, channels: 1 }, data };
 }
 function soundContext() {
-  const starts = [], sources = [];
-  return { starts, sources, destination: {},
+  const starts = [], sources = [], gains = [];
+  return { starts, sources, gains, currentTime: 0, destination: {},
+    createGain() {
+      const node = { gain: { value: 1, cancelScheduledValues() {},
+        setValueAtTime(value) { this.value = value; },
+        linearRampToValueAtTime(value, time) { this.value = value; this.rampEnd = time; } },
+      connect(target) { this.target = target; } };
+      gains.push(node);
+      return node;
+    },
     createBufferSource() {
-      const source = { connect() {}, disconnect() { this.disconnected = true; },
+      const source = { connect(target) { this.target = target; }, disconnect() { this.disconnected = true; },
         start() { starts.push(Math.round(this.buffer.getChannelData(0)[0] * 32768)); },
         stop() { this.stopped = true; } };
       sources.push(source);
       return source;
     } };
 }
+await test("sound channels share a context mixer and retain independent volume/mute state", async () => {
+  const { SoundPreview, getSoundChannelMixer, SOUND_CHANNELS } = await import("/audio.js");
+  const context = soundContext(), first = new SoundPreview(context, "petVoices");
+  const mixer = getSoundChannelMixer(context), second = new SoundPreview(context, "effects");
+  assert(first.mixer === mixer && second.mixer === mixer);
+  equal(context.gains.length, 4);
+  for (const name of SOUND_CHANNELS) equal(mixer.getChannel(name), { volume: 1, muted: false });
+  mixer.setChannel("petVoices", { volume: 0.25, muted: true });
+  equal(mixer.getChannel("petVoices"), { volume: 0.25, muted: true });
+  equal(mixer.input("petVoices").gain.value, 0);
+  equal(mixer.getChannel("effects"), { volume: 1, muted: false });
+  mixer.setChannel("petVoices", { muted: false });
+  equal(mixer.input("petVoices").gain.value, 0.25);
+  equal(mixer.input("petVoices").gain.rampEnd, 0.015);
+  const copy = mixer.getChannel("petVoices"); copy.volume = 1;
+  equal(mixer.getChannel("petVoices").volume, 0.25);
+  first.stop(); second.stop();
+  equal(new SoundPreview(context).mixer.getChannel("petVoices").volume, 0.25);
+  equal(getSoundChannelMixer(soundContext()).getChannel("petVoices").volume, 1);
+});
+await test("sound channel routing keeps muted voices on the original timeline and snapshots event routes", async () => {
+  const { SoundPreview } = await import("/audio.js");
+  const context = soundContext(), preview = new SoundPreview(context, "petVoices");
+  preview.mixer.setChannel("petVoices", { muted: true });
+  const events = [{ id: 1, frameIndex: 0 }, { id: 2, frameIndex: 1, channel: "effects" }];
+  await preview.prepare(events, async id => {
+    events[1].channel = "unknown";
+    return soundFixture(id);
+  });
+  events[1].channel = "music";
+  preview.advance(0); preview.advance(1); preview.advance(1);
+  equal(context.starts, [1, 2]);
+  assert(context.sources[0].target === preview.mixer.input("petVoices"));
+  assert(context.sources[1].target === preview.mixer.input("effects"));
+  equal(preview.active.size, 2);
+  preview.mixer.setChannel("petVoices", { muted: false });
+  equal(context.starts, [1, 2]);
+  preview.stop();
+});
+await test("invalid sound channels and settings fail without partial updates or asset requests", async () => {
+  const { SoundPreview } = await import("/audio.js");
+  const preview = new SoundPreview(soundContext());
+  for (const settings of [{ volume: -1 }, { volume: 1.1 }, { volume: NaN }, { volume: 0.2, muted: 1 }, { balance: 0 }, null]) {
+    await rejects(async () => preview.mixer.setChannel("music", settings), /Sound channel/);
+    equal(preview.mixer.getChannel("music"), { volume: 1, muted: false });
+  }
+  await rejects(async () => preview.mixer.input("unknown"), /Unknown sound channel/);
+  await rejects(() => preview.prepare([{ id: 1, frameIndex: 0, channel: "unknown" }], noCalls), /Unknown sound channel/);
+  equal(preview.context.starts, []);
+});
+await test("real audio channel gains isolate categories and preserve unity defaults", async () => {
+  const { getSoundChannelMixer } = await import("/audio.js");
+  const context = new OfflineAudioContext(1, 4096, 8000), mixer = getSoundChannelMixer(context);
+  mixer.setChannel("petVoices", { volume: 0.25 });
+  mixer.setChannel("effects", { muted: true });
+  for (const [channel, start] of [["music", 0.05], ["petVoices", 0.15], ["effects", 0.25], ["ambience", 0.35]]) {
+    const source = context.createBufferSource(), buffer = context.createBuffer(1, 400, 8000);
+    buffer.getChannelData(0).fill(0.5);
+    source.buffer = buffer; source.connect(mixer.input(channel)); source.start(start);
+  }
+  const output = (await context.startRendering()).getChannelData(0);
+  for (const [time, expected] of [[0.07, 0.5], [0.17, 0.125], [0.27, 0], [0.37, 0.5]]) {
+    assert(Math.abs(output[Math.round(time * 8000)] - expected) < 0.00001, `Channel gain mismatch at ${time}s`);
+  }
+});
 await test("PCM preview preserves source sample rate and dispatches each boundary once", async () => {
   const { SoundPreview } = await import("/audio.js");
   const context = soundContext(), preview = new SoundPreview(context);

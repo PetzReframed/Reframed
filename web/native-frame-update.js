@@ -1,4 +1,5 @@
 import { normalizePetzAngle } from "./motion.js";
+import { createNativeFudgerControls } from "./native-fudger-controls.js";
 
 // PopScript [4826c0,48535e), original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -14,7 +15,10 @@ import { normalizePetzAngle } from "./motion.js";
 // Pointer fields 3364/3374/3384 use null or 0 for absent, otherwise opaque identities.
 // field3080 is the actual Ballz object, NOT stackReset.resources. Reached Ballz
 // fields: field150 (ball count), fieldc.field184.field874 (target bounds key).
-// Blend frames are execution.field2df8 (array); packed five enable bytes are
+// Blend frames default to execution.field2df8 (array). Optional synchronous
+// getFrameUpdateBlendFrames(a) binds the existing stackReset.capturedValues
+// projection directly, without a second copy of native memory at +2df8.
+// Packed five enable bytes are
 // field2db8/flag2dbc, copied into field3294/flag3298. Fudgers use the same raw
 // actor.fudgers["0xb38"/"0xa80"] {field8:i32,field4:u8,field20:i32} as the pass.
 //
@@ -26,8 +30,8 @@ import { normalizePetzAngle } from "./motion.js";
 //   continuation:0x484a86}; bind existing core.stepCommands(context).
 // context = {drawRect, callFlags}; drawRect is mutable call-local native RECT.
 // callFlags = {lookAtUser,initializeAlignment,initializeThrow}, initially false.
-// The eight supported core opcodes leave all three false. Reached true flags
-// fail at the core boundary: their producers are unsupported, never guessed.
+// The base core leaves all three false. Extended request producers require
+// world.enableDeferredFrameRequests; lookAtUser requires enableGazeDialog.
 // getFrameUpdateHoldPoint(a, target) -> {x,y}: target's virtual+34; target=a last.
 // frameUpdatePointC0(a, point) -> void: +c0 (point may be mutated).
 // getFrameUpdateTargetRect(a, key, field305c, field3060, field3064) -> RECT: +d0.
@@ -41,7 +45,7 @@ import { normalizePetzAngle } from "./motion.js";
 // stepSecondaryStackCommands(a, context) -> {continuation:0x48513c}:
 //   owns EXACT [484d0e,48513c), including slot/repeat/queue mutations; called
 //   only field2d54>0. Does NOT own subsequent layer-byte copy or frame pass.
-// updateFrameUpdateFrame(a) -> void: +124, entire external UpdateFrame pipeline.
+// updateFrameUpdateFrame(a) -> void: +124, native sprite-wide Fudger pass.
 // getFrameUpdateAlignment(a, capturedBallz, frame) -> i32: GetAlignment.
 // moveStackPlaybackRect(a, context) -> void: MoveFrameRect, current vs reference.
 // checkStackPlaybackAlignment(a, frame, reference) -> i32.
@@ -53,6 +57,9 @@ import { normalizePetzAngle } from "./motion.js";
 // publishFrameUpdateRect(a, context) -> void: +2c, ALWAYS (also prediction).
 // queueFrameUpdateAlignment(a, a, 0x40000003, 0x40000063) -> void: +90 varargs;
 //   called AFTER publication iff final return bit 1. Must really enqueue.
+// initializeFrameUpdateAlignment(a, context), initializeFrameUpdateThrow(a, context):
+//   called AFTER completion queue insertion, using the SAME mutable drawRect,
+//   in that order, iff their captured call-local flags were set.
 //
 // Returns native mask: 1=primary cursor>=logical end, 2=target point inside
 // half-open target bounds. No other return bits are set on the supported path.
@@ -76,6 +83,7 @@ export function createNativeFrameUpdate(actor, world) {
     return value === 0 ? 0 : value;
   };
   const state = object(actor?.execution, "actor.execution");
+  const controls = createNativeFudgerControls(actor, {});
   const read = name => integer(state[name], name);
   const byte = name => integer(state[name], name, 0, 255);
   const pointer = name => {
@@ -114,7 +122,7 @@ export function createNativeFrameUpdate(actor, world) {
   function popScript() {
     let status = 0, glueBall = -1;
     const context = { drawRect: { ...rect(call("getFrameUpdateDrawRect")) },
-      callFlags: { lookAtUser: false, initializeAlignment: false, initializeThrow: false } };
+      callFlags: { lookAtUser: false, initializeAlignment: false, initializeThrow: false }, glueBall: -1 };
     if (byte("flag2d49") === 0) call("saveStackPlaybackReference", 1);
     state.flag2d49 = 0;
     state.field3068 = 0;
@@ -124,8 +132,14 @@ export function createNativeFrameUpdate(actor, world) {
       fail("requires supported command-core continuation 0x00484a86");
     }
     for (const key of ["lookAtUser", "initializeAlignment", "initializeThrow"]) {
-      if (context.callFlags[key] !== false) fail(`unsupported call-local ${key} at 0x00484a86`);
+      const flag = context.callFlags[key];
+      const enabled = key === "lookAtUser" ? world?.enableGazeDialog : world?.enableDeferredFrameRequests;
+      if (flag !== false && (flag !== true || enabled !== true)) {
+        fail(`unsupported call-local ${key} at 0x00484a86`);
+      }
     }
+    const initializeAlignment = context.callFlags.initializeAlignment, initializeThrow = context.callFlags.initializeThrow;
+    glueBall = integer(context.glueBall, "call-local glue ball");
     state.field2f94 = (read("field2f94") + 1) | 0;
     state.field3258 = read("field304c");
     const stack = activeStack();
@@ -158,7 +172,9 @@ export function createNativeFrameUpdate(actor, world) {
       state.field2df4 = (blendIndex + 1) | 0;
       // A negative index aliases unrelated native fields, not this frame array.
       integer(blendIndex, "blend frame index", 0);
-      state.field3244 = integer(state.field2df8?.[blendIndex], "blend frame");
+      const blendFrames = world?.getFrameUpdateBlendFrames === undefined
+        ? state.field2df8 : call("getFrameUpdateBlendFrames");
+      state.field3244 = integer(blendFrames?.[blendIndex], "blend frame");
       if (read("field2df4") === 1) {
         const resources = ballz();
         const ball = integer(call("getStackPlaybackGlueBall", read("field2f88")), "glue ball");
@@ -201,7 +217,10 @@ export function createNativeFrameUpdate(actor, world) {
       call("moveStackPlaybackRect", context);
     } else {
       const delta = integer(call("checkStackPlaybackAlignment", read("field31b8"), read("field3084")), "alignment delta");
-      if (delta > 6 || delta < -6) state.field31f8 = normalizePetzAngle((read("field31f8") + delta) | 0);
+      if (delta > 6 || delta < -6) {
+        state.field31f8 = normalizePetzAngle((read("field31f8") + delta) | 0);
+        if (context.callFlags.lookAtUser) controls.setAimTarget(0x408, (-read("field31f8")) | 0);
+      }
       call("moveStackPlaybackRectBall", ballz(), context, glueBall);
     }
     if (byte("flag2dc4") !== 0) call("processFrameUpdateAlignRequest", context);
@@ -219,6 +238,8 @@ export function createNativeFrameUpdate(actor, world) {
     }
     call("publishFrameUpdateRect", context);
     if (status & 1) call("queueFrameUpdateAlignment", actor, 0x40000003, 0x40000063);
+    if (initializeAlignment) call("initializeFrameUpdateAlignment", context);
+    if (initializeThrow) call("initializeFrameUpdateThrow", context);
     return status;
   }
   return { popScript };

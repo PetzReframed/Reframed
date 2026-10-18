@@ -504,7 +504,7 @@ $("original-action-form").addEventListener("submit", event => {
         audioContext ??= new AudioContext();
         await resumeSoundContext(audioContext);
         checkActive();
-        playback = new SoundPreview(audioContext);
+        playback = new SoundPreview(audioContext, "petVoices");
       }
       const source = `species:${state.species.toUpperCase()}`;
       const query = new URLSearchParams({ source });

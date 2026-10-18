@@ -1,0 +1,93 @@
+// Read-only Petz 5.exe SHA256:
+// 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
+// XSound::GetSoundName 0048c950..0048cb3b, 492 bytes, SHA256:
+// b355aa3a04695080de08548159d62c1cefb68750a3ceef2727224f5773116b9c.
+// Pins: 48c950=81ec04050000 (uninitialized stack allocation);
+// 48c9ae=7243 (unsigned id<count); 48ca11=e87a4b0000,
+// 48ca2c=e85f4b0000 (ignored fgets results); 48ca85=8b4e20
+// (fresh memory before unlock); 48ca90=8d7e2c (prefix AFTER unlock).
+// 48cab9=bfa4b56300: static 0063b5a4=5c00, literal backslash.
+// 48cb2d=b8688c6600: shared buffer ADDRESS 00668c68, not a pointer load.
+// That address lies in zero-filled virtual data; its capacity is not established.
+//
+// execution is the XSound base: field1c=u32 count, field20=opaque memory
+// pointer (null/0 absent), field2c=C byte-string prefix. JS string ends imply
+// NUL; explicit NUL ends the reached byte domain. No Unicode encoding/trim.
+// World callbacks are synchronous, actor-first, with world as receiver:
+// rewindSoundList(a,m); lockSoundList(a,m,false,false);
+// readSoundListLine(a,m,mutableBuffer,260); unlockSoundList(a,m);
+// getSoundNameBuffer(a)->world-owned shared mutable {value:byteString}.
+// Reads share one initially uninitialized {value:undefined}; callback return
+// values are ignored. Actual XMemory::fgets clears byte zero at 0049159e,
+// even at EOF, but that behavior belongs to the callback, not this wrapper.
+// The 260-byte local permits 259 text bytes + NUL. Unsafe longer C strings
+// are rejected, not allowed to overflow. No unsupported global size is imposed.
+// Errors preserve mutations; notably empty-line failure does NOT unlock.
+// All three native throws use ThrowInfo 005d8a08 -> CatchableTypeArray
+// 005d8a00 -> CatchableType 005d89e0 -> TypeDescriptor 0063c3e0,
+// whose name is .?AVExceptf@@. Only these native failures carry this type;
+// projection and observation errors must not enter XSoundPlay's Exceptf catch.
+export class NativeSoundNameError extends Error {}
+
+export function createNativeSoundNames(actor, world) {
+  const fail = message => { throw new Error(`Native sound names ${message}.`); };
+  const nativeFail = message => { throw new NativeSoundNameError(`Native sound names ${message}.`); };
+  const object = (value, name) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) fail(`requires ${name}`);
+    return value;
+  };
+  const state = () => object(actor?.execution, "actor.execution");
+  const uint = (value, name) => {
+    if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) fail(`requires unsigned ${name}`);
+    return value;
+  };
+  const memory = () => {
+    const value = state().field20;
+    if (value === null || value === 0) return value;
+    if (typeof value === "number") return uint(value, "field20 pointer");
+    return object(value, "field20 pointer");
+  };
+  const call = (name, ...args) => {
+    if (typeof world?.[name] !== "function") fail(`requires ${name}`);
+    const result = world[name](actor, ...args);
+    if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
+    return result;
+  };
+  const cString = (value, name, capacity) => {
+    if (typeof value !== "string") fail(`requires initialized ${name} byte-string`);
+    const nul = value.indexOf("\0");
+    const text = nul < 0 ? value : value.slice(0, nul);
+    for (let i = 0; i < text.length; i++) {
+      if (text.charCodeAt(i) > 0xff) fail(`requires ${name} byte-string`);
+    }
+    if (capacity !== undefined && text.length >= capacity) fail(`${name} exceeds ${capacity}-byte projection buffer`);
+    return text;
+  };
+  function getSoundName(soundId) {
+    const initialMemory = memory();
+    if (initialMemory === null || initialMemory === 0) nativeFail("Sound list not initialized?!");
+    const count = uint(state().field1c, "field1c");
+    const id = uint(soundId, "soundId");
+    if (id >= count) nativeFail(`Bad sound number?!: ${id | 0} (${count | 0} nsounds)`);
+    call("rewindSoundList", initialMemory);
+    call("lockSoundList", memory(), false, false);
+    const buffer = { value: undefined };
+    call("readSoundListLine", memory(), buffer, 260);
+    for (let remaining = id + 1; remaining !== 0; remaining--) {
+      call("readSoundListLine", memory(), buffer, 260);
+    }
+    if (cString(buffer.value, "line buffer", 260).length === 0) nativeFail("szBuffer is zero length");
+    call("unlockSoundList", memory());
+    const prefix = cString(state().field2c, "field2c");
+    const shared = object(call("getSoundNameBuffer"), "shared sound-name buffer");
+    shared.value = prefix;
+    shared.value = cString(shared.value, "shared sound-name buffer") + "\\";
+    const line = cString(buffer.value, "line buffer", 260);
+    shared.value = cString(shared.value, "shared sound-name buffer") + line;
+    const fullName = cString(shared.value, "shared sound-name buffer");
+    const lf = fullName.indexOf("\n");
+    if (lf >= 0) shared.value = fullName.slice(0, lf);
+    return shared;
+  }
+  return { getSoundName };
+}

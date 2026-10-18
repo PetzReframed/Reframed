@@ -1,6 +1,7 @@
 import { createNativeStackCommandStep, NATIVE_STACK_COMMAND_SCOPE } from "/native-stack-playback.js";
 import { createNativeScriptQueue } from "/native-script-queue.js";
 import { createNativeStackRand } from "/native-stack-rand.js";
+import { createNativeSpatialCommands } from "/native-spatial-commands.js";
 
 export default async function(test, equal, assert) {
   const DONE = 0x40000001, ALIGN = 0x40000003, CANCEL = 0x4000000b;
@@ -65,7 +66,250 @@ export default async function(test, equal, assert) {
     assert(error instanceof Error, `Expected failure: ${part}`);
     assert(error.message.includes(part), error.message);
   }
+  await test("stack playback: same-call user gaze is corrected after the alignment frame", () => {
+    const f = fixture([0x4000001d, ALIGN, 7, 8]);
+    f.actor.fudgers["0x408"] = { field0: 1, field10: -120, field8: 0 };
+    f.world.enableGazeDialog = true;
+    f.world.executeGazeDialogCommand = (actor, opcode, operand, context) => {
+      assert(actor === f.actor);
+      if (opcode !== 0x4000001d) return false;
+      context.callFlags.lookAtUser = true;
+      return true;
+    };
+    const context = { tick: 1, callFlags: { lookAtUser: false } };
+    equal(f.core.stepCommands(context), { kind: "frame", frame: 8, continuation: 0x484a86 });
+    equal([f.actor.execution.field31f8, f.actor.fudgers["0x408"].field10,
+      f.actor.fudgers["0x408"].field8], [-126, 126, 2]);
+    assert(context.callFlags.lookAtUser);
+  });
 
+  await test("stack playback: gaze dispatch stays opt-in and rejects nonboolean delegation", () => {
+    const f = fixture([0x4000001d]);
+    throws(() => f.core.stepCommands({}), "unsupported reached opcode");
+    f.raw.field98 = 0;
+    f.world.enableGazeDialog = true;
+    f.world.executeGazeDialogCommand = () => undefined;
+    throws(() => f.core.stepCommands({}), "boolean executeGazeDialogCommand");
+  });
+
+  await test("stack playback: spatial delegation owns operands and stays explicitly gated", () => {
+    const f = fixture([0x40000042, 2, 7]);
+    const context = { tick: 1 };
+    throws(() => f.core.stepCommands(context), "unsupported reached opcode");
+    f.raw.field98 = 0;
+    f.world.enableSpatialPlayback = true;
+    f.world.executeSpatialCommand = (a, opcode, operand, value) => {
+      assert(a === f.actor && value === context);
+      equal(opcode, 0x40000042); equal(operand(), 2);
+      return true;
+    };
+    equal(f.core.stepCommands(context), { kind: "frame", frame: 7, continuation: 0x484a86 });
+    f.raw.field98 = 0;
+    f.world.executeSpatialCommand = () => undefined;
+    throws(() => f.core.stepCommands(context), "boolean executeSpatialCommand");
+  });
+  await test("stack playback: native blend command yields immediately without consuming alignment", () => {
+    const f = fixture([0x40000008, 4, 5, 60, 7, 8]);
+    f.actor.execution.flag2d60 = 1;
+    f.world.enableSpatialPlayback = true;
+    const spatial = createNativeSpatialCommands(f.actor, {});
+    f.world.executeSpatialCommand = (_actor, opcode, operand, context) => spatial.execute(opcode, operand, context);
+    equal(f.core.stepCommands({ tick: 1 }), { kind: "frame", frame: 4, continuation: 0x484a86 });
+    equal([f.raw.field98, f.actor.execution.field3244, f.actor.execution.field3248, f.actor.execution.flag2d60],
+      [4, 5, 60, 1]);
+    equal(f.events, []);
+  });
+
+  function primaryFixture(words) {
+    const f = fixture(words);
+    Object.assign(f.actor.execution, { field33a4: 1, field1d8: 0 });
+    f.actor.stackReset.normalActions = [{ field10: -2, field8: 6, fieldc: 7, field16: 3 }];
+    f.actor.stackReset.specialActions = [];
+    f.world.enablePrimaryActions = true;
+    f.world.executePrimaryActionCommand = () => false;
+    return f;
+  }
+  await test("stack playback: primary action entry sets current action, counter and signed interruption metadata", () => {
+    const f = primaryFixture([0x40000002, 0, 7]);
+    equal(f.core.stepCommands().frame, 7);
+    equal([f.actor.execution.field3030, f.actor.execution.field2f94,
+      f.actor.execution.flag3014, f.actor.execution.field302c, f.actor.execution.field1d8], [0, 0, 1, 6, 0]);
+    const g = fixture([0x40000002, 0, 7]);
+    throws(() => g.core.stepCommands(), "unsupported reached opcode");
+  });
+  await test("stack playback: primary dialog roles preserve signed16 default and existing state branches", () => {
+    for (const [role, expected] of [[0, 3], [1, 4], [3, 0], [-1, 0], [32767, 0]]) {
+      const f = primaryFixture([0x40000002, 0, 7]);
+      f.actor.stackReset.normalActions[0].field16 = role;
+      f.core.stepCommands();
+      equal(f.actor.execution.field1d8, expected);
+    }
+    const f = primaryFixture([0x40000002, 0, 7]);
+    f.actor.execution.field1d8 = 5;
+    delete f.actor.stackReset.normalActions[0].field16;
+    f.core.stepCommands();
+    equal(f.actor.execution.field1d8, 5);
+  });
+  await test("stack playback: action dialog role two reads the other pet and draws parity only for state five", () => {
+    for (const [other, raw, expected, draws] of [[3, 4, 4, 0], [4, 4, 3, 0],
+      [5, 4, 4, 1], [5, 0, 3, 1], [0, 4, 0, 0]]) {
+      const f = primaryFixture([0x40000002, 0, 7]); let count = 0;
+      f.actor.stackReset.normalActions[0].field16 = 2;
+      f.world.getStackPlaybackOtherPet = () => ({ execution: { field1d8: other } });
+      f.world.nextRandom = () => { count++; return raw; };
+      f.core.stepCommands();
+      equal([f.actor.execution.field1d8, count], [expected, draws]);
+    }
+  });
+  await test("stack playback: primary special actions preserve the neutral sentinel without metadata fallbacks", () => {
+    const f = primaryFixture([0x40000002, 100000, 7]);
+    f.actor.stackReset.specialActions = [{ field10: 0, field8: 7, field16: 0 }];
+    f.core.stepCommands();
+    equal([f.actor.execution.field3030, f.actor.execution.flag3014, f.actor.execution.field302c], [100000, 0, 99]);
+  });
+  await test("stack playback: action entry retains its operand across live metadata mutations", () => {
+    const f = primaryFixture([0x40000002, 0, 7]);
+    Object.defineProperty(f.actor.stackReset.normalActions[0], "field10", { get() {
+      equal([f.actor.execution.field3030, f.actor.execution.field2f94], [0, 0]);
+      f.actor.execution.field3030 = 99;
+      return -2;
+    } });
+    f.core.stepCommands();
+    equal(f.actor.execution.field302c, 6);
+  });
+  await test("stack playback: action entry missing metadata or peers fails after reached native writes", () => {
+    const f = primaryFixture([0x40000002, 1]);
+    throws(() => f.core.stepCommands(), "action record");
+    equal([f.actor.execution.field3030, f.actor.execution.field2f94, f.raw.field98], [1, 0, 2]);
+    const g = primaryFixture([0x40000002, 0]);
+    g.actor.stackReset.normalActions[0].field16 = 2;
+    g.world.getStackPlaybackOtherPet = () => null;
+    throws(() => g.core.stepCommands(), "other.execution");
+    equal(g.actor.execution.field302c, 6);
+  });
+  await test("stack playback: null commands consume live RAND operands rather than encoded-word skipping", () => {
+    for (let count = 1; count <= 6; count++) {
+      const operands = Array.from({ length: count }, () => [RAND, 2, 3]).flat();
+      const f = primaryFixture([0x40000020 + count, ...operands, 7]); let draws = 0;
+      const resolve = createNativeStackRand(() => { draws++; return 4; });
+      f.world.resolveStackRand = (_actor, raw) => resolve(raw);
+      equal(f.core.stepCommands().frame, 7);
+      equal([draws, f.raw.field98], [count, operands.length + 2]);
+    }
+  });
+  await test("stack playback: primary action delegation requires an explicit boolean handled result", () => {
+    const f = primaryFixture([0x40000027, 0, 1, 7]);
+    f.world.executePrimaryActionCommand = (_actor, opcode, operand, context) => {
+      equal(opcode, 0x40000027); equal([operand(), operand(), context], [0, 1, null]); return true;
+    };
+    equal(f.core.stepCommands().frame, 7);
+    const g = primaryFixture([0x40000027]); g.world.executePrimaryActionCommand = () => 1;
+    throws(() => g.core.stepCommands(), "boolean executePrimaryActionCommand");
+  });
+
+  await test("stack playback: extended request/event/layer producers remain explicitly opt-in", () => {
+    for (const opcode of NATIVE_STACK_COMMAND_SCOPE.extendedOpcodes) {
+      const f = fixture([opcode]);
+      throws(() => f.core.stepCommands(), "unsupported reached opcode");
+      equal(f.raw.field98, 1);
+    }
+    const f = fixture([0x40000004, 12, -3, 9, 0x40000005, 0x40000009, -1,
+      0x4000005d, -1, 0x40000062, 7]);
+    f.world.enableExtendedCommands = true;
+    f.actor.execution.field3068 = 2;
+    const context = { callFlags: { initializeAlignment: false, initializeThrow: false } };
+    equal(f.core.stepCommands(context).frame, 7);
+    equal(context.callFlags, { initializeAlignment: true, initializeThrow: true });
+    equal([f.actor.execution.field2dc8, f.actor.execution.field2dcc, f.actor.execution.field2dd0,
+      f.actor.execution.flag2dc5, f.actor.execution.field3068], [12, -3, 9, 0, -2147483646]);
+    equal([f.actor.execution.field2db8, f.actor.execution.flag2dbc], [0x01010101, 1]);
+    equal([f.actor.fudgers["0x350"].field8, f.actor.fudgers["0x298"].field8], [0, 0]);
+  });
+  await test("stack playback: layered action producers consume all arguments before dispatch", () => {
+    for (const [opcode, operands, expected] of [
+      [0x4000002a, [10, 2, 3], [10, -1, 2, 3, -1]],
+      [0x4000002b, [10, 2, 3, 44], [10, -1, 2, 3, 44]],
+      [0x4000002c, [2, 10, 20, 2, 3], [10, -1, 2, 3, -1]],
+      [0x4000002d, [2, 10, 20, 2, 3, 44], [10, -1, 2, 3, 44]],
+    ]) {
+      const f = fixture([opcode, ...operands, 7]), calls = [];
+      f.world.enableActionScheduling = true;
+      f.world.evaluateStackCondition = (actor, type, parameter) => {
+        equal([type, parameter, f.raw.field98], [2, 0, operands.length + 1]); return 7;
+      };
+      f.world.pushLayeredStackAction = (actor, ...args) => calls.push(args);
+      equal(f.core.stepCommands().frame, 7);
+      equal(calls, [expected]);
+      const disabled = fixture([opcode, ...operands, 7]);
+      throws(() => disabled.core.stepCommands(), "unsupported reached opcode");
+    }
+  });
+  await test("stack playback: false conditional layered action selects operand three", () => {
+    const f = fixture([0x4000002c, 0, 10, 20, 2, 3, 7]);
+    f.world.enableActionScheduling = true;
+    f.world.evaluateStackCondition = () => 0;
+    f.world.pushLayeredStackAction = (actor, ...args) => equal(args, [20, -1, 2, 3, -1]);
+    equal(f.core.stepCommands().frame, 7);
+  });
+  await test("stack playback: primary reference and glue commands update only their native destinations", () => {
+    const f = fixture([0x4000003e, 9, 1, 0x40000014, 0, 7]);
+    f.actor.execution.field2d6c = 3;
+    f.world.enableActionScheduling = true;
+    f.world.getStackPlaybackGlueBall = (actor, requested) => { equal(requested, 0); return 4; };
+    const context = { glueBall: -1 };
+    equal(f.core.stepCommands(context).frame, 7);
+    equal([f.actor.execution.field2d6c, context.glueBall], [9, 4]);
+    const g = fixture([0x4000003e, 9, -1]); g.world.enableActionScheduling = true;
+    throws(() => g.core.stepCommands(), "secondary slot index");
+    equal(g.raw.field98, 3);
+  });
+  await test("stack playback: scheduling handler shares the live operand reader and rejects invalid returns", () => {
+    const f = fixture([0x40000055, 2, 7]); f.world.enableActionScheduling = true;
+    f.world.executeStackBlock = (actor, opcode, operand, context) => {
+      equal(opcode, 0x40000055); equal(operand(), 2); equal(context, null); return true;
+    };
+    equal(f.core.stepCommands().frame, 7);
+    const g = fixture([0x40000055]); g.world.enableActionScheduling = true;
+    g.world.executeStackBlock = () => 1;
+    throws(() => g.core.stepCommands(), "boolean executeStackBlock");
+  });
+  await test("stack playback: request parameters store sequentially and rearming clears the local initializer", () => {
+    const f = fixture([0x40000005, 0x40000004, 1, 2, 3, 7]);
+    f.world.enableExtendedCommands = true; f.actor.execution.flag2dc5 = 1;
+    const context = { callFlags: { initializeAlignment: false } };
+    f.core.stepCommands(context);
+    equal([context.callFlags.initializeAlignment, f.actor.execution.flag2dc5], [false, 1]);
+    const g = fixture([0x40000004, 6]);
+    g.world.enableExtendedCommands = true;
+    throws(() => g.core.stepCommands(context), "backing word index");
+    equal(g.actor.execution.field2dc8, 6);
+    equal(g.actor.execution.field2dcc, undefined);
+    equal(g.raw.field98, 2);
+    const h = fixture([0x40000005, 7]);
+    h.world.enableExtendedCommands = true; h.actor.execution.flag2dc5 = 0;
+    equal(h.core.stepCommands().frame, 7);
+  });
+  await test("stack playback: controller dispatch consumes operands before sound captures the live active stack", () => {
+    const f = fixture([0x4000000c, 25, 0x40000015, 7]);
+    f.world.enableExtendedCommands = true;
+    const events = [];
+    f.world.executeStackControllerCommand = (actor, opcode, operand) => {
+      events.push(["controller", opcode]);
+      if (opcode !== 0x4000000c) return false;
+      equal(operand(), 25); return true;
+    };
+    f.world.handleStackSoundVerb = (actor, opcode, stack) => {
+      assert(stack === f.raw); events.push(["sound", opcode]); return true;
+    };
+    equal(f.core.stepCommands().frame, 7);
+    equal(events, [["controller", 0x4000000c], ["controller", 0x40000015], ["sound", 0x40000015]]);
+    const g = fixture([0x40000002]); g.world.enableExtendedCommands = true;
+    g.world.executeStackControllerCommand = () => false; g.world.handleStackSoundVerb = () => false;
+    throws(() => g.core.stepCommands(), "unsupported reached opcode");
+    const h = fixture([0x4000000c]); h.world.enableExtendedCommands = true;
+    h.world.executeStackControllerCommand = () => 1;
+    throws(() => h.core.stepCommands(), "boolean executeStackControllerCommand");
+  });
   await test("stack playback: default reset queue reaches suffix boundary without inventing a tick", () => {
     const { actor, core, raw, events } = fixture();
     const words = raw.words, saved = raw.savedPositions, state = actor.execution;
@@ -232,6 +476,26 @@ export default async function(test, equal, assert) {
     allowed.actor.execution.flag3389 = 255;
     allowed.actor.execution.field32ec = 1;
     equal(allowed.core.stepCommands().kind, "empty");
+  });
+  await test("stack playback: resource lifecycle completes after prefix writes and before action clear", () => {
+    const { actor, core, world } = fixture([DONE]);
+    actor.execution.flag3389 = 1;
+    actor.execution.field32ec = 0;
+    world.enableResourceLifecycle = true;
+    let calls = 0;
+    world.completeStackActionResidency = receiver => {
+      assert(receiver === actor);
+      equal([actor.execution.flag3014, actor.execution.flag214, actor.execution.field304c], [1, 1, -2]);
+      actor.execution.field3030 = 77;
+      calls++;
+    };
+    equal(core.stepCommands().kind, "empty");
+    equal([calls, actor.execution.field3030], [1, -1]);
+    actor.stackReset.stacks.main.field98 = 0;
+    actor.execution.field3030 = -1;
+    world.completeStackActionResidency = () => { actor.execution.field3030 = 88; throw new Error("Unload failed"); };
+    throws(() => core.stepCommands(), "Unload failed");
+    equal(actor.execution.field3030, 88);
   });
   await test("stack playback: layer bytes alias reset's packed fields and preserve untouched bytes", () => {
     for (let index = 0; index < 5; index++) {

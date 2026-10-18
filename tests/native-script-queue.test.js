@@ -1,4 +1,4 @@
-import { createNativeScriptQueue } from "/native-script-queue.js";
+import { createNativeScriptQueue, NATIVE_STACK_QUEUE_WORD_LIMIT } from "/native-script-queue.js";
 import { createNativeStackReset } from "/native-stack-reset.js";
 
 export default async function(test, equal, assert) {
@@ -33,6 +33,36 @@ export default async function(test, equal, assert) {
     assert(error instanceof Error, `Expected ${fragment}`);
     assert(error.message.includes(fragment), error.message);
   };
+  await test("script queue: interior source pointers ignore headers without copying mutable source words", () => {
+    const f = fixture([]);
+    f.api.pushScript(["unread header", 7, 8, END], 0, f.main, 1);
+    equal(logical(f.main), [7, 8]);
+    const g = fixture([99, 10, 20, END]);
+    g.main.field98 = 1;
+    g.api.pushScript(g.words, 0, g.main, 1);
+    equal(logical(g.main), [10, 20, END, 20]);
+    assert(g.main.words === g.words);
+  });
+  await test("script queue: invalid interior offsets fail after native destination compression", () => {
+    const f = fixture([10, 20]); f.main.field98 = 1;
+    throws(() => f.api.pushScript([END], 0, f.main, -1), "word index");
+    equal(logical(f.main), [20]); equal(f.main.field98, 0);
+  });
+  await test("script queue: actual Ballz override is retained through release and reloaded for the next frame", () => {
+    const f = fixture([]), first = {}, second = {}, seen = [];
+    f.actor.execution.field3080 = first;
+    f.world.getStackQueueResources = actor => actor.execution.field3080;
+    f.world.getStackRawFrame = (actor, resource, frame) => {
+      seen.push(resource); actor.execution.field3080 = second;
+      return { fieldc: frame === 8 ? 2 : 0 };
+    };
+    f.world.releaseStackRawFrame = (actor, resource, frame) => {
+      assert(resource === (frame === 7 ? first : second));
+    };
+    f.api.pushScript([TO_END, 7, END], 0);
+    assert(seen[0] === first && seen[1] === second);
+    equal(logical(f.main), [7, 8]);
+  });
   await test("script queue: copies, compacts and appends actual words without changing inactive identities", () => {
     const f = fixture(), unchanged = JSON.stringify(f.extra), slots = [...f.records.stackSlots];
     f.main.field98 = 1; f.main.field94 = 1;
@@ -58,6 +88,7 @@ export default async function(test, equal, assert) {
     equal(f.main.field90, 0); equal(f.words.length, 6);
   });
   await test("script queue: bounded varargs copy includes first plus at most thirty following words", () => {
+    equal(NATIVE_STACK_QUEUE_WORD_LIMIT, 31);
     const f = fixture([], 40), input = Array.from({ length: 35 }, (_, i) => i);
     input[31] = "not read";
     f.api.queueStackWords(input);

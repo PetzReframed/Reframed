@@ -1,6 +1,7 @@
 import { createNativeFrameUpdate, NATIVE_FRAME_UPDATE_SCOPE } from "/native-frame-update.js";
 import { createNativeStackCommandStep } from "/native-stack-playback.js";
 import { createNativeScriptQueue } from "/native-script-queue.js";
+import { createNativeStackBlocks } from "/native-stack-blocks.js";
 
 export default async function(test, equal, assert) {
   const ALIGN = 0x40000003, END = 0x40000063;
@@ -82,6 +83,39 @@ export default async function(test, equal, assert) {
     return { actor, state: actor.execution, raw, world, events, contexts,
       update: createNativeFrameUpdate(actor, world).popScript };
   }
+
+  await test("frame update: user gaze re-aim follows suffix heading correction only outside tolerance", () => {
+    for (const delta of [-7, -6, 6, 7]) {
+      const f = fixture();
+      f.actor.fudgers["0x408"] = { field0: 1, field8: 0, field10: 77 };
+      f.world.enableGazeDialog = true;
+      const step = f.world.stepStackCommands;
+      f.world.stepStackCommands = (a, context) => {
+        context.callFlags.lookAtUser = true;
+        context.glueBall = 1;
+        return step(a, context);
+      };
+      f.world.checkStackPlaybackAlignment = () => delta;
+      f.update();
+      const changed = Math.abs(delta) > 6;
+      equal([f.state.field31f8, f.actor.fudgers["0x408"].field10,
+        f.actor.fudgers["0x408"].field8], changed ? [20 + delta, -20 - delta, 2] : [20, 77, 0]);
+    }
+  });
+
+  await test("frame update: dialog blend reader uses canonical captured storage instead of a stale copy", () => {
+    const f = fixture();
+    Object.assign(f.state, { field2df4: 1, field2df0: 3, field2df8: [90, 91, 92] });
+    f.actor.stackReset.capturedValues = [4, 5, 6];
+    f.world.getFrameUpdateBlendFrames = a => {
+      assert(a === f.actor);
+      equal(a.execution.field2df4, 2);
+      return a.stackReset.capturedValues;
+    };
+    f.update();
+    equal([f.state.field3244, f.state.field3248], [5, 50]);
+    equal(f.state.field2df8, [90, 91, 92]);
+  });
 
   await test("frame update: multiple ticks return actual masks and enqueue completion after publication", () => {
     const f = fixture(), { state, actor, events, contexts, raw } = f;
@@ -290,6 +324,61 @@ export default async function(test, equal, assert) {
     };
     equal(f.update(), 1);
     equal(f.raw.words.slice(0, f.raw.field90), [15, 16, ALIGN]);
+  });
+  await test("frame update: primary call-local glue selection reaches ball geometry in the same frame", () => {
+    const f = fixture([0x40000014, 1, 7]);
+    f.world.enableActionScheduling = true;
+    equal(f.update(), 1);
+    assert(f.events.some(event => Array.isArray(event) && event[0] === "geometry-ball" && event[1] === 1));
+    assert(!f.events.includes("geometry"));
+    equal(f.contexts[0].glueBall, 1);
+  });
+  await test("frame update: repeating endBlockAlign publishes its glue ball through the real command core", () => {
+    const f = fixture([0x40000055, 2, 7, 0x40000012, 8]);
+    f.state.field2fc0 = 0;
+    f.world.enableActionScheduling = true;
+    const blocks = createNativeStackBlocks(f.actor, f.world);
+    f.world.executeStackBlock = (actor, opcode, operand, context) => blocks.execute(opcode, operand, context);
+    f.update(); f.events.length = 0;
+    f.update();
+    equal(f.contexts[1].glueBall, 1);
+    equal(f.state.field31b8, 7);
+    assert(f.events.some(event => Array.isArray(event) && event[0] === "glue" && event[1] === -1));
+    assert(f.events.some(event => Array.isArray(event) && event[0] === "geometry-ball" && event[1] === 1));
+    assert(!f.events.includes("geometry"));
+  });
+  await test("frame update: deferred initializers run after publication and completion on the same rectangle", () => {
+    const f = fixture([0x40000004, 8, 9, 10, 0x40000005, 0x40000062]);
+    f.world.enableExtendedCommands = true; f.world.enableDeferredFrameRequests = true;
+    f.actor.fudgers["0x350"] = { field8: 7 };
+    f.actor.fudgers["0x298"] = { field8: 6 };
+    f.world.initializeFrameUpdateAlignment = (a, context) => {
+      assert(context === f.contexts[0]);
+      equal(context.drawRect, f.actor.drawRect);
+      equal(f.raw.words[0], ALIGN);
+      context.drawRect.left = -123;
+      f.events.push("initialize-align");
+    };
+    f.world.initializeFrameUpdateThrow = (a, context) => {
+      assert(context === f.contexts[0]); equal(context.drawRect.left, -123);
+      f.events.push("initialize-throw");
+    };
+    equal(f.update(), 1);
+    equal(f.events.slice(-4), ["publish", ["queue", ALIGN, END], "initialize-align", "initialize-throw"]);
+    equal(f.state.flag2dc5, 0);
+  });
+  await test("frame update: deferred flags are captured and missing initializers fail after publication", () => {
+    const f = fixture([7]); f.world.enableDeferredFrameRequests = true;
+    const step = f.world.stepStackCommands;
+    f.world.stepStackCommands = (actor, context) => {
+      const result = step(actor, context); context.callFlags.initializeThrow = true; return result;
+    };
+    f.world.publishFrameUpdateRect = (actor, context) => {
+      f.events.push("publish"); context.callFlags.initializeThrow = false;
+    };
+    throws(f.update, "requires initializeFrameUpdateThrow");
+    equal(f.events.slice(-2), ["publish", ["queue", ALIGN, END]]);
+    equal(f.state.field2f94, 1);
   });
   await test("frame update: missing external stages fail reached-only without falsely completing suffix", () => {
     const f = fixture();

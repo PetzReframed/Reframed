@@ -1,4 +1,6 @@
 import { nativeBallScreenPoint } from "./eyelids.js";
+import { normalizePetzAngle } from "./motion.js";
+import { nativeAngleTrig } from "./texture-orientation.js";
 
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -13,7 +15,7 @@ import { nativeBallScreenPoint } from "./eyelids.js";
 // 452ac5=3d0f270000; 452adf=2bc3; 47e7a8=8b7208;
 // 47e7b0=8b8180300000; 47e7bf=8b822c320000.
 //
-// The four returned functions are synchronous, actor-first world callbacks for
+// The four playback functions are synchronous, actor-first world callbacks for
 // native-stack-playback. They mutate context.rect in place; return undefined
 // except checkStackPlaybackAlignment (signed delta) and getStackPlaybackGlueBall
 // (signed index). They neither advance actors nor draw anything.
@@ -60,6 +62,15 @@ import { nativeBallScreenPoint } from "./eyelids.js";
 // 9999 yields zero alignment; subtraction is i32, NOT angle-normalized here.
 // Missing frame throws with nativeCode=0x24. Unsupported/missing observations
 // throw where reached, without rollback of earlier native mutations.
+// GetBallOffset 455140..455190 (80):
+// acd51d89b5e452637c8f1637f509a6ca48a5f05931afad6d4e65b1eab36313d0.
+// MakeFocusRect 47f630..47f6ec (188):
+// b17fd607857ea36da7088baa2a9facd229adb7eb7a75491a4742ba43af5880bb.
+// MakeFocusRectBall 47f6f0..47f761 (113):
+// 6258d31def9f9675d0c522d2566ab6c84c8d2b9f331186e22290f29c3faad671.
+// getGazeBallOffset(a, capturedBallz, base, drawRect, ball) reuses the same
+// Cartesian cache reader. makeFocusRectBall additionally reads the live RECT
+// through getFrameGeometryDrawRect(a), before capturing execution.field3080.
 export function createNativeFrameGeometry(actor, world) {
   const CURRENT = 0x31b8, REFERENCE = 0x3084;
   const fail = message => { throw new Error(`Native frame geometry ${message}.`); };
@@ -199,5 +210,34 @@ export function createNativeFrameGeometry(actor, world) {
     target(value);
     return moveBall(resource, context, ball);
   }
-  return { moveStackPlaybackRect, checkStackPlaybackAlignment, getStackPlaybackGlueBall, moveStackPlaybackRectBall };
+  function getGazeBallOffset(value, resource, base, drawRect, ball) {
+    target(value);
+    const cartesian = pose(resource, base);
+    integer(ball, "ball", 0);
+    return point(cartesian, ball, { x: drawRect?.left, y: drawRect?.top });
+  }
+  function makeFocusRect(value, origin, width, height, divisor) {
+    target(value);
+    const pitch = normalizePetzAngle(read(0x31fc)), yaw = normalizePetzAngle(read(0x31f8));
+    integer(width, "focus width"); integer(height, "focus height");
+    integer(divisor, "focus divisor");
+    const diagonal = Math.trunc(Math.sqrt(width * width + height * height)) | 0;
+    if (divisor === 0 || (diagonal === -2147483648 && divisor === -1)) fail("native focus IDIV fault");
+    const distance = Math.trunc(diagonal / divisor) | 0;
+    const [cosPitch, sinPitch] = nativeAngleTrig(pitch), [, sinYaw] = nativeAngleTrig(yaw);
+    const dx = Math.imul(Math.imul(sinYaw, cosPitch), distance), dy = Math.imul(sinPitch, distance);
+    const x = (integer(origin?.x, "focus x") - (((dx + ((dx >> 31) & 65535)) | 0) >> 16)) | 0;
+    const y = (integer(origin?.y, "focus y") - (((dy + ((dy >> 31) & 255)) | 0) >> 8)) | 0;
+    const halfWidth = Math.trunc(width / 2), halfHeight = Math.trunc(height / 2);
+    return { left: (x - halfWidth) | 0, top: (y - halfHeight) | 0,
+      right: (x + halfWidth) | 0, bottom: (y + halfHeight) | 0 };
+  }
+  function makeFocusRectBall(value, ball, width, height, divisor) {
+    target(value);
+    const drawRect = { ...rect({ rect: call("getFrameGeometryDrawRect") }) };
+    const resource = object(execution().field3080, "field3080 Ballz");
+    return makeFocusRect(actor, getGazeBallOffset(actor, resource, CURRENT, drawRect, ball), width, height, divisor);
+  }
+  return { moveStackPlaybackRect, checkStackPlaybackAlignment, getStackPlaybackGlueBall, moveStackPlaybackRectBall,
+    getGazeBallOffset, makeFocusRect, makeFocusRectBall };
 }

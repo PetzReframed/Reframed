@@ -90,6 +90,22 @@ The implementation sequence is:
 
 These are work areas, not completed features or a promised completion schedule.
 
+### Contained game UI
+
+All reconstructed game menus, popups and dialogs must stay inside the game
+context. Render them as in-game overlays owned by the game container, not as
+detached desktop windows, browser pop-up windows or new tabs. Keep their
+position, backdrop and scrolling within that container, including after
+resizing or entering fullscreen. Oversized content must scroll inside the
+popup rather than extend beyond the game.
+
+Preserve the original menu actions and behavior where applicable, but
+**intentionally change their window placement** to keep the game self-contained.
+Keyboard focus, dismissal and restoration belong to the same game context;
+modal dialogs must not leave gameplay controls active underneath them.
+This is a requirement for the reconstructed game UI, not a claim that the
+prototype already implements all original menus and dialogs.
+
 ## Run on Windows
 
 Requires Python 3.11 or newer (validated here with 3.11.9).
@@ -5305,8 +5321,84 @@ frame/target metadata remain supplied observations; secondary interpretation,
 rendering and contact physics are not implemented by this probe.
 See [native frame lifecycle](docs/sprites.md#native-frame-lifecycle).
 
-Validation passes 1092 script groups, 76 save-parser groups, 181 targeted native
-checks, the static-route/header test and desktop/mobile filter, finder and execution probes:
+Optional `useNativeLayeredPlayback` adds two mutable secondary queues in the
+pickup/swat presets, primary controller commands, shared sound/loop decoding
+and deferred alignment/throw requests. Controllers reach heading 44; secondary
+frames advance independently and finish without changing the primary return
+masks. Audio output, secondary resource restarts and positional prediction
+remain explicit boundaries rather than simulated successes.
+See [native layered command playback](docs/sprites.md#native-layered-command-playback).
+
+Optional `useNativeActionScheduling` adds native primary blocks and callback
+dispatch, secondary action installation/restarts and stack cursor helpers.
+The pickup/swat scheduling presets run nested conditional/repeating blocks and
+two independently restarting layers against explicit script-resource words.
+All menus/dialogs remain subject to the contained-game-UI requirement above;
+these research controls are not an implementation of the original game menus.
+See [native action scheduling](docs/sprites.md#native-action-scheduling).
+
+Optional `useNativePrimaryActions` adds stored primary script loading, native
+automatic transitions, nested call/store/recall and action-entry state.
+Pickup/swat presets now combine two primary variants, a remembered child
+variant, independently restarting layers and a queued transition to a new
+neutral state. Native warnings are reported in the trace and UI status.
+See [native primary actions and transitions](docs/sprites.md#native-primary-actions-and-transitions).
+
+Optional `useNativeGazeDialog` requires primary actions and connects native
+look commands to body/head/eye controllers, focus bounds and serializable
+intrusive references. Pickup/swat presets also exercise real peer dialog
+handoff and captured-frame blending, with shared RNG and same-frame user-gaze
+correction. Cartesian poses, sprite selectors and allocated peer stacks remain
+explicit observations; this is not yet live scene rendering or bit-for-bit
+x87 floating-point emulation.
+See [native gaze and dialog coordination](docs/sprites.md#native-gaze-and-dialog-coordination).
+
+Optional `useNativeSpatialPlayback` requires gaze/dialog and adds native sprite
+and suitable-peer selection, swing references, motion scaling, direct blend
+yields and computed raw-frame offsets. Its pickup/swat presets use actual
+linked-reference and raw-frame acquisition/release bookkeeping rather than
+the earlier canned selector and offset results. Both presets fit the input
+budget and finish with no outstanding temporary references, candidate arrays
+or frame leases. Raw decoded frames and ordered scene candidates remain
+explicit observations, not resource decompression or a complete scene engine.
+See [native spatial playback](docs/sprites.md#native-spatial-playback).
+
+Optional `useNativeSoundPlayback` requires layered playback and connects stack
+sound requests to native gates, sound-name lookup, effect conversion, cache
+matching, handle validation and explicit native diagnostics. Combined
+pickup/swat presets exercise a warm hit, an observed cold load and a subsequent
+cache hit. This inspection mode does not emit audio or emulate DirectSound
+allocation. See [native sound playback](docs/sprites.md#native-sound-playback).
+
+Optional `useNativeResourceLifecycle` requires primary actions and connects
+action completion to native downloaded-script residency, action-table
+restoration and frame-data destruction. Combined pickup/swat presets now
+release downloaded cached frames and memory, unlink their actual shared
+frame-data node and repair frame references. Geometry and raw-frame lookup
+observe the same live registry. Original resources remain resident; low-level
+allocation and virtual memory/cache destruction remain explicit observations.
+See [native action and resource lifecycle](docs/sprites.md#native-action-and-resource-lifecycle).
+
+Optional `useNativeRawFrameCache` requires resource lifecycle and connects raw
+frame acquisition/release to the shared live registry. It projects warm cache
+locks, cold group loading and header validation, cache-group maintenance and
+ordered unlocks. Queue sequence flags, geometry heading loads and spatial
+offsets use the same cache instead of independent raw-frame observations.
+File data, raw-data modification and low-level memory operations remain
+explicit backend observations.
+See [native raw-frame cache lifecycle](docs/sprites.md#native-raw-frame-cache-lifecycle).
+
+**Intentional audio improvement:** browser playback now routes through separate
+`music`, `ambience`, `petVoices` and `effects` volume/mute channels. Defaults
+preserve the previous volume. Channel settings do not alter native sound
+selection, FX, cache keys or timing. Routing is implemented now; the channel
+menu is deferred until the main game UI and must remain inside the game
+container. See [sound channel routing](docs/sprites.md#sound-channel-routing-intentional-improvement).
+
+Validation passes 1924 script groups, 76 save-parser groups, 214 targeted
+native/server checks, all 48 HTTP tests, and desktop/mobile filter, finder,
+execution, resource-lifecycle and raw-frame cache probes. The local server accepts a 128-connection
+listen backlog so cold ES-module loading does not overflow the former backlog of five:
 
 ```powershell
 python -m tests.check_tug_goal_browser --url http://127.0.0.1:8000

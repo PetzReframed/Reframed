@@ -523,6 +523,188 @@ def main() -> None:
         assert len(execution_initial) < 65536
         for width in (390, 1280):
             page.set_viewport_size({"width": width, "height": 1000})
+            for width in (390, 1280):
+                page.set_viewport_size({"width": width, "height": 1000})
+                for kind in ("pickup", "swat"):
+                    page.locator(f"#tug-load-{kind}-spatial").click()
+                    expect(execution_trace).to_have_text("")
+                    entered = execution_field.input_value()
+                    assert len(entered) < 65536 and "\n" not in entered
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("spatial playback operations")
+                    projection = json.loads(execution_trace.text_content())
+                    evaluations = projection["playback"]["evaluations"]
+                    steps = [row for row in evaluations if row["operation"]["op"] == "frameStep"][-6:]
+                    assert [row["result"] for row in steps] == [0, 0, 0, 0, 0, 1]
+                    assert [[row["actorFields"][key] for key in ("field31b8", "field3244", "field3248")]
+                            for row in steps] == [[9, 12, 25], [13, 12, 25], [14, 11, 35],
+                                                  [8, 9, 60], [7, 9, 60], [8, 9, 60]]
+                    assert [row["actorFields"]["field3364"] for row in steps] == ["toy", "toy", None, None, None, None]
+                    assert [steps[0]["fudgers"][key]["field10"] for key in ("0x298", "0x350")] == [-30, -20]
+                    assert [row["result"] for row in evaluations if row["operation"]["op"] == "spriteSelector"] == [
+                        "cursor", "case", "partner", "toy", "partner", None]
+                    assert evaluations[-1]["result"] == {
+                        "liveReferences": [], "liveCandidateArrays": 0, "liveRawFrames": []}
+                    assert [row["result"] for row in projection["spatialPlayback"]["evaluations"]
+                            if row["name"] == "rawOffset"] == [
+                        {"x": -3, "y": -2, "z": 1}, {"x": -9, "y": -2, "z": 11}, {"x": -3, "y": -2, "z": 1}]
+                    assert execution_field.input_value() == entered
+                    assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Spatial overflow at {width}px"
+                    missing = json.loads(entered)
+                    del missing["runtimeInputs"]["spatialPlayback"]["rawFrames"]["13"]
+                    execution_field.fill(json.dumps(missing, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("XApex error 0x24")
+                    expect(execution_trace).to_have_text("")
+                    malformed = json.loads(entered)
+                    malformed["useNativeSpatialPlayback"] = "true"
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("useNativeSpatialPlayback must be a boolean")
+                    malformed.update(useNativeSpatialPlayback=True, useNativeGazeDialog=False)
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("requires useNativeGazeDialog")
+                    execution_field.fill(entered)
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("spatial playback operations")
+            for width in (390, 1280):
+                page.set_viewport_size({"width": width, "height": 1000})
+                for kind in ("pickup", "swat"):
+                    page.locator(f"#tug-load-{kind}-sound").click()
+                    expect(execution_trace).to_have_text("")
+                    entered = execution_field.input_value()
+                    assert len(entered) < 65536 and "\n" not in entered
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("native sound operations")
+                    projection = json.loads(execution_trace.text_content())
+                    sound = projection["soundPlayback"]
+                    assert sound["handles"] == [[0, 87, 1, 0, 107], [1, 88, 1, 0, 108], [1, 88, 1, 0, 108]]
+                    assert sound["diagnostics"] == []
+                    assert [row["name"] for row in sound["evaluations"]
+                            if row["name"] in ("bufferPlay", "fileLoad", "coldPlay")] == [
+                        "bufferPlay", "fileLoad", "coldPlay", "bufferPlay"]
+                    assert projection["playback"]["evaluations"][-1]["result"] == {
+                        "listLocks": 0, "fileLocks": 0, "cacheDepth": 0}
+                    assert projection["randomSamples"] == [0, 0, 32767, 10000, 20000, 1234, 0, 0]
+                    assert execution_field.input_value() == entered
+                    assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Sound overflow at {width}px"
+                    missing = json.loads(entered)
+                    del missing["runtimeInputs"]["soundPlayback"]["loads"]["Sounds\\8.wav"]
+                    execution_field.fill(json.dumps(missing, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("sound-file load result")
+                    expect(execution_trace).to_have_text("")
+                    failed = json.loads(entered)
+                    failed["runtimeInputs"]["soundPlayback"]["loads"]["Sounds\\8.wav"] = {"error": 6}
+                    execution_field.fill(json.dumps(failed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("2 sound diagnostics")
+                    diagnostics = json.loads(execution_trace.text_content())["soundPlayback"]["diagnostics"]
+                    assert [row["code"] for row in diagnostics] == ["sound-file-not-found", "sound-file-not-found"]
+                    malformed = json.loads(entered)
+                    malformed["useNativeSoundPlayback"] = "true"
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("useNativeSoundPlayback must be a boolean")
+                    malformed.update(useNativeSoundPlayback=True, useNativeLayeredPlayback=False)
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("requires useNativeLayeredPlayback")
+                    execution_field.fill(entered)
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("native sound operations")
+            for width in (390, 1280):
+                page.set_viewport_size({"width": width, "height": 1000})
+                for kind in ("pickup", "swat"):
+                    page.locator(f"#tug-load-{kind}-resources").click()
+                    expect(execution_trace).to_have_text("")
+                    entered = execution_field.input_value()
+                    assert len(entered) < 65536 and "\n" not in entered
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("resource lifecycle operations")
+                    projection = json.loads(execution_trace.text_content())
+                    lifecycle = projection["resourceLifecycle"]
+                    assert [[row["action"], row["flag3388"], row["unloaded"]]
+                            for row in lifecycle["evaluations"] if row["name"] == "completeActionResidency"] == [
+                        [0, 1, False], [1, 0, False], [0, 1, False], [1, 0, False], [0, 1, False], [2, 1, True]]
+                    actor = projection["gazeDialog"]["sprites"]["actor"]
+                    assert actor["stackReset"]["normalActions"][:6] == json.loads(entered)["sprites"]["actor"]["stackReset"]["baseActions"]
+                    assert actor["stackReset"]["normalActions"][6:] == [{}, {}]
+                    assert [actor["actorFields"][field] for field in ("flag3389", "field33a4", "field33a8")] == [0, 6, 8]
+                    assert actor["actorFields"]["field3080"]["field17c"] == 0
+                    assert lifecycle["nodes"]["base"]["field4"] == "root"
+                    assert lifecycle["nodes"]["root"]["field8"] == "base"
+                    assert lifecycle["nodes"]["downloaded"]["field4"] == "downloaded"
+                    assert projection["playback"]["evaluations"][-1]["result"] == {
+                        "liveStorageBuffers": 5, "freedStorageBuffers": 1, "deletedNodes": ["downloaded"],
+                        "liveDataMemories": [], "liveCachedFrames": [], "liveDataAllocations": 2, "outstandingMemoryLocks": 0}
+                    assert execution_field.input_value() == entered
+                    assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Resource overflow at {width}px"
+                    missing = json.loads(entered)
+                    del missing["runtimeInputs"]["resourceLifecycle"]["memories"]["download-cache"]["header"]
+                    execution_field.fill(json.dumps(missing, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("frame-data lock result")
+                    expect(execution_trace).to_have_text("")
+                    malformed = json.loads(entered)
+                    malformed["useNativeResourceLifecycle"] = "true"
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("useNativeResourceLifecycle must be a boolean")
+                    malformed.update(useNativeResourceLifecycle=True, useNativePrimaryActions=False)
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("requires useNativePrimaryActions")
+                    execution_field.fill(entered)
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("resource lifecycle operations")
+            for width in (390, 1280):
+                page.set_viewport_size({"width": width, "height": 1000})
+                for kind in ("pickup", "swat"):
+                    page.locator(f"#tug-load-{kind}-cache").click()
+                    entered = execution_field.input_value()
+                    assert len(entered) < 65536 and "\n" not in entered
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("raw-frame cache operations")
+                    projection = json.loads(execution_trace.text_content())
+                    cache = projection["rawFrameCache"]
+                    assert cache["managers"]["manager"]["field34"] == 1024
+                    assert [row["key"] for row in cache["events"] if row["name"] == "evict"] == ["stale-group"]
+                    assert [row["path"] for row in cache["events"] if row["name"] == "load"] == ["Frames\\base\\0.bdt"]
+                    assert all(memory["fieldc"] == 0 for memory in projection["resourceLifecycle"]["memories"].values())
+                    assert projection["resourceLifecycle"]["memories"]["download-cache"]["header"]["field496"] == [0, 0]
+                    assert projection["playback"]["evaluations"][-1]["result"] == {
+                        "liveGroups": ["root-group", "base-group"], "outstandingLocks": 0}
+                    assert execution_field.input_value() == entered
+                    assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Cache overflow at {width}px"
+                    missing = json.loads(entered)
+                    del missing["runtimeInputs"]["rawFrameCache"]["loads"]["Frames\\base\\0.bdt"]
+                    execution_field.fill(json.dumps(missing, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("raw-frame file load observation")
+                    expect(execution_trace).to_have_text("")
+                    malformed = json.loads(entered)
+                    malformed["useNativeRawFrameCache"] = "true"
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("useNativeRawFrameCache must be a boolean")
+                    malformed.update(useNativeRawFrameCache=True, useNativeResourceLifecycle=False)
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("requires useNativeResourceLifecycle")
+                    execution_field.fill(entered)
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("raw-frame cache operations")
             execution_field.fill(execution_initial)
             execution_button.click()
             expect(execution_result).to_contain_text("Goal status 5; plan 106; position 13; step status 1")
@@ -901,11 +1083,250 @@ def main() -> None:
         execution_button.click()
         expect(error).to_be_hidden()
         assert json.loads(execution_trace.text_content())["playback"] is None
+        for width in (390, 1280):
+            page.set_viewport_size({"width": width, "height": 1000})
+            for kind in ("pickup", "swat"):
+                page.locator(f"#tug-load-{kind}-layered").click()
+                expect(execution_trace).to_have_text("")
+                entered = execution_field.input_value()
+                assert len(entered) < 65536 and "\n" not in entered
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text("11 layered playback operations")
+                projection = json.loads(execution_trace.text_content())
+                steps = [row for row in projection["playback"]["evaluations"]
+                         if row["operation"]["op"] == "frameStep"]
+                assert [row["result"] for row in steps] == [0, 1, 1, 1]
+                assert [[row["actorFields"][key] for key in ("field3280", "field3284")]
+                        for row in steps] == [[6, 7], [7, 8], [-1, -1], [-1, -1]]
+                assert [row["actorFields"]["field3294"] for row in steps] == [257, 257, 0, 0]
+                assert [row["actorFields"]["field31f8"] for row in steps] == [44, 44, 44, 44]
+                assert [steps[0]["actorFields"][key] for key in ("field3068", "field306c")] == [32, 8]
+                assert projection["randomSamples"] == [0, 0]
+                assert projection["layeredPlayback"]["soundRequests"][0]["soundId"] == 7
+                assert projection["layeredPlayback"]["soundGlobal"] == 0
+                assert execution_field.input_value() == entered
+                assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Layered overflow at {width}px"
+                composed = json.loads(entered)
+                composed.update(useNativeRewardLearning=True, randomSequence=[0, 380, 8, 0])
+                queue = next(row for row in composed["operations"] if row["op"] == "queueScript")["words"]
+                queue[:1] = [0x4000002F, 7, 9]
+                execution_field.fill(json.dumps(composed, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_be_hidden()
+                projection = json.loads(execution_trace.text_content())
+                assert projection["randomSamples"] == [0, 380, 8, 0]
+                assert projection["rewardLearning"]["associations"]["values"] == [2, 1, 1]
+                thrown = json.loads(entered)
+                thrown["operations"] = [{"op": "frameStep"}, {"op": "frameStep"}]
+                thrown["sprites"]["actor"]["execution"].update(field3038=9, field2d54=0, field304c=-2)
+                thrown["sprites"]["actor"]["stackReset"]["stacks"]["main"].update(
+                    words=[0x40000062, 4, 5, 6, 7, 0x40000001], field90=6)
+                execution_field.fill(json.dumps(thrown, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_be_hidden()
+                projection = json.loads(execution_trace.text_content())
+                assert projection["frameLifecycle"]["drawRect"] == {
+                    "left": 196, "top": 117, "right": 236, "bottom": 177}
+                assert projection["playback"]["evaluations"][0]["fudgers"]["0xa80"]["field2c"] == 0x40558000
+                aligned = json.loads(entered)
+                aligned["operations"] = [{"op": "processAlignment"}] * 3
+                aligned["sprites"]["actor"]["execution"].update(
+                    flag2dc4=1, field2dd4=3.6666667461395264, field2dd8=-2.3333332538604736,
+                    field2ddc=0, field2de0=0, field2de4=0, field2de8=3)
+                aligned["runtimeInputs"]["frameLifecycle"]["drawRect"] = {
+                    "left": 10, "top": 20, "right": 20, "bottom": 30}
+                execution_field.fill(json.dumps(aligned, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_be_hidden()
+                projection = json.loads(execution_trace.text_content())
+                assert projection["frameLifecycle"]["drawRect"] == {
+                    "left": 21, "top": 14, "right": 31, "bottom": 24}
+                assert projection["actorFields"]["flag2dc4"] == 0
+                missing = json.loads(entered)
+                missing["sprites"]["actor"]["execution"]["field2d90"] = 2
+                execution_field.fill(json.dumps(missing, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("restartSecondaryStack")
+                expect(execution_trace).to_have_text("")
+                malformed = json.loads(entered)
+                malformed["useNativeLayeredPlayback"] = "true"
+                execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("useNativeLayeredPlayback must be a boolean")
+                malformed.update(useNativeLayeredPlayback=True, useNativeFrameLifecycle=False)
+                execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("requires useNativeFrameLifecycle")
+                execution_field.fill(entered)
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text("11 layered playback operations")
+        execution_field.fill(execution_initial)
+        execution_button.click()
+        expect(error).to_be_hidden()
+        assert json.loads(execution_trace.text_content())["layeredPlayback"] is None
+        for width in (390, 1280):
+            page.set_viewport_size({"width": width, "height": 1000})
+            for kind in ("pickup", "swat"):
+                page.locator(f"#tug-load-{kind}-scheduling").click()
+                expect(execution_trace).to_have_text("")
+                entered = execution_field.input_value()
+                assert len(entered) < 65536 and "\n" not in entered
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text("scheduling operations")
+                projection = json.loads(execution_trace.text_content())
+                steps = [row for row in projection["playback"]["evaluations"]
+                         if row["operation"]["op"] == "frameStep"]
+                assert [row["result"] for row in steps] == [0, 0, 0, 0, 0, 0, 1, 1, 1, 1]
+                assert [row["actorFields"]["field2fc0"] for row in steps] == [3, 3, 2, 3, 3, 2, 0, 0, 0, 0]
+                assert [[row["actorFields"][key] for key in ("field3280", "field3284")]
+                        for row in steps] == [[6, 9], [7, 9], [7, 9], [6, -1], [7, -1],
+                                             [7, -1], [6, -1], [7, -1], [-1, -1], [-1, -1]]
+                installs = [row["args"] for row in projection["actionScheduling"]["evaluations"]
+                            if row["name"] == "pushLayeredAction"]
+                assert installs == [[0, -1, 3, 0, 8], [1, -1, 2, 1, 9], [1, -1, 1, 1, -1],
+                                    [0, -1, 2, 0, -1], [0, -1, 1, 0, -1]]
+                assert projection["randomSamples"] == [0, 0, 0]
+                assert execution_field.input_value() == entered
+                assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Scheduling overflow at {width}px"
+                missing = json.loads(entered)
+                del missing["runtimeInputs"]["actionScheduling"]["sourceWords"]["100"]
+                execution_field.fill(json.dumps(missing, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("script words for source 100")
+                expect(execution_trace).to_have_text("")
+                malformed = json.loads(entered)
+                malformed["useNativeActionScheduling"] = "true"
+                execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("useNativeActionScheduling must be a boolean")
+                malformed.update(useNativeActionScheduling=True, useNativeLayeredPlayback=False)
+                execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("requires useNativeLayeredPlayback")
+                execution_field.fill(entered)
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text("scheduling operations")
+        execution_field.fill(execution_initial)
+        execution_button.click()
+        expect(error).to_be_hidden()
+        assert json.loads(execution_trace.text_content())["actionScheduling"] is None
+        for width in (390, 1280):
+            page.set_viewport_size({"width": width, "height": 1000})
+            for kind in ("pickup", "swat"):
+                page.locator(f"#tug-load-{kind}-actions").click()
+                expect(execution_trace).to_have_text("")
+                entered = execution_field.input_value()
+                assert len(entered) < 65536 and "\n" not in entered
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text("primary action operations")
+                projection = json.loads(execution_trace.text_content())
+                steps = [row for row in projection["playback"]["evaluations"]
+                         if row["operation"]["op"] == "frameStep"]
+                assert [row["result"] for row in steps] == [0, 0, 1, 1, 1, 1, 0, 1, 1]
+                assert [row["actorFields"]["field31b8"] for row in steps] == [12, 12, 8, 8, 8, 8, 14, 14, 14]
+                assert [row["actorFields"]["field2d64"] for row in steps] == [1, 1, 0, 0, 0, 0, 0, 0, 0]
+                assert [row["actorFields"]["field3280"] for row in steps] == [11, 12, 12, 9, 10, -1, -1, -1, -1]
+                assert projection["primaryActions"]["lastScriptIndices"]["actor"] == [-1, 1, -1, -1]
+                assert projection["primaryActions"]["diagnostics"] == []
+                assert projection["actorFields"]["field302c"] == 1
+                assert projection["actorFields"]["field2dc0"] == 4
+                assert projection["randomSamples"] == [0]
+                assert execution_field.input_value() == entered
+                assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Primary overflow at {width}px"
+                warning = json.loads(entered)
+                warning["sprites"]["actor"]["stackReset"]["stacks"]["main"].update(
+                    words=[0x40000028, 1, 1, 7] + [0] * 252, field90=4, field98=0)
+                warning["operations"] = [{"op": "scriptStep"}]
+                execution_field.fill(json.dumps(warning, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text("1 native diagnostics")
+                projection = json.loads(execution_trace.text_content())
+                assert projection["primaryActions"]["diagnostics"] == [
+                    {"code": "recall-unset", "detail": {"action": 1, "index": -1}}]
+                assert projection["playback"]["evaluations"][0]["result"]["frame"] == 11
+                missing = json.loads(entered)
+                del missing["runtimeInputs"]["actionScheduling"]["sourceWords"]["200"]
+                execution_field.fill(json.dumps(missing, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("script words for source 200")
+                expect(execution_trace).to_have_text("")
+                malformed = json.loads(entered)
+                malformed["useNativePrimaryActions"] = "true"
+                execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("useNativePrimaryActions must be a boolean")
+                malformed.update(useNativePrimaryActions=True, useNativeActionScheduling=False)
+                execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("require useNativeActionScheduling")
+                execution_field.fill(entered)
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text("primary action operations")
+        for width in (390, 1280):
+            page.set_viewport_size({"width": width, "height": 1000})
+            for kind in ("pickup", "swat"):
+                page.locator(f"#tug-load-{kind}-gaze").click()
+                expect(execution_trace).to_have_text("")
+                entered = execution_field.input_value()
+                assert len(entered) < 65536 and "\n" not in entered
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text("gaze/dialog operations")
+                projection = json.loads(execution_trace.text_content())
+                steps = [row for row in projection["playback"]["evaluations"]
+                         if row["operation"]["op"] == "frameStep"]
+                assert [row["result"] for row in steps] == [0, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 2, 2, 0, 1, 1, 1]
+                assert [[row["actorFields"]["field3244"], row["actorFields"]["field3248"]]
+                        for row in steps[-3:]] == [[13, 33], [14, 66], [-1, 0]]
+                assert projection["randomSamples"] == [0, 0, 32767, 10000, 20000, 1234]
+                peer = projection["gazeDialog"]["sprites"]["partner"]
+                assert peer["actorFields"]["field1d8"] == 2 and peer["actorFields"]["field2df0"] == 5
+                assert peer["stackReset"]["activeStack"] == "next"
+                assert peer["stackReset"]["capturedValues"][:6] == [4, 5, 6, 7, 8, 9]
+                assert projection["gazeDialog"]["sprites"]["actor"]["scriptReferences"]["nodes"] == {
+                    "partner-refs": {"field4": "partner-refs", "field8": "partner-refs"}}
+                assert execution_field.input_value() == entered
+                assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Gaze overflow at {width}px"
+                missing = json.loads(entered)
+                del missing["runtimeInputs"]["gazeDialog"]["referenceHeads"]["partner"]
+                execution_field.fill(json.dumps(missing, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("list head node/key")
+                expect(execution_trace).to_have_text("")
+                malformed = json.loads(entered)
+                malformed["useNativeGazeDialog"] = "true"
+                execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("useNativeGazeDialog must be a boolean")
+                malformed.update(useNativeGazeDialog=True, useNativePrimaryActions=False)
+                execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                execution_button.click()
+                expect(error).to_contain_text("requires useNativePrimaryActions")
+                execution_field.fill(entered)
+                execution_button.click()
+                expect(error).to_be_hidden()
+                expect(execution_result).to_contain_text("gaze/dialog operations")
+        execution_field.fill(execution_initial)
+        execution_button.click()
+        expect(error).to_be_hidden()
+        projection = json.loads(execution_trace.text_content())
+        assert projection["primaryActions"] is None and projection["gazeDialog"] is None
+        assert projection["spatialPlayback"] is None
+        assert projection["soundPlayback"] is None
+        assert projection["resourceLifecycle"] is None
+        assert projection["rawFrameCache"] is None
         assert page.evaluate(storage) == storage_before
         assert not errors, errors
         assert not writes, writes
         browser.close()
-        print("PASS: tug filters, favorite finder, user/pet execution, acquisition, native action setup/runtime, stack mutations, playback primitives, frame lifecycle, reward learning, shared RNG, errors, mobile layout and read-only UI.")
+        print("PASS: tug filters, favorite finder, execution, acquisition, native setup/runtime, stacks, frame lifecycle, layered playback, action scheduling, primary actions/transitions, gaze/dialog/reference handoff, spatial selectors/swing/raw-frame lifetimes, deferred requests, reward/shared RNG, diagnostics, errors, mobile layout and read-only UI.")
 
 
 if __name__ == "__main__":

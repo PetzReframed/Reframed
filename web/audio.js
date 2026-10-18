@@ -22,9 +22,66 @@ export async function resolveSound(breedId, id) {
   return { metadata, data: await audio.arrayBuffer() };
 }
 
-export class SoundPreview {
+export const SOUND_CHANNELS = Object.freeze(["music", "ambience", "petVoices", "effects"]);
+const channelMixers = new WeakMap();
+
+export class SoundChannelMixer {
   constructor(context) {
     this.context = context;
+    this.channels = new Map(SOUND_CHANNELS.map(channel => {
+      const input = context.createGain();
+      input.gain.value = 1;
+      input.connect(context.destination);
+      return [channel, { input, volume: 1, muted: false }];
+    }));
+  }
+
+  channel(name) {
+    const channel = this.channels.get(name);
+    if (!channel) throw new Error(`Unknown sound channel: ${name}`);
+    return channel;
+  }
+
+  input(name) {
+    return this.channel(name).input;
+  }
+
+  getChannel(name) {
+    const { volume, muted } = this.channel(name);
+    return { volume, muted };
+  }
+
+  setChannel(name, settings) {
+    const channel = this.channel(name);
+    if (!settings || typeof settings !== "object" || Array.isArray(settings) ||
+        Object.keys(settings).some(key => !["volume", "muted"].includes(key))) {
+      throw new Error("Sound channel settings require volume and/or muted.");
+    }
+    const volume = settings.volume === undefined ? channel.volume : settings.volume;
+    const muted = settings.muted === undefined ? channel.muted : settings.muted;
+    if (!Number.isFinite(volume) || volume < 0 || volume > 1 || typeof muted !== "boolean") {
+      throw new Error("Sound channel volume must be in 0..1 and muted must be a boolean.");
+    }
+    const gain = channel.input.gain, now = this.context.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(gain.value, now);
+    gain.linearRampToValueAtTime(muted ? 0 : volume, now + 0.015);
+    channel.volume = volume;
+    channel.muted = muted;
+  }
+}
+
+export function getSoundChannelMixer(context) {
+  if (!channelMixers.has(context)) channelMixers.set(context, new SoundChannelMixer(context));
+  return channelMixers.get(context);
+}
+
+export class SoundPreview {
+  constructor(context, channel = "effects") {
+    this.context = context;
+    this.mixer = getSoundChannelMixer(context);
+    this.mixer.input(channel);
+    this.channel = channel;
     this.buffers = new Map();
     this.events = [];
     this.next = 0;
@@ -36,7 +93,10 @@ export class SoundPreview {
     this.buffers.clear();
     this.events = [];
     this.next = 0;
-    const ids = new Set(events.map(event => event.id));
+    const prepared = events.map(event => ({ ...event,
+      channel: event.channel === undefined ? this.channel : event.channel }));
+    for (const event of prepared) this.mixer.input(event.channel);
+    const ids = new Set(prepared.map(event => event.id));
     if (ids.size > 32) throw new Error("Audio preview exceeds the 32 distinct sound limit");
     for (const id of ids) {
       const { metadata, data } = await resolve(id);
@@ -48,7 +108,7 @@ export class SoundPreview {
       }
       this.buffers.set(id, buffer);
     }
-    this.events = events;
+    this.events = prepared;
   }
 
   advance(frame) {
@@ -59,7 +119,7 @@ export class SoundPreview {
       if (!buffer) throw new Error(`Sound ${event.id} was not prepared`);
       const source = this.context.createBufferSource();
       source.buffer = buffer;
-      source.connect(this.context.destination);
+      source.connect(this.mixer.input(event.channel));
       source.onended = () => { source.disconnect(); this.active.delete(source); };
       try {
         source.start();

@@ -53,6 +53,47 @@ export default async function(test, equal, assert) {
     return error;
   }
 
+  await test("frame geometry: gaze offset reuses the Cartesian pose and signed draw origin", () => {
+    const f = fixture();
+    equal(f.geometry.getGazeBallOffset(f.actor, f.resources, CURRENT, f.context.rect, 0), { x: 122, y: 228 });
+    equal(f.calls, [["pose", CURRENT]]);
+    equal(f.geometry.getGazeBallOffset(f.actor, f.resources, CURRENT,
+      { left: 2147483647, top: -2147483648 }, 0), { x: -2147483627, y: -2147483620 });
+    throws(() => f.geometry.getGazeBallOffset(f.actor, f.resources, CURRENT, f.context.rect, 1), "Cartesian ball");
+  });
+
+  await test("frame geometry: focus uses signed trig products, truncation and odd dimensions", () => {
+    const f = fixture(), origin = { x: 100, y: 200 };
+    Object.assign(f.execution, { field31f8: -64, field31fc: 0 });
+    equal(f.geometry.makeFocusRect(f.actor, origin, 3, 4, 2), { left: 101, top: 198, right: 103, bottom: 202 });
+    f.execution.field31fc = 64;
+    equal(f.geometry.makeFocusRect(f.actor, origin, 3, 4, 2), { left: 99, top: 196, right: 101, bottom: 200 });
+    equal(f.geometry.makeFocusRect(f.actor, origin, -3, -4, -2), { left: 101, top: 204, right: 99, bottom: 200 });
+    Object.assign(f.execution, { field31f8: 64, field31fc: 0 });
+    equal(f.geometry.makeFocusRect(f.actor, { x: 0, y: 0 }, 200000, 0, 1),
+      { left: -103392, top: 0, right: 96608, bottom: 0 });
+    throws(() => f.geometry.makeFocusRect(f.actor, origin, 3, 4, 0), "IDIV");
+    throws(() => f.geometry.makeFocusRect(f.actor, origin, -2147483648, 0, -1), "IDIV");
+  });
+
+  await test("frame geometry: focus captures draw rectangle before Ballz and projects the supplied ball", () => {
+    const f = fixture();
+    Object.assign(f.execution, { field31f8: 64, field31fc: 0, field3080: null });
+    f.world.getFrameGeometryDrawRect = a => {
+      assert(a === f.actor);
+      f.execution.field3080 = f.resources;
+      return f.context.rect;
+    };
+    const getPose = f.world.getFrameGeometryPose;
+    f.world.getFrameGeometryPose = (...args) => {
+      f.context.rect.left = 900;
+      return getPose.call(f.world, ...args);
+    };
+    equal(f.geometry.makeFocusRectBall(f.actor, 0, 101, 51, 2),
+      { left: 16, top: 203, right: 116, bottom: 253 });
+    equal(f.calls, [["pose", CURRENT]]);
+  });
+
   await test("frame geometry: bounds translation temporarily overrides reference rotation", () => {
     const f = fixture(), { actor, execution, context, world, geometry, calls } = f;
     const rawPose = world.getFrameGeometryPose;
