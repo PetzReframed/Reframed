@@ -1,4 +1,4 @@
-import { createNativeFrameReference, copyNativeBallStateRaw, nativeBallStatesEqualRaw } from "/native-frame-reference.js";
+import { createNativeFrameReference, clearNativeBallStateRaw, copyNativeBallStateRaw, nativeBallStatesEqualRaw } from "/native-frame-reference.js";
 
 const key = offset => `field${offset.toString(16)}`;
 const resource = displacement => ({ field130: { field4: displacement } });
@@ -54,6 +54,146 @@ export default async function (test, equal, assert) {
     try { work(); } catch (error) { message = error.message; }
     assert(typeof message === "string" && message.includes(text), `Expected ${text}, got ${message}`);
   };
+  await test("Frame reference initialization clears both complete states without identity pose defaults", () => {
+    const f = frameReferenceFixture(), e = f.actor.execution;
+    const owners = [e.field3168, e.field329c];
+    for (const base of [0x3084, 0x31b8]) {
+      for (let i = 0; i < 0x134; i += 4) if (i !== 0xe4) e[key(base + i)] = 91;
+    }
+    e.flag2d48 = 7; e.flag2d49 = 9; e.field32ec = 123;
+    equal(f.api.initBallStates(), undefined);
+    for (const [index, base] of [0x3084, 0x31b8].entries()) {
+      for (let i = 0; i < 0x134; i += 4) {
+        if (i === 0xe4) assert(e[key(base + i)] === owners[index], "Retained identity survives");
+        else equal(e[key(base + i)], i === 0xa0 ? -2 : 0);
+      }
+    }
+    equal(e.flag2d48, 7); equal(e.flag2d49, 1); equal(e.field32ec, 123);
+  });
+  await test("Frame reference initialization performs ordered live stores then publishes its flag", () => {
+    const f = frameReferenceFixture(), writes = [], original = f.actor.execution;
+    f.actor.execution = new Proxy(original, {
+      set(target, name, value) { writes.push(name); target[name] = value; return true; },
+    });
+    f.api.initBallStates();
+    same(writes, [0x3084, 0x31b8].flatMap(base => [
+      ...Array.from({ length: 77 }, (_, i) => key(base + i * 4)),
+      key(base + 0xe4), key(base + 0xa0),
+    ]).concat("flag2d49"));
+  });
+  await test("Frame reference raw Clear retains capacity, destroys records and detaches the embedded resource", () => {
+    const f = frameReferenceFixture(), e = f.actor.execution, retained = list(2, 3);
+    e.field3168 = retained;
+    const storage = retained.field0, link = retained.fieldc;
+    const neighbor = { field4: link, field8: link };
+    link.field4 = neighbor; link.field8 = neighbor; link.fieldc = resource(0);
+    const calls = [];
+    f.world.destroyRetainedReference = function (record, flags) {
+      assert(this === f.world, "Destructor retains world receiver");
+      equal(flags, 0); equal(retained.field4, 2); equal(e.field3124, 0);
+      calls.push(record);
+    };
+    assert(clearNativeBallStateRaw(e, 0x3084, f.world) === e, "Clear returns its memory receiver");
+    assert(calls[0] === storage[0] && calls[1] === storage[1], "Destruction follows record order");
+    equal(calls.length, 2); equal(retained.field4, 0); equal(retained.field8, 3);
+    assert(retained.field0 === storage && e.field3168 === retained, "Owner and allocation survive");
+    assert(neighbor.field4 === neighbor && neighbor.field8 === neighbor, "Neighbor is detached");
+    assert(link.field4 === link && link.field8 === link, "Embedded link is self-linked");
+    equal(link.fieldc, null); equal(e.field3124, -2);
+  });
+  await test("Frame reference raw Clear captures count and storage before destructor mutations", () => {
+    const f = frameReferenceFixture(), e = f.actor.execution, retained = list(2);
+    e.field3168 = retained;
+    const storage = retained.field0, replacement = { fieldc: null }, calls = [];
+    f.world.destroyRetainedReference = record => {
+      calls.push(record);
+      if (calls.length === 1) {
+        retained.field0 = []; retained.field4 = 0; storage[1] = replacement;
+      }
+    };
+    clearNativeBallStateRaw(e, 0x3084, f.world);
+    equal(calls.length, 2); assert(calls[1] === replacement, "Captured allocation remains live");
+  });
+  await test("Frame reference empty Clear does not dereference unused allocation or link vtable", () => {
+    const memory = { fielde4: { field4: 0, fieldc: { fieldc: null } } };
+    clearNativeBallStateRaw(memory, 0, {});
+    equal(memory.fielda0, -2); equal(memory.fielde4.field4, 0);
+  });
+  await test("Frame reference initialization handles shared retained owners without double destruction", () => {
+    const f = frameReferenceFixture(), e = f.actor.execution;
+    e.field3168 = e.field329c = list(1);
+    let destroyed = 0;
+    f.world.destroyRetainedReference = () => { destroyed++; };
+    f.api.initBallStates();
+    equal(destroyed, 1); assert(e.field3168 === e.field329c, "Shared owner remains shared");
+    f.api.initBallStates();
+    equal(destroyed, 1);
+  });
+  await test("Frame reference initialization retains the captured actor execution through callbacks", () => {
+    const f = frameReferenceFixture(), e = f.actor.execution;
+    e.field3168 = list(1); e.field31b8 = 42;
+    f.world.destroyRetainedReference = () => { f.actor.execution = {}; };
+    f.api.initBallStates();
+    equal(e.field31b8, 0); equal(e.flag2d49, 1);
+    equal(Object.keys(f.actor.execution).length, 0);
+  });
+  await test("Frame reference first Clear failure does not touch next state or publish initialization", () => {
+    const f = frameReferenceFixture(), e = f.actor.execution;
+    e.field3168 = list(1); e.field31b8 = 42; e.flag2d49 = 9;
+    fails(() => f.api.initBallStates(), "destroyRetainedReference");
+    equal(e.field3084, 0); equal(e.field3124, 0); equal(e.field3168.field4, 1);
+    equal(e.field31b8, 42); equal(e.flag2d49, 9);
+  });
+  await test("Frame reference second Clear failure preserves first completed Clear and rejects async hooks", () => {
+    const f = frameReferenceFixture(), e = f.actor.execution;
+    e.field329c = list(1); e.flag2d49 = 9;
+    f.world.destroyRetainedReference = () => Promise.resolve();
+    fails(() => f.api.initBallStates(), "synchronous destroyRetainedReference");
+    equal(e.field3124, -2); equal(e.field3258, 0);
+    equal(e.field329c.field4, 1); equal(e.flag2d49, 9);
+  });
+  await test("Frame reference raw Clear null owner fails after all zero stores and pointer restoration", () => {
+    const memory = { fielde4: null, field134: 71 };
+    fails(() => clearNativeBallStateRaw(memory, 0, {}), "reference list");
+    for (let i = 0; i < 0x134; i += 4) equal(memory[key(i)], i === 0xe4 ? null : 0);
+    equal(memory.field134, 71);
+    fails(() => clearNativeBallStateRaw(memory, 2, {}), "aligned DWORD offset");
+    fails(() => clearNativeBallStateRaw(null, 0, {}), "state memory");
+  });
+  await test("Frame reference invalidation changes only the next-state revision and wraps signed DWORDs", () => {
+    for (const revision of [-2147483648, -1, 0, 2147483647]) {
+      const f = frameReferenceFixture(), e = f.actor.execution, before = { ...e };
+      e.field3234 = revision;
+      equal(f.api.invalidateBallState(), undefined);
+      equal(e.field3234, (revision + 1) | 0);
+      for (const name of Object.keys(before)) if (name !== "field3234") {
+        assert(e[name] === before[name], `Unchanged ${name}`);
+      }
+      assert(!Object.hasOwn(e, "flag2d48")); assert(!Object.hasOwn(e, "flag2d49"));
+    }
+  });
+  await test("Frame reference initialized revision invalidation participates in native compare and advance", () => {
+    const f = frameReferenceFixture(), e = f.actor.execution;
+    f.api.initBallStates(); f.api.advanceToNextBallState(false);
+    equal(e.flag2d48, 0);
+    f.api.invalidateBallState();
+    equal(e.field3100, 0); equal(e.field3234, 1);
+    f.api.advanceToNextBallState(false);
+    equal(e.flag2d48, 1); equal(e.field3100, 1);
+    f.api.advanceToNextBallState(false);
+    equal(e.flag2d48, 0);
+  });
+  await test("Frame reference invalidation rejects absent or non-DWORD revisions without mutation", () => {
+    for (const revision of [undefined, NaN, 1.5, 2147483648]) {
+      const f = frameReferenceFixture(), e = f.actor.execution;
+      e.field3234 = revision;
+      fails(() => f.api.invalidateBallState(), "field3234 signed DWORD");
+      assert(Object.is(e.field3234, revision), "Invalid revision was not replaced");
+    }
+    const api = createNativeFrameReference({}, {});
+    fails(() => api.initBallStates(), "actor.execution");
+    fails(() => api.invalidateBallState(), "actor.execution");
+  });
   await test("Frame reference minimum fixture and public return values", () => {
     const f = frameReferenceFixture(), e = f.actor.execution;
     equal(Object.keys(e).length, 154);

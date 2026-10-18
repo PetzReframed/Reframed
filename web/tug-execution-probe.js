@@ -57,6 +57,30 @@ import { createNativeActionResidency } from "./native-action-residency.js";
 import { createNativeFrameDataDestruction } from "./native-frame-data-destruction.js";
 import { createNativeRawFrameCache, NativeRawFrameCacheError, NATIVE_RAW_FRAME_SIGNATURE } from "./native-raw-frame-cache.js";
 import { createNativeRawFrameRelease } from "./native-raw-frame-release.js";
+import { createNativeRawFrameModification } from "./native-raw-frame-modification.js";
+import { createNativeRawBallModifiers } from "./native-raw-ball-modifiers.js";
+import { createNativeRawFrameAlignment } from "./native-raw-frame-alignment.js";
+import { createNativeRawFrameComposition } from "./native-raw-frame-composition.js";
+import { createNativeCartesianPoseCache, createNativeCartesianPoseFrame, createNativeCartesianPoseState, createNativeExecutionCartesianPoseState } from "./native-cartesian-pose-cache.js";
+import { createNativeFrameBounds } from "./native-frame-bounds.js";
+import { createCartesianLifecycleHost } from "./cartesian-lifecycle-host.js";
+import { createNativeCartesianInvalidation } from "./native-cartesian-invalidation.js";
+import { createNativeAddedBallInitialization } from "./native-added-ball-initialization.js";
+import { createNativeGeometryRebuild } from "./native-geometry-rebuild.js";
+import { createNativeRawBodyLegs } from "./native-raw-body-legs.js";
+import { createNativeRawFaceHead } from "./native-raw-face-head.js";
+import { createNativeRawEarsFeet } from "./native-raw-ears-feet.js";
+import { readRawFrameGroupHeader, decodeRawBallFrame } from "./raw-frame-data.js";
+import { createNativeBaseBallSizes } from "./native-base-ball-sizes.js";
+import { decodeRawFrameDirectory } from "./raw-frame-directory.js";
+import { decodeRawFrameSizeChanges } from "./raw-frame-size-data.js";
+import { createNativeFatnessOffsets } from "./native-fatness-offsets.js";
+import { createNativeInitialFrameSizing } from "./native-initial-frame-sizing.js";
+import { createNativeFramePose } from "./native-frame-pose.js";
+import { createNativeCatLegExtensions } from "./native-cat-leg-extensions.js";
+import { createNativeDogLegExtensions } from "./native-dog-leg-extensions.js";
+import { createNativeSpeciesPoseMods } from "./native-species-pose-mods.js";
+import { createNativeDynamicBallSizes } from "./native-dynamic-ball-sizes.js";
 
 export function createTugExecutionSample() {
   const source = createTugProbeSample();
@@ -538,7 +562,337 @@ export function createTugFrameCacheSample(kind, stackCommands) {
   return sample;
 }
 
+function packRawFrameSample(frames, ballCount) {
+  const stride = 14 + ballCount * 10 + 2;
+  const size = 84 + frames.reduce((total, frame) => total + stride + (frame.sizeChanges?.length ?? 0) * 4, 0);
+  const bytes = new Uint8Array(size), data = new DataView(bytes.buffer);
+  data.setInt32(0, size, true); data.setInt16(4, 15, true);
+  for (let index = 0; index < NATIVE_RAW_FRAME_SIGNATURE.length; index++) bytes[6 + index] = NATIVE_RAW_FRAME_SIGNATURE.charCodeAt(index);
+  let position = 84;
+  const frameOffsets = frames.map(frame => {
+    const offset = position, changes = frame.sizeChanges ?? [];
+    position += stride + changes.length * 4;
+    data.setUint16(offset + 12, frame.fieldc, true);
+    frame.points.forEach((point, ball) => {
+      point.forEach((value, axis) => data.setInt16(offset + 14 + ball * 10 + axis * 2, value, true));
+    });
+    frame.rotations.forEach((rotation, ball) => {
+      rotation.forEach((value, axis) => data.setInt8(offset + 20 + ball * 10 + axis, value));
+    });
+    data.setInt16(offset + stride - 2, changes.length, true);
+    changes.forEach(({ ball, delta }, index) => {
+      data.setInt16(offset + stride + index * 4, ball, true);
+      data.setInt16(offset + stride + index * 4 + 2, delta, true);
+    });
+    return offset;
+  });
+  return { size, load: { encoded: btoa(String.fromCharCode(...bytes)), ballCount, frameOffsets } };
+}
+
+export function createTugRawModificationSample(kind, stackCommands) {
+  const sample = createTugFrameCacheSample(kind, stackCommands);
+  sample.useNativeRawFrameModification = true;
+  const resources = sample.runtimeInputs.resourceLifecycle, cache = sample.runtimeInputs.rawFrameCache;
+  const node = resources.nodes.base, load = cache.loads["Frames\\base\\0.bdt"];
+  const { size, load: packed } = packRawFrameSample(Object.values(load.header.frames).map(frame => ({
+    fieldc: frame.fieldc, points: [frame.points[0], [0, 0, 0]], rotations: [[0, 0, 0], [0, 0, 0]],
+  })), 2);
+  cache.loads["Frames\\base\\0.bdt"] = packed;
+  cache.managers.manager.field38 = 512 + size;
+  delete cache.modifications;
+  node.field150 = 2;
+  node.field144.fill(0);
+  node.fieldc.field184 = {
+    field18: 0, field12904: 1, field12908: [{ field0: 0, field4: 10, field8: 0, fieldc: -5, field10: 1 }],
+    field1b26c: 1, field1b270: [{ field0: 1, field4: 0, field8: 150 }],
+  };
+  resources.nodes.root.fieldc.field184 = 0;
+  resources.nodes.downloaded.fieldc.field184 = 0;
+  Object.assign(resources.memories["base-cache"].header, { fieldae: [8], fieldc66: packed.frameOffsets });
+  resources.memories["root-cache"].header.fieldae = [8];
+  resources.memories["download-cache"].header.fieldae = [2, 4];
+  sample.operations.push({ op: "rawFrameOffset", from: 7, to: 8, ball: 0 }, { op: "rawFrameCacheResources" });
+  return sample;
+}
+
+export function createTugRawAnatomySample(kind, stackCommands, species = kind === "pickup" ? "cat" : "dog") {
+  if (species !== "cat" && species !== "dog") throw new Error("Raw anatomy sample requires cat or dog species.");
+  const sample = createTugRawModificationSample(kind, stackCommands);
+  // Native stack execution only consumes descriptor arities. Omit display metadata
+  // in this larger fixture so all eight 67-ball frames fit the inspector budget.
+  sample.stackCommands = sample.stackCommands.map(({ argument_count }) => ({ argument_count }));
+  const resources = sample.runtimeInputs.resourceLifecycle, cache = sample.runtimeInputs.rawFrameCache;
+  const previous = cache.loads["Frames\\base\\0.bdt"];
+  const bytes = Uint8Array.from(atob(previous.encoded), value => value.charCodeAt(0));
+  const frames = previous.frameOffsets.map((offset, index) => ({
+    fieldc: decodeRawBallFrame(bytes, offset, previous.ballCount).fieldc,
+    points: Array.from({ length: 67 }, (_, ball) => [
+      (ball * 19 % 97) - 48 + index, (ball * 11 % 67) - 33, (ball * 31 % 113) - 56 + index * 2,
+    ]),
+    rotations: Array.from({ length: 67 }, () => [7, -13, 21]),
+  }));
+  const { size, load } = packRawFrameSample(frames, 67);
+  cache.loads["Frames\\base\\0.bdt"] = load;
+  cache.managers.manager.field38 = 512 + size;
+  resources.memories["base-cache"].header.fieldc66 = load.frameOffsets;
+  resources.nodes.base.field150 = 67;
+  Object.assign(resources.nodes.base.fieldc.field184, {
+    field18: species === "cat" ? 1 : 2,
+    field118d8: 8, field118e4: 10, field118e8: -5, field118dc: 6,
+    field118ec: 120, field118f0: 0, field118e0: 125, field118f4: 115, field118f8: 0,
+    field74: Array.from({ length: 67 }, (_, ball) => ball % 3 === 0 ? 8 : 0),
+  });
+  return sample;
+}
+
+export function createTugBaseSizesSample(kind, stackCommands, species = kind === "pickup" ? "cat" : "dog") {
+  const sample = createTugRawAnatomySample(kind, stackCommands, species);
+  sample.useNativeBaseBallSizes = true;
+  const resources = sample.runtimeInputs.resourceLifecycle, cache = sample.runtimeInputs.rawFrameCache;
+  const previous = cache.loads["Frames\\base\\0.bdt"];
+  const bytes = Uint8Array.from(atob(previous.encoded), value => value.charCodeAt(0));
+  const frames = previous.frameOffsets.map(offset => ({
+    ...decodeRawBallFrame(bytes, offset, previous.ballCount),
+    sizeChanges: [{ ball: 0, delta: -3 }, { ball: 1, delta: 7 }, { ball: 0, delta: 2 }],
+  }));
+  const { size, load } = packRawFrameSample(frames, 67);
+  cache.loads["Frames\\base\\0.bdt"] = load;
+  cache.managers.manager.field38 = 512 + size;
+  const directory = new Uint8Array(3174 + frames.length * 4), view = new DataView(directory.buffer);
+  view.setUint16(0, 3174, true); view.setUint16(2, 14, true);
+  view.setUint16(4, 15, true); view.setUint16(6, 67, true); view.setUint16(12, frames.length, true);
+  for (let ball = 0; ball < 67; ball++) view.setUint16(38 + ball * 2, 40 + ball, true);
+  view.setUint16(172, 1, true); view.setUint16(174, frames.length, true);
+  load.frameOffsets.forEach((offset, index) => view.setUint32(3174 + index * 4, offset, true));
+  sample.runtimeInputs.baseBallSizes = { directories: { base: { encoded: btoa(String.fromCharCode(...directory)) } } };
+  resources.nodes.base.field184 = {};
+  resources.nodes.base.fieldc.field184.field74 = Array.from({ length: 67 }, (_, ball) => ball % 3 === 0 ? 8 : ball % 3 === 1 ? 4 : 0);
+  sample.operations = [
+    { op: "loadRawFrameDirectory", node: "base" },
+    { op: "acquireRawFrame", frame: 8 }, { op: "releaseRawFrame", frame: 8 },
+    { op: "acquireRawFrame", frame: 8 }, { op: "releaseRawFrame", frame: 8 },
+    { op: "rawFrameOffset", from: 7, to: 8, ball: 0 }, { op: "rawFrameCacheResources" },
+  ];
+  return sample;
+}
+
+export function createTugFrameSizingSample(kind, stackCommands) {
+  const sample = createTugBaseSizesSample(kind, stackCommands);
+  sample.useNativeFrameSizing = true;
+  const node = sample.runtimeInputs.resourceLifecycle.nodes.base;
+  node.field184 = {
+    field323c: 1, field8a0: 0, field8a4: 1, field15108: 1,
+    field15110: [{ field34: 0 }, { field34: 1 }],
+    field1d270: Array(69).fill(0), field11904: Array(69).fill(0), field12104: Array(69).fill(0),
+  };
+  node.field184.field1d270[0] = 3; node.field184.field1d270[1] = -2;
+  node.field184.field11904[0] = -15; node.field184.field12104[1] = 20;
+  Object.assign(node.fieldc.field184, { field8: 67, fieldc: 2 });
+  Object.assign(node, { field188: [...Array(67).fill(0), 4, 10], field10c0: 2,
+    field9cc: [1, 0], field9214: 50, field9218: Array(69).fill(0) });
+  sample.runtimeInputs.frameSizing = { base: {
+    state: { field8: 64, fieldc: -32, field10: 128, field14: 256, field3c: 256,
+      field40: 0, field44: 0, field48: 0, field4c: 0,
+      fielda4: 0, fielda8: 0, fieldac: 0, fieldb0: 0, field68: -2, field6c: 3 },
+    addedPoints: [[10, 20, 30], [40, 50, 60]], addedRotations: [[0, 0, 0], [0, 0, 0]],
+  } };
+  sample.operations = [sample.operations[0],
+    { op: "sizeRawFrame", frame: 8, fatness: 25, force: false },
+    { op: "sizeRawFrame", frame: 8, fatness: 25, force: false },
+    { op: "sizeRawFrame", frame: 9, fatness: 75, force: false },
+    { op: "rawFrameCacheResources" }];
+  return sample;
+}
+
+export function createTugFramePoseSample(kind, stackCommands) {
+  const sample = createTugFrameSizingSample(kind, stackCommands);
+  sample.useNativeFramePose = true;
+  const node = sample.runtimeInputs.resourceLifecycle.nodes.base;
+  Object.assign(node, { field7b38: [[10, 20, 30], [4, -6, 8]], field9a18: 10, field9cc: [1, 1] });
+  Object.assign(node.field184, {
+    field74: Array.from({ length: 69 }, (_, ball) => ball === 0 || ball >= 67 ? 8 : 0),
+    field87c: 1, field878: 0,
+    field15110: [{ field0: 0, field34: 0 }, { field0: 67, field34: 1 }],
+    field1b268: 1, field1b26c: 1, field1b270: [{ field0: 0, field4: 67, field8: 150 }],
+  });
+  const inputs = sample.runtimeInputs.frameSizing.base;
+  Object.assign(inputs.state, { field1c: 0, field20: 0, field50: 0, field54: 16, field58: -8, field5c: 4, field40: 12 });
+  delete inputs.addedPoints;
+  delete inputs.addedRotations;
+  inputs.addedCapacity = 2;
+  // Native SetFatness does not read force on these two changed-fatness calls.
+  delete sample.operations[1].force;
+  delete sample.operations[3].force;
+  return sample;
+}
+
+export function createTugCartesianSample(kind, stackCommands) {
+  const sample = createTugFramePoseSample(kind, stackCommands);
+  sample.useNativeCartesianPose = true;
+  // These direct Cartesian operations never step the actor's Fudger inventory.
+  delete sample.sprites.actor.fudgers;
+  const node = sample.runtimeInputs.resourceLifecycle.nodes.base;
+  Object.assign(node.field184, { field35cc: Array(69).fill(0), field89e: 0 });
+  const state = sample.runtimeInputs.frameSizing.base.state;
+  Object.assign(state, { field0: 8, field1c: 12, field20: -8, field4c: 4, fielde4: 1 });
+  const words = Array(77).fill(0);
+  for (const [field, value] of Object.entries(state)) words[parseInt(field.slice(5), 16) / 4] = value >>> 0;
+  for (let index = 0; index < 10; index++) words[0xb4 / 4 + index] = 0xffffffff;
+  const blend = [...words], diff = [...words], both = [...words], changed = [...words];
+  blend[0x8c / 4] = 9; blend[0x90 / 4] = 128;
+  diff[0xb4 / 4] = 8; diff[0xc8 / 4] = 9;
+  both[0xb4 / 4] = 8; both[0xc8 / 4] = 9;
+  both[0x8c / 4] = 9; both[0x90 / 4] = 128;
+  changed[0x1c / 4] = 20;
+  sample.runtimeInputs.cartesianPose = { base: {
+    states: { base: words, blend, diff, both, changed },
+    slotRetained: [2, 3, 4, 5], retained: Object.fromEntries(
+      [1, 2, 3, 4, 5].map(pointer => [pointer, { field18: 100 + pointer }])),
+    next: -1, fatness: 25, force: false,
+  } };
+  sample.operations = [sample.operations[0],
+    ...["base", "base", "blend", "diff", "both", "changed", "base"].map(state =>
+      ({ op: "cartesianFrame", node: "base", state })),
+    { op: "rawFrameCacheResources" }];
+  return sample;
+}
+
+export function createTugCartesianLifecycleSample(kind, stackCommands) {
+  const sample = createTugCartesianSample(kind, stackCommands);
+  sample.useNativeCartesianLifecycle = true;
+  const inputs = sample.runtimeInputs.cartesianPose.base;
+  inputs.lifecycle = {
+    resources: { toy: { displacement: 0 }, partner: { displacement: 16 } },
+    retained: {
+      1: { capacity: 2, records: ["toy", "partner"], resource: "toy" },
+      2: { capacity: 0, records: [], resource: null },
+      3: { capacity: 0, records: [], resource: null },
+      4: { capacity: 0, records: [], resource: null },
+      5: { capacity: 0, records: [], resource: null },
+      6: { capacity: 1, records: ["partner"], resource: "partner" },
+    },
+  };
+  inputs.states.relinked = [...inputs.states.base];
+  inputs.states.relinked[0xe4 / 4] = 6;
+  inputs.states.relinked[0x1c / 4] = 24;
+  sample.operations.splice(-1, 0, { op: "cartesianFrame", node: "base", state: "relinked" },
+    { op: "invalidateCartesianCache", node: "base" },
+    { op: "cartesianFrame", node: "base", state: "base" },
+    { op: "cartesianFrame", node: "base", state: "base" });
+  return sample;
+}
+
+export function createTugBallzInitializationSample(kind, stackCommands) {
+  const sample = createTugCartesianLifecycleSample(kind, stackCommands);
+  sample.useNativeBallzInitialization = true;
+  const config = sample.runtimeInputs.cartesianPose.base;
+  config.frameAllocationFill = 0x7f;
+  config.fatness = 50;
+  config.textureLoads = [true];
+  const node = sample.runtimeInputs.resourceLifecycle.nodes.base;
+  Object.assign(node, { field988: Array(16).fill(0), field9a20: Array(512).fill(0),
+    field10c4: -1, field10c8: -1 });
+  Object.assign(node.field184, { fieldc: 2, field1510c: 16 });
+  node.field184.field15110.forEach((row, index) => Object.assign(row, {
+    field4: [...node.field7b38[index]], field24: node.field188[67 + index], field2c: 0, field34: -1,
+  }));
+  node.field7b38 = [[999, 999, 999], [999, 999, 999]];
+  node.field9cc = [-7, -7];
+  node.field188[67] = -300; node.field188[68] = -300;
+  node.field9218.fill(777);
+  sample.operations.splice(-1, 0, { op: "clothesAddBallzChanged", node: "base" },
+    { op: "cartesianFrame", node: "base", state: "base" },
+    { op: "cartesianFrame", node: "base", state: "base" });
+  return sample;
+}
+
+export function createTugActorCacheSample(kind, stackCommands) {
+  const sample = createTugBallzInitializationSample(kind, stackCommands);
+  sample.useNativeActorCache = true;
+  sample.runtimeInputs.cartesianPose.base.scratchAllocationFill = 0x5a;
+  return sample;
+}
+
+export function createTugLiveCartesianSample(kind, stackCommands) {
+  const sample = createTugCartesianLifecycleSample(kind, stackCommands);
+  sample.useNativeExecutionCartesianPose = true;
+  const config = sample.runtimeInputs.cartesianPose.base, execution = sample.sprites.actor.execution;
+  // Explicit fixture words (including scales), not production state defaults.
+  for (const [base, words] of [[0x3084, config.states.base], [0x31b8, config.states.changed]]) {
+    words.forEach((value, index) => {
+      execution[`field${(base + index * 4).toString(16)}`] = index === 57 ? null : value | 0;
+    });
+  }
+  config.executionRetained = { current: 1, next: 6 };
+  delete config.states;
+  delete sample.runtimeInputs.frameLifecycle.poses;
+  sample.operations = [sample.operations[0],
+    { op: "cartesianFrame", node: "base", executionState: "current" },
+    { op: "cartesianFrame", node: "base", executionState: "next" },
+    { op: "cartesianFrame", node: "base", executionState: "next" },
+    { op: "invalidateBallState" },
+    { op: "cartesianFrame", node: "base", executionState: "next" },
+    { op: "advanceReference", increment: false },
+    { op: "cartesianFrame", node: "base", executionState: "current" },
+    { op: "rawFrameCacheResources" }];
+  return sample;
+}
+
 export function probeTugExecution(input) {
+  if (input?.useNativeExecutionCartesianPose !== undefined && typeof input.useNativeExecutionCartesianPose !== "boolean") {
+    throw new Error("useNativeExecutionCartesianPose must be a boolean.");
+  }
+  if (input?.useNativeExecutionCartesianPose && input.useNativeCartesianLifecycle !== true) {
+    throw new Error("Native execution Cartesian pose requires useNativeCartesianLifecycle: true.");
+  }
+  if (input?.useNativeActorCache !== undefined && typeof input.useNativeActorCache !== "boolean") {
+    throw new Error("useNativeActorCache must be a boolean.");
+  }
+  if (input?.useNativeActorCache && input.useNativeBallzInitialization !== true) {
+    throw new Error("Native actor cache allocation requires useNativeBallzInitialization: true.");
+  }
+  if (input?.useNativeBallzInitialization !== undefined && typeof input.useNativeBallzInitialization !== "boolean") {
+    throw new Error("useNativeBallzInitialization must be a boolean.");
+  }
+  if (input?.useNativeBallzInitialization && input.useNativeCartesianLifecycle !== true) {
+    throw new Error("Native Ballz initialization requires useNativeCartesianLifecycle: true.");
+  }
+  if (input?.useNativeCartesianLifecycle !== undefined && typeof input.useNativeCartesianLifecycle !== "boolean") {
+    throw new Error("useNativeCartesianLifecycle must be a boolean.");
+  }
+  if (input?.useNativeCartesianLifecycle && input.useNativeCartesianPose !== true) {
+    throw new Error("Native Cartesian lifecycle requires useNativeCartesianPose: true.");
+  }
+  if (input?.useNativeCartesianPose !== undefined && typeof input.useNativeCartesianPose !== "boolean") {
+    throw new Error("useNativeCartesianPose must be a boolean.");
+  }
+  if (input?.useNativeCartesianPose && input.useNativeFramePose !== true) {
+    throw new Error("Native Cartesian pose requires useNativeFramePose: true.");
+  }
+  if (input?.useNativeFramePose !== undefined && typeof input.useNativeFramePose !== "boolean") {
+    throw new Error("useNativeFramePose must be a boolean.");
+  }
+  if (input?.useNativeFramePose && input.useNativeFrameSizing !== true) {
+    throw new Error("Native frame pose requires useNativeFrameSizing: true.");
+  }
+  if (input?.useNativeFrameSizing !== undefined && typeof input.useNativeFrameSizing !== "boolean") {
+    throw new Error("useNativeFrameSizing must be a boolean.");
+  }
+  if (input?.useNativeFrameSizing && input.useNativeBaseBallSizes !== true) {
+    throw new Error("Native frame sizing requires useNativeBaseBallSizes: true.");
+  }
+  if (input?.useNativeBaseBallSizes !== undefined && typeof input.useNativeBaseBallSizes !== "boolean") {
+    throw new Error("useNativeBaseBallSizes must be a boolean.");
+  }
+  if (input?.useNativeBaseBallSizes && input.useNativeRawFrameCache !== true) {
+    throw new Error("Native base ball sizes require useNativeRawFrameCache: true.");
+  }
+  if (input?.useNativeRawFrameModification !== undefined && typeof input.useNativeRawFrameModification !== "boolean") {
+    throw new Error("useNativeRawFrameModification must be a boolean.");
+  }
+  if (input?.useNativeRawFrameModification && input.useNativeRawFrameCache !== true) {
+    throw new Error("Native raw-frame modification requires useNativeRawFrameCache: true.");
+  }
   if (input?.useNativeRawFrameCache !== undefined && typeof input.useNativeRawFrameCache !== "boolean") {
     throw new Error("useNativeRawFrameCache must be a boolean.");
   }
@@ -635,6 +989,16 @@ export function probeTugExecution(input) {
     return keys.map(sprite);
   };
   const actor = sprite("actor"), goal = snapshot.goal, plan = goal.plan;
+  let executionLifecycle = null;
+  const executionSnapshot = (memory = actor.execution) => {
+    if (!executionLifecycle || memory !== actor.execution) return structuredClone(memory);
+    const projected = { ...memory };
+    for (const base of [0x3084, 0x31b8]) {
+      const key = `field${(base + 0xe4).toString(16)}`;
+      projected[key] = { retainedToken: executionLifecycle.getExecutionRetainedToken(memory, base, memory[key]) };
+    }
+    return structuredClone(projected);
+  };
   for (const token of [goal, plan]) for (const name of ["primary", "secondary"]) token[name] = sprite(token[name]);
   const world = {
     getCursor: () => sprite("cursor"), getGrabbing: value => sprite(value.scene?.grabbing),
@@ -771,7 +1135,7 @@ export function probeTugExecution(input) {
     for (const [name, execute] of Object.entries(actions)) world[name] = (_actor, ...args) => {
       requests.push({ name, args: ["actor", ...args.map(label)], projected: true });
       execute(...args);
-      evaluations.push({ name, args: args.map(label), fields: structuredClone(actor.execution),
+      evaluations.push({ name, args: args.map(label), fields: executionSnapshot(),
         references: structuredClone(snapshot.actionReferences) });
     };
     actionSetup = { evaluations, references: snapshot.actionReferences };
@@ -822,7 +1186,7 @@ export function probeTugExecution(input) {
     world.resetStack = (_actor, type, flags) => {
       requests.push({ name: "resetStack", args: ["actor", type, flags], projected: true });
       stackReset.resetStack(type, flags);
-      evaluations.push({ name: "resetStack", args: [type, flags], fields: structuredClone(actor.execution),
+      evaluations.push({ name: "resetStack", args: [type, flags], fields: executionSnapshot(),
         stackReset: structuredClone(actor.stackReset),
         ...(stackMachinery ? { fudgers: structuredClone(actor.fudgers) } : {}) });
     };
@@ -854,7 +1218,7 @@ export function probeTugExecution(input) {
     world.newState = (_actor, state) => {
       requests.push({ name: "newState", args: ["actor", state], projected: true });
       petState.newState(state);
-      evaluations.push({ name: "newState", args: [state], fields: structuredClone(actor.execution),
+      evaluations.push({ name: "newState", args: [state], fields: executionSnapshot(),
         stateMachine: structuredClone(actor.stateMachine),
         ...(stackMachinery ? { fudgers: structuredClone(actor.fudgers) } : {}) });
     };
@@ -900,7 +1264,8 @@ export function probeTugExecution(input) {
   }
   const playback = snapshot.useNativePlayback ? { evaluations: [], readings: [] } : null;
   let frameLifecycle = null, layeredPlayback = null, actionScheduling = null, primaryActions = null, gazeDialog = null,
-    spatialPlayback = null, soundPlayback = null, resourceLifecycle = null, rawFrameCache = null;
+    spatialPlayback = null, soundPlayback = null, resourceLifecycle = null, rawFrameCache = null, rawFrameModification = null,
+    baseBallSizes = null, frameSizing = null;
   const playbackOperations = {};
   if (playback) {
     const activeStack = () => {
@@ -964,7 +1329,8 @@ export function probeTugExecution(input) {
         return result;
       };
       const context = createNativePlaybackContext(actor, {});
-      const reference = createNativeFrameReference(actor, {});
+      const referenceWorld = {};
+      const reference = createNativeFrameReference(actor, referenceWorld);
       let frameData = null, resourceGeometryRoot = null;
       const geometryWorld = {
         getFrameGeometryDrawRect: () => frameLifecycle.drawRect,
@@ -1135,6 +1501,15 @@ export function probeTugExecution(input) {
             fail("requires raw-frame cache managers and generation state");
           }
           rawFrameCache = { events: [], managers: cacheInputs.managers, generationState: cacheInputs.generationState };
+          const packedGroups = new WeakMap();
+          const packedBytes = (encoded, name, byteLimit) => {
+            if (typeof encoded !== "string" || encoded.length > 4 * Math.ceil(byteLimit / 3)) {
+              fail(`requires bounded packed ${name} data`);
+            }
+            const bytes = Uint8Array.from(atob(encoded), value => value.charCodeAt(0));
+            if (bytes.length > byteLimit) fail(`exceeds the ${byteLimit / (1024 * 1024)} MiB packed ${name} limit`);
+            return bytes;
+          };
           const observed = (table, key, name) => {
             const value = table?.[key];
             if (!value || typeof value !== "object" || Array.isArray(value)) fail(`requires ${name} observation`);
@@ -1177,9 +1552,32 @@ export function probeTugExecution(input) {
                   throw new NativeRawFrameCacheError(load.error, path);
                 }
               }
-              if (!Object.hasOwn(load, "header") || !isSignedInteger(load.size)) fail("requires raw-frame file data and size");
-              memory.header = structuredClone(load.header);
-              memory.field8 = load.size;
+              if (Object.hasOwn(load, "encoded")) {
+                const byteLimit = 16 * 1024 * 1024;
+                if (Object.hasOwn(load, "header") ||
+                    !Number.isInteger(load.ballCount) || load.ballCount < 1 || load.ballCount > 256 ||
+                    !Array.isArray(load.frameOffsets) || load.frameOffsets.length < 1 || load.frameOffsets.length > 4096 ||
+                    !load.frameOffsets.every(offset => isSignedInteger(offset) && offset >= 0)) {
+                  fail("requires bounded packed raw-frame data, offsets and ball count");
+                }
+                const bytes = packedBytes(load.encoded, "raw-frame", byteLimit);
+                let ends;
+                if (snapshot.useNativeBaseBallSizes) {
+                  if (load.frameOffsets.some((offset, index) => offset >= bytes.length ||
+                      (index > 0 && offset <= load.frameOffsets[index - 1]))) {
+                    fail("requires increasing packed offsets for frame-size trailers");
+                  }
+                  ends = new Map(load.frameOffsets.map((offset, index) => [offset, load.frameOffsets[index + 1] ?? bytes.length]));
+                }
+                const header = { ...readRawFrameGroupHeader(bytes), frames: {} };
+                packedGroups.set(header, { bytes, ballCount: load.ballCount, offsets: new Set(load.frameOffsets), ends });
+                memory.header = header;
+                memory.field8 = bytes.length;
+              } else {
+                if (!Object.hasOwn(load, "header") || !isSignedInteger(load.size)) fail("requires raw-frame file data and size");
+                memory.header = structuredClone(load.header);
+                memory.field8 = load.size;
+              }
               rawFrameCache.events.push({ name: "load", key, path, mode, kind, flag });
             },
             modifyRawBallzData: (_actor, nodeKey, group) => {
@@ -1194,6 +1592,13 @@ export function probeTugExecution(input) {
               rawFrameCache.events.push({ name: "modify", nodeKey, group });
             },
             getRawFramePointer: (_actor, header, offset) => {
+              const packed = packedGroups.get(header);
+              if (packed && !Object.hasOwn(header.frames, offset)) {
+                if (!packed.offsets.has(offset)) fail("requires an indexed packed raw frame");
+                const frame = decodeRawBallFrame(packed.bytes, offset, packed.ballCount);
+                if (packed.ends) frame.sizeChanges = decodeRawFrameSizeChanges(packed.bytes, offset, packed.ends.get(offset), packed.ballCount);
+                header.frames[offset] = frame;
+              }
               const raw = observed(header?.frames, offset, "raw-frame pointer");
               rawFrameCache.events.push({ name: "pointer", offset });
               return raw;
@@ -1208,6 +1613,76 @@ export function probeTugExecution(input) {
               rawFrameCache.events.push({ name: "evict", key });
             },
           };
+          if (snapshot.useNativeBaseBallSizes) {
+            baseBallSizes = { evaluations: [], directories: {} };
+            const sizes = createNativeBaseBallSizes(actor, cacheWorld);
+            const initialize = nodeKey => {
+              sizes.initialize(nodeKey);
+              baseBallSizes.evaluations.push({ name: "initializeBaseBallSizes", nodeKey });
+            };
+            playbackOperations.initializeBaseBallSizes = operation => initialize(operation.node);
+            playbackOperations.loadRawFrameDirectory = operation => {
+              const nodeKey = operation.node, node = nodeFor(nodeKey), memory = memoryFor(node.field164);
+              if (memoryLocks(memory) !== 0 || !Array.isArray(memory.header?.field496) ||
+                  memory.header.field496.some(key => key !== 0 && key !== null)) {
+                fail("requires an unlocked empty cache before loading a raw frame directory");
+              }
+              const source = observed(snapshot.runtimeInputs.baseBallSizes?.directories, nodeKey, "raw frame directory");
+              const directory = decodeRawFrameDirectory(packedBytes(source.encoded, "frame directory", 1024 * 1024));
+              if (directory.fixedFrameHeaderSize !== 14) fail("requires a 14-byte fixed frame header");
+              if (directory.groups.length > 500) fail("supports at most 500 raw frame groups in the cache adapter");
+              if (directory.frameCount !== node.field154 || directory.groupEnds.some(end => end > 32767) ||
+                  !Array.isArray(node.field138) || !Array.isArray(node.field144) ||
+                  node.field138.length !== directory.frameCount || node.field144.length !== directory.frameCount) {
+                fail("requires a raw frame directory matching the registered frame range and allocations");
+              }
+              const groupIndices = directory.groups.flatMap((frames, group) => frames.map(() => group));
+              memory.header = { ...memory.header, fieldae: directory.groupEnds, fieldc66: directory.frameOffsets,
+                field496: directory.groups.map(() => 0) };
+              node.field138.splice(0, node.field138.length, ...groupIndices);
+              node.field144.fill(9999);
+              node.field150 = directory.ballCount;
+              if (node.field188 === undefined) node.field188 = [];
+              if (!Array.isArray(node.field188)) fail("requires a base-size backing array");
+              directory.sizes.forEach((size, ball) => { node.field188[ball] = (size << 16) >> 16; });
+              baseBallSizes.directories[nodeKey] = directory;
+              baseBallSizes.evaluations.push({ name: "loadRawFrameDirectory", nodeKey,
+                ballCount: directory.ballCount, groupCount: directory.groups.length, frameCount: directory.frameCount });
+              initialize(nodeKey);
+            };
+          }
+          if (snapshot.useNativeRawFrameModification) {
+            rawFrameModification = { evaluations: [] };
+            const modificationWorld = {
+              ...cacheWorld,
+              getRawModificationHeader: (_actor, key) => memoryFor(key).header,
+            };
+            const modifiers = createNativeRawBallModifiers(actor, modificationWorld);
+            const alignment = createNativeRawFrameAlignment(actor, modificationWorld);
+            const bodyLegs = createNativeRawBodyLegs(actor, modificationWorld);
+            const faceHead = createNativeRawFaceHead(actor, modificationWorld);
+            const earsFeet = createNativeRawEarsFeet(actor, modificationWorld);
+            const recordStage = (name, work) => (_actor, nodeKey, group, ...args) => {
+              const result = work(nodeKey, group, ...args);
+              rawFrameModification.evaluations.push({ name, nodeKey, group, args });
+              return result;
+            };
+            const modification = createNativeRawFrameModification(actor, {
+              getRawFrameNode: cacheWorld.getRawFrameNode,
+              moveRawBallz: recordStage("moveBallz", modifiers.moveBallz),
+              projectRawBallz: recordStage("projectBallz", modifiers.projectBallz),
+              updateRawFrameAlignment: recordStage("updateAlignment", alignment.updateAlignment),
+              extendRawBody: recordStage("extendBody", bodyLegs.extendBody),
+              extendRawLegs: recordStage("extendLegs", bodyLegs.extendLegs),
+              extendRawFace: recordStage("extendFace", faceHead.extendFace),
+              enlargeRawHead: recordStage("enlargeHead", faceHead.enlargeHead),
+              extendRawEars: recordStage("extendEars", earsFeet.extendEars),
+              enlargeRawFeet: recordStage("enlargeFeet", earsFeet.enlargeFeet),
+            });
+            cacheWorld.modifyRawBallzData = recordStage("modifyRawBallzData", modification.modify);
+            playbackOperations.modifyRawFrames = operation =>
+              cacheWorld.modifyRawBallzData(actor, operation.node, operation.group);
+          }
           const release = createNativeRawFrameRelease(actor, cacheWorld);
           cacheWorld.touchRawFrameGroup = (_actor, nodeKey, groupKey) => release.touch(nodeKey, groupKey);
           const cache = createNativeRawFrameCache(actor, cacheWorld);
@@ -1232,6 +1707,316 @@ export function probeTugExecution(input) {
             liveGroups: [...liveCaches],
             outstandingLocks: [...liveMemories].reduce((sum, key) => sum + memoryLocks(memoryFor(key)), 0),
           });
+          if (snapshot.useNativeFrameSizing) {
+            frameSizing = { evaluations: [], frames: [] };
+            const fatness = createNativeFatnessOffsets(actor, cacheWorld);
+            const initial = createNativeInitialFrameSizing(actor, cacheWorld);
+            const dynamic = createNativeDynamicBallSizes(actor, cacheWorld);
+            const pose = snapshot.useNativeFramePose ? createNativeFramePose(actor, cacheWorld) : null;
+            let speciesMods = null;
+            if (pose) {
+              frameSizing.poseEvaluations = [];
+              frameSizing.speciesEvaluations = [];
+              const catLegs = createNativeCatLegExtensions(actor, cacheWorld);
+              const dogLegs = createNativeDogLegExtensions(actor, cacheWorld);
+              speciesMods = createNativeSpeciesPoseMods(actor, {
+                getRawFrameNode: cacheWorld.getRawFrameNode,
+                extendCatLegs: (_actor, nodeKey, frame, fore, hind) => {
+                  frameSizing.speciesEvaluations.push({ name: "catLegExtensions", nodeKey, fore, hind });
+                  catLegs.apply(nodeKey, frame, fore, hind);
+                },
+                extendDogLegs: (_actor, nodeKey, frame, fore, hind) => {
+                  frameSizing.speciesEvaluations.push({ name: "dogLegExtensions", nodeKey, fore, hind });
+                  dogLegs.apply(nodeKey, frame, fore, hind);
+                },
+              });
+            }
+            const scratch = new Map();
+            const sizingInputs = nodeKey => {
+              const node = nodeFor(nodeKey), inputs = observed(snapshot.runtimeInputs.frameSizing, nodeKey, "frame sizing");
+              if (!isSignedInteger(node.field150) || !isSignedInteger(node.field10c0) ||
+                  (pose ? !Number.isInteger(inputs.addedCapacity) || inputs.addedCapacity < 0 :
+                    !Array.isArray(inputs.addedPoints) || !Array.isArray(inputs.addedRotations) ||
+                    inputs.addedPoints.length !== inputs.addedRotations.length)) {
+                fail("requires sizing counts and matching added geometry observations");
+              }
+              const capacity = node.field150 + (pose ? inputs.addedCapacity : inputs.addedPoints.length);
+              const count = (node.field150 + node.field10c0) | 0;
+              if (capacity < 1 || capacity > 512 || count < 0 || count > capacity) {
+                fail("requires a bounded sizing output capacity and active prefix");
+              }
+              return { node, inputs, capacity, count };
+            };
+            const size = (nodeKey, state, output, raw, count, capacity, inputs) => {
+              const node = nodeFor(nodeKey);
+              if (raw.points.length !== node.field150 || !Array.isArray(raw.sizeChanges)) {
+                fail("requires matching base geometry and decoded frame-size changes");
+              }
+              if (output.field144.length < capacity) fail("requires sufficient sizing scratch capacity");
+              if (pose) {
+                output.field544 ??= {
+                  points: Array.from({ length: capacity }, () => [0, 0, 0]),
+                  rotations: Array.from({ length: capacity }, () => [0, 0, 0]),
+                  trailingBytes: Array(capacity).fill(0),
+                };
+                for (let ball = 0; ball < node.field150; ball++) {
+                  for (let axis = 0; axis < 3; axis++) {
+                    output.field544.points[ball][axis] = raw.points[ball][axis];
+                    output.field544.rotations[ball][axis] = raw.rotations[ball][axis];
+                  }
+                  output.field544.trailingBytes[ball] = raw.trailingBytes[ball];
+                }
+                speciesMods.apply(nodeKey, output, state);
+                pose.apply(nodeKey, state, output, raw, count);
+                frameSizing.poseEvaluations.push({ nodeKey, frame: state.field0, tilt: state.field4c });
+              } else {
+                output.field544 = {
+                  points: structuredClone([...raw.points, ...inputs.addedPoints]),
+                  rotations: structuredClone([...raw.rotations, ...inputs.addedRotations]),
+                };
+              }
+              initial.apply(nodeKey, state, output, count);
+              frameSizing.evaluations.push({ name: "initialFrameSizing", nodeKey, frame: state.field0, count });
+              dynamic.apply(nodeKey, state, raw, output.field144);
+              frameSizing.evaluations.push({ name: "dynamicBallSizes", nodeKey, frame: state.field0 });
+            };
+            const sizedSnapshot = (nodeKey, frame, count, output, state, capacity = output.field544.points.length) => {
+              const result = { nodeKey, frame, count,
+                points: structuredClone(output.field544.points.slice(0, capacity)),
+                rotations: structuredClone(output.field544.rotations.slice(0, capacity)),
+                radii: Array.from(output.field144).slice(0, capacity),
+                sizeOffsets: [...nodeFor(nodeKey).field9218],
+                ...(pose ? { trailingBytes: output.field544.trailingBytes.slice(0, capacity), tilt: state.field4c } : {}) };
+              frameSizing.frames.push(result);
+              return result;
+            };
+            playbackOperations.sizeRawFrame = operation => {
+              if (snapshot.useNativeCartesianPose) fail("requires cartesianFrame operations while the pose cache is active");
+              const nodeKey = data.getRealData(resourceInputs.root, operation.frame, true);
+              const { inputs, capacity, count } = sizingInputs(nodeKey);
+              fatness.setFatness(nodeKey, operation.fatness, operation.force);
+              frameSizing.evaluations.push({ name: "setFatness", nodeKey, value: operation.fatness, force: operation.force });
+              const raw = rawCacheAccess.acquire(operation.frame);
+              if (!scratch.has(nodeKey)) scratch.set(nodeKey, { field144: Array(capacity).fill(0) });
+              const output = scratch.get(nodeKey);
+              const state = { ...inputs.state, field0: operation.frame };
+              size(nodeKey, state, output, { ...raw, sizeChangeCount: raw.sizeChanges.length }, count, capacity, inputs);
+              inputs.state.field4c = state.field4c;
+              rawCacheAccess.release(operation.frame);
+              return sizedSnapshot(nodeKey, operation.frame, count, output, inputs.state);
+            };
+            if (snapshot.useNativeCartesianPose) {
+              frameSizing.cartesian = { evaluations: [], composition: [], retainedEvents: [] };
+              const report = frameSizing.cartesian, nodes = new Map();
+              if (snapshot.useNativeCartesianLifecycle) report.lifecycle = {};
+              if (snapshot.useNativeBallzInitialization) report.initialization = [];
+              const invalidation = createNativeCartesianInvalidation(actor, cacheWorld);
+              const addedInitialization = createNativeAddedBallInitialization(actor, cacheWorld);
+              const initializeAdded = nodeKey => {
+                addedInitialization.initialize(nodeKey);
+                const node = nodeFor(nodeKey);
+                report.initialization.push({ name: "initializeAddedBallz", nodeKey, count: node.field10c0,
+                  activity: [...node.field9cc], offsets: structuredClone(node.field7b38), fatness: node.field9214 });
+              };
+              const textureLoads = new Map();
+              const rebuild = createNativeGeometryRebuild(actor, {
+                getRawFrameNode: cacheWorld.getRawFrameNode,
+                initAddedBallz: (_actor, nodeKey) => initializeAdded(nodeKey),
+                loadTextures: (_actor, nodeKey, clothesOnly) => {
+                  const observations = snapshot.runtimeInputs.cartesianPose[nodeKey].textureLoads;
+                  const index = textureLoads.get(nodeKey) ?? 0;
+                  if (!Array.isArray(observations) || observations[index] !== clothesOnly) {
+                    fail("requires a matching texture-load observation");
+                  }
+                  textureLoads.set(nodeKey, index + 1);
+                  report.initialization.push({ name: "loadTextures", nodeKey, clothesOnly, observation: true });
+                },
+              });
+              const acquire = (nodeKey, frame) => {
+                const raw = cache.acquire(nodeKey, frame);
+                rawFrameCache.events.push({ name: "acquire", frame });
+                // Packed BDT decoding establishes this count; composed scratch retains its own signed count.
+                return { ...raw, sizeChangeCount: raw.sizeChanges.length };
+              };
+              const releaseFrame = (nodeKey, frame) => {
+                release.release(nodeKey, frame);
+                rawFrameCache.events.push({ name: "release", frame });
+              };
+              const composition = createNativeRawFrameComposition(actor, {
+                getRawFrameNode: cacheWorld.getRawFrameNode,
+                acquireRawFrame: (_actor, key, frame) => acquire(key, frame),
+                releaseRawFrame: (_actor, key, frame) => releaseFrame(key, frame),
+                getRawFrameAlignment: (_actor, key, from, to) => createNativeFrameGeometry(actor, {
+                  ...geometryWorld,
+                  getFrameGeometryData: () => geometryView(key),
+                  loadFrameGeometryRawFrame: (_value, _node, frame) => acquire(key, frame),
+                  releaseFrameGeometryRawFrame: (_value, _node, frame) => releaseFrame(key, frame),
+                }).checkStackPlaybackAlignment(actor, from, to),
+              });
+              const bounds = createNativeFrameBounds(actor, cacheWorld);
+              const initialize = nodeKey => {
+                if (nodes.has(nodeKey)) return nodes.get(nodeKey);
+                const { node, inputs, capacity } = sizingInputs(nodeKey);
+                const config = observed(snapshot.runtimeInputs.cartesianPose, nodeKey, "Cartesian pose");
+                const lifecycle = snapshot.useNativeCartesianLifecycle ? createCartesianLifecycleHost(config.lifecycle) : null;
+                if (snapshot.useNativeBallzInitialization && !snapshot.useNativeActorCache) initializeAdded(nodeKey);
+                if (!Array.isArray(config.slotRetained) || config.slotRetained.length !== 4 ||
+                    !Number.isInteger(config.next) || config.next < -1 || config.next > 3) {
+                  fail("requires four Cartesian retained pointers and a -1..3 cursor");
+                }
+                const retained = pointer => {
+                  if (lifecycle) return lifecycle.getRetainedState(pointer);
+                  if (!Number.isInteger(pointer) || pointer < 1 || pointer > 0xffffffff) fail("requires a retained pointer");
+                  const record = observed(config.retained, pointer, "retained state");
+                  if (!isSignedInteger(record.field18)) fail("requires a retained field18 observation");
+                  return record;
+                };
+                const states = new Map(), executionStates = new Map();
+                if (snapshot.useNativeExecutionCartesianPose && config.executionRetained) {
+                  for (const [name, base] of [["current", 0x3084], ["next", 0x31b8]]) {
+                    const token = config.executionRetained[name];
+                    if (config.slotRetained.includes(token)) fail("requires execution retained tokens distinct from cache slots");
+                    lifecycle.bindExecutionBallState(actor.execution, base, token);
+                    executionStates.set(name, createNativeExecutionCartesianPoseState(actor.execution, base, lifecycle));
+                  }
+                  Object.assign(referenceWorld, lifecycle.executionReferenceWorld);
+                  executionLifecycle = lifecycle;
+                }
+                for (const [name, words] of Object.entries(config.states ?? {})) {
+                  if (!Array.isArray(words) || words.length !== 77 ||
+                      !words.every(word => Number.isInteger(word) && word >= 0 && word <= 0xffffffff)) {
+                    fail("requires 77 unsigned Cartesian state DWORDs");
+                  }
+                  const state = createNativeCartesianPoseState(Uint32Array.from(words));
+                  retained(state.fielde4);
+                  states.set(name, state);
+                }
+                if (snapshot.useNativeActorCache) {
+                  node.field10cc = Array(4).fill(null);
+                  lifecycle.setupFrameCache(node, config.slotRetained, config.frameAllocationFill, config.scratchAllocationFill);
+                  report.initialization.push({ name: "setupFrameCache", nodeKey,
+                    capacities: node.field10cc.map(frame => frame.field54c) });
+                  initializeAdded(nodeKey);
+                } else {
+                  node.field10cc = config.slotRetained.map(pointer => {
+                    retained(pointer);
+                    if (snapshot.useNativeBallzInitialization) {
+                      return lifecycle.constructFrame(pointer, capacity, config.frameAllocationFill);
+                    }
+                    const frame = createNativeCartesianPoseFrame(new Uint8Array(0x144));
+                    frame.fieldf4 = pointer;
+                    frame.field144 = Array(capacity).fill(0);
+                    if (lifecycle) lifecycle.initializeFrame(frame, capacity);
+                    return frame;
+                  });
+                }
+                node.field7b28 = 0; node.field7b2c = config.next;
+                if (!snapshot.useNativeActorCache) node.field7b34 = { field0: 0, field2: 0, field4: 0, field6: 0, field8: 0, fielda: 0, fieldc: 0,
+                  points: Array.from({ length: node.field150 }, () => [0, 0, 0]),
+                  rotations: Array.from({ length: node.field150 }, () => [0, 0, 0]),
+                  trailingBytes: Array(node.field150).fill(0), sizeChangeCount: 0,
+                  sizeChanges: Array.from({ length: 512 }, () => ({ ball: 0, delta: 0 })) };
+                fatness.setFatness(nodeKey, config.fatness, config.force);
+                frameSizing.evaluations.push({ name: "setFatness", nodeKey, value: config.fatness, force: config.force });
+                const api = createNativeCartesianPoseCache(actor, {
+                  getRawFrameNode: cacheWorld.getRawFrameNode,
+                  copyCartesianPoseRetainedState: (_actor, destination, source) => {
+                    if (lifecycle) lifecycle.copyRetainedState(destination, source);
+                    else { retained(destination); retained(source); }
+                    report.retainedEvents.push({ name: "copy", destination, source, observation: !lifecycle });
+                  },
+                  getCartesianPoseRetainedState: (_actor, source) => retained(source),
+                  linkCartesianPoseRetainedState: (_actor, destination, field18) => {
+                    if (lifecycle) lifecycle.linkRetainedState(destination, field18);
+                    else retained(destination).field18 = field18;
+                    report.retainedEvents.push({ name: "link", destination,
+                      field18: lifecycle ? field18?.name ?? null : field18, observation: !lifecycle });
+                  },
+                  computeCartesianPoseGeometry: (_actor, key, state, output, count) => {
+                    let raw = acquire(key, state.field0);
+                    for (let index = 0; index < 5; index++) {
+                      const from = state.words[0xb4 / 4 + index] | 0, to = state.words[0xc8 / 4 + index] | 0;
+                      if (from >= 0 && to >= 0 && from !== to && data.getRealData(key, from, false) !== null &&
+                          data.getRealData(key, to, false) !== null) {
+                        raw = composition.generateDiffFrame(key, raw, from, to, state.bytes[0xdc + index] !== 0);
+                        report.composition.push({ name: "diff", nodeKey: key, from, to, sizeChangeCount: raw.sizeChangeCount });
+                      }
+                    }
+                    if (state.field90 !== 0) {
+                      raw = composition.generateBlendFrame(key, raw, state);
+                      report.composition.push({ name: "blend", nodeKey: key, weight: state.field90, sizeChangeCount: raw.sizeChangeCount });
+                    }
+                    const poseState = Object.create(state);
+                    Object.defineProperty(poseState, "field50", { get: () => state.bytes[0x50] });
+                    if (lifecycle) lifecycle.prepareFrame(output, count, nodeFor(key).field150);
+                    size(key, poseState, output, raw, count, capacity, inputs);
+                  },
+                  computeCartesianPoseBounds: (_actor, key, state, output, count) =>
+                    bounds.apply(key, state, output, count),
+                  releaseCartesianPoseRawFrame: (_actor, key, frame) => releaseFrame(key, frame),
+                });
+                const entry = { api, states, executionStates, lifecycle, capacity };
+                nodes.set(nodeKey, entry);
+                return entry;
+              };
+              playbackOperations.cartesianFrame = operation => {
+                const { api, states, executionStates, lifecycle, capacity } = initialize(operation.node);
+                if (operation.executionState !== undefined && (!snapshot.useNativeExecutionCartesianPose || operation.state !== undefined)) {
+                  fail("requires opt-in executionState without a named state");
+                }
+                const state = operation.executionState === undefined ? states.get(operation.state)
+                  : executionStates.get(operation.executionState);
+                if (!state) fail("requires a named Cartesian state or registered current/next executionState");
+                const before = frameSizing.poseEvaluations.length;
+                const output = api.get(operation.node, state), node = nodeFor(operation.node);
+                const result = sizedSnapshot(operation.node, state.field0,
+                  (node.field150 + node.field10c0) | 0, output, state, snapshot.useNativeActorCache ? capacity : undefined);
+                Object.assign(result, { slot: node.field7b28, next: node.field7b2c,
+                  hit: before === frameSizing.poseEvaluations.length,
+                  rect: [state.field104, state.field108, state.field10c, state.field110],
+                  depth: [state.field114, state.field118, state.field11c],
+                  cachedRect: [output.field114, output.field118, output.field11c, output.field120],
+                  shortBounds: [...output.bounds] });
+                report.evaluations.push({ ...(operation.executionState === undefined ? { state: operation.state }
+                  : { executionState: operation.executionState }), slot: result.slot, next: result.next, hit: result.hit });
+                if (lifecycle) report.lifecycle[operation.node] = lifecycle.snapshot();
+                return result;
+              };
+              playbackOperations.invalidateCartesianCache = operation => {
+                initialize(operation.node);
+                invalidation.invalidate(operation.node);
+                const node = nodeFor(operation.node);
+                return { slot: node.field7b28, next: node.field7b2c,
+                  valid: node.field10cc.map(frame => frame.field130), frames: node.field10cc.map(frame => frame.field10) };
+              };
+              playbackOperations.clothesAddBallzChanged = operation => {
+                if (!snapshot.useNativeBallzInitialization) fail("requires useNativeBallzInitialization for clothing rebuild");
+                initialize(operation.node);
+                rebuild.clothesChanged(operation.node);
+                const node = nodeFor(operation.node);
+                return { count: node.field10c0, slot: node.field7b28, next: node.field7b2c,
+                  valid: node.field10cc.map(frame => frame.field130), frames: node.field10cc.map(frame => frame.field10) };
+              };
+              if (snapshot.useNativeExecutionCartesianPose) {
+                const bound = Object.entries(snapshot.runtimeInputs.cartesianPose)
+                  .filter(([, config]) => config.executionRetained);
+                if (bound.length !== 1) fail("requires exactly one Cartesian node with executionRetained mappings");
+                const [nodeKey] = bound[0], entry = initialize(nodeKey), executionResources = actor.execution.field3080;
+                geometryWorld.getFrameGeometryPose = (_actor, resources, base) => {
+                  if (resources !== executionResources) fail("requires the bound execution resource owner");
+                  const name = base === 0x3084 ? "current" : base === 0x31b8 ? "next" : null;
+                  if (name === null) fail("requires current or next execution state");
+                  const state = entry.executionStates.get(name);
+                  if (data.getRealData(resourceInputs.root, state.field0, true) !== nodeKey) {
+                    fail("requires the registered execution Cartesian node");
+                  }
+                  const output = entry.api.get(nodeKey, state);
+                  return { get points() { return output.field544.points; },
+                    bounds: { get left() { return output.bounds[0]; }, get top() { return output.bounds[1]; } } };
+                };
+              }
+            }
+          }
         }
         const residency = createNativeActionResidency(actor, {
           resizeScriptWordVector: (_actor, base, count) => storage.resizeWords(base, count),
@@ -1267,6 +2052,12 @@ export function probeTugExecution(input) {
         });
       }
       const geometry = createNativeFrameGeometry(actor, geometryWorld);
+      if (snapshot.useNativeExecutionCartesianPose) {
+        playbackOperations.moveExecutionFrameRect = () => {
+          geometry.moveStackPlaybackRect(actor, { rect: frameLifecycle.drawRect });
+          return { ...frameLifecycle.drawRect };
+        };
+      }
       const geometryContext = value => ({ rect: value?.drawRect ?? value?.rect });
       commandWorld.getStackPlaybackResources = () => actor.execution.field3080;
       commandWorld.updateRequestedFudgerList = projected("updateRequestedFudgerList",
@@ -1287,7 +2078,7 @@ export function probeTugExecution(input) {
         moveFrameRect: (_actor, _resources, rect) => commandWorld.moveStackPlaybackRect(actor, { rect }),
         setFrameRect: projected("setFrameRect", (_actor, rect) => { frameLifecycle.drawRect = { ...rect }; }),
         copyFrameState: projected("copyFrameState", (_actor, destination, source) => {
-          copyNativeBallStateRaw(actor.execution, destination, actor.execution, source, {});
+          copyNativeBallStateRaw(actor.execution, destination, actor.execution, source, referenceWorld);
         }),
         getHoldPoint: (_actor, point) => {
           point.x = frameLifecycle.holdPoint?.x; point.y = frameLifecycle.holdPoint?.y;
@@ -1521,7 +2312,7 @@ export function probeTugExecution(input) {
           const recordScheduling = (name, work) => (...args) => {
             const result = work(...args);
             actionScheduling.evaluations.push({ name, args: structuredClone(args), result,
-              actorFields: structuredClone(actor.execution), stackReset: structuredClone(actor.stackReset) });
+              actorFields: executionSnapshot(), stackReset: structuredClone(actor.stackReset) });
             return result;
           };
           const getActionWords = (_actor, sourceBase) => {
@@ -1569,7 +2360,7 @@ export function probeTugExecution(input) {
             const recordPrimary = (name, work) => (...args) => {
               const result = work(...args);
               primaryActions.evaluations.push({ name, args: structuredClone(args), result,
-                actorFields: structuredClone(actor.execution), stackReset: structuredClone(actor.stackReset) });
+                actorFields: executionSnapshot(), stackReset: structuredClone(actor.stackReset) });
               return result;
             };
             const primaryWorld = {
@@ -1874,6 +2665,8 @@ export function probeTugExecution(input) {
       playbackOperations.holdFrame = () => light.popScriptOnHoldPoint();
       playbackOperations.swing = () => light.updateSwing();
       playbackOperations.advanceReference = operation => reference.advanceToNextBallState(operation.increment);
+      playbackOperations.invalidateBallState = () => reference.invalidateBallState();
+      playbackOperations.initBallStates = () => reference.initBallStates();
     }
     playbackOperations.scriptStep = operation => commandStep.stepCommands(operation.context);
     playbackOperations.fudgerTick = operation => stepFudger(actor, operation.offset, operation.input);
@@ -1922,12 +2715,12 @@ export function probeTugExecution(input) {
       requests.push({ name: operation.op, args: [structuredClone(operation)], projected: true });
       const result = playbackOperations[operation.op](operation);
       playback.evaluations.push({ operation: structuredClone(operation), result,
-        actorFields: structuredClone(actor.execution), stackReset: structuredClone(actor.stackReset),
+        actorFields: executionSnapshot(), stackReset: structuredClone(actor.stackReset),
         fudgers: structuredClone(actor.fudgers) });
     }
     frames.push({ operation, goalStatus: goal.status, plan: { ...plan, primary: label(plan.primary),
       secondary: label(plan.secondary) }, requests: requests.length, randomSamples: randomSamples.length,
-      ...(actionSetup ? { actorFields: structuredClone(actor.execution),
+      ...(actionSetup ? { actorFields: executionSnapshot(),
         actionReferences: structuredClone(snapshot.actionReferences) } : {}),
       ...(actionRuntime ? { stateMachine: structuredClone(actor.stateMachine),
         stackReset: structuredClone(actor.stackReset) } : {}),
@@ -1941,14 +2734,33 @@ export function probeTugExecution(input) {
   if (gazeDialog) {
     gazeDialog.sprites = Object.fromEntries(Object.entries(snapshot.sprites)
       .filter(([, value]) => value.execution)
-      .map(([name, value]) => [name, { actorFields: structuredClone(value.execution),
+      .map(([name, value]) => [name, { actorFields: executionSnapshot(value.execution),
         stackReset: structuredClone(value.stackReset), scriptReferences: structuredClone(value.scriptReferences) }]));
   }
-  return { goal, actorFields: actor.execution, frames, requests, randomSamples, trace: driver.trace,
-    contextCalls: context.calls, spatialCalls: spatial.calls, actionSetup, actionRuntime, stackMachinery, playback, frameLifecycle, layeredPlayback, actionScheduling, primaryActions, gazeDialog, spatialPlayback, soundPlayback, resourceLifecycle, rawFrameCache,
+  return { goal, actorFields: executionLifecycle ? executionSnapshot() : actor.execution, frames, requests, randomSamples, trace: driver.trace,
+    contextCalls: context.calls, spatialCalls: spatial.calls, actionSetup, actionRuntime, stackMachinery, playback, frameLifecycle, layeredPlayback, actionScheduling, primaryActions, gazeDialog, spatialPlayback, soundPlayback, resourceLifecycle, rawFrameCache, rawFrameModification, baseBallSizes,
+    frameSizing,
     rewardLearning: learning ? { evaluations: learning.evaluations, associations: learning.associations,
       preferences: learning.preferences(), epochSamples } : null,
-    boundary: rawFrameCache
+    boundary: snapshot.useNativeExecutionCartesianPose
+      ? "Opt-in current/next Cartesian operations and frame-geometry callbacks read and write live execution DWORDs/packed bytes. Retained pointers are registered lifecycle object identities; report-only retainedToken records are not runtime pointers. Native invalidate/advance, reference-capacity growth and cache bounds share that state. The host bounds retained allocations to 1024 records; playroom bootstrap, resource discovery and autonomous scheduling remain outside this bounded host."
+      : snapshot.useNativeActorCache && frameSizing?.cartesian?.initialization
+      ? "Native SetupBallzCache allocates four frame buffers and byte-backed raw scratch before added-ball initialization. Cartesian caching, difference/blend composition, sizing and rebuilds use those allocations. Native XMemory construction/allocation/locking runs over bounded browser storage and handles; original actor resource discovery and autonomous scheduling remain separate."
+      : frameSizing?.cartesian?.initialization
+      ? "Native BallFrameEx construction, added-ball initialization and clothing-change rebuild ordering feed the Cartesian pipeline. The forced group-zero morph and fatness reset are native; texture reloads remain explicit observations. Whole XBallz/resource construction and actor scheduling remain separate."
+      : frameSizing?.cartesian?.lifecycle
+      ? "Native retained-vector copying, reference linking, geometry buffer resizing/zeroing and explicit cache invalidation surround Cartesian composition and bounds. Browser storage and resource-address resolution are bounded host adapters; live playroom rendering, mutation-trigger scheduling and physics remain separate."
+      : frameSizing?.cartesian
+      ? "Native four-slot Cartesian caching composes difference/blend frames, species legs, added/head/tilt poses, sizing and bounds before balanced raw release. Frame storage and retained-object copy/link callbacks are explicit host observations, not native allocation or retained-object contents. This contained inspector does not yet drive playroom rendering or physics."
+      : frameSizing?.poseEvaluations
+      ? "Native species leg extensions, added-record composition, added projections, head rotation and automatic tilt feed initial and dynamic sizing without changing cached raw frames. The adapter initializes scratch storage. Frame blending, the four-slot pose cache, full Cartesian orchestration, native allocation/I/O, rendering and physics remain external."
+      : frameSizing
+      ? "Native fatness offsets, the Cartesian initial-size/transform pass and dynamic frame radii consume initialized BHD sizes and cached BDT changes. Added geometry and BallState inputs are explicit observations; cached raw points are not transformed in place. Earlier pose composition, full Cartesian orchestration, native allocation/I/O, rendering and physics remain external."
+      : baseBallSizes
+      ? "Packed BHD observations populate the shared empty-cache directory and native FirstTimeBallMods changes live base sizes. Packed BDT trailers expose ordered size-change records; coordinate modifiers still share cached frames. This adapter is not the native BHD file loader. Per-frame radius application, low-level allocation/I/O, rendering and physics remain external."
+      : rawFrameModification
+      ? "Native cat/dog body, legs, face, head, ears and feet modifications, Move/Project and heading generation operate in species-stage order on shared decoded cache data. This inspector does not substitute immutable preview transforms. Low-level file/memory operations, Cartesian pose generation, rendering and physics remain external."
+      : rawFrameCache
       ? "Native raw-frame cache acquisition, load validation, typed-error cleanup/remapping, group accounting and ordered release share the live resource registry and downloaded-node destruction. File contents, raw-data modification and low-level memory operations remain explicit observations. Allocator-constructor unwinding, native diagnostics, resource decompression, rendering and physics remain external."
       : resourceLifecycle
       ? "Native action completion unloads downloaded scripts, restores original action tables, destroys frame-data nodes and repairs missing frame references on cloned live state. Shared frame lookup, geometry and raw offsets see the same ring. Lower-level memory allocation/deletion callbacks remain observed; archive downloading, rendering, pose generation and physics remain external."

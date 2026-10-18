@@ -25,10 +25,25 @@
         <div class="room-toolbar"><div><span class="tiny-label">YOU ARE IN</span><strong id="room-name">The playroom</strong></div>
           <label class="room-picker">Go to <select id="scene" disabled aria-label="Scene"></select></label>
         </div>
+        <div class="local-files-controls">
+          <button id="local-files" type="button" aria-haspopup="dialog" aria-controls="file-library-dialog" disabled>Local files</button>
+          <button id="game-settings" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" disabled>Settings</button>
+          <button id="game-debug" type="button" aria-haspopup="dialog" aria-controls="debug-dialog" disabled hidden>Debug</button>
+          <span>Browser file storage · separate from your playable pet</span>
+        </div>
         <div class="canvas-wrap">
-          <canvas id="world" width="1024" height="768" tabindex="0" aria-label="Pet play area. Click the floor to walk, click your pet to pet it, or right-drag to carry. Arrow keys move your pet; P pets, F feeds, B throws a ball."></canvas>
+          <canvas id="world" width="1024" height="768" tabindex="0" aria-label="Pet play area. Click the floor to walk, click your pet to pet it, or right-drag to carry. Arrow keys move your pet; P pets, F feeds, B throws a ball." aria-describedby="carry-help"></canvas>
           <div id="loading" class="loading"><span class="loader"></span><strong>Opening the toy box...</strong><span>Reading your local game files</span></div>
           <div class="scene-tag">ORIGINAL SCENE / NATIVE CANVAS RENDERER</div>
+        </div>
+        <div class="time-controls" role="group" aria-label="Game time">
+          <button id="game-pause" aria-pressed="false" disabled>Pause</button>
+          <div id="game-speed" role="group" aria-label="Game speed">
+            <button id="game-speed-1" aria-pressed="true" disabled>1x</button>
+            <button id="game-speed-2" aria-pressed="false" disabled>2x</button>
+            <button id="game-speed-3" aria-pressed="false" disabled>3x</button>
+          </div>
+          <span id="game-time-status" role="status">Running at 1x</span>
         </div>
         <div class="interaction-bar">
           <button id="pet" disabled><span class="tool-icon">♡</span> Pet</button>
@@ -37,7 +52,140 @@
           <button id="call" disabled><span class="tool-icon">⌂</span> Come here</button>
           <span class="hint">Click to walk · Right-drag to carry</span>
         </div>
+        <div id="carry-controls" class="interaction-bar carry-controls" role="group" aria-label="Carry your pet" aria-describedby="carry-help">
+          <button id="carry" type="button" aria-pressed="false" disabled>Pick up</button>
+          <button type="button" data-carry-move="ArrowLeft" aria-label="Carry left" disabled>←</button>
+          <button type="button" data-carry-move="ArrowUp" aria-label="Carry up" disabled>↑</button>
+          <button type="button" data-carry-move="ArrowDown" aria-label="Carry down" disabled>↓</button>
+          <button type="button" data-carry-move="ArrowRight" aria-label="Carry right" disabled>→</button>
+          <span id="carry-help">Pick up, then use these arrows or arrow keys to position your pet. Put down or press Escape to release.</span>
+        </div>
         <p id="message" class="message" role="status" aria-live="polite">Getting everything ready for your pet.</p>
+        <div id="settings-overlay" class="replacement-overlay" hidden>
+          <section id="settings-dialog" class="replacement-dialog game-panel" role="dialog" aria-modal="true"
+            aria-labelledby="settings-title" tabindex="-1">
+            <div class="file-library-heading"><h2 id="settings-title">Game settings</h2>
+              <button id="settings-close" type="button">Close</button></div>
+            <form id="settings-form">
+              <label for="settings-ui-scale">Interface scale (does not zoom the pet or world)</label>
+              <select id="settings-ui-scale">
+                <option value="75">75% - compact</option><option value="100">100% - normal</option>
+                <option value="125">125% - large</option><option value="150">150% - extra large</option>
+              </select>
+              <label class="panel-check"><input id="settings-wide" type="checkbox">Use a wide, viewport-fit layout</label>
+              <p>Uses the available page width and fits the scene to the window height.
+                The scene keeps its original proportions; this does not add a wider playable camera.</p>
+              <label class="panel-check"><input id="settings-debug" type="checkbox">Enable the in-game debug inspector</label>
+              <p>Read-only live state inspection. Age-up/de-age and native life simulation tools are not implemented.</p>
+              <button id="settings-apply" type="submit">Apply settings</button>
+            </form>
+            <p id="settings-status" role="status" aria-live="polite"></p>
+            <p id="settings-error" class="panel-error" role="alert" hidden></p>
+            <h3>Display</h3>
+            <p id="settings-display" role="status"></p>
+            <button id="settings-fullscreen" type="button">Enter fullscreen</button>
+            <p id="settings-fullscreen-help">Fullscreen uses the browser's current display and may be denied.
+              To use another monitor, move the browser window first. A web page cannot change monitor resolution.
+              Escape exits fullscreen through the browser.</p>
+          </section>
+        </div>
+        <div id="debug-overlay" class="replacement-overlay" hidden>
+          <section id="debug-dialog" class="replacement-dialog game-panel" role="dialog" aria-modal="true"
+            aria-labelledby="debug-title" tabindex="-1">
+            <div class="file-library-heading"><h2 id="debug-title">Live debug inspector</h2>
+              <button id="debug-close" type="button">Close</button></div>
+            <p>Gameplay and audio are frozen while this panel is open. Refresh captures the current runtime,
+              not a saved-file export. Needs are prototype rules; saved brain values are fixed snapshots,
+              not a live aging system. Nothing here edits pets or original files.</p>
+            <button id="debug-refresh" type="button">Refresh snapshot</button>
+            <pre id="debug-snapshot" aria-label="Live runtime snapshot"></pre>
+          </section>
+        </div>
+        <div id="replacement-overlay" class="replacement-overlay" hidden>
+          <section id="replacement-dialog" class="replacement-dialog" role="dialog" aria-modal="true"
+            aria-labelledby="replacement-title" aria-describedby="replacement-message" tabindex="-1">
+            <h2 id="replacement-title">Replace this pet?</h2>
+            <p id="replacement-message"></p>
+            <div class="replacement-actions">
+              <button id="replacement-cancel" type="button">Keep current pet</button>
+              <button id="replacement-confirm" type="button">Replace pet</button>
+            </div>
+          </section>
+        </div>
+        <div id="file-library-overlay" class="replacement-overlay" hidden>
+          <section id="file-library-dialog" class="replacement-dialog file-library-dialog" role="dialog" aria-modal="true"
+            aria-labelledby="file-library-title" aria-describedby="file-library-description" tabindex="-1">
+            <div class="file-library-heading">
+              <h2 id="file-library-title">Local files</h2>
+              <button id="file-library-close" type="button">Close</button>
+            </div>
+            <p id="file-library-description">File storage in this browser, not your currently playable pet.
+              Store .pet, .cat and .dog copies locally without uploading files or metadata.
+              Adding a file never replaces your pet or automatically loads a custom breed.
+              Browser data clearing removes these copies; keep your original disk files.</p>
+            <p id="file-library-status" role="status" aria-live="polite"></p>
+            <p id="file-library-error" role="alert" hidden></p>
+            <div id="file-library-content">
+              <form id="file-library-form">
+                <label for="file-library-file">Choose a .pet, .cat or .dog file to store</label>
+                <input id="file-library-file" type="file" accept=".pet,.cat,.dog" required>
+                <div class="file-library-actions">
+                  <button id="file-library-import" type="submit">Store file locally</button>
+                  <button id="file-library-refresh" type="button">Refresh list</button>
+                </div>
+              </form>
+              <section class="file-library-storage" aria-labelledby="file-library-storage-title">
+                <h3 id="file-library-storage-title">Storage usage and protection</h3>
+                <p id="file-library-storage-description">Estimates cover all data for this site in this browser profile,
+                  not just library files, and do not reserve space. Changing the address, port, browser or profile
+                  does not move your library. Persistence reduces automatic eviction, but cannot prevent manual
+                  clearing, device loss or corruption. Keep ZIP backups outside this browser.</p>
+                <p id="file-library-storage-estimate" role="status" aria-live="polite"></p>
+                <p id="file-library-storage-persistence" role="status" aria-live="polite"></p>
+                <div class="file-library-actions">
+                  <button id="file-library-storage-refresh" type="button">Refresh storage info</button>
+                  <button id="file-library-persist" type="button" aria-describedby="file-library-storage-description">Request persistent storage</button>
+                </div>
+              </section>
+              <section class="file-library-legacy" aria-labelledby="file-library-legacy-title">
+                <h3 id="file-library-legacy-title">Legacy save recovery</h3>
+                <p id="file-library-legacy-description">Download each saved gameplay slot separately before migration.
+                  The JSON envelope preserves the exact stored text, even if it is invalid or its resources are missing.
+                  It does not change either slot, migrate a pet or contain complete original .pet bytes.
+                  These snapshots are separate from the library ZIP; keep both. Recovery import is not yet supported.</p>
+                <div class="file-library-actions">
+                  <button id="file-library-legacy-original" type="button" aria-describedby="file-library-legacy-description">Download original-copy recovery JSON</button>
+                  <button id="file-library-legacy-prototype" type="button" aria-describedby="file-library-legacy-description">Download prototype recovery JSON</button>
+                </div>
+                <p id="file-library-legacy-status" role="status" aria-live="polite"></p>
+                <p id="file-library-legacy-error" role="alert" hidden></p>
+              </section>
+              <section class="file-library-backup" aria-labelledby="file-library-backup-title">
+                <h3 id="file-library-backup-title">Library ZIP backup</h3>
+                <p id="file-library-backup-description">Download and reimport a standard ZIP of library files and their metadata only.
+                  Does not include your active pet or legacy gameplay saves. Everything stays local; nothing is uploaded.
+                  Restore merges files, keeps existing entries and skips identical copies. It never deletes files or replaces your playable pet.</p>
+                <button id="file-library-export" type="button" aria-describedby="file-library-backup-description">Export library ZIP</button>
+                <form id="file-library-restore-form">
+                  <label for="file-library-restore-file">Choose a library backup ZIP to merge</label>
+                  <input id="file-library-restore-file" type="file" accept=".zip,application/zip" aria-describedby="file-library-backup-description" required>
+                  <button id="file-library-restore" type="submit">Restore library ZIP</button>
+                </form>
+              </section>
+              <h3>Stored files</h3>
+              <p id="file-library-empty" hidden>No files stored in this browser library.</p>
+              <ul id="file-library-list" aria-label="Files stored in this browser"></ul>
+            </div>
+            <div id="file-library-confirmation" role="group" aria-labelledby="file-library-remove-title" hidden>
+              <h3 id="file-library-remove-title">Remove browser copy?</h3>
+              <p id="file-library-remove-message"></p>
+              <div class="file-library-actions">
+                <button id="file-library-remove-cancel" type="button" aria-describedby="file-library-remove-message">Keep file</button>
+                <button id="file-library-remove-confirm" type="button" aria-describedby="file-library-remove-message">Remove library copy</button>
+              </div>
+            </div>
+          </section>
+        </div>
       </section>
       <aside>
         <section class="card pet-card">
@@ -46,7 +194,8 @@
           <div class="need"><label for="fullness">Fullness</label><span id="fullness-text"></span><meter id="fullness" min="0" max="100" value="80"></meter></div>
           <div class="need"><label for="happiness">Happiness</label><span id="happiness-text"></span><meter id="happiness" min="0" max="100" value="80"></meter></div>
           <div class="need"><label for="energy">Energy</label><span id="energy-text"></span><meter id="energy" min="0" max="100" value="90"></meter></div>
-          <p id="needs-note" class="small-note">New prototype needs, not the original game AI. Time pauses when this tab is hidden.</p>
+          <p id="needs-note" class="small-note">New prototype needs, not the original game AI. Pause freezes gameplay inputs;
+            viewing controls remain available. Time also pauses when this tab is hidden. Speed settings apply to this session only.</p>
           <p id="original-identity" class="small-note"></p>
         </section>
         <section class="card" id="original-import" hidden>
@@ -90,7 +239,8 @@
             to the previous animation and does not retain its final state. Try Jester, starting state 130,
             action 10. Action selection, world targets and cue consumers are not implemented.
             Sounds are off by default. Enable them before running an action; hiding the page stops audio
-            and cancels pending action loads. Completion sounds may finish after the motion; Stop or
+            and cancels pending action loads. Pausing suspends audio; 2x/3x triggers cues faster without
+            changing sound pitch or duration. Completion sounds may finish after the motion; Stop or
             another interaction silences them. Randomness uses research seed 1. This is not original AI.</p>
         </section>
         <section class="card" id="prototype-adoption">

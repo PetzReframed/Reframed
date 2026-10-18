@@ -301,6 +301,63 @@
             File data, raw-data modification and low-level memory operations remain explicit observations.</p>
           <p><button id="tug-load-pickup-cache" type="button" disabled>Load pickup frame cache</button>
             <button id="tug-load-swat-cache" type="button" disabled>Load swat frame cache</button></p>
+          <p class="small-note">Optional "useNativeRawFrameModification": true requires the frame cache.
+            Packed BDT frames feed native cat/dog body, legs, face, head, ears and feet modifiers,
+            Move/Project and heading kernels in species-stage order. Changes affect shared cached coordinates;
+            full rendering and physics remain outside this inspector.</p>
+          <p><button id="tug-load-pickup-modify" type="button" disabled>Load pickup raw modifiers</button>
+            <button id="tug-load-swat-modify" type="button" disabled>Load swat raw modifiers</button></p>
+          <p><button id="tug-load-pickup-anatomy" type="button" disabled>Load cat pickup anatomy</button>
+            <button id="tug-load-swat-anatomy" type="button" disabled>Load dog swat anatomy</button></p>
+          <p class="small-note">Optional "useNativeBaseBallSizes": true requires the frame cache.
+            Packed BHD observations load an empty cache directory and native first-time head/feet size adjustments.
+            Packed BDT frames also expose ordered size-change records. These focused presets inspect cold/warm
+            acquisition, not a complete pickup/swat plan. Native file loading and final radius application remain external.</p>
+          <p><button id="tug-load-pickup-sizes" type="button" disabled>Load cat BHD and base sizes</button>
+            <button id="tug-load-swat-sizes" type="button" disabled>Load dog BHD and base sizes</button></p>
+          <p class="small-note">Optional "useNativeFrameSizing": true requires base-size initialization.
+            Native fatness, the Cartesian initial-size pass, frame changes, eye offsets, added size references
+            and final radius clamping run on a separate output frame. Added geometry and BallState inputs are
+            explicit observations; this is not the full Cartesian or rendering pipeline.</p>
+          <p><button id="tug-load-pickup-radii" type="button" disabled>Load cat live frame sizing</button>
+            <button id="tug-load-swat-radii" type="button" disabled>Load dog live frame sizing</button></p>
+          <p><button id="tug-load-pickup-pose" type="button" disabled>Load cat composed pose</button>
+            <button id="tug-load-swat-pose" type="button" disabled>Load dog composed pose</button></p>
+          <p class="small-note">Optional "useNativeFramePose": true requires frame sizing. Composes added records,
+            added projections, native cat/dog leg extensions, head rotation and automatic tilt before sizing.
+            Scratch storage is initialized by this adapter.</p>
+          <p><button id="tug-load-pickup-cartesian" type="button" disabled>Load cat Cartesian cache</button>
+            <button id="tug-load-swat-cartesian" type="button" disabled>Load dog Cartesian cache</button></p>
+          <p class="small-note">Optional "useNativeCartesianPose": true requires frame pose. These focused presets
+            exercise difference/blend composition, cold/warm four-slot caching, eviction and native bounds.
+            They omit unused actor Fudgers to stay within the input budget. Fixed fatness, frame allocations
+            and retained-object copy/link observations belong to this inspector; native retained contents,
+            playroom rendering and physics remain separate work.</p>
+          <p><button id="tug-load-pickup-lifecycle" type="button" disabled>Load cat Cartesian lifecycle</button>
+            <button id="tug-load-swat-lifecycle" type="button" disabled>Load dog Cartesian lifecycle</button></p>
+          <p class="small-note">Optional "useNativeCartesianLifecycle": true requires Cartesian pose caching.
+            These presets replace retained-copy observations with native reference-vector and link operations,
+            and initialize frame geometry through the native buffer lifecycle. An explicit invalidation then
+            demonstrates cold recomputation and warm reuse. Allocations use bounded browser
+            storage; this inspector does not yet drive autonomous playroom rendering.</p>
+          <p><button id="tug-load-pickup-initialize" type="button" disabled>Load cat native initialization</button>
+            <button id="tug-load-swat-initialize" type="button" disabled>Load dog native initialization</button></p>
+          <p class="small-note">Optional "useNativeBallzInitialization": true requires Cartesian lifecycle.
+            Constructs native frame storage, initializes added balls from definitions, and follows clothing
+            rebuild ordering before clearing cached poses. Texture loads remain explicit observations;
+            this is not the entire XBallz constructor or clothing system.</p>
+          <p><button id="tug-load-pickup-actor-cache" type="button" disabled>Load cat native cache allocation</button>
+            <button id="tug-load-swat-actor-cache" type="button" disabled>Load dog native cache allocation</button></p>
+          <p class="small-note">Optional "useNativeActorCache": true requires native Ballz initialization.
+            SetupBallzCache allocates four 512-record frames and 954 bytes of raw scratch before initializing
+            added balls. Difference/blend composition uses that byte-backed scratch. Native XMemory methods
+            run over bounded browser heap/handle storage; this is not yet autonomous actor playback.</p>
+          <p><button id="tug-load-pickup-live-cartesian" type="button" disabled>Load cat live execution geometry</button>
+            <button id="tug-load-swat-live-cartesian" type="button" disabled>Load dog live execution geometry</button></p>
+          <p class="small-note">Optional "useNativeExecutionCartesianPose": true requires Cartesian lifecycle.
+            Reads current/next execution states through live word and byte views, using registered retained
+            owners, and publishes bounds back to execution. Samples provide explicit initial state;
+            this is not full actor bootstrap or autonomous playroom behavior.</p>
           <form id="tug-execution-form" novalidate>
             <label for="tug-execution-snapshot">Synthetic execution snapshot (JSON, up to 65,536 characters)</label>
             <textarea id="tug-execution-snapshot" rows="14" spellcheck="false"></textarea>

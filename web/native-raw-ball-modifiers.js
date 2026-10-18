@@ -1,0 +1,129 @@
+import { rotateNativeAddedOffset } from "./texture-orientation.js";
+
+// Petz 5.exe SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
+// MoveBallz 450e70..450fcc (348 bytes):
+// 1a590031b31e0a11ac87cf901aa9a8444ada9ee7fa97270c843bb064c45b6f89.
+// Pins: 450ea0=7e0e; 450ebb=e8f017ffff; 450f45=e826510000;
+// 450f5a=6601544f0e; 450f82=8b08; 450fbd=e83e17ffff.
+// ProjectBallz 450cc0..450e6d (429 bytes):
+// f721036edb8a43bd270ba61c3b3d875f91b1d62b805edf929bc55d84ef122b2b.
+// Pins: 450cf0=7e0e; 450d66=8bbb50010000; 450da6=0fafd6;
+// 450db7=668911; 450e1b=8b9184010000; 450e5e=e89d18ffff.
+// sRotatePoint 456070..456169 (249 bytes):
+// 30b115bde6c9a54c01fc7a134e906d3a9474cccd4040eb48924f94c171049b42.
+// The Move caller passes bytes 7,8,6,0: XZ, XY, YZ, then no fourth
+// rotation. This is rotateNativeAddedOffset's raw rotation order, with i32
+// coordinates (rotateRawPoint's signed-short input restriction is unsuitable).
+//
+// Synchronous actor-first world callbacks (world remains their receiver):
+// getRawFrameNode(actor,key) -> live node
+// getRawModificationHeader(actor,node.field164) -> captured live memory+4/header
+// lockRawFrameMemory(actor,groupKey,false,false) -> live group header
+// getRawFramePointer(actor,groupHeader,unsignedOffset) -> live {points,rotations}
+// unlockRawFrameMemory(actor,groupKey) -> void
+// No root lock is acquired. Header fieldae contains signed-short cumulative
+// group ends; field496 group keys and fieldc66 offsets remain live.
+// Node fieldc.field184 is live params: field12904/field12908 are move count/rows
+// {field0:target,field4:x,field8:y,fieldc:z,field10:reference};
+// field1b26c/field1b270 are projection count/rows
+// {field0:anchor,field4:target,field8:percent}. field150 is signed baseballcount.
+// Points are mutable signed-short XYZ; rotations are signed-byte XYZ.
+// Unreached observations are not required. Unsupported negative array/pointer
+// accesses throw rather than clamping. Failures preserve stores/locks; no finally.
+export function createNativeRawBallModifiers(actor, world) {
+  const fail = message => { throw new Error(`Native raw ball modifiers ${message}.`); };
+  const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
+    if (!Number.isInteger(value) || value < low || value > high) fail(`requires ${name}`);
+    return value;
+  };
+  const object = (value, name) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) fail(`requires ${name}`);
+    return value;
+  };
+  const observed = (value, name) => {
+    if (value === undefined) fail(`requires ${name}`);
+    return value;
+  };
+  const item = (array, index, name) => {
+    if (index < 0) fail(`does not support negative ${name} index ${index}`);
+    if ((!Array.isArray(array) && !ArrayBuffer.isView(array)) ||
+        !Number.isInteger(array.length) || index >= array.length) fail(`requires ${name}[${index}]`);
+    return observed(array[index], `${name}[${index}]`);
+  };
+  const call = (name, ...args) => {
+    if (typeof world?.[name] !== "function") fail(`requires ${name}`);
+    const result = world[name](actor, ...args);
+    if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
+    return result;
+  };
+  const owner = node => object(node.fieldc, "node.fieldc");
+  const params = receiver => object(receiver.field184, "field184 params");
+  const coordinate = (point, axis) => integer(item(point, axis, "point"), "signed-short coordinate", -32768, 32767);
+  const short = value => (value << 16) >> 16;
+
+  function modify(nodeKey, group, move) {
+    const node = object(call("getRawFrameNode", nodeKey), "node");
+    const header = object(call("getRawModificationHeader",
+      observed(node.field164, "field164")), "modification header");
+    integer(group, "signed group");
+    let start = 0;
+    let count = integer(item(header.fieldae, group, "fieldae"), "signed group end", -32768, 32767);
+    if (group > 0) {
+      start = integer(item(header.fieldae, group - 1, "fieldae"), "signed group start", -32768, 32767);
+      count -= start;
+    }
+    const groupHeader = call("lockRawFrameMemory", item(header.field496, group, "field496"), false, false);
+    for (let frameIndex = start; count > 0; frameIndex++, count--) {
+      // Move captures the fieldc receiver before loading the offset; Project
+      // captures it afterwards. Move also reloads field184 at every row entry.
+      let receiver = move ? owner(node) : null;
+      const offset = integer(item(header.fieldc66, frameIndex, "fieldc66"), "unsigned frame offset", 0, 0xffffffff);
+      const frame = call("getRawFramePointer", groupHeader, offset);
+      if (!move) receiver = owner(node);
+      let p = params(receiver);
+      const countField = move ? "field12904" : "field1b26c";
+      let rowIndex = 0;
+      while (rowIndex < integer(p[countField], countField)) {
+        if (move) p = params(receiver);
+        const row = object(item(p[move ? "field12908" : "field1b270"], rowIndex, "rows"), "row");
+        if (move) {
+          const xyz = [integer(row.field4, "move x"), integer(row.field8, "move y"), integer(row.fieldc, "move z")];
+          const reference = integer(row.field10, "move reference");
+          const rotation = item(object(frame, "frame").rotations, reference, "rotations");
+          const rx = integer(item(rotation, 0, "rotation"), "rotation byte", -128, 127);
+          const rz = integer(item(rotation, 2, "rotation"), "rotation byte", -128, 127);
+          const ry = integer(item(rotation, 1, "rotation"), "rotation byte", -128, 127);
+          const rotated = rotateNativeAddedOffset(xyz, [rx, ry, rz]);
+          const target = integer(row.field0, "move target");
+          const point = item(frame.points, target, "points");
+          for (let axis = 0; axis < 3; axis++) point[axis] = short(coordinate(point, axis) + rotated[axis]);
+        } else {
+          const anchor = integer(row.field0, "projection anchor");
+          const ballCount = integer(node.field150, "field150");
+          if (anchor < ballCount) {
+            const target = integer(row.field4, "projection target");
+            if (target < ballCount) {
+              const percent = integer(row.field8, "projection percent");
+              const from = item(object(frame, "frame").points, anchor, "points");
+              const x = coordinate(from, 0);
+              const to = item(frame.points, target, "points");
+              to[0] = short(x + Math.trunc(Math.imul(coordinate(to, 0) - x, percent) / 100));
+              for (let axis = 1; axis < 3; axis++) {
+                const origin = coordinate(from, axis);
+                to[axis] = short(origin + Math.trunc(Math.imul(coordinate(to, axis) - origin, percent) / 100));
+              }
+            }
+          }
+        }
+        receiver = owner(node);
+        rowIndex++;
+        p = params(receiver);
+      }
+    }
+    call("unlockRawFrameMemory", item(header.field496, group, "field496"));
+  }
+  return {
+    moveBallz: (nodeKey, group) => modify(nodeKey, group, true),
+    projectBallz: (nodeKey, group) => modify(nodeKey, group, false),
+  };
+}

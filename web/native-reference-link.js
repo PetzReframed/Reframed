@@ -1,0 +1,142 @@
+// Original Petz 5.exe SHA256:
+// 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
+// Read-only PeFile/Capstone ranges (exclusive ends), SHA256:
+// 481e80..481ecb assignment:
+// a704f40939c187063bebeb3e2fcb5bca50b2b0a602c61612241d23aed18b3743.
+// 403300..403323 link:
+// 72839e247b3de61ef26722cdd9cb0ddf7bac4c2347f312892867ed02d388dad3.
+// 406470..40649f unlink:
+// 558a62d3bd2326bacaa1217da4350c0d49b7428bc53103eff579d988bce3245e.
+// 4929b0..4929ce scalar deleting destructor:
+// 2ae0fc2d74c586e9f4ea2e7d22f9c17bbe008b095ba5a04736637c6051ebea65.
+// 4acbf0..4acc13 destructor body:
+// a0cd709258c2765ab5b4019bbd4d0f2f7182a5d450c4791ada2d9b63f9f94e6c.
+// 4032e0..4032fd base unlink:
+// fb0f16407240880561b6be5b48c65d505a28663c18018d59c087de056a0c6889.
+// 4098f0..4098f1 release (RET):
+// ae3f4619b0413d70d3004b9131c3752153074e45725be13b9a148978895e359e.
+// 463fe0..463fed low-level delete wrapper (callback boundary):
+// 4726aaff10c190014e9717755951bcff4bd975aac582391c78bb14f76d3aa52c.
+// Pins: 481e8a=7439; 481e96=895008; 481e9f=895004; 481ec2=ff5004;
+// 40330a=ff10; 403313=894e04; 403316=897108; 40331c=897004;
+// 406493=ff520c; 406496=c7460c00000000; 4acbf3=c701ac765a00;
+// 4929b3=e838a20100; 4929b8=f644240801; 4929c0=e81b16fdff.
+//
+// Live record/head backing: field0 vtable identity, field4 next, field8
+// previous, fieldc resource object/null. Self-linked records point to themselves.
+// resource.field130.field4 is a signed DWORD virtual-base displacement.
+// Constructor 45b1f0 installs 005a94a0: slots +0=406470, +4=403300,
+// +8=4929b0, +c=4098f0. Base 005a76ac: +0=4032e0, +4=403300.
+// The exports below are identities, NOT duck-typed numeric address lookups.
+export const NATIVE_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5a94a0 });
+export const NATIVE_REFERENCE_LINK_BASE_VTABLE = Object.freeze({ address: 0x5a76ac });
+
+// Synchronous world callbacks, required only on paths that invoke them:
+// resolveReferenceLinkHead(resource, signedAdjustedOffset) -> head object
+//   resolves resource + ((0x130 + resource.field130.field4)|0).
+// deleteReferenceLink(record) -> ignored                      [463fe0]
+// Unknown vtables (no guessed implementations):
+// linkBallStateResource(record, vtable, resource, signedAdjustedOffset) -> ignored
+// unlinkReferenceLink(record, vtable) -> ignored               [vtable+0]
+// releaseReferenceLink(record, vtable) -> ignored              [vtable+c]
+// All retain this=world; promises are rejected after synchronous side effects.
+// assign returns the original resource argument; link/unlink return undefined;
+// destroy returns record. destroy is the concrete 4929b0 body, not a virtual
+// destructor dispatcher: it always installs the base vtable, never clears
+// fieldc, and calls delete only if the supplied DWORD flags have bit 0 set.
+const fail = message => { throw new Error(`Native reference link requires ${message}.`); };
+const object = (value, name) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
+  return value;
+};
+const signed = value => {
+  if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) {
+    fail("resource.field130.field4 signed DWORD");
+  }
+  return value;
+};
+const call = (world, name, ...args) => {
+  const callback = world?.[name];
+  if (typeof callback !== "function") fail(name);
+  const result = callback.call(world, ...args);
+  if (result && typeof result.then === "function") fail(`synchronous ${name}`);
+  return result;
+};
+const known = vtable => vtable === NATIVE_REFERENCE_LINK_VTABLE ||
+  vtable === NATIVE_REFERENCE_LINK_BASE_VTABLE;
+
+// The next register can be captured before a vtable store (destructor).
+// Pointer copies are not dereferences: even a bad previous pointer is stored
+// into next+8 before the subsequent dereference fails. Reloads preserve aliases.
+function detach(record, next) {
+  if (next !== record) {
+    object(next, "next link").field8 = record.field8;
+    object(record.field8, "previous link").field4 = record.field4;
+    record.field8 = record;
+    record.field4 = record;
+  }
+}
+
+export function createNativeReferenceLink(world) {
+  function unlink(record) {
+    object(record, "record");
+    detach(record, record.field4);
+    const vtable = object(record.field0, "record vtable");
+    if (vtable !== NATIVE_REFERENCE_LINK_VTABLE) {
+      call(world, "releaseReferenceLink", record, vtable);
+    }
+    record.fieldc = null;
+  }
+
+  function link(record, targetHead) {
+    object(record, "record");
+    if (record.field4 !== record) {
+      const vtable = object(record.field0, "record vtable");
+      if (vtable === NATIVE_REFERENCE_LINK_VTABLE) unlink(record);
+      else if (vtable === NATIVE_REFERENCE_LINK_BASE_VTABLE) detach(record, record.field4);
+      else call(world, "unlinkReferenceLink", record, vtable);
+    }
+    const head = object(targetHead, "target head");
+    const next = head.field4;
+    record.field4 = next;
+    object(next, "target next link").field8 = record;
+    record.field8 = head;
+    head.field4 = record;
+  }
+
+  function assign(record, resource) {
+    object(record, "record");
+    const previous = record.fieldc;
+    if (resource !== null) object(resource, "resource or null");
+    if (resource !== previous) {
+      detach(record, record.field4);
+      record.fieldc = resource;
+      if (resource !== null) {
+        const base = resource.field130;
+        const vtable = object(record.field0, "record vtable");
+        const adjusted = (signed(object(base, "resource.field130").field4) + 0x130) | 0;
+        if (known(vtable)) {
+          const head = call(world, "resolveReferenceLinkHead", resource, adjusted);
+          link(record, head);
+        } else {
+          call(world, "linkBallStateResource", record, vtable, resource, adjusted);
+        }
+      }
+    }
+    return resource;
+  }
+
+  function destroy(record, flags) {
+    object(record, "record");
+    const next = record.field4;
+    record.field0 = NATIVE_REFERENCE_LINK_BASE_VTABLE;
+    detach(record, next);
+    if (!Number.isInteger(flags) || flags < -0x80000000 || flags > 0xffffffff) {
+      fail("destructor flags DWORD");
+    }
+    if (flags & 1) call(world, "deleteReferenceLink", record);
+    return record;
+  }
+
+  return { assign, link, unlink, destroy };
+}

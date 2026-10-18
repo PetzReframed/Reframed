@@ -1,8 +1,11 @@
 import { BaseTexturePreview, bodyTextureRequests, prepareBodyModel, prepareNativeDepthOrder, prepareNativeShading } from "./texture-body.js";
 import { prepareTraceModel } from "./renderer.js";
 import { NativeSurfaceLookups } from "./line-surface.js";
+import { materializeNativeIndividualResources } from "./native-individual-resources.js";
+import { createNativeLiveCartesianCache } from "./native-live-cartesian-cache.js";
 
 let surfaceLookups = null;
+const rawResourceOwners = new WeakMap();
 
 function validateTextureSource(source) {
   if (!source || !Number.isInteger(source.width) || !Number.isInteger(source.height) ||
@@ -62,7 +65,7 @@ async function loadDefinition(breedId, adult, juvenile, selection, signal) {
   signal?.throwIfAborted();
   const response = await fetch(`/api/individual-preview/${encodeURIComponent(breedId)}`, {
     method: "POST", headers: { "Content-Type": "application/json" }, signal,
-    body: JSON.stringify({ adult, juvenile, ...selection }),
+    body: JSON.stringify({ adult, juvenile, ...selection, rawResources: true }),
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || `Individual request failed (${response.status}).`);
@@ -70,6 +73,16 @@ async function loadDefinition(breedId, adult, juvenile, selection, signal) {
       !Array.isArray(result.textures) || result.textures.length > 64) {
     throw new Error("Invalid individual model or texture response.");
   }
+  if (!Object.hasOwn(result, "rawResources")) {
+    throw new Error("Individual preview requires original raw resources.");
+  }
+  if (selection.frameIds
+    ? JSON.stringify(result.model.resourceFrameIds) !== JSON.stringify(selection.frameIds)
+    : result.model.animation !== selection.animation) {
+    throw new Error("Individual resource frame selection does not match the request.");
+  }
+  const { model: base, resources, nativeAddedPoseMetadata } = await materializeNativeIndividualResources(
+    result.model, result.rawResources, { signal });
   const pixels = new Map(), textureSources = new Map();
   for (const texture of result.textures) {
     signal?.throwIfAborted();
@@ -112,7 +125,8 @@ async function loadDefinition(breedId, adult, juvenile, selection, signal) {
     }
   }
   signal?.throwIfAborted();
-  return { base: result.model, pixels, textureSources };
+  rawResourceOwners.set(base, { resources, nativeAddedPoseMetadata });
+  return { base, pixels, textureSources, rawResources: resources, nativeAddedPoseMetadata };
 }
 
 export function individualRenderer(base, pixels, age, fatness, trace = null,
@@ -121,9 +135,11 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
     throw new Error("Individual native depth order requires an explicit boolean option.");
   }
   if (typeof shading !== "boolean") throw new Error("Individual native shading requires an explicit boolean option.");
+  const source = rawResourceOwners.get(base);
   const model = prepareBodyModel(base, {
     attachments: true, projections: true, moves: true, head: true, extensions: true,
     legs: true, ears: true, feet: true, sizes: true, scales: true, ageAnatomy: true, age, fatness,
+    nativeAddedPoseMetadata: source?.nativeAddedPoseMetadata ?? null,
   });
   const geometry = trace ? prepareTraceModel(model, trace) : model;
   const ordered = depthOrder ? prepareNativeDepthOrder(geometry) : geometry;
@@ -141,20 +157,32 @@ export function individualRenderer(base, pixels, age, fatness, trace = null,
       renderPixels.set(key, remapIndividualTexture(source, request.color, prepared.palette));
     }
   }
-  return new BaseTexturePreview({
-    ...prepared,
-    limitations: [...prepared.limitations,
-      "The playable individual uses native ball fills, outlines, fur, connecting-line surfaces/coats and clipped paintball markings.",
-      "Fur lookups persist for this page; their browser-generated randomness is not the original game's seed.",
-      "Paintball offsets follow actor yaw; the optional preview camera and actor texture orientation remain approximate.",
-      eyelids !== null || eyeBallStates !== null
-        ? "Native eyes use explicit preview expressions/gaze, not saved or automatically scheduled eye state."
-        : "Native eye composition is off.",
-      depthOrder
-        ? "Native draw order replays a reset-once, static-group timeline in the neutral camera, not a live ordering lifecycle."
-        : "Native draw order is off.",
-      shading
-        ? "Native depth shading replays a prepared contrast-zero probe, not saved or live contrast state."
-        : "Native depth shading is off."],
-  }, renderPixels, { ...individualSurfaceLookups(), paintballs: true, eyelids, gaze, eyeBallStates });
+  // Cache unprojected geometry; trace yaw/glue stay in the draw stage, outside this key.
+  const preparedGeometryCache = source
+    ? createNativeLiveCartesianCache(prepared, source.resources) : null;
+  let renderer;
+  try {
+    renderer = new BaseTexturePreview({
+      ...prepared,
+      limitations: [...prepared.limitations,
+        "The playable individual uses native ball fills, outlines, fur, connecting-line surfaces/coats and clipped paintball markings.",
+        "Fur lookups persist for this page; their browser-generated randomness is not the original game's seed.",
+        "Paintball offsets follow actor yaw; the optional preview camera and actor texture orientation remain approximate.",
+        eyelids !== null || eyeBallStates !== null
+          ? "Native eyes use explicit preview expressions/gaze, not saved or automatically scheduled eye state."
+          : "Native eye composition is off.",
+        depthOrder
+          ? "Native draw order replays a reset-once, static-group timeline in the neutral camera, not a live ordering lifecycle."
+          : "Native draw order is off.",
+        shading
+          ? "Native depth shading replays a prepared contrast-zero probe, not saved or live contrast state."
+          : "Native depth shading is off."],
+    }, renderPixels, { ...individualSurfaceLookups(), paintballs: true, eyelids, gaze, eyeBallStates,
+      preparedGeometryCache });
+  } catch (cause) {
+    preparedGeometryCache?.dispose();
+    throw cause;
+  }
+  if (source) renderer.rawResources = source.resources;
+  return renderer;
 }

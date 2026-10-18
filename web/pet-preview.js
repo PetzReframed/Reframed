@@ -30,6 +30,7 @@ function stop() {
 
 function clearModel() {
   stop();
+  preview?.dispose();
   base = pixels = textureSources = preview = null;
   frame.disabled = play.disabled = textured.disabled = true;
   frame.value = frame.max = "0";
@@ -84,6 +85,7 @@ function draw() {
 
 function showFailure(cause) {
   stop();
+  preview?.dispose();
   preview = null;
   frame.disabled = play.disabled = textured.disabled = true;
   context?.clearRect(0, 0, canvas.width, canvas.height);
@@ -100,8 +102,10 @@ function rebuild() {
   const eyelids = nativeEyes.checked ? eyelidExpressionTargets({
     leftClosure: 0, rightClosure: 0, leftSlant: 0, rightSlant: 0,
   }, eyeExpression.value) : null;
-  preview = individualRenderer(base, pixels, parameter(age, "Native age"), parameter(fatness, "Native fatness"), null,
+  const next = individualRenderer(base, pixels, parameter(age, "Native age"), parameter(fatness, "Native fatness"), null,
     { eyelids, depthOrder: nativeOrder.checked, shading: nativeShading.checked, textureSources });
+  preview?.dispose();
+  preview = next;
   const model = preview.model;
   frame.max = String(model.frames.length - 1);
   frame.value = "0";
@@ -113,6 +117,10 @@ function rebuild() {
   }));
   draw();
 }
+
+window.addEventListener("pagehide", event => {
+  if (!event.persisted) clearPetPreview();
+});
 
 async function json(url, options) {
   const response = await fetch(url, options);

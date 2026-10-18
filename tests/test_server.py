@@ -1,7 +1,12 @@
 import json
+from base64 import b64decode
+from copy import deepcopy
+from hashlib import sha256
 from contextlib import ExitStack
 from pathlib import Path
 import socket
+import os
+import struct
 import threading
 import tempfile
 import unittest
@@ -9,8 +14,9 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from petz.assets import AssetError
+from petz.assets import AssetError, AssetStore, animation_directory, animation_frames, animation_size_changes
 from petz.server import PetzHTTPServer, handler_for
+from petz.textures import TextureLibrary
 
 
 class TestStore:
@@ -43,6 +49,14 @@ class TestStore:
             raise AssetError("Raw orientation out of range")
         return {"animation": animation, "ball": ball, "rotations": [[-128, 0, 127]]}
 
+    def raw_frame_directory(self, breed_id):
+        return {"ballCount": 1, "groupCount": 1, "frameCount": 1, "encoded": "Rml4dHVyZQ=="}
+
+    def raw_frame_data(self, breed_id, animation):
+        if animation > 10:
+            raise AssetError("Raw animation out of range")
+        return {"animation": animation, "ballCount": 1, "frameOffsets": [84], "encoded": "Rml4dHVyZQ=="}
+
     def texture_model(self, breed_id, animation, *, variation_seed=None):
         if animation > 10:
             raise AssetError("Animation out of range")
@@ -61,6 +75,9 @@ class TestStore:
         if not isinstance(adult, str) or not isinstance(juvenile, str) or not adult or not juvenile:
             raise AssetError("Unsupported individual LNZ")
         return {"source": "individual", **self.model(breed_id, animation, frame_ids=frame_ids)}, ["hair.bmp 1 256 256"]
+
+    def individual_raw_resources(self, breed_id, resource_frame_ids):
+        return {"directory": self.raw_frame_directory(breed_id), "groups": [self.raw_frame_data(breed_id, 0)]}
 
 
 class ServerTests(unittest.TestCase):
@@ -110,7 +127,48 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(len(connections), 32)
 
     def test_static_and_headers(self):
-        for path in ("/", "/app.js", "/renderer.js", "/motion.js", "/eyelids.js", "/audio.js", "/style.css", "/scripts", "/scripts.js",
+        for path in ("/", "/app.js", "/native-frame-pose.js", "/tests/native-frame-pose.test.js", "/simulation-clock.js", "/tests/simulation-clock.test.js", "/renderer.js", "/motion.js", "/eyelids.js", "/audio.js", "/style.css", "/scripts", "/scripts.js",
+                     "/browser-file-library.js", "/tests/browser-file-library.test.js",
+                     "/browser-file-backup.js", "/vendor/fflate.js", "/vendor/fflate.LICENSE",
+                     "/tests/browser-file-backup.test.js",
+                     "/native-cat-leg-extensions.js", "/tests/native-cat-leg-extensions.test.js",
+                     "/native-dog-leg-extensions.js", "/tests/native-dog-leg-extensions.test.js",
+                     "/native-species-pose-mods.js", "/tests/native-species-pose-mods.test.js",
+                     "/native-raw-frame-composition.js", "/tests/native-raw-frame-composition.test.js",
+                     "/native-cartesian-pose-cache.js", "/tests/native-cartesian-pose-cache.test.js",
+                     "/tests/native-execution-cartesian-state.test.js",
+                     "/native-retained-vector.js", "/tests/native-retained-vector.test.js",
+                     "/native-retained-destruction.js", "/tests/native-retained-destruction.test.js",
+                     "/native-reference-link.js", "/tests/native-reference-link.test.js",
+                     "/native-cartesian-buffers.js", "/tests/native-cartesian-buffers.test.js",
+                     "/native-cartesian-invalidation.js", "/tests/native-cartesian-invalidation.test.js",
+                     "/cartesian-lifecycle-host.js",
+                     "/tests/cartesian-lifecycle-host.test.js",
+                     "/tests/native-actor-cache-host.test.js",
+                     "/native-frame-bounds.js", "/tests/native-frame-bounds.test.js",
+                     "/native-live-pose.js", "/tests/native-live-pose.test.js",
+                     "/native-live-frame-host.js", "/tests/native-live-frame-host.test.js",
+                     "/native-live-anatomy.js", "/tests/native-live-anatomy.test.js",
+                     "/native-live-head.js", "/tests/native-live-head.test.js",
+                     "/native-live-move-project.js", "/tests/native-live-move-project.test.js",
+                     "/native-live-coordinate-transform.js", "/tests/native-live-coordinate-transform.test.js",
+                     "/native-live-head-rotation.js", "/tests/native-live-head-rotation.test.js",
+                     "/native-live-feet.js", "/tests/native-live-feet.test.js",
+                     "/native-live-sizing.js", "/tests/native-live-sizing.test.js",
+                     "/native-live-added-pose.js", "/tests/native-live-added-pose.test.js",
+                     "/native-ball-state-construction.js", "/tests/native-ball-state-construction.test.js",
+                     "/native-live-cartesian-cache.js", "/tests/native-live-cartesian-cache.test.js",
+                     "/native-raw-frame-storage.js", "/tests/native-raw-frame-storage.test.js",
+                     "/native-live-raw-resources.js", "/tests/native-live-raw-resources.test.js",
+                     "/native-individual-resources.js", "/tests/native-individual-resources.test.js",
+                     "/tests/native-individual-rendering.test.js",
+                     "/native-raw-memory.js", "/tests/native-raw-memory.test.js",
+                     "/native-memory-destruction.js", "/tests/native-memory-destruction.test.js",
+                     "/native-geometry-rebuild.js", "/tests/native-geometry-rebuild.test.js",
+                     "/native-added-ball-initialization.js", "/tests/native-added-ball-initialization.test.js",
+                     "/native-ball-frame-construction.js", "/tests/native-ball-frame-construction.test.js",
+                     "/native-ball-frame-destruction.js", "/tests/native-ball-frame-destruction.test.js",
+                     "/native-ballz-frame-allocation.js", "/tests/native-ballz-frame-allocation.test.js",
                      "/tests/renderer", "/tests/renderer.test.js", "/script-vm.js", "/transitions.js",
                      "/tests/scripts", "/tests/script-vm.test.js", "/textures", "/textures.js", "/texture-placement.js",
                      "/texture-orientation.js", "/texture-body.js", "/ball-surface.js", "/color-state.js", "/paintball-geometry.js", "/paintball-surface.js", "/pets", "/pets.js", "/pet-save.js",
@@ -151,6 +209,10 @@ class ServerTests(unittest.TestCase):
                      "/native-frame-data.js", "/native-script-storage.js", "/native-action-residency.js",
                      "/native-frame-data-destruction.js",
                      "/native-raw-frame-cache.js", "/native-raw-frame-release.js",
+                     "/native-raw-frame-modification.js", "/native-raw-ball-modifiers.js", "/native-raw-frame-alignment.js", "/raw-frame-data.js",
+                     "/native-raw-body-legs.js", "/native-raw-face-head.js", "/native-raw-ears-feet.js",
+                     "/native-base-ball-sizes.js", "/raw-frame-directory.js", "/raw-frame-size-data.js",
+                     "/native-fatness-offsets.js", "/native-initial-frame-sizing.js", "/native-dynamic-ball-sizes.js",
                      "/tests/native-frame-reference.test.js", "/tests/native-playback-context.test.js",
                      "/tests/native-light-frame-update.test.js", "/tests/native-frame-update.test.js",
                      "/tests/native-frame-geometry.test.js",
@@ -169,6 +231,11 @@ class ServerTests(unittest.TestCase):
                      "/tests/native-frame-data.test.js", "/tests/native-script-storage.test.js",
                      "/tests/native-action-residency.test.js", "/tests/native-frame-data-destruction.test.js",
                      "/tests/native-raw-frame-cache.test.js", "/tests/native-raw-frame-release.test.js",
+                     "/tests/native-raw-frame-modification.test.js", "/tests/native-raw-ball-modifiers.test.js",
+                     "/tests/native-raw-frame-alignment.test.js", "/tests/raw-frame-data.test.js",
+                     "/tests/native-raw-body-legs.test.js", "/tests/native-raw-face-head.test.js", "/tests/native-raw-ears-feet.test.js",
+                     "/tests/native-base-ball-sizes.test.js", "/tests/raw-frame-directory.test.js", "/tests/raw-frame-size-data.test.js",
+                     "/tests/native-fatness-offsets.test.js", "/tests/native-initial-frame-sizing.test.js", "/tests/native-dynamic-ball-sizes.test.js",
                      "/tests/original-pet", "/tests/original-pet.test.js"):
             with self.subTest(path=path), self.fetch(path) as response:
                 self.assertEqual(response.status, 200)
@@ -238,6 +305,8 @@ class ServerTests(unittest.TestCase):
     def test_individual_preview_rejects_invalid_requests(self):
         valid = {"adult": "adult", "juvenile": "child", "animation": 1}
         cases = [[], {}, {**valid, "path": "arbitrary.pet"}, {**valid, "animation": True},
+                 *({**valid, "rawResources": value} for value in (None, "true", "false", 0, 1, [], {})),
+                 {**valid, "rawResources": True, "extra": False},
                  *({**valid, "animation": value} for value in (-1, 4096, 1.5, "1"))]
         for payload in cases:
             with self.subTest(payload=payload), self.fetch("/api/individual-preview/cat-test",
@@ -252,6 +321,132 @@ class ServerTests(unittest.TestCase):
                 ("/api/individual-preview/cat-test", json.dumps({**valid, "adult": None}).encode(), "application/json", 422)):
             with self.subTest(path=path, code=code), self.fetch(path, data, content) as response:
                 self.assertEqual(response.status, code)
+
+    def test_individual_raw_resources_compact_only_after_textures_without_mutation(self):
+        full = {"rawFrames": [[[1, 2, 3]]], "frameRotations": [[[4, 5, 6]]], "frameFlags": [7],
+                "sizing": {"changes": [[{"ball": 0, "delta": -3}]], "baseSizes": [20], "overrides": []},
+                "frames": [[[8, 9, 10]]], "resourceFrameIds": [2], "frameHeadings": [11],
+                "ageScales": {"adult": {"points": 100}}, "attachments": {"balls": []},
+                "source": {"appearance": "individual-saved-lnz"}, "otherMetadata": {"preserve": True}}
+        before = deepcopy(full)
+        raw = {"directory": {"encoded": "directory"}, "groups": [{"animation": 2, "encoded": "group"}]}
+        def texture_payload(breed_id, rows, model):
+            self.assertIs(model, full)
+            self.assertEqual(model, before)
+            return [{"key": "fixture", "png": str(model["rawFrames"])}]
+        for selection in ({"animation": 2}, {"frameIds": [2, 0, 2]}):
+            with (patch.object(TestStore, "individual_model", return_value=(full, [])),
+                  patch.object(TestStore, "individual_raw_resources", return_value=raw) as resources,
+                  patch.object(self.textures, "individual", side_effect=texture_payload)):
+                results = []
+                for option in ({}, {"rawResources": False}, {"rawResources": True}):
+                    payload = {"adult": "a", "juvenile": "b", **selection, **option}
+                    with self.fetch("/api/individual-preview/cat-test", json.dumps(payload).encode()) as response:
+                        self.assertEqual(response.status, 200)
+                        results.append(json.load(response))
+                self.assertEqual(results[0], results[1])
+                self.assertEqual(set(results[0]), {"model", "textures"})
+                self.assertEqual(results[0]["model"], full)
+                resources.assert_called_once_with("cat-test", full["resourceFrameIds"])
+                compact = deepcopy(full)
+                for key in ("rawFrames", "frameRotations", "frameFlags"):
+                    compact.pop(key)
+                compact["sizing"].pop("changes")
+                self.assertEqual(results[2], {"model": compact, "textures": results[0]["textures"], "rawResources": raw})
+                self.assertEqual(full, before)
+
+    def test_individual_raw_resource_failure_does_not_return_partial_success(self):
+        with (patch.object(TestStore, "individual_model", return_value=({"resourceFrameIds": [0]}, [])),
+              patch.object(TestStore, "individual_raw_resources", side_effect=AssetError("Malformed BHD"))):
+            with self.fetch("/api/individual-preview/cat-test",
+                            b'{"adult":"a","juvenile":"b","animation":1,"rawResources":true}') as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Malformed BHD"})
+
+    @unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for local-asset integration tests")
+    def test_installed_individual_packets_reconstruct_exactly_with_unchanged_textures(self):
+        store = AssetStore(Path(os.environ["PETZ_GAME_DIR"]))
+        textures = TextureLibrary(store)
+        fixtures = []
+        for species in ("cat", "dog"):
+            key = next(key for key, (kind, _) in store.breeds.items() if kind == species)
+            _, sections = store.breed_definition(key)
+            sections = store._with_master_whiskers(species, sections)
+            sections = {name: rows for name, rows in sections.items() if name != "default linez file"}
+            sections["species"] = ["1" if species == "cat" else "2"]
+            sections["texture list"] = [" ".join(row.split()[:2]) + " 256 256"
+                                        for row in sections.get("texture list", [])]
+            text = "\n".join(f"[{name}]\n" + "\n".join(rows) for name, rows in sections.items())
+            fixtures.append((key, text, text, None))
+        for name, breed in (("Chip.pet", "Scottie"), ("Jester.pet", "Calico")):
+            path = store.root / "Adopted Petz" / name
+            if not path.exists():
+                continue
+            source = path.read_bytes()
+            adult_end = source.index(b"\0", 5998)
+            juvenile_start = adult_end + 5
+            juvenile_end = source.index(b"\0", juvenile_start)
+            self.assertEqual(source[adult_end:juvenile_start], b"\0\xaa\xcc\xbb\x03")
+            key = next(key for key, (_, breed_path) in store.breeds.items() if breed_path.stem == breed)
+            fixtures.append((key, source[5998:adult_end].decode("cp1252"),
+                             source[juvenile_start:juvenile_end].decode("cp1252"), (path, sha256(source).hexdigest())))
+        for key, adult, juvenile, saved in fixtures:
+            directory = store.raw_frame_directory(key)
+            _, offsets = animation_directory(b64decode(directory["encoded"]))
+            first = len(offsets[0])
+            second = first + len(offsets[1])
+            for selection, expected_groups in (({"animation": 2}, [2]),
+                                                ({"frameIds": [second, first, first + 1, second]}, [2, 1])):
+                with (self.subTest(breed=key, saved=saved is not None, selection=selection),
+                      patch.object(TestStore, "individual_model",
+                                   side_effect=lambda _, *args, **kwargs: store.individual_model(key, *args, **kwargs)),
+                      patch.object(TestStore, "individual_raw_resources",
+                                   side_effect=lambda _, ids: store.individual_raw_resources(key, ids)),
+                      patch.object(self.textures, "individual",
+                                   side_effect=lambda _, rows, model: textures.individual(key, rows, model))):
+                    responses = []
+                    for option in ({}, {"rawResources": False}, {"rawResources": True}):
+                        payload = {"adult": adult, "juvenile": juvenile, **selection, **option}
+                        with self.fetch("/api/individual-preview/cat-test", json.dumps(payload).encode()) as response:
+                            body = json.load(response)
+                            self.assertEqual(response.status, 200, body)
+                            responses.append(body)
+                    legacy, explicit_false, packet = responses
+                    self.assertEqual(legacy, explicit_false)
+                    self.assertEqual(set(legacy), {"model", "textures"})
+                    self.assertEqual(packet["textures"], legacy["textures"])
+                    raw = packet["rawResources"]
+                    self.assertEqual(raw["directory"], directory)
+                    self.assertEqual([group["animation"] for group in raw["groups"]], expected_groups)
+                    decoded = {}
+                    for group in raw["groups"]:
+                        group_id = group["animation"]
+                        self.assertEqual(group, store.raw_frame_data(key, group_id))
+                        data = b64decode(group["encoded"])
+                        self.assertEqual(sha256(data).hexdigest(), group["sha256"])
+                        count = group["ballCount"]
+                        positions = animation_frames(data, group["frameOffsets"], count)
+                        changes = animation_size_changes(data, group["frameOffsets"], count)
+                        for index, offset in enumerate(group["frameOffsets"]):
+                            frame_id = sum(map(len, offsets[:group_id])) + index
+                            decoded[frame_id] = (
+                                positions[index],
+                                [list(struct.unpack_from("<3b", data, offset + 14 + ball * 10 + 6))
+                                 for ball in range(count)],
+                                struct.unpack_from("<H", data, offset + 12)[0], changes[index])
+                    compact = packet["model"]
+                    self.assertEqual(set(legacy["model"]) - set(compact),
+                                     {"rawFrames", "frameRotations", "frameFlags"})
+                    self.assertEqual(set(legacy["model"]["sizing"]) - set(compact["sizing"]), {"changes"})
+                    restored = deepcopy(compact)
+                    ids = compact["resourceFrameIds"]
+                    for index, field in enumerate(("rawFrames", "frameRotations", "frameFlags")):
+                        restored[field] = [decoded[frame_id][index] for frame_id in ids]
+                    restored["sizing"]["changes"] = [decoded[frame_id][3] for frame_id in ids]
+                    self.assertEqual(restored, legacy["model"])
+            if saved:
+                path, digest = saved
+                self.assertEqual(sha256(path.read_bytes()).hexdigest(), digest)
 
     def test_individual_frame_trace_contract_and_limits(self):
         valid = {"adult": "adult", "juvenile": "child", "frameIds": [2, 1, 2]}
@@ -374,6 +569,41 @@ class ServerTests(unittest.TestCase):
             for route in ("/api/age-scales/cat-test", "/api/texture-model/cat-test?animation=1"):
                 with self.fetch(route) as response:
                     self.assertEqual(response.status, 200)
+
+    def test_raw_frame_directory(self):
+        with self.fetch("/api/raw-frame-directory/cat-test") as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.load(response), {
+                "ballCount": 1, "groupCount": 1, "frameCount": 1, "encoded": "Rml4dHVyZQ=="})
+
+    def test_raw_frame_directory_rejects_queries_and_unknown_breeds(self):
+        for query in ("?animation=0", "?variationSeed=1", "?unknown=", "?unknown"):
+            with self.subTest(query=query), self.fetch("/api/raw-frame-directory/cat-test" + query) as response:
+                self.assertEqual(response.status, 400)
+        with self.fetch("/api/raw-frame-directory/nope") as response:
+            self.assertEqual(response.status, 404)
+        with patch.object(TestStore, "raw_frame_directory", side_effect=AssetError("Malformed BHD")):
+            with self.fetch("/api/raw-frame-directory/cat-test") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Malformed BHD"})
+
+    def test_raw_frame_data(self):
+        with self.fetch("/api/raw-frames/cat-test?animation=1") as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.load(response), {
+                "animation": 1, "ballCount": 1, "frameOffsets": [84], "encoded": "Rml4dHVyZQ=="})
+
+    def test_raw_frame_data_query_errors(self):
+        for query in ("", "?animation=", "?animation=-1", "?animation=1.5", "?animation=0&animation=1",
+                      "?animation=0&ball=1", "?animation=0&variationSeed=1", "?animation=../../secret"):
+            with self.subTest(query=query), self.fetch("/api/raw-frames/cat-test" + query) as response:
+                self.assertEqual(response.status, 400)
+
+    def test_raw_frame_data_resource_errors(self):
+        with self.fetch("/api/raw-frames/nope?animation=0") as response:
+            self.assertEqual(response.status, 404)
+        with self.fetch("/api/raw-frames/cat-test?animation=11") as response:
+            self.assertEqual(response.status, 422)
 
     def test_raw_orientation(self):
         with self.fetch("/api/orientation/cat-test?animation=1&ball=2") as response:

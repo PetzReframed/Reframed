@@ -1,0 +1,280 @@
+import { normalizePetzAngle } from "./motion.js";
+import { nativeAngleTrig, rotateRawOffset } from "./texture-orientation.js";
+
+// Original Petz 5.exe: 8679424 bytes, SHA256
+// 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
+// GenerateBlendFrame 455520..455919 (1017 bytes), body SHA256
+// 41b1ea1025bda1fb43c985c5b600cf422b5961baabb4e78ceb4f223c187502d0.
+// GenerateDiffFrame 455920..456070 (1872 bytes), body SHA256
+// f8334974376b782f5829d3697dab224c5a5849cca7707d939d1a71e44371e569.
+// Read-only x86 pins: 455573=f3a5; 455593=f3a5; 45559a=f3a4;
+// 4555e4=e8e7d2ffff; 455637=8b10; 455648=668b4008;
+// 4558cf=c20800; 455916=c20800; 455942=e839380c00;
+// 455955=e836c60200; 455b00=837c817410; 455bfd=e86e040000;
+// 455d58=e813030000; 455e1c=890a; 455ed4=668974500e;
+// 456021=c21000; 45606d=c21000.
+// The decompiler's DispatchGoals at 519180 is RET 8 (c20800), NOT a goal
+// dispatch; 481f90..481fa1 clears 512 DWORDs (481f9b=f3ab).
+//
+// getRawFrameNode(actor,key) returns the LIVE XBallz receiver:
+// field150 signed ball count; field7b34 mutable, preallocated raw scratch;
+// diff also uses DIRECT field184, not fieldc.field184: field74 signed ball
+// types, field89e byte special-ball gate, field880 pivot, field884/888 ends.
+// Raw frames have signed-short field0/2/4/6/8/a, unsigned-short fieldc,
+// points:[[i16 x,y,z]], rotations:[[i8 x,y,z]], trailingBytes:[u8],
+// sizeChangeCount:i16 and sizeChanges:[{ball:i16,delta:i16}]. Capacity past
+// sizeChangeCount stays live; clearing the count never truncates the trailer.
+// Blend state uses signed field0/8c frames, field90 weight (NOT clamped),
+// field94/98/9c offsets. Live state reads may differ at acquire/alignment/release.
+//
+// Synchronous actor-first callbacks (world is `this`):
+// acquireRawFrame(actor,key,frame) returns a live raw pointer.
+// getRawFrameAlignment(actor,key,from,to) owns CheckAlignment (4528d0).
+// releaseRawFrame(actor,key,frame) owns EACH complete outer release traversal,
+// including root inline header-lock/group-unlock/header-unlock versus delegated
+// ReleaseRawFramePtr, live owner selection, and native missing-frame error 24.
+// No finally/rollback: failed acquisition/alignment/release retains mutations
+// and earlier leases. Return rereads field7b34 AFTER both releases.
+// Object identity represents pointer aliasing, including base===scratch.
+// Packed MOVSD/MOVSW capture order is retained; arbitrary byte-offset overlapping
+// pointers, invalid native memory and observation getter reentrancy are not an
+// emulated address space. Such invalid records fail, without invented XApex codes.
+export function createNativeRawFrameComposition(actor, world) {
+  const fail = message => { throw new Error(`Native raw frame composition ${message}.`); };
+  const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
+    if (!Number.isInteger(value) || value < low || value > high) fail(`requires ${name}`);
+    return value;
+  };
+  const object = (value, name) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) fail(`requires ${name}`);
+    return value;
+  };
+  const call = (name, ...args) => {
+    if (typeof world?.[name] !== "function") fail(`requires ${name}`);
+    const result = world[name](actor, ...args);
+    if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
+    return result;
+  };
+  const short = value => (value << 16) >> 16;
+  const i16 = value => integer(value, "signed-short value", -32768, 32767);
+  const item = (array, index, name) => {
+    if (!array || !Number.isInteger(array.length) || index < 0 || index >= array.length) {
+      fail(`requires ${name}[${index}]`);
+    }
+    const value = array[index];
+    if (value === undefined) fail(`requires ${name}[${index}]`);
+    return value;
+  };
+  const row = (frame, field, ball) => item(frame[field], ball, field);
+  const coordinate = (frame, ball, axis) => i16(item(row(frame, "points", ball), axis, "point"));
+  const count = node => integer(node.field150, "field150", 0, 512);
+  const scratch = node => object(node.field7b34, "field7b34 scratch");
+  const definition = node => object(node.field184, "direct field184");
+  const index = value => integer(value, "512-slot size index", 0, 511);
+  const gate = values => integer(values.field89e, "field89e byte", 0, 255) !== 0;
+  const trailerCount = frame => i16(frame.sizeChangeCount);
+  const receiver = nodeKey => {
+    if (typeof nodeKey !== "string" || !nodeKey.length) fail("requires node key");
+    return object(call("getRawFrameNode", nodeKey), "node");
+  };
+  const headers = ["field0", "field2", "field4", "field6", "field8", "fielda", "fieldc"];
+  // A packed read captures a whole MOVSD before any component of its store.
+  function slot(frame, offset) {
+    if (offset < 14) return [frame, headers[offset / 2], 2, offset === 12 ? 0 : -32768,
+      offset === 12 ? 65535 : 32767];
+    const ball = Math.floor((offset - 14) / 10), at = (offset - 14) % 10;
+    if (at < 6) return [row(frame, "points", ball), at / 2, 2, -32768, 32767];
+    if (at < 9) return [row(frame, "rotations", ball), at - 6, 1, -128, 127];
+    return [frame.trailingBytes, ball, 1, 0, 255];
+  }
+  function readPacked(frame, offset, bytes) {
+    const values = [];
+    for (let consumed = 0; consumed < bytes;) {
+      const [array, key, width, low, high] = slot(frame, offset + consumed);
+      if (!array) fail("requires packed frame storage");
+      values.push(integer(array[key], "packed frame component", low, high));
+      consumed += width;
+    }
+    return values;
+  }
+  function writePacked(frame, offset, bytes, values) {
+    let part = 0;
+    for (let consumed = 0; consumed < bytes;) {
+      const [array, key, width] = slot(frame, offset + consumed);
+      if (!array) fail("requires packed scratch storage");
+      array[key] = values[part++];
+      consumed += width;
+    }
+  }
+  function copyBlock(from, to, offset, bytes, targetOffset = offset) {
+    writePacked(to, targetOffset, bytes, readPacked(from, offset, bytes));
+  }
+  function copyBase(node, base) {
+    let target = scratch(node);
+    if (target === base) return;
+    for (let offset = 0; offset < 24; offset += 4) copyBlock(base, target, offset, 4);
+    const bytes = count(node) * 10 - 10;
+    if (bytes < 0) fail("cannot copy a zero-ball native unsigned extent");
+    target = scratch(node);
+    let offset = 24;
+    for (; offset + 4 <= 24 + bytes; offset += 4) copyBlock(base, target, offset, 4);
+    for (; offset < 24 + bytes; offset++) copyBlock(base, target, offset, 1);
+    count(node);
+    scratch(node).sizeChangeCount = 0;
+  }
+  function addPoint(frame, ball, delta) {
+    for (let axis = 0; axis < 3; axis++) {
+      const point = row(frame, "points", ball);
+      point[axis] = short(i16(item(point, axis, "point")) + delta[axis]);
+    }
+  }
+  function rotate(node, ball, delta) {
+    const frame = scratch(node);
+    const rotation = row(frame, "rotations", ball);
+    // Native argument evaluation: bytes 6, 8, 7, passed as 7, 8, 6.
+    const x = integer(item(rotation, 0, "rotation"), "rotation byte", -128, 127);
+    const z = integer(item(rotation, 2, "rotation"), "rotation byte", -128, 127);
+    const y = integer(item(rotation, 1, "rotation"), "rotation byte", -128, 127);
+    return rotateRawOffset(delta, [x, y, z]);
+  }
+  function generateDiffFrame(nodeKey, baseFrame, fromFrame, toFrame, flag) {
+    const node = receiver(nodeKey);
+    const sizes = new Int32Array(512), baseSizes = new Map(), diffSizes = new Map();
+    const from = object(call("acquireRawFrame", nodeKey, integer(fromFrame, "from frame")), "from frame");
+    const to = object(call("acquireRawFrame", nodeKey, integer(toFrame, "to frame")), "to frame");
+    copyBase(node, baseFrame);
+    count(node);
+    const baseCount = trailerCount(baseFrame), fromCount = trailerCount(from), toCount = trailerCount(to);
+    const baseChanges = baseCount > 0 ? baseFrame.sizeChanges : null;
+    for (const [raw, length, sign] of [[from, fromCount, -1], [to, toCount, 1]]) {
+      const changes = length > 0 ? raw.sizeChanges : null;
+      for (let i = 0; i < length; i++) {
+        const change = object(item(changes, i, "sizeChanges"), "size change");
+        const ball = index(i16(change.ball));
+        sizes[ball] = (sizes[ball] + sign * i16(change.delta)) | 0;
+      }
+    }
+    let values = definition(node);
+    if (gate(values)) {
+      for (const field of ["field884", "field888"]) {
+        const ball = index(values[field]);
+        sizes[ball] = Math.max(0, sizes[ball]);
+      }
+      const first = index(values.field884), second = index(values.field888);
+      diffSizes.set(first, sizes[first]); diffSizes.set(second, sizes[second]);
+      baseSizes.set(first, 0); baseSizes.set(second, 0);
+    }
+    for (let i = 0; i < baseCount; i++) {
+      const change = object(item(baseChanges, i, "base sizeChanges"), "base size change");
+      const ball = index(i16(change.ball));
+      if (integer(item(definition(node).field74, ball, "field74"), "ball type") === 16) {
+        const amount = Math.max(0, i16(change.delta));
+        baseSizes.set(ball, amount);
+        sizes[ball] = Math.max(amount, sizes[ball]);
+      } else {
+        sizes[ball] = (sizes[ball] + i16(change.delta)) | 0;
+      }
+    }
+    for (let ball = 0; ball < count(node); ball++) {
+      const fx = coordinate(from, ball, 0), tx = coordinate(to, ball, 0);
+      const ty = coordinate(to, ball, 1), tz = coordinate(to, ball, 2);
+      const fy = coordinate(from, ball, 1), fz = coordinate(from, ball, 2);
+      let delta = [tx - fx, ty - fy, tz - fz];
+      if (delta.some(value => value !== 0)) {
+        if (!flag) delta = rotate(node, ball, delta);
+        addPoint(scratch(node), ball, delta);
+      }
+    }
+    values = definition(node);
+    if (gate(values) && (sizes[index(values.field884)] > 0 || sizes[index(values.field888)] > 0)) {
+      const pivot = index(values.field880);
+      let ball = index(values.field884);
+      while (true) {
+        const original = [];
+        for (let axis = 0; axis < 3; axis++) {
+          const anchor = coordinate(baseFrame, pivot, axis);
+          original.push(coordinate(baseFrame, ball, axis) - anchor);
+        }
+        const fx = coordinate(from, pivot, 0), tx = coordinate(to, ball, 0);
+        const ty = coordinate(to, ball, 1), fy = coordinate(from, pivot, 1);
+        const tz = coordinate(to, ball, 2), fz = coordinate(from, pivot, 2);
+        let delta = [tx - fx, ty - fy, tz - fz];
+        if (!flag) delta = rotate(node, pivot, delta);
+        if (!baseSizes.has(ball) || !diffSizes.has(ball)) fail("cannot read uninitialized special size locals");
+        const diff = diffSizes.get(ball), total = (baseSizes.get(ball) + diff) | 0;
+        if (total > 0) {
+          const weight = Math.trunc(Math.imul(diff, 100) / total) | 0;
+          delta = delta.map((value, axis) =>
+            (Math.trunc(Math.imul((value - original[axis]) | 0, weight) / 100) + original[axis]) | 0);
+        }
+        const target = scratch(node), start = 14 + pivot * 10, destination = 14 + ball * 10;
+        copyBlock(baseFrame, target, start, 4, destination);
+        copyBlock(baseFrame, target, start + 4, 4, destination + 4);
+        copyBlock(baseFrame, target, start + 8, 2, destination + 8);
+        addPoint(scratch(node), ball, delta);
+        const next = index(definition(node).field888);
+        if (ball === next) break;
+        ball = next;
+      }
+    }
+    count(node);
+    const output = scratch(node);
+    let outputCount = 0;
+    for (let ball = 0; ball < count(node); ball++) {
+      if (sizes[ball] !== 0) {
+        const changes = output.sizeChanges;
+        if (!Array.isArray(changes)) fail("requires scratch sizeChanges storage");
+        const change = changes[outputCount] ?? (changes[outputCount] = {});
+        change.ball = short(ball);
+        change.delta = short(sizes[ball]);
+        outputCount++;
+      }
+    }
+    count(node);
+    scratch(node).sizeChangeCount = short(outputCount);
+    call("releaseRawFrame", nodeKey, fromFrame);
+    call("releaseRawFrame", nodeKey, toFrame);
+    return scratch(node);
+  }
+  function generateBlendFrame(nodeKey, baseFrame, state) {
+    const node = receiver(nodeKey);
+    const firstFrame = integer(state.field0, "state field0");
+    const weight = integer(state.field90, "state field90"), otherWeight = (100 - weight) | 0;
+    const from = object(call("acquireRawFrame", nodeKey, firstFrame), "from frame");
+    const to = object(call("acquireRawFrame", nodeKey, integer(state.field8c, "state field8c")), "to frame");
+    copyBase(node, baseFrame);
+    const xOffset = integer(state.field94, "state field94");
+    const alignmentTo = integer(state.field8c, "state field8c");
+    const yOffset = integer(state.field98, "state field98");
+    const alignmentFrom = integer(state.field0, "state field0");
+    const zOffset = integer(state.field9c, "state field9c");
+    const angle = normalizePetzAngle(integer(
+      call("getRawFrameAlignment", nodeKey, alignmentFrom, alignmentTo), "alignment"));
+    const offsets = [xOffset, yOffset, zOffset];
+    function capturedPoint(frame, ball) {
+      const start = 14 + ball * 10;
+      const xy = readPacked(frame, start, 4), zr = readPacked(frame, start + 4, 4);
+      readPacked(frame, start + 8, 2);
+      return [xy[0], xy[1], zr[0]];
+    }
+    for (let ball = 0; ball < count(node); ball++) {
+      const second = capturedPoint(to, ball), first = capturedPoint(from, ball);
+      if (angle !== 0) {
+        const [cos, sin] = nativeAngleTrig(angle), [x, , z] = second;
+        second[2] = short((Math.imul(cos, z) - Math.imul(sin, x)) >> 8);
+        second[0] = short((Math.imul(sin, z) + Math.imul(cos, x)) >> 8);
+      }
+      for (let axis = 0; axis < 3; axis++) {
+        const sum = (Math.imul((second[axis] + offsets[axis]) | 0, otherWeight) +
+          Math.imul(first[axis], weight)) | 0;
+        row(scratch(node), "points", ball)[axis] = short(Math.trunc(sum / 100));
+      }
+    }
+    count(node);
+    scratch(node).sizeChangeCount = 0;
+    call("releaseRawFrame", nodeKey, integer(state.field0, "state field0"));
+    call("releaseRawFrame", nodeKey, integer(state.field8c, "state field8c"));
+    return scratch(node);
+  }
+  return { generateDiffFrame, generateBlendFrame };
+}

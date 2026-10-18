@@ -4,6 +4,7 @@ import argparse
 import json
 
 from playwright.sync_api import expect, sync_playwright
+from tests.check_frame_pose_browser import check_frame_pose
 
 
 def main() -> None:
@@ -521,6 +522,8 @@ def main() -> None:
         execution_trace = page.locator("#tug-execution-trace")
         execution_initial = execution_field.input_value()
         assert len(execution_initial) < 65536
+        check_frame_pose(page)
+        execution_field.fill(execution_initial)
         for width in (390, 1280):
             page.set_viewport_size({"width": width, "height": 1000})
             for width in (390, 1280):
@@ -705,6 +708,161 @@ def main() -> None:
                     execution_button.click()
                     expect(error).to_be_hidden()
                     expect(execution_result).to_contain_text("raw-frame cache operations")
+            for width in (390, 1280):
+                page.set_viewport_size({"width": width, "height": 1000})
+                for kind in ("pickup", "swat"):
+                    page.locator(f"#tug-load-{kind}-modify").click()
+                    entered = execution_field.input_value()
+                    assert len(entered) < 65536 and "\n" not in entered
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("raw-frame modification operations")
+                    projection = json.loads(execution_trace.text_content())
+                    assert [row["name"] for row in projection["rawFrameModification"]["evaluations"]] == [
+                        "moveBallz", "projectBallz", "modifyRawBallzData"]
+                    first = projection["resourceLifecycle"]["memories"]["base-group"]["header"]["frames"]["84"]
+                    assert first["points"] == [[66, 16, 40], [0, 0, 0]]
+                    assert first["rotations"] == [[0, 0, 0], [0, 0, 0]]
+                    assert first["fieldc"] == 1
+                    assert projection["rawFrameCache"]["managers"]["manager"]["field34"] == 884
+                    assert projection["playback"]["evaluations"][-2]["result"] == {"x": -42, "y": -7, "z": 11}
+                    assert projection["playback"]["evaluations"][-1]["result"]["outstandingLocks"] == 0
+                    assert all(memory["fieldc"] == 0 for memory in projection["resourceLifecycle"]["memories"].values())
+                    assert execution_field.input_value() == entered
+                    assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Modifier overflow at {width}px"
+                    malformed = json.loads(entered)
+                    malformed["runtimeInputs"]["rawFrameCache"]["loads"]["Frames\\base\\0.bdt"]["ballCount"] = 0
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("bounded packed raw-frame")
+                    expect(execution_trace).to_have_text("")
+                    malformed = json.loads(entered)
+                    malformed["useNativeRawFrameModification"] = "true"
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("useNativeRawFrameModification must be a boolean")
+                    malformed.update(useNativeRawFrameModification=True, useNativeRawFrameCache=False)
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("requires useNativeRawFrameCache")
+                    execution_field.fill(entered)
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("raw-frame modification operations")
+            for width in (390, 1280):
+                page.set_viewport_size({"width": width, "height": 1000})
+                for kind, species in (("pickup", "cat"), ("swat", "dog")):
+                    page.locator(f"#tug-load-{kind}-anatomy").click()
+                    entered = execution_field.input_value()
+                    assert len(entered) < 65536 and "\n" not in entered
+                    snapshot = json.loads(entered)
+                    assert all(set(command) == {"argument_count"} for command in snapshot["stackCommands"])
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("raw-frame modification operations")
+                    projection = json.loads(execution_trace.text_content())
+                    stages = projection["rawFrameModification"]["evaluations"]
+                    assert [row["name"] for row in stages] == [
+                        "updateAlignment", "extendBody", "extendLegs", "extendFace", "enlargeHead",
+                        "extendEars", "enlargeFeet", "moveBallz", "projectBallz", "modifyRawBallzData"]
+                    assert all(row["args"][0] == species for row in stages[:7])
+                    memories = projection["resourceLifecycle"]["memories"]
+                    frames = memories["base-group"]["header"]["frames"]
+                    assert len(frames) == 8
+                    assert all(len(frame["points"]) == 67 for frame in frames.values())
+                    assert all(frame["rotations"] == [[7, -13, 21]] * 67 for frame in frames.values())
+                    assert frames["84"]["points"][0] == ([-57, -70, -89] if species == "cat" else [-54, -64, -91])
+                    assert projection["resourceLifecycle"]["nodes"]["base"]["field144"] == ([-5] * 8 if species == "cat" else [-62] * 8)
+                    assert projection["playback"]["evaluations"][-2]["result"] == (
+                        {"x": 117, "y": 79, "z": 96} if species == "cat" else {"x": 110, "y": 73, "z": -37})
+                    assert projection["rawFrameCache"]["managers"]["manager"]["field34"] == 6084
+                    assert projection["playback"]["evaluations"][-1]["result"]["outstandingLocks"] == 0
+                    assert all(memory["fieldc"] == 0 for memory in memories.values())
+                    assert execution_field.input_value() == entered
+                    assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Anatomy overflow at {width}px"
+                    malformed = json.loads(entered)
+                    malformed["runtimeInputs"]["resourceLifecycle"]["nodes"]["base"]["fieldc"]["field184"]["field118d8"] = "8"
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("field118d8")
+                    expect(execution_trace).to_have_text("")
+                    execution_field.fill(entered)
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("raw-frame modification operations")
+            for width in (390, 1280):
+                page.set_viewport_size({"width": width, "height": 1000})
+                for kind in ("pickup", "swat"):
+                    page.locator(f"#tug-load-{kind}-sizes").click()
+                    entered = execution_field.input_value()
+                    assert len(entered) < 65536 and "\n" not in entered
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("2 base-size initialization operations")
+                    projection = json.loads(execution_trace.text_content())
+                    sizes = projection["baseBallSizes"]
+                    assert [row["name"] for row in sizes["evaluations"]] == ["loadRawFrameDirectory", "initializeBaseBallSizes"]
+                    assert sizes["directories"]["base"]["sizes"] == list(range(40, 107))
+                    node = projection["resourceLifecycle"]["nodes"]["base"]
+                    assert node["field188"][:9] == [48, 47, 42, 51, 50, 45, 55, 54, 48]
+                    frames = projection["resourceLifecycle"]["memories"]["base-group"]["header"]["frames"]
+                    assert len(frames) == 8
+                    assert all(frame["sizeChanges"] == [
+                        {"ball": 0, "delta": -3}, {"ball": 1, "delta": 7}, {"ball": 0, "delta": 2}
+                    ] for frame in frames.values())
+                    assert frames["84"]["points"][0] == ([-57, -70, -89] if kind == "pickup" else [-54, -64, -91])
+                    assert projection["rawFrameCache"]["managers"]["manager"]["field34"] == 6180
+                    assert projection["playback"]["evaluations"][-1]["result"]["outstandingLocks"] == 0
+                    assert all(memory["fieldc"] == 0 for memory in projection["resourceLifecycle"]["memories"].values())
+                    assert execution_field.input_value() == entered
+                    assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"BHD overflow at {width}px"
+                    malformed = json.loads(entered)
+                    malformed["runtimeInputs"]["resourceLifecycle"]["nodes"]["base"]["field154"] = 9
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("matching the registered frame range")
+                    expect(execution_trace).to_have_text("")
+                    malformed = json.loads(entered)
+                    malformed["useNativeBaseBallSizes"] = "true"
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("useNativeBaseBallSizes must be a boolean")
+                    execution_field.fill(entered)
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("2 base-size initialization operations")
+            for width in (390, 1280):
+                page.set_viewport_size({"width": width, "height": 1000})
+                for kind in ("pickup", "swat"):
+                    page.locator(f"#tug-load-{kind}-radii").click()
+                    entered = execution_field.input_value()
+                    assert len(entered) < 65536 and "\n" not in entered
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("3 native sized frames")
+                    projection = json.loads(execution_trace.text_content())
+                    frames = projection["frameSizing"]["frames"]
+                    assert len(frames) == 3 and frames[0] == frames[1]
+                    assert [frame["radii"][:2] for frame in frames] == [[25, 24], [25, 24], [29, 29]]
+                    assert [frame["radii"][67:] for frame in frames] == [[29, 34], [29, 34], [33, 39]]
+                    assert frames[0]["points"][0] == ([-72, -62, -134] if kind == "pickup" else [-68, -56, -137])
+                    assert frames[0]["points"][67:] == [[12, 17, 45], [20480, 20480, 45]]
+                    assert all(0 <= radius <= 64 for frame in frames for radius in frame["radii"])
+                    assert projection["resourceLifecycle"]["nodes"]["base"]["field188"][67:] == [4, 10]
+                    assert projection["playback"]["evaluations"][-1]["result"]["outstandingLocks"] == 0
+                    assert all(memory["fieldc"] == 0 for memory in projection["resourceLifecycle"]["memories"].values())
+                    assert execution_field.input_value() == entered
+                    assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), f"Live sizing overflow at {width}px"
+                    malformed = json.loads(entered)
+                    malformed["useNativeFrameSizing"] = "true"
+                    execution_field.fill(json.dumps(malformed, separators=(",", ":")))
+                    execution_button.click()
+                    expect(error).to_contain_text("useNativeFrameSizing must be a boolean")
+                    expect(execution_trace).to_have_text("")
+                    execution_field.fill(entered)
+                    execution_button.click()
+                    expect(error).to_be_hidden()
+                    expect(execution_result).to_contain_text("3 native sized frames")
             execution_field.fill(execution_initial)
             execution_button.click()
             expect(execution_result).to_contain_text("Goal status 5; plan 106; position 13; step status 1")
@@ -1322,6 +1480,7 @@ def main() -> None:
         assert projection["soundPlayback"] is None
         assert projection["resourceLifecycle"] is None
         assert projection["rawFrameCache"] is None
+        assert projection["rawFrameModification"] is None
         assert page.evaluate(storage) == storage_before
         assert not errors, errors
         assert not writes, writes

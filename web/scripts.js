@@ -6,7 +6,7 @@ import { idleGoalFilter, initialIdlePlan, idleActionForSpecies, BEHAVIOR_TRAIT_N
   distantDogBarkingFilter, distantDogBarkingPlan, patchBackYardScripts } from "./goal-selection.js";
 import { createTugProbeSample, probeTugGoal } from "./tug-goal.js";
 import { createToyProbeSample, probeToySearch } from "./toy-probe.js";
-import { createTugExecutionSample, createTugAcquisitionSample, createTugStackSample, createTugPlaybackSample, createTugFrameSample, createTugLayeredSample, createTugSchedulingSample, createTugPrimaryActionSample, createTugGazeDialogSample, createTugSpatialSample, createTugSoundSample, createTugResourceSample, createTugFrameCacheSample, probeTugExecution } from "./tug-execution-probe.js";
+import { createTugExecutionSample, createTugAcquisitionSample, createTugStackSample, createTugPlaybackSample, createTugFrameSample, createTugLayeredSample, createTugSchedulingSample, createTugPrimaryActionSample, createTugGazeDialogSample, createTugSpatialSample, createTugSoundSample, createTugResourceSample, createTugFrameCacheSample, createTugRawModificationSample, createTugRawAnatomySample, createTugBaseSizesSample, createTugFrameSizingSample, createTugFramePoseSample, createTugCartesianSample, createTugCartesianLifecycleSample, createTugBallzInitializationSample, createTugActorCacheSample, createTugLiveCartesianSample, probeTugExecution } from "./tug-execution-probe.js";
 
 const $ = (id) => document.getElementById(id);
 const controls = ["breed", "source", "action-filter", "action", "script", "preview", "run-trace", "seed", "transitions", "initial-state", "preview-audio", "idle-inputs", "idle-load-action"];
@@ -198,7 +198,7 @@ async function readBreed() {
   stop(true);
   const result = await json(`/api/scripts/${$("breed").value}`);
   stackCommands = result.commands;
-  for (const kind of ["pickup", "swat"]) for (const mode of ["-stack", "-playback", "-frames", "-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache"]) {
+  for (const kind of ["pickup", "swat"]) for (const mode of ["-stack", "-playback", "-frames", "-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache", "-modify", "-anatomy", "-sizes", "-radii", "-pose", "-cartesian", "-lifecycle", "-initialize", "-actor-cache", "-live-cartesian"]) {
     $("tug-load-" + kind + mode).disabled = false;
   }
   $("source").replaceChildren(...result.sources.map((source) =>
@@ -328,9 +328,37 @@ $("toy-form").addEventListener("submit", event => {
     error(cause.message);
   }
 });
+function loadTugExecutionSample(sample) {
+  $("tug-execution-snapshot").value = JSON.stringify(sample, null, sample.useNativePlayback ? 0 : 2);
+  $("tug-execution-result").textContent = "No tug execution probe run.";
+  $("tug-execution-trace").textContent = "";
+  $("error").hidden = true;
+}
+for (const kind of ["pickup", "swat"]) $("tug-load-" + kind + "-pose").addEventListener("click", () => {
+  loadTugExecutionSample(createTugFramePoseSample(kind, stackCommands));
+});
+for (const kind of ["pickup", "swat"]) $("tug-load-" + kind + "-cartesian").addEventListener("click", () => {
+  loadTugExecutionSample(createTugCartesianSample(kind, stackCommands));
+});
+for (const kind of ["pickup", "swat"]) $("tug-load-" + kind + "-lifecycle").addEventListener("click", () => {
+  loadTugExecutionSample(createTugCartesianLifecycleSample(kind, stackCommands));
+});
+for (const kind of ["pickup", "swat"]) $("tug-load-" + kind + "-initialize").addEventListener("click", () => {
+  loadTugExecutionSample(createTugBallzInitializationSample(kind, stackCommands));
+});
+for (const kind of ["pickup", "swat"]) $("tug-load-" + kind + "-actor-cache").addEventListener("click", () => {
+  loadTugExecutionSample(createTugActorCacheSample(kind, stackCommands));
+});
+for (const kind of ["pickup", "swat"]) $("tug-load-" + kind + "-live-cartesian").addEventListener("click", () => {
+  loadTugExecutionSample(createTugLiveCartesianSample(kind, stackCommands));
+});
 $("tug-execution-snapshot").value = JSON.stringify(createTugExecutionSample(), null, 2);
-for (const kind of ["pickup", "swat"]) for (const mode of ["", "-setup", "-runtime", "-stack", "-playback", "-frames", "-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache"]) $("tug-load-" + kind + mode).addEventListener("click", () => {
-  const sample = mode === "-cache" ? createTugFrameCacheSample(kind, stackCommands)
+for (const kind of ["pickup", "swat"]) for (const mode of ["", "-setup", "-runtime", "-stack", "-playback", "-frames", "-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache", "-modify", "-anatomy", "-sizes", "-radii"]) $("tug-load-" + kind + mode).addEventListener("click", () => {
+  const sample = mode === "-radii" ? createTugFrameSizingSample(kind, stackCommands)
+    : mode === "-sizes" ? createTugBaseSizesSample(kind, stackCommands)
+    : mode === "-anatomy" ? createTugRawAnatomySample(kind, stackCommands)
+    : mode === "-modify" ? createTugRawModificationSample(kind, stackCommands)
+    : mode === "-cache" ? createTugFrameCacheSample(kind, stackCommands)
     : mode === "-resources" ? createTugResourceSample(kind, stackCommands)
     : mode === "-sound" ? createTugSoundSample(kind, stackCommands)
     : mode === "-spatial" ? createTugSpatialSample(kind, stackCommands)
@@ -342,22 +370,20 @@ for (const kind of ["pickup", "swat"]) for (const mode of ["", "-setup", "-runti
     : mode === "-playback" ? createTugPlaybackSample(kind, stackCommands)
     : mode === "-stack" ? createTugStackSample(kind, stackCommands) : createTugAcquisitionSample(kind);
   sample.useNativeActionSetup = mode !== "";
-  sample.useNativeActionRuntime = ["-runtime", "-stack", "-playback", "-frames", "-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache"].includes(mode);
-  sample.useNativeStackMachinery = ["-stack", "-playback", "-frames", "-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache"].includes(mode);
-  sample.useNativePlayback = ["-playback", "-frames", "-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache"].includes(mode);
-  sample.useNativeFrameLifecycle = ["-frames", "-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache"].includes(mode);
-  sample.useNativeLayeredPlayback = ["-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache"].includes(mode);
-  sample.useNativeActionScheduling = ["-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache"].includes(mode);
-  sample.useNativePrimaryActions = ["-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache"].includes(mode);
-  sample.useNativeGazeDialog = ["-gaze", "-spatial", "-sound", "-resources", "-cache"].includes(mode);
-  sample.useNativeSpatialPlayback = ["-spatial", "-sound", "-resources", "-cache"].includes(mode);
-  sample.useNativeSoundPlayback = ["-sound", "-resources", "-cache"].includes(mode);
-  sample.useNativeResourceLifecycle = ["-resources", "-cache"].includes(mode);
-  sample.useNativeRawFrameCache = mode === "-cache";
-  $("tug-execution-snapshot").value = JSON.stringify(sample, null, sample.useNativePlayback ? 0 : 2);
-  $("tug-execution-result").textContent = "No tug execution probe run.";
-  $("tug-execution-trace").textContent = "";
-  $("error").hidden = true;
+  sample.useNativeActionRuntime = ["-runtime", "-stack", "-playback", "-frames", "-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache", "-modify", "-anatomy", "-sizes", "-radii"].includes(mode);
+  sample.useNativeStackMachinery = ["-stack", "-playback", "-frames", "-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache", "-modify", "-anatomy", "-sizes", "-radii"].includes(mode);
+  sample.useNativePlayback = ["-playback", "-frames", "-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache", "-modify", "-anatomy", "-sizes", "-radii"].includes(mode);
+  sample.useNativeFrameLifecycle = ["-frames", "-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache", "-modify", "-anatomy", "-sizes", "-radii"].includes(mode);
+  sample.useNativeLayeredPlayback = ["-layered", "-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache", "-modify", "-anatomy", "-sizes", "-radii"].includes(mode);
+  sample.useNativeActionScheduling = ["-scheduling", "-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache", "-modify", "-anatomy", "-sizes", "-radii"].includes(mode);
+  sample.useNativePrimaryActions = ["-actions", "-gaze", "-spatial", "-sound", "-resources", "-cache", "-modify", "-anatomy", "-sizes", "-radii"].includes(mode);
+  sample.useNativeGazeDialog = ["-gaze", "-spatial", "-sound", "-resources", "-cache", "-modify", "-anatomy", "-sizes", "-radii"].includes(mode);
+  sample.useNativeSpatialPlayback = ["-spatial", "-sound", "-resources", "-cache", "-modify", "-anatomy", "-sizes", "-radii"].includes(mode);
+  sample.useNativeSoundPlayback = ["-sound", "-resources", "-cache", "-modify", "-anatomy", "-sizes", "-radii"].includes(mode);
+  sample.useNativeResourceLifecycle = ["-resources", "-cache", "-modify", "-anatomy", "-sizes", "-radii"].includes(mode);
+  sample.useNativeRawFrameCache = ["-cache", "-modify", "-anatomy", "-sizes", "-radii"].includes(mode);
+  sample.useNativeRawFrameModification = ["-modify", "-anatomy", "-sizes", "-radii"].includes(mode);
+  loadTugExecutionSample(sample);
 });
 $("tug-execution-form").addEventListener("input", () => {
   $("tug-execution-result").textContent = "No tug execution probe run.";
@@ -387,6 +413,11 @@ $("tug-execution-form").addEventListener("submit", event => {
       (result.soundPlayback ? `${result.soundPlayback.evaluations.length} native sound operations; ` : "") +
       (result.resourceLifecycle ? `${result.resourceLifecycle.evaluations.length} resource lifecycle operations; ` : "") +
       (result.rawFrameCache ? `${result.rawFrameCache.events.length} raw-frame cache operations; ` : "") +
+      (result.rawFrameModification ? `${result.rawFrameModification.evaluations.length} raw-frame modification operations; ` : "") +
+      (result.baseBallSizes ? `${result.baseBallSizes.evaluations.length} base-size initialization operations; ` : "") +
+      (result.frameSizing ? `${result.frameSizing.frames.length} native sized frames; ` : "") +
+      (result.frameSizing?.poseEvaluations ? `${result.frameSizing.poseEvaluations.length} native composed poses; ` : "") +
+      (result.frameSizing?.cartesian ? `${result.frameSizing.cartesian.evaluations.length} Cartesian cache requests; ` : "") +
       (result.soundPlayback?.diagnostics.length ? `${result.soundPlayback.diagnostics.length} sound diagnostics (see trace); ` : "") +
       (result.primaryActions?.diagnostics.length ? `${result.primaryActions.diagnostics.length} native diagnostics (see trace); ` : "") +
       result.boundary;

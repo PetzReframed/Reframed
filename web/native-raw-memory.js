@@ -1,0 +1,125 @@
+// Original Petz 5.exe; Ghidra exports independently checked with PE/Capstone.
+export const NATIVE_RAW_MEMORY_EVIDENCE = Object.freeze({
+  executableSha256: "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab",
+  ranges: [
+    [0x441980, 0x4419d6, "aa6f28b4d1d7a1f5ef906033d32a8996f9abddadda8a59ca2c21632ba27693d7"],
+    [0x441b20, 0x441bdd, "e8a2c0d1b867b8b7f9da0847a6d7cb5428b0c9aea9678be170a02efd9218334b"],
+    [0x4426b0, 0x4426f9, "51e160e04b90bbbd96a1695d223f1dff66a5dc116cfbfac6112392c6829e2ed1"],
+    [0x4783f0, 0x4783f6, "103c8e8f2c67d40ae19a57278377ec4ca48b525da4beff59a8efbdfb1285b967"],
+    [0x5a8bac, 0x5a8bb8, "4ef95ffc840c7c15aa7c852c4735d06da2805ddf199fa51f0f0134f7d9fabf7d"],
+  ],
+  pins: [
+    [0x441986, "c706ac8b5a00"], [0x441998, "885e10"],
+    [0x4419a7, "e8446a0300"], [0x4419bd, "ff5008"],
+    [0x441b33, "ff5008"], [0x441b6a, "ff15b0715a00"],
+    [0x441b72, "894618"], [0x441b77, "ff15d4715a00"],
+    [0x441b98, "c705c096660001000000"], [0x441bd4, "896e08"],
+    [0x4426c4, "89560c"], [0x4426ca, "7f26"],
+    [0x4426cd, "ff15b4715a00"], [0x4426d5, "894604"],
+    [0x4426ef, "89460c"],
+  ],
+});
+
+export const NATIVE_RAW_MEMORY_VTABLE = 0x5a8bac;
+
+// Only XMemory::XMemory / XAllocate / XLock, not a heap or whole XMemory.
+// memory is a live mutable record. field10 denotes ONLY byte +10; bytes +11..13
+// and all unnamed storage are untouched. Pointer fields use null/0 for NULL;
+// non-null OS handles, locked pointers and library results remain host-owned.
+// Neither construction nor allocation creates/zeros any backing bytes.
+//
+// Synchronous world callbacks, looked up when reached with world as `this`:
+// getShlGlobals() -> current 668a80                            [4783f0]
+// updateInitGasGuage(globals)                                 [47acf0]
+// getRawMemoryLibrary(libraries) -> virtual +8 result          [4419bd]
+// freeRawMemory(memory) -> virtual +8, including any override  [441b33]
+// globalAlloc(flags,bytes) -> handle|null/0                    [IAT 5a71b0]
+// getLastError() -> ignored                                   [IAT 5a71d4]
+// globalLock(handle) -> pointer|null/0                        [IAT 5a71b4]
+// getRawMemoryErrorState() -> live {parameter,code}            [6444a8/6696c0]
+// reportRawMemoryDiagnostic(formatAddress,...nativeArguments) [4098f0]
+//
+// The constructor does NOT itself register with an application: progress-gauge
+// work and optional library virtual dispatch are explicit boundaries. Destruction,
+// unlock, OS behavior, diagnostics implementation and C++ SEH are not emulated.
+// Error/throw prefixes are retained; no finally, rollback, or compensating free.
+const fail = name => { throw new Error(`Native raw memory requires ${name}.`); };
+const record = value => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) fail("a live receiver record");
+  return value;
+};
+const signed = value => {
+  if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) fail("a signed DWORD");
+  return value;
+};
+const isNull = value => value === null || value === 0;
+const pointer = value => {
+  if (value === undefined || value === false || value === true) fail("an explicit pointer or null");
+  return value;
+};
+
+export function createNativeRawMemory(world) {
+  const call = (name, ...args) => {
+    if (typeof world?.[name] !== "function") fail(name);
+    const result = world[name].call(world, ...args);
+    if (result && typeof result.then === "function") fail(`synchronous ${name}`);
+    return result;
+  };
+
+  function construct(memory, libraries = null) {
+    record(memory);
+    memory.field0 = NATIVE_RAW_MEMORY_VTABLE;
+    memory.field4 = null;
+    memory.field8 = 0;
+    memory.fieldc = 0;
+    memory.field14 = 0;
+    memory.field10 = 0;
+    memory.field18 = null;
+    if (!isNull(pointer(call("getShlGlobals")))) {
+      call("updateInitGasGuage", pointer(call("getShlGlobals")));
+    }
+    memory.field1c = isNull(pointer(libraries)) ? null : pointer(call("getRawMemoryLibrary", libraries));
+    return memory;
+  }
+
+  function allocate(memory, size, flags) {
+    record(memory);
+    signed(size);
+    if (!Number.isInteger(flags) || flags < 0 || flags > 0xffffffff) fail("unsigned flags");
+    if (!isNull(pointer(memory.field18))) call("freeRawMemory", memory);
+    const osFlags = 0x2002 | ((flags & 1) ? 0x40 : 0) | ((flags & 2) ? 0x100 : 0);
+    const handle = pointer(call("globalAlloc", osFlags, size > 1 ? size : 1));
+    memory.field18 = handle;
+    if (isNull(handle)) call("getLastError");
+    if (isNull(pointer(memory.field18))) {
+      const state = record(call("getRawMemoryErrorState"));
+      state.parameter = String(size);
+      state.code = 1;
+      call("reportRawMemoryDiagnostic", 0x63ac58, 0x63e678, 0x141, 1);
+      const error = new Error(`Native raw memory allocation failed (${state.code}).`);
+      error.code = error.nativeCode = state.code;
+      error.parameter = state.parameter;
+      throw error;
+    }
+    memory.field8 = size;
+  }
+
+  function lock(memory, first, second) {
+    record(memory);
+    const handle = pointer(memory.field18);
+    if (isNull(handle)) return handle;
+    const count = (signed(memory.fieldc) + 1) | 0;
+    memory.fieldc = count;
+    if (count <= 1) {
+      const locked = pointer(call("globalLock", handle));
+      memory.field4 = locked;
+      if (isNull(locked)) {
+        call("reportRawMemoryDiagnostic", 0x63e6a0, memory.field8);
+        memory.fieldc = (signed(memory.fieldc) - 1) | 0;
+      }
+    }
+    return pointer(memory.field4);
+  }
+
+  return { construct, allocate, lock };
+}

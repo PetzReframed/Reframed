@@ -1,4 +1,5 @@
 from hashlib import sha256
+from base64 import b64decode
 from pathlib import Path, PureWindowsPath
 import json
 import os
@@ -571,6 +572,125 @@ class PeTests(unittest.TestCase):
             self.parse(data)
 
 
+class RawFrameDataTests(unittest.TestCase):
+    def fixture(self, species="cat"):
+        store = object.__new__(AssetStore)
+        store.breeds = {"test": (species, Path("Fixture.cat"))}
+        store.resource_root = Path("Resource")
+        data = bytearray(132)
+        struct.pack_into("<IH", data, 0, len(data), 15)
+        struct.pack_into("<6hH3h2H", data, 84, -1, 2, -3, 4, -5, 6, 0xffff, -32768, 0, 32767, 0x80ff, 0xff7f)
+        struct.pack_into("<6hH3h2H", data, 108, 1, 2, 3, 4, 5, 6, 3, 100, -200, 300, 0, 0)
+        return store, bytes(data)
+
+    def test_raw_frame_data_preserves_original_bytes_offsets_and_provenance(self):
+        for species, container in (("cat", "Catz 5 Rez.dll"), ("dog", "Dogz 5 Rez.dll")):
+            store, data = self.fixture(species)
+            with (patch("petz.assets.animation_directory", return_value=([10], [[84, 108]])),
+                  patch.object(store, "pe") as pe):
+                pe.return_value.get.side_effect = [b"BHD", data]
+                result = store.raw_frame_data("test", 0)
+                self.assertEqual(b64decode(result["encoded"]), data)
+                self.assertEqual(result["frameOffsets"], [84, 108])
+                self.assertEqual(result["ballCount"], 1)
+                self.assertEqual(result["sha256"], sha256(data).hexdigest())
+                self.assertEqual(result["source"], {"container": container, "resource": f"{species.upper()}0"})
+                pe.assert_called_once_with(Path("Resource") / container)
+
+    def test_raw_frame_directory_preserves_bytes_and_provenance(self):
+        data = bytearray(54)
+        struct.pack_into("<4H", data, 0, 46, 14, 15, 1)
+        struct.pack_into("<4H", data, 38, 65535, 2, 1, 2)
+        struct.pack_into("<2I", data, 46, 84, 108)
+        for species, container in (("cat", "Catz 5 Rez.dll"), ("dog", "Dogz 5 Rez.dll")):
+            store, _ = self.fixture(species)
+            with patch.object(store, "pe") as pe:
+                pe.return_value.get.return_value = bytes(data)
+                result = store.raw_frame_directory("test")
+                self.assertEqual(b64decode(result["encoded"]), data)
+                self.assertEqual((result["ballCount"], result["groupCount"], result["frameCount"]), (1, 2, 2))
+                self.assertEqual(result["sha256"], sha256(data).hexdigest())
+                self.assertEqual(result["source"], {"container": container, "resource": species.upper()})
+                pe.return_value.get.assert_called_once_with("BHD", species.upper())
+
+    def test_raw_frame_directory_rejects_malformed_data(self):
+        store, _ = self.fixture()
+        for data in (b"", bytes(38), struct.pack("<4H", 40, 14, 14, 1)):
+            with patch.object(store, "pe") as pe:
+                pe.return_value.get.return_value = data
+                with self.assertRaises(AssetError):
+                    store.raw_frame_directory("test")
+
+    def test_individual_raw_resources_preserve_group_payloads_in_first_selection_order(self):
+        directory = bytearray(62)
+        struct.pack_into("<4H", directory, 0, 50, 14, 15, 1)
+        struct.pack_into("<6H", directory, 38, 10, 4, 1, 1, 2, 3)
+        struct.pack_into("<3I", directory, 50, 84, 108, 84)
+        for species in ("cat", "dog"):
+            store, data = self.fixture(species)
+            with patch.object(store, "pe") as pe:
+                pe.return_value.get.side_effect = lambda kind, name: bytes(directory) if kind == "BHD" else data
+                expected_directory = store.raw_frame_directory("test")
+                expected_groups = [store.raw_frame_data("test", group) for group in (3, 0, 2)]
+                with patch.object(store, "raw_frame_data", wraps=store.raw_frame_data) as read:
+                    result = store.individual_raw_resources("test", [2, 0, 2, 1, 0])
+                self.assertEqual(result, {"directory": expected_directory, "groups": expected_groups})
+                self.assertEqual([call.args for call in read.call_args_list],
+                                 [("test", 3), ("test", 0), ("test", 2)])
+                for invalid in (-1, 3, True, 0.5, "0", None):
+                    with self.subTest(species=species, invalid=invalid), self.assertRaises(AssetError):
+                        store.individual_raw_resources("test", [invalid])
+
+    def test_raw_frame_directory_bounds_binary_size_before_parsing(self):
+        store, _ = self.fixture()
+        with patch.object(store, "pe") as pe, patch("petz.assets.animation_directory") as parse:
+            pe.return_value.get.return_value = bytes(1024 * 1024 + 1)
+            with self.assertRaisesRegex(AssetError, "1 MiB"):
+                store.raw_frame_directory("test")
+            parse.assert_not_called()
+
+    def test_raw_frame_data_rejects_invalid_animation_types_and_indices(self):
+        store, _ = self.fixture()
+        with (patch("petz.assets.animation_directory", return_value=([10], [[84]])),
+              patch.object(store, "pe")):
+            for animation in (-1, 1, True, 0.5, "0"):
+                with self.subTest(animation=animation), self.assertRaisesRegex(AssetError, "outside"):
+                    store.raw_frame_data("test", animation)
+
+    def test_raw_frame_data_reuses_structural_animation_validation(self):
+        store, data = self.fixture()
+        for malformed in (data[:-1], data[:4] + b"\x0e\0" + data[6:]):
+            with (patch("petz.assets.animation_directory", return_value=([10], [[84, 108]])),
+                  patch.object(store, "pe") as pe):
+                pe.return_value.get.side_effect = [b"BHD", malformed]
+                with self.assertRaisesRegex(AssetError, "Unsupported or truncated"):
+                    store.raw_frame_data("test", 0)
+
+    def test_raw_frame_data_rejects_out_of_bounds_frame_offsets(self):
+        store, data = self.fixture()
+        with (patch("petz.assets.animation_directory", return_value=([10], [[130]])),
+              patch.object(store, "pe") as pe):
+            pe.return_value.get.side_effect = [b"BHD", data]
+            with self.assertRaises(AssetError):
+                store.raw_frame_data("test", 0)
+
+    def test_raw_frame_data_bounds_frame_count_before_reading_group(self):
+        store, _ = self.fixture()
+        with (patch("petz.assets.animation_directory", return_value=([10], [[84] * 4097])),
+              patch.object(store, "pe") as pe):
+            with self.assertRaisesRegex(AssetError, "frame inspection limit"):
+                store.raw_frame_data("test", 0)
+            pe.return_value.get.assert_called_once_with("BHD", "CAT")
+
+    def test_raw_frame_data_bounds_binary_size(self):
+        store, _ = self.fixture()
+        with (patch("petz.assets.animation_directory", return_value=([10], [[84]])),
+              patch.object(store, "pe") as pe):
+            pe.return_value.get.side_effect = [b"BHD", bytes(16 * 1024 * 1024 + 1)]
+            with self.assertRaisesRegex(AssetError, "16 MiB"):
+                store.raw_frame_data("test", 0)
+
+
 class FormatTests(unittest.TestCase):
     def test_seeded_lnz_choices_use_reverse_letter_table_from_seed_plus_one(self):
         values = [3095, 73, 38, 975, 3651, 8097, 1359, 1206, 2985, 748, 122, 2490, 4206,
@@ -833,6 +953,25 @@ class HeadSpecTests(unittest.TestCase):
         self.assertNotIn(49, dog["balls"])
         self.assertEqual(cat["sizeOffsets"], [-3] * 67)
         self.assertEqual(cat["baseSizes"], [20] * 67)
+        for head in (cat, dog):
+            self.assertEqual(len(head["bodyAreas"]), 67)
+            self.assertEqual(head["bodyAreas"][head["pivot"]], 8)
+            self.assertEqual(head["balls"], [i for i, value in enumerate(head["bodyAreas"])
+                                           if value in (8, 11, 12, 14, 15, 16, 17, 18, 20)])
+
+    def test_body_area_ids_keep_original_categories_and_unnamed_slot(self):
+        groups = ("body", "right leg", "left leg", "right hand", "left hand", "right foot",
+                  "left foot", "head", "right arm", "left arm", "right ear", "left ear",
+                  "tail", "whisker", "jowlz", "right brow", "left brow", "extra", "extra head")
+        sections = self.sections(**{"lnz version": ["2"],
+                                   **{f"{name} balls": [str(i)] for i, name in enumerate(groups)}})
+        for species in ("cat", "dog"):
+            head = head_specs(sections, species, [20] * 67)
+            self.assertEqual(head["bodyAreas"][:19], [*range(1, 16), 17, 18, 19, 20])
+            self.assertEqual(head["balls"], [i for i, value in enumerate(head["bodyAreas"])
+                                           if value in (8, 11, 12, 14, 15, 16, 17, 18, 20)])
+            head["bodyAreas"][0] = 20
+            self.assertEqual(head_specs(sections, species, [20] * 67)["bodyAreas"][0], 1)
 
     def test_balance_and_version_gated_ordered_area_overrides(self):
         sections = self.sections(**{
@@ -845,10 +984,12 @@ class HeadSpecTests(unittest.TestCase):
         self.assertIn(3, head["balls"])
         self.assertIn(6, head["balls"])
         self.assertNotIn(24, head["balls"])
+        self.assertEqual([head["bodyAreas"][i] for i in (3, 6, 24)], [20, 14, 19])
         sections["lnz version"] = ["1"]
         head = head_specs(sections, "cat", [20] * 67)
         self.assertNotIn(3, head["balls"])
         self.assertIn(24, head["balls"])
+        self.assertEqual([head["bodyAreas"][i] for i in (3, 6, 24)], [1, 14, 8])
 
     def test_rejects_invalid_head_metadata(self):
         for extra in (
@@ -1461,6 +1602,41 @@ class InstalledAssetTests(unittest.TestCase):
     def setUpClass(cls):
         cls.store = AssetStore(Path(os.environ["PETZ_GAME_DIR"]))
 
+    def test_head_body_areas_match_original_executable_tables_and_parsed_overrides(self):
+        pe = PeFile(Path(os.environ["PETZ_GAME_DIR"]) / "Petz 5.exe")
+        self.assertEqual(sha256(pe.data).hexdigest(),
+                         "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab")
+        table = pe.rva_offset(0x5aaa98 - 0x400000, 21 * 8)
+        flags, groups = [], {}
+        for area in range(21):
+            name, flag = unpack(pe.data, "<II", table + area * 8)
+            flags.append(flag)
+            if name:
+                start = pe.rva_offset(name - 0x400000, 1)
+                label = pe.data[start:pe.data.index(b"\0", start)].decode("ascii")
+                groups[area] = label[1:-1].lower()
+        for key, (species, _) in self.store.breeds.items():
+            for seed in (None, 0, 1234):
+                with self.subTest(breed=key, seed=seed):
+                    start = pe.rva_offset((0x5aab44 if species == "cat" else 0x5aad5c) - 0x400000, 67 * 8)
+                    expected = [unpack(pe.data, "<i", start + i * 8)[0] for i in range(67)]
+                    _, sections = self.store.breed_definition(key, variation_seed=seed)
+                    sections = self.store._with_master_whiskers(species, sections, variation_seed=seed)
+                    version = int(sections.get("lnz version", ["1"])[0])
+                    if version > 1:
+                        for area, name in groups.items():
+                            for row in sections.get(name, []):
+                                ball = int(numbers(row)[0])
+                                if ball < 67:
+                                    expected[ball] = area
+                    for whisker in whisker_specs(sections, 512):
+                        if whisker["end"] < 67:
+                            expected[whisker["end"]] = 14
+                    model = self.store.texture_model(key, 0, variation_seed=seed)
+                    self.assertEqual(model["head"]["bodyAreas"], expected)
+                    self.assertEqual(model["head"]["balls"], [i for i, area in enumerate(expected) if flags[area]])
+                    self.assertEqual(model["head"]["pivot"], 24 if species == "cat" else 52)
+
     def test_unseeded_outputs_change_only_native_added_ball_outline_aliases(self):
         digest, previous = sha256(), sha256()
         resolved, changed = 0, 0
@@ -1470,6 +1646,8 @@ class InstalledAssetTests(unittest.TestCase):
             aliases = [i for i, row in enumerate(sections["add ball"]) if numbers(row)[5] == 0]
             for result in (self.store.model(key, 0), self.store.texture_model(key, 0),
                            self.store.age_scales(key), self.store.age_anatomy(key)):
+                if "bodyAreas" in result.get("head", {}):
+                    result = {**result, "head": {k: v for k, v in result["head"].items() if k != "bodyAreas"}}
                 encoded = json.dumps(result, sort_keys=True, separators=(",", ":"))
                 digest.update(encoded.encode())
                 old = json.loads(encoded)

@@ -1,11 +1,16 @@
 """Opt-in Edge regressions against the local server and private demo copies."""
 
+import argparse
 import hashlib
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright, expect
 
-ROOT = "http://127.0.0.1:8000"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--root", default="http://127.0.0.1:8000")
+parser.add_argument("--confirmation-only", action="store_true")
+args = parser.parse_args()
+ROOT = args.root.rstrip("/")
 KEY = "petz-online.original-copy.v1"
 SAMPLES = Path(__file__).resolve().parents[1] / "local" / "pet-samples"
 
@@ -21,7 +26,180 @@ for name, expected in {
 def saved(page):
     return page.evaluate("(key) => JSON.parse(localStorage.getItem(key))", KEY)
 
+def expect_contained_confirmation(page):
+    dialog = page.get_by_role("dialog", name="Replace this pet?")
+    expect(dialog).to_be_visible()
+    expect(dialog).to_have_attribute("aria-modal", "true")
+    expect(page.locator("#replacement-cancel")).to_be_focused()
+    page.keyboard.press("Shift+Tab")
+    expect(page.locator("#replacement-confirm")).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(page.locator("#replacement-cancel")).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(page.locator("#replacement-confirm")).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(page.locator("#replacement-cancel")).to_be_focused()
+    for selector in ["#feed", "#play", "#game-pause", "#game-speed-3"]:
+        expect(page.locator(selector)).to_be_disabled()
+    assert page.evaluate("""() => {
+      const room = document.querySelector('.playroom').getBoundingClientRect();
+      const overlay = document.querySelector('#replacement-overlay').getBoundingClientRect();
+      const dialog = document.querySelector('#replacement-dialog').getBoundingClientRect();
+      const inside = rect => rect.left >= room.left && rect.right <= room.right &&
+        rect.top >= room.top && rect.bottom <= room.bottom;
+      return inside(overlay) && inside(dialog) && dialog.height <= innerHeight &&
+        dialog.left >= 0 && dialog.right <= innerWidth &&
+        document.querySelector('#world').closest('[inert]') !== null &&
+        document.querySelector('aside').inert;
+    }"""), "Confirmation or backdrop escaped the game, or underlying UI was not inert"
+
+def accept_replacement(page):
+    expect(page.get_by_role("dialog", name="Replace this pet?")).to_be_visible()
+    page.locator("#replacement-confirm").click()
+    expect(page.locator("#replacement-overlay")).to_be_hidden()
+
+def confirmation_checks(page, context):
+    original = saved(page)
+    for width, height, dismiss in [(1280, 1000, "Escape"), (390, 844, "button")]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.locator("#original-sample").select_option("chip")
+        page.locator("#original-sample-load").click()
+        expect_contained_confirmation(page)
+        if width == 390:
+            page.locator("#replacement-message").evaluate(
+                "(element) => { element.textContent = element.textContent.repeat(15); }"
+            )
+            page.set_viewport_size({"width": 320, "height": 480})
+            expect_contained_confirmation(page)
+            assert page.locator("#replacement-dialog").evaluate(
+                "(element) => element.scrollHeight > element.clientHeight"
+            ), "Oversized confirmation must scroll inside the dialog"
+        before = saved(page)
+        frame = page.locator("#world").evaluate("(canvas) => canvas.toDataURL()")
+        page.evaluate("""() => {
+          const world = document.querySelector('#world');
+          world.dispatchEvent(new KeyboardEvent('keydown', {key: 'f', bubbles: true}));
+          world.dispatchEvent(new PointerEvent('pointerdown', {button: 0, clientX: 100, clientY: 100}));
+          document.querySelector('#feed').dispatchEvent(new MouseEvent('click'));
+          document.querySelector('#original-sample-load').dispatchEvent(new MouseEvent('click'));
+        }""")
+        page.wait_for_timeout(150)
+        assert saved(page) == before, "Confirmation allowed gameplay/save mutations"
+        assert page.locator("#world").evaluate("(canvas) => canvas.toDataURL()") == frame, \
+            "Confirmation did not freeze gameplay"
+        if dismiss == "Escape":
+            page.keyboard.press("Escape")
+        else:
+            page.locator("#replacement-cancel").click()
+        expect(page.locator("#replacement-overlay")).to_be_hidden()
+        expect(page.locator("#original-sample-load")).to_be_focused()
+        expect(page.locator("#feed")).to_be_enabled()
+        assert saved(page)["original"] == original["original"]
+
+    pending = []
+    page.route("**/api/pet-samples/chip", lambda route: pending.append(route))
+    page.locator("#original-sample-load").click()
+    accept_replacement(page)
+    expect(page.locator("#original-sample-load")).to_be_disabled()
+    page.wait_for_timeout(100)
+    assert len(pending) == 1, "Confirmed replacement did not start exactly one import"
+    page.evaluate("""() => {
+      document.querySelector('#original-sample-load').dispatchEvent(new MouseEvent('click'));
+      document.querySelector('#original-import-form').dispatchEvent(new Event('submit', {cancelable: true}));
+    }""")
+    assert len(pending) == 1
+    pending[0].continue_()
+    expect(page.locator("#pet-name")).to_have_text("Chip", timeout=20000)
+    expect(page.locator("#original-sample-load")).to_be_focused()
+    page.unroute("**/api/pet-samples/chip")
+    chip = saved(page)
+    page.locator("#original-file").set_input_files(
+        {"name": "broken.pet", "mimeType": "application/octet-stream", "buffer": b"broken"}
+    )
+    page.locator("#original-import-submit").click()
+    accept_replacement(page)
+    expect(page.locator("#error")).to_contain_text("Original copy was not replaced")
+    expect(page.locator("#original-import-submit")).to_be_focused()
+    assert saved(page)["original"] == chip["original"]
+    page.route("**/api/individual-preview/*", lambda route: route.fulfill(
+        status=422, content_type="application/json", body='{"error":"Confirmation renderer failure"}'))
+    page.locator("#original-sample").select_option("jester")
+    page.locator("#original-sample-load").click()
+    accept_replacement(page)
+    expect(page.locator("#error")).to_contain_text("Confirmation renderer failure", timeout=20000)
+    expect(page.locator("#original-sample-load")).to_be_focused()
+    assert saved(page)["original"] == chip["original"]
+    page.unroute("**/api/individual-preview/*")
+    page.reload()
+    expect(page.locator("#pet-name")).to_have_text("Chip", timeout=20000)
+    assert saved(page)["original"] == chip["original"]
+
+    prototype = context.new_page()
+    prototype_errors = []
+    prototype.on("pageerror", lambda error: prototype_errors.append(str(error)))
+    prototype.goto(ROOT)
+    expect(prototype.locator("#adopt")).to_be_enabled(timeout=20000)
+    old_name = prototype.locator("#pet-name").inner_text()
+    prototype.locator("#name").fill("Confirmed pet")
+    prototype.locator("#adopt").click()
+    expect_contained_confirmation(prototype)
+    prototype.keyboard.press("Escape")
+    expect(prototype.locator("#adopt")).to_be_focused()
+    expect(prototype.locator("#pet-name")).to_have_text(old_name)
+    prototype.set_viewport_size({"width": 390, "height": 844})
+    prototype.route("**/api/breeds/*", lambda route: route.fulfill(
+        status=422, content_type="application/json", body='{"error":"Confirmation adoption failure"}'))
+    prototype.locator("#adopt").click()
+    accept_replacement(prototype)
+    expect(prototype.locator("#error")).to_contain_text("Confirmation adoption failure")
+    expect(prototype.locator("#pet-name")).to_have_text(old_name)
+    expect(prototype.locator("#adopt")).to_be_focused()
+    prototype.unroute("**/api/breeds/*")
+    prototype.locator("#name").fill("Confirmed pet")
+    prototype.locator("#adopt").click()
+    expect_contained_confirmation(prototype)
+    accept_replacement(prototype)
+    expect(prototype.locator("#pet-name")).to_have_text("Confirmed pet", timeout=20000)
+    expect(prototype.locator("#adopt")).to_be_focused()
+    prototype.reload()
+    expect(prototype.locator("#pet-name")).to_have_text("Confirmed pet", timeout=20000)
+    assert not prototype_errors, prototype_errors
+    prototype.close()
+    print("PASS contained confirmations: desktop/mobile, focus, cancel, input freeze, async exclusion, rollback, reload, adoption")
+
+def track_renderer_disposal(page):
+    return page.evaluate("""async () => {
+      if (!globalThis.rendererDisposals) {
+        globalThis.rendererDisposals = {cached: 0, plain: 0, traced: 0};
+        const {BaseTexturePreview} = await import('/texture-body.js');
+        const dispose = BaseTexturePreview.prototype.dispose;
+        BaseTexturePreview.prototype.dispose = function() {
+          const wasDisposed = this.disposed;
+          const result = dispose.call(this);
+          if (!this.disposed) throw Error('Renderer disposal did not close the renderer');
+          if (this.preparedGeometryCache) {
+            const state = this.preparedGeometryCache.snapshot();
+            if (state.disposal !== 'native-owned-storage' ||
+                state.lifecycle.allocations.liveVectors !== 0 ||
+                state.lifecycle.allocations.liveGeometry !== 0 ||
+                ['liveRetainedObjects', 'liveFrames', 'liveMemory', 'liveScratch', 'liveHandles']
+                  .some(key => state.lifecycle.teardown[key] !== 0) ||
+                Object.keys(state.lifecycle.retained).length !== 0) {
+              throw Error('Renderer disposal retained native cache allocations');
+            }
+          }
+          if (!wasDisposed) {
+            rendererDisposals[this.preparedGeometryCache ? 'cached' : 'plain']++;
+            if (this.model.motionFrames) rendererDisposals.traced++;
+          }
+          return result;
+        };
+      }
+      return {...rendererDisposals};
+    }""")
+
 def native_action(page, action, snapshot):
+    disposals = track_renderer_disposal(page)
     page.locator("#original-action").fill(str(action))
     page.locator("#original-action-run").click()
     expect(page.locator("#original-action-stop")).to_be_enabled(timeout=20000)
@@ -32,6 +210,10 @@ def native_action(page, action, snapshot):
     expect(page.locator("#original-action-status")).to_have_text(f"Completed original action {action}.", timeout=20000)
     expect(page.locator("#original-action-stop")).to_be_disabled()
     assert saved(page)["original"] == snapshot, "Native action changed original save snapshots"
+    after = track_renderer_disposal(page)
+    assert after == {"cached": disposals["cached"] + 1, "plain": disposals["plain"],
+                     "traced": disposals["traced"] + 1}, \
+        "Action completion must dispose its renderer but retain the previous animation"
 
 
 with sync_playwright() as p:
@@ -55,16 +237,13 @@ with sync_playwright() as p:
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    dialogs = {"accept": True, "count": 0}
+    dialogs = []
 
     def dialog_handler(dialog):
-        dialogs["count"] += 1
-        if dialogs["accept"]:
-            dialog.accept()
-        else:
-            dialog.dismiss()
+        dialogs.append(dialog.message)
+        dialog.dismiss()
 
-    page.on("dialog", dialog_handler)
+    context.on("dialog", dialog_handler)
     page.goto(ROOT + "/original")
     expect(page.locator("#original-sample-load")).to_be_enabled(timeout=20000)
     expect(page.locator("#feed")).to_be_disabled()
@@ -73,6 +252,13 @@ with sync_playwright() as p:
     expect(page.locator("#pet-name")).to_have_text("Jester", timeout=20000)
     expect(page.locator("#feed")).to_be_enabled()
     initial = saved(page)
+    if args.confirmation_only:
+        confirmation_checks(page, context)
+        assert not dialogs, dialogs
+        assert not errors, errors
+        context.close()
+        browser.close()
+        raise SystemExit(0)
     surface_checks = page.evaluate("""async () => {
       const {loadIndividualModel,individualRenderer,remapIndividualTexture}=await import('/individual-model.js');
       const {BaseTexturePreview,prepareBodyModel,bodyTextureRequests,prepareNativeDepthOrder,prepareNativeShading}=await import('/texture-body.js');
@@ -249,7 +435,7 @@ with sync_playwright() as p:
     print(f"PASS playable native surfaces/paint/order, camera/toggle/rebuild and actor-turn replay: {surface_checks}")
     assert initial["energy"] == 62 and initial["fullness"] == 13
     assert initial["original"]["brainValues"] == [62, 13, 50, 0, 0, 0, 10, 0, 12]
-    assert not dialogs["count"]
+    assert not dialogs
     native_action(page, 1244, initial["original"])
     page.locator("#original-action-run").click()
     expect(page.locator("#original-action-stop")).to_be_enabled(timeout=20000)
@@ -330,9 +516,11 @@ with sync_playwright() as p:
     expect(page.locator("#room-name")).to_have_text("Kitchen", timeout=15000)
     page.locator("summary").click()
     page.locator("#animation").fill("2")
+    disposals = track_renderer_disposal(page)
     page.locator("#preview-animation").click()
     expect(page.locator("#message")).to_contain_text("Previewing original animation 2", timeout=15000)
     expect(page.locator("#error")).to_be_hidden()
+    assert track_renderer_disposal(page)["cached"] == disposals["cached"] + 1
     before_reload = saved(page)
     page.reload()
     expect(page.locator("#pet-name")).to_have_text("Jester", timeout=15000)
@@ -342,12 +530,14 @@ with sync_playwright() as p:
     assert not page.evaluate("() => prototypeAccesses")
     print("PASS animation/scene switching and reload restoration without prototype-key access")
 
-    dialogs["accept"] = False
     page.locator("#original-sample").select_option("chip")
     page.locator("#original-sample-load").click()
-    assert dialogs["count"] == 1 and saved(page)["name"] == "Jester"
-    dialogs["accept"] = True
+    expect_contained_confirmation(page)
+    page.locator("#replacement-cancel").click()
+    expect(page.locator("#original-sample-load")).to_be_focused()
+    assert saved(page)["name"] == "Jester"
     page.locator("#original-sample-load").click()
+    accept_replacement(page)
     expect(page.locator("#pet-name")).to_have_text("Chip", timeout=15000)
     chip = saved(page)
     assert chip["original"]["brainValues"] == [99, 49, 50, 0, 0, 0, 3, 0, 12]
@@ -381,6 +571,7 @@ with sync_playwright() as p:
         {"name": "broken.pet", "mimeType": "application/octet-stream", "buffer": b"broken"}
     )
     page.locator("#original-import-submit").click()
+    accept_replacement(page)
     expect(page.locator("#error")).to_contain_text("Original copy was not replaced")
     assert saved(page)["original"] == chip["original"]
     expect(page.locator("#feed")).to_be_enabled()
@@ -389,9 +580,24 @@ with sync_playwright() as p:
     def unavailable(route):
         route.fulfill(status=422, content_type="application/json", body='{"error":"Injected renderer failure"}')
 
+    def unavailable_scene(route):
+        route.fulfill(status=422, content_type="application/json", body='{"error":"Injected scene failure"}')
+
+    disposals = track_renderer_disposal(page)
+    page.route("**/api/scenes/*", unavailable_scene)
+    page.locator("#original-sample").select_option("jester")
+    page.locator("#original-sample-load").click()
+    accept_replacement(page)
+    expect(page.locator("#error")).to_contain_text("Injected scene failure", timeout=20000)
+    assert saved(page)["original"] == chip["original"]
+    assert track_renderer_disposal(page)["cached"] == disposals["cached"] + 1, \
+        "A failed parallel scene load retained its unpublished renderer"
+    page.unroute("**/api/scenes/*", unavailable_scene)
+
     page.route("**/api/individual-preview/*", unavailable)
     page.locator("#original-sample").select_option("jester")
     page.locator("#original-sample-load").click()
+    accept_replacement(page)
     expect(page.locator("#error")).to_contain_text("Injected renderer failure")
     assert saved(page)["original"] == chip["original"]
     page.reload()
@@ -401,6 +607,7 @@ with sync_playwright() as p:
     page.unroute("**/api/individual-preview/*", unavailable)
     page.locator("#original-sample").select_option("jester")
     page.locator("#original-sample-load").click()
+    accept_replacement(page)
     expect(page.locator("#pet-name")).to_have_text("Jester", timeout=15000)
     expect(page.locator("#feed")).to_be_enabled()
     print("PASS render/import failure rollback and recovery after failed saved-copy restoration")
@@ -413,6 +620,7 @@ with sync_playwright() as p:
     expect(page.locator("#original-sample-load")).to_be_disabled()
     page.locator("#original-file").set_input_files(str(SAMPLES / "Chip.pet"))
     page.locator("#original-import-submit").click()
+    accept_replacement(page)
     expect(page.locator("#pet-name")).to_have_text("Chip", timeout=15000)
     page.unroute("**/api/pet-samples", unavailable)
     print("PASS optional demo-catalog failure does not block restore or local-file import")
@@ -427,6 +635,7 @@ with sync_playwright() as p:
     }""")
     page.locator("#original-file").set_input_files(str(SAMPLES / "Jester.pet"))
     page.locator("#original-import-submit").click()
+    accept_replacement(page)
     expect(page.locator("#pet-name")).to_have_text("Jester", timeout=15000)
     expect(page.locator("#error")).to_contain_text("Browser saving failed")
     expect(page.locator("#save-status")).to_have_text("Saving unavailable")
@@ -435,6 +644,11 @@ with sync_playwright() as p:
     page.reload()
     expect(page.locator("#pet-name")).to_have_text("Chip", timeout=15000)
     page.set_viewport_size({"width": 390, "height": 844})
+    page.locator("#original-sample-load").click()
+    expect_contained_confirmation(page)
+    page.keyboard.press("Escape")
+    expect(page.locator("#original-sample-load")).to_be_focused()
+    assert not dialogs, dialogs
     assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
     assert not page.evaluate("() => prototypeAccesses")
     assert not errors, errors
@@ -463,13 +677,15 @@ with sync_playwright() as p:
     assert uploads == [], "Selecting a save sent preview data"
     inspector.locator("#pet-preview-load").click()
     expect(inspector.locator("#pet-preview-frame")).to_be_enabled(timeout=20000)
-    assert uploads == [{"adult", "juvenile", "animation"}], uploads
+    assert uploads == [{"adult", "juvenile", "animation", "rawResources"}], uploads
     initial_age = inspector.locator("#pet-preview-age").input_value()
     initial_fatness = inspector.locator("#pet-preview-fatness").input_value()
     baseline = inspector.locator("#pet-preview-canvas").screenshot()
+    disposals = track_renderer_disposal(inspector)
     inspector.locator("#pet-preview-shading").check()
     expect(inspector.locator("#pet-preview-status")).to_contain_text("native shading: contrast 0")
     assert inspector.locator("#pet-preview-canvas").screenshot() != baseline, "Shading did not change preview pixels"
+    assert track_renderer_disposal(inspector)["cached"] == disposals["cached"] + 1
     inspector.locator("#pet-preview-shading").uncheck()
     assert inspector.locator("#pet-preview-canvas").screenshot() == baseline, "Shading opt-out changed baseline pixels"
     inspector.locator("#pet-preview-eyes").check()
@@ -504,10 +720,12 @@ with sync_playwright() as p:
     inspector.locator("#pet-preview-play").click()
     expect(inspector.locator("#pet-preview-pause")).to_be_enabled()
     inspector.locator("#pet-preview-pause").click()
+    disposals = track_renderer_disposal(inspector)
     inspector.locator("#pet-preview-age").fill("101")
     inspector.locator("#pet-preview-age").dispatch_event("change")
     expect(inspector.locator("#pet-preview-error")).to_be_visible()
     expect(inspector.locator("#pet-preview-frame")).to_be_disabled()
+    assert track_renderer_disposal(inspector)["cached"] == disposals["cached"] + 1
     inspector.locator("#pet-preview-age").fill(initial_age)
     inspector.locator("#pet-preview-age").dispatch_event("change")
     inspector.locator("#pet-preview-fatness").fill("75")
@@ -558,7 +776,7 @@ with sync_playwright() as p:
     expect(inspector.locator("#pet-preview-order")).not_to_be_checked()
     expect(inspector.locator("#pet-preview-shading")).not_to_be_checked()
     expect(inspector.locator("#pet-preview-shading")).to_be_disabled()
-    assert uploads == [{"adult", "juvenile", "animation"}] * 2, "Local controls sent additional preview data"
+    assert uploads == [{"adult", "juvenile", "animation", "rawResources"}] * 2, "Local controls sent additional preview data"
     assert inspector.evaluate("() => JSON.stringify({...localStorage})") == storage_before
 
     def malformed_indexed_source(route):
@@ -594,7 +812,7 @@ with sync_playwright() as p:
     expect(inspector.locator("#pet-preview-error")).to_be_hidden()
     assert inspector.locator("#pet-preview-canvas").screenshot() == unshaded, "Missing remap recovery changed baseline"
     inspector.unroute("**/api/individual-preview/*", missing_indexed_sources)
-    assert uploads == [{"adult", "juvenile", "animation"}] * 4, "Remap failure/recovery submitted definitions implicitly"
+    assert uploads == [{"adult", "juvenile", "animation", "rawResources"}] * 4, "Remap failure/recovery submitted definitions implicitly"
     assert inspector.evaluate("() => JSON.stringify({...localStorage})") == storage_before
     assert not errors, errors
     print("PASS saved cat/dog native eyes/order/shading, local rebuilds, play/scrub, recovery, exact opt-out, privacy, reset and mobile")

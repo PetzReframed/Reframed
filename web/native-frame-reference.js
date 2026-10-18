@@ -1,9 +1,17 @@
+import { createNativeReferenceLink } from "./native-reference-link.js";
+
 // Original Petz 5.exe (8679424 bytes), SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // BallState::operator= 4512b0..4513a4 (244 bytes, exclusive end):
 // 1e2b4c3dfb6010f6b5b42d3f125038024f08a31b040cf6e837529f60220b790d.
 // ScriptSprite::AdvanceToNextBallState 47e700..47e749 (73 bytes):
 // 9ddb85a685751211047c68d7cd5d41cd2f5336f96cff42aaeebbdd38a80d7f93.
+// BallState::Clear 451110..451188 (120 bytes):
+// 885a0b1ef87a358b30a7a1a43199f3d0aa8a1a4deada8032567f87937a46f5a6.
+// ScriptSprite::InitBallStates 4823e0..482402 (34 bytes):
+// a110a9d293a99540ae99fccb8af937a205c548384916ef4fb1d29a7868554c3d.
+// ScriptSprite::InvalidateBallState 47e5f0..47e5f7 (7 bytes):
+// 4dd6ab0a7064d8d1212b9dc4cf5a6c927fb113a4c4b3d1e75ea0f84722ad8251.
 // Pins: 4512bb=b94d000000; 4512ca=f3a5; 4512cc=8998e4000000;
 // 45132d=8b2b; 451346=e8350b0300; 451395=ff5204;
 // 47e712=b939000000; 47e71e=f3a7; 47e723=888b482d0000;
@@ -35,6 +43,7 @@
 // destroyBallStateReferences(list, allocation, byteOffset, count)    [4eaa20]
 // assignBallStateReference(destinationRecord, resource)              [481e80]
 // linkBallStateResource(link, vtable, resource, signedAdjustedOffset) [vtable+4]
+// destroyRetainedReference(record, 0)                               [vtable+8]
 // Helpers own their native mutations; no guessed resize/assignment defaults.
 // adjustedOffset is (0x130 + resource.field130.field4)|0, relative to resource.
 // Hooks retain the world receiver; returned promises are rejected.
@@ -79,6 +88,24 @@ export function nativeBallStatesEqualRaw(left, leftOffset, right, rightOffset) {
     if (read(left, leftOffset + i) !== read(right, rightOffset + i)) return false;
   }
   return true;
+}
+
+// Clear preserves the live list and allocation, not a numeric pointer token.
+// Even a null retained pointer faults only after the zero stores and restore.
+export function clearNativeBallStateRaw(memory, stateOffset, world) {
+  object(memory, "state memory"); offset(stateOffset);
+  const retained = memory[key(stateOffset + 0xe4)];
+  for (let i = 0; i < 0x134; i += 4) memory[key(stateOffset + i)] = 0;
+  memory[key(stateOffset + 0xe4)] = retained;
+  object(retained, "reference list");
+  const count = read(retained, 4), storage = retained.field0;
+  for (let i = 0; i < (count >>> 0); i++) {
+    call(world, "destroyRetainedReference", entry(storage, i), 0);
+  }
+  retained.field4 = 0;
+  createNativeReferenceLink(world).assign(object(retained.fieldc, "embedded link"), null);
+  memory[key(stateOffset + 0xa0)] = -2;
+  return memory;
 }
 
 export function copyNativeBallStateRaw(destination, destinationOffset, source, sourceOffset, world) {
@@ -136,6 +163,16 @@ export function copyNativeBallStateRaw(destination, destinationOffset, source, s
 
 export function createNativeFrameReference(actor, world) {
   return {
+    initBallStates() {
+      const execution = object(actor?.execution, "actor.execution");
+      clearNativeBallStateRaw(execution, 0x3084, world);
+      clearNativeBallStateRaw(execution, 0x31b8, world);
+      execution.flag2d49 = 1;
+    },
+    invalidateBallState() {
+      const execution = object(actor?.execution, "actor.execution");
+      execution.field3234 = (read(execution, 0x3234) + 1) | 0;
+    },
     advanceToNextBallState(flag) {
       if (typeof flag !== "boolean") fail("boolean advance flag");
       const execution = object(actor?.execution, "actor.execution");

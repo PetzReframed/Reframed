@@ -8,10 +8,19 @@ project is unchanged.
 A local, browser-native starting point for exploring Petz 5 assets. Python reads
 project-local imported files as data; JavaScript renders the scene and pet using Canvas 2D.
 The original executable is **never run**, and the original files are never modified.
-No Docker, Wine, Node.js, third-party Python packages, or external web services are required.
+No Docker, Wine, Node.js, third-party Python packages, or external web services are required
+to run the application. Node.js/npm are only needed to refresh the checked-in
+[ZIP dependency](web/vendor/README.md).
 
 **This is not a complete Petz 5 port.** It is a playable asset/animation prototype
 with new, deliberately simple interaction logic.
+
+Playable now: prototype pet interactions, original-copy appearance rendering,
+manually selected original scripted motion, and pause/1x/2x/3x controls.
+The faithful game still needs autonomous native behavior, complete live
+pose/rendering integration, broader object interactions and complete pet
+persistence/life simulation. Native regression counts measure verified
+components, not a percentage of game completion.
 
 ## Research documentation
 
@@ -29,6 +38,9 @@ from this implementation log:
 - [Native behavior-trait values](docs/behavior-traits.md): verified name-table
   ordering, saved 23-byte behavior snapshots, native modifier decay,
   source/local trait-read timing, range mapping and read-only research probes.
+- [Browser-owned custom-file storage plan](docs/browser-storage-plan.md):
+  staged website deployment with local pet/breed storage, dependency resolution,
+  backups and client parsing, without persistent custom files on the server.
 - [Native sprite inventory](docs/sprites.md): 553 `Sprite_` classes across the
   supplied native modules, a 100-class main-engine method index with secondary
   dispatch and deletion wrappers, stool lifecycle, ball animation, basket
@@ -90,6 +102,26 @@ The implementation sequence is:
 
 These are work areas, not completed features or a promised completion schedule.
 
+### Requested expansion goals
+
+- **Display settings:** window/fullscreen sizing, multiple-monitor/DPI changes,
+  ultrawide layouts and independent UI-element scaling. A website can adapt to
+  browser displays and supported screen-selection APIs; it cannot change the
+  operating system's monitor resolution.
+- **Expanded mini-game/playset occupancy:** remove fixed participant limits for
+  player pets and the visiting animals called **hosts**. Stage this after the
+  roster and room loops exist, and verify native rules rather than assuming the
+  original restriction was purely a hardware limit.
+- **Settings-gated in-game debugging:** expose useful state, geometry, action,
+  resource, audio and simulation tools inside the game, including age-up/de-age
+  once runtime aging and persistence are supported. Keep tools disabled by
+  default, preserve original files, and clearly label state-changing operations.
+- **Website-owned versus browser-owned files:** follow the
+  [custom-file storage plan](docs/browser-storage-plan.md). Custom `.cat`,
+  `.dog` and `.pet` files belong in browser storage with user-controlled backups,
+  not persistent server storage. Only approved shipped assets/base-game pets
+  belong in the hosted catalog.
+
 ### Contained game UI
 
 All reconstructed game menus, popups and dialogs must stay inside the game
@@ -105,6 +137,49 @@ Keyboard focus, dismissal and restoration belong to the same game context;
 modal dialogs must not leave gameplay controls active underneath them.
 This is a requirement for the reconstructed game UI, not a claim that the
 prototype already implements all original menus and dialogs.
+
+## Game pause and speed
+
+Both the prototype (`/`) and original-copy (`/original`) playrooms now have
+**Pause/Resume and 1x/2x/3x buttons inside the playroom**. Speed uses direct
+buttons, not a browser-native popup menu. Controls wrap within the container
+on mobile and expose their selected state to assistive technology.
+
+- Pause freezes animation, needs, movement, toy physics and original-action
+  progress. Gameplay commands, imports and replacements are blocked rather
+  than queued. Carrying is released safely; viewing-angle controls and
+  expandable information remain responsive.
+- Resume retains the selected speed. Pause, speed changes and tab visibility
+  reset the wall-time baseline, so there is no backlog jump. Returning to a
+  tab does not override a manual pause.
+- The default remains 1x. At 2x/3x, the clock repeats the existing bounded
+  simulation step two/three times per display frame instead of enlarging a
+  physics step. Animation and original sound cues use simulation time;
+  autosave timing also follows simulation time. The existing 50ms wall-frame
+  cap still prevents catch-up after long stalls.
+- Audio is suspended while paused. At faster speeds its pitch and duration
+  stay unchanged, so cues can overlap more. Existing channel routing and
+  voice limits remain intact. Failed audio pause/resume stops playback,
+  leaves the game paused and reports an error with a retry path.
+- These are session controls, not new pet-save fields. Reload starts at 1x,
+  unpaused. Research inspectors retain their independent preview controls.
+
+This is an intentional playback improvement, not a claim that the prototype
+now implements the complete native simulation. The sound-channel menu
+remains deferred until the main reconstructed game UI is ready.
+
+Eight clock regression groups pass in the **2486-group script suite**.
+Deterministic browser checks at **390px and 1280px** verify measured movement
+and needs at every speed, identical ball physics/catching at equal simulated
+times, paused pixels/state, blocked inputs, carry release, responsive viewing,
+visibility behavior and containment. Original-action audio regressions verify
+frozen audio time and pixels, complete 2x/3x cue delivery at unchanged pitch,
+error recovery, cleanup and original-copy isolation.
+
+```powershell
+python -m tests.check_game_time_browser --url http://127.0.0.1:8000
+python -m tests.check_original_audio_browser --url http://127.0.0.1:8000
+```
 
 ## Run on Windows
 
@@ -204,15 +279,80 @@ using guessed offsets. No Windows executable is needed after import.
 - Play original animation frames. The inspector exposes their numeric indices;
   the original behavior-to-animation mapping has not been recreated.
 - Walk to a clicked location, pet, feed, chase a new prototype ball, and carry
-  a pet with right-drag. Canvas keyboard controls: arrows, P (pet), F (feed),
-  B (throw ball).
+  a pet with right-drag or the **Pick up / Put down** control. While carrying,
+  use the on-screen direction buttons or canvas arrow keys to position the pet;
+  Escape releases it. Canvas keyboard controls also include P (pet), F (feed)
+  and B (throw ball).
 - Adopt/name a prototype pet. This replaces the single prototype save slot after
   confirmation.
 - Save the pet, scene, position, and needs in this browser's `localStorage`.
   Saves are local to the browser profile and origin (including port), not server
   saves and not original `.pet` files. Hidden tabs pause simulation; there is no
   offline neglect. Viewing angle and animation preview are not saved.
-- Responsive desktop/mobile layout. Carrying currently requires a right mouse button.
+- Responsive desktop/mobile layout, including 320px header wrapping. Carrying
+  supports mouse, keyboard and touch; pause and confirmation dialogs block
+  gameplay input rather than queuing it.
+
+## Browser-owned local file library
+
+Use **Local files** inside either playroom to store `.pet`, `.cat` and `.dog`
+files in this browser's IndexedDB. You can import, list, download the original
+bytes, and confirm removal of a library copy without changing your active pet.
+The dialog stays inside the game and preserves pause/audio state.
+
+Library operations do not upload custom files or metadata. Identical content
+is deduplicated; different files with the same name remain separate. Downloads
+are integrity-checked against SHA-256, and failed storage operations report an
+error rather than pretending the file was saved.
+
+Use **Export ZIP** to back up all library files and their metadata, or select
+a backup ZIP and restore it into this browser. Restore is an atomic merge:
+existing files are not deleted, identical content retains existing metadata,
+and failures leave the library unchanged. Both operations run locally inside
+the contained dialog, without uploading custom data.
+
+This version backs up **imported file bytes and metadata only**, not active-pet
+progress, the legacy save slots or a future roster. ZIP archives and combined
+expanded file bytes are each limited to 256 MiB; the manifest has a separate
+4 MiB limit. Backups support up to 4,096 files, 1,024-byte UTF-8 names, and the
+existing per-file limits (16 MiB for pets, 64 MiB for breed files). Oversized
+libraries fail explicitly rather than producing incomplete backups.
+
+**Storage usage and protection** shows approximate usage/quota for the whole
+site in this browser profile, not just library files. Refresh it on demand or
+request persistent storage to reduce automatic eviction. The dialog reports
+the actual grant/denial, unavailable APIs and failures without blocking file
+operations. Persistence does not prevent manual clearing or device loss; keep
+ZIP backups outside the browser. Changing origin or browser profile does not
+automatically transfer your library.
+
+**Legacy save recovery** separately downloads the original-copy or prototype
+gameplay slot as a versioned JSON envelope containing its exact stored text.
+Even malformed slots can be recovered without parsing, changing or clearing them.
+This remains available if IndexedDB is unavailable, or if the application loads
+but the catalog/playroom assets fail; gameplay stays disabled after failed startup.
+These downloads are not complete `.pet` files, are not included in the library
+ZIP, and do not yet have an import/migration workflow. Keep both kinds of backup.
+
+This is **storage, not a multi-pet roster or custom-breed playback**. Parsing
+remains on the main thread; `.cat`/`.dog` extension classification after PE
+validation is not a species/playability guarantee. Keep downloaded backups:
+browser storage can be cleared, evicted or unavailable. Gameplay-state backups,
+legacy-save migration and client-only rendering remain in the
+[storage plan](docs/browser-storage-plan.md).
+
+The file-library ZIP milestone passes **3,363 browser groups**, including
+**13 IndexedDB library groups and 23 ZIP groups**, plus real-file library
+workflows at 320/375/1280px, standard ZIP extraction/clean restore/atomic merge,
+full original UI/audio/carry regressions and two static-server checks.
+Storage-protection UI checks additionally cover actual browser estimates/status,
+grant/denial, unsupported APIs, failures, user activation, and late permission
+results after closure while retaining files, legacy slots and ZIP access.
+Legacy recovery checks cover valid, malformed and empty slots, lone UTF-16
+surrogates, absent/denied reads, failed downloads, unavailable IndexedDB/assets,
+unchanged slots and shared confirmation-modal behavior.
+Native reference growth also passes 173 focused Node checks and two
+original-executable evidence checks.
 
 ## Original-copy playroom
 
@@ -5388,6 +5528,99 @@ File data, raw-data modification and low-level memory operations remain
 explicit backend observations.
 See [native raw-frame cache lifecycle](docs/sprites.md#native-raw-frame-cache-lifecycle).
 
+Optional `useNativeRawFrameModification` requires the raw-frame cache. Packed
+BDT data is decoded lazily after native header validation; Move/Project mutate
+the cached points in place, and cat/dog alignment kernels compute headings
+from those points. All six species anatomy stages now have live native
+implementations: body, legs, face, head, ears and feet. Dispatch retains native
+stage ordering and live parameter reads. Combined cat-pickup/dog-swat anatomy
+presets process eight 67-ball frames, retain the same frame IDs/completion
+masks, sound handles and RNG, and fit the 65,536-character inspector budget.
+Coordinate-by-coordinate checks cover 38 installed cat/dog frames against the
+independent preview implementation. Cartesian pose generation, rendering
+and physics remain separate work.
+See [native raw-frame modification and packed data](docs/sprites.md#native-raw-frame-modification-and-packed-data).
+See [native raw-frame species anatomy](docs/sprites.md#native-raw-frame-species-anatomy).
+
+Optional `useNativeBaseBallSizes` adds packed BHD directory observations and
+native `FirstTimeBallMods`. File size words remain unsigned in the decoded
+metadata but are sign-extended into live 32-bit base sizes before native
+head/feet percentage-plus-balance adjustments. Packed BDT frames also expose
+ordered size-change records. The cat/dog size presets exercise initialization,
+cold/warm acquisition and offsets within the inspector budget. This is not
+the native BHD file loader; per-frame application is a separate opt-in below.
+See [native base sizes and packed frame directories](docs/sprites.md#native-base-sizes-and-packed-frame-directories).
+
+Optional `useNativeFrameSizing` requires base-size ingestion and connects native
+fatness offsets, the Cartesian initial scaling/rotation/radius pass, and dynamic
+size changes, eye offsets, added-ball references and radius clamping. Fresh
+output coordinates remain separate from cached raw data. Contained cat/dog
+presets cover warm reuse, changed fatness and inactive added points; original
+data checks compare every radius over 38 frames at five fatness levels.
+Earlier Cartesian composition, live pose assembly, rendering and physics
+remain separate work.
+See [native live frame sizing](docs/sprites.md#native-live-frame-sizing).
+
+Optional `useNativeFramePose` requires frame sizing and supplies native
+added-record composition, added projections, head rotation and automatic
+tilt before initial sizing. Chained attachments inherit position, rotation
+and the packed trailing byte; warm evaluations rebuild from unmodified raw
+geometry. Native cat/dog dynamic leg extensions run before this composition.
+The adapter explicitly initializes scratch storage.
+See [native added and head pose composition](docs/sprites.md#native-added-and-head-pose-composition).
+
+Optional `useNativeCartesianPose` adds native difference/blend composition,
+four-slot cache lookup/replacement, and signed-short/full-i32 bounds publication.
+Contained cat/dog presets demonstrate a warm hit, four distinct states,
+eviction and recomputation, with balanced raw-frame leases and unchanged raw
+records. They use explicit 77-DWORD states and fixed fatness; retained-object
+contents and native allocations are still host boundaries. This is an
+integrated inspector pipeline, **not yet the autonomous playroom renderer**.
+See [native Cartesian cache and composition](docs/sprites.md#native-cartesian-cache-and-composition).
+
+Optional `useNativeCartesianLifecycle` replaces those retained-copy observations
+with native reference-vector growth/copy/destruction and intrusive reference
+linking. Native geometry-buffer resizing and radius-prefix clearing preserve
+packed records and allocation lifetimes. New contained cat/dog presets also
+exercise explicit native cache invalidation, cold recomputation and warm reuse.
+Resource-address resolution and heap storage use bounded browser adapters;
+automatic mutation scheduling and live playroom rendering remain separate.
+See [native Cartesian retained lifecycle](docs/sprites.md#native-cartesian-retained-lifecycle).
+
+Optional `useNativeBallzInitialization` adds real `BallFrameEx` construction,
+added-ball initialization from definitions, forced initial fatness handling,
+and clothing-change rebuild ordering. Its contained presets overwrite stale
+added geometry and preserve native untouched buffer regions. Texture reloads
+are still explicit observations, not the complete native clothing system.
+
+The live renderer now uses the verified native **body, legs, face, head, ears
+and feet** kernels through a shared, owned XYZ-frame host. These are actual
+rendering-path connections, not inspector-only presets. Head metadata carries
+original body-area categories; older models without that metadata retain the
+legacy head path, while malformed present metadata fails explicitly. Original
+cat/dog geometry and draw commands remain equivalent in regression comparisons.
+
+Optional `useNativeActorCache` now connects `XBallz::SetupBallzCache` to the
+contained Cartesian presets: four 512-record frame buffers and 954 bytes of
+live, byte-backed raw scratch. Native XMemory construction, allocation and
+locking run over bounded browser handles/storage. Visible geometry remains
+equivalent to the earlier initialization presets.
+
+A reusable original BHD/BDT resource host now performs native cached frame
+acquisition/release for unmodified cat/dog resources, with cross-group
+composition verified directly into the allocated scratch bytes. Unsupported
+owner aliases and toy mappings are rejected rather than invented. Connecting
+the complete Cartesian actor state to rendering remains separate work.
+See [native actor cache ownership](docs/sprites.md#native-actor-cache-ownership-and-original-raw-resources).
+
+Original individual loading now requests a packed resource response and restores
+raw geometry through the native BHD/BDT cache. This feeds the actual playroom,
+action playback and pet preview, not only inspector presets. Renderers retain
+their source-cache owner, and breed modifications still run exactly once.
+The packed response omits duplicate decoded raw arrays; it needs no additional
+resource requests. Legacy API requests retain their existing response format.
+See [live individual resource rendering](docs/sprites.md#live-individual-resource-rendering).
+
 **Intentional audio improvement:** browser playback now routes through separate
 `music`, `ambience`, `petVoices` and `effects` volume/mute channels. Defaults
 preserve the previous volume. Channel settings do not alter native sound
@@ -5395,9 +5628,77 @@ selection, FX, cache keys or timing. Routing is implemented now; the channel
 menu is deferred until the main game UI and must remain inside the game
 container. See [sound channel routing](docs/sprites.md#sound-channel-routing-intentional-improvement).
 
-Validation passes 1924 script groups, 76 save-parser groups, 214 targeted
-native/server checks, all 48 HTTP tests, and desktop/mobile filter, finder,
-execution, resource-lifecycle and raw-frame cache probes. The local server accepts a 128-connection
+Live sizing now uses the verified fatness, initial-size and dynamic-size kernels.
+Loaded individuals also use native added-ball pose composition with actual original
+record trailer bytes retained outside model JSON; legacy callers without that
+metadata keep their existing path, while malformed present metadata fails.
+
+Source-owned individuals now draw through the native four-slot cache,
+using original resource frame IDs, verified BallState construction and actual
+omission flags. This caches **immutable prepared geometry**, not full native actor
+evaluation. Each draw consumes borrowed coordinates/radii synchronously without
+changing the stored timeline. Traced playback also caches this unprojected
+geometry: yaw, glue placement and the preview camera apply afterward. Conflicting
+unprojected geometry under one resource frame ID still fails explicitly.
+See [live state and prepared-geometry caching](docs/sprites.md#live-state-and-prepared-geometry-caching).
+
+Stock cat/dog Move and the two Project Ball passes now use the verified mutable
+kernels in live preparation. Head and coordinate transforms have independently
+tested point-only bridges around the existing verified math, preserving inactive
+placeholders and legacy non-stock behavior.
+
+Renderers now support explicit disposal. Preview rebuilds, action completion,
+replacement and failed parallel scene loads release abandoned browser cache
+storage while preserving a running action's previous animation. Cache disposal
+now executes verified frame, retained-reference and XMemory destruction over
+bounded browser allocations, leaving shared raw resources intact. This is scoped
+cache teardown, not the complete XBallz destructor or Windows heap emulation. Whole-animation
+caches also support more than 256 frames; the explicit-selection cap is unchanged.
+BallState copy construction is now verified alongside construction and clearing.
+See [live transforms and renderer lifetime](docs/sprites.md#live-transforms-and-renderer-lifetime).
+See [native owned-cache teardown](docs/sprites.md#native-owned-cache-teardown)
+for allocation ownership, exact cleanup and failure boundaries.
+
+Raw actor-state initialization now implements the verified `BallState::Clear`,
+`ScriptSprite::InitBallStates` and `InvalidateBallState` paths without converting
+retained objects into invented pointer tokens. Existing stack playback and fudger
+updates already produce next-state fields. The opt-in live execution bridge now
+connects current/next fields to Cartesian acquisition in the research probe,
+including packed bytes, registered retained ownership and bounds publication.
+The cat/dog **Load live execution geometry** samples exercise five cache requests
+with three cold computations, native invalidation and reference advance.
+This does not yet replace the main playroom actor bootstrap or autonomous
+scheduling. Native reference-capacity growth at `42e0b0` is now implemented;
+the bounded browser host retains its 1,024-record allocation budget.
+
+Pet adoption/import replacement now uses a shared confirmation inside the game
+instead of browser `confirm()`. It traps/restores focus, supports Escape/cancel,
+makes the background inert and freezes gameplay during the decision. Async
+replacement exclusion and existing failure rollback remain intact. Focused
+desktop/mobile confirmation checks, the full original UI, all eight native audio
+groups and pause/speed/physics checks pass. The subsequent accessible-carry
+milestone fixes the 320px whole-page overflow by wrapping the header instead of
+hiding overflow or scaling the page.
+
+The focused confirmation check is available with
+`.venv\Scripts\python.exe -m tests.check_original_browser --root http://127.0.0.1:8000 --confirmation-only`.
+Audio page-restoration checks now explicitly simulate persisted BFCache events:
+a non-persisted `pagehide` correctly disposes the renderer and cannot be followed
+by continued use of that same unloaded page.
+
+The preceding live-execution milestone passed **3320 script groups**, including **16 new
+live-state groups**, **38 frame-reference groups** and **27 saved-pet rendering
+groups**. Desktop/mobile lab presets verify exact live bounds and missing-word
+rejection; original UI/audio and 320/375/1280px carry/timing checks pass.
+The preceding raw-state milestone passed the original-PE lifecycle
+export/hash/instruction test. The preceding native/static baseline passed **9 checks**,
+with **10 original-copy loader groups**. The preceding complete asset/server
+baseline passed **246 tests**. Full saved
+cat/dog playroom and preview checks pass, along with desktop/mobile
+pause/1x/2x/3x, physics, input and visibility regressions. Earlier milestones also
+verified initialization, retained lifecycle, Cartesian composition, legacy sizing and the full filter,
+finder, execution, resource-lifecycle, raw-cache and anatomy browser suites,
+76 save-parser groups and all 53 HTTP tests. The local server accepts a 128-connection
 listen backlog so cold ES-module loading does not overflow the former backlog of five:
 
 ```powershell

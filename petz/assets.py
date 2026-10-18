@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from bisect import bisect_right
+from base64 import b64decode, b64encode
 from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import lru_cache
@@ -566,6 +567,7 @@ def _enlargement_specs(sections: dict[str, list[str]], species: str, sizes: list
         raise AssetError(f"{label} requires percentage and balance on two lines")
     percent, balance = [integers(row, 1, label)[0] for row in rows] if rows else [100, 0]
     members = set(defaults[species][1 if area == "head" else 2])
+    body_areas = list(_BASE_BODY_AREAS[species])
     versions = sections.get("lnz version", [])
     if len(versions) > 1:
         raise AssetError("Invalid [LNZ Version]")
@@ -580,7 +582,7 @@ def _enlargement_specs(sections: dict[str, list[str]], species: str, sizes: list
         ("extra head balls", True),
     )
     if version > 1:
-        for name, is_head in groups:
+        for group, (name, is_head) in enumerate(groups, 1):
             rows = sections.get(name, [])
             if len(rows) > 512:
                 raise AssetError("Body-area preview supports at most 512 entries per group")
@@ -589,6 +591,8 @@ def _enlargement_specs(sections: dict[str, list[str]], species: str, sizes: list
                 if not 0 <= ball < 512:
                     raise AssetError(f"Invalid [{name}] ball index")
                 if ball < len(sizes):
+                    # Original table 0x5aaa98 has an unnamed category at slot 16.
+                    body_areas[ball] = group + (group >= 16)
                     included = is_head if area == "head" else name in (
                         "right hand balls", "left hand balls", "right foot balls", "left foot balls")
                     if included:
@@ -598,6 +602,7 @@ def _enlargement_specs(sections: dict[str, list[str]], species: str, sizes: list
     for whisker in whisker_specs(sections, 512):
         target = whisker["end"]
         if target < len(sizes):
+            body_areas[target] = 14
             if area == "head":
                 members.add(target)
             else:
@@ -614,7 +619,8 @@ def _enlargement_specs(sections: dict[str, list[str]], species: str, sizes: list
         if row["ball"] < len(sizes):
             offsets[row["ball"]] = row["size"]
     return {"percent": percent, "balance": balance,
-            **({"pivot": defaults[species][0]} if area == "head" else {}), "balls": sorted(members),
+            **({"pivot": defaults[species][0], "bodyAreas": body_areas} if area == "head" else {}),
+            "balls": sorted(members),
             "baseSizes": sizes, "sizeOffsets": offsets}
 
 
@@ -622,6 +628,9 @@ def head_specs(sections: dict[str, list[str]], species: str, sizes: list[int]) -
     return _enlargement_specs(sections, species, sizes, "head")
 
 
+# Original 0x48afb0 copies these 67 signed DWORDs (8-byte records) into field74.
+# Cat/dog tables: 0x5aab44 / 0x5aad5c. Named overrides: 0x48b100;
+# whisker-end category 14 store: 0x46e834. No membership-derived area IDs.
 _BASE_BODY_AREAS = {
     "cat": (3, 2, 1, 1, 15, 15, 1, 15, 12, 12, 11, 11, 10, 9, 8, 8, 5, 5, 5, 4, 4, 4, 5, 4,
             8, 3, 2, 8, 8, 15, 15, 15, 3, 2, 7, 6, 8, 15, 10, 9, 15, 7, 6, 13, 13, 13, 13, 13,
@@ -1343,6 +1352,53 @@ class AssetStore:
         }
         model["source"]["appearance"] = "individual-saved-lnz"
         return model, adult.get("texture list", [])
+
+    def individual_raw_resources(self, breed_id: str, resource_frame_ids: list[int]) -> dict:
+        directory = self.raw_frame_directory(breed_id)
+        _, animations = animation_directory(b64decode(directory["encoded"]))
+        ends = []
+        total = 0
+        for offsets in animations:
+            total += len(offsets)
+            ends.append(total)
+        groups = {}
+        for frame_id in resource_frame_ids:
+            if type(frame_id) is not int or not 0 <= frame_id < total:
+                raise AssetError("Frame is outside the base species BHD")
+            group = bisect_right(ends, frame_id)
+            if group not in groups:
+                groups[group] = self.raw_frame_data(breed_id, group)
+        return {"directory": directory, "groups": list(groups.values())}
+
+    def raw_frame_directory(self, breed_id: str) -> dict:
+        species, _ = self.breeds[breed_id]
+        name = "Catz 5 Rez.dll" if species == "cat" else "Dogz 5 Rez.dll"
+        data = self.pe(self.resource_root / name).get("BHD", species.upper())
+        if len(data) > 1024 * 1024:
+            raise AssetError("Raw frame directory exceeds the 1 MiB inspection limit")
+        sizes, animations = animation_directory(data)
+        return {"species": species, "ballCount": len(sizes), "groupCount": len(animations),
+                "frameCount": sum(map(len, animations)), "encoded": b64encode(data).decode("ascii"),
+                "sha256": sha256(data).hexdigest(), "source": {"container": name, "resource": species.upper()}}
+
+    def raw_frame_data(self, breed_id: str, animation: int) -> dict:
+        species, _ = self.breeds[breed_id]
+        name = "Catz 5 Rez.dll" if species == "cat" else "Dogz 5 Rez.dll"
+        pe = self.pe(self.resource_root / name)
+        sizes, animations = animation_directory(pe.get("BHD", species.upper()))
+        if type(animation) is not int or not 0 <= animation < len(animations):
+            raise AssetError("Animation is outside the base species BHD")
+        offsets = animations[animation]
+        if len(offsets) > MAX_FRAME_TRACE:
+            raise AssetError("Raw animation exceeds the frame inspection limit")
+        resource = f"{species.upper()}{animation}"
+        data = pe.get("BDT", resource)
+        if len(data) > 16 * 1024 * 1024:
+            raise AssetError("Raw animation exceeds the 16 MiB inspection limit")
+        animation_frames(data, offsets, len(sizes))
+        return {"species": species, "animation": animation, "ballCount": len(sizes),
+                "frameOffsets": offsets, "encoded": b64encode(data).decode("ascii"),
+                "sha256": sha256(data).hexdigest(), "source": {"container": name, "resource": resource}}
 
     def orientation(self, breed_id: str, animation: int, ball: int) -> dict:
         species, path = self.breeds[breed_id]

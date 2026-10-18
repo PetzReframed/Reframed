@@ -1,0 +1,121 @@
+import { rotateNativeActorPoint } from "./texture-orientation.js";
+
+// Original Petz 5.exe SHA256:
+// 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
+// Read-only project PeFile + Capstone: GetCartesianCoordinates initial pass,
+// [456a8f,456c58), 457 bytes (456c35 is inside an instruction):
+// a5bd5fd65f0a19d2cfd2f313c1352cc3c60f4c7dbdc605134545aba31f546267.
+// Pins: 456a8f=8b4314; 456ab5=7523; 456b09=8b8550010000;
+// 456b1b=8b8495cc090000; 456b26=b800500000; 456b3a=8b8744050000;
+// 456b50=8b9744050000; 456b67=8b8f44050000; 456ba7=e8c4f4ffff;
+// 456bc4=e8a7f4ffff; 456bd0=8b8890900000; 456bd6=8b10;
+// 456be9=83ba3c32000000; 456bf6=85c9; 456c07=668902;
+// 456c0a=8b9744050000; 456c1d=668910; 456c25=66895002;
+// 456c2e=66895004; 456c52=0f8cb1feffff.
+//
+// apply(nodeKey,ballState,frame,capturedCount) mutates only output points/radii.
+// Synchronous world.getRawFrameNode(actor,key) returns the live XBallz receiver.
+// Receiver: field150 signed i32 base count; field9cc signed i32 added activity;
+// field188 signed i32 diameters; field9218 signed i32 diameter offsets;
+// own field184.field323c signed i32 small-ball flag (NOT fieldc.field184).
+// Embedded arrays model fixed native storage; individual slots are live.
+// BallState: field14 point scale plus field8/c/10 axis offsets, field3c radius
+// scale, fielda4/a8/ac/b0 auxiliary yaw/roll/pitch/tilt, field40/44/48/4c
+// primary yaw/roll/pitch/tilt. Rotation arithmetic reuses the native primitive;
+// its supported angle-table domain is -128..128, with no normalization.
+// frame.field544 -> live mutable {points:[[i16 X,Y,Z],...], rotations:[...]}.
+// The header pointer is reread for each coordinate load and once after the
+// radius store. Rotation bytes/packed trailing bytes are never touched.
+// frame.field144 is embedded mutable signed-short radius storage.
+// frame.initialScratchZ supplies the incoming signed i32 local_28 only if an
+// inactive ball occurs before any active one. It is observed at the first Z
+// store, never guessed from the destination. Later inactive balls retain the
+// last computed scratch Z. All short stores wrap; failures preserve writes.
+//
+// This is ONE projected pass: caller supplies the previously captured outer
+// count and a fresh mutable composed frame. No raw composition, heading,
+// head transforms, CalcAfterTilt, dynamic sizes, final clamps/bounds or cache
+// ownership. Scale sums and the auxiliary zero gate are captured before the
+// count test; base/activity, rotations, size operands and flag remain live.
+export function createNativeInitialFrameSizing(actor, world) {
+  const fail = message => { throw new Error(`Native initial frame sizing ${message}.`); };
+  const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
+    if (!Number.isInteger(value) || value < low || value > high) fail(`requires ${name}`);
+    return value;
+  };
+  const object = (value, name) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) fail(`requires ${name}`);
+    return value;
+  };
+  const indexed = (array, index, name) => {
+    if ((!Array.isArray(array) && !ArrayBuffer.isView(array)) ||
+        !Number.isInteger(array.length) || index < 0 || index >= array.length) {
+      fail(`requires ${name}[${index}]`);
+    }
+    return array;
+  };
+  const item = (array, index, name) => indexed(array, index, name)[index];
+  const short = value => (value << 16) >> 16;
+  const point = (header, ball) => item(object(header, "field544").points, ball, "points");
+  const rotation = (state, auxiliary) => {
+    // Native stack arguments are loaded tilt, roll, pitch, yaw, in that order.
+    const tilt = integer(state[auxiliary ? "fieldb0" : "field4c"], "rotation tilt");
+    const roll = integer(state[auxiliary ? "fielda8" : "field44"], "rotation roll");
+    const pitch = integer(state[auxiliary ? "fieldac" : "field48"], "rotation pitch");
+    const yaw = integer(state[auxiliary ? "fielda4" : "field40"], "rotation yaw");
+    return { yaw, pitch, roll, tilt };
+  };
+
+  function apply(nodeKey, ballState, frame, count) {
+    integer(count, "explicit captured count");
+    if (typeof world?.getRawFrameNode !== "function") fail("requires getRawFrameNode");
+    const result = world.getRawFrameNode(actor, nodeKey);
+    if (result && typeof result.then === "function") fail("requires synchronous getRawFrameNode");
+    const node = object(result, "receiver");
+    const state = object(ballState, "BallState");
+    const scale = integer(state.field14, "field14");
+    const sx = (integer(state.field8, "field8") + scale) | 0;
+    const sy = (integer(state.fieldc, "fieldc") + scale) | 0;
+    const sz = (integer(state.field10, "field10") + scale) | 0;
+    const auxiliary = integer(state.fielda4, "fielda4") !== 0 ||
+      integer(state.fielda8, "fielda8") !== 0 ||
+      integer(state.fieldac, "fieldac") !== 0 ||
+      integer(state.fieldb0, "fieldb0") !== 0;
+    if (count <= 0) return;
+    object(frame, "frame");
+    const radii = frame.field144;
+    let z;
+    for (let ball = 0; ball < count; ball++) {
+      const baseCount = integer(node.field150, "field150");
+      const active = ball < baseCount ||
+        integer(item(node.field9cc, (ball - baseCount) | 0, "field9cc"), "added activity") > 0;
+      let x, y, radius;
+      if (active) {
+        const coordinate = axis => integer(item(point(frame.field544, ball), axis, "point"),
+          "signed-short coordinate", -32768, 32767);
+        x = Math.imul(coordinate(0), sx) >> 8;
+        y = Math.imul(coordinate(1), sy) >> 8;
+        z = Math.imul(coordinate(2), sz) >> 8;
+        if (auxiliary) [x, y, z] = rotateNativeActorPoint([x, y, z], rotation(state, true));
+        [x, y, z] = rotateNativeActorPoint([x, y, z], rotation(state, false));
+        const offset = integer(item(node.field9218, ball, "field9218"), "diameter offset");
+        const diameter = integer(item(node.field188, ball, "field188"), "diameter");
+        const radiusScale = integer(state.field3c, "field3c");
+        const sum = (offset + diameter) | 0;
+        radius = Math.imul(radiusScale, sum) >> 9;
+        const small = integer(object(node.field184, "own field184").field323c, "field323c");
+        if (small !== 0 && radius <= 0 && sum > 0) radius = 1;
+      } else {
+        x = y = 0x5000;
+        radius = 0;
+      }
+      indexed(radii, ball, "field144")[ball] = short(radius);
+      const output = point(frame.field544, ball);
+      indexed(output, 0, "point")[0] = short(x);
+      indexed(output, 1, "point")[1] = short(y);
+      if (z === undefined) z = integer(frame.initialScratchZ, "initialScratchZ");
+      indexed(output, 2, "point")[2] = short(z);
+    }
+  }
+  return { apply };
+}

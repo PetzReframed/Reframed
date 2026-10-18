@@ -21,7 +21,7 @@ import { scanRecursiveHostChildren } from "/sprite-scene.js";
 import { findFavoriteSprite, findFavoriteToy } from "/favorite-toy.js";
 import { createToyProbeSample, probeToySearch } from "/toy-probe.js";
 import { createTugExecution, createTugPlanToken, planPhasePosition } from "/tug-execution.js";
-import { createTugExecutionSample, createTugAcquisitionSample, createTugStackSample, createTugPlaybackSample, createTugFrameSample, createTugLayeredSample, createTugSchedulingSample, createTugPrimaryActionSample, createTugGazeDialogSample, createTugSpatialSample, createTugSoundSample, createTugResourceSample, createTugFrameCacheSample, probeTugExecution } from "/tug-execution-probe.js";
+import { createTugExecutionSample, createTugAcquisitionSample, createTugStackSample, createTugPlaybackSample, createTugFrameSample, createTugLayeredSample, createTugSchedulingSample, createTugPrimaryActionSample, createTugGazeDialogSample, createTugSpatialSample, createTugSoundSample, createTugResourceSample, createTugFrameCacheSample, createTugRawModificationSample, createTugRawAnatomySample, createTugBaseSizesSample, createTugFrameSizingSample, probeTugExecution } from "/tug-execution-probe.js";
 import { createTugRewardLearning, reinforceAssociation } from "/tug-reward.js";
 import runNativeResetTests from "/tests/native-action-resets.test.js";
 import runNativeDockingTests from "/tests/native-docking-actions.test.js";
@@ -74,6 +74,74 @@ import runNativeActionResidencyTests from "/tests/native-action-residency.test.j
 import runNativeFrameDataDestructionTests from "/tests/native-frame-data-destruction.test.js";
 import runNativeRawFrameCacheTests from "/tests/native-raw-frame-cache.test.js";
 import runNativeRawFrameReleaseTests from "/tests/native-raw-frame-release.test.js";
+import runNativeRawFrameModificationTests from "/tests/native-raw-frame-modification.test.js";
+import runNativeRawBallModifiersTests from "/tests/native-raw-ball-modifiers.test.js";
+import runNativeRawFrameAlignmentTests from "/tests/native-raw-frame-alignment.test.js";
+import runRawFrameDataTests from "/tests/raw-frame-data.test.js";
+import runNativeRawBodyLegsTests from "/tests/native-raw-body-legs.test.js";
+import runNativeRawFaceHeadTests from "/tests/native-raw-face-head.test.js";
+import runNativeRawEarsFeetTests from "/tests/native-raw-ears-feet.test.js";
+import runNativeBaseBallSizesTests from "/tests/native-base-ball-sizes.test.js";
+import runRawFrameDirectoryTests from "/tests/raw-frame-directory.test.js";
+import runRawFrameSizeDataTests from "/tests/raw-frame-size-data.test.js";
+import runNativeFatnessOffsetsTests from "/tests/native-fatness-offsets.test.js";
+import runSimulationClockTests from "/tests/simulation-clock.test.js";
+import runNativeFramePoseTests from "/tests/native-frame-pose.test.js";
+import runNativeCatLegExtensionsTests from "/tests/native-cat-leg-extensions.test.js";
+import runNativeDogLegExtensionsTests from "/tests/native-dog-leg-extensions.test.js";
+import runNativeSpeciesPoseModsTests from "/tests/native-species-pose-mods.test.js";
+import runNativeRawFrameCompositionTests from "/tests/native-raw-frame-composition.test.js";
+import runNativeCartesianPoseCacheTests from "/tests/native-cartesian-pose-cache.test.js";
+import runNativeExecutionCartesianStateTests from "/tests/native-execution-cartesian-state.test.js";
+import runBrowserFileLibraryTests from "/tests/browser-file-library.test.js";
+import runBrowserFileBackupTests from "/tests/browser-file-backup.test.js";
+import runNativeRetainedVectorTests from "/tests/native-retained-vector.test.js";
+import runNativeRetainedDestructionTests from "/tests/native-retained-destruction.test.js";
+import runNativeReferenceLinkTests from "/tests/native-reference-link.test.js";
+import runNativeCartesianBuffersTests from "/tests/native-cartesian-buffers.test.js";
+import runNativeCartesianInvalidationTests from "/tests/native-cartesian-invalidation.test.js";
+import runNativeActorCacheHostTests from "/tests/native-actor-cache-host.test.js";
+import runCartesianLifecycleHostTests from "/tests/cartesian-lifecycle-host.test.js";
+import runNativeFrameBoundsTests from "/tests/native-frame-bounds.test.js";
+import runNativeLivePoseTests from "/tests/native-live-pose.test.js";
+import runNativeLiveFrameHostTests from "/tests/native-live-frame-host.test.js";
+import runNativeLiveAnatomyTests from "/tests/native-live-anatomy.test.js";
+import runNativeLiveHeadTests from "/tests/native-live-head.test.js";
+import runNativeLiveMoveProjectTests from "/tests/native-live-move-project.test.js";
+import runNativeLiveCoordinateTransformTests from "/tests/native-live-coordinate-transform.test.js";
+import runNativeLiveHeadRotationTests from "/tests/native-live-head-rotation.test.js";
+import runNativeLiveFeetTests from "/tests/native-live-feet.test.js";
+import runNativeLiveSizingTests from "/tests/native-live-sizing.test.js";
+import runNativeLiveAddedPoseTests from "/tests/native-live-added-pose.test.js";
+import runNativeBallStateConstructionTests from "/tests/native-ball-state-construction.test.js";
+import runNativeLiveCartesianCacheTests from "/tests/native-live-cartesian-cache.test.js";
+import runNativeRawFrameStorageTests from "/tests/native-raw-frame-storage.test.js";
+import runNativeLiveRawResourcesTests from "/tests/native-live-raw-resources.test.js";
+import runNativeIndividualResourcesTests from "/tests/native-individual-resources.test.js";
+import runNativeIndividualRenderingTests from "/tests/native-individual-rendering.test.js";
+import runNativeRawMemoryTests from "/tests/native-raw-memory.test.js";
+import runNativeMemoryDestructionTests from "/tests/native-memory-destruction.test.js";
+import runNativeGeometryRebuildTests from "/tests/native-geometry-rebuild.test.js";
+import runNativeAddedBallInitializationTests from "/tests/native-added-ball-initialization.test.js";
+import runNativeBallFrameConstructionTests from "/tests/native-ball-frame-construction.test.js";
+import runNativeBallFrameDestructionTests from "/tests/native-ball-frame-destruction.test.js";
+import runNativeBallzFrameAllocationTests from "/tests/native-ballz-frame-allocation.test.js";
+import runNativeInitialFrameSizingTests from "/tests/native-initial-frame-sizing.test.js";
+import runNativeDynamicBallSizesTests from "/tests/native-dynamic-ball-sizes.test.js";
+import { createNativeFatnessOffsets } from "/native-fatness-offsets.js";
+import { createNativeInitialFrameSizing } from "/native-initial-frame-sizing.js";
+import { createNativeDynamicBallSizes } from "/native-dynamic-ball-sizes.js";
+import { createNativeBaseBallSizes } from "/native-base-ball-sizes.js";
+import { decodeRawFrameDirectory } from "/raw-frame-directory.js";
+import { decodeRawFrameSizeChanges } from "/raw-frame-size-data.js";
+import { createNativeRawFrameModification } from "/native-raw-frame-modification.js";
+import { createNativeRawBallModifiers } from "/native-raw-ball-modifiers.js";
+import { createNativeRawFrameAlignment } from "/native-raw-frame-alignment.js";
+import { createNativeRawBodyLegs } from "/native-raw-body-legs.js";
+import { createNativeRawFaceHead } from "/native-raw-face-head.js";
+import { createNativeRawEarsFeet } from "/native-raw-ears-feet.js";
+import { readRawFrameGroupHeader, decodeRawBallFrame } from "/raw-frame-data.js";
+import { rotateNativeAddedOffset } from "/texture-orientation.js";
 import { createTransitionModel } from "/transitions.js";
 import { normalizePetzAngle, YawMotion, headAimTrace } from "/motion.js";
 import { createNativeDepthOrderState } from "/renderer.js";
@@ -82,7 +150,7 @@ import { startNativeLayeredAction, stepNativeSecondaryFrames, applyNativeFudgerT
   dispatchNativeSceneContacts,
   consumeNativeDownloadAreaContact, rasterNativeFootSprite, setNativeActorDrawRect, setNativeActorHoldPoint,
   stepNativePrimaryUpdate, stepNativePostPublicationTail,
-  NativeFrameBoundsCache } from "/texture-body.js";
+  NativeFrameBoundsCache, prepareBodyModel } from "/texture-body.js";
 
 const results = [];
 const op = (command, ...args) => ({ command, arguments: args });
@@ -153,6 +221,60 @@ await runNativeActionResidencyTests(test, equal, assert);
 await runNativeFrameDataDestructionTests(test, equal, assert);
 await runNativeRawFrameCacheTests(test, equal, assert);
 await runNativeRawFrameReleaseTests(test, equal, assert);
+await runNativeRawFrameModificationTests(test, equal, assert);
+await runNativeRawBallModifiersTests(test, equal, assert);
+await runNativeRawFrameAlignmentTests(test, equal, assert);
+await runRawFrameDataTests(test, equal, assert);
+await runNativeRawBodyLegsTests(test, equal, assert);
+await runNativeRawFaceHeadTests(test, equal, assert);
+await runNativeRawEarsFeetTests(test, equal, assert);
+await runNativeBaseBallSizesTests(test, equal, assert);
+await runRawFrameDirectoryTests(test, equal, assert);
+await runRawFrameSizeDataTests(test, equal, assert);
+await runNativeFatnessOffsetsTests(test, equal, assert);
+await runSimulationClockTests(test, equal, assert);
+await runNativeFramePoseTests(test, equal, assert);
+await runNativeCatLegExtensionsTests(test, equal, assert);
+await runNativeDogLegExtensionsTests(test, equal, assert);
+await runNativeSpeciesPoseModsTests(test, equal, assert);
+await runNativeRawFrameCompositionTests(test, equal, assert);
+await runNativeCartesianPoseCacheTests(test, equal, assert);
+await runNativeExecutionCartesianStateTests(test, equal, assert);
+await runBrowserFileLibraryTests(test, equal, assert);
+await runBrowserFileBackupTests(test, equal, assert);
+await runNativeRetainedVectorTests(test, equal, assert);
+await runNativeRetainedDestructionTests(test, equal, assert);
+await runNativeReferenceLinkTests(test, equal, assert);
+await runNativeCartesianBuffersTests(test, equal, assert);
+await runNativeCartesianInvalidationTests(test, equal, assert);
+await runNativeActorCacheHostTests(test, equal, assert);
+await runCartesianLifecycleHostTests(test, equal, assert);
+await runNativeFrameBoundsTests(test, equal, assert);
+await runNativeLivePoseTests(test, equal, assert);
+await runNativeLiveFrameHostTests(test, equal, assert);
+await runNativeLiveAnatomyTests(test, equal, assert);
+await runNativeLiveHeadTests(test, equal, assert);
+await runNativeLiveMoveProjectTests(test, equal, assert);
+await runNativeLiveCoordinateTransformTests(test, equal, assert);
+await runNativeLiveHeadRotationTests(test, equal, assert);
+await runNativeLiveFeetTests(test, equal, assert);
+await runNativeLiveSizingTests(test, equal, assert);
+await runNativeLiveAddedPoseTests(test, equal, assert);
+await runNativeBallStateConstructionTests(test, equal, assert);
+await runNativeLiveCartesianCacheTests(test, equal, assert);
+await runNativeRawFrameStorageTests(test, equal, assert);
+await runNativeLiveRawResourcesTests(test, equal, assert);
+await runNativeIndividualResourcesTests(test, equal, assert);
+await runNativeIndividualRenderingTests(test, equal, assert);
+await runNativeRawMemoryTests(test, equal, assert);
+await runNativeMemoryDestructionTests(test, equal, assert);
+await runNativeGeometryRebuildTests(test, equal, assert);
+await runNativeAddedBallInitializationTests(test, equal, assert);
+await runNativeBallFrameConstructionTests(test, equal, assert);
+await runNativeBallFrameDestructionTests(test, equal, assert);
+await runNativeBallzFrameAllocationTests(test, equal, assert);
+await runNativeInitialFrameSizingTests(test, equal, assert);
+await runNativeDynamicBallSizesTests(test, equal, assert);
 const run = (body, seed = 1) => runTrace(script(body), [], noCalls, seed);
 const traitState = { base: 50, modifier: 12, period: 60, stamp: 0, flag12: 0 };
 const barkingInput = Object.freeze({ age: 12, petField4900: -1, searchContext: 0, adjective1: 1,
@@ -1261,6 +1383,528 @@ const spatialSample = (kind = "pickup") => createTugSpatialSample(kind, stackCom
 const nativeSoundSample = (kind = "pickup") => createTugSoundSample(kind, stackCommands);
 const resourceSample = (kind = "pickup") => createTugResourceSample(kind, stackCommands);
 const frameCacheSample = (kind = "pickup") => createTugFrameCacheSample(kind, stackCommands);
+const rawModificationSample = (kind = "pickup") => createTugRawModificationSample(kind, stackCommands);
+const rawAnatomySample = (kind = "pickup", species) => createTugRawAnatomySample(kind, stackCommands, species);
+const baseSizesSample = (kind = "pickup") => createTugBaseSizesSample(kind, stackCommands);
+const frameSizingSample = (kind = "pickup") => createTugFrameSizingSample(kind, stackCommands);
+for (const kind of ["pickup", "swat"]) await test(`live ${kind} frame sizing combines BHD, fatness, changes, eyes and added references without modifying cached raw coordinates`, () => {
+  const sample = frameSizingSample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
+  assert(before.length < 65536, "Live frame sizing must fit the actual inspector budget");
+  equal(JSON.stringify(sample), before);
+  const sized = result.frameSizing.frames;
+  equal(sized.length, 3);
+  equal(sized[0], sized[1]);
+  equal(sized.map(frame => frame.radii.slice(0, 2)), [[25, 24], [25, 24], [29, 29]]);
+  equal(sized.map(frame => frame.radii.slice(67)), [[29, 34], [29, 34], [33, 39]]);
+  equal(sized[0].points[0], kind === "pickup" ? [-72, -62, -134] : [-68, -56, -137]);
+  equal(sized[0].points[67], [12, 17, 45]);
+  equal(sized[0].points[68], [20480, 20480, 45]);
+  equal(sized[0].rotations.slice(67), [[0, 0, 0], [0, 0, 0]]);
+  assert(sized.every(frame => frame.radii.every(radius => Number.isInteger(radius) && radius >= 0 && radius <= 64)), "Native radius clamp");
+  equal(result.frameSizing.evaluations.map(row => row.name), Array.from({ length: 3 }, () =>
+    ["setFatness", "initialFrameSizing", "dynamicBallSizes"]).flat());
+  const baseline = probeTugExecution(baseSizesSample(kind));
+  equal(result.resourceLifecycle.memories["base-group"].header.frames, baseline.resourceLifecycle.memories["base-group"].header.frames);
+  equal(result.resourceLifecycle.nodes.base.field188.slice(67), [4, 10]);
+  equal(result.resourceLifecycle.nodes.base.field9214, 75);
+  equal(result.baseBallSizes.evaluations.length, 2);
+  equal(result.rawFrameModification.evaluations.length, 10);
+  equal(result.playback.evaluations.at(-1).result.outstandingLocks, 0);
+  assert(Object.values(result.resourceLifecycle.memories).every(memory => memory.fieldc === 0), "Sizing releases its frame locks");
+});
+await test("live frame sizing is default-off and validates its explicit dependency", () => {
+  equal(probeTugExecution(baseSizesSample()).frameSizing, null);
+  const sample = frameSizingSample(); sample.useNativeFrameSizing = "true";
+  rejectsFood(() => probeTugExecution(sample), "useNativeFrameSizing must be a boolean");
+  sample.useNativeFrameSizing = true; sample.useNativeBaseBallSizes = false;
+  rejectsFood(() => probeTugExecution(sample), "requires useNativeBaseBallSizes");
+});
+await test("BHD import preserves the added-size tail and the native initializer only modifies base entries", () => {
+  const sample = frameSizingSample(); sample.operations = [sample.operations[0], sample.operations[0]];
+  const sizes = probeTugExecution(sample).resourceLifecycle.nodes.base.field188;
+  equal(sizes.slice(0, 3), [48, 47, 42]); equal(sizes.slice(67), [4, 10]);
+});
+await test("sizing rejects missing state, geometry and unsupported output bounds without changing caller data", () => {
+  for (const change of [
+    sample => { delete sample.runtimeInputs.frameSizing.base.state.field3c; },
+    sample => { sample.runtimeInputs.frameSizing.base.addedRotations.pop(); },
+    sample => { sample.runtimeInputs.resourceLifecycle.nodes.base.field10c0 = 3; },
+  ]) {
+    const sample = frameSizingSample(); change(sample); const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), "requires");
+    equal(JSON.stringify(sample), before);
+  }
+});
+for (const kind of ["pickup", "swat"]) await test(`packed BHD ${kind} initializes native base sizes once and exposes ordered frame-size changes`, () => {
+  const sample = baseSizesSample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
+  assert(before.length < 65536, "BHD and BDT preset must fit the actual UI budget");
+  equal(JSON.stringify(sample), before);
+  equal(result.baseBallSizes.evaluations.map(row => row.name), ["loadRawFrameDirectory", "initializeBaseBallSizes"]);
+  const directory = result.baseBallSizes.directories.base, node = result.resourceLifecycle.nodes.base;
+  equal([directory.ballCount, directory.groups.length, directory.frameCount, directory.frameTableOffset], [67, 1, 8, 3174]);
+  equal(directory.sizes, Array.from({ length: 67 }, (_, ball) => 40 + ball));
+  equal(node.field188.slice(0, 9), [48, 47, 42, 51, 50, 45, 55, 54, 48]);
+  equal(node.field138, Array(8).fill(0));
+  const header = result.resourceLifecycle.memories["base-cache"].header;
+  equal(header.fieldc66, directory.frameOffsets);
+  equal(header.fieldae, [8]);
+  equal(header.field496, ["base-group"]);
+  const frames = Object.values(result.resourceLifecycle.memories["base-group"].header.frames);
+  equal(frames.length, 8);
+  for (const frame of frames) equal(frame.sizeChanges, [{ ball: 0, delta: -3 }, { ball: 1, delta: 7 }, { ball: 0, delta: 2 }]);
+  equal(frames[0].points[0], kind === "pickup" ? [-57, -70, -89] : [-54, -64, -91]);
+  equal(result.rawFrameModification.evaluations.length, 10);
+  equal(result.rawFrameCache.managers.manager.field34, 6180);
+  equal(result.playback.evaluations.at(-1).result.outstandingLocks, 0);
+  assert(Object.values(result.resourceLifecycle.memories).every(memory => memory.fieldc === 0), "Balanced locks");
+});
+for (const kind of ["pickup", "swat"]) await test(`BHD-initialized ${kind} remains compatible with the complete anatomy/playback lifecycle`, () => {
+  const sample = baseSizesSample(kind), baselineSample = rawAnatomySample(kind);
+  sample.operations = [sample.operations[0], ...baselineSample.operations];
+  const result = probeTugExecution(sample), baseline = probeTugExecution(baselineSample);
+  const frames = value => value.playback.evaluations.filter(row => row.operation.op === "frameStep")
+    .map(row => [row.result, row.actorFields.field31b8]);
+  equal(frames(result), frames(baseline));
+  equal(result.randomSamples, baseline.randomSamples);
+  equal(result.soundPlayback.handles, baseline.soundPlayback.handles);
+  equal(result.resourceLifecycle.nodes.downloaded.field4, "downloaded");
+  equal(result.playback.evaluations.at(-1).result.outstandingLocks, 0);
+});
+await test("base-size initialization is default-off and requires a boolean cache-enabled mode", () => {
+  equal(probeTugExecution(rawAnatomySample()).baseBallSizes, null);
+  const sample = baseSizesSample();
+  sample.useNativeBaseBallSizes = "true";
+  rejectsFood(() => probeTugExecution(sample), "useNativeBaseBallSizes must be a boolean");
+  sample.useNativeBaseBallSizes = true; sample.useNativeRawFrameCache = false;
+  rejectsFood(() => probeTugExecution(sample), "require useNativeRawFrameCache");
+});
+await test("explicit repeated native size initialization compounds but a fresh directory reload resets source sizes", () => {
+  const sample = baseSizesSample(), load = sample.operations[0];
+  sample.operations = [load, { op: "initializeBaseBallSizes", node: "base" }];
+  equal(probeTugExecution(sample).resourceLifecycle.nodes.base.field188.slice(0, 3), [57, 54, 42]);
+  sample.operations = [load, load];
+  equal(probeTugExecution(sample).resourceLifecycle.nodes.base.field188.slice(0, 3), [48, 47, 42]);
+  sample.runtimeInputs.resourceLifecycle.nodes.base.field184 = 0;
+  sample.operations = [load];
+  equal(probeTugExecution(sample).resourceLifecycle.nodes.base.field188.slice(0, 3), [40, 41, 42]);
+});
+await test("BHD binding sign-extends source size words before native signed32 initialization", () => {
+  const sample = baseSizesSample(), source = sample.runtimeInputs.baseBallSizes.directories.base;
+  const bytes = Uint8Array.from(atob(source.encoded), value => value.charCodeAt(0)), data = new DataView(bytes.buffer);
+  for (const [ball, size] of [65535, 32768, 32767].entries()) data.setUint16(38 + ball * 2, size, true);
+  source.encoded = btoa(String.fromCharCode(...bytes));
+  sample.operations = [sample.operations[0]];
+  const result = probeTugExecution(sample);
+  equal(result.baseBallSizes.directories.base.sizes.slice(0, 3), [65535, 32768, 32767]);
+  equal(result.resourceLifecycle.nodes.base.field188.slice(0, 3), [-1, -37683, 32767]);
+  sample.runtimeInputs.resourceLifecycle.nodes.base.field184 = 0;
+  equal(probeTugExecution(sample).resourceLifecycle.nodes.base.field188.slice(0, 3), [-1, -32768, 32767]);
+});
+await test("directory loading rejects cached groups, locks and mismatched frame allocations without changing caller input", () => {
+  for (const change of [
+    sample => sample.operations.push({ op: "loadRawFrameDirectory", node: "base" }),
+    sample => { sample.runtimeInputs.resourceLifecycle.memories["base-cache"].fieldc = 1; },
+    sample => { sample.runtimeInputs.resourceLifecycle.nodes.base.field144.pop(); },
+    sample => { sample.runtimeInputs.resourceLifecycle.nodes.base.field154 = 9; },
+    sample => {
+      const source = sample.runtimeInputs.baseBallSizes.directories.base;
+      const bytes = Uint8Array.from(atob(source.encoded), value => value.charCodeAt(0));
+      new DataView(bytes.buffer).setUint16(2, 12, true);
+      source.encoded = btoa(String.fromCharCode(...bytes));
+    },
+  ]) {
+    const sample = baseSizesSample(); change(sample);
+    const before = JSON.stringify(sample);
+    rejectsFood(() => probeTugExecution(sample), "requires");
+    equal(JSON.stringify(sample), before);
+  }
+});
+await test("BHD binding rejects an unsupported native cache group count", () => {
+  const sample = baseSizesSample(), source = sample.runtimeInputs.baseBallSizes.directories.base;
+  const bytes = Uint8Array.from(atob(source.encoded), value => value.charCodeAt(0)), data = new DataView(bytes.buffer);
+  data.setUint16(172, 501, true); data.setUint16(174, 0, true); data.setUint16(1174, 8, true);
+  source.encoded = btoa(String.fromCharCode(...bytes));
+  rejectsFood(() => probeTugExecution(sample), "at most 500 raw frame groups");
+});
+await test("BHD transport checks the exact 1 MiB decoded boundary", () => {
+  for (const extra of [0, 2]) {
+    const sample = baseSizesSample(), source = sample.runtimeInputs.baseBallSizes.directories.base;
+    const original = atob(source.encoded);
+    source.encoded = btoa(original + "\0".repeat(1024 * 1024 + extra - original.length));
+    sample.operations = [sample.operations[0]];
+    if (extra) rejectsFood(() => probeTugExecution(sample), "1 MiB packed frame directory");
+    else equal(probeTugExecution(sample).resourceLifecycle.nodes.base.field188[0], 48);
+  }
+});
+await test("packed size trailers reject invalid rows and non-increasing frame bounds explicitly", () => {
+  const sample = baseSizesSample(), load = sample.runtimeInputs.rawFrameCache.loads["Frames\\base\\0.bdt"];
+  const bytes = Uint8Array.from(atob(load.encoded), value => value.charCodeAt(0));
+  new DataView(bytes.buffer).setInt16(84 + 14 + 67 * 10, 68, true);
+  load.encoded = btoa(String.fromCharCode(...bytes));
+  rejectsFood(() => probeTugExecution(sample), "count");
+  const unordered = baseSizesSample();
+  unordered.runtimeInputs.rawFrameCache.loads["Frames\\base\\0.bdt"].frameOffsets[1] = 84;
+  rejectsFood(() => probeTugExecution(unordered), "increasing packed offsets");
+});
+const anatomyStageNames = ["updateAlignment", "extendBody", "extendLegs", "extendFace", "enlargeHead",
+  "extendEars", "enlargeFeet", "moveBallz", "projectBallz", "modifyRawBallzData"];
+for (const species of ["cat", "dog"]) for (const kind of ["pickup", "swat"]) {
+  await test(`raw ${species} anatomy ${kind} completes all stages on shared packed frames without changing scheduling`, () => {
+    const sample = rawAnatomySample(kind, species), before = JSON.stringify(sample);
+    assert(before.length < 65536, "All eight 67-ball frames must fit the actual input budget");
+    equal(sample.stackCommands.map(row => row.argument_count), stackCommands.map(row => row.argument_count));
+    assert(sample.stackCommands.every(row => Object.keys(row).join() === "argument_count"), "Only informational command fields omitted");
+    const result = probeTugExecution(sample), baseline = probeTugExecution(rawModificationSample(kind));
+    equal(JSON.stringify(sample), before);
+    equal(result.rawFrameModification.evaluations.map(row => row.name), anatomyStageNames);
+    equal(result.rawFrameModification.evaluations.slice(0, 7).map(row => row.args[0]), Array(7).fill(species));
+    equal(result.randomSamples, baseline.randomSamples);
+    equal(result.soundPlayback.handles, baseline.soundPlayback.handles);
+    const playback = value => value.playback.evaluations.filter(row => row.operation.op === "frameStep")
+      .map(row => [row.result, row.actorFields.field31b8]);
+    equal(playback(result), playback(baseline));
+    const memories = result.resourceLifecycle.memories, frames = memories["base-group"].header.frames;
+    equal(Object.keys(frames).length, 8);
+    for (const frame of Object.values(frames)) {
+      equal(frame.points.length, 67);
+      equal(frame.rotations, Array.from({ length: 67 }, () => [7, -13, 21]));
+      assert(frame.points.every(point => point.every(value => Number.isInteger(value) && value >= -32768 && value <= 32767)),
+        "Every modified coordinate remains a signed short");
+    }
+    equal(frames[84].points[0], species === "cat" ? [-57, -70, -89] : [-54, -64, -91]);
+    equal(result.resourceLifecycle.nodes.base.field144, Array(8).fill(species === "cat" ? -5 : -62));
+    equal(result.playback.evaluations.at(-2).result, species === "cat" ? { x: 117, y: 79, z: 96 } : { x: 110, y: 73, z: -37 });
+    equal([result.rawFrameCache.managers.manager.field34, result.rawFrameCache.managers.manager.field38], [6084, 6084]);
+    assert(Object.values(memories).every(memory => memory.fieldc === 0), "All raw/header locks balance");
+    equal(result.playback.evaluations.at(-1).result.outstandingLocks, 0);
+  });
+}
+for (const species of ["cat", "dog"]) await test(`raw ${species} anatomy warm cache does not compound transformations`, () => {
+  const sample = rawAnatomySample("pickup", species);
+  sample.operations = [{ op: "acquireRawFrame", frame: 8 }, { op: "releaseRawFrame", frame: 8 }];
+  const cold = probeTugExecution(sample);
+  sample.operations.push({ op: "acquireRawFrame", frame: 8 }, { op: "releaseRawFrame", frame: 8 });
+  const warm = probeTugExecution(sample);
+  equal(warm.rawFrameModification.evaluations.map(row => row.name), anatomyStageNames);
+  equal(warm.resourceLifecycle.memories["base-group"].header.frames, cold.resourceLifecycle.memories["base-group"].header.frames);
+  equal(warm.resourceLifecycle.nodes.base.field144, cold.resourceLifecycle.nodes.base.field144);
+  assert(Object.values(warm.resourceLifecycle.memories).every(memory => memory.fieldc === 0), "Balanced warm locks");
+});
+await test("raw anatomy rejects unsupported species and missing reached parameters without mutating source snapshots", () => {
+  rejectsFood(() => rawAnatomySample("pickup", "bird"), "cat or dog");
+  const sample = rawAnatomySample();
+  delete sample.runtimeInputs.resourceLifecycle.nodes.base.fieldc.field184.field118dc;
+  const before = JSON.stringify(sample);
+  rejectsFood(() => probeTugExecution(sample), "field118dc");
+  equal(JSON.stringify(sample), before);
+});
+for (const kind of ["pickup", "swat"]) await test(`raw modification ${kind} decodes and mutates cold frames before shared playback reads`, () => {
+  const sample = rawModificationSample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
+  assert(before.length < 65536, "Raw modification preset must fit the actual input budget");
+  equal(JSON.stringify(sample), before);
+  equal(sample.runtimeInputs.rawFrameCache.modifications, undefined);
+  equal(sample.runtimeInputs.rawFrameCache.loads["Frames\\base\\0.bdt"].header, undefined);
+  equal(result.rawFrameModification.evaluations.map(row => row.name), ["moveBallz", "projectBallz", "modifyRawBallzData"]);
+  const first = result.resourceLifecycle.memories["base-group"].header.frames[84];
+  equal(first.points, [[66, 16, 40], [0, 0, 0]]);
+  equal(first.rotations, [[0, 0, 0], [0, 0, 0]]);
+  equal(first.trailingBytes, [0, 0]);
+  equal(first.fieldc, 1);
+  equal(result.playback.evaluations.at(-2).result, { x: -42, y: -7, z: 11 });
+  equal(result.playback.evaluations.at(-1).result, { liveGroups: ["root-group", "base-group"], outstandingLocks: 0 });
+  equal([result.rawFrameCache.managers.manager.field34, result.rawFrameCache.managers.manager.field38], [884, 884]);
+  equal(result.resourceLifecycle.memories["base-group"].field8, 372);
+  equal(result.rawFrameCache.events.filter(row => row.name === "load").length, 1);
+  const baseline = probeTugExecution(frameCacheSample(kind));
+  equal(result.randomSamples, baseline.randomSamples);
+  equal(result.soundPlayback.handles, baseline.soundPlayback.handles);
+  const frames = value => value.playback.evaluations.filter(row => row.operation.op === "frameStep")
+    .map(row => [row.result, row.actorFields.field31b8]);
+  equal(frames(result), frames(baseline));
+});
+await test("raw modification warm acquisitions retain modified pointer identity without reapplying rules", () => {
+  const sample = rawModificationSample();
+  sample.operations = [{ op: "acquireRawFrame", frame: 8 }, { op: "releaseRawFrame", frame: 8 },
+    { op: "acquireRawFrame", frame: 8 }, { op: "releaseRawFrame", frame: 8 }];
+  const result = probeTugExecution(sample);
+  equal(result.playback.evaluations[0].result.points[0], [66, 16, 40]);
+  equal(result.playback.evaluations[2].result.points[0], [66, 16, 40]);
+  equal(result.rawFrameModification.evaluations.filter(row => row.name === "modifyRawBallzData").length, 1);
+  equal(result.resourceLifecycle.memories["base-group"].fieldc, 0);
+});
+await test("raw modification decoded frame flags also drive sequence expansion through the same cache", () => {
+  const sample = rawModificationSample();
+  sample.operations = [{ op: "queueScript", words: [0x40000034, 13, 0x40000063] }, { op: "rawFrameCacheResources" }];
+  const result = probeTugExecution(sample);
+  equal(result.rawFrameCache.events.filter(row => row.name === "acquire").map(row => row.frame), [13, 14, 15]);
+  equal(result.rawFrameCache.events.filter(row => row.name === "release").map(row => row.frame), [13, 14, 15]);
+  equal(result.playback.evaluations.at(-1).result.outstandingLocks, 0);
+});
+await test("raw modification packed headers retain native validation and error codes", () => {
+  for (const [change, expected] of [
+    [bytes => { new DataView(bytes.buffer).setInt16(4, 14, true); }, 10],
+    [bytes => { new DataView(bytes.buffer).setInt32(0, bytes.length + 1, true); }, 9],
+    [bytes => { bytes[6] = 0; }, 9],
+  ]) {
+    const sample = rawModificationSample(), load = sample.runtimeInputs.rawFrameCache.loads["Frames\\base\\0.bdt"];
+    const bytes = Uint8Array.from(atob(load.encoded), value => value.charCodeAt(0));
+    change(bytes); load.encoded = btoa(String.fromCharCode(...bytes));
+    sample.operations = [{ op: "acquireRawFrame", frame: 8 }];
+    const before = JSON.stringify(sample);
+    let error;
+    try { probeTugExecution(sample); } catch (cause) { error = cause; }
+    equal(error?.nativeCode, expected);
+    equal(JSON.stringify(sample), before);
+  }
+});
+await test("raw modification malformed packed frames never fall back to observed geometry", () => {
+  for (const [change, message] of [
+    [load => { load.ballCount = 0; }, "bounded packed raw-frame"],
+    [load => { load.frameOffsets = []; }, "bounded packed raw-frame"],
+    [load => { load.frameOffsets = [0]; }, "indexed packed raw frame"],
+    [load => { load.header = {}; }, "bounded packed raw-frame"],
+  ]) {
+    const sample = rawModificationSample();
+    change(sample.runtimeInputs.rawFrameCache.loads["Frames\\base\\0.bdt"]);
+    sample.operations = [{ op: "acquireRawFrame", frame: 8 }];
+    rejectsFood(() => probeTugExecution(sample), message);
+  }
+});
+await test("raw modification is default-off and requires the raw-frame cache", () => {
+  equal(probeTugExecution(frameCacheSample()).rawFrameModification, null);
+  const sample = rawModificationSample();
+  sample.useNativeRawFrameModification = "true";
+  rejectsFood(() => probeTugExecution(sample), "useNativeRawFrameModification must be a boolean");
+  sample.useNativeRawFrameModification = true; sample.useNativeRawFrameCache = false;
+  rejectsFood(() => probeTugExecution(sample), "requires useNativeRawFrameCache");
+});
+await test("packed raw-frame transport checks the exact decoded 16 MiB boundary", () => {
+  const length = 4 * Math.ceil(16 * 1024 * 1024 / 3);
+  for (const [tail, withinLimit] of [["AA==", true], ["AAAA", false]]) {
+    const sample = rawModificationSample();
+    sample.runtimeInputs.rawFrameCache.loads["Frames\\base\\0.bdt"].encoded = "A".repeat(length - 4) + tail;
+    sample.operations = [{ op: "acquireRawFrame", frame: 8 }];
+    let error;
+    try { probeTugExecution(sample); } catch (cause) { error = cause; }
+    if (withinLimit) equal(error?.nativeCode, 10);
+    else assert(error?.message.includes("16 MiB packed raw-frame limit"), "Two excess decoded bytes must be rejected");
+  }
+});
+for (const species of ["cat", "dog"]) await test(`original ${species} packed frames match Python decoding and native modification inputs`, async () => {
+  const catalogResponse = await fetch("/api/catalog");
+  assert(catalogResponse.ok, "Catalog");
+  const breed = (await catalogResponse.json()).breeds.find(value => value.species === species);
+  assert(breed, `Installed ${species}`);
+  const [rawResponse, modelResponse] = await Promise.all([
+    fetch(`/api/raw-frames/${breed.id}?animation=0`), fetch(`/api/texture-model/${breed.id}?animation=0`),
+  ]);
+  assert(rawResponse.ok && modelResponse.ok, "Original packed data and independent Python model");
+  const raw = await rawResponse.json(), model = await modelResponse.json();
+  const bytes = Uint8Array.from(atob(raw.encoded), value => value.charCodeAt(0));
+  const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), value => value.toString(16).padStart(2, "0")).join("");
+  equal(digest, raw.sha256);
+  const group = { ...readRawFrameGroupHeader(bytes), frames: {} };
+  equal([group.field0, group.field4], [bytes.length, 15]);
+  for (const offset of raw.frameOffsets) group.frames[offset] = decodeRawBallFrame(bytes, offset, raw.ballCount);
+  equal(raw.frameOffsets.map(offset => group.frames[offset].points), model.rawFrames);
+  equal(raw.frameOffsets.map(offset => group.frames[offset].rotations), model.frameRotations);
+  const params = { field18: species === "cat" ? 1 : 2, field118d8: 0, field118e4: 0, field118e8: 0,
+    field118dc: 0, field118ec: 100, field118e0: 100, field118f4: 100,
+    field12904: 1, field12908: [{ field0: 0, field4: 3, field8: -2, fieldc: 1, field10: 0 }],
+    field1b26c: 1, field1b270: [{ field0: 0, field4: 1, field8: 150 }] };
+  const node = { field164: "header", field150: raw.ballCount, field144: raw.frameOffsets.map(() => 9998),
+    fieldc: { field184: params } }, header = { fieldae: [raw.frameOffsets.length], field496: ["group"], fieldc66: raw.frameOffsets };
+  let locks = 0;
+  const actor = {}, world = {
+    getRawFrameNode: () => node,
+    getRawModificationHeader: (_actor, key) => { equal(key, "header"); return header; },
+    lockRawFrameMemory: (_actor, key, write, discard) => {
+      equal([key, write, discard], ["group", false, false]); locks++; return group;
+    },
+    unlockRawFrameMemory: (_actor, key) => { equal(key, "group"); assert(locks > 0, "Held lock"); locks--; },
+    getRawFramePointer: (_actor, value, offset) => { assert(value === group, "Group identity"); return group.frames[offset]; },
+  };
+  const modifier = createNativeRawBallModifiers(actor, world), alignment = createNativeRawFrameAlignment(actor, world);
+  createNativeRawFrameModification(actor, {
+    getRawFrameNode: world.getRawFrameNode,
+    updateRawFrameAlignment: (_actor, key, index, kind) => alignment.updateAlignment(key, index, kind),
+    moveRawBallz: (_actor, key, index) => modifier.moveBallz(key, index),
+    projectRawBallz: (_actor, key, index) => modifier.projectBallz(key, index),
+  }).modify("node", 0);
+  equal(node.field144, model.frameHeadings.map(value => value === null ? 9999 : value));
+  const short = value => (value << 16) >> 16;
+  raw.frameOffsets.forEach((offset, index) => {
+    const original = model.rawFrames[index], rotation = model.frameRotations[index][0];
+    const delta = rotateNativeAddedOffset([3, -2, 1], rotation);
+    const moved = original[0].map((value, axis) => short(value + delta[axis]));
+    const projected = original[1].map((value, axis) => short(moved[axis] + Math.trunc(Math.imul(value - moved[axis], 150) / 100)));
+    equal(group.frames[offset].points[0], moved);
+    equal(group.frames[offset].points[1], projected);
+    equal(group.frames[offset].points.slice(2), original.slice(2));
+  });
+  equal(locks, 0);
+  equal(Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), value => value.toString(16).padStart(2, "0")).join(""), raw.sha256);
+});
+for (const species of ["cat", "dog"]) await test(`original ${species} full native anatomy matches independent preview coordinates on every frame`, async () => {
+  const catalogResponse = await fetch("/api/catalog");
+  assert(catalogResponse.ok, "Catalog");
+  const breed = (await catalogResponse.json()).breeds.find(value => value.species === species);
+  const [rawResponse, modelResponse] = await Promise.all([
+    fetch(`/api/raw-frames/${breed.id}?animation=0`), fetch(`/api/texture-model/${breed.id}?animation=0`),
+  ]);
+  assert(rawResponse.ok && modelResponse.ok, "Original animation data");
+  const raw = await rawResponse.json(), model = await modelResponse.json();
+  const reference = {
+    ...model, extensions: { body: 8, face: 6 }, legs: { front: 10, hind: -5 },
+    head: { ...model.head, percent: 120, balance: 5 }, ears: { percent: 125 },
+    feet: { ...model.feet, percent: 115, balance: 7 },
+    moves: [{ target: 0, reference: 1, offset: [10, 0, -5] }],
+    projections: [{ anchor: 1, target: 0, percent: 150 }],
+  };
+  const expected = prepareBodyModel(reference, {
+    extensions: true, legs: true, head: true, ears: true, feet: true, moves: true, projections: true,
+  });
+  const bytes = Uint8Array.from(atob(raw.encoded), value => value.charCodeAt(0));
+  const group = { ...readRawFrameGroupHeader(bytes), frames: {} };
+  for (const offset of raw.frameOffsets) group.frames[offset] = decodeRawBallFrame(bytes, offset, raw.ballCount);
+  const originalRecords = structuredClone(group.frames);
+  const params = {
+    field18: species === "cat" ? 1 : 2, field118d8: 8, field118e4: 10, field118e8: -5, field118dc: 6,
+    field118ec: 120, field118f0: 5, field118e0: 125, field118f4: 115, field118f8: 7,
+    field74: Array.from({ length: raw.ballCount }, (_, ball) => model.head.balls.includes(ball) ? 8 : 0),
+    field12904: 1, field12908: [{ field0: 0, field4: 10, field8: 0, fieldc: -5, field10: 1 }],
+    field1b26c: 1, field1b270: [{ field0: 1, field4: 0, field8: 150 }],
+  };
+  const node = { field164: "header", field150: raw.ballCount, field144: raw.frameOffsets.map(() => 9998), fieldc: { field184: params } };
+  const header = { fieldae: [raw.frameOffsets.length], field496: ["group"], fieldc66: raw.frameOffsets };
+  let locks = 0;
+  const actor = {}, world = {
+    getRawFrameNode: () => node,
+    getRawModificationHeader: (_actor, key) => { equal(key, "header"); return header; },
+    lockRawFrameMemory: (_actor, key, write, discard) => {
+      equal([key, write, discard], ["group", false, false]); locks++; return group;
+    },
+    unlockRawFrameMemory: (_actor, key) => { equal(key, "group"); assert(locks > 0, "Held lock"); locks--; },
+    getRawFramePointer: (_actor, value, offset) => { assert(value === group, "Group identity"); return group.frames[offset]; },
+  };
+  const body = createNativeRawBodyLegs(actor, world), face = createNativeRawFaceHead(actor, world);
+  const ears = createNativeRawEarsFeet(actor, world), modifiers = createNativeRawBallModifiers(actor, world);
+  const alignment = createNativeRawFrameAlignment(actor, world), stages = [];
+  const recorded = (name, work) => (_actor, ...args) => { stages.push(name); return work(...args); };
+  createNativeRawFrameModification(actor, {
+    getRawFrameNode: world.getRawFrameNode,
+    updateRawFrameAlignment: recorded("updateAlignment", alignment.updateAlignment),
+    extendRawBody: recorded("extendBody", body.extendBody),
+    extendRawLegs: recorded("extendLegs", body.extendLegs),
+    extendRawFace: recorded("extendFace", face.extendFace),
+    enlargeRawHead: recorded("enlargeHead", face.enlargeHead),
+    extendRawEars: recorded("extendEars", ears.extendEars),
+    enlargeRawFeet: recorded("enlargeFeet", ears.enlargeFeet),
+    moveRawBallz: recorded("moveBallz", modifiers.moveBallz),
+    projectRawBallz: recorded("projectBallz", modifiers.projectBallz),
+  }).modify("node", 0);
+  equal(stages, anatomyStageNames.slice(0, -1));
+  equal(node.field144, model.frameHeadings.map(value => value === null ? 9999 : value));
+  raw.frameOffsets.forEach((offset, index) => {
+    equal(group.frames[offset].points, expected.frames[index]);
+    const { points, ...unchanged } = group.frames[offset];
+    const { points: originalPoints, ...originalUnchanged } = originalRecords[offset];
+    equal(unchanged, originalUnchanged);
+    assert(JSON.stringify(points) !== JSON.stringify(originalPoints), "Every source frame is transformed");
+  });
+  equal(locks, 0);
+  equal(Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), value => value.toString(16).padStart(2, "0")).join(""), raw.sha256);
+});
+for (const species of ["cat", "dog"]) await test(`original ${species} BHD sizes and BDT change records match independent Python metadata`, async () => {
+  const catalogResponse = await fetch("/api/catalog");
+  assert(catalogResponse.ok, "Catalog");
+  const breed = (await catalogResponse.json()).breeds.find(value => value.species === species);
+  const responses = await Promise.all([
+    fetch(`/api/raw-frame-directory/${breed.id}`), fetch(`/api/raw-frames/${breed.id}?animation=0`),
+    fetch(`/api/texture-model/${breed.id}?animation=0`),
+  ]);
+  assert(responses.every(response => response.ok), "Original header, frame and metadata responses");
+  const [source, raw, model] = await Promise.all(responses.map(response => response.json()));
+  const bytes = Uint8Array.from(atob(source.encoded), value => value.charCodeAt(0));
+  const directory = decodeRawFrameDirectory(bytes);
+  equal([directory.ballCount, directory.groups.length, directory.frameCount], [source.ballCount, source.groupCount, source.frameCount]);
+  equal(directory.sizes, model.sizing.baseSizes);
+  equal(directory.groups[0], raw.frameOffsets);
+  equal([directory.frameCount, directory.groups.length], species === "cat" ? [16040, 493] : [13457, 445]);
+  assert(model.head.balls.every(ball => !model.feet.balls.includes(ball)), "Original head and feet areas are disjoint");
+  const params = {
+    field118ec: model.head.percent, field118f0: model.head.balance,
+    field118f4: model.feet.percent, field118f8: model.feet.balance,
+    field74: directory.sizes.map((_, ball) => model.head.balls.includes(ball) ? 8 : model.feet.balls.includes(ball) ? 4 : 0),
+  };
+  const node = { field184: {}, fieldc: { field184: params }, field150: directory.ballCount, field188: [...directory.sizes] };
+  createNativeBaseBallSizes({}, {
+    getRawFrameNode: (_actor, key) => { equal(key, "base"); return node; },
+  }).initialize("base");
+  const expected = directory.sizes.map((size, ball) => {
+    const percent = model.head.balls.includes(ball) ? model.head.percent + model.head.balance
+      : model.feet.balls.includes(ball) ? model.feet.percent + model.feet.balance : 100;
+    return Math.trunc(size * percent / 100);
+  });
+  equal(node.field188, expected);
+  equal(directory.sizes, model.sizing.baseSizes);
+  const frames = Uint8Array.from(atob(raw.encoded), value => value.charCodeAt(0));
+  equal(raw.frameOffsets.map((offset, index) => decodeRawFrameSizeChanges(frames, offset,
+    raw.frameOffsets[index + 1] ?? frames.length, directory.ballCount)), model.sizing.changes);
+  for (const [data, hash] of [[bytes, source.sha256], [frames, raw.sha256]]) {
+    equal(Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)), value => value.toString(16).padStart(2, "0")).join(""), hash);
+  }
+});
+for (const species of ["cat", "dog"]) await test(`original ${species} live radii agree with the independent preview across five fatness levels`, async () => {
+  const catalogResponse = await fetch("/api/catalog");
+  assert(catalogResponse.ok, "Catalog");
+  const breed = (await catalogResponse.json()).breeds.find(value => value.species === species);
+  const responses = await Promise.all([
+    fetch(`/api/raw-frame-directory/${breed.id}`), fetch(`/api/raw-frames/${breed.id}?animation=0`),
+    fetch(`/api/texture-model/${breed.id}?animation=0`),
+  ]);
+  assert(responses.every(response => response.ok), "Original sizing data");
+  const [source, raw, model] = await Promise.all(responses.map(response => response.json()));
+  const before = JSON.stringify(model), bytes = Uint8Array.from(atob(raw.encoded), value => value.charCodeAt(0));
+  const directory = decodeRawFrameDirectory(Uint8Array.from(atob(source.encoded), value => value.charCodeAt(0)));
+  const count = directory.ballCount;
+  const ownerParams = {
+    field8: count, fieldc: 0,
+    field118ec: model.head.percent, field118f0: model.head.balance,
+    field118f4: model.feet.percent, field118f8: model.feet.balance,
+    field74: directory.sizes.map((_, ball) => model.head.balls.includes(ball) ? 8 : model.feet.balls.includes(ball) ? 4 : 0),
+  };
+  const params = { field323c: Number(model.sizing.drawSmallBalls), field8a0: -1, field8a4: -1, field15108: 0,
+    field1d270: model.sizing.sizeOffsets, field11904: Array(count).fill(0), field12104: Array(count).fill(0) };
+  for (const row of model.sizing.thinFat) if (row.ball < count) {
+    params.field11904[row.ball] = row.thin; params.field12104[row.ball] = row.fat;
+  }
+  const node = { field184: params, fieldc: { field184: ownerParams }, field150: count, field10c0: 0,
+    field188: directory.sizes.map(size => (size << 16) >> 16), field9cc: [], field9214: 50, field9218: Array(count).fill(0) };
+  const actor = {}, world = { getRawFrameNode: () => node };
+  createNativeBaseBallSizes(actor, world).initialize("base");
+  const fatness = createNativeFatnessOffsets(actor, world), initial = createNativeInitialFrameSizing(actor, world);
+  const dynamic = createNativeDynamicBallSizes(actor, world);
+  const state = { field8: 0, fieldc: 0, field10: 0, field14: 320, field3c: 256,
+    field40: 0, field44: 0, field48: 0, field4c: 0, fielda4: 0, fielda8: 0, fieldac: 0, fieldb0: 0 };
+  for (const value of [0, 25, 50, 75, 100]) {
+    fatness.setFatness("base", value, true);
+    const expected = prepareBodyModel(model, { head: true, feet: true, sizes: true, fatness: value });
+    raw.frameOffsets.forEach((offset, index) => {
+      const frame = decodeRawBallFrame(bytes, offset, count);
+      frame.sizeChanges = decodeRawFrameSizeChanges(bytes, offset, raw.frameOffsets[index + 1] ?? bytes.length, count);
+      frame.sizeChangeCount = frame.sizeChanges.length;
+      const output = { field544: structuredClone(frame), field144: Array(count).fill(0) };
+      initial.apply("base", state, output, count);
+      dynamic.apply("base", state, frame, output.field144);
+      equal(output.field144, expected.frameRadii[index]);
+      equal(output.field544.points, frame.points.map(point => point.map(coordinate => ((coordinate * 320 >> 8) << 16) >> 16)));
+      equal(output.field544.rotations, frame.rotations);
+    });
+  }
+  equal(JSON.stringify(model), before);
+  equal(Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), value => value.toString(16).padStart(2, "0")).join(""), raw.sha256);
+});
 for (const kind of ["pickup", "swat"]) await test(`raw-frame cache ${kind} shares acquisition, accounting and downloaded destruction without changing playback`, () => {
   const sample = frameCacheSample(kind), before = JSON.stringify(sample), result = probeTugExecution(sample);
   assert(before.length < 65536, "Frame cache preset must fit the UI input budget");

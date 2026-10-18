@@ -1,5 +1,6 @@
 import { ORIGINAL_SAVE_KEY, originalPetFromInspection, validateOriginalPet } from "/original-pet.js";
 import { resourceBreed, loadIndividualModel, loadIndividualFrames } from "/individual-model.js";
+import { createIndividualResourceFixture } from "/tests/native-individual-resources.test.js";
 
 const results = [];
 const catalog = { breeds: [
@@ -21,6 +22,14 @@ async function rejects(work, text) {
 async function test(name, work) {
   try { await work(); results.push(`PASS ${name}`); }
   catch (cause) { results.push(`FAIL ${name}: ${cause.message}`); }
+}
+async function loaderFixture(frameIds = null) {
+  const result = await createIndividualResourceFixture(frameIds ?? [0, 1]);
+  if (frameIds === null) {
+    result.model.animation = 0;
+    result.model.frameIds = null;
+  }
+  return result;
 }
 
 await test("separate slot, saved snapshots and explicit prototype happiness", () => {
@@ -71,18 +80,19 @@ await test("exact schema bounds, long names and text limits remain supported", (
       original: { ...pet.original, adult: "x".repeat(262144), brainValues: Array(9).fill(edge) } }, catalog);
   }
 });
-await test("shared loader sends only definitions and animation, not pet state", async () => {
+await test("shared loader sends definitions, animation and resource mode, not pet state", async () => {
   const original = globalThis.fetch;
-  const calls = [];
+  const calls = [], fixture = await loaderFixture();
   try {
     globalThis.fetch = async (url, options) => {
       calls.push({ url, options });
-      return new Response(JSON.stringify({ model: { source: "fixture" }, textures: [] }));
+      return new Response(JSON.stringify(fixture));
     };
-    const loaded = await loadIndividualModel("cat-test", "adult", "child", 21);
-    assert(loaded.base.source === "fixture" && loaded.pixels.size === 0, "Wrong loader result");
+    const loaded = await loadIndividualModel("cat-test", "adult", "child", 0);
+    assert(loaded.base.baseBallCount === 2 && loaded.pixels.size === 0, "Wrong loader result");
+    loaded.rawResources.assertBalanced();
     assert(calls.length === 1 && calls[0].url === "/api/individual-preview/cat-test" &&
-      calls[0].options.body === '{"adult":"adult","juvenile":"child","animation":21}', "Unexpected transferred fields");
+      calls[0].options.body === '{"adult":"adult","juvenile":"child","animation":0,"rawResources":true}', "Unexpected transferred fields");
     const controller = new AbortController();
     controller.abort();
     await rejects(() => loadIndividualModel("cat-test", "a", "b", 1, controller.signal));
@@ -90,16 +100,32 @@ await test("shared loader sends only definitions and animation, not pet state", 
   } finally { globalThis.fetch = original; }
 });
 await test("shared loader surfaces HTTP, response shape and bad PNG errors", async () => {
-  const original = globalThis.fetch;
+  const original = globalThis.fetch, fixture = await loaderFixture();
   try {
     for (const response of [
       () => new Response('{"error":"Missing texture"}', { status: 422 }),
       () => new Response("{}"),
-      () => new Response(JSON.stringify({ model: {}, textures: [{ key: "0:65", png: "not base64!" }] })),
+      () => new Response(JSON.stringify({ ...fixture, textures: [{ key: "0:65", png: "not base64!" }] })),
       () => new Response(JSON.stringify({ model: {}, textures: Array(65).fill({}) })),
     ]) {
       globalThis.fetch = async () => response();
-      await rejects(() => loadIndividualModel("cat-test", "adult", "child", 1));
+      await rejects(() => loadIndividualModel("cat-test", "adult", "child", 0));
+    }
+  } finally { globalThis.fetch = original; }
+});
+
+await test("individual loading rejects absent resources and mismatched returned selections", async () => {
+  const original = globalThis.fetch;
+  try {
+    for (const [model, packet, message] of [
+      [{ animation: 0 }, {}, "requires original raw resources"],
+      [{ animation: 1 }, { rawResources: {} }, "selection does not match"],
+      [{ resourceFrameIds: [1, 0] }, { rawResources: {} }, "selection does not match"],
+    ]) {
+      globalThis.fetch = async () => new Response(JSON.stringify({ model, textures: [], ...packet }));
+      await rejects(() => model.resourceFrameIds
+        ? loadIndividualFrames("cat-test", "a", "b", [0, 1])
+        : loadIndividualModel("cat-test", "a", "b", 0), message);
     }
   } finally { globalThis.fetch = original; }
 });
@@ -110,10 +136,10 @@ await test("individual frame loader preserves order, bounds and definition-only 
   try {
     globalThis.fetch = async (url, options) => {
       calls.push(JSON.parse(options.body));
-      return new Response(JSON.stringify({ model: {}, textures: [] }));
+      return new Response(JSON.stringify(await loaderFixture(calls.at(-1).frameIds)));
     };
-    await loadIndividualFrames("cat-test", "adult", "child", [23, 4, 23]);
-    assert(JSON.stringify(calls[0]) === '{"adult":"adult","juvenile":"child","frameIds":[23,4,23]}',
+    await loadIndividualFrames("cat-test", "adult", "child", [2, 0, 2]);
+    assert(JSON.stringify(calls[0]) === '{"adult":"adult","juvenile":"child","frameIds":[2,0,2],"rawResources":true}',
       "Frame request changed order or included animation/pet state");
     await loadIndividualFrames("cat-test", "a", "b", Array(256).fill(1));
     for (const invalid of [[], Array(257).fill(1), [-1], [1.5], [true], [0x40000000], null]) {
@@ -128,6 +154,7 @@ await test("individual frame loader preserves order, bounds and definition-only 
 
 await test("decoded textures reject duplicates and excessive dimensions and always close bitmaps", async () => {
   const originalFetch = globalThis.fetch, originalBitmap = globalThis.createImageBitmap;
+  const fixture = await loaderFixture();
   let closed = 0;
   const png = async width => {
     const canvas = new OffscreenCanvas(width, 1);
@@ -142,14 +169,14 @@ await test("decoded textures reject duplicates and excessive dimensions and alwa
     };
     const tile = { key: "0:65", png: await png(2) };
     let textures = [tile];
-    globalThis.fetch = async () => new Response(JSON.stringify({ model: {}, textures }));
-    const loaded = await loadIndividualModel("cat-test", "a", "b", 1);
+    globalThis.fetch = async () => new Response(JSON.stringify({ ...fixture, textures }));
+    const loaded = await loadIndividualModel("cat-test", "a", "b", 0);
     assert(loaded.pixels.get("0:65").width === 2 && closed === 1, "Decoded tile was not closed/retained as pixels");
     textures = [tile, tile];
-    await rejects(() => loadIndividualModel("cat-test", "a", "b", 1), "duplicate");
+    await rejects(() => loadIndividualModel("cat-test", "a", "b", 0), "duplicate");
     assert(closed === 2, "Duplicate failure leaked an earlier bitmap");
     textures = [{ key: "0:65", png: await png(257) }];
-    await rejects(() => loadIndividualModel("cat-test", "a", "b", 1), "dimensions");
+    await rejects(() => loadIndividualModel("cat-test", "a", "b", 0), "dimensions");
     assert(closed === 3, "Oversized bitmap was not closed");
     textures = [tile];
     const controller = new AbortController();
@@ -159,7 +186,7 @@ await test("decoded textures reject duplicates and excessive dimensions and alwa
       controller.abort();
       return image;
     };
-    await rejects(() => loadIndividualModel("cat-test", "a", "b", 1, controller.signal));
+    await rejects(() => loadIndividualModel("cat-test", "a", "b", 0, controller.signal));
     assert(closed === 4, "Cancelled decoding leaked a bitmap");
   } finally {
     globalThis.fetch = originalFetch;

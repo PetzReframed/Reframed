@@ -16,6 +16,31 @@ def run_action(page):
     expect(page.locator("#original-action-run")).to_be_enabled(timeout=20000)
 
 
+def run_action_and_pause(page):
+    # A 15-frame accelerated clip can finish during an automation round-trip.
+    page.evaluate("""() => {
+      const status = document.getElementById('original-action-status');
+      const pause = document.getElementById('game-pause');
+      audioProbe.pausedOnAction = false;
+      const observer = new MutationObserver(() => {
+        if (status.textContent.includes('Action 133:') && !pause.disabled) {
+          observer.disconnect();
+          audioProbe.pausedOnAction = true;
+          pause.click();
+        }
+      });
+      observer.observe(status, {childList: true, subtree: true, characterData: true});
+      observer.observe(pause, {attributes: true, attributeFilter: ['disabled']});
+      audioProbe.pauseObserver = observer;
+    }""")
+    try:
+        page.locator("#original-action-run").click()
+        expect(page.locator("#game-pause")).to_have_text("Resume", timeout=20000)
+        assert page.evaluate("() => audioProbe.pausedOnAction")
+    finally:
+        page.evaluate("() => { audioProbe.pauseObserver.disconnect(); delete audioProbe.pauseObserver; }")
+
+
 def probe(page):
     return page.evaluate("""async () => {
       const {getSoundChannelMixer} = await import('/audio.js');
@@ -34,7 +59,7 @@ with sync_playwright() as playwright:
     context.add_init_script("""
       globalThis.audioProbe = {
         starts: 0, active: new Set(), resumes: 0, contexts: 0,
-        samples: [], order: [], routes: [], rejectResume: false, rejectStart: false
+        samples: [], order: [], routes: [], rejectResume: false, rejectStart: false, rejectSuspend: false
       };
       const OriginalAudioContext = AudioContext;
       globalThis.AudioContext = class extends OriginalAudioContext {
@@ -44,6 +69,10 @@ with sync_playwright() as playwright:
           audioProbe.order.push('resume');
           if (audioProbe.rejectResume) return Promise.reject(Error('Injected resume failure'));
           return super.resume();
+        }
+        suspend() {
+          if (audioProbe.rejectSuspend) return Promise.reject(Error('Injected suspend failure'));
+          return super.suspend();
         }
         createBufferSource() {
           const source = super.createBufferSource(), start = source.start, stop = source.stop;
@@ -58,7 +87,7 @@ with sync_playwright() as playwright:
             audioProbe.starts++;
             if (audioProbe.starts === audioProbe.slowAt) source.playbackRate.value = .01;
             audioProbe.samples.push({
-              length: source.buffer.length, rate: source.buffer.sampleRate,
+              length: source.buffer.length, rate: source.buffer.sampleRate, playbackRate: source.playbackRate.value,
               nonzero: source.buffer.getChannelData(0).some(value => Math.abs(value) > .001)
             });
             audioProbe.active.add(source);
@@ -100,6 +129,54 @@ with sync_playwright() as playwright:
     assert result["petRoutes"], result
     assert all(sample["nonzero"] and sample["rate"] == 22050 and sample["length"] > 0 for sample in result["samples"])
     print("PASS native DOG 133 decodes two non-silent PCM requests; audio resumes before asset fetches")
+    for speed in ("2", "3"):
+        page.locator(f"#game-speed-{speed}").click()
+        before = probe(page)["starts"]
+        run_action_and_pause(page)
+        expect(page.locator("#game-pause")).to_have_text("Resume")
+        expect(page.locator("#game-pause")).to_be_enabled()
+        assert page.evaluate("() => audioProbe.context.state") == "suspended"
+        paused = page.evaluate("""() => ({
+          time: audioProbe.context.currentTime, starts: audioProbe.starts, active: audioProbe.active.size,
+          pixels: document.getElementById('world').toDataURL()
+        })""")
+        expect(page.locator("#original-action-status")).to_contain_text("Action 133:")
+        expect(page.locator("#original-action-run")).to_be_disabled()
+        expect(page.locator("#original-sample-load")).to_be_disabled()
+        page.wait_for_timeout(350)
+        assert page.evaluate("""() => ({
+          time: audioProbe.context.currentTime, starts: audioProbe.starts, active: audioProbe.active.size,
+          pixels: document.getElementById('world').toDataURL()
+        })""") == paused, "Paused action/audio advanced"
+        page.locator("#game-pause").click()
+        expect(page.locator("#game-pause")).to_have_text("Pause")
+        expect(page.locator("#original-action-status")).to_have_text("Completed original action 133.", timeout=15000)
+        assert probe(page)["starts"] == before + 2, "Accelerated playback lost or duplicated a cue"
+        assert all(sample["playbackRate"] == 1 for sample in probe(page)["samples"])
+    page.locator("#game-speed-1").click()
+    run_action(page)
+    page.locator("#game-pause").click()
+    expect(page.locator("#game-pause")).to_be_enabled()
+    page.evaluate("() => { audioProbe.rejectResume = true; }")
+    page.locator("#game-pause").click()
+    expect(page.locator("#error")).to_contain_text("Game remains paused: Injected resume failure")
+    expect(page.locator("#game-pause")).to_have_text("Resume")
+    assert probe(page)["active"] == 0
+    page.evaluate("() => { audioProbe.rejectResume = false; }")
+    page.locator("#game-pause").click()
+    expect(page.locator("#game-pause")).to_have_text("Pause")
+    expect(page.locator("#error")).to_be_hidden()
+    run_action(page)
+    page.evaluate("() => { audioProbe.rejectSuspend = true; }")
+    page.locator("#game-pause").click()
+    expect(page.locator("#error")).to_contain_text("Game remains paused: Injected suspend failure")
+    assert probe(page)["active"] == 0
+    page.evaluate("() => { audioProbe.rejectSuspend = false; }")
+    page.locator("#game-pause").click()
+    expect(page.locator("#game-pause")).to_have_text("Pause")
+    expect(page.locator("#error")).to_be_hidden()
+    print("PASS paused native motion/audio, 2x/3x cue scheduling at unchanged pitch, and audio timing error recovery")
+
     page.evaluate("""async () => {
       const {getSoundChannelMixer} = await import('/audio.js');
       getSoundChannelMixer(audioProbe.context).setChannel('petVoices', {volume: 0.4});
@@ -200,21 +277,49 @@ with sync_playwright() as playwright:
     assert probe(page)["starts"] == before and probe(page)["active"] == 0
     page.unroute("**/api/individual-preview/*", hide_during_load)
     run_action(page)
-    page.evaluate("() => window.dispatchEvent(new Event('pagehide'))")
+    # A reused page must model BFCache retention, not final renderer teardown.
+    page.evaluate("""() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted: true}));
+      window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}));
+    }""")
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+    assert not errors, f"Retained page failed before replacement: {errors}"
     assert probe(page)["active"] == 0
     assert page.evaluate("(key) => JSON.parse(localStorage.getItem(key)).original", KEY) == snapshot
     assert probe(page)["contexts"] == 1, "Repeated playback leaked audio contexts"
     page.evaluate("(start) => { audioProbe.slowAt = start; }", probe(page)["starts"] + 1)
     run_action(page)
-    page.on("dialog", lambda dialog: dialog.accept())
+    page.wait_for_function("() => audioProbe.active.size > 0")
+    expect(page.locator("#original-action-status")).to_contain_text("Action 133:")
     page.locator("#original-sample").select_option("jester")
     page.locator("#original-sample-load").click()
+    expect(page.get_by_role("dialog", name="Replace this pet?")).to_be_visible()
+    paused_frame = page.locator("#world").evaluate("(canvas) => canvas.toDataURL()")
+    paused_action = page.locator("#original-action-status").inner_text()
+    page.wait_for_timeout(150)
+    assert page.locator("#world").evaluate("(canvas) => canvas.toDataURL()") == paused_frame
+    expect(page.locator("#original-action-status")).to_have_text(paused_action)
+    assert not errors, f"Confirmation drew a disposed action renderer: {errors}"
+    page.locator("#replacement-cancel").click()
+    expect(page.locator("#original-sample-load")).to_be_focused()
+    expect(page.locator("#pet-name")).to_have_text("Chip")
+    page.wait_for_function("(frame) => document.querySelector('#world').toDataURL() !== frame", arg=paused_frame)
+    assert page.evaluate("(key) => JSON.parse(localStorage.getItem(key)).original", KEY) == snapshot
+    page.locator("#original-sample-load").click()
+    expect(page.get_by_role("dialog", name="Replace this pet?")).to_be_visible()
+    assert probe(page)["active"] > 0, "Slow audio ended before confirmed replacement"
+    page.locator("#replacement-confirm").click()
+    expect(page.locator("#replacement-overlay")).to_be_hidden()
     expect(page.locator("#pet-name")).to_have_text("Jester", timeout=20000)
+    expect(page.locator("#original-sample-load")).to_be_focused()
     assert probe(page)["active"] == 0
+    replacement_frame = page.locator("#world").evaluate("(canvas) => canvas.toDataURL()")
+    page.locator("#angle").evaluate("(element) => { element.value = '35'; }")
+    page.wait_for_function("(frame) => document.querySelector('#world').toDataURL() !== frame", arg=replacement_frame)
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
     assert page.locator("#original-action-audio").evaluate("element => element.getBoundingClientRect().width < 30")
     assert not errors, errors
-    print("PASS visibility/pagehide cleanup, pending-load cancellation, snapshot isolation, replacement and mobile controls")
+    print("PASS retained-page cleanup, modal freeze/cancel/resume, slow-audio replacement, live redraw and mobile controls")
     context.close()
     browser.close()

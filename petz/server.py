@@ -22,6 +22,87 @@ PET_SAMPLES = {"chip": "Chip.pet", "jester": "Jester.pet"}
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/original": ("index.html", "text/html; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+          "/browser-file-library.js": ("browser-file-library.js", "text/javascript; charset=utf-8"),
+          "/browser-file-backup.js": ("browser-file-backup.js", "text/javascript; charset=utf-8"),
+          "/tests/browser-file-backup.test.js": (WEB_ROOT.parent / "tests" / "browser-file-backup.test.js", "text/javascript; charset=utf-8"),
+          "/vendor/fflate.js": ("vendor/fflate.js", "text/javascript; charset=utf-8"),
+          "/vendor/fflate.LICENSE": ("vendor/fflate.LICENSE", "text/plain; charset=utf-8"),
+          "/tests/browser-file-library.test.js": (WEB_ROOT.parent / "tests" / "browser-file-library.test.js", "text/javascript; charset=utf-8"),
+          "/simulation-clock.js": ("simulation-clock.js", "text/javascript; charset=utf-8"),
+          "/native-frame-pose.js": ("native-frame-pose.js", "text/javascript; charset=utf-8"),
+          "/tests/native-frame-pose.test.js": (WEB_ROOT.parent / "tests" / "native-frame-pose.test.js", "text/javascript; charset=utf-8"),
+          "/native-cat-leg-extensions.js": ("native-cat-leg-extensions.js", "text/javascript; charset=utf-8"),
+          "/tests/native-cat-leg-extensions.test.js": (WEB_ROOT.parent / "tests" / "native-cat-leg-extensions.test.js", "text/javascript; charset=utf-8"),
+          "/native-dog-leg-extensions.js": ("native-dog-leg-extensions.js", "text/javascript; charset=utf-8"),
+          "/tests/native-dog-leg-extensions.test.js": (WEB_ROOT.parent / "tests" / "native-dog-leg-extensions.test.js", "text/javascript; charset=utf-8"),
+          "/native-species-pose-mods.js": ("native-species-pose-mods.js", "text/javascript; charset=utf-8"),
+          "/tests/native-species-pose-mods.test.js": (WEB_ROOT.parent / "tests" / "native-species-pose-mods.test.js", "text/javascript; charset=utf-8"),
+          "/native-raw-frame-composition.js": ("native-raw-frame-composition.js", "text/javascript; charset=utf-8"),
+          "/tests/native-raw-frame-composition.test.js": (WEB_ROOT.parent / "tests" / "native-raw-frame-composition.test.js", "text/javascript; charset=utf-8"),
+          "/native-cartesian-pose-cache.js": ("native-cartesian-pose-cache.js", "text/javascript; charset=utf-8"),
+          "/tests/native-cartesian-pose-cache.test.js": (WEB_ROOT.parent / "tests" / "native-cartesian-pose-cache.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-execution-cartesian-state.test.js": (WEB_ROOT.parent / "tests" / "native-execution-cartesian-state.test.js", "text/javascript; charset=utf-8"),
+          "/native-retained-vector.js": ("native-retained-vector.js", "text/javascript; charset=utf-8"),
+          "/tests/native-retained-vector.test.js": (WEB_ROOT.parent / "tests" / "native-retained-vector.test.js", "text/javascript; charset=utf-8"),
+          "/native-retained-destruction.js": ("native-retained-destruction.js", "text/javascript; charset=utf-8"),
+          "/tests/native-retained-destruction.test.js": (WEB_ROOT.parent / "tests" / "native-retained-destruction.test.js", "text/javascript; charset=utf-8"),
+          "/native-reference-link.js": ("native-reference-link.js", "text/javascript; charset=utf-8"),
+          "/tests/native-reference-link.test.js": (WEB_ROOT.parent / "tests" / "native-reference-link.test.js", "text/javascript; charset=utf-8"),
+          "/native-cartesian-buffers.js": ("native-cartesian-buffers.js", "text/javascript; charset=utf-8"),
+          "/tests/native-cartesian-buffers.test.js": (WEB_ROOT.parent / "tests" / "native-cartesian-buffers.test.js", "text/javascript; charset=utf-8"),
+          "/native-cartesian-invalidation.js": ("native-cartesian-invalidation.js", "text/javascript; charset=utf-8"),
+          "/tests/native-cartesian-invalidation.test.js": (WEB_ROOT.parent / "tests" / "native-cartesian-invalidation.test.js", "text/javascript; charset=utf-8"),
+          "/cartesian-lifecycle-host.js": ("cartesian-lifecycle-host.js", "text/javascript; charset=utf-8"),
+          "/tests/cartesian-lifecycle-host.test.js": (WEB_ROOT.parent / "tests" / "cartesian-lifecycle-host.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-actor-cache-host.test.js": (WEB_ROOT.parent / "tests" / "native-actor-cache-host.test.js", "text/javascript; charset=utf-8"),
+          "/native-frame-bounds.js": ("native-frame-bounds.js", "text/javascript; charset=utf-8"),
+          "/tests/native-frame-bounds.test.js": (WEB_ROOT.parent / "tests" / "native-frame-bounds.test.js", "text/javascript; charset=utf-8"),
+          "/native-live-pose.js": ("native-live-pose.js", "text/javascript; charset=utf-8"),
+          "/tests/native-live-pose.test.js": (WEB_ROOT.parent / "tests" / "native-live-pose.test.js", "text/javascript; charset=utf-8"),
+          "/native-live-frame-host.js": ("native-live-frame-host.js", "text/javascript; charset=utf-8"),
+          "/tests/native-live-frame-host.test.js": (WEB_ROOT.parent / "tests" / "native-live-frame-host.test.js", "text/javascript; charset=utf-8"),
+          "/native-live-anatomy.js": ("native-live-anatomy.js", "text/javascript; charset=utf-8"),
+          "/tests/native-live-anatomy.test.js": (WEB_ROOT.parent / "tests" / "native-live-anatomy.test.js", "text/javascript; charset=utf-8"),
+          "/native-live-head.js": ("native-live-head.js", "text/javascript; charset=utf-8"),
+          "/tests/native-live-head.test.js": (WEB_ROOT.parent / "tests" / "native-live-head.test.js", "text/javascript; charset=utf-8"),
+          "/native-live-move-project.js": ("native-live-move-project.js", "text/javascript; charset=utf-8"),
+          "/tests/native-live-move-project.test.js": (WEB_ROOT.parent / "tests" / "native-live-move-project.test.js", "text/javascript; charset=utf-8"),
+          "/native-live-coordinate-transform.js": ("native-live-coordinate-transform.js", "text/javascript; charset=utf-8"),
+          "/tests/native-live-coordinate-transform.test.js": (WEB_ROOT.parent / "tests" / "native-live-coordinate-transform.test.js", "text/javascript; charset=utf-8"),
+          "/native-live-head-rotation.js": ("native-live-head-rotation.js", "text/javascript; charset=utf-8"),
+          "/tests/native-live-head-rotation.test.js": (WEB_ROOT.parent / "tests" / "native-live-head-rotation.test.js", "text/javascript; charset=utf-8"),
+          "/native-live-feet.js": ("native-live-feet.js", "text/javascript; charset=utf-8"),
+          "/tests/native-live-feet.test.js": (WEB_ROOT.parent / "tests" / "native-live-feet.test.js", "text/javascript; charset=utf-8"),
+          "/native-live-sizing.js": ("native-live-sizing.js", "text/javascript; charset=utf-8"),
+          "/tests/native-live-sizing.test.js": (WEB_ROOT.parent / "tests" / "native-live-sizing.test.js", "text/javascript; charset=utf-8"),
+          "/native-live-added-pose.js": ("native-live-added-pose.js", "text/javascript; charset=utf-8"),
+          "/tests/native-live-added-pose.test.js": (WEB_ROOT.parent / "tests" / "native-live-added-pose.test.js", "text/javascript; charset=utf-8"),
+          "/native-ball-state-construction.js": ("native-ball-state-construction.js", "text/javascript; charset=utf-8"),
+          "/tests/native-ball-state-construction.test.js": (WEB_ROOT.parent / "tests" / "native-ball-state-construction.test.js", "text/javascript; charset=utf-8"),
+          "/native-live-cartesian-cache.js": ("native-live-cartesian-cache.js", "text/javascript; charset=utf-8"),
+          "/tests/native-live-cartesian-cache.test.js": (WEB_ROOT.parent / "tests" / "native-live-cartesian-cache.test.js", "text/javascript; charset=utf-8"),
+          "/native-raw-frame-storage.js": ("native-raw-frame-storage.js", "text/javascript; charset=utf-8"),
+          "/tests/native-raw-frame-storage.test.js": (WEB_ROOT.parent / "tests" / "native-raw-frame-storage.test.js", "text/javascript; charset=utf-8"),
+          "/native-live-raw-resources.js": ("native-live-raw-resources.js", "text/javascript; charset=utf-8"),
+          "/native-individual-resources.js": ("native-individual-resources.js", "text/javascript; charset=utf-8"),
+          "/tests/native-individual-resources.test.js": (WEB_ROOT.parent / "tests" / "native-individual-resources.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-individual-rendering.test.js": (WEB_ROOT.parent / "tests" / "native-individual-rendering.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-live-raw-resources.test.js": (WEB_ROOT.parent / "tests" / "native-live-raw-resources.test.js", "text/javascript; charset=utf-8"),
+          "/native-raw-memory.js": ("native-raw-memory.js", "text/javascript; charset=utf-8"),
+          "/tests/native-raw-memory.test.js": (WEB_ROOT.parent / "tests" / "native-raw-memory.test.js", "text/javascript; charset=utf-8"),
+          "/native-memory-destruction.js": ("native-memory-destruction.js", "text/javascript; charset=utf-8"),
+          "/tests/native-memory-destruction.test.js": (WEB_ROOT.parent / "tests" / "native-memory-destruction.test.js", "text/javascript; charset=utf-8"),
+          "/native-geometry-rebuild.js": ("native-geometry-rebuild.js", "text/javascript; charset=utf-8"),
+          "/tests/native-geometry-rebuild.test.js": (WEB_ROOT.parent / "tests" / "native-geometry-rebuild.test.js", "text/javascript; charset=utf-8"),
+          "/native-added-ball-initialization.js": ("native-added-ball-initialization.js", "text/javascript; charset=utf-8"),
+          "/tests/native-added-ball-initialization.test.js": (WEB_ROOT.parent / "tests" / "native-added-ball-initialization.test.js", "text/javascript; charset=utf-8"),
+          "/native-ball-frame-construction.js": ("native-ball-frame-construction.js", "text/javascript; charset=utf-8"),
+          "/tests/native-ball-frame-construction.test.js": (WEB_ROOT.parent / "tests" / "native-ball-frame-construction.test.js", "text/javascript; charset=utf-8"),
+          "/native-ball-frame-destruction.js": ("native-ball-frame-destruction.js", "text/javascript; charset=utf-8"),
+          "/tests/native-ball-frame-destruction.test.js": (WEB_ROOT.parent / "tests" / "native-ball-frame-destruction.test.js", "text/javascript; charset=utf-8"),
+          "/native-ballz-frame-allocation.js": ("native-ballz-frame-allocation.js", "text/javascript; charset=utf-8"),
+          "/tests/native-ballz-frame-allocation.test.js": (WEB_ROOT.parent / "tests" / "native-ballz-frame-allocation.test.js", "text/javascript; charset=utf-8"),
+          "/tests/simulation-clock.test.js": (WEB_ROOT.parent / "tests" / "simulation-clock.test.js", "text/javascript; charset=utf-8"),
           "/renderer.js": ("renderer.js", "text/javascript; charset=utf-8"),
           "/motion.js": ("motion.js", "text/javascript; charset=utf-8"),
           "/eyelids.js": ("eyelids.js", "text/javascript; charset=utf-8"),
@@ -109,6 +190,19 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/native-frame-data-destruction.js": ("native-frame-data-destruction.js", "text/javascript; charset=utf-8"),
           "/native-raw-frame-cache.js": ("native-raw-frame-cache.js", "text/javascript; charset=utf-8"),
           "/native-raw-frame-release.js": ("native-raw-frame-release.js", "text/javascript; charset=utf-8"),
+          "/native-raw-frame-modification.js": ("native-raw-frame-modification.js", "text/javascript; charset=utf-8"),
+          "/native-raw-ball-modifiers.js": ("native-raw-ball-modifiers.js", "text/javascript; charset=utf-8"),
+          "/native-raw-frame-alignment.js": ("native-raw-frame-alignment.js", "text/javascript; charset=utf-8"),
+          "/native-raw-body-legs.js": ("native-raw-body-legs.js", "text/javascript; charset=utf-8"),
+          "/native-raw-face-head.js": ("native-raw-face-head.js", "text/javascript; charset=utf-8"),
+          "/native-raw-ears-feet.js": ("native-raw-ears-feet.js", "text/javascript; charset=utf-8"),
+          "/raw-frame-data.js": ("raw-frame-data.js", "text/javascript; charset=utf-8"),
+          "/native-base-ball-sizes.js": ("native-base-ball-sizes.js", "text/javascript; charset=utf-8"),
+          "/native-fatness-offsets.js": ("native-fatness-offsets.js", "text/javascript; charset=utf-8"),
+          "/native-initial-frame-sizing.js": ("native-initial-frame-sizing.js", "text/javascript; charset=utf-8"),
+          "/native-dynamic-ball-sizes.js": ("native-dynamic-ball-sizes.js", "text/javascript; charset=utf-8"),
+          "/raw-frame-directory.js": ("raw-frame-directory.js", "text/javascript; charset=utf-8"),
+          "/raw-frame-size-data.js": ("raw-frame-size-data.js", "text/javascript; charset=utf-8"),
           "/pet-willingness.js": ("pet-willingness.js", "text/javascript; charset=utf-8"),
           "/sprite-relationships.js": ("sprite-relationships.js", "text/javascript; charset=utf-8"),
           "/native-goals.js": ("native-goals.js", "text/javascript; charset=utf-8"),
@@ -174,6 +268,19 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/tests/native-frame-data-destruction.test.js": (WEB_ROOT.parent / "tests" / "native-frame-data-destruction.test.js", "text/javascript; charset=utf-8"),
           "/tests/native-raw-frame-cache.test.js": (WEB_ROOT.parent / "tests" / "native-raw-frame-cache.test.js", "text/javascript; charset=utf-8"),
           "/tests/native-raw-frame-release.test.js": (WEB_ROOT.parent / "tests" / "native-raw-frame-release.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-raw-frame-modification.test.js": (WEB_ROOT.parent / "tests" / "native-raw-frame-modification.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-raw-ball-modifiers.test.js": (WEB_ROOT.parent / "tests" / "native-raw-ball-modifiers.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-raw-frame-alignment.test.js": (WEB_ROOT.parent / "tests" / "native-raw-frame-alignment.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-raw-body-legs.test.js": (WEB_ROOT.parent / "tests" / "native-raw-body-legs.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-raw-face-head.test.js": (WEB_ROOT.parent / "tests" / "native-raw-face-head.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-raw-ears-feet.test.js": (WEB_ROOT.parent / "tests" / "native-raw-ears-feet.test.js", "text/javascript; charset=utf-8"),
+          "/tests/raw-frame-data.test.js": (WEB_ROOT.parent / "tests" / "raw-frame-data.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-base-ball-sizes.test.js": (WEB_ROOT.parent / "tests" / "native-base-ball-sizes.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-fatness-offsets.test.js": (WEB_ROOT.parent / "tests" / "native-fatness-offsets.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-initial-frame-sizing.test.js": (WEB_ROOT.parent / "tests" / "native-initial-frame-sizing.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-dynamic-ball-sizes.test.js": (WEB_ROOT.parent / "tests" / "native-dynamic-ball-sizes.test.js", "text/javascript; charset=utf-8"),
+          "/tests/raw-frame-directory.test.js": (WEB_ROOT.parent / "tests" / "raw-frame-directory.test.js", "text/javascript; charset=utf-8"),
+          "/tests/raw-frame-size-data.test.js": (WEB_ROOT.parent / "tests" / "raw-frame-size-data.test.js", "text/javascript; charset=utf-8"),
           "/tests/renderer": (WEB_ROOT.parent / "tests" / "renderer.html", "text/html; charset=utf-8"),
           "/tests/renderer.test.js": (WEB_ROOT.parent / "tests" / "renderer.test.js", "text/javascript; charset=utf-8"),
           "/style.css": ("style.css", "text/css; charset=utf-8")}
@@ -274,8 +381,10 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                                          "Individual preview request" if individual else "Frame request")
                 if individual:
                     if (parsed.query or not isinstance(payload, dict)
-                            or set(payload) not in ({"adult", "juvenile", "animation"}, {"adult", "juvenile", "frameIds"})):
+                            or set(payload) - {"rawResources"} not in ({"adult", "juvenile", "animation"}, {"adult", "juvenile", "frameIds"})):
                         raise RequestError("Individual preview requires adult, juvenile and either animation or frameIds, without query parameters")
+                    if "rawResources" in payload and type(payload["rawResources"]) is not bool:
+                        raise RequestError("rawResources must be a boolean")
                     if "frameIds" in payload:
                         frames = self.frame_ids(payload["frameIds"], 256)
                         model, rows = store.individual_model(breed_id, payload["adult"], payload["juvenile"], frame_ids=frames)
@@ -284,7 +393,15 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                         if type(animation) is not int or not 0 <= animation <= 4095:
                             raise RequestError("Individual animation must be an integer from 0 to 4095")
                         model, rows = store.individual_model(breed_id, payload["adult"], payload["juvenile"], animation)
-                    self.send_json(200, {"model": model, "textures": textures.individual(breed_id, rows, model)})
+                    texture_payload = textures.individual(breed_id, rows, model)
+                    result = {"model": model, "textures": texture_payload}
+                    if payload.get("rawResources", False):
+                        result["rawResources"] = store.individual_raw_resources(breed_id, model["resourceFrameIds"])
+                        compact = {key: value for key, value in model.items()
+                                   if key not in ("rawFrames", "frameRotations", "frameFlags")}
+                        compact["sizing"] = {key: value for key, value in model["sizing"].items() if key != "changes"}
+                        result["model"] = compact
+                    self.send_json(200, result)
                     return
                 if not isinstance(payload, dict) or set(payload) != {"frameIds"}:
                     raise RequestError("Frame request must contain only frameIds")
@@ -365,6 +482,26 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     if animation is None:
                         raise RequestError("Texture body preview requires animation")
                     self.send_json(200, store.texture_model(breed_id, animation, variation_seed=query_variation_seed(query)))
+                elif parsed.path.startswith("/api/raw-frame-directory/"):
+                    breed_id = parsed.path.removeprefix("/api/raw-frame-directory/")
+                    if breed_id not in store.breeds:
+                        self.send_json(404, {"error": "Unknown breed"})
+                        return
+                    if parsed.query:
+                        raise RequestError("Raw frame directory does not accept query parameters")
+                    self.send_json(200, store.raw_frame_directory(breed_id))
+                elif parsed.path.startswith("/api/raw-frames/"):
+                    breed_id = parsed.path.removeprefix("/api/raw-frames/")
+                    if breed_id not in store.breeds:
+                        self.send_json(404, {"error": "Unknown breed"})
+                        return
+                    query = parse_qs(parsed.query, keep_blank_values=True)
+                    if set(query) - {"animation"}:
+                        raise RequestError("Raw frame data accepts only animation")
+                    animation = query_integer(query, "animation")
+                    if animation is None:
+                        raise RequestError("Raw frame data requires animation")
+                    self.send_json(200, store.raw_frame_data(breed_id, animation))
                 elif parsed.path.startswith("/api/orientation/"):
                     breed_id = parsed.path.removeprefix("/api/orientation/")
                     if breed_id not in store.breeds:

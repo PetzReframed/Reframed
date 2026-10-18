@@ -1,0 +1,10 @@
+{
+  "name": "petz5reframed-browser-vendors",
+  "private": true,
+  "scripts": {
+    "vendor:fflate": "node tools/vendor-fflate.cjs"
+  },
+  "devDependencies": {
+    "fflate": "0.8.2"
+  }
+}

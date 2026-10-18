@@ -2,6 +2,7 @@ local/
 __pycache__/
 *.pyc
 .venv/
+node_modules/
 assets/audio/
 assets/source/
 assets/textures/
