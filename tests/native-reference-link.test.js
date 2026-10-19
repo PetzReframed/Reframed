@@ -1,5 +1,6 @@
 import {
   createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE,
+  NATIVE_SPRITE_REFERENCE_LINK_VTABLE, NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,
 } from "/native-reference-link.js";
 
 const record = (fieldc = null, field0 = NATIVE_REFERENCE_LINK_VTABLE) => {
@@ -42,8 +43,35 @@ export default async function (test, equal, assert) {
     equal(NATIVE_REFERENCE_LINK_BASE_VTABLE.address, 0x5a76ac);
     assert(Object.isFrozen(NATIVE_REFERENCE_LINK_VTABLE));
     assert(Object.isFrozen(NATIVE_REFERENCE_LINK_BASE_VTABLE));
-    equal(Object.keys(createNativeReferenceLink({})), ["assign", "link", "unlink", "destroy"]);
+    equal(Object.keys(createNativeReferenceLink({})), ["assign", "link", "unlink", "destroy", "detach"]);
   });
+  await test("Reference base detach preserves target and vtable without virtual release", () => {
+    const target = {}, table = {}, head = record(), r = record(target, table), tail = record();
+    ring(head, r, tail);
+    equal(createNativeReferenceLink().detach(r), undefined);
+    neighbors(head, tail, tail); neighbors(tail, head, head); self(r);
+    assert(r.fieldc === target); assert(r.field0 === table);
+    createNativeReferenceLink().detach(r);
+    self(r); assert(r.fieldc === target);
+  });
+  for (const table of [NATIVE_SPRITE_REFERENCE_LINK_VTABLE, NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE]) {
+    await test(`Reference table ${table.address.toString(16)} uses verified assignment/unlink/destruction`, () => {
+      const value = resource(0), head = record(), r = record(null, table);
+      const api = createNativeReferenceLink({
+        resolveReferenceLinkHead(target, offset) {
+          assert(target === value); equal(offset, 0x130); return head;
+        },
+      });
+      api.assign(r, value);
+      neighbors(head, r, r);
+      api.unlink(r);
+      equal(r.fieldc, null); self(head); self(r);
+      api.assign(r, value);
+      api.destroy(r, 0);
+      assert(r.field0 === NATIVE_REFERENCE_LINK_BASE_VTABLE);
+      assert(r.fieldc === value); self(head); self(r);
+    });
+  }
   await test("Reference assignment null equality reads no list or vtable", () => {
     const r = { fieldc: null };
     equal(createNativeReferenceLink().assign(r, null), null);

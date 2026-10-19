@@ -63,6 +63,26 @@ the copied containers. They do not require the original directories. Other
 browser-ready conversions should be added alongside `audio` and `textures`, not overwrite
 `source`. Preserving a resource does not mean its engine feature is implemented.
 
+### Original cursor resources
+
+Asset import also preserves the 98 original cursor groups, masks and hotspots as
+verified resource data under `assets/source`. It does not retain executable
+sections. Runtime cursor loading uses only this project-local data; missing or
+modified cursor resources fail explicitly, without reading the installation.
+
+To add cursors to an existing bundle without recopying other resources or
+reconverting audio/textures, stop the server and run from the project directory:
+
+```powershell
+.\.venv\Scripts\python.exe -m petz.import_assets --game-dir 'D:\Others\Petz 5' --cursors-only
+```
+
+Restart normally afterward. `/api/ui/cursor` exposes the verified manifest and
+`/api/ui/cursor/<frame>` serves each decoded PNG. The browser preloads these
+images and uses the original hotspot coordinates for native cursor commands.
+This resource delivery does not imply that the main game's native input/world
+bootstrap is complete; see [game runtime](game-runtime.md#native-shell-and-actor-update-ownership).
+
 Import verifies/reuses identical files and repairs changed files. Individual
 writes and manifest publication are atomic; rerun after an interrupted import.
 Never import while a server is using that bundle. An `.importing` marker blocks
@@ -85,4 +105,3 @@ The current source manifest is version 2. Re-run the importer with the server
 stopped to upgrade a version-1 bundle; matching resources/audio are reused.
 Texture-table extraction rejects unverified executable revisions rather than
 using guessed offsets. No Windows executable is needed after import.
-

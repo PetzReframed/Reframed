@@ -3,22 +3,24 @@ import io
 import json
 import os
 from pathlib import Path
-import tempfile
+import shutil
 import unittest
 from unittest.mock import patch
+from uuid import uuid4
 
 from petz.assets import AssetError, AssetStore, animation_directory, animation_frames
 from petz.audio import SoundLibrary
-from petz.import_assets import bundle_path, import_assets, load_project_assets
+from petz.cursor import CURSOR_BUNDLE_FILE
+from petz.import_assets import bundle_path, import_assets, import_cursor_assets, load_project_assets
 from petz.scp import ScriptLibrary, command_table
 from test_scp import descriptors
 
 
 class ImportTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temporary.cleanup)
-        self.base = Path(self.temporary.name).resolve()
+        self.base = Path(__file__).resolve().parents[1] / f".test-import-assets-{uuid4().hex}"
+        self.base.mkdir()
+        self.addCleanup(shutil.rmtree, self.base)
         self.game = self.base / "original"
         self.root = self.base / "project" / "assets"
         for key in ("Catz/Test.cat", "Area/Test.env"):
@@ -32,6 +34,12 @@ class ImportTests(unittest.TestCase):
         textures = patch("petz.import_assets.export_textures", return_value=(0, []))
         textures.start()
         self.addCleanup(textures.stop)
+        cursors = patch("petz.import_assets.extract_cursor_resources", return_value=b"cursor fixture")
+        cursors.start()
+        self.addCleanup(cursors.stop)
+        cursor_decoder = patch("petz.import_assets.decode_cursor_resources", return_value={})
+        cursor_decoder.start()
+        self.addCleanup(cursor_decoder.stop)
 
     def run_import(self):
         with patch("petz.import_assets.export_audio", return_value=0) as audio:
@@ -47,7 +55,8 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(ScriptLibrary(store).specs(), original_specs)
         self.assertEqual(len(store.breeds), 1)
         self.assertEqual(len(store.scenes), 1)
-        self.assertEqual(len(result["files"]), 4)
+        self.assertEqual(len(result["files"]), 5)
+        self.assertEqual((store.root / CURSOR_BUNDLE_FILE).read_bytes(), b"cursor fixture")
         self.assertFalse((store.root / "Petz 5.exe").exists())
         commands = store.command_file.read_bytes()
         self.assertNotIn(b"synthetic executable padding", commands)
@@ -58,7 +67,7 @@ class ImportTests(unittest.TestCase):
         self.root.rename(moved)
         store = load_project_assets(moved)
         self.assertEqual(store.command_file.parent, moved / "source")
-        self.assertEqual(len(ScriptLibrary(store).specs()), 6)
+        self.assertEqual(ScriptLibrary(store).specs(), command_table(descriptors()))
 
     def test_reimport_preserves_matching_files_and_repairs_corruption(self):
         self.run_import()
@@ -135,6 +144,36 @@ class ImportTests(unittest.TestCase):
         self.assertFalse((self.root / ".importing").exists())
         self.run_import()
         load_project_assets(self.root)
+
+    def test_cursor_only_upgrade_preserves_every_other_payload_and_manifest_field(self):
+        original = self.run_import()
+        path = self.root / "source" / "manifest.json"
+        del original["files"][CURSOR_BUNDLE_FILE]
+        del original["cursors"]
+        path.write_text(json.dumps(original), encoding="utf-8")
+        (path.parent / CURSOR_BUNDLE_FILE).unlink()
+        stamps = {key: (path.parent / key).stat().st_mtime_ns for key in original["files"]}
+        with patch("petz.import_assets.export_audio", side_effect=AssertionError("No audio conversion")), \
+                patch("petz.import_assets.export_textures", side_effect=AssertionError("No texture conversion")):
+            updated = import_cursor_assets(self.game, self.root)
+        self.assertEqual(updated["version"], original["version"])
+        self.assertEqual({key: updated[key] for key in original if key != "files"},
+                         {key: original[key] for key in original if key != "files"})
+        self.assertEqual({key: value for key, value in updated["files"].items() if key != CURSOR_BUNDLE_FILE},
+                         original["files"])
+        self.assertEqual(stamps, {key: (path.parent / key).stat().st_mtime_ns for key in original["files"]})
+        self.assertEqual((path.parent / CURSOR_BUNDLE_FILE).read_bytes(), b"cursor fixture")
+        load_project_assets(self.root)
+
+    def test_imported_cursor_missing_or_tampered_payload_is_rejected(self):
+        self.run_import()
+        cursor = self.root / "source" / CURSOR_BUNDLE_FILE
+        cursor.write_bytes(b"modified")
+        with self.assertRaisesRegex(AssetError, "checksum mismatch.*cursor"):
+            load_project_assets(self.root)
+        cursor.unlink()
+        with self.assertRaisesRegex(AssetError, "Missing project asset.*cursor"):
+            load_project_assets(self.root)
 
 
 @unittest.skipUnless(os.environ.get("PETZ_ASSETS_DIR"), "Set PETZ_ASSETS_DIR for project-only integration")

@@ -20,9 +20,8 @@ import { createNativeReferenceLink } from "./native-reference-link.js";
 // getIsNewborn, mapAndPlayPetSound, setPurring, lookAtUser/lookForward/
 // lookAtRandomPoint, eyesNormal/eyesClosed/eyesPleased/eyesWideOpen/eyesSad/resetEyelids,
 // getTraitValue2(self,trait), incrementTraitValue3(self,trait,delta),
-// mapTraitToRange(trait,min,max), getCursorMovement, hasUserStoppedPetting,
-// isPetGettingMoreIntimate, isUserHoldingBrush, canGoToSleepAfterPetting,
-// cleanUpAfterPetting, resetStack(1,5), getCursorSprite, getSpriteLocation(target),
+// mapTraitToRange(trait,min,max), canGoToSleepAfterPetting,
+// resetStack(1,5), getCursorSprite, getSpriteLocation(target),
 // getOtherSuitablePet(reference,-1), getEmptySprite, pushEvent(peer,event,a,b),
 // setHeadTracking(enabled,target,mode,duration,flag). These remain explicit
 // native-subsystem boundaries; providing mocks does NOT make a live runtime.
@@ -37,8 +36,9 @@ import { createNativeReferenceLink } from "./native-reference-link.js";
 // otherwise actor.stateMachine.field8 is its exact backing.
 // StateMayEndPetting owns execution.field4a6c (entry mode snapshot). It selects
 // cues from that snapshot AFTER possibly decreasing the current mode history.
-// Cleanup still requires the actual native cursor/defuzz/GoalManager consumer;
-// these executors never invent the subsequent goal or mark the pet idle.
+// Gesture/history, brush and cleanup virtuals have reconstructed defaults.
+// Cleanup runs native cursor/defuzz/GoalManager maintenance, but still requires
+// real goal/plan registry effects. It never invents a goal or marks the pet idle.
 const NEUTRALS = { 2: [116, 47], 3: [116, 49], 4: [67, 25],
   12: [24, -1], 22: [61, 53], 23: [118, 52] };
 const SLOW_SOUND_RATE = Math.fround(0.6);
@@ -265,7 +265,7 @@ export function createNativePettingStates(actor, world) {
     }
     const stopped = lowByte(virtual("hasUserStoppedPetting"), "hasUserStoppedPetting");
     if (stopped && chance(20)) {
-      if (boolean("getIsNewborn")) call("cleanUpAfterPetting");
+      if (boolean("getIsNewborn")) virtual("cleanUpAfterPetting");
       else call("newState", 0x35);
       return;
     }
@@ -277,7 +277,7 @@ export function createNativePettingStates(actor, world) {
         if (mode() === 3 && species() === 1 && chance(50)) virtual("setPettingMode", (mode() + 1) | 0);
         call("lookForward");
       } else virtual("setPettingMode", mode());
-      if (boolean("isUserHoldingBrush") || shellMode() === 0) virtual("setPettingMode", 2);
+      if (lowByte(virtual("isUserHoldingBrush"), "isUserHoldingBrush") || shellMode() === 0) virtual("setPettingMode", 2);
       let current = mode();
       if (species() === 0 && current === 4) current = 5;
       if (current === 2) normalModeCue(region, movement);
@@ -305,7 +305,7 @@ export function createNativePettingStates(actor, world) {
     const output = {};
     if (pop(output) || (signed(output.value, "frame mask") & 1) === 0) return;
     if (mode() > 2) call("newState", 0x34);
-    else call("cleanUpAfterPetting");
+    else virtual("cleanUpAfterPetting");
   }
 
   function executeMayEndPetting(enter, exit) {
@@ -331,7 +331,7 @@ export function createNativePettingStates(actor, world) {
       virtual("petRegionSwitch", region);
       return;
     }
-    if (mode() <= 1) { call("cleanUpAfterPetting"); return; }
+    if (mode() <= 1) { virtual("cleanUpAfterPetting"); return; }
     const current = mode();
     const threshold = signed(call("mapTraitToRange", 2, 20, 50), "trait range");
     // Mode 2 skips the full-threshold draw. Other modes get a second draw only
@@ -356,7 +356,7 @@ export function createNativePettingStates(actor, world) {
     if (lowByte(exit, "exit")) { call("resetEyelids"); return; }
     const output = {};
     if (pop(output) || (signed(output.value, "frame mask") & 1) === 0) return;
-    call("cleanUpAfterPetting");
+    virtual("cleanUpAfterPetting");
   }
 
   function dispatchPettingState(requested, enter, exit) {

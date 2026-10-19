@@ -16,6 +16,7 @@ from petz.import_assets import ASSET_ROOT, load_project_assets
 from petz.scp import ScriptLibrary
 from petz.textures import TEXTURE_ROOT, TextureLibrary
 from petz.ui_assets import ToolboxAssets
+from petz.cursor import CursorAssets
 
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
@@ -148,6 +149,20 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/native-pet-state.js": ("native-pet-state.js", "text/javascript; charset=utf-8"),
           "/native-petting.js": ("native-petting.js", "text/javascript; charset=utf-8"),
           "/native-petting-contact.js": ("native-petting-contact.js", "text/javascript; charset=utf-8"),
+          "/native-petting-cleanup.js": ("native-petting-cleanup.js", "text/javascript; charset=utf-8"),
+          "/native-petting-cursor.js": ("native-petting-cursor.js", "text/javascript; charset=utf-8"),
+          "/native-cursor-frame.js": ("native-cursor-frame.js", "text/javascript; charset=utf-8"),
+          "/native-pet-update.js": ("native-pet-update.js", "text/javascript; charset=utf-8"),
+          "/native-pet-initialization.js": ("native-pet-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-pet-startup.js": ("native-pet-startup.js", "text/javascript; charset=utf-8"),
+          "/native-pet-construction.js": ("native-pet-construction.js", "text/javascript; charset=utf-8"),
+          "/native-pet-emotions.js": ("native-pet-emotions.js", "text/javascript; charset=utf-8"),
+          "/native-pet-managers.js": ("native-pet-managers.js", "text/javascript; charset=utf-8"),
+          "/native-alpo-construction.js": ("native-alpo-construction.js", "text/javascript; charset=utf-8"),
+          "/native-petz-info-construction.js": ("native-petz-info-construction.js", "text/javascript; charset=utf-8"),
+          "/native-pet-lifecycle.js": ("native-pet-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/native-pet-update-phases.js": ("native-pet-update-phases.js", "text/javascript; charset=utf-8"),
+          "/native-world-update.js": ("native-world-update.js", "text/javascript; charset=utf-8"),
           "/native-petting-states.js": ("native-petting-states.js", "text/javascript; charset=utf-8"),
           "/native-stack-reset.js": ("native-stack-reset.js", "text/javascript; charset=utf-8"),
           "/native-sprite-kinematics.js": ("native-sprite-kinematics.js", "text/javascript; charset=utf-8"),
@@ -330,6 +345,7 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
     sounds = SoundLibrary(store, audio_root)
     textures = TextureLibrary(store, texture_root)
     toolbox = ToolboxAssets(store)
+    cursors = CursorAssets(store)
 
     class Handler(BaseHTTPRequestHandler):
         def send_data(self, status: int, body: bytes, content_type: str) -> None:
@@ -448,6 +464,15 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     if parsed.query:
                         raise RequestError("Toolbox requests do not accept query parameters")
                     self.send_json(200, toolbox.manifest())
+                elif parsed.path == "/api/ui/cursor":
+                    if parsed.query:
+                        raise RequestError("Cursor requests do not accept query parameters")
+                    self.send_json(200, cursors.manifest())
+                elif parsed.path.startswith("/api/ui/cursor/"):
+                    frame = parsed.path.removeprefix("/api/ui/cursor/")
+                    if parsed.query or not frame.isascii() or not frame.isdigit() or len(frame) > 3:
+                        raise RequestError("Expected original cursor frame number")
+                    self.send_data(200, cursors.image(int(frame)), "image/png")
                 elif parsed.path.startswith("/api/ui/toolbox/"):
                     parts = parsed.path.removeprefix("/api/ui/toolbox/").split("/")
                     if (parsed.query or len(parts) != 3 or

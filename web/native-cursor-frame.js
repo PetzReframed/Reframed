@@ -1,0 +1,140 @@
+// Original 45f310 (382 bytes); main singleton accessor 4783f0 -> global668a80.
+// This function does not ShowCursor/hide: its gates retain the previous cursor.
+// The live shell is the main singleton: flag28/flag29/flag2b are bytes,
+// field2ac={left,top,right,bottom}, field2f8/field2fc are signed client x/y.
+// manager.field4 is the disable byte; field120 is the last *applied* frame,
+// distinct from the scheduler's field11c (last emitted frame).
+export function createNativeCursorFrame(actor, world) {
+  const fail = message => { throw new Error(`Native cursor frame requires ${message}.`); };
+  const integer = (value, name) => {
+    if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) fail(name);
+    return value;
+  };
+  const byte = (value, name) => typeof value === "boolean" ? value
+    : (integer(value, name) & 255) !== 0;
+  const call = (name, ...args) => {
+    if (typeof world?.[name] !== "function") fail(name);
+    const result = world[name](actor, ...args);
+    if (result && typeof result.then === "function") fail(`synchronous ${name}`);
+    return result;
+  };
+  const main = () => {
+    const value = call("getCursorFrameMainWindow");
+    if (value !== null && (!value || typeof value !== "object")) fail("main-window object or null");
+    return value;
+  };
+  const dereference = value => value ?? fail("main-window singleton");
+
+  function applyPettingCursorFrame(manager, frame) {
+    if (!manager || typeof manager !== "object") fail("cursor manager");
+    if (byte(manager.field4, "manager.field4")) return;
+    if (integer(dereference(main()).field274, "main.field274") !== 5) {
+      if (!byte(dereference(main()).flag28, "main.flag28")) return;
+      if (byte(dereference(main()).flag29, "main.flag29")) return;
+    }
+    if (main() === null) return;
+    integer(frame, "signed frame");
+    if (frame === integer(manager.field120, "manager.field120")) return;
+    if (main() !== null && byte(dereference(main()).flag2b, "main.flag2b")) return;
+    const systemIds = [32512, 32514, 32644, 32645, 32642, 32643];
+    const resource = frame >= -100 && frame <= -95
+      ? call("loadSystemCursorResource", systemIds[frame + 100])
+      : call("loadOriginalCursorResource", (frame + 1000) & 0xffff);
+    if (!resource) fail(`loaded cursor resource for frame ${frame}`);
+    call("setCursorWindowClass", dereference(main()), resource);
+    const rect = dereference(main()).field2ac;
+    const shell = dereference(main());
+    if (!rect) fail("main client rectangle");
+    const x = integer(shell.field2f8, "main.field2f8");
+    if (x < integer(rect.left, "rect.left") || x >= integer(rect.right, "rect.right")) return;
+    const y = integer(shell.field2fc, "main.field2fc");
+    if (y < integer(rect.top, "rect.top") || y >= integer(rect.bottom, "rect.bottom")) return;
+    const window = dereference(main());
+    window.field53c = resource;
+    call("setCursorWindowHandle", window, resource);
+    manager.field120 = frame;
+    if (integer(dereference(main()).field274, "main.field274") === 5) {
+      call("refreshCursorScreenPosition", dereference(main()));
+    }
+  }
+
+  return { applyPettingCursorFrame };
+}
+
+const ORIGINAL_SHA256 = "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab";
+
+// Preload/decode before entering the synchronous native tick. No asynchronous
+// image substitution, invented animation, or generated cursor silhouette.
+export async function loadOriginalCursorFrames({
+  manifestUrl = "/api/ui/cursor",
+  imageUrl = frame => `/api/ui/cursor/${frame}`,
+  fetchImpl = globalThis.fetch,
+  ImageClass = globalThis.Image,
+} = {}) {
+  const response = await fetchImpl(manifestUrl);
+  if (!response.ok) throw new Error(`Original cursor manifest HTTP ${response.status}`);
+  const manifest = await response.json();
+  if (manifest.format !== "petz-native-cursor-v1" || manifest.sourceSha256 !== ORIGINAL_SHA256 ||
+      !Array.isArray(manifest.frames) || manifest.frames.length !== 98) {
+    throw new Error("Invalid original cursor manifest/source");
+  }
+  const resources = new Map();
+  // Validate every record before starting image loads.
+  for (const frame of manifest.frames) {
+    if (!Number.isInteger(frame.frame) || frame.frame < 0 || frame.groupId !== frame.frame + 1000 ||
+        resources.has(frame.groupId) || frame.width !== 32 || frame.height !== 32 ||
+        frame.inversionPixels !== 0 || !Number.isInteger(frame.hotspotX) ||
+        !Number.isInteger(frame.hotspotY) || frame.hotspotX < 0 || frame.hotspotX >= 32 ||
+        frame.hotspotY < 0 || frame.hotspotY >= 32) {
+      throw new Error("Invalid or unsupported original cursor frame/hotspot/inversion");
+    }
+    resources.set(frame.groupId, null);
+  }
+  await Promise.all(manifest.frames.map(async frame => {
+    const image = new ImageClass();
+    image.src = imageUrl(frame.frame);
+    try {
+      await image.decode();
+    } catch (cause) {
+      throw new Error(`Original cursor frame ${frame.frame} could not be decoded`, { cause });
+    }
+    if (image.naturalWidth !== frame.width || image.naturalHeight !== frame.height) {
+      throw new Error(`Original cursor frame ${frame.frame} has incorrect image dimensions`);
+    }
+    resources.set(frame.groupId, Object.freeze({ ...frame, image, url: image.src }));
+  }));
+  return resources;
+}
+
+// CSS is only the browser's delivery API for the real decoded original image.
+// "auto" is mandatory CSS syntax, not a substitute resource: decode is required
+// before use, and dimensions are within Edge's native custom-cursor limits.
+export function createBrowserCursorFrameHost({ element, resources, getMainWindow }) {
+  if (!element?.style || !(resources instanceof Map) || typeof getMainWindow !== "function") {
+    throw new Error("Browser cursor delivery requires an element, loaded resources and main-window reader");
+  }
+  const apply = resource => {
+    if (!resource || resources.get(resource.groupId) !== resource || !resource.image?.complete ||
+        resource.image.naturalWidth !== 32 || resource.image.naturalHeight !== 32) {
+      throw new Error("Original cursor resource is missing or not decoded");
+    }
+    element.style.cursor = `url(${JSON.stringify(resource.url)}) ${resource.hotspotX} ${resource.hotspotY}, auto`;
+    if (!element.style.cursor.startsWith("url(")) throw new Error("Browser rejected the original cursor image");
+  };
+  return {
+    getCursorFrameMainWindow: actor => getMainWindow(actor),
+    loadOriginalCursorResource(_actor, groupId) {
+      const resource = resources.get(groupId);
+      if (!resource) throw new Error(`Missing original cursor group ${groupId}`);
+      return resource;
+    },
+    loadSystemCursorResource(_actor, id) {
+      throw new Error(`Unsupported Win32 system cursor resource ${id}; browser CSS shapes are not original resources`);
+    },
+    setCursorWindowClass(_actor, _main, resource) { apply(resource); },
+    setCursorWindowHandle(_actor, _main, resource) { apply(resource); },
+    refreshCursorScreenPosition() {
+      throw new Error("Unsupported native mode-5 GetCursorPos/SetCursorPos refresh: browsers cannot warp the OS pointer");
+    },
+  };
+}

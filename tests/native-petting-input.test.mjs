@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativePetting } from "../web/native-petting.js";
 import { createNativePettingContact } from "../web/native-petting-contact.js";
+import { createNativePettingCursor, NATIVE_PETTING_CURSOR_COMMANDS as cursorCommands }
+  from "../web/native-petting-cursor.js";
 import { createNativeCartesianPoseCache, createNativeCartesianPoseState,
   createNativeCartesianPoseFrame } from "../web/native-cartesian-pose-cache.js";
 
@@ -115,6 +117,48 @@ test("continuing HandlePetting runs native cursor and fuzz consumers without hos
   assert.equal(f.actor.execution.field4a4c, -1);
   assert.equal(f.resources.fieldc.field184.field1da70[3], 2);
   assert.deepEqual(f.calls.filter(([name]) => name === "command"), [["command", 4, 1], ["command", 5, 1]]);
+});
+
+test("active input queues original cursor frames, respects the busy gate and queues release in order", () => {
+  const f = continuationFixture();
+  delete f.world.isPettingCursorFeedbackSuppressed;
+  delete f.world.setPettingCursorAction;
+  delete f.world.queuePettingCursorCommand;
+  Object.assign(f.world.getCursorSprite(), { execution: { flag18: 0 } });
+  const stack = { words: Array(4096).fill(0), field90: 0, field98: 0 };
+  Object.assign(f.manager, { field124: stack, field128: 0, field130: -1, field12c: 0,
+    field134: 2, field138: 0, field11c: -100,
+    commandLengths: cursorCommands.map(row => row.length),
+    commandTransitions: cursorCommands.map(row => [row[0], row.at(-1)]) });
+  let draws = 0;
+  const frames = [];
+  f.world.nextRandom = () => { draws++; return 12; };
+  f.world.applyPettingCursorFrame = (actor, manager, frame) => {
+    assert.equal(actor, f.actor); assert.equal(manager, f.manager); frames.push(frame);
+  };
+  const cursor = createNativePettingCursor(f.actor, f.world);
+  f.actor.stateMachine.field4 = 0x34;
+  f.petting.handlePetting();
+  f.petting.handlePetting();
+  const activeFrames = [8, 10].flatMap(index => cursorCommands[index].slice(1));
+  assert.deepEqual(stack.words.slice(0, stack.field90), activeFrames);
+  assert.equal(draws, 1, "Disabled native sound still consumes the original selection draw.");
+  f.petting.handlePetting();
+  assert.equal(f.actor.execution.flag4a76, 0, "A busy cursor does not classify/arm another feedback action.");
+  while (stack.field98 < stack.field90) cursor.tickPettingCursor(f.manager);
+  assert.deepEqual(frames, activeFrames);
+  f.petting.handlePetting();
+  f.region = 0;
+  f.petting.handlePetting();
+  assert.equal(f.manager.field128, 0);
+  assert.deepEqual(stack.words.slice(0, stack.field90),
+    [9, 4, 5].flatMap(index => cursorCommands[index].slice(1)));
+  const held = {};
+  f.world.getPettingHeldSprite = () => held;
+  f.world.getPettingHeldType = (_, target, adjective) => {
+    assert.equal(target, held); assert.equal(adjective, 2); return 6;
+  };
+  assert.equal(f.petting.isUserHoldingBrush(), true);
 });
 
 test("fuzz history shifts pairs, decays old strengths, clears all balls and preserves allocation tail", () => {
@@ -234,7 +278,8 @@ test("cursor gate short-circuits before contact and suppressed feedback leaves s
   f.petting.updatePettingCursor();
   assert.equal(f.actor.execution.flag4a76, 0);
   f.manager.field124.field98 = 1;
-  assert.throws(() => f.petting.updatePettingCursor(), /isPettingCursorFeedbackSuppressed/);
+  delete f.world.getPettingHeldSprite;
+  assert.throws(() => f.petting.updatePettingCursor(), /getPettingHeldSprite/);
   f.world.isPettingCursorFeedbackSuppressed = () => 257;
   f.world.whichRegionBeingPet = () => { throw new Error("must not classify"); };
   f.petting.updatePettingCursor();

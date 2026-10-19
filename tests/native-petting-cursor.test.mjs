@@ -6,7 +6,7 @@ import { createNativePettingCursor, NATIVE_PETTING_CURSOR_COMMANDS as commands }
 function fixture() {
   const actor = {}, cursor = { execution: { flag18: 0 } }, events = [];
   const stack = { words: Array(4096).fill(-999), field90: 0, field98: 0 };
-  const manager = { field124: stack, commandLengths: commands.map(row => row.length),
+  const manager = { field4: 0, field120: -1, field124: stack, commandLengths: commands.map(row => row.length),
     commandTransitions: commands.map(row => [row[0], row.at(-1)]),
     field128: 0, field130: -1, field12c: 0, field134: 2, field138: 0, field11c: -100 };
   const world = {
@@ -95,7 +95,7 @@ test("uninitialized state clears only original queue fields and requires actual 
   f.manager.field128 = -1; f.stack.field90 = 3; f.stack.field98 = 2;
   f.stack.field94 = 77; f.manager.field138 = 91;
   delete f.world.applyPettingCursorFrame;
-  assert.throws(() => f.api.setPettingCursorState(f.manager, 2), /applyPettingCursorFrame/);
+  assert.throws(() => f.api.setPettingCursorState(f.manager, 2), /getCursorFrameMainWindow/);
   assert.equal(f.stack.words, allocation); assert.equal(allocation[0], -999);
   assert.equal(f.stack.field90, 0); assert.equal(f.stack.field98, 0);
   assert.equal(f.stack.field94, 77);
@@ -182,7 +182,7 @@ test("timer rand operand uses shared stack decoder; missing platform service pre
   f.stack.words.splice(0, 3, 0x4000002f, 20, 23); f.stack.field90 = 3;
   f.manager.field138 = 2;
   delete f.world.applyPettingCursorFrame;
-  assert.throws(() => f.api.tickPettingCursor(f.manager), /applyPettingCursorFrame/);
+  assert.throws(() => f.api.tickPettingCursor(f.manager), /getCursorFrameMainWindow/);
   assert.equal(f.stack.field98, 3); assert.equal(f.manager.field11c, 23);
   assert.equal(f.manager.field138, 3); assert.deepEqual(f.events, ["rand"]);
 });

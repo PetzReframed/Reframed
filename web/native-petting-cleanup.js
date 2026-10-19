@@ -1,6 +1,171 @@
 import { createNativePettingCursor } from "./native-petting-cursor.js";
-import { createNativeReferenceLink } from "./native-reference-link.js";
+import {
+  createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE,
+} from "./native-reference-link.js";
 import { planPhasePosition } from "./tug-execution.js";
+
+// Shared InteractionToken prefix: constructor 519270, Initialize 519500,
+// operator= 519570. Embedded reference records retain their own ring identity.
+export function createNativeInteractionTokens(world) {
+  const invoke = (name, ...args) => {
+    if (typeof world?.[name] !== "function") throw new Error(`Native interaction token requires ${name}.`);
+    const result = world[name](...args);
+    if (result && typeof result.then === "function") throw new Error(`Native interaction token requires synchronous ${name}.`);
+    return result;
+  };
+  const links = createNativeReferenceLink({
+    resolveReferenceLinkHead: (...args) => invoke("resolveReferenceLinkHead", ...args),
+    linkBallStateResource(record, vtable, resource, offset) {
+      if (vtable.address === 0x5b57ec || vtable.address === 0x5b5a3c) {
+        links.link(record, invoke("resolveReferenceLinkHead", resource, offset));
+      } else invoke("linkBallStateResource", record, vtable, resource, offset);
+    },
+  });
+  function construct(token = {}) {
+    for (const field of ["field8", "field18"]) {
+      const ref = token[field] ?? (token[field] = {});
+      ref.field8 = ref; ref.field4 = ref; ref.fieldc = null;
+      ref.field0 = NATIVE_SPRITE_REFERENCE_LINK_VTABLE;
+    }
+    token.field0 = { address: 0x5b87c8 };
+    token.field4 = -1;
+    return token;
+  }
+  function initialize(token) {
+    token.field4 = -1;
+    links.assign(token.field8, null); links.assign(token.field18, null);
+  }
+  function copy(destination, source) {
+    const id = source.field4;
+    if (!Number.isInteger(id) || id < -0x80000000 || id > 0x7fffffff) {
+      throw new Error("Native interaction token requires signed field4.");
+    }
+    destination.field4 = id;
+    links.assign(destination.field8, source.field8.fieldc);
+    links.assign(destination.field18, source.field18.fieldc);
+  }
+  function destroy(token) {
+    token.field0 = { address: 0x5b87c8 };
+    links.destroy(token.field18, 0); links.destroy(token.field8, 0);
+  }
+  return { links, construct, initialize, copy, destroy };
+}
+
+export function zeroNativeInteractionToken(token) {
+  token.field0 = null; token.field4 = 0;
+  for (const name of ["field8", "field18"]) {
+    const ref = token[name] ?? (token[name] = {});
+    ref.field0 = null; ref.field4 = null; ref.field8 = null; ref.fieldc = null;
+  }
+}
+
+// PlanToken 519a30/519eb0/51a060, GoalToken 51a2f0/51a880 and the
+// inlined last-goal constructor in GoalManager 51b170 share this live storage.
+export function createNativeGoalTokens(actor, world) {
+  const interaction = createNativeInteractionTokens(world);
+  const { links } = interaction;
+  const table = address => ({ address });
+  const object = (value, name) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new Error(`Native goal token requires ${name}.`);
+    }
+    return value;
+  };
+  const member = (owner, name) => object(owner[name] ?? (owner[name] = {}), name);
+  const call = (name, token) => {
+    if (typeof world?.[name] !== "function") throw new Error(`Native goal token requires ${name}.`);
+    const result = world[name](actor, token);
+    if (result && typeof result.then === "function") throw new Error(`Native goal token requires synchronous ${name}.`);
+  };
+  const assign = (token, name, value) => links.assign(object(token[name], name), value);
+  function reference(ref, vtable) {
+    ref.field8 = ref; ref.field4 = ref; ref.fieldc = null; ref.field0 = vtable;
+  }
+  function resetPlanFields(token) {
+    token.field34 = 0; token.field38 = -1;
+    for (let offset = 0x3c; offset <= 0x68; offset += 4) {
+      token[`field${offset.toString(16)}`] = offset === 0x4c ? -1 : 0;
+    }
+    token.flag6c = 0; token.flag6d = 0; token.flag6e = 0;
+    for (let offset = 0x70; offset <= 0xbc; offset += 4) token[`field${offset.toString(16)}`] = 0;
+    assign(token, "fieldc0", null); assign(token, "fieldd0", null);
+    token.fielde0 = -1;
+    assign(token, "fielde4", null);
+  }
+  function initializePlan(token, vtable = token.field0) {
+    if (object(vtable, "PlanToken vtable").address !== 0x5b8824) {
+      call("initializePettingPlanToken", token); return;
+    }
+    interaction.initialize(token);
+    token.field28 = -1; token.field2c = -1; token.field30 = -1;
+    resetPlanFields(token);
+  }
+  function goalFields(token) {
+    token.field38 = 0; token.field34 = 0; token.field3c = 0;
+    token.field134 = 0; token.flag138 = 0; token.field13c = 0;
+  }
+  function initializeGoal(token) {
+    if (object(token.field0, "GoalToken vtable").address !== 0x5b8830) {
+      call("initializePettingGoalToken", token); return;
+    }
+    interaction.initialize(token);
+    token.field28 = -1; token.field2c = -1; token.field30 = -1;
+    goalFields(token);
+    initializePlan(object(token.field40, "GoalToken.field40"));
+  }
+  function constructPlan(token, inlined) {
+    interaction.construct(token);
+    if (inlined) token.field0 = table(0x5b883c);
+    token.field28 = -1; token.field2c = -1; token.field30 = -1;
+    reference(member(token, "fieldc0"), table(0x5b5a3c));
+    reference(member(token, "fieldd0"), table(0x5b5a3c));
+    reference(member(token, "fielde4"), NATIVE_SPRITE_REFERENCE_LINK_VTABLE);
+    token.field0 = table(0x5b8824);
+    resetPlanFields(token);
+    return token;
+  }
+  function constructGoal(token, embedded = false) {
+    if (embedded) interaction.construct(token);
+    else {
+      const first = member(token, "field8"), second = member(token, "field18");
+      first.field0 = NATIVE_REFERENCE_LINK_BASE_VTABLE;
+      first.field8 = first; first.field4 = first;
+      first.field0 = NATIVE_SPRITE_REFERENCE_LINK_VTABLE; first.fieldc = null;
+      second.field0 = NATIVE_REFERENCE_LINK_BASE_VTABLE;
+      second.field8 = second; second.field4 = second;
+      second.fieldc = null; second.field0 = NATIVE_SPRITE_REFERENCE_LINK_VTABLE;
+      token.field0 = table(0x5b87c8); token.field4 = -1;
+      links.assign(first, null); links.assign(second, null);
+    }
+    token.field0 = table(0x5b883c);
+    token.field28 = -1; token.field2c = -1; token.field30 = -1;
+    const plan = constructPlan(member(token, "field40"), !embedded);
+    const planVtable = plan.field0;
+    token.field0 = table(0x5b8830);
+    goalFields(token);
+    initializePlan(plan, planVtable);
+    return token;
+  }
+  function zeroGoal(token) {
+    zeroNativeInteractionToken(token);
+    for (let offset = 0x28; offset <= 0x3c; offset += 4) token[`field${offset.toString(16)}`] = 0;
+    const plan = member(token, "field40");
+    zeroNativeInteractionToken(plan);
+    for (let offset = 0x28; offset <= 0xbc; offset += 4) {
+      if (offset !== 0x6c) plan[`field${offset.toString(16)}`] = 0;
+    }
+    for (const name of ["flag6c", "flag6d", "flag6e", "flag6f"]) plan[name] = 0;
+    for (const name of ["fieldc0", "fieldd0", "fielde4"]) {
+      const ref = member(plan, name);
+      ref.field0 = null; ref.field4 = null; ref.field8 = null; ref.fieldc = null;
+    }
+    plan.fielde0 = 0;
+    token.field134 = 0;
+    for (const name of ["flag138", "flag139", "flag13a", "flag13b"]) token[name] = 0;
+    token.field13c = 0;
+  }
+  return { constructGoal, zeroGoal, initializeGoal, initializePlan };
+}
 
 // CleanUpAfterPetting 4d6040..4d60d2. Original PE SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -11,6 +176,7 @@ import { planPhasePosition } from "./tug-execution.js";
 // manager.field14 is the ten-slot, fixed-address GoalToken array (stride 140).
 // GoalToken.field40 is its embedded PlanToken. Both tokens retain native field
 // offsets, including field8/field18 reference records (NOT copied JS pointers).
+// Scalar copy fields are raw DWORD views (signed or unsigned), not float values.
 // Plan references fieldc0/fieldd0 are intentionally NOT copied by operator=.
 // field138/field6c etc. bytes are named flag138/flag6c. Token field0.address
 // identifies Initialize: GoalToken 5b8830; PlanToken 5b8824.
@@ -32,6 +198,26 @@ import { planPhasePosition } from "./tug-execution.js";
 // unknown token Initialize virtuals, never inferred from object contents.
 // Native reference-link services preserve their existing non-actor-prefixed ABI.
 // No modes, shell ownership, stateMachine.field4, or 4a74 flags are cleared here.
+export function clearNativePettingFuzz(actor) {
+  const fail = name => { throw new Error(`Native petting requires ${name}.`); };
+  const signed = (value, name) => {
+    if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) fail(`signed ${name}`);
+    return value;
+  };
+  const parameters = actor?.execution?.field3080?.fieldc?.field184;
+  const count = (signed(parameters?.fieldc, "added count") + signed(parameters?.field8, "base count")) | 0;
+  if (count < 0) fail("nonnegative fuzz clear count");
+  if (count === 0) return;
+  const fuzz = parameters.field1da70;
+  if (!Array.isArray(fuzz) && !(fuzz instanceof Uint32Array) && !(fuzz instanceof Int32Array)) {
+    fail("DWORD array fuzz");
+  }
+  for (let ball = 0; ball < count; ball++) {
+    if (ball >= fuzz.length) fail(`fuzz[${ball}]`);
+    fuzz[ball] = 0;
+  }
+}
+
 export function createNativePettingCleanup(actor, world) {
   const fail = name => { throw new Error(`Native petting cleanup requires ${name}.`); };
   const object = (value, name) => {
@@ -44,6 +230,10 @@ export function createNativePettingCleanup(actor, world) {
   };
   const byte = (value, name) => {
     if (!Number.isInteger(value) || value < 0 || value > 255) fail(`byte ${name}`);
+    return value;
+  };
+  const word = (value, name) => {
+    if (!Number.isInteger(value) || value < -0x80000000 || value > 0xffffffff) fail(`DWORD ${name}`);
     return value;
   };
   const lowByte = (value, name) => {
@@ -59,16 +249,9 @@ export function createNativePettingCleanup(actor, world) {
   };
   const call = (name, ...args) => invoke(name, actor, ...args);
   const cursor = createNativePettingCursor(actor, world);
-  const links = createNativeReferenceLink({
-    resolveReferenceLinkHead: (...args) => invoke("resolveReferenceLinkHead", ...args),
-    linkBallStateResource(record, vtable, resource, offset) {
-      // These two concrete reference vtables have exactly 406470/403300/
-      // 4929b0/4098f0, the same implementation as native-reference-link.
-      if (vtable.address === 0x5b57ec || vtable.address === 0x5b5a3c) {
-        links.link(record, invoke("resolveReferenceLinkHead", resource, offset));
-      } else invoke("linkBallStateResource", record, vtable, resource, offset);
-    },
-  });
+  const interaction = createNativeInteractionTokens(world);
+  const { links } = interaction;
+  const { initializeGoal, initializePlan } = createNativeGoalTokens(actor, world);
   const state = () => object(actor?.execution, "actor.execution");
   const manager = () => object(state().field3d50, "GoalManager");
   const owner = gm => object(gm.field10, "GoalManager.field10");
@@ -82,80 +265,38 @@ export function createNativePettingCleanup(actor, world) {
   const ref = (token, field) => object(token[field], field);
   const assign = (token, field, value) => links.assign(ref(token, field), value);
   const copy = (destination, source, fields) => {
-    for (const field of fields) destination[field] = read(source, field);
+    for (const field of fields) destination[field] = word(source[field], field);
   };
 
   function clearPettingFuzz() {
     if (world?.clearPettingFuzz !== undefined) { call("clearPettingFuzz"); return; }
-    const parameters = object(object(object(state().field3080, "Ballz").fieldc,
-      "Ballz.fieldc").field184, "Ballz parameters");
-    const count = (read(parameters, "field8") + read(parameters, "fieldc")) | 0;
-    if (count < 0) fail("nonnegative fuzz clear count");
-    if (count === 0) return;
-    const fuzz = parameters.field1da70;
-    if ((!Array.isArray(fuzz) && !(fuzz instanceof Int32Array) && !(fuzz instanceof Uint32Array)) ||
-        fuzz.length < count) fail("live per-ball fuzz DWORD storage");
-    for (let i = 0; i < count; i++) fuzz[i] = 0;
-  }
-
-  function initializePlan(token) {
-    if (object(token.field0, "PlanToken vtable").address !== 0x5b8824) {
-      call("initializePettingPlanToken", token); return;
-    }
-    token.field4 = -1;
-    assign(token, "field8", null); assign(token, "field18", null);
-    token.field28 = -1; token.field2c = -1; token.field30 = -1;
-    token.field34 = 0; token.field38 = -1;
-    for (let offset = 0x3c; offset <= 0x68; offset += 4) {
-      token[`field${offset.toString(16)}`] = offset === 0x4c ? -1 : 0;
-    }
-    token.flag6c = 0; token.flag6d = 0; token.flag6e = 0;
-    for (let offset = 0x70; offset <= 0xbc; offset += 4) token[`field${offset.toString(16)}`] = 0;
-    assign(token, "fieldc0", null); assign(token, "fieldd0", null);
-    token.fielde0 = -1;
-    assign(token, "fielde4", null);
-  }
-
-  function initializeGoal(token) {
-    if (object(token.field0, "GoalToken vtable").address !== 0x5b8830) {
-      call("initializePettingGoalToken", token); return;
-    }
-    token.field4 = -1;
-    assign(token, "field8", null); assign(token, "field18", null);
-    token.field28 = -1; token.field2c = -1; token.field30 = -1;
-    token.field38 = 0; token.field34 = 0; token.field3c = 0;
-    token.field134 = 0; token.flag138 = 0; token.field13c = 0;
-    initializePlan(plan(token));
+    clearNativePettingFuzz(actor);
   }
 
   function copyPlan(destination, source) {
-    destination.field4 = read(source, "field4");
-    assign(destination, "field8", ref(source, "field8").fieldc);
-    assign(destination, "field18", ref(source, "field18").fieldc);
+    interaction.copy(destination, source);
     for (let offset = 0x28; offset <= 0x68; offset += 4) {
       const field = `field${offset.toString(16)}`;
-      destination[field] = read(source, field);
+      destination[field] = word(source[field], field);
     }
     for (const field of ["flag6c", "flag6d", "flag6e"]) destination[field] = byte(source[field], field);
     // Preserve the source read/store order of the native vector components.
     for (const offset of [0x70,0x74,0x78,0x7c,0x80,0x84,0x88,0x8c,0x90,
       0x98,0x94,0x9c,0xa0,0xa8,0xa4,0xac,0xb0,0xb4,0xb8,0xbc,0xe0]) {
       const field = `field${offset.toString(16)}`;
-      destination[field] = read(source, field);
+      destination[field] = word(source[field], field);
     }
     assign(destination, "fielde4", ref(source, "fielde4").fieldc);
   }
 
   function copyGoal(gm, sourceIndex, destinationIndex) {
     const source = slot(gm, sourceIndex), destination = slot(gm, destinationIndex);
-    destination.field4 = read(source, "field4");
-    assign(destination, "field8", ref(source, "field8").fieldc);
-    assign(destination, "field18", ref(source, "field18").fieldc);
+    interaction.copy(destination, source);
     copy(destination, source, ["field28", "field2c", "field30", "field34", "field38", "field3c"]);
     copyPlan(plan(destination), plan(source));
-    destination.field134 = read(source, "field134");
+    destination.field134 = word(source.field134, "field134");
     destination.flag138 = byte(source.flag138, "flag138");
-    destination.field13c = read(source, "field13c");
+    destination.field13c = word(source.field13c, "field13c");
   }
 
   function printGoals(gm) {
@@ -280,5 +421,5 @@ export function createNativePettingCleanup(actor, world) {
     }
   }
 
-  return { cleanUpAfterPetting };
+  return { cleanUpAfterPetting, updateGoals };
 }

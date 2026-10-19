@@ -30,6 +30,8 @@
 // The exports below are identities, NOT duck-typed numeric address lookups.
 export const NATIVE_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5a94a0 });
 export const NATIVE_REFERENCE_LINK_BASE_VTABLE = Object.freeze({ address: 0x5a76ac });
+export const NATIVE_SPRITE_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5b57ec });
+export const NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE = Object.freeze({ address: 0x5b6400 });
 
 // Synchronous world callbacks, required only on paths that invoke them:
 // resolveReferenceLinkHead(resource, signedAdjustedOffset) -> head object
@@ -62,8 +64,9 @@ const call = (world, name, ...args) => {
   if (result && typeof result.then === "function") fail(`synchronous ${name}`);
   return result;
 };
-const known = vtable => vtable === NATIVE_REFERENCE_LINK_VTABLE ||
-  vtable === NATIVE_REFERENCE_LINK_BASE_VTABLE;
+const releasing = vtable => vtable === NATIVE_REFERENCE_LINK_VTABLE ||
+  vtable === NATIVE_SPRITE_REFERENCE_LINK_VTABLE || vtable === NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE;
+const known = vtable => releasing(vtable) || vtable === NATIVE_REFERENCE_LINK_BASE_VTABLE;
 
 // The next register can be captured before a vtable store (destructor).
 // Pointer copies are not dereferences: even a bad previous pointer is stored
@@ -78,11 +81,16 @@ function detach(record, next) {
 }
 
 export function createNativeReferenceLink(world) {
+  function detachReference(record) {
+    object(record, "record");
+    detach(record, record.field4);
+  }
+
   function unlink(record) {
     object(record, "record");
     detach(record, record.field4);
     const vtable = object(record.field0, "record vtable");
-    if (vtable !== NATIVE_REFERENCE_LINK_VTABLE) {
+    if (!releasing(vtable)) {
       call(world, "releaseReferenceLink", record, vtable);
     }
     record.fieldc = null;
@@ -92,7 +100,7 @@ export function createNativeReferenceLink(world) {
     object(record, "record");
     if (record.field4 !== record) {
       const vtable = object(record.field0, "record vtable");
-      if (vtable === NATIVE_REFERENCE_LINK_VTABLE) unlink(record);
+      if (releasing(vtable)) unlink(record);
       else if (vtable === NATIVE_REFERENCE_LINK_BASE_VTABLE) detach(record, record.field4);
       else call(world, "unlinkReferenceLink", record, vtable);
     }
@@ -138,5 +146,33 @@ export function createNativeReferenceLink(world) {
     return record;
   }
 
-  return { assign, link, unlink, destroy };
+  return { assign, link, unlink, destroy, detach: detachReference };
+}
+
+// 4eaa20: the count and allocation are captured before any virtual destructor.
+export function destroyNativeReferenceArray(storage, byteOffset, count, world) {
+  if (!Number.isInteger(byteOffset) || byteOffset < 0 || byteOffset % 16 !== 0) {
+    fail("aligned reference array offset");
+  }
+  if (!Number.isInteger(count) || count < -0x80000000 || count > 0x7fffffff) {
+    fail("signed reference array count");
+  }
+  const links = createNativeReferenceLink(world);
+  for (let i = 0; i < (count >>> 0); i++) {
+    const record = object(storage?.[byteOffset / 16 + i], "reference array entry");
+    const table = object(record.field0, "reference array entry vtable");
+    if (releasing(table)) links.destroy(record, 0);
+    else call(world, "destroyRetainedReference", record, 0);
+  }
+
+}
+
+// Inline null check followed by the original out-of-line base Detach.
+export function clearNativeReferenceTarget(record) {
+  object(record, "record");
+  const target = record.fieldc;
+  if (target === null) return;
+  object(target, "reference target or null");
+  if (record.field4 !== record) detach(record, record.field4);
+  record.fieldc = null;
 }

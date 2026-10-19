@@ -1,11 +1,15 @@
 import { randomSample } from "./goal-selection.js";
 import { createNativePettingContact } from "./native-petting-contact.js";
 import { nativeRoundedPointDistance } from "./native-sprite-kinematics.js";
+import { createNativePettingCursor } from "./native-petting-cursor.js";
+import { createNativePettingCleanup, clearNativePettingFuzz } from "./native-petting-cleanup.js";
 
 // Read-only original Petz 5.exe: 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // WhichRegionBeingPet 4d5b20 (tables 4d5bfc/4d5c60), PetRegionSwitch 4d5da0,
 // Init/Set/GetPettingMode 4d57d0/4d57f0/4d5820, GetBadPetReaction 4d60e0,
 // AmIPetting 4d6540. See tests/test_native_petting.py for original-byte pins.
+// GetCursorMovement 4d5cb0, HasUserStoppedPetting 4d5f40,
+// IsPetGettingMoreIntimate 4d5830 use live point/button history and mode history.
 //
 // State executors are in native-petting-states.js; contact uses the native
 // Cartesian picker unless explicitly overridden by the actual actor virtual.
@@ -37,12 +41,14 @@ import { nativeRoundedPointDistance } from "./native-sprite-kinematics.js";
 // the original bit descriptor, including its native source-update behavior.
 // castPettingAttachment, pettingAttachmentIsActive, pettingAttachmentAllowsRelease
 // own RTTI/+8/+240 on field3b64. They are not inferred from JS object presence.
-// pettingAlignmentRequest(-1,666) binds +3a0. Cleanup binds +5e4/GoalManager.
+// pettingAlignmentRequest(-1,666) binds +3a0. Cleanup defaults to the recovered
+// +5e4/GoalManager implementation in native-petting-cleanup.js.
 // Cursor feedback +5ec [4d6100,4d61ff) and fuzz history +5f0 [4d6220,4d6328)
 // have native defaults below. getPettingCursorManager returns global 663238;
 // its field124 queue supplies field90/field98 for native 45f4b0.
-// isPettingCursorFeedbackSuppressed is +404. setPettingCursorAction is cursor
-// +2dc; queuePettingCursorCommand(manager,command,1) is 45ef60.
+// isPettingCursorFeedbackSuppressed is +404 (also isUserHoldingBrush).
+// Cursor +2dc/45ef60 default to native-petting-cursor.js; actual virtual
+// overrides remain supported. The host owns cursor ticks and frame delivery.
 const REGIONS = [
   [0,4,4,6,7,2,2,2,2,1,1,1,1,6,6,1,1,3,3,3,3,3,3,3,3,1,7,7,1,1,2,2,2,6,6,3,3,2,2,2,2,2,4,4,5,5,5,5,5,5,4,4,4,4,4,4,2,2,1,1,1,1,1,1,3,3],
   [0,4,1,1,1,1,1,1,6,1,3,3,3,4,3,1,2,6,1,2,7,4,4,4,3,4,1,1,1,1,1,1,6,1,3,3,3,4,3,1,2,6,1,2,7,4,4,4,3,6,7,2,2,1,2,2,1,2,5,5,5,5,5,5,2,2],
@@ -97,6 +103,8 @@ export const NATIVE_PETTING_ACTIONS = Object.freeze({
 
 export function createNativePetting(actor, world) {
   const contact = createNativePettingContact(actor, world);
+  const cursor = createNativePettingCursor(actor, world);
+  const cleanup = createNativePettingCleanup(actor, world);
   const fail = text => { throw new Error(`Native petting requires ${text}.`); };
   const signed = (value, name) => {
     if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) fail(`signed ${name}`);
@@ -201,7 +209,7 @@ export function createNativePetting(actor, world) {
     }
     const movement = signed(override("getCursorMovement", getCursorMovement), "cursor movement");
     const point = cursorPoint();
-    if (movement === 0 && !boolean(call("isUserHoldingBrush"), "held brush")) return true;
+    if (movement === 0 && !boolean(override("isUserHoldingBrush", isUserHoldingBrush), "held brush")) return true;
     return !(point.x >= left && point.x < right && point.y >= top && point.y < bottom && pressed);
   }
   function isPetGettingMoreIntimate() {
@@ -215,6 +223,9 @@ export function createNativePetting(actor, world) {
     if (mode(0) === 3 && species() === 1) return percentChance(75);
     if (mode(0) === 4 && species() === 1) return percentChance(5);
     return percentChance(15);
+  }
+  function isUserHoldingBrush() {
+    return override("isPettingCursorFeedbackSuppressed", cursor.isPettingCursorFeedbackSuppressed);
   }
   function amIPetting() {
     return [0x34, 0x35, 0x36, 0x37].includes(currentState());
@@ -276,15 +287,7 @@ export function createNativePetting(actor, world) {
     "Ballz").fieldc, "Ballz.fieldc").field184, "Ballz parameters");
 
   function clearPettingFuzz() {
-    const parameters = fuzzParameters();
-    const count = (signed(parameters.fieldc, "added count") + signed(parameters.field8, "base count")) | 0;
-    if (count < 0) fail("nonnegative fuzz clear count");
-    if (count === 0) return;
-    const fuzz = dwords(parameters.field1da70, "fuzz");
-    for (let ball = 0; ball < count; ball++) {
-      item(fuzz, ball, "fuzz");
-      fuzz[ball] = 0;
-    }
+    clearNativePettingFuzz(actor);
   }
 
   function setPettingFuzz(ball, amount) {
@@ -331,7 +334,7 @@ export function createNativePetting(actor, world) {
     const manager = record(call("getPettingCursorManager"), "cursor manager");
     const queue = record(manager.field124, "cursor command queue");
     if (signed(queue.field90, "cursor queue end") > signed(queue.field98, "cursor queue position")) return;
-    if (boolean(call("isPettingCursorFeedbackSuppressed"), "cursor feedback suppression")) return;
+    if (boolean(override("isUserHoldingBrush", isUserHoldingBrush), "cursor feedback suppression")) return;
     const state = record(actor?.execution, "actor.execution");
     const region = signed(override("whichRegionBeingPet", whichRegionBeingPet), "region");
     state.field4a78 = region;
@@ -339,15 +342,15 @@ export function createNativePetting(actor, world) {
     if (byte(state.flag4a76, "flag4a76") === 0) { state.flag4a76 = 1; return; }
     state.flag4a76 = 0;
     if (region === 0) {
-      call("queuePettingCursorCommand", call("getPettingCursorManager"), 4, 1);
-      call("queuePettingCursorCommand", call("getPettingCursorManager"), 5, 1);
+      override("queuePettingCursorCommand", cursor.queuePettingCursorCommand, call("getPettingCursorManager"), 4, 1);
+      override("queuePettingCursorCommand", cursor.queuePettingCursorCommand, call("getPettingCursorManager"), 5, 1);
       return;
     }
     const mode = signed(override("getPettingModeHistory", getPettingModeHistory, 0), "petting mode");
     if (region < 1 || region > 7) return;
     const action = region === 2 ? (mode === 2 ? 14 : 10)
       : region === 3 || region === 4 ? (mode === 2 ? 11 : 10) : region === 6 ? 10 : 11;
-    call("setPettingCursorAction", call("getCursorSprite"), action);
+    override("setPettingCursorAction", cursor.setPettingCursorAction, call("getCursorSprite"), action);
   }
 
   function handlePetting() {
@@ -370,7 +373,7 @@ export function createNativePetting(actor, world) {
     function continuing() {
       if (!active() && !flag("flag4a7c") && !wasState30) return;
       if (goal() && !flag("flag4a7c") && !wasState30) {
-        call("cleanUpAfterPetting");
+        override("cleanUpAfterPetting", cleanup.cleanUpAfterPetting);
         return;
       }
       const target = held();
@@ -456,9 +459,12 @@ export function createNativePetting(actor, world) {
   }
   return { initPettingModes, setPettingMode, getPettingModeHistory,
     whichBallBeingPet: contact.whichBallBeingPet, whichRegionBeingPet,
+    getModelBall: contact.getModelBall, whichRegionBeingPet,
     getBadPetReaction, amIPetting, petRegionSwitch, pushUAction, handlePetting,
     updatePettingCursor, updatePettingFuzz, clearPettingFuzz, setPettingFuzz,
     getCursorMovement, hasUserStoppedPetting, isPetGettingMoreIntimate,
+    isUserHoldingBrush,
+    cleanUpAfterPetting: cleanup.cleanUpAfterPetting,
     pushCatAction: action => pushSpeciesAction(action, 0),
     pushDogAction: action => pushSpeciesAction(action, 1) };
 }

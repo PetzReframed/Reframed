@@ -1,4 +1,5 @@
 import { isSignedInteger, randomSample, resolveSpriteTarget } from "./goal-selection.js";
+import { createNativePetEmotions } from "./native-pet-emotions.js";
 
 export function samplePercentChance(percent, nextRandom) {
   if (!isSignedInteger(percent) || typeof nextRandom !== "function") {
@@ -13,8 +14,13 @@ export function createPetWillingness(actor, world, nextRandom) {
   if (actor?.kind !== "pet" || !world) throw new Error("Willingness requires an explicit pet actor and world queries.");
   const calls = [];
   const query = (name, ...args) => {
-    if (typeof world[name] !== "function") throw new Error(`Willingness requires the world query ${name}.`);
-    const value = world[name](...args);
+    let value;
+    if (name === "getEmotion" && world[name] === undefined && actor.execution?.field3d54 !== undefined) {
+      value = createNativePetEmotions(actor, world).getEmotion(actor.execution.field3d54, ...args);
+    } else {
+      if (typeof world[name] !== "function") throw new Error(`Willingness requires the world query ${name}.`);
+      value = world[name](...args);
+    }
     calls.push({ name, args: args.map(arg => arg === actor ? "actor"
       : arg !== null && typeof arg === "object" ? { kind: arg.kind, id: arg.id } : arg), value });
     return value;

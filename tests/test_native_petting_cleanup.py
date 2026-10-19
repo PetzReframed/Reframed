@@ -77,7 +77,7 @@ class NativePettingCleanupEvidenceTests(unittest.TestCase):
 
     def test_token_stride_and_copy_do_not_replace_tokens_or_copy_extra_references(self):
         self.assertEqual(self.read(0x51B694, 16), bytes.fromhex(
-            "8b49148d0480c1e00603c88b11ff5204c2"))
+            "8b49148d0480c1e00603c88b11ff5204"))
         self.assertEqual(self.read(0x51B7A0, 18), bytes.fromhex(
             "8887380100008b8e3c010000898f3c010000"))
         # Plan operator= jumps directly from +bc to +e0/+e4, leaving the

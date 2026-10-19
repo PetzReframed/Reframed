@@ -24,10 +24,10 @@ are foundations to connect and finish, not reasons to omit any original system.
 
 | System | Existing foundation | Work required for completion |
 | --- | --- | --- |
-| Actor lifecycle and world clock | Raw state constructors, native frame updates, per-pet tick gate, caches and ownership primitives. | Initialize real actors from resources/saves; run the original world update and state dispatch; own targets, references, interruption, destruction and pause/resume in one runtime. |
+| Actor lifecycle and world clock | PetSprite, AlpoSprite and PetzInfo constructor bodies, internal resets, four startup stages, manager allocation/ownership and state-machine constructors; recovered shell/world scheduling, distinct input/history/RunUpdate phases, lifecycle and EmotionManager execution; native state/frame dispatch, tick gate, caches and ownership primitives. | Finish deeper ScriptSprite/LnZ construction and complete InitPetSprite/resource/save bootstrap; supply original scheduling cadence and reached admission, scene, child-construction and AI services; own targets, interruption, destruction and pause/resume in one runtime. |
 | SCP and animation scheduling | Primary/secondary command machinery, stored actions, transitions, shared RNG and bounded tracing. | Drive ongoing native execution from actor state, including every reached command, callback, peer, blend, alignment and completion path. Manual trace playback is not the game scheduler. |
-| Autonomous behavior | Goal filters, plans, willingness, preferences, learning and relationship primitives. | Complete goal arbitration and plan execution with live observations, shared randomness, rewards and persistent outcomes for every original behavior. |
-| Player/pet interaction | Recovered petting region selection and four petting states; movement/carry and action-entry primitives. | Implement original hit-testing and input eligibility; connect petting, calling, carrying, feeding and other inputs to native state/action/effect lifecycles. Replace non-equivalent interaction rules. |
+| Autonomous behavior | Goal filters, plans, willingness backed by native emotion queries, EmotionManager/token ownership and dispatch, preferences, learning and relationship primitives. | Complete remaining emotion behavior bodies, goal arbitration and plan execution with live observations, shared randomness, rewards and persistent outcomes for every original behavior. |
+| Player/pet interaction | Recovered contact picking, input eligibility, cursor/fur updates, gesture/history decisions and four petting states; movement/carry and action-entry primitives. | Bind the real input/world services and connect petting, calling, carrying, feeding and other inputs to persistent native state/action/effect lifecycles. Replace non-equivalent interaction rules. |
 | Scenes and physical world | Scene resources, geometry, constraints, contacts, hold points and attachment primitives. | Reconstruct each scene's interactive environment, floor/ledge/obstacle behavior, collision/contact dispatch, movement and attachment ownership. Background images are not scene implementations. |
 | Suitcase, toys and clothing | Original suitcase graphics, object inventory/evidence and many recovered object methods. | Implement actual inventory ownership, acquisition, placement, removal, clothing and every original toy/object lifecycle, including pet-to-object and object-to-object effects. |
 | Rendering | Native anatomy, surfaces, fur, markings, controller and cache work; individual rendering integration. | Use the complete native actor/render pipeline in the main game, preserving original poses, geometry, projection, ordering, shading, textures, eyes and attachments across all breeds and states. |
@@ -45,8 +45,18 @@ are foundations to connect and finish, not reasons to omit any original system.
    execution and resource/target ownership. Eliminate disconnected parallel state.
 2. **Replace the current interaction loop.** Bind the reconstructed
    `WhichBallBeingPet`, `HandlePetting`, cursor feedback and per-ball fuzz history
-   to real projected geometry, cursor ownership, trait/reward services and
-   cleanup/GoalManager consumers. Connect the recovered petting states to player input and the
+   to real projected geometry, cursor ownership and trait/reward services.
+   Cleanup, cursor commands, original-image delivery and shell/actor scheduling
+   are reconstructed; connect constructed live GoalManager tokens, goal/plan registry dispatch,
+   original scheduling cadence and the remaining world/lifecycle services.
+   The three pet update phases now run as distinct native defaults, including
+   input picking, persistent rectangle history and delivery orchestration.
+   PetSprite/AlpoSprite/PetzInfo constructor bodies and manager allocation now
+   compose with the state/base/Fudger startup and native manager updates.
+   Deeper ScriptSprite/LnZ and child construction, complete startup and remaining
+   emotion behaviors remain open;
+   the main application does not yet own an authoritative native actor.
+   Connect the recovered petting states to player input and the
    persistent actor. Do the same for the other original player interactions.
    The petting thread is the next integration task, not a reduction in game scope.
 3. **Complete the interactive world and autonomous behavior.** Run real scene

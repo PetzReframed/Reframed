@@ -2,6 +2,7 @@ import { randomSample } from "./goal-selection.js";
 import { compressNativeStack } from "./native-stack-compress.js";
 import { createNativeStackRand } from "./native-stack-rand.js";
 import { createNativeSoundPlayback } from "./native-sound-playback.js";
+import { createNativeCursorFrame } from "./native-cursor-frame.js";
 
 // Original PE SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Cursor constructor 4ba5c0 installs 5b64c8: +2dc=4ba970, +2a4=4a8c90.
@@ -26,9 +27,8 @@ import { createNativeSoundPlayback } from "./native-sound-playback.js";
 // nextRandom() is the shared raw MSVCRT stream. Action sound uses the existing
 // native sound playback with CURSOR as its actor, owner=0 and a fresh result.
 // Its real sound host contracts and cursor.execution XSound storage are required.
-// applyPettingCursorFrame(actor,manager,frame) must implement 45f310's real
-// platform cursor-resource/window service. It is required only when reached,
-// never replaced with a CSS cursor, simulated success or a callback-free write.
+// applyPettingCursorFrame may override the recovered45f310 default, which
+// requires real cursor resource/window services from native-cursor-frame.js.
 // Queueing does not pump frames; tickPettingCursor belongs to the host's native
 // manager update schedule, not to each pet or each queued action.
 export const NATIVE_PETTING_CURSOR_COMMANDS = Object.freeze([
@@ -91,6 +91,11 @@ export function createNativePettingCursor(actor, world) {
     if (typeof world?.nextRandom !== "function") fail("nextRandom");
     return randomSample(() => world.nextRandom());
   };
+  function applyPettingCursorFrame(manager, frame) {
+    if (world?.applyPettingCursorFrame === undefined) {
+      createNativeCursorFrame(actor, world).applyPettingCursorFrame(manager, frame);
+    } else call("applyPettingCursorFrame", manager, frame);
+  }
 
   function isPettingCursorFeedbackSuppressed() {
     const cursor = pointer(call("getCursorSprite"), "cursor singleton");
@@ -131,7 +136,7 @@ export function createNativePettingCursor(actor, world) {
       manager.field130 = -1;
       manager.field128 = state;
       manager.field11c = state;
-      call("applyPettingCursorFrame", manager, state);
+      applyPettingCursorFrame(manager, state);
       return;
     }
     if (current === state) return;
@@ -220,12 +225,12 @@ export function createNativePettingCursor(actor, world) {
         if (frame === 0x4000002f) frame = createNativeStackRand(random)(stack);
         else stack.field98 = (position + 1) | 0;
         manager.field11c = frame;
-        call("applyPettingCursorFrame", manager, frame);
+        applyPettingCursorFrame(manager, frame);
         manager.field138 = 0;
       }
     }
     if (signed(manager.field12c, "manager.field12c") < 0) manager.field12c = 0;
   }
   return { isPettingCursorFeedbackSuppressed, setPettingCursorAction,
-    queuePettingCursorCommand, setPettingCursorState, tickPettingCursor };
+    queuePettingCursorCommand, setPettingCursorState, tickPettingCursor, applyPettingCursorFrame };
 }

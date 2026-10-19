@@ -1,0 +1,159 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createNativeCursorFrame, createBrowserCursorFrameHost, loadOriginalCursorFrames }
+  from "../web/native-cursor-frame.js";
+
+function fixture() {
+  const actor = {};
+  const manager = { field4: 0, field120: -1 };
+  const main = { field274: 0, flag28: 1, flag29: 0, flag2b: 0,
+    field2ac: { left: 10, top: 20, right: 100, bottom: 200 },
+    field2f8: 10, field2fc: 20, field53c: null };
+  const events = [];
+  const resource = { groupId: 1000 };
+  const world = {
+    getCursorFrameMainWindow(a) { assert.equal(a, actor); return main; },
+    loadOriginalCursorResource(a, id) {
+      assert.equal(a, actor); events.push(["load", id]); return resource;
+    },
+    loadSystemCursorResource(a, id) {
+      assert.equal(a, actor); events.push(["system", id]); return resource;
+    },
+    setCursorWindowClass(a, window, value) {
+      assert.equal(a, actor); assert.equal(window, main);
+      assert.equal(manager.field120, -1); assert.equal(main.field53c, null);
+      events.push(["class", value]);
+    },
+    setCursorWindowHandle(a, window, value) {
+      assert.equal(a, actor); assert.equal(window, main);
+      assert.equal(main.field53c, value); assert.equal(manager.field120, -1);
+      events.push(["cursor", value]);
+    },
+    refreshCursorScreenPosition(a, window) {
+      assert.equal(a, actor); assert.equal(window, main);
+      events.push(["refresh", manager.field120]);
+    },
+  };
+  const apply = frame => createNativeCursorFrame(actor, world).applyPettingCursorFrame(manager, frame);
+  return { actor, manager, main, events, resource, world, apply };
+}
+
+test("45f310 loads frame+1000, changes class, writes main handle, sets cursor, then caches frame", () => {
+  const f = fixture();
+  f.apply(385);
+  assert.deepEqual(f.events, [["load", 1385], ["class", f.resource], ["cursor", f.resource]]);
+  assert.equal(f.manager.field120, 385);
+  f.apply(385);
+  assert.equal(f.events.length, 3);
+});
+
+test("native visibility gates preserve the cursor instead of hiding it", () => {
+  for (const [target, key, value] of [
+    ["manager", "field4", 1], ["main", "flag28", 0], ["main", "flag29", 1],
+    ["main", "flag2b", 1], ["manager", "field120", 0],
+  ]) {
+    const f = fixture();
+    f[target][key] = value;
+    f.apply(0);
+    assert.deepEqual(f.events, [], key);
+    assert.equal(f.main.field53c, null);
+  }
+  const f = fixture();
+  f.manager.field4 = true;
+  delete f.world.getCursorFrameMainWindow;
+  f.apply(0); // Disable byte precedes even singleton access.
+});
+
+test("class update precedes inclusive-left/top, exclusive-right/bottom rectangle tests", () => {
+  for (const [x, y, inside] of [
+    [10, 20, true], [99, 199, true], [9, 20, false], [10, 19, false],
+    [100, 20, false], [10, 200, false],
+  ]) {
+    const f = fixture();
+    f.main.field2f8 = x;
+    f.main.field2fc = y;
+    f.apply(20);
+    assert.equal(f.events.length, inside ? 3 : 2);
+    assert.equal(f.manager.field120, inside ? 20 : -1);
+    assert.equal(f.main.field53c, inside ? f.resource : null);
+  }
+});
+
+test("the same live shell supplies canonical flags and signed scalar cursor coordinates", () => {
+  const f = fixture();
+  const native = createNativeCursorFrame(f.actor, f.world);
+  f.main.flag28 = 0;
+  native.applyPettingCursorFrame(f.manager, 0);
+  assert.deepEqual(f.events, []);
+  f.main.flag28 = 1;
+  f.main.field2ac.left = -10;
+  f.main.field2ac.top = -10;
+  f.main.field2f8 = 0;
+  f.main.field2fc = -1;
+  native.applyPettingCursorFrame(f.manager, 0);
+  assert.equal(f.manager.field120, 0);
+  assert.equal(f.main.field53c, f.resource);
+  const legacy = fixture();
+  legacy.main.field2f8 = { x: 10, y: 20 };
+  assert.throws(() => legacy.apply(0), /main.field2f8/);
+});
+
+test("mode 5 skips activation gates and refreshes pointer only after field120 write", () => {
+  const f = fixture();
+  Object.assign(f.main, { field274: 5, flag28: 0, flag29: 1 });
+  f.apply(7);
+  assert.deepEqual(f.events.at(-1), ["refresh", 7]);
+  const outside = fixture();
+  outside.main.field274 = 5;
+  outside.main.field2f8 = 100;
+  outside.apply(7);
+  assert.equal(outside.events.length, 2);
+});
+
+test("all six jump-table system resources and MAKEINTRESOURCE truncation match native", () => {
+  for (const [index, id] of [32512, 32514, 32644, 32645, 32642, 32643].entries()) {
+    const f = fixture(); f.apply(index - 100);
+    assert.deepEqual(f.events[0], ["system", id]);
+  }
+  const f = fixture(); f.apply(65536);
+  assert.deepEqual(f.events[0], ["load", 1000]);
+});
+
+test("missing reached services/resources fail, and no applied frame is recorded prematurely", () => {
+  for (const service of ["loadOriginalCursorResource", "setCursorWindowClass", "setCursorWindowHandle"]) {
+    const f = fixture();
+    delete f.world[service];
+    assert.throws(() => f.apply(0), new RegExp(service));
+    assert.equal(f.manager.field120, -1);
+  }
+  const f = fixture();
+  f.world.loadOriginalCursorResource = () => null;
+  assert.throws(() => f.apply(0), /loaded cursor resource/);
+  assert.deepEqual(f.events, []);
+  f.world.loadOriginalCursorResource = async () => f.resource;
+  assert.throws(() => f.apply(0), /synchronous/);
+});
+
+test("browser adapter accepts only its decoded resources and rejects native-only services", () => {
+  const image = { complete: true, naturalWidth: 32, naturalHeight: 32 };
+  const resource = { groupId: 1000, hotspotX: 4, hotspotY: 3, image, url: "http://localhost/0.png" };
+  const element = { style: { cursor: "" } };
+  const host = createBrowserCursorFrameHost({
+    element, resources: new Map([[1000, resource]]), getMainWindow: () => ({}),
+  });
+  host.setCursorWindowClass(null, null, resource);
+  assert.equal(element.style.cursor, 'url("http://localhost/0.png") 4 3, auto');
+  assert.throws(() => host.setCursorWindowHandle(null, null, { ...resource }), /not decoded/);
+  assert.throws(() => host.loadOriginalCursorResource(null, 1008), /Missing original cursor group/);
+  assert.throws(() => host.loadSystemCursorResource(null, 32512), /Unsupported Win32/);
+  assert.throws(() => host.refreshCursorScreenPosition(), /cannot warp/);
+});
+
+test("resource loader fails explicit HTTP and provenance errors", async () => {
+  await assert.rejects(loadOriginalCursorFrames({
+    fetchImpl: async () => ({ ok: false, status: 503 }),
+  }), /HTTP 503/);
+  await assert.rejects(loadOriginalCursorFrames({
+    fetchImpl: async () => ({ ok: true, json: async () => ({ frames: [] }) }),
+  }), /manifest\/source/);
+});

@@ -87,7 +87,8 @@ class ServerTests(unittest.TestCase):
         cls.sample_root = Path(cls.sample_directory.name)
         with (patch("petz.server.ScriptLibrary") as library, patch("petz.server.SoundLibrary") as sound_library,
               patch("petz.server.TextureLibrary") as texture_library,
-              patch("petz.server.ToolboxAssets") as toolbox_library):
+              patch("petz.server.ToolboxAssets") as toolbox_library,
+              patch("petz.server.CursorAssets") as cursor_library):
             cls.scripts = library.return_value
             cls.sounds = sound_library.return_value
             cls.sounds.clip.return_value = ({"id": 3, "name": "TEST"}, b"RIFF-test")
@@ -98,6 +99,9 @@ class ServerTests(unittest.TestCase):
             cls.toolbox = toolbox_library.return_value
             cls.toolbox.manifest.return_value = {"resources": [{"name": "CASE", "type": "SPR"}]}
             cls.toolbox.image.return_value = b"\x89PNG-toolbox-test"
+            cls.cursors = cursor_library.return_value
+            cls.cursors.manifest.return_value = {"format": "petz-native-cursor-v1", "frames": []}
+            cls.cursors.image.return_value = b"\x89PNG-cursor-test"
             cls.scripts.describe.return_value = {"source": "species:CAT", "actionCount": 2}
             cls.scripts.preview.return_value = {"frameIds": [1, 2, 3]}
             cls.server = PetzHTTPServer(("127.0.0.1", 0), handler_for(TestStore(), pet_sample_root=cls.sample_root))
@@ -142,6 +146,32 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(response.status, 400)
                 self.assertIn("error", json.load(response))
         self.toolbox.image.assert_not_called()
+
+    def test_cursor_routes(self):
+        with self.fetch("/api/ui/cursor") as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.load(response), {"format": "petz-native-cursor-v1", "frames": []})
+        with self.fetch("/api/ui/cursor/220") as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers["Content-Type"], "image/png")
+            self.assertEqual(response.read(), b"\x89PNG-cursor-test")
+        self.cursors.image.assert_called_with(220)
+
+    def test_cursor_invalid_requests(self):
+        self.cursors.image.reset_mock()
+        for suffix in ("?frame=0", "/", "/-100", "/1.0", "/1000", "/%30", "/0/extra", "/0?extra=1"):
+            with self.subTest(suffix=suffix), self.fetch("/api/ui/cursor" + suffix) as response:
+                self.assertEqual(response.status, 400)
+                self.assertIn("error", json.load(response))
+        self.cursors.image.assert_not_called()
+
+    def test_cursor_asset_errors(self):
+        for cause, status in ((AssetError("Missing original cursor frame"), 422),
+                              (OSError("Cursor resource unavailable"), 500)):
+            with self.subTest(status=status), patch.object(self.cursors, "image", side_effect=cause):
+                with self.fetch("/api/ui/cursor/8") as response:
+                    self.assertEqual(response.status, status)
+                    self.assertIn("error", json.load(response))
 
     def test_toolbox_asset_errors(self):
         for cause, status in ((AssetError("Unsupported toolbox resource"), 422),
@@ -215,6 +245,12 @@ class ServerTests(unittest.TestCase):
                      "/tests/native-locomotion-action.test.js",
                      "/native-pet-state.js", "/native-petting.js", "/native-petting-states.js",
                      "/native-petting-contact.js",
+                     "/native-petting-cleanup.js", "/native-petting-cursor.js",
+                     "/native-cursor-frame.js", "/native-pet-update.js", "/native-world-update.js",
+                     "/native-pet-initialization.js",
+                     "/native-pet-startup.js", "/native-pet-construction.js", "/native-pet-emotions.js",
+                     "/native-pet-managers.js", "/native-alpo-construction.js", "/native-petz-info-construction.js",
+                     "/native-pet-lifecycle.js", "/native-pet-update-phases.js",
                      "/native-stack-reset.js", "/native-sprite-kinematics.js",
                      "/native-locomotion-reached.js", "/native-toy-mouth-distance.js",
                      "/tests/native-pet-state.test.js", "/tests/native-stack-reset.test.js",

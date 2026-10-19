@@ -1,4 +1,7 @@
 import { isSignedInteger, resolveSpriteTarget } from "./goal-selection.js";
+import { NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE } from "./native-reference-link.js";
+
+export { NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE };
 
 // Native bodies through final RET, excluding alignment; SHA-256:
 // 004d32f0, 201 bytes: 429f67716ea90cdc5ec4853c1c34cd0b59b0462df709dbe9283b981e511fb3b6
@@ -7,6 +10,39 @@ import { isSignedInteger, resolveSpriteTarget } from "./goal-selection.js";
 // 004d3369=c7470c00000000; 0048fc64=b909000000; 0048fcc2=ff1524765a00;
 // 0048fce4=c6464001. The apparent destructor at 4098f0 is a debug no-op RET.
 export const NATIVE_PET_STATE_TRANSITION_LIMIT = 256;
+export const NATIVE_STATE_MACHINE_VTABLE = Object.freeze({ address: 0x5ab4b4 });
+export const NATIVE_GLOBAL_PET_STATE_MACHINE_VTABLE = Object.freeze({ address: 0x5b87d4 });
+
+// 48fb80 leaves requested-state +8 and timestamp +34 uninitialized.
+export function constructNativeStateMachine(machine) {
+  if (!machine || typeof machine !== "object" || Array.isArray(machine)) {
+    throw new Error("Native state construction requires a machine record.");
+  }
+  machine.field0 = NATIVE_STATE_MACHINE_VTABLE;
+  machine.field38 = 0;
+  machine.field3c = 0;
+  machine.flag40 = 0;
+  machine.flag41 = 0;
+  machine.field4 = 0;
+  for (let offset = 0xc; offset <= 0x30; offset += 4) machine[`field${offset.toString(16)}`] = 0;
+  return machine;
+}
+
+// Inlined at4d0c46: the owner link at+44 is constructed, not assigned.
+export function constructNativeGlobalPetStateMachine(machine) {
+  constructNativeStateMachine(machine);
+  const link = machine.field44 === undefined ? {} : machine.field44;
+  if (!link || typeof link !== "object" || Array.isArray(link)) {
+    throw new Error("Native global state construction requires embedded owner-link storage.");
+  }
+  machine.field44 = link;
+  link.field8 = link;
+  link.field4 = link;
+  link.fieldc = null;
+  link.field0 = NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE;
+  machine.field0 = NATIVE_GLOBAL_PET_STATE_MACHINE_VTABLE;
+  return machine;
+}
 
 // actor.stateMachine is separate from actor.execution (offsets below are relative
 // to the embedded StateMachine at pet +3d00): field4=current, field8=requested,
@@ -118,5 +154,27 @@ export function createNativePetState(actor, world) {
       }
     });
   }
-  return { newState, baseNewState };
+  function updateState() {
+    const machine = actor.stateMachine;
+    if (!machine || typeof machine !== "object" || Array.isArray(machine)) {
+      throw new Error("Native pet state requires an explicit stateMachine record.");
+    }
+    const exit = unsigned(machine.flag41, "stateMachine.flag41", 255);
+    const enter = unsigned(machine.flag40, "stateMachine.flag40", 255);
+    call("dispatchPetState", actor, machine, enter, exit);
+  }
+  function updateGlobalState(machine = actor.execution.field3d48) {
+    if (!machine || typeof machine !== "object" || Array.isArray(machine)) {
+      throw new Error("Native pet state requires the global state machine.");
+    }
+    const exit = unsigned(machine.flag41, "global stateMachine.flag41", 255);
+    const table = machine.field0;
+    const enter = unsigned(machine.flag40, "global stateMachine.flag40", 255);
+    if (world?.dispatchPetGlobalState !== undefined ||
+        (table !== NATIVE_GLOBAL_PET_STATE_MACHINE_VTABLE && table !== NATIVE_STATE_MACHINE_VTABLE)) {
+      call("dispatchPetGlobalState", actor, machine, enter, exit, table);
+    }
+    // Both original +4 slots are 559cd0, an actual RET 8 (not trait updates).
+  }
+  return { newState, baseNewState, updateState, updateGlobalState };
 }

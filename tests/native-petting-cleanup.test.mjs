@@ -98,6 +98,8 @@ test("deletion copies in-place, retains vtables, reference rings, uncopied plan 
   sourceLink.fieldc = resource; sourceLink.field4 = resource.head; sourceLink.field8 = resource.head;
   resource.head.field4 = sourceLink; resource.head.field8 = sourceLink;
   slots[0].flag138 = 1;
+  plans[1].field98 = 0xff800000;
+  plans[1].fielde4.fieldc = resource;
   const retained = plans[0].fieldc0;
   retained.fieldc = resource;
   const retainedD = plans[0].fieldd0;
@@ -115,13 +117,15 @@ test("deletion copies in-place, retains vtables, reference rings, uncopied plan 
   }
   assert.equal(plans[0].fieldc0, retained); assert.equal(retained.fieldc, resource);
   assert.equal(plans[0].fieldd0, retainedD);
+  assert.equal(plans[0].field98, 0xff800000);
+  assert.equal(plans[0].fielde4.fieldc, resource);
   assert.equal(slots[0].field8.fieldc, resource);
   assert.equal(sourceLink.fieldc, null);
   assert.equal(sourceLink.field4, sourceLink); assert.equal(sourceLink.field8, sourceLink);
-  assert.equal(resource.head.field4, slots[0].field8);
+  assert.equal(resource.head.field4, plans[0].fielde4);
   assert.equal(resource.head.field8, slots[0].field8);
   assert.equal(slots[0].field8.field4, resource.head);
-  assert.equal(slots[0].field8.field8, resource.head);
+  assert.equal(slots[0].field8.field8, plans[0].fielde4);
   assert.equal(slots[9].field4, -1); assert.equal(slots[9].flag138, 0);
   assert.equal(plans[9].field4, -1); assert.equal(plans[9].field38, -1);
   assert.equal(plans[9].field4c, -1); assert.equal(plans[9].fielde0, -1);
@@ -257,6 +261,29 @@ test("missing or async services fail at the reached boundary without claiming su
     assert.throws(f.cleanup, new RegExp(name));
     const async = fixture(); async.world[name] = () => Promise.resolve();
     assert.throws(async.cleanup, new RegExp(`synchronous ${name}`));
+  }
+  const f = fixture();
+  delete f.world.dispatchPettingPlan;
+  assert.throws(f.cleanup, /dispatchPettingPlan/);
+  assert.deepEqual([...f.fuzz], [0, 0, 0, 99]);
+  assert.equal(f.gm.field14[0].field40.field38, 4);
+  assert.equal(f.gm.field14[0].field40.field34, 1);
+});
+
+test("goal-registry, time and history consumers cannot silently complete or return promises", () => {
+  for (const name of ["dispatchPettingGoal", "getPettingGoalTime", "generatePettingGoal",
+    "maybeAddPettingPauseGoal", "growPettingGoalHistory", "printPettingGoals"]) {
+    for (const async of [false, true]) {
+      const f = fixture();
+      const g = f.gm.field14[0];
+      if (name === "generatePettingGoal") g.field4 = -1;
+      else if (name === "maybeAddPettingPauseGoal") g.field34 = 5;
+      else if (name === "printPettingGoals") { g.flag138 = 1; f.actor.execution.field3ce4 = 1; }
+      else { g.field34 = 0; if (name === "growPettingGoalHistory") f.gm.field170 = 0; }
+      if (async) f.world[name] = () => Promise.resolve();
+      else delete f.world[name];
+      assert.throws(f.cleanup, new RegExp(`${async ? "synchronous " : ""}${name}`));
+    }
   }
 });
 

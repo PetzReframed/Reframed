@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 
 from petz.assets import AssetError, AssetStore
 from petz.audio import AudioAssets, atomic_write, export_audio
+from petz.cursor import CURSOR_BUNDLE_FILE, ORIGINAL_SHA256, decode_cursor_resources, extract_cursor_resources
 from petz.scp import command_table
 from petz.textures import export_textures, extract_remap
 
@@ -50,7 +51,8 @@ def load_project_assets(root: Path = ASSET_ROOT) -> AssetStore:
     if not {"scp-commands.bin", "texture-remap.bin"} <= files.keys():
         raise AssetError("Project bundle is missing imported command or texture metadata")
     for key, entry in files.items():
-        if not isinstance(key, str) or not (key in ("scp-commands.bin", "texture-remap.bin") or key.startswith("Resource/")):
+        if not isinstance(key, str) or not (key in ("scp-commands.bin", "texture-remap.bin", CURSOR_BUNDLE_FILE)
+                                           or key.startswith("Resource/")):
             raise AssetError("Unexpected project bundle entry")
         if (not isinstance(entry, dict) or type(entry.get("size")) is not int
                 or entry["size"] < 0 or not isinstance(entry.get("sha256"), str)):
@@ -62,6 +64,8 @@ def load_project_assets(root: Path = ASSET_ROOT) -> AssetStore:
             raise AssetError(f"Missing project asset: {key}; rerun the importer") from exc
         if len(data) != entry["size"] or digest(data) != entry["sha256"]:
             raise AssetError(f"Project asset checksum mismatch: {key}; rerun the importer")
+        if key == CURSOR_BUNDLE_FILE:
+            decode_cursor_resources(data)
     resource_root = root / "source" / "Resource"
     actual = {path.relative_to(root / "source").as_posix()
               for path in resource_root.rglob("*") if path.is_file()}
@@ -82,6 +86,7 @@ def import_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
     data = executable.read_bytes()
     specs = command_table(data)
     remap = extract_remap(executable)
+    cursors = extract_cursor_resources(original)
     # Preserve descriptor file offsets used by the lab, but no executable code.
     start, end = specs[0].file_offset - 14, specs[-1].file_offset + 34
     commands = bytes(start) + data[start:end]
@@ -122,6 +127,7 @@ def import_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
                 write(key, path.read_bytes(), key)
         write("scp-commands.bin", commands, "Petz 5.exe command descriptors only")
         write("texture-remap.bin", remap, "Petz 5.exe shade tables at RVA 0x244d28")
+        write(CURSOR_BUNDLE_FILE, cursors, "Petz 5.exe RT_GROUP_CURSOR/RT_CURSOR data only")
         # Conversion reads the copied containers, not the source installation.
         AssetStore.pe.cache_clear()
         local = AssetStore(root / "source", command_file=root / "source" / "scp-commands.bin")
@@ -136,9 +142,44 @@ def import_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
             "unavailableTextures": missing_textures,
             "textureRemap": {"source": "Petz 5.exe", "sourceSha256": digest(data),
                              "rva": 0x244d28, "length": len(remap)},
+            "cursors": {"source": "Petz 5.exe", "sourceSha256": ORIGINAL_SHA256,
+                        "file": CURSOR_BUNDLE_FILE, "count": 98},
         }
         atomic_write(root / "source" / "manifest.json",
                      json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8"))
+    finally:
+        lock.unlink()
+    load_project_assets(root)
+    return manifest
+
+
+def import_cursor_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
+    """Upgrade a verified existing bundle without recopying/converting its other assets."""
+    game_dir, root = game_dir.resolve(), root.resolve()
+    if root.is_relative_to(game_dir) or game_dir.is_relative_to(root):
+        raise AssetError("Import source and project assets must be separate directories")
+    load_project_assets(root)
+    payload = extract_cursor_resources(AssetStore(game_dir))
+    lock = root / ".importing"
+    try:
+        stream = lock.open("x")
+    except FileExistsError as exc:
+        raise AssetError("Another asset import is active") from exc
+    try:
+        with stream:
+            stream.write("Stop the server while importing cursor resources.\n")
+        path = root / "source" / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        target = root / "source" / CURSOR_BUNDLE_FILE
+        if not target.is_file() or target.read_bytes() != payload:
+            atomic_write(target, payload)
+        manifest["files"][CURSOR_BUNDLE_FILE] = {
+            "size": len(payload), "sha256": digest(payload),
+            "source": "Petz 5.exe RT_GROUP_CURSOR/RT_CURSOR data only",
+        }
+        manifest["cursors"] = {"source": "Petz 5.exe", "sourceSha256": ORIGINAL_SHA256,
+                               "file": CURSOR_BUNDLE_FILE, "count": 98}
+        atomic_write(path, json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8"))
     finally:
         lock.unlink()
     load_project_assets(root)
@@ -149,9 +190,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game-dir", required=True, type=Path, help="Read-only installed Petz 5 directory")
     parser.add_argument("--assets-dir", type=Path, default=ASSET_ROOT, help="Project asset output folder")
+    parser.add_argument("--cursors-only", action="store_true",
+                        help="Add verified cursor resource data to an existing bundle without other conversions")
     args = parser.parse_args()
     try:
-        manifest = import_assets(args.game_dir, args.assets_dir)
+        manifest = (import_cursor_assets if args.cursors_only else import_assets)(args.game_dir, args.assets_dir)
     except (AssetError, OSError) as exc:
         parser.exit(1, f"Asset import failed: {exc}\n")
     print(f"Verified {len(manifest['files'])} source files, {manifest['audioCount']} PCM WAVs "

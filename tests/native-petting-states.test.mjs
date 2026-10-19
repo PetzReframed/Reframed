@@ -2,13 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativePettingStates } from "../web/native-petting-states.js";
 import { createNativePetting } from "../web/native-petting.js";
-import { createNativePetState } from "../web/native-pet-state.js";
+import { createNativePetState, constructNativeGlobalPetStateMachine } from "../web/native-pet-state.js";
 import { createNativeStoredActions } from "../web/native-stored-actions.js";
 import { createNativeActionTransitions } from "../web/native-action-transitions.js";
 import { createNativeScriptQueue } from "../web/native-script-queue.js";
 import { createNativeFrameUpdate } from "../web/native-frame-update.js";
 import { createNativeStackCommandStep } from "../web/native-stack-playback.js";
 import { createNativePrimaryActionCommands } from "../web/native-primary-action-commands.js";
+import { NATIVE_PETTING_CURSOR_COMMANDS as cursorCommands } from "../web/native-petting-cursor.js";
+import { createNativeWorldUpdate, NATIVE_WORLD_SCENE_VTABLE } from "../web/native-world-update.js";
+import { NATIVE_REFERENCE_LINK_VTABLE } from "../web/native-reference-link.js";
+import { createNativePetEmotions, createNativeEmotionManager } from "../web/native-pet-emotions.js";
 
 // Explicit control-test boundaries, NOT substitutes for gameplay host services.
 function fixture({ species = 0, mode = 2, region = 0, movement = 0, stopped = false,
@@ -355,7 +359,7 @@ test("peer lifetime is released even when its event consumer throws", () => {
 test("unimplemented consumers, asynchronous callbacks, and invalid skip ABI fail rather than fake gameplay", () => {
   const f = fixture({ mode: 2 });
   delete f.world.cleanUpAfterPetting;
-  assert.throws(() => f.states.executeUpsetPetting(0, 0), /cleanUpAfterPetting/);
+  assert.throws(() => f.states.executeUpsetPetting(0, 0), /getPettingCursorManager/);
   for (const result of [0, 1, undefined, Promise.resolve(false)]) {
     const g = fixture();
     g.world.popPetScript = () => result;
@@ -444,7 +448,7 @@ test("MayEndPetting low modes reach actual cleanup without synthesizing an idle 
   for (const mode of [-1,0,1]) {
     const f = fixture({ mode });
     delete f.world.cleanUpAfterPetting;
-    assert.throws(() => f.states.executeMayEndPetting(0, 0), /cleanUpAfterPetting/);
+    assert.throws(() => f.states.executeMayEndPetting(0, 0), /getPettingCursorManager/);
     assert.equal(f.actor.stateMachine.field4, 0x34);
     assert.equal(f.calls.filter(([n]) => n === "pop").length, 1);
   }
@@ -478,7 +482,7 @@ test("AfterPetting exit and completion obey the same gate/output split as UpsetP
   }
 });
 
-test("COMPOSITION: native contact and HandlePetting enter the state/queue cycle through its cleanup boundary", () => {
+test("COMPOSITION: contact, gestures, native state/SCP execution and cleanup resume the actual goal plan", () => {
   const f = fixture({ region: 1 }), a = f.actor, s = a.execution, world = f.world;
   let tick = 12;
   const raw = { words: Array(128).fill(0), field90: 0, field94: 0, field98: 0,
@@ -512,13 +516,33 @@ test("COMPOSITION: native contact and HandlePetting enter the state/queue cycle 
   const petting = createNativePetting(a, world);
   delete world.pushUAction; delete world.getStackRemaining; delete world.whichRegionBeingPet;
   delete world.getCursorMovement; delete world.hasUserStoppedPetting; delete world.isPetGettingMoreIntimate;
+  delete world.cleanUpAfterPetting;
   Object.assign(s, { flag496c: 0, flag4a74: 0, flag4a7c: 0, flag4916: 0,
     field3d50: { flag20: 1 }, field3d44: {}, field3b6c: 0, field3b64: null, field3310: 7 });
   Object.assign(s.field3080, { field150: 9, fieldc: { field184: { field8: 9, fieldc: 0 } },
     field9a20: Array.from({ length: 9 }, (_, i) => i), field184: { field35cc: Array(9).fill(0) } });
   f.globals.field274 = 0;
   Object.assign(f.globals, { flag2db: 0, flag2dc: 0, flag2dd: 0 });
+  const fuzz = new Int32Array(9).fill(3);
+  s.field3080.fieldc.field184.field1da70 = fuzz;
+  s.field338c = 0;
+  s.field3d50.field10 = a;
+  s.field3d50.field14 = Array.from({ length: 10 }, () => ({
+    field4: 20000, field34: 1, field38: 10, flag138: 0,
+    field40: { field4: 100, field34: 1, field38: 5, field44: 19, field48: 19, field4c: -1 },
+  }));
+  const resumedPlan = s.field3d50.field14[0].field40;
+  const cursorManager = { field128: 2, field12c: 0, field138: 0, field134: 2,
+    field124: { words: Array(4096).fill(0), field90: 0, field98: 0 },
+    commandLengths: cursorCommands.map(row => row.length),
+    commandTransitions: cursorCommands.map(row => [row[0], row.at(-1)]) };
   Object.assign(world, {
+    getPettingCursorManager: () => cursorManager,
+    dispatchPettingPlan(owner, plan) {
+      assert.equal(owner, a); assert.equal(plan, resumedPlan);
+      assert.equal(plan.field34, 1); assert([4, 5].includes(plan.field38));
+      f.calls.push(["plan-dispatch", plan.field4, plan.field38]);
+    },
     getPettingHeldSprite: () => null,
     getPettingDefaultArea: () => ({}),
     getPettingSpriteRect: () => ({ left: 0, top: 0, right: 1000, bottom: 1000 }),
@@ -600,8 +624,97 @@ test("COMPOSITION: native contact and HandlePetting enter the state/queue cycle 
   assert.equal(s.field3e18, tick, "MayEndPetting's second pop passes through the real frame gate.");
   assert.equal(s.flag214, 1);
   tick++;
-  world.cleanUpAfterPetting = () => { throw new Error("Native cleanup/GoalManager boundary"); };
-  assert.throws(() => f.states.executeMayEndPetting(0, 0), /Native cleanup\/GoalManager boundary/);
+  f.states.executeMayEndPetting(0, 0);
   assert.equal(s.field3030, -1, "The continuation's own actionDone executes before cleanup.");
-  assert.equal(a.stateMachine.field4, 0x35, "Missing GoalManager effects are not replaced with an invented idle state.");
+  assert.equal(a.stateMachine.field4, 0x35, "Cleanup does not invent an idle transition.");
+  assert.deepEqual([...fuzz], Array(9).fill(0));
+  assert.deepEqual(cursorManager.field124.words.slice(0, cursorManager.field124.field90), cursorCommands[9].slice(1));
+  assert.equal(cursorManager.field128, 0);
+  assert.deepEqual(f.calls.filter(([name]) => name === "plan-dispatch"), [["plan-dispatch", 100, 4]]);
+  assert.equal(resumedPlan.field38, 5);
+  assert.equal(resumedPlan.field44, 20);
+  assert.equal(resumedPlan.field48, 20);
+
+  const reference = target => {
+    const value = { field0: NATIVE_REFERENCE_LINK_VTABLE, fieldc: target };
+    value.field4 = value; value.field8 = value; return value;
+  };
+  Object.assign(s, { field3430: { field0: { address: 0x5b888c }, flag8: 1, field10c: 3,
+    field110: [], field114: 0 }, field3c38: null, flag3669: 0,
+    field4b64: { flag5bc80: 1, flag5bbb0: 0 }, field4bd4: 0, field3e1c: 0, field3ed0: 0,
+    flag3ed4: 0, field4930: reference(null), field4928: 0,
+    field3d54: createNativeEmotionManager(), field3ce8: null,
+    field3d48: constructNativeGlobalPetStateMachine({}),
+    field3d4c: null, field330c: null, flag490c: 1 });
+  createNativePetEmotions(a, world).initEmotions(s.field3d54);
+  const history = new Int32Array(32);
+  Object.assign(s, { field3ed8: reference(null), field3ba0: history, field3ba4: 0, field3ba8: 8,
+    flag3666: 0, flag3690: 0, flag3b9c: 1 });
+  for (const [field, side] of [["field140", "left"], ["field144", "top"],
+    ["field148", "right"], ["field14c", "bottom"]]) {
+    Object.defineProperty(s, field, {
+      get() { return a.drawRect[side]; }, set(value) { a.drawRect[side] = value; },
+    });
+  }
+  const scene = { field0: NATIVE_WORLD_SCENE_VTABLE, flag8: 1, field10c: 3,
+    field110: [a], field114: 1 };
+  Object.assign(f.globals, { flag29: 0, flag2b: 0, flag1d: 0, flag2c4: 0, flag2d0: 0,
+    field274: 1, field348: 0, field34a: 0, field368: tick, field370: 100,
+    field2f8: 30, field2fc: 50 });
+  const runtimeCursor = {}, order = [];
+  const getPose = world.getPettingCartesianPose;
+  world.getPettingCartesianPose = function (...args) {
+    order.push(["contact", f.globals.field368]); return getPose.apply(this, args);
+  };
+  let dirtyFlag = s.flag3666;
+  Object.defineProperty(s, "flag3666", {
+    get() { return dirtyFlag; },
+    set(value) { dirtyFlag = value; order.push(["history", f.globals.field368]); },
+  });
+  Object.defineProperty(s.field4b64, "flag5bbb0", {
+    get() { order.push(["lifecycle", f.globals.field368]); return 0; },
+  });
+  const runtime = createNativeWorldUpdate(f.globals, world);
+  Object.assign(world, {
+    global66a810: { field4: reference(scene), field14: reference(null), field24: reference(null), field58: [] },
+    global66a678: 0, global66a098: reference(null), global66a088: reference(null),
+    getCursorSprite: () => runtimeCursor,
+    getPetFrameUpdateTick: () => f.globals.field368,
+    getPetUpdateSceneName: () => "Family Room",
+    getPettingSpriteRect: (_owner, target) => target.drawRect,
+    // Explicit subsystem fixtures, not production implementations of the other interactions.
+    handleEvents: () => order.push("events"),
+    handleMiscEnvironment: () => order.push("environment"),
+    handleMiscLayering: () => order.push("layering"),
+    handleSocialAwareness: () => order.push("social"),
+    handleUserTugging: () => order.push("tugging"),
+    handleBiorhythms: () => order.push("biorhythms"),
+    handleCaseZSort: () => order.push("case-z"),
+    updateShiftSprite: () => order.push("shift"),
+    updateWorldCursorPosition: (_cursor, point, x, y) => { point.x = x; point.y = y; },
+    applyPettingCursorFrame: (_cursor, manager, frame) => {
+      assert.equal(manager, cursorManager); order.push(["cursor", frame, f.globals.field368]);
+    },
+    collectWorldSpriteOrdinals: () => order.push("ordinals"),
+    updateWorldSceneCollisions: () => order.push("collisions"),
+    collectWorldFrameOutput: () => order.push("collect"),
+    publishWorldFrameOutput: () => order.push("publish"),
+    resolveWorldSceneChanges: () => order.push("resolve"),
+  });
+  runtime.update();
+  assert.equal(f.globals.field368, tick + 1);
+  assert.equal(f.globals.field370, 99);
+  assert.deepEqual(order.filter(Array.isArray).slice(0, 4), [
+    ["cursor", 123, tick + 1], ["contact", tick + 1], ["history", tick + 1], ["lifecycle", tick + 1],
+  ]);
+  assert.equal(s.field3ba4, 1);
+  assert.equal(s.field3ba0, history);
+  assert.deepEqual(Array.from(history.slice(0, 4)), [10, 20, 50, 70]);
+  assert.equal(world.global66a678, 0);
+  assert.equal(s.field3e1c, 1);
+  assert.equal(s.field3d54.field10, 39);
+  assert.equal(s.flag490c, 0);
+  assert.equal(resumedPlan.field44, 22);
+  assert.deepEqual(f.calls.filter(([name]) => name === "plan-dispatch").slice(-2),
+    [["plan-dispatch", 100, 5], ["plan-dispatch", 100, 4]]);
 });

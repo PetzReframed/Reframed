@@ -117,16 +117,18 @@ connect the native state machine, unified-action mapping,
 stored-action loader, mutable command queue and frame dispatch. In particular,
 the pet script dispatch uses the recovered skip-boolean/output-mask contract,
 not a trace-frame timer. The composed cycle enters `StateMayEndPetting`, decays
-its mode and completes the actual queued action before reaching the genuine
-cleanup/GoalManager boundary. It does not invent an idle transition there.
+its mode and completes the actual queued action, then runs native cleanup,
+clears per-ball fuzz, queues the original cursor transition and resumes the
+GoalManager's existing plan phase through its registry dispatch boundary.
+It does not invent an idle transition there.
 This establishes executable-backed engine control flow, not a complete browser
 petting interaction. Run the focused control-flow and original-binary evidence
 tests with:
 
 ```powershell
-node --test tests\native-petting-input.test.mjs tests\native-petting.test.mjs tests\native-petting-states.test.mjs
+node --test tests\native-petting-input.test.mjs tests\native-petting.test.mjs tests\native-petting-states.test.mjs tests\native-petting-cursor.test.mjs tests\native-petting-cleanup.test.mjs
 $env:PETZ_GAME_DIR = 'D:\Others\Petz 5'
-python -m unittest tests.test_native_petting
+python -m unittest tests.test_native_petting tests.test_native_petting_cursor tests.test_native_petting_cleanup
 ```
 
 This is engine reconstruction, **not a new click-to-animation shortcut**.
@@ -175,6 +177,9 @@ The active interaction also has recovered default consumers:
 | `updatePettingFuzz` | `0x4d6220` | Three contact/strength pairs, mapped-ball exclusions, signed increment/decay and ordered per-ball writes |
 | `clearPettingFuzz` | `0x4d6020` / `0x46dfa0` | Clears the base-plus-added ball range, not allocation padding |
 | `setPettingFuzz` | `0x46df60` | Writes parameter `field1da70`, excluding colors 19/20 and marked `field3218.field18` balls |
+| `getCursorMovement` | `0x4d5cb0` | Original unset-X sentinel and rounded distance from the saved cursor point, including signed integer overflow |
+| `hasUserStoppedPetting` | `0x4d5f40` | Expanded half-open pet bounds, four button-history bytes, fresh cursor reads and stationary-brush exception |
+| `isPetGettingMoreIntimate` | `0x4d5830` | Trait-sized stable-mode history followed by the species/mode-specific 5%, 15% or 75% predicate |
 
 Fuzz history is not a new petting-mode calculation: unchanged/excluded contacts
 still advance strength; strength above 7 drops by 2 rather than clamping, and
@@ -184,6 +189,241 @@ inventing a browser animation timer. Input, continuation and state/queue
 composition tests cover these paths; original-PE tests pin complete bodies,
 virtual slots, mapping tables, cursor dispatch and parameter storage.
 
+The state executors use these gesture/history methods by default while retaining
+actual virtual overrides. Movement shares the existing native rounded-distance
+kernel with sprite kinematics: signed squared-distance overflow can produce an
+unordered square root whose native result is zero, not an absolute-distance
+fallback. Stop detection rereads the cursor after measuring movement and reads
+button-history slots only until the first pressed byte. Intimacy preserves older-
+then-newer mode comparison order and consumes no random draw after a mismatch.
+
+#### Cursor command ownership and cleanup
+
+[native-petting-cursor.js](../web/native-petting-cursor.js) implements the shared
+cursor manager's transitions, command insertion and native tick consumer. It
+uses the original 23 command rows, fixed physical queue, native compaction and
+first matching transition search. Actions 10/11/14 consume the shared RNG and
+use cursor-owned native sound before queueing; repeated actions are not silently
+deduplicated. The same recovered held-object predicate serves both brush
+detection and feedback suppression.
+
+The cursor manager is global, not one queue per pet. Queueing does not advance
+frames. The recovered shell update schedules `tickPettingCursor` once, before
+actor phases. Frame application defaults to the recovered `0x45f310` operation
+in [native-cursor-frame.js](../web/native-cursor-frame.js). Its browser host applies
+decoded original images and hotspots, not generated cursor shapes or animation.
+
+All 98 supplied cursor groups have verified monochrome masks and hotspots.
+Resources preload before synchronous native updates. The host preserves class-
+cursor-before-containment ordering and the distinct emitted/applied frame fields
+(`field11c` / `field120`). It uses the same live shell as scheduling: `flag28`,
+`flag29`, `flag2b`, scalar `field2f8`/`field2fc`, and the `field2ac` rectangle.
+Destination-inversion masks, Win32 system cursor frames -100 through -95, and
+mode-5 OS-pointer warping are explicitly unsupported by this browser host;
+it does not silently replace them with approximate CSS shapes.
+
+[native-petting-cleanup.js](../web/native-petting-cleanup.js) implements
+`CleanUpAfterPetting` (`0x4d6040`) and the reached GoalManager deletion, copy,
+clear, update and plan-phase logic. Cleanup transitions the cursor to state 0,
+clears native per-ball fuzz, restores the appropriate eyes/gaze and either
+removes the flagged goal or resumes its plan. It does not clear unrelated
+ownership flags or force an idle state.
+
+The live manager's `field14` contains ten fixed-identity GoalTokens with embedded
+PlanTokens. Native assignment preserves token addresses and reference-link
+ownership, including fields intentionally not copied. Plan phase counters,
+history writes, slot compaction and resumed execution are covered separately
+and through the full contact/state/SCP/cleanup composition. Goal generation
+and goal/plan registry dispatch remain real required services, not empty
+successful callbacks.
+
+#### Native shell and actor update ownership
+
+[native-world-update.js](../web/native-world-update.js) reconstructs the outer
+shell update, pause/scene-transition gates, admission scheduling, world services
+and reverse scene traversal. `createNativeWorldUpdate(shell, world)` exposes
+`update`, `updateAdmission`, `transitionOrPause`, `updateWorld` and
+`updateScenePhase`.
+
+The original ordering is:
+
+1. Update the cursor sprite's position and process transition/pause.
+2. Increment the shared signed `shell.field368`.
+3. Run admission scheduling at `0x4f2be0`.
+4. Advance the single cursor manager at `0x45f190`.
+5. Run world services at `0x4cdb10`: ordinal collection, three distinct actor
+   phases, collisions, frame-output collection/publication and scene resolution.
+6. Apply the pending native cursor reset, if reached.
+
+`0x4f2be0` is admission/selection logic, **not the actor iteration loop**.
+Pause still permits the preceding cursor-position operation but does not advance
+the tick, queues or actors. Signed rollover, reverse child traversal, live list
+reads, reference ownership and completed writes on failure are retained. The
+host must provide the genuine admission-selection, scene lifecycle, collection
+and collision services. Native diagnostic exception recovery is not used to
+swallow missing host implementations.
+
+[native-pet-update.js](../web/native-pet-update.js) reconstructs
+`PetSprite::RunUpdate` (`0x4d2d90`) using the owning actor; the native receiver is
+its embedded `+0x3430` interface. Base child traversal uses the same scene
+scheduler, without advancing the global clock or cursor again. Input, events,
+biorhythms, emotions, goals, global/pet state dispatch, layering and carried-object
+updates retain their distinct original ordering. Nursery/notification gates,
+countdowns and linked-object release are part of this update, not browser
+interaction shortcuts.
+
+The pet update uses recovered lifecycle, petting, GoalManager and StateMachine
+update defaults. All three known pet interface tables dispatch distinct native
+consumers: slot 0 runs input processing, slot 4 records rectangle history, and
+slot 8 runs `RunUpdate`. An explicit world dispatcher can still override them;
+the default no longer requires one just to reach these pet bodies.
+
+[native-pet-update-phases.js](../web/native-pet-update-phases.js) implements
+`0x4d2860` and `0x4a7500`, including their base child traversal. Input processing
+retains live mouse/bounds reads, actual Cartesian picking even without a button
+edge, reference ownership and original state-transition decisions. Its pending
+state9 gate reads `execution.field3ed8.fieldc`: native `+0x3ee4` is that
+reference's target, not a second scalar. The history phase retains allocation
+identity, original growth/rollover and newest-first rectangle insertion.
+Salon accessory loading/actions, grab/placement and scene insertion remain
+real required consumers when reached.
+
+[native-pet-lifecycle.js](../web/native-pet-lifecycle.js) implements `0x4d1270`,
+delivery orchestration at `0x4d1390` and `IsOffspringDue` (`0x57eb30`). It retains
+the original timing, child-slot, scene-request and notification ordering.
+Actual child creation (`0x57eb70`) and child restoration (`0x4d1590`) remain
+required large consumers; this is not complete genetics, breeding or litter
+construction. No exported native name was found for the first two bodies.
+
+The remaining environment, social, tugging, emotion-behavior, carried-goal and
+rendering-maintenance services are explicit dependencies.
+
+Composition tests now run the shared shell tick through actor phases,
+actual input/history phases, lifecycle, initialized EmotionManager, `RunUpdate`, petting, SCP completion
+and native goal-plan resume without a replacement phase dispatcher. Separate
+isolated-browser checks run the shell scheduler through actual original-image
+delivery, pause and reset. These tests do not bootstrap the main game's
+prototype scalar save into a native actor or claim that missing world/AI
+services have been implemented.
+
+#### Native initialization and global state machine
+
+[native-pet-initialization.js](../web/native-pet-initialization.js) implements
+`PetzInternals::Init` (`0x4d0800`, receiver pet+`0x3e04`) and
+`SocialAwareness::Init` (`0x576c10`, receiver pet+`0x3f38`). These operate on
+existing constructed storage, not a zero-filled replacement actor. They retain
+untouched bytes, normalize the old byte by equality to one, consume the original
+single raw RNG draw, detach live references without invented release callbacks,
+and destroy vector entries in forward order before clearing their counts.
+Vector allocations/capacities and embedded reference identities survive.
+
+[native-pet-state.js](../web/native-pet-state.js) also provides the actual base
+StateMachine constructor and inlined GlobalPetStateMachine constructor. The base
+constructor leaves requested state `+8` and timestamp `+34` untouched; it does
+not infer initial values for them.
+
+The object at pet+`0x3d54` is **EmotionManager, not a drive manager**:
+`InitPetSprite_SetPetManagers` constructs it at `0x4ff2c0`; its update slot is
+`UpdateEmotions` (`0x4ff4c0`). Per-pet execution now defaults to the recovered
+manager implementation; `updatePetEmotions` remains an explicit host override.
+
+The object at pet+`0x3d48` is **GlobalPetStateMachine, not a trait manager**.
+The per-pet update now calls `updatePetGlobalState` and defaults to its recovered
+state update. Its original vtable's dispatch slot points to the verified
+`RET 8` at `0x559cd0`; retaining that empty method is original behavior, not a
+placeholder for trait simulation. Unknown dispatch tables require a real
+consumer and fail explicitly if absent. The embedded pet state machine at
+`+0x3d00` remains distinct and continues actual pet-state dispatch.
+
+#### Pet construction and startup
+
+[native-pet-construction.js](../web/native-pet-construction.js) implements the
+outer PetSprite constructor (`0x4cf750..0x4cfc62`) and its small member
+constructors. It retains embedded records, virtual-base behavior, allocation
+ordering, two time reads and original RNG consumption. Native pointer aliases
+share actual records: the pet state machine is `actor.stateMachine`, the update
+interface's `field4` shares the `execution.field3434` vbtable pointer, and `execution.field4b64` is the target of
+the reference at `field4b58`, not a duplicate resource pointer.
+
+[native-alpo-construction.js](../web/native-alpo-construction.js) now implements
+the complete AlpoSprite body (`0x4a6700`), embedded update construction
+(`0x4c04d0`), identifier construction and vector initialization. The outer pet
+constructor uses it by default, retaining explicit overrides. Actual ScriptSprite
+construction (`0x47bb50`) remains a required deeper service.
+
+[native-petz-info-construction.js](../web/native-petz-info-construction.js)
+implements the PetzInfo body (`0x4d7b10`), its base, nine trait constructors and
+the three-LnZ aggregate. The outer pet constructor uses it by default and links
+its actual `field1408` head. The deeper LnZ construction/reset bodies
+(`0x46d9c0`, `0x46e930`) remain required services. Startup limit fields
+`49c4/49c8/49cc/49d0` are live aliases of first-LnZ
+`35b0/35b4/35b8/35bc`, not copied defaults. No constructor fabricates a GUID,
+save identity or rendered resource state.
+
+[native-pet-startup.js](../web/native-pet-startup.js) implements four startup
+stages: SetStateMachine (`0x4d0c10`), SetFudgerValues (`0x4d0d60`),
+SetBaseVariables (`0x4d0e20`) and SetPetManagers (`0x4d1150`).
+These reuse the real reset, reference, Fudger and
+layered-queue operations. Global owner binding (`0x4cf6e0`) uses the actual
+intrusive reference. State startup requires original `STBL` loading (global
+3000/2 and pet 1000/86), LnZInfo initialization and species-specific ScriptSprite
+resource setup. Base startup requires the real Linez loader and fresh PetzInfo
+limits after that callback.
+
+GetHaulToPoint (`0x580430`) preserves two raw shared RNG draws, live rectangle
+reads, signed remainder and original read/write ordering. It does not clamp
+invalid bounds or invent a centered point when native division would fail.
+
+These stages do not implement the complete InitPetSprite (`0x4d1a50`),
+SetUtilitySprites, resource loading or
+save bootstrap. Their overall startup order must not be inferred from a test
+fixture. They do not turn the main application's scalar state into a native pet.
+
+#### Manager allocation and ownership
+
+[native-pet-managers.js](../web/native-pet-managers.js) implements SetPetManagers,
+GoalManager construction/initialization, allocation-backed EmotionManager
+construction, StochasticsManager construction and CharacterDebugManager owner
+binding, in native allocation order. It reuses the shared allocation/free/time
+services, including zero-size allocations and the Stochastics constructor's
+separate temporary allocation/free.
+
+GoalManager owns ten stable GoalTokens, an embedded last-goal token and its
+history allocation. Goal/Plan initialization is shared with petting cleanup;
+bulk zeroing happens before element construction without replacing embedded
+reference identities. Startup leaves goal execution disabled (`flag20=0`),
+as the original constructor does: it does not invent activation or AI goals.
+Goal diagnostics and non-default vector growth/destruction remain explicit
+reached consumers. Null Goal/Emotion/Debug manager allocations are stored before
+their initialization fails; a null Stochastics allocation permits the subsequent
+debug-manager allocation, matching the original.
+
+Composition tests run actual PetSprite, AlpoSprite, PetzInfo and manager
+construction together, with only the deeper ScriptSprite/LnZ bodies labeled as
+test boundaries. Separate tests pass live LnZ limit changes through base startup.
+This verifies shared ownership, not complete main-game actor activation.
+
+#### Emotion ownership and execution
+
+[native-pet-emotions.js](../web/native-pet-emotions.js) implements manager/token
+construction, initialization, update, add/copy/delete/query/removal, dispatch and
+diagnostics. The 30-slot allocation and embedded reference identities survive
+initialization. Initialization sets the countdown to 40; expiry resets it to 20.
+Token targets are the embedded references' live `.fieldc` values, not additional
+raw-pointer fields. Diagnostics retain the original gate and all 31 output lines.
+
+The original ID1/2 behavior is implemented. ID4/5/6/8/10 dispatch to their exact
+native virtual consumers, whose large behavior bodies remain required services.
+Token lifecycle destruction and parameterized/copy constructors also remain
+unported. The aggregate getter retains its unusual zero sentinel, distinct from
+the target-specific query's -1 sentinel.
+
+[pet-willingness.js](../web/pet-willingness.js) now reads the owning actor's live
+EmotionManager when no explicit `getEmotion` world override is supplied.
+IFeelOKAbout uses target identity in the first token reference and rejects
+channels 2/4/6/8/10 only above 50. Tests cover 50 versus 51, retained reference
+ownership, query logging and explicit override compatibility.
+
 #### Required live host bindings
 
 - `getPettingCartesianPose` must acquire the actual projected native frame from
@@ -191,13 +431,15 @@ virtual slots, mapping tables, cursor dispatch and parameter storage.
   cache is not interchangeable with this frame. Tests include an actual warm
   native Cartesian cache, but do not claim the main actor is fully bootstrapped.
 - `getPettingCursorManager` supplies global `0x663238`, including its `field124`
-  command queue. Cursor suppression (`+0x404`), cursor actions (`+0x2dc`) and
-  command insertion (`0x45ef60`) require real cursor/world consumers.
+  command queue, initialized transition tables and counters. Recovered cursor
+  operations still require singleton/held-object ownership, native sound
+  storage and the platform frame service.
 - Goal queries, attachment predicates, reward, interaction start, trait source
   updates, alignment and newborn sound require their actual world services.
   The trait descriptor is destroyed even when a reached consumer fails.
-- Cleanup (`0x4d6040`), GoalManager effects, shell/world scheduling and persistent
-  actor ownership remain integration work. Missing reached services fail
+- Goal generation, goal/plan registry dispatch, reached time/history allocation
+  and reference services, the original scheduling cadence and persistent actor
+  construction/ownership remain integration work. Missing reached services fail
   explicitly; they are not replaced with successful no-ops or prototype stats.
 
 No temporary gameplay assets or replacement click-to-animation interaction are
@@ -4218,12 +4460,13 @@ shell+0x368, and `actor.execution.field3e18` must already be initialized. Missin
 clock/state or asynchronous callbacks fail explicitly; this does not invent a
 clock or initialize an actor. Tests compose the gate with real mutable script
 queues, reference counters and completion insertion, including rollover and
-side-effect ordering. The shell clock producer and live state-machine integration
-are still required before this becomes the main playroom's scheduler.
-Read-only executable tracing locates the shell counter increment at
-`0x4f35ae..0x4f35c0`, inside the outer `0x4f3550` update body, immediately before
-the `0x4f2be0` world update call. Its preceding conditional gate and broader
-world update are not replaced by a requestAnimationFrame counter.
+side-effect ordering. The recovered shell update now supplies the original
+counter increment at `0x4f35ae..0x4f35c0`, within `0x4f3550`, before admission
+logic at `0x4f2be0` and world actor dispatch at `0x4cdb10`. See
+[native shell and actor update ownership](#native-shell-and-actor-update-ownership).
+The main game still needs authoritative actor construction and reached world/AI
+services; its existing browser loop is not silently substituted for this native
+schedule.
 
 At research seed 1, DOG 260 reaches action 269 variant 1's `lookAtRandomPt0`;
 DOG 1542 reaches action 1609 variant 1's `lookAtUser0`. Both fail explicitly,
