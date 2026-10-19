@@ -7,7 +7,10 @@ from playwright.sync_api import expect, sync_playwright
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--url", default="http://127.0.0.1:8000")
-ROOT = parser.parse_args().url.rstrip("/")
+parser.add_argument("--workbench", action="store_true", help="Use the diagnostic layout with all research controls visible")
+args = parser.parse_args()
+ROOT = args.url.rstrip("/")
+VIEW = "?view=workbench" if args.workbench else ""
 KEY = "petz-online.original-copy.v1"
 
 
@@ -107,7 +110,7 @@ with sync_playwright() as playwright:
     page = context.new_page()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto(ROOT + "/original")
+    page.goto(ROOT + "/original" + VIEW)
     expect(page.locator("#original-sample-load")).to_be_enabled(timeout=20000)
     page.locator("#original-sample").select_option("chip")
     page.locator("#original-sample-load").click()

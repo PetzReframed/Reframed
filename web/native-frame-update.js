@@ -242,5 +242,18 @@ export function createNativeFrameUpdate(actor, world) {
     if (initializeThrow) call("initializeFrameUpdateThrow", context);
     return status;
   }
-  return { popScript };
+
+  // PetSprite::PopScript [4d35d0,4d3616), 70 bytes, SHA256:
+  // 271d461b66d1f5b2b5bedec4e8cd7cc62253415464e9687932b07c71bbbe1b6e.
+  // Boolean return means skipped; the separate output DWORD receives the mask.
+  function popPetScript(output) {
+    const tick = integer(call("getPetFrameUpdateTick"), "shell.field368");
+    if (read("field3e18") === tick) return true;
+    const mask = popScript();
+    object(output, "frame result output").value = mask;
+    if (!(mask & 1)) state.field3e18 = integer(call("getPetFrameUpdateTick"), "shell.field368");
+    return false;
+  }
+
+  return { popScript, popPetScript };
 }

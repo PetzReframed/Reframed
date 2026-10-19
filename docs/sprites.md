@@ -5605,7 +5605,7 @@ SHA256 values are preserved.
 This milestone's remaining per-frame application is covered by the next
 section. Native loader orchestration, full Cartesian pose generation,
 rendering and physics remain separate work.
-Playroom [pause/resume and 1x/2x/3x controls](../README.md#game-pause-and-speed)
+Playroom [pause/resume and 1x/2x/3x controls](game-ui.md#game-pause-and-speed)
 are now implemented separately. The contained sound-channel menu remains
 deferred.
 
@@ -5705,7 +5705,7 @@ The remaining boundary includes the native file loader, earlier Cartesian
 raw/added composition and pose preparation, later bounds/rendering, and
 physics. The current added geometry and ball state are explicit observations,
 not claims of a completed live pose or rendering pipeline. Playroom
-[pause/resume and 1x/2x/3x controls](../README.md#game-pause-and-speed) are
+[pause/resume and 1x/2x/3x controls](game-ui.md#game-pause-and-speed) are
 implemented separately; the contained sound-channel menu remains deferred.
 
 ##### Native added and head pose composition
@@ -8161,7 +8161,7 @@ The runtime has not been wired to create or simulate this original toy.
 
 ### Existing traced slice: foot effects
 
-The [foot-resource implementation](../README.md#installed-foot-sprite-resources-and-rasterization)
+The [foot-resource implementation](game-runtime.md#installed-foot-sprite-resources-and-rasterization)
 already verifies `Sprite_Foot` initialization at `0x4e8220`,
 `\Art\Sprites\Foot\Foot_%s.spr`, and sequence `FootA`.
 Five `SPR/FOOT_*` resources in `Resource\Petz 5 Rez.dll` supply 22 decoded,

@@ -9,8 +9,10 @@ from playwright.sync_api import sync_playwright, expect
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--root", default="http://127.0.0.1:8000")
 parser.add_argument("--confirmation-only", action="store_true")
+parser.add_argument("--workbench", action="store_true", help="Use the diagnostic layout with all research controls visible")
 args = parser.parse_args()
 ROOT = args.root.rstrip("/")
+VIEW = "?view=workbench" if args.workbench else ""
 KEY = "petz-online.original-copy.v1"
 SAMPLES = Path(__file__).resolve().parents[1] / "local" / "pet-samples"
 
@@ -244,7 +246,7 @@ with sync_playwright() as p:
         dialog.dismiss()
 
     context.on("dialog", dialog_handler)
-    page.goto(ROOT + "/original")
+    page.goto(ROOT + "/original" + VIEW)
     expect(page.locator("#original-sample-load")).to_be_enabled(timeout=20000)
     expect(page.locator("#feed")).to_be_disabled()
     page.locator("#original-sample").select_option("jester")
@@ -514,7 +516,7 @@ with sync_playwright() as p:
 
     page.locator("#scene").select_option(label="Kitchen")
     expect(page.locator("#room-name")).to_have_text("Kitchen", timeout=15000)
-    page.locator("summary").click()
+    page.locator("details.lab summary").click()
     page.locator("#animation").fill("2")
     disposals = track_renderer_disposal(page)
     page.locator("#preview-animation").click()
@@ -820,7 +822,7 @@ with sync_playwright() as p:
 
     prototype = browser.new_context()
     page = prototype.new_page()
-    page.goto(ROOT)
+    page.goto(ROOT + VIEW)
     expect(page.locator("#pet-name")).to_have_text("Mochi", timeout=15000)
     expect(page.locator("#feed")).to_be_enabled()
     expect(page.locator("#original-import")).to_be_hidden()

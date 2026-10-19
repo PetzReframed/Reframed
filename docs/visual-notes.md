@@ -216,7 +216,7 @@ animation/attachment reconstruction are not a complete fuzz implementation.
 
 ## Reproducible checks
 
-See the [docs index](README.md#current-research-priorities) for the two focused
+See the [docs index](reconstruction-notes.md#reconstruction-history) for the two focused
 installed-asset commands. Existing
 [`check_eyelids_browser.py`](../tests/check_eyelids_browser.py) covers actual
 Tabby ear surfaces and all-breed eye rendering in isolated Edge contexts.

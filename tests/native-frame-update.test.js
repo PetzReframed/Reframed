@@ -80,9 +80,97 @@ export default async function(test, equal, assert) {
       },
     };
     const core = createNativeStackCommandStep(actor, world);
+    const update = createNativeFrameUpdate(actor, world);
     return { actor, state: actor.execution, raw, world, events, contexts,
-      update: createNativeFrameUpdate(actor, world).popScript };
+      update: update.popScript, petUpdate: update.popPetScript };
   }
+
+  await test("pet frame update: repeated shell tick skips before reading output or advancing queues", () => {
+    const f = fixture(), output = { value: 91 };
+    f.state.field3e18 = 12;
+    f.world.getPetFrameUpdateTick = a => { assert(a === f.actor); return 12; };
+    equal(f.petUpdate(output), true);
+    equal(output.value, 91);
+    equal(f.petUpdate(null), true);
+    equal([f.raw.field98, f.state.field31bc, f.events], [0, 0, []]);
+  });
+  await test("pet frame update: actual frame dispatch publishes mask then reads the current shell tick", () => {
+    const f = fixture(), output = { value: 91 }, calls = [];
+    f.state.field3e18 = 11;
+    let tick = 12;
+    f.world.getPetFrameUpdateTick = () => { calls.push(output.value); return tick; };
+    const publish = f.world.publishFrameUpdateRect;
+    f.world.publishFrameUpdateRect = (...args) => { publish(...args); tick = 13; };
+    equal(f.petUpdate(output), false);
+    equal(calls, [91, 0]);
+    equal([output.value, f.state.field3e18, f.raw.field98, f.state.field31bc], [0, 13, 1, 1]);
+    equal(f.petUpdate(output), true);
+    equal([f.raw.field98, f.state.field31bc], [1, 1]);
+    tick = 14;
+    equal(f.petUpdate(output), false);
+    equal([output.value, f.raw.field98, f.state.field31bc], [0, 2, 2]);
+  });
+  await test("pet frame update: completion may dispatch again within the same shell tick", () => {
+    const f = fixture([7]), output = { value: 91 };
+    f.state.field3e18 = -1;
+    let reads = 0;
+    f.world.getPetFrameUpdateTick = () => { reads++; return 0; };
+    equal(f.petUpdate(output), false);
+    equal([output.value, f.state.field3e18, reads], [1, -1, 1]);
+    equal(f.petUpdate(output), false);
+    equal([output.value, f.state.field3e18, reads], [1, -1, 2]);
+    equal(f.events.filter(e => Array.isArray(e) && e[0] === "queue").length, 2);
+  });
+  await test("pet frame update: target mask does not masquerade as primary completion", () => {
+    const f = fixture(), output = {};
+    f.state.field3e18 = 4;
+    f.world.getPetFrameUpdateTick = () => 5;
+    f.state.field3374 = { point: { x: 1, y: 1 } };
+    Object.assign(f.state, { field305c: 0, field3060: 0, field3064: 0 });
+    f.state.field3080.fieldc = { field184: { field874: 0 } };
+    f.world.frameUpdatePointC0 = () => {};
+    f.world.getFrameUpdateTargetRect = () => ({ left: 0, top: 0, right: 2, bottom: 2 });
+    equal(f.petUpdate(output), false);
+    equal([output.value, f.state.field3e18], [2, 5]);
+    equal(f.petUpdate(output), true);
+  });
+  await test("pet frame update: signed tick rollover is equality-based, not ordered", () => {
+    const f = fixture(), output = {};
+    f.state.field3e18 = 2147483647;
+    f.world.getPetFrameUpdateTick = () => -2147483648;
+    equal(f.petUpdate(output), false);
+    equal(f.state.field3e18, -2147483648);
+    equal(f.petUpdate(output), true);
+  });
+  await test("pet frame update: absent or asynchronous clock/state fails rather than supplying a fake tick", () => {
+    const f = fixture();
+    throws(() => f.petUpdate({}), "getPetFrameUpdateTick");
+    f.world.getPetFrameUpdateTick = () => Promise.resolve(1);
+    throws(() => f.petUpdate({}), "synchronous");
+    f.world.getPetFrameUpdateTick = () => 1;
+    throws(() => f.petUpdate({}), "field3e18");
+    f.state.field3e18 = 0;
+    f.world.getPetFrameUpdateTick = () => NaN;
+    throws(() => f.petUpdate({}), "shell.field368");
+    equal(f.events, []);
+  });
+  await test("pet frame update: failures keep native partial execution and never mark the tick consumed", () => {
+    const f = fixture(), output = { value: 91 };
+    f.state.field3e18 = 11;
+    f.world.getPetFrameUpdateTick = () => 12;
+    f.world.publishFrameUpdateRect = () => { throw new Error("publication failed"); };
+    throws(() => f.petUpdate(output), "publication failed");
+    equal([output.value, f.state.field3e18, f.raw.field98], [91, 11, 1]);
+    const g = fixture(), other = { value: 91 };
+    g.state.field3e18 = 11;
+    let reads = 0;
+    g.world.getPetFrameUpdateTick = () => {
+      if (++reads === 2) throw new Error("shell unavailable");
+      return 12;
+    };
+    throws(() => g.petUpdate(other), "shell unavailable");
+    equal([other.value, g.state.field3e18, g.raw.field98], [0, 11, 1]);
+  });
 
   await test("frame update: user gaze re-aim follows suffix heading correction only outside tolerance", () => {
     for (const delta of [-7, -6, 6, 7]) {

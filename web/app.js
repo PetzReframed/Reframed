@@ -1,4 +1,4 @@
-import { drawModel } from "./renderer.js";
+import { drawModel, prepareTraceModel } from "./renderer.js";
 import { readPetAppearance } from "./pet-save.js";
 import { individualRenderer, loadIndividualModel, loadIndividualFrames } from "./individual-model.js";
 import { ORIGINAL_SAVE_KEY, originalPetFromInspection, validateOriginalPet } from "./original-pet.js";
@@ -35,6 +35,7 @@ let originalAction = null;
 let originalAudio = null;
 let audioContext = null;
 let actionGeneration = 0;
+let actionRequest = null;
 let hasSavedCopy = false;
 let rendering = false;
 let busy = true;
@@ -936,18 +937,22 @@ $("file-library-remove-confirm").addEventListener("click", () => {
 
 function selectedMotionPreset() {
   return motionPresets.find(preset => preset.key === $("original-motion").value &&
-    preset.species === state?.species);
+    preset.species === activePetSpecies());
+}
+
+function activePetSpecies() {
+  return originalMode ? state?.species : catalog?.breeds.find(breed => breed.id === state?.breedId)?.species;
 }
 
 function updateMotionControls(blocked) {
-  const species = originalMode && state?.original && originalRenderer ? state.species : "";
+  const species = state && model ? activePetSpecies() : "";
   const picker = $("original-motion");
   const presets = motionPresets.filter(preset => preset.species === species);
   if (picker.dataset.species !== species) {
     picker.dataset.species = species;
     picker.replaceChildren(...(presets.length
       ? presets.map(preset => new Option(preset.label, preset.key))
-      : [new Option("Load an original cat or dog first", "")]));
+      : [new Option("Choose a cat or dog first", "")]));
   }
   picker.disabled = blocked || !presets.length;
   $("original-motion-run").disabled = blocked || carrying || !presets.length || !selectedMotionPreset();
@@ -962,7 +967,9 @@ function updateTimeControls() {
   $("carry-controls").querySelectorAll("[data-carry-move]").forEach(button => {
     button.disabled = blocked || !carrying;
   });
-  $("original-action-stop").disabled = blocked || (!originalAction && !originalAudio);
+  $("original-action-stop").disabled = clock.paused || timingBusy || Boolean(activeModal) ||
+    (!actionRequest && (busy || (!originalAction && !originalAudio)));
+  $("original-action-stop").textContent = actionRequest ? "Cancel action load" : "Stop original action";
   $("original-start-state").disabled = blocked || !$("original-transitions").checked;
   $("game-pause").disabled = busy || timingBusy || !state;
   $("game-pause").textContent = clock.paused ? "Resume" : "Pause";
@@ -1018,8 +1025,8 @@ $("game-pause").addEventListener("click", async () => {
   }
 });
 
-async function json(url) {
-  const response = await fetch(url);
+async function json(url, options) {
+  const response = await fetch(url, options);
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || `Request failed (${response.status})`);
   return result;
@@ -1267,6 +1274,7 @@ $("adopt-form").addEventListener("submit", (event) => {
   if (!name) { error("Please give your pet a name."); return; }
   void confirmReplacement("Replace this browser's prototype pet? Original Petz saves will not be changed.", () => transact(async () => {
     const nextModel = await json(`/api/breeds/${breedId}`);
+    stopOriginalAction();
     model = nextModel;
     state = { ...state, breedId, name, x: 512, y: 660, fullness: 80, happiness: 85, energy: 90 };
     target = null;
@@ -1285,7 +1293,9 @@ $("preview-animation").addEventListener("click", () => {
       stopOriginalAction();
       replaceOriginalRenderer(renderer);
     } else {
-      model = await json(`/api/breeds/${state.breedId}?animation=${index}`);
+      const nextModel = await json(`/api/breeds/${state.breedId}?animation=${index}`);
+      stopOriginalAction();
+      model = nextModel;
     }
     elapsed = 0;
     say(`Previewing original animation ${index}. Its original behavior mapping is not implemented.`);
@@ -1301,6 +1311,7 @@ function drawPet() {
     })
     : drawModel(ctx, model, {
       time: elapsed, angle: Number($("angle").value), scale, x: state.x, y: state.y,
+      frame: originalAction ? Math.min(model.frames.length - 1, Math.floor(originalAction.time * 15)) : null,
     });
   if (elapsed < interactionUntil && interaction) {
     ctx.font = "bold 22px Segoe UI";
@@ -1379,6 +1390,7 @@ function render(time) {
 
 async function start() {
   setBusy(true);
+  $("original-motions").hidden = false;
   if (originalMode) {
     document.title = "Petz5Reframed | Original-copy playroom";
     $("playroom-title").textContent = "Your original pet, a separate home.";
@@ -1493,7 +1505,8 @@ function stopOriginalAction(message = "Original action stopped; prototype animat
     originalAudio = null;
   }
   if (originalAction) {
-    replaceOriginalRenderer(originalAction.previous);
+    if (originalAction.previous) replaceOriginalRenderer(originalAction.previous);
+    else model = originalAction.previousModel;
     originalAction = null;
     updateIdentity();
   }
@@ -1502,8 +1515,18 @@ function stopOriginalAction(message = "Original action stopped; prototype animat
 }
 
 $("original-action-stop").addEventListener("click", () => {
-  if (!busy && !clock.paused && !timingBusy) stopOriginalAction();
+  if ((!busy || actionRequest) && !clock.paused && !timingBusy && !activeModal) {
+    cancelActionRequest("Original action cancelled by Stop. Run a motion again when ready.");
+    stopOriginalAction();
+  }
 });
+
+function cancelActionRequest(message) {
+  if (!actionRequest || actionRequest.signal.aborted) return;
+  actionGeneration++;
+  actionRequest.abort(new Error(message));
+  $("original-action-status").textContent = message;
+}
 $("original-action-audio").addEventListener("change", () => {
   if (busy || clock.paused || timingBusy) return;
   stopOriginalAction("Audio preference changed; run the action again.");
@@ -1521,7 +1544,7 @@ $("original-action-form").addEventListener("submit", event => {
 $("original-motion").addEventListener("change", updateTimeControls);
 $("original-motion-form").addEventListener("submit", event => {
   event.preventDefault();
-  if (!originalMode || busy || clock.paused || timingBusy || !state?.original || !originalRenderer) return;
+  if (inputBlocked()) return;
   const preset = selectedMotionPreset();
   if (!preset) {
     error("Choose a supported motion for this pet's species.");
@@ -1532,12 +1555,16 @@ $("original-motion-form").addEventListener("submit", event => {
 });
 
 function runOriginalAction(id, { withTransitions = $("original-transitions").checked, label = null } = {}) {
-  if (!originalMode || busy || clock.paused || timingBusy || !state) return;
+  if (inputBlocked()) return;
   if (carrying) { error("Put your pet down before starting an original action."); return; }
   const generation = ++actionGeneration;
+  const request = new AbortController();
+  actionRequest = request;
+  const signal = request.signal;
   const withAudio = $("original-action-audio").checked;
   const startState = $("original-start-state").value;
   const checkActive = () => {
+    signal.throwIfAborted();
     if (generation !== actionGeneration || document.hidden) {
       throw new Error("Original action cancelled because the page was hidden; run it again while visible.");
     }
@@ -1549,13 +1576,15 @@ function runOriginalAction(id, { withTransitions = $("original-transitions").che
       checkActive();
       if (withAudio) {
         audioContext ??= new AudioContext();
-        await resumeSoundContext(audioContext);
+        await resumeSoundContext(audioContext, signal);
         checkActive();
         playback = new SoundPreview(audioContext, "petVoices");
       }
-      const source = `species:${state.species.toUpperCase()}`;
+      const species = activePetSpecies();
+      if (species !== "cat" && species !== "dog") throw new Error("Original playback requires a supported cat or dog.");
+      const source = `species:${species.toUpperCase()}`;
       const query = new URLSearchParams({ source });
-      const summary = await json(`/api/scripts/${state.breedId}?${query}`);
+      const summary = await json(`/api/scripts/${state.breedId}?${query}`, { signal });
       let transition = null;
       if (withTransitions) {
         const transitionModel = createTransitionModel(summary);
@@ -1565,30 +1594,41 @@ function runOriginalAction(id, { withTransitions = $("original-transitions").che
       }
       query.set("action", String(id));
       query.set("script", "0");
-      const detail = await json(`/api/scripts/${state.breedId}?${query}`);
+      const detail = await json(`/api/scripts/${state.breedId}?${query}`, { signal });
       const trace = await traceAction(detail, summary.actions, {
-        breedId: state.breedId, source, defaultGlueBall: model.defaultGlueBall, transition,
+        breedId: state.breedId, source, defaultGlueBall: model.defaultGlueBall, transition, signal,
       });
       checkActive();
       if (trace.frameIds.length === 0) throw new Error("Original action produced no motion frames; current animation retained.");
-      const saved = state.original;
-      const loaded = await loadIndividualFrames(state.breedId, saved.adult, saved.juvenile, trace.frameIds);
-      pendingRenderer = individualRenderer(loaded.base, loaded.pixels, saved.brainValues[8], saved.brainValues[2], trace);
+      let nextModel;
+      if (originalMode) {
+        const saved = state.original;
+        const loaded = await loadIndividualFrames(state.breedId, saved.adult, saved.juvenile, trace.frameIds, signal);
+        pendingRenderer = individualRenderer(loaded.base, loaded.pixels, saved.brainValues[8], saved.brainValues[2], trace);
+        nextModel = pendingRenderer.model;
+      } else {
+        const loaded = await json(`/api/frames/${state.breedId}`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ frameIds: trace.frameIds }), signal,
+        });
+        nextModel = prepareTraceModel(loaded, trace);
+      }
       if (playback) {
         await playback.prepare(trace.sounds, async soundId => {
           checkActive();
-          return resolveSound(state.breedId, soundId);
-        });
+          return resolveSound(state.breedId, soundId, signal);
+        }, signal);
       }
       checkActive();
       const previous = originalAction?.previous ?? originalRenderer;
+      const previousModel = originalAction?.previousModel ?? model;
       playback?.advance(0);
       originalAudio?.stop();
       originalAudio = playback;
-      if (originalAction) originalRenderer.dispose();
-      originalAction = { id, label, previous, time: 0 };
+      if (originalAction) originalRenderer?.dispose();
+      originalAction = { id, label, previous, previousModel, time: 0 };
       originalRenderer = pendingRenderer;
-      model = pendingRenderer.model;
+      model = nextModel;
       pendingRenderer = null;
       target = toy = null;
       $("original-action-status").textContent = `${label ? `${label} · ` : ""}Action ${id}: ${trace.frameIds.length} frames, ${trace.calls} scripts, ` +
@@ -1603,6 +1643,8 @@ function runOriginalAction(id, { withTransitions = $("original-transitions").che
       playback?.stop();
       pendingRenderer?.dispose();
       throw cause;
+    } finally {
+      if (actionRequest === request) actionRequest = null;
     }
   });
 }
@@ -1678,6 +1720,7 @@ $("original-sample-load").addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => {
   clock.reset();
   if (document.hidden) {
+    cancelActionRequest("Original action cancelled because the page was hidden; run it again while visible.");
     finishReplacementConfirmation(false);
     actionGeneration++;
     if (originalAudio) stopOriginalAction("Original audio stopped because the page was hidden.");
@@ -1686,6 +1729,7 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 window.addEventListener("pagehide", event => {
+  cancelActionRequest("Original action cancelled because the page was hidden; run it again while visible.");
   gamePanelSession?.finish();
   fileLibrarySession?.finish();
   finishReplacementConfirmation(false);

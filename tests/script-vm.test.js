@@ -7336,6 +7336,34 @@ await test("shared script loader caches calls and glue pairs and honors the save
   } finally { globalThis.fetch = original; }
 });
 
+await test("shared script loader forwards cancellation through child and glue fetches", async () => {
+  const original = globalThis.fetch;
+  const root = script([op("frame", 0), op("glueScripts0"), op("playAction2", 2, 1)]);
+  try {
+    for (const stage of ["child", "glue"]) {
+      const controller = new AbortController(), reached = [];
+      globalThis.fetch = async (url, options) => {
+        assert(options.signal === controller.signal, "Missing shared request signal");
+        const current = options.method === "POST" ? "glue" : "child";
+        reached.push(current);
+        if (current === stage) {
+          controller.abort(new Error(`Cancelled ${stage}`));
+          options.signal.throwIfAborted();
+        }
+        return new Response(JSON.stringify(script([op("frame", 1)], 2)));
+      };
+      await rejects(() => traceAction(root, [{ id: 2, scriptCount: 1 }],
+        { breedId: "cat-test", source: "species:CAT", signal: controller.signal }), new RegExp(`Cancelled ${stage}`));
+      equal(reached, stage === "child" ? ["child"] : ["child", "glue"]);
+    }
+    const controller = new AbortController();
+    controller.abort(new Error("Already cancelled"));
+    globalThis.fetch = () => { throw new Error("Unexpected fetch after cancellation"); };
+    await rejects(() => traceAction(root, [], { breedId: "cat-test", source: "species:CAT",
+      signal: controller.signal }), /Already cancelled/);
+  } finally { globalThis.fetch = original; }
+});
+
 await test("glue affects only the next emitted frame, retaining cues and completion requests", async () => {
   const pairs = [];
   const trace = await runGlue([op("sequence2", 10, 12), op("glueScripts0"), op("cueCode1", 22),

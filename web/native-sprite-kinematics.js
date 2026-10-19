@@ -22,7 +22,7 @@ function ftol(value) {
   return !Number.isFinite(value) || value < -(2 ** 63) || value >= 2 ** 63 ? 0 : Math.trunc(value) | 0;
 }
 
-function pointDistance(first, second) {
+export function nativeRoundedPointDistance(first, second) {
   const dy = (first.y - second.y) | 0, dx = (first.x - second.x) | 0;
   const squared = (Math.imul(dy, dy) + Math.imul(dx, dx)) | 0;
   // Both bodies FILD the signed, already-wrapped sum. Negative sums yield NaN;
@@ -57,7 +57,7 @@ export function createNativeSpriteKinematics(actor, world) {
     pointer(target, "target", true);
     const destination = point("getSpriteLocation", actor, target);
     const origin = point("getSpriteLocation", actor, actor);
-    return pointDistance(destination, origin);
+    return nativeRoundedPointDistance(destination, origin);
   }
   function getSpriteSpeed(target) {
     pointer(target, "target", true);
@@ -67,7 +67,7 @@ export function createNativeSpriteKinematics(actor, world) {
     if (held) {
       const current = point("getCursorPosition", actor);
       const previous = point("getPreviousCursorPosition", actor);
-      return pointDistance(current, previous);
+      return nativeRoundedPointDistance(current, previous);
     }
     const velocity = call("getSpriteVelocity", actor, target);
     const magnitude = velocity?.field3bd0;
