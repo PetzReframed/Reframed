@@ -104,10 +104,77 @@ These are work areas, not completed features or a promised completion schedule.
 
 ### Requested expansion goals
 
+**Presentation baseline:** the rebuild must match the original Petz 5 game
+window, scene-first composition, top menus, original toolbox artwork and
+interaction flow. Modern scaling, widescreen/display support and debug tools
+extend that interface rather than replacing it with a website dashboard.
+The current scene-first shell is an intermediate layout correction, not a
+completed reconstruction of the original menus or suitcase/toy inventory.
+The previous diagnostic dashboard remains available with `?view=workbench`;
+it is not the target game presentation.
+
+Settings should follow the original **General Options** visual reference:
+compact system typography, light-gray surfaces, square/beveled borders, titled
+group boxes and native-looking checkbox/radio rows. Modern display/UI-scale and
+debug options belong within that visual language, with responsive sizing and
+accessible focus retained. Reference controls for weather, day/night, host
+characters, photos or desktop startup must not be presented as working until
+their corresponding runtime features exist. The reference establishes style,
+not evidence that those features have been implemented.
+Preserve the original visual language and relevant game workflows, not every
+legacy operating-system feature. Omit obsolete screensaver activation/settings
+and Windows startup/desktop integration rather than recreating them or adding
+disabled placeholders. Modern browser-appropriate settings replace those needs.
+
+Original toolbox asset decoding is implemented in
+[`petz/ui_assets.py`](petz/ui_assets.py) and integrated into the scene-first view.
+It reads `SPR/CASE/1033` from the local `Resource/Petz 5 Rez.dll`, with the
+verified `BMP/PETZCORNER/1033` palette and explicit sprite skip-run transparency.
+`SizeBA` supplies the 256x222 yellow suitcase/blue shelves; `DoorA` supplies
+the 85x98 red door at offset (9,112) within that cropped suitcase. The magenta
+`ToyzA` placeholder is not a usable toy inventory. Fifteen focused tests cover
+resource evidence and all 94 CASE/CASEDOOR frames. Decoding these graphics does
+not establish native inventory behavior or pet/scene interaction support.
+The local development server exposes provenance/sequence metadata at
+`/api/ui/toolbox` and decoded PNGs at
+`/api/ui/toolbox/{sprite}/{sequence}/{frame}`. Sprite names are restricted to
+`CASE` and `CASEDOOR`; frame indices are bounded and invalid/missing assets fail
+explicitly. There are no arbitrary filesystem paths or bundled private artwork.
+These routes require the original resource DLL in the selected local asset set.
+
+The scene-first view now uses the **File / Options / Web / Help** menu headings,
+compact rectangular dropdowns and classic **General Options** styling.
+**File -> Import From** contains local-file access; **Options** contains settings
+and the expandable controls tray. The menu headings and Import From structure
+are reference-backed; reconstruction-specific commands are modern additions,
+not a claim to have implemented every original command.
+
+The original suitcase and door are composited at their verified relative
+coordinates. They are currently **noninteractive artwork**, not a functional
+native suitcase inventory. Working prototype interactions stay in a separate
+controls tray, collapsed initially, rather than being assigned to fake toy
+thumbnails. Image loading has explicit errors and retry; failures do not block
+playroom initialization. The workbench does not request toolbox artwork.
+
+Menu validation covers 320px at all four UI scales, keyboard navigation,
+submenu containment, dismissal/cancellation, blocked click-through and original
+action/audio suspension/resumption. Original-art checks cover dimensions,
+offsets, alpha, failure/retry and workbench isolation; scene-window checks cover
+320x740, 1024x820 and 1900x1002, including pet-panel focus, carry and library access.
+Run these focused checks against a server with the new UI-asset routes:
+
+```powershell
+python -m tests.check_game_menus_browser --url http://127.0.0.1:8000
+python -m tests.check_toolbox_art_browser --url http://127.0.0.1:8000
+python -m tests.check_game_window_browser --url http://127.0.0.1:8000
+```
+
 - **Display settings:** window/fullscreen sizing, multiple-monitor/DPI changes,
   ultrawide layouts and independent UI-element scaling. A website can adapt to
   browser displays and supported screen-selection APIs; it cannot change the
-  operating system's monitor resolution.
+  operating system's monitor resolution. The first contained settings release
+  now provides UI scale, wide viewport-fit layout, current-display fullscreen
+  and viewport/DPR reporting; monitor selection and wider native cameras remain open.
 - **Expanded mini-game/playset occupancy:** remove fixed participant limits for
   player pets and the visiting animals called **hosts**. Stage this after the
   roster and room loops exist, and verify native rules rather than assuming the
@@ -116,6 +183,7 @@ These are work areas, not completed features or a promised completion schedule.
   resource, audio and simulation tools inside the game, including age-up/de-age
   once runtime aging and persistence are supported. Keep tools disabled by
   default, preserve original files, and clearly label state-changing operations.
+  The first settings-gated, read-only live inspector is implemented below.
 - **Website-owned versus browser-owned files:** follow the
   [custom-file storage plan](docs/browser-storage-plan.md). Custom `.cat`,
   `.dog` and `.pet` files belong in browser storage with user-controlled backups,
@@ -292,6 +360,53 @@ using guessed offsets. No Windows executable is needed after import.
 - Responsive desktop/mobile layout, including 320px header wrapping. Carrying
   supports mouse, keyboard and touch; pause and confirmation dialogs block
   gameplay input rather than queuing it.
+
+## Game settings and live debug inspector
+
+Open **Options -> General Options** in the scene-first playroom, or **Settings**
+in the workbench. The dialog shares contained keyboard
+focus, Escape/Close, gameplay freeze and audio suspension/resumption with other
+game menus. A manually paused game stays paused when the dialog closes.
+
+- **Interface scale:** 75%, 100%, 125% or 150%, independent of the pet/world.
+  Game UI text scales with CSS variables, with minimum 44px button targets.
+  The canvas backing size stays 1024x768; there is no whole-page zoom or changed
+  simulation coordinate system. Close without Apply discards uncommitted choices.
+- **Wide viewport-fit layout:** opt in to the available page width while fitting
+  the scene to the window height. The existing scene retains its original
+  proportions, with space around it as needed. This is not a reconstructed
+  ultrawide native camera or additional playable world area.
+- **Fullscreen:** enter/exit browser fullscreen on the current display.
+  Unsupported/denied requests report their real status. Move the browser window
+  to another monitor first; screen selection and OS-resolution changes are not
+  implemented. Viewport size, displayed/backing canvas dimensions and DPR are
+  reported separately and refreshed on resize, focus and fullscreen changes.
+- **Debug inspector:** disabled by default; enable it in Settings to expose the
+  contained **Debug** button. Refresh a read-only snapshot of the active pet,
+  scene, position, needs, movement target, simulation speed/pause, action/time,
+  frame count/render bounds, saved brain values and audio context/voice count.
+  Gameplay/audio stay frozen while inspecting. This does not run aging, modify
+  native snapshots, write a pet file or replace the standalone research labs.
+
+Apply saves these small preferences separately from gameplay slots. If saving
+fails, the UI explicitly reports tab-only settings. Invalid/unsupported stored
+settings remain untouched until an explicit Apply; defaults and the failure are
+reported. Fullscreen itself is not restored automatically on reload.
+
+Validation covers all four scales at 320/375/1280/3440px, exact pointer-to-native
+movement targets in a fitted scene, unchanged canvas pixels while paused in a
+dialog, keyboard containment, reload and debug gating. It also covers real
+fullscreen entry/exit, DPR 2, resize reporting, denied/unavailable/late fullscreen
+requests, preference failures, and live original-pet action/audio inspection.
+Existing carry/timing, library/recovery and replacement-menu regressions remain
+required. Run the focused checks against a running server:
+
+```powershell
+python -m tests.check_settings_browser --url http://127.0.0.1:8000
+```
+
+Age-up/de-age, editable simulation tools, monitor selection and full display
+configuration remain later milestones rather than nonfunctional menu items.
 
 ## Browser-owned local file library
 

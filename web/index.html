@@ -26,13 +26,50 @@
           <label class="room-picker">Go to <select id="scene" disabled aria-label="Scene"></select></label>
         </div>
         <div class="local-files-controls">
+          <button id="game-pet-panel" class="game-window-only" type="button" aria-expanded="false" aria-controls="pet-drawer">Petz</button>
+          <button id="game-toolbox-toggle" class="game-window-only" type="button" aria-expanded="true" aria-controls="game-toolbox">Toolbox</button>
           <button id="local-files" type="button" aria-haspopup="dialog" aria-controls="file-library-dialog" disabled>Local files</button>
-          <button id="game-settings" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" disabled>Settings</button>
+          <button id="game-settings" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" disabled>General Options…</button>
           <button id="game-debug" type="button" aria-haspopup="dialog" aria-controls="debug-dialog" disabled hidden>Debug</button>
+          <button id="game-own-window" class="game-window-only" type="button">Separate window</button>
+          <a id="game-view-link" href="?view=workbench">Workbench</a>
           <span>Browser file storage · separate from your playable pet</span>
         </div>
+        <nav id="game-menubar" class="game-window-only" role="menubar" aria-label="Game menu">
+          <button id="game-menu-file" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="game-menu-file-items" tabindex="0">File</button>
+          <button id="game-menu-options" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="game-menu-options-items" tabindex="-1">Options</button>
+          <button id="game-menu-web" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="game-menu-web-items" tabindex="-1">Web</button>
+          <button id="game-menu-help" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="game-menu-help-items" tabindex="-1">Help</button>
+        </nav>
+        <div id="game-menu-overlay" hidden>
+          <div id="game-menu-file-items" class="game-menu-popup" role="menu" aria-labelledby="game-menu-file" hidden>
+            <button id="game-import-from" type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="game-import-items" tabindex="-1">Import From <span aria-hidden="true">▸</span></button>
+            <div id="game-import-items" role="menu" aria-labelledby="game-import-from" hidden></div>
+            <div class="game-menu-additions" role="presentation">Reframed additions</div>
+          </div>
+          <div id="game-menu-options-items" class="game-menu-popup" role="menu" aria-labelledby="game-menu-options" hidden>
+            <div class="game-menu-additions" role="presentation">Reframed additions</div>
+          </div>
+          <div id="game-menu-web-items" class="game-menu-popup" role="menu" aria-labelledby="game-menu-web" hidden>
+            <button id="game-web-info" type="button" role="menuitem" tabindex="-1">Local play &amp; privacy…</button>
+          </div>
+          <div id="game-menu-help-items" class="game-menu-popup" role="menu" aria-labelledby="game-menu-help" hidden>
+            <button id="game-help-info" type="button" role="menuitem" tabindex="-1">Playroom help…</button>
+          </div>
+        </div>
+        <details id="game-toolbox" class="game-window-only">
+          <summary>Playroom controls</summary>
+          <div id="game-toolbox-content"></div>
+        </details>
         <div class="canvas-wrap">
           <canvas id="world" width="1024" height="768" tabindex="0" aria-label="Pet play area. Click the floor to walk, click your pet to pet it, or right-drag to carry. Arrow keys move your pet; P pets, F feeds, B throws a ball." aria-describedby="carry-help"></canvas>
+          <div id="game-scene-ui" class="game-window-only">
+            <div id="game-suitcase" role="img" aria-label="Original Petz 5 suitcase artwork. Use the separate Playroom controls tray for implemented actions." hidden></div>
+            <div id="game-toolbox-art-notice">
+              <p id="game-toolbox-art-status" role="status">Loading original suitcase artwork…</p>
+              <button id="game-toolbox-art-retry" type="button" hidden>Retry suitcase artwork</button>
+            </div>
+          </div>
           <div id="loading" class="loading"><span class="loader"></span><strong>Opening the toy box...</strong><span>Reading your local game files</span></div>
           <div class="scene-tag">ORIGINAL SCENE / NATIVE CANVAS RENDERER</div>
         </div>
@@ -52,6 +89,22 @@
           <button id="call" disabled><span class="tool-icon">⌂</span> Come here</button>
           <span class="hint">Click to walk · Right-drag to carry</span>
         </div>
+        <section id="original-motions" class="motion-controls" aria-label="Original motions" hidden>
+          <form id="original-motion-form">
+            <label for="original-motion">Original motion</label>
+            <select id="original-motion" aria-describedby="original-motion-help" disabled>
+              <option value="">Load an original cat or dog first</option>
+            </select>
+            <button id="original-motion-run" type="submit" disabled>Play motion once</button>
+          </form>
+          <div class="motion-playback-controls">
+            <label class="transition-toggle"><input id="original-action-audio" type="checkbox" disabled> Play original sounds</label>
+            <button id="original-action-stop" type="button" disabled>Stop original action</button>
+          </div>
+          <p id="original-motion-help">Verified short motion samples for this species, not original AI or toy interactions.
+            Presets play once with state transitions off, then restore the previous animation. Advanced settings below are kept.</p>
+          <p id="original-action-status" role="status">No original action running.</p>
+        </section>
         <div id="carry-controls" class="interaction-bar carry-controls" role="group" aria-label="Carry your pet" aria-describedby="carry-help">
           <button id="carry" type="button" aria-pressed="false" disabled>Pick up</button>
           <button type="button" data-carry-move="ArrowLeft" aria-label="Carry left" disabled>←</button>
@@ -61,12 +114,31 @@
           <span id="carry-help">Pick up, then use these arrows or arrow keys to position your pet. Put down or press Escape to release.</span>
         </div>
         <p id="message" class="message" role="status" aria-live="polite">Getting everything ready for your pet.</p>
+        <div id="help-overlay" class="replacement-overlay" hidden>
+          <section id="help-dialog" class="replacement-dialog game-panel" role="dialog" aria-modal="true" aria-labelledby="help-title" tabindex="-1">
+            <div class="file-library-heading"><h2 id="help-title">Playroom help</h2><button id="help-close" type="button">Close</button></div>
+            <p>Click the floor to walk; click your pet to pet it. Right-drag to carry, or use Toolbox → Pick up and its arrow controls. With the scene focused, arrow keys move, P pets, F feeds and B throws a ball.</p>
+            <p>File → Petz opens the current pet, adoption and save controls. File → Import From → Local files stores browser-library copies separately from your playable pet. Options → Toolbox contains scene, time and motion controls; verified original motion samples appear for a loaded original cat or dog.</p>
+            <p>The original suitcase artwork is not interactive. Implemented actions live in the separate expandable Playroom controls tray, also available through Options → Toolbox. Its artwork follows scene scale; modern controls follow your interface-scale setting.</p>
+            <p>Options → General Options changes interface scale and enables fullscreen or the read-only debug inspector. Help → Workbench opens the technical interface. Menus and dialogs freeze the playroom and its audio, without changing your pause or speed setting.</p>
+            <p>This is a browser reconstruction, not the original executable. The menu headings, General Options and Import From labels follow original references. Their contents describe implemented reconstruction features; modern commands are marked as additions. Obsolete screensaver options and unimplemented commands are omitted. Native AI and life simulation are not complete.</p>
+          </section>
+        </div>
+        <div id="web-info-overlay" class="replacement-overlay" hidden>
+          <section id="web-info-dialog" class="replacement-dialog game-panel" role="dialog" aria-modal="true" aria-labelledby="web-info-title" tabindex="-1">
+            <div class="file-library-heading"><h2 id="web-info-title">Local play &amp; privacy</h2><button id="web-info-close" type="button">Close</button></div>
+            <p>This playroom loads game resources from your configured local server. The Web menu does not connect to original Petz websites, online adoption, accounts, chat or multiplayer; these services are not implemented here.</p>
+            <p>The local file library stores .pet, .cat and .dog copies in this browser without uploading those library files or their metadata. Inspecting a pet for play uses the configured server. Your original disk files are not changed.</p>
+            <p>Browser storage belongs to this address, port and browser profile. Clearing site data removes stored copies and preferences. Keep originals and download library ZIP backups through File → Import From → Local files; those backups are separate from the playable-pet save.</p>
+          </section>
+        </div>
         <div id="settings-overlay" class="replacement-overlay" hidden>
           <section id="settings-dialog" class="replacement-dialog game-panel" role="dialog" aria-modal="true"
             aria-labelledby="settings-title" tabindex="-1">
-            <div class="file-library-heading"><h2 id="settings-title">Game settings</h2>
-              <button id="settings-close" type="button">Close</button></div>
+            <div class="file-library-heading"><h2 id="settings-title">General Options</h2>
+              <button id="settings-close" type="button" aria-label="Close settings without applying changes">×</button></div>
             <form id="settings-form">
+              <fieldset><legend>Interface</legend>
               <label for="settings-ui-scale">Interface scale (does not zoom the pet or world)</label>
               <select id="settings-ui-scale">
                 <option value="75">75% - compact</option><option value="100">100% - normal</option>
@@ -75,18 +147,22 @@
               <label class="panel-check"><input id="settings-wide" type="checkbox">Use a wide, viewport-fit layout</label>
               <p>Uses the available page width and fits the scene to the window height.
                 The scene keeps its original proportions; this does not add a wider playable camera.</p>
+              </fieldset>
+              <fieldset><legend>Debug inspector</legend>
               <label class="panel-check"><input id="settings-debug" type="checkbox">Enable the in-game debug inspector</label>
               <p>Read-only live state inspection. Age-up/de-age and native life simulation tools are not implemented.</p>
+              </fieldset>
               <button id="settings-apply" type="submit">Apply settings</button>
             </form>
             <p id="settings-status" role="status" aria-live="polite"></p>
             <p id="settings-error" class="panel-error" role="alert" hidden></p>
-            <h3>Display</h3>
+            <fieldset><legend>Display</legend>
             <p id="settings-display" role="status"></p>
             <button id="settings-fullscreen" type="button">Enter fullscreen</button>
             <p id="settings-fullscreen-help">Fullscreen uses the browser's current display and may be denied.
               To use another monitor, move the browser window first. A web page cannot change monitor resolution.
               Escape exits fullscreen through the browser.</p>
+            </fieldset>
           </section>
         </div>
         <div id="debug-overlay" class="replacement-overlay" hidden>
@@ -187,7 +263,8 @@
           </section>
         </div>
       </section>
-      <aside>
+      <aside id="pet-drawer" aria-label="Pet selection and details">
+        <button id="game-pet-close" class="game-window-only" type="button">Close pet panel</button>
         <section class="card pet-card">
           <p class="eyebrow">YOUR LITTLE COMPANION</p>
           <div class="pet-heading"><div><h2 id="pet-name">Hello, friend.</h2><p id="breed-name">A new adventure awaits</p></div><span class="pet-emblem">p.</span></div>
@@ -218,18 +295,15 @@
           <a href="/">Return to the prototype playroom</a>
         </section>
         <section class="card" id="original-behavior" hidden>
-          <h2>Original scripted motion</h2>
+          <h2>Advanced original actions</h2>
           <form id="original-action-form">
             <label for="original-action">Base-species action ID (variant 0)</label>
             <input id="original-action" type="number" min="0" max="99999999" step="1" value="1244" required disabled>
-            <label class="transition-toggle"><input id="original-action-audio" type="checkbox" disabled> Play original sounds</label>
             <label class="transition-toggle"><input id="original-transitions" type="checkbox" disabled> Include native state transitions</label>
             <label for="original-start-state">Starting script state (blank uses native default)</label>
             <input id="original-start-state" type="number" min="0" max="4095" step="1" placeholder="Native default" disabled>
             <button id="original-action-run" disabled>Play original action once</button>
           </form>
-          <button id="original-action-stop" disabled>Stop original action</button>
-          <p id="original-action-status" class="small-note" role="status">No original action running.</p>
           <p id="original-state-status" class="small-note" role="status">No state-aware action traced.</p>
           <p class="small-note">Executes supported original script commands on this pet's saved body, including
             yaw and explicit glue joins. At most 256 frames; unsupported commands stop the request without
@@ -237,7 +311,7 @@
             Optional transitions use the original action eligibility and numeric state table. The starting
             state is a research input, not inferred from this pet's current animation; each trace returns
             to the previous animation and does not retain its final state. Try Jester, starting state 130,
-            action 10. Action selection, world targets and cue consumers are not implemented.
+            action 10. Autonomous action selection, world targets and cue consumers are not implemented.
             Sounds are off by default. Enable them before running an action; hiding the page stops audio
             and cancels pending action loads. Pausing suspends audio; 2x/3x triggers cues faster without
             changing sound pitch or duration. Completion sounds may finish after the motion; Stop or

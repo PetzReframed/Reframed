@@ -86,7 +86,8 @@ class ServerTests(unittest.TestCase):
         cls.sample_directory = tempfile.TemporaryDirectory()
         cls.sample_root = Path(cls.sample_directory.name)
         with (patch("petz.server.ScriptLibrary") as library, patch("petz.server.SoundLibrary") as sound_library,
-              patch("petz.server.TextureLibrary") as texture_library):
+              patch("petz.server.TextureLibrary") as texture_library,
+              patch("petz.server.ToolboxAssets") as toolbox_library):
             cls.scripts = library.return_value
             cls.sounds = sound_library.return_value
             cls.sounds.clip.return_value = ({"id": 3, "name": "TEST"}, b"RIFF-test")
@@ -94,6 +95,9 @@ class ServerTests(unittest.TestCase):
             cls.textures.describe.return_value = {"textures": []}
             cls.textures.clip.return_value = ({"index": 0}, b"\x89PNG-test")
             cls.textures.individual.return_value = [{"key": "0:65", "png": "fixture"}]
+            cls.toolbox = toolbox_library.return_value
+            cls.toolbox.manifest.return_value = {"resources": [{"name": "CASE", "type": "SPR"}]}
+            cls.toolbox.image.return_value = b"\x89PNG-toolbox-test"
             cls.scripts.describe.return_value = {"source": "species:CAT", "actionCount": 2}
             cls.scripts.preview.return_value = {"frameIds": [1, 2, 3]}
             cls.server = PetzHTTPServer(("127.0.0.1", 0), handler_for(TestStore(), pet_sample_root=cls.sample_root))
@@ -118,6 +122,34 @@ class ServerTests(unittest.TestCase):
     def test_health(self):
         with self.fetch("/api/health") as response:
             self.assertEqual(json.load(response)["status"], "ok")
+
+    def test_toolbox_routes(self):
+        with self.fetch("/api/ui/toolbox") as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.load(response), {"resources": [{"name": "CASE", "type": "SPR"}]})
+        with self.fetch("/api/ui/toolbox/CASE/SizeBA/0") as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers["Content-Type"], "image/png")
+            self.assertEqual(response.read(), b"\x89PNG-toolbox-test")
+        self.toolbox.image.assert_called_with("CASE", "SizeBA", 0)
+
+    def test_toolbox_invalid_requests(self):
+        self.toolbox.image.reset_mock()
+        for suffix in ("?frame=0", "/CASE/SizeBA", "/CASE/SizeBA/0/extra",
+                       "/CASE/SizeBA/-1", "/CASE/SizeBA/1.0", "/CASE/SizeBA/1000",
+                       "/CASE/SizeBA/%30", "/CASE/SizeBA/0?extra=1"):
+            with self.subTest(suffix=suffix), self.fetch("/api/ui/toolbox" + suffix) as response:
+                self.assertEqual(response.status, 400)
+                self.assertIn("error", json.load(response))
+        self.toolbox.image.assert_not_called()
+
+    def test_toolbox_asset_errors(self):
+        for cause, status in ((AssetError("Unsupported toolbox resource"), 422),
+                              (OSError("Toolbox resource unavailable"), 500)):
+            with self.subTest(status=status), patch.object(self.toolbox, "image", side_effect=cause):
+                with self.fetch("/api/ui/toolbox/UNKNOWN/SizeBA/0") as response:
+                    self.assertEqual(response.status, status)
+                    self.assertIn("error", json.load(response))
 
     def test_module_connection_burst(self):
         with ExitStack() as cleanup:

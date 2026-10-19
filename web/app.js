@@ -16,11 +16,18 @@ const canvas = $("world");
 const ctx = canvas.getContext("2d");
 if (!ctx) throw new Error("A browser with Canvas 2D support is required.");
 const originalMode = location.pathname === "/original";
+const gameWindowMode = new URLSearchParams(location.search).get("view") !== "workbench";
 const PROTOTYPE_SAVE_KEY = "petz-online.prototype.v1";
 const SAVE_KEY = originalMode ? ORIGINAL_SAVE_KEY : PROTOTYPE_SAVE_KEY;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const controls = ["pet", "feed", "play", "call", "adopt", "breed", "scene", "preview-animation",
   "original-action", "original-action-run", "original-action-audio", "original-transitions", "carry"];
+// Verified variant-0 traces: README "Global yaw drift" (CAT 1244) and
+// original sound playback (DOG 133, BD_SNIFF01); not the synthetic toy-goal fixtures.
+const motionPresets = [
+  { key: "cat-turn", species: "cat", action: 1244, label: "Small turn" },
+  { key: "dog-sniff", species: "dog", action: 133, label: "Sniff" },
+];
 const carryMoves = { ArrowLeft: [-65, 0], ArrowRight: [65, 0], ArrowUp: [0, -45], ArrowDown: [0, 45] };
 let catalog, model, background, state;
 let originalRenderer = null;
@@ -53,6 +60,296 @@ let interactionUntil = 0;
 let storageFailed = false;
 let bounds = { x: 512, y: 560, width: 150, height: 230 };
 
+function initializeGameWindow() {
+  const link = $("game-view-link");
+  link.href = `${location.pathname}${gameWindowMode ? "?view=workbench" : ""}`;
+  link.textContent = gameWindowMode ? "Workbench" : "Game view";
+  if (!gameWindowMode) return;
+  document.body.classList.add("game-window");
+  const room = document.querySelector(".playroom");
+  const drawer = $("pet-drawer");
+  room.append(drawer);
+  drawer.hidden = true;
+  room.append($("error"));
+  const toolbox = $("game-toolbox-content");
+  for (const selector of [".room-toolbar", ".interaction-bar", "#carry-controls", ".time-controls", "#original-motions"]) {
+    toolbox.append(room.querySelector(selector));
+  }
+  const setDrawerOpen = open => {
+    drawer.hidden = !open;
+    $("game-pet-panel").setAttribute("aria-expanded", String(open));
+    (open ? $("game-pet-close") : $("game-menu-file")).focus();
+  };
+  $("game-pet-panel").addEventListener("click", () => {
+    if (!activeModal) setDrawerOpen(drawer.hidden);
+  });
+  $("game-pet-close").addEventListener("click", () => setDrawerOpen(false));
+  drawer.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !activeModal) {
+      event.preventDefault();
+      event.stopPropagation();
+      setDrawerOpen(false);
+    }
+  });
+  $("game-toolbox-toggle").addEventListener("click", () => {
+    if (!activeModal) $("game-toolbox").open = !$("game-toolbox").open;
+  });
+  $("game-toolbox").addEventListener("toggle", () => {
+    $("game-toolbox-toggle").setAttribute("aria-expanded", String($("game-toolbox").open));
+  });
+  $("game-own-window").addEventListener("click", () => {
+    const opened = window.open(location.href, "petz-reframed-playroom", "popup,width=1024,height=820,resizable=yes,scrollbars=yes");
+    if (!opened) error("The browser blocked the game window. Allow popups for this local site, or use General Options > Enter fullscreen.");
+    else opened.focus();
+  });
+  initializeGameMenus();
+  $("game-toolbox-art-retry").addEventListener("click", () => { void loadToolboxArt(); });
+  void loadToolboxArt();
+}
+
+async function loadToolboxArt() {
+  const art = $("game-suitcase");
+  const notice = $("game-toolbox-art-notice");
+  const retry = $("game-toolbox-art-retry");
+  if (retry.disabled) return;
+  retry.disabled = true;
+  retry.hidden = true;
+  art.hidden = true;
+  notice.hidden = false;
+  $("game-toolbox-art-status").textContent = "Loading original suitcase artwork…";
+  try {
+    const manifest = await json("/api/ui/toolbox");
+    const resource = manifest.resources?.find(item => item.name === "CASE");
+    const parts = [
+      { name: "SizeBA", id: "game-suitcase-base", width: 256, height: 222, left: 21, top: 12 },
+      { name: "DoorA", id: "game-suitcase-door", width: 85, height: 98, left: 30, top: 124 },
+    ];
+    const frames = parts.map(part => {
+      const frame = resource?.sequences?.find(item => item.name === part.name)?.frames?.[0];
+      if (!frame || ["width", "height", "left", "top"].some(key => frame[key] !== part[key])) {
+        throw new Error(`Unsupported original CASE/${part.name} frame geometry.`);
+      }
+      return frame;
+    });
+    const images = await Promise.all(parts.map(async (part, index) => {
+      const image = new Image();
+      image.id = part.id;
+      image.alt = "";
+      image.draggable = false;
+      image.src = `/api/ui/toolbox/CASE/${part.name}/0`;
+      try {
+        await image.decode();
+      } catch {
+        throw new Error(`Could not load original CASE/${part.name}/0 PNG.`);
+      }
+      const frame = frames[index];
+      if (image.naturalWidth !== frame.width || image.naturalHeight !== frame.height) {
+        throw new Error(`Original CASE/${part.name}/0 PNG dimensions do not match its manifest.`);
+      }
+      // Sprite-local origins share one coordinate space; normalize to SizeBA's crop.
+      image.style.left = `${(frame.left - frames[0].left) / frames[0].width * 100}%`;
+      image.style.top = `${(frame.top - frames[0].top) / frames[0].height * 100}%`;
+      image.style.width = `${frame.width / frames[0].width * 100}%`;
+      image.style.height = `${frame.height / frames[0].height * 100}%`;
+      return image;
+    }));
+    art.replaceChildren(...images);
+    art.hidden = false;
+    notice.hidden = true;
+  } catch (cause) {
+    $("game-toolbox-art-status").textContent =
+      `Original suitcase artwork unavailable: ${cause.message} Playroom controls remain available.`;
+    retry.hidden = false;
+  } finally {
+    retry.disabled = false;
+  }
+}
+
+function initializeGameMenus() {
+  const bar = $("game-menubar");
+  const overlay = $("game-menu-overlay");
+  const triggers = [...bar.querySelectorAll("button")];
+  const importTrigger = $("game-import-from");
+  const importMenu = $("game-import-items");
+  const placements = {
+    file: ["game-pet-panel", "game-own-window"],
+    options: ["game-settings", "game-toolbox-toggle", "game-debug"],
+    help: ["game-view-link"],
+  };
+  for (const [menu, ids] of Object.entries(placements)) {
+    for (const id of ids) {
+      const command = $(id);
+      command.classList.remove("game-window-only");
+      command.setAttribute("role", "menuitem");
+      command.tabIndex = -1;
+      $(`game-menu-${menu}-items`).append(command);
+    }
+    $("game-menu-options-items").prepend($("game-settings"));
+    $("local-files").setAttribute("role", "menuitem");
+    $("local-files").tabIndex = -1;
+    $("local-files").textContent = "Local files (browser library)…";
+    importMenu.append($("local-files"));
+  }
+  const toolboxCommand = $("game-toolbox-toggle");
+  toolboxCommand.setAttribute("role", "menuitemcheckbox");
+  const updateToolboxCommand = () => {
+    toolboxCommand.setAttribute("aria-checked", String($("game-toolbox").open));
+    toolboxCommand.removeAttribute("aria-expanded");
+  };
+  $("game-toolbox").addEventListener("toggle", updateToolboxCommand);
+  updateToolboxCommand();
+  $("game-web-info").addEventListener("click", () => { void openGamePanel("web-info"); });
+  $("game-help-info").addEventListener("click", () => { void openGamePanel("help"); });
+  let current = null;
+  let finish = null;
+  let closing = false;
+  const items = () => [...(importMenu.hidden ? $(current.getAttribute("aria-controls")) : importMenu).children]
+    .filter(item => item.matches("[role^='menuitem']") && !item.hidden && !item.matches(":disabled"));
+  const selectTrigger = trigger => {
+    for (const button of triggers) button.tabIndex = button === trigger ? 0 : -1;
+  };
+  const positionMenu = () => {
+    if (!current) return;
+    const panel = $(current.getAttribute("aria-controls"));
+    const roomRect = overlay.getBoundingClientRect();
+    const triggerRect = current.getBoundingClientRect();
+    const menuBottom = bar.getBoundingClientRect().bottom;
+    panel.style.top = `${menuBottom - roomRect.top}px`;
+    panel.style.left = `${Math.max(0, Math.min(triggerRect.left - roomRect.left, roomRect.width - panel.offsetWidth))}px`;
+    panel.style.maxHeight = `${Math.max(0, roomRect.bottom - menuBottom)}px`;
+  };
+  const showMenu = (trigger, last = false) => {
+    importMenu.hidden = true;
+    importTrigger.setAttribute("aria-expanded", "false");
+    current = trigger;
+    selectTrigger(trigger);
+    for (const button of triggers) {
+      const selected = button === trigger;
+      button.setAttribute("aria-expanded", String(selected));
+      $(button.getAttribute("aria-controls")).hidden = !selected;
+    }
+    positionMenu();
+    (last ? items().at(-1) : items()[0])?.focus();
+  };
+  const setImportOpen = open => {
+    importMenu.hidden = !open;
+    importTrigger.setAttribute("aria-expanded", String(open));
+    positionMenu();
+    (open ? items()[0] : importTrigger)?.focus();
+  };
+  const closeMenu = (command = null) => {
+    if (!finish || closing) return;
+    closing = true;
+    finish(command);
+  };
+  const openMenu = async (trigger, last = false) => {
+    if (closing) return;
+    if (current) {
+      showMenu(trigger, last);
+      return;
+    }
+    if (activeModal || timingBusy || (busy && !libraryRecoveryOnly) || document.hidden) return;
+    trigger.focus();
+    selectTrigger(trigger);
+    const closed = new Promise(resolve => { finish = resolve; });
+    let command;
+    try {
+      command = await withPlayroomModal(overlay, overlay,
+        () => {
+          if (!current) showMenu(trigger, last);
+          return overlay.contains(document.activeElement) ? document.activeElement : items()[0];
+        }, () => closeMenu(), () => closed, undefined, [bar]);
+    } finally {
+      for (const button of triggers) {
+        button.setAttribute("aria-expanded", "false");
+        $(button.getAttribute("aria-controls")).hidden = true;
+      }
+      const returnTo = current;
+      current = null;
+      finish = null;
+      closing = false;
+      returnTo?.focus();
+    }
+    // Existing commands run only after the shared modal restores simulation/audio.
+    if (command instanceof HTMLElement) command.click();
+  };
+  bar.addEventListener("click", event => {
+    const trigger = event.target.closest("button");
+    if (!trigger) return;
+    if (current === trigger) closeMenu();
+    else void openMenu(trigger);
+  });
+  bar.addEventListener("pointerover", event => {
+    const trigger = event.target.closest("button");
+    if (current && !closing && trigger && current !== trigger) showMenu(trigger);
+  });
+  overlay.addEventListener("click", event => {
+    if (!current) return;
+    const command = event.target.closest("[role^='menuitem']");
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (command === importTrigger) setImportOpen(importMenu.hidden);
+    else if (command && !command.matches(":disabled")) closeMenu(command);
+    else if (event.target === overlay) closeMenu();
+  }, true);
+  const onKey = event => {
+    const inBar = bar.contains(event.target);
+    const index = triggers.indexOf(current ?? event.target);
+    if (current && event.key === "ArrowRight" && document.activeElement === importTrigger) {
+      event.preventDefault();
+      event.stopPropagation();
+      setImportOpen(true);
+    } else if (current && !importMenu.hidden && ["ArrowLeft", "Escape"].includes(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      setImportOpen(false);
+    } else if (["ArrowLeft", "ArrowRight"].includes(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      const trigger = triggers[(index + (event.key === "ArrowRight" ? 1 : -1) + triggers.length) % triggers.length];
+      if (current) showMenu(trigger);
+      else { selectTrigger(trigger); trigger.focus(); }
+    } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (inBar && !current && ["Home", "End"].includes(event.key)) {
+        const trigger = event.key === "Home" ? triggers[0] : triggers.at(-1);
+        selectTrigger(trigger);
+        trigger.focus();
+      } else if (!current) {
+        void openMenu(event.target, event.key === "ArrowUp");
+      } else {
+        const commands = items();
+        const at = commands.indexOf(document.activeElement);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? commands.length - 1
+          : (at + (event.key === "ArrowUp" ? -1 : 1) + commands.length) % commands.length;
+        commands[next]?.focus();
+      }
+    } else if (current && ["Escape", "Tab"].includes(event.key)) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMenu();
+    } else if (current && ["Enter", " "].includes(event.key) && !inBar) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (document.activeElement === importTrigger) setImportOpen(importMenu.hidden);
+      else closeMenu(document.activeElement);
+    } else if (current && event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      const commands = items();
+      const at = commands.indexOf(document.activeElement);
+      const next = [...commands.slice(at + 1), ...commands.slice(0, at + 1)]
+        .find(item => item.textContent.trim().toLowerCase().startsWith(event.key.toLowerCase()));
+      if (next) next.focus();
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  bar.addEventListener("keydown", onKey);
+  overlay.addEventListener("keydown", onKey);
+  window.addEventListener("resize", positionMenu);
+  document.addEventListener("fullscreenchange", positionMenu);
+}
+
 function error(message) {
   $("error").textContent = message;
   $("error").hidden = false;
@@ -68,11 +365,11 @@ function finishReplacementConfirmation(accepted) {
   replacementConfirmation?.resolve(accepted);
 }
 
-async function withPlayroomModal(overlay, dialog, initialFocus, cancel, work, afterClose) {
+async function withPlayroomModal(overlay, dialog, initialFocus, cancel, work, afterClose, allowedFocus = []) {
   const trigger = document.activeElement;
   const wasBusy = busy;
   const inertElements = [];
-  const modal = { dialog, initialFocus, cancel };
+  const modal = { dialog, initialFocus, cancel, allowedFocus };
   const runningAudio = audioContext?.state === "running" ? audioContext : null;
   let result = false;
   activeModal = modal;
@@ -80,7 +377,7 @@ async function withPlayroomModal(overlay, dialog, initialFocus, cancel, work, af
   clock.reset();
   for (let branch = overlay; branch !== document.body; branch = branch.parentElement) {
     for (const sibling of branch.parentElement.children) {
-      if (sibling !== branch) {
+      if (sibling !== branch && !allowedFocus.includes(sibling)) {
         inertElements.push([sibling, sibling.inert]);
         sibling.inert = true;
       }
@@ -155,7 +452,8 @@ document.addEventListener("keydown", event => {
   }
 });
 document.addEventListener("focusin", event => {
-  if (activeModal && !activeModal.dialog.contains(event.target)) {
+  if (activeModal && !activeModal.dialog.contains(event.target) &&
+      !activeModal.allowedFocus.some(element => element.contains(event.target))) {
     activeModal.initialFocus().focus();
   }
 });
@@ -252,7 +550,7 @@ async function openGamePanel(kind) {
 
 $("game-settings").addEventListener("click", () => { void openGamePanel("settings"); });
 $("game-debug").addEventListener("click", () => { void openGamePanel("debug"); });
-for (const kind of ["settings", "debug"]) {
+for (const kind of ["settings", "debug", "help", "web-info"]) {
   $(`${kind}-close`).addEventListener("click", () => {
     if (gamePanelSession?.kind === kind) gamePanelSession.finish();
   });
@@ -636,9 +934,29 @@ $("file-library-remove-confirm").addEventListener("click", () => {
   });
 });
 
+function selectedMotionPreset() {
+  return motionPresets.find(preset => preset.key === $("original-motion").value &&
+    preset.species === state?.species);
+}
+
+function updateMotionControls(blocked) {
+  const species = originalMode && state?.original && originalRenderer ? state.species : "";
+  const picker = $("original-motion");
+  const presets = motionPresets.filter(preset => preset.species === species);
+  if (picker.dataset.species !== species) {
+    picker.dataset.species = species;
+    picker.replaceChildren(...(presets.length
+      ? presets.map(preset => new Option(preset.label, preset.key))
+      : [new Option("Load an original cat or dog first", "")]));
+  }
+  picker.disabled = blocked || !presets.length;
+  $("original-motion-run").disabled = blocked || carrying || !presets.length || !selectedMotionPreset();
+}
+
 function updateTimeControls() {
   const blocked = busy || !state || clock.paused || timingBusy;
   controls.forEach((id) => { $(id).disabled = blocked; });
+  updateMotionControls(blocked);
   $("carry").textContent = carrying ? "Put down" : "Pick up";
   $("carry").setAttribute("aria-pressed", String(carrying));
   $("carry-controls").querySelectorAll("[data-carry-move]").forEach(button => {
@@ -654,7 +972,8 @@ function updateTimeControls() {
     $(`game-speed-${speed}`).setAttribute("aria-pressed", String(clock.speed === speed));
   }
   $("game-time-status").textContent = clock.paused ? `Paused (${clock.speed}x selected)` : `Running at ${clock.speed}x`;
-  $("local-files").disabled = (busy && !libraryRecoveryOnly) || timingBusy || Boolean(activeModal);
+  const menuOpen = activeModal?.dialog === $("game-menu-overlay");
+  $("local-files").disabled = !menuOpen && ((busy && !libraryRecoveryOnly) || timingBusy || Boolean(activeModal));
   $("game-settings").disabled = $("game-debug").disabled = $("local-files").disabled;
   if (originalMode) {
     const importBlocked = busy || clock.paused || timingBusy;
@@ -1009,9 +1328,9 @@ function render(time) {
         try {
           originalAudio?.advance(Math.min(model.frames.length, Math.floor(originalAction.time * 15)));
           if (originalAction.time >= model.frames.length / 15) {
-            const action = originalAction.id;
-            stopOriginalAction(`Completed original action ${action}.`, true);
-            say(`${state.name} completed original action ${action}. Prototype interactions resumed.`);
+            const action = originalAction.label ?? `original action ${originalAction.id}`;
+            stopOriginalAction(`Completed ${action}.`, true);
+            say(`${state.name} completed ${action}. Prototype interactions resumed.`);
           }
         } catch (cause) {
           stopOriginalAction("Original action stopped because audio playback failed.");
@@ -1065,6 +1384,7 @@ async function start() {
     $("playroom-title").textContent = "Your original pet, a separate home.";
     $("original-import").hidden = false;
     $("original-behavior").hidden = false;
+    $("original-motions").hidden = false;
     $("prototype-adoption").hidden = true;
     $("original-link").hidden = true;
     $("needs-note").textContent = "Fullness and energy start from saved snapshots. Happiness and all interaction/needs rules remain prototype behavior, not original AI.";
@@ -1194,13 +1514,28 @@ $("original-transitions").addEventListener("change", () => {
 $("original-action-form").addEventListener("submit", event => {
   event.preventDefault();
   if (!originalMode || busy || clock.paused || timingBusy || !state) return;
-  if (carrying) { error("Put your pet down before starting an original action."); return; }
   const input = $("original-action");
   if (!input.reportValidity() || input.value === "") return;
-  const id = Number(input.value);
+  runOriginalAction(Number(input.value));
+});
+$("original-motion").addEventListener("change", updateTimeControls);
+$("original-motion-form").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!originalMode || busy || clock.paused || timingBusy || !state?.original || !originalRenderer) return;
+  const preset = selectedMotionPreset();
+  if (!preset) {
+    error("Choose a supported motion for this pet's species.");
+    updateTimeControls();
+    return;
+  }
+  runOriginalAction(preset.action, { withTransitions: false, label: preset.label });
+});
+
+function runOriginalAction(id, { withTransitions = $("original-transitions").checked, label = null } = {}) {
+  if (!originalMode || busy || clock.paused || timingBusy || !state) return;
+  if (carrying) { error("Put your pet down before starting an original action."); return; }
   const generation = ++actionGeneration;
   const withAudio = $("original-action-audio").checked;
-  const withTransitions = $("original-transitions").checked;
   const startState = $("original-start-state").value;
   const checkActive = () => {
     if (generation !== actionGeneration || document.hidden) {
@@ -1251,26 +1586,26 @@ $("original-action-form").addEventListener("submit", event => {
       originalAudio?.stop();
       originalAudio = playback;
       if (originalAction) originalRenderer.dispose();
-      originalAction = { id, previous, time: 0 };
+      originalAction = { id, label, previous, time: 0 };
       originalRenderer = pendingRenderer;
       model = pendingRenderer.model;
       pendingRenderer = null;
       target = toy = null;
-      $("original-action-status").textContent = `Action ${id}: ${trace.frameIds.length} frames, ${trace.calls} scripts, ` +
+      $("original-action-status").textContent = `${label ? `${label} · ` : ""}Action ${id}: ${trace.frameIds.length} frames, ${trace.calls} scripts, ` +
         `${trace.cues.length} cue commands, ${trace.sounds.length} sound requests ` +
         `(${playback ? "original audio enabled" : "not played"}). Research seed 1.`;
       $("original-state-status").textContent = transition
         ? `Last trace: state ${trace.initialState} -> ${trace.finalState}; ${trace.transitionCount} automatic transition actions. ` +
           "This numeric script state is not retained as a live pet pose."
         : "State transitions disabled for the last trace.";
-      say(`${state.name} is playing original action ${id}. Prototype needs and movement pause until it finishes.`);
+      say(`${state.name} is playing ${label ?? `original action ${id}`}. Prototype needs and movement pause until it finishes.`);
     } catch (cause) {
       playback?.stop();
       pendingRenderer?.dispose();
       throw cause;
     }
   });
-});
+}
 
 async function importOriginal(readFile) {
   if (!originalMode || busy || clock.paused || timingBusy || !catalog) return;
@@ -1360,5 +1695,6 @@ window.addEventListener("pagehide", event => {
   if (!event.persisted) originalRenderer?.dispose();
   save();
 });
+initializeGameWindow();
 loadPreferences();
 void start();

@@ -15,6 +15,7 @@ from petz.audio import AUDIO_ROOT, SoundLibrary
 from petz.import_assets import ASSET_ROOT, load_project_assets
 from petz.scp import ScriptLibrary
 from petz.textures import TEXTURE_ROOT, TextureLibrary
+from petz.ui_assets import ToolboxAssets
 
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
@@ -325,6 +326,7 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
     scripts = ScriptLibrary(store)
     sounds = SoundLibrary(store, audio_root)
     textures = TextureLibrary(store, texture_root)
+    toolbox = ToolboxAssets(store)
 
     class Handler(BaseHTTPRequestHandler):
         def send_data(self, status: int, body: bytes, content_type: str) -> None:
@@ -439,6 +441,16 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     self.send_json(200, {"status": "ok", "mode": "native-browser-prototype"})
                 elif parsed.path == "/api/catalog":
                     self.send_json(200, store.catalog())
+                elif parsed.path == "/api/ui/toolbox":
+                    if parsed.query:
+                        raise RequestError("Toolbox requests do not accept query parameters")
+                    self.send_json(200, toolbox.manifest())
+                elif parsed.path.startswith("/api/ui/toolbox/"):
+                    parts = parsed.path.removeprefix("/api/ui/toolbox/").split("/")
+                    if (parsed.query or len(parts) != 3 or
+                            not parts[2].isascii() or not parts[2].isdigit() or len(parts[2]) > 3):
+                        raise RequestError("Expected toolbox sprite/sequence/frame")
+                    self.send_data(200, toolbox.image(parts[0], parts[1], int(parts[2])), "image/png")
                 elif parsed.path.startswith("/api/foot-sprites/"):
                     if parsed.query:
                         raise RequestError("Foot sprite requests do not accept query parameters")

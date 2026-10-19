@@ -11,6 +11,7 @@ verified. A reference being useful does not mean its features work in this port.
 | Page | Contents |
 |---|---|
 | [Game pause and speed](../README.md#game-pause-and-speed) | Intentional contained pause/resume and 1x/2x/3x controls, bounded simulation timing, normal-pitch audio, frozen gameplay inputs and desktop/mobile verification. |
+| [Game settings and live debug inspector](../README.md#game-settings-and-live-debug-inspector) | Contained UI scale, wide viewport-fit layout, current-display fullscreen and DPR reporting, plus a default-off read-only runtime inspector; native aging and monitor selection remain future work. |
 | [Browser-owned custom-file storage plan](browser-storage-plan.md) | Contained IndexedDB file library, ZIP backup/atomic merge restore, storage usage/persistence controls and lossless legacy recovery exports implemented; remaining roster/legacy migration, worker parsing and integrated gameplay-state backups, with a final static-hosting contract without custom-data uploads. |
 | [Source catalog](references.md) | User-shared repositories, related format research, developer interview, palette resources, revision links and version/reuse caveats. |
 | [Pictures and notes](visual-notes.md) | Eight supplied images: Great Dane anatomy, palette chart, cat anatomy, texture/color matrix, and four developer-interview screenshots. Summaries, factual cross-checks and open questions accompany each. |

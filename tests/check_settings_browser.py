@@ -68,13 +68,16 @@ def check_layout(browser, root, width):
     advance(page, 1, 0)
     before = slots(page)
     pixels = page.locator("#world").evaluate("canvas => canvas.toDataURL()")
+    previous_scale = 100
     for scale in (75, 100, 125, 150):
         open_panel(page, "settings")
         page.locator("#settings-ui-scale").select_option("150")
         page.keyboard.press("Escape")
         expect(page.locator("#settings-dialog")).to_be_hidden()
         open_panel(page, "settings")
+        expect(page.locator("#settings-ui-scale")).to_have_value(str(previous_scale))
         apply_settings(page, scale, wide=True, debug=True)
+        previous_scale = scale
         font = page.locator("#feed").evaluate("element => parseFloat(getComputedStyle(element).fontSize)")
         assert math.isclose(font, 11 * scale / 100, abs_tol=.001), (scale, font)
         contained(page, "settings")
@@ -156,7 +159,7 @@ def check_layout(browser, root, width):
 
 
 def check_fullscreen(browser, root):
-    context = browser.new_context(viewport={"width": 1280, "height": 900})
+    context = browser.new_context(viewport={"width": 1280, "height": 900}, device_scale_factor=2)
     context.add_init_script(PROBE)
     page = context.new_page()
     errors = []
@@ -165,6 +168,7 @@ def check_fullscreen(browser, root):
     expect(page.locator("#game-settings")).to_be_enabled(timeout=20000)
     baseline = slots(page)
     open_panel(page, "settings")
+    expect(page.locator("#settings-display")).to_contain_text("Device pixel ratio: 2.")
     page.locator("#settings-fullscreen").click()
     page.wait_for_function("() => document.fullscreenElement === document.querySelector('.workspace')", polling=100)
     expect(page.locator("#settings-fullscreen")).to_have_text("Exit fullscreen")
@@ -179,6 +183,20 @@ def check_fullscreen(browser, root):
     }""")
     page.locator("#settings-fullscreen").click()
     expect(page.locator("#settings-error")).to_contain_text("Injected fullscreen denial")
+    expect(page.locator("#settings-fullscreen")).to_be_enabled()
+    page.evaluate("""() => {
+      document.querySelector('.workspace').requestFullscreen = () => new Promise((resolve, reject) => {
+        globalThis.rejectFullscreen = reject;
+      });
+    }""")
+    page.locator("#settings-fullscreen").click()
+    expect(page.locator("#settings-fullscreen")).to_be_disabled()
+    close_panel(page, "settings")
+    open_panel(page, "settings")
+    expect(page.locator("#settings-fullscreen")).to_be_disabled()
+    page.evaluate("() => rejectFullscreen(Error('Injected late fullscreen denial'))")
+    expect(page.locator("#error")).to_contain_text("Injected late fullscreen denial")
+    expect(page.locator("#settings-error")).to_be_hidden()
     expect(page.locator("#settings-fullscreen")).to_be_enabled()
     page.evaluate("""() => {
       document.querySelector('.workspace').requestFullscreen = actualFullscreen;
@@ -241,6 +259,7 @@ def check_original_debug(browser, root):
     expect(page.locator("#original-action-run")).to_be_enabled(timeout=30000)
     page.wait_for_function("() => libraryAudio.context?.state === 'running' && libraryAudio.starts > 0", polling=100)
     expect(page.locator("#game-settings")).to_be_enabled()
+    advance(page, 1, 0)
     baseline = slots(page)
     open_panel(page, "settings")
     assert page.evaluate("() => libraryAudio.context.state") == "suspended"
@@ -254,7 +273,9 @@ def check_original_debug(browser, root):
     assert report["pet"]["savedBrainSnapshot"] == json.loads(baseline[1])["original"]["brainValues"]
     advance(page)
     page.locator("#debug-refresh").click()
-    assert snapshot(page) == report and slots(page) == baseline
+    refreshed = snapshot(page)
+    assert refreshed == report, {key: (report[key], refreshed[key]) for key in report if report[key] != refreshed[key]}
+    assert slots(page) == baseline
     close_panel(page, "debug")
     page.wait_for_function("() => libraryAudio.context.state === 'running'", polling=100)
     page.locator("#game-pause").click()
