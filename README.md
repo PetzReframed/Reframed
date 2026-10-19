@@ -1,19 +1,4 @@
-# Petz5Reframed: browser-native Petz 5 reimplementation
-
-Formerly Petz5Online. The repository and local checkout are now named
-`Petz5Reframed`. Existing `petz-online.*` browser storage keys are retained
-for compatibility with saved local data. The independent Petz5OnlineEditor
-project is unchanged.
-
-A local, browser-native starting point for exploring Petz 5 assets. Python reads
-project-local imported files as data; JavaScript renders the scene and pet using Canvas 2D.
-The original executable is **never run**, and the original files are never modified.
-No Docker, Wine, Node.js, third-party Python packages, or external web services are required
-to run the application. Node.js/npm are only needed to refresh the checked-in
-[ZIP dependency](web/vendor/README.md).
-
-**This is not a complete Petz 5 port.** It is a playable asset/animation prototype
-with new, deliberately simple interaction logic.
+# Petz5Reframed: browser-native Petz 5 
 
 Playable now: prototype pet interactions, original-copy appearance rendering,
 manually selected original scripted motion, and pause/1x/2x/3x controls.
