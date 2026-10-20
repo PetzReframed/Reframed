@@ -1,0 +1,129 @@
+// Read-only evidence: tests/test_native_lnz_section_ordering.py.
+// Petz imports MSVCRT.dll, not a versioned/private CRT. The supplied media has
+// no standalone MSVCRT.dll. These bodies are pinned to this machine's x86
+// C:\Windows\SysWOW64\msvcrt.dll, 7.0.26100.9711, SHA256
+// ee42755429a48f9101d014bfb0e6b9a8c639d28eebe954db928476d38271fc63.
+// They do NOT establish which OS CRT a 2002 installation would have loaded.
+//
+// qsort RVA5da40..5de70: cutoff 8, median-of-three, byte swaps, max-selection
+// shortsort, equal-pivot skipping, smaller partition first (right on a tie).
+// bsearch RVA5d4a0..5d55c: lower midpoint for even counts; return first equality
+// encountered, NOT the first equal record.
+//
+// Each Array element is a fixed native address, not a movable payload object.
+// Only the five modeled fields move, preserving borrowed pointer identities.
+// Plain writable data records are supported; accessors/Proxies, padding bytes,
+// invalid pointers, relocation/replacement of slots during callbacks, native
+// SEH/errno/invalid-parameter handlers and concurrent byte observers are not.
+// Comparators may synchronously mutate records or reenter these functions.
+const fields = ["field0", "field4", "field8", "fieldc", "field10"];
+const fail = message => { throw new Error(`Native LnZ section ordering requires ${message}.`); };
+
+function argumentsFor(backing, count, width, compare) {
+  if (!Number.isInteger(count) || count < 0 || count > 0xffffffff) fail("unsigned DWORD count");
+  if (width !== 0x14) fail("0x14 record width");
+  if (typeof compare !== "function") fail("synchronous comparator");
+  if (count !== 0 && (!Array.isArray(backing) || backing.length < count)) fail("allocated section slots");
+}
+
+function comparison(compare, left, right) {
+  const value = compare(left, right);
+  if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) {
+    fail("synchronous signed DWORD comparator result");
+  }
+  return value;
+}
+
+function swap(backing, left, right) {
+  if (left === right) return;
+  const a = backing[left], b = backing[right];
+  for (const field of fields) {
+    const rightValue = b[field], leftValue = a[field];
+    a[field] = rightValue;
+    b[field] = leftValue;
+  }
+}
+
+export function sortNativeLnzSections(backing, count, width, compareEntries) {
+  argumentsFor(backing, count, width, compareEntries);
+  if (count < 2) return;
+  const compare = (a, b) => comparison(compareEntries, backing[a], backing[b]);
+  const pending = [];
+  let lo = 0, hi = count - 1;
+  for (;;) {
+    const size = hi - lo + 1;
+    if (size <= 8) {
+      while (hi > lo) {
+        let max = lo;
+        for (let p = lo + 1; p <= hi; p++) {
+          if (compare(p, max) > 0) max = p;
+        }
+        swap(backing, max, hi);
+        hi--;
+      }
+    } else {
+      let mid = lo + Math.floor(size / 2);
+      if (compare(lo, mid) > 0) swap(backing, lo, mid);
+      if (compare(lo, hi) > 0) swap(backing, lo, hi);
+      if (compare(mid, hi) > 0) swap(backing, mid, hi);
+      let loguy = lo, higuy = hi, previousHigh;
+      for (;;) {
+        if (mid > loguy) {
+          do { loguy++; } while (loguy < mid && compare(loguy, mid) <= 0);
+        }
+        if (mid <= loguy) {
+          do { loguy++; } while (loguy <= hi && compare(loguy, mid) <= 0);
+        }
+        do {
+          previousHigh = higuy;
+          higuy--;
+        } while (higuy > mid && compare(higuy, mid) > 0);
+        if (higuy < loguy) break;
+        swap(backing, loguy, higuy);
+        if (mid === higuy) mid = loguy;
+      }
+      // The assembly resumes from the pre-decrement high pointer, not higuy.
+      higuy = previousHigh;
+      if (mid < higuy) {
+        do { higuy--; } while (higuy > mid && compare(higuy, mid) === 0);
+      }
+      if (mid >= higuy) {
+        do { higuy--; } while (higuy > lo && compare(higuy, mid) === 0);
+      }
+      if (higuy - lo >= hi - loguy) {
+        if (lo < higuy) pending.push([lo, higuy]);
+        if (loguy < hi) { lo = loguy; continue; }
+      } else {
+        if (loguy < hi) pending.push([loguy, hi]);
+        if (lo < higuy) { hi = higuy; continue; }
+      }
+    }
+    if (pending.length === 0) return;
+    [lo, hi] = pending.pop();
+  }
+}
+
+export function searchNativeLnzSections(name, backing, count, width, compareKey) {
+  argumentsFor(backing, count, width, compareKey);
+  let lo = 0, hi = count - 1;
+  while (lo <= hi) {
+    const half = Math.floor(count / 2);
+    if (half === 0) {
+      if (count === 0) return null;
+      const found = backing[lo];
+      return comparison(compareKey, name, found) === 0 ? found : null;
+    }
+    const leftCount = count % 2 ? half : half - 1;
+    const mid = lo + leftCount, found = backing[mid];
+    const result = comparison(compareKey, name, found);
+    if (result === 0) return found;
+    if (result < 0) {
+      hi = mid - 1;
+      count = leftCount;
+    } else {
+      lo = mid + 1;
+      count = half;
+    }
+  }
+  return null;
+}

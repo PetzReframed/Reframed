@@ -1,4 +1,4 @@
-import { NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-memory.js";
+import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-memory.js";
 
 // Original executable and fresh pyghidra-live-cache-destruction.json.
 // Deleting wrapper 4419e0 additionally verified directly from native PE bytes:
@@ -43,10 +43,6 @@ const fail = detail => { throw new Error(`Native memory destruction requires ${d
 const receiver = value => {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail("a live receiver record");
 };
-const signed = value => {
-  if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) fail("a signed DWORD");
-  return value;
-};
 const pointer = value => {
   if (value === undefined || typeof value === "boolean") fail("an explicit pointer or null");
   return value;
@@ -61,41 +57,12 @@ export function createNativeMemoryDestruction(world) {
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
   };
 
-  function unlock(memory) {
-    receiver(memory);
-    const count = signed(memory.fieldc);
-    if (count > 0) {
-      memory.fieldc = count - 1;
-      if (count - 1 < 1) {
-        const handle = pointer(memory.field18);
-        memory.field4 = null;
-        call("globalUnlock", handle);
-      }
-    }
-  }
-
-  function releaseHandle(memory) {
-    let count = signed(memory.fieldc);
-    while (count > 0) {
-      memory.fieldc = count - 1;
-      if (count - 1 < 1) {
-        const handle = pointer(memory.field18);
-        memory.field4 = null;
-        call("globalUnlock", handle);
-      }
-      count = signed(memory.fieldc);
-    }
-    const handle = pointer(memory.field18);
-    if (!isNull(handle)) call("globalFree", handle);
-    memory.field18 = null;
-    memory.field8 = 0;
-    memory.fieldc = 0;
-  }
+  const memoryOps = createNativeRawMemory(world);
 
   function destroy(memory) {
     receiver(memory);
     memory.field0 = NATIVE_RAW_MEMORY_VTABLE;
-    if (!isNull(pointer(memory.field18))) releaseHandle(memory);
+    if (!isNull(pointer(memory.field18))) memoryOps.free(memory);
     const library = pointer(memory.field1c);
     if (!isNull(library)) {
       call("deleteRawMemoryLibrary", library, 1);
@@ -110,5 +77,5 @@ export function createNativeMemoryDestruction(world) {
     return memory;
   }
 
-  return { destroy, unlock, deleteMemory };
+  return { destroy, unlock: memoryOps.unlock, deleteMemory };
 }

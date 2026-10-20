@@ -1,4 +1,6 @@
 import { createNativeCartesianInvalidation } from "./native-cartesian-invalidation.js";
+import { createNativeBallzHeader } from "./native-ballz-header.js";
+import { createNativeBallzTextures } from "./native-ballz-textures.js";
 
 // Read-only PeFile + Capstone, Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -28,15 +30,16 @@ import { createNativeCartesianInvalidation } from "./native-cartesian-invalidati
 // getRawFrameNode(actor,nodeKey) -> live node. field4 is the next node key;
 // fieldc is the LIVE root/base object (not a key), whose field184 is root Linez.
 // purgeAllBallData(actor,nodeKey) owns XBallzData::_PurgeAllBallData (452690).
-// loadBallzHeader(actor,nodeKey) owns _LoadBallzHeader (4519b0).
+// Optional loadBallzHeader(actor,nodeKey) overrides _LoadBallzHeader (4519b0).
+// Otherwise native-ballz-header.js operates on the captured live node.
 // rebuildLinezBallMap(actor,nodeKey,ballMap) owns 45aca0; ballMap is the
 // captured own Linez.field8bc embedded receiver, nodeKey its XBallz argument.
 // initBallSize(actor,nodeKey,sizes) owns 452640; sizes is node.field188.
 // getGlobalBallGroupMaster(actor) -> nonnull identity for s_Global (663150).
 // firstTimeBallMods(actor,nodeKey) owns 450bb0.
 // initAddedBallz(actor,nodeKey) owns 453fe0.
-// loadTextures(actor,nodeKey,clothesOnly) owns 454120; false for reload,
-// true for clothesChanged. No texture loading is reimplemented here.
+// Optional loadTextures(actor,nodeKey,clothesOnly) overrides454120; otherwise
+// native-ballz-textures.js uses the captured node (false reload, true clothes).
 // putOnAllClothing(actor,clothing,nodeKey,reload) owns 428b80; clothing is
 // root Linez.field3218 (NOT own Linez clothing), reload is always true.
 //
@@ -69,6 +72,9 @@ export function createNativeGeometryRebuild(actor, world) {
   const invalidate = (nodeKey, node) => createNativeCartesianInvalidation(actor, {
     getRawFrameNode() { return node; },
   }).invalidate(nodeKey);
+  const textures = (nodeKey, node, clothesOnly) => world?.loadTextures === undefined
+    ? createNativeBallzTextures(actor, world).load(node, clothesOnly)
+    : call("loadTextures", nodeKey, clothesOnly);
 
   function reload(nodeKey, linez) {
     const node = lookup(nodeKey);
@@ -80,7 +86,8 @@ export function createNativeGeometryRebuild(actor, world) {
       if (currentKey !== nodeKey) current = lookup(currentKey);
     } while (currentKey !== nodeKey);
     node.field184 = linez;
-    call("loadBallzHeader", nodeKey);
+    if (world?.loadBallzHeader === undefined) createNativeBallzHeader(actor, world).load(node);
+    else call("loadBallzHeader", nodeKey);
     const ownLinez = node.field184;
     if (!absent(ownLinez)) {
       object(ownLinez, "own Linez");
@@ -93,7 +100,7 @@ export function createNativeGeometryRebuild(actor, world) {
     node.field180 = master;
     call("firstTimeBallMods", nodeKey);
     call("initAddedBallz", nodeKey);
-    call("loadTextures", nodeKey, false);
+    textures(nodeKey, node, false);
     invalidate(nodeKey, node);
     const rootLinez = object(object(node.fieldc, "root node").field184, "root Linez");
     const clothing = rootLinez.field3218;
@@ -106,7 +113,7 @@ export function createNativeGeometryRebuild(actor, world) {
   function clothesChanged(nodeKey) {
     const node = lookup(nodeKey);
     call("initAddedBallz", nodeKey);
-    call("loadTextures", nodeKey, true);
+    textures(nodeKey, node, true);
     invalidate(nodeKey, node);
   }
 

@@ -160,6 +160,6 @@ export function createNativeScriptStorage(actor, world) {
   return {
     pointer, resizeWords: (base, count) => resize(base, count, false),
     zeroWords, clearWords, resizeActions: (base, count) => resize(base, count, true),
-    copyActions, clearLength,
+    copyActions, copyWords, clearLength,
   };
 }

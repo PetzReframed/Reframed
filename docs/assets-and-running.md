@@ -52,6 +52,9 @@ The default runtime now uses only the project bundle:
   not retained or run.
 - `assets/source/texture-remap.bin`: two native 10-by-10 shade tables, 200 bytes
   of data, extracted only from the verified supplied executable revision.
+- `assets/source/palette-resources.bin`: the original `BMP/PALETTE` and
+  `OUT/PAL` resources, with fixed source identity and per-payload checksums.
+  Only resource data is retained, not executable code.
 - `assets/source/manifest.json`: import version, per-file sizes, SHA-256 checksums,
   relative provenance and source-executable checksum for the descriptors.
 - `assets/audio`: separate browser-ready PCM WAVs and their conversion manifest.
@@ -82,6 +85,24 @@ Restart normally afterward. `/api/ui/cursor` exposes the verified manifest and
 images and uses the original hotspot coordinates for native cursor commands.
 This resource delivery does not imply that the main game's native input/world
 bootstrap is complete; see [game runtime](game-runtime.md#native-shell-and-actor-update-ownership).
+
+### Original application palette
+
+Full imports now include the original application palette resources. To upgrade
+an existing version-2 bundle without recopying resources or reconverting audio
+and textures, stop its server and run:
+
+```powershell
+.\.venv\Scripts\python.exe -m petz.import_assets --game-dir 'D:\Others\Petz 5' --palette-only
+```
+
+`/api/native-palette-sources` serves only these two verified resources, with no
+query parameters or caller-selected paths. The browser validates their original
+identities, lengths and hashes before exposing synchronous source access.
+An older bundle without these resources produces an explicit upgrade error;
+there is no fallback to the installation or an arbitrary breed palette.
+Native palette/table routines still require explicit platform palette/DC and
+memory services; resource availability does not complete the main-game bootstrap.
 
 Import verifies/reuses identical files and repairs changed files. Individual
 writes and manifest publication are atomic; rerun after an interrupted import.

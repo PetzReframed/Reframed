@@ -409,8 +409,537 @@ the LnZ-to-Ballz link; numeric zero and null library sources follow the native
 NULL branch. Initialization copies signed BHD sizes, applies base/added-ball
 modifiers and fatness, and builds four actual native frame caches. Header and
 scratch XMemory operations reuse the existing allocation/locking bodies.
-The complete BHD loader (`0x4519b0`) and texture loader (`0x454120`) remain
-required resource services, not successful empty loads.
+[native-ballz-header.js](../web/native-ballz-header.js) now supplies the BHD
+load/reload body (`0x4519b0`) by default in both initialization and geometry
+reload. It destroys old cached BDT memories, constructs XMemory, requests the
+original path/name `.bhd`, validates fixed native offsets and signed values,
+publishes the five header fields, clears live cache pointers and builds both
+frame vectors. The frame sentinel is **9998**, not 9999. Shrinking preserves
+allocated capacity and untouched tail cells. Version/group/header/frame
+validation retains the original diagnostic values, including their mismatches
+with the actual accepted header sizes, and does not invent unlock/rollback.
+Only allocation/construction/XLoad is inside the native ErrorType catch;
+post-load validation failures leave the published header locked.
+
+XMemory unlock is shared with [native-raw-memory.js](../web/native-raw-memory.js).
+The actor-free `loadRawMemoryFile(memory,path,"rb",0,1)` override is now optional:
+[native-memory-loading.js](../web/native-memory-loading.js) supplies XLoad
+(`0x441ce0`), its disk (`0x441dd0`) and library (`0x442030`) backends, and the
+resource lookup (`0x442300`). Platform providers still supply actual files,
+resource modules and memory handles; these bodies are not a substitute `fetch`.
+Nonzero old BDT pointer tokens require actual `resolveRawMemoryPointer` and
+`destroyRawMemory` providers. Semantic tests exercise reload ownership,
+allocator mutation, signed validation, failure prefixes and startup composition;
+read-only original CAT/DOG resources pass through native resource lookup/copy
+and verify all 16,040/13,457 frame mappings.
+Platform resource providers, source-image initialization and main-game
+activation remain unfinished. Bounds faults fail explicitly instead of
+reproducing native buffer overruns; no structural-decoder restrictions are
+silently substituted for the native validation.
+
+XLoad preserves the configured file/library priority, restricted-source flags,
+fallback diagnostic and native ErrorType result (zero means success). Resource
+lookup preserves owner-module order, the base module, the unusual WAV search
+that can override a successful base lookup, and the live general-module list.
+Binary library loads copy exact bytes and ignore the disk append-NUL flag;
+text library loads remove every CR and append NUL. Disk loads preserve seek,
+size, read/error-bit handling, short-read zero filling and close/unlock order.
+Disk ErrorType catches close/unlock/free and return the live global error;
+library catches deliberately do not invent resource or memory cleanup.
+Both retain the distinct store order of error code and previous-code globals.
+The reached nonthrowing file-open helper preserves drive/UNC versus relative
+path handling; native string-buffer overruns fail explicitly.
+
+XFree (`0x441ad0`) now shares the recovered lock/handle-release bodies with
+[native-memory-destruction.js](../web/native-memory-destruction.js). Known
+XMemory allocation/free virtuals have defaults; unknown subclasses still need
+their actual dispatch, including XBallGroup's different allocator. The shared
+application must supply live `getShlGlobals` configuration/module vectors,
+file/resource platform services and canonical error globals. These requirements,
+source-image initialization, subclass behavior and authoritative world activation remain
+open; the tests' in-memory platform providers are not shipped game substitutes.
+
+[native-ballz-textures.js](../web/native-ballz-textures.js) supplies the complete
+per-ball `LoadTextures` (`0x454120`) by default in Ballz initialization, geometry
+reload and clothing changes. Despite its name, this routine copies already
+loaded LnZ texture owners; it does not load or decode image files. Root LnZ
+determines the ball count and clothing/color exclusions, while own LnZ supplies
+the texture indices and source vector. Clothing-only calls still run the entire
+ordinary texture-copy pass before applying their additional replacement rules.
+
+[native-texture-ownership.js](../web/native-texture-ownership.js) reconstructs
+owning-pointer copy (`0x42b4f0`), XTexture copy construction (`0x4920f0`),
+destruction and counted image-link cleanup. Each clone has its own 288-byte
+writable prefix and library reference, but shares the exact image-data identity
+through the native intrusive count. Growing the vector deep-copies old owners
+before destroying them; shrinking destroys removed owners without discarding
+capacity. Source slots are reread after allocation and self-assignment retains
+the native delete-before-read behavior. Known textures also use this destructor
+during LnZ reset. Native constructor/destructor exception unwinds retain their
+specific cleanup, rather than treating arbitrary host errors as native errors.
+
+[native-texture-images.js](../web/native-texture-images.js) supplies image-data
+construction/destruction (`0x491820`, `0x4918e0`), pixel locking/unlocking
+(`0x492410`, `0x492560`, `0x4925b0`) and ten cached palette variants (`0x492600`).
+Texture owners expose these pixel operations; the last counted owner now
+defaults to real destruction of known image data, including its cached XMemory
+objects, embedded source memory and intrusive links. Unknown virtuals remain
+explicit dispatch boundaries.
+
+Both original 10-by-10 remap tables are preserved. Only palette indices 10
+through 149 are remapped. The flagged, negative-color branch collapses them to
+one shade band; otherwise the selected color band maps to grayscale and other
+bands retain their offsets. `field13c` selects the shared variant; `field140` is
+only a gate, not another cache key. Native busy-flag reentrancy, captured versus
+live data/index reads, nested lock counts and ErrorType-only cleanup remain
+distinct from host failures. Evidence tests compare all 40,960 combinations of
+256 input bytes, ten rows and sixteen color modes against the original tables.
+
+[native-texture-ownership.js](../web/native-texture-ownership.js) now also
+implements source XTexture construction (`0x491f80`) through
+`constructSource(texture, libraries, pathBytes, width, height, flag, color)`.
+It preserves the NUL-terminated byte path, rectangle, DWORD-wrapped aligned
+stride, independent library clone and counted image reference. It does not
+zero the unused path tail or decode pixels.
+
+[native-texture-sources.js](../web/native-texture-sources.js) supplies the
+complete global lookup (`0x491ca0`), weak assignment (`0x492870`) and cache
+vector growth/initialization (`0x4929d0`, `0x492ad0`). Lookup scans backwards,
+compares paths through the original CRT `_stricmp` boundary, then compares
+rectangle, flag and color; library identity and stride are not cache keys.
+Busy matches are skipped and the lowest empty slot is reused. Vector growth
+relocates weak memberships before destroying old records. These registry
+links do not increment image ownership: final-owner destruction unlinks them
+and clears their targets, leaving reusable holes rather than retained images.
+
+The host supplies the live globals via `getNativeTextureCache()` as
+`{field0, field4, field8}` (record array, count, capacity), synchronous
+`compareNativeTexturePaths(leftBytes, rightBytes)` with native CRT/locale
+semantics, and typed `allocateNativeTextureCache(bytes)` /
+`freeNativeTextureCache(array)` providers. Data allocation uses the existing
+pet-construction allocator. Tests compose actual source construction with
+per-ball copies, palette locks, reload and final cache invalidation. Native
+exception unwinds preserve their original cleanup and surviving allocations;
+host errors, missing providers and invalid storage fail explicitly.
+
+[native-texture-loading.js](../web/native-texture-loading.js) now supplies the
+complete source-load orchestration (`0x4919a0`) by default, while retaining the
+optional whole-body `loadNativeTextureSource(data, texture)` override. It creates
+and loads an XBitmap, allocates/locks source memory, issues the original tiled
+draw calls and computes both placement offsets. Tile bounds are inclusive:
+even exact multiples issue the extra edge draws. Subsequent rows reset their
+horizontal origin to zero. Exact repeat counts of at least two use half the
+repeat count times tile size; other cases use half the destination extent.
+The source stays locked for its caller.
+
+[native-texture-bitmap.js](../web/native-texture-bitmap.js) reconstructs XBitmap
+construction, reset and destruction (`0x434980`, `0x434ba0`, `0x434a70`), DIB
+initialization/cleanup (`0x4396d0`, `0x4396f0`), file loading (`0x4361b0`) through
+the existing native XLoad implementation, and the reached type-2 rectangle
+accessor. Temporary file memory and library references are released through
+the shared native lifecycle, not left attached to the texture. Bitmap data
+dimensions are left untouched by reset; shared sprite members are destroyed
+only when their count reaches zero, without inventing a vector free.
+
+[native-texture-drawing.js](../web/native-texture-drawing.js) supplies the
+type-2 bitmap entry path of `0x435540` and complete indexed DIB blitter
+`0x43a210`. It clips the requested area against bitmap dimensions, an optional
+clip rectangle and live destination bounds/origin, then dispatches drawing.
+Known XTextures use their native rectangle, zero-origin and stride accessors
+and the actual pixel-lock implementation. Indexed rows are copied forward
+in DWORDs plus tail bytes while destination rows advance backwards.
+
+The indexed fast path deliberately copies the complete source row, not the
+clipped rectangle width. Its source point shifts destination placement rather
+than advancing the source pointer. Overlapping buffers preserve forward-copy
+behavior; out-of-bounds writes fail explicitly, retaining completed writes
+instead of silently clipping them. This native blitter does not unlock its
+destination. Source tiling therefore accumulates nested locks, which the
+existing XMemory destruction/free path drains when the last owner releases
+the image. Tests verify these quirks, exact bottom-up pixels, remapping and
+final cleanup without a host drawing override.
+
+[native-texture-dib.js](../web/native-texture-dib.js) now supplies the direct
+DIB loader (`0x439c30`) and its reached conversion/row-flip routines, used by
+XBitmap file loading unless `loadNativeBitmapDib` is explicitly overridden.
+It preserves the native 8/16/24/32-bit branches, padding, row orientation,
+index-253 transparency, allocation and ownership. The 24-to-32 conversion
+requires synchronous `getNativeBitmapDibPalette()`, returning the live BGR0
+palette at `0x662cd8`; provide a 1024-byte `Uint8Array`.
+
+[native-texture-dib-drawing.js](../web/native-texture-dib-drawing.js) supplies
+the complete nonindexed dispatch target (`0x439e90`), while retaining the
+`blitNativeBitmapDib` override. It preserves live surface callbacks, forward
+copies, overlapping storage, destination row direction and retained locks.
+Unknown surfaces additionally require `getNativeTextureBitDepth`; direct
+indexed-to-color conversion uses the same palette service. The original
+32-bit branch treats a byte count as a pixel count and ignores alpha.
+This is preserved rather than silently repaired: insufficient buffers fail
+explicitly after completed writes. It must not be mistaken for a safe
+general-purpose RGBA renderer.
+
+[native-texture-codec.js](../web/native-texture-codec.js) now supplies the
+source-loader codec (`0x4376e0`), retaining `decodeNativeBitmapMemory` as an
+override. The indexed path preserves palette matching/remapping, transparent
+edge cropping before four-byte width alignment, BMP row order, temporary
+memory ownership and native errors. `createNativeBitmapPaletteTables(palette)`
+constructs the native lookup/color-map tables; worlds supply these through
+`getNativeBitmapPaletteLookup()` and `getNativeBitmapColorMap()`, alongside
+`getNativeBitmapDibPalette()`. Matching palettes retain indices except 0/255,
+which use the native lookup. The high-color path reads display depth from
+`getShlGlobals().field298`; equal-depth copying preserves the native alpha/
+high-bit clearing. [native-texture-conversion.js](../web/native-texture-conversion.js)
+now reconstructs differing-depth conversion through native BGR scratch memory.
+It retains the **source** depth in the output metadata and allocation/stride,
+even when writing display-depth pixels. Display-16 output uses DWORD reads
+from three-byte scratch pixels; a final read can exceed tightly exposed
+backing. Display-32 writes can overlap rows or exceed that source-sized
+allocation. Bounds failures remain explicit after completed writes, rather
+than silently resizing buffers. The original display-8/other-depth dispatch
+has no output writer; that byte-verified behavior is preserved.
+
+[native-bitmap-surface.js](../web/native-bitmap-surface.js) supplies the
+destination pixel virtuals and direct depth selection reached by the codecs.
+Allocation remains a direct DIB operation, not an invented allocation or
+stride virtual. Live type-1 destinations select sprite frame zero and alias
+its encoded allocation at the descriptor offset; type-2 destinations use
+the DIB pointer. Indexed crop writes acquire/release the destination, while
+high-color paths retain their native locks and 16/32-bit masking reacquires
+pixels. Foreign vtables require synchronous `lockNativeBitmapPixels` and
+`unlockNativeBitmapPixels` rather than being assumed to be DIBs.
+
+[native-texture-sprite.js](../web/native-texture-sprite.js) supplies initial
+type-1 frame selection, dimensions, clipping and the reached sprite dispatch
+tail, including reentrant owner reloads and palette/RTTI calls. Whole-draw and
+clipped-sprite overrides remain supported.
+[native-texture-sprite-pixels.js](../web/native-texture-sprite-pixels.js)
+supplies the four encoded formats of the pixel routine (`0x43a970`), retaining
+`blitNativeBitmapSpriteFrame` as an optional override. It uses the shared
+surface lock/unlock/stride/depth/palette dispatch, balances locks on successful
+drawing, and preserves strict native bounds and retained locks on post-lock
+failures. Platform casting and palette queries still require
+`castNativeTextureSpriteSurface` and `getNativeTextureSpritePaletteEntries`.
+Browser coverage now checks exact decoded BGR sprite pixels without a pixel
+override, in addition to selection and clipping.
+
+Unknown destination surfaces require their actual rectangle/origin/stride/
+pixel virtuals. No browser decoder or successful empty implementation stands
+in for unfinished boundaries. Installed-file integration checks every
+converted BGRA byte of three original wallpaper BMPs in both row
+orientations through the default direct decoder, then every indexed source
+pixel through source construction, the default source codec and tile drawing.
+It also verifies reload, placement offsets, weak-cache invalidation and final
+allocation/retained-lock cleanup. Browser coverage composes both direct
+BMP-to-BGR drawing and source BMP-to-indexed tiling without codec or drawing
+overrides.
+
+The native source ErrorType handler covers allocation, file loading and tile
+drawing, deleting the temporary bitmap and freeing source memory before
+rethrowing the live error state. Offset computation and final bitmap deletion
+are outside that handler. Host errors remain distinct; invalid zero-width
+tiles and x86 division faults fail explicitly instead of hanging or producing
+infinite offsets. Tests cover 64 tile/extent combinations, reentrant pixel
+locks, padding, library ownership and these distinct cleanup boundaries.
+
+[native-lnz-textures.js](../web/native-lnz-textures.js) supplies the recovered
+LnZ texture-list producer (`0x46dfc0`) and selected-section wrapper
+(`0x470693`). `populate(lnz, section)` updates the canonical `field8cc` owning
+vector and `field8d8`; `load(section, vector, libraries)` exposes the producer.
+It constructs source textures, validates pixels by locking/unlocking, appends
+owned copies and releases temporaries.
+[native-lnz-texture-row.js](../web/native-lnz-texture-row.js) supplies the
+reached CRT token/numeric extraction and stream lifetime, preserving
+`readNativeLnzTextureRow` and `destroyNativeLnzTextureRow` overrides.
+`getNativeLnzTextureLocale()` must explicitly supply the supported `"C"`
+locale; other locales are not silently treated as equivalent. Autobase,
+15-byte numeric extraction, saturation, whitespace, optional comma, EOF/fail
+state and reused stack cells follow the native evidence. Uninitialized cells
+and overflowing paths fail explicitly.
+
+[native-lnz-sections.js](../web/native-lnz-sections.js) now supplies the
+collection comparison, sort, lookup and selection bodies and reached reload
+orchestration. Its `populate(lnz, section)` selects the exact, case-sensitive
+`[Texture List]` entry, installs the native cursor and invokes the existing
+texture producer. `load(lnz, section, name, seed, text)` also performs the
+recovered reload/reset and reseeding sequence. Resource acquisition and
+directive parsing now default to the reconstructed implementations below,
+with their whole-body overrides retained. This is still not the complete
+outer LnZ loader (`0x470570`): reference binding, seed fallback, other section
+consumers and final publication remain separate.
+
+[native-lnz-resource.js](../web/native-lnz-resource.js) supplies resource
+acquisition (`0x433120`), library binding and owned XMemory reset/destruction.
+`section.field170` owns the embedded 32-byte records; the exported storage
+factory maps allocated backing into those records. Supplied text is copied
+into owned writable memory; file/resource acquisition uses actual XLoad.
+Returned bytes retain the native lock and borrowed parser views remain tied
+to their resource lifetime. Growth preserves the original shallow-copy and
+old-record destruction ordering, rather than inventing ownership transfers.
+
+[native-lnz-parser.js](../web/native-lnz-parser.js) supplies `0x433450`:
+writable lines, native section-header truncation, duplicate-section handling,
+directives, randomized values, includes and borrowed row storage. The reached
+`0x433a10` helper strips comments, not a guessed general expression language.
+`#N` consumes sequential random slots, `#N.index` fills/reuses indexed slots,
+`#N.letter` reads the seeded `section.field108` table, and `##` resets branch
+selection. Directive randomness uses `nextNativeLnzSectionRandom()`; there is
+no separate letter-table service or arithmetic-expression evaluator.
+The C locale is explicit; unsupported locale, integer overflow/division and
+invalid header/index behavior fail rather than silently substituting values.
+
+[native-lnz-section-ordering.js](../web/native-lnz-section-ordering.js)
+supplies qsort/bsearch defaults. It preserves fixed slot identities while
+moving the five record payload fields, native cutoffs/pivots, duplicate order
+and comparator callbacks. **Runtime provenance:** the executable imports
+unversioned MSVCRT, with no private runtime found. These bodies are pinned to
+the verified 32-bit host MSVCRT 7.0.26100.9711, not asserted to be a 2002 CRT.
+Whole sort/search overrides remain available for another verified runtime.
+The runtime evidence tests require `PETZ_CRT_PATH` to name that verified
+32-bit DLL; they inspect its bytes without executing it.
+
+Browser tests compose supplied LnZ text through acquisition, parsing,
+sorting, selection, source pixels and reload cleanup without loader
+overrides. Node tests also cover Ballz copies, LnZ reset and last-owner release.
+
+[native_texture_resources.py](../petz/native_texture_resources.py) now builds
+bounded packets of original imported breed texture resources, exposed by
+`GET /api/native-texture-resources/<breed_id>`. The endpoint accepts only an
+existing breed ID and no query parameters; it never accepts arbitrary local
+paths. Packets preserve original BMP/DIB bytes and container, resource
+name/type/language, offset and SHA256 provenance rather than converting PNGs
+back into BMPs.
+
+[native-texture-resources.js](../web/native-texture-resources.js) validates
+and loads these packets before synchronous native execution.
+`loadNativeTextureResources({breedId, signal})` returns a library, module
+identities and composable `hostServices` for library/resource lookup and
+load/lock/free. Foreign handles are rejected rather than silently routed.
+`diagnostics()` exposes load/release and library-clone balance. The bridge bounds resources,
+decoded storage and outstanding handles, and rejects duplicate identities,
+missing resources, malformed images and hash mismatches.
+[native-resource-library.js](../web/native-resource-library.js) now supplies
+the canonical Small/Large library virtual clone, handles and destructor
+bodies. The provider composes `getRawMemoryLibrary`/`deleteRawMemoryLibrary`
+with those bodies; borrowed resource modules are not freed or given invented
+reference counts. The host supplies explicit library-object and pointer-vector
+allocation/free services using the exported storage factories:
+`allocateNativeResourceLibraryObject`, `freeNativeResourceLibraryObject`,
+`allocateNativeResourceLibraryPointers`, and `freeNativeResourceLibraryPointers`.
+Global state,
+platform allocation and disk IO remain host responsibilities.
+
+The same bridge now exposes original LnZ bytes through
+`GET /api/native-lnz-resources/<breed_id>` and
+`loadNativeLnzResources({breedId, signal})`. This endpoint also accepts only
+known breeds and no query parameters. Its packet identifies the entry LnZ and
+preserves the original resource inventory rather than synthesizing text.
+Browser coverage loads the original Alley Cat `AC` resource, follows
+`AC -> CATMASTER` through native resource acquisition and directive parsing,
+and verifies resource, clone and allocation cleanup. The fixture reserves two
+resource records before loading; it does not hide native shallow-copy growth
+semantics or claim coverage of juvenile chains and geometry consumers.
+Missing named resources and ambiguous entry selections remain explicit errors.
+
+[native-lnz-loading.js](../web/native-lnz-loading.js) supplies the outer
+`0x470390` loader and `0x470570` section-consumer orchestration through
+`0x4721e9`, preserving native ordering and live-state/error behavior.
+Substantial geometry consumers and finalizers remain required services.
+Executable evidence pins the startup chain
+`0x57d920 -> 0x4c7700 -> 0x470390`; the first two wrappers are not reconstructed
+by substituting this lower-level loader. In particular, `initPetLnzInfo`
+(`0x4c7680`) is cleanup, not a load entry point. Startup retains its explicit
+`loadPetLinezFileStuff` boundary, and regression tests reject the incorrect
+cleanup/lower-loader fallback.
+
+The outer loader now defaults to the actual `0x433dd0` numeric-pair reader for
+head rotation/tilt limits, eyes and eyelid color. It shares the pinned-host
+legacy CRT scanner with texture rows: autobase integers, the 15-byte token
+limit, saturation, optional commas and failed-extraction destination retention
+are preserved. Row availability, not successful numeric conversion, determines
+the returned boolean. The third native argument is unused. Selected-row cursor
+advancement and completed writes survive later failures; the borrowed stream
+is destroyed on completion or unwind. An explicit C parser locale is required,
+and the existing whole-reader override remains live and synchronous.
+
+`[256 Eyelid Color]` now applies the original `0x474bd0` definition-color
+aliases and stores both primary/cached colors, while preserving the pair's
+second member. Its alias helper is shared with paintball definition colors,
+not the different runtime circle-color mapping. `[Omissions]` clears exactly
+512 bytes and then marks each selected integer index. Invalid indices remain
+explicit memory-boundary errors, without undoing earlier writes or publishing
+successful loading. A supplied section-consumer override still replaces these
+defaults; other unreconstructed geometry consumers still fail explicitly.
+Tests pin the original reader/consumer bytes, corroborate numeric pairs against
+the installed x64 legacy CRT, and read the real Alley Cat eyelid row through the
+imported-resource/browser pipeline.
+
+`[Head Shot]` now defaults to its original `0x4708f8..0x4709ec` consumer.
+Its destinations alias the live 77-DWORD Cartesian pose at `field30dc`;
+the pose object, retained owner and all unrelated words remain unchanged.
+The loader copies the default point scale, reads seven decimal scalar rows
+and three legacy numeric-pair rows, preserving the native rotation/destination
+order. The first four scalars share one scratch DWORD: missing later rows
+reuse its last value, whereas unread direct destinations retain their own
+values. A final zero/zero pair does not clear the existing coordinates or flag.
+
+Truncated input preserves the native scratch-cell quirks rather than receiving
+invented zeros. The final pair reuses the last head-limit descriptor's name
+pointer (`0x640e28`) and receiver-relative pointer (`lnz + 0x35b8`).
+If extraction leaves that second cell unwritten, the synchronous
+`getNativeLnzLoadingAddress(lnz)` service must supply the actual nonzero uint32
+receiver address, not an opaque identity token. Complete pairs need no address
+service. An unavailable first scalar encounters a genuinely uninitialized
+scratch DWORD and requires the existing whole-consumer override instead.
+Errors preserve completed pose stores and row advancement without publishing
+successful loading. Tests pin the original consumer and descriptor reuse,
+check partial/failed extraction and full pose-buffer preservation, and load all
+ten original Alley Cat Head Shot rows through the CSP browser parser. Browser
+coverage includes the inline-comment header, original point scale of 110,
+signed pose aliases and retention of a pre-existing eye target for the
+original zero/zero final pair.
+
+`[Thin/Fat]` now defaults to its original `0x470ddd..0x470ed6` consumer.
+It clears exactly 512 signed DWORDs in each of the thin/fat tables, then uses
+three legacy integer extractions per row with the native `0x42aea0` optional
+comma/whitespace operation. That operation is shared with the pair and texture
+readers rather than introducing a separate numeric grammar. Duplicate rows
+overwrite only successfully extracted cells; missing columns retain earlier
+values, while a malformed numeric token can write zero before setting failbit.
+An unwritten or out-of-range index is never dereferenced after failed
+extraction. Actual out-of-range writes fail explicitly, preserving completed
+clears, rows and cursor advancement without publishing success.
+Absent sections leave the existing tables untouched, and explicit consumer
+overrides still take precedence. Browser coverage loads all 25 original Alley
+Cat rows and checks SHA256 hashes of both complete 512-entry tables. This
+implements the definition consumer, not the remaining whole-game startup or
+all geometry consumers.
+
+[native-lnz-movement.js](../web/native-lnz-movement.js) supplies the native
+`[Move]` and `[Project Ball]` consumers (`0x470f3c..0x47108b` and
+`0x4710ac..0x4711e1`). Move records contain five signed DWORDs:
+ball, x/y/z offsets and relative ball; the last member defaults to the first
+only on the native EOF path. Projection records contain three signed DWORDs,
+with the added-endpoint flag computed against the live base-ball count.
+The loading-storage adapter supplies sparse 512-record backing for both
+regions, because native construction/reset do not initialize those words.
+Reset preserves their identity and contents while resetting counts and the
+projection flag. Uninitialized reads and writes beyond exposed backing fail
+explicitly; no zero-filled substitute or silent truncation is provided.
+
+[native-lnz-whiskers.js](../web/native-lnz-whiskers.js) supplies
+`0x471b31..0x471c97`. It clears the 16-definition buffer and 512-record
+adjacency buffer, parses endpoints, obtains the second endpoint's outline,
+and appends packed whisker indices to the first endpoint's adjacency.
+The later outer-loader outline fixup remains intact, including when the
+section is absent. Equal endpoints are not an input terminator, and the
+original parser does not enforce a 16-row limit. The adapter reports an
+explicit boundary at seventeenth-row cross-field corruption rather than
+silently accepting or clipping it; adjacency overflow within the exposed
+backing retains native write behavior.
+
+[native-lnz-scalar-overrides.js](../web/native-lnz-scalar-overrides.js)
+supplies the shared `0x472efd..0x473069` body for ball-size, fuzz and outline-color
+overrides. Its native virtuals select destination addresses, not numeric
+transforms: outline colors are not passed through the definition-color alias
+map. Base fields and added-definition members 9, 6 and 5 retain their live
+backing. Scratch reuse, mutation of an added index to its relative value,
+signed comparisons, DWORD wrapping and partial writes are preserved.
+There is no added-count gate, table reset or wildcard expansion.
+
+These consumers reuse the existing selected-row cursor and legacy integer
+scanner, require the explicit C locale when parsing, and retain live whole-
+consumer override precedence. Node regressions cover outer-loader integration,
+backing lifetime and failure-before-publication; byte evidence pins the
+original consumers and helpers. Browser coverage checks the original Alley
+Cat Move, Project Ball and size-override rows after variation parsing, plus
+all six inherited CATMASTER whiskers and their complete packed adjacency.
+Add Ball, Linez, Ballz Info, Color Info Override, Add Ball Override and Paint
+Ballz still require explicit services, as do the remaining startup/finalization
+boundaries. These definition consumers are not a completed gameplay pipeline.
+
+[native-lnz-ball-groups.js](../web/native-lnz-ball-groups.js) now supplies
+`0x46e720` with its `0x48afb0`, `0x46e820` and `0x48b180` helpers. The outer
+loader uses this default before named body-type loading, while retaining the
+live synchronous `updateNativeLnzLoadingBallGroups` override. This is body
+category setup at `field74`, not the fifteen palette-color groups at `fieldf7d4`.
+
+Stock species copy the original 67 cat/dog categories; unknown species retain
+their existing values. Added category zero inherits from its parent, after
+which omissions clear only added categories. Class-8 added balls then walk
+their packed byte line-index lists in reverse, keeping the last eligible
+neighbor visited and skipping classes 1 and 8. Reads observe earlier updates,
+and the resulting category is written back into each added definition at
+word 10 of its 14-DWORD record, not its separate morph-group word 11.
+Whiskers subsequently force endpoint category 14, even for omitted added
+balls, and stop at equal endpoints or exactly 16 records. Finally, all 21
+category counts and the head count are rebuilt using the shared native head
+flags.
+
+The implementation uses canonical flattened LnZ backing, preserves the native
+packed-byte adjacency interpretation and does not invent a per-record 36-byte
+cap when additional backing is exposed. Invalid accesses fail when reached,
+preserving preceding writes. Evidence pins all four bodies and both species
+tables; tests cover complete table hashes, inheritance, reverse traversal,
+whisker ordering, count boundaries and partial failures. Browser coverage
+checks the stock cat table selected by the imported breed's species metadata;
+it does not claim that original added-ball/line geometry has been loaded.
+Named body-type overrides (`0x48b100`) now also have a recovered default in
+[native-lnz-loading.js](../web/native-lnz-loading.js). Species zero enables them
+without reading the version; other species require a signed LnZ version above
+one. All 19 exact section names are visited in native category order, not file
+order, with no named section for category 16. Later categories win when the
+same ball is listed more than once. Each row uses the existing decimal `atoi`
+reader, not the pair reader's autobase or a comma-separated index-list grammar.
+
+Assignments affect `field74` only: named overrides can supersede whisker
+categories without rewriting stored added definitions. Allocated indices
+outside the active ball count are permitted; out-of-bounds writes fail
+explicitly after retaining earlier assignments and cursor advancement.
+`countNativeLnzBodyAreas` is shared with group setup and runs even when the
+version gate skips every section. A parsing/write failure does not run an
+early recount. The live synchronous `loadNativeLnzLoadingBallTypes` override
+still replaces the whole routine, with no default recount appended afterward.
+Tests pin the names and gate instructions, exercise all named categories and
+failure ordering, and compose explicit test override text through the native
+parser in the original-resource browser fixture. Remaining geometry consumers,
+clothing/auxiliary initialization and startup wrappers are still unfinished.
+
+[native-palette-state.js](../web/native-palette-state.js) reconstructs application
+palette lifecycle and lookup-table initialization. Its source is the original
+`BMP/PALETTE/1033` resource from the verified executable, with `OUT/PAL/1033`
+as the native fallback. It copies the 1024 palette bytes at BMP offset 54;
+an unrelated breed or texture palette is not a substitute.
+`createNativePaletteGlobals`, `createNativePaletteState` and
+`installNativePaletteServices` expose shared live palette/table services.
+Palette updates deliberately retain already-initialized lookup tables.
+Platform information/screen contexts, system colors, palette objects and
+allocation services remain explicit, including on a successful 32-bit BMP load.
+
+[native_palette_resources.py](../petz/native_palette_resources.py) and the
+[asset importer](../petz/import_assets.py) preserve just those two resources in
+a verified 6098-byte data bundle. `GET /api/native-palette-sources` and
+[native-palette-resources.js](../web/native-palette-resources.js) deliver and
+validate that project-local data before synchronous native execution. There is
+no original-installation dependency in imported mode. Browser coverage exercises
+the real source bytes, native state/table initialization and complete cleanup
+under CSP, using observable test-platform services rather than claiming a
+production Win32 palette/DC implementation. See
+[palette bundle upgrades](assets-and-running.md#original-application-palette).
+
+A browser regression fetches an actual imported Alley Cat packet, loads
+`HAIR6.bmp` through XLoad with disk access disabled, verifies its original
+SHA256, then constructs, decodes and releases a source texture through real
+library cloning. It checks every output pixel and all five nested clones:
+two at construction, five created/three deleted after source loading, and
+five deleted with zero outstanding after last-owner destruction.
+
+The outer LnZ loader, original LnZ resource provisioning and complete native platform/world providers still need
+connection to the application. This removes texture-copy/cache and supported
+source-decoding callbacks, not the need for original resource providers and
+the remaining conversion branches. Startup composition tests cover BHD sizes,
+frame allocation, per-ball texture ownership and shared image identities;
+clothing tests cover replacement and frame invalidation. These tests do not
+establish that the main application has playable or correctly rendered pets.
 
 [native-pet-startup.js](../web/native-pet-startup.js) implements four startup
 stages: SetStateMachine (`0x4d0c10`), SetFudgerValues (`0x4d0d60`),

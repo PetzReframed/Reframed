@@ -6,6 +6,11 @@ const paletteIndex = value => Number.isInteger(value) && value >= 0 && value <= 
 const circleColor = value => ({ 255: 244, 0: 245, 8: 7, 9: 248 })[value] ?? value;
 const rgb = value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
 
+export function nativeDefinitionColor(value) {
+  if (!signed32(value)) throw new Error("Native definition colors require a signed DWORD.");
+  return ({ 0: 244, 255: 245, 8: 248, 9: 7 })[value] ?? value;
+}
+
 export function nativeSignedRound(value) {
   if (!Number.isFinite(value)) throw new Error("Native signed rounding requires a finite value.");
   const rounded = Math.trunc(value) + (Math.abs(value % 1) >= .5 ? Math.sign(value) : 0);
@@ -206,7 +211,7 @@ export function nativePaintballColor(definition, groupColors, parentShade) {
     throw new Error("Paintball colors require a palette index, a signed group below 15, 15 explicit signed group values and a signed parent shade.");
   }
   // Definitions pass through PaintBallInfo::Parse aliases; runtime overrides do not.
-  let color = ({ 0: 244, 255: 245, 8: 248, 9: 7 })[definition.colorIndex] ?? definition.colorIndex;
+  let color = nativeDefinitionColor(definition.colorIndex);
   if (definition.colorGroup >= 0 && groupColors[definition.colorGroup] >= 0) color = groupColors[definition.colorGroup];
   if (color > 255) throw new Error("Resolved paintball color is outside the supported palette.");
   return nativeShadedColor(color, parentShade);

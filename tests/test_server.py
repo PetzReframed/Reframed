@@ -94,6 +94,8 @@ class ServerTests(unittest.TestCase):
             cls.sounds.clip.return_value = ({"id": 3, "name": "TEST"}, b"RIFF-test")
             cls.textures = texture_library.return_value
             cls.textures.describe.return_value = {"textures": []}
+            cls.textures.native_resources.return_value = {"format": "native-resource-test", "resources": []}
+            cls.textures.native_lnz_resources.return_value = {"format": "native-lnz-test", "resources": []}
             cls.textures.clip.return_value = ({"index": 0}, b"\x89PNG-test")
             cls.textures.individual.return_value = [{"key": "0:65", "png": "fixture"}]
             cls.toolbox = toolbox_library.return_value
@@ -256,6 +258,28 @@ class ServerTests(unittest.TestCase):
                      "/native-alpo-initialization.js",
                      "/native-alpo-id-allocation.js",
                      "/native-ballz-initialization.js", "/native-goal-insertion.js",
+                     "/native-ballz-header.js",
+                     "/native-memory-loading.js",
+                     "/native-texture-ownership.js", "/native-ballz-textures.js",
+                     "/native-texture-images.js", "/native-texture-sources.js",
+                     "/native-texture-bitmap.js", "/native-texture-loading.js",
+                     "/native-texture-dib.js",
+                     "/native-texture-drawing.js",
+                     "/native-texture-dib-drawing.js",
+                     "/native-texture-codec.js", "/native-texture-sprite.js", "/native-lnz-textures.js",
+                     "/native-texture-conversion.js", "/native-texture-sprite-pixels.js",
+                     "/native-lnz-texture-row.js",
+                     "/native-lnz-sections.js", "/native-bitmap-surface.js",
+                     "/native-lnz-loading.js", "/native-palette-state.js",
+                     "/native-lnz-ball-groups.js",
+                     "/native-lnz-movement.js", "/native-lnz-whiskers.js",
+                     "/native-lnz-scalar-overrides.js",
+                     "/native-palette-resources.js", "/tests/native-palette-browser.test.js",
+                     "/tests/native-lnz-resource-browser.test.js",
+                     "/native-lnz-parser.js", "/native-lnz-resource.js",
+                     "/native-resource-library.js", "/native-lnz-section-ordering.js",
+                     "/native-texture-resources.js",
+                     "/tests/native-texture-loading.test.js",
                      "/native-pet-lifecycle.js", "/native-pet-update-phases.js",
                      "/native-stack-reset.js", "/native-sprite-kinematics.js",
                      "/native-locomotion-reached.js", "/native-toy-mouth-distance.js",
@@ -365,6 +389,62 @@ class ServerTests(unittest.TestCase):
                 self.assertIn("16 MiB", json.load(response)["error"])
         finally:
             chip.unlink(missing_ok=True)
+
+    def test_native_texture_resources_contract(self):
+        with self.fetch("/api/native-texture-resources/cat-test") as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.load(response), {"format": "native-resource-test", "resources": []})
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.textures.native_resources.assert_called_with("cat-test")
+        for path, code in (
+                ("/api/native-texture-resources/unknown", 404),
+                ("/api/native-texture-resources/cat-test/extra", 404),
+                ("/api/native-texture-resources/..%2f..%2fprivate", 404),
+                ("/api/native-texture-resources/cat-test?path=private", 400),
+                ("/api/native-texture-resources/cat-test?variationSeed=1", 400)):
+            with self.subTest(path=path), self.fetch(path) as response:
+                self.assertEqual(response.status, code)
+        with patch.object(self.textures, "native_resources", side_effect=AssetError("Missing original BMP resource")):
+            with self.fetch("/api/native-texture-resources/cat-test") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing original BMP resource"})
+
+    def test_native_lnz_resources_contract(self):
+        with self.fetch("/api/native-lnz-resources/cat-test") as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.load(response), {"format": "native-lnz-test", "resources": []})
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.textures.native_lnz_resources.assert_called_with("cat-test")
+        for path, code in (
+                ("/api/native-lnz-resources/unknown", 404),
+                ("/api/native-lnz-resources/cat-test/extra", 404),
+                ("/api/native-lnz-resources/..%2f..%2fprivate", 404),
+                ("/api/native-lnz-resources/cat-test?path=private", 400),
+                ("/api/native-lnz-resources/cat-test?variationSeed=1", 400)):
+            with self.subTest(path=path), self.fetch(path) as response:
+                self.assertEqual(response.status, code)
+        with patch.object(self.textures, "native_lnz_resources", side_effect=AssetError("Missing original LnZ resource")):
+            with self.fetch("/api/native-lnz-resources/cat-test") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing original LnZ resource"})
+
+    def test_native_palette_sources_contract(self):
+        payload = {"format": "petz-native-palette-v1", "resources": []}
+        with patch("petz.server.native_palette_sources", return_value=payload) as sources:
+            with self.fetch("/api/native-palette-sources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+                self.assertEqual(json.load(response), payload)
+            sources.assert_called_once()
+            for path, code in (("/api/native-palette-sources?path=private", 400),
+                               ("/api/native-palette-sources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            sources.assert_called_once()
+        with patch("petz.server.native_palette_sources", side_effect=AssetError("Missing original palette")):
+            with self.fetch("/api/native-palette-sources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing original palette"})
 
     def test_individual_preview_contract_and_no_store_mutation(self):
         payload = json.dumps({"adult": "adult fixture", "juvenile": "child fixture", "animation": 1}).encode()

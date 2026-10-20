@@ -4,6 +4,8 @@ import { createNativeBallzInitialization, NATIVE_BALLZ_VTABLES } from "../web/na
 import { NATIVE_LNZ_VTABLES } from "../web/native-lnz-construction.js";
 import { createNativeBallFrameStorage } from "../web/native-ball-frame-construction.js";
 import { createNativeCartesianRecordStorage } from "../web/native-cartesian-buffers.js";
+import { createNativeTextureStorage, NATIVE_TEXTURE_VTABLE,
+  NATIVE_TEXTURE_LINK_VTABLE } from "../web/native-texture-ownership.js";
 
 function fixture() {
   const actor = {}, source = {}, events = [], node = {}, master = {}, sourcePointer = {};
@@ -85,6 +87,53 @@ function fixture() {
 }
 const construct = f => f.helper.construct(f.node, f.source);
 const init = f => f.helper.init(f.node, "Resource\\", f.lnz, "DOG");
+
+test("default BHD and texture loading compose with Ballz ownership, sizing and four real frames", () => {
+  const f = fixture(); construct(f);
+  const packed = new Uint8Array(0xc66), view = new DataView(packed.buffer);
+  for (const [offset, value] of [[0, 0xc66], [2, 14], [4, 15], [6, 2],
+    [0xac, 1], [0xae, 4], [0x26, -23], [0x28, 100]]) view.setInt16(offset, value, true);
+  view.setInt32(12, 4, true);
+  for (const name of ["loadNativeBallzHeader", "lockNativeBallzHeader", "unlockNativeBallzHeader",
+    "loadNativeBallzTextures"]) {
+    delete f.world[name];
+  }
+  const sourceTexture = createNativeTextureStorage(new Uint8Array(0x144).fill(23));
+  const image = { fieldc: 1, pixels: Uint8Array.of(23) }, link = sourceTexture.field128;
+  Object.assign(link, { field0: NATIVE_TEXTURE_LINK_VTABLE, field4: image, field8: image, fieldc: image });
+  image.field4 = link; image.field8 = link;
+  sourceTexture.field0 = NATIVE_TEXTURE_VTABLE; sourceTexture.field124 = null;
+  f.lnz.field8cc = { field0: [sourceTexture], field4: 1, field8: 1 };
+  f.lnz.field8dc = [{ field0: 0 }, { field0: -1 }, { field0: 0 }];
+  Object.assign(f.world, {
+    allocateNativePetConstruction(bytes) {
+      if (bytes === 0x144) return createNativeTextureStorage(new Uint8Array(bytes));
+      return bytes === 32 ? {} : new Array(bytes / 4);
+    },
+    freeNativePetConstruction() {},
+    getShlGlobals() { return null; },
+    getRawMemoryLibrary(source) { assert.equal(source, f.sourcePointer); return source; },
+    loadRawMemoryFile(memory, path, mode, flags, throwing) {
+      assert.equal(path, "Resource\\DOG.bhd");
+      assert.deepEqual([mode, flags, throwing], ["rb", 0, 1]);
+      memory.field18 = { bytes: packed }; memory.field8 = packed.length;
+    },
+    globalLock(handle) { return handle.bytes; },
+    globalUnlock() {},
+  });
+  init(f);
+  assert.equal(f.lnz.field8, 2); assert.equal(f.lnz.field8c8, f.node);
+  assert.deepEqual(f.node.field138, [0, 0, 0, 0]);
+  assert.deepEqual(f.node.field144, [9998, 9998, 9998, 9998]);
+  assert.equal(f.node.field164.fieldc, 0);
+  assert.equal(f.node.field174, 1);
+  assert.equal(f.events.filter(e => e[0] === "frame").length, 4);
+  assert.equal(f.node.field10e0, 3); assert.equal(f.node.field10dc[1], null);
+  assert.equal(f.node.field10dc[0].field134, image); assert.equal(f.node.field10dc[2].field134, image);
+  assert.notEqual(f.node.field10dc[0], f.node.field10dc[2]);
+  assert.deepEqual(f.node.field10dc[0].field4, sourceTexture.field4);
+  assert.equal(image.fieldc, 3);
+});
 
 test("complete constructor: three allocations, source dispatch, intrusive identities and array defaults", () => {
   const f = fixture();
@@ -227,7 +276,7 @@ test("loader can replace live LnZ; captured replacement, not argument, receives 
 test("missing deep resource services fail exactly where reached, never fabricate success", () => {
   for (const name of ["loadNativeBallzHeader", "getGlobalBallGroupMaster",
     "allocateBallFrame", "loadNativeBallzTextures"]) {
-    const f = fixture(); construct(f); delete f.world[name];
+    const f = fixture(); construct(f); f.world[name] = null;
     assert.throws(() => init(f), new RegExp(name));
     assert.equal(f.node.field184, f.lnz); assert.equal(f.node.field14, "Resource\\");
     if (name !== "loadNativeBallzHeader") assert.equal(f.node.field150, 2);

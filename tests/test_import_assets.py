@@ -11,7 +11,8 @@ from uuid import uuid4
 from petz.assets import AssetError, AssetStore, animation_directory, animation_frames
 from petz.audio import SoundLibrary
 from petz.cursor import CURSOR_BUNDLE_FILE
-from petz.import_assets import bundle_path, import_assets, import_cursor_assets, load_project_assets
+from petz.import_assets import bundle_path, import_assets, import_cursor_assets, import_palette_assets, load_project_assets
+from petz.native_palette_resources import PALETTE_BUNDLE_FILE
 from petz.scp import ScriptLibrary, command_table
 from test_scp import descriptors
 
@@ -40,6 +41,12 @@ class ImportTests(unittest.TestCase):
         cursor_decoder = patch("petz.import_assets.decode_cursor_resources", return_value={})
         cursor_decoder.start()
         self.addCleanup(cursor_decoder.stop)
+        palettes = patch("petz.import_assets.extract_palette_resources", return_value=b"palette fixture")
+        palettes.start()
+        self.addCleanup(palettes.stop)
+        palette_decoder = patch("petz.import_assets.decode_palette_resources", return_value=(b"", b""))
+        palette_decoder.start()
+        self.addCleanup(palette_decoder.stop)
 
     def run_import(self):
         with patch("petz.import_assets.export_audio", return_value=0) as audio:
@@ -55,8 +62,9 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(ScriptLibrary(store).specs(), original_specs)
         self.assertEqual(len(store.breeds), 1)
         self.assertEqual(len(store.scenes), 1)
-        self.assertEqual(len(result["files"]), 5)
+        self.assertEqual(len(result["files"]), 6)
         self.assertEqual((store.root / CURSOR_BUNDLE_FILE).read_bytes(), b"cursor fixture")
+        self.assertEqual((store.root / PALETTE_BUNDLE_FILE).read_bytes(), b"palette fixture")
         self.assertFalse((store.root / "Petz 5.exe").exists())
         commands = store.command_file.read_bytes()
         self.assertNotIn(b"synthetic executable padding", commands)
@@ -164,6 +172,34 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(stamps, {key: (path.parent / key).stat().st_mtime_ns for key in original["files"]})
         self.assertEqual((path.parent / CURSOR_BUNDLE_FILE).read_bytes(), b"cursor fixture")
         load_project_assets(self.root)
+
+    def test_palette_only_upgrade_preserves_every_other_payload_and_manifest_field(self):
+        original = self.run_import()
+        path = self.root / "source" / "manifest.json"
+        del original["files"][PALETTE_BUNDLE_FILE]
+        path.write_text(json.dumps(original), encoding="utf-8")
+        (path.parent / PALETTE_BUNDLE_FILE).unlink()
+        stamps = {key: (path.parent / key).stat().st_mtime_ns for key in original["files"]}
+        with patch("petz.import_assets.export_audio", side_effect=AssertionError("No audio conversion")), \
+                patch("petz.import_assets.export_textures", side_effect=AssertionError("No texture conversion")):
+            updated = import_palette_assets(self.game, self.root)
+        self.assertEqual({key: updated[key] for key in original if key != "files"},
+                         {key: original[key] for key in original if key != "files"})
+        self.assertEqual({key: value for key, value in updated["files"].items() if key != PALETTE_BUNDLE_FILE},
+                         original["files"])
+        self.assertEqual(stamps, {key: (path.parent / key).stat().st_mtime_ns for key in original["files"]})
+        self.assertEqual((path.parent / PALETTE_BUNDLE_FILE).read_bytes(), b"palette fixture")
+        load_project_assets(self.root)
+
+    def test_imported_palette_missing_or_tampered_payload_is_rejected(self):
+        self.run_import()
+        palette = self.root / "source" / PALETTE_BUNDLE_FILE
+        palette.write_bytes(b"modified")
+        with self.assertRaisesRegex(AssetError, "checksum mismatch.*palette"):
+            load_project_assets(self.root)
+        palette.unlink()
+        with self.assertRaisesRegex(AssetError, "Missing project asset.*palette"):
+            load_project_assets(self.root)
 
     def test_imported_cursor_missing_or_tampered_payload_is_rejected(self):
         self.run_import()

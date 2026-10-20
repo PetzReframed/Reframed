@@ -141,6 +141,16 @@ class TextureLibrary:
             raise AssetError("Invalid imported texture shade tables")
         return data
 
+    def native_resources(self, breed_id: str) -> dict:
+        from petz.native_texture_resources import native_texture_resource_packet
+
+        return native_texture_resource_packet(self.assets, breed_id)
+
+    def native_lnz_resources(self, breed_id: str) -> dict:
+        from petz.native_texture_resources import native_lnz_resource_packet
+
+        return native_lnz_resource_packet(self.assets, breed_id)
+
     @lru_cache(maxsize=8)
     def definitions(self, breed_id: str) -> tuple[list[tuple[str, int]], dict]:
         return self._prepare_definitions(breed_id)

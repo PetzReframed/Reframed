@@ -24,6 +24,9 @@ import { createTugExecution, createTugPlanToken, planPhasePosition } from "/tug-
 import { createTugExecutionSample, createTugAcquisitionSample, createTugStackSample, createTugPlaybackSample, createTugFrameSample, createTugLayeredSample, createTugSchedulingSample, createTugPrimaryActionSample, createTugGazeDialogSample, createTugSpatialSample, createTugSoundSample, createTugResourceSample, createTugFrameCacheSample, createTugRawModificationSample, createTugRawAnatomySample, createTugBaseSizesSample, createTugFrameSizingSample, probeTugExecution } from "/tug-execution-probe.js";
 import { createTugRewardLearning, reinforceAssociation } from "/tug-reward.js";
 import runNativeResetTests from "/tests/native-action-resets.test.js";
+import runNativeTextureLoadingTests from "/tests/native-texture-loading.test.js";
+import runNativeLnzResourceBrowserTests from "/tests/native-lnz-resource-browser.test.js";
+import runNativePaletteBrowserTests from "/tests/native-palette-browser.test.js";
 import runNativeDockingTests from "/tests/native-docking-actions.test.js";
 import runNativePickupTests from "/tests/native-pickup-action.test.js";
 import runNativePlayTests from "/tests/native-play-actions.test.js";
@@ -170,6 +173,9 @@ async function test(name, work) {
   catch (cause) { results.push(`FAIL ${name}: ${cause.message}`); }
 }
 const noCalls = async () => { throw new Error("Unexpected resolver call"); };
+await runNativeTextureLoadingTests(test, equal, assert);
+await runNativeLnzResourceBrowserTests(test, equal, assert);
+await runNativePaletteBrowserTests(test, equal, assert);
 await runNativeResetTests(test, equal, assert);
 await runNativeDockingTests(test, equal, assert);
 await runNativePickupTests(test, equal, assert);

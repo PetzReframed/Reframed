@@ -144,9 +144,14 @@ test("base startup uses real override order and reads bounds after Linez loading
   assert.equal(f.events.includes("random"), false);
 });
 test("missing reached startup effects and asynchronous overrides preserve earlier writes", () => {
-  const f = fixture();
+  const f = fixture(), info = f.state.field4b64.field1414;
+  info.field4 = 0;
+  f.world.initPetLnzInfo = () => assert.fail("4c7680 cleanup is not a loading fallback");
+  f.world.collectNativeLnzLoadingSections = () => assert.fail("470570 cannot replace the entire57d920 service");
   delete f.world.loadPetLinezFileStuff;
   assert.throws(() => f.api.setBaseVariables("name"), /loadPetLinezFileStuff/);
+  assert.equal(f.state.field4b64.field1414, info);
+  assert.equal(info.field4, 0);
   assert.equal(f.state.field3ce0, -1);
   assert.equal(f.state.field491c, 0);
   assert.equal(f.actor.fudgers["0x408"].field14, undefined);

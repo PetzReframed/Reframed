@@ -4,7 +4,9 @@ export const NATIVE_RAW_MEMORY_EVIDENCE = Object.freeze({
   ranges: [
     [0x441980, 0x4419d6, "aa6f28b4d1d7a1f5ef906033d32a8996f9abddadda8a59ca2c21632ba27693d7"],
     [0x441b20, 0x441bdd, "e8a2c0d1b867b8b7f9da0847a6d7cb5428b0c9aea9678be170a02efd9218334b"],
+    [0x441ad0, 0x441b19, "e35c84ffabc63873f835d1805304a05e6e7d725933cc303ce32892a41a1b18b2"],
     [0x4426b0, 0x4426f9, "51e160e04b90bbbd96a1695d223f1dff66a5dc116cfbfac6112392c6829e2ed1"],
+    [0x442700, 0x442721, "2f27c274fb40be1d827c84c325d49f3f73790878ba7966174f488479dbf06c01"],
     [0x4783f0, 0x4783f6, "103c8e8f2c67d40ae19a57278377ec4ca48b525da4beff59a8efbdfb1285b967"],
     [0x5a8bac, 0x5a8bb8, "4ef95ffc840c7c15aa7c852c4735d06da2805ddf199fa51f0f0134f7d9fabf7d"],
   ],
@@ -22,7 +24,7 @@ export const NATIVE_RAW_MEMORY_EVIDENCE = Object.freeze({
 
 export const NATIVE_RAW_MEMORY_VTABLE = 0x5a8bac;
 
-// Only XMemory::XMemory / XAllocate / XLock, not a heap or whole XMemory.
+// XMemory construction/allocation/free/lock/unlock, not a heap or whole XMemory.
 // memory is a live mutable record. field10 denotes ONLY byte +10; bytes +11..13
 // and all unnamed storage are untouched. Pointer fields use null/0 for NULL;
 // non-null OS handles, locked pointers and library results remain host-owned.
@@ -36,12 +38,14 @@ export const NATIVE_RAW_MEMORY_VTABLE = 0x5a8bac;
 // globalAlloc(flags,bytes) -> handle|null/0                    [IAT 5a71b0]
 // getLastError() -> ignored                                   [IAT 5a71d4]
 // globalLock(handle) -> pointer|null/0                        [IAT 5a71b4]
+// globalUnlock(handle) -> ignored                             [IAT 5a71ac]
+// globalFree(handle) -> ignored                               [IAT 5a71d0]
 // getRawMemoryErrorState() -> live {parameter,code}            [6444a8/6696c0]
 // reportRawMemoryDiagnostic(formatAddress,...nativeArguments) [4098f0]
 //
 // The constructor does NOT itself register with an application: progress-gauge
 // work and optional library virtual dispatch are explicit boundaries. Destruction,
-// unlock, OS behavior, diagnostics implementation and C++ SEH are not emulated.
+// OS behavior, diagnostics implementation and C++ SEH are not emulated.
 // Error/throw prefixes are retained; no finally, rollback, or compensating free.
 const fail = name => { throw new Error(`Native raw memory requires ${name}.`); };
 const record = value => {
@@ -86,7 +90,11 @@ export function createNativeRawMemory(world) {
     record(memory);
     signed(size);
     if (!Number.isInteger(flags) || flags < 0 || flags > 0xffffffff) fail("unsigned flags");
-    if (!isNull(pointer(memory.field18))) call("freeRawMemory", memory);
+    if (!isNull(pointer(memory.field18))) {
+      if (world?.freeRawMemory !== undefined || memory.field0 !== NATIVE_RAW_MEMORY_VTABLE) {
+        call("freeRawMemory", memory);
+      } else free(memory);
+    }
     const osFlags = 0x2002 | ((flags & 1) ? 0x40 : 0) | ((flags & 2) ? 0x100 : 0);
     const handle = pointer(call("globalAlloc", osFlags, size > 1 ? size : 1));
     memory.field18 = handle;
@@ -121,5 +129,26 @@ export function createNativeRawMemory(world) {
     return pointer(memory.field4);
   }
 
-  return { construct, allocate, lock };
+  function unlock(memory) {
+    record(memory);
+    const count = signed(memory.fieldc);
+    if (count <= 0) return;
+    memory.fieldc = (count - 1) | 0;
+    if (count - 1 > 0) return;
+    const handle = pointer(memory.field18);
+    memory.field4 = null;
+    call("globalUnlock", handle);
+  }
+
+  function free(memory) {
+    record(memory);
+    while (signed(memory.fieldc) > 0) unlock(memory);
+    const handle = pointer(memory.field18);
+    if (!isNull(handle)) call("globalFree", handle);
+    memory.field18 = null;
+    memory.field8 = 0;
+    memory.fieldc = 0;
+  }
+
+  return { construct, allocate, lock, unlock, free };
 }

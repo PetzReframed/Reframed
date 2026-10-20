@@ -15,10 +15,16 @@ import { createNativeAlpoInitialization } from "./native-alpo-initialization.js"
 // Services are synchronous, this=world, actor-first unless already shared:
 // allocatePetGlobalStateMachine(actor,0x54) -> writable record/null
 // loadPetStateNames(actor,machine,resourceID,count) -> real XMemory/STBL loading
-// initPetLnzInfo(actor,data.field1414)
+// initPetLnzInfo(actor,data.field1414) ->4c7680 cleanup, NOT LnZ loading.
 // initPetScriptSprite(actor,path,lnz,name,id,mode): optional recovered default;
 // actual Ballz/resources, selector backing and shell/registry services remain required.
-// loadPetLinezFileStuff(actor,path) ->57d920
+// loadPetLinezFileStuff(actor,path) ->ENTIRE57d920, still required. That body
+// selects the breed/seed, calls4c7700 at57d98e, then validates/reloads geometry
+// and calls48ba90. There is no separately represented4c7700 callback here.
+// 4c7700(info,actor,name,seed) prepares libraries (4c6e60), clones into all
+// three LnZ members, then calls470390 for members1e274/3c4e8. The recovered
+// native-lnz-loading.load is ONLY470390; installing it as this service would
+// skip those real operations and use the wrong receiver/argument signature.
 // Existing reset helpers retain their smart-reference/MapFromUBall contracts.
 // nextRandom() and resolveReferenceLinkHead(resource,offset) use shared APIs.
 // Optional genuine overrides: resetLocomoteVariables/resetDockingVariables/

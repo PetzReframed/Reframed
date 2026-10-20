@@ -32,6 +32,8 @@ export const NATIVE_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5a94a0 })
 export const NATIVE_REFERENCE_LINK_BASE_VTABLE = Object.freeze({ address: 0x5a76ac });
 export const NATIVE_SPRITE_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5b57ec });
 export const NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE = Object.freeze({ address: 0x5b6400 });
+export const NATIVE_TEXTURE_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5ab574 });
+export const NATIVE_TEXTURE_CACHE_LINK_VTABLE = Object.freeze({ address: 0x5ab53c });
 
 // Synchronous world callbacks, required only on paths that invoke them:
 // resolveReferenceLinkHead(resource, signedAdjustedOffset) -> head object
@@ -65,7 +67,8 @@ const call = (world, name, ...args) => {
   return result;
 };
 const releasing = vtable => vtable === NATIVE_REFERENCE_LINK_VTABLE ||
-  vtable === NATIVE_SPRITE_REFERENCE_LINK_VTABLE || vtable === NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE;
+  vtable === NATIVE_SPRITE_REFERENCE_LINK_VTABLE || vtable === NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE ||
+  vtable === NATIVE_TEXTURE_REFERENCE_LINK_VTABLE || vtable === NATIVE_TEXTURE_CACHE_LINK_VTABLE;
 const known = vtable => releasing(vtable) || vtable === NATIVE_REFERENCE_LINK_BASE_VTABLE;
 
 // The next register can be captured before a vtable store (destructor).

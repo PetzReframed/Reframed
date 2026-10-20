@@ -316,9 +316,9 @@ export default async function runNativeGeometryRebuildTests(test, equal, assert)
     ["putOnAllClothing", ["node", "purge", "node", "purge", "header", "map", "size", "master", "mods", "added", "textures"]],
   ];
   for (const [name, prefix] of prefixes) {
-    await test(`Geometry rebuild: missing ${name} preserves exact completed prefix`, () => {
+    await test(`Geometry rebuild: unavailable ${name} preserves exact completed prefix`, () => {
       const f = fixture(), oldLinez = f.node.field184, oldMaster = f.node.field180;
-      delete f.world[name];
+      f.world[name] = null;
       throws(() => reload(f), name);
       same(labels(f), prefix);
       assert(f.node.field184 === (name === "purgeAllBallData" ? oldLinez : f.linez));
@@ -399,9 +399,9 @@ export default async function runNativeGeometryRebuildTests(test, equal, assert)
   });
 
   for (const name of ["initAddedBallz", "loadTextures"]) {
-    await test(`Geometry rebuild: clothesChanged missing ${name} preserves exact prefix`, () => {
+    await test(`Geometry rebuild: clothesChanged unavailable ${name} preserves exact prefix`, () => {
       const f = fixture();
-      delete f.world[name];
+      f.world[name] = null;
       throws(() => f.api.clothesChanged("node"), name);
       same(labels(f), name === "initAddedBallz" ? ["node"] : ["node", "added"]);
       equal(f.frames[0].field130, 1);

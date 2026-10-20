@@ -1,0 +1,302 @@
+import { createBorrowedNativeResourceLibrary, createNativeResourceLibrary } from "./native-resource-library.js";
+
+// Imported resource bytes only. Await acquisition/verification before XLoad.
+// This is NOT an engine world: compose hostServices with the caller's allocator,
+// error state, diagnostics, live globals and native-resource-library allocators.
+// library is an opaque borrowed root; constructors obtain native Large clones.
+// No module loading/unloading, heap success or global state is fabricated.
+const RESOURCE_LIMIT = 4 * 1024 * 1024;
+const TOTAL_LIMIT = 16 * 1024 * 1024;
+const MODULE_LIMIT = 512 * 1024 * 1024;
+const fail = message => { throw new Error(`Native texture resources: ${message}.`); };
+const object = value => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) fail("expected object");
+  return value;
+};
+const integer = (value, low, high) => {
+  if (!Number.isSafeInteger(value) || value < low || value > high) fail("integer outside bounds");
+  return value;
+};
+const nameKey = value => {
+  if (typeof value !== "string" || !/^[\x20-\x7e]{1,123}$/.test(value) || /[\\/]/.test(value)) {
+    fail("invalid bounded ANSI resource name");
+  }
+  return value.toUpperCase();
+};
+const digestText = value => {
+  if (typeof value !== "string" || !/^[0-9a-f]{64}$/.test(value)) fail("invalid SHA-256");
+  return value;
+};
+function breedIdentity(breedId) {
+  if (typeof breedId !== "string" || !/^(cat|dog)-[0-9a-f]{16}$/.test(breedId)) fail("invalid breedId");
+  return breedId.slice(0, 3);
+}
+async function sha256(bytes) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+// Validate without synthesizing a BMP file header around original DIB bytes.
+function validateBitmap(bytes) {
+  const file = bytes[0] === 66 && bytes[1] === 77, base = file ? 14 : 0;
+  if (bytes.length < base + 40) fail("truncated bitmap header");
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const width = view.getInt32(base + 4, true), height = view.getInt32(base + 8, true);
+  const colors = view.getUint32(base + 32, true) || 256;
+  if (view.getUint32(base, true) !== 40 || width <= 0 || height === 0 ||
+      width * Math.abs(height) > 1024 * 1024 || view.getUint16(base + 12, true) !== 1 ||
+      view.getUint16(base + 14, true) !== 8 || view.getUint32(base + 16, true) !== 0 ||
+      colors > 256) fail("requires bounded uncompressed indexed bitmap");
+  const paletteEnd = base + 40 + colors * 4;
+  const start = file ? view.getUint32(10, true) : paletteEnd;
+  const stride = Math.ceil(width / 4) * 4;
+  if (start < paletteEnd || start + stride * Math.abs(height) > bytes.length) fail("truncated bitmap pixels/palette");
+  for (let y = 0; y < Math.abs(height); y++) {
+    for (let x = 0; x < width; x++) if (bytes[start + y * stride + x] >= colors) fail("pixel exceeds palette");
+  }
+}
+
+function lnzResourceName(path) {
+  if (typeof path !== "string" || !/^[\x20-\x7e]{1,259}$/.test(path) || /[/:]/.test(path) ||
+      path.split("\\").some(part => part === "." || part === "..")) fail("unsupported LnZ resource reference");
+  const name = path.slice(path.lastIndexOf("\\") + 1);
+  if (!/\.lnz$/i.test(name)) fail("unsupported LnZ resource reference");
+  return nameKey(name.slice(0, -4));
+}
+
+// This proves static dependency closure, not LnZ parsing or variation selection.
+// Payload bytes remain untouched; only XLoad's rt path may strip CR/append NUL.
+function lnzInventory(bytes) {
+  if (!bytes.length || bytes.some(byte => ![9, 10, 13].includes(byte) && (byte < 32 || byte >= 127))) {
+    fail("LnZ requires bounded ASCII text without NUL");
+  }
+  let section = "", adult = false, directives = false;
+  const references = new Map();
+  for (let line of new TextDecoder().decode(bytes).replaceAll("\r", "").split("\n")) {
+    line = line.replace(/^[ \t\v\f]+/, "");
+    if (line.startsWith(";") || line.startsWith("//")) continue;
+    if (line.startsWith("[")) {
+      if (!line.includes("]")) fail("unterminated LnZ header");
+      section = line.slice(0, line.indexOf("]") + 1);
+      adult ||= section === "[Ballz Info]";
+      if (["[Default Linez File]", "[Little one]"].includes(section) && directives) {
+        fail("LnZ dependency after random directives is unprovable");
+      }
+    } else if (!line) section = "";
+    else if (line.startsWith("#")) {
+      directives = true;
+      if (["[Default Linez File]", "[Little one]"].includes(section)) fail("conditional LnZ dependency is unprovable");
+    } else if (["[Default Linez File]", "[Little one]"].includes(section)) {
+      if (references.has(section)) fail("requires a single static LnZ dependency per header");
+      if (section === "[Little one]") {
+        const comment = line.search(/;|\/\//);
+        if (comment >= 0) line = line.slice(0, comment).replace(/[ \t]+$/, "");
+      }
+      references.set(section, lnzResourceName(line));
+    }
+  }
+  return { adult, references };
+}
+
+export function createNativeTextureResourcesFromPayload(options) {
+  return createNativeResourcesFromPayload(options, false);
+}
+
+export function createNativeLnzResourcesFromPayload(options) {
+  return createNativeResourcesFromPayload(options, true);
+}
+
+async function createNativeResourcesFromPayload({ payload, breedId, signal }, includeLnz) {
+  signal?.throwIfAborted();
+  const species = breedIdentity(breedId), packet = object(payload);
+  if (packet.version !== 1 || packet.scope !== (includeLnz ? "breed-lnz-resources" : "breed-texture-list") ||
+      packet.breedId !== breedId || packet.species !== species) fail("packet identity/version mismatch");
+  const lnz = includeLnz ? Object.freeze({ entry: object(packet.lnz).entry }) : null;
+  const entryName = includeLnz ? lnzResourceName(lnz.entry) : null;
+  if (includeLnz && /\\/.test(lnz.entry)) fail("LnZ entry must be a breed resource basename");
+  if (!Array.isArray(packet.textures) || packet.textures.length > 256 ||
+      !Array.isArray(packet.modules) || packet.modules.length !== 3) fail("invalid texture/module inventory");
+  const names = new Set();
+  const textures = packet.textures.map((row, index) => {
+    object(row);
+    if (row.index !== index || row.type !== "BMP" || !Number.isInteger(row.mode) ||
+        row.mode < 0 || row.mode >= 150 || (row.mode >= 2 && row.mode < 10)) fail("invalid texture declaration");
+    const name = nameKey(row.name);
+    names.add(name);
+    return Object.freeze({ index, name, type: "BMP", mode: row.mode });
+  });
+  const folder = species === "cat" ? "Catz" : "Dogz";
+  const expected = [null, `${folder} 5 Rez.dll`, "Petz 5 Rez.dll"];
+  let total = 0, count = 0;
+  const found = new Set(), jobs = [];
+  // Reserve every encoded byte before decoding or awaiting, and snapshot every
+  // supplied value so caller mutation during digest awaits cannot redirect IO.
+  const modules = packet.modules.map((row, index) => {
+    object(row);
+    if (typeof row.container !== "string" || (index === 0
+      ? !new RegExp(`^${folder}/[^/\\\\:]+\\.${species}$`).test(row.container)
+      : row.container !== expected[index]) || /[\x00-\x1f]/.test(row.container)) fail("unexpected module owner/order");
+    const size = integer(row.size, 1, MODULE_LIMIT), digest = digestText(row.sha256);
+    if (!Array.isArray(row.resources) || row.resources.length > 256) fail("invalid resource inventory");
+    const module = Object.freeze({ container: row.container, size, sha256: digest });
+    const identities = new Set();
+    for (const resource of row.resources) {
+      object(resource);
+      const name = nameKey(resource.name);
+      const type = resource.type;
+      if (!(type === "BMP" && names.has(name)) && !(includeLnz && type === "LNZ")) fail("undeclared resource identity");
+      const key = `${type}:${name}`;
+      if (identities.has(key)) fail("duplicate resource identity");
+      identities.add(key);
+      if (typeof resource.language !== "string" || !/^[0-9]{1,5}$/.test(resource.language) ||
+          Number(resource.language) > 65535) fail("invalid resource language");
+      const length = integer(resource.size, 1, RESOURCE_LIMIT);
+      integer(resource.offset, 0, size - length);
+      total += length;
+      if (total > TOTAL_LIMIT || ++count > 768) fail("packet exceeds resource budget");
+      const encoded = resource.encoded;
+      if (typeof encoded !== "string" || encoded.length !== 4 * Math.ceil(length / 3)) {
+        fail("invalid bounded base64");
+      }
+      jobs.push({ module, name, key, encoded, length, sha256: digestText(resource.sha256),
+        metadata: Object.freeze({ name: resource.name, type, language: resource.language,
+          offset: resource.offset, size: length, sha256: resource.sha256, container: row.container }) });
+      if (type === "BMP") found.add(name);
+    }
+    return module;
+  });
+  if ([...names].some(name => !found.has(name))) fail("declared texture resource is missing");
+  const filename = modules[0].container.slice(folder.length + 1);
+  const ownerId = (await sha256(new TextEncoder().encode(filename.toLowerCase()))).slice(0, 16);
+  if (`${species}-${ownerId}` !== breedId) fail("breed container identity mismatch");
+  const resourceRecords = new Map(), moduleResources = new Map(modules.map(module => [module, new Map()]));
+  for (const job of jobs) {
+    signal?.throwIfAborted();
+    const padding = (3 - job.length % 3) % 3;
+    if (!job.encoded.endsWith("=".repeat(padding)) ||
+        /[^A-Za-z0-9+/]/.test(job.encoded.slice(0, job.encoded.length - padding))) fail("invalid bounded base64");
+    const decoded = atob(job.encoded);
+    if (decoded.length !== job.length || btoa(decoded) !== job.encoded) fail("noncanonical base64 or size mismatch");
+    const bytes = Uint8Array.from(decoded, char => char.charCodeAt(0));
+    if (await sha256(bytes) !== job.sha256) fail("resource SHA-256 mismatch");
+    signal?.throwIfAborted();
+    if (job.metadata.type === "BMP") validateBitmap(bytes);
+    else job.lnz = lnzInventory(bytes);
+    const resource = job.metadata;
+    resourceRecords.set(resource, { module: job.module, bytes });
+    moduleResources.get(job.module).set(job.key, resource);
+  }
+  if (includeLnz) {
+    const lnzJobs = jobs.filter(job => job.lnz);
+    const adults = lnzJobs.filter(job => job.module === modules[0] && job.lnz.adult);
+    if (adults.length !== 1 || adults[0].name !== entryName) fail("ambiguous or missing breed LnZ entry");
+    const resolve = name => lnzJobs.find(job => job.name === name);
+    const pending = lnzJobs.filter(job => job.module === modules[0]), reached = new Set();
+    for (let index = 0; index < pending.length; index++) {
+      const job = pending[index];
+      if (reached.has(job)) continue;
+      reached.add(job);
+      for (const target of job.lnz.references.values()) {
+        const dependency = resolve(target);
+        if (!dependency) fail("missing allowlisted LnZ dependency");
+        pending.push(dependency);
+      }
+    }
+    if (reached.size !== lnzJobs.length) fail("undeclared LnZ resource outside dependency closure");
+    for (let job of lnzJobs) {
+      const chain = new Set();
+      while (job.lnz.references.has("[Default Linez File]")) {
+        if (chain.has(job)) fail("LnZ default linez dependency cycle");
+        chain.add(job);
+        job = resolve(job.lnz.references.get("[Default Linez File]"));
+      }
+    }
+  }
+  signal?.throwIfAborted();
+  const library = Object.freeze({ breedId }), leases = new Map();
+  const borrowedLibrary = createBorrowedNativeResourceLibrary(modules), libraries = new Set();
+  let libraryClones = 0, libraryDeletes = 0;
+  let loads = 0, releases = 0, loadedBytes = 0;
+  const resourceRecord = (module, resource) => {
+    const record = resourceRecords.get(resource);
+    if (!record || record.module !== module) fail("foreign module/resource handle");
+    return record;
+  };
+  const lease = handle => {
+    const bytes = leases.get(handle);
+    if (!bytes) fail("foreign or released resource handle");
+    return bytes;
+  };
+  const hostServices = Object.freeze({
+    getRawMemoryLibrary(value) {
+      if (value !== library && !libraries.has(value)) fail("foreign resource library");
+      const clone = createNativeResourceLibrary(this).clone(value === library ? borrowedLibrary : value);
+      if (clone !== null && clone !== 0) { libraries.add(clone); libraryClones++; }
+      return clone;
+    },
+    getRawMemoryLibraryHandles(value) {
+      if (value === library) return [...modules, null];
+      if (!libraries.has(value)) fail("foreign resource library");
+      return createNativeResourceLibrary(this).handles(value);
+    },
+    deleteRawMemoryLibrary(value, flags) {
+      if (!libraries.has(value)) fail("foreign or borrowed resource library");
+      const result = createNativeResourceLibrary(this).deleteLibrary(value, flags);
+      if (flags & 1) { libraries.delete(value); libraryDeletes++; }
+      return result;
+    },
+    findResource(module, name, type) {
+      const resources = moduleResources.get(module);
+      if (!resources) fail("foreign module handle");
+      if (typeof type !== "string") fail("resource type must be a string");
+      const kind = type.toUpperCase();
+      return kind === "BMP" || (includeLnz && kind === "LNZ")
+        ? resources.get(`${kind}:${nameKey(name)}`) ?? null : null;
+    },
+    sizeofResource(module, resource) { return resourceRecord(module, resource).bytes.length; },
+    loadResource(module, resource) {
+      const source = resourceRecord(module, resource).bytes;
+      if (loadedBytes + source.length > TOTAL_LIMIT || leases.size >= 768) fail("loaded resource budget exceeded");
+      const bytes = source.slice();
+      const handle = Object.freeze({});
+      leases.set(handle, bytes);
+      loadedBytes += bytes.length;
+      loads++;
+      return handle;
+    },
+    lockResource(handle) { return lease(handle); },
+    freeResource(handle) {
+      loadedBytes -= lease(handle).length;
+      leases.delete(handle);
+      releases++;
+      return true;
+    },
+  });
+  return Object.freeze({
+    breedId, species, library, modules: Object.freeze(modules), textures: Object.freeze(textures), hostServices,
+    ...(includeLnz ? { lnz } : {}),
+    diagnostics: () => ({ sourceBytes: total, resources: count, loads, releases, outstandingLoads: leases.size,
+      libraryClones, libraryDeletes, outstandingLibraries: libraries.size }),
+  });
+}
+
+export async function loadNativeTextureResources({ breedId, fetchImpl = globalThis.fetch, signal }) {
+  return loadNativeResources({ breedId, fetchImpl, signal }, false);
+}
+
+export async function loadNativeLnzResources({ breedId, fetchImpl = globalThis.fetch, signal }) {
+  return loadNativeResources({ breedId, fetchImpl, signal }, true);
+}
+
+async function loadNativeResources({ breedId, fetchImpl, signal }, includeLnz) {
+  breedIdentity(breedId);
+  signal?.throwIfAborted();
+  if (typeof fetchImpl !== "function") fail("fetch implementation is required");
+  const route = includeLnz ? "native-lnz-resources" : "native-texture-resources";
+  const response = await fetchImpl(`/api/${route}/${encodeURIComponent(breedId)}`, { signal });
+  signal?.throwIfAborted();
+  if (!response.ok) fail(`HTTP ${response.status}`);
+  const payload = await response.json();
+  signal?.throwIfAborted();
+  return createNativeResourcesFromPayload({ payload, breedId, signal }, includeLnz);
+}

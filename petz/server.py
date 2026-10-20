@@ -17,6 +17,7 @@ from petz.scp import ScriptLibrary
 from petz.textures import TEXTURE_ROOT, TextureLibrary
 from petz.ui_assets import ToolboxAssets
 from petz.cursor import CursorAssets
+from petz.native_palette_resources import native_palette_sources
 
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
@@ -164,6 +165,40 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/native-alpo-initialization.js": ("native-alpo-initialization.js", "text/javascript; charset=utf-8"),
           "/native-alpo-id-allocation.js": ("native-alpo-id-allocation.js", "text/javascript; charset=utf-8"),
           "/native-ballz-initialization.js": ("native-ballz-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-ballz-header.js": ("native-ballz-header.js", "text/javascript; charset=utf-8"),
+          "/native-memory-loading.js": ("native-memory-loading.js", "text/javascript; charset=utf-8"),
+          "/native-texture-ownership.js": ("native-texture-ownership.js", "text/javascript; charset=utf-8"),
+          "/native-texture-images.js": ("native-texture-images.js", "text/javascript; charset=utf-8"),
+          "/native-texture-sources.js": ("native-texture-sources.js", "text/javascript; charset=utf-8"),
+          "/native-texture-bitmap.js": ("native-texture-bitmap.js", "text/javascript; charset=utf-8"),
+          "/native-texture-dib.js": ("native-texture-dib.js", "text/javascript; charset=utf-8"),
+          "/native-texture-loading.js": ("native-texture-loading.js", "text/javascript; charset=utf-8"),
+          "/native-texture-drawing.js": ("native-texture-drawing.js", "text/javascript; charset=utf-8"),
+          "/native-texture-dib-drawing.js": ("native-texture-dib-drawing.js", "text/javascript; charset=utf-8"),
+          "/native-texture-codec.js": ("native-texture-codec.js", "text/javascript; charset=utf-8"),
+          "/native-texture-conversion.js": ("native-texture-conversion.js", "text/javascript; charset=utf-8"),
+          "/native-texture-sprite.js": ("native-texture-sprite.js", "text/javascript; charset=utf-8"),
+          "/native-texture-sprite-pixels.js": ("native-texture-sprite-pixels.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-textures.js": ("native-lnz-textures.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-texture-row.js": ("native-lnz-texture-row.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-sections.js": ("native-lnz-sections.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-loading.js": ("native-lnz-loading.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-ball-groups.js": ("native-lnz-ball-groups.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-movement.js": ("native-lnz-movement.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-whiskers.js": ("native-lnz-whiskers.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-scalar-overrides.js": ("native-lnz-scalar-overrides.js", "text/javascript; charset=utf-8"),
+          "/native-palette-state.js": ("native-palette-state.js", "text/javascript; charset=utf-8"),
+          "/native-palette-resources.js": ("native-palette-resources.js", "text/javascript; charset=utf-8"),
+          "/tests/native-palette-browser.test.js": (WEB_ROOT.parent / "tests" / "native-palette-browser.test.js", "text/javascript; charset=utf-8"),
+          "/tests/native-lnz-resource-browser.test.js": (WEB_ROOT.parent / "tests" / "native-lnz-resource-browser.test.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-parser.js": ("native-lnz-parser.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-resource.js": ("native-lnz-resource.js", "text/javascript; charset=utf-8"),
+          "/native-resource-library.js": ("native-resource-library.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-section-ordering.js": ("native-lnz-section-ordering.js", "text/javascript; charset=utf-8"),
+          "/native-bitmap-surface.js": ("native-bitmap-surface.js", "text/javascript; charset=utf-8"),
+          "/native-texture-resources.js": ("native-texture-resources.js", "text/javascript; charset=utf-8"),
+          "/tests/native-texture-loading.test.js": (WEB_ROOT.parent / "tests" / "native-texture-loading.test.js", "text/javascript; charset=utf-8"),
+          "/native-ballz-textures.js": ("native-ballz-textures.js", "text/javascript; charset=utf-8"),
           "/native-goal-insertion.js": ("native-goal-insertion.js", "text/javascript; charset=utf-8"),
           "/native-script-sprite-construction.js": ("native-script-sprite-construction.js", "text/javascript; charset=utf-8"),
           "/native-lnz-construction.js": ("native-lnz-construction.js", "text/javascript; charset=utf-8"),
@@ -531,6 +566,26 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     if animation is None:
                         raise RequestError("Texture body preview requires animation")
                     self.send_json(200, store.texture_model(breed_id, animation, variation_seed=query_variation_seed(query)))
+                elif parsed.path == "/api/native-palette-sources":
+                    if parsed.query:
+                        raise RequestError("Native palette sources do not accept query parameters")
+                    self.send_json(200, native_palette_sources(store))
+                elif parsed.path.startswith("/api/native-lnz-resources/"):
+                    breed_id = parsed.path.removeprefix("/api/native-lnz-resources/")
+                    if breed_id not in store.breeds:
+                        self.send_json(404, {"error": "Unknown breed"})
+                        return
+                    if parsed.query:
+                        raise RequestError("Native LnZ resources do not accept query parameters")
+                    self.send_json(200, textures.native_lnz_resources(breed_id))
+                elif parsed.path.startswith("/api/native-texture-resources/"):
+                    breed_id = parsed.path.removeprefix("/api/native-texture-resources/")
+                    if breed_id not in store.breeds:
+                        self.send_json(404, {"error": "Unknown breed"})
+                        return
+                    if parsed.query:
+                        raise RequestError("Native texture resources do not accept query parameters")
+                    self.send_json(200, textures.native_resources(breed_id))
                 elif parsed.path.startswith("/api/raw-frame-directory/"):
                     breed_id = parsed.path.removeprefix("/api/raw-frame-directory/")
                     if breed_id not in store.breeds:

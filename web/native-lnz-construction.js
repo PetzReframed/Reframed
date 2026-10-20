@@ -1,6 +1,7 @@
 import { createNativeCartesianPoseState } from "./native-cartesian-pose-cache.js";
 import { createNativeBallStateConstruction } from "./native-ball-state-construction.js";
 import { createNativeReferenceLink } from "./native-reference-link.js";
+import { createNativeTextureOwnership } from "./native-texture-ownership.js";
 
 // Read-only original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -34,7 +35,8 @@ import { createNativeReferenceLink } from "./native-reference-link.js";
 // Non-fresh paths retain real, REQUIRED dependencies, never silent stubs:
 // invokeNativeLnzSourceVirtual8(source) -> pointer/null (46db61; NOT a
 // memcpy/copy-construction assumption about the unknown polymorphic source).
-// destroyNativeLnzOwnedEntry(entry,1) -> ignored [42b1ee, virtual +0].
+// Optional destroyNativeLnzOwnedEntry(entry,1) overrides42b1ee virtual+0;
+// known textures default to native-texture-ownership.js destruction.
 // destroyNativeLnzClothing(resource,1) -> ignored [474e50, ENTIRE deleting
 // destructor, including 474e90 and allocation release].
 // destroyNativeLnzAuxiliary(resource,1) -> ignored [474e70, ENTIRE deleting
@@ -273,7 +275,8 @@ export function createNativeLnzConstruction(world) {
       const entry = allocation?.[index];
       if (entry !== null) {
         object(entry, `owned entry ${index}`);
-        call("destroyNativeLnzOwnedEntry", entry, 1);
+        if (world?.destroyNativeLnzOwnedEntry === undefined) createNativeTextureOwnership(world).destroy(entry, 1);
+        else call("destroyNativeLnzOwnedEntry", entry, 1);
         allocation[index] = null;
       }
     }

@@ -4,6 +4,8 @@ import { createNativeBaseBallSizes } from "./native-base-ball-sizes.js";
 import { createNativeBallzFrameAllocation } from "./native-ballz-frame-allocation.js";
 import { createNativeAddedBallInitialization } from "./native-added-ball-initialization.js";
 import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-memory.js";
+import { createNativeBallzHeader } from "./native-ballz-header.js";
+import { createNativeBallzTextures } from "./native-ballz-textures.js";
 
 // Read-only Petz 5.exe evidence (complete bodies, not prefixes) lives in
 // test_native_ballz_initialization.py. 453920 constructs 0xb220 bytes;
@@ -24,17 +26,17 @@ import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-me
 // allocations, in order 138,144,10dc; null is retained, NOT a constructor fault).
 // invokeNativeBallzSourceVirtual8(actor,source) -> actual pointer/null, only
 // for nonnull source; defaults to shared getRawMemoryLibrary(source) virtual+8.
-// loadNativeBallzHeader(actor,node) -> ignored: ENTIRE 4519b0 resource loader,
+// Optional loadNativeBallzHeader(actor,node) -> ignored: ENTIRE 4519b0 resource loader,
 // including previous BHD destruction, XMemory allocation/load/lock, validation,
 // live field150/154/158/15c and vectors, unlock and failure behavior. Must load
-// actual resources; no assumed species/header/count/default success.
+// actual resources; defaults to createNativeBallzHeader (see its IO services).
 // Optional lockNativeBallzHeader(actor,memory,0,0) -> original live
 // Uint8Array/DataView (4426b0); defaults to createNativeRawMemory.lock.
 // Optional unlockNativeBallzHeader(actor,memory) -> ignored (442700); default
 // recovered unlock decrements fieldc, clears field4, then globalUnlock(handle).
 // getGlobalBallGroupMaster(actor) -> actual nonnull s_Global identity (663150).
-// loadNativeBallzTextures(actor,node,false) -> ignored: ENTIRE 454120 texture
-// vector resize, real 42b4f0 texture copy/allocation and old texture destruction.
+// Optional loadNativeBallzTextures(actor,node,false) overrides 454120 texture
+// ownership; defaults to native-ballz-textures.js, including real clone ownership.
 // destroyNativeScriptBallz(old,1) -> ignored: shared actor-free deleting ABI.
 // Unknown LnZ reference vtables require linkBallStateResource(link,vtable,node,
 // 0x168), the existing actor-free reference-link ABI; known LnZ vtables use
@@ -158,16 +160,6 @@ export function createNativeBallzInitialization(actor, world) {
   }, ...args);
   cacheWorld.lockRawFrameScratch = (...args) => use("lockRawFrameScratch", memory.lock, ...args);
   const cache = createNativeBallzFrameAllocation(cacheWorld);
-  function unlockMemory(receiver) {
-    object(receiver, "XMemory receiver");
-    const count = signed(receiver.fieldc, "XMemory lock count");
-    if (count <= 0) return;
-    receiver.fieldc = (count - 1) | 0;
-    if (count - 1 > 0) return;
-    const handle = receiver.field18;
-    receiver.field4 = null;
-    call("globalUnlock", handle);
-  }
   function vector(node, pointer, count, capacity) {
     node[pointer] = null;
     node[count] = 0;
@@ -253,7 +245,7 @@ export function createNativeBallzInitialization(actor, world) {
     object(node.fieldc, "Ballz owner").field184 = lnz;
     copyString(node, "field14", path, 0x104);
     copyString(node, "field118", name, 0x20);
-    invoke("loadNativeBallzHeader", node);
+    use("loadNativeBallzHeader", (_actor, value) => createNativeBallzHeader(actor, world).load(value), actor, node);
     const params = node.field184;
     if (params !== null) {
       object(params, "live LnZ or null");
@@ -288,7 +280,7 @@ export function createNativeBallzInitialization(actor, world) {
       sizes[index] = data.getInt16(0x26 + index * 2, true);
       index++;
     }
-    use("unlockNativeBallzHeader", (_actor, value) => unlockMemory(value), actor, node.field164);
+    use("unlockNativeBallzHeader", (_actor, value) => memory.unlock(value), actor, node.field164);
     const master = invoke("getGlobalBallGroupMaster");
     if (master === null || master === undefined || master === 0) fail("global ball group master");
     node.field180 = master;
@@ -296,7 +288,8 @@ export function createNativeBallzInitialization(actor, world) {
     createNativeBaseBallSizes(actor, captured).initialize(node);
     cache.setup(node);
     createNativeAddedBallInitialization(actor, captured).initialize(node);
-    invoke("loadNativeBallzTextures", node, false);
+    use("loadNativeBallzTextures", (_actor, value, clothesOnly) =>
+      createNativeBallzTextures(actor, world).load(value, clothesOnly), actor, node, false);
   }
   return { construct, init };
 }
