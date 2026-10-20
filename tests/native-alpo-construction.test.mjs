@@ -140,8 +140,8 @@ test("identifier constructor clears exact byte ranges and leaves padding and all
   }
 });
 
-test("missing/async ScriptSprite service fails at the genuine call after virtual-base stores", () => {
-  for (const callback of [undefined, () => Promise.resolve()]) {
+test("explicit ScriptSprite overrides must be callable and synchronous", () => {
+  for (const callback of [null, () => Promise.resolve()]) {
     const f = fixture();
     f.world.constructNativeScriptSprite = callback;
     assert.throws(f.run, /constructNativeScriptSprite/);

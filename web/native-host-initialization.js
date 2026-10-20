@@ -1,0 +1,140 @@
+import { createNativeScriptStorage } from "./native-script-storage.js";
+
+// InitHost 4c0790..4c08d2, OnceOnly option initialization 4c08e0..4c09b0.
+// Known Host/Alpo/Character/Pet tables use the same option reader and the actual
+// empty +1c implementation (519180, RET 8). Unknown RTTI/virtuals require services.
+// actor-first synchronous services: castNativeHost(host,"Area"/"AlpoSprite"),
+// readNativeHostOption(key,cell,4,3,0), writeNativeHostOption(key,cell,4,3),
+// getScriptCallbackGlobals(), initNativeHostOptions(host), and
+// setNativeHostOnceOnly(host,value,explicit,vtable). Option cells expose signed field0;
+// keys are byte strings, not Unicode-normalized names. Only unknown casts and
+// virtuals require their services; read/write options always need real storage.
+// Shared allocateNativePetConstruction(bytes)/freeNativePetConstruction(value)
+// retain their actor-less ABI. Host fields and caller-owned byte backing remain
+// live. Vector elements are DWORD values/pointers, not cloned sprite records.
+const tables = new Set([0x5b6930, 0x5b54dc, 0x5b7614, 0x5b7df4]);
+const fail = name => { throw new Error(`Native Host initialization requires ${name}.`); };
+const record = (value, name) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
+  return value;
+};
+const signed = (value, name) => {
+  if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) fail(`signed ${name}`);
+  return value;
+};
+const byte = (value, name) => {
+  if (typeof value === "boolean") return Number(value);
+  if (!Number.isInteger(value) || value < 0 || value > 255) fail(`byte ${name}`);
+  return value;
+};
+function cString(backing) {
+  if (!Array.isArray(backing) && !(backing instanceof Uint8Array)) fail("C-string byte backing");
+  let result = "";
+  for (let i = 0; i < backing.length; i++) {
+    const value = byte(backing[i], "C string");
+    if (!value) return result;
+    result += String.fromCharCode(value);
+  }
+  fail("terminated C string");
+}
+function writeString(backing, text) {
+  if (!Array.isArray(backing) && !(backing instanceof Uint8Array)) fail("writable C-string backing");
+  for (let i = 0; i <= text.length; i++) {
+    if (i >= backing.length) fail("sufficient C-string backing");
+    backing[i] = i === text.length ? 0 : text.charCodeAt(i);
+  }
+}
+
+export function createNativeHostInitialization(actor, world) {
+  const storage = createNativeScriptStorage(actor, world);
+  const invoke = (name, ...args) => {
+    if (typeof world?.[name] !== "function") fail(name);
+    const value = world[name](...args);
+    if (value && typeof value.then === "function") fail(`synchronous ${name}`);
+    return value;
+  };
+  const call = (name, ...args) => invoke(name, actor, ...args);
+  function cast(host, type) {
+    if (world?.castNativeHost !== undefined) return call("castNativeHost", host, type);
+    const address = host.field0?.address;
+    if (!tables.has(address)) fail("castNativeHost for unknown RTTI");
+    if (address === 0x5b6930 || type === "Area") return null;
+    if (actor?.execution?.field3430 !== host) fail("owning AlpoSprite for embedded Host");
+    return actor;
+  }
+  const shellValue = () => signed(record(call("getScriptCallbackGlobals"), "shell").field278, "shell.field278");
+  function setOnceOnly(host, value, explicit, vtable = host.field0) {
+    if (world?.setNativeHostOnceOnly !== undefined || !tables.has(vtable?.address)) {
+      call("setNativeHostOnceOnly", host, value, explicit, vtable);
+    }
+  }
+  function initOptions(host) {
+    record(host, "Host");
+    const key = `Host ${cString(host.field9)}'s OnceOnly`;
+    if (key.length >= 256) fail("256-byte option key backing");
+    const cell = { field0: -1 };
+    call("readNativeHostOption", key, cell, 4, 3, 0);
+    const value = signed(cell.field0, "stored OnceOnly");
+    if (value === -1) {
+      const vtable = host.field0;
+      setOnceOnly(host, shellValue(), 0, vtable);
+    }
+    else if (value === 0) {
+      if (shellValue() !== 0) setOnceOnly(host, 1, 1);
+    } else if (value === 1 && shellValue() !== 1) setOnceOnly(host, 0, 1);
+    cell.field0 = shellValue();
+    call("writeNativeHostOption", key, cell, 4, 3);
+  }
+  function slot(array, index) {
+    if (!Array.isArray(array) || index < 0 || index >= array.length) fail("allocated Host pointer backing");
+    return index;
+  }
+  function resize(host, count) {
+    signed(count, "Host list count");
+    const capacity = signed(host.field118, "Host list capacity");
+    if (count > capacity) {
+      const old = host.field110;
+      host.field118 = Math.max(count, 1, (capacity * 2) | 0);
+      const allocated = invoke("allocateNativePetConstruction", (host.field118 * 4) >>> 0);
+      if (allocated !== null && (!allocated || typeof allocated !== "object")) fail("allocation or null");
+      const length = signed(host.field114, "Host list length");
+      host.field110 = allocated;
+      storage.zeroWords(allocated, length);
+      const copied = signed(host.field114, "Host copy length"), destination = host.field110;
+      for (let i = 0; i < copied; i++) {
+        if (i >= 1048576) fail("bounded Host pointer walk");
+        destination[slot(destination, i)] = old[slot(old, i)];
+      }
+      signed(host.field114, "Host free length");
+      if (old === undefined) fail("old Host allocation");
+      if (old !== null) invoke("freeNativePetConstruction", old);
+    }
+    const length = signed(host.field114, "Host list length");
+    const destination = length < count ? host.field110 : null;
+    for (let i = length; i < count; i++) {
+      if (i - length >= 1048576) fail("bounded Host pointer walk");
+      destination[slot(destination, i)] = 0;
+    }
+    host.field114 = count;
+  }
+  function init(host, type, enabled, count) {
+    record(host, "Host");
+    const area = cast(host, "Area"), alpo = cast(host, "AlpoSprite");
+    if (area !== null) writeString(host.field9, cString(record(area, "Area").field32a));
+    if (alpo !== null) {
+      const state = record(record(alpo, "AlpoSprite").execution, "AlpoSprite.execution");
+      const id = signed(state.field3694, "AlpoSprite ID");
+      if (id < -32768 || id > 32767) fail("AlpoSprite WORD ID");
+      writeString(host.field9, `${cString(state.field3696)} ${id}`);
+    }
+    const active = byte(enabled, "Host enabled");
+    host.flag109 = active;
+    host.flag8 = 1;
+    host.field10c = signed(type, "Host type");
+    if (active) resize(host, count);
+    if (world?.initNativeHostOptions !== undefined || !tables.has(host.field0?.address)) {
+      call("initNativeHostOptions", host);
+    } else initOptions(host);
+  }
+  return { init, initOptions };
+}

@@ -247,7 +247,7 @@ test("null nonzero trait allocation stops at native memset with the completed pr
   assert.equal(Object.hasOwn(info, "field1408"), false);
 });
 
-test("missing or asynchronous LnZ boundaries fail rather than fake completion", () => {
+test("explicit LnZ overrides must be callable and synchronous", () => {
   for (const async of [false, true]) {
     const f = fixture();
     if (async) {
@@ -255,7 +255,7 @@ test("missing or asynchronous LnZ boundaries fail rather than fake completion", 
         lnz.partial = 17;
         return Promise.resolve();
       };
-    } else delete f.world.constructNativePetzInfoLnz;
+    } else f.world.constructNativePetzInfoLnz = null;
     assert.throws(f.run, /constructNativePetzInfoLnz/);
     assert.equal(f.info.field0, T.intermediate);
     assert.equal(f.info.field1408.field0, T.headBase);

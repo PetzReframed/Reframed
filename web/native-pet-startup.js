@@ -5,6 +5,7 @@ import { createNativeLayeredActions } from "./native-layered-actions.js";
 import { createNativeReferenceLink, clearNativeReferenceTarget } from "./native-reference-link.js";
 import { constructNativeGlobalPetStateMachine } from "./native-pet-state.js";
 import { createNativePetManagers } from "./native-pet-managers.js";
+import { createNativeAlpoInitialization } from "./native-alpo-initialization.js";
 
 // SetStateMachine 4d0c10..4d0d0e; SetBaseVariables 4d0e20..4d114e;
 // SetFudgerValues 4d0d60..4d0e18; SetPetManagers 4d1150..4d124b;
@@ -14,7 +15,9 @@ import { createNativePetManagers } from "./native-pet-managers.js";
 // Services are synchronous, this=world, actor-first unless already shared:
 // allocatePetGlobalStateMachine(actor,0x54) -> writable record/null
 // loadPetStateNames(actor,machine,resourceID,count) -> real XMemory/STBL loading
-// initPetLnzInfo(actor,data.field1414), initPetScriptSprite(actor,path,lnz,name,id,mode)
+// initPetLnzInfo(actor,data.field1414)
+// initPetScriptSprite(actor,path,lnz,name,id,mode): optional recovered default;
+// actual Ballz/resources, selector backing and shell/registry services remain required.
 // loadPetLinezFileStuff(actor,path) ->57d920
 // Existing reset helpers retain their smart-reference/MapFromUBall contracts.
 // nextRandom() and resolveReferenceLinkHead(resource,offset) use shared APIs.
@@ -91,7 +94,8 @@ export function createNativePetStartup(actor, world) {
     signed(species, "species");
     if (species === 0 || species === 1) {
       const kind = species === 0 ? "Cat" : "Dog";
-      call("initPetScriptSprite", `\\PtzFiles\\${kind}\\`, record(data().field1414, "LnzInfo"),
+      virtual("initPetScriptSprite", createNativeAlpoInitialization(actor, world).initScriptSprite,
+        `\\PtzFiles\\${kind}\\`, record(data().field1414, "LnzInfo"),
         kind, 0x4be4, 0);
     }
   }

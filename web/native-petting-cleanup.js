@@ -59,7 +59,7 @@ export function zeroNativeInteractionToken(token) {
   }
 }
 
-// PlanToken 519a30/519eb0/51a060, GoalToken 51a2f0/51a880 and the
+// PlanToken 519a30/519eb0/51a060, GoalToken 51a2f0/51a460/51a880 and the
 // inlined last-goal constructor in GoalManager 51b170 share this live storage.
 export function createNativeGoalTokens(actor, world) {
   const interaction = createNativeInteractionTokens(world);
@@ -72,6 +72,12 @@ export function createNativeGoalTokens(actor, world) {
     return value;
   };
   const member = (owner, name) => object(owner[name] ?? (owner[name] = {}), name);
+  const signed = (value, name) => {
+    if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) {
+      throw new Error(`Native goal token requires signed ${name}.`);
+    }
+    return value;
+  };
   const call = (name, token) => {
     if (typeof world?.[name] !== "function") throw new Error(`Native goal token requires ${name}.`);
     const result = world[name](actor, token);
@@ -146,6 +152,38 @@ export function createNativeGoalTokens(actor, world) {
     initializePlan(plan, planVtable);
     return token;
   }
+  function copyReference(source, destination = {}) {
+    destination.field8 = destination; destination.field4 = destination;
+    const target = object(source, "reference argument").fieldc;
+    destination.fieldc = null; destination.field0 = NATIVE_SPRITE_REFERENCE_LINK_VTABLE;
+    links.assign(destination, target);
+    return destination;
+  }
+  function retireArgument(ref) {
+    if (ref.field4 !== ref) {
+      object(ref.field4, "next argument link").field8 = ref.field8;
+      object(ref.field8, "previous argument link").field4 = ref.field4;
+    }
+  }
+  function constructParameterizedGoal(token, id, priority, first, second, value28, value2c, value30) {
+    const outerSecond = copyReference(second), outerFirst = copyReference(first);
+    const innerSecond = copyReference(outerSecond), innerFirst = copyReference(outerFirst);
+    token.field4 = signed(id, "goal ID");
+    copyReference(innerFirst, member(token, "field8"));
+    copyReference(innerSecond, member(token, "field18"));
+    token.field0 = table(0x5b87c8);
+    retireArgument(innerFirst); retireArgument(innerSecond);
+    token.field28 = signed(value28, "field28"); token.field2c = signed(value2c, "field2c");
+    token.field0 = table(0x5b883c); token.field30 = signed(value30, "field30");
+    retireArgument(outerFirst); retireArgument(outerSecond);
+    const plan = constructPlan(member(token, "field40"), true), planVtable = plan.field0;
+    token.field0 = table(0x5b8830);
+    goalFields(token);
+    initializePlan(plan, planVtable);
+    token.field38 = signed(priority, "priority");
+    retireArgument(first); retireArgument(second);
+    return token;
+  }
   function zeroGoal(token) {
     zeroNativeInteractionToken(token);
     for (let offset = 0x28; offset <= 0x3c; offset += 4) token[`field${offset.toString(16)}`] = 0;
@@ -164,7 +202,7 @@ export function createNativeGoalTokens(actor, world) {
     for (const name of ["flag138", "flag139", "flag13a", "flag13b"]) token[name] = 0;
     token.field13c = 0;
   }
-  return { constructGoal, zeroGoal, initializeGoal, initializePlan };
+  return { constructGoal, constructParameterizedGoal, zeroGoal, initializeGoal, initializePlan };
 }
 
 // CleanUpAfterPetting 4d6040..4d60d2. Original PE SHA256:
@@ -291,6 +329,10 @@ export function createNativePettingCleanup(actor, world) {
 
   function copyGoal(gm, sourceIndex, destinationIndex) {
     const source = slot(gm, sourceIndex), destination = slot(gm, destinationIndex);
+    copyGoalToken(destination, source);
+  }
+
+  function copyGoalToken(destination, source) {
     interaction.copy(destination, source);
     copy(destination, source, ["field28", "field2c", "field30", "field34", "field38", "field3c"]);
     copyPlan(plan(destination), plan(source));
@@ -303,10 +345,17 @@ export function createNativePettingCleanup(actor, world) {
     if (read(ownerState(gm), "field3ce4") !== 0) call("printPettingGoals", gm);
   }
 
-  function deleteGoal(gm, index, print) {
-    for (let i = index; i < 9; i++) copyGoal(gm, i + 1, i);
-    initializeGoal(slot(gm, 9));
-    if (print) printGoals(gm);
+  function deleteGoal(gm, index, print, dispatch) {
+    for (let i = index; i < 9; i++) {
+      if (dispatch) dispatch(gm, 0x20, i + 1, i);
+      else copyGoal(gm, i + 1, i);
+    }
+    if (dispatch) dispatch(gm, 0x1c, 9);
+    else initializeGoal(slot(gm, 9));
+    if (print) {
+      if (dispatch) dispatch(gm, 0x28);
+      else printGoals(gm);
+    }
   }
 
   function setGoalHistory(gm, id, time) {
@@ -421,5 +470,5 @@ export function createNativePettingCleanup(actor, world) {
     }
   }
 
-  return { cleanUpAfterPetting, updateGoals };
+  return { cleanUpAfterPetting, updateGoals, copyGoalToken, copyGoal, deleteGoal };
 }

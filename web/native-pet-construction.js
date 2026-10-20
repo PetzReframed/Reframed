@@ -31,8 +31,8 @@ import { constructNativePetzInfo } from "./native-petz-info-construction.js";
 // nextRandom() -> shared MSVCRT sample [Init4d0800].
 // linkBallStateResource(reference, unknownVtable, info, 0x1408) -> ignored,
 //   only if a service changes the constructed PetzInfo reference's vtable.
-// Default AlpoSprite/PetzInfo construction uses the recovered modules. Their
-// deeper ScriptSprite/LnZ constructors remain REQUIRED services, not substitutes.
+// Default AlpoSprite/PetzInfo construction uses recovered modules, including
+// the deeper ScriptSprite, Sprite and LnZ constructors.
 // PetzInfo exposes its constructed field1408 intrusive head; its reference uses
 // +1408, NEVER the sprite +130 adjustment.
 //
@@ -40,7 +40,8 @@ import { constructNativePetzInfo } from "./native-petz-info-construction.js";
 // vtable. actor.stateMachine alone owns +3d00. actor.field130 is a live alias of
 // execution.field130, a vbtable record; field3430.field4 aliases field3434.
 // References have field0/table, field4/next, field8/previous, fieldc/target.
-// field4b64 is a live alias of field4b58.fieldc; no duplicate pointer scalars.
+// field4b64 aliases field4b58.fieldc; field3ef4 aliases field3ee8.fieldc for
+// native goal interruption. No duplicate pointer scalars.
 // EventToken field3ea4 owns +0/table,+4/id,+8 and+18/reference records.
 // Vector field48e0/48ec/4b48/4bc0 owns allocation/count/capacity at +0/+4/+8.
 // Exceptions preserve completed writes/allocations/rings. Contract errors do
@@ -236,6 +237,8 @@ export function createNativePetConstruction(actor, world) {
     constructEvent(event);
     state.field3ecc = integer(call("nextUnixTime", null), "time(NULL) signed DWORD");
     for (const offset of [0x3ed8, 0x3ee8]) constructReference(member(offset), tables.petReference);
+    alias(state, "field3ef4", () => state.field3ee8.fieldc,
+      value => { state.field3ee8.fieldc = value; });
     for (const offset of [0x3ef8, 0x3f08, 0x3f18, 0x3f28, 0x48b0, 0x48c0, 0x48d0]) {
       constructReference(member(offset), tables.spriteReference);
     }

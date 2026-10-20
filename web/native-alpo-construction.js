@@ -1,6 +1,7 @@
 import {
   createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
 } from "./native-reference-link.js";
+import { createNativeScriptSpriteConstruction } from "./native-script-sprite-construction.js";
 
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -11,10 +12,9 @@ import {
 // Tests pin these entire bodies and the vector helpers, including both returns.
 //
 // Required synchronous host services (this=world), checked only when reached:
-// constructNativeScriptSprite(actor, 0) [47bb50] -> ignored. This MUST perform
-// the actual ScriptSprite base construction, retaining actor.execution,
-// actor.fudgers and actor.stackReset and using their existing native helpers.
-// Its deeper Sprite/resource/Fudger constructors are NOT emulated here.
+// constructNativeScriptSprite(actor, 0) [47bb50] is an optional override.
+// The recovered default includes Sprite construction (48cc20), retaining
+// execution/Fudger/action-stack identities.
 // allocateNativePetConstruction(unsignedBytes) [463ff0] -> allocation/null.
 // freeNativePetConstruction(allocation) [463fe0] -> ignored.
 // Zero-byte allocations are real calls. Reached vector cells require a flat
@@ -207,7 +207,8 @@ export function createNativeAlpoConstruction(actor, world) {
       head.field4 = head;
       head.field0 = tables.linkHead;
     }
-    call("constructNativeScriptSprite", actor, 0);
+    if (world?.constructNativeScriptSprite === undefined) createNativeScriptSpriteConstruction(actor, world).construct(0);
+    else call("constructNativeScriptSprite", actor, 0);
     constructUpdate(update);
     const secondary = member(0x364c);
     for (const offset of [4, 8, 12]) alias(s, key(0x364c + offset), secondary, key(offset));

@@ -44,6 +44,18 @@ class NativePetManagerEvidenceTests(unittest.TestCase):
         ):
             self.assertEqual(struct.unpack("<I", self.read(table + offset, 4))[0], body)
 
+    def test_parameterized_goal_and_nested_by_value_constructors(self):
+        for address, size, digest in (
+            (0x51A460, 357, "563ffb0f700e7f5cb0fc5dbdbad415c6c18806540d70b492f8c70c1049432a52"),
+            (0x519710, 248, "2fc4f81ba551445e958e45472b3fc2f03c1738b2b55417ff1572491d15b0235a"),
+            (0x519320, 260, "429cc17285b8256842dee0f76494c93e0723666018e11486cdef6cc7095eaa62"),
+            (0x4FF830, 109, "c811ef74f40c024a7bbeaaf176f90030e19f989bec23b94ed430acbce2e090b2"),
+        ):
+            with self.subTest(address=hex(address)):
+                self.assertEqual(sha256(self.read(address, size)).hexdigest(), digest)
+        self.assertEqual(self.read(0x51A574, 3), bytes.fromhex("894638"))
+        self.assertEqual(self.read(0x51A5C2, 3), bytes.fromhex("c23400"))
+
     def test_stochastics_constructor_allocates_then_frees_only_temporary(self):
         self.assertEqual(self.read(0x577A1F, 3), bytes.fromhex("894604"))
         self.assertEqual(self.read(0x577A35, 12), bytes.fromhex("3bc7740950e8a1c5eeff83c4"))

@@ -1,0 +1,124 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createNativeAlpoIdAllocation } from "../web/native-alpo-id-allocation.js";
+
+const actor = (id, unavailable = 0) => ({
+  execution: { field0: { address: 0x5b7e28 }, field3694: id, flag1c8: unavailable },
+});
+function fixture(actors = [], ids = []) {
+  const registry = { actors, count: actors.length, minimumId: 100 };
+  const reserved = { entries: ids.map(field0 => ({ field0 })), count: ids.length };
+  const events = [], allocations = [], owner = actor(500);
+  const world = {
+    allocateNativePetConstruction(bytes) {
+      const backing = new Array(bytes / 4); allocations.push(backing); events.push(["allocate", bytes]); return backing;
+    },
+    freeNativePetConstruction(backing) { events.push(["free", backing]); },
+    getAlpoInitializationRegistry(received) { assert.equal(received, owner); return registry; },
+    getReservedAlpoInitializationIds(received) { assert.equal(received, owner); return reserved; },
+  };
+  return { registry, reserved, events, allocations, world, api: createNativeAlpoIdAllocation(owner, world) };
+}
+test("empty registries retain the zero allocation and return the original WORD", () => {
+  const f = fixture();
+  assert.equal(f.api.getUniqueId(65535), -1);
+  assert.deepEqual(f.events, [["allocate", 0], ["free", f.allocations[0]]]);
+});
+test("initial zero registry count returns before a second count or backing read", () => {
+  const f = fixture();
+  let reads = 0;
+  Object.defineProperty(f.registry, "count", { get() {
+    if (++reads > 1) assert.fail("native empty snapshot does not reload count");
+    return 0;
+  } });
+  Object.defineProperty(f.registry, "actors", { get() { assert.fail("empty registry backing is not read"); } });
+  assert.equal(f.api.getUniqueId(100), 100); assert.equal(reads, 1);
+});
+test("unsorted actor/reserved collisions require repeated scans rather than one pass", () => {
+  const f = fixture([actor(103), actor(100), actor(102)], [104, 101, 105]);
+  assert.equal(f.api.getUniqueId(100), 106);
+  assert.deepEqual(f.events.filter(([kind]) => kind === "allocate"), [["allocate", 0], ["allocate", 12]]);
+  assert.equal(f.allocations[1][0], f.registry.actors[0], "snapshot stores actual actors, not ID copies");
+  assert.deepEqual(f.events.filter(([kind]) => kind === "free").map(([,value]) => value), f.allocations);
+});
+test("null and unavailable actors are screened out but reserved IDs are always scanned", () => {
+  const f = fixture([null, 0, actor(100, 255), actor(101)], [100]);
+  assert.equal(f.api.getUniqueId(100), 102);
+  assert.equal(f.allocations[1][0], f.registry.actors[3]);
+  assert.equal(f.allocations[1][1], undefined);
+});
+test("WORD rollover preserves low-sixteen-bit comparisons and signed return", () => {
+  const f = fixture([actor(-2), actor(-1)], [0]);
+  assert.equal(f.api.getUniqueId(65534), 1);
+  const g = fixture([actor(32767)]);
+  assert.equal(g.api.getUniqueId(32767), -32768);
+});
+test("unknown actor virtuals require synchronous explicit screening", () => {
+  const target = actor(100); target.execution.field0 = { address: 7 };
+  const f = fixture([target]);
+  assert.throws(() => f.api.getUniqueId(100), /isAlpoRegistryActorUnavailable/);
+  f.world.isAlpoRegistryActorUnavailable = () => Promise.resolve(false);
+  assert.throws(() => f.api.getUniqueId(100), /synchronous isAlpoRegistryActorUnavailable/);
+  f.world.isAlpoRegistryActorUnavailable = (owner, value) => { assert.equal(value, target); return false; };
+  assert.equal(f.api.getUniqueId(100), 101);
+});
+test("screening reloads the source array and count; reserve retains its captured source slot", () => {
+  const f = fixture([actor(100)]);
+  const first = actor(101), second = actor(102), replacement = actor(103);
+  f.world.isAlpoRegistryActorUnavailable = (owner, target) => {
+    if (target.execution.field3694 === 100) {
+      f.registry.actors = [first, second]; f.registry.count = 2;
+    }
+    return false;
+  };
+  const allocate = f.world.allocateNativePetConstruction;
+  f.world.allocateNativePetConstruction = bytes => {
+    if (bytes === 8) {
+      f.registry.actors[1] = replacement;
+      f.registry.actors = [actor(200), actor(201)];
+    }
+    return allocate(bytes);
+  };
+  assert.equal(f.api.getUniqueId(101), 102);
+  assert.deepEqual(f.allocations.at(-1), [first, replacement]);
+  assert.deepEqual(f.events.filter(([kind]) => kind === "allocate"), [["allocate", 0], ["allocate", 4], ["allocate", 8]]);
+});
+test("actor pointer snapshot is stable while actor IDs remain live", () => {
+  const target = actor(100), f = fixture([target]);
+  f.world.getReservedAlpoInitializationIds = () => {
+    target.execution.field3694 = 101; f.registry.actors = [actor(100)]; return f.reserved;
+  };
+  assert.equal(f.api.getUniqueId(100), 100);
+});
+test("reserved count is captured once but backing is reloaded for every pass", () => {
+  const f = fixture([], [100]);
+  let reads = 0;
+  Object.defineProperty(f.reserved, "entries", { get() {
+    reads++; f.reserved.count = 0;
+    return [{ field0: reads === 1 ? 100 : reads === 2 ? 101 : 200 }];
+  } });
+  assert.equal(f.api.getUniqueId(100), 102); assert.equal(reads, 3);
+});
+test("null snapshot allocation fails on reached append after freeing old allocation", () => {
+  const f = fixture([actor(100)]), initial = {};
+  f.world.allocateNativePetConstruction = bytes => bytes ? null : initial;
+  assert.throws(() => f.api.getUniqueId(100), /allocated pointer/);
+  assert.deepEqual(f.events, [["free", initial]]);
+});
+test("empty null allocation needs no free, and nonpositive counts do not dereference backing", () => {
+  const f = fixture(); f.registry.actors = null; f.registry.count = -1;
+  f.reserved.entries = null; f.reserved.count = -1;
+  f.world.allocateNativePetConstruction = () => null;
+  delete f.world.freeNativePetConstruction;
+  assert.equal(f.api.getUniqueId(-32768), -32768);
+});
+test("missing reserved registry fails without fabricated empty storage or success cleanup", () => {
+  const f = fixture([actor(100)]); delete f.world.getReservedAlpoInitializationIds;
+  assert.throws(() => f.api.getUniqueId(100), /getReservedAlpoInitializationIds/);
+  assert.equal(f.events.filter(([kind]) => kind === "free").length, 1);
+});
+test("exhausted WORD namespace reports the native nonterminating case explicitly", () => {
+  const f = fixture([], Array.from({ length: 65536 }, (_, id) => id));
+  assert.throws(() => f.api.getUniqueId(0), /namespace exhausted/);
+  assert.equal(f.events.some(([kind]) => kind === "free"), false);
+});

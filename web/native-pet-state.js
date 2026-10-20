@@ -84,10 +84,9 @@ export function createNativePetState(actor, world) {
     depth++;
     try { return work(); } finally { depth--; }
   }
-  function baseNewState(requested) {
+  function transition(requested, machine, dispatch) {
     return bounded(() => {
       integer(requested, "state");
-      const machine = actor.stateMachine;
       if (!machine || typeof machine !== "object" || Array.isArray(machine)) {
         throw new Error("Native pet state requires an explicit stateMachine record.");
       }
@@ -100,7 +99,7 @@ export function createNativePetState(actor, world) {
       if (entering) machine.flag40 = 0;
       machine.flag41 = 1;
       machine.field8 = requested;
-      call("dispatchPetState", actor, machine, 0, 1);
+      dispatch(machine, 0, 1);
       machine.flag41 = 0;
       if (entering) machine.flag40 = 1;
       for (let offset = 0x30; offset >= 0x10; offset -= 4) {
@@ -114,17 +113,30 @@ export function createNativePetState(actor, world) {
         const exit = unsigned(machine.flag41, "stateMachine.flag41", 255);
         const enter = unsigned(machine.flag40, "stateMachine.flag40", 255);
         machine.field4 = requested;
-        call("dispatchPetState", actor, machine, enter, exit);
+        dispatch(machine, enter, exit);
       } else {
         const milliseconds = unsigned(call("nextMilliseconds"), "milliseconds");
         const exit = unsigned(machine.flag41, "stateMachine.flag41", 255);
         machine.field34 = Math.floor(milliseconds / 17);
         machine.field4 = requested;
         machine.flag40 = 1;
-        call("dispatchPetState", actor, machine, 1, exit);
+        dispatch(machine, 1, exit);
       }
       machine.flag40 = 0;
     });
+  }
+  function baseNewState(requested) {
+    return transition(requested, actor.stateMachine,
+      (machine, enter, exit) => call("dispatchPetState", actor, machine, enter, exit));
+  }
+  function newGlobalState(requested, machine = actor.execution.field3d48) {
+    if (!machine || typeof machine !== "object" || Array.isArray(machine)) {
+      throw new Error("Native pet state requires the global state machine.");
+    }
+    if (machine?.field0 !== NATIVE_GLOBAL_PET_STATE_MACHINE_VTABLE) {
+      return call("newPetGlobalState", actor, machine, requested);
+    }
+    return transition(requested, machine, dispatchGlobal);
   }
   function newState(requested) {
     return bounded(() => {
@@ -170,11 +182,14 @@ export function createNativePetState(actor, world) {
     const exit = unsigned(machine.flag41, "global stateMachine.flag41", 255);
     const table = machine.field0;
     const enter = unsigned(machine.flag40, "global stateMachine.flag40", 255);
+    dispatchGlobal(machine, enter, exit, table);
+  }
+  function dispatchGlobal(machine, enter, exit, table = machine.field0) {
     if (world?.dispatchPetGlobalState !== undefined ||
         (table !== NATIVE_GLOBAL_PET_STATE_MACHINE_VTABLE && table !== NATIVE_STATE_MACHINE_VTABLE)) {
       call("dispatchPetGlobalState", actor, machine, enter, exit, table);
     }
     // Both original +4 slots are 559cd0, an actual RET 8 (not trait updates).
   }
-  return { newState, baseNewState, updateState, updateGlobalState };
+  return { newState, baseNewState, updateState, updateGlobalState, newGlobalState };
 }

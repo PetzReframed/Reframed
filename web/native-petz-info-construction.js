@@ -1,4 +1,5 @@
 import { createNativeReferenceLink } from "./native-reference-link.js";
+import { createNativeLnzConstruction } from "./native-lnz-construction.js";
 
 // Original EXE SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -16,10 +17,10 @@ import { createNativeReferenceLink } from "./native-reference-link.js";
 //   constructed in-place). 0xdd8 requires an object; 0x10 and 0 permit opaque
 //   objects/Arrays or null. Null at 0x18c fails at the native memset boundary;
 //   null at 0xdd8 is a genuine supported branch and skips the 0x10 allocation.
-// constructNativePetzInfoLnz(lnz, null) [46d9c0] -> ignored.
-// resetNativePetzInfoLnz(lnz) [46e930] -> ignored.
-// These two large LnZ/resource bodies MUST be supplied, not empty substitutes.
-// They construct/reset the passed record, including its real nested resources.
+// constructNativePetzInfoLnz(lnz, null) [46d9c0] and
+// resetNativePetzInfoLnz(lnz) [46e930] are optional overrides of recovered bodies.
+// Default LnZ construction shares this allocator; its retained 0x1c allocation
+// requires allocator-owned pointerToken metadata, as documented in that module.
 //
 // Canonical storage: field9b0/5bbc0/5bbdc/5bbe8/5bbf4 are vectors with
 // field0=allocation, field4=count, field8=capacity. field1414 is the LnZ
@@ -74,6 +75,11 @@ export function constructNativePetzInfo(info, world) {
     if (value !== null && (!value || typeof value !== "object")) fail("allocation object or null");
     return value;
   };
+  const lnzConstruction = createNativeLnzConstruction(world);
+  const constructLnz = lnz => world?.constructNativePetzInfoLnz === undefined
+    ? lnzConstruction.construct(lnz, null) : call("constructNativePetzInfoLnz", lnz, null);
+  const resetLnz = lnz => world?.resetNativePetzInfoLnz === undefined
+    ? lnzConstruction.reset(lnz) : call("resetNativePetzInfoLnz", lnz);
   function vector(owner, offset, capacity, bytes) {
     const value = embedded(owner, offset);
     value.field0 = null;
@@ -128,13 +134,13 @@ export function constructNativePetzInfo(info, world) {
       [0x49cc, 0x35b8], [0x49d0, 0x35bc]]) {
       alias(info, key(outer), () => aggregate[key(inner)], value => { aggregate[key(inner)] = value; });
     }
-    call("constructNativePetzInfoLnz", aggregate, null);
+    constructLnz(aggregate);
     const second = embedded(aggregate, 0x1e274);
-    call("constructNativePetzInfoLnz", second, null);
+    constructLnz(second);
     const third = embedded(aggregate, 0x3c4e8);
-    call("constructNativePetzInfoLnz", third, null);
+    constructLnz(third);
     aggregate.field5a75c = 0;
-    for (const lnz of [aggregate, second, third]) call("resetNativePetzInfoLnz", lnz);
+    for (const lnz of [aggregate, second, third]) resetLnz(lnz);
     const descriptors = allocate(0xdd8);
     if (descriptors === null) {
       aggregate.field5a760 = null;

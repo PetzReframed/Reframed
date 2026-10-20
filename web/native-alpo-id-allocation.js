@@ -1,0 +1,127 @@
+import { createNativeScriptStorage } from "./native-script-storage.js";
+
+// GetUniqueID 4ac930..4aca53: snapshot screened actor pointers, then repeatedly
+// scan live WORD IDs and the reserved LoadInfo records. This is not a GUID.
+// Reached snapshot specialization: 4c9720 with flag0 and 5a79b8 predicate
+// (fieldc=0, +14 -> 40d200 true), including native reserve/copy/free ordering.
+// Services are synchronous, actor-first except shared allocation/free:
+// getAlpoInitializationRegistry() -> live {actors,count,minimumId};
+// getReservedAlpoInitializationIds() -> live {entries,count}; entries contain
+// field0 WORD IDs (native 0x430-stride records). Reserved count is captured once;
+// its backing is reloaded each pass. Actor IDs remain live through the snapshot.
+// isAlpoRegistryActorUnavailable(target) -> byte/bool: unknown +68 virtual only.
+// Known Alpo/Character/Pet +68 -> 420c90 reads execution.flag1c8.
+// allocateNativePetConstruction(bytes), freeNativePetConstruction(allocation).
+// Positive snapshot allocations need ordinary pointer Arrays when accessed.
+// Zero-byte calls are retained and freed even for an empty registry. No finally
+// cleanup is invented on service errors. A full WORD namespace raises explicitly
+// instead of reproducing the native infinite loop.
+const fail = name => { throw new Error(`Native Alpo ID allocation requires ${name}.`); };
+const record = (value, name) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
+  return value;
+};
+const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
+  if (!Number.isInteger(value) || value < low || value > high) fail(name);
+  return value;
+};
+const word = value => integer(value, "WORD ID", -32768, 65535) & 65535;
+const slot = (array, index) => {
+  if (!Array.isArray(array) || index < 0 || index >= array.length) fail("allocated pointer/record backing");
+  return index;
+};
+const bound = index => {
+  if (index >= 1048576) fail("bounded registry walk");
+};
+
+export function createNativeAlpoIdAllocation(actor, world) {
+  const storage = createNativeScriptStorage(actor, world);
+  const invoke = (name, ...args) => {
+    if (typeof world?.[name] !== "function") fail(name);
+    const value = world[name](...args);
+    if (value && typeof value.then === "function") fail(`synchronous ${name}`);
+    return value;
+  };
+  const call = (name, ...args) => invoke(name, actor, ...args);
+  const allocate = bytes => {
+    const value = invoke("allocateNativePetConstruction", bytes);
+    if (value !== null && (!value || typeof value !== "object")) fail("allocation or null");
+    return value;
+  };
+  function unavailable(target) {
+    const state = record(record(target, "registered actor").execution, "registered actor.execution");
+    let value;
+    if (world?.isAlpoRegistryActorUnavailable !== undefined) {
+      value = call("isAlpoRegistryActorUnavailable", target);
+    } else if ([0x5b5510, 0x5b7648, 0x5b7e28].includes(state.field0?.address)) {
+      value = state.flag1c8;
+    } else value = call("isAlpoRegistryActorUnavailable", target);
+    return typeof value === "boolean" ? value : (integer(value, "unavailable byte", 0, 255) !== 0);
+  }
+  function snapshot() {
+    let backing = allocate(0), count = 0, capacity = 0;
+    const registry = record(call("getAlpoInitializationRegistry"), "actor registry");
+    function reserve(next) {
+      const old = backing;
+      capacity = next;
+      backing = allocate((next * 4) >>> 0);
+      storage.zeroWords(backing, count);
+      for (let i = 0; i < count; i++) {
+        bound(i);
+        backing[slot(backing, i)] = old[slot(old, i)];
+      }
+      if (old !== null) invoke("freeNativePetConstruction", old);
+    }
+    const initial = integer(registry.count, "registry count");
+    if (initial === 0) return { backing, count };
+    if (initial > capacity) reserve(initial);
+    for (let i = 0; i < integer(registry.count, "registry count"); i++) {
+      bound(i);
+      const input = registry.actors;
+      const target = input[slot(input, i)];
+      if (target === null || target === 0 || unavailable(target)) continue;
+      // The predicate may replace the live array. Capture the post-predicate
+      // source slot before reserve; its value is loaded after allocation.
+      const source = registry.actors, index = slot(source, i);
+      if (count + 1 > capacity) reserve(Math.max((count + 1) | 0, 1, (capacity * 2) | 0));
+      count = (count + 1) | 0;
+      const out = slot(backing, count - 1);
+      backing[out] = 0;
+      backing[out] = source[index];
+    }
+    return { backing, count };
+  }
+  function getUniqueId(start) {
+    const { backing, count } = snapshot();
+    const reserved = record(call("getReservedAlpoInitializationIds"), "reserved ID registry");
+    const reservedCount = integer(reserved.count, "reserved ID count");
+    let candidate = integer(start, "start DWORD", -0x80000000, 0xffffffff) | 0, increments = 0;
+    const advance = () => {
+      candidate = (candidate + 1) | 0;
+      if (++increments === 65536) fail("a free WORD ID (namespace exhausted)");
+    };
+    let changed;
+    do {
+      changed = false;
+      for (let i = 0; i < count; i++) {
+        bound(i);
+        const target = record(backing[slot(backing, i)], "snapshot actor");
+        if ((candidate & 65535) === word(record(target.execution, "snapshot actor.execution").field3694)) {
+          advance(); changed = true;
+        }
+      }
+      if (reservedCount > 0) {
+        const entries = reserved.entries;
+        for (let i = 0; i < reservedCount; i++) {
+          bound(i);
+          if ((candidate & 65535) === word(record(entries[slot(entries, i)], "reserved record").field0)) {
+            advance(); changed = true;
+          }
+        }
+      }
+    } while (changed);
+    if (backing !== null) invoke("freeNativePetConstruction", backing);
+    return (candidate << 16) >> 16;
+  }
+  return { getUniqueId };
+}

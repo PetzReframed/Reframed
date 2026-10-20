@@ -348,17 +348,69 @@ the reference at `field4b58`, not a duplicate resource pointer.
 [native-alpo-construction.js](../web/native-alpo-construction.js) now implements
 the complete AlpoSprite body (`0x4a6700`), embedded update construction
 (`0x4c04d0`), identifier construction and vector initialization. The outer pet
-constructor uses it by default, retaining explicit overrides. Actual ScriptSprite
-construction (`0x47bb50`) remains a required deeper service.
+constructor uses it by default, retaining explicit overrides.
+[native-script-sprite-construction.js](../web/native-script-sprite-construction.js)
+now supplies ScriptSprite construction (`0x47bb50`), retaining canonical
+execution/Fudger/action-stack aliases and native untouched storage.
+[native-sprite-construction.js](../web/native-sprite-construction.js) supplies
+its Sprite base (`0x48cc20`, including `0x48b9b0`) and all reached constructor
+helpers. The default Pet-to-Sprite construction chain no longer needs a base
+constructor substitute. Its four 800/200-byte history allocations retain
+allocator-owned contents, zero counts and native capacities without inventing
+initialized elements.
+Secondary action-stack pointers remain null after construction: real script
+initialization must allocate them before layered startup. Empty working queues
+are not fabricated to bypass that requirement.
+
+[native-alpo-initialization.js](../web/native-alpo-initialization.js) now supplies
+Alpo identity initialization (`0x4a6e00`) and ScriptSprite initialization
+(`0x47c9f0`), including its stack-allocation body (`0x47cb60`), as startup
+defaults. Alpo initialization itself does not allocate script stacks: the
+species-specific ScriptSprite stage creates six primary and five secondary
+stacks before Fudger startup. The initializer consumes 150 shared RNG draws
+and no time reads. Selector-buffer construction/allocation/locking now default
+to the existing [native-raw-memory.js](../web/native-raw-memory.js) bodies.
+They retain the real memory handle, library owner, lock count and shared
+600-byte backing; allocation/lock failures follow their original diagnostics
+and completed-write ordering. Platform memory, shell and registry state still
+require actual host services.
+
+[native-alpo-id-allocation.js](../web/native-alpo-id-allocation.js) supplies
+the original unique-ID search (`0x4ac930`). It snapshots screened actor
+pointers, not copied IDs, then repeatedly scans their live WORD IDs and the
+reserved LoadInfo records. Unavailable actors are excluded through the proven
+virtual getter, backing/count reloads and zero-sized allocation/free calls are
+preserved, and WORD rollover is not replaced by a new GUID or random identity.
+Both identity-initialization call sites use this default. Reserved records
+and the actor registry must be real shared state. If all 65,536 WORD values
+are occupied, the implementation reports exhaustion explicitly rather than
+reproducing the native infinite loop; it never supplies a duplicate fallback ID.
 
 [native-petz-info-construction.js](../web/native-petz-info-construction.js)
 implements the PetzInfo body (`0x4d7b10`), its base, nine trait constructors and
 the three-LnZ aggregate. The outer pet constructor uses it by default and links
-its actual `field1408` head. The deeper LnZ construction/reset bodies
-(`0x46d9c0`, `0x46e930`) remain required services. Startup limit fields
+its actual `field1408` head.
+[native-lnz-construction.js](../web/native-lnz-construction.js) now supplies the
+LnZ construction/reset bodies (`0x46d9c0`, `0x46e930`) and their reached small
+constructors. Construction and reset are distinct operations, in native order
+for all three receivers. Source virtual dispatch and populated-resource
+destruction still require their actual consumers. The retained allocation's
+32-bit `pointerToken` is allocator-owned transient pointer metadata for raw
+BallState storage, not a fabricated pet GUID or saved resource identity.
+Startup limit fields
 `49c4/49c8/49cc/49d0` are live aliases of first-LnZ
 `35b0/35b4/35b8/35bc`, not copied defaults. No constructor fabricates a GUID,
 save identity or rendered resource state.
+
+[native-ballz-initialization.js](../web/native-ballz-initialization.js) now
+supplies Ballz construction (`0x453920`) and initialization (`0x453e50`) as
+ScriptSprite defaults. Its reference head and count share live storage, including
+the LnZ-to-Ballz link; numeric zero and null library sources follow the native
+NULL branch. Initialization copies signed BHD sizes, applies base/added-ball
+modifiers and fatness, and builds four actual native frame caches. Header and
+scratch XMemory operations reuse the existing allocation/locking bodies.
+The complete BHD loader (`0x4519b0`) and texture loader (`0x454120`) remain
+required resource services, not successful empty loads.
 
 [native-pet-startup.js](../web/native-pet-startup.js) implements four startup
 stages: SetStateMachine (`0x4d0c10`), SetFudgerValues (`0x4d0d60`),
@@ -374,10 +426,47 @@ GetHaulToPoint (`0x580430`) preserves two raw shared RNG draws, live rectangle
 reads, signed remainder and original read/write ordering. It does not clamp
 invalid bounds or invent a centered point when native division would fail.
 
-These stages do not implement the complete InitPetSprite (`0x4d1a50`),
-SetUtilitySprites, resource loading or
-save bootstrap. Their overall startup order must not be inferred from a test
-fixture. They do not turn the main application's scalar state into a native pet.
+#### Full startup sequence
+
+[native-pet-bootstrap.js](../web/native-pet-bootstrap.js) implements the outer
+InitPetSprite sequence (`0x4d1a50..0x4d268c`), rather than inferring stage order
+from a test fixture:
+
+1. Internal reset, Alpo/Host initialization and species adjectives.
+2. State-machine, utility-sprite, Fudger and base-variable stages, followed by
+   script loading and PetzInfo loading.
+3. Missing genome/text/comment/ancestry creation, personality creation,
+   biorhythm loading and interaction-history destruction.
+4. Debug-window gates around manager startup, global state1, trait8 read,
+   Linez update and personality knowledge of self/cursor/case.
+5. Separate time reads, drama/matchmaker setup, pregnancy trait adjustments and
+   world insertion.
+6. Fresh admission-mode checks: enable goals, choose the original off-screen
+   point, push UAction1 and add Goal95/priority99; otherwise disable goals and
+   request state14.
+
+The global request reuses the actual base transition with the global receiver;
+it does not temporarily replace the pet's state machine. Entrance selection
+retains the repeated 50-percent check on the side branch, inclusive raw-rand
+range and zero-width no-draw case. Reference temporaries, fresh singleton/data
+reads, GUID byte copying, integer division and partial-failure ordering are
+covered by tests.
+
+**This orchestrator is not a replacement implementation of its consumers.**
+The initializers' resource/registry consumers, utility sprites (`0x4d0a10`),
+resource/script/PetzInfo loading, genetics/ancestry/personality, diagnostics,
+drama, scene insertion, drawing and reached goal/plan behavior still
+need their real reached services. Missing services fail explicitly. It does not
+bootstrap the main application's scalar save state into a native game actor.
+
+[native-host-initialization.js](../web/native-host-initialization.js) supplies
+the actual Host initializer (`0x4c0790`) by default, with RTTI-proven pet/Alpo
+casts, byte-string names and signed IDs, enabled/type stores, pointer-vector
+growth and the OnceOnly option routine (`0x4c08e0`). Existing backing and
+flat execution aliases stay live. Option read/write services remain required;
+they must use real configuration storage. The known Host/Alpo/Character/Pet
+OnceOnly setter is the original empty `RET 8`, not an invented successful
+fallback. Unknown RTTI and virtuals require explicit dispatch.
 
 #### Manager allocation and ownership
 
@@ -391,16 +480,43 @@ separate temporary allocation/free.
 GoalManager owns ten stable GoalTokens, an embedded last-goal token and its
 history allocation. Goal/Plan initialization is shared with petting cleanup;
 bulk zeroing happens before element construction without replacing embedded
-reference identities. Startup leaves goal execution disabled (`flag20=0`),
+reference identities. Manager construction leaves goal execution disabled (`flag20=0`),
 as the original constructor does: it does not invent activation or AI goals.
 Goal diagnostics and non-default vector growth/destruction remain explicit
 reached consumers. Null Goal/Emotion/Debug manager allocations are stored before
 their initialization fails; a null Stochastics allocation permits the subsequent
 debug-manager allocation, matching the original.
 
-Composition tests run actual PetSprite, AlpoSprite, PetzInfo and manager
-construction together, with only the deeper ScriptSprite/LnZ bodies labeled as
-test boundaries. Separate tests pass live LnZ limit changes through base startup.
+The parameterized GoalToken constructor (`0x51a460`) is also a bootstrap
+default. It reuses Plan construction while preserving both nested layers of
+by-value sprite-reference copying, the original retirement order, three
+parameters and the final priority store.
+[native-goal-insertion.js](../web/native-goal-insertion.js) supplies the full
+GoalManager insertion body (`0x51b7c0..0x51bae1`), now the bootstrap default.
+It preserves ten stable token slots, native priority/tie ordering, duplicate
+removal quirks, suspension/history decisions, owner interruption and immediate
+update delivery. Copy/removal logic is shared with petting cleanup rather than
+duplicated. The owner's `field3ef4` pointer is a live alias of the constructed
+`field3ee8.fieldc` reference, not a separately seeded null.
+Disabled managers can receive the real entrance goal without activating AI.
+Enabled managers immediately reach their actual history and goal/plan dispatch
+services; those behavior implementations are still required.
+
+Composition tests run actual PetSprite, AlpoSprite, ScriptSprite, Sprite, PetzInfo,
+three LnZ receivers and manager construction together without a deeper
+constructor substitute. They then initialize Alpo identity and run the actual
+species-specific ScriptSprite default through state-machine setup, verifying
+all eleven distinct 5,000-word stacks, the shared 150-word selector backing,
+exact RNG consumption and subsequent Fudger startup. Only the unreconstructed
+resource/configuration/registry consumers are explicit test boundaries.
+The same composition now constructs/initializes Ballz, retains the LnZ link,
+allocates four real frames and separate 954-byte scratch/600-byte selector
+storage, and inserts Goal95 into the disabled native manager. Active bootstrap
+tests verify delivery to the remaining behavior-dispatch boundaries.
+Separate tests cover
+startup orchestration using explicit external resource/world boundaries and
+pass live LnZ limit changes through base startup, actual Host initialization and
+the native parameterized entrance-goal constructor.
 This verifies shared ownership, not complete main-game actor activation.
 
 #### Emotion ownership and execution

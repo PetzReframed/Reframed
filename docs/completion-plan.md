@@ -24,7 +24,7 @@ are foundations to connect and finish, not reasons to omit any original system.
 
 | System | Existing foundation | Work required for completion |
 | --- | --- | --- |
-| Actor lifecycle and world clock | PetSprite, AlpoSprite and PetzInfo constructor bodies, internal resets, four startup stages, manager allocation/ownership and state-machine constructors; recovered shell/world scheduling, distinct input/history/RunUpdate phases, lifecycle and EmotionManager execution; native state/frame dispatch, tick gate, caches and ownership primitives. | Finish deeper ScriptSprite/LnZ construction and complete InitPetSprite/resource/save bootstrap; supply original scheduling cadence and reached admission, scene, child-construction and AI services; own targets, interruption, destruction and pause/resume in one runtime. |
+| Actor lifecycle and world clock | Complete PetSprite-to-Sprite construction, PetzInfo/LnZ/Ballz construction and initialization, native unique-ID search, Alpo/Host/ScriptSprite initialization with real stacks and shared XMemory selectors, four startup stages, full InitPetSprite orchestration, entrance-goal construction/insertion, manager ownership and state transitions; recovered shell/world scheduling, distinct input/history/RunUpdate phases, lifecycle and EmotionManager execution; native state/frame dispatch, tick gate, caches and ownership primitives. | Finish actual BHD/texture loading, registry/platform-memory services and the startup orchestrator's resource/save, utility, identity and world consumers; supply original scheduling cadence and reached admission, scene, child-construction and AI services; own targets, interruption, destruction and pause/resume in one runtime. |
 | SCP and animation scheduling | Primary/secondary command machinery, stored actions, transitions, shared RNG and bounded tracing. | Drive ongoing native execution from actor state, including every reached command, callback, peer, blend, alignment and completion path. Manual trace playback is not the game scheduler. |
 | Autonomous behavior | Goal filters, plans, willingness backed by native emotion queries, EmotionManager/token ownership and dispatch, preferences, learning and relationship primitives. | Complete remaining emotion behavior bodies, goal arbitration and plan execution with live observations, shared randomness, rewards and persistent outcomes for every original behavior. |
 | Player/pet interaction | Recovered contact picking, input eligibility, cursor/fur updates, gesture/history decisions and four petting states; movement/carry and action-entry primitives. | Bind the real input/world services and connect petting, calling, carrying, feeding and other inputs to persistent native state/action/effect lifecycles. Replace non-equivalent interaction rules. |
@@ -51,10 +51,14 @@ are foundations to connect and finish, not reasons to omit any original system.
    original scheduling cadence and the remaining world/lifecycle services.
    The three pet update phases now run as distinct native defaults, including
    input picking, persistent rectangle history and delivery orchestration.
-   PetSprite/AlpoSprite/PetzInfo constructor bodies and manager allocation now
-   compose with the state/base/Fudger startup and native manager updates.
-   Deeper ScriptSprite/LnZ and child construction, complete startup and remaining
-   emotion behaviors remain open;
+   PetSprite/AlpoSprite/ScriptSprite/Sprite/PetzInfo/LnZ bodies and manager allocation
+   now compose with startup stages and native manager updates. Alpo/Host/ScriptSprite initialization,
+   full startup sequencing, Ballz initialization, entrance-goal construction/insertion and original
+   admission/goal-activation decisions are recovered.
+   Script-owned queue construction, shared XMemory selector operations and
+   native registry/reserved-ID search are recovered; real resource, registry
+   and platform-memory services, startup identity/world consumers, child
+   construction and remaining emotion/goal/plan behaviors remain open;
    the main application does not yet own an authoritative native actor.
    Connect the recovered petting states to player input and the
    persistent actor. Do the same for the other original player interactions.

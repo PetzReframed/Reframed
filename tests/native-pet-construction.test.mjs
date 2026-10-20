@@ -165,7 +165,13 @@ test("vbtables, PetzInfo alias and state storage are live, never duplicate point
   f.state.field4b58.fieldc = f.info;
   assert.equal(f.state.field4b64, f.info);
   assert.equal(f.actor.stateMachine, machine);
-  for (const key of ["field3d00", "field3ee4", "field3ef4", "field3f04"]) {
+  assert.equal(typeof Object.getOwnPropertyDescriptor(f.state, "field3ef4").get, "function");
+  assert.equal(f.state.field3ef4, null);
+  f.state.field3ef4 = next;
+  assert.equal(f.state.field3ee8.fieldc, next);
+  f.state.field3ee8.fieldc = null;
+  assert.equal(f.state.field3ef4, null);
+  for (const key of ["field3d00", "field3ee4", "field3f04"]) {
     assert.equal(Object.hasOwn(f.state, key), false, key);
   }
 });
@@ -285,10 +291,11 @@ test("zero-byte allocator may return null, still making all four calls", () => {
   }
 });
 
-test("default Alpo construction requires the deeper ScriptSprite body after the virtual-base prefix", () => {
+test("default Alpo/ScriptSprite construction rejects an invalid explicit Sprite override after the prefix", () => {
   const f = fixture();
   delete f.world.constructNativeAlpoSprite;
-  assert.throws(f.run, /constructNativeScriptSprite/);
+  f.world.constructNativeSprite = null;
+  assert.throws(f.run, /constructNativeSprite/);
   assert.equal(f.state.field130, NATIVE_PET_VBTABLE);
   assert.equal(f.state.field4bd8.field0, T.linkHead);
   assert.equal(Object.hasOwn(f.state, "field3cd0"), false);
@@ -378,16 +385,16 @@ test("fourth vector failure occurs before final vtables and PetzInfo allocation"
   assert.equal(f.state.field4bd4, 999);
 });
 
-test("default PetzInfo construction requires real LnZ construction and preserves the outer prefix on failure", () => {
+test("default PetzInfo/LnZ construction requires allocator pointer identity and preserves the outer prefix on failure", () => {
   const f = fixture();
   delete f.world.constructNativePetzInfo;
   const allocate = f.world.allocateNativePetConstruction;
   f.world.allocateNativePetConstruction = bytes => {
     if (bytes === 0x18c) return [];
-    if (bytes === 0xdd8 || bytes === 0x10) return {};
+    if (bytes === 0xdd8 || bytes === 0x10 || bytes === 0x1c) return {};
     return allocate.call(f.world, bytes);
   };
-  assert.throws(f.run, /constructNativePetzInfoLnz/);
+  assert.throws(f.run, /pointerToken/);
   assert.equal(f.state.field0, T.root);
   assert.equal(f.state.field4bd8.field0, T.head);
   assert.equal(f.state.field4bd4, 0);
