@@ -5,6 +5,7 @@ import {
 import { createNativeFrameReference } from "./native-frame-reference.js";
 import { createNativeGazeTargets } from "./native-gaze-targets.js";
 import { createNativeSpriteConstruction } from "./native-sprite-construction.js";
+import { nativeActorRetainedView } from "./native-actor-storage.js";
 
 // Petz 5.exe SHA256: 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // ScriptSprite 47bb50..47bfff, Fudger 469a40..469b0f, vectors
@@ -127,7 +128,7 @@ export function createNativeScriptSpriteConstruction(actor, world) {
   function constructBallState(offset) {
     const s = state();
     s[key(offset + 0xe4)] = 0;
-    const retained = allocate(0x1c);
+    const retained = nativeActorRetainedView(allocate(0x1c));
     if (retained !== null) {
       record(retained, "BallState retained record");
       retained.field0 = null;
@@ -244,7 +245,7 @@ export function createNativeScriptSpriteConstruction(actor, world) {
     clearReference(0x3368);
     links.assign(member(0x3378), null);
     for (const offset of [0x301a, 0x3028, 0x302c]) s[key(offset)] = -12;
-    s.field339c = null;
+    s.field339c = 0;
     s.field33c4 = null;
     s.field301e = -11;
     s.field3016 = 0;

@@ -1,5 +1,8 @@
 import { createNativeReferenceLink } from "./native-reference-link.js";
 import { createNativeLnzConstruction } from "./native-lnz-construction.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { prepareNativePetzInfoStorage, nativePetzInfoTraits,
+  prepareNativePetzInfoDescriptors } from "./native-petz-info-storage.js";
 
 // Original EXE SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -13,14 +16,15 @@ import { createNativeLnzConstruction } from "./native-lnz-construction.js";
 //
 // Required synchronous services, this=world, checked only when reached:
 // allocateNativePetConstruction(bytes) [463ff0] -> allocation or null.
-//   0x18c requires an Array of nine live 0x2c trait records (missing records are
-//   constructed in-place). 0xdd8 requires an object; 0x10 and 0 permit opaque
+//   Shared-heap raw allocations receive live typed views at their consumers.
+//   Legacy0x18c Arrays contain nine live0x2c traits (missing records are
+//   constructed in-place). Legacy0xdd8 requires an object;0x10 and0 permit opaque
 //   objects/Arrays or null. Null at 0x18c fails at the native memset boundary;
 //   null at 0xdd8 is a genuine supported branch and skips the 0x10 allocation.
 // constructNativePetzInfoLnz(lnz, null) [46d9c0] and
 // resetNativePetzInfoLnz(lnz) [46e930] are optional overrides of recovered bodies.
-// Default LnZ construction shares this allocator; its retained 0x1c allocation
-// requires allocator-owned pointerToken metadata, as documented in that module.
+// Default LnZ construction shares this allocator; retained pointers use the
+// shared heap token table or explicit legacy pointerToken metadata.
 //
 // Canonical storage: field9b0/5bbc0/5bbdc/5bbe8/5bbf4 are vectors with
 // field0=allocation, field4=count, field8=capacity. field1414 is the LnZ
@@ -63,6 +67,8 @@ function zeroBytes(owner, offset, length) {
 
 export function constructNativePetzInfo(info, world) {
   record(info, "PetzInfo allocation");
+  const memory = nativeRuntimeMemoryFor(info);
+  if (memory) prepareNativePetzInfoStorage(memory, info);
   const T = NATIVE_PETZ_INFO_VTABLES;
   const call = (name, ...args) => {
     if (typeof world?.[name] !== "function") fail(name);
@@ -98,7 +104,7 @@ export function constructNativePetzInfo(info, world) {
     info.field0 = T.base;
     // 4cc500(9) cannot grow the freshly capacity-9 vector. 4cc600 first
     // memsets ALL nine records, then invokes 45b4e0 in ascending order.
-    const allocation = traits.field0;
+    const allocation = nativePetzInfoTraits(traits.field0);
     if (!Array.isArray(allocation)) fail("0x18c live trait allocation Array (native memset)");
     for (let index = 0; index < 9; index++) {
       if (allocation[index] === undefined) allocation[index] = {};
@@ -141,7 +147,7 @@ export function constructNativePetzInfo(info, world) {
     constructLnz(third);
     aggregate.field5a75c = 0;
     for (const lnz of [aggregate, second, third]) resetLnz(lnz);
-    const descriptors = allocate(0xdd8);
+    const descriptors = prepareNativePetzInfoDescriptors(allocate(0xdd8));
     if (descriptors === null) {
       aggregate.field5a760 = null;
       return;

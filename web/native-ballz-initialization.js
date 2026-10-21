@@ -6,6 +6,9 @@ import { createNativeAddedBallInitialization } from "./native-added-ball-initial
 import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-memory.js";
 import { createNativeBallzHeader } from "./native-ballz-header.js";
 import { createNativeBallzTextures } from "./native-ballz-textures.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { prepareNativeBallzStorage, nativeBallzFrameStorage, nativeBallzRetainedStorage,
+  nativeBallzCartesianStorage } from "./native-ballz-storage.js";
 
 // Read-only Petz 5.exe evidence (complete bodies, not prefixes) lives in
 // test_native_ballz_initialization.py. 453920 constructs 0xb220 bytes;
@@ -42,12 +45,14 @@ import { createNativeBallzTextures } from "./native-ballz-textures.js";
 // 0x168), the existing actor-free reference-link ABI; known LnZ vtables use
 // the real intrusive link helper, including detach on a live callback relink.
 //
-// Cache allocation reuses createNativeBallzFrameAllocation(world) unchanged:
+// Cache allocation reuses createNativeBallzFrameAllocation(world):
 // allocateBallFrame(0x550,node), allocateBallFrameRetained(0x1c,frame),
 // allocateRetainedReferences(0), allocateCartesianRecords(bytes,frame),
 // destroyRetainedReference(record,0), allocateRawFrameMemory(0x20,node),
 // constructRawFrameMemory(memory,null), allocateRawFrameScratch(memory,954,0),
-// lockRawFrameScratch(memory,0,1). The last four have real defaults:
+// lockRawFrameScratch(memory,0,1). Allocation hooks default to the shared
+// allocateNativePetConstruction with typed views over registered raw heap
+// allocations. Explicit overrides retain their existing contracts. The last four have real defaults:
 // shared allocateNativePetConstruction plus createNativeRawMemory's
 // construct/allocate/lock. Existing overrides retain world as `this`.
 // Default XMemory services are actor-free getShlGlobals/updateInitGasGuage,
@@ -71,7 +76,8 @@ export const NATIVE_BALLZ_VTABLES = Object.freeze({
 
 const fail = name => { throw new Error(`Native Ballz initialization requires ${name}.`); };
 const object = (value, name) => {
-  if (!value || typeof value !== "object" || Array.isArray(value) || ArrayBuffer.isView(value)) fail(name);
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      (ArrayBuffer.isView(value) && !nativeRuntimeMemoryFor(value))) fail(name);
   return value;
 };
 const signed = (value, name) => {
@@ -146,10 +152,15 @@ export function createNativeBallzInitialization(actor, world) {
   const links = createNativeReferenceLink(world);
   const memory = createNativeRawMemory(world);
   const cacheWorld = {};
-  for (const name of ["allocateBallFrame", "allocateBallFrameRetained", "allocateRetainedReferences",
-    "allocateCartesianRecords", "destroyRetainedReference", "resolveReferenceLinkHead",
+  for (const name of ["destroyRetainedReference", "resolveReferenceLinkHead",
     "linkBallStateResource", "unlinkReferenceLink", "releaseReferenceLink"]) {
     cacheWorld[name] = (...args) => call(name, ...args);
+  }
+  for (const [name, adapt] of [["allocateBallFrame", nativeBallzFrameStorage],
+    ["allocateBallFrameRetained", nativeBallzRetainedStorage],
+    ["allocateCartesianRecords", nativeBallzCartesianStorage], ["allocateRetainedReferences", value => value]]) {
+    cacheWorld[name] = (...args) => adapt(use(name,
+      bytes => call("allocateNativePetConstruction", bytes), ...args));
   }
   cacheWorld.allocateRawFrameMemory = (bytes, node) =>
     use("allocateRawFrameMemory", bytes => call("allocateNativePetConstruction", bytes), bytes, node);
@@ -169,6 +180,8 @@ export function createNativeBallzInitialization(actor, world) {
     node[pointer] = allocation;
   }
   function construct(node, source) {
+    const heap = nativeRuntimeMemoryFor(node);
+    if (heap) prepareNativeBallzStorage(heap, node);
     object(node, "Ballz receiver");
     node.field0 = NATIVE_BALLZ_VTABLES.linkBase;
     node.field8 = node;

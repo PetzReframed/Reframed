@@ -12,6 +12,13 @@ import {
   NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
 } from "/native-resource-library.js";
 import { NativeRandom } from "/goal-selection.js";
+import { createNativeLnzPaintStorage } from "/native-lnz-lines-paint.js";
+import { createNativeLnzAddedBalls } from "/native-lnz-added-balls.js";
+import { createNativeLnzFurParser } from "/native-lnz-fur-parser.js";
+import { createNativeLnzFurLifecycle } from "/native-lnz-fur-lifecycle.js";
+import { createNativeLnzFurFinish } from "/native-lnz-fur-finish.js";
+import { nativeLnzFurAllocationOwner } from "/native-lnz-fur-storage.js";
+import { nativeDefinitionColor } from "/color-state.js";
 
 const originalHash = "119bb136506406652cd79715f8ac4d70ffbb11133dd6952d374421e476567f6b";
 const cstring = text => new TextEncoder().encode(`${text}\0`);
@@ -156,6 +163,151 @@ export default async function runNativeLnzResourceBrowserTests(test, equal, asse
       equal(section.field17c.field14, 1);
       equal(loading.readPair(section, left, right, 1), false);
       equal([left.value, right.value], [25, 0]);
+      // Component integration with the actual parsed AC/CATMASTER resources.
+      // Texture slots deliberately remain unloaded here; the native repair
+      // must clear those indices. This is not full actor/image startup.
+      const paintAllocations = new Set();
+      const geometryWorld = { ...world,
+        allocateNativePetConstruction(size) {
+          const value = createNativeLnzPaintStorage(new Uint8Array(size).fill(0xcd));
+          paintAllocations.add(value); return value;
+        },
+        freeNativePetConstruction(value) {
+          assert(paintAllocations.delete(value), "single owned paint allocation release");
+        },
+        getNativeLnzPaintColorScratch: () => new Uint8Array(28).fill(0xa5),
+        nextNativeLnzSectionRandom() { throw new Error("geometry must not draw RNG"); },
+      };
+      const geometry = {
+        field8: 67, fieldc: 0, field10: 0, field14: Number(rows("[Lnz Version]")[0]),
+        field15110: new Int32Array(445 * 14).fill(0x12345678),
+        field8cc: { field0: Array(rows("[Texture List]").length).fill(null), field4: 0, field8: 0 },
+        field8dc: Array.from({ length: 512 }, () => ({ field0: -1, field4: 1,
+          field8: { field0: null, field4: 0, field8: 0 } })),
+        fieldffd8: new Int32Array(15), field74: new Int32Array(512),
+        field37d4: new Int32Array(5120), field87d4: new Int32Array(5120),
+        field35cc: new Uint8Array(512), field3220: 1,
+      };
+      for (const field of ["fieldd7d4", "fielddfd4", "fielde7d4", "fieldefd4", "fieldf7d4", "field1ca70", "field1d270"]) {
+        geometry[field] = new Int32Array(512);
+      }
+      const geometryLoading = createNativeLnzLoading(geometryWorld);
+      const selectGeometry = name => createNativeLnzSections(world).select(section.field17c, cstring(name));
+      const numbers = row => row.trim().split(/[,\s]+/).map(Number);
+      const furAllocations = new Set(), furScratch = new Uint8Array([0xcc, 0x12, 0x34, 0x56]);
+      const furWorld = { ...world,
+        allocateNativePetConstruction(size) {
+          const allocation = new Uint8Array(size).fill(0xcd);
+          furAllocations.add(allocation); return allocation;
+        },
+        freeNativePetConstruction(allocation) {
+          assert(furAllocations.delete(allocation), "free original live fur allocation exactly once");
+        },
+        getNativeLnzFurMarkingScratch: () => furScratch,
+        nextNativeLnzSectionRandom() { throw new Error("fur must not draw RNG"); },
+      };
+      // Both callbacks operate on the resource parser's real selected cursor.
+      const furParser = createNativeLnzFurParser(furWorld, {
+        select(target, name) { return createNativeLnzSections(world).select(target.field17c, cstring(name)); },
+        nextLine(target) {
+          const cursor = target.field17c, entry = cursor.field10;
+          if (entry === null || cursor.field14 >= entry.field8) return null;
+          const line = entry.field4[cursor.field14];
+          if (line === null || line[0] === 0) return null;
+          cursor.field14++; return line;
+        },
+      });
+      const furLifecycle = createNativeLnzFurLifecycle(furWorld, {parse: furParser.parse}), furCell = {value: null};
+      try {
+        assert(selectGeometry("[Add Ball]"), "original added-ball definitions");
+        geometryLoading.loadAddBall(geometry, section);
+        equal([geometry.fieldc, geometry.field10], [27, 27]);
+        assert(geometry.field15110.subarray(27 * 14).every(value => value === 0x12345678),
+          "added-ball parser preserves untouched backing");
+        if (selectGeometry("[Omissions]")) for (const row of rows("[Omissions]")) geometry.field35cc[Number(row)] = 1;
+        assert(selectGeometry("[Linez]"), "original line definitions");
+        geometryLoading.loadLinez(geometry, section, 100);
+        const lines = rows("[Linez]").map(numbers).filter(([a,b]) => !geometry.field35cc[a] && !geometry.field35cc[b]);
+        equal([geometry.field37cc, geometry.field37d0], [lines.length, lines.length]);
+        for (let index = 0; index < lines.length; index++) {
+          equal([...geometry.field37d4.subarray(index * 10, index * 10 + 2)], lines[index].slice(0, 2));
+        }
+        assert(selectGeometry("[Ballz Info]"), "original base-ball definitions");
+        geometryLoading.loadBallInfo(geometry, section);
+        rows("[Ballz Info]").map(numbers).forEach((values, index) => {
+          equal([geometry.fieldd7d4[index], geometry.fielde7d4[index], geometry.field1ca70[index],
+            geometry.fieldefd4[index], geometry.field1d270[index], geometry.fieldf7d4[index]],
+          [nativeDefinitionColor(values[0]), nativeDefinitionColor(values[1]), values[3], values[4], values[5], values[6]]);
+          equal(geometry.field8dc[index].field0, -1);
+        });
+        if (selectGeometry("[Color Info Override]")) geometryLoading.loadColorOverride(geometry, section);
+        if (selectGeometry("[Add Ball Override]")) geometryLoading.loadAddBallOverride(geometry, section);
+        assert(selectGeometry("[Paint Ballz]"), "original paint definitions");
+        geometryLoading.loadPaintBallz(geometry, section);
+        const paints = rows("[Paint Ballz]").map(numbers), seen = new Map();
+        for (const [parent, diameter, x, y, z, fill] of paints) {
+          const index = seen.get(parent) ?? 0; seen.set(parent, index + 1);
+          const entry = geometry.field8dc[parent].field8.field0[index];
+          equal([entry.field18, entry.field38], [diameter, nativeDefinitionColor(fill)]);
+          const data = new DataView(entry.backing.buffer, entry.backing.byteOffset, entry.backing.byteLength);
+          const length = Math.hypot(x, y, z);
+          assert(length > 0, "original paint direction is nonzero");
+          for (const [offset, value] of [[0,x], [8,y], [16,z]]) {
+            assert(Math.abs(data.getFloat64(offset, true) - value / length) < 1e-14, "normalized original paint direction");
+          }
+          equal([...entry.backing.subarray(0x65, 0x68)], [0xa5,0xa5,0xa5]);
+        }
+        equal(geometry.field8dc.reduce((sum, row) => sum + row.field8.field4, 0), paints.length);
+        furLifecycle.load(furCell, geometry, section);
+        const fur = furCell.value;
+        assert(fur !== null && fur.field0 === geometry, "original fur owns the actual component LnZ receiver");
+        assert(furAllocations.has(nativeLnzFurAllocationOwner(fur)), "copied fur retains original root allocation identity");
+        equal([...fur.field4], [2, -1, -1, -1, -1, -1, -1, -1, -1, -1]);
+        equal([...fur.field2c], [0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1]);
+        equal([fur.field8c, fur.field90, fur.fieldac], [100, 100, 0]);
+        equal([fur.field80.field4, fur.field80.field8], [6, 6]);
+        equal([...fur.backing.subarray(0xad, 0xb0)], [0xcd, 0xcd, 0xcd]);
+        const originalMarkings = rows("[Fur Markings]").map(row => row.trim().split(/[,\s]+/));
+        equal(originalMarkings.length, 6);
+        for (let index = 0; index < originalMarkings.length; index++) {
+          const [kind, ...tokens] = originalMarkings[index], marking = fur.field80.field0[index];
+          equal(marking.field0, Number(kind));
+          equal([...marking.field4.field0.subarray(0, marking.field4.field4)], tokens.filter(token => !token.includes(":")).map(Number));
+          equal([...marking.field1c.field0.subarray(0, marking.field1c.field4 * 3)],
+            tokens.filter(token => token.includes(":")).flatMap(token => [...token.split(":").map(Number), 0x56341200]));
+          for (const name of ["field4", "field10", "field1c", "field28"]) {
+            assert(furAllocations.has(nativeLnzFurAllocationOwner(marking[name].field0)), "deep-copied marking vector owns its real allocation");
+          }
+        }
+        equal([...furScratch], [0, 0x12, 0x34, 0x56]);
+        createNativeLnzAddedBalls(geometryWorld).copy(geometry, 0, geometry.fieldc);
+        geometryLoading.availableGroups(geometry);
+        for (let index = 0; index < geometry.fieldc; index++) {
+          equal(geometry.fieldd7d4[67 + index], geometry.field15110[index * 14 + 4]);
+          equal(geometry.field8dc[67 + index].field0, -1);
+        }
+        geometry.fielddfd4.set(geometry.fieldd7d4);
+        geometry.field4 = 1;
+        createNativeLnzFurFinish(furWorld).finish(fur);
+        equal([fur.field94.field4, fur.fielda0.field4, fur.fieldac], [94, 94, 1]);
+        equal(fur.field80.field0.map(marking => ({color: marking.field34,
+          balls: [...marking.field10.field0.subarray(0, marking.field10.field4)],
+          paints: [...marking.field28.field0.subarray(0, marking.field28.field4 * 3)]})), [
+          {color: 20, balls: [], paints: [16, 17, 18, 19, 20, 21, 49, 50, 51, 52, 53, 54].flatMap(ball => [ball, 0, 0x56341200])},
+          {color: 20, balls: [7, 30, 31], paints: []},
+          {color: 40, balls: [19], paints: []},
+          {color: 40, balls: [16, 17, 22, 63], paints: []},
+          {color: -1, balls: [], paints: []},
+          {color: 40, balls: [51], paints: []},
+        ]);
+      } finally {
+        if (furCell.value !== null) furLifecycle.delete(furCell.value, 1);
+        equal(furAllocations.size, 0);
+        for (const row of geometry.field8dc) if (row.field8.field0 !== null) {
+          geometryWorld.freeNativePetConstruction(row.field8.field0);
+        }
+        equal(paintAllocations.size, 0);
+      }
       assert(createNativeLnzSections(world).select(section.field17c, cstring("[Thin/Fat]")),
         "selecting the original Thin/Fat section");
       equal(rows("[Thin/Fat]").length, 25);

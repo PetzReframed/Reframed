@@ -1,3 +1,5 @@
+import { resolveNativeStack } from "./native-stack-storage.js";
+
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // UpdateRequestedFudgerList [4813a0,48146b): 203 bytes through final RET,
@@ -47,7 +49,7 @@ export function createNativePlaybackContext(actor, world) {
   const data = () => record(actor?.stackReset, "actor.stackReset");
   const stack = (records, id) => {
     if (id === null || id === undefined) fail("requires non-null selected stack");
-    return record(records.stacks?.[id], `stack ${id}`);
+    return record(resolveNativeStack(records, id), `stack ${id}`);
   };
 
   function updateRequestedFudgerList(type) {

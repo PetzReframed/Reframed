@@ -1,0 +1,117 @@
+import base64
+from dataclasses import replace
+from hashlib import sha256
+import os
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from petz.assets import AssetError, AssetStore
+from petz.native_state_name_resources import (
+    STATE_NAME_BUNDLE_FILE, decode_state_name_resources, extract_state_name_resources,
+    native_state_name_sources,
+)
+
+
+def fixture_store(root: Path) -> AssetStore:
+    for relative in ("Catz/Fixture.cat", "Area/Fixture.env"):
+        path = root / "Resource" / relative
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"Unused inventory fixture")
+    return AssetStore(root)
+
+
+class StateNameBundleValidationTests(unittest.TestCase):
+    def test_invalid_header_length_and_provenance(self):
+        for data in (b"", b"P5STATENAMES\x01", bytes(3419), b"MZ" + bytes(3417)):
+            with self.subTest(length=len(data)), self.assertRaises(AssetError):
+                decode_state_name_resources(data)
+
+    def test_missing_sources_fail_explicitly(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(AssetError, "--state-names-only"):
+                native_state_name_sources(fixture_store(Path(directory)))
+
+    def test_extraction_rejects_unverified_executable_before_resource_access(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = fixture_store(Path(directory))
+            with patch.object(AssetStore, "pe", return_value=SimpleNamespace(data=b"MZ")):
+                with self.assertRaisesRegex(AssetError, "verified original executable"):
+                    extract_state_name_resources(store)
+
+
+@unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for original state-name evidence")
+class OriginalStateNameBundleTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.store = AssetStore(Path(os.environ["PETZ_GAME_DIR"]))
+        cls.bundle = extract_state_name_resources(cls.store)
+
+    def test_original_raw_nul_names_and_complete_resource_hashes(self):
+        local, global_names = decode_state_name_resources(self.bundle)
+        self.assertEqual((len(local), len(global_names), len(self.bundle)), (2249, 1125, 3419))
+        self.assertEqual(sha256(local).hexdigest(),
+                         "e223d20f75f8a62943ae24d4e8bbb40e3e2ad394dedf3f263fbe131eb0ed6511")
+        self.assertEqual(sha256(global_names).hexdigest(),
+                         "482f76d4ad375bfe7759eb227f867af4523aed17c50d62e326ae0a28fda3ad91")
+        self.assertEqual(local.split(b"\0")[:2], [b"eCatState_NOTASTATE", b"eCatState_preStalking"])
+        self.assertEqual(local.split(b"\0")[85:87], [b"eCatState_jumpInFunnel", b"eCatState_singASong"])
+        self.assertEqual(local.split(b"\0")[101:], [b"eCatState_frozenStill", b"", b"\r\n"])
+        self.assertEqual(global_names.split(b"\0")[:3],
+                         [b"++++++++++eCatGS_NOTASTATE", b"++++++++++eCatGS_attacking", b"+++++++++eCatGS_hasVictim"])
+        self.assertEqual(global_names.split(b"\0")[43:], [b"++++++++++eCatGS_frozen", b"", b""])
+
+    def test_corruption_or_truncation_never_yields_a_partial_bundle(self):
+        for offset in (0, 13, 45, 45 + 2249, len(self.bundle) - 1):
+            modified = bytearray(self.bundle)
+            modified[offset] ^= 1
+            with self.subTest(offset=offset), self.assertRaises(AssetError):
+                decode_state_name_resources(bytes(modified))
+        for data in (self.bundle[:-1], self.bundle + b"\0"):
+            with self.assertRaises(AssetError):
+                decode_state_name_resources(data)
+
+    def test_missing_duplicate_or_wrong_resource_metadata_is_rejected(self):
+        pe = self.store.pe(self.store.root / "Petz 5.exe")
+        selected = next(r for r in pe.resources if r.kind == "STBL" and r.name == "1000")
+        variants = [
+            [r for r in pe.resources if r is not selected],
+            [*pe.resources, selected],
+        ]
+        for mutation in (dict(offset=selected.offset + 1), dict(size=selected.size - 1),
+                         dict(language="0"), dict(name="1001"), dict(kind="STRING")):
+            variants.append([replace(r, **mutation) if r is selected else r for r in pe.resources])
+        for resources in variants:
+            with self.subTest(resources=len(resources)):
+                with patch.object(AssetStore, "pe", return_value=SimpleNamespace(data=pe.data, resources=resources)):
+                    with self.assertRaisesRegex(AssetError, "identity mismatch"):
+                        extract_state_name_resources(self.store)
+
+    def test_imported_packet_needs_no_executable_and_preserves_exact_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / STATE_NAME_BUNDLE_FILE).write_bytes(self.bundle)
+            with patch.object(AssetStore, "pe", side_effect=AssertionError("No executable access")):
+                packet = native_state_name_sources(fixture_store(root))
+            self.assertEqual(packet["format"], "petz-native-state-names-v1")
+            self.assertEqual(packet["source"], "Petz 5.exe")
+            self.assertEqual(packet["sourceSha256"],
+                             "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab")
+            self.assertEqual([(r["kind"], r["name"], r["language"], r["offset"], r["size"])
+                              for r in packet["resources"]],
+                             [("STBL", "1000", "1033", 2487392, 2249), ("STBL", "3000", "1033", 2490096, 1125)])
+            for resource, original in zip(packet["resources"], decode_state_name_resources(self.bundle)):
+                decoded = base64.b64decode(resource["encoded"], validate=True)
+                self.assertEqual(decoded, original)
+                self.assertEqual(sha256(decoded).hexdigest(), resource["sha256"])
+
+    def test_original_store_and_imported_bundle_produce_the_same_packet(self):
+        packet = native_state_name_sources(self.store)
+        self.assertEqual(tuple(base64.b64decode(r["encoded"]) for r in packet["resources"]),
+                         decode_state_name_resources(self.bundle))
+
+
+if __name__ == "__main__":
+    unittest.main()

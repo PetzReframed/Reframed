@@ -1,3 +1,6 @@
+import {createNativeModuleUnloading} from "./native-module-unloading.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+
 // XLibraryList RTTI and vtables in the original executable, not an OS loader.
 export const NATIVE_RESOURCE_LIBRARY_EVIDENCE = Object.freeze({
   executableSha256: "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab",
@@ -37,42 +40,104 @@ const array = (value, size) => {
   return value;
 };
 const inlineHandles = new WeakMap();
+const heapLibraries = new WeakSet(), heapLinks = new WeakMap();
+
+// The Small +4 intrusive link occupies the same bytes as Large's vector.
+// Keep the malloc receiver itself; all aliases resolve through its heap.
+export function nativeResourceLibraryStorage(allocation) {
+  const memory = nativeRuntimeMemoryFor(allocation);
+  if (!memory || heapLibraries.has(allocation)) return allocation;
+  const backing = memory.bytes(allocation);
+  if (backing.length !== 0x1c) fail("allocated 28-byte library storage");
+  const data = new DataView(backing.buffer, backing.byteOffset, backing.byteLength);
+  Object.defineProperty(allocation, "backing", { value: backing, configurable: true });
+  const link = { backing: memory.bytes(allocation, 4, 12) };
+  for (const offset of [0, 4, 8]) Object.defineProperty(link, `field${offset.toString(16)}`, {
+    enumerable: true,
+    get: () => memory.readPointer(link.backing, offset),
+    set: value => memory.writePointer(link.backing, offset, value),
+  });
+  heapLinks.set(allocation, link);
+  for (const offset of [0, 4, 8, 12, 16, 20, 24]) Object.defineProperty(allocation, `field${offset.toString(16)}`, {
+    enumerable: true, configurable: true,
+    get() {
+      memory.bytes(allocation);
+      const small = data.getUint32(0, true) === NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE;
+      if (offset === 4 && small) return link;
+      return offset === 4 || offset === 16 || (small && offset >= 20)
+        ? memory.readPointer(allocation, offset) : data.getUint32(offset, true);
+    },
+    set(value) {
+      memory.bytes(allocation);
+      const small = data.getUint32(0, true) === NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE;
+      if (offset === 4 || offset === 16 || (small && offset >= 20)) memory.writePointer(allocation, offset, value);
+      else data.setUint32(offset, value, true);
+    },
+  });
+  heapLibraries.add(allocation);
+  return allocation;
+}
 
 export function createNativeResourceLibraryStorage(backing) {
   if (!(backing instanceof Uint8Array) || backing.length !== 0x1c) fail("allocated 28-byte library storage");
+  if (nativeRuntimeMemoryFor(backing)) return nativeResourceLibraryStorage(backing);
   return { backing };
 }
 
 export function createNativeResourceLibraryPointerStorage(backing) {
   if (!(backing instanceof Uint8Array) || backing.length % 4) fail("allocated DWORD pointer storage");
+  const memory = nativeRuntimeMemoryFor(backing);
+  if (memory) return memory.pointerWords(backing);
   const storage = new Array(backing.length / 4);
   Object.defineProperty(storage, "backing", { value: backing });
   return storage;
 }
 
-// Required synchronous host boundaries (this=world):
+// Optional synchronous allocation overrides (this=world). Defaults use the
+// shared allocateNativePetConstruction/freeNativePetConstruction heap:
 // allocateNativeResourceLibraryObject(28) -> live record|null/0
 // allocateNativeResourceLibraryPointers(byteCount) -> Array (including malloc(0))
 // freeNativeResourceLibraryObject(record), freeNativeResourceLibraryPointers(Array)
-// queueNativeResourceLibraryModule(handle) -> append to native deferred-unload
-// queue 6656e0 (Small only). This is NOT FreeLibrary, nor an ownership refcount.
+// Optional queueNativeResourceLibraryModule(handle) overrides the actual
+// deferred queue default, using getNativeResourceLibraryModuleQueue and the
+// ordinary PetConstruction allocator. This is NOT immediate FreeLibrary.
 // Unknown virtual classes require cloneNativeResourceLibraryVirtual(library),
 // getNativeResourceLibraryHandlesVirtual(library), or
 // deleteNativeResourceLibraryVirtual(library, flags).
 // Host failures retain the reached mutation prefix. Native ErrorType failures
 // (integer nativeCode) follow the verified constructor/vector unwind tables.
 export function createNativeResourceLibrary(world) {
+  const unloading = createNativeModuleUnloading(world);
   const call = (name, ...args) => {
+    if (world?.[name] === undefined) {
+      if (name === "allocateNativeResourceLibraryObject") return allocateObject(...args);
+      if (name === "allocateNativeResourceLibraryPointers") return allocatePointers(...args);
+      if (name === "freeNativeResourceLibraryObject" || name === "freeNativeResourceLibraryPointers") return call("freeNativePetConstruction", ...args);
+    }
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name].call(world, ...args);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
     return result;
   };
+  function allocateObject(size) {
+    if (world?.allocateNativePetConstruction === undefined) fail("allocateNativeResourceLibraryObject or allocateNativePetConstruction");
+    const value = pointer(call("allocateNativePetConstruction", size));
+    if (!nil(value) && !nativeRuntimeMemoryFor(value)) fail("allocateNativeResourceLibraryObject or shared heap storage");
+    return nil(value) ? value : nativeResourceLibraryStorage(value);
+  }
+  function allocatePointers(size) {
+    if (world?.allocateNativePetConstruction === undefined) fail("allocateNativeResourceLibraryPointers or allocateNativePetConstruction");
+    const value = pointer(call("allocateNativePetConstruction", size));
+    if (!nil(value) && !nativeRuntimeMemoryFor(value)) fail("allocateNativeResourceLibraryPointers or shared heap storage");
+    return nil(value) ? value : createNativeResourceLibraryPointerStorage(value);
+  }
   function constructSmall(library, first, second) {
+    library = nativeResourceLibraryStorage(library);
     record(library);
-    const link = { field0: 0x5a895c };
+    const link = heapLinks.get(library) ?? { field0: 0x5a895c };
+    link.field0 = 0x5a895c;
     link.field4 = link; link.field8 = link;
-    library.field4 = link;
+    if (!heapLinks.has(library)) library.field4 = link;
     library.field0 = NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE;
     library.field10 = pointer(first);
     library.field14 = pointer(second);
@@ -114,7 +179,7 @@ export function createNativeResourceLibrary(world) {
     if (kind !== NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE && kind !== NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE) {
       return pointer(call("cloneNativeResourceLibraryVirtual", library));
     }
-    const target = pointer(call("allocateNativeResourceLibraryObject", 0x1c));
+    const target = nativeResourceLibraryStorage(pointer(call("allocateNativeResourceLibraryObject", 0x1c)));
     if (nil(target)) return null;
     record(target);
     target.field0 = NATIVE_RESOURCE_LIBRARY_BASE_VTABLE;
@@ -188,7 +253,10 @@ export function createNativeResourceLibrary(world) {
         if (link.field4 === link) {
           for (const field of ["field10", "field14"]) {
             const handle = pointer(library[field]);
-            if (!nil(handle)) call("queueNativeResourceLibraryModule", handle);
+            if (!nil(handle)) {
+              if (world?.queueNativeResourceLibraryModule === undefined) unloading.append(() => library[field]);
+              else call("queueNativeResourceLibraryModule", handle);
+            }
           }
         }
       } catch (error) {
@@ -236,7 +304,11 @@ export function createNativeResourceLibrary(world) {
     if (flags & 1) call("freeNativeResourceLibraryObject", library);
     return library;
   }
-  return { constructSmall, clone, handles, destroy, deleteLibrary };
+  return { constructSmall, clone, handles, destroy, deleteLibrary,
+    allocateObject: size => nativeResourceLibraryStorage(call("allocateNativeResourceLibraryObject", size)),
+    allocatePointers: size => call("allocateNativeResourceLibraryPointers", size),
+    freeObject: value => call("freeNativeResourceLibraryObject", value),
+    freePointers: value => call("freeNativeResourceLibraryPointers", value) };
 }
 
 // Host-side imported view, NOT a native constructor or a module acquisition.

@@ -1,3 +1,5 @@
+import { nativeLnzSectionVector, nativeLnzPointerVector, nativeLnzIntegerVector } from "./native-lnz-storage.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 // parser433450, append4338d0 and comment433a10 from the verified Petz 5.exe.
 // parse(section, writable NUL bytes) -> borrowed next-resource bytes|null.
 // Names, rows, and includes borrow the resource allocation; this parser neither
@@ -68,11 +70,12 @@ export function createNativeLnzParser(world) {
     if (value < -2147483648n || value > 2147483647n) fail("in-range native atoi (overflow CRT boundary)");
     return Number(value);
   }
-  function reserveWords(vector, requested) {
+  function reserveWords(vector, requested, numeric = false) {
     if (requested <= signed(vector.field8)) return;
     const old = vector.field0, grown = Math.max(requested, 1, (vector.field8 * 2) | 0);
     vector.field8 = grown;
-    const allocation = call("allocateNativePetConstruction", (grown * 4) >>> 0);
+    const raw = call("allocateNativePetConstruction", (grown * 4) >>> 0);
+    const allocation = numeric ? nativeLnzIntegerVector(raw) : nativeLnzPointerVector(raw);
     vector.field0 = allocation;
     for (let i = 0; i < signed(vector.field4); i++) allocation[slot(allocation, i)] = 0;
     for (let i = 0; i < signed(vector.field4); i++) allocation[slot(allocation, i)] = old[slot(old, i)];
@@ -81,8 +84,9 @@ export function createNativeLnzParser(world) {
   function constructEntry(backing, index) {
     if (!Array.isArray(backing)) fail("section-record Array allocation");
     slot(backing, index);
-    const entry = backing[index] = { field0: null, field4: null, field8: 0, fieldc: 4, field10: 0 };
-    entry.field4 = call("allocateNativePetConstruction", 16);
+    const values = { field0: null, field4: null, field8: 0, fieldc: 4, field10: 0 };
+    const entry = nativeRuntimeMemoryFor(backing) ? Object.assign(backing[index], values) : (backing[index] = values);
+    entry.field4 = nativeLnzPointerVector(call("allocateNativePetConstruction", 16));
     return entry;
   }
   function rowVector(entry, action) {
@@ -97,7 +101,7 @@ export function createNativeLnzParser(world) {
     if (requested <= signed(collection.field8)) return;
     const old = collection.field0;
     collection.field8 = Math.max(requested, 1, (collection.field8 * 2) | 0);
-    collection.field0 = call("allocateNativePetConstruction", (collection.field8 * 20) >>> 0);
+    collection.field0 = nativeLnzSectionVector(call("allocateNativePetConstruction", (collection.field8 * 20) >>> 0));
     for (let i = 0; i < signed(collection.field4); i++) constructEntry(collection.field0, i);
     for (let i = 0; i < signed(collection.field4); i++) {
       const from = record(old[slot(old, i)]), to = record(collection.field0[slot(collection.field0, i)]);
@@ -173,7 +177,7 @@ export function createNativeLnzParser(world) {
     function random(index) {
       while (index >= signed(randoms.field4)) {
         const value = signed(call("nextNativeLnzSectionRandom")) >> 2;
-        reserveWords(randoms, (signed(randoms.field4) + 1) | 0);
+        reserveWords(randoms, (signed(randoms.field4) + 1) | 0, true);
         randoms.field4 = (signed(randoms.field4) + 1) | 0;
         randoms.field0[slot(randoms.field0, randoms.field4 - 1)] = 0;
         randoms.field0[randoms.field4 - 1] = value;

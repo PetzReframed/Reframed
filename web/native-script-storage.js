@@ -32,7 +32,7 @@
 export function createNativeScriptStorage(actor, world) {
   const bindings = {
     0x33a0: "normalActions", 0x33ac: "specialActions", 0x33b8: "baseActions",
-    0x33d4: "downloadActionIndices", 0x33e0: "downloadOffsets",
+    0x33c8: "transitions", 0x33d4: "downloadActionIndices", 0x33e0: "downloadOffsets",
   };
   const fail = text => { throw new Error(`Native script storage requires ${text}.`); };
   const integer = (value, name, low = -2147483648, high = 4294967295) => {

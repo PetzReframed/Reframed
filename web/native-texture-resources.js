@@ -1,9 +1,16 @@
-import { createBorrowedNativeResourceLibrary, createNativeResourceLibrary } from "./native-resource-library.js";
+import {
+  createBorrowedNativeResourceLibrary, createNativeResourceLibrary,
+  NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
+} from "./native-resource-library.js";
 
 // Imported resource bytes only. Await acquisition/verification before XLoad.
 // This is NOT an engine world: compose hostServices with the caller's allocator,
 // error state, diagnostics, live globals and native-resource-library allocators.
 // library is an opaque borrowed root; constructors obtain native Large clones.
+// Its virtual bridge clones are native-owned, outside the public acquisition
+// ledger. Public getRawMemoryLibrary/deleteRawMemoryLibrary track only their
+// own acquisitions. Native Small/Large aggregates use the shared lifecycle;
+// findResource still validates each actual module identity before lookup.
 // No module loading/unloading, heap success or global state is fabricated.
 const RESOURCE_LIMIT = 4 * 1024 * 1024;
 const TOTAL_LIMIT = 16 * 1024 * 1024;
@@ -37,7 +44,7 @@ async function sha256(bytes) {
 }
 
 // Validate without synthesizing a BMP file header around original DIB bytes.
-function validateBitmap(bytes) {
+export function validateNativeResourceBitmap(bytes) {
   const file = bytes[0] === 66 && bytes[1] === 77, base = file ? 14 : 0;
   if (bytes.length < base + 40) fail("truncated bitmap header");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -54,6 +61,104 @@ function validateBitmap(bytes) {
   for (let y = 0; y < Math.abs(height); y++) {
     for (let x = 0; x < width; x++) if (bytes[start + y * stride + x] >= colors) fail("pixel exceeds palette");
   }
+}
+
+const moduleRegistries = new WeakMap();
+// Explicitly shared by breed and clothing acquisition. Separate registries
+// remain isolated: identical metadata alone never authorizes a foreign handle.
+export function createNativeResourceModuleRegistry() {
+  const modules = new Map(), records = new Map(), leases = new Map();
+  let loadedBytes = 0, loads = 0, releases = 0;
+  const live = module => {
+    const row = records.get(module);
+    if (!row) fail("foreign module handle");
+    if (!row.pinned && row.references === 0) fail("released module handle");
+    return row;
+  };
+  const resourceRecord = (module, resource) => {
+    const row = live(module), value = row.resources.get(`${resource?.type}:${resource?.name?.toUpperCase()}`);
+    if (!value || value.resource !== resource) fail("foreign module/resource handle");
+    return value;
+  };
+  const lease = handle => {
+    const bytes = leases.get(handle);
+    if (!bytes) fail("foreign or released resource handle");
+    return bytes;
+  };
+  const hostServices = Object.freeze({
+    findResource(module, name, type) {
+      const row = live(module);
+      if (typeof type !== "string") fail("resource type must be a string");
+      const kind = type.toUpperCase();
+      if (!["BMP", "LNZ", "CLZ"].includes(kind)) return null;
+      return row.resources.get(`${kind}:${nameKey(name)}`)?.resource ?? null;
+    },
+    sizeofResource(module, resource) { return resourceRecord(module, resource).bytes.length; },
+    loadResource(module, resource) {
+      const source = resourceRecord(module, resource).bytes;
+      if (loadedBytes + source.length > TOTAL_LIMIT || leases.size >= 768) fail("loaded resource budget exceeded");
+      const bytes = source.slice(), handle = Object.freeze({});
+      leases.set(handle, bytes); loadedBytes += bytes.length; loads++;
+      return handle;
+    },
+    lockResource(handle) { return lease(handle); },
+    freeResource(handle) { loadedBytes -= lease(handle).length; leases.delete(handle); releases++; return true; },
+  });
+  const registry = Object.freeze({
+    hostServices,
+    diagnostics: () => ({loads, releases, outstandingLoads: leases.size}),
+  });
+  moduleRegistries.set(registry, {modules, records});
+  return registry;
+}
+
+// Providers call this only after all payload bytes and metadata are verified.
+// Validate the complete transaction before adding a canonical module/resource.
+export function registerNativeResourceModules(registry, entries, {pinned = true} = {}) {
+  const state = moduleRegistries.get(registry);
+  if (!state) fail("explicit native resource module registry required");
+  for (const {module, resources} of entries) {
+    const existing = state.modules.get(module.container.toLowerCase());
+    if (existing && (existing.size !== module.size || existing.sha256 !== module.sha256)) fail("module identity conflict");
+    if (!existing) continue;
+    const rows = state.records.get(existing).resources;
+    for (const {metadata, bytes} of resources) {
+      const previous = rows.get(`${metadata.type}:${nameKey(metadata.name)}`);
+      if (previous && ["offset", "size", "sha256", "language"].some(key => previous.resource[key] !== metadata[key])) {
+        fail("module resource identity conflict");
+      }
+      if (!(bytes instanceof Uint8Array)) fail("verified resource bytes required");
+    }
+  }
+  return entries.map(({module, resources}) => {
+    const key = module.container.toLowerCase();
+    let canonical = state.modules.get(key);
+    if (!canonical) {
+      canonical = module; state.modules.set(key, canonical);
+      state.records.set(canonical, {resources:new Map(), pinned:false, references:0});
+    }
+    const row = state.records.get(canonical); row.pinned ||= pinned;
+    for (const {metadata, bytes} of resources) {
+      const key = `${metadata.type}:${nameKey(metadata.name)}`;
+      if (!row.resources.has(key)) row.resources.set(key, {resource:metadata, bytes});
+    }
+    return canonical;
+  });
+}
+export function retainNativeResourceModule(registry, module) {
+  const row = moduleRegistries.get(registry)?.records.get(module);
+  if (!row) fail("foreign module handle");
+  row.references++; return module;
+}
+export function releaseNativeResourceModule(registry, module) {
+  const row = moduleRegistries.get(registry)?.records.get(module);
+  if (!row || row.references === 0) fail("foreign or unacquired module handle");
+  row.references--; return true;
+}
+export function nativeResourceModuleReferences(registry, module) {
+  const row = moduleRegistries.get(registry)?.records.get(module);
+  if (!row) fail("foreign module handle");
+  return row.references;
 }
 
 function lnzResourceName(path) {
@@ -106,7 +211,7 @@ export function createNativeLnzResourcesFromPayload(options) {
   return createNativeResourcesFromPayload(options, true);
 }
 
-async function createNativeResourcesFromPayload({ payload, breedId, signal }, includeLnz) {
+async function createNativeResourcesFromPayload({ payload, breedId, signal, moduleRegistry = createNativeResourceModuleRegistry() }, includeLnz) {
   signal?.throwIfAborted();
   const species = breedIdentity(breedId), packet = object(payload);
   if (packet.version !== 1 || packet.scope !== (includeLnz ? "breed-lnz-resources" : "breed-texture-list") ||
@@ -169,7 +274,7 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal }, in
   const filename = modules[0].container.slice(folder.length + 1);
   const ownerId = (await sha256(new TextEncoder().encode(filename.toLowerCase()))).slice(0, 16);
   if (`${species}-${ownerId}` !== breedId) fail("breed container identity mismatch");
-  const resourceRecords = new Map(), moduleResources = new Map(modules.map(module => [module, new Map()]));
+  const resourceRecords = new Map();
   for (const job of jobs) {
     signal?.throwIfAborted();
     const padding = (3 - job.length % 3) % 3;
@@ -180,11 +285,10 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal }, in
     const bytes = Uint8Array.from(decoded, char => char.charCodeAt(0));
     if (await sha256(bytes) !== job.sha256) fail("resource SHA-256 mismatch");
     signal?.throwIfAborted();
-    if (job.metadata.type === "BMP") validateBitmap(bytes);
+    if (job.metadata.type === "BMP") validateNativeResourceBitmap(bytes);
     else job.lnz = lnzInventory(bytes);
     const resource = job.metadata;
     resourceRecords.set(resource, { module: job.module, bytes });
-    moduleResources.get(job.module).set(job.key, resource);
   }
   if (includeLnz) {
     const lnzJobs = jobs.filter(job => job.lnz);
@@ -213,82 +317,63 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal }, in
     }
   }
   signal?.throwIfAborted();
-  const library = Object.freeze({ breedId }), leases = new Map();
+  const canonicalModules = registerNativeResourceModules(moduleRegistry, modules.map(module => ({module,
+    resources:jobs.filter(job => job.module === module).map(job => ({metadata:job.metadata,bytes:resourceRecords.get(job.metadata).bytes})),
+  })));
+  modules.splice(0, modules.length, ...canonicalModules);
+  const library = Object.freeze({ breedId });
   const borrowedLibrary = createBorrowedNativeResourceLibrary(modules), libraries = new Set();
   let libraryClones = 0, libraryDeletes = 0;
-  let loads = 0, releases = 0, loadedBytes = 0;
-  const resourceRecord = (module, resource) => {
-    const record = resourceRecords.get(resource);
-    if (!record || record.module !== module) fail("foreign module/resource handle");
-    return record;
-  };
-  const lease = handle => {
-    const bytes = leases.get(handle);
-    if (!bytes) fail("foreign or released resource handle");
-    return bytes;
-  };
+  const nativeLibrary = value => value?.field0 === NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE
+    || value?.field0 === NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE;
   const hostServices = Object.freeze({
+    ...moduleRegistry.hostServices,
+    cloneNativeResourceLibraryVirtual(value) {
+      if (value !== library) fail("foreign resource library");
+      return createNativeResourceLibrary(this).clone(borrowedLibrary);
+    },
+    getNativeResourceLibraryHandlesVirtual(value) {
+      if (value !== library) fail("foreign resource library");
+      return [...modules, null];
+    },
+    deleteNativeResourceLibraryVirtual(value) {
+      fail(value === library ? "borrowed resource library" : "foreign resource library");
+    },
     getRawMemoryLibrary(value) {
-      if (value !== library && !libraries.has(value)) fail("foreign resource library");
+      if (value !== library && !libraries.has(value) && !nativeLibrary(value)) fail("foreign resource library");
       const clone = createNativeResourceLibrary(this).clone(value === library ? borrowedLibrary : value);
       if (clone !== null && clone !== 0) { libraries.add(clone); libraryClones++; }
       return clone;
     },
     getRawMemoryLibraryHandles(value) {
       if (value === library) return [...modules, null];
-      if (!libraries.has(value)) fail("foreign resource library");
+      if (!libraries.has(value) && !nativeLibrary(value)) fail("foreign resource library");
       return createNativeResourceLibrary(this).handles(value);
     },
     deleteRawMemoryLibrary(value, flags) {
-      if (!libraries.has(value)) fail("foreign or borrowed resource library");
+      if (!libraries.has(value) && !nativeLibrary(value)) fail("foreign or borrowed resource library");
       const result = createNativeResourceLibrary(this).deleteLibrary(value, flags);
-      if (flags & 1) { libraries.delete(value); libraryDeletes++; }
+      if ((flags & 1) && libraries.delete(value)) libraryDeletes++;
       return result;
-    },
-    findResource(module, name, type) {
-      const resources = moduleResources.get(module);
-      if (!resources) fail("foreign module handle");
-      if (typeof type !== "string") fail("resource type must be a string");
-      const kind = type.toUpperCase();
-      return kind === "BMP" || (includeLnz && kind === "LNZ")
-        ? resources.get(`${kind}:${nameKey(name)}`) ?? null : null;
-    },
-    sizeofResource(module, resource) { return resourceRecord(module, resource).bytes.length; },
-    loadResource(module, resource) {
-      const source = resourceRecord(module, resource).bytes;
-      if (loadedBytes + source.length > TOTAL_LIMIT || leases.size >= 768) fail("loaded resource budget exceeded");
-      const bytes = source.slice();
-      const handle = Object.freeze({});
-      leases.set(handle, bytes);
-      loadedBytes += bytes.length;
-      loads++;
-      return handle;
-    },
-    lockResource(handle) { return lease(handle); },
-    freeResource(handle) {
-      loadedBytes -= lease(handle).length;
-      leases.delete(handle);
-      releases++;
-      return true;
     },
   });
   return Object.freeze({
-    breedId, species, library, modules: Object.freeze(modules), textures: Object.freeze(textures), hostServices,
+    breedId, species, library, moduleRegistry, modules: Object.freeze(modules), textures: Object.freeze(textures), hostServices,
     ...(includeLnz ? { lnz } : {}),
-    diagnostics: () => ({ sourceBytes: total, resources: count, loads, releases, outstandingLoads: leases.size,
+    diagnostics: () => ({ sourceBytes: total, resources: count, ...moduleRegistry.diagnostics(),
       libraryClones, libraryDeletes, outstandingLibraries: libraries.size }),
   });
 }
 
-export async function loadNativeTextureResources({ breedId, fetchImpl = globalThis.fetch, signal }) {
-  return loadNativeResources({ breedId, fetchImpl, signal }, false);
+export async function loadNativeTextureResources({ breedId, fetchImpl = globalThis.fetch, signal, moduleRegistry }) {
+  return loadNativeResources({ breedId, fetchImpl, signal, moduleRegistry }, false);
 }
 
-export async function loadNativeLnzResources({ breedId, fetchImpl = globalThis.fetch, signal }) {
-  return loadNativeResources({ breedId, fetchImpl, signal }, true);
+export async function loadNativeLnzResources({ breedId, fetchImpl = globalThis.fetch, signal, moduleRegistry }) {
+  return loadNativeResources({ breedId, fetchImpl, signal, moduleRegistry }, true);
 }
 
-async function loadNativeResources({ breedId, fetchImpl, signal }, includeLnz) {
+async function loadNativeResources({ breedId, fetchImpl, signal, moduleRegistry }, includeLnz) {
   breedIdentity(breedId);
   signal?.throwIfAborted();
   if (typeof fetchImpl !== "function") fail("fetch implementation is required");
@@ -298,5 +383,5 @@ async function loadNativeResources({ breedId, fetchImpl, signal }, includeLnz) {
   if (!response.ok) fail(`HTTP ${response.status}`);
   const payload = await response.json();
   signal?.throwIfAborted();
-  return createNativeResourcesFromPayload({ payload, breedId, signal }, includeLnz);
+  return createNativeResourcesFromPayload({ payload, breedId, signal, moduleRegistry }, includeLnz);
 }

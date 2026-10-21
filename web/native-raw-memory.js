@@ -1,3 +1,5 @@
+import { nativeMemoryStorage } from "./native-memory-storage.js";
+
 // Original Petz 5.exe; Ghidra exports independently checked with PE/Capstone.
 export const NATIVE_RAW_MEMORY_EVIDENCE = Object.freeze({
   executableSha256: "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab",
@@ -71,6 +73,7 @@ export function createNativeRawMemory(world) {
   };
 
   function construct(memory, libraries = null) {
+    memory = nativeMemoryStorage(memory);
     record(memory);
     memory.field0 = NATIVE_RAW_MEMORY_VTABLE;
     memory.field4 = null;

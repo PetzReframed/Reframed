@@ -55,6 +55,8 @@ The default runtime now uses only the project bundle:
 - `assets/source/palette-resources.bin`: the original `BMP/PALETTE` and
   `OUT/PAL` resources, with fixed source identity and per-payload checksums.
   Only resource data is retained, not executable code.
+- `assets/source/state-name-resources.bin`: verified original `STBL/1000` and
+  `STBL/3000` data for the pet and global state machines, without executable code.
 - `assets/source/manifest.json`: import version, per-file sizes, SHA-256 checksums,
   relative provenance and source-executable checksum for the descriptors.
 - `assets/audio`: separate browser-ready PCM WAVs and their conversion manifest.
@@ -103,6 +105,23 @@ An older bundle without these resources produces an explicit upgrade error;
 there is no fallback to the installation or an arbitrary breed palette.
 Native palette/table routines still require explicit platform palette/DC and
 memory services; resource availability does not complete the main-game bootstrap.
+
+### Original startup state names
+
+Full imports include both original state-name tables. To add them to an existing
+bundle without other resource or media conversions, stop its server and run:
+
+```powershell
+.\.venv\Scripts\python.exe -m petz.import_assets --game-dir 'D:\Others\Petz 5' --state-names-only
+```
+
+`/api/native-state-name-sources` serves the fixed, verified resources. It accepts
+no query parameters or caller-selected paths. Browser acquisition verifies source
+identity, lengths and hashes before supplying synchronous resource lookup and
+owned resource leases to the native numeric-ID/XMemory loader. State-name loading
+and index construction are recovered; the application's owning actor and memory
+host remain integration work. Existing bundles still load normally, but requesting
+missing state-name data produces an explicit upgrade error.
 
 Import verifies/reuses identical files and repairs changed files. Individual
 writes and manifest publication are atomic; rerun after an interrupted import.

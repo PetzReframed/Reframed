@@ -3,6 +3,8 @@ import { createNativeMemoryDestruction } from "./native-memory-destruction.js";
 import { createNativeTextureLoading } from "./native-texture-loading.js";
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE,
   NATIVE_TEXTURE_REFERENCE_LINK_VTABLE, NATIVE_TEXTURE_CACHE_LINK_VTABLE } from "./native-reference-link.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { nativeMemoryStorage } from "./native-memory-storage.js";
 
 // XTextureData491820/4918e0/4918c0; XTexture lock492410, unlock492560,
 // source-only unlock4925b0, palette-cache build492600. Complete native bodies.
@@ -80,8 +82,38 @@ export function copyNativeTextureBytes(destination, source, count) {
   for (; i < count; i++) pixel(destination, i)[i] = pixel(source, i)[i];
 }
 
+const dataViews = new WeakSet();
 export function createNativeTextureDataStorage(backing) {
   if (!(backing instanceof Uint8Array) || backing.length !== 0x184) fail("allocated 0x184-byte storage");
+  const heap = nativeRuntimeMemoryFor(backing);
+  if (heap) {
+    heap.bytes(backing);
+    if (dataViews.has(backing)) return backing;
+    // Retain the malloc pointer itself: head self-links and published raw tokens
+    // must resolve to this same usable receiver, including after byte copies.
+    const live = () => { const raw = heap.bytes(backing); return new DataView(raw.buffer, raw.byteOffset, raw.byteLength); };
+    for (const offset of [0, 4, 8]) Object.defineProperty(backing, `field${offset.toString(16)}`, {
+      enumerable: true, get: () => heap.readPointer(backing, offset), set: value => heap.writePointer(backing, offset, value),
+    });
+    for (const offset of [0xc, 0x10, 0x14, 0x18, 0x1c, 0x20, 0x12c, 0x17c, 0x180]) Object.defineProperty(backing, `field${offset.toString(16)}`, {
+      enumerable: true, get: () => live().getInt32(offset, true), set: value => live().setInt32(offset, value, true),
+    });
+    for (const offset of [0x128, 0x130]) Object.defineProperty(backing, `field${offset.toString(16)}`, {
+      enumerable: true, get: () => live().getUint8(offset), set: value => live().setUint8(offset, value),
+    });
+    for (const [name, start, end] of [["descriptor", 0x10, 0x130], ["field24", 0x24, 0x128]]) {
+      const range = heap.bytes(backing, start, end - start);
+      Object.defineProperty(backing, name, { enumerable: true, get: () => { heap.bytes(backing); return range; } });
+    }
+    const memory = nativeMemoryStorage(heap.bytes(backing, 0x134, 0x20));
+    Object.defineProperty(backing, "field134", { value: memory, enumerable: true });
+    Object.defineProperty(backing, "field154", { value: heap.pointerWords(backing, 0x154, 10), enumerable: true });
+    for (const [offset, inner] of [[0x138, "field4"], [0x14c, "field18"], [0x150, "field1c"]]) Object.defineProperty(backing, `field${offset.toString(16)}`, {
+      enumerable: true, get: () => memory[inner], set: value => { memory[inner] = value; },
+    });
+    dataViews.add(backing);
+    return backing;
+  }
   const view = new DataView(backing.buffer, backing.byteOffset, backing.byteLength);
   const data = { descriptor: backing.subarray(0x10, 0x130), field24: backing.subarray(0x24, 0x128),
     field134: {}, field154: new Array(10) };
@@ -138,6 +170,7 @@ export function createNativeTextureImages(world) {
     links.detach(data);
   }
   function constructData(data, libraries, descriptor) {
+    if (data instanceof Uint8Array && nativeRuntimeMemoryFor(data)) data = createNativeTextureDataStorage(data);
     record(data);
     data.field8 = data; data.field4 = data; data.fieldc = 0; data.field0 = COUNTED_HEAD;
     try {

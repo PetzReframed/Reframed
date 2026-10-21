@@ -6,6 +6,7 @@ import { createNativeTextureOwnership, createNativeTextureStorage,
 import { createNativeGeometryRebuild } from "../web/native-geometry-rebuild.js";
 import { createNativeCartesianPoseFrame } from "../web/native-cartesian-pose-cache.js";
 import { createNativeLnzConstruction } from "../web/native-lnz-construction.js";
+import { nativeLnzClothingPointerView as pointerView } from "../web/native-lnz-clothing-construction.js";
 
 function texture(value = 42) {
   const bytes = new Uint8Array(0x144).fill(value), entry = createNativeTextureStorage(bytes);
@@ -37,6 +38,28 @@ function fixture(indices = [0, 1]) {
     ownership: createNativeTextureOwnership(world),
     load: clothes => createNativeBallzTextures({}, world).load(node, clothes) };
 }
+
+test("raw LnZ and Ballz pointer allocations retain owners through growth and clothing replacement", () => {
+  const f = fixture([0, 1]), allocate = f.world.allocateNativePetConstruction;
+  const source = new Uint8Array(8); pointerView(source)[0] = f.first; pointerView(source)[1] = f.second;
+  f.lnz.field8cc.field0 = source;
+  f.world.allocateNativePetConstruction = function (size) {
+    return size === 0x144 ? allocate.call(f.world, size) : new Uint8Array(size);
+  };
+  f.load(false);
+  const original = f.node.field10dc, firstCopies = [...pointerView(original)];
+  assert.ok(original instanceof Uint8Array); assert.notEqual(firstCopies[0], f.first);
+  assert.equal(firstCopies[1].field134, f.second.field134);
+  f.lnz.field8 = 3; f.lnz.field8dc.push({field0:0}); f.lnz.field74.push(5); f.node.field78e9.push(0);
+  f.load(false);
+  assert.ok(f.events.some(e => e[0] === "free" && e[1] === original));
+  assert.ok(f.node.field10dc instanceof Uint8Array); assert.equal(f.node.field10e0, 3);
+  f.first.field11c = 1; f.node.field78e9[1] = 1;
+  f.load(true); assert.equal(pointerView(f.node.field10dc)[1].field134, f.first.field134);
+  f.lnz.field8 = 0; f.load(false);
+  assert.ok(pointerView(f.node.field10dc).slice(0, 3).every(value => value === null));
+  assert.equal(f.first.field134.fieldc, 1); assert.equal(f.second.field134.fieldc, 1);
+});
 
 test("texture copy preserves prefix bytes but owns fresh library/link and reset tail fields", () => {
   const f = fixture(), source = f.first, destination = f.world.allocateNativePetConstruction(0x144);

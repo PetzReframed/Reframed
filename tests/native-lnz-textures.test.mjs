@@ -84,6 +84,52 @@ test("canonical reached branch publishes real source clones, dimensions, byte pa
   assert.equal(owner.field134.field134.fieldc, 0);
 });
 
+test("pointer views preserve generic clothing vector allocation identity through texture growth and cleanup", () => {
+  const f = fixture(Array.from({length: 3}, () => ({path: bytes("Coat.bmp"), mode: 1})));
+  const views = new WeakMap(), owners = new WeakMap(), raw = [];
+  const pointerView = value => {
+    if (!(value instanceof Uint8Array)) return value;
+    if (!views.has(value)) {
+      const slots = new Array(value.length / 4);
+      views.set(value, slots); owners.set(slots, value);
+    }
+    return views.get(value);
+  };
+  const pointerOwner = value => owners.get(value) ?? value;
+  const allocate = f.world.allocateNativePetConstruction;
+  f.world.allocateNativePetConstruction = function(size) {
+    if ([4,8,16].includes(size)) {
+      const result = new Uint8Array(size).fill(0xa5); raw.push(result); return result;
+    }
+    return allocate.call(this, size);
+  };
+  const initial = new Uint8Array(0); raw.push(initial);
+  f.lnz.field8cc.field0 = initial;
+  createNativeLnzTextures(f.world, {pointerView, pointerOwner}).populate(f.lnz, f.section);
+  assert.equal(f.lnz.field8cc.field4, 3); assert.equal(f.lnz.field8cc.field8, 4);
+  assert.equal(f.lnz.field8cc.field0, raw.at(-1));
+  const slots = pointerView(f.lnz.field8cc.field0);
+  assert.equal(slots[0].field134, slots[1].field134);
+  assert.equal(slots[1].field134, slots[2].field134);
+  for (let i = 0; i < 3; i++) f.ownership.clearSlot(slots, i);
+  f.world.freeNativePetConstruction(pointerOwner(slots));
+  for (const allocation of raw) {
+    assert.equal(f.events.filter(event => event[0] === "free" && event[1] === allocation).length, 1);
+    assert.equal(f.events.some(event => event[0] === "free" && event[1] === pointerView(allocation)), false);
+  }
+});
+test("pointer adaptation occurs only at a reached dereference after append count publication", () => {
+  const f=fixture(), error=new Error("pointer backing boundary"), observations=[];
+  const api=createNativeLnzTextures(f.world,{pointerView(value){
+    observations.push([f.lnz.field8cc.field4,value]); throw error;
+  }});
+  assert.throws(()=>api.populate(f.lnz,f.section),value=>value===error);
+  assert.equal(observations.length,1);
+  assert.equal(observations[0][0],1);
+  assert.equal(f.lnz.field8cc.field4,1); assert.equal(f.lnz.field8cc.field8,1);
+  assert.equal(observations[0][1],f.lnz.field8cc.field0);
+});
+
 for (const [mode, flag, color] of [
   [-2147483648, 0, -1], [-1, 0, -1], [0, 0, -1], [1, 1, -1],
   [2, 1, 0], [9, 1, 0], [10, 1, 0], [19, 1, 0], [20, 1, 1],

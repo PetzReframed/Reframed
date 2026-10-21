@@ -2,6 +2,12 @@ import { createNativeCartesianPoseState } from "./native-cartesian-pose-cache.js
 import { createNativeBallStateConstruction } from "./native-ball-state-construction.js";
 import { createNativeReferenceLink } from "./native-reference-link.js";
 import { createNativeTextureOwnership } from "./native-texture-ownership.js";
+import { createNativeLnzFurLifecycle } from "./native-lnz-fur-lifecycle.js";
+import { createNativeLnzClothingConstruction, nativeLnzClothingPointerView } from "./native-lnz-clothing-construction.js";
+import { nativeLnzAdjustmentAllocationOwner } from "./native-lnz-clothing-loading.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { nativeActorRetainedView } from "./native-actor-storage.js";
+import { nativeLnzSectionView, nativeLnzResourceVector, nativeLnzSectionVector, nativeLnzIntegerVector } from "./native-lnz-storage.js";
 
 // Read-only original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -24,8 +30,8 @@ import { createNativeTextureOwnership } from "./native-texture-ownership.js";
 // allocateNativePetConstruction(bytes) -> object/Array/null [463ff0].
 // Allocation sizes, in order: 0, 512*0, 0x1c, 0, 0x1a4, 0x80, 0xa0, 0.
 // A null 0x1a4 skips its three nested allocations. A null 0x1c faults AFTER
-// clearing the BallState. A nonnull 0x1c must carry an actual host-registered
-// nonzero uint32 pointerToken, never a generated identity. Its embedded fieldc
+// clearing the BallState. A nonnull0x1c uses its actual shared heap token, or
+// explicit legacy host-registered nonzero uint32 pointerToken. Its embedded fieldc
 // link is constructed in place. This factory remembers these actual objects;
 // unknown live tokens require getBallStateRetained(token).
 // All other allocations remain opaque until dereferenced; unused capacity
@@ -37,10 +43,10 @@ import { createNativeTextureOwnership } from "./native-texture-ownership.js";
 // memcpy/copy-construction assumption about the unknown polymorphic source).
 // Optional destroyNativeLnzOwnedEntry(entry,1) overrides42b1ee virtual+0;
 // known textures default to native-texture-ownership.js destruction.
-// destroyNativeLnzClothing(resource,1) -> ignored [474e50, ENTIRE deleting
-// destructor, including 474e90 and allocation release].
-// destroyNativeLnzAuxiliary(resource,1) -> ignored [474e70, ENTIRE deleting
-// destructor, including 46ab80 and allocation release].
+// Optional destroyNativeLnzClothing(resource,1) overrides474e50, ENTIRE deleting
+// destructor, including 474e90 and allocation release.
+// Optional destroyNativeLnzAuxiliary(resource,1) overrides474e70, ENTIRE deleting
+// destructor, including 46ab80 and allocation release.
 // destroyNativeLnzReferenceResource(resource,1) -> ignored [46db56 virtual+8].
 // A host that populates fresh resource vectors during allocation also needs
 // resetNativeLnzResourceEntry(entry) [442700], destroyNativeLnzResourceEntry
@@ -56,7 +62,8 @@ export const NATIVE_LNZ_VTABLES = Object.freeze({
 
 const fail = name => { throw new Error(`Native LnZ construction requires ${name}.`); };
 const object = (value, name) => {
-  if (!value || typeof value !== "object" || Array.isArray(value) || ArrayBuffer.isView(value)) fail(name);
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      (ArrayBuffer.isView(value) && !(nativeRuntimeMemoryFor(value) && value.backing instanceof Uint8Array))) fail(name);
   return value;
 };
 const key = offset => `field${offset.toString(16)}`;
@@ -123,10 +130,12 @@ export function createNativeLnzConstruction(world) {
   };
   const ballState = createNativeBallStateConstruction({
     allocateBallStateRetained(bytes) {
-      const value = allocate(bytes);
+      const value = nativeActorRetainedView(allocate(bytes));
       if (value !== null) {
         object(value, "0x1c retained allocation");
         embedded(value, 0xc);
+        const memory = nativeRuntimeMemoryFor(value);
+        if (memory && value.pointerToken === undefined) value.pointerToken = memory.token(value);
         const token = value.pointerToken;
         if (!Number.isInteger(token) || token <= 0 || token > 0xffffffff) fail("host uint32 retained pointerToken");
         retained.set(token, value);
@@ -134,7 +143,9 @@ export function createNativeLnzConstruction(world) {
       return value;
     },
     allocateRetainedReferences: allocate,
-    getBallStateRetained: token => retained.get(token) ?? call("getBallStateRetained", token),
+    getBallStateRetained: token => retained.get(token) ?? call(
+      world?.getBallStateRetained === undefined && world?.resolveRawMemoryPointer !== undefined
+        ? "resolveRawMemoryPointer" : "getBallStateRetained", token),
     destroyRetainedReference: (...args) => call("destroyRetainedReference", ...args),
   });
   const links = createNativeReferenceLink(world);
@@ -143,7 +154,10 @@ export function createNativeLnzConstruction(world) {
     value.field0 = null;
     value.field4 = 0;
     value.field8 = capacity;
-    value.field0 = allocate(bytes);
+    const allocation = allocate(bytes);
+    value.field0 = offset === 0x170 ? nativeLnzResourceVector(allocation)
+      : offset === 0x17c ? nativeLnzSectionVector(allocation)
+      : offset === 0x198 ? nativeLnzIntegerVector(allocation) : allocation;
     return value;
   }
   function clearConstructedReference(link) {
@@ -208,7 +222,7 @@ export function createNativeLnzConstruction(world) {
     if (lnz.field30dc === undefined) lnz.field30dc = createNativeCartesianPoseState(new Uint32Array(77));
     ballState.construct(lnz.field30dc);
     lnz.field0 = NATIVE_LNZ_VTABLES.root;
-    const resource = allocate(0x1a4);
+    const resource = nativeLnzSectionView(allocate(0x1a4));
     if (resource !== null) {
       object(resource, "0x1a4 resource allocation");
       vector(resource, 0x170, 4, 0x80);
@@ -269,7 +283,7 @@ export function createNativeLnzConstruction(world) {
     object(lnz, "LnZ receiver");
     header(lnz);
     const owned = object(lnz.field8cc, "owned vector");
-    const allocation = owned.field0;
+    const allocation = nativeLnzClothingPointerView(owned.field0);
     const count = signed(owned.field4, "owned vector count") >>> 0;
     for (let index = 0; index < count; index++) {
       const entry = allocation?.[index];
@@ -295,7 +309,9 @@ export function createNativeLnzConstruction(world) {
       const value = lnz[key(offset)];
       if (value !== null) {
         if (!value || typeof value !== "object") fail(`${key(offset)} pointer or null`);
-        if (offset === 0x3210) call(hook, value);
+        if (offset === 0x3218 && world?.[hook] === undefined) createNativeLnzClothingConstruction(world).destroy(value, 1);
+        else if (offset === 0x3214 && world?.[hook] === undefined) createNativeLnzFurLifecycle(world).delete(value, 1);
+        else if (offset === 0x3210) call(hook, nativeLnzAdjustmentAllocationOwner(value));
         else call(hook, value, 1);
         lnz[key(offset)] = null;
       }

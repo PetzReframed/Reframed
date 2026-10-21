@@ -1,3 +1,5 @@
+import { resolveNativeStack } from "./native-stack-storage.js";
+
 // Petz 5.exe: 8679424 bytes, SHA-256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // UnloadDownloadedScripts 47d800..47d903 (259 bytes, exclusive end):
@@ -134,7 +136,7 @@ export function createNativeActionResidency(actor, world) {
     const live = object(actor.stackReset, "actor.stackReset");
     const key = token(live.activeStack, "activeStack");
     if (key === null) fail("active stack");
-    const stack = object(live.stacks?.[key], "active stack");
+    const stack = object(resolveNativeStack(live, key), "active stack");
     const end = integer(stack.field90, "stack.field90");
     const cursor = integer(stack.field98, "stack.field98");
     if (cursor >= end) unloadDownloadedScripts();

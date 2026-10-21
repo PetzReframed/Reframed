@@ -1,3 +1,5 @@
+import { resolveNativeStack } from "./native-stack-storage.js";
+
 // Original Petz 5.exe: 8679424 bytes, SHA256
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only PeFile/Capstone spans [start,end), excluding alignment:
@@ -48,7 +50,7 @@ export function createNativeDialogCoordination(actor, world) {
   const read = (object, key) => integer(object[key], key);
   const stackAt = (records, id) => {
     if (id === undefined || id === null) fail("requires non-null stack identity");
-    return record(records.stacks?.[id], "stack record");
+    return record(resolveNativeStack(records, id), "stack record");
   };
   const active = () => {
     const records = data();

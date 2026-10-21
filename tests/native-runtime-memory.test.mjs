@@ -1,0 +1,193 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createNativeRuntimeMemory, nativeRuntimeMemoryFor } from '../web/native-runtime-memory.js';
+import { createNativeRawMemory } from '../web/native-raw-memory.js';
+
+const setup = () => createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
+test('automatic frame storage preserves bytes and releases transient pointers without heap frees', () => {
+  const memory = setup(), raw = memory.registerStackStorage(new Uint8Array(0x34).fill(0x6b));
+  assert.ok(raw.every(byte => byte === 0x6b));
+  const reference = memory.bindView({ backing: raw.subarray(0x10, 0x20) }, raw);
+  const token = memory.token(reference);
+  assert.equal(memory.resolvePointer(token), reference);
+  assert.deepEqual(memory.stackDiagnostics(), { frames: 1, bytes: 0x34 });
+  assert.equal(memory.diagnostics().heapAllocations, 0);
+  assert.throws(() => memory.hostServices.freeNativePetConstruction(raw), /heap allocation/);
+  assert.throws(() => memory.releaseStackStorage(reference), /base allocation/);
+  memory.releaseStackStorage(raw);
+  assert.deepEqual(memory.stackDiagnostics(), { frames: 0, bytes: 0 });
+  assert.throws(() => memory.bytes(reference), /freed/);
+  assert.throws(() => memory.resolvePointer(token), /freed/);
+  assert.throws(() => memory.releaseStackStorage(raw), /freed/);
+  const next = memory.registerStackStorage(new Uint8Array(raw.buffer));
+  assert.notEqual(memory.token(next), token);
+  assert.throws(() => memory.bytes(reference), /freed/);
+  memory.releaseStackStorage(next);
+});
+
+test('frame release cannot consume heap or static storage', () => {
+  const memory = setup(), heap = memory.hostServices.allocateNativePetConstruction(4);
+  const staticBytes = memory.registerStaticStorage(new Uint8Array(4));
+  assert.throws(() => memory.releaseStackStorage(heap), /stack frame/);
+  assert.throws(() => memory.releaseStackStorage(staticBytes), /stack frame/);
+  assert.equal(memory.diagnostics().heapAllocations, 1);
+});
+
+test('malloc is size agnostic, preserves provider bytes and owns distinct zero allocations', () => {
+  const memory = setup(), heap = memory.hostServices;
+  for (const size of [0, 0, 4, 28, 0x144]) {
+    const allocation = heap.allocateNativePetConstruction(size);
+    assert.ok(allocation instanceof Uint8Array);
+    assert.equal(allocation.length, size);
+    assert.ok(allocation.every(value => value === 0xa5));
+    assert.equal(nativeRuntimeMemoryFor(allocation), memory);
+  }
+  assert.equal(memory.diagnostics().heapAllocations, 5);
+});
+test('explicit typed aliases free their owner, reject interior/foreign/double free and stale access', () => {
+  const memory = setup(), heap = memory.hostServices, raw = heap.allocateNativePetConstruction(16);
+  const view = memory.bindView({ backing: raw }, raw);
+  assert.equal(memory.owner(view), raw);
+  memory.bytes(view)[3] = 7;
+  assert.equal(raw[3], 7);
+  assert.throws(() => heap.freeNativePetConstruction(raw.subarray(4)), /base/);
+  assert.throws(() => heap.freeNativePetConstruction(new Uint8Array(16)), /owned/);
+  heap.freeNativePetConstruction(view);
+  assert.throws(() => memory.bytes(raw), /freed/);
+  assert.throws(() => heap.freeNativePetConstruction(raw), /freed/);
+  assert.equal(memory.diagnostics().heapAllocations, 0);
+});
+test('pointer word aliases survive raw copies, overlap, scalar overwrites and exact native vtable addresses', () => {
+  const memory = setup(), raw = memory.hostServices.allocateNativePetConstruction(20), words = memory.pointerWords(raw);
+  const value = {}, table = { address: 0x5a8bac };
+  words[0] = value; words[1] = table; words[2] = null;
+  assert.equal(words[0], value); assert.equal(words[1], table); assert.equal(words[2], null);
+  assert.equal(new DataView(raw.buffer).getUint32(4, true), table.address);
+  raw.copyWithin(12, 0, 8);
+  assert.equal(words[3], value); assert.equal(words[4], table);
+  new DataView(raw.buffer).setUint32(0, 17, true);
+  assert.equal(words[0], 17);
+  assert.equal(memory.pointerWords(raw), words);
+  assert.throws(() => memory.writePointer(raw, 2, value), /aligned/);
+  assert.throws(() => memory.writePointer(raw, 20, value), /bounds/);
+  memory.writePointer(raw, 0, { address: table.address });
+  assert.equal(words[0], table);
+  memory.hostServices.freeNativePetConstruction(words);
+  assert.throws(() => words[1], /freed/);
+});
+test('global allocations have separate handles, exact zero flag, retained locks and stale ownership', () => {
+  const memory = setup(), host = memory.hostServices;
+  const dirty = host.globalAlloc(0x2002, 5), zero = host.globalAlloc(0x2042, 5);
+  const bytes = host.globalLock(dirty);
+  assert.deepEqual([...bytes], [0xa5, 0xa5, 0xa5, 0xa5, 0xa5]);
+  assert.equal(host.globalLock(dirty), bytes);
+  assert.equal(host.globalUnlock(dirty), true);
+  assert.equal(host.globalUnlock(dirty), false);
+  assert.equal(host.getLastError(), 0);
+  assert.deepEqual([...host.globalLock(zero)], [0, 0, 0, 0, 0]);
+  assert.throws(() => host.freeNativePetConstruction(bytes), /heap/);
+  assert.equal(host.globalFree(dirty), null);
+  assert.throws(() => memory.bytes(bytes), /freed/);
+  assert.equal(host.globalLock(dirty), null);
+  assert.equal(host.getLastError(), 6);
+  assert.equal(host.globalFree(dirty), dirty);
+  host.globalFree(zero);
+  assert.equal(memory.diagnostics().globalAllocations, 0);
+});
+test('zero-sized movable handles are owned discarded blocks and null allocation failures stay null', () => {
+  const memory = setup(), host = memory.hostServices, handle = host.globalAlloc(2, 0);
+  assert.ok(handle); assert.equal(host.globalLock(handle), null);
+  assert.equal(host.globalFree(handle), null);
+  const failed = createNativeRuntimeMemory({ allocateBytes: () => null });
+  assert.equal(failed.hostServices.allocateNativePetConstruction(8), null);
+  assert.equal(failed.hostServices.globalAlloc(2, 8), null);
+  assert.equal(failed.hostServices.getLastError(), 8);
+});
+test('real XMemory allocation lock nesting and free compose with shared global ownership', () => {
+  const memory = setup(), world = { ...memory.hostServices, getShlGlobals: () => null };
+  const ops = createNativeRawMemory(world), record = {};
+  ops.construct(record); ops.allocate(record, 9, 1);
+  const raw = ops.lock(record, 0, 0);
+  assert.ok(raw.every(value => value === 0));
+  assert.equal(ops.lock(record, 0, 0), raw);
+  assert.equal(memory.diagnostics().globalLocks, 1);
+  ops.free(record);
+  assert.equal(record.field18, null);
+  assert.equal(memory.diagnostics().globalAllocations, 0);
+});
+test('provider failures are not converted to successful allocations and overlapping live backing is rejected', () => {
+  assert.throws(() => createNativeRuntimeMemory({}), /allocateBytes/);
+  const raw = new Uint8Array(16), memory = createNativeRuntimeMemory({ allocateBytes: () => raw });
+  memory.hostServices.allocateNativePetConstruction(16);
+  assert.throws(() => memory.hostServices.allocateNativePetConstruction(16), /overlapping/);
+  const asyncMemory = createNativeRuntimeMemory({ allocateBytes: async () => raw });
+  assert.throws(() => asyncMemory.hostServices.allocateNativePetConstruction(16), /synchronous/);
+});
+test('same-address allocation aliases share tokens while embedded records retain distinct addresses', () => {
+  const memory = setup(), raw = memory.hostServices.allocateNativePetConstruction(32);
+  const actor = memory.bindView({}, raw), execution = memory.bindView({ backing: raw }, raw);
+  const embedded = memory.bindView({ backing: raw.subarray(16, 24) }, raw);
+  const rootToken = memory.token(actor), embeddedToken = memory.token(embedded);
+  assert.equal(memory.token(raw), rootToken);
+  assert.equal(memory.token(execution), rootToken);
+  assert.notEqual(embeddedToken, rootToken);
+  assert.equal(memory.resolvePointer(rootToken), actor);
+  assert.equal(memory.hostServices.resolveRawMemoryPointer(embeddedToken), embedded);
+  assert.equal(memory.token(raw.subarray(16, 24)), embeddedToken);
+  assert.equal(memory.owner(embedded), raw);
+  assert.throws(() => memory.hostServices.freeNativePetConstruction(embedded), /base/);
+  memory.hostServices.freeNativePetConstruction(actor);
+  assert.throws(() => memory.token(embedded), /freed/);
+  assert.throws(() => memory.resolvePointer(rootToken), /freed/);
+  assert.throws(() => memory.hostServices.resolveRawMemoryPointer(embeddedToken), /freed/);
+});
+test('fixed globals are byte pointers with no lock count; heaps remain isolated', () => {
+  const memory = setup(), foreign = setup(), host = memory.hostServices;
+  const handle = host.globalAlloc(0, 3);
+  assert.ok(handle instanceof Uint8Array);
+  assert.equal(host.globalLock(handle), handle);
+  assert.equal(host.globalUnlock(handle), true);
+  assert.equal(memory.diagnostics().globalLocks, 0);
+  assert.throws(() => foreign.bytes(handle), /owned/);
+  assert.equal(foreign.hostServices.globalLock(handle), null);
+  assert.equal(foreign.hostServices.getLastError(), 6);
+  host.globalFree(handle);
+});
+test('malformed pointers and allocation provider errors retain the reached prefix', () => {
+  let calls = 0;
+  const failure = new Error('storage provider failed');
+  const memory = createNativeRuntimeMemory({ allocateBytes(size) {
+    calls++;
+    if (calls === 2) throw failure;
+    return new Uint8Array(size).fill(0x7b);
+  } });
+  const raw = memory.hostServices.allocateNativePetConstruction(8);
+  assert.throws(() => memory.hostServices.globalAlloc(2, 12), error => error === failure);
+  assert.equal(memory.diagnostics().heapAllocations, 1);
+  assert.equal(memory.diagnostics().globalAllocations, 0);
+  assert.equal(memory.hostServices.getLastError(), 0);
+  for (const malformed of [undefined, true, false, -1, 0x100000000, NaN, 'pointer']) {
+    assert.throws(() => memory.writePointer(raw, 0, malformed));
+    assert.deepEqual([...raw], new Array(8).fill(0x7b));
+  }
+  assert.throws(() => memory.pointerWords(raw, 0, 3), /bounds/);
+  assert.throws(() => memory.hostServices.allocateNativePetConstruction(-1), /DWORD/);
+  assert.equal(calls, 2);
+  const opaque = {}, token = memory.token(opaque);
+  assert.throws(() => memory.token({ address: token }), /collision/);
+  assert.equal(memory.resolvePointer(token), opaque);
+});
+test('borrowed static storage joins pointer aliases without allocation, clearing or free ownership', () => {
+  const memory = setup(), raw = new Uint8Array(16).fill(0x67);
+  assert.equal(memory.registerStaticStorage(raw), raw);
+  assert.deepEqual([...raw], new Array(16).fill(0x67));
+  const marker = {};
+  memory.writePointer(raw, 4, marker);
+  assert.equal(memory.pointerWords(raw)[1], marker);
+  assert.equal(memory.diagnostics().allocatedBytes, 0);
+  assert.equal(nativeRuntimeMemoryFor(raw), memory);
+  assert.throws(() => memory.hostServices.freeNativePetConstruction(raw), /heap/);
+  assert.equal(memory.hostServices.globalFree(raw), raw);
+  assert.throws(() => memory.registerStaticStorage(raw.subarray(4)), /overlapping/);
+  assert.equal(memory.readPointer(raw, 4), marker);
+});

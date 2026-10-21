@@ -737,19 +737,360 @@ Browser coverage loads the original Alley Cat `AC` resource, follows
 `AC -> CATMASTER` through native resource acquisition and directive parsing,
 and verifies resource, clone and allocation cleanup. The fixture reserves two
 resource records before loading; it does not hide native shallow-copy growth
-semantics or claim coverage of juvenile chains and geometry consumers.
+semantics or claim coverage of juvenile chains. It also exercises the geometry
+consumers below against the parsed original rows with owned component storage.
 Missing named resources and ambiguous entry selections remain explicit errors.
 
 [native-lnz-loading.js](../web/native-lnz-loading.js) supplies the outer
 `0x470390` loader and `0x470570` section-consumer orchestration through
 `0x4721e9`, preserving native ordering and live-state/error behavior.
-Substantial geometry consumers and finalizers remain required services.
-Executable evidence pins the startup chain
-`0x57d920 -> 0x4c7700 -> 0x470390`; the first two wrappers are not reconstructed
-by substituting this lower-level loader. In particular, `initPetLnzInfo`
-(`0x4c7680`) is cleanup, not a load entry point. Startup retains its explicit
-`loadPetLinezFileStuff` boundary, and regression tests reject the incorrect
-cleanup/lower-loader fallback.
+All16 listed geometry consumers, clothing loading/parsing and fur-section
+acquisition/parsing have recovered defaults. Their reached platform and world
+dependencies still require actual owners.
+The startup chain `0x57d920 -> 0x4c7700 -> 0x470390` now runs through
+[native-pet-lnz-loading.js](../web/native-pet-lnz-loading.js) by default.
+It selects the original breed/seed, prepares the descriptor libraries, replaces
+three owned library clones, loads adult then juvenile definitions, and publishes
+the adult seed after the juvenile load. The little-one name helper retains the
+last-backslash rule and native forward copies. Clothing validation uses the
+original unsigned saved-version threshold; geometry reload precedes its error
+notification and the final sound load. Clothing reconstruction defaults to
+[native-pet-lnz-clothing.js](../web/native-pet-lnz-clothing.js), backed by
+[native-lnz-clothing-descriptors.js](../web/native-lnz-clothing-descriptors.js).
+It rebuilds adult clothing from saved slots1..17 and deep-copies it to juvenile,
+retaining exact typed copy-construction, validity and ownership behavior.
+The known pet vtable defaults geometry reload to
+`0x57da00` in [native-pet-lnz-geometry.js](../web/native-pet-lnz-geometry.js).
+It computes the age weight, runs the owned adult copy and native averaging,
+updates the two Fudgers, rebuilds Ballz and publishes the final scale fields.
+Ballz node/world services remain reached boundaries; this does not yet create
+the main application's native actor. Appearance restoration (`0x457870`) now
+defaults to [native-ballz-appearance.js](../web/native-ballz-appearance.js),
+including both native clothing restoration scopes, saved color overrides,
+texture replacement and original exception cleanup.
+
+Geometry reload uses [native-ballz-header-data.js](../web/native-ballz-header-data.js)
+for signed BHD sizes and cached-frame content purge, then the existing base/added
+initialization helpers. [native-lnz-added-storage.js](../web/native-lnz-added-storage.js)
+provides live views over the parser's fourteen-DWORD added definitions and
+three-DWORD projection rules, so initialization, sizing and pose consumers share
+the same bytes. Clothing container attachment/removal in
+[native-lnz-clothing-attachment.js](../web/native-lnz-clothing-attachment.js)
+owns texture clones and bindings and dispatches the typed flat/added bodies.
+Flat attachment retains original scalar/paint/line backups and masks. Added
+attachment uses native geometry insertion, transform and removal, including
+hole reuse and count/publication quirks. Per-ball texture consumers retain raw
+allocation identities while indexing their shared pointer views. These defaults
+still require actual actor storage, allocation, image and world services.
+
+[native-pet-utility-sprites.js](../web/native-pet-utility-sprites.js) supplies
+the earlier `4d0a10` bootstrap stage, including utility construction/init and
+registry admission. IDs, intrusive references and registry traversal share the
+existing owners. Real constructor composition exposed and fixed an embedded-
+reference versus separate-pointer mismatch. Scene insertion/removal/order now
+uses [native-scene-membership.js](../web/native-scene-membership.js), preserving
+temporary intrusive owners, live vector traversal and native exception cleanup.
+The recovered UpdateInterface/Host constructor and Oberon manager compose with
+utility admission. [native-area-construction.js](../web/native-area-construction.js)
+adds the actual Area and hidden Crib constructors and initialization; registration
+uses native intrusive references and manager-vector growth. All31 Area records
+retain copied scratch bytes and their nested owners. Crib is registered without
+becoming the current scene. Interactive ENV loading, full Area destruction,
+nonnull held-object notifications and reached shared base-constructor exception
+cleanup remain explicit.
+
+[native-runtime-memory.js](../web/native-runtime-memory.js) supplies one
+size-agnostic allocation/handle owner. Callers provide initial bytes; only
+GMEM_ZEROINIT clears them. Explicit actor, PetzInfo/LnZ, XMemory, clothing,
+texture and stack views alias those bytes. Pointer copies preserve allocation
+identity, interior views cannot free roots, and checked access rejects freed
+storage. The actual PetSprite-through-three-LnZ constructor chain runs without
+constructor substitutions. Script initialization, queue writes, selector reads
+and stack switching use actual shared pointers. Save/restore copies the native
+18-DWORD header and word buffer into owned allocations, retaining callback-driven
+depth reloads and partial-failure effects. [native-stack-destruction.js](../web/native-stack-destruction.js)
+releases saved pairs, word storage and optionally the stack owner in native order.
+Borrowed stack storage has explicit lifetime and stale-token checks; Area scratch
+and registration use it. Other transient reference consumers still need review.
+
+[native-oberon-construction.js](../web/native-oberon-construction.js) owns the
+recovered static manager constructor/destructor and four vectors. `66a820`
+is an accessor onto manager+10, not duplicate current-scene state. Static bytes
+are explicitly registered as borrowed storage. World phases traverse the same
+raw scene vectors and default ordinal collector used by admission. Composed
+tests distinguish constructed hidden Crib from an interactive Area loader;
+none of these factories installs a scene or native owner in app.js.
+
+[native-shell-construction.js](../web/native-shell-construction.js) supplies the
+actual shell constructor/destructor, options constructor and three global owners.
+It preserves sparse initialization, module-vector ownership and native exception
+cleanup. Its explicit binder requires caller-owned global cells. Display queries,
+work-area scratch, module paths, directory operations, time and randomness remain
+platform inputs; construction does not install an application runtime.
+
+[native-ballz-storage.js](../web/native-ballz-storage.js) projects the actual
+Ballz owner, frame cache and Cartesian storage. Original CAT BHD and STBL resources
+now compose through SetStateMachine using the full PetSprite constructor, raw
+global state machine, cleanup, Ballz initialization, selectors and eleven stacks.
+Image-data, cache-reference and bitmap storage likewise use the common heap;
+original HAIR6 tests decode pixels, build palette variants and release all owners.
+Original Alley Cat breed loading now completes after STBL/CAT BHD startup through
+adult/juvenile LnZ parsing, textures, age blending, Ballz rebuild and sound-name
+loading on this heap. The composition uses explicit platform/audio operations
+and returns resource ownership to its pre-breed baseline. Live application,
+rendering/audio backends and save-file loading remain separate dependencies.
+
+[native-pet-script-loading.js](../web/native-pet-script-loading.js) now supplies
+`47d910` with original SCP signature/header checks, overlay replacement/append,
+combined command storage, three transition matrices and SetAction/reset dispatch.
+Normal/base action views alias32-byte records and the command pool retains its
+native DWORDs. Original CAT tests continue from STBL/BHD startup through this
+loader, recovered virtuals and XMemory destruction on the same heap.
+
+[native-pet-startup-info.js](../web/native-pet-startup-info.js) supplies `57ea30`:
+breed-registry selection, intrusive PetzInfo replacement, unmatched initialization
+and appearance restoration. It does not read a save file.
+[native-pet-new-info.js](../web/native-pet-new-info.js) supplies `57e7d0`'s sparse
+initialization,120-row trick history, timestamps and vector ownership. Executable
+Pet/Cat/Dog base tables retain their `_purecall` at virtual46c; concrete breed
+modules supply the actual breed values. These factories do not activate app.js.
+
+[native-breed-startup-values.js](../web/native-breed-startup-values.js) verifies
+the bytes of all32 shipped breed modules before exposing virtual46c startup
+values and their inherited Personality getter. Module-owned vtable identities
+avoid collisions between DLL preferred addresses; installation remains explicit.
+[native-breed-dispatch.js](../web/native-breed-dispatch.js) binds verified
+inherited startup methods to those identities.
+[native-breed-genome.js](../web/native-breed-genome.js) implements each shipped
+module's local Genome override, including copied masks, color branches and
+Poodle's distinct sequence. Concrete14/18 predicates preserve Bunny/Pig's false
+results. The adapter does not substitute the base Genome body for these overrides,
+and does not yet reconstruct GetSprite or secondary interface/RTTI ownership.
+[native-pet-trick-selection.js](../web/native-pet-trick-selection.js) implements
+`57a2f0` and its15 decision tables.
+[native-trait-mapping.js](../web/native-trait-mapping.js) supplies `4b8b40`, the
+live Personality/attitude lookup and DataValue copy/decay helpers, retaining
+source/local decay order, sparse fields and unsigned clock arithmetic.
+
+[native-pet-identity-info.js](../web/native-pet-identity-info.js) supplies the
+TextInfo/CommentInfo/AncestryInfo constructors and owned string operations.
+Raw GUID bytes, sparse padding, allocation publication and repeated source scans
+retain their original order. Bootstrap uses these bodies by default.
+[native-pet-biorhythms.js](../web/native-pet-biorhythms.js) supplies `57db10`:
+nine live trait configurations, recent-save retention, age setup and conditional
+random initialization. It preserves the original6-before5 configuration order.
+Its value setter handles the modes installed by this loader; an external callback
+that changes a trait to timed mode3 must provide that setter explicitly.
+[native-pet-drama-startup.js](../web/native-pet-drama-startup.js) supplies `4bc160`
+and its32-byte-entry vector growth. Native reentry appends three more entries but
+still updates the first three slots. Nested integer vectors own their allocations;
+uncopied trailing fields are cleared during growth, as in the original.
+[native-pet-matchmaker.js](../web/native-pet-matchmaker.js) supplies `52ab70` and
+its age, mating-history and fertility predicates. Trait values use `4b8ca0`'s
+unmapped signed sum. The recent-mate predicate requires a different GUID from
+its target and captures the last history record before consulting the clock.
+
+[native-genome-startup.js](../web/native-genome-startup.js) supplies the Genome,
+chromosome and Allele constructors, gene creation and attitude factories.
+[native-genome-lnz.js](../web/native-genome-lnz.js) owns the temporary juvenile
+LnZ selection and teardown, including actual raw-resource existence checks.
+[native-genome-phenotypes.js](../web/native-genome-phenotypes.js) supplies body
+phenotype lookup and its code-initialized palette/material tables. File access,
+stack scratch and the live palette remain platform inputs.
+[native-personality-startup.js](../web/native-personality-startup.js) and
+[native-relationship-manager.js](../web/native-relationship-manager.js) own the
+Personality reference and actual relationship identity/category/value vectors.
+Learning constructs and destroys the real temporary GoalToken, preserving its
+borrowed stack references and native exception cleanup. These defaults close
+component dependencies; they do not install an authoritative actor in app.js.
+An original Alley Cat integration test composes the actual concrete Genome
+override with new-pet initialization, all120 trick rows,41/22 attitude factories,
+Personality construction/self-learning, biorhythms, Drama and Matchmaker. It
+supplies platform scratch, UUID, file and audio operations explicitly. Temporary
+LnZ teardown balances its resource and heap ownership; the initialized actor's
+relationship and Drama allocations remain live.
+
+[native-sound-startup.js](../web/native-sound-startup.js) supplies `48ba90` and
+mixer construction `42ec40`. [native-sound-list.js](../web/native-sound-list.js)
+supplies `48bd50`, using shared XMemory resource loading and
+[native-memory-lines.js](../web/native-memory-lines.js) for `fgets`/rewind.
+Sound-name lookup uses those same defaults. Header validation, first-blank-line
+termination, the development path's `_strrev` sequence, live count/memory order,
+native Exceptf cleanup and the final warning outside that catch are retained.
+Original Alley Cat ACSND covers623 names and balanced owners through one raw heap.
+[native-sound-mixer.js](../web/native-sound-mixer.js) supplies actual mixer storage,
+the80-entry static buffer-pool views, initialization `42eeb0`, stop `42ed80`, destruction `42ece0`, and
+deleting wrappers `42ecc0`/`48bd20`. Cleanup preserves live counts, callback order,
+timeout termination, all64 event closes and the native un-cleared pool pointers.
+Initialization preserves65 event publications, COM/device capability queries,
+primary-buffer creation and PCM format/play ordering, including native exception
+prefixes. Reached platform/thread/COM operations remain explicit backend services;
+these tests do not verify audible playback or a main-game audio owner.
+
+[native-lnz-copy.js](../web/native-lnz-copy.js) supplies `0x473100`, including
+owned clothing/fur/adjustment replacement, texture and paint copying, retained
+pose assignment and section cleanup. It needs actual contiguous byte backing
+aliased to the numeric LnZ fields; sparse objects cannot reconstruct padding.
+[native-lnz-average.js](../web/native-lnz-average.js) supplies `0x473500` and its
+paint, movement, added-ball, projection and adjustment helpers. Signed wrap,
+truncation, extended floating-point exponents, mismatches and live warning
+callbacks retain their original behavior. Integration tests run the actual
+copy before blending and verify allocation ownership and untouched bytes.
+
+[native-pet-lnz-libraries.js](../web/native-pet-lnz-libraries.js) implements
+`0x4c6e60`, including Large-library construction/addition, live descriptor
+iteration, temporary breed sprites, fallback-library selection and native unwind
+behavior. Registry lookup, actual breed-resource acquisition/casting and fallback
+ownership remain host responsibilities. The original missing-breed diagnostic
+prepends the separator only to the first missing name; tests preserve that quirk.
+
+`initPetLnzInfo` (`0x4c7680`) remains a separate cleanup operation. Its default in
+[native-pet-lnz-cleanup.js](../web/native-pet-lnz-cleanup.js) releases descriptor
+and member libraries, resets all three members, drops retained Ballz references,
+clears section resources, then visits the live gated auxiliary aggregates.
+Descriptor vectors and embedded identities survive cleanup. Tests compose these
+defaults with real LnZ constructors, resource-library operations, lower loading
+and reference ownership, and check mutation prefixes on failure. Whole-operation
+overrides remain available. This is startup reconstruction, not an application
+actor or a claim of complete game integration.
+
+[native-pet-state-names.js](../web/native-pet-state-names.js) now supplies the
+startup `0x48fd10` default for global `STBL/3000` (two entries) and pet
+`STBL/1000` (86 entries). It retains two registered numeric XMemory owners,
+loads the original NUL-separated names and constructs the native offset table.
+Only the first allocation/load/lock has the original ErrorType catch; later
+failures preserve reached ownership and locks. The direct numeric-ID loader
+`0x442460` in [native-memory-resource-loading.js](../web/native-memory-resource-loading.js)
+uses the first library module or the live application module, preserves binary
+bytes, and releases the source resource after copying. This is distinct from
+XLoad's pathname resolution and text conversion.
+
+Verified state-name data is imported separately from executable code and exposed
+through [native-state-name-resources.js](../web/native-state-name-resources.js).
+Its module identity and resource leases compose with caller-owned platform memory;
+it does not invent shell globals or allocation success. Browser tests exercise
+both original tables through these defaults and explicit XMemory release.
+
+[native-lnz-added-balls.js](../web/native-lnz-added-balls.js) supplies `0x472880`
+and its texture fixup `0x46e5e0` as the lower loader's default. It copies the
+original scalar/texture/category fields, checks allocated texture slots, clears
+unused paint counts and recomputes morph counts. Overlapping backing, signed
+endpoint arithmetic and native read/write order are retained. Its texture
+fixup is also shared by the base-ball and color-override consumers.
+
+[native-lnz-add-ball-sections.js](../web/native-lnz-add-ball-sections.js)
+implements `[Add Ball]` and `[Add Ball Override]`. Definitions use14 DWORDs;
+the seventh input column is discarded scratch. Each reached row receives the
+original defaults, color aliases and one-level parent-coordinate flattening.
+Optional columns retain the original EOF gates, flags and morph counters.
+Overrides change only XYZ and preserve their reused relative-index scratch.
+The override body begins at `0x47197c`; `0x471978` lies inside the preceding
+branch instruction. Callers supply real `field15110` backing; untouched words
+are not initialized by these consumers.
+
+[native-lnz-ball-info.js](../web/native-lnz-ball-info.js) implements
+`[Ballz Info]` and `[Color Info Override]`. Base rows reset the original512-slot
+fill/outline/width/group arrays, copy alternate colors and compute available
+groups before parsing. Both consumers run the shared texture fixup afterward.
+Overrides preserve optional-column sentinels, base/added routing and native
+failure order. Tests include all67 original cat and dog base-ball rows.
+
+[native-lnz-lines-paint.js](../web/native-lnz-lines-paint.js) implements
+`[Linez]` and `[Paint Ballz]`, including packed byte adjacency, omissions,
+line defaults, paint-vector growth/shrink and texture-version routing.
+Paint allocations contain live0x90-byte records. The platform supplies28 bytes
+of XColor scratch because the original copies three unwritten padding bytes.
+The outer loader passes the preceding whisker-loop index into the paint parser:
+a failed first parent extraction retains that actual stack value.
+The shared [native-lnz-float-stream.js](../web/native-lnz-float-stream.js)
+implements the pinned legacy CRT double scanner, including its28-byte token
+limit and destination retention. Incomplete-exponent putback still needs an
+uninitialized native scratch byte and fails explicitly. Zero paint directions
+retain native negative-indefinite NaNs rather than receiving a fallback vector.
+Direction normalization preserves the startup53-bit significand precision and
+extended x87 exponent range, including the separate final subnormal store.
+Windows tests compare exact output bytes against the recovered x87 arithmetic
+sequence for extreme magnitudes, signed zero, infinities and256 seeded finite
+bit-pattern samples; ordinary resource checks remain unchanged.
+
+The original Alley Cat browser fixture composes added definitions, line rows,
+base/color overrides, paints, added-ball copying and group availability after
+actual AC/CATMASTER acquisition and randomized directive parsing. The same parsed
+sections drive fur parsing, deep copy, finalization and deletion, with exact
+checks for all six original markings. It checks
+untouched backing, source columns, normalized directions, scratch padding and
+balanced paint ownership. Texture slots are deliberately unloaded in this
+component fixture, exercising native invalid-texture repair; it does not claim
+complete image, actor or rendering startup.
+
+[native-lnz-clothing-loading.js](../web/native-lnz-clothing-loading.js)
+supplies the `0x42aa50` adjustment constructor by default. It initializes18
+24-byte records, preserves padding, recognizes17 exact category names and uses
+the shared integer/double readers. Unknown names retain the original index18
+out-of-allocation boundary.
+
+[native-lnz-clothing-construction.js](../web/native-lnz-clothing-construction.js)
+now supplies `0x429820` and deleting destructor `0x474e50` as loader/reset
+defaults. Flat/added records retain their original layouts, deep texture ownership,
+vector growth, category removal and native unwind behavior. Generic byte-backed
+vectors preserve original allocation identities; the root uses caller-owned
+`0x218` backing. Startup records have null pet bindings. Bound-pet attachment and
+detachment remain separate unfinished runtime operations.
+
+[native-lnz-clothing-resources.js](../web/native-lnz-clothing-resources.js)
+supplies `0x425a30`: exact category names, delimited resource names, lowercase
+`none` removal, species seeds, temporary sections and Small-library ownership.
+It scans mismatched resource rows until a matching category or false AL result.
+Failed reloads preserve the native result check against the record's existing
+category.
+
+[native-lnz-clothing-flat.js](../web/native-lnz-clothing-flat.js) and
+[native-lnz-clothing-added.js](../web/native-lnz-clothing-added.js) now supply
+the typed geometry parser defaults. They consume the selected section's category,
+texture and geometry blocks, sharing the original line and paint scanners.
+Flat parts own nested paints and compact their vectors to the original exact
+counts. Added clothing retains its56-byte reused scratch,40-byte line records,
+dimension defaults and remaps. The flat parser requires actual `0x14c` scratch
+backing on its first geometry row; the added parser needs supplied56-byte scratch
+only when lines precede all added-ball rows. Unread fields and copied padding
+remain native data, not guessed defaults.
+
+[native-module-loading.js](../web/native-module-loading.js) supplies `0x479470`
+and `0x479330` path resolution. It preserves live-global reads, low-byte flags,
+the `GetDLLVersion` presence check, rejection cleanup and native error publication.
+The browser provider in [native-clothing-resources.js](../web/native-clothing-resources.js)
+now supplies verified imported CLZ/BMP resources, module references and export
+metadata through the allowlisted clothing catalog/resource APIs. Its explicit
+module registry shares the common Rez identity with breed resources and shell
+globals. No original DLL is executed. A filename changed
+during rejection cleanup can reach the original string-copy truncation bug;
+that path requires explicit error-buffer backing and preserves the distant NUL
+store. Main-loader tests cover module resolution, mismatched category scanning,
+both geometry parsers, deep copies and balanced reset cleanup.
+
+[native-module-unloading.js](../web/native-module-unloading.js) supplies the
+original deferred module queue: Small-library destruction appends actual module
+handles, `0x46d170` releases them at the flush, and the exit destructor frees only
+queue storage. The host must supply the real shared queue and exit registration;
+it must not turn deferred release into immediate unloading. Clothing container
+copy construction (`0x4296b0`) also preserves vector ownership, zeroed masks,
+binding resets and native exception cleanup.
+
+[native-lnz-fur-finish.js](../web/native-lnz-fur-finish.js) supplies `0x46bab0`
+and both marking-filter passes after loader publication. It retains explicit
+area/group precedence, palette-band filtering, paint flags/padding, vector
+allocation and partial failure mutations.
+[native-lnz-fur-parser.js](../web/native-lnz-fur-parser.js) now supplies
+`0x46ac70` for areas, pattern balls, markings and both factors.
+[native-lnz-fur-lifecycle.js](../web/native-lnz-fur-lifecycle.js) supplies
+`0x46a7d0` loading/copying and `0x474e70` deletion by default. Generic allocation
+views preserve original owners and nested padding. Colon marking tokens require
+four explicit scratch bytes: the original initializes only the low flag byte.
+The copy deliberately retains the original factor bug, copying source `8c` into
+both destination factors. Temporary cleanup, publication order and partial-copy
+failure behavior follow the native unwind tables. Main-loader tests compose
+parsing, finalization and reset with balanced ownership; this does not yet
+establish full actor startup.
 
 The outer loader now defaults to the actual `0x433dd0` numeric-pair reader for
 head rotation/tilt limits, eyes and eyelid color. It shares the pinned-host
@@ -768,7 +1109,7 @@ not the different runtime circle-color mapping. `[Omissions]` clears exactly
 512 bytes and then marks each selected integer index. Invalid indices remain
 explicit memory-boundary errors, without undoing earlier writes or publishing
 successful loading. A supplied section-consumer override still replaces these
-defaults; other unreconstructed geometry consumers still fail explicitly.
+defaults; unavailable backing and uninitialized scratch remain explicit boundaries.
 Tests pin the original reader/consumer bytes, corroborate numeric pairs against
 the installed x64 legacy CRT, and read the real Alley Cat eyelid row through the
 imported-resource/browser pipeline.
@@ -811,8 +1152,7 @@ clears, rows and cursor advancement without publishing success.
 Absent sections leave the existing tables untouched, and explicit consumer
 overrides still take precedence. Browser coverage loads all 25 original Alley
 Cat rows and checks SHA256 hashes of both complete 512-entry tables. This
-implements the definition consumer, not the remaining whole-game startup or
-all geometry consumers.
+implements the definition consumer, not the remaining whole-game startup.
 
 [native-lnz-movement.js](../web/native-lnz-movement.js) supplies the native
 `[Move]` and `[Project Ball]` consumers (`0x470f3c..0x47108b` and
@@ -854,8 +1194,10 @@ original consumers and helpers. Browser coverage checks the original Alley
 Cat Move, Project Ball and size-override rows after variation parsing, plus
 all six inherited CATMASTER whiskers and their complete packed adjacency.
 Add Ball, Linez, Ballz Info, Color Info Override, Add Ball Override and Paint
-Ballz still require explicit services, as do the remaining startup/finalization
-boundaries. These definition consumers are not a completed gameplay pipeline.
+Ballz also have the defaults described above, as do bound-pet clothing attachment
+and appearance adjustment. Sound device/backend and remaining platform/world
+startup services are explicit boundaries. These definition consumers are
+not a completed gameplay pipeline.
 
 [native-lnz-ball-groups.js](../web/native-lnz-ball-groups.js) now supplies
 `0x46e720` with its `0x48afb0`, `0x46e820` and `0x48b180` helpers. The outer
@@ -882,7 +1224,7 @@ preserving preceding writes. Evidence pins all four bodies and both species
 tables; tests cover complete table hashes, inheritance, reverse traversal,
 whisker ordering, count boundaries and partial failures. Browser coverage
 checks the stock cat table selected by the imported breed's species metadata;
-it does not claim that original added-ball/line geometry has been loaded.
+the separate component checks now also load original added-ball/line geometry.
 Named body-type overrides (`0x48b100`) now also have a recovered default in
 [native-lnz-loading.js](../web/native-lnz-loading.js). Species zero enables them
 without reading the version; other species require a signed LnZ version above
@@ -901,8 +1243,8 @@ early recount. The live synchronous `loadNativeLnzLoadingBallTypes` override
 still replaces the whole routine, with no default recount appended afterward.
 Tests pin the names and gate instructions, exercise all named categories and
 failure ordering, and compose explicit test override text through the native
-parser in the original-resource browser fixture. Remaining geometry consumers,
-clothing/auxiliary initialization and startup wrappers are still unfinished.
+parser in the original-resource browser fixture. Clothing/fur initialization
+and reached startup services are unfinished.
 
 [native-palette-state.js](../web/native-palette-state.js) reconstructs application
 palette lifecycle and lookup-table initialization. Its source is the original

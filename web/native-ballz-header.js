@@ -1,6 +1,8 @@
-import { createNativeRawMemory } from "./native-raw-memory.js";
+import { createNativeMemoryDestruction } from "./native-memory-destruction.js";
+import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-memory.js";
 import { createNativeScriptStorage } from "./native-script-storage.js";
 import { createNativeMemoryLoading } from "./native-memory-loading.js";
+import { nativeBallzDwords } from "./native-ballz-storage.js";
 
 // _LoadBallzHeader 4519b0..451eed, including its ErrorType catch at451e9c.
 // The packed BHD is live writable memory, not decodeRawFrameDirectory output.
@@ -67,6 +69,9 @@ export function createNativeBallzHeader(actor, world) {
   };
   const memory = createNativeRawMemory(world);
   const storage = createNativeScriptStorage(actor, world);
+  const destroy = target => world?.destroyRawMemory === undefined && target.field0 === NATIVE_RAW_MEMORY_VTABLE
+    ? createNativeMemoryDestruction(world).deleteMemory(target, 1)
+    : call("destroyRawMemory", target, 1);
   const lock = (value, a, b) => world?.lockNativeBallzHeader === undefined
     ? memory.lock(value, a, b) : call("lockNativeBallzHeader", actor, value, a, b);
   const unlock = value => world?.unlockNativeBallzHeader === undefined
@@ -95,11 +100,11 @@ export function createNativeBallzHeader(actor, world) {
       const allocated = call("allocateNativePetConstruction", (grown * 4) >>> 0);
       const oldCount = signed(node[count]);
       node[pointer] = allocated;
-      storage.zeroWords(allocated, oldCount);
-      storage.copyWords(node[pointer], old, signed(node[count]));
+      storage.zeroWords(nativeBallzDwords(allocated), oldCount);
+      storage.copyWords(nativeBallzDwords(node[pointer]), nativeBallzDwords(old), signed(node[count]));
       if (!nil(old)) call("freeNativePetConstruction", old);
     }
-    const previous = signed(node[count]), backing = node[pointer];
+    const previous = signed(node[count]), backing = nativeBallzDwords(node[pointer]);
     for (let i = previous; i < requested; i++) backing[wordSlot(backing, i)] = 0;
     node[count] = requested;
   }
@@ -113,14 +118,14 @@ export function createNativeBallzHeader(actor, world) {
           const offset = 0x496 + i * 4, pointer = old.getUint32(offset, true);
           if (pointer !== 0) {
             const target = record(call("resolveRawMemoryPointer", pointer), "cached BDT memory");
-            call("destroyRawMemory", target, 1);
+            destroy(target);
             old.setUint32(offset, 0, true);
           }
         }
         unlock(node.field164);
       }
       if (!nil(node.field164)) {
-        call("destroyRawMemory", node.field164, 1);
+        destroy(node.field164);
         node.field164 = null;
       }
     }
@@ -141,7 +146,7 @@ export function createNativeBallzHeader(actor, world) {
       if (!Number.isInteger(error?.nativeCode)) throw error;
       if (!nil(pendingAllocation)) call("freeNativePetConstruction", pendingAllocation);
       if (!nil(node.field164)) {
-        call("destroyRawMemory", node.field164, 1);
+        destroy(node.field164);
         node.field164 = null;
       }
       call("reportRawMemoryDiagnostic", 0x63ac58, 0x63fb90, 0x135, state().code);
@@ -166,13 +171,13 @@ export function createNativeBallzHeader(actor, world) {
     let frame = 0;
     for (let group = 0; group < signed(node.field15c); group++) {
       while (frame < data.getInt16(0xae + group * 2, true)) {
-        const backing = node.field138;
+        const backing = nativeBallzDwords(node.field138);
         backing[wordSlot(backing, frame++)] = group;
       }
     }
     resize(node, "field144", "field148", "field14c", signed(node.field154));
     for (let i = 0; i < signed(node.field154); i++) {
-      const backing = node.field144;
+      const backing = nativeBallzDwords(node.field144);
       backing[wordSlot(backing, i)] = 9998;
     }
     unlock(node.field164);

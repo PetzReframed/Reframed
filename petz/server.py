@@ -18,6 +18,8 @@ from petz.textures import TEXTURE_ROOT, TextureLibrary
 from petz.ui_assets import ToolboxAssets
 from petz.cursor import CursorAssets
 from petz.native_palette_resources import native_palette_sources
+from petz.native_state_name_resources import native_state_name_sources
+from petz.native_clothing_resources import native_clothing_catalog, native_clothing_resource_packet
 
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
@@ -92,6 +94,38 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/tests/native-individual-rendering.test.js": (WEB_ROOT.parent / "tests" / "native-individual-rendering.test.js", "text/javascript; charset=utf-8"),
           "/tests/native-live-raw-resources.test.js": (WEB_ROOT.parent / "tests" / "native-live-raw-resources.test.js", "text/javascript; charset=utf-8"),
           "/native-raw-memory.js": ("native-raw-memory.js", "text/javascript; charset=utf-8"),
+          "/native-runtime-memory.js": ("native-runtime-memory.js", "text/javascript; charset=utf-8"),
+          "/native-memory-storage.js": ("native-memory-storage.js", "text/javascript; charset=utf-8"),
+          "/native-stack-storage.js": ("native-stack-storage.js", "text/javascript; charset=utf-8"),
+          "/native-stack-destruction.js": ("native-stack-destruction.js", "text/javascript; charset=utf-8"),
+          "/native-shell-construction.js": ("native-shell-construction.js", "text/javascript; charset=utf-8"),
+          "/native-sound-mixer.js": ("native-sound-mixer.js", "text/javascript; charset=utf-8"),
+          "/native-pet-startup-info.js": ("native-pet-startup-info.js", "text/javascript; charset=utf-8"),
+          "/native-pet-new-info.js": ("native-pet-new-info.js", "text/javascript; charset=utf-8"),
+          "/native-pet-trick-selection.js": ("native-pet-trick-selection.js", "text/javascript; charset=utf-8"),
+          "/native-trait-mapping.js": ("native-trait-mapping.js", "text/javascript; charset=utf-8"),
+          "/native-pet-biorhythms.js": ("native-pet-biorhythms.js", "text/javascript; charset=utf-8"),
+          "/native-pet-identity-info.js": ("native-pet-identity-info.js", "text/javascript; charset=utf-8"),
+          "/native-pet-drama-startup.js": ("native-pet-drama-startup.js", "text/javascript; charset=utf-8"),
+          "/native-breed-dispatch.js": ("native-breed-dispatch.js", "text/javascript; charset=utf-8"),
+          "/native-pet-matchmaker.js": ("native-pet-matchmaker.js", "text/javascript; charset=utf-8"),
+          "/native-personality-startup.js": ("native-personality-startup.js", "text/javascript; charset=utf-8"),
+          "/native-genome-phenotypes.js": ("native-genome-phenotypes.js", "text/javascript; charset=utf-8"),
+          "/native-genome-startup.js": ("native-genome-startup.js", "text/javascript; charset=utf-8"),
+          "/native-breed-genome.js": ("native-breed-genome.js", "text/javascript; charset=utf-8"),
+          "/native-genome-lnz.js": ("native-genome-lnz.js", "text/javascript; charset=utf-8"),
+          "/native-relationship-manager.js": ("native-relationship-manager.js", "text/javascript; charset=utf-8"),
+          "/native-breed-startup-values.js": ("native-breed-startup-values.js", "text/javascript; charset=utf-8"),
+          "/native-pet-script-loading.js": ("native-pet-script-loading.js", "text/javascript; charset=utf-8"),
+          "/native-area-construction.js": ("native-area-construction.js", "text/javascript; charset=utf-8"),
+          "/native-area-registration.js": ("native-area-registration.js", "text/javascript; charset=utf-8"),
+          "/native-petz-info-storage.js": ("native-petz-info-storage.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-storage.js": ("native-lnz-storage.js", "text/javascript; charset=utf-8"),
+          "/native-ballz-storage.js": ("native-ballz-storage.js", "text/javascript; charset=utf-8"),
+          "/native-oberon-construction.js": ("native-oberon-construction.js", "text/javascript; charset=utf-8"),
+          "/native-actor-storage.js": ("native-actor-storage.js", "text/javascript; charset=utf-8"),
+          "/native-scene-membership.js": ("native-scene-membership.js", "text/javascript; charset=utf-8"),
+          "/native-update-interface-construction.js": ("native-update-interface-construction.js", "text/javascript; charset=utf-8"),
           "/tests/native-raw-memory.test.js": (WEB_ROOT.parent / "tests" / "native-raw-memory.test.js", "text/javascript; charset=utf-8"),
           "/native-memory-destruction.js": ("native-memory-destruction.js", "text/javascript; charset=utf-8"),
           "/tests/native-memory-destruction.test.js": (WEB_ROOT.parent / "tests" / "native-memory-destruction.test.js", "text/javascript; charset=utf-8"),
@@ -156,6 +190,27 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/native-pet-update.js": ("native-pet-update.js", "text/javascript; charset=utf-8"),
           "/native-pet-initialization.js": ("native-pet-initialization.js", "text/javascript; charset=utf-8"),
           "/native-pet-startup.js": ("native-pet-startup.js", "text/javascript; charset=utf-8"),
+          "/native-pet-lnz-loading.js": ("native-pet-lnz-loading.js", "text/javascript; charset=utf-8"),
+          "/native-pet-lnz-libraries.js": ("native-pet-lnz-libraries.js", "text/javascript; charset=utf-8"),
+          "/native-pet-lnz-cleanup.js": ("native-pet-lnz-cleanup.js", "text/javascript; charset=utf-8"),
+          "/native-state-name-resources.js": ("native-state-name-resources.js", "text/javascript; charset=utf-8"),
+          "/native-pet-state-names.js": ("native-pet-state-names.js", "text/javascript; charset=utf-8"),
+          "/native-memory-resource-loading.js": ("native-memory-resource-loading.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-added-balls.js": ("native-lnz-added-balls.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-add-ball-sections.js": ("native-lnz-add-ball-sections.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-ball-info.js": ("native-lnz-ball-info.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-lines-paint.js": ("native-lnz-lines-paint.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-float-stream.js": ("native-lnz-float-stream.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-clothing-loading.js": ("native-lnz-clothing-loading.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-fur-finish.js": ("native-lnz-fur-finish.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-fur-storage.js": ("native-lnz-fur-storage.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-fur-lifecycle.js": ("native-lnz-fur-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-fur-parser.js": ("native-lnz-fur-parser.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-clothing-construction.js": ("native-lnz-clothing-construction.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-clothing-resources.js": ("native-lnz-clothing-resources.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-clothing-flat.js": ("native-lnz-clothing-flat.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-clothing-added.js": ("native-lnz-clothing-added.js", "text/javascript; charset=utf-8"),
+          "/native-module-loading.js": ("native-module-loading.js", "text/javascript; charset=utf-8"),
           "/native-pet-construction.js": ("native-pet-construction.js", "text/javascript; charset=utf-8"),
           "/native-pet-emotions.js": ("native-pet-emotions.js", "text/javascript; charset=utf-8"),
           "/native-pet-managers.js": ("native-pet-managers.js", "text/javascript; charset=utf-8"),
@@ -197,8 +252,20 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/native-lnz-section-ordering.js": ("native-lnz-section-ordering.js", "text/javascript; charset=utf-8"),
           "/native-bitmap-surface.js": ("native-bitmap-surface.js", "text/javascript; charset=utf-8"),
           "/native-texture-resources.js": ("native-texture-resources.js", "text/javascript; charset=utf-8"),
+          "/native-clothing-resources.js": ("native-clothing-resources.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-copy.js": ("native-lnz-copy.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-average.js": ("native-lnz-average.js", "text/javascript; charset=utf-8"),
+          "/native-pet-lnz-geometry.js": ("native-pet-lnz-geometry.js", "text/javascript; charset=utf-8"),
+          "/native-module-unloading.js": ("native-module-unloading.js", "text/javascript; charset=utf-8"),
           "/tests/native-texture-loading.test.js": (WEB_ROOT.parent / "tests" / "native-texture-loading.test.js", "text/javascript; charset=utf-8"),
           "/native-ballz-textures.js": ("native-ballz-textures.js", "text/javascript; charset=utf-8"),
+          "/native-ballz-header-data.js": ("native-ballz-header-data.js", "text/javascript; charset=utf-8"),
+          "/native-ballz-appearance.js": ("native-ballz-appearance.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-added-storage.js": ("native-lnz-added-storage.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-clothing-attachment.js": ("native-lnz-clothing-attachment.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-clothing-flat-attachment.js": ("native-lnz-clothing-flat-attachment.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-clothing-added-attachment.js": ("native-lnz-clothing-added-attachment.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-clothing-added-geometry.js": ("native-lnz-clothing-added-geometry.js", "text/javascript; charset=utf-8"),
           "/native-goal-insertion.js": ("native-goal-insertion.js", "text/javascript; charset=utf-8"),
           "/native-script-sprite-construction.js": ("native-script-sprite-construction.js", "text/javascript; charset=utf-8"),
           "/native-lnz-construction.js": ("native-lnz-construction.js", "text/javascript; charset=utf-8"),
@@ -246,6 +313,12 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/native-sprite-selectors.js": ("native-sprite-selectors.js", "text/javascript; charset=utf-8"),
           "/native-sound-playback.js": ("native-sound-playback.js", "text/javascript; charset=utf-8"),
           "/native-sound-names.js": ("native-sound-names.js", "text/javascript; charset=utf-8"),
+          "/native-memory-lines.js": ("native-memory-lines.js", "text/javascript; charset=utf-8"),
+          "/native-sound-list.js": ("native-sound-list.js", "text/javascript; charset=utf-8"),
+          "/native-sound-startup.js": ("native-sound-startup.js", "text/javascript; charset=utf-8"),
+          "/native-pet-lnz-clothing.js": ("native-pet-lnz-clothing.js", "text/javascript; charset=utf-8"),
+          "/native-lnz-clothing-descriptors.js": ("native-lnz-clothing-descriptors.js", "text/javascript; charset=utf-8"),
+          "/native-pet-utility-sprites.js": ("native-pet-utility-sprites.js", "text/javascript; charset=utf-8"),
           "/native-sound-cache.js": ("native-sound-cache.js", "text/javascript; charset=utf-8"),
           "/native-frame-data.js": ("native-frame-data.js", "text/javascript; charset=utf-8"),
           "/native-script-storage.js": ("native-script-storage.js", "text/javascript; charset=utf-8"),
@@ -570,6 +643,10 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     if parsed.query:
                         raise RequestError("Native palette sources do not accept query parameters")
                     self.send_json(200, native_palette_sources(store))
+                elif parsed.path == "/api/native-state-name-sources":
+                    if parsed.query:
+                        raise RequestError("Native state-name sources do not accept query parameters")
+                    self.send_json(200, native_state_name_sources(store))
                 elif parsed.path.startswith("/api/native-lnz-resources/"):
                     breed_id = parsed.path.removeprefix("/api/native-lnz-resources/")
                     if breed_id not in store.breeds:
@@ -578,6 +655,22 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     if parsed.query:
                         raise RequestError("Native LnZ resources do not accept query parameters")
                     self.send_json(200, textures.native_lnz_resources(breed_id))
+                elif parsed.path == "/api/native-clothing-catalog":
+                    if parsed.query:
+                        raise RequestError("Native clothing catalog does not accept query parameters")
+                    self.send_json(200, native_clothing_catalog(store))
+                elif parsed.path.startswith("/api/native-clothing-resources/"):
+                    clothing_id = parsed.path.removeprefix("/api/native-clothing-resources/")
+                    if parsed.query:
+                        raise RequestError("Native clothing resources do not accept query parameters")
+                    try:
+                        packet = native_clothing_resource_packet(store, clothing_id)
+                    except AssetError as exc:
+                        if str(exc) != "Unknown clothing":
+                            raise
+                        self.send_json(404, {"error": "Unknown clothing"})
+                        return
+                    self.send_json(200, packet)
                 elif parsed.path.startswith("/api/native-texture-resources/"):
                     breed_id = parsed.path.removeprefix("/api/native-texture-resources/")
                     if breed_id not in store.breeds:

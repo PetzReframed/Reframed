@@ -1,5 +1,6 @@
 import { NATIVE_HEAD_FLAGS } from "./native-base-ball-sizes.js";
 import { createNativeFatnessOffsets } from "./native-fatness-offsets.js";
+import { nativeLnzAddedDefinition } from "./native-lnz-added-storage.js";
 
 // Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -64,8 +65,7 @@ export function createNativeAddedBallInitialization(actor, world) {
   const read = (values, index, name) => integer(slot(values, index, name)[index], `${name}[${index}]`);
   const write = (values, index, value, name) => { slot(values, index, name)[index] = value; };
   const own = node => object(node.field184, "own field184");
-  const definition = (params, index) =>
-    object(slot(params.field15110, index, "field15110")[index], "added definition");
+  const definition = (params, index) => nativeLnzAddedDefinition(params.field15110, index);
   const row = (rows, index) => slot(rows, index, "field7b38")[index];
   const copyOffset = (source, destination) => {
     for (let axis = 0; axis < 3; axis++) write(destination, axis, read(source, axis, "field4"), "field7b38 row");

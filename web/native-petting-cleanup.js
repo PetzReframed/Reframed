@@ -152,13 +152,6 @@ export function createNativeGoalTokens(actor, world) {
     initializePlan(plan, planVtable);
     return token;
   }
-  function copyReference(source, destination = {}) {
-    destination.field8 = destination; destination.field4 = destination;
-    const target = object(source, "reference argument").fieldc;
-    destination.fieldc = null; destination.field0 = NATIVE_SPRITE_REFERENCE_LINK_VTABLE;
-    links.assign(destination, target);
-    return destination;
-  }
   function retireArgument(ref) {
     if (ref.field4 !== ref) {
       object(ref.field4, "next argument link").field8 = ref.field8;
@@ -166,23 +159,42 @@ export function createNativeGoalTokens(actor, world) {
     }
   }
   function constructParameterizedGoal(token, id, priority, first, second, value28, value2c, value30) {
-    const outerSecond = copyReference(second), outerFirst = copyReference(first);
-    const innerSecond = copyReference(outerSecond), innerFirst = copyReference(outerFirst);
-    token.field4 = signed(id, "goal ID");
-    copyReference(innerFirst, member(token, "field8"));
-    copyReference(innerSecond, member(token, "field18"));
-    token.field0 = table(0x5b87c8);
-    retireArgument(innerFirst); retireArgument(innerSecond);
-    token.field28 = signed(value28, "field28"); token.field2c = signed(value2c, "field2c");
-    token.field0 = table(0x5b883c); token.field30 = signed(value30, "field30");
-    retireArgument(outerFirst); retireArgument(outerSecond);
-    const plan = constructPlan(member(token, "field40"), true), planVtable = plan.field0;
-    token.field0 = table(0x5b8830);
-    goalFields(token);
-    initializePlan(plan, planVtable);
-    token.field38 = signed(priority, "priority");
-    retireArgument(first); retireArgument(second);
-    return token;
+    const active = new Set([second, first]);
+    function copy(source, destination = {}) {
+      // Track before the link callback: native exceptions unwind completed
+      // reference bases even if the target link itself did not finish.
+      destination.field8 = destination; destination.field4 = destination;
+      const target = object(source, "reference argument").fieldc;
+      destination.fieldc = null; destination.field0 = NATIVE_SPRITE_REFERENCE_LINK_VTABLE;
+      active.add(destination);
+      links.assign(destination, target);
+      return destination;
+    }
+    const retire = ref => { retireArgument(ref); active.delete(ref); };
+    try {
+      const outerSecond = copy(second), outerFirst = copy(first);
+      const innerSecond = copy(outerSecond), innerFirst = copy(outerFirst);
+      token.field4 = signed(id, "goal ID");
+      copy(innerFirst, member(token, "field8"));
+      copy(innerSecond, member(token, "field18"));
+      token.field0 = table(0x5b87c8);
+      retire(innerFirst); retire(innerSecond);
+      token.field28 = signed(value28, "field28"); token.field2c = signed(value2c, "field2c");
+      token.field0 = table(0x5b883c); token.field30 = signed(value30, "field30");
+      retire(outerFirst); retire(outerSecond);
+      const plan = constructPlan(member(token, "field40"), true), planVtable = plan.field0;
+      token.field0 = table(0x5b8830);
+      goalFields(token);
+      initializePlan(plan, planVtable);
+      token.field38 = signed(priority, "priority");
+      retire(first); retire(second);
+      return token;
+    } catch (error) {
+      if (Number.isInteger(error?.nativeCode)) {
+        for (const ref of [...active].reverse()) links.destroy(ref, 0);
+      }
+      throw error;
+    }
   }
   function zeroGoal(token) {
     zeroNativeInteractionToken(token);

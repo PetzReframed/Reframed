@@ -1,3 +1,5 @@
+import { resolveNativeStack } from "./native-stack-storage.js";
+
 // Original read-only Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Primary 2e: [48330f,483355), 70 bytes,
@@ -62,7 +64,7 @@ export function createNativePrimaryActionCommands(actor, world) {
   const active = () => {
     const data = record(actor?.stackReset, "actor.stackReset");
     if (data.activeStack === null || data.activeStack === undefined) fail("requires activeStack");
-    return record(data.stacks?.[data.activeStack], "active stack");
+    return record(resolveNativeStack(data, data.activeStack), "active stack");
   };
   const read = (stack, name) => signed(stack[name], `stack.${name}`);
   const call = (name, ...args) => {

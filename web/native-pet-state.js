@@ -1,5 +1,6 @@
 import { isSignedInteger, resolveSpriteTarget } from "./goal-selection.js";
 import { NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE } from "./native-reference-link.js";
+import { nativeGlobalPetStateStorage } from "./native-actor-storage.js";
 
 export { NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE };
 
@@ -30,6 +31,7 @@ export function constructNativeStateMachine(machine) {
 
 // Inlined at4d0c46: the owner link at+44 is constructed, not assigned.
 export function constructNativeGlobalPetStateMachine(machine) {
+  machine = nativeGlobalPetStateStorage(machine);
   constructNativeStateMachine(machine);
   const link = machine.field44 === undefined ? {} : machine.field44;
   if (!link || typeof link !== "object" || Array.isArray(link)) {

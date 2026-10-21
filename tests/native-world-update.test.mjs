@@ -2,6 +2,46 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativeWorldUpdate, NATIVE_WORLD_SCENE_VTABLE } from "../web/native-world-update.js";
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "../web/native-reference-link.js";
+import { createNativeRuntimeMemory } from "../web/native-runtime-memory.js";
+import { createNativeActorStorage } from "../web/native-actor-storage.js";
+import { createNativeAlpoConstruction } from "../web/native-alpo-construction.js";
+import { createNativeUpdateInterfaceConstruction } from "../web/native-update-interface-construction.js";
+import { createNativeHostInitialization } from "../web/native-host-initialization.js";
+import { createNativeSceneMembership } from "../web/native-scene-membership.js";
+import { createNativeOberonStorage, createNativeOberonConstruction, bindNativeOberonGlobals } from "../web/native-oberon-construction.js";
+
+test("world phases traverse constructed byte-backed Host actors with real ordinal collection", () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
+  const events = [], world = { ...heap.hostServices, global66a678: 0,
+    getScriptCallbackGlobals: () => ({ field278: 0, flag2b: 0, field378: 0 }),
+    getPettingScene: () => null, resolveReferenceLinkHead: (actor, offset) => actor.execution[`field${offset.toString(16)}`],
+    readNativeHostOption() {}, writeNativeHostOption() {},
+    dispatchWorldSpriteUpdate(actor, receiver, phase) { events.push([actor, receiver, phase, world.global66a678]); },
+    // Collision/render/change bodies are explicit boundaries in this traversal test.
+    updateWorldSceneCollisions: () => events.push("collision"),
+    collectWorldFrameOutput: () => events.push("collect"),
+    publishWorldFrameOutput: () => events.push("publish"),
+    resolveWorldSceneChanges: () => events.push("resolve"),
+    global66a098: reference(), global66a088: reference(),
+  };
+  const manager = createNativeOberonStorage(heap, heap.registerStaticStorage(new Uint8Array(0x64).fill(0xa5)));
+  bindNativeOberonGlobals(world, manager); createNativeOberonConstruction(world).construct(manager);
+  const scene = createNativeUpdateInterfaceConstruction(world).construct(world.allocateNativePetConstruction(0x228), 1);
+  createNativeHostInitialization({}, world).init(scene, 3, 0, 0);
+  const actors = Array.from({ length: 2 }, () => {
+    const actor = createNativeActorStorage(heap, world.allocateNativePetConstruction(0x3c6c), "alpo");
+    createNativeAlpoConstruction(actor, world).construct(1); return actor;
+  });
+  const membership = createNativeSceneMembership(world);
+  for (const actor of actors) membership.add(scene, actor, -1);
+  manager.field4.fieldc = scene;
+  const before = heap.diagnostics();
+  createNativeWorldUpdate({ flag2da: 0, flag2d0: 0 }, world).updateWorld();
+  assert.deepEqual(actors.map(actor => actor.execution.field3b94), [0, 1]);
+  assert.deepEqual(events, [0, 4, 8].flatMap(phase => actors.slice().reverse().map(actor => [actor, actor.execution.field3430, phase, 1]))
+    .concat(["collision", "collect", "publish", "resolve"]));
+  assert.equal(world.global66a678, 0); assert.deepEqual(heap.diagnostics(), before);
+});
 
 function reference(resource = null) {
   const result = { field0: NATIVE_REFERENCE_LINK_VTABLE, fieldc: resource };

@@ -1,3 +1,5 @@
+import { resolveNativeStack } from "./native-stack-storage.js";
+
 import { normalizePetzAngle } from "./motion.js";
 import { createNativeFudgerControls } from "./native-fudger-controls.js";
 
@@ -109,7 +111,7 @@ export function createNativeFrameUpdate(actor, world) {
     integer(value.x, "point.x"); integer(value.y, "point.y");
     return value;
   };
-  const activeStack = () => object(actor.stackReset?.stacks?.[actor.stackReset.activeStack], "active stack");
+  const activeStack = () => object(resolveNativeStack(actor.stackReset, actor.stackReset.activeStack), "active stack");
   const translation = offset => {
     const f = object(actor.fudgers?.[`0x${offset.toString(16)}`], "translation Fudger");
     f.field20 = 0;

@@ -1,0 +1,243 @@
+// Browser ownership of the platform heap and HGLOBAL storage. This is not a
+// recovered CRT allocator: the caller supplies actual byte storage, including
+// its initial contents. No layout is selected from an allocation's size, and
+// malloc never clears bytes. Only GMEM_ZEROINIT requests clearing.
+//
+// Pointer tokens are this heap's DWORD representation of actual references,
+// not invented executable addresses. Native table objects carrying .address
+// retain that exact address; equivalent table objects canonicalize by address.
+// All pointer reads consult current bytes, so raw copies/overwrites remain live.
+// Returned Uint8Array/DataView access cannot itself trap use-after-free; callers
+// must reacquire bytes or use the checked pointer/record adapters on each access.
+// Global handle/lock behavior follows the platform contract:
+// https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalalloc
+// https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalunlock
+const registered = new WeakMap(), buffers = new WeakMap();
+const fail = detail => { throw new Error(`Native runtime memory requires ${detail}.`); };
+const object = value => value !== null && (typeof value === 'object' || typeof value === 'function');
+const nil = value => value === null || value === 0;
+const uint = value => {
+  if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) fail('unsigned DWORD');
+  return value;
+};
+function locate(value) {
+  if (!object(value)) return null;
+  const direct = registered.get(value);
+  if (direct) return direct;
+  if (ArrayBuffer.isView(value)) {
+    const candidates = buffers.get(value.buffer) ?? [];
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      const record = candidates[i], raw = record.raw;
+      if (value.byteOffset >= raw.byteOffset && value.byteOffset + value.byteLength <= raw.byteOffset + raw.byteLength) return record;
+    }
+  }
+  if (value.backing && value.backing !== value) return locate(value.backing);
+  return null;
+}
+export function nativeRuntimeMemoryFor(value) { return locate(value)?.memory ?? null; }
+
+export function createNativeRuntimeMemory({ allocateBytes } = {}) {
+  if (typeof allocateBytes !== 'function') fail('allocateBytes storage provider');
+  const live = new Set(), stackFrames = new Set(), handles = new WeakMap(), references = new Map(), tokens = new WeakMap(), releasedTokens = new Set();
+  const arrays = new WeakMap();
+  let nextToken = 0x80000000, lastError = 0, memory;
+  function checked(value) {
+    const record = locate(value);
+    if (!record || record.memory !== memory) fail('owned allocation');
+    if (record.freed) fail('allocation that has not been freed');
+    return record;
+  }
+  function base(value) {
+    const record = checked(value);
+    if (ArrayBuffer.isView(value) && value.byteOffset !== record.raw.byteOffset) fail('base allocation pointer');
+    if (value?.backing && value.backing.byteOffset !== record.raw.byteOffset) fail('base allocation pointer');
+    return record;
+  }
+  function register(raw, kind) {
+    if (!(raw instanceof Uint8Array)) fail('actual byte storage');
+    if (registered.has(raw)) fail('distinct allocation identity, without overlapping live storage');
+    const siblings = buffers.get(raw.buffer) ?? [];
+    for (const existing of siblings) {
+      if (existing.freed) continue;
+      const prior = existing.raw;
+      if (raw.byteLength && prior.byteLength && raw.byteOffset < prior.byteOffset + prior.byteLength && prior.byteOffset < raw.byteOffset + raw.byteLength) fail('nonoverlapping live storage');
+    }
+    const record = { raw, kind, freed: false, memory, locks: 0, pointerTokens: new Map() };
+    registered.set(raw, record); siblings.push(record); buffers.set(raw.buffer, siblings);
+    if (kind === 'stack') stackFrames.add(record);
+    else if (kind !== 'static') live.add(record);
+    return record;
+  }
+  function allocate(size, kind) {
+    uint(size);
+    const raw = allocateBytes(size);
+    if (raw && typeof raw.then === 'function') fail('synchronous allocateBytes');
+    if (nil(raw)) return null;
+    if (!(raw instanceof Uint8Array) || raw.byteLength !== size) fail('exact allocated byte storage');
+    return register(raw, kind);
+  }
+  // Borrowed executable/global backing joins this heap's pointer address space,
+  // but is neither malloc nor HGLOBAL ownership and is absent from diagnostics.
+  function registerStaticStorage(raw) { register(raw, 'static'); return raw; }
+  // Automatic storage has caller-supplied initial bytes and an explicit lifetime.
+  // Use a distinct byte view per frame, even when reusing its backing buffer;
+  // old registered aliases must not become live again.
+  function registerStackStorage(raw) { register(raw, 'stack'); return raw; }
+  function releaseStackStorage(value) {
+    const record = base(value);
+    if (record.kind !== 'stack') fail('stack frame storage for release');
+    release(record);
+  }
+  function release(record) {
+    record.freed = true; live.delete(record); stackFrames.delete(record);
+    const values = [...record.pointerTokens.values()];
+    if (record.handle && tokens.has(record.handle)) values.push(tokens.get(record.handle));
+    for (const value of values) { references.delete(value); releasedTokens.add(value); }
+  }
+  function owner(value) { return checked(value).raw; }
+  function bindView(view, allocation) {
+    if (!object(view)) fail('object view');
+    const record = base(allocation), prior = registered.get(view);
+    if (prior && prior !== record) fail('unchanging view owner');
+    registered.set(view, record);
+    return view;
+  }
+  function bytes(value, offset = 0, length) {
+    const record = checked(value);
+    let source = ArrayBuffer.isView(value) ? value : value?.backing;
+    if (!ArrayBuffer.isView(source)) source = record.raw;
+    if (source.buffer !== record.raw.buffer || source.byteOffset < record.raw.byteOffset || source.byteOffset + source.byteLength > record.raw.byteOffset + record.raw.byteLength) fail('view within owned allocation');
+    uint(offset); length ??= source.byteLength - offset; uint(length);
+    if (offset + length > source.byteLength) fail('in-bounds byte view');
+    if (offset === 0 && length === source.byteLength && source instanceof Uint8Array) return source;
+    const result = new Uint8Array(source.buffer, source.byteOffset + offset, length);
+    registered.set(result, record);
+    return result;
+  }
+  function token(value) {
+    if (nil(value)) return 0;
+    if (typeof value === 'number') return uint(value);
+    if (!object(value)) fail('explicit pointer reference');
+    const allocation = locate(value);
+    let pointerOffset;
+    if (allocation) {
+      checked(value);
+      const source = ArrayBuffer.isView(value) ? value : value.backing;
+      pointerOffset = ArrayBuffer.isView(source) ? source.byteOffset - allocation.raw.byteOffset : 0;
+      if (allocation.pointerTokens.has(pointerOffset)) return allocation.pointerTokens.get(pointerOffset);
+    }
+    if (tokens.has(value)) return tokens.get(value);
+    let result;
+    if (Number.isInteger(value.address)) {
+      result = uint(value.address);
+      if (result === 0) fail('nonzero native reference address');
+      if (releasedTokens.has(result) || (references.has(result) && references.get(result).address !== result)) fail('native address without an opaque token collision');
+    } else {
+      while ((references.has(nextToken) || releasedTokens.has(nextToken)) && nextToken <= 0xffffffff) nextToken++;
+      if (nextToken > 0xffffffff) fail('available DWORD pointer token');
+      result = nextToken++;
+    }
+    tokens.set(value, result);
+    if (allocation) allocation.pointerTokens.set(pointerOffset, result);
+    if (!references.has(result)) references.set(result, value);
+    return result;
+  }
+  function resolvePointer(value) {
+    value = uint(value);
+    if (value === 0) return null;
+    if (releasedTokens.has(value)) fail('pointer to an allocation that has not been freed');
+    return references.get(value) ?? value;
+  }
+  function word(value, offset) {
+    uint(offset);
+    const raw = bytes(value);
+    if (offset % 4 || raw.byteOffset % 4) fail('DWORD-aligned pointer access');
+    if (offset + 4 > raw.length) fail('in-bounds pointer access');
+    return new DataView(raw.buffer, raw.byteOffset + offset, 4);
+  }
+  function readPointer(value, offset) { return resolvePointer(word(value, offset).getUint32(0, true)); }
+  function writePointer(value, offset, pointer) {
+    const destination = word(value, offset);
+    destination.setUint32(0, token(pointer), true);
+  }
+  function pointerWords(value, offset = 0, count) {
+    const raw = bytes(value);
+    uint(offset); count ??= Math.floor((raw.length - offset) / 4); uint(count);
+    if (offset % 4 || raw.byteOffset % 4) fail('DWORD-aligned pointer array');
+    if (offset + count * 4 > raw.length) fail('in-bounds pointer array');
+    let cache = arrays.get(value);
+    if (!cache) { cache = new Map(); arrays.set(value, cache); }
+    const key = `${offset}:${count}`;
+    if (cache.has(key)) return cache.get(key);
+    const result = new Array(count), backing = bytes(value, offset, count * 4);
+    Object.defineProperty(result, 'backing', { value: backing });
+    for (let index = 0; index < count; index++) Object.defineProperty(result, index, {
+      enumerable: true, get: () => readPointer(backing, index * 4), set: item => writePointer(backing, index * 4, item),
+    });
+    // An interior pointer array remains an interior view, not a freeable root.
+    if (backing.byteOffset === checked(value).raw.byteOffset) bindView(result, checked(value).raw);
+    cache.set(key, result);
+    return result;
+  }
+  function globalRecord(handle) {
+    const record = object(handle) ? handles.get(handle) : null;
+    if (!record || record.freed) { lastError = 6; return null; }
+    return record;
+  }
+  const hostServices = {
+    allocateNativePetConstruction(size) { return allocate(size, 'heap')?.raw ?? null; },
+    freeNativePetConstruction(value) {
+      if (nil(value)) return;
+      const record = base(value);
+      if (record.kind !== 'heap') fail('heap allocation for free');
+      release(record);
+    },
+    globalAlloc(flags, size) {
+      uint(flags); uint(size);
+      if (flags & ~0x2172) fail('supported GlobalAlloc flags');
+      const record = allocate(size, 'global');
+      if (!record) { lastError = 8; return null; }
+      if (flags & 0x40) record.raw.fill(0);
+      record.movable = Boolean(flags & 2);
+      record.handle = record.movable ? Object.freeze({}) : record.raw;
+      handles.set(record.handle, record);
+      return record.handle;
+    },
+    globalLock(handle) {
+      const record = globalRecord(handle);
+      if (!record) return null;
+      if (record.movable && record.raw.length === 0) { lastError = 157; return null; }
+      if (record.movable) record.locks++;
+      return record.raw;
+    },
+    globalUnlock(handle) {
+      const record = globalRecord(handle);
+      if (!record) return false;
+      if (!record.movable) return true;
+      if (record.locks === 0) { lastError = 158; return false; }
+      record.locks--;
+      if (record.locks !== 0) return true;
+      lastError = 0; return false;
+    },
+    globalFree(handle) {
+      if (nil(handle)) return null;
+      const record = globalRecord(handle);
+      if (!record) return handle;
+      record.locks = 0; release(record); return null;
+    },
+    getLastError() { return lastError; },
+    resolveRawMemoryPointer(value) { return resolvePointer(value); },
+  };
+  function diagnostics() {
+    let heapAllocations = 0, globalAllocations = 0, globalLocks = 0, allocatedBytes = 0;
+    for (const record of live) {
+      if (record.kind === 'heap') heapAllocations++; else globalAllocations++;
+      globalLocks += record.locks; allocatedBytes += record.raw.length;
+    }
+    return { heapAllocations, globalAllocations, globalLocks, allocatedBytes };
+  }
+  memory = { hostServices, owner, bytes, bindView, registerStaticStorage, pointerWords, readPointer, writePointer, token, resolvePointer, diagnostics,
+    registerStackStorage, releaseStackStorage,
+    stackDiagnostics: () => ({ frames: stackFrames.size, bytes: [...stackFrames].reduce((sum, frame) => sum + frame.raw.length, 0) }) };
+  return memory;
+}

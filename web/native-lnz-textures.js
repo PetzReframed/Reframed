@@ -1,5 +1,7 @@
 import { createNativeTextureOwnership, NATIVE_TEXTURE_VTABLE } from "./native-texture-ownership.js";
 import { createNativeLnzTextureRows } from "./native-lnz-texture-row.js";
+import { nativeLnzPointerVector } from "./native-lnz-storage.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 
 // Texture-list producer46dfc0, iterator433050, reserve42c550 and probe4922e0.
 // populate is ONLY the reached [Texture List] branch470693..4706b6, after
@@ -23,6 +25,9 @@ import { createNativeLnzTextureRows } from "./native-lnz-texture-row.js";
 // +4/+8; unknown vtables require them. Only nativeCode exceptions are caught
 // by probe4922e0, publishing previousCode then zeroing code in the live
 // getRawMemoryErrorState(). Contract failures never become missing textures.
+// Optional pointerView/pointerOwner adapt generic byte allocations to live
+// pointer slots and back to their original malloc owner. Clothing supplies
+// these at its known texture-vector callsite; allocation size never selects a type.
 const fail = name => { throw new Error(`Native LnZ textures requires ${name}.`); };
 const nil = value => value === null || value === 0;
 const record = value => {
@@ -46,7 +51,7 @@ const path = value => {
   return value;
 };
 
-export function createNativeLnzTextures(world) {
+export function createNativeLnzTextures(world, { pointerView = nativeLnzPointerVector, pointerOwner = value => value } = {}) {
   const ownership = createNativeTextureOwnership(world);
   const rows = createNativeLnzTextureRows(world);
   const call = (name, ...args) => {
@@ -76,13 +81,13 @@ export function createNativeLnzTextures(world) {
     vector.field8 = grown;
     const allocated = pointer(call("allocateNativePetConstruction", (grown * 4) >>> 0));
     const initialCount = signed(vector.field4);
-    vector.field0 = allocated;
-    initialize(allocated, 0, initialCount >>> 0);
+    vector.field0 = nativeRuntimeMemoryFor(allocated) ? nativeLnzPointerVector(allocated) : allocated;
+    if (initialCount !== 0) initialize(pointerView(allocated), 0, initialCount >>> 0);
     const count = signed(vector.field4), destination = vector.field0;
-    for (let i = 0; i < count; i++) ownership.copySlot(destination, i, old, i);
+    for (let i = 0; i < count; i++) ownership.copySlot(pointerView(destination), i, pointerView(old), i);
     const deletedCount = signed(vector.field4) >>> 0;
-    for (let i = 0; i < deletedCount; i++) ownership.clearSlot(old, i);
-    if (!nil(old)) call("freeNativePetConstruction", old);
+    for (let i = 0; i < deletedCount; i++) ownership.clearSlot(pointerView(old), i);
+    if (!nil(old)) call("freeNativePetConstruction", pointerOwner(old));
   }
   function probe(texture) {
     try {
@@ -104,7 +109,7 @@ export function createNativeLnzTextures(world) {
   function load(section, vector, libraries) {
     record(vector);
     const previous = pointer(vector.field0), count = signed(vector.field4) >>> 0;
-    for (let i = 0; i < count; i++) ownership.clearSlot(previous, i);
+    for (let i = 0; i < count; i++) ownership.clearSlot(pointerView(previous), i);
     vector.field4 = 0;
     const cursor = record(record(section).field17c);
     const rowStack = {};
@@ -141,8 +146,9 @@ export function createNativeLnzTextures(world) {
           }
           ownsTemporary = true;
           reserve(vector, (signed(vector.field4) + 1) | 0);
-          const next = (signed(vector.field4) + 1) | 0, backing = vector.field0;
+          const next = (signed(vector.field4) + 1) | 0, allocated = vector.field0;
           vector.field4 = next;
+          const backing = pointerView(allocated);
           initialize(backing, next - 1, 1);
           ownership.copySlot(backing, next - 1, [temporary], 0);
           ownsTemporary = false;
@@ -163,5 +169,19 @@ export function createNativeLnzTextures(world) {
     load(section, record(lnz.field8cc), pointer(lnz.field8b8));
     lnz.field8d8 = signed(record(lnz.field8cc).field4);
   }
-  return { load, populate };
+  function copy(destination, source) {
+    const input = record(source.field8cc), output = record(destination.field8cc), count = signed(input.field4);
+    reserve(output, count);
+    const previous = signed(output.field4);
+    if (count > previous) initialize(pointerView(output.field0), previous, count - previous);
+    else if (count < previous) {
+      const removedAllocation = output.field0;
+      for (let i = count; i < previous; i++) ownership.clearSlot(pointerView(removedAllocation), i);
+    }
+    output.field4 = count;
+    const sourceAllocation = input.field0, destinationAllocation = output.field0;
+    for (let i = 0; i < count; i++) ownership.copySlot(pointerView(destinationAllocation), i, pointerView(sourceAllocation), i);
+    destination.field8d8 = signed(source.field8d8);
+  }
+  return { load, populate, copy };
 }

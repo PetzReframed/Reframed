@@ -1,3 +1,5 @@
+import { createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_BASE_VTABLE,
+  NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE } from "./native-resource-library.js";
 import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-memory.js";
 
 // Original executable and fresh pyghidra-live-cache-destruction.json.
@@ -65,7 +67,10 @@ export function createNativeMemoryDestruction(world) {
     if (!isNull(pointer(memory.field18))) memoryOps.free(memory);
     const library = pointer(memory.field1c);
     if (!isNull(library)) {
-      call("deleteRawMemoryLibrary", library, 1);
+      if (world?.deleteRawMemoryLibrary === undefined && [NATIVE_RESOURCE_LIBRARY_BASE_VTABLE,
+        NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE].includes(library.field0))
+        createNativeResourceLibrary(world).deleteLibrary(library, 1);
+      else call("deleteRawMemoryLibrary", library, 1);
       memory.field1c = null;
     }
   }
@@ -73,7 +78,7 @@ export function createNativeMemoryDestruction(world) {
   function deleteMemory(memory, flags) {
     if (!Number.isInteger(flags) || flags < 0 || flags > 0xffffffff) fail("unsigned flags");
     destroy(memory);
-    if (flags & 1) call("freeRawMemoryObject", memory);
+    if (flags & 1) call(world?.freeRawMemoryObject === undefined && world?.freeNativePetConstruction !== undefined ? "freeNativePetConstruction" : "freeRawMemoryObject", memory);
     return memory;
   }
 

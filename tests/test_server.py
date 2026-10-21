@@ -6,6 +6,7 @@ from contextlib import ExitStack
 from pathlib import Path
 import socket
 import os
+import re
 import struct
 import threading
 import tempfile
@@ -13,9 +14,10 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from urllib.parse import urljoin
 
 from petz.assets import AssetError, AssetStore, animation_directory, animation_frames, animation_size_changes
-from petz.server import PetzHTTPServer, handler_for
+from petz.server import PetzHTTPServer, handler_for, STATIC, WEB_ROOT
 from petz.textures import TextureLibrary
 
 
@@ -81,6 +83,22 @@ class TestStore:
 
 
 class ServerTests(unittest.TestCase):
+    def test_native_startup_import_dependencies_are_served(self):
+        pending = ["/native-pet-bootstrap.js", "/native-breed-dispatch.js", "/native-shell-construction.js", "/native-area-construction.js"]
+        visited = set()
+        while pending:
+            route = pending.pop()
+            if route in visited:
+                continue
+            visited.add(route)
+            self.assertIn(route, STATIC, f"Missing startup module route: {route}")
+            filename, content_type = STATIC[route]
+            self.assertIn("javascript", content_type)
+            source = (WEB_ROOT / filename).read_text(encoding="utf-8")
+            for dependency in re.findall(r'''\bfrom\s*["']([^"']+)["']''', source):
+                if dependency.startswith(("./", "../", "/")):
+                    pending.append(urljoin(route, dependency))
+
     @classmethod
     def setUpClass(cls):
         cls.sample_directory = tempfile.TemporaryDirectory()
@@ -227,6 +245,30 @@ class ServerTests(unittest.TestCase):
                      "/native-individual-resources.js", "/tests/native-individual-resources.test.js",
                      "/tests/native-individual-rendering.test.js",
                      "/native-raw-memory.js", "/tests/native-raw-memory.test.js",
+                     "/native-runtime-memory.js", "/native-memory-storage.js", "/native-actor-storage.js",
+                     "/native-stack-storage.js",
+                     "/native-stack-destruction.js", "/native-area-construction.js", "/native-area-registration.js",
+                     "/native-shell-construction.js",
+                     "/native-sound-mixer.js", "/native-pet-startup-info.js",
+                     "/native-pet-new-info.js",
+                     "/native-pet-trick-selection.js",
+                     "/native-trait-mapping.js",
+                     "/native-pet-biorhythms.js",
+                     "/native-pet-identity-info.js",
+                     "/native-pet-drama-startup.js",
+                     "/native-breed-dispatch.js",
+                     "/native-pet-matchmaker.js",
+                     "/native-personality-startup.js",
+                     "/native-genome-phenotypes.js",
+                     "/native-genome-startup.js",
+                     "/native-breed-genome.js",
+                     "/native-genome-lnz.js",
+                     "/native-relationship-manager.js",
+                     "/native-breed-startup-values.js",
+                     "/native-pet-script-loading.js",
+                     "/native-petz-info-storage.js", "/native-lnz-storage.js", "/native-oberon-construction.js",
+                     "/native-ballz-storage.js",
+                     "/native-scene-membership.js", "/native-update-interface-construction.js",
                      "/native-memory-destruction.js", "/tests/native-memory-destruction.test.js",
                      "/native-geometry-rebuild.js", "/tests/native-geometry-rebuild.test.js",
                      "/native-added-ball-initialization.js", "/tests/native-added-ball-initialization.test.js",
@@ -251,6 +293,23 @@ class ServerTests(unittest.TestCase):
                      "/native-cursor-frame.js", "/native-pet-update.js", "/native-world-update.js",
                      "/native-pet-initialization.js",
                      "/native-pet-startup.js", "/native-pet-construction.js", "/native-pet-emotions.js",
+                     "/native-pet-lnz-loading.js",
+                     "/native-pet-lnz-libraries.js",
+                     "/native-pet-lnz-cleanup.js",
+                     "/native-state-name-resources.js",
+                     "/native-pet-state-names.js", "/native-memory-resource-loading.js", "/native-lnz-added-balls.js",
+                     "/native-lnz-add-ball-sections.js", "/native-lnz-ball-info.js", "/native-lnz-lines-paint.js",
+                     "/native-lnz-float-stream.js",
+                     "/native-lnz-clothing-loading.js",
+                     "/native-lnz-fur-finish.js",
+                     "/native-lnz-fur-storage.js",
+                     "/native-lnz-fur-lifecycle.js",
+                     "/native-lnz-fur-parser.js",
+                     "/native-lnz-clothing-construction.js",
+                     "/native-lnz-clothing-resources.js",
+                     "/native-lnz-clothing-flat.js",
+                     "/native-lnz-clothing-added.js",
+                     "/native-module-loading.js",
                      "/native-pet-managers.js", "/native-alpo-construction.js", "/native-petz-info-construction.js",
                      "/native-pet-bootstrap.js", "/native-script-sprite-construction.js", "/native-lnz-construction.js",
                      "/native-host-initialization.js",
@@ -261,6 +320,10 @@ class ServerTests(unittest.TestCase):
                      "/native-ballz-header.js",
                      "/native-memory-loading.js",
                      "/native-texture-ownership.js", "/native-ballz-textures.js",
+                     "/native-ballz-header-data.js", "/native-ballz-appearance.js",
+                     "/native-lnz-added-storage.js", "/native-lnz-clothing-attachment.js",
+                     "/native-lnz-clothing-flat-attachment.js", "/native-lnz-clothing-added-attachment.js",
+                     "/native-lnz-clothing-added-geometry.js",
                      "/native-texture-images.js", "/native-texture-sources.js",
                      "/native-texture-bitmap.js", "/native-texture-loading.js",
                      "/native-texture-dib.js",
@@ -279,6 +342,8 @@ class ServerTests(unittest.TestCase):
                      "/native-lnz-parser.js", "/native-lnz-resource.js",
                      "/native-resource-library.js", "/native-lnz-section-ordering.js",
                      "/native-texture-resources.js",
+                     "/native-clothing-resources.js", "/native-lnz-copy.js", "/native-lnz-average.js",
+                     "/native-pet-lnz-geometry.js", "/native-module-unloading.js",
                      "/tests/native-texture-loading.test.js",
                      "/native-pet-lifecycle.js", "/native-pet-update-phases.js",
                      "/native-stack-reset.js", "/native-sprite-kinematics.js",
@@ -306,6 +371,8 @@ class ServerTests(unittest.TestCase):
                      "/native-gaze-targets.js", "/native-gaze-commands.js", "/native-dialog-coordination.js",
                      "/native-spatial-commands.js", "/native-raw-frame-offsets.js", "/native-sprite-selectors.js",
                      "/native-sound-playback.js", "/native-sound-names.js", "/native-sound-cache.js",
+                     "/native-memory-lines.js", "/native-sound-list.js", "/native-sound-startup.js",
+                     "/native-pet-lnz-clothing.js", "/native-lnz-clothing-descriptors.js", "/native-pet-utility-sprites.js",
                      "/native-frame-data.js", "/native-script-storage.js", "/native-action-residency.js",
                      "/native-frame-data-destruction.js",
                      "/native-raw-frame-cache.js", "/native-raw-frame-release.js",
@@ -390,6 +457,36 @@ class ServerTests(unittest.TestCase):
         finally:
             chip.unlink(missing_ok=True)
 
+    def test_native_clothing_resources_contract(self):
+        identity = "clothing-0123456789abcdef"
+        catalog = {"version": 1, "scope": "clothing-catalog", "clothes": [{"id": identity}]}
+        packet = {"version": 1, "scope": "clothing-resources", "clothingId": identity, "modules": []}
+        def resource(_store, requested):
+            if requested != identity:
+                raise AssetError("Unknown clothing")
+            return packet
+        with patch("petz.server.native_clothing_catalog", return_value=catalog) as listing, patch(
+                "petz.server.native_clothing_resource_packet", side_effect=resource) as resources:
+            for path, expected in (("/api/native-clothing-catalog", catalog),
+                                   (f"/api/native-clothing-resources/{identity}", packet)):
+                with self.fetch(path) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(json.load(response), expected)
+                    self.assertEqual(response.headers["Cache-Control"], "no-store")
+            listing.assert_called_once()
+            self.assertEqual(resources.call_args.args[1], identity)
+            for path, status in (("/api/native-clothing-catalog?path=private", 400),
+                                 (f"/api/native-clothing-resources/{identity}?seed=1", 400),
+                                 ("/api/native-clothing-resources/unknown", 404),
+                                 (f"/api/native-clothing-resources/{identity}/extra", 404),
+                                 ("/api/native-clothing-resources/..%2fprivate", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, status)
+            resources.side_effect = AssetError("Malformed original module")
+            with self.fetch(f"/api/native-clothing-resources/{identity}") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Malformed original module"})
+
     def test_native_texture_resources_contract(self):
         with self.fetch("/api/native-texture-resources/cat-test") as response:
             self.assertEqual(response.status, 200)
@@ -445,6 +542,23 @@ class ServerTests(unittest.TestCase):
             with self.fetch("/api/native-palette-sources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing original palette"})
+
+    def test_native_state_name_sources_contract(self):
+        payload = {"format": "petz-native-state-names-v1", "resources": []}
+        with patch("petz.server.native_state_name_sources", return_value=payload) as sources:
+            with self.fetch("/api/native-state-name-sources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+                self.assertEqual(json.load(response), payload)
+            for path, code in (("/api/native-state-name-sources?path=private", 400),
+                               ("/api/native-state-name-sources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            sources.assert_called_once()
+        with patch("petz.server.native_state_name_sources", side_effect=AssetError("Missing original state names")):
+            with self.fetch("/api/native-state-name-sources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing original state names"})
 
     def test_individual_preview_contract_and_no_store_mutation(self):
         payload = json.dumps({"adult": "adult fixture", "juvenile": "child fixture", "animation": 1}).encode()

@@ -1,3 +1,5 @@
+import { resolveNativeStack } from "./native-stack-storage.js";
+
 // Native bodies, inclusive final RET, excluding alignment:
 // 0057f980: 35 bytes, db507a479ce486e64969eda8376e215f9a4e2ca86f57d3f1c6b2f92968d7452b
 // 0047e820: 1302 bytes, a949b2da1c90754f9b0e7c802ce10494892d7f51fcd96376c0a7c961ed0633e2
@@ -60,7 +62,7 @@ export function createNativeStackReset(actor, world) {
     if (records.activeStack === null || records.activeStack === undefined) {
       throw new Error("Native stack reset requires activeStack.");
     }
-    return record(records.stacks?.[records.activeStack], "active stack record");
+    return record(resolveNativeStack(records, records.activeStack), "active stack record");
   };
   const stackRead = (stack, name) => integer(stack[name], `stack.${name}`);
   const action = () => {

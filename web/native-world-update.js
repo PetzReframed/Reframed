@@ -3,6 +3,9 @@ import { createNativePettingCursor } from "./native-petting-cursor.js";
 import { createNativeReferenceLink } from "./native-reference-link.js";
 import { createNativePetUpdate } from "./native-pet-update.js";
 import { createNativePetUpdatePhases } from "./native-pet-update-phases.js";
+import { createNativeSceneMembership } from "./native-scene-membership.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { NATIVE_UPDATE_INTERFACE_VTABLE } from "./native-update-interface-construction.js";
 
 // Original PE SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only complete-body hashes and instruction/ABI pins are in
@@ -59,7 +62,7 @@ import { createNativePetUpdatePhases } from "./native-pet-update-phases.js";
 // Host contract failures propagate with completed writes/links intact. They
 // are not C++ game exceptions: the outer 4f3612 diagnostic recovery handler
 // (global6696c0 etc.) is not fabricated or used to swallow missing services.
-export const NATIVE_WORLD_SCENE_VTABLE = Object.freeze({ address: 0x5b6930 });
+export const NATIVE_WORLD_SCENE_VTABLE = NATIVE_UPDATE_INTERFACE_VTABLE;
 export const NATIVE_WORLD_UPDATE_SCOPE = Object.freeze({
   shellEntry: 0x4f3550, shellNormalEnd: 0x4f3612,
   admissionEntry: 0x4f2be0, admissionEnd: 0x4f3444,
@@ -120,7 +123,8 @@ export function createNativeWorldUpdate(shell, world) {
     // Native reloads the array every iteration, but captures the initial index.
     // There is no finally/depth restoration when a child throws.
     for (let index = (read(receiver, "field114") - 1) | 0; index >= 0; index--) {
-      const storage = receiver.field110;
+      const allocation = receiver.field110;
+      const storage = nativeRuntimeMemoryFor(allocation)?.pointerWords(allocation) ?? allocation;
       if (!Array.isArray(storage) || !(index in storage)) fail(`scene child ${index}`);
       const sprite = pointer(storage[index], `scene child ${index}`);
       if (sprite !== null) {
@@ -188,7 +192,8 @@ export function createNativeWorldUpdate(shell, world) {
 
   function updateWorld() {
     const value = manager();
-    call("collectWorldSpriteOrdinals", value);
+    if (world.collectWorldSpriteOrdinals === undefined) createNativeSceneMembership(world).collectOrdinals(value);
+    else call("collectWorldSpriteOrdinals", value);
     for (const slot of [0, 4, 8]) dispatchScene(currentScene(value), slot);
     call("updateWorldSceneCollisions", currentScene(value), 0);
     call("collectWorldFrameOutput", value.field58, 0x10);

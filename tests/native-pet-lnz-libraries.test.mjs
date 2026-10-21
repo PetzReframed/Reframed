@@ -1,0 +1,166 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createNativePetLnzLibraries } from "../web/native-pet-lnz-libraries.js";
+import { createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE } from "../web/native-resource-library.js";
+
+const bytes = text => Uint8Array.from([...text].map(c => c.charCodeAt(0)).concat(0));
+function fixture(rows = []) {
+  const actor = {}, events = [], state = { code: 0, parameter: "" };
+  const descriptors = { fielddc8: null, fielddcc: { field0: rows, field4: rows.length, field8: rows.length } };
+  const world = {
+    allocateNativeResourceLibraryObject(size) { events.push(["object", size]); return {}; },
+    allocateNativeResourceLibraryPointers(size) { events.push(["pointers", size]); return Array(size / 4); },
+    freeNativeResourceLibraryObject(value) { events.push(["freeObject", value]); },
+    freeNativeResourceLibraryPointers(value) { events.push(["freePointers", value]); },
+    queueNativeResourceLibraryModule(value) { events.push(["queue", value]); },
+    allocateNativePetConstruction(size) { events.push(["bytes", size]); return new Uint8Array(size); },
+    freeNativePetConstruction(value) { events.push(["freeBytes", value]); },
+    findPetLnzBreedResource(owner, id) { assert.equal(this, world); assert.equal(owner, actor); events.push(["find", id]); return null; },
+    loadPetLnzBreedResource(owner, kind, path, flag) { assert.equal(owner, actor); events.push(["load", kind, path, flag]); return { field4: source }; },
+    castPetLnzBreedSprite(owner, value) { events.push(["cast", value]); return value; },
+    deletePetLnzBreedSprite(owner, value, flags) { events.push(["deleteSprite", value, flags]); },
+    getScriptCallbackGlobals(owner) { assert.equal(owner, actor); events.push(["shell"]); return { flag2b: 1 }; },
+    getPetLnzFallbackLibrary(owner) { assert.equal(owner, actor); events.push(["fallback"]); return null; },
+    getRawMemoryErrorState() { return state; },
+    reportRawMemoryDiagnostic(...args) { events.push(["diagnostic", ...args]); },
+  };
+  const source = createNativeResourceLibrary(world).constructSmall({}, "breed", null);
+  return { actor, events, state, descriptors, world, source, api: createNativePetLnzLibraries(actor, world) };
+}
+test("direct module branch deletes old library, clones into Large and double-queries shell", () => {
+  const f = fixture();
+  f.descriptors.fielddc8 = createNativeResourceLibrary(f.world).constructSmall({}, "old", null);
+  const result = f.api.prepare(f.descriptors, f.source);
+  assert.equal(result, f.descriptors.fielddc8);
+  assert.equal(result.field0, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE);
+  assert.deepEqual(result.field10.slice(0, result.field14), ["breed", null]);
+  assert.equal(result.field8, 1);
+  assert.notEqual(result.field4[0], f.source);
+  assert.deepEqual(f.events.map(e => e[0]), ["queue", "freeObject", "object", "pointers", "pointers", "object", "shell", "shell"]);
+});
+test("zero rows and null module still allocate/free temporary string and construct empty Large", () => {
+  const f = fixture();
+  const result = f.api.prepare(f.descriptors, null);
+  assert.deepEqual(result.field10.slice(0, result.field14), [null]);
+  assert.equal(result.field8, 0);
+  assert.deepEqual(f.events.map(e => e[0]), ["bytes", "freeBytes", "object", "pointers", "pointers", "shell", "shell"]);
+});
+test("multiple rows load each breed, preserve module order and destroy temporary sprites", () => {
+  const f = fixture([{ field0: 0x1234, field4: bytes("first") }, { field0: 2, field4: bytes("second") }]);
+  f.world.findPetLnzBreedResource = (owner, id) => { f.events.push(["find", id]); return { field202: bytes(String(id)) }; };
+  const result = f.api.prepare(f.descriptors, f.source);
+  assert.deepEqual(result.field10.slice(0, result.field14), ["breed", "breed", null]);
+  assert.equal(result.field8, 2);
+  assert.equal(f.events.filter(e => e[0] === "deleteSprite").length, 2);
+  assert.deepEqual(f.events.filter(e => e[0] === "find").map(e => e[1]), [0x1234, 2]);
+});
+test("missing breeds preserve native first-only separator and continue acquisition after failure", () => {
+  const f = fixture([1, 2, 3].map(id => ({ field0: id, field4: bytes(String(id)) })));
+  f.world.findPetLnzBreedResource = (owner, id) => id === 2 ? { field202: bytes("available") } : null;
+  assert.throws(() => f.api.prepare(f.descriptors, null), error => error.nativeCode === 0x46 && error.parameter === ", 13");
+  assert.equal(f.descriptors.fielddc8, null);
+  assert.equal(f.events.filter(e => e[0] === "deleteSprite").length, 1);
+  assert.equal(f.events.some(e => e[0] === "object"), false);
+  assert.equal(f.events.at(-1)[0], "freeBytes");
+  assert.deepEqual(f.events.find(e => e[0] === "diagnostic"), ["diagnostic", 0x63ac58, 0x649248, 0xd8, 0x46]);
+});
+test("fallback is appended only when first shell is null or second flag is zero", () => {
+  const f = fixture();
+  f.world.getScriptCallbackGlobals = () => { f.events.push(["shell"]); return null; };
+  f.world.getPetLnzFallbackLibrary = () => f.source;
+  const result = f.api.prepare(f.descriptors, null);
+  assert.deepEqual(result.field10.slice(0, result.field14), ["breed", null]);
+  assert.equal(f.events.filter(e => e[0] === "shell").length, 1);
+});
+test("reached service errors preserve old destruction and fail without fake success", () => {
+  const f = fixture();
+  f.descriptors.fielddc8 = f.source;
+  delete f.world.allocateNativeResourceLibraryObject;
+  assert.throws(() => f.api.prepare(f.descriptors, f.source), /allocateNativeResourceLibraryObject/);
+  assert.equal(f.descriptors.fielddc8, null);
+  assert.equal(f.events.some(e => e[0] === "shell"), false);
+});
+test("native construction failure unwinds pointer vectors and allocated object; contract errors do not", () => {
+  for (const native of [true, false]) {
+    const f = fixture();
+    const error = new Error("allocation failed");
+    if (native) error.nativeCode = 7;
+    let n = 0;
+    f.world.allocateNativeResourceLibraryPointers = size => { if (++n === 2) throw error; return Array(size / 4); };
+    assert.throws(() => f.api.prepare(f.descriptors, f.source), error);
+    assert.equal(f.events.some(e => e[0] === "freePointers"), native);
+    assert.equal(f.events.some(e => e[0] === "freeObject"), native);
+  }
+});
+test("Promise service results fail synchronously at the reached boundary", () => {
+  const f = fixture();
+  f.world.getScriptCallbackGlobals = () => Promise.resolve(null);
+  assert.throws(() => f.api.prepare(f.descriptors, f.source), /synchronous getScriptCallbackGlobals/);
+  assert.equal(f.descriptors.fielddc8.field0, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE);
+});
+test("live row count is reread after sprite destruction and signed WORD ids retain their bits", () => {
+  const f = fixture([{ field0: -1, field4: bytes("first") }, { field0: 2, field4: bytes("second") }]);
+  f.world.findPetLnzBreedResource = (owner, id) => { f.events.push(["find", id]); return { field202: bytes("breed") }; };
+  f.world.deletePetLnzBreedSprite = () => { f.descriptors.fielddcc.field4 = 1; };
+  const result = f.api.prepare(f.descriptors, null);
+  assert.deepEqual(f.events.filter(e => e[0] === "find"), [["find", 65535]]);
+  assert.equal(result.field8, 1);
+});
+test("native add captures target before fallback callback mutates descriptor owner", () => {
+  const f = fixture();
+  let original;
+  const replacement = {};
+  f.world.getScriptCallbackGlobals = () => null;
+  f.world.getPetLnzFallbackLibrary = () => {
+    original = f.descriptors.fielddc8;
+    f.descriptors.fielddc8 = replacement;
+    return f.source;
+  };
+  assert.equal(f.api.prepare(f.descriptors, null), replacement);
+  assert.equal(original.field8, 1);
+  assert.deepEqual(original.field10.slice(0, original.field14), ["breed", null]);
+});
+test("constructor source is captured before its pointer allocator changes sprite.field4", () => {
+  const f = fixture([{ field0: 1, field4: bytes("breed") }]);
+  const second = createNativeResourceLibrary(f.world).constructSmall({}, "second", null);
+  const sprite = { field4: f.source };
+  f.world.findPetLnzBreedResource = () => ({ field202: bytes("breed") });
+  f.world.loadPetLnzBreedResource = () => sprite;
+  f.world.allocateNativeResourceLibraryPointers = size => { sprite.field4 = second; return Array(size / 4); };
+  const result = f.api.prepare(f.descriptors, null);
+  assert.deepEqual(result.field10.slice(0, result.field14), ["breed", null]);
+});
+test("a later missing breed destroys previously accumulated library and frees its two vectors", () => {
+  const f = fixture([1, 2].map(id => ({ field0: id, field4: bytes(String(id)) })));
+  f.world.findPetLnzBreedResource = (owner, id) => id === 1 ? { field202: bytes("breed") } : null;
+  assert.throws(() => f.api.prepare(f.descriptors, null), error => error.nativeCode === 0x46);
+  assert.equal(f.descriptors.fielddc8, null);
+  assert.equal(f.events.filter(e => e[0] === "freePointers").length, 2);
+  assert.equal(f.events.filter(e => e[0] === "freeObject").length, 2);
+  assert.equal(f.events.some(e => e[0] === "queue"), false); // source still owns its module
+});
+test("five breed libraries grow both vectors without losing ordered handles or shared ownership", () => {
+  const f = fixture([1, 2, 3, 4, 5].map(id => ({ field0: id, field4: bytes(String(id)) })));
+  f.world.findPetLnzBreedResource = () => ({ field202: bytes("breed") });
+  const result = f.api.prepare(f.descriptors, null);
+  assert.equal(result.field8, 5);
+  assert.equal(result.fieldc, 8);
+  assert.equal(result.field18, 10);
+  assert.deepEqual(result.field10.slice(0, result.field14), ["breed", "breed", "breed", "breed", "breed", null]);
+  createNativeResourceLibrary(f.world).deleteLibrary(result, 1);
+  assert.equal(f.events.some(e => e[0] === "queue"), false);
+  createNativeResourceLibrary(f.world).deleteLibrary(f.source, 1);
+  assert.deepEqual(f.events.filter(e => e[0] === "queue"), [["queue", "breed"]]);
+});
+test("native null object allocation skips source dereference and may return null in restricted shell", () => {
+  const f = fixture();
+  f.world.allocateNativeResourceLibraryObject = () => null;
+  assert.equal(f.api.prepare(f.descriptors, f.source), null);
+  assert.equal(f.events.some(e => e[0] === "pointers"), false);
+});
+test("long missing text stops at the actual native overflow-copy boundary", () => {
+  const f = fixture([{ field0: 1, field4: bytes("x".repeat(1023)) }]);
+  assert.throws(() => f.api.prepare(f.descriptors, null), /copyPetLnzLibraryErrorParameter/);
+  assert.equal(f.state.code, 0);
+  assert.equal(f.events.some(e => e[0] === "diagnostic"), false);
+});

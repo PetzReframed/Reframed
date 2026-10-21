@@ -1,3 +1,5 @@
+import { resolveNativeStack, nativeStackWords } from "./native-stack-storage.js";
+
 import { createNativeScriptQueue } from "./native-script-queue.js";
 
 // Original Petz 5.exe SHA256:
@@ -84,7 +86,7 @@ export function createNativeLayeredActions(actor, world) {
   const secondary = slot => {
     const id = secondaryId(slot);
     if (id === undefined || id === null) fail("allocated secondary stack");
-    return record(data().stacks?.[id], "secondary stack record");
+    return record(resolveNativeStack(data(), id), "secondary stack record");
   };
   const actionRecord = index => {
     const ordinary = index < read("field33a4");
@@ -119,7 +121,7 @@ export function createNativeLayeredActions(actor, world) {
     if (baseFrame === -1) {
       let cursor = read("field2dc0");
       if (cursor >= 150) state.field2dc0 = cursor = 0;
-      const selectors = array(data().selectorValues, "selectorValues");
+      const selectors = array(nativeStackWords(data().selectorValues), "selectorValues");
       integer(cursor, "selector index", 0, selectors.length - 1);
       baseFrame = integer(selectors[cursor], "selector word");
       state.field2dc0 = (cursor + 1) | 0;

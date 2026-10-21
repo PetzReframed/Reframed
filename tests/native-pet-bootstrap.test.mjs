@@ -10,6 +10,55 @@ import { createNativeAlpoInitialization } from "../web/native-alpo-initializatio
 import { createNativeBallFrameStorage } from "../web/native-ball-frame-construction.js";
 import { createNativeCartesianRecordStorage } from "../web/native-cartesian-buffers.js";
 import { createNativeGoalInsertion } from "../web/native-goal-insertion.js";
+import { createNativeRuntimeMemory } from "../web/native-runtime-memory.js";
+import { nativePetzInfoTraits } from "../web/native-petz-info-storage.js";
+
+test("bootstrap utility default constructs and registers three real actors before Fudger startup", () => {
+  const f = fixture(), allocate = f.world.allocateNativePetConstruction;
+  const resolve = f.world.resolveReferenceLinkHead, utilities = [];
+  delete f.world.setPetUtilitySprites;
+  delete f.world.constructNativeScriptSprite;
+  let constructingUtilities = false;
+  f.world.allocateNativePetConstruction = bytes => {
+    if (bytes === 0x3c6c) {
+      constructingUtilities = true;
+      const utility = { execution: {}, fudgers: {}, stackReset: {} };
+      utilities.push(utility); f.events.push(["utilityAllocate", bytes]);
+      return utility;
+    }
+    if (constructingUtilities) return bytes === 28 ? {} : new Array(bytes / 4).fill(0x1234);
+    return allocate(bytes);
+  };
+  f.world.resolveReferenceLinkHead = (target, offset) => utilities.includes(target)
+    ? target.execution[`field${offset.toString(16)}`] : resolve(target, offset);
+  const manager = f.world.global66a810;
+  Object.assign(manager, { field4: { fieldc: null }, field34: [], field38: 0,
+    field4c: null, field50: 0, field54: 0 });
+  f.shell.field378 = 0;
+  const registry = { get actors() { return manager.field4c; }, get count() { return manager.field50; }, minimumId: 100 };
+  f.world.getAlpoInitializationRegistry = () => registry;
+  f.world.getReservedAlpoInitializationIds = () => ({ entries: [], count: 0 });
+  f.world.setFudgerValues = () => {
+    constructingUtilities = false;
+    assert.equal(manager.field50, 3);
+    assert.deepEqual(manager.field4c.slice(0, 3), utilities);
+    assert.deepEqual(utilities.map(a => a.execution.field3694), [4000, 4001, 4002]);
+    f.events.push(["fudgers"]);
+  };
+  f.run();
+  for (const [index, utility] of utilities.entries()) {
+    const reference = f.actor.execution[`field${(0x4ad0 + index * 16).toString(16)}`];
+    assert.equal(reference.fieldc, utility);
+    assert.equal(utility.execution.field3c60.field4, reference);
+    assert.equal(utility.execution.field0.address, 0x5bbe20);
+    assert.equal(Object.keys(utility.fudgers).length, 59);
+    assert.equal(utility.execution.field3692, 211);
+  }
+  assert.equal(f.events.filter(([name]) => name === "utilityAllocate").length, 3);
+  assert.ok(f.events.findIndex(([name]) => name === "scriptInit") <
+    f.events.findIndex(([name]) => name === "utilityAllocate"));
+  assert.deepEqual(f.events.at(-1), ["state", 14]);
+});
 
 function fixture(active = false) {
   const actor = { kind: "pet", id: 7, guidHex: "ab".repeat(16), execution: { flag3e14: 0 } };
@@ -126,6 +175,45 @@ test("full startup follows native stages, creates managers/identity and selects 
   const head = s.field4bd8;
   assert.equal(head.field4, s.field3d48.field44);
   assert.equal(head.field8, s.field3d48.field44, "temporary personality references are retired");
+});
+
+test("bootstrap identity defaults own raw text, comment and ancestry before personality construction", () => {
+  const f=fixture(), memory=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size).fill(0xa5)});
+  for(const name of ['constructPetStartupText','constructPetStartupComment','constructPetStartupAncestry',
+    'getPetStartupText','setPetStartupAncestryName','setPetStartupAncestryBreed','setPetStartupAncestryAdopter']) delete f.world[name];
+  f.actor.execution.field4b64.field5bb88={};
+  const original=f.world.allocateNativePetConstruction;
+  f.world.allocateNativePetConstruction=size=>[12,16,52,5,6,1].includes(size)
+    ? memory.hostServices.allocateNativePetConstruction(size):original(size);
+  f.world.constructPetStartupPersonality=()=>{throw new Error('identity complete');};
+  assert.throws(f.run,/identity complete/);
+  const info=f.actor.execution.field4b64,ancestry=info.field5bbb4;
+  assert.ok(info.field5bbb8 instanceof Uint8Array);assert.ok(info.field5bbbc instanceof Uint8Array);
+  assert.equal(info.field5bbbc.fieldc,1);
+  assert.equal(ancestry.byteLength,52);assert.equal(ancestry.flag30,1);
+  assert.deepEqual([...ancestry.field1c],[...f.loadInfo.field320]);
+  assert.deepEqual([...ancestry.field8],[78,97,109,101,0]);
+  assert.deepEqual([...ancestry.fieldc],[66,114,101,101,100,0]);
+  assert.deepEqual([...ancestry.field10],[0]);assert.equal(ancestry[50],0xa5);
+});
+
+test("bootstrap runs actual biorhythm and Drama defaults through final world registration",()=>{
+  const f=fixture(),memory=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size).fill(0xa5)});
+  delete f.world.loadPetStartupBiorhythms;delete f.world.initPetStartupDramaManager;
+  f.shell.field274=null;
+  let dramaPhase=false;const original=f.world.allocateNativePetConstruction;
+  f.world.allocateNativePetConstruction=size=>dramaPhase?memory.hostServices.allocateNativePetConstruction(size):original(size);
+  f.world.freeNativePetConstruction=pointer=>{if(pointer instanceof Uint8Array)memory.hostServices.freeNativePetConstruction(pointer);};
+  f.world.updatePetStartupLinez=()=>{dramaPhase=true;};
+  f.run();
+  const rows=f.actor.execution.field4b64.field9b0.field0;
+  assert.deepEqual(rows.map(row=>row.field1c),[2,2,1,2,2,1,2,1,1]);
+  assert.equal(rows[8].field4,12);
+  const vector=f.actor.execution.field4bc0;
+  assert.equal(vector.field4,3);assert.equal(vector.field8,4);
+  const data=new DataView(vector.field0.buffer,vector.field0.byteOffset,vector.field0.byteLength);
+  assert.deepEqual([data.getInt32(0x14,true),data.getInt32(0x34,true),data.getInt32(0x54,true)],[30,240,60]);
+  assert.deepEqual(f.events.slice(-3),[["addAlpo"],["moveAlpo"],["state",14]]);
 });
 test("bootstrap defaults to real Alpo identity initialization before later stages", () => {
   const f = fixture();
@@ -299,6 +387,30 @@ test("pregnancy modifies traits2/0 with integer division in original order", () 
   f.run();
   assert.deepEqual(operations, [["map", 15, 50, 25], ["add", 2, 13], ["map", 0, 50, 25], ["add", 0, -8]]);
 });
+
+test("bootstrap reads raw age trait and rereads pregnancy allocation after each mapping callback", () => {
+  const f = fixture(), info = f.actor.execution.field4b64, original = info.field9b0.field0;
+  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
+  const allocations = [heap.hostServices.allocateNativePetConstruction(0x18c), heap.hostServices.allocateNativePetConstruction(0x18c)];
+  const rows = allocations.map(allocation => nativePetzInfoTraits(allocation));
+  for (const list of rows) for (let i = 0; i < 9; i++) {
+    list[i].field0 = original[i].field0; list[i].field4 = original[i].field4;
+  }
+  rows[0][8].field4 = 91; rows[1][2].field4 = 20; rows[0][0].field4 = 50;
+  info.field9b0.field0 = allocations[0]; info.flag5bbb0 = 1; info.field5bb90 = {};
+  const updates = [];
+  f.world.mapPetStartupTraitToRange = (_actor, channel) => {
+    info.field9b0.field0 = allocations[channel === 15 ? 1 : 0];
+    return channel === 15 ? 30 : -30;
+  };
+  f.world.addPetStartupTrait = (_actor, row, amount) => { updates.push([row, amount]); row.field4 += amount; };
+  f.run();
+  assert.equal(f.actor.execution.field3e44, 91);
+  assert.deepEqual(updates, [[rows[1][2], 13], [rows[0][0], -8]]);
+  assert.equal(new DataView(allocations[1].buffer).getInt32(2 * 0x2c + 4, true), 33);
+  assert.equal(new DataView(allocations[0].buffer).getInt32(4, true), 42);
+  assert.equal(info.field9b0.field0, allocations[0], "published vector retains its raw allocation");
+});
 test("zero trait divisor fails before scene insertion without inventing a clamped result", () => {
   const f = fixture(), info = f.actor.execution.field4b64;
   info.flag5bbb0 = 1; info.field5bb90 = {};
@@ -307,9 +419,10 @@ test("zero trait divisor fails before scene insertion without inventing a clampe
   assert.equal(f.events.some(x => x[0] === "addAlpo"), false);
   assert.equal(info.field5bc00, 31);
 });
-test("missing or asynchronous loaders retain earlier stages and do not create managers", () => {
+test("default script resource boundary and asynchronous override retain earlier stages", () => {
   const f = fixture(); delete f.world.loadPetStartupScripts;
-  assert.throws(f.run, /loadPetStartupScripts/);
+  assert.throws(f.run, /getShlGlobals/);
+  assert.equal(f.actor.execution.field138, 1);
   assert.equal(f.actor.execution.flag490e, 255);
   assert.ok(f.actor.execution.field3d48); assert.equal(f.actor.execution.field3d50, null);
   f.world.loadPetStartupScripts = () => Promise.resolve();

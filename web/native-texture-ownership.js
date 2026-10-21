@@ -3,6 +3,7 @@ import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE,
 import { createNativeTextureImages, copyNativeTextureDescriptor, copyNativeTextureBytes,
   NATIVE_TEXTURE_DATA_VTABLE, NATIVE_TEXTURE_VTABLE } from "./native-texture-images.js";
 import { createNativeTextureSources } from "./native-texture-sources.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 
 // Owning pointer copy42b4f0, XTexture copy4920f0, destructor492200,
 // deleting wrapper4920d0 and counted-link cleanup4927d0.
@@ -44,18 +45,42 @@ function prefix(texture) {
   return bytes;
 }
 
+const storageViews = new WeakMap();
 export function createNativeTextureStorage(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length !== 0x144) fail("allocated 0x144-byte storage");
+  const heap = nativeRuntimeMemoryFor(bytes);
+  if (heap && storageViews.has(bytes)) return storageViews.get(bytes);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const liveData = () => { if (heap) heap.bytes(bytes); return view; };
   const texture = { field4: bytes.subarray(4, 0x124), field18: bytes.subarray(0x18, 0x11c), field128: {} };
+  if (heap) {
+    for (const name of ["field4", "field18"]) {
+      const range = texture[name];
+      Object.defineProperty(texture, name, { enumerable: true, configurable: true,
+        get: () => { heap.bytes(bytes); return range; },
+      });
+    }
+    Object.defineProperty(texture, "backing", { value: bytes });
+    Object.defineProperty(texture.field128, "backing", { value: bytes.subarray(0x128, 0x138) });
+    heap.bindView(texture, heap.owner(bytes));
+    heap.bindView(texture.field128, heap.owner(bytes));
+    for (const [owner, base, offsets] of [[texture, 0, [0, 0x124]], [texture.field128, 0x128, [0, 4, 8, 12]]]) {
+      for (const offset of offsets) Object.defineProperty(owner, `field${offset.toString(16)}`, {
+        enumerable: true,
+        get: () => heap.readPointer(bytes, base + offset),
+        set: value => heap.writePointer(bytes, base + offset, value),
+      });
+    }
+    storageViews.set(bytes, texture);
+  }
   for (const [name, offset, width] of [
     ["field8", 8, 4], ["fieldc", 12, 4], ["field10", 16, 4], ["field14", 20, 4],
     ["field11c", 0x11c, 1], ["field120", 0x120, 4],
     ["field138", 0x138, 1], ["field13c", 0x13c, 4], ["field140", 0x140, 4],
   ]) {
     Object.defineProperty(texture, name, { enumerable: true,
-      get: () => width === 1 ? view.getUint8(offset) : view.getInt32(offset, true),
-      set: value => width === 1 ? view.setUint8(offset, value) : view.setInt32(offset, value, true),
+      get: () => width === 1 ? liveData().getUint8(offset) : liveData().getInt32(offset, true),
+      set: value => width === 1 ? liveData().setUint8(offset, value) : liveData().setInt32(offset, value, true),
     });
   }
   Object.defineProperty(texture, "field134", { enumerable: true,
@@ -63,6 +88,8 @@ export function createNativeTextureStorage(bytes) {
   });
   return texture;
 }
+const textureView = value => value instanceof Uint8Array && nativeRuntimeMemoryFor(value)
+  ? createNativeTextureStorage(value) : value;
 
 export function createNativeTextureOwnership(world) {
   const links = createNativeReferenceLink(world);
@@ -102,6 +129,7 @@ export function createNativeTextureOwnership(world) {
     links.detach(link);
   }
   function constructCopy(texture, source) {
+    texture = textureView(texture);
     record(texture).field0 = NATIVE_TEXTURE_BASE_VTABLE;
     let linkReady = false;
     try {
@@ -140,6 +168,7 @@ export function createNativeTextureOwnership(world) {
     }
   }
   function constructSource(texture, libraries, path, width, height, flag, color) {
+    texture = textureView(texture);
     record(texture).field0 = NATIVE_TEXTURE_BASE_VTABLE;
     let baseReady = false, linkReady = false;
     try {

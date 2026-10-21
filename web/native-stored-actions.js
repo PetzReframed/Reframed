@@ -1,3 +1,5 @@
+import { resolveNativeStack, nativeStackWords } from "./native-stack-storage.js";
+
 import { createNativeScriptQueue } from "./native-script-queue.js";
 
 // Original Petz 5.exe SHA256:
@@ -80,7 +82,7 @@ export function createNativeStoredActions(actor, world) {
   const selectedStack = () => {
     const records = data(), id = records.activeStack;
     if (id === null || id === undefined) fail("allocated activeStack");
-    return record(records.stacks?.[id], "active stack record");
+    return record(resolveNativeStack(records, id), "active stack record");
   };
   const queue = createNativeScriptQueue(actor, {
     getStackQueueResources: () => state.field3080,
@@ -101,7 +103,7 @@ export function createNativeStoredActions(actor, world) {
     if (baseFrame === -1) {
       let cursor = read("field2dc0");
       if (cursor >= 150) state.field2dc0 = cursor = 0;
-      const selectors = array(data().selectorValues, "selectorValues");
+      const selectors = array(nativeStackWords(data().selectorValues), "selectorValues");
       integer(cursor, "selector index", 0, selectors.length - 1);
       baseFrame = integer(selectors[cursor], "selector word");
       state.field2dc0 = (cursor + 1) | 0;

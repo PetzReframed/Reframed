@@ -5,9 +5,14 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { createNativeTextureResourcesFromPayload, loadNativeTextureResources } from "../web/native-texture-resources.js";
+import { createNativeTextureResourcesFromPayload, loadNativeTextureResources, createNativeResourceModuleRegistry } from "../web/native-texture-resources.js";
 import { createNativeMemoryLoading } from "../web/native-memory-loading.js";
 import { NATIVE_RAW_MEMORY_VTABLE } from "../web/native-raw-memory.js";
+import { createNativePetLnzLoading } from "../web/native-pet-lnz-loading.js";
+import {
+  createNativeResourceLibrary, createNativeResourceLibraryStorage,
+  createNativeResourceLibraryPointerStorage, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
+} from "../web/native-resource-library.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -36,6 +41,21 @@ function fixture() {
   return { payload, resource, bytes };
 }
 const create = payload => createNativeTextureResourcesFromPayload({ payload, breedId });
+
+test("explicit shared module registry preserves common module identities and cross-provider leases", async () => {
+  const moduleRegistry = createNativeResourceModuleRegistry(), a = fixture(), b = fixture();
+  const first = await createNativeTextureResourcesFromPayload({ payload: a.payload, breedId, moduleRegistry });
+  const second = await createNativeTextureResourcesFromPayload({ payload: b.payload, breedId, moduleRegistry });
+  assert.equal(first.moduleRegistry, moduleRegistry);
+  assert.equal(first.modules[2], second.modules[2]); assert.equal(first.modules[0], second.modules[0]);
+  const resource = first.hostServices.findResource(first.modules[0], "COAT", "BMP");
+  const handle = second.hostServices.loadResource(first.modules[0], resource);
+  assert.deepEqual(first.hostServices.lockResource(handle), a.bytes);
+  first.hostServices.freeResource(handle);
+  assert.equal(second.diagnostics().outstandingLoads, 0);
+  b.payload.modules[2].sha256 = "1".repeat(64);
+  await assert.rejects(createNativeTextureResourcesFromPayload({payload:b.payload,breedId,moduleRegistry}), /module identity conflict/);
+});
 
 function loadingWorld(provider) {
   const allocations = new Map(), diagnostics = [], state = { code: 0, parameter: "", previousCode: 0 };
@@ -106,6 +126,129 @@ test("foreign handles and module/name/type identities cannot be substituted", as
   assert.throws(() => host.sizeofResource(provider.modules[1], resource), /foreign module\/resource/);
   assert.throws(() => host.loadResource(provider.modules[0], { ...resource }), /foreign/);
   assert.throws(() => host.lockResource({}), /foreign/);
+});
+
+function libraryWorld(provider) {
+  const objects = new Set(), pointers = new Set();
+  const world = {
+    ...provider.hostServices,
+    allocateNativeResourceLibraryObject(size) {
+      const result = createNativeResourceLibraryStorage(new Uint8Array(size));
+      objects.add(result);
+      return result;
+    },
+    allocateNativeResourceLibraryPointers(size) {
+      const result = createNativeResourceLibraryPointerStorage(new Uint8Array(size));
+      pointers.add(result);
+      return result;
+    },
+    freeNativeResourceLibraryObject(value) { assert.equal(objects.delete(value), true); },
+    freeNativeResourceLibraryPointers(value) { assert.equal(pointers.delete(value), true); },
+  };
+  return { world, objects, pointers };
+}
+
+test("opaque imported library bridges native virtual cloning without acquiring a host-owned lease", async () => {
+  const provider = await create(fixture().payload), f = libraryWorld(provider);
+  const native = createNativeResourceLibrary(f.world);
+  const owned = native.clone(provider.library);
+  assert.equal(owned.field0, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE);
+  assert.deepEqual(native.handles(owned), [...provider.modules, null]);
+  assert.deepEqual(native.handles(provider.library), [...provider.modules, null]);
+  assert.equal(provider.diagnostics().libraryClones, 0);
+  assert.equal(provider.diagnostics().outstandingLibraries, 0);
+  native.deleteLibrary(owned, 1);
+  assert.equal(provider.diagnostics().libraryDeletes, 0);
+  assert.equal(f.objects.size, 0);
+  assert.equal(f.pointers.size, 0);
+  assert.throws(() => native.deleteLibrary(provider.library, 1), /borrowed resource library/);
+  assert.throws(() => native.clone({ breedId }), /foreign resource library/);
+  assert.throws(() => native.handles({ breedId }), /foreign resource library/);
+});
+
+test("public library acquisitions count only their own lifetime while native aggregates dispatch directly", async () => {
+  const provider = await create(fixture().payload), f = libraryWorld(provider);
+  const native = createNativeResourceLibrary(f.world), internal = native.clone(provider.library);
+  const lease = f.world.getRawMemoryLibrary(internal);
+  assert.deepEqual(f.world.getRawMemoryLibraryHandles(internal), [...provider.modules, null]);
+  assert.equal(provider.diagnostics().libraryClones, 1);
+  assert.equal(provider.diagnostics().outstandingLibraries, 1);
+  f.world.deleteRawMemoryLibrary(internal, 1);
+  assert.equal(provider.diagnostics().libraryDeletes, 0);
+  f.world.deleteRawMemoryLibrary(lease, 1);
+  assert.equal(provider.diagnostics().libraryDeletes, 1);
+  assert.equal(provider.diagnostics().outstandingLibraries, 0);
+  assert.equal(f.objects.size, 0);
+  assert.equal(f.pointers.size, 0);
+  assert.throws(() => f.world.deleteRawMemoryLibrary(lease, 1), /foreign or borrowed/);
+  assert.throws(() => f.world.deleteRawMemoryLibrary(provider.library, 1), /foreign or borrowed/);
+});
+
+test("Small native libraries retain shared-ring deletion and public flags-zero accounting", async () => {
+  const provider = await create(fixture().payload), f = libraryWorld(provider), queued = [];
+  f.world.queueNativeResourceLibraryModule = module => queued.push(module);
+  const native = createNativeResourceLibrary(f.world);
+  const small = native.constructSmall(f.world.allocateNativeResourceLibraryObject(28), provider.modules[0], null);
+  const lease = f.world.getRawMemoryLibrary(small);
+  assert.deepEqual(f.world.getRawMemoryLibraryHandles(lease), [provider.modules[0], null, null]);
+  f.world.deleteRawMemoryLibrary(small, 1);
+  assert.deepEqual(queued, []);
+  f.world.deleteRawMemoryLibrary(lease, 0);
+  assert.deepEqual(queued, [provider.modules[0]]);
+  assert.equal(provider.diagnostics().outstandingLibraries, 1);
+  assert.equal(provider.diagnostics().libraryDeletes, 0);
+  f.world.deleteRawMemoryLibrary(lease, 1);
+  assert.equal(provider.diagnostics().outstandingLibraries, 0);
+  assert.equal(provider.diagnostics().libraryDeletes, 1);
+  assert.equal(f.objects.size, 0);
+});
+
+test("native library dispatch does not bypass resource-module identity checks", async () => {
+  const provider = await create(fixture().payload), other = await create(fixture().payload);
+  const f = libraryWorld(provider), foreign = libraryWorld(other);
+  const library = createNativeResourceLibrary(foreign.world).clone(other.library);
+  const handles = f.world.getRawMemoryLibraryHandles(library);
+  assert.equal(handles[0], other.modules[0]);
+  assert.throws(() => f.world.findResource(handles[0], "COAT", "BMP"), /foreign module handle/);
+  createNativeResourceLibrary(foreign.world).deleteLibrary(library, 1);
+});
+
+test("provider root composes with real preparation, three member clones and complete native ownership cleanup", async () => {
+  const provider = await create(fixture().payload), f = libraryWorld(provider);
+  const ansi = value => Uint8Array.from([...value].map(c => c.charCodeAt(0)).concat(0));
+  const descriptors = { fielddc8: null, fielddcc: { field0: [], field4: 0, field8: 0 } };
+  const adult = { field8b8: null, field8b0: { field0: ansi("breed\\adult.lnz"), field104: 19 }, field33a8: ansi("baby.lnz") };
+  const juvenile = { field8b8: null };
+  const root = { field8b8: null, field5a760: descriptors, field1e274: adult, field3c4e8: juvenile };
+  const actor = { execution: { field4: provider.library, field3080: null, field4b64: { field1414: root, field5bb90: null } } };
+  const loaded = [];
+  f.world.getScriptCallbackGlobals = owner => { assert.equal(owner, actor); return { flag2b: 1 }; };
+  f.world.loadPetLnzMember = (owner, lnz, name, reference, seed) => {
+    assert.equal(owner, actor); loaded.push([lnz, String.fromCharCode(...name.subarray(0, name.indexOf(0))), reference, seed]);
+  };
+  createNativePetLnzLoading(actor, f.world).loadAggregate(root, "adult.lnz", 7);
+  assert.deepEqual(loaded, [[adult, "adult.lnz", null, 7], [juvenile, "breed\\baby.lnz", null, 19]]);
+  assert.equal(root.field5a75c, 19);
+  const native = createNativeResourceLibrary(f.world);
+  assert.equal(descriptors.fielddc8.field8, 1);
+  assert.equal(new Set([descriptors.fielddc8, root.field8b8, adult.field8b8, juvenile.field8b8]).size, 4);
+  for (const member of [root, adult, juvenile]) {
+    assert.deepEqual(f.world.getRawMemoryLibraryHandles(member.field8b8), [...provider.modules, null]);
+    assert.notEqual(member.field8b8.field4[0], descriptors.fielddc8.field4[0]);
+    const resource = f.world.findResource(native.handles(member.field8b8)[0], "COAT", "BMP");
+    const handle = f.world.loadResource(provider.modules[0], resource);
+    assert.equal(hash(f.world.lockResource(handle)), fixture().resource.sha256);
+    f.world.freeResource(handle);
+  }
+  assert.equal(provider.diagnostics().libraryClones, 3);
+  assert.equal(provider.diagnostics().outstandingLibraries, 3);
+  for (const member of [root, adult, juvenile]) f.world.deleteRawMemoryLibrary(member.field8b8, 1);
+  native.deleteLibrary(descriptors.fielddc8, 1);
+  assert.equal(provider.diagnostics().libraryDeletes, 3);
+  assert.equal(provider.diagnostics().outstandingLibraries, 0);
+  assert.equal(provider.diagnostics().outstandingLoads, 0);
+  assert.equal(f.objects.size, 0);
+  assert.equal(f.pointers.size, 0);
 });
 
 test("native XLoad copies resource bytes into actual owned memory and frees resource lease", async () => {

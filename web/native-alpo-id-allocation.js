@@ -1,4 +1,5 @@
 import { createNativeScriptStorage } from "./native-script-storage.js";
+import { nativeActorPointers } from "./native-actor-storage.js";
 
 // GetUniqueID 4ac930..4aca53: snapshot screened actor pointers, then repeatedly
 // scan live WORD IDs and the reserved LoadInfo records. This is not a GUID.
@@ -10,9 +11,9 @@ import { createNativeScriptStorage } from "./native-script-storage.js";
 // field0 WORD IDs (native 0x430-stride records). Reserved count is captured once;
 // its backing is reloaded each pass. Actor IDs remain live through the snapshot.
 // isAlpoRegistryActorUnavailable(target) -> byte/bool: unknown +68 virtual only.
-// Known Alpo/Character/Pet +68 -> 420c90 reads execution.flag1c8.
+// Known Alpo/Character/Pet/Utility +68 -> 420c90 reads execution.flag1c8.
 // allocateNativePetConstruction(bytes), freeNativePetConstruction(allocation).
-// Positive snapshot allocations need ordinary pointer Arrays when accessed.
+// Snapshot/registry pointers may use shared-heap bytes or existing pointer Arrays.
 // Zero-byte calls are retained and freed even for an empty registry. No finally
 // cleanup is invented on service errors. A full WORD namespace raises explicitly
 // instead of reproducing the native infinite loop.
@@ -53,7 +54,7 @@ export function createNativeAlpoIdAllocation(actor, world) {
     let value;
     if (world?.isAlpoRegistryActorUnavailable !== undefined) {
       value = call("isAlpoRegistryActorUnavailable", target);
-    } else if ([0x5b5510, 0x5b7648, 0x5b7e28].includes(state.field0?.address)) {
+    } else if ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20].includes(state.field0?.address)) {
       value = state.flag1c8;
     } else value = call("isAlpoRegistryActorUnavailable", target);
     return typeof value === "boolean" ? value : (integer(value, "unavailable byte", 0, 255) !== 0);
@@ -65,10 +66,11 @@ export function createNativeAlpoIdAllocation(actor, world) {
       const old = backing;
       capacity = next;
       backing = allocate((next * 4) >>> 0);
-      storage.zeroWords(backing, count);
+      storage.zeroWords(nativeActorPointers(backing), count);
       for (let i = 0; i < count; i++) {
         bound(i);
-        backing[slot(backing, i)] = old[slot(old, i)];
+        const destination = nativeActorPointers(backing), source = nativeActorPointers(old);
+        destination[slot(destination, i)] = source[slot(source, i)];
       }
       if (old !== null) invoke("freeNativePetConstruction", old);
     }
@@ -77,17 +79,17 @@ export function createNativeAlpoIdAllocation(actor, world) {
     if (initial > capacity) reserve(initial);
     for (let i = 0; i < integer(registry.count, "registry count"); i++) {
       bound(i);
-      const input = registry.actors;
+      const input = nativeActorPointers(registry.actors);
       const target = input[slot(input, i)];
       if (target === null || target === 0 || unavailable(target)) continue;
       // The predicate may replace the live array. Capture the post-predicate
       // source slot before reserve; its value is loaded after allocation.
-      const source = registry.actors, index = slot(source, i);
+      const source = nativeActorPointers(registry.actors), index = slot(source, i);
       if (count + 1 > capacity) reserve(Math.max((count + 1) | 0, 1, (capacity * 2) | 0));
       count = (count + 1) | 0;
-      const out = slot(backing, count - 1);
-      backing[out] = 0;
-      backing[out] = source[index];
+      const destination = nativeActorPointers(backing), out = slot(destination, count - 1);
+      destination[out] = 0;
+      destination[out] = source[index];
     }
     return { backing, count };
   }
@@ -105,7 +107,8 @@ export function createNativeAlpoIdAllocation(actor, world) {
       changed = false;
       for (let i = 0; i < count; i++) {
         bound(i);
-        const target = record(backing[slot(backing, i)], "snapshot actor");
+        const snapshot = nativeActorPointers(backing);
+        const target = record(snapshot[slot(snapshot, i)], "snapshot actor");
         if ((candidate & 65535) === word(record(target.execution, "snapshot actor.execution").field3694)) {
           advance(); changed = true;
         }

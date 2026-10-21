@@ -1,3 +1,5 @@
+import { nativeLnzAddedDefinition } from "./native-lnz-added-storage.js";
+
 // Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only PeFile + Capstone verification, [entry,end), including RET:
@@ -85,7 +87,7 @@ export function createNativeDynamicBallSizes(actor, world) {
     if (references !== 0 && integer(node.field10c0, "field10c0") > 0) {
       let index = 0;
       do {
-        const row = object(item(params(node).field15110, index, "field15110"), "added row");
+        const row = nativeLnzAddedDefinition(params(node).field15110, index);
         const reference = integer(row.field34, "field34 reference");
         if (reference >= 0) {
           const target = (integer(node.field150, "field150") + index) | 0;

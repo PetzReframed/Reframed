@@ -185,7 +185,7 @@ export default async function(test, equal, assert) {
     for (const name of ["rewindSoundList", "lockSoundList", "readSoundListLine", "unlockSoundList", "getSoundNameBuffer"]) {
       for (const behavior of ["missing", "throw", "async"]) {
         const f = fixture();
-        if (behavior === "missing") delete f.world[name];
+        if (behavior === "missing") f.world[name] = null;
         else f.world[name] = () => {
           f.actor.changed = true;
           if (behavior === "throw") throw new Error(`failure ${name}`);

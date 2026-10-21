@@ -17,6 +17,31 @@ settings, they must not change decisions or results.
 This is the current delivery plan. The [reconstruction notes](reconstruction-notes.md)
 preserve earlier investigations, not a competing priority list.
 
+## End-of-day checkpoint — 2026-10-22
+
+Paused at the user's request. Working changes are preserved and uncommitted;
+the temporary test server has been stopped.
+
+Latest completed work includes all 32 concrete breed Genome overrides and
+startup integration for identity, Genome/attitudes, personality and relationship
+learning, biorhythms, Drama and Matchmaker. Original Alley resources exercise
+these components together, including temporary-resource ownership checks.
+Implementation details and boundaries are recorded below and in
+[Game runtime](game-runtime.md) and [Testing](testing.md).
+
+Final validation: 2,038 Node tests passed; 1,637 Python tests ran with 1,636
+passed and one optional installer-cabinet test skipped; 3,413 installed-resource
+browser checks passed; fresh-browser native startup passed. The final focused
+Python evidence/import-route checks also passed (7 tests). `git diff --check`
+passed. These checks establish component and startup coverage, not complete
+gameplay parity.
+
+Resume with the authoritative actor/world runtime in `web/app.js`, concrete
+GetSprite/secondary-interface/RTTI dispatch, reached world-admission services
+and complete actor teardown. The application still does not own the integrated
+native gameplay runtime. All integrated-game systems below remain open; do not
+mark the overall delivery goal complete on the strength of component tests.
+
 ## Remaining game systems
 
 Every row below remains open at the integrated-game level. Existing components
@@ -30,7 +55,7 @@ are foundations to connect and finish, not reasons to omit any original system.
 | Player/pet interaction | Recovered contact picking, input eligibility, cursor/fur updates, gesture/history decisions and four petting states; movement/carry and action-entry primitives. | Bind the real input/world services and connect petting, calling, carrying, feeding and other inputs to persistent native state/action/effect lifecycles. Replace non-equivalent interaction rules. |
 | Scenes and physical world | Scene resources, geometry, constraints, contacts, hold points and attachment primitives. | Reconstruct each scene's interactive environment, floor/ledge/obstacle behavior, collision/contact dispatch, movement and attachment ownership. Background images are not scene implementations. |
 | Suitcase, toys and clothing | Original suitcase graphics, object inventory/evidence and many recovered object methods. | Implement actual inventory ownership, acquisition, placement, removal, clothing and every original toy/object lifecycle, including pet-to-object and object-to-object effects. |
-| Rendering | Native anatomy, surfaces, fur, markings, controller and cache work; source XTexture construction and global weak image registry, image-data lifecycle, shared source/variant pixel locks and original palette remapping; XBitmap loading/destination dispatch, direct and differing-depth DIB conversion, indexed source codec/palette tables/cropping, tile/offset orchestration, indexed/nonindexed drawing and encoded sprite pixels; LnZ resource acquisition, directive parsing, pinned-host CRT ordering, outer-loader orchestration, Head Shot/movement/projection/whisker/scalar-override consumers and texture selection/population; imported texture/LnZ APIs with native library-clone ownership; application palette/table lifecycle and verified data-only palette import/API; individual rendering integration. | Reconstruct the startup wrappers above the outer LnZ loader, remaining geometry/section consumers and live platform/global/world providers; preserve explicit foreign-surface, locale/input and runtime-profile boundaries without hiding native buffer quirks. Use the complete native actor/render pipeline in the main game, preserving original poses, geometry, projection, ordering, shading, textures, eyes and attachments across all breeds and states. |
+| Rendering | Native anatomy, surfaces, fur, markings, controller and cache work; source XTexture construction and global weak image registry, image-data lifecycle, shared source/variant pixel locks and original palette remapping; XBitmap loading/destination dispatch, direct and differing-depth DIB conversion, indexed source codec/palette tables/cropping, tile/offset orchestration, indexed/nonindexed drawing and encoded sprite pixels; LnZ resource acquisition, directive parsing, pinned-host CRT ordering, outer-loader orchestration with all16 listed geometry consumers, owned paint vectors, clothing construction/resource rows/typed geometry/removal/cleanup and adjustments, native module-loading/path/error orchestration, fur-section parsing/copying/finalization/destruction and texture selection/population; imported texture/LnZ APIs with native library-clone ownership; application palette/table lifecycle and verified data-only palette import/API; individual rendering integration. | Complete main-runtime clothing image ownership and bound-pet attachment/detachment, body adjustment, sound startup and live platform/global/world providers; preserve explicit foreign-surface, locale/input and runtime-profile boundaries without hiding native buffer quirks. Use the complete native actor/render pipeline in the main game, preserving original poses, geometry, projection, ordering, shading, textures, eyes and attachments across all breeds and states. |
 | Audio | Original sound lookup/conversion, channel routing, scripted cues and playback lifecycles. | Connect automatic pet, scene, toy and interface sound with original selection, timing, effects and ownership. Volume/mute controls must not alter native selection or RNG. |
 | Pet identity and persistence | Pet/breed readers, protected copy editing, file library and recovery/backup. | Finish the persistent roster and native mutable state; retain identity, personality, learning, relationships, life state and resources through import, save, reload and export. Preserve unknown fields and originals. |
 | Life simulation | Recovered saved values and individual trait/modifier/size kernels. | Complete original needs, aging, growth, health, sleep, genetics, breeding, pregnancy/litters and life-stage behavior, including their interaction with time and persistence. |
@@ -108,12 +133,174 @@ controls. Omit obsolete screensaver and operating-system startup integration.
 Gameplay-affecting extensions, including expanded host/mini-game capacity, must
 be explicit options rather than silent changes to the one-to-one baseline.
 
-## Known validation issue
+## Startup resource checkpoint
 
-The optional installed-resource CAT 13 callback regression currently fails with
-`[8811,false,0] != [null,true,0]`, including when run against the unchanged baseline
-runtime. Keep it visible and resolve it as part of native execution validation;
-passing the standard suite does not make this branch complete.
+Startup now defaults to recovered breed/seed selection and adult/juvenile LnZ
+loading (`57d920`, `4c7700`), descriptor-library preparation (`4c6e60`), and
+separate aggregate cleanup (`4c7680`). Resource providers accept actual native
+library aggregates while retaining opaque-source and module identity checks.
+Added-ball scalar copying and texture fixup (`472880`, `46e5e0`) also have defaults.
+The lower loader now supplies all16 listed geometry consumers, clothing
+construction/resource-row orchestration and removal, clothing adjustments, and
+fur parsing/copying/finalization with matching reset destruction. Original-data
+tests retain native scratch padding, factor-copy quirks and allocation ownership.
+State-name loading (`48fd10`) composes with numeric-ID resource loading (`442460`)
+and verified project-local original STBL data. Component, executable-evidence and
+fresh-browser tests cover these paths and their ownership/failure behavior.
+
+The main application still does not own an authoritative native actor. Shared
+memory, Shell/Oberon/Crib construction, utility sprites and original resource
+decoding now have composed implementations. Next dependencies include live
+application platform/module providers, original image delivery, script and
+PetzInfo/save loading, audio device ownership and the remaining identity/world
+consumers. Complete these with the
+application's actual memory/module owner and imported resources; do not supply
+successful placeholders or attach the prototype clock as native scheduling.
+
+Clothing parsers `426fa0..427573` (flat) and `427ef0..4285c7` (added) now
+reuse native section preprocessing, texture loading and line/paint scanners,
+preserving reused scratch bytes, count-before-construction order and exact
+vector shrinking. Original definitions use **CLZ** resources and pass through
+native `rt` resource loading before preprocessing. Sweaters, Sphinx Pants,
+Bowler Hat and Antlers provide installed fixtures for both species. Module
+loading/path resolution (`479470`, `479330`) also has defaults. The clothing
+provider now supplies allowlisted imported CLZ/BMP packets, verified export
+metadata and module references, sharing common Rez identity with breed resources.
+The deferred module queue preserves native append/flush/exit behavior; the main
+runtime still must own the queue and invoke the actual lifecycle call sites.
+
+Age-blended geometry now defaults to `57da00`, `473100` and `473500`: owned adult
+copy, all numeric blend helpers, Fudgers and Ballz rebuild orchestration.
+Contiguous numeric backing must alias the real LnZ storage. Tests cover deep
+ownership, original padding, integer wrap and floating-point exponent behavior.
+Reached Ballz/world providers remain open. Fresh
+browser checks verify the187-entry clothing catalog and five original modules
+in addition to the ten typed-geometry cases; they do not establish full startup
+or original-image rendering.
+
+BHD base-size loading (`452640`), cached-frame purge (`452690`) and the existing
+base/added-ball initialization helpers now compose through geometry reload.
+Added-ball and projection consumers use live record views over the parsers'
+numeric arrays. Appearance restoration (`457870`) and saved overrides (`457710`)
+default to actual color/texture changes and container/typed clothing attachment
+and removal. Flat clothing retains native backups, paint ownership and line
+restoration; added clothing uses the recovered insertion, transform and removal
+helpers. Tests compose these paths with shared byte storage and ownership, and
+original Argyle/Reindeer and Bowler/Antlers/Sphinx Hat ArabHost definitions cover
+both species. These are startup
+dependencies; actual platform/resource owners and a live main-game actor are
+still required before clothing startup or gameplay is complete.
+
+Saved-clothing reconstruction/validation now defaults to `4c7870`, including
+descriptor lookup/construction (`4259c0`, `426b30`), original CLZ loading and exact
+typed copy constructors. It replaces adult/juvenile containers, processes slots
+1..17 and retains accumulated validity before geometry and error notification.
+Original Argyle/Bowler fixtures cover module, section, texture and deferred
+module-release ownership. Sound startup (`48ba90`) now owns mixer construction,
+sound-list acquisition/counting and XMemory lifetime; native name lookup shares
+the real line reader. Original Alley Cat tests resolve all623 entries through
+raw mixer/XMemory owners. Mixer stop and deleting/nondeleting destruction now
+default to recovered handle, buffer-pool and last-owner cleanup. Mixer
+initialization (`42eeb0`) now owns event publication, device/capability setup and
+primary-buffer format/play ordering. Reached platform and COM operations still
+require the actual audio backend.
+
+Earlier utility-sprite creation (`4d0a10`) now composes the real Utility/Alpo/
+Script/Sprite constructors, shared unique-ID allocation, intrusive actor links
+and the canonical world registry. Bootstrap tests create all three utilities
+before Fudger/base setup. Native scene insertion/removal and depth-first ordinal
+collection now compose with actual Host, Area, hidden Crib and Oberon
+construction. Crib registration owns its native name and reference; it does not
+load an interactive ENV or select itself as the current scene. Interactive Area
+loading, full Area destruction and reached shared base-constructor exception
+cleanup remain open.
+
+The main application still imports no authoritative native actor/world owner.
+Shared allocation and typed storage now compose the full PetSprite/PetzInfo/
+three-LnZ constructor chain with a size-agnostic byte allocator. XMemory,
+retained frames, clothing records/textures, actor/scene vectors and script-stack
+initialization share those owners. Original STBL browser loading and all623
+ACSND names exercise that heap. Original CAT BHD and both STBL tables now compose
+through SetStateMachine, Ballz initialization, four frames, selectors and eleven
+stacks without constructor substitutions. Original Alley Cat HAIR6 exercises
+texture acquisition, decoding, palette variants and complete image cleanup.
+Native stack selection/queue consumers accept actual pointers while legacy trace
+IDs remain supported. Save/restore and deleting/nondeleting stack destruction
+also own their real snapshot allocations and preserve callback ordering.
+
+Oberon construction owns the canonical registry and scene references;
+`66a820` aliases its current-scene reference at manager+10. Static storage is
+explicitly borrowed, not a malloc allocation. Shell construction/destruction
+and global initialization now own the shell, timer and options bytes; platform
+operations remain explicit services. Borrowed automatic storage supports Area
+scratch and registration-reference lifetime without counting frames as heap
+allocations. Other transient reference-token consumers still need review.
+Next work is application platform/resource ownership, the remaining startup
+identity/life-simulation consumers, save-file loading, interactive Areas and
+image/audio delivery.
+These component compositions do not establish an authoritative actor in the
+main application.
+
+Script loading `47d910` now defaults to actual XLoad/XMemory, SCP overlay merging,
+owned action/command tables, transition matrices and native SetAction/reset.
+Original CAT composition continues from SetStateMachine through that loader on
+the same heap. PetzInfo selection `57ea30` now owns the original intrusive swap
+or unmatched initialization followed by appearance restoration. It selects
+state; it is not a save-file reader. New-pet initialization `57e7d0` preserves
+the breed-module virtual boundary, trick history, sparse fields and owned vectors.
+
+Original Alley Cat `57d920` now completes after original STBL/CAT BHD startup,
+loading adult/juvenile LnZ, textures, age blending, Ballz rebuild, actual mixer
+initialization and all623 ACSND names. The test supplies explicit platform/audio
+operations and verifies resource/handle cleanup back to its pre-breed baseline;
+it does not establish a complete actor destructor or audible playback.
+
+Verified startup-value providers cover all32 shipped breed modules and their
+nine behavior families. SHA-verified module-owned vtable identities preserve
+the concrete virtual46c boundary without treating abstract EXE tables as breeds.
+Native trick selection and trait mapping now preserve decision tables, shared
+RNG, live Personality/attitude ownership and timed modifier decay.
+
+Concrete breed dispatch now binds verified inherited startup methods and the
+actual local Genome overrides from all32 shipped modules. Overrides retain
+their gene order, bit masks and conditional color draws; Bunny/Pig species
+predicates come from their actual bodies. This does not yet reconstruct each
+module's GetSprite factory, secondary interface tables or RTTI.
+
+Startup now defaults to recovered TextInfo/CommentInfo/AncestryInfo construction
+and owned ANSI strings, Genome construction and attitude factories, Personality
+construction/relationship learning, biorhythm initialization, Drama entries and
+Matchmaker encoding. These share the actual allocator and PetzInfo pointer cells.
+Biorhythm tests retain recent saved values and conditional random draws; Drama
+tests retain allocation, deep-copy, reentry and native-unwind behavior. Matchmaker
+tests preserve signed seed arithmetic, age/trait gates and the original exclusion
+of a matching last-mate GUID. Production time, UUID, stack scratch, file existence
+and resource/palette services remain explicit platform inputs.
+
+The original Alley Cat composition continues through actual new-pet/trick setup,
+its concrete Genome override,41 sprite and22 behavior attitudes, Personality
+construction and self-learning, biorhythms, three Drama entries and Matchmaker.
+Temporary Genome LnZ storage returns to its prior heap/resource/stack baseline.
+Relationship and Drama vectors remain live actor-owned state; the fixture does
+not claim complete actor destruction or application-owned gameplay.
+
+The next startup closure follows `4d1a50` execution order: finish concrete breed
+construction/dispatch and actual application/platform ownership, compose the
+remaining world registration/admission and run the resulting actor in the game.
+Persistent save-file loading remains separate work. Component startup is not
+main-game activation; the authoritative application owner remains required.
+
+## CAT 13 callback validation
+
+The installed-resource CAT 13 callback regression now checks the synthetic
+caller's continuation before expecting completion. After the child returns,
+the caller's frame 8810 supplies pending alignment and frame 8811 is emitted;
+the next update completes the caller. The former `[8811,false,0] != [null,true,0]`
+failure was an incorrect test expectation, not a runtime callback defect.
+Both shell callback paths check return depth, alignment, caller cursor and final
+completion. This verifies the native execution component, not live petting
+integration. Run it through the installed-resource script suite documented in
+[Testing](testing.md).
 
 ## Preservation goal
 

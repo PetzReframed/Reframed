@@ -1,9 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativeAlpoIdAllocation } from "../web/native-alpo-id-allocation.js";
+import { createNativeRuntimeMemory } from "../web/native-runtime-memory.js";
 
 const actor = (id, unavailable = 0) => ({
   execution: { field0: { address: 0x5b7e28 }, field3694: id, flag1c8: unavailable },
+});
+
+test("shared byte heap snapshots preserve actor pointers and free exact raw owners", () => {
+  const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
+  const registryRaw = memory.hostServices.allocateNativePetConstruction(12), targets = [actor(103), actor(100), actor(102)];
+  targets.forEach((value, index) => memory.writePointer(registryRaw, index * 4, value));
+  const registry = { actors: registryRaw, count: 3, minimumId: 100 }, frees = [];
+  const world = { ...memory.hostServices,
+    getAlpoInitializationRegistry: () => registry,
+    getReservedAlpoInitializationIds: () => ({ entries: [{ field0: 101 }], count: 1 }),
+    freeNativePetConstruction(raw) {
+      assert.ok(raw instanceof Uint8Array); frees.push(raw); memory.hostServices.freeNativePetConstruction(raw);
+    },
+  };
+  assert.equal(createNativeAlpoIdAllocation(actor(500), world).getUniqueId(100), 104);
+  assert.deepEqual(frees.map(raw => raw.byteLength), [0, 12]);
+  assert.equal(memory.diagnostics().heapAllocations, 1);
+  assert.equal(memory.readPointer(registryRaw, 4), targets[1]);
+  memory.hostServices.freeNativePetConstruction(registryRaw);
 });
 function fixture(actors = [], ids = []) {
   const registry = { actors, count: actors.length, minimumId: 100 };

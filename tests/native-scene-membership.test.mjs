@@ -1,0 +1,295 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createNativeSceneMembership } from "../web/native-scene-membership.js";
+import { createNativeUpdateInterfaceConstruction, NATIVE_UPDATE_INTERFACE_VTABLE,
+  NATIVE_UPDATE_INTERFACE_VBTABLE } from "../web/native-update-interface-construction.js";
+import { createNativeHostInitialization } from "../web/native-host-initialization.js";
+import { createNativePetUtilitySprites } from "../web/native-pet-utility-sprites.js";
+import { NATIVE_PET_CONSTRUCTION_VTABLES } from "../web/native-pet-construction.js";
+import { createNativeRuntimeMemory } from "../web/native-runtime-memory.js";
+import { createNativeOberonStorage, createNativeOberonConstruction, bindNativeOberonGlobals,
+  nativeOberonSceneReferences, NATIVE_OBERON_REFERENCE_VTABLE } from "../web/native-oberon-construction.js";
+import { createNativeReferenceLink } from "../web/native-reference-link.js";
+
+function fixture(raw = false) {
+  const pet = { execution: {} }, live = new Set(), events = [], heap = raw
+    ? createNativeRuntimeMemory({ allocateBytes: bytes => new Uint8Array(bytes).fill(0xa5) }) : null;
+  const shell = { field278: 0, flag2b: 0, field378: 0 }, options = new Map();
+  const manager = { field4: { fieldc: null }, field34: [], field38: 0, field4c: null, field50: 0, field54: 0 };
+  const world = {
+    global66a810: manager,
+    allocateNativePetConstruction(bytes) {
+      const value = heap ? heap.hostServices.allocateNativePetConstruction(bytes)
+        : bytes === 0x3c6c ? { execution: {}, fudgers: {}, stackReset: {} }
+          : bytes === 28 ? {} : new Array(bytes / 4).fill(0xa5);
+      live.add(value); events.push(["allocate", bytes, value]); return value;
+    },
+    freeNativePetConstruction(value) {
+      assert.ok(live.delete(value), "free original live allocation exactly once");
+      if (heap) heap.hostServices.freeNativePetConstruction(value);
+      events.push(["free", value]);
+    },
+    resolveReferenceLinkHead(actor, offset) { return actor.execution[`field${offset.toString(16)}`]; },
+    getScriptCallbackGlobals: () => shell,
+    readNativeHostOption(owner, key, cell) { if (options.has(key)) cell.field0 = options.get(key); },
+    writeNativeHostOption(owner, key, cell) { options.set(key, cell.field0); },
+    getAlpoInitializationRegistry: () => ({ get actors() { return heap && manager.field4c ? heap.pointerWords(manager.field4c) : manager.field4c; },
+      get count() { return manager.field50; }, minimumId: 100 }),
+    getReservedAlpoInitializationIds: () => ({ entries: [], count: 0 }),
+  };
+  for (const offset of [0x4ad0, 0x4ae0, 0x4af0]) {
+    const ref = { field0: NATIVE_PET_CONSTRUCTION_VTABLES.reference4ad0, fieldc: null };
+    ref.field4 = ref; ref.field8 = ref; pet.execution[`field${offset.toString(16)}`] = ref;
+  }
+  const utilities = createNativePetUtilitySprites(pet, world), api = createNativeSceneMembership(world);
+  function actor() { return utilities.construct(world.allocateNativePetConstruction(0x3c6c), 1); }
+  function scene(fixed = false, count = 0, rawRoot = false) {
+    const allocation = rawRoot ? world.allocateNativePetConstruction(0x228)
+      : { field9: new Uint8Array(256).fill(13), field11c: new Uint8Array(256).fill(14) };
+    const host = createNativeUpdateInterfaceConstruction(world).construct(allocation, 1);
+    createNativeHostInitialization(pet, world).init(host, 3, Number(fixed), count);
+    return host;
+  }
+  const slots = host => heap ? heap.pointerWords(host.field110) : host.field110;
+  return { pet, world, live, events, heap, shell, options, manager, utilities, api, actor, scene, slots };
+}
+
+test("actual standalone Host constructor and initializer preserve padding and share virtual head", () => {
+  const f = fixture(), host = f.scene();
+  assert.equal(host.field0, NATIVE_UPDATE_INTERFACE_VTABLE);
+  assert.equal(host.field4, NATIVE_UPDATE_INTERFACE_VBTABLE);
+  assert.equal(host.field21c.field4, host.field21c); assert.equal(host.field21c.field8, host.field21c);
+  assert.equal(host.field9[0], 0); assert.equal(host.field9[1], 13);
+  assert.equal(host.field11c[0], 0); assert.equal(host.field11c[1], 14);
+  assert.equal(host.flag8, 1); assert.equal(host.flag109, 0); assert.equal(host.field10c, 3);
+  assert.equal(f.options.get("Host 's OnceOnly"), 0);
+});
+
+test("dynamic add, duplicate add, removal holes and reinsertion retain native reference ownership", () => {
+  const f = fixture(), host = f.scene(), a = f.actor(), b = f.actor();
+  f.api.add(host, a, -1); f.api.add(host, b, -1);
+  assert.deepEqual(f.slots(host).slice(0, 2), [a, b]);
+  assert.equal(a.execution.field3b74, 0); assert.equal(b.execution.field3b74, 1);
+  assert.equal(a.execution.field3b58.fieldc, host);
+  assert.equal(host.field21c.field4, b.execution.field3b58);
+  assert.equal(a.execution.field3c60.field4, a.execution.field3c60, "temporary actor refs retired");
+  const allocations = f.events.length; f.api.add(host, a, -1);
+  assert.equal(f.events.length, allocations); assert.equal(host.field114, 2);
+  f.api.remove(host, a);
+  assert.equal(host.field114, 2); assert.equal(f.slots(host)[0], 0);
+  assert.equal(a.execution.field3b58.fieldc, null);
+  assert.equal(a.execution.field3b58.field4, a.execution.field3b58);
+  f.api.add(host, a, -1);
+  assert.deepEqual(f.slots(host).slice(0, 3), [0, b, a]); assert.equal(a.execution.field3b74, 2);
+});
+
+test("fixed Host slots replace their pointer without changing count or detaching prior actor", () => {
+  const f = fixture(), host = f.scene(true, 2), a = f.actor(), b = f.actor();
+  f.api.add(host, a, 1); f.api.add(host, b, 1);
+  assert.equal(host.field114, 2); assert.equal(f.slots(host)[1], b);
+  assert.equal(a.execution.field3b58.fieldc, host, "native overwrite does not repair old actor attachment");
+  assert.equal(b.execution.field3b74, 1);
+  f.api.remove(host, a);
+  assert.equal(f.slots(host)[1], b); assert.equal(a.execution.field3b58.fieldc, null);
+});
+
+test("dynamic append reloads pointer after count publication; fixed slot write has already ended temporary EH", () => {
+  const f = fixture(), host = f.scene(), a = f.actor(), old = [11], next = [22];
+  host.field110 = old; host.field118 = 1;
+  let count = 0;
+  Object.defineProperty(host, "field114", { configurable: true, get: () => count,
+    set(value) { count = value; host.field110 = next; } });
+  f.api.add(host, a, -1);
+  assert.equal(old[0], 11); assert.equal(next[0], a);
+  const fixed = f.scene(true, 1), b = f.actor();
+  const error = Object.assign(new Error("fixed store"), { nativeCode: 9 });
+  fixed.field110 = new Proxy([null], { set() { throw error; } });
+  assert.throws(() => f.api.add(fixed, b, 0), e => e === error);
+  assert.notEqual(b.execution.field3c60.field4, b.execution.field3c60,
+    "4c204b ends temporary EH before the fixed pointer store");
+  assert.equal(b.execution.field3b58.fieldc, null);
+});
+
+for (const raw of [false, true]) test(`utility setup admits and orders three real actors in a constructed Crib Host (${raw ? "raw heap" : "legacy"})`, () => {
+  const f = fixture(raw), host = f.scene();
+  // Existing manager's scene-name metadata, not an Area/playset loader.
+  host.field32a = "Crib";
+  f.manager.field34 = [{ fieldc: host }]; f.manager.field38 = 1; f.manager.field4.fieldc = host;
+  f.utilities.setup();
+  const registry = raw ? f.heap.pointerWords(f.manager.field4c) : f.manager.field4c;
+  const actors = registry.slice(0, f.manager.field50);
+  assert.equal(actors.length, 3); assert.deepEqual(f.slots(host).slice(0, 3), actors);
+  assert.deepEqual(actors.map(a => a.execution.field3694), [4000, 4001, 4002]);
+  assert.deepEqual(actors.map(a => a.execution.field3b94), [0, 1, 2]);
+  for (const [index, a] of actors.entries()) {
+    assert.equal(a.execution.field3b58.fieldc, host);
+    const ref = f.pet.execution[`field${(0x4ad0 + index * 16).toString(16)}`];
+    assert.equal(a.execution.field3c60.field4, ref);
+    assert.equal(a.execution.field3c60.field8, ref);
+  }
+  f.api.remove(host, actors[1]); f.api.add(host, actors[1], -1); f.api.collectOrdinals(f.manager);
+  assert.deepEqual(actors.map(a => a.execution.field3b94), [0, 2, 1]);
+  assert.equal(f.manager.field50, 3);
+});
+
+test("generic raw allocator supports actual utility storage, fixed Host resize, growth and original-owner frees", () => {
+  const f = fixture(true), host = f.scene(true, 1, true), a = f.actor(), dynamic = f.scene(false, 0, true);
+  assert.equal(f.heap.owner(host).byteLength, 0x228);
+  assert.ok(host.field110 instanceof Uint8Array);
+  f.api.add(host, a, 0);
+  assert.equal(f.heap.readPointer(host.field110, 0), a);
+  assert.equal(f.heap.readPointer(f.heap.owner(a), 0x3b64), host);
+  f.api.remove(host, a); f.api.add(dynamic, a, -1);
+  const b = f.actor(), old = dynamic.field110;
+  f.api.add(dynamic, b, -1);
+  assert.notEqual(dynamic.field110, old);
+  assert.ok(f.events.some(event => event[0] === "free" && event[1] === old));
+  assert.deepEqual(f.heap.pointerWords(dynamic.field110).slice(0, 2), [a, b]);
+  f.manager.field4.fieldc = dynamic;
+  const before = f.heap.diagnostics().heapAllocations;
+  f.api.collectOrdinals(f.manager);
+  assert.deepEqual([a.execution.field3b94, b.execution.field3b94], [0, 1]);
+  assert.equal(f.heap.diagnostics().heapAllocations, before);
+});
+
+test("actual raw Oberon owns utility registry and scene references through admission and reinsertion", () => {
+  const f = fixture(true), manager = createNativeOberonStorage(f.heap,
+    f.heap.registerStaticStorage(new Uint8Array(0x64).fill(0xa5)));
+  bindNativeOberonGlobals(f.world, manager);
+  f.world.getPettingScene = () => null;
+  createNativeOberonConstruction(f.world).construct(manager);
+  f.world.getAlpoInitializationRegistry = () => ({ get actors() { return manager.actors; },
+    get count() { return manager.actorCount; }, minimumId: 100 });
+  const host = f.scene(), links = createNativeReferenceLink(f.world);
+  // The existing Area-name provider supplies +32a. A standalone raw Host is
+  // only0x228 bytes: this fixture does not invent its absent Area/playset body.
+  host.field32a = "Crib";
+  const emptyReferences = manager.field34;
+  manager.field34 = f.world.allocateNativePetConstruction(16);
+  const reference = nativeOberonSceneReferences(manager.field34)[0];
+  reference.field0 = NATIVE_OBERON_REFERENCE_VTABLE;
+  reference.field4 = reference; reference.field8 = reference; reference.fieldc = host;
+  links.link(reference, host.field21c);
+  manager.field38 = 1; manager.field3c = 1;
+  f.world.freeNativePetConstruction(emptyReferences);
+  manager.field4.fieldc = host; links.link(manager.field4, host.field21c);
+  assert.equal(f.world.global66a820, host);
+  f.utilities.setup();
+  const actors = manager.actors.slice(0, manager.actorCount);
+  assert.deepEqual(actors.map(a => a.execution.field3694), [4000, 4001, 4002]);
+  assert.deepEqual(f.slots(host).slice(0, 3), actors);
+  assert.equal(f.heap.readPointer(manager.backing, 0x34), reference);
+  assert.equal(f.heap.readPointer(manager.backing, 0x10), host);
+  assert.equal(f.heap.readPointer(manager.field4c, 8), actors[2]);
+  assert.equal(nativeOberonSceneReferences(manager.field34)[0], reference);
+  assert.deepEqual(actors.map(a => a.execution.field3b94), [0, 1, 2]);
+  f.api.remove(host, actors[1]); f.api.add(host, actors[1], -1);
+  const before = f.heap.diagnostics().heapAllocations;
+  f.api.collectOrdinals(manager);
+  assert.equal(f.heap.diagnostics().heapAllocations, before, "ordinal snapshots release their actual owners");
+  assert.deepEqual(actors.map(a => a.execution.field3b94), [0, 2, 1]);
+  assert.equal(manager.actorCount, 3);
+  for (const a of actors) assert.equal(a.execution.field3b58.fieldc, host);
+  const registryOwner = manager.field4c, sceneOwner = manager.field34;
+  createNativeOberonConstruction(f.world).destroy(manager);
+  assert.ok(!f.live.has(registryOwner)); assert.ok(!f.live.has(sceneOwner));
+  assert.equal(manager.field4.field4, manager.field4);
+  for (const a of actors) assert.ok(f.live.has(f.heap.owner(a)), "manager does not delete registered actor owners");
+});
+
+test("ordering descends through active child Hosts even when the parent is screened out", () => {
+  const f = fixture(), host = f.scene(), a = f.actor(), b = f.actor(), c = f.actor();
+  f.api.add(host, a, -1); f.api.add(host, c, -1);
+  const nested = a.execution.field3430;
+  nested.flag8 = 1; // fixture configures the already-constructed child Host
+  f.world.notifyNativeSceneMembership = () => {}; // explicit derived Host virtual boundary
+  f.world.resolveWorldSceneReferenceHead = (receiver, offset) => receiver === nested
+    ? a.execution[`field${(0x3430 + offset).toString(16)}`] : receiver[`field${offset.toString(16)}`];
+  f.api.add(nested, b, -1);
+  a.execution.flag1c8 = 1;
+  f.manager.field4.fieldc = host;
+  f.api.collectOrdinals(f.manager);
+  assert.equal(a.execution.field3b94, -1);
+  assert.equal(b.execution.field3b94, 0); assert.equal(c.execution.field3b94, 1);
+});
+
+test("ordering reloads global current scene after allocation instead of the manager argument", () => {
+  const f = fixture(), old = f.scene(), next = f.scene(), a = f.actor(), b = f.actor();
+  f.api.add(old, a, -1); f.api.add(next, b, -1);
+  f.manager.field4.fieldc = old;
+  const allocate = f.world.allocateNativePetConstruction;
+  let once = false;
+  f.world.allocateNativePetConstruction = size => {
+    if (!once) { once = true; f.manager.field4.fieldc = next; }
+    return allocate(size);
+  };
+  f.api.collectOrdinals({ field4: { fieldc: old } });
+  assert.equal(a.execution.field3b94, -1); assert.equal(b.execution.field3b94, 0);
+});
+
+test("predicate reloads source slot and count; callback replacement determines appended identity", () => {
+  const f = fixture(), host = f.scene(), a = f.actor(), b = f.actor();
+  f.api.add(host, a, -1); f.manager.field4.fieldc = host;
+  f.world.isNativeSceneActorUnavailable = target => {
+    assert.equal(target, a); host.field110[0] = b; return 0;
+  };
+  f.api.collectOrdinals(f.manager);
+  assert.equal(a.execution.field3b94, -1); assert.equal(b.execution.field3b94, 0);
+});
+
+test("native snapshot failures release both temporary vectors; ordinary failures retain reached allocations", () => {
+  for (const native of [true, false]) {
+    const f = fixture(), host = f.scene(), a = f.actor();
+    f.api.add(host, a, -1); f.manager.field4.fieldc = host;
+    const before = f.live.size, error = new Error("screen failed");
+    if (native) error.nativeCode = 2;
+    f.world.isNativeSceneActorUnavailable = () => { throw error; };
+    assert.throws(() => f.api.collectOrdinals(f.manager), e => e === error);
+    assert.equal(f.live.size, native ? before : before + 2);
+    assert.equal(a.execution.field3b94, -1);
+  }
+});
+
+test("native add allocation failure retires temporary link but preserves field3b74/capacity", () => {
+  for (const native of [true, false]) {
+    const f = fixture(), host = f.scene(), a = f.actor(), error = new Error("allocate failed");
+    if (native) error.nativeCode = 8;
+    f.world.allocateNativePetConstruction = () => { throw error; };
+    assert.throws(() => f.api.add(host, a, -1), e => e === error);
+    assert.equal(host.field118, 1); assert.equal(host.field114, 0);
+    assert.equal(a.execution.field3b74, 0); assert.equal(a.execution.field3b58.fieldc, null);
+    assert.equal(a.execution.field3c60.field4 === a.execution.field3c60, native);
+  }
+});
+
+test("scene callback failure follows vector publication and temporary retirement but precedes attachment", () => {
+  const f = fixture(), host = f.scene(), a = f.actor(), error = Object.assign(new Error("scene callback"), { nativeCode: 7 });
+  f.world.notifyNativeSceneMembership = () => { throw error; };
+  assert.throws(() => f.api.add(host, a, -1), e => e === error);
+  assert.equal(host.field114, 1); assert.equal(host.field110[0], a);
+  assert.equal(a.execution.field3b58.fieldc, null);
+  assert.equal(a.execution.field3c60.field4, a.execution.field3c60);
+});
+
+test("remove callback failure leaves hole and previous attachment; native EH retires its temporary", () => {
+  const f = fixture(), host = f.scene(), a = f.actor(); f.api.add(host, a, -1);
+  const error = Object.assign(new Error("remove callback"), { nativeCode: 7 });
+  f.world.notifyNativeSceneMembership = () => { throw error; };
+  assert.throws(() => f.api.remove(host, a), e => e === error);
+  assert.equal(host.field110[0], 0); assert.equal(host.field114, 1);
+  assert.equal(a.execution.field3b58.fieldc, host);
+  assert.equal(a.execution.field3c60.field4, a.execution.field3c60);
+});
+
+test("non-null carried reference reaches actual actor notification boundary after attachment", () => {
+  const f = fixture(), host = f.scene(), a = f.actor();
+  a.execution.field3c3c.fieldc = {};
+  assert.throws(() => f.api.add(host, a, -1), /notifyNativeActorSceneMembership/);
+  assert.equal(a.execution.field3b58.fieldc, host); assert.equal(host.field110[0], a);
+});
+
+test("null current scene performs no allocations and null scene add only succeeds for already-null attachment", () => {
+  const f = fixture(), a = f.actor(), before = f.events.length;
+  f.api.collectOrdinals(f.manager);
+  assert.equal(f.api.add(null, a, -1), a); assert.equal(f.events.length, before);
+});

@@ -10,6 +10,9 @@ import { createNativeGazeTargets } from "./native-gaze-targets.js";
 import { createNativeAlpoIdAllocation } from "./native-alpo-id-allocation.js";
 import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-memory.js";
 import { createNativeBallzInitialization } from "./native-ballz-initialization.js";
+import { nativeActorPointers } from "./native-actor-storage.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { nativeStackStorage, nativeStackWords, resolveNativeStack, NATIVE_STACK_VTABLE } from "./native-stack-storage.js";
 
 // Original executable SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -54,10 +57,12 @@ import { createNativeBallzInitialization } from "./native-ballz-initialization.j
 // destroyRetainedReference(record,0) callback if retained entries are present.
 //
 // Optional virtual overrides: isAlpoInitializationPet() [v10]: known Pet
-// 5b7e28 -> 4cfdb0 true; Alpo 5b5510, Character 5b7648, Script 5aa794 ->
+// 5b7e28 -> 4cfdb0 true; Alpo 5b5510, Character 5b7648, Script 5aa794,
+// Utility 5bbe20 ->
 // 4b2670 false. Unknown receiver tables REQUIRE that service when reached.
 // getAlpoInitializationId() [v188] defaults to field3692 ONLY for known Pet;
-// Alpo/Character have purecall 594306, and require an explicit override.
+// Utility 5bbe20 +188 -> 4eadb0 returns211. Alpo/Character have purecall
+// 594306, and require an explicit override.
 // setAdjValue(index,value)
 // [v190], resetScriptInitialization() [v88, default 47ed40], setEyesTarget(point)
 // [vc8, default existing native helper]. Unknown reference vtables use the
@@ -89,7 +94,7 @@ const bytes = (value, name) => {
   if (!(value instanceof Uint8Array) && !Array.isArray(value)) fail(name);
   return value;
 };
-const stackVtable = Object.freeze({ address: 0x5ab464 });
+const stackVtable = NATIVE_STACK_VTABLE;
 // Exported ??_7CharacterSprite@@6BXSound@@@, its primary/root receiver table.
 export const NATIVE_CHARACTER_INITIALIZATION_VTABLE = Object.freeze({ address: 0x5b7648 });
 
@@ -124,7 +129,8 @@ export function createNativeAlpoInitialization(actor, world) {
       if (table === NATIVE_PET_CONSTRUCTION_VTABLES.root) return true;
       if (table === NATIVE_ALPO_CONSTRUCTION_VTABLES.root ||
           table === NATIVE_CHARACTER_INITIALIZATION_VTABLE ||
-          table === NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES.root) return false;
+          table === NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES.root ||
+          table?.address === 0x5bbe20) return false; // UtilitySprite +10 -> 4b2670
       return call("isAlpoInitializationPet");
     });
     return typeof result === "boolean" ? result : (integer(result, "pet predicate") & 255) !== 0;
@@ -154,7 +160,7 @@ export function createNativeAlpoInitialization(actor, world) {
     let collision = false;
     for (let i = 0; i < count; i++) {
       if (i >= 1048576) fail("bounded Alpo registry");
-      const other = record(array(registry.actors, "Alpo registry actors")[i], "registered actor");
+      const other = record(array(nativeActorPointers(registry.actors), "Alpo registry actors")[i], "registered actor");
       if (other !== actor && word(state().field3694) ===
           word(record(other.execution, "registered execution").field3694)) {
         collision = true;
@@ -200,7 +206,8 @@ export function createNativeAlpoInitialization(actor, world) {
     }
     state().field3692 = word(use("getAlpoInitializationId", () =>
       state().field0 === NATIVE_PET_CONSTRUCTION_VTABLES.root
-        ? state().field3692 : call("getAlpoInitializationId")));
+        ? state().field3692 : state().field0?.address === 0x5bbe20
+          ? 211 : call("getAlpoInitializationId"))); // UtilitySprite +188 -> 4eadb0
     ensureUniqueId();
     return state();
   }
@@ -209,6 +216,7 @@ export function createNativeAlpoInitialization(actor, world) {
     use("setAdjValue", (index, next) => { state()[key(0x3ac4 + index * 4)] = next; }, 0, value);
   }
   function constructStack(stack) {
+    stack = nativeStackStorage(stack);
     record(stack, "stack allocation");
     stack.field88 = -1; stack.field8c = -1;
     stack.field0 = stackVtable;
@@ -234,6 +242,7 @@ export function createNativeAlpoInitialization(actor, world) {
   }
   function registerStack(stack) {
     if (stack === null) return null;
+    if (nativeRuntimeMemoryFor(stack)) return stack;
     if (data().stacks === undefined) data().stacks = {};
     const registry = record(data().stacks, "stack pointer registry");
     for (const id of Object.keys(registry)) if (registry[id] === stack) return id;
@@ -309,7 +318,7 @@ export function createNativeAlpoInitialization(actor, world) {
     const id = array(data().stackSlots, "stackSlots")[0];
     data().activeStack = id;
     if (id !== null) {
-      const stack = record(data().stacks?.[id], "active stack");
+      const stack = record(resolveNativeStack(data(), id), "active stack");
       stack.field98 = 0; stack.field90 = 0;
     }
     s.field303c = integer(s.field3040, "field3040");
@@ -344,7 +353,7 @@ export function createNativeAlpoInitialization(actor, world) {
     state().field33f4 = words;
     for (let i = 0; i < 150; i++) {
       const sample = integer(invoke("nextRandom"), "CRT rand", 0, 32767);
-      const destination = array(state().field33f4, "selector DWORD allocation");
+      const destination = array(nativeStackWords(state().field33f4), "selector DWORD allocation");
       if (i >= destination.length) fail("600-byte selector backing");
       destination[i] = sample >> 2;
     }

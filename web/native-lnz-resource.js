@@ -1,6 +1,8 @@
 import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-memory.js";
 import { createNativeMemoryLoading } from "./native-memory-loading.js";
 import { createNativeMemoryDestruction } from "./native-memory-destruction.js";
+import { nativeLnzResourceVector } from "./native-lnz-storage.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 
 export const NATIVE_LNZ_RESOURCE_EVIDENCE = Object.freeze({
   executableSha256: "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab",
@@ -57,6 +59,7 @@ const copied = ["field4", "field8", "fieldc", "field10", "field14", "field18", "
 // Unconstructed slots preserve allocator bytes until native zero-initialization.
 export function createNativeLnzResourceStorage(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length % 0x20 !== 0) fail("whole 0x20-byte resource storage");
+  if (nativeRuntimeMemoryFor(bytes)) return nativeLnzResourceVector(bytes);
   return Array.from({ length: bytes.length / 0x20 }, (_, index) => {
     const backing = bytes.subarray(index * 0x20, (index + 1) * 0x20);
     const view = new DataView(backing.buffer, backing.byteOffset, backing.byteLength);
@@ -88,6 +91,7 @@ export function createNativeLnzResource(world) {
     return result;
   };
   const zero = memory => {
+    nativeRuntimeMemoryFor(memory)?.bytes(memory).fill(0);
     storage.get(memory)?.fill(0);
     for (const field of ["field0", ...copied, "field11", "field12", "field13"]) memory[field] = 0;
   };
@@ -122,7 +126,7 @@ export function createNativeLnzResource(world) {
     const old = pointer(vector.field0);
     const grown = Math.max(requested, 1, (capacity * 2) | 0);
     vector.field8 = grown;
-    const allocated = pointer(call("allocateNativePetConstruction", (grown * 0x20) >>> 0));
+    const allocated = nativeLnzResourceVector(pointer(call("allocateNativePetConstruction", (grown * 0x20) >>> 0)));
     const initialCount = integer(vector.field4) >>> 0;
     vector.field0 = allocated;
     for (let i = 0; i < initialCount; i++) zero(slot(allocated, i));

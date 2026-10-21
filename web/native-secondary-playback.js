@@ -1,3 +1,5 @@
+import { resolveNativeStack } from "./native-stack-storage.js";
+
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // PopScript [4826c0,48535e), 11422 bytes:
@@ -65,7 +67,7 @@ export function createNativeSecondaryPlayback(actor, world) {
   const data = () => record(actor.stackReset, "actor.stackReset");
   const stackById = (records, id) => {
     if (id === null || id === undefined) fail("requires allocated stack identity");
-    return record(records.stacks?.[id], "stack record");
+    return record(resolveNativeStack(records, id), "stack record");
   };
   const secondary = index => {
     slotIndex(index);

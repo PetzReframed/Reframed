@@ -1,5 +1,6 @@
 import { NATIVE_HEAD_FLAGS } from "./native-base-ball-sizes.js";
 import { rotateNativeAddedOffset, rotateHeadPoint, nativeActorTilt } from "./texture-orientation.js";
+import { nativeLnzAddedDefinition, nativeLnzProjectionDefinition } from "./native-lnz-added-storage.js";
 
 // GetCartesianCoordinates [4566d4,456a8f): after species modifications, before sizing.
 // Petz 5.exe SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -53,7 +54,7 @@ export function createNativeFramePose(actor, world) {
           store(destination, 2, 0x5000); store(destination, 1, 0x5000); store(destination, 0, 0x5000);
           continue;
         }
-        const parent = integer(object(item(params(node).field15110, added, "added definitions"), "added definition").field0, "parent");
+        const parent = integer(nativeLnzAddedDefinition(params(node).field15110, added).field0, "parent");
         const source = point(header, parent);
         const x = coordinate(source, 0), y = coordinate(source, 1);
         store(destination, 0, x); store(destination, 1, y);
@@ -78,7 +79,7 @@ export function createNativeFramePose(actor, world) {
       let own = params(node);
       if (integer(own.field1b268, "projection flag byte", 0, 255) !== 0) {
         for (let index = 0; index < integer(own.field1b26c, "projection count"); index++) {
-          const rule = object(item(own.field1b270, index, "projections"), "projection");
+          const rule = nativeLnzProjectionDefinition(own.field1b270, index);
           const target = integer(rule.field4, "projection target"), base = integer(node.field150, "base count");
           if (target >= base || integer(rule.field0, "projection anchor") >= base) {
             const percent = integer(rule.field8, "projection percent"), anchor = integer(rule.field0, "projection anchor");

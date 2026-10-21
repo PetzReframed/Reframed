@@ -6,6 +6,9 @@ import { createNativeReferenceLink, clearNativeReferenceTarget } from "./native-
 import { constructNativeGlobalPetStateMachine } from "./native-pet-state.js";
 import { createNativePetManagers } from "./native-pet-managers.js";
 import { createNativeAlpoInitialization } from "./native-alpo-initialization.js";
+import { createNativePetLnzLoading } from "./native-pet-lnz-loading.js";
+import { createNativePetLnzCleanup } from "./native-pet-lnz-cleanup.js";
+import { createNativePetStateNames } from "./native-pet-state-names.js";
 
 // SetStateMachine 4d0c10..4d0d0e; SetBaseVariables 4d0e20..4d114e;
 // SetFudgerValues 4d0d60..4d0e18; SetPetManagers 4d1150..4d124b;
@@ -13,18 +16,17 @@ import { createNativeAlpoInitialization } from "./native-alpo-initialization.js"
 // GetHaulToPoint 580430..5804b7.
 // This is startup of an already constructed owning pet, not an actor factory.
 // Services are synchronous, this=world, actor-first unless already shared:
-// allocatePetGlobalStateMachine(actor,0x54) -> writable record/null
-// loadPetStateNames(actor,machine,resourceID,count) -> real XMemory/STBL loading
-// initPetLnzInfo(actor,data.field1414) ->4c7680 cleanup, NOT LnZ loading.
+// allocatePetGlobalStateMachine(actor,0x54) optionally overrides shared
+// allocateNativePetConstruction(0x54), with raw runtime-heap storage supported.
+// loadPetStateNames(actor,machine,resourceID,count) optionally overrides48fd10
+// XMemory/STBL loading; the default requires real module/memory host services.
+// initPetLnzInfo(actor,data.field1414) optionally overrides4c7680 cleanup.
 // initPetScriptSprite(actor,path,lnz,name,id,mode): optional recovered default;
 // actual Ballz/resources, selector backing and shell/registry services remain required.
-// loadPetLinezFileStuff(actor,path) ->ENTIRE57d920, still required. That body
-// selects the breed/seed, calls4c7700 at57d98e, then validates/reloads geometry
-// and calls48ba90. There is no separately represented4c7700 callback here.
-// 4c7700(info,actor,name,seed) prepares libraries (4c6e60), clones into all
-// three LnZ members, then calls470390 for members1e274/3c4e8. The recovered
-// native-lnz-loading.load is ONLY470390; installing it as this service would
-// skip those real operations and use the wrong receiver/argument signature.
+// loadPetLinezFileStuff(actor,path) optionally overrides57d920. Its recovered
+// default includes4c7700 library ownership and adult/juvenile load sequencing;
+// clothing, geometry and sound use recovered defaults with reached host services
+// documented in native-pet-lnz-loading.js. Cleanup4c7680 is never a loader.
 // Existing reset helpers retain their smart-reference/MapFromUBall contracts.
 // nextRandom() and resolveReferenceLinkHead(resource,offset) use shared APIs.
 // Optional genuine overrides: resetLocomoteVariables/resetDockingVariables/
@@ -85,18 +87,24 @@ export function createNativePetStartup(actor, world) {
   function initGlobalState(machine) {
     record(machine, "global state machine");
     links.assign(record(machine.field44, "global owner reference"), actor);
-    call("loadPetStateNames", machine, 3000, 2);
+    virtual("loadPetStateNames", createNativePetStateNames(actor, world).load, machine, 3000, 2);
   }
   function setStateMachine(species) {
-    let machine = call("allocatePetGlobalStateMachine", 0x54);
+    let machine;
+    if (world?.allocatePetGlobalStateMachine === undefined) {
+      if (typeof world?.allocateNativePetConstruction !== "function") fail("allocateNativePetConstruction");
+      machine = world.allocateNativePetConstruction(0x54);
+      if (machine && typeof machine.then === "function") fail("synchronous allocateNativePetConstruction");
+    } else machine = call("allocatePetGlobalStateMachine", 0x54);
     if (machine !== null) {
       record(machine, "global state allocation or null");
       constructNativeGlobalPetStateMachine(machine);
     }
     state().field3d48 = machine;
     virtual("initPetGlobalState", initGlobalState, machine);
-    call("loadPetStateNames", record(actor.stateMachine, "embedded pet state machine"), 1000, 86);
-    call("initPetLnzInfo", record(data().field1414, "LnzInfo"));
+    virtual("loadPetStateNames", createNativePetStateNames(actor, world).load,
+      record(actor.stateMachine, "embedded pet state machine"), 1000, 86);
+    virtual("initPetLnzInfo", createNativePetLnzCleanup(actor, world).clear, record(data().field1414, "LnzInfo"));
     signed(species, "species");
     if (species === 0 || species === 1) {
       const kind = species === 0 ? "Cat" : "Dog";
@@ -168,7 +176,7 @@ export function createNativePetStartup(actor, world) {
     memory.field491c = 0;
     memory.field4908 = y;
     if (typeof linezPath !== "string") fail("Linez path");
-    call("loadPetLinezFileStuff", linezPath);
+    virtual("loadPetLinezFileStuff", createNativePetLnzLoading(actor, world).load, linezPath);
     controls.setLowerLim(0x408, signed(data().field49c4, "horizontal lower limit"));
     controls.setUpperLim(0x408, signed(data().field49c8, "horizontal upper limit"));
     controls.setLowerLim(0x4c0, signed(data().field49cc, "vertical lower limit"));

@@ -1,14 +1,15 @@
 import { createNativeTextureImages } from "./native-texture-images.js";
 import { createNativeReferenceLink, destroyNativeReferenceArray,
   NATIVE_TEXTURE_CACHE_LINK_VTABLE } from "./native-reference-link.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 
 // Lookup491ca0, weak assignment492870, reserve4929d0 and initialization492ad0.
 // getNativeTextureCache() exposes globals669700/704/708 as field0/4/8.
 // compareNativeTexturePaths(leftBytes,rightBytes) is the synchronous CRT
 // _stricmp boundary, including its locale; it must return a signed integer.
-// allocateNativeTextureCache(bytes)/freeNativeTextureCache(array) are typed
-// platform allocation boundaries. Image allocation uses the existing
-// allocateNativePetConstruction/freeNativePetConstruction ABI.
+// allocateNativeTextureCache/freeNativeTextureCache optionally override cache
+// allocation. Defaults use the same generic heap as images; raw pointer/count
+// publication precedes any reached16-byte record projection.
 const fail = message => { throw new Error(`Native texture sources requires ${message}.`); };
 const record = value => {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail("live record");
@@ -28,6 +29,7 @@ const byte = value => {
   return value;
 };
 const entry = (array, index) => {
+  array = cacheView(array);
   if (!Array.isArray(array) || index < 0 || index >= array.length || index >= 1048576) fail("allocated cache entry");
   return record(array[index]);
 };
@@ -37,9 +39,28 @@ const prefix = texture => {
   return value;
 };
 
+const cacheViews = new WeakMap();
+const cacheView = value => value instanceof Uint8Array ? createNativeTextureCacheStorage(value) : value;
 export function createNativeTextureCacheStorage(backing) {
   if (!(backing instanceof Uint8Array) || backing.length % 16) fail("allocated 16-byte cache records");
-  return Array.from({ length: backing.length / 16 }, () => ({}));
+  const heap = nativeRuntimeMemoryFor(backing);
+  if (heap) heap.bytes(backing);
+  if (cacheViews.has(backing)) return cacheViews.get(backing);
+  const result = Array.from({ length: backing.length / 16 }, () => ({}));
+  Object.defineProperty(result, "backing", { value: backing });
+  if (heap) {
+    heap.bindView(result, heap.owner(backing));
+    for (let i = 0; i < result.length; i++) {
+      const bytes = heap.bytes(backing, i * 16, 16), reference = i === 0 ? backing : result[i];
+      Object.defineProperty(reference, "backing", { value: bytes });
+      heap.bindView(reference, heap.owner(backing)); result[i] = reference;
+      for (const offset of [0, 4, 8, 12]) Object.defineProperty(reference, `field${offset.toString(16)}`, {
+        enumerable: true, get: () => heap.readPointer(bytes, offset), set: value => heap.writePointer(bytes, offset, value),
+      });
+    }
+  }
+  cacheViews.set(backing, result);
+  return result;
 }
 
 export function createNativeTextureSources(world) {
@@ -80,14 +101,15 @@ export function createNativeTextureSources(world) {
     if (signed(requested) <= capacity) return cache;
     const old = pointer(cache.field0), grown = Math.max(1, (capacity * 2) | 0, requested);
     cache.field8 = grown;
-    const allocated = pointer(call("allocateNativeTextureCache", (grown * 16) >>> 0));
+    const allocated = pointer(call(world?.allocateNativeTextureCache === undefined ? "allocateNativePetConstruction" : "allocateNativeTextureCache", (grown * 16) >>> 0));
     const initializedCount = signed(cache.field4);
     cache.field0 = allocated;
     initialize(allocated, 0, initializedCount);
     const count = signed(cache.field4), destination = cache.field0;
     for (let i = 0; i < count; i++) assign(entry(destination, i), pointer(entry(old, i).fieldc));
-    destroyNativeReferenceArray(old, 0, signed(cache.field4), world);
-    if (!nil(old)) call("freeNativeTextureCache", old);
+    const retiredCount = signed(cache.field4);
+    if (retiredCount !== 0) destroyNativeReferenceArray(cacheView(old), 0, retiredCount, world);
+    if (!nil(old)) call(world?.freeNativeTextureCache === undefined ? "freeNativePetConstruction" : "freeNativeTextureCache", old);
     return cache;
   }
   function lookup(texture) {

@@ -1,3 +1,5 @@
+import { resolveNativeStack } from "./native-stack-storage.js";
+
 import { createNativeFudgerSetup } from "./native-fudger-setup.js";
 import { createNativeFudgerControls } from "./native-fudger-controls.js";
 import { nativeBallScreenPoint } from "./eyelids.js";
@@ -90,7 +92,7 @@ export function createNativeFrameRequests(actor, world) {
   };
   const active = () => {
     const data = object(actor?.stackReset, "stackReset");
-    return object(data.stacks?.[data.activeStack], "active stack");
+    return object(resolveNativeStack(data, data.activeStack), "active stack");
   };
   const scan = alignment => {
     let stack = active();

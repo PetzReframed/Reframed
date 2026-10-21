@@ -31,6 +31,8 @@ import { createNativeFudgerControls } from "./native-fudger-controls.js";
 // attachGazeReference(actor, offset, spriteKey), nextRandom(), getShlGlobals().
 // Sprite keys are nonempty strings or null, never actor objects. Points are {x,y}.
 // getShlGlobals returns native records with field2ac/2b0/2b4/2b8.
+// field2ac may be the shared byte-backed rectangle; its left member aliases
+// the same native DWORD. Existing scalar-field records remain supported.
 // Reference IDs: actor.scriptReferences.selfNodes maps "0x3378"/"0x3368" to
 // unique node IDs. Other nodes live in scriptReferences.nodes[id].field4/field8.
 // Self field4/field8 are ALIASES of execution.field337c/3380 or field336c/3370,
@@ -155,15 +157,20 @@ export function createNativeGazeCommands(actor, world) {
     state()[targetField] = target;
     if (target !== null) call("attachGazeReference", actor, Number(offset), target);
   };
+  const coordinate = (globals, name) => {
+    const value = record(globals, "ShlGlobals")[name];
+    return signed(name === "field2ac" && value !== null && typeof value === "object"
+      ? value.left : value, name);
+  };
   const randomCoordinate = (low, high) => {
     const random = call("nextRandom");
     if (!Number.isInteger(random) || random < 0 || random > 32767) fail("requires nextRandom in 0..32767");
     const upper = call("getShlGlobals"), lower = call("getShlGlobals"), origin = call("getShlGlobals");
-    const width = (signed(record(upper, "ShlGlobals")[high], high) -
-      signed(record(lower, "ShlGlobals")[low], low)) | 0;
+    const width = (coordinate(upper, high) -
+      coordinate(lower, low)) | 0;
     if (width === 0) fail("native random-point division by zero");
     const remainder = (random >> 2) % width;
-    return (signed(record(origin, "ShlGlobals")[low], low) + remainder) | 0;
+    return (coordinate(origin, low) + remainder) | 0;
   };
 
   function execute(opcode, readOperand, context) {

@@ -1,4 +1,5 @@
 import { createNativeTextureOwnership } from "./native-texture-ownership.js";
+import { nativeLnzClothingPointerView as pointerView, nativeLnzClothingPointerOwner as pointerOwner } from "./native-lnz-clothing-construction.js";
 
 // _LoadTextures454120 and owning-vector reserve42e010, initialize42c620,
 // destroy42c660. "clothesOnly" does NOT skip the initial all-ball copy pass.
@@ -40,8 +41,8 @@ export function createNativeBallzTextures(actor, world) {
   const root = node => object(object(node.fieldc).field184);
   const count = lnz => (signed(lnz.fieldc) + signed(lnz.field8)) | 0;
   function initialize(backing, start, length) {
-    for (let i = 0; i < length; i++) backing[slot(backing, start + i)] = 0;
-    for (let i = 0; i < length; i++) backing[slot(backing, start + i)] = null;
+    for (let i = 0; i < length; i++) { const slots = pointerView(backing); slots[slot(slots, start + i)] = 0; }
+    for (let i = 0; i < length; i++) { const slots = pointerView(backing); slots[slot(slots, start + i)] = null; }
   }
   function resize(node, requested) {
     const capacity = signed(node.field10e4);
@@ -53,14 +54,14 @@ export function createNativeBallzTextures(actor, world) {
       node.field10dc = allocated;
       initialize(allocated, 0, initialCount >>> 0);
       const copiedCount = signed(node.field10e0), destination = node.field10dc;
-      for (let i = 0; i < copiedCount; i++) ownership.copySlot(destination, i, old, i);
+      for (let i = 0; i < copiedCount; i++) ownership.copySlot(pointerView(destination), i, pointerView(old), i);
       const deletedCount = signed(node.field10e0) >>> 0;
-      for (let i = 0; i < deletedCount; i++) ownership.clearSlot(old, i);
-      if (!nil(old)) call("freeNativePetConstruction", old);
+      for (let i = 0; i < deletedCount; i++) ownership.clearSlot(pointerView(old), i);
+      if (!nil(old)) call("freeNativePetConstruction", pointerOwner(old));
     }
     const previous = signed(node.field10e0), backing = node.field10dc;
     if (requested > previous) initialize(backing, previous, (requested - previous) >>> 0);
-    else for (let i = requested; i < previous; i++) ownership.clearSlot(backing, i);
+    else for (let i = requested; i < previous; i++) ownership.clearSlot(pointerView(backing), i);
     node.field10e0 = requested;
   }
   function load(node, clothesOnly) {
@@ -69,11 +70,11 @@ export function createNativeBallzTextures(actor, world) {
     for (let i = 0; i < signed(node.field10e0); i++) {
       const lnz = object(node.field184);
       const textureIndex = signed(object(lnz.field8dc[slot(lnz.field8dc, i)]).field0);
-      if (textureIndex < 0) ownership.clearSlot(node.field10dc, i);
+      if (textureIndex < 0) ownership.clearSlot(pointerView(node.field10dc), i);
       else {
         const source = object(lnz.field8cc).field0;
-        if (nil(source) && textureIndex === 0) ownership.clearSlot(node.field10dc, i);
-        else ownership.copySlot(node.field10dc, i, source, textureIndex);
+        if (nil(source) && textureIndex === 0) ownership.clearSlot(pointerView(node.field10dc), i);
+        else ownership.copySlot(pointerView(node.field10dc), i, pointerView(source), textureIndex);
       }
     }
     if (!byte(clothesOnly)) return;
@@ -83,14 +84,14 @@ export function createNativeBallzTextures(actor, world) {
       if (color === 19 || color === 20) continue;
       const clothing = lnz.field3218;
       if (!nil(clothing) && byte(object(clothing).field18[slot(clothing.field18, i)])) continue;
-      const backing = node.field10dc, current = backing[slot(backing, i)];
+      const backing = pointerView(node.field10dc), current = backing[slot(backing, i)];
       if (nil(current)) continue;
       if (byte(object(current).field11c) && signed(current.field120) < 0) continue;
       ownership.clearSlot(backing, i);
       const owned = object(object(node.field184).field8cc);
       if (signed(owned.field4) <= 0 || nil(owned.field0)) continue;
-      const source = owned.field0, first = source[slot(source, 0)];
-      if (!nil(first) && byte(object(first).field11c)) ownership.copySlot(node.field10dc, i, source, 0);
+      const source = pointerView(owned.field0), first = source[slot(source, 0)];
+      if (!nil(first) && byte(object(first).field11c)) ownership.copySlot(pointerView(node.field10dc), i, source, 0);
     }
   }
   return { load };

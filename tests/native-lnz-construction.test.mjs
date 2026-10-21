@@ -244,12 +244,12 @@ test("source virtual +8 is a required late boundary, never guessed or silently i
   assert.deepEqual(events.at(-1), ["source"]);
 });
 
-test("missing and asynchronous nested consumers fail with completed prefix preserved", () => {
+test("missing backing and asynchronous nested consumers fail with completed prefix preserved", () => {
   const f = constructed(), { lnz } = f, clothing = {};
   lnz.field3218 = clothing;
   lnz.field35b0 = 777;
   lnz.field8 = 88;
-  assert.throws(() => f.api.reset(lnz), /destroyNativeLnzClothing/);
+  assert.throws(() => f.api.reset(lnz), /actual allocation byte backing/);
   assert.equal(lnz.field8, -1);
   assert.equal(lnz.field3218, clothing);
   assert.equal(lnz.field35b0, 777);

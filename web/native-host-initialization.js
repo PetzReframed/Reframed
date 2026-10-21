@@ -1,4 +1,5 @@
 import { createNativeScriptStorage } from "./native-script-storage.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 
 // InitHost 4c0790..4c08d2, OnceOnly option initialization 4c08e0..4c09b0.
 // Known Host/Alpo/Character/Pet tables use the same option reader and the actual
@@ -12,7 +13,8 @@ import { createNativeScriptStorage } from "./native-script-storage.js";
 // Shared allocateNativePetConstruction(bytes)/freeNativePetConstruction(value)
 // retain their actor-less ABI. Host fields and caller-owned byte backing remain
 // live. Vector elements are DWORD values/pointers, not cloned sprite records.
-const tables = new Set([0x5b6930, 0x5b54dc, 0x5b7614, 0x5b7df4]);
+const areaTables = new Set([0x5b590c, 0x5b7c54]);
+const tables = new Set([0x5b6930, 0x5b54dc, 0x5b7614, 0x5b7df4, ...areaTables]);
 const fail = name => { throw new Error(`Native Host initialization requires ${name}.`); };
 const record = (value, name) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
@@ -58,6 +60,7 @@ export function createNativeHostInitialization(actor, world) {
     if (world?.castNativeHost !== undefined) return call("castNativeHost", host, type);
     const address = host.field0?.address;
     if (!tables.has(address)) fail("castNativeHost for unknown RTTI");
+    if (areaTables.has(address)) return type === "Area" ? host : null;
     if (address === 0x5b6930 || type === "Area") return null;
     if (actor?.execution?.field3430 !== host) fail("owning AlpoSprite for embedded Host");
     return actor;
@@ -89,6 +92,7 @@ export function createNativeHostInitialization(actor, world) {
     if (!Array.isArray(array) || index < 0 || index >= array.length) fail("allocated Host pointer backing");
     return index;
   }
+  const pointers = allocation => nativeRuntimeMemoryFor(allocation)?.pointerWords(allocation) ?? allocation;
   function resize(host, count) {
     signed(count, "Host list count");
     const capacity = signed(host.field118, "Host list capacity");
@@ -99,18 +103,19 @@ export function createNativeHostInitialization(actor, world) {
       if (allocated !== null && (!allocated || typeof allocated !== "object")) fail("allocation or null");
       const length = signed(host.field114, "Host list length");
       host.field110 = allocated;
-      storage.zeroWords(allocated, length);
-      const copied = signed(host.field114, "Host copy length"), destination = host.field110;
+      storage.zeroWords(pointers(allocated), length);
+      const copied = signed(host.field114, "Host copy length"), destination = pointers(host.field110), source = pointers(old);
       for (let i = 0; i < copied; i++) {
         if (i >= 1048576) fail("bounded Host pointer walk");
-        destination[slot(destination, i)] = old[slot(old, i)];
+        const value = source[slot(source, i)];
+        destination[slot(destination, i)] = value;
       }
       signed(host.field114, "Host free length");
       if (old === undefined) fail("old Host allocation");
-      if (old !== null) invoke("freeNativePetConstruction", old);
+      if (old !== null) invoke("freeNativePetConstruction", nativeRuntimeMemoryFor(old)?.owner(old) ?? old);
     }
     const length = signed(host.field114, "Host list length");
-    const destination = length < count ? host.field110 : null;
+    const destination = length < count ? pointers(host.field110) : null;
     for (let i = length; i < count; i++) {
       if (i - length >= 1048576) fail("bounded Host pointer walk");
       destination[slot(destination, i)] = 0;

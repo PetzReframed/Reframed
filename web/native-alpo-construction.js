@@ -2,6 +2,9 @@ import {
   createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
 } from "./native-reference-link.js";
 import { createNativeScriptSpriteConstruction } from "./native-script-sprite-construction.js";
+import { nativeActorDwords } from "./native-actor-storage.js";
+import { createNativeUpdateInterfaceConstruction, NATIVE_UPDATE_INTERFACE_VTABLE,
+  NATIVE_UPDATE_INTERFACE_HEAD_VTABLE } from "./native-update-interface-construction.js";
 
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -33,7 +36,7 @@ const table = address => Object.freeze({ address });
 export const NATIVE_ALPO_CONSTRUCTION_VTABLES = Object.freeze({
   root: table(0x5b5510), update: table(0x5b54dc), member364c: table(0x5b54cc),
   head: table(0x5b54bc), linkHead: table(0x5a76d0),
-  baseUpdate: table(0x5b6930), baseUpdateHead: table(0x5b6920),
+  baseUpdate: NATIVE_UPDATE_INTERFACE_VTABLE, baseUpdateHead: NATIVE_UPDATE_INTERFACE_HEAD_VTABLE,
   base364c: table(0x5b5814), attachment: table(0x5b5800),
   spriteReference: NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
 });
@@ -110,6 +113,7 @@ export function createNativeAlpoConstruction(actor, world) {
     return index;
   }
   function zero(array, count, start = 0) {
+    array = nativeActorDwords(array);
     for (let i = 0; i < count; i++) {
       if (i >= 1048576) fail("bounded DWORD walk");
       array[slot(array, start + i)] = 0;
@@ -125,11 +129,11 @@ export function createNativeAlpoConstruction(actor, world) {
     s[key(base)] = storage;
     zero(storage, ((count << 4) >>> 0) / 4);
     const copyCount = integer(s[key(base + 4)], "vector copy count");
-    const destination = s[key(base)];
+    const destination = nativeActorDwords(s[key(base)]), source = nativeActorDwords(old);
     for (let i = 0; i < copyCount; i++) {
       if (i >= 262144) fail("bounded rectangle walk");
       for (const j of [0, 2, 1, 3]) {
-        const value = old[slot(old, i * 4 + j)];
+        const value = source[slot(source, i * 4 + j)];
         destination[slot(destination, i * 4 + j)] = value;
       }
     }
@@ -150,17 +154,9 @@ export function createNativeAlpoConstruction(actor, world) {
       alias(s, key(0x3430 + offset), update, key(offset));
     }
     for (const offset of [8, 0x109, 0x10a]) alias(s, flag(0x3430 + offset), update, flag(offset));
-    vector(0x3540);
-    const vbtable = update.field4;
-    update.field0 = tables.baseUpdate;
-    headFrom(0x3434, vbtable).field0 = tables.baseUpdateHead;
-    bytes(update, "field9", 256, 1);
-    bytes(update, "field11c", 256, 1);
-    update.flag8 = 0;
-    update.flag109 = 0;
-    update.flag10a = 0;
-    update.field10c = 0;
-    update.field114 = 0;
+    createNativeUpdateInterfaceConstruction(world, {
+      resolveHead: (_receiver, relative) => member(0x3430 + relative),
+    }).construct(update, 0);
   }
   function constructIdentity() {
     const s = state();

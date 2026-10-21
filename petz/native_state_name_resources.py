@@ -1,0 +1,64 @@
+"""Verified application state-name resources, imported as data without executable code."""
+
+from base64 import b64encode
+from hashlib import sha256
+
+from petz.assets import AssetError, AssetStore
+from petz.cursor import ORIGINAL_SHA256
+
+STATE_NAME_BUNDLE_FILE = "state-name-resources.bin"
+_HEADER = b"P5STATENAMES\x01" + bytes.fromhex(ORIGINAL_SHA256)
+_SOURCES = (
+    ("STBL", "1000", 2487392, 2249, "e223d20f75f8a62943ae24d4e8bbb40e3e2ad394dedf3f263fbe131eb0ed6511"),
+    ("STBL", "3000", 2490096, 1125, "482f76d4ad375bfe7759eb227f867af4523aed17c50d62e326ae0a28fda3ad91"),
+)
+
+
+def decode_state_name_resources(data: bytes) -> tuple[bytes, bytes]:
+    if not data.startswith(_HEADER) or len(data) != len(_HEADER) + sum(source[3] for source in _SOURCES):
+        raise AssetError("Invalid application state-name bundle header, provenance or length")
+    offset = len(_HEADER)
+    resources = []
+    for kind, name, _, size, checksum in _SOURCES:
+        payload = data[offset:offset + size]
+        if sha256(payload).hexdigest() != checksum:
+            raise AssetError(f"Application state-name resource checksum mismatch: {kind}/{name}")
+        resources.append(payload)
+        offset += size
+    return resources[0], resources[1]
+
+
+def extract_state_name_resources(assets: AssetStore) -> bytes:
+    pe = assets.pe(assets.root / "Petz 5.exe")
+    if sha256(pe.data).hexdigest() != ORIGINAL_SHA256:
+        raise AssetError("Application state-name extraction requires the verified original executable")
+    resources = []
+    for kind, name, offset, size, _ in _SOURCES:
+        matches = [r for r in pe.resources if (r.kind, r.name, r.language) == (kind, name, "1033")]
+        if len(matches) != 1 or (matches[0].offset, matches[0].size) != (offset, size):
+            raise AssetError(f"Application state-name resource identity mismatch: {kind}/{name}")
+        resources.append(pe.data[offset:offset + size])
+    bundle = _HEADER + b"".join(resources)
+    decode_state_name_resources(bundle)
+    return bundle
+
+
+def native_state_name_sources(assets: AssetStore) -> dict:
+    path = assets.root / STATE_NAME_BUNDLE_FILE
+    if path.is_file():
+        data = path.read_bytes()
+    elif (assets.root / "Petz 5.exe").is_file():
+        data = extract_state_name_resources(assets)
+    else:
+        raise AssetError("Application state-name resources are missing; run the asset importer with --state-names-only")
+    payloads = decode_state_name_resources(data)
+    return {
+        "format": "petz-native-state-names-v1",
+        "source": "Petz 5.exe",
+        "sourceSha256": ORIGINAL_SHA256,
+        "resources": [
+            {"kind": kind, "name": name, "language": "1033", "offset": offset, "size": size,
+             "sha256": checksum, "encoded": b64encode(payload).decode("ascii")}
+            for (kind, name, offset, size, checksum), payload in zip(_SOURCES, payloads)
+        ],
+    }

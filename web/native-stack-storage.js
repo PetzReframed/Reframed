@@ -1,0 +1,55 @@
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+
+// Explicit Stack48d4d0 storage, never selected by the platform allocator.
+// Native pointers remain in +08/+30 tables and +9c; numeric Array views let
+// instruction consumers read/write the same allocated DWORD bytes.
+const stacks = new WeakSet(), wordViews = new WeakMap();
+export const NATIVE_STACK_VTABLE = Object.freeze({ address: 0x5ab464 });
+export function nativeStackWords(allocation) {
+  const heap = nativeRuntimeMemoryFor(allocation);
+  if (!heap) return allocation;
+  const bytes = heap.bytes(allocation);
+  if (bytes.byteLength % 4 || bytes.byteOffset % 4) throw new Error("Native stack storage requires aligned DWORD backing.");
+  if (wordViews.has(allocation)) return wordViews.get(allocation);
+  const view = new Array(bytes.byteLength / 4);
+  Object.defineProperty(view, "backing", { value: bytes });
+  for (let i = 0; i < view.length; i++) Object.defineProperty(view, i, {
+    enumerable: true,
+    get: () => { const raw = heap.bytes(bytes, i * 4, 4); return new DataView(raw.buffer, raw.byteOffset, 4).getInt32(0, true); },
+    set: value => { const raw = heap.bytes(bytes, i * 4, 4); new DataView(raw.buffer, raw.byteOffset, 4).setInt32(0, value, true); },
+  });
+  heap.bindView(view, heap.owner(allocation)); wordViews.set(allocation, view);
+  return view;
+}
+
+export function nativeStackStorage(allocation) {
+  const heap = nativeRuntimeMemoryFor(allocation);
+  if (!heap || stacks.has(allocation)) return allocation;
+  const bytes = heap.bytes(allocation);
+  if (bytes.byteLength < 0xa4) throw new Error("Native stack storage requires 0xa4 allocated bytes.");
+  const words = nativeStackWords(allocation);
+  for (const offset of [4, 0x58, 0x84, 0x88, 0x8c, 0x90, 0x94, 0x98, 0xa0]) {
+    Object.defineProperty(allocation, `field${offset.toString(16)}`, {
+      enumerable: true, get: () => words[offset / 4], set: value => { words[offset / 4] = value; },
+    });
+  }
+  Object.defineProperty(allocation, "field0", {
+    enumerable: true, get: () => heap.readPointer(allocation, 0), set: value => heap.writePointer(allocation, 0, value),
+  });
+  Object.defineProperty(allocation, "words", {
+    enumerable: true, get: () => nativeStackWords(heap.readPointer(allocation, 0x9c)),
+    set: value => heap.writePointer(allocation, 0x9c, value),
+  });
+  for (const [name, offset] of [["savedStates", 8], ["savedWords", 0x30]]) {
+    Object.defineProperty(allocation, name, { value: heap.pointerWords(allocation, offset, 10) });
+  }
+  Object.defineProperty(allocation, "savedPositions", { value: nativeStackWords(bytes.subarray(0x5c, 0x84)) });
+  stacks.add(allocation);
+  return allocation;
+}
+
+// Runtime slots contain actual pointers. Legacy serialized trace inputs retain
+// their explicit registry IDs until they enter the native runtime.
+export function resolveNativeStack(records, reference) {
+  return nativeRuntimeMemoryFor(reference) ? nativeStackStorage(reference) : records?.stacks?.[reference];
+}

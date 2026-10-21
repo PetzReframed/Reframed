@@ -1,0 +1,277 @@
+import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
+  NATIVE_REFERENCE_LINK_BASE_VTABLE } from "./native-reference-link.js";
+import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from "./native-alpo-construction.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+
+// 4c1fd0 Add/4c21c0 Remove, 4cda10 ordinals and reached41b990(flags2)
+// ->4c0c90 depth-first enumeration. Original full-body/effect pins in Python.
+// Scene is the actual UpdateInterface receiver (standalone or embedded Host).
+// Its field110/114/118 is the owning actor-pointer vector. Actor attachment
+// lives ONLY in execution.field3b58.fieldc; flat3b64 is the same native cell.
+// Scene reference adjustment uses scene.field4.field4+4, not Sprite+130.
+// resolveWorldSceneReferenceHead(scene,relativeOffset) may map derived hosts;
+// standalone constructed hosts expose their head as field21c directly.
+//
+// All synchronous services retain this=world, without implicit actor prefix:
+// allocateNativePetConstruction(bytes), freeNativePetConstruction(owner),
+// resolveReferenceLinkHead(actor,relativeOffset) (existing Sprite API),
+// notifyNativeSceneMembership(scene,slot,actor) for unknown scene+28/+2c,
+// notifyNativeActorSceneMembership(actor,slot,scene,...args) for unknown actor
+// +1fc/+200, or reached Alpo carried/held-reference notification4cefd0.
+// Known baseHost +28/+2c is actual RET4; known Alpo/Utility +1fc/+200 retains
+// the actual null-reference fast path. No unknown virtual silently succeeds.
+// isNativeSceneActorUnavailable(actor) overrides +68 for enumeration; known
+// Alpo/Character/Pet/Utility tables read flag1c8 (420c90).
+// Non-native contract failures retain completed stores/temporary ownership;
+// integer nativeCode exceptions invoke only the original active cleanup.
+const fail = name => { throw new Error(`Native scene membership requires ${name}.`); };
+const object = (value, name) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
+  return value;
+};
+const nil = value => value === null || value === 0;
+const signed = (value, name = "signed DWORD") => {
+  if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) fail(name);
+  return value;
+};
+const byte = value => {
+  if (typeof value === "boolean") return Number(value);
+  if (!Number.isInteger(value) || value < 0 || value > 255) fail("byte flag");
+  return value;
+};
+const state = actor => object(object(actor, "actor").execution, "actor.execution");
+const attachment = actor => object(state(actor).field3b58, "constructed actor scene reference");
+const pointers = storage => nativeRuntimeMemoryFor(storage)?.pointerWords(storage) ?? storage;
+const slot = (storage, index) => {
+  storage = pointers(storage);
+  if (!Array.isArray(storage) || !Number.isInteger(index) || index < 0 || index >= storage.length) fail("allocated pointer slot");
+  return index;
+};
+const at = (storage, index) => pointers(storage)[slot(storage, index)];
+const put = (storage, index, value) => { pointers(storage)[slot(storage, index)] = value; };
+function sceneVector(scene) {
+  const vector = {};
+  for (const [field, source] of [["field0", "field110"], ["field4", "field114"], ["field8", "field118"]]) {
+    Object.defineProperty(vector, field, { get: () => scene[source], set: value => { scene[source] = value; } });
+  }
+  return vector;
+}
+
+export function createNativeSceneMembership(world) {
+  const links = createNativeReferenceLink(world);
+  const call = (name, ...args) => {
+    if (typeof world?.[name] !== "function") fail(name);
+    const result = world[name].call(world, ...args);
+    if (result && typeof result.then === "function") fail(`synchronous ${name}`);
+    return result;
+  };
+  const allocate = bytes => {
+    const result = call("allocateNativePetConstruction", bytes);
+    if (result !== null && (!result || typeof result !== "object")) fail("allocation or null");
+    return result;
+  };
+  const release = pointer => {
+    if (!nil(pointer)) call("freeNativePetConstruction", nativeRuntimeMemoryFor(pointer)?.owner(pointer) ?? pointer);
+  };
+  const nativeError = error => Number.isInteger(error?.nativeCode);
+  const temporary = () => {
+    const reference = { field0: NATIVE_SPRITE_REFERENCE_LINK_VTABLE, fieldc: null };
+    reference.field4 = reference; reference.field8 = reference;
+    return reference;
+  };
+  function retire(reference, installBase, repairSelf) {
+    const next = reference.field4;
+    if (installBase) reference.field0 = NATIVE_REFERENCE_LINK_BASE_VTABLE;
+    if (next !== reference) {
+      object(next, "next reference").field8 = reference.field8;
+      object(reference.field8, "previous reference").field4 = reference.field4;
+      if (repairSelf) { reference.field8 = reference; reference.field4 = reference; }
+    }
+  }
+  function reserve(vector, capacity) {
+    const old = vector.field0;
+    vector.field8 = capacity;
+    const allocation = allocate((capacity * 4) >>> 0);
+    const count = signed(vector.field4);
+    vector.field0 = allocation;
+    for (let i = 0; i < count; i++) put(allocation, i, 0);
+    const copied = signed(vector.field4), destination = vector.field0;
+    for (let i = 0; i < copied; i++) {
+      const value = at(old, i);
+      put(destination, i, value);
+    }
+    release(old);
+  }
+  function grow(vector, needed) {
+    if (needed > signed(vector.field8)) reserve(vector, Math.max(needed, 1, (signed(vector.field8) * 2) | 0));
+  }
+  function appendSlot(vector, captureBeforeCount) {
+    grow(vector, (signed(vector.field4) + 1) | 0);
+    const count = (signed(vector.field4) + 1) | 0;
+    let output;
+    if (captureBeforeCount) output = vector.field0;
+    vector.field4 = count;
+    if (!captureBeforeCount) output = vector.field0;
+    const index = slot(output, count - 1);
+    put(output, index, 0);
+    return { output, index };
+  }
+  function sceneNotification(scene, offset, actor) {
+    if (world?.notifyNativeSceneMembership !== undefined) return call("notifyNativeSceneMembership", scene, offset, actor);
+    if (scene.field0?.address === 0x5b6930) return; // 4ad580 RET4
+    if ([0x5b590c, 0x5b7c54].includes(scene.field0?.address)) {
+      if (offset === 0x28) return; // Area/Crib4ad580 RET4
+      if (offset === 0x2c) {
+        const current = object(world?.global66a810, "canonical global66a810").field4.fieldc;
+        if (nil(current) || current !== scene) return; //4af990 guard
+        return call("removeNativeSceneActorGraphics", actor); //48d110
+      }
+    }
+    call("notifyNativeSceneMembership", scene, offset, actor);
+  }
+  function actorNotification(actor, offset, scene) {
+    const args = offset === 0x200 ? [scene, 0, 0] : [scene];
+    if (world?.notifyNativeActorSceneMembership !== undefined) return call("notifyNativeActorSceneMembership", actor, offset, ...args);
+    if ([0x5b5510, 0x5bbe20].includes(state(actor).field0?.address)) {
+      const reference = object(state(actor)[offset === 0x200 ? "field3c2c" : "field3c3c"], "constructed held reference");
+      if (nil(reference.fieldc)) return; // 4a7ef0/4a7e70 first actual branch
+    }
+    call("notifyNativeActorSceneMembership", actor, offset, ...args);
+  }
+  function assignScene(actor, scene) {
+    const reference = attachment(actor);
+    if (reference.fieldc === scene) return;
+    links.detach(reference);
+    reference.fieldc = scene;
+    if (!nil(scene)) {
+      const adjusted = (signed(object(scene.field4, "scene virtual-base table").field4) + 4) | 0;
+      if (reference.field0 === NATIVE_ALPO_CONSTRUCTION_VTABLES.attachment) {
+        const head = world?.resolveWorldSceneReferenceHead === undefined
+          ? object(scene[`field${adjusted.toString(16)}`], "constructed adjusted scene head")
+          : call("resolveWorldSceneReferenceHead", scene, adjusted);
+        links.link(reference, head);
+      } else call("linkBallStateResource", reference, reference.field0, scene, adjusted);
+    }
+  }
+  function add(scene, actor, index) {
+    if (attachment(actor).fieldc === scene) return actor;
+    object(scene, "scene receiver");
+    const fixed = byte(scene.flag109) !== 0, reference = temporary();
+    let active = true;
+    state(actor).field3b74 = fixed ? signed(index, "scene slot") : signed(scene.field114);
+    try {
+      links.assign(reference, actor);
+      if (fixed) {
+        const output = scene.field110, value = reference.fieldc;
+        active = false; // native EH scope ends before fixed-slot store
+        put(output, signed(index), value);
+        retire(reference, true, true);
+      } else {
+        const value = reference.fieldc;
+        const out = appendSlot(sceneVector(scene), false);
+        put(out.output, out.index, value);
+        active = false;
+        retire(reference, true, true);
+      }
+    } catch (error) {
+      if (active && nativeError(error)) links.destroy(reference, 0);
+      throw error;
+    }
+    sceneNotification(scene, 0x28, actor);
+    assignScene(actor, scene);
+    actorNotification(actor, 0x1fc, scene);
+    return actor;
+  }
+  function remove(scene, actor) {
+    const reference = temporary();
+    try {
+      links.assign(reference, actor);
+      object(scene, "scene receiver");
+      const count = signed(scene.field114);
+      if (count > 0) {
+        const output = scene.field110, target = reference.fieldc;
+        for (let i = 0; i < count; i++) if (at(output, i) === target) { put(output, i, 0); break; }
+      }
+      sceneNotification(scene, 0x2c, actor);
+      const attached = attachment(actor);
+      if (!nil(attached.fieldc)) { links.detach(attached); attached.fieldc = null; }
+      actorNotification(actor, 0x200, scene);
+      // Native inlined normal destructor repairs neighbors only.
+      retire(reference, false, false);
+      return actor;
+    } catch (error) {
+      if (nativeError(error)) links.destroy(reference, 0);
+      throw error;
+    }
+  }
+  function unavailable(actor) {
+    if (world?.isNativeSceneActorUnavailable !== undefined) return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
+    const s = state(actor);
+    if ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20].includes(s.field0?.address)) return byte(s.flag1c8) !== 0;
+    return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
+  }
+  // Reached flags=2 specialization, with the original capacity pre-reserve,
+  // predicate-before-append and post-predicate child reloads. No sort/copy of
+  // the source tree, no suppression of native null-after-callback faults.
+  function enumerate(scene, vector) {
+    object(scene, "enumerated Host");
+    const count = signed(scene.field114), before = signed(vector.field4);
+    if (count === 0) return 0;
+    const capacity = Math.max((count + before) | 0, (before * 2) | 0);
+    if (capacity > signed(vector.field8)) reserve(vector, capacity);
+    for (let i = 0; i < signed(scene.field114); i++) {
+      const child = at(scene.field110, i);
+      if (nil(child)) continue;
+      if (!unavailable(child)) {
+        const source = scene.field110;
+        slot(source, i); // captured source slot before reserve
+        const out = appendSlot(vector, true);
+        const value = at(source, i);
+        put(out.output, out.index, value);
+      }
+      const childAfter = at(scene.field110, i);
+      const nested = object(state(childAfter).field3430, "constructed nested Host");
+      if (byte(nested.flag8) !== 0) enumerate(nested, vector);
+    }
+    return (signed(vector.field4) - before) | 0;
+  }
+  function collectSnapshot(scene, vector) {
+    const temporary = { field0: null, field4: 0, field8: 0 };
+    temporary.field0 = allocate(0);
+    try {
+      enumerate(scene, temporary);
+      if (signed(temporary.field4) !== 0) {
+        const count = signed(vector.field4);
+        const capacity = Math.max((count * 2) | 0, (count + signed(temporary.field4)) | 0);
+        if (capacity > signed(vector.field8)) reserve(vector, capacity);
+        for (let i = 0; i < signed(temporary.field4); i++) {
+          const value = at(temporary.field0, i);
+          const out = appendSlot(vector, false);
+          put(out.output, out.index, value);
+        }
+      }
+    } catch (error) {
+      if (nativeError(error)) release(temporary.field0);
+      throw error;
+    }
+    release(temporary.field0);
+  }
+  function collectOrdinals(manager) {
+    const initial = object(object(manager, "manager").field4, "current scene reference").fieldc;
+    if (nil(initial)) return;
+    const output = { field0: null, field4: 0, field8: 0 };
+    output.field0 = allocate(0);
+    try {
+      // 4cda68 reads GLOBAL66a820 after allocation, not the captured argument.
+      const global = object(world?.global66a810, "global66a810");
+      const current = object(global.field4, "global current scene reference").fieldc;
+      collectSnapshot(current, output);
+      for (let i = 0; i < signed(output.field4); i++) state(at(output.field0, i)).field3b94 = i;
+    } catch (error) {
+      if (nativeError(error)) release(output.field0);
+      throw error;
+    }
+    release(output.field0);
+  }
+  return { add, remove, collectOrdinals };
+}

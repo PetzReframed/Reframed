@@ -1,3 +1,5 @@
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+
 // Original Petz 5.exe SHA-256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab
 // Stack::SaveState 0048d780..0048d7eb (108 bytes):
@@ -28,8 +30,9 @@
 // Uncopied backing tails and other properties remain untouched. Neither helper
 // compresses, initializes missing fields, resets cursors, or grows words.
 // SHL 2 / SHR 2 makes the data count field90 & 0x3fffffff, not a signed clamp.
-// Full-state indices outside 0..9 and copies over 1,048,576 words are rejected
-// rather than emulating native out-of-struct memory corruption or huge allocs.
+// Full-state indices outside0..9 remain explicit backing boundaries. Legacy
+// Array traces retain their1,048,576-word budget; shared heap copies use actual
+// allocated backing and the native wrapped DWORD byte count.
 const headerFields = ["field84", "field88", "field8c", "field90", "field94", "field98"];
 const fail = message => { throw new Error(`Native stack state malformed memory: ${message}.`); };
 const integer = (value, name) => {
@@ -66,6 +69,7 @@ const count = stack => {
   if (size > 1048576) fail("copy exceeded the 1048576-word budget");
   return size;
 };
+const heapCount = stack => integer(stack.field90, "field90") & 0x3fffffff;
 const slot = (stack, name, depth) => {
   index(depth);
   return array(stack[name], name);
@@ -77,8 +81,65 @@ const copy = (source, destination, length) => {
   }
 };
 
+// Runtime storage copies the original DWORDs, including pointer tokens and
+// untouched cursor cells. Resolve pointers only when the native body dereferences
+// them. In particular, a zero-length copy does not inspect either pointer.
+function copyHeapWords(heap, destination, destinationOffset, source, sourceOffset, length) {
+  for (let i = 0; i < length; i++) {
+    const input = heap.bytes(source, sourceOffset + i * 4, 4);
+    const word = new DataView(input.buffer, input.byteOffset, 4).getUint32(0, true);
+    const output = heap.bytes(destination, destinationOffset + i * 4, 4);
+    new DataView(output.buffer, output.byteOffset, 4).setUint32(0, word, true);
+  }
+}
+function saveHeapState(stack, heap) {
+  //48d787 allocates before reading the live depth or validating its destination.
+  const allocation = heap.hostServices.allocateNativePetConstruction(0x48);
+  let depth = integer(stack.field4, "field4");
+  slot(stack, "savedStates", depth)[depth] = allocation;
+  depth = integer(stack.field4, "field4");
+  copyHeapWords(heap, slot(stack, "savedStates", depth)[depth], 0, stack, 0x58, 18);
+  const words = heap.hostServices.allocateNativePetConstruction(heapCount(stack) * 4);
+  depth = integer(stack.field4, "field4");
+  slot(stack, "savedWords", depth)[depth] = words;
+  const length = heapCount(stack);
+  depth = integer(stack.field4, "field4");
+  const destinations = slot(stack, "savedWords", depth);
+  if (length !== 0) {
+    const source = heap.readPointer(stack, 0x9c), destination = destinations[depth];
+    copyHeapWords(heap, destination, 0, source, 0, length);
+  }
+  stack.field4 = (integer(stack.field4, "field4") + 1) | 0;
+}
+function restoreHeapState(stack, heap) {
+  let depth = (integer(stack.field4, "field4") - 1) | 0;
+  stack.field4 = depth;
+  copyHeapWords(heap, stack, 0x58, slot(stack, "savedStates", depth)[depth], 0, 18);
+  depth = integer(stack.field4, "field4");
+  const headers = slot(stack, "savedStates", depth), header = headers[depth];
+  if (header !== null) {
+    heap.hostServices.freeNativePetConstruction(header);
+    headers[depth] = null;
+  }
+  const length = heapCount(stack);
+  depth = integer(stack.field4, "field4");
+  const sources = slot(stack, "savedWords", depth);
+  if (length !== 0) {
+    const destination = heap.readPointer(stack, 0x9c), source = sources[depth];
+    copyHeapWords(heap, destination, 0, source, 0, length);
+  }
+  depth = integer(stack.field4, "field4");
+  const saved = slot(stack, "savedWords", depth), words = saved[depth];
+  if (words !== null) {
+    heap.hostServices.freeNativePetConstruction(words);
+    saved[depth] = null;
+  }
+}
+
 export function saveNativeStackState(stack) {
   record(stack);
+  const heap = nativeRuntimeMemoryFor(stack);
+  if (heap) return saveHeapState(stack, heap);
   let depth = integer(stack.field4, "field4");
   slot(stack, "savedStates", depth)[depth] = new Array(18);
   depth = integer(stack.field4, "field4");
@@ -105,6 +166,8 @@ export function saveNativeStackState(stack) {
 
 export function restoreNativeStackState(stack) {
   record(stack);
+  const heap = nativeRuntimeMemoryFor(stack);
+  if (heap) return restoreHeapState(stack, heap);
   let depth = (integer(stack.field4, "field4") - 1) | 0;
   stack.field4 = depth;
   const header = slot(stack, "savedStates", depth)[depth];

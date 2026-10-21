@@ -1,3 +1,4 @@
+import { createNativePetScriptLoading } from "./native-pet-script-loading.js";
 import { createNativePetInitialization } from "./native-pet-initialization.js";
 import { createNativePetStartup } from "./native-pet-startup.js";
 import { createNativePetState } from "./native-pet-state.js";
@@ -8,6 +9,17 @@ import { createNativeHostInitialization } from "./native-host-initialization.js"
 import { createNativeGoalTokens } from "./native-petting-cleanup.js";
 import { createNativeAlpoInitialization } from "./native-alpo-initialization.js";
 import { createNativeGoalInsertion } from "./native-goal-insertion.js";
+import { createNativePetUtilitySprites } from "./native-pet-utility-sprites.js";
+import { createNativePetStartupInfo } from "./native-pet-startup-info.js";
+import { nativePetzInfoTraits } from "./native-petz-info-storage.js";
+import { createNativeTraitMapping } from "./native-trait-mapping.js";
+import { createNativePetBiorhythms } from "./native-pet-biorhythms.js";
+import { createNativePetLnzGeometry } from "./native-pet-lnz-geometry.js";
+import { createNativePetIdentityInfo } from "./native-pet-identity-info.js";
+import { createNativePetDramaStartup } from "./native-pet-drama-startup.js";
+import { createNativePetMatchmaker } from "./native-pet-matchmaker.js";
+import { createNativePersonalityStartup } from "./native-personality-startup.js";
+import { createNativeGenomeStartup } from "./native-genome-startup.js";
 
 // InitPetSprite 4d1a50..4d268c. This is the original orchestration, not a loader
 // substitute. Resource, genetics, personality, diagnostics and world operations
@@ -60,6 +72,13 @@ export function createNativePetBootstrap(actor, world) {
   const shellFlag = (value, name) => byte(record(value, "shell")[name], `shell.${name}`) !== 0;
   const links = createNativeReferenceLink(world);
   const startup = createNativePetStartup(actor, world);
+  const identity = createNativePetIdentityInfo(world);
+  const genomeStartup = createNativeGenomeStartup(actor, world);
+  const identityConstructors = {
+    constructPetStartupText: identity.constructText,
+    constructPetStartupComment: identity.constructComment,
+    constructPetStartupGenome: genomeStartup.construct,
+  };
   const time = () => signed(invoke("nextUnixTime", null), "time(NULL)");
   function allocate(bytes) {
     const value = invoke("allocateNativePetConstruction", bytes);
@@ -69,7 +88,9 @@ export function createNativePetBootstrap(actor, world) {
   function construct(bytes, name, ...args) {
     const allocation = allocate(bytes);
     if (allocation === null) return null;
-    if (call(name, allocation, ...args) !== allocation) fail(`${name} returning its receiver`);
+    const result = identityConstructors[name]
+      ? use(name, identityConstructors[name], allocation, ...args) : call(name, allocation, ...args);
+    if (result !== allocation) fail(`${name} returning its receiver`);
     return allocation;
   }
   function temporary(target) {
@@ -84,7 +105,9 @@ export function createNativePetBootstrap(actor, world) {
   }
   function personalityOperation(name, target) {
     const ref = temporary(target);
-    const result = call(name, record(state().field3d44, "Personality"), ref);
+    const owner = record(state().field3d44, "Personality");
+    const personality = createNativePersonalityStartup(world);
+    const result = use(name, name === "petStartupKnowsSprite" ? personality.knows : personality.learn, owner, ref);
     retire(ref);
     return result;
   }
@@ -130,7 +153,7 @@ export function createNativePetBootstrap(actor, world) {
       let info = null;
       if (allocation !== null) {
         const sex = byte(data().flag5bbb0, "sex");
-        info = call("constructPetStartupAncestry", allocation, sex, 1);
+        info = use("constructPetStartupAncestry", identity.constructAncestry, allocation, sex, 1);
         if (info !== allocation) fail("ancestry constructor returning its receiver");
       }
       const source = loadInfo.field320, destination = record(info, "ancestry").field1c;
@@ -139,10 +162,10 @@ export function createNativePetBootstrap(actor, world) {
       const input = new DataView(source.buffer, source.byteOffset, 16);
       const output = new DataView(destination.buffer, destination.byteOffset, 16);
       for (let offset = 0; offset < 16; offset += 4) output.setUint32(offset, input.getUint32(offset, true), true);
-      call("setPetStartupAncestryName", info, loadInfo.field2);
-      call("setPetStartupAncestryBreed", info, loadInfo.field102);
-      const adopter = call("getPetStartupText", data().field5bbb8);
-      call("setPetStartupAncestryAdopter", info, adopter);
+      use("setPetStartupAncestryName", identity.setAncestryName, info, loadInfo.field2);
+      use("setPetStartupAncestryBreed", identity.setAncestryBreed, info, loadInfo.field102);
+      const adopter = use("getPetStartupText", identity.getText, data().field5bbb8);
+      use("setPetStartupAncestryAdopter", identity.setAncestryAdopter, info, adopter);
       data().field5bbb4 = info;
     }
   }
@@ -150,12 +173,12 @@ export function createNativePetBootstrap(actor, world) {
     if (!pointer(data().field5bb88, "genome")) {
       const genome = construct(0x18, "constructPetStartupGenome");
       data().field5bb88 = genome;
-      call("createPetStartupGenome", data().field5bb88);
+      use("createPetStartupGenome", genomeStartup.create, data().field5bb88);
       let owner = data();
-      const spriteAttitudes = call("createPetStartupSpriteAttitudes", owner.field5bb88);
+      const spriteAttitudes = use("createPetStartupSpriteAttitudes", genomeStartup.createSpriteAttitudes, owner.field5bb88);
       owner.field5bb80 = spriteAttitudes;
       owner = data();
-      const goalAttitudes = call("createPetStartupBehaviorAttitudes", owner.field5bb88);
+      const goalAttitudes = use("createPetStartupBehaviorAttitudes", genomeStartup.createBehaviorAttitudes, owner.field5bb88);
       owner.field5bb84 = goalAttitudes;
     }
     if (!pointer(data().field5bbb8, "TextInfo")) {
@@ -171,7 +194,7 @@ export function createNativePetBootstrap(actor, world) {
     let ref, result = null;
     if (personality !== null) {
       ref = temporary(actor);
-      result = call("constructPetStartupPersonality", personality, ref);
+      result = use("constructPetStartupPersonality", createNativePersonalityStartup(world).construct, personality, ref);
       if (result !== personality) fail("personality constructor returning its receiver");
     }
     state().field3d44 = result;
@@ -258,43 +281,45 @@ export function createNativePetBootstrap(actor, world) {
     }
     state().flag365c = 1; state().flag365e = 1; state().flag3660 = 1;
     use("setStateMachine", startup.setStateMachine, species);
-    call("setPetUtilitySprites");
+    use("setPetUtilitySprites", () => createNativePetUtilitySprites(actor, world).setup());
     use("setFudgerValues", startup.setFudgerValues);
     use("setBaseVariables", startup.setBaseVariables, linezPath);
-    call("loadPetStartupScripts", scriptPath, scriptName, null, 0);
-    call("loadPetStartupPetzInfo", loadMode);
+    use("loadPetStartupScripts", (...args) => createNativePetScriptLoading(actor, world).load(...args), scriptPath, scriptName, null, 0);
+    use("loadPetStartupPetzInfo", mode => createNativePetStartupInfo(actor, world).load(mode), loadMode);
     initializeIdentity(loadInfo);
-    call("loadPetStartupBiorhythms");
+    use("loadPetStartupBiorhythms", () => createNativePetBiorhythms(actor, world).load());
     clearInteractionHistory();
     diagnostics();
     state().field4b68 = 0;
     if (!pointer(shell(), "shell") || !shellFlag(shell(), "flag2b")) state().flag3e0c = 1;
     use("newPetStartupGlobalState", (machine, requested) =>
       createNativePetState(actor, world).newGlobalState(requested, machine), state().field3d48, 1);
-    const traits = record(data().field9b0, "trait vector").field0;
+    const traits = nativePetzInfoTraits(record(data().field9b0, "trait vector").field0);
     if (!Array.isArray(traits)) fail("trait allocation");
     const trait = record(traits[8], "trait 8");
     state().field3e44 = signed(use("getPetStartupTraitValue", value => {
       if (value.field0?.address !== 0x5a95bc) fail("getPetStartupTraitValue for unknown vtable");
       return signed(value.field4, "trait value");
     }, trait), "trait value");
-    call("updatePetStartupLinez");
+    use("updatePetStartupLinez", () => createNativePetLnzGeometry(actor, world).reload());
     initializeRelationships();
     let timestamp = time();
     data().field5bbd4 = timestamp;
     timestamp = time();
     data().field5bbd0 = timestamp;
-    call("initPetStartupDramaManager");
+    use("initPetStartupDramaManager", () => createNativePetDramaStartup(actor, world).initialize());
     const owner = data();
-    const matchmaker = call("computePetStartupMatchmakerID");
+    const matchmaker = use("computePetStartupMatchmakerID", () => createNativePetMatchmaker(actor, world).compute());
     owner.field5bc00 = signed(matchmaker, "matchmaker ID");
     const info = data();
     if (byte(info.flag5bbb0, "sex") !== 0 && pointer(info.field5bb90, "pregnancy") && byte(info.flag4, "pet flag4") !== 0) {
       for (const [channel, numerator, index] of [[15, 400, 2], [0, 250, 0]]) {
-        const divisor = signed(call("mapPetStartupTraitToRange", channel, 50, 25), "trait divisor");
+        const divisor = signed(world?.mapPetStartupTraitToRange === undefined
+          ? createNativeTraitMapping(actor, world).map(channel, 50, 25)
+          : call("mapPetStartupTraitToRange", channel, 50, 25), "trait divisor");
         if (divisor === 0) fail("nonzero trait divisor (native IDIV)");
         const amount = Math.trunc(numerator / divisor);
-        const storage = record(data().field9b0, "trait vector").field0;
+        const storage = nativePetzInfoTraits(record(data().field9b0, "trait vector").field0);
         if (!Array.isArray(storage)) fail("trait allocation");
         call("addPetStartupTrait", record(storage[index], "trait"), amount);
       }

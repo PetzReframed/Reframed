@@ -13,6 +13,8 @@ from petz.audio import SoundLibrary
 from petz.cursor import CURSOR_BUNDLE_FILE
 from petz.import_assets import bundle_path, import_assets, import_cursor_assets, import_palette_assets, load_project_assets
 from petz.native_palette_resources import PALETTE_BUNDLE_FILE
+from petz.import_assets import import_state_name_assets
+from petz.native_state_name_resources import STATE_NAME_BUNDLE_FILE
 from petz.scp import ScriptLibrary, command_table
 from test_scp import descriptors
 
@@ -47,6 +49,12 @@ class ImportTests(unittest.TestCase):
         palette_decoder = patch("petz.import_assets.decode_palette_resources", return_value=(b"", b""))
         palette_decoder.start()
         self.addCleanup(palette_decoder.stop)
+        state_names = patch("petz.import_assets.extract_state_name_resources", return_value=b"state name fixture")
+        state_names.start()
+        self.addCleanup(state_names.stop)
+        state_name_decoder = patch("petz.import_assets.decode_state_name_resources", return_value=(b"", b""))
+        state_name_decoder.start()
+        self.addCleanup(state_name_decoder.stop)
 
     def run_import(self):
         with patch("petz.import_assets.export_audio", return_value=0) as audio:
@@ -62,9 +70,10 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(ScriptLibrary(store).specs(), original_specs)
         self.assertEqual(len(store.breeds), 1)
         self.assertEqual(len(store.scenes), 1)
-        self.assertEqual(len(result["files"]), 6)
+        self.assertEqual(len(result["files"]), 7)
         self.assertEqual((store.root / CURSOR_BUNDLE_FILE).read_bytes(), b"cursor fixture")
         self.assertEqual((store.root / PALETTE_BUNDLE_FILE).read_bytes(), b"palette fixture")
+        self.assertEqual((store.root / STATE_NAME_BUNDLE_FILE).read_bytes(), b"state name fixture")
         self.assertFalse((store.root / "Petz 5.exe").exists())
         commands = store.command_file.read_bytes()
         self.assertNotIn(b"synthetic executable padding", commands)
@@ -199,6 +208,33 @@ class ImportTests(unittest.TestCase):
             load_project_assets(self.root)
         palette.unlink()
         with self.assertRaisesRegex(AssetError, "Missing project asset.*palette"):
+            load_project_assets(self.root)
+
+    def test_state_name_upgrade_preserves_other_payloads_and_manifest_fields(self):
+        original = self.run_import()
+        path = self.root / "source" / "manifest.json"
+        del original["files"][STATE_NAME_BUNDLE_FILE]
+        path.write_text(json.dumps(original), encoding="utf-8")
+        (path.parent / STATE_NAME_BUNDLE_FILE).unlink()
+        stamps = {key: (path.parent / key).stat().st_mtime_ns for key in original["files"]}
+        with patch("petz.import_assets.export_audio", side_effect=AssertionError("No audio conversion")), \
+                patch("petz.import_assets.export_textures", side_effect=AssertionError("No texture conversion")):
+            updated = import_state_name_assets(self.game, self.root)
+        self.assertEqual({key: (path.parent / key).stat().st_mtime_ns for key in original["files"]}, stamps)
+        expected = {**updated, "files": {key: value for key, value in updated["files"].items()
+                                        if key != STATE_NAME_BUNDLE_FILE}}
+        self.assertEqual(expected, original)
+        self.assertEqual((path.parent / STATE_NAME_BUNDLE_FILE).read_bytes(), b"state name fixture")
+        self.assertFalse((self.root / ".importing").exists())
+
+    def test_imported_state_names_missing_or_tampered_payload_is_rejected(self):
+        self.run_import()
+        names = self.root / "source" / STATE_NAME_BUNDLE_FILE
+        names.write_bytes(b"modified")
+        with self.assertRaisesRegex(AssetError, "checksum mismatch.*state-name"):
+            load_project_assets(self.root)
+        names.unlink()
+        with self.assertRaisesRegex(AssetError, "Missing project asset.*state-name"):
             load_project_assets(self.root)
 
     def test_imported_cursor_missing_or_tampered_payload_is_rejected(self):

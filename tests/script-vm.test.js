@@ -7987,7 +7987,16 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
           movingSwing=updated.state;
         }
         equal(movingFrames,frames);
-        const swingDone=advance(movingSwing,swingInput,unexpectedSample);
+        // CAT 13 returns to root's two queued frames: the first supplies the
+        // pending alignment and the second is emitted before root can finish.
+        const swingReturned=advance(movingSwing,swingInput,unexpectedSample);
+        equal([swingReturned.frameId,swingReturned.complete,swingReturned.state.actionState.callDepth],
+          [frames[1],false,0]);
+        equal(swingReturned.events.filter(event=>event.kind==="call-return").map(event=>event.depth),
+          shellField30===0?[0]:[1,0]);
+        equal(swingReturned.events.filter(event=>event.kind==="alignment-frame").map(event=>event.frameId),[frames[0]]);
+        equal([swingReturned.state.words,swingReturned.state.cursor,swingReturned.state.callStack],[root.words,5,[]]);
+        const swingDone=advance(swingReturned.state,swingInput,unexpectedSample);
         equal([swingDone.frameId,swingDone.complete,swingDone.state.actionState.callDepth],[null,true,0]);
       }
       equal(done.state.blockState.previousResults[0],Number(shellField30!==0));

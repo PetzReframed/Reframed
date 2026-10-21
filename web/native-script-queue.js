@@ -1,3 +1,5 @@
+import { resolveNativeStack, nativeStackWords } from "./native-stack-storage.js";
+
 // Native bodies through final RET (no alignment or jump tables):
 // 00481340: 93 bytes, 49bae8f68e32a617f336b3c6fa21b8c9584ab56bba8fb0e48b97a043d22aa7dd
 // 00481020: 728 bytes, b5815d25336795716be186c12b5d90f5dc0258b4a37e4bd88842890150f8b9d0
@@ -55,7 +57,7 @@ export function createNativeScriptQueue(actor, world) {
   const selectedStack = () => {
     const records = data(), identity = records.activeStack;
     if (identity === null || identity === undefined) fail("requires an allocated activeStack");
-    return record(records.stacks?.[identity], "allocated active stack record");
+    return record(resolveNativeStack(records, identity), "allocated active stack record");
   };
   const read = (words, index) => {
     integer(index, "word index", 0, words.length - 1);
@@ -94,7 +96,7 @@ export function createNativeScriptQueue(actor, world) {
       let index = integer(state.field2dc0, "field2dc0");
       if (index >= 150) state.field2dc0 = index = 0;
       integer(index, "selector index", 0, 149);
-      const sample = read(array(data().selectorValues, "selectorValues"), index);
+      const sample = read(array(nativeStackWords(data().selectorValues), "selectorValues"), index);
       state.field2dc0 = index + 1;
       return (sample % span + low) | 0;
     };

@@ -1,3 +1,6 @@
+import { createNativeRawMemory } from "./native-raw-memory.js";
+import { createNativeMemoryLines } from "./native-memory-lines.js";
+
 // Read-only Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // XSound::GetSoundName 0048c950..0048cb3b, 492 bytes, SHA256:
@@ -13,10 +16,12 @@
 // execution is the XSound base: field1c=u32 count, field20=opaque memory
 // pointer (null/0 absent), field2c=C byte-string prefix. JS string ends imply
 // NUL; explicit NUL ends the reached byte domain. No Unicode encoding/trim.
-// World callbacks are synchronous, actor-first, with world as receiver:
+// World overrides are synchronous, actor-first, with world as receiver:
 // rewindSoundList(a,m); lockSoundList(a,m,false,false);
 // readSoundListLine(a,m,mutableBuffer,260); unlockSoundList(a,m);
 // getSoundNameBuffer(a)->world-owned shared mutable {value:byteString}.
+// Undefined cursor/lock overrides use actual XMemory lines and raw memory.
+// Numeric memory tokens require shared resolveRawMemoryPointer(token).
 // Reads share one initially uninitialized {value:undefined}; callback return
 // values are ignored. Actual XMemory::fgets clears byte zero at 0049159e,
 // even at EOF, but that behavior belongs to the callback, not this wrapper.
@@ -30,6 +35,7 @@
 export class NativeSoundNameError extends Error {}
 
 export function createNativeSoundNames(actor, world) {
+  const raw = createNativeRawMemory(world), lines = createNativeMemoryLines();
   const fail = message => { throw new Error(`Native sound names ${message}.`); };
   const nativeFail = message => { throw new NativeSoundNameError(`Native sound names ${message}.`); };
   const object = (value, name) => {
@@ -41,8 +47,8 @@ export function createNativeSoundNames(actor, world) {
     if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) fail(`requires unsigned ${name}`);
     return value;
   };
-  const memory = () => {
-    const value = state().field20;
+  const memory = receiver => {
+    const value = receiver.field20;
     if (value === null || value === 0) return value;
     if (typeof value === "number") return uint(value, "field20 pointer");
     return object(value, "field20 pointer");
@@ -53,6 +59,13 @@ export function createNativeSoundNames(actor, world) {
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
     return result;
   };
+  const resolve = value => typeof value === "number" ? (() => {
+    if (typeof world?.resolveRawMemoryPointer !== "function") fail("requires resolveRawMemoryPointer");
+    const memory = world.resolveRawMemoryPointer(value);
+    if (memory && typeof memory.then === "function") fail("requires synchronous resolveRawMemoryPointer");
+    return object(memory, "resolved memory");
+  })() : object(value, "live XMemory");
+  const use = (name, body, ...args) => world?.[name] === undefined ? body(...args) : call(name, ...args);
   const cString = (value, name, capacity) => {
     if (typeof value !== "string") fail(`requires initialized ${name} byte-string`);
     const nul = value.indexOf("\0");
@@ -64,21 +77,29 @@ export function createNativeSoundNames(actor, world) {
     return text;
   };
   function getSoundName(soundId) {
-    const initialMemory = memory();
+    const receiver = state(), initialMemory = memory(receiver);
     if (initialMemory === null || initialMemory === 0) nativeFail("Sound list not initialized?!");
-    const count = uint(state().field1c, "field1c");
+    const count = uint(receiver.field1c, "field1c");
     const id = uint(soundId, "soundId");
     if (id >= count) nativeFail(`Bad sound number?!: ${id | 0} (${count | 0} nsounds)`);
-    call("rewindSoundList", initialMemory);
-    call("lockSoundList", memory(), false, false);
+    use("rewindSoundList", value => lines.rewind(resolve(value)), initialMemory);
+    use("lockSoundList", value => raw.lock(resolve(value), 0, 0), memory(receiver), false, false);
     const buffer = { value: undefined };
-    call("readSoundListLine", memory(), buffer, 260);
+    const backing = new Uint8Array(260);
+    const read = () => use("readSoundListLine", (value, output, length) => {
+      const result = lines.read(resolve(value), backing, length), end = backing.indexOf(0);
+      output.value = String.fromCharCode(...backing.subarray(0, end < 0 ? backing.length : end));
+      return result;
+    }, memory(receiver), buffer, 260);
+    read();
     for (let remaining = id + 1; remaining !== 0; remaining--) {
-      call("readSoundListLine", memory(), buffer, 260);
+      read();
     }
     if (cString(buffer.value, "line buffer", 260).length === 0) nativeFail("szBuffer is zero length");
-    call("unlockSoundList", memory());
-    const prefix = cString(state().field2c, "field2c");
+    use("unlockSoundList", value => raw.unlock(resolve(value)), memory(receiver));
+    const prefixBytes = receiver.field2c;
+    if (prefixBytes instanceof Uint8Array && prefixBytes.indexOf(0) < 0) fail("requires terminated sound prefix");
+    const prefix = cString(prefixBytes instanceof Uint8Array ? String.fromCharCode(...prefixBytes.subarray(0, prefixBytes.indexOf(0))) : prefixBytes, "field2c");
     const shared = object(call("getSoundNameBuffer"), "shared sound-name buffer");
     shared.value = prefix;
     shared.value = cString(shared.value, "shared sound-name buffer") + "\\";

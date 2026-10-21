@@ -7,6 +7,19 @@ import { updateNativeLnzBallGroups, countNativeLnzBodyAreas } from "./native-lnz
 import { createNativeLnzMovement } from "./native-lnz-movement.js";
 import { createNativeLnzWhiskers } from "./native-lnz-whiskers.js";
 import { createNativeLnzScalarOverrides } from "./native-lnz-scalar-overrides.js";
+import { createNativeLnzAddedBalls } from "./native-lnz-added-balls.js";
+import { createNativeLnzAddBallSections } from "./native-lnz-add-ball-sections.js";
+import { createNativeLnzBallInfo } from "./native-lnz-ball-info.js";
+import { createNativeLnzLinesPaint } from "./native-lnz-lines-paint.js";
+import { createNativeLnzClothingLoading } from "./native-lnz-clothing-loading.js";
+import { createNativeLnzFurFinish } from "./native-lnz-fur-finish.js";
+import { createNativeLnzFurParser } from "./native-lnz-fur-parser.js";
+import { createNativeLnzFurLifecycle } from "./native-lnz-fur-lifecycle.js";
+import { createNativeLnzClothingConstruction, NATIVE_CLOTHING_VTABLES } from "./native-lnz-clothing-construction.js";
+import { createNativeLnzClothingResources } from "./native-lnz-clothing-resources.js";
+import { createNativeLnzClothingFlat } from "./native-lnz-clothing-flat.js";
+import { createNativeLnzClothingAdded } from "./native-lnz-clothing-added.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 
 // 470570..4721ec is a thiscall with (name, seed, reference, section), NOT
 // just the texture-list slice. load implements470390(name, reference, seed):
@@ -31,10 +44,9 @@ import { createNativeLnzScalarOverrides } from "./native-lnz-scalar-overrides.js
 // Its native truncation path writes at 2*limit-1; the default requires enough
 // backing for that store, rather than silently substituting safe strncpy.
 //
-// consumeNativeLnzLoadingSection(lnz,section,descriptor,locals) is REQUIRED
-// for selected Add Ball, Linez, Ballz Info, Color Info Override, Add Ball
-// Override and Paint Ballz consumers. Other descriptors have defaults.
-// Explicit overrides still replace every default.
+// consumeNativeLnzLoadingSection(lnz,section,descriptor,locals) optionally
+// replaces any of the16 recovered geometry consumers. Each default uses the
+// same live LnZ storage, selected cursor and shared native helpers.
 // Head Shot writes the live field30dc Cartesian pose. If its final pair leaves
 // the second destination unwritten, getNativeLnzLoadingAddress(lnz) must supply
 // the actual nonzero uint32 receiver address, NOT an opaque identity token.
@@ -43,26 +55,34 @@ import { createNativeLnzScalarOverrides } from "./native-lnz-scalar-overrides.js
 // descriptor.begin/end are the exact
 // half-open body, AFTER selection; callback owns all its reads, writes,
 // allocations and native unwinds. locals.lineThickness is shared with Linez.
-// Descriptors alone do NOT implement the remaining LnZ geometry.
+// Paint uses owned0x90 records and explicit28-byte XColor scratch backing;
+// see native-lnz-lines-paint.js for the platform allocator/storage contract.
 // updateNativeLnzLoadingBallGroups(lnz) optionally overrides46e720 and its
 // species/inheritance/adjacency/whisker/count defaults.
 // loadNativeLnzLoadingBallTypes(lnz,section) optionally overrides48b100:
 // species0 or signed version>1 enables named overrides; recount always runs.
-// constructNativeLnzLoadingClothing(allocation,section,species) [429820],
-// constructNativeLnzLoadingAdjustment(allocation,section) [42aa50] return
-// actual constructed pointers; null allocations skip their constructors.
-// loadNativeLnzLoadingAuxiliary(cell,lnz,section) [46a7d0] is always required;
-// cell aliases field3214. finishNativeLnzLoadingAuxiliary(resource) [46bab0]
-// is required only when that pointer is nonnull, AFTER field4 publication.
+// constructNativeLnzLoadingClothing(allocation,section,species) optionally
+// overrides429820, including425a30 resource rows and owned typed records.
+// Typed clothing parsers426fa0/427ef0 and module loader479470 also have defaults;
+// caller scratch backing and platform module/image services remain explicit.
+// constructNativeLnzLoadingAdjustment(allocation,section) optionally overrides
+// 42aa50; its default uses432 caller-owned bytes. Both return actual constructed
+// pointers; null allocations skip their constructors.
+// loadNativeLnzLoadingAuxiliary(cell,lnz,section) optionally overrides46a7d0;
+// its default parses46ac70, deep-copies owned fur and preserves native unwinds.
+// cell aliases field3214. finishNativeLnzLoadingAuxiliary(resource) optionally
+// overrides46bab0; its default runs on nonnull fur after field4 publication.
 // Added-ball consumer backing, when reached by whisker fixup, is field15110:
 // signed DWORDs with a 14-word/0x38 stride, outline at word4 (native15120).
-// copyNativeLnzLoadingAddedBalls(lnz,0,count) [472880] is required for count>0;
-// its real count<=0 path is implemented. No catch is present in470570's EH
+// copyNativeLnzLoadingAddedBalls(lnz,0,count) optionally overrides472880;
+// the default copies scalar/texture fields, fixes textures and counts morphs.
+// No catch is present in470570's EH
 // table. Native failures propagate; final constructor allocations are freed
 // only for nativeCode exceptions, and completed stores are never rolled back.
 const fail = name => { throw new Error(`Native LnZ loading requires ${name}.`); };
 const record = value => {
-  if (!value || typeof value !== "object" || Array.isArray(value) || ArrayBuffer.isView(value)) fail("live record");
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      (ArrayBuffer.isView(value) && !(nativeRuntimeMemoryFor(value) && value.backing instanceof Uint8Array))) fail("live record");
   return value;
 };
 const signed = value => {
@@ -148,7 +168,7 @@ export const NATIVE_LNZ_LOADING_CONSUMERS = Object.freeze([
   geometry("[Ball Size Override]", 0x472efd, 0x47306a, { destination: 0x1d270, transformVtable: 0x5aa4e4 }),
   geometry("[Fuzz Override]", 0x472efd, 0x47306a, { destination: 0x1ca70, transformVtable: 0x5aa4dc }),
   geometry("[Outline Color Override]", 0x472efd, 0x47306a, { destination: 0xe7d4, transformVtable: 0x5aa4d4 }),
-  geometry("[Add Ball Override]", 0x471978, 0x471b10),
+  geometry("[Add Ball Override]", 0x47197c, 0x471b10),
   geometry("[Whiskers]", 0x471b31, 0x471c97),
   geometry("[Paint Ballz]", 0x471d17, 0x4720e2),
 ]);
@@ -159,6 +179,12 @@ export function createNativeLnzLoading(world) {
   const { loadMove, loadProjectBall } = createNativeLnzMovement(world, { nextLine });
   const { load: loadWhiskers } = createNativeLnzWhiskers(world, { nextLine });
   const { load: loadScalarOverride } = createNativeLnzScalarOverrides(world, { nextLine });
+  const addedBalls = createNativeLnzAddedBalls(world);
+  const { loadAddBall, loadAddBallOverride } = createNativeLnzAddBallSections(world, { nextLine });
+  const { loadBallInfo, loadColorOverride } = createNativeLnzBallInfo(world,
+    { nextLine, availableGroups, fixTextures: addedBalls.fixTextures });
+  const { loadLinez, loadPaintBallz } = createNativeLnzLinesPaint(world, { nextLine });
+  const { constructAdjustment } = createNativeLnzClothingLoading(world, { nextLine });
   const call = (name, ...args) => {
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name].call(world, ...args);
@@ -166,6 +192,25 @@ export function createNativeLnzLoading(world) {
     return result;
   };
   const select = (section, name) => sections.select(record(section.field17c), stringBytes(name));
+  const furParser = createNativeLnzFurParser(world, { select, nextLine });
+  const furLifecycle = createNativeLnzFurLifecycle(world, { parse: furParser.parse });
+  const clothing = createNativeLnzClothingConstruction(world, {
+    select, nextLine, loadRow: (...args) => clothingResources.loadRow(...args),
+  });
+  const flatClothing = createNativeLnzClothingFlat(world, { nextLine, clothing });
+  const addedClothing = createNativeLnzClothingAdded(world, { nextLine, clothing });
+  const clothingResources = createNativeLnzClothingResources(world, {
+    getSectionName: clothing.getSectionName,
+    loadSectionRow(row, section, library) {
+      if (row.field0 === NATIVE_CLOTHING_VTABLES.flat && world?.loadNativeFlatClothingSection === undefined) {
+        return flatClothing.load(row, section, library);
+      }
+      if (row.field0 === NATIVE_CLOTHING_VTABLES.added && world?.loadNativeAddedClothingSection === undefined) {
+        return addedClothing.load(row, section, library);
+      }
+      return clothing.loadSectionRow(row, section, library);
+    },
+  });
   function nextLine(section) {
     const cursor = record(section.field17c), item = pointer(cursor.field10);
     if (nil(item)) return null;
@@ -384,10 +429,14 @@ export function createNativeLnzLoading(world) {
       if (group < 15) lnz.fieldffd4++;
     }
   }
-  function construct(bytes, hook, argumentsAfterAllocation) {
+  function construct(bytes, hook, argumentsAfterAllocation, fallback) {
     const allocated = pointer(call("allocateNativePetConstruction", bytes));
     if (nil(allocated)) return null;
-    try { return pointer(call(hook, record(allocated), ...argumentsAfterAllocation())); }
+    try {
+      return pointer(world?.[hook] === undefined && fallback !== undefined
+        ? fallback(allocated, ...argumentsAfterAllocation())
+        : call(hook, allocated, ...argumentsAfterAllocation()));
+    }
     catch (error) {
       if (Number.isInteger(error?.nativeCode)) call("freeNativePetConstruction", allocated);
       throw error;
@@ -456,6 +505,8 @@ export function createNativeLnzLoading(world) {
         readPair(section, cell(lnz, "field35c0"), cell(lnz, "field35c8"), 1);
         lnz.field35c0 = nativeDefinitionColor(signed(lnz.field35c0));
         lnz.field35c4 = lnz.field35c0;
+      } else if (world?.consumeNativeLnzLoadingSection === undefined && index === 2) {
+        loadAddBall(lnz, section);
       } else if (world?.consumeNativeLnzLoadingSection === undefined && index === 3) {
         loadThinFat(lnz, section);
       } else if (world?.consumeNativeLnzLoadingSection === undefined && index === 4) {
@@ -470,10 +521,20 @@ export function createNativeLnzLoading(world) {
         loadMove(lnz, section);
       } else if (world?.consumeNativeLnzLoadingSection === undefined && index === 6) {
         loadProjectBall(lnz, section);
+      } else if (world?.consumeNativeLnzLoadingSection === undefined && index === 7) {
+        loadLinez(lnz, section, locals.lineThickness);
+      } else if (world?.consumeNativeLnzLoadingSection === undefined && index === 8) {
+        loadBallInfo(lnz, section);
+      } else if (world?.consumeNativeLnzLoadingSection === undefined && index === 9) {
+        loadColorOverride(lnz, section);
       } else if (world?.consumeNativeLnzLoadingSection === undefined && index >= 10 && index <= 12) {
         loadScalarOverride(lnz, section, descriptor);
+      } else if (world?.consumeNativeLnzLoadingSection === undefined && index === 13) {
+        loadAddBallOverride(lnz, section);
       } else if (world?.consumeNativeLnzLoadingSection === undefined && index === 14) {
         loadWhiskers(lnz, section);
+      } else if (world?.consumeNativeLnzLoadingSection === undefined && index === 15) {
+        loadPaintBallz(lnz, section, locals.paintParent);
       } else {
         call("consumeNativeLnzLoadingSection", lnz, section, descriptor, locals);
       }
@@ -486,7 +547,9 @@ export function createNativeLnzLoading(world) {
     if (select(section, "[Default Linez Thickness]")) readInteger(section, cell(locals, "lineThickness"));
     for (let i = 7; i <= 14; i++) consume(i);
     const whiskers = array(lnz.field10014, 48);
-    for (let i = 0; i < 16; i++) {
+    let whiskerIndex = 0;
+    for (; whiskerIndex < 16; whiskerIndex++) {
+      const i = whiskerIndex;
       const first = whiskers[i * 3], second = whiskers[i * 3 + 1];
       if (first === second) break;
       if (second < signed(lnz.field8)) {
@@ -497,24 +560,34 @@ export function createNativeLnzLoading(world) {
         whiskers[i * 3 + 2] = array(lnz.field15110, added * 14 + 5)[added * 14 + 4];
       }
     }
+    // 471c97..471d7b reuses the whisker loop's stack index as paint-parent
+    // scratch. A failed first extraction retains this actual prior value.
+    locals.paintParent = whiskerIndex;
     if (world?.updateNativeLnzLoadingBallGroups === undefined) updateNativeLnzBallGroups(lnz);
     else call("updateNativeLnzLoadingBallGroups", lnz);
     loadBallTypes(lnz, section);
     consume(15);
-    lnz.field3218 = construct(0x218, "constructNativeLnzLoadingClothing", () => [section, signed(lnz.field18)]);
+    lnz.field3218 = construct(0x218, "constructNativeLnzLoadingClothing", () => [section, signed(lnz.field18)], clothing.construct);
     if (select(section, "[Adjust Clothing]")) {
-      lnz.field3210 = construct(0x1b0, "constructNativeLnzLoadingAdjustment", () => [section]);
+      lnz.field3210 = construct(0x1b0, "constructNativeLnzLoadingAdjustment", () => [section], constructAdjustment);
     }
-    call("loadNativeLnzLoadingAuxiliary", cell(lnz, "field3214"), lnz, section);
+    if (world?.loadNativeLnzLoadingAuxiliary === undefined) furLifecycle.load(cell(lnz, "field3214"), lnz, section);
+    else call("loadNativeLnzLoadingAuxiliary", cell(lnz, "field3214"), lnz, section);
     const addedCount = signed(lnz.fieldc);
-    if (addedCount > 0) call("copyNativeLnzLoadingAddedBalls", lnz, 0, addedCount);
+    if (addedCount > 0) {
+      if (world?.copyNativeLnzLoadingAddedBalls === undefined) addedBalls.copy(lnz, 0, addedCount);
+      else call("copyNativeLnzLoadingAddedBalls", lnz, 0, addedCount);
+    }
     else lnz.field1510c = 0;
     availableGroups(lnz);
     const outlines = array(lnz.fieldd7d4, 512), alternate = array(lnz.fielddfd4, 512);
     for (let i = 0; i < 512; i++) alternate[i] = outlines[i];
     const auxiliary = pointer(lnz.field3214);
     setByte(lnz, "field4", 1);
-    if (!nil(auxiliary)) call("finishNativeLnzLoadingAuxiliary", auxiliary);
+    if (!nil(auxiliary)) {
+      if (world?.finishNativeLnzLoadingAuxiliary === undefined) createNativeLnzFurFinish(world).finish(auxiliary);
+      else call("finishNativeLnzLoadingAuxiliary", auxiliary);
+    }
   }
   function load(lnz, name, reference, seed) {
     construction.reset(lnz);
@@ -523,5 +596,6 @@ export function createNativeLnzLoading(world) {
   return {
     load, loadWithSections, readInteger, readPair, readString, loadHeadShot, loadThinFat,
     loadMove, loadProjectBall, loadWhiskers, loadScalarOverride, loadBallTypes, availableGroups,
+    loadAddBall, loadAddBallOverride, loadBallInfo, loadColorOverride, loadLinez, loadPaintBallz,
   };
 }

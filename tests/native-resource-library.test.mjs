@@ -196,7 +196,11 @@ test("provider validates its opaque root and clones and does not fabricate alloc
   assert.throws(() => provider.hostServices.getRawMemoryLibrary(provider.library), /allocateNativeResourceLibraryObject/);
   assert.throws(() => f.world.getRawMemoryLibrary(other.library), /foreign/);
   const copy = f.world.getRawMemoryLibrary(provider.library);
-  assert.throws(() => other.hostServices.getRawMemoryLibraryHandles(copy), /foreign/);
+  // Known native aggregates can cross the library dispatch boundary; resource
+  // access still requires the originating provider's actual module identity.
+  const handles = other.hostServices.getRawMemoryLibraryHandles(copy);
+  assert.deepEqual(handles, [...provider.modules, null]);
+  assert.throws(() => other.hostServices.findResource(handles[0], "TEST", "BMP"), /foreign module/);
   f.world.deleteRawMemoryLibrary(copy, 0);
   assert.equal(f.objects.size, 1); assert.equal(f.pointers.size, 0);
   assert.equal(provider.diagnostics().outstandingLibraries, 1);

@@ -149,7 +149,11 @@ test("missing reached startup effects and asynchronous overrides preserve earlie
   f.world.initPetLnzInfo = () => assert.fail("4c7680 cleanup is not a loading fallback");
   f.world.collectNativeLnzLoadingSections = () => assert.fail("470570 cannot replace the entire57d920 service");
   delete f.world.loadPetLinezFileStuff;
-  assert.throws(() => f.api.setBaseVariables("name"), /loadPetLinezFileStuff/);
+  f.shell.field274 = null;
+  f.state.field3e10 = 7;
+  f.state.field4 = 0;
+  info.field5a760 = { fielddc8: null, fielddcc: { field4: 0 } };
+  assert.throws(() => f.api.setBaseVariables("name"), /allocateNativePetConstruction/);
   assert.equal(f.state.field4b64.field1414, info);
   assert.equal(info.field4, 0);
   assert.equal(f.state.field3ce0, -1);
@@ -157,6 +161,34 @@ test("missing reached startup effects and asynchronous overrides preserve earlie
   assert.equal(f.actor.fudgers["0x408"].field14, undefined);
   f.world.resetLocomoteVariables = () => Promise.resolve();
   assert.throws(() => f.api.setBaseVariables("name"), /synchronous resetLocomoteVariables/);
+});
+test("base startup uses native breed-load sequencing before reading live geometry limits", () => {
+  const f = fixture(), events = [], bytes = value => new TextEncoder().encode(value + "\0");
+  const member = () => ({ field8b8: null, field8b0: { field0: bytes(""), field104: 0 },
+    field33a8: bytes("young.lnz") });
+  const root = Object.assign(member(), { field5a760: {}, field1e274: member(), field3c4e8: member(),
+    field3240: bytes("sounds"), field5a75c: -1 });
+  f.state.field4b64.field1414 = root;
+  f.state.field4b64.field5bb90 = null;
+  Object.assign(f.state, { field4: 0, field3080: null, field3e10: 19 });
+  f.shell.field274 = null;
+  delete f.world.loadPetLinezFileStuff;
+  f.world.preparePetLnzLibraries = () => { events.push("libraries"); return null; };
+  f.world.loadPetLnzMember = (owner, lnz, name, reference, seed) => {
+    assert.equal(owner, f.actor); assert.equal(reference, null);
+    events.push(lnz === root.field1e274 ? "adult" : "juvenile");
+    lnz.field8b0.field0 = name; lnz.field8b0.field104 = seed;
+  };
+  f.world.reloadPetLnzGeometry = () => {
+    events.push("geometry");
+    Object.assign(f.state.field4b64, { field49c4: 11, field49c8: 22, field49cc: 33, field49d0: 44 });
+  };
+  f.world.loadPetLnzSounds = (owner, name) => { assert.equal(name, root.field3240); events.push("sounds"); };
+  f.api.setBaseVariables("adult.lnz");
+  assert.deepEqual(events, ["libraries", "adult", "juvenile", "geometry", "sounds"]);
+  assert.equal(root.field5a75c, 19);
+  assert.deepEqual([f.actor.fudgers["0x408"].field14, f.actor.fudgers["0x408"].field18,
+    f.actor.fudgers["0x4c0"].field14, f.actor.fudgers["0x4c0"].field18], [11, 22, 33, 44]);
 });
 for (const species of [0, 1, 2, -1]) {
   test(`state startup preserves original species ${species} dispatch and shared owner link`, () => {
@@ -184,6 +216,30 @@ test("state startup reloads LnZ receiver after its initializer mutates the pet d
   f.api.setStateMachine(0);
   assert.equal(f.events.at(-1)[2], replacement);
 });
+test("state startup defaults to aggregate cleanup after both state-name loads", () => {
+  const f = fixture();
+  delete f.world.initPetLnzInfo;
+  function member(id) {
+    return { id, field8b8: null, field8bc: reference(), field8b0: {
+      field170: { field0: [], field4: 0 },
+      field17c: { field0: [], field4: 0, fieldc: 1, field10: {}, field14: 5 },
+    } };
+  }
+  const root = Object.assign(member("root"), { field1e274: member("adult"), field3c4e8: member("juvenile"),
+    field5a760: { fielddc8: { old: true } } });
+  f.state.field4b64.field1414 = root;
+  f.state.field4b64.field5bb90 = null;
+  f.world.deleteRawMemoryLibrary = (library, flags) => {
+    assert.equal(library, root.field5a760.fielddc8); assert.equal(flags, 1); f.events.push("delete-descriptors");
+  };
+  f.world.resetNativePetzInfoLnz = lnz => f.events.push(["reset", lnz.id]);
+  f.api.setStateMachine(2);
+  assert.deepEqual(f.events.slice(4), ["delete-descriptors", ["reset", "root"], ["reset", "adult"], ["reset", "juvenile"]]);
+  assert.equal(root.field5a760.fielddc8, null);
+  for (const lnz of [root, root.field1e274, root.field3c4e8]) {
+    assert.deepEqual([lnz.field8b0.field17c.fieldc, lnz.field8b0.field17c.field10, lnz.field8b0.field17c.field14], [0, null, -1]);
+  }
+});
 test("allocation failure stores null before failing; no fake successful global state", () => {
   const f = fixture();
   f.world.allocatePetGlobalStateMachine = () => null;
@@ -194,10 +250,49 @@ test("allocation failure stores null before failing; no fake successful global s
 test("state-name failure retains the constructed/linked object and prevents later startup", () => {
   const f = fixture();
   delete f.world.loadPetStateNames;
-  assert.throws(() => f.api.setStateMachine(0), /loadPetStateNames/);
+  assert.throws(() => f.api.setStateMachine(0), /allocateNativePetConstruction/);
   assert.equal(f.state.field3d48.field44.fieldc, f.actor);
   assert.equal(f.state.field4bd8.field4, f.state.field3d48.field44);
   assert.deepEqual(f.events, ["allocate", "link"]);
+});
+test("state startup loads both native state-name tables through actual XMemory defaults", () => {
+  const f = fixture(), objects = new Map(), requests = [], releases = [];
+  const globals = { field518: {} };
+  delete f.world.loadPetStateNames;
+  Object.assign(f.world, {
+    allocateNativePetConstruction(size) {
+      assert.equal(size, 32);
+      const memory = { pointerToken: (objects.size + 1) * 32 };
+      objects.set(memory.pointerToken, memory); return memory;
+    },
+    resolveRawMemoryPointer(token) { assert.ok(objects.has(token)); return objects.get(token); },
+    getShlGlobals() { return globals; },
+    updateInitGasGuage(value) { assert.equal(value, globals); },
+    findResource(module, id, type) {
+      assert.equal(module, globals.field518); assert.equal(type, "STBL"); requests.push(id);
+      return new TextEncoder().encode(Array.from({ length: id === 1000 ? 86 : 2 }, (_, i) => `state${i}\0`).join(""));
+    },
+    sizeofResource(module, resource) { return resource.length; },
+    loadResource(module, resource) { return resource; },
+    lockResource(resource) { return resource; },
+    freeResource(resource) { releases.push(resource); },
+    globalAlloc(flags, size) { return { bytes: new Uint8Array(size) }; },
+    globalLock(handle) { return handle.bytes; },
+    globalUnlock() {},
+    getLastError() { return 0; },
+  });
+  f.api.setStateMachine(2);
+  assert.deepEqual(requests, [3000, 1000]);
+  assert.equal(releases.length, 2);
+  for (const [machine, count] of [[f.state.field3d48, 2], [f.actor.stateMachine, 86]]) {
+    const memory = objects.get(machine.field38), index = objects.get(machine.field3c);
+    const names = memory.field18.bytes, indices = new DataView(index.field18.bytes.buffer);
+    const last = indices.getUint32((count - 1) * 4, true);
+    assert.equal(new TextDecoder().decode(names.subarray(last, names.indexOf(0, last))), `state${count - 1}`);
+    assert.equal(indices.byteLength, count * 4);
+    assert.deepEqual([memory.fieldc, index.fieldc], [0, 0]);
+  }
+  assert.equal(objects.size, 4, "the machines retain both names and index allocations");
 });
 test("reinitializing the same global owner keeps the ring but still reloads names", () => {
   const f = fixture();

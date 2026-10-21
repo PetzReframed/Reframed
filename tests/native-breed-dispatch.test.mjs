@@ -1,0 +1,89 @@
+import { createNativeGenomeStartup, nativeGenomeValues } from '../web/native-genome-startup.js';
+import { nativePetzInfoTraits } from "../web/native-petz-info-storage.js";
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createNativeBreedStartupDispatch, NATIVE_BREED_STARTUP_SLOTS } from '../web/native-breed-dispatch.js';
+import { createNativeActorStorage } from '../web/native-actor-storage.js';
+import { createNativePetConstruction } from '../web/native-pet-construction.js';
+import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
+import { createNativePetTrickSelection } from '../web/native-pet-trick-selection.js';
+const original = { skip: !process.env.PETZ_GAME_DIR };
+async function fixture(name = 'Alley Cat.cat') {
+  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
+  let draws = 0;
+  const shell = { field274: 0, flag2b: 0 }, registry = { count: 0, entries: [] };
+  const world = { ...heap.hostServices, nextUnixTime: () => 123,
+    nextRandom: () => { draws++; return 0; }, getNativeNullSprite: () => null,
+    resolveReferenceLinkHead: (actor, offset) => actor.execution[`field${offset.toString(16)}`],
+    getScriptCallbackGlobals: () => shell, getReservedAlpoInitializationIds: () => registry };
+  const actor = createNativeActorStorage(heap, world.allocateNativePetConstruction(0x4be4), 'pet');
+  createNativePetConstruction(actor, world).construct(1);
+  const bytes = readFileSync(join(process.env.PETZ_GAME_DIR, 'Resource', name.endsWith('.cat') ? 'Catz' : 'Dogz', name));
+  const dispatch = await createNativeBreedStartupDispatch({}, bytes, world);
+  // Explicit concrete root publication, matching GetSprite's verified store.
+  // Secondary interfaces retain their construction identities in this test.
+  actor.execution.field0 = dispatch.vtable;
+  Object.assign(world, dispatch.hostServices);
+  return { heap, world, actor, dispatch, shell, registry, draws: () => draws };
+}
+test('verified Alley root invokes actual new-info, concrete breed and120 native trick rows', original, async () => {
+  const f = await fixture(), s = f.actor.execution, info = s.field4b64;
+  f.world.setAdjValue(f.actor, 1, 1); info.flag5bbb2 = 1;
+  const before = f.draws();
+  f.world.initializePetStartupPetzInfo(f.actor, 50);
+  assert.equal(f.draws() - before, 126);
+  assert.equal(info.field1c, 60); assert.equal(info.field28, 101);
+  assert.equal(info.field30, 123); assert.equal(info.flag5bbb0, 1);
+  assert.equal(info.field5bbcc, 100000); assert.equal(info.field5bb7c.field0.address, 0x5bf454);
+  const rows = new DataView(info.field50.buffer, info.field50.byteOffset, info.field50.byteLength);
+  const expected = [[99,560,-1,-1],[102,531,-1,-1],[102,546,-1,-1],[101,553,-1,0],[101,552,-1,0]];
+  for (let row=0; row<120; row++) assert.deepEqual(Array.from({length:5},(_,c)=>rows.getInt32(row*20+c*4,true)), [...expected[Math.floor(row/3)%5],10]);
+  assert.equal(s.field0, f.dispatch.vtable); assert.equal(s.field0.address, undefined);
+});
+test('concrete getters use live native fields and real registry lookup instead of EXE table aliases', original, async () => {
+  const f = await fixture(), s = f.actor.execution;
+  assert.equal(f.world.isAlpoInitializationPet(f.actor), true);
+  s.field3692 = -2; assert.equal(f.world.getAlpoInitializationId(f.actor), -2);
+  assert.equal(f.world.setAdjValue(f.actor, 1, 7), 7); assert.equal(f.world.getPetStartupTrickSpecies(f.actor, 1), 7);
+  s.flag3e14 = 255; assert.equal(f.world.getPetLnzFlag3e14(f.actor), 255);
+  s.field3694 = 41; s.field3e16 = 52;
+  f.registry.entries = [{field0:52}, {field0:41}]; f.registry.count = 2;
+  assert.equal(f.world.getPetLnzBreedIndex(f.actor, 0), 1);
+  f.shell.flag2b = 1; assert.equal(f.world.getPetLnzBreedIndex(f.actor, 1), 0);
+  f.registry.count = 0; assert.equal(f.world.getPetLnzBreedIndex(f.actor, 0), -1);
+  const before = f.draws(); assert.equal(f.world.percentChance(f.actor, 100), true); assert.equal(f.draws(), before+1);
+});
+test('concrete root reaches actual age and trait-map dependencies without bypassing missing owners', original, async () => {
+  const f = await fixture(), s = f.actor.execution;
+  f.world.setAdjValue(f.actor, 1, 1);
+  f.shell.field274 = 1; s.flag3e14 = 0;
+  nativePetzInfoTraits(s.field4b64.field9b0.field0)[8].field4 = 30;
+  assert.equal(f.world.getPetStartupYoungAge(f.actor), 1);
+  // No invented personality/trait owner is installed by the dispatch adapter.
+  assert.throws(() => createNativePetTrickSelection(f.actor, f.world).select(0), /trait|record|Personality|owner/i);
+  assert.equal(Object.keys(NATIVE_BREED_STARTUP_SLOTS).length, 26);
+  assert.throws(() => f.world.getPetLnzFlag3e14({ execution: { field0: { address: 0x5b7e28 } } }), /module-owned/);
+  assert.equal(f.dispatch.hostServices.castNativeHost, undefined);
+});
+
+
+test('verified species slots distinguish Bunny/Pig from Cat/Dog and keep module450 identity', original, async()=>{
+  for(const [name,cat,dog] of [['Alley Cat.cat',true,false],['Bulldog.dog',false,true],['Bunny.cat',false,false],['Pig.dog',false,false]]) {
+    const f=await fixture(name);assert.equal(f.world.isPetStartupGenomeCat(f.actor),cat);assert.equal(f.world.isPetStartupGenomeDog(f.actor),dog);
+    assert.equal(f.dispatch.slots[0x450].module,f.dispatch.vtable.module);assert.equal(Object.keys(f.dispatch.slots).length,29);
+    f.actor.execution.field3692=-31;assert.equal(f.world.getPetStartupGenomeBreed(f.actor),-31);assert.equal(f.world.getPersonalityRelationshipId(f.actor),-31);
+    assert.equal(f.world.isPersonalityRelationshipPet(f.actor,f.actor),true);assert.equal(f.world.isPersonalityRelationshipPet(f.actor,null),false);
+  }
+});
+test('actual Tabby root captures imported970 across a chance callback changing the actor vtable', original, async()=>{
+  const f=await fixture('Tabby.cat'),api=createNativeGenomeStartup(f.actor,f.world),genome=api.construct(f.world.allocateNativePetConstruction(24));
+  let tail=false;const replacement={address:0x123456};
+  f.world.isPetStartupGenomeDog=()=>false;f.world.isPetStartupGenomeCat=()=>{tail=true;return false;};
+  f.world.getPetStartupSpecies=()=>0;
+  f.world.percentChance=()=>{if(tail)f.actor.execution.field0=replacement;return false;};
+  f.world.invokePetStartupCreateGenome(f.actor,genome);
+  assert.equal(f.actor.execution.field0,replacement);
+  for(const half of [genome.field0,genome.fieldc])assert.equal(nativeGenomeValues(f.heap.pointerWords(half)[1].field4)[16].field4,0);
+});

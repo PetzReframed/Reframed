@@ -1,3 +1,5 @@
+import { resolveNativeStack } from "./native-stack-storage.js";
+
 import { normalizePetzAngle } from "./motion.js";
 import { randomSample } from "./goal-selection.js";
 import { createNativeFudgerControls } from "./native-fudger-controls.js";
@@ -109,7 +111,7 @@ export function createNativeStackCommandStep(actor, world) {
   const active = () => {
     const records = data(), id = records.activeStack;
     if (id === null || id === undefined) fail("requires allocated activeStack");
-    return record(records.stacks?.[id], "active stack");
+    return record(resolveNativeStack(records, id), "active stack");
   };
   const call = (name, ...args) => {
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);

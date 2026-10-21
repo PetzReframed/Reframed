@@ -6,6 +6,9 @@ import {
 } from "../web/native-lnz-loading.js";
 import { createNativeLnzConstruction } from "../web/native-lnz-construction.js";
 import { nativeDefinitionColor } from "../web/color-state.js";
+import { createNativeLnzAdjustmentStorage } from "../web/native-lnz-clothing-loading.js";
+import { createNativeLnzPaintStorage } from "../web/native-lnz-lines-paint.js";
+import { createNativeLnzClothingConstruction } from "../web/native-lnz-clothing-construction.js";
 
 const bytes = text => Uint8Array.from([...text].map(c => c.charCodeAt(0)).concat(0));
 const headShotRows = ["7", "10", "20", "30", "40", "50", "60", "70,80", "90,100", "110,120"];
@@ -35,6 +38,8 @@ function fixture(entries = {}) {
       if (size === 0x80) return Array.from({ length: 4 }, () => ({}));
       if (size === 0xa0) return Array.from({ length: 8 }, () => ({}));
       if (size === 0 || size === 0x18c) return [];
+      if (size === 0x1b0) return createNativeLnzAdjustmentStorage(new Uint8Array(size).fill(0xa5));
+      if (size % 0x90 === 0) return createNativeLnzPaintStorage(new Uint8Array(size).fill(0xcd));
       return {};
     },
     freeNativePetConstruction(value) { events.push(["free", value]); },
@@ -70,6 +75,23 @@ function fixture(entries = {}) {
 }
 const direct = (f, seed = 9, reference = null) =>
   f.api.loadWithSections(f.lnz, bytes("cat.lnz"), seed, reference, f.lnz.field8b0);
+
+test("outer loader defaults to native added-ball copy, texture fixup and morph counting", () => {
+  const f = fixture({ "[Num Ballz]": ["1"], "[Species]": ["2"], "[Add Ball]": ["fixture"] });
+  f.world.consumeNativeLnzLoadingSection = (lnz, section, descriptor) => {
+    assert.equal(descriptor.name, "[Add Ball]");
+    lnz.fieldc = 1;
+    lnz.field15110 = Int32Array.from([0, 0, 0, 0, 23, 32, 34, 45, 56, 0, 4, 2, -1, 0]);
+    lnz.field8dc[20].field8.field4 = 2;
+  };
+  direct(f);
+  assert.deepEqual([f.lnz.fieldd7d4[1], f.lnz.fielddfd4[1], f.lnz.fielde7d4[1],
+    f.lnz.field1ca70[1], f.lnz.fieldf7d4[1], f.lnz.fieldefd4[1], f.lnz.field74[1]], [23, 23, 32, 34, 45, 56, 4]);
+  assert.equal(f.lnz.field8dc[1].field0, -1);
+  assert.equal(f.lnz.field8dc[20].field8.field4, 0);
+  assert.equal(f.lnz.field1510c, 3);
+  assert.equal(f.lnz.field4, 1);
+});
 function resource(count = 0) {
   const head = {};
   head.field4 = head; head.field8 = head;
@@ -191,15 +213,213 @@ test("all substantial consumers run in native order with live callbacks, selecte
   assert.ok(f.lnz.field3210);
 });
 
-test("missing consumers are hard boundaries, never silently skipped or marked complete", () => {
-  const f = fixture({ "[Ballz Info]": ["row"] });
-  assert.throws(() => direct(f), /consumeNativeLnzLoadingSection/);
+test("missing native geometry or fur allocation backing fails before publication", () => {
+  const f = fixture({ "[Add Ball]": ["0,1,2,3"] });
+  assert.throws(() => direct(f), /field15110/);
   assert.equal(f.lnz.field4, 0);
   assert.equal(f.lnz.field8b0.field17c.field10.field10, 1);
   const empty = fixture();
   delete empty.world.loadNativeLnzLoadingAuxiliary;
-  assert.throws(() => direct(empty), /loadNativeLnzLoadingAuxiliary/);
+  assert.throws(() => direct(empty), /actual byte allocation/);
   assert.equal(empty.lnz.field4, 0);
+});
+
+test("outer loader owns real parsed fur, preserves copied factors and deletes it on reset", () => {
+  const f = fixture({ "[Num Ballz]": ["2"], "[Fur Color Areas]": ["1 7 0"],
+    "[Fur Markings]": ["0 0,1"], "[Marking Factor]": ["25"], "[Spot Factor]": ["75"] });
+  const owned = new Set();
+  f.world.allocateNativePetConstruction = size => {
+    const allocation = size === 0x218 ? {} : new Uint8Array(size).fill(0xa5);
+    owned.add(allocation); return allocation;
+  };
+  f.world.freeNativePetConstruction = allocation => assert.ok(owned.delete(allocation), "free original allocation once");
+  f.world.destroyNativeLnzClothing = allocation => f.world.freeNativePetConstruction(allocation);
+  delete f.world.loadNativeLnzLoadingAuxiliary;
+  f.lnz.fieldf7d4.set([0,0]);
+  direct(f);
+  const fur = f.lnz.field3214;
+  assert.equal(fur.field0, f.lnz);
+  assert.deepEqual([fur.field8c, fur.field90], [25,25]); // native copy uses8c twice
+  assert.equal(fur.field4[0], 7); assert.equal(fur.field80.field4, 1);
+  assert.deepEqual([...fur.field80.field0[0].field4.field0], [0,1]);
+  assert.equal(fur.fieldac, 1); assert.equal(f.lnz.field4, 1);
+  assert.ok(owned.size > 1);
+  f.construction.reset(f.lnz);
+  assert.equal(f.lnz.field3214, null); assert.equal(f.lnz.field3218, null);
+  assert.equal(f.lnz.field4, 0); assert.equal(owned.size, 0);
+});
+
+test("default fur loader with no area or pattern rows releases temporary state and publishes no fur", () => {
+  const f = fixture(), owned = new Set();
+  f.world.allocateNativePetConstruction = size => {
+    const allocation = size === 0x218 ? {} : new Uint8Array(size);
+    owned.add(allocation); return allocation;
+  };
+  f.world.freeNativePetConstruction = allocation => assert.ok(owned.delete(allocation));
+  delete f.world.loadNativeLnzLoadingAuxiliary;
+  direct(f);
+  assert.equal(f.lnz.field3214, null); assert.equal(f.lnz.field4, 1);
+  assert.deepEqual([...owned], [f.lnz.field3218]);
+});
+
+test("main loader composes clothing removal rows and fur defaults, then resets every owned allocation", () => {
+  const f = fixture({ "[Species]": ["0"], "[Num Ballz]": ["1"],
+    "[Flat Clothing]": ['Hat "none" "unused"'],
+    "[Add Clothing]": ['Shirt "none" "unused"'],
+    "[Fur Color Areas]": ["1 7 0"] });
+  const owned = new Set(), sizes = [];
+  f.world.allocateNativePetConstruction = size => {
+    sizes.push(size);
+    const backing = new Uint8Array(size).fill(0xa5);
+    const allocation = size === 0x218 ? {backing} : backing;
+    owned.add(allocation); return allocation;
+  };
+  f.world.freeNativePetConstruction = allocation => assert.ok(owned.delete(allocation), "free original allocation once");
+  delete f.world.constructNativeLnzLoadingClothing;
+  delete f.world.loadNativeLnzLoadingAuxiliary;
+  direct(f);
+  assert.equal(f.lnz.field4, 1);
+  assert.deepEqual([f.lnz.field3218.field4, f.lnz.field3218.field10], [0,0]);
+  assert.ok(f.lnz.field3218.field18.every(byte => byte === 0));
+  assert.equal(sizes.filter(size => size === 128).length, 2);
+  assert.equal(sizes.filter(size => size === 160).length, 2);
+  assert.equal(f.lnz.field3214.field4[0], 7);
+  assert.equal(f.lnz.field3214.fieldac, 1);
+  f.construction.reset(f.lnz);
+  assert.deepEqual([f.lnz.field3218, f.lnz.field3214, f.lnz.field4], [null,null,0]);
+  assert.equal(owned.size, 0);
+});
+
+test("main loader scans clothing resource categories, parses both geometry types and owns deep copies until reset", () => {
+  const f=fixture({"[Num Ballz]":["1"],"[Species]":["0"],
+    "[Flat Clothing]":['Shirt "flat.clo" "flat.clz"'],
+    "[Add Clothing]":['Hat "added.clo" "added.clz"']});
+  const owned=new Set(), modules=[], queued=[], reloads=[];
+  f.world.allocateNativePetConstruction=size=>{
+    const backing=new Uint8Array(size).fill(0xcd);
+    const value=size===0x218||size===28 ? {backing} :
+      size===128||size===160 ? Object.assign([], {backing}) : backing;
+    owned.add(value); return value;
+  };
+  f.world.freeNativePetConstruction=value=>assert.ok(owned.delete(value),"free original live allocation once");
+  f.world.freeNativeResourceLibraryObject=value=>f.world.freeNativePetConstruction(value);
+  f.world.queueNativeResourceLibraryModule=value=>queued.push(value);
+  f.world.getShlGlobals=()=>null;
+  f.world.loadLibraryA=path=>{const module={path}; modules.push(module); return module;};
+  f.world.getProcAddress=()=>({});
+  f.world.getNativeLnzFlatClothingScratch=()=>new Uint8Array(0x14c).fill(0x5a);
+  f.world.getNativeLnzPaintColorScratch=()=>new Uint8Array(28).fill(0x6b);
+  f.world.getNativeLnzTextureLocale=()=>"C";
+  f.world.reloadNativeClothingSections=(section,name,seed,library)=>{
+    const resource=new TextDecoder().decode(name.subarray(0,name.indexOf(0)));
+    reloads.push([resource,seed]); assert.equal(library.field10,modules.at(-1));
+    const flat=resource==="flat.clz";
+    const rows=flat ? ["Pant","end","9,8,9,1,2,3,4,-1","end","end","end",
+      "Shirt","end","0,8,9,1,2,3,4,-1","end","0,50,3,4,0,8,9,2,1,7,-1,0","end","0,0","end"] :
+      ["Hat","end","110,104,77","0,1,2,3,8,9,4,1,5,6,-1","end","0,0","end","0,-24","end"];
+    const header=item(flat?"[Flat Clothing]":"[Add Clothing]",rows);
+    owned.add(header.field4);
+    section.field17c.field0[0]=header; section.field17c.field4=1;
+    return 0;
+  };
+  delete f.world.constructNativeLnzLoadingClothing;
+  delete f.world.loadNativeLnzLoadingAuxiliary;
+  direct(f);
+  assert.equal(f.lnz.field4,1); assert.deepEqual(reloads,[["flat.clz",3],["added.clz",3]]);
+  assert.deepEqual(modules.map(module=>module.path),[".\\flat.clo",".\\added.clo"]);
+  assert.deepEqual(queued,modules);
+  const api=createNativeLnzClothingConstruction(f.world), container=f.lnz.field3218;
+  assert.deepEqual([container.field4,container.field10],[1,1]);
+  const flat=api.vectorEntry(container,0,"flat",0), added=api.vectorEntry(container,0xc,"added",0);
+  assert.equal(flat.field4,1); assert.equal(flat.fielde4,1); assert.equal(flat.fieldfc,1);
+  const part=api.vectorEntry(flat,0xe0,"part",0), paint=api.vectorEntry(part,0x24,"paint",0);
+  assert.deepEqual([part.field0,part.field4,part.fieldc],[0,248,7]);
+  assert.equal(paint.field18,50); assert.deepEqual([...paint.backing.subarray(0x65,0x68)],[0x6b,0x6b,0x6b]);
+  assert.deepEqual([...api.vectorEntry(flat,0xf8,"line",0).backing.subarray(0x25,0x28)],[0x5a,0x5a,0x5a]);
+  assert.deepEqual([added.field4,added.fieldec,added.fieldf0,added.field104,added.field118],[8,1,1,1,1]);
+  assert.equal(api.vectorEntry(added,0xf4,"index",0).field0,-24);
+  assert.equal(api.vectorEntry(added,0x100,"addBall",0).field4,1);
+  f.construction.reset(f.lnz);
+  assert.equal(owned.size,0); assert.equal(f.lnz.field3218,null); assert.equal(f.lnz.field4,0);
+});
+
+test("outer loader composes added definitions, line adjacency, ball info and both overrides", () => {
+  const f = fixture({
+    "[Num Ballz]": ["2"], "[Species]": ["0"],
+    "[Add Ball]": ["0,1,2,3,8,9,777,4,2,5,6,7,3,-1"],
+    "[Linez]": ["0,1"], "[Default Linez Thickness]": ["73"],
+    "[Ballz Info]": ["0,255,999,2,3,14,0,-1", "8,9,999,4,5,16,1,-1"],
+    "[Color Info Override]": ["0,9,4,-1", "2,255,5,-1"],
+    "[Add Ball Override]": ["2,10,20,30"],
+  });
+  f.lnz.field15110 = new Int32Array(28).fill(0x12345678);
+  delete f.world.updateNativeLnzLoadingBallGroups;
+  delete f.world.loadNativeLnzLoadingBallTypes;
+  direct(f);
+  assert.deepEqual([f.lnz.fieldc, f.lnz.field10, f.lnz.field1510c], [1, 1, 4]);
+  assert.deepEqual([...f.lnz.field15110.slice(0, 14)], [0,10,20,30,245,7,4,5,5,6,7,3,-1,-1]);
+  assert.ok(f.lnz.field15110.slice(14).every(value => value === 0x12345678));
+  assert.deepEqual([...f.lnz.fieldd7d4.slice(0, 3)], [7,248,245]);
+  assert.deepEqual([...f.lnz.fielddfd4.slice(0, 3)], [7,248,245]);
+  assert.deepEqual([...f.lnz.fielde7d4.slice(0, 3)], [245,7,7]);
+  assert.deepEqual([...f.lnz.fieldf7d4.slice(0, 3)], [4,1,5]);
+  assert.deepEqual([f.lnz.field37cc, f.lnz.field37d0], [1,1]);
+  assert.deepEqual([...f.lnz.field37d4.slice(0, 8)], [0,1,0,73,73,-1,244,244]);
+  assert.deepEqual([f.lnz.field87d4[0], f.lnz.field87d4[10]], [1,1]);
+  assert.equal(f.lnz.fieldffd4, 12);
+  assert.equal(f.lnz.field4, 1);
+});
+
+test("outer loader parses paints before adjustment, auxiliary work and final group availability", () => {
+  const f = fixture({ "[Num Ballz]": ["2"], "[Species]": ["0"],
+    "[Paint Ballz]": ["1,20,3,4,0,9,255,2,1,4,-1,1"],
+    "[Adjust Clothing]": ["Hat 1,2,3,1.25"],
+  });
+  f.world.getNativeLnzPaintColorScratch = () => new Uint8Array(28).fill(0x5a);
+  f.world.loadNativeLnzLoadingAuxiliary = (target, lnz) => {
+    assert.equal(lnz.field4, 0);
+    assert.equal(lnz.field8dc[1].field8.field4, 1);
+    const adjustment = new DataView(lnz.field3210.backing.buffer);
+    assert.equal(adjustment.getUint8(8 * 0x18), 1);
+    assert.deepEqual([4,8,12].map(offset => adjustment.getInt32(8 * 0x18 + offset, true)), [1,2,3]);
+    assert.equal(adjustment.getFloat64(8 * 0x18 + 16, true), 1.25);
+  };
+  direct(f);
+  const paint = f.lnz.field8dc[1].field8.field0[0];
+  assert.deepEqual([paint.field18, paint.field38, paint.field48], [20,7,4]);
+  assert.deepEqual([...paint.backing.subarray(0x65,0x68)], [0x5a,0x5a,0x5a]);
+  assert.equal(f.lnz.fieldffd4, 14);
+  assert.ok(!f.lnz.fieldffd8.includes(4));
+  assert.equal(f.lnz.field4, 1);
+});
+
+test("first unread paint parent retains the preceding whisker loop index", () => {
+  const f = fixture({ "[Num Ballz]": ["2"], "[Whiskers]": ["0,1"], "[Paint Ballz]": [" "] });
+  f.world.getNativeLnzPaintColorScratch = () => new Uint8Array(28);
+  direct(f);
+  assert.equal(f.lnz.field8dc[0].field8.field4, 0);
+  assert.equal(f.lnz.field8dc[1].field8.field4, 1);
+  assert.equal(f.lnz.field4, 1);
+});
+
+test("outer loader defaults to real fur finalization after alternate colors and publication", () => {
+  const f = fixture({ "[Num Ballz]": ["2"] });
+  const fur = {
+    get field0() { assert.equal(f.lnz.field4, 1); return f.lnz; },
+    field4: new Int32Array(10), field2c: new Int32Array(15).fill(-1),
+    field68: { field0: Int32Array.of(4,1), field4: 1, field8: 1 },
+    field80: { field0: [], field4: 0, field8: 0 },
+    field94: { field0: new Int32Array(2), field4: 0, field8: 2 },
+    fielda0: { field0: new Int32Array(2), field4: 0, field8: 2 }, fieldac: 0,
+  };
+  f.world.loadNativeLnzLoadingAuxiliary = (target, lnz) => {
+    lnz.fieldf7d4.set([1,-1]); target.value = fur;
+  };
+  direct(f);
+  assert.deepEqual([...fur.field94.field0], [14,18]);
+  assert.deepEqual([...fur.fielda0.field0], [-1,-1]);
+  assert.equal(fur.fieldac, 1);
+  assert.equal(f.lnz.field3214, fur);
 });
 
 test("native body-group defaults initialize stock categories before type loading and publication", () => {
@@ -801,7 +1021,7 @@ test("collection errors keep binding and raw error state unchanged; native body 
   assert.deepEqual(errorState, { code: 57, previousCode: 12 });
 });
 
-test("472970 counts actual ball and paint groups, and added-ball fixup remains an explicit body", () => {
+test("472970 counts actual ball and paint groups after an explicit added-ball fixup override", () => {
   const f = fixture({ "[Num Ballz]": ["2"] });
   f.world.loadNativeLnzLoadingAuxiliary = (_target, lnz) => {
     lnz.fieldc = 1;

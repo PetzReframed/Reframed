@@ -1,3 +1,4 @@
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 // Read-only evidence: tests/test_native_lnz_section_ordering.py.
 // Petz imports MSVCRT.dll, not a versioned/private CRT. The supplied media has
 // no standalone MSVCRT.dll. These bodies are pinned to this machine's x86
@@ -11,8 +12,8 @@
 // encountered, NOT the first equal record.
 //
 // Each Array element is a fixed native address, not a movable payload object.
-// Only the five modeled fields move, preserving borrowed pointer identities.
-// Plain writable data records are supported; accessors/Proxies, padding bytes,
+// Shared-heap rows swap all20 bytes, including padding and pointer tokens.
+// Legacy plain records move the five modeled fields. Other accessors/Proxies,
 // invalid pointers, relocation/replacement of slots during callbacks, native
 // SEH/errno/invalid-parameter handlers and concurrent byte observers are not.
 // Comparators may synchronously mutate records or reenter these functions.
@@ -37,6 +38,14 @@ function comparison(compare, left, right) {
 function swap(backing, left, right) {
   if (left === right) return;
   const a = backing[left], b = backing[right];
+  const memory = nativeRuntimeMemoryFor(backing);
+  if (memory) {
+    const leftBytes = memory.bytes(a), rightBytes = memory.bytes(b);
+    for (let index = 0; index < 0x14; index++) {
+      const value = leftBytes[index]; leftBytes[index] = rightBytes[index]; rightBytes[index] = value;
+    }
+    return;
+  }
   for (const field of fields) {
     const rightValue = b[field], leftValue = a[field];
     a[field] = rightValue;

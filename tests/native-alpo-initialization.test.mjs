@@ -11,8 +11,26 @@ import { createNativePetStartup } from "../web/native-pet-startup.js";
 import { createNativeScriptQueue } from "../web/native-script-queue.js";
 import { createNativeLayeredActions } from "../web/native-layered-actions.js";
 import { NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES } from "../web/native-script-sprite-construction.js";
+import { createNativeRuntimeMemory } from "../web/native-runtime-memory.js";
 
 const string = text => Uint8Array.from([...Buffer.from(text, "ascii"), 0]);
+
+test("identity collision checking and real unique-ID snapshot share raw registry pointers", () => {
+  const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
+  const actor = { execution: { field3694: 100 } }, other = { execution: {
+    field3694: 100, field0: { address: 0x5bbe20 }, flag1c8: 0,
+  } };
+  const actors = memory.hostServices.allocateNativePetConstruction(4);
+  memory.writePointer(actors, 0, other);
+  const world = { ...memory.hostServices,
+    getAlpoInitializationRegistry: () => ({ actors, count: 1, minimumId: 100 }),
+    getReservedAlpoInitializationIds: () => ({ entries: [], count: 0 }),
+  };
+  assert.equal(createNativeAlpoInitialization(actor, world).ensureUniqueId(), 101);
+  assert.equal(actor.execution.field3694, 101);
+  assert.equal(memory.diagnostics().heapAllocations, 1);
+  memory.hostServices.freeNativePetConstruction(actors);
+});
 function fixture() {
   const actor = { execution: {}, fudgers: {}, stackReset: {} };
   const events = [], allocations = [];
