@@ -1,0 +1,126 @@
+"""Run the shared original-resource 100-tick audio fixture in fresh Edge and a real Canvas.
+
+Audio uses the production adapters and an actually activated AudioContext.
+Production modules and resource packets come from the running application server.
+Only test helpers and the empty Canvas document are intercepted locally.
+"""
+import argparse
+import json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).parents[1]
+HELPERS = {name for name in ('native-startup-fixture.js', 'native-world-frame-fixture.js', 'native-fixture-assert.js')}
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--url', default='http://127.0.0.1:8017')
+    parser.add_argument('--screenshot', help='Save the final actual Canvas pixels to a PNG file')
+    args = parser.parse_args()
+    origin = args.url.rstrip('/')
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel='msedge', headless=True)
+        try:
+            page = browser.new_page()
+            errors = []
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.on('response', lambda response: print('HTTP', response.status, response.url) if response.status >= 400 else None)
+            page.on('requestfailed', lambda request: print('FAILED', request.url, request.failure))
+            def route(request):
+                path = request.request.url.removeprefix(origin).split('?', 1)[0]
+                if path == '/tests/native-world-browser':
+                    request.fulfill(content_type='text/html', body='<button onclick="window.nativeAudioContext=new AudioContext();window.nativeAudioContext.resume()">Start</button><canvas width="640" height="480"></canvas>')
+                elif path.removeprefix('/tests/') in HELPERS:
+                    request.fulfill(content_type='text/javascript', body=(ROOT / 'tests' / path.split('/')[-1]).read_text('utf-8'))
+                elif path.startswith('/web/'):
+                    request.fulfill(response=request.fetch(url=origin + path.removeprefix('/web')))
+                else:
+                    request.continue_()
+            page.route(origin + '/**', route)
+            page.goto(origin + '/tests/native-world-browser')
+            page.get_by_role('button',name='Start').click()
+            result = page.evaluate(r"""async()=>{
+              const [{runNativeStartupFixture},{runNativeWorldFrameFixture},{fixtureAssert:assert},{readBrowserSystemColors}]=await Promise.all([
+                import('/tests/native-startup-fixture.js'),import('/tests/native-world-frame-fixture.js'),
+                import('/tests/native-fixture-assert.js'),import('/browser-palette-platform.js')]);
+              const get=async path=>{const response=await fetch(path);if(!response.ok)throw Error(`${path}: ${response.status}`);return response.json();};
+              const [startup,names,adoption,scripts,palette]=await Promise.all([
+                get('/api/native-startup-resources/cat-767cdc04a0d124a6'),get('/api/native-state-name-sources'),
+                get('/api/native-adoption-resources'),get('/api/scripts/cat-767cdc04a0d124a6'),get('/api/native-palette-sources')]);
+              const source={startup,names,adoption,commands:scripts.commands};
+              const [{createBrowserAudioPlatform},{createBrowserAcmPlatform},{createNativeSoundResourcesFromPayload}]=await Promise.all([import('/web/browser-audio-platform.js'),import('/web/browser-acm-platform.js'),import('/web/native-sound-resources.js')]);
+              const soundPackets=await Promise.all(['common','dog','cat'].map(kind=>get('/api/native-sound-resources/'+kind)));
+              let audio,played=0,observed=[],locks=0,unlocks=0;
+              const installAudioPlatform=async({world,heap,shell,provider,comCalls})=>{
+                audio=createBrowserAudioPlatform(heap,globalThis.nativeAudioContext);await audio.resume();Object.assign(world,audio.hostServices,createBrowserAcmPlatform(heap).hostServices);
+                const invoke=world.invokeNativeSoundBuffer;
+                world.invokeNativeSoundBuffer=(receiver,table,slot,...args)=>{
+                  comCalls.push(slot);
+                  const result=invoke(receiver,table,slot,...args);
+                  if(slot===0x2c){
+                    assert.equal(result,0);
+                    assert.ok(heap.owner(args[2].value),'Lock returns owned shared PCM storage');
+                    assert.equal(args[3].value,34578);
+                    locks++;
+                  }
+                  if(slot===0x4c){assert.equal(result,0);unlocks++;}
+                  if(slot===0x30){
+                    const info=audio.inspect(receiver);
+                    if(info.audioBuffer){
+                      assert.ok(heap.owner(info.raw));
+                      assert.equal(heap.bytes(info.raw).length,34578);
+                      played++;
+                      observed.push({length:info.audioBuffer.length,rate:info.audioBuffer.sampleRate,
+                        nonzero:info.audioBuffer.getChannelData(0).some(x=>x!==0)});
+                    }
+                  }
+                  return result;
+                };
+                const modules=[];
+                // Original 479b90 startup appends common, Dogz, then Catz sound modules.
+                for(let i=0;i<3;i++){
+                  const kind=['common','dog','cat'][i];
+                  const resources=await createNativeSoundResourcesFromPayload({kind,payload:soundPackets[i],moduleRegistry:provider.moduleRegistry});
+                  modules.push(resources.modules[0]);
+                }
+                if(shell.field528)world.freeNativePetConstruction(shell.field528);
+                shell.field528=world.allocateNativePetConstruction(12);
+                shell.field52c=3;shell.field530=3;
+                modules.forEach((module,i)=>heap.writePointer(shell.field528,i*4,module));
+                assert.deepEqual(modules.map((module,i)=>heap.readPointer(shell.field528,i*4)===module),[true,true,true]);
+                assert.equal(shell.field52c,3);
+                world.getNativePetGoalPauseStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeScriptSpriteAttachmentStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeSoundPlaybackFxScratch=(_actor,n)=>new Uint8Array(n).fill(0xa5);world.getNativeSoundWaveStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeWaveConversionStackBytes=n=>new Uint8Array(n).fill(0xa5);
+                world.reportSoundPlaybackError=(_actor,code,detail)=>{throw Error('ACTUAL AUDIO '+JSON.stringify({code,detail}));};
+              };
+              const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+              const context={skip(message){throw Error(`Unexpected skipped original-resource fixture: ${message}`);}};
+              const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');let visiblePixels=0;
+              const result=await runNativeWorldFrameFixture({context,assert,tickCount:100,
+                runAlley:(_context,...args)=>runNativeStartupFixture({source,assert,digest,installAudioPlatform},...args),
+                loadPaletteInputs:async()=>({packet:palette,colors:readBrowserSystemColors(document)}),
+                createDisplayContext:publish=>({canvas,
+                  createImageData:(...args)=>ctx.createImageData(...args),
+                  putImageData(image,x,y){ctx.putImageData(image,x,y);publish(image,x,y);
+                    const rgba=ctx.getImageData(0,0,640,480).data;let count=0;
+                    for(let i=0;i<rgba.length;i+=4)if(rgba[i]||rgba[i+1]||rgba[i+2])count++;
+                    visiblePixels=Math.max(visiblePixels,count);
+                  },
+                }),
+              });
+              assert.ok(visiblePixels>0,'Original pet pixels reach real Canvas during entrance');
+              assert.equal(played,1);assert.deepEqual(observed,[{length:17289,rate:22050,nonzero:true}]);assert.equal(locks,1);assert.equal(unlocks,1);assert.equal(nativeAudioContext.state,'running');
+              return {...result,visiblePixels,canvas:[canvas.width,canvas.height],audio:{played,observed,locks,unlocks,state:nativeAudioContext.state,diagnostics:audio.diagnostics()}};
+            }""")
+            assert not errors, errors
+            assert result['ticks'] == 100 and result['canvas'] == [640, 480], result
+            assert result['visiblePixels'] > 0, result
+            if args.screenshot:
+                page.locator('canvas').screenshot(path=args.screenshot)
+            print(json.dumps(result))
+            print('Fresh Edge: shared original startup and 100 native simulation ticks reached real Canvas and native original sound.')
+        finally:
+            page.unroute_all(behavior='ignoreErrors')
+            browser.close()
+
+if __name__ == '__main__':
+    main()

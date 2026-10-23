@@ -5,6 +5,7 @@ import { createNativePetState } from "./native-pet-state.js";
 import { createNativePettingContact } from "./native-petting-contact.js";
 import { createNativeReferenceLink } from "./native-reference-link.js";
 import { castNativePetUpdateAttachment } from './native-pet-startup-world-references.js';
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 
 // Pet +3430 interface slots 0/4, NOT additional RunUpdate calls:
 // 4d2860..4d2d89 input; 4a7500..4a7669 history. Original-body hashes and
@@ -272,8 +273,19 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     // a missing reached service propagates without running subsequent writes.
     if ((directTail || resource(state(), "field3ed8") !== null) && machineState() !== 9) newState();
   }
-  const historyItem = (storage, index) => integer(item(storage, index, "rectangle history"), "history DWORD");
+  const historyView = (storage, index) => {
+    const memory = nativeRuntimeMemoryFor(storage);
+    if (!memory) return null;
+    const bytes = memory.bytes(storage, index * 4, 4);
+    return new DataView(bytes.buffer, bytes.byteOffset, 4);
+  };
+  const historyItem = (storage, index) => {
+    const view = historyView(storage, index);
+    return view ? view.getInt32(0, true) : integer(item(storage, index, "rectangle history"), "history DWORD");
+  };
   function historyWrite(storage, index, value) {
+    const view = historyView(storage, index);
+    if (view) { view.setInt32(0, value, true); return; }
     item(storage, index, "rectangle history");
     storage[index] = value;
   }

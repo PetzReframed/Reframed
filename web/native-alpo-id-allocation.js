@@ -1,3 +1,4 @@
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
 import {nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
 import {nativeWeatherParticleKind} from './native-weather-particles.js';
@@ -62,7 +63,7 @@ export function createNativeAlpoIdAllocation(actor, world) {
     let value;
     if (world?.isAlpoRegistryActorUnavailable !== undefined) {
       value = call("isAlpoRegistryActorUnavailable", target);
-    } else if (state.field0===NATIVE_HART_TABLES.root || nativeStarterToyKind(state.field0) || nativeAdoptionBallKind(state.field0) || isNativeBreedVtable(state.field0) || (isNativeAdoptionBackgroundTable(state.field0)||nativeWeatherSpriteKind(state.field0)||nativeWeatherParticleKind(state.field0)) || isNativeAdoptionSpriteTable(state.field0) || [0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5b9e98, 0x5bad18].includes(state.field0?.address)) {
+    } else if (state.field0===NATIVE_CURSOR_TABLES.root || state.field0===NATIVE_HART_TABLES.root || nativeStarterToyKind(state.field0) || nativeAdoptionBallKind(state.field0) || isNativeBreedVtable(state.field0) || (isNativeAdoptionBackgroundTable(state.field0)||nativeWeatherSpriteKind(state.field0)||nativeWeatherParticleKind(state.field0)) || isNativeAdoptionSpriteTable(state.field0) || [0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5b9e98, 0x5bad18].includes(state.field0?.address)) {
       value = state.flag1c8;
     } else value = call("isAlpoRegistryActorUnavailable", target);
     return typeof value === "boolean" ? value : (integer(value, "unavailable byte", 0, 255) !== 0);

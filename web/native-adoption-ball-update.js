@@ -48,17 +48,19 @@ export function createNativeAdoptionBallUpdate(world,updateScenePhase){
  function runYarn(actor){
   const heap=nativeRuntimeMemoryFor(actor),s=actor.execution;if(!heap)fail('shared actor heap');
   const raw=heap.registerStackStorage(new Uint8Array(0x38)),views=createNativeHeapRecordViews(heap,raw),point=views.record(0x20,8),bounds=views.record(0x28,16);
-  // There is no native exception frame. A fault retains the completed prefix.
+  // Native propagation drops automatic storage without invoking local destructors.
+  // Ordinary host-contract failures retain the reached prefix for diagnosis.
+  try{
   if(world.runNativeBallUpdate===undefined)runBall(actor);else call('runNativeBallUpdate',actor,updateScenePhase);
   for(let i=9;i>0;i--){s[`field${(0x3c74+i*8).toString(16)}`]=s[`field${(0x3c74+(i-1)*8).toString(16)}`];s[`field${(0x3c78+i*8).toString(16)}`]=s[`field${(0x3c78+(i-1)*8).toString(16)}`];}
   let dx=0,dy=0;
   if(!nil(s.field3ba4)){
-   const r=createNativeHeapRecordViews(heap,s.field3ba0).record(0,16),x=midpoint(r.field8,r.field0),y=midpoint(r.fieldc,r.field4),out=virtual(actor,s.field0,0x34,point);
+   const r=createNativeHeapRecordViews(heap,s.field3ba0).record(0,16),x=midpoint(r.field8,r.field0),y=midpoint(r.field4,r.fieldc),out=virtual(actor,s.field0,0x34,point);
    dx=(x-out.field0)|0;dy=(y-out.field4)|0;point.field0=dx;point.field4=dy;
   }
   s.field3c74=dx;s.field3c78=dy;
   let r=virtual(actor,s.field0,0x28);for(const key of ['field0','field8','field4','fieldc'])bounds[key]=r[key];
-  r=virtual(actor,s.field0,0x28);let x=midpoint(r.field8,r.field0),y=midpoint(r.fieldc,r.field4),length=0;
+  r=virtual(actor,s.field0,0x28);let x=midpoint(r.field8,r.field0),y=midpoint(r.field4,r.fieldc),length=0;
   const alternate=(1-s.field3ccc)|0;s.field3ccc=alternate;const limit=s.field3cc8;
   for(let i=0;i<10;i++){
    const yy=s[`field${(0x3c78+i*8).toString(16)}`],xx=s[`field${(0x3c74+i*8).toString(16)}`];
@@ -73,15 +75,17 @@ export function createNativeAdoptionBallUpdate(world,updateScenePhase){
   }
   bounds.field0=(bounds.field0-14)|0;bounds.field4=(bounds.field4-14)|0;bounds.field8=(bounds.field8+14)|0;bounds.fieldc=(bounds.fieldc+14)|0;
   virtual(actor,s.field0,0x48,bounds,0);
-  r=virtual(actor,s.field0,0x28);const centerX=midpoint(r.field8,r.field0),centerY=midpoint(r.fieldc,r.field4);
+  r=virtual(actor,s.field0,0x28);const centerX=midpoint(r.field8,r.field0),centerY=midpoint(r.field4,r.fieldc);
   if(x!==centerX||y!==centerY)virtual(actor,s.field0,0x4c,1);
   heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
  function invoke(actor,capturedHost,slot){
-  if(nativeAdoptionBallHostKind(capturedHost)!=='yarn')fail('canonical Yarn captured Host');
+  const kind=nativeAdoptionBallHostKind(capturedHost);
+  if(kind!=='yarn'&&kind!=='star')fail('canonical Yarn/Star captured Host');
   if(slot===0)return createNativeAlpoUpdatePhases(actor,world,updateScenePhase,virtual).runInputPhase();
   if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();
-  if(slot===8)return runYarn(actor);
+  if(slot===8)return kind==='yarn'?runYarn(actor):runBall(actor);
   fail('Host phase0/4/8');
  }
  return{invoke,runYarn,runBall,virtual};

@@ -1,3 +1,7 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {createNativeGazeTargets} from './native-gaze-targets.js';
+import {clearNativeReferenceTarget} from './native-reference-link.js';
 import { createNativeFudgerControls } from "./native-fudger-controls.js";
 
 // Read-only original Petz 5.exe SHA256:
@@ -29,7 +33,8 @@ import { createNativeFudgerControls } from "./native-fudger-controls.js";
 // resetHeadEyes(actor), resetEyes(actor), setHeadTarget(actor, point|null, 0),
 // setEyesTarget(actor, point|null), resolveGazeSprite(actor, operand),
 // attachGazeReference(actor, offset, spriteKey), nextRandom(), getShlGlobals().
-// Sprite keys are nonempty strings or null, never actor objects. Points are {x,y}.
+// Legacy sprite keys are nonempty strings or null. Shared-heap clear/reset paths
+// use live actor references and canonical gaze virtuals. Points are {x,y}.
 // getShlGlobals returns native records with field2ac/2b0/2b4/2b8.
 // field2ac may be the shared byte-backed rectangle; its left member aliases
 // the same native DWORD. Existing scalar-field records remain supported.
@@ -71,6 +76,22 @@ export function createNativeGazeCommands(actor, world) {
   const sprite = value => value === null ? null : key(value, "sprite");
   const state = () => record(actor?.execution, "actor.execution");
   const call = (name, ...args) => {
+    if (world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)) {
+      const invoke=(table,slot,...values)=>{
+        if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)){
+          const targets=createNativeGazeTargets(actor,world);
+          return slot===0xc8?targets.setEyesTarget(...values):targets.setHeadTarget(...values);
+        }
+        return call("invokeUnknownNativeGazeCommandVirtual",actor,table,slot,...values);
+      };
+      if(name==="resetHeadEyes"){
+        const s=state(),acuteness=s.field3040,table=s.field0;
+        s.field303c=acuteness;s.field3240=1;s.field3230=0;s.flag3034=0;
+        return invoke(table,0xc8,null);
+      }
+      if(name==="resetEyes")return createNativeGazeTargets(actor,world).resetEyes();
+      if(name==="setEyesTarget"||name==="setHeadTarget")return invoke(state().field0,name==="setEyesTarget"?0xc8:0xc4,...args.slice(1));
+    }
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     const result = world[name](...args);
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
@@ -146,6 +167,7 @@ export function createNativeGazeCommands(actor, world) {
   }
   const clear = offset => {
     const targetField = layouts[offset][2];
+    if(nativeRuntimeMemoryFor(actor)){clearNativeReferenceTarget(state()[`field${Number(offset).toString(16)}`]);return;}
     if (sprite(state()[targetField]) === null) return;
     unlink(offset);
     state()[targetField] = null;

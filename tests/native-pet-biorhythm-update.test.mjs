@@ -81,3 +81,16 @@ test('verified installed breed table uses real trait mapping instead of unknown 
  createNativePetBiorhythmUpdate({nextUnixTime:()=>101,getPetStartupPersonality:values.getPetStartupPersonality,getRawFrameNode:(owner,node)=>{assert.equal(owner,actor);assert.equal(node,ballz);return node;}}).handleBiorhythms(actor);
  assert.equal(actor.execution.field3e48,51);assert.equal(actor.execution.field3e40,1);assert.equal(ballz.field9214,50);
 });
+
+test('expired countdown uses canonical live goal descriptor getter before periodic request',()=>{
+ const {actor}=fixture();actor.execution.field0={address:0x5b88c0};actor.execution.field3e40=0;actor.execution.field3d50={field0:{address:0x5bf1ec},field14:[{field4:68}]};
+ let reads=0;const world={nextUnixTime:()=>101,getNativeGoalRegistry:()=>{reads++;return{field4:69,field0:{68:{flag17:1}}};}};
+ createNativePetBiorhythmUpdate(world).handleBiorhythms(actor);assert.equal(reads,2);assert.equal(actor.execution.field3e40,0);
+});
+
+test('expired biorhythm timer composes real manager request and publishes200 before candidate enumeration',()=>{
+ const {actor}=fixture();actor.execution.field0={address:0x5b88c0};actor.execution.field3e40=0;
+ const manager={field0:{address:0x5bf1ec},field10:actor,field4:[],field8:0,field14:[{field4:68}]};actor.execution.field3d50=manager;
+ let calls=0,nullReads=0;const world={getNativeNullSprite:()=>{nullReads++;return null;},nextUnixTime:()=>101,getNativeGoalRegistry:()=>({field4:69,field0:{68:{flag17:0}}}),enumerateNativeGoalManagerCandidates:(m,...args)=>{calls++;assert.equal(m,manager);assert.deepEqual(args,[1,-1,null,null]);assert.equal(actor.execution.field3e40,200);assert.equal(manager.field8,0);throw Error('next native candidate body');}};
+ assert.throws(()=>createNativePetBiorhythmUpdate(world).handleBiorhythms(actor),/next native candidate body/);assert.equal(calls,1);assert.equal(nullReads,2);
+});

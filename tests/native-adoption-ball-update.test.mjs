@@ -9,9 +9,9 @@ import {NATIVE_TOY_RESOURCE_INVENTORY} from '../web/native-toy-resource-inventor
 import {NATIVE_AREA_TABLES} from '../web/native-area-construction.js';
 import {createNativeAdoptionStarterToyConstruction} from '../web/native-adoption-starter-toy-construction.js';
 
-function fixture(){
- const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},module=NATIVE_TOY_RESOURCE_INVENTORY.find(x=>x.container==='Toyz/Yarn Ball.toy');
- const actor=createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(0x3cdc),'yarn',module),s=actor.execution,events=[];
+function fixture(kind='yarn'){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},module=NATIVE_TOY_RESOURCE_INVENTORY.find(x=>x.container===(kind==='yarn'?'Toyz/Yarn Ball.toy':'Toyz/Rubber Star Ball.toy'));
+ const actor=createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(kind==='yarn'?0x3cdc:0x3c7c),kind,module),s=actor.execution,events=[];
  const api=createNativeAdoptionBallUpdate(world,(host,slot)=>{assert.equal(host,s.field3430);events.push(['children',slot]);});
  return{heap,world,actor,s,events,api};
 }
@@ -95,17 +95,56 @@ test('shared router requires canonical captured Yarn Host and actual physical ow
  const other=fixture().actor;assert.throws(()=>world.dispatchWorldSpriteUpdate(other,host,0,captured),/this world heap/);
 });
 
-test('Yarn unknown base failure preserves stack and does not shift history',()=>{
- const f=fixture(),failure=Object.assign(Error('native failure'),{nativeCode:7});f.s.field3c74=12;f.world.runNativeBallUpdate=()=>{throw failure;};
- assert.throws(()=>f.api.runYarn(f.actor),value=>value===failure);assert.equal(f.s.field3c7c,0);assert.equal(f.heap.stackDiagnostics().frames,1);
+test('Yarn native unwind drops automatic storage without shifting history; host failures preserve prefix',()=>{
+ for(const native of [true,false]){const f=fixture(),failure=Error('failure');if(native)failure.nativeCode=7;f.s.field3c74=12;f.world.runNativeBallUpdate=()=>{throw failure;};
+ assert.throws(()=>f.api.runYarn(f.actor),value=>value===failure);assert.equal(f.s.field3c7c,0);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}
+});
+test('Yarn captures top before bottom when a live returned rectangle changes during its midpoint read',()=>{
+ const f=fixture();f.world.runNativeBallUpdate=()=>{f.s.field0={};};let reads=0,dirty=0;
+ f.world.invokeUnknownNativeToyUpdateVirtual=(_actor,_table,slot)=>{
+  if(slot===0x28){if(++reads===2){const r={field0:0,field8:0,fieldc:0};Object.defineProperty(r,'field4',{get(){r.fieldc=10;return 0;}});return r;}return rect(0,0,0,10);}
+  if(slot===0x48)return;
+  if(slot===0x4c){dirty++;return;}
+  assert.fail(`Unexpected ${slot}`);
+ };
+ f.api.runYarn(f.actor);assert.equal(reads,3);assert.equal(dirty,0);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
-test('Milk captured Host input uses inherited Alpo bodies while live root and unrelated phase remain explicit',()=>{
+test('Milk/Bone captured Host dispatch preserves live root changes and their distinct run phases',()=>{
+ for(const kind of ['milk','bone']){
  const {heap,world}=fixture();createNativeSharedWorldRouting(world,heap).install();
- const module=NATIVE_TOY_RESOURCE_INVENTORY.find(x=>x.container==='Toyz/Milk Bottle.toy'),actor=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),'milk',module),s=actor.execution,host=s.field3430,captured=host.field0;
+ const module=NATIVE_TOY_RESOURCE_INVENTORY.find(x=>x.container===(kind==='milk'?'Toyz/Milk Bottle.toy':'Toyz/Bone.toy')),actor=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),kind,module),s=actor.execution,host=s.field3430,captured=host.field0;
  s.flag3667=1;world.global66a088={fieldc:null};world.global66a098={fieldc:null};world.global66a338={};world.getShlGlobals=()=>({field2f8:999,field2fc:999});
  world.dispatchWorldSpriteUpdate(actor,host,0,captured);assert.equal(heap.stackDiagnostics().frames,0);
  s.flag3667=0;s.field0={};host.field0={};world.dispatchWorldSpriteUpdate(actor,host,0,captured);assert.equal(heap.stackDiagnostics().frames,0);
+ const events=[];world.runNativeEdibleAlpoUpdate=()=>events.push('base');world.popNativeEdibleScriptOnHoldPoint=()=>events.push('hold');
+ world.invokeNativeMilkUpdateVirtual=(_actor,table,slot)=>{assert.equal(table,s.field0);events.push(slot);if(slot===0x27c)return 0;if(slot===0x18c)return 40;};
+ world.dispatchWorldSpriteUpdate(actor,host,8,captured);assert.deepEqual(events,['base',0x27c,0x18c,'hold',0x1ac,...(kind==='milk'?[0x2ec]:[])]);
  assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,0,{...captured}),/native update owner/);
- assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,12,captured),/native update owner/);
+ assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,12,captured),/phase0\/4\/8/);
+ }
+});
+
+test('Star uses inherited input/history/Ball update and preserves its smaller owning allocation',()=>{
+ const f=fixture('star'),{s,world,api,actor,heap}=f,captured=s.field3430.field0;
+ s.flag3667=1;world.global66a088={fieldc:null};world.global66a098={fieldc:null};world.global66a338={};world.getShlGlobals=()=>({field2f8:999,field2fc:999});
+ api.invoke(actor,captured,0);
+ Object.assign(s,{field140:1,field144:2,field148:3,field14c:4});
+ api.invoke(actor,captured,4);
+ assert.equal(s.field3ba4,1);assert.deepEqual([...new Int32Array(heap.bytes(s.field3ba0).buffer,heap.bytes(s.field3ba0).byteOffset,4)],[1,2,3,4]);
+ const head=s.field3c70,ring=[head.field0,head.field4,head.field8];
+ world.getCursorSprite=()=>({});
+ s.field3c38={};s.field0={changed:true};world.invokeUnknownNativeToyUpdateVirtual=(_owner,table,slot)=>{assert.equal(table,s.field0);if(slot===0x21c)return s.field3c38;if(slot===0x1f8){f.events.push('refresh');return;}assert.fail(`Unexpected Star slot ${slot}`);};
+ api.invoke(actor,captured,8);
+ assert.deepEqual(f.events,[['children',0],['children',4],['children',8],'refresh']);
+ assert.deepEqual([head.field0,head.field4,head.field8],ring);assert.equal(heap.bytes(actor).length,0x3c7c);assert.equal(heap.stackDiagnostics().frames,0);
+});
+
+test('Star shared routing honors captured tables and rejects copied or foreign owners',()=>{
+ const f=fixture('star'),{actor,s,world,heap}=f;createNativeSharedWorldRouting(world,heap).install();const host=s.field3430,captured=host.field0;
+ s.flag3667=0;s.field0={};host.field0={};world.dispatchWorldSpriteUpdate(actor,host,0,captured);
+ assert.equal(heap.stackDiagnostics().frames,0);
+ assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,0,{...captured}),/native update owner/);
+ assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,12,captured),/phase0\/4\/8/);
+ assert.throws(()=>world.dispatchWorldSpriteUpdate(fixture('star').actor,host,0,captured),/this world heap/);
 });

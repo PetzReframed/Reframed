@@ -69,7 +69,7 @@ Native evidence from the supplied executable (read as data, never launched):
 
 Browser checks confirm the headers of fresh Scottie (57,610 bytes) and
 Calico (58,667 bytes) saves, matching independent checksums 7369 and 7091.
-Original installation files remain unchanged; optional demo copies now reside
+Original installation files remain unchanged; optional demo copies reside
 in the private, ignored project folder described above. Generated tests at
 **http://127.0.0.1:8000/tests/pet-save** cover every truncated length and
 single-byte header mutation, version/species boundaries, text bounds,
@@ -112,7 +112,7 @@ access files, browser storage or the network. The separate opt-in editor below
 uses it for copy-only exports. `.dog` and `.cat` breed libraries are PE resource containers, not this
 `.pet` serialization; the separate breed-resource foundation is described below.
 
-The save harness now passes **74 groups**, including eight fixed-width copy-patch groups
+The save harness passes **74 groups**, including eight fixed-width copy-patch groups
 covering no-op round trips, atomic failures, stale/overlapping patches, exact
 budget limits, byte-view offsets, 1020 boundary/byte-value combinations and
 post-edit framing. With the server running and the existing private demo
@@ -191,7 +191,7 @@ foundation below addresses resource growth without moving existing sections.
 
 ### Copy-only breed resource foundation
 
-[`inspectBreedFile` and `patchBreedLnz`](../web/breed-file.js) now provide browser-local
+[`inspectBreedFile` and `patchBreedLnz`](../web/breed-file.js) provide browser-local
 resource inspection and guarded **fixed-length LNZ byte edits** for the supported
 `.dog`/`.cat` PE layout. They never load native code. This is an internal editor
 foundation, used by the experimental editor below, not a general PE validator.
@@ -290,13 +290,13 @@ No existing headers are moved to make room.
 - The existing checksum policy still applies: zero remains zero; valid
   nonzero checksums are recalculated. Output inspection must succeed.
 
-The resource parser now resolves payload RVAs through any backed,
+The resource parser resolves payload RVAs through any backed,
 non-executable section, rather than requiring every payload inside the
 resource-directory extent. Resource-tree offsets remain bounded relative to
 the resource-directory root. This follows the distinction between tree-relative
 offsets and data RVAs in the
 [Microsoft PE/COFF format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format).
-Windows data-only resource access is now checked independently below; this is
+Windows data-only resource access is checked independently below; this is
 not a claim that all Petz-specific consumers accept the layout.
 
 **This is append-only copy construction, not compaction or an undo system.**
@@ -304,7 +304,7 @@ Resource shrink does not shrink the file, and old definitions remain in it.
 Replacing text again consumes another section slot unless no bytes change.
 Applying the original definition as a later replacement restores its content,
 not the original file layout. The [document-history core](#exact-document-history)
-now retains original bytes and reversible byte changes for exact undo. The editor
+retains original bytes and reversible byte changes for exact undo. The editor
 applies one transaction per **Apply draft**, never per keystroke, and uses fixed-width
 patches when text length is unchanged. Resized edits still append a section each time.
 Do not use this helper to erase private data from a file.
@@ -315,7 +315,7 @@ aliases, byte views, all nonzero raw byte values, alignment/header capacity and
 the exact 64 MiB output limit including padding. Fixed-length patching works
 on appended resource payloads as well as the original section.
 
-The same Windows/Edge integration command above now exercises replacements
+The same Windows/Edge integration command above exercises replacements
 across all **32 breeds / 71 LNZ resources** in both checksum modes. Python
 independently walks resource data entries, constructs the expected appended
 section and header/pointer updates, and compares the complete output bytes.
@@ -324,7 +324,7 @@ Windows independently verifies checksums. Growth/shrink and empty replacements
 are included, original file hashes stay unchanged, and temporary candidate
 files are cleaned up. No game code runs.
 
-These research helpers now underpin the opt-in local editor below. General
+These research helpers underpin the opt-in local editor below. General
 PE rebuilding, Petz-specific consumer/gameplay compatibility, arbitrary LNZ
 semantics and history persistence across reloads remain unverified or
 unimplemented. In-memory exact document undo/redo is implemented below.
@@ -332,7 +332,7 @@ unimplemented. In-memory exact document undo/redo is implemented below.
 ### Windows resource access verification
 
 The optional [breed-copy Edge check](../tests/check_breed_writeback_browser.py)
-now also compares each resource against Windows' own `FindResourceExW`,
+also compares each resource against Windows' own `FindResourceExW`,
 `SizeofResource`, `LoadResource` and `LockResource` APIs. It checks temporary
 source copies, fixed-width edited copies and append-only resized copies, in
 both zero and valid nonzero PE checksum modes. All temporary files use absolute
@@ -420,7 +420,7 @@ Bad bytes, unsupported formats, invalid labels/options and unavailable undo/
 redo fail explicitly without changing current bytes or stacks. `dirty` is
 computed from actual byte equality with the original, not revision numbers.
 
-History follows the user's selected policy: **discard oldest undo steps and
+History policy: **discard oldest undo steps and
 clearly report remaining history**, always retaining the original for reset.
 
 - Defaults are **64 MiB of retained before/after history bytes** and **256
@@ -450,7 +450,7 @@ reset after eviction and a 400-operation full-snapshot reference comparison.
 Repeated breed undo/redo restores and reuses the original header space rather
 than exhausting section slots.
 
-The existing checks now also verify exact document undo/redo/reset on Chip and
+The existing checks also verify exact document undo/redo/reset on Chip and
 Jester resize scenarios and all 32 supplied breeds in both checksum modes:
 
 ```powershell
@@ -467,7 +467,7 @@ of undecoded fields.
 
 **Moved to the independent [Petz5OnlineEditor repository](../../Petz5OnlineEditor/README.md).**
 Its local address is **<http://127.0.0.1:8001/>**. The game no longer serves `/editor`.
-Editor-specific pages, modules and UI tests now live there, along with their own
+Editor-specific pages, modules and UI tests live there, along with their own
 production server, Docker setup and private preview bundle. Shared rendering and
 file-format foundations remain here for the game and research tests; the editor
 has independent copies and does not import from this repository.
@@ -481,9 +481,9 @@ completed comprehensive editor or native-compatible save certification**.
 
 #### Visual appearance studio
 
-The standalone editor now opens the original installed base breeds directly:
+The standalone editor opens the original installed base breeds directly:
 16 Catz and 16 Dogz, not adopted-pet samples. Its compact studio automatically
-previews local LNZ text on the editor server, as requested; whole local files are
+previews local LNZ text on the editor server; whole local files are
 never uploaded. Base definitions resolve inheritance from their current document.
 Automatic preview can be disabled in Preview settings, and that choice persists
 for the page session. See the standalone README for current limits, named animation
@@ -647,7 +647,7 @@ ancestry and import into the playroom remain separate work.
 
 #### Stored LNZ variation seed
 
-`inspectPetState` in [pet-save.js](../web/pet-save.js) now exposes
+`inspectPetState` in [pet-save.js](../web/pet-save.js) exposes
 `lnzVariationSeed` from file bytes **895 through 898**. Whole-file appearance,
 behavior, and association inspection retain the same field through their
 existing state-prefix reader. Header-only inspection neither reads nor returns
@@ -931,7 +931,7 @@ mobile layout, unchanged source files and no save-data uploads or storage writes
 
 The separate association inspection option on `/pets` decodes the original
 save's sprite keys, goal keys, values, timestamps and raw affinity records.
-Both supplied pets' matrices now parse exactly to the family boundary:
+Both supplied pets' matrices parse exactly to the family boundary:
 178 bytes for Chip and 1,163 bytes for Jester.
 
 The read-only lookup accepts a stored goal code and optional saved target.
@@ -945,7 +945,7 @@ Validation passes 186 script groups, 46 save-parser groups and nine original-cop
 groups. Edge independently compares both full matrices and 310 lookup cases,
 and checks errors, mode isolation, cancellation and visible mobile layout.
 
-The separate **Sprite preference / tug comparison probe** now implements the
+The separate **Sprite preference / tug comparison probe** implements the
 native sprite-axis readback: first matching GUID/class row, duplicate-preserving
 signed average and timestamp maximum. It handles explicit null/empty/pet/object
 targets, constructs the 41-entry object descriptor from 37 assumed adjectives,
@@ -964,7 +964,7 @@ The synthetic check needs no installed pet saves:
 python -m tests.check_sprite_preference_browser --url http://127.0.0.1:8000
 ```
 
-The **Native tug-goal filter probe** on `/scripts` now implements the complete
+The **Native tug-goal filter probe** on `/scripts` implements the complete
 candidate filter with explicitly supplied world observations: common policy
 and age gates, nearby-pet and cursor branches, direct chance draw, ordered
 toy-search requests, adult/relationship checks, learned preference matching
@@ -1021,7 +1021,7 @@ It preserves pet-holder exemptions, repeated host/cursor queries, differing
 goal-slot sentinel rules and native error paths. All six native probe modes
 can run together without adding world-context random draws.
 
-The separate **Native favorite-toy finder probe** on `/scripts` now acquires
+The separate **Native favorite-toy finder probe** on `/scripts` acquires
 favorites from saved-key order and the global sprite registry, ranks raw
 personality attitudes, and checks the winning pointer against recursive toy
 availability. It preserves first-instance resolution, stable ties, extra
@@ -1043,7 +1043,7 @@ See [native toy gathering, filtering and selection](sprites.md#native-toy-gather
 See [native holder, container and goal-context gates](sprites.md#native-tug-world-context).
 See [favorite ranking and recursive availability](sprites.md#native-favorite-toy-acquisition).
 
-The separate **Native tug goal and plan execution probe** now traces holder-based
+The separate **Native tug goal and plan execution probe** traces holder-based
 goal handoff, signed phase/counter progression, synchronous jumps, user/pet tug
 branches, exact retry thresholds and reward-before-success ordering. Its explicit
 operations and supplied statuses do not execute animation, movement,
@@ -1052,7 +1052,7 @@ readers are reused; callbacks, random consumption and projected state remain ins
 The default sequence reaches whole-goal status 5 without changing the filter defaults.
 See [execution API, native evidence and boundaries](sprites.md#native-tug-goal-and-plan-execution).
 
-Optional `useNativeRewardLearning` now projects the reversed chance95 gate,
+Optional `useNativeRewardLearning` projects the reversed chance95 gate,
 active/temporary/control-sprite reinforcement and sparse association updates into
 cloned memory. It shares execution RNG, samples explicit epoch seconds per update,
 preserves duplicate increments and saturation, and returns learned preference
@@ -1068,7 +1068,7 @@ demonstrate reward and whole-goal restart without inventing movement or attachme
 Their rewards can use the same cloned-memory learning mode.
 See [native acquisition plans and evidence](sprites.md#native-pickup-and-swat-acquisition-plans).
 
-Optional `useNativeActionSetup` now projects ten native reset/action-entry
+Optional `useNativeActionSetup` projects ten native reset/action-entry
 primitives: locomotion, docking, pickup, ledge leaning, pounce and swat.
 It preserves scalar write order and logical reference changes, with per-step
 snapshots and two additional UI templates. Downstream stack/state execution,
@@ -1079,11 +1079,11 @@ Optional `useNativeActionRuntime` builds on action setup with native pet/base
 state changes, selective pet/script stack resets, distance/speed readers,
 locomotion-reached checks and toy-to-mouth geometry. It exposes state histories,
 stack snapshots and remaining downstream requests without simulating playback.
-Raw geometry now determines the user-tug mouth threshold instead of the supplied
+Raw geometry determines the user-tug mouth threshold instead of the supplied
 final-distance observation.
 See [native runtime bodies and remaining boundaries](sprites.md#native-state-stack-and-execution-readers).
 
-Optional `useNativeStackMachinery` now adds native RAND decoding, encoded-operand
+Optional `useNativeStackMachinery` adds native RAND decoding, encoded-operand
 skipping, stack compression/queue insertion and Fudger reset/alignment setup.
 It requires the runtime option. Two further UI templates use the original command
 descriptors and explicit synthetic backing storage; word/cursor/Fudger changes
@@ -1126,7 +1126,7 @@ See [native action scheduling](sprites.md#native-action-scheduling).
 
 Optional `useNativePrimaryActions` adds stored primary script loading, native
 automatic transitions, nested call/store/recall and action-entry state.
-Pickup/swat presets now combine two primary variants, a remembered child
+Pickup/swat presets combine two primary variants, a remembered child
 variant, independently restarting layers and a queued transition to a new
 neutral state. Native warnings are reported in the trace and UI status.
 See [native primary actions and transitions](sprites.md#native-primary-actions-and-transitions).
@@ -1159,7 +1159,7 @@ allocation. See [native sound playback](sprites.md#native-sound-playback).
 
 Optional `useNativeResourceLifecycle` requires primary actions and connects
 action completion to native downloaded-script residency, action-table
-restoration and frame-data destruction. Combined pickup/swat presets now
+restoration and frame-data destruction. Combined pickup/swat presets
 release downloaded cached frames and memory, unlink their actual shared
 frame-data node and repair frame references. Geometry and raw-frame lookup
 observe the same live registry. Original resources remain resident; low-level
@@ -1178,7 +1178,7 @@ See [native raw-frame cache lifecycle](sprites.md#native-raw-frame-cache-lifecyc
 Optional `useNativeRawFrameModification` requires the raw-frame cache. Packed
 BDT data is decoded lazily after native header validation; Move/Project mutate
 the cached points in place, and cat/dog alignment kernels compute headings
-from those points. All six species anatomy stages now have live native
+from those points. All six species anatomy stages have live native
 implementations: body, legs, face, head, ears and feet. Dispatch retains native
 stage ordering and live parameter reads. Combined cat-pickup/dog-swat anatomy
 presets process eight 67-ball frames, retain the same frame IDs/completion
@@ -1228,7 +1228,7 @@ See [native Cartesian cache and composition](sprites.md#native-cartesian-cache-a
 Optional `useNativeCartesianLifecycle` replaces those retained-copy observations
 with native reference-vector growth/copy/destruction and intrusive reference
 linking. Native geometry-buffer resizing and radius-prefix clearing preserve
-packed records and allocation lifetimes. New contained cat/dog presets also
+packed records and allocation lifetimes. Contained cat/dog presets also
 exercise explicit native cache invalidation, cold recomputation and warm reuse.
 Resource-address resolution and heap storage use bounded browser adapters;
 automatic mutation scheduling and live playroom rendering remain separate.
@@ -1240,27 +1240,27 @@ and clothing-change rebuild ordering. Its contained presets overwrite stale
 added geometry and preserve native untouched buffer regions. Texture reloads
 are still explicit observations, not the complete native clothing system.
 
-The live renderer now uses the verified native **body, legs, face, head, ears
+The live renderer uses the verified native **body, legs, face, head, ears
 and feet** kernels through a shared, owned XYZ-frame host. These are actual
 rendering-path connections, not inspector-only presets. Head metadata carries
 original body-area categories; older models without that metadata retain the
 legacy head path, while malformed present metadata fails explicitly. Original
 cat/dog geometry and draw commands remain equivalent in regression comparisons.
 
-Optional `useNativeActorCache` now connects `XBallz::SetupBallzCache` to the
+Optional `useNativeActorCache` connects `XBallz::SetupBallzCache` to the
 contained Cartesian presets: four 512-record frame buffers and 954 bytes of
 live, byte-backed raw scratch. Native XMemory construction, allocation and
 locking run over bounded browser handles/storage. Visible geometry remains
 equivalent to the earlier initialization presets.
 
-A reusable original BHD/BDT resource host now performs native cached frame
+A reusable original BHD/BDT resource host performs native cached frame
 acquisition/release for unmodified cat/dog resources, with cross-group
 composition verified directly into the allocated scratch bytes. Unsupported
 owner aliases and toy mappings are rejected rather than invented. Connecting
 the complete Cartesian actor state to rendering remains separate work.
 See [native actor cache ownership](sprites.md#native-actor-cache-ownership-and-original-raw-resources).
 
-Original individual loading now requests a packed resource response and restores
+Original individual loading requests a packed resource response and restores
 raw geometry through the native BHD/BDT cache. This feeds the actual playroom,
 action playback and pet preview, not only inspector presets. Renderers retain
 their source-cache owner, and breed modifications still run exactly once.
@@ -1268,19 +1268,19 @@ The packed response omits duplicate decoded raw arrays; it needs no additional
 resource requests. Legacy API requests retain their existing response format.
 See [live individual resource rendering](sprites.md#live-individual-resource-rendering).
 
-**Intentional audio improvement:** browser playback now routes through separate
+**Intentional audio improvement:** browser playback routes through separate
 `music`, `ambience`, `petVoices` and `effects` volume/mute channels. Defaults
 preserve the previous volume. Channel settings do not alter native sound
-selection, FX, cache keys or timing. Routing is implemented now; the channel
+selection, FX, cache keys or timing. Routing is implemented; the channel
 menu is deferred until the main game UI and must remain inside the game
 container. See [sound channel routing](sprites.md#sound-channel-routing-intentional-improvement).
 
-Live sizing now uses the verified fatness, initial-size and dynamic-size kernels.
+Live sizing uses the verified fatness, initial-size and dynamic-size kernels.
 Loaded individuals also use native added-ball pose composition with actual original
 record trailer bytes retained outside model JSON; legacy callers without that
 metadata keep their existing path, while malformed present metadata fails.
 
-Source-owned individuals now draw through the native four-slot cache,
+Source-owned individuals draw through the native four-slot cache,
 using original resource frame IDs, verified BallState construction and actual
 omission flags. This caches **immutable prepared geometry**, not full native actor
 evaluation. Each draw consumes borrowed coordinates/radii synchronously without
@@ -1289,36 +1289,36 @@ geometry: yaw, glue placement and the preview camera apply afterward. Conflictin
 unprojected geometry under one resource frame ID still fails explicitly.
 See [live state and prepared-geometry caching](sprites.md#live-state-and-prepared-geometry-caching).
 
-Stock cat/dog Move and the two Project Ball passes now use the verified mutable
+Stock cat/dog Move and the two Project Ball passes use the verified mutable
 kernels in live preparation. Head and coordinate transforms have independently
 tested point-only bridges around the existing verified math, preserving inactive
 placeholders and legacy non-stock behavior.
 
-Renderers now support explicit disposal. Preview rebuilds, action completion,
+Renderers support explicit disposal. Preview rebuilds, action completion,
 replacement and failed parallel scene loads release abandoned browser cache
 storage while preserving a running action's previous animation. Cache disposal
-now executes verified frame, retained-reference and XMemory destruction over
+executes verified frame, retained-reference and XMemory destruction over
 bounded browser allocations, leaving shared raw resources intact. This is scoped
 cache teardown, not the complete XBallz destructor or Windows heap emulation. Whole-animation
 caches also support more than 256 frames; the explicit-selection cap is unchanged.
-BallState copy construction is now verified alongside construction and clearing.
+BallState copy construction is verified alongside construction and clearing.
 See [live transforms and renderer lifetime](sprites.md#live-transforms-and-renderer-lifetime).
 See [native owned-cache teardown](sprites.md#native-owned-cache-teardown)
 for allocation ownership, exact cleanup and failure boundaries.
 
-Raw actor-state initialization now implements the verified `BallState::Clear`,
+Raw actor-state initialization implements the verified `BallState::Clear`,
 `ScriptSprite::InitBallStates` and `InvalidateBallState` paths without converting
 retained objects into invented pointer tokens. Existing stack playback and fudger
-updates already produce next-state fields. The opt-in live execution bridge now
+updates already produce next-state fields. The opt-in live execution bridge
 connects current/next fields to Cartesian acquisition in the research probe,
 including packed bytes, registered retained ownership and bounds publication.
 The cat/dog **Load live execution geometry** samples exercise five cache requests
 with three cold computations, native invalidation and reference advance.
 This does not yet replace the main playroom actor bootstrap or autonomous
-scheduling. Native reference-capacity growth at `42e0b0` is now implemented;
+scheduling. Native reference-capacity growth at `42e0b0` is implemented;
 the bounded browser host retains its 1,024-record allocation budget.
 
-Pet adoption/import replacement now uses a shared confirmation inside the game
+Pet adoption/import replacement uses a shared confirmation inside the game
 instead of browser `confirm()`. It traps/restores focus, supports Escape/cancel,
 makes the background inert and freezes gameplay during the decision. Async
 replacement exclusion and existing failure rollback remain intact. Focused
@@ -1329,7 +1329,7 @@ hiding overflow or scaling the page.
 
 The focused confirmation check is available with
 `.venv\Scripts\python.exe -m tests.check_original_browser --root http://127.0.0.1:8000 --confirmation-only`.
-Audio page-restoration checks now explicitly simulate persisted BFCache events:
+Audio page-restoration checks explicitly simulate persisted BFCache events:
 a non-persisted `pagehide` correctly disposes the renderer and cannot be followed
 by continued use of that same unloaded page.
 
@@ -1353,7 +1353,7 @@ python -m tests.check_tug_goal_browser --url http://127.0.0.1:8000
 ```
 
 The additional, default-off **Also project native personality attitude** option
-now reconstructs `Personality::GetAttitudeTowardsGoal` after goal/target
+reconstructs `Personality::GetAttitudeTowardsGoal` after goal/target
 resolution. In this specific native getter, the comparison descriptor is
 constructed entirely with don't-care values, so similarity contributes 50.
 The projection adds the stored association with signed 32-bit wrapping, then
@@ -1365,19 +1365,19 @@ synthetic changed-trait snapshots confirm the getter's trait-independent path.
 This is not final goal-request weighting or live target selection. See the
 [constructor trace, arithmetic boundaries and remaining scope](behavior-traits.md#projected-personality-goal-attitude).
 
-Saved goal keys now show verified executable class labels, with code/name
+Saved goal keys show verified executable class labels, with code/name
 suggestions for 108 executable classes, Back Yard's additional class and the no-specific-goal key. Examples include
 `20074: GoalPropUsed` and `20085: GoalSharpenClawsOnSprite`. Unknown keys remain
 usable numerically; saved keys do not retain library identity.
 
-The explicit token-resolution helper now maps a supplied registration-order
+The explicit token-resolution helper maps a supplied registration-order
 code array and classified target into association inputs: null/EmptySprite is
 untargeted, pets retain their GUID/class ID, and non-pets use a zero GUID/class ID.
 It does not invent the live registry from catalog order or infer target type
 from saved GUIDs. See [native token fields, virtual methods and limits](behavior-traits.md#goal-token-resolution-and-executable-class-labels).
 
 The inspector also offers an opt-in **native default registry** lookup. Its
-107-entry order is now verified from the actual registration pass, including
+107-entry order is verified from the actual registration pass, including
 four non-exported constructors identified through RTTI. GoalIdle is index 43;
 the exported GoalDefendMe is not registered by that pass. Identity registration
 preserves native library/class deduplication and append order.
@@ -1393,7 +1393,7 @@ The [library research](behavior-traits.md#library-registration-back-yard)
 documents the ordinal-import trace and all 13 supplied assets importing RegisterGoal.
 
 The **Native distant-barking goal probe** at **http://127.0.0.1:8000/scripts**
-now reconstructs that goal's event filter and dispatch as a separate read-only
+reconstructs that goal's event filter and dispatch as a separate read-only
 projection. The registered goal excludes newborns/infants, requires the exact
 `DistantDog` event source and Confidence above 75, then performs a strict random
 check and copied-trait match. Successful external script patching requests
@@ -1407,7 +1407,7 @@ Validation passes **202 script groups**, **8262 independent copied-trait matches
 and the existing **3355 range comparisons**, with Edge probe/privacy/mobile and
 idle playback checks.
 
-The probe can now optionally apply Back Yard's actual **patch gate** before the
+The probe can optionally apply Back Yard's actual **patch gate** before the
 simulated load: last-match slot selection, existing-download/removal/flag checks,
 strict 180-tick delay, and a second clock sample stored even when loading fails.
 Returned state can drive the next projection without losing failed-attempt timing.
@@ -1425,14 +1425,14 @@ the installed source hashes. The
 record this explicitly. Native action installation remains unimplemented;
 another animation is not substituted for the missing script.
 
-The requested advanced `.pet`/`.dog`/`.cat` browser editor is now part of the
+The advanced `.pet`/`.dog`/`.cat` browser editor is part of the
 [project requirements and readiness roadmap](reconstruction-notes.md#reconstruction-history).
 Safe, lossless write-back on copies is its prerequisite; the existing read-only
 inspectors are not yet a comprehensive pet editor.
 
 ### External reference work
 
-[PetzA](https://github.com/mnemoli/PetzA) is now used as a credited reference,
+[PetzA](https://github.com/mnemoli/PetzA) is used as a credited reference,
 not installed or executed as part of the browser game. Its
 [channel names](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas)
 corroborate the nine Petz brain labels above. Its

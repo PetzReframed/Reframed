@@ -1,0 +1,49 @@
+import {createNativeAlpoInitialization} from './native-alpo-initialization.js';
+import {createNativeBreedLoadInfo} from './native-breed-load-info.js';
+import {createNativeSoundStartup} from './native-sound-startup.js';
+import {createNativePetUtilitySprites} from './native-pet-utility-sprites.js';
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
+import {createNativePetUpdatePhases} from './native-pet-update-phases.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
+import {createNativePettingCursor} from './native-petting-cursor.js';
+const nil=x=>x===null||x===0,half=x=>((x-(x>>31))|0)>>1;
+export function createNativeCursorUpdate(world,updateScenePhase){
+ const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native cursor update requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native cursor update requires synchronous ${n}.`);return r;};
+ const shell=()=>call('getShlGlobals'),state=a=>a.execution;
+ function virtual(actor,table,slot,...args){if(table===NATIVE_CURSOR_TABLES.root){const s=state(actor),views=createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor);
+  if(slot===0x28)return views.record(0x140,16);
+  if(slot===0x34){args[0].field0=half((s.field148+s.field140)|0);args[0].field4=half((s.field14c+s.field144)|0);return args[0];}
+  if(slot===0x21c)return s.field3c38;
+  if(slot===0x228){const r=views.record(0x3bb0,16);return r.field0||r.field4||r.field8||r.fieldc?r:virtual(actor,s.field0,0x28);}
+  if(slot===0x1d0)return !nil(virtual(actor,s.field0,0x21c))&&nil(s.field3c48)?1:0;
+  if(slot===0x1d4)return nil(virtual(actor,s.field0,0x21c))&&!nil(s.field3c48)?1:0;
+  if(slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);
+  if(slot===0x2e0)return sample(actor);
+  if(slot===0x2e4){nativeRuntimeMemoryFor(actor).bytes(actor,0x3c64,80).fill(0);return;}
+  if(slot===0x1f4)return createNativeAlpoInitialization(actor,world).initAlpoSprite(...args);
+ }return call('invokeUnknownNativeCursorUpdateVirtual',actor,table,slot,...args);}
+ function sample(actor){
+  const heap=nativeRuntimeMemoryFor(actor),bytes=heap.bytes(actor),d=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),get=o=>d.getInt32(o,true),set=(o,v)=>d.setInt32(o,v,true);
+  if(get(0x3cc0)!==-1){const stack=world.global663238.field124;if(stack.field90<=stack.field98){set(0x3cc0,-1);set(0x3cc4,0);}}
+  if(get(0x3c60)>=20){let run=0,changes=0;d.setUint8(0x3cc8,1);for(let i=0;i<19;i++){if(get(0x3c64+i*4)!==get(0x3c68+i*4)){if(run<4)changes++;run=0;d.setUint8(0x3cc8,0);}else run++;}
+   if(changes>=10)return call('continueNativeCursorMotionActivity4baa96',actor);
+   for(let i=0;i<15;i++)set(0x3c64+i*4,get(0x3c78+i*4));set(0x3c60,15);for(const o of [0x3ca0,0x3ca4,0x3ca8,0x3cac,0x3cb0])set(o,0);
+  }
+  const cursor=world.global66a338,point=virtual(cursor,state(cursor).field0,0x34,{}),x=point.field0,y=point.field4;
+  if(x!==get(0x3cb4)||y!==get(0x3cb8))set(0x3cbc,0);else{set(0x3cbc,get(0x3cbc)+1);const threshold=()=>shell().field274&&shell().field30?1200:6000;if(get(0x3cbc)>=threshold()&&get(0x3cbc)%threshold()===0)notify(0x31);}
+  const code=x<get(0x3cb4)?(y<get(0x3cb8)?1:3):(y<get(0x3cb8)?2:4);set(0x3c64+get(0x3c60)*4,code);set(0x3cb4,x);set(0x3cb8,y);set(0x3c60,get(0x3c60)+1);
+ }
+ function notify(event){const reference=call('createNativeCursorEventReference4eace0',world.global66a338,0);call('notifyNativeCursorEvent4cefd0',event,reference);}
+ function reset(manager){const stack=manager.field124;stack.field98=0;stack.field90=0;manager.field12c=0;manager.field130=-1;manager.field128=-1;}
+ function run(actor){const cursor=createNativePettingCursor(actor,world);
+  if(shell().flag2ee&&!shell().flag2d0){if(shell().field514===0){const mode=shell().field278,table=state(actor).field0,choice=mode===0?call('randomNativeCursorPair490a00',3,4):call('randomNativeCursorTriple490a30',2,3,4);virtual(actor,table,0x2a4,{},choice,0,100,0,0);reset(world.global663238);cursor.queuePettingCursorCommand(world.global663238,15,1);cursor.setPettingCursorState(world.global663238,0);notify(0x2f);}}
+  else if(!shell().flag2da&&!shell().flag2d0)cursor.setPettingCursorState(world.global663238,0);
+  const countdown=Math.max(0,(shell().field514-1)|0);shell().field514=countdown;virtual(actor,state(actor).field0,0x2e0);
+ }
+ function initialize(actor,id){const heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeCursorInitializationStackBytes',actor,0x430);if(!(bytes instanceof Uint8Array)||bytes.length!==0x430)throw Error('Native cursor initialization requires original automatic bytes.');const raw=heap.registerStackStorage(bytes),table=state(actor).field0,info=createNativeBreedLoadInfo(world).construct(raw,id,'Cursor');virtual(actor,table,0x1f4,info,4);reset(world.global663238);createNativePettingCursor(actor,world).setPettingCursorState(world.global663238,0);const tail=heap.bytes(actor),data=new DataView(tail.buffer,tail.byteOffset,tail.length);for(const o of [0x3c60,0x3cb4,0x3cb8,0x3cbc,0x3cc4])data.setInt32(o,0,true);data.setInt32(0x3cc0,-1,true);virtual(actor,state(actor).field0,0x2e4);createNativeSoundStartup(actor,world).load('\\Art\\Sprites\\Toyz\\Curs\\Sounds_Cursor.txt');createNativePetUtilitySprites(actor,world).register(actor);heap.releaseStackStorage(raw);}
+ function invoke(actor,capturedHost,slot){if(capturedHost!==NATIVE_CURSOR_TABLES.update)throw Error('Native cursor update requires canonical captured Host.');if(slot===0)return createNativeAlpoUpdatePhases(actor,world,updateScenePhase,virtual).runInputPhase();if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();if(slot===8)return run(actor);throw Error('Native cursor update requires Host phase0/4/8.');}
+ return{invoke,run,sample,virtual,reset,initialize};
+}

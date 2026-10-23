@@ -1,0 +1,9 @@
+import {createAdoptionAudioFixture,createAdoptionTestAudioContext} from './native-adoption-audio-fixture.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';import {readFileSync} from 'node:fs';import {fileURLToPath} from 'node:url';
+import {runAlley} from './native-lnz-heap.test.mjs';
+import {runNativeAdoptionWorldFixture} from './native-adoption-world-fixture.js';
+for(const mode of [0,1,2])test(`original Adoption mode${mode} enters, publishes the native scene and advances the top-level world tick`,async context=>{
+ const root=fileURLToPath(new URL('..',import.meta.url));const data=spawnSync(`${root}/.venv/Scripts/python.exe`,['-m','tests.native_adoption_world_inputs'],{cwd:root,encoding:'utf8',maxBuffer:48*1024*1024});assert.equal(data.status,0,data.stderr);const inputs=JSON.parse(data.stdout);inputs.fonts=JSON.parse(readFileSync(new URL('../assets/native-fonts.json',import.meta.url),'utf8'));
+ const audio=createAdoptionAudioFixture(createAdoptionTestAudioContext(),inputs.sounds);const result=await runNativeAdoptionWorldFixture({installAudioPlatform:audio.install,context,runAlley,assert,inputs,mode,topLevelTicks:1,createDisplayContext:publish=>({canvas:{width:640,height:480},createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData:publish})});
+ assert.equal(audio.outstandingLoads,0);assert.equal(audio.played,mode===0?0:1,JSON.stringify(audio.details));if(mode){assert.equal(audio.details.uploads.length,1);assert.ok(audio.details.uploads[0].nonzero);assert.deepEqual(audio.details.panResults,[{pan:-6360,result:0}]);assert.deepEqual(audio.details.frequencyResults,[{frequency:0,result:0}]);}assert.equal(result.topLevelTicks,1);assert.equal(result.nativeTick,1);assert.ok(result.admissionCountdown>0);assert.equal(result.particles,320);assert.ok(result.coloredPixels>0);
+});

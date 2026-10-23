@@ -1,3 +1,4 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import { createNativeTextureDrawing } from "./native-texture-drawing.js";
 import { createNativeTextureSpritePixels } from "./native-texture-sprite-pixels.js";
 
@@ -81,7 +82,8 @@ export function createNativeTextureSprite(world, views) {
   function drawClipped(bitmap, frame, surface, area, sourcePoint) {
     const selected = select(record(bitmap).field148, short(frame));
     if (!selected) return;
-    const castSurface = pointer(call("castNativeTextureSpriteSurface", surface, 0, 0x63e178, 0x63e198, 0));
+    const castSurface = world?.castNativeTextureSpriteSurface===undefined&&surface?.field0?.address===0x5aa34c&&nativeRuntimeMemoryFor(surface)
+      ? surface : pointer(call("castNativeTextureSpriteSurface", surface, 0, 0x63e178, 0x63e198, 0));
     call("getNativeTextureSpritePaletteEntries", pointer(world.nativeTextureSpritePalette), 0, 256, new Uint8Array(1024));
     // The native tail reloads the owner and entry after BOTH reentrant calls,
     // but retains the previously selected index and relative frame.

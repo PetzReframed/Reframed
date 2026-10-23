@@ -12,8 +12,19 @@ import { createNativeGenomeStartup, nativeGenomeValues } from '../web/native-gen
 import { createNativePetUtilitySprites } from '../web/native-pet-utility-sprites.js';
 import { createNativeAreaConstruction } from '../web/native-area-construction.js';
 import { constructNativeCursor } from '../web/native-cursor-construction.js';
+import { NATIVE_CURSOR_TABLES } from '../web/native-cursor-construction.js';
 
 const original = { skip: !process.env.PETZ_GAME_DIR };
+
+test('canonical Cursor initializes as nonpet100 and retains captured update identity independently of its root',()=>{
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...memory.hostServices};createNativeSharedWorldRouting(world,memory).install();
+ const actor=constructNativeCursor(memory,world.allocateNativePetConstruction(0x3cdc),world),host=actor.execution.field3430;
+ assert.equal(world.isAlpoInitializationPet(actor),false);assert.equal(world.getAlpoInitializationId(actor),100);world.setAdjValue(actor,0,6);assert.equal(actor.execution.field3ac4,6);
+ assert.equal(world.castNativeHost(actor,host,'AlpoSprite'),actor);assert.equal(world.castNativeHost(actor,host,'Area'),null);
+ actor.execution.field0={};host.field0={};actor.execution.flag3667=0;world.dispatchWorldSpriteUpdate(actor,host,0,NATIVE_CURSOR_TABLES.update);
+ assert.equal(memory.stackDiagnostics().frames,0);assert.throws(()=>world.getAlpoInitializationId(actor),/registered actor/);
+ assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,0,{...NATIVE_CURSOR_TABLES.update}),/native update owner/);
+});
 
 test('shared background Host phases use canonical identity and actual embedded ownership without a pet factory',()=>{
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...memory.hostServices},routing=createNativeSharedWorldRouting(world,memory);routing.install();

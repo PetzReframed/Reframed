@@ -4,7 +4,7 @@
 
 ## Game pause and speed
 
-Both the prototype (`/`) and original-copy (`/original`) playrooms now have
+Both the prototype (`/`) and original-copy (`/original`) playrooms have
 **Pause/Resume and 1x/2x/3x buttons inside the playroom**. Speed uses direct
 buttons, not a browser-native popup menu. Controls wrap within the container
 on mobile and expose their selected state to assistive technology.
@@ -29,7 +29,7 @@ on mobile and expose their selected state to assistive technology.
   unpaused. Research inspectors retain their independent preview controls.
 
 This is an intentional playback improvement, not a claim that the prototype
-now implements the complete native simulation. The sound-channel menu
+ implements the complete native simulation. The sound-channel menu
 remains deferred until the main reconstructed game UI is ready.
 
 Eight clock regression groups pass in the **2486-group script suite**.
@@ -90,5 +90,5 @@ python -m tests.check_settings_browser --url http://127.0.0.1:8000
 ```
 
 Age-up/de-age, editable simulation tools, monitor selection and full display
-configuration remain later milestones rather than nonfunctional menu items.
+configuration remain unimplemented and are not exposed as menu items.
 

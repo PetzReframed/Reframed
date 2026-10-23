@@ -46,6 +46,7 @@ export function createNativeAreaStorage(memory, allocation, layout = 'area') {
   if (layout !== 'area') {
     for (const offset of [0xae8, 0xaec, 0xb08, 0xb0c, 0xb10, 0xc18, 0xc1c, 0xc28]) pointers.add(offset);
     embed(area, 'fieldae8', record(0xae8, 0x130));
+    embed(area.fieldae8, 'field2c', backing.subarray(0xb14, 0xc18));
     embed(area, 'fieldc18', record(0xc18, 16));
   }
   if(layout==='adoption')pointers.add(0xc74);

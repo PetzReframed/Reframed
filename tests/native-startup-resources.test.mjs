@@ -34,7 +34,7 @@ function fixture() {
   const breed = modulePacket('Catz/Test.cat', [['LNZ','TEST','[Ballz Info]\n0\n'],['SCP','TEST','overlay'],['TXT','TESTSND','sound list\r\n'],['SPR','CASEICON','original sprite'],['BMP','TEST_THUMBNAIL',thumbnail()],['6','63','original string block'],['10','1003','original descriptor']]);
   return {version:1,scope:'breed-startup-resources',breedId,species:'cat',textures:[],lnz:{entry:'TEST.lnz',entries:['TEST.lnz']},
     breedModule:{encoded:breed.bytes.toString('base64')},modules:[breed.module,
-      modulePacket('Catz 5 Rez.dll',[['BHD','CAT','directory'],['BDT','CAT0','original frame bytes'],['SCP','CAT','script']]).module,
+      modulePacket('Catz 5 Rez.dll',[['BHD','CAT','directory'],['BDT','CAT0','original frame bytes'],['SCP','CAT','script'],['BMP','LOGO',thumbnail()]]).module,
       modulePacket('Petz 5 Rez.dll',[['TXT','SOUNDS_GLOBAL','common sounds']]).module]};
 }
 const create = (payload, options={}) => createNativeStartupResourcesFromPayload({payload,breedId,...options});
@@ -72,6 +72,8 @@ test('startup acquisition rejects altered module or resource bytes before publis
     p=>{p.modules[1].resources[0].type='EXE';},
     p=>{p.modules[1].resources[0].type='SPR';},
     p=>{p.modules[1].resources[0].type='BMP';},
+    p=>{p.modules[1].resources.find(r=>r.name==='LOGO').name='UNDECLARED';},
+    p=>{p.modules[2].resources.push(p.modules[1].resources.find(r=>r.name==='LOGO'));},
     p=>{p.breedModule.encoded='!'.repeat(p.breedModule.encoded.length);},
     p=>{p.lnz.entries=['OTHER.lnz'];},
     p=>{p.lnz.entries=['TEST.lnz','test.lnz'];},

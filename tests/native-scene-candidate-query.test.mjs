@@ -81,3 +81,22 @@ test('native count scans all direct predicates before recursive children without
  scene.field10c=1;assert.equal(f.ops.count(scene,f.filter,4),1);
  f.world.allocateNativePetConstruction=()=>{throw Error('count cannot allocate');};assert.equal(f.ops.count(scene,f.filter,2),3);
 });
+
+test('admission screens canonical Hart and weather owners, rejecting forged tables',async()=>{
+ const {createNativeHartConstruction}=await import('../web/native-hart-construction.js');
+ const {createNativeWeatherParticles}=await import('../web/native-weather-particles.js');
+ const {createNativeWeatherSpriteConstruction}=await import('../web/native-weather-sprite-construction.js');
+ const f=fixture(),alloc=n=>f.world.allocateNativePetConstruction(n);
+ const actors=[createNativeHartConstruction(f.world).construct(alloc(0x3f8c))];
+ for(const kind of ['rain','snow']){
+  actors.push(createNativeWeatherParticles(f.world).construct(alloc(0x3c84),kind));
+  actors.push(createNativeWeatherSpriteConstruction(f.world).construct(alloc(kind==='rain'?0x3c9c:0x3c94),kind));
+ }
+ for(const a of actors){
+  a.execution.flag1c8=0;f.filter.fieldc=0;assert.equal(f.ops.predicate(f.filter,a),null);
+  f.filter.fieldc=2;assert.equal(f.ops.predicate(f.filter,a),a);
+  a.execution.flag1c8=1;assert.equal(f.ops.predicate(f.filter,a),null);
+  const foreign={execution:{field0:{address:a.execution.field0.address},flag1c8:0}};
+  assert.throws(()=>f.ops.predicate(f.filter,foreign),/invokeNativeSceneCandidateActorVirtual/);
+ }
+});

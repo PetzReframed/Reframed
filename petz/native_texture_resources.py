@@ -212,6 +212,7 @@ def native_startup_resource_packet(assets: AssetStore, breed_id: str) -> dict:
     owners and search order, including the common utility resources.
     Breed-only RT_STRING block63 and RCDATA1003 are copied for463880.
     Breed-owned BMP rows include original adoption thumbnails and variant rows.
+    Species LOGO BMP is retained for the original shell module validation.
     Breed-owned SPR rows supply Bunny/Pig adoption and case icons; common SPR
     scene assets are outside this startup packet and its unchanged byte budget.
     """
@@ -236,7 +237,8 @@ def native_startup_resource_packet(assets: AssetStore, breed_id: str) -> dict:
         for resource in pe.resources:
             descriptor = index == 0 and (resource.kind, resource.name) in (("6", "63"), ("10", "1003"))
             breed_sprite = index == 0 and resource.kind in ("SPR", "BMP")
-            if resource.kind not in ("BHD", "BDT", "SCP", "TXT") and not descriptor and not breed_sprite:
+            species_logo = index == 1 and resource.kind == "BMP" and resource.name.upper() == "LOGO"
+            if resource.kind not in ("BHD", "BDT", "SCP", "TXT") and not descriptor and not breed_sprite and not species_logo:
                 continue
             encoded = _encoded_resource(pe, resource)
             identity = (resource.kind, resource.name.upper())

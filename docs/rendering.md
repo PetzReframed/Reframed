@@ -11,7 +11,7 @@ This page never reads or writes browser pet saves. Images preserve their source
 resolution and use nearest-neighbor display. The current pet renderer is
 unchanged: swatch decoding is not yet native animated surface placement.
 
-The full asset importer now writes **285 lossless RGB PNGs** (1,440,109 bytes)
+The full asset importer writes **285 lossless RGB PNGs** (1,440,109 bytes)
 from **30 distinct source bitmaps**, including their breed/color variants,
 under `assets/textures`. Its manifest records original container/resource,
 language, source checksum, output checksum, palette checksum, shade-table
@@ -66,7 +66,7 @@ decoded RGB bytes for every saved swatch. Browser checks cover hidden-tab image
 loading, missing-resource notices, failed-image clearing/retry and mobile width.
 ### Single-ball texture placement
 
-The same inspector now includes **Inspect placement** buttons for each loaded
+The same inspector includes **Inspect placement** buttons for each loaded
 swatch. Choose a swatch and adjust sampling diameter and the two accumulated
 texture-angle channels. The left preview shows the sampled pixel window; the
 right shows those same pixels clipped to a browser circle. Both are enlarged
@@ -289,7 +289,7 @@ crossing any edge returns false before material dispatch
 (`0x4675fc..0x467638`). Bounds use the rectangle extent, not the occupied alpha
 pixels, the smaller `extent - 1` row lookup or the padded fuzzy output image.
 
-`rasterNativeBall` in [ball-surface.js](../web/ball-surface.js) now accepts an
+`rasterNativeBall` in [ball-surface.js](../web/ball-surface.js) accepts an
 optional `viewport: {left, top, right, bottom}` in native pixel units **relative
 to the ball center**. Subtract the ball's center from the corresponding
 translated port edges before passing them. These must be ordered signed-32-bit
@@ -355,7 +355,7 @@ bounded frames also replay exactly in reverse order after texture toggles.
 Connecting Linez are not separate objects at the average depth of their two
 balls. That approximation made Calico's cheek-to-head connections paint flat
 triangular wedges over its head; limb connections could show the same problem.
-The shared renderer now follows the recovered endpoint schedule, in both the
+The shared renderer follows the recovered endpoint schedule, in both the
 legacy and native-surface views:
 
 - Ordinary connections draw immediately before their first rendered endpoint.
@@ -509,7 +509,7 @@ from its previous permutation. Two further reset writes are pinned at
 `0x4d37c7` and `0x4d3a54` in rectangle/scale-related presentation paths.
 These findings do not yet define a complete live event schedule.
 
-**Explicit prefix transitions.** `stepNativeDepthOrder` now implements that
+**Explicit prefix transitions.** `stepNativeDepthOrder` implements that
 repair before a zero-threshold sort: for each out-of-prefix ID encountered
 in the prefix, swap with the **first eligible ID in the stored tail**, restarting
 the tail search for each displaced slot. This is neither stable filtering nor
@@ -523,7 +523,7 @@ tail IDs rather than silently repairing them without a reset. Only prefix
 depths participate in sorting; face corrections consume the repaired
 positions. Callers explicitly supply count/reset transitions, including a
 zero threshold when required by a group-mask change; the helper does not
-capture group state or infer live reset triggers. The prepared adapter now
+capture group state or infer live reset triggers. The prepared adapter
 uses this full-storage transition instead of slicing off and reconstructing
 the tail.
 
@@ -535,7 +535,7 @@ immutable failure and invalid prefix metadata. All 704 existing prepared
 frames and their rendering/UI probes remain unchanged. Live group scheduling
 and reset-event capture remain separate work.
 
-**Latched group-reset lifecycle.** The same renderer module now exposes:
+**Latched group-reset lifecycle.** The same renderer module exposes:
 
 - `createNativeDepthOrderState(baseBallCount, totalCount)`: identity storage,
   a base-only active prefix, 16 zeroed activity words, two cached masks set
@@ -583,7 +583,7 @@ that count but ignores activity storage above it. Both native cache words
 remain represented; the supported 16-slot observations produce a zero second
 word. These activity groups are separate from the 15 paint-color groups.
 
-The prepared inspector now runs this lifecycle with one explicit forced
+The prepared inspector runs this lifecycle with one explicit forced
 group-0 command (value 1 as a positive-sign probe, all other groups initially
 zero), then ordinary draws.
 It retains its existing first-zero/subsequent-four behavior. Tests cover
@@ -599,7 +599,7 @@ including for forced same-value updates. No automatic group animation or
 reset inference is enabled in the inspector or playroom.
 
 `setNativeAddedGroupGeometry(state, definitions, geometry, command)` in
-`web/texture-body.js` now provides a separate transactional cache probe.
+`web/texture-body.js` provides a separate transactional cache probe.
 Definitions supply original signed32 `offset` triples, `sizeValue`,
 `sizeReference` (null or a base-ball index), and `addGroup`. The explicit
 starting cache has `offsets`, `diameters`, and `addedActivity` arrays, each
@@ -659,7 +659,7 @@ point and rotation arrays.
 - Active children of inactive parents use the parent's sentinel position
   and retained rotation, as the native loop does. The older static attachment
   inspector still deliberately rejects this case.
-- The shared raw-rotation kernel now has a separately validated signed32
+- The shared raw-rotation kernel has a separately validated signed32
   added-offset entry point. Existing raw-point bounds remain unchanged.
   Integer multiply/add wrapping and the arithmetic shift after each rotation
   stage are preserved.
@@ -668,14 +668,14 @@ Synthetic probes cover nonzero-group activation, inactive-parent chains,
 short wrapping, wide offsets, shrink/grow transitions and stale rotations.
 All **4,224 frames** across the six activity probes and 32 breeds match the
 existing static attachment reference with equivalent offsets and activity.
-An optional explicit projection-row array now applies the two Project Ball
+An optional explicit projection-row array applies the two Project Ball
 passes around attachment construction; `null` retains the original opt-out.
 This models the XYZ/rotation portion of native scratch records, not their
 remaining fields. It does not apply diameter caches, final radii,
 head transforms, point scales, draw visibility or live command scheduling.
 The texture inspector and playroom do not automatically consume these probes.
 
-`stepNativeFrameRadii(definitions, geometry, frame)` now consumes explicit
+`stepNativeFrameRadii(definitions, geometry, frame)` consumes explicit
 added `diameters` and `addedActivity` caches. Definitions supply nullable
 base-ball `sizeReference` indices. The frame supplies:
 
@@ -705,7 +705,7 @@ Likewise, a forced percentage update preserves a reference's cached own-size
 offset rather than rescaling its original definition. Neither cached radius
 nor `activeCount` alone is a draw-visibility mask.
 
-The static sizing adapter now shares this arithmetic, retaining its existing
+The static sizing adapter shares this arithmetic, retaining its existing
 fixed group-0 schedule and zero eye offsets. Validation covers **8,448 cached
 radius frames**, six activity probes at fatness 50 and 75, all 32 breeds and
 15 reference-sized additions. Synthetic cases cover inactive references,
@@ -719,14 +719,14 @@ small-ball correction `0x456be6..0x456c07`, frame/eye updates
 and prefix-only final clamp `0x457145..0x457186`. Downstream pose transforms
 and live command scheduling are still not supplied by this cache probe.
 
-`prepareNativeAddedActivity(model, frames)` now attaches an explicit
+`prepareNativeAddedActivity(model, frames)` attaches an explicit
 `frameAddedActivity` timeline to **already prepared, fully sized geometry**.
 Each dense row contains one signed32 cached activity word per added slot.
 This is a rendering adapter, not an animation command or a geometry builder:
 callers must supply corresponding points, rotations, radii and any head texture
 transforms. Motion/glue timelines awaiting application are rejected.
 
-Geometry exports retain the legacy `visible` field and now separately expose
+Geometry exports retain the legacy `visible` field and separately expose
 boolean `omitted` flags for base and added balls. Group inactivity is not an
 omission. The adapter requires these explicit flags, restores omission-only
 visibility and copies activity rows without mutating its input. Thus a positive
@@ -765,7 +765,7 @@ bounds frames and all coat request sets**. Actual Calico checks preserve
 **51 base/shaded/snapshot renders** and verify **eight inactive-group renders**
 against explicitly hidden geometry. The default preview remains unchanged.
 
-`prepareNativeGroupTimeline(model, input)` now composes these probes into a
+`prepareNativeGroupTimeline(model, input)` composes these probes into a
 transactional, explicitly supplied command timeline. Its model argument is a
 complete material/attachment inventory with original added definitions,
 omission flags and native head/eye/mouth metadata. The input supplies:
@@ -861,7 +861,7 @@ live command sources, actor transforms and an inspector control remain disabled.
 
 #### Native flat and fuzzy connecting surfaces
 
-The texture lab's native surface checkbox now enables both ball surfaces and
+The texture lab's native surface checkbox enables both ball surfaces and
 flat-color Linez surfaces. `web/line-surface.js` implements:
 
 - Native integer widths: `trunc(imul(min(2*radius-1,127),percent)/100)`.
@@ -897,7 +897,7 @@ partially initialized table; external random draws cannot be undone.
 `BaseTexturePreview(...,{lineFur: lookup})` requires native frame sizing.
 Line buffers cache only the current frame, camera angle and texture-toggle
 state; display scaling reuses them. The browser retains separate ball and line
-lookups across preview reloads. Buffers are now prepared in the same
+lookups across preview reloads. Buffers are prepared in the same
 endpoint-owned sequence used to paint them, rather than definition order.
 Preparation and painting share `modelDrawSequence` in
 [renderer.js](../web/renderer.js): reverse connection traversal, before/after
@@ -1098,7 +1098,7 @@ sentinels, endpoint inheritance, invalid inputs, and missing palette entries.
 The actual HTTP-to-native-renderer path checks Calico balls 77/78 in two
 frames: **four surfaces and exactly 28 outline pixels** change from white to
 black, with identical dimensions, coverage, and every other pixel.
-The stored-seed Scottie/Calico models now match all base/added outline colors
+The stored-seed Scottie/Calico models match all base/added outline colors
 in the private Chip/Jester saved appearances; the originals remain unchanged.
 This is a palette-initialization correction, not complete saved-appearance
 regeneration, inheritance, or full engine parity.
@@ -1186,7 +1186,7 @@ markings are skipped by the separate native eye pass without requesting
 their textures; standalone inspection with that pass disabled is unchanged.
 The supplied breeds contain no iris-parent markings, so regression coverage
 adds explicit ones to synthetic fixtures and the real Calico replay.
-The saved-pet playroom and individual preview now enable the same clipped pass.
+The saved-pet playroom and individual preview enable the same clipped pass.
 Actor texture orientation remains approximate; this integration does not
 certify the original game's complete rendering or RNG sequence. Combined native
 eye, shading and ordering passes still require their neutral preview camera.
@@ -1264,7 +1264,7 @@ color. **13 markings in six breeds** also exercise override, shade and reset
 probes. Unit tests cover all 14 shade bands, both clamp edges, signed overflow,
 alias-stage differences, sparse inputs and immutable snapshot decoding.
 
-`applyNativeColorState(model, bytes)` now restores an **explicit snapshot at
+`applyNativeColorState(model, bytes)` restores an **explicit snapshot at
 zero shade** into an immutable model for the existing preview pipeline:
 
 - Nonzero mask bytes replace the corresponding base/added ball's numeric fill
@@ -1333,7 +1333,7 @@ saves; its default rendering remains static.
 
 #### Stateful native parent-shade probes
 
-The same [color-state module](../web/color-state.js) now exposes
+The same [color-state module](../web/color-state.js) exposes
 `createNativeShadeState()`, `stepNativeShadeState(state, frame)` and
 `nativeShadedColor(colorIndex, shade)`. These are explicit research helpers;
 **the inspector renders snapshots at zero shade unless the separate prepared
@@ -1409,7 +1409,7 @@ and native scheduling remain open. No guessed browser projection is fed into thi
 and no automatic shading is enabled in the inspector, pet saves or playroom.
 
 **Prepared geometry input adapter.** `nativeShadeFrame(model, frame, contrast)`
-in [texture-body.js](../web/texture-body.js) now constructs the explicit input
+in [texture-body.js](../web/texture-body.js) constructs the explicit input
 above from a complete, natively sized Cartesian pose. It uses the same
 omission/static-group rules as `nativeFrameBounds`, retains all ball indices
 in its depth array, and requires an explicit signed contrast value. Native Z
@@ -1535,8 +1535,7 @@ at `0x4596ae`; the thick-outline all-border branch bypasses sampling
 initialization at `0x46617c`.
 
 Known visual follow-ups: **Bunny's ears** and **Pig's nose** still need work.
-These are user-reported, nonblocking fidelity issues; their causes have not
-yet been isolated. They are tracked separately from Bunny's missing
+Their causes have not been isolated; they do not block the listed checks. They are tracked separately from Bunny's missing
 `COTTONGREY` texture rather than assuming that one explains the other.
 
 #### Native frame sizing at neutral scale
@@ -1701,7 +1700,7 @@ tilt remains the forced-value path and does not read tilt metadata. Automatic
 and explicit frames may coexist in one timeline; there is no change to
 existing callers that omit actor rotations.
 
-Texture-model responses now expose `actorTilt: {base, referenceBall}`.
+Texture-model responses expose `actorTilt: {base, referenceBall}`.
 The verified native constructor initializes `base` to **-7**. The reference
 is the second `[Key Balls]` entry, with the existing master/breed replacement
 semantics; a missing entry stays negative rather than becoming ball zero.
@@ -2568,7 +2567,7 @@ Native evidence:
   by descriptor `0x64105c` and the following parser call. Its neighboring
   interpolation is not evidence of a separate absolute-size override table.
 - `Linez::Average` blends the size-offset table at `0x47385a..0x47388f`;
-  the partial-anatomy profile now applies this to base-ball offsets.
+  the partial-anatomy profile applies this to base-ball offsets.
 
 #### Head enlargement native evidence
 
@@ -2811,7 +2810,7 @@ unchanged texture traces, and malformed raw-frame metadata.
 
 #### Whisker rendering
 
-The shared renderer now draws the original whisker connections in the playroom,
+The shared renderer draws the original whisker connections in the playroom,
 script previews and coat inspector. Previously their connections were missing,
 and native minimum-radius sizing could leave floating dots at the tips.
 
@@ -2846,7 +2845,7 @@ Whisker connections remain adult definitions in the partial age profile.
 
 The default path restores the missing geometry, not exact native rasterization:
 Canvas antialiasing/clipping remains approximate. The optional prepared native
-path below removes those stroke approximations. Native tip twitch now supports
+path below removes those stroke approximations. Native tip twitch supports
 explicit draw-counter/random inputs; it is not automatically scheduled from
 preview animation frames.
 
@@ -2977,7 +2976,7 @@ copies the old state before incrementing current `+4`, and a pre-saved reference
 suppresses the increment. It is not the frame ID at `+0`, script frame count,
 an independently advancing draw clock or wall-clock time.
 
-Primary-dispatch output snapshots can now feed rendering directly, without a
+Primary-dispatch output snapshots can feed rendering directly, without a
 second counter. Tests retain one frame ID across dispatches with serials
 `6,6,7`, including the pre-saved-reference skip, and verify different supplied
 samples on the repeated serial. A divisible serial still permits a draw on

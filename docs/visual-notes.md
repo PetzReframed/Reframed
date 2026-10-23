@@ -1,8 +1,8 @@
-# Supplied pictures and research notes
+# Visual references and research notes
 
 [Docs index](README.md) | [Source catalog](references.md)
 
-The images below are preserved copies of the eight available user attachments.
+The images below preserve eight anatomy, palette, texture and interview references.
 Notes summarize their content and mark independently verified facts separately.
 No screenshot is used as executable data, a palette replacement or an exact
 native animation frame.
@@ -13,7 +13,7 @@ native animation frame.
 
 **Credit:** Jabbie, as printed on the image. **Version:** the image explicitly
 describes a Petz 4 breed with adjusted Default Scales and Linez widths.
-The original publication URL and redistribution terms were not supplied.
+The original publication URL and redistribution terms are unverified.
 
 The diagram distinguishes base balls, added balls and their connecting lines,
 and shows front/side, looking-up and yawning views. Its altered proportions are
@@ -52,10 +52,10 @@ Do not compact their indices.
 
 ## Cat anatomy
 
-![User-supplied cat anatomy diagram labeling the eyes, ears, head, limbs, tail and body ball IDs](images/cat-anatomy.png)
+![Cat anatomy diagram labeling the eyes, ears, head, limbs, tail and body ball IDs](images/cat-anatomy.png)
 
-**Credit/version:** not identified in the supplied image. Do not attribute it
-to Jabbie merely because it arrived alongside the Great Dane chart.
+**Credit/version:** not identified in the image. Its authorship is unverified;
+the credit on the Great Dane chart does not establish authorship of this chart.
 
 Selected labels from the chart:
 
@@ -85,7 +85,7 @@ with the Great Dane's different added-ball IDs.
 
 ## Palette chart
 
-![User-supplied sixteen-by-sixteen color swatch chart](images/palette-chart.png)
+![Sixteen-by-sixteen color swatch chart](images/palette-chart.png)
 
 **Credit/version:** not established from the supplied image. It is a visual
 swatch chart, not an indexed BMP with recoverable authoritative index metadata.
@@ -114,15 +114,15 @@ Raw LNZ color aliases can differ from the resolved palette index; for example,
 the eye renderer maps raw 0 to 245 and raw 255 to 244. Do not read raw 255
 directly from a 255-entry array or append an invented color.
 
-The new installed-asset tests check the reported palette entries across the
+The installed-asset tests check the reported palette entries across the
 imported breeds. They do not claim the entire screenshot is byte-for-byte
-identical to those palettes or that custom palettes are now supported.
+identical to those palettes or that custom palettes are supported.
 
 ## Texture and color reference chart
 
 ![Supplied texture matrix showing patterned circles across columns labeled 15 through 145](images/texture-color-reference.png)
 
-**Source:** additional user attachment supplied on 2026-10-12.
+**Collection record:** image retained on 2026-10-12; original publication unverified.
 **Credit/version:** not established from the image. The palette site has
 [related templates and previews](references.md#palette-resources), but this
 attachment has not been proven byte-identical to one of those files.
@@ -154,8 +154,8 @@ palette, remap mode, scale and capture conditions.
 ## Developer-interview screenshots
 
 Source context: [RKC thread](https://petzforum.proboards.com/thread/65792/official-interview-petz-dev).
-These are excerpts supplied by the user. The thread fetch did not expose the
-whole interview. Speaker identity, exact game revision and omissions outside
+These retained excerpts are associated with the linked thread. The inspected
+page did not expose the whole interview. Speaker identity, exact game revision and omissions outside
 the crops have not been independently authenticated.
 
 ### Drives and genetics
@@ -183,7 +183,7 @@ effects, not one fixed "find food and eat" animation.
 
 **Implication:** separate target discovery, perceived properties, action
 execution, actual outcome and feedback. **Open:** native eligibility filters,
-descriptor values, feedback storage and update timing. Our recovered weighted
+descriptor values, feedback storage and update timing. The recovered weighted
 goal-choice primitive does not yet supply these missing parts.
 
 ### Tools and toy libraries
@@ -211,7 +211,7 @@ circle scanlines for performance.
 **Implication:** investigate scanline and offset behavior before introducing
 generic noise, meshes or IK as substitutes. **Version boundary:** the fuzz
 statement names Petz 4, not proof of the exact Petz 5 random sequence, amplitude,
-clipping, material handling or frame schedule. Our zero-fuzz eye raster and
+clipping, material handling or frame schedule. The zero-fuzz eye raster and
 animation/attachment reconstruction are not a complete fuzz implementation.
 
 ## Reproducible checks

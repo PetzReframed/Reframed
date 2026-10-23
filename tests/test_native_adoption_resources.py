@@ -15,8 +15,8 @@ class AdoptionResourcesTests(unittest.TestCase):
     def test_original_exact_bytes_and_data_only_packet(self):
         packet = native_adoption_resource_packet(self.assets)
         self.assertEqual(set(packet), {'version','scope','modules'})
-        self.assertEqual(sum(len(m['resources']) for m in packet['modules']),38)
-        self.assertEqual(sum(r['size'] for m in packet['modules'] for r in m['resources']),15110342)
+        self.assertEqual(sum(len(m['resources']) for m in packet['modules']),39)
+        self.assertEqual(sum(r['size'] for m in packet['modules'] for r in m['resources']),15110724)
         hart=next(r for r in packet['modules'][1]['resources'] if r['type']=='SPR' and r['name']=='HART')
         self.assertEqual((hart['offset'],hart['size']),(5620224,407968))
         for module, expected in zip(packet['modules'], INVENTORY):

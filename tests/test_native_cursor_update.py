@@ -1,0 +1,16 @@
+import os,hashlib,struct,unittest
+from pathlib import Path
+import pefile
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR')
+class CursorUpdateEvidence(unittest.TestCase):
+ def test_original_cursor_phases_and_initialization(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  self.assertEqual(hashlib.sha256(p.get_data(763760,327)).hexdigest(),'81f4bc9afd05e4fdd1d37defa8c73868fb1f503d101ece8bed5fc7dba47907c9')
+  self.assertEqual(hashlib.sha256(p.get_data(764416,1350)).hexdigest(),'814a6fe0f932b70b3a56b78af2bc6879e8b6cd820a2dfc09af196efd33021924')
+  self.assertEqual(hashlib.sha256(p.get_data(763600,152)).hexdigest(),'70e078ffaeb8fb28b6655c9ac9710582b26bbac6030258b5544a01b4774d7021')
+  self.assertEqual(hashlib.sha256(p.get_data(389296,61)).hexdigest(),'549584246b6d4b919447e506a552f90ec03e3542f13e4a8315e6a31a643ab546')
+  self.assertEqual(hashlib.sha256(p.get_data(390320,30)).hexdigest(),'905d9ddb73752fddc4d884c9c6b5d4c62edc3a36c7f10a426e48f6946d7b76ae')
+  self.assertEqual(hashlib.sha256(p.get_data(765792,18)).hexdigest(),'fb88e66e003ae8ea0a8bcd22a2dabaa72fc6b7608dd019c9d430aa0284deb425')
+  self.assertEqual(struct.unpack('<III',p.get_data(0x1b6494,12)),(0x4a7070,0x4a7500,0x4ba770))
+  self.assertEqual(p.get_data(0x24862c,44).split(b'\0')[0],b'\\Art\\Sprites\\Toyz\\Curs\\Sounds_Cursor.txt')
+  self.assertEqual(struct.unpack('<I',p.get_data(0x1b64c8+0x68,4))[0],0x420c90)

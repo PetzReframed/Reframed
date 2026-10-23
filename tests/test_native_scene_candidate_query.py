@@ -18,6 +18,12 @@ class NativeSceneCandidateQueryTests(unittest.TestCase):
   ins={i.address:(i.mnemonic,i.op_str) for i in Cs(CS_ARCH_X86,CS_MODE_32).disasm(self.read(0x576e7b,48),0x576e7b)}
   self.assertEqual(ins[0x576e83],('mov','dword ptr [esp + 0x6c], ebp'));self.assertEqual(ins[0x576ea1],('call','0x41b6b0'))
   self.assertEqual(self.read(0x4c0e18,1),b'\x40')
+ def test_hart_weather_predicate_slots(self):
+  for table in [0x5bb3d8,0x5bcc40,0x5bcf94,0x5bd990,0x5bd63c]:
+   for slot,target in [(0x10,0x4b2670),(0x1c,0x4b2670),(0x68,0x420c90)]:
+    self.assertEqual(struct.unpack('<I',self.read(table+slot,4))[0],target)
+  self.assertEqual(self.read(0x4b2670,3),bytes.fromhex('32c0c3'))
+  self.assertEqual(self.read(0x420c90,7),bytes.fromhex('8a81c8010000c3'))
  def test_kind_predicate_and_all_original_actor_targets(self):
   self.assertEqual(struct.unpack('<I',self.read(0x5a799c+12,4))[0],0x4c9350)
   self.assertEqual(struct.unpack('<I',self.read(0x5a799c+20,4))[0],0x40d360)

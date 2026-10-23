@@ -1,3 +1,4 @@
+import {createNativeStackScheduling} from './native-stack-scheduling.js';
 import {getNativePetUpdateBrainValue} from './native-pet-update.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { randomSample } from './goal-selection.js';
@@ -23,6 +24,10 @@ export function createNativePetUpdateEnvironment(world) {
   const state=actor=>{if(!actor?.execution)throw new Error('Native pet update environment requires actor.execution.');return actor.execution;};
   const integer=value=>{if(!Number.isInteger(value))throw new Error('Native pet update environment requires integer field.');return value|0;};
   function invoke(actor,table,slot,...args){
+    if(world.invokeNativePetUpdateEnvironmentVirtual===undefined&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address))){
+      if(slot===0x94)return createNativeStackScheduling(actor,world).getLayeredFramesRemaining(...args);
+      if(slot===0x2b8)return Number((randomSample(()=>call('nextRandom'))>>2)%100<args[0]);
+    }
     if(slot===0x4f0&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return updateBlink(actor);
     if(slot===0x350||slot===0x310)return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
     return call('invokeNativePetUpdateEnvironmentVirtual',actor,table,slot,...args);

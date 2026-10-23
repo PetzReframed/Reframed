@@ -81,6 +81,11 @@ class ImportedNativeStartupResourcesTests(unittest.TestCase):
             with self.subTest(breed=breed_path.name):
                 packet = native_startup_resource_packet(store, breed_id)
                 self.assertEqual(base64.b64decode(packet['breedModule']['encoded']), store.pe(breed_path).data)
+                species = packet['modules'][1]
+                logo = next(r for r in species['resources'] if (r['type'], r['name'].upper()) == ('BMP', 'LOGO'))
+                original_logo = store.pe(store.resource_root / species['container']).get('BMP', logo['name'])
+                self.assertEqual(base64.b64decode(logo['encoded']), original_logo)
+                self.assertEqual(logo['sha256'], sha256(original_logo).hexdigest())
                 descriptor_rows = [r for r in packet['modules'][0]['resources'] if r['type'] in ('6', '10')]
                 self.assertEqual({(r['type'], r['name']) for r in descriptor_rows}, {('6', '63'), ('10', '1003')})
                 pe_breed = store.pe(breed_path)

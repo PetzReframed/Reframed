@@ -1,3 +1,4 @@
+import { createNativeRawFrameStorage } from "./native-raw-frame-storage.js";
 import { normalizePetzAngle } from "./motion.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 import { nativeAngleTrig, rotateRawOffset } from "./texture-orientation.js";
@@ -69,7 +70,18 @@ export function createNativeRawFrameComposition(actor, world) {
   const row = (frame, field, ball) => item(frame[field], ball, field);
   const coordinate = (frame, ball, axis) => i16(item(row(frame, "points", ball), axis, "point"));
   const count = node => integer(node.field150, "field150", 0, 512);
-  const scratch = node => object(node.field7b34, "field7b34 scratch");
+  const scratchViews = new WeakMap();
+  const scratch = node => {
+    const pointer = object(node.field7b34, "field7b34 scratch");
+    const memory = nativeRuntimeMemoryFor(pointer);
+    if (!(pointer instanceof Uint8Array) || !memory) return pointer;
+    memory.bytes(pointer); // Validate lifetime without replacing the native pointer cell.
+    const balls = count(node), cached = scratchViews.get(pointer);
+    if (cached?.balls === balls) return cached.frame;
+    const frame = createNativeRawFrameStorage(pointer, balls);
+    scratchViews.set(pointer, {balls,frame});
+    return frame;
+  };
   const definition = node => object(node.field184, "direct field184");
   const index = value => integer(value, "512-slot size index", 0, 511);
   const gate = values => integer(values.field89e, "field89e byte", 0, 255) !== 0;
@@ -112,7 +124,8 @@ export function createNativeRawFrameComposition(actor, world) {
   }
   function copyBase(node, base) {
     let target = scratch(node);
-    if (target === base) return;
+    if (target === base || (target.bytes && base.bytes &&
+        target.bytes.buffer === base.bytes.buffer && target.bytes.byteOffset === base.bytes.byteOffset)) return;
     for (let offset = 0; offset < 24; offset += 4) copyBlock(base, target, offset, 4);
     const bytes = count(node) * 10 - 10;
     if (bytes < 0) fail("cannot copy a zero-ball native unsigned extent");

@@ -1,0 +1,48 @@
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
+import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
+import {createNativeFrameGeometry} from './native-frame-geometry.js';
+import {createNativeFrameUpdateVirtuals} from './native-frame-update-virtuals.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
+import {copyNativeBallStateRaw} from './native-frame-reference.js';
+import {createNativeLightFrameUpdate} from './native-light-frame-update.js';
+// Alpo hold4a8180/4a82b0 and ScriptSprite hold47f110. Only Milk/Bone's verified
+// captured root is defaulted here; foreign/specialized virtuals remain explicit.
+export function createNativeLightFrameHost(world){
+ const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native light frame host requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native light frame host requires synchronous ${n}.`);return r;};
+ const nil=x=>x===null||x===0,half=x=>Math.trunc((x|0)/2)|0,point=(out,p)=>{out.x=p.x|0;out.y=p.y|0;return out;};
+ function scriptHold(actor,out){const s=actor.execution;if(s.field3310>-1){const ball=s.field3310,resource=s.field3080,rect=invoke(actor,s.field0,0x28);return point(out,createNativeFrameGeometry(actor,world).getGazeBallOffset(actor,resource,0x31b8,rect,ball));}return point(out,{x:half(s.field148+s.field140),y:half(s.field14c+s.field144)});}
+ function hold(actor,out){const s=actor.execution;
+  if(nil(s.field3c24)||invoke(actor,s.field0,0x18c,5)===100)return scriptHold(actor,out);
+  let target=s.field3320;
+  if(!nil(target)&&((Number(invoke(target,target.execution.field0,0x10))&255)!==0)){
+   target=s.field3320;if(!nil(target)){const ball=target.execution.field3310;if(ball===invoke(target,target.execution.field0,0xe8,3)){const r=invoke(actor,s.field0,0x28);return point(out,{x:half(r.left+r.right),y:half(Math.imul(r.top,2)+20)});}}
+  }
+  const film=s.field3c24,rect={};createNativeFilmstripFrames(world).rectangle(film,rect,film.field112);
+  const x=half(rect.field0+rect.field8),y=half(rect.field4+rect.fieldc),offset=invoke(actor,s.field0,0x204,{}),dx=(offset.x-x)|0,dy=(offset.y-y)|0,p=invoke(actor,s.field0,0x34,{});
+  p.x=(p.x+dx)|0;p.y=(p.y+dy)|0;return point(out,p);
+ }
+ function setHold(actor,out,x,y){const s=actor.execution;s.flag3bcc=1;for(const k of ['field3bb0','field3bb4','field3bb8','field3bbc'])s[k]=0;
+  const held=invoke(actor,s.field0,0x3c,{}),p=invoke(actor,s.field0,0x34,{}),px=(p.x-held.x+x)|0,py=(p.y-held.y+y)|0;
+  const dx=(px-half(s.field140+s.field148))|0,dy=(py-half(s.field14c+s.field144))|0;
+  s.field140=(s.field140+dx)|0;s.field148=(s.field148+dx)|0;s.field144=(s.field144+dy)|0;s.field14c=(s.field14c+dy)|0;
+  invoke(actor,s.field0,0x4c,1);invoke(actor,s.field0,0x208);return scriptHold(actor,out);
+ }
+ function invoke(actor,table,slot,...args){
+  if(!nativeStarterToyKind(table))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
+  const s=actor.execution;
+  if(slot===0x3c)return hold(actor,...args);if(slot===0x40)return setHold(actor,...args);
+  if(slot===0x28||slot===0x34)return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
+  if(slot===0x18c)return s[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];
+  if(slot===0x204)return point(args[0],{x:128,y:90});
+  if(slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);
+  if(slot===0x208)return createNativeAlpoDrawPoint(actor,world).clip();
+  return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
+ }
+ const hostServices={getHoldPoint:(a,out)=>invoke(a,a.execution.field0,0x3c,out),setHoldPoint:(a,...args)=>invoke(a,a.execution.field0,0x40,...args),
+  getFrameRect:a=>invoke(a,a.execution.field0,0x28),updateFudgers:a=>createNativeFrameUpdateVirtuals(world).updateFrame(a),
+  moveFrameRect:(a,resource,rect)=>createNativeFrameGeometry(a,Object.assign(Object.create(world),{getFrameGeometryResources:()=>resource})).moveStackPlaybackRect(a,{rect}),
+  setFrameRect:(a,rect)=>createNativeAlpoDrawPoint(a,world).setDrawRect({get field0(){return rect.left;},get field4(){return rect.top;},get field8(){return rect.right;},get fieldc(){return rect.bottom;}}),copyFrameState:(a,d,s)=>copyNativeBallStateRaw(a.execution,d,a.execution,s,world),
+  updateSwing:a=>createNativeLightFrameUpdate(a,Object.assign(Object.create(world),hostServices)).updateSwing()};
+ return{invoke,hold,setHold,scriptHold,hostServices};
+}

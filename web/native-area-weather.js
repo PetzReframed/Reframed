@@ -1,7 +1,8 @@
+import {nativeWeatherSpriteKind,NATIVE_WEATHER_SPRITE_TABLES} from './native-weather-sprite-construction.js';
 import {createNativeWeatherSpriteConstruction} from './native-weather-sprite-construction.js';
 import {createNativeWeatherSpriteInitialization} from './native-weather-sprite-initialization.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,createNativeActorStorage} from './native-actor-storage.js';
 
 // Weather controller4f18d0/4f1980/4f1a70/4f1b80. Its child sprites are
 // SnowMaker and RainMaker; the legacy Area callsite names say Sound/Video.
@@ -15,7 +16,10 @@ export function createNativeAreaWeather(world){
  function time(clock=world.getLocalTime,out=new Uint8Array(16)){if(typeof clock!=='function')fail('getLocalTime');const r=clock.call(world,out);if(r?.then)fail('synchronous getLocalTime');return new DataView(out.buffer,out.byteOffset,16);}
  function random(fn=world.nextRandom){if(typeof fn!=='function')fail('nextRandom');const n=fn.call(world);if(!Number.isInteger(n)||n<0||n>32767)fail('MSVCRT random sample');return n>>2;}
  function divisor(r){const n=(r.field18-r.field14)|0;if(n===0)fail('nonzero native random divisor');return n;}
- function invoke(actor,slot,...args){const h=nativeRuntimeMemoryFor(actor),table=h?.readPointer(actor,0)??actor?.field0;return call('invokeNativeAreaWeatherVirtual',actor,table,slot,...args);}
+ function invoke(actor,slot,...args){const h=nativeRuntimeMemoryFor(actor),table=h?.readPointer(actor,0)??actor?.field0;if(world.invokeNativeAreaWeatherVirtual===undefined){
+  if(slot===8&&Object.values(NATIVE_WEATHER_SPRITE_TABLES).some(t=>t.host===table)){const owner=h.owner(actor);if(h.bytes(actor).byteOffset-h.bytes(owner).byteOffset!==0x3430)fail('physical weather Host');const sprite=createNativeActorStorage(h,owner,'alpo');return call('dispatchWorldSpriteUpdate',sprite,sprite.execution.field3430,8,table);}
+  if(nativeWeatherSpriteKind(table)){const s=actor.execution;if(slot===0x2d8){s.flag3c6c=1;return;}if(slot===0x2dc){s.flag3c6c=0;for(let i=0;i<s.field3c78;i++){const child=h.readPointer(s.field3c60,i*4);child.execution.flag3c74=0;}return;}}
+ }return call('invokeNativeAreaWeatherVirtual',actor,table,slot,...args);}
  function construct(owner){const {bytes,record:r}=storage(owner),clock=world.getLocalTime,now=time(clock);r.field14=1;r.field8=0;r.field0=null;r.field4=null;r.field1c=0;bytes.fill(0,0xc,0x10);r.field18=30;let minute=now.getUint16(10,true)+random()%divisor(r);if(minute>=60)minute-=60;r.field20=minute;time(clock,bytes.subarray(0x24,0x34));time(clock,bytes.subarray(0x34,0x44));return r;}
  function destroy(owner){const {record:r}=storage(owner);if(!nil(r.field0)){invoke(r.field0,0,1);r.field0=null;}if(!nil(r.field4)){invoke(r.field4,0,1);r.field4=null;}}
  function initialize(owner,rain,snow,third){const {bytes,record:r}=storage(owner),first=Number(rain)&255;bytes[0xe]=Number(snow)&255;bytes[0xf]=first;bytes[0x10]=Number(third)&255;

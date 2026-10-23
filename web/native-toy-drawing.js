@@ -1,0 +1,35 @@
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeActorStorage} from './native-actor-storage.js';
+import {createNativeTextureBitmapStorage} from './native-texture-bitmap.js';
+import {createNativeTextureDrawing} from './native-texture-drawing.js';
+import {createNativePetDrawing} from './native-pet-drawing.js';
+import {createNativeFrameReference} from './native-frame-reference.js';
+import {createNativeYarnDrawing} from './native-yarn-drawing.js';
+
+// Alpo4ac7e0 uses the current Filmstrip WORD and constant253, ignoring flags.
+// Milk/Bone4cbdc0 forward directly to ScriptSprite481bb0, without the Pet gate.
+export const isNativeToyDrawingTable=table=>Boolean(nativeStarterToyKind(table)||nativeAdoptionBallKind(table));
+export function createNativeToyDrawing(world){
+ const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native toy drawing requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native toy drawing requires synchronous ${name}.`);return result;};
+ const owner=value=>value.execution?value:createNativeActorStorage(nativeRuntimeMemoryFor(value),nativeRuntimeMemoryFor(value).owner(value),'alpo');
+ function drawAlpo(value,clip,bounds,destination,_flags){
+  const actor=owner(value),film=actor.execution.field3c24;if(film===null||film===0)return;
+  const view=film instanceof Uint8Array?createNativeTextureBitmapStorage(film):film;
+  return createNativeTextureDrawing(world).draw(view,view.field112,destination,bounds,clip,253);
+ }
+ function invoke(value,table,slot,...args){
+  if(!isNativeToyDrawingTable(table))return call('invokeUnknownNativeToyDrawingVirtual',value,table,slot,...args);
+  const actor=owner(value),pet=createNativePetDrawing(world);
+  if(slot===0x74){
+   if(nativeStarterToyKind(table))return pet.drawScript(actor,...args);
+   if(nativeAdoptionBallKind(table)==='star')return drawAlpo(actor,...args);
+   return typeof world.drawNativeYarnBall10001790==='function'?call('drawNativeYarnBall10001790',actor,...args):createNativeYarnDrawing(world).draw(actor,...args);
+  }
+  if(slot===0x50){pet.afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}
+  if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState((Number(args[0])&255)!==0);
+  return call('invokeUnknownNativeToyDrawingVirtual',actor,table,slot,...args);
+ }
+ return{drawAlpo,invoke};
+}

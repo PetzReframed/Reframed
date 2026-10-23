@@ -1,3 +1,4 @@
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
 import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
 import { isNativeAdoptionSpriteTable } from './native-adoption-sprite-construction.js';
@@ -65,7 +66,7 @@ export const NATIVE_BREED_STARTUP_SLOTS = Object.freeze({
 const genericAlpoId = actor => {
   const table = actor?.execution?.field0;
   if (nativeStarterToyKind(table) || nativeAdoptionBallKind(table)) return (signed(actor.execution.field3692) << 16) >> 16;
-  return table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : table === NATIVE_UTILITY_SPRITE_VTABLES.root ? 211
+  return table===NATIVE_CURSOR_TABLES.root ? 100 : table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : table === NATIVE_UTILITY_SPRITE_VTABLES.root ? 211
     : isNativeAdoptionSpriteTable(table) ? 200 : table === NATIVE_DOOR_TABLES.root ? 204 : null;
 };
 const fail = detail => { throw new Error(`Native breed dispatch requires ${detail}.`); };

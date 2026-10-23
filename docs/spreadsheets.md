@@ -2,7 +2,7 @@
 
 [Docs index](README.md) | [Source catalog](references.md)
 
-The user supplied these two Google Sheets workbooks on **2026-10-12**.
+These two Google Sheets workbooks were archived on **2026-10-12**.
 Both were exported as **whole XLSX workbooks**, not single-tab CSVs. Original
 online documents were not edited. Attribution and game-version claims beyond
 the tab names remain unconfirmed.

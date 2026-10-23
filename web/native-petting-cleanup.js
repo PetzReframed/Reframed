@@ -1,3 +1,4 @@
+import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 import { setNativeGoalHistory } from "./native-goal-history.js";
 import { createNativePettingCursor } from "./native-petting-cursor.js";
@@ -294,6 +295,7 @@ export function createNativePettingCleanup(actor, world) {
     return (value & 255) !== 0;
   };
   const invoke = (name, ...args) => {
+    if(name==="maybeAddPettingPauseGoal"&&world[name]===undefined&&nativeRuntimeMemoryFor(args[0]))return createNativePetGoalPause(world).invoke(args[0],args[0].execution.field0,0x2dc,args[1]);
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name](...args);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);

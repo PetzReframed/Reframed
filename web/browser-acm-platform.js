@@ -1,0 +1,35 @@
+//Bounded synchronous mono IMA-ADPCM -> PCM16 adapter for the reached ACM
+//calls. OriginalKPLAY1 sample bytes and incomplete-tail behavior are verified
+//against Windows MSACM32. Other codecs/rates/flags remain explicit boundaries.
+//Header fields follow https://learn.microsoft.com/en-us/windows/win32/api/msacm/ns-msacm-acmstreamheader
+const STEPS=[7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];
+const INDEX=[-1, -1, -1, -1, 2, 4, 6, 8];
+export function createBrowserAcmPlatform(heap){
+ const streams=new WeakMap();
+ const fail=n=>{throw Error(`Browser ACM requires ${n}.`);};
+ const b=p=>heap.bytes(p),view=p=>{const raw=b(p);return new DataView(raw.buffer,raw.byteOffset,raw.length);};
+ const zero=v=>v===null||v===0;
+ const source=p=>{const v=view(p),tag=v.getUint16(0,true),channels=v.getUint16(2,true),rate=v.getUint32(4,true),block=v.getUint16(12,true),bits=v.getUint16(14,true);
+  if(tag!==17||channels!==1||rate!==22050||bits!==4||block<4||v.byteLength<20||v.getUint16(16,true)<2||v.getUint16(18,true)!==(block-4)*2+1)fail('verified mono22050Hz IMA format');return{block,samples:(block-4)*2+1};};
+ const destination=p=>{const v=view(p);if(v.getUint16(0,true)!==1||v.getUint16(2,true)!==1||v.getUint32(4,true)!==22050||v.getUint16(14,true)!==16)fail('mono22050Hz PCM16 destination');};
+ const stream=h=>{const s=streams.get(h);if(!s||s.closed)fail('live owned ACM stream');return s;};
+ const flags=n=>{if(n!==0)fail('zero reached ACM flags');};
+ const capacity=(s,n)=>Math.ceil(n/s.block)*s.samples*2;
+ const hostServices={
+  acmMetrics(driver,id,out){if(!zero(driver)||id!==0x32)fail('global maximum format metric');out.field0=20;return 0;},
+  acmFormatSuggest(driver,src,dst,size,requested){if(!zero(driver)||requested!==0xf0000||size<20)fail('reached format suggestion');source(src);destination(dst);const v=view(dst);v.setUint32(8,44100,true);v.setUint16(12,2,true);v.setUint16(16,0,true);return 0;},
+  acmStreamOpen(out,driver,src,dst,filter,callback,instance,flag){flags(flag);if(![driver,filter,callback,instance].every(zero))fail('synchronous unfiltered stream');const format=source(src);destination(dst);const h=Object.freeze({kind:'browser-acm-stream'});streams.set(h,{...format,closed:false,headers:new Map()});out.field0=h;return 0;},
+  acmStreamSize(h,n,out,flag){flags(flag);const s=stream(h);if(!Number.isInteger(n)||n<0||n>0xffffffff)fail('unsigned source byte count');if(n===0)return 11;if(n<s.block)return 512;out.field0=capacity(s,n);return 0;},
+  acmStreamPrepareHeader(h,header,flag){flags(flag);const s=stream(h);if(header.field0!==84)fail('native84-byte stream header');if(header.field10<s.block)return 512;if(header.field20<capacity(s,header.field10))fail('full native output capacity');if(header.field10>b(header.fieldc).length||header.field20>b(header.field1c).length)fail('backed source/destination');s.headers.set(header,{source:header.fieldc,destination:header.field1c,sourceSize:header.field10,destinationSize:header.field20});header.field4=header.field4|0x20000;return 0;},
+  acmStreamConvert(h,header,flag){flags(flag);const s=stream(h),prepared=s.headers.get(header);if(!prepared)fail('prepared header');if(prepared.source!==header.fieldc||prepared.destination!==header.field1c||prepared.sourceSize!==header.field10||prepared.destinationSize!==header.field20)fail('unchanged reached prepared buffers');
+   const input=b(header.fieldc),output=view(header.field1c);let written=0;
+   for(let at=0;at+s.block<=header.field10;at+=s.block){const dv=new DataView(input.buffer,input.byteOffset+at,s.block);let predictor=dv.getInt16(0,true),index=input[at+2];if(index>88||input[at+3]!==0)fail('valid IMA block state');output.setInt16(written,predictor,true);written+=2;
+    for(let i=at+4;i<at+s.block;i++)for(const n of [input[i]&15,input[i]>>4]){const step=STEPS[index],delta=(step>>3)+(n&4?step:0)+(n&2?step>>1:0)+(n&1?step>>2:0);predictor=Math.max(-32768,Math.min(32767,predictor+(n&8?-delta:delta)));index=Math.max(0,Math.min(88,index+INDEX[n&7]));output.setInt16(written,predictor,true);written+=2;}
+   }
+   header.field14=header.field10;header.field24=written;header.field4=header.field4|0x10000;return 0;
+  },
+  acmStreamUnprepareHeader(h,header,flag){flags(flag);const s=stream(h);if(!s.headers.delete(header))fail('prepared header');header.field4&=~0x20000;return 0;},
+  acmStreamClose(h,flag){flags(flag);const s=stream(h);if(s.headers.size)fail('unprepared stream before close');s.closed=true;return 0;},
+ };
+ return {hostServices};
+}

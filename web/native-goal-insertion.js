@@ -1,3 +1,4 @@
+import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { createNativeGoalTokens, createNativeInteractionTokens,
   createNativePettingCleanup } from "./native-petting-cleanup.js";
@@ -91,7 +92,7 @@ export function createNativeGoalInsertion(actor, world) {
         if (read(args[1], "value") === 75) invoke("adjustPetGoalWillingness", receiver, ...args);
         return;
       case 0x2e0: return interruptGoal(receiver);
-      case 0x2dc: return invoke("maybeAddPettingPauseGoal", receiver, ...args);
+      case 0x2dc: return world.maybeAddPettingPauseGoal===undefined?createNativePetGoalPause(world).maybeAdd(receiver,...args):invoke("maybeAddPettingPauseGoal", receiver, ...args);
       default: return invoke("callNativePetGoalOwnerVirtual", receiver, offset, ...args);
     }
   }
@@ -177,5 +178,5 @@ export function createNativeGoalInsertion(actor, world) {
     if (replacedTemporary && boolean(ownerVirtual(owner(gm), 0x2dc, read(slot(gm, 0), "field4")), "owner +2dc")) return;
     managerVirtual(gm, 0x14);
   }
-  return { addGoal: (gm, input) => managerVirtual(gm, 0x10, input) };
+  return { addGoal: (gm, input) => managerVirtual(gm, 0x10, input), interruptGoal };
 }

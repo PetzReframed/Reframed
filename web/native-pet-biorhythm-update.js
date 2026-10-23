@@ -1,3 +1,5 @@
+import {createNativeGoalManagerRequest} from './native-goal-manager-request.js';
+import {createNativePetStateLocomotion} from './native-pet-state-locomotion.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { nativePetzInfoTraits } from './native-petz-info-storage.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
@@ -18,6 +20,7 @@ export function createNativePetBiorhythmUpdate(world) {
   const integer=x=>{if(!Number.isInteger(x))fail('integer field');return x|0;};
   const low=x=>Number(x)&255;
   const nil=x=>x===null||x===0;
+  const nullSprite=()=>('global66acf8' in world?world.global66acf8:call('getNativeNullSprite'));
   const round=x=>{if(!Number.isFinite(x)||Math.abs(x)>0x7fffffff)fail('representable x87 rounded integer');const n=Math.trunc(x);return (n+(Math.abs(x-n)>=0.5?Math.sign(x):0))|0;};
   const phase=()=>world.global6631e8??6.283185307179586;
   const tick=fn=>{const n=fn.call(world);if(!Number.isInteger(n)||n<0||n>0xffffffff)fail('unsigned millisecond sample');return Math.floor(n/17);};
@@ -76,6 +79,7 @@ export function createNativePetBiorhythmUpdate(world) {
     p.field0=fn.call(world,null);
   }
   function invoke(actor,table,slot,...args){
+    if(slot===0x908&&world.invokeNativeBiorhythmVirtual===undefined)return createNativePetStateLocomotion(world).invoke(actor,table,slot,...args);
     if(slot===0x410&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address??table)))return createNativeTraitMapping(actor,world).map(...args);
     return call('invokeNativeBiorhythmVirtual',actor,table,slot,...args);
   }
@@ -111,14 +115,14 @@ export function createNativePetBiorhythmUpdate(world) {
     if(integer(s.field3e40)>0){s.field3e40--;return;}
     if(!nil(v(0x908))&&low(v(0x908).flag17))return;
     const manager=s.field3d50;s.field3e40=200;const table=manager.field0;
-    if(!('global66acf8' in world))fail('global66acf8');
-    const second=world.global66acf8,first=world.global66acf8;
-    call('invokeNativeBiorhythmManagerVirtual',actor,s.field3d50,table,0x3c,1,-1,first,second,0);
+    const second=nullSprite(),first=nullSprite();
+    if(world.invokeNativeBiorhythmManagerVirtual===undefined)createNativeGoalManagerRequest(world).invoke(actor,s.field3d50,table,0x3c,1,-1,first,second,0);
+    else call('invokeNativeBiorhythmManagerVirtual',actor,s.field3d50,table,0x3c,1,-1,first,second,0);
     const shell=call('getShell');const chance=!nil(shell)&&low(call('getShell').flag2b)?25:15;
     if(low(v(0x2b8,chance)))v(0x2d8);
     const captured=s.field0;s.flag4a74=0;
     if(low(invoke(actor,captured,0x2b8,1))&&low(v(0x2b8,30)))s.flag3e35=1;
-    if(integer(call('getShell').field274)===0&&low(v(0x2b8,5))){const t=s.field0;if(!('global66a338' in world))fail('global66a338');const cursor=world.global66a338;invoke(actor,t,0x790,51,world.global66acf8,cursor);}
+    if(integer(call('getShell').field274)===0&&low(v(0x2b8,5))){const t=s.field0;if(!('global66a338' in world))fail('global66a338');const cursor=world.global66a338;invoke(actor,t,0x790,51,nullSprite(),cursor);}
     if(v(0x72c,actor,2)>90||v(0x72c,actor,1)>95){v(0x41c,actor,0,25);v(0x41c,actor,2,25);v(0x418,actor,1,25);}
     if(v(0x72c,actor,2)<10||v(0x72c,actor,1)<10){v(0x418,actor,0,3);v(0x418,actor,2,3);v(0x41c,actor,1,3);}
     if(v(0x414,actor,11)===100){trait(5,16,100);trait(3,16,100);v(0x610,1);}

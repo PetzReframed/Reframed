@@ -1,4 +1,10 @@
-import { NativeSoundNameError } from "./native-sound-names.js";
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeSoundWavePlayback} from './native-sound-wave-playback.js';
+import {createNativeMemoryLoading} from './native-memory-loading.js';
+import {createNativeRawMemory} from './native-raw-memory.js';
+import {createNativeSoundCache} from './native-sound-cache.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import { createNativeSoundNames, NativeSoundNameError } from "./native-sound-names.js";
 
 // Original read-only Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -69,6 +75,17 @@ export function createNativeSoundPlayback(actor, world) {
     return record(value, name);
   };
   const call = (name, ...args) => {
+    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)){
+      if(name==="playCachedSound")return createNativeSoundCache(actor,world).playCachedSound(...args);
+      if(name==="isSoundHandleValid")return createNativeSoundCache(actor,world).isValid(...args);
+      if(name==="loadSoundFile"){const [memory,filename,mode,flags,binary]=args;return createNativeMemoryLoading(world).load(memory,filename.value,mode,flags,Number(binary));}
+      if(name==="lockSoundMemory")return createNativeRawMemory(world).lock(...args);
+      if(name==="unlockSoundMemory")return createNativeRawMemory(world).unlock(...args);
+      if(name==="cacheAndPlaySound")return createNativeSoundWavePlayback(world).play(...args);
+      if(name==="getSoundName")return createNativeSoundNames(actor,world).getSoundName(...args);
+      if(name==="getSoundShlGlobals"&&typeof world.getShlGlobals==="function")return world.getShlGlobals(); //4783f0, reloaded each call.
+      if(name==="getSoundSSvGlobals"&&typeof world.getNativeShellGlobalStorage==="function")return world.getNativeShellGlobalStorage().global668a84; //478400.
+    }
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     const result = world[name](actor, ...args);
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
@@ -90,7 +107,8 @@ export function createNativeSoundPlayback(actor, world) {
   function play(resultArray, soundId, fx, owner) {
     const state = record(actor?.execution, "actor.execution");
     const handle = [0, 0, 0, 0, 0];
-    const finish = () => { copy(resultArray, handle); return resultArray; };
+    let fxStack=null;const heap=nativeRuntimeMemoryFor(actor);
+    const finish = () => { copy(resultArray, handle); if(fxStack){heap.releaseStackStorage(fxStack);fxStack=null;}return resultArray; };
     if (!byte(state.flag18, "flag18")) return finish();
     let skipFinalGate = false;
     if (shl() !== null && readByte(shl(), "flag2b")) {
@@ -117,15 +135,17 @@ export function createNativeSoundPlayback(actor, world) {
       if (mixer === null || pointer(state.field24, "field24 memory") === null) {
         throw new NativeSoundPlaybackError("null-pointers", { soundId, name, line: 0xeb });
       }
-      const convertedFX = {};
+      let convertedFX = {};
+      if(heap){const scratch=call("getNativeSoundPlaybackFxScratch",16);if(!(scratch instanceof Uint8Array)||scratch.length!==16)fail("exact16-byte FX scratch");fxStack=heap.registerStackStorage(scratch);convertedFX=createNativeHeapRecordViews(heap,fxStack).record(0,16);}
+
       const convert = () => {
         const loop = Number(byte(sourceFX.flag14, "FX.flag14") !== 0);
-        const pan = signed(sourceFX.field10, "FX.field10");
-        const pitch = signed(sourceFX.fieldc, "FX.fieldc");
+        const frequency = signed(sourceFX.field10, "FX.field10");
+        const pan = signed(sourceFX.fieldc, "FX.fieldc");
         const volume = signed(sourceFX.field8, "FX.field8");
         convertedFX.field0 = Math.imul((volume - 100) | 0, 100);
-        convertedFX.field4 = Math.trunc(Math.imul(Math.imul(pitch, pitch), pitch) / 100) | 0;
-        convertedFX.field8 = Math.imul(pan, 10);
+        convertedFX.field4 = Math.trunc(Math.imul(Math.imul(pan, pan), pan) / 100) | 0;
+        convertedFX.field8 = Math.imul(frequency, 10);
         convertedFX.flagc = loop;
       };
       convert();
@@ -154,6 +174,7 @@ export function createNativeSoundPlayback(actor, world) {
       } else if (error instanceof NativeSoundPlaybackError) {
         call("reportSoundPlaybackError", error.code, error.detail);
       } else {
+        if(fxStack&&Number.isInteger(error?.nativeCode)){heap.releaseStackStorage(fxStack);fxStack=null;}
         throw error;
       }
       handle[2] &= ~255;

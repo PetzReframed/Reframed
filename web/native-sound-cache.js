@@ -1,3 +1,5 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeSoundCacheStorage} from './native-sound-cache-storage.js';
 // Original Petz 5.exe bodies, including the terminal RET, excluding alignment:
 // 0042f520: 548 bytes, SHA-256 54a242d1b2613806f47cf7105411d4fded069e93449732d0736a17e93099e847.
 // 0042eb80:  79 bytes, SHA-256 912b299c2e079e49dd8b251d52e4a59dcb82ac25cf2facccc04e7f22817a0c8b.
@@ -7,7 +9,7 @@
 // getSoundCache(actor) exposes shared {count, slots}. count is unsigned.
 // Slots start at 0065b3a0, stride 15c: field0 is a NUL-terminated byte-string
 // (an implicit trailing NUL is allowed); field120 is a buffer or explicit null;
-// field124/field128/field12c are signed volume/frequency/pan; field134 is age.
+// field124/field128/field12c are signed volume/pan/frequency; field134 is age.
 // handle is the ONLY backing for the five signed DWORDs at 138..148:
 // [slotID, generation, rawWord140, owner, identity]. rawWord140's low byte is
 // validity; its other bytes are preserved, not a second flag140 property.
@@ -17,6 +19,18 @@
 export function createNativeSoundCache(actor, world) {
   const fail = name => { throw new Error(`Native sound cache requires ${name}.`); };
   const call = (name, ...args) => {
+    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)){
+      const globals=()=>{if(typeof world.getNativeSoundMixerGlobals!=="function")fail("getNativeSoundMixerGlobals");return world.getNativeSoundMixerGlobals();};
+      if(name==="getSoundCache")return nativeSoundCacheStorage(globals());
+      if(name==="enterSoundCache"||name==="leaveSoundCache"){
+        const service=name==="enterSoundCache"?"enterCriticalSection":"leaveCriticalSection";
+        if(typeof world[service]!=="function")fail(service);return world[service](globals().field662070);
+      }
+      if(name==="playSoundBuffer"){
+        if(typeof world.invokeNativeSoundBuffer!=="function")fail("invokeNativeSoundBuffer");
+        const [buffer,...rest]=args;return world.invokeNativeSoundBuffer(buffer,buffer.field0,0x30,...rest);
+      }
+    }
     if (typeof world?.[name] !== "function") fail(name);
     return world[name](actor, ...args);
   };

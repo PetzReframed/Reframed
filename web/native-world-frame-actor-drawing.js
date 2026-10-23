@@ -1,3 +1,14 @@
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
+import {createNativeCursorDrawing} from './native-cursor-drawing.js';
+import {nativeWeatherParticleKind} from './native-weather-particles.js';
+import {createNativeWeatherParticleDrawing} from './native-weather-particle-drawing.js';
+import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
+import {createNativeAdoptionDoorDrawing} from './native-adoption-door-drawing.js';
+import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
+import {createNativeAdoptionSpriteDrawing} from './native-adoption-sprite-drawing.js';
+import {isNativeToyDrawingTable,createNativeToyDrawing} from './native-toy-drawing.js';
+import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
+import {createNativeAdoptionBackgroundDrawing} from './native-adoption-background-drawing.js';
 import { createNativePetDrawing } from './native-pet-drawing.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
@@ -22,7 +33,7 @@ export function createNativeWorldFrameActorDrawing(world) {
     return views.record(offset, length);
   }
   const virtual = (receiver, table, slot, ...args) => world.invokeNativeFramePublicationVirtual === undefined && (slot === 0x74 || slot === 0x50)
-    ? createNativePetDrawing(world).invoke(receiver, table, slot, ...args)
+    ? (nativeAdoptionBackgroundKind(table)?createNativeAdoptionBackgroundDrawing(world):isNativeAdoptionSpriteTable(table)?createNativeAdoptionSpriteDrawing(world):table===NATIVE_DOOR_TABLES.root?createNativeAdoptionDoorDrawing(world):table===NATIVE_CURSOR_TABLES.root?createNativeCursorDrawing(world):nativeWeatherParticleKind(table)?createNativeWeatherParticleDrawing(world):isNativeToyDrawingTable(table)?createNativeToyDrawing(world):createNativePetDrawing(world)).invoke(receiver, table, slot, ...args)
     : call('invokeNativeFramePublicationVirtual', receiver, table, slot, ...args);
   function count(region) {
     const delegate = region.field2c;

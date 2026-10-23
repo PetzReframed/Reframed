@@ -15,7 +15,15 @@ test('open iris clamps animated offset and publishes original parent without eye
  const f=fixture();f.data(f.points).setInt16(20,30,true);f.data(f.points).setInt16(22,40,true);f.draw();assert.equal(f.calls.length,1);assert.deepEqual(f.calls[0].rect,[24,36,28,40]);assert.equal(f.calls[0].parent,f.parent);assert.equal(f.calls[0].color,23);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
 test('closed iris reuses actual pen and reloads parent rectangle and model after iris draw',()=>{
- const f=fixture();f.data(f.state).setInt32(0x70,50,true);const original=f.world.drawNativeSurfaceCircle467500;f.world.drawNativeSurfaceCircle467500=(s,p)=>{original(s,p);if(f.calls.length===1){f.parent.field20=13;f.data(f.model).setInt32(0x35c0,44,true);}};f.draw();assert.equal(f.calls.length,2);assert.equal(f.calls[0].pen,f.calls[1].pen);assert.equal(f.calls[1].mode,-4);assert.equal(f.calls[1].color,44);assert.equal(f.calls[1].parent,null);assert.deepEqual(f.calls[1].rect,[13,20,30,40]);assert.equal(f.calls[1].closure,50);assert.equal(f.calls[1].angle,0);
+ const f=fixture();f.data(f.state).setInt32(0x70,50,true);const original=f.world.drawNativeSurfaceCircle467500;f.world.drawNativeSurfaceCircle467500=(s,p)=>{original(s,p);if(f.calls.length===1){f.parent.field20=13;f.data(f.model).setInt32(0x35c0,44,true);}};f.draw();assert.equal(f.calls.length,2);assert.equal(f.calls[0].pen,f.calls[1].pen);assert.equal(f.calls[1].mode,-4);assert.equal(f.calls[1].color,44);assert.equal(f.calls[1].parent,null);assert.deepEqual(f.calls[1].rect,[13,20,30,40]);assert.equal(f.calls[1].closure,10);assert.equal(f.calls[1].angle,0);
 });
 test('host renderer failure retains reached local pen and scratch ownership',()=>{const f=fixture();f.world.drawNativeSurfaceCircle467500=()=>{throw Error('renderer');};assert.throws(f.draw,/renderer/);assert.deepEqual(f.heap.stackDiagnostics(),{frames:1,bytes:0xac});});
 
+
+test('eyelid row count is captured pixel height, not percent or a callback-mutated rectangle',()=>{
+ for(const [extent,closure,expected] of [[14,100,14],[20,50,10],[42,25,10]]){
+  const f=fixture();f.parent.field2c=20+extent;f.data(f.state).setInt32(0x70,closure,true);
+  const record=f.world.drawNativeSurfaceCircle467500;f.world.drawNativeSurfaceCircle467500=(surface,pen)=>{record(surface,pen);if(f.calls.length===1)f.parent.field2c=120;};
+  f.draw();assert.equal(f.calls[1].closure,expected);assert.equal(f.calls[1].rect[3],120);
+ }
+});

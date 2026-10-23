@@ -1,3 +1,5 @@
+import {createNativeGazeCommands} from './native-gaze-commands.js';
+import {createNativeStackEffects} from './native-stack-effects.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeLayeredActions} from './native-layered-actions.js';
 import {createNativeScriptCallbacks} from './native-script-callbacks.js';
@@ -126,6 +128,10 @@ export function createNativeStackCommandStep(actor, world) {
     return record(resolveNativeStack(records, id), "active stack");
   };
   const call = (name, ...args) => {
+    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)){
+      if(name==="handleStackSoundVerb")return createNativeStackEffects(actor,world).handleSoundVerb(...args);
+      if(name==="skipStackLoop")return createNativeStackEffects(actor,world).skipToEndOfLoop(...args);
+    }
     if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)){
       if(name==="executeStackBlock")return createNativeStackBlocks(actor,world).execute(...args);
       if(name==="pushLayeredStackAction")return createNativeLayeredActions(actor,world).pushLayeredAction(...args);
@@ -388,6 +394,7 @@ export function createNativeStackCommandStep(actor, world) {
           break;
         }
         default:
+          if(nativeRuntimeMemoryFor(actor)&&opcode===0x4000001e){createNativeGazeCommands(actor,world).execute(opcode,operand,context);break;}
           if (nativeRuntimeMemoryFor(actor) && NATIVE_STACK_BLOCK_OPCODES.includes(opcode)) {
             if (world?.executeStackBlock === undefined) createNativeStackBlocks(actor,world).execute(opcode,operand,context);
             else if (call("executeStackBlock",opcode,operand,context)!==true) fail("requires handled native block opcode");

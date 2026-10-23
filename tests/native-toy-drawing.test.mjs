@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeAdoptionBallConstruction} from '../web/native-adoption-ball-construction.js';
+import {createNativeAdoptionStarterToyConstruction} from '../web/native-adoption-starter-toy-construction.js';
+import {NATIVE_TOY_RESOURCE_INVENTORY} from '../web/native-toy-resource-inventory.js';
+import {createNativeToyDrawing} from '../web/native-toy-drawing.js';
+import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../web/native-texture-ownership.js';
+import {createNativeRawMemory} from '../web/native-raw-memory.js';
+
+function fixture(kind='star'){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};
+ const actor=kind==='star'?createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(0x3c7c),kind,NATIVE_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Rubber Star Ball.toy')):createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),kind);
+ return{heap,world,actor,s:actor.execution,api:createNativeToyDrawing(world)};
+}
+const rect=(l,t,r,b)=>({field0:l,field4:t,field8:r,fieldc:b});
+
+test('Alpo null Filmstrip skips drawing; current signed WORD, clipping identity and color253 are preserved',()=>{
+ const f=fixture(),clip={},bounds={},destination={};
+ f.api.drawAlpo(f.actor,clip,bounds,destination,123);
+ const film={fieldc:1,field112:-1};f.s.field3c24=film;
+ f.world.drawNativeBitmap=(...args)=>{assert.deepEqual(args,[film,-1,destination,bounds,clip,253]);f.s.field3c24=null;return 31;};
+ assert.equal(f.api.invoke(f.actor,f.s.field0,0x74,clip,bounds,destination,255),31);
+ assert.equal(f.s.field3c24,null);
+});
+
+test('Star reaches actual indexed Filmstrip pixels through the shared texture owner',()=>{
+ const f=fixture(),pixels=new Uint8Array(32).fill(0xee);let locks=0;
+ Object.assign(f.world,{getShlGlobals:()=>null,globalLock:handle=>{locks++;return handle.bytes;},globalUnlock:()=>{}});
+ const surface=createNativeTextureStorage(new Uint8Array(0x144)),memory=createNativeRawMemory(f.world).construct({},null);
+ Object.assign(surface,{field0:NATIVE_TEXTURE_VTABLE,field8:0,fieldc:6,field10:4,field14:8,field138:0,field13c:-1,field140:-1});
+ memory.field18={bytes:pixels};memory.field8=pixels.length;surface.field134={field134:memory};
+ f.s.field3c24={fieldc:2,field112:0,field11c:{field20:1,field8:8,field0:2,field4:3,fieldc:Uint8Array.of(1,2,3,4,5,6)}};
+ const bounds=rect(1,0,4,2);f.api.invoke(f.actor,f.s.field0,0x74,bounds,bounds,surface,0);
+ assert.deepEqual([...pixels.subarray(25,28)],[1,2,3]);assert.deepEqual([...pixels.subarray(17,20)],[4,5,6]);
+ assert.equal(pixels[24],0xee);assert.equal(pixels[28],0xee);assert.equal(locks,1);
+});
+
+test('Milk and Bone use actual ScriptSprite BallState without reading Pet-only fields',()=>{
+ for(const kind of ['milk','bone']){
+  const f=fixture(kind),clip={},bounds={},surface={},ballz={};f.s.field3080=ballz;
+  f.world.drawNativeBallz459140=(actor,resource,destination,rectangle,state)=>{assert.deepEqual([actor,resource,destination,rectangle],[f.actor,ballz,surface,bounds]);state.field0=72;return 19;};
+  assert.equal(f.api.invoke(f.actor,f.s.field0,0x74,clip,bounds,surface,0),19);
+  assert.equal(f.s.field31b8,72);assert.equal(f.heap.bytes(f.actor).length,0x3cb4);
+ }
+});
+
+test('toy AfterDraw retires original regions before reloading the completion virtual',()=>{
+ const f=fixture(),captured=f.s.field0,foreign={};f.s.field140=-7;f.s.flag137=1;
+ f.s.field0=foreign;f.world.invokeUnknownNativeToyDrawingVirtual=(actor,table,slot,value)=>{
+  assert.equal(actor,f.actor);assert.equal(table,foreign);assert.equal(slot,0x120);assert.equal(value,1);
+  assert.equal(f.s.flag137,0);assert.equal(f.s.field150,-7);return 17;
+ };
+ assert.equal(f.api.invoke(f.actor,captured,0x50),17);
+ assert.throws(()=>createNativeToyDrawing({}).invoke(f.actor,{...captured},0x74),/invokeUnknownNativeToyDrawingVirtual/);
+});

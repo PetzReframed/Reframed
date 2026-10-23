@@ -16,7 +16,7 @@ test('exact data joins canonical common owner without replacing existing handles
  const provider=await create({payload,moduleRegistry:registry});
  assert.equal(provider.modules[1],module);assert.equal(provider.hostServices.findResource(module,source.name,source.type),old);
  assert.equal(provider.hostServices.lockResource(lease).length,source.size);provider.hostServices.freeResource(lease);
- assert.equal(provider.diagnostics().sourceBytes,15110342);assert.equal(provider.diagnostics().resources,38);
+ assert.equal(provider.diagnostics().sourceBytes,15110724);assert.equal(provider.diagnostics().resources,39);
  for(const owner of provider.modules){const rows=payload.modules.find(m=>m.container===owner.container).resources;for(const r of rows){const h=provider.hostServices.findResource(owner,r.name,r.type);assert.ok(h);const l=provider.hostServices.loadResource(owner,h);assert.deepEqual(Buffer.from(provider.hostServices.lockResource(l)),Buffer.from(r.encoded,'base64'));provider.hostServices.freeResource(l);}}
  assert.equal(provider.diagnostics().outstandingLoads,0);assert.deepEqual(provider.library.field10,[...provider.modules,null]);
 });

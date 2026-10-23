@@ -1,3 +1,5 @@
+import {nativeScriptActionRecords} from './native-script-action-storage.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import { resolveNativeStack, nativeStackWords } from "./native-stack-storage.js";
 
 import { createNativeScriptQueue } from "./native-script-queue.js";
@@ -77,6 +79,7 @@ export function createNativeLayeredActions(actor, world) {
       ? value : integer(value, name);
   };
   const call = (name, ...args) => {
+    if(world?.[name]===undefined&&name==="getLayeredActionWords"&&nativeRuntimeMemoryFor(args[0]))return nativeStackWords(args[0]);
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name](actor, ...args);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
@@ -91,7 +94,7 @@ export function createNativeLayeredActions(actor, world) {
   const actionRecord = index => {
     const ordinary = index < read("field33a4");
     const records = data();
-    const table = array(ordinary ? records.normalActions : records.specialActions, "action table");
+    const table = array(nativeScriptActionRecords(ordinary ? records.normalActions : records.specialActions), "action table");
     const offset = ordinary ? index : (index - 100000) | 0;
     integer(offset, "action table index", 0, table.length - 1);
     return record(table[offset], "action record");

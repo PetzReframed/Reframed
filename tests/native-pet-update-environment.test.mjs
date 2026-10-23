@@ -66,3 +66,12 @@ test('canonical layering calls real blink body with raw width and countdown effe
 });
 
 test('reopening blink defaults to actual shared Biorhythm getters without an environment override',async()=>{const {nativePetzInfoTraits}=await import('../web/native-petz-info-storage.js');const f=fixture();f.s.field0={address:0x5b7e28};f.s.field3e98=10;f.s.flag3e34=1;f.s.field3e38=37;const raw=f.heap.hostServices.allocateNativePetConstruction(9*0x2c),traits=nativePetzInfoTraits(raw);for(const t of traits){t.field0={address:0x5a95bc};t.field4=20;}f.s.field4b64={field9b0:{field0:raw}};f.world.nextRandom=()=>4;f.ops.handleMiscLayering(f.actor);assert.equal(f.s.flag3e34,0);assert.equal(f.s.field322c,37);assert.equal(f.s.field3e30,31);});
+
+test('expired canonical layering scans the actual empty stack then consumes chance and timer RNG',()=>{
+ const f=fixture();f.s.field0={address:0x5b7e28};f.s.flag3e34=1;f.s.field3e30=10;
+ const raw=f.heap.hostServices.allocateNativePetConstruction(0xa4);
+ f.actor.stackReset.secondaryStacks[0]=raw;
+ const draws=[396,804];f.world.nextRandom=()=>draws.shift();
+ f.ops.handleMiscLayering(f.actor);
+ assert.equal(f.s.field3e98,61);assert.equal(f.s.field3e30,9);assert.deepEqual(draws,[]);
+});

@@ -36,14 +36,14 @@ For explicit original-file research only, `--game-dir PATH` (or
 
 ### Asset conversion policy
 
-As clarified by the user on 2026-10-23, `.pet`, `.dog` and `.cat` must retain
+`.pet`, `.dog` and `.cat` must retain
 original-game compatibility, including supported exports back to Petz 5. This
 is the delivery requirement; the current partial readers and exporters do not
 yet establish complete round-trip compatibility.
 
 Any other asset may be converted to a modern format when it improves loading,
 rendering, portability or maintainability. The existing audio and texture
-conversions are examples, not the limit of this permission. Internal engine
+conversions illustrate this policy. Internal engine
 representations and platform code may also be modernized. Preserve the original
 meaning and observable behavior: frame timing and order, dimensions, origins,
 masks/palette semantics where used, script decisions, shared RNG progression
@@ -64,7 +64,7 @@ not dependencies of the final deployed server. Imported source data and
 browser-ready derivatives must be kept separate, with provenance and conversion
 validation. Do not overwrite the original installation.
 
-The default runtime now uses only the project bundle:
+The default runtime uses only the project bundle:
 
 - `assets/source/Resource`: exact copies of the installation's resource files,
   preserving relative paths and all embedded data (including resources not yet
@@ -112,7 +112,7 @@ bootstrap is complete; see [game runtime](game-runtime.md#native-shell-and-actor
 
 ### Original application palette
 
-Full imports now include the original application palette resources. To upgrade
+Full imports include the original application palette resources. To upgrade
 an existing version-2 bundle without recopying resources or reconverting audio
 and textures, stop its server and run:
 
@@ -167,3 +167,25 @@ The current source manifest is version 2. Re-run the importer with the server
 stopped to upgrade a version-1 bundle; matching resources/audio are reused.
 Texture-table extraction rejects unverified executable revisions rather than
 using guessed offsets. No Windows executable is needed after import.
+
+### Converted native fonts
+
+The native Adoption scene tests use converted glyphs and measurements from the
+original Windows font requests. Convert the four original sizes and four
+weight/italic combinations on Windows:
+
+```powershell
+.\.venv\Scripts\python.exe -m petz.native_font_resources --full --output assets/native-fonts.json
+```
+
+The converter records the fonts Windows actually selects, the ANSI code page,
+glyph extents and the measured color-dependent smoothing table. It reads
+installed fonts and writes data; it does not copy system font files. Omitting
+`--full` converts only the two bold profiles currently reached by Adoption labels.
+Additional native negative-size requests require an explicit `--negative-size`.
+
+Keep `native-fonts.json` with the asset bundle. `/api/native-font-resources`
+serves this fixed file without query parameters or runtime Windows calls;
+`--assets-dir` selects its bundle directory along with the other assets. The
+main application still needs native runtime integration. Complex text shaping,
+tabs, mnemonic underlines and indexed text drawing remain explicit dependencies.

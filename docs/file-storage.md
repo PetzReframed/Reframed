@@ -50,7 +50,7 @@ browser storage can be cleared, evicted or unavailable. Gameplay-state backups,
 legacy-save migration and client-only rendering remain in the
 [storage plan](browser-storage-plan.md).
 
-The file-library ZIP milestone passes **3,363 browser groups**, including
+The file-library ZIP validation passes **3,363 browser groups**, including
 **13 IndexedDB library groups and 23 ZIP groups**, plus real-file library
 workflows at 320/375/1280px, standard ZIP extraction/clean restore/atomic merge,
 full original UI/audio/carry regressions and two static-server checks.

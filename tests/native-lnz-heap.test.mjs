@@ -35,7 +35,7 @@ test('typed LnZ resource and section views preserve uninitialized bytes and sort
   assert.equal(heap.diagnostics().allocatedBytes, 0);
 });
 
-export async function runAlley(context, fullBootstrap = false, withAdoption = false, afterStartup = null, shellMode = 0, beforeStartup = null) {
+export async function runAlley(context, fullBootstrap = false, withAdoption = false, afterStartup = null, shellMode = 0, beforeStartup = null, installAudioPlatform = null) {
   const root = fileURLToPath(new URL('..', import.meta.url));
   if (!existsSync(`${root}/.venv/Scripts/python.exe`) || !existsSync(`${root}/assets/source/manifest.json`)) {
     context.skip('Imported original resources or project Python unavailable'); return;
@@ -45,7 +45,7 @@ export async function runAlley(context, fullBootstrap = false, withAdoption = fa
   { cwd: root, encoding: 'utf8', maxBuffer: 48 * 1024 * 1024 });
   assert.equal(packet.status, 0, packet.stderr);
   const source = JSON.parse(packet.stdout);
-  return runNativeStartupFixture({source,assert,digest:value=>createHash('sha256').update(value).digest('hex')},fullBootstrap,withAdoption,afterStartup,shellMode,beforeStartup);
+  return runNativeStartupFixture({source,assert,installAudioPlatform,digest:value=>createHash('sha256').update(value).digest('hex')},fullBootstrap,withAdoption,afterStartup,shellMode,beforeStartup);
 }
 
 test('original Alley Cat composes state, BHD, geometry, sound, concrete genome and identity startup on one heap', context => runAlley(context));

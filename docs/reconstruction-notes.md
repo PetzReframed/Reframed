@@ -2,14 +2,14 @@
 
 [Documentation](README.md) | [Project](../README.md) | [Completion plan](completion-plan.md)
 
-This page preserves accumulated reconstruction evidence and earlier implementation notes.
+This page records detailed reconstruction evidence and component implementation contracts.
 The current delivery order and completion criteria are in the [completion plan](completion-plan.md).
-Historical priorities and test results below are not a declaration of game completeness.
+Component evidence and test results below do not establish complete game integration.
 
 ## Research documentation
 
 The [research docs](README.md) collect the supplied references separately
-from this implementation log:
+from the implementation evidence below:
 
 - [Repositories and websites](references.md): contents, pinned research
   revisions, relevance, version boundaries and reuse status.
@@ -60,7 +60,7 @@ from this implementation log:
 [Project README](../README.md) | [Source catalog](references.md) | [Pictures and notes](visual-notes.md) | [Workbooks](spreadsheets.md)
 
 This is the research notebook for rebuilding Petz 5 as a browser-native game.
-It records what a reference contains, why it matters, and what we have actually
+It records what a reference contains, why it matters, and what has been independently
 verified. A reference being useful does not mean its features work in this port.
 
 ### Reference index
@@ -70,7 +70,7 @@ verified. A reference being useful does not mean its features work in this port.
 | [Game pause and speed](game-ui.md#game-pause-and-speed) | Intentional contained pause/resume and 1x/2x/3x controls, bounded simulation timing, normal-pitch audio, frozen gameplay inputs and desktop/mobile verification. |
 | [Game settings and live debug inspector](game-ui.md#game-settings-and-live-debug-inspector) | Contained UI scale, wide viewport-fit layout, current-display fullscreen and DPR reporting, plus a default-off read-only runtime inspector; native aging and monitor selection remain future work. |
 | [Browser-owned custom-file storage plan](browser-storage-plan.md) | Contained IndexedDB file library, ZIP backup/atomic merge restore, storage usage/persistence controls and lossless legacy recovery exports implemented; remaining roster/legacy migration, worker parsing and integrated gameplay-state backups, with a final static-hosting contract without custom-data uploads. |
-| [Source catalog](references.md) | User-shared repositories, related format research, developer interview, palette resources, revision links and version/reuse caveats. |
+| [Source catalog](references.md) | External repositories, related format research, developer interview, palette resources, revision links and version/reuse caveats. |
 | [Pictures and notes](visual-notes.md) | Eight supplied images: Great Dane anatomy, palette chart, cat anatomy, texture/color matrix, and four developer-interview screenshots. Summaries, factual cross-checks and open questions accompany each. |
 | [Multi-sheet workbooks](spreadsheets.md) | Complete local copies of both supplied spreadsheets, plus searchable TSV exports of all 14 tabs, cell comments, original embedded images, checksums and native cross-checks. |
 | [Native behavior-trait values](behavior-traits.md) | Confirmed 22-name table, 41 raw sprite-attitude records, saved traits and association memory, goal-class labels, token resolution, normalized lookup/personality attitude, modifier updates, source/local reads and ranges, and food-policy descriptor assignment. |
@@ -100,22 +100,22 @@ verified. A reference being useful does not mean its features work in this port.
 | [Native added and head pose composition](sprites.md#native-added-and-head-pose-composition) | Live added-record inheritance, chained offsets, added projections, head rotation and automatic tilt feeding sizing; original attachment comparisons. |
 | [Native Cartesian cache and composition](sprites.md#native-cartesian-cache-and-composition) | Native cat/dog dynamic legs, difference/blend raw composition, four-slot cache lifecycle and bounds publication in one contained inspector pipeline; original-data oracles, balanced leases and explicit retained-object/allocation boundaries. |
 | [Native Cartesian retained lifecycle](sprites.md#native-cartesian-retained-lifecycle) | Native reference-vector growth/copy/destruction, resource reference links, geometry-buffer allocation/zeroing and explicit cache invalidation replace retained-copy observations; bounded host storage and live scheduling boundaries. |
-| [Native construction and first live rendering bridge](sprites.md#native-construction-and-first-live-rendering-bridge) | BallFrameEx construction, real added-ball initialization, geometry rebuild orchestration and verified fatness scheduling; native ear extension now runs in the live renderer with original-data draw equivalence. |
+| [Native construction and first live rendering bridge](sprites.md#native-construction-and-first-live-rendering-bridge) | BallFrameEx construction, real added-ball initialization, geometry rebuild orchestration and verified fatness scheduling; native ear extension runs in the live renderer with original-data draw equivalence. |
 | [Live anatomy and actor cache allocation](sprites.md#live-anatomy-and-actor-cache-allocation) | Native body/legs/face/head/ears/feet in real rendering, verified body-area metadata and explicit legacy compatibility; reconstructed SetupBallzCache frame/scratch allocation with host ownership still to connect. |
 | [Native actor cache ownership and original raw resources](sprites.md#native-actor-cache-ownership-and-original-raw-resources) | Real cache allocations, byte-backed scratch and native XMemory fields in contained presets; reusable original BHD/BDT host and cross-group composition with balanced source leases. |
-| [Live individual resource rendering](sprites.md#live-individual-resource-rendering) | Packed original-resource responses now feed actual individual loading/rendering through native cache leases, without duplicate raw arrays or repeated breed modifications; retained cache owners and legacy API compatibility. |
+| [Live individual resource rendering](sprites.md#live-individual-resource-rendering) | Packed original-resource responses feed actual individual loading/rendering through native cache leases, without duplicate raw arrays or repeated breed modifications; retained cache owners and legacy API compatibility. |
 | [Live state and prepared-geometry caching](sprites.md#live-state-and-prepared-geometry-caching) | Verified BallState lifecycle, live sizing and original-trailer added pose; initial untraced individual draws use four native cache slots with original frame IDs, balanced cold leases and unchanged pixels. |
 | [Live transforms and renderer lifetime](sprites.md#live-transforms-and-renderer-lifetime) | Native live Move/Project, isolated head/coordinate math, verified BallState copy construction, long-animation cache compatibility and initial browser-storage disposal with action restoration and failed-load cleanup. |
-| [Native owned-cache teardown](sprites.md#native-owned-cache-teardown) | Verified retained, frame and XMemory destruction now release actual renderer-owned cache allocations; zero-byte allocation tracking, shared-source preservation, exact final counters and unretryable partial-failure diagnostics. |
-| [Traced unprojected geometry caching](sprites.md#traced-unprojected-geometry-caching) | Actual action playback now reuses immutable geometry before yaw/glue/camera projection, preserving collisions, pixels and native disposal; no fabricated dynamic BallState keys. |
+| [Native owned-cache teardown](sprites.md#native-owned-cache-teardown) | Verified retained, frame and XMemory destruction release actual renderer-owned cache allocations; zero-byte allocation tracking, shared-source preservation, exact final counters and unretryable partial-failure diagnostics. |
+| [Traced unprojected geometry caching](sprites.md#traced-unprojected-geometry-caching) | Actual action playback reuses immutable geometry before yaw/glue/camera projection, preserving collisions, pixels and native disposal; no fabricated dynamic BallState keys. |
 | [Raw actor-state initialization](sprites.md#raw-actor-state-initialization) | Verified Clear/Init/Invalidate preserve raw retained identities and native partial writes; the foundation for the subsequent live Cartesian bridge. |
-| [Live execution-backed Cartesian state](sprites.md#live-execution-backed-cartesian-state) | Opt-in probe current/next operations now use live word/byte views, registered retained owners and bidirectional bounds; cat/dog lab samples, with explicit bootstrap and capacity-growth limits. |
+| [Live execution-backed Cartesian state](sprites.md#live-execution-backed-cartesian-state) | Opt-in probe current/next operations use live word/byte views, registered retained owners and bidirectional bounds; cat/dog lab samples, with explicit bootstrap and capacity-growth limits. |
 | [Sound channel routing](sprites.md#sound-channel-routing-intentional-improvement) | Intentional improvement: independent music, ambience, pet-voice and toy/UI-effect gain/mute routes, ready for a future menu contained inside the game UI. |
 | [Native tug reward learning](sprites.md#native-tug-reward-learning-and-preference-feedback) | Opt-in shared-RNG reward gate, ordered active/temporary/control reinforcement, instance-vs-class identity, sparse memory insertion/saturation/timestamps and learned preference feedback. |
 | [Native sprite inventory](sprites.md) | All 553 discovered `Sprite_` classes; priority index for 100 main-engine bases, dispatch/deletion wrappers, container/feeding behavior, milk/bone rotation, brush/chew feedback, spray/mist target effects, seed planting/growth, mug drinking/refill, crab roaming, feather animation/grabbability, clock mounting/local-time hands, pillow drop/use behavior, stick rotation/attachment/foley, hoop hold/drop behavior, dirt-pile dig/fill dispatch, flying-disk turnarounds/landing, watering-can effects/sound cleanup, tug hold/attachment/shared dispatch/closest-pet selection, two-point fitting/anchoring/mouth-hand placement, pet-facing rotation/user-tug entry-cleanup, user-tug update thresholds/RNG/action transitions, target-reference commands, yaw steering/focus bounds, plan completion/reward dispatch, gated association learning, sprite-preference averaging/weighted matching, complete tug candidate filtering, native willingness/shared-RNG evaluation, relationship-memory/active-affinity readback and projected event requests with synthetic browser probes; 9,291 resource metadata records and 172 matched workbook columns. |
 | [Implementation record](assets-and-running.md#what-works) | Detailed recovered structures, native addresses, renderer stages, tests and limitations. This remains the technical source of truth rather than duplicating thousands of lines here. |
 
-## User requirements and supplied inputs
+## Project requirements and research inputs
 
 - Rebuild the game itself for Microsoft Edge, not stream or embed the Windows
   executable. The goal includes the original behavior and its quirks, not just
@@ -133,10 +133,10 @@ verified. A reference being useful does not mean its features work in this port.
   [save research and inspector](save-formats.md#original-save-inspector) and existing
   isolated original-copy workflow cover the recovered fields. Private saves,
   embedded portraits and original game resources are not included in these docs.
-- The user highlighted AI variability, missing eyelids, and a regression in ear
-  appearance. Preserve those as fidelity requirements, not optional decoration.
+- AI variability, eyelid rendering and complete ear anatomy are fidelity
+  requirements, not optional decoration.
   The ear regression was caused by excluding added-ball attachments in the
-  inspector; complete breed details are now on by default.
+  inspector; complete breed details are on by default.
 - Build a comprehensive, user-friendly advanced browser editor for `.pet`,
   `.dog` and `.cat` once their required format knowledge and safe write-back
   are ready. This is a separate deliverable, not dependent on finishing all AI.
@@ -147,7 +147,7 @@ verified. A reference being useful does not mean its features work in this port.
 
 | Label | Meaning |
 |---|---|
-| **Supplied reference** | A diagram, screenshot, link or recollection provided by the user. Attribution and version may be incomplete. |
+| **External reference** | A retained diagram, screenshot, link or recollection. Attribution and version may be incomplete. |
 | **Inspected external source** | A named file/page was read, at a recorded revision where available. This establishes what that project says or implements, not Petz 5 parity. |
 | **Verified local data** | A fact was checked against the supplied installation/imported bytes. State the breed, species and scope. |
 | **Native reconstruction** | Original instructions/data support a specific independently implemented algorithm. Its inputs, call order and limits still matter. |
@@ -158,25 +158,25 @@ not automatically a Petz 5 specification. A parser fixture is not proof of
 behavioral parity. Passing isolated renderer tests does not establish a complete
 game or native scheduler.
 
-## Reconstruction history
+<a id="reconstruction-history"></a>
 
-**User-selected rendering priority:** complete original-game ball coats and
-fur before further script/control-flow research. The
-[native ball-surface pass](rendering.md#native-ball-fills-fur-and-coat-sampling)
-now supports fixed-width fuzzy scanline shifts, native circle coverage,
+## Implementation evidence
+
+The [native ball-surface pass](rendering.md#native-ball-fills-fur-and-coat-sampling)
+reconstructs original-game ball coats and fur. It supports fixed-width fuzzy scanline shifts, native circle coverage,
 fuzz-adjusted texture windows and original-resolution coat pixels, with
 explicit random lookup initialization and deterministic replay. It is wired
 into the texture lab and verified across all 32 breeds.
 [Original outline modes and highlights](rendering.md#native-outline-modes-and-layered-highlights)
-now include side-specific textured edges, thick fuzzy inset borders and the
+include side-specific textured edges, thick fuzzy inset borders and the
 fixed-palette layered nose material. No-sampling frames advance texture bases
 without rebasing angles.
 [Endpoint-owned Linez layering](rendering.md#native-connecting-line-layering)
 also replaces average-depth connectors, fixing the flat facial wedges seen
 on Calico while preserving explicit draw-after attachment lines.
 [Native flat/fuzzy line surfaces](rendering.md#native-flat-and-fuzzy-connecting-surfaces)
-now add integer widths/corners, inclusive scanline coverage, separate lazy fuzz
-tables, supplied line-edge modes and inherited coat sampling. Fuzz buffers now
+add integer widths/corners, inclusive scanline coverage, separate lazy fuzz
+tables, supplied line-edge modes and inherited coat sampling. Fuzz buffers
 allocate in the same endpoint-owned sequence used for painting, including
 prepared depth order and before/after dispatch, rather than definition order.
 A regression reproduces the former 22-versus-27-draw mismatch and checks
@@ -184,28 +184,28 @@ independent CRT continuation values. Unvisited iris/tip connections no longer
 allocate unused buffers; rejected-circle endpoints still dispatch eligible
 lines. Live cross-consumer/multi-actor RNG scheduling remains open. Experimental
 [clipped paintball markings](rendering.md#paintball-definitions-and-native-placement)
-now include parent row clipping, outlines/fuzz, original-resolution coats and
-persistent texture offsets. The combined eye/native-surface pass now preserves
+include parent row clipping, outlines/fuzz, original-resolution coats and
+persistent texture offsets. The combined eye/native-surface pass preserves
 [eye and iris materials](game-runtime.md#native-eye-and-iris-materials), including
 parent-clipped thick iris rings and fuzz, followed by zero-fuzz lids.
 Eye-parent markings are preserved beneath the iris and lid. Iris-parent
-markings now follow native dispatch: retained but skipped by the separate eye
+markings follow native dispatch: retained but skipped by the separate eye
 pass, with no paint-coat requests or texture-history advancement. Standalone
 inspection without that pass is unchanged. Full native viewport composition, dynamic palette
 effects, exact depth and live eye/shading/order integration
 remain open; do not label the full original renderer complete.
-The low-level ball rasterizer now supports opt-in
+The low-level ball rasterizer supports opt-in
 [native circle viewport admission](rendering.md#native-circle-viewport-admission):
 the capped circle rectangle must fit wholly inside the supplied bounds, rather
 than being cropped. Exact edges are accepted and fuzzy padding is unchanged.
 Native landmarks also verify the separate parent-clipped bypass and the body's
 skip of paint/eye/whisker dispatch after rejection. The prepared body renderer
-now accepts an opt-in ball viewport, retaining endpoint-owned connections and
+accepts an opt-in ball viewport, retaining endpoint-owned connections and
 parent coat updates while freezing paint offsets on rejected frames. Calico's
 17 material frames exercise 624 circle rejections, exact wide-viewport pixels
 and deterministic replay.
 [Connecting-line viewport clamping](rendering.md#native-connecting-line-viewport-clamping)
-now independently clamps four vertices with asymmetric horizontal fuzz margins,
+independently clamps four vertices with asymmetric horizontal fuzz margins,
 then rebuilds bounds and recenters coats. Off-port lines can become edge strips;
 only point collapse is suppressed. The low-level `viewport` and prepared-body
 `lineViewport` options require positive height and width greater than clamped
@@ -213,16 +213,16 @@ fuzz, with explicit failures outside that supported envelope. Calico exercises
 363 clamped connectors across 17 frames (16 with changed line-only pixels),
 exact wide-viewport output and separate/combined ball-line replay.
 [Native whisker surfaces](rendering.md#native-whisker-surfaces-and-endpoint-admission)
-now add an independent prepared opt-in: opaque integer thin lines with inclusive
+add an independent prepared opt-in: opaque integer thin lines with inclusive
 endpoints and directional ties. Their viewport rejects the whole whisker when
 either endpoint is outside, rather than applying connecting-line clamps.
 Root-owned order, tip colors, parent rejection and added-group activity remain
 intact. Real checks cover 1,638 rasters across 16 breeds, 48 Calico endpoint
 rejections and exact combined ball/line/whisker replay.
 [Native whisker twitch](rendering.md#native-whisker-twitch-with-explicit-draw-inputs)
-now reproduces the counter-modulo-six gate, single random draw, asymmetric
+reproduces the counter-modulo-six gate, single random draw, asymmetric
 -3..2 factors, signed half-rounding and tip-only updates before admission.
-The counter is now traced to the current BallState serial at `+4`, already
+The counter is traced to the current BallState serial at `+4`, already
 updated by primary dispatch after reference capture (except when pre-saved).
 Rendering accepts those snapshots directly rather than maintaining a second
 counter. Tests exercise repeated serials/frame IDs, signed wrapping, offset
@@ -232,7 +232,7 @@ loop, full viewport composition and draw-port ownership remain open. No
 animation-frame clock or browser-random substitute is inferred; preview
 controls retain their defaults.
 
-The [native CRT random stream](game-runtime.md#native-crt-random-stream) now
+The [native CRT random stream](game-runtime.md#native-crt-random-stream)
 reproduces MSVCRT's 32-bit recurrence and 15-bit output, explicit reseeding and
 checkpoint restoration. Timer seeding uses the verified unsigned millisecond
 sample divided by 17. A shared instance feeds existing native consumers without
@@ -243,7 +243,7 @@ Live seed values, reseed timing and complete consumption order remain open.
 The research tracer and default playroom random sources are unchanged.
 
 [Native LNZ parser reseed boundaries](game-runtime.md#native-lnz-parser-reseed-boundaries)
-now identify an asset-loading consumer separate from script selection:
+identify an asset-loading consumer separate from script selection:
 seed-plus-one fills 26 letter slots in reverse order, while each block parse
 reseeds with the original seed and resets a separate indexed cache. Normal
 completion and the registered typed-error path timer-reseed the shared stream
@@ -251,7 +251,7 @@ rather than restoring its previous state. Executable-backed tests pin these
 boundaries. The 150-entry script-selector API remains separate and unchanged.
 
 [Explicit-seed LNZ choice evaluation](game-runtime.md#explicit-seed-lnz-variation-selection)
-now resolves numeric branch groups through the verified reverse letter table
+resolves numeric branch groups through the verified reverse letter table
 and shared indexed/sequential cache. It requires a supplied unsigned seed;
 existing callers still skip variations. Independent CRT vectors cover all
 26 letter slots, and all 71 supplied LNZ resources pass seeds zero, one and
@@ -260,7 +260,7 @@ numbers. This is a pure single-block adapter, not seed discovery, external
 inheritance resolution, live reseeding or automatic pet generation.
 
 [Explicit-seed model preparation](game-runtime.md#explicit-seed-model-preparation)
-now threads an opt-in Python `variation_seed` through supported geometry,
+threads an opt-in Python `variation_seed` through supported geometry,
 materials, adult/juvenile age metadata, and species-master inheritance.
 Seeded output records its seed without inventing an original pet seed.
 All 32 breeds pass seeds zero, one and `0xffffffff`; selected model payloads
@@ -282,7 +282,7 @@ a complete native actor lifecycle. Browser checks pass 2,112 seeded geometry
 frames and six Calico material frames with changed pixels and exact replay;
 the existing default and saved-pet checks remain green.
 
-[Stored LNZ seed inspection](save-formats.md#stored-lnz-variation-seed) now exposes
+[Stored LNZ seed inspection](save-formats.md#stored-lnz-variation-seed) exposes
 the unsigned value at file offset 895 as `lnzVariationSeed`. Native getter,
 pet-info assignment, and packed writer/reader evidence establish the mapping.
 The private Chip/Jester copies contain 4361/29423, independently checked.
@@ -293,7 +293,7 @@ zero-seed draw policy and the separate XSex reseed field are explicitly
 distinguished from this stored value.
 
 [Native definition palette aliases](rendering.md#native-definition-palette-aliases)
-now initialize base/added ball fills and outlines plus explicit line colors
+initialize base/added ball fills and outlines plus explicit line colors
 with `0 -> 244`, `255 -> 245`, `8 -> 248`, `9 -> 7`. Executable-backed
 regressions distinguish these from later runtime circle aliases; endpoint
 inheritance, absent outlines, saved resolved indices, and raw paintball fields
@@ -302,12 +302,12 @@ include **488 white-to-black RGB corrections across 19 breeds**; the remaining
 palettes already have black at zero. Reversing only those fields recovers the
 old 128-output digest exactly. Four real Calico surfaces verify precisely
 28 corrected outline pixels with all other pixels and coverage unchanged.
-Stored-seed Chip/Jester model outlines now match the immutable saved
+Stored-seed Chip/Jester model outlines match the immutable saved
 appearances. This does not reconstruct the rest of inheritance or saved
 appearance from a seed.
 
 [Native LNZ section boundaries](game-runtime.md#native-lnz-section-boundaries-and-comments)
-now close sections on blank lines, retain the first repeated section and
+close sections on blank lines, retain the first repeated section and
 strip both native comment forms without treating comment-only lines as
 section boundaries. The shared importer no longer appends orphaned rows or
 duplicate-section payloads. All 32 installed breeds retain identical complete
@@ -315,7 +315,7 @@ texture-model outputs, and saved-pet/playroom plus imported-texture regressions
 pass. No random appearance is chosen or new preview control added.
 
 The [native surface lookup owner](game-runtime.md#native-surface-lookup-ownership)
-now models the verified draw-port flag and one-time global circle-fuzz guard.
+models the verified draw-port flag and one-time global circle-fuzz guard.
 Unflagged preparation consumes no circle samples; the first flagged request
 consumes 58,695, and subsequent ports reuse the tables even when the shared
 stream is reseeded. Lazy line-table growth uses the current stream without
@@ -325,7 +325,7 @@ and the first flagged port's place in the full initialization order remain
 outside this adapter.
 
 The [main backing-port startup path](game-runtime.md#native-main-backing-port-initialization)
-now distinguishes the optional unflagged port from the always-requested,
+distinguishes the optional unflagged port from the always-requested,
 flagged 24-bit backing port. The latter adds 128 pixels on every side and
 shifts its drawing origin by the same amount. Native clipping therefore
 extends beyond the visible window: a 640-by-480 source uses logical bounds
@@ -335,52 +335,52 @@ replay. These are evidence and tests for existing explicit viewport APIs,
 not automatic screen placement or a complete startup RNG schedule.
 
 The [explicit actor-rotation path](rendering.md#explicit-native-actor-rotations)
-now carries caller-supplied yaw, pitch, roll and resolved tilt through prepared
+carries caller-supplied yaw, pitch, roll and resolved tilt through prepared
 geometry, coat bases, both eyes, paintball projection, bounds, shading and draw
 order. Its native XZ/XY/YZ/YZ order differs from head rotation. Group timelines
 also preserve rotated inactive-slot depth and unvisited scratch tails.
 Edge checks cover all 32 breeds' geometry and complete Calico material replay.
 This is not a general XYZ preview camera or automatic playroom swing support;
 live lifecycle wiring remains open.
-[Automatic native tilt](rendering.md#native-automatic-tilt) now resolves opt-in
+[Automatic native tilt](rendering.md#native-automatic-tilt) resolves opt-in
 `tilt: "auto"` requests from the -7 native baseline, yaw and the second key
 ball's raw rotation. Forced values remain unchanged; the derived value reaches
 geometry and all material bases without changing neutral defaults.
-[Coordinate modifiers](rendering.md#native-coordinate-modifiers) now add
+[Coordinate modifiers](rendering.md#native-coordinate-modifiers) add
 per-axis fixed-point scale offsets and auxiliary rotations before primary actor
 rotation and final short storage, in body and dynamic-group snapshots.
 Radii and material orientation bases stay unchanged; transformed centers feed
 bounds, shading and depth. BigInt arithmetic, Fudger-output integration and
 all-breed Edge checks cover the opt-in path without enabling live scheduling.
 The [BallState-to-geometry bridge](rendering.md#ballstate-to-geometry-bridge)
-now reads these transforms, head angles and both scale factors directly from
+reads these transforms, head angles and both scale factors directly from
 explicit state snapshots. It honors the native forced-tilt byte and returns
 detached states with automatic tilt resolved. Tests exercise cache key timing
 and compare 704 real-breed frames against explicit group preparation.
 Pose/resource construction, external cache invalidation and live scheduling
 remain caller-owned; this is not a complete actor serializer.
-[State-derived eye sizes](rendering.md#native-eye-size-state-offsets) now opt in
+[State-derived eye sizes](rendering.md#native-eye-size-state-offsets) opt in
 to the right/left low-word offsets from BallState before reference inheritance
 and final radius clamping. Controller-to-eye-pixel and cache tests cover the
 connection; all 704 real-breed state frames also compare asymmetric eye offsets.
 Existing explicit offsets and default inspector behavior are preserved.
-[BallState eye playback](rendering.md#ballstate-eye-playback) now lets prepared
+[BallState eye playback](rendering.md#ballstate-eye-playback) lets prepared
 previews consume closure/slant and gaze snapshots directly, without manual
 timeline extraction or reapplying geometry transforms. Synthetic controller
 tests and 17 Calico material frames match explicit decoding and replay.
 This remains opt-in; it does not schedule live eye updates.
 The neutral-view [saved-appearance preview](save-formats.md#animated-individual-appearance-preview)
-now exposes opt-in native eyelids/iris materials with seven explicit local
+exposes opt-in native eyelids/iris materials with seven explicit local
 expression presets. Edge checks cover local rebuilds without resubmitting
 definitions, exact opt-out pixels, save preservation, error recovery and reset.
 These presets do not infer saved emotions or schedule blinking/gaze. The
 camera-driven playroom retains its existing renderer defaults.
-The same saved preview now optionally replays the prepared reset-once native
+The same saved preview optionally replays the prepared reset-once native
 draw order, requiring the eye pass. Jester frame-by-frame pixel comparisons and
 Jester/Chip UI checks cover replay, local rebuilds, exact opt-out and control
 reset without save changes or additional definition submissions. This is static
 group preparation, not live ordering/reset scheduling.
-Individual depth shading is now an independent contrast-zero opt-in. The
+Individual depth shading is an independent contrast-zero opt-in. The
 existing response supplies bounded indexed tiles and per-color lookup tables
 from the verified server remapper, allowing local coat-color changes without
 additional submissions or save/cache writes. Jester's 17 frames match direct
@@ -388,11 +388,11 @@ native shaded rendering with 33 added remaps; Jester/Chip controls retain exact
 opt-out and error recovery. Live contrast scheduling and the camera-driven
 playroom remain unchanged.
 
-The playable idle work now includes the native
+The playable idle work includes the native
 [CatMoment decision/timing state](game-runtime.md#catmoment-runtime-state):
 viewport sampling, look/roll commands, script-result gates, action changes and
 the final-action-before-stop sequence. It is not yet connected to the playroom.
-CAT 13's callback block now preserves both original paths with explicit shell
+CAT 13's callback block preserves both original paths with explicit shell
 context, including the else call to CAT 1348 even though both paths draw the same
 29 frames. Callback dispatch, counts, operand order and failure behavior are
 tested against native landmarks. Live look and layered-action dependencies
@@ -400,30 +400,30 @@ remain; both idle branches must work before replacing
 the placeholder animation loop. No new inspector option or guessed animation
 playlist has been added.
 
-The SCP look commands now have explicit runtime state transitions: restored
+The SCP look commands have explicit runtime state transitions: restored
 distance defaults, head/iris aim targets, cleared tracking, exact shell-rectangle
 random sampling and the same-call user-look glue retarget. Tests connect their
 targets through easing and BallState outputs into head geometry without snapping
 or resetting roll. This does not yet enable the opcodes in the bounded runner or
 playroom; live script/update scheduling and geometry feedback remain required.
 
-Native `playLayeredAction3` dispatch now starts explicit secondary slots using
+Native `playLayeredAction3` dispatch starts explicit secondary slots using
 the same selector/preparation path as restarts. It preserves flags and displayed
 frame pairs until the later secondary pass, including deferred base sampling.
 All four actual CAT 1316 variants used by CAT 816's idle branch are tested with
 both repetition outcomes through completion. CAT 816 variant 15's final
-`setFudgerTarget2(59, 30)` is now decoded as the both-eyelid-closure group,
+`setFudgerTarget2(59, 30)` is decoded as the both-eyelid-closure group,
 not a single channel 59. Native grouped target dispatch preserves dynamics,
 slants and unrelated channels; tests carry its targets through easing,
 BallState outputs and native lid pixels without snapping. These command
 primitives are not automatic idle playback: live primary scheduling and
 playroom eye composition still need integration.
 
-The incremental primary command phase now connects look, Fudger-target and
+The incremental primary command phase connects look, Fudger-target and
 layer-start handlers to a retained cursor and shared actor state. It stops at
 one primary frame, defers future random draws/effects, and reports completion
 on the last consumed frame. Original CAT 210/146 actions are tested end-to-end
-through this phase. Counted, chance, callback and else blocks now retain their
+through this phase. Counted, chance, callback and else blocks retain their
 native state across frame yields, including signed counts, the 999 sentinel
 and per-depth previous results. Native skip traversal discards standalone
 random-frame draws but does not sample random command operands. Explicit
@@ -432,48 +432,48 @@ frame-free hangs. It is not the full scheduler: post-primary updates and
 shell-tick gating remain separate, and no unsupported idle branch is
 silently omitted.
 
-Native stored-action preparation now selects the requested variant before
+Native stored-action preparation selects the requested variant before
 bridge variants, expands sequences in native order, and retains the injected
 action-start, alignment and action-done commands. It advances queued state
 without confusing it with live state and preserves the explicit transition
 suppression/preserve gates. All three original CAT 1348 call-target variants
-are tested. The incremental executor now applies action-start/done state changes,
+are tested. The incremental executor applies action-start/done state changes,
 resets action counters, retains alignment requests and disables yaw aiming on
 completion without snapping or resetting dynamics. Original CAT 1348 variants
 also run through their complete primary queues using explicit bounded runtime
 fixtures. Partner-interruption and repeated-completion recovery paths still
-fail explicitly. Ordinary primary calls now prepare all repetitions, execute
+fail explicitly. Ordinary primary calls prepare all repetitions, execute
 child queues and restore parent queued state/current action. Native lookahead
 consumes raw randomness even for nonpositive repetition counts; block results
 remain shared across calls. Both complete original CAT 13 callback branches
-now pass through the incremental executor, including the real CAT 1348 child
-call and return. Native evidence now places alignment consumption inside primary
+pass through the incremental executor, including the real CAT 1348 child
+call and return. Native evidence places alignment consumption inside primary
 frame dispatch: an intermediate frame is glued and saved before dispatch resumes,
 without yielding it. The bounded command-only entry point still only retains that request;
 pending-alignment frame results are not yet native emitted-frame parity.
-The shared geometry cache now supports Cartesian points, and glued rectangle
+The shared geometry cache supports Cartesian points, and glued rectangle
 movement preserves the selected ball's screen anchor, native repeated-query
 order and conditional signed depth adjustment. Normal state movement delegates
-nonnegative glue selectors to this helper. The new geometry-aware primary
-dispatch entry point now consumes those intermediate frames, captures reference
+nonnegative glue selectors to this helper. The geometry-aware primary
+dispatch entry point consumes those intermediate frames, captures reference
 snapshots with explicit resource-reference containers, preserves destination
 container identity and applies the native saved/change/serial gates. It retains
 sticky user-look correction across commands and child returns, uses live reference
 frames for completion checks and leaves rectangle commit to the later pipeline.
 Both original CAT 13 branches also run through this entry point with bounded
 geometry fixtures; a subsequent action consumes 8810 and first yields 8811.
-Geometry-aware primary exit now copies the requested state glue selector into
+Geometry-aware primary exit copies the requested state glue selector into
 BallState `+0xa0`. A separate post-Fudger geometry stage caches body alignment
 before local glue correction, preserves reference snapshots, and distinguishes
 invalid local selectors from BallState-driven glue. Its cached angle feeds
-next-call random look. Native Fudger advancement now covers idle, suspended,
+next-call random look. Native Fudger advancement covers idle, suspended,
 aim, drift, timed alignment, coasting and swing modes 6/7, including forced-target priority,
 inclusive aim limits and the original 10,000-iteration braking-estimate cap.
 The actor adapter preserves channel order, breed-relative scales, mode gates,
 self-output channel 58 and group activity/geometry/order updates. Both CAT 13
-branches now pass through it before post-Fudger geometry, using explicit
+branches pass through it before post-Fudger geometry, using explicit
 idle-channel fixtures and fixed geometry rather than inferred initialization.
-Tracked refresh, swing target setup and explicit secondary slots now advance
+Tracked refresh, swing target setup and explicit secondary slots advance
 through the shared primary-update pipeline described below.
 Swing uses an explicit target hold point and resource divisor, grows its actor
 length from the actual rectangle when requested, and configures pitch/roll
@@ -483,45 +483,45 @@ gravity/damping routine. Prediction restores target references, actor parameters
 and controller histories. Both CAT 13 branches have explicit swing and
 child-owned prediction regressions. Live target acquisition and x87 numerical
 edge parity are not inferred.
-Post-geometry motion now advances explicit positional requests with float32
+Post-geometry motion advances explicit positional requests with float32
 storage and unspilled-sum movement, then steps zero-seeded Y/X translation
 channels in native order. Both CAT 13 fixtures also traverse this stage with
 an explicit inactive request. Old actor hold-point capture and the pet scene
-constraint adapter now preserve signed midpoint arithmetic, script/area gates,
+constraint adapter preserve signed midpoint arithmetic, script/area gates,
 ordered foot/ground sampling, the strict five-pixel override and partial room
 overlap. Both CAT 13 fixtures traverse this stage with explicit bounded area
 inputs. Ground eligibility, foot-policy predicates and point/height samples
 remain caller-resolved; live scene integration is not inferred from fixtures.
-Native primary execution now handles cue operands and per-invocation mask reset,
+Native primary execution handles cue operands and per-invocation mask reset,
 retaining cues across child returns and consumed alignment frames. Contact
 dispatch visits paired foot cues and cue 27 in native order, forwarding exact
 point/species/kind/flag arguments to a required synchronous sink. Installed
 CAT 15 emits contacts on frames 2815 and 2818; both CAT 13 fixtures also pass
-through the no-cue path. The DownloadArea/TransitionArea consumer now samples
+through the no-cue path. The DownloadArea/TransitionArea consumer samples
 explicit surface grids and requests native sound IDs followed by the gated
 `Sprite_Foot` effect. The final contact flag suppresses sprites, not sound.
 Surface coordinates clamp only for lookup; sprite requests retain the original
 point. CAT 15 verifies two ordered sound/foot request pairs and two random draws.
 This is request verification, not live sound/world effects: sound resolution,
 sprite allocation/world insertion and unrestricted positional prediction
-remain unfinished. The common rectangle/hold-point setters now publish actual
+remain unfinished. The common rectangle/hold-point setters publish actual
 geometry, invalidate local or parent-sprite state, select scene/game bounds and
 apply ordered correction with native auxiliary-cache midpoint arithmetic.
 Parent dirty-region propagation requires an explicit synchronous sink.
 Both CAT 13 geometry fixtures publish after contacts, then rebuild completed
 queues with an unexecuted `alignScripts0` tail without dropping parent/block
-state. Channel-only setup/go now defers pending Fudger initialization until this
+state. Channel-only setup/go defers pending Fudger initialization until this
 post-publication stage: a cursor-preserving lexical scan counts remaining
 frames, samples random frames but skips random operands, and stops at alignment
 or action boundaries. Zero-frame scans leave targets pending; successful
-processing clears the per-invocation flag. Positional setup now reads key/X/Y
+processing clears the per-invocation flag. Positional setup reads key/X/Y
 and cancels an earlier same-invocation deferral. Bounded clone/predict/restore
-uses the shared primary-update orchestration, which both CAT 13 fixtures now
+uses the shared primary-update orchestration, which both CAT 13 fixtures
 also use. It restores actor fields and the current queue cursor without
 rewinding random draws, shared group/cache changes or parent invalidations.
 While a snapshot exists, prediction skips scene constraints/contacts but still publishes rectangles,
 then derives float32 motion from the predicted actual midpoint or ball point.
-Root- and child-started prediction now also execute loop/callback/chance/else blocks,
+Root- and child-started prediction also execute loop/callback/chance/else blocks,
 pending alignment frames and nested setup/go. Nested initialization reuses one
 snapshot and may consume it before the outer prediction ends, so later scene
 effects can resume. Completion-rewritten words remain shared when the saved
@@ -539,13 +539,13 @@ actor state, while external random draws remain consumed. Both CAT 13 callback
 branches have installed root- and child-owned prediction regressions, with
 snapshots at depths one and two. Nested requests can consume a root snapshot
 and later create a child-owned one. External snapshots remain unsupported.
-The shared full-update orchestrator now advances up to five explicit secondary
+The shared full-update orchestrator advances up to five explicit secondary
 slots after primary dispatch and before Fudgers/geometry, including when primary
 execution completes without yielding. Layered starts emit in the same update;
 restarts retain their rendered pair until the following update, and completion
 clears it. Starts/restarts share the latest actor selector. Both CAT 13 branches
 are tested alongside installed CAT 1316 frames in a harness-supplied combined
-schedule, not an invented installed behavior. Tracked-look refresh now runs
+schedule, not an invented installed behavior. Tracked-look refresh runs
 between primary dispatch and secondary frames/Fudgers, using the current pose,
 actual actor rectangle, earlier alignment cache and authoritative controller
 limits/targets. Eyes-only refresh leaves head targets unchanged; absent targets
@@ -554,7 +554,7 @@ Prediction executes refresh and restores tracked references/targets/pose without
 rewinding raw draws. Both CAT 13 branches exercise this with explicit target and
 geometry snapshots, not autonomous world tracking. Live target acquisition
 remains unfinished.
-Positional prediction now advances secondary slots and permits
+Positional prediction advances secondary slots and permits
 layered starts. Restoration rewinds actor slot metadata, rendered pairs and the
 selector, but retains shared words, cursors and pending-base-prefix progress,
 including through replacement, completion and nested snapshot recreation.
@@ -566,7 +566,7 @@ A CAT 13 frame-window integration uses harness-supplied alignment and loop
 commands, not an invented installed action.
 The other deferred native hook initializes `throwMe0`,
 not a second alignment request, and is also still unsupported.
-All five installed `SPR/FOOT_*` resources now decode through a bounded `FootA`
+All five installed `SPR/FOOT_*` resources decode through a bounded `FootA`
 parser and `/api/foot-sprites/{code}`. Palette-explicit browser rasterization
 preserves transparent runs and opaque palette zero. All 22 frames have
 resource/pixel hash and raster regressions; CAT 15 preloads and rasterizes real
@@ -580,7 +580,7 @@ support and the playroom loop remains unchanged.
 1. **Head/eye lifecycle:** rendering supports iris gaze modes, native iris
    aiming, lids, explicit easing and blink feedback. The
    [normal-update eyelid slice](game-runtime.md#verified-normal-update-eyelid-slice)
-   now verifies blink-before-state dispatch and the script wrapper's same-tick
+   verifies blink-before-state dispatch and the script wrapper's same-tick
    completion-bit gate, with deterministic feedback regressions.
    [Explicit screen-target helpers](game-runtime.md#explicit-screen-target-conversion)
    also reconstruct neck-point translation, iris division and bounded head
@@ -590,32 +590,32 @@ support and the playroom loop remains unchanged.
    gates, and precedes swing, secondary scripts and Fudger updates. The alignment
    cache is rewritten later.
    [Prepared geometry input](game-runtime.md#prepared-geometry-input-for-tracked-refresh)
-   now derives the neck and padded frame origin from sized Cartesian poses,
+   derives the neck and padded frame origin from sized Cartesian poses,
    preserving omissions, zero-radius bounds and short storage. Recover the
    live pose/cache, sprite identity, intervening effects, other update paths and
    drawing cadence before enabling native look commands.
    [Explicit secondary-frame composition](game-runtime.md#explicit-secondary-frame-composition)
-   now handles caller-selected frame pairs, rotated offsets, size changes and
+   handles caller-selected frame pairs, rotated offsets, size changes and
    jaw/tongue correction before preparation. Secondary-script execution and
    automatic frame-pair selection remain unresolved.
    [Stored frame selection](game-runtime.md#stored-frame-ids-to-imported-poses)
-   now maps primary and secondary resource IDs from explicit state packets
+   maps primary and secondary resource IDs from explicit state packets
    into imported texture frames. Negative/equal slots skip in native order;
    an unimported active resource remains an explicit unresolved input rather
    than being guessed absent from the original game.
    [Plain secondary advancement](game-runtime.md#plain-secondary-script-advancement)
-   now consumes one prepared frame word per counted slot and clears exhausted
+   consumes one prepared frame word per counted slot and clears exhausted
    one-shot streams on the following update.
    [Explicit secondary restarts](game-runtime.md#explicit-secondary-action-restarts)
-   now reselect resolved frame-only variants using a supplied 150-entry native
+   reselect resolved frame-only variants using a supplied 150-entry native
    selector snapshot, preserving signed remainder, delayed base-frame setup
    and unchanged rendered pairs during restart. General control tokens
    and live resource selection remain open.
    Caller-supplied streams feed the all-breed state/composition/cache trace.
    [Explicit selector initialization](game-runtime.md#explicit-native-selector-initialization)
-   now fills 150 entries from raw `rand()` samples shifted right by two.
+   fills 150 entries from raw `rand()` samples shifted right by two.
    A separate cursor reset consumes one additional shifted sample modulo 150
-   without refilling the table. It is now traced to script-load entry before
+   without refilling the table. It is traced to script-load entry before
    file I/O, not each secondary restart, with three verified direct callers.
    [Shared operand consumption](game-runtime.md#shared-selector-consumption-by-script-operands)
    evaluates one literal or `rand2` from an explicit word stream using the
@@ -625,60 +625,60 @@ support and the playroom loop remains unchanged.
    shared consumption order and lifecycle dispatch remain open. Integration
    fixtures still provide explicit inputs rather than assume a session seed.
    [Native sequence preparation](game-runtime.md#preparing-native-random-endpoint-frame-sequences)
-   now evaluates literal/random endpoints in order and expands one inclusive
+   evaluates literal/random endpoints in order and expands one inclusive
    sequence into at most 4096 plain frames. Emission/replay does not resample;
    the resulting selector feeds subsequent secondary reselection. Real cat/dog
    fixtures compare explicit fixed-range random endpoints against their
    imported literal sequences. Whole-script preparation remains open.
    [Selected-variant preparation](game-runtime.md#selected-variant-sequence-preparation-on-restart)
-   now accepts explicit frame/sequence restart inventories alongside prepared
+   accepts explicit frame/sequence restart inventories alongside prepared
    variants. Only the chosen program is evaluated, before the next slot's
    selection; playback retains its prepared frames and another restart
    resamples. The existing prepared-frame importer remains literal-only.
    [Imported secondary actions](game-runtime.md#importing-frame-only-secondary-actions)
-   now prepare every variant from an explicitly selected SCP source, reusing
+   prepare every variant from an explicitly selected SCP source, reusing
    literal-frame/sequence decoding without filtering unsupported variants.
    Real cat361 and dog45 fixtures run through reselection, composition,
    rectangle feedback and exact rendering. Resource ownership and general
    commands remain outside this bounded importer.
    [Mixed frame programs](game-runtime.md#preparing-mixed-frame-programs)
-   now append literal frames, deferred random tokens and multiple sequences
+   append literal frames, deferred random tokens and multiple sequences
    in source order, with 4096 encoded words across an action and 4096 prepared
    queue words per selected variant. Random frame triples count as three words;
    only sequence endpoints sample during preparation.
    [Frame-boundary sequences](game-runtime.md#preparing-sequences-to-native-frame-boundaries)
-   now expand `sequenceToEnd1`/`sequenceToStart1` against explicit imported
+   expand `sequenceToEnd1`/`sequenceToStart1` against explicit imported
    BDT header flags, with inclusive traversal and selector-based random starts.
    Texture models expose unsigned `frameFlags` aligned with resource IDs.
    Missing frames fail rather than treating array edges as native boundaries;
    import, selected-only restart and the cumulative queue budget are wired.
    Real cat/dog flags drive synthetic forward/backward rendering scenarios.
    [Imported sequence actions](game-runtime.md#importing-frame-and-sequence-secondary-actions)
-   now retain mixed frame/sequence variants, runtime random triples and literal-bound `rand2` endpoints
+   retain mixed frame/sequence variants, runtime random triples and literal-bound `rand2` endpoints
    without evaluating them. A separate read-only API preserves variant order,
    rejects unsupported variants as a whole action and feeds the selected-only
    preparation path. Original cat/dog sequences and explicit random test
    copies run through rendering, including real multi-sequence cat168/dog8;
    general control commands remain open.
    [Runtime random frames](game-runtime.md#runtime-random-frames-use-a-separate-raw-source)
-   now resolve explicit queued `rand2` tokens through raw `rand()` samples,
+   resolve explicit queued `rand2` tokens through raw `rand()` samples,
    not the selector table. Deferred base lookup and playback draw separately,
    restoring only the queue cursor. Signed-span behavior, draw counts and
-   fixed-range rendered traces are verified. Import/preparation now preserves
+   fixed-range rendered traces are verified. Import/preparation preserves
    top-level random tokens without drawing, including through action restarts;
    nested expressions and command-shaped runtime bounds remain unsupported.
    [Unglued rectangle feedback](game-runtime.md#unglued-draw-rectangle-feedback)
-   now translates/resizes explicit draw rectangles and feeds the next look
+   translates/resizes explicit draw rectangles and feeds the next look
    sample, distinguishing fresh bounds from short-restored cached bounds.
    [Cache-backed state queries](game-runtime.md#cache-backed-state-and-rectangle-queries)
-   now compare explicit BallState bytes, select the four-slot round-robin
+   compare explicit BallState bytes, select the four-slot round-robin
    bounds cache and temporarily rebase the previous state's transform packet.
    Hits preserve the replacement cursor; generation snapshots keys before
    transform outputs change. Live state generation/invalidation timing,
    full Cartesian buffers, glued movement and automatic actor placement
    remain unresolved.
    [Verified look-output fields](game-runtime.md#verified-look-output-fields-in-ballstate)
-   now connect existing head/eye/iris traces to those snapshots without
+   connect existing head/eye/iris traces to those snapshots without
    replacing unknown state bytes. Decoded outputs drive preparation and
    rendering; eye-only and inactive-iris changes remain part of the cache key.
    These are current channel outputs, not target setters or a complete live
@@ -687,7 +687,7 @@ support and the playroom loop remains unchanged.
 2. **Rendering fidelity:** use the anatomy charts to check species IDs and
    added-ball parents; retain the working ear surfaces. Research remaining
    dynamic palette effects, live whisker counter/RNG scheduling and full native draw-port
-   ownership independently. Native connecting surfaces now include centered,
+   ownership independently. Native connecting surfaces include centered,
    original-resolution inherited coats with explicit endpoint metadata, alongside
    their verified widths, fuzz, outlines, endpoint-owned layering and opt-in
    vertex clamping. Circle admission, line clipping and whole-whisker endpoint
@@ -703,32 +703,32 @@ support and the playroom loop remains unchanged.
    from resolved colors, and separate community palette-swap extensions from
    native Petz 5. Do not treat magenta RGB as a universal transparency rule.
    [Native color snapshot and paint-resolution probes](rendering.md#native-color-snapshots-and-paint-color-resolution)
-   now decode the 15-group/512-ball snapshot and verify paint reset, runtime
+   decode the 15-group/512-ball snapshot and verify paint reset, runtime
    overrides, signed shade-band clamping and distinct alias stages.
    All 483 imported markings retain their static RGB values with explicit absent
-   overrides. An immutable snapshot adapter now updates masked base/added fills,
+   overrides. An immutable snapshot adapter updates masked base/added fills,
    inherited lines, eye/iris/lid metadata and paint-group material/coat requests
    at zero shade. No-op snapshots preserve all 32 breed models and native pixels;
    an explicit Calico snapshot is rendered with exact replay. The inspector
-   now accepts an opt-in, browser-local 2,628-byte color-state file (not a pet
+   accepts an opt-in, browser-local 2,628-byte color-state file (not a pet
    save), including remap colors absent from the static swatch catalog.
    Clear/opt-out restores definition colors; breed/catalog changes discard the
    file. Malformed inputs, read/source failures and stale asynchronous
    completions are covered by browser regressions.
    [Stateful parent-shade probes](rendering.md#stateful-native-parent-shade-probes)
-   now implement the separate 512-slot shade/depth cache: signed reference
+   implement the separate 512-slot shade/depth cache: signed reference
    midpoint, strict greater-than-ten depth threshold, added-group activity gating,
    signed rounding and `[-6, 6]` clamping. Inputs remain explicit; no guessed
    projected depths drive visible rendering. Paint resolution reuses the
    shared shade-band kernel, while native line evidence identifies averaging
    both endpoint shades rather than copying one endpoint's shaded RGB.
-   A prepared-pose adapter now derives the unpadded full-width Z span and
+   A prepared-pose adapter derives the unpadded full-width Z span and
    imports the second/ninth key-ball references. All 32 breeds / 704 frames
    verify state replay at explicit zero contrast; Bunny's `-1` reference
    correctly disables updates rather than inheriting the ordinary cat key.
    Group activity is not ball size; zero-size active attachments remain
    eligible. A separate default-off **Prepared native depth shading (contrast 0
-   probe)** now applies those states to body/line/paint materials and per-frame
+   probe)** applies those states to body/line/paint materials and per-frame
    coat remaps. Eye/iris/lid fills remain unshaded; ordinary masked body fills
    do not bypass shading. Either endpoint mask forces line inheritance, using
    the average of both endpoint shades rather than an already-shaded RGB.
@@ -738,11 +738,11 @@ support and the playroom loop remains unchanged.
    Live contrast/state capture, changing snapshots and exact native depth/RNG
    scheduling remain open; the ordinary inspector still defaults to static colors.
    [Stateful ball-order probes](rendering.md#stateful-native-ball-ordering-probes)
-   now recover persistent adjacent sorting, strict zero/four-unit thresholds,
+   recover persistent adjacent sorting, strict zero/four-unit thresholds,
    eye/head repairs and the fixed, non-complete mouth correction schedule.
    All 704 poses exercise both sort-only and complete face-corrected replay.
    A separate default-off **Prepared native draw order (reset-once probe)**
-   now uses exported head/mouth keys and native right/left eye-field order.
+   uses exported head/mouth keys and native right/left eye-field order.
    It sorts all slots in the native active prefix before draw filtering, preserves connector and
    parent-paint/iris/lid composition, and requires native sizing/surfaces,
    breed details and the eye pass. Tests cover 416 face-corrected frames,
@@ -750,7 +750,7 @@ support and the playroom loop remains unchanged.
    snapshot/shading replay. Live reset triggers and custom draw callbacks
    remain open; the playroom and default inspector order are unchanged.
    Native ball fills/outlines/fur, connecting-line surfaces/coats and clipped
-   paintball markings now also
+   paintball markings also
    run by default in the playable saved-pet renderer and individual appearance
    preview. Page-scoped fuzz tables survive animation/action rebuilds; inherited
    line and paint-only coats use the saved Texture List. Paint offsets consume
@@ -760,52 +760,52 @@ support and the playroom loop remains unchanged.
    six frame/camera pixel comparisons verify the integration and saved-state
    preservation, not original-game visual parity. Native eyes, shading
    and persistent ordering still need integration into that playable path.
-   Prefix eligibility now follows the last active or head-flagged added ball,
+   Prefix eligibility follows the last active or head-flagged added ball,
    not visibility/radius: inactive interior slots remain sorted, while
    ineligible tails remain stored but unsorted. All 32 stock prefixes still
    span their complete models. Group-reset evidence identifies positive-activity
    mask changes and permutation-preserving prefix repair, not identity resets;
-   the order transition now implements exact first-eligible-tail swaps for
+   the order transition implements exact first-eligible-tail swaps for
    explicit zero-threshold prefix changes. Shrink/grow replay retains all
    stored slots and rejects invalid non-reset prefixes. The prepared adapter
    uses this same transition, but live group events are still not inferred
    by the reset-once inspector.
-   A separate observation/draw lifecycle now caches activity-sign masks and
+   A separate observation/draw lifecycle caches activity-sign masks and
    latches resets across multiple group updates, even when an off/on sequence
    returns to the previous mask. Prefix repair happens at observation;
    depth sorting consumes the pending reset at draw time. The fixed-group
    inspector uses this lifecycle without changing its schedule. The probe
    validates 16 activity slots and declared group ranges. Its order-side
-   single-group command now honors the current `-1` lock and unchanged-value
+   single-group command honors the current `-1` lock and unchanged-value
    guard; setter force refreshes observations but does not itself force a
    zero-threshold draw. Activity words, masks and skipped-command results
-   remain detached. A separate transactional added-group cache probe now
+   remain detached. A separate transactional added-group cache probe
    restores matching original offsets and own diameters, preserves referenced
    diameter caches, uses unsigned-word percentage scaling, and refreshes all
    added activity caches only for applied commands. Signed binary64 rounding
    is shared with shading; overflow rejects without committing partial state.
    Definition-seeded regressions cover 192 updates across 923 additions in all
    32 breeds, including exact 100% restoration. These caches are not final radii
-   or native captures. An explicit added-pose consumer now uses cached offsets
+   or native captures. An explicit added-pose consumer uses cached offsets
    and signed activity through the eligible prefix, preserves inactive rotation
    bytes and untouched tail records, and reconstructs active parent chains with
    signed-short wrapping. All 4,224 stock-breed activity/frame comparisons match
-   the static attachment reference. A shared cached-radius consumer now applies
+   the static attachment reference. A shared cached-radius consumer applies
    frame changes, eye-word offsets, cached reference inheritance and prefix-only
    clamping; 8,448 radius-frame comparisons include neutral/non-neutral fatness
    and all 15 stock reference-sized additions. Inactive references can retain
    positive radii, so draw visibility must still check activity separately.
-   Explicit prepared activity now reaches ball/line/paint/whisker draw gates,
+   Explicit prepared activity reaches ball/line/paint/whisker draw gates,
    native bounds and shading, coat requests and persistent texture histories.
    Exported omission flags stay independent from group inactivity. Regression
    checks preserve 704 stock bounds frames and 51 Calico renders, plus eight
    inactive-group pixel comparisons. This adapter requires matching prepared
    geometry; automatic geometry and reset-once ordering reject activity
    timelines rather than infer live commands. A separate explicit command
-   timeline now composes cache updates, added poses, activity-gated head
+   timeline composes cache updates, added poses, activity-gated head
    rotation, uniform point scales, radii and persistent order. It preserves
    intermediate off/on prefix swaps and native inactive Z carry. Both Project
-   Ball passes now share the existing integer kernel; the added pass can use
+   Ball passes share the existing integer kernel; the added pass can use
    inactive or trailing scratch endpoints without rebuilding children.
    Projection off/on checks cover 1,408 stock frames, all 646 projection rows,
    14,080 carried depths and 34 Calico renders. Per-frame scratch inputs remain
@@ -817,7 +817,7 @@ support and the playroom loop remains unchanged.
    All 22 workbook behavior-trait names and their name-table order match native
    data. The shared modifier update, GetTraitValue2 value-field read path and range mapping
    are implemented as explicit probes; per-trait semantics and live caller
-   scheduling remain unverified. The saved 22-record behavior snapshot is now
+   scheduling remain unverified. The saved 22-record behavior snapshot is
    readable in an explicit delimiter-framed inspector. Saved association matrices
    and normalized targeted/untargeted lookups are also decoded. The native
    personality-goal getter's default comparison contributes similarity 50;
@@ -825,9 +825,9 @@ support and the playroom loop remains unchanged.
    Explicit token resolution, 108 executable goal-class labels and the native
    107-entry default registry are verified. Back Yard's additional goal registration
    is available as an explicit event-order scenario. Its DistantDog event filter,
-   copied Confidence match and goal dispatch are now explicit read-only lab probes;
+   copied Confidence match and goal dispatch are explicit read-only lab probes;
    its patch gate also preserves native slot selection, strict timing and failed-load
-   stamp writes. The requested `_dog_backyard.scp` was not found in installed resources,
+   stamp writes. The reference name `_dog_backyard.scp` was not found in installed resources,
    loose files or the verified 1720 valid InstallShield cabinet payloads
    (418 resource-bearing PE files, 67 SCP resources).
    Actual action installation, event production and playback are not enabled.
@@ -839,7 +839,7 @@ support and the playroom loop remains unchanged.
    all three formats; prove byte-identical no-op round trips, localized edits,
    unknown-byte preservation and required checksum/resource-size/offset updates.
    The [copy-only `.pet` LNZ patch foundation](save-formats.md#copy-only-lnz-patch-foundation)
-   now supports guarded fixed-width text-region byte patches with both checksums
+   supports guarded fixed-width text-region byte patches with both checksums
    regenerated. Synthetic fixtures and private Chip/Jester copies prove exact
    no-op/inverse transactions and preservation outside the allowed byte ranges.
    The separate [breed-resource foundation](save-formats.md#copy-only-breed-resource-foundation)
@@ -850,23 +850,23 @@ support and the playroom loop remains unchanged.
    also support growth/shrink with preserved subsequent bytes, revalidated
    framing and checksums, and exact inverse transactions on Chip/Jester.
    [Append-only breed definition copies](save-formats.md#append-only-breed-definition-copies)
-   now allow different-sized resource payloads in a new non-executable section,
+   allow different-sized resource payloads in a new non-executable section,
    preserving old sections, COFF/debug data and opaque bytes at their original
    offsets. This is not compaction: exact undo needs retained original bytes.
    [Windows resource access](save-formats.md#windows-resource-access-verification)
-   now independently matches source, fixed-edit and resized resource bytes via
+   independently matches source, fixed-edit and resized resource bytes via
    non-executing data/image-resource mappings. This validates Windows resource
    reads on the tested host, not Petz gameplay. Petz-specific/opaque-field
    compatibility and structured field semantics remain open.
    The [exact document-history core](save-formats.md#exact-document-history)
-   now retains the original bytes for in-memory reset and supports byte-exact
+   retains the original bytes for in-memory reset and supports byte-exact
    undo/redo, including removal/restoration of appended PE sections. Per the
    user's choice, bounded history evicts oldest steps and exposes discard and
    remaining-history counts; it never discards the document's original bytes.
    The [experimental editor](save-formats.md#experimental-local-pet-editor)
-   now lives in the independent [Petz5OnlineEditor repository](../../Petz5OnlineEditor/README.md),
+   lives in the independent [Petz5OnlineEditor repository](../../Petz5OnlineEditor/README.md),
    with its own server, Docker deployment and private asset bundle; `/editor` is no
-   longer served by the game. It is visual-first following the user's feedback: rendered body-part selection,
+   longer served by the game. Its visual interface provides rendered body-part selection,
    native palette and texture controls, size/proportion editing and preview-checked
    undo transactions. Multi-part/visible native-group selections support one-step
    color/texture batches and relative resizing without flattening individual sizes.
@@ -899,9 +899,9 @@ These tests do not contact the reference sites or modify assets.
 
 ## Provenance and maintenance
 
-This catalog covers the eight available user-supplied images, both complete
+This catalog covers the eight retained reference images, both complete
 spreadsheet exports, the links retained in the earlier project notes, and the
-newly supplied repositories and palette resources.
+the cataloged repositories and palette resources.
 Earlier source reviews are identified as such; they are not claimed to have
 been repeated against today's upstream default branches.
 

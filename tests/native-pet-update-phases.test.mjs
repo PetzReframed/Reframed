@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createNativePetUpdatePhases } from "../web/native-pet-update-phases.js";
 import { createNativeWorldUpdate, NATIVE_WORLD_SCENE_VTABLE } from "../web/native-world-update.js";
 import { NATIVE_REFERENCE_LINK_VTABLE } from "../web/native-reference-link.js";
+import { createNativeRuntimeMemory } from "../web/native-runtime-memory.js";
 
 function reference(target = null, vtable = NATIVE_REFERENCE_LINK_VTABLE) {
   const value = { field0: vtable, fieldc: target };
@@ -120,6 +121,23 @@ test("history growth doubles capacity, copies live entries, frees old storage th
   f.api.runHistoryPhase();
   assert.deepEqual(f.state.field3ba0, [-100, 0, 100, 100, ...old, 777, 777, 777, 777]);
   assert.deepEqual(named(f), ["base", "allocate", "free"]);
+});
+
+test("shared heap history preserves signed DWORD rectangles across growth and overlapping shifts", () => {
+  const f = fixture(), heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size) });
+  f.world.allocatePetUpdateRectHistory = (_actor, size) => heap.hostServices.allocateNativePetConstruction(size);
+  f.world.freePetUpdateRectHistory = (_actor, old) => heap.hostServices.freeNativePetConstruction(old);
+  const newest = [];
+  for (let frame = 0; frame < 12; frame++) {
+    const coordinates = [-2000000000 + frame * 1000, -1024 - frame, 65536 + frame, 480 + frame];
+    ['field140', 'field144', 'field148', 'field14c'].forEach((key, i) => { f.state[key] = coordinates[i]; });
+    f.api.runHistoryPhase();
+    newest.unshift(coordinates); newest.length = Math.min(newest.length, 8);
+    const raw = heap.bytes(f.state.field3ba0), view = new DataView(raw.buffer, raw.byteOffset, raw.length);
+    assert.equal(f.state.field3ba4, newest.length);
+    assert.deepEqual(Array.from({ length: newest.length * 4 }, (_, i) => view.getInt32(i * 4, true)), newest.flat());
+    assert.equal(heap.diagnostics().heapAllocations, 1);
+  }
 });
 
 test("history allocation failure preserves capacity, flags and pre-decrement", () => {

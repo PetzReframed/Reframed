@@ -1,3 +1,4 @@
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeSocialCandidateQuery} from './native-social-candidate-query.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
@@ -12,7 +13,7 @@ import { createNativeSceneCandidateQuery } from './native-scene-candidate-query.
 
 // Social awareness576cd0..57771f, relative rectangle4b5490..4b55d7,
 // timestamp WORD-key lookup5777a0..5777de / store5777e0..57783b.
-// Candidate query4b9970 and owner virtual384 retain their actual boundaries.
+// Candidate query4b9970 and owner virtual384 compose their recovered query bodies.
 export const NATIVE_SOCIAL_PET_PREDICATE = Object.freeze({ address: 0x5a76e0 });
 export const NATIVE_SOCIAL_CANDIDATE_PREDICATE = Object.freeze({ address: 0x5a799c });
 const fail = name => { throw new Error(`Native pet social awareness requires ${name}.`); };
@@ -106,6 +107,7 @@ export function createNativePetSocialAwareness(world) {
   function invoke(actor, captured, slot, ...args) {
     const s = state(actor);
     if (known(captured)) {
+      if (slot === 0x384 && world.invokeNativePetSocialVirtual === undefined) return createNativePetSocialObjects(world).query(actor,...args);
       if (slot === 0x328) return relativeRectangle(actor, ...args);
       if (slot === 0x18c) return s[key(0x3ac4 + args[0] * 4)];
       if (slot === 0x608) return timestamp(actor, args[0]);

@@ -929,7 +929,7 @@ Tests pin constructor writes, rotation delegation and its consumer, both
 hold-point paths and distinct virtual slots, every attachment branch, update
 ordering, concrete inheritance, and the initializer's pre-gate LNZ call.
 The shared tugging dispatcher and two-point alignment/placement helpers are
-now traced in the [Tug Toy section](#traced-engine-base-sprite_tugs).
+ traced in the [Tug Toy section](#traced-engine-base-sprite_tugs).
 The pet-facing rotation helpers and user-tug entry/cleanup are also traced
 below. Remaining milk-specific foley details and the full feeding lifecycle
 are separate work; no browser milk behavior is implemented here.
@@ -2945,7 +2945,7 @@ unresolved. Raw tug defaults are:
 | `+0x3c8c` | 64 |
 | `+0x3c7c/+0x3c80/+0x3c84/+0x3c88/+0x3c90/+0x3c94/+0x3c98` | 0 |
 
-These are not bowl counters. The shared alignment/placement helpers now
+These are not bowl counters. The shared alignment/placement helpers
 identify `+0x3c68/+0x3c6c` as the toy's mouth/hand model-ball selectors
 (13/16 initially), and `+0x3c74` as the alignment target-distance cap.
 Those selectors are distinct from the hold method's model ball 4 and the
@@ -3061,7 +3061,7 @@ selection: ties preserve the first candidate. It frees the candidate buffer.
 There is **no local maximum-distance cutoff**, including no comparison
 against the constructor's `+0x3c74 = 100`. This is not a claim that the query
 scope accepts every pet; that query's internals remain separate. The distance
-helper is now traced below. The success path relies on the query supplying
+helper is traced below. The success path relies on the query supplying
 a usable list.
 
 `GetSnapToUBall` (`0x4edbc0`, slot `0x314`) reads adjective 2:
@@ -3586,7 +3586,7 @@ field is `0xd3`, it additionally queues:
 The cursor word is **sign-extended from 16 bits**, not zero-extended.
 Preserve stream-before-action-before-zero-stream order rather than
 collapsing them into one setter. The state finally calls `PopScript`
-again with an output pointer and ignores its result. The command is now
+again with an output pointer and ignores its result. The command is
 identified as `targetSprite4`; its target-set/clear behavior is traced
 below. The corresponding browser behavior is not implemented.
 
@@ -3850,7 +3850,7 @@ step status, despite their differing animations and cleanup timing.
 
 This establishes the continuation when this plan owns the user-tug step,
 not every possible caller's plan or the next goal's eventual pet state.
-The gated reward path is traced below. Approach/pet-to-pet control flow is now
+The gated reward path is traced below. Approach/pet-to-pet control flow is
 included in the [bounded execution projection](#native-tug-goal-and-plan-execution).
 Next-goal selection, actual movement and complete ownership cleanup remain external.
 
@@ -3909,7 +3909,7 @@ position to zero; status 2 resumes at phase zero, or at its explicit resume
 position with step counters cleared. Statuses 3/4/5 follow the table above.
 Post-dispatch phase zero advances to phase one, even after a callback changes
 the plan ID. Step changes use signed quotient comparison and call manager
-slot `0x28`, now identified as **`PrintOutGoals`**, not a gameplay transition.
+slot `0x28`, identified as **`PrintOutGoals`**, not a gameplay transition.
 Invalid mapped indices or null entries appear explicitly as `notDispatched`.
 
 The complete tug branch projection includes:
@@ -3960,22 +3960,22 @@ remain supplied observations. By default, effects appear in `requests`; no reque
 an action, moves a sprite, learns, changes ownership or runs the full scheduler.
 In the default mode, merely requesting reward consumes **no reward RNG**.
 The optional [native reward-learning mode](#native-tug-reward-learning-and-preference-feedback)
-below now executes its fixed-strength learning path against cloned memory.
+below executes its fixed-strength learning path against cloned memory.
 No game, save, browser storage or network write is performed.
 
 Evidence pins `GoalTugOnSprite::Execute` at `0x5505d0` (ordinal 3667),
 `SetupGoToStep` at `0x51cd50` (6324), complete tug code/switch tables at
 `0x56d060`, the pet primitive table, and failure cleanup at `0x51bb80`.
 Cached checksum-bound Ghidra output was corroborated with original x86,
-including the rectangle correction. Validation adds 35 script groups and
-five native regressions; that milestone passed 448 script groups,
+including the rectangle correction. Coverage includes 35 script groups and
+five native regressions; the recorded validation run passed 448 script groups,
 76 save-parser groups and 149 native/server tests. User and pet execution,
 input isolation, reset/error recovery, unique control IDs and unchanged
 filter/favorite workflows pass at 390 and 1280 pixels.
 
 ##### Native pickup and swat acquisition plans
 
-The execution driver now includes every recovered switch/common branch of
+The execution driver includes every recovered switch/common branch of
 `PlanPickUpSprite::Execute` (plan 64) and `PlanSwatSprite::Execute` (plan 96).
 These are the two earlier-stage plans selected by the tug goal for loose and
 ordinarily contained targets. The separate execution probe enables them only
@@ -4029,7 +4029,7 @@ The probe adds explicit `acquisition` observations, per-sprite `scene` inputs
 and a named `ledges` map. Reached missing readers fail visibly. Ledge age uses
 the shared native pet-biorhythm reader; geometry uses the shared spatial
 readers, including shelf substitution. The sample's mapped balls, cone values,
-patience result and floor height are supplied observations, not newly recovered
+patience result and floor height are supplied observations, not recovered
 implementations of those primitives.
 
 Pickup's default positions are `-1,1,9,13,29,29`; swat's are `-1,1,5,9,9`.
@@ -4046,7 +4046,7 @@ switch tables through `0x5634b0`, and swat at `0x56be60` (3767), through
 the impossible shortcut at `0x562c35..0x562c46`, juvenile constant at
 `0x4db210`, ledge geometry at `0x563253`, floor-action argument order at
 `0x563107`, shelf rectangle top at `0x56bf9d`, and deadline at `0x56c054`.
-The milestone adds **38 script groups and five native regressions**:
+Coverage includes **38 script groups and five native regressions**:
 **512 script groups, 76 save-parser groups and 157 native/server tests** pass.
 Both acquisition templates, reward mode, reached-input errors, reset,
 desktop/mobile layout and unchanged filter/favorite workflows pass at
@@ -4143,7 +4143,7 @@ Five Astra implementation agents worked on disjoint modules/test files; shared
 integration was performed afterward. A single checksum-bound PyGhidra batch
 reused the saved project without reanalysis in **18.09 seconds**. Original x86
 corroborates all ten bodies, including the stack-argument corrections.
-The milestone adds **110 module test groups, ten integration groups and five
+Coverage includes **110 module test groups, ten integration groups and five
 native regression groups**. Validation passes **632 script groups and
 162 native/server tests**, including every new static route. Both action-setup
 templates, combined reward mode, errors, reset, input isolation and read-only
@@ -4228,8 +4228,8 @@ approximated by blindly adding an operand count.
   horizon, rotation and reference gates. It re-reads live observations in order
   and returns a boolean, adapted to native byte 0/1 for the plan.
   `scene.aboveHorizon`, `scene.rotation` and `runtimeInputs.pointAngle` remain
-  explicit primitive observations; the point-to-point angle helper is not
-  newly implemented here.
+  explicit primitive observations; this probe does not implement the
+  point-to-point angle helper.
 - Mouth distance queries the toy model-ball index, toy rectangle/pose, universal
   snap selector, pet selector conversion, then pet rectangle/pose. It reuses
   `nativeBallScreenPoint` on signed-short Cartesian points and preserves native
@@ -4257,7 +4257,7 @@ Five parallel agents implemented the independent groups; shared adapters,
 native pins, UI and integration checks were completed separately. The shared
 Ghidra batch reused its checksum-bound project without reanalysis in
 **17.06 seconds**. Original x86 corroborates all nine bodies.
-The milestone adds **112 module groups, ten integration groups and five native
+Coverage includes **112 module groups, ten integration groups and five native
 regression groups**: **754 script groups and 167 native/server tests** pass.
 Runtime-only mode still does not execute state handlers, stack compression/scheduling,
 alignment, animation, movement, attachment physics or automatic goal selection.
@@ -4431,7 +4431,7 @@ unsupported commands, mode prerequisites and error recovery. The shared Ghidra
 batch reused its checksum-bound project without reanalysis in **29.96 seconds**.
 Full native prefix/suffix execution, rendering, geometry/reference callbacks,
 requested-list selection, added-ball morphing, attachment physics and automatic
-scheduling remain outside this milestone.
+scheduling remain outside this probe.
 
 ##### Native frame lifecycle
 
@@ -4461,7 +4461,7 @@ The empty, null-resource list fixture is acyclic and survives JSON roundtrips.
 Nonempty/resource-changing paths require explicit management callbacks and
 fail if an unsupported helper is reached; they are not silently approximated.
 
-Requested selection now computes the native single/pair/all lists rather than
+Requested selection computes the native single/pair/all lists rather than
 accepting the older 59-entry observation. Nested return decrements depth,
 selects the parent stack and restores its action metadata without rewinding
 its cursor. Swing uses the shared controllers and native signed target
@@ -4496,7 +4496,7 @@ These are synthetic regression results, not measurements of a live pet.
 `playback.evaluations` retains independent actor/stack/controller snapshots;
 `frameLifecycle` exposes helper evaluations and published geometry.
 
-This milestone adds **111 script groups and five native evidence checks**:
+Coverage includes **111 script groups and five native evidence checks**:
 **1092 script groups, 76 save-parser groups and 182 native/server tests pass**.
 Desktop/mobile checks exercise both compact presets, actual masks/counters/
 rectangles, reward/RAND composition, prerequisites, explicit unsupported-stage
@@ -4505,7 +4505,7 @@ errors, recovery, layout and read-only behavior. Compact presets remain under
 the cached project in **21.91 seconds**. Original game-file hashes are unchanged.
 Full primary coverage, secondary interpretation, nonempty reference-resource
 management, rendering, generated poses, contact physics and scheduling remain
-outside this milestone.
+outside this probe.
 
 ##### Native layered command playback
 
@@ -4599,7 +4599,7 @@ Complete primary coverage, condition evaluation, secondary resource installation
 prediction snapshots, generated geometry, audio playback, contact physics and
 automatic scheduling remain separate work.
 
-This milestone adds **120 script groups and five native evidence checks**:
+Coverage includes **120 script groups and five native evidence checks**:
 **1212/1212 script groups, 76 save-parser groups and 187 native/server tests
 pass**. Desktop/mobile UI checks cover both presets, secondary frames and
 enable bits, skipped controls, sound requests, four-way shared RNG/reward,
@@ -4653,7 +4653,7 @@ The shared queue accepts an interior word offset without slicing: compression,
 source/destination aliasing, callback mutation and pointer reload order remain
 observable. Sequence-to-end/start uses the actual `execution.field3080` Ballz
 receiver in this mode, not the older flattened resource observation.
-Secondary exhaustion now invokes this same installer for real repeat restarts.
+Secondary exhaustion invokes this same installer for real repeat restarts.
 
 Stack push saves the previous frame/action fields, selects existing storage,
 and clears the selected queue's logical end and cursor; callers must then
@@ -4688,7 +4688,7 @@ RAND, sound, pet callback and chance blocks consume **[0,380,8,0,196,0,0]**.
 The expanded RNG test deliberately uses two bounded queue insertions rather
 than exceeding the native 31-word varargs copy limit (the first word plus 30 more).
 
-This milestone adds **99 script groups and five native evidence checks**.
+Coverage includes **99 script groups and five native evidence checks**.
 Validation totals are **1311 script groups, 76 save-parser groups and
 192 native/server tests**. Coverage includes nested true/false/else yields,
 infinite-loop bounds, source variants, repeat/reset behavior, native callback
@@ -4783,7 +4783,7 @@ only store selection advances the selector stream. A final real transition
 loads action two and finishes at neutral state **1**, with selector cursor
 **4** and rectangle `{left:165,top:-10,right:205,bottom:50}`.
 
-The milestone adds **82 script groups, four native evidence checks and a
+Coverage includes **82 script groups, four native evidence checks and a
 connection-burst regression**: **1393 script groups and 197 native/server
 tests pass**. The full HTTP suite also passes **48 tests**. Tests cover original
 byte pins, source/callback aliasing, signed metadata, nested return, reference
@@ -4795,11 +4795,11 @@ headless initialization stalls: the listener remained alive while module
 requests failed with `net::ERR_CONNECTION_REFUSED`. The runtime's default
 listen backlog was **five**. Increasing it to **128** allowed three fresh,
 uninstrumented Edge launches to initialize in **0.953, 0.516 and 1.046 seconds**.
-`PetzHTTPServer` now persists that backlog in the normal CLI path. A real
+`PetzHTTPServer` persists that backlog in the normal CLI path. A real
 32-pending-connection regression fails with a timeout when restored to five
 and passes with the persistent setting; it does not merely assert a constant.
 HTTP protocol, handlers, loopback binding and application assertions are unchanged.
-The complete desktop/mobile UI suite now passes through the normal CLI server
+The complete desktop/mobile UI suite passes through the normal CLI server
 and normal test command, **without request tracing or monkeypatches**. Coverage
 includes both primary presets, masks/frame IDs, call depths, layered restarts,
 transition completion, visible native warnings, missing sources, prerequisites
@@ -4885,7 +4885,7 @@ six units in magnitude. The existing default-off frame path still rejects
 unsupported call-local flags. Later look commands do not incorrectly clear
 the same-call pending flag.
 
-Dialog notifications now invoke the peer's native helper on its cloned
+Dialog notifications invoke the peer's native helper on its cloned
 state, including action completion and ready-loop blocks. `0e` consumes its
 discarded operand through the actual RAND reader; `0d` consumes none.
 Missing dialog peers fault explicitly. StopWaiting changes states `2/3` to
@@ -4914,7 +4914,7 @@ The peer captures **4,5,6,7,8,9**, caps its count to **5**, selects the
 allocated `next` stack and restores the preceding cursor to **2**.
 Shared random samples are **0,0,32767,10000,20000,1234**.
 
-This milestone adds **90 script groups and four native evidence groups**:
+Coverage includes **90 script groups and four native evidence groups**:
 **1483 script groups and 201 targeted native/server checks pass**.
 The complete desktop/mobile UI and saved-preference suites pass, including
 all **76 save-parser groups**, along with **40 JavaScript syntax checks**,
@@ -4933,7 +4933,7 @@ must still remain inside the game container.
 ##### Native spatial playback
 
 The default-off `useNativeSpatialPlayback` mode requires `useNativeGazeDialog`
-and its existing playback chain. Three independently implemented modules now
+and its existing playback chain. Three independently implemented modules
 connect to the same canonical actor, stack, Fudgers and reference graph:
 
 | Projection | Native evidence |
@@ -4954,12 +4954,12 @@ whole-scene search.
 Temporary outputs, case references and candidate entries use real intrusive
 attach/detach operations in the shared serializable reference graph. Candidate
 references are destroyed in forward order and their array is freed once.
-Primary action entry/end, ready-loop blocks, gaze and dialog now all use this
+Primary action entry/end, ready-loop blocks, gaze and dialog all use this
 selector path when enabled; there is no fallback to the old chosen-peer map.
 Swing owns the actor's `0x3358` reference, stores its target at `field3364`,
 and drives Fudgers `0x298` / `0x350` from that target's observed hold point.
 Clearing swing detaches its actual reference. The synthetic fixtures explicitly
-initialize the newly reached Fudger target fields; runtime validation is not
+initialize the Fudger target fields; runtime validation is not
 relaxed for absent state.
 
 `08` consumes three operands and yields immediately to the frame suffix.
@@ -5011,7 +5011,7 @@ Integration caught a dropped-command fixture bug: native varargs copy accepts
 **31 words**, not 32. The queue exports this limit and both gaze/spatial
 presets share it, preserving the forward-head and final direct-blend commands.
 Regression coverage checks the limit and reached commands, not just final
-success. This milestone adds **100 script groups and three native evidence
+success. Coverage includes **100 script groups and three native evidence
 groups**, bringing validation to **1583 script groups and 204 targeted
 native/server checks**. Desktop/mobile coverage checks both presets, exact
 outputs, compact input preservation, missing-frame errors, prerequisite
@@ -5031,7 +5031,7 @@ still remain inside the game container.
 
 The default-off `useNativeSoundPlayback` mode requires layered playback, not
 spatial playback. Its combined pickup/swat presets also retain the completed
-spatial, gaze/dialog and action sequences. Three native projections now
+spatial, gaze/dialog and action sequences. Three native projections
 replace request-only sound handling in this mode:
 
 | Projection | Original executable span and SHA-256 |
@@ -5099,7 +5099,7 @@ invent playback or cancellation.
 ##### Sound channel routing (intentional improvement)
 
 The original game's lack of category controls is intentionally not preserved.
-[The browser audio layer](../web/audio.js) now provides four independent buses:
+[The browser audio layer](../web/audio.js) provides four independent buses:
 
 | Stable channel key | Future menu category |
 | --- | --- |
@@ -5125,11 +5125,11 @@ than guess them from a numeric sound ID.
 
 Channel gain sits at the browser output stage. It does **not** change native
 gates, RNG consumption, resource IDs, converted FX or cache matching. There
-is no sound-channel menu yet, by request: routing is prepared now and the menu
-will be added with the main game UI, entirely inside its container.
+is no sound-channel menu. Channel routing is implemented; the menu belongs
+inside the main game container when that UI is integrated.
 
-This combined milestone adds **99 script groups and three native byte-pin
-groups**, bringing validation to **1682 script groups and 207 targeted
+Coverage includes **99 script groups and three native byte-pin
+groups**, within **1682 script groups and 207 targeted
 native/server checks**. Audio tests verify routing, independent mute/gain,
 immutable event routes, unchanged scheduling and actual rendered PCM gain to
 within `0.00001`, plus real original-pet PCM playback and error/cleanup paths.
@@ -5220,7 +5220,7 @@ not a complete live scene engine, and the older immutable preview is unchanged.
 The future sound-channel menu remains deferred and must stay inside the game
 container.
 
-This milestone adds **144 script groups and four native byte-pin groups**,
+Coverage includes **144 script groups and four native byte-pin groups**,
 bringing validation to **1826 script groups and 211 targeted native/server
 checks**. The full desktop/mobile inspection suite verifies both resource
 presets, completion order, restored action records, linked-node cleanup, input
@@ -5240,7 +5240,7 @@ combined probe with two native projections:
 | [Raw-frame acquisition](../web/native-raw-frame-cache.js) | `GetRawFramePtr`, `0x451f80..0x452572` | Live resource-ring lookup, warm group locks, cold allocation/load, header validation, typed native error handling and indexed frame-pointer resolution. |
 | [Release and cache groups](../web/native-raw-frame-release.js) | `ReleaseRawFramePtr`, `0x452580`; maintenance in acquisition; group Attach/Detach/free at `0x4517b0`, `0x451790`, `0x4518e0` | Ordered header/group unlocks, actual embedded-link mutations, native cache-usage accounting and eviction selection. |
 
-The same registry now serves queue sequence-to-end/start flags, geometry's
+The same registry serves queue sequence-to-end/start flags, geometry's
 `9998` heading-load path, spatial raw-frame offsets and downloaded-frame
 destruction. There is no separate raw-frame or heading fallback in the new
 presets. Group data pointers remain live identities, not copied poses.
@@ -5306,7 +5306,7 @@ unsupported after the verified prefix, rather than inventing uninitialized
 native stack contents. Cartesian pose generation, rendering and physics
 remain outside this inspection mode.
 
-This milestone adds **98 script groups**: **45 acquisition/error-path tests**,
+Coverage includes **98 script groups**: **45 acquisition/error-path tests**,
 **41 release/group-accounting tests**, and **12 integration groups**. Validation
 passes **1924 script groups**, **214 targeted native/server checks** including
 three new byte-pin groups, all **48 HTTP tests**, and **76 save-parser groups**.
@@ -5398,7 +5398,7 @@ Warm reads do not apply the modifiers again. All **24 frame IDs/completion
 masks**, sound handles and RNG consumption remain unchanged; raw-coordinate/
 offset changes are deliberate and gated by the new mode.
 
-The [species anatomy milestone](#native-raw-frame-species-anatomy) below
+The [species anatomy integration](#native-raw-frame-species-anatomy) below
 supplies the body, leg, face, head, ear and feet callbacks with live kernels.
 Their older immutable rendering previews are not silently used as native
 substitutes. Native BHD/archive loading, low-level memory/file
@@ -5406,7 +5406,7 @@ operations, Cartesian pose generation, full rendering and physics remain
 separate work. No sound-channel menu is added; it stays deferred and must be
 contained inside the future game UI.
 
-This milestone adds **124 script groups**: **25 dispatcher**, **50 Move/Project**,
+Coverage includes **124 script groups**: **25 dispatcher**, **50 Move/Project**,
 **23 alignment**, **16 packed-decoder** and **10 integration** groups.
 Validation passes **2048 script groups**, **226 targeted native/asset/server
 checks**, all **51 HTTP tests**, and **76 save-parser groups**. The full
@@ -5418,7 +5418,7 @@ executable/toy hashes remain unchanged.
 
 ##### Native raw-frame species anatomy
 
-All twelve cat/dog raw-coordinate anatomy kernels now run through the
+All twelve cat/dog raw-coordinate anatomy kernels run through the
 existing default-off `useNativeRawFrameModification` mode. No additional mode
 or observed transformation output is required.
 
@@ -5468,7 +5468,7 @@ utility ball 65 moves twice and the belly receives an averaged displacement.
 Zero-length vectors bypass division. Direct zero-amount kernel calls still
 perform reached stores; the outer dispatcher supplies its own neutral guards.
 
-Cold acquisition now records alignment, body, legs, face, head, ears, feet,
+Cold acquisition records alignment, body, legs, face, head, ears, feet,
 Move and Project, followed by the enclosing `modifyRawBallzData` completion.
 Warm acquisition does not run these stages again. Queue flags, spatial
 offsets and playback all read the same cached records.
@@ -5503,7 +5503,7 @@ does not call it. The tests preserve source-byte SHA256, rotations, flags and
 other decoded fields and confirm balanced locks. This establishes agreement
 on those original inputs, not universal x87/JavaScript floating-point identity.
 
-The [base-size milestone](#native-base-sizes-and-packed-frame-directories)
+The [base-size integration](#native-base-sizes-and-packed-frame-directories)
 below supplies first-time BHD size adjustment and packed directory observations.
 **Remaining boundaries:** native BHD/archive loading, low-level allocators/file
 operations, Cartesian pose generation, full rendering
@@ -5511,7 +5511,7 @@ and physics remain separate work. Pause/resume and 1x/2x/3x simulation controls
 are tracked for future implementation. The sound-channel menu remains deferred;
 both sets of controls must stay inside the game container.
 
-This milestone adds **244 script groups**: **92 body/leg**, **65 face/head**,
+Coverage includes **244 script groups**: **92 body/leg**, **65 face/head**,
 **78 ear/feet** and **nine integration** groups. Validation passes
 **2292 script groups**, **229 targeted native/asset/server checks** including
 three new original-byte groups, all **51 HTTP tests**, and **76 save-parser
@@ -5602,14 +5602,13 @@ cat/dog BHD files, **134 base sizes**, and **53 size-change records** across
 animation zero's **38 frames**. Native sizes match calculations from independent
 Python metadata, and decoded trailers match Python's parsed rows; original
 SHA256 values are preserved.
-This milestone's remaining per-frame application is covered by the next
-section. Native loader orchestration, full Cartesian pose generation,
+Per-frame application is covered in the following section. Native loader orchestration, full Cartesian pose generation,
 rendering and physics remain separate work.
 Playroom [pause/resume and 1x/2x/3x controls](game-ui.md#game-pause-and-speed)
-are now implemented separately. The contained sound-channel menu remains
+are implemented separately. The contained sound-channel menu remains
 deferred.
 
-This milestone adds **81 script groups**: **31 native initializer**, **17 BHD
+Coverage includes **81 script groups**: **31 native initializer**, **17 BHD
 decoder**, **20 trailer decoder** and **13 integration** groups. Validation
 passes **2373 script groups**, **235 targeted native/asset/server checks**,
 all **53 HTTP tests**, and **76 save-parser groups**. Full desktop/mobile
@@ -5684,7 +5683,7 @@ The active addition transforms to `[12,17,45]`; the inactive one becomes
 BHD reloads retain the added-diameter tail `[4,10]`, all raw-cache locks
 balance, and cached points/rotations match the base-size-only pipeline.
 
-This milestone adds **105 script groups**: **32 fatness**, **31 initial
+Coverage includes **105 script groups**: **32 fatness**, **31 initial
 sizing**, **35 dynamic sizing** and **7 integration** groups. Original-data
 integration compares every radius against the independent preview at
 fatness **0,25,50,75,100** across **38 cat/dog frames**: **190 frame
@@ -5768,7 +5767,7 @@ checks. These use explicit fully active attachment snapshots and source
 offsets; they do not claim native group-cache initialization or default
 in-game visibility.
 
-The following milestone integrates species extensions, raw composition,
+The following integration composes species extensions, raw composition,
 cache ownership and bounds. Autonomous playroom behavior/rendering remains
 a separate integration boundary.
 
@@ -5833,14 +5832,14 @@ Fatness is fixed per receiver for this focused cache experiment; legacy
 must supply exactly 77 unsigned JSON DWORDs. Malformed storage, pointers,
 state names and feature prerequisites report explicit errors.
 
-The new presets omit the unused actor Fudger inventory, rather than raising
+The presets omit the unused actor Fudger inventory, rather than raising
 the **65,536-character input limit**. Desktop/mobile checks cover all new
 and legacy sizing/pose presets, bounded layout, cache replacement, errors
 and recovery, input preservation, and no storage/network writes.
 The combined suite passes **2,672 script groups** (156 beyond the previous
-milestone) and **245 targeted native/asset/server checks**.
+integration) and **245 targeted native/asset/server checks**.
 
-The following opt-in milestone reconstructs retained ownership, buffer
+The opt-in integration below reconstructs retained ownership, buffer
 resizing and explicit invalidation. These inspector results are not a claim
 of a fully playable or native-faithful Petz 5.
 
@@ -5904,13 +5903,13 @@ six live vector allocations and four geometry allocations. A further
 grow/empty-copy test proves native relocation and detachment rather than
 just comparing event counts.
 
-**Validation:** 109 new helper groups (including a 105-case retained-vector
+**Validation:** 109 helper groups (including a 105-case retained-vector
 oracle) plus five integration groups bring the browser suite to
 **2,786 passing groups**. **249 targeted native/asset/server tests** and
 desktop/mobile lifecycle, invalidation, error/recovery and legacy UI checks
 pass. Original executable, toy and pet-save hashes remain unchanged.
 
-**Remaining boundaries at this milestone:** original resource-object/address discovery,
+**Probe boundaries:** original resource-object/address discovery,
 complete XBallz/raw-scratch construction, low-level heap/I/O operations,
 automatic mutation/invalidation scheduling, and connecting this pipeline
 to live actor playback/rendering and physics. Browser storage is a bounded
@@ -5942,7 +5941,7 @@ native operations, while keeping the previous presets unchanged.
   initializer, an explicitly supplied texture-load observation, then
   native invalidation. Full file reload callbacks remain separate.
 
-The new presets start with deliberately stale added offsets, activities,
+The presets start with deliberately stale added offsets, activities,
 diameters and fatness offsets. Native initialization replaces them with
 the definition-derived values. Twelve Cartesian requests produce nine
 geometry evaluations, including an explicit cache clear and a later
@@ -5985,7 +5984,7 @@ radii, rotations, texture requests and source assets. Tests cover all
 -33 percent profiles, including trace and draw-command equivalence
 (the dog's default and neutral profiles coincide).
 
-**Validation:** 106 new helper/bridge groups plus five host integration
+**Validation:** 106 helper/bridge groups plus five host integration
 groups bring the combined suite to **2,897 passing groups**. **253 targeted
 native/asset/server checks** pass; new native evidence covers 11 ranges
 and 68 pins. Desktop/mobile initialization and legacy presets pass, as do
@@ -6001,7 +6000,7 @@ bridge is one real shared stage, not complete native actor simulation.
 
 ##### Live anatomy and actor cache allocation
 
-The live `prepareBodyModel` path now uses verified native body extension,
+The live `prepareBodyModel` path uses verified native body extension,
 leg extension and face extension, followed by native head, ear and feet
 enlargement in the existing order. `native-live-frame-host.js` owns complete
 67-ball signed-short XYZ frames and enforces group identity, pointer bounds and
@@ -6081,7 +6080,7 @@ before using trailer contents.
 
 `native-raw-memory.js` implements the verified XMemory constructor
 (`0x441980..0x4419d6`), allocation (`0x441b20..0x441bdd`) and locking
-(`0x4426b0..0x4426f9`). These methods now run inside the cache host.
+(`0x4426b0..0x4426f9`). These methods run inside the cache host.
 The reached fresh-allocation path calls `GlobalAlloc(0x2002, 954)` and
 `GlobalLock(handle)`, publishing the real host scratch identity and native
 lock count 1. The browser host explicitly has no shell initialization gauge;
@@ -6123,12 +6122,12 @@ protected original assets and saves remain unchanged.
 the actual live renderer while preserving breed modifications and animation
 semantics. These new allocation presets are still inspector demonstrations.
 Complete actor ownership/teardown, downloaded aliases, clothing/texture
-loading, morph and biorhythm scheduling remain outside this milestone. Pause
+loading, morph and biorhythm scheduling remain outside this probe. Pause
 and speed behavior stays unchanged, and the sound-channel menu remains deferred.
 
 ##### Live individual resource rendering
 
-The shared individual loader now requests `rawResources: true` on
+The shared individual loader requests `rawResources: true` on
 `POST /api/individual-preview/{breed}`. This optional boolean leaves absent/false
 legacy requests unchanged. The packed response includes the original BHD
 directory and each selected BDT group once, preserving first-selection order:
@@ -6182,36 +6181,36 @@ playroom/import/action/rollback/preview checks and desktop/mobile pause, speed,
 physics, input, privacy and containment regressions pass. Protected originals
 and sample saves remain unchanged.
 
-At that milestone, the source cache operated at load time. It did **not** connect the
-four-slot Cartesian actor cache to every draw tick, infer missing BallState words,
-or reconstruct autonomous actor scheduling. Verified per-frame state/bootstrap,
-downloaded ownership and complete teardown remain the next integration boundary.
+The resource transport layer operates at load time. It does not independently
+connect the four-slot Cartesian actor cache to every draw tick, infer missing
+BallState words, or reconstruct autonomous actor scheduling. Per-frame state,
+ownership and teardown are covered by the integration sections below.
 
 ##### Live state and prepared-geometry caching
 
-The next live bridge connects three more verified paths to actual individual
+The live bridge connects three verified paths to actual individual
 rendering:
 
-- `nativeFrameSizeModel` now delegates fatness offsets, initial radii and dynamic
+- `nativeFrameSizeModel` delegates fatness offsets, initial radii and dynamic
   size changes to the native sizing kernels. Existing head/feet BHD adjustments,
   validation and timeline APIs remain intact.
 - Individual materialization copies actual packed record trailer bytes during
   its existing acquisitions. An out-of-model metadata object carries those bytes
   through the loader into added-ball preparation, without changing legacy API
   model JSON or making extra resource requests.
-- Added group-0 balls now use native parent inheritance and chained offsets when
+- Added group-0 balls use native parent inheritance and chained offsets when
   that metadata is available. Base projections still precede attachment assembly;
   added projections, head rotation and scale retain their established ordering.
   Inactive trailers remain explicitly unknown, rather than fabricated zeroes.
   Missing metadata selects the documented legacy path; malformed present data errors.
 
-BallState constructor **451190**, Clear **451110** and destructor **451280** now
+BallState constructor **451190**, Clear **451110** and destructor **451280**
 have mutable implementations plus original executable range/hash/instruction
 checks. Construction supplies the verified zero fields, retained token at `+e4`
 and `+a0 = -2`. Its zero scales are **not an identity actor pose**. The identified
-copy constructor **4513b0** is not implemented in this milestone.
+copy constructor **4513b0** is not implemented by this bridge.
 
-Source-owned individuals without a motion trace now create the four-slot native
+Source-owned individuals without a motion trace create the four-slot native
 Cartesian cache once per immutable prepared model. Cache keys use actual resource
 frame IDs and verified constructed state; conflicting duplicate IDs fail rather
 than silently sharing different geometry. Bounds use actual boolean `omitted`
@@ -6242,14 +6241,14 @@ regressions. Protected executable, toy and sample-save hashes remain unchanged.
 
 ##### Live transforms and renderer lifetime
 
-Live rotated Move now uses the verified mutable modifier for stock 67-ball
+Live rotated Move uses the verified mutable modifier for stock 67-ball
 cat/dog models. Base Project Ball runs before attachment assembly, and the
 native added projection pass runs afterward. Rule partitioning, inactive-group
 rejection, ordered signed-short stores and exclusion statistics remain unchanged.
 Non-stock models retain legacy Move/base projection, and intentionally unwrapped
 `rotate: false` Move remains a separate compatibility path.
 
-Head rotation and scaled actor coordinates now have independently tested,
+Head rotation and scaled actor coordinates have independently tested,
 point-only bridges around the existing verified math. They preserve head
 membership/order, raw rotation metadata, per-axis integer scaling, auxiliary then
 primary rotations and inactive preview placeholders. These bridges do not invent
@@ -6258,13 +6257,13 @@ Cartesian geometry routine. Redundant private live wrappers were removed; shared
 orientation/timeline helpers remain available.
 
 BallState copy construction **4513b0..45150a** and retained capacity reservation
-**45b0e0..45b1ea** are now verified against the original executable. The additive
+**45b0e0..45b1ea** are verified against the original executable. The additive
 `copyConstruct(destination, source)` API uses explicit allocation/reference
 callbacks and preserves native operation order and partial-failure effects.
 This completes the identified copy-constructor primitive, not full live actor
 state production.
 
-The prepared-geometry cache now accepts whole animations longer than 256 frames,
+The prepared-geometry cache accepts whole animations longer than 256 frames,
 checking their complete directory-group selection. Explicit frame lists remain
 capped at 256. Cold evaluation errors balance any acquired browser source lease
 and prevent a partially written cache slot from being reused.
@@ -6286,7 +6285,7 @@ tests** pass. New coverage includes original cat/dog Move/projection parity,
 independent integer transform oracles, head-angle boundaries, source immutability,
 copy-constructor ordering, 257-frame animations, cold-error lease cleanup and
 disposal. Existing saved-pet rendering tests retain full flat/textured pixel
-parity and now reject drawing disposed renderers.
+parity and reject drawing disposed renderers.
 The separate original-copy loader passes **10 groups**. Full saved-pet UI checks
 also verify actual renderer disposal on animation replacement, preview rebuild
 and failure, action completion without disposing the previous animation, and
@@ -6296,7 +6295,7 @@ Protected executable, toy and sample-save hashes remain unchanged.
 
 ##### Native owned-cache teardown
 
-Actual prepared-geometry renderer disposal now executes the verified ownership
+Actual prepared-geometry renderer disposal executes the verified ownership
 chain instead of merely dropping JavaScript references:
 
 - Retained destruction **45b450..45b4b1** reuses native intrusive-reference
@@ -6310,7 +6309,7 @@ chain instead of merely dropping JavaScript references:
   XMemory destruction **441a60**, unlock **442700** and deleting wrapper
   **4419e0** retain their actual handle/free and flag semantics.
 
-The lifecycle host now owns construction of the input BallState as well as the
+The lifecycle host owns construction of the input BallState as well as the
 four cached frames. This fixes the previous input-state constructor's unregistered
 zero-byte vector allocation: all five actual vector allocations are tracked and
 freed. Host callbacks operate on bounded browser allocation identities; they do
@@ -6341,14 +6340,14 @@ owned allocation class reaches zero without touching shared source leases.
 A fault injected after geometry release verifies partial diagnostics and rejects
 both further access and unsafe disposal retries.
 The separate original-copy loader passes **10 groups**. Full playroom and preview
-regressions now check zero live native allocation counts on actual UI disposal,
+regressions check zero live native allocation counts on actual UI disposal,
 including replacement, action restoration and failed scene loads. Cat/dog cache
 presets and desktop/mobile pause/1x/2x/3x, physics, input and containment checks
 pass. Protected executable, toy and sample-save hashes remain unchanged.
 
 ##### Traced unprojected geometry caching
 
-Actual individual action playback now uses the same owned four-slot geometry
+Actual individual action playback uses the same owned four-slot geometry
 cache as ordinary animation playback. Inspection of `prepareTraceModel` verified
 that it attaches motion/glue metadata without transforming the coordinate arrays;
 `projectModel` applies yaw, glue placement and the camera later. The former
@@ -6358,7 +6357,7 @@ Only immutable **unprojected** points, rotations, radii and activity participate
 this cache. Repeated original frame IDs may be drawn at different yaw/glue/camera
 positions without inventing new frame numbers or BallState words. The existing
 guard still rejects different cached geometry/activity under the same resource
-ID. This is not full native actor geometry evaluation or a newly reconstructed
+ID. This is not full native actor geometry evaluation or a reconstructed
 dynamic state producer.
 
 Validation: **3,291 browser script groups**, including **27 saved-pet rendering
@@ -6376,7 +6375,7 @@ physics, input and containment checks pass. Protected originals remain unchanged
 
 ##### Raw actor-state initialization
 
-`native-frame-reference.js` now supplies `clearNativeBallStateRaw` and
+`native-frame-reference.js` supplies `clearNativeBallStateRaw` and
 `createNativeFrameReference(...).initBallStates()` / `.invalidateBallState()`
 beside the existing native assignment and advance paths. These operate on live
 `execution.field<hex>` memory, whose retained pointers are object identities,
@@ -6400,7 +6399,7 @@ initialization. Null retained pointers fault after zeroing/restoration, matching
 native instruction order. No retained-owner allocation or token fabrication is
 performed by this boundary.
 
-Validation: **38 frame-reference groups**, including **13 new groups**, pass;
+Validation: **38 frame-reference groups**, including **13 groups**, pass;
 the registered browser suite passes **3,304 groups**. Tests cover all 77 words,
 ordered stores, retained aliases, callback mutations, partial failure, signed
 overflow and init/invalidate/advance composition. The original-PE lifecycle
@@ -6418,7 +6417,7 @@ bootstrap.
 
 ##### Live execution-backed Cartesian state
 
-The opt-in `useNativeExecutionCartesianPose` path now connects actual probe
+The opt-in `useNativeExecutionCartesianPose` path connects actual probe
 Cartesian operations to raw current/next execution memory. It requires native
 Cartesian lifecycle ownership; existing named typed-state and observation modes
 remain the default.
@@ -6455,7 +6454,7 @@ and connection-burst checks also pass.
 
 This is a bounded research integration, not full playroom bootstrap. Explicit
 initial words, resource/geometry inputs, retained capacities and cache setup
-are still required. Raw reference growth now follows verified `42e0b0` signed
+are still required. Raw reference growth follows verified `42e0b0` signed
 `max(1, capacity << 1, count)` arithmetic, including native overflow. The
 browser host retains its 1,024-record allocation budget and tracks allocations
 through partial failures. Resource discovery, complete shared/downloaded ownership and autonomous
@@ -6585,7 +6584,7 @@ goal eligibility and independent control context, null/self handling,
 learning-key selection, +1 strengths, identifier rules, saturation and
 timestamp writes. Cached decompilation was checked against native bytes
 and retained with the instruction evidence. Original game files remain unchanged.
-The following browser projection now implements the fixed-strength tug path.
+The following browser projection implements the fixed-strength tug path.
 
 ##### Native tug reward learning and preference feedback
 
@@ -6675,7 +6674,7 @@ native sprite-association average, not the number of updates or a probability.
 A regression feeds learned memory into the existing favorite-toy probe and
 verifies that the winning toy changes; the saved schema is directly reusable.
 
-Validation adds 26 script groups and three native regressions for distinct
+Coverage includes 26 script groups and three native regressions for distinct
 instance/class readers, no-op bookkeeping and sparse intersection/append order.
 Together with the existing native reward pins, the suites pass **474 script
 groups, 76 save-parser groups and 152 native/server tests**. Enabled/disabled
@@ -6810,7 +6809,7 @@ score = 100 - truncDiv(100 * abs(P - 100), 101)
 Thus preference 0 matches at **1**, neutral 50 at **51**, and both 99 and
 100 at **100**. These are the returns of the two matcher calls, not a
 complete tug-filter score or a selection probability. Filter eligibility
-and surrounding score composition are now recovered and implemented in
+and surrounding score composition are recovered and implemented in
 the [complete candidate-filter probe](#complete-tug-candidate-filter) below.
 Next-goal selection and automatic browser scheduling remain separate work.
 
@@ -6823,7 +6822,7 @@ binaries are read, not executed or modified.
 
 ##### Browser implementation and read-only preference probe
 
-The calculation pipeline is now implemented in
+The calculation pipeline is implemented in
 [`web/goal-selection.js`](../web/goal-selection.js), without enabling a
 new tug goal or changing playroom decisions:
 
@@ -6848,7 +6847,7 @@ new tug goal or changing playroom decisions:
   Numeric arithmetic is shared with the existing copied-trait matcher;
   that older overload still discards its modifier as before.
 
-The save reader now exposes the 41 stored sprite-attitude records alongside
+The save reader exposes the 41 stored sprite-attitude records alongside
 the 22 named behavior records. Both use the same native 23-byte serialization
 layout; no runtime stamp or adjective name is invented in the parsed data.
 
@@ -6867,7 +6866,7 @@ results on input changes, and reports malformed inputs or native arithmetic
 faults rather than substituting a successful-looking score. The matcher
 does not reproduce the unused `time(NULL)` sample at native entry.
 
-Validation adds 17 executable script groups, all 41 saved-record field
+Coverage includes 17 executable script groups, all 41 saved-record field
 checks, three native construction/getter/serialization checks, and a
 standalone synthetic Edge inspector test. All 101 clamped tug inputs are
 checked, alongside signed wrap, duplicates, clock order, self-aliasing,
@@ -6885,7 +6884,7 @@ by these generated tests and are not modified.
 
 #### Complete tug candidate filter
 
-The entire `GoalTugOnSprite::Filter` at `0x54fdb0` is now checked against
+The entire `GoalTugOnSprite::Filter` at `0x54fdb0` is checked against
 native instructions and implemented in [`web/tug-goal.js`](../web/tug-goal.js).
 Its body is `0x81f` bytes, ending with `ret 0x24` at `0x5505cc`, with SHA-256
 `a6f00fa6014497c07dfcaea199d70d6758bf805376f0bed3e94c07ad96fdb6f6`.
@@ -6938,7 +6937,7 @@ The original-primary adjective exclusions are **not** rerun on the found toy.
 `FindTugToy` (`0x574bc0`) first issues a `GenericFindToyMatch` request for
 adjective 2, equality operation 0, value 35, flag false. Any non-null result,
 including `EmptySprite`, ends the search. Only null causes a second request
-with value 29. `findTugToy` preserves this query order. Its callback can now use
+with value 29. `findTugToy` preserves this query order. Its callback can use
 the [native toy finder](#native-toy-gathering-and-selection), which gathers
 ordered host lists and randomly samples survivors rather than comparing distances.
 Supplied finder outcomes remain the default inspection mode.
@@ -7008,16 +7007,16 @@ not silently ineligible candidates. Input personality is not mutated.
 
 World callbacks provide adjective reads, feeling predicates, involvement,
 strong-container state, relationship fields, reader-specific ages and toy
-query results. [Native world context](#native-tug-world-context) can now derive
+query results. [Native world context](#native-tug-world-context) can derive
 holder/container checks, goal involvement and adult-pair ages from primitive
 observations instead of supplying their final outcomes.
 Feeling helpers can themselves consume randomness in the
 original game; **one direct draw does not mean one total draw including
-callees**. The three willingness gates now have an optional native
+callees**. The three willingness gates have an optional native
 implementation, described [below](#native-willingness-gates-and-shared-random-stream).
 Primitive value readers remain explicit world boundaries. Food acceptance
 also has an optional [native projection](#native-food-acceptance-and-placement-policy).
-Relationship-memory lookup now also has an optional
+Relationship-memory lookup also has an optional
 [native implementation](#relationship-memory-familiarity-affinity-and-event-requests).
 
 On `/scripts`, expand **Native tug-goal filter probe**. The JSON sample
@@ -7045,7 +7044,7 @@ python -m tests.check_sprite_preference_browser --url http://127.0.0.1:8000
 
 #### Native willingness gates and shared random stream
 
-[`web/pet-willingness.js`](../web/pet-willingness.js) now implements the three
+[`web/pet-willingness.js`](../web/pet-willingness.js) implements the three
 native decision helpers used by the tug filter. The complete bodies were
 corroborated against original instructions, not just decompiler pseudocode:
 
@@ -7146,7 +7145,7 @@ The exact decision order is:
 
 The semantic names of target slots `+0x20` and `+0x1c` are not inferred from
 a shared false-return stub. They remain explicit `predicate20` and
-`predicate1c` observations. The food requirement now has an optional
+`predicate1c` observations. The food requirement has an optional
 [native implementation](#native-food-acceptance-and-placement-policy), with
 explicit scene-query and resolved spatial-reader observations.
 
@@ -7251,7 +7250,7 @@ and error behavior remain shared rather than duplicated. The unused
 `time(NULL)` sample in the no-timestamp wrapper at `0x52fb70` is not simulated.
 
 `lookupSpriteAffinity` searches affinity rows by GUID only, choosing the
-**first** matching row. The previously raw saved fields now have verified
+**first** matching row. The saved fields have verified
 readback roles:
 
 | Saved runtime-offset name | Readback role |
@@ -7266,7 +7265,7 @@ The lookup preserves signed fields without inventing enum labels or clamping
 their values. Temporary-pair creation, expiration and reset behavior are
 not implemented by this readback.
 
-The saved-pet preference inspector now shows the selected affinity pair
+The saved-pet preference inspector shows the selected affinity pair
 when the user explicitly classifies the target as a pet. Its trace exposes
 the matched row, temporary/base selection and native missing-GUID defaults.
 Raw serialized field names and records remain unchanged.
@@ -7336,7 +7335,7 @@ again, actor-to-toy, and actor-to-partner again. Affinity is consulted only
 on the known-pet branch. The three original constant relationship
 observations are no longer the source of those fields.
 
-The filter now also accepts a world factory. It receives a working
+The filter also accepts a world factory. It receives a working
 personality object with a private descriptor clone; shared association
 arrays remain read-only. Relationship callbacks publish their returned
 descriptor to that working state, and later tug comparisons update the
@@ -7367,7 +7366,7 @@ thresholds, event identity, raw-versus-overlap values, reverse memories,
 shared descriptor decay and Confidence updates. Both standalone synthetic
 browser checks cover 390/1280-pixel layouts, errors and recovery under the
 unchanged CSP, with no network writes. Automatic scheduling, event
-consumption and live scene discovery remain outside this milestone. The
+consumption and live scene discovery remain outside this probe. The
 next section implements food acceptance without inventing scene acquisition.
 
 #### Native food acceptance and placement policy
@@ -7459,7 +7458,7 @@ its result list, the match and two trailing zeros. The browser exposes
 `findFoodPlacementCandidates({tests, flag:false, mode:0, searchArguments:[0,0]})`
 and consumes its complete ordered result array. The default adapter supplies
 that result. The optional [native scene mode](#native-food-scene-matching-and-shelf-coordinates)
-below now implements the food call's zero-flag host scan and adjective screening.
+below implements the food call's zero-flag host scan and adjective screening.
 
 After the query, read actor `GetSpriteLocation1(target)` (`+0x318`,
 `0x4b5130`) even for an empty list. For **every** candidate, in order, read
@@ -7662,7 +7661,7 @@ The template's new inputs are:
   `willingness.predicate1c`, rather than adding a conflicting observation.
 - Case `scene.caseState`: observed native `+0x3c60`.
 - `relationshipShell.field274` and `.field30`: the same supplied shell
-  object used by relationship-memory mode, now with spatial fields.
+  object used by relationship-memory mode, with spatial fields.
 
 Use the previous food-policy-3 example, then enable this flag. Support
 adjectives 8/23 are both **75**, and the support is in the flat host list,
@@ -7745,7 +7744,7 @@ and the generic finder performs that append explicitly.
    in a container gets a 25-percent chance test. **Failure** returns that
    favorite immediately, before this function's collection, pruning or requested
    matching; success continues normally. A null/in-container favorite skips
-   this chance. The acquisition callback can now use
+   this chance. The acquisition callback can use
    [native favorite lookup](#native-favorite-toy-acquisition), and the container
    callback can use the [native context helper](#native-tug-world-context).
    Tug searches always pass false.
@@ -8422,7 +8421,7 @@ inside a PyGhidra transaction, and saving the project did.
 Reopening through the normal helper took 18.48 seconds without reanalysis:
 the boolean branch and all seven `rand()` calls reappeared, with no
 unreachable-code warning. The function's inferred outer declaration still
-uses `__fastcall`; this is not evidence that every type or argument is now
+uses `__fastcall`; this is not evidence that every type or argument is
 correct. Both annotations exist only in the saved analysis database, not
 the DLL. The CLI does not expose prototype overrides; this was a targeted
 local annotation using an independently verified callee, not a guessed

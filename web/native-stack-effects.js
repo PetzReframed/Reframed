@@ -1,3 +1,5 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeSoundPlayback} from './native-sound-playback.js';
 import { randomSample } from "./goal-selection.js";
 
 // Original Petz 5.exe SHA256:
@@ -55,6 +57,10 @@ export function createNativeStackEffects(actor, world) {
     return value;
   };
   const call = (name, ...args) => {
+    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)){
+      if(name==="playStackSound")return createNativeSoundPlayback(actor,world).play(...args.slice(1));
+      if(name==="queueStackSound")return false; //48c940 XOR AL,AL; RET8.
+    }
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     const result = world[name](...args);
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);

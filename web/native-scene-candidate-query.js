@@ -1,3 +1,6 @@
+import {NATIVE_HART_TABLES} from './native-hart-construction.js';
+import {nativeWeatherParticleKind} from './native-weather-particles.js';
+import {nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
 import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
@@ -32,7 +35,7 @@ export function createNativeSceneCandidateQuery(world){
  }
  function actorVirtual(actor,slot){
   const s=actor.execution,table=s.field0,pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
-  const known=pet||[0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(table?.address)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table);
+  const known=table===NATIVE_HART_TABLES.root||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table)||pet||[0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(table?.address)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table);
   if(known)return slot===0x68?s.flag1c8:slot===0x1c?0:Number(pet);
   return call('invokeNativeSceneCandidateActorVirtual',actor,table,slot);
  }

@@ -118,3 +118,61 @@ test('canonical manager50 default advances actual plan phase counters before dis
  f.world.dispatchPettingPlan=(owner,live)=>{assert.equal(owner,f.owner);assert.equal(live,plan);seen=[live.field38,live.field34,live.field44,live.field3c,live.field48,live.field40];};
  f.api.executeSSIdlePlan(f.owner,plan);assert.deepEqual(seen,[4,1,20,1,0,0]);assert.equal(plan.field38,5);
 });
+
+test('SSIdle phase8 defaults to live null-sprite accessor after capturing owner table',()=>{
+ const f=fixture(),current={},first={},table=f.owner.execution.field0;
+ f.world.callNativePetManagerVirtual=(_manager,slot)=>{if(slot===0xc)return{field14:first};f.events.push(['manager',slot]);};
+ Object.defineProperty(f.world,'global66acf8',{get(){f.owner.execution.field0={address:987};return current;}});
+ f.world.callNativePetGoalOwnerVirtual=(owner,slot,...args)=>{assert.equal(owner,f.owner);assert.equal(slot,0x8a8);assert.deepEqual(args,[first,current,1,0]);f.events.push('owner');};
+ f.api.executeSSIdlePlan(f.owner,{field4:91,field38:8});
+ assert.deepEqual(f.events,['owner',['manager',0x54]]);
+});
+
+test('canonical manager54 interrupts owner references then marks the live goal complete',()=>{
+ const f=fixture();delete f.world.callNativePetManagerVirtual;delete f.world.callNativePetGoalOwnerVirtual;
+ const ref=()=>{const r={fieldc:null,field0:{address:0x5b57ec}};r.field4=r;r.field8=r;return r;};
+ Object.assign(f.owner.execution,{field3b7c:ref(),field3ef8:ref(),field3ef4:0,field3b8c:17});
+ const goal={field14:null,field34:1};f.world.global66acf8=null;
+ f.owner.execution.field3d50={field0:{address:0x5bf1ec},field10:f.owner,field14:[goal],flag20:0};
+ f.api.executeSSIdlePlan(f.owner,{field4:91,field34:1,field38:8});
+ assert.equal(goal.field34,3);assert.equal(f.owner.execution.field3b8c,-1);
+ assert.equal(f.owner.execution.field3b7c.fieldc,null);assert.equal(f.owner.execution.field3ef8.fieldc,null);
+});
+
+test('GoalPause uses ordered short-circuit emotions and native plan parameter stores',()=>{
+ for(const [levels,expected,reads] of [[[51],490,[6]],[[50,51],490,[6,2]],[[0,0,0,51],491,[6,2,10,4]],[[0,0,0,0,50],489,[6,2,10,4,8]]]){
+  const f=fixture(),seen=[];f.goals.field0[68]={field0:{address:0x5be72c}};
+  f.world.resetStack=(_,a,b)=>{seen.push(['reset',a,b]);};
+  f.world.callNativePetGoalOwnerVirtual=(_,slot,id)=>{assert.equal(slot,0x2e8);seen.push(id);return levels.shift();};
+  const token={field34:0};f.api.dispatchGoal(f.owner,68,token);
+  assert.deepEqual(seen,[['reset',1,5],...reads]);assert.equal(token.flag138,1);assert.equal(token.flag139,1);
+  assert.deepEqual([token.field44,token.field68,token.field6c,token.field70],[53,expected,1,0]);
+ }
+});
+test('GoalPause terminal and repeat phases preserve native signed counter and callback order',()=>{
+ const f=fixture();
+ for(const state of [-1,1,2,4,5]){const t={field34:state};f.api.executePauseGoal(f.owner,t);assert.equal(t.field34,state===4?5:state);assert.equal(t.flag139,1);}
+ for(const [limit,count] of [[0,0],[2,2],[-1,0]]){const t={field34:3,field28:limit,field134:count};f.api.executePauseGoal(f.owner,t);assert.equal(t.field34,5);}
+ const t={field34:3,field28:3,field134:1};f.world.callNativePetManagerVirtual=(m,slot)=>{assert.equal(slot,0x14);assert.equal(t.field34,0);assert.equal(t.field134,2);};f.api.executePauseGoal(f.owner,t);
+});
+
+test('Metascript plan phase0 preserves argument capture and low-byte SETNE padding',()=>{
+ const f=fixture(),plan={field4:53,field34:0,field30:0,field38:0,field28:489,field2c:0x123400,field14:{a:1},field24:{b:2}};
+ f.world.callNativePetGoalOwnerVirtual=(owner,slot,...args)=>{assert.equal(slot,0x6e0);assert.deepEqual(args,[489,0x123401,plan.field14,plan.field24,1]);plan.field4=91;};
+ f.api.executeMetascriptPlan(f.owner,plan);assert.equal(plan.field34,1);assert.deepEqual(f.events,[]);
+});
+test('Metascript plan early phase redirects and signed common tail call actual manager slots',()=>{
+ const f=fixture();
+ for(const [state,mode,phase,slot,args] of [[0,1,0,0x68,[8]],[1,0,10,0x68,[0]],[1,0,2,0x50,[]],[1,0,3,0x58,[]]]){
+  const p={field4:53,field34:state,field30:mode,field38:phase};let called=false;
+  f.world.callNativePetManagerVirtual=(manager,s,...rest)=>{called=true;assert.equal(s,slot);assert.deepEqual(rest,slot===0x58?[]:[p,...args]);};f.api.executeMetascriptPlan(f.owner,p);assert.equal(called,true);
+ }
+ const p={field4:53,field34:1,field38:-2};f.world.callNativePetManagerVirtual=()=>assert.fail('negative remainder');f.api.executeMetascriptPlan(f.owner,p);
+});
+
+test('Pause and Metascript retain native read ordering around skipped counters and initial state',()=>{
+ const f=fixture(),goal={field34:3,field28:0,get field134(){assert.fail('zero limit skips iteration read');}};
+ f.api.executePauseGoal(f.owner,goal);assert.equal(goal.field34,5);
+ const order=[],plan={get field34(){order.push('state');return 1;},get field4(){order.push('id');return 53;},field38:-1};
+ f.api.executeMetascriptPlan(f.owner,plan);assert.deepEqual(order,['state','id','id']);
+});

@@ -232,4 +232,10 @@ INVENTORY = [{'container': 'Area/Adoption Center.env',
                  'language': '1033',
                  'offset': 5620224,
                  'size': 407968,
-                 'sha256': '3ab7d5f9e14881b3623fa226e7cce64c942bddce4b7a58fabe53801e7f65242a'}]}]
+                 'sha256': '3ab7d5f9e14881b3623fa226e7cce64c942bddce4b7a58fabe53801e7f65242a'},
+                {'type': 'TXT',
+                 'name': 'SOUNDS_CURSOR',
+                 'language': '1033',
+                 'offset': 31504,
+                 'size': 382,
+                 'sha256': 'e44de23251ecfd3c7ccd72fe3b9a6162f560815d39e59bd92016466120f6e294'}]}]

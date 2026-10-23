@@ -1,3 +1,9 @@
+import {createNativeWeatherUpdate,nativeWeatherUpdateHostKind} from './native-weather-update.js';
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
+import {createNativeCursorUpdate} from './native-cursor-update.js';
+import {createNativeDoorUpdate} from './native-door-update.js';
+import {createNativeAdoptionSpriteUpdate} from './native-adoption-sprite-update.js';
+import {createNativeMilkUpdate} from './native-milk-update.js';
 import {nativeStarterToyHostKind} from './native-adoption-starter-toy-construction.js';
 import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
@@ -78,7 +84,7 @@ const sharedKernelServices = [
 //foreign DLL address is insufficient, including ENV's preferred image address.
 const genericAlpoId = actor => {
   const table = actor?.execution?.field0;
-  return table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : table === NATIVE_UTILITY_SPRITE_VTABLES.root ? 211
+  return table===NATIVE_CURSOR_TABLES.root ? 100 : table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : table === NATIVE_UTILITY_SPRITE_VTABLES.root ? 211
     : isNativeAdoptionSpriteTable(table) ? 200 : table === NATIVE_DOOR_TABLES.root ? 204 : null;
 };
 const fail = name => { throw new Error(`Native shared world routing requires ${name}.`); };
@@ -95,14 +101,14 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
   const own = value => { if (nativeRuntimeMemoryFor(value) !== memory) fail('receiver in this world heap'); return value; };
   const utility = actor => actor?.execution?.field0 === NATIVE_UTILITY_SPRITE_VTABLES.root;
   const area = host => host?.field0 === NATIVE_AREA_TABLES.root || host?.field0 === NATIVE_AREA_TABLES.crib;
-  const genericHostTables = [NATIVE_HART_TABLES.host, NATIVE_ADOPTION_SPRITE_TABLES.update, NATIVE_DOOR_TABLES.update];
+  const genericHostTables = [NATIVE_CURSOR_TABLES.update, NATIVE_HART_TABLES.host, NATIVE_ADOPTION_SPRITE_TABLES.update, NATIVE_DOOR_TABLES.update];
   function embeddedOwner(actor, host) {
     own(actor); own(host);
     if (actor?.execution?.field3430 !== host || memory.owner(host) !== memory.owner(actor) ||
         memory.bytes(host).byteOffset - memory.bytes(actor).byteOffset !== 0x3430) fail('native Host receiver at owner+3430');
   }
   function genericHost(actor, host) {
-    if(host?.field0===NATIVE_HART_TABLES.host){embeddedOwner(actor,host);return true;}
+    if(host?.field0===NATIVE_HART_TABLES.host||host?.field0===NATIVE_CURSOR_TABLES.update){embeddedOwner(actor,host);return true;}
     const root = actor?.execution?.field0;
     const expected = nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
       : root === NATIVE_DOOR_TABLES.root ? NATIVE_DOOR_TABLES.update : null;
@@ -151,12 +157,31 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
     ...Object.fromEntries(actorServices.map(name => [name, (actor, ...args) => invoke(factoryFor(actor), name, actor, ...args)])),
     dispatchWorldSpriteUpdate(actor, host, slot, capturedTable = host?.field0) {
       own(actor); own(host);
-      if(nativeStarterToyHostKind(capturedTable)==='milk'&&(slot===0||slot===4)){
+      if(nativeWeatherUpdateHostKind(capturedTable)){
+        embeddedOwner(actor,host);
+        return createNativeWeatherUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+      }
+      if(capturedTable===NATIVE_CURSOR_TABLES.update){
+        embeddedOwner(actor,host);
+        return createNativeCursorUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+      }
+      if(capturedTable===NATIVE_DOOR_TABLES.update){
+        embeddedOwner(actor,host);
+        return createNativeDoorUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+      }
+      if(capturedTable===NATIVE_ADOPTION_SPRITE_TABLES.update){
+        embeddedOwner(actor,host);
+        return createNativeAdoptionSpriteUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+      }
+      const edibleKind=nativeStarterToyHostKind(capturedTable);
+      if(edibleKind){
         embeddedOwner(actor,host);
         const base=createNativeWorldUpdate(null,world).updateScenePhase;
+        if(slot===8){const update=createNativeMilkUpdate(world,base);return edibleKind==='milk'?update.run(actor):update.runEdible(actor);}
+        if(slot!==0&&slot!==4)fail('Host phase0/4/8');
         return slot===0?createNativeAlpoUpdatePhases(actor,world,base,createNativeToyUpdateVirtuals(world)).runInputPhase():createNativePetUpdatePhases(actor,world,base).runHistoryPhase();
       }
-      if(nativeAdoptionBallHostKind(capturedTable)==='yarn'){
+      if(nativeAdoptionBallHostKind(capturedTable)){
         embeddedOwner(actor,host);
         return createNativeAdoptionBallUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
       }

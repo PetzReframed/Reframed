@@ -1,3 +1,5 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeStackEffects} from './native-stack-effects.js';
 import { resolveNativeStack } from "./native-stack-storage.js";
 
 // Original Petz 5.exe SHA256:
@@ -80,6 +82,10 @@ export function createNativeSecondaryPlayback(actor, world) {
     return stackById(records, records.activeStack);
   };
   const call = (name, ...args) => {
+    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)){
+      if(name==="handleStackSoundVerb")return createNativeStackEffects(actor,world).handleSoundVerb(...args);
+      if(name==="skipStackLoop")return createNativeStackEffects(actor,world).skipToEndOfLoop(...args);
+    }
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     const result = world[name](actor, ...args);
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);

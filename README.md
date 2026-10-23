@@ -2,26 +2,26 @@
 
 A ground-up remake of **Petz 5** for modern browsers.
 
-The compatibility target is the original game, **one to one**: pet behavior,
+The compatibility target covers the original game's pet behavior,
 personality and learning, life simulation, breeding, movement, interactions,
 toys, clothing, scenes, hosts, mini-games, rendering, animation, sound and saved
-pet identity. Original rules and quirks are part of that target. This is not an
-animation viewer or a simplified replacement game.
+pet identity. Original rules and quirks are preserved, with confirmed
+original-game defects tracked in the [bug-fix record](docs/bug-fixes.md).
 
 Quality-of-life changes apply to the interface and running the game: modern
 display support, accessible contained menus, local file management, backups and
 optional runtime controls. They must not silently change the underlying gameplay.
 
 `.pet`, `.dog` and `.cat` files must remain compatible with the original game.
-Other assets may be converted to modern formats, as audio already is, and the
+Other assets may be converted to modern formats, and the
 implementation may be modernized while preserving original behavior. See the
 [asset conversion policy](docs/assets-and-running.md#asset-conversion-policy).
 
-**Development status:** the remake is not feature-complete. Recovered native
-subsystems and their integration are at different stages; existing non-equivalent
-runtime paths still need replacement. See the [completion plan](docs/completion-plan.md)
-for the remaining work and the [implementation status](docs/implementation-status.md)
-for current limitations. Component test counts are not a measure of game completion.
+**Development status:** the main application uses a prototype playroom.
+Native actor/world integration is tested separately with original resources;
+complete gameplay integration remains in progress. See the
+[implementation status](docs/implementation-status.md) for supported behavior
+and limitations, and the [completion plan](docs/completion-plan.md) for remaining work.
 
 ## Run locally
 
@@ -65,8 +65,8 @@ for verification, upgrades and alternate asset locations.
 | [`tools/`](tools/) | Development, conversion and reconstruction utilities. |
 | [`docs/`](docs/) | Architecture, engine/format documentation, evidence and the completion plan. |
 
-The implementation runs new code; it does not stream, embed or execute the
-original Windows game. Original resources remain data, separate from engine code.
+The browser executes the reconstructed engine. The original Windows game is
+not a runtime dependency; its resources remain data, separate from engine code.
 
 ## Documentation
 
@@ -80,6 +80,7 @@ original Windows game. Original resources remain data, separate from engine code
 - [Game interface and runtime controls](docs/game-ui.md)
 - [Local files, backups and recovery](docs/file-storage.md)
 - [Testing and fidelity validation](docs/testing.md)
+- [Original Petz 5 bug fixes](docs/bug-fixes.md)
 
 ## Development
 
@@ -93,11 +94,10 @@ Original-resource tests require locally supplied assets. Browser integration
 tests have separate prerequisites and use isolated browser contexts. See the
 [testing guide](docs/testing.md) for those commands and evidence requirements.
 
-Changes to gameplay must be grounded in the original implementation and connected
-to the real runtime. Preserve shared state, random-number ordering, action
-completion, resource ownership and save behavior. Do not replace an unsupported
-native path with an invented animation, statistic update or success result.
-Test fixtures are development tools, not game features or replacement assets.
+Gameplay changes require original evidence and regression coverage for shared
+state, random-number ordering, action completion, resource ownership and saves.
+The testing guide distinguishes component checks from application integration
+and original-game parity.
 
 ## Original resources and attribution
 
@@ -106,5 +106,5 @@ repository. Supply files you are entitled to use and keep the original installat
 and saves intact. Asset decoding does not grant redistribution rights.
 
 External references and their attribution are recorded in the
-[source catalog](docs/references.md). Reconstruction evidence and detailed
-implementation notes belong in [the documentation](docs/README.md), not this README.
+[source catalog](docs/references.md). Technical specifications and reconstruction
+evidence are available in [the documentation](docs/README.md).

@@ -264,6 +264,7 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
       if (!(type === "BMP" && names.has(name)) && !(includeLnz && type === "LNZ") &&
           !(includeStartup && ["BHD", "BDT", "SCP", "TXT"].includes(type)) &&
           !(includeStartup && index === 0 && ["SPR", "BMP"].includes(type)) &&
+          !(includeStartup && index === 1 && type === "BMP" && name === "LOGO") &&
           !(includeStartup && index === 0 && ((type === "6" && name === "63") ||
             (type === "10" && name === "1003")))) fail("undeclared resource identity");
       const key = `${type}:${name}`;

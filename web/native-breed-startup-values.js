@@ -48,6 +48,11 @@ const moduleTables = new WeakMap();
 export function isNativeBreedVtable(value) {
   return Boolean(value?.module && moduleTables.get(value.module)?.vtable === value);
 }
+export function getNativeBreedVtableEvidence(value) {
+  if (!isNativeBreedVtable(value)) return null;
+  const digest = moduleTables.get(value.module).digest;
+  return NATIVE_BREED_STARTUP_EVIDENCE.find(row => row.sha256 === digest) ?? null;
+}
 const fail = detail => { throw new Error(`Native breed startup requires ${detail}.`); };
 
 export async function createNativeBreedStartupValues(moduleOwner, moduleBytes, world) {

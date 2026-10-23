@@ -1,3 +1,4 @@
+import {createNativeAdoptionAreaUpdate} from './native-adoption-area-update.js';
 import {createNativeWorldAdmission} from './native-world-admission.js';
 import {createNativeAdoptionAreaLifecycle} from './native-adoption-area-lifecycle.js';
 import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
@@ -112,7 +113,7 @@ export function createNativeWorldUpdate(shell, world) {
   function dispatchScene(receiver, slot, sprite = null) {
     object(receiver, "scene receiver");
     if (receiver.field0 === NATIVE_WORLD_SCENE_VTABLE) updateScenePhase(receiver, slot);
-    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&isNativeAdoptionAreaTable(receiver.field0)&&(slot===0||slot===4))updateScenePhase(receiver,slot);
+    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&isNativeAdoptionAreaTable(receiver.field0)){if(slot===8)createNativeAdoptionAreaUpdate(world,updateScenePhase).run(receiver);else updateScenePhase(receiver,slot);}
     else if (sprite === null && world.dispatchWorldSceneUpdate === undefined &&
         (receiver.field0 === NATIVE_AREA_TABLES.root || receiver.field0 === NATIVE_AREA_TABLES.crib)) {
       if (slot === 8) createNativeAreaUpdate(world, updateScenePhase).runUpdate(receiver);

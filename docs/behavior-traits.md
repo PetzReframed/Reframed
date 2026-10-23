@@ -9,7 +9,7 @@ with review dates, access limitations and distinctions from native evidence.
 This milestone follows the workbook's trait names into native Petz 5 data and
 implements a shared **temporary-modifier update** and the explicit
 **GetTraitValue2 value-field read path**, not a personality engine.
-Native range mapping now consumes that same source/local read projection.
+Native range mapping consumes that same source/local read projection.
 The save inspector also decodes stored association memory and exposes its
 normalized native lookup and personality-attitude projection separately from
 live goal selection.
@@ -308,7 +308,7 @@ modes, while retaining the existing idle, storage, mobile and sniff-playback che
 
 ## Saved behavior snapshots
 
-The `/pets` inspector now has a separate **Inspect saved behavior-trait
+The `/pets` inspector has a separate **Inspect saved behavior-trait
 snapshot** option. It reads the whole local file, verifies the existing header
 and delimiter-framed payload checksums, includes LNZ/brain inspection, and
 displays all 22 saved behavior records and the 41 raw sprite-attitude records.
@@ -451,7 +451,7 @@ than reordering them into a guessed textual UUID convention.
 The shared integer-vector writer is `0x533a20..0x533a68`. Sprite and goal rows
 have runtime strides `0x24` and `0x14`, respectively; those are not serialized
 row sizes. Affinity fields retain raw runtime-offset names `field10`,
-`field14`, `field18`, `field1c`, and `flag20`. Native readback now identifies
+`field14`, `field18`, `field1c`, and `flag20`. Native readback identifies
 `field10`/`field14` as the base affinity type/modifier and `field18`/`field1c`
 as the temporary pair. Any nonzero `flag20` selects temporary fields.
 The first matching GUID wins; no match returns type 1/modifier 0.
@@ -460,7 +460,7 @@ Raw fields are preserved; temporary-affinity update/expiry is not simulated.
 Association timestamps are not the omitted `DataValue` runtime stamp.
 
 The [native food-acceptance projection](sprites.md#native-food-acceptance-and-placement-policy)
-now uses sprite-attitude records **7**, **40**, then conditionally **39**.
+uses sprite-attitude records **7**, **40**, then conditionally **39**.
 Record 7 supplies categorical membership, record 40 the local need threshold,
 and record 39 a lowest-set-bit policy (not a random choice).
 `GetSpriteAttitude` uses source-updating `DataValue::operator=`; it preserves
@@ -518,7 +518,7 @@ This raw association bias is **not the final personality attitude or goal
 weight**. `Personality::GetAttitudeTowardsGoal`, `0x52fd00..0x52fe1c`, combines
 `BehaviorDescriptor::Similarity` with this lookup and clamps the result to
 0..100. The [getter-specific projection below](#projected-personality-goal-attitude)
-now resolves its similarity contribution. Sprite similarity and active
+resolves its similarity contribution. Sprite similarity and active
 affinity readback are also implemented in the linked sprite guide.
 Full caller/context resolution and affinity update lifecycles remain separate work.
 The inspector does not learn, advance clocks,
@@ -529,7 +529,7 @@ write storage, upload saves or change gameplay/appearance.
 - Installed script harness: **186/186** groups passed, including five
   association groups covering ordering, duplicates, wrapping, signed timestamps,
   targeted lookup, native absence, empty-key faults and input/budget validation.
-- Save harness: **46/46** groups passed, including four new groups covering all
+- Save harness: **46/46** groups passed, including four groups covering all
   serialized sections, signed fields, offsets, every truncated matrix prefix,
   trailing bytes, malformed counts/links and older-mode independence.
 - Original-copy harness: **9/9** groups passed.
@@ -546,7 +546,7 @@ write storage, upload saves or change gameplay/appearance.
 
 ## Projected personality goal attitude
 
-The association form now has a separate, default-off **Also project native
+The association form has a separate, default-off **Also project native
 personality attitude** checkbox. The raw association result remains visible,
 alongside the similarity contribution, signed sum and clamped attitude.
 Changing inputs invalidates the result; file/mode changes and clearing a
@@ -632,7 +632,7 @@ request priority or the final goal-request weight, nor update learned memory.
 
 ### Verification
 
-Four new script groups cover both branches, complete result shape,
+Four script groups cover both branches, complete result shape,
 non-mutation, duplicate/order preservation, clamp boundaries, signed overflow,
 native absence and explicit faults. **173/173** installed script groups,
 **46/46** save groups and **9/9** original-copy groups pass.
@@ -649,13 +649,13 @@ all 3,355 independent range comparisons.
 
 ## Goal-token resolution and executable class labels
 
-The inspector now labels saved goal keys and offers code/name suggestions
+The inspector labels saved goal keys and offers code/name suggestions
 from [`NATIVE_GOAL_LABELS`](../web/native-goals.js). The catalog contains
 **108 verified executable goal classes**, the additional Back Yard library
 class documented below, and the reserved code 20000
 (`No specific goal`). It is an immutable lookup table, **not a goal registry**.
 Unmapped valid codes still work numerically. The four former catalog gaps
-(20044, 20050, 20077 and 20078) are now identified through constructor calls
+(20044, 20050, 20077 and 20078) are identified through constructor calls
 and RTTI in the [default registration trace below](#native-default-registry-snapshot),
 not inferred from neighboring codes.
 
@@ -775,7 +775,7 @@ GUIDs, bad codes/indices and oversized registries fail explicitly.
 
 The helper is a research API for future callers, not a live registry loader or
 a serialized GoalToken decoder. The existing inspector intentionally continues
-to use saved target identifiers directly. The default startup goal order is now
+to use saved target identifiers directly. The default startup goal order is
 available as a separate opt-in snapshot below. Later registration changes,
 browser world-object classification/identity and scheduling still need reconstruction;
 constructing a fake registry from the catalog or saved-key order would be wrong.
@@ -793,12 +793,12 @@ constructing a fake registry from the catalog or saved-key order would be wrong.
   pets, usable unmapped codes, raw-data preservation and the visible 390px
   layout. Existing 310 association, 310 attitude, cancellation/privacy and
   3,355 range comparisons pass.
-- The static-route/header unittest passes with the new module route; the
+- The static-route/header unittest passes with the module route; the
   restarted local server serves the module successfully.
 
 ## Native default registry snapshot
 
-The association form now offers **Resolve the goal index using a native
+The association form offers **Resolve the goal index using a native
 registry snapshot**, off by default. Its default scenario resolves indices against the verified
 startup identity snapshot, then uses the existing saved target and association/
 attitude operations. Direct code entry is disabled and ignored in this mode;
@@ -897,7 +897,7 @@ An independent native disassembly/RTTI comparison checked **every one of the
 checked that normal branches do not skip constructor calls and that no early
 return bypasses registrations.
 
-Five new script groups cover startup membership/index fixtures, replaying
+Five script groups cover startup membership/index fixtures, replaying
 registrations, duplicate and cross-library behavior, appending the omitted
 class, first-match order, independent copies, malformed identities and the
 exact budget boundary. **186/186** script groups, **46/46** save groups and
@@ -973,7 +973,7 @@ Back Yard image base: **`0x10000000`**. Source SHA-256:
 
 This is an area-initialization callback, not evidence that barking happens
 whenever the area loads. The [event-response projection below](#distant-dog-event-response)
-now covers its filter and goal dispatch, but not live scheduling or sound playback.
+covers its filter and goal dispatch, but not live scheduling or sound playback.
 The earlier vtable attribution started at the adjacent secondary table
 `0x10006a14` (subobject offset `0xae8`). Its apparent `+0x3c` crossed into the
 primary table; the callback address was correct, but the slot attribution was not.
@@ -1018,7 +1018,7 @@ events, earlier registrations, cross-library keys, resolved class codes and
 association/attitude composition. **186/186** script, **46/46** save and
 **9/9** original-copy groups pass.
 
-Edge checks both pet files with the new 109-choice snapshot (108 identities
+Edge checks both pet files with the 109-choice snapshot (108 identities
 plus -1), class labels/results, valid-selection preservation, unavailable-index
 errors, recovery, disabled controls and visible 390px layout. Existing 310
 association, 310 attitude and 3,355 range comparisons, source-file preservation,
@@ -1143,7 +1143,7 @@ Equality is not enough. These are patch-attempt gates, not the frequency of
 the distant-dog sound or event.
 
 The [patch-gate projection below](#back-yard-patch-gate-and-unavailable-script)
-now covers slot selection and these timing/state writes from explicit inputs.
+covers slot selection and these timing/state writes from explicit inputs.
 World matching, downloaded action installation, the stimulus producer and
 autonomous playback remain unimplemented. The lab's checkbox supplies a clearly
 labeled synthetic load/patch result, not evidence of available script data.
@@ -1157,7 +1157,7 @@ It is independent of the selected breed and never loads scripts or starts audio.
 Both native calls remain separately available; the UI only shows the execution
 projection when the filter is nonzero, without claiming to select a winning goal.
 
-Nine added script groups cover all gates, output-write order, all **32768**
+Nine script groups cover all gates, output-write order, all **32768**
 random samples, sequential source decay, matcher branches and native arithmetic
 faults, status handling and exact dispatch output. **195/195** installed script
 groups pass. The extended Edge check independently compares **8262** copied-trait
@@ -1339,7 +1339,7 @@ patch-result probe is preserved. The UI clearly warns that the requested
 script was not found in the supplied installation; no success choice implies
 that it exists or has played.
 
-Seven added script groups cover slot aliasing/last-match behavior, all world
+Seven script groups cover slot aliasing/last-match behavior, all world
 gates, the exact 180-tick boundary, unsigned wrap, independent clock samples,
 failed-attempt stamp retention, retry timing, goal composition, copy isolation
 and explicit errors. **202/202** installed script groups pass. The extended
@@ -1354,4 +1354,4 @@ Complete structural save/genome decoding; native trait acquisition and inheritan
 remaining per-trait effects and thresholds; other `DataValue` lifecycles and live caller
 scheduling; toy-property filters; live personality attitudes and goal feedback.
 The spreadsheet's quirks are useful questions to investigate, not formulas to
-encode merely because the labels now match.
+encode merely because the labels match.

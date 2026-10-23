@@ -1,3 +1,4 @@
+import {NATIVE_CURSOR_TABLES} from '../web/native-cursor-construction.js';
 import {NATIVE_HART_TABLES} from '../web/native-hart-construction.js';
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -166,4 +167,8 @@ test('canonical Hart participates in ID screening through live unavailable byte'
  hart.execution.flag1c8=1;assert.equal(f.api.getUniqueId(100),100);
  hart.execution.field0={module:{},rva:0x1bb3d8};
  assert.throws(()=>f.api.getUniqueId(100),/isAlpoRegistryActorUnavailable/);
+});
+
+test('canonical Cursor participates in ID screening without accepting forged root addresses',()=>{
+ const cursor=actor(100);cursor.execution.field0=NATIVE_CURSOR_TABLES.root;const f=fixture([cursor]);assert.equal(f.api.getUniqueId(100),101);cursor.execution.flag1c8=1;assert.equal(f.api.getUniqueId(100),100);cursor.execution.field0={address:0x5b64c8};assert.throws(()=>f.api.getUniqueId(100),/isAlpoRegistryActorUnavailable/);
 });

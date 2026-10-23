@@ -117,3 +117,12 @@ test('hover candidate row zero keeps canonical byte-backed links through tempora
   assert.equal(f.heap.diagnostics().heapAllocations, before);
   assert.equal(f.heap.stackDiagnostics().frames, 0);
 });
+
+test('sixtieth tick defaults to actual384 query and retires both nested vectors',()=>{
+ const f=fixture();delete f.world.invokeNativePetSocialVirtual;
+ f.scene.field114=0;f.scene.field110=[];f.pet.execution.field3e1c=60;
+ const before=f.heap.diagnostics().heapAllocations;
+ f.api.handleSocialAwareness(f.pet);
+ assert.equal(f.heap.diagnostics().heapAllocations,before);
+ assert.equal(f.heap.stackDiagnostics().frames,0);assert.deepEqual(f.events,[]);
+});

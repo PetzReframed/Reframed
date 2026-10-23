@@ -2,11 +2,11 @@
 
 [Docs index](README.md) | [Pictures and notes](visual-notes.md)
 
-Latest reference additions: **2026-10-23**. Earlier reviews retain their own
-dates and pinned revisions below; adding a source does not revalidate earlier
-entries. No external program was installed or executed for these additions.
+Reference review dates and pinned revisions are recorded below. Repository
+reviews inspect source and documentation; they do not establish runtime
+compatibility or authorize reuse beyond the cited licenses.
 
-## User-shared repositories
+## Repositories
 
 ### Deus Hex
 
@@ -38,18 +38,17 @@ entries. No external program was installed or executed for these additions.
 
 ### PetzA
 
-- User-shared fork: [mnemoli/PetzA](https://github.com/mnemoli/PetzA).
-- Inspected revision: `a8ff750cf4af7b5021542a729599ee7d23ae1824`
-  (same revision as the earlier project review).
+- Fork: [mnemoli/PetzA](https://github.com/mnemoli/PetzA).
+- Inspected revision: `a8ff750cf4af7b5021542a729599ee7d23ae1824`.
 - **Contains:** a Delphi native-game add-on. Its inherited README describes
   menus, brain sliders, game speed, family-tree trimming, profiles, breeding
   controls and photo features for several Petz/Babyz versions.
-- **Previously used evidence:** [petzaunit.pas](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas)
+- **Implementation evidence:** [petzaunit.pas](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas)
   corroborates brain-channel names;
   [petzclassesunit.pas](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzclassesunit.pas)
   provides version-specific class/field research; `sliderbrainunit.pas`
   provides slider behavior and bounds.
-- **Newly inspected:** [paletteswapunit.pas](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/paletteswapunit.pas)
+- **Palette implementation:** [paletteswapunit.pas](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/paletteswapunit.pas)
   reads palette entries from BMPs, enumerates `resource/palettes` recursively,
   uses byte palette IDs, rejects more than 255 discovered BMP files, and
   treats a palette named `petz` specially.
@@ -70,8 +69,8 @@ entries. No external program was installed or executed for these additions.
 
 ### LnzLive
 
-- User link: [tabbzi/LnzLive](https://github.com/tabbzi/LnzLive).
-- Earlier review: `b14b8771997df606d867bacc17941b48cd344268`.
+- Source: [tabbzi/LnzLive](https://github.com/tabbzi/LnzLive).
+- Inspected revision: `b14b8771997df606d867bacc17941b48cd344268`.
 - **Contains:** an LNZ editor/rendering reference with a custom Godot 3.2
   engine, GDScript, ball/line/paintball/polygon shaders, animation resources,
   palette work and Babyz support inherited through its fork history.
@@ -81,14 +80,14 @@ entries. No external program was installed or executed for these additions.
   saves. Direct game-file loading was listed as planned at the reviewed revision.
 - **Useful for:** comparing rendering stages and LNZ interpretation, not
   native AI or a ready-made browser runtime.
-- **Reuse status:** project-wide permission was not established in the earlier
+- **Reuse status:** project-wide permission has not been established by the cited
   review. No implementation/assets copied; dependency licenses alone do not
   establish the project's license.
 
 ### OpenPetz
 
-- User link: [OpenPetz/OpenPetz](https://github.com/OpenPetz/OpenPetz).
-- Earlier review: `6ea7ddf76ba7d4f323605fe09ce761280fa92658`.
+- Source: [OpenPetz/OpenPetz](https://github.com/OpenPetz/OpenPetz).
+- Inspected revision: `6ea7ddf76ba7d4f323605fe09ce761280fa92658`.
 - **Contains at that revision:** a partial Godot 4.3/C# project with rendering,
   texture/fuzz/paintball, motion-controller ("Fudger") and SCP-format research.
   The reviewed LNZ path used placeholder data; the demo looped a fixed
@@ -97,32 +96,32 @@ entries. No external program was installed or executed for these additions.
 - **Already useful here:** initial SCP layout/opcode leads, subsequently checked
   against local game data for this project's independent decoder.
 - **Boundary:** not a completed replacement engine or a drop-in web build.
-- **Reuse status:** no license file was found in the earlier tree review;
+- **Reuse status:** no license file was found in the inspected revision;
   no source/assets copied. This is a revision-specific finding, not a claim
   that upstream can never change its licensing or implementation.
 
 ## Related format research retained from earlier work
 
-These are supporting references, not all direct user submissions.
+These references provide supporting format and implementation research.
 
 | Source | What it contains / why it matters | Evidence boundary |
 |---|---|---|
-| [thenickdude/petz-common](https://github.com/thenickdude/petz-common/tree/c456eb5ea36fd62f250e45e47bad6139268fc830) | PetzA submodule. `petdecoder.pas` separates LoadInfo, miscellaneous state, adult/child LNZ, genome, family tree and picture sections. | Earlier pinned review at `c456eb5ea36fd62f250e45e47bad6139268fc830`; a roadmap, not proof that every section is decoded here. No `.pet` samples were found in that tree. Check its own license before implementation reuse. |
-| [thenickdude/petz-file-formats](https://github.com/thenickdude/petz-file-formats), especially [animations](https://github.com/thenickdude/petz-file-formats/tree/master/animations) | Community binary-format descriptions, including animation directories/frames. | Earlier reference; local sampled BDT payloads corroborated the described BHD/BHT layout. Our parser uses the Python standard library independently. |
-| [faebots/PetzNET](https://github.com/faebots/PetzNET) | Library documenting breed/LNZ support. | Earlier catalog entry, not a runtime dependency; no new code-level review or blanket compatibility claim in this pass. |
-| [LNZ wiki](https://petz.miraheze.org/wiki/LNZ) | Community field/section documentation. | Earlier corroboration for installed LNZ structures; version and breed overrides still matter. |
+| [thenickdude/petz-common](https://github.com/thenickdude/petz-common/tree/c456eb5ea36fd62f250e45e47bad6139268fc830) | PetzA submodule. `petdecoder.pas` separates LoadInfo, miscellaneous state, adult/child LNZ, genome, family tree and picture sections. | Inspected revision `c456eb5ea36fd62f250e45e47bad6139268fc830`; a roadmap, not proof that every section is decoded here. No `.pet` samples were found in that tree. Check its own license before implementation reuse. |
+| [thenickdude/petz-file-formats](https://github.com/thenickdude/petz-file-formats), especially [animations](https://github.com/thenickdude/petz-file-formats/tree/master/animations) | Community binary-format descriptions, including animation directories/frames. | Format reference; local sampled BDT payloads corroborated the described BHD/BHT layout. Our parser uses the Python standard library independently. |
+| [faebots/PetzNET](https://github.com/faebots/PetzNET) | Library documenting breed/LNZ support. | Catalog reference, not a runtime dependency; code-level compatibility has not been established. |
+| [LNZ wiki](https://petz.miraheze.org/wiki/LNZ) | Community field/section documentation. | Corroboration for installed LNZ structures; version and breed overrides still matter. |
 | [LNZ Pro field guide](https://petz.filthyhippie.net/lnz-pro-101.html) | Hexing/field guidance, including Add Ball and Linez. | Reference terminology is useful; actual rows and native behavior remain authoritative for this port. |
 
-## User-shared community mechanics pages
+## Community mechanics pages
 
-Links supplied and initially checked **2026-10-16**:
+Links initially checked **2026-10-16**:
 
 | Source | Research use / inspection boundary |
 |---|---|
 | [Thor's Trick Reference](https://thorzpetz.neocities.org/downloadz/tricks/reference) | The introduction describes extracted cat/dog trick data grouped by toy and direction, with acrobatic annotations and credit to Reflet. Useful as a lead for trick/action mappings; individual table entries have not been checked against this executable. |
 | [Yabiko breeding guide](https://reflettage.wixsite.com/yabiko/breeding-guide) | Community explanations of inherited body parts, scales and marking factors. Useful for genetics and appearance hypotheses, not an independently verified native formula. |
 | [Yabiko behavior traits](https://reflettage.wixsite.com/yabiko/behavior-traits) | Describes 22 ordered behavior traits and breed-dependent initialization. Cross-reference with our pinned native trait table and saved-state tests before extending behavior. |
-| [Yabiko toy adjectives](https://reflettage.wixsite.com/yabiko/toy-adjectives) | User-supplied lead for toy descriptors. Initial automated retrieval returned a Wix HTML shell rather than readable article content; detailed claims remain unreviewed. |
+| [Yabiko toy adjectives](https://reflettage.wixsite.com/yabiko/toy-adjectives) | Research lead for toy descriptors. Initial automated retrieval returned a Wix HTML shell rather than readable article content; detailed claims remain unreviewed. |
 | [Yabiko scripts / SCP](https://reflettage.wixsite.com/yabiko/scripts-scp) | Community observations about script headers and transition-table indexing. Compare with the existing native script decoder, selector and transition evidence; the page also includes author hypotheses. |
 
 These are secondary research leads, not version-pinned specifications. The
@@ -221,7 +220,7 @@ when turning observations into tests or implementation changes.
 - **Useful for:** drive balancing, environment/object descriptors, frustration
   and history, genetics and mutations, artist-authored animation, and a Petz 4
   scanline-fuzz lead.
-- **Provenance limit:** the screenshots are user-supplied interview excerpts,
+- **Provenance limit:** the screenshots are interview excerpts,
   not independently authenticated statements or a complete transcript.
   Automated retrieval of the thread returned a reader's response, not the
   complete interview. The interview summaries rely on the supplied images;
@@ -229,7 +228,7 @@ when turning observations into tests or implementation changes.
 
 ## Palette resources
 
-- User link: [Phantasmagoria palette masterlist](https://phantasmagoriapetz.neocities.org/palettesite/palettes).
+- Source: [Phantasmagoria palette masterlist](https://phantasmagoriapetz.neocities.org/palettesite/palettes).
 - **Contains:** a curated list of community indexed BMP palettes, previews,
   texture-chart resources and links to palette-making tools and the PetzA fork.
   The page displays 243 palettes and a last-update date of 2025-06-18.
@@ -260,7 +259,7 @@ when turning observations into tests or implementation changes.
   [palette-making BMP template](https://phantasmagoriapetz.neocities.org/palettesite/textureref.bmp)
   and an [original-palette texture preview](https://phantasmagoriapetz.neocities.org/palettesite/petz_ref.png),
   plus a corresponding preview for each catalog entry.
-  The [new user-supplied texture/color chart](visual-notes.md#texture-and-color-reference-chart)
+  The [texture/color chart](visual-notes.md#texture-and-color-reference-chart)
   is documented separately; its exact identity with either website file has
   not been established.
 - Follow-up: [author's palette-swap guide](https://ratshack.neocities.org/text/petz/paletteswapguide).
@@ -275,7 +274,7 @@ when turning observations into tests or implementation changes.
   reconstructs native coat remapping. It does not implement PetzA's external
   palette selection, `[Palette]` extension, unlocking or modified draw hooks.
 
-## User-shared multi-sheet workbooks
+## Multi-sheet workbooks
 
 The [workbook catalog](spreadsheets.md) documents full local XLSX snapshots
 of both Google Sheets links, not just the initially selected tabs:

@@ -49,7 +49,7 @@ import { createNativePetScriptLoading } from '../web/native-pet-script-loading.j
 const base64 = value => Uint8Array.from(atob(value), c => c.charCodeAt(0));
 const encode = value => Uint8Array.from(value, c => c.charCodeAt(0) & 255);
 const decode = value => Array.from(value, c => String.fromCharCode(c)).join('');
-export async function runNativeStartupFixture({source,assert,digest}, fullBootstrap=false, withAdoption=false, afterStartup=null, shellMode=0, beforeStartup=null) {
+export async function runNativeStartupFixture({source,assert,digest,installAudioPlatform=null}, fullBootstrap=false, withAdoption=false, afterStartup=null, shellMode=0, beforeStartup=null) {
   const payload=source.startup;
   const provider = await createNativeStartupResourcesFromPayload({ payload, breedId: payload.breedId });
   const adoption = withAdoption ? await createNativeAdoptionResourcesFromPayload({payload:source.adoption,moduleRegistry:provider.moduleRegistry}) : null;
@@ -210,6 +210,8 @@ export async function runNativeStartupFixture({source,assert,digest}, fullBootst
       return 0;
     },
   });
+  // Install real audio after the baseline COM inputs and before native Mixer construction.
+  if (installAudioPlatform) await installAudioPlatform({world,heap,shell,provider,comCalls});
   if (fullBootstrap) {
     const petRegistry=createNativePetRegistry(world,heap.registerStaticStorage(new Uint8Array(0x1c)));
     petRegistry.bind();petRegistry.constructDescriptors();petRegistry.constructInfos();

@@ -1,3 +1,4 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import { createNativeTextureImages, copyNativeTextureBytes, NATIVE_TEXTURE_VTABLE } from "./native-texture-images.js";
 import { createNativeTextureDibDrawing } from "./native-texture-dib-drawing.js";
 import { createNativeTextureSprite } from "./native-texture-sprite.js";
@@ -41,6 +42,15 @@ function tail(bytes, offset) {
 
 export function createNativeTextureDrawing(world) {
   const call = (name, ...args) => {
+    if (world?.[name]===undefined && args[0]?.field0?.address===0x5aa34c) {
+      const surface=args[0],heap=nativeRuntimeMemoryFor(surface);if(!heap)fail('shared XDrawPort');const b=heap.bytes(surface),d=new DataView(b.buffer,b.byteOffset,b.length),out=args[1];
+      if(name==='getNativeTextureOrigin'){out.field0=d.getInt32(12,true);out.field4=d.getInt32(16,true);return out;}
+      if(name==='getNativeTextureRectangle'){out.field0=0;out.field4=0;out.field8=d.getInt32(20,true);out.fieldc=d.getInt32(24,true);return out;}
+      if(name==='getNativeTextureStride')return d.getInt32(28,true);
+      if(name==='lockNativeTexturePixels')return heap.readPointer(surface,0x94);
+      if(name==='unlockNativeTexturePixels')return;
+      if(name==='getNativeTextureBitDepth')return d.getInt32(8,true);
+    }
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name].call(world, ...args);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);

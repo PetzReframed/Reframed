@@ -549,6 +549,35 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing startup resource"})
 
+    def test_native_sound_resources_contract(self):
+        payload = {"version": 1, "scope": "sound-playback-cat", "modules": []}
+        with patch("petz.server.native_sound_resource_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-sound-resources/cat") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+            self.assertEqual(packet.call_args.args[1], "cat")
+            for path in ("/api/native-sound-resources/foreign", "/api/native-sound-resources/cat/extra", "/api/native-sound-resources/cat?path=private"):
+                with self.fetch(path) as response:
+                    self.assertEqual(response.status, 400)
+            self.assertEqual(packet.call_count, 1)
+
+    def test_native_font_resources_contract(self):
+        payload = {"format": "petz-gdi-font-v1", "fonts": [{"size": 1, "style": 1}]}
+        with patch("petz.server.load_native_font_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-font-resources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+            self.assertEqual(packet.call_args.args[0].name, "native-fonts.json")
+            for path, code in (("/api/native-font-resources?path=private", 400),
+                               ("/api/native-font-resources/extra", 404)):
+                with self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.load_native_font_packet", side_effect=AssetError("Missing converted fonts")):
+            with self.fetch("/api/native-font-resources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing converted fonts"})
+
     def test_native_adoption_resources_contract(self):
         payload = {"version": 1, "scope": "adoption-startup-resources", "modules": []}
         with patch("petz.server.native_adoption_resource_packet", return_value=payload) as packet:

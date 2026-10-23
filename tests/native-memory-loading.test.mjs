@@ -1,3 +1,4 @@
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativeMemoryLoading } from "../web/native-memory-loading.js";
@@ -346,4 +347,11 @@ test("BHD default now performs real lookup, resource copy, header validation and
   assert.equal(node.field164.fieldc, 0);
   assert.notEqual(node.field164.field18.bytes, header);
   assert.equal(labels(f).includes("resource-free"), true);
+});
+
+test('WAV fallback reads live shared Shell module pointer vector and reloads it after lookup',()=>{
+ const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),first=heap.hostServices.allocateNativePetConstruction(8),second=heap.hostServices.allocateNativePetConstruction(8),next={};
+ heap.writePointer(first,0,f.sound);heap.writePointer(first,4,f.extra);heap.writePointer(second,0,f.sound);heap.writePointer(second,4,next);f.globals.field528=first;f.globals.field52c=2;const seen=[],resource={};
+ f.world.findResource=(module,name,type)=>{seen.push(module);assert.equal(name,'KPLAY1');assert.equal(type,'WAV');if(module===f.sound)f.globals.field528=second;return module===next?resource:null;};
+ const module={},out={};f.api.findResource('\\ptzfiles\\cat\\kplay1.WAV'.replace('kplay1','KPLAY1'),module,out,null);assert.deepEqual(seen,[f.base,f.sound,next]);assert.equal(module.value,next);assert.equal(out.value,resource);
 });

@@ -108,7 +108,7 @@ browser. An empty successful trace is reported without requesting geometry.
 
 ### Global yaw drift
 
-The bounded runner now applies `setFudgerDrift2` for channel **0**, the
+The bounded runner applies `setFudgerDrift2` for channel **0**, the
 whole-sprite Y rotation channel. Native angles use **256 units per turn**.
 Each emitted frame advances yaw by the current signed drift, with signed
 32-bit addition followed by normalization to -128 through +128. Both signed
@@ -181,8 +181,8 @@ The lab shows final controller
 state separately from each displayed frame's step. Completion directives do not
 rewrite the recorded frames.
 
-**Try CAT action 1, variant 0, seed 1, transitions off.** It now runs instead of
-rejecting its enable command. Its cues occur on displayed frames 3, 11, 13 and
+**CAT action 1, variant 0, seed 1, transitions off** accepts its enable
+command. Its cues occur on displayed frames 3, 11, 13 and
 21. Because this isolated action supplies no target, enabling aim must not
 invent a turn. Tests additionally give that unchanged original action a target
 from a clearly synthetic caller and verify the resulting accelerated rotation
@@ -193,7 +193,7 @@ matched original-game captures. JavaScript uses binary64 arithmetic, not an x87
 extended-precision emulator; edge-case numerical parity is not claimed.
 World-target selection, predictive positional alignment and all
 anatomical channels remain unsupported. The verified no-setup alignment rules
-below now allow DOG action 291 variant 9 to execute its child action 288.
+below allow DOG action 291 variant 9 to execute its child action 288.
 The renderer, preview timing and main playroom retain their existing limits.
 
 ### Timed yaw alignment and setup/go/stop
@@ -342,7 +342,7 @@ is the **chest**, not a paw: CAT ball **6**, DOG ball **50**. Negative or
 out-of-range explicit indices select the resolved default. Added balls are
 outside this selector's base-skeleton range; hidden base balls remain usable.
 
-The model API now supplies `defaultGlueBall` and one `frameHeadings` value per
+The model API supplies `defaultGlueBall` and one `frameHeadings` value per
 pose. Headings use the raw neck-to-butt X/Z vector, before breed moves and
 attachments: CAT neck/butt **36/3**, DOG **54/49**. The signed 32-bit squared
 length must be at least **500**; otherwise the API reports `null`. A valid
@@ -438,7 +438,7 @@ These are frame positions in the emitted trace, not verified native timing.
 Cue flags in the **research trace runner** remain signals only: that runner
 does not dispatch them to sound, footsteps or other world-effect consumers.
 The separate native primary/contact adapters forward verified contact requests
-to an explicitly supplied sink. The DownloadArea adapter now selects native
+to an explicitly supplied sink. The DownloadArea adapter selects native
 sound and foot-sprite requests; their live resource/playback/sprite lifecycles
 remain unfinished. The lab never substitutes invented sounds or effects.
 
@@ -456,7 +456,7 @@ from state 40 to 130, then executes action 12 to reach state **116**. The result
 is **23 frames**: eight from the connecting action and fifteen from the selected
 action, rather than just the selected action's fifteen frames.
 
-Cue-bearing bridges now work too: from state **130**, **CAT action 10** inserts
+Cue-bearing bridges work too: from state **130**, **CAT action 10** inserts
 action **525**, producing **17 frames**. Both cues 19 and 20 are present on
 displayed frame 9, and the final state is 130.
 
@@ -549,7 +549,7 @@ No original implementation or extracted binary payload is bundled.
   request inside primary frame dispatch. Native `0x48492f..0x4849df` consumes
   an intermediate frame, applies normal movement then heading correction and
   glued movement, saves the reference state and jumps back to dispatch.
-  `stepNativePrimaryDispatch` now wires both movement paths and the reference
+  `stepNativePrimaryDispatch` wires both movement paths and the reference
   lifecycle into the shared executor; the command-only entry point intentionally
   remains bounded and does not consume alignment requests.
 - `UpdateRequestedFudgerList`, `0x4813a0`, selects 59 individual channels,
@@ -609,12 +609,12 @@ No original implementation or extracted binary payload is bundled.
   `RestoreFromClone` (`0x47c5d0`) before computing screen-position correction.
   `ProcessAlignRequest`, `0x4816f0`, applies that correction to the sprite rect.
   The clone/predict/restore path is **not implemented**; the separate
-  `stepNativePostGeometryMotion` adapter now advances explicit initialized
+  `stepNativePostGeometryMotion` adapter advances explicit initialized
   correction state and the subsequent Y/X translation channels.
 - `ResetParams`, `0x47edfc` through `0x47ee02`, clears the active/pending
   positional request flags. `GetGlueBall`, `0x47e790`, can fall back to a
   species-data default for invalid/special IDs; callers must still supply that
-  default explicitly. `MoveFrameRectBall` (`0x454c80`) is now implemented by the explicit geometry
+  default explicitly. `MoveFrameRectBall` (`0x454c80`) is implemented by the explicit geometry
   helpers, while positional prediction/initialization and final scene commit
   remain separate unfinished work.
 

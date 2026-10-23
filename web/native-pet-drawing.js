@@ -44,20 +44,23 @@ export function createNativePetDrawing(world){
   for(const [to,from] of [[0x1ac,0x178],[0x1b0,0x17c],[0x1b8,0x184],[0x1b4,0x180],[0x1bc,0x188],[0x1c0,0x18c],[0x1c4,0x190]])s['field'+to.toString(16)]=s['field'+from.toString(16)];
   for(const offset of [0x164,0x170,0x17c,0x180,0x184,0x188])s['field'+offset.toString(16)]=0;
  }
+ function drawScript(actor,_clip,bounds,destination,_flags){
+  const s=actor.execution,memory=nativeRuntimeMemoryFor(actor);if(!memory)fail('actual actor BallState');
+  const views=createNativeHeapRecordViews(memory,actor);views.pointers.add(0x329c);
+  const state=views.record(0x31b8,0x134),ballz=s.field3080;
+  return world.drawNativeBallz459140===undefined ? createNativeBallzDrawing(world).draw(actor,ballz,destination,bounds,state) : call('drawNativeBallz459140',actor,ballz,destination,bounds,state);
+ }
  function invoke(actor,table,slot,...args){
   if(!known(table))return call('invokeUnknownNativePetDrawingVirtual',actor,table,slot,...args);
   const s=actor.execution;if(!s)fail('actor.execution');
   if(slot===0x74){
    if(!(Number(s.flag4918)&255)&&(s.field3d04===14||s.field3d04===72))return;
-   const memory=nativeRuntimeMemoryFor(actor);if(!memory)fail('actual actor BallState');
-   const views=createNativeHeapRecordViews(memory,actor);views.pointers.add(0x329c);
-   const state=views.record(0x31b8,0x134),ballz=s.field3080;
-   return world.drawNativeBallz459140===undefined ? createNativeBallzDrawing(world).draw(actor,ballz,args[2],args[1],state) : call('drawNativeBallz459140',actor,ballz,args[2],args[1],state);
+   return drawScript(actor,...args);
   }
   if(slot===0x50){afterDrawRegions(actor);return invoke(actor,s.field0,0x120,1);}
   if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState((Number(args[0])&255)!==0);
   return call('invokeUnknownNativePetDrawingVirtual',actor,table,slot,...args);
  }
- return {invoke,afterDrawRegions,resize};
+ return {invoke,drawScript,afterDrawRegions,resize};
 }
 

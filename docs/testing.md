@@ -2,7 +2,7 @@
 
 [Documentation](README.md) | [Project](../README.md) | [Completion plan](completion-plan.md)
 
-## Validation
+## Test environment
 
 Run from the repository root using a Python environment with `capstone`
 installed; the native evidence test modules import it during discovery. The
@@ -31,6 +31,8 @@ python -m unittest discover -s tests -p test_import_assets.py -v
 The integration tests require locally supplied game files. No original binary
 fixtures or extracted payloads are committed to Git.
 
+## JavaScript components
+
 Run the native JavaScript component suites with Node:
 
 ```powershell
@@ -38,8 +40,8 @@ $env:PETZ_GAME_DIR = 'D:\Others\Petz 5'
 node --test tests/*.test.mjs
 ```
 
-This workspace also has Node at
-`.venv\Lib\site-packages\playwright\driver\node.exe` when it is absent from `PATH`.
+A Playwright installation also includes Node at
+`.venv\Lib\site-packages\playwright\driver\node.exe` on Windows.
 The startup suites cover native library preparation/cloning/cleanup, seed and
 breed selection, adult/juvenile loading, state-name ownership and added-ball
 copying. Original STBL bytes are exercised through the resource provider and
@@ -50,10 +52,10 @@ from the signed WORD read by action entry and stack reset. Upper bytes must
 survive loading and playback. Multi-breed routing tests use original Alley and
 Tabby modules on one heap, including cross-breed Host RTTI, captured tables,
 shared resource leases and rejection of foreign owners. The original-resource
-Alley Cat fixture now completes active and inactive native `InitPetSprite`
+Alley Cat fixture completes active and inactive native `InitPetSprite`
 through the normal breed wrapper, including original Banner TXT/RT_STRING
 loading. Its full native path reaches `raw_AC`; exact shared RNG assertions
-include the additional 39 LnZ draws that the earlier short path bypassed.
+include the 39 LnZ draws consumed by that initialization path.
 The descriptor comes from the original module's GetLoadInfo parser before
 GetSprite. A Windows oracle checks 60 LoadStringA edge cases. All 16 Bunny/Pig
 SPR resources are checked for exact frame/name/payload copies and ownership;
@@ -65,15 +67,16 @@ Cache tests cover the original 2 MiB manager constructor, group accounting and
 eviction, balanced raw locks, reload destruction and failure prefixes. The
 Fudger regression reads the same live activity cells as morphology. These
 tests do not establish ongoing game behavior or complete actor teardown.
-The world suites now exercise the actual shell countdown, cursor, three update
+The world suites exercise the actual shell countdown, cursor, three update
 phases, scene sorting, pending deletion and frame collection. Area initialization
 is required before its child phases can run; the original-resource fixture uses
 that initializer and the real global sprite references. The original-resource
-regression completes thirty-eight full native ticks through Canvas publication.
+regression completes fifty-five full native ticks through Canvas publication.
 It distinguishes the initial twenty offviewport ticks from later rectangle
 overlap; actual dirty-rectangle publications include a partial pet at the right
-edge, reaching 5,438 visible pixels. Full entrance and ongoing gameplay remain
-integration targets.
+edge, reaching 5,823 visible pixels. Iris pen height has focused raster/source
+coverage and an Edge55 replay; ongoing gameplay and broader visual fidelity
+remain integration targets.
 `native-adoption-area-entry.test.mjs` independently selects the constructed ENV
 room and runs its actual entry coordinator. It verifies original background
 bitmaps, all64 snow and256 rain particles with distinct shared owners and
@@ -83,6 +86,8 @@ passes the previous-room transition, checking the actual previous/current scene
 references and the retained pet snapshot/ring. It does not force pet re-admission;
 the ENV's entry path deliberately skips base RestorePets.
 
+## Native world and audio
+
 Run the shared native world fixture in fresh Edge against the local server:
 
 ```powershell
@@ -91,10 +96,70 @@ python -m tests.check_native_world_frame_browser --url http://127.0.0.1:8000
 
 This check fetches original resource packets and production modules through the
 server; only portable test helpers are intercepted locally. It constructs the
-native pet and completes38 world updates on an actual Canvas, matching Node's
+native pet and completes55 world updates on an actual Canvas, matching Node's
 actor rectangles and checking partial pet pixel publication. Its fixed clock/RNG,
 shell-platform inputs and sound COM/events remain fixture inputs. Direct update
 calls do not test browser timer ownership or production audio.
+
+`browser-acm-platform.test.mjs` compares the reached original KPLAY1 conversion
+with Windows ACM, including complete-block output and the zero-filled tail.
+`check_browser_audio_platform.py` separately renders real PCM8/16 mono/stereo,
+gain, pan, looping and completion notifications in Edge. It also composes the
+recovered native mixer, WaveFile copy, selector, Lock/Unlock and Play with actual
+Web Audio rendering, and checks activated live AudioContext playback. These
+adapter checks are supplemented by the shared native world audio regression:
+
+```powershell
+python -m tests.check_native_world_audio_browser --url http://127.0.0.1:8000
+```
+
+This check uses an activated real AudioContext and original sound packets. It
+completes100 simulation ticks and verifies one original KPLAY1 playback with17,289 samples
+at22,050Hz, owned PCM storage and actual Lock/Unlock calls. The Node55 baseline
+still uses explicit sound COM inputs. Neither check establishes main-app startup
+or browser timer ownership. The100-tick run also reaches native pause-goal
+construction, its Metascript plan and real gaze-command reference retirement.
+
+Shared-history tests verify signed DWORD rectangles through12 updates, including
+capacity growth, overlapping moves and the retained newest eight samples. Star
+and Bone routing tests pin their original inherited methods and distinguish
+Bone's five rotation draws from Milk's separate follow-up. Shell initialization
+tests use original cat/dog and all three sound packets, real species LOGO data
+and canonical data-module acquisitions with balanced ownership.
+Native text tests cover original selectors, memory/display contexts, palette
+colors, fit/ellipsis edge cases, captured imports and failure ownership. Complete
+original function bodies are pinned independently. Yarn tests check actual
+surface bytes and local RNG; Adoption tests cover controls, pet names/icons,
+Door recursion and native scratch lifetime. A shared all-mode Adoption fixture
+completes the actual room transition followed by `updateWorld()` and a full
+640x480 Canvas publication in Node and fresh Edge. It covers all 320 particles,
+the original foreground, labels and the appropriate starter toys. Modes 1/2 also
+decode 40,064 bytes of original ambient PCM and play it once through Web Audio;
+mode 0 makes no ambient attempt. A 15-case Windows COM oracle verifies that
+DirectSound buffer slots `0x40`/`0x44` mean SetPan/SetFrequency respectively.
+Sound selection and effects retain the original caller arguments and RNG order.
+Each mode then passes one actual top-level `update()`, advancing the
+shell tick to 1 and decreasing the native admission countdown from 20 to 19.
+Natural admission and main-app ownership remain separate integration work.
+
+Behavior tests cover raw affinity, bilateral target information,
+EmotionManager queries, readiness and eating decisions. Source tests pin the
+complete original bodies; shared-heap tests check reference ownership, live
+mutations, signed thresholds and exception cleanup. These tests establish
+component coverage, not complete gameplay.
+
+```powershell
+python -m tests.check_native_adoption_world_browser --url http://127.0.0.1:8000
+```
+
+Startup media tests verify independent
+label copies and bitmap replacement ordering; option tests additionally verify
+actual browser storage across reload.
+Converted font tests compare all16 native profiles against66 actual Windows GDI
+metric/pixel cases, including alignment, overhang and colored backgrounds.
+`python -m tests.check_browser_font_platform` separately checks real Edge drawing
+through the native text coordinators and actual ellipsis mutation. This check
+converts its test fonts on Windows; the game API only reads preconverted data.
 Publication tests compose native dirty-region allocation,
 containment/merging and buffer copying, with explicit pixel-service doubles.
 Region regressions preserve signed arithmetic, capacity/overlap decisions,
@@ -136,11 +201,11 @@ compare fuzzy spans against the independent raster reference, preserve the
 variant locks through the default placement/drawing/release chain. Placement
 tests cover repeat periods, signed offsets, both-axis angle rebasing and live
 pointer replacement. All 129 generated base-circle sizes are compared against
-the raster reference; these assertions caught a wrong integration boundary after
-the first candidate pixel. The corrected tables consume the same RNG sequence.
+the raster reference, including integration at the first candidate pixel.
+Assertions also verify the shared RNG sequence.
 These checks establish shared pixel output, not a completed game frame.
 
-Original-resource starter-toy integration now covers all four constructors and
+Original-resource starter-toy integration covers all four constructors and
 full initialization in the shared Alley/Adoption world. Milk/Bone include actual
 LNZ/BHD/BDT/SCP processing and PopScript; Yarn/Star include both Filmstrips,
 property RNG and scene admission. Source evidence separately pins their module
@@ -160,6 +225,8 @@ The age-geometry suites also exercise actual owned adult copying before blending
 deep clothing/fur/adjustment ownership, padding, integer wrap, extreme floating
 point inputs and startup vtable routing. Module queue tests retain deferred
 release and distinguish flushing from exit storage destruction.
+
+## Startup and ownership
 
 With the project server running and state-name resources imported, check the
 served startup module graph and actual original-resource loading in fresh Edge:
@@ -207,6 +274,8 @@ palette variants and complete heap/resource cleanup. Shell and stack lifecycle
 tests cover publication, sparse bytes, snapshot ownership and callback mutation.
 Platform backends remain explicit fixtures; these are not end-to-end game startup
 or visual/audio parity tests.
+
+## Renderer and original-copy playroom
 
 With the server running, open **http://127.0.0.1:8000/tests/renderer** to run the
 dependency-free browser renderer tests. They use synthetic geometry and do not
@@ -269,6 +338,8 @@ test voice to measure its survival past the motion boundary reliably.
 It also checks original-mode prototype-key isolation and default prototype
 startup in a separate disposable context. It never writes the `.pet` files.
 
+## Scripts and original-resource components
+
 Open **http://127.0.0.1:8000/tests/scripts** for synthetic script-runner tests.
 To run that suite in a fresh headless Edge context with the optional Playwright
 dependency, use:
@@ -320,7 +391,7 @@ module cleanup, checking independent adult/juvenile ownership. Utility tests
 compose actual constructor bodies and shared ID/registry state through bootstrap.
 The sound startup suite loads original Alley Cat ACSND through native `rt`
 resources, resolves all623 entries, and checks lock/cursor/exception ordering.
-Its raw mixer constructor, initializer, stop and deleting destructor now run as
+Its raw mixer constructor, initializer, stop and deleting destructor run as
 native defaults, with event/device setup, timeout, callback mutation, sparse-byte,
 ownership and failure-prefix tests.
 Device/thread/COM services remain explicit test boundaries; audible playback and
@@ -357,7 +428,7 @@ Genome override and real new-pet/trick construction, then publishes attitude
 owners and performs Personality self-learning, biorhythm, Drama and Matchmaker
 initialization. Its temporary LnZ has balanced heap/library/stack lifetime.
 Recovered Genome/attitude, Personality, RelationshipManager and Drama destructors
-now release those owners; this is not a full actor-destruction or gameplay-parity claim. Breed override
+release those owners; this is not a full actor-destruction or gameplay-parity claim. Breed override
 evidence covers all32 DLL bodies; branch tests distinguish copied masks and
 the original breed-specific random thresholds.
 

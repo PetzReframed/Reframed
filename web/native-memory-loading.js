@@ -1,3 +1,4 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-memory.js";
 
 // XLoad441ce0, disk441dd0, library442030, FindResource442300, path helpers
@@ -71,6 +72,7 @@ export function createNativeMemoryLoading(world) {
     return result;
   };
   const globals = () => object(call("getShlGlobals"));
+  const moduleAt=(list,index)=>{const heap=nativeRuntimeMemoryFor(list);return heap?heap.readPointer(list,index*4):list[index];};
   const state = () => object(call("getRawMemoryErrorState"));
   const allocate = (memory, size, flags) => {
     if (world?.allocateRawMemory === undefined && memory.field0 === NATIVE_RAW_MEMORY_VTABLE) {
@@ -135,14 +137,14 @@ export function createNativeMemoryLoading(world) {
     if (type.toUpperCase() === "WAV") {
       for (let i = 0; i < integer(globals().field52c); i++) {
         if (i >= 1048576) fail("bounded WAV module walk");
-        find(globals().field528[i]);
+        find(moduleAt(globals().field528,i));
         if (!nil(resourceOut.value)) break;
       }
     }
     if (!nil(resourceOut.value)) return;
     for (let i = 0; i < integer(globals().field520); i++) {
       if (i >= 1048576) fail("bounded module walk");
-      find(globals().field51c[i]);
+      find(moduleAt(globals().field51c,i));
       if (!nil(resourceOut.value)) break;
     }
   }

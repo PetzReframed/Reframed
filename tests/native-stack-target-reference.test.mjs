@@ -1,3 +1,4 @@
+import {createNativeSecondaryPlayback} from '../web/native-secondary-playback.js';
 import {createNativeLayeredActions} from '../web/native-layered-actions.js';
 import {nativeScriptActionRecords} from '../web/native-script-action-storage.js';
 import {createNativePrimaryActionCommands} from '../web/native-primary-action-commands.js';
@@ -60,4 +61,17 @@ test('layered action reads live shared DWORD source and actual32-byte action des
  nativeStackWords(source).splice(0,2,2,0x40000063);Object.assign(nativeScriptActionRecords(descriptors)[0],{field4:1,field1a:0,field1c:0});actor.execution.field33a4=1;actor.execution.field33c4=source;actor.stackReset.normalActions=descriptors;actor.stackReset.activeStack=primary;actor.stackReset.secondaryStacks[0]=stack;stack.words=alloc(32);stack.field90=0;let checked=false;
  world.pushLayeredScript=(owner,words,offset,zero,selected)=>{assert.equal(owner,actor);assert.equal(selected,stack);assert.equal(offset,1);assert.deepEqual(Array.from(stack.words).slice(0,3),[0x4000003e,-1,0]);nativeStackWords(source)[1]=17;assert.equal(words[1],17);checked=true;};
  createNativeLayeredActions(actor,world).pushLayeredAction(0,0,2,0,-1);assert.equal(checked,true);assert.equal(actor.stackReset.activeStack,primary);assert.equal(actor.execution.field2d90,2);assert.equal(actor.execution.field2d7c,0);
+});
+
+test('secondary shared playback uses real sound FX handler and retains later audio boundary',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},alloc=world.allocateNativePetConstruction,actor=createNativeActorStorage(heap,alloc(0x4be4),'pet'),stack=nativeStackStorage(alloc(0xa4)),words=alloc(28);
+ nativeStackWords(words).splice(0,7,0x40000045,72,0x40000044,-1,0x40000046,21,8);stack.words=words;stack.field90=7;stack.field98=0;actor.stackReset.secondaryStacks[0]=stack;actor.execution.field2d54=1;actor.execution.field2d68=3;actor.execution.flag18=1;let draws=0;world.nextRandom=()=>{draws++;return 0;};
+ assert.throws(()=>createNativeSecondaryPlayback(actor,world).stepCommands(),/requires getSoundShlGlobals/);assert.equal(stack.field98,6);assert.equal(actor.execution.fieldc,72);assert.equal(actor.execution.flag14,1);assert.equal(world.field668b38,1);assert.equal(draws,1);
+});
+
+test('shared sound playback uses live shell gate and disabled native sound needs no backend',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},alloc=world.allocateNativePetConstruction,actor=createNativeActorStorage(heap,alloc(0x4be4),'pet'),stack=nativeStackStorage(alloc(0xa4)),words=alloc(12);
+ nativeStackWords(words).splice(0,3,0x40000046,21,8);stack.words=words;stack.field90=3;stack.field98=0;actor.stackReset.secondaryStacks[0]=stack;actor.execution.field2d54=1;actor.execution.field2d68=3;world.nextRandom=()=>0;
+ createNativeSecondaryPlayback(actor,world).stepCommands();assert.equal(actor.execution.field3280,8);assert.equal(world.field668b38,0);
+ stack.field98=0;actor.execution.flag18=1;let reads=0;world.getShlGlobals=()=>{reads++;return {flag2b:0,flag2e:0,flag3ec:0};};createNativeSecondaryPlayback(actor,world).stepCommands();assert.equal(reads,6);assert.equal(actor.execution.field3280,8);
 });
