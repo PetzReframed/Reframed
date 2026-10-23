@@ -1,3 +1,5 @@
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeGenomeValues} from './native-genome-startup.js';
@@ -14,7 +16,7 @@ export function createNativePersonalityGoalScoring(world){
  const row=(raw,i,size)=>nativeRuntimeMemoryFor(raw)?createNativeHeapRecordViews(nativeRuntimeMemoryFor(raw),raw).record(i*size,size):raw[i];
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
  const empty=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
- function virtual(actor,slot,...args){const table=actor.execution.field0;if(world.invokeNativePersonalityGoalTargetVirtual!==undefined)return call('invokeNativePersonalityGoalTargetVirtual',actor,table,slot,...args);if(known(table)){if(slot===0x26c)return true;if(slot===0x188)return actor.execution.field3692;}return call('invokeUnknownNativePersonalityGoalTargetVirtual',actor,table,slot,...args);}
+ function virtual(actor,slot,...args){const table=actor.execution.field0;if(world.invokeNativePersonalityGoalTargetVirtual!==undefined)return call('invokeNativePersonalityGoalTargetVirtual',actor,table,slot,...args);if([0x26c,0x10,0x20,0x1c,0x188].includes(slot))return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);return call('invokeUnknownNativePersonalityGoalTargetVirtual',actor,table,slot,...args);}
  function construct(r,base=-1,maximum=0,bitset=0){r.fieldc=100;r.flag10=1;r.flag11=0;r.flag12=bitset;r.field4=base;r.field8=maximum;r.field14=0;r.field18=60;r.field1c=0;r.field0=0x5b68a0;return r;}
  function lookup(manager,reference,time){
   time.field0=0;const target=reference.fieldc;let guid;

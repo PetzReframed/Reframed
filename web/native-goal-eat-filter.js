@@ -8,6 +8,7 @@ import {createNativePetGoalTargetReadiness} from './native-pet-goal-target-readi
 import {createNativePersonalityGoalScoring} from './native-personality-goal-scoring.js';
 import {createNativePetFoodSelection} from './native-pet-food-selection.js';
 import {nativePetTokenArray} from './native-pet-manager-storage.js';
+import {createNativePetGoalTargetPredicate} from './native-pet-goal-target-predicate.js';
 
 // Eat descriptor+c53c040..53c5eb, including its priority switch table.
 // The supplied-food branch scores affinity; automatic selection leaves that
@@ -20,6 +21,7 @@ export function createNativeGoalEatFilter(world){
  function child(actor,slot,...args){const table=actor.execution.field0;
   if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);
   if(known(table)){
+   if(slot===0x798)return createNativePetGoalTargetPredicate(world).invoke(actor,table,slot,...args);
    if(slot===0x4e0)return createNativePetFoodSelection(world).invoke(actor,table,slot,...args);
    if(slot===0x72c)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
    if(slot===0x7f0||slot===0x7f4)return createNativePetGoalTargetReadiness(world).invoke(actor,table,slot,...args);

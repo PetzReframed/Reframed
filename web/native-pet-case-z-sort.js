@@ -1,3 +1,4 @@
+import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
 import { createNativePetCasePosition } from './native-pet-case-position.js';
 import { createNativeFrameConstraints } from './native-frame-constraints.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
@@ -36,7 +37,7 @@ export function createNativePetCaseZSort(world) {
       if (slot === 0x350) return references.shelfHere();
       if (slot === 0x330) {
         const target = args[0]; if (nil(target)) return false;
-        const holder = invoke(target, target.execution.field0, 0x21c);
+        const holder = world.invokeNativePetCaseVirtual === undefined ? createNativeSpriteHolderQuery(world).child(target, target.execution.field0, 0x21c) : invoke(target, target.execution.field0, 0x21c);
         if (world.global66a338 === undefined) fail('global66a338');
         return holder === world.global66a338 || target === world.global66a338;
       }
@@ -154,5 +155,5 @@ export function createNativePetCaseZSort(world) {
     const center = v(0x34, {});
     s.field3df0 = i32(center.field0); s.field3df4 = i32(center.field4);
   }
-  return { handleCaseZSort, footPoint, hostServices: { handleCaseZSort } };
+  return { invoke, handleCaseZSort, footPoint, hostServices: { handleCaseZSort } };
 }

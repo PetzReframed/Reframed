@@ -1,0 +1,19 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeGoalNurseFilter} from '../web/native-goal-nurse-filter.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../web/native-reference-link.js';
+function fixture(){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,heads=new Map(),events=[];
+ const make=id=>{const actor=createNativeActorStorage(heap,alloc(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};actor.execution.field4900=-1;actor.execution.field3694=id;actor.field130={field4:0};const head={};head.field4=head;head.field8=head;heads.set(actor,head);return actor;};
+ const owner=make(1),target=make(0x8012),other=make(3);owner.execution.field4900=0x8012;
+ const ref=()=>{const views=createNativeHeapRecordViews(heap,alloc(16));for(const n of[0,4,8,12])views.pointers.add(n);return constructNativeSpriteReference(views.record(0,16));},first=ref(),second=ref(),raw=alloc(12);[other,owner,target].forEach((p,i)=>heap.writePointer(raw,i*4,p));
+ const world={global66a85c:raw,global66a860:3,global66acf8:null,getShell:()=>({field30:1}),getNativeGoalNurseFilterStackBytes:n=>new Uint8Array(n).fill(0xa5),resolveReferenceLinkHead:a=>heads.get(a),invokeNativeGoalCandidateOwnerVirtual(a,t,s){events.push([a,s]);return Number(a===target&&s===0x47c);}};
+ const value={field0:-9},out={field0:-7},descriptor={flag19:1,flag1a:1,flag1b:1},links=createNativeReferenceLink(world);
+ return{value,heap,world,owner,target,other,first,second,out,events,heads,links,run:(mode=3)=>createNativeGoalNurseFilter(world).filter(descriptor,owner,mode,0,out,first,second,value, {}, {})};
+}
+test('actual partner WORD lookup requires infant and publishes priority98 plus value28one',()=>{const f=fixture();assert.equal(f.run(),100);assert.equal(f.first.fieldc,null);assert.equal(f.second.fieldc,f.target);assert.equal(f.out.field0,98);assert.equal(f.value.field0,1);assert.equal(f.heads.get(f.target).field4,f.second);assert.equal(f.heap.stackDiagnostics().frames,0);});
+test('noninfant partner rejects and releases temporary retained reference',()=>{const f=fixture();f.world.invokeNativeGoalCandidateOwnerVirtual=()=>0;assert.equal(f.run(),0);assert.equal(f.second.fieldc,null);assert.equal(f.out.field0,-7);assert.equal(f.value.field0,-9);assert.equal(f.heads.get(f.target).field4,f.heads.get(f.target));assert.equal(f.heap.stackDiagnostics().frames,0);});
+test('captured partner vector is reused after ID comparison, unlike nesting global reload',()=>{const f=fixture(),raw=f.world.global66a85c;let reads=0;Object.defineProperty(f.world,'global66a85c',{get(){assert.equal(++reads,1);return raw;}});assert.equal(f.run(),100);assert.equal(reads,1);});
+test('second target capture survives singleton getter mutation',()=>{const f=fixture();f.links.assign(f.second,f.target);delete f.world.global66acf8;let reads=0;f.world.getNativeNullSprite=()=>{if(++reads===2)f.links.assign(f.second,f.other);return null;};assert.equal(f.run(),100);assert.equal(f.second.fieldc,f.other);assert.equal(f.value.field0,1);});
+test('native infant predicate failure releases retained partner and scratch',()=>{const f=fixture(),base=f.world.invokeNativeGoalCandidateOwnerVirtual;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,...args)=>{if(a===f.target&&s===0x47c)throw Object.assign(Error('infant'),{nativeCode:7});return base(a,t,s,...args);};assert.throws(()=>f.run(),/infant/);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.heads.get(f.target).field4,f.heads.get(f.target));assert.equal(f.out.field0,-7);});

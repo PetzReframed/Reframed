@@ -11,6 +11,17 @@ function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Ui
  const first=constructNativeSpriteReference({}),second=constructNativeSpriteReference({}),out={field0:-1};const api=createNativeGoalBuryFilter(world);return{heap,owner,cursor,descriptor,world,heads,events,first,second,out,run:(mode=0,priority=9)=>api.filter(descriptor,owner,mode,priority,out,first,second,{field0:-1},{field0:-1},{field0:-1})};}
 
 test('mode1 rejects only after real age gates with unchanged owning references',()=>{const f=fixture();assert.equal(f.run(1),0);assert.deepEqual(f.events,[0x47c,0x480]);assert.equal(f.out.field0,-1);assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+test('actual cat subtype rejects all eligible modes before scene or target selection',()=>{
+ for(const mode of[0,2,3]){
+  const f=fixture();delete f.world.invokeNativeGoalCandidateOwnerVirtual;
+  f.owner.execution.field3ac8=0;
+  f.owner.execution.field4b64={field9b0:{field0:Array.from({length:9},()=>({field0:{address:0x5a95bc},field4:12}))}};
+  f.world.getShlGlobals=()=>assert.fail('cat must reject before scene lookup');
+  assert.equal(f.run(mode),0);assert.equal(f.out.field0,-1);
+  assert.equal(f.first.fieldc,null);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
 test('selected object is published as owning first reference and weighted signed score follows all traits',()=>{const f=fixture();assert.equal(f.run(),34);assert.equal(f.first.fieldc,f.cursor);assert.equal(f.second.fieldc,null);assert.equal(f.heads.get(f.cursor).field4,f.first);assert.equal(f.out.field0,25);assert.deepEqual(f.events.filter(Array.isArray),[['trait',1,100,50],['trait',0,100,50],['trait',4,0,50]]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('cursor secondary target is retired before quarter-weighted special priority score',()=>{const f=fixture();createNativeReferenceLink(f.world).assign(f.second,f.cursor);assert.equal(f.run(2,53),758);assert.equal(f.out.field0,99);assert.equal(f.second.fieldc,null);assert.equal(f.heads.get(f.cursor).field4,f.first);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('scene permission uses captured modifier and argument before selection',()=>{const f=fixture(),modifier={field0:{address:2}};f.world.invokeNativeGoalBuryWorldVirtual=(m,t,s,arg)=>{assert.equal(m,f.world.global66a820);assert.equal(s,0xb0);assert.equal(arg,0);return{field2c:modifier,field30:77};};f.world.invokeNativeGoalBuryPermissionVirtual=(m,t,s,arg)=>{assert.equal(m,modifier);assert.equal(s,8);assert.equal(arg,77);return 0;};assert.equal(f.run(),0);assert.equal(f.first.fieldc,null);assert.equal(f.out.field0,-1);assert.ok(!f.events.includes(0x844));});

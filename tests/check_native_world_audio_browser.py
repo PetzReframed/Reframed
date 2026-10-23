@@ -1,4 +1,4 @@
-"""Run the shared original-resource 100-tick audio fixture in fresh Edge and a real Canvas.
+"""Run the shared original-resource 200-tick audio fixture in fresh Edge and a real Canvas.
 
 Audio uses the production adapters and an actually activated AudioContext.
 Production modules and resource packets come from the running application server.
@@ -60,7 +60,7 @@ def main():
                   if(slot===0x2c){
                     assert.equal(result,0);
                     assert.ok(heap.owner(args[2].value),'Lock returns owned shared PCM storage');
-                    assert.equal(args[3].value,34578);
+                    assert.ok(args[3].value>0);
                     locks++;
                   }
                   if(slot===0x4c){assert.equal(result,0);unlocks++;}
@@ -68,7 +68,7 @@ def main():
                     const info=audio.inspect(receiver);
                     if(info.audioBuffer){
                       assert.ok(heap.owner(info.raw));
-                      assert.equal(heap.bytes(info.raw).length,34578);
+                      assert.equal(heap.bytes(info.raw).length,info.audioBuffer.length*info.audioBuffer.numberOfChannels*2);
                       played++;
                       observed.push({length:info.audioBuffer.length,rate:info.audioBuffer.sampleRate,
                         nonzero:info.audioBuffer.getChannelData(0).some(x=>x!==0)});
@@ -89,13 +89,12 @@ def main():
                 modules.forEach((module,i)=>heap.writePointer(shell.field528,i*4,module));
                 assert.deepEqual(modules.map((module,i)=>heap.readPointer(shell.field528,i*4)===module),[true,true,true]);
                 assert.equal(shell.field52c,3);
-                world.getNativePetGoalPauseStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeScriptSpriteAttachmentStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeSoundPlaybackFxScratch=(_actor,n)=>new Uint8Array(n).fill(0xa5);world.getNativeSoundWaveStackBytes=n=>new Uint8Array(n).fill(0xa5);world.getNativeWaveConversionStackBytes=n=>new Uint8Array(n).fill(0xa5);
                 world.reportSoundPlaybackError=(_actor,code,detail)=>{throw Error('ACTUAL AUDIO '+JSON.stringify({code,detail}));};
               };
               const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
               const context={skip(message){throw Error(`Unexpected skipped original-resource fixture: ${message}`);}};
               const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');let visiblePixels=0;
-              const result=await runNativeWorldFrameFixture({context,assert,tickCount:100,
+              const result=await runNativeWorldFrameFixture({context,assert,tickCount:200,
                 runAlley:(_context,...args)=>runNativeStartupFixture({source,assert,digest,installAudioPlatform},...args),
                 loadPaletteInputs:async()=>({packet:palette,colors:readBrowserSystemColors(document)}),
                 createDisplayContext:publish=>({canvas,
@@ -108,16 +107,19 @@ def main():
                 }),
               });
               assert.ok(visiblePixels>0,'Original pet pixels reach real Canvas during entrance');
-              assert.equal(played,1);assert.deepEqual(observed,[{length:17289,rate:22050,nonzero:true}]);assert.equal(locks,1);assert.equal(unlocks,1);assert.equal(nativeAudioContext.state,'running');
+              assert.ok(played>=2,'Entrance and autonomous breed sound reach Web Audio');
+              assert.deepEqual(observed[0],{length:17289,rate:22050,nonzero:true});
+              assert.ok(observed.every(sound=>sound.length>0&&sound.nonzero));
+              assert.ok(locks>=2);assert.equal(unlocks,locks);assert.equal(nativeAudioContext.state,'running');
               return {...result,visiblePixels,canvas:[canvas.width,canvas.height],audio:{played,observed,locks,unlocks,state:nativeAudioContext.state,diagnostics:audio.diagnostics()}};
             }""")
             assert not errors, errors
-            assert result['ticks'] == 100 and result['canvas'] == [640, 480], result
+            assert result['ticks'] == 200 and result['canvas'] == [640, 480], result
             assert result['visiblePixels'] > 0, result
             if args.screenshot:
                 page.locator('canvas').screenshot(path=args.screenshot)
             print(json.dumps(result))
-            print('Fresh Edge: shared original startup and 100 native simulation ticks reached real Canvas and native original sound.')
+            print('Fresh Edge: shared original startup and 200 native simulation ticks reached real Canvas and native original sound.')
         finally:
             page.unroute_all(behavior='ignoreErrors')
             browser.close()

@@ -1,6 +1,6 @@
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {nativeLoadInfoRows} from './native-breed-load-info.js';
+import {nativeLoadInfoRows,createNativeBreedLoadInfo,copyNativeLoadInfoBytes} from './native-breed-load-info.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 
 // Adopted-pet globals66aa00/04/08 and66aa10/14/18, distinct from the installed
@@ -64,6 +64,23 @@ export function createNativePetRegistry(world,storage){
   return references.get(allocation);
  }
  function infoRows(){return infos.field4===0?[]:referenceRows(infos.field0);}
+ //41de00/41de80 and41e2d0/41df60: real registry storage growth.
+ const infoReferenceTable=Object.freeze({address:0x5a79ec});
+ function initializeDescriptorRows(allocation,count){heap.bytes(allocation,0,Math.imul(count,0x430)).fill(0);if(count===0)return;const rows=nativeLoadInfoRows(allocation),ctor=createNativeBreedLoadInfo(world);for(let i=0;i<count;i++)ctor.construct(rows[i]);}
+ function initializeInfoRows(allocation,count){heap.bytes(allocation,0,count*16).fill(0);if(count===0)return;const rows=referenceRows(allocation);for(let i=0;i<count;i++){const row=rows[i];row.field8=row;row.field4=row;row.fieldc=null;row.field0=infoReferenceTable;}}
+ function assignInfo(reference,target){
+  if(reference.fieldc!==target){const links=createNativeReferenceLink(world);links.detach(reference);reference.fieldc=target;if(!nil(target)){const table=reference.field0;if(table===infoReferenceTable||table?.address===0x5a79ec)links.link(reference,target.field1408);else call('invokeNativePetRegistryReferenceVirtual',reference,table,4,target.field1408);}}
+  return target;
+ }
+ function reserveDescriptors(count){const old=descriptors.field0;descriptors.field8=count;descriptors.field0=allocate(Math.imul(count,0x430));initializeDescriptorRows(descriptors.field0,descriptors.field4);const captured=descriptors.field4,destination=captured?nativeLoadInfoRows(descriptors.field0):[],source=captured?nativeLoadInfoRows(old):[];for(let i=0;i<captured;i++)copyNativeLoadInfoBytes(destination[i],source[i],0x430);if(!nil(old))call('freeNativePetConstruction',old);return descriptors;}
+ function reserveInfos(count){
+  const old=infos.field0;infos.field8=count;infos.field0=allocate(count<<4);initializeInfoRows(infos.field0,infos.field4);
+  const captured=infos.field4,destination=captured?referenceRows(infos.field0):[],source=captured?referenceRows(old):[];for(let i=0;i<captured;i++)assignInfo(destination[i],source[i].fieldc);
+  const retired=infos.field4,links=createNativeReferenceLink(world);for(let i=0;i<retired;i++){const row=referenceRows(old)[i],table=row.field0;if(table===infoReferenceTable||table?.address===0x5a79ec)links.destroy(row,0);else call('invokeNativePetRegistryReferenceVirtual',row,table,8,0);}
+  if(!nil(old))call('freeNativePetConstruction',old);return infos;
+ }
+ function appendDescriptor(){const needed=(descriptors.field4+1)|0;if(needed>descriptors.field8)reserveDescriptors(Math.max(needed,1,descriptors.field8<<1));const index=descriptors.field4;descriptors.field4=(index+1)|0;const row=nativeLoadInfoRows(descriptors.field0)[index];row.backing.fill(0);return createNativeBreedLoadInfo(world).construct(row);}
+ function appendInfo(){const needed=(infos.field4+1)|0;if(needed>infos.field8)reserveInfos(Math.max(needed,1,infos.field8<<1));const index=infos.field4;infos.field4=(index+1)|0;const row=referenceRows(infos.field0)[index];heap.bytes(row,0,16).fill(0);row.field8=row;row.field4=row;row.fieldc=null;row.field0=infoReferenceTable;return row;}
  //482160 and4e99e0. Reference destruction unlinks the registry entries; it
  // does not delete the PetzInfo pointees or clear the count/capacity fields.
  function destroyDescriptors(){
@@ -99,5 +116,5 @@ export function createNativePetRegistry(world,storage){
   });
   Object.assign(world,hostServices);
  }
- return {descriptors,infos,constructDescriptors,constructInfos,initializeDescriptors,initializeInfos,destroyDescriptors,destroyInfos,exitDescriptors,exitInfos,descriptorRows,infoRows,hostServices,bind};
+ return {descriptors,infos,reserveDescriptors,reserveInfos,appendDescriptor,appendInfo,assignInfo,constructDescriptors,constructInfos,initializeDescriptors,initializeInfos,destroyDescriptors,destroyInfos,exitDescriptors,exitInfos,descriptorRows,infoRows,hostServices,bind};
 }

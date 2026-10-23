@@ -116,5 +116,5 @@ export function createNativePetNewInfo(actor, world) {
     captured = info(); captured.field5bbcc = range(100000, 999999);
     info().field5bbd0 = 0; info().field5bbd4 = 0; info().flag5bbd8 = 0; info().field5bc00 = 0;
   }
-  return { initialize, trickMemory };
+  return { initialize, trickMemory, constructHistory: () => construct(0x18, [0, 12], false), constructRelationships: () => construct(0x48, [12, 24, 36, 48, 60], true) };
 }

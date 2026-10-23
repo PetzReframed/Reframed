@@ -1,3 +1,5 @@
+import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from './native-scene-candidate-query.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {NATIVE_GOAL_MANAGER_VTABLE} from './native-pet-managers.js';
@@ -43,9 +45,11 @@ export function createNativePetAreaExit(world){
    if(slot===0x28){const owner=receiver.field10;if(owner.execution.field3ce4!==null&&owner.execution.field3ce4!==0)return call('printPettingGoals',owner,receiver);return;}
   }
   if(table===NATIVE_EMOTION_MANAGER_VTABLE&&slot===4)return createNativePetEmotions(actor,world).initEmotions(receiver,...args);
+  if(world.invokeNativePetAreaExitVirtual===undefined&&[0x10,0x260].includes(slot))return createNativeGoalTargetTypes(world).invoke(receiver,table,slot,...args);
   return call('invokeNativePetAreaExitVirtual',actor,receiver,table,slot,...args);
  }
  function holder(actor,target){
+  if(nativeRuntimeMemoryFor(target)){const services=new Proxy(world,{get(object,key){if(key==='getNativeSpriteHolderQueryStackBytes'&&object[key]===undefined)return n=>new Uint8Array(n);if(key==='invokeUnknownNativeSpriteHolderVirtual'&&object[key]===undefined&&typeof object.invokeNativePetAreaExitVirtual==='function')return (receiver,table,slot,...args)=>call('invokeNativePetAreaExitVirtual',receiver,receiver,table,slot,...args);return Reflect.get(object,key);}});return createNativeSpriteHolderQuery(services).find(target);}
   const raw=call('allocateNativePetConstruction',1);if(nil(raw)){const error=call('getRawMemoryErrorState');error.parameter='0';error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native Pet exit holder allocation failed.'),{nativeCode:error.code,parameter:error.parameter});}nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);
   const vector={field0:raw,field4:0,field8:0},frames=createNativeWorldFrameOutput(world);let filter=null,result=null;
   const free=()=>{if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);};
@@ -59,7 +63,7 @@ export function createNativePetAreaExit(world){
  function restricted(actor,target){
   if(nil(target))return 0;const carrying=holder(actor,target);if(!nil(carrying)&&(Number(invoke(carrying,carrying,carrying.execution.field0,0x10))&255))return 0;
   const state=target.execution;
-  function cast(host){if(nil(host))return null;const t=host.field0;if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(t)||isNativeAdoptionAreaTable(t))return null;return call('castNativePetAreaExitHostAlpo',host);}
+  function cast(host){if(nil(host))return null;const t=host.field0;if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(t)||isNativeAdoptionAreaTable(t))return null;return world.castNativePetAreaExitHostAlpo===undefined?call('castNativeHost',actor,host,'AlpoSprite'):call('castNativePetAreaExitHostAlpo',host);}
   if(!nil(state.field3b64)&&!nil(cast(state.field3b64))){const container=cast(state.field3b64);if(!(Number(invoke(container,container,container.execution.field0,0x10))&255))return 1;}
   return Number(Boolean(Number(invoke(target,target,state.field0,0x260))&255));
  }

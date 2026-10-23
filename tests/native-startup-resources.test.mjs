@@ -31,7 +31,7 @@ function thumbnail() {
   return bytes;
 }
 function fixture() {
-  const breed = modulePacket('Catz/Test.cat', [['LNZ','TEST','[Ballz Info]\n0\n'],['SCP','TEST','overlay'],['TXT','TESTSND','sound list\r\n'],['SPR','CASEICON','original sprite'],['BMP','TEST_THUMBNAIL',thumbnail()],['6','63','original string block'],['10','1003','original descriptor']]);
+  const breed = modulePacket('Catz/Test.cat', [['LNZ','TEST','[Ballz Info]\n0\n'],['SCP','TEST','overlay'],['TXT','TESTSND','sound list\r\n'],['SPR','CASEICON','original sprite'],['WAV','TESTVOICE','RIFF original voice'],['BMP','TEST_THUMBNAIL',thumbnail()],['6','63','original string block'],['10','1003','original descriptor']]);
   return {version:1,scope:'breed-startup-resources',breedId,species:'cat',textures:[],lnz:{entry:'TEST.lnz',entries:['TEST.lnz']},
     breedModule:{encoded:breed.bytes.toString('base64')},modules:[breed.module,
       modulePacket('Catz 5 Rez.dll',[['BHD','CAT','directory'],['BDT','CAT0','original frame bytes'],['SCP','CAT','script'],['BMP','LOGO',thumbnail()]]).module,
@@ -115,6 +115,12 @@ test('imported cat/dog, Bunny and Poodle packets preserve original entries, abse
     providers.push(provider);
     const dispatch=await createNativeBreedStartupDispatch(provider.modules[0],provider.breedModuleBytes,{});
     assert.equal(dispatch.vtable.module,provider.modules[0]);
+    if (dispatch.evidence.name==='Alley Cat.cat') {
+      const handle=provider.hostServices.findResource(provider.modules[0],'ac_meowangry06','WAV');
+      const lease=provider.hostServices.loadResource(provider.modules[0],handle),bytes=provider.hostServices.lockResource(lease);
+      assert.equal(bytes.length,11060);assert.equal(hash(bytes),'4df225ef740c6cbbe8e66c038efd58f4dfb3560dc1e4e5fa8740c5515310cc09');
+      provider.hostServices.freeResource(lease);
+    }
     if (dispatch.evidence.name==='Poodle.dog') {
       assert.equal(provider.lnz.entry,null);
       assert.deepEqual(provider.lnz.entries,['PD.lnz','RAW_PD.lnz']);
@@ -183,3 +189,5 @@ test('breed descriptor numeric IDs retain exact resource ownership and reject un
     const invalid=fixture();mutate(invalid);await assert.rejects(create(invalid),/undeclared resource identity/);
   }
 });
+
+test('breed WAV leases retain native names/bytes and reject species WAV injection',async()=>{const packet=fixture(),p=await create(packet);const h=p.hostServices.findResource(p.modules[0],'TESTVOICE','WAV'),lease=p.hostServices.loadResource(p.modules[0],h);assert.equal(new TextDecoder().decode(p.hostServices.lockResource(lease)),'RIFF original voice');p.hostServices.freeResource(lease);const bad=fixture();bad.modules[1].resources.push({...bad.modules[0].resources.find(r=>r.type==='WAV')});await assert.rejects(create(bad),/undeclared resource identity/);});

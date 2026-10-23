@@ -1,3 +1,4 @@
+import {createNativeWeatherSpawning} from './native-weather-spawning.js';
 import {NATIVE_WEATHER_PARTICLE_TABLES,nativeWeatherParticleKind,createNativeWeatherParticles} from './native-weather-particles.js';
 import {NATIVE_WEATHER_SPRITE_TABLES,nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -14,6 +15,7 @@ export function createNativeWeatherUpdate(world,updateScenePhase){
  const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native weather update requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native weather update requires synchronous ${n}.`);return r;};
  function virtual(actor,table,slot,...args){if(nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table)){
   const s=actor.execution,views=createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor);
+  if(slot===0x2e0&&nativeWeatherSpriteKind(table))return createNativeWeatherSpawning(world).spawn(actor);
   if(slot===0x28)return views.record(0x140,16);
   if(slot===0x21c)return s.field3c38;
   if(slot===0x228){const r=views.record(0x3bb0,16);return r.field0||r.field4||r.field8||r.fieldc?r:virtual(actor,s.field0,0x28);}

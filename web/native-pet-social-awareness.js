@@ -1,3 +1,4 @@
+import {createNativePetCaseOpen} from './native-pet-case-open.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeSocialCandidateQuery} from './native-social-candidate-query.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
@@ -113,13 +114,7 @@ export function createNativePetSocialAwareness(world) {
       if (slot === 0x608) return timestamp(actor, args[0]);
       if (slot === 0x60c) return timestamp(actor, args[0], args[1], true);
       if ([0x348, 0x350, 0xdc].includes(slot)) return createNativePetStateVirtuals(world).invoke(actor, captured, slot, ...args);
-      if (slot === 0x34c) {
-        if (!low(invoke(actor, s.field0, 0x350))) return 0;
-        const ref = createNativePetStartupWorldReferences(world).caseReference();
-        const empty = nil(state(ref.fieldc).field3c60), next = ref.field4;
-        if (next !== ref) { next.field8 = ref.field8; ref.field8.field4 = ref.field4; }
-        return Number(empty);
-      }
+      if (slot === 0x34c) return Number(createNativePetCaseOpen(world).invoke(actor, captured, slot));
     }
     if (slot === 0x28 || slot === 0x34) {
       const result = createNativeFramePointVirtuals(world).invoke(actor, captured, slot);

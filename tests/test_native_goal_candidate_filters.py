@@ -73,3 +73,19 @@ class GoalCandidateFiltersEvidence(unittest.TestCase):
         self.assertEqual(image.get_data(0xcfe90, 7), b'\x8a\x81\x14\x3e\0\0\xc3')
         self.assertEqual(image.get_data(0xfa790, 3), b'\xb0\x01\xc3')
         self.assertEqual(image.get_data(0xb9230, 3), b'\x32\xc0\xc3')
+
+    def test_every_original_goal_descriptor_has_exactly_one_filter_route(self):
+        root = Path(__file__).parents[1]
+        registry = (root / 'web/native-behavior-registry-data.js').read_text()
+        rows = json.JSONDecoder().raw_decode(registry[registry.index('{'):])[0]['goal']
+        source = (root / 'web/native-goal-candidate-filters.js').read_text()
+        dispatch = source[source.index(' function invoke('):]
+        direct = [int(value, 16) for value in re.findall(r'table\?\.address===(0x[0-9a-f]+)', dispatch)]
+        for group in re.findall(r'\[([^]]+)\]\.includes\(table\?\.address\)', dispatch):
+            direct.extend(int(value, 16) for value in group.split(','))
+        social = [int(value, 16) for group in re.findall(r'tables:\[([^]]+)\]', source) for value in group.split(',')]
+        enumeration = (root / 'web/native-goal-manager-candidates.js').read_text()
+        zero = [int(value, 16) for value in re.search(r'zeroFilters=new Set\(\[([^]]+)\]', enumeration).group(1).split(',')]
+        expected = [row['vtable'] for row in rows]
+        self.assertEqual(len(expected), 107)
+        self.assertCountEqual(direct + social + zero, expected)

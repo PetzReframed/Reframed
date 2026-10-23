@@ -1,4 +1,9 @@
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
+import {createNativePetAlertActions} from './native-pet-alert-actions.js';
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
+import {createNativePetLocomotionChoice} from './native-pet-locomotion-choice.js';
+import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
+import {createNativeStackScheduling} from './native-stack-scheduling.js';
 import {createNativeFudgerSetup} from './native-fudger-setup.js';
 import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
@@ -31,12 +36,16 @@ export function createNativePetStateLocomotion(world){
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
  const shell=()=>call('getShell');
  function invoke(actor,table,slot,...args){
+  if(slot===0x18c)return known(table)&&world.invokeNativePetLocomotionVirtual!==undefined?call('invokeNativePetLocomotionVirtual',actor,table,slot,...args):createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
   if(!known(table)&&!(slot===0x27c&&table===NATIVE_UTILITY_SPRITE_VTABLES.root))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
+  if(slot===0x820)return createNativePetAlertActions(world).invoke(actor,table,slot,...args);
   if([0x8b8,0x8bc,0x8c8,0x8dc].includes(slot))return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
   if(slot===0x600)return createNativePetAreaExit(world).invoke(actor,actor,table,slot,...args);
   if(slot===0xd8)return createNativeReferenceLink(world).assign(actor.execution.field3368,args[0]===0?null:args[0]);
   if(slot===0x424)return createNativeScriptSpriteSelection(world).invoke(actor,table,slot,...args);
   if(slot===0x410)return createNativeTraitMapping(actor,world).map(...args);
+  if(slot===0x610)return createNativePetBiorhythmUpdate(world).invoke(actor,table,slot,...args);
+  if(slot===0x94)return createNativeStackScheduling(actor,world).getLayeredFramesRemaining(...args);
   if(slot===0x90)return createNativeScriptQueue(actor,world).queueStackWords(args);
   if(slot===0x908){const manager=actor.execution.field3d50,token=manager.field0?.address===0x5bf1ec?manager.field14[0]:call('callNativePetManagerVirtual',manager,0xc),index=token.field4;if(index<0)return null;const registry=world.getNativeGoalRegistry===undefined?getNativeGoalRegistry(world):call('getNativeGoalRegistry');return index>=registry.field4?null:registry.field0[index];}
   if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);
@@ -44,7 +53,7 @@ export function createNativePetStateLocomotion(world){
   if(slot===0x27c){const bytes=nativeRuntimeMemoryFor(actor).bytes(actor,0x3bd0,8);return new DataView(bytes.buffer,bytes.byteOffset,8).getFloat64(0,true);}
   if([0x53c,0x56c,0x37c,0x8b4,0x414,0x480,0x72c,0x550,0x540,0x18c,0x31c,0x374,0x568,0x54c].includes(slot))return world.invokeNativePetLocomotionVirtual===undefined?createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args):call('invokeNativePetLocomotionVirtual',actor,table,slot,...args);
   if(slot===0x26c){const target=args[0];if(nil(target))return 0;const captured=target.execution.field0;if(known(captured))return 1;if(captured===NATIVE_UTILITY_SPRITE_VTABLES.root)return 0;return call('invokeUnknownNativePetLocomotionVirtual',target,captured,0x10);}
-  if([0x310,0xe8,0x348,0x350,0x4a0,0xdc].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
+  if([0x310,0xe8,0x348,0x350,0x4a0,0xdc,0x2e8,0x3c4].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
   return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
  }
  const virtual=(actor,slot,...args)=>world.invokeNativePetLocomotionStateVirtual===undefined?invoke(actor,actor.execution.field0,slot,...args):call('invokeNativePetLocomotionStateVirtual',actor,actor.execution.field0,slot,...args);
@@ -82,7 +91,14 @@ export function createNativePetStateLocomotion(world){
    if(low(virtual(actor,0x4a0,result))){heap.releaseStackStorage(raw);return;}
    if(s.flag3da0===0&&s.flag3dc4===0&&low(virtual(actor,0x55c))){heap.releaseStackStorage(raw);return;}
    if(s.field3d80!==0){if((randomSample(()=>call('nextRandom'))>>2)%100<10||s.field3d80===33)virtual(actor,0x820,s.field3d80);}
-   else if((randomSample(()=>call('nextRandom'))>>2)%100<3)fail('525988 current-goal vocalization');
+   else if((randomSample(()=>call('nextRandom'))>>2)%100<3){
+    //525988..5259e5 captures the current goal once, then reloads its first
+    //target before each adjective query and its second target for the fallback.
+    const goal=current();let specialVoice=false;
+    if(goal.field4===102){const first=goal.field14;if(!nil(first)&&virtual(first,0x18c,11)>=75&&virtual(goal.field14,0x18c,12)>0)specialVoice=true;}
+    if(specialVoice)virtual(actor,0x8c8,523,1,0);
+    else virtual(actor,0x81c,goal.field24);
+   }
    if(result.field0&1){
     if([19,20,21,53].includes(s.field3dc0)){
      //525a11..525b23. This Character reference aliases the native scratch,
@@ -153,10 +169,12 @@ export function createNativePetStateLocomotion(world){
     const trait=nativePetzInfoTraits(s.field4b64.field9b0.field0)[4],traitTable=trait.field0;
     const traitValue=traitTable?.address===0x5a95bc?trait.field4:call('invokeNativePetLocomotionTrait',trait,traitTable,0xc);
     if((randomSample(()=>call('nextRandom'))>>2)%100<Math.trunc(traitValue/4)&&views.record(0x2c,4).field0===1)fail('525eac attraction selection');
-    if(s.flag3d72===0)fail('525f50 ordinary locomotion action choice');
-    createNativeFudgerControls(actor,world).setAimRate(0x1e0,800);
-    const energy=virtual(actor,0x72c,actor,8);
-    s.field3dc0=energy>30&&raw[2]===0?19:20;
+    if(s.flag3d72===0)createNativePetLocomotionChoice(world).choose(actor,raw,views,oldAction,near,virtual);
+    else{
+     createNativeFudgerControls(actor,world).setAimRate(0x1e0,800);
+     const energy=virtual(actor,0x72c,actor,8);
+     s.field3dc0=energy>30&&raw[2]===0?19:20;
+    }
     }
     const currentAction=s.field302c,mapped=virtual(actor,0x8b4,1);
     if(currentAction===mapped&&s.field3dc0===12&&s.flag4b88!==0)fail('526688 relative turn transition');

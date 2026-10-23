@@ -36,8 +36,8 @@ test('empty event pass clears raw count and dirty byte after manager callback, i
  f.world.destroyNativePetEvent=(a,storage,index,flags)=>events.push([storage,index,flags]);
  f.ops.handleEvents(f.actor);assert.equal(events.length,2);assert.equal(f.s.field4b4c,0);assert.equal(f.s.flag4b54,0);
 });
-test('nonempty events and failed pending event remain explicit without clearing input',()=>{
- const f=fixture();f.s.field4b4c=1;assert.throws(()=>f.ops.handleEvents(f.actor),/handleNativeNonemptyPetEvents/);assert.equal(f.s.field4b4c,1);
+test('missing event scratch and failed pending event preserve input',()=>{
+ const f=fixture();f.s.field4b4c=1;assert.throws(()=>f.ops.handleEvents(f.actor),/getNativePetEventDispatchStackBytes/);assert.equal(f.s.field4b4c,1);
  f.s.flag4914=1;f.world.global66acf8=null;assert.throws(()=>f.ops.handleMiscEnvironment(f.actor),/invokeNativePetUpdateEnvironmentVirtual/);assert.equal(f.s.flag4914,1);
 });
 test('layering preserves countdown and captured table across random callbacks',()=>{

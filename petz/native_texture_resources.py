@@ -15,12 +15,12 @@ MAX_MODULE_BYTES = 512 * 1024 * 1024
 MAX_RESOURCES = 768
 
 
-def _encoded_resource(pe, resource) -> dict:
+def _encoded_resource(pe, resource, *, max_resource_bytes: int = MAX_RESOURCE_BYTES) -> dict:
     if (not isinstance(resource.name, str) or not re.fullmatch(r"[\x20-\x7e]{1,123}", resource.name)
             or any(c in resource.name for c in "\\/")):
         raise AssetError("Native texture resource name must fit its ANSI path buffer")
     if (type(resource.offset) is not int or type(resource.size) is not int
-            or resource.offset < 0 or not 0 < resource.size <= MAX_RESOURCE_BYTES
+            or resource.offset < 0 or not 0 < resource.size <= max_resource_bytes
             or resource.offset + resource.size > len(pe.data)):
         raise AssetError("Native texture resource is outside container or byte bounds")
     if (not isinstance(resource.language, str) or not re.fullmatch(r"[0-9]{1,5}", resource.language)
@@ -212,6 +212,7 @@ def native_startup_resource_packet(assets: AssetStore, breed_id: str) -> dict:
     owners and search order, including the common utility resources.
     Breed-only RT_STRING block63 and RCDATA1003 are copied for463880.
     Breed-owned BMP rows include original adoption thumbnails and variant rows.
+    Breed-owned WAV rows preserve voice resources used by native sound lists.
     Species LOGO BMP is retained for the original shell module validation.
     Breed-owned SPR rows supply Bunny/Pig adoption and case icons; common SPR
     scene assets are outside this startup packet and its unchanged byte budget.
@@ -236,7 +237,7 @@ def native_startup_resource_packet(assets: AssetStore, breed_id: str) -> dict:
         present = {(r["type"], r["name"].upper()) for r in module["resources"]}
         for resource in pe.resources:
             descriptor = index == 0 and (resource.kind, resource.name) in (("6", "63"), ("10", "1003"))
-            breed_sprite = index == 0 and resource.kind in ("SPR", "BMP")
+            breed_sprite = index == 0 and resource.kind in ("SPR", "BMP", "WAV")
             species_logo = index == 1 and resource.kind == "BMP" and resource.name.upper() == "LOGO"
             if resource.kind not in ("BHD", "BDT", "SCP", "TXT") and not descriptor and not breed_sprite and not species_logo:
                 continue

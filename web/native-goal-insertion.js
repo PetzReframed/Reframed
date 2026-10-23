@@ -2,6 +2,7 @@ import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { createNativeGoalTokens, createNativeInteractionTokens,
   createNativePettingCleanup } from "./native-petting-cleanup.js";
+import { createNativeSpriteHolderQuery } from './native-sprite-holder-query.js';
 
 // GoalManager::AddGoal 51b7c0..51bae1 (including the continuation after the
 // capacity RET at 51b8aa). Fixed ten-slot storage; never owns its input token.
@@ -12,9 +13,9 @@ import { createNativeGoalTokens, createNativeInteractionTokens,
 // callNativePetManagerVirtual(manager,offset,...args)
 // callNativePetGoalOwnerVirtual(owner,offset,...args)
 // adjustPetGoalWillingness(owner,id,priorityPointer,firstTarget,secondTarget)
-//   implements owner +2e4/5201c0's priority-75 branch. priorityPointer={value}
-//   is writable stack storage, NOT the input GoalToken. Other priorities have
-//   a proven empty body for PetSprite/Catz/Dogz vtables 5b7e28/5b88c0/5b92d8.
+//   optionally overrides owner +2e4/5201c0. Its default adjusts competing
+//   priority-75 goals and increments the first matching lower-priority goal.
+//   priorityPointer={value} is writable stack storage, NOT the input GoalToken.
 // getNativeGoalRegistry() -> {field0:entries,field4:signedCount} [66b0c0/c4].
 //   Entries expose flag16. Out-of-range/null entries fault AFTER status=2.
 // nextUnixTime(null) -> signed time_t (only when saving the interrupted goal).
@@ -89,11 +90,51 @@ export function createNativeGoalInsertion(actor, world) {
         return id === 88;
       }
       case 0x2e4:
-        if (read(args[1], "value") === 75) invoke("adjustPetGoalWillingness", receiver, ...args);
+        if (read(args[1], "value") === 75) {
+          if (world.adjustPetGoalWillingness === undefined) adjustWillingness(receiver, ...args);
+          else invoke("adjustPetGoalWillingness", receiver, ...args);
+        }
         return;
       case 0x2e0: return interruptGoal(receiver);
       case 0x2dc: return world.maybeAddPettingPauseGoal===undefined?createNativePetGoalPause(world).maybeAdd(receiver,...args):invoke("maybeAddPettingPauseGoal", receiver, ...args);
       default: return invoke("callNativePetGoalOwnerVirtual", receiver, offset, ...args);
+    }
+  }
+  // Complete5201c0..52031b. Manager and token storage are reloaded at each
+  // original use; the held sprite and owner table are captured once.
+  function adjustWillingness(receiver, id, priority, first, second) {
+    if (read(priority, 'value') !== 75) return;
+    const liveSlot = index => slot(state(receiver).field3d50, index);
+    for (let index = 0; index < 10; index++) {
+      const token = liveSlot(index);
+      if (target(token, 'field8') === first && target(token, 'field18') === second &&
+          read(token, 'field4') === id && read(token, 'field38') < 75) {
+        token.field13c = (read(token, 'field13c') + 1) | 0;
+        break;
+      }
+    }
+    const captured = state(receiver).field0;
+    const cursor = () => 'global66a338' in world ? world.global66a338 : invoke('getNativeCursorSprite4ba5a0');
+    const empty = () => 'global66acf8' in world ? world.global66acf8 : invoke('getNativeNullSprite');
+    const pointer = cursor();
+    const held = world.callNativePetGoalOwnerVirtual === undefined
+      ? createNativeSpriteHolderQuery(world).invoke(receiver, captured, 0x340, pointer)
+      : invoke('callNativePetGoalOwnerVirtual', receiver, 0x340, pointer);
+    for (let index = 0; index < 10; index++) {
+      if (read(liveSlot(index), 'field38') !== 75) continue;
+      let keep = false;
+      if (held !== first) {
+        if (first === empty() && second === cursor()) keep = target(liveSlot(index), 'field8') === held;
+        else keep = true;
+      }
+      if (keep && (id === 23 || id === 47)) priority.value = 50;
+      else {
+        liveSlot(index).field38 = 60;
+        for (let following = index + 1; following < 10; following++) {
+          const token = liveSlot(following);
+          if (read(token, 'field38') === 60) token.field38 = 50;
+        }
+      }
     }
   }
   function interruptGoal(receiver) {
@@ -178,5 +219,5 @@ export function createNativeGoalInsertion(actor, world) {
     if (replacedTemporary && boolean(ownerVirtual(owner(gm), 0x2dc, read(slot(gm, 0), "field4")), "owner +2dc")) return;
     managerVirtual(gm, 0x14);
   }
-  return { addGoal: (gm, input) => managerVirtual(gm, 0x10, input), interruptGoal };
+  return { addGoal: (gm, input) => managerVirtual(gm, 0x10, input), interruptGoal, printGoals, adjustWillingness };
 }

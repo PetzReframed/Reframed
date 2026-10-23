@@ -445,3 +445,21 @@ test("base startup reads constructed PetzInfo limit aliases after the real Linez
   info.field1414.field35b0 = -90;
   assert.equal(info.field49c4, -90);
 });
+
+test("haul point captures RNG after the second shell read for both coordinates", () => {
+  const f = fixture(), events = [];
+  let shells = 0;
+  f.world.nextRandom = () => { throw Error("captured too early"); };
+  f.world.getScriptCallbackGlobals = () => {
+    events.push(++shells);
+    if (shells === 2) f.world.nextRandom = function () {
+      assert.equal(this, f.world);
+      events.push("captured");
+      return 40;
+    };
+    if (shells === 3) f.world.nextRandom = () => { throw Error("reloaded RNG"); };
+    return f.shell;
+  };
+  assert.deepEqual(f.api.getHaulToPoint({}), { x: 70, y: 80 });
+  assert.deepEqual(events, [1, 2, "captured", 3, 4, "captured"]);
+});

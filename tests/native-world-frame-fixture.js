@@ -24,9 +24,35 @@ export async function runNativeWorldFrameFixture({context,runAlley,assert,loadPa
   world.global663328=createNativeScreenSurface(world).constructGlobals(heap.registerStaticStorage(new Uint8Array(96)));world.global663530=heap.registerStaticStorage(new Uint8Array(8385));world.global66561c=0;world.global668e20=128;world.global6443bc=0x3f800000;
   createNativeWorldRendererSurfaces(world).initialize(world.global668e30,1,1);
   for(const name of ['PetLocomotion','SurfaceFill','SurfaceBlit','PetSocial','SocialRectangle','WorldFrameOutput','FramePublication','FrameActorDrawing','BallzDrawing','BallzLineDrawing','SurfaceLine','BallzPen','BallzPaint','BallzWhiskers','WhiskerLine','BallzIris','ClippedCircle','FilledCircle','ThinCircle','ThickCircle','CircleTexture','HighlightCircle','BallzDrawOrder'])world[`getNative${name}StackBytes`]=size=>new Uint8Array(size).fill(0xa5);
+  // Explicit automatic-storage bytes for the autonomous goal/plan path. Native
+  // constructors and callees initialize their own fields in these shared views.
+  for(const name of [
+   'PersonalityTraitScoring','SpriteAttitudes','PersonalityGoalScoring',
+   'GoalCatnapFilter','GoalDefendToyFilter','GoalDigUpFilter','PetCandidateSelection',
+   'GoalEatFilter','GoalFollowFilter','GoalGiftFilter','GoalGravityFilter',
+   'GoalGroomFilter','GoalGroomCapturedFilter','GoalHoardFilter','GoalHairballFilter',
+   'GoalIdleFilter','GoalBasketFilter','GoalHoopFilter','GoalMotheringFilter',
+   'GoalNaughtyFilter','GoalNestingFilter','GoalNewbornFilter','GoalNurseFilter',
+   'GoalPlayFetchFilter','GoalPlaySpriteFilter','GoalPropUsedFilter','GoalSharpenFilter',
+   'GoalSinkDrinkFilter','GoalSleepFilter','GoalSniffFilter','GoalSnubFilter',
+   'GoalSprayFilter','GoalStealFilter','GoalSuckleFilter','GoalSunFilter',
+   'GoalSwitchFilter','GoalTossFilter','GoalTugFilter','GoalWatchCloudsFilter',
+   'GoalWatchFilter','PetBiorhythmGoals','PetEventDispatch','CatMomentState','GoalStalkFilter',
+   'GoalRunawayFilter','PetNoseTarget','GoalRollFilter','GoalRideFilter',
+   'GoalRunAroundFilter','GoalPutToBedFilter','PetFetchPartner','GoalPushWithNoseFilter',
+   'PetPlaySelection','PetPlayTargets','PetChewSelection','PersonalityPreferredTarget','SpriteHolderQuery',
+   'PetTargetGate','PetCaseOpen','GoalLureMouseFilter','GoalMarkTerritoryFilter',
+   'PetFoodPreference','GoalFierceInfantFilter','PetGoalTargetConfig','PetGoalTargetInfo',
+   'PetGoalTargetReadiness','PersonalityAffinity','GoalChewFilter','GoalChaseFilter',
+   'GoalClimbFilter','GoalCursorAffection','GoalBuryFilter','GoalLedgeFilter',
+   'GoalCandidateFilter','GoalManagerCandidates','PersonalityWillingness',
+   'GoalManagerSelection','PetGoalPause','ScriptSpriteAttachment',
+   'SoundWave','WaveConversion',
+  ])world[`getNative${name}StackBytes`]=size=>new Uint8Array(size).fill(0xa5);
+  world.getNativeSoundPlaybackFxScratch=(_actor,size)=>new Uint8Array(size).fill(0xa5);
   world.getNativeWorldSceneOrderScratch=size=>new Uint8Array(size).fill(0xa5);
   createNativeLineScanlines(world).constructGlobals(heap.registerStaticStorage(new Uint8Array(12)),heap.registerStaticStorage(new Uint8Array(96)));Object.assign(world,createNativeBallzDrawing(world).hostServices);
-  const beforeTick=shell.field368,rects=[],update=createNativeWorldUpdate(shell,world);for(let i=0;i<tickCount;i++){update.update();rects.push([actor.execution.field140,actor.execution.field144,actor.execution.field148,actor.execution.field14c]);}
+  const beforeTick=shell.field368,rects=[],update=createNativeWorldUpdate(shell,world);for(let i=0;i<tickCount;i++){try{update.update();}catch(error){if(error instanceof Error)error.message=`Native world tick ${i+1}: ${error.message}`;throw error;}rects.push([actor.execution.field140,actor.execution.field144,actor.execution.field148,actor.execution.field14c]);}
   assert.equal(shell.field368,beforeTick+tickCount);assert.notDeepEqual(rects[0],rects.at(-1));assert.ok(rects.slice(0,20).every(r=>r[0]>=639),'initial native entrance starts beyond the visible window');assert.ok(rects.slice(20).some(r=>r[0]<639&&r[2]>0&&r[1]<480&&r[3]>0),'native locomotion moves the actor bounds into the viewport');
   assert.ok(published.length>0);assert.deepEqual([published[0].x,published[0].y,published[0].image.width,published[0].image.height],[0,0,640,480]);assert.ok(published[0].image.data.every((v,i)=>i%4===3?v===255:v===0),'first visible crop is correctly black while actor enters from outside');
   result={ticks:tickCount,rects,publications:published.length,coloredPublications:published.filter(row=>row.image.data.some((v,i)=>i%4!==3&&v!==0)).length};

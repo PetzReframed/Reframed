@@ -1,3 +1,4 @@
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativePersonalityTraitScoring} from './native-personality-trait-scoring.js';
 import {createNativePersonalityGoalScoring} from './native-personality-goal-scoring.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -16,10 +17,11 @@ export function createNativeGoalLedgeFilter(world){
  const nullSprite=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
  function child(a,t,s,...args){
   if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',a,t,s,...args);
+  if(s===0x18c)return createNativePetSocialObjects(world).actorVirtual(a,t,s,...args);
   if(known(t)){
    if(s===0x7e8)return createNativePetGoalReadiness(world).invoke(a,t,s,...args);
    if(s===0x47c)return createNativePetGoalPause(world).child(a,t,s,...args);
-   if(s===0x480)return createNativePetLocomotionVirtuals(world).invoke(a,t,s,...args);
+   if(s===0x414||s===0x480)return createNativePetLocomotionVirtuals(world).invoke(a,t,s,...args);
    if(s===0x2ec)return a.execution.field3d44;
   }
   return call('invokeUnknownNativeGoalCandidateOwnerVirtual',a,t,s,...args);

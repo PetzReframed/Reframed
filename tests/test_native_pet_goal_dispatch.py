@@ -37,4 +37,20 @@ class NativePetGoalDispatchTests(unittest.TestCase):
   self.assertEqual(struct.unpack('<I',read(0x5beffc,4))[0],0x56a9e0)
   self.assertEqual(struct.unpack('<9I',read(0x56abb0,36)),(0x56aa30,0x56ab23,0x56aadd,0x56aadd,0x56ab2f,0x56aadd,0x56aadd,0x56aadd,0x56ab59))
   self.assertEqual(read(0x4eace0,6).hex(),'a1f8ac6600c3')
+
+ def test_complete_idle_goal_body_and_descriptor(self):
+  read=lambda address,size:self.audit.exe.get_data(address-0x400000,size)
+  self.assertEqual(hashlib.sha256(read(0x540ca0,270)).hexdigest(),'d35a631030c76851922e95654f5597a17061db4ec04e2f7553e5214127d2f407')
+  self.assertEqual(struct.unpack('<I',read(0x5be538+4,4))[0],0x540ca0)
+
+ def test_complete_ss_bring_prop_goal_body_and_descriptor(self):
+  read=lambda address,size:self.audit.exe.get_data(address-0x400000,size)
+  self.assertEqual(hashlib.sha256(read(0x54d350,365)).hexdigest(),'e286eafd90ba544cc6b0cd7de452805cb79e4d5420c00933954c14ab56f9f33b')
+  self.assertEqual(struct.unpack('<I',read(0x5be934+4,4))[0],0x54d350)
+
+ def test_goal_manager_plan_jump_body_and_slot(self):
+  read=lambda address,size:self.audit.exe.get_data(address-0x400000,size)
+  self.assertEqual(hashlib.sha256(read(0x51cd50,79)).hexdigest(),'608a8a4df26bc0f138fca0aacca80212319ef218b6f3acec020f9c15525d65ae')
+  self.assertEqual(struct.unpack('<I',read(0x5bf1ec+0x68,4))[0],0x51cd50)
+
 if __name__=='__main__':unittest.main()

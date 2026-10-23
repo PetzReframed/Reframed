@@ -11,11 +11,40 @@ function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Ui
 test('state4 entry preserves original byte/DWORD stores and live point publication before early script return',()=>{const f=fixture();f.api.execute(f.actor,1,0);assert.deepEqual(f.events,[0x53c,0x310,0x56c,0x318,0x318,0xe8,0x26c,0x348,0x4a0]);assert.equal(f.s.field3c64,10000);assert.equal(f.s.field3c68,10000);assert.equal(f.s.flag3ea0,1);assert.deepEqual([f.s.field3d98,f.s.field3d9c,f.s.field3d90,f.s.field3d94],[10,20,30,40]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('ordinary script continuation increments age',()=>{const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual;f.world.invokeNativePetLocomotionStateVirtual=(a,t,s,...args)=>{if(s===0x4a0){args[0].field0=0;return 0;}return base(a,t,s,...args);};f.world.nextRandom=()=>396;f.api.execute(f.actor,1,0);assert.equal(f.s.field3e20,1);assert.equal(f.heap.stackDiagnostics().frames,0);});
 
+test('current-goal vocalization uses the strict3-percent shared-random boundary',()=>{
+ for(const sample of[8,12]){
+  const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,goal=f.s.field3d50.field14[0],target={};goal.field4=95;goal.field24=target;let draws=0;const heard=[];
+  f.world.nextRandom=()=>{draws++;return sample;};
+  f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{if(slot===0x4a0){args[0].field0=0;return 0;}if(slot===0x81c){heard.push(args);return;}return base(a,t,slot,...args);};
+  f.api.execute(f.actor,1,0);assert.equal(draws,1);assert.deepEqual(heard,sample===8?[[target]]:[]);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+
+test('goal102 vocalization requires adjective11>=75 and adjective12>0',()=>{
+ for(const[first,second,expected]of[[74,10,0x81c],[75,0,0x81c],[75,1,0x8c8]]){
+  const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,goal=f.s.field3d50.field14[0],target={execution:{field0:{address:9}}},fallback={},heard=[],queries=[];
+  Object.assign(goal,{field4:102,field14:target,field24:fallback});f.world.nextRandom=()=>0;
+  f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{if(slot===0x4a0){args[0].field0=0;return 0;}if(slot===0x18c){assert.equal(a,target);queries.push(args[0]);return args[0]===11?first:second;}if(slot===0x81c||slot===0x8c8){heard.push([slot,...args]);return;}return base(a,t,slot,...args);};
+  f.api.execute(f.actor,1,0);assert.deepEqual(heard,expected===0x81c?[[expected,fallback]]:[[expected,523,1,0]]);assert.deepEqual(queries,first<75?[11]:[11,12]);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+
+test('vocalization keeps the captured goal while reloading its targets and owner table after callbacks',()=>{
+ const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,goal=f.s.field3d50.field14[0],first={execution:{field0:{address:11}}},second={execution:{field0:{address:12}}},fallback={},replacement={},heard=[],changed={address:0x5b7e28};
+ Object.assign(goal,{field4:102,field14:first,field24:fallback});f.world.nextRandom=()=>0;
+ f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{
+  if(slot===0x4a0){args[0].field0=0;return 0;}
+  if(slot===0x18c){if(args[0]===11){assert.equal(a,first);goal.field14=second;f.s.field3d50.field14[0]={field4:99,field24:{}};return 75;}assert.equal(a,second);goal.field24=replacement;f.s.field0=changed;return 0;}
+  if(slot===0x81c){assert.equal(t,changed);heard.push(args[0]);return;}return base(a,t,slot,...args);
+ };
+ f.api.execute(f.actor,1,0);assert.deepEqual(heard,[replacement]);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
 test('model-ball callback mutates live comparison field before the source CMP reload',()=>{const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual;f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{if(slot===0xe8){f.s.field3db0=77;return 77;}if(slot===0x26c)throw Error('stale model comparison');return base(a,t,slot,...args);};f.api.execute(f.actor,1,0);assert.equal(f.heap.stackDiagnostics().frames,0);});
 
 test('completed action captures shell before rectangle callback and publishes direction before trait selection',()=>{const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,screen={flag2b:1,field30:0,field2ac:{left:0,top:0,right:20,bottom:20}};f.world.getShell=()=>screen;f.world.nextRandom=()=>396;f.s.field3dd4=f.actor;
  f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{if(slot===0x4a0){args[0].field0=1;return 0;}if(slot===0x27c)return 2;if(slot===0x328){Object.assign(args[0],{field0:30,field4:40,field8:50,fieldc:60});return args[0];}if(slot===0x37c)return 32767;if(slot===0x8b4)return 99;return base(a,t,slot,...args);};
- f.s.field4b64={field9b0:{field0:[null,null,null,null,{field0:{address:0x5a95bc},field4:0}]}};assert.throws(()=>f.api.execute(f.actor,1,0),/525f50/);assert.equal(f.s.field31f8,0);assert.equal(f.s.field3dc0,0);assert.equal(f.heap.stackDiagnostics().frames,1);
+ f.s.field4b64={field9b0:{field0:Array.from({length:6},()=>({field0:{address:0x5a95bc},field4:0}))},field5bb90:null};f.api.execute(f.actor,1,0);assert.equal(f.s.field31f8,0);assert.equal(f.s.field3dc0,12);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
 test('arrival reloads captured shell rectangle after actor callback and stops on low-byte550',()=>{const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,screen={flag2b:1,field2ac:{left:0,top:0,right:20,bottom:20}};f.world.getShell=()=>screen;f.world.nextRandom=()=>396;f.s.field3dd4=f.actor;const seen=[];

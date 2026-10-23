@@ -336,9 +336,10 @@ audio rendering. The permanent `check_native_world_audio_browser.py` regression
 completes100 pet simulation ticks with that adapter and the original sound:17,289 samples
 at22,050Hz from an owned34,578-byte PCM buffer. It verifies actual Lock/Unlock and
 Play alongside91 Canvas publications,79 with pet pixels. The run reaches the
-Pause goal and its Metascript plan; candidate selection reached at tick101 is
-the next integration work. Clock/RNG and non-audio shell inputs are
-still explicit; main-app ownership remains open.
+Pause goal and its Metascript plan. Autonomous candidate selection, biorhythm
+goal requests and later locomotion are covered by additional component and
+integration checks. Clock/RNG and non-audio shell inputs are still explicit;
+main-app ownership remains open.
 
 `browser-message-platform.js` owns asynchronous browser tasks for the recovered
 shell timer and posted-message subset. It coalesces overdue timer delivery,
@@ -385,9 +386,12 @@ The Adoption packet contains39 rows and15,110,724 source bytes, including the
 Cursor sound-name table. The shared Adoption fixture completes the room
 transition and one full `updateWorld()` frame in all three modes, in Node and
 fresh Edge. It paints the original room, controls, text, particles and toys.
-All three modes also complete one actual top-level `update()`, advancing the
-shell tick to 1 and decreasing admission countdown 20 to 19. Natural admission
-at countdown expiry and sustained room behavior remain integration work.
+All three modes also complete 20 actual top-level `update()` calls. The empty
+adopted-pet registry permits the admission check to complete without inserting
+a pet; the countdown resets to 80/120/120 and the pet's attachment remains
+outside the active Adoption Area. Modes 1/2 play the second original ambient
+sound at tick 20. Populated-roster admission and sustained room behavior remain
+integration work.
 Star and Bone have their canonical inherited update routes; Bone preserves its
 own random rotation helpers. Shared rectangle-history storage preserves
 signed32-bit coordinates across growth and overlapping shifts.
@@ -1835,7 +1839,21 @@ primitive, `web/goal-selection.js`, reconstructs the non-overflowing
 candidate weighting and choice stage, without inventing eligibility scores,
 personality attitudes, world targets or a substitute native RNG.
 
-Read-only disassembly of the supplied executable establishes:
+The native request path routes candidate filters for all 107 original goal
+descriptors. Their shared-heap tests cover target-ring ownership, live callback
+reads, signed scoring and native exception cleanup. The original zero-result
+filters retain their empty implementation.
+Food preferences use learned attitudes and the actual recursive scene query;
+their spatial branch checks the original rectangle inset. The implemented
+[nesting and put-to-bed corrections](bug-fixes.md#automatic-nesting-and-put-to-bed-searches-use-an-empty-candidate-list)
+repair the original omitted candidate searches. Shared target selectors compose
+learned favorites, scene queries, native adjective predicates, case references
+and ordered random choices. Area permissions borrow the original live Region
+records, including their full rectangle counts and optional modifiers. Remaining
+target-class dependencies, action execution and persistent outcomes prevent
+complete autonomous gameplay.
+
+Read-only disassembly of the supplied executable establishes these selection rules:
 
 - `GoalManager::SearchGoals`, `0x51c450..0x51c864`, iterates registered goals in
   registry order, calls each goal's filter and skips zero filter results.
@@ -1877,6 +1895,24 @@ Read-only disassembly of the supplied executable establishes:
   Its next two parameters are `goalParameter === 0 ? 1 : 0` and 0.
   The shell field is initialized to 1 at `0x478b5f`; its meaning remains
   undecoded and it must not be inferred from the pet's species.
+  The native `executeIdleGoal` path also implements phases 3 and 4 on the live
+  GoalToken. Its repeat branch increments the counter, calls UpdateGoals, and
+  writes terminal phase 5 after that callback. CatMoment plan 12 and state 51
+  retain their original phase dispatch, shared random draws, live point targets,
+  Fudger updates and manager notifications. Their component tests do not establish
+  complete autonomous animation or visual parity.
+- Goal 94 (`ssBringProp`) retains native target selection and shared references:
+  its embedded plan target is assigned before its goal target. It selects
+  pickup plan 64 or bring-prop plan 90 and uses live manager state on repeat.
+  Plan 90 preserves original phase dispatch, offscreen destinations, signed
+  random ranges and viewport reads. GoalManager `+0x68` changes the plan phase
+  through normal UpdatePlan processing, retaining elapsed counters within the
+  same phase group. Remaining object/action dependencies stay explicit.
+- State 4 ordinary locomotion action choice retains movement modes, traits,
+  needs, emotions, carried-object and pregnancy gates, shared RNG consumption,
+  Fudger rates and layered-action requests. Tests distinguish strict and
+  inclusive energy thresholds and verify the native read order. Distinct
+  avoidance, attraction and movement branches remain integration dependencies.
 - These are registry indices, not constructor class IDs or exception-unwind
   counters. `RegisterDefaultPlans`, `0x511c80`, includes an unexported
   constructor call at `0x512ed4` that a named-constructor-only scan misses.

@@ -1,3 +1,11 @@
+import {createNativePetNearbyTarget} from './native-pet-nearby-target.js';
+import {createNativePetContainerSelection} from './native-pet-container-selection.js';
+import {createNativePetAlertActions} from './native-pet-alert-actions.js';
+import {createNativePetTargetMotion} from './native-pet-target-motion.js';
+import {createNativePetAreaExit} from './native-pet-area-exit.js';
+import {createNativePetTrickSelection} from './native-pet-trick-selection.js';
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativePersonalityTraitScoring} from './native-personality-trait-scoring.js';
 import {createNativePersonalityGoalScoring} from './native-personality-goal-scoring.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -11,6 +19,8 @@ import {createNativePetGoalReadiness} from './native-pet-goal-readiness.js';
 import {createNativePetGoalPairing} from './native-pet-goal-pairing.js';
 import {createNativePetGoalTargetConfig} from './native-pet-goal-target-config.js';
 import {createNativePetGoalSocialGate} from './native-pet-goal-social-gate.js';
+import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
+import {createNativePetTargetGate} from './native-pet-target-gate.js';
 // chaseSprite descriptor+c539f10..53a41c. The104-byte automatic frame retains
 // uninitialized config DWORDs and aliases the later relationship DataValue.
 export function createNativeGoalChaseFilter(world){
@@ -19,15 +29,25 @@ export function createNativeGoalChaseFilter(world){
  const nullSprite=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
  function child(a,t,s,...args){
   if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',a,t,s,...args);
+  if([0x26c,0x10,0x20,0x1c,0x214,0x260,0x264].includes(s))return createNativeGoalTargetTypes(world).invoke(a,t,s,...args);
+  if([0x21c,0x100,0x33c,0x340].includes(s))return createNativeSpriteHolderQuery(world).invoke(a,t,s,...args);
+  if(s===0x18c)return createNativePetSocialObjects(world).actorVirtual(a,t,s,...args);
   if(known(t)){
+   if(s===0x958)return createNativePetNearbyTarget(world).invoke(a,t,s,...args);
+   if(s===0x3f4)return createNativePetContainerSelection(world).invoke(a,t,s,...args);
+   if(s===0x820||s===0x824||s===0x6c0)return createNativePetAlertActions(world).invoke(a,t,s,...args);
+   if(s===0x324||s===0x330)return createNativePetTargetMotion(world).invoke(a,t,s,...args);
+   if(s===0x358)return createNativePetAreaExit(world).invoke(a,a,t,s,...args);
+   if(s===0x72c)return createNativePetLocomotionVirtuals(world).invoke(a,t,s,...args);
+   if(s===0x488)return createNativePetTrickSelection(a,world).youngAge();
+   if(s===0x35c)return createNativePetTargetGate(world).invoke(a,t,s,...args);
    if(s===0x7e0)return createNativePetGoalSocialGate(world).invoke(a,t,s,...args);
    if(s===0x920||s===0x818)return createNativePetGoalPairing(world).invoke(a,t,s,...args);
    if(s===0x814)return createNativePetGoalTargetConfig(world).invoke(a,t,s,...args);
    if(s===0x7e8||s===0x7f8)return createNativePetGoalReadiness(world).invoke(a,t,s,...args);
    if(s===0x47c)return createNativePetGoalPause(world).child(a,t,s,...args);
-   if(s===0x480||s===0x18c)return createNativePetLocomotionVirtuals(world).invoke(a,t,s,...args);
+   if(s===0x480)return createNativePetLocomotionVirtuals(world).invoke(a,t,s,...args);
    if(s===0x2ec)return a.execution.field3d44;
-   if(s===0x26c){if(nil(args[0]))return false;if(known(args[0]?.execution?.field0))return true;}
   }
   return call('invokeUnknownNativeGoalCandidateOwnerVirtual',a,t,s,...args);
  }

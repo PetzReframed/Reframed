@@ -113,7 +113,7 @@ test("willingness receives raw targets and writable priority local, does not ove
   f.add(input);
   assert.equal(input.field38, 75); assert.equal(f.gm.field14[0].field38, 99);
   const missing = fixture();
-  assert.throws(() => missing.add(missing.make(95, 75)), /adjustPetGoalWillingness/);
+  assert.throws(() => missing.add(missing.make(95, 75)), /getNativeCursorSprite4ba5a0/);
   assert.equal(missing.gm.field14[0].field4, -1);
 });
 
@@ -125,6 +125,11 @@ test("adjusted zero is NOT the early-zero rejection: duplicates are removed befo
   assert.equal(f.gm.field14[2].field4, 103);
   assert.equal(f.gm.field14[9].field4, -1);
   assert.ok(!f.gm.field14.some(g => g.field4 === 95));
+});
+
+test('canonical75 insertion composes native priority adjustment without an adjustment callback',()=>{
+ const f=fixture();f.world.global66a338=resource();f.world.global66a088=reference();f.world.global66acf8=null;
+ const input=f.make(95,75);f.add(input);assert.equal(input.field38,75);assert.equal(f.gm.field14[0].field4,95);assert.equal(f.gm.field14[0].field38,75);
 });
 
 test("priority ordering is signed, strict below98 and inclusive from98 upward", () => {

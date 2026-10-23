@@ -1,3 +1,5 @@
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -6,6 +8,7 @@ import {createNativePersonalityStartup} from './native-personality-startup.js';
 import {createNativePersonalityAffinity} from './native-personality-affinity.js';
 import {createNativeTraitMapping} from './native-trait-mapping.js';
 import {randomSample} from './goal-selection.js';
+import {createNativePetGoalTargetPredicate} from './native-pet-goal-target-predicate.js';
 //Pet+7605751e0..5753fe; pair533170, Personality530870, lookup531440.
 //The output known flag is BYTE+4, preserving bytes5..7. Unknown event delivery
 //and target predicates remain explicit; automatic references own real ring links.
@@ -15,7 +18,10 @@ export function createNativePetGoalTargetInfo(world){
  const pointer=(o,n)=>{const h=nativeRuntimeMemoryFor(o);return h?h.readPointer(o,n):o[`field${n.toString(16)}`];},scalar=(o,n)=>{const h=nativeRuntimeMemoryFor(o);if(!h)return o[`field${n.toString(16)}`];const b=h.bytes(o);return new DataView(b.buffer,b.byteOffset,b.byteLength).getInt32(n,true);};
  function child(a,t,s,...args){
   if(world.invokeNativePetGoalTargetInfoVirtual!==undefined)return call('invokeNativePetGoalTargetInfoVirtual',a,t,s,...args);
-  if(known(t)){if(s===0x2ec)return a.execution.field3d44;if(s===0x410)return createNativeTraitMapping(a,world).map(...args);if(s===0x2b8)return Number((randomSample(()=>call('nextRandom'))>>2)%100<args[0]);if(s===0x26c){if(nil(args[0]))return false;if(known(args[0]?.execution?.field0))return true;}}
+  if([0x26c,0x10,0x20,0x1c].includes(s))return createNativeGoalTargetTypes(world).invoke(a,t,s,...args);
+  if(s===0x18c)return createNativePetSocialObjects(world).actorVirtual(a,t,s,...args);
+  if(known(t)&&s===0x798)return createNativePetGoalTargetPredicate(world).invoke(a,t,s,...args);
+  if(known(t)){if(s===0x2ec)return a.execution.field3d44;if(s===0x410)return createNativeTraitMapping(a,world).map(...args);if(s===0x2b8)return Number((randomSample(()=>call('nextRandom'))>>2)%100<args[0]);}
   return call('invokeUnknownNativePetGoalTargetInfoVirtual',a,t,s,...args);
  }
  const v=(a,s,...args)=>child(a,a.execution.field0,s,...args),empty=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));

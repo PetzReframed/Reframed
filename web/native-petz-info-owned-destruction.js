@@ -90,7 +90,7 @@ export function createNativePetzInfoOwnedDestruction(actor,world) {
   function destroyOwnedRecords(info) {
     const genome=createNativeGenomeStartup(actor,world),relationships=createNativeRelationshipManager(world);
     const virtual=(value,slot)=>{
-      const table=address(value.field0);
+      const h=nativeRuntimeMemoryFor(value),rawTable=value.field0??(h?new DataView(h.bytes(value,0,4).buffer,h.bytes(value,0,4).byteOffset,4).getUint32(0,true):undefined),table=address(rawTable);
       if(slot===8&&table===0x5bf454)relationships.deleteManager(value,1);
       else if(slot===0&&[0x5bf444,0x5bf44c,0x5bf474].includes(table))genome.deleteAttitudes(value,1);
       else call('deleteNativePetzInfoOwnedVirtual',value,slot,1);

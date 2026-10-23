@@ -1,3 +1,5 @@
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativePersonalityTraitScoring} from './native-personality-trait-scoring.js';
 import {createNativePersonalityGoalScoring} from './native-personality-goal-scoring.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -7,7 +9,6 @@ import {createNativeReferenceLink,constructNativeSpriteReference} from './native
 import {getNativeGoalRegistry} from './native-behavior-registry.js';
 import {randomSample} from './goal-selection.js';
 import {createNativePetGoalReadiness} from './native-pet-goal-readiness.js';
-import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
 import {createNativePetGoalPairing} from './native-pet-goal-pairing.js';
 import {createNativePetGoalTargetConfig} from './native-pet-goal-target-config.js';
 import {createNativePetGoalSocialGate} from './native-pet-goal-social-gate.js';
@@ -20,15 +21,15 @@ export function createNativePetGoalSocialFilter(world){
  const nullSprite=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
  function virtual(actor,table,slot,...args){
   if(world.invokeNativeSocialGoalOwnerVirtual!==undefined)return call('invokeNativeSocialGoalOwnerVirtual',actor,table,slot,...args);
+  if([0x26c,0x10,0x20,0x1c].includes(slot))return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
+  if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
   if(known(table)){
    if(slot===0x7e0)return createNativePetGoalSocialGate(world).invoke(actor,table,slot,...args);
    if(slot===0x920||slot===0x818)return createNativePetGoalPairing(world).invoke(actor,table,slot,...args);
    if(slot===0x814)return createNativePetGoalTargetConfig(world).invoke(actor,table,slot,...args);
    if(slot===0x7e8||slot===0x7f8)return createNativePetGoalReadiness(world).invoke(actor,table,slot,...args);
-   if(slot===0x18c)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
    if(slot===0x2ec)return actor.execution.field3d44;
    if(slot===0x2b8)return ((randomSample(()=>call('nextRandom'))>>2)%100)<args[0];
-   if(slot===0x26c){const target=args[0];if(nil(target))return false;if(known(target.execution?.field0))return true;}
   }
   return call('invokeUnknownNativeSocialGoalOwnerVirtual',actor,table,slot,...args);
  }

@@ -86,6 +86,39 @@ passes the previous-room transition, checking the actual previous/current scene
 references and the retained pet snapshot/ring. It does not force pet re-admission;
 the ENV's entry path deliberately skips base RestorePets.
 
+## Native saved-pet deserialization
+
+The saved-pet reader and writer suites exercise the original non-pregnant
+Pouncer `.pet` file using native constructors and shared storage. Coverage
+includes the header and breed catalog, base state, traits, appearance overrides,
+both saved LnZ streams, descriptor sections, history vectors, chromosomes,
+attitudes, relationships, identity, ancestry and trailing state.
+
+`native-pet-save-deserialization.test.mjs` composes the outer loader with those
+owners. It verifies both checksums by reserializing the decoded state, consumes
+the complete input, and creates the saved picture through the browser bitmap
+adapter and original palette. Tests preserve the original input and DIB bytes;
+they never write to the source save. Other cases cover invalid headers and
+payloads, species rejection, short reads, elapsed-history timestamp adjustment,
+allocation ownership and bitmap cleanup.
+
+The same suite runs the native file scanner over a selected read-only namespace
+containing the original Pouncer save. It verifies real file-handle closure,
+directory restoration, filename/ancestry assignment, roster normalization,
+descriptor and PetzInfo counts/capacities, shared reference links and unchanged
+source bytes. After successful deserialization and scanning, the fixture retires
+the registry references and runs the complete PetzInfo deleting destructor.
+Populated history, genomes, attitudes and picture handles return to the exact
+caller-header and persistent-palette allocation baseline. The scanner-error case
+also verifies cleanup of the retained owner after its published failure prefix.
+
+The corresponding `test_native_petz_info_reading.py`,
+`test_native_pet_save_writing.py`, `test_native_pet_save_deserialization.py` and
+bitmap evidence tests pin the recovered executable and CRT bodies. Pregnancy,
+recursive offspring and legacy-version paths remain explicit dependencies.
+Remaining file-registry branches, actor initialization and populated-roster
+admission are separate from this verified scan and deserialization path.
+
 ## Native world and audio
 
 Run the shared native world fixture in fresh Edge against the local server:
@@ -138,9 +171,15 @@ decode 40,064 bytes of original ambient PCM and play it once through Web Audio;
 mode 0 makes no ambient attempt. A 15-case Windows COM oracle verifies that
 DirectSound buffer slots `0x40`/`0x44` mean SetPan/SetFrequency respectively.
 Sound selection and effects retain the original caller arguments and RNG order.
-Each mode then passes one actual top-level `update()`, advancing the
-shell tick to 1 and decreasing the native admission countdown from 20 to 19.
-Natural admission and main-app ownership remain separate integration work.
+Each mode executes 20 actual top-level `update()` calls. The first decreases
+the admission countdown from 20 to 19; expiry at tick 20 resets it to 80, 120
+or 120 according to mode. The adopted-pet registry is empty, so the pet retains
+its attachment outside the active Adoption Area. Active child counts are
+326/326/328, including all particles and the two/two/four starter toys.
+Modes 1/2 play a second original ambient WAV at tick 20, with 14,080 nonzero PCM
+bytes, pan 851 and original-rate playback; mode 0 remains silent. The short
+baseline can be run with `--ticks 1`. Populated-roster admission and main-app
+ownership remain separate integration work.
 
 Behavior tests cover raw affinity, bilateral target information,
 EmotionManager queries, readiness and eating decisions. Source tests pin the
@@ -274,6 +313,25 @@ palette variants and complete heap/resource cleanup. Shell and stack lifecycle
 tests cover publication, sparse bytes, snapshot ownership and callback mutation.
 Platform backends remain explicit fixtures; these are not end-to-end game startup
 or visual/audio parity tests.
+
+## Native behavior filters
+
+The `native-goal-*-filter.test.mjs` suites exercise descriptor gates, target
+reference ownership, priority publication, trait/relationship scoring and native
+exception cleanup. Companion `test_native_goal_*_filter.py` suites pin the
+complete original filter bodies and dispatch slots.
+
+`native-goal-nesting-filter.test.mjs`, `native-goal-put-to-bed-filter.test.mjs`
+and `native-pet-nesting-target.test.mjs` include the original empty-candidate
+failures and the repaired scene searches.
+They compose actual shared-heap predicate evaluation, recursive traversal and
+selection; virtual target-eligibility consumers remain explicit test
+inputs. `native-pet-food-preference.test.mjs` covers learned preference gates,
+spatial filtering, rectangle insets and cleanup. Target-selection suites compose
+learned favorites, scene queries and native predicate filtering, with captured
+pointers, shared RNG order and owned reference cleanup. Area-permission tests
+exercise live Region counts and modifier dispatch. These component checks do not
+establish complete nesting, feeding or autonomous action execution.
 
 ## Renderer and original-copy playroom
 
@@ -444,7 +502,8 @@ Ownership tests cover Genome/descriptor deletion, Personality reference release,
 Drama nested vectors and RelationshipManager rows. Nonempty reference rings and
 native versus host exceptions during unlinking verify partial cleanup and retained
 owners. These checks do not establish complete application shutdown or adoption
-replacement; full PetSprite and PetzInfo destruction remain open.
+replacement; full PetSprite destruction remains open. Complete PetzInfo deletion
+is verified separately against the restored original Pouncer save.
 
 Additional shared-heap regressions cover the PetzInfo owned-record phase, recursive
 ancestry, trick-memory allocations, and individual/aggregate LnZ destruction.

@@ -18,6 +18,18 @@ export function constructNativeCursor(memory, allocation, world) {
   s.field130 = NATIVE_CURSOR_TABLES.vb; s.field3434 = NATIVE_CURSOR_TABLES.updateVb;
   head.field8 = head; head.field4 = head; head.field0 = table(0x5a76d0);
   createNativeAlpoConstruction(actor, world).construct(0);
+  // The Alpo view ends at3c6c and embeds its own displaced reference head
+  // at3c60. Cursor moves that head to3cd0;3c60..3cc4 are signed motion
+  // DWORDs (Init4ba718 and sampling4baa00), followed by activity BYTE3cc8.
+  // These are views only: construction must preserve their original bytes.
+  const motion = views.record(0x3c60, 0x6c);
+  for (let offset = 0; offset <= 0x64; offset += 4) {
+    const field = `field${(0x3c60 + offset).toString(16)}`, relative = `field${offset.toString(16)}`;
+    Object.defineProperty(s, field, { configurable: true, enumerable: true,
+      get: () => motion[relative], set: value => { motion[relative] = value; } });
+  }
+  Object.defineProperty(s, 'flag3cc8', { configurable: true, enumerable: true,
+    get: () => motion.flag68, set: value => { motion.flag68 = value; } });
   s.field0 = NATIVE_CURSOR_TABLES.root; s.field3430.field0 = NATIVE_CURSOR_TABLES.update;
   s.field364c.field0 = NATIVE_CURSOR_TABLES.member; head.field0 = NATIVE_CURSOR_TABLES.head;
   for (const offset of [0x3665, 0x3667, 0x3668, 0x3669, 0x366a]) s[`flag${offset.toString(16)}`] = 0;

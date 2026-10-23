@@ -1,3 +1,4 @@
+import {createNativePetStateCatMoment} from './native-pet-state-cat-moment.js';
 import {createNativePetStateAction} from './native-pet-state-action.js';
 import {createNativePetStateLocomotion} from './native-pet-state-locomotion.js';
 import { createNativePetStartupWorldReferences } from "./native-pet-startup-world-references.js";
@@ -93,6 +94,7 @@ export function createNativePetStateDispatch(world) {
     if (descriptor.field0?.address === 0x5bf180) return locomotion(owner, enter, exit);
     if (descriptor.field0?.address === 0x5be0f8) return createNativePetStateAction(world).execute(owner, enter, exit);
     if (descriptor.field0?.address === 0x5bf170) return createNativePetStateLocomotion(world).execute(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5be198) return createNativePetStateCatMoment(world).execute(owner, enter, exit);
     return call('executeNativeStateVirtual', descriptor, owner, enter, exit);
   }
   return { dispatch };

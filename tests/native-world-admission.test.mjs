@@ -79,3 +79,120 @@ test('preference threshold measures whole days and avoids tie RNG when trait alr
  f.api.prefer(output,selected,best);assert.equal(selected.field0,-1);now=86400;f.api.prefer(output,selected,best);assert.equal(selected.field0,0);assert.equal(best.field0,70);assert.equal(random,0);
  f.api.prefer(output,selected,best);assert.equal(random,1);
 });
+
+// Explicit synthetic registry component coverage; these rows are not loaded .pet saves.
+function populatedFixture(){
+ const f=fixture();Object.assign(f.shell,{field274:1,field348:0,flag11:1});
+ f.world.global66a820={field110:[],field114:0};
+ f.world.global66a85c=f.world.allocateNativePetConstruction(4);f.world.global66a860=0;
+ f.world.global66aa00=f.world.allocateNativePetConstruction(2*0x430);f.world.global66aa10=f.world.allocateNativePetConstruction(32);
+ const data=new DataView(f.world.global66aa00.buffer,f.world.global66aa00.byteOffset,f.world.global66aa00.length);
+ const infos=[infoFixture(f).info,infoFixture(f).info];
+ for(let i=0;i<2;i++){data.setUint16(i*0x430,42+i,true);f.heap.writePointer(f.world.global66aa10,i*16+12,infos[i]);}
+ return {...f,infos};
+}
+
+test('populated selection filters real descriptor indices, chooses with two CRT draws and frees both vectors',()=>{
+ const f=populatedFixture(),draws=[0,4],before=f.heap.diagnostics().heapAllocations;
+ f.world.nextRandom=()=>{assert.ok(draws.length);return draws.shift();};
+ f.infos[0].flag5bbb2=1;
+ f.api.selection(f.shell,{startupIndex:-1});
+ assert.equal(draws.length,0);assert.equal(f.heap.diagnostics().heapAllocations,before);
+ assert.equal(f.infos[1].flag5bbb2,0);
+});
+
+test('populated startup descriptor wins without RNG and consumes only its actual WORD',()=>{
+ const f=populatedFixture(),before=f.heap.diagnostics().heapAllocations;f.shell.field348=43;
+ f.world.nextRandom=()=>{throw Error('Unexpected random selection');};
+ const context={startupIndex:0};f.api.selection(f.shell,context);
+ assert.equal(f.shell.field348,0);assert.equal(context.startupIndex,0);
+ assert.equal(f.heap.diagnostics().heapAllocations,before);
+});
+
+test('populated native failure unwinds candidate then actor vectors; host boundary retains reached owners',()=>{
+ for(const native of [true,false]){
+  const f=populatedFixture(),before=f.heap.diagnostics().heapAllocations,freed=[];
+  f.world.nextRandom=()=>0;f.world.global66a860=1;const actor={execution:{field0:{address:123},flag1c8:0}};f.heap.pointerWords(f.world.global66a85c)[0]=actor;
+  const error=Object.assign(Error('predicate boundary'),native?{nativeCode:9}:{});
+  f.world.invokeNativeSceneCandidateActorVirtual=()=>{throw error;};
+  const release=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=raw=>{freed.push(f.heap.bytes(raw).length);release(raw);};
+  assert.throws(()=>f.api.selection(f.shell,{startupIndex:-1}),e=>e===error);
+  assert.equal(f.heap.diagnostics().heapAllocations,before+(native?0:2));
+  if(native)assert.deepEqual(freed.slice(-2),[8,32]);
+ }
+});
+
+test('already-loaded unavailable PetzInfo suppresses realization using live registry backing',async()=>{
+ const {createNativeWorldAdmissionRealization}=await import('../web/native-world-admission-realization.js');
+ const f=populatedFixture();f.world.global66a860=1;f.first.execution.field4b64=f.infos[0];f.first.execution.flag1c8=1;f.heap.pointerWords(f.world.global66a85c)[0]=f.first;
+ assert.equal(createNativeWorldAdmissionRealization(f.world).unavailableLoaded(0),true);
+ f.first.execution.flag1c8=0;assert.equal(createNativeWorldAdmissionRealization(f.world).unavailableLoaded(0),false);
+});
+
+test('realization snapshot preserves borrowed actor pointers and source unavailable filtering',async()=>{
+ const {createNativeWorldAdmissionRealization}=await import('../web/native-world-admission-realization.js');
+ const {nativeLoadInfoRows}=await import('../web/native-breed-load-info.js');
+ const f=populatedFixture();f.world.global66a85c=f.world.allocateNativePetConstruction(8);f.world.global66a860=2;
+ f.heap.pointerWords(f.world.global66a85c)[0]=f.first;f.heap.pointerWords(f.world.global66a85c)[1]=f.second;
+ f.first.execution.field3e16=43;f.second.execution.field3e16=43;f.second.execution.flag1c8=1;
+ f.world.getNativeWorldAdmissionStackBytes=n=>new Uint8Array(n).fill(0xa5);f.world.getScriptCallbackGlobals=()=>f.shell;f.world.getReservedAlpoInitializationIds=()=>({entries:nativeLoadInfoRows(f.world.global66aa00),count:2});
+ const output={field0:f.world.allocateNativePetConstruction(1),field4:0,field8:0};
+ assert.equal(createNativeWorldAdmissionRealization(f.world).snapshot(1,output),1);
+ assert.equal(f.heap.pointerWords(output.field0)[0],f.first);assert.equal(output.field8,2);
+});
+
+test('non-adoption realization forwards signed breed identifier and startup flag to actual insertion boundary',async()=>{
+ const {createNativeWorldAdmissionRealization}=await import('../web/native-world-admission-realization.js');
+ const f=populatedFixture(),target={};Object.assign(f.shell,{flag2b:0,field274:0});f.world.global66aacc=target;
+ f.world.getNativeApplicationGlobals=()=>({flag10:0});const calls=[];f.world.insertNativeAdoptionPet4ddfe0=(...args)=>calls.push(args);
+ createNativeWorldAdmissionRealization(f.world).admit(40000,{field0:0});
+ assert.deepEqual(calls,[[target,-22536,true,0]]);
+});
+
+test('new actor realization uses actual download library, rebinds PetzInfo ring, and initializes before flag publication',async()=>{
+ const {createNativeWorldAdmissionRealization}=await import('../web/native-world-admission-realization.js');
+ const {nativeLoadInfoRows}=await import('../web/native-breed-load-info.js');
+ const f=populatedFixture();f.shell.flag11=0;
+ const row=nativeLoadInfoRows(f.world.global66aa00)[0];row.field202.set(Buffer.from('\\Resource\\Catz\\Fixture.cat\0'));row.field308=0;row.field310=0;
+ Object.assign(f.world,{global66a598:f.world.global66aa00,global66a59c:2,global66a5a0:2,getShlGlobals:()=>null,getNativeWorldAdmissionStackBytes:n=>new Uint8Array(n).fill(0xa5)});
+ const module={},entry={},events=[];f.world.loadLibraryA=()=>module;f.world.getProcAddress=()=>entry;
+ const actor=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,r=s.field4b58;
+ s.field0={address:0x5b88c0};r.field0={address:0x5a79ec};r.field4=r;r.field8=r;r.fieldc=null;
+ const head=f.infos[0].field1408;head.field4=head;head.field8=head;
+ f.world.invokeNativeDownloadExport=(m,e,input,library)=>{assert.equal(m,module);assert.equal(e,entry);assert.equal(f.heap.token(input),f.heap.token(row));s.field4=library;events.push('export');return actor;};
+ f.world.invokeNativeWorldAdmissionVirtual=(owner,table,slot,...args)=>{assert.equal(owner,actor);assert.equal(slot,0x468);assert.equal(f.heap.token(args[0]),f.heap.token(row));assert.equal(args[1],1);assert.equal(s.field4b64,f.infos[0]);assert.equal(head.field4,r);assert.equal(head.field8,r);assert.equal(s.field39a8,0);events.push('initialize');};
+ createNativeWorldAdmissionRealization(f.world).admit(0,{field0:-1});
+ assert.deepEqual(events,['export','initialize']);assert.equal(s.field39a8,0x200);assert.equal(s.field4.field10,module);
+ assert.equal(r.field4,head);assert.equal(r.field8,head);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('selected native actor initialization failure dispatches actor deletion and transfers native error globals',async()=>{
+ const {createNativeWorldAdmissionRealization}=await import('../web/native-world-admission-realization.js');
+ const {nativeLoadInfoRows}=await import('../web/native-breed-load-info.js');
+ const {createNativeReferenceLink}=await import('../web/native-reference-link.js');
+ const f=populatedFixture();f.shell.flag11=0;const row=nativeLoadInfoRows(f.world.global66aa00)[0];row.field202.set(Buffer.from('Fixture.cat\0'));
+ Object.assign(f.world,{global66a598:f.world.global66aa00,global66a59c:2,global66a5a0:2,getShlGlobals:()=>null,getNativeWorldAdmissionStackBytes:n=>new Uint8Array(n).fill(0xa5),global6696c0:7,global6696c4:0,loadLibraryA:()=>({}),getProcAddress:()=>({})});
+ const actor=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,r=s.field4b58;s.field0={address:0x5b88c0};r.field0={address:0x5a79ec};r.field4=r;r.field8=r;r.fieldc=null;
+ const head=f.infos[0].field1408;head.field4=head;head.field8=head;f.world.invokeNativeDownloadExport=()=>actor;
+ const calls=[];f.world.invokeNativeWorldAdmissionVirtual=(owner,table,slot,...args)=>{calls.push(slot);if(slot===0x468)throw Object.assign(Error('native init'),{nativeCode:7});assert.equal(slot,0);assert.deepEqual(args,[1]);createNativeReferenceLink(f.world).detach(r);};
+ createNativeWorldAdmissionRealization(f.world).admit(0,{field0:-1});
+ assert.deepEqual(calls,[0x468,0]);assert.equal(f.world.global6696c0,0);assert.equal(f.world.global6696c4,7);assert.equal(head.field4,head);assert.equal(head.field8,head);assert.equal(s.field39a8,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('admission snapshot captures inversion before actor callback and reloads predicate index afterward',async()=>{
+ const {createNativeWorldAdmissionRealization}=await import('../web/native-world-admission-realization.js');
+ const f=populatedFixture(),a={execution:{field0:{address:123}}};f.world.global66a860=1;f.heap.pointerWords(f.world.global66a85c)[0]=a;
+ let scratch;f.world.getNativeWorldAdmissionStackBytes=n=>(scratch=new Uint8Array(n).fill(0xa5));
+ const calls=[];f.world.invokeNativeSceneCandidateActorVirtual=(actor,table,slot)=>{calls.push(slot);if(slot===0x68){new DataView(scratch.buffer).setInt32(12,2,true);return 0;}return 1;};
+ f.world.invokeNativeWorldAdmissionVirtual=(actor,table,slot,...args)=>{calls.push(slot);assert.deepEqual(args,[1]);const d=new DataView(scratch.buffer);d.setInt32(12,0,true);d.setInt32(16,7,true);return 0;};
+ const output={field0:f.world.allocateNativePetConstruction(1),field4:0,field8:0};
+ assert.equal(createNativeWorldAdmissionRealization(f.world).snapshot(0,output),1);assert.equal(f.heap.pointerWords(output.field0)[0],a);
+ assert.deepEqual(calls,[0x68,0x10,0x8fc]);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+
+test('Adoption mode with admission flag keeps saved candidates empty even when the adopted roster is populated',()=>{
+ const f=populatedFixture(),before=f.heap.diagnostics().heapAllocations;f.shell.field274=0;f.shell.flag2b=1;f.shell.flag11=0;
+ f.world.nextRandom=()=>assert.fail('native empty candidate branch consumes no selection RNG');f.world.invokeNativeWorldAdmissionVirtual=()=>assert.fail('no saved actor realization in this branch');
+ f.api.selection(f.shell,{startupIndex:-1});assert.equal(f.heap.diagnostics().heapAllocations,before);
+});

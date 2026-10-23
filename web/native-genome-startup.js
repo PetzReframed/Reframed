@@ -27,6 +27,7 @@ function projection(raw, size) {
   }
   let context = views.get(raw);
   if (!context) { context = createNativeHeapRecordViews(heap, raw); views.set(raw, context); }
+  for (const offset of size === 16 ? [4] : size === 24 ? [0, 12] : []) context.pointers.add(offset);
   const view = context.record(0, size);
   if (raw instanceof Uint8Array && !Object.hasOwn(raw, 'field0')) {
     for (let offset = 0; offset + 4 <= size; offset += 4) {
@@ -402,6 +403,7 @@ export function createNativeGenomeStartup(actor, world) {
     actor.execution.field4b64.field5bc84 = null;
   }
   return { construct, destroy, deleteGenome, deleteChromosome, deleteAttitudes, create, combine, createBody,
+    constructChromosome: chromosome, appendChromosome: append, initializeAllele: defaultAllele, copyAllele: assignAllele, initializeDataValue: defaultValue,
     setSpriteGene: (genome, index, kind) => chooseGene(genome, 0, index, kind, true),
     setBehaviorGene: (genome, index, kind) => chooseGene(genome, 1, index, kind, true),
     createSpriteAttitudes: genome => attitudes(genome, 0, 41, 0x5bf474),

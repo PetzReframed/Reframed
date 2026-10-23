@@ -393,7 +393,7 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
       assert.equal(heap.diagnostics().globalAllocations,beforeAdoption.globalAllocations+2);
       assert.equal(heap.diagnostics().globalLocks,beforeAdoption.globalLocks);
     }
-    if (afterStartup) await afterStartup({world,heap,provider,shell,libraries,actor,names,adoption});
+    if (afterStartup) await afterStartup({world,heap,provider,shell,libraries,actor,names,adoption,petRegistry});
     return;
   }
   createNativePetLnzLoading(actor, world).load(provider.lnz.entry);

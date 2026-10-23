@@ -1,4 +1,5 @@
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativePetRelativePoint} from './native-pet-relative-point.js';
 import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
@@ -96,6 +97,7 @@ export function createNativePetLocomotionVirtuals(world) {
   if(table===NATIVE_UTILITY_SPRITE_VTABLES.root&&[0x10,0x1c].includes(slot))return 0;
   if(!known(table))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
   if(slot===0x53c)return classify(actor,...args);
+  if(slot===0x2b8)return createNativePetGoalPause(world).child(actor,table,slot,...args);
   if(slot===0x56c)return gaze(actor,...args);
   if(slot===0x568){const s=actor.execution;if(s.field3dbc===0)return;if(nil(call('getShell').field30))return;const next=({103:104,106:107,109:110,112:113})[s.field3dbc];if(next!==undefined)child(actor,0x8c8,next,1,1);s.field3dbc=0;return;}
   if(slot===0x37c)return direction(...args);

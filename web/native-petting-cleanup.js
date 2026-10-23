@@ -1,3 +1,4 @@
+import {createNativePetBiorhythmGoals} from './native-pet-biorhythm-goals.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 import { setNativeGoalHistory } from "./native-goal-history.js";
@@ -295,6 +296,7 @@ export function createNativePettingCleanup(actor, world) {
     return (value & 255) !== 0;
   };
   const invoke = (name, ...args) => {
+    if(name==="generatePettingGoal"&&world[name]===undefined&&nativeRuntimeMemoryFor(args[0]))return createNativePetBiorhythmGoals(world).invoke(args[0],args[0].execution.field0,0x2d8);
     if(name==="maybeAddPettingPauseGoal"&&world[name]===undefined&&nativeRuntimeMemoryFor(args[0]))return createNativePetGoalPause(world).invoke(args[0],args[0].execution.field0,0x2dc,args[1]);
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name](...args);

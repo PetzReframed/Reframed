@@ -1,17 +1,17 @@
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
-import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativePersonalityGoalScoring} from './native-personality-goal-scoring.js';
 import {createNativePersonalityWillingness} from './native-personality-willingness.js';
 //52fb70 wrapper and52fba0..52fcce raw affinity. Time(NULL) precedes target
 // inspection; nonpet temporary attitudes are destroyed before live owner lookup.
 export function createNativePersonalityAffinity(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native personality affinity requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native personality affinity requires synchronous ${name}.`);return result;};
- const nil=x=>x===null||x===0,known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
+ const nil=x=>x===null||x===0;
  const empty=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
  const pointer=(owner,offset)=>{const h=nativeRuntimeMemoryFor(owner);return h?h.readPointer(owner,offset):owner[`field${offset.toString(16)}`];};
  function stack(heap,size){const bytes=call('getNativePersonalityAffinityStackBytes',size);if(!(bytes instanceof Uint8Array)||bytes.length!==size)throw Error(`Native personality affinity requires exact${size}-byte scratch.`);return heap.registerStackStorage(bytes);}
- function isPet(target){const table=target.execution.field0;if(world.invokeNativePersonalityGoalTargetVirtual!==undefined)return call('invokeNativePersonalityGoalTargetVirtual',target,table,0x26c,target);if(known(table))return true;return call('invokeUnknownNativePersonalityGoalTargetVirtual',target,table,0x26c,target);}
+ function isPet(target){const table=target.execution.field0;if(world.invokeNativePersonalityGoalTargetVirtual!==undefined)return call('invokeNativePersonalityGoalTargetVirtual',target,table,0x26c,target);return createNativeGoalTargetTypes(world).invoke(target,table,0x26c,target);}
  function affinityAt(personality,reference,time){
   const heap=nativeRuntimeMemoryFor(personality);if(!heap)throw Error('Native personality affinity requires shared personality.');
   const raw=stack(heap,20),views=createNativeHeapRecordViews(heap,raw);views.pointers.add(8);const temporary=views.record(4,16),scoring=createNativePersonalityGoalScoring(world);let owned=false;

@@ -1,3 +1,8 @@
+import {createNativePlanCatMoment} from './native-plan-cat-moment.js';
+import {createNativePlanSSBringProp} from './native-plan-ss-bring-prop.js';
+import {createNativeGoalManagerPlanControl} from './native-goal-manager-plan-control.js';
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
+import {createNativePetCandidateSelection} from './native-pet-candidate-selection.js';
 import {createNativePetGoalNotification} from './native-pet-goal-notification.js';
 import {createNativeGoalInsertion} from './native-goal-insertion.js';
 import {createNativePetActionRequest} from './native-pet-action-request.js';
@@ -5,7 +10,7 @@ import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import { createNativePetStateVirtuals } from './native-pet-state-virtuals.js';
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { randomSample } from "./goal-selection.js";
-import { clearNativeReferenceTarget } from "./native-reference-link.js";
+import { clearNativeReferenceTarget, createNativeReferenceLink } from "./native-reference-link.js";
 import { createNativeActionResets } from "./native-action-resets.js";
 import { createNativeStackReset } from "./native-stack-reset.js";
 import { createNativePetState } from "./native-pet-state.js";
@@ -30,6 +35,8 @@ export function createNativePetGoalDispatch(world) {
   const known = table => isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(address(table));
   function ownerVirtual(owner, table, slot, ...args) {
     if (!known(table)) return call("callNativePetGoalOwnerVirtual", owner, slot, ...args);
+    if(slot===0x18c&&world.callNativePetGoalOwnerVirtual===undefined)return createNativePetSocialObjects(world).actorVirtual(owner,table,slot,...args);
+    if(slot===0x380&&world.callNativePetGoalOwnerVirtual===undefined)return createNativePetCandidateSelection(world).select(...args);
     if (slot === 0x454 || slot === 0x458) return args[0]; //551fc0
     if (slot === 0x2e8 && world.callNativePetGoalOwnerVirtual===undefined) return createNativePetStateVirtuals(world).invoke(owner,table,slot,...args);
     if (slot === 0x3b0) return createNativePetStateVirtuals(world).invoke(owner, table, slot, ...args);
@@ -46,6 +53,8 @@ export function createNativePetGoalDispatch(world) {
     const manager=owner.execution.field3d50;
     if(world.callNativePetManagerVirtual===undefined&&manager.field0?.address===0x5bf1ec){
       if(slot===0xc)return manager.field14[0];
+      if(slot===0x14)return createNativePettingCleanup(owner,world).updateGoals(manager);
+      if(slot===0x68)return createNativeGoalManagerPlanControl(world).jump(manager,...args);
       if(slot===0x54){
         const actor=manager.field10;ownerVirtual(actor,actor.execution.field0,0x2e0);
         manager.field14[0].field34=3;
@@ -53,6 +62,7 @@ export function createNativePetGoalDispatch(world) {
         if(table?.address===0x5bf1ec)return createNativePettingCleanup(owner,world).updateGoals(manager);
         return call("callNativePetManagerVirtual",manager,0x14);
       }
+      if(slot===0x58)return createNativePlanCatMoment(world).managerVirtual(owner,manager,manager.field0,slot,...args);
       if(slot===0x50)return createNativePettingCleanup(owner,world).updatePlan(manager,...args);
     }
     return call("callNativePetManagerVirtual",manager,slot,...args);
@@ -64,7 +74,9 @@ export function createNativePetGoalDispatch(world) {
     const descriptor = registry.field0[mapped];
     if (descriptor === null) return;
     if (descriptor === undefined) throw new Error(`Native goal registry read outside initialized storage: ${mapped}.`);
+    if (address(descriptor.field0) === 0x5be538) return executeIdleGoal(owner,token);
     if (address(descriptor.field0) === 0x5be72c) return executePauseGoal(owner,token);
+    if (address(descriptor.field0) === 0x5be934) return executeSSBringPropGoal(owner,token);
     if (address(descriptor.field0) === 0x5be948) return executeSSIdleGoal(owner, token);
     return call("executeNativeGoalVirtual", descriptor, owner, token);
   }
@@ -75,7 +87,9 @@ export function createNativePetGoalDispatch(world) {
     const descriptor = registry.field0[mapped];
     if (descriptor === null) return;
     if (descriptor === undefined) throw new Error(`Native plan registry read outside initialized storage: ${mapped}.`);
+    if (address(descriptor.field0) === 0x5beb68) return createNativePlanCatMoment(world).execute(owner,plan);
     if (address(descriptor.field0) === 0x5bed98) return executeMetascriptPlan(owner,plan);
+    if (address(descriptor.field0) === 0x5befe8) return createNativePlanSSBringProp(world).execute(owner,plan);
     if (address(descriptor.field0) === 0x5beff8) return executeSSIdlePlan(owner, plan);
     return call("executeNativePlanVirtual", descriptor, owner, plan);
   }
@@ -129,6 +143,50 @@ export function createNativePetGoalDispatch(world) {
     if(emotion(6)>50||emotion(2)>50||emotion(10)>50)action=490;
     else if(emotion(4)>50||emotion(8)>50)action=491;
     token.field68=action;token.field6c=1;token.field70=0;
+  }
+  // GoalIdle540ca0..540dae. Its repeat branch finishes even after UpdateGoals.
+  function executeIdleGoal(owner,token) {
+    if(!known(owner?.execution?.field0))owner=call('castNativeGoalOwnerToPet',owner);
+    const state=token.field34;token.flag139=1;
+    if(state===3){
+      const limit=token.field28;
+      if(limit!==0){const iteration=token.field134;if(iteration<limit){token.field34=0;token.field134=(iteration+1)|0;const manager=owner.execution.field3d50,table=manager.field0;if(table?.address===0x5bf1ec&&world.callNativePetManagerVirtual===undefined)createNativePettingCleanup(owner,world).updateGoals(manager);else call('callNativePetManagerVirtual',manager,0x14);}}
+      token.field34=5;return;
+    }
+    if(state===4){token.field34=5;return;}
+    if(state!==0)return;
+    token.flag138=1;token.field44=-1;
+    if(ownerVirtual(owner,owner.execution.field0,0x18c,1)===0&&((randomSample(()=>call('nextRandom'))>>2)%100)<50)token.field44=12;
+    if(token.field44!==-1)return;
+    token.field44=53;const area=call('getShell').field30;
+    token.field68=area===null||area===0?601:token.field28!==0?390:389;
+    token.field6c=Number(token.field28===0);token.field70=0;
+  }
+  // GoalSSBringProp54d350..54d4bd. Plan and goal first-target references are
+  // assigned in that order; the returned candidate remains captured across both.
+  function executeSSBringPropGoal(owner,token) {
+    if(!known(owner?.execution?.field0))owner=call('castNativeGoalOwnerToPet',owner);
+    const status=token.field34;token.flag139=0;
+    if(status===4){token.field34=5;return;}
+    if(status===3){
+      if(token.field3c!==0){token.field34=5;return;}
+      managerVirtual(owner,0xc).field34=0;
+      managerVirtual(owner,0x14);return;
+    }
+    if(status!==0)return;
+    if(token.field28!==0)token.field3c=1;
+    else{
+      const target=ownerVirtual(owner,owner.execution.field0,0x380,owner,0,0,0,0,6,-1);
+      const links=createNativeReferenceLink(world);
+      links.assign(token.field40.field8,target);
+      links.assign(token.field8,target);
+      const live=token.field14;
+      if(live===null||live===0){token.field34=5;return;}
+      token.field3c=Number(owner.execution.field330c===live);
+    }
+    const step=token.field3c;
+    if(step===1){const value=token.field28;token.field44=90;token.field68=value;}
+    else if(step===0){token.field44=64;token.field68=0;token.field6c=0;}
   }
   function executeSSIdleGoal(owner, token) {
     const status = token.field34;
@@ -193,5 +251,5 @@ export function createNativePetGoalDispatch(world) {
     } else if (remainder === 3) managerVirtual(owner, 0x58);
   }
   return Object.freeze({ dispatchGoal, dispatchPlan, dispatchPettingGoal: dispatchGoal,
-    dispatchPettingPlan: dispatchPlan, executeMetascriptPlan, executePauseGoal, executeSSIdleGoal, executeSSIdlePlan, locomoteToPoint });
+    dispatchPettingPlan: dispatchPlan, executeMetascriptPlan, executePauseGoal, executeIdleGoal, executeSSBringPropGoal, executeSSIdleGoal, executeSSIdlePlan, locomoteToPoint });
 }

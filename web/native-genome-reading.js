@@ -1,0 +1,23 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeGenomeStartup,nativeGenomeValues} from './native-genome-startup.js';
+// Genome4bcfd0, chromosome4bda30, Allele4be040 and vector4c0070/4c0200.
+export function createNativeGenomeReading(world){
+ const fail=n=>{throw Error(`Native genome reading requires ${n}.`);},nil=x=>x===null||x===0;
+ const call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);return world[n](...args);},startup=createNativeGenomeStartup(null,world);
+ const heap=x=>nativeRuntimeMemoryFor(x)??fail('shared genome storage'),alloc=n=>call('allocateNativePetConstruction',n),free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
+ const dv=(h,x,o=0)=>{const b=h.bytes(x,o,4);return new DataView(b.buffer,b.byteOffset,4);},get=(h,x,o)=>dv(h,x,o).getInt32(0,true),put=(h,x,o,v)=>dv(h,x,o).setInt32(0,v,true);
+ function scratch(owner,size){const h=heap(owner),bytes=call('getNativePetSaveStackBytes',size);if(!(bytes instanceof Uint8Array)||bytes.length!==size)fail('exact stack bytes');const raw=h.registerStackStorage(bytes);return{h,raw,bytes:h.bytes(raw)};}
+ function destroyAlleles(raw,start,count){const rows=nativeGenomeValues(raw);for(let i=0;i<count;i++){const row=rows[start+i],table=row.field0;if(table===0x5b6888)row.field0=0x5b6888;else call('invokeNativeSavedGenomeVirtual',row,table,0,0);}}
+ function initialize(raw,start,count){const h=heap(raw);h.bytes(raw,start*20,count*20).fill(0);const rows=nativeGenomeValues(raw);for(let i=0;i<count;i++)startup.initializeAllele(rows[start+i]);}
+ function reserve(chromosome,capacity){const h=heap(chromosome),old=h.readPointer(chromosome,4);put(h,chromosome,12,capacity);const next=alloc(capacity*20);h.writePointer(chromosome,4,next);initialize(next,0,get(h,chromosome,8));const count=get(h,chromosome,8),oldRows=nativeGenomeValues(old),nextRows=nativeGenomeValues(h.readPointer(chromosome,4));for(let i=0;i<count;i++)startup.copyAllele(nextRows[i],oldRows[i]);destroyAlleles(old,0,get(h,chromosome,8));free(old);}
+ function resize(chromosome,count){const h=heap(chromosome),capacity=get(h,chromosome,12);if(count>capacity)reserve(chromosome,Math.max(count,Math.max((capacity*2)|0,1)));const previous=get(h,chromosome,8),raw=h.readPointer(chromosome,4);if(count>previous)initialize(raw,previous,count-previous);else if(count<previous)destroyAlleles(raw,count,previous-count);put(h,chromosome,8,count);}
+ function readAllele(row,input){const h=heap(row),read=world.readNativePetSaveStream;if(typeof read!=='function')fail('readNativePetSaveStream');for(const[offset,size]of [[4,8],[18,1],[12,4],[16,1],[17,1]])read.call(world,input,h.bytes(row,offset,size),size);}
+ function readChromosome(chromosome,input,provided=null){const s=provided??scratch(chromosome,16),countOffset=provided?24:0;try{call('readNativePetSaveStream',input,s.bytes.subarray(countOffset,countOffset+4),4);resize(chromosome,get(s.h,s.raw,countOffset));for(let i=0;i<get(s.h,s.raw,countOffset);i++){const row=nativeGenomeValues(s.h.readPointer(chromosome,4))[i],table=row.field0;if(table===0x5b6888)readAllele(row,input);else call('invokeNativeSavedGenomeVirtual',row,table,12,input);}}finally{if(!provided)s.h.releaseStackStorage(s.raw);}}
+ function clearHalf(genome,offset){const h=heap(genome),count=get(h,genome,offset+4),raw=h.readPointer(genome,offset);for(let i=0;i<(count>>>0);i++){const chromosome=h.readPointer(raw,i*4);if(!nil(chromosome)){const table=get(h,chromosome,0);if([0x5b6864,0x5b6870,0x5b687c,0x5b68b8].includes(table))startup.deleteChromosome(chromosome,1);else call('invokeNativeSavedGenomeVirtual',chromosome,table,0,1);h.writePointer(raw,i*4,null);}}
+  //434070(0) only reserves when capacity is negative. Such corrupt storage
+  // remains an explicit boundary rather than being silently normalized.
+  if(get(h,genome,offset+8)<0)fail('nonnegative pointer-vector capacity');const remaining=get(h,genome,offset+4);if(remaining<0)h.bytes(h.readPointer(genome,offset),remaining*4,-remaining*4).fill(0);put(h,genome,offset+4,0);
+ }
+ function read(genome,input){const automatic=scratch(genome,28);try{for(const offset of [0,12]){clearHalf(genome,offset);for(const[count,table]of [[41,0x5b68b8],[22,0x5b6870],[25,0x5b6864]]){const raw=alloc(16);let chromosome=null;if(!nil(raw)){try{chromosome=startup.constructChromosome(raw,count,table);}catch(error){if(Number.isInteger(error?.nativeCode))free(raw);throw error;}}readChromosome(chromosome,input,offset===0?automatic:null);startup.appendChromosome(genome,offset,chromosome);}}}finally{automatic.h.releaseStackStorage(automatic.raw);}}
+ return{construct:raw=>startup.construct(raw),read,readChromosome,readAllele,reserve,resize};
+}

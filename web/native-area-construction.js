@@ -32,7 +32,7 @@ const key = n => `field${n.toString(16)}`;
 const views = new WeakMap();
 export function createNativeAreaStorage(memory, allocation, layout = 'area') {
   if (views.has(allocation)) return views.get(allocation);
-  const layouts = { area: [0xaf4, 0xae8], download: [0xc78, 0xc6c], adoption: [0xc84, 0xc78] };
+  const layouts = { area: [0xaf4, 0xae8], download: [0xc78, 0xc6c], adoption: [0xc84, 0xc78], familyRoom: [0xc8c, 0xc80] };
   const selected = layouts[layout];
   if (!selected || memory.bytes(allocation).length !== selected[0]) fail('actual allocation for explicit Area layout');
   const [length, head] = selected;
@@ -50,6 +50,7 @@ export function createNativeAreaStorage(memory, allocation, layout = 'area') {
     embed(area, 'fieldc18', record(0xc18, 16));
   }
   if(layout==='adoption')pointers.add(0xc74);
+  if(layout==='familyRoom')for(const offset of [0xc74,0xc78,0xc7c])pointers.add(offset);
   views.set(allocation, area); return area;
 }
 function vector(owner, offset) {

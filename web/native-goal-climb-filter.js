@@ -7,9 +7,10 @@ import {createNativeReferenceLink,constructNativeSpriteReference} from './native
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
 import {createNativePetGoalReadiness} from './native-pet-goal-readiness.js';
+import {createNativeAreaPermissions} from './native-area-permissions.js';
 // climbWall descriptor+c53ae60..53b192. A single64-byte automatic frame aliases
-// successive references with the first DataValue. Scene+ec and trait evaluation
-// remain explicit unless the host supplies their actual bodies.
+// successive references with the first DataValue. Canonical Area and trait
+// calls compose the recovered bodies; foreign overrides remain explicit.
 export function createNativeGoalClimbFilter(world){
  const call=(name,...args)=>{if(world[name]===undefined){if(name==='evaluateNativeSocialGoalTrait530a80')return createNativePersonalityTraitScoring(world).trait(...args);if(name==='evaluateNativeSocialGoalRelationship530b00')return createNativePersonalityGoalScoring(world).relationship(...args);}if(typeof world[name]!=='function')throw Error(`Native climb filter requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native climb filter requires synchronous ${name}.`);return result;};
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),low=n=>(Number(n)&255)!==0,nil=n=>n===null||n===0;
@@ -35,7 +36,8 @@ export function createNativeGoalClimbFilter(world){
   if(mode!==2&&mode!==3)return 0;
   if(v(actor,0x18c,1)!==0)return 0;
   const scene=world.global66a820,sceneTable=scene.execution?scene.execution.field0:scene.field0;
-  if(!low(call('invokeNativeGoalClimbSceneVirtual',scene,sceneTable,0xec)))return 0;
+  const climbing=world.invokeNativeGoalClimbSceneVirtual===undefined?createNativeAreaPermissions(world).invoke(scene,sceneTable,0xec):call('invokeNativeGoalClimbSceneVirtual',scene,sceneTable,0xec);
+  if(!low(climbing))return 0;
   if(!call('getShell').field30||!low(v(actor,0x7e8)))return 0;
   if(!low(v(actor,0x14))&&!low(v(actor,0x18)))return 0;
   if(!nil(first.fieldc)){const empty=nullSprite();if(first.fieldc!==empty)return 0;}

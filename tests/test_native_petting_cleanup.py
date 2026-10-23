@@ -75,6 +75,10 @@ class NativePettingCleanupEvidenceTests(unittest.TestCase):
         self.assertEqual(self.read(0x51BB30, 18), bytes.fromhex(
             "8b41148b5424048950748b01ff5014c20400"))
 
+    def test_empty_goal_invokes_live_owner_2d8_before_reloading_token(self):
+        self.assertEqual(self.read(0x51b53c, 11), bytes.fromhex('8b4e108b01ff90d8020000'))
+        self.assertEqual(self.read(0x51b55d, 3), bytes.fromhex('8b4e14'))
+
     def test_token_stride_and_copy_do_not_replace_tokens_or_copy_extra_references(self):
         self.assertEqual(self.read(0x51B694, 16), bytes.fromhex(
             "8b49148d0480c1e00603c88b11ff5204"))

@@ -72,3 +72,10 @@ test('reference destruction captures old rows and count but frees the live vecto
  assert.equal(f.world.global66aa10,null);assert.throws(()=>f.heap.bytes(replacement),/not been freed/);assert.equal(f.heap.bytes(old).length,32);
  f.heap.hostServices.freeNativePetConstruction(old);
 });
+import {constructNativePetzInfo} from '../web/native-petz-info-construction.js';
+test('registry descriptor append constructs real defaults and growth copies all1072 bytes before retiring old backing',()=>{
+ const f=fixture();f.api.constructDescriptors();const a=f.api.appendDescriptor();assert.equal(a.field0,-1);assert.equal(a.field318,0xacb0003);a.backing[0x307]=0x91;a.field0=3100;const old=f.world.global66aa00,b=f.api.appendDescriptor();assert.equal(f.world.global66aa04,2);assert.equal(f.world.global66aa08,2);assert.equal(b.field0,-1);assert.equal(f.api.descriptorRows()[0].field0,3100);assert.equal(f.api.descriptorRows()[0].backing[0x307],0x91);assert.throws(()=>f.heap.bytes(old));f.api.destroyDescriptors();assert.equal(f.heap.diagnostics().heapAllocations,0);
+});
+test('registry info growth relinks actual PetzInfo head, retires old references and never destroys pointee',()=>{
+ const f=fixture();f.api.constructInfos();const info=constructNativePetzInfo(f.world.allocateNativePetConstruction(0x5bc88),f.world),a=f.api.appendInfo();f.api.assignInfo(a,info);assert.equal(info.field1408.field4,a);const old=f.world.global66aa10,b=f.api.appendInfo(),rows=f.api.infoRows();assert.equal(rows[0].fieldc,info);assert.equal(b.fieldc,null);assert.equal(info.field1408.field4,rows[0]);assert.equal(info.field1408.field8,rows[0]);assert.throws(()=>f.heap.bytes(old));f.api.assignInfo(b,info);assert.equal(info.field1408.field4,b);f.api.destroyInfos();assert.equal(info.field1408.field4,info.field1408);assert.equal(info.field1408.field8,info.field1408);assert.ok(f.heap.bytes(info).length>=0x5bc88);
+});

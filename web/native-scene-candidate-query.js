@@ -108,5 +108,5 @@ export function createNativeSceneCandidateQuery(world){
   }
   return result;
  }
- return {query,enumerate,predicate,count};
+ return {query,enumerate,predicate,count,invokeActor:actorVirtual};
 }

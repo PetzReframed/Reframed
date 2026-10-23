@@ -1,7 +1,7 @@
 import { createNativeResourceModuleRegistry, registerNativeResourceModules } from './native-texture-resources.js';
 import { createBorrowedNativeResourceLibrary } from './native-resource-library.js';
 
-export function createFixedNativeResourceProvider({inventory,scope,label,endpoint}) {
+export function createFixedNativeResourceProvider({inventory,scope,label,endpoint,maxResourceBytes=4*1024*1024}) {
 const fail = message => { throw new Error(`${label}: ${message}.`); };
 function keys(value, names) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== names.length || names.some(k => !Object.hasOwn(value,k))) fail('unexpected payload shape');
@@ -27,8 +27,11 @@ async function fromPayload({payload, moduleRegistry = createNativeResourceModule
       keys(source,['type','name','language','offset','size','sha256','encoded']);
       if (Object.keys(metadata).some(k=>source[k]!==metadata[k])) fail('resource inventory mismatch');
       total+=source.size; count++;
-      if (source.size>4*1024*1024 || total>16*1024*1024 || count>768) fail('resource budget exceeded');
-      if (typeof source.encoded!=='string' || source.encoded.length!==4*Math.ceil(source.size/3) || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(source.encoded)) fail('invalid bounded base64');
+      if (source.size>maxResourceBytes || total>16*1024*1024 || count>768) fail('resource budget exceeded');
+      // Avoid a repeated capture-sized group: original large SPRs exceed the
+      // engine's regexp backtracking stack. Length and the canonical roundtrip
+      // below still enforce quartet shape, padding position and unused bits.
+      if (typeof source.encoded!=='string' || source.encoded.length!==4*Math.ceil(source.size/3) || !/^[A-Za-z0-9+/]*={0,2}$/.test(source.encoded)) fail('invalid bounded base64');
       const text=atob(source.encoded);
       if (text.length!==source.size || btoa(text)!==source.encoded) fail('noncanonical base64');
       const bytes=Uint8Array.from(text,c=>c.charCodeAt(0));

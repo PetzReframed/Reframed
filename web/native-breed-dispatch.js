@@ -93,7 +93,8 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
     return actor.execution;
   };
   const body = operation => (actor, ...args) => { receiver(actor); return operation(actor, ...args); };
-  const sharedBody = operation => (actor, ...args) => { if (genericAlpoId(actor) === null) receiver(actor); return operation(actor, ...args); };
+  const sharedOperations=new WeakSet();
+  const sharedBody = operation => {const callback=(actor, ...args) => { if (genericAlpoId(actor) === null) receiver(actor); return operation(actor, ...args); };sharedOperations.add(callback);return callback;};
   const chance = body((_actor, percentage) => {
     const sample = randomSample(() => {
       if (typeof world?.nextRandom !== "function") fail("nextRandom");
@@ -218,5 +219,5 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
   const slots = Object.freeze({ ...NATIVE_BREED_STARTUP_SLOTS,
     0x14: target(genome.evidence.catTarget), 0x18: target(genome.evidence.dogTarget),
     0x450: moduleSlot(genome.evidence.rva) });
-  return Object.freeze({ ...breed, slots, hostServices });
+  return Object.freeze({ ...breed, slots, hostServices, sharedHostServices:Object.freeze(Object.fromEntries(Object.entries(hostServices).filter(([,callback])=>sharedOperations.has(callback)))) });
 }

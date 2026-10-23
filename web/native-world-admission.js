@@ -1,3 +1,4 @@
+import {createNativeWorldAdmissionRealization} from './native-world-admission-realization.js';
 import {randomSample} from './goal-selection.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -143,7 +144,25 @@ export function createNativeWorldAdmission(world) {
   const blocked={field0:0},startup={get field0(){return context.startupIndex;},set field0(v){context.startupIndex=v;}};
   try{
    collect(pets,blocked,startup);
-   if(available(pets)&&blocked.field0===0)fail('descriptor selection after registry gate');
+   if(available(pets)&&blocked.field0===0){
+    const capacity=integer(global('global66aa04'),'global66aa04');
+    const candidates={field0:null,field4:0,field8:capacity};
+    candidates.field0=allocate(Math.imul(capacity,4));
+    try{
+     const selected={field0:-1},preferred={field0:-1},best={field0:-1};
+     if(shell().field274!==0){
+      filter(candidates,selected,startup,pets);
+      if(candidates.field4>0&&(nil(shell())||shell().flag2b===0))prefer(candidates,preferred,best);
+     }else best.field0=0;
+     if(preferred.field0>=0&&selected.field0===-1){
+      if(sample()%100<30){const now=integer(call('nextUnixTime',null),'time_t');infoAt(preferred.field0).field44=now;}
+      selected.field0=preferred.field0;
+     }
+     if(selected.field0===-1)choose(candidates,selected,pets);
+     if(selected.field0>=0)createNativeWorldAdmissionRealization(world).admit(selected.field0,startup);
+     free(candidates.field0);candidates.field0=null;
+    }catch(error){if(Number.isInteger(error?.nativeCode))free(candidates.field0);throw error;}
+   }
    free(pets.field0);
   }catch(error){if(Number.isInteger(error?.nativeCode))free(pets.field0);throw error;}
  }

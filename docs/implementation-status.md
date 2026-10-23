@@ -27,11 +27,24 @@ script execution, rendering and audio.
   entrance movement, layered playback, Pause-goal execution, Canvas publication
   and original audio through Web Audio.
 - All three Adoption Center modes complete room transition, foreground rendering
-  and one top-level game update. Tests cover the original starter toys, controls,
-  text, 320 weather particles and ambient audio.
+  and 20 top-level game updates. Tests cover the original starter toys, controls,
+  text, 320 weather particles, ambient audio and admission timer reset with an
+  empty adopted-pet roster. The pet remains outside the active Adoption Area.
+- Populated-roster component tests cover candidate filtering, preference,
+  priority and random selection, already-loaded actor suppression, native
+  loading coordination and reference transfer. Original-save tests construct
+  native owners and fully deserialize the non-pregnant Pouncer file, including
+  Genome, learned attitudes, relationships, identity and its saved picture.
+  Reserializing those owners reproduces the saved payload and both checksums.
+  The native file scanner loads that original save through a read-only file
+  namespace into the shared roster, including filename/ancestry assignment,
+  normalization, vector sizing and reference ownership. Pregnancy/offspring
+  deserialization, legacy formats and remaining actor initialization callbacks
+  still separate this path from live populated-roster admission.
 - Behavior components include native request/enumeration/selection coordinators,
-  trait and relationship scoring, target readiness, food selection and a subset
-  of goal filters. Remaining descriptors and action/plan consumers are explicit
+  trait and relationship scoring, target readiness, food selection and candidate
+  filters for all 107 original goal descriptors. Remaining target-class
+  dependencies, action/plan execution and persistent effects are explicit
   integration boundaries.
 
 These checks establish bounded runtime compositions. They do not establish

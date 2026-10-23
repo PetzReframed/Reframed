@@ -1,3 +1,8 @@
+import {createNativePetProximityBiorhythm} from './native-pet-proximity-biorhythm.js';
+import {createNativePetBiorhythmGoals} from './native-pet-biorhythm-goals.js';
+import {createNativePetGoalPause} from './native-pet-goal-pause.js';
+import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
+import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
 import {createNativeGoalManagerRequest} from './native-goal-manager-request.js';
 import {createNativePetStateLocomotion} from './native-pet-state-locomotion.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
@@ -79,8 +84,17 @@ export function createNativePetBiorhythmUpdate(world) {
     p.field0=fn.call(world,null);
   }
   function invoke(actor,table,slot,...args){
-    if(slot===0x908&&world.invokeNativeBiorhythmVirtual===undefined)return createNativePetStateLocomotion(world).invoke(actor,table,slot,...args);
-    if(slot===0x410&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address??table)))return createNativeTraitMapping(actor,world).map(...args);
+    if(world.invokeNativeBiorhythmVirtual!==undefined)return call('invokeNativeBiorhythmVirtual',actor,table,slot,...args);
+    if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address??table)){
+      if(slot===0x610)return createNativePetProximityBiorhythm(world,traitVirtual).invoke(actor,table,slot,...args);
+      if(slot===0x2d8)return createNativePetBiorhythmGoals(world).invoke(actor,table,slot,...args);
+      if(slot===0x908)return createNativePetStateLocomotion(world).invoke(actor,table,slot,...args);
+      if(slot===0x410)return createNativeTraitMapping(actor,world).map(...args);
+      if(slot===0x414||slot===0x72c)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
+      if(slot===0x2b8)return createNativePetGoalPause(world).child(actor,table,slot,...args);
+      if(slot===0x418||slot===0x41c)return; //4b8d20 RET12, all original breeds.
+      if(slot===0x420)return createNativeScriptSpriteSelection(world).invoke(actor,table,slot,...args);
+    }
     return call('invokeNativeBiorhythmVirtual',actor,table,slot,...args);
   }
   function periodic(actor,mode){
@@ -127,5 +141,5 @@ export function createNativePetBiorhythmUpdate(world) {
     if(v(0x72c,actor,2)<10||v(0x72c,actor,1)<10){v(0x418,actor,0,3);v(0x418,actor,2,3);v(0x41c,actor,1,3);}
     if(v(0x414,actor,11)===100){trait(5,16,100);trait(3,16,100);v(0x610,1);}
   }
-  return {handleBiorhythms,updateTrait,setTrait,updatePersonality,hostServices:{handleBiorhythms}};
+  return {invoke,traitVirtual,handleBiorhythms,updateTrait,setTrait,updatePersonality,hostServices:{handleBiorhythms}};
 }

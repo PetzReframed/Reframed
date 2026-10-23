@@ -1,0 +1,15 @@
+import {createNativeSavedDibBitmap} from './native-saved-dib-bitmap.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+// XBitmap45f5b0/45f5c0 and saved-DIB reader45f720. Its DIB handle and GDI
+// bitmap are distinct owned objects;43d290 converts only a temporary DIB copy.
+export function createNativePetSaveBitmap(world){
+ const fail=n=>{throw Error(`Native pet save bitmap requires ${n}.`);},call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...args);if(r?.then)fail(`synchronous ${n}`);return r;},nil=x=>x===null||x===0,heap=x=>nativeRuntimeMemoryFor(x)??fail('shared bitmap owner');
+ function construct(raw){const h=heap(raw);h.writePointer(raw,0,null);h.writePointer(raw,4,null);return raw;}
+ function destroy(raw){const h=heap(raw);let value=h.readPointer(raw,0);if(!nil(value)){call('deleteObject',value);h.writePointer(raw,0,null);}value=h.readPointer(raw,4);if(!nil(value)){call('globalFree',value);h.writePointer(raw,4,null);}}
+ function read(raw,input){const h=heap(raw),bytes=call('getNativePetSaveStackBytes',8);if(!(bytes instanceof Uint8Array)||bytes.length!==8)fail('exact stack bytes');const stack=h.registerStackStorage(bytes);h.bytes(stack)[3]=0;const state=()=>input.rdstate===undefined?(input.failed?2:0):input.rdstate;const success=()=>h.bytes(stack)[3]!==0;
+  try{destroy(raw);const reader=world.readNativePetSaveStream;if(typeof reader!=='function')fail('readNativePetSaveStream');const read=(destination,count)=>{const r=reader.call(world,input,destination,count);if(r?.then)fail('synchronous readNativePetSaveStream');};read(h.bytes(stack,4,4),4);const size=()=>{const b=h.bytes(stack,4,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};if(state()===0){const handle=call('globalAlloc',2,size()>>>0);h.writePointer(raw,4,handle);if(!nil(handle)){const data=call('globalLock',handle);read(data,size());if((state()&6)===0&&input.lastCount===size()){if(world.global6626a8===undefined)fail('global6626a8 palette');const args=[h.readPointer(raw,4),world.global6626a8,253,243],bitmap=world.createNativeSavedBitmapFromDib43d290===undefined?createNativeSavedDibBitmap(world).convert(...args):call('createNativeSavedBitmapFromDib43d290',...args);h.writePointer(raw,0,bitmap);if(!nil(bitmap))h.bytes(stack)[3]=1;}call('globalUnlock',h.readPointer(raw,4));}}
+   if(!success())destroy(raw);const result=success();h.releaseStackStorage(stack);return result;
+  }catch(error){if(Number.isInteger(error?.nativeCode))h.releaseStackStorage(stack);throw error;}
+ }
+ return{construct,destroy,read};
+}

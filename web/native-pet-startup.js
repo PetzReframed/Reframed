@@ -60,9 +60,9 @@ export function createNativePetStartup(actor, world) {
   const rectangle = () => record(record(call("getScriptCallbackGlobals"), "shell").field2ac, "shell rectangle");
   const read = (rect, name) => signed(rect[name], `rectangle.${name}`);
   const links = createNativeReferenceLink(world);
-  function sample() {
-    if (typeof world?.nextRandom !== "function") fail("nextRandom");
-    return randomSample(() => world.nextRandom()) >> 2;
+  function sample(random) {
+    if (typeof random !== "function") fail("nextRandom");
+    return randomSample(() => random.call(world)) >> 2;
   }
   function remainder(value, divisor) {
     if (divisor === 0) fail("nonzero haul-point divisor (native IDIV)");
@@ -73,11 +73,12 @@ export function createNativePetStartup(actor, world) {
     let first = rectangle();
     const width = (read(first, "right") - read(first, "left")) | 0;
     let second = rectangle();
-    const x = (remainder(sample(), (width - 100) | 0) + read(second, "left") + 50) | 0;
+    const capturedRandom = world.nextRandom;
+    const x = (remainder(sample(capturedRandom), (width - 100) | 0) + read(second, "left") + 50) | 0;
     first = rectangle();
     const height = (read(first, "bottom") - read(first, "top")) | 0;
     second = rectangle();
-    const random = sample();
+    const random = sample(capturedRandom);
     const top = read(second, "top");
     const y = (remainder(random, (height - 100) | 0) + top + 50) | 0;
     output.x = x;

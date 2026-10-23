@@ -14,3 +14,8 @@ class CursorUpdateEvidence(unittest.TestCase):
   self.assertEqual(struct.unpack('<III',p.get_data(0x1b6494,12)),(0x4a7070,0x4a7500,0x4ba770))
   self.assertEqual(p.get_data(0x24862c,44).split(b'\0')[0],b'\\Art\\Sprites\\Toyz\\Curs\\Sounds_Cursor.txt')
   self.assertEqual(struct.unpack('<I',p.get_data(0x1b64c8+0x68,4))[0],0x420c90)
+
+ def test_counter_initialization_and_mating_read_same_signed_dword(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  self.assertEqual(p.get_data(0x4ba718-0x400000,46),bytes.fromhex('89be603c000089beb43c000089beb83c000089bebc3c0000c786c03c0000ffffffff89bec43c0000ff92e4020000'))
+  self.assertEqual(p.get_data(0x5430a1-0x400000,21),bytes.fromhex('e8fa74f7ff81b8bc3c0000e02e00000f8fe3000000'))

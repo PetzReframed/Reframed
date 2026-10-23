@@ -12,7 +12,7 @@ from tests.test_native_lnz_resource_provider import Store
 def fixture():
     store = Store()
     for container, rows in (
-        ('Catz/Test.cat', [('SCP', 'TEST', b'overlay'), ('TXT', 'TESTSND', b'original\r\n'), ('SPR', 'CASEICON', b'original sprite'), ('6', '63', b'original string block'), ('10', '1003', b'original descriptor')]),
+        ('Catz/Test.cat', [('SCP', 'TEST', b'overlay'), ('TXT', 'TESTSND', b'original\r\n'), ('SPR', 'CASEICON', b'original sprite'), ('WAV', 'TESTVOICE', b'RIFF original voice'), ('6', '63', b'original string block'), ('10', '1003', b'original descriptor')]),
         ('Catz 5 Rez.dll', [('BHD', 'CAT', b'directory'), ('BDT', 'CAT0', b'original frame bytes'), ('SCP', 'CAT', b'script')]),
         ('Petz 5 Rez.dll', [('TXT', 'SOUNDS_GLOBAL', b'common')]),
     ):
@@ -36,7 +36,7 @@ class NativeStartupResourcesTests(unittest.TestCase):
                 expected = source.data[resource['offset']:resource['offset'] + resource['size']]
                 self.assertEqual(base64.b64decode(resource['encoded']), expected)
                 self.assertEqual(resource['sha256'], sha256(expected).hexdigest())
-        self.assertEqual({r['type'] for m in packet['modules'] for r in m['resources']}, {'LNZ', 'BHD', 'BDT', 'SCP', 'TXT', 'SPR', '6', '10'})
+        self.assertEqual({r['type'] for m in packet['modules'] for r in m['resources']}, {'LNZ', 'BHD', 'BDT', 'SCP', 'TXT', 'SPR', 'WAV', '6', '10'})
 
     def test_duplicate_language_missing_species_and_invalid_resource_bounds_fail(self):
         for mode in ('duplicate', 'missing', 'bounds'):
@@ -89,6 +89,10 @@ class ImportedNativeStartupResourcesTests(unittest.TestCase):
                 descriptor_rows = [r for r in packet['modules'][0]['resources'] if r['type'] in ('6', '10')]
                 self.assertEqual({(r['type'], r['name']) for r in descriptor_rows}, {('6', '63'), ('10', '1003')})
                 pe_breed = store.pe(breed_path)
+                voices = [r for r in packet['modules'][0]['resources'] if r['type'] == 'WAV']
+                self.assertEqual({r['name'] for r in voices}, {r.name for r in pe_breed.resources if r.kind == 'WAV'})
+                for voice in voices:
+                    self.assertEqual(base64.b64decode(voice['encoded']), pe_breed.get('WAV', voice['name']))
                 thumbnails = [r for r in packet['modules'][0]['resources'] if r['type'] == 'BMP']
                 self.assertEqual({r['name'] for r in thumbnails}, {r.name for r in pe_breed.resources if r.kind == 'BMP'})
                 for resource in thumbnails:

@@ -59,6 +59,16 @@ test('known trait child uses live Personality data instead of substituting defau
  assert.throws(()=>f.api.invoke(f.actor,table,0x414,f.actor,9),/Personality/);
  assert.throws(()=>createNativePetLocomotionVirtuals({}).invoke(f.actor,foreign,0x53c,f.actor),/invokeUnknownNativePetLocomotionVirtual/);
 });
+
+test('canonical long-distance gaze consumes the native chance draw before reloading its next virtual table',()=>{
+ for(const[sample,expected]of[[196,0x3b0],[200,0xdc]]){
+  const f=fixture();f.actor.execution.field0=table;f.actor.execution.field3dd4={};
+  f.actor.execution.field4b64={field5bb84:null};f.actor.execution.field3d44={field14:f.actor};
+  let draws=0;f.world.nextRandom=()=>{draws++;f.actor.execution.field0=foreign;return sample;};
+  f.api.invoke(f.actor,table,0x56c,301);
+  assert.equal(draws,1);assert.equal(f.events.at(-1)[0],expected);
+ }
+});
 test('point direction preserves coincident sentinel, all compass directions and wrapped DWORD subtraction',()=>{
  const f=fixture(),origin={field0:0,field4:0};
  for(const[x,y,expected]of[[0,0,32767],[1,0,64],[1,1,96],[0,1,128],[-1,1,-96],[-1,0,-64],[-1,-1,-32],[0,-1,0],[1,-1,32]])assert.equal(f.api.invoke(f.actor,table,0x37c,{field0:x,field4:y},origin),expected);

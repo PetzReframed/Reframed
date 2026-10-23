@@ -1,0 +1,21 @@
+import {nativePetzInfoTraits} from '../web/native-petz-info-storage.js';
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeGoalPushWithNoseFilter} from '../web/native-goal-push-with-nose-filter.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../web/native-reference-link.js';
+function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction,heads=new Map(),events=[];
+ const make=()=>{const a=createNativeActorStorage(heap,alloc(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.execution.field4900=-1;a.field130={field4:0};const h={};h.field4=h;h.field8=h;heads.set(a,h);return a;},owner=make(),cursor=make();
+ const descriptor=createNativeHeapRecordViews(heap,alloc(44)).record(0,44);descriptor.flag19=0;descriptor.flag1a=1;descriptor.flag1b=1;
+ const world={global66acf8:null,global66a338:cursor,getNativeGoalPushWithNoseFilterStackBytes:n=>new Uint8Array(n).fill(0xa5),getShlGlobals:()=>{events.push('shell');return{field30:owner,flag2b:0};},resolveReferenceLinkHead:a=>heads.get(a),invokeNativeGoalCandidateOwnerVirtual:(a,t,s,...args)=>{events.push(s);if(s===0x47c||s===0x480||s===0x7f4)return 0;if(s===0x85c)return cursor;if(s===0x488)return 0;if(s===0x18c)return 0;if(s===0x324)return 10;if(s===0x26c||s===0x260||s===0x35c||s===0x358)return 0;if(s===0x7e8||s===0x7f0)return 1;if(s===0x2ec)return owner;throw Error('unknown');},evaluateNativeSocialGoalTrait530a80:(p,data,index)=>{events.push(['trait',index,data.field4,data.field8]);return 51;}};
+ world.nextRandom=()=>0;world.readNativeHoardAttitude5303e0=(p,index,out)=>{assert.equal(index,28);out.field4=0;};world.evaluateNativeSocialGoalRelationship530b00=(_p,d,r)=>{assert.equal(r.fieldc,cursor);return -8;};
+ const first=constructNativeSpriteReference({}),second=constructNativeSpriteReference({}),out={field0:-1},a={field0:-1},b={field0:-1},c={field0:-1};owner.execution.field3e04=17;const api=createNativeGoalPushWithNoseFilter(world);return{alloc,make,heap,owner,cursor,descriptor,world,heads,events,first,second,out,a,b,c,run:(mode=3,priority=9)=>api.filter(descriptor,owner,mode,priority,out,first,second,a,b,c)};}
+
+
+
+
+test('adult branch selects first, clears second and scores trait10zero with bonus25',()=>{const f=fixture();assert.equal(f.run(),91);assert.equal(f.out.field0,98);assert.equal(f.first.fieldc,f.cursor);assert.equal(f.second.fieldc,null);assert.deepEqual(f.events.filter(Array.isArray),[['trait',10,0,50],['trait',1,100,75]]);assert.equal(f.heap.stackDiagnostics().frames,0);});
+test('late child predicate is reloaded and removes25 bonus while using trait10hundred',()=>{const f=fixture(),base=f.world.invokeNativeGoalCandidateOwnerVirtual;let reads=0;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,...args)=>s===0x480?(++reads===2?1:0):base(a,t,s,...args);assert.equal(f.run(),66);assert.equal(reads,2);assert.deepEqual(f.events.filter(Array.isArray),[['trait',10,100,50],['trait',1,100,75]]);});
+test('explicit target weight over80 rejects before cursor and readiness',()=>{const f=fixture(),target=f.make();createNativeReferenceLink(f.world).assign(f.first,target);const base=f.world.invokeNativeGoalCandidateOwnerVirtual;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,...args)=>s===0x18c&&args[0]===8?81:base(a,t,s,...args);assert.equal(f.run(),0);assert.equal(f.out.field0,-1);});
+test('nonempty secondary target rejects only after first relationship scoring',()=>{const f=fixture();createNativeReferenceLink(f.world).assign(f.second,f.cursor);let scores=0;f.world.evaluateNativeSocialGoalRelationship530b00=()=>{scores++;return 9;};assert.equal(f.run(),0);assert.equal(scores,1);assert.equal(f.out.field0,-1);assert.equal(f.second.fieldc,f.cursor);});
+test('native trait failure keeps published priority and retires owned DataValue',()=>{const f=fixture();f.world.evaluateNativeSocialGoalTrait530a80=()=>{throw Object.assign(Error('trait'),{nativeCode:1});};assert.throws(()=>f.run(),/trait/);assert.equal(f.out.field0,98);assert.equal(f.heap.stackDiagnostics().frames,0);});

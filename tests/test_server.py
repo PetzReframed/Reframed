@@ -91,7 +91,8 @@ class ServerTests(unittest.TestCase):
                    "/native-adoption-sprite-initialization.js", "/native-download-area-loading.js",
                    "/native-adoption-area-initialization.js", "/native-toy-resources.js", "/browser-surface-platform.js",
                    "/browser-message-platform.js", "/browser-palette-platform.js", "/native-display-surface.js",
-                   "/native-starter-toy-factory.js", "/native-download-registry.js", "/native-download-loading.js"]
+                   "/native-starter-toy-factory.js", "/native-download-registry.js", "/native-download-loading.js",
+                   "/native-pet-registry-loading.js"]
         visited = set()
         while pending:
             route = pending.pop()
@@ -594,6 +595,23 @@ class ServerTests(unittest.TestCase):
             with self.fetch("/api/native-adoption-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing adoption resource"})
+
+    def test_native_family_room_resources_contract(self):
+        payload = {"version": 1, "scope": "family-room-startup-resources", "modules": []}
+        with patch("petz.server.native_family_room_resource_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-family-room-resources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-family-room-resources?path=private", 400),
+                               ("/api/native-family-room-resources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_family_room_resource_packet", side_effect=AssetError("Missing Family Room resource")):
+            with self.fetch("/api/native-family-room-resources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing Family Room resource"})
 
     def test_native_toy_resources_contract(self):
         payload = {"version": 1, "scope": "adoption-toy-resources", "modules": []}

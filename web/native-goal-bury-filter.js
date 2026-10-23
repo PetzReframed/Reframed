@@ -1,3 +1,5 @@
+import {createNativeAreaPermissions} from './native-area-permissions.js';
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativePersonalityTraitScoring} from './native-personality-trait-scoring.js';
 import {createNativePersonalityGoalScoring} from './native-personality-goal-scoring.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -15,7 +17,8 @@ export function createNativeGoalBuryFilter(world){
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0;
  const nullSprite=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
  const cursor=()=>('global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'));
- function virtual(actor,slot,...args){const table=actor.execution.field0;if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);if(known(table)){if(slot===0x7e8)return createNativePetGoalReadiness(world).invoke(actor,table,slot,...args);if(slot===0x7f0||slot===0x7f4)return createNativePetGoalTargetReadiness(world).invoke(actor,table,slot,...args);if(slot===0x47c)return createNativePetGoalPause(world).child(actor,table,slot,...args);if(slot===0x480)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);if(slot===0x2ec)return actor.execution.field3d44;}return call('invokeUnknownNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);}
+ function virtual(actor,slot,...args){const table=actor.execution.field0;if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);if([0x18c,0x35c,0x1c].includes(slot))return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);if(known(table)){if(slot===0x7e8)return createNativePetGoalReadiness(world).invoke(actor,table,slot,...args);if(slot===0x7f0||slot===0x7f4)return createNativePetGoalTargetReadiness(world).invoke(actor,table,slot,...args);if(slot===0x47c)return createNativePetGoalPause(world).child(actor,table,slot,...args);if(slot===0x480)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);if(slot===0x2ec)return actor.execution.field3d44;}return call('invokeUnknownNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);}
+ const permissions=createNativeAreaPermissions(world),permissionVirtual=(...args)=>world.invokeNativeGoalBuryWorldVirtual===undefined?permissions.invoke(...args):call('invokeNativeGoalBuryWorldVirtual',...args),permissionModifier=(...args)=>world.invokeNativeGoalBuryPermissionVirtual===undefined?permissions.modifier(...args):call('invokeNativeGoalBuryPermissionVirtual',...args);
  function filter(descriptor,owner,mode,priority,priorityOut,first,second,value28,value2c,value30){
   const heap=nativeRuntimeMemoryFor(descriptor)||nativeRuntimeMemoryFor(owner);if(!heap)throw Error('Native bury filter requires shared storage.');
   const bytes=call('getNativeGoalBuryFilterStackBytes',120);if(!(bytes instanceof Uint8Array)||bytes.length!==120)throw Error('Native bury filter requires exact120-byte scratch.');
@@ -36,8 +39,8 @@ export function createNativeGoalBuryFilter(world){
    if(virtual(pet,0x18c,1)!==1)return finish(0);
    if(nil(call('getShlGlobals').field30)||!low(virtual(pet,0x7e8)))return finish(0);
    if(!nil(first.fieldc)){if(virtual(first.fieldc,0x18c,0)===4)return finish(0);if(virtual(first.fieldc,0x18c,0)===5)return finish(0);}
-   const manager=world.global66a820,permission=call('invokeNativeGoalBuryWorldVirtual',manager,manager.field0,0xb0,0);
-   const modifier=permission.field2c,allowed=nil(modifier)?permission.field4:call('invokeNativeGoalBuryPermissionVirtual',modifier,modifier.field0,8,permission.field30);
+   const manager=world.global66a820,permission=permissionVirtual(manager,manager.field0,0xb0,0);
+   const modifier=permission.field2c;let allowed;if(nil(modifier))allowed=permission.field4;else{const argument=permission.field30;allowed=permissionModifier(modifier,modifier.field0,8,argument);}
    if(allowed===0)return finish(0);
    let selected=first.fieldc;
    if(!nil(selected)&&selected!==nullSprite()){

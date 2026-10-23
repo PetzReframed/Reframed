@@ -218,6 +218,10 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
       release(prior); handles.set(handle, next); lastError = 0;
       return handle;
     },
+    globalSize(handle) {
+      const record = globalRecord(handle);
+      return record ? record.raw.length : 0;
+    },
     globalLock(handle) {
       const record = globalRecord(handle);
       if (!record) return null;

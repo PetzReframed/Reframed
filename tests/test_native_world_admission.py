@@ -17,3 +17,21 @@ class WorldAdmissionEvidence(unittest.TestCase):
   self.assertEqual(hashlib.sha256(exe.get_data(993840,420)).hexdigest(),'cf821b8b61d9f9002b4dea1807f515264d64ec3fe4535ecf4bb71a0cdd77def6')
   self.assertEqual(hashlib.sha256(exe.get_data(592832,41)).hexdigest(),'5e9b6a82e28637af7d06d22205b9c6c88baf07bd98567ddcaa1fb1e5a7d8b20c')
   self.assertEqual(hashlib.sha256(exe.get_data(1809840,8)).hexdigest(),'f048c68d5d0a9fc3f001eebb41b482c9200b1bf97d824b3eab26d6c8ea35a66a')
+
+ def test_populated_selection_realization_and_info_reference_bodies(self):
+  evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe
+  for address,size,digest in [(5189297, 226, '84bfa8b06b2b1932ce0733cf6f2dfc9a8a0bd65e6092cf55c191e240a755be41'), (5189523, 1060, '99e980b713abaa0559bcee3fe6bf09ac70d5160f4d6f18c6a827b8c1448528a2'), (4305744, 65, 'a56a1078a3274901d01ec5038a5aa84dfe2322e93a0280630623a66d0d1fc19a'), (5023280, 53, 'bca1dea00f3701d0859249a10c64855641c033046ae09ca0d25f19c6cfd7cbb7'), (5019424, 516, '98d08fc3db42b604d958c1d73599c26f3ce81435cc8b53e8d4955bd48d3735c5')]:
+   self.assertEqual(hashlib.sha256(exe.get_data(address-0x400000,size)).hexdigest(),digest)
+  from capstone import Cs,CS_ARCH_X86,CS_MODE_32
+  ins={i.address:(i.mnemonic,i.op_str) for i in Cs(CS_ARCH_X86,CS_MODE_32).disasm(exe.get_data(0xf2eb1,0x506),0x4f2eb1)}
+  self.assertEqual(ins[0x4f2f01],('call','0x4f2770'))
+  self.assertEqual(ins[0x4f2f2e],('call','0x4f2950'))
+  self.assertEqual(ins[0x4f2f8e],('call','0x4f2a30'))
+  self.assertEqual(ins[0x4f3127],('call','0x4cdec0'))
+  self.assertEqual(ins[0x4f3130],('call','dword ptr [edx + 0x91c]'))
+  self.assertEqual(ins[0x4f316c],('call','0x463600'))
+  self.assertEqual(ins[0x4f31d3],('call','0x41b350'))
+  self.assertEqual(ins[0x4f31e2],('call','0x41b350'))
+  self.assertEqual(ins[0x4f3223],('call','dword ptr [edx + 0x468]'))
+  self.assertEqual(ins[0x4f32f6],('call','0x4ddfe0'))
+  self.assertEqual(ins[0x4f337c],('call','dword ptr [edx + 0x2dc]'))

@@ -11,6 +11,19 @@ function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Ui
  const first=constructNativeSpriteReference({}),second=constructNativeSpriteReference({}),out={field0:-1};const api=createNativeGoalCatnapFilter(world);return{heap,owner,cursor,descriptor,world,heads,events,first,second,out,run:(mode=2)=>api.filter(descriptor,owner,mode,9,out,first,second,{field0:-1},{field0:-1},{field0:-1})};}
 
 test('only modes2 and3 proceed after captured age gates',()=>{for(const mode of[0,1,4]){const f=fixture();assert.equal(f.run(mode),0);assert.deepEqual(f.events,[0x47c,0x480]);assert.equal(f.out.field0,-1);assert.equal(f.heap.stackDiagnostics().frames,0);}});
+
+test('canonical species queries reject dogs and admit cats through actual age and need gates',()=>{
+ for(const species of[0,1])for(const mode of[2,3]){
+  const f=fixture();delete f.world.invokeNativeGoalCandidateOwnerVirtual;
+  f.owner.execution.field0={address:species===1?0x5b92d8:0x5b88c0};
+  f.owner.execution.field3ac8=species;
+  f.owner.execution.field4b64={field9b0:{field0:Array.from({length:9},()=>({field0:{address:0x5a95bc},field4:12}))}};
+  assert.equal(f.run(mode),0);assert.equal(f.out.field0,species===1?-1:75);
+  assert.equal(f.events.filter(Array.isArray).length,species===1?0:3);
+  assert.equal(f.first.fieldc,null);assert.equal(f.second.fieldc,null);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
 test('full score reuses byte-backed reference scratch as scalar DataValue and preserves truncation',()=>{for(const mode of[2,3]){const f=fixture();assert.equal(f.run(mode),0);assert.equal(f.out.field0,75);assert.equal(f.first.fieldc,null);assert.equal(f.second.fieldc,null);assert.deepEqual(f.events.filter(Array.isArray),[['trait',0,0,50],['trait',7,100,50],['trait',2,0,50]]);assert.equal(f.heap.stackDiagnostics().frames,0);}});
 test('nonnull foreign target rejects before later physiology and scoring',()=>{const f=fixture();createNativeReferenceLink(f.world).assign(f.second,f.cursor);assert.equal(f.run(),0);assert.equal(f.second.fieldc,f.cursor);assert.equal(f.heads.get(f.cursor).field4,f.second);assert.ok(!f.events.includes(0x72c));assert.equal(f.out.field0,-1);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('threshold80 is inclusive while81 rejects before priority publication',()=>{const f=fixture(),original=f.world.invokeNativeGoalCandidateOwnerVirtual;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,...args)=>s===0x72c?81:original(a,t,s,...args);assert.equal(f.run(),0);assert.equal(f.out.field0,-1);assert.equal(f.heap.stackDiagnostics().frames,0);});

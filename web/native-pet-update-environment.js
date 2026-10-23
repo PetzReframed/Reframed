@@ -1,3 +1,5 @@
+import {createNativePetEventDispatch} from './native-pet-event-dispatch.js';
+import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativeStackScheduling} from './native-stack-scheduling.js';
 import {getNativePetUpdateBrainValue} from './native-pet-update.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
@@ -13,7 +15,7 @@ import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 // Pet/Cat/Dog+4f4=51d8d0..51d9c5, complete body. Virtual dispatch captures
 // each live table at the native load; case-reference normal retirement changes
 // its table and ring, while native exception destruction follows4acbf0.
-// +794=4ffea0..5008f3 has an explicit nonempty dispatcher boundary. The empty
+// +794=4ffea0..5008f3 delegates nonempty queues to the native dispatcher. The empty
 // path still calls GoalManager+28 when the captured dirty byte is nonzero,
 // then destroys any event rows introduced by that callback before clearing.
 export function createNativePetUpdateEnvironment(world) {
@@ -25,6 +27,7 @@ export function createNativePetUpdateEnvironment(world) {
   const integer=value=>{if(!Number.isInteger(value))throw new Error('Native pet update environment requires integer field.');return value|0;};
   function invoke(actor,table,slot,...args){
     if(world.invokeNativePetUpdateEnvironmentVirtual===undefined&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address))){
+      if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,table,slot,...args);
       if(slot===0x94)return createNativeStackScheduling(actor,world).getLayeredFramesRemaining(...args);
       if(slot===0x2b8)return Number((randomSample(()=>call('nextRandom'))>>2)%100<args[0]);
     }
@@ -62,10 +65,10 @@ export function createNativePetUpdateEnvironment(world) {
   }
   function handleEvents(actor){
     const s=state(actor),dirty=integer(s.flag4b54)&255;
-    if(integer(s.field4b4c)!==0)return call('handleNativeNonemptyPetEvents4ffea0',actor);
+    if(integer(s.field4b4c)!==0)return world.handleNativeNonemptyPetEvents4ffea0===undefined?createNativePetEventDispatch(world).handle(actor):call('handleNativeNonemptyPetEvents4ffea0',actor);
     if(dirty){const manager=s.field3d50;call('invokeNativePetUpdateGoalManagerVirtual',actor,manager,manager.field0,0x28);}
     const count=integer(s.field4b4c),storage=s.field4b48.field0;
-    for(let i=0;i<count;i++)call('destroyNativePetEvent',actor,storage,i,0);
+    for(let i=0;i<count;i++)createNativePetEventDispatch(world).destroy(actor,storage,i);
     s.field4b4c=0;s.flag4b54=0;
   }
   //51d770..51d8cc: blink width and sleep/wake requests, shared CRT draws.

@@ -220,5 +220,5 @@ export function createNativeRelationshipManager(world) {
     if(flags&1)free(manager);
     return manager;
   }
-  return {add,destroy,deleteManager};
+  return {add,destroy,deleteManager,vector,row,constructRows,destroyRow,copyRow};
 }
