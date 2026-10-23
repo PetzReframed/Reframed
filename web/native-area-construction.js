@@ -5,6 +5,7 @@ import { createNativeUpdateInterfaceConstruction, NATIVE_UPDATE_INTERFACE_VTABLE
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './native-reference-link.js';
 import { createNativeHostInitialization } from './native-host-initialization.js';
 import { createNativeAreaRegistration } from './native-area-registration.js';
+import { createNativeHostSavedObjects } from './native-host-saved-objects.js';
 
 // Area4ad0e0 and the inline Area_Crib construction4ccb37..4ccb78. Crib
 // initialization4cd1a0->4ad790 owns its name bytes and manager registration;
@@ -29,16 +30,25 @@ const integer = value => {
 };
 const key = n => `field${n.toString(16)}`;
 const views = new WeakMap();
-export function createNativeAreaStorage(memory, allocation) {
+export function createNativeAreaStorage(memory, allocation, layout = 'area') {
   if (views.has(allocation)) return views.get(allocation);
-  if (memory.bytes(allocation).length !== 0xaf4) fail('actual0xaf4-byte Area allocation');
+  const layouts = { area: [0xaf4, 0xae8], download: [0xc78, 0xc6c], adoption: [0xc84, 0xc78] };
+  const selected = layouts[layout];
+  if (!selected || memory.bytes(allocation).length !== selected[0]) fail('actual allocation for explicit Area layout');
+  const [length, head] = selected;
   const { record, embed, backing, pointers } = createNativeHeapRecordViews(memory, allocation);
-  const area = record(0, 0xaf4);
-  for (const offset of [0, 4, 0x110, 0x224, 0x658, 0x668, 0x680, 0x690, 0x9b8, 0x9d4, 0xae8, 0xaec, 0xaf0]) pointers.add(offset);
+  const area = record(0, length);
+  for (const offset of [0, 4, 0x110, 0x224, 0x658, 0x668, 0x680, 0x690, 0x9b8, 0x9d4, head, head + 4, head + 8]) pointers.add(offset);
   for (const [offset, length] of [[9, 256], [0x11c, 256], [0x228, 0x430], [0x32a, 256]]) {
     embed(area, key(offset), backing.subarray(offset, offset + length));
   }
-  embed(area, 'fieldae8', record(0xae8, 12));
+  embed(area, key(head), record(head, 12));
+  if (layout !== 'area') {
+    for (const offset of [0xae8, 0xaec, 0xb08, 0xb0c, 0xb10, 0xc18, 0xc1c, 0xc28]) pointers.add(offset);
+    embed(area, 'fieldae8', record(0xae8, 0x130));
+    embed(area, 'fieldc18', record(0xc18, 16));
+  }
+  if(layout==='adoption')pointers.add(0xc74);
   views.set(allocation, area); return area;
 }
 function vector(owner, offset) {
@@ -156,6 +166,31 @@ export function createNativeAreaConstruction(world) {
     if (area.flag8 !== 0) { call('destroyActiveNativeAreaHost', area); return; }
     const owner = area.field110; if (!nil(owner)) { release(owner); area.field110 = null; }
   }
+  //4ad5d0, reached by DownloadArea constructor unwind. Fresh members use the
+  //same real vectors as construction; populated foreign owners retain their
+  //native destructor boundary rather than being silently discarded.
+  function destroyConstructed(area) {
+    area.field0 = NATIVE_AREA_TABLES.root;
+    area[key((integer(area.field4.field4) + 4) | 0)].field0 = NATIVE_AREA_TABLES.head;
+    if (!nil(area.field21c)) { call('destroyNativeAreaOwnedVirtual', area.field21c, area.field21c.field0, 1); area.field21c = null; }
+    if (!nil(area.field690)) { release(area.field690); area.field690 = null; }
+    for (const [offset, body] of [[0x9b8,0x4f1950],[0x9d4,0x5933d0]]) {
+      const owner = area[key(offset)];
+      if (!nil(owner)) { call('destroyNativeAreaOwnedBody', owner, body); release(owner); area[key(offset)] = null; }
+    }
+    const count = integer(area.field684), allocation = area.field680;
+    if (count !== 0) {
+      const entries = nativeRuntimeMemoryFor(allocation).pointerWords(allocation);
+      for (let i = 0; i < count; i++) {
+        const owner = entries[i];
+        if (!nil(owner)) { call('destroyNativeAreaOwnedVirtual', owner, owner.field0, 1); entries[i] = null; }
+      }
+    }
+    area.field684 = 0; freeVector(vector(area, 0x680));
+    releaseRows(vector(area, 0x668)); freeVector(vector(area, 0x658));
+    if (!nil(area.field224)) { release(area.field224); area.field224 = null; }
+    destroyConstructedHost(area);
+  }
   function construct(area, flag) {
     const memory = nativeRuntimeMemoryFor(area);
     if (!memory) fail('Area in shared runtime heap');
@@ -238,16 +273,21 @@ export function createNativeAreaConstruction(world) {
     area[key((integer(base.field4) + 4) | 0)].field0 = NATIVE_AREA_TABLES.cribHead;
     return area;
   }
+  function initialize(area) {
+    createNativeAreaRegistration(world).add(world.global66a810, area);
+    createNativeHostInitialization(area, world).init(area, 3, 0, 0);
+    if (area.field0 !== NATIVE_AREA_TABLES.crib && area.field0 !== NATIVE_AREA_TABLES.root)
+      call('initializeNativeAreaVirtual', area, 0xf4);
+    // The second table is reloaded after virtualf4.
+    if (area.field0 === NATIVE_AREA_TABLES.root) createNativeHostSavedObjects(world).load(area);
+    else if (area.field0 !== NATIVE_AREA_TABLES.crib) call('initializeNativeAreaVirtual', area, 0xc);
+    return area;
+  }
   function initializeCrib(area) {
     const name = area.field32a;
     if (!(name instanceof Uint8Array) || name.length < 5) fail('Area name backing');
     name.set([67, 114, 105, 98, 0]);
-    createNativeAreaRegistration(world).add(world.global66a810, area);
-    createNativeHostInitialization(area, world).init(area, 3, 0, 0);
-    if (area.field0?.address !== 0x5b7c54) call('initializeNativeAreaVirtual', area, 0xf4);
-    if (area.field0?.address !== 0x5b7c54) call('initializeNativeAreaVirtual', area, 0xc);
-    // Both captured Crib virtuals target the original RET4098f0.
-    return area;
+    return initialize(area);
   }
   function createCrib() {
     const owner = malloc(0xaf4);
@@ -257,5 +297,5 @@ export function createNativeAreaConstruction(world) {
     if (!area) fail('nonnull Area receiver for startup virtual+94');
     return initializeCrib(area);
   }
-  return { construct, constructCrib, initializeCrib, createCrib };
+  return { construct, constructCrib, initialize, initializeCrib, createCrib, destroyConstructed };
 }

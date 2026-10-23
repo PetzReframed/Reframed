@@ -1,0 +1,47 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {createNativeWorldRendererSurfaces} from '../web/native-world-renderer-surfaces.js';
+import {createNativeCircleTexture} from '../web/native-circle-texture.js';
+import {texturePlacement} from '../web/texture-placement.js';
+function fixture(width=32,height=64){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeCircleTextureStackBytes:n=>new Uint8Array(n).fill(0xa5)};
+ const alloc=n=>world.allocateNativePetConstruction(n),view=(raw,length,pointers=[])=>{const v=createNativeHeapRecordViews(heap,raw);for(const offset of pointers)v.pointers.add(offset);return v.record(0,length);};
+ const s=createNativeWorldRendererSurfaces(world).constructSurface(alloc(0xac));s.field1c=300;
+ const pixels=alloc(65536),texture=view(alloc(0x138),0x138,[0,0x134]),source=view(alloc(0x184),0x184),pen=view(alloc(64),64,[0x10,0x30]),angles=view(alloc(8),8),out=view(alloc(4),4),table={address:123};
+ const period=size=>256%size===0&&256/size>=2?size*Math.trunc(256/size/2):128;
+ source.field17c=period(width);source.field180=period(height);texture.field134=source;texture.field0=table;pen.field10=texture;pen.field30=angles;
+ const calls=[];world.invokeNativeTextureSurfaceVirtual=(receiver,captured,slot,rect)=>{assert.equal(receiver,texture);assert.equal(captured,table);calls.push(slot);if(slot===4)return pixels;if(slot===0x10)return 256;if(slot===0xc){Object.assign(rect,{field0:0,field4:0,field8:256,fieldc:256});return rect;}assert.fail(`unexpected slot ${slot}`);};
+ return {heap,world,alloc,view,s,pixels,texture,source,pen,angles,out,calls,api:createNativeCircleTexture(world)};
+}
+test('texture preparation agrees with independent wrapping and angle rebasing across source periods',()=>{
+ for(const [width,height] of [[32,64],[85,100],[256,256],[1,1]]){
+  const f=fixture(width,height);
+  for(const [size,fuzz,x,y] of [[1,0,0,0],[30,5,60,-90],[120,7,300,-257],[15,7,-500,380],[80,1,32767,-32767]]){
+   f.pen.fieldc=fuzz;f.angles.field0=x;f.angles.field4=y;
+   const expected=texturePlacement(width,height,size+fuzz,x,y),result=f.api.prepare(f.s,f.pen,size,f.out);
+   assert.equal(result.buffer,f.pixels.buffer);assert.equal(result.byteOffset-f.pixels.byteOffset,expected.y*256+expected.x);
+   assert.deepEqual([f.angles.field0,f.angles.field4],[expected.horizontal,expected.vertical]);assert.equal(f.out.field0,156);
+  }
+  assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
+});
+test('zero-angle path locks captured texture and reads bounds twice without rebasing',()=>{
+ const f=fixture();f.pen.field30=null;f.pen.fieldc=3;
+ const result=f.api.prepare(f.s,f.pen,20,f.out);assert.equal(result.byteOffset-f.pixels.byteOffset,116*256+116);
+ assert.deepEqual(f.calls,[4,0x10,0xc,0xc,0x10]);assert.equal(f.out.field0,156);
+});
+test('captured texture survives lock mutation while wrap writes use the current pen angle pointer',()=>{
+ const f=fixture(),replacement=f.alloc(4),newAngles=f.view(f.alloc(8),8),original=f.world.invokeNativeTextureSurfaceVirtual;
+ f.angles.field0=1024;f.angles.field4=1;let bounds=0;
+ f.world.invokeNativeTextureSurfaceVirtual=(owner,table,slot,rect)=>{
+  const result=original(owner,table,slot,rect);
+  if(slot===4)f.pen.field10=replacement;
+  if(slot===0xc&&++bounds===3)f.pen.field30=newAngles;
+  return result;
+ };
+ const expected=texturePlacement(32,64,100,1024,1);f.api.prepare(f.s,f.pen,100,f.out);
+ assert.deepEqual([newAngles.field0,newAngles.field4],[expected.horizontal,expected.vertical]);assert.deepEqual([f.angles.field0,f.angles.field4],[1024,1]);
+ assert.equal(f.pen.field10,replacement);assert.ok(bounds>3);
+});

@@ -4,6 +4,9 @@ import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
 import { createNativeShellConstruction, createNativeShellStorage, bindNativeShellGlobals } from '../web/native-shell-construction.js';
 const text = bytes => new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(0)));
 const put = (bytes, value) => bytes.set(new TextEncoder().encode(value + '\0'));
+test('application and lifecycle getters read the same live original668a88 owner',()=>{
+ const globals={global668a80:null,global668a84:null,global668a88:null},world={};bindNativeShellGlobals(world,globals);assert.equal(world.getNativeApplicationGlobals(),null);const owner={};globals.global668a88=owner;assert.equal(world.getNativeApplicationGlobals(),owner);assert.equal(world.getPetLifecycleGlobals(),owner);
+});
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
   const events = [], globals = { global668a80: null, global668a84: null, global668a88: null }, module = {}, dc = {};
@@ -26,7 +29,7 @@ function fixture() {
   bindNativeShellGlobals(world, globals);
   return {heap,events,globals,module,world,ops:createNativeShellConstruction(world)};
 }
-test('actual initializer constructs sparse shell, timer, options with shared owner and teardown', () => {
+test('actual initializer constructs sparse shell, screensaver configuration, options with shared owner and teardown', () => {
   const f=fixture(); f.ops.initialize(f.module); const shell=f.world.getShlGlobals();
   assert.equal(shell,f.globals.global668a80); assert.equal(f.heap.owner(shell),shell);
   assert.equal(shell.field518,f.module); assert.equal(shell.field24,1); assert.equal(shell.field35c,4); assert.equal(shell.field360,5);
@@ -65,10 +68,10 @@ test('module load destruction reloads vector pointer and count after each callba
  f.ops.teardown(); assert.deepEqual(f.events.filter(e=>e[0]==='freeLibrary').map(e=>e[1]),[a]);
 });
 
-test('later initializer failure retains the already-published shell, with timer/options cells unchanged',()=>{
+test('later initializer failure retains the already-published shell, with screensaver configuration/options cells unchanged',()=>{
  const f=fixture(), alloc=f.world.allocateNativePetConstruction, old={}; f.globals.global668a84=old;
- f.world.allocateNativePetConstruction=function(size){if(size===24){assert.ok(f.world.getShlGlobals());throw Object.assign(new Error('timer allocation'),{nativeCode:5});}return alloc.call(this,size);};
- assert.throws(()=>f.ops.initialize(f.module),/timer allocation/); assert.equal(f.globals.global668a84,old);
+ f.world.allocateNativePetConstruction=function(size){if(size===24){assert.ok(f.world.getShlGlobals());throw Object.assign(new Error('screensaver configuration allocation'),{nativeCode:5});}return alloc.call(this,size);};
+ assert.throws(()=>f.ops.initialize(f.module),/screensaver configuration allocation/); assert.equal(f.globals.global668a84,old);
  assert.equal(f.heap.diagnostics().heapAllocations,8); f.globals.global668a84=null;f.ops.teardown();assert.equal(f.heap.diagnostics().heapAllocations,0);
 });
 test('GetCurrentDirectory failure leaves an empty owned buffer and never changes directory',()=>{
@@ -89,7 +92,7 @@ test('native destructor exception unwinds member vectors without clearing or fre
  const f=fixture();f.ops.initialize(f.module);const shell=f.world.getShlGlobals();f.world.deleteDC=()=>{throw Object.assign(new Error('DC'),{nativeCode:3});};
  assert.throws(()=>f.ops.teardown(),/DC/);assert.equal(f.world.getShlGlobals(),shell);
  assert.equal(shell.field2cc,null);assert.equal(shell.field374,null);assert.equal(shell.field528,null);
- assert.equal(f.heap.diagnostics().heapAllocations,4); // shell, saved directory, timer, options
+ assert.equal(f.heap.diagnostics().heapAllocations,4); // shell, saved directory, screensaver configuration, options
 });
 
 test('actual shell defaults compose with actual Oberon, Crib Host and utility actor admission',async()=>{

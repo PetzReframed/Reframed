@@ -38,9 +38,67 @@ class NativeWorldUpdateEvidenceTests(unittest.TestCase):
             (0x4C0BC0, 88, "0c02f8435aa373fe86159355a7b8c8d764324d81de3d36ffbe8f12d7125ec297"),
             (0x4C0C20, 97, "52e360f26f16e6942a2265f3984379e74cbbe4e7d8db9c66f6b7763c3e0c3d8c"),
             (0x45F0F0, 82, "d897aacd7bc053b94cf5f4117da4ee31946c4d241df074d9d61b260e7736e280"),
+            (0x4ADDF0, 949, "ea78fb304f3fecc5a072521e073636c704b7965af749154e8b8e456812d9e498"),
+            (0x4C15D0, 767, "43f4755bd66d6c071fefe636c472211e688d7b4a88625d2de5aa28cb1f32d6f8"),
+            (0x4ACBD0, 32, "25e84199b99fba25212d2800470e09056b35396ad5d68b84e10e72f89ab2c1c6"),
         ]:
             with self.subTest(address=hex(address)):
                 self.assertEqual(sha256(self.read(address, size)).hexdigest(), digest)
+
+    def test_area_and_crib_phase_tables_and_live_area_tail(self):
+        for table in (0x5B590C, 0x5B7C54):
+            self.assertEqual(struct.unpack('<III', self.read(table, 12)),
+                             (0x4C0B50, 0x4C0BC0, 0x4ADDF0))
+        code = self.instructions(0x4ADDF0, 949)
+        for address, expected in {
+            0x4ADDFF: ('call', '0x4c0c20'),
+            0x4ADE18: ('call', '0x4acf50'),
+            0x4ADE3B: ('call', '0x4f1b80'),
+            0x4ADE64: ('call', 'dword ptr [eax + 0x324]'),
+            0x4AE056: ('call', '0x4adaa0'),
+            0x4AE071: ('call', '0x4ad7c0'),
+            0x4AE18E: ('call', 'dword ptr [edx + 0x2dc]'),
+            0x4AE194: ('mov', 'eax, dword ptr [ebx + 0x684]'),
+        }.items():
+            self.assertEqual(code[address], expected)
+        self.assertEqual(self.instructions(0x4B3C80, 6)[0x4B3C80],
+                         ('mov', 'eax, dword ptr [0x66a240]'))
+
+    def test_area_initializer_and_static_reference_constructors(self):
+        code = self.instructions(0x4AD790, 46)
+        self.assertEqual(code[0x4AD799], ('call', '0x4cd430'))
+        self.assertEqual(code[0x4AD7A2], ('push', '3'))
+        self.assertEqual(code[0x4AD7A6], ('call', '0x4c0790'))
+        self.assertEqual(code[0x4AD7AF], ('call', 'dword ptr [eax + 0xf4]'))
+        self.assertEqual(code[0x4AD7B9], ('call', 'dword ptr [edx + 0xc]'))
+        for table, target in ((0x5B590C, 0x4C15D0), (0x5B7C54, 0x4098F0)):
+            self.assertEqual(struct.unpack('<I', self.read(table + 12, 4))[0], target)
+            self.assertEqual(struct.unpack('<I', self.read(table + 0xF4, 4))[0], 0x4098F0)
+        for entry, receiver in ((0x4A6640, '0x66a088'), (0x4A6680, '0x66a098')):
+            code = self.instructions(entry, 22)
+            self.assertEqual(code[entry], ('mov', f'ecx, {receiver}'))
+            self.assertEqual(code[entry + 5], ('call', '0x4acbd0'))
+        code = self.instructions(0x4C15D0, 767)
+        self.assertEqual(code[0x4C1604], ('call', '0x463ff0'))
+        self.assertEqual(code[0x4C1653], ('call', '0x477e40'))
+        self.assertEqual(code[0x4C165E], ('jle', '0x4c189a'))
+        self.assertEqual(code[0x4C18B2], ('call', '0x463fe0'))
+        self.assertEqual(struct.unpack('<II', self.read(0x5DDDC8, 8)), (0xFFFFFFFF, 0x599CC0))
+        self.assertEqual(self.instructions(0x599CC0, 11)[0x599CC6], ('jmp', '0x482160'))
+        unwind = self.instructions(0x482160, 26)
+        self.assertEqual(unwind[0x48216A], ('call', '0x463fe0'))
+        self.assertEqual(unwind[0x482172], ('mov', 'dword ptr [esi], 0'))
+
+    def test_pet_update_live_scene_and_embedded_brain_getter(self):
+        code = self.instructions(0x4D2D90, 220)
+        self.assertEqual(code[0x4D2DC3], ('mov', 'eax, dword ptr [0x66a820]'))
+        self.assertEqual(code[0x4D2DCE], ('add', 'eax, 0x32a'))
+        self.assertEqual(code[0x4D2DF4], ('mov', 'eax, dword ptr [0x66a820]'))
+        self.assertEqual(code[0x4D2E33], ('mov', 'eax, dword ptr [eax + 0x9b0]'))
+        self.assertEqual(code[0x4D2E39], ('lea', 'ecx, [eax + 0x134]'))
+        self.assertEqual(code[0x4D2E45], ('call', 'dword ptr [eax + 0xc]'))
+        self.assertEqual(struct.unpack('<I', self.read(0x5A95BC + 12, 4))[0], 0x45B580)
+        self.assertEqual(self.read(0x45B580, 4), bytes.fromhex('8b4104c3'))
 
     def test_shell_order_pause_tick_and_exact_global_cursor_receiver(self):
         code = self.instructions(0x4F3550, 194)

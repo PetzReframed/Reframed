@@ -1,3 +1,4 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import { resolveNativeStack } from "./native-stack-storage.js";
 
 // Original Petz 5.exe SHA256:
@@ -60,7 +61,8 @@ export function createNativePlaybackContext(actor, world) {
     for (let index = 0; index < 59; index++) pointers[index] = null;
     integer(type, "FudgerType");
     const select = index => {
-      pointers[index] = `0x${NATIVE_REQUESTED_FUDGER_OFFSETS[index].toString(16)}`;
+      const key = `0x${NATIVE_REQUESTED_FUDGER_OFFSETS[index].toString(16)}`;
+      pointers[index] = nativeRuntimeMemoryFor(actor) ? actor.fudgers[key] : key;
     };
     if (type < 59) {
       if (type < 0) fail("cannot project negative FudgerType write before requestedFudgers");

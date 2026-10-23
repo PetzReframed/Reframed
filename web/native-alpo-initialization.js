@@ -1,4 +1,9 @@
+import {NATIVE_HART_TABLES} from './native-hart-construction.js';
+import {isNativeAdoptionBackgroundTable} from './native-adoption-background-construction.js';
 import { clearNativeBallStateRaw } from "./native-frame-reference.js";
+import { isNativeAdoptionSpriteTable } from './native-adoption-sprite-construction.js';
+import { nativeStarterToyKind } from './native-adoption-starter-toy-construction.js';
+import { nativeAdoptionBallKind } from './native-adoption-ball-construction.js';
 import { createNativeReferenceLink, clearNativeReferenceTarget } from "./native-reference-link.js";
 import { NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES } from "./native-script-sprite-construction.js";
 import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from "./native-alpo-construction.js";
@@ -127,10 +132,10 @@ export function createNativeAlpoInitialization(actor, world) {
     const result = use("isAlpoInitializationPet", () => {
       const table = state().field0;
       if (table === NATIVE_PET_CONSTRUCTION_VTABLES.root) return true;
-      if (table === NATIVE_ALPO_CONSTRUCTION_VTABLES.root ||
+      if (table === NATIVE_HART_TABLES.root || table === NATIVE_ALPO_CONSTRUCTION_VTABLES.root ||
           table === NATIVE_CHARACTER_INITIALIZATION_VTABLE ||
           table === NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES.root ||
-          table?.address === 0x5bbe20) return false; // UtilitySprite +10 -> 4b2670
+          isNativeAdoptionSpriteTable(table) || isNativeAdoptionBackgroundTable(table) || nativeStarterToyKind(table) || nativeAdoptionBallKind(table) || [0x5bbe20,0x5bad18,0x5b9e98].includes(table?.address)) return false; // UtilitySprite +10 -> 4b2670
       return call("isAlpoInitializationPet");
     });
     return typeof result === "boolean" ? result : (integer(result, "pet predicate") & 255) !== 0;
@@ -205,9 +210,9 @@ export function createNativeAlpoInitialization(actor, world) {
       }
     }
     state().field3692 = word(use("getAlpoInitializationId", () =>
-      state().field0 === NATIVE_PET_CONSTRUCTION_VTABLES.root
+      state().field0 === NATIVE_PET_CONSTRUCTION_VTABLES.root || nativeStarterToyKind(state().field0) || nativeAdoptionBallKind(state().field0)
         ? state().field3692 : state().field0?.address === 0x5bbe20
-          ? 211 : call("getAlpoInitializationId"))); // UtilitySprite +188 -> 4eadb0
+          ? 211 : state().field0===NATIVE_HART_TABLES.root ? 206 : isNativeAdoptionBackgroundTable(state().field0) ? 209 : state().field0?.address === 0x5bad18 ? 204 : isNativeAdoptionSpriteTable(state().field0) || state().field0?.address === 0x5b9e98 ? 200 : call("getAlpoInitializationId"))); // UtilitySprite +188 -> 4eadb0
     ensureUniqueId();
     return state();
   }

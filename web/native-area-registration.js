@@ -111,5 +111,5 @@ export function createNativeAreaRegistration(world) {
       throw error;
     }
   }
-  return { add };
+  return { add, assign };
 }

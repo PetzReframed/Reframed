@@ -1,0 +1,111 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {createNativeAlpoInitialization} from './native-alpo-initialization.js';
+import {createNativeResourceLibrary} from './native-resource-library.js';
+import {createNativeLoadStringA} from './native-load-string.js';
+import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
+import {createNativeSoundStartup} from './native-sound-startup.js';
+import {createNativeBannerLoading} from './native-banner-loading.js';
+import {createNativePetUtilitySprites} from './native-pet-utility-sprites.js';
+import {createNativeEdibleToyInitialization} from './native-edible-toy-initialization.js';
+import {createNativeFudgerControls} from './native-fudger-controls.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {createNativeAdoptionBallInitialization} from './native-adoption-ball-initialization.js';
+import {nativeLoadInfoStorage} from './native-breed-load-info.js';
+const moduleNames=new WeakMap();
+
+// Alpo DoInitDownload4a6e30, InitToy4eb890, Edible assets4ec1c0 and the
+// original Milk/Bone module initialization10001110. Unknown virtuals stay explicit.
+export function createNativeAdoptionStarterToyInitialization(world){
+ const fail=n=>{throw new Error(`Native starter toy initialization requires ${n}.`);};
+ const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const v=world[name].call(world,...args);if(v?.then)fail(`synchronous ${name}`);return v;};
+ const use=(name,fallback,...args)=>world[name]===undefined?fallback(...args):call(name,...args);
+ const state=actor=>actor.execution;
+ function download(actor,info,library){
+  const heap=nativeRuntimeMemoryFor(actor),s=state(actor);if(!heap)fail('shared actor');s.field4=library;
+  const source=heap.bytes(info),target=heap.bytes(actor),src=new DataView(source.buffer,source.byteOffset,source.length),dst=new DataView(target.buffer,target.byteOffset,target.length);
+  for(let i=0;i<0x430;i+=4)dst.setUint32(0x3694+i,src.getUint32(i,true),true);
+  dst.setUint16(0x3694,65535,true);dst.setUint16(0x3692,src.getUint16(0,true),true);
+ }
+ function invoke(actor,table,slot,...args){
+  if(world.invokeNativeStarterToyVirtual!==undefined)return call('invokeNativeStarterToyVirtual',actor,table,slot,...args);
+  const kind=nativeStarterToyKind(table),ball=nativeAdoptionBallKind(table);if(!kind&&!ball)return call('invokeUnknownNativeStarterToyVirtual',actor,table,slot,...args);
+  if(slot===4)return download(actor,...args);
+  if(slot===0x2d8)return initialize(actor,...args);
+  if(slot===0x1f4)return createNativeAlpoInitialization(actor,world).initAlpoSprite(...args);
+  if(ball&&[0x2e0,0x2e4,0x2e8,0x1ac].includes(slot))return createNativeAdoptionBallInitialization(world).invoke(actor,table,slot,...args);
+  if(slot===0x2e0&&kind)return assets(actor);
+  if(slot===0x2e4&&kind)return table.module?properties(actor,table,...args):undefined;
+  if(slot===0x318&&kind){
+   const services=Object.create(world);
+   if(world.invokeNativeEdibleInitializationVirtual===undefined)services.invokeNativeEdibleInitializationVirtual=(a,t,o,...values)=>invoke(a,t,o,...values);
+   return createNativeEdibleToyInitialization(services).initialize(actor,...args);
+  }
+  if((slot===0x2e8||slot===0x1ac)&&kind)return;
+  if(slot===0x190){state(actor)[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`]=args[1];return;}
+  if(slot===0x324&&kind)return kind==='milk'?64:0;
+  const random=()=>{const value=call('nextRandom');if(!Number.isInteger(value)||value<0||value>32767)fail('MSVCRT rand');return value>>2;};
+  if(slot===0x330&&kind)return kind==='milk'?invoke(actor,state(actor).field0,0x324):random()%17-8;
+  if((slot===0x32c||slot===0x328)&&kind){
+   if(kind==='milk'||(Number(args[0])&255))return 0;
+   const choose=random()%2,value=random()%17;
+   if(choose)return value-8;
+   const angle=value+120;return angle>128?angle-256:angle;
+  }
+  if(slot===0x110){
+   const controls=createNativeFudgerControls(actor,world),s=state(actor);
+   for(const [i,offset] of [0x350,0x1e0,0x298].entries()){
+    const value=args[i];if(!Number.isInteger(value))fail('signed rotation value');
+    if(value< -128||value>128)continue;
+    if(Number(args[3])&255)controls.setFudgerNow(offset,value);
+    else{s[`flag${(offset+0x34).toString(16)}`]=0;controls.setAimTarget(offset,value);}
+   }
+   return;
+  }
+  return call('invokeUnknownNativeStarterToyVirtual',actor,table,slot,...args);
+ }
+ function initialize(actor,first,second){
+  const s=state(actor),heap=nativeRuntimeMemoryFor(actor),info=nativeLoadInfoStorage(heap.bytes(actor,0x3694,0x430));
+  invoke(actor,s.field0,0x1f4,info,6);
+  const table=s.field0;s.field3b6c=0;s.flag3b78=1;invoke(actor,table,0x2e0);
+  invoke(actor,s.field0,0x2e4,first,second);
+  use('registerNativeStarterToy',a=>createNativePetUtilitySprites(a,world).register(a),actor);
+  invoke(actor,s.field0,0x2e8);invoke(actor,s.field0,0x1ac,0);
+ }
+ function assets(actor){
+  const s=state(actor),heap=nativeRuntimeMemoryFor(actor),raw=call('getNativeStarterToyAssetsScratch',actor,0x204);
+  if(nativeRuntimeMemoryFor(raw)!==heap||heap.bytes(raw).length<0x204)fail('registered0x204 automatic bytes');
+  const bytes=heap.bytes(raw),name=bytes.subarray(4,260),path=bytes.subarray(260),library=s.field4;
+  const handles=library===null||library===0?world.global663324:createNativeResourceLibrary(world).handles(library);
+  if(handles===undefined)fail('global663324');const modules=nativeRuntimeMemoryFor(handles)?.pointerWords(handles)??handles;
+  use('loadNativeStarterToyString',(module,id,out,n)=>createNativeLoadStringA(world).loadStringA(module,id,out,n),modules[0],1002,name,256);
+  function format(prefix,suffix){let at=260;const put=b=>{if(at>=bytes.length)fail('reached sprintf backing');bytes[at++]=b;};const literal=text=>{for(const c of text)put(c.charCodeAt(0));};const text=()=>{for(let i=0;;i++){if(i>=name.length)fail('terminated toy name');if(!name[i])break;put(name[i]);}};literal('\\Art\\Sprites\\Toyz\\');text();literal('\\');literal(prefix);text();literal(suffix);put(0);return path;}
+  format('','_Away.spr');const allocation=call('allocateNativePetConstruction',0x150);
+  if(allocation===0||allocation===null){const error=call('getRawMemoryErrorState');error.code=1;error.parameter='336';call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native toy Filmstrip allocation failure.'),{nativeCode:error.code});}
+  heap.bytes(allocation).fill(0);let strip;const films=createNativeFilmstripLoading(world);
+  try{strip=use('constructNativePetz5Filmstrip',(r,lib)=>films.construct(r,lib),allocation,s.field4);}catch(error){if(Number.isInteger(error?.nativeCode))call('freeNativePetConstruction',allocation);throw error;}
+  s.field3c60=strip;use('loadNativePetz5Filmstrip',(owner,p)=>films.load(owner,p),strip,path);s.field3c60.field112=0;
+  use('loadNativeStarterToySounds',(a,p)=>createNativeSoundStartup(a,world).load(p),actor,format('Sounds_','.txt'));
+  format('BEvent_','.txt');const member=s.field364c,views=createNativeHeapRecordViews(heap,heap.owner(actor));
+  use('loadNativeStarterToyBanner',(a,m,t,p,v)=>createNativeBannerLoading(world).loadNativeBreedBanner(a,m,t,p,v),actor,member,member.field0,path,views.record(0x3650,12));
+ }
+ function properties(actor,table,first,_second){
+  const kind=nativeStarterToyKind(table);if(!kind||!table.module)fail('canonical module property table');
+  let registration;
+  if(world.getNativeStarterToyModuleStatic!==undefined)registration=call('getNativeStarterToyModuleStatic',table.module,0x3064,5);
+  else{
+   const heap=nativeRuntimeMemoryFor(actor);let names=moduleNames.get(heap);if(!names){names=new WeakMap();moduleNames.set(heap,names);}
+   if(!names.has(table.module))names.set(table.module,heap.registerStaticStorage(Uint8Array.from([...(kind==='milk'?'Milk':'Bone')].map(c=>c.charCodeAt(0)).concat(0))));
+   registration=names.get(table.module);
+  }
+  invoke(actor,state(actor).field0,0x318,registration,0x3cb4,0);
+  if(!(Number(first)&255))return;
+  const property=(index,value,captured=state(actor).field0)=>invoke(actor,captured,0x190,index,value);
+  property(2,kind==='milk'?18:4);property(6,0);property(7,kind==='milk'?4:11);
+  const random=(index,base)=>{const captured=state(actor).field0,value=call('nextRandom');if(!Number.isInteger(value)||value<0||value>32767)fail('MSVCRT rand');property(index,((value>>2)%11)+base,captured);};
+  random(8,kind==='milk'?55:40);random(9,55);property(10,40);
+  for(const [index,base] of kind==='milk'?[[11,90],[19,90],[20,75],[26,75],[14,90]]:[[11,70],[12,15],[19,90],[20,75],[26,45]])random(index,base);
+ }
+ return {download,initialize,assets,properties,invoke};
+}

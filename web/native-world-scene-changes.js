@@ -1,0 +1,101 @@
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
+import {nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
+import {nativeWeatherParticleKind} from './native-weather-particles.js';
+import {NATIVE_HART_TABLES} from './native-hart-construction.js';
+import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
+import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
+import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './native-reference-link.js';
+import { createNativeHeapRecordViews } from './native-actor-storage.js';
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { isNativeBreedVtable } from './native-breed-startup-values.js';
+import { createNativeModuleUnloading } from './native-module-unloading.js';
+
+// Original PE SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
+// Complete bodies and five native unwind entries pinned by Python evidence.
+// 4ce070..4ce29c: collect doomed actors into owning reference records before
+// invoking any deleting destructor. 4b9330/4b9460 grow/construct that vector.
+// The manager/global actor lists remain live during collection. A missing pet
+// WORD4900 partner faults, rather than silently skipping the native null call.
+// Unknown virtuals and actor deleting destructors require the explicit host
+// invokeNativeWorldSceneChangeVirtual(actor,capturedTable,slot,...arguments).
+// Module unloading uses the actual shared getNativeResourceLibraryModuleQueue.
+export function createNativeWorldSceneChanges(world) {
+  const fail = name => { throw new Error(`Native scene changes requires ${name}.`); };
+  const call = (name,...args) => {
+    if(typeof world[name] !== 'function')fail(name);
+    const result=world[name](...args);
+    if(result?.then)fail(`synchronous ${name}`);
+    return result;
+  };
+  const integer = n => { if(!Number.isInteger(n))fail('signed DWORD');return n|0; };
+  const state = actor => actor?.execution ?? fail('nonnull actor execution');
+  const at = (raw,index) => (nativeRuntimeMemoryFor(raw)?.pointerWords(raw) ?? raw)[index];
+  const links=createNativeReferenceLink(world);
+  function invoke(actor,slot,...args) {
+    const s=state(actor),table=s.field0,pet=isNativeBreedVtable(table)||table?.address===0x5b7e28;
+    const known=pet||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeAdoptionBackgroundKind(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||[0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5bad18].includes(table?.address);
+    if(known&&slot===0x68)return integer(s.flag1c8)&255;
+    if(known&&slot===0x10)return Number(pet);
+    return call('invokeNativeWorldSceneChangeVirtual',actor,table,slot,...args);
+  }
+  function reference() {
+    const r={field0:NATIVE_SPRITE_REFERENCE_LINK_VTABLE,fieldc:null};r.field4=r;r.field8=r;return r;
+  }
+  function retire(r) {
+    const next=r.field4;r.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;
+    if(next!==r){next.field8=r.field8;r.field8.field4=r.field4;r.field8=r;r.field4=r;}
+  }
+  function resolveWorldSceneChanges(manager) {
+    let raw=call('allocateNativePetConstruction',0),records=[],count=0,capacity=0,active=null;
+    const allocate=n=>{
+      const memoryRaw=call('allocateNativePetConstruction',(n*16)>>>0),heap=nativeRuntimeMemoryFor(memoryRaw);
+      if(!heap)fail('shared reference vector allocation');
+      const views=createNativeHeapRecordViews(heap,memoryRaw),rows=[];
+      for(let i=0;i<n;i++){for(let j=0;j<16;j+=4)views.pointers.add(i*16+j);rows.push(views.record(i*16,16));}
+      return {raw:memoryRaw,records:rows};
+    };
+    const construct=(rows,start,n)=>{
+      for(let i=start;i<start+n;i++)for(const key of ['field0','field4','field8','fieldc'])rows[i][key]=0;
+      for(let i=start;i<start+n;i++){const r=rows[i];r.field8=r;r.field4=r;r.fieldc=null;r.field0=NATIVE_SPRITE_REFERENCE_LINK_VTABLE;}
+    };
+    function append(target) {
+      active=reference();links.assign(active,target);
+      if(count+1>capacity){
+        capacity=Math.max(1,(capacity*2)|0,(count+1)|0);
+        const oldRaw=raw,old=records,next=allocate(capacity);raw=next.raw;records=next.records;
+        construct(records,0,count);
+        for(let i=0;i<count;i++)links.assign(records[i],old[i].fieldc);
+        for(let i=0;i<count;i++)links.destroy(old[i],0);
+        if(oldRaw!==null)call('freeNativePetConstruction',oldRaw);
+      }
+      const index=count++;construct(records,index,1);
+      links.assign(records[index],active.fieldc);retire(active);active=null;
+    }
+    const cleanup=()=>{for(let i=0;i<count;i++)links.destroy(records[i],0);if(raw!==null)call('freeNativePetConstruction',raw);};
+    try {
+      for(let i=0;i<integer(manager.field50);i++){
+        if(!(invoke(at(manager.field4c,i),0x68)&255))continue;
+        if(invoke(at(manager.field4c,i),0x10)&255){
+          const id=integer(state(at(manager.field4c,i)).field4900)&65535;
+          if(id!==65535){
+            let partner=null;const n=integer(world.global66a860);
+            for(let j=0;j<n;j++){const candidate=at(world.global66a85c,j);if((integer(state(candidate).field3694)&65535)===id){partner=at(world.global66a85c,j);break;}}
+            if(!(invoke(partner,0x68)&255))append(partner);
+          }
+        }
+        append(at(manager.field4c,i));
+      }
+      for(let i=0;i<count;i++){const target=records[i].fieldc;if(target!==null)invoke(target,0,1);}
+      const queue=call('getNativeResourceLibraryModuleQueue');
+      if(integer(queue.field4)>0)createNativeModuleUnloading(world,{queue}).flush();
+    } catch(error) {
+      if(Number.isInteger(error?.nativeCode)){if(active)links.destroy(active,0);cleanup();}
+      throw error;
+    }
+    cleanup();
+  }
+  return {resolveWorldSceneChanges,hostServices:{resolveWorldSceneChanges}};
+}
+

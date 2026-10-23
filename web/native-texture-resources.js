@@ -88,9 +88,11 @@ export function createNativeResourceModuleRegistry() {
   const hostServices = Object.freeze({
     findResource(module, name, type) {
       const row = live(module);
-      if (typeof type !== "string") fail("resource type must be a string");
+      if (typeof type === "number") type = String(integer(type, 0, 65535));
+      if (typeof type !== "string") fail("resource type must be a string or WORD ID");
       const kind = type.toUpperCase();
-      if (!["BMP", "LNZ", "CLZ"].includes(kind)) return null;
+      if ((kind === "6" || kind === "10") && typeof name === "number") name = String(integer(name, 0, 65535));
+      if (!["BMP", "LNZ", "CLZ", "BHD", "BDT", "SCP", "TXT", "SPR", "SRF", "WAV", "6", "10"].includes(kind)) return null;
       return row.resources.get(`${kind}:${nameKey(name)}`)?.resource ?? null;
     },
     sizeofResource(module, resource) { return resourceRecord(module, resource).bytes.length; },
@@ -211,13 +213,23 @@ export function createNativeLnzResourcesFromPayload(options) {
   return createNativeResourcesFromPayload(options, true);
 }
 
-async function createNativeResourcesFromPayload({ payload, breedId, signal, moduleRegistry = createNativeResourceModuleRegistry() }, includeLnz) {
+export function createNativeStartupResourcesFromPayload(options) {
+  return createNativeResourcesFromPayload(options, true, true);
+}
+
+async function createNativeResourcesFromPayload({ payload, breedId, signal, moduleRegistry = createNativeResourceModuleRegistry() }, includeLnz, includeStartup = false) {
   signal?.throwIfAborted();
   const species = breedIdentity(breedId), packet = object(payload);
-  if (packet.version !== 1 || packet.scope !== (includeLnz ? "breed-lnz-resources" : "breed-texture-list") ||
+  if (packet.version !== 1 || packet.scope !== (includeStartup ? "breed-startup-resources" : includeLnz ? "breed-lnz-resources" : "breed-texture-list") ||
       packet.breedId !== breedId || packet.species !== species) fail("packet identity/version mismatch");
-  const lnz = includeLnz ? Object.freeze({ entry: object(packet.lnz).entry }) : null;
-  const entryName = includeLnz ? lnzResourceName(lnz.entry) : null;
+  const lnzPacket = includeLnz ? object(packet.lnz) : null;
+  if (includeStartup && (!Array.isArray(lnzPacket.entries) || !lnzPacket.entries.length || lnzPacket.entries.length > 256)) fail("bounded startup LnZ entries");
+  const entries = includeStartup ? Object.freeze(lnzPacket.entries.map(entry => {
+    if (typeof entry !== 'string' || /\\/.test(entry)) fail("LnZ entry must be a breed resource basename");
+    lnzResourceName(entry); return entry;
+  })) : null;
+  const lnz = includeLnz ? Object.freeze({ entry: lnzPacket.entry, ...(includeStartup ? { entries } : {}) }) : null;
+  const entryName = includeLnz && !(includeStartup && lnz.entry === null) ? lnzResourceName(lnz.entry) : null;
   if (includeLnz && /\\/.test(lnz.entry)) fail("LnZ entry must be a breed resource basename");
   if (!Array.isArray(packet.textures) || packet.textures.length > 256 ||
       !Array.isArray(packet.modules) || packet.modules.length !== 3) fail("invalid texture/module inventory");
@@ -242,14 +254,18 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
       ? !new RegExp(`^${folder}/[^/\\\\:]+\\.${species}$`).test(row.container)
       : row.container !== expected[index]) || /[\x00-\x1f]/.test(row.container)) fail("unexpected module owner/order");
     const size = integer(row.size, 1, MODULE_LIMIT), digest = digestText(row.sha256);
-    if (!Array.isArray(row.resources) || row.resources.length > 256) fail("invalid resource inventory");
+    if (!Array.isArray(row.resources) || row.resources.length > (includeStartup ? 768 : 256)) fail("invalid resource inventory");
     const module = Object.freeze({ container: row.container, size, sha256: digest });
     const identities = new Set();
     for (const resource of row.resources) {
       object(resource);
       const name = nameKey(resource.name);
       const type = resource.type;
-      if (!(type === "BMP" && names.has(name)) && !(includeLnz && type === "LNZ")) fail("undeclared resource identity");
+      if (!(type === "BMP" && names.has(name)) && !(includeLnz && type === "LNZ") &&
+          !(includeStartup && ["BHD", "BDT", "SCP", "TXT"].includes(type)) &&
+          !(includeStartup && index === 0 && ["SPR", "BMP"].includes(type)) &&
+          !(includeStartup && index === 0 && ((type === "6" && name === "63") ||
+            (type === "10" && name === "1003")))) fail("undeclared resource identity");
       const key = `${type}:${name}`;
       if (identities.has(key)) fail("duplicate resource identity");
       identities.add(key);
@@ -270,10 +286,34 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
     }
     return module;
   });
-  if ([...names].some(name => !found.has(name))) fail("declared texture resource is missing");
+  let breedEncoded = null, breedModuleBytes = null;
+  if (includeStartup) {
+    const size = integer(modules[0].size, 1, RESOURCE_LIMIT);
+    breedEncoded = object(packet.breedModule).encoded;
+    if (typeof breedEncoded !== "string" || breedEncoded.length !== 4 * Math.ceil(size / 3)) fail("invalid bounded breed module base64");
+    total += size;
+    if (total > TOTAL_LIMIT) fail("packet exceeds resource budget");
+    for (const type of ["BHD", "SCP"]) {
+      if (!jobs.some(job => job.module === modules[1] && job.metadata.type === type && job.name === species.toUpperCase())) {
+        fail("requires original species BHD and SCP resources");
+      }
+    }
+  }
+  // Startup must preserve missing source resources (e.g. Bunny COTTONGREY).
+  // Native XLoad/texture logic decides what happens when lookup returns null.
+  if (!includeStartup && [...names].some(name => !found.has(name))) fail("declared texture resource is missing");
   const filename = modules[0].container.slice(folder.length + 1);
   const ownerId = (await sha256(new TextEncoder().encode(filename.toLowerCase()))).slice(0, 16);
   if (`${species}-${ownerId}` !== breedId) fail("breed container identity mismatch");
+  if (includeStartup) {
+    const padding = (3 - modules[0].size % 3) % 3;
+    if (!breedEncoded.endsWith("=".repeat(padding)) || /[^A-Za-z0-9+/]/.test(breedEncoded.slice(0, breedEncoded.length - padding))) fail("invalid bounded breed module base64");
+    const decoded = atob(breedEncoded);
+    if (decoded.length !== modules[0].size || btoa(decoded) !== breedEncoded) fail("noncanonical breed module base64");
+    breedModuleBytes = Uint8Array.from(decoded, char => char.charCodeAt(0));
+    if (await sha256(breedModuleBytes) !== modules[0].sha256) fail("breed module SHA-256 mismatch");
+    signal?.throwIfAborted();
+  }
   const resourceRecords = new Map();
   for (const job of jobs) {
     signal?.throwIfAborted();
@@ -286,14 +326,22 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
     if (await sha256(bytes) !== job.sha256) fail("resource SHA-256 mismatch");
     signal?.throwIfAborted();
     if (job.metadata.type === "BMP") validateNativeResourceBitmap(bytes);
-    else job.lnz = lnzInventory(bytes);
+    else if (job.metadata.type === "LNZ") job.lnz = lnzInventory(bytes);
+    if (includeStartup && job.module === modules[0] && bytes.some((value, index) => value !== breedModuleBytes[job.metadata.offset + index])) {
+      fail("breed resource differs from original module bytes");
+    }
     const resource = job.metadata;
     resourceRecords.set(resource, { module: job.module, bytes });
   }
   if (includeLnz) {
     const lnzJobs = jobs.filter(job => job.lnz);
     const adults = lnzJobs.filter(job => job.module === modules[0] && job.lnz.adult);
-    if (adults.length !== 1 || adults[0].name !== entryName) fail("ambiguous or missing breed LnZ entry");
+    if (includeStartup) {
+      const entryNames = new Set(entries.map(lnzResourceName));
+      if (entryNames.size !== entries.length || adults.length !== entries.length ||
+          adults.some(job => !entryNames.has(job.name)) ||
+          (adults.length === 1 ? adults[0].name !== entryName : lnz.entry !== null)) fail("startup LnZ entry inventory mismatch");
+    } else if (adults.length !== 1 || adults[0].name !== entryName) fail("ambiguous or missing breed LnZ entry");
     const resolve = name => lnzJobs.find(job => job.name === name);
     const pending = lnzJobs.filter(job => job.module === modules[0]), reached = new Set();
     for (let index = 0; index < pending.length; index++) {
@@ -360,6 +408,7 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
   return Object.freeze({
     breedId, species, library, moduleRegistry, modules: Object.freeze(modules), textures: Object.freeze(textures), hostServices,
     ...(includeLnz ? { lnz } : {}),
+    ...(includeStartup ? { breedModuleBytes } : {}),
     diagnostics: () => ({ sourceBytes: total, resources: count, ...moduleRegistry.diagnostics(),
       libraryClones, libraryDeletes, outstandingLibraries: libraries.size }),
   });
@@ -373,15 +422,19 @@ export async function loadNativeLnzResources({ breedId, fetchImpl = globalThis.f
   return loadNativeResources({ breedId, fetchImpl, signal, moduleRegistry }, true);
 }
 
-async function loadNativeResources({ breedId, fetchImpl, signal, moduleRegistry }, includeLnz) {
+export async function loadNativeStartupResources({ breedId, fetchImpl = globalThis.fetch, signal, moduleRegistry }) {
+  return loadNativeResources({ breedId, fetchImpl, signal, moduleRegistry }, true, true);
+}
+
+async function loadNativeResources({ breedId, fetchImpl, signal, moduleRegistry }, includeLnz, includeStartup = false) {
   breedIdentity(breedId);
   signal?.throwIfAborted();
   if (typeof fetchImpl !== "function") fail("fetch implementation is required");
-  const route = includeLnz ? "native-lnz-resources" : "native-texture-resources";
+  const route = includeStartup ? "native-startup-resources" : includeLnz ? "native-lnz-resources" : "native-texture-resources";
   const response = await fetchImpl(`/api/${route}/${encodeURIComponent(breedId)}`, { signal });
   signal?.throwIfAborted();
   if (!response.ok) fail(`HTTP ${response.status}`);
   const payload = await response.json();
   signal?.throwIfAborted();
-  return createNativeResourcesFromPayload({ payload, breedId, signal, moduleRegistry }, includeLnz);
+  return createNativeResourcesFromPayload({ payload, breedId, signal, moduleRegistry }, includeLnz, includeStartup);
 }

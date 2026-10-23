@@ -1,3 +1,4 @@
+import { NATIVE_AREA_TABLES } from "./native-area-construction.js";
 import {
   createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_BASE_VTABLE,
   NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
@@ -36,7 +37,7 @@ const pointer = value => {
 };
 const record = value => {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
-      (ArrayBuffer.isView(value) && !(nativeRuntimeMemoryFor(value) && value.backing instanceof Uint8Array))) fail("live record");
+      (ArrayBuffer.isView(value) && !nativeRuntimeMemoryFor(value))) fail("live record");
   return value;
 };
 const integer = (value, low = -2147483648, high = 2147483647) => {
@@ -217,7 +218,13 @@ export function createNativePetLnzLibraries(actor, world) {
     }
     if (useFallback) {
       const target = descriptors.fielddc8;
-      const fallback = pointer(call("getPetLnzFallbackLibrary", actor));
+      let fallback;
+      if (world?.getPetLnzFallbackLibrary !== undefined) fallback = pointer(call("getPetLnzFallbackLibrary", actor));
+      else {
+        const table = world?.global66a820?.field0;
+        if (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib) fail("getPetLnzFallbackLibrary");
+        fallback = null; // Area/Crib+a8 ->494610: XOR EAX,EAX;RET.
+      }
       add(target, fallback);
     }
     return descriptors.fielddc8;

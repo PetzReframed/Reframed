@@ -44,6 +44,10 @@ export const NATIVE_BREED_STARTUP_EVIDENCE = Object.freeze([
   {"name":"Sheepdog.dog","sha256":"a431cb3e6241d6e37214777f3af5cad0eb51fddd44ce7212f15527fec70e09cc","getSpriteRva":4880,"vtableRva":15632,"bodyRva":5184,"bodySize":1,"bodySha256":"ae3f4619b0413d70d3004b9131c3752153074e45725be13b9a148978895e359e","chanceRva":8684,"kind":"noop"}
 ].map(row => Object.freeze(row)));
 const moduleTables = new WeakMap();
+// Identity only; equal preferred RVAs do not prove module provenance.
+export function isNativeBreedVtable(value) {
+  return Boolean(value?.module && moduleTables.get(value.module)?.vtable === value);
+}
 const fail = detail => { throw new Error(`Native breed startup requires ${detail}.`); };
 
 export async function createNativeBreedStartupValues(moduleOwner, moduleBytes, world) {

@@ -1,0 +1,94 @@
+import {NATIVE_WEATHER_PARTICLE_TABLES} from '../web/native-weather-particles.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeFramePointVirtuals} from '../web/native-frame-point-virtuals.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeActorStorage} from '../web/native-actor-storage.js';
+import {NATIVE_UTILITY_SPRITE_VTABLES} from '../web/native-pet-utility-sprites.js';
+function fixture(){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const make=table=>{const raw=heap.hostServices.allocateNativePetConstruction(0x4be4),actor=createNativeActorStorage(heap,raw,'pet');actor.execution.field0=table;return actor;};
+ const actor=make({address:0x5b7e28}),target=make(NATIVE_UTILITY_SPRITE_VTABLES.root),world={};
+ return {heap,actor,target,world,api:createNativeFramePointVirtuals(world)};
+}
+test('hold point reads target live rectangle and uses wrapped signed midpoint, including negative odd sums',()=>{
+ const f=fixture(),s=f.target.execution;
+ Object.assign(s,{field140:-6,field148:1,field144:-4,field14c:1});
+ assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-2,y:-1});
+ Object.assign(s,{field140:2147483647,field148:2147483647,field144:-2147483648,field14c:-1});
+ assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-1,y:1073741823});
+ s.field148=1;assert.equal(f.api.getFrameUpdateHoldPoint(f.actor,f.target).x,-1073741824);
+});
+test('both comparisons dispatch real owner and target rectangles with signed equality semantics',()=>{
+ const f=fixture();f.actor.execution.field14c=-1;f.target.execution.field14c=7;
+ assert.equal(f.api.frameUpdateCompare58(f.actor,f.target),1);assert.equal(f.api.frameUpdateCompare54(f.actor,f.target),0);
+ f.actor.execution.field14c=7;
+ assert.equal(f.api.frameUpdateCompare58(f.actor,f.target),0);assert.equal(f.api.frameUpdateCompare54(f.actor,f.target),0);
+ f.actor.execution.field14c=2147483647;f.target.execution.field14c=-2147483648;
+ assert.equal(f.api.frameUpdateCompare54(f.actor,f.target),1);
+});
+test('target rectangle remains live and owner table is reloaded after target virtual',()=>{
+ const f=fixture(),targetTable={address:11},ownerTable={address:12},events=[],rect={bottom:20};
+ f.target.execution.field0=targetTable;
+ f.world.invokeUnknownNativeFramePointVirtual=(receiver,table,slot)=>{
+  events.push([receiver,table,slot]);
+  if(receiver===f.target){f.actor.execution.field0=ownerTable;return rect;}
+  rect.bottom=-20;return {bottom:0};
+ };
+ //The +54 implementation was selected before target+28 changes the owner table.
+ assert.equal(f.api.frameUpdateCompare54(f.actor,f.target),1);
+ assert.deepEqual(events,[[f.target,targetTable,0x28],[f.actor,ownerTable,0x28]]);
+});
+test('unknown target never gets a guessed root implementation',()=>{
+ const f=fixture();f.target.execution.field0={address:0x123456};
+ assert.throws(()=>f.api.getFrameUpdateHoldPoint(f.actor,f.target),/invokeUnknownNativeFramePointVirtual/);
+ const events=[];f.world.invokeUnknownNativeFramePointVirtual=(...args)=>{events.push(args);return {x:3,y:4};};
+ assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:3,y:4});
+ assert.equal(events[0][0],f.target);assert.equal(events[0][2],0x34);
+});
+test('c4 runs complete gaze calculation and mutates real aim channels',()=>{
+ const f=fixture(),s=f.actor.execution;
+ s.field3080={fieldc:{field184:{field87c:3}}};s.field303c=10;s.field3044=0;s.field32dc=0;s.flag3048=0;
+ f.actor.fudgers['0x408'].field14=-80;f.actor.fudgers['0x408'].field18=80;
+ const events=[];
+ f.world.getGazeDrawRect=actor=>{assert.equal(actor,f.actor);events.push('rect');return {left:0,top:0,right:100,bottom:100};};
+ f.world.getGazeBallOffset=(actor,resource,base,rect,ball)=>{assert.equal(resource,s.field3080);assert.equal(base,0x31b8);assert.equal(ball,3);events.push('offset');return {x:100,y:0};};
+ f.api.frameUpdatePointC4(f.actor,{x:0,y:0},0);
+ assert.deepEqual(events,['rect','offset']);
+ assert.equal(f.actor.fudgers['0x408'].field10,60);assert.equal(f.actor.fudgers['0x4c0'].field10,0);
+ assert.equal(f.actor.fudgers['0x910'].field10,-10);assert.equal(s.field3240,1);
+ f.api.frameUpdatePointC4(f.actor,null,0);assert.equal(f.actor.fudgers['0x408'].field10,0);
+});
+
+
+test('canonical weather rectangle remains live without granting other frame virtuals',()=>{
+ const f=fixture(),table=NATIVE_WEATHER_PARTICLE_TABLES.snow.root;
+ f.target.execution.field0=table;Object.assign(f.target.execution,{field140:1,field144:2,field148:3,field14c:4});
+ const rect=f.api.invoke(f.target,table,0x28);
+ assert.deepEqual({...rect},{left:1,top:2,right:3,bottom:4});
+ f.target.execution.field14c=9;assert.equal(rect.bottom,9);rect.left=-7;assert.equal(f.target.execution.field140,-7);
+ assert.throws(()=>f.api.invoke(f.target,table,0x34),/invokeUnknownNativeFramePointVirtual/);
+ assert.throws(()=>f.api.invoke(f.target,{address:table.address},0x28),/invokeUnknownNativeFramePointVirtual/);
+});
+
+
+test('c0 uses original key ball nine and reads the target after native pose callbacks',()=>{
+ const f=fixture(),s=f.actor.execution,point={x:99,y:99};
+ const resources={fieldc:{field184:{field898:9}}};s.field3080=resources;
+ f.world.getGazeDrawRect=()=>({left:1,top:2,right:3,bottom:4});
+ f.world.getGazeBallOffset=(actor,resource,base,rect,ball)=>{
+  assert.equal(actor,f.actor);assert.equal(resource,resources);assert.equal(base,0x31b8);assert.equal(ball,9);
+  point.x=0;point.y=0;return {x:10,y:0};
+ };
+ f.api.frameUpdatePointC0(f.actor,point);
+ assert.equal(f.actor.fudgers['0x1e0'].field10,64);
+});
+
+
+test('d0 forwards the captured actor and exact ball/dimension arguments to native focus geometry',()=>{
+ const f=fixture(),rect={left:-1,top:2,right:3,bottom:4};
+ f.world.makeFocusRectBall=(actor,...args)=>{
+  assert.equal(actor,f.actor);assert.deepEqual(args,[9,20,30,4]);return rect;
+ };
+ assert.equal(f.api.getFrameUpdateTargetRect(f.actor,9,20,30,4),rect);
+});

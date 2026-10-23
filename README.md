@@ -12,6 +12,11 @@ Quality-of-life changes apply to the interface and running the game: modern
 display support, accessible contained menus, local file management, backups and
 optional runtime controls. They must not silently change the underlying gameplay.
 
+`.pet`, `.dog` and `.cat` files must remain compatible with the original game.
+Other assets may be converted to modern formats, as audio already is, and the
+implementation may be modernized while preserving original behavior. See the
+[asset conversion policy](docs/assets-and-running.md#asset-conversion-policy).
+
 **Development status:** the remake is not feature-complete. Recovered native
 subsystems and their integration are at different stages; existing non-equivalent
 runtime paths still need replacement. See the [completion plan](docs/completion-plan.md)

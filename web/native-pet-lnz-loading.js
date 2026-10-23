@@ -27,7 +27,7 @@ import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 const fail = name => { throw new Error(`Native pet LnZ loading requires ${name}.`); };
 const record = (value, name) => {
   if (!value || typeof value !== "object" || Array.isArray(value) ||
-      (ArrayBuffer.isView(value) && !(nativeRuntimeMemoryFor(value) && value.backing instanceof Uint8Array))) fail(name);
+      (ArrayBuffer.isView(value) && !nativeRuntimeMemoryFor(value))) fail(name);
   return value;
 };
 const nil = value => value === null || value === 0;

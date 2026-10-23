@@ -1,0 +1,125 @@
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativePetRelativePoint} from './native-pet-relative-point.js';
+import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
+import {createNativePetAreaExit} from './native-pet-area-exit.js';
+import {createNativeTraitMapping} from './native-trait-mapping.js';
+import {nativeSignedRound} from './color-state.js';
+import {normalizePetzAngle} from './motion.js';
+import {createNativeLocomotionReached} from './native-locomotion-reached.js';
+import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
+import {nativePetzInfoTraits} from './native-petz-info-storage.js';
+import {NATIVE_UTILITY_SPRITE_VTABLES} from './native-pet-utility-sprites.js';
+import {createNativePetLocomotionAdjustment} from './native-pet-locomotion-adjustment.js';
+import {createNativePetActionMapping} from './native-pet-action-mapping.js';
+import {createNativePetLocomotionCase} from './native-pet-locomotion-case.js';
+import {NATIVE_AREA_TABLES} from './native-area-construction.js';
+
+// 57d6a0 selects by the full DWORD returned by virtual18c(1).
+const actions0=Object.freeze([-1,130,116,116,67,146,-1,-1,148,40,40,130,24,129,122,170,172,174,175,176,177,12,61,118,1,5,-1,163,166]);
+const actions1=Object.freeze([-1,61,47,49,25,67,105,95,74,17,18,37,-1,60,57,70,0,81,82,91,92,6,53,52,125,150,66,-1,-1]);
+
+// Pet/Cat/Dog +53c:528b20..528c29, +56c:5299e0..529aff.
+// The caller's table is captured, while each nested virtual reloads its table.
+export function createNativePetLocomotionVirtuals(world) {
+ const fail=n=>{throw Error(`Native pet locomotion virtuals require ${n}.`);};
+ const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const v=world[n].call(world,...a);if(v?.then)fail(`synchronous ${n}`);return v;};
+ const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
+ const nil=v=>{if(v===undefined)fail('explicit pointer or null');return v===null||v===0;};
+ const low=v=>(Number(v)&255)!==0;
+ const signed=v=>{if(!Number.isInteger(v)||v<-0x80000000||v>0x7fffffff)fail('signed DWORD');return v;};
+ function shellField(shell,offset){
+  const heap=nativeRuntimeMemoryFor(shell);
+  if(heap){const raw=heap.bytes(shell,offset,4);return new DataView(raw.buffer,raw.byteOffset,4).getInt32(0,true);}
+  if(offset>=0x2ac&&offset<=0x2b8&&typeof shell.field2ac==='object')return signed(shell.field2ac[['left','top','right','bottom'][(offset-0x2ac)/4]]);
+  return signed(shell[`field${offset.toString(16)}`]);
+ }
+ const child=(actor,slot,...args)=>invoke(actor,actor.execution.field0,slot,...args);
+ function direction(first,second){
+  const firstY=signed(first.field4),secondY=signed(second.field4),firstX=signed(first.field0);
+  const y=(firstY-secondY)|0,x=(firstX-signed(second.field0))|0;
+  if(x===0&&y===0)return 0x7fff;
+  // Static initializer4b4f50 copies the double5b63a8. Like other native
+  // geometry helpers, JS atan2 uses binary64, not x87 extended precision.
+  const tau=world.global66a2a0===undefined?6.283185307179586:world.global66a2a0;
+  return normalizePetzAngle((nativeSignedRound(Math.atan2(y,x)*256/tau)+64)|0);
+ }
+ function classify(actor,target){
+  const point=child(actor,0x318,{},target),x=signed(point.field0),y=signed(point.field4),s=actor.execution;
+  let shell=call('getShell'),half=Math.trunc(signed(s.field3e04)/2);
+  const left=(shellField(shell,0x2ac)+half)|0;
+  shell=call('getShell');half=Math.trunc(signed(s.field3e04)/2);
+  const right=(shellField(shell,0x2b4)-half)|0;
+  shell=call('getShell');half=Math.trunc(signed(s.field3e08)/2);
+  const top=(shellField(shell,0x2b0)+half)|0;
+  shell=call('getShell');half=Math.trunc(signed(s.field3e08)/2);
+  const bottom=(shellField(shell,0x2b8)-half)|0;
+  if(y<=bottom&&y>=top&&x<=right&&x>=left)return 1;
+  if(y>shellField(call('getShell'),0x2b8))return 3;
+  if(y<shellField(call('getShell'),0x2b0))return 3;
+  if(x>shellField(call('getShell'),0x2b4))return 3;
+  return x>=shellField(call('getShell'),0x2ac)?2:3;
+ }
+ function gaze(actor,duration){
+  const trait=child(actor,0x414,actor,9),s=actor.execution,target=s.field3de4;
+  function look(field,selected){const asleep=low(child(actor,0x348,selected)),mode=asleep?1:s.field3da4,table=s.field0;return invoke(actor,table,0xdc,1,s[field],mode,2500,0);}
+  if(!nil(target))return look('field3de4',target);
+  if(trait>50&&duration>300)return child(actor,0x758);
+  if(!nil(s.field3ef4))return child(actor,0x68c,0);
+  if(s.field3d84===4)return child(actor,0x3ac);
+  const nullSprite=call('getNativeNullSprite');
+  if(s.field3dd4!==nullSprite){
+   if(duration>300&&low(child(actor,0x2b8,50)))return child(actor,0x3b0);
+   return look('field3dd4',s.field3dd4);
+  }
+  return child(actor,0x3b0);
+ }
+ function traitValue(target,index){
+  const trait=nativePetzInfoTraits(target.execution.field4b64.field9b0.field0)[index],table=trait.field0;
+  if((table?.address??table)===0x5a95bc)return signed(trait.field4);
+  return call('invokeNativeBiorhythmTraitVirtual',trait,table,0xc);
+ }
+ function reached(actor,target){
+  if(nil(target))return false;
+  const adapter={
+   getSpriteLocation(_owner,target){const p=child(actor,0x318,{},target);return{x:p.field0,y:p.field4};},
+   getSpriteDrawRect(_owner,target){const r=child(actor,0x328,{},target);return{left:r.field0,top:r.field4,right:r.field8,bottom:r.fieldc};},
+   getSpriteRotation(_owner,target){return child(actor,0x374,target);},
+   isSpriteInShelf(_owner,target){return low(child(actor,0x348,target));},
+   isSpriteAboveHorizon(_owner,target){return low(child(actor,0x364,target));},
+   getSmartReferenceTarget(){return actor.execution.field3dd4;},
+   ptToPtAngle(_owner,a,b){return child(actor,0x37c,{field0:a.x,field4:a.y},{field0:b.x,field4:b.y});},
+  };
+  return createNativeLocomotionReached(actor,adapter).isLocomotionTargetReached(target);
+ }
+ function invoke(actor,table,slot,...args){
+  if(table===NATIVE_UTILITY_SPRITE_VTABLES.root&&[0x10,0x1c].includes(slot))return 0;
+  if(!known(table))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
+  if(slot===0x53c)return classify(actor,...args);
+  if(slot===0x56c)return gaze(actor,...args);
+  if(slot===0x568){const s=actor.execution;if(s.field3dbc===0)return;if(nil(call('getShell').field30))return;const next=({103:104,106:107,109:110,112:113})[s.field3dbc];if(next!==undefined)child(actor,0x8c8,next,1,1);s.field3dbc=0;return;}
+  if(slot===0x37c)return direction(...args);
+  if(slot===0x8b4){const subtype=child(actor,0x18c,1),index=signed(args[0]),table=subtype===0?actions0:actions1;if(index<0||index>=table.length)return call('readNativeLocomotionActionOutsideTable',subtype===0?0x653ebc:0x653f30,index);return table[index];}
+  if(slot===0x18c)return signed(actor.execution[`field${(0x3ac4+Math.imul(signed(args[0]),4)).toString(16)}`]);
+  if([0x8b8,0x8bc,0x8c8].includes(slot))return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
+  if(slot===0x540)return reached(actor,args[0]);
+  if(slot===0x550)return createNativePetLocomotionAdjustment(world).invoke(actor,table,slot,...args);
+  if(slot===0x54c)return createNativePetLocomotionCase(world).invoke(actor,table,slot,...args);
+  if(slot===0x328)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
+  if(slot===0x26c||slot===0x270){const target=args[0];return nil(target)?0:child(target,slot===0x26c?0x10:0x1c);}
+  if(slot===0x10)return 1;
+  if(slot===0x1c)return 0;
+  if(slot===0x374){const target=args[0];if(low(child(actor,0x26c,target)))return target.execution.field32dc;if(low(child(actor,0x270,target)))return target.execution.field31f8;return 0;}
+  if(slot===0x364){if(nil(args[0]))return 0;const p={};child(actor,0x318,p,args[0]);return child(actor,0x368,p.field0,p.field4);}
+  if(slot===0x368){const manager=world.global66a820;if(!manager)fail('global66a820');const point={field0:args[0],field4:args[1]},captured=manager.field0,horizon=[NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib].includes(captured)?0:call('invokeNativeLocomotionWorldVirtual',manager,captured,0xbc,point);return horizon>point.field4;}
+  if(slot===0x480){const age=traitValue(actor,8);return age>=6&&age<12;}
+  if(slot===0x72c){const target=args[0];return low(child(target,0x10))?traitValue(target,args[1]):50;}
+  if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);
+  if(slot===0x31c){const first={},second={};child(actor,0x318,first,args[0]);child(actor,0x318,second,args[1]);const angle=child(actor,0x37c,second,first);return angle===0x7fff?0:angle;}
+  if(slot===0x414)return createNativeTraitMapping(actor,world).value(args[1],args[0]);
+  if([0x348,0xdc,0x3b0].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
+  if(slot===0x3ac)return createNativePetAreaExit(world).invoke(actor,actor,table,slot,...args);
+  return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
+ }
+ return {invoke,hostServices:{invokeNativePetLocomotionVirtual:invoke}};
+}

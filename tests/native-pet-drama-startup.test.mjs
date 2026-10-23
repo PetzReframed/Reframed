@@ -66,3 +66,12 @@ test('native unwind destroys the completed temporary but preserves the published
   assert.equal(f.vector.field8,1);assert.equal(f.vector.field4,0);
   assert.equal(f.heap.diagnostics().heapAllocations,0);
 });
+
+test('Drama destruction releases all live rows and vector backing without resetting count',()=>{
+ const f=fixture();f.api.initialize();const backing=f.vector.field0;
+ const expected=[0,1,2].map(i=>row(f,i).field8);f.freed.length=0;
+ f.api.destroyVector();
+ assert.deepEqual(f.freed,[...expected,backing]);
+ assert.equal(f.vector.field0,null);assert.equal(f.vector.field4,3);
+ assert.equal(f.heap.diagnostics().heapAllocations,0);
+});

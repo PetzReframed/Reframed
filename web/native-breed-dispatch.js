@@ -1,4 +1,11 @@
+import {NATIVE_HART_TABLES} from './native-hart-construction.js';
+import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
+import { isNativeAdoptionSpriteTable } from './native-adoption-sprite-construction.js';
+import { NATIVE_DOOR_TABLES } from './native-adoption-door.js';
+import { nativeStarterToyKind } from './native-adoption-starter-toy-construction.js';
+import { nativeAdoptionBallKind } from './native-adoption-ball-construction.js';
 import { createNativeGenomeStartup } from "./native-genome-startup.js";
+import { nativeStartupNonpetId } from "./native-pet-startup-world-references.js";
 import { createNativeBreedGenome } from "./native-breed-genome.js";
 import { createNativeBreedStartupValues } from "./native-breed-startup-values.js";
 import { createNativePetLnzLoading } from "./native-pet-lnz-loading.js";
@@ -7,12 +14,36 @@ import { createNativePetTrickSelection } from "./native-pet-trick-selection.js";
 import { createNativeTraitMapping } from "./native-trait-mapping.js";
 import { createNativePetNewInfo } from "./native-pet-new-info.js";
 import { createNativePetStartupInfo } from "./native-pet-startup-info.js";
+import { createNativeScriptQueue } from "./native-script-queue.js";
+import { createNativeFudgerSetup } from "./native-fudger-setup.js";
+import { createNativePetting } from "./native-petting.js";
+import { createNativeStoredActions } from "./native-stored-actions.js";
+import { createNativeActionTransitions } from "./native-action-transitions.js";
+import { createNativePetGoalDispatch } from "./native-pet-goal-dispatch.js";
+import { createNativePetStateVirtuals } from "./native-pet-state-virtuals.js";
+import { nativeStackWords } from "./native-stack-storage.js";
 import { createNativeStackReset } from "./native-stack-reset.js";
+import { createNativeStackOperands } from "./native-stack-operands.js";
+import { createNativeStackRand } from "./native-stack-rand.js";
+import { createNativeStackCommandStep } from "./native-stack-playback.js";
+import { createNativeSecondaryPlayback } from "./native-secondary-playback.js";
+import { createNativeFrameReference } from "./native-frame-reference.js";
+import { createNativePrimaryActionCommands } from "./native-primary-action-commands.js";
+import { createNativeFrameUpdateVirtuals } from "./native-frame-update-virtuals.js";
+import { createNativeAlpoDrawPoint } from "./native-alpo-draw-point.js";
+import { createNativeFramePointVirtuals } from "./native-frame-point-virtuals.js";
+import { createNativeBallzAlignment } from "./native-ballz-alignment.js";
+import { createNativeRawFrameHost } from "./native-raw-frame-groups.js";
+import { createNativeHeapFrameGeometry } from "./native-heap-frame-geometry.js";
+import { createNativeFrameConstraints } from "./native-frame-constraints.js";
+import { createNativeBallzMorphology } from "./native-ballz-morphology.js";
+import { createNativeBannerLoading } from "./native-banner-loading.js";
 import { createNativeAlpoInitialization } from "./native-alpo-initialization.js";
 import { randomSample } from "./goal-selection.js";
 import { createNativePetBiorhythms } from "./native-pet-biorhythms.js";
 import { createNativePetDramaStartup } from "./native-pet-drama-startup.js";
 import { createNativePetMatchmaker } from "./native-pet-matchmaker.js";
+import { NATIVE_UTILITY_SPRITE_VTABLES } from "./native-pet-utility-sprites.js";
 
 // Every32-module root vtable/import-thunk chain is independently pinned by
 // tests/test_native_breed_dispatch.py. These are EXE targets, not DLL addresses.
@@ -27,7 +58,16 @@ export const NATIVE_BREED_STARTUP_SLOTS = Object.freeze({
   0x48c: 0x4cfe40, 0x574: 0x52a000, 0x578: 0x52a0d0, 0x5a0: 0x52ab70,
   0x414: 0x4b8ca0, 0x4d0: 0x4bc160, 0x8e8: 0x57db10,
   0x970: 0x5813e0, 0x974: 0x581510, 0x26c: 0x420b10,
+  0xac: 0x480860, 0x8b8: 0x57d400, 0x8bc: 0x57d460,
 });
+//Only constructor-owned identities enter the shared Alpo bodies. A matching
+//foreign DLL address is insufficient, including ENV's preferred image address.
+const genericAlpoId = actor => {
+  const table = actor?.execution?.field0;
+  if (nativeStarterToyKind(table) || nativeAdoptionBallKind(table)) return (signed(actor.execution.field3692) << 16) >> 16;
+  return table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : table === NATIVE_UTILITY_SPRITE_VTABLES.root ? 211
+    : isNativeAdoptionSpriteTable(table) ? 200 : table === NATIVE_DOOR_TABLES.root ? 204 : null;
+};
 const fail = detail => { throw new Error(`Native breed dispatch requires ${detail}.`); };
 const signed = value => {
   if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) fail("signed DWORD");
@@ -52,6 +92,7 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
     return actor.execution;
   };
   const body = operation => (actor, ...args) => { receiver(actor); return operation(actor, ...args); };
+  const sharedBody = operation => (actor, ...args) => { if (genericAlpoId(actor) === null) receiver(actor); return operation(actor, ...args); };
   const chance = body((_actor, percentage) => {
     const sample = randomSample(() => {
       if (typeof world?.nextRandom !== "function") fail("nextRandom");
@@ -60,26 +101,80 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
     return (sample >> 2) % 100 < signed(percentage);
   });
   const hostServices = Object.freeze({
+    ...createNativeFramePointVirtuals(world).hostServices,
+    ...createNativeBallzAlignment(world).hostServices,
+    ...createNativeRawFrameHost(world).hostServices,
+    ...createNativeHeapFrameGeometry(world).actorHostServices,
+    ...createNativeFrameConstraints(world).hostServices,
+    ...createNativeBallzMorphology(world).hostServices,
+    ...createNativeBannerLoading(world).hostServices,
     initializePetStartupBreedValues: breed.initializePetStartupBreedValues,
     getPetStartupPersonality: breed.getPetStartupPersonality,
-    isAlpoInitializationPet: body(() => true),
-    getAlpoInitializationId: body(actor => (signed(actor.execution.field3692) << 16) >> 16),
+    isAlpoInitializationPet: actor => {
+      if (genericAlpoId(actor) !== null) return false;
+      receiver(actor); return true;
+    },
+    getAlpoInitializationId: actor => genericAlpoId(actor) ?? ((signed(receiver(actor).field3692) << 16) >> 16),
     getPetStartupTrickSpecies: body((actor, index) => signed(actor.execution[`field${(0x3ac4 + signed(index) * 4).toString(16)}`])),
-    setAdjValue: body((actor, index, value) => {
+    setAdjValue: (actor, index, value) => {
+      if (genericAlpoId(actor) === null) receiver(actor);
       actor.execution[`field${(0x3ac4 + signed(index) * 4).toString(16)}`] = signed(value); return value;
-    }),
+    },
     getPetStartupSpecies: body((actor, index) => signed(actor.execution[`field${(0x3ac4 + signed(index) * 4).toString(16)}`])),
+    getAdjValue: body((actor, index) => signed(actor.execution[`field${(0x3ac4 + signed(index) * 4).toString(16)}`])),
+    pushPetStartupUAction: body((actor, action) => createNativePetting(actor, world).pushUAction(action)),
+    pushStoredAction: body((actor, ...args) => createNativeStoredActions(actor, world).pushStoredAction(...args)),
+    virtualPushStoredAction: body((actor, ...args) => createNativeStoredActions(actor, world).pushStoredAction(...args)),
+    getPrimaryActionWords: sharedBody((_actor, source) => nativeStackWords(source)),
+    pushTransitionToNeutralPos: body((actor, target) => createNativeActionTransitions(actor, world).pushTransitionToNeutralPos(target)),
+    dispatchPettingGoal: body((actor, id, token) => createNativePetGoalDispatch(world).dispatchPettingGoal(actor, id, token)),
+    dispatchPettingPlan: body((actor, token) => createNativePetGoalDispatch(world).dispatchPettingPlan(actor, token)),
+    invokeNativePetStateVirtual: (actor, table, slot, ...args) => createNativePetStateVirtuals(world).invoke(actor, table, slot, ...args),
+    invokeNativeStateTargetVirtual: (actor, slot, ...args) => createNativePetStateVirtuals(world).target(actor, slot, ...args),
+    getPetFrameUpdateTick: body(actor => {
+      //4d35d3/4d35ff: each reached getter4783f0 is followed by a live +368 read.
+      if (typeof world.getScriptCallbackGlobals !== "function") fail("getScriptCallbackGlobals");
+      const shell = world.getScriptCallbackGlobals(actor);
+      if (shell?.then) fail("synchronous getScriptCallbackGlobals");
+      return signed(shell?.field368);
+    }),
+    getFrameUpdateDrawRect: sharedBody(actor => {
+      //+28/420c10 returns the live RECT at actor+140; PopScript snapshots it.
+      const rect = {};
+      for (const [name, offset] of [["left", 0x140], ["top", 0x144], ["right", 0x148], ["bottom", 0x14c]]) {
+        Object.defineProperty(rect, name, { enumerable: true,
+          get: () => actor.execution[`field${offset.toString(16)}`],
+          set: value => { actor.execution[`field${offset.toString(16)}`] = signed(value); } });
+      }
+      return rect;
+    }),
+    getGazeDrawRect: sharedBody(actor => createNativeFramePointVirtuals(world).invoke(actor, actor.execution.field0, 0x28)),
+    saveStackPlaybackReference: sharedBody((actor, flag) => createNativeFrameReference(actor, world).advanceToNextBallState((Number(flag) & 255) !== 0)),
+    stepStackCommands: sharedBody((actor, context) => createNativeStackCommandStep(actor, world).stepCommands(context)),
+    stepSecondaryStackCommands: sharedBody((actor, context) => createNativeSecondaryPlayback(actor, world).stepCommands(context)),
+    executePrimaryActionCommand: sharedBody((actor, ...args) => createNativePrimaryActionCommands(actor, world).execute(...args)),
+    updateFrameUpdateFrame: sharedBody(actor => createNativeFrameUpdateVirtuals(world).updateFrame(actor)),
+    internalUpdateFudger: sharedBody((actor, offset, input) => createNativeFrameUpdateVirtuals(world).internalUpdate(actor, offset, input)),
+    publishFrameUpdateRect: sharedBody((actor, context) => {
+      const source = {}, rect = context.drawRect;
+      for (const [field, name] of [["field0", "left"], ["field4", "top"], ["field8", "right"], ["fieldc", "bottom"]]) {
+        Object.defineProperty(source, field, { get: () => rect[name] });
+      }
+      return createNativeAlpoDrawPoint(actor, world).setDrawRect(source);
+    }),
     isPetStartupGenomeDog: body(() => Boolean(genome.evidence.dog)),
     isPetStartupGenomeCat: body(() => Boolean(genome.evidence.cat)),
     getPetStartupGenomeBreed: body(actor => (signed(actor.execution.field3692) << 16) >> 16),
     invokePetStartupCreateGenome: body((actor, value) => genome.create(actor, value)),
     setPetStartupSpriteGene: body((actor, ...args) => createNativeGenomeStartup(actor, world).setSpriteGene(...args)),
     setPetStartupBehaviorGene: body((actor, ...args) => createNativeGenomeStartup(actor, world).setBehaviorGene(...args)),
-    isPersonalityRelationshipPet: body((_actor, target) => {
+    isPersonalityRelationshipPet: (actor, target) => {
+      if (nativeStartupNonpetId(actor) === null) receiver(actor);
       if (target === null || target === 0) return false;
+      if (nativeStartupNonpetId(target) !== null) return false;
       receiver(target); return true; //420b10 dispatches target virtual10 ->4cfdb0
-    }),
-    getPersonalityRelationshipId: body(actor => (signed(actor.execution.field3692) << 16) >> 16),
+    },
+    getPersonalityRelationshipId: actor => nativeStartupNonpetId(actor) ?? ((signed(receiver(actor).field3692) << 16) >> 16),
     percentChance: chance,
     petStartupChance: chance,
     mapPetStartupTraitToRange: body((actor, ...args) => createNativeTraitMapping(actor, world).map(...args)),
@@ -90,8 +185,24 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
     getPetLnzBreedIndex: body(actor => createNativePetLnzLoading(actor, world).getBreedIndex()),
     loadPetStartupPetzInfo: body((actor, mode) => createNativePetStartupInfo(actor, world).load(mode)),
     getPetLnzFlag3e14: body(actor => actor.execution.flag3e14),
-    setAction: body((actor, type, flags) => createNativeStackReset(actor, world).resetStack(type, flags)),
-    resetScriptInitialization: body(actor => createNativeAlpoInitialization(actor, world).resetScriptInitialization()),
+    queueFrameUpdateAlignment: sharedBody((actor, target, ...words) => {
+      if (target !== actor) fail("same queued ScriptSprite receiver");
+      return createNativeScriptQueue(actor, world).queueStackWords(words);
+    }),
+    queueStackWords: sharedBody((actor, words) => createNativeScriptQueue(actor, world).queueStackWords(words)),
+    compressStack: sharedBody((actor, stack) => createNativeScriptQueue(actor, world).compressStack(stack)),
+    getStackVerbOperandCount: sharedBody((_actor, opcode) => createNativeStackOperands(world).getStackVerbOperandCount(opcode)),
+    skipStackOperands: sharedBody((_actor, stack, count) => createNativeStackOperands(world).skipStackOperands(stack, count)),
+    resolveStackRand: sharedBody((_actor, stack) => createNativeStackRand(() => {
+      if (typeof world.nextRandom !== "function") fail("nextRandom");
+      return world.nextRandom();
+    })(stack)),
+    resetStackFudger: sharedBody((actor, offset) => createNativeFudgerSetup(actor, world).resetStackFudger(offset)),
+    setAction: sharedBody((actor, type, flags) => createNativeStackReset(actor, world).resetStack(type, flags)),
+    resetScriptInitialization: actor => {
+      if (genericAlpoId(actor) === null) receiver(actor);
+      return createNativeAlpoInitialization(actor, world).resetScriptInitialization();
+    },
     loadPetStartupBiorhythms: body(actor => createNativePetBiorhythms(actor, world).load()),
     initPetStartupDramaManager: body(actor => createNativePetDramaStartup(actor, world).initialize()),
     computePetStartupMatchmakerID: body(actor => createNativePetMatchmaker(actor, world).compute()),

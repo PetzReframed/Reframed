@@ -1,3 +1,4 @@
+import {NATIVE_HART_TABLES} from './native-hart-construction.js';
 import { createNativeScriptStorage } from "./native-script-storage.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 
@@ -14,7 +15,7 @@ import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 // retain their actor-less ABI. Host fields and caller-owned byte backing remain
 // live. Vector elements are DWORD values/pointers, not cloned sprite records.
 const areaTables = new Set([0x5b590c, 0x5b7c54]);
-const tables = new Set([0x5b6930, 0x5b54dc, 0x5b7614, 0x5b7df4, ...areaTables]);
+const tables = new Set([0x5b6930, 0x5b54dc, 0x5b7614, 0x5b7df4, 0x5bace4, 0x5b9e64, ...areaTables]);
 const fail = name => { throw new Error(`Native Host initialization requires ${name}.`); };
 const record = (value, name) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
@@ -59,7 +60,7 @@ export function createNativeHostInitialization(actor, world) {
   function cast(host, type) {
     if (world?.castNativeHost !== undefined) return call("castNativeHost", host, type);
     const address = host.field0?.address;
-    if (!tables.has(address)) fail("castNativeHost for unknown RTTI");
+    if (host.field0!==NATIVE_HART_TABLES.host&&!tables.has(address)) fail("castNativeHost for unknown RTTI");
     if (areaTables.has(address)) return type === "Area" ? host : null;
     if (address === 0x5b6930 || type === "Area") return null;
     if (actor?.execution?.field3430 !== host) fail("owning AlpoSprite for embedded Host");
@@ -67,7 +68,7 @@ export function createNativeHostInitialization(actor, world) {
   }
   const shellValue = () => signed(record(call("getScriptCallbackGlobals"), "shell").field278, "shell.field278");
   function setOnceOnly(host, value, explicit, vtable = host.field0) {
-    if (world?.setNativeHostOnceOnly !== undefined || !tables.has(vtable?.address)) {
+    if (world?.setNativeHostOnceOnly !== undefined || (vtable!==NATIVE_HART_TABLES.host&&!tables.has(vtable?.address))) {
       call("setNativeHostOnceOnly", host, value, explicit, vtable);
     }
   }
@@ -137,7 +138,7 @@ export function createNativeHostInitialization(actor, world) {
     host.flag8 = 1;
     host.field10c = signed(type, "Host type");
     if (active) resize(host, count);
-    if (world?.initNativeHostOptions !== undefined || !tables.has(host.field0?.address)) {
+    if (world?.initNativeHostOptions !== undefined || (host.field0!==NATIVE_HART_TABLES.host&&!tables.has(host.field0?.address))) {
       call("initNativeHostOptions", host);
     } else initOptions(host);
   }

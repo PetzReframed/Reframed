@@ -35,7 +35,7 @@ class NativeAlpoIdEvidenceTests(unittest.TestCase):
                 self.assertEqual(sha256(self.read(address, size)).hexdigest(), digest)
 
     def test_screening_uses_real_known_virtuals(self):
-        for table in (0x5B5510, 0x5B7648, 0x5B7E28):
+        for table in (0x5B5510, 0x5B7648, 0x5B7E28, 0x5BBE20, 0x5B9E98, 0x5BAD18):
             self.assertEqual(struct.unpack("<I", self.read(table + 0x68, 4))[0], 0x420C90)
         self.assertEqual(struct.unpack("<I", self.read(0x5A79B8 + 0xC, 4))[0], 0x4C9350)
         self.assertEqual(struct.unpack("<I", self.read(0x5A79B8 + 0x14, 4))[0], 0x40D200)
@@ -44,3 +44,28 @@ class NativeAlpoIdEvidenceTests(unittest.TestCase):
         self.assertEqual(self.read(0x4ACA17, 6), bytes.fromhex("81c130040000"))
         self.assertEqual(self.read(0x4ACA0E, 3), bytes.fromhex("663b31"))
         self.assertEqual(self.read(0x4ACA42, 3), bytes.fromhex("668bc6"))
+
+    def test_all32_module_screening_thunks(self):
+        from tests import test_native_breed_startup_values as evidence
+        evidence.NativeBreedStartupValuesTests.setUpClass()
+        audit=evidence.NativeBreedStartupValuesTests()
+        count=0
+        for row, pe, _ in audit.modules():
+            imports={x.address:x.ordinal for lib in pe.DIRECTORY_ENTRY_IMPORT for x in lib.imports}
+            address=struct.unpack('<I',pe.get_data(row['vtableRva']+0x68,4))[0]
+            thunk=pe.get_data(address-0x10000000,6)
+            self.assertEqual(thunk[:2],b'\xff\x25')
+            self.assertEqual(audit.exports[imports[struct.unpack('<I',thunk[2:])[0]]][1],0x420c90)
+            count+=1
+        self.assertEqual(count,32)
+
+    def test_environment_derived_screening_import(self):
+        import pefile
+        pe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Area/Adoption Center.env'))
+        self.assertEqual(sha256(pe.__data__).hexdigest(),'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6')
+        self.assertEqual(pe.get_data(0x5e34+0x68,4),struct.pack('<I',0x1000416c))
+        self.assertEqual(pe.get_data(0x416c,6),bytes.fromhex('ff25d4520010'))
+        imports={i.address:i.ordinal for lib in pe.DIRECTORY_ENTRY_IMPORT for i in lib.imports}
+        self.assertEqual(imports[0x100052d4],4883)
+        exe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+        self.assertEqual(next(s.address for s in exe.DIRECTORY_ENTRY_EXPORT.symbols if s.ordinal==4883),0x20c90)

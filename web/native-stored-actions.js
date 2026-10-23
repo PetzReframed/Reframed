@@ -1,4 +1,5 @@
 import { resolveNativeStack, nativeStackWords } from "./native-stack-storage.js";
+import { nativeScriptActionRecords } from "./native-script-action-storage.js";
 
 import { createNativeScriptQueue } from "./native-script-queue.js";
 
@@ -74,7 +75,7 @@ export function createNativeStoredActions(actor, world) {
   };
   const actionRecord = action => {
     const ordinary = action < read("field33a4"), records = data();
-    const table = array(ordinary ? records.normalActions : records.specialActions, "action table");
+    const table = array(nativeScriptActionRecords(ordinary ? records.normalActions : records.specialActions), "action table");
     const index = ordinary ? action : (action - 100000) | 0;
     integer(index, "action table index", 0, table.length - 1);
     return record(table[index], "action record");

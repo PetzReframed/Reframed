@@ -1,3 +1,4 @@
+import { bindNativePetManagerStorage, nativePetTokenArray } from "./native-pet-manager-storage.js";
 import { createNativeGoalTokens, zeroNativeInteractionToken } from "./native-petting-cleanup.js";
 import {
   createNativePetEmotions, constructNativeEmotionToken, NATIVE_EMOTION_MANAGER_VTABLE,
@@ -53,11 +54,12 @@ export function createNativePetManagers(actor, world) {
     return body(manager, ...args);
   }
   function constructGoalManager(manager) {
+    bindNativePetManagerStorage(manager, "goal");
     object(manager, "GoalManager allocation");
     manager.field4 = null; manager.field8 = 0; manager.fieldc = 0;
     manager.field4 = allocate(0);
     manager.field14 = null; manager.field18 = 0; manager.field1c = 10;
-    manager.field14 = allocate(0xc80);
+    manager.field14 = nativePetTokenArray(allocate(0xc80), "goal");
     goalTokens.constructGoal(member(manager, "field24"), true);
     manager.field164 = signed(call("nextUnixTime", null), "time(NULL)");
     manager.field168 = null; manager.field16c = 0; manager.field170 = 0;
@@ -93,9 +95,10 @@ export function createNativePetManagers(actor, world) {
     if (window !== null && window !== 0) call("printPettingGoals", boundOwner, manager);
   }
   function constructEmotionManager(manager) {
+    bindNativePetManagerStorage(manager, "emotion");
     object(manager, "EmotionManager allocation");
     manager.field4 = null; manager.field8 = 0; manager.fieldc = 30;
-    manager.field4 = allocate(0x5a0);
+    manager.field4 = nativePetTokenArray(allocate(0x5a0), "emotion");
     manager.field0 = NATIVE_EMOTION_MANAGER_VTABLE;
     const capacity = signed(manager.fieldc, "emotion capacity");
     if (capacity < 30) call("resizeNativeEmotionTokens", manager, Math.max(30, (capacity * 2) | 0, 1));
@@ -116,6 +119,7 @@ export function createNativePetManagers(actor, world) {
     return manager;
   }
   function constructStochasticsManager(manager) {
+    bindNativePetManagerStorage(manager, "stochastic");
     object(manager, "StochasticsManager allocation");
     manager.field4 = null; manager.field8 = 0; manager.fieldc = 0;
     manager.field4 = allocate(0);
@@ -143,6 +147,7 @@ export function createNativePetManagers(actor, world) {
     if (manager !== null) constructStochasticsManager(manager);
     state.field3c28 = manager;
     manager = allocate(8);
+    if (manager !== null) bindNativePetManagerStorage(manager, "debug");
     if (manager !== null) object(manager, "CharacterDebugManager allocation").field0 = NATIVE_CHARACTER_DEBUG_MANAGER_VTABLE;
     state.field3d58 = manager;
     dispatch(manager, 4, NATIVE_CHARACTER_DEBUG_MANAGER_VTABLE, initCharacterDebugManager, actor);

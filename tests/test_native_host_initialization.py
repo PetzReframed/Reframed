@@ -36,7 +36,7 @@ class NativeHostInitializationEvidenceTests(unittest.TestCase):
                 self.assertEqual(sha256(self.read(address, size)).hexdigest(), digest)
 
     def test_known_virtuals_share_real_reader_and_empty_setter(self):
-        for table in (0x5B6930, 0x5B54DC, 0x5B7614, 0x5B7DF4):
+        for table in (0x5B6930, 0x5B54DC, 0x5B7614, 0x5B7DF4, 0x5B590C, 0x5B7C54):
             self.assertEqual(self.words(table + 0x18, 2), (0x4C08E0, 0x519180))
         self.assertEqual(self.read(0x519180, 3), bytes.fromhex("c20800"))
 

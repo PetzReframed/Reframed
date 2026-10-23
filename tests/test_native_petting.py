@@ -25,6 +25,12 @@ class NativePettingEvidenceTests(unittest.TestCase):
     def uint(self, address):
         return struct.unpack("<I", self.read(address, 4))[0]
 
+    def test_default_area_is_actual_adoption_sprite_global_and_virtual_rect(self):
+        self.assertEqual(self.read(0x51ebf2, 11), bytes.fromhex('8b0dccaa66008b01ff5028'))
+        self.assertEqual(self.uint(0x5b9e98 + 0x28), 0x420c10)
+        self.assertEqual(self.uint(self.uint(0x5b9e94) + 12), 0x64a418)
+        self.assertEqual(self.read(0x64a420, 18), b'.?AVSprite_Adpt@@\0')
+
     def test_complete_producer_bodies(self):
         bodies = [
             (0x4D5DA0, 413, "047fdc8bbeac736b50a2044110aae7563471f9ba7160f48eb51351fdee98e6b0"),

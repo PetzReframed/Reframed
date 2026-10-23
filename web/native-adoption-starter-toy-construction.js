@@ -1,0 +1,48 @@
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { createNativeActorStorage, createNativeHeapRecordViews } from './native-actor-storage.js';
+import { createNativeAlpoConstruction } from './native-alpo-construction.js';
+import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './native-reference-link.js';
+
+const table=address=>Object.freeze({address}), modules=new WeakMap(), roots=new WeakMap(), hosts=new WeakMap(), banners=new WeakSet();
+export const nativeStarterToyKind=value=>roots.get(value)??null;
+export const nativeStarterToyHostKind=value=>hosts.get(value)??null;
+export const isNativeStarterToyBannerTable=value=>banners.has(value);
+const definitions={
+ milk:{container:'Toyz/Milk Bottle.toy',sha256:'82d67511974b7fc800da6090d969c97929a4fd4e904e17573ee047875b30c278',exe:[0x5b0e28,0x5b0df4,0x5b0de4,0x5b0dd4],vb:[0x5b1168,0x5b1160],rva:[0x24dc,0x24a8,0x2498,0x2488],moduleVb:[0x281c,0x2814]},
+ bone:{container:'Toyz/Bone.toy',sha256:'559076922e909179faf98434b84f7654dc2540aff2dbbb007fe006ba614d4c53',exe:[0x5ac3e8,0x5ac3b4,0x5ac3a4,0x5ac394],vb:[0x5ac724,0x5ac71c],rva:[0x24cc,0x2498,0x2488,0x2478],moduleVb:[0x2808,0x2800]}
+};
+for(const d of Object.values(definitions)){d.tables=d.exe.map(table);d.virtuals=[Object.freeze({address:d.vb[0],field0:-0x130,field4:0x3b78}),Object.freeze({address:d.vb[1],field0:-4,field4:0x874})];}
+for(const [kind,d] of Object.entries(definitions)){roots.set(d.tables[0],kind);hosts.set(d.tables[1],kind);banners.add(d.tables[2]);}
+const intermediate=[0x5ab954,0x5ab920,0x5ab910,0x5ab900].map(table), edible=[0x5bc1c8,0x5bc194,0x5bc184,0x5bc174].map(table);
+// Edible4ebf50, Milk49d0d0 and Bone494530; module GetSprite publishes only
+// verified owner-relative tables. This constructor does not initialize a toy.
+export function createNativeAdoptionStarterToyConstruction(world){
+ const fail=n=>{throw new Error(`Native starter toy construction requires ${n}.`);};
+ function construct(raw,kind,module=null){
+  const d=definitions[kind],heap=nativeRuntimeMemoryFor(raw);if(!d||!heap||heap.bytes(raw).length!==0x3cb4)fail('known kind and actual0x3cb4 allocation');
+  let derived=null;
+  if(module!==null){
+   if(module.container!==d.container||module.sha256!==d.sha256)fail('verified canonical toy module');
+   if(!modules.has(module)){const opaque=rva=>Object.freeze({module,rva});modules.set(module,{tables:d.rva.map(opaque),virtuals:[Object.freeze({module,rva:d.moduleVb[0],field0:-0x130,field4:0x3b78}),Object.freeze({module,rva:d.moduleVb[1],field0:-4,field4:0x874})]});}
+   derived=modules.get(module);
+   roots.set(derived.tables[0],kind);hosts.set(derived.tables[1],kind);banners.add(derived.tables[2]);
+  }
+  const actor=createNativeActorStorage(heap,raw,'alpo'),s=actor.execution,views=createNativeHeapRecordViews(heap,raw),tail=views.record(0x3c60,0x48);
+  for(let offset=0x3c60;offset<0x3ca8;offset+=4){const key=`field${offset.toString(16)}`,relative=`field${(offset-0x3c60).toString(16)}`;Object.defineProperty(s,key,{configurable:true,get:()=>tail[relative],set:value=>{tail[relative]=value;}});}
+  for(const offset of [0x3ca8,0x3cac,0x3cb0])views.pointers.add(offset);
+  const head=views.record(0x3ca8,12);Object.defineProperty(s,'field3ca8',{configurable:true,value:head});
+  [s.field130,s.field3434]=derived?.virtuals??d.virtuals;
+  head.field8=head;head.field4=head;head.field0=table(0x5a76d0);
+  try{createNativeAlpoConstruction(actor,world).construct(0);}catch(error){if(Number.isInteger(error?.nativeCode)){head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;createNativeReferenceLink(world).detach(head);}throw error;}
+  const publish=t=>{s.field0=t[0];s.field3430.field0=t[1];s.field364c.field0=t[2];head.field0=t[3];};
+  publish(intermediate);s.field3c60=0;publish(edible);
+  s.field3c68=-1;s.field3c6c=-1;tail.flag10=0;s.field3c74=1000;s.field3c78=12;
+  s.field3c84=0;s.field3c90=64;s.field3c7c=0;s.field3c88=0;s.field3c94=0;s.field3c80=0;s.field3c8c=-64;s.field3c98=0;s.field3c9c=0;s.field3ca0=0;s.field3ca4=1;
+  publish(d.tables);for(const offset of [0x365c,0x365d,0x365e,0x3660])s[`flag${offset.toString(16)}`]=1;
+  if(kind==='milk'){s.field366c=5;s.field3c68=3;s.field3c6c=1;tail.flag10=1;}
+  else{s.field3c68=2;s.field3c6c=4;}
+  if(derived)publish(derived.tables);
+  return actor;
+ }
+ return {construct};
+}

@@ -14,8 +14,21 @@ failure paths, persistent consequences and quirks. Modern interface and runtime
 options must be isolated from those rules. At normal speed and default gameplay
 settings, they must not change decisions or results.
 
+The user clarified on 2026-10-23 that only `.pet`, `.dog` and `.cat` need
+original-game file compatibility. Other assets may be converted to new formats
+when useful, following the existing audio conversion approach. Modern code and
+internal representations are permitted; native implementation details are
+evidence for behavior, not a requirement to reproduce obsolete storage or
+platform APIs. Preserve gameplay results, timing, RNG order and the supported
+pet/breed file round trip. See the
+[asset conversion policy](assets-and-running.md#asset-conversion-policy).
+
 This is the current delivery plan. The [reconstruction notes](reconstruction-notes.md)
 preserve earlier investigations, not a competing priority list.
+
+**Current status (2026-10-23): the delivery goal is active.** Earlier hold
+entries below are historical. Work is continuing through Adoption Center/world
+startup and browser rendering; `web/app.js` still owns the prototype loop.
 
 ## End-of-day checkpoint — 2026-10-22
 
@@ -41,6 +54,535 @@ GetSprite/secondary-interface/RTTI dispatch, reached world-admission services
 and complete actor teardown. The application still does not own the integrated
 native gameplay runtime. All integrated-game systems below remain open; do not
 mark the overall delivery goal complete on the strength of component tests.
+
+## Active work — 2026-10-23
+
+Resumed from the checkpoint above. Added the five user-supplied community and
+file-format references to the source catalog, keeping uncertain claims separate
+from native evidence.
+
+Concrete GetSprite construction now covers all32 original breeds, module-owned
+secondary tables and the verified Host RTTI/options paths. Production startup
+resource transport supplies original BHD/SCP/TXT, LnZ/BMP and inert breed-module
+verification bytes on the same canonical resource registry. Bunny's missing
+texture and Poodle's multiple adult definitions remain explicit source facts.
+The original Alley composition now uses this provider and concrete factory.
+
+Actual CAT plus Alley SCP loading now reaches the recovered Fudger reset and
+queue methods. Heap-backed stack reset reads live Ballz/source/LnZ pointers,
+without a separately populated resource summary. Shared startup allocations
+are checked against their live pre-breed baseline; complete actor cleanup is
+still not claimed.
+
+Recovered member destruction covers Genome/Chromosomes, attitude descriptors,
+Personality, Drama and RelationshipManager, including native exception/reference
+ownership. Full PetzInfo/PetSprite teardown, application ownership, cursor/case
+services and actual world admission remain the next integration work. The main
+application still does not own the authoritative native gameplay runtime.
+
+Validation: 2,058 Node tests passed without skips; 1,647 Python tests ran with
+1,646 passed and one optional installer-cabinet test skipped. Seven final
+factory/destructor evidence and import-route checks passed after the late
+script wiring. Fresh-browser served-resource and concrete-factory startup passed,
+as did all 3,413 installed-resource browser checks.
+The temporary test server is stopped. Changes remain uncommitted.
+
+### Documentation update and pause — 2026-10-23
+
+The five requested links are recorded in
+[the source catalog](references.md#community-personality-and-pet-file-references),
+with cross-links from behavior traits and save formats. Four sources were
+readable; the forum discussion remains unreviewed behind a JavaScript challenge.
+Development was paused under the user's hold instruction at this checkpoint.
+
+Additional agent changes are preserved for the next session: native world
+admission defaults and scene transfer; cursor construction and startup cursor/case
+references; and the PetzInfo owned-record destruction phase, including trick
+memory and ancestry. Agents reported passing focused Node and native-evidence
+tests. The full-suite counts above precede these changes and do not validate
+their combined state.
+
+Before resuming integration, add server routes for
+`native-cursor-construction.js` and `native-pet-startup-world-references.js`,
+then rerun the combined startup/import checks. Cursor construction does not yet
+initialize or publish the singleton; unknown Area RTTI, nonnull held-object
+notifications, exceptional reference unwind and complete actor teardown remain
+open. Entrance draw-point/action integration was investigated but not implemented.
+The PetzInfo owned-record phase is not the complete destructor: remaining LnZ,
+child/vector and base ownership still need recovery and integration.
+
+### Resumed integration — 2026-10-23
+
+During this integration session, the delivery goal was active. Startup module routes are registered, and the
+native scene/admission defaults now run with actual Area, Crib and utility owners.
+Entrance positioning uses the recovered rectangle translation, clipping and
+Area bounds. Stored actions and neutral transitions share the SCP loader's live
+heap records; the entrance UAction reaches the native queue.
+
+The full original-resource Alley bootstrap now exercises raw manager/token
+storage, native action resets, global state changes, cursor relationships and
+goal history. Integration is continuing through the real behavior registry and
+entrance goal/plan dispatch; do not treat that fixture as complete until it passes.
+Individual and aggregate LnZ destruction are recovered separately from the still
+incomplete actor destructor. The main application still uses its prototype loop;
+none of this establishes completed gameplay or permits closing the delivery goal.
+
+### Latest hold checkpoint — 2026-10-23
+
+Development was paused at this checkpoint. That pause mistakenly reapplied an
+earlier hold instruction after work had resumed; the user clarified that the
+goal should remain active. All five requested sources are cataloged and linked
+from the documentation index. Working code and agent changes remain uncommitted.
+
+The canonical behavior registries now contain 107 goals, 110 plans and 86
+actions/states, with shared-heap ownership and native initialization order.
+Focused registry validation passed (5 Node and 3 native-evidence tests).
+Goal 95 / plan 91 dispatch validation passed (8 Node and 3 native-evidence
+tests). The inactive-shell original-resource InitPetSprite fixture passed.
+The active-shell fixture still fails at SSIdle phase 0 stack reset because
+`getStackVerbOperandCount` is not bound. State 3 virtual bindings and the
+server route for `native-pet-state-dispatch.js` also remain pending.
+
+These focused results do not establish a passing combined build. Before
+resuming, finish the reached stack/state services, register the state-dispatch
+route, restart the test server with current routes, and rerun the full startup,
+Node, Python and browser checks. The main application still uses the prototype
+loop; full actor teardown and all remaining integrated-game systems stay open.
+
+### Current continuation — 2026-10-23
+
+The full delivery goal is active. Startup now binds the recovered stack operand
+count, skip, random evaluation and compression services. Descriptor counts come
+from the original command table, and random evaluation consumes the shared RNG;
+skipping operands does not. The native state-dispatch modules are served, and
+the Pet script tick guard reads the live shell on each reached getter call.
+The shared-world dispatcher now retains multiple breed factories and canonical
+resource owners. Host RTTI follows the Host's own table and registered owner,
+including cross-breed calls and a later change to that owner's root table.
+Action entry reads the original low signed WORD at action+10 while retaining
+the loaded DWORD's upper bytes. Original BDT payloads are now preloaded through
+the canonical resource provider for all 32 breeds.
+
+The full original-resource Alley Cat `InitPetSprite` now passes for active and
+inactive shells. Active startup executes original BDT loading and modification,
+Cartesian pose/retained ownership, gaze, secondary playback, Fudgers, alignment,
+constraints, contacts and rectangle publication. The test verifies the real
+14,594-byte CAT0 group, zero raw locks, matching cache-manager accounting,
+published bounds, state 3 / goal 95 / plan 91 and exact shared RNG progression.
+The global cache manager uses the original constructor and 2 MiB budget;
+linked group eviction and BHD reload destruction are tested separately.
+
+Latest broad Node validation passed all 2,175 tests with no skips. Subsequent
+focused geometry/morphology/startup/routing validation passed all 22 tests.
+The Python suite ran 1,680 tests: 1,678 passed, one optional test skipped, and
+one import-route check failed because the morphology module was added after
+that test process loaded its route table. A fresh process passed that check,
+static headers and six geometry/morphology/constraint evidence checks. All
+3,413 installed-resource browser checks passed after preserving the older
+modifier tests' missing-row failure behavior; fresh-browser startup also passed.
+`git diff --check` passed. These broad counts precede the next descriptor and
+application-timer additions, which have their own focused checks.
+The descriptor transport and timer/shell checks subsequently passed 23 Node
+tests and 10 Python resource/evidence/server checks.
+
+All 32 startup packets now carry the original breed string block 63 and
+RCDATA 1003, with numeric resource lookup and bounded ownership validation.
+Generic `GetLoadInfo` parsing and all 32 breed-specific startup wrappers now
+have source-backed implementation and tests. Normal Alley startup goes through
+its concrete wrapper, including original Banner TXT parsing and executable
+strings. Its full resource path also reaches `raw_AC`; compared with the earlier
+short-path bootstrap fixture this adds 39 LnZ RNG draws. The corrected active
+fixture initially checked 613 general and 118 LnZ draws and
+published bounds [-50, -115, 33, 16]. The fixture now obtains LoadInfo through
+the real descriptor parser before GetSprite; native discovery confirms cat type
+0 and dog type 1. Shared LoadStringA edge behavior is checked against 60 live
+Windows cases, including missing strings, truncated output and wide IDs.
+The executable resource provider now retains both STBL tables and all 97
+RT_STRING blocks under one module identity. Breed-only SPR resources cover
+Bunny and Pig icons. All 16 original SPR resources (32 sequences) pass XSprite
+loading, byte-copy and ownership checks. Constructed Bunny/Pig special tails
+load all eight startup icons through the real shared filmstrip cache; their
+dynamic descriptor registration and relocated heap fields are covered.
+The combined test also loads Bunny's actual supplementary BN BHD beside the
+original CAT BHD, including ring attachment, reload destruction and ball-count
+mismatch cleanup. The special startup bodies now have concrete defaults;
+their platform scratch/time/resource services remain caller-owned.
+Original timer evidence establishes WM_TIMER 1003 at 50 ms; global668a84 is
+screensaver configuration, not the scheduler. Timer dispatch and its application
+update/input/display wrapper are recovered and tested; browser platform binding
+and ongoing world integration remain open.
+Queued application commands now retain snapshot ownership, reentrant enqueues,
+19-way dispatch and native reference cleanup. Their unrecovered action bodies
+remain explicit. Timer option418900 is the full photo-capture/save/dialog
+workflow, with original PetzPix paths; it is not implemented by a generic option
+setter.
+
+Latest validation checkpoint: all 2,252 Node tests passed before the final
+command-queue/Bunny-frame additions; those additions passed their focused
+tests (10 command/timer tests and 31 frame/header/destructor/special tests).
+The 1,704-test Python run had 1,701 passes, one optional skip, one HTTP timeout
+under concurrent load and one route-table failure caused by adding a module
+after process import. Fresh targeted runs passed the timed-out request and the
+current import graph, plus the new source-evidence tests. Twelve focused
+descriptor/startup/LoadString/filmstrip tests and the fresh-browser startup
+check passed. Renderer (852), base script (3,389), original-pet (10), pet-save
+(76) and breed-file (27) browser checks passed. These counts are a checkpoint,
+not a claim that the whole game's behavior or later in-progress changes pass.
+The final installed-resource script run passed all 3,413 checks, and a fresh
+browser passed the updated startup import graph and executable-string loading.
+
+Next acceptance target: one complete native world tick after this startup.
+Concrete breed update-interface slots 0/4/8, cursor movement, scene ordering,
+frame collection and scene-change resolution have native defaults. Frame
+publication and reached Pet RunUpdate consumers are being integrated.
+Only after that tick publishes a real rendered frame should app.js startup and
+update switch together to the authoritative runtime. Existing fixture COM,
+clock, scratch and file callbacks are not production browser adapters.
+
+The subsequent tick integration now constructs the actual shell/options and
+screensaver records. Shell initialization consumes one additional shared RNG
+draw and establishes admission countdown 210; the current active-startup test
+therefore checks 614 general draws, 118 LnZ draws and final RNG state 2491596360.
+Module-owned update interfaces now dispatch the real input/history/update
+bodies. A shared-heap cursor manager, scene frame collection, pending scene
+deletion and native scene ordering are implemented and tested separately.
+The first world-tick probe advances cursor position, shell time and admission
+countdown. It exposed a missing prerequisite in the fixture: constructing an
+Area does not initialize its Host. The fixture now runs the actual Area
+initializer, including the empty saved-object option path, and constructs the
+original global sprite references. The tick reaches Pet input/history and the
+Alpo update path. Nonempty saved-object restoration remains an explicit native
+continuation. A passing full tick was not established at this earlier checkpoint;
+the later twenty-tick regression is recorded below.
+
+Frame publication now defaults to the complete native coordinator, rectangle
+collection/merging, background tiling and buffer-copy coordination. Dirty-region
+tests cover containment/removal, recursive merging, overlap and capacity gates,
+signed overflow, the two live shell reads and heap failure prefixes. The
+publication test composes actual region allocation and copying through to the
+pixel-service boundary. Actor clipping and draw/completion dispatch now have
+their native coordinator too. Renderer construction and surface setup have
+source-backed bodies. Surface acquisition and blit clipping now reach explicit
+CreateDIBSection/CreateCompatibleBitmap and GetDC/SelectObject/StretchBlt
+providers, preserving context selection, restoration and native failure
+behavior. Browser implementations of those providers and the actor's drawing
+virtuals remain required.
+Area media state/transition and Pet environment/layering/blink bodies also have
+focused tests; nonempty Pet event handling is still an explicit dependency.
+
+The latest broad checkpoint passed all 2,290 Node tests before these final
+Area/publication/region additions. Their focused validation includes 47 world,
+publication, drawing and region tests plus 11 source-evidence checks; the
+subsequent default region/buffer-copy integration passed with all 18 tests in
+those three component suites. Actor clipping/publication then passed 11 focused
+tests. The latest tick probe also passes scene-name/brain reads, empty event
+handling, environment and layering. It subsequently passes social awareness
+and user tugging, reaching petting's Area lookup. These counts and the partial
+tick do not establish gameplay parity.
+
+The subsequent broad Node checkpoint ran 2,359 tests: 2,358 passed and one
+routing regression still expected the old lifecycle pointer-type failure.
+That regression now deliberately fails the reached scene-name provider to
+check propagation independently of later implementation progress. The latest
+Python run had 1,728 passes, one optional skip and one import-route failure
+because the actor-drawing module was added after that process imported the
+route table. A fresh run passed all 13 region/drawing/surface/server checks,
+and fresh Edge startup passed the served import graph and original resources.
+The corrected routing regression passed with all 19 routing/blit/actor-clipping
+checks. All 35 region/publication/drawing/surface integration checks passed,
+including construction through real shared pixel-pointer writes to explicit
+GDI test providers. The current petting blocker is the missing adoption-center
+Sprite_Adpt referenced by global66aacc in the freshly constructed shell's mode
+0; substituting the current Area or changing the mode would bypass native
+startup rather than complete it.
+After the routing correction and the next social/query/shift additions, the
+broad Node rerun passed all 2,371 tests with no skips. Biorhythm and case-order
+work started afterward and requires its own validation before extending this
+checkpoint.
+The biorhythm loader filename collision was corrected before further startup
+validation: the existing loader and its tests were restored unchanged, and tick
+updates live in `native-pet-biorhythm-update.js`. Both paths pass their focused
+tests. Case ordering, foot selection and shift-sprite updates are also bound;
+the original four startup regressions still pass. Surface bounds/origin and
+palette fill now have native defaults with explicit GDI providers; the latest
+23 fill/publication/drawing/surface tests and original-body evidence pass.
+Screen table generation is implemented and tested with its actual 58,695 shared
+RNG draws; circle and biorhythm transcendental math currently uses binary64,
+so x87 bit parity remains an explicit verification requirement.
+
+The adoption resource provider now supplies 35 verified data resources
+(14,701,611 source bytes), including the ENV data, common icons, door and sound
+tables. Joining it preserves the common module's identity and existing leases.
+The source-backed Sprite_Adpt/ENV sprite segment, InitAdpt coordinator, Door
+constructor/initializer and button/icon/door geometry are implemented. The
+enclosing DownloadArea/ENV initialization and combined tick are still being
+integrated. Module-relative tables use owner/RVA identities, avoiding collisions
+between modules loaded at the same original address.
+
+Fresh Edge startup loads all six original common adoption Filmstrips through
+the original null-library Shell fallback and checks named frame bounds and
+balanced resource locks. Geometry tests cover low-WORD button offsets, the
+intentional shared CatF icon dimensions, live offset reads and Door composition.
+The bounded browser surface adapter supplies owned 8/24-bit pixel buffers and
+Canvas publication, preserving row orientation, padding and palette colors.
+Eleven Node checks and real Edge pixel readback pass. The adapter now supplies
+memory-context selection, exact-color solid brushes, NULL_PEN rectangles and
+unscaled SRCCOPY to the original fill/blit coordinators. Two Windows oracle
+tests compare 50 actual GDI cases; Edge checks pixels from native fill and
+indexed-to-24-bit copying. Scaling, screen-context drawing, approximate palette
+matching and connecting the renderer to the main game remain open.
+The subsequent broad checkpoint passed all 2,427 Node tests without skips.
+Further canonical Host routing and DownloadArea work began after that
+checkpoint and has separate focused validation. Fresh Edge also composes the
+six original Filmstrips with actual ENV Sprite_Adpt and Door constructors,
+checking original button, icon and lock geometry. This isolated composition
+does not initialize the enclosing Area or prove a full world tick.
+The corresponding broad Python run executed 1,763 tests: 1,756 passed, six
+were skipped, and the import-graph check saw a DownloadArea import introduced
+after that process had loaded the server route table. A fresh process passed
+the current graph and four adoption API/source checks. Five skipped x86 CRT
+checks then passed with `PETZ_CRT_PATH` set; the installer-cabinet integration
+check remains optional. The installed-resource browser suite passed all 3,413
+checks. Later DownloadArea/SurfaceMap additions need their own validation.
+
+The actual original-resource ENV sprite segment now completes InitAdpt,
+including six Filmstrips, sounds, Host initialization, fixed-slot Door ownership
+and final geometry. All five original-resource startup fixture cases pass,
+including the new ENV sprite segment. The diagnostic tick now advances through
+the recovered petting point selection, held-object reference, biorhythm dispatch,
+frame-reference copying and case-position virtual. Real renderer surface setup
+and screen tables now run in that probe, consuming the original 58,695 RNG
+draws; it reaches Pet Draw `4d3400` → ScriptSprite `481bb0`. This earlier probe
+preceded the twenty-tick regression below. Dirty propagation and scene reference adjustment
+use the actual embedded Host and displaced reference head.
+SurfaceMap construction/read/destruction now loads the original Adoption SRF
+through the verified provider and XMemory: header `(8, 96, 128)`, 12,288 cell
+bytes and two 512-byte row arrays. Five focused Node tests and two original-body
+checks pass, including balanced library/resource leases and heap release. This
+is binary gameplay data, not an inferred image; its remaining consumers and
+the enclosing DownloadArea initializer remain separate integration work.
+DownloadArea construction, Sound/Banner/SRF initialization, native failure
+cleanup and base Area size/saved-rectangle methods now have focused tests and
+original-body evidence. The base methods retain explicit system-metric and
+persisted-preference providers. ENV-specific regions, startup toys, the outer
+initializer and loading descriptor are being composed with these methods.
+The main application still owns the prototype loop. Shared-world application
+ownership, native rendering/audio, ongoing behavior and the remaining game
+systems below are unfinished; the full delivery goal remains active.
+
+The next broad checkpoint passes all **2,476 Node tests**, with no skips,
+including the new DownloadArea/Area initialization, shared frame-reference
+copying, petting defaults and browser drawing adapter. Fresh Edge passes the
+expanded served startup graph and original adoption resources/geometry. Six
+focused Python checks pass for GDI comparison, DownloadArea/Area bodies,
+relative-point source evidence and the current import graph. Later toy-loading,
+auxiliary ENV objects and case-position integration continue after this checkpoint.
+
+The four original starter toys now have a fixed data provider at
+`/api/native-toy-resources`: 59 resources and 491,380 source bytes from Milk
+Bottle, Yarn Ball, Bone and Rubber Star Ball plus eight common 3D resources
+for Milk/Bone (LNZ/BHD/BDT/SCP). Adoption and toy packets share
+the same strict inventory/digest validation, unchanged row/total budgets and
+atomic module registration. Six combined provider Node tests and seven Python
+resource/API/import checks pass. Module owners and existing resource leases
+survive repeated registration. This supplies SPR/TXT/WAV and descriptor/string
+data; it does not execute original toy code or claim initialized toy actors.
+ENV GetSprite auxiliary selectors 1–4, the Host toy-creation coordinator,
+Milk/Bone constructors and actual toy LoadInfo registry now have separate
+source-backed tests. The complete four-toy factory and generic download loader
+also have focused tests; shared InitToy and 3D initialization are being connected.
+An additional 38-test drawing/toy checkpoint passed before the eight shared
+model rows were added; nine provider/registry Node checks and five Python checks
+then passed with those rows. Pet Draw and AfterDraw now reach the actual Ballz
+draw coordinator boundary. Its inner drawing helpers remain in progress.
+
+A subsequent broad Node run passed **2,516 tests**, without skips. Fresh Edge
+passes startup loading with the complete 59-row toy packet and verifies that
+its shared model resources reuse the existing common module. The real toy
+module platform now composes verified data, GetLoadInfo, the live descriptor
+registry, original loader and all four concrete factories; four Small libraries
+retain four module acquisitions and resource leases balance to zero. Full
+InitToy/admission remains separate work. A subsequent 12-test checkpoint also
+passes canonical toy module ownership and shared breed-dispatch recognition,
+including live signed-WORD toy IDs and rejection of forged table identities.
+
+The next checkpoint passes **2,569 Node tests**, without skips. All four starter
+toys now complete their original-resource initialization in the shared
+Alley/Adoption fixture. Milk/Bone load their actual 3D model and script resources;
+Yarn/Star load both Filmstrips and their actual sound/banner resources. Shared
+ScriptSprite dispatch accepts the canonical toy owners while preserving breed
+override checks. Complete ENV OnceOnly admission and scene transitions continue.
+
+The Ballz coordinator now reaches actual shared line pixels, including texture
+lock/recolor/unlock. Circle dispatch, filled pixels and texture placement are
+implemented and tested against independent raster/placement references. These
+tests exposed and corrected an area-integration boundary in screen lookup
+generation; all 129 circle sizes now match the reference without changing the
+58,695 RNG draws. A real Edge Canvas readback also passes native circle drawing.
+Additional focused coverage checks embedded pen storage, texture variants and
+balanced pixel locks. At this checkpoint, Ball pen preparation, remaining circle
+materials and other draw children were still integration work; a complete rendered world tick and main
+application ownership are still not established. The delivery goal stays active.
+
+The corresponding broad Python run executed 1,798 tests: 1,796 passed, the
+optional installer test was skipped, and the import-route check saw Ballz pen
+code added after that process loaded the route table. A fresh process passes
+the updated graph and three circle/screen evidence checks. Fresh Edge startup
+passes the served resource graph, original adoption Filmstrips and starter-toy
+resource owners. Subsequent focused checks also validate the eight-layer
+highlight circle against independent pixel output and the real texture variant
+cache with balanced locks. These checks do not establish full-game completion.
+
+A subsequent broad Node checkpoint passed **2,597 tests**, with no skips. Six
+fresh Python checks pass for the current served import graph, circle/screen
+source bodies, Ballz pen preparation and line drawing. Thin-outline and
+highlight circle defaults are connected. The complete Adoption Area startup
+regression now verifies successful Milk/Yarn admission in its native cat mode:
+three actual Area children including Sprite_Adpt, intrusive reference ownership,
+two retained toy modules, zero resource leases and Yarn's original RestingA
+Filmstrip queue. Other original scene modes and a completed world frame remained
+separate integration targets at that checkpoint.
+Ball pen preparation and thin/thick circle rendering now have actual defaults.
+The original-resource world-tick probe passes textured line and thin-circle
+pixels and reaches Ballz paint `458b70`; that next child remains in progress.
+The latest broad checkpoint passes **2,609 Node tests**, without skips, including
+the stable full Area startup, Filmstrip playback and thin/thick/highlight
+rendering. Three final Python evidence/import-graph checks also pass after the
+Filmstrip unsigned-WORD sentinel fix. Fresh Edge resource startup and actual
+Canvas circle readback passed during this work. The current work continues with
+other original Area modes, Filmstrip stepping and Ballz paint/clipped drawing.
+
+All three original Area modes now pass as fresh world initializations, selected
+through shell `+278` before actor construction: mode0 has Milk/Yarn, mode1 has
+Bone/Star, and mode2 has all four. Each also owns the Adoption sprite. The eight
+original-resource startup tests verify intrusive ownership, retained modules,
+balanced resource leases and exact general/LnZ RNG streams including reseeding.
+Filmstrip stepping is implemented and covered by six focused tests. PaintBall
+preparation/placement and parent-clipped pixels now run in the real world-tick
+probe. Clipped rendering has 64 independent flat-mask comparisons, eight texture
+comparisons with actual source locks, signed-thickness quirks and original-body
+evidence. Iris `459ba0`, rotated eyelids `4651e0` and whiskers `458f00` now
+have original-body defaults and focused geometry, pixel and shared-state tests.
+The frame regression now completes thirty-eight native world updates through final
+blit and actual Canvas publication. It verifies colored raster pixels in the
+expanded source surface and changing pose rectangles. The first twenty ticks
+remain outside the viewport; subsequent dirty-rectangle publications
+show part of the pet entering at the right edge, reaching 5,438 visible pixels.
+Full pet entrance and ongoing movement are still integration work; this is not
+yet a playable native world in the main app.
+
+Browser platform ownership now includes an asynchronous message queue and
+native 50 ms timer registration, bound Canvas display contexts, actual final
+SRCCOPY publication and original application palette loading. Eight message
+tests cover delayed delivery without catch-up, posted-message priority, retained
+timer messages after cancellation, fast mode and raw pointer-word ownership.
+Sixteen surface tests cover pixel/storage ownership, live Canvas dimensions,
+separate window/contained-desktop DC leases and clipped native publication.
+Fresh Edge checks pass for timer tasks, Canvas publication and the original
+PALETTE bitmap with all twenty browser system colors. A Windows comparison
+exposed a palette bug: truecolor GetSystemPaletteEntries writes its output but
+returns zero. Native code ignores that return, and the shared palette path now
+preserves this behavior with explicit output storage. The truecolor palette
+handle remains NULL when GetSystemPaletteUse returns zero.
+
+The earlier broad Node checkpoint passed **2,668 tests with no skips**.
+Fourteen focused Python source/import checks and the real Windows palette
+comparison pass, as does fresh Edge resource startup. This checkpoint precedes
+the new ENV background construction and later frame-probe bindings. Three
+actual world updates completed at that point; the later regression extends this
+to twenty. The full Python checkpoint ran **1,813 tests: 1,812 passed and one
+optional installer test was skipped**. Later focused checks pin the owning
+social-candidate query `4b9970`, its vector helpers and unwind map. Six reference
+tests verify growth, intrusive ownership, live mutation and failure prefixes;
+they exposed and fixed detached fields on the first reference's canonical heap
+pointer. The browser's new thumbnail CreateDIBitmap conversion also matches
+Windows GDI colors for indexed/direct-color input in both row orientations.
+
+The latest Node checkpoint passes **2,852 tests with no skips**, including the
+original-resource tests. It precedes the latest frame callbacks, snapshot vectors
+and controller integration, which have additional focused checks. A fresh full Edge
+script run passes **3,390 of 3,390 tests** after correcting an outdated missing
+stack-reset-service expectation and adding a callback-ABI regression. The later
+full Python run covered **1,860 tests: 1,858 passed, one optional installer test
+was skipped, and the import-graph check failed because a module route was added
+during that run**. The fresh import-graph check now passes with that route loaded.
+
+The startup fixture constructs the ENV room and its children while the world
+manager still points at the earlier generic Area. A separate original-resource
+regression now selects that ENV room and completes actual room entry, including
+scene finalization and sorting. A second regression now passes the complete
+previous-room transition, including the outgoing pet snapshot, scene-change
+resolution and previous/current reference swap. ENV entry intentionally skips
+base RestorePets; later admission remains governed by the original countdown.
+Ongoing room updates and pet re-admission remain integration work. Source-backed ENV lifecycle
+dispatch, base Area entry/exit coordination, Adpt/Door entry and scene
+finalization are implemented. Original SmallPost/LargePost background
+construction and nested initialization now pass a complete resource regression
+with scene admission, distinct retained libraries and zero resource leases.
+Original thumbnail loading now passes a pixel-by-pixel regression, including
+reload deletion and balanced data-only library ownership. Indexed backdrop
+conversion uses the original palette and transparent pixels; five focused tests
+cover replacement, allocation failure and native cleanup. Actual ENV entry now
+passes bitmap, clock and Day/Night option loading, followed by all64 snow and
+256 rain particles with original resources. Weather coordinates use the live
+shared shell rectangle. The entry regression verifies all320 distinct particles,
+their intrusive rings and current-room ownership, nested backgrounds, cursor
+admission, entry-flag reset and balanced source leases. Breed
+startup packets now include original breed-owned BMP resources within the
+existing packet limits. Transition success does not establish ongoing native
+Adoption gameplay. The
+main app still owns the prototype loop. Visible entrance and main-game ownership
+remain unfinished.
+
+The adopted-pet registry now uses original empty-vector allocation and live
+shared storage, with six tests for mutation, reference cleanup and CRT exit
+guards. Empty-roster admission selection runs on tick20; loading a populated
+saved roster remains open. Tick21 now reaches the original state4 locomotion
+body through peer selection, Fudger updates, viewport classification and gaze.
+Locomotion helpers now have fourteen focused tests and inherited-slot evidence
+for all32 breed files, covering viewport/gaze, direction, species action mapping,
+target arrival, biorhythm age and pending action follow-up. Further tests cover
+the full two-pass adjustment coordinator and the reached state4 control flow.
+Tick21 now publishes its real movement action, applies original trait updates
+and completes the compound nearby-object query, including its adjective filters
+and owned child references. Opcode `0x40000061` now preserves its original target
+reference, operand/RNG order and live stack changes. Frame callbacks now use the
+actor's actual Ballz allocation and original C0/D0 target/focus bodies. The stable
+regression completes38 ticks after connecting the existing controller commands.
+Tick39 now passes state4 completion, the goal plan and action request, then exits
+state4 and reaches state1. The state1 body and viewport helper are under integration.
+Unconnected script operations retain explicit boundaries.
+Pet Area exit now includes stack/action reset, goal clearing, references, gaze
+and emotion cleanup, with original-source and failure-prefix coverage.
+
+The original `Sprite_Hart` singleton now constructs its displaced reference head,
+loads the common `HART` sprite, registers in the actual world and updates named
+geometry. Seven focused tests cover captured dispatch, shared automatic storage,
+frame-WORD-only reset, native exception cleanup and publication order; complete
+EXE bodies and tables are pinned independently. The actual full-transition probe
+passes heart initialization, Crib scene lookup and the outgoing pet snapshot.
+The bounded Adoption packet now contains38 resources and15,110,342 source bytes.
+Snapshot globals now have their original two capacity8 reference vectors and
+shared guarded CRT cleanup. Four tests cover byte-backed global aliases, actual
+actor-reference release, callback pointer replacement and failure prefixes.
+The transition regression retains the original pet in that saved vector, with
+its actual intrusive ring. Restore coordination has separate source and ownership
+tests; ENV entry does not invoke it merely to make the pet appear.
+
+Fresh Edge now runs the same portable startup/world fixture through38 native
+updates using the original API packets and actual Canvas/Surface/Palette owners.
+All38 actor rectangles match Node;29 Canvas publications include17 with colored
+pet pixels and a peak of5,438 visible pixels. Local interception serves only test
+helpers. The fixture retains explicit clock/RNG, shell-platform and sound COM
+test inputs, and calls updates directly. It does not establish browser timer
+ownership, production audio or native startup in the main application.
+
+Browser window ownership now includes 44-byte placement records, contained DOM
+geometry, visibility, minimize/maximize/restore and synchronous repaint. Five
+component tests and a fresh Edge check pass through the actual Area placement
+and show coordinators. The Canvas keeps its native pixel dimensions while its
+container changes. This adapter still requires the application's actual window,
+viewport and repaint owners; it does not establish main-app native startup.
 
 ## Remaining game systems
 
@@ -231,7 +773,7 @@ also own their real snapshot allocations and preserve callback ordering.
 Oberon construction owns the canonical registry and scene references;
 `66a820` aliases its current-scene reference at manager+10. Static storage is
 explicitly borrowed, not a malloc allocation. Shell construction/destruction
-and global initialization now own the shell, timer and options bytes; platform
+and global initialization now own the shell, screensaver configuration and options bytes; platform
 operations remain explicit services. Borrowed automatic storage supports Area
 scratch and registration-reference lifetime without counting frames as heap
 allocations. Other transient reference-token consumers still need review.
@@ -264,8 +806,9 @@ RNG, live Personality/attitude ownership and timed modifier decay.
 Concrete breed dispatch now binds verified inherited startup methods and the
 actual local Genome overrides from all32 shipped modules. Overrides retain
 their gene order, bit masks and conditional color draws; Bunny/Pig species
-predicates come from their actual bodies. This does not yet reconstruct each
-module's GetSprite factory, secondary interface tables or RTTI.
+predicates come from their actual bodies. Concrete GetSprite construction now
+publishes the actual module-owned secondary tables and verified Host RTTI paths;
+general virtual dispatch and full actor destruction remain separate work.
 
 Startup now defaults to recovered TextInfo/CommentInfo/AncestryInfo construction
 and owned ANSI strings, Genome construction and attitude factories, Personality
@@ -281,11 +824,12 @@ The original Alley Cat composition continues through actual new-pet/trick setup,
 its concrete Genome override,41 sprite and22 behavior attitudes, Personality
 construction and self-learning, biorhythms, three Drama entries and Matchmaker.
 Temporary Genome LnZ storage returns to its prior heap/resource/stack baseline.
-Relationship and Drama vectors remain live actor-owned state; the fixture does
-not claim complete actor destruction or application-owned gameplay.
+Recovered member destructors release relationship, Drama, Genome/attitudes and
+Personality ownership; the fixture does not claim complete actor destruction or
+application-owned gameplay.
 
-The next startup closure follows `4d1a50` execution order: finish concrete breed
-construction/dispatch and actual application/platform ownership, compose the
+The next startup closure follows `4d1a50` execution order: finish remaining receiver
+dispatch and actual application/platform ownership, compose the
 remaining world registration/admission and run the resulting actor in the game.
 Persistent save-file loading remains separate work. Component startup is not
 main-game activation; the authoritative application owner remains required.

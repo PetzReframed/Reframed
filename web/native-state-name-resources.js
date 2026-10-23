@@ -1,4 +1,6 @@
-// Verified original Petz 5.exe STBL resources. Acquisition is async; the
+import { NATIVE_APPLICATION_STRING_INVENTORY } from './native-application-string-inventory.js';
+import { createNativeLoadStringA } from './native-load-string.js';
+// Verified original Petz 5.exe STBL and RT_STRING resources. Acquisition is async; the
 // returned resource services are synchronous and contain no executable code.
 // STBL is raw NUL-separated ANSI names, not Windows RT_STRING length prefixes.
 const source = "Petz 5.exe";
@@ -30,7 +32,7 @@ function decode(encoded, size) {
   return Uint8Array.from(text, character => character.charCodeAt(0));
 }
 
-export async function loadNativeStateNameResources({ fetchImpl = globalThis.fetch, signal } = {}) {
+export async function loadNativeStateNameResources({ fetchImpl = globalThis.fetch, signal, encodeNativeLoadStringAnsi } = {}) {
   signal?.throwIfAborted();
   if (typeof fetchImpl !== "function") fail("fetch implementation required");
   const response = await fetchImpl("/api/native-state-name-sources", {
@@ -41,28 +43,29 @@ export async function loadNativeStateNameResources({ fetchImpl = globalThis.fetc
   const payload = await response.json();
   signal?.throwIfAborted();
   keys(payload, ["format", "source", "sourceSha256", "resources"]);
-  if (payload.format !== "petz-native-state-names-v1" || payload.source !== source ||
+  if (!["petz-native-state-names-v1", "petz-native-state-names-v2"].includes(payload.format) || payload.source !== source ||
       payload.sourceSha256 !== sourceSha256) fail("source identity mismatch");
-  if (!Array.isArray(payload.resources) || payload.resources.length !== 2) fail("exactly two state-name resources required");
+  const selected = payload.format === "petz-native-state-names-v2" ? Object.freeze([...inventory, ...NATIVE_APPLICATION_STRING_INVENTORY]) : inventory;
+  if (!Array.isArray(payload.resources) || payload.resources.length !== selected.length) fail("exact application resource inventory required");
   const loaded = new Map();
   for (const row of payload.resources) {
     keys(row, ["kind", "name", "language", "offset", "size", "sha256", "encoded"]);
-    const expected = inventory.find(item => item.name === row.name);
-    if (!expected || loaded.has(row.name)) fail("unknown or duplicate state-name resource");
+    const key = `${row.kind}/${row.name}`, expected = selected.find(item => item.name === row.name && item.kind === row.kind);
+    if (!expected || loaded.has(key)) fail("unknown or duplicate state-name resource");
     for (const field of ["kind", "name", "language", "offset", "size", "sha256"]) {
       if (row[field] !== expected[field]) fail(`state-name ${field} mismatch`);
     }
     const bytes = decode(row.encoded, expected.size);
     if (await digest(bytes) !== expected.sha256) fail("resource bytes SHA-256 mismatch");
     signal?.throwIfAborted();
-    loaded.set(expected.name, bytes);
+    loaded.set(key, bytes);
   }
   const module = Object.freeze({ source, sourceSha256 });
   const records = new Map(), handles = new Map(), leases = new Map();
-  for (const row of inventory) {
+  for (const row of selected) {
     const handle = Object.freeze({});
-    handles.set(Number(row.name), handle);
-    records.set(handle, loaded.get(row.name));
+    handles.set(`${row.kind}/${row.name}`, handle);
+    records.set(handle, loaded.get(`${row.kind}/${row.name}`));
   }
   let loads = 0, releases = 0;
   const checkModule = value => { if (value !== module) fail("foreign module handle"); };
@@ -80,12 +83,12 @@ export async function loadNativeStateNameResources({ fetchImpl = globalThis.fetc
   // Module and resource handles belong to this acquisition. Each load owns
   // separate mutable bytes; releasing it invalidates the lease, never the
   // private verified source. No global-memory allocator or shell is invented.
-  const hostServices = Object.freeze({
+  const services = {
     findResource(owner, numericId, type) {
       checkModule(owner);
       if (!Number.isInteger(numericId) || numericId < 0 || numericId > 65535) fail("numeric WORD resource ID required");
-      if (typeof type !== "string") fail("resource type must be a string");
-      return type.toUpperCase() === "STBL" ? handles.get(numericId) ?? null : null;
+      if (type !== 6 && typeof type !== "string") fail("resource type must be a string or numeric RT_STRING");
+      return handles.get(`${type === 6 ? '6' : type.toUpperCase()}/${numericId}`) ?? null;
     },
     sizeofResource(owner, resource) { return resourceBytes(owner, resource).length; },
     loadResource(owner, resource) {
@@ -98,9 +101,11 @@ export async function loadNativeStateNameResources({ fetchImpl = globalThis.fetc
       lease(handle); leases.delete(handle); releases++;
       return true;
     },
-  });
+  };
+  const {loadStringA} = createNativeLoadStringA({...services, encodeNativeLoadStringAnsi});
+  const hostServices = Object.freeze({...services, loadStringA});
   return Object.freeze({
-    source, sourceSha256, module, resources: inventory, hostServices,
-    diagnostics: () => ({ sourceBytes: 3374, resources: 2, loads, releases, outstandingLoads: leases.size }),
+    source, sourceSha256, module, resources: selected, hostServices,
+    diagnostics: () => ({ sourceBytes: selected.reduce((sum,row)=>sum+row.size,0), resources: selected.length, loads, releases, outstandingLoads: leases.size }),
   });
 }

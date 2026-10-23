@@ -1,3 +1,4 @@
+import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { createNativeGoalTokens, createNativeInteractionTokens,
   createNativePettingCleanup } from "./native-petting-cleanup.js";
 
@@ -75,8 +76,8 @@ export function createNativeGoalInsertion(actor, world) {
     }
   }
   function ownerVirtual(receiver, offset, ...args) {
-    const table = object(state(receiver).field0, "owner vtable").address;
-    if (table !== 0x5b7e28 && table !== 0x5b88c0 && table !== 0x5b92d8) {
+    const identity = object(state(receiver).field0, "owner vtable"), table = identity.address;
+    if (!isNativeBreedVtable(identity) && table !== 0x5b7e28 && table !== 0x5b88c0 && table !== 0x5b92d8) {
       return invoke("callNativePetGoalOwnerVirtual", receiver, offset, ...args);
     }
     switch (offset) {

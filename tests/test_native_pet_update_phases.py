@@ -51,6 +51,14 @@ class NativePetUpdatePhasesEvidenceTests(unittest.TestCase):
             with self.subTest(address=hex(address)):
                 self.assertEqual(sha256(self.read(address, size)).hexdigest(), digest)
 
+    def test_alpo_run_update_attachment_is_host_to_area_rtti(self):
+        self.assertEqual(sha256(self.read(0x4a7670, 0x7a)).hexdigest(),
+                         'd8467457b1ad18df258dc551ae068ac71c4d981c47a0f166277daaebe3ed1376')
+        self.assertEqual(self.read(0x63bf38, 11), b'.?AVHost@@\0')
+        self.assertEqual(self.read(0x643ca0, 11), b'.?AVArea@@\0')
+        self.instruction(0x4a76c5, 'push', '0x643c98')
+        self.instruction(0x4a76ca, 'push', '0x63bf30')
+
     def test_interface_tables_distinct_targets_and_owner_adjustment(self):
         for table in (0x5B7DF4, 0x5B888C, 0x5B92A4):
             self.assertEqual(struct.unpack("<3I", self.read(table, 12)),

@@ -1,3 +1,5 @@
+import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import { resolveNativeStack } from "./native-stack-storage.js";
 
 // Original read-only Petz 5.exe SHA256:
@@ -61,6 +63,8 @@ export function createNativeStackBlocks(actor, world) {
     return record(resolveNativeStack(data, data.activeStack), "active stack");
   };
   const call = (name, ...args) => {
+    if (world?.[name] === undefined && nativeRuntimeMemoryFor(actor) && ["getStackPlaybackOtherPet", "notifyStackPlaybackOtherPet"].includes(name))
+      return createNativeScriptSpriteSelection(world).hostServices[name](...args);
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     const result = world[name](...args);
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);

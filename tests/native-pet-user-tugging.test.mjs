@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
+import { createNativeActorStorage } from '../web/native-actor-storage.js';
+import { createNativePetUserTugging } from '../web/native-pet-user-tugging.js';
+import { constructNativeSpriteReference } from '../web/native-reference-link.js';
+function fixture() {
+  const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
+  const actor = createNativeActorStorage(heap, heap.hostServices.allocateNativePetConstruction(0x4be4), 'pet');
+  Object.assign(actor, { kind: 'pet', id: 7, guidHex: '11'.repeat(16) });
+  actor.execution.field0 = { address: 0x5b88c0 };
+  const world = {}, ops = createNativePetUserTugging(world);
+  return { heap, actor, s: actor.execution, world, ops };
+}
+test('native null held pointer returns without shell, cursor, RNG or optional callbacks', () => {
+  const f = fixture(); f.s.field32fc = null;
+  f.ops.handleUserTugging(f.actor); assert.equal(f.s.flag496c, 0);
+  f.s.field32fc = { execution: { field0: { address: 0x5b92d8 } } };
+  f.ops.handleUserTugging(f.actor); //420b10 delegates the captured target's IsPet slot.
+});
+test('existing tug checks captured GoalManager slot8 before clearing via live owner slot620', () => {
+  const f = fixture(), table = {}, manager = { field0: table }; f.s.flag496c = 1; f.s.field3d50 = manager;
+  f.world.invokeNativePetUserTuggingGoalVirtual = (actor, receiver, captured, slot, ...args) => {
+    assert.equal(actor, f.actor); assert.equal(receiver, manager); assert.equal(captured, table);
+    assert.equal(slot, 8); assert.deepEqual(args, [-1, 0, 0, 100]); manager.field0 = {}; return {};
+  };
+  f.world.invokeNativePetUserTuggingVirtual = (actor, captured, slot, value) => {
+    assert.equal(actor, f.actor); assert.equal(captured, f.s.field0); assert.equal(slot, 0x620); assert.equal(value, 0);
+  };
+  f.ops.handleUserTugging(f.actor);
+});
+function heldFixture() {
+  const f = fixture(), table = {}, later = {}, held = { execution: { field0: {} } }, calls = [];
+  f.s.field0 = table; f.s.field3b64 = null; f.s.field3310 = 5;
+  const cursor = { field130: { field4: 0 } }, head = {}; head.field4 = head; head.field8 = head;
+  f.world.global66a338 = cursor;
+  f.world.getScriptCallbackGlobals = () => ({ flag2da: 1, flag2db: 0, field30: 1 });
+  f.world.resolveReferenceLinkHead = () => head;
+  constructNativeSpriteReference(f.s.field4b10);
+  f.world.invokeNativePetUserTuggingVirtual = (actor, captured, slot, ...args) => {
+    calls.push(slot);
+    if (slot === 0x100) return held;
+    if (slot === 0x26c) return 0;
+    if (slot === 0x318) { assert.equal(args[1], cursor); Object.assign(args[0], { field0: 2, field4: 3 }); return; }
+    if (slot === 0x328) { assert.equal(args[1], held); Object.assign(args[0], { field0: 0, field4: 0, field8: 4, fieldc: 5 }); return; }
+    if (slot === 0x410) { assert.equal(captured, table); f.s.field0 = later; return 10; }
+    if (slot === 0x2b8) { assert.equal(captured, table); assert.equal(args[0], 10); return 0; }
+    if (slot === 0xe8) return 5;
+    if (slot === 0x18c) return 1;
+    if (slot === 0x84) { assert.deepEqual(args, [1, 5]); assert.equal(f.s.flag496c, 1); assert.equal(f.s.field4b10.fieldc, cursor); return; }
+    if (slot === 0x3a0) { assert.deepEqual(args, [-1, 666]); return; }
+    if (slot === 0x224) { assert.equal(actor, held); return; }
+    if (slot === 0x820) { assert.deepEqual(args, [9]); return; }
+    assert.fail(`unexpected slot ${slot.toString(16)}`);
+  };
+  f.world.petStateMachineNewState = (actor, state) => { assert.equal(actor, f.actor); assert.equal(state, 59); calls.push('state59'); };
+  return { ...f, calls, head, cursor };
+}
+test('tug start captures paired trait/chance table then links cursor before reset and state59', () => {
+  const f = heldFixture(); f.ops.handleUserTugging(f.actor);
+  assert.deepEqual(f.calls, [0x100, 0x26c, 0x318, 0x328, 0x410, 0x2b8, 0xe8, 0x18c, 0x84, 'state59']);
+  assert.equal(f.head.field4, f.s.field4b10); assert.equal(f.s.field4b10.fieldc, f.cursor);
+});
+test('failed tug conditions release captured held sprite before action9 and preserve native flag', () => {
+  const f = heldFixture(); f.s.field3310 = 6; f.ops.handleUserTugging(f.actor);
+  assert.deepEqual(f.calls.slice(-3), [0x3a0, 0x224, 0x820]); assert.equal(f.s.flag496c, 0);
+});

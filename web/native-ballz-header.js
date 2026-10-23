@@ -101,11 +101,15 @@ export function createNativeBallzHeader(actor, world) {
       const oldCount = signed(node[count]);
       node[pointer] = allocated;
       storage.zeroWords(nativeBallzDwords(allocated), oldCount);
-      storage.copyWords(nativeBallzDwords(node[pointer]), nativeBallzDwords(old), signed(node[count]));
+      const copyCount = signed(node[count]);
+      if (copyCount > 0) storage.copyWords(nativeBallzDwords(node[pointer]), nativeBallzDwords(old), copyCount);
       if (!nil(old)) call("freeNativePetConstruction", old);
     }
-    const previous = signed(node[count]), backing = nativeBallzDwords(node[pointer]);
-    for (let i = previous; i < requested; i++) backing[wordSlot(backing, i)] = 0;
+    const previous = signed(node[count]);
+    if (previous < requested) {
+      const backing = nativeBallzDwords(node[pointer]);
+      for (let i = previous; i < requested; i++) backing[wordSlot(backing, i)] = 0;
+    }
     node[count] = requested;
   }
   function load(node) {

@@ -388,7 +388,7 @@ export default async function(test, equal, assert) {
     equal(core.stepCommands().frame, 12);
     equal(raw.field98, 5);
     equal(NATIVE_STACK_COMMAND_SCOPE.opcodes,
-      [0x40000000, DONE, ALIGN, 0x40000006, CANCEL, 0x40000020, CLEAR, END]);
+      [0x40000000, DONE, ALIGN, 0x40000006, 0x40000009, CANCEL, 0x40000020, CLEAR, 0x40000061, END]);
     equal(NATIVE_STACK_COMMAND_SCOPE.entry, 0x48272f);
     equal(NATIVE_STACK_COMMAND_SCOPE.continuation, 0x484a86);
   });

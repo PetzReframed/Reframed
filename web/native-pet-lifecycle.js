@@ -50,6 +50,11 @@ export function createNativePetLifecycle(actor, world) {
     if (!Number.isInteger(value) || value < low || value > high) fail(name);
     return value;
   };
+  // 4d12e6 only tests the pregnancy Genome pointer against zero. Actual
+  // PetzInfo storage resolves its DWORD to null/an allocation; trace fixtures
+  // may retain the original numeric pointer word.
+  const pregnancyPresent = value => value === null ? false : typeof value === 'object'
+    ? Boolean(record(value, 'pregnancy Genome')) : integer(value, 'PetzInfo.field5bb90', -0x80000000, 0xffffffff) !== 0;
   const byte = (value, name) => integer(value, name, 0, 255);
   const word = (value, name) => integer(value, name, -32768, 65535) & 65535;
   const boolean = (value, name) => typeof value === "boolean" ? value :
@@ -178,7 +183,7 @@ export function createNativePetLifecycle(actor, world) {
       state().field4bd0 = -1;
       return;
     }
-    if (integer(data().field5bb90, "PetzInfo.field5bb90") !== 0 && birthIsDue() && !nurseryIsCurrent()) {
+    if (pregnancyPresent(data().field5bb90) && birthIsDue() && !nurseryIsCurrent()) {
       shell().flag19 = 0;
       requestNursery();
       state().field4bd0 = 1;

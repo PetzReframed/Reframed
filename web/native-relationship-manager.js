@@ -1,6 +1,8 @@
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
-import { createNativeReferenceLink } from './native-reference-link.js';
+import { NATIVE_REFERENCE_LINK_BASE_VTABLE, NATIVE_REFERENCE_LINK_VTABLE,
+  NATIVE_SPRITE_REFERENCE_LINK_VTABLE, NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,
+  NATIVE_TEXTURE_REFERENCE_LINK_VTABLE, NATIVE_TEXTURE_CACHE_LINK_VTABLE, createNativeReferenceLink } from './native-reference-link.js';
 
 // RelationshipManager5310f0. Its identity rows are36 bytes, category rows20,
 // and index/value/time vectors are DWORD arrays. Capacity stores precede
@@ -158,5 +160,65 @@ export function createNativeRelationshipManager(world) {
       throw error;
     }
   }
-  return {add};
+  //530fa0 and deleting wrapper530d40. Five vectors unwind in reverse
+  // construction order; state4 excludes the already-entered tail vector.
+  function destroy(manager) {
+    const links=createNativeReferenceLink(world);
+    let state=4;
+    const release=offset=>{
+      const v=vector(manager,offset);
+      if(v.pointer!==null&&v.pointer!==0){free(v.pointer);v.pointer=null;}
+    };
+    function rows(offset,size) {
+      const v=vector(manager,offset),storage=v.pointer,count=v.count;
+      if(!Number.isInteger(count))fail('destruction count DWORD');
+      for(let i=0;i<(count>>>0);i++) {
+        const value=row(storage,i,size);
+        if([0x5bf46c,0x5bf464,0x5bf47c].includes(value.field0))destroyRow(value);
+        else call('destroyNativeRelationshipRow',value,0);
+      }
+      release(offset);
+    }
+    function head() {
+      manager.field0={address:0x5a76d0};
+      state=5;
+      while(manager.field4!==manager) {
+        const link=manager.field4;
+        if(link?.field0===NATIVE_REFERENCE_LINK_BASE_VTABLE)links.detach(link);
+        else if([NATIVE_REFERENCE_LINK_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
+          NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,NATIVE_TEXTURE_REFERENCE_LINK_VTABLE,
+          NATIVE_TEXTURE_CACHE_LINK_VTABLE].includes(link?.field0))links.unlink(link);
+        else call('unlinkReferenceLink',link,link?.field0);
+      }
+      links.destroy(manager,0);
+    }
+    manager.field0={address:0x5bf454};
+    try {
+      // Tail36-byte records invoke535160 ->4098f0(RET) directly, not virtual.
+      release(0x3c);
+      state=3;release(0x30);
+      state=2;release(0x24);
+      state=1;rows(0x18,20);
+      state=0;rows(0xc,36);
+      head();
+    } catch(error) {
+      if(Number.isInteger(error?.nativeCode)) {
+        if(state===5)links.destroy(manager,0);
+        else {
+          if(state>=4)release(0x30);
+          if(state>=3)release(0x24);
+          if(state>=2)rows(0x18,20);
+          if(state>=1)rows(0xc,36);
+          head();
+        }
+      }
+      throw error;
+    }
+  }
+  function deleteManager(manager,flags=1) {
+    destroy(manager);
+    if(flags&1)free(manager);
+    return manager;
+  }
+  return {add,destroy,deleteManager};
 }

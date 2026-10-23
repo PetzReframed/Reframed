@@ -1,0 +1,71 @@
+import { createNativePetDrawing } from './native-pet-drawing.js';
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { createNativeHeapRecordViews } from './native-actor-storage.js';
+
+//48f780..48f99d: union current bounds with dirty-region bounds, clip each draw,
+//then invoke the live actor's completion virtual. Pixel/actor virtuals are real
+//dispatch dependencies; this coordinator does not substitute a rendered actor.
+const nil = value => value === null || value === 0;
+const empty = r => r.field0 === 0 && r.field8 === 0 && r.field4 === 0 && r.fieldc === 0;
+const copy = (a, b) => { a.field0 = b.field0; a.field8 = b.field8; a.field4 = b.field4; a.fieldc = b.fieldc; };
+const equal = (a, b) => a.field0 === b.field0 && a.field4 === b.field4 && a.field8 === b.field8 && a.fieldc === b.fieldc;
+export function createNativeWorldFrameActorDrawing(world) {
+  const fail = name => { throw new Error(`Native world actor drawing requires ${name}.`); };
+  const call = (name, ...args) => {
+    if (typeof world[name] !== 'function') fail(name);
+    const value = world[name].call(world, ...args); if (value?.then) fail(`synchronous ${name}`); return value;
+  };
+  function record(owner, offset, length, pointers = []) {
+    const memory = nativeRuntimeMemoryFor(owner); if (!memory) fail('actual heap storage');
+    const views = createNativeHeapRecordViews(memory, owner);
+    for (const n of pointers) views.pointers.add(offset + n);
+    return views.record(offset, length);
+  }
+  const virtual = (receiver, table, slot, ...args) => world.invokeNativeFramePublicationVirtual === undefined && (slot === 0x74 || slot === 0x50)
+    ? createNativePetDrawing(world).invoke(receiver, table, slot, ...args)
+    : call('invokeNativeFramePublicationVirtual', receiver, table, slot, ...args);
+  function count(region) {
+    const delegate = region.field2c;
+    return nil(delegate) ? region.field4 : virtual(delegate, delegate.field0, 8, region.field30);
+  }
+  function at(region, index) {
+    const delegate = region.field2c;
+    return nil(delegate) ? record(region.field0, Math.imul(index, 16), 16) : virtual(delegate, delegate.field0, 0x10, region.field30);
+  }
+  function draw(_renderer, actor, destination, region) {
+    const memory = nativeRuntimeMemoryFor(actor); if (!memory) fail('actual actor backing');
+    const state = record(actor, 0, 0x18c, [0]), bounds = record(actor, 0x140, 16), dirty = record(actor, 0x17c, 16);
+    const scratch = call('getNativeFrameActorDrawingStackBytes', 0x20);
+    if (!(scratch instanceof Uint8Array) || scratch.length !== 0x20) fail('actual32-byte scratch');
+    const stack = memory.registerStackStorage(scratch), combined = record(stack, 0, 16), clipped = record(stack, 16, 16);
+    const paint = clip => virtual(actor, state.field0, 0x74, clip, bounds, destination, 0);
+    try {
+      combined.field0 = combined.field4 = combined.field8 = combined.fieldc = 0;
+      if (!empty(bounds)) copy(combined, bounds);
+      if (!empty(dirty)) {
+        if (empty(combined)) copy(combined, dirty);
+        else {
+          combined.field0 = Math.min(combined.field0, dirty.field0); combined.field4 = Math.min(combined.field4, dirty.field4);
+          combined.field8 = Math.max(combined.field8, dirty.field8); combined.fieldc = Math.max(combined.fieldc, dirty.fieldc);
+        }
+      }
+      if (state.flag13c !== 0) paint(combined);
+      else for (let i = 0; i < count(region); i++) {
+        const r = at(region, i);
+        if (combined.field0 < r.field8 && combined.field4 < r.fieldc && combined.field8 > r.field0 && combined.fieldc > r.field4) {
+          clipped.field0 = Math.max(combined.field0, r.field0); clipped.field4 = Math.max(combined.field4, r.field4);
+          clipped.field8 = Math.min(combined.field8, r.field8); clipped.fieldc = Math.min(combined.fieldc, r.fieldc);
+        } else clipped.field0 = clipped.field4 = clipped.field8 = clipped.fieldc = 0;
+        if (empty(clipped)) continue;
+        if (state.field138 !== 0 || equal(clipped, combined)) { paint(combined); break; }
+        paint(clipped);
+      }
+      virtual(actor, state.field0, 0x50);
+      memory.releaseStackStorage(stack);
+    } catch (error) {
+      if (Number.isInteger(error?.nativeCode)) memory.releaseStackStorage(stack);
+      throw error;
+    }
+  }
+  return { draw, hostServices: { drawNativeFramePublicationActor: draw } };
+}

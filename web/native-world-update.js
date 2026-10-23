@@ -1,11 +1,20 @@
+import {createNativeWorldAdmission} from './native-world-admission.js';
+import {createNativeAdoptionAreaLifecycle} from './native-adoption-area-lifecycle.js';
+import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import { randomSample } from "./goal-selection.js";
 import { createNativePettingCursor } from "./native-petting-cursor.js";
 import { createNativeReferenceLink } from "./native-reference-link.js";
 import { createNativePetUpdate } from "./native-pet-update.js";
 import { createNativePetUpdatePhases } from "./native-pet-update-phases.js";
 import { createNativeSceneMembership } from "./native-scene-membership.js";
+import { createNativeWorldSceneOrder } from "./native-world-scene-order.js";
+import { createNativeWorldSceneChanges } from "./native-world-scene-changes.js";
+import { NATIVE_AREA_TABLES } from './native-area-construction.js';
+import { createNativeAreaUpdate } from './native-area-update.js';
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 import { NATIVE_UPDATE_INTERFACE_VTABLE } from "./native-update-interface-construction.js";
+import { nativeWorldFrameOutputVector, createNativeWorldFrameOutput } from './native-world-frame-output.js';
+import { createNativeWorldFramePublication } from './native-world-frame-publication.js';
 
 // Original PE SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only complete-body hashes and instruction/ABI pins are in
@@ -96,11 +105,19 @@ export function createNativeWorldUpdate(shell, world) {
   const manager = () => object(world.global66a810, "global66a810");
   const currentScene = value => object(resource(value, "field4"), "current scene");
   const links = createNativeReferenceLink(world);
+  const resolveSceneChanges = value => world.resolveWorldSceneChanges === undefined
+    ? createNativeWorldSceneChanges(world).resolveWorldSceneChanges(value)
+    : call("resolveWorldSceneChanges", value);
 
   function dispatchScene(receiver, slot, sprite = null) {
     object(receiver, "scene receiver");
     if (receiver.field0 === NATIVE_WORLD_SCENE_VTABLE) updateScenePhase(receiver, slot);
-    else if (sprite !== null && world.dispatchWorldSpriteUpdate === undefined &&
+    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&isNativeAdoptionAreaTable(receiver.field0)&&(slot===0||slot===4))updateScenePhase(receiver,slot);
+    else if (sprite === null && world.dispatchWorldSceneUpdate === undefined &&
+        (receiver.field0 === NATIVE_AREA_TABLES.root || receiver.field0 === NATIVE_AREA_TABLES.crib)) {
+      if (slot === 8) createNativeAreaUpdate(world, updateScenePhase).runUpdate(receiver);
+      else updateScenePhase(receiver, slot);
+    } else if (sprite !== null && world.dispatchWorldSpriteUpdate === undefined &&
         [0x5b7df4, 0x5b888c, 0x5b92a4].includes(receiver.field0?.address)) {
       if (slot === 8) createNativePetUpdate(sprite, world, updateScenePhase).runUpdate();
       else {
@@ -137,12 +154,15 @@ export function createNativeWorldUpdate(shell, world) {
     world.global66a678 = (read(world, "global66a678") - 1) | 0;
   }
 
+  const sceneLifecycle=(receiver,slot)=>world.dispatchWorldSceneLifecycle===undefined
+    ?createNativeAdoptionAreaLifecycle(world).invoke(receiver,receiver.field0,slot)
+    :call('dispatchWorldSceneLifecycle',receiver,slot);
   function transitionOrPause() {
     const value = manager();
     const pending = resource(value, "field14");
     if (pending !== null && pending !== resource(value, "field4")) {
-      call("dispatchWorldSceneLifecycle", currentScene(value), 0x74);
-      call("resolveWorldSceneChanges", value);
+      sceneLifecycle(currentScene(value), 0x74);
+      resolveSceneChanges(value);
       const previous = resource(value, "field4");
       if (previous !== resource(value, "field24")) {
         call("assignWorldSceneReference", reference(value, "field24"), previous);
@@ -151,8 +171,8 @@ export function createNativeWorldUpdate(shell, world) {
       if (next !== resource(value, "field4")) {
         call("assignWorldSceneReference", reference(value, "field4"), next);
       }
-      call("dispatchWorldSceneLifecycle", currentScene(value), 0x70);
-      call("resolveWorldSceneChanges", value);
+      sceneLifecycle(currentScene(value), 0x70);
+      resolveSceneChanges(value);
       return true;
     }
     return byte(shell, "flag29") !== 0;
@@ -183,7 +203,8 @@ export function createNativeWorldUpdate(shell, world) {
       if (typeof select !== "boolean") fail("admission prelude branch boolean");
     }
     if (select || byte(shell, "flag2b") !== 0) {
-      call("runWorldAdmissionSelection", shell, context);
+      if (world.runWorldAdmissionSelection === undefined) createNativeWorldAdmission(world).selection(shell, context);
+      else call("runWorldAdmissionSelection", shell, context);
     }
     const slow = read(shell, "field274") !== 0 && byte(shell, "flag2b") === 0;
     const sample = randomSample(() => call("nextRandom")) >> 2;
@@ -195,13 +216,17 @@ export function createNativeWorldUpdate(shell, world) {
     if (world.collectWorldSpriteOrdinals === undefined) createNativeSceneMembership(world).collectOrdinals(value);
     else call("collectWorldSpriteOrdinals", value);
     for (const slot of [0, 4, 8]) dispatchScene(currentScene(value), slot);
-    call("updateWorldSceneCollisions", currentScene(value), 0);
-    call("collectWorldFrameOutput", value.field58, 0x10);
-    call("publishWorldFrameOutput", value.field58);
+    if (world.updateWorldSceneCollisions === undefined) createNativeWorldSceneOrder(world).sort(currentScene(value), 0);
+    else call("updateWorldSceneCollisions", currentScene(value), 0);
+    if (world.collectWorldFrameOutput === undefined) createNativeWorldFrameOutput(world).collect(nativeWorldFrameOutputVector(value), 0x10);
+    else call("collectWorldFrameOutput", nativeWorldFrameOutputVector(value), 0x10);
+    const output = nativeWorldFrameOutputVector(value);
+    if (world.publishWorldFrameOutput === undefined) createNativeWorldFramePublication(world).hostServices.publishWorldFrameOutput(output);
+    else call("publishWorldFrameOutput", output);
     if (resource(world, "global66a098") !== null) {
       links.assign(reference(world, "global66a098"), null);
     }
-    call("resolveWorldSceneChanges", value);
+    resolveSceneChanges(value);
     if (byte(shell, "flag2da") !== 0 || byte(shell, "flag2d0") !== 0) return;
     const held = resource(world, "global66a088");
     if (held !== null) {

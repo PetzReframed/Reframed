@@ -1,0 +1,53 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeScreenSurface} from './native-screen-surface.js';
+//468010/468090 static construction,4680e0 polygon bounds,
+//4681b0/468470 scan conversion,469960/434070 reserve, native lazy fuzz RNG.
+export function createNativeLineScanlines(world){
+ const fail=n=>{throw new Error(`Native line scanlines require ${n}.`);};
+ const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
+ const bytes=p=>{const m=nativeRuntimeMemoryFor(p);if(!m)fail('actual shared storage');return m.bytes(p);};
+ const data=p=>{const b=bytes(p);return new DataView(b.buffer,b.byteOffset,b.length);};
+ const global=n=>{if(world[n]===undefined)fail(n);return world[n];};
+ const nil=p=>p===null||p===0;
+ function allocate(n){const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n|0);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native scanline allocation failure'),{nativeCode:s.code});}
+ const free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
+ function vector(storage,offset=0){const v=createNativeHeapRecordViews(nativeRuntimeMemoryFor(storage),storage);v.pointers.add(offset);return v.record(offset,12);}
+ function constructGlobals(scanStorage,fuzzStorage){
+  const v=vector(scanStorage);v.field0=null;v.field4=0;v.field8=128;v.field0=allocate(1024);
+  for(const [name,field]of [['global663488','field0'],['global66348c','field4'],['global663490','field8']])Object.defineProperty(world,name,{configurable:true,enumerable:true,get:()=>v[field],set:x=>{v[field]=x;}});
+  createNativeScreenSurface(world).constructGlobals(fuzzStorage);world.global6634a0=fuzzStorage;return {scanStorage,fuzzStorage};
+ }
+ function reserve(v,wanted,width){
+  if(wanted<=v.field8)return;
+  const old=v.field0;v.field8=Math.max(wanted,Math.max(v.field8*2|0,1));const p=allocate(Math.imul(v.field8,width)),count=v.field4;v.field0=p;
+  bytes(p).fill(0,0,Math.imul(count,width)>>>0);
+  const n=v.field4,destination=v.field0;if(n>0){const src=data(old),dst=data(destination);for(let j=0;j<n;j++)for(let k=0;k<width;k+=4)dst.setInt32(j*width+k,src.getInt32(j*width+k,true),true);}
+  free(old);
+ }
+ function bounds(p){
+  let left=p.field0,right=left,top=p.field4,bottom=top;
+  for(let j=1;j<4;j++){const x=p['field'+(j*8).toString(16)],y=p['field'+(j*8+4).toString(16)];left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+  p.field28=(right-left+p.field30+1)|0;p.field2c=(bottom-top+1)|0;p.field24=top;p.field20=(left-Math.trunc(p.field30/2))|0;
+  return right-left>0||bottom-top>0;
+ }
+ function raster(p){
+  const v={};for(const [field,name]of [['field0','global663488'],['field4','global66348c'],['field8','global663490']])Object.defineProperty(v,field,{get:()=>global(name),set:x=>{world[name]=x;}});
+  if(v.field4<p.field2c){const wanted=Math.max(p.field2c,v.field4*2|0);reserve(v,wanted,8);if(wanted>v.field4)bytes(v.field0).fill(0,v.field4*8,wanted*8);v.field4=wanted;}
+  for(let y=p.field2c-1;y>=0;y--){data(v.field0).setInt32(y*8,32767,true);data(v.field0).setInt32(y*8+4,-32768,true);}
+  world.global665620=p.field2c;
+  const visit=(x,y)=>{let d=data(v.field0);if(x<d.getInt32(y*8,true)){d.setInt32(y*8,x,true);d=data(v.field0);}if(x>d.getInt32(y*8+4,true))d.setInt32(y*8+4,x,true);};
+  for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=p['field'+(j*8).toString(16)],y=p['field'+(j*8+4).toString(16)];const tx=p['field'+(other*8).toString(16)],ty=p['field'+(other*8+4).toString(16)],dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;visit(x,y);
+   if(dx>dy){let error=dy-dx/2;while(x!==tx){if(error>=0){y+=sy;error-=dx;}x+=sx;error+=dy;visit(x,y);}}
+   else{let error=dx-dy/2;while(y!==ty){if(error>=0){x+=sx;error-=dy;}y+=sy;error+=dx;visit(x,y);}}
+  }
+  const fuzz=p.field30;if(fuzz<=0)return;
+  const f=vector(global('global6634a0'),fuzz*12),oldCount=f.field4;
+  if(oldCount<p.field2c){const wanted=v.field4;reserve(f,wanted,4);if(wanted>f.field4)bytes(f.field0).fill(0,f.field4*4,wanted*4);f.field4=wanted;
+   const random=world.nextRandom;if(typeof random!=='function')fail('nextRandom');
+   for(let j=oldCount;j<f.field4;j++){const level=p.field30,sample=random.call(world);if(!Number.isInteger(sample)||sample<0||sample>32767)fail('CRT rand');data(f.field0).setInt32(j*4,(sample>>2)%(level+1)-Math.trunc(level/2),true);}
+  }
+  for(let y=p.field2c-1;y>=0;y--){let d=data(v.field0);d.setInt32(y*8,(d.getInt32(y*8,true)+data(f.field0).getInt32(y*4,true))|0,true);d=data(v.field0);d.setInt32(y*8+4,(d.getInt32(y*8+4,true)+data(f.field0).getInt32(y*4,true))|0,true);}
+ }
+ return {constructGlobals,bounds,raster,reserve};
+}

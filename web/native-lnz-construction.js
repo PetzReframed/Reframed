@@ -1,5 +1,6 @@
 import { createNativeCartesianPoseState } from "./native-cartesian-pose-cache.js";
 import { createNativeBallStateConstruction } from "./native-ball-state-construction.js";
+import { createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE } from './native-resource-library.js';
 import { createNativeReferenceLink } from "./native-reference-link.js";
 import { createNativeTextureOwnership } from "./native-texture-ownership.js";
 import { createNativeLnzFurLifecycle } from "./native-lnz-fur-lifecycle.js";
@@ -242,7 +243,9 @@ export function createNativeLnzConstruction(world) {
     if (source === null) lnz.field8b8 = null;
     else {
       object(source, "source object or explicit null");
-      const value = call("invokeNativeLnzSourceVirtual8", source);
+      const value = world.invokeNativeLnzSourceVirtual8 === undefined &&
+        [NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE,NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE].includes(source.field0)
+        ? createNativeResourceLibrary(world).clone(source) : call("invokeNativeLnzSourceVirtual8", source);
       if (value !== null && (!value || typeof value !== "object")) fail("source virtual +8 pointer or null");
       lnz.field8b8 = value;
     }

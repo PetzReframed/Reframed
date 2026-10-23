@@ -1,3 +1,7 @@
+import { nativeScriptActionRecords } from "./native-script-action-storage.js";
+import { nativeStackWords } from "./native-stack-storage.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+
 // Original Petz 5.exe SHA-256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Bodies include final RET, exclude alignment; verified with PeFile/capstone:
@@ -35,6 +39,8 @@ export function createNativeActionTransitions(actor, world) {
     throw new Error("Native action transitions require actor.execution.");
   }
   const state = actor.execution;
+  const graph = (name, field) => nativeRuntimeMemoryFor(actor)
+    ? nativeStackWords(state[field]) : actor.stackReset?.neutralGraph?.[name];
   const fail = message => { throw new Error(`Native action transitions ${message}.`); };
   const integer = (value, name, low = -2147483648, high = 2147483647) => {
     if (!Number.isInteger(value) || value < low || value > high) fail(`require signed ${name}`);
@@ -56,17 +62,17 @@ export function createNativeActionTransitions(actor, world) {
     let table, index;
     if (from < count) {
       if (to < count) {
-        table = actor.stackReset?.neutralGraph?.normalWords;
+        table = graph("normalWords", "field33c8");
         index = (Math.imul(count, from) + to) | 0;
       } else {
         const extra = read("field33f0");
-        table = actor.stackReset?.neutralGraph?.normalToSpecialWords;
+        table = graph("normalToSpecialWords", "field33d4");
         index = (Math.imul(extra, from) + to - 20000) | 0;
       }
     } else {
       const column = to < count ? to : (to + count - 20000) | 0;
       const stride = (read("field33f0") + count) | 0;
-      table = actor.stackReset?.neutralGraph?.specialWords;
+      table = graph("specialWords", "field33e0");
       index = (Math.imul(stride, (from - 20000) | 0) + column) | 0;
     }
     return cell(table, (index << 2) >> 2, "neutral graph");
@@ -75,7 +81,7 @@ export function createNativeActionTransitions(actor, world) {
   // the next graph lookup: callbacks/getters may replace the table meanwhile.
   const actionPointer = id => {
     const normal = id < read("field33a4");
-    const table = normal ? actor.stackReset?.normalActions : actor.stackReset?.specialActions;
+    const table = nativeScriptActionRecords(normal ? actor.stackReset?.normalActions : actor.stackReset?.specialActions);
     return { table, index: ((normal ? id : (id - 100000) | 0) << 5) >> 5 };
   };
   const actionField = (pointer, field) => {

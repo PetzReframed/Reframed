@@ -1,3 +1,5 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativePetAdultSound} from './native-pet-adult-sound.js';
 import { randomSample } from "./goal-selection.js";
 
 // ScriptSprite::HandleCallbacks [481bd0,481c19), PetSprite [57e250,57e29d).
@@ -14,6 +16,7 @@ export function createNativeScriptCallbacks(actor, world) {
     return value;
   };
   const call = (name, ...args) => {
+    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)&&name==="canSoundAdult")return createNativePetAdultSound(world).test(actor);
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     const result = world[name](actor, ...args);
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);

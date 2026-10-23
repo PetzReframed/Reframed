@@ -116,7 +116,12 @@ export function createNativeGenomeLnz(actor, world) {
     try {
       construction.reset(temporary);
       status = exists(memory, path);
-      if (status === 0) loading.loadWithSections(temporary, path, seed, 0, temporary.field8b0);
+      if (status === 0) {
+        //4703c0 passes the actual ANSI filename buffer to470570. The full
+        // normal-breed path reaches raw_ loading; a JS string is not that pointer.
+        const filename = Uint8Array.from([...path].map(character => character.charCodeAt(0)).concat(0));
+        loading.loadWithSections(temporary, filename, seed, 0, temporary.field8b0);
+      }
     } catch (error) {
       if (Number.isInteger(error?.nativeCode)) createNativeMemoryDestruction(world).destroy(memory);
       throw error;

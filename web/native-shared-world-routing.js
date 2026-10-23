@@ -1,0 +1,317 @@
+import {nativeStarterToyHostKind} from './native-adoption-starter-toy-construction.js';
+import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {NATIVE_HART_TABLES} from './native-hart-construction.js';
+import {nativeAdoptionBackgroundKind,getNativeAdoptionBackgroundTables,isNativeAdoptionBackgroundHostTable,nativeAdoptionBackgroundHostKind} from './native-adoption-background-construction.js';
+import {createNativeAdoptionBackgroundUpdate} from './native-adoption-background-update.js';
+import {nativeAdoptionBallHostKind} from './native-adoption-ball-construction.js';
+import {createNativeAdoptionBallUpdate} from './native-adoption-ball-update.js';
+import {createNativeWorldUpdate} from './native-world-update.js';
+import { isNativeAdoptionSpriteTable, NATIVE_ADOPTION_SPRITE_TABLES } from './native-adoption-sprite-construction.js';
+import { NATIVE_DOOR_TABLES } from './native-adoption-door.js';
+import { createNativeBreedConstruction } from './native-breed-construction.js';
+import { createNativeResourceModuleRegistry, loadNativeStartupResources } from './native-texture-resources.js';
+import { createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE,
+  NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE } from './native-resource-library.js';
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { NATIVE_UTILITY_SPRITE_VTABLES } from './native-pet-utility-sprites.js';
+import { NATIVE_AREA_TABLES } from './native-area-construction.js';
+import { createNativeHostInitialization } from './native-host-initialization.js';
+import { nativeStartupNonpetId } from './native-pet-startup-world-references.js';
+import { createNativePetStateVirtuals } from './native-pet-state-virtuals.js';
+import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
+import { createNativeRawFrameHost } from './native-raw-frame-groups.js';
+import { createNativeHeapFrameGeometry } from './native-heap-frame-geometry.js';
+import { createNativeBallzAlignment } from './native-ballz-alignment.js';
+import { createNativeFrameConstraints } from './native-frame-constraints.js';
+import { createNativeBallzMorphology } from './native-ballz-morphology.js';
+
+// Composition only: callback ABIs and native bodies remain in their recovered
+// modules. Factories never overwrite each other or the world's platform/RNG
+// services. DLL RVAs alone are not identities. An actor's CURRENT canonical root
+// selects virtual callbacks; captured Host tables select their original body.
+// Globals, resource libraries, secondary receivers and two-actor relationship
+// queries are deliberately separate from the explicit actor-first ABI below.
+const actorServices = Object.freeze([
+  'initializeNativeBreedNormal', 'initializeNativeBreedVariant', 'loadNativeBreedBanner',
+  'initializePetStartupBreedValues', 'getPetStartupPersonality', 'getPetStartupTrickSpecies',
+  'getPetStartupSpecies', 'getAdjValue', 'pushPetStartupUAction', 'pushStoredAction',
+  'virtualPushStoredAction', 'getPrimaryActionWords', 'pushTransitionToNeutralPos',
+  'dispatchPettingGoal', 'dispatchPettingPlan', 'isPetStartupGenomeDog', 'isPetStartupGenomeCat',
+  'getPetStartupGenomeBreed', 'invokePetStartupCreateGenome', 'setPetStartupSpriteGene',
+  'setPetStartupBehaviorGene', 'percentChance', 'petStartupChance', 'mapPetStartupTraitToRange',
+  'initializePetStartupPetzInfo', 'getPetStartupYoungAge', 'loadPetLinezFileStuff',
+  'reloadPetLnzGeometry', 'getPetLnzBreedIndex', 'loadPetStartupPetzInfo', 'getPetLnzFlag3e14',
+  'queueFrameUpdateAlignment', 'queueStackWords', 'compressStack', 'getStackVerbOperandCount', 'skipStackOperands',
+  'resolveStackRand', 'resetStackFudger', 'setAction', 'resetScriptInitialization',
+  'loadPetStartupBiorhythms', 'initPetStartupDramaManager', 'computePetStartupMatchmakerID',
+  'getPetStartupMatchmakerSpecies', 'getPetStartupMatchmakerTrait', 'isPetStartupMatchmakerMature',
+  'isPetStartupRecentlyMated', 'canPetStartupBreed', 'getPetFrameUpdateTick',
+  'getFrameUpdateDrawRect', 'saveStackPlaybackReference', 'stepStackCommands',
+  'executePrimaryActionCommand', 'updateFrameUpdateFrame', 'internalUpdateFudger',
+  'publishFrameUpdateRect', 'getGazeDrawRect', 'stepSecondaryStackCommands',
+]);
+const specialServices = ['isAlpoInitializationPet', 'getAlpoInitializationId', 'setAdjValue',
+  'isPersonalityRelationshipPet', 'getPersonalityRelationshipId',
+  'castNativeHost', 'initNativeHostOptions', 'setNativeHostOnceOnly',
+  'invokeNativePetStateVirtual', 'invokeNativeStateTargetVirtual', 'dispatchWorldSpriteUpdate'];
+const pointServices = ['getFrameUpdateHoldPoint', 'frameUpdateCompare58', 'frameUpdateCompare54', 'getFrameUpdateTargetRect', 'frameUpdatePointC0', 'frameUpdatePointC4'];
+const sharedKernelServices = [
+  'morphAddedBallz',
+  'allocateRawMemory', 'freeRawMemory', 'destroyRawMemory',
+  'constrainFrameUpdateRect', 'contactFrameUpdate',
+  'getFrameUpdateAlignment', 'getRawFrameNode', 'getFrameDataNode', 'getRawFrameMemory',
+  'getRawFrameErrorState', 'getFrameDataErrorState', 'getRawFrameGenerationState', 'lockRawFrameMemory', 'unlockRawFrameMemory',
+  'allocateRawFrameGroup', 'loadRawFrameGroup', 'destroyRawFrameGroup', 'touchRawFrameGroup',
+  'getRawModificationHeader', 'getRawFramePointer', 'modifyRawBallzData', 'acquireRawFrame', 'releaseRawFrame',
+  'copyCartesianPoseRetainedState', 'getCartesianPoseRetainedState', 'linkCartesianPoseRetainedState',
+  'computeCartesianPoseGeometry', 'computeCartesianPoseBounds', 'releaseCartesianPoseRawFrame',
+  'getFrameGeometryResources', 'getStackPlaybackResources', 'getFrameGeometryBallCount', 'getFrameGeometryDefaultGlueBall',
+  'getFrameGeometryData', 'loadFrameGeometryRawFrame', 'releaseFrameGeometryRawFrame',
+  'getFrameGeometryDrawRect', 'getFrameGeometryPose', 'getRawFrameAlignment', 'extendCatLegs', 'extendDogLegs',
+  'moveRawBallz', 'projectRawBallz', 'updateRawFrameAlignment', 'extendRawBody', 'extendRawLegs',
+  'extendRawFace', 'enlargeRawHead', 'extendRawEars', 'enlargeRawFeet', 'getGazeBallOffset',
+  'moveStackPlaybackRect', 'checkStackPlaybackAlignment', 'getStackPlaybackGlueBall',
+  'moveStackPlaybackRectBall', 'makeFocusRect', 'makeFocusRectBall',
+];
+//Only constructor-owned identities enter the shared Alpo bodies. A matching
+//foreign DLL address is insufficient, including ENV's preferred image address.
+const genericAlpoId = actor => {
+  const table = actor?.execution?.field0;
+  return table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : table === NATIVE_UTILITY_SPRITE_VTABLES.root ? 211
+    : isNativeAdoptionSpriteTable(table) ? 200 : table === NATIVE_DOOR_TABLES.root ? 204 : null;
+};
+const fail = name => { throw new Error(`Native shared world routing requires ${name}.`); };
+const nil = value => value === null || value === 0;
+const signed = value => {
+  if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) fail('signed DWORD');
+  return value;
+};
+
+export function createNativeSharedWorldRouting(world, memory, { moduleRegistry = createNativeResourceModuleRegistry() } = {}) {
+  const factories = new Map(), roots = new Map(), hosts = new Map(), actors = new WeakMap(), hostOwners = new WeakMap();
+  const libraries = new WeakMap(), externalModules = new Map(), externalLeases = new Map();
+  const knownServices = new Set([...actorServices, ...specialServices, ...pointServices, ...sharedKernelServices]);
+  const own = value => { if (nativeRuntimeMemoryFor(value) !== memory) fail('receiver in this world heap'); return value; };
+  const utility = actor => actor?.execution?.field0 === NATIVE_UTILITY_SPRITE_VTABLES.root;
+  const area = host => host?.field0 === NATIVE_AREA_TABLES.root || host?.field0 === NATIVE_AREA_TABLES.crib;
+  const genericHostTables = [NATIVE_HART_TABLES.host, NATIVE_ADOPTION_SPRITE_TABLES.update, NATIVE_DOOR_TABLES.update];
+  function embeddedOwner(actor, host) {
+    own(actor); own(host);
+    if (actor?.execution?.field3430 !== host || memory.owner(host) !== memory.owner(actor) ||
+        memory.bytes(host).byteOffset - memory.bytes(actor).byteOffset !== 0x3430) fail('native Host receiver at owner+3430');
+  }
+  function genericHost(actor, host) {
+    if(host?.field0===NATIVE_HART_TABLES.host){embeddedOwner(actor,host);return true;}
+    const root = actor?.execution?.field0;
+    const expected = nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
+      : root === NATIVE_DOOR_TABLES.root ? NATIVE_DOOR_TABLES.update : null;
+    if (expected === null) return false;
+    embeddedOwner(actor, host);
+    if (host.field0 !== expected) fail('canonical Adoption/Door Host table');
+    return true;
+  }
+  function factoryFor(actor) {
+    own(actor);
+    if (!actors.has(actor)) fail('registered actor owner');
+    const factory = roots.get(actor.execution.field0);
+    if (!factory) fail('live canonical breed root table');
+    return factory;
+  }
+  function invoke(factory, name, ...args) { return factory.hostServices[name](...args); }
+  function nonpet(actor) {
+    own(actor);
+    return utility(actor) ? 211 : nativeStartupNonpetId(actor);
+  }
+  function libraryProvider(value) { return libraries.get(value); }
+  function libraryCall(name, value, ...args) {
+    const provider = libraryProvider(value);
+    if (provider) {
+      const result = provider.hostServices[name].call(world, value, ...args);
+      if (result?.then) fail(`synchronous ${name}`);
+      if ((name === 'getRawMemoryLibrary' || name === 'cloneNativeResourceLibraryVirtual') && !nil(result)) libraries.set(result, provider);
+      if (name === 'deleteRawMemoryLibrary' && (args[0] & 1)) libraries.delete(value);
+      return result;
+    }
+    if (![NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE].includes(value?.field0)) fail('registered library or native library table');
+    own(value);
+    const operations = createNativeResourceLibrary(world);
+    if (name === 'getRawMemoryLibrary') return operations.clone(value);
+    if (name === 'getRawMemoryLibraryHandles') return operations.handles(value);
+    if (name === 'deleteRawMemoryLibrary') return operations.deleteLibrary(value, ...args);
+    fail('foreign-library virtual implementation');
+  }
+  const hostServices = {
+    ...createNativeFramePointVirtuals(world).hostServices,
+    ...createNativeRawFrameHost(world).hostServices,
+    ...createNativeHeapFrameGeometry(world).actorHostServices,
+    ...createNativeBallzAlignment(world).hostServices,
+    ...createNativeFrameConstraints(world).hostServices,
+    ...createNativeBallzMorphology(world).hostServices,
+    ...Object.fromEntries(actorServices.map(name => [name, (actor, ...args) => invoke(factoryFor(actor), name, actor, ...args)])),
+    dispatchWorldSpriteUpdate(actor, host, slot, capturedTable = host?.field0) {
+      own(actor); own(host);
+      if(nativeStarterToyHostKind(capturedTable)==='milk'&&(slot===0||slot===4)){
+        embeddedOwner(actor,host);
+        const base=createNativeWorldUpdate(null,world).updateScenePhase;
+        return slot===0?createNativeAlpoUpdatePhases(actor,world,base,createNativeToyUpdateVirtuals(world)).runInputPhase():createNativePetUpdatePhases(actor,world,base).runHistoryPhase();
+      }
+      if(nativeAdoptionBallHostKind(capturedTable)==='yarn'){
+        embeddedOwner(actor,host);
+        return createNativeAdoptionBallUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+      }
+      if(nativeAdoptionBackgroundHostKind(capturedTable)){
+        embeddedOwner(actor,host);
+        return createNativeAdoptionBackgroundUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+      }
+      if (hostOwners.get(host) !== actor || actor.execution.field3430 !== host) fail('registered native update owner');
+      const factory = hosts.get(capturedTable);
+      if (!factory) fail('canonical captured update table');
+      // The secondary table selects the imported body even if callbacks have
+      // changed the actor root or the live secondary table after capture.
+      return invoke(factory, 'dispatchWorldSpriteUpdate', actor, host, slot, capturedTable);
+    },
+    invokeNativePetStateVirtual(actor, table, slot, ...args) {
+      own(actor); return createNativePetStateVirtuals(world).invoke(actor, table, slot, ...args);
+    },
+    invokeNativeStateTargetVirtual(actor, slot, ...args) {
+      own(actor); return createNativePetStateVirtuals(world).target(actor, slot, ...args);
+    },
+    isAlpoInitializationPet(actor) {
+      own(actor);
+      if (genericAlpoId(actor) !== null) return false;
+      return invoke(factoryFor(actor), 'isAlpoInitializationPet', actor);
+    },
+    getAlpoInitializationId(actor) {
+      own(actor);
+      return genericAlpoId(actor) ?? invoke(factoryFor(actor), 'getAlpoInitializationId', actor);
+    },
+    setAdjValue(actor, index, value) {
+      own(actor);
+      if (genericAlpoId(actor) === null) return invoke(factoryFor(actor), 'setAdjValue', actor, index, value);
+      actor.execution[`field${(0x3ac4 + signed(index) * 4).toString(16)}`] = signed(value);
+      return value;
+    },
+    isPersonalityRelationshipPet(actor, target) {
+      if (nonpet(actor) === null) factoryFor(actor);
+      if (nil(target)) return false;
+      if (nonpet(target) !== null) return false;
+      factoryFor(target); return true;
+    },
+    getPersonalityRelationshipId(actor) {
+      return nonpet(actor) ?? invoke(factoryFor(actor), 'getPersonalityRelationshipId', actor);
+    },
+    castNativeHost(actor, host, type) {
+      own(host);
+      if (area(host)) {
+        if (type === 'Area') return host;
+        if (type === 'AlpoSprite') return null;
+        fail('verified Area/AlpoSprite RTTI target');
+      }
+      if (genericHost(actor, host)) {
+        if (type === 'Area') return null;
+        if (type === 'AlpoSprite') return actor;
+        fail('verified Area/AlpoSprite RTTI target');
+      }
+      const owner = hostOwners.get(host);
+      if (!owner) fail('registered embedded Host owner');
+      own(owner);
+      if (owner.execution.field3430 !== host || !hosts.has(host.field0)) fail('canonical owning module Host');
+      if (type === 'Area') return null;
+      if (type === 'AlpoSprite') return owner;
+      fail('verified Area/AlpoSprite RTTI target');
+    },
+    initNativeHostOptions(actor, host) {
+      own(host);
+      if (area(host)) return createNativeHostInitialization(actor, world).initOptions(host);
+      if (genericHost(actor, host)) return createNativeHostInitialization(actor, world).initOptions(host);
+      const owner = hostOwners.get(host);
+      if (!owner) fail('registered embedded Host owner');
+      own(owner);
+      if (owner.execution.field3430 !== host || !hosts.has(host.field0)) fail('canonical owning module Host');
+      return createNativeHostInitialization(owner, world).initOptions(host);
+    },
+    setNativeHostOnceOnly(actor, host, value, explicit, capturedTable) {
+      own(host);
+      if (capturedTable === NATIVE_AREA_TABLES.root || capturedTable === NATIVE_AREA_TABLES.crib) return;
+      if ((genericHostTables.includes(capturedTable)||isNativeAdoptionBackgroundHostTable(capturedTable))) { embeddedOwner(actor, host); return; }
+      own(actor);
+      if (!actors.has(actor) || actor.execution.field3430 !== host) fail('registered owning actor and embedded Host');
+      const factory = hosts.get(capturedTable);
+      if (!factory) fail('canonical captured Host table');
+      return invoke(factory, 'setNativeHostOnceOnly', actor, host, value, explicit, capturedTable);
+    },
+    ...Object.fromEntries(['cloneNativeResourceLibraryVirtual', 'getNativeResourceLibraryHandlesVirtual',
+      'deleteNativeResourceLibraryVirtual', 'getRawMemoryLibrary', 'getRawMemoryLibraryHandles',
+      'deleteRawMemoryLibrary'].map(name => [name, (value, ...args) => libraryCall(name, value, ...args)])),
+    findResource(module, name, type) {
+      return (externalModules.get(module)?.hostServices ?? moduleRegistry.hostServices).findResource(module, name, type);
+    },
+    sizeofResource(module, resource) {
+      return (externalModules.get(module)?.hostServices ?? moduleRegistry.hostServices).sizeofResource(module, resource);
+    },
+    loadResource(module, resource) {
+      const provider = externalModules.get(module);
+      const lease = (provider?.hostServices ?? moduleRegistry.hostServices).loadResource(module, resource);
+      if (provider) externalLeases.set(lease, provider);
+      return lease;
+    },
+    lockResource(lease) { return (externalLeases.get(lease)?.hostServices ?? moduleRegistry.hostServices).lockResource(lease); },
+    freeResource(lease) {
+      const result = (externalLeases.get(lease)?.hostServices ?? moduleRegistry.hostServices).freeResource(lease);
+      externalLeases.delete(lease); return result;
+    },
+  };
+  Object.freeze(hostServices);
+  function registerActor(actor, factory) {
+    if (!nil(actor) && actor.execution) {
+      own(actor); actors.set(actor, factory); hostOwners.set(actor.execution.field3430, actor);
+    }
+    return actor;
+  }
+  async function registerStartupProvider(provider) {
+    if (provider?.moduleRegistry !== moduleRegistry || !provider.breedModuleBytes) fail('startup provider using the shared module registry');
+    libraries.set(provider.library, provider);
+    const module = provider.modules[0];
+    if (!factories.has(module)) {
+      const pending = (async () => {
+        let factory;
+        const scopedWorld = new Proxy(world, {
+          get(target, name, receiver) {
+            // Calico/Tabby capture the actual imported setter before chance.
+            // Let the recovered dispatcher recognize that exact function and
+            // retain its body across a callback that changes the live table.
+            if (name === 'setPetStartupBehaviorGene' && factory && target[name] === hostServices[name]) return factory.hostServices[name];
+            return Reflect.get(target, name, receiver);
+          },
+        });
+        factory = await createNativeBreedConstruction(module, provider.breedModuleBytes, memory, scopedWorld);
+        for (const name of Object.keys(factory.hostServices)) if (!knownServices.has(name)) fail(`explicit ABI classification for ${name}`);
+        roots.set(factory.tables.root, factory); hosts.set(factory.tables.update, factory);
+        return Object.freeze({ ...factory,
+          construct: () => registerActor(factory.construct(), factory),
+          getSprite: (info, library) => registerActor(factory.getSprite(info, library), factory),
+        });
+      })();
+      factories.set(module, pending);
+      try { await pending; } catch (error) { factories.delete(module); throw error; }
+    }
+    return Object.freeze({ provider, factory: await factories.get(module) });
+  }
+  function registerResourceProvider(provider) {
+    if (!provider?.module || !provider.hostServices) fail('explicit resource provider/module');
+    for (const name of ['findResource', 'sizeofResource', 'loadResource', 'lockResource', 'freeResource']) {
+      if (typeof provider.hostServices[name] !== 'function') fail(`resource provider ${name}`);
+    }
+    if (externalModules.has(provider.module) && externalModules.get(provider.module) !== provider) fail('unchanging external module owner');
+    externalModules.set(provider.module, provider);
+  }
+  return Object.freeze({ moduleRegistry, hostServices, factoryFor, registerStartupProvider, registerResourceProvider,
+    install() { Object.assign(world, hostServices); },
+    async loadBreed(options) {
+      const provider = await loadNativeStartupResources({ ...options, moduleRegistry });
+      return registerStartupProvider(provider);
+    },
+  });
+}
+

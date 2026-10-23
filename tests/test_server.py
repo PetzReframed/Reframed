@@ -84,14 +84,21 @@ class TestStore:
 
 class ServerTests(unittest.TestCase):
     def test_native_startup_import_dependencies_are_served(self):
-        pending = ["/native-pet-bootstrap.js", "/native-breed-dispatch.js", "/native-shell-construction.js", "/native-area-construction.js"]
+        pending = ["/native-pet-bootstrap.js", "/native-breed-construction.js", "/native-shell-construction.js",
+                   "/native-area-construction.js", "/native-cursor-construction.js", "/native-petz-info-owned-destruction.js",
+                   "/native-lnz-destruction.js", "/native-shell-timer.js", "/native-breed-load-info.js",
+                   "/native-banner-crt.js", "/native-adoption-resources.js",
+                   "/native-adoption-sprite-initialization.js", "/native-download-area-loading.js",
+                   "/native-adoption-area-initialization.js", "/native-toy-resources.js", "/browser-surface-platform.js",
+                   "/browser-message-platform.js", "/browser-palette-platform.js", "/native-display-surface.js",
+                   "/native-starter-toy-factory.js", "/native-download-registry.js", "/native-download-loading.js"]
         visited = set()
         while pending:
             route = pending.pop()
             if route in visited:
                 continue
             visited.add(route)
-            self.assertIn(route, STATIC, f"Missing startup module route: {route}")
+            self.assertTrue(route in STATIC, f"Missing startup module route: {route}")
             filename, content_type = STATIC[route]
             self.assertIn("javascript", content_type)
             source = (WEB_ROOT / filename).read_text(encoding="utf-8")
@@ -250,6 +257,21 @@ class ServerTests(unittest.TestCase):
                      "/native-stack-destruction.js", "/native-area-construction.js", "/native-area-registration.js",
                      "/native-shell-construction.js",
                      "/native-sound-mixer.js", "/native-pet-startup-info.js",
+                     "/native-pet-startup-world-references.js", "/native-cursor-construction.js",
+                     "/native-petz-info-owned-destruction.js", "/native-lnz-destruction.js",
+                     "/native-alpo-draw-point.js", "/native-script-action-storage.js", "/native-pet-manager-storage.js",
+                     "/native-goal-history.js",
+                     "/native-pet-goal-dispatch.js", "/native-behavior-registry.js", "/native-behavior-registry-data.js",
+                     "/native-pet-state-dispatch.js",
+                     "/native-pet-state-virtuals.js",
+                     "/native-pet-state-gaze.js", "/native-shared-world-routing.js",
+                     "/native-frame-update-virtuals.js",
+                     "/native-frame-point-virtuals.js",
+                     "/native-ball-group-master.js", "/native-ballz-alignment.js",
+                     "/native-raw-frame-groups.js", "/native-heap-frame-geometry.js",
+                     "/native-frame-constraints.js",
+                     "/native-ballz-morphology.js",
+                     "/native-shell-timer.js",
                      "/native-pet-new-info.js",
                      "/native-pet-trick-selection.js",
                      "/native-trait-mapping.js",
@@ -505,6 +527,61 @@ class ServerTests(unittest.TestCase):
             with self.fetch("/api/native-texture-resources/cat-test") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing original BMP resource"})
+
+    def test_native_startup_resources_contract(self):
+        payload = {"scope": "breed-startup-resources", "breedModule": {"encoded": "fixture"}}
+        with patch("petz.server.native_startup_resource_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-startup-resources/cat-test") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            packet.assert_called_once()
+            for path, code in (
+                    ("/api/native-startup-resources/unknown", 404),
+                    ("/api/native-startup-resources/cat-test/extra", 404),
+                    ("/api/native-startup-resources/..%2fprivate", 404),
+                    ("/api/native-startup-resources/cat-test?path=private", 400)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_startup_resource_packet", side_effect=AssetError("Missing startup resource")):
+            with self.fetch("/api/native-startup-resources/cat-test") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing startup resource"})
+
+    def test_native_adoption_resources_contract(self):
+        payload = {"version": 1, "scope": "adoption-startup-resources", "modules": []}
+        with patch("petz.server.native_adoption_resource_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-adoption-resources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-adoption-resources?path=private", 400),
+                               ("/api/native-adoption-resources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_adoption_resource_packet", side_effect=AssetError("Missing adoption resource")):
+            with self.fetch("/api/native-adoption-resources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing adoption resource"})
+
+    def test_native_toy_resources_contract(self):
+        payload = {"version": 1, "scope": "adoption-toy-resources", "modules": []}
+        with patch("petz.server.native_toy_resource_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-toy-resources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-toy-resources?path=private", 400),
+                               ("/api/native-toy-resources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_toy_resource_packet", side_effect=AssetError("Missing starter toy resource")):
+            with self.fetch("/api/native-toy-resources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing starter toy resource"})
 
     def test_native_lnz_resources_contract(self):
         with self.fetch("/api/native-lnz-resources/cat-test") as response:

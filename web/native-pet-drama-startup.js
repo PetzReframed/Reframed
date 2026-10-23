@@ -125,5 +125,11 @@ export function createNativePetDramaStartup(actor, world) {
     temporary.field0=table;
     if(!nil(temporary.field8.field0))free(temporary.field8.field0);
   }
-  return {initialize,append};
+  //42de20, reached by PetSprite4d067a; count and allocation captured once.
+  function destroyVector(vector = record(record(actor?.execution).field4bc0)) {
+    const count=signed(vector.field4)>>>0, storage=vector.field0;
+    for(let i=0;i<count;i++)destroy(rowAt(storage,i));
+    if(!nil(vector.field0)){free(vector.field0);vector.field0=null;}
+  }
+  return {initialize,append,destroyVector};
 }

@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
+import { createNativeAreaStorage } from '../web/native-area-construction.js';
+import { createNativeAreaUpdate } from '../web/native-area-update.js';
+
+function fixture() {
+  const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
+  const area = createNativeAreaStorage(heap, heap.hostServices.allocateNativePetConstruction(0xaf4));
+  const shell = heap.hostServices.allocateNativePetConstruction(0x800), calls = [];
+  const world = { global66a240: null, getScriptCallbackGlobals: () => shell };
+  const base = (receiver, slot) => { assert.equal(receiver, area); calls.push(slot); };
+  return { heap, area, shell, calls, world, update: createNativeAreaUpdate(world, base) };
+}
+test('Area RunUpdate executes child phase before real media state and retains transition on missing consumer', () => {
+  const f = fixture(); f.area.field6a4 = -1;
+  f.world.applyNativeAreaMediaTransition = () => { throw new Error('applyNativeAreaMediaTransition boundary'); };
+  assert.throws(() => f.update.runUpdate(f.area), /applyNativeAreaMediaTransition/);
+  assert.deepEqual(f.calls, [8]);
+  assert.equal(f.area.field9c4, 1); assert.equal(f.area.flag9c8, 1);
+  assert.equal(f.area.field6a4, -1);
+});
+test('inactive media and absent special sprite finish; visibility loop reloads count and captured child table', () => {
+  const f = fixture(); f.shell[0x3ef] = 1;
+  const first = { execution: { field0: {} } }, second = { execution: { field0: {} } };
+  const vector = f.heap.hostServices.allocateNativePetConstruction(8);
+  f.heap.pointerWords(vector)[0] = first; f.heap.pointerWords(vector)[1] = second;
+  f.area.field680 = vector; f.area.field684 = 2;
+  f.world.invokeNativeAreaUpdateVirtual = (actor, table, slot, flag) => {
+    assert.equal(actor, first); assert.equal(table, first.execution.field0);
+    assert.equal(slot, 0x2dc); assert.equal(flag, 1); f.area.field684 = 0;
+  };
+  f.update.runUpdate(f.area);
+  assert.deepEqual(f.calls, [8]); assert.equal(f.area.flag68c, 1);
+});
+test('first-visit notice preserves uninitialized middle DWORD and native option ordering', () => {
+  const f = fixture(); f.area.field32a.set(new TextEncoder().encode('Wild West'));
+  f.world.global6587d0 = 1;
+  f.world.readNativeAreaHelpOption = (owner, key, cell, size, mode, zero) => {
+    assert.deepEqual([key, cell[0], size, mode, zero], ['WildWest Help', 0, 4, 3, 0]);
+    f.calls.push('read');
+  };
+  f.world.writeNativeAreaHelpOption = (owner, key, cell) => {
+    assert.equal(cell[0], 1); f.calls.push('write');
+  };
+  f.world.getNativeAreaNoticeScratch = size => new Uint8Array(size).fill(0xa5);
+  f.world.queueNativeAreaNotice = (owner, bytes) => {
+    assert.deepEqual([...new Uint32Array(bytes.buffer)], [16, 0xa5a5a5a5, 0]); f.calls.push('notice');
+  };
+  f.update.runUpdate(f.area);
+  assert.deepEqual(f.calls, [8, 'read', 'write', 'notice']);
+  assert.equal(new DataView(f.shell.buffer).getInt32(0x758, true), 0x20b3);
+});

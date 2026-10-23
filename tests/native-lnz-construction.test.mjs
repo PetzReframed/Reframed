@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { createNativeLnzConstruction, NATIVE_LNZ_VTABLES } from "../web/native-lnz-construction.js";
 import { constructNativePetzInfo } from "../web/native-petz-info-construction.js";
 import { createNativeCartesianPoseState } from "../web/native-cartesian-pose-cache.js";
+import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
+import { createNativeLnzStorage } from '../web/native-lnz-storage.js';
+import { createNativeResourceLibrary, createBorrowedNativeResourceLibrary } from '../web/native-resource-library.js';
 
 function fixture(overrides = {}) {
   let token = 0xf0000000;
@@ -29,6 +32,15 @@ function constructed(f = fixture()) {
   f.api.construct(lnz, null);
   return { ...f, lnz };
 }
+
+test('known shared native resource library clones through its real virtual8 without a source callback',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices};
+ const libraries=createNativeResourceLibrary(world),module={},source=createBorrowedNativeResourceLibrary([module]);
+ const lnz=createNativeLnzStorage(heap,world.allocateNativePetConstruction(0x1e274));
+ createNativeLnzConstruction(world).construct(lnz,source);
+ assert.notEqual(lnz.field8b8,source);assert.equal(libraries.handles(lnz.field8b8)[0],module);
+ assert.equal(source.field8,0); assert.equal(lnz.field8b8.field14,2); libraries.deleteLibrary(lnz.field8b8,1); assert.equal(source.field8,0); assert.deepEqual(libraries.handles(source),[module,null]);
+});
 
 test("46d9c0 null source constructs only actual members, with exact allocation order", () => {
   const f = fixture();

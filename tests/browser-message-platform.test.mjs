@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createBrowserMessagePlatform} from '../web/browser-message-platform.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeShellTimer} from '../web/native-shell-timer.js';
+
+function fixture(){
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),jobs=new Map(),received=[];let time=0,next=0,point={x:-23,y:47};
+ const platform=createBrowserMessagePlatform(memory,{now:()=>time,getCursorPosition:()=>point,schedule:(fn,delay)=>{const id=++next;jobs.set(id,{fn,at:time+delay});return id;},cancel:id=>jobs.delete(id)});
+ const hwnd=platform.createWindow(msg=>received.push(msg)),host=platform.hostServices;
+ const run=()=>{const job=[...jobs.entries()].sort((a,b)=>a[1].at-b[1].at)[0];assert.ok(job,'scheduled task');assert.ok(job[1].at<=time,'task is due');jobs.delete(job[0]);job[1].fn();};
+ return {memory,platform,hwnd,host,jobs,received,run,advance:ms=>{time+=ms;},position:value=>{point=value;}};
+}
+test('overdue50ms timer delivers once and schedules the next interval without catch-up',()=>{
+ const f=fixture();assert.equal(f.host.setTimer(f.hwnd,1003,50,null),1003);assert.equal([...f.jobs.values()][0].at,50);
+ f.advance(10000);f.run();assert.equal(f.received.length,1);assert.deepEqual(f.received[0],{hwnd:f.hwnd,message:0x113,wParam:1003,lParam:0,time:10000,x:-23,y:47});
+ assert.equal([...f.jobs.values()][0].at,10050);f.advance(50);f.run();assert.equal(f.received.length,2);
+ f.host.killTimer(f.hwnd,1003);assert.equal(f.jobs.size,0);f.platform.dispose();
+});
+test('posted messages precede a due unsynthesized timer and preserve pointer/coordinate snapshots',()=>{
+ const f=fixture(),pointer=f.memory.hostServices.allocateNativePetConstruction(4),raw=new Uint8Array(32).fill(0xa5);
+ f.host.setTimer(f.hwnd,1003,50,0);f.advance(100);f.host.postMessageA(f.hwnd,0x867,-1,pointer);f.position({x:2,y:3});
+ assert.equal(f.host.peekMessageA(raw,null,0,0,0),true);const d=new DataView(raw.buffer);
+ assert.equal(f.memory.resolvePointer(d.getUint32(0,true)),f.hwnd);assert.equal(d.getUint32(4,true),0x867);assert.equal(d.getUint32(8,true),0xffffffff);
+ assert.equal(f.memory.resolvePointer(d.getUint32(12,true)),pointer);assert.equal(d.getUint32(16,true),100);assert.equal(d.getInt32(20,true),-23);assert.equal(d.getInt32(24,true),47);assert.deepEqual([...raw.slice(28)],[165,165,165,165]);
+ assert.equal(f.host.peekMessageA(raw,0,0,0,0),true);assert.equal(f.platform.diagnostics().queued,1);f.run();assert.equal(f.received[0].message,0x867);
+ f.run();assert.equal(f.received[1].message,0x113);assert.equal(f.received[1].x,2);assert.deepEqual(f.memory.stackDiagnostics(),{frames:0,bytes:0});
+ f.platform.dispose();f.memory.hostServices.freeNativePetConstruction(pointer);
+});
+test('Peek materializes one timer; KillTimer retains that message, but cancels an unsynthesized expiry',()=>{
+ const f=fixture(),raw=new Uint8Array(28);f.host.setTimer(f.hwnd,1003,50,null);f.advance(50);
+ f.host.peekMessageA(raw,null,0,0,0);f.advance(500);f.host.peekMessageA(raw,null,0,0,0);assert.equal(f.platform.diagnostics().queued,1);
+ assert.equal(f.host.killTimer(f.hwnd,1003),true);f.run();assert.equal(f.received.length,1);assert.equal(f.jobs.size,0);
+ f.host.setTimer(f.hwnd,1003,50,null);f.advance(80);assert.equal(f.host.killTimer(f.hwnd,1003),true);assert.equal(f.host.peekMessageA(raw,null,0,0,0),false);assert.equal(f.jobs.size,0);f.platform.dispose();
+});
+test('replacement resets deadline; window identity separates equal timer IDs and clamps intervals',()=>{
+ const f=fixture(),other=f.platform.createWindow(m=>f.received.push(m));f.host.setTimer(f.hwnd,1003,50,null);f.advance(40);f.host.setTimer(f.hwnd,1003,50,null);
+ f.host.setTimer(other,1003,1,null);assert.equal([...f.jobs.values()][0].at,50);f.advance(10);f.run();assert.equal(f.received[0].hwnd,other);
+ assert.equal(f.platform.destroyWindow(other),true);assert.equal([...f.jobs.values()][0].at,90);f.advance(40);f.run();assert.equal(f.received[1].hwnd,f.hwnd);
+ f.host.setTimer(f.hwnd,1003,0xffffffff,null);assert.equal([...f.jobs.values()][0].at,90+0x7fffffff);f.platform.dispose();assert.equal(f.jobs.size,0);
+});
+test('native fast mode posts one asynchronous continuation only after the queue empties',()=>{
+ const f=fixture();f.platform.destroyWindow(f.hwnd);const shell={flag29:0,flag3e6:0,flagb:1},options={field34:0,flag29:0},app={flag11:0,field4:0,field24:0,field0:[]};let updates=0;
+ const world={...f.host,getShlGlobals:()=>shell,getPetLifecycleGlobals:()=>options,updateNativeApplication402f30:()=>updates++,getNativeTimerMessageScratch:()=>new Uint8Array(28)},native=createNativeShellTimer(world);
+ shell.field544=f.platform.createWindow(msg=>{if(msg.message===0x113)native.dispatch(app);else f.received.push(msg);});native.start();f.advance(50);f.run();assert.equal(updates,1);assert.equal(f.platform.diagnostics().queued,1);
+ f.host.postMessageA(shell.field544,0x111,7,0);f.run();assert.equal(updates,2);assert.equal(f.platform.diagnostics().queued,1); // command suppresses another fast post
+ f.run();assert.equal(f.received.length,1);assert.equal(updates,2);f.advance(50);shell.flagb=0;f.run();assert.equal(updates,3);assert.equal(f.platform.diagnostics().queued,0);
+ native.stop();f.platform.dispose();assert.equal(f.jobs.size,0);
+});
+test('empty Peek preserves caller storage; removing a message prevents later dispatch',()=>{
+ const f=fixture(),raw=f.memory.registerStaticStorage(new Uint8Array(28).fill(0x5a));assert.equal(f.host.peekMessageA(raw,null,0,0,0),false);assert.ok(raw.every(x=>x===0x5a));
+ f.host.postMessageA(f.hwnd,0x111,1,0);assert.equal(f.host.peekMessageA(raw,null,0,0,1),true);assert.equal(f.platform.diagnostics().queued,0);assert.equal(f.jobs.size,0);assert.equal(f.received.length,0);
+ assert.throws(()=>f.host.peekMessageA(raw,null,0x113,0x113,0),/unfiltered/);assert.throws(()=>f.host.setTimer(f.hwnd,1003,50,()=>{}),/NULL TIMERPROC/);f.platform.dispose();
+});
+test('window procedure failure stops scheduling and retains the remaining queue for diagnosis',()=>{
+ const f=fixture(),error=new Error('unrecovered child'),bad=f.platform.createWindow(()=>{throw error;});f.host.postMessageA(bad,0x111,1,0);f.host.postMessageA(f.hwnd,0x111,2,0);
+ assert.throws(f.run,e=>e===error);assert.equal(f.jobs.size,0);assert.equal(f.platform.diagnostics().queued,1);assert.equal(f.platform.diagnostics().faulted,true);assert.throws(()=>f.host.postMessageA(f.hwnd,0x111,3,0),e=>e===error);
+ f.platform.dispose();assert.deepEqual(f.platform.diagnostics(),{windows:0,timers:0,queued:0,scheduled:false,faulted:true});
+});
+
+test('queued MSG stores pointer words without owning or dereferencing their allocation',()=>{
+ const f=fixture(),pointer=f.memory.hostServices.allocateNativePetConstruction(4),token=f.memory.token(pointer),raw=new Uint8Array(28);
+ f.host.postMessageA(f.hwnd,0x867,0,pointer);f.memory.hostServices.freeNativePetConstruction(pointer);
+ assert.equal(f.host.peekMessageA(raw,null,0,0,1),true);assert.equal(new DataView(raw.buffer).getUint32(12,true),token);assert.equal(f.jobs.size,0);f.platform.dispose();
+});

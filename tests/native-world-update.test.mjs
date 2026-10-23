@@ -19,8 +19,13 @@ test("world phases traverse constructed byte-backed Host actors with real ordina
     dispatchWorldSpriteUpdate(actor, receiver, phase) { events.push([actor, receiver, phase, world.global66a678]); },
     // Collision/render/change bodies are explicit boundaries in this traversal test.
     updateWorldSceneCollisions: () => events.push("collision"),
-    collectWorldFrameOutput: () => events.push("collect"),
-    publishWorldFrameOutput: () => events.push("publish"),
+    collectWorldFrameOutput: output => {
+      assert.equal(output.field0, manager.field58);
+      assert.equal(output.field4, manager.field5c);
+      assert.equal(heap.bytes(output).byteOffset, heap.bytes(manager).byteOffset + 0x58);
+      events.push("collect");
+    },
+    publishWorldFrameOutput: output => { assert.equal(output.field0, manager.field58); events.push("publish"); },
     resolveWorldSceneChanges: () => events.push("resolve"),
     global66a098: reference(), global66a088: reference(),
   };
@@ -236,7 +241,7 @@ test("countdown decrement wraps before signed comparison", () => {
 
 test("missing admission consumer fails after countdown decrement without random reset", () => {
   const f = fixture(); Object.assign(f.shell, { flag2b: 1, field370: 1 });
-  assert.throws(() => f.runtime.updateAdmission(), /runWorldAdmissionSelection/);
+  assert.throws(() => f.runtime.updateAdmission(), /allocateNativePetConstruction/);
   assert.equal(f.shell.field370, 0); assert.deepEqual(f.events, []);
 });
 

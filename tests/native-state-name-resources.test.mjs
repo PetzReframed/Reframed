@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { loadNativeStateNameResources } from "../web/native-state-name-resources.js";
 import { createNativePetStateNames } from "../web/native-pet-state-names.js";
+import { NATIVE_APPLICATION_STRING_INVENTORY } from '../web/native-application-string-inventory.js';
 
 const sourceSha256 = "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab";
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -23,6 +24,36 @@ function packet(original = false) {
 }
 const fetchPacket = value => async () => ({ ok: true, json: async () => value });
 const original = { skip: !process.env.PETZ_GAME_DIR };
+function applicationPacket(){
+  const value=packet(true),exe=readFileSync(join(process.env.PETZ_GAME_DIR,'Petz 5.exe'));
+  value.format='petz-native-state-names-v2';
+  value.resources.push(...NATIVE_APPLICATION_STRING_INVENTORY.map(row=>({...row,encoded:exe.subarray(row.offset,row.offset+row.size).toString('base64')})));
+  return value;
+}
+
+test('all executable string blocks retain canonical module ownership and exact bounded metadata',original,async()=>{
+  const value=applicationPacket(),runtime=await loadNativeStateNameResources({fetchImpl:fetchPacket(value)}),services=runtime.hostServices;
+  assert.equal(runtime.resources.length,99);assert.equal(runtime.diagnostics().sourceBytes,124346);
+  let exercised=0;
+  for(const row of value.resources.filter(row=>row.kind==='6')){
+    const resource=services.findResource(runtime.module,Number(row.name),6),lease=services.loadResource(runtime.module,resource),bytes=services.lockResource(lease);
+    assert.equal(digest(bytes),row.sha256);const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);let offset=0;
+    for(let index=0;index<16;index++){
+      const count=data.getUint16(offset,true);offset+=2;
+      const chars=Array.from({length:count},(_,i)=>data.getUint16(offset+i*2,true));offset+=count*2;
+      if(chars.some(char=>char>=128))continue;
+      const destination=new Uint8Array(2048).fill(0xa5),length=services.loadStringA(runtime.module,(Number(row.name)-1)*16+index,destination,destination.length);
+      assert.equal(length,Math.min(count,2047));
+      if(count){assert.deepEqual([...destination.subarray(0,length)],chars.slice(0,length));assert.equal(destination[length],0);exercised++;}
+      else {assert.equal(destination[0],0);assert.equal(destination[1],0xa5);}
+    }
+    assert.equal(offset,bytes.length);services.freeResource(lease);
+  }
+  assert.ok(exercised>100);assert.equal(runtime.diagnostics().outstandingLoads,0);
+  for(const mutate of [p=>p.resources.pop(),p=>p.resources[2].offset++,p=>p.resources[2].size++,p=>p.resources[2].name='9999',p=>p.resources[3]={...p.resources[2]}]){
+    const changed=applicationPacket();mutate(changed);await assert.rejects(loadNativeStateNameResources({fetchImpl:fetchPacket(changed)}),/Native state-name resources/);
+  }
+});
 
 test("request endpoint, JSON Accept and signal are explicit; HTTP and network failures propagate", async () => {
   const controller = new AbortController();
@@ -104,7 +135,7 @@ test("module, resource, and lease handles cannot cross acquisitions or impersona
   assert.equal(services.findResource(first.module, 1001, "STBL"), null);
   assert.equal(services.findResource(first.module, 1000, "OTHER"), null);
   for (const id of ["1000", -1, 65536, 1.5]) assert.throws(() => services.findResource(first.module, id, "STBL"), /WORD/);
-  assert.throws(() => services.findResource(first.module, 1000, 6), /type/);
+  assert.equal(services.findResource(first.module, 1000, 6), null);
   assert.throws(() => services.findResource({ ...first.module }, 1000, "STBL"), /foreign module/);
   assert.throws(() => services.sizeofResource(second.module, resource), /foreign module/);
   assert.throws(() => services.loadResource(first.module, foreign), /foreign resource/);

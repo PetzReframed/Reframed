@@ -1,0 +1,160 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeRawFrameHost,createNativeRawFrameGroups,nativeRawFrameDirectoryHeader,nativeRawFrameGroupHeader,nativeRawFrameGroupPointer,NATIVE_RAW_FRAME_GROUP_VTABLE} from '../web/native-raw-frame-groups.js';
+
+function fixture(){
+  const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size).fill(0xa5)});
+  const error={code:0,parameter:'',previousCode:0};
+  let globals=null;
+  const world={...heap.hostServices,getShlGlobals:()=>globals,
+    getRawMemoryErrorState:()=>error,reportRawMemoryDiagnostic(){throw Error('native diagnostic');}};
+  const api=createNativeRawFrameGroups(world),manager={field34:0};
+  return {heap,world,api,manager,node:{fieldc:{field180:manager},field10:null},setGlobals:value=>globals=value};
+}
+
+test('inline XBallGroup constructor retains exact shared pointer, manager capture and padding',()=>{
+  const f=fixture(),group=f.api.allocate(f.node),row=f.api.link(group);
+  assert.equal(group.field0,NATIVE_RAW_FRAME_GROUP_VTABLE);
+  assert.equal(group.length,0x30);assert.equal(row.field4,row);assert.equal(row.field8,row);
+  assert.equal(row.fieldc,f.manager);assert.equal(f.heap.readPointer(group,0x24),row);
+  assert.equal(createNativeRawFrameGroups(f.world).link(group),row);
+  assert.deepEqual([...group.subarray(0x11,0x14)],[0xa5,0xa5,0xa5]);
+  f.api.destroy(group); assert.equal(f.heap.diagnostics().allocatedBytes,0);
+});
+
+test('derived allocation and free preserve linked manager byte accounting and destruction detaches',()=>{
+  const f=fixture(),group=f.api.allocate(f.node),row=f.api.link(group);
+  const head={field4:row,field8:row};row.field4=head;row.field8=head;
+  f.api.allocateMemory(group,25,2);assert.equal(f.manager.field34,25);
+  f.api.allocateMemory(group,40,2);assert.equal(f.manager.field34,40);
+  assert.equal(group.field8,40);
+  Object.assign(f.world,createNativeRawFrameHost(f.world).hostServices);
+  f.world.freeRawMemory(group);assert.equal(f.manager.field34,0);assert.equal(group.field18,null);
+  f.world.allocateRawMemory(group,40,2);assert.equal(f.manager.field34,40);
+  f.world.destroyRawMemory(group,1);assert.equal(f.manager.field34,0);
+  assert.equal(head.field4,head);assert.equal(head.field8,head);
+  assert.equal(f.heap.diagnostics().allocatedBytes,0);
+});
+
+test('real XLoad copies BDT resource bytes and releases its source lease before raw lock',()=>{
+  const f=fixture(),group=f.api.allocate(f.node),source=new Uint8Array(110);
+  const data=new DataView(source.buffer);data.setInt32(0,source.length,true);data.setInt16(4,15,true);
+  source.set(new TextEncoder().encode('signature\0'),6);data.setInt16(84+14,123,true);
+  const module={},resource={},lease={};let loads=0;
+  f.setGlobals({flag18:0,field38:'',field518:module,field528:[],field52c:0,field51c:[],field520:0});
+  Object.assign(f.world,{
+    findResource(owner,name,type){assert.equal(owner,module);assert.equal(name.toUpperCase(),'CAT0');assert.equal(type.toUpperCase(),'BDT');return resource;},
+    sizeofResource:()=>source.length,loadResource(){loads++;return lease;},
+    lockResource:value=>{assert.equal(value,lease);return source;},freeResource(){loads--;},
+  });
+  assert.equal(f.api.load(group,'\\PtzFiles\\Cat\\cat0.bdt'),0);assert.equal(loads,0);
+  const locked=f.api.lock(group),header=nativeRawFrameGroupHeader(locked);
+  assert.deepEqual([...locked],[...source]);assert.equal(header.field4,15);
+  const frame=nativeRawFrameGroupPointer(header,84,1);
+  assert.equal(frame.points[0][0],123);frame.points[0][0]=-77;
+  assert.equal(new DataView(locked.buffer,locked.byteOffset).getInt16(98,true),-77);
+  assert.equal(data.getInt16(98,true),123,'source resource remains untouched');
+  f.api.unlock(group);f.api.destroy(group);assert.equal(f.heap.diagnostics().allocatedBytes,0);
+});
+
+test('packed BHD cache pointers and frame offsets alias the original shared allocation',()=>{
+  const f=fixture(),backing=f.heap.hostServices.allocateNativePetConstruction(0xc6a);
+  backing.fill(0);const header=nativeRawFrameDirectoryHeader(backing),group=f.api.allocate(f.node);
+  header.field496[7]=group;header.fieldae[7]=123;header.fieldc66[0]=84;
+  assert.equal(f.heap.resolvePointer(new DataView(backing.buffer).getUint32(0x496+7*4,true)),group);
+  assert.equal(new DataView(backing.buffer).getInt16(0xae+14,true),123);
+  assert.equal(new DataView(backing.buffer).getUint32(0xc66,true),84);
+  f.api.destroy(group);f.heap.hostServices.freeNativePetConstruction(backing);
+});
+
+
+test('actual raw cache acquires original bytes through packed BHD then balances native locks',async()=>{
+  const {prepareNativeBallzStorage,nativeBallzDwords}=await import('../web/native-ballz-storage.js');
+  const {createNativeRawMemory}=await import('../web/native-raw-memory.js');
+  const {createNativeBallzHeader}=await import('../web/native-ballz-header.js');
+  const {createNativeBallGroupMaster}=await import('../web/native-ball-group-master.js');
+  const f=fixture(),alloc=f.world.allocateNativePetConstruction;
+  const node=prepareNativeBallzStorage(f.heap,alloc(0xb220));
+  node.field4=node;node.fieldc=node;
+  node.field180=createNativeBallGroupMaster(f.world).construct(f.heap.registerStaticStorage(new Uint8Array(0x3c)));
+  node.field184=null;node.field10=null;
+  node.field158=0;node.field154=1;node.field150=1;
+  node.field138=alloc(4);nativeBallzDwords(node.field138)[0]=0;
+  node.field14.fill(0);node.field118.fill(0);node.field118.set(new TextEncoder().encode('CAT'));
+  const raw=createNativeRawMemory(f.world),memory=raw.construct(alloc(32));raw.allocate(memory,0xc6a,0);
+  let backing=raw.lock(memory,0,0);backing.fill(0);nativeRawFrameDirectoryHeader(backing).fieldc66[0]=84;raw.unlock(memory);
+  node.field164=memory;
+  const source=new Uint8Array(110),data=new DataView(source.buffer);
+  data.setInt32(0,110,true);data.setInt16(4,15,true);
+  source.set(new TextEncoder().encode('PFM_[V4.015] (c) 1999 The Learning Company Properties, Inc. (Hi Mom, indeed!)\0'),6);
+  data.setInt16(98,321,true);
+  const module={},resource={};let loads=0;
+  f.setGlobals({flag18:0,field38:'',field518:module,field528:[],field52c:0,field51c:[],field520:0});
+  const bhd=new Uint8Array(0xc6a),bhdData=new DataView(bhd.buffer);
+  for(const [offset,value] of [[0,0xc66],[2,14],[4,15],[6,1],[0xac,1],[0xae,1]])bhdData.setInt16(offset,value,true);
+  bhdData.setInt32(0xc,1,true);bhdData.setInt32(0xc66,84,true);
+  Object.assign(f.world,{updateInitGasGuage(){},findResource:(_module,_name,type)=>({bytes:type.toUpperCase()==='BHD'?bhd:source}),
+    sizeofResource:(_module,res)=>res.bytes.length,loadResource(_module,res){loads++;return res;},
+    lockResource:res=>res.bytes,freeResource(){loads--;}});
+  const host=createNativeRawFrameHost(f.world);Object.assign(f.world,host.hostServices);
+  const actor={},frame=f.world.acquireRawFrame(actor,node,0);
+  assert.equal(frame.points[0][0],321);assert.equal(memory.fieldc,0);assert.equal(loads,0);
+  backing=raw.lock(memory,0,0);const group=nativeRawFrameDirectoryHeader(backing).field496[0];raw.unlock(memory);
+  assert.equal(group.fieldc,1);
+  assert.equal(f.world.acquireRawFrame(actor,node,0),frame);
+  assert.equal(group.fieldc,2);f.world.releaseRawFrame(actor,node,0);
+  f.world.releaseRawFrame(actor,node,0);assert.equal(group.fieldc,0);assert.equal(memory.fieldc,0);
+  assert.equal(node.field180.field34,110);
+  node.field15c=1;node.field13c=1;node.field140=1;
+  node.field144=alloc(4);node.field148=1;node.field14c=1;
+  const oldHeader=node.field164;
+  createNativeBallzHeader(actor,f.world).load(node);
+  assert.throws(()=>f.heap.bytes(group),/freed/);assert.throws(()=>f.heap.bytes(oldHeader),/freed/);
+  assert.equal(node.field180.field34,0);assert.equal(node.field164.fieldc,0);assert.equal(loads,0);
+  backing=raw.lock(node.field164,0,0);assert.equal(nativeRawFrameDirectoryHeader(backing).field496[0],null);raw.unlock(node.field164);
+  f.world.destroyRawMemory(node.field164,1);
+  for(const value of [node.field138,node.field144,node])f.world.freeNativePetConstruction(value);
+  assert.equal(f.heap.diagnostics().allocatedBytes,0);
+});
+
+
+test('native touch inserts at head and evicts only older unlocked group storage',()=>{
+  const f=fixture(),manager=f.world.allocateNativePetConstruction(0x3c),data=new DataView(manager.buffer);
+  for(const [key,offset] of [['field34',0x34],['field38',0x38]])Object.defineProperty(manager,key,{
+    get:()=>data.getInt32(offset,true),set:value=>data.setInt32(offset,value,true)});
+  manager.field34=0;manager.field38=30;
+  const head=f.api.link(manager);head.field0=0x5a94c4;head.field4=head;head.field8=head;
+  f.node.fieldc.field180=manager;
+  const first=f.api.allocate(f.node),second=f.api.allocate(f.node);
+  f.api.allocateMemory(first,25,2);f.api.allocateMemory(second,20,2);
+  f.api.touch(first);assert.equal(manager.field34,25);
+  f.api.touch(second);assert.equal(manager.field34,20);assert.equal(first.field18,null);
+  assert.equal(head.field4,f.api.link(second));assert.equal(head.field8,f.api.link(first));
+  f.api.destroy(first);f.api.destroy(second);assert.equal(manager.field34,0);
+  f.world.freeNativePetConstruction(manager);assert.equal(f.heap.diagnostics().allocatedBytes,0);
+});
+
+
+test('constructor captures manager before native callbacks and frees only classified native unwind storage',()=>{
+  const f=fixture(),original=f.manager,replacement={field34:0};
+  f.setGlobals({});f.world.updateInitGasGuage=()=>{f.node.fieldc.field180=replacement;};
+  const group=f.api.allocate(f.node);assert.equal(f.api.link(group).fieldc,original);f.api.destroy(group);
+  f.world.updateInitGasGuage=()=>{throw Object.assign(new Error('native'),{nativeCode:1});};
+  assert.throws(()=>f.api.allocate(f.node),/native/);assert.equal(f.heap.diagnostics().allocatedBytes,0);
+});
+
+
+test('generic lifecycle selects original base/group tables and unknown virtuals without recursion',async()=>{
+  const {createNativeRawMemory}=await import('../web/native-raw-memory.js');
+  const f=fixture(),host=createNativeRawFrameHost(f.world);Object.assign(f.world,host.hostServices);
+  const base=createNativeRawMemory(f.world).construct(f.world.allocateNativePetConstruction(32));
+  f.world.allocateRawMemory(base,9,0);assert.equal(base.field8,9);f.world.freeRawMemory(base);
+  f.world.destroyRawMemory(base,1);assert.equal(f.heap.diagnostics().allocatedBytes,0);
+  const unknown={field0:0x1234},calls=[];
+  f.world.invokeUnknownNativeRawMemoryVirtual=(...args)=>{calls.push(args);return 77;};
+  assert.equal(f.world.allocateRawMemory(unknown,8,2),77);assert.equal(f.world.freeRawMemory(unknown),77);
+  assert.equal(f.world.destroyRawMemory(unknown,1),77);
+  assert.deepEqual(calls,[[unknown,0x1234,4,8,2],[unknown,0x1234,8],[unknown,0x1234,0,1]]);
+  assert.equal(host.actorHostServices.freeRawMemory,undefined);
+});

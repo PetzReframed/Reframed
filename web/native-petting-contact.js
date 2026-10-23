@@ -1,4 +1,6 @@
+import { createNativePetRelativePoint } from './native-pet-relative-point.js';
 import { createNativeReferenceLink } from "./native-reference-link.js";
+import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
 
 // Original Petz 5.exe SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // WhichBallBeingPet [4d5930,4d5b17), 487 bytes:
@@ -39,12 +41,21 @@ export function createNativePettingContact(actor, world) {
     return array[index];
   };
   const invoke = (name, ...args) => {
+    if (name === "getPettingHeldSprite" && world[name] === undefined) {
+      const held = world.global66a094 === undefined ? world.global66a088?.fieldc : world.global66a094;
+      if (held === undefined) fail("getPettingHeldSprite or global66a094 / global66a088.fieldc");
+      return held;
+    }
+    if (name === "getPettingRelativePoint" && world[name] === undefined) return createNativePetRelativePoint(world).getPettingRelativePoint(...args);
     if (typeof world?.[name] !== "function") fail(name);
     const value = world[name](...args);
     if (value && typeof value.then === "function") fail(`synchronous ${name}`);
     return value;
   };
   const call = (name, ...args) => invoke(name, actor, ...args);
+  const spriteRect = target => world.getPettingSpriteRect === undefined
+    ? createNativeFramePointVirtuals(world).invoke(target, record(target.execution, 'target execution').field0, 0x28)
+    : call('getPettingSpriteRect', target);
   const boolean = (value, name) => typeof value === "boolean" ? value
     : (integer(value, name, -2147483648, 4294967295) & 255) !== 0;
   const shell = () => record(call("getScriptCallbackGlobals"), "shell");
@@ -124,7 +135,7 @@ export function createNativePettingContact(actor, world) {
       const cursor = record(call("getCursorSprite"), "cursor sprite");
       const inside = withScene(scene => {
         const at = point(call("getFrameUpdateHoldPoint", cursor));
-        const bounds = rect(call("getPettingSpriteRect", record(scene, "current scene target")));
+        const bounds = rect(spriteRect(record(scene, "current scene target")));
         return at.x >= bounds.left && at.x < bounds.right && at.y >= bounds.top && at.y < bounds.bottom;
       });
       if (inside) return mapped(0);
@@ -140,9 +151,11 @@ export function createNativePettingContact(actor, world) {
 
   function getPettingAreaRect() {
     if (integer(shell().field274, "shell.field274") === 0) {
-      return { ...rect(call("getPettingSpriteRect", record(call("getPettingDefaultArea"), "default area"))) };
+      //51ebf2 loads the default Alpo sprite singleton, not the current Area.
+      const target = world.getPettingDefaultArea === undefined ? world.global66aacc : call('getPettingDefaultArea');
+      return { ...rect(spriteRect(record(target, 'default area global66aacc'))) };
     }
-    return withScene(scene => ({ ...rect(call("getPettingSpriteRect", record(scene, "current scene target"))) }));
+    return withScene(scene => ({ ...rect(spriteRect(record(scene, "current scene target"))) }));
   }
 
   return { whichBallBeingPet, pickCartesianBall, getPettingAreaRect, getModelBall: mapped };

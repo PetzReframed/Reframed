@@ -127,6 +127,76 @@ export function createNativeGenomeStartup(actor, world) {
     pointers(genome[pk])[count] = null;
     pointers(genome[pk])[count] = value;
   }
+  // 4be7f0 / deleting wrapper4bebb0. Capture the entry allocation and
+  // count before dispatch, then reload field4 for the final free.
+  const destructionCount = value => {
+    if (!Number.isInteger(value) || value < -0x80000000 || value > 0xffffffff)
+      fail('destruction count DWORD');
+    return value >>> 0;
+  };
+  function deleteChromosome(raw, flags = 1) {
+    const chromosome = projection(raw, 16);
+    chromosome.field0 = 0x5b687c;
+    const count = destructionCount(chromosome.field8), values = nativeGenomeValues(chromosome.field4);
+    for (let i = 0; i < count; i++) {
+      const value = values[i];
+      if (value?.field0 === 0x5b6888) value.field0 = 0x5b6888;
+      else call('deleteNativeGenomeAllele', actor, value, 0);
+    }
+    if (!nil(chromosome.field4)) { free(chromosome.field4); chromosome.field4 = null; }
+    if (flags & 1) free(raw);
+    return raw;
+  }
+  // 533020 /532620: descriptor vector owns32-byte DataValues.
+  function deleteAttitudes(raw, flags = 1) {
+    const descriptor = projection(raw, 16);
+    descriptor.field0 = 0x5bf444;
+    const count = destructionCount(descriptor.field8), values = nativeGenomeValues(descriptor.field4, 32);
+    for (let i = 0; i < count; i++) {
+      const value = values[i];
+      if ([0x5b68a0, 0x5b6888].includes(value?.field0)) value.field0 = 0x5b6888;
+      else call('deleteNativeGenomeDataValue', actor, value, 0);
+    }
+    if (!nil(descriptor.field4)) { free(descriptor.field4); descriptor.field4 = null; }
+    if (flags & 1) free(raw);
+    return raw;
+  }
+  // 4bcdc0 / deleting wrapper4dc7d0. Each half captures its own count
+  // and pointer. Native SEH frees the two pointer vectors, never additional
+  // chromosome objects. Contract errors preserve the reached write prefix.
+  function destroy(raw) {
+    const genome = projection(raw, 24);
+    let state = 1;
+    const release = key => {
+      if (!nil(genome[key])) { free(genome[key]); genome[key] = null; }
+    };
+    try {
+      for (const [key, countKey] of [['field0', 'field4'], ['fieldc', 'field10']]) {
+        const count = destructionCount(genome[countKey]), entries = pointers(genome[key]);
+        for (let i = 0; i < count; i++) {
+          const chromosome = entries[i];
+          if (nil(chromosome)) continue;
+          if ([0x5b6864, 0x5b6870, 0x5b687c, 0x5b68b8].includes(chromosome?.field0))
+            deleteChromosome(chromosome, 1);
+          else call('deleteNativeGenomeChromosome', actor, chromosome, 1);
+          entries[i] = null;
+        }
+      }
+      state = 0; release('fieldc');
+      state = -1; release('field0');
+    } catch (error) {
+      if (Number.isInteger(error?.nativeCode)) {
+        if (state === 1) release('fieldc');
+        if (state >= 0) release('field0');
+      }
+      throw error;
+    }
+  }
+  function deleteGenome(raw, flags = 1) {
+    destroy(raw);
+    if (flags & 1) free(raw);
+    return raw;
+  }
   function construct(raw) {
     const genome = projection(raw, 24);
     let vectors = 0;
@@ -331,7 +401,7 @@ export function createNativeGenomeStartup(actor, world) {
     if (!nil(info.field5bc84)) { free(info.field5bc84); info.field5bc84 = null; }
     actor.execution.field4b64.field5bc84 = null;
   }
-  return { construct, create, combine, createBody,
+  return { construct, destroy, deleteGenome, deleteChromosome, deleteAttitudes, create, combine, createBody,
     setSpriteGene: (genome, index, kind) => chooseGene(genome, 0, index, kind, true),
     setBehaviorGene: (genome, index, kind) => chooseGene(genome, 1, index, kind, true),
     createSpriteAttitudes: genome => attitudes(genome, 0, 41, 0x5bf474),

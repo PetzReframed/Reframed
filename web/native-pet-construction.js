@@ -1,5 +1,5 @@
 import {
-  createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE,
+  createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE, NATIVE_CHARACTER_REFERENCE_LINK_VTABLE,
   NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
 } from "./native-reference-link.js";
 import { createNativePetInitialization } from "./native-pet-initialization.js";
@@ -53,7 +53,7 @@ export const NATIVE_PET_CONSTRUCTION_VTABLES = Object.freeze({
   intermediateRoot: table(0x5b7648), intermediateUpdate: table(0x5b7614),
   intermediate364c: table(0x5b7604), intermediateHead: table(0x5b75f4),
   linkHead: table(0x5a76d0), interaction: table(0x5b87c8), event: table(0x5be0c4),
-  reference3cd0: table(0x5b63b4), petReference: NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,
+  reference3cd0: NATIVE_CHARACTER_REFERENCE_LINK_VTABLE, petReference: NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,
   spriteReference: NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
   reference495c: table(0x5b5a3c), reference4ac0: table(0x5b9c78),
   reference4ad0: table(0x5b75e0), petzInfoReference: table(0x5a79ec),

@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
+import { createNativeHeapRecordViews } from '../web/native-actor-storage.js';
+import { createNativeWorldFramePublication } from '../web/native-world-frame-publication.js';
+
+function fixture() {
+  const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size) });
+  const world = { ...memory.hostServices, global668e20: 7, global6443bc: 0x3f800000, global663500: {} };
+  function alloc(size, pointers = []) {
+    const raw = world.allocateNativePetConstruction(size), views = createNativeHeapRecordViews(memory, raw);
+    for (const offset of pointers) views.pointers.add(offset);
+    return { raw, views, record: views.record(0, size) };
+  }
+  const renderer = alloc(0xbc, [0, 4, 8, 12]), shell = alloc(0x300).record;
+  const screen = { field0: {} }, buffer = { field0: {} }, log = [];
+  renderer.record.fieldc = screen; renderer.record.fieldb8 = 0x3f800000;
+  const regions = [0x14, 0x48, 0x7c].map(offset => {
+    for (const n of [0, 12, 44]) renderer.views.pointers.add(offset + n);
+    const r = renderer.views.record(offset, 0x34); r.field0 = alloc(0x100).raw; return r;
+  });
+  const vector = alloc(12, [0]).record; vector.field0 = alloc(16).raw;
+  world.global668e30 = renderer.raw;
+  world.getShell = () => shell;
+  world.getNativeFramePublicationStackBytes = size => new Uint8Array(size).fill(0xcc);
+  world.invokeNativeFramePublicationVirtual = (receiver, table, slot, ...args) => {
+    assert.equal(table, receiver.field0); log.push([receiver === screen ? 'screen' : 'buffer', slot, ...args]);
+    if (slot === 12) {
+      const rect = args[0]; rect.field0 = 1; rect.field4 = 2; rect.field8 = 31; rect.fieldc = 42; return rect;
+    }
+  };
+  // Deliberate region-service double for isolated coordinator ordering tests.
+  world.addNativeFramePublicationRegion = (target, source) => {
+    log.push(['add', target.backing.byteOffset - memory.bytes(renderer.raw).byteOffset]);
+    const views = createNativeHeapRecordViews(memory, target.field0), rect = views.record(target.field4 * 16, 16);
+    for (const name of ['field0', 'field4', 'field8', 'fieldc']) rect[name] = source[name];
+    target.field4++;
+  };
+  world.copyNativeFramePublicationBuffer = (...args) => log.push(['copy', ...args]);
+  world.blitNativeFramePublicationSurface = (...args) => log.push(['blit', ...args]);
+  const api = createNativeWorldFramePublication(world);
+  return { memory, world, alloc, renderer, shell, screen, buffer, regions, vector, api, log };
+}
+
+test('empty publication prepares surface with captured global and clears actual region lengths', () => {
+  const f = fixture();
+  f.api.hostServices.publishWorldFrameOutput(f.vector);
+  assert.deepEqual(f.log, [['screen', 0x20, 7, 7]]);
+  for (const r of f.regions) assert.equal(r.field4, 0);
+  assert.equal(f.memory.stackDiagnostics().frames, 0);
+});
+
+test('full redraw preserves buffer ordering and submits identical live source/destination rectangles', () => {
+  const f = fixture(); f.renderer.record.field8 = f.buffer; f.renderer.record.flag10 = 1;
+  f.shell.field2ac = 0; f.shell.field2b0 = 0; f.shell.field2b4 = 100; f.shell.field2b8 = 80;
+  f.api.publish(f.renderer.raw, f.vector);
+  assert.deepEqual(f.log.map(row => row[0] === 'buffer' || row[0] === 'screen' ? [row[0], row[1]] : [row[0]]), [
+    ['screen', 0x20], ['buffer', 12], ['add'], ['buffer', 12], ['add'], ['buffer', 0x18],
+    ['add'], ['add'], ['copy'], ['blit'],
+  ]);
+  const blit = f.log.find(row => row[0] === 'blit');
+  assert.equal(blit[1], f.screen); assert.equal(blit[2], f.world.global663500);
+  assert.equal(blit[3], blit[4]); assert.equal(blit[5], 0);
+  assert.equal(blit[3].field8, 100);
+  assert.equal(f.renderer.record.flag10, 0); assert.equal(f.renderer.record.flag11, 0);
+  assert.equal(f.regions[0].field4, 0); assert.equal(f.regions[1].field4, 0);
+  assert.equal(f.regions[2].field4, 1); // background is retained
+});
+
+test('default region and buffer-copy bodies compose into full redraw with real heap ownership', () => {
+  const f = fixture(); delete f.world.addNativeFramePublicationRegion; delete f.world.copyNativeFramePublicationBuffer;
+  f.world.getNativeRegionAddStackBytes = n => new Uint8Array(n).fill(0xcc);
+  f.renderer.record.field8 = f.buffer; f.renderer.record.flag10 = 1;
+  f.shell.field2ac = 0; f.shell.field2b0 = 0; f.shell.field2b4 = 100; f.shell.field2b8 = 80;
+  const oldVectors = f.regions.map(r => r.field0);
+  f.api.publish(f.renderer.raw, f.vector);
+  const blits = f.log.filter(row => row[0] === 'blit');
+  assert.equal(blits.length, 2);
+  assert.equal(blits[0][1], f.buffer); assert.equal(blits[0][2], f.screen);
+  assert.equal(blits[1][1], f.screen); assert.equal(blits[1][2], f.world.global663500);
+  assert.equal(blits[0][3].field8, 100); assert.equal(blits[0][3].fieldc, 80);
+  assert.deepEqual(f.regions.map(r => [r.field4, r.field10]), [[0, 0], [0, 0], [1, 1]]);
+  for (const old of oldVectors) assert.throws(() => f.memory.bytes(old), /freed/);
+  assert.equal(f.memory.stackDiagnostics().frames, 0);
+});
+
+test('first actor region callback reloads the actual vector before dirty flag reads', () => {
+  const f = fixture(), a = f.alloc(0x1c8), b = f.alloc(0x1c8);
+  a.record.field150 = 20; b.record.field138 = 1;
+  f.memory.pointerWords(f.vector.field0)[0] = a.raw; f.vector.field4 = 1;
+  const reached = [];
+  f.world.addNativeFramePublicationRegion = (target, rect) => {
+    reached.push([target.backing.byteOffset, rect.backing.byteOffset]);
+    if (reached.length === 1) f.memory.pointerWords(f.vector.field0)[0] = b.raw;
+  };
+  f.api.publish(f.renderer.raw, f.vector);
+  assert.deepEqual(reached, [
+    [a.raw.byteOffset + 0x194, a.raw.byteOffset + 0x150],
+    [b.raw.byteOffset + 0x160, b.raw.byteOffset + 0x140],
+  ]);
+});
+
+test('delegated region indexing ignores index and reloads the live delegate for each call', () => {
+  const f = fixture(), region = f.regions[0], first = { field0: {} }, second = { field0: {} };
+  region.field2c = first; region.field30 = 81;
+  const calls = [];
+  f.world.invokeNativeFramePublicationVirtual = (receiver, table, slot, ...args) => {
+    calls.push([receiver, table, slot, args]); region.field2c = second; return 9;
+  };
+  assert.equal(f.api.count(region), 9); assert.equal(f.api.at(region, 99), 9);
+  assert.deepEqual(calls, [[first, first.field0, 8, [81]], [second, second.field0, 16, [81]]]);
+});
+
+test('region union failure stops at the reached operation without clearing prior native state', () => {
+  const f = fixture(), actor = f.alloc(0x1c8);
+  actor.record.field150 = 20; f.memory.pointerWords(f.vector.field0)[0] = actor.raw; f.vector.field4 = 1;
+  const error = new Error('region service');
+  f.world.addNativeFramePublicationRegion = () => { throw error; };
+  assert.throws(() => f.api.publish(f.renderer.raw, f.vector), value => value === error);
+  assert.deepEqual(f.log, [['screen', 32, 7, 7]]);
+  assert.equal(f.vector.field4, 1); assert.equal(f.memory.stackDiagnostics().frames, 1);
+});

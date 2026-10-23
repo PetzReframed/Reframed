@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createNativePetUpdate } from "../web/native-pet-update.js";
 import { createNativePetState, constructNativeGlobalPetStateMachine } from "../web/native-pet-state.js";
 import { createNativePetEmotions, createNativeEmotionManager } from "../web/native-pet-emotions.js";
+import { NATIVE_AREA_TABLES } from '../web/native-area-construction.js';
 
 function reference(target = null) {
   const value = { field0: { address: 0x5b57ec }, fieldc: target };
@@ -36,6 +37,33 @@ function fixture() {
   return { actor, state: actor.execution, shell, world, events, api: createNativePetUpdate(actor, world) };
 }
 const names = f => f.events.map(([name]) => name);
+
+test('base update attachment default casts Host to Area and preserves explicit overrides', () => {
+  const f = fixture(), area = { field0: NATIVE_AREA_TABLES.root };
+  delete f.world.runAlpoUpdate;
+  Object.assign(f.state, { field3430: {}, field3c38: null, flag3669: 1, field3b64: area });
+  f.world.getCursorSprite = () => ({});
+  f.world.emptyPetSoundQueue = () => f.events.push(['empty-sound']);
+  const update = createNativePetUpdate(f.actor, f.world, () => {});
+  update.runUpdate(); assert.equal(names(f)[0], 'empty-sound');
+  f.events.length = 0;
+  f.world.castPetUpdateAttachment = (owner, attachment) => { assert.equal(owner, f.actor); assert.equal(attachment, area); return null; };
+  update.runUpdate(); assert.equal(names(f).includes('empty-sound'), false);
+});
+
+test('unknown attachment uses canonical Host RTTI with Area target and retains synchronous failure', () => {
+  const f = fixture(), host = { field0: {} };
+  delete f.world.runAlpoUpdate;
+  Object.assign(f.state, { field3430: {}, field3c38: null, flag3669: 1, field3b64: host });
+  f.world.getCursorSprite = () => ({});
+  f.world.castNativeHost = function (actor, receiver, type) {
+    assert.equal(this, f.world); assert.equal(actor, f.actor); assert.equal(receiver, host); assert.equal(type, 'Area'); return null;
+  };
+  const update = createNativePetUpdate(f.actor, f.world, () => {});
+  update.runUpdate();
+  f.world.castNativeHost = () => Promise.resolve(null);
+  assert.throws(() => update.runUpdate(), /synchronous castNativeAreaHost/);
+});
 
 test("pet RunUpdate preserves the original input, manager, state and render-maintenance order", () => {
   const f = fixture();

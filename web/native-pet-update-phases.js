@@ -1,8 +1,10 @@
+import { createNativeSceneMembership } from "./native-scene-membership.js";
 import { randomSample } from "./goal-selection.js";
 import { nativeBallScreenPoint } from "./eyelids.js";
 import { createNativePetState } from "./native-pet-state.js";
 import { createNativePettingContact } from "./native-petting-contact.js";
 import { createNativeReferenceLink } from "./native-reference-link.js";
+import { castNativePetUpdateAttachment } from './native-pet-startup-world-references.js';
 
 // Pet +3430 interface slots 0/4, NOT additional RunUpdate calls:
 // 4d2860..4d2d89 input; 4a7500..4a7669 history. Original-body hashes and
@@ -79,6 +81,8 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
   const call = (name, ...args) => invoke(name, actor, ...args);
   const virtual = (name, fallback, ...args) => world?.[name] === undefined
     ? fallback(...args) : call(name, ...args);
+  const castAttachment = attachment => pointer(virtual('castPetUpdateAttachment',
+    host => castNativePetUpdateAttachment(actor, host, world), attachment), 'attachment cast');
   const shell = () => object(call("getScriptCallbackGlobals"), "shell");
   const resource = (owner, name) => pointer(object(owner[name], name).fieldc, `${name}.fieldc`);
   const currentScene = () => resource(object(world.global66a810, "global66a810"), "field4");
@@ -126,7 +130,7 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
   function sceneConstrained() {
     return withScene(first => first !== null && withScene(second => {
       const attachment = pointer(object(object(second, "scene").execution, "scene.execution").field3b64, "attachment");
-      const cast = attachment === null ? null : pointer(call("castPetUpdateAttachment", attachment), "attachment cast");
+      const cast = attachment === null ? null : castAttachment(attachment);
       return cast === currentScene();
     }));
   }
@@ -202,7 +206,7 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     const ball = salon ? expandedBall(resources, origin, mouse, 10) : contact.pickCartesianBall(resources, origin, mouse);
     if (ball < 0) return;
     const attachment = pointer(state().field3b64, "attachment");
-    if (attachment !== null && pointer(call("castPetUpdateAttachment", attachment), "attachment cast") !== null) {
+    if (attachment !== null && castAttachment(attachment) !== null) {
       links.assign(object(world.global66a098, "global66a098"), actor);
     }
     if (salon) {
@@ -217,7 +221,9 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
           call("setPetUpdateAccessoryFlags", accessory, 1, 0);
           call("grabPetUpdateSprite", accessory, pointer(call("getCursorSprite"), "cursor"), 0);
           call("placePetUpdateAccessory", accessory, 0, -1);
-          call("addPetUpdateAccessory", object(world.global66a810, "scene manager"), accessory, -1);
+          const manager = object(world.global66a810, "scene manager");
+          if (world?.addPetUpdateAccessory === undefined) createNativeSceneMembership(world).addToCurrent(manager, accessory, -1);
+          else call("addPetUpdateAccessory", manager, accessory, -1);
         }
       }
     }

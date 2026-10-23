@@ -1,4 +1,6 @@
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 import { resolveNativeStack } from "./native-stack-storage.js";
+import { nativeScriptActionRecords, nativeScriptActionWord } from "./native-script-action-storage.js";
 
 // Native bodies, inclusive final RET, excluding alignment:
 // 0057f980: 35 bytes, db507a479ce486e64969eda8376e215f9a4e2ca86f57d3f1c6b2f92968d7452b
@@ -69,15 +71,25 @@ export function createNativeStackReset(actor, world) {
     const index = read("field3030");
     const ordinary = index < read("field33a4");
     const records = data();
-    const table = array(ordinary ? records.normalActions : records.specialActions, "action table");
+    const table = array(nativeScriptActionRecords(ordinary ? records.normalActions : records.specialActions), "action table");
     return record(table[ordinary ? index : (index - 100000) | 0], "action record");
   };
   const actionRead = name => {
-    const value = action()[name];
+    const row = action();
+    const value = name === "field10" || name === "field14"
+      ? nativeScriptActionWord(row, parseInt(name.slice(5), 16)) : row[name];
     return name === "field10" || name === "field14"
       ? integer(value, `action.${name}`, -32768, 32767) : integer(value, `action.${name}`);
   };
-  const resourceRead = name => integer(record(data().resources, "resources")[name], `resources.${name}`);
+  const resourceRead = name => {
+    if (!nativeRuntimeMemoryFor(actor)) return integer(record(data().resources, "resources")[name], `resources.${name}`);
+    //47ea78/47eb46/47eb6b: native Ballz -> source -> LnZ, not a
+    // separately populated resource summary. Each reached lookup stays live.
+    const ballz = record(state.field3080, "Ballz field3080");
+    const owner = name === "field150" ? ballz
+      : record(record(ballz.fieldc, "Ballz source").field184, "Ballz source LnZ");
+    return integer(owner[name], `Ballz resource.${name}`);
+  };
   const saveCursor = () => {
     const stack = active();
     const depth = stackRead(stack, "field84");
@@ -209,7 +221,8 @@ export function createNativeStackReset(actor, world) {
       const value = actionRead(read("field2f94") < count ? "field8" : "fieldc");
       state.field302c = value;
       state.field3028 = value;
-      call("getStackResetGlobals");
+      if(world.getStackResetGlobals!==undefined)call("getStackResetGlobals");
+      else {if(typeof world.getShlGlobals!=="function")throw new Error("Native stack reset requires getShlGlobals.");const globals=world.getShlGlobals();if(globals?.then)throw new Error("Native stack reset requires synchronous getShlGlobals.");}
       if (flags < read("field2df0")) state.field2df0 = flags;
       let resource = actionRead("field10");
       if (resource < 0 || resource >= resourceRead("field8")) resource = resourceRead("field322c");

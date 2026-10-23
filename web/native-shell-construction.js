@@ -46,13 +46,16 @@ export function createNativeShellStorage(raw) {
 export function createNativeShellOptionsStorage(raw) {
  return project(raw,0x18c,[0x28,0x29,0x30,0x60,0x61,...Array.from({length:16},(_,i)=>0x166+i)],[0x5c],[[0x62,260]]);
 }
-function timerStorage(raw){return project(raw,24,[8,9,10,16,17,18],[]);}
+// global668a84 is SSV configuration:47a3a0 registers field4 as
+// "SSV Slide Delay" (641880), not a simulation period. Getter478400.
+function screensaverStorage(raw){return project(raw,24,[8,9,10,16,17,18],[]);}
 function fileStorage(raw){return project(raw,32,[],[0]);}
 export function bindNativeShellGlobals(world, globals) {
  if(!globals||!['global668a80','global668a84','global668a88'].every(k=>k in globals))fail('explicit live global cells');
  world.getNativeShellGlobalStorage=function(){return globals;};
  world.getShlGlobals=function(){return globals.global668a80;};
  world.getPetLifecycleGlobals=function(){return globals.global668a88;};
+ world.getNativeApplicationGlobals=function(){return globals.global668a88;}; //478410, same live owner.
  return globals;
 }
 export function createNativeShellConstruction(world) {
@@ -127,11 +130,11 @@ export function createNativeShellConstruction(world) {
  }
  function initialize(module){const globals=call('getNativeShellGlobalStorage');let shell=alloc(0x764);
   if(!nil(shell)){try{shell=construct(shell,module);}catch(error){if(Number.isInteger(error?.nativeCode))free(shell);throw error;}}else shell=null;globals.global668a80=shell;
-  let timer=alloc(24);if(!nil(timer)){timerStorage(timer);w(timer,0,0);w(timer,4,20);b(timer,8,1);b(timer,9,0);b(timer,10,0);w(timer,12,0);b(timer,16,0);b(timer,17,1);b(timer,18,0);w(timer,20,0);}else timer=null;globals.global668a84=timer;
+  let screensaver=alloc(24);if(!nil(screensaver)){screensaverStorage(screensaver);w(screensaver,0,0);w(screensaver,4,20);b(screensaver,8,1);b(screensaver,9,0);b(screensaver,10,0);w(screensaver,12,0);b(screensaver,16,0);b(screensaver,17,1);b(screensaver,18,0);w(screensaver,20,0);}else screensaver=null;globals.global668a84=screensaver;
   let options=alloc(0x18c);if(!nil(options))options=constructOptions(options);else options=null;globals.global668a88=options;
  }
  function teardown(){const globals=call('getNativeShellGlobalStorage');const shell=globals.global668a80;if(!nil(shell)){destroy(shell);free(shell);globals.global668a80=null;}
-  const timer=globals.global668a84;if(!nil(timer)){free(timer);globals.global668a84=null;}
+  const screensaver=globals.global668a84;if(!nil(screensaver)){free(screensaver);globals.global668a84=null;}
   const options=globals.global668a88;if(!nil(options)){createNativeShellOptionsStorage(options);if(!nil(options.field5c)){call('freeLibrary',options.field5c);options.field5c=null;}free(options);globals.global668a88=null;}
  }
  return {construct,destroy,initialize,teardown,constructOptions};

@@ -252,16 +252,124 @@ The original ordering is:
 3. Run admission scheduling at `0x4f2be0`.
 4. Advance the single cursor manager at `0x45f190`.
 5. Run world services at `0x4cdb10`: ordinal collection, three distinct actor
-   phases, collisions, frame-output collection/publication and scene resolution.
+   phases, scene Z-order sorting, frame-output collection/publication and scene resolution.
 6. Apply the pending native cursor reset, if reached.
 
 `0x4f2be0` is admission/selection logic, **not the actor iteration loop**.
 Pause still permits the preceding cursor-position operation but does not advance
 the tick, queues or actors. Signed rollover, reverse child traversal, live list
 reads, reference ownership and completed writes on failure are retained. The
-host must provide the genuine admission-selection, scene lifecycle, collection
-and collision services. Native diagnostic exception recovery is not used to
-swallow missing host implementations.
+host must provide genuine admission-selection and unrecovered scene lifecycle
+services. Collection, ordering, pending deletion and frame publication now have
+native defaults. The historical `updateWorldSceneCollisions` callback wraps
+`0x4c1ce0` sorting; it does not implement physical collisions. Native diagnostic
+exception recovery is not used to swallow missing host implementations.
+
+Frame publication composes original dirty-region merging, actor clipping,
+background tiling, surface bounds/origins and fill/blit coordination. Renderer
+construction, surface acquisition and screen lookup-table generation retain
+actual heap/global ownership. GDI calls remain explicit platform providers;
+the main browser game does not yet own this renderer. Screen-table generation
+consumes 58,695 samples from the shared CRT stream. Its circle calculations,
+like the new biorhythm transcendental calculations, use binary64 and have not
+been established as bit-identical to x87 extended precision.
+
+[`browser-surface-platform.js`](../web/browser-surface-platform.js) now provides
+the reached 8/24-bit uncompressed surface storage and Canvas publication using
+the shared heap. It preserves DWORD row padding, top-down/bottom-up order,
+RGBQUAD palette colors and ownership, while converting published pixels to
+browser ImageData. Compatible bitmaps use a private 24-bit buffer. This follows
+the [asset conversion policy](assets-and-running.md#asset-conversion-policy);
+the browser does not need Windows bitmap handles. Unsupported formats fail
+explicitly. The adapter now composes native fill/blit with owned memory-context
+selection, exact-color solid brushes, NULL_PEN rectangles and unscaled SRCCOPY.
+Its rectangle edges and pixel conversion match 50 Windows GDI comparison cases;
+native fill, indexed-to-24-bit copy and filled circles also pass actual Edge
+Canvas readback. Bound window and contained-desktop contexts now support real
+Canvas publication through the native blit, live backing dimensions and balanced
+DC leases. Scaling, display-source copies, approximate palette matching and
+application ownership remain incomplete.
+
+The shared Ballz coordinator now sorts the actual Cartesian points and reaches
+line pixels with original texture locks. Circle dispatch and filled rendering
+use the same surface bytes and screen tables, with native palette remapping,
+texture placement, angle rebasing and balanced texture-variant locks. Embedded
+pens retain their original shared storage. An independent comparison of all
+129 circle sizes caught and corrected the integration boundary after the first
+candidate pixel in lookup generation; RNG consumption is unchanged. Remaining
+outline materials, paint, iris, rotated eyelids and whiskers now have native
+defaults. A regression completes thirty-eight real world updates through Canvas
+publication with colored pixels in the expanded raster surface and changing
+pose rectangles. The initial twenty ticks remain outside the viewport; later
+publications show a partial pet at the right edge, reaching 5,438 visible pixels.
+Tick20 executes empty-roster admission selection.
+Tick21 reaches state4 locomotion after original peer selection, requested-Fudger
+updates and the viewport/gaze helpers. It queues the original movement action,
+updates traits and completes the compound nearby-object query. The next reached
+movement script now processes its target-reference command and actual Ballz
+focus/target callbacks. The existing controller commands now run through the
+stable38-tick regression. Tick39 passes state4 completion, goal-plan execution,
+the action request and state4 exit, then reaches state1. Its action body and
+viewport helper are under integration; full pet entry remains unfinished.
+
+A fresh Edge check now executes that same38-tick fixture with the original
+resource APIs and actual Canvas/Surface/Palette implementations. Its actor
+rectangles match Node and17 of29 Canvas publications contain partial pet pixels.
+Clock/RNG, shell-platform inputs and sound COM remain explicit fixture inputs;
+updates are called directly. Browser timer ownership, production audio and
+main-application startup remain separate work.
+
+`browser-message-platform.js` owns asynchronous browser tasks for the recovered
+shell timer and posted-message subset. It coalesces overdue timer delivery,
+retains already synthesized messages after cancellation and gives the native
+fast-mode continuation a separate task. Browser scheduling determines the exact
+phase; this is not a claim of measured Windows timer precision. The queue copies
+MSG pointer words without owning the referenced allocations. Explicit window
+procedures and native application state are still required to connect it to the
+main game.
+
+`browser-palette-platform.js` supplies explicit system colors or reads the
+browser's CSS system colors, preserving the original application PALETTE bitmap
+and native palette transforms. Its truecolor profile follows measured Windows
+output, including GetSystemPaletteEntries returning zero despite writing bytes
+and GetSystemPaletteUse returning zero. Logical palettes own copied entries
+when explicitly requested; no dummy handle bypasses native initialization.
+
+Adoption startup now has a fixed `/api/native-adoption-resources` data packet,
+canonical shared module ownership, Filmstrip frame metadata, the ENV's derived
+Sprite_Adpt construction segment, InitAdpt coordination and Door initialization.
+`native-adoption-geometry.js` updates original button/icon bounds and the Door;
+both icon rectangles deliberately use the first CatF frame. The complete
+ENV/DownloadArea GetSprite startup now passes in all three original modes:
+Milk/Yarn, Bone/Star, or all four, alongside Sprite_Adpt. Tests verify actual
+children, balanced resource leases, retained modules, exact shared RNG and
+Filmstrip playback. A separate original-resource regression selects the ENV
+room and completes actual entry, including scene finalization and sorting.
+The full prior-room transition also passes a fresh-world regression, retaining
+the outgoing pet snapshot and exact previous/current scene references. Actual
+entry loads original thumbnails and day/night backdrop pixels through
+owned native surfaces, then reads local time and the original Day/Night setting.
+Weather startup now creates all64 snow and256 rain particles with original SPR
+resources and the real shell viewport. Browser window placement/show callbacks
+now have an adapter tested with actual DOM bounds and Canvas repaint. The
+full transition now passes heart-effect initialization, Crib lookup and the
+outgoing pet snapshot. ENV entry intentionally skips base pet restoration;
+re-admission follows the original countdown, and ongoing room updates are still
+being connected.
+The main app still uses its prototype world. Original `.pet`, `.dog`
+and `.cat` compatibility remains required
+when modernizing internal resource representations.
+
+The fixed `/api/native-toy-resources` packet supplies all 51 data resources
+from the four original Adoption Center starter toys and eight shared Milk/Bone
+model resources (59 rows, 491,380 bytes total). Shared packet verification
+preserves exact inventory/digests, bounded payloads and existing module/lease
+identity. Original strings and descriptors load in fresh Edge. The shared
+original-resource fixture now runs the registry, module acquisition, concrete
+factory and full initialization for all four toys. Milk/Bone run actual 3D
+resource/script loading and PopScript; Yarn/Star load both Filmstrips and apply
+their original property RNG. Enclosing Area admission and ongoing toy behavior
+remain integration work before these become playable toys in the main game.
 
 [native-pet-update.js](../web/native-pet-update.js) reconstructs
 `PetSprite::RunUpdate` (`0x4d2d90`) using the owning actor; the native receiver is
@@ -336,6 +444,35 @@ consumer and fail explicitly if absent. The embedded pet state machine at
 `+0x3d00` remains distinct and continues actual pet-state dispatch.
 
 #### Pet construction and startup
+
+The original-resource Alley Cat integration completes both active- and
+inactive-shell `InitPetSprite` through its concrete normal breed initializer.
+That wrapper selects the full original LnZ path, reaches `raw_AC` genome data
+and loads its Banner TXT through the native parser, CRT rules and executable
+RT_STRING provider. The active path runs entrance goal 95 / plan 91,
+locomotion state 3, the primary and secondary script loops, native BDT loading
+and morphology, Cartesian pose caching, gaze, Fudgers, alignment, constraints
+and rectangle publication. The inactive path completes its reached state-14
+branch. These are startup tests with explicit platform fixtures; the main
+application still needs to own this world and advance its ongoing behavior.
+
+Raw frame groups and the global animation-cache manager share the actor heap.
+The manager's original constructor establishes its intrusive ring and 2 MiB
+budget. Group loading, lock counts, byte accounting, eviction and BHD reload
+destruction use the recovered native bodies. Packed BHD pointers and Cartesian
+cache/retained state refer to live allocations. Geometry does not substitute
+prepared preview models for the actor's original BDT/LnZ state.
+
+The startup resource packet now includes original BDT payloads in the same
+canonical module registry as BHD/SCP/LNZ. Breed descriptor string block 63 and
+RCDATA 1003 are also transported with their original numeric resource IDs.
+Breed-owned SPR rows also retain the original Bunny/Pig icon bytes. All 32
+shipped breeds fit the existing 16 MiB total budget: the largest resource-byte
+payload is 12,136,859 bytes and the largest inventory is 602 rows (Bunny).
+These byte totals exclude the separately transported inert breed-module bytes.
+Only the startup per-module resource-count limit increases to 768; individual
+resource and aggregate limits remain unchanged. Transporting these bytes does
+not replace the native raw-frame load, modification, locking and release paths.
 
 [native-pet-construction.js](../web/native-pet-construction.js) implements the
 outer PetSprite constructor (`0x4cf750..0x4cfc62`) and its small member
@@ -846,6 +983,10 @@ combined command storage, three transition matrices and SetAction/reset dispatch
 Normal/base action views alias32-byte records and the command pool retains its
 native DWORDs. Original CAT tests continue from STBL/BHD startup through this
 loader, recovered virtuals and XMemory destruction on the same heap.
+The concrete breed adapter supplies the real Fudger reset and queue operations;
+heap actors read the live Ballz/source/LnZ chain during stack reset. The Alley
+composition loads CAT and AC scripts with these operations and the production
+resource provider, rather than substituting reset/queue callbacks.
 
 [native-pet-startup-info.js](../web/native-pet-startup-info.js) supplies `57ea30`:
 breed-registry selection, intrusive PetzInfo replacement, unmatched initialization
@@ -864,8 +1005,33 @@ inherited startup methods to those identities.
 [native-breed-genome.js](../web/native-breed-genome.js) implements each shipped
 module's local Genome override, including copied masks, color branches and
 Poodle's distinct sequence. Concrete14/18 predicates preserve Bunny/Pig's false
-results. The adapter does not substitute the base Genome body for these overrides,
-and does not yet reconstruct GetSprite or secondary interface/RTTI ownership.
+results. The adapter does not substitute the base Genome body for these overrides.
+[native-breed-construction.js](../web/native-breed-construction.js) now supplies
+the actual GetSprite factory for all32 modules: zeroed PetzNew allocation,
+Cat/Dog/Pet construction, module-owned root and four secondary tables, displaced
+Bunny/Pig/Sheepdog virtual heads, LoadInfo copying and descriptor modes1..4.
+`createNativeBreedConstruction(module, bytes, heap, world)` verifies the shipped
+module, returns its explicit host services and exposes `getSprite(loadInfo, library)`.
+Host dispatch includes the verified Area/AlpoSprite casts and option methods;
+this is not arbitrary RTTI or general multi-receiver virtual dispatch. The factory
+does not run InitPetSprite, world admission or the complete actor destructor.
+
+`/api/native-startup-resources/<breed-id>` and
+`loadNativeStartupResources` in [native-texture-resources.js](../web/native-texture-resources.js)
+deliver original BHD/SCP/TXT alongside the existing LnZ/BMP resources. The same
+canonical module identities and resource leases serve all these loaders. The
+packet includes complete breed bytes as inert verification input; dispatch
+performs the shipped-module SHA pin, and no original machine code executes.
+Resources are acquired before synchronous native startup; STBL stays in its
+separate verified application provider. BDT frame groups are outside this packet.
+
+Startup scope preserves the missing Bunny COTTONGREY texture as an absent resource,
+so native lookup/failure handling determines its result. It also retains both
+Poodle PD and RAW_PD adult definitions: `lnz.entries` lists candidates and
+`lnz.entry` is null when there is more than one. Native startup must supply its
+actual linez path; the transport does not pick an ambiguous entry. Texture rows
+are parsed from the selected original LnZ. Existing texture-only and single-entry
+LnZ endpoints retain their stricter contracts.
 [native-pet-trick-selection.js](../web/native-pet-trick-selection.js) implements
 `57a2f0` and its15 decision tables.
 [native-trait-mapping.js](../web/native-trait-mapping.js) supplies `4b8b40`, the
@@ -891,7 +1057,9 @@ unmapped signed sum. The recent-mate predicate requires a different GUID from
 its target and captures the last history record before consulting the clock.
 
 [native-genome-startup.js](../web/native-genome-startup.js) supplies the Genome,
-chromosome and Allele constructors, gene creation and attitude factories.
+chromosome and Allele constructors, gene creation and attitude factories, plus
+Genome/Chromosome and sprite/behavior descriptor destruction. Destruction retains
+captured counts/arrays, final live pointer reloads and native exception ownership.
 [native-genome-lnz.js](../web/native-genome-lnz.js) owns the temporary juvenile
 LnZ selection and teardown, including actual raw-resource existence checks.
 [native-genome-phenotypes.js](../web/native-genome-phenotypes.js) supplies body
@@ -907,8 +1075,38 @@ An original Alley Cat integration test composes the actual concrete Genome
 override with new-pet initialization, all120 trick rows,41/22 attitude factories,
 Personality construction/self-learning, biorhythms, Drama and Matchmaker. It
 supplies platform scratch, UUID, file and audio operations explicitly. Temporary
-LnZ teardown balances its resource and heap ownership; the initialized actor's
-relationship and Drama allocations remain live.
+LnZ teardown balances its resource and heap ownership. The test now constructs
+the concrete breed through GetSprite and uses the production resource packet,
+without grafting installation-file BHD/sound/module bytes onto the provider.
+It releases Genome, attitude descriptors, Personality, RelationshipManager and
+Drama through recovered destructors. Relationship cleanup preserves intrusive
+reference unlinking and native unwind order. Full actor destruction still needs
+PetSprite roster/global effects, remaining PetzInfo child/vector/base ownership
+and the inherited actor bases.
+
+The native admission defaults now register the actor with Oberon and transfer it
+to the live current scene, preserving removal, reference links and ordinal updates.
+[Startup world references](../web/native-pet-startup-world-references.js) supply
+the real cursor getter and owned case references; the separate
+[cursor constructor](../web/native-cursor-construction.js) preserves its native
+virtual bases without publishing or initializing a singleton.
+[Entrance positioning](../web/native-alpo-draw-point.js) preserves wrapped signed
+rectangle midpoints, dirty propagation and clipping order. Unknown parent/scene
+virtuals remain explicit dispatch requirements.
+
+Stored actions and transition lookup now consume the same mutable heap action
+records and graph allocations populated by SCP loading. Concrete breed dispatch
+connects the startup UAction to those queue operations; supported UAction mappings
+remain the recovered set in `native-petting.js`. This does not supply the whole
+action scheduler or unrecovered UAction mappings.
+
+[PetzInfo owned-record destruction](../web/native-petz-info-owned-destruction.js)
+adds trick-memory and recursive ancestry cleanup to the recovered owner sequence.
+[LnZ destruction](../web/native-lnz-destruction.js) supplies the individual and
+three-LnZ aggregate destructors, including reverse row destruction and native
+exception cleanup. The containing receiver remains allocated. Non-null CRT streams
+and unknown resource virtuals still need their platform/native services; these
+methods are not a complete PetzInfo or actor destructor.
 
 [native-sound-startup.js](../web/native-sound-startup.js) supplies `48ba90` and
 mixer construction `42ec40`. [native-sound-list.js](../web/native-sound-list.js)

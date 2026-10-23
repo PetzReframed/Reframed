@@ -203,6 +203,21 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
       handles.set(record.handle, record);
       return record.handle;
     },
+    globalReAlloc(handle, size, flags) {
+      uint(size); uint(flags);
+      const prior = globalRecord(handle);
+      if (!prior) return null;
+      if (!prior.movable || (flags & ~0x42)) fail('movable GlobalReAlloc with GMEM_MOVEABLE/ZEROINIT only');
+      if (size === prior.raw.length) return handle;
+      if (prior.locks !== 0) { lastError = 8; return null; }
+      const next = allocate(size, 'global');
+      if (!next) { lastError = 8; return null; }
+      if (flags & 0x40) next.raw.fill(0);
+      next.raw.set(prior.raw.subarray(0, Math.min(size, prior.raw.length)));
+      next.movable = true; next.handle = handle;
+      release(prior); handles.set(handle, next); lastError = 0;
+      return handle;
+    },
     globalLock(handle) {
       const record = globalRecord(handle);
       if (!record) return null;

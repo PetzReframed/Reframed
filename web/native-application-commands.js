@@ -1,0 +1,80 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeReferenceLink} from './native-reference-link.js';
+import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
+//402fb0..40328d,733bytes; c227d9076459e0720cc1e509c6cad44b3b130078918ff43c15c985a7d81edc05.
+// Copy20-byte commands via4063f0/4064c0, clear ONLY live source count, execute
+// snapshot in order, then free snapshot. Reentrant enqueues survive this pass.
+// Native ErrorType unwinds active local references and snapshot; host failures
+// retain the reached prefix. Never clears newly queued commands on failure.
+// invokeNativeApplicationCommand(address,...args) is an explicit boundary for
+// unrecovered action bodies, not a successful placeholder. Case13 transfers a
+// by-value sprite reference to415da0, which owns its destruction after the call
+// begins. The record passed to405b70 is a live20-byte pointer into the snapshot.
+const commandReferenceTable=Object.freeze({address:0x5a76bc});
+export function createNativeApplicationCommands(world){
+ const fail=n=>{throw new Error(`Native application commands require ${n}.`);};
+ const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n].call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;};
+ const invoke=(address,...args)=>call('invokeNativeApplicationCommand',address,...args);
+ const options=()=>call('getPetLifecycleGlobals'),shell=()=>call('getShlGlobals');
+ const nil=v=>v===null||v===0;
+ const scalar=(v,key)=>{const n=v?.[key];if(!Number.isInteger(n))fail(key);return n|0;};
+ const global=name=>{if(!(name in world))fail(name);return world[name];};
+ const links=createNativeReferenceLink(world);
+ function optionCommand(){
+  if(nil(options()))return;
+  if(scalar(options(),'flag30'))return;
+  if(!nil(options().field24)&&scalar(options(),'flag28')){
+   const current=shell(),foreground=call('getForegroundWindow');
+   if(current.field540===foreground){
+    call('setForegroundWindow',options().field24);
+    const answer=call('sendMessageA',options().field24,0x400,0,0)>>>0;
+    if((answer>>>16)===0x534b)call('postMessageA',options().field24,0x111,answer&65535,0);
+    return;
+   }
+  }
+  options().flag29=1;
+ }
+ function processNativeApplicationCommands402fb0(app){
+  const heap=nativeRuntimeMemoryFor(app);if(!heap)fail('shared heap application receiver');
+  const count=scalar(app,'field24'),capacity=scalar(app,'field24');
+  const snapshot=call('allocateNativePetConstruction',Math.imul(capacity,20));
+  // Constructor initialization is outside the caller's EH-owned lifetime.
+  if(count!==0){const bytes=heap.bytes(snapshot),d=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);for(let i=0;i<Math.imul(count,20);i+=4)d.setInt32(i,0,true);for(let i=0;i<count;i++)d.setInt32(i*20,-1,true);}
+  if(count>0){const source=heap.bytes(app.field20),dest=heap.bytes(snapshot),s=new DataView(source.buffer,source.byteOffset,source.length),d=new DataView(dest.buffer,dest.byteOffset,dest.length);for(let i=0;i<count*20;i+=4)d.setUint32(i,s.getUint32(i,true),true);}
+  let stage=0,local=null;
+  try{
+   app.field24=0;
+   for(let index=0;index<count;index++){
+    const offset=index*20,bytes=heap.bytes(snapshot),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),kind=data.getUint32(offset,true);
+    const argument=at=>heap.readPointer(snapshot,offset+at)??0;
+    if(kind>18)continue;
+    switch(kind){
+     case 0:invoke(0x40a080,0);break;
+     case 1:case 2:case 3:invoke(0x405950,app,0x1eab+kind);break;
+     case 4:invoke(0x4de7a0,global('global66aacc'));break;
+     case 5:optionCommand();break;
+     case 6:invoke(0x4011e0);break;
+     case 7:invoke(0x401a80,0);break;
+     case 8:case 9:invoke(0x405b70,app,bytes.subarray(offset,offset+20));break;
+     case 10:invoke(0x4129f0,argument(8));break;
+     case 11:invoke(0x411770,argument(8));break;
+     case 12:invoke(0x40a750,argument(8));break;
+     case 13:{
+      const resource=argument(12);local={field0:commandReferenceTable,fieldc:null};local.field4=local;local.field8=local;stage=1;
+      if(!nil(resource)){local.fieldc=resource;const offset=(scalar(resource.field130,'field4')+0x130)|0;const head=call('resolveReferenceLinkHead',resource,offset);links.link(local,head);}
+      stage=0;invoke(0x415da0,local);local=null;break;
+     }
+     case 14:
+      invoke(0x415650,argument(8));local=createNativePetStartupWorldReferences(world).caseReference();stage=2;
+      invoke(0x4e5050,local.fieldc);stage=0;links.destroy(local,0);local=null;break;
+     case 15:invoke(0x41b170);break;
+     case 16:invoke(0x41b1d0);break;
+     case 17:invoke(0x40a220,argument(16));break;
+     case 18:invoke(0x405240,global('global6587c0'),argument(8));break;
+    }
+   }
+   stage=-1;if(!nil(snapshot))call('freeNativePetConstruction',snapshot);
+  }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===1||stage===2)links.destroy(local,0);if(stage>=0&&!nil(snapshot))call('freeNativePetConstruction',snapshot);}throw error;}
+ }
+ return {processNativeApplicationCommands402fb0,hostServices:{processNativeApplicationCommands402fb0}};
+}

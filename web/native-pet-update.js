@@ -4,6 +4,35 @@ import { createNativePetState } from "./native-pet-state.js";
 import { createNativeReferenceLink } from "./native-reference-link.js";
 import { createNativePetLifecycle } from "./native-pet-lifecycle.js";
 import { createNativePetEmotions } from "./native-pet-emotions.js";
+import { nativePetzInfoTraits } from './native-petz-info-storage.js';
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { createNativePetUpdateEnvironment } from './native-pet-update-environment.js';
+import { createNativePetUserTugging } from './native-pet-user-tugging.js';
+import { createNativePetSocialAwareness } from './native-pet-social-awareness.js';
+import { createNativeShiftSpriteUpdate } from './native-shift-sprite-update.js';
+import { createNativePetCaseZSort } from './native-pet-case-z-sort.js';
+import { createNativePetBiorhythmUpdate } from './native-pet-biorhythm-update.js';
+
+export function getNativePetUpdateSceneName(world) {
+  const scene = world.global66a820, memory = nativeRuntimeMemoryFor(scene);
+  const bytes = memory ? memory.bytes(scene, 0x32a, 256) : scene?.field32a;
+  if (!(bytes instanceof Uint8Array)) throw new Error('Native pet update requires current Area name bytes.');
+  let text = '';
+  for (const byte of bytes) { if (!byte) return text; text += String.fromCharCode(byte); }
+  throw new Error('Native pet update requires terminated current Area name.');
+}
+export function getNativePetUpdateBrainValue(actor, brain, offset, world) {
+  if (!Number.isInteger(offset) || offset < 0 || offset % 0x2c !== 0)
+    throw new Error('Native pet update requires Biorhythm byte offset.');
+  const receiver = nativePetzInfoTraits(brain.field0)?.[offset / 0x2c], table = receiver?.field0;
+  if (table?.address === 0x5a95bc) return receiver.field4; //45b580
+  if (typeof world.invokePetStartupBiorhythm !== 'function')
+    throw new Error('Native pet update requires invokePetStartupBiorhythm for unknown getter.');
+  const result = world.invokePetStartupBiorhythm(actor, receiver, table, 0xc);
+  if (result?.then) throw new Error('Native pet update requires synchronous Biorhythm getter.');
+  return result;
+}
+import { castNativePetUpdateAttachment } from './native-pet-startup-world-references.js';
 
 // PetSprite::RunUpdate [4d2d90,4d3294). Native receiver is pet+3430;
 // this API accepts the owning actor and keeps all offsets relative to that actor.
@@ -58,14 +87,17 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
   const petting = createNativePetting(actor, world);
   const goals = createNativePettingCleanup(actor, world);
   const sceneIs = expected => {
-    const value = call("getPetUpdateSceneName");
+    const value = world.getPetUpdateSceneName === undefined ? getNativePetUpdateSceneName(world) : call("getPetUpdateSceneName");
     if (typeof value !== "string") fail("ANSI scene name");
     const name = value.split("\0", 1)[0];
     if ([...name].some(character => character.charCodeAt(0) > 255)) fail("ANSI scene name");
     return name.replace(/[A-Z]/g, character => character.toLowerCase()) === expected;
   };
-  const brainValue = offset => signed(call("getPetUpdateBrainValue",
-    record(data().field9b0, "pet brain"), offset), "brain value");
+  const brainValue = offset => {
+    const brain = record(data().field9b0, 'pet brain');
+    return signed(world.getPetUpdateBrainValue === undefined ? getNativePetUpdateBrainValue(actor, brain, offset, world)
+      : call('getPetUpdateBrainValue', brain, offset), 'brain value');
+  };
   const virtual = (name, implementation, ...args) => world?.[name] === undefined
     ? implementation(...args) : call(name, ...args);
 
@@ -81,7 +113,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     if (state().field3c38 === null && byte(state().flag3669, "physical flag") !== 0) {
       const attachment = state().field3b64;
       if (attachment !== null) {
-        const cast = call("castPetUpdateAttachment", record(attachment, "attachment"));
+        const cast = virtual("castPetUpdateAttachment", host => castNativePetUpdateAttachment(actor, host, world), record(attachment, "attachment"));
         if (cast !== null) {
           record(cast, "attachment cast");
           // Both pet vtables resolve +2bc to the original empty RET at405ce0.
@@ -100,7 +132,8 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
 
     if (byte(data().flag5bc80, "pet data.flag5bc80") === 0 &&
         brainValue(0x134) <= 10 && !sceneIs("adoption center") && brainValue(0x160) >= 50 &&
-        (word(call("getPetUpdateNamePointer", record(data().field5bbb8, "pet name")), "name pointer") >>> 0) !== 0x5b6428) {
+        (word(virtual('getPetUpdateNamePointer', text => createNativePetUpdateEnvironment(world).getPetUpdateNamePointer(actor, text),
+          record(data().field5bbb8, 'pet name')), 'name pointer') >>> 0) !== 0x5b6428) {
       data().flag5bc80 = 1;
       const queued = boolean(call("isPetUpdateNoticeQueued"), "notice queue flag");
       const index = signed(call("getMyAdoptedPetIndex", 1), "adopted pet index");
@@ -128,7 +161,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
       other.field3b8c = -1;
       links.assign(record(state().field4930, "pet linked reference"), null);
     }
-    call("handleEvents");
+    virtual("handleEvents", () => createNativePetUpdateEnvironment(world).handleEvents(actor));
     if (signed(state().field4928, "dependent countdown") > 0) {
       state().field4928 = (state().field4928 - 1) | 0;
       if (state().field4928 === 0 && boolean(call("carryBaby"), "carry baby")) {
@@ -137,23 +170,23 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
       }
       return;
     }
-    call("handleMiscEnvironment");
-    call("handleMiscLayering");
-    call("handleSocialAwareness");
-    call("handleUserTugging");
+    virtual("handleMiscEnvironment", () => createNativePetUpdateEnvironment(world).handleMiscEnvironment(actor));
+    virtual("handleMiscLayering", () => createNativePetUpdateEnvironment(world).handleMiscLayering(actor));
+    virtual('handleSocialAwareness', () => createNativePetSocialAwareness(world).handleSocialAwareness(actor));
+    virtual('handleUserTugging', () => createNativePetUserTugging(world).handleUserTugging(actor));
     virtual("handlePetting", petting.handlePetting);
-    call("handleBiorhythms");
-    call("handleEvents");
+    virtual('handleBiorhythms', () => createNativePetBiorhythmUpdate(world).handleBiorhythms(actor));
+    virtual("handleEvents", () => createNativePetUpdateEnvironment(world).handleEvents(actor));
     virtual("updatePetEmotions", manager => createNativePetEmotions(actor, world).updateEmotions(manager),
       record(state().field3d54, "emotion manager"));
     virtual("updatePetGoals", goals.updateGoals, record(state().field3d50, "goal manager"));
     virtual("updatePetGlobalState", machine => createNativePetState(actor, world).updateGlobalState(machine),
       record(state().field3d48, "global state machine"));
     virtual("updatePetState", () => createNativePetState(actor, world).updateState());
-    call("handleCaseZSort");
+    virtual('handleCaseZSort', () => createNativePetCaseZSort(world).handleCaseZSort(actor));
     const sliders = state().field3d4c;
     if (sliders !== null) call("updatePetSliders", record(sliders, "slider window"));
-    call("updateShiftSprite");
+    virtual('updateShiftSprite', () => createNativeShiftSpriteUpdate(world).updateShiftSprite(actor));
     const target = state().field330c;
     if (target !== null) {
       record(target, "carried sprite");
@@ -168,5 +201,5 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     }
     state().flag490c = 0;
   }
-  return { runUpdate };
+  return { runUpdate, runAlpoUpdate };
 }

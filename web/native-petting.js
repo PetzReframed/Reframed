@@ -1,3 +1,4 @@
+import { createNativePetRelativePoint } from './native-pet-relative-point.js';
 import { randomSample } from "./goal-selection.js";
 import { createNativePettingContact } from "./native-petting-contact.js";
 import { nativeRoundedPointDistance } from "./native-sprite-kinematics.js";
@@ -135,6 +136,12 @@ export function createNativePetting(actor, world) {
     return (value & 255) !== 0;
   };
   const call = (name, ...args) => {
+    if (name === "getPettingHeldSprite" && world[name] === undefined) {
+      const held = world.global66a094 === undefined ? world.global66a088?.fieldc : world.global66a094;
+      if (held === undefined) fail("getPettingHeldSprite or global66a094 / global66a088.fieldc");
+      return held;
+    }
+    if (name === "getPettingRelativePoint" && world[name] === undefined) return createNativePetRelativePoint(world).getPettingRelativePoint(actor, ...args);
     if (typeof world?.[name] !== "function") fail(name);
     const value = world[name](actor, ...args);
     if (value && typeof value.then === "function") fail(`synchronous ${name}`);

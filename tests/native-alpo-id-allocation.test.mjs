@@ -1,3 +1,4 @@
+import {NATIVE_HART_TABLES} from '../web/native-hart-construction.js';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativeAlpoIdAllocation } from "../web/native-alpo-id-allocation.js";
@@ -141,4 +142,28 @@ test("exhausted WORD namespace reports the native nonterminating case explicitly
   const f = fixture([], Array.from({ length: 65536 }, (_, id) => id));
   assert.throws(() => f.api.getUniqueId(0), /namespace exhausted/);
   assert.equal(f.events.some(([kind]) => kind === "free"), false);
+});
+
+test('canonical breed and Adoption/Door screening use live native unavailable bytes', {skip:!process.env.PETZ_GAME_DIR}, async()=>{
+  const {readFileSync}=await import('node:fs');
+  const {join}=await import('node:path');
+  const {createNativeBreedStartupValues}=await import('../web/native-breed-startup-values.js');
+  const binding=await createNativeBreedStartupValues({},readFileSync(join(process.env.PETZ_GAME_DIR,'Resource/Catz/Alley Cat.cat')),{});
+  const targets=[actor(100),actor(101),actor(102)];
+  targets[0].execution.field0=binding.vtable;targets[1].execution.field0={address:0x5b9e98};targets[2].execution.field0={address:0x5bad18};
+  const f=fixture(targets);
+  assert.equal(f.api.getUniqueId(100),103);
+  targets[0].execution.flag1c8=1;
+  assert.equal(f.api.getUniqueId(100),100);
+  targets[0].execution.field0={...binding.vtable};
+  assert.throws(()=>f.api.getUniqueId(100),/isAlpoRegistryActorUnavailable/);
+});
+
+
+test('canonical Hart participates in ID screening through live unavailable byte',()=>{
+ const hart=actor(100);hart.execution.field0=NATIVE_HART_TABLES.root;
+ const f=fixture([hart]);assert.equal(f.api.getUniqueId(100),101);
+ hart.execution.flag1c8=1;assert.equal(f.api.getUniqueId(100),100);
+ hart.execution.field0={module:{},rva:0x1bb3d8};
+ assert.throws(()=>f.api.getUniqueId(100),/isAlpoRegistryActorUnavailable/);
 });

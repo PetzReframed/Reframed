@@ -1,3 +1,4 @@
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 // _GetRealData 451ef0..451f73, 131 bytes:
 // 55e9a95589872e420f7695cff380e5c816101e6c5336e1065900b35918eda9b2.
 // Native pointers are stable node keys. The registry owns the live records.
@@ -18,7 +19,7 @@ export function createNativeFrameData(actor, world) {
     const visited = new Set();
     let key = root;
     for (;;) {
-      if (typeof key !== "string" || key.length === 0) fail("requires a frame-data node key");
+      if (!(typeof key === "string" && key.length) && !nativeRuntimeMemoryFor(key)) fail("requires a frame-data node key");
       if (visited.has(key) || visited.size >= 4096) fail("requires a bounded ring returning to its root");
       visited.add(key);
       const node = call("getFrameDataNode", key);

@@ -1,5 +1,6 @@
 """Every shipped breed's startup slots must resolve to verified EXE exports."""
 import json
+from hashlib import sha256
 import os
 from pathlib import Path
 import re
@@ -17,7 +18,7 @@ class NativeBreedDispatchTests(unittest.TestCase):
         source = Path('web/native-breed-dispatch.js').read_text().split('Object.freeze({',1)[1].split('});',1)[0]
         cls.slots = {int(a,16):int(b,16) for a,b in re.findall(r'(0x[0-9a-f]+): (0x[0-9a-f]+)',source)}
     def test_all32_concrete_module_startup_slot_imports(self):
-        self.assertEqual(len(self.slots),26)
+        self.assertEqual(len(self.slots),29)
         count=0
         for row, pe, _data in self.audit.modules():
             imports={x.address:x.ordinal for library in pe.DIRECTORY_ENTRY_IMPORT for x in library.imports}
@@ -40,5 +41,16 @@ class NativeBreedDispatchTests(unittest.TestCase):
         self.assertEqual(wrapper[:7].hex(),'8b89644b0000e9')
         self.assertEqual(0x4cfe3b+struct.unpack('<i',wrapper[7:])[0],0x4db2c0)
         self.assertEqual(read(0x4cfe90,7).hex(),'8a81143e0000c3')
+
+    def test_pet_frame_tick_guard_reads_shell_on_each_reached_call(self):
+        body = self.audit.exe.get_data(0x4d35d0 - 0x400000, 70)
+        self.assertEqual(sha256(body).hexdigest(),
+                         '271d461b66d1f5b2b5bedec4e8cd7cc62253415464e9687932b07c71bbbe1b6e')
+        for address in (0x4d35d3, 0x4d35ff):
+            offset = address - 0x4d35d0
+            self.assertEqual(body[offset], 0xe8)
+            self.assertEqual(address + 5 + struct.unpack_from('<i', body, offset + 1)[0], 0x4783f0)
+        self.assertEqual(body[0x0e:0x14].hex(), '8b9068030000')
+        self.assertEqual(body[0x34:0x3a].hex(), '8b8068030000')
 
 if __name__=='__main__':unittest.main()

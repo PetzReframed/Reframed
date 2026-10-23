@@ -1,0 +1,99 @@
+import { createNativePetStateGaze } from "./native-pet-state-gaze.js";
+import { createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
+import { createNativeReferenceLink } from './native-reference-link.js';
+import { NATIVE_AREA_TABLES } from './native-area-construction.js';
+import { isNativeBreedStateVtable } from './native-breed-construction.js';
+import { isNativeBreedVtable } from './native-breed-startup-values.js';
+import { NATIVE_UTILITY_SPRITE_VTABLES } from './native-pet-utility-sprites.js';
+import { createNativeFudgerSetup } from './native-fudger-setup.js';
+import { createNativeFudgerControls } from './native-fudger-controls.js';
+import { createNativePettingContact } from './native-petting-contact.js';
+import { createNativePetEmotions } from './native-pet-emotions.js';
+import { createNativeFrameUpdate } from './native-frame-update.js';
+import { createNativeAlpoDrawPoint } from './native-alpo-draw-point.js';
+
+// Captured native Pet vtable slots reached by state3. Receiver fields are read
+// live, but dispatch never rereads the already captured virtual table.
+export function createNativePetStateVirtuals(world) {
+  const call = (name, ...args) => {
+    if (typeof world?.[name] !== 'function') throw new Error(`Native pet state virtuals require ${name}.`);
+    const result = world[name](...args);
+    if (result?.then) throw new Error(`Native pet state virtuals require synchronous ${name}.`);
+    return result;
+  };
+  const known = table => isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(table?.address);
+  function invoke(owner, table, slot, ...args) {
+    if (!known(table)) return call('invokeUnknownNativePetStateVirtual', owner, table, slot, ...args);
+    const s = owner.execution;
+    switch (slot) {
+      case 0x310: { //57e4c0, manager reloaded before second virtual0c
+        const active = () => {
+          const manager = s.field3d50;
+          return manager.field0?.address === 0x5bf1ec ? manager.field14[0]
+            : call('callNativePetManagerVirtual', manager, 0xc);
+        };
+        const id = active().field4;
+        return ((id === 86 || id === 87) && active().field28 === 1) || id === 88;
+      }
+      case 0x100: return s.field32fc; //420d10
+      case 0xe8: return createNativePettingContact(owner, world).getModelBall(args[0]);
+      case 0x2e8: return createNativePetEmotions(owner, world).getEmotionLevel(owner, args[0]);
+      case 0x3b4: { //4b72c0: four Reset calls, then distinct ordered AimTarget stores
+        const setup = createNativeFudgerSetup(owner, world), controls = createNativeFudgerControls(owner, world);
+        for (const offset of [0x630, 0x6e8, 0x7a0, 0x858]) setup.resetStackFudger(offset);
+        for (const [offset, rate] of [[0x6e8,20],[0x630,20],[0x858,0],[0x7a0,0]]) controls.setAimTarget(offset, rate);
+        return;
+      }
+      case 0x3c4: {
+        const controls = createNativeFudgerControls(owner, world);
+        for (const [offset, rate] of [[0x6e8,30],[0x630,30],[0x858,40],[0x7a0,40]]) controls.setAimTarget(offset, rate);
+        return;
+      }
+      case 0x348: { //4b57e0
+        const target = args[0];
+        if (target !== null && target !== 0) {
+          const targetTable = target.execution.field0;
+          const pet = known(targetTable) ? true : targetTable === NATIVE_UTILITY_SPRITE_VTABLES.root ? false
+            : call('invokeUnknownNativeStateTargetVirtual', target, 0x1c);
+          if ((Number(pet) & 255) !== 0) {
+            const machine = target.stateMachine;
+            const state = isNativeBreedStateVtable(machine.field0) || [0x5b7dc0,0x5b8858,0x5b9270].includes(machine.field0?.address)
+              ? machine.field4 : call('invokeNativeStateMachineVirtual', target, machine, 8);
+            return state === 1;
+          }
+        }
+        if (!(Number(invoke(owner, s.field0, 0x350)) & 255) || target === null || target === 0) return false;
+        const host = target.execution.field3b64;
+        const alpo = host === null || host === 0 || host.field0 === NATIVE_AREA_TABLES.root || host.field0 === NATIVE_AREA_TABLES.crib
+          ? null : call('castNativeStateAttachmentAlpo', host);
+        const ref = createNativePetStartupWorldReferences(world).caseReference();
+        const result = alpo === ref.fieldc;
+        createNativeReferenceLink(world).destroy(ref, 0);
+        return result;
+      }
+      case 0x350: return createNativePetStartupWorldReferences(world).shelfHere();
+      case 0xdc: return createNativePetStateGaze(owner, world).setGaze(...args);
+      case 0x3b0: { //4b7420, LookForward
+        invoke(owner, s.field0, 0xdc, 0, null, 0, 2500, 0);
+        const controls = createNativeFudgerControls(owner, world);
+        controls.setAimTarget(0x408, (-s.field31f8) | 0);
+        controls.setAimTarget(0x4c0, 0); controls.setAimTarget(0x578, 0);
+        s.field3240 = 2; s.field3230 = 0;
+        return;
+      }
+      case 0x4a0: {
+        const output = args[0], alias = {};
+        Object.defineProperty(alias, 'value', { get: () => output.field0, set: value => { output.field0 = value; } });
+        return createNativeFrameUpdate(owner, world).popPetScript(alias);
+      }
+      default: return call('invokeUnknownNativePetStateVirtual', owner, table, slot, ...args);
+    }
+  }
+  function target(owner, slot, ...args) {
+    if (slot === 0x38 && (known(owner?.execution?.field0) || owner?.execution?.field0 === NATIVE_UTILITY_SPRITE_VTABLES.root)) {
+      return createNativeAlpoDrawPoint(owner, world).setDrawPoint(...args);
+    }
+    return call('invokeUnknownNativeStateTargetVirtual', owner, slot, ...args);
+  }
+  return { invoke, target };
+}

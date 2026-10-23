@@ -129,7 +129,7 @@ test('real Crib admits actual utility constructors through byte name lookup and 
   f.manager.field4.fieldc = crib; createNativeReferenceLink(f.world).link(f.manager.field4, crib.fieldae8);
   const before = f.live.size; membership.collectOrdinals(f.manager);
   assert.deepEqual(actors.map(a => a.execution.field3b94), [2, 0, 1]); assert.equal(f.live.size, before);
-  assert.throws(() => membership.remove(crib, actors[0]), /removeNativeSceneActorGraphics/);
+  assert.throws(() => membership.remove(crib, actors[0]), /Native scene graphics removal requires live shared storage/);
   assert.equal(actors[0].execution.field3b58.fieldc, crib, 'current-scene renderer boundary follows vector hole');
 });
 

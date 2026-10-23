@@ -1,0 +1,24 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativePetAreaExit} from '../web/native-pet-area-exit.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+test('exit captures event rows/count, reloads all actor/manager tables, and retains full prefix at scene move boundary',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},raw=world.allocateNativePetConstruction(80),views=createNativeHeapRecordViews(heap,raw);for(const off of [0,40])views.pointers.add(off);const first=views.record(0,40),second=views.record(40,40);first.field0={address:901};second.field0={address:902};
+ const ref={fieldc:{}};ref.field4=ref;ref.field8=ref;const actor={execution:{field0:{address:123},field3d50:{field0:{address:1}},field3d54:{field0:{address:2}},field3cd0:ref,field4b48:{field0:raw},field4b4c:2,field3b58:{fieldc:null}}},s=actor.execution,calls=[];
+ world.invokeNativePetAreaExitVirtual=(a,receiver,table,slot,...args)=>{assert.equal(a,actor);calls.push([receiver,table,slot,...args]);if(receiver===actor){assert.equal(table,s.field0);s.field0={address:s.field0.address+1};}if(table.address===901){s.field4b4c=0;second.field0={address:903};}};
+ assert.throws(()=>createNativePetAreaExit(world).exit(actor),/manager/);
+ assert.deepEqual(calls.map(row=>row[2]),[0x84,0xbc,0xb4,0xb4,0xb4,0x34,0x600,0x3a0,4,0x3ac,0,0]);assert.deepEqual(calls[0].slice(3),[2,5]);assert.deepEqual(calls[5].slice(3),[-1,1]);assert.deepEqual(calls[7].slice(3),[-1,666]);assert.equal(calls.at(-1)[1].address,903);assert.equal(ref.fieldc,null);assert.equal(s.flag4920,1);assert.equal(s.field492c,0);assert.equal(s.field4b4c,0);assert.equal(s.flag4b54,0);assert.equal(s.flag32a0,0);assert.equal(heap.bytes(raw).length,80);
+});
+test('canonical null held-object release reads actual pointer and does not invent a release callback',()=>{
+ const actor={execution:{field0:{address:0x5b7e28},field32fc:null}},api=createNativePetAreaExit({});assert.equal(api.invoke(actor,actor,actor.execution.field0,0x3a0,-1,666),undefined);actor.execution.field32fc={};assert.throws(()=>api.invoke(actor,actor,actor.execution.field0,0x3a0,-1,666),/resumeNativePetAreaExitDrop4b6f0d/);
+});
+
+test('forced goal clear still executes real holder query and reloads manager table for each descending deletion',async()=>{
+ const {NATIVE_GOAL_MANAGER_VTABLE}=await import('../web/native-pet-managers.js');const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,global66a338:{cursor:true},global66a820:{field110:null,field114:0}},owner={execution:{field0:{address:0x5b7e28},field3c38:null,field32fc:null,field3b64:null,field3ce4:0}},manager={field0:NATIVE_GOAL_MANAGER_VTABLE,field10:owner,field14:Array.from({length:10},()=>({field4:-1}))},freed=[];const free=world.freeNativePetConstruction;world.freeNativePetConstruction=p=>{freed.push(p);free(p);};const api=createNativePetAreaExit(world);
+ api.invoke(owner,manager,manager.field0,0x34,-1,1);assert.equal(freed.length,2,'force flag still executes holder outer and query temporary ownership');
+ owner.execution.field0={address:777};manager.field14.forEach(row=>row.field4=1);const calls=[];world.invokeNativePetAreaExitVirtual=(actor,receiver,table,slot,...args)=>{calls.push([table,slot,...args]);if(slot===0x358){manager.field0={address:888};return 1;}if(slot===0x24)manager.field0={address:table.address+1};};
+ api.invoke(owner,manager,NATIVE_GOAL_MANAGER_VTABLE,0x34,-1,1);assert.deepEqual(calls.slice(1,11).map(row=>row.slice(1)),Array.from({length:10},(_,i)=>[0x24,9-i,0]));assert.deepEqual(calls.slice(1).map(row=>row[0].address),Array.from({length:11},(_,i)=>888+i));assert.equal(calls.at(-1)[1],0x28);
+});
+test('holder query returns actual carrier and retires its temporary vectors and reference predicate',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),target={execution:{field0:{address:0x5b7e28},field3c38:null}},carrier={execution:{field0:{address:0x5b7e28},field32fc:target,flag1c8:0,field3430:{flag8:0}}},world={...heap.hostServices,global66a338:{cursor:true},global66a820:{field110:[carrier],field114:1,flag109:0}},freed=[];const free=world.freeNativePetConstruction;world.freeNativePetConstruction=p=>{freed.push(p);free(p);};assert.equal(createNativePetAreaExit(world).holder(target,target),carrier);assert.equal(freed.length,4);
+});

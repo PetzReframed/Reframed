@@ -7,6 +7,20 @@ import { createNativePettingCursor, NATIVE_PETTING_CURSOR_COMMANDS as cursorComm
 import { createNativeCartesianPoseCache, createNativeCartesianPoseState,
   createNativeCartesianPoseFrame } from "../web/native-cartesian-pose-cache.js";
 
+test('default petting bounds read live adoption sprite global66aacc and preserve explicit override', () => {
+  const target = { execution: { field0: { address: 0x5b9e98 }, field140: 1, field144: 2, field148: 30, field14c: 40 } };
+  const world = { global66aacc: target, getScriptCallbackGlobals: () => ({ field274: 0 }) };
+  const contact = createNativePettingContact({}, world);
+  const bounds = contact.getPettingAreaRect();
+  assert.deepEqual(bounds, { left: 1, top: 2, right: 30, bottom: 40 });
+  target.execution.field148 = 50;
+  assert.equal(contact.getPettingAreaRect().right, 50); assert.equal(bounds.right, 30);
+  world.getPettingDefaultArea = () => ({ execution: { ...target.execution, field140: 9 } });
+  assert.equal(contact.getPettingAreaRect().left, 9);
+  delete world.getPettingDefaultArea; delete world.global66aacc;
+  assert.throws(() => contact.getPettingAreaRect(), /default area global66aacc/);
+});
+
 function fixture() {
   const resources = { field150: 3, field10c0: 1,
     fieldc: { field184: { field8: 3, fieldc: 1 } },

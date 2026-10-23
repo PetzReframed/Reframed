@@ -1,4 +1,14 @@
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {createNativeLayeredActions} from './native-layered-actions.js';
+import {createNativeScriptCallbacks} from './native-script-callbacks.js';
+import {createNativeStackBlocks,NATIVE_STACK_BLOCK_OPCODES} from './native-stack-blocks.js';
+import {createNativeStackControllerCommands,NATIVE_STACK_CONTROLLER_OPCODES} from './native-stack-controller-commands.js';
+import {createNativeReferenceLink} from './native-reference-link.js';
+import {createNativePlaybackContext} from './native-playback-context.js';
+import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import { resolveNativeStack } from "./native-stack-storage.js";
+import { nativeScriptActionRecords, nativeScriptActionWord } from "./native-script-action-storage.js";
 
 import { normalizePetzAngle } from "./motion.js";
 import { randomSample } from "./goal-selection.js";
@@ -52,6 +62,8 @@ import { createNativeFudgerControls } from "./native-fudger-controls.js";
 // resources is captured BEFORE GetGlueBall, as in native EBX.
 // Optional getStackPlaybackResources(actor) -> Ballz receiver overrides the
 // legacy stackReset.resources bundle, without changing standalone behavior.
+// resolveStackPlaybackSprite(actor, selector): optional captured +118 override;
+// default selector uses the real shared registry. Opcode61 owns reference3368.
 // saveStackPlaybackReference(actor, 0): vtable+120, including reference writes.
 // These are external geometry calls, not fake download/render/animation.
 // texture-body's stepNativePrimaryCommands pre-validates/copies whole queues and
@@ -82,9 +94,9 @@ export const NATIVE_STACK_COMMAND_SCOPE = Object.freeze({
   entry: 0x48272f,
   continuation: 0x484a86,
   opcodes: Object.freeze([0x40000000, 0x40000001, 0x40000003, 0x40000006,
-    0x4000000b, 0x40000020, 0x40000032, 0x40000063]),
+    0x40000009, 0x4000000b, 0x40000020, 0x40000032, 0x40000061, 0x40000063]),
   rand: 0x4000002f,
-  extendedOpcodes: Object.freeze([0x40000004, 0x40000005, 0x40000009, 0x4000005d, 0x40000062]),
+  extendedOpcodes: Object.freeze([0x40000004, 0x40000005, 0x4000005d, 0x40000062]),
   schedulingOpcodes: Object.freeze([0x40000013, 0x40000014, 0x4000002a, 0x4000002b,
     0x4000002c, 0x4000002d, 0x4000003e]),
   primaryActionOpcodes: Object.freeze([0x40000002, 0x40000021, 0x40000022,
@@ -114,6 +126,20 @@ export function createNativeStackCommandStep(actor, world) {
     return record(resolveNativeStack(records, id), "active stack");
   };
   const call = (name, ...args) => {
+    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)){
+      if(name==="executeStackBlock")return createNativeStackBlocks(actor,world).execute(...args);
+      if(name==="pushLayeredStackAction")return createNativeLayeredActions(actor,world).pushLayeredAction(...args);
+      if(name==="evaluateStackCondition"){
+        const table=state.field0;
+        if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address))return createNativeScriptCallbacks(actor,world).handlePetCallbacks(...args);
+        fail("requires verified callback virtual for shared actor");
+      }
+    }
+    if (world?.[name] === undefined && nativeRuntimeMemoryFor(actor) && name === "restoreStackPlayback") return createNativePlaybackContext(actor,world).popStackList();
+    if (world?.[name] === undefined && nativeRuntimeMemoryFor(actor) && name === "updateRequestedFudgerList")
+      return createNativePlaybackContext(actor, world).updateRequestedFudgerList(...args);
+    if (world?.[name] === undefined && nativeRuntimeMemoryFor(actor) && ["getStackPlaybackOtherPet", "notifyStackPlaybackOtherPet"].includes(name))
+      return createNativeScriptSpriteSelection(world).hostServices[name](actor, ...args);
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     const result = world[name](actor, ...args);
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
@@ -131,7 +157,7 @@ export function createNativeStackCommandStep(actor, world) {
   };
   const action = (index = read("field3030")) => {
     const ordinary = index < read("field33a4");
-    return record((ordinary ? data().normalActions : data().specialActions)?.[
+    return record(nativeScriptActionRecords(ordinary ? data().normalActions : data().specialActions)?.[
       ordinary ? index : (index - 100000) | 0], "action record");
   };
   const clearLayer = index => {
@@ -201,7 +227,7 @@ export function createNativeStackCommandStep(actor, world) {
           const id = operand();
           state.field3030 = id;
           state.field2f94 = 0;
-          state.flag3014 = Number(integer(action(id).field10, "action.field10", -32768, 32767) === -2);
+          state.flag3014 = Number(integer(nativeScriptActionWord(action(id), 0x10), "action.field10", -32768, 32767) === -2);
           if (integer(action(id).field8, "action.field8") !== read("field301e")) {
             state.field302c = integer(action(id).field8, "action.field8");
           }
@@ -228,7 +254,7 @@ export function createNativeStackCommandStep(actor, world) {
         if (typeof handled !== "boolean") fail("requires boolean executePrimaryActionCommand result");
         if (handled) continue;
       }
-      if (world?.enableActionScheduling === true) {
+      if (world?.enableActionScheduling === true || nativeRuntimeMemoryFor(actor)) {
         if (opcode === 0x40000013 || opcode === 0x40000014) {
           const requested = opcode === 0x40000014 ? operand() : -1;
           const ball = integer(call("getStackPlaybackGlueBall", requested), "glue ball");
@@ -275,11 +301,6 @@ export function createNativeStackCommandStep(actor, world) {
               state.flag2dc5 = 0;
             }
             continue;
-          case 0x40000009: {
-            const bit = operand();
-            state.field3068 = read("field3068") | (1 << bit);
-            continue;
-          }
           case 0x4000005d: {
             const layer = operand();
             if (layer === -1) {
@@ -325,6 +346,11 @@ export function createNativeStackCommandStep(actor, world) {
           state.field3030 = -1;
           break;
         }
+        case 0x40000009: { //4847f7..48483d; x86 masks shift count to five bits.
+          const bit = operand();
+          state.field3068 = read("field3068") | (1 << bit);
+          break;
+        }
         case 0x40000003:
           state.flag2d60 = 1;
           break;
@@ -335,9 +361,25 @@ export function createNativeStackCommandStep(actor, world) {
             if (!Array.isArray(pointers)) fail("requires stackReset.requestedFudgers");
             const id = pointers[index];
             if (id === undefined) fail(`requires requestedFudgers[${index}]`);
-            if (id !== null) record(actor.fudgers?.[id], `fudger ${id}`).field34 = 1;
+            if (id !== null) record(nativeRuntimeMemoryFor(id) ? id : actor.fudgers?.[id], `fudger ${id}`).field34 = 1;
           }
           break;
+        case 0x40000061: { //4844b7..484660, zero-selector tail4837c3..4837f8
+          const selector=operand(),links=createNativeReferenceLink(world);
+          if(selector===0){
+            const previous=state.field3374;
+            if(previous===undefined)fail('requires explicit field3374 pointer');
+            if(previous!==null&&previous!==0){const reference=record(state.field3368,'reference3368');links.detach(reference);reference.fieldc=null;}
+            operand();operand();operand();
+          }else{
+            const target=world.resolveStackPlaybackSprite===undefined
+              ?createNativeScriptSpriteSelection(world).invoke(actor,state.field0,0x118,selector)
+              :call('resolveStackPlaybackSprite',selector);
+            links.assign(record(state.field3368,'reference3368'),target);
+            state.field305c=operand();state.field3060=operand();state.field3064=operand();
+          }
+          break;
+        }
         case 0x40000032: {
           const layer = operand();
           if (layer === -1) {
@@ -346,6 +388,16 @@ export function createNativeStackCommandStep(actor, world) {
           break;
         }
         default:
+          if (nativeRuntimeMemoryFor(actor) && NATIVE_STACK_BLOCK_OPCODES.includes(opcode)) {
+            if (world?.executeStackBlock === undefined) createNativeStackBlocks(actor,world).execute(opcode,operand,context);
+            else if (call("executeStackBlock",opcode,operand,context)!==true) fail("requires handled native block opcode");
+            break;
+          }
+          if (nativeRuntimeMemoryFor(actor) && NATIVE_STACK_CONTROLLER_OPCODES.includes(opcode)) {
+            if (world?.executeStackControllerCommand === undefined) createNativeStackControllerCommands(actor,world).execute(opcode,operand);
+            else if (call("executeStackControllerCommand",opcode,operand)!==true) fail("requires handled native controller opcode");
+            break;
+          }
           if (world?.enableExtendedCommands === true) {
             const controller = call("executeStackControllerCommand", opcode, operand);
             if (typeof controller !== "boolean") fail("requires boolean executeStackControllerCommand result");

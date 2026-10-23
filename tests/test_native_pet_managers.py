@@ -59,3 +59,8 @@ class NativePetManagerEvidenceTests(unittest.TestCase):
     def test_stochastics_constructor_allocates_then_frees_only_temporary(self):
         self.assertEqual(self.read(0x577A1F, 3), bytes.fromhex("894604"))
         self.assertEqual(self.read(0x577A35, 12), bytes.fromhex("3bc7740950e8a1c5eeff83c4"))
+
+    def test_history_storage_construction_growth_and_release(self):
+        for address, size, digest in [(5362672, 147, 'ecba266068e907c7217aada659722359c065a08d6f7e0125531929eb0435de54'), (5362832, 98, 'a6c38d985e32936e573dd6ceab6e34e2cb18f5ecc98646462bd0dd37bfd18990'), (4382896, 55, 'c12e675e11a3c53f5188939762f1554dfbf615dddfc100a96a14364ef868b2d0'), (5353776, 32, '2f84ffd0942b49700671821efb5deb1285a4aa18992c427ab4061352996618e1'), (5353808, 25, '5043c7501337067f22a54b3bc04ea92049fa7b97c0e778e73c586a344b73f5a0')]:
+            with self.subTest(address=hex(address)):
+                self.assertEqual(sha256(self.read(address, size)).hexdigest(), digest)

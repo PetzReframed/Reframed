@@ -1,3 +1,5 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeStackScheduling} from './native-stack-scheduling.js';
 import { resolveNativeStack } from "./native-stack-storage.js";
 
 // Original read-only Petz 5.exe SHA256:
@@ -68,6 +70,7 @@ export function createNativePrimaryActionCommands(actor, world) {
   };
   const read = (stack, name) => signed(stack[name], `stack.${name}`);
   const call = (name, ...args) => {
+    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)&&name==="pushStackList")return createNativeStackScheduling(actor,world).pushStackList();
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     const result = world[name](actor, ...args);
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);

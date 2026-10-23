@@ -22,11 +22,20 @@ def main():
             page = context.new_page()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
+            failed_requests = []
+            page.on("response", lambda response: failed_requests.append(
+                f"{response.status} {response.url}") if response.status >= 400 else None)
             page.goto(target)
-            page.wait_for_function(
-                "() => /^(PASS|FAIL): script runner$/.test(document.title)",
-                timeout=180000,
-            )
+            try:
+                page.wait_for_function(
+                    "() => /^(PASS|FAIL): script runner$/.test(document.title)",
+                    timeout=180000,
+                )
+            except Exception:
+                print("Browser script suite did not finish:", page.title(), flush=True)
+                print("\n".join(errors + failed_requests), flush=True)
+                print(page.locator("#results").inner_text()[-4000:], flush=True)
+                raise
             results = page.locator("#results").inner_text()
             failures = [line for line in results.splitlines() if line.startswith("FAIL")]
             print(results.splitlines()[-1])

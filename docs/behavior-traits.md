@@ -2,6 +2,10 @@
 
 [Docs index](README.md) | [Behavior workbook](spreadsheets.md#behavior-properties-and-state-machine-workbook)
 
+Community observations and historical trait guides are cataloged in
+[personality and pet-file references](references.md#community-personality-and-pet-file-references),
+with review dates, access limitations and distinctions from native evidence.
+
 This milestone follows the workbook's trait names into native Petz 5 data and
 implements a shared **temporary-modifier update** and the explicit
 **GetTraitValue2 value-field read path**, not a personality engine.

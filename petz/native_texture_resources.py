@@ -32,7 +32,7 @@ def _encoded_resource(pe, resource) -> dict:
             "encoded": base64.b64encode(data).decode("ascii")}
 
 
-def native_texture_resource_packet(assets: AssetStore, breed_id: str) -> dict:
+def native_texture_resource_packet(assets: AssetStore, breed_id: str, *, allow_missing: bool = False) -> dict:
     """Read only allowlisted breed/species/common imported containers, never PNGs.
 
     Modules retain native search order and independent resource identities.
@@ -82,7 +82,7 @@ def native_texture_resource_packet(assets: AssetStore, breed_id: str) -> dict:
         modules.append({"container": container, "size": len(pe.data),
                         "sha256": sha256(pe.data).hexdigest(), "resources": resources})
     missing = names - found
-    if missing:
+    if missing and not allow_missing:
         raise MissingTextureError(f"Native textures have no matching imported BMP resource: {', '.join(sorted(missing))}")
     return {"version": 1, "scope": "breed-texture-list", "breedId": breed_id, "species": species,
             "textures": [{"index": index, "name": name, "type": "BMP", "mode": mode}
@@ -135,13 +135,13 @@ def _lnz_inventory(data: bytes) -> tuple[bool, list[tuple[str, str]]]:
     return adult, references
 
 
-def native_lnz_resource_packet(assets: AssetStore, breed_id: str) -> dict:
+def native_lnz_resource_packet(assets: AssetStore, breed_id: str, *, startup: bool = False) -> dict:
     """Original breed LNZs and their static closure, alongside unchanged BMPs.
 
     Only the selected breed, species Rez and common Rez are eligible. Unsupported
     dependencies fail instead of searching disk or borrowing another breed.
     """
-    packet = native_texture_resource_packet(assets, breed_id)
+    packet = native_texture_resource_packet(assets, breed_id, allow_missing=startup)
     modules = packet["modules"]
     inventories = []
     for module in modules:
@@ -194,7 +194,68 @@ def native_lnz_resource_packet(assets: AssetStore, breed_id: str) -> dict:
                 raise AssetError("Native LnZ default linez dependency cycle")
             chain.add(identity)
             identity = dependencies[identity][0]
-    if len(adults) != 1:
+    if not adults or (not startup and len(adults) != 1):
         raise AssetError("Native LnZ requires one unambiguous breed Ballz Info entry")
-    packet.update(scope="breed-lnz-resources", lnz={"entry": adults[0] + ".lnz"})
+    packet.update(scope="breed-lnz-resources", lnz={"entry": adults[0] + ".lnz" if len(adults) == 1 else None})
+    if startup:
+        # RAW_PD is a second adult used by Genome, not an alternative to discard.
+        # Native startup supplies the path; transport does not choose among them.
+        packet["lnz"]["entries"] = [name + ".lnz" for name in adults]
+    return packet
+
+
+def native_startup_resource_packet(assets: AssetStore, breed_id: str) -> dict:
+    """LnZ/BMP plus original startup resources and inert breed-module evidence.
+
+    The module bytes are hashed by the browser's reconstructed breed dispatcher;
+    no original machine code is executed. BHD/BDT/SCP/TXT retain their original
+    owners and search order, including the common utility resources.
+    Breed-only RT_STRING block63 and RCDATA1003 are copied for463880.
+    Breed-owned BMP rows include original adoption thumbnails and variant rows.
+    Breed-owned SPR rows supply Bunny/Pig adoption and case icons; common SPR
+    scene assets are outside this startup packet and its unchanged byte budget.
+    """
+    packet = native_lnz_resource_packet(assets, breed_id, startup=True)
+    total = sum(r["size"] for m in packet["modules"] for r in m["resources"])
+    count = sum(len(m["resources"]) for m in packet["modules"])
+    root = assets.resource_root.resolve()
+    for index, module in enumerate(packet["modules"]):
+        path = root.joinpath(*module["container"].split("/")).resolve()
+        if not path.is_relative_to(root):
+            raise AssetError("Native startup container escaped imported Resource root")
+        pe = assets.pe(path)
+        if len(pe.data) != module["size"] or sha256(pe.data).hexdigest() != module["sha256"]:
+            raise AssetError("Native startup module changed during acquisition")
+        if index == 0:
+            if len(pe.data) > MAX_RESOURCE_BYTES:
+                raise AssetError("Native startup breed module exceeds byte limit")
+            total += len(pe.data)
+            packet["breedModule"] = {"encoded": base64.b64encode(pe.data).decode("ascii")}
+        identities = set()
+        present = {(r["type"], r["name"].upper()) for r in module["resources"]}
+        for resource in pe.resources:
+            descriptor = index == 0 and (resource.kind, resource.name) in (("6", "63"), ("10", "1003"))
+            breed_sprite = index == 0 and resource.kind in ("SPR", "BMP")
+            if resource.kind not in ("BHD", "BDT", "SCP", "TXT") and not descriptor and not breed_sprite:
+                continue
+            encoded = _encoded_resource(pe, resource)
+            identity = (resource.kind, resource.name.upper())
+            if identity in identities:
+                raise AssetError("Duplicate native startup resource identity (language selection unsupported)")
+            identities.add(identity)
+            if identity in present:
+                continue
+            total += resource.size
+            count += 1
+            if (total > MAX_TOTAL_BYTES or count > MAX_RESOURCES
+                    or len(module["resources"]) >= MAX_RESOURCES):
+                raise AssetError("Native startup packet exceeds resource budget")
+            module["resources"].append(encoded)
+    if total > MAX_TOTAL_BYTES:
+        raise AssetError("Native startup packet exceeds resource budget")
+    species_name = packet["species"].upper()
+    species_resources = {(r["type"], r["name"].upper()) for r in packet["modules"][1]["resources"]}
+    if not {("BHD", species_name), ("SCP", species_name)} <= species_resources:
+        raise AssetError("Native startup requires original species BHD and SCP resources")
+    packet["scope"] = "breed-startup-resources"
     return packet

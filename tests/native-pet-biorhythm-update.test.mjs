@@ -1,0 +1,83 @@
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../web/native-reference-link.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativePetBiorhythmUpdate} from '../web/native-pet-biorhythm-update.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {nativePetzInfoTraits} from '../web/native-petz-info-storage.js';
+const heap=()=>createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+function fixture(){
+ const memory=heap(),raw=memory.hostServices.allocateNativePetConstruction(9*44),traits=nativePetzInfoTraits(raw);
+ for(const t of traits){t.field0={address:0x5a95bc};t.field4=50;t.field1c=0;}
+ const actor={execution:{field0:{address:1},field4b64:{field9b0:{field0:raw}},field3e3c:0,field3e40:2,field3e44:50,field3e48:50}};
+ actor.execution.field3d44={field0:100,field4:30,field14:actor};
+ return {memory,traits,actor};
+}
+test('nine real shared traits update before personality and countdown; unchanged modes do not call milliseconds',()=>{
+ const {traits,actor}=fixture();traits[0].field1c=2;traits[0].field14=55;traits[0].field18=2;traits[0].field24=0;
+ const stamps=[170,340];let unix=0;
+ const api=createNativePetBiorhythmUpdate({nextMilliseconds:()=>stamps.shift(),nextUnixTime:()=>{unix++;assert.equal(traits[0].field4,51);return 101;}});
+ api.handleBiorhythms(actor);
+ assert.equal(traits[0].field8,50);assert.equal(traits[0].field24,140);assert.equal(actor.execution.field3e40,1);assert.equal(actor.execution.field3e3c,1);assert.equal(unix,1);
+});
+test('mode2 retains captured import despite callback replacement and rereads timing fields',()=>{
+ const t={field4:6,field1c:2,field14:4,field18:1,field24:0};let calls=0;
+ const world={nextMilliseconds(){calls++;world.nextMilliseconds=()=>{throw Error('replacement');};if(calls===2)t.field18=3;return calls*170;}};
+ createNativePetBiorhythmUpdate(world).updateTrait(t);
+ assert.equal(calls,2);assert.equal(t.field4,5);assert.equal(t.field8,6);assert.equal(t.field24,200);
+});
+test('square wave captures period before clock mutation; signed compare and history remain native',()=>{
+ const t={field4:20,field1c:4,fieldc:1,field10:50,field28:0};
+ const api=createNativePetBiorhythmUpdate({nextMilliseconds:()=>{t.fieldc=100;return 17*40;}});
+ api.updateTrait(t);assert.equal(t.field4,0);assert.equal(t.field8,20);
+ t.fieldc=0;assert.throws(()=>api.updateTrait(t),/DIV divisor/);
+});
+test('sinusoidal set phase and update act on actual shared trait rows',()=>{
+ const {traits}=fixture(),t=traits[0];t.field1c=3;t.fieldc=1;t.field10=50;
+ const api=createNativePetBiorhythmUpdate({nextMilliseconds:()=>0});
+ api.setTrait(t,100);assert.equal(t.field28,15);api.updateTrait(t);assert.equal(t.field4,100);
+ api.setTrait(t,-10);assert.equal(t.field4,0);assert.equal(t.field28,45);api.updateTrait(t);assert.equal(t.field4,0);
+});
+test('personality strict interval and negative-only relationship recovery use shared DWORD bytes and captured time import',()=>{
+ const memory=heap(),raw=memory.hostServices.allocateNativePetConstruction(12),bytes=memory.bytes(raw),d=new DataView(bytes.buffer,bytes.byteOffset,12);[-4,0,9].forEach((n,i)=>d.setInt32(i*4,n,true));
+ const manager={field24:raw,field28:3},p={field0:10,field4:20,field14:{execution:{field4b64:{field5bb7c:manager}}}};
+ let samples=[30,31,32];const world={nextUnixTime(){world.nextUnixTime=()=>{throw Error('replacement');};return samples.shift();}};
+ const api=createNativePetBiorhythmUpdate(world),fn=world.nextUnixTime;
+ api.updatePersonality(p);assert.equal(d.getInt32(0,true),-4);world.nextUnixTime=fn;
+ api.updatePersonality(p);assert.equal(d.getInt32(0,true),-3);assert.equal(d.getInt32(4,true),0);assert.equal(d.getInt32(8,true),9);assert.equal(p.field0,32);
+});
+test('outer reloads trait storage after unknown Update and preserves table before age store',()=>{
+ const {actor,traits,memory}=fixture(),other=nativePetzInfoTraits(memory.hostServices.allocateNativePetConstruction(396));
+ for(const t of other){t.field0={address:0x5a95bc};t.field4=50;t.field1c=0;}other[8].field4=60;
+ traits[0].field0={address:123};let seen=0;
+ const world={nextUnixTime:()=>101,invokeNativeBiorhythmTraitVirtual(t,table,slot){assert.equal(t,traits[0]);assert.equal(slot,8);actor.execution.field4b64.field9b0.field0=other.backing;seen++;},invokeNativeBiorhythmVirtual(a,table,slot){assert.equal(slot,0x8f0);assert.equal(a.execution.field3e44,60);seen++;}};
+ createNativePetBiorhythmUpdate(world).handleBiorhythms(actor);assert.equal(seen,2);
+});
+
+test('periodic retained references really unlink on native exception, with 2520 branch precedence',()=>{
+ const {actor,memory}=fixture();actor.execution.field3e3c=5039;
+ const head={};head.field4=head;head.field8=head;const target={field130:{field4:0},head};
+ let storage;const error=Object.assign(new Error('native action'),{nativeCode:7});
+ const world={...memory.hostServices,nextUnixTime:()=>101,resolveReferenceLinkHead:()=>head,
+ invokeNativeBiorhythmVirtual(a,table,slot,...args){
+  if(slot===0x420){const vector=args[0];assert.equal(args[1],-1);memory.hostServices.freeNativePetConstruction(vector.field0);storage=memory.hostServices.allocateNativePetConstruction(16);
+   const c=createNativeHeapRecordViews(memory,storage);for(const n of [0,4,8,12])c.pointers.add(n);const r=c.record(0,16);r.field0=NATIVE_SPRITE_REFERENCE_LINK_VTABLE;r.field4=r;r.field8=r;r.fieldc=null;createNativeReferenceLink(world).assign(r,target);
+   vector.field0=storage;vector.field4=1;vector.field8=1;return 257;
+  }
+  assert.equal(slot,0x59c);assert.equal(args[0],target);assert.equal(args[1],0);throw error;
+ }};
+ assert.throws(()=>createNativePetBiorhythmUpdate(world).handleBiorhythms(actor),e=>e===error);
+ assert.equal(head.field4,head);assert.equal(head.field8,head);assert.throws(()=>memory.bytes(storage),/freed/);
+});
+
+test('verified installed breed table uses real trait mapping instead of unknown virtual fallback',async t=>{
+ const {readFileSync,existsSync}=await import('node:fs');
+ const {createNativeBreedStartupValues}=await import('../web/native-breed-startup-values.js');
+ const path=(process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Resource/Catz/Alley Cat.cat';
+ if(!existsSync(path)){t.skip('Original Alley module unavailable');return;}
+ const {actor,traits}=fixture(),values=await createNativeBreedStartupValues({},new Uint8Array(readFileSync(path)),{});
+ actor.execution.field0=values.vtable;traits[2].field4=51;actor.execution.field4b64.field5bb84=null;
+ const ballz={field9214:50};actor.execution.field3080=ballz;
+ createNativePetBiorhythmUpdate({nextUnixTime:()=>101,getPetStartupPersonality:values.getPetStartupPersonality,getRawFrameNode:(owner,node)=>{assert.equal(owner,actor);assert.equal(node,ballz);return node;}}).handleBiorhythms(actor);
+ assert.equal(actor.execution.field3e48,51);assert.equal(actor.execution.field3e40,1);assert.equal(ballz.field9214,50);
+});

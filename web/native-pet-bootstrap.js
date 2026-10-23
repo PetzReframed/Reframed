@@ -1,3 +1,6 @@
+import { createNativeSceneMembership } from "./native-scene-membership.js";
+import { createNativeAlpoDrawPoint } from "./native-alpo-draw-point.js";
+import { createNativePetStartupWorldReferences } from "./native-pet-startup-world-references.js";
 import { createNativePetScriptLoading } from "./native-pet-script-loading.js";
 import { createNativePetInitialization } from "./native-pet-initialization.js";
 import { createNativePetStartup } from "./native-pet-startup.js";
@@ -201,16 +204,18 @@ export function createNativePetBootstrap(actor, world) {
     if (ref) retire(ref);
   }
   function initializeRelationships() {
+    const references = createNativePetStartupWorldReferences(world);
+    const cursor = () => use("getPetStartupCursorSprite", references.cursor);
     if (!knows(actor)) personalityOperation("learnPetStartupSprite", actor);
-    if (!knows(call("getPetStartupCursorSprite"))) {
-      personalityOperation("learnPetStartupSprite", call("getPetStartupCursorSprite"));
+    if (!knows(cursor())) {
+      personalityOperation("learnPetStartupSprite", cursor());
     }
-    if (boolean(call("isPetStartupShelfHere"), "IsShelfHere0")) {
-      let outer = record(call("getPetStartupCaseReference"), "case reference");
+    if (boolean(use("isPetStartupShelfHere", references.shelfHere), "IsShelfHere0")) {
+      let outer = record(use("getPetStartupCaseReference", references.caseReference), "case reference");
       const known = knows(outer.fieldc);
       retire(outer);
       if (!known) {
-        outer = record(call("getPetStartupCaseReference"), "case reference");
+        outer = record(use("getPetStartupCaseReference", references.caseReference), "case reference");
         personalityOperation("learnPetStartupSprite", outer.fieldc);
         retire(outer);
       }
@@ -237,7 +242,7 @@ export function createNativePetBootstrap(actor, world) {
         x = boolean(chance(50), "percentChance") ? -10000 : (dimension("left", "right") + 10000) | 0;
         y = range(dimension("top", "bottom"));
       }
-      call("setPetStartupDrawPoint", {}, x, y);
+      use("setPetStartupDrawPoint", createNativeAlpoDrawPoint(actor, world).setDrawPoint, {}, x, y);
       state().flag3b78 = 1;
       call("pushPetStartupUAction", 1);
       const second = temporary(invoke("getNativeNullSprite"));
@@ -324,8 +329,11 @@ export function createNativePetBootstrap(actor, world) {
         call("addPetStartupTrait", record(storage[index], "trait"), amount);
       }
     }
-    call("addPetStartupAlpo", record(world.global66a810, "global66a810"));
-    invoke("addPetUpdateAccessory", record(world.global66a810, "global66a810"), actor, -1);
+    if (world?.addPetStartupAlpo === undefined) createNativePetUtilitySprites(actor, world).register(actor);
+    else call("addPetStartupAlpo", record(world.global66a810, "global66a810"));
+    if (world?.addPetUpdateAccessory === undefined) createNativeSceneMembership(world).addToCurrent(
+      record(world.global66a810, "global66a810"), actor, -1);
+    else invoke("addPetUpdateAccessory", record(world.global66a810, "global66a810"), actor, -1);
     initialEntrance();
   }
   return { initPetSprite };

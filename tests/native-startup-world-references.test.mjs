@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
+import { constructNativeCursor, NATIVE_CURSOR_TABLES } from '../web/native-cursor-construction.js';
+import { createNativePetStartupWorldReferences, nativeStartupNonpetId } from '../web/native-pet-startup-world-references.js';
+import { NATIVE_AREA_TABLES } from '../web/native-area-construction.js';
+import { createNativeReferenceLink } from '../web/native-reference-link.js';
+function fixture() {
+  const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xa5) });
+  const world = { ...heap.hostServices, nextUnixTime: () => 123, nextRandom: () => 0,
+    getNativeNullSprite: () => null,
+    resolveReferenceLinkHead: (actor, offset) => actor.execution[`field${offset.toString(16)}`] };
+  const raw = world.allocateNativePetConstruction(0x3cdc), cursor = constructNativeCursor(heap, raw, world);
+  return { heap, world, raw, cursor };
+}
+test('real cursor construction preserves displaced head and allocator tail while using Alpo ownership', () => {
+  const { heap, world, raw, cursor } = fixture(), s = cursor.execution;
+  assert.equal(s.field0, NATIVE_CURSOR_TABLES.root);
+  assert.equal(s.field3430.field0, NATIVE_CURSOR_TABLES.update);
+  assert.equal(s.field3cd0.field4, s.field3cd0);
+  assert.equal(heap.readPointer(raw, 0x3cd0), NATIVE_CURSOR_TABLES.head);
+  assert.equal(raw[0x3c70], 0xa5);
+  for (const offset of [0x3665, 0x3667, 0x3668, 0x3669, 0x366a]) assert.equal(raw[offset], 0);
+  assert.equal(nativeStartupNonpetId(cursor), 100);
+  const refs = createNativePetStartupWorldReferences(world);
+  assert.throws(() => refs.cursor(), /global66a338/);
+  world.global66a338 = cursor; assert.equal(refs.cursor(), cursor);
+});
+test('case references use live singleton, link ownership and two-reference shelf lookup', () => {
+  const { world, cursor: target } = fixture();
+  target.execution.field0 = { address: 0x5ba5c8 }; // target-dispatch fixture; not a claimed case constructor
+  assert.equal(nativeStartupNonpetId(target), 201);
+  const area = { field0: NATIVE_AREA_TABLES.crib };
+  target.execution.field3b64 = area;
+  world.global66ab54 = target; world.global66a820 = area;
+  const refs = createNativePetStartupWorldReferences(world), head = target.execution.field3cd0;
+  const temporary = refs.caseReference();
+  assert.equal(temporary.field0.address, 0x5b1524); assert.equal(head.field4, temporary);
+  createNativeReferenceLink(world).destroy(temporary, 0);
+  let reads = 0;
+  Object.defineProperty(world, 'global66ab54', { configurable: true, get: () => { reads++; return target; } });
+  assert.equal(refs.shelfHere(), true); assert.equal(reads, 2);
+  assert.equal(head.field4, head); assert.equal(head.field8, head);
+  world.global66a820 = null; assert.equal(refs.shelfHere(), false);
+  target.execution.field3b64 = null; assert.equal(refs.shelfHere(), true);
+  Object.defineProperty(world, 'global66ab54', { value: null, configurable: true });
+  assert.equal(refs.shelfHere(), false);
+});
+
+test('normal shelf retirement preserves dead temporary table and links while patching shared head', () => {
+  const {world,cursor:target}=fixture(),head=target.execution.field3cd0,area={};
+  target.execution.field3b64={field0:{address:123}};
+  world.global66ab54=target;world.global66a820=area;
+  let outer,inner;
+  world.castNativeAreaHost=()=>{inner=head.field4;outer=inner.field4;return area;};
+  assert.equal(createNativePetStartupWorldReferences(world).shelfHere(),true);
+  assert.equal(head.field4,head);assert.equal(head.field8,head);
+  for(const ref of [outer,inner]){assert.equal(ref.field0.address,0x5b1524);assert.equal(ref.fieldc,target);}
+  assert.equal(inner.field4,outer);assert.equal(inner.field8,head);
+  assert.equal(outer.field4,head);assert.equal(outer.field8,head);
+});
+
+test('native cast exception destroys only EH-owned outer; inner remains linked and live', () => {
+  const {world,cursor:target}=fixture(),head=target.execution.field3cd0;
+  target.execution.field3b64={field0:{address:123}};world.global66ab54=target;
+  const error=Object.assign(new Error('native RTTI exception'),{nativeCode:0xe06d7363});
+  let outer,inner;
+  world.castNativeAreaHost=()=>{inner=head.field4;outer=inner.field4;throw error;};
+  assert.throws(()=>createNativePetStartupWorldReferences(world).shelfHere(),value=>value===error);
+  assert.equal(outer.field0.address,0x5a76ac);assert.equal(outer.field4,outer);assert.equal(outer.field8,outer);
+  assert.equal(outer.fieldc,target,'destructor retains target bytes');
+  assert.equal(head.field4,inner);assert.equal(head.field8,inner);assert.equal(inner.field4,head);assert.equal(inner.field8,head);
+  assert.equal(inner.field0.address,0x5b1524);
+});
+
+test('host contract failure does not fabricate native unwind', () => {
+  const {world,cursor:target}=fixture(),head=target.execution.field3cd0;
+  target.execution.field3b64={field0:{address:123}};world.global66ab54=target;
+  assert.throws(()=>createNativePetStartupWorldReferences(world).shelfHere(),/castNativeAreaHost/);
+  const inner=head.field4,outer=inner.field4;
+  assert.equal(outer.field4,head);assert.equal(head.field8,outer);
+  assert.equal(inner.field0.address,0x5b1524);assert.equal(outer.field0.address,0x5b1524);
+});
+
+test('second case constructor native failure destroys its temporary then the shelf outer', () => {
+  const {world,cursor:target}=fixture(),head=target.execution.field3cd0;
+  target.execution.field3b64=null;world.global66ab54=target;world.global66a820=null;
+  let calls=0,outer,partial;
+  const error=Object.assign(new Error('native head insertion'),{nativeCode:0xe06d7363});
+  world.resolveReferenceLinkHead=()=>{
+    if(++calls===1)return head;
+    outer=head.field4;
+    //403300 first reads head.next, writes ref.next, then next.prev. Throw
+    //after retaining the ref to exercise its own constructed-EH lifetime.
+    let raised=false;
+    return {field4:new Proxy({}, {set(target,key,value){if(key==='field8'&&!raised){raised=true;partial=value;throw error;}target[key]=value;return true;}})};
+  };
+  assert.throws(()=>createNativePetStartupWorldReferences(world).shelfHere(),value=>value===error);
+  assert.equal(outer.field0.address,0x5a76ac);assert.equal(outer.field4,outer);
+  assert.equal(partial.field0.address,0x5a76ac);assert.equal(partial.field4,partial);
+  assert.equal(head.field4,head);assert.equal(head.field8,head);
+});

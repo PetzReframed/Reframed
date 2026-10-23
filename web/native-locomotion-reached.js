@@ -1,4 +1,5 @@
 import { isSignedInteger, resolveSpriteTarget } from "./goal-selection.js";
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 
 // PetSprite::IsLocomotionTargetReached [005285b0,00528812), 610 bytes including both RETs.
 // SHA256: bd4c78252bd065f440798fc0b0c8a6f0130743ef29a6132ee9f2e2b9e9d37ccb.
@@ -8,8 +9,9 @@ import { isSignedInteger, resolveSpriteTarget } from "./goal-selection.js";
 // actor v+318/+328, shelf/horizon to +348/+364, rotation to +374, point angle to +37c.
 // Smart-reference offsets identify the embedded node: 3dc8's pointer is at 3dd4.
 export function createNativeLocomotionReached(actor, world) {
-  resolveSpriteTarget(actor);
-  if (actor?.kind !== "pet" || !actor.execution || typeof actor.execution !== "object") {
+  const validateTarget=target=>{if(!nativeRuntimeMemoryFor(target))resolveSpriteTarget(target);};
+  validateTarget(actor);
+  if ((!nativeRuntimeMemoryFor(actor)&&actor?.kind !== "pet") || !actor.execution || typeof actor.execution !== "object") {
     throw new Error("Native locomotion reached requires a pet actor with execution fields.");
   }
   const call = (name, ...args) => {
@@ -49,7 +51,7 @@ export function createNativeLocomotionReached(actor, world) {
   };
   const rotation = () => integer(call("getSpriteRotation", actor), "rotation");
   function isLocomotionTargetReached(target) {
-    resolveSpriteTarget(target);
+    validateTarget(target);
     if (target === null) return false;
     const state = actor.execution;
     let distanceLimit, lower, upper, tolerance, centerDistance;
@@ -88,7 +90,7 @@ export function createNativeLocomotionReached(actor, world) {
     // These readers run even when rotationAccepted is false. The first location
     // remains the earlier actor snapshot; only the reference's location is fresh.
     const reference = call("getSmartReferenceTarget", 0x3dc8);
-    resolveSpriteTarget(reference);
+    validateTarget(reference);
     const referencePoint = location(reference);
     let angle = integer(call("ptToPtAngle", actorPoint, referencePoint), "point angle");
     if (angle === 0x7fff) angle = 0;

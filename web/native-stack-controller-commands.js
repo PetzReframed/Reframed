@@ -1,3 +1,5 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativePlaybackContext} from './native-playback-context.js';
 import { createNativeFudgerControls } from "./native-fudger-controls.js";
 import { createNativeFudgerSetup } from "./native-fudger-setup.js";
 
@@ -20,7 +22,8 @@ import { createNativeFudgerSetup } from "./native-fudger-setup.js";
 // readOperand() owns active-stack capture, cursor writes and native RAND.
 // world.updateRequestedFudgerList(actor, signedType) must synchronously select
 // existing actor.stackReset.requestedFudgers identities (native-playback-context).
-// No fallback selection, copied lists, default controller fields or pre-scans.
+// Shared-heap actors default to the recovered selection body; no copied lists,
+// default controller fields or pre-scans.
 // All scalar operands are captured ONCE; only the 59 pointer slots are read
 // per iteration. Null skips a target; holes and missing reached state fail.
 export const NATIVE_STACK_CONTROLLER_OPCODES = Object.freeze([
@@ -43,6 +46,7 @@ export function createNativeStackControllerCommands(actor, world) {
     return value === 0 ? 0 : value;
   };
   const select = type => {
+    if (world?.updateRequestedFudgerList === undefined && nativeRuntimeMemoryFor(actor)) return createNativePlaybackContext(actor,world).updateRequestedFudgerList(type);
     if (typeof world?.updateRequestedFudgerList !== "function") {
       fail("requires updateRequestedFudgerList");
     }
@@ -55,8 +59,16 @@ export function createNativeStackControllerCommands(actor, world) {
       fail("requires requestedFudgers backing for 59 pointers");
     }
     for (let index = 0; index < 59; index++) {
-      const key = pointers[index];
+      let key = pointers[index];
       if (key === null) continue;
+      const memory = nativeRuntimeMemoryFor(key);
+      if (memory) {
+        if (memory !== nativeRuntimeMemoryFor(actor) || memory.owner(key) !== memory.owner(actor)) fail('owning Fudger receiver');
+        const offset = memory.bytes(key).byteOffset - memory.bytes(actor).byteOffset;
+        const name = `0x${offset.toString(16)}`;
+        if (actor.fudgers[name] !== key) fail('canonical Fudger receiver');
+        key = name;
+      }
       if (typeof key !== "string" || !/^0x[0-9a-f]+$/.test(key)) {
         fail(`requires requestedFudgers[${index}] identity or null`);
       }

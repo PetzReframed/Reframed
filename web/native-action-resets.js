@@ -1,4 +1,8 @@
 import { isSignedInteger, resolveSpriteTarget } from "./goal-selection.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { isNativeBreedVtable } from "./native-breed-startup-values.js";
+import { clearNativeReferenceTarget } from "./native-reference-link.js";
+import { createNativePettingContact } from "./native-petting-contact.js";
 
 // Native bodies (inclusive RET, excluding alignment), SHA-256:
 // 004f5a70, 295 bytes: ea403b431c27e7f3c169e7ab66e1ae138c4ed9499ce48b100bfa5648e1acf9e5
@@ -7,8 +11,9 @@ import { isSignedInteger, resolveSpriteTarget } from "./goal-selection.js";
 // Pins: 004f5a76=8b86043e0000; 004f5ab4=39580c; 004f5b29=ff90e8000000;
 // 004f5bde=c786803c000019fcffff; 004f5c10=39580c; 004f5c51=ff90e8000000.
 export function createNativeActionResets(actor, world) {
-  resolveSpriteTarget(actor);
-  if (actor?.kind !== "pet" || !actor.execution || typeof actor.execution !== "object") {
+  const native = nativeRuntimeMemoryFor(actor) !== null && isNativeBreedVtable(actor?.execution?.field0);
+  if (!native) resolveSpriteTarget(actor);
+  if ((!native && actor?.kind !== "pet") || !actor.execution || typeof actor.execution !== "object") {
     throw new Error("Native action resets require a pet actor with execution fields.");
   }
   const call = (name, ...args) => {
@@ -21,8 +26,14 @@ export function createNativeActionResets(actor, world) {
   };
   // PetSprite vtable 005b7e28 +0xe8 -> 0057d6d0, MapFromUBall(UBall).
   // Resolve every selector live; readActionValue is the world's MapFromUBall adapter.
-  const readActionValue = selector => integer(call("readActionValue", actor, selector), "readActionValue");
+  const readActionValue = selector => integer(native && world?.readActionValue === undefined
+    ? createNativePettingContact(actor, world).getModelBall(selector)
+    : call("readActionValue", actor, selector), "readActionValue");
   const clearReference = offset => {
+    if (native && world?.getSmartReferenceTarget === undefined) {
+      clearNativeReferenceTarget(actor.execution[`field${offset.toString(16)}`]);
+      return;
+    }
     const target = call("getSmartReferenceTarget", actor, offset);
     resolveSpriteTarget(target);
     if (target === null) return;

@@ -202,6 +202,9 @@ export function createNativePersonalityStartup(world) {
       throw error;
     }
   }
-  return {construct,knows,relationships,learn};
+  // 52fa60 destroys only the embedded reference; the owner pointer and
+  // timestamp survive. The caller owns release of the24-byte allocation.
+  function destroy(raw) { links.destroy(receiver(raw).field8, 0); }
+  return {construct,destroy,knows,relationships,learn};
 }
 

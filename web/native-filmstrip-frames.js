@@ -1,0 +1,99 @@
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { createNativeTextureBitmapStorage } from './native-texture-bitmap.js';
+
+// Filmstrip435010,435080,4391e0,434fe0,4354d0; XSprite43a8f0.
+// Frame data remain the original six-DWORD rows copied by43b040.
+export function createNativeFilmstripFrames(world) {
+  const fail = name => { throw new Error(`Native filmstrip frames requires ${name}.`); };
+  const call = (name, ...args) => {
+    if (typeof world[name] !== 'function') fail(name);
+    const result = world[name].call(world, ...args);
+    if (result?.then) fail(`synchronous ${name}`);
+    return result;
+  };
+  const strip = value => value instanceof Uint8Array ? createNativeTextureBitmapStorage(value) : value;
+  const word = value => (value << 16) >> 16;
+  function vector(shared) {
+    const pointer = shared.field84, heap = nativeRuntimeMemoryFor(pointer);
+    return heap ? heap.pointerWords(pointer, 0, Math.floor(heap.bytes(pointer).length / 4)) : pointer;
+  }
+  function ansi(value) {
+    if (typeof value === 'string') return Uint8Array.from([...value.split('\0')[0]].map(c => {
+      const code = c.charCodeAt(0); if (code > 255) fail('ANSI name'); return code;
+    }).concat(0));
+    const heap = nativeRuntimeMemoryFor(value), bytes = heap ? heap.bytes(value) : value;
+    if (!(bytes instanceof Uint8Array)) fail('terminated name bytes');
+    return bytes;
+  }
+  function compare(left, right) {
+    if (world.compareNativeFilmstripFrameNames) return call('compareNativeFilmstripFrameNames', left, right);
+    const a = ansi(left), b = ansi(right);
+    for (let i = 0; ; i++) {
+      if (i >= a.length || i >= b.length) fail('reached terminated name byte');
+      let x = a[i], y = b[i];
+      if (x > 127 || y > 127) return call('compareNativeFilmstripFrameNames', left, right);
+      if (x >= 65 && x <= 90) x += 32;
+      if (y >= 65 && y <= 90) y += 32;
+      if (x !== y || x === 0) return x - y;
+    }
+  }
+  function findDword(value, name) {
+    const shared = strip(value).field148;
+    if (name === null || name === 0) return -1;
+    for (let i = 0; i < (shared.field88 >>> 0); i++) {
+      if (compare(vector(shared)[i].field10, name) === 0) return vector(shared)[i].field14;
+    }
+    return -1;
+  }
+  const find = (value, name) => word(findDword(value, name));
+  function selected(shared, index) {
+    const count = shared.field88 >>> 0;
+    let next = 1;
+    // Native unsigned comparisons, even for a negative input in4354d0.
+    while (next < count && (index >>> 0) >= (vector(shared)[next].field14 >>> 0)) next++;
+    const sprite = vector(shared)[next - 1];
+    if (!sprite) fail('reached XSprite entry');
+    const valid = next !== count || (index >>> 0) < ((sprite.field14 + sprite.field1c) >>> 0);
+    return { sprite, valid, relative: (index - sprite.field14) | 0 };
+  }
+  function frame(sprite, index) {
+    const pointer = sprite.field18, heap = nativeRuntimeMemoryFor(pointer);
+    const bytes = heap ? heap.bytes(pointer) : pointer;
+    if (!(bytes instanceof Uint8Array)) fail('live XSprite frame bytes');
+    const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.length), at = Math.imul(index, 24);
+    const x = data.getInt16(at, true), y = data.getInt16(at + 2, true);
+    return [x, y, (x + data.getUint16(at + 10, true)) | 0, (y + data.getUint16(at + 8, true)) | 0];
+  }
+  function write(output, fields) {
+    for (let i = 0; i < 4; i++) output[`field${(i * 4).toString(16)}`] = fields[i];
+    return output;
+  }
+  function rectangleWithIndex(value, output, index, named) {
+    const s = strip(value);
+    if (s.fieldc === 2) {
+      const dib = s.field11c;
+      return write(output, [0, 0, dib && typeof dib === 'object' ? dib.field4 : s.field120,
+        dib && typeof dib === 'object' ? dib.field0 : dib]);
+    }
+    if (s.fieldc !== 1) {
+      // These modes copy uninitialized original stack bytes, not a zero RECT.
+      const raw = call('getNativeFilmstripFrameStackBytes', named ? 0x18 : 0x24);
+      if (!(raw instanceof Uint8Array) || raw.length !== (named ? 0x18 : 0x24)) fail('actual frame stack bytes');
+      const data = new DataView(raw.buffer, raw.byteOffset, raw.length), offset = named ? 8 : 4;
+      return write(output, [0, 4, 8, 12].map(i => data.getInt32(offset + i, true)));
+    }
+    const chosen = selected(s.field148, Math.max(word(index), 0));
+    return write(output, chosen.valid ? frame(chosen.sprite, chosen.relative) : [0, 0, 0, 0]);
+  }
+  const rectangle = (value, output, index) => rectangleWithIndex(value, output, index, false);
+  const namedRectangle = (value, output, name) => rectangleWithIndex(value, output, findDword(value, name), true);
+  function select(value, index) {
+    const s = strip(value), stack = s.field114;
+    stack.field98 = 0; stack.field90 = 0; s.field112 = word(index);
+  }
+  function count(value, index) {
+    const chosen = selected(strip(value).field148, word(index));
+    return chosen.valid ? (chosen.sprite.field1c - chosen.relative) | 0 : 1;
+  }
+  return { find, rectangle, namedRectangle, select, count };
+}

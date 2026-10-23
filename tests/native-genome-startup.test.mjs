@@ -88,3 +88,52 @@ test('descriptor native failures free its owned vector and receiver; ordinary er
     assert.equal(f.heap.diagnostics().allocatedBytes - before, native ? 0 : 720);
   }
 });
+
+test('Genome destruction releases each allele allocation and chromosome before reversed vector storage', () => {
+  const f=fixture(), raw=f.world.allocateNativePetConstruction(24), genome=f.api.construct(raw);
+  const halves=[genome.field0,genome.fieldc];
+  const chromosomes=halves.flatMap(half=>Array.from({length:3},(_,i)=>f.heap.pointerWords(half)[i]));
+  const expected=chromosomes.flatMap(c=>[c.field4,c]);
+  f.freed.length=0;
+  assert.equal(f.api.deleteGenome(raw,0),raw);
+  assert.deepEqual(f.freed,[...expected,halves[1],halves[0]]);
+  assert.deepEqual([genome.field0,genome.fieldc,genome.field4,genome.field10],[null,null,3,3]);
+  f.heap.bytes(raw); // non-deleting branch retains the actual receiver
+});
+test('Genome dispatch failure preserves pointers; native exception unwinds storage only', () => {
+  for(const native of [false,true]) {
+    const freed=[], unknown={field0:123}, first=[null,unknown], second=[{field0:456}];
+    const genome={field0:first,field4:2,fieldc:second,field10:1};
+    const error=Object.assign(new Error('dispatch'),native?{nativeCode:7}:{});
+    const api=createNativeGenomeStartup({}, {freeNativePetConstruction:p=>freed.push(p),
+      deleteNativeGenomeChromosome(_actor,value,flags){assert.equal(value,unknown);assert.equal(flags,1);throw error;}});
+    assert.throws(()=>api.deleteGenome(genome),e=>e===error);
+    assert.deepEqual(freed,native?[second,first]:[]);
+    assert.equal(first[1],unknown);
+    assert.equal(genome.field0,native?null:first);
+  }
+});
+test('Chromosome dispatch captures entries and reloads final allocation without pretending cleanup', () => {
+  const old=[{field0:123},{field0:123}], replacement=[], freed=[], calls=[];
+  const chromosome={field0:0x5b6864,field4:old,field8:2};
+  const api=createNativeGenomeStartup({}, {freeNativePetConstruction:p=>freed.push(p),
+    deleteNativeGenomeAllele(_actor,value,flags){calls.push([value,flags]);chromosome.field4=replacement;}});
+  assert.equal(api.deleteChromosome(chromosome,1),chromosome);
+  assert.deepEqual(calls,old.map(value=>[value,0]));
+  assert.deepEqual(freed,[replacement,chromosome]);
+  assert.equal(chromosome.field0,0x5b687c);
+});
+
+test('both attitude descriptors destroy live DataValues then owned backing and receiver', () => {
+  const f=fixture(), genome=f.api.construct(f.world.allocateNativePetConstruction(24));
+  for(const create of [f.api.createSpriteAttitudes,f.api.createBehaviorAttitudes]) {
+    const descriptor=create(genome), backing=descriptor.field4;
+    f.freed.length=0;
+    assert.equal(f.api.deleteAttitudes(descriptor,0),descriptor);
+    assert.deepEqual(f.freed,[backing]);
+    assert.equal(descriptor.field0,0x5bf444);
+    assert.equal(descriptor.field4,null);
+    f.world.freeNativePetConstruction(descriptor);
+  }
+  f.api.deleteGenome(genome,1);
+});

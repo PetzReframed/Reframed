@@ -45,6 +45,117 @@ breed selection, adult/juvenile loading, state-name ownership and added-ball
 copying. Original STBL bytes are exercised through the resource provider and
 numeric-ID loader. Executable evidence tests pin the corresponding full bodies,
 call order and exception tables; these are component checks, not gameplay parity.
+The shared-heap action regressions distinguish the loader's DWORD at action+10
+from the signed WORD read by action entry and stack reset. Upper bytes must
+survive loading and playback. Multi-breed routing tests use original Alley and
+Tabby modules on one heap, including cross-breed Host RTTI, captured tables,
+shared resource leases and rejection of foreign owners. The original-resource
+Alley Cat fixture now completes active and inactive native `InitPetSprite`
+through the normal breed wrapper, including original Banner TXT/RT_STRING
+loading. Its full native path reaches `raw_AC`; exact shared RNG assertions
+include the additional 39 LnZ draws that the earlier short path bypassed.
+The descriptor comes from the original module's GetLoadInfo parser before
+GetSprite. A Windows oracle checks 60 LoadStringA edge cases. All 16 Bunny/Pig
+SPR resources are checked for exact frame/name/payload copies and ownership;
+the combined special-startup test loads Bunny's supplementary BN BHD and all
+eight breed icons with real heap actors and the shared filmstrip cache.
+The active path uses original BDT groups, actual heap pose caches, gaze,
+secondary playback, Fudgers, alignment, constraints and rectangle publication.
+Cache tests cover the original 2 MiB manager constructor, group accounting and
+eviction, balanced raw locks, reload destruction and failure prefixes. The
+Fudger regression reads the same live activity cells as morphology. These
+tests do not establish ongoing game behavior or complete actor teardown.
+The world suites now exercise the actual shell countdown, cursor, three update
+phases, scene sorting, pending deletion and frame collection. Area initialization
+is required before its child phases can run; the original-resource fixture uses
+that initializer and the real global sprite references. The original-resource
+regression completes thirty-eight full native ticks through Canvas publication.
+It distinguishes the initial twenty offviewport ticks from later rectangle
+overlap; actual dirty-rectangle publications include a partial pet at the right
+edge, reaching 5,438 visible pixels. Full entrance and ongoing gameplay remain
+integration targets.
+`native-adoption-area-entry.test.mjs` independently selects the constructed ENV
+room and runs its actual entry coordinator. It verifies original background
+bitmaps, all64 snow and256 rain particles with distinct shared owners and
+intrusive rings, current-room membership, nested background initialization,
+cursor admission and balanced resource leases. A second fresh-world variant
+passes the previous-room transition, checking the actual previous/current scene
+references and the retained pet snapshot/ring. It does not force pet re-admission;
+the ENV's entry path deliberately skips base RestorePets.
+
+Run the shared native world fixture in fresh Edge against the local server:
+
+```powershell
+python -m tests.check_native_world_frame_browser --url http://127.0.0.1:8000
+```
+
+This check fetches original resource packets and production modules through the
+server; only portable test helpers are intercepted locally. It constructs the
+native pet and completes38 world updates on an actual Canvas, matching Node's
+actor rectangles and checking partial pet pixel publication. Its fixed clock/RNG,
+shell-platform inputs and sound COM/events remain fixture inputs. Direct update
+calls do not test browser timer ownership or production audio.
+Publication tests compose native dirty-region allocation,
+containment/merging and buffer copying, with explicit pixel-service doubles.
+Region regressions preserve signed arithmetic, capacity/overlap decisions,
+recursive union, live shell reads, allocation ownership and failure prefixes.
+Area media and Pet environment tests cover their recovered bodies independently;
+nonempty saved objects, Pet event dispatch and remaining rendering consumers are
+not silently skipped by the integrated runtime.
+Surface tests compose the actual renderer/surface constructors and geometry,
+native DIB acquisition orchestration and clipping/blit coordination. Platform
+providers remain explicit test doubles. Assertions distinguish the native
+same-depth bitmap-handle alias from its untouched secondary pixel pointer,
+and preserve the clipping-order overflow quirk and original GDI context
+selection/restoration. These tests do not establish browser pixel output.
+Separate `browser-surface-platform.test.mjs` tests compose native surface
+acquisition with real shared pixel storage and check dimensions, row padding,
+palettes, rejected formats and release. They also compose the original fill and
+blit coordinators with memory-context selection, solid brushes and unscaled
+SRCCOPY. Assertions cover both buffers, exact palette conversion, duplicate
+palette indices, overlapping copies and selection restoration. Run the real
+Canvas2D readback check with:
+
+```powershell
+python -m tests.check_browser_surface_platform
+python -m tests.check_browser_window_platform
+```
+
+The window check runs the original Area placement/show coordinators against
+real Edge DOM containers. It verifies hidden/normal/maximized/restored bounds,
+Canvas repaint, unchanged pixel backing dimensions and automatic-storage cleanup.
+The platform uses the game's original 44-byte WINDOWPLACEMENT layout and the
+[documented GetWindowPlacement flags/show-state contract](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getwindowplacement).
+It represents game windows inside the page's logical viewport; OS window movement
+and general desktop-window emulation are outside this adapter.
+
+The surface Canvas readback also runs the shared screen-table initializer and original
+circle dispatcher/filled-pixel path with an embedded pen. Node circle tests
+compare fuzzy spans against the independent raster reference, preserve the
+24-bit stride-division quirk, check palette remapping and exercise real texture
+variant locks through the default placement/drawing/release chain. Placement
+tests cover repeat periods, signed offsets, both-axis angle rebasing and live
+pointer replacement. All 129 generated base-circle sizes are compared against
+the raster reference; these assertions caught a wrong integration boundary after
+the first candidate pixel. The corrected tables consume the same RNG sequence.
+These checks establish shared pixel output, not a completed game frame.
+
+Original-resource starter-toy integration now covers all four constructors and
+full initialization in the shared Alley/Adoption world. Milk/Bone include actual
+LNZ/BHD/BDT/SCP processing and PopScript; Yarn/Star include both Filmstrips,
+property RNG and scene admission. Source evidence separately pins their module
+virtuals and the reached common bodies. Enclosing Area admission and ongoing
+toy behavior remain separate integration targets.
+
+This opens an isolated Edge context with intercepted local module responses,
+checks 24-bit bottom-up and indexed 8-bit top-down pixels, and releases the
+owned buffers. It also reads back pixels produced by native palette fill and
+indexed-to-24-bit blit. It does not initialize the application. On Windows,
+`python -m unittest tests.test_browser_surface_gdi -v` compares 32 rectangle
+cases and 18 copy cases against actual GDI. These include NULL_PEN edges,
+clipping, opposite row orientations, duplicate palette entries and overlap.
+Scaling, mirrored copies, screen contexts and approximate palette matching
+remain explicit unsupported platform operations.
 The age-geometry suites also exercise actual owned adult copying before blending,
 deep clothing/fur/adjustment ownership, padding, integer wrap, extreme floating
 point inputs and startup vtable routing. Module queue tests retain deferred
@@ -65,6 +176,25 @@ PetSprite/PetzInfo/three-LnZ chain, and registers an actual hidden Crib with all
 three utility actors attached to that pet. Platform option/scratch inputs are
 explicit fixtures. The test retains live actors and Area until context teardown;
 it does not claim native actor/Area destruction.
+The same fresh-browser check also acquires the Adoption Center data packet on
+the breed provider's canonical registry, then loads all six common adoption
+Filmstrips through null-library Shell lookup. It compares original named frame
+bounds and verifies balanced resource leases, raw locks and temporary storage.
+It also composes actual ENV Sprite_Adpt and Door constructors with those loaded
+Filmstrips and verifies button, icon and lock rectangles against original data.
+It also verifies the four starter-toy module owners, original RT_STRING names
+and 76-byte descriptor resources with balanced leases. Provider regressions
+check every byte of all 59 toy and shared model data resources, canonical owners during repeated
+registration and atomic rejection of late corruption. The common fixed-packet
+verifier also retains the Adoption packet's original digest and budget tests.
+The separate adoption coordinator/geometry suites cover the ENV sprite segment,
+button/icon offsets, Door initialization and interrupted publication. The
+enclosing DownloadArea initialization remains an integration target.
+`native-area-surface-map.test.mjs` also loads the original Adoption ENV SRF
+through the verified resource provider and native XMemory path. It checks the
+exact three-DWORD header, all cell/row data, short reads, native allocation
+failure prefixes, resource/library balance and map deletion. These checks
+establish binary loading and ownership, not the remaining collision consumers.
 
 Shared-storage regressions also compose the actual PetSprite/PetzInfo/three-LnZ
 constructor chain, script-stack initialization/queue writes, original sound-name
@@ -202,7 +332,10 @@ scanner implementation. These checks do not establish complete game startup.
 `native-lnz-heap.test.mjs` composes original STBL/CAT BHD startup with complete
 Alley Cat `57d920`: adult/juvenile resources, geometry, textures, blend, Ballz
 rebuild, actual mixer initialization and623 sound names. Explicit platform calls
-are test fixtures. Owned resources, mixer handles and retained Ballz texture
+and timestamps remain fixtures; CAT and Alley SCP use real reset/queue methods.
+The provider supplies original resources from the imported bundle, with no direct
+installation-file grafts. The concrete factory owns the actor's module tables.
+Owned resources, mixer handles and retained Ballz texture
 slots return to the pre-breed baseline using native cleanup primitives; this is
 not a full actor destructor test. Breed startup-value tests independently verify
 all32 original modules and nine behavior families. Trait tests cover live raw
@@ -223,10 +356,36 @@ The original Alley Cat shared-heap fixture additionally runs its verified local
 Genome override and real new-pet/trick construction, then publishes attitude
 owners and performs Personality self-learning, biorhythm, Drama and Matchmaker
 initialization. Its temporary LnZ has balanced heap/library/stack lifetime.
-Initialized relationship and Drama vectors remain owned by the live actor;
-this is not a full actor-destruction or gameplay-parity claim. Breed override
+Recovered Genome/attitude, Personality, RelationshipManager and Drama destructors
+now release those owners; this is not a full actor-destruction or gameplay-parity claim. Breed override
 evidence covers all32 DLL bodies; branch tests distinguish copied masks and
 the original breed-specific random thresholds.
+
+Startup resource tests verify all32 imported breed inventories and exact source
+slices, malformed/changed payload rejection, shared module identities and balanced
+leases. Bunny retains its missing texture declaration; Poodle retains PD and
+RAW_PD without an invented default. Concrete factory tests verify all32 GetSprite
+layouts, descriptor modes, LoadInfo copies, secondary tables and Host casts
+against independent module/EXE evidence. The fresh-browser startup check fetches
+the real packet and constructs an Alley actor through the served factory.
+
+Ownership tests cover Genome/descriptor deletion, Personality reference release,
+Drama nested vectors and RelationshipManager rows. Nonempty reference rings and
+native versus host exceptions during unlinking verify partial cleanup and retained
+owners. These checks do not establish complete application shutdown or adoption
+replacement; full PetSprite and PetzInfo destruction remain open.
+
+Additional shared-heap regressions cover the PetzInfo owned-record phase, recursive
+ancestry, trick-memory allocations, and individual/aggregate LnZ destruction.
+They verify native cleanup order, populated reference rings, reverse row unwind,
+stream pointer reloads and preservation of the containing receiver. Original EXE
+tests pin the reached bodies and unwind handlers.
+
+`native-script-action-storage.test.mjs` queues a real transition and requested
+action from shared heap records, checks exact queue order and selector advancement,
+and verifies that later graph-pointer replacements and raw field mutations remain
+visible. Cursor/reference and draw-point suites cover the native singleton getters,
+owned temporary references, wrapped midpoint arithmetic and clipping order.
 
 With the original installation and server available, run the clothing resource
 pipeline in a fresh Edge context:
@@ -260,6 +419,21 @@ go/stop semantics, original DOG 291 turning and synthetic-caller CAT 398 alignme
 Glue tests cover exact heading thresholds, raw wrap differences, physical versus
 controller yaw, hidden/default anchors, completion and call/loop boundaries,
 metadata failures, and unchanged original DOG 205/98/204 joins.
+Three focused platform checks run with actual Edge tasks and Canvas output:
+
+```powershell
+python -m tests.check_browser_message_platform
+python -m tests.check_browser_surface_platform
+python -m tests.check_browser_palette_platform
+```
+
+The palette check reads the verified imported application palette bundle in
+`assets/source`. These checks verify browser platform boundaries, including
+native timer delivery, final native blit pixels and real CSS system colors;
+they do not start the complete application. The Node message regression also
+checks that posting an allocation pointer does not retain or dereference it
+when MSG bytes are retrieved after that allocation has been freed.
+
 These tests do not access browser pet saves. The API
 accepts bounded JSON frame lists at `POST /api/frames/{breedId}`; it only reads
 geometry and does not persist or execute a submitted script.

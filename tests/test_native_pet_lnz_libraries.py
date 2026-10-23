@@ -65,6 +65,10 @@ class NativePetLnzLibrariesTests(unittest.TestCase):
             table, = struct.unpack("<I", self.read(info + 8, 4))
             self.assertEqual(struct.unpack("<6I", self.read(table, 24)), expected)
 
+    def test_area_and_crib_fallback_library_is_original_null_accessor(self):
+        for table in (0x5b590c, 0x5b7c54):
+            self.assertEqual(struct.unpack("<I", self.read(table + 0xa8, 4))[0], 0x494610)
+        self.assertEqual(self.read(0x494610, 3), bytes.fromhex("33c0c3"))
 
 if __name__ == "__main__":
     unittest.main()

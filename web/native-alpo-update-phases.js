@@ -1,0 +1,99 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeHeapRecordViews,nativeActorPointers} from './native-actor-storage.js';
+import {createNativeReferenceLink} from './native-reference-link.js';
+import {castNativeStartupArea} from './native-pet-startup-world-references.js';
+import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
+import {createNativeSceneMembership} from './native-scene-membership.js';
+
+// Alpo Host input4a7070..4a74fe,1166bytes SHA256
+// a1f6cd9f6a386d0065fd6875a94d1f1b293d03441cc4fbb9199e593ac7536c25.
+// Receiver is the actor whose embedded Host is +3430. This direct base-body API
+// does not grant unknown vtables a phase. The caller owns captured-table screening.
+export function createNativeAlpoUpdatePhases(actor,world,updateScenePhase,invokeVirtual){
+ const fail=name=>{throw Error(`Native Alpo input requires ${name}.`);};
+ const heap=nativeRuntimeMemoryFor(actor),s=actor.execution,links=createNativeReferenceLink(world);
+ const nil=value=>value===null||value===0;
+ const integer=value=>{if(!Number.isInteger(value))fail('integer native field');return value;};
+ const byte=value=>typeof value==='boolean'?Number(value):(integer(value)&255);
+ const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const value=world[name](...args);if(value?.then)fail(`synchronous ${name}`);return value;};
+ const dispatch=(owner,table,slot,...args)=>{if(invokeVirtual===undefined)return call('invokeNativeAlpoInputVirtual',owner,table,slot,...args);const result=invokeVirtual(owner,table,slot,...args);if(result?.then)fail('synchronous input virtual');return result;};
+ const virtual=(owner,slot,...args)=>dispatch(owner,owner.execution.field0,slot,...args);
+ const shell=()=>call('getShlGlobals');
+ const global=name=>{if(world[name]===undefined)fail(name);return world[name];};
+ // +28/+228 may return a shared native RECT or the existing named live view.
+ // Keep every edge read lazy: x is captured before left/right, y only afterward.
+ const inside=(mouse,rect)=>{
+  const x=integer(mouse.field2f8),first=rect.field0,native=first!==undefined;
+  if(x<integer(native?first:rect.left)||x>=integer(native?rect.field8:rect.right))return false;
+  const y=integer(mouse.field2fc);return y>=integer(native?rect.field4:rect.top)&&y<integer(native?rect.fieldc:rect.bottom);
+ };
+ function runInputPhase(){
+  if(!heap)fail('shared actor heap');
+  // All28 automatic bytes are initialized before use (vector12,predicate16).
+  const stack=heap.registerStackStorage(new Uint8Array(28)),views=createNativeHeapRecordViews(heap,stack);
+  views.pointers.add(0);const vector=views.record(0,12),predicate=views.record(12,16);
+  let allocated=false,predicateLive=false;
+  const cleanup=()=>{if(allocated&&!nil(vector.field0))call('freeNativePetConstruction',vector.field0);heap.releaseStackStorage(stack);};
+  try{
+   vector.field0=null;vector.field4=0;vector.field8=0;
+   const raw=call('allocateNativePetConstruction',1);
+   if(nil(raw)){const error=call('getRawMemoryErrorState');error.parameter='0';error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native PetzNew failure'),{nativeCode:error.code});}
+   heap.bytes(raw).fill(0);vector.field0=raw;allocated=true;
+   if(typeof updateScenePhase!=='function')fail('native child updateScenePhase');
+   const base=updateScenePhase(s.field3430,0);if(base?.then)fail('synchronous child update');
+   links.assign(s.field3c3c,s.field3c38);
+   if(!nil(s.field3c58)){
+    links.assign(s.field3c3c,s.field3c58);
+    if(!nil(s.field3c58)){const ref=s.field3c4c;if(ref.field4!==ref)links.detach(ref);ref.fieldc=null;}
+   }
+   if(byte(s.flag3667)!==0){
+    if(nil(virtual(actor,0x21c))&&nil(global('global66a088').fieldc)&&nil(global('global66a098').fieldc)){
+     let mouse=shell(),rect=virtual(actor,0x28);
+     if(inside(mouse,rect)){
+      if(!nil(s.field3b64)&&!nil(castNativeStartupArea(s.field3b64,world)))links.assign(global('global66a098'),actor);
+      if(byte(shell().flag2d0)!==0&&byte(shell().flag2d1)===0)virtual(actor,0x194);
+     }
+     mouse=shell();rect=virtual(actor,0x228);
+     if(inside(mouse,rect)&&byte(shell().flag2da)!==0&&byte(shell().flag2db)===0){
+      const table=s.field0,cursor=global('global66a338');
+      dispatch(actor,table,0x220,cursor,0);
+      call('resetNativeAlpoInputCursor',global('global663238'),0,0); //45f0f0
+      const cursorType=virtual(actor,0x180);
+      call('setNativeAlpoInputCursor',global('global663238'),cursorType); //45eb20
+      const area=nil(s.field3b64)?null:castNativeStartupArea(s.field3b64,world);
+      if(area!==global('global66a820')&&virtual(actor,0x18c,4)===-1)createNativeSceneMembership(world).addToCurrent(global('global66a810'),actor,-1);
+      shell().field514=10;
+     }
+    }
+    if(s.field3c38===global('global66a338')&&byte(shell().flag2da)===0){
+     virtual(actor,0x220,null,0);call('setNativeAlpoInputCursor',global('global663238'),0);
+     const mouse=shell(),old=shell(),dy=(mouse.field2fc-old.field304)|0,dx=(mouse.field2f8-old.field300)|0;
+     virtual(actor,0x298,views.record(12,8),dx,dy);
+     const bytes=heap.bytes(actor),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+     const speed=()=>view.getFloat64(0x3bd0,true),setSpeed=value=>view.setFloat64(0x3bd0,value,true);
+     if(speed()<0.5&&speed()>-0.5)setSpeed(0);
+     if(speed()>200)setSpeed(200);
+     if(speed()<30){
+      const scene=s.field3b64,output=createNativeWorldFrameOutput(world);
+      for(const at of [12,16,20])views.pointers.add(at);
+      output.constructPredicate(predicate);predicateLive=true;
+      call('enumerateNativeAlpoInputDropTargets',scene,vector,predicate,4,0); //41b990
+      predicateLive=false;output.destroyPredicate(predicate);
+      for(let index=(vector.field4-1)|0;index>=0;index--){
+       let target=nativeActorPointers(vector.field0)[index];
+       if(target===actor)continue;
+       if(byte(virtual(target,0x1bc,actor))!==0)continue;
+       target=nativeActorPointers(vector.field0)[index];const response=virtual(target,0x1a4,actor);
+       if(response===1)break;
+       if(response===2){target=nativeActorPointers(vector.field0)[index];const host=target.execution.field3430,table=host.field0,cursor=global('global66a338');call('invokeNativeAlpoInputHostVirtual',host,table,0x14,actor,cursor);break;}
+      }
+     }
+    }
+    if(byte(virtual(actor,0x1d0))!==0&&!nil(s.field3b64)&&s.field3b64.field10c===3)virtual(actor,0x198,0);
+    if(byte(virtual(actor,0x1d4))!==0&&!nil(s.field3b64)&&s.field3b64.field10c===3)virtual(actor,0x19c,0,0);
+   }
+   cleanup();
+  }catch(error){if(Number.isInteger(error?.nativeCode)){if(predicateLive)createNativeWorldFrameOutput(world).destroyPredicate(predicate);cleanup();}throw error;}
+ }
+ return {runInputPhase};
+}

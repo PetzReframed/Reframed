@@ -1,0 +1,248 @@
+import {createNativeAdoptionBackgroundConstruction} from '../web/native-adoption-background-construction.js';
+import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from '../web/native-adoption-door.js';
+import {constructNativeAdoptionSprite,constructNativeAdoptionEnvironmentSprite,NATIVE_ADOPTION_SPRITE_TABLES} from '../web/native-adoption-sprite-construction.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
+import { createNativeSharedWorldRouting } from '../web/native-shared-world-routing.js';
+import { createNativeStartupResourcesFromPayload } from '../web/native-texture-resources.js';
+import { loadNativeStateNameResources } from '../web/native-state-name-resources.js';
+import { createNativeGenomeStartup, nativeGenomeValues } from '../web/native-genome-startup.js';
+import { createNativePetUtilitySprites } from '../web/native-pet-utility-sprites.js';
+import { createNativeAreaConstruction } from '../web/native-area-construction.js';
+import { constructNativeCursor } from '../web/native-cursor-construction.js';
+
+const original = { skip: !process.env.PETZ_GAME_DIR };
+
+test('shared background Host phases use canonical identity and actual embedded ownership without a pet factory',()=>{
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...memory.hostServices},routing=createNativeSharedWorldRouting(world,memory);routing.install();
+ const module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'},constructor=createNativeAdoptionBackgroundConstruction(world);
+ const actor=constructor.construct(world.allocateNativePetConstruction(0x3c84),module),other=constructor.construct(world.allocateNativePetConstruction(0x3c84),module),host=actor.execution.field3430,captured=host.field0;
+ let reads=0;world.getShlGlobals=()=>{reads++;return {flag2da:0};};actor.execution.field0={changed:true};host.field0={changed:true};
+ world.dispatchWorldSpriteUpdate(actor,host,0,captured);assert.equal(reads,1);assert.equal(memory.stackDiagnostics().frames,0);
+ assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,0,{...captured}),/native update owner|captured update table/);
+ assert.throws(()=>world.dispatchWorldSpriteUpdate(other,host,0,captured),/owner\+3430/);
+ assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,12,captured),/phase0\/4\/8/);
+ const foreign=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),foreignWorld={...foreign.hostServices},foreignActor=createNativeAdoptionBackgroundConstruction(foreignWorld).construct(foreignWorld.allocateNativePetConstruction(0x3c84),module);
+ assert.throws(()=>world.dispatchWorldSpriteUpdate(foreignActor,foreignActor.execution.field3430,0,captured),/this world heap/);
+});
+let packets;
+function originals() {
+  if (packets) return packets;
+  const result = spawnSync('.venv/Scripts/python.exe', ['-c',
+    "import json; from petz.import_assets import load_project_assets; from petz.native_texture_resources import native_startup_resource_packet; from petz.native_state_name_resources import native_state_name_sources; s=load_project_assets(); ids=[next(k for k,v in s.breeds.items() if v[1].name==name) for name in ['Alley Cat.cat','Tabby.cat']]; print(json.dumps({'breeds':[native_startup_resource_packet(s,k) for k in ids],'names':native_state_name_sources(s)}))"],
+  { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  assert.equal(result.status, 0, result.stderr);
+  return packets = JSON.parse(result.stdout);
+}
+async function fixture() {
+  const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
+  const world = { ...memory.hostServices, nextUnixTime: () => 123, nextRandom: () => 0,
+    getNativeNullSprite: () => null,
+    resolveReferenceLinkHead: (actor, offset) => actor.execution[`field${offset.toString(16)}`],
+    getScriptCallbackGlobals: () => ({ field4fc: -1, field278: 2 }),
+    getNativeAreaConstructionScratch: () => new Uint8Array(0x34).fill(0xa5),
+  };
+  const routing = createNativeSharedWorldRouting(world, memory);
+  routing.install();
+  const breeds = [];
+  for (const payload of originals().breeds) {
+    const provider = await createNativeStartupResourcesFromPayload({ payload, breedId: payload.breedId, moduleRegistry: routing.moduleRegistry });
+    breeds.push(await routing.registerStartupProvider(provider));
+  }
+  const actors = breeds.map(({ factory, provider }) => factory.getSprite(new Uint8Array(0x430), provider.library));
+  return { memory, world, routing, breeds, actors };
+}
+
+test('two original breeds retain canonical resources and live actor dispatch in one heap', original, async () => {
+  const { memory, world, routing, breeds, actors: [alley, tabby] } = await fixture();
+  assert.equal(breeds[0].provider.modules[1], breeds[1].provider.modules[1]);
+  assert.equal(breeds[0].provider.modules[2], breeds[1].provider.modules[2]);
+  const sharedError = { code: 0, previousCode: 0 };
+  world.getRawMemoryErrorState = () => sharedError;
+  assert.equal(world.getRawFrameErrorState(alley), sharedError);
+  assert.equal(world.getFrameDataErrorState(tabby), sharedError);
+  const generation = world.getRawFrameGenerationState();
+  generation.lastBdtFileNotFoundBase = 'shared';
+  assert.equal(world.getRawFrameGenerationState(tabby), generation);
+  assert.equal(world.global6631c0, 'shared');
+  assert.equal(world.getRawFrameNode(tabby, alley), alley);
+  alley.execution.field3d44 = { name: 'first' }; tabby.execution.field3d44 = { name: 'second' };
+  assert.equal(world.getPetStartupPersonality(alley).name, 'first');
+  assert.equal(world.getPetStartupPersonality(tabby).name, 'second');
+  world.initializePetStartupBreedValues(alley);
+  assert.equal(alley.execution.field4b64.field1c, 60);
+  assert.equal(world.isPersonalityRelationshipPet(alley, tabby), true);
+  assert.equal(world.isPersonalityRelationshipPet(tabby, alley), true);
+  const old = alley.execution.field0;
+  alley.execution.field0 = tabby.execution.field0;
+  assert.equal(routing.factoryFor(alley).tables.root, breeds[1].factory.tables.root);
+  world.initializePetStartupBreedValues(alley); // Tabby's actual empty body.
+  alley.execution.field0 = old;
+  assert.equal(memory.bytes(alley).length, breeds[0].factory.constructionEvidence.bytes);
+  assert.throws(() => world.getPetStartupPersonality({ execution: alley.execution }), /world heap/);
+  alley.execution.field0 = { ...old };
+  assert.throws(() => world.getPetStartupPersonality(alley), /canonical breed root/);
+});
+
+test('secondary Hosts, actual Area, cursor and utility coexist without borrowed breed identity', original, async () => {
+  const { memory, world, breeds, actors: [first, second] } = await fixture();
+  for (const actor of [first, second]) assert.equal(world.castNativeHost(actor, actor.execution.field3430, 'AlpoSprite'), actor);
+  assert.equal(world.castNativeHost(first, second.execution.field3430, 'AlpoSprite'), second);
+  assert.equal(world.castNativeHost(second, first.execution.field3430, 'AlpoSprite'), first);
+  const oldRoot = second.execution.field0;
+  second.execution.field0 = first.execution.field0;
+  assert.equal(world.castNativeHost(first, second.execution.field3430, 'AlpoSprite'), second);
+  second.execution.field0 = oldRoot;
+  assert.throws(() => world.castNativeHost(first, {}, 'AlpoSprite'), /world heap/);
+  const staleTable = second.execution.field3430.field0;
+  second.execution.field3430.field0 = {};
+  assert.throws(() => world.castNativeHost(first, second.execution.field3430, 'AlpoSprite'), /owning module/);
+  second.execution.field3430.field0 = staleTable;
+  const area = createNativeAreaConstruction(world).construct(world.allocateNativePetConstruction(0xaf4), 1);
+  assert.equal(world.castNativeHost(null, area, 'Area'), area);
+  assert.equal(world.castNativeHost(null, area, 'AlpoSprite'), null);
+  const utility = createNativePetUtilitySprites(first, world).construct(world.allocateNativePetConstruction(0x3c6c), 1);
+  assert.equal(world.isAlpoInitializationPet(utility), false);
+  assert.equal(world.getAlpoInitializationId(utility), 211);
+  world.setAdjValue(utility, 2, 44); assert.equal(utility.execution.field3acc, 44);
+  const cursor = constructNativeCursor(memory, world.allocateNativePetConstruction(0x3cdc), world);
+  assert.equal(world.getPersonalityRelationshipId(cursor), 100);
+  assert.equal(world.isPersonalityRelationshipPet(first, cursor), false);
+  assert.equal(world.isPersonalityRelationshipPet(cursor, second), true);
+  const captured = breeds[0].factory.tables.update, host = first.execution.field3430;
+  first.execution.field0 = {}; host.field0 = {};
+  world.setNativeHostOnceOnly(first, host, 1, 1, captured); // Actual retained RET8.
+  assert.throws(() => world.setNativeHostOnceOnly(first, second.execution.field3430, 1, 1, captured), /owning actor/);
+});
+
+test('borrowed libraries and resource leases keep their provider across later breed loads', original, async () => {
+  const { world, routing, breeds } = await fixture();
+  for (const { provider } of breeds) {
+    const clone = world.getRawMemoryLibrary(provider.library);
+    const handles = world.getRawMemoryLibraryHandles(clone);
+    assert.equal(handles[0], provider.modules[0]);
+    const bhd = world.findResource(handles[1], 'CAT', 'BHD');
+    const lease = world.loadResource(handles[1], bhd);
+    assert.equal(world.lockResource(lease).length, world.sizeofResource(handles[1], bhd));
+    world.freeResource(lease);
+    world.deleteRawMemoryLibrary(clone, 1);
+    assert.equal(provider.diagnostics().outstandingLibraries, 0);
+  }
+  const names = await loadNativeStateNameResources({ fetchImpl: async () => ({ ok: true, json: async () => originals().names }) });
+  routing.registerResourceProvider(names);
+  const resource = names.resources[0];
+  const handle = world.findResource(names.module, Number(resource.name), 'STBL');
+  const lease = world.loadResource(names.module, handle);
+  assert.equal(world.lockResource(lease).length, world.sizeofResource(names.module, handle));
+  world.freeResource(lease);
+  assert.equal(names.diagnostics().outstandingLoads, 0);
+  assert.throws(() => world.lockResource(lease), /foreign|released/);
+});
+
+test('Tabby retains the actual imported gene setter across a callback changing the live root', original, async () => {
+  const { memory, world, actors: [, actor] } = await fixture();
+  const genome = createNativeGenomeStartup(actor, world).construct(world.allocateNativePetConstruction(24));
+  let tail = false;
+  world.isPetStartupGenomeDog = () => false;
+  world.isPetStartupGenomeCat = () => { tail = true; return false; };
+  world.getPetStartupSpecies = () => 0;
+  const replacement = { address: 0x123456 };
+  world.percentChance = () => { if (tail) actor.execution.field0 = replacement; return false; };
+  world.invokePetStartupCreateGenome(actor, genome);
+  assert.equal(actor.execution.field0, replacement);
+  for (const half of [genome.field0, genome.fieldc]) assert.equal(nativeGenomeValues(memory.pointerWords(half)[1].field4)[16].field4, 0);
+});
+
+test('installation does not route or snapshot platform globals; unknown resource providers remain explicit', () => {
+  const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
+  let current = 1;
+  const world = { ...memory.hostServices, nextRandom: () => current, getScriptCallbackGlobals: () => current };
+  const random = world.nextRandom, shell = world.getScriptCallbackGlobals;
+  const router = createNativeSharedWorldRouting(world, memory); router.install();
+  assert.equal(world.nextRandom, random); assert.equal(world.getScriptCallbackGlobals, shell);
+  current = 9; assert.equal(world.getScriptCallbackGlobals(), 9);
+  assert.throws(() => world.findResource({}, 'CAT', 'BHD'), /foreign module/);
+});
+
+test('module-owned world phases execute real input/history bodies and native child traversal',original,async()=>{
+  const {memory,world,breeds,actors:[first,second]}=await fixture();
+  const shell={field2f8:-100,field2fc:-100,flag2da:0,flag2db:0,flag2d0:0,flag2d1:0};
+  world.getScriptCallbackGlobals=()=>shell;
+  world.global66a088={fieldc:null};world.global66a098={fieldc:null};
+  const history=[];
+  for(const [index,actor] of [first,second].entries()){
+    const allocation=world.allocateNativePetConstruction(32),raw=memory.bytes(allocation);
+    const words=new Int32Array(raw.buffer,raw.byteOffset,8);memory.bindView(words,allocation);
+    actor.execution.field3ba0=words;actor.execution.field3ba4=0;actor.execution.field3ba8=2;history.push(words);
+    for(const [offset,value]of [[0x140,index+10],[0x144,index+20],[0x148,index+30],[0x14c,index+40]])actor.execution[`field${offset.toString(16)}`]=value;
+    actor.execution.field3430.flag8=1;actor.execution.field3430.field10c=3;
+    world.dispatchWorldSpriteUpdate(actor,actor.execution.field3430,0);
+    assert.equal(actor.execution.field3ba4,0,'RunClicks does not run RunAlways');
+  }
+  const children=world.allocateNativePetConstruction(4);memory.writePointer(children,0,second);
+  first.execution.field3430.field110=children;first.execution.field3430.field114=1;
+  world.global66a678=0;
+  world.dispatchWorldSpriteUpdate(first,first.execution.field3430,4);
+  assert.equal(world.global66a678,0);
+  for(const [index,actor]of[first,second].entries()){
+    assert.equal(actor.execution.field3ba4,1);assert.deepEqual([...history[index].subarray(0,4)],[index+10,index+20,index+30,index+40]);
+    assert.equal(actor.execution.flag3666,1);assert.equal(actor.execution.flag3690,1);assert.equal(actor.execution.flag3b9c,0);
+  }
+  // Captured table, rather than the mutable root/live table, owns this call.
+  first.execution.field3430.field114=0;
+  const captured=breeds[0].factory.tables.update,host=first.execution.field3430;
+  first.execution.field0={};host.field0={};
+  world.dispatchWorldSpriteUpdate(first,host,4,captured);
+  assert.equal(first.execution.field3ba4,2);assert.deepEqual([...history[0]],[10,20,30,40,10,20,30,40]);
+  assert.throws(()=>world.dispatchWorldSpriteUpdate(first,host,4),/captured update table/);
+  assert.throws(()=>world.dispatchWorldSpriteUpdate(first,second.execution.field3430,4,captured),/native update owner/);
+  assert.throws(()=>world.dispatchWorldSpriteUpdate(first,host,12,captured),/slot0\/4\/8/);
+});
+
+test('module slot8 enters real RunUpdate and propagates reached dependency failures',original,async()=>{
+  const {memory,world,actors:[actor]}=await fixture();
+  const host=actor.execution.field3430;
+  assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,8),/getCursorSprite/);
+  // After the actual cursor and lifecycle path, an intentional provider failure
+  // verifies propagation without depending on which later body is implemented.
+  const cursor=constructNativeCursor(memory,world.allocateNativePetConstruction(0x3cdc),world);
+  world.getCursorSprite=()=>cursor;
+  const error=new Error('scene provider failed');
+  world.getPetUpdateSceneName=()=>{throw error;};
+  assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,8),value=>value===error);
+  assert.equal(actor.execution.field3ba4,0,'slot8 must not execute the history phase');
+});
+
+
+test('canonical Adoption, Door, background and post startup Alpo services coexist without breed registration; foreign tables stay rejected',()=>{
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...memory.hostServices};
+ const routing=createNativeSharedWorldRouting(world,memory);routing.install();
+ const allocate=n=>memory.hostServices.allocateNativePetConstruction(n);
+ const module={sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6',container:'Area/Adoption Center.env'};
+ const rows=[[constructNativeAdoptionSprite(memory,allocate(0x3d2c),world),200],[constructNativeAdoptionEnvironmentSprite(memory,allocate(0x3d2c),world,module),200],[createNativeAdoptionDoor(world).construct(allocate(0x3ca4)),204]];
+ for(const kind of ['background','post'])rows.push([createNativeAdoptionBackgroundConstruction(world).construct(allocate(0x3c84),{sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6',container:'Area/Adoption Center.env'},kind),209]);
+ for(const [actor,id] of rows){assert.equal(world.isAlpoInitializationPet(actor),false);assert.equal(world.getAlpoInitializationId(actor),id);world.setAdjValue(actor,0,2);assert.equal(actor.execution.field3ac4,2);const original=actor.execution.field0;actor.execution.field0={module:{},rva:original.address};for(const call of [()=>world.isAlpoInitializationPet(actor),()=>world.getAlpoInitializationId(actor),()=>world.setAdjValue(actor,0,99)])assert.throws(call,/registered actor owner|canonical breed root/);assert.equal(actor.execution.field3ac4,2);actor.execution.field0=original;}
+ const foreign=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),foreignDoor=createNativeAdoptionDoor({...foreign.hostServices}).construct(foreign.hostServices.allocateNativePetConstruction(0x3ca4));assert.throws(()=>world.isAlpoInitializationPet(foreignDoor),/this world heap/);
+});
+
+test('Adoption/Door/background/post Host RTTI uses live ownership while OnceOnly retains the captured table',async()=>{
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...memory.hostServices};createNativeSharedWorldRouting(world,memory).install();
+ const allocate=n=>memory.hostServices.allocateNativePetConstruction(n),adpt=constructNativeAdoptionEnvironmentSprite(memory,allocate(0x3d2c),world,{sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6',container:'Area/Adoption Center.env'}),door=createNativeAdoptionDoor(world).construct(allocate(0x3ca4));
+ const backgrounds=['background','post'].map(kind=>createNativeAdoptionBackgroundConstruction(world).construct(allocate(0x3c84),{sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6',container:'Area/Adoption Center.env'},kind));
+ for(const actor of [adpt,door,...backgrounds]){
+  const host=actor.execution.field3430,root=actor.execution.field0,table=host.field0,writes=[];
+  assert.equal(world.castNativeHost(actor,host,'Area'),null);assert.equal(world.castNativeHost(actor,host,'AlpoSprite'),actor);
+  const other=actor===adpt?door:adpt;assert.throws(()=>world.castNativeHost(other,host,'AlpoSprite'),/owner|Host/);
+  world.readNativeHostOption=(a,key,cell)=>{assert.equal(a,actor);cell.field0=-1;};
+  world.getScriptCallbackGlobals=()=>{actor.execution.field0={module:{},rva:123};host.field0={module:{},rva:456};return {field278:2};};
+  world.writeNativeHostOption=(a,key,cell)=>writes.push(cell.field0);
+  world.initNativeHostOptions(actor,host);assert.deepEqual(writes,[2]);
+  assert.throws(()=>world.castNativeHost(actor,host,'AlpoSprite'),/owner|Host/);
+  assert.throws(()=>world.setNativeHostOnceOnly(actor,host,2,0,{...table}),/captured|Host/);
+  actor.execution.field0=root;host.field0=table;
+ }
+});
+
+test('shared-world Hart needs no breed factory registration for canonical identity and Host RTTI',async()=>{const {createNativeHartConstruction,NATIVE_HART_TABLES}=await import('../web/native-hart-construction.js');const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...memory.hostServices,nextRandom:()=>0,nextUnixTime:()=>123,getNativeNullSprite:()=>null},router=createNativeSharedWorldRouting(world,memory);router.install();const hart=createNativeHartConstruction(world).construct(world.allocateNativePetConstruction(0x3f8c)),host=hart.execution.field3430;assert.equal(world.isAlpoInitializationPet(hart),false);assert.equal(world.getAlpoInitializationId(hart),206);world.setAdjValue(hart,0,6);assert.equal(hart.execution.field3ac4,6);hart.execution.field0={address:1};assert.equal(world.castNativeHost(hart,host,'AlpoSprite'),hart);assert.equal(world.castNativeHost(hart,host,'Area'),null);assert.throws(()=>world.getAlpoInitializationId(hart),/registered|canonical/);world.setNativeHostOnceOnly(hart,host,1,0,NATIVE_HART_TABLES.host);host.field0={module:{},rva:0x1bb3a4};assert.throws(()=>world.castNativeHost(hart,host,'AlpoSprite'),/registered|canonical/);});

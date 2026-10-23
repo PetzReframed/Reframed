@@ -36,6 +36,9 @@ export function prepareNativeBallzStorage(memory, allocation) {
   member(0x78e9, backing.subarray(0x78e9, 0x7ae9));
   for (const [offset, count] of [[0x188, 512], [0x988, 16], [0x9cc, 445], [0x7aec, 15],
     [0x9218, 512], [0x9a20, 512], [0xa220, 512], [0xaa20, 512]]) member(offset, ints(offset, count));
+  // UpdateFudgers485dc2 reads group1..15 as scalar DWORDs; construction and
+  // morphology use the vector at+988. Both projections share those exact cells.
+  for (let group = 1; group <= 15; group++) names.add(field(0x988 + group * 4));
   member(0x10e8, Array.from({ length: 512 }, (_, index) => {
     const offset = 0x10e8 + index * 0x34, row = record(offset, 0x34);
     for (const relative of [0x10, 0x1c, 0x28]) embed(row, field(relative), ints(offset + relative, 3));

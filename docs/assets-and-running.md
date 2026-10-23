@@ -34,6 +34,28 @@ For explicit original-file research only, `--game-dir PATH` (or
 
 ## What works
 
+### Asset conversion policy
+
+As clarified by the user on 2026-10-23, `.pet`, `.dog` and `.cat` must retain
+original-game compatibility, including supported exports back to Petz 5. This
+is the delivery requirement; the current partial readers and exporters do not
+yet establish complete round-trip compatibility.
+
+Any other asset may be converted to a modern format when it improves loading,
+rendering, portability or maintainability. The existing audio and texture
+conversions are examples, not the limit of this permission. Internal engine
+representations and platform code may also be modernized. Preserve the original
+meaning and observable behavior: frame timing and order, dimensions, origins,
+masks/palette semantics where used, script decisions, shared RNG progression
+and persistent consequences. Compare conversions against original resources
+and add regression checks for the behavior they support.
+
+Keep source provenance and conversion versions with generated assets. Retain
+the imported originals separately for verification, without requiring the
+browser to consume obsolete container formats or reproduce Windows APIs.
+Never overwrite the original installation or silently convert a user's
+`.pet`, `.dog` or `.cat` file into an incompatible format.
+
 ### Runtime asset location requirement
 
 All assets used by the finished game must live under the project's `assets`

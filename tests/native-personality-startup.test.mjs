@@ -1,3 +1,4 @@
+import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE, NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from '../web/native-reference-link.js';
 import { createNativeRelationshipManager } from '../web/native-relationship-manager.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -142,4 +143,124 @@ test('relationship allocation failure preserves published capacity and unwinds o
  assert.equal(d.getInt32(20,true),1);assert.equal(d.getInt32(16,true),0);assert.equal(f.heap.readPointer(f.manager,12),old);
  assert.throws(()=>f.heap.bytes(temp),/released|freed/);
  assert.equal(head.field4,head);assert.equal(head.field8,head);
+});
+
+test('Personality destruction detaches the live reference without clearing target or freeing receiver',()=>{
+ const f=fixture();f.api.construct(f.raw,{fieldc:f.actor});
+ f.api.destroy(f.raw);
+ assert.equal(f.head.field4,f.head);assert.equal(f.head.field8,f.head);
+ assert.equal(f.raw.field8.field4,f.raw.field8);assert.equal(f.raw.field8.field8,f.raw.field8);
+ assert.equal(f.raw.field8.field0.address,0x5a76ac);
+ assert.equal(f.raw.field8.fieldc,f.actor);assert.equal(f.raw.field14,f.actor);
+ assert.equal(f.raw.field0,1234);f.heap.bytes(f.raw);
+});
+
+test('RelationshipManager destroys populated owned index vectors, scalars and reference head in native order',()=>{
+ const f=fixture(),freed=[];Object.assign(f.world,f.heap.hostServices);
+ f.world.freeNativePetConstruction=p=>{freed.push(p);f.heap.hostServices.freeNativePetConstruction(p);};
+ const c=createNativeHeapRecordViews(f.heap,f.manager),manager=c.record(0,0x48);
+ manager.field4=manager;manager.field8=manager;
+ for(const offset of [12,24,36,48,60]) {
+  manager[`field${offset.toString(16)}`]=f.alloc(0);
+  manager[`field${(offset+4).toString(16)}`]=0;manager[`field${(offset+8).toString(16)}`]=0;
+ }
+ const api=createNativeRelationshipManager(f.world),reference={fieldc:{}};
+ reference.field4=reference;reference.field8=reference;
+ api.add(manager,reference,20000,7,{isPet:()=>false,identifier:()=>42});
+ const identity=manager.fieldc,category=manager.field18;
+ const expected=[manager.field3c,manager.field30,manager.field24,
+   f.heap.readPointer(category,4),category,f.heap.readPointer(identity,4),identity];
+ freed.length=0;
+ api.destroy(manager);
+ assert.deepEqual(freed,expected);
+ assert.equal(manager.field4,manager);assert.equal(manager.field8,manager);
+ assert.equal(manager.field0.address,0x5a76ac);
+ assert.equal(manager.field10,1);assert.equal(manager.field1c,1);
+ f.heap.bytes(manager);
+});
+
+test('RelationshipManager native row exception unwinds earlier members but retains active vector',()=>{
+ for(const native of [false,true]) {
+  const f=fixture(),freed=[];Object.assign(f.world,f.heap.hostServices);
+  f.world.freeNativePetConstruction=p=>{freed.push(p);f.heap.hostServices.freeNativePetConstruction(p);};
+  const c=createNativeHeapRecordViews(f.heap,f.manager),manager=c.record(0,0x48);
+  manager.field4=manager;manager.field8=manager;
+  for(const offset of [12,24,36,48,60]) {
+   manager[`field${offset.toString(16)}`]=f.alloc(offset===24?20:0);
+   manager[`field${(offset+4).toString(16)}`]=offset===24?1:0;
+  }
+  const identities=manager.fieldc,categories=manager.field18;
+  const completed=[manager.field3c,manager.field30,manager.field24];
+  const error=Object.assign(new Error('row'),native?{nativeCode:3}:{});
+  f.world.destroyNativeRelationshipRow=()=>{throw error;};
+  assert.throws(()=>createNativeRelationshipManager(f.world).destroy(manager),e=>e===error);
+  assert.deepEqual(freed,native?[...completed,identities]:completed);
+  assert.equal(manager.field18,categories);f.heap.bytes(categories);
+  assert.equal(manager.field0.address,native?0x5a76ac:0x5bf454);
+ }
+});
+
+function linkedManagerFixture() {
+ const f=fixture(),freed=[];Object.assign(f.world,f.heap.hostServices);
+ f.world.freeNativePetConstruction=p=>{freed.push(p);f.heap.hostServices.freeNativePetConstruction(p);};
+ const c=createNativeHeapRecordViews(f.heap,f.manager),manager=c.record(0,0x48);
+ manager.field4=manager;manager.field8=manager;
+ for(const offset of [12,24,36,48,60]) {
+  manager[`field${offset.toString(16)}`]=f.alloc(0);
+  manager[`field${(offset+4).toString(16)}`]=0;
+  manager[`field${(offset+8).toString(16)}`]=0;
+ }
+ const links=createNativeReferenceLink(f.world);
+ function attach(table) {
+  const reference={field0:table,fieldc:manager};
+  reference.field4=reference;reference.field8=reference;
+  links.link(reference,manager);
+  return reference;
+ }
+ return {...f,manager,freed,links,attach,api:createNativeRelationshipManager(f.world)};
+}
+
+test('RelationshipManager clears an actual mixed reference ring and then frees its receiver',()=>{
+ const f=linkedManagerFixture(),base=f.attach(NATIVE_REFERENCE_LINK_BASE_VTABLE),
+  sprite=f.attach(NATIVE_SPRITE_REFERENCE_LINK_VTABLE);
+ assert.equal(f.manager.field4,sprite);assert.equal(sprite.field4,base);
+ assert.equal(base.field4,f.manager);assert.equal(f.manager.field8,base);
+ const expected=[f.manager.field3c,f.manager.field30,f.manager.field24,f.manager.field18,f.manager.fieldc,f.manager];
+ assert.equal(f.api.deleteManager(f.manager,1),f.manager);
+ assert.deepEqual(f.freed,expected);
+ for(const link of [sprite,base]) {
+  assert.equal(link.field4,link);assert.equal(link.field8,link);
+ }
+ assert.equal(sprite.fieldc,null);
+ assert.equal(base.fieldc,f.manager); // base virtual0 only detaches
+ assert.throws(()=>f.heap.bytes(f.manager),/released|freed/);
+});
+
+test('head unlink failure uses real detach-before-release and only native exceptions detach the manager',()=>{
+ for(const native of [false,true]) {
+  const f=linkedManagerFixture(),survivor=f.attach(NATIVE_SPRITE_REFERENCE_LINK_VTABLE),
+   customTable={address:0x123456},failing=f.attach(customTable);
+  const expected=[f.manager.field3c,f.manager.field30,f.manager.field24,f.manager.field18,f.manager.fieldc];
+  const error=Object.assign(new Error('release'),native?{nativeCode:7}:{}),calls=[];
+  f.world.unlinkReferenceLink=(link,table)=>{
+   assert.equal(link,failing);assert.equal(table,customTable);
+   calls.push('unlink');f.links.unlink(link);
+  };
+  f.world.releaseReferenceLink=(link,table)=>{
+   assert.equal(link,failing);assert.equal(table,customTable);
+   assert.equal(link.field4,link);assert.equal(link.field8,link);
+   assert.equal(f.manager.field4,survivor);
+   calls.push('release');throw error;
+  };
+  assert.throws(()=>f.api.deleteManager(f.manager,1),e=>e===error);
+  assert.deepEqual(calls,['unlink','release']);assert.deepEqual(f.freed,expected);
+  assert.equal(failing.fieldc,f.manager);assert.equal(survivor.fieldc,f.manager);
+  assert.equal(failing.field4,failing);assert.equal(failing.field8,failing);
+  assert.equal(f.manager.field0.address,native?0x5a76ac:0x5a76d0);
+  assert.equal(f.manager.field4,native?f.manager:survivor);
+  assert.equal(f.manager.field8,native?f.manager:survivor);
+  assert.equal(survivor.field4,native?survivor:f.manager);
+  assert.equal(survivor.field8,native?survivor:f.manager);
+  f.heap.bytes(f.manager); // failing scalar-delete never frees the receiver
+ }
 });

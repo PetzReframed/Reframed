@@ -31,9 +31,17 @@
 export const NATIVE_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5a94a0 });
 export const NATIVE_REFERENCE_LINK_BASE_VTABLE = Object.freeze({ address: 0x5a76ac });
 export const NATIVE_SPRITE_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5b57ec });
+export const NATIVE_CHARACTER_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5b63b4 });
 export const NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE = Object.freeze({ address: 0x5b6400 });
 export const NATIVE_TEXTURE_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5ab574 });
 export const NATIVE_TEXTURE_CACHE_LINK_VTABLE = Object.freeze({ address: 0x5ab53c });
+
+//4acbd0..4acbe6, also used by static initializers4a6640/4a6680.
+export function constructNativeSpriteReference(reference) {
+  reference.field8 = reference; reference.field4 = reference;
+  reference.fieldc = null; reference.field0 = NATIVE_SPRITE_REFERENCE_LINK_VTABLE;
+  return reference;
+}
 
 // Synchronous world callbacks, required only on paths that invoke them:
 // resolveReferenceLinkHead(resource, signedAdjustedOffset) -> head object
@@ -66,7 +74,7 @@ const call = (world, name, ...args) => {
   if (result && typeof result.then === "function") fail(`synchronous ${name}`);
   return result;
 };
-const releasing = vtable => vtable === NATIVE_REFERENCE_LINK_VTABLE ||
+const releasing = vtable => vtable === NATIVE_REFERENCE_LINK_VTABLE || vtable === NATIVE_CHARACTER_REFERENCE_LINK_VTABLE ||
   vtable === NATIVE_SPRITE_REFERENCE_LINK_VTABLE || vtable === NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE ||
   vtable === NATIVE_TEXTURE_REFERENCE_LINK_VTABLE || vtable === NATIVE_TEXTURE_CACHE_LINK_VTABLE;
 const known = vtable => releasing(vtable) || vtable === NATIVE_REFERENCE_LINK_BASE_VTABLE;

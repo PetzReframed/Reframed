@@ -1,0 +1,225 @@
+import {NATIVE_HART_TABLES} from './native-hart-construction.js';
+import {nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
+import {nativeWeatherParticleKind} from './native-weather-particles.js';
+import {isNativeAdoptionAreaTable,NATIVE_DOWNLOAD_AREA_TABLES} from './native-download-area-construction.js';
+import {isNativeAdoptionBackgroundTable} from './native-adoption-background-construction.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import { NATIVE_UTILITY_SPRITE_VTABLES } from "./native-pet-utility-sprites.js";
+import { isNativeBreedVtable } from './native-breed-startup-values.js';
+import { castNativeStartupArea, createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
+import { NATIVE_AREA_TABLES } from './native-area-construction.js';
+import { NATIVE_UPDATE_INTERFACE_VTABLE } from './native-update-interface-construction.js';
+import { createNativeReferenceLink } from './native-reference-link.js';
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { createNativeHeapRecordViews, createNativeActorStorage } from './native-actor-storage.js';
+import { isNativeAdoptionSpriteTable } from './native-adoption-sprite-construction.js';
+import { createNativeRegionAdd } from './native-region-add.js';
+
+// SetDrawPt4a80a0, Dirty4a7d00, Clip4a83a0. All callbacks are synchronous.
+// Unknown virtuals: invokeNativeDrawPointVirtual(receiver,capturedTable,slot,...args).
+// Optional dispatchNativeAlpoDrawPoint overrides the actor's own virtual calls.
+// Unknown Host->Alpo RTTI: castNativeDrawPointAlpo(host). Area RTTI uses the
+// shared castNativeStartupArea contract. Dirty parent+44 receives member+160,
+// not a copied rectangle. Area/Crib+f0 uses4aeab0's expanded shell rectangle;
+// unknown parent and scene virtuals remain explicit.
+const fail = name => { throw new Error(`Native Alpo draw point requires ${name}.`); };
+const object = value => { if (!value || typeof value !== 'object') fail('live record'); return value; };
+const nil = value => value === null || value === 0;
+const key = offset => `field${offset.toString(16)}`;
+const integer = value => { if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) fail('signed DWORD'); return value; };
+const midpoint = (a, b) => { const sum = (integer(a) + integer(b)) | 0; return ((sum - (sum >> 31)) | 0) >> 1; };
+const copy = source => ({ field0: integer(source.field0), field8: integer(source.field8),
+  field4: integer(source.field4), fieldc: integer(source.fieldc) });
+function write(target, source) { for (const field of ['field0', 'field8', 'field4', 'fieldc']) target[field] = integer(source[field]); }
+export const isNativeAlpoDrawPointTable = table => table === NATIVE_HART_TABLES.root || nativeWeatherSpriteKind(table) || nativeWeatherParticleKind(table) || isNativeAdoptionBackgroundTable(table) || nativeStarterToyKind(table) || nativeAdoptionBallKind(table) || table === NATIVE_UTILITY_SPRITE_VTABLES.root || isNativeBreedVtable(table) || isNativeAdoptionSpriteTable(table) || [0x5b5510, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5b64c8, 0x5bad18, 0x5b9e98].includes(table?.address);
+
+const supported = isNativeAlpoDrawPointTable;
+
+export function createNativeAlpoDrawPoint(actor, world) {
+  const s = object(actor.execution);
+  function call(name, ...args) {
+    if (typeof world[name] !== 'function') fail(name);
+    const result = world[name](...args);
+    if (result?.then) fail(`synchronous ${name}`);
+    return result;
+  }
+  function rectangle(offset) {
+    const result = {};
+    for (let n = 0; n < 16; n += 4) Object.defineProperty(result, key(n), {
+      enumerable: true, get: () => s[key(offset + n)], set: value => { s[key(offset + n)] = value; },
+    });
+    return result;
+  }
+  function virtual(slot, ...args) {
+    const table = s.field0;
+    if (world.dispatchNativeAlpoDrawPoint !== undefined) return call('dispatchNativeAlpoDrawPoint', actor, table, slot, ...args);
+    if (!supported(table)) return call('invokeNativeDrawPointVirtual', actor, table, slot, ...args);
+    if (slot === 0x28) return rectangle(0x140); //420c10
+    if (slot === 0x4c) return dirty(...args);
+    if (slot === 0x160) return s.flag3665; //420620
+    if (slot === 0x208) return clip();
+    if (slot === 0x228) { //420970, native left/right/top/bottom short circuit
+      const rect = rectangle(0x3bb0);
+      return rect.field0 || rect.field8 || rect.field4 || rect.fieldc ? rect : virtual(0x28);
+    }
+    if (slot === 0x22c) { write(rectangle(0x3bb0), args[0]); return; } //4209a0
+    fail(`virtual ${slot.toString(16)}`);
+  }
+  function castParent(host) {
+    if (nil(host)) return null;
+    if ([NATIVE_AREA_TABLES.root, NATIVE_AREA_TABLES.crib, NATIVE_UPDATE_INTERFACE_VTABLE,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(object(host).field0)||isNativeAdoptionAreaTable(host.field0)) return null;
+    if (world.castNativeDrawPointAlpo !== undefined) return call('castNativeDrawPointAlpo', host);
+    const heap = nativeRuntimeMemoryFor(host);
+    if (heap && heap.bytes(host).byteOffset - heap.bytes(heap.owner(host)).byteOffset === 0x3430) {
+      const owner = createNativeActorStorage(heap, heap.owner(host));
+      if (owner.execution.field3430 !== host) fail('canonical embedded parent Host');
+      if (world.castNativeHost !== undefined) return call('castNativeHost', owner, host, 'AlpoSprite');
+      if ([0x5b9e64, 0x5bace4].includes(host.field0?.address)) return owner;
+    }
+    return call('castNativeDrawPointAlpo', host);
+  }
+  function member160() {
+    const heap = nativeRuntimeMemoryFor(actor);
+    if (heap) {
+      const views = createNativeHeapRecordViews(heap, actor);
+      for (const offset of [0x160,0x16c,0x18c]) views.pointers.add(offset);
+      return views.record(0x160, 0x34);
+    }
+    return rectangle(0x160);
+  }
+  function parentVirtual(parent, table, slot, ...args) {
+    if (world.invokeNativeDrawPointVirtual !== undefined || !supported(table)) return call('invokeNativeDrawPointVirtual', parent, table, slot, ...args);
+    return createNativeAlpoDrawPoint(parent, world).forwardDirty(slot, ...args);
+  }
+  //4207b0(+48) and420840(+44): propagate to the live parent's parent;
+  //the outermost Alpo owns the actual region47b240. RTTI is evaluated twice.
+  function forwardDirty(slot, source, value) {
+    if (slot !== 0x44 && slot !== 0x48) fail('dirty region virtual44/48');
+    if (!nil(castParent(s.field3b64))) {
+      const parent = object(castParent(s.field3b64)), table = object(parent.execution).field0;
+      return parentVirtual(parent, table, slot, source, value);
+    }
+    if ((value & 255) !== 0) s.flag137 = 1;
+    const add = createNativeRegionAdd(world), target = member160();
+    if (slot === 0x48) return add.add(target, source);
+    let index = 0;
+    for (;;) {
+      const manager = source.field2c;
+      const count = nil(manager) ? source.field4 : call('invokeNativeDrawPointRegionVirtual', manager, manager.field0, 8, source.field30);
+      if (index >= count) break;
+      const current = source.field2c;
+      let rect;
+      if (!nil(current)) rect = call('invokeNativeDrawPointRegionVirtual', current, current.field0, 0x10, source.field30);
+      else {
+        const allocation = source.field0, heap = nativeRuntimeMemoryFor(allocation);
+        if (!heap) fail('actual source region rectangle storage');
+        rect = createNativeHeapRecordViews(heap, allocation).record(Math.imul(index, 16), 16);
+      }
+      add.add(target, rect); index++;
+    }
+    return source;
+  }
+  function dirty(value) {
+    integer(value);
+    const first = castParent(s.field3b64);
+    if (!nil(first)) {
+      if (s.flag13c !== 0) {
+        const parent = object(castParent(s.field3b64)), table = object(parent.execution).field0;
+        const rect = virtual(0x28);
+        parentVirtual(parent, table, 0x48, rect, value);
+      }
+      const parent = object(castParent(s.field3b64)), table = object(parent.execution).field0;
+      parentVirtual(parent, table, 0x44, member160(), value);
+      return value & 255;
+    }
+    if ((value & 255) !== 0) s.flag137 = 1;
+    s.flag13c = 1;
+    return value & 255;
+  }
+  function currentScene() {
+    const scene = world.global66a820;
+    if (scene === undefined) fail('global66a820');
+    return scene;
+  }
+  function sceneBounds(scene, bounds) {
+    const table = scene.field0;
+    if (world.invokeNativeDrawPointVirtual !== undefined ||
+        (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib && !isNativeAdoptionAreaTable(table))) {
+      return call('invokeNativeDrawPointVirtual', scene, table, 0xf0, bounds);
+    }
+    // Area4aeab0 copies the live shell RECT in left/right/top/bottom order,
+    // then inflates each edge by200 with signed DWORD wrap.
+    const shellRect = object(object(call('getScriptCallbackGlobals', actor)).field2ac);
+    bounds.field0 = integer(shellRect.left); bounds.field8 = integer(shellRect.right);
+    bounds.field4 = integer(shellRect.top); bounds.fieldc = integer(shellRect.bottom);
+    bounds.field0 = (bounds.field0 - 200) | 0; bounds.field8 = (bounds.field8 + 200) | 0;
+    bounds.field4 = (bounds.field4 - 200) | 0; bounds.fieldc = (bounds.fieldc + 200) | 0;
+    if(isNativeAdoptionAreaTable(table))bounds.field4=(bounds.field4-1000)|0; //ENV100031e0 extends only the top after base4aeab0.
+  }
+  function clip() {
+    const enabled = virtual(0x160);
+    if (!Number.isInteger(enabled) && typeof enabled !== 'boolean') fail('virtual160 byte');
+    if ((Number(enabled) & 255) === 0) return;
+    const attachment = s.field3b64;
+    if (nil(attachment) || nil(castNativeStartupArea(attachment, world))) return;
+    let bounds;
+    if (!nil(currentScene())) {
+      const reference = createNativePetStartupWorldReferences(world).caseReference();
+      const different = actor !== reference.fieldc;
+      createNativeReferenceLink(world).destroy(reference, 0);
+      if (different) {
+        const scene = object(currentScene()); bounds = {};
+        sceneBounds(scene, bounds);
+      }
+    }
+    if (bounds === undefined) {
+      const rect = object(object(call('getScriptCallbackGlobals', actor)).field2ac);
+      // Shell stores its RECT with named edges, unlike native field-offset views.
+      bounds = { field0: integer(rect.left), field8: integer(rect.right), field4: integer(rect.top), fieldc: integer(rect.bottom) };
+    }
+    const rect = copy(object(virtual(0x28))), auxiliary = copy(object(virtual(0x228)));
+    const oldX = midpoint(rect.field0, rect.field8), oldY = midpoint(rect.field4, rect.fieldc);
+    let changed = false;
+    for (const [edge, opposite, high] of [['field8', 'field0', true], ['fieldc', 'field4', true], ['field0', 'field8', false], ['field4', 'fieldc', false]]) {
+      const limit = integer(bounds[edge]);
+      if (high ? rect[edge] > limit : rect[edge] < limit) {
+        const delta = (limit - rect[edge]) | 0;
+        rect[opposite] = (rect[opposite] + delta) | 0; rect[edge] = (rect[edge] + delta) | 0;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    s.flag3bcc = 1; write(rectangle(0x140), rect); virtual(0x4c, 1);
+    if (!(auxiliary.field0 || auxiliary.field8 || auxiliary.field4 || auxiliary.fieldc)) return;
+    const dx = (midpoint(rect.field0, rect.field8) - oldX) | 0, dy = (midpoint(rect.field4, rect.fieldc) - oldY) | 0;
+    auxiliary.field0 = (auxiliary.field0 + dx) | 0; auxiliary.field4 = (auxiliary.field4 + dy) | 0;
+    auxiliary.field8 = (auxiliary.field8 + dx) | 0; auxiliary.fieldc = (auxiliary.fieldc + dy) | 0;
+    virtual(0x22c, auxiliary);
+  }
+  function setDrawPoint(output, x, y) {
+    object(output); integer(x); integer(y);
+    s.flag3bcc = 1;
+    for (const offset of [0x3bb0, 0x3bb4, 0x3bb8, 0x3bbc]) s[key(offset)] = 0;
+    const right = integer(s.field148), left = integer(s.field140), top = integer(s.field144);
+    const mx = midpoint(right, left), my = midpoint(integer(s.field14c), top);
+    const dx = (x - mx) | 0, dy = (y - my) | 0;
+    s.field144 = (integer(s.field144) + dy) | 0;
+    const bottom = (integer(s.field14c) + dy) | 0;
+    s.field140 = (left + dx) | 0; s.field148 = (right + dx) | 0; s.field14c = bottom;
+    virtual(0x4c, 1); virtual(0x208);
+    const endRight = integer(s.field148), endLeft = integer(s.field140), endTop = integer(s.field144);
+    const resultX = midpoint(endRight, endLeft), resultY = midpoint(s.field14c, endTop);
+    output.field0 = resultX; output.field4 = resultY;
+    return output;
+  }
+  function setDrawRect(source) {
+    //4a8040: clear auxiliary bounds before reading the potentially aliased input.
+    s.flag3bcc = 1;
+    for (const offset of [0x3bb0, 0x3bb4, 0x3bb8, 0x3bbc]) s[key(offset)] = 0;
+    write(rectangle(0x140), object(source));
+    virtual(0x4c, 1); virtual(0x208);
+    return rectangle(0x140);
+  }
+  return { setDrawPoint, setDrawRect, dirty, clip, forwardDirty };
+}

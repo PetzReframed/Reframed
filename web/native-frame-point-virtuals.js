@@ -1,0 +1,74 @@
+import {isNativeAlpoDrawPointTable} from './native-alpo-draw-point.js';
+import { nativeStarterToyKind } from './native-adoption-starter-toy-construction.js';
+import { isNativeBreedVtable } from './native-breed-startup-values.js';
+import { NATIVE_UTILITY_SPRITE_VTABLES } from './native-pet-utility-sprites.js';
+import { NATIVE_CURSOR_TABLES } from './native-cursor-construction.js';
+import { createNativeGazeTargets } from './native-gaze-targets.js';
+import { isNativeAdoptionSpriteTable } from './native-adoption-sprite-construction.js';
+
+// Native bodies [start,end), SHA256:
+//48d490..48d4c8:5657505f02eaeab2d8653466acc035281552b18f6ac965928ee66a7ddcd52db4
+//420c30..420c5a:5a9501967aa193f850b78840034ee391758e066c8dec06d6a63bb14c49ffdcce
+//420c60..420c8a:26c44be16f97318a2a65b91f650b449e8a26d86eb74d9b12b6b5209e1c7a17e1
+//+28=420c10 returns the LIVE member RECT at+140. Compare captures target's
+//RECT before calling owner's +28; its bottom is read only after that call.
+//+c4 delegates the complete recovered480cb0 gaze body. Its nonnull point
+//requires getGazeDrawRect/getGazeBallOffset from the production geometry host.
+//Unknown virtuals require invokeUnknownNativeFramePointVirtual(receiver,
+//capturedTable,slot,...args), synchronous; +28 returns a live named RECT.
+export function createNativeFramePointVirtuals(world) {
+  const fail = name => { throw new Error(`Native frame point virtuals require ${name}.`); };
+  const state = actor => { if (!actor?.execution) fail('live actor.execution'); return actor.execution; };
+  const integer = value => {
+    if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) fail('signed DWORD');
+    return value;
+  };
+  const known = table => table === NATIVE_UTILITY_SPRITE_VTABLES.root || table === NATIVE_CURSOR_TABLES.root ||
+    isNativeBreedVtable(table) || nativeStarterToyKind(table) || isNativeAdoptionSpriteTable(table) || [0x5b7e28,0x5b88c0,0x5b92d8,0x5b9e98].includes(table?.address);
+  function invoke(actor, table, slot, ...args) {
+    if (!known(table) && !(slot===0x28&&isNativeAlpoDrawPointTable(table))) {
+      if (typeof world?.invokeUnknownNativeFramePointVirtual !== 'function') fail('invokeUnknownNativeFramePointVirtual');
+      const result=world.invokeUnknownNativeFramePointVirtual(actor,table,slot,...args);
+      if (result?.then) fail('synchronous owner virtual');
+      return result;
+    }
+    const s=state(actor);
+    if (slot===0x28) {
+      const rect={};
+      for(const [name,field] of [['left','field140'],['top','field144'],['right','field148'],['bottom','field14c']]) {
+        Object.defineProperty(rect,name,{enumerable:true,get:()=>s[field],set:value=>{s[field]=value;}});
+      }
+      return rect;
+    }
+    if (slot===0x34) {
+      const right=integer(s.field148),left=integer(s.field140);
+      const sumX=(right+left)|0;
+      const top=integer(s.field144),bottom=integer(s.field14c);
+      return {x:Math.trunc(sumX/2)|0,y:Math.trunc(((bottom+top)|0)/2)|0};
+    }
+    if (slot===0x54 || slot===0x58) {
+      const target=args[0];
+      const targetRect=invoke(target,state(target).field0,0x28);
+      const ownerRect=invoke(actor,state(actor).field0,0x28);
+      const ownerBottom=integer(ownerRect.bottom),targetBottom=integer(targetRect.bottom);
+      return Number(slot===0x54 ? ownerBottom>targetBottom : ownerBottom<targetBottom);
+    }
+    if (slot===0xd0) {
+      if (typeof world?.makeFocusRectBall !== 'function') fail('makeFocusRectBall');
+      return world.makeFocusRectBall(actor,...args);
+    }
+    if (slot===0xc0) return createNativeGazeTargets(actor,world).setTargetLocation(...args);
+    if (slot===0xc4) return createNativeGazeTargets(actor,world).setHeadTarget(...args);
+    fail(`recovered virtual ${slot.toString(16)}`);
+  }
+  const hostServices=Object.freeze({
+    getFrameUpdateHoldPoint:(actor,target)=>invoke(target,state(target).field0,0x34),
+    frameUpdateCompare58:(actor,target)=>invoke(actor,state(actor).field0,0x58,target),
+    frameUpdateCompare54:(actor,target)=>invoke(actor,state(actor).field0,0x54,target),
+    getFrameUpdateTargetRect:(actor,...args)=>invoke(actor,state(actor).field0,0xd0,...args),
+    frameUpdatePointC0:(actor,point)=>invoke(actor,state(actor).field0,0xc0,point),
+    frameUpdatePointC4:(actor,point,side)=>invoke(actor,state(actor).field0,0xc4,point,side),
+  });
+  return Object.freeze({invoke,hostServices,...hostServices});
+}
+

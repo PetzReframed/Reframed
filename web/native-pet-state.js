@@ -1,3 +1,8 @@
+import { isNativeBreedStateVtable } from "./native-breed-construction.js";
+import { createNativePetStateDispatch } from "./native-pet-state-dispatch.js";
+import { createNativeRawMemory } from "./native-raw-memory.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { isSignedInteger, resolveSpriteTarget } from "./goal-selection.js";
 import { NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE } from "./native-reference-link.js";
 import { nativeGlobalPetStateStorage } from "./native-actor-storage.js";
@@ -54,8 +59,9 @@ export function constructNativeGlobalPetStateMachine(machine) {
 // actual vtable+14 implementation via petStateMachineNewState; it can explicitly
 // wire that callback to baseNewState. dispatchPetState is vtable+4, not a scheduler.
 export function createNativePetState(actor, world) {
-  resolveSpriteTarget(actor);
-  if (actor?.kind !== "pet" || !actor.execution || typeof actor.execution !== "object" ||
+  const native = nativeRuntimeMemoryFor(actor) !== null && isNativeBreedVtable(actor?.execution?.field0);
+  if (!native) resolveSpriteTarget(actor);
+  if ((!native && actor?.kind !== "pet") || !actor.execution || typeof actor.execution !== "object" ||
       Array.isArray(actor.execution)) {
     throw new Error("Native pet state requires a pet actor with execution fields.");
   }
@@ -94,8 +100,13 @@ export function createNativePetState(actor, world) {
       }
       const memory = unsigned(machine.field38, "stateMachine.field38");
       if (memory !== 0) {
-        call("unlockStateMemory", actor, memory);
-        call("unlockStateMemory", actor, unsigned(machine.field3c, "stateMachine.field3c"));
+        const unlock = handle => {
+          if (native && world?.unlockStateMemory === undefined) {
+            createNativeRawMemory(world).unlock(call("resolveRawMemoryPointer", handle));
+          } else call("unlockStateMemory", actor, handle);
+        };
+        unlock(memory);
+        unlock(unsigned(machine.field3c, "stateMachine.field3c"));
       }
       const entering = unsigned(machine.flag40, "stateMachine.flag40", 255) !== 0;
       if (entering) machine.flag40 = 0;
@@ -129,7 +140,7 @@ export function createNativePetState(actor, world) {
   }
   function baseNewState(requested) {
     return transition(requested, actor.stateMachine,
-      (machine, enter, exit) => call("dispatchPetState", actor, machine, enter, exit));
+      (machine, enter, exit) => dispatchState(machine, enter, exit));
   }
   function newGlobalState(requested, machine = actor.execution.field3d48) {
     if (!machine || typeof machine !== "object" || Array.isArray(machine)) {
@@ -143,7 +154,8 @@ export function createNativePetState(actor, world) {
   function newState(requested) {
     return bounded(() => {
       integer(requested, "state");
-      call("petStateMachineNewState", actor, requested);
+      if (native && isNativeBreedStateVtable(actor.stateMachine?.field0) && world?.petStateMachineNewState === undefined) baseNewState(requested);
+      else call("petStateMachineNewState", actor, requested);
       if ([9, 10, 17, 34].includes(requested)) return;
       const state = actor.execution;
       if (integer(state.field31fc, "field31fc") === 0 &&
@@ -168,6 +180,10 @@ export function createNativePetState(actor, world) {
       }
     });
   }
+  function dispatchState(machine, enter, exit) {
+    if (native && isNativeBreedStateVtable(machine?.field0) && world?.dispatchPetState === undefined) return createNativePetStateDispatch(world).dispatch(actor, machine, enter, exit);
+    return call("dispatchPetState", actor, machine, enter, exit);
+  }
   function updateState() {
     const machine = actor.stateMachine;
     if (!machine || typeof machine !== "object" || Array.isArray(machine)) {
@@ -175,7 +191,7 @@ export function createNativePetState(actor, world) {
     }
     const exit = unsigned(machine.flag41, "stateMachine.flag41", 255);
     const enter = unsigned(machine.flag40, "stateMachine.flag40", 255);
-    call("dispatchPetState", actor, machine, enter, exit);
+    dispatchState(machine, enter, exit);
   }
   function updateGlobalState(machine = actor.execution.field3d48) {
     if (!machine || typeof machine !== "object" || Array.isArray(machine)) {

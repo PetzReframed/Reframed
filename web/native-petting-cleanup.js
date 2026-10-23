@@ -1,3 +1,5 @@
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { setNativeGoalHistory } from "./native-goal-history.js";
 import { createNativePettingCursor } from "./native-petting-cursor.js";
 import {
   createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE,
@@ -371,6 +373,9 @@ export function createNativePettingCleanup(actor, world) {
   }
 
   function setGoalHistory(gm, id, time) {
+    if (nativeRuntimeMemoryFor(gm) && world?.growPettingGoalHistory === undefined) {
+      setNativeGoalHistory(gm, id, time, world); return;
+    }
     const count = read(gm, "field16c");
     if (!Array.isArray(gm.field168) || count < 0 || gm.field168.length < count) fail("goal history storage");
     for (let i = 0; i < count; i++) {
@@ -482,5 +487,5 @@ export function createNativePettingCleanup(actor, world) {
     }
   }
 
-  return { cleanUpAfterPetting, updateGoals, copyGoalToken, copyGoal, deleteGoal };
+  return { cleanUpAfterPetting, updateGoals, updatePlan, copyGoalToken, copyGoal, deleteGoal };
 }

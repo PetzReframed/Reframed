@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativePetLifecycle } from "../web/native-pet-lifecycle.js";
 import { createNativePetUpdate } from "../web/native-pet-update.js";
+import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
+import { prepareNativePetzInfoStorage } from '../web/native-petz-info-storage.js';
 
 function fixture() {
   const events = [];
@@ -48,6 +50,18 @@ function fixture() {
     events, service, api: createNativePetLifecycle(actor, world) };
 }
 const names = f => f.events.map(event => event[0]);
+
+test('live PetzInfo pregnancy Genome pointer tests null and allocated ownership without integer coercion', () => {
+  const f = fixture(), memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
+  const info = prepareNativePetzInfoStorage(memory, memory.hostServices.allocateNativePetConstruction(0x5bc88));
+  f.state.field4b64 = info; info.flag5bbb0 = 1;
+  assert.equal(info.field5bb90, null);
+  f.api.updatePetLifecycle(); assert.deepEqual(f.events, []);
+  const genome = memory.hostServices.allocateNativePetConstruction(16); info.field5bb90 = genome;
+  f.service('getPettingGoalTime', () => 1);
+  f.api.updatePetLifecycle();
+  assert.deepEqual(names(f), ['getPettingGoalTime']); assert.equal(info.field5bb90, genome);
+});
 
 test("inactive and terminal phase gates do not invent backing or access any services", () => {
   const actor = { execution: { field4b64: { flag5bbb0: 0 } } };

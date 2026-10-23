@@ -1,4 +1,5 @@
 import { rotateNativeAddedOffset } from "./texture-orientation.js";
+import { nativeLnzMoveDefinition, nativeLnzProjectionDefinition } from "./native-lnz-added-storage.js";
 
 // Petz 5.exe SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // MoveBallz 450e70..450fcc (348 bytes):
@@ -85,7 +86,10 @@ export function createNativeRawBallModifiers(actor, world) {
       let rowIndex = 0;
       while (rowIndex < integer(p[countField], countField)) {
         if (move) p = params(receiver);
-        const row = object(item(p[move ? "field12908" : "field1b270"], rowIndex, "rows"), "row");
+        const rows = p[move ? "field12908" : "field1b270"];
+        const row = rows instanceof Int32Array
+          ? (move ? nativeLnzMoveDefinition(rows, rowIndex) : nativeLnzProjectionDefinition(rows, rowIndex))
+          : object(item(rows, rowIndex, "rows"), "row");
         if (move) {
           const xyz = [integer(row.field4, "move x"), integer(row.field8, "move y"), integer(row.fieldc, "move z")];
           const reference = integer(row.field10, "move reference");

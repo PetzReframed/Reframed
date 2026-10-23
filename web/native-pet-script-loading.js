@@ -3,7 +3,7 @@ import { randomSample } from "./goal-selection.js";
 import { createNativeRawMemory } from "./native-raw-memory.js";
 import { createNativeMemoryLoading } from "./native-memory-loading.js";
 import { createNativeScriptStorage } from "./native-script-storage.js";
-import { createNativeHeapRecordViews } from "./native-actor-storage.js";
+import { nativeScriptActionRecords as actions } from "./native-script-action-storage.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 import { nativeBallzDwords } from "./native-ballz-storage.js";
 import { createNativeStackReset } from "./native-stack-reset.js";
@@ -22,17 +22,6 @@ const nil = value => value === null || value === 0;
 const key = offset => `field${offset.toString(16)}`;
 const sentinel = Uint8Array.from([..."PFM_[V2.001] (c) 1997 PF. Magic, Inc. Lets not talk about me.\0"].map(c => c.charCodeAt(0)));
 const fields = ["field0", "field4", "field8", "fieldc", "field10", "field14", "field16", "field18", "field1a", "field1c"];
-const actionViews = new WeakMap();
-function actions(allocation) {
-  if (nil(allocation) || Array.isArray(allocation)) return allocation;
-  if (actionViews.has(allocation)) return actionViews.get(allocation);
-  const memory = nativeRuntimeMemoryFor(allocation);
-  if (!memory) fail("shared heap action allocation");
-  const { record, backing } = createNativeHeapRecordViews(memory, allocation);
-  if (backing.length % 32) fail("32-byte action records");
-  const result = Array.from({ length: backing.length / 32 }, (_, i) => record(i * 32, 32, { words: [20, 22, 24, 26] }));
-  memory.bindView(result, allocation); actionViews.set(allocation, result); return result;
-}
 function view(value) {
   if (!(value instanceof Uint8Array)) fail("locked SCP byte storage");
   return new DataView(value.buffer, value.byteOffset, value.byteLength);

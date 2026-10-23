@@ -39,3 +39,4 @@ function row(storage, index, width, name, xyz) {
 }
 export const nativeLnzAddedDefinition = (storage, index) => row(storage, index, 14, "field15110", true);
 export const nativeLnzProjectionDefinition = (storage, index) => row(storage, index, 3, "field1b270", false);
+export const nativeLnzMoveDefinition = (storage, index) => row(storage, index, 5, "field12908", false);

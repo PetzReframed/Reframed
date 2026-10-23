@@ -1,0 +1,78 @@
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {NATIVE_AREA_TABLES} from '../web/native-area-construction.js';
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeAreaActivation} from '../web/native-area-activation.js';
+import {createNativeAreaStorage} from '../web/native-area-construction.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+function fixture(){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n),raw=alloc(0xaf4);raw.fill(0);const area=createNativeAreaStorage(heap,raw),events=[],table={address:123};area.field0=table;
+ const shell={flag2c:0,field4fc:3},app={field24:null,flag30:1};Object.assign(world,{getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>app,global66a338:{cursor:true},global66a810:{},global66ac48:null,moveNativeActorToArea:(manager,actor,to,index)=>{assert.equal(to,area);assert.equal(index,-1);events.push('move');},finalizeNativeAreaScene4ce3a0:()=>events.push('finalize'),updateWorldSceneCollisions:(a,flag)=>{assert.equal(flag,1);events.push('sort');},invokeNativeAreaActivationVirtual:(receiver,captured,slot,...args)=>{assert.equal(captured,table);events.push(slot);if(slot===0x54)return 7;if(slot===0x48||slot===0x50){args[0].field0=640;args[1].field0=480;}return 0;}});
+ const byte=(offset,value)=>{heap.bytes(area,offset,1)[0]=value;};
+ return {heap,world,alloc,area,table,events,shell,app,byte,api:createNativeAreaActivation(world)};
+}
+test('enter preserves live virtual order, publishes scene state and performs actual output-parameter checks',()=>{
+ const f=fixture();f.byte(0x220,1);f.api.enter(f.area);
+ assert.equal(f.shell.field274,7);assert.equal(f.world.global66a138,0);assert.equal(f.app.flag30,0);assert.equal(f.area.field9c4,1);assert.equal(f.area.field6a4,0);assert.equal(f.area.field9cc,0);assert.equal(f.heap.bytes(f.area,0x9c9,1)[0],1);
+ assert.deepEqual(f.events,[0x54,0x9c,'move',0x58,0x44,0x8c,0x3c,0x40,0x5c,'finalize','sort',0x48,0x50,0x48,0x50]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+test('native optional constructor failure releases only its allocation and retains entry prefix',()=>{
+ const f=fixture();f.byte(0x694,1);let allocated,freed=[];const free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{freed.push(p);return free(p);};f.world.constructNativeAreaAnimation4ace60=p=>{allocated=p;assert.ok(f.heap.bytes(p).every(x=>x===0));throw Object.assign(new Error('native'),{nativeCode:9});};
+ assert.throws(()=>f.api.enter(f.area),/native/);assert.deepEqual(freed,[allocated]);assert.equal(f.area.field690,null);assert.equal(f.world.global66a138,1);assert.equal(f.shell.field274,7);
+});
+test('exit frees animation then consumes a real borrowed actor snapshot with callback-sensitive table reloads',()=>{
+ const f=fixture(),owner=f.alloc(36);f.area.field690=owner;f.byte(0x694,1);const actor={execution:{field0:{address:222},field3430:{flag8:0},field3ca0:99}};f.area.field110=f.alloc(4);f.heap.pointerWords(f.area.field110)[0]=actor;f.area.field114=1;f.area.field118=1;f.world.isNativeSceneActorUnavailable=()=>false;
+ const original=f.world.invokeNativeAreaActivationVirtual;f.world.invokeNativeAreaActivationVirtual=(receiver,table,slot,...args)=>{if(receiver===actor.execution){f.events.push(slot);if(slot===0x1b0)receiver.field0={address:223};else assert.equal(table.address,223);return slot===0x20?1:slot===0x18c?100:0;}return original(receiver,table,slot,...args);};
+ f.api.exit(f.area);assert.equal(f.area.field690,null);assert.equal(f.area.field6a4,1);assert.equal(actor.execution.field3ca0,0);assert.deepEqual(f.events,[0x90,0x1b0,0x10,0x1c,0x20,0x18c,0x80]);assert.throws(()=>f.heap.bytes(owner),/freed|released|live/i);
+});
+test('native exit failure retires temporary vector without pretending to destroy later owned media',()=>{
+ const f=fixture();f.byte(0x9bc,1);f.area.field9b8=f.alloc(68);const owner=f.area.field9b8,freed=[],free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{freed.push(p);return free(p);};f.world.destroyNativeAreaSound4f1950=()=>{throw Object.assign(new Error('sound'),{nativeCode:7});};
+ assert.throws(()=>f.api.exit(f.area),/sound/);assert.equal(f.area.field9b8,owner);assert.equal(freed.length,1);assert.equal(f.heap.bytes(owner).length,68);
+});
+test('DownloadArea bitmap ownership uses actual constructors, live conditional flags and publication before loading',()=>{
+ const f=fixture(),library={library:true},second={library:2},events=[];f.area.fieldaec=library;f.byte(0x694,1);f.world.getRawMemoryLibrary=x=>x;
+ f.world.loadNativeAreaBitmap4361b0=(bitmap,path,a,b,c)=>{assert.deepEqual([a,b,c],[0,1,1]);assert.equal(bitmap.fieldc,0);events.push([bitmap,path.byteOffset-f.heap.bytes(f.area).byteOffset,bitmap.field4]);if(events.length===1){assert.equal(f.heap.readPointer(f.area,0x69c),bitmap);f.byte(0x6a9,1);f.area.fieldaec=second;}};
+ f.world.setNativeAreaMediaBackdrop48df40=(renderer,bitmap)=>{assert.equal(bitmap,f.heap.readPointer(f.area,0x698));events.push('backdrop');};
+ f.api.loadBitmaps(f.area);assert.deepEqual(events.slice(0,3).map(x=>x[1]),[0x7ae,0x8b2,0x6aa]);assert.deepEqual(events.slice(0,3).map(x=>x[2]),[library,second,second]);assert.equal(events[3],'backdrop');
+});
+test('DownloadArea bitmap load failure retains published constructor and does not load later owners',()=>{
+ const f=fixture();f.byte(0x694,1);f.area.fieldaec=null;let loaded;f.world.loadNativeAreaBitmap4361b0=bitmap=>{loaded=bitmap;throw Object.assign(new Error('resource'),{nativeCode:4});};
+ assert.throws(()=>f.api.loadBitmaps(f.area),/resource/);assert.equal(f.heap.readPointer(f.area,0x69c),loaded);assert.equal(f.heap.bytes(loaded).length,0x150);assert.equal(f.heap.readPointer(f.area,0x698),null);
+});
+test('scene finalization captures capacity but snapshots live actors before callbacks mutate the scene',()=>{
+ const f=fixture(),actors=[1,2].map(id=>({execution:{field0:{address:200+id},id}}));f.area.field110=f.alloc(8);actors.forEach((a,i)=>f.heap.pointerWords(f.area.field110)[i]=a);f.area.field114=2;f.area.field118=2;f.world.global66a820=f.area;f.world.isNativeSceneActorUnavailable=()=>false;
+ const calls=[],freed=[],free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{freed.push(p);return free(p);};f.world.invokeNativeAreaActivationVirtual=(state,table,slot)=>{assert.equal(slot,0x208);assert.equal(table,state.field0);calls.push(state.id);f.area.field114=0;};
+ f.api.finalize({field5c:3});assert.deepEqual(calls,[1,2]);assert.equal(freed.length,1);
+});
+test('window placement preserves getter failure bytes, minimized early return and shell handle reload',()=>{
+ const f=fixture();f.shell.field540=1;Object.assign(f.world,{global66a0c8:10,global66a0cc:20,global66a0d0:110,global66a0d4:220,getNativeAreaWindowStackBytes:n=>new Uint8Array(n).fill(0xa5)});
+ f.world.nativeAreaGetWindowPlacement=(handle,p)=>{assert.equal(handle,1);assert.equal(p.field0,44);p.field8=3;p.field14=30;p.field18=50;f.shell.field540=2;return false;};
+ f.world.nativeAreaGetWindowRect=(handle,r)=>{assert.equal(handle,2);r.field0=5;r.field4=7;f.shell.field540=3;return false;};
+ let set=0;f.world.nativeAreaSetWindowPlacement=(handle,p)=>{assert.equal(handle,3);assert.deepEqual([p.field8,p.field1c,p.field20,p.field24,p.field28],[0,35,63,135,263]);set++;};
+ f.api.placeWindow(f.area,0);assert.equal(set,1);f.world.nativeAreaGetWindowPlacement=(handle,p)=>{p.field8=2;};f.api.placeWindow(f.area,1);assert.equal(set,1);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+test('window showing captures ShowWindow callback while reloading the shell and overlay handles',()=>{
+ const f=fixture(),events=[];f.world.global66a0d8=0x100;f.world.global6587fc=3;f.shell.field540=1;
+ f.world.nativeAreaShowWindow=(handle,mode)=>{events.push([handle,mode]);f.world.nativeAreaShowWindow=()=>{throw new Error('replacement must not run');};f.shell.field540=2;};
+ f.world.nativeAreaUpdateWindow=handle=>{events.push(['update',handle]);f.world.global6587fc=4;};f.api.showWindow();assert.deepEqual(events,[[1,3],['update',2],[4,0]]);
+});
+test('window placement and show flags alias the actual DownloadArea global rectangle storage',()=>{
+ const f=fixture(),raw=f.heap.registerStaticStorage(new Uint8Array(20)),view=new DataView(raw.buffer,raw.byteOffset,20);[10,20,110,220].forEach((n,i)=>view.setInt32(i*4,n,true));view.setUint16(16,0x100,true);f.world.global66a0c8=createNativeHeapRecordViews(f.heap,raw).record(0,20);f.world.global6587fc=null;f.shell.field540=1;
+ f.world.getNativeAreaWindowStackBytes=n=>new Uint8Array(n).fill(0xa5);f.world.nativeAreaGetWindowPlacement=(_h,p)=>{p.field8=1;p.field1c=0;p.field20=0;};f.world.nativeAreaGetWindowRect=(_h,r)=>{r.field0=0;r.field4=0;};
+ f.world.nativeAreaSetWindowPlacement=(_h,p)=>assert.deepEqual([p.field1c,p.field20,p.field24,p.field28],[10,20,110,220]);const shown=[];f.world.nativeAreaShowWindow=(h,mode)=>shown.push([h,mode]);f.world.nativeAreaUpdateWindow=()=>{};
+ f.api.placeWindow(f.area,1);f.api.showWindow();assert.deepEqual(shown,[[1,3],[null,0]]);
+});
+test('Area host distribution snapshots eligible actors, captures rand and reloads host backing after each sample',()=>{
+ const f=fixture(),a={execution:{field0:{address:900}}},b={execution:{field0:{address:901}}},host={field0:{address:902}},chosen={execution:{field3430:host}};
+ f.area.field680=f.alloc(8);f.area.field684=2;f.heap.pointerWords(f.area.field680)[0]=null;f.heap.pointerWords(f.area.field680)[1]=null;
+ const registry={field0:f.alloc(8),field4:2};f.heap.pointerWords(registry.field0)[0]=a;f.heap.pointerWords(registry.field0)[1]=b;f.world.global66a85c=registry;f.world.isNativeSceneActorUnavailable=()=>false;
+ let draws=0;const moved=[];f.world.nextRandom=()=>{draws++;if(draws===1){f.area.field680=f.alloc(8);f.heap.pointerWords(f.area.field680)[0]=null;f.heap.pointerWords(f.area.field680)[1]=chosen;}f.world.nextRandom=()=>{throw new Error('replacement');};return draws===1?0:4;};
+ f.world.invokeNativeAreaActivationVirtual=(receiver,table,slot,...args)=>{if(slot===0x1c)return 1;assert.equal(receiver,host);assert.equal(table,host.field0);assert.equal(slot,0x14);moved.push(args);};
+ f.api.distribute(f.area);assert.equal(draws,2);assert.deepEqual(moved,[[b,0]]);
+});
+
+test('scene finalization defaults canonical Alpo208 to actual clipping and dirty/auxiliary rectangle writes',()=>{
+ const f=fixture(),raw=f.alloc(0x3c6c);raw.fill(0);const actor=createNativeActorStorage(f.heap,raw),state=actor.execution;state.field0={address:0x5b5510};state.flag3665=1;state.field3b64=f.area;state.field140=500;state.field144=500;state.field148=510;state.field14c=510;
+ f.area.field0=NATIVE_AREA_TABLES.root;f.area.field110=f.alloc(4);f.heap.pointerWords(f.area.field110)[0]=actor;f.area.field114=1;f.area.field118=1;f.world.global66a820=f.area;f.world.global66ab54=null;f.world.getScriptCallbackGlobals=()=>({field2ac:{left:0,top:0,right:20,bottom:20}});
+ f.world.invokeNativeAreaActivationVirtual=()=>{throw new Error('canonical208 must use actual body');};f.api.finalize({field5c:1});
+ assert.deepEqual([state.field140,state.field144,state.field148,state.field14c],[210,210,220,220]);assert.deepEqual([state.flag3bcc,state.flag137,state.flag13c],[1,1,1]);assert.deepEqual([state.field3bb0,state.field3bb4,state.field3bb8,state.field3bbc],[210,210,220,220]);
+});

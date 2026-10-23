@@ -1,3 +1,5 @@
+import { nativeBallzDwords } from "./native-ballz-storage.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 // XBallzData::{Catz,Dogz}UpdateAlignmentList; original Petz 5.exe (8679424 bytes)
 // SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only PeFile + Capstone verified whole bodies [entry,end), including RET:
@@ -46,7 +48,7 @@ export function createNativeRawFrameAlignment(actor, world) {
     return value;
   };
   const key = (value, name) => {
-    if (typeof value !== "string" || !value.length) fail(`requires ${name} key`);
+    if (!(typeof value === "string" && value.length) && !nativeRuntimeMemoryFor(value)) fail(`requires ${name} key`);
     return value;
   };
   const object = (value, name) => {
@@ -88,7 +90,7 @@ export function createNativeRawFrameAlignment(actor, world) {
     const groupKey = () => key(item(header.field496, group, "field496"), "group");
     const locked = call("lockRawFrameMemory", groupKey(), false, false);
     const first = species === "cat" ? 3 : 49, second = species === "cat" ? 36 : 54;
-    const write = (index, value) => { indexed(node.field144, index, "field144")[index] = value; };
+    const write = (index, value) => { indexed(nativeBallzDwords(node.field144), index, "field144")[index] = value; };
     for (let index = start; index < end; index++) {
       const offset = integer(item(header.fieldc66, index, "fieldc66"), "DWORD frame offset", 0, 0xffffffff);
       const frame = object(call("getRawFramePointer", object(locked, "group header"), offset), "raw frame");

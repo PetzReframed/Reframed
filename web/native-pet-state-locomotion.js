@@ -1,0 +1,208 @@
+import {createNativePetAreaExit} from './native-pet-area-exit.js';
+import {createNativeFudgerSetup} from './native-fudger-setup.js';
+import {createNativePettingCleanup} from './native-petting-cleanup.js';
+import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
+import {createNativeReferenceLink,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE} from './native-reference-link.js';
+import {createNativeTraitMapping} from './native-trait-mapping.js';
+import {createNativeScriptQueue} from './native-script-queue.js';
+import {createNativePetActionMapping} from './native-pet-action-mapping.js';
+import {normalizePetzAngle} from './motion.js';
+import {getNativeGoalRegistry} from './native-behavior-registry.js';
+import {nativePetzInfoTraits} from './native-petz-info-storage.js';
+import {createNativeFudgerControls} from './native-fudger-controls.js';
+import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
+import {nativeRoundedPointDistance} from './native-sprite-kinematics.js';
+import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
+import {createNativePetRelativePoint} from './native-pet-relative-point.js';
+import {NATIVE_UTILITY_SPRITE_VTABLES} from './native-pet-utility-sprites.js';
+import {randomSample} from './goal-selection.js';
+
+// State4 table5bf170 ->524f70. Entry and ordinary admission-mode progression
+// and the reached completed-action prefixes are recovered here. Remaining decisions and
+// distinct shelf/offset/moving-target branches retain their exact boundaries.
+export function createNativePetStateLocomotion(world){
+ const fail=at=>{throw Error(`Native pet locomotion requires source branch ${at}.`);};
+ const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const v=world[n].call(world,...a);if(v?.then)fail(`synchronous ${n}`);return v;};
+ const low=v=>(Number(v)&255)!==0,nil=v=>v===null||v===0;
+ const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
+ const shell=()=>call('getShell');
+ function invoke(actor,table,slot,...args){
+  if(!known(table)&&!(slot===0x27c&&table===NATIVE_UTILITY_SPRITE_VTABLES.root))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
+  if([0x8b8,0x8bc,0x8c8,0x8dc].includes(slot))return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
+  if(slot===0x600)return createNativePetAreaExit(world).invoke(actor,actor,table,slot,...args);
+  if(slot===0xd8)return createNativeReferenceLink(world).assign(actor.execution.field3368,args[0]===0?null:args[0]);
+  if(slot===0x424)return createNativeScriptSpriteSelection(world).invoke(actor,table,slot,...args);
+  if(slot===0x410)return createNativeTraitMapping(actor,world).map(...args);
+  if(slot===0x90)return createNativeScriptQueue(actor,world).queueStackWords(args);
+  if(slot===0x908){const manager=actor.execution.field3d50,token=manager.field0?.address===0x5bf1ec?manager.field14[0]:call('callNativePetManagerVirtual',manager,0xc),index=token.field4;if(index<0)return null;const registry=world.getNativeGoalRegistry===undefined?getNativeGoalRegistry(world):call('getNativeGoalRegistry');return index>=registry.field4?null:registry.field0[index];}
+  if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);
+  if(slot===0x328)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
+  if(slot===0x27c){const bytes=nativeRuntimeMemoryFor(actor).bytes(actor,0x3bd0,8);return new DataView(bytes.buffer,bytes.byteOffset,8).getFloat64(0,true);}
+  if([0x53c,0x56c,0x37c,0x8b4,0x414,0x480,0x72c,0x550,0x540,0x18c,0x31c,0x374,0x568,0x54c].includes(slot))return world.invokeNativePetLocomotionVirtual===undefined?createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args):call('invokeNativePetLocomotionVirtual',actor,table,slot,...args);
+  if(slot===0x26c){const target=args[0];if(nil(target))return 0;const captured=target.execution.field0;if(known(captured))return 1;if(captured===NATIVE_UTILITY_SPRITE_VTABLES.root)return 0;return call('invokeUnknownNativePetLocomotionVirtual',target,captured,0x10);}
+  if([0x310,0xe8,0x348,0x350,0x4a0,0xdc].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
+  return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
+ }
+ const virtual=(actor,slot,...args)=>world.invokeNativePetLocomotionStateVirtual===undefined?invoke(actor,actor.execution.field0,slot,...args):call('invokeNativePetLocomotionStateVirtual',actor,actor.execution.field0,slot,...args);
+ function execute(actor,enter,exit){
+  if(!known(actor?.execution?.field0))fail('Pet RTTI524fa6');
+  const heap=nativeRuntimeMemoryFor(actor);if(!heap)fail('shared heap actor');
+  const raw=heap.registerStackStorage(call('getNativePetLocomotionStackBytes',0x1f0)),views=createNativeHeapRecordViews(heap,raw);
+  const local=offset=>views.record(offset-0x10,8),s=actor.execution;
+  const current=()=>{const manager=s.field3d50;return manager.field0?.address===0x5bf1ec?manager.field14[0]:call('callNativePetManagerVirtual',manager,0xc);};
+  try{
+   const viewport=virtual(actor,0x53c,actor);views.record(0x2c,4).field0=viewport;raw[3]=0;
+   const plan=current().field44,phase=current().field78;
+   const jumping=plan===97&&(phase===36||phase===37),climbing=plan===97&&[44,48,45,49].includes(phase),special=plan===97&&(phase===52||phase===53);
+   raw[0xb]=Number(jumping);raw[9]=Number(climbing);raw[0xa]=Number(special);
+   if(low(enter)){
+    s.field3e20=0;s.flag3c60=0;s.field3c64=10000;s.field3c68=10000;s.field4b68=0;s.flag3da0=Number(s.field3d84!==1);s.flag4b6c=0;
+    s.flag3ea0=Number(s.flag3d71!==0&&nil(s.field3ef4)&&!low(virtual(actor,0x310)));
+    virtual(actor,0x56c,0);
+   }
+   if(low(exit)){virtual(actor,0x600);virtual(actor,0x568);virtual(actor,0xd8,0);createNativeFudgerSetup(actor,world).resetStackFudger(0x1e0);heap.releaseStackStorage(raw);return;}
+   const targetPoint=local(0x98),selfPoint=local(0x7c);
+   virtual(actor,0x318,targetPoint,s.field3dd4);virtual(actor,0x318,selfPoint,actor);
+   s.field3d98=s.field3d90;s.field3d9c=s.field3d94;s.field3d90=selfPoint.field0;s.field3d94=selfPoint.field4;
+   raw[2]=0;local(0x74).field0=targetPoint.field0;local(0x74).field4=targetPoint.field4;
+   if((shell()===null||shell().flag2b===0)&&!climbing&&!special)fail('525193 non-admission viewport/case adjustment');
+   views.pointers.add(4);views.record(4,4).field0=s.field3dd4;
+   if((s.field3da8!==0||s.field3dac!==0)&&low(virtual(actor,0x26c,s.field3dd4)))fail('5252b6 target-relative offsets');
+   const modelBall=virtual(actor,0xe8,0);
+   if(s.field3db0!==modelBall&&low(virtual(actor,0x26c,s.field3dd4)))fail('525354 target model-ball offset');
+   if(s.field3d84===3)fail('5253c0 moving-target lead');
+   if(low(virtual(actor,0x348,s.field3dd4))&&low(virtual(actor,0x350)))fail('5256cc case overlap');
+   if(s.flag3dc4===0&&s.field4924!==0&&(!low(virtual(actor,0x348,s.field3dd4))||s.field4924!==1))fail('5257b8 case avoidance');
+   views.pointers.add(12);views.record(12,4).field0=s.flag3dc4!==0?s.field4afc:views.record(4,4).field0;
+   const result=local(0x94);
+   if(low(virtual(actor,0x4a0,result))){heap.releaseStackStorage(raw);return;}
+   if(s.flag3da0===0&&s.flag3dc4===0&&low(virtual(actor,0x55c))){heap.releaseStackStorage(raw);return;}
+   if(s.field3d80!==0){if((randomSample(()=>call('nextRandom'))>>2)%100<10||s.field3d80===33)virtual(actor,0x820,s.field3d80);}
+   else if((randomSample(()=>call('nextRandom'))>>2)%100<3)fail('525988 current-goal vocalization');
+   if(result.field0&1){
+    if([19,20,21,53].includes(s.field3dc0)){
+     //525a11..525b23. This Character reference aliases the native scratch,
+     //and its ordinary dead retirement deliberately leaves its own cells.
+     for(const offset of [0x74,0x78,0x7c,0x80])views.pointers.add(offset);
+     const reference=views.record(0x74,16),links=createNativeReferenceLink(world);
+     reference.field8=reference;reference.field4=reference;reference.fieldc=null;reference.field0=NATIVE_CHARACTER_REFERENCE_LINK_VTABLE;
+     try{
+      if(low(virtual(actor,0x424,reference,-1))){
+       const table=s.field0,captured=(slot,...args)=>world.invokeNativePetLocomotionStateVirtual===undefined?invoke(actor,table,slot,...args):call('invokeNativePetLocomotionStateVirtual',actor,table,slot,...args);
+       const ball=captured(0xe8,15),point=views.record(0x24,8);captured(0xf8,point,ball);
+       const rectangle=virtual(reference.fieldc,0x28),left=rectangle.field0,top=rectangle.field4,right=rectangle.field8,bottom=rectangle.fieldc;
+       if(!low(virtual(actor,0x924,reference.fieldc))&&point.field0>=left&&point.field0<right&&point.field4>=top&&point.field4<bottom){
+        const peer=reference.fieldc,peerTable=peer.execution.field0;
+        const currentPet=world.global66acf8;if(currentPet===undefined)fail('global66acf8 current pet accessor4eace0');
+        if(world.invokeNativePetLocomotionStateVirtual===undefined)invoke(peer,peerTable,0x790,38,currentPet,actor);
+        else call('invokeNativePetLocomotionStateVirtual',peer,peerTable,0x790,38,currentPet,actor);
+       }
+      }
+     }catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(reference,0);throw error;}
+     const next=reference.field4;if(next!==reference){next.field8=reference.field8;reference.field8.field4=reference.field4;}
+    }
+    raw[2]=s.flag3d75!==0?Number(virtual(actor,0x370,s.field3dd4))&255:1;
+    const speed=virtual(s.field3dd4,0x27c);let near=s.field3d78>=speed;
+    // Capture the shell rectangle address before the rectangle virtual, then
+    // reload its cells after that callback (4783f0 ->328 -> intersection).
+    const screen=shell(),screenHeap=nativeRuntimeMemoryFor(screen);
+    const screenCell=i=>{if(screenHeap){const b=screenHeap.bytes(screen,0x2ac+i*4,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);}return screen.field2ac[['left','top','right','bottom'][i]];};
+    const rect=virtual(actor,0x328,views.record(0x34,16),actor);
+    const overlap=rect.field0<screenCell(2)&&rect.field4<screenCell(3)&&rect.field8>screenCell(0)&&rect.fieldc>screenCell(1);
+    if(overlap||climbing||special){
+     if(s.flag3dc4===0&&low(virtual(actor,0x550))){heap.releaseStackStorage(raw);return;}
+     if(s.flag3da0!==0||s.field3e20===0||s.flag3dc4!==0){
+      if(low(virtual(actor,0x540,views.record(12,4).field0))){
+       const storedViewport=views.record(0x2c,4).field0;
+       if((storedViewport===s.field3d6c||storedViewport===1||s.field3d6c===0||s.flag3dc4!==0)&&!(s.flag3d74!==0&&s.field4b68===0)){
+        if(raw[3]!==0&&!low(virtual(actor,0x348,s.field3dd4)))fail('525d62 state8 transition');
+        if(s.flag3dc4!==0)s.flag3dc4=0;
+        else if(raw[2]!==0&&near){
+         const manager=s.field3d50;
+         if(world.callNativePetManagerVirtual===undefined&&manager.field0?.address===0x5bf1ec){
+          manager.field14[0].field74=3; //51bb30, then capture the live +14 table.
+          if(manager.field0?.address===0x5bf1ec)createNativePettingCleanup(actor,world).updateGoals(manager);
+          else call('callNativePetManagerVirtual',manager,0x14);
+         }else call('callNativePetManagerVirtual',manager,0x5c,3);
+         heap.releaseStackStorage(raw);return;
+        }
+       }
+      }
+     }
+    }else{
+     let direction=virtual(actor,0x37c,selfPoint,targetPoint);if(direction===32767)direction=0;s.field31f8=direction;
+    }
+    const oldAction=s.field302c;s.field3dc0=0;views.record(0x24,4).field0=oldAction;raw[3]=0;
+    raw[2]=virtual(actor,0x414,actor,5)===0||low(virtual(actor,0x480))?1:0;
+    const distance=nativeRoundedPointDistance({x:targetPoint.field0,y:targetPoint.field4},{x:selfPoint.field0,y:selfPoint.field4});
+    // The DWORD overwrites a former pointer local; use raw bytes so the
+    // pointer projection cannot reinterpret the new integer as a heap token.
+    new DataView(raw.buffer,raw.byteOffset,raw.byteLength).setInt32(4,distance,true);
+    near=distance<500&&virtual(actor,0x414,actor,3)<=20;
+    let turning=false;
+    if(oldAction===virtual(actor,0x8b4,11)&&shell().field30!==0){
+     const targetHeading=virtual(actor,0x31c,views.record(12,4).field0,actor);
+     const delta=normalizePetzAngle((virtual(actor,0x374,actor)-targetHeading)|0);
+     if(Math.abs(delta)>64){s.field3dc0=53;turning=true;}
+    }
+    if(!turning){
+    const trait=nativePetzInfoTraits(s.field4b64.field9b0.field0)[4],traitTable=trait.field0;
+    const traitValue=traitTable?.address===0x5a95bc?trait.field4:call('invokeNativePetLocomotionTrait',trait,traitTable,0xc);
+    if((randomSample(()=>call('nextRandom'))>>2)%100<Math.trunc(traitValue/4)&&views.record(0x2c,4).field0===1)fail('525eac attraction selection');
+    if(s.flag3d72===0)fail('525f50 ordinary locomotion action choice');
+    createNativeFudgerControls(actor,world).setAimRate(0x1e0,800);
+    const energy=virtual(actor,0x72c,actor,8);
+    s.field3dc0=energy>30&&raw[2]===0?19:20;
+    }
+    const currentAction=s.field302c,mapped=virtual(actor,0x8b4,1);
+    if(currentAction===mapped&&s.field3dc0===12&&s.flag4b88!==0)fail('526688 relative turn transition');
+    s.flag4b88=1;
+    const goalSuppresses=()=>!nil(virtual(actor,0x908))&&virtual(actor,0x908).flag17!==0;
+    if(!goalSuppresses()){
+     const threshold=(raw[2]!==0?25:10)-Math.trunc(virtual(actor,0x72c,actor,8)/12);
+     if((randomSample(()=>call('nextRandom'))>>2)%100<threshold){
+      if([5,8,9,10].some(id=>oldAction===virtual(actor,0x8b4,id))){
+       if((virtual(actor,0x18c,1)!==0||shell().field30!==0)&&views.record(0x2c,4).field0===1){
+        if(s.field3dc0===20&&virtual(actor,0x72c,actor,8)<25)fail('5267ec alternate action random choice');
+        else if(s.field3dc0===19)fail('526e9b state7 transition');
+       }
+      }
+     }
+    }
+    if(!goalSuppresses()&&low(virtual(actor,0x350))&&raw[2]!==0&&[20,19].includes(s.field3dc0))fail('52684f case action selection');
+    if(!goalSuppresses()&&low(virtual(actor,0x350))&&raw[2]!==0&&virtual(actor,0x18c,1)===1&&[20,19].includes(s.field3dc0))fail('526a2d case action selection');
+    if(!goalSuppresses()&&raw[2]===0&&s.field3dc0===20){
+     if(virtual(actor,0x72c,actor,8)>=12&&shell().field30!==0&&virtual(actor,0x18c,1)===1){
+      const probability=virtual(actor,0x410,5,0,10);
+      if((randomSample(()=>call('nextRandom'))>>2)%100<probability)s.field3dc0=25;
+     }
+    }
+    const queuedHeight=s.field3e08,queuedWidth=s.field3e04,queueTarget=views.record(12,4).field0;
+    virtual(actor,0x90,0x40000061,(queueTarget.execution.field3694<<16)>>16,queuedWidth,queuedHeight,3,0x40000063);
+    if(s.field3dc0!==0){
+     if(raw[3]!==0&&s.flag3db4!==0&&shell().field30!==0)fail('526f09 follow-up action selection');
+     virtual(actor,0x568);
+     if(s.field3dbc!==0&&virtual(actor,0x94,1)===0)virtual(actor,0x8c8,s.field3dbc,1,1);
+     let selected;
+     if(raw[2]!==0&&virtual(actor,0x18c,1)===1){
+      if(low(virtual(actor,0x310)))fail('526f9f held locomotion action');
+      if(s.field3dc0===4&&(randomSample(()=>call('nextRandom'))>>2)%100<60){s.field3dc0=0;selected=5;}
+      else if(s.field3dc0===12&&(randomSample(()=>call('nextRandom'))>>2)%100<60){s.field3dc0=0;selected=13;}
+      else selected=s.field3dc0;
+     }else selected=s.field3dc0;
+     virtual(actor,0x8b8,selected);s.field4b68=(s.field4b68+1)|0;
+    }
+    if(s.field3dc0===19||s.field3dc0===20||(randomSample(()=>call('nextRandom'))>>2)%100<20)virtual(actor,0x8dc,1,1);
+    virtual(actor,0x54c);
+    if(low(virtual(actor,0x4a0,result))){heap.releaseStackStorage(raw);return;}
+    virtual(actor,0x56c,new DataView(raw.buffer,raw.byteOffset,raw.byteLength).getInt32(4,true));
+   }
+   s.field3e20=(s.field3e20+1)|0;heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
+ return {execute,invoke};
+}

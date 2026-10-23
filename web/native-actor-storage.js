@@ -111,7 +111,7 @@ export function createNativeUpdateInterfaceStorage(memory, allocation) {
 
 export function createNativeActorStorage(memory, allocation, kind = "alpo") {
   if (views.has(allocation)) return views.get(allocation);
-  const lengths = { sprite: 0x1d8, script: 0x343c, alpo: 0x3c6c, utility: 0x3c6c, pet: 0x4be4 };
+  const lengths = { sprite: 0x1d8, script: 0x343c, alpo: 0x3c6c, utility: 0x3c6c, door: 0x3ca4, pet: 0x4be4 };
   if (!(kind in lengths)) fail("known actor layout");
   const { record, embed, backing, pointers } = createNativeHeapRecordViews(memory, allocation);
   // Pointer classification is layout metadata, independent of constructor
@@ -128,7 +128,8 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
     else {
       pointerSlots([0x3430, 0x3434, 0x3540, 0x364c, 0x3650, 0x3ba0, 0x3c18]);
       links([0x3b58, 0x3b7c, 0x3c2c, 0x3c3c, 0x3c4c]);
-      if (kind !== "pet") pointerSlots([0x3c60, 0x3c64, 0x3c68]);
+      if (kind === "door") pointerSlots([0x3c24, 0x3c98, 0x3c9c, 0x3ca0]);
+      else if (kind !== "pet") pointerSlots([0x3c60, 0x3c64, 0x3c68]);
       else {
         links([0x3cd0, 0x3dc8, 0x3dd8, 0x3ed8, 0x3ee8, 0x3ef8, 0x3f08,
           0x3f18, 0x3f28, 0x48b0, 0x48c0, 0x48d0, 0x4930, 0x495c, 0x4a80, 0x4a90,
@@ -172,6 +173,9 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
         get: () => memory.readPointer(backing, offset), set: value => memory.writePointer(backing, offset, value) });
       alias(execution, key(offset), actor.stackReset, name);
     }
+    actor.stackReset.requestedFudgers = memory.pointerWords(backing, 0x2c48, 59);
+    actor.stackReset.capturedValues = new Array(100);
+    for (let i = 0; i < 100; i++) alias(actor.stackReset.capturedValues, i, execution, key(0x2df8 + i * 4));
     actor.stackReset.stackSlots = memory.pointerWords(backing, 0x3400, 6);
     actor.stackReset.secondaryStacks = memory.pointerWords(backing, 0x341c, 5);
     for (const [name, base, count] of [["stackSlots", 0x3400, 6], ["secondaryStacks", 0x341c, 5]]) {
@@ -189,7 +193,8 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
         embed(execution, key(offset), backing.subarray(offset, offset + length));
       }
       for (const offset of [0x3b58, 0x3b7c, 0x3c2c, 0x3c3c, 0x3c4c]) member(offset);
-      if (kind !== "pet") member(0x3c60, 12);
+      if (kind === "door") member(0x3c98, 12);
+      else if (kind !== "pet") member(0x3c60, 12);
       else {
         for (const offset of [0x3cd0, 0x3dc8, 0x3dd8, 0x3ed8, 0x3ee8, 0x3ef8, 0x3f08,
           0x3f18, 0x3f28, 0x48b0, 0x48c0, 0x48d0, 0x4930, 0x495c, 0x4a80, 0x4a90,

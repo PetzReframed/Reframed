@@ -1,0 +1,183 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {createNativeStartupResourcesFromPayload, createNativeLnzResourcesFromPayload,
+  createNativeResourceModuleRegistry, loadNativeStartupResources} from '../web/native-texture-resources.js';
+import {createNativeBreedStartupDispatch} from '../web/native-breed-dispatch.js';
+
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const breedId = `cat-${hash('test.cat').slice(0,16)}`;
+function modulePacket(container, resources) {
+  const chunks = [Buffer.from('prefix')], rows = [];
+  let offset = 6;
+  for (const [type,name,text] of resources) {
+    const bytes = Buffer.from(text);
+    rows.push({type,name,language:'1033',offset,size:bytes.length,sha256:hash(bytes),encoded:bytes.toString('base64')});
+    chunks.push(bytes); offset += bytes.length;
+  }
+  const bytes = Buffer.concat(chunks);
+  return {module:{container,size:bytes.length,sha256:hash(bytes),resources:rows},bytes};
+}
+function thumbnail() {
+  const bytes=new Uint8Array(1086), view=new DataView(bytes.buffer);
+  bytes.set([66,77]);
+  for (const [offset,value] of [[2,1086],[10,1078],[14,40],[18,3],[22,2],[34,8],[46,256]]) view.setUint32(offset,value,true);
+  view.setUint16(26,1,true); view.setUint16(28,8,true);
+  for (let i=0;i<256;i++) bytes.set([i,i,i,0],54+i*4);
+  bytes.set([4,5,6,0,1,2,3,0],1078);
+  return bytes;
+}
+function fixture() {
+  const breed = modulePacket('Catz/Test.cat', [['LNZ','TEST','[Ballz Info]\n0\n'],['SCP','TEST','overlay'],['TXT','TESTSND','sound list\r\n'],['SPR','CASEICON','original sprite'],['BMP','TEST_THUMBNAIL',thumbnail()],['6','63','original string block'],['10','1003','original descriptor']]);
+  return {version:1,scope:'breed-startup-resources',breedId,species:'cat',textures:[],lnz:{entry:'TEST.lnz',entries:['TEST.lnz']},
+    breedModule:{encoded:breed.bytes.toString('base64')},modules:[breed.module,
+      modulePacket('Catz 5 Rez.dll',[['BHD','CAT','directory'],['BDT','CAT0','original frame bytes'],['SCP','CAT','script']]).module,
+      modulePacket('Petz 5 Rez.dll',[['TXT','SOUNDS_GLOBAL','common sounds']]).module]};
+}
+const create = (payload, options={}) => createNativeStartupResourcesFromPayload({payload,breedId,...options});
+
+test('startup resources share canonical LnZ owners and balance original-byte resource leases', async()=>{
+  const payload=fixture(), moduleRegistry=createNativeResourceModuleRegistry();
+  const lnz=structuredClone(payload); lnz.scope='breed-lnz-resources'; delete lnz.breedModule;
+  for (const module of lnz.modules) module.resources=module.resources.filter(r=>r.type==='LNZ');
+  const previous=await createNativeLnzResourcesFromPayload({payload:lnz,breedId,moduleRegistry});
+  const provider=await create(payload,{moduleRegistry}), host=provider.hostServices;
+  assert.deepEqual(provider.modules,previous.modules);
+  provider.modules.forEach((module,i)=>assert.equal(module,previous.modules[i]));
+  assert.equal(hash(provider.breedModuleBytes),payload.modules[0].sha256);
+  for (const [i,module] of payload.modules.entries()) for (const row of module.resources) {
+    const resource=host.findResource(provider.modules[i],row.name.toLowerCase(),row.type.toLowerCase());
+    const lease=host.loadResource(provider.modules[i],resource);
+    assert.equal(host.sizeofResource(provider.modules[i],resource),row.size);
+    assert.deepEqual(Buffer.from(host.lockResource(lease)),Buffer.from(row.encoded,'base64'));
+    host.freeResource(lease); assert.throws(()=>host.lockResource(lease),/released/);
+  }
+  assert.equal(provider.diagnostics().outstandingLoads,0);
+  assert.equal(host.findResource(provider.modules[0],'CAT','BHD'),null);
+  const resource=host.findResource(provider.modules[1],'CAT','BHD');
+  assert.throws(()=>host.loadResource(provider.modules[0],resource),/foreign/);
+});
+
+test('startup acquisition rejects altered module or resource bytes before publishing to a shared registry', async()=>{
+  for (const mutate of [
+    p=>{const b=Buffer.from(p.breedModule.encoded,'base64');b[0]^=1;p.breedModule.encoded=b.toString('base64');},
+    p=>{const r=p.modules[0].resources[1], b=Buffer.from('changed');r.sha256=hash(b);r.encoded=b.toString('base64');},
+    p=>{p.modules[1].resources=p.modules[1].resources.filter(r=>r.type!=='BHD');},
+    p=>{p.modules[1].resources.push({...p.modules[1].resources[0],name:'cat',language:'0'});},
+    p=>{p.modules[0].size=4*1024*1024+1;},
+    p=>{p.modules[1].resources[0].offset=-1;},
+    p=>{p.modules[1].resources[0].type='EXE';},
+    p=>{p.modules[1].resources[0].type='SPR';},
+    p=>{p.modules[1].resources[0].type='BMP';},
+    p=>{p.breedModule.encoded='!'.repeat(p.breedModule.encoded.length);},
+    p=>{p.lnz.entries=['OTHER.lnz'];},
+    p=>{p.lnz.entries=['TEST.lnz','test.lnz'];},
+  ]) {
+    const moduleRegistry=createNativeResourceModuleRegistry(), invalid=fixture(); mutate(invalid);
+    await assert.rejects(create(invalid,{moduleRegistry}),/Native texture resources/);
+    const valid=await create(fixture(),{moduleRegistry});
+    assert.equal(valid.diagnostics().outstandingLoads,0);
+  }
+});
+
+test('fetch route, cancellation and asynchronous input snapshot preserve startup packet identity',async()=>{
+  let requested;
+  const payload=fixture();
+  const provider=await loadNativeStartupResources({breedId,fetchImpl:async(url)=>{requested=url;return {ok:true,json:async()=>payload};}});
+  assert.equal(requested,`/api/native-startup-resources/${breedId}`);
+  assert.ok(provider.breedModuleBytes.length);
+  await assert.rejects(loadNativeStartupResources({breedId,fetchImpl:async()=>({ok:false,status:503})}),/HTTP 503/);
+  const controller=new AbortController(); controller.abort();
+  await assert.rejects(create(fixture(),{signal:controller.signal}),/abort/i);
+  const mutable=fixture(), pending=create(mutable);
+  mutable.breedModule.encoded='invalid';mutable.modules[0].resources[0].encoded='invalid';
+  assert.ok((await pending).breedModuleBytes.length);
+});
+
+test('imported cat/dog, Bunny and Poodle packets preserve original entries, absent textures and concrete dispatch',async context=>{
+  const root=fileURLToPath(new URL('..',import.meta.url));
+  if (!existsSync(`${root}/.venv/Scripts/python.exe`) || !existsSync(`${root}/assets/source/manifest.json`)) {
+    context.skip('Imported resources or project Python unavailable');return;
+  }
+  const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',
+    "import json;from petz.import_assets import load_project_assets;from petz.native_texture_resources import native_startup_resource_packet;s=load_project_assets();print(json.dumps([native_startup_resource_packet(s,i) for i,(species,p) in s.breeds.items() if p.name in ('Alley Cat.cat','Great Dane.dog','Bunny.cat','Poodle.dog')]))"],
+    {cwd:root,encoding:'utf8',maxBuffer:96*1024*1024});
+  assert.equal(result.status,0,result.stderr);
+  const packets=JSON.parse(result.stdout);assert.equal(packets.length,4);
+  const moduleRegistry=createNativeResourceModuleRegistry(), providers=[];
+  for (const payload of packets) {
+    const provider=await createNativeStartupResourcesFromPayload({payload,breedId:payload.breedId,moduleRegistry});
+    providers.push(provider);
+    const dispatch=await createNativeBreedStartupDispatch(provider.modules[0],provider.breedModuleBytes,{});
+    assert.equal(dispatch.vtable.module,provider.modules[0]);
+    if (dispatch.evidence.name==='Poodle.dog') {
+      assert.equal(provider.lnz.entry,null);
+      assert.deepEqual(provider.lnz.entries,['PD.lnz','RAW_PD.lnz']);
+      assert.ok(provider.hostServices.findResource(provider.modules[0],'RAW_PD','LNZ'));
+    }
+    if (dispatch.evidence.name==='Bunny.cat') {
+      assert.ok(provider.textures.some(row=>row.name==='COTTONGREY'));
+      for (const module of provider.modules) assert.equal(provider.hostServices.findResource(module,'COTTONGREY','BMP'),null);
+    }
+    for (const type of ['BHD','SCP']) assert.ok(provider.hostServices.findResource(provider.modules[1],payload.species.toUpperCase(),type));
+    const sound=payload.modules[0].resources.find(r=>r.type==='TXT'&&r.name.endsWith('SND'));
+    assert.ok(sound);
+    const resource=provider.hostServices.findResource(provider.modules[0],sound.name,'TXT');
+    const lease=provider.hostServices.loadResource(provider.modules[0],resource);
+    assert.equal(hash(provider.hostServices.lockResource(lease)),sound.sha256);
+    provider.hostServices.freeResource(lease);
+  }
+  for (const provider of providers) assert.equal(provider.modules[2],providers[0].modules[2]);
+  assert.equal(moduleRegistry.diagnostics().outstandingLoads,0);
+});
+
+
+test('startup accepts full original BDT inventories while retaining count and nonstartup limits', async()=>{
+  const payload=fixture();
+  payload.modules[1]=modulePacket('Catz 5 Rez.dll',[
+    ['BHD','CAT','directory'],['SCP','CAT','script'],
+    ...Array.from({length:493},(_,index)=>['BDT',`CAT${index}`,`packed frame ${index}`]),
+  ]).module;
+  const provider=await create(payload), host=provider.hostServices;
+  const resource=host.findResource(provider.modules[1],'CAT492','BDT');
+  const lease=host.loadResource(provider.modules[1],resource);
+  assert.equal(Buffer.from(host.lockResource(lease)).toString(),'packed frame 492');
+  host.freeResource(lease); assert.equal(provider.diagnostics().outstandingLoads,0);
+  const oversized=structuredClone(payload);
+  oversized.modules[1].resources=Array.from({length:769},()=>oversized.modules[1].resources[0]);
+  await assert.rejects(create(oversized),/invalid resource inventory/);
+  const lnz=structuredClone(payload); lnz.scope='breed-lnz-resources';
+  lnz.modules[0].resources=lnz.modules[0].resources.filter(row=>row.type==='LNZ');
+  await assert.rejects(createNativeLnzResourcesFromPayload({payload:lnz,breedId}),/invalid resource inventory/);
+  lnz.modules[1].resources=lnz.modules[1].resources.filter(row=>row.type==='BDT').slice(0,1);
+  await assert.rejects(createNativeLnzResourcesFromPayload({payload:lnz,breedId}),/undeclared resource identity/);
+});
+
+
+test('breed descriptor numeric IDs retain exact resource ownership and reject unrelated numeric inventory',async()=>{
+  const payload=fixture(),provider=await create(payload),host=provider.hostServices,owner=provider.modules[0];
+  for(const [type,id] of [[6,63],[10,1003]]){
+    const resource=host.findResource(owner,id,type);
+    assert.equal(resource,host.findResource(owner,String(id),String(type)));
+    const lease=host.loadResource(owner,resource),row=payload.modules[0].resources.find(value=>value.type===String(type));
+    assert.deepEqual(Buffer.from(host.lockResource(lease)),Buffer.from(row.encoded,'base64'));
+    host.freeResource(lease);
+    assert.equal(host.findResource(provider.modules[1],id,type),null);
+  }
+  assert.equal(host.findResource(owner,64,6),null);assert.equal(host.findResource(owner,1004,10),null);
+  assert.equal(host.findResource(owner,1003,11),null);
+  for(const id of [-1,65536,1.5])assert.throws(()=>host.findResource(owner,id,10),/integer outside bounds/);
+  assert.equal(provider.diagnostics().outstandingLoads,0);
+  for(const mutate of [
+    p=>{p.modules[0].resources.at(-2).name='1';},
+    p=>{p.modules[0].resources.at(-1).name='1004';},
+    p=>{p.modules[0].resources.at(-2).name='063';},
+    p=>{p.modules[0].resources.at(-1).type=10;},
+    p=>{p.modules[1].resources.push({...p.modules[0].resources.at(-1),offset:0});},
+  ]){
+    const invalid=fixture();mutate(invalid);await assert.rejects(create(invalid),/undeclared resource identity/);
+  }
+});

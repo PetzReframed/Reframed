@@ -1,4 +1,5 @@
 import { normalizePetzAngle } from "./motion.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 import { nativeAngleTrig, rotateRawOffset } from "./texture-orientation.js";
 
 // Original Petz 5.exe: 8679424 bytes, SHA256
@@ -74,7 +75,7 @@ export function createNativeRawFrameComposition(actor, world) {
   const gate = values => integer(values.field89e, "field89e byte", 0, 255) !== 0;
   const trailerCount = frame => i16(frame.sizeChangeCount);
   const receiver = nodeKey => {
-    if (typeof nodeKey !== "string" || !nodeKey.length) fail("requires node key");
+    if (!(typeof nodeKey === "string" && nodeKey.length) && !nativeRuntimeMemoryFor(nodeKey)) fail("requires node key");
     return object(call("getRawFrameNode", nodeKey), "node");
   };
   const headers = ["field0", "field2", "field4", "field6", "field8", "fielda", "fieldc"];

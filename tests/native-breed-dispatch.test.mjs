@@ -9,6 +9,10 @@ import { createNativeActorStorage } from '../web/native-actor-storage.js';
 import { createNativePetConstruction } from '../web/native-pet-construction.js';
 import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
 import { createNativePetTrickSelection } from '../web/native-pet-trick-selection.js';
+import { createNativePetUtilitySprites } from '../web/native-pet-utility-sprites.js';
+import { createNativeAdoptionStarterToyConstruction } from '../web/native-adoption-starter-toy-construction.js';
+import { createNativeAdoptionBallConstruction } from '../web/native-adoption-ball-construction.js';
+import { NATIVE_TOY_RESOURCE_INVENTORY } from '../web/native-toy-resource-inventory.js';
 const original = { skip: !process.env.PETZ_GAME_DIR };
 async function fixture(name = 'Alley Cat.cat') {
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
@@ -55,6 +59,70 @@ test('concrete getters use live native fields and real registry lookup instead o
   f.registry.count = 0; assert.equal(f.world.getPetLnzBreedIndex(f.actor, 0), -1);
   const before = f.draws(); assert.equal(f.world.percentChance(f.actor, 100), true); assert.equal(f.draws(), before+1);
 });
+
+test('breed dispatch preserves the native utility sprite initialization virtuals', original, async () => {
+  const f = await fixture();
+  const utility = createNativePetUtilitySprites(f.actor, f.world).construct(f.world.allocateNativePetConstruction(0x3c6c), 1);
+  assert.equal(f.world.isAlpoInitializationPet(utility), false);
+  assert.equal(f.world.getAlpoInitializationId(utility), 211);
+  assert.equal(f.world.setAdjValue(utility, 0, -1), -1);
+  assert.equal(utility.execution.field3ac4, -1);
+  assert.throws(() => f.world.isAlpoInitializationPet({ execution: { field0: { address: 0x5bbe20 } } }), /module-owned/);
+});
+
+test('shared breed dispatch recognizes actual toy owners and reads each live signed-WORD class ID', original, async () => {
+  const f = await fixture();
+  for (const [index,kind,size] of [[0,'milk',0x3cb4],[1,'yarn',0x3cdc],[2,'bone',0x3cb4],[3,'star',0x3c7c]]) {
+    const constructor = kind==='milk'||kind==='bone' ? createNativeAdoptionStarterToyConstruction(f.world) : createNativeAdoptionBallConstruction(f.world);
+    const toy = constructor.construct(f.world.allocateNativePetConstruction(size),kind,NATIVE_TOY_RESOURCE_INVENTORY[index]);
+    toy.execution.field3692 = 0x1234fffe;
+    assert.equal(f.world.isAlpoInitializationPet(toy),false);
+    assert.equal(f.world.getAlpoInitializationId(toy),-2);
+    toy.execution.field3692 = 47;assert.equal(f.world.getAlpoInitializationId(toy),47);
+    assert.equal(f.world.setAdjValue(toy,3,-19),-19);assert.equal(toy.execution.field3ad0,-19);
+    toy.execution.field3040=37;toy.execution.field2fc0=19;
+    f.world.resetScriptInitialization(toy);
+    assert.equal(toy.execution.field2fc0,0);assert.equal(toy.execution.field303c,37);
+    assert.equal(toy.execution.field3240,1);assert.equal(toy.execution.field304c,-2);
+    const rectangle=f.world.getFrameUpdateDrawRect(toy); rectangle.left=-23; assert.equal(toy.execution.field140,-23);
+    assert.throws(()=>f.world.queueFrameUpdateAlignment(toy,f.actor,0x40000003,0x40000063),/same queued/);
+    const actual = toy.execution.field0;toy.execution.field0 = {...actual};
+    assert.throws(()=>f.world.getAlpoInitializationId(toy),/module-owned/);
+    assert.throws(()=>f.world.resetScriptInitialization(toy),/module-owned/);
+    assert.throws(()=>f.world.setAction(toy,2,5),/module-owned/);
+    assert.throws(()=>f.world.getFrameUpdateDrawRect(toy),/module-owned/);
+  }
+});
+
+test('startup stack services share live command descriptors and consume randomness only when evaluated', original, async () => {
+  const f = await fixture(), stack = { words: [0x4000002f, -4, 12, 99], field98: 0 };
+  f.world.stackCommands = [{ argument_count: 1 }];
+  const before = f.draws();
+  f.world.skipStackOperands(f.actor, stack, f.world.getStackVerbOperandCount(f.actor, 0x40000000));
+  assert.equal(stack.field98, 3);
+  assert.equal(f.draws(), before);
+  stack.field98 = 0;
+  assert.equal(f.world.resolveStackRand(f.actor, stack), -4);
+  assert.equal(stack.field98, 3);
+  assert.equal(f.draws(), before + 1);
+  f.world.stackCommands = [{ argument_count: 2 }];
+  stack.field98 = 0;
+  f.world.skipStackOperands(f.actor, stack, f.world.getStackVerbOperandCount(f.actor, 0x40000000));
+  assert.equal(stack.field98, 4);
+  delete f.world.stackCommands;
+  assert.throws(() => f.world.getStackVerbOperandCount(f.actor, 0x40000000), /world.stackCommands/);
+});
+
+test('Pet script tick guard reads the live shell and preserves an unwritten output', original, async () => {
+  const f = await fixture(), output = { field0: 91 };
+  f.shell.field368 = 77; f.actor.execution.field3e18 = 77;
+  assert.equal(f.world.invokeNativePetStateVirtual(f.actor, f.dispatch.vtable, 0x4a0, output), true);
+  assert.equal(output.field0, 91);
+  f.world.getScriptCallbackGlobals = () => ({ field368: -2147483648 });
+  assert.equal(f.world.getPetFrameUpdateTick(f.actor), -2147483648);
+  f.world.getScriptCallbackGlobals = async () => ({ field368: 1 });
+  assert.throws(() => f.world.getPetFrameUpdateTick(f.actor), /synchronous/);
+});
 test('concrete root reaches actual age and trait-map dependencies without bypassing missing owners', original, async () => {
   const f = await fixture(), s = f.actor.execution;
   f.world.setAdjValue(f.actor, 1, 1);
@@ -63,7 +131,7 @@ test('concrete root reaches actual age and trait-map dependencies without bypass
   assert.equal(f.world.getPetStartupYoungAge(f.actor), 1);
   // No invented personality/trait owner is installed by the dispatch adapter.
   assert.throws(() => createNativePetTrickSelection(f.actor, f.world).select(0), /trait|record|Personality|owner/i);
-  assert.equal(Object.keys(NATIVE_BREED_STARTUP_SLOTS).length, 26);
+  assert.equal(Object.keys(NATIVE_BREED_STARTUP_SLOTS).length, 29);
   assert.throws(() => f.world.getPetLnzFlag3e14({ execution: { field0: { address: 0x5b7e28 } } }), /module-owned/);
   assert.equal(f.dispatch.hostServices.castNativeHost, undefined);
 });
@@ -72,7 +140,7 @@ test('concrete root reaches actual age and trait-map dependencies without bypass
 test('verified species slots distinguish Bunny/Pig from Cat/Dog and keep module450 identity', original, async()=>{
   for(const [name,cat,dog] of [['Alley Cat.cat',true,false],['Bulldog.dog',false,true],['Bunny.cat',false,false],['Pig.dog',false,false]]) {
     const f=await fixture(name);assert.equal(f.world.isPetStartupGenomeCat(f.actor),cat);assert.equal(f.world.isPetStartupGenomeDog(f.actor),dog);
-    assert.equal(f.dispatch.slots[0x450].module,f.dispatch.vtable.module);assert.equal(Object.keys(f.dispatch.slots).length,29);
+    assert.equal(f.dispatch.slots[0x450].module,f.dispatch.vtable.module);assert.equal(Object.keys(f.dispatch.slots).length,32);
     f.actor.execution.field3692=-31;assert.equal(f.world.getPetStartupGenomeBreed(f.actor),-31);assert.equal(f.world.getPersonalityRelationshipId(f.actor),-31);
     assert.equal(f.world.isPersonalityRelationshipPet(f.actor,f.actor),true);assert.equal(f.world.isPersonalityRelationshipPet(f.actor,null),false);
   }

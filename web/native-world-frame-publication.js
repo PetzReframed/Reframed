@@ -1,0 +1,166 @@
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { createNativeHeapRecordViews } from './native-actor-storage.js';
+import { createNativeRegionAdd } from './native-region-add.js';
+import { createNativeWorldFrameDrawing } from './native-world-frame-drawing.js';
+import { createNativeWorldFrameActorDrawing } from './native-world-frame-actor-drawing.js';
+import { createNativeSurfaceBlit } from './native-surface-blit.js';
+import { invokeNativeFramePublicationVirtual } from './native-surface-virtuals.js';
+
+// 48e350..48eb38. The renderer and region records are borrowed native storage.
+// Reached drawing/blit bodies remain explicit services;47b240 has a native default.
+const fail = name => { throw new Error(`Native world frame publication requires ${name}.`); };
+const nil = value => value === null || value === 0;
+const floatBytes = new DataView(new ArrayBuffer(4));
+const float = bits => { floatBytes.setInt32(0, bits, true); return floatBytes.getFloat32(0, true); };
+const equalOrUnordered = (a, b) => a === b || Number.isNaN(a) || Number.isNaN(b);
+const recordCache = new WeakMap();
+function record(owner, offset, length, pointerOffsets = []) {
+  const memory = nativeRuntimeMemoryFor(owner); if (!memory) fail('live heap receiver');
+  let views = recordCache.get(owner);
+  if (!views) { views = createNativeHeapRecordViews(memory, owner); recordCache.set(owner, views); }
+  for (const pointer of pointerOffsets) views.pointers.add(offset + pointer);
+  return views.record(offset, length);
+}
+const region = (owner, offset) => record(owner, offset, 0x34, [0, 0xc, 0x2c]);
+const rectangle = (owner, offset) => record(owner, offset, 16);
+
+export function createNativeWorldFramePublication(world) {
+  const drawing = { ...createNativeWorldFrameDrawing(world).hostServices, ...createNativeWorldFrameActorDrawing(world).hostServices,
+    ...createNativeSurfaceBlit(world).hostServices };
+  const regions = createNativeRegionAdd(world);
+  const call = (name, ...args) => {
+    const service = world[name] === undefined ? drawing[name] : world[name];
+    if (typeof service !== 'function') fail(name);
+    const result = service.call(world, ...args);
+    if (result?.then) fail(`synchronous ${name}`); return result;
+  };
+  const virtual = (receiver, slot, ...args) => invokeNativeFramePublicationVirtual(world, receiver, receiver.field0, slot, ...args);
+  const shell = () => call('getShell'); //4783f0: intentionally reloaded at each call site
+  const add = (destination, source) => world.addNativeFramePublicationRegion === undefined
+    ? regions.add(destination, source) : call('addNativeFramePublicationRegion', destination, source);
+  const clear = target => { //406460 twice,439310;519180 is RET8
+    target.field4 = 0; target.field10 = 0;
+    target.field1c = 0; target.field20 = 0; target.field24 = 0; target.field28 = 0;
+  };
+  function count(target) { //48d440
+    const delegate = target.field2c;
+    return nil(delegate) ? target.field4 : virtual(delegate, 8, target.field30);
+  }
+  function at(target, index) { //48d460: delegated virtual10 receives only field30
+    const delegate = target.field2c;
+    return nil(delegate) ? rectangle(target.field0, Math.imul(index, 16)) : virtual(delegate, 0x10, target.field30);
+  }
+  function append(destination, source) {
+    for (let i = 0; i < count(source); i++) add(destination, at(source, i));
+  }
+  function entry(vector, index) {
+    const allocation = vector.field0, memory = nativeRuntimeMemoryFor(allocation);
+    if (!memory) fail('actual actor pointer vector');
+    return memory.pointerWords(allocation)[index];
+  }
+  const actorRecord = actor => record(actor, 0, 0x1c8);
+  function publish(renderer, vector) {
+    const memory = nativeRuntimeMemoryFor(renderer); if (!memory) fail('renderer storage');
+    const state = record(renderer, 0, 0xbc, [0, 4, 8, 0xc]);
+    const stack = memory.registerStackStorage(call('getNativeFramePublicationStackBytes', 0x1c));
+    const scratchRect = rectangle(stack, 0xc);
+    try {
+      const mode = world.global668e20, surface = state.fieldc;
+      virtual(surface, 0x20, mode, mode);
+      for (let i = 0; i < vector.field4; i++) {
+        let actor = entry(vector, i), s = actorRecord(actor);
+        if (s.field140 !== s.field150 || s.field144 !== s.field154 || s.field148 !== s.field158 || s.field14c !== s.field15c)
+          add(region(actor, 0x194), rectangle(actor, 0x150));
+        actor = entry(vector, i); s = actorRecord(actor);
+        if (s.field138 !== 0 || s.flag13c !== 0) add(region(actor, 0x160), rectangle(actor, 0x140));
+      }
+      if ((state.fieldb8 >>> 0) !== 0x3f800000 || !equalOrUnordered(float(world.global6443bc), 1)) {
+        if (nil(shell()) || shell().flag2b === 0) state.flag10 = 1;
+      }
+      const current = region(renderer, 0x14), pending = region(renderer, 0x48), background = region(renderer, 0x7c);
+      if (state.flag10 !== 0) {
+        const hasBuffer = state.field8;
+        state.flag11 = 1; state.flag10 = 0;
+        if (!nil(hasBuffer)) {
+          clear(current); add(current, virtual(state.field8, 0xc, scratchRect));
+          clear(background); add(background, virtual(state.field8, 0xc, scratchRect));
+        }
+      } else {
+        clear(background);
+        for (let i = 0; i < vector.field4; i++) {
+          let actor = entry(vector, i), s = actorRecord(actor);
+          if (s.flag137 === 0 || s.flag136 === 0) continue;
+          append(current, region(actor, 0x194));
+          actor = entry(vector, i); append(current, region(actor, 0x160));
+          actor = entry(vector, i); s = actorRecord(actor);
+          if (s.flag13d !== 0) {
+            append(background, region(actor, 0x194));
+            append(background, region(entry(vector, i), 0x160));
+          }
+        }
+      }
+      if (count(current) !== 0 && !nil(state.field8)) {
+        for (let i = 0; i < count(background); i++) {
+          const rect = at(background, i);
+          if (!nil(state.field4) && state.flagb4 === 0)
+            call('drawNativeFramePublicationBackground', renderer, state.field8, rect); //48e040
+          else if (shell().field274 !== 3) virtual(state.field8, 0x18, rect, state.fieldb0);
+        }
+        for (let i = 0; i < vector.field4; i++) {
+          const actor = entry(vector, i);
+          if (actorRecord(actor).flag136 !== 0) call('drawNativeFramePublicationActor', renderer, actor, state.field8, current); //48f780
+        }
+      }
+      if (state.flag11 !== 0) {
+        state.flag11 = 0;
+        clear(pending); add(pending, rectangle(shell(), 0x2ac));
+        clear(background); add(background, rectangle(shell(), 0x2ac));
+      } else {
+        append(pending, current);
+        clear(background); append(background, pending);
+        for (let i = 0; i < vector.field4; i++) {
+          let actor = entry(vector, i);
+          if (actorRecord(actor).flag137 === 0) continue;
+          append(pending, region(actor, 0x194));
+          append(pending, region(entry(vector, i), 0x160));
+          actor = entry(vector, i);
+          if (actorRecord(actor).flag13d !== 0) {
+            append(background, region(actor, 0x194));
+            append(background, region(entry(vector, i), 0x160));
+          }
+        }
+      }
+      if (count(pending) !== 0) {
+        for (let i = 0; i < count(background); i++) {
+          const rect = at(background, i);
+          if (!nil(state.field8) && state.flagb4 === 0)
+            call('copyNativeFramePublicationBuffer', renderer, state.fieldc, rect); //48e230
+          else if (!nil(state.field4) && state.flagb4 === 0)
+            call('drawNativeFramePublicationBackground', renderer, state.fieldc, rect);
+          else virtual(state.fieldc, 0x18, rect, state.fieldb0);
+        }
+        for (let i = 0; i < vector.field4; i++) {
+          const actor = entry(vector, i);
+          if (actorRecord(actor).flag136 === 0) call('drawNativeFramePublicationActor', renderer, actor, state.fieldc, pending);
+        }
+        if ((state.fieldb8 >>> 0) !== 0x3f800000 || !equalOrUnordered(float(state.fieldb8), float(world.global6443bc))) {
+          if (nil(shell()) || shell().flag2b === 0) {
+            world.global6443bc = state.fieldb8;
+            call('scaleNativeFramePublicationSurface', state.fieldc, state.fieldb8); //43e770 raw float bits
+          }
+        }
+        for (let i = 0; i < count(pending); i++) {
+          const destination = at(pending, i), source = at(pending, i);
+          call('blitNativeFramePublicationSurface', state.fieldc, world.global663500, source, destination, 0); //43e970
+        }
+      }
+      clear(current); clear(pending);
+      memory.releaseStackStorage(stack);
+    } catch (error) {
+      if (Number.isInteger(error?.nativeCode)) memory.releaseStackStorage(stack);
+      throw error;
+    }
+  }
+  const publishWorldFrameOutput = vector => publish(world.global668e30, vector);
+  return { publish, count, at, hostServices: { publishWorldFrameOutput } };
+}

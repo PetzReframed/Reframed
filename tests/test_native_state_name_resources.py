@@ -13,6 +13,7 @@ from petz.native_state_name_resources import (
     STATE_NAME_BUNDLE_FILE, decode_state_name_resources, extract_state_name_resources,
     native_state_name_sources,
 )
+from petz.native_application_string_inventory import APPLICATION_STRING_SOURCES
 
 
 def fixture_store(root: Path) -> AssetStore:
@@ -51,7 +52,7 @@ class OriginalStateNameBundleTests(unittest.TestCase):
 
     def test_original_raw_nul_names_and_complete_resource_hashes(self):
         local, global_names = decode_state_name_resources(self.bundle)
-        self.assertEqual((len(local), len(global_names), len(self.bundle)), (2249, 1125, 3419))
+        self.assertEqual((len(local), len(global_names), len(self.bundle)), (2249, 1125, 124391))
         self.assertEqual(sha256(local).hexdigest(),
                          "e223d20f75f8a62943ae24d4e8bbb40e3e2ad394dedf3f263fbe131eb0ed6511")
         self.assertEqual(sha256(global_names).hexdigest(),
@@ -95,12 +96,12 @@ class OriginalStateNameBundleTests(unittest.TestCase):
             (root / STATE_NAME_BUNDLE_FILE).write_bytes(self.bundle)
             with patch.object(AssetStore, "pe", side_effect=AssertionError("No executable access")):
                 packet = native_state_name_sources(fixture_store(root))
-            self.assertEqual(packet["format"], "petz-native-state-names-v1")
+            self.assertEqual(packet["format"], "petz-native-state-names-v2")
             self.assertEqual(packet["source"], "Petz 5.exe")
             self.assertEqual(packet["sourceSha256"],
                              "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab")
             self.assertEqual([(r["kind"], r["name"], r["language"], r["offset"], r["size"])
-                              for r in packet["resources"]],
+                              for r in packet["resources"][:2]],
                              [("STBL", "1000", "1033", 2487392, 2249), ("STBL", "3000", "1033", 2490096, 1125)])
             for resource, original in zip(packet["resources"], decode_state_name_resources(self.bundle)):
                 decoded = base64.b64decode(resource["encoded"], validate=True)
@@ -109,8 +110,24 @@ class OriginalStateNameBundleTests(unittest.TestCase):
 
     def test_original_store_and_imported_bundle_produce_the_same_packet(self):
         packet = native_state_name_sources(self.store)
-        self.assertEqual(tuple(base64.b64decode(r["encoded"]) for r in packet["resources"]),
+        self.assertEqual(tuple(base64.b64decode(r["encoded"]) for r in packet["resources"][:2]),
                          decode_state_name_resources(self.bundle))
+
+    def test_full_string_inventory_matches_every_original_block_and_legacy_bundle_remains_valid(self):
+        pe = self.store.pe(self.store.root / 'Petz 5.exe')
+        original = [row for row in pe.resources if row.kind == '6']
+        self.assertEqual(len(original), 97)
+        self.assertEqual(sum(row.size for row in original), 120972)
+        packet = native_state_name_sources(self.store)
+        self.assertEqual(len(packet['resources']), 99)
+        for row, expected in zip(packet['resources'][2:], APPLICATION_STRING_SOURCES):
+            kind, name, offset, size, checksum = expected
+            source = pe.get(kind, name)
+            self.assertEqual(base64.b64decode(row['encoded']), source)
+            self.assertEqual((row['offset'], row['size'], row['sha256']), (offset, size, checksum))
+            self.assertEqual(sha256(source).hexdigest(), checksum)
+        legacy = bytearray(self.bundle[:3419]); legacy[12] = 1
+        self.assertEqual(decode_state_name_resources(bytes(legacy)), decode_state_name_resources(self.bundle))
 
 
 if __name__ == "__main__":

@@ -2,6 +2,15 @@
 
 [Documentation](README.md) | [Project](../README.md) | [Completion plan](completion-plan.md)
 
+For Reflet@Yabiko's external `.pet` format research and its review boundaries,
+see the [source catalog](references.md#refletyabiko-pf-magics-pet-file-format-v3).
+
+The delivery requirement is original-game compatibility for `.pet`, `.dog`
+and `.cat`, including supported files exported back to Petz 5. Other asset
+formats and internal code may be modernized under the
+[asset conversion policy](assets-and-running.md#asset-conversion-policy).
+The partial implementations below do not yet satisfy the complete round trip.
+
 ## Original save inspector
 
 Open **http://127.0.0.1:8000/pets**, or use the playroom inspector link.

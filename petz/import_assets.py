@@ -140,7 +140,7 @@ def import_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
         write("texture-remap.bin", remap, "Petz 5.exe shade tables at RVA 0x244d28")
         write(CURSOR_BUNDLE_FILE, cursors, "Petz 5.exe RT_GROUP_CURSOR/RT_CURSOR data only")
         write(PALETTE_BUNDLE_FILE, palettes, "Petz 5.exe BMP/PALETTE and OUT/PAL data only")
-        write(STATE_NAME_BUNDLE_FILE, state_names, "Petz 5.exe STBL/1000 and STBL/3000 data only")
+        write(STATE_NAME_BUNDLE_FILE, state_names, "Petz 5.exe STBL state names and RT_STRING data only")
         # Conversion reads the copied containers, not the source installation.
         AssetStore.pe.cache_clear()
         local = AssetStore(root / "source", command_file=root / "source" / "scp-commands.bin")
@@ -231,7 +231,7 @@ def import_palette_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
 
 
 def import_state_name_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
-    """Add verified startup names without recopying resources or converting media."""
+    """Add verified startup names and strings without recopying resources or converting media."""
     game_dir, root = game_dir.resolve(), root.resolve()
     if root.is_relative_to(game_dir) or game_dir.is_relative_to(root):
         raise AssetError("Import source and project assets must be separate directories")
@@ -252,7 +252,7 @@ def import_state_name_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
             atomic_write(target, payload)
         manifest["files"][STATE_NAME_BUNDLE_FILE] = {
             "size": len(payload), "sha256": digest(payload),
-            "source": "Petz 5.exe STBL/1000 and STBL/3000 data only",
+            "source": "Petz 5.exe STBL state names and RT_STRING data only",
         }
         atomic_write(path, json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8"))
     finally:

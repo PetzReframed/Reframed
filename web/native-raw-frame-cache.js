@@ -1,3 +1,5 @@
+import { nativeBallzDwords } from "./native-ballz-storage.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 // XBallzData::GetRawFramePtr, 451f80..452572 (1522 bytes), read-only x86.
 // Petz 5.exe: 8679424 bytes, SHA256
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -74,7 +76,7 @@ export function createNativeRawFrameCache(actor, world) {
   const absent = value => value === null || value === 0;
   const key = (value, name, nullable = false) => {
     if (nullable && absent(value)) return value;
-    if (typeof value !== "string" || !value.length) fail(`requires ${name} key`);
+    if (!(typeof value === "string" && value.length) && !nativeRuntimeMemoryFor(value)) fail(`requires ${name} key`);
     return value;
   };
   const object = (value, name) => {
@@ -103,6 +105,11 @@ export function createNativeRawFrameCache(actor, world) {
     return value;
   };
   const bytes = (value, name) => {
+    if (value instanceof Uint8Array) {
+      const end = value.indexOf(0);
+      if (end < 0) fail(`requires ${name} terminated bytes`);
+      value = String.fromCharCode(...value.subarray(0,end));
+    }
     if (typeof value !== "string") fail(`requires ${name} byte string`);
     const result = value.split("\0", 1)[0];
     for (let i = 0; i < result.length; i++) {
@@ -150,7 +157,7 @@ export function createNativeRawFrameCache(actor, world) {
     const localFrame = (frame - integer(node.field158, "field158")) | 0;
     const header = object(call("lockRawFrameMemory",
       key(node.field164, "header memory"), false, false), "locked node header");
-    const groupIndex = integer(item(node.field138, localFrame, "field138"), "group index", 0);
+    const groupIndex = integer(item(nativeBallzDwords(node.field138), localFrame, "field138"), "group index", 0);
     const warmKey = groupAt(header, groupIndex);
     let groupHeader = null;
     if (!absent(warmKey)) {

@@ -293,3 +293,59 @@ test("null current scene performs no allocations and null scene add only succeed
   f.api.collectOrdinals(f.manager);
   assert.equal(f.api.add(null, a, -1), a); assert.equal(f.events.length, before);
 });
+
+test('Oberon current-area transfer removes even same-scene membership before readding and collecting ordinals', () => {
+  const f = fixture(true), old = f.scene(false, 0, true), current = f.scene(false, 0, true), actor = f.actor();
+  f.api.add(old, actor, -1); f.manager.field4.fieldc = current;
+  assert.equal(f.api.addToCurrent(f.manager, actor, -1), actor);
+  assert.equal(f.slots(old)[0], null); assert.equal(f.slots(current)[0], actor);
+  assert.equal(actor.execution.field3b58.fieldc, current); assert.equal(actor.execution.field3b94, 0);
+  f.api.addToCurrent(f.manager, actor, -1);
+  assert.equal(f.slots(current)[0], null); assert.equal(f.slots(current)[1], actor);
+  assert.equal(actor.execution.field3b74, 1); assert.equal(actor.execution.field3b94, 0);
+  // The pointer list registers globally through AddAlpo, not this scene transfer.
+  assert.equal(f.manager.field50, 0);
+});
+
+test('current-area transfer observes current scene changes from removal callbacks', () => {
+  const f = fixture(), old = f.scene(), first = f.scene(), changed = f.scene(), actor = f.actor();
+  f.api.add(old, actor, -1); f.manager.field4.fieldc = first;
+  f.world.notifyNativeSceneMembership = (scene, slot) => {
+    if (scene === old && slot === 0x2c) f.manager.field4.fieldc = changed;
+  };
+  f.api.addToCurrent(f.manager, actor, -1);
+  assert.equal(actor.execution.field3b58.fieldc, changed);
+  assert.equal(first.field114, 0); assert.equal(changed.field114, 1);
+});
+
+test('explicit scene move retains target across removal and maintains native ownership and ordinals',()=>{
+  const f=fixture(true), previous=f.scene(), target=f.scene(true,1), redirected=f.scene(), actor=f.actor();
+  f.api.add(previous,actor,-1);f.manager.field4.fieldc=previous;
+  f.world.notifyNativeSceneMembership=(scene,slot)=>{if(slot===0x2c)f.manager.field4.fieldc=redirected;};
+  assert.equal(f.api.moveToArea(f.manager,actor,target,0),actor);
+  assert.equal(actor.execution.field3b64,target);assert.equal(actor.execution.field3b58.fieldc,target);
+  assert.equal(f.slots(previous)[0],null);assert.equal(f.slots(target)[0],actor);
+  assert.equal(actor.execution.field3b74,0);assert.equal(f.manager.field4.fieldc,redirected);
+});
+
+test('canonical ENV Adoption actor uses real empty held-reference notifications and scene ownership',async()=>{
+  const {constructNativeAdoptionEnvironmentSprite}=await import('../web/native-adoption-sprite-construction.js');
+  const f=fixture(true), scene=f.scene(), module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'};
+  const actor=constructNativeAdoptionEnvironmentSprite(f.heap,f.world.allocateNativePetConstruction(0x3d2c),f.world,module);
+  f.api.add(scene,actor,-1);assert.equal(actor.execution.field3b64,scene);
+  assert.equal(f.api.isActorUnavailable(actor),false);actor.execution.flag1c8=1;assert.equal(f.api.isActorUnavailable(actor),true);
+  actor.execution.flag1c8=0;
+  createNativeHostInitialization(actor,f.world).init(actor.execution.field3430,2,1,1);
+  const child=f.actor(), host=actor.execution.field3430;
+  f.world.castNativeHost=(owner,value,type)=>{assert.equal(type,'AlpoSprite');assert.equal(value,scene);return null;};
+  actor.execution.flag137=0;actor.execution.flag13c=0;
+  f.api.moveToArea(f.manager,child,host,0);
+  assert.equal(actor.execution.flag137,1);assert.equal(actor.execution.flag13c,1);
+  assert.equal(child.execution.field3b64,host);assert.equal(f.slots(host)[0],child);
+  assert.equal(actor.execution.field3d20.field4,child.execution.field3b58);
+  assert.equal(child.execution.field3b58.field8,actor.execution.field3d20);
+  f.api.remove(host,child);assert.equal(actor.execution.field3d20.field4,actor.execution.field3d20);
+  f.api.remove(scene,actor);assert.equal(actor.execution.field3b64,null);assert.equal(f.slots(scene)[0],null);
+});
+
+test('real Hart registration uses its canonical root and original displaced smart-reference head',async()=>{const {createNativeHartConstruction,NATIVE_HART_TABLES}=await import('../web/native-hart-construction.js');const f=fixture(true),scene=f.scene(),hart=createNativeHartConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3f8c));f.api.add(scene,hart,-1);assert.equal(hart.execution.field3b64,scene);assert.equal(f.slots(scene)[0],hart);assert.equal(hart.execution.field3f80.field0,NATIVE_HART_TABLES.head);createNativeHostInitialization(hart,f.world).init(hart.execution.field3430,2,1,1);assert.equal(hart.execution.field3430.field114,1);assert.equal(f.api.isActorUnavailable(hart),false);hart.execution.flag1c8=1;assert.equal(f.api.isActorUnavailable(hart),true);f.api.remove(scene,hart);assert.equal(hart.execution.field3b64,null);assert.equal(f.slots(scene)[0],null);hart.execution.field0={module:{},rva:0x1bb3d8};assert.throws(()=>f.api.isActorUnavailable(hart),/Unavailable/);});

@@ -1,3 +1,5 @@
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+
 // Original Petz 5.exe (8679424 bytes), SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Exclusive-end spans, including RET and excluding alignment:
@@ -42,7 +44,7 @@ const record = (value, name) => {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
   return value;
 };
-const token = value => (typeof value === "string" && value.length > 0)
+const token = value => Boolean(nativeRuntimeMemoryFor(value)) || (typeof value === "string" && value.length > 0)
   || (Number.isInteger(value) && value > 0 && value <= 0xffffffff);
 const nodeKey = value => {
   if (!token(value)) fail("a canonical non-null node key");

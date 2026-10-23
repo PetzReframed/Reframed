@@ -309,3 +309,11 @@ test("executor-only mapped cues retain native missing-map fallback and species r
   dog.native.pushDogAction(100001);
   assert.deepEqual(dog.calls, [["cue", dog.actor, 100000, -1, 0], ["cue", dog.actor, 305, -1, 0]]);
 });
+
+test('contact default reads actual held-reference fieldc and retains explicit missing-global boundary',()=>{
+ const f=fixture();delete f.world.whichBallBeingPet;f.world.global66a088={fieldc:null};
+ f.world.getScriptCallbackGlobals=()=>({flag2da:0});
+ assert.doesNotThrow(()=>f.native.whichRegionBeingPet());
+ f.world.global66a088.fieldc={};let seen;f.world.getPettingHeldType=(_,held,index)=>{seen=[held,index];return 7;};
+ f.native.whichRegionBeingPet();assert.deepEqual(seen,[f.world.global66a088.fieldc,2]);
+});

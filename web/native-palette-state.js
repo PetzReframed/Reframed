@@ -66,10 +66,12 @@ export function createNativePaletteState(world, globals = createNativePaletteGlo
     palette().set([(colorref >>> 16) & 255, (colorref >>> 8) & 255, colorref & 255], index * 4);
   }
   function systemEntries(dc) {
-    const output = new Uint8Array(1024);
-    // A short write leaves native stack bytes unspecified: never replace them
-    // with our zero-initialized JS buffer and silently claim a valid palette.
-    if (call("getSystemPaletteEntries", dc, 0, 256, output) !== 256) fail("256 initialized system palette entries");
+    const explicit = world.getNativePaletteSystemEntriesScratch !== undefined;
+    const output = explicit ? bytes(call("getNativePaletteSystemEntriesScratch", 1024), 1024) : new Uint8Array(1024);
+    //4504be ignores the return value. Truecolor Windows returns0 but writes
+    //all256 entries. A partial provider must preserve supplied automatic bytes.
+    const count = call("getSystemPaletteEntries", dc, 0, 256, output);
+    if (!explicit && count !== 256) fail("256 initialized system palette entries or explicit automatic storage");
     return output;
   }
   function loadSource() {

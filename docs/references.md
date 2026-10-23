@@ -2,9 +2,9 @@
 
 [Docs index](README.md) | [Pictures and notes](visual-notes.md)
 
-Review date for newly inspected material: **2026-10-12**. Older pinned reviews
-below are retained from the project's implementation record. No external
-program was installed or executed during this documentation pass.
+Latest reference additions: **2026-10-23**. Earlier reviews retain their own
+dates and pinned revisions below; adding a source does not revalidate earlier
+entries. No external program was installed or executed for these additions.
 
 ## User-shared repositories
 
@@ -130,6 +130,88 @@ initial check read introductory excerpts, not every article or table.
 No page text, downloadable data or implementation was imported. Reuse rights
 must be checked separately; native behavior still requires local evidence and
 regressions.
+
+## Community personality and pet-file references
+
+These five links were supplied and checked on **2026-10-23**. Direct public
+HTTP retrieval exposed four sources after the web reader could not retrieve
+them. The forum returned a JavaScript challenge rather than discussion posts.
+The notes below record inspected scope, not a full audit of every claim.
+
+### Petz Wiki: Petz
+
+- Source: [Petz](https://petz.miraheze.org/wiki/Petz);
+  inspected page identifies revision
+  [2967](https://petz.miraheze.org/wiki/Petz?oldid=2967), last edited 2024-03-22.
+- **Contains:** an overview of profiles, life stages, visual construction,
+  personality, relationships and toy interactions, with further references.
+  Its behavior section explicitly calls for newer research.
+- **Useful for:** player-facing terminology and discovering research leads
+  across [runtime](game-runtime.md), [rendering](rendering.md) and
+  [save formats](save-formats.md). It mixes game versions and discusses PetzA
+  modifications; those are not automatically baseline Petz 5 behavior.
+- **Reuse:** the page states CC BY-SA 4.0 unless otherwise noted. This entry
+  links and summarizes it; no article or images were imported.
+
+### Polygondwanaland: personality values chart
+
+- Source: [Personality values](https://gyiyg.petz.quest/personalityvalues).
+- **Contains:** community observations linking traits to visible behavior,
+  including attention seeking, fear, gait, food preferences and learning.
+  The introduction describes the chart as incomplete and subject to correction;
+  several entries are explicitly tentative.
+- **Useful for:** choosing original-game observation scenarios and regression
+  questions alongside [native behavior traits](behavior-traits.md). Observed
+  correlations do not establish exact thresholds, formulas or RNG usage.
+- **Known qualification:** its suggestions that Fertility and LoveLoyalty may
+  be unused do not describe our recovered Petz 5 paths. The native
+  [Matchmaker implementation](../web/native-pet-matchmaker.js) reads traits 18
+  and 19 in breeding eligibility and recent-mate checks, covered by
+  [regressions](../tests/native-pet-matchmaker.test.mjs).
+
+### RKC Petz Forum: Personality Discussion
+
+- Source: [Personality Discussion, thread 69589](https://petzforum.proboards.com/thread/69589/personality-discussion).
+- **Inspection status:** direct retrieval returned HTTP 202 with a JavaScript
+  requirement. No posts, authors, dates or findings were inspected. The link
+  remains a research lead; claims from other pages must not be attributed to
+  unseen forum participants. Review the actual posts before citing findings.
+
+### Yabiko: Behavior Traits, archived 2021-10-18
+
+- Source: [Archived Behavior Traits](https://web.archive.org/web/20211018035344/https://reflettage.wixsite.com/yabiko/behavior-traits).
+- **Contains:** a readable snapshot of the 22-trait list, breed-specific
+  initialization discussion and examples connecting edited trait extremes to
+  observed behavior. The capture timestamp pins this historical version;
+  the live page is already cataloged above.
+- **Useful for:** tracing community terminology and designing comparative
+  behavior observations. Compare ordering with the executable-backed
+  [trait table](behavior-traits.md#name-table-order) and initialization with
+  concrete breed overrides. Historical statements about universal values or
+  effects remain claims to check, not substitutes for native evidence.
+
+### Reflet@Yabiko: P.F. Magic's .pet File Format (v.3)
+
+- Source: [Google document](https://docs.google.com/document/d/1PFZd2iRU0wacHCR0B2onnEHvk3iBlTJUM-exgpxHZrs/edit?tab=t.0);
+  inspected through its public
+  [plain-text export](https://docs.google.com/document/d/1PFZd2iRU0wacHCR0B2onnEHvk3iBlTJUM-exgpxHZrs/export?format=txt).
+  Credits **Reflet@Yabiko**, with a stated update date of **2023-03-10**.
+- **Contains:** ordered field/type descriptions covering LoadInfo, PetzInfo,
+  LNZ, veterinary records, Genome, behavior descriptors, associations,
+  ancestry, text/comments, child data and the thumbnail. It distinguishes
+  some game versions and marks unresolved fields.
+- **Useful for:** extending [save-format research](save-formats.md), preserving
+  unknown bytes and constructing independently verified parsing fixtures.
+  The author's completeness claim does not establish completeness of our
+  reader. For example, the document lists `0xACB00003` for Petz 5, while our
+  supplied-executable evidence and reader use `0x0acb0003`; retain the verified
+  value rather than copying the reference literal.
+- **Attribution:** the author permits use of the information with credit and/or
+  a source link. This catalog supplies both; no full document was imported.
+
+These sources are research inputs, not runtime dependencies or completed
+features. Preserve source-specific uncertainty and game-version distinctions
+when turning observations into tests or implementation changes.
 
 ## Developer interview and supplied screenshots
 

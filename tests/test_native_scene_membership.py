@@ -35,6 +35,12 @@ class NativeSceneMembershipEvidenceTests(unittest.TestCase):
             with self.subTest(start=hex(start)):
                 self.assertEqual(sha256(self.read(start, end - start)).hexdigest(), digest)
 
+    def test_current_area_admission_and_bootstrap_call_order(self):
+        self.assertEqual(self.read(0x4cdec0, 52).hex(),
+            '568b742408578bf98b8e643b000085c9740656e8e842ffff8b4424108b4f105056e8ea40ffff8bcfe823fbffff8bc65f5ec20800')
+        self.assertEqual(self.read(0x4d23b9, 24).hex(),
+            '56b910a86600e8dcb8ffff6aff56b910a86600e8efbaffff')
+
     def test_complete_constructor_growth_and_append_helpers(self):
         for start, end, digest in (
             (0x4C04D0, 0x4C05DA, "60fda590b449f832a829c5b8b140763f96dc8a53fb45814089fa683f0a6f3315"),
@@ -51,7 +57,7 @@ class NativeSceneMembershipEvidenceTests(unittest.TestCase):
         self.assertEqual(struct.unpack("<ii", self.read(0x5B6960, 8)), (-4, 0x218))
         self.assertEqual(self.words(0x5B6930 + 0x28, 2), (0x4AD580, 0x4AD580))
         self.assertEqual(self.read(0x4AD580, 3), bytes.fromhex("c20400"))
-        for table in (0x5B5510, 0x5BBE20):
+        for table in (0x5B5510, 0x5B7648, 0x5B7E28, 0x5B88C0, 0x5B92D8, 0x5BBE20):
             self.assertEqual(self.words(table + 0x1FC, 2), (0x4A7E70, 0x4A7EF0))
         self.assertEqual(self.words(0x5B5800, 4), (0x406470, 0x403300, 0x4929B0, 0x4098F0))
         self.assertEqual(self.words(0x5A79B8 + 12, 3), (0x4C9350, 0x40D1D0, 0x40D200))
@@ -101,6 +107,30 @@ class NativeSceneMembershipEvidenceTests(unittest.TestCase):
             self.assertEqual(self.read(address, 1), b"\xe8")
             relative, = struct.unpack("<i", self.read(address + 1, 4))
             self.assertEqual(address + 5 + relative, target)
+
+    def test_explicit_scene_move_complete_body(self):
+        self.assertEqual(sha256(self.read(0x4cdf00,0x35)).hexdigest(), 'c64c21a9191c924229eb31e6109d2f26a153c9ed3441b349cc73f49d0496c664')
+
+    def test_adoption_and_door_membership_callbacks(self):
+        import pefile
+        pe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Area/Adoption Center.env'))
+        self.assertEqual(sha256(pe.__data__).hexdigest(),'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6')
+        imports={i.address:i.ordinal for lib in pe.DIRECTORY_ENTRY_IMPORT for i in lib.imports}
+        exe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+        exports={s.ordinal:s.address+0x400000 for s in exe.DIRECTORY_ENTRY_EXPORT.symbols}
+        for slot,target in [(0x68,0x420c90),(0x1fc,0x4a7e70),(0x200,0x4a7ef0)]:
+            for table in [0x5b9e98,0x5bad18]:self.assertEqual(self.words(table+slot,1)[0],target)
+            address=struct.unpack('<I',pe.get_data(0x5e34+slot,4))[0]
+            thunk=pe.get_data(address-0x10000000,6)
+            self.assertEqual(thunk[:2],b'\xff\x25')
+            self.assertEqual(exports[imports[struct.unpack('<I',thunk[2:])[0]]],target)
+
+
+    def test_complete_alpo_child_change_body_and_slots(self):
+        self.assertEqual(sha256(self.read(0x4a7e00,0x6a)).hexdigest(), 'a2e03b12a407758a8468b3fac2407187c3e65d2d54216b636b5f45c3344aa083')
+        for table in [0x5b9e64,0x5bace4]:
+            for slot in [0x28,0x2c]:self.assertEqual(self.words(table+slot,1)[0],0x4a7e00)
+        for table in [0x5b9e98,0x5bad18]:self.assertEqual(self.words(table+0x4c,1)[0],0x4a7d00)
 
 
 if __name__ == "__main__":

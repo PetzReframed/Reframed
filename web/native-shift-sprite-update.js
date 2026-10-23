@@ -1,0 +1,43 @@
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { createNativeHeapRecordViews } from './native-actor-storage.js';
+
+//47f4a0..47f50e: both captured-table pairs and the second held-pointer reload
+// are significant. Native null pointers return without any virtual consumer.
+export function createNativeShiftSpriteUpdate(world) {
+  const fail = name => { throw new Error(`Native shift sprite update requires ${name}.`); };
+  const invoke = (actor, table, slot, ...args) => {
+    if (typeof world.invokeNativeShiftSpriteUpdateVirtual !== 'function') fail('invokeNativeShiftSpriteUpdateVirtual');
+    const value = world.invokeNativeShiftSpriteUpdateVirtual(actor, table, slot, ...args);
+    if (value?.then) fail('synchronous virtual'); return value;
+  };
+  const nil = value => value === null || value === 0;
+  const regions = new WeakMap();
+  function region(actor) {
+    if (!regions.has(actor)) {
+      const heap = nativeRuntimeMemoryFor(actor); if (!heap) fail('actual sprite region storage');
+      const owner = heap.owner(actor), offset = heap.bytes(actor).byteOffset - heap.bytes(owner).byteOffset;
+      const views = createNativeHeapRecordViews(heap, owner);
+      for (const slot of [0, 12, 44]) views.pointers.add(offset + 0x160 + slot);
+      regions.set(actor, views.record(offset + 0x160, 0x34));
+    }
+    return regions.get(actor);
+  }
+  function updateShiftSprite(actor) {
+    const s = actor.execution, carried = s.field330c;
+    if (!nil(carried) && s.field3310 > -1) {
+      const table = s.field0, childTable = carried.execution.field0, output = {};
+      const point = invoke(actor, table, 0x3c, output);
+      if (!Number.isInteger(point?.field0) || !Number.isInteger(point?.field4)) fail('returned native draw point');
+      invoke(carried, childTable, 0x10c, point.field0, point.field4);
+    }
+    const held = s.field32fc;
+    if (!nil(held)) {
+      const childTable = held.execution.field0, table = s.field0;
+      const depth = invoke(held, childTable, 0x28, 0);
+      invoke(actor, table, 0x48, depth);
+      const currentHeld = s.field32fc, liveTable = s.field0;
+      invoke(actor, liveTable, 0x44, region(currentHeld), 0);
+    }
+  }
+  return { updateShiftSprite, hostServices: { updateShiftSprite } };
+}

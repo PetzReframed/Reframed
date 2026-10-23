@@ -293,11 +293,16 @@ export default async function(test, equal, assert) {
     await test(`stack reset: missing reached ${name} fails without recovery`, () => {
       const f = fixture(fields, words);
       delete f.world[name];
-      throws(() => f.api.resetStack(type, 0), name);
+      throws(() => f.api.resetStack(type, 0), name === "getStackResetGlobals" ? "getShlGlobals" : name);
       if (name === "resetStackFudger") equal(f.raw.field2fc0, 75);
       else equal(f.raw.field1d8, 0);
     });
   }
+  await test("stack reset: canonical shell fallback has actor-less ABI and preserves missing-service failure prefix", () => {
+    const f = fixture({}, [END]);delete f.world.getStackResetGlobals;
+    let calls=0;f.world.getShlGlobals=(...args)=>{equal(args,[]);calls++;return {};};
+    f.api.resetStack(2,0);equal(calls,1);equal(f.raw.field1d8,0);
+  });
   await test("stack reset: missing reached scalar/WORD/BYTE/resource readers are not defaulted", () => {
     for (const [target, name, type] of [
       ["raw", "field3030", 0], ["raw", "flag3014", 1], ["raw", "field2f94", 2],

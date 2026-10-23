@@ -1,3 +1,5 @@
+import { setNativeGoalHistory } from "../web/native-goal-history.js";
+import { createNativeRuntimeMemory } from "../web/native-runtime-memory.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -245,4 +247,78 @@ test("COMPOSITION: real outer, Alpo, PetzInfo and manager constructors share act
   createNativePetEmotions(f.actor, f.world).updateEmotions(state.field3d54);
   assert.equal(state.field3d54.field10, 39);
   createNativePettingCleanup(f.actor, f.world).updateGoals(state.field3d50);
+});
+
+
+test("shared heap managers retain allocation identity and byte-backed nested token ownership", () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
+  const actor = { execution: { field3ce4: null, field3ce8: null } }, allocations = [];
+  const world = { ...heap.hostServices, nextUnixTime: () => 1234,
+    allocateNativePetConstruction(size) {
+      const allocation = heap.hostServices.allocateNativePetConstruction(size);
+      allocations.push(allocation); return allocation;
+    } };
+  createNativePetManagers(actor, world).setPetManagers();
+  const gm = actor.execution.field3d50, em = actor.execution.field3d54;
+  assert.equal(gm, allocations[0]); assert.equal(em, allocations[4]);
+  const data = new DataView(gm.buffer, gm.byteOffset, gm.byteLength);
+  assert.equal(data.getInt32(0x164, true), 1234);
+  assert.equal(data.getUint8(0x21), 0xa5);
+  assert.equal(data.getInt32(0x24 + 0x4, true), -1);
+  assert.equal(heap.readPointer(gm, 0x10), actor);
+  assert.equal(heap.readPointer(gm, 0x14), gm.field14);
+  assert.equal(gm.field14.length, 10); assert.equal(em.field4.length, 30);
+  for (const token of [gm.field24, ...gm.field14]) {
+    ring(token.field8); ring(token.field18);
+    for (const key of ['field8', 'field18', 'fieldc0', 'fieldd0', 'fielde4']) ring(token.field40[key]);
+  }
+  gm.field14[3].field38 = 97;
+  assert.equal(new DataView(allocations[2].buffer).getInt32(3 * 0x140 + 0x38, true), 97);
+  new DataView(allocations[5].buffer).setInt32(7 * 0x30 + 0x28, 56, true);
+  assert.equal(em.field4[7].field28, 56);
+  assert.equal(em.field10, 40); assert.equal(heap.readPointer(em, 0x14), actor);
+  heap.hostServices.freeNativePetConstruction(gm.field14);
+  assert.throws(() => gm.field14[0].field4, /freed/);
+});
+
+
+test("native goal history growth preserves bytes, doubles capacity and retires original storage", () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
+  const actor = { execution: { field3ce4: null, field3ce8: null } };
+  let times = 0;
+  const world = { ...heap.hostServices, nextUnixTime: () => ++times };
+  createNativePetManagers(actor, world).setPetManagers();
+  const gm = actor.execution.field3d50, initial = gm.field168;
+  setNativeGoalHistory(gm, 95, 123, world);
+  assert.equal(gm.field170, 1); assert.equal(gm.field16c, 1);
+  assert.throws(() => heap.bytes(initial), /freed/);
+  const first = gm.field168, priorTimes = times;
+  setNativeGoalHistory(gm, 96, 124, world);
+  assert.equal(times - priorTimes, 2);
+  assert.equal(gm.field170, 2); assert.equal(gm.field16c, 2);
+  assert.throws(() => heap.bytes(first), /freed/);
+  assert.deepEqual(gm.field168.map(x => [x.field0.address, x.field4, x.field8]),
+    [[0x5bf1e4, 95, 123], [0x5bf1e4, 96, 124]]);
+  const second = gm.field168;
+  setNativeGoalHistory(gm, 95, 222, world);
+  assert.equal(gm.field168, second); assert.equal(gm.field16c, 2);
+  assert.equal(new DataView(heap.bytes(second).buffer).getInt32(8, true), 222);
+  setNativeGoalHistory(gm, 97, 125, world);
+  assert.equal(gm.field170, 4); assert.equal(gm.field16c, 3);
+  assert.ok(heap.bytes(gm.field168).subarray(36).every(x => x === 0xa5));
+});
+
+
+test("native history allocation failure retains published capacity and null output before append fault", () => {
+  let failAllocation = false;
+  const heap = createNativeRuntimeMemory({ allocateBytes: size => failAllocation ? null : new Uint8Array(size).fill(0xa5) });
+  const actor = { execution: { field3ce4: null, field3ce8: null } };
+  const world = { ...heap.hostServices, nextUnixTime: () => 123 };
+  createNativePetManagers(actor, world).setPetManagers();
+  const gm = actor.execution.field3d50, prior = gm.field168;
+  failAllocation = true;
+  assert.throws(() => setNativeGoalHistory(gm, 95, 123, world));
+  assert.equal(gm.field170, 1); assert.equal(gm.field168, null);
+  assert.equal(gm.field16c, 1);
+  assert.throws(() => heap.bytes(prior), /freed/);
 });

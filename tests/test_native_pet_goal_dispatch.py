@@ -1,0 +1,40 @@
+import hashlib,os,struct,unittest
+from tests import test_native_breed_startup_values as breed_evidence
+@unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR for original evidence')
+class NativePetGoalDispatchTests(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  breed_evidence.NativeBreedStartupValuesTests.setUpClass()
+  cls.audit=breed_evidence.NativeBreedStartupValuesTests()
+ def test_all32_breed_and_exe_virtual_slots(self):
+  slots={0x2f4:0x551f90,0x2f8:0x56dd40,0x454:0x551fc0,0x458:0x551fc0,0x740:0x4f5a70,0x6b4:0x4f4920,0x84:0x57f980,0x3b0:0x4b7420,0x410:0x4b8b40}
+  for table in [0x5b7e28,0x5b88c0,0x5b92d8]:
+   for slot,target in slots.items():self.assertEqual(struct.unpack('<I',self.audit.exe.get_data(table+slot-0x400000,4))[0],target)
+  count=0
+  for row,pe,_ in self.audit.modules():
+   imports={x.address:x.ordinal for lib in pe.DIRECTORY_ENTRY_IMPORT for x in lib.imports}
+   for slot,target in slots.items():
+    with self.subTest(module=row['name'],slot=hex(slot)):
+     address=struct.unpack('<I',pe.get_data(row['vtableRva']+slot,4))[0]
+     thunk=pe.get_data(address-0x10000000,6)
+     self.assertEqual(thunk[:2],b'\xff\x25')
+     ordinal=imports[struct.unpack('<I',thunk[2:])[0]]
+     self.assertEqual(self.audit.exports[ordinal][1],target)
+   count+=1
+  self.assertEqual(count,32)
+ def test_exact_recovered_bodies(self):
+  for start,end,digest in [
+   (0x50c130,0x50c151,'8b403fd340ed8676de6551236d08dbb6903ef9176739493e70e2d207625c9bf1'),
+   (0x50c160,0x50c18d,'707a8fdaba00d72bc478c143d6980ae3763ce6c6b298fe84e35a1f8cd47bc241'),
+   (0x54d510,0x54d540,'07bc63a3ee6e75ec5bcb70f21c2ac53f1aae9e9c4f7db77d7391134318d89836'),
+   (0x56a9e0,0x56abad,'980952c7b689a2f9acc63b2128c42eed3bff5e7914c6e0e85ca41e99c5da5d6d'),
+   (0x4f4920,0x4f4982,'b1b7d4aa7a2a7937ba4adcfcd2b436688bf6784d62319fecc7e5c4cb4d5c992d'),
+  ]:
+   self.assertEqual(hashlib.sha256(self.audit.exe.get_data(start-0x400000,end-start)).hexdigest(),digest)
+ def test_executor_tables_switch_and_global_accessor(self):
+  read=lambda address,size:self.audit.exe.get_data(address-0x400000,size)
+  self.assertEqual(struct.unpack('<3I',read(0x5be948,12)),(0x511630,0x54d510,0x5115d0))
+  self.assertEqual(struct.unpack('<I',read(0x5beffc,4))[0],0x56a9e0)
+  self.assertEqual(struct.unpack('<9I',read(0x56abb0,36)),(0x56aa30,0x56ab23,0x56aadd,0x56aadd,0x56ab2f,0x56aadd,0x56aadd,0x56aadd,0x56ab59))
+  self.assertEqual(read(0x4eace0,6).hex(),'a1f8ac6600c3')
+if __name__=='__main__':unittest.main()

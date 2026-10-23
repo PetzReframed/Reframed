@@ -1,3 +1,5 @@
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { createNativeReferenceLink } from "./native-reference-link.js";
 
 // Original Petz 5.exe (8679424 bytes), SHA256:
@@ -74,11 +76,24 @@ const call = (world, name, ...args) => {
   return result;
 };
 const pointer = (value, name) => value === null ? null : object(value, name);
+const retainedViews = new WeakMap();
 const allocation = value => {
-  if (value !== null && !Array.isArray(value)) fail("reference allocation or null");
-  return value;
+  if (value === null || Array.isArray(value)) return value;
+  const memory = nativeRuntimeMemoryFor(value);
+  if (!memory) fail("reference allocation or null");
+  const bytes = memory.bytes(value);
+  if (retainedViews.has(value)) return retainedViews.get(value);
+  const views = createNativeHeapRecordViews(memory, value);
+  const result = Array.from({ length: Math.floor(bytes.length / 16) }, (_, index) => {
+    for (const offset of [0, 4, 8, 12]) views.pointers.add(index * 16 + offset);
+    const row = views.record(index * 16, 16);
+    const existing = memory.resolvePointer(memory.token(row));
+    return existing?.fieldc !== undefined && nativeRuntimeMemoryFor(existing) === memory ? existing : row;
+  });
+  memory.bindView(result, value); retainedViews.set(value, result);
+  return result;
 };
-const entry = (storage, index) => object(storage?.[index], `reference record ${index}`);
+const entry = (storage, index) => object(allocation(storage)?.[index], `reference record ${index}`);
 
 // Offsets identify BallState starts within the supplied raw memory objects.
 export function nativeBallStatesEqualRaw(left, leftOffset, right, rightOffset) {

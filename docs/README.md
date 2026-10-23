@@ -37,6 +37,7 @@ The [browser storage plan](browser-storage-plan.md) details its storage,
 migration and client-side parsing workstream.
 
 - [Source catalog](references.md): external research, revisions, attribution and reuse boundaries.
+- [Community personality and pet-file references](references.md#community-personality-and-pet-file-references): the five supplied wiki, personality, forum, archived behavior and file-format sources, with inspection notes.
 - [Visual references](visual-notes.md): supplied anatomy, palette, texture and interview references.
 - [Workbooks](spreadsheets.md): supplied spreadsheet copies, exports and source notes.
 - [Reconstruction notes](reconstruction-notes.md): retained detailed evidence, historical priorities and implementation records.

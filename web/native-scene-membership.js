@@ -1,6 +1,21 @@
+import {NATIVE_HART_TABLES} from './native-hart-construction.js';
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
+import {nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
+import {nativeWeatherParticleKind} from './native-weather-particles.js';
+import {createNativeSceneGraphicsRemoval} from './native-scene-graphics-removal.js';
+import {isNativeAdoptionBackgroundTable} from './native-adoption-background-construction.js';
+import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
+import {createNativeEdibleToySceneMembership} from './native-edible-toy-scene-membership.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
+import { createNativeActorStorage } from "./native-actor-storage.js";
+import { createNativeAlpoDrawPoint } from "./native-alpo-draw-point.js";
+import { isNativeAdoptionSpriteTable } from "./native-adoption-sprite-construction.js";
 import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
   NATIVE_REFERENCE_LINK_BASE_VTABLE } from "./native-reference-link.js";
 import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from "./native-alpo-construction.js";
+import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 
 // 4c1fd0 Add/4c21c0 Remove, 4cda10 ordinals and reached41b990(flags2)
@@ -119,20 +134,44 @@ export function createNativeSceneMembership(world) {
   function sceneNotification(scene, offset, actor) {
     if (world?.notifyNativeSceneMembership !== undefined) return call("notifyNativeSceneMembership", scene, offset, actor);
     if (scene.field0?.address === 0x5b6930) return; // 4ad580 RET4
-    if ([0x5b590c, 0x5b7c54].includes(scene.field0?.address)) {
+    if ([0x5b590c, 0x5b7c54].includes(scene.field0?.address) || isNativeAdoptionAreaTable(scene.field0)) {
       if (offset === 0x28) return; // Area/Crib4ad580 RET4
       if (offset === 0x2c) {
         const current = object(world?.global66a810, "canonical global66a810").field4.fieldc;
         if (nil(current) || current !== scene) return; //4af990 guard
-        return call("removeNativeSceneActorGraphics", actor); //48d110
+        return world.removeNativeSceneActorGraphics===undefined?createNativeSceneGraphicsRemoval(world).remove(actor):call("removeNativeSceneActorGraphics", actor); //48d110
       }
+    }
+    if ((scene.field0===NATIVE_HART_TABLES.host || [0x5b9e64, 0x5bace4].includes(scene.field0?.address)) && [0x28, 0x2c].includes(offset)) {
+      //4a7e00 adjusts the embedded Host back to its Alpo owner.
+      const memory = nativeRuntimeMemoryFor(scene), raw = memory?.owner(scene);
+      const owner = raw ? createNativeActorStorage(memory, raw) : null;
+      if (!owner?.execution || owner.execution.field3430 !== scene) fail("owned Alpo Host receiver");
+      const cast = host => {
+        if (nil(host)) return null;
+        const heap = nativeRuntimeMemoryFor(host), allocation = heap?.owner(host);
+        const target = allocation && heap.bytes(allocation).length >= 0x3c6c ? createNativeActorStorage(heap, allocation) : owner;
+        return call("castNativeHost", target, host, "AlpoSprite");
+      };
+      if (!nil(cast(state(owner).field3b64))) {
+        const parent = cast(state(owner).field3b64);
+        call("invokeNativeSceneChildVirtual", parent, state(parent).field0, 0x1ac, 1);
+      }
+      const table = state(owner).field0;
+      if (table===NATIVE_HART_TABLES.root || isNativeAdoptionSpriteTable(table) || table?.address === 0x5bad18) return createNativeAlpoDrawPoint(owner, world).dirty(1);
+      return call("invokeNativeSceneChildVirtual", owner, table, 0x4c, 1);
     }
     call("notifyNativeSceneMembership", scene, offset, actor);
   }
   function actorNotification(actor, offset, scene) {
     const args = offset === 0x200 ? [scene, 0, 0] : [scene];
+    if(world?.notifyNativeActorSceneMembership===undefined && offset===0x1fc && (nativeStarterToyKind(state(actor).field0)||nativeAdoptionBallKind(state(actor).field0))) return createNativeToySceneMembership(world).added(actor,scene);
+    if(world?.notifyNativeActorSceneMembership===undefined && offset===0x200){
+      if(nativeStarterToyKind(state(actor).field0))return createNativeEdibleToySceneMembership(world).removed(actor,...args);
+      if(nativeAdoptionBallKind(state(actor).field0))return createNativeToySceneMembership(world).removedBall(actor,...args);
+    }
     if (world?.notifyNativeActorSceneMembership !== undefined) return call("notifyNativeActorSceneMembership", actor, offset, ...args);
-    if ([0x5b5510, 0x5bbe20].includes(state(actor).field0?.address)) {
+    if ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5bbe20, 0x5bad18].includes(state(actor).field0?.address) || (state(actor).field0===NATIVE_HART_TABLES.root||state(actor).field0===NATIVE_CURSOR_TABLES.root||isNativeAdoptionBackgroundTable(state(actor).field0)||nativeWeatherSpriteKind(state(actor).field0)||nativeWeatherParticleKind(state(actor).field0)) || isNativeAdoptionSpriteTable(state(actor).field0) || isNativeBreedVtable(state(actor).field0)) {
       const reference = object(state(actor)[offset === 0x200 ? "field3c2c" : "field3c3c"], "constructed held reference");
       if (nil(reference.fieldc)) return; // 4a7ef0/4a7e70 first actual branch
     }
@@ -146,9 +185,15 @@ export function createNativeSceneMembership(world) {
     if (!nil(scene)) {
       const adjusted = (signed(object(scene.field4, "scene virtual-base table").field4) + 4) | 0;
       if (reference.field0 === NATIVE_ALPO_CONSTRUCTION_VTABLES.attachment) {
-        const head = world?.resolveWorldSceneReferenceHead === undefined
-          ? object(scene[`field${adjusted.toString(16)}`], "constructed adjusted scene head")
-          : call("resolveWorldSceneReferenceHead", scene, adjusted);
+        let head;
+        if (world?.resolveWorldSceneReferenceHead !== undefined) head = call("resolveWorldSceneReferenceHead", scene, adjusted);
+        else {
+          const memory = nativeRuntimeMemoryFor(scene), raw = memory?.owner(scene);
+          const offset = raw ? memory.bytes(scene).byteOffset - memory.bytes(raw).byteOffset : 0;
+          head = offset === 0x3430
+            ? object(createNativeActorStorage(memory, raw).execution[`field${(offset + adjusted).toString(16)}`], "constructed Alpo virtual head")
+            : object(scene[`field${adjusted.toString(16)}`], "constructed adjusted scene head");
+        }
         links.link(reference, head);
       } else call("linkBallStateResource", reference, reference.field0, scene, adjusted);
     }
@@ -207,7 +252,7 @@ export function createNativeSceneMembership(world) {
   function unavailable(actor) {
     if (world?.isNativeSceneActorUnavailable !== undefined) return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
     const s = state(actor);
-    if ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20].includes(s.field0?.address)) return byte(s.flag1c8) !== 0;
+    if ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5bad18].includes(s.field0?.address) || (s.field0===NATIVE_HART_TABLES.root||s.field0===NATIVE_CURSOR_TABLES.root||isNativeAdoptionBackgroundTable(s.field0)||nativeWeatherSpriteKind(s.field0)||nativeWeatherParticleKind(s.field0)) || isNativeAdoptionSpriteTable(s.field0) || isNativeBreedVtable(s.field0) || nativeStarterToyKind(s.field0) || nativeAdoptionBallKind(s.field0)) return byte(s.flag1c8) !== 0;
     return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
   }
   // Reached flags=2 specialization, with the original capacity pre-reserve,
@@ -232,6 +277,30 @@ export function createNativeSceneMembership(world) {
       const childAfter = at(scene.field110, i);
       const nested = object(state(childAfter).field3430, "constructed nested Host");
       if (byte(nested.flag8) !== 0) enumerate(nested, vector);
+    }
+    return (signed(vector.field4) - before) | 0;
+  }
+  // 4c0c90 flags0: unlike flags2 this passes null slots to the predicate and
+  // never recurses through child Hosts. Source slot is captured AFTER the
+  // predicate, then retained across any output allocation callback.
+  function enumerateFlat(scene, vector, predicate) {
+    object(scene, "enumerated Host");
+    const count = signed(scene.field114), before = signed(vector.field4);
+    if (count === 0) return 0;
+    const capacity = Math.max((count + before) | 0, (before * 2) | 0);
+    if (capacity > signed(vector.field8)) reserve(vector, capacity);
+    byte(scene.flag109); //4c1039 still reads the fixed-slot flag before flag1 test
+    for (let i = 0; i < signed(scene.field114); i++) {
+      const value = at(scene.field110, i);
+      const result = predicate(value);
+      if (result?.then) fail("synchronous scene predicate");
+      if (result === undefined) fail("scene predicate result");
+      if (!nil(result) && result !== false) {
+        const source = scene.field110;
+        slot(source, i);
+        const out = appendSlot(vector, true);
+        put(out.output, out.index, at(source, i));
+      }
     }
     return (signed(vector.field4) - before) | 0;
   }
@@ -273,5 +342,23 @@ export function createNativeSceneMembership(world) {
     }
     release(output.field0);
   }
-  return { add, remove, collectOrdinals };
+  // Oberon::AddToCurrentArea4cdec0. Even transfer to the SAME current
+  // scene removes first; removal callbacks can replace the current scene.
+  function addToCurrent(manager, actor, index) {
+    const previous = attachment(actor).fieldc;
+    if (!nil(previous)) remove(previous, actor);
+    add(object(object(manager, "manager").field4, "current scene reference").fieldc, actor, index);
+    collectOrdinals(manager);
+    return actor;
+  }
+  // Oberon::MoveToArea4cdf00 captures the explicit target argument; unlike
+  // AddToCurrent it does not reload manager.current after removal callbacks.
+  function moveToArea(manager, actor, scene, index) {
+    const previous = attachment(actor).fieldc;
+    if (!nil(previous)) remove(previous, actor);
+    add(scene, actor, index);
+    collectOrdinals(manager);
+    return actor;
+  }
+  return { add, remove, collectOrdinals, addToCurrent, moveToArea, enumerateFlat, isActorUnavailable: unavailable };
 }
