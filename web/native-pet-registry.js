@@ -114,7 +114,7 @@ export function createNativePetRegistry(world,storage){
   for(const [vector,address]of [[descriptors,0x66aa00],[infos,0x66aa10]])for(const at of [0,4,8])Object.defineProperty(world,`global${(address+at).toString(16)}`,{
    configurable:true,enumerable:true,get:()=>vector[`field${at.toString(16)}`],set:value=>{vector[`field${at.toString(16)}`]=value;},
   });
-  Object.assign(world,hostServices);
+  Object.assign(world,hostServices);world.getNativePetRegistry=()=>api;
  }
- return {descriptors,infos,reserveDescriptors,reserveInfos,appendDescriptor,appendInfo,assignInfo,constructDescriptors,constructInfos,initializeDescriptors,initializeInfos,destroyDescriptors,destroyInfos,exitDescriptors,exitInfos,descriptorRows,infoRows,hostServices,bind};
+ const api={descriptors,infos,reserveDescriptors,reserveInfos,appendDescriptor,appendInfo,assignInfo,constructDescriptors,constructInfos,initializeDescriptors,initializeInfos,destroyDescriptors,destroyInfos,exitDescriptors,exitInfos,descriptorRows,infoRows,hostServices,bind};return api;
 }

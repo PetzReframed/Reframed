@@ -19,8 +19,13 @@ from petz.ui_assets import ToolboxAssets
 from petz.cursor import CursorAssets
 from petz.native_palette_resources import native_palette_sources
 from petz.native_state_name_resources import native_state_name_sources
+from petz.native_shell_media_resources import native_shell_media_sources
 from petz.native_texture_resources import native_startup_resource_packet
 from petz.native_adoption_resources import native_adoption_resource_packet
+from petz.native_family_room_resources import native_family_room_resource_packet
+from petz.native_family_room_toy_resources import native_family_room_toy_resource_packet
+from petz.native_case_resources import native_case_resource_packet
+from petz.native_case_toy_resources import native_case_toy_resource_packet
 from petz.native_sound_resources import native_sound_resource_packet
 from petz.native_font_transport import load_native_font_packet
 from petz.native_toy_resources import native_toy_resource_packet
@@ -130,6 +135,30 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/native-ballz-morphology.js": ("native-ballz-morphology.js", "text/javascript; charset=utf-8"),
           "/native-shell-timer.js": ("native-shell-timer.js", "text/javascript; charset=utf-8"),
           "/native-application-update.js": ("native-application-update.js", "text/javascript; charset=utf-8"),
+          "/native-application-construction.js": ("native-application-construction.js", "text/javascript; charset=utf-8"),
+          "/native-toy-pickup.js": ("native-toy-pickup.js", "text/javascript; charset=utf-8"),
+          "/native-pet-carry-baby.js": ("native-pet-carry-baby.js", "text/javascript; charset=utf-8"),
+          "/native-world-controller-construction.js": ("native-world-controller-construction.js", "text/javascript; charset=utf-8"),
+          "/native-runtime-initialization.js": ("native-runtime-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-runtime-catalog-scan.js": ("native-runtime-catalog-scan.js", "text/javascript; charset=utf-8"),
+          "/native-application-notice.js": ("native-application-notice.js", "text/javascript; charset=utf-8"),
+          "/native-runtime-catalog-storage.js": ("native-runtime-catalog-storage.js", "text/javascript; charset=utf-8"),
+          "/native-alpo-event-sound.js": ("native-alpo-event-sound.js", "text/javascript; charset=utf-8"),
+          "/native-runtime-area-file-filter.js": ("native-runtime-area-file-filter.js", "text/javascript; charset=utf-8"),
+          "/browser-runtime-filesystem.js": ("browser-runtime-filesystem.js", "text/javascript; charset=utf-8"),
+          "/browser-process-platform.js": ("browser-process-platform.js", "text/javascript; charset=utf-8"),
+          "/native-shell-media-resources.js": ("native-shell-media-resources.js", "text/javascript; charset=utf-8"),
+          "/browser-shell-bitmap-platform.js": ("browser-shell-bitmap-platform.js", "text/javascript; charset=utf-8"),
+          "/native-area-module-platform.js": ("native-area-module-platform.js", "text/javascript; charset=utf-8"),
+          "/native-runtime-module-platform.js": ("native-runtime-module-platform.js", "text/javascript; charset=utf-8"),
+          "/native-case-pet-popup.js": ("native-case-pet-popup.js", "text/javascript; charset=utf-8"),
+          "/native-case-icon-cache.js": ("native-case-icon-cache.js", "text/javascript; charset=utf-8"),
+          "/native-case-drop-target.js": ("native-case-drop-target.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-watch-fire-filter.js": ("native-family-room-watch-fire-filter.js", "text/javascript; charset=utf-8"),
+          "/native-plan-mark-territory.js": ("native-plan-mark-territory.js", "text/javascript; charset=utf-8"),
+          "/native-pet-territory.js": ("native-pet-territory.js", "text/javascript; charset=utf-8"),
+          "/native-shell-translation.js": ("native-shell-translation.js", "text/javascript; charset=utf-8"),
+          "/native-alpo-drop-targets.js": ("native-alpo-drop-targets.js", "text/javascript; charset=utf-8"),
           "/native-application-commands.js": ("native-application-commands.js", "text/javascript; charset=utf-8"),
           "/native-world-cursor.js": ("native-world-cursor.js", "text/javascript; charset=utf-8"),
           "/native-world-scene-changes.js": ("native-world-scene-changes.js", "text/javascript; charset=utf-8"),
@@ -154,6 +183,7 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/native-ballz-iris.js": ("native-ballz-iris.js", "text/javascript; charset=utf-8"),
           "/native-ballz-whiskers.js": ("native-ballz-whiskers.js", "text/javascript; charset=utf-8"),
           "/browser-message-platform.js": ("browser-message-platform.js", "text/javascript; charset=utf-8"),
+          "/browser-native-runtime-loop.js": ("browser-native-runtime-loop.js", "text/javascript; charset=utf-8"),
           "/native-social-candidate-query.js": ("native-social-candidate-query.js", "text/javascript; charset=utf-8"),
           "/browser-palette-platform.js": ("browser-palette-platform.js", "text/javascript; charset=utf-8"),
           "/native-adoption-area-lifecycle.js": ("native-adoption-area-lifecycle.js", "text/javascript; charset=utf-8"),
@@ -181,6 +211,10 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/native-weather-particles.js": ("native-weather-particles.js", "text/javascript; charset=utf-8"),
           "/native-pet-locomotion-adjustment.js": ("native-pet-locomotion-adjustment.js", "text/javascript; charset=utf-8"),
           "/native-pet-action-mapping.js": ("native-pet-action-mapping.js", "text/javascript; charset=utf-8"),
+          "/native-breed-vocal-actions.js": ("native-breed-vocal-actions.js", "text/javascript; charset=utf-8"),
+          "/native-breed-friendly-expression.js": ("native-breed-friendly-expression.js", "text/javascript; charset=utf-8"),
+          "/native-sprite-pixel-encoding.js": ("native-sprite-pixel-encoding.js", "text/javascript; charset=utf-8"),
+          "/browser-readonly-file-platform.js": ("browser-readonly-file-platform.js", "text/javascript; charset=utf-8"),
           "/browser-window-platform.js": ("browser-window-platform.js", "text/javascript; charset=utf-8"),
           "/native-pet-locomotion-case.js": ("native-pet-locomotion-case.js", "text/javascript; charset=utf-8"),
           "/native-host-children-query.js": ("native-host-children-query.js", "text/javascript; charset=utf-8"),
@@ -326,9 +360,49 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
           "/native-pet-event-dispatch.js": ("native-pet-event-dispatch.js", "text/javascript; charset=utf-8"),
           "/native-pet-target-removal.js": ("native-pet-target-removal.js", "text/javascript; charset=utf-8"),
           "/native-pet-cursor-interaction.js": ("native-pet-cursor-interaction.js", "text/javascript; charset=utf-8"),
+          "/native-pet-vocalization-selection.js": ("native-pet-vocalization-selection.js", "text/javascript; charset=utf-8"),
           "/native-pet-interaction-history.js": ("native-pet-interaction-history.js", "text/javascript; charset=utf-8"),
           "/native-pet-chew-selection.js": ("native-pet-chew-selection.js", "text/javascript; charset=utf-8"),
           "/native-family-room-construction.js": ("native-family-room-construction.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-lair.js": ("native-family-room-lair.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-initialization.js": ("native-family-room-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-behavior-registration.js": ("native-family-room-behavior-registration.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-background.js": ("native-family-room-background.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-background-phases.js": ("native-family-room-background-phases.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-toy-phases.js": ("native-family-room-toy-phases.js", "text/javascript; charset=utf-8"),
+          "/native-area-case-movement.js": ("native-area-case-movement.js", "text/javascript; charset=utf-8"),
+          "/native-case-restored-objects.js": ("native-case-restored-objects.js", "text/javascript; charset=utf-8"),
+          "/native-case-phases.js": ("native-case-phases.js", "text/javascript; charset=utf-8"),
+          "/native-case-drawing.js": ("native-case-drawing.js", "text/javascript; charset=utf-8"),
+          "/native-lair-phases.js": ("native-lair-phases.js", "text/javascript; charset=utf-8"),
+          "/browser-option-file-platform.js": ("browser-option-file-platform.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-lifecycle.js": ("native-family-room-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-resources.js": ("native-family-room-resources.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-toy-resources.js": ("native-family-room-toy-resources.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-toy-construction.js": ("native-family-room-toy-construction.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-picture-frame.js": ("native-family-room-picture-frame.js", "text/javascript; charset=utf-8"),
+          "/native-picture-frame-bitmap.js": ("native-picture-frame-bitmap.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-toy-initialization.js": ("native-family-room-toy-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-toy-factory.js": ("native-family-room-toy-factory.js", "text/javascript; charset=utf-8"),
+          "/native-toy-resource-initialization.js": ("native-toy-resource-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-download-filmstrip.js": ("native-download-filmstrip.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-toy-resource-inventory.js": ("native-family-room-toy-resource-inventory.js", "text/javascript; charset=utf-8"),
+          "/native-family-room-resource-inventory.js": ("native-family-room-resource-inventory.js", "text/javascript; charset=utf-8"),
+          "/native-case-construction.js": ("native-case-construction.js", "text/javascript; charset=utf-8"),
+          "/native-case-skin-loading.js": ("native-case-skin-loading.js", "text/javascript; charset=utf-8"),
+          "/native-case-skin-frames.js": ("native-case-skin-frames.js", "text/javascript; charset=utf-8"),
+          "/native-case-size.js": ("native-case-size.js", "text/javascript; charset=utf-8"),
+          "/native-case-button-frames.js": ("native-case-button-frames.js", "text/javascript; charset=utf-8"),
+          "/native-case-geometry.js": ("native-case-geometry.js", "text/javascript; charset=utf-8"),
+          "/native-case-options.js": ("native-case-options.js", "text/javascript; charset=utf-8"),
+          "/native-case-initialization.js": ("native-case-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-case-startup.js": ("native-case-startup.js", "text/javascript; charset=utf-8"),
+          "/native-case-toy-resource-inventory.js": ("native-case-toy-resource-inventory.js", "text/javascript; charset=utf-8"),
+          "/native-case-toy-resources.js": ("native-case-toy-resources.js", "text/javascript; charset=utf-8"),
+          "/native-case-toy-factory.js": ("native-case-toy-factory.js", "text/javascript; charset=utf-8"),
+          "/native-sprite-boundary.js": ("native-sprite-boundary.js", "text/javascript; charset=utf-8"),
+          "/native-case-resources.js": ("native-case-resources.js", "text/javascript; charset=utf-8"),
+          "/native-case-resource-inventory.js": ("native-case-resource-inventory.js", "text/javascript; charset=utf-8"),
           "/native-goal-stalk-filter.js": ("native-goal-stalk-filter.js", "text/javascript; charset=utf-8"),
           "/native-pet-target-motion.js": ("native-pet-target-motion.js", "text/javascript; charset=utf-8"),
           "/native-petz-info-tail-reading.js": ("native-petz-info-tail-reading.js", "text/javascript; charset=utf-8"),
@@ -1018,10 +1092,30 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     if parsed.query:
                         raise RequestError("Native state-name sources do not accept query parameters")
                     self.send_json(200, native_state_name_sources(store))
+                elif parsed.path == "/api/native-shell-media-sources":
+                    if parsed.query:
+                        raise RequestError("Native shell media sources do not accept query parameters")
+                    self.send_json(200, native_shell_media_sources(store))
                 elif parsed.path == "/api/native-adoption-resources":
                     if parsed.query:
                         raise RequestError("Native adoption resources do not accept query parameters")
                     self.send_json(200, native_adoption_resource_packet(store))
+                elif parsed.path == "/api/native-family-room-resources":
+                    if parsed.query:
+                        raise RequestError("Native Family Room resources do not accept query parameters")
+                    self.send_json(200, native_family_room_resource_packet(store))
+                elif parsed.path == "/api/native-case-resources":
+                    if parsed.query:
+                        raise RequestError("Native suitcase resources do not accept query parameters")
+                    self.send_json(200, native_case_resource_packet(store))
+                elif parsed.path == "/api/native-family-room-toy-resources":
+                    if parsed.query:
+                        raise RequestError("Native Family Room toy resources do not accept query parameters")
+                    self.send_json(200, native_family_room_toy_resource_packet(store))
+                elif parsed.path == "/api/native-case-toy-resources":
+                    if parsed.query:
+                        raise RequestError("Native suitcase toy resources do not accept query parameters")
+                    self.send_json(200, native_case_toy_resource_packet(store))
                 elif parsed.path.startswith("/api/native-sound-resources/"):
                     kind = parsed.path.removeprefix("/api/native-sound-resources/")
                     if parsed.query or kind not in ("cat", "dog", "common"):

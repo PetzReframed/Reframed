@@ -46,6 +46,9 @@ test('global66a820 and registry aliases share canonical bytes and never create a
   const actor = {}; f.manager.actors[1] = actor;
   assert.equal(f.heap.readPointer(allocation, 4), actor);
   assert.equal(f.manager.actorCount, 2);
+  assert.equal(f.world.global66a85c,allocation);assert.equal(f.world.global66a860,2);assert.equal(f.world.global66a864,2);
+  f.world.global66a860=1;assert.equal(new DataView(f.raw.buffer,f.raw.byteOffset).getInt32(0x50,true),1);
+  f.manager.field50=2;assert.equal(f.world.global66a860,2);
   f.ops.destroy(f.manager);
 });
 test('native constructor exception unwinds only completed vectors; host failure retains reached allocations', () => {

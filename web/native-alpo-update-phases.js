@@ -1,3 +1,4 @@
+import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativeActorPointers} from './native-actor-storage.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
@@ -68,7 +69,7 @@ export function createNativeAlpoUpdatePhases(actor,world,updateScenePhase,invoke
     if(s.field3c38===global('global66a338')&&byte(shell().flag2da)===0){
      virtual(actor,0x220,null,0);call('setNativeAlpoInputCursor',global('global663238'),0);
      const mouse=shell(),old=shell(),dy=(mouse.field2fc-old.field304)|0,dx=(mouse.field2f8-old.field300)|0;
-     virtual(actor,0x298,views.record(12,8),dx,dy);
+     virtual(actor,0x298,views.record(12,16),dx,dy);
      const bytes=heap.bytes(actor),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
      const speed=()=>view.getFloat64(0x3bd0,true),setSpeed=value=>view.setFloat64(0x3bd0,value,true);
      if(speed()<0.5&&speed()>-0.5)setSpeed(0);
@@ -77,7 +78,8 @@ export function createNativeAlpoUpdatePhases(actor,world,updateScenePhase,invoke
       const scene=s.field3b64,output=createNativeWorldFrameOutput(world);
       for(const at of [12,16,20])views.pointers.add(at);
       output.constructPredicate(predicate);predicateLive=true;
-      call('enumerateNativeAlpoInputDropTargets',scene,vector,predicate,4,0); //41b990
+      if(world.enumerateNativeAlpoInputDropTargets===undefined)createNativeSceneCandidateQuery(new Proxy(world,{get(target,name){if(name==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const value=Reflect.get(target,name,target);return typeof value==='function'?value.bind(world):value;}})).query(scene,vector,predicate,4); //41b990
+      else call('enumerateNativeAlpoInputDropTargets',scene,vector,predicate,4,0);
       predicateLive=false;output.destroyPredicate(predicate);
       for(let index=(vector.field4-1)|0;index>=0;index--){
        let target=nativeActorPointers(vector.field0)[index];

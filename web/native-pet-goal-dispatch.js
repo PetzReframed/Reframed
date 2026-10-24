@@ -1,5 +1,6 @@
 import {createNativePlanCatMoment} from './native-plan-cat-moment.js';
 import {createNativePlanSSBringProp} from './native-plan-ss-bring-prop.js';
+import {createNativePlanMarkTerritory} from './native-plan-mark-territory.js';
 import {createNativeGoalManagerPlanControl} from './native-goal-manager-plan-control.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativePetCandidateSelection} from './native-pet-candidate-selection.js';
@@ -75,9 +76,11 @@ export function createNativePetGoalDispatch(world) {
     if (descriptor === null) return;
     if (descriptor === undefined) throw new Error(`Native goal registry read outside initialized storage: ${mapped}.`);
     if (address(descriptor.field0) === 0x5be538) return executeIdleGoal(owner,token);
+    if (address(descriptor.field0) === 0x5be628) return executeMarkTerritoryGoal(owner,token);
     if (address(descriptor.field0) === 0x5be72c) return executePauseGoal(owner,token);
     if (address(descriptor.field0) === 0x5be934) return executeSSBringPropGoal(owner,token);
     if (address(descriptor.field0) === 0x5be948) return executeSSIdleGoal(owner, token);
+    if(typeof world.executeNativeGoalVirtual!=="function")throw Error(`Native goal dispatch requires executeNativeGoalVirtual (id${mapped}, table0x${Number(address(descriptor.field0)).toString(16)}).`);
     return call("executeNativeGoalVirtual", descriptor, owner, token);
   }
   function dispatchPlan(owner, plan) {
@@ -88,9 +91,11 @@ export function createNativePetGoalDispatch(world) {
     if (descriptor === null) return;
     if (descriptor === undefined) throw new Error(`Native plan registry read outside initialized storage: ${mapped}.`);
     if (address(descriptor.field0) === 0x5beb68) return createNativePlanCatMoment(world).execute(owner,plan);
+    if (address(descriptor.field0) === 0x5bed78) return createNativePlanMarkTerritory(world).execute(owner,plan);
     if (address(descriptor.field0) === 0x5bed98) return executeMetascriptPlan(owner,plan);
     if (address(descriptor.field0) === 0x5befe8) return createNativePlanSSBringProp(world).execute(owner,plan);
     if (address(descriptor.field0) === 0x5beff8) return executeSSIdlePlan(owner, plan);
+    if(typeof world.executeNativePlanVirtual!=="function")throw Error(`Native goal dispatch requires executeNativePlanVirtual (id${mapped}, table0x${Number(address(descriptor.field0)).toString(16)}, phase${plan.field38}).`);
     return call("executeNativePlanVirtual", descriptor, owner, plan);
   }
   // PlanMetascript5604e0..56067b, including native phase jump tables.
@@ -194,6 +199,12 @@ export function createNativePetGoalDispatch(world) {
     if (status === 0) token.field44 = 91;
     else if (status > 2 && status <= 4) token.field34 = 5;
   }
+  // GoalMarkTerritory542f90..542fc0: captures status before the flag write.
+  function executeMarkTerritoryGoal(owner,token) {
+    const status=token.field34;token.flag139=1;
+    if(status===0)token.field44=51;
+    else if(status>2&&status<=4)token.field34=5;
+  }
   function locomoteToPoint(owner, x, y) {
     owner.execution.field3cc4 = x;
     owner.execution.field3cc8 = y;
@@ -251,5 +262,5 @@ export function createNativePetGoalDispatch(world) {
     } else if (remainder === 3) managerVirtual(owner, 0x58);
   }
   return Object.freeze({ dispatchGoal, dispatchPlan, dispatchPettingGoal: dispatchGoal,
-    dispatchPettingPlan: dispatchPlan, executeMetascriptPlan, executePauseGoal, executeIdleGoal, executeSSBringPropGoal, executeSSIdleGoal, executeSSIdlePlan, locomoteToPoint });
+    dispatchPettingPlan: dispatchPlan, executeMetascriptPlan, executePauseGoal, executeIdleGoal, executeMarkTerritoryGoal, executeSSBringPropGoal, executeSSIdleGoal, executeSSIdlePlan, locomoteToPoint });
 }

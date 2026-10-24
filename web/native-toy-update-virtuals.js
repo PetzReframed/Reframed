@@ -1,3 +1,9 @@
+import {createNativeAlpoDropTargets} from './native-alpo-drop-targets.js';
+import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
+import {createNativeToyPickup} from './native-toy-pickup.js';
+import {createNativeReferenceLink} from './native-reference-link.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
@@ -11,8 +17,21 @@ const midpoint=(a,b)=>{const value=(a+b)|0;return ((value-(value>>31))|0)>>1;};
 export function createNativeToyUpdateVirtuals(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native toy update requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native toy update requires synchronous ${name}.`);return result;};
  function virtual(actor,table,slot,...args){
-  if(nativeAdoptionBallKind(table)||nativeStarterToyKind(table)){
+  if(slot===0x1bc||slot===0x1a4)return createNativeAlpoDropTargets(world,virtual).invoke(actor,table,slot,...args);
+  if(nativeAdoptionBallKind(table)||nativeStarterToyKind(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)){
    const s=actor.execution,views=createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor);
+   if(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)){
+    if(slot===0x2ac)return createNativeAlpoEventSound(world,virtual).surface(actor);
+    if(slot===0x2a8){const kind=nativeFamilyRoomToyKind(table),event=args[0];if(!(kind==='clock'&&(event===5||event===7))&&!(kind==='brush'&&event===5)&&!(kind==='post'&&event===8)&&!(isNativePictureFrameTable(table)&&event===5))return createNativeAlpoEventSound(world,virtual).handle(actor,...args);}
+    if(slot===0x198)return createNativeToyPickup(world,virtual).pickup(actor,...args);
+    if(slot===0x19c&&!isNativePictureFrameTable(table)&&nativeFamilyRoomToyKind(table)!=='clock')return createNativeToyPickup(world,virtual).release(actor,...args);
+    if(slot===0x18c)return s['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)];
+    if(slot===0x208)return createNativeAlpoDrawPoint(actor,world).clip();
+    if(slot===0x220)return setNativeAlpoHolder(actor,world,...args);
+    if(slot===0x298)return setNativeAlpoVelocity(actor,...args);
+    if(slot===0x180)return s.field366c; //4206a0
+    if(slot===0x194&&!isNativePictureFrameTable(table))return; //405ce0 RET
+   }
    if(slot===0x28)return views.record(0x140,16);
    if(slot===0x34){const out=args[0],x=midpoint(s.field148,s.field140),y=midpoint(s.field144,s.field14c);out.field0=x;out.field4=y;return out;}
    if(slot===0x48)return createNativeAlpoDrawPoint(actor,world).forwardDirty(slot,...args);
@@ -24,7 +43,35 @@ export function createNativeToyUpdateVirtuals(world){
    if(slot===0x1d8)return s.flag3b9c;
    if(slot===0x1f8)return createNativeToySceneMembership(world).refresh(actor);
   }
+  if(world.invokeUnknownNativeToyUpdateVirtual===undefined)throw Error(`Native toy update requires invokeUnknownNativeToyUpdateVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)}).`);
   return call('invokeUnknownNativeToyUpdateVirtual',actor,table,slot,...args);
  }
  return virtual;
+}
+
+export function setNativeAlpoHolder(actor,world,holderArg,pendingArg){
+ const s=actor.execution;
+ const holder=nil(holderArg)?null:holderArg,pending=nil(pendingArg)?null:pendingArg,links=createNativeReferenceLink(world);
+     const cursor=world.global66a338,previous=s.field3c38,globalRef=world.global66a088,bytes=nativeRuntimeMemoryFor(actor).bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+     if(cursor===undefined||globalRef===undefined)throw Error('Native toy holder requires live cursor and owning interaction reference.');
+     const clear=ref=>{if(ref.field4!==ref)links.detach(ref);ref.fieldc=null;};
+     if(previous===cursor&&!nil(globalRef.fieldc))clear(globalRef);
+     if(holder===world.global66a338){
+      if(globalRef.fieldc!==actor)links.assign(globalRef,actor);
+      const old=s.field3b6c;data.setUint8(0x3bc0,0);s.field3b70=old;s.field3b6c=10000;data.setUint8(0x3b78,1);
+      const ref=s.field3b7c;if(!nil(ref.fieldc))clear(ref);s.field3b8c=-1;
+     }
+     if(holder===null)s.field3b6c=s.field3b70;else{data.setUint8(0x3b9e,0);s.field3c10=1;}
+     links.assign(s.field3c2c,holder);links.assign(s.field3c4c,pending);return s.field3c38;
+}
+
+//4a89e0, shared Alpo velocity conversion and POINT(double,double) result.
+export function setNativeAlpoVelocity(actor,out,x,y){
+ const bytes=nativeRuntimeMemoryFor(actor).bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),result=new DataView(new ArrayBuffer(16));
+     data.setFloat64(0x3bd0,Math.sqrt(x*x+y*y),true);data.setFloat64(0x3bd8,x===0&&y===0?0:Math.atan2(Math.fround(y),x),true);
+     for(const offset of [0x3be0,0x3be8,0x3be4,0x3bec])data.setUint32(offset,0,true);
+     result.setFloat64(0,x,true);result.setFloat64(8,y,true);const memory=nativeRuntimeMemoryFor(out);
+     if(memory){const raw=memory.bytes(out,0,16),view=new DataView(raw.buffer,raw.byteOffset,16);for(const offset of[0,4,8,12])view.setUint32(offset,result.getUint32(offset,true),true);}
+     else for(const offset of[0,4,8,12])out['field'+offset.toString(16)]=result.getUint32(offset,true);
+     return out;
 }

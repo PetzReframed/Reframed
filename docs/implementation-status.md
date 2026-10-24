@@ -23,9 +23,11 @@ script execution, rendering and audio.
 - All 32 original breed factories have source-backed construction and startup
   dispatch. The Alley Cat integration fixture loads original model, texture,
   script and sound resources.
-- The pet/world browser regression completes 100 simulation ticks, including
-  entrance movement, layered playback, Pause-goal execution, Canvas publication
-  and original audio through Web Audio.
+- The pet/world browser regression completes 200 simulation ticks, including
+  entrance movement, layered playback, Pause-goal execution, autonomous
+  selection, later locomotion and vocalization. With networking disabled after
+  initialization, it publishes 191 Canvas updates and plays three original
+  sounds through Web Audio without gameplay requests to the server.
 - All three Adoption Center modes complete room transition, foreground rendering
   and 20 top-level game updates. Tests cover the original starter toys, controls,
   text, 320 weather particles, ambient audio and admission timer reset with an
@@ -46,6 +48,42 @@ script execution, rendering and audio.
   filters for all 107 original goal descriptors. Remaining target-class
   dependencies, action/plan execution and persistent effects are explicit
   integration boundaries.
+- Family Room resources, Area construction and initialization coordination are
+  source-backed. Both original Lair actors initialize in the shared world with
+  real Filmstrip data and balanced resource leases. All five background actors
+  load their original sprites, sounds and settings in the shared world. The
+  six starter-toy module factories construct their native owners; the picture
+  frame completes initialization with its original sprites, sounds, settings
+  and rendered fallback picture. Integrated room construction loads the
+  suitcase catalog, starter toys and ledges in all three modes: six/four/eight
+  room actors, including two/zero/two Lairs. The original room transition
+  restores the pet, places the suitcase and initializes the background actors,
+  producing fourteen/twelve/sixteen active scene children. All three modes
+  complete construction, transition and 20 full world updates in Edge with
+  networking disabled after resource loading. The restored pet advances on
+  every update, its delay expires and
+  the native renderer publishes the original room into a 640x480 Canvas.
+  A separate original-resource interaction fixture completes pillow pickup and
+  release in Node and offline Edge modes 0/1. It exercises native input,
+  cursor/toy references, pet events 2/3, Canvas and two original sounds through
+  Web Audio, with balanced temporary storage and no gameplay requests. Mode 2
+  reaches the unresolved Blue Pillow drop-target callback `4a0460`.
+  Sustained room gameplay remains an integration dependency.
+- Suitcase construction and skin loading use the original storage and resource
+  ownership. Decoding the 47 generated skin frames reproduces the original BMP
+  pixels exactly. Original startup initializes the suitcase and Door, loads
+  the seven cat, six dog or eight combined default toy thumbnails, and persists
+  its settings in browser storage. Large settings use the original auxiliary
+  file path through a browser storage adapter. The original populated suitcase
+  renders its skin, labels, catalog thumbnails and Door into owned destination
+  pixels. Inventory interaction and application workflows remain incomplete.
+- Full Shell startup `4795c0` passes in all three modes against a bounded
+  original catalog: eight suitcase toys, Family Room, Adoption Center, Alley Cat
+  and Dalmatian. The checks include the six general/sound modules, original
+  menu bitmaps and labels, options, catalog parsing/sorting, an empty adopted-pet
+  registry and teardown. Application initialization remains separate; recovered
+  translation loading, command-line parsing and hidden-window coordination have
+  component tests, while browser window creation dependencies remain explicit.
 
 These checks establish bounded runtime compositions. They do not establish
 complete gameplay, application timer ownership, populated-save admission or

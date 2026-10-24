@@ -62,6 +62,20 @@ class NativeGoalInsertionEvidenceTests(unittest.TestCase):
         self.assertEqual(self.read(0x5201C6, 18), bytes.fromhex(
             "bb4b000000578b008bf93bc30f853d010000"))
 
+    def test_all32_breeds_inherit_original_priority_adjustment(self):
+        from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
+        NativeBreedStartupValuesTests.setUpClass()
+        audit = NativeBreedStartupValuesTests()
+        for row, module, original in audit.modules():
+            with self.subTest(module=row['name']):
+                self.assertEqual(sha256(original).hexdigest(), row['sha256'])
+                pointer = struct.unpack('<I', module.get_data(row['vtableRva'] + 0x2e4, 4))[0]
+                code = module.get_data(pointer - 0x10000000, 6)
+                self.assertEqual(code[:2], b'\xff\x25')
+                iat = struct.unpack('<I', code[2:])[0]
+                entry = next(item for dll in module.DIRECTORY_ENTRY_IMPORT for item in dll.imports if item.address == iat)
+                self.assertEqual(audit.exports[entry.ordinal][1], 0x5201c0)
+
     def test_duplicate_first_target_only_id10_exemption_and_advance_after_delete(self):
         self.assertEqual(self.read(0x51B81A, 57), bytes.fromhex(
             "8b4e148b53048d040f8b4c0f043bca75198b50148b43143bd0750f83f90a740a"

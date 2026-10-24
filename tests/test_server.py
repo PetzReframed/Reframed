@@ -86,13 +86,42 @@ class ServerTests(unittest.TestCase):
     def test_native_startup_import_dependencies_are_served(self):
         pending = ["/native-pet-bootstrap.js", "/native-breed-construction.js", "/native-shell-construction.js",
                    "/native-area-construction.js", "/native-cursor-construction.js", "/native-petz-info-owned-destruction.js",
-                   "/native-lnz-destruction.js", "/native-shell-timer.js", "/native-breed-load-info.js",
+                   "/native-lnz-destruction.js", "/native-shell-timer.js", "/native-application-construction.js", "/native-breed-load-info.js",
                    "/native-banner-crt.js", "/native-adoption-resources.js",
                    "/native-adoption-sprite-initialization.js", "/native-download-area-loading.js",
                    "/native-adoption-area-initialization.js", "/native-toy-resources.js", "/browser-surface-platform.js",
-                   "/browser-message-platform.js", "/browser-palette-platform.js", "/native-display-surface.js",
+                   "/browser-message-platform.js", "/browser-native-runtime-loop.js", "/browser-palette-platform.js", "/native-display-surface.js",
                    "/native-starter-toy-factory.js", "/native-download-registry.js", "/native-download-loading.js",
-                   "/native-pet-registry-loading.js"]
+                   "/native-pet-registry-loading.js", "/native-family-room-resources.js",
+                   "/native-family-room-construction.js", "/native-family-room-initialization.js",
+                   "/native-family-room-toy-resources.js",
+                   "/native-case-construction.js", "/native-case-resources.js",
+                   "/native-case-skin-loading.js", "/native-case-skin-frames.js",
+                   "/native-case-startup.js", "/native-case-toy-resources.js", "/native-case-toy-factory.js",
+                   "/native-family-room-picture-frame.js", "/native-family-room-toy-factory.js",
+                   "/browser-option-file-platform.js", "/browser-system-time.js",
+                   "/native-area-case-movement.js", "/native-lair-phases.js",
+                   "/native-family-room-toy-phases.js", "/native-family-room-background-phases.js",
+                   "/native-toy-pickup.js",
+                   "/native-pet-carry-baby.js", "/native-world-controller-construction.js",
+                   "/native-runtime-initialization.js",
+                   "/native-runtime-catalog-scan.js",
+                   "/native-application-notice.js",
+                   "/native-runtime-catalog-storage.js",
+                   "/native-alpo-event-sound.js",
+                   "/native-runtime-area-file-filter.js",
+                   "/browser-runtime-filesystem.js", "/native-area-module-platform.js",
+                   "/browser-process-platform.js",
+                   "/native-shell-media-resources.js",
+                   "/browser-shell-bitmap-platform.js",
+                   "/native-runtime-module-platform.js",
+                   "/native-case-pet-popup.js",
+                   "/native-case-icon-cache.js",
+                   "/native-case-drop-target.js",
+                   "/native-family-room-watch-fire-filter.js", "/native-alpo-drop-targets.js",
+                   "/native-plan-mark-territory.js",
+                   "/native-sprite-boundary.js", "/browser-readonly-file-platform.js",
+                   "/native-family-room-behavior-registration.js", "/native-family-room-background.js"]
         visited = set()
         while pending:
             route = pending.pop()
@@ -579,6 +608,23 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing converted fonts"})
 
+    def test_native_shell_media_sources_contract(self):
+        payload = {"format": "petz-native-shell-media-v1", "resources": []}
+        with patch("petz.server.native_shell_media_sources", return_value=payload) as packet:
+            with self.fetch("/api/native-shell-media-sources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-shell-media-sources?path=private", 400),
+                               ("/api/native-shell-media-sources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_shell_media_sources", side_effect=AssetError("Missing shell bitmap")):
+            with self.fetch("/api/native-shell-media-sources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing shell bitmap"})
+
     def test_native_adoption_resources_contract(self):
         payload = {"version": 1, "scope": "adoption-startup-resources", "modules": []}
         with patch("petz.server.native_adoption_resource_packet", return_value=payload) as packet:
@@ -612,6 +658,57 @@ class ServerTests(unittest.TestCase):
             with self.fetch("/api/native-family-room-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing Family Room resource"})
+
+    def test_native_family_room_toy_resources_contract(self):
+        payload = {"version": 1, "scope": "family-room-toy-resources", "modules": []}
+        with patch("petz.server.native_family_room_toy_resource_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-family-room-toy-resources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-family-room-toy-resources?path=private", 400),
+                               ("/api/native-family-room-toy-resources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_family_room_toy_resource_packet", side_effect=AssetError("Missing Family Room toy")):
+            with self.fetch("/api/native-family-room-toy-resources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing Family Room toy"})
+
+    def test_native_case_resources_contract(self):
+        payload = {"version": 1, "scope": "case-startup-resources", "modules": [], "files": []}
+        with patch("petz.server.native_case_resource_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-case-resources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-case-resources?path=private", 400),
+                               ("/api/native-case-resources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_case_resource_packet", side_effect=AssetError("Missing suitcase resource")):
+            with self.fetch("/api/native-case-resources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing suitcase resource"})
+
+    def test_native_case_toy_resources_contract(self):
+        payload = {"version": 1, "scope": "case-toy-resources", "modules": []}
+        with patch("petz.server.native_case_toy_resource_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-case-toy-resources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-case-toy-resources?path=private", 400),
+                               ("/api/native-case-toy-resources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_case_toy_resource_packet", side_effect=AssetError("Missing suitcase toy")):
+            with self.fetch("/api/native-case-toy-resources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing suitcase toy"})
 
     def test_native_toy_resources_contract(self):
         payload = {"version": 1, "scope": "adoption-toy-resources", "modules": []}

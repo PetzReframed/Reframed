@@ -1,10 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {createNativeBreedStartupValues,NATIVE_BREED_STARTUP_EVIDENCE} from '../web/native-breed-startup-values.js';
 import {createNativePetLocomotionVirtuals} from '../web/native-pet-locomotion-virtuals.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {NATIVE_AREA_TABLES} from '../web/native-area-construction.js';
 const table={address:0x5b7e28},foreign={};
+
+test('follow-up action queues each opening before publishing the captured request',()=>{
+ for(const[requested,opening]of[[103,102],[106,105],[109,108],[112,111],[104,null],[-1,null],[0,null]]){
+  const f=fixture();f.actor.execution.field3dbc=0;f.shell.field30={};const calls=[];
+  f.world.invokeUnknownNativePetLocomotionVirtual=(a,t,slot,...args)=>{assert.equal(a.execution.field3dbc,0);calls.push([slot,...args]);a.execution.field3dbc=999;};
+  f.api.invoke(f.actor,table,0x564,requested);
+  assert.deepEqual(calls,opening===null?[]:[[0x8c8,opening,1,1]]);
+  assert.equal(f.actor.execution.field3dbc,requested);
+ }
+ const f=fixture();f.actor.execution.field3dbc=7;f.api.invoke(f.actor,table,0x564,103);assert.deepEqual(f.events,[]);
+ f.actor.execution.field3dbc=0;f.shell.field30=null;f.api.invoke(f.actor,table,0x564,103);assert.equal(f.actor.execution.field3dbc,0);
+ f.world.getShell=()=>{f.actor.execution.field3dbc=77;return{field30:{}};};
+ f.world.invokeUnknownNativePetLocomotionVirtual=()=>{throw Error('queue failed');};
+ assert.throws(()=>f.api.invoke(f.actor,table,0x564,103),/queue failed/);assert.equal(f.actor.execution.field3dbc,77);
+});
+
+test('all32 module-owned follow-up getters retain their concrete constants', {skip:!process.env.PETZ_GAME_DIR},async()=>{
+ const expected103=['B+W Shorthair.cat','Bunny.cat','Bulldog.dog','German Shepherd.dog','Papillon.dog','Pug.dog'];
+ for(const row of NATIVE_BREED_STARTUP_EVIDENCE){
+  const data=readFileSync(join(process.env.PETZ_GAME_DIR,'Resource',row.name.endsWith('.cat')?'Catz':'Dogz',row.name));
+  const binding=await createNativeBreedStartupValues({},data,{}),f=fixture();
+  assert.equal(f.api.invoke(f.actor,binding.vtable,0x570),expected103.includes(row.name)?103:['Siamese.cat','Poodle.dog'].includes(row.name)?106:0,row.name);
+ }
+ const f=fixture();assert.equal(f.api.invoke(f.actor,table,0x570),0);
+});
 function fixture(){
  const events=[],actor={execution:{field0:foreign,field3e04:20,field3e08:20,field3de4:null,field3ef4:null,field3d84:0,field3da4:7}},nil={},point={field0:50,field4:50};
  actor.execution.field3dd4=nil;

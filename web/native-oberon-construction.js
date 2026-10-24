@@ -88,6 +88,7 @@ export function bindNativeOberonGlobals(world, manager) {
     get: () => world.global66a810.field4.fieldc,
     set: value => { world.global66a810.field4.fieldc = value; },
   });
+  for(const [global,field] of [['global66a85c','field4c'],['global66a860','field50'],['global66a864','field54']])Object.defineProperty(world,global,{configurable:true,enumerable:true,get:()=>world.global66a810[field],set:value=>{world.global66a810[field]=value;}});
   return manager;
 }
 

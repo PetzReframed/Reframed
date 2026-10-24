@@ -1,3 +1,10 @@
+import {createNativeAreaCaseMovement} from './native-area-case-movement.js';
+import {isNativeLairTable} from './native-family-room-lair.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
+import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
+import {createNativeFamilyRoomLifecycle} from './native-family-room-lifecycle.js';
 import {createNativeAreaSavedPets} from './native-area-saved-pets.js';
 import {createNativeAreaLookup} from './native-area-lookup.js';
 import {createNativeAreaWeather} from './native-area-weather.js';
@@ -28,7 +35,7 @@ import {NATIVE_AREA_TABLES} from './native-area-construction.js';
 // retain published owners. Exit owns its temporary vector across native EH.
 export function createNativeAreaActivation(world){
  const fail=n=>{throw new Error(`Native Area activation requires ${n}.`);};
- const defaults={...createNativeWorldBackdrop(world).hostServices,...createNativeAreaAnimation(world).hostServices,...createNativeAreaWeather(world).hostServices};
+ const defaults={...createNativeAreaCaseMovement(world).hostServices,...createNativeWorldBackdrop(world).hostServices,...createNativeAreaAnimation(world).hostServices,...createNativeAreaWeather(world).hostServices};
  const call=(n,...args)=>{if(world[n]===undefined&&defaults[n])return defaults[n](...args);if(typeof world[n]!=='function')fail(n);const value=world[n].call(world,...args);if(value?.then)fail(`synchronous ${n}`);return value;};
  const nil=x=>x===null||x===0,native=e=>Number.isInteger(e?.nativeCode);
  //66a0c8 is also exposed as the shared20-byte RECT/options view by
@@ -42,8 +49,8 @@ export function createNativeAreaActivation(world){
  function allocate(size){const p=call('allocateNativePetConstruction',Math.max(size>>>0,1));if(nil(p)){const error=call('getRawMemoryErrorState');error.parameter=String(size|0);error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('PetzAlloc failed.'),{nativeCode:error.code,parameter:error.parameter});}heap(p).bytes(p).fill(0);return p;}
  function construct(size,body){const p=allocate(size);try{return body(p);}catch(e){if(native(e))release(p);throw e;}}
  function invoke(receiver,slot,...args){const table=receiver.field0;
-  const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address),toy=nativeStarterToyKind(table)||nativeAdoptionBallKind(table);
-  const actor=pet||toy||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||table?.address===0x5bbe20;
+  const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address),toy=nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table);
+  const actor=pet||toy||isNativeLairTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||table?.address===0x5bbe20;
   if(actor){
    if(slot===0x1b0)return; //4098f0 bare RET.
    if(slot===0x10)return Number(pet);
@@ -51,7 +58,9 @@ export function createNativeAreaActivation(world){
    if(slot===0x20)return Number(Boolean(toy));
    if(slot===0x18c)return receiver[`field${(0x3ac4+(args[0]|0)*4).toString(16)}`];
   }
-  const download=table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table);
+  const family=isNativeFamilyRoomAreaTable(table);
+  if(family&&[0x3c,0x40,0x54,0x70,0x74,0x78,0x7c,0x84,0x8c].includes(slot))return createNativeFamilyRoomLifecycle(world).invoke(receiver,table,slot,...args);
+  const download=family||table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table);
   if(download&&slot===0x9c)return loadBitmaps(receiver);
   if(download&&slot===0x58)return placeWindow(receiver,args[0]);
   if(download&&slot===0x108)return showWindow();
@@ -167,8 +176,8 @@ export function createNativeAreaActivation(world){
   const vector={field0:allocate(0),field4:0,field8:0};let predicate=null;
   try{
    predicate=frames.constructPredicate({},0);predicate.field0=Object.freeze({address:0x5a799c});
-   const registry=world.global66a85c;if(!registry)fail('constructed global66a85c registry');
-   const projected={get field110(){return registry.field0;},get field114(){return registry.field4;},flag109:0};
+   if(world.global66a85c===undefined||!Number.isInteger(world.global66a860))fail('constructed global66a85c registry');
+   const projected={get field110(){return world.global66a85c;},get field114(){return world.global66a860;},flag109:0};
    const scenes=createNativeSceneMembership(world),adapter=new Proxy(world,{get(target,key){
     if(key==='invokeNativeSceneCandidateActorVirtual')return (actor,table,slot)=>slot===0x68?scenes.isActorUnavailable(actor):call('invokeNativeAreaActivationVirtual',actor.execution,table,slot);
     if(key==='invokeNativeSceneCandidatePredicate')return (filter,table,slot,actor)=>{if(table?.address!==0x5a799c||slot!==0xc)return call('invokeNativeSceneCandidatePredicate',filter,table,slot,actor);if(nil(actor)||scenes.isActorUnavailable(actor))return null;return (Number(invoke(actor.execution,0x1c))&255)?actor:null;};

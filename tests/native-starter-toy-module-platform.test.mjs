@@ -37,3 +37,5 @@ test('original packets parse then acquire and construct all four native actors t
  // These actors and their native Small libraries intentionally remain alive.
  assert.ok(heap.diagnostics().allocatedBytes>0);
 });
+
+test('catalog export bridge rejects forged tokens and unacquired modules before dispatch',async()=>{const provider=await createNativeToyResourcesFromPayload({payload}),factory=createNativeStarterToyFactory({}),platform=createNativeStarterToyModulePlatform({provider,factory,resourceRoot:'C:\\Petz\\Resource'}),h=platform.hostServices,module=provider.modules[0],entry=factory.getProcAddress(module,'GetLoadInfo');assert.throws(()=>h.invokeNativeCatalogLoadInfoExport(module,entry),/acquired original/);h.loadLibraryA('C:\\Petz\\Resource\\'+module.container.replaceAll('/','\\'));assert.throws(()=>h.invokeNativeCatalogLoadInfoExport(module,{...entry}),/captured canonical/);h.freeLibrary(module);assert.equal(platform.diagnostics().outstandingModules,0);});

@@ -1,0 +1,209 @@
+import {createNativeCasePetPopup} from './native-case-pet-popup.js';
+import {createNativeApplicationNotice} from './native-application-notice.js';
+import {setNativeAlpoHolder,setNativeAlpoVelocity} from './native-toy-update-virtuals.js';
+import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-background-phases.js';
+import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {nativeLoadInfoRows} from './native-breed-load-info.js';
+import {createNativeDownloadLoading} from './native-download-loading.js';
+import {createNativeSceneMembership} from './native-scene-membership.js';
+import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeCaseSize} from './native-case-size.js';
+import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
+import {createNativeReferenceLink} from './native-reference-link.js';
+import {createNativeDoorUpdate} from './native-door-update.js';
+import {NATIVE_CASE_TABLES} from './native-case-construction.js';
+import {createNativePetUpdatePhases} from './native-pet-update-phases.js';
+import {createNativePetUpdate} from './native-pet-update.js';
+import {createNativeCaseGeometry} from './native-case-geometry.js';
+import {createNativeCaseOptions} from './native-case-options.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
+import {createNativeTextureBitmap} from './native-texture-bitmap.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+// Case Host history4e4e80..4e4fc2 and run4e2020..4e2083.
+// Input4e17a0 includes native inventory/button interaction. Reached platform
+// dialogs, download casts and manager command consumers remain explicit.
+export function createNativeCasePhases(world,updateScenePhase){
+ const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Case phases require ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Case phases require synchronous ${name}.`);return r;};
+ const use=(name,body,...args)=>world[name]===undefined?body(...args):call(name,...args);
+ function root(actor,table,slot,...args){
+  if(world.invokeNativeCasePhaseVirtual!==undefined)return call('invokeNativeCasePhaseVirtual',actor,table,slot,...args);
+  if(slot===0x13c&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return actor.execution.flag3e0c;
+  if(table===NATIVE_CASE_TABLES.root){
+   const s=actor.execution;
+   if(slot===0x28)return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),nativeRuntimeMemoryFor(actor).owner(actor)).record(0x140,16);
+   if(slot===0x194)return; //405ce0 RET
+   if(slot===0x180)return s.field366c;
+   if(slot===0x18c)return s['field'+(0x3ac4+Math.imul(args[0]|0,4)).toString(16)];
+   if(slot===0x220)return setNativeAlpoHolder(actor,world,...args);
+   if(slot===0x298)return velocity(actor,...args);
+   if(slot===0x2d8)return createNativeCasePetPopup(world).show(actor,...args);
+   if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);
+   if(slot===0x21c)return s.field3c38;
+   if(slot===0x228){const r=createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),nativeRuntimeMemoryFor(actor).owner(actor)).record(0x3bb0,16);return r.field0||r.field8||r.field4||r.fieldc?r:root(actor,s.field0,0x28);}
+   if(slot===0x1d0)return root(actor,s.field0,0x21c)!==null&&s.field3c48===null?1:0;
+   if(slot===0x1d4)return root(actor,s.field0,0x21c)===null&&s.field3c48!==null?1:0;
+   if(slot===0x1ac)return createNativeCaseGeometry(world).update(actor,...args);
+   if(slot===0x48)return createNativeAlpoDrawPoint(actor,world).forwardDirty(slot,...args);
+   if(slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);
+  }
+  return call('invokeUnknownNativeCasePhaseVirtual',actor,table,slot,...args);
+ }
+
+ function velocity(actor,out,x,y){return setNativeAlpoVelocity(actor,out,x,y);}
+ function compareAreaName(scene,_literal){
+  const bytes=nativeRuntimeMemoryFor(scene)?.bytes(scene,0x32a,256);
+  if(!bytes)throw Error('Native Case input requires original Area name storage.');
+  let name='';for(const byte of bytes){if(!byte)return name.toLowerCase()==='nursery'?0:(name.toLowerCase()<'nursery'?-1:1);if(byte>127)throw Error('Native Case input requires CRT _stricmp for non-ASCII Area names.');name+=String.fromCharCode(byte);}throw Error('Native Case input requires terminated Area name.');
+ }
+ function input(actor){
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeCaseInputStackBytes',208);
+  if(!(bytes instanceof Uint8Array)||bytes.length!==208)throw Error('Native Case phases require 208-byte input scratch.');
+  const raw=heap.registerStackStorage(bytes),v=createNativeHeapRecordViews(heap,raw),data=new DataView(heap.bytes(heap.owner(actor)).buffer,heap.bytes(heap.owner(actor)).byteOffset),k=o=>'field'+o.toString(16),read=o=>data.getInt32(o,true),write=(o,n)=>data.setInt32(o,n,true),byte=o=>data.getUint8(o),put=(o,n)=>data.setUint8(o,n),rect=o=>createNativeHeapRecordViews(heap,heap.owner(actor)).record(o,16),shell=()=>call('getShlGlobals'),live=(slot,...args)=>root(actor,s.field0,slot,...args);
+  const inside=(x,y,r)=>x>=r.field0&&x<r.field8&&y>=r.field4&&y<r.fieldc;
+  const dirty=i=>live(0x48,rect(0x3c74+i*16),1),links=createNativeReferenceLink(world);let retained=null;
+  const sound=(owner,table,offset,id=0)=>root(owner,table,0x2a4,v.record(offset-16,20),id,0,100,0,0);
+  const notice=(offset,code,parameter)=>{const r=v.record(offset-16,20);r.field0=code;if(parameter!==undefined)r.field8=parameter;use('queueNativeCaseNotice406280',(owner,row)=>createNativeApplicationNotice(world).queue(owner,row),world.global6587e0,r);};
+  try{
+   if(s.field3430.field10c===0){const door=s.field3dc4;if(door!==null&&s.field3c60!==2)use('invokeNativeCaseDoorHostPhase',(a,t,slot)=>createNativeDoorUpdate(world,updateScenePhase).invoke(a,t,slot),door,door.execution.field3430.field0,0);}
+   use('runNativeCaseBaseInput',a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,root).runInputPhase(),actor);
+   const capturedBlock=world.global66a094;if(capturedBlock===undefined)throw Error('Native Case phases require global66a094.');const blocked=capturedBlock!==null&&capturedBlock!==0;
+   const other=blocked?null:world.global66a0a4;
+   if(blocked||(other!==null&&other!==0&&other!==actor)){
+    for(let i=0;i<10;i++)if(read(0x3d14+i*4)===1){write(0x3d14+i*4,0);if(byte(0x3d64+i))put(0x3d64+i,0);else write(0x3d3c+i*4,(read(0x3d3c+i*4)-1)|0);dirty(i);}
+    heap.releaseStackStorage(raw);return;
+   }
+   const mouse=shell(),x=mouse.field2f8,y=mouse.field2fc;
+   if(shell().flag2da&&!shell().flag2db){
+    for(let i=0;i<10;i++){
+     if(byte(0x3e30+i)&&inside(x,y,rect(0x3c74+i*16))){shell().field514=10;write(0x3d14+i*4,(read(0x3d14+i*4)+1)|0);write(0x3d3c+i*4,(read(0x3d3c+i*4)+1)|0);dirty(i);}
+     else if(read(0x3d14+i*4)===1){write(0x3d14+i*4,0);if(byte(0x3d64+i))put(0x3d64+i,0);else{write(0x3d3c+i*4,(read(0x3d3c+i*4)-1)|0);dirty(i);}}
+    }
+    if(s.field3c60===1&&inside(x,y,rect(0x3de8)))selectInventory(actor,x,y,root,raw);
+   }
+   if(shell().flag2da&&read(0x3d30)!==0){const r=rect(0x3ce4),left=(r.field0-60)|0,top=(r.field4-60)|0,right=(r.field8+60)|0,bottom=(r.fieldc+60)|0;if(x>=left&&x<right&&y>=top&&y<bottom)use('scrollNativeCaseInventory4e4880',scroll,actor);}
+   if(!shell().flag2da&&shell().flag2db)for(let i=0;i<10;i++)if(read(0x3d14+i*4)===1){write(0x3d14+i*4,inside(x,y,rect(0x3c74+i*16))?2:0);if(byte(0x3d64+i))put(0x3d64+i,0);else{write(0x3d3c+i*4,(read(0x3d3c+i*4)-1)|0);dirty(i);}}
+   for(let i=0;i<10;i++)if(read(0x3d14+i*4)===1){if(inside(x,y,rect(0x3c74+i*16))){if(byte(0x3d64+i)){put(0x3d64+i,0);write(0x3d3c+i*4,(read(0x3d3c+i*4)+1)|0);dirty(i);}}else if(!byte(0x3d64+i)){put(0x3d64+i,1);write(0x3d3c+i*4,(read(0x3d3c+i*4)-1)|0);dirty(i);}}
+   for(let i=0;i<10;i++)if(read(0x3d14+i*4)===2){
+    write(0x3d14+i*4,0);
+    if(i===0||i===1){
+     const scene=world.global66a820;
+     if(use('compareNativeCaseAreaName',compareAreaName,scene,0x63b2b0)===0){shell().field758=0x20b9;notice(0x40,15,0);continue;}
+     const restrictions=scene.field9d4;if(restrictions!==null&&restrictions.flag14)continue;
+     if(world.global66aa04!==0){if(s[i===0?'field3d98':'field3da8'].fieldc!==null)call('showNativeCasePetDialog401b40',19,0x1586,0x1589,heap.bytes(call('getNativeCaseGlobals478410'),0x167),0,0,0,0);else{live(0x2d8,i);dirty(i);}}
+     else call('setNativeCaseArea4ceb10',world.global66a810,0x63ac10);
+     sound(actor,s.field0,0x7c);
+    }else if(i===2)notice(0x68,5);
+    else if(i===3||i===4){const offset=i===3?0x3ca8:0x3cb8,second=read(offset),first=read(offset+4);call('switchNativeCaseScene4cec20',world.global66a810,first,second);sound(actor,s.field0,i===3?0xb8:0xcc);}
+    else if(i===5){
+     createNativeCaseSize(world).size(actor,s.field3c60===0?1:0);
+     const random=call('nextRandom')>>2;
+     for(let o=12;o<28;o+=4)v.pointers.add(o);
+     retained=createNativePetStartupWorldReferences(world).caseReference(v.record(12,16));
+     const size=s.field3c60,owner=retained.fieldc,table=owner.execution.field0;
+     sound(owner,table,0x90,((size===1?1:3)+(random%2))|0);
+     links.destroy(retained,0);retained=null;
+    }else if(i===6){createNativeCaseSize(world).size(actor,s.field3c60===0||s.field3c60===1?2:0);sound(actor,s.field0,0xa4);}
+    else if(i===8||i===9){const index=s[i===8?'field3db8':'field3dbc'];if(index!==-1)notice(i===8?0x54:0x2c,14,index);}
+   }
+   heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode)){if(retained)links.destroy(retained,0);heap.releaseStackStorage(raw);}throw error;}
+ }
+ function scroll(actor){
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),scratch=call('getNativeCaseScrollStackBytes',56);
+  if(!(scratch instanceof Uint8Array)||scratch.length!==56)throw Error('Native Case phases require 56-byte scroll stack.');
+  const raw=heap.registerStackStorage(scratch),views=createNativeHeapRecordViews(heap,raw),frames=createNativeFilmstripFrames(world),named=views.record(40,16),frame=views.record(24,16),mouse=call('getShlGlobals'),x=mouse.field2f8,y=mouse.field2fc;
+  try{
+   frames.namedRectangle(s.field3c24,named,'ToyzA');let strip=s.field3c24;let r=frames.rectangle(strip,frame,strip.field112),frameLeft=r.field0;
+   r=root(actor,s.field0,0x28);const delta=(r.field0-frameLeft)|0,start=(delta+named.field0+8)|0,end=(delta+named.field8-12)|0;
+   if(x>start&&x<end){
+    const rect=createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3ce4,16),half=value=>Math.trunc(value/2)|0;
+    const originalY=half((rect.fieldc+rect.field4)|0),middleX=half((rect.field8+rect.field0)|0),middleY=half((rect.fieldc+rect.field4)|0),dx=(x-middleX)|0,dy=(originalY-middleY)|0;
+    rect.field0=(rect.field0+dx)|0;rect.field4=(rect.field4+dy)|0;rect.field8=(rect.field8+dx)|0;rect.fieldc=(rect.fieldc+dy)|0;
+    frame.field0=(rect.field0+80)|0;frame.field8=(rect.field8-80)|0;frame.field4=(rect.field4+20)|0;frame.fieldc=(rect.fieldc-20)|0;
+    root(actor,s.field0,0x48,frame,1);
+    const dividend=Math.imul((x-start)|0,s.field3e40),divisor=(end-start)|0;if(divisor===0||(dividend===-2147483648&&divisor===-1))throw Error('Native Case scroll IDIV fault.');
+    // Native captures the Filmstrip before publishing the selected row.
+    strip=s.field3c24;s.field3de4=Math.trunc(dividend/divisor)|0;
+    r=frames.rectangle(strip,views.record(8,16),strip.field112);frameLeft=r.field0;r=root(actor,s.field0,0x28);
+    const left=r.field0,table=s.field0;s.field3e44=(x-((left-frameLeft)|0))|0;root(actor,table,0x4c,1);
+   }
+   heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
+ function selectInventory(actor,x,y,dispatch,_raw){
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor);let selected=null,index=0;
+  for(;index<s.field3e10;index++){
+   const bounds=heap.bytes(s.field3e0c,index*16,16),d=new DataView(bounds.buffer,bounds.byteOffset,16);
+   if(x<d.getInt32(0,true)||x>=d.getInt32(8,true)||y<d.getInt32(4,true)||y>=d.getInt32(12,true))continue;
+   const timers=heap.bytes(s.field3e24),td=new DataView(timers.buffer,timers.byteOffset,timers.byteLength);if(td.getInt32(index*4,true)!==0)continue;
+   const rowIndex=(Math.imul(s.field3dfc,s.field3de4)+index)|0;if(rowIndex<0||rowIndex>=s.field3dcc)continue;
+   const info=nativeLoadInfoRows(s.field3dc8)[rowIndex],selector=info.field308,path=info.field202;
+   const download=use('loadNativeCaseInventoryDownload',(type,p,id)=>createNativeDownloadLoading(world,heap).load(type,p,id),2,path,selector);
+   selected=call('castNativeCaseInventoryDownload',download,'XDownload','ToySprite');
+   const wearable=call('castNativeCaseInventoryDownload',selected,'ToySprite','Sprite_Seed');if(wearable!==null)wearable.execution.flag3c68=0;
+   if(selected!==null)break;
+  }
+  if(selected===null)return;
+  let table=selected.execution.field0;dispatch(selected,table,0x2d8,1,0);
+  const banner=selected.execution.field3650,destination=world.global647d28;
+  if(destination===undefined)throw Error('Native Case phases require global647d28 banner storage.');
+  const from=heap.bytes(banner,0,576),to=heap.bytes(destination,0,576);for(let i=0;i<576;i+=4)to.set(from.subarray(i,i+4),i);
+  table=selected.execution.field0;const cursor=call('getCursorSprite');dispatch(selected,table,0x220,cursor,0);
+  dispatch(selected,selected.execution.field0,0x2a8,0,-1);
+  createNativeSceneMembership(world).moveToArea(world.global66a810,selected,s.field3430,index);
+  createNativeSceneMembership(world).addToCurrent(world.global66a810,selected,-1);
+  call('getShlGlobals').field514=10;
+  const bytes=heap.bytes(s.field3e24),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);data.setInt32(index*4,14,true);
+  dispatch(actor,s.field0,0x4c,1);
+ }
+ function run(actor){
+  const s=actor.execution;
+  use('runNativeCaseBaseUpdate',a=>createNativePetUpdate(a,world,updateScenePhase).runAlpoUpdate(),actor);
+  const door=s.field3dc4;
+  if(door!==null&&s.field3c60!==2)use('invokeNativeCaseDoorHostPhase',(a,t,slot)=>createNativeDoorUpdate(world,updateScenePhase).invoke(a,t,slot),door,door.execution.field3430.field0,8);
+  if(s.field3d98.fieldc===null)s.field3db8=-1;
+  if(s.field3da8.fieldc===null)s.field3dbc=-1;
+  return root(actor,s.field0,0x1ac,0);
+ }
+ function history(actor){
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),scratch=call('getNativeCaseHistoryStackBytes',28);
+  if(!(scratch instanceof Uint8Array)||scratch.length!==28)throw Error('Native Case phases require 28-byte history stack.');
+  const raw=heap.registerStackStorage(scratch),out=createNativeHeapRecordViews(heap,raw).record(8,20);
+  try{
+  use('runNativeCaseBaseHistory',a=>createNativePetUpdatePhases(a,world,updateScenePhase).runHistoryPhase(),actor);
+  let pet=s.field3d98.fieldc;
+  if(pet!==null)s.flag3d6e=root(pet,pet.execution.field0,0x13c)&255;
+  pet=s.field3da8.fieldc;
+  if(pet!==null)s.flag3d6f=root(pet,pet.execution.field0,0x13c)&255;
+  if(s.flag3de0!==0){
+   s.flag3de0=0;
+   const count=s.field3e28,backing=s.field3e24;
+   heap.bytes(backing,0,count*4).fill(0);
+   const unusedCount=s.field3dcc,unusedBacking=s.field3dc8; //519180 RET8 argument loads
+   s.field3dcc=0;
+   const stripCount=s.field3dd8,strips=s.field3dd4;
+   for(let i=0;i<(stripCount>>>0);i++){
+    const strip=heap.readPointer(strips,i*4);
+    if(strip!==null){const table=strip.field0;use('destroyNativeCaseHistoryFilmstrip',(r,t)=>createNativeTextureBitmap(world).destroy(r,1),strip,table,1);heap.writePointer(strips,i*4,null);}
+   }
+   s.field3dd8=0;
+   use('reloadNativeCaseHistoryOptions',a=>createNativeCaseOptions(world).load(a),actor);
+   root(actor,s.field0,0x4c,1);
+  }
+  for(let i=0;i<s.field3e28;i++){
+   let storage=s.field3e24,bytes=heap.bytes(storage),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+   if(view.getInt32(i*4,true)===1){root(actor,s.field0,0x2a4,out,0,0,100,0,0);root(actor,s.field0,0x4c,1);}
+   storage=s.field3e24;bytes=heap.bytes(storage);view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+   const next=(view.getInt32(i*4,true)-1)|0;view.setInt32(i*4,next<0?0:next,true);
+  }
+  root(actor,s.field0,0x4c,1);heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
+ function invokeHost(actor,table,slot,...args){
+  if(table===NATIVE_CASE_TABLES.host){if(slot===0)return input(actor);if(slot===4)return history(actor);if(slot===8)return run(actor);}
+  return call('invokeUnknownNativeCaseHostPhase',actor,table,slot,...args);
+ }
+ return{invokeHost,input,history,run,root,scroll,velocity};
+}

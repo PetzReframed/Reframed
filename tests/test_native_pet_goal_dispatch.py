@@ -43,6 +43,11 @@ class NativePetGoalDispatchTests(unittest.TestCase):
   self.assertEqual(hashlib.sha256(read(0x540ca0,270)).hexdigest(),'d35a631030c76851922e95654f5597a17061db4ec04e2f7553e5214127d2f407')
   self.assertEqual(struct.unpack('<I',read(0x5be538+4,4))[0],0x540ca0)
 
+ def test_complete_mark_territory_goal_body_and_descriptor(self):
+  read=lambda address,size:self.audit.exe.get_data(address-0x400000,size)
+  self.assertEqual(hashlib.sha256(read(0x542f90,48)).hexdigest(),'d1b325ca43023fccc16f4a2007f860b670fbadda39ff80642cfc4baf2664eb34')
+  self.assertEqual(struct.unpack('<I',read(0x5be628+4,4))[0],0x542f90)
+
  def test_complete_ss_bring_prop_goal_body_and_descriptor(self):
   read=lambda address,size:self.audit.exe.get_data(address-0x400000,size)
   self.assertEqual(hashlib.sha256(read(0x54d350,365)).hexdigest(),'e286eafd90ba544cc6b0cd7de452805cb79e4d5420c00933954c14ab56f9f33b')

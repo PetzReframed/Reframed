@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativePetGoalDispatch } from '../web/native-pet-goal-dispatch.js';
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 function fixture() {
  const events=[];
  const reference={fieldc:{}}; reference.field4=reference; reference.field8=reference;
@@ -25,6 +26,16 @@ test('goal95 dispatch selects plan91, clears flag and preserves nonterminal stat
   assert.equal(token.flag139,0);assert.equal(token.field44,status===0?91:-1);
   assert.equal(token.field34,status===3||status===4?5:status);
  }
+});
+
+test('mark-territory goal selects plan51 and changes only its original shared token fields',()=>{
+ const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)});f.goals.field0[55]={field0:{address:0x5be628}};
+ for(const status of [-2147483648,-1,0,1,2,3,4,5,2147483647]){
+  const raw=heap.hostServices.allocateNativePetConstruction(0x13c),token=createNativeHeapRecordViews(heap,raw).record(0,0x13c);token.field34=status;token.field44=-1;
+  const expected=raw.slice(),d=new DataView(expected.buffer);expected[0x139]=1;if(status===0)d.setInt32(0x44,51,true);else if(status>2&&status<=4)d.setInt32(0x34,5,true);
+  f.api.dispatchGoal(f.owner,55,token);assert.deepEqual(raw,expected);assert.deepEqual(f.events,[]);heap.hostServices.freeNativePetConstruction(raw);
+ }
+ const token={field34:0,field44:-1,set flag139(value){assert.equal(value,1);this.field34=4;}};f.api.dispatchGoal(f.owner,55,token);assert.equal(token.field44,51);assert.equal(token.field34,4);
 });
 test('native lookup difference: goal has no count guard, plan guards negative and count',()=>{
  const f=fixture();f.goals.field4=0;

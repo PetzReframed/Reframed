@@ -1,6 +1,11 @@
 import unittest,os,hashlib
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'original modules required')
 class InteractionHistoryEvidence(unittest.TestCase):
+ def test_timestamp_construction_zeros_rows_before_captured_clock_calls(self):
+  from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
+  NativeBreedStartupValuesTests.setUpClass();e=NativeBreedStartupValuesTests().exe
+  self.assertEqual(hashlib.sha256(e.get_data(0x4ef960-0x400000,60)).hexdigest(),'9e82cd7823c0719af2c853f546205c8830027123d4a1c04e6545a54ac6720e77')
+
  def test_complete_body_and_vector_helpers(self):
   from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
   NativeBreedStartupValuesTests.setUpClass();e=NativeBreedStartupValuesTests().exe

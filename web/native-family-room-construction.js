@@ -6,8 +6,10 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 // Original Family Room.env10003400..100034dc. This constructs ownership only;
 // RealInitArea, OnceOnly and RealGoTo remain distinct native operations.
 export const NATIVE_FAMILY_ROOM_MODULE_SHA256='aa780ca840e5b7834451639e9aad0c655eb1e113fc49b4de0933074569bd58cb';
-const modules=new WeakMap(),roots=new WeakSet();
+const modules=new WeakMap(),roots=new WeakSet(),downloads=new WeakSet(),banners=new WeakSet();
 export const isNativeFamilyRoomAreaTable=table=>roots.has(table);
+export const isNativeFamilyRoomDownloadTable=table=>downloads.has(table);
+export const isNativeFamilyRoomBannerTable=table=>banners.has(table);
 export function nativeFamilyRoomTables(module){
   if(module?.container!=='Area/Family Room.env'||module.sha256!==NATIVE_FAMILY_ROOM_MODULE_SHA256)
     throw new Error('Native Family Room construction requires verified original module.');
@@ -15,7 +17,7 @@ export function nativeFamilyRoomTables(module){
     const opaque=rva=>Object.freeze({module,rva});
     const tables=Object.freeze({root:opaque(0x73e0),download:opaque(0x73d4),banner:opaque(0x73c4),head:opaque(0x73b4),
       vb:Object.freeze({module,rva:0x7518,field0:-4,field4:0xc7c})});
-    modules.set(module,tables);roots.add(tables.root);
+    modules.set(module,tables);roots.add(tables.root);downloads.add(tables.download);banners.add(tables.banner);
   }
   return modules.get(module);
 }

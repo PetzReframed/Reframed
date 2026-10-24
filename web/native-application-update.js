@@ -6,7 +6,8 @@ import {createNativeWorldUpdate} from './native-world-update.js';
 // sample or scratch contents are fabricated. getNativeApplicationInputScratch
 // returns32 caller-owned bytes (origin0,cursor8,rect16), preserving failed
 // GetCursorPos output. global6626a8/ac/b0 and663500 are explicit live world cells.
-// update uses application.field1c as the actual shell receiver for4f3550.
+// application.field1c is the four-byte world controller, not Shell.
+//4f3550 obtains its Shell through4783f0 before reading cursor/admission fields.
 // ErrorType only resets reentrancy; it does NOT release an acquired DC.
 export function createNativeApplicationUpdate(world){
  const fail=n=>{throw new Error(`Native application update requires ${n}.`);};
@@ -59,7 +60,7 @@ export function createNativeApplicationUpdate(world){
  }
  function updateNativeApplication402f30(app){
   if(byte(app,0x10))return;
-  try{inputPrelude(app,true);byte(app,0x10,1);acquireDisplay();createNativeWorldUpdate(app.field1c,world).update();releaseDisplay();byte(app,0x10,0);}
+  try{inputPrelude(app,true);byte(app,0x10,1);acquireDisplay();createNativeWorldUpdate(shell(),world).update();releaseDisplay();byte(app,0x10,0);}
   catch(error){if(Number.isInteger(error?.nativeCode))byte(app,0x10,0);throw error;}
  }
  return {inputPrelude,acquireDisplay,releaseDisplay,updateNativeApplication402f30,hostServices:{updateNativeApplication402f30}};

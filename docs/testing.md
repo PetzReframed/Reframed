@@ -147,11 +147,15 @@ python -m tests.check_native_world_audio_browser --url http://127.0.0.1:8000
 ```
 
 This check uses an activated real AudioContext and original sound packets. It
-completes100 simulation ticks and verifies one original KPLAY1 playback with17,289 samples
-at22,050Hz, owned PCM storage and actual Lock/Unlock calls. The Node55 baseline
-still uses explicit sound COM inputs. Neither check establishes main-app startup
-or browser timer ownership. The100-tick run also reaches native pause-goal
-construction, its Metascript plan and real gaze-command reference retirement.
+completes 200 simulation ticks and verifies three original sounds, beginning
+with KPLAY1's 17,289 samples at 22,050 Hz, owned PCM storage and balanced actual
+Lock/Unlock calls. Networking is disabled after runtime and resource
+initialization; the 200 updates publish real Canvas pixels and audio without
+making gameplay requests. The run reaches native pause-goal construction, its
+Metascript plan, gaze-command reference retirement, autonomous candidate
+selection, later locomotion and breed vocalization. The Node 55-tick baseline
+still uses explicit sound COM inputs. These checks do not establish main-app
+startup, browser timer ownership or complete offline application support.
 
 Shared-history tests verify signed DWORD rectangles through12 updates, including
 capacity growth, overlapping moves and the retained newest eight samples. Star
@@ -181,6 +185,57 @@ bytes, pan 851 and original-rate playback; mode 0 remains silent. The short
 baseline can be run with `--ticks 1`. Populated-roster admission and main-app
 ownership remain separate integration work.
 
+Family Room component tests initialize both original Lairs and all five
+background actors. The six starter-toy factories are checked against their
+original module exports and shared allocation layouts. The picture-frame
+integration loads its original descriptor, sprites, sounds, saved options and
+fallback BMP through the native toy initializer. Bitmap regressions compare
+every scaled picture pixel, check clipped fills and packed destination rows,
+and verify ownership cleanup.
+
+`tests/native-family-room-startup-original.test.mjs` constructs and enters the
+original room with the populated suitcase in all three modes. It checks the
+selected toys, two ledges, mode-dependent Lairs, restored pet placement,
+fourteen/twelve/sixteen active scene children, retained module owners, resource
+leases and temporary-storage cleanup. The same fixture runs in fresh Edge with
+networking disabled before native construction and transition:
+
+```powershell
+python -m tests.check_native_family_room_browser --url http://127.0.0.1:8000 --ticks 20 --audio
+```
+
+All three modes complete without gameplay requests. The shared frame fixture
+executes all three world phases for 20 updates, checks the restored pet's tick
+on every update and publishes the initial 640x480 room frame followed by native
+dirty-region updates into real Canvas pixels. The pet's delay expires at tick
+20. `--audio` installs the actual Web Audio and ACM adapters; triggered sounds
+must contain nonzero samples. Clock-driven sounds depend on browser local time.
+Omit `--ticks` for construction and transition only. Sustained room behavior,
+inventory interaction and application startup remain separate integration work.
+The original pillow interaction has a separate offline browser check:
+
+```powershell
+python -m tests.check_native_family_room_browser --url http://127.0.0.1:8000 --interaction --modes 0,1
+```
+
+Both modes pass native pickup/release, cursor/toy reference transfer, pet events
+2/3, Canvas publication and two Web Audio sounds after networking is disabled.
+Mode 2 currently reaches the unresolved Blue Pillow drop-target callback
+`4a0460`. The corresponding Node check is
+`tests/native-family-room-interaction-original.test.mjs`. These checks do not
+establish sustained autonomous room behavior.
+
+`tests/native-case-drawing-integration.test.mjs` separately renders the original
+populated suitcase into owned destination pixels, including its skin, labels,
+catalog thumbnails and Door, with balanced heap and temporary-storage ownership.
+
+`tests/native-case-startup-original.test.mjs` initializes the original suitcase
+in all three modes. It checks all 47 skin frames, Door attachment, seven/six/eight
+default toy Filmstrips, settings readback, module releases and temporary-storage
+cleanup. Browser option-file tests cover the combined mode's 2,080-byte settings
+value, reload persistence, file cursors and storage failures. These files use
+browser storage; the original installation and pet files are not modified.
+
 Behavior tests cover raw affinity, bilateral target information,
 EmotionManager queries, readiness and eating decisions. Source tests pin the
 complete original bodies; shared-heap tests check reference ownership, live
@@ -194,6 +249,17 @@ python -m tests.check_native_adoption_world_browser --url http://127.0.0.1:8000
 Startup media tests verify independent
 label copies and bitmap replacement ordering; option tests additionally verify
 actual browser storage across reload.
+`tests/native-runtime-mixed-catalog.test.mjs` constructs the native Shell and runs
+the full `4795c0` startup, including its six original general/sound modules,
+menu bitmaps and labels, options, catalog discovery and empty adopted-pet scan,
+in all three modes against an ordered browser file namespace. Its mounted set
+contains eight suitcase toys, the Family Room, the Adoption Center, Alley Cat
+and Dalmatian. It checks sorting and balanced module, allocation, file and
+display-context ownership, including restoration of the current directory.
+The bounded catalog and empty roster do not cover every installed module or
+populated-roster startup.
+`tests/browser-window-platform.test.mjs` additionally composes the native input
+prelude with live window placement and client-coordinate conversion.
 Converted font tests compare all16 native profiles against66 actual Windows GDI
 metric/pixel cases, including alignment, overhang and colored backgrounds.
 `python -m tests.check_browser_font_platform` separately checks real Edge drawing

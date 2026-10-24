@@ -66,7 +66,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   if(!contexts.has(dc))unsupported('device capabilities without an owned context');
   if(contexts.get(dc).display)displayFor(dc);
   if(index===12)return 24;if(index===14)return 1;
-  if(index===8||index===10){const size=displaySize(displayFor(dc));return index===8?size.width:size.height;}
+  if(index===8||index===10){const display=dc.kind==='browser-information-context'?contexts.get(desktopDC)?.display:displayFor(dc);if(!display)unsupported('DISPLAY dimensions without an explicitly bound desktop');const size=displaySize(display);return index===8?size.width:size.height;}
   unsupported(`device capability ${index}`);
  }
  function drawingContext(dc){const state=contexts.get(dc);if(!state||dc.kind!=='browser-memory-context')unsupported('drawing without an owned memory context');return state;}

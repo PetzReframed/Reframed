@@ -209,3 +209,20 @@ test("original Alley Cat ACSND loads all623 sound names through native resources
   assert.equal(handles.size, 0);
   assert.deepEqual(heap.stackDiagnostics(), { frames: 0, bytes: 0 });
 });
+
+import {createNativeAlpoEventSound} from '../web/native-alpo-event-sound.js';
+test('global event XSound retains full native prefix and loads original Sounds_Global through real startup', {skip:!process.env.PETZ_GAME_DIR},()=>{
+ const script='from petz.assets import PeFile;from pathlib import Path;import os,sys;sys.stdout.buffer.write(PeFile(Path(os.environ["PETZ_GAME_DIR"])/"Resource"/"Petz 5 Rez.dll").get("TXT","SOUNDS_GLOBAL"))';
+ const result=spawnSync('.venv/Scripts/python.exe',['-c',script]);assert.equal(result.status,0,result.stderr.toString());
+ assert.equal(createHash('sha256').update(result.stdout).digest('hex'),'23f7623f005f1f1b81400e7ef5885d298ec8e5de9c9b6421815931b91774788b');
+ const f=fixture(new Uint8Array(result.stdout)),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),exits=[];
+ f.world.registerNativeExitHandler=callback=>exits.push(callback);
+ const sound=createNativeAlpoEventSound(f.world).initialize(heap.registerStaticStorage(new Uint8Array(0x194)));
+ f.actor.execution=sound;
+ assert.equal(sound.backing.length,0x180);assert.equal(sound.field2c.length,260);assert.equal(sound.field4,null);
+ assert.equal(f.api.load('\\Art\\AutoBuild\\Sounds_Global.txt'),true);
+ assert.equal(sound.field1c,86);assert.equal(sound.flag18,1);assert.equal(sound.field20.fieldc,0);
+ const expected=result.stdout.toString('latin1').split(/\r?\n/).slice(1).filter(Boolean);
+ for(let i=0;i<86;i++)assert.ok(f.names.getSoundName(i).value.endsWith(expected[i]));
+ assert.equal(exits.length,1);f.clear();
+});

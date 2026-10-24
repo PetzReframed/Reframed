@@ -4,6 +4,10 @@ import {createNativeSceneMembership} from './native-scene-membership.js';
 import {nativeOberonSceneReferences} from './native-oberon-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {isNativeCaseTable} from './native-case-construction.js';
+import {createNativeCaseRestoredObjects} from './native-case-restored-objects.js';
 //Area::Restore4af810..4af987. The Area receiver is unused. Saved backing
 //allocations survive; rows are destroyed in captured count/backing order.
 //The first Case temporary retires only its neighbors; the second executes
@@ -14,6 +18,12 @@ export function createNativeAreaRestoredPets(world){
  const global=n=>world[n]===undefined?fail(n):world[n],nil=v=>v===null||v===0;
  const links=createNativeReferenceLink(world),refs=createNativePetStartupWorldReferences(world);
  const row=(raw,i)=>nativeOberonSceneReferences(raw)[i];
+ function invoke(actor,table,slot,...args){
+  if(world.invokeNativeAreaRestoredPetVirtual!==undefined)return call('invokeNativeAreaRestoredPetVirtual',actor,table,slot,...args);
+  if(slot===0x91c&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return createNativePetRestoredAdmission(world).invoke(actor,table,slot,...args);
+  if(slot===0x2e4&&isNativeCaseTable(table))return createNativeCaseRestoredObjects(world).invoke(actor,table,slot,...args);
+  return call('invokeNativeAreaRestoredPetVirtual',actor,table,slot,...args);
+ }
  function retire(r){const next=r.field4;if(next!==r){next.field8=r.field8;r.field8.field4=r.field4;}}
  function destroy(raw,count){for(let i=0;i<count;i++){const r=row(raw,i),table=r.field0;if([NATIVE_SPRITE_REFERENCE_LINK_VTABLE,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE].includes(table))links.destroy(r,0);else call('invokeNativeAreaRestoredReferenceVirtual',r,table,8,0);}}
  function compareNursery(bytes){
@@ -28,7 +38,7 @@ export function createNativeAreaRestoredPets(world){
     if(world.addNativeRestoredPetToCurrent===undefined)createNativeSceneMembership(world).addToCurrent(global('global66a810'),actor,-1);
     else call('addNativeRestoredPetToCurrent',global('global66a810'),actor,-1);
     const live=row(global('global66a0e8'),i).fieldc;
-    call('invokeNativeAreaRestoredPetVirtual',live,live.execution.field0,0x91c);
+    invoke(live,live.execution.field0,0x91c);
    }else{
     if(typeof compare!=='function')fail('captured _stricmp import global5a7350');
     const scene=global('global66a840'),heap=nativeRuntimeMemoryFor(scene)??fail('shared previous Area storage');
@@ -44,7 +54,7 @@ export function createNativeAreaRestoredPets(world){
    if(!nil(target)){
     const second=refs.caseReference(views.record(0,16));active=second;
     const actor=second.fieldc,table=actor.execution.field0;
-    call('invokeNativeAreaRestoredPetVirtual',actor,table,0x2e4,call('getNativeAreaSavedObjectsVector'));
+    invoke(actor,table,0x2e4,call('getNativeAreaSavedObjectsVector'));
     active=null;links.destroy(second,0);
    }
    const count=world.global66a0ec,backing=world.global66a0e8;destroy(backing,count);

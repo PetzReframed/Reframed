@@ -4,7 +4,8 @@ import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
 import { constructNativeCursor, NATIVE_CURSOR_TABLES } from '../web/native-cursor-construction.js';
 import { createNativePetStartupWorldReferences, nativeStartupNonpetId } from '../web/native-pet-startup-world-references.js';
 import { NATIVE_AREA_TABLES } from '../web/native-area-construction.js';
-import { createNativeReferenceLink } from '../web/native-reference-link.js';
+import { createNativeReferenceLink, constructNativeSpriteReference, bindNativeSpriteReferenceGlobals } from '../web/native-reference-link.js';
+import { createNativeHeapRecordViews } from '../web/native-actor-storage.js';
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xa5) });
   const world = { ...heap.hostServices, nextUnixTime: () => 123, nextRandom: () => 0,
@@ -13,6 +14,23 @@ function fixture() {
   const raw = world.allocateNativePetConstruction(0x3cdc), cursor = constructNativeCursor(heap, raw, world);
   return { heap, world, raw, cursor };
 }
+test('held and selected direct globals share the actual reference bytes and follow unlink', () => {
+  const {heap,world,cursor}=fixture();
+  const make=()=>{const raw=heap.registerStaticStorage(new Uint8Array(16)),views=createNativeHeapRecordViews(heap,raw);return {raw,reference:constructNativeSpriteReference(views.record(0,16))};};
+  const held=make(),selected=make();
+  bindNativeSpriteReferenceGlobals(world,held.reference,selected.reference);
+  const links=createNativeReferenceLink(world);
+  links.assign(held.reference,cursor);
+  assert.equal(world.global66a094,cursor);assert.equal(heap.readPointer(held.raw,12),cursor);
+  assert.equal(world.global66a0a4,null);
+  links.assign(selected.reference,cursor);
+  links.assign(held.reference,null);
+  assert.equal(world.global66a094,null);assert.equal(world.global66a0a4,cursor);
+  world.global66a094=cursor;assert.equal(heap.readPointer(held.raw,12),cursor);
+  heap.writePointer(held.raw,12,null);assert.equal(world.global66a094,null);
+  links.unlink(selected.reference);assert.equal(world.global66a0a4,null);
+  assert.equal(cursor.execution.field3cd0.field4,cursor.execution.field3cd0);
+});
 test('real cursor construction preserves displaced head and allocator tail while using Alpo ownership', () => {
   const { heap, world, raw, cursor } = fixture(), s = cursor.execution;
   assert.equal(s.field0, NATIVE_CURSOR_TABLES.root);

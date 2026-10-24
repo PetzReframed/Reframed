@@ -90,3 +90,11 @@ test('hover reads actual byte-backed RECT edges and reloads the owner table afte
  };
  f.api.runInputPhase();assert.deepEqual(events,[0x21c,0x28,0x194,0x228,0x1d0,0x1d4]);
 });
+
+
+test('cursor release defaults to real empty scene drop query and frees owned snapshots',()=>{
+ const f=fixture(),cursor={field130:{field4:0}},head={};head.field4=head;head.field8=head;f.world.resolveReferenceLinkHead=()=>head;f.s.field3c38=cursor;f.s.flag3667=1;f.s.field3b64={field114:0,field10c:3};
+ f.world.global66a338=cursor;f.world.global663238={};f.world.getShlGlobals=()=>({flag2da:0,field2f8:1,field2fc:2,field300:1,field304:2});f.world.setNativeAlpoInputCursor=()=>{};
+ const b=f.heap.bytes(f.actor),d=new DataView(b.buffer,b.byteOffset,b.length);f.world.invokeNativeAlpoInputVirtual=(_a,_t,slot)=>{if(slot===0x21c)return cursor;if(slot===0x220)return;if(slot===0x298){d.setFloat64(0x3bd0,0,true);return;}if(slot===0x1d0||slot===0x1d4)return 0;assert.fail(slot.toString(16));};
+ const before=f.heap.diagnostics();f.api.runInputPhase();assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);
+});

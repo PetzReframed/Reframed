@@ -239,6 +239,35 @@ successful callbacks.
 
 #### Native shell and actor update ownership
 
+[native-application-construction.js](../web/native-application-construction.js)
+owns the original 0x48-byte Application storage, listener and command vectors,
+CRT registration and destructor sequence. Application `+1c` refers to the world
+controller; the update wrapper obtains the separate Shell through its native
+global accessor. [native-world-controller-construction.js](../web/native-world-controller-construction.js)
+constructs the four-byte controller and its five shared reference rows, with
+the original link and retirement ordering. The browser message-loop owner in
+[browser-native-runtime-loop.js](../web/browser-native-runtime-loop.js)
+composes the recovered timer and application update, enforces one owner per
+world/application and stops scheduling after a callback failure. It preserves
+queued timer-message behavior on stop and retires its messages and window on
+disposal. Full application bootstrap and main-page ownership remain incomplete.
+
+The browser filesystem mounts an ordered, immutable resource namespace for
+native directory discovery and file input. Shared module routing composes the
+verified breed, toy, room and data-module exports. Original-resource integration
+constructs the Shell, acquires its six resource modules and initializes the
+catalogs with eight suitcase toys, the Family Room, the Adoption Center and
+two breeds in all three modes. It verifies catalog sorting, current-directory
+restoration and balanced module, allocation and display-context ownership.
+This bounded catalog check does not cover every installed module or complete
+application startup.
+
+The contained browser windows supply client-to-workspace coordinates and client
+rectangles to the native input wrapper. Placement and maximization use the same
+live geometry as window rendering; native POINT/RECT storage and the input
+wrapper's views are both supported. Tests exercise input after moving a window,
+negative coordinates and retired window handles.
+
 [native-world-update.js](../web/native-world-update.js) reconstructs the outer
 shell update, pause/scene-transition gates, admission scheduling, world services
 and reverse scene traversal. `createNativeWorldUpdate(shell, world)` exposes
@@ -333,13 +362,22 @@ including its treatment of the partial final block. `browser-audio-platform.js`
 owns actual PCM buffers and Web Audio playback; an Edge test composes the
 recovered mixer, WaveFile copy, selector, buffer Lock/Unlock and Play with real
 audio rendering. The permanent `check_native_world_audio_browser.py` regression
-completes100 pet simulation ticks with that adapter and the original sound:17,289 samples
-at22,050Hz from an owned34,578-byte PCM buffer. It verifies actual Lock/Unlock and
-Play alongside91 Canvas publications,79 with pet pixels. The run reaches the
-Pause goal and its Metascript plan. Autonomous candidate selection, biorhythm
-goal requests and later locomotion are covered by additional component and
-integration checks. Clock/RNG and non-audio shell inputs are still explicit;
-main-app ownership remains open.
+completes 200 pet simulation ticks with that adapter and three original sounds.
+The first contains 17,289 samples at 22,050 Hz from an owned 34,578-byte PCM
+buffer. It verifies balanced actual Lock/Unlock and Play alongside 191 Canvas
+publications, 179 with pet pixels. Networking is disabled after initialization;
+the simulation, rendering and audio complete without gameplay requests. The run
+reaches the Pause goal, its Metascript plan, autonomous candidate selection,
+later locomotion and breed vocalization. Clock/RNG and non-audio shell inputs
+are still explicit; main-app ownership remains open.
+
+Vocal selection preserves the original emotion, parent, personality and shared
+RNG branches. Unified actions 620 through 727 dispatch through each concrete
+breed's original `+0x8d4` table: all 3,456 entries and all 32 complete mapper
+bodies are checked against the supplied modules. Sheepdog retains its first-use
+byte update; absent actions suppress layered playback. Breed-specific friendly
+expressions preserve their four Fudger aims, captured RNG calls and Alley's
+trait update. Base-class pure virtual slots remain explicit boundaries.
 
 `browser-message-platform.js` owns asynchronous browser tasks for the recovered
 shell timer and posted-message subset. It coalesces overdue timer delivery,
@@ -404,8 +442,13 @@ initialization's original position. Packed version formatting and option writes
 have original-body defaults. Browser settings persist through owned storage
 and pass a fresh Edge write/reload/read test. Startup bitmap/label groups retain
 captured deletion, live module reads and independent owning ANSI copies. Menu
-bitmap scaling platform services, resource catalog initialization, local-time and adopted-pet
-loading dependencies remain explicit; this is not main-app startup yet.
+bitmap scaling uses owned browser surfaces with Windows GDI comparisons for
+BLACKONWHITE reduction. Full `4795c0` startup passes all three modes against a
+bounded catalog of eight suitcase toys, two rooms and two breeds, including
+the empty adopted-pet scan and balanced teardown. The original three menu
+bitmaps are imported into `shell-media-resources.bin` for portable delivery.
+Complete Application initialization and populated-roster startup remain
+integration dependencies.
 
 Foreground drawing dispatches original Adoption controls, LargePost/SmallPost,
 Door and starter-toy bodies. Yarn's custom lines preserve local RNG and byte-step
@@ -1908,6 +1951,12 @@ Read-only disassembly of the supplied executable establishes these selection rul
   random ranges and viewport reads. GoalManager `+0x68` changes the plan phase
   through normal UpdatePlan processing, retaining elapsed counters within the
   same phase group. Remaining object/action dependencies stay explicit.
+- Goal insertion uses the complete priority-adjustment body at `0x5201c0`.
+  It increments the first matching lower-priority goal, checks the cursor-held
+  target, and adjusts competing priorities through the live manager storage.
+  The writable incoming priority is separate from the caller's GoalToken.
+  The held-object query retains the cursor reference and the original Pet/Prop
+  type dispatch.
 - State 4 ordinary locomotion action choice retains movement modes, traits,
   needs, emotions, carried-object and pregnancy gates, shared RNG consumption,
   Fudger rates and layered-action requests. Tests distinguish strict and
@@ -1925,6 +1974,14 @@ Read-only disassembly of the supplied executable establishes these selection rul
   or dog table at `0x65335c`: unified 389/390/601 map respectively to
   CAT 816/1565/1148 and DOG 260/1542/1235. These are base-species SCP IDs;
   unsupported mappings fail rather than guessing a fallback.
+
+The native event queue uses the original owned target references, duplicate
+suppression, invalidation pass, reaction dispatch and row destruction. Tests
+cover captured queue storage during callbacks, appended events and the original
+classification DWORD whose upper bytes remain untouched. Target-removal events
+use the recovered GoalManager cleanup. Cursor interaction records use owned
+history rows, the strict sampling interval and 30-entry eviction; remaining
+individual event reactions are explicit dependencies.
 
 #### CatMoment runtime state
 

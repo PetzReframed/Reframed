@@ -1,7 +1,7 @@
 import base64
 from hashlib import sha256
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import struct
 import unittest
 from unittest.mock import patch
@@ -9,6 +9,7 @@ from petz.assets import AssetError, PeFile
 from petz.import_assets import load_project_assets
 from petz.native_sound_resources import native_sound_resource_packet
 from petz.native_sound_inventory import INVENTORY
+from petz.native_texture_resources import native_startup_resource_packet
 
 class NativeSoundResourcesTests(unittest.TestCase):
     @classmethod
@@ -44,6 +45,23 @@ class NativeSoundResourcesTests(unittest.TestCase):
         with patch.object(pe, 'data', bytes([pe.data[0] ^ 1]) + pe.data[1:]):
             with self.assertRaisesRegex(AssetError, 'identity'):
                 native_sound_resource_packet(self.assets, 'cat')
+
+    def test_global_interaction_sound_list_has_complete_original_wave_closure(self):
+        startup = native_startup_resource_packet(self.assets, 'cat-767cdc04a0d124a6')
+        module, row = next((module, row) for module in startup['modules'] for row in module['resources']
+                           if (row['type'], row['name']) == ('TXT', 'SOUNDS_GLOBAL'))
+        self.assertEqual(module['container'], 'Petz 5 Rez.dll')
+        data = base64.b64decode(row['encoded'])
+        self.assertEqual((row['offset'], len(data)), (742248, 1767))
+        self.assertEqual(sha256(data).hexdigest(), '23f7623f005f1f1b81400e7ef5885d298ec8e5de9c9b6421815931b91774788b')
+        lines = data.decode('ascii').splitlines()
+        self.assertEqual(lines[0], 'Sounds root path=Art\\Sprites\\Sounds')
+        names = [PureWindowsPath(line.strip()).stem.upper() for line in lines[1:] if line.strip()]
+        self.assertEqual(len(names), 86)
+        packet = native_sound_resource_packet(self.assets, 'common')
+        waves = {row['name']: row for row in packet['modules'][0]['resources']}
+        self.assertFalse(set(names) - waves.keys())
+        self.assertEqual(sum(waves[name]['size'] for name in names), 2125798)
 
     @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for original module-order evidence')
     def test_original_sound_modules_have_separate_ordered_shell_vector(self):

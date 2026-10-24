@@ -1,3 +1,5 @@
+import {createNativeRuntimeAreaFileFilter} from './native-runtime-area-file-filter.js';
+import {NATIVE_RUNTIME_AREA_FILE_LIST_TABLE} from './native-runtime-catalog-storage.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeModuleLoading} from './native-module-loading.js';
 // FileList478420/478450/4784a0/478690/4785a0. Platform directory state is
@@ -12,7 +14,7 @@ export function createNativePetSaveFileList(world){
  function stack(owner,n){const h=heap(owner),bytes=call('getNativePetSaveStackBytes',n);if(!(bytes instanceof Uint8Array)||bytes.length!==n)fail('exact automatic bytes');return h.registerStackStorage(bytes);}
  function construct(raw){put(raw,4,null);set(raw,8,0);set(raw,12,0);put(raw,4,alloc(0));put(raw,0,NATIVE_PET_SAVE_FILE_LIST_TABLE);return raw;}
  function destroy(raw){put(raw,0,NATIVE_PET_SAVE_FILE_LIST_TABLE);const owner=ptr(raw,4);if(!nil(owner)){call('freeNativePetConstruction',owner);put(raw,4,null);}}
- function virtual(raw,slot,...args){const table=ptr(raw,0);if(table===NATIVE_PET_SAVE_FILE_LIST_TABLE||table?.address===0x5aa73c)return true;return call('invokeNativePetSaveFileListVirtual',raw,table,slot,...args);}
+ function virtual(raw,slot,...args){const table=ptr(raw,0);if(table===NATIVE_PET_SAVE_FILE_LIST_TABLE||table?.address===0x5aa73c)return true;if(world.invokeNativePetSaveFileListVirtual===undefined&&table===NATIVE_RUNTIME_AREA_FILE_LIST_TABLE)return createNativeRuntimeAreaFileFilter(world).invoke(raw,table,slot,...args);return call('invokeNativePetSaveFileListVirtual',raw,table,slot,...args);}
  function append(raw,source){const needed=(get(raw,8)+1)|0;if(needed>get(raw,12)){const old=ptr(raw,4),capacity=Math.max(needed,1,get(raw,12)<<1);set(raw,12,capacity);put(raw,4,alloc(Math.imul(capacity,0x208)));let count=get(raw,8);b(ptr(raw,4),0,count*0x208).fill(0);count=get(raw,8);const destination=b(ptr(raw,4),0,count*0x208),original=b(old,0,count*0x208),dv=new DataView(destination.buffer,destination.byteOffset,destination.byteLength),sv=new DataView(original.buffer,original.byteOffset,original.byteLength);for(let i=0;i<count*0x208;i+=4)dv.setUint32(i,sv.getUint32(i,true),true);if(!nil(old))call('freeNativePetConstruction',old);}const count=get(raw,8);set(raw,8,count+1);const destination=b(ptr(raw,4),count*0x208,0x208);destination.fill(0);const dv=new DataView(destination.buffer,destination.byteOffset,0x208),sv=new DataView(source.buffer,source.byteOffset,0x208);for(let i=0;i<0x208;i+=4)dv.setUint32(i,sv.getUint32(i,true),true);}
  function walk(raw,base,prefix,pattern,depth){const h=heap(raw),s=stack(raw,0x76c),at=(o,n)=>b(s,o,n);try{
   copy(at(0x154,260),string(base)+string(prefix));let path=at(0x154,260);if(path[0]===92||path[0]===47)path=createNativeModuleLoading(world).resolve(path,at(0x668,260));if(!(Number(virtual(raw,0,path))&255))return false;if(path[0]&&call('setCurrentDirectoryA',path)===0)return true;

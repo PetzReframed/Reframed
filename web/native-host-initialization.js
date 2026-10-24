@@ -1,3 +1,8 @@
+import {nativeFamilyRoomToyHostKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameHostTable} from './native-family-room-picture-frame.js';
+import {isNativeCaseTable,NATIVE_CASE_TABLES} from './native-case-construction.js';
+import {isNativeFamilyRoomBackgroundHostTable} from './native-family-room-background.js';
+import {NATIVE_LAIR_TABLES} from './native-family-room-lair.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
 import { createNativeScriptStorage } from "./native-script-storage.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
@@ -60,7 +65,7 @@ export function createNativeHostInitialization(actor, world) {
   function cast(host, type) {
     if (world?.castNativeHost !== undefined) return call("castNativeHost", host, type);
     const address = host.field0?.address;
-    if (host.field0!==NATIVE_HART_TABLES.host&&!tables.has(address)) fail("castNativeHost for unknown RTTI");
+    if (host.field0!==NATIVE_CASE_TABLES.host&&!nativeFamilyRoomToyHostKind(host.field0)&&!isNativePictureFrameHostTable(host.field0)&&!isNativeFamilyRoomBackgroundHostTable(host.field0)&&host.field0!==NATIVE_LAIR_TABLES.host&&host.field0!==NATIVE_HART_TABLES.host&&!tables.has(address)) fail("castNativeHost for unknown RTTI");
     if (areaTables.has(address)) return type === "Area" ? host : null;
     if (address === 0x5b6930 || type === "Area") return null;
     if (actor?.execution?.field3430 !== host) fail("owning AlpoSprite for embedded Host");
@@ -68,7 +73,7 @@ export function createNativeHostInitialization(actor, world) {
   }
   const shellValue = () => signed(record(call("getScriptCallbackGlobals"), "shell").field278, "shell.field278");
   function setOnceOnly(host, value, explicit, vtable = host.field0) {
-    if (world?.setNativeHostOnceOnly !== undefined || (vtable!==NATIVE_HART_TABLES.host&&!tables.has(vtable?.address))) {
+    if (world?.setNativeHostOnceOnly !== undefined || (vtable!==NATIVE_CASE_TABLES.host&&!nativeFamilyRoomToyHostKind(vtable)&&!isNativePictureFrameHostTable(vtable)&&!isNativeFamilyRoomBackgroundHostTable(vtable)&&vtable!==NATIVE_LAIR_TABLES.host&&vtable!==NATIVE_HART_TABLES.host&&!tables.has(vtable?.address))) {
       call("setNativeHostOnceOnly", host, value, explicit, vtable);
     }
   }
@@ -138,7 +143,7 @@ export function createNativeHostInitialization(actor, world) {
     host.flag8 = 1;
     host.field10c = signed(type, "Host type");
     if (active) resize(host, count);
-    if (world?.initNativeHostOptions !== undefined || (host.field0!==NATIVE_HART_TABLES.host&&!tables.has(host.field0?.address))) {
+    if (world?.initNativeHostOptions !== undefined || (host.field0!==NATIVE_CASE_TABLES.host&&!nativeFamilyRoomToyHostKind(host.field0)&&!isNativePictureFrameHostTable(host.field0)&&!isNativeFamilyRoomBackgroundHostTable(host.field0)&&host.field0!==NATIVE_LAIR_TABLES.host&&host.field0!==NATIVE_HART_TABLES.host&&!tables.has(host.field0?.address))) {
       call("initNativeHostOptions", host);
     } else initOptions(host);
   }

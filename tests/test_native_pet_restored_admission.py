@@ -18,3 +18,6 @@ class NativePetRestoredAdmissionTests(unittest.TestCase):
     address=struct.unpack('<I',pe.get_data(row['vtableRva']+slot,4))[0];thunk=pe.get_data(address-0x10000000,6);self.assertEqual(thunk[:2],b'\xff\x25');self.assertEqual(audit.exports[imports[struct.unpack('<I',thunk[2:])[0]]][1],target,row['name'])
    count+=1
   self.assertEqual(count,32)
+ def test_family_room_floor_slot_inherits_download_area(self):
+  from tests import test_native_breed_startup_values as evidence
+  evidence.NativeBreedStartupValuesTests.setUpClass();audit=evidence.NativeBreedStartupValuesTests();module=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Area/Family Room.env'));address=struct.unpack('<I',module.get_data(0x73e0+0xbc,4))[0];thunk=module.get_data(address-module.OPTIONAL_HEADER.ImageBase,6);self.assertEqual(thunk[:2],b'\xff\x25');imports={x.address:x.ordinal for lib in module.DIRECTORY_ENTRY_IMPORT for x in lib.imports};self.assertEqual(audit.exports[imports[struct.unpack('<I',thunk[2:])[0]]][1],0x4afd20)

@@ -1,3 +1,4 @@
+import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import { createNativeReferenceLink } from './native-reference-link.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
@@ -7,7 +8,8 @@ import { NATIVE_CURSOR_TABLES } from './native-cursor-construction.js';
 const fail = name => { throw new Error(`Native startup world references require ${name}.`); };
 const record = value => { if (!value || typeof value !== 'object') fail('live record'); return value; };
 const nil = value => value === null || value === 0;
-const caseTable = Object.freeze({ address: 0x5b1524 });
+export const NATIVE_CASE_REFERENCE_TABLE = Object.freeze({ address: 0x5b1524 });
+const caseTable = NATIVE_CASE_REFERENCE_TABLE;
 function global(world, name) { const value = world[name]; if (value === undefined) fail(name); return value; }
 export function nativeStartupNonpetId(target) {
   const address = target?.execution?.field0?.address;
@@ -18,7 +20,7 @@ export function nativeStartupNonpetId(target) {
 export function castNativeStartupArea(host, world) {
   if (nil(host)) return null;
   const table = record(host).field0;
-  if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || table === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeAdoptionAreaTable(table)) return host;
+  if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || table === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeAdoptionAreaTable(table) || isNativeFamilyRoomAreaTable(table)) return host;
   if (table === NATIVE_UPDATE_INTERFACE_VTABLE || table === NATIVE_CURSOR_TABLES.update) return null;
   if (typeof world.castNativeAreaHost !== 'function') fail('castNativeAreaHost for unknown Host RTTI');
   const result = world.castNativeAreaHost(host);

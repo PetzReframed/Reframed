@@ -54,3 +54,57 @@ original filter and descriptor.
 The corrections enable eligible automatic nesting and put-to-bed requests.
 Complete action execution remains an integration dependency. No `.pet`, `.dog` or `.cat`
 layout changes are involved.
+
+## Sprite compression reads beyond the last source pixel
+
+The original XSprite encoder at `0x43b420..0x43b67f` reads the next pixel before
+checking whether the current run has consumed the frame or reached its row
+boundary. The opaque path reads at `0x43b4c2` before its remaining-count check at
+`0x43b4e4`; the transparent path repeats this ordering at `0x43b563` and
+`0x43b57f`. A frame ending at the last pixel of an exactly sized DIB therefore
+reads one DWORD beyond its pixel allocation. That value is discarded when the
+subsequent boundary check ends the run.
+
+[Sprite pixel encoding](../web/native-sprite-pixel-encoding.js) checks the run,
+remaining-pixel and row bounds before reading the next pixel. This removes the
+invalid read without supplying a padding pixel or changing the encoded bytes.
+Alpha classification, black transparency, 128-pixel run limits, row boundaries
+and payload ownership retain their original behavior.
+
+[Encoding regressions](../tests/native-sprite-pixel-encoding.test.mjs) cover an
+exactly sized one-pixel DIB, mixed transparent and opaque runs, row limits,
+existing-payload append and allocation failure. [Original executable
+evidence](../tests/test_native_sprite_pixel_encoding.py) pins the complete
+encoder and both offending instruction sequences. The correction does not
+change `.pet`, `.dog` or `.cat` formats.
+
+## Bitmap fills use pixel width as bit depth
+
+The original generic surface fill at `0x450820` divides its byte stride by the
+clipped rectangle width at `0x45096a..0x450977`, then compares that result with
+8 and 24. A full-width 24-bit bitmap produces 3 and receives no fill; narrower
+rectangles can select an unrelated branch. Its horizontal offset calculation
+at `0x450914..0x45091a` also adds pixel coordinates directly to a byte offset.
+
+[PictureFrame bitmap rendering](../web/native-picture-frame-bitmap.js) obtains
+the actual surface bit depth and converts the horizontal coordinate to bytes.
+Palette-index remapping and clipping are retained. [Pixel regressions](../tests/native-picture-frame-bitmap.test.mjs)
+verify full and clipped 24-bit fills, including untouched margins. The
+[original source evidence](../tests/test_native_picture_frame_bitmap.py) pins
+the offending instructions and the complete fill body.
+
+## Scaled bitmap rows disagree with their allocated stride
+
+The original DIB allocator `0x43a180` allocates packed rows using
+`width * height * bits / 8`. The scaler `0x436820` instead rounds the destination
+row width to four bytes at `0x436a25..0x436a48`. For a 50-pixel-wide 24-bit
+bitmap, the allocated stride is 150 bytes but scaled rows advance by 152 bytes,
+shifting later rows and potentially writing outside the intended image.
+
+[PictureFrame bitmap rendering](../web/native-picture-frame-bitmap.js) advances
+rows using the actual destination stride captured through its surface virtual.
+[Regressions](../tests/native-picture-frame-bitmap.test.mjs) verify non-aligned
+bitmap widths, untouched margins, source restoration and every scaled pixel
+from the original `PICTURE` BMP resource. [Source evidence](../tests/test_native_picture_frame_bitmap.py)
+pins the original allocator, scaler and conflicting stride calculation. These
+rendering corrections do not alter `.pet`, `.dog` or `.cat` formats.

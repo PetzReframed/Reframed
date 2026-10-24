@@ -1,3 +1,14 @@
+import {createNativeCasePhases} from './native-case-phases.js';
+import {createNativeLairPhases} from './native-lair-phases.js';
+import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
+import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-background-phases.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind,nativeFamilyRoomToyTables} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable,isNativePictureFrameHostTable,nativePictureFrameTables} from './native-family-room-picture-frame.js';
+import {isNativeCaseTable,NATIVE_CASE_TABLES} from './native-case-construction.js';
+import {nativeFamilyRoomBackgroundKind,nativeFamilyRoomBackgroundTables,isNativeFamilyRoomBackgroundHostTable} from './native-family-room-background.js';
+import {createNativeFamilyRoomInitialization} from './native-family-room-initialization.js';
+import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
+import {isNativeLairTable,NATIVE_LAIR_TABLES} from './native-family-room-lair.js';
 import {createNativeWeatherUpdate,nativeWeatherUpdateHostKind} from './native-weather-update.js';
 import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {createNativeCursorUpdate} from './native-cursor-update.js';
@@ -63,7 +74,7 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
       fail('owning module actor and embedded Host');
     }
   }
-  const genericHostTables = [NATIVE_CURSOR_TABLES.update, NATIVE_HART_TABLES.host, NATIVE_ADOPTION_SPRITE_TABLES.update, NATIVE_DOOR_TABLES.update];
+  const genericHostTables = [NATIVE_CASE_TABLES.host, NATIVE_LAIR_TABLES.host, NATIVE_CURSOR_TABLES.update, NATIVE_HART_TABLES.host, NATIVE_ADOPTION_SPRITE_TABLES.update, NATIVE_DOOR_TABLES.update];
   function embeddedOwner(actor, host) {
     if (actor?.execution?.field3430 !== host || memory.owner(host) !== memory.owner(actor) ||
         memory.bytes(host).byteOffset - memory.bytes(actor).byteOffset !== 0x3430) fail('native Host receiver at owner+3430');
@@ -71,14 +82,14 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
   function genericHost(actor, host) {
     if(host?.field0===NATIVE_HART_TABLES.host||host?.field0===NATIVE_CURSOR_TABLES.update){embeddedOwner(actor,host);return true;}
     const root = actor?.execution?.field0;
-    const expected = nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
+    const expected = nativeFamilyRoomToyKind(root) ? nativeFamilyRoomToyTables(root.module).host : isNativePictureFrameTable(root) ? nativePictureFrameTables(root.module).host : isNativeCaseTable(root) ? NATIVE_CASE_TABLES.host : nativeFamilyRoomBackgroundKind(root) ? nativeFamilyRoomBackgroundTables(root.module,nativeFamilyRoomBackgroundKind(root)).host : isNativeLairTable(root) ? NATIVE_LAIR_TABLES.host : nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
       : root === NATIVE_DOOR_TABLES.root ? NATIVE_DOOR_TABLES.update : null;
     if (expected === null) return false;
     embeddedOwner(actor, host);
     if (host.field0 !== expected) fail('canonical Adoption/Door Host table');
     return true;
   }
-  const areaHost = host => host?.field0 === NATIVE_AREA_TABLES.root || host?.field0 === NATIVE_AREA_TABLES.crib || isNativeAdoptionAreaTable(host?.field0);
+  const areaHost = host => host?.field0 === NATIVE_AREA_TABLES.root || host?.field0 === NATIVE_AREA_TABLES.crib || isNativeAdoptionAreaTable(host?.field0) || isNativeFamilyRoomAreaTable(host?.field0);
   const hostServices = Object.freeze({ ...dispatch.hostServices,
     dispatchWorldSpriteUpdate(actor, host, slot, capturedTable = host?.field0) {
       if(nativeWeatherUpdateHostKind(capturedTable)){
@@ -108,6 +119,22 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
       if(nativeAdoptionBallHostKind(capturedTable)){
         embeddedOwner(actor,host);
         return createNativeAdoptionBallUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+      }
+      if(capturedTable===NATIVE_CASE_TABLES.host){
+        embeddedOwner(actor,host);
+        return createNativeCasePhases(world,createNativeWorldUpdate(null,world).updateScenePhase).invokeHost(actor,capturedTable,slot);
+      }
+      if(capturedTable===NATIVE_LAIR_TABLES.host){
+        embeddedOwner(actor,host);
+        return createNativeLairPhases(world,createNativeWorldUpdate(null,world).updateScenePhase).invokeHost(actor,capturedTable,slot);
+      }
+      if(nativeFamilyRoomToyHostKind(capturedTable)||isNativePictureFrameHostTable(capturedTable)){
+        embeddedOwner(actor,host);
+        return createNativeFamilyRoomToyPhases(world,createNativeWorldUpdate(null,world).updateScenePhase).invokeHost(actor,capturedTable,slot);
+      }
+      if(isNativeFamilyRoomBackgroundHostTable(capturedTable)){
+        embeddedOwner(actor,host);
+        return createNativeFamilyRoomBackgroundPhases(world,createNativeWorldUpdate(null,world).updateScenePhase).invokeHost(actor,capturedTable,slot);
       }
       if(nativeAdoptionBackgroundHostKind(capturedTable)){
         embeddedOwner(actor,host);
@@ -144,9 +171,10 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
       return createNativeHostInitialization(actor, world).initOptions(host);
     },
     setNativeHostOnceOnly(actor, host, _value, _explicit, vtable) {
+      if (isNativeFamilyRoomAreaTable(vtable)) return createNativeFamilyRoomInitialization(world).onceOnly(host, _value, _explicit);
       if (isNativeAdoptionAreaTable(vtable)) return createNativeAdoptionAreaInitialization(world).onceOnly(host, _value, _explicit);
       if (vtable === NATIVE_AREA_TABLES.root || vtable === NATIVE_AREA_TABLES.crib) return;
-      if ((genericHostTables.includes(vtable)||isNativeAdoptionBackgroundHostTable(vtable))) { embeddedOwner(actor, host); return; }
+      if ((genericHostTables.includes(vtable)||nativeFamilyRoomToyHostKind(vtable)||isNativePictureFrameHostTable(vtable)||isNativeFamilyRoomBackgroundHostTable(vtable)||isNativeAdoptionBackgroundHostTable(vtable))) { embeddedOwner(actor, host); return; }
       if (vtable !== tables.update) fail('captured module Host vtable');
       // Verified Host+1c imports519180: RET8, with no writes or calls.
     },

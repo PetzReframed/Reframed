@@ -1,0 +1,161 @@
+import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
+import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-background-phases.js';
+import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
+import {NATIVE_PET_SCENE_PREDICATE,createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
+import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
+import {createNativePictureFrameBitmap} from './native-picture-frame-bitmap.js';
+import {createNativeFamilyRoomPictureFrame} from './native-family-room-picture-frame.js';
+import {createNativeTextureDrawing} from './native-texture-drawing.js';
+import {NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE} from './native-texture-bitmap.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable,isNativePictureFrameHostTable} from './native-family-room-picture-frame.js';
+import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
+import {createNativePetUpdatePhases} from './native-pet-update-phases.js';
+import {createNativePetUpdate} from './native-pet-update.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
+import {createNativeToyDrawing} from './native-toy-drawing.js';
+import {createNativePetDrawing} from './native-pet-drawing.js';
+import {createNativeFrameReference} from './native-frame-reference.js';
+
+// Canonical module Host tables select native bodies independently of live root changes.
+export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
+ const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Family Room toy phases require ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Family Room toy phases require synchronous ${name}.`);return r;};
+ const use=(name,f,...args)=>world[name]===undefined?f(...args):call(name,...args);
+ const nil=v=>v===null||v===0;
+ const dispatch=(actor,table,slot,...args)=>{
+  if(world.invokeNativeFamilyRoomToyUpdateVirtual!==undefined)return call('invokeNativeFamilyRoomToyUpdateVirtual',actor,table,slot,...args);
+  if(slot===0x28){const source=createNativeFramePointVirtuals(world).invoke(actor,table,slot),rect={};for(const [field,name] of [['field0','left'],['field4','top'],['field8','right'],['fieldc','bottom']])Object.defineProperty(rect,field,{get:()=>source[name],set:value=>{source[name]=value;}});return rect;}
+  const kind=nativeFamilyRoomToyKind(table);
+  if((kind||isNativePictureFrameTable(table))&&slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);
+  if(slot===0x2a8&&((kind==='clock'&&(args[0]===5||args[0]===7))||(kind==='brush'&&args[0]===5)||(kind==='post'&&args[0]===8)||(isNativePictureFrameTable(table)&&args[0]===5)))return soundEvent(actor,kind||'picture',...args);
+  return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+ };
+ const child=(actor,slot,...args)=>dispatch(actor,actor.execution.field0,slot,...args);
+ function soundEvent(actor,kind,event){
+  const size=kind==='clock'?40:20,heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeFamilyRoomToySoundStackBytes',actor,size);if(!(bytes instanceof Uint8Array)||bytes.length!==size)throw Error('Native toy sound requires exact automatic bytes.');const raw=heap.registerStackStorage(bytes),out=createNativeHeapRecordViews(heap,raw).record(kind==='clock'&&event===5?20:0,20);
+  try{const table=actor.execution.field0;let index=0;if(event===5||kind==='post'){const n=call('nextRandom');if(!Number.isInteger(n)||n<0||n>32767)throw Error('Native toy sound requires CRT rand.');index=(n>>2)%(kind==='post'?8:kind==='brush'?4:3);if(kind==='clock')index++;}const result=dispatch(actor,table,0x2a4,out,index,0,100,0,0);heap.releaseStackStorage(raw);return result;}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
+
+ const base=actor=>use('runNativeFamilyRoomToyBaseUpdate',a=>createNativePetUpdate(a,world,updateScenePhase).runAlpoUpdate(),actor);
+ function clock(actor){
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeClockUpdateStackBytes',actor,24);if(!(bytes instanceof Uint8Array)||bytes.length!==24)throw Error('Native Clock update requires24 automatic bytes.');const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),rect=views.record(4,16),data=new DataView(heap.bytes(actor).buffer,heap.bytes(actor).byteOffset,heap.bytes(actor).byteLength),getWord=o=>data.getInt16(o,true),putWord=(o,v)=>data.setInt16(o,v,true);
+  const own=createNativeHeapRecordViews(heap,heap.owner(actor)),rectangle=(film,index)=>use('getNativeClockUpdateRectangle',(f,n)=>createNativeFilmstripFrames(world).rectangle(f,rect,n),film,index);
+  try{
+   base(actor);child(actor,0x48,own.record(0x3c68,16),1);child(actor,0x1f8);
+   if(nil(child(actor,0x21c))){
+    if(s.field3c98>0){if(s.field3c98%13===0)child(actor,0x2a8,7,-1);s.field3c98=(s.field3c98-1)|0;}
+    if((s.field3c24.field112<<16>>16)>=getWord(0x3c78)){
+     putWord(0x3c7c,getWord(0x3c7c)+1);const divisor=s.field3c80|0;if(divisor===0)throw Error('Native Clock IDIV by zero.');putWord(0x3c7c,getWord(0x3c7c)%divisor);
+     if(getWord(0x3c7c)===0)child(actor,0x2a4,rect,4,0,100,0,0);
+     const firstFilm=s.field3c24,first=rectangle(firstFilm,firstFilm.field112),left=first.field0,top=first.field4,bounds=child(actor,0x28),dx=(bounds.field0-left)|0,dy=(bounds.field4-top)|0,frame=rectangle(s.field3c24,(getWord(0x3c7a)+getWord(0x3c7c))&65535),target=own.record(0x3c84,16);
+     target.field0=frame.field0;target.field8=frame.field8;target.field4=frame.field4;target.fieldc=frame.fieldc;target.field0=(target.field0+dx)|0;target.field4=(target.field4+dy)|0;target.field8=(target.field8+dx)|0;target.fieldc=(target.fieldc+dy)|0;child(actor,0x48,target,1);
+     const time=call('nextUnixTime',null);views.record(0,4).field0=time;const tm=call('localtime',heap.bytes(raw,0,4)),read=o=>{const mem=nativeRuntimeMemoryFor(tm);if(mem){const b=mem.bytes(tm);return new DataView(b.buffer,b.byteOffset,b.length).getInt32(o,true);}return tm[`field${o.toString(16)}`]|0;};
+     if(read(4)%15!==0)data.setUint8(0x3c94,1);
+     else if(data.getUint8(0x3c94)){
+      const callback=world.selectNativeClockUpdateFrame,select=(film,name)=>callback===undefined?createNativeFilmstripPlayback(world).selectNamed(film,name):callback.call(world,film,name);
+      data.setUint8(0x3c94,0);s.field3c98=13;select(s.field3c24,'BirdA');
+      if(read(4)%60===0){const hour=read(8)%12,count=hour===0?11:hour-1;for(let i=0;i<count;i++){s.field3c98=(s.field3c98+13)|0;select(s.field3c24,'BirdA');}}
+      select(s.field3c24,'HangingA');
+     }
+    }
+   }
+   heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
+ function brush(actor){
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeBrushUpdateStackBytes',actor,28);if(!(bytes instanceof Uint8Array)||bytes.length!==28)throw Error('Native Brush update requires28 automatic bytes.');const raw=heap.registerStackStorage(bytes),v=createNativeHeapRecordViews(heap,raw);v.pointers.add(0);const vector=v.record(0,12),predViews=createNativeHeapRecordViews(heap,raw);for(const n of [12,16,20])predViews.pointers.add(n);const predicate=predViews.record(12,16),predicates=createNativeWorldFrameOutput(world);let pred=false;
+  vector.field0=null;vector.field4=0;vector.field8=0;
+  try{const allocation=call('allocateNativePetConstruction',1);if(nil(allocation)){const error=call('getRawMemoryErrorState');error.parameter='0';error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native Brush PetzNew failed.'),{nativeCode:error.code});}heap.bytes(allocation).fill(0);vector.field0=allocation;
+   base(actor);const stack=s.field3c24.field114;
+   if((stack.field90|0)<=(stack.field98|0)&&!nil(child(actor,0x21c))){
+    const holder=child(actor,0x21c);if(world.global66a338===undefined)throw Error('Native Brush update requires global66a338.');
+    if(holder===world.global66a338||!nil(s.field3320)){
+     predicates.constructPredicate(predicate,0);predicate.field0=NATIVE_PET_SCENE_PREDICATE;pred=true;
+     use('enumerateNativeBrushPets41b990',(scene,out,filter,flags)=>createNativeSceneCandidateQuery(world).query(scene,out,filter,flags),world.global66a820,vector,predicate,0,0);
+     pred=false;predicates.destroyPredicate(predicate);
+     for(let i=0;i<(vector.field4|0);i++){
+      const target=heap.pointerWords(vector.field0)[i];if(target===child(actor,0x21c))continue;
+      const other=child(target,0x28),own=child(actor,0x28);
+      if(own.field0<other.field8&&own.field4<other.fieldc&&own.field8>other.field0&&own.fieldc>other.field4){
+       use('selectNativeFamilyRoomToyFrame',(f,n)=>createNativeFilmstripPlayback(world).selectNamed(f,n),s.field3c24,'UsedA');child(actor,0x2a8,5,-1);
+      }
+     }
+    }
+   }
+   child(actor,0x1f8);if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode)){if(pred)predicates.destroyPredicate(predicate);if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);heap.releaseStackStorage(raw);}throw error;}
+ }
+ function invokeHost(actor,table,slot){
+  const kind=nativeFamilyRoomToyHostKind(table),picture=isNativePictureFrameHostTable(table);
+  if(!kind&&!picture)return call('invokeUnknownNativeFamilyRoomToyHostPhase',actor,table,slot);
+  if(slot===0)return createNativeAlpoUpdatePhases(actor,world,updateScenePhase,createNativeToyUpdateVirtuals(world)).runInputPhase();
+  if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();
+  if(slot===8&&kind==='brush')return brush(actor);
+  if(slot===8&&kind==='clock')return clock(actor);
+  if(slot===8&&(picture||kind==='post')){base(actor);return child(actor,0x1f8);}
+  if(slot===8&&kind==='pillow'){
+   base(actor);const s=actor.execution,stack=s.field3c24.field114;
+   if((stack.field90|0)<=(stack.field98|0)&&!nil(child(actor,0x21c))){
+    const holder=child(actor,0x21c);if(world.global66a338===undefined)throw Error('Native Pillow update requires global66a338.');
+    if(holder===world.global66a338||!nil(s.field3320))use('selectNativeFamilyRoomToyFrame',(f,n)=>createNativeFilmstripPlayback(world).selectNamed(f,n),s.field3c24,'GrabbedA');
+   }
+   return child(actor,0x1f8);
+  }
+  return call('invokeUnknownNativeFamilyRoomToyHostPhase',actor,table,slot);
+ }
+ function clockHands(actor,destination){
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeClockHandsStackBytes',actor,32);if(!(bytes instanceof Uint8Array)||bytes.length!==32)throw Error('Native Clock hands require32 automatic bytes.');const raw=heap.registerStackStorage(bytes),v=createNativeHeapRecordViews(heap,raw),end=v.record(8,8),center=v.record(16,8);
+  const half=x=>{x|=0;return ((x-(x>>31))|0)>>1;},round=x=>x>0?Math.floor(x+0.5):x<0?-Math.floor(-x+0.5):0;
+  try{
+   end.field0=call('nextUnixTime',null);const tm=call('localtime',heap.bytes(raw,8,4)),read=o=>{const mem=nativeRuntimeMemoryFor(tm);if(mem){const b=mem.bytes(tm);return new DataView(b.buffer,b.byteOffset,b.length).getInt32(o,true);}return tm[`field${o.toString(16)}`]|0;};
+   const radius=(Math.trunc(((s.field3c70-s.field3c68)|0)/8)+1)|0,cx=half(s.field3c70+s.field3c68),cy=half(s.field3c74+s.field3c6c);center.field0=cx;center.field4=cy;
+   const pi=()=>world.global669920===undefined?3.141592653589793:world.global669920,quarter=()=>world.global669910===undefined?1.5707963267948966:world.global669910;
+   let angle=quarter()-((read(4)*pi())*2)*(1/60);end.field0=(cx+round((Math.cos(angle)*radius)*3))|0;
+   angle=quarter()-((read(4)*pi())*2)*(1/60);end.field4=(cy-round((Math.sin(angle)*radius)*3))|0;
+   const line=()=>use('drawNativeClockHand',(d,a,b,c)=>createNativeBallzWhiskers(world).raster(d,a,b,c),destination,center,end,244);line();
+   angle=quarter()-(((read(4)*(1/60)+read(8))*pi())*2)*(1/12);end.field0=(center.field0+round((Math.cos(angle)*radius)*2))|0;
+   angle=quarter()-(((read(4)*(1/60)+read(8))*pi())*2)*(1/12);end.field4=(center.field4-round((Math.sin(angle)*radius)*2))|0;line();heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
+ function clockDraw(actor,clip,bounds,destination,flags){
+  use('drawNativeFamilyRoomToyBase',(a,...args)=>createNativeToyDrawing(world).drawAlpo(a,...args),actor,clip,bounds,destination,flags);
+  const table=actor.execution.field0;
+  if(world.invokeNativeFamilyRoomToyUpdateVirtual!==undefined)call('invokeNativeFamilyRoomToyUpdateVirtual',actor,table,0x2ec,destination);
+  else if(nativeFamilyRoomToyKind(table)==='clock')clockHands(actor,destination);
+  else call('invokeUnknownNativeFamilyRoomToyDrawing',actor,table,0x2ec,destination);
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),b=heap.bytes(actor),d=new DataView(b.buffer,b.byteOffset,b.length),film=s.field3c24;
+  if((film.field112<<16>>16)>=d.getInt16(0x3c78,true)){
+   const index=(d.getUint16(0x3c7c,true)+d.getUint16(0x3c7a,true))&65535,rect=createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3c84,16);
+   return use('drawNativeFamilyRoomToyFilmstrip',(f,n,t,r,c,k)=>createNativeTextureDrawing(world).draw(f,n,t,r,c,k),film,index,destination,rect,rect,253);
+  }
+ }
+ function pictureDraw(actor,clip,bounds,destination,flags){
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativePictureFrameDrawStackBytes',actor,32);if(!(bytes instanceof Uint8Array)||bytes.length!==32)throw Error('Native PictureFrame drawing requires32 automatic bytes.');const raw=heap.registerStackStorage(bytes),v=createNativeHeapRecordViews(heap,raw),out=v.record(16,16),placed=v.record(0,16),api=createNativePictureFrameBitmap(world),bitmap=api.bitmap(actor,0x3ecc),surface=api.surface(bitmap);
+  const rectangle=(target,table=surface.field0)=>{if(world.invokeNativePictureFrameSurfaceVirtual!==undefined)return call('invokeNativePictureFrameSurfaceVirtual',surface,table,0xc,target);if(table!==NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE)return call('invokeUnknownNativePictureFrameSurfaceVirtual',surface,table,0xc,target);return createNativeFilmstripFrames(world).rectangle(bitmap,target,0);};
+  const half=x=>{x|=0;return ((x-(x>>31))|0)>>1;};
+  try{
+   const right=s.field3c70,left=s.field3c68,top=s.field3c6c,captured=surface.field0,width=(right-left)|0,height=(s.field3c74-top)|0,r=rectangle(out,captured),rw=(r.field8-r.field0)|0,rh=(r.fieldc-r.field4)|0;
+   if(rw!==width||rh!==height)createNativeFamilyRoomPictureFrame(world).invoke(actor,s.field0,0x2f8);
+   rectangle(placed);const pr=placed.field8,pl=placed.field0,pb=placed.fieldc,pcx=half(pl+pr),pcy=half(placed.field4+pb),actorLeft=s.field3c68,actorRight=s.field3c70,acx=half(actorRight+actorLeft),actorTop=s.field3c6c,acy=half(s.field3c74+actorTop),dx=(acx-pcx)|0,dy=(acy-pcy)|0;
+   placed.field0=(placed.field0+dx)|0;placed.field4=(placed.field4+dy)|0;placed.field8=(placed.field8+dx)|0;placed.fieldc=(placed.fieldc+dy)|0;
+   use('drawNativeFamilyRoomToyBase',(a,...args)=>createNativeToyDrawing(world).drawAlpo(a,...args),actor,clip,bounds,destination,flags);
+   use('drawNativeFamilyRoomToyFilmstrip',(f,n,d,b,c,k)=>createNativeTextureDrawing(world).draw(f,n,d,b,c,k),bitmap,bitmap.field112,destination,placed,placed,-1);
+   heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
+ function invoke(actor,table,slot,...args){
+  const kind=nativeFamilyRoomToyKind(table),picture=isNativePictureFrameTable(table);
+  if(!kind&&!picture)return call('invokeUnknownNativeFamilyRoomToyDrawing',actor,table,slot,...args);
+  if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState(Boolean(Number(args[0])&255));
+  if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}
+  if(slot===0x74&&kind==='clock')return clockDraw(actor,...args);
+  if(slot===0x74&&picture)return pictureDraw(actor,...args);
+  if(slot===0x74&&['pillow','post','brush'].includes(kind))return createNativeToyDrawing(world).drawAlpo(actor,...args);
+  return call('invokeUnknownNativeFamilyRoomToyDrawing',actor,table,slot,...args);
+ }
+ return{invokeHost,invoke,virtual:dispatch,clock,pictureDraw,clockHands,clockDraw,brush,soundEvent};
+}

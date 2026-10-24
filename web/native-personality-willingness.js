@@ -2,7 +2,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeGenomeValues,createNativeGenomeStartup} from './native-genome-startup.js';
 import {getNativeGoalRegistry} from './native-behavior-registry.js';
-import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativeDataValueComparison} from './native-data-value-comparison.js';
 // Personality52fcd0/52fd00. Temporary22-entry BehaviorAttitudes owns actual
 // zeroed DataValues, destroyed before relationship adjustment5318a0.
@@ -29,7 +29,7 @@ export function createNativePersonalityWillingness(world){
   return count>0&&weights>0?divide(total,weights):50; //static5b684c.
  }
  function classId(token){const id=token.field4;if(id===-1)return 20000;const registry=world.getNativeGoalRegistry===undefined?getNativeGoalRegistry(world):call('getNativeGoalRegistry');const descriptor=id>=0&&id<registry.field4?registry.field0[id]:null;if(nil(descriptor)||descriptor===undefined)throw Object.assign(Error('Native willingness goal descriptor access violation.'),{nativeCode:0xc0000005});return descriptor.field28&65535;}
- function targetVirtual(target,slot,...args){const table=target.execution.field0;if(world.invokeNativeWillingnessTargetVirtual!==undefined)return call('invokeNativeWillingnessTargetVirtual',target,table,slot,...args);if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)){if(slot===0x26c)return true;if(slot===0x188)return target.execution.field3692;}return call('invokeUnknownNativeWillingnessTargetVirtual',target,table,slot,...args);}
+ function targetVirtual(target,slot,...args){const table=target.execution.field0;if(world.invokeNativeWillingnessTargetVirtual!==undefined)return call('invokeNativeWillingnessTargetVirtual',target,table,slot,...args);return createNativeGoalTargetTypes(world).invoke(target,table,slot,...args);}
  function adjustment(manager,token,time){ //5318a0..531b18.
   time.field0=0;
   const target=token.field14;

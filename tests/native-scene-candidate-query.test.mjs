@@ -1,6 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from '../web/native-scene-candidate-query.js';
+import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../web/native-family-room-lair.js';
+import {nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
+import {nativePictureFrameTables} from '../web/native-family-room-picture-frame.js';
+import {nativeFamilyRoomBackgroundTables} from '../web/native-family-room-background.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../web/native-family-room-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},ops=createNativeSceneCandidateQuery(world),output={field0:world.allocateNativePetConstruction(4),field4:0,field8:1},filter={field0:NATIVE_PET_SCENE_PREDICATE,fieldc:0};return{heap,world,ops,output,filter};}
 const actor=(pet=true,flag=0)=>({execution:{field0:{address:pet?0x5b7e28:0x5b5510},flag1c8:flag,field3430:{flag8:0}}});
 test('social flags0 filters direct children only into real borrowed pointer vector',()=>{
@@ -99,4 +106,9 @@ test('admission screens canonical Hart and weather owners, rejecting forged tabl
   const foreign={execution:{field0:{address:a.execution.field0.address},flag1c8:0}};
   assert.throws(()=>f.ops.predicate(f.filter,foreign),/invokeNativeSceneCandidateActorVirtual/);
  }
+});
+
+test('Family Room and Case candidates preserve pet/kind classification and live unavailable screening',()=>{
+ const f=fixture(),module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},lair=createNativeFamilyRoomLair(f.world).construct(f.world.allocateNativePetConstruction(0x3c6c),module),tables=[NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,lair.execution.field0,...['background','foreground','weather','fire'].map(kind=>nativeFamilyRoomBackgroundTables(module,kind).root),...NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.map(module=>(module.container==='Toyz/Yellow Picture Frame.toy'?nativePictureFrameTables(module):nativeFamilyRoomToyTables(module)).root)];
+ for(const table of tables){const a=actor(false);a.execution.field0=table;for(const predicate of [NATIVE_PET_SCENE_PREDICATE,{address:0x5a799c}]){f.filter.field0=predicate;f.filter.fieldc=0;assert.equal(f.ops.predicate(f.filter,a),null);f.filter.fieldc=2;assert.equal(f.ops.predicate(f.filter,a),a);a.execution.flag1c8=1;assert.equal(f.ops.predicate(f.filter,a),null);a.execution.flag1c8=0;}a.execution.field0={...table};assert.throws(()=>f.ops.predicate(f.filter,a),/invokeNativeSceneCandidateActorVirtual/);}
 });

@@ -218,5 +218,5 @@ export function createNativeTextureCodec(world) {
       throw error;
     }
   }
-  return { decode };
+  return { decode, allocateDib };
 }

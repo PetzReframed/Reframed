@@ -5,6 +5,7 @@ import { NATIVE_AREA_TABLES } from '../web/native-area-construction.js';
 import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
 import { createNativeActorStorage } from '../web/native-actor-storage.js';
 import { constructNativeAdoptionSprite } from '../web/native-adoption-sprite-construction.js';
+import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../web/native-family-room-construction.js';
 function fixture(rect = [0, 0, 20, 10]) {
   const s = { field0: { address: 0x5b7e28 }, field3b64: null, flag13c: 0, flag137: 0, flag3665: 0,
     field3bb0: 0, field3bb4: 0, field3bb8: 0, field3bbc: 0 };
@@ -87,6 +88,12 @@ test('live Area and Crib use native expanded shell bounds without an injected sc
     assert.deepEqual(rect(s), [-200, -200, -190, -190]);
     assert.deepEqual([s.field3bb0, s.field3bb4, s.field3bb8, s.field3bbc], [-200, -200, -190, -190]);
   }
+});
+
+test('canonical Family Room attachment dirties locally and clips to inherited Area bounds',()=>{
+ const table=nativeFamilyRoomTables({container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256}).root,f=clipped([-300,-300,-290,-290]);f.s.field3b64={field0:table};f.world.global66a820=f.s.field3b64;f.world.global66ab54=null;
+ f.ops.dirty(1);assert.equal(f.s.flag137,1);assert.equal(f.s.flag13c,1);f.ops.clip();assert.deepEqual(rect(f.s),[-200,-200,-190,-190]);
+ f.s.field3b64={field0:{...table}};assert.throws(()=>f.ops.dirty(1),/castNativeDrawPointAlpo/);
 });
 test('clip shifts right/bottom then left/top and translates auxiliary geometry', () => {
   const { s, ops } = clipped([95, 90, 115, 110]);

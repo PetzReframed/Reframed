@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativePetAreaExit} from '../web/native-pet-area-exit.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../web/native-family-room-construction.js';
 test('exit captures event rows/count, reloads all actor/manager tables, and retains full prefix at scene move boundary',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},raw=world.allocateNativePetConstruction(80),views=createNativeHeapRecordViews(heap,raw);for(const off of [0,40])views.pointers.add(off);const first=views.record(0,40),second=views.record(40,40);first.field0={address:901};second.field0={address:902};
  const ref={fieldc:{}};ref.field4=ref;ref.field8=ref;const actor={execution:{field0:{address:123},field3d50:{field0:{address:1}},field3d54:{field0:{address:2}},field3cd0:ref,field4b48:{field0:raw},field4b4c:2,field3b58:{fieldc:null}}},s=actor.execution,calls=[];
@@ -21,4 +22,8 @@ test('forced goal clear still executes real holder query and reloads manager tab
 });
 test('holder query returns actual carrier and retires its temporary vectors and reference predicate',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),target={execution:{field0:{address:0x5b7e28},field3c38:null}},carrier={execution:{field0:{address:0x5b7e28},field32fc:target,flag1c8:0,field3430:{flag8:0}}},world={...heap.hostServices,global66a338:{cursor:true},global66a820:{field110:[carrier],field114:1,flag109:0}},freed=[];const free=world.freeNativePetConstruction;world.freeNativePetConstruction=p=>{freed.push(p);free(p);};assert.equal(createNativePetAreaExit(world).holder(target,target),carrier);assert.equal(freed.length,4);
+});
+
+test('Family Room Area attachment is not an Alpo carrier in the native restriction check',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),table=nativeFamilyRoomTables({container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256}).root,area={field0:table,field110:null,field114:0},actor={execution:{field0:{address:0x5b7e28},field3c38:null,field3b64:area}},world={...heap.hostServices,global66a338:{cursor:true},global66a820:area},api=createNativePetAreaExit(world);assert.equal(api.restricted(actor,actor),0);area.field0={...table};assert.throws(()=>api.restricted(actor,actor),/castNativeHost/);
 });

@@ -1,3 +1,8 @@
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
+import {isNativeLairTable} from './native-family-room-lair.js';
+import {isNativeCaseTable} from './native-case-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
@@ -16,7 +21,7 @@ export function createNativePersonalityPreferredTarget(world){
  const scalar=(o,n,word=false)=>{const h=nativeRuntimeMemoryFor(o);if(!h)return o[`field${n.toString(16)}`];const b=h.bytes(o),d=new DataView(b.buffer,b.byteOffset,b.length);return word?d.getUint16(n,true):d.getInt32(n,true);};
  const empty=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
  function v(a,slot,...args){const t=a.execution.field0;if(world.invokeNativePersonalityGoalTargetVirtual!==undefined)return call('invokeNativePersonalityGoalTargetVirtual',a,t,slot,...args);if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(a,t,slot,...args);return createNativeGoalTargetTypes(world).invoke(a,t,slot,...args);}
- function cast(target){if(world.castNativePreferredTargetToAlpo!==undefined)return call('castNativePreferredTargetToAlpo',target,0,0x63bfb0,0x63bfb0,0);if(nil(target))return null;const t=target.execution?.field0;if(isNativeBreedVtable(t)||nativeStarterToyKind(t)||nativeAdoptionBallKind(t)||[0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(t?.address))return target;return call('castNativePreferredTargetToAlpo',target,0,0x63bfb0,0x63bfb0,0);}
+ function cast(target){if(world.castNativePreferredTargetToAlpo!==undefined)return call('castNativePreferredTargetToAlpo',target,0,0x63bfb0,0x63bfb0,0);if(nil(target))return null;const t=target.execution?.field0;if(nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||nativeFamilyRoomBackgroundKind(t)||isNativeLairTable(t)||isNativeCaseTable(t)||isNativeBreedVtable(t)||nativeStarterToyKind(t)||nativeAdoptionBallKind(t)||[0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(t?.address))return target;return call('castNativePreferredTargetToAlpo',target,0,0x63bfb0,0x63bfb0,0);}
  let embedded=false;const registryCount=()=>{const count=world.global66a860;embedded=count===undefined;return embedded?world.global66a85c.field4:count;};
  const registryAt=i=>{const stored=world.global66a85c,raw=embedded?stored.field0:stored,h=nativeRuntimeMemoryFor(raw);return h?h.readPointer(raw,Math.imul(i,4)):raw[i];};
  function find(personality,kind){

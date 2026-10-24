@@ -1,3 +1,9 @@
+import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {isNativeCaseTable} from './native-case-construction.js';
+import {createNativeCaseGeometry} from './native-case-geometry.js';
+import {nativeFamilyRoomBackgroundKind,createNativeFamilyRoomBackground} from './native-family-room-background.js';
 import {isNativeAdoptionBackgroundTable} from './native-adoption-background-construction.js';
 import {NATIVE_DOOR_TABLES,createNativeAdoptionDoor} from './native-adoption-door.js';
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
@@ -15,7 +21,7 @@ export function createNativeToySceneMembership(world){
  function added(actor,scene){
   const s=actor.execution;if(!nil(s.field3c3c.fieldc))call('invokeNativeToyAlpoAdded',actor,scene);
   if(nil(s.field3c24)||!s.flag3666)return;
-  const get=index=>{const table=s.field0;if(nativeStarterToyKind(table)||nativeAdoptionBallKind(table))return s[`field${(0x3ac4+index*4).toString(16)}`];return call('invokeNativeToySceneVirtual',actor,table,0x18c,index);};
+  const get=index=>{const table=s.field0;if(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table))return s[`field${(0x3ac4+index*4).toString(16)}`];return call('invokeNativeToySceneVirtual',actor,table,0x18c,index);};
   if(get(4)!==-1||get(5)!==-1||scene.field10c===3)return;
   if(world.invokeNativeToySceneVirtual!==undefined)return call('invokeNativeToySceneVirtual',actor,s.field0,0x1f8);
   return refresh(actor);
@@ -27,9 +33,11 @@ export function createNativeToySceneMembership(world){
   const invoke=(owner,slot,...args)=>{
    const state=owner.execution,table=state.field0;
    if(world.invokeNativeToySceneVirtual!==undefined)return call('invokeNativeToySceneVirtual',owner,table,slot,...args);
-   if(isNativeAdoptionBackgroundTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)){
+   if(isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionBackgroundTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)){
     if(slot===0x28)return {field0:state.field140,field4:state.field144,field8:state.field148,fieldc:state.field14c};
     if(slot===0x2c)return createNativeAlpoDrawPoint(owner,world).setDrawRect(...args);
+    if(slot===0x1ac&&isNativeCaseTable(table))return createNativeCaseGeometry(world).update(owner,...args);
+    if(slot===0x1ac&&nativeFamilyRoomBackgroundKind(table)){return createNativeFamilyRoomBackground(world).invoke(owner,table,slot,...args);}
     if(slot===0x1ac&&isNativeAdoptionBackgroundTable(table))return; //4ad580 RET4
     if(slot===0x1ac&&table===NATIVE_DOOR_TABLES.root)return createNativeAdoptionDoor(world).updateGeometry(owner,...args);
     if(slot===0x1ac&&isNativeAdoptionSpriteTable(table))return createNativeAdoptionGeometry(world).update(owner,...args);
@@ -54,7 +62,7 @@ export function createNativeToySceneMembership(world){
   const s=actor.execution;
   if(!nil(s.field3c2c.fieldc))call('invokeNativeToyAlpoRemoved',actor,scene,first,second);
   if(nil(s.field3c24)||!s.flag3666)return;
-  const invoke=(slot,...args)=>{const table=s.field0;if(slot===0x18c&&(nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x21c&&world.invokeNativeToySceneVirtual===undefined&&(nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s.field3c2c.fieldc;return call('invokeNativeToySceneVirtual',actor,table,slot,...args);};
+  const invoke=(slot,...args)=>{const table=s.field0;if(slot===0x18c&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x21c&&world.invokeNativeToySceneVirtual===undefined&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s.field3c2c.fieldc;return call('invokeNativeToySceneVirtual',actor,table,slot,...args);};
   if(invoke(0x18c,4)!==-1||invoke(0x18c,5)!==-1)return;
   let grabbed=false;
   if(!nil(invoke(0x21c))){
@@ -74,5 +82,28 @@ export function createNativeToySceneMembership(world){
   removed(actor,scene,first,second);
   if(kind==='yarn')for(let i=0;i<10;i++){actor.execution[`field${(0x3c74+i*8).toString(16)}`]=0;actor.execution[`field${(0x3c78+i*8).toString(16)}`]=0;}
  }
- return {added,removed,removedBall,refresh};
+ // Clock/Picture 4962d0 and Pillow/Post 4a07b0 retain their distinct removal prefixes.
+ function removedFamily(actor,scene,first,second){
+  const s=actor.execution,kind=nativeFamilyRoomToyKind(s.field0);
+  if(kind==='clock'||isNativePictureFrameTable(s.field0)){
+   const physical=()=>world.invokeNativeToySceneVirtual===undefined?s.flag3669:call('invokeNativeToySceneVirtual',actor,s.field0,0x170);
+   const resting=(physical()&255)?'RestingA':'HangingA';
+   const grabbed=(physical()&255)?'GrabbedA':'MountedA';
+   return removed(actor,scene,grabbed,resting);
+  }
+  if(kind==='pillow'||kind==='post'){
+   if(!nil(s.field3c38)){
+    const ref=world.getPetStartupCaseReference===undefined?createNativePetStartupWorldReferences(world).caseReference():call('getPetStartupCaseReference');
+    const match=scene===(nil(ref.fieldc)?null:ref.fieldc.host);
+    const next=ref.field4;if(next!==ref){next.field8=ref.field8;ref.field8.field4=ref.field4;}
+    if(match){
+     if(world.resetNativeToyFilmstrip435b00===undefined)createNativeFilmstripPlayback(world).reset(s.field3c24,0);else call('resetNativeToyFilmstrip435b00',s.field3c24,0);
+     for(const name of ['TakeOutA','GrabbedA']){if(world.selectNativeToyFilmstrip4351a0===undefined)createNativeFilmstripPlayback(world).selectNamed(s.field3c24,name);else call('selectNativeToyFilmstrip4351a0',s.field3c24,name);}
+     s.flag3666=0;
+    }
+   }
+  }else if(kind!=='brush')throw new Error('Native Family Room removal requires a canonical toy.');
+  return removed(actor,scene,first,second);
+ }
+ return {added,removed,removedBall,removedFamily,refresh};
 }

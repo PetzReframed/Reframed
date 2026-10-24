@@ -1,3 +1,6 @@
+import {createNativeSpriteLoading} from './native-sprite-loading.js';
+import {createNativeStackDestruction} from './native-stack-destruction.js';
+import {nativeStackStorage,NATIVE_STACK_VTABLE} from './native-stack-storage.js';
 import { createNativeRawMemory } from "./native-raw-memory.js";
 import { createNativeMemoryLoading } from "./native-memory-loading.js";
 import { createNativeMemoryDestruction } from "./native-memory-destruction.js";
@@ -122,7 +125,8 @@ export function createNativeTextureBitmap(world) {
   function clearMembers(bitmap, wordFirst = false) {
     clearDib(record(bitmap.field11c));
     const auxiliary = pointer(bitmap.field114);
-    if (!nil(auxiliary)) { call("destroyNativeBitmapAuxiliary", auxiliary, 1); bitmap.field114 = null; }
+    if (!nil(auxiliary)) { if(world.destroyNativeBitmapAuxiliary!==undefined)call("destroyNativeBitmapAuxiliary", auxiliary, 1);
+      else {const stack=nativeStackStorage(auxiliary);if(stack.field0!==NATIVE_STACK_VTABLE)call("destroyNativeBitmapAuxiliary", auxiliary, 1);else createNativeStackDestruction(world).deleteStack(stack,1);} bitmap.field114 = null; }
     bitmap.field114 = null; bitmap.fieldc = 0;
     if (wordFirst) bitmap.field112 = 0;
     if (!(bitmap.field10 instanceof Uint8Array) || !bitmap.field10.length) fail("bitmap filename bytes");
@@ -140,7 +144,8 @@ export function createNativeTextureBitmap(world) {
         if (!Array.isArray(array) || i >= array.length || i >= 1048576) fail("allocated bitmap sprite entry");
         const value = pointer(array[i]);
         if (!nil(value)) {
-          call("destroyNativeBitmapSpriteData", value);
+          if(world.destroyNativeBitmapSpriteData!==undefined)call("destroyNativeBitmapSpriteData", value);
+          else createNativeSpriteLoading(world).destroy(value);
           call("freeNativePetConstruction", value);
         }
       }

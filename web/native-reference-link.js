@@ -43,6 +43,18 @@ export function constructNativeSpriteReference(reference) {
   return reference;
 }
 
+// Static references constructed at4a6640/4a6680. The direct actor globals
+// are the +c words of those same records, including writes during unlink.
+export function bindNativeSpriteReferenceGlobals(world, held, selected) {
+  world.global66a088 = held; world.global66a098 = selected;
+  for (const [name, reference] of [['global66a094', 'global66a088'], ['global66a0a4', 'global66a098']]) {
+    Object.defineProperty(world, name, { configurable: true, enumerable: true,
+      get: () => world[reference].fieldc,
+      set: value => { world[reference].fieldc = value; },
+    });
+  }
+}
+
 // Synchronous world callbacks, required only on paths that invoke them:
 // resolveReferenceLinkHead(resource, signedAdjustedOffset) -> head object
 //   resolves resource + ((0x130 + resource.field130.field4)|0).

@@ -4,6 +4,8 @@ import { createNativeLoadStringA } from './native-load-string.js';
 import { NATIVE_DOWNLOAD_AREA_TABLES, isNativeDownloadAreaDownloadTable, isNativeAdoptionAreaTable } from './native-download-area-construction.js';
 import { createNativeDownloadAreaInitialization } from './native-download-area-initialization.js';
 import { createNativeAdoptionAreaInitialization } from './native-adoption-area-initialization.js';
+import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
+import {createNativeFamilyRoomInitialization} from './native-family-room-initialization.js';
 
 // InitDownload4635d0 captures secondary+4. DoInitDownload4b0290 borrows its
 // library, copies LoadInfo in forward DWORD order, builds paths, then calls+30.
@@ -43,6 +45,7 @@ export function createNativeDownloadAreaLoading(world) {
     const table = area.field0;
     if (world.invokeNativeDownloadAreaLoadingVirtual !== undefined) return call('invokeNativeDownloadAreaLoadingVirtual', area, table, 0x30);
     if (table === NATIVE_DOWNLOAD_AREA_TABLES.root) return createNativeDownloadAreaInitialization(world).initialize(area);
+    if (isNativeFamilyRoomAreaTable(table)) return createNativeFamilyRoomInitialization(world).initialize(area);
     if (isNativeAdoptionAreaTable(table)) return createNativeAdoptionAreaInitialization(world).initialize(area);
     return call('invokeUnknownNativeDownloadAreaLoadingVirtual', area, table, 0x30);
   }

@@ -1,3 +1,5 @@
+import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
+import {createNativeFamilyRoomLifecycle} from './native-family-room-lifecycle.js';
 import {createNativeAdoptionThumbnails} from './native-adoption-thumbnails.js';
 import {createNativeAdoptionBackgroundConstruction} from './native-adoption-background-construction.js';
 import {createNativeAdoptionBackgroundInitialization} from './native-adoption-background-initialization.js';
@@ -32,6 +34,7 @@ export function createNativeAdoptionAreaLifecycle(world){
   return createNativeAdoptionBackgroundInitialization(world).initialize(actor,area.fieldaec);
  }
  function invoke(area,table,slot,...args){
+  if(isNativeFamilyRoomAreaTable(table))return createNativeFamilyRoomLifecycle(world).invoke(area,table,slot,...args);
   const env=isNativeAdoptionAreaTable(table),base=table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib;
   if(env&&slot===0x8c)return createBackground(area,table);
   if(env&&(slot===0x54||slot===0x3c||slot===0x40))return 0; //10002740/10002720/10002730

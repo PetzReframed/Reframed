@@ -15,6 +15,8 @@ class NativeWorldCursorTests(unittest.TestCase):
   position=list(Cs(CS_ARCH_X86,CS_MODE_32).disasm(self.read(0x4ba950,27),0x4ba950))
   self.assertEqual([i.op_str for i in position if i.mnemonic=='call'],['0x4a80a0'])
   self.assertEqual([(i.mnemonic,i.op_str) for i in position[-3:]],[('mov','eax, esi'),('pop','esi'),('ret','0xc')])
+ def test_input_queue_reset_complete_body(self):
+  self.assertEqual(hashlib.sha256(self.read(0x45f0f0,82)).hexdigest(),'d897aacd7bc053b94cf5f4117da4ee31946c4d241df074d9d61b260e7736e280')
  def test_all_command_rows_have_bounded_terminators_and_expected_endpoints(self):
   rows=[struct.unpack('<30i',self.read(0x63fea0+i*120,120)) for i in range(23)]
   self.assertEqual([r.index(-1) for r in rows],[7,5,5,5,7,7,8,5,6,6,15,21,6,6,9,17,12,17,22,25,20,8,8])

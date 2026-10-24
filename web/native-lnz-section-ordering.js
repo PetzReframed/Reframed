@@ -56,7 +56,26 @@ function swap(backing, left, right) {
 export function sortNativeLnzSections(backing, count, width, compareEntries) {
   argumentsFor(backing, count, width, compareEntries);
   if (count < 2) return;
-  const compare = (a, b) => comparison(compareEntries, backing[a], backing[b]);
+  return sortRows(count, (a,b)=>comparison(compareEntries,backing[a],backing[b]), (a,b)=>swap(backing,a,b));
+}
+
+// Same CRT control flow for arbitrary fixed-width shared byte records. Row
+// addresses remain stable while every byte (including padding/tokens) moves.
+export function sortNativeByteRows(raw, count, width, compareEntries, project = bytes => bytes) {
+  if (!Number.isInteger(count) || count < 0 || count > 0xffffffff) fail('unsigned DWORD count');
+  if (!Number.isInteger(width) || width <= 0 || width > 0xffffffff) fail('positive DWORD row width');
+  if (typeof compareEntries !== 'function' || typeof project !== 'function') fail('row projection and comparator');
+  if (count === 0) return;
+  const memory = nativeRuntimeMemoryFor(raw);
+  if (!memory) fail('shared byte-row allocation');
+  const bytes = memory.bytes(raw, 0, count * width);
+  const rows = Array.from({length:count},(_,i)=>project(bytes.subarray(i*width,(i+1)*width),i));
+  const exchange=(a,b)=>{if(a===b)return;for(let j=0;j<width;j++){const left=a*width+j,right=b*width+j,value=bytes[left];bytes[left]=bytes[right];bytes[right]=value;}};
+  return sortRows(count,(a,b)=>comparison(compareEntries,rows[a],rows[b]),exchange);
+}
+
+function sortRows(count, compare, exchange) {
+  if (count < 2) return;
   const pending = [];
   let lo = 0, hi = count - 1;
   for (;;) {
@@ -67,14 +86,14 @@ export function sortNativeLnzSections(backing, count, width, compareEntries) {
         for (let p = lo + 1; p <= hi; p++) {
           if (compare(p, max) > 0) max = p;
         }
-        swap(backing, max, hi);
+        exchange(max, hi);
         hi--;
       }
     } else {
       let mid = lo + Math.floor(size / 2);
-      if (compare(lo, mid) > 0) swap(backing, lo, mid);
-      if (compare(lo, hi) > 0) swap(backing, lo, hi);
-      if (compare(mid, hi) > 0) swap(backing, mid, hi);
+      if (compare(lo, mid) > 0) exchange(lo, mid);
+      if (compare(lo, hi) > 0) exchange(lo, hi);
+      if (compare(mid, hi) > 0) exchange(mid, hi);
       let loguy = lo, higuy = hi, previousHigh;
       for (;;) {
         if (mid > loguy) {
@@ -88,7 +107,7 @@ export function sortNativeLnzSections(backing, count, width, compareEntries) {
           higuy--;
         } while (higuy > mid && compare(higuy, mid) > 0);
         if (higuy < loguy) break;
-        swap(backing, loguy, higuy);
+        exchange(loguy, higuy);
         if (mid === higuy) mid = loguy;
       }
       // The assembly resumes from the pre-decrement high pointer, not higuy.

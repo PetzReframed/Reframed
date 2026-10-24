@@ -4,6 +4,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativePersonalityWillingness} from '../web/native-personality-willingness.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {NATIVE_HART_TABLES} from '../web/native-hart-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),alloc=heap.hostServices.allocateNativePetConstruction,events=[];
  const personality=alloc(24),attitudes=alloc(16),values=alloc(22*32),manager=alloc(0x48);manager.fill(0);const actor={execution:{field4b64:{field5bb84:attitudes,field5bb7c:manager}}};heap.writePointer(personality,20,actor);heap.writePointer(attitudes,4,values);new DataView(attitudes.buffer).setInt32(8,22,true);
  for(let i=0;i<22;i++){const row=createNativeHeapRecordViews(heap,values).record(i*32,32);row.field4=40;row.fieldc=100;}
@@ -25,12 +26,12 @@ test('null-target category averages signed entries and updates maximum timestamp
 test('invalid goal lookup occurs after attitude cleanup and releases native stack on AV',()=>{const f=fixture();f.world.getNativeGoalRegistry=()=>{assert.deepEqual(f.events,['time','free']);return{field4:0,field0:[]};};assert.throws(()=>f.api.evaluate(f.personality,{field4:4,field14:null}),e=>e.nativeCode===0xc0000005);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('manually malformed matched zero-length category retains original signed divide fault',()=>{const f=fixture(),rows=f.alloc(20);rows.fill(0);new DataView(rows.buffer).setUint16(16,20000,true);f.heap.writePointer(f.manager,24,rows);new DataView(f.manager.buffer).setInt32(28,1,true);assert.throws(()=>f.api.evaluate(f.personality,{field4:-1,field14:null}),e=>e.nativeCode===0xc0000094);assert.equal(f.heap.stackDiagnostics().frames,0);});
 
-test('nonnull relationship matches GUID and WORD id, returns common index value without timestamp update',()=>{
+for(const nonpet of [false,true])test(`nonnull ${nonpet?'Hart':'pet'} relationship matches GUID and WORD id without timestamp update`,()=>{
  const f=fixture(),identities=f.alloc(36),categories=f.alloc(20),firstIndices=f.alloc(4),secondIndices=f.alloc(4),values=f.alloc(4);identities.fill(0);categories.fill(0);new Int32Array(firstIndices.buffer)[0]=0;new Int32Array(secondIndices.buffer)[0]=0;new Int32Array(values.buffer)[0]=37;
  f.heap.writePointer(f.manager,12,identities);new DataView(f.manager.buffer).setInt32(16,1,true);f.heap.writePointer(f.manager,24,categories);new DataView(f.manager.buffer).setInt32(28,1,true);f.heap.writePointer(f.manager,36,values);
- f.heap.writePointer(identities,4,firstIndices);new DataView(identities.buffer).setInt32(8,1,true);new DataView(identities.buffer).setUint16(32,42,true);identities.fill(7,16,32);
+ f.heap.writePointer(identities,4,firstIndices);new DataView(identities.buffer).setInt32(8,1,true);new DataView(identities.buffer).setUint16(32,nonpet?206:42,true);identities.fill(nonpet?0:7,16,32);
  f.heap.writePointer(categories,4,secondIndices);new DataView(categories.buffer).setInt32(8,1,true);new DataView(categories.buffer).setUint16(16,20000,true);
- const target={execution:{field0:{address:0x5b88c0},field3692:42,field39b4:new Uint8Array(16).fill(7)}};f.world.uuidEqual=(a,b)=>{assert.deepEqual([...a],[...b]);return 1;};
+ const target={execution:{field0:nonpet?NATIVE_HART_TABLES.root:{address:0x5b88c0},field3692:42,get field39b4(){assert.equal(nonpet,false,'Nonpet identities use a zero GUID');return new Uint8Array(16).fill(7);}}};f.world.uuidEqual=(a,b)=>{assert.deepEqual([...a],[...b]);return 1;};
  const time={field0:999};assert.equal(f.api.adjustment(f.manager,{field4:-1,field14:target},time),37);assert.equal(time.field0,0);
 });
 

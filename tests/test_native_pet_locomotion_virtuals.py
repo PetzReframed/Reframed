@@ -3,6 +3,28 @@ from hashlib import sha256
 
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'requires original game')
 class PetLocomotionVirtualEvidence(unittest.TestCase):
+ def test_followup_entry_switch_and_all32_breed_getters(self):
+  from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
+  NativeBreedStartupValuesTests.setUpClass();audit=NativeBreedStartupValuesTests();e=audit.exe
+  self.assertEqual(sha256(e.get_data(0x529840-0x400000,173)).hexdigest(),'ac33984b43a14bfaae6e62d1621a36f389a265b0a09ada40625495f0c7735b2e')
+  self.assertEqual(struct.unpack('<5I',e.get_data(0x5298f0-0x400000,20)),(0x529881,0x52989c,0x5298b7,0x5298d2,0x5298e2))
+  self.assertEqual(e.get_data(0x529904-0x400000,10),bytes([0,4,4,1,4,4,2,4,4,3]))
+  self.assertEqual(e.get_data(0x494610-0x400000,3),bytes.fromhex('33c0c3'))
+  expected103={'B+W Shorthair.cat','Bunny.cat','Bulldog.dog','German Shepherd.dog','Papillon.dog','Pug.dog'}
+  for row,p,original in audit.modules():
+   with self.subTest(module=row['name']):
+    self.assertEqual(sha256(original).hexdigest(),row['sha256'])
+    imports={s.address:s.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for s in d.imports}
+    for slot in (0x564,0x570):
+     target=struct.unpack('<I',p.get_data(row['vtableRva']+slot,4))[0];body=p.get_data(target-0x10000000,6)
+     expected=103 if row['name'] in expected103 else 106 if row['name'] in {'Siamese.cat','Poodle.dog'} else 0
+     if body[:2]==b'\xff\x25':
+      self.assertEqual(audit.exports[imports[struct.unpack('<I',body[2:])[0]]][1],0x529840 if slot==0x564 else 0x494610)
+      if slot==0x570:self.assertEqual(expected,0)
+     else:
+      self.assertEqual(slot,0x570)
+      if expected:self.assertEqual(body,b'\xb8'+struct.pack('<I',expected)+b'\xc3')
+      else:self.assertEqual(body[:3],bytes.fromhex('33c0c3'))
  def test_complete_helpers_and_all32_inherited_slots(self):
   from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
   NativeBreedStartupValuesTests.setUpClass();audit=NativeBreedStartupValuesTests();e=audit.exe

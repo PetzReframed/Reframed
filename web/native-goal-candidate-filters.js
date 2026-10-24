@@ -1,3 +1,5 @@
+import {createNativeFamilyRoomWatchFireFilter} from './native-family-room-watch-fire-filter.js';
+import {isNativeFamilyRoomBehaviorTable} from './native-family-room-behavior-registration.js';
 import {createNativeGoalWatchFilter} from './native-goal-watch-filter.js';
 import {createNativeGoalWatchCloudsFilter} from './native-goal-watch-clouds-filter.js';
 import {createNativeGoalTugFilter} from './native-goal-tug-filter.js';
@@ -190,7 +192,9 @@ export function createNativeGoalCandidateFilters(world){
   if(slot===0xc&&table?.address===0x5be9c0)return createNativeGoalTossFilter(world).filter(descriptor,...args);
   if(slot===0xc&&table?.address===0x5be9e8)return createNativeGoalTugFilter(world).filter(descriptor,...args);
   if(slot===0xc&&table?.address===0x5be9fc)return createNativeGoalWatchCloudsFilter(world).filter(descriptor,...args);
+  if(slot===0xc&&isNativeFamilyRoomBehaviorTable(table))return createNativeFamilyRoomWatchFireFilter(world).filter(descriptor,...args);
   if(slot===0xc&&table?.address===0x5bea10)return createNativeGoalWatchFilter(world).filter(descriptor,...args);
+  if(typeof world.invokeUnknownNativeGoalCandidateDescriptorVirtual!=='function')fail(`invokeUnknownNativeGoalCandidateDescriptorVirtual (slot0x${slot.toString(16)}, table ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
   return call('invokeUnknownNativeGoalCandidateDescriptorVirtual',descriptor,table,slot,...args);
  }
  return{invoke,child};

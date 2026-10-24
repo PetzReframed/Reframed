@@ -14,7 +14,7 @@ import { createNativeAreaConstruction } from "../web/native-area-construction.js
 import { createNativeAreaRegistration } from "../web/native-area-registration.js";
 import { constructNativeCursor } from "../web/native-cursor-construction.js";
 import { createNativeHeapRecordViews } from '../web/native-actor-storage.js';
-import { constructNativeSpriteReference } from '../web/native-reference-link.js';
+import { constructNativeSpriteReference, bindNativeSpriteReferenceGlobals } from '../web/native-reference-link.js';
 import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
 import { createNativeBreedConstruction } from '../web/native-breed-construction.js';
 import { createNativeBreedLoadInfo, nativeLoadInfoRows } from '../web/native-breed-load-info.js';
@@ -228,6 +228,7 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
       const view = createNativeHeapRecordViews(heap, allocation);
       world[name] = constructNativeSpriteReference(view.record(0, 16));
     }
+    bindNativeSpriteReferenceGlobals(world, world.global66a088, world.global66a098);
     const options = new Map();
     Object.assign(shell, { field368: 0, field4fc: 0, field378: 0, field274: 0, flagd: 0, flage: 0, flagc: 0 });
     Object.assign(shell.field2ac,{left:0,top:0,right:640,bottom:480});

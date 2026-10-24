@@ -26,6 +26,18 @@ export function createNativeFilmstripPlayback(world){
   }
   if((s.field112&0xffff)===0xffff)s.field112=(first<<16)>>16;
  }
+ //4353a0: append the named sequence in reverse; this does not remove frames.
+ function selectReverse(film,name){
+  const s=strip(film),first=frames.find(s,name);if(first<0)return;
+  compressNativeStack(nativeStackStorage(s.field114));
+  const shared=s.field148,count=shared.field88>>>0;let next=1;
+  if(count>1){const list=entries(shared.field84);while(next<count&&(first>>>0)>=(list[next].field14>>>0))next++;}
+  const sprite=entries(shared.field84)[next-1];let length;
+  if(next!==count||(first>>>0)<((sprite.field14+sprite.field1c)>>>0))length=(sprite.field1c-((first-sprite.field14)|0))|0;else length=1;
+  const end=(first+length)|0;
+  for(let frame=(end-1)|0;frame>=first;frame=(frame-1)|0){const stack=nativeStackStorage(s.field114),position=stack.field90,words=stack.words;if(!Array.isArray(words)||position<0||position>=words.length)throw Error('Native reverse Filmstrip requires allocated stack word.');words[position]=frame;stack.field90=(stack.field90+1)|0;}
+  if((s.field112&65535)===65535)s.field112=(end<<16)>>16;
+ }
  function step(film,output){
   const s=strip(film),stack=nativeStackStorage(s.field114);
   // The native global662140 is a zero-initialized WORD; the remainder of
@@ -80,6 +92,6 @@ export function createNativeFilmstripPlayback(world){
   if(name[0]!==0){const destination=s.field10;let i=0;do{if(!(destination instanceof Uint8Array)||i>=destination.length)throw new Error('Native filmstrip step requires writable filename bytes.');destination[i]=name[i];}while(name[i++]!==0);}
   return true;
  }
- return {reset,selectNamed,step,hostServices:{stepNativeToyFilmstrip435da0:step,resetNativeToyFilmstrip435b00:reset,selectNativeToyFilmstrip4351a0:selectNamed}};
+ return {reset,selectNamed,selectReverse,step,hostServices:{stepNativeToyFilmstrip435da0:step,resetNativeToyFilmstrip435b00:reset,selectNativeToyFilmstrip4351a0:selectNamed}};
 }
 

@@ -22,6 +22,31 @@ assets. An invalid existing browser save is left untouched and saving is disable
 until its `petz-online.prototype.v1` localStorage entry is explicitly cleared.
 PE data is cached in memory (up to six files); restart after importing asset updates.
 
+## Browser and server responsibilities
+
+The deployment target is a client-side game. Each player's browser owns the
+world clock, pet simulation and AI, movement, rendering, animation, audio and
+player interactions. Original-format save processing and local persistence also
+belong in the browser. Normal gameplay must not require a server process that
+simulates or renders each player's session.
+
+A Docker deployment serves the application and cacheable assets. Resource
+conversion should run during asset import or produce shared cached output;
+remaining decoding needed during play should run in the browser. Accounts,
+remote backups and multiplayer would add separate server responsibilities.
+
+The current development server still decodes and prepares some resources, and
+the individual LNZ preview uses transient server rendering. These are existing
+implementation boundaries, not the intended production gameplay architecture.
+Deployment validation must establish that loaded gameplay continues without
+per-frame requests or server simulation, and measure client and server costs
+before making capacity claims.
+
+The native-world browser regression verifies 200 simulation ticks, Canvas
+publication and original audio with networking disabled after initialization
+and no gameplay requests. This validates that bounded runtime composition;
+main-application integration and complete offline operation remain separate work.
+
 ## Format research and deployment
 
 The supplied installation has x86 PE32 containers under `.cat`, `.dog`, `.toy`,

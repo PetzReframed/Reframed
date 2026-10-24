@@ -1,0 +1,41 @@
+import {NATIVE_CASE_TABLES} from './native-case-construction.js';
+import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from './native-adoption-door.js';
+import {createNativeCaseButtonFrames} from './native-case-button-frames.js';
+import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
+import {createNativeSpriteBoundary} from './native-sprite-boundary.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
+import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
+import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+export const NATIVE_CASE_TOY_PREDICATE=Object.freeze({address:0x5b696c});
+// Full Case geometry4e26c0. Door geometry4e7a10 and child toy+2cc are
+// genuine virtual consumers, not successful no-ops. Scratch is original72B.
+export function createNativeCaseGeometry(world){
+ const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Case geometry requires ${n}.`);return world[n](...a);},nil=x=>x===null||x===0,frames=createNativeFilmstripFrames(world),buttons=createNativeCaseButtonFrames(world),heads=createNativeWorldFrameOutput(world),types=createNativeGoalTargetTypes(world);
+ const numeric=(heap,raw,offset,size)=>{const b=heap.bytes(raw),d=new DataView(b.buffer,b.byteOffset+offset,size),r={};for(let i=0;i<size;i+=4)Object.defineProperty(r,`field${i.toString(16)}`,{get:()=>d.getInt32(i,true),set:x=>d.setInt32(i,x,true)});return r;};
+ const div=(a,b)=>{a|=0;b|=0;if(b===0||(a===-2147483648&&b===-1))throw Error('Native Case geometry IDIV fault.');return Math.trunc(a/b)|0;};
+ function invoke(actor,table,slot,...args){if(world.invokeNativeCaseVirtual)return call('invokeNativeCaseVirtual',actor,table,slot,...args);const s=actor.execution??actor;if(table===NATIVE_CASE_TABLES.root){if(slot===0x238)return s.flag3bcc;if(slot===0x23c){s.flag3bcc=args[0];return;}if(slot===0x28){const h=nativeRuntimeMemoryFor(s);return numeric(h,h.owner(s),0x140,16);}if(slot===0x1ac)return update(actor,...args);}if(table===NATIVE_DOOR_TABLES.root&&slot===0x1ac)return createNativeAdoptionDoor(world).updateGeometry(actor,...args);if(table===NATIVE_DOOR_TABLES.root&&slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);return call('invokeUnknownNativeCaseVirtual',actor,table,slot,...args);}
+ function predicate(p,t,slot,actor){if(t!==NATIVE_CASE_TOY_PREDICATE)return call('invokeNativeSceneCandidatePredicate',p,t,slot,actor,0);if(slot===0x14){const captured=actor.execution.field0;return captured===NATIVE_DOOR_TABLES.root?0:types.invoke(actor,captured,0x20);}if(slot!==0xc)return call('invokeNativeSceneCandidatePredicate',p,t,slot,actor);if(nil(actor)||(Number(query.invokeActor(actor,0x68))&255))return null;const inverse=p.fieldc===2,accepted=predicate(p,p.field0,0x14,actor);return Boolean(Number(accepted)&255)!==inverse?actor:null;}
+ const adapter=new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return predicate;const x=o[k];return typeof x==='function'?x.bind(world):x;}}),query=createNativeSceneCandidateQuery(adapter);
+ const copy=(to,from)=>{to.field0=from.field0;to.field8=from.field8;to.field4=from.field4;to.fieldc=from.fieldc;};
+ const translate=(r,x,y)=>{const left=r.field0,top=r.field4,right=r.field8,bottom=r.fieldc;r.field0=(left+x)|0;r.field4=(top+y)|0;r.field8=(right+x)|0;r.fieldc=(bottom+y)|0;};
+ function update(actor,force){const s=actor.execution,heap=nativeRuntimeMemoryFor(s),owner=heap.owner(s),raw=heap.registerStackStorage(call('getNativeCaseGeometryStackBytes',72)),v=createNativeHeapRecordViews(heap,raw);v.pointers.add(28);const vector=v.record(28,12),rect=numeric(heap,raw,4,16),second=numeric(heap,raw,56,16),doorRect=numeric(heap,raw,40,16),bounds=numeric(heap,owner,0x3bb0,16);let stage=-1;
+  const free=()=>{const p=vector.field0;if(!nil(p))call('freeNativePetConstruction',p);},at=(p,i,size)=>numeric(heap,p,i*size,size);
+  try{vector.field0=null;vector.field4=0;vector.field8=0;const allocation=call('allocateNativePetConstruction',1);if(nil(allocation)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Case geometry allocation failed'),{nativeCode:e.code});}heap.bytes(allocation).fill(0);vector.field0=allocation;stage=0;
+   if((Number(invoke(actor,s.field0,0x238))&255)||(Number(force)&255)){
+    invoke(actor,s.field0,0x23c,0);let strip=s.field3c24,r=frames.rectangle(strip,rect,strip.field112),table=s.field0,top=r.field4,left=r.field0;r=invoke(actor,table,0x28);const dy=(r.field4-top)|0,dx=(r.field0-left)|0;
+    for(let i=0;i<10;i++){const index=buttons.frame(actor,i);r=frames.rectangle(s.field3c24,rect,(index<<16)>>16);const dest=numeric(heap,owner,0x3c74+i*16,16);copy(dest,r);translate(dest,dx,dy);}
+    let door=s.field3dc4;if(!nil(door)&&s.field3c60!==2){strip=door.execution.field3c24;r=frames.rectangle(strip,second,strip.field112);copy(doorRect,r);translate(doorRect,(dx-9)|0,(dy-6)|0);door=s.field3dc4;invoke(door,door.execution.field0,0x2c,doorRect);door=s.field3dc4;invoke(door,door.execution.field0,0x1ac,0);}
+    r=frames.namedRectangle(s.field3c24,second,'ToyzA');const grid=numeric(heap,owner,0x3de8,16);copy(grid,r);translate(grid,dx,dy);
+    for(let i=0;i<s.field3e10;i++){const divisor=s.field3dfc,remainder=(i-div(i,divisor)*divisor)|0,height=s.field3e08,gridTop=s.field3dec,bottom=(Math.imul((remainder+1)|0,height)+gridTop)|0,relativeTop=Math.imul(remainder,height),column=div(i,divisor),width=s.field3e04,gridLeft=s.field3de8,right=(Math.imul((column+1)|0,width)+gridLeft)|0,relativeLeft=Math.imul(column,width),t=(relativeTop+s.field3dec)|0,l=(relativeLeft+s.field3de8)|0,dest=at(s.field3e0c,i,16);dest.field4=t;dest.field0=l;dest.field8=right;dest.fieldc=bottom;}
+    if(s.field3430.flag8){for(const o of[4,8,12])v.pointers.add(o);const p=v.record(4,16);heads.constructPredicate(p,0);p.field0=NATIVE_CASE_TOY_PREDICATE;stage=1;query.enumerate(s.field3430,vector,p,1);stage=2;heads.destroyPredicate(p);stage=0;for(let i=0;i<s.field3e00;i++){const target=heap.readPointer(vector.field0,i*4);if(!nil(target)){const points=s.field3e18,t=target.execution.field0,point=at(points,i,8),cell=at(s.field3e0c,i,16),z=(div(i,s.field3df8)-s.field3dfc+5)|0;invoke(target,t,0x2cc,z,cell,point);}}}
+    if(!nil(s.field3678)){r=invoke(actor,s.field0,0x28);doorRect.field0=r.field0;doorRect.field8=r.field8;const t=(r.field4+25)|0,b=s.field3678;doorRect.field4=t;doorRect.fieldc=(t+25)|0;createNativeSpriteBoundary(world).setRectangle(b,doorRect);}
+   }
+   const size=s.field3c60;if(size===2){let r=invoke(actor,s.field0,0x28);const half=div((r.fieldc-r.field4-26)|0,2);r=invoke(actor,s.field0,0x28);copy(bounds,r);const bottom=bounds.fieldc,left=bounds.field0,top=bounds.field4;bounds.field4=(top+half)|0;bounds.fieldc=(bottom-half)|0;bounds.field8=(left+22)|0;}else if(size===0||size===1){invoke(actor,s.field0,0x28);let r=invoke(actor,s.field0,0x28);const half=div((r.field8-r.field0-80)|0,2);r=invoke(actor,s.field0,0x28);copy(bounds,r);const left=bounds.field0,right=bounds.field8,top=bounds.field4;bounds.field0=(left+half)|0;bounds.field8=(right-half)|0;bounds.fieldc=(top+25)|0;}
+   free();stage=-1;heap.releaseStackStorage(raw);
+  }catch(e){if(Number.isInteger(e?.nativeCode)){if(stage===1)heads.destroyPredicate(v.record(4,16));if(stage>=0)free();heap.releaseStackStorage(raw);}throw e;}
+ }
+ return{update,invoke};
+}

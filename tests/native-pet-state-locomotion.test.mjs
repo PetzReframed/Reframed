@@ -3,6 +3,25 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {createNativePetStateLocomotion} from '../web/native-pet-state-locomotion.js';
+
+test('completed follow-up choice preserves the table captured before the breed getter',()=>{
+ for(const[requested,enabled,area]of[[109,1,{}],[0,1,{}],[109,0,{}],[109,1,null]]){
+  const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,initial=f.s.field0,next={address:0x5b7e28},calls=[];
+  f.s.field3dd4=f.actor;f.s.field3d84=5;f.s.flag3db4=enabled;f.s.field3db8=requested;
+  f.s.field4b64={field9b0:{field0:Array.from({length:9},()=>({field0:{address:0x5a95bc},field4:0}))},field5bb90:null};
+  f.world.getShell=()=>({flag2b:1,field30:area,field2ac:{left:0,top:0,right:20,bottom:20}});f.world.nextRandom=()=>396;
+  f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{
+   if(slot===0x4a0){args[0].field0=1;return 0;}
+   if(slot===0x328){Object.assign(args[0],{field0:30,field4:40,field8:50,fieldc:60});return args[0];}
+   if(slot===0x8b4)return 99;
+   if([0x564,0x568,0x570].includes(slot)){calls.push([t,slot,...args]);if(slot===0x570){f.s.field0=next;f.world.nextRandom=()=>{throw Error('reloaded captured selection RNG');};return 106;}return;}
+   return base(a,t,slot,...args);
+  };
+  f.api.execute(f.actor,1,0);
+  assert.deepEqual(calls,!enabled||area===null?[[initial,0x568]]:requested?[[initial,0x564,109]]:[[initial,0x570],[initial,0x564,106]]);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution,events=[];
  s.field0={address:0x5b88c0};s.field3d50={field0:{address:0x5bf1ec},field14:[{field44:91,field78:1}]};s.field3d90=10;s.field3d94=20;s.flag3d71=1;s.field3db0=-1;
  const world={getShell:()=>({flag2b:1}),getNativePetLocomotionStackBytes:n=>new Uint8Array(n).fill(165),invokeNativePetLocomotionStateVirtual:(owner,table,slot,...args)=>{events.push(slot);if(slot===0x318){args[0].field0=args[1]===actor?30:50;args[0].field4=args[1]===actor?40:60;}if(slot===0x4a0)return 1;return 0;}};

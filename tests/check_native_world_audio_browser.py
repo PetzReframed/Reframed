@@ -3,6 +3,7 @@
 Audio uses the production adapters and an actually activated AudioContext.
 Production modules and resource packets come from the running application server.
 Only test helpers and the empty Canvas document are intercepted locally.
+After resources and runtime initialization, network access is disabled for playback.
 """
 import argparse
 import json
@@ -23,10 +24,16 @@ def main():
         try:
             page = browser.new_page()
             errors = []
+            offline_started = False
+            gameplay_requests = []
+            page.on('request', lambda request: gameplay_requests.append(request.url) if offline_started else None)
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.on('response', lambda response: print('HTTP', response.status, response.url) if response.status >= 400 else None)
             page.on('requestfailed', lambda request: print('FAILED', request.url, request.failure))
             def route(request):
+                if offline_started:
+                    request.abort('internetdisconnected')
+                    return
                 path = request.request.url.removeprefix(origin).split('?', 1)[0]
                 if path == '/tests/native-world-browser':
                     request.fulfill(content_type='text/html', body='<button onclick="window.nativeAudioContext=new AudioContext();window.nativeAudioContext.resume()">Start</button><canvas width="640" height="480"></canvas>')
@@ -39,7 +46,7 @@ def main():
             page.route(origin + '/**', route)
             page.goto(origin + '/tests/native-world-browser')
             page.get_by_role('button',name='Start').click()
-            result = page.evaluate(r"""async()=>{
+            page.evaluate(r"""()=>{window.nativeWorldCheck=(async()=>{
               const [{runNativeStartupFixture},{runNativeWorldFrameFixture},{fixtureAssert:assert},{readBrowserSystemColors}]=await Promise.all([
                 import('/tests/native-startup-fixture.js'),import('/tests/native-world-frame-fixture.js'),
                 import('/tests/native-fixture-assert.js'),import('/browser-palette-platform.js')]);
@@ -95,6 +102,7 @@ def main():
               const context={skip(message){throw Error(`Unexpected skipped original-resource fixture: ${message}`);}};
               const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');let visiblePixels=0;
               const result=await runNativeWorldFrameFixture({context,assert,tickCount:200,
+                beforeTicks:async()=>{await new Promise(resolve=>{window.nativeReleaseTicks=resolve;});assert.equal(navigator.onLine,false);},
                 runAlley:(_context,...args)=>runNativeStartupFixture({source,assert,digest,installAudioPlatform},...args),
                 loadPaletteInputs:async()=>({packet:palette,colors:readBrowserSystemColors(document)}),
                 createDisplayContext:publish=>({canvas,
@@ -112,14 +120,21 @@ def main():
               assert.ok(observed.every(sound=>sound.length>0&&sound.nonzero));
               assert.ok(locks>=2);assert.equal(unlocks,locks);assert.equal(nativeAudioContext.state,'running');
               return {...result,visiblePixels,canvas:[canvas.width,canvas.height],audio:{played,observed,locks,unlocks,state:nativeAudioContext.state,diagnostics:audio.diagnostics()}};
-            }""")
+            })();window.nativeWorldCheck.catch(error=>{window.nativeWorldCheckError=String(error);});}""")
+            page.wait_for_function("typeof window.nativeReleaseTicks === 'function' || window.nativeWorldCheckError")
+            assert page.evaluate('window.nativeWorldCheckError ?? null') is None, errors
+            page.context.set_offline(True)
+            offline_started = True
+            page.evaluate('window.nativeReleaseTicks()')
+            result = page.evaluate('window.nativeWorldCheck')
             assert not errors, errors
-            assert result['ticks'] == 200 and result['canvas'] == [640, 480], result
+            assert offline_started and not gameplay_requests, gameplay_requests
+            assert result['ticks'] == result['petTicks'] == 200 and result['canvas'] == [640, 480], result
             assert result['visiblePixels'] > 0, result
             if args.screenshot:
                 page.locator('canvas').screenshot(path=args.screenshot)
             print(json.dumps(result))
-            print('Fresh Edge: shared original startup and 200 native simulation ticks reached real Canvas and native original sound.')
+            print('Fresh Edge: shared original startup and 200 native simulation ticks reached real Canvas and native original sound with networking disabled during playback; no gameplay requests.')
         finally:
             page.unroute_all(behavior='ignoreErrors')
             browser.close()

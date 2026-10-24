@@ -1,3 +1,5 @@
+import {isNativePictureFrameBannerTable} from './native-family-room-picture-frame.js';
+import {isNativeFamilyRoomToyBannerTable} from './native-family-room-toy-construction.js';
 import {isNativeAdoptionBallBannerTable} from './native-adoption-ball-construction.js';
 import { createNativeRawMemory } from './native-raw-memory.js';
 import { createNativeMemoryLoading } from './native-memory-loading.js';
@@ -23,7 +25,7 @@ export function createNativeBannerLoading(world) {
     if (result?.then) fail(`synchronous ${name}`);
     return result;
   };
-  const known = table => isNativeBreedBannerVtable(table) || isNativeStarterToyBannerTable(table) || isNativeAdoptionBallBannerTable(table) ||
+  const known = table => isNativePictureFrameBannerTable(table) || isNativeFamilyRoomToyBannerTable(table) || isNativeBreedBannerVtable(table) || isNativeStarterToyBannerTable(table) || isNativeAdoptionBallBannerTable(table) ||
     [0x5b54cc, 0x5b7604, 0x5b7de4, 0x5b887c, 0x5b9294].includes(table?.address);
   function loadNativeBreedBanner(actor, member, capturedTable, path, output) {
     if (!known(capturedTable)) return call('invokeUnknownNativeBannerVirtual', actor, member, capturedTable, 8, path, output);

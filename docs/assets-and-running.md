@@ -78,7 +78,10 @@ The default runtime uses only the project bundle:
   `OUT/PAL` resources, with fixed source identity and per-payload checksums.
   Only resource data is retained, not executable code.
 - `assets/source/state-name-resources.bin`: verified original `STBL/1000` and
-  `STBL/3000` data for the pet and global state machines, without executable code.
+  `STBL/3000` data for the pet and global state machines, plus application
+  `RT_STRING` resources, without executable code.
+- `assets/source/shell-media-resources.bin`: the three original shell menu
+  `RT_BITMAP` resources, with source identity and per-resource checksums.
 - `assets/source/manifest.json`: import version, per-file sizes, SHA-256 checksums,
   relative provenance and source-executable checksum for the descriptors.
 - `assets/audio`: separate browser-ready PCM WAVs and their conversion manifest.
@@ -144,6 +147,21 @@ owned resource leases to the native numeric-ID/XMemory loader. State-name loadin
 and index construction are recovered; the application's owning actor and memory
 host remain integration work. Existing bundles still load normally, but requesting
 missing state-name data produces an explicit upgrade error.
+
+### Original shell menu bitmaps
+
+Full imports include the three original menu bitmaps. To add them to an existing
+bundle, stop its server and run:
+
+```powershell
+.\.venv\Scripts\python.exe -m petz.import_assets --game-dir 'D:\Others\Petz 5' --shell-media-only
+```
+
+This imports 702 bytes of bitmap resource data plus the provenance header,
+preserving the rest of the bundle and its manifest entries. The fixed
+`/api/native-shell-media-sources` endpoint serves these resources from the
+imported bundle. Browser acquisition verifies the original executable identity
+and each bitmap's length and hash. Missing or modified resources fail explicitly.
 
 Import verifies/reuses identical files and repairs changed files. Individual
 writes and manifest publication are atomic; rerun after an interrupted import.

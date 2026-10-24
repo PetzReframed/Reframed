@@ -22,4 +22,15 @@ class NativeWorldSceneChangesTests(unittest.TestCase):
   self.assertEqual(ins[0x4ce225],('call','dword ptr [edx]'))
   self.assertEqual(ins[0x4ce233],('cmp','dword ptr [0x6656e4], ebx'))
   self.assertEqual(ins[0x4ce23b],('call','0x46d170'))
+ def test_family_room_and_case_original_screening_slots(self):
+  for table in [0x5ba5c8,0x5b0ac0]:
+   for slot,target in [(0x10,0x4b2670),(0x68,0x420c90)]:self.assertEqual(struct.unpack('<I',self.read(table+slot,4))[0],target)
+  exports={symbol.ordinal:symbol.address+0x400000 for symbol in self.pe.DIRECTORY_ENTRY_EXPORT.symbols}
+  root=Path(os.environ['PETZ_GAME_DIR'])/'Resource'
+  modules=[('Area/Family Room.env',[0x6a14,0x6d80,0x66a0,0x70c4,0x7544]),('Toyz/Cuckoo Clock.toy',[0x24a0]),('Toyz/Yellow Picture Frame.toy',[0x249c]),('Toyz/White Pillow.toy',[0x24fc]),('Toyz/Blue Pillow.toy',[0x24fc]),('Toyz/Wool Scratching Post.toy',[0x249c]),('Toyz/Blue Dog Brush.toy',[0x249c])]
+  for name,tables in modules:
+   module=pefile.PE(str(root/name));imports={symbol.address:symbol.ordinal for descriptor in module.DIRECTORY_ENTRY_IMPORT for symbol in descriptor.imports}
+   for table in tables:
+    for slot,target in [(0x10,0x4b2670),(0x68,0x420c90)]:
+     address=struct.unpack('<I',module.get_data(table+slot,4))[0];code=module.get_data(address-module.OPTIONAL_HEADER.ImageBase,6);self.assertEqual(code[:2],bytes.fromhex('ff25'));self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]]],target)
 if __name__=='__main__':unittest.main()

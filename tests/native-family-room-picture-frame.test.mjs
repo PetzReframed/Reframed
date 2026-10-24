@@ -1,0 +1,64 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeFamilyRoomPictureFrame,nativePictureFrameTables,isNativePictureFrameTable,isNativePictureFrameHostTable,isNativePictureFrameBannerTable} from '../web/native-family-room-picture-frame.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
+import {createNativeTextureBitmap,NATIVE_TEXTURE_BITMAP_VTABLE} from '../web/native-texture-bitmap.js';
+import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../web/native-reference-link.js';
+const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY[1],text=b=>Buffer.from(b.subarray(0,b.indexOf(0))).toString('latin1');
+function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1}),getNativePictureFrameStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},api=createNativeFamilyRoomPictureFrame(world),raw=world.allocateNativePetConstruction(0x402c);return{heap,world,api,raw};}
+test('Picture Frame construction retains real embedded bitmaps, displaced head and untouched tail bytes',()=>{
+ const f=fixture(),actor=f.api.construct(f.raw,module),s=actor.execution,t=nativePictureFrameTables(module);
+ assert.equal(s.field0,t.root);assert.equal(s.field3430.field0,t.host);assert.equal(s.field364c.field0,t.member);assert.equal(s.field4020.field0,t.head);assert.equal(s.field4020.field4,s.field4020);assert.equal(s.field4020.field8,s.field4020);
+ assert.ok(isNativePictureFrameTable(t.root));assert.ok(isNativePictureFrameHostTable(t.host));assert.ok(isNativePictureFrameBannerTable(t.member));assert.equal(isNativePictureFrameTable({...t.root}),false);
+ for(const [offset,bitmap]of [[0x3d7c,s.field3d7c],[0x3ecc,s.field3ecc]]){assert.equal(f.heap.owner(bitmap),f.raw);assert.equal(bitmap.byteOffset-f.raw.byteOffset,offset);assert.equal(bitmap.length,0x150);assert.equal(bitmap.field0,NATIVE_TEXTURE_BITMAP_VTABLE);assert.equal(bitmap.fieldc,0);assert.equal(bitmap.field4,null);assert.equal(bitmap.field11c.fieldc,null);}
+ assert.equal(s.field3c60,null);assert.equal(s.field3c64,0xa5a5a5a5|0);assert.deepEqual([s.field3c68,s.field3c6c,s.field3c70,s.field3c74,s.flag3c78],[0,0,0,0,0]);assert.equal(f.raw[0x3c79],0xa5);assert.equal(f.raw[0x401c],0xa5);assert.equal(s.flag365d,1);assert.equal(s.field366c,5);assert.equal(s.flag3669,0);
+});
+test('second embedded bitmap native failure retires first bitmap and complete ToySprite base, with virtual-head ownership respected',()=>{
+ for(const ownHead of [true,false]){
+  const f=fixture(),live=new Set([f.raw]),allocate=f.world.allocateNativePetConstruction,free=f.world.freeNativePetConstruction;f.world.allocateNativePetConstruction=n=>{const p=allocate(n);live.add(p);return p;};f.world.freeNativePetConstruction=p=>{assert.ok(live.delete(f.heap.owner(p)));free(p);};
+  let count=0,first;const error=Object.assign(Error('native bitmap construction'),{nativeCode:7});f.world.constructNativePictureFrameBitmap=(raw,library)=>{assert.equal(library,null);if(++count===2)throw error;first=createNativeTextureBitmap(f.world).construct(raw,library);return first;};
+  assert.throws(()=>ownHead?f.api.constructNative(f.raw):f.api.construct(f.raw,module),e=>e===error);assert.equal(count,2);assert.equal(live.size,1);assert.ok(live.has(f.raw));assert.equal(first.field0.address,0x5aa31c);
+  const head=f.heap.readPointer(f.raw,0x4020);if(ownHead)assert.equal(head,NATIVE_REFERENCE_LINK_BASE_VTABLE);else assert.notEqual(head,NATIVE_REFERENCE_LINK_BASE_VTABLE);
+ }
+});
+test('host contract failure retains constructor prefix and already constructed embedded bitmap',()=>{
+ const f=fixture();let first,count=0;f.world.constructNativePictureFrameBitmap=(raw,lib)=>{if(++count===2)throw Error('missing bitmap platform');first=createNativeTextureBitmap(f.world).construct(raw,lib);return first;};assert.throws(()=>f.api.construct(f.raw,module),/missing bitmap platform/);assert.equal(first.field0,NATIVE_TEXTURE_BITMAP_VTABLE);assert.equal(f.heap.readPointer(f.raw,0).address,0x5ab954);
+});
+test('module properties capture CRT import and each pre-rand table; option formatter and live name/ID retain native order',()=>{
+ const f=fixture(),actor=f.api.construct(f.raw,module),s=actor.execution,table=s.field0,replacement={},sets=[],keys=[],formats=[];s.field3694=-2;s.field3696.set(Buffer.from('Frame\0'));let rng=0;
+ f.world.nextRandom=()=>{rng++;s.field0=replacement;f.world.nextRandom=()=>assert.fail('rand import reloaded');return rng*44;};
+ f.world.invokeNativePictureFrameVirtual=(a,t,slot,...args)=>{assert.equal(a,actor);if(slot===0x190){sets.push([t,...args]);return;}assert.equal(slot,0x2ec);assert.equal(t,replacement);assert.equal(text(args[0]),'Saved.bmp');assert.equal(args[1],0);};
+ f.world.formatNativePictureFrameOption=(out,pattern,name,id)=>{formats.push([pattern,name,id]);out.set(Buffer.from(pattern.replace('%s',text(name)).replace('%d',String(id))+'\0'));f.world.formatNativePictureFrameOption=()=>assert.fail('sprintf import reloaded');};
+ f.world.readNativePictureFrameOption=(_owner,key,out,size,type,readOnly)=>{keys.push([text(key),size,type,readOnly]);if(size===1){out[0]=0;s.field3694=-7;s.field3696.set(Buffer.from('Changed\0'));}else out.set(Buffer.from('Saved.bmp\0'));};
+ f.world.selectNativePictureFrameSequence=(strip,name)=>{assert.equal(name,'HangingA');assert.equal(s.field3b6c,0);};
+ f.api.properties(actor,0x101,{});assert.equal(rng,3);assert.deepEqual(sets.map(x=>x.slice(1)),[[2,21],[6,4],[7,12],[8,100],[9,80],[10,30],[26,15]]);assert.equal(sets[4][0],table);assert.equal(sets[5][0],replacement);assert.deepEqual(keys,[["Frame -2's Physical",1,3,0],["Changed -7's PictFile",260,1,0]]);assert.equal(formats[0][1],formats[1][1]);assert.equal(s.field3b6c,-50000);assert.equal(s.flag3b78,1);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('properties low-byte false still reads both saved options and preserves physical depth',()=>{
+ const f=fixture(),actor=f.api.construct(f.raw,module),s=actor.execution;s.field3696.set(Buffer.from('Frame\0'));s.field3694=3;s.field3b6c=222;f.world.nextRandom=()=>assert.fail('false first flag draws no RNG');let reads=0;
+ f.world.readNativePictureFrameOption=(_owner,_key,out,size)=>{reads++;if(size===1)out[0]=1;};f.world.selectNativePictureFrameSequence=()=>assert.fail('physical frame retains sequence');f.world.invokeNativePictureFrameVirtual=(_a,_t,slot)=>assert.equal(slot,0x2ec);
+ f.api.properties(actor,0x100,null);assert.equal(reads,2);assert.equal(s.field3b6c,222);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('picture geometry captures selected index and origin, reloads strip, then translates frame index plus nine',()=>{
+ const f=fixture(),actor=f.api.construct(f.raw,module),s=actor.execution,first={field112:2},second={field112:8},calls=[];s.field3c24=first;s.flag3bcc=1;s.field140=100;s.field144=200;
+ f.world.getNativePictureFrameRectangle=(strip,out,index)=>{calls.push([strip,index]);if(calls.length===1){assert.equal(s.flag3bcc,0);s.field3c24=second;Object.assign(out,{field0:10,field4:20,field8:30,fieldc:40});}else Object.assign(out,{field0:3,field4:4,field8:13,fieldc:14});return out;};
+ f.api.updateGeometry(actor,0);assert.deepEqual(calls,[[first,2],[second,11]]);assert.deepEqual([s.field3c68,s.field3c6c,s.field3c70,s.field3c74],[93,184,103,194]);assert.equal(s.flag3bcc,0);assert.equal(f.heap.stackDiagnostics().frames,0);f.api.updateGeometry(actor,256);assert.equal(calls.length,2);
+});
+test('SetPicture catches native load error, selects original fallback and clears filename before forced geometry/material rebuild',()=>{
+ const f=fixture(),actor=f.api.construct(f.raw,module),s=actor.execution,events=[],state={code:19,previousCode:2};f.world.getRawMemoryErrorState=()=>state;
+ f.world.loadNativePictureFrameBitmap=(bitmap,path,...flags)=>{assert.equal(bitmap,s.field3d7c);assert.deepEqual(flags,[0,1,1]);events.push(path);if(path==='Missing.bmp')throw Object.assign(Error('native missing file'),{nativeCode:19});assert.equal(s.flag3c78,0);bitmap.fieldc=2;bitmap.field112=8;return 1;};
+ f.world.invokeNativePictureFrameVirtual=(_a,_t,slot,...args)=>events.push([slot,...args]);f.api.setPicture(actor,'Missing.bmp',1);
+ assert.deepEqual(events,['Missing.bmp','\\Art\\AutoBuild\\Picture.bmp',[0x1ac,1],[0x2f8]]);assert.deepEqual(state,{code:0,previousCode:19});assert.equal(s.field3d7c.field112,0);
+});
+test('SetPicture preserves valid existing bitmap on empty filename and rejects host failures without catch recovery',()=>{
+ const f=fixture(),actor=f.api.construct(f.raw,module),s=actor.execution,events=[];s.field3d7c.fieldc=2;f.world.loadNativePictureFrameBitmap=()=>assert.fail('existing bitmap remains');f.world.invokeNativePictureFrameVirtual=(_a,_t,slot,...args)=>events.push([slot,...args]);f.api.setPicture(actor,null,0);assert.deepEqual(events,[[0x1ac,1],[0x2f8]]);
+ f.world.loadNativePictureFrameBitmap=()=>{throw Error('missing file platform');};assert.throws(()=>f.api.setPicture(actor,'Existing.bmp',0),/missing file platform/);assert.equal(events.length,2);
+});
+
+test('SetPicture copies the live filename after loading and reloads scene/table after dirty callbacks',()=>{
+ const f=fixture(),actor=f.api.construct(f.raw,module),s=actor.execution,path=Buffer.from('Original.bmp\0\0\0\0'),originalScene={},area={field0:{}},firstTable=area.field0,nextTable={},events=[];s.field3b64=originalScene;
+ f.world.loadNativePictureFrameBitmap=(bitmap,filename)=>{assert.equal(filename,path);path.set(Buffer.from('Changed.bmp\0'));bitmap.fieldc=2;return 1;};
+ f.world.castNativeAreaHost=scene=>{assert.equal(scene,area);return area;};
+ f.world.invokeNativePictureFrameVirtual=(_a,_t,slot,...args)=>{events.push([slot,...args]);if(slot===0x4c){assert.equal(text(f.raw.subarray(0x3c78)),'Changed.bmp');s.field3b64=area;}};
+ f.world.invokeNativePictureFrameSceneVirtual=(scene,table,slot,flag)=>{events.push([scene,table,slot,flag]);if(slot===0x1ac)area.field0=nextTable;};
+ f.api.setPicture(actor,path,0);assert.deepEqual(events,[[0x4c,1],[area,firstTable,0x1ac,1],[area,nextTable,0x4c,1],[0x1ac,1],[0x2f8]]);
+});

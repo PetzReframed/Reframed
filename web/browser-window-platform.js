@@ -7,6 +7,9 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getwindowplacement
 // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowplacement
 // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-showwindow
+// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-clienttoscreen
+// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getclientrect
+// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-offsetrect
 // Supports flags0 and the reached hide/normal/minimized/maximized/show/restore
 // commands. Caller supplies actual viewport geometry and synchronous repaint.
 export function createBrowserWindowPlatform(memory){
@@ -37,6 +40,24 @@ export function createBrowserWindowPlatform(memory){
   const w=windows.get(hwnd);if(!w)return false;if(w.showCmd===2)fail('a nonminimized window for GetWindowRect');
   const r=current(w),d=data(output,16);[r.left,r.top,r.right,r.bottom].forEach((n,i)=>d.setInt32(i*4,n,true));return true;
  }
+ // The contained windows are borderless: client origin is the current logical
+ // workspace rectangle, independent of the Canvas backing resolution.
+ function geometry(output,names){
+  if(nativeRuntimeMemoryFor(output)||output instanceof Uint8Array){const d=data(output,names.length*4);return{get:i=>d.getInt32(i*4,true),set:(i,n)=>d.setInt32(i*4,n,true)};}
+  if(!output||typeof output!=='object')fail('POINT or RECT output');
+  return{get:i=>i32(output[names[i]]),set:(i,n)=>{output[names[i]]=n;}};
+ }
+ function clientToScreen(hwnd,output){
+  const w=windows.get(hwnd);if(!w)return false;if(w.showCmd===2)fail('a nonminimized window for ClientToScreen');
+  const r=current(w),p=geometry(output,['x','y']),x=p.get(0),y=p.get(1);p.set(0,(x+r.left)|0);p.set(1,(y+r.top)|0);return true;
+ }
+ function getClientRect(hwnd,output){
+  const w=windows.get(hwnd);if(!w)return false;if(w.showCmd===2)fail('a nonminimized window for GetClientRect');
+  const r=current(w),p=geometry(output,['left','top','right','bottom']);[0,0,(r.right-r.left)|0,(r.bottom-r.top)|0].forEach((n,i)=>p.set(i,n));return true;
+ }
+ function offsetRect(output,dx,dy){
+  dx=i32(dx);dy=i32(dy);const p=geometry(output,['left','top','right','bottom']),coordinates=[0,1,2,3].map(i=>p.get(i));coordinates.forEach((n,i)=>p.set(i,(n+(i%2?dy:dx))|0));return true;
+ }
  function showWindow(hwnd,command){
   const w=windows.get(hwnd);if(!w)return false;if(![0,1,2,3,5,9].includes(command))fail('supported ShowWindow command');
   const previous=w.visible;
@@ -59,7 +80,7 @@ export function createBrowserWindowPlatform(memory){
  }
  function invalidate(hwnd){const w=windows.get(hwnd);if(!w)return false;w.dirty=true;return true;}
  function updateWindow(hwnd){const w=windows.get(hwnd);if(!w)return false;if(w.dirty){w.dirty=false;try{sync(w.repaint,hwnd);}catch(error){w.dirty=true;throw error;}}return true;}
- const hostServices={getWindowPlacement,getWindowRect,setWindowPlacement,showWindow,updateWindow,
+ const hostServices={getWindowPlacement,getWindowRect,setWindowPlacement,showWindow,updateWindow,clientToScreen,getClientRect,offsetRect,
   nativeAreaGetWindowPlacement:getWindowPlacement,nativeAreaGetWindowRect:getWindowRect,nativeAreaSetWindowPlacement:setWindowPlacement,nativeAreaShowWindow:showWindow,nativeAreaUpdateWindow:updateWindow};
  return{bindWindow,unbindWindow:hwnd=>windows.delete(hwnd),invalidate,hostServices};
 }

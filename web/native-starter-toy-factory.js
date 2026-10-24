@@ -1,3 +1,4 @@
+import {createNativeDownloadFilmstrip} from './native-download-filmstrip.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAdoptionStarterToyConstruction} from './native-adoption-starter-toy-construction.js';
@@ -9,7 +10,7 @@ const modules=new WeakMap(),actors=new WeakMap(),auxiliary=new WeakMap();
 const definitions=[['milk',0x3cb4,0x247c],['yarn',0x3cdc,0x37a0],['bone',0x3cb4,0x246c],['star',0x3c7c,0x243c]];
 function metadata(module){
  const index=NATIVE_TOY_RESOURCE_INVENTORY.findIndex(row=>row.container===module?.container&&row.sha256===module?.sha256);if(index<0||index>=definitions.length)return null;
- if(!modules.has(module)){const [kind,size,rva]=definitions[index];modules.set(module,{kind,size,auxiliary:Object.freeze({module,rva}),exports:Object.fromEntries(['GetSprite','GetLoadInfo','GetDLLVersion'].map(name=>[name,Object.freeze({module,name})]))});}
+ if(!modules.has(module)){const [kind,size,rva]=definitions[index];modules.set(module,{kind,size,auxiliary:Object.freeze({module,rva}),exports:Object.fromEntries(['GetSprite','GetLoadInfo','GetDLLVersion','GetFilmstrip'].map(name=>[name,Object.freeze({module,name})]))});}
  return modules.get(module);
 }
 // Original four GetSprite exports: selector0 constructs the native actor;
@@ -31,6 +32,7 @@ export function createNativeStarterToyFactory(world,heap){
  function invokeExport(module,entry,...args){
   const d=metadata(module);if(!d||entry!==d.exports[entry?.name])return call('invokeUnknownNativeDownloadExport',module,entry,...args);
   if(entry.name==='GetSprite')return getSprite(module,...args);
+  if(entry.name==='GetFilmstrip'){const selector=args[0].field308>>>0;if(selector>4)fail('reached GetFilmstrip selector table');const prefix=selector===0?{milk:'Sprite_Milk_X1',yarn:'Sprite_Ball_Y1',bone:'Sprite_Bone_X1',star:'Sprite_Ball_S1'}[d.kind]:'XDownload';return createNativeDownloadFilmstrip(world,heap).load(prefix,args[1]);}
   if(entry.name==='GetLoadInfo')return createNativeBreedLoadInfo(world,heap).getLoadInfo(...args);
   return call('invokeUnknownNativeDownloadExport',module,entry,...args);
  }

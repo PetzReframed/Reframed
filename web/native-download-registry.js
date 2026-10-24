@@ -1,3 +1,4 @@
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from './native-family-room-toy-resource-inventory.js';
 import {createNativeBreedLoadInfo,nativeLoadInfoStorage} from './native-breed-load-info.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -29,7 +30,7 @@ export function createNativeDownloadRegistry(world,heap){
  }
  function findPath(type,path,selector){return find(type,row=>matches(row,path,selector));}
  function getToyLoadInfo(module,path,library){
-  if(!NATIVE_TOY_RESOURCE_INVENTORY.slice(0,4).some(row=>row.container===module?.container&&row.sha256===module?.sha256))fail('verified original toy module');
+  if(![...NATIVE_TOY_RESOURCE_INVENTORY.slice(0,4),...NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY].some(row=>row.container===module?.container&&row.sha256===module?.sha256))fail('verified original toy module');
   return createNativeBreedLoadInfo(world,heap).getLoadInfo(vectors[1],2,path,library);
  }
  return {find,findPath,matches,getToyLoadInfo,toyVector:vectors[1]};

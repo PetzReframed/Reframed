@@ -1,3 +1,4 @@
+import {createNativePetCarryBaby} from './native-pet-carry-baby.js';
 import { createNativePetting } from "./native-petting.js";
 import { createNativePettingCleanup } from "./native-petting-cleanup.js";
 import { createNativePetState } from "./native-pet-state.js";
@@ -164,7 +165,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     virtual("handleEvents", () => createNativePetUpdateEnvironment(world).handleEvents(actor));
     if (signed(state().field4928, "dependent countdown") > 0) {
       state().field4928 = (state().field4928 - 1) | 0;
-      if (state().field4928 === 0 && boolean(call("carryBaby"), "carry baby")) {
+      if (state().field4928 === 0 && boolean(virtual("carryBaby", () => createNativePetCarryBaby(world).carry(actor)), "carry baby")) {
         const id = signed(state().field4900, "dependent id");
         call("queuePetUpdateCarryGoal", (id << 16) >> 16);
       }

@@ -1,3 +1,4 @@
+import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 import {createNativeAdoptionBackgroundConstruction} from '../web/native-adoption-background-construction.js';
 import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from '../web/native-adoption-door.js';
 import {constructNativeAdoptionSprite,constructNativeAdoptionEnvironmentSprite,NATIVE_ADOPTION_SPRITE_TABLES} from '../web/native-adoption-sprite-construction.js';
@@ -86,6 +87,15 @@ test('two original breeds retain canonical resources and live actor dispatch in 
   assert.equal(alley.execution.field4b64.field1c, 60);
   assert.equal(world.isPersonalityRelationshipPet(alley, tabby), true);
   assert.equal(world.isPersonalityRelationshipPet(tabby, alley), true);
+  const module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'};
+  const background=createNativeAdoptionBackgroundConstruction(world).construct(world.allocateNativePetConstruction(0x3c84),module);
+  for(const services of [world,breeds[0].factory.hostServices]){
+    assert.equal(services.isPersonalityRelationshipPet(background,background),false);
+    assert.equal(services.getPersonalityRelationshipId(background),209);
+    assert.equal(services.isPersonalityRelationshipPet(alley,tabby),true);
+  }
+  background.execution.field0={...background.execution.field0};
+  assert.throws(()=>world.isPersonalityRelationshipPet(background,background),/invokeUnknownNativeGoalTargetTypes/);
   const old = alley.execution.field0;
   alley.execution.field0 = tabby.execution.field0;
   assert.equal(routing.factoryFor(alley).tables.root, breeds[1].factory.tables.root);
@@ -306,4 +316,14 @@ test('only explicitly shared native kernels accept canonical nonpet actors after
  const rect=world.getFrameUpdateDrawRect(actor);rect.left=17;assert.equal(actor.execution.field140,17);actor.execution.field14c=91;assert.equal(rect.bottom,91);
  assert.throws(()=>world.getPetStartupSpecies(actor,0),/registered actor/);
  actor.execution.field0={address:123};assert.throws(()=>world.getFrameUpdateDrawRect(actor),/registered actor/);
+});
+
+
+test('Case captured Host dispatch enters its actual run body and rejects a different owner',()=>{
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...memory.hostServices,nextRandom:()=>0};createNativeSharedWorldRouting(world,memory).install();
+ const make=()=>createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),actor=make(),other=make(),host=actor.execution.field3430,captured=host.field0,error=Error('actual Case base reached');
+ actor.execution.field0={changed:true};host.field0={changed:true};world.runNativeCaseBaseUpdate=a=>{assert.equal(a,actor);throw error;};
+ assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,8,captured),e=>e===error);
+ assert.throws(()=>world.dispatchWorldSpriteUpdate(other,host,8,captured),/owner\+3430/);
+ assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,8,{...NATIVE_CASE_TABLES.host}),/native update owner/);
 });

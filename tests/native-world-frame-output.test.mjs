@@ -91,3 +91,5 @@ test('native child destruction errors detach predicate base while ordinary error
     assert.equal(child.field8, native ? child : predicate);
   }
 });
+
+test('flags2 collects visible descendants of hidden parents and skips null slots using actual shared traversal',()=>{const f=fixture(),hidden=f.actor(true),child=f.actor(false),last=f.actor(false);hidden.execution.field3430={...f.scene([null,child]),flag8:1};f.world.global66a820=f.scene([hidden,null,last]);assert.equal(f.api.collect(f.vector,2),2);assert.deepEqual(f.memory.pointerWords(f.vector.field0).slice(0,2),[child,last]);assert.equal(f.memory.stackDiagnostics().frames,0);});

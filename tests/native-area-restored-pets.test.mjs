@@ -20,3 +20,8 @@ test('row destruction captures backing and count while later global writes remai
  f.w.invokeNativeAreaRestoredReferenceVirtual=(r,captured,slot,flags)=>{assert.equal(captured,table);assert.equal(slot,8);assert.equal(flags,0);seen.push(r);if(r===one){f.w.global66a0e8=replacement;f.w.global66a0ec=0;}createNativeReferenceLink(f.w).destroy(r,0);};
  f.api.restore({});assert.deepEqual(seen,[one,two]);assert.equal(f.w.global66a0e8,replacement);assert.equal(a.head.field4,a.head);assert.equal(b.head.field4,b.head);assert.equal(f.heap.bytes(original).length,32);
 });
+
+test('known restored pet dispatches its original admission body without a scene-specific callback',()=>{
+ const f=fixture(),a=actor();a.execution.field0={address:0x5b7e28};a.execution.flag3e0c=1;append(f,'global66a0e8',0,a);f.w.global66a0ec=1;const seen=[];f.w.addNativeRestoredPetToCurrent=()=>{};f.w.invokeNativePetRestoredAdmissionVirtual=(target,table,slot)=>seen.push([target,table,slot]);
+ f.api.restore({});assert.deepEqual(seen,[[a,a.execution.field0,0x3a4]]);assert.equal(f.w.global66a0ec,0);assert.equal(a.head.field4,a.head);assert.equal(f.heap.stackDiagnostics().frames,0);
+});

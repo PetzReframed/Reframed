@@ -11,6 +11,8 @@ import { createNativeHostSavedObjects } from './native-host-saved-objects.js';
 import { NATIVE_DOWNLOAD_AREA_TABLES, isNativeAdoptionAreaTable } from './native-download-area-construction.js';
 import { createNativeAreaInitialization } from './native-area-initialization.js';
 import { createNativeAdoptionAreaInitialization } from './native-adoption-area-initialization.js';
+import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
+import {createNativeFamilyRoomInitialization} from './native-family-room-initialization.js';
 
 // DownloadArea::RealInitArea4b0060..4b0285, with the recovered ENV+f4 override.
 export function createNativeDownloadAreaInitialization(world) {
@@ -23,12 +25,13 @@ export function createNativeDownloadAreaInitialization(world) {
   const nil = value => value === null || value === 0;
   function invoke(area, captured, slot, ...args) {
     if (world.invokeNativeDownloadAreaVirtual !== undefined) return call('invokeNativeDownloadAreaVirtual', area, captured, slot, ...args);
-    if (captured !== NATIVE_DOWNLOAD_AREA_TABLES.root && !isNativeAdoptionAreaTable(captured)) fail('captured DownloadArea table');
+    if (captured !== NATIVE_DOWNLOAD_AREA_TABLES.root && !isNativeAdoptionAreaTable(captured) && !isNativeFamilyRoomAreaTable(captured)) fail('captured DownloadArea table');
     if (slot === 0x4c) return createNativeAreaInitialization(world).maximum(area, ...args);
     if (slot === 0x34) return createNativeAreaInitialization(world).rectangle(area, ...args);
     if (slot === 0xc) return createNativeHostSavedObjects(world).load(area);
     if (slot === 0xf4 && captured === NATIVE_DOWNLOAD_AREA_TABLES.root) return;
     if (slot === 0xf4 && isNativeAdoptionAreaTable(captured)) return createNativeAdoptionAreaInitialization(world).configureRegions(area);
+    if (slot === 0xf4 && isNativeFamilyRoomAreaTable(captured)) return createNativeFamilyRoomInitialization(world).configureRegions(area);
     return call('invokeUnknownNativeDownloadAreaVirtual', area, captured, slot, ...args);
   }
   function initialize(area) {

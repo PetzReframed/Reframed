@@ -38,17 +38,17 @@ test('unregistered actor removal retains native forward duplicate-skip and final
 
 test('event11 uses two registry snapshots, excludes source and reloads registry after first delivery',()=>{
  const f=fixture(),a={execution:{field0:{address:123},flag1c8:0}},b={execution:{field0:{address:456},flag1c8:0}},excluded=f.actor,events=[];
- f.world.global66a85c={field0:[a,excluded],field4:2};
+ f.world.global66a85c=[a,excluded];f.world.global66a860=2;
  f.world.invokeNativeSceneCandidateActorVirtual=(actor,table,slot)=>slot===0x68?0:1;
- f.world.invokeNativeAlpoDestructionVirtual=(actor,table,slot,...args)=>{events.push([actor,table,slot,...args]);if(slot===0x460)f.world.global66a85c.field0=[b,excluded];};
+ f.world.invokeNativeAlpoDestructionVirtual=(actor,table,slot,...args)=>{events.push([actor,table,slot,...args]);if(slot===0x460)f.world.global66a85c=[b,excluded];};
  f.api.notify(11,a,b,excluded);assert.deepEqual(events,[[a,a.execution.field0,0x460,a],[b,b.execution.field0,0x790,11,a,b]]);
  assert.ok(f.freed.length>=2,'initial vector and grown snapshot freed');
 });
 test('ordinary shutdown-disabled constructor unwind completes real event enumeration with empty registry',()=>{
- const f=fixture();f.world.getShlGlobals=()=>({flag2d:0});f.world.global66a85c={field0:null,field4:0};f.api.destroy(f.actor);assert.equal(f.actor.execution.field0.address,0x5aa31c);
+ const f=fixture();f.world.getShlGlobals=()=>({flag2d:0});f.world.global66a85c=null;f.world.global66a860=0;f.api.destroy(f.actor);assert.equal(f.actor.execution.field0.address,0x5aa31c);
 });
 test('event delivery native exception releases snapshot while host failure retains it',()=>{
- for(const native of [true,false]){const f=fixture(),pet={execution:{field0:{address:0x5b7e28},flag1c8:0}};f.world.global66a85c={field0:[pet],field4:1};const error=native?Object.assign(new Error('native delivery'),{nativeCode:9}):new Error('host boundary');f.world.invokeNativeAlpoDestructionVirtual=()=>{throw error;};const before=f.freed.length;assert.throws(()=>f.api.notify(11,pet,pet,null),e=>e===error);assert.equal(f.freed.length-before,native?2:1);}
+ for(const native of [true,false]){const f=fixture(),pet={execution:{field0:{address:0x5b7e28},flag1c8:0}};f.world.global66a85c=[pet];f.world.global66a860=1;const error=native?Object.assign(new Error('native delivery'),{nativeCode:9}):new Error('host boundary');f.world.invokeNativeAlpoDestructionVirtual=()=>{throw error;};const before=f.freed.length;assert.throws(()=>f.api.notify(11,pet,pet,null),e=>e===error);assert.equal(f.freed.length-before,native?2:1);}
 });
 test('active shutdown Host nulls captured child cells then frees live replaced vector',()=>{
  const f=fixture(),host=f.actor.execution.field3430,first={execution:{field0:{address:111}}},last={execution:{field0:{address:222}}},old=host.field110,replacement=f.world.allocateNativePetConstruction(8);f.world.freeNativePetConstruction(old);
@@ -61,4 +61,13 @@ test('active ordinary Host removes OnceOnly before unavailable callbacks and rer
  const f=fixture(),host=f.actor.execution.field3430,first={execution:{field0:{address:111}}},second={execution:{field0:{address:222}}},raw=f.world.allocateNativePetConstruction(8),calls=[];f.world.freeNativePetConstruction(host.field110);host.field110=raw;host.field114=2;host.flag8=1;host.flag10a=0;host.field9.set([65,0]);f.heap.pointerWords(raw)[0]=first;f.heap.pointerWords(raw)[1]=second;
  f.world.getShlGlobals=()=>({flag2d:0});f.world.saveNativeAlpoHost4c18d0=(h,value)=>calls.push(['save',value]);f.world.removeNativeAlpoHostOption477fd0=key=>calls.push(['remove',key]);f.world.invokeNativeAlpoDestructionVirtual=(child,table,slot,value)=>{calls.push([child,slot,value]);host.field114=1;};
  f.api.destroyHost(f.actor,host);assert.deepEqual(calls,[['save',0],['remove',"Host A's OnceOnly"],[first,0x6c,1]]);assert.equal(host.field110,null);
+});
+
+
+test('event snapshot reads actual global backing and reloads it after predicate mutation',()=>{
+ const f=fixture(),a={execution:{field0:{address:123},flag1c8:0}},b={execution:{field0:{address:456},flag1c8:0}},old=f.world.allocateNativePetConstruction(8),next=f.world.allocateNativePetConstruction(4),events=[];
+ f.heap.pointerWords(old)[0]=a;f.heap.pointerWords(old)[1]=a;f.heap.pointerWords(next)[0]=b;f.world.global66a85c=old;f.world.global66a860=2;
+ f.world.invokeNativeSceneCandidateActorVirtual=(actor,table,slot)=>{if(slot===0x68)return 0;assert.equal(actor,a);f.world.global66a85c=next;f.world.global66a860=1;return 1;};
+ f.world.invokeNativeAlpoDestructionVirtual=(actor,table,slot,...args)=>events.push([actor,slot,...args]);
+ f.api.notify(2,a,null,null);assert.deepEqual(events,[[b,0x790,2,a,null]]);
 });

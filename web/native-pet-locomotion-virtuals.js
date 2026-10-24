@@ -1,4 +1,4 @@
-import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {isNativeBreedVtable,getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativePetRelativePoint} from './native-pet-relative-point.js';
@@ -99,6 +99,10 @@ export function createNativePetLocomotionVirtuals(world) {
   if(slot===0x53c)return classify(actor,...args);
   if(slot===0x2b8)return createNativePetGoalPause(world).child(actor,table,slot,...args);
   if(slot===0x56c)return gaze(actor,...args);
+  //529840 retains the requested action through layered playback. Concrete
+  //+570 overrides are constant getters; their complete bodies are source-pinned.
+  if(slot===0x564){const s=actor.execution;if(s.field3dbc!==0)return;if(nil(call('getShell').field30))return;const requested=args[0];if(requested===0)return;const opening=({103:102,106:105,109:108,112:111})[requested];if(opening!==undefined)child(actor,0x8c8,opening,1,1);s.field3dbc=requested;return;}
+  if(slot===0x570){const name=getNativeBreedVtableEvidence(table)?.name;if(['B+W Shorthair.cat','Bunny.cat','Bulldog.dog','German Shepherd.dog','Papillon.dog','Pug.dog'].includes(name))return 103;if(['Siamese.cat','Poodle.dog'].includes(name))return 106;return 0;}
   if(slot===0x568){const s=actor.execution;if(s.field3dbc===0)return;if(nil(call('getShell').field30))return;const next=({103:104,106:107,109:110,112:113})[s.field3dbc];if(next!==undefined)child(actor,0x8c8,next,1,1);s.field3dbc=0;return;}
   if(slot===0x37c)return direction(...args);
   if(slot===0x8b4){const subtype=child(actor,0x18c,1),index=signed(args[0]),table=subtype===0?actions0:actions1;if(index<0||index>=table.length)return call('readNativeLocomotionActionOutsideTable',subtype===0?0x653ebc:0x653f30,index);return table[index];}

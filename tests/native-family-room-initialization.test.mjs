@@ -6,7 +6,7 @@ import {createNativeFamilyRoomConstruction,NATIVE_FAMILY_ROOM_MODULE_SHA256} fro
 import {createNativeFamilyRoomInitialization} from '../web/native-family-room-initialization.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),frames=[];
- const world={...heap.hostServices,getNativeAreaConstructionScratch:()=>new Uint8Array(52).fill(0xa5),getScriptCallbackGlobals:()=>({field4fc:3}),getNativeRegionAddStackBytes:n=>new Uint8Array(n).fill(0xa5),
+ const world={...heap.hostServices,getShell:()=>({field288:0,field28c:0,field290:1024,field294:768}),getNativeAreaConstructionScratch:()=>new Uint8Array(52).fill(0xa5),getScriptCallbackGlobals:()=>({field4fc:3}),getNativeRegionAddStackBytes:n=>new Uint8Array(n).fill(0xa5),
   getNativeFamilyRoomInitializationScratch:(_area,n)=>{const raw=heap.registerStackStorage(new Uint8Array(n).fill(0xa5));frames.push(raw);return raw;}};
  const area=createNativeFamilyRoomConstruction(world).construct(world.allocateNativePetConstruction(0xc8c),{container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256});
  return {heap,world,area,frames,api:createNativeFamilyRoomInitialization(world)};
@@ -33,4 +33,34 @@ test('Family Room OnceOnly preserves explicit byte, species toy branches and per
   assert.deepEqual(calls.map(c=>c.slice(0,3)),expected);if(calls.length)assert.equal(calls[0][3],original);for(const c of calls.slice(1))assert.equal(c[3],foreign);
   for(const raw of f.frames)f.heap.releaseStackStorage(raw);
  }
+});
+test('Family Room RealInit owns two ledges and two real Lairs, captures library before ID callbacks and registers goal last',()=>{
+ for(const viewport of [0,1,2]){
+  const f=fixture(),library={},changed={},events=[];f.area.fieldaec=library;
+  f.world.initializeNativeFamilyRoomDownloadArea=area=>{assert.equal(area,f.area);events.push('base');};
+  f.world.getShell=()=>({field278:viewport});let ids=0;
+  f.world.mapNativeLoadInfoId=id=>{assert.equal(id,1000);ids++;f.area.fieldaec=changed;return 1100+ids;};
+  f.world.invokeNativeLairVirtual=(actor,table,slot,id,lib,path,rect)=>{
+   assert.equal(slot,0x2d8);assert.equal(table,actor.execution.field0);assert.equal(table.module,f.area.field0.module);
+   assert.equal(lib,ids===1?library:changed);assert.equal(id,1100+ids);assert.ok(path.endsWith(ids===1?'Lair_A.spr':'Lair_B.spr'));
+   assert.deepEqual([rect.field0,rect.field4,rect.field8,rect.fieldc],[125,235,205,250]);events.push('lair');
+   if(ids===2)f.area.field0={};
+  };
+  f.world.invokeUnknownNativeFamilyRoomVirtual=(area,table,slot,actor,zero)=>{assert.equal(area,f.area);assert.equal(slot,0x14);assert.equal(zero,0);assert.equal(f.heap.readPointer(area.field680,(events.filter(x=>x==='admit').length)*4),actor);events.push('admit');};
+  f.world.registerNativeFamilyRoomWatchFireGoal=(module,lib,goal)=>{assert.equal(module.container,'Area/Family Room.env');assert.equal(lib,viewport===1?library:changed);assert.equal(f.heap.bytes(goal).length,44);events.push('goal');};
+  f.api.initialize(f.area);assert.equal(f.area.field65c,2);assert.equal(f.area.field684,viewport===1?0:2);
+  const ledge=f.heap.readPointer(f.area.field658,0);assert.deepEqual([ledge.fieldc,ledge.field10,ledge.field14,ledge.field18],[320,115,735,125]);assert.equal(ledge.field0.rva,0x7828);
+  assert.deepEqual(events,viewport===1?['base','goal']:['base','lair','lair','admit','admit','goal']);
+  for(const raw of f.frames)f.heap.releaseStackStorage(raw);
+ }
+});
+test('Family Room GetSprite returns actual secondary receiver and auxiliary owners without cloning supplied library',()=>{
+ const f=fixture(),module=f.area.field0.module,library={},seen=[];
+ f.world.initializeNativeFamilyRoomDownload=(area,info,owner)=>{assert.equal(owner,library);assert.equal(info.field308,0);assert.equal(f.heap.bytes(area).length,0xc8c);seen.push(area);};
+ const member=f.api.getSprite(module,{field308:0},library);assert.equal(member,seen[0].fieldae8);
+ for(let selector=1;selector<=4;selector++){
+  const target=f.api.getSprite(module,{field308:selector},library);assert.equal(f.heap.bytes(target).length,8);assert.equal(target.field0.module,module);assert.equal(target.field0.rva,0x7838);assert.equal(target.field4,library);
+ }
+ f.world.allocateNativePetConstruction=()=>assert.fail('invalid selector must not allocate');
+ assert.equal(f.api.getSprite(module,{field308:5},library),null);assert.equal(f.api.getSprite(module,{field308:-1},library),null);
 });

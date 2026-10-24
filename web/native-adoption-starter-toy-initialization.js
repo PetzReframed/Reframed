@@ -1,3 +1,6 @@
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable,createNativeFamilyRoomPictureFrame} from './native-family-room-picture-frame.js';
+import {createNativeFamilyRoomToyInitialization} from './native-family-room-toy-initialization.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
@@ -30,10 +33,12 @@ export function createNativeAdoptionStarterToyInitialization(world){
  }
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeStarterToyVirtual!==undefined)return call('invokeNativeStarterToyVirtual',actor,table,slot,...args);
-  const kind=nativeStarterToyKind(table),ball=nativeAdoptionBallKind(table);if(!kind&&!ball)return call('invokeUnknownNativeStarterToyVirtual',actor,table,slot,...args);
+  const family=nativeFamilyRoomToyKind(table),picture=isNativePictureFrameTable(table),kind=nativeStarterToyKind(table),ball=nativeAdoptionBallKind(table);if(!kind&&!ball&&!family&&!picture)return call('invokeUnknownNativeStarterToyVirtual',actor,table,slot,...args);
   if(slot===4)return download(actor,...args);
   if(slot===0x2d8)return initialize(actor,...args);
   if(slot===0x1f4)return createNativeAlpoInitialization(actor,world).initAlpoSprite(...args);
+  if(family&&[0x2e0,0x2e4,0x2e8,0x1ac].includes(slot))return createNativeFamilyRoomToyInitialization(world).invoke(actor,table,slot,...args);
+  if(picture&&[0x2e0,0x2e4,0x2e8,0x1ac].includes(slot))return createNativeFamilyRoomPictureFrame(world).invoke(actor,table,slot,...args);
   if(ball&&[0x2e0,0x2e4,0x2e8,0x1ac].includes(slot))return createNativeAdoptionBallInitialization(world).invoke(actor,table,slot,...args);
   if(slot===0x2e0&&kind)return assets(actor);
   if(slot===0x2e4&&kind)return table.module?properties(actor,table,...args):undefined;

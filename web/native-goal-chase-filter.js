@@ -8,7 +8,7 @@ import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativePersonalityTraitScoring} from './native-personality-trait-scoring.js';
 import {createNativePersonalityGoalScoring} from './native-personality-goal-scoring.js';
-import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {isNativeBreedVtable,getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from './native-reference-link.js';
@@ -16,6 +16,7 @@ import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
 import {randomSample} from './goal-selection.js';
 import {createNativePetGoalReadiness} from './native-pet-goal-readiness.js';
+import {createNativePetGoalTargetReadiness} from './native-pet-goal-target-readiness.js';
 import {createNativePetGoalPairing} from './native-pet-goal-pairing.js';
 import {createNativePetGoalTargetConfig} from './native-pet-goal-target-config.js';
 import {createNativePetGoalSocialGate} from './native-pet-goal-social-gate.js';
@@ -33,6 +34,7 @@ export function createNativeGoalChaseFilter(world){
   if([0x21c,0x100,0x33c,0x340].includes(s))return createNativeSpriteHolderQuery(world).invoke(a,t,s,...args);
   if(s===0x18c)return createNativePetSocialObjects(world).actorVirtual(a,t,s,...args);
   if(known(t)){
+   if(s===0x14||s===0x18){const e=getNativeBreedVtableEvidence(t);if(e)return e.kind==='bunny'||e.kind==='pig'?0:Number(e.name.endsWith('.cat')===(s===0x14));if(t.address===0x5b88c0||t.address===0x5b92d8)return Number((t.address===0x5b88c0)===(s===0x14));}
    if(s===0x958)return createNativePetNearbyTarget(world).invoke(a,t,s,...args);
    if(s===0x3f4)return createNativePetContainerSelection(world).invoke(a,t,s,...args);
    if(s===0x820||s===0x824||s===0x6c0)return createNativePetAlertActions(world).invoke(a,t,s,...args);
@@ -45,10 +47,12 @@ export function createNativeGoalChaseFilter(world){
    if(s===0x920||s===0x818)return createNativePetGoalPairing(world).invoke(a,t,s,...args);
    if(s===0x814)return createNativePetGoalTargetConfig(world).invoke(a,t,s,...args);
    if(s===0x7e8||s===0x7f8)return createNativePetGoalReadiness(world).invoke(a,t,s,...args);
+   if(s===0x7f0||s===0x7f4)return createNativePetGoalTargetReadiness(world).invoke(a,t,s,...args);
    if(s===0x47c)return createNativePetGoalPause(world).child(a,t,s,...args);
    if(s===0x480)return createNativePetLocomotionVirtuals(world).invoke(a,t,s,...args);
    if(s===0x2ec)return a.execution.field3d44;
   }
+  if(typeof world.invokeUnknownNativeGoalCandidateOwnerVirtual!=='function')throw Error(`Native chase filter requires invokeUnknownNativeGoalCandidateOwnerVirtual (slot0x${s.toString(16)}, table ${t?.module?.container??'EXE'}:${t?.rva!==undefined?'rva0x'+t.rva.toString(16):'0x'+Number(t?.address).toString(16)}).`);
   return call('invokeUnknownNativeGoalCandidateOwnerVirtual',a,t,s,...args);
  }
  const v=(a,s,...args)=>child(a,a.execution.field0,s,...args);

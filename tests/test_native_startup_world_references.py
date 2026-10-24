@@ -25,6 +25,13 @@ class NativeStartupWorldReferencesTests(unittest.TestCase):
         self.assertEqual(self.read(0x4ba690, 5).hex(), '66b86400c3')
         self.assertEqual(self.read(0x4e0f00, 5).hex(), '66b8c900c3')
         self.assertEqual(struct.unpack('<4i', self.read(0x5b67b0, 16)), (-4, 0x89c, -0x130, 0x3ba0))
+    def test_held_and_selected_globals_are_reference_member_aliases(self):
+        self.assertEqual(sha256(self.read(0x4a6640,128)).hexdigest(), '5745f50f5348dfcbe68e356d6b4ccb9e291148010448cc1bad6cb15d626b6e6e')
+        for address,reference in [(0x4a6640,0x66a088),(0x4a6680,0x66a098)]:
+            instructions=list(Cs(CS_ARCH_X86,CS_MODE_32).disasm(self.read(address,10),address))
+            self.assertEqual([(i.mnemonic,i.op_str) for i in instructions],[('mov',f'ecx, {reference:#x}'),('call','0x4acbd0')])
+        instructions=list(Cs(CS_ARCH_X86,CS_MODE_32).disasm(self.read(0x4acbd0,22),0x4acbd0))
+        self.assertIn(('mov','dword ptr [eax + 0xc], 0'),[(i.mnemonic,i.op_str) for i in instructions])
     def test_shelf_and_case_constructor_exception_ownership(self):
         #Both functions have exactly one state. The shelf owns only its outer
         #temporary; the second temporary is owned only by its constructor.

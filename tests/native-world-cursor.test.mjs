@@ -56,3 +56,4 @@ test('failed stack data allocation leaves constructor and pointer stores visible
  assert.equal(f.manager.field124.field94,0);assert.equal(f.manager.field124.words,null);
  assert.equal(f.manager.field128,-1515870811);
 });
+test('input reset clears queue in source order and state selection composes actual cursor transitions',()=>{const f=fixture();f.ops.initializeManager(f.manager);f.world.global66a338={};f.world.global668a80={field274:5,flag2b:1};const q=f.manager.field124;q.field90=4;q.field98=2;f.manager.field120=17;f.world.resetNativeAlpoInputCursor(f.manager,0,0);assert.equal(q.field90,0);assert.equal(q.field98,0);assert.equal(f.manager.field130,-1);assert.equal(f.manager.field128,0);assert.equal(f.manager.field11c,0);assert.equal(f.manager.field120,17);f.world.resetNativeAlpoInputCursor(f.manager,0,1);assert.equal(f.manager.field120,-1);f.world.setNativeAlpoInputCursor(f.manager,5);assert.equal(f.manager.field128,5);assert.ok(q.field90>0);});

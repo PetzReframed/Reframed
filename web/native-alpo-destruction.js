@@ -1,3 +1,4 @@
+import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE,NATIVE_SCENE_KIND_PREDICATE} from './native-scene-candidate-query.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {createNativeHeapRecordViews,nativeActorRetainedView} from './native-actor-storage.js';
@@ -69,14 +70,14 @@ export function createNativeAlpoDestruction(world){
   const allocate=()=>{const raw=call('allocateNativePetConstruction',1);if(nil(raw)){const state=call('getRawMemoryErrorState');state.parameter='0';state.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native event temporary allocation failed.'),{nativeCode:state.code});}nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);return raw;};
   const vector={field0:allocate(),field4:0,field8:0},frames=createNativeWorldFrameOutput(world),queries=createNativeSceneCandidateQuery(world);let filter=null;
   const at=i=>(nativeRuntimeMemoryFor(vector.field0)?.pointerWords(vector.field0)??vector.field0)[i];
-  function collect(table){filter=frames.constructPredicate({},0);filter.field0=table;const registry=world.global66a85c;if(!registry)throw new Error('Native Alpo destruction requires global66a85c.');
-   queries.enumerate({get field110(){return registry.field0;},get field114(){return registry.field4;},flag109:0},vector,filter,0);
+  function collect(table){filter=frames.constructPredicate({},0);filter.field0=table;if(world.global66a85c===undefined||!Number.isInteger(world.global66a860))throw new Error('Native Alpo destruction requires registry backing66a85c/count66a860.');
+   queries.enumerate({get field110(){return world.global66a85c;},get field114(){return world.global66a860;},flag109:0},vector,filter,0);
    const retiring=filter;filter=null;frames.destroyPredicate(retiring);
   }
   try{
    if(event===11){collect(NATIVE_SCENE_KIND_PREDICATE);for(let i=0;i<vector.field4;i++){const child=at(i);if(child!==excluded){const receiver=child.execution??child;call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x460,first);}}vector.field4=0;}
    collect(NATIVE_PET_SCENE_PREDICATE);
-   for(let i=0;i<vector.field4;i++){const child=at(i);if(child!==excluded){const receiver=child.execution??child;call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x790,event,first,second);}}
+   for(let i=0;i<vector.field4;i++){const child=at(i);if(child!==excluded){const receiver=child.execution??child;if(world.invokeNativeAlpoDestructionVirtual===undefined)createNativePetEventInsertion(world).invoke(child,receiver.field0,0x790,event,first,second);else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x790,event,first,second);}}
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(filter!==null)frames.destroyPredicate(filter);freeField(vector,'field0');}throw error;}
   freeField(vector,'field0');
  }

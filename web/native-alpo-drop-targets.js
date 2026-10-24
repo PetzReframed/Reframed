@@ -1,0 +1,40 @@
+import {NATIVE_HART_TABLES} from './native-hart-construction.js';
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
+import {createNativeCaseDropTarget} from './native-case-drop-target.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
+import {isNativeLairTable} from './native-family-room-lair.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
+import {castNativeStartupArea} from './native-pet-startup-world-references.js';
+import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
+import {isNativeCaseTable} from './native-case-construction.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
+// Alpo1bc4a7bb0 parent exclusion;1a4 4a7890 geometry/Area acceptance.
+export function createNativeAlpoDropTargets(world,childVirtual){
+ const nil=v=>v===null||v===0;
+ const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native drop target requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native drop target requires synchronous ${name}.`);return r;};
+ const common=table=>table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_DOOR_TABLES.root||isNativeCaseTable(table)||isNativeBreedVtable(table)||[0x5b5510,0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
+ function areaCast(host){const heap=nativeRuntimeMemoryFor(host);if(heap&&heap.bytes(host).byteOffset-heap.bytes(heap.owner(host)).byteOffset===0x3430){const owner=createNativeActorStorage(heap,heap.owner(host));return call('castNativeHost',owner,host,'Area');}return castNativeStartupArea(host,world);}
+ function parent(host){if(nil(host))return null;const heap=nativeRuntimeMemoryFor(host);if(!heap)throw Error('Native drop target requires shared parent Host.');const actor=createNativeActorStorage(heap,heap.owner(host));return call('castNativeHost',actor,host,'AlpoSprite');}
+ function excluded(actor,target){const s=actor.execution,first=s.field3b64;if(!nil(first)&&areaCast(first)!==null)return 0;const second=s.field3b64,owner=nil(second)?null:parent(second);if(owner===target)return 1;const third=s.field3b64,next=nil(third)?null:parent(third);if(nil(next))throw Error('Native drop target reached original null parent virtual1bc.');return invoke(next,next.execution.field0,0x1bc,target);}
+ function invoke(actor,table,slot,...args){
+  if(world.invokeNativeAlpoDropTargetVirtual!==undefined)return call('invokeNativeAlpoDropTargetVirtual',actor,table,slot,...args);
+  if(table===NATIVE_CURSOR_TABLES.root&&slot===0x1a4)return 0;
+  if(isNativeCaseTable(table)&&slot===0x1a4)return createNativeCaseDropTarget(world).accept(actor,args[0]);
+  if(common(table)&&slot===0x1bc)return excluded(actor,args[0]);
+  if(common(table)&&slot===0x1a4&&!isNativeCaseTable(table)&&nativeFamilyRoomToyKind(table)!=='pillow')return accept(actor,args[0]);
+  if(slot===0x28)return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
+  if(slot===0x34)return childVirtual?childVirtual(actor,table,slot,...args):createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
+  if(world.invokeUnknownNativeAlpoDropTargetVirtual===undefined)throw Error(`Native drop target requires invokeUnknownNativeAlpoDropTargetVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)}).`);
+  return call('invokeUnknownNativeAlpoDropTargetVirtual',actor,table,slot,...args);
+ }
+ function accept(actor,target){const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8)),point=createNativeHeapRecordViews(heap,raw).record(0,8),s=actor.execution;
+  const edge=(r,n)=>r['field'+n.toString(16)]??r[({0:'left',4:'top',8:'right',12:'bottom'})[n]];
+  const inside=(p,r)=>{const x=p.field0??p.x;if(x<edge(r,0)||x>=edge(r,8))return false;const y=p.field4??p.y;return y>=edge(r,4)&&y<edge(r,12);};
+  try{const result=invoke(target,target.execution.field0,0x34,point);let hit=inside(result,invoke(actor,s.field0,0x28));if(!hit){const shell=call('getShlGlobals'),mouse={get field0(){return shell.field2f8;},get field4(){return shell.field2fc;}};hit=inside(mouse,invoke(actor,s.field0,0x28));}const attachment=hit?s.field3b64:null,value=hit&&!nil(attachment)&&areaCast(attachment)!==null?1:0;heap.releaseStackStorage(raw);return value;}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
+ return{invoke,excluded,accept};
+}

@@ -1,10 +1,11 @@
+import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import { createNativeSceneMembership } from './native-scene-membership.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './native-reference-link.js';
 
-// Collect4cf460 ->4c0c90 flags0; predicate4c9350 + virtual14=40d200.
-// No draw, publication48e350 or recursive flags2 traversal is invented here.
+// Collect4cf460 ->4c0c90 flags0/2; predicate4c9350 + virtual14=40d200.
+// Recursive flags2 uses the recovered shared Host traversal.
 export const NATIVE_WORLD_OUTPUT_PREDICATE = Object.freeze({ address: 0x5a79b8 });
 const HEAD_BASE = Object.freeze({ address: 0x5a76d0 });
 const nil = value => value === null || value === 0;
@@ -58,7 +59,8 @@ export function createNativeWorldFrameOutput(world) {
   function enumerate(scene, vector, predicate, flags = 0) {
     if (!Number.isInteger(flags)) fail('enumeration flags DWORD');
     if (flags & 0x10) { flags ^= 0x10; vector.field4 = 0; }
-    if (flags !== 0) fail('recovered flags0 enumeration');
+    if(flags===2)return createNativeSceneCandidateQuery(new Proxy(adapter,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return invoke;return Reflect.get(o,k);}})).enumerate(scene,vector,predicate,flags);
+    if (flags !== 0) fail('recovered flags0/2 enumeration');
     return scenes.enumerateFlat(scene, vector, actor => invoke(predicate, predicate.field0, 0xc, actor));
   }
   function reserve(vector, capacity) {

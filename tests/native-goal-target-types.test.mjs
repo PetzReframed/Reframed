@@ -1,3 +1,8 @@
+import {NATIVE_HART_TABLES} from '../web/native-hart-construction.js';
+import {NATIVE_DOOR_TABLES} from '../web/native-adoption-door.js';
+import {NATIVE_ADOPTION_SPRITE_TABLES,constructNativeAdoptionEnvironmentSprite} from '../web/native-adoption-sprite-construction.js';
+import {NATIVE_WEATHER_PARTICLE_TABLES} from '../web/native-weather-particles.js';
+import {NATIVE_WEATHER_SPRITE_TABLES} from '../web/native-weather-sprite-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeGoalTargetTypes} from '../web/native-goal-target-types.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';import {createNativeActorStorage} from '../web/native-actor-storage.js';
@@ -14,3 +19,32 @@ test('270 delegates the Prop query through its captured table and null bypasses 
 
 test('Cursor and Utility expose fixed WORD IDs; abstract roots retain purecall boundary',()=>{const api=createNativeGoalTargetTypes({});assert.equal(api.invoke({}, {address:0x5b64c8},0x188),100);assert.equal(api.invoke({}, {address:0x5bbe20},0x188),211);assert.throws(()=>api.invoke({}, {address:0x5b5510},0x188),/invokeUnknownNativeGoalTargetTypes/);});
 test('target availability reads the live original byte; verified classes retain false260 and264',()=>{const{pet}=fixture(),api=createNativeGoalTargetTypes({});for(const value of[0,1,255]){pet.execution.flag3667=value;assert.equal(api.invoke(pet,pet.execution.field0,0x214),value);assert.equal(api.invoke(pet,pet.execution.field0,0x260),0);assert.equal(api.invoke(pet,pet.execution.field0,0x264),0);}assert.throws(()=>api.invoke(pet,{address:0x1234},0x214),/invokeUnknownNativeGoalTargetTypes/);});
+
+import {nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
+import {nativePictureFrameTables} from '../web/native-family-room-picture-frame.js';
+import {nativeFamilyRoomBackgroundTables} from '../web/native-family-room-background.js';
+import {NATIVE_LAIR_TABLES} from '../web/native-family-room-lair.js';
+import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as familyToys} from '../web/native-family-room-toy-resource-inventory.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../web/native-family-room-construction.js';
+test('canonical Family toys, backgrounds, Lair and Case preserve class-specific target predicates and IDs',()=>{
+ const api=createNativeGoalTargetTypes({}),module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},rows=[[NATIVE_CASE_TABLES.root,0,201],[NATIVE_LAIR_TABLES.root,0,208]];
+ for(const kind of ['background','foreground','weather','fire'])rows.push([nativeFamilyRoomBackgroundTables(module,kind).root,0,209]);
+ for(let i=0;i<6;i++)rows.push([(i===1?nativePictureFrameTables(familyToys[i]):nativeFamilyRoomToyTables(familyToys[i])).root,1,4321]);
+ for(const[table,toy,id]of rows){const actor={execution:{field0:table,field3692:4321,flag3667:255}};
+  assert.deepEqual([0x10,0x1c,0x20,0x188,0x214,0x260,0x264].map(slot=>api.invoke(actor,table,slot)),[0,0,toy,id,255,0,0]);assert.equal(api.invoke(actor,table,0x26c,actor),0);assert.equal(api.invoke(actor,table,0x270,actor),0);
+  actor.execution.field0={...table};assert.throws(()=>api.invoke(actor,table,0x26c,actor),/invokeUnknownNativeGoalTargetTypes/);
+ }
+});
+
+import {createNativePetTargetMotion} from '../web/native-pet-target-motion.js';
+test('new canonical target speed reads original double storage without integer truncation in getter',()=>{
+ const {heap,world}=fixture(),module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},tables=[NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,nativeFamilyRoomBackgroundTables(module,'weather').root,nativeFamilyRoomToyTables(familyToys[0]).root,nativePictureFrameTables(familyToys[1]).root],api=createNativePetTargetMotion(world);
+ for(const table of tables){const actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x402c));actor.execution.field0=table;const b=heap.bytes(actor,0x3bd0,8);new DataView(b.buffer,b.byteOffset,8).setFloat64(0,-12.75,true);assert.equal(api.invoke(actor,table,0x27c),-12.75);assert.throws(()=>api.invoke(actor,{...table},0x27c),/invokeUnknownNativePetTargetMotionVirtual/);}
+});
+
+
+test('registry ID scan recognizes retained canonical Adoption, Door, Hart and weather actors',()=>{
+ const{heap,world}=fixture(),module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'},actor=constructNativeAdoptionEnvironmentSprite(heap,world.allocateNativePetConstruction(0x3d2c),world,module),api=createNativeGoalTargetTypes(world);
+ for(const [table,id]of[[actor.execution.field0,200],[NATIVE_ADOPTION_SPRITE_TABLES.root,200],[NATIVE_DOOR_TABLES.root,204],[NATIVE_HART_TABLES.root,206],...[NATIVE_WEATHER_PARTICLE_TABLES.rain.root,NATIVE_WEATHER_PARTICLE_TABLES.snow.root,NATIVE_WEATHER_SPRITE_TABLES.rain.root,NATIVE_WEATHER_SPRITE_TABLES.snow.root].map(t=>[t,209])]){assert.equal(api.invoke(actor,table,0x188),id);assert.deepEqual([0x10,0x1c,0x20,0x260,0x264].map(slot=>api.invoke(actor,table,slot)),[0,0,0,0,0]);assert.throws(()=>api.invoke(actor,{...table},0x188),/invokeUnknownNativeGoalTargetTypes/);}
+});

@@ -3,6 +3,8 @@ from hashlib import sha256
 import os
 import struct
 import unittest
+from pathlib import Path
+import pefile
 from tests import test_native_breed_startup_values as breed
 
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Original executable unavailable')
@@ -54,6 +56,14 @@ class NativeAlpoDrawPointTests(unittest.TestCase):
         self.assertEqual(self.read(0x643c98 + 8, 11), b'.?AVArea@@\x00')
         self.assertEqual(self.read(0x420620, 7).hex(), '8a8165360000c3')
         self.assertEqual(self.read(0x420c10, 7).hex(), '8d8140010000c3')
+    def test_family_room_inherits_area_clip_bounds(self):
+        module=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Area/Family Room.env'))
+        self.assertEqual(sha256(module.__data__).hexdigest(),'aa780ca840e5b7834451639e9aad0c655eb1e113fc49b4de0933074569bd58cb')
+        pointer=struct.unpack('<I',module.get_data(0x73e0+0xf0,4))[0]
+        thunk=module.get_data(pointer-module.OPTIONAL_HEADER.ImageBase,6)
+        self.assertEqual(thunk[:2],b'\xff\x25')
+        imports={item.address:item.ordinal for lib in module.DIRECTORY_ENTRY_IMPORT for item in lib.imports}
+        self.assertEqual(self.audit.exports[imports[struct.unpack('<I',thunk[2:])[0]]][1],0x4aeab0)
 
 if __name__ == '__main__':
     unittest.main()

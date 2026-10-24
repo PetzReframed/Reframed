@@ -1,3 +1,5 @@
+import {createNativePetRegistryLoading} from './native-pet-registry-loading.js';
+import {createNativeRuntimeInitialization} from './native-runtime-initialization.js';
 import {formatNativeShellVersion} from './native-shell-version.js';
 import {createNativeOptionWriting} from './native-option-writing.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -41,14 +43,14 @@ export function createNativeShellStartup(world){
    //478060 reads a one-byte automatic argument initialized to the default.
    for(const [name,offset,fallback] of debug){const value=heap.registerStackStorage(Uint8Array.of(fallback));try{if(world.readNativeShellOption477e40===undefined)options.read(global('global6658d0'),name,value,1,3,1);else call('readNativeShellOption477e40',global('global6658d0'),name,value,1,3,1);putByte(offset,value[0]);heap.releaseStackStorage(value);}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(value);throw error;}}
    putWord(0x14,-1);read('Cprintf Channels',0x14,4);putByte(0x12,0);
-   call('initializeNativeRuntime4bbb70');
+   if(world.initializeNativeRuntime4bbb70===undefined)createNativeRuntimeInitialization(world).initialize();else call('initializeNativeRuntime4bbb70');
    if(activeMode()){
     read('Time Last Launched',0x360,4);
     const localtime=world.localtime;if(typeof localtime!=='function')fail('localtime');
     const day=value=>{if(value?.then)fail('synchronous localtime');const owner=nativeRuntimeMemoryFor(value);if(owner){const b=owner.bytes(value);return new DataView(b.buffer,b.byteOffset,b.length).getInt32(0x1c,true);}if(Number.isInteger(value?.field1c))return value.field1c|0;fail('actual localtime tm_yday');};
     local.setInt32(0,day(localtime.call(world,at(0x35c,4))),true);
     const previousDay=day(localtime.call(world,at(0x360,4)));putByte(0x364,Number(local.getInt32(0,true)!==previousDay));
-    call('loadNativeAdoptedPets4d93d0');write('Time Last Launched',0x35c,4,3);
+    if(world.loadNativeAdoptedPets4d93d0===undefined)createNativePetRegistryLoading(world,call('getNativePetRegistry')).load();else call('loadNativeAdoptedPets4d93d0');write('Time Last Launched',0x35c,4,3);
    }
    const defaults=byte(0x1c),files=byte(0x1a),resources=byte(0x1b);
    if(Number(defaults!==0)+Number(files!==0)+Number(resources!==0)!==1){putByte(0x1a,0);putByte(0x1b,0);putByte(0x1c,1);}

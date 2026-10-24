@@ -1,0 +1,26 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../web/native-family-room-lair.js';
+import {createNativeLairPhases} from '../web/native-lair-phases.js';
+import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../web/native-family-room-construction.js';
+function fixture(derived=false){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},raw=world.allocateNativePetConstruction(0x3c6c);heap.bytes(raw).fill(0);const module=derived?{container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256}:null,actor=createNativeFamilyRoomLair(world).construct(raw,module);return{heap,world,actor,api:createNativeLairPhases(world)};}
+test('both Lair variants enumerate real empty Host and retain balanced vector/scratch ownership',()=>{for(const derived of[false,true]){const {heap,world,actor,api}=fixture(derived),alloc=[],freed=[];const allocate=world.allocateNativePetConstruction,free=world.freeNativePetConstruction;world.allocateNativePetConstruction=n=>{alloc.push(n);return allocate(n);};world.freeNativePetConstruction=p=>{freed.push(heap.bytes(p).length);return free(p);};api.geometry(actor,0);assert.deepEqual(alloc,[1]);assert.deepEqual(freed,[1]);assert.equal(heap.stackDiagnostics().frames,0);assert.throws(()=>api.invoke(actor,{...actor.execution.field0},0x74),/UnknownNativeLairPhase/);}});
+test('captured Host RunUpdate reloads root only after base callback',()=>{const {world,actor,api}=fixture(true),next={},events=[];world.runNativeLairBaseUpdate=()=>{actor.execution.field0=next;events.push('base');};world.invokeNativeLairPhaseVirtual=(a,t,slot,force)=>{assert.equal(a,actor);assert.equal(t,next);assert.equal(slot,0x1ac);assert.equal(force,0);events.push('geometry');};api.invokeHost(actor,NATIVE_LAIR_TABLES.host,8);assert.deepEqual(events,['base','geometry']);assert.throws(()=>api.invokeHost(actor,{...NATIVE_LAIR_TABLES.host},8),/UnknownNativeLairHost/);});
+test('Lair geometry snapshots real children then moves and collects both dirty sources',()=>{
+ const {heap,world,actor,api}=fixture(),child=createNativeFamilyRoomLair(world).construct(world.allocateNativePetConstruction(0x3c6c)),s=actor.execution,host=s.field3430,events=[];
+ host.field110=world.allocateNativePetConstruction(4);heap.writePointer(host.field110,0,child);host.field114=1;host.field118=1;host.flag109=0;s.flag3bcc=1;
+ world.invokeNativeLairPhaseVirtual=(a,t,slot,...args)=>{if(slot===0x238)return 1;if(slot===0x23c){assert.equal(args[0],0);events.push('clear');return;}if(slot===0x34){args[0].field0=31;args[0].field4=42;events.push('center');return args[0];}assert.ok(slot===0x48||slot===0x44);assert.equal(args[1],0);events.push(slot);};
+ world.invokeNativeLairChildVirtual=(a,t,slot,...args)=>{assert.equal(a,child);if(slot===0x38){assert.deepEqual(args.slice(1),[31,42]);args[0].field0=31;args[0].field4=42;assert.equal(args[0].field0,31);events.push('move');return args[0];}assert.equal(slot,0x28);events.push('bounds');return{field0:1,field4:2,field8:3,fieldc:4};};
+ api.geometry(actor,0);assert.deepEqual(events,['clear','center','move','bounds',0x48,0x44]);assert.equal(heap.stackDiagnostics().frames,0);
+});
+test('nonempty Lair geometry uses real canonical child movement and byte-backed bounds',()=>{
+ const {heap,world,actor,api}=fixture(true),other=createNativeFamilyRoomLair(world).construct(world.allocateNativePetConstruction(0x3c6c)),s=actor.execution,host=s.field3430,o=other.execution;
+ world.getShlGlobals=()=>({flag2d:1});world.getNativeRegionAddStackBytes=n=>new Uint8Array(n).fill(0xa5);host.field110=world.allocateNativePetConstruction(4);heap.writePointer(host.field110,0,other);host.field114=1;host.field118=1;host.flag109=0;
+ s.field140=100;s.field144=50;s.field148=200;s.field14c=150;s.flag3bcc=1;o.field140=0;o.field144=0;o.field148=20;o.field14c=30;
+ api.geometry(actor,0);assert.deepEqual([o.field140,o.field144,o.field148,o.field14c],[140,85,160,115]);const bounds=api.target(other,o.field0,0x28);bounds.field0=141;assert.equal(o.field140,141);assert.equal(heap.stackDiagnostics().frames,0);
+});
+test('Lair admission captures child root before center callback then moves inside and returns true',()=>{
+ const {heap,world,actor,api}=fixture(),other=createNativeFamilyRoomLair(world).construct(world.allocateNativePetConstruction(0x3c6c)),old=other.execution.field0,changed={},events=[];
+ world.invokeNativeLairPhaseVirtual=(a,t,slot,out)=>{assert.equal(slot,0x34);other.execution.field0=changed;out.field0=19;out.field4=23;events.push('center');return out;};world.invokeNativeLairChildVirtual=(a,t,slot,out,x,y)=>{assert.equal(a,other);assert.equal(t,old);assert.equal(slot,0x38);assert.deepEqual([x,y],[19,23]);out.field0=x;out.field4=y;events.push('move');};world.moveNativeLairChildInside=(a,b,f)=>{assert.equal(a,actor);assert.equal(b,other);assert.equal(f,7);events.push('admit');};
+ assert.equal(api.invokeHost(actor,NATIVE_LAIR_TABLES.host,0x14,other,7),1);assert.deepEqual(events,['center','move','admit']);assert.equal(heap.stackDiagnostics().frames,0);
+});

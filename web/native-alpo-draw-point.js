@@ -1,3 +1,9 @@
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {isNativeCaseTable,NATIVE_CASE_TABLES} from './native-case-construction.js';
+import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
+import {isNativeLairTable} from './native-family-room-lair.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
 import {nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
 import {nativeWeatherParticleKind} from './native-weather-particles.js';
@@ -32,7 +38,7 @@ const midpoint = (a, b) => { const sum = (integer(a) + integer(b)) | 0; return (
 const copy = source => ({ field0: integer(source.field0), field8: integer(source.field8),
   field4: integer(source.field4), fieldc: integer(source.fieldc) });
 function write(target, source) { for (const field of ['field0', 'field8', 'field4', 'fieldc']) target[field] = integer(source[field]); }
-export const isNativeAlpoDrawPointTable = table => table === NATIVE_HART_TABLES.root || nativeWeatherSpriteKind(table) || nativeWeatherParticleKind(table) || isNativeAdoptionBackgroundTable(table) || nativeStarterToyKind(table) || nativeAdoptionBallKind(table) || table === NATIVE_UTILITY_SPRITE_VTABLES.root || isNativeBreedVtable(table) || isNativeAdoptionSpriteTable(table) || [0x5b5510, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5b64c8, 0x5bad18, 0x5b9e98].includes(table?.address);
+export const isNativeAlpoDrawPointTable = table => isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table === NATIVE_HART_TABLES.root || nativeWeatherSpriteKind(table) || nativeWeatherParticleKind(table) || isNativeAdoptionBackgroundTable(table) || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || table === NATIVE_UTILITY_SPRITE_VTABLES.root || isNativeBreedVtable(table) || isNativeAdoptionSpriteTable(table) || [0x5b5510, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5b64c8, 0x5bad18, 0x5b9e98].includes(table?.address);
 
 const supported = isNativeAlpoDrawPointTable;
 
@@ -68,7 +74,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
   }
   function castParent(host) {
     if (nil(host)) return null;
-    if ([NATIVE_AREA_TABLES.root, NATIVE_AREA_TABLES.crib, NATIVE_UPDATE_INTERFACE_VTABLE,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(object(host).field0)||isNativeAdoptionAreaTable(host.field0)) return null;
+    if ([NATIVE_AREA_TABLES.root, NATIVE_AREA_TABLES.crib, NATIVE_UPDATE_INTERFACE_VTABLE,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(object(host).field0)||isNativeAdoptionAreaTable(host.field0)||isNativeFamilyRoomAreaTable(host.field0)) return null;
     if (world.castNativeDrawPointAlpo !== undefined) return call('castNativeDrawPointAlpo', host);
     const heap = nativeRuntimeMemoryFor(host);
     if (heap && heap.bytes(host).byteOffset - heap.bytes(heap.owner(host)).byteOffset === 0x3430) {
@@ -145,7 +151,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
   function sceneBounds(scene, bounds) {
     const table = scene.field0;
     if (world.invokeNativeDrawPointVirtual !== undefined ||
-        (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib && !isNativeAdoptionAreaTable(table))) {
+        (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib && !isNativeAdoptionAreaTable(table) && !isNativeFamilyRoomAreaTable(table))) {
       return call('invokeNativeDrawPointVirtual', scene, table, 0xf0, bounds);
     }
     // Area4aeab0 copies the live shell RECT in left/right/top/bottom order,

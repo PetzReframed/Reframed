@@ -6,6 +6,11 @@ import {nativeWeatherParticleKind} from './native-weather-particles.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
 import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
+import {isNativeCaseTable} from './native-case-construction.js';
+import {isNativeLairTable} from './native-family-room-lair.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
 import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './native-reference-link.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
@@ -35,7 +40,7 @@ export function createNativeWorldSceneChanges(world) {
   const links=createNativeReferenceLink(world);
   function invoke(actor,slot,...args) {
     const s=state(actor),table=s.field0,pet=isNativeBreedVtable(table)||table?.address===0x5b7e28;
-    const known=pet||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeAdoptionBackgroundKind(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||[0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5bad18].includes(table?.address);
+    const known=pet||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeAdoptionBackgroundKind(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||[0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5bad18].includes(table?.address);
     if(known&&slot===0x68)return integer(s.flag1c8)&255;
     if(known&&slot===0x10)return Number(pet);
     return call('invokeNativeWorldSceneChangeVirtual',actor,table,slot,...args);

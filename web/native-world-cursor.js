@@ -3,7 +3,7 @@ import { createNativeCursorFrame } from './native-cursor-frame.js';
 import { createNativeAlpoInitialization } from './native-alpo-initialization.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
-import { NATIVE_PETTING_CURSOR_COMMANDS } from './native-petting-cursor.js';
+import { NATIVE_PETTING_CURSOR_COMMANDS, createNativePettingCursor } from './native-petting-cursor.js';
 
 // Original PE 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Cursor SetDrawPt4ba950 is a direct 4a80a0 call, returning the original output.
@@ -54,7 +54,17 @@ export function createNativeWorldCursor(world) {
     manager.field12c = 0; manager.field128 = 0;
     return 0;
   }
+  //45f0f0 resets the queue and optionally clears remembered native cursor state.
+  function resetInput(manager, frame, clearRemembered) {
+    const stack=manager.field124;stack.field98=0;stack.field90=0;
+    manager.field130=-1;manager.field12c=0;manager.field128=-1;
+    if(Number(clearRemembered)&255)manager.field120=-1;
+    manager.field128=frame;manager.field11c=frame;
+    return createNativeCursorFrame(requireGlobal('global66a338'),world).applyPettingCursorFrame(manager,frame);
+  }
   const hostServices = {
+    resetNativeAlpoInputCursor:resetInput,
+    setNativeAlpoInputCursor(manager,state){return createNativePettingCursor(requireGlobal('global66a338'),world).setPettingCursorState(manager,state);},
     getCursorSprite: () => requireGlobal('global66a338'),
     getPettingCursorManager: () => requireGlobal('global663238'),
     getCursorFrameMainWindow: () => requireGlobal('global668a80'),
@@ -66,6 +76,6 @@ export function createNativeWorldCursor(world) {
       return createNativeCursorFrame(cursor, world).applyPettingCursorFrame(manager, frame);
     },
   };
-  return { constructManager, initializeManager, hostServices };
+  return { constructManager, initializeManager, resetInput, hostServices };
 }
 

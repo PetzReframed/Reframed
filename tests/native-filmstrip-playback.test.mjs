@@ -38,3 +38,9 @@ test('step mode2 uses embedded DIB dimensions and consumes frame before unsuppor
  assert.equal(f.api.step(f.film,rect),true);assert.deepEqual(rect,{field0:7,field4:6,field8:14,fieldc:15});
  f.film.fieldc=0;f.stack.field98=0;assert.throws(()=>f.api.step(f.film,rect),/original 0x158 stack/);assert.equal(f.stack.field98,1);
 });
+
+test('reverse named sequence retains unread words and native one-past-end initial frame',()=>{
+ const f=fixture();f.stack.words[0]=99;f.stack.words[1]=77;f.stack.field90=2;f.stack.field98=1;
+ f.api.selectReverse(f.film,'GrabbedA');assert.deepEqual(f.stack.words.slice(0,4),[77,4,3,2]);assert.equal(f.stack.field90,4);assert.equal(f.stack.field98,0);assert.equal(f.film.field112,5);
+ f.api.selectReverse(f.film,null);assert.equal(f.stack.field90,4);f.api.selectReverse(f.film,'RestingA');assert.deepEqual(f.stack.words.slice(4,6),[1,0]);assert.equal(f.film.field112,5);
+});

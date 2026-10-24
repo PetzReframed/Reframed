@@ -64,10 +64,15 @@ test('window placement and show flags alias the actual DownloadArea global recta
 test('Area host distribution snapshots eligible actors, captures rand and reloads host backing after each sample',()=>{
  const f=fixture(),a={execution:{field0:{address:900}}},b={execution:{field0:{address:901}}},host={field0:{address:902}},chosen={execution:{field3430:host}};
  f.area.field680=f.alloc(8);f.area.field684=2;f.heap.pointerWords(f.area.field680)[0]=null;f.heap.pointerWords(f.area.field680)[1]=null;
- const registry={field0:f.alloc(8),field4:2};f.heap.pointerWords(registry.field0)[0]=a;f.heap.pointerWords(registry.field0)[1]=b;f.world.global66a85c=registry;f.world.isNativeSceneActorUnavailable=()=>false;
+ const registry={field0:f.alloc(8),field4:2};f.heap.pointerWords(registry.field0)[0]=a;f.heap.pointerWords(registry.field0)[1]=b;f.world.global66a85c=registry.field0;f.world.global66a860=registry.field4;f.world.isNativeSceneActorUnavailable=()=>false;
  let draws=0;const moved=[];f.world.nextRandom=()=>{draws++;if(draws===1){f.area.field680=f.alloc(8);f.heap.pointerWords(f.area.field680)[0]=null;f.heap.pointerWords(f.area.field680)[1]=chosen;}f.world.nextRandom=()=>{throw new Error('replacement');};return draws===1?0:4;};
  f.world.invokeNativeAreaActivationVirtual=(receiver,table,slot,...args)=>{if(slot===0x1c)return 1;assert.equal(receiver,host);assert.equal(table,host.field0);assert.equal(slot,0x14);moved.push(args);};
  f.api.distribute(f.area);assert.equal(draws,2);assert.deepEqual(moved,[[b,0]]);
+});
+
+test('host distribution reads live global registry cells and accepts a constructed empty vector',()=>{
+ const f=fixture();f.area.field684=1;f.area.field680=f.alloc(4);f.heap.writePointer(f.area.field680,0,null);f.world.global66a85c=null;f.world.global66a860=0;f.api.distribute(f.area);
+ const first={execution:{field0:{address:800}}},replacement={execution:{field0:{address:801}}},old=f.alloc(4),next=f.alloc(4);f.heap.writePointer(old,0,first);f.heap.writePointer(next,0,replacement);f.world.global66a85c=old;f.world.global66a860=1;f.world.isNativeSceneActorUnavailable=()=>false;let seen=0;f.world.invokeNativeAreaActivationVirtual=(receiver,table,slot)=>{assert.equal(slot,0x1c);assert.equal(receiver,first.execution);f.world.global66a85c=next;seen++;return 1;};f.world.nextRandom=()=>0;f.api.distribute(f.area);assert.equal(seen,1);assert.equal(f.world.global66a85c,next);
 });
 
 test('scene finalization defaults canonical Alpo208 to actual clipping and dirty/auxiliary rectangle writes',()=>{

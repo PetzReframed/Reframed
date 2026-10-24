@@ -1,3 +1,7 @@
+import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
+import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
+import {isNativeAlpoDrawPointTable} from './native-alpo-draw-point.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeAlpoConstruction,NATIVE_ALPO_CONSTRUCTION_VTABLES} from './native-alpo-construction.js';
@@ -14,8 +18,8 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 //Door4e71f0/4e7360. Shared0x3ca4 receiver owns virtual head3c98.
 //Automatic0x544 bytes must be supplied by getNativeDoorInitializationScratch;
 //no zero padding is invented. Init publishes Filmstrip before its actual load.
-//Door4e7a10's reached geometry path is recovered. Its nonempty child movement
-//requires moveNativeDoorChildren4e7b4c; it never silently drops owned children.
+//Door4e7a10 includes occupied-child movement4e7b4c. Its borrowed snapshot
+//uses flags0; point setters and pet-bound stores reload live children.
 export const NATIVE_DOOR_TABLES=Object.freeze({root:{address:0x5bad18},update:{address:0x5bace4},secondary:{address:0x5bacd4},head:{address:0x5bacc4},vb:{address:0x5baff8,field0:-0x130,field4:0x3b68},updateVb:{address:0x5baff0,field0:-4,field4:0x864}});
 export function createNativeAdoptionDoor(world){
  const fail=n=>{throw new Error(`Native adoption Door requires ${n}.`);};
@@ -61,10 +65,41 @@ export function createNativeAdoptionDoor(world){
     function translate(at){for(const offset of [0,8])s[`field${(at+offset).toString(16)}`]=(s[`field${(at+offset).toString(16)}`]+dx)|0;for(const offset of [4,12])s[`field${(at+offset).toString(16)}`]=(s[`field${(at+offset).toString(16)}`]+dy)|0;}
     store(0x3c68,frames.namedRectangle(s.field3c24,{},'DoorA'));translate(0x3c68);
     store(0x3c78,frames.namedRectangle(s.field3c24,{},'LockA'));translate(0x3c78);
-    if(s.field3ba4!==0)call('moveNativeDoorChildren4e7b4c',actor,vector,previous);
+    if(s.field3ba4!==0){if(world.moveNativeDoorChildren4e7b4c!==undefined)call('moveNativeDoorChildren4e7b4c',actor,vector,previous);else moveChildren(actor,vector,previous);}
    }
   }catch(e){if(native(e))free(vector.field0);throw e;}
   free(vector.field0);
+ }
+ function moveChildren(actor,vector,previous){
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeDoorChildrenStackBytes',24);
+  if(!(bytes instanceof Uint8Array)||bytes.length!==24)fail('24-byte Door children stack');
+  const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),query=createNativeWorldFrameOutput(world),point=views.record(0,8),predicate=views.record(8,16),bounds=createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3c68,16);
+  for(const o of[8,12,16])views.pointers.add(o);let live=false;
+  const child=(owner,table,slot,...args)=>{
+   if(world.invokeNativeDoorChildVirtual!==undefined)return call('invokeNativeDoorChildVirtual',owner,table,slot,...args);
+   if(slot===0x34){const r=createNativeFramePointVirtuals(world).invoke(owner,table,slot);args[0].field0=r.x;args[0].field4=r.y;return args[0];}
+   if(slot===0x38&&isNativeAlpoDrawPointTable(table))return createNativeAlpoDrawPoint(owner,world).setDrawPoint(...args);
+   if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(owner,table,slot);
+   return call('invokeNativeDoorChildVirtual',owner,table,slot,...args);
+  };
+  try{
+   query.constructPredicate(predicate,0);live=true;query.enumerate(s.field3430,vector,predicate,0);live=false;query.destroyPredicate(predicate);
+   // The +38 return point reuses the first eight bytes of the dead predicate.
+   views.pointers.delete(8);views.pointers.delete(12);const result=predicate;
+   for(let i=0;i<vector.field4;i++){
+    let target=heap.readPointer(vector.field0,i*4),r=child(target,target.execution.field0,0x34,point);
+    const x=r.field0,top=bounds.field4,y=r.field4,bottom=bounds.fieldc,sumY=(bottom+top)|0,left=bounds.field0,right=bounds.field8,sumX=(right+left)|0;
+    const movedY=(y+((Math.trunc(sumY/2)|0)-previous.field4))|0,movedX=(x+((Math.trunc(sumX/2)|0)-previous.field0))|0;
+    point.field0=movedX;point.field4=movedY;
+    target=heap.readPointer(vector.field0,i*4);child(target,target.execution.field0,0x38,result,movedX,movedY);
+    target=heap.readPointer(vector.field0,i*4);
+    if(Number(child(target,target.execution.field0,0x10))&255){
+     const backing=vector.field0,left=bounds.field0,liveTarget=heap.readPointer(backing,i*4),t=liveTarget.execution;
+     t.field32a8=left;t.field32b0=bounds.field8;t.field32ac=bounds.field4;t.field32b4=bounds.fieldc;
+    }
+   }
+   heap.releaseStackStorage(raw);
+  }catch(error){if(native(error)){if(live)query.destroyPredicate(predicate);heap.releaseStackStorage(raw);}throw error;}
  }
  function initialize(actor,id,name){
   const s=actor.execution,raw=call('getNativeDoorInitializationScratch',actor,0x544),heap=nativeRuntimeMemoryFor(raw);if(!heap)fail('shared automatic scratch');
@@ -92,5 +127,5 @@ export function createNativeAdoptionDoor(world){
   use('initializeNativeDoorHost',(a)=>createNativeHostInitialization(a,world).init(a.execution.field3430,3,0,0),actor);
   invoke(actor,s.field0,0x1ac,0);
  }
- return {construct,initialize,updateGeometry};
+ return {construct,initialize,updateGeometry,moveChildren};
 }

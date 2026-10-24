@@ -2,6 +2,11 @@ import hashlib,os,struct,unittest
 from tests import test_native_breed_startup_values as evidence
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR')
 class PetStateLocomotionEvidence(unittest.TestCase):
+ def test_followup_choice_captures_table_across_breed_getter(self):
+  evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe
+  self.assertEqual(hashlib.sha256(exe.get_data(0x526eed-0x400000,82)).hexdigest(),'7ca1ef1ed08857d64e8cdf597e38154abc356ddfd04213f85b91d984a592b3ec')
+  for address in (0x526e65,0x526ea5):self.assertEqual(exe.get_data(address-0x400000,6),bytes.fromhex('8b1da8735a00'))
+  for address in (0x526fdb,0x527002,0x52705a):self.assertEqual(exe.get_data(address-0x400000,2),bytes.fromhex('ffd3'))
  def test_current_goal_vocalization_branch(self):
   evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe
   self.assertEqual(hashlib.sha256(exe.get_data(0x525988-0x400000,93)).hexdigest(),'6e6772268ed1b07f3b14e7dbeca65f5c308326fb2ac371c0cd40830e9ff94c36')

@@ -28,13 +28,13 @@ class NativeSceneCandidateQueryTests(unittest.TestCase):
   self.assertEqual(struct.unpack('<I',self.read(0x5a799c+12,4))[0],0x4c9350)
   self.assertEqual(struct.unpack('<I',self.read(0x5a799c+20,4))[0],0x40d360)
   self.assertEqual(self.read(0x40d360,12),bytes.fromhex('8b4c24048b01ff501cc20800')[:12])
-  for table in [0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5b9e98,0x5bad18]:
+  for table in [0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5b9e98,0x5bad18,0x5ba5c8,0x5b0ac0]:
    for slot,target in [(0x68,0x420c90),(0x1c,0x4b2670)]:self.assertEqual(struct.unpack('<I',self.read(table+slot,4))[0],target)
   from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
   NativeBreedStartupValuesTests.setUpClass(); audit=NativeBreedStartupValuesTests()
   modules=[(pe,row['vtableRva']) for row,pe,_ in audit.modules()]
   root=Path(os.environ['PETZ_GAME_DIR'])/'Resource'
-  for path,tables in [('Area/Adoption Center.env',[0x5e34,0x5638,0x59a8]),('Toyz/Milk Bottle.toy',[0x24dc]),('Toyz/Bone.toy',[0x24cc]),('Toyz/Rubber Star Ball.toy',[0x249c]),('Toyz/Yarn Ball.toy',[0x34a0])]:
+  for path,tables in [('Area/Adoption Center.env',[0x5e34,0x5638,0x59a8]),('Area/Family Room.env',[0x6a14,0x6d80,0x66a0,0x70c4,0x7544]),('Toyz/Cuckoo Clock.toy',[0x24a0]),('Toyz/Yellow Picture Frame.toy',[0x249c]),('Toyz/White Pillow.toy',[0x24fc]),('Toyz/Blue Pillow.toy',[0x24fc]),('Toyz/Wool Scratching Post.toy',[0x249c]),('Toyz/Blue Dog Brush.toy',[0x249c]),('Toyz/Milk Bottle.toy',[0x24dc]),('Toyz/Bone.toy',[0x24cc]),('Toyz/Rubber Star Ball.toy',[0x249c]),('Toyz/Yarn Ball.toy',[0x34a0])]:
    pe=pefile.PE(str(root/path));modules.extend((pe,table) for table in tables)
   for pe,table in modules:
    imports={x.address:x.ordinal for lib in pe.DIRECTORY_ENTRY_IMPORT for x in lib.imports}
