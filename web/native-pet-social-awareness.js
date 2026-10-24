@@ -1,3 +1,7 @@
+import {createNativePetTargetGate} from './native-pet-target-gate.js';
+import {createNativePetRelativePoint} from './native-pet-relative-point.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
+import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativePetCaseOpen} from './native-pet-case-open.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeSocialCandidateQuery} from './native-social-candidate-query.js';
@@ -107,6 +111,15 @@ export function createNativePetSocialAwareness(world) {
   }
   function invoke(actor, captured, slot, ...args) {
     const s = state(actor);
+    if(world.invokeNativePetSocialVirtual===undefined){
+      if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,captured,slot,...args);
+      if(slot===0x260||slot===0x270)return createNativeGoalTargetTypes(world).invoke(actor,captured,slot,...args);
+      if(known(captured)){
+        if(slot===0x35c)return createNativePetTargetGate(world).invoke(actor,captured,slot,...args);
+        if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);
+        if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,captured,slot,...args);
+      }
+    }
     if (known(captured)) {
       if (slot === 0x384 && world.invokeNativePetSocialVirtual === undefined) return createNativePetSocialObjects(world).query(actor,...args);
       if (slot === 0x328) return relativeRectangle(actor, ...args);
@@ -124,6 +137,7 @@ export function createNativePetSocialAwareness(world) {
         Object.defineProperty(rect, field, { get: () => result[name] });
       return rect;
     }
+    if(world.invokeNativePetSocialVirtual===undefined)fail(`invokeNativePetSocialVirtual (slot0x${slot.toString(16)}, ${captured?.module?.container??'EXE'}:0x${Number(captured?.rva??captured?.address).toString(16)})`);
     return call('invokeNativePetSocialVirtual', actor, captured, slot, ...args);
   }
   const virtual = (actor, slot, ...args) => invoke(actor, state(actor).field0, slot, ...args);

@@ -12,3 +12,16 @@ class LocomotionCaseEvidence(unittest.TestCase):
   self.assertEqual(a.exe.get_string_at_rva(0x243ca0),b'.?AVArea@@')
   for row,p,_ in a.modules():
    imports={s.address:s.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for s in d.imports};target=struct.unpack('<I',p.get_data(row['vtableRva']+0x54c,4))[0];code=p.get_data(target-0x10000000,6);self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(a.exports[imports[struct.unpack('<I',code[2:])[0]]][1],0x528c30)
+
+ def test_order_body_and_all32(self):
+  NativeBreedStartupValuesTests.setUpClass();a=NativeBreedStartupValuesTests()
+  for address,size,digest in [(0x490590,368,'af5cc69bd92e741143c373979e095e273921feb571f5c9d559f2474f41c61aae'),(0x490880,141,'b93531f027a23a73f62973b32f1e74400d79004f84997c4005b90c8a56dfcdb9'),(0x4a7a70,320,'dcf52ce41dd8a60a858f45f5cd9d47c75ccc15b3584882e6197b15bbbc824d99'),(0x41b990,359,'be2f8d586f1991ca70b0a9f57665dd3b42fc4fd27d8e3d06e3f847a4ffe58b58')]:self.assertEqual(sha256(a.exe.get_data(address-0x400000,size)).hexdigest(),digest)
+  for row,p,_ in a.modules():
+   imports={s.address:s.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for s in d.imports};target=struct.unpack('<I',p.get_data(row['vtableRva']+0x1b8,4))[0];code=p.get_data(target-0x10000000,6);self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(a.exports[imports[struct.unpack('<I',code[2:])[0]]][1],0x4a7a70)
+
+ def test_translation_initializer_constants(self):
+  NativeBreedStartupValuesTests.setUpClass();a=NativeBreedStartupValuesTests()
+  self.assertEqual(struct.unpack('<d',a.exe.get_data(0x1ab4d8,8))[0],3.141592653589793)
+  self.assertEqual(struct.unpack('<d',a.exe.get_data(0x1ab4f0,8))[0],1/128)
+  self.assertEqual(a.exe.get_data(0x906d5,7),bytes.fromhex('8904b5708e6600'))
+  self.assertEqual(a.exe.get_data(0x90654,7),bytes.fromhex('8904b574926600'))

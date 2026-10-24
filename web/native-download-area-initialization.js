@@ -13,6 +13,7 @@ import { createNativeAreaInitialization } from './native-area-initialization.js'
 import { createNativeAdoptionAreaInitialization } from './native-adoption-area-initialization.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {createNativeFamilyRoomInitialization} from './native-family-room-initialization.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 
 // DownloadArea::RealInitArea4b0060..4b0285, with the recovered ENV+f4 override.
 export function createNativeDownloadAreaInitialization(world) {
@@ -25,20 +26,29 @@ export function createNativeDownloadAreaInitialization(world) {
   const nil = value => value === null || value === 0;
   function invoke(area, captured, slot, ...args) {
     if (world.invokeNativeDownloadAreaVirtual !== undefined) return call('invokeNativeDownloadAreaVirtual', area, captured, slot, ...args);
-    if (captured !== NATIVE_DOWNLOAD_AREA_TABLES.root && !isNativeAdoptionAreaTable(captured) && !isNativeFamilyRoomAreaTable(captured)) fail('captured DownloadArea table');
+    if (captured !== NATIVE_DOWNLOAD_AREA_TABLES.root && !isNativeAdoptionAreaTable(captured) && !isNativeFamilyRoomAreaTable(captured) && !isNativeEditorAreaTable(captured)) fail('captured DownloadArea table');
     if (slot === 0x4c) return createNativeAreaInitialization(world).maximum(area, ...args);
     if (slot === 0x34) return createNativeAreaInitialization(world).rectangle(area, ...args);
     if (slot === 0xc) return createNativeHostSavedObjects(world).load(area);
     if (slot === 0xf4 && captured === NATIVE_DOWNLOAD_AREA_TABLES.root) return;
+    if (slot === 0xf4 && isNativeEditorAreaTable(captured)) return;
     if (slot === 0xf4 && isNativeAdoptionAreaTable(captured)) return createNativeAdoptionAreaInitialization(world).configureRegions(area);
     if (slot === 0xf4 && isNativeFamilyRoomAreaTable(captured)) return createNativeFamilyRoomInitialization(world).configureRegions(area);
     return call('invokeUnknownNativeDownloadAreaVirtual', area, captured, slot, ...args);
   }
   function initialize(area) {
-    const heap = nativeRuntimeMemoryFor(area); if (!heap) fail('shared Area owner');
-    const raw = call('getNativeDownloadAreaInitializationScratch', area, 0x20c);
-    if (nativeRuntimeMemoryFor(raw) !== heap) fail('registered automatic scratch in Area heap');
-    const bytes = heap.bytes(raw); if (bytes.length < 0x20c) fail('0x20c automatic bytes');
+    const heap = nativeRuntimeMemoryFor(area); if (!heap) fail('shared Area allocation');
+    const supplied = call('getNativeDownloadAreaInitializationScratch', area, 0x20c), owner = nativeRuntimeMemoryFor(supplied);
+    const owned = owner === null || owner === undefined;
+    if (owned && (!(supplied instanceof Uint8Array) || supplied.length < 0x20c)) fail('0x20c automatic bytes');
+    if (!owned && (owner !== heap || heap.bytes(supplied).length < 0x20c)) fail('automatic bytes in Area heap');
+    const raw = owned ? heap.registerStackStorage(supplied) : supplied;
+    try { const result = initializeBody(area, raw); if (owned) heap.releaseStackStorage(raw); return result; }
+    catch (error) { if (owned && Number.isInteger(error?.nativeCode)) heap.releaseStackStorage(raw); throw error; }
+  }
+  function initializeBody(area, raw) {
+    const heap = nativeRuntimeMemoryFor(area);
+    const bytes = heap.bytes(raw);
     const views = createNativeHeapRecordViews(heap, raw), name = bytes.subarray(8, 0x108), path = bytes.subarray(0x108);
     name.fill(0); path.fill(0, 0, 260);
     const library = area.fieldaec;

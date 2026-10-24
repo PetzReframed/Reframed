@@ -1,3 +1,5 @@
+import {createNativeFamilyRoomToyConstruction} from '../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
@@ -64,4 +66,10 @@ test('tug start captures paired trait/chance table then links cursor before rese
 test('failed tug conditions release captured held sprite before action9 and preserve native flag', () => {
   const f = heldFixture(); f.s.field3310 = 6; f.ops.handleUserTugging(f.actor);
   assert.deepEqual(f.calls.slice(-3), [0x3a0, 0x224, 0x820]); assert.equal(f.s.flag496c, 0);
+});
+
+test('actual carried Brush classification reaches the live mouse-button return without a virtual stub',()=>{
+ const f=fixture(),world={...f.heap.hostServices},brush=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Blue Dog Brush.toy'));
+ f.s.field32fc=brush;let reads=0;f.world.getScriptCallbackGlobals=()=>{reads++;return{flag2da:0};};f.ops.handleUserTugging(f.actor);assert.equal(reads,1);assert.equal(f.s.flag496c,0);
+ brush.execution.field0={...brush.execution.field0};assert.throws(()=>f.ops.handleUserTugging(f.actor),/invokeNativePetUserTuggingVirtual/);
 });

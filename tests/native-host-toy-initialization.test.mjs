@@ -1,3 +1,5 @@
+import {createNativeFamilyRoomToyConstruction} from '../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -17,3 +19,7 @@ test('null toy RTTI leaves parent untouched and returns native null',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});const world={getNativeHostToyInitializationScratch:(_h,n)=>heap.registerStackStorage(new Uint8Array(n)),loadNativeHostToyDownload:()=>null,castNativeHostToyDownload:value=>{assert.equal(value,null);return null;}};
  assert.equal(createNativeHostToyInitialization(world).initialize({flag109:0},name,0,{}),null);
 });
+
+test('owned Host automatic storage is retired on null load/native failure but retained for diagnostic failures',()=>{for(const kind of ['null','native','host']){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),host=heap.registerStaticStorage(new Uint8Array(16));host.flag109=0;const error=Object.assign(Error('load'),kind==='native'?{nativeCode:4}:{}),world={getNativeHostToyInitializationScratch:(_h,n)=>new Uint8Array(n),loadNativeHostToyDownload:()=>{if(kind!=='null')throw error;return null;}};if(kind==='null')assert.equal(createNativeHostToyInitialization(world).initialize(host,name,0,{}),null);else assert.throws(()=>createNativeHostToyInitialization(world).initialize(host,name,0,{}),e=>e===error);assert.equal(heap.stackDiagnostics().frames,kind==='host'?1:0);}});
+
+test('canonical original Family toy root satisfies download RTTI without a cast override',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},toy=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY[2]),host=heap.registerStaticStorage(new Uint8Array(16)),calls=[];host.flag109=0;Object.assign(world,{getNativeHostToyInitializationScratch:(_h,n)=>new Uint8Array(n),loadNativeHostToyDownload:()=>toy,invokeNativeHostToyVirtual:(_a,_t,slot)=>calls.push(slot),invokeNativeHostToyParentVirtual:()=>calls.push('parent')});assert.equal(createNativeHostToyInitialization(world).initialize(host,name,0,{field0:1,field4:2}),toy);assert.deepEqual(calls,[0x2d8,0x38,'parent']);assert.equal(heap.stackDiagnostics().frames,0);});

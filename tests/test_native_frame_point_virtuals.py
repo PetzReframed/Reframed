@@ -24,4 +24,13 @@ class NativeFramePointVirtualTests(unittest.TestCase):
      self.assertEqual(self.audit.exports[imports[struct.unpack('<I',thunk[2:])[0]]][1],target)
    count+=1
   self.assertEqual(count,32)
+ def test_picture_frame_inherits_complete_draw_point_body(self):
+  import pefile
+  from pathlib import Path
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Resource'/'Toyz'/'Yellow Picture Frame.toy'))
+  self.assertEqual(struct.unpack('<I',p.get_data(0x249c+0x34,4))[0],0x10001ae8)
+  self.assertEqual(p.get_data(0x1ae8,6),bytes.fromhex('ff2530230010'))
+  imports={x.address:x.ordinal for lib in p.DIRECTORY_ENTRY_IMPORT for x in lib.imports}
+  self.assertEqual(imports[0x10002330],4324)
+  self.assertEqual(self.audit.exports[4324][1],0x48d490)
 if __name__=='__main__':unittest.main()

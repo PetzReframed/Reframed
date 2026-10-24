@@ -206,7 +206,7 @@ export function createNativePetScriptLoading(actor, world) {
       else word(matrix, index, i);
     }
     if (world.setAction !== undefined) call("setAction", actor, 2, 5);
-    else createNativeStackReset(actor, world).resetStack(2, 5);
+    else createNativeStackReset(actor, world).invokeResetStack(s.field0,2,5);
     s.field3030 = -1; s.field3028 = s.field301a; s.field302c = s.field301a;
     clearNativeReferenceTarget(s.field3358);
     s.flag2ded = 0; s.field3044 = 0;

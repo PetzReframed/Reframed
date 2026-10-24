@@ -1,3 +1,5 @@
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
+import {createNativePetActionMapping} from './native-pet-action-mapping.js';
 import {createNativePetEventDispatch} from './native-pet-event-dispatch.js';
 import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativeStackScheduling} from './native-stack-scheduling.js';
@@ -27,6 +29,8 @@ export function createNativePetUpdateEnvironment(world) {
   const integer=value=>{if(!Number.isInteger(value))throw new Error('Native pet update environment requires integer field.');return value|0;};
   function invoke(actor,table,slot,...args){
     if(world.invokeNativePetUpdateEnvironmentVirtual===undefined&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address))){
+      if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
+      if(slot===0x8c8)return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
       if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,table,slot,...args);
       if(slot===0x94)return createNativeStackScheduling(actor,world).getLayeredFramesRemaining(...args);
       if(slot===0x2b8)return Number((randomSample(()=>call('nextRandom'))>>2)%100<args[0]);

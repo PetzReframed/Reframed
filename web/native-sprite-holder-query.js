@@ -1,3 +1,7 @@
+import {isNativeCaseTable} from './native-case-construction.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
@@ -11,7 +15,7 @@ import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 export function createNativeSpriteHolderQuery(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native holder query requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native holder query requires synchronous ${name}.`);return r;},nil=x=>x===null||x===0;
  const pet=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),toy=t=>nativeStarterToyKind(t)||nativeAdoptionBallKind(t),known=t=>pet(t)||toy(t)||[0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(t?.address);
- function child(actor,table,slot,...args){if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);if(known(table)){if(slot===0x26c||slot===0x270)return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);if(slot===0x21c)return actor.execution.field3c38;if(slot===0x100)return actor.execution.field32fc;}return call('invokeUnknownNativeSpriteHolderVirtual',actor,table,slot,...args);}
+ function child(actor,table,slot,...args){if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);if(slot===0x21c&&isNativeCaseTable(table))return actor.execution.field3c38;if(slot===0x21c&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);if(known(table)){if(slot===0x26c||slot===0x270)return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);if(slot===0x21c)return actor.execution.field3c38;if(slot===0x100)return actor.execution.field32fc;}if(world.invokeUnknownNativeSpriteHolderVirtual===undefined)throw Error(`Native holder query requires invokeUnknownNativeSpriteHolderVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)}).`);return call('invokeUnknownNativeSpriteHolderVirtual',actor,table,slot,...args);}
  const cursor=()=>('global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'));
  function find(target){
   const heap=nativeRuntimeMemoryFor(target),bytes=call('getNativeSpriteHolderQueryStackBytes',28);if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==28)throw Error('Native holder query requires shared target and28-byte scratch.');

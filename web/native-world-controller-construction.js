@@ -17,5 +17,9 @@ export function createNativeWorldControllerConstruction(world){
   if(world.global66a7c8<5){const capacity=Math.max(1,(world.global66a7c8*2)|0,5),old=world.global66a7c0;world.global66a7c8=capacity;const next=allocate(capacity<<4),count=world.global66a7c4;world.global66a7c0=next;constructRows(next,0,count);const copied=world.global66a7c4,destination=world.global66a7c0;for(let i=0;i<copied;i++)links.assign(rows.refAt(destination,i),rows.refAt(old,i).fieldc);const retired=world.global66a7c4;if(!nil(old)){retire(old,0,retired);call('freeNativePetConstruction',old);}}
   const count=world.global66a7c4;if(count<5)constructRows(world.global66a7c0,count,5-count);else if(count>5)retire(world.global66a7c0,5,count-5);world.global66a7c4=5;return raw;
  }
- return{bind,construct,refAt:rows.refAt};
+ // CRT4caa10 allocates capacity without constructing any reference rows.
+ function initializeStatic(raw){bind(raw);world.global66a7c0=null;world.global66a7c4=0;world.global66a7c8=5;world.global66a7c0=allocate(0x50);call('registerNativeExitHandler',exitStatic);return raw;}
+ //4caa40 reloads the live allocation after the rows' virtual destruction.
+ function exitStatic(){const count=world.global66a7c4,raw=world.global66a7c0;retire(raw,0,count);const current=world.global66a7c0;if(!nil(current)){call('freeNativePetConstruction',current);world.global66a7c0=null;}}
+ return{bind,construct,initializeStatic,exitStatic,refAt:rows.refAt};
 }

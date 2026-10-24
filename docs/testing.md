@@ -47,6 +47,60 @@ breed selection, adult/juvenile loading, state-name ownership and added-ball
 copying. Original STBL bytes are exercised through the resource provider and
 numeric-ID loader. Executable evidence tests pin the corresponding full bodies,
 call order and exception tables; these are component checks, not gameplay parity.
+Editor startup coverage includes its actual shared-memory constructor, original
+resource inventory, export selectors, adjusted receiver identity, Icons cache,
+Lair publication and native exception cleanup. Goto menu tests use original
+menu 122 and check bitmap dispatch, rebuilding, native strings and catalog
+limits. DownloadArea destruction tests cover owned rows, SurfaceMap release,
+saved rectangle bytes and native versus host failure prefixes. Run the focused
+suites with:
+
+```powershell
+node --test tests/native-editor-area-*.test.mjs tests/native-download-area-destruction.test.mjs tests/native-goto-menu.test.mjs
+python -m unittest discover -s tests -p test_native_editor_area_*.py
+python -m unittest discover -s tests -p test_native_download_area_destruction.py
+python -m unittest discover -s tests -p test_native_goto_menu.py
+```
+
+The directory watcher browser check exercises six actual native workers over
+the client filesystem, including filename changes, native window messages,
+acknowledgement, rearming and complete shutdown. It disables networking after
+module import and checks that no gameplay requests occur:
+
+```powershell
+python tests/check_browser_directory_watch.py
+```
+
+Its component and original-source suites are
+`native-directory-watchers.test.mjs`, `browser-directory-watch-platform.test.mjs`
+and `test_native_directory_watchers.py`.
+
+Application registration tests use actual client option reads/writes and owned
+pet identity strings. Intro sequence tests cover every mode/species selection,
+original resource page lists, next/back/alias behavior and suspended browser
+modal continuations:
+
+```powershell
+node --test tests/native-application-registration.test.mjs tests/native-application-intro-sequence.test.mjs tests/native-application-initialization.test.mjs tests/native-intro-module-platform.test.mjs
+python -m unittest discover -s tests -p test_native_application_registration.py
+python -m unittest discover -s tests -p test_native_application_intro_sequence.py
+python -m unittest discover -s tests -p test_native_intro_module.py
+```
+
+The Intro browser check runs the complete original first-run sequence with
+networking disabled after import. Real DOM clicks enter and close a nested
+dialog, advance to the final page, and Enter activates its native default
+button. It checks visible original bitmap pixels and balanced native, GDI,
+resource and modal ownership:
+
+```powershell
+python tests/check_browser_intro_dialog.py
+```
+
+Help dispatch and the unavailable-help dialog have component coverage in
+`native-application-help.test.mjs` and `test_native_application_help.py`.
+The browser check does not establish a complete original help-file viewer.
+
 The shared-heap action regressions distinguish the loader's DWORD at action+10
 from the signed WORD read by action entry and stack reset. Upper bytes must
 survive loading and playback. Multi-breed routing tests use original Alley and
@@ -212,18 +266,64 @@ dirty-region updates into real Canvas pixels. The pet's delay expires at tick
 must contain nonzero samples. Clock-driven sounds depend on browser local time.
 Omit `--ticks` for construction and transition only. Sustained room behavior,
 inventory interaction and application startup remain separate integration work.
+Modes 1/2 also pass 200 updates with production physics, Canvas and Web Audio in
+Node and offline Edge. Run those browser regressions with `--modes 1,2 --ticks
+200 --audio`; they produce 501/556 native dirty-region publications without
+gameplay requests. Mode 0 passes 1,000 updates in both Node and offline Edge;
+the browser publishes 2,303 dirty-region updates and plays 283 sounds. Run it
+with `--modes 0 --ticks 1000 --audio`. Mode 1 passes 600 updates in Node;
+mode 2 passes 1,000 in Node and offline Edge, including original Picture Frame
+pickup queries. The mode 2 browser run publishes 2,878 updates and plays 199
+sounds; use `--modes 2 --ticks 1000 --audio`.
+Run browser checks sequentially against the local server. Longer autonomous
+checks use `--ticks` or the Node fixture's `PETZ_FAMILY_TICKS` setting. They can
+reach unimplemented behavior paths beyond the all-mode 20-update baseline:
+
+```powershell
+$env:PETZ_FAMILY_TICKS='200'
+.\.venv\Lib\site-packages\playwright\driver\node.exe --test --test-name-pattern='updates.*mode 0' tests/native-family-room-startup-original.test.mjs
+Remove-Item Env:PETZ_FAMILY_TICKS
+```
+
+Longer traces cover specific original-resource behavior, not every possible
+goal or interaction. The ScriptSprite snapshot regression separately checks
+both save modes, all eleven shared stacks, history-vector copies, retained
+resources and cleanup against the original clone/restore bodies.
+
 The original pillow interaction has a separate offline browser check:
 
 ```powershell
-python -m tests.check_native_family_room_browser --url http://127.0.0.1:8000 --interaction --modes 0,1
+python -m tests.check_native_family_room_browser --url http://127.0.0.1:8000 --interaction
+python -m tests.check_native_family_room_browser --url http://127.0.0.1:8000 --throw-only
+python -m tests.check_native_family_room_browser --url http://127.0.0.1:8000 --throw-drag
+python -m tests.check_native_family_room_browser --url http://127.0.0.1:8000 --flight --modes 0,1,2
 ```
 
-Both modes pass native pickup/release, cursor/toy reference transfer, pet events
-2/3, Canvas publication and two Web Audio sounds after networking is disabled.
-Mode 2 currently reaches the unresolved Blue Pillow drop-target callback
-`4a0460`. The corresponding Node check is
-`tests/native-family-room-interaction-original.test.mjs`. These checks do not
-establish sustained autonomous room behavior.
+All three modes pass native pickup/release, cursor/toy reference transfer,
+pet events, Canvas publication and original Web Audio sounds after networking
+is disabled. `--throw-only` checks immediate release with cursor-derived speed
+50 and event 5. `--throw-drag` additionally advances two complete world updates
+while the held pillow follows the cursor. The corresponding nine-case Node
+regression is `tests/native-family-room-interaction-original.test.mjs`.
+`--flight` performs a 320-pixel mouse lift before release and advances 20
+production world updates. All three modes pass airborne motion, landing,
+rolling and at least three final updates at zero speed, with Canvas and
+original Web Audio active offline. Sustained autonomous room behavior requires
+separate checks.
+
+`--pet-carry --modes 0,1,2 --audio` runs the original Brush carry regression.
+All three modes pass in Node and offline Edge: Plan 64 phase 4 enters State 18,
+the script attaches the toy at update 6, a 20/-10 pet translation moves the
+actual hold point by the same amount, three full world updates retain the toy,
+and native drop restores Area membership before a post-drop render. Intrusive
+references and temporary storage are checked throughout. Browser results are
+in `local/native-family-pet-carry-browser.log`, with 306,318/306,187/306,240
+visible pixels and 7/9/14 real sound plays in modes 0/1/2, without gameplay
+requests. This test starts at the pickup phase. `--pet-carry-initiated --modes 1`
+also passes in Node and offline Edge: Plan 64 starts at phase 0, reaches states
+3, 4 and 18, attaches after 61 updates, and completes the same carry/drop
+assertions with 63 sound plays. Its browser log is
+`local/native-family-pet-carry-initiated-browser.log`.
 
 `tests/native-case-drawing-integration.test.mjs` separately renders the original
 populated suitcase into owned destination pixels, including its skin, labels,

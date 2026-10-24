@@ -11,6 +11,9 @@ import { createNativePettingContact } from './native-petting-contact.js';
 import { createNativePetEmotions } from './native-pet-emotions.js';
 import { createNativeFrameUpdate } from './native-frame-update.js';
 import { createNativeAlpoDrawPoint } from './native-alpo-draw-point.js';
+import { createNativeGoalTargetTypes } from './native-goal-target-types.js';
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { createNativeActorStorage } from './native-actor-storage.js';
 
 // Captured native Pet vtable slots reached by state3. Receiver fields are read
 // live, but dispatch never rereads the already captured virtual table.
@@ -53,8 +56,12 @@ export function createNativePetStateVirtuals(world) {
         const target = args[0];
         if (target !== null && target !== 0) {
           const targetTable = target.execution.field0;
-          const pet = known(targetTable) ? true : targetTable === NATIVE_UTILITY_SPRITE_VTABLES.root ? false
-            : call('invokeUnknownNativeStateTargetVirtual', target, 0x1c);
+          // +1c is the original type predicate, not IsPet (+10). Pet/Cat/Dog
+          // and the shipped breeds return zero here, as do canonical toys.
+          const pet = known(targetTable) || targetTable === NATIVE_UTILITY_SPRITE_VTABLES.root ? 0
+            : world.invokeUnknownNativeStateTargetVirtual !== undefined
+              ? call('invokeUnknownNativeStateTargetVirtual', target, 0x1c)
+              : createNativeGoalTargetTypes(world).invoke(target, targetTable, 0x1c);
           if ((Number(pet) & 255) !== 0) {
             const machine = target.stateMachine;
             const state = isNativeBreedStateVtable(machine.field0) || [0x5b7dc0,0x5b8858,0x5b9270].includes(machine.field0?.address)
@@ -64,8 +71,11 @@ export function createNativePetStateVirtuals(world) {
         }
         if (!(Number(invoke(owner, s.field0, 0x350)) & 255) || target === null || target === 0) return false;
         const host = target.execution.field3b64;
-        const alpo = host === null || host === 0 || host.field0 === NATIVE_AREA_TABLES.root || host.field0 === NATIVE_AREA_TABLES.crib
-          ? null : call('castNativeStateAttachmentAlpo', host);
+        let alpo=null;
+        if(host!==null&&host!==0&&host.field0!==NATIVE_AREA_TABLES.root&&host.field0!==NATIVE_AREA_TABLES.crib){
+          if(world.castNativeStateAttachmentAlpo!==undefined)alpo=call('castNativeStateAttachmentAlpo',host);
+          else{const heap=nativeRuntimeMemoryFor(host),receiver=heap&&heap.bytes(host).byteOffset-heap.owner(host).byteOffset===0x3430?createNativeActorStorage(heap,heap.owner(host)):owner;alpo=call('castNativeHost',receiver,host,'AlpoSprite');}
+        }
         const ref = createNativePetStartupWorldReferences(world).caseReference();
         const result = alpo === ref.fieldc;
         createNativeReferenceLink(world).destroy(ref, 0);

@@ -1,0 +1,22 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
+import {createNativeIntroResourcesFromPayload} from '../web/native-intro-resources.js';
+import {createNativeIntroModulePlatform} from '../web/native-intro-module-platform.js';
+import {createNativeResourceModuleRegistry,nativeResourceModuleReferences} from '../web/native-texture-resources.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeLoadStringA} from '../web/native-load-string.js';
+import {createNativeApplicationSplashCrt} from '../web/native-application-splash-crt.js';
+import {createNativeShellStorage,createNativeShellOptionsStorage} from '../web/native-shell-construction.js';
+import {initializeNativeApplicationRegistrationGlobals} from '../web/native-application-registration.js';
+import {initializeNativeApplicationIntroGlobals,createNativeApplicationIntroSequence,NATIVE_INTRO_DIALOG} from '../web/native-application-intro-sequence.js';
+const r=spawnSync('.venv/Scripts/python.exe',['-c','import json;from petz.import_assets import load_project_assets;from petz.native_intro_resources import native_intro_resource_packet;print(json.dumps(native_intro_resource_packet(load_project_assets())))'],{encoding:'utf8',maxBuffer:4*1024*1024});assert.equal(r.status,0,r.stderr);const payload=JSON.parse(r.stdout);
+test('original Intro module retains all seventeen data resources and its sole captured version export',async()=>{const registry=createNativeResourceModuleRegistry(),provider=await createNativeIntroResourcesFromPayload({payload,moduleRegistry:registry}),module=provider.modules[0],p=createNativeIntroModulePlatform({provider,resourceRoot:'C:\\Petz\\Resource'}),h=p.hostServices,before=nativeResourceModuleReferences(registry,module);assert.equal(provider.diagnostics().resources,17);assert.equal(provider.diagnostics().sourceBytes,1788906);assert.equal(h.loadLibraryA('C:\\Petz\\Resource\\Intro Retail.dll'),module);assert.equal(nativeResourceModuleReferences(registry,module),before+1);const entry=h.getProcAddress(module,'GetDLLVersion');assert.equal(h.getProcAddress(module,'GetLoadInfo'),null);assert.equal(h.invokeNativeDownloadExport(module,entry),0x44000004);assert.throws(()=>h.invokeNativeDownloadExport(module,{...entry}),/canonical/);for(const row of payload.modules[0].resources){const handle=provider.hostServices.findResource(module,row.name,row.type),lease=provider.hostServices.loadResource(module,handle);assert.deepEqual(Buffer.from(provider.hostServices.lockResource(lease)),Buffer.from(row.encoded,'base64'));provider.hostServices.freeResource(lease);}assert.equal(h.freeLibrary(module),true);assert.equal(nativeResourceModuleReferences(registry,module),before);assert.throws(()=>h.getProcAddress(module,'GetDLLVersion'),/acquired/);assert.equal(p.diagnostics().outstandingModules,0);});
+test('first-run sequence loads original species lists, templates and labels with real resource leases',async()=>{
+ const provider=await createNativeIntroResourcesFromPayload({payload}),module=provider.modules[0];
+ for(const species of[0,1,2]){
+  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=n=>heap.registerStaticStorage(new Uint8Array(n)),shell=createNativeShellStorage(alloc(0x764)),options=createNativeShellOptionsStorage(alloc(0x18c)),requests=[];
+  const world={...provider.hostServices,...createNativeApplicationSplashCrt().hostServices,getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>options,getNativeApplicationIntroStackBytes:n=>new Uint8Array(n),loadCursorA:()=>({}),setCursor:()=>null,findResourceA:provider.hostServices.findResource};
+  initializeNativeApplicationRegistrationGlobals(world,heap);initializeNativeApplicationIntroGlobals(world,heap);world.loadStringA=createNativeLoadStringA(world).loadStringA;shell.field278=species;shell.field540={window:true};options.field5c=module;
+  world.dialogBoxParamA=async(...a)=>{requests.push(a);assert.equal(a[0],module);assert.equal(a[3],NATIVE_INTRO_DIALOG);assert.ok(provider.hostServices.findResource(module,a[1],5));return requests.length===1?10001:10002;};
+  assert.equal(await createNativeApplicationIntroSequence(world,heap).runAsync(1,1,0),10002);assert.deepEqual(requests.map(a=>[a[1],a[4]]),[[species===0?2004:species===1?2001:2006,2],[species===0?2005:species===1?2003:2007,1]]);assert.equal(shell.field550,null);assert.equal(heap.stackDiagnostics().frames,0);
+ }
+});

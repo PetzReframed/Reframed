@@ -1,3 +1,6 @@
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {createNativeFrameConstraints} from './native-frame-constraints.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
@@ -6,8 +9,8 @@ import {createNativeFrameUpdateVirtuals} from './native-frame-update-virtuals.js
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {copyNativeBallStateRaw} from './native-frame-reference.js';
 import {createNativeLightFrameUpdate} from './native-light-frame-update.js';
-// Alpo hold4a8180/4a82b0 and ScriptSprite hold47f110. Only Milk/Bone's verified
-// captured root is defaulted here; foreign/specialized virtuals remain explicit.
+// Alpo hold4a8180/4a82b0 and ScriptSprite hold47f110. Verified Milk/Bone,
+// Pillow/Brush and Pet hold children dispatch here; unknown classes remain explicit.
 export function createNativeLightFrameHost(world){
  const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native light frame host requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native light frame host requires synchronous ${n}.`);return r;};
  const nil=x=>x===null||x===0,half=x=>Math.trunc((x|0)/2)|0,point=(out,p)=>{out.x=p.x|0;out.y=p.y|0;return out;};
@@ -29,8 +32,11 @@ export function createNativeLightFrameHost(world){
   invoke(actor,s.field0,0x4c,1);invoke(actor,s.field0,0x208);return scriptHold(actor,out);
  }
  function invoke(actor,table,slot,...args){
-  if(!nativeStarterToyKind(table))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
+  const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
+  if(!pet&&!nativeStarterToyKind(table)&&!['pillow','brush'].includes(nativeFamilyRoomToyKind(table)))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
   const s=actor.execution;
+  if(pet&&slot===0x10)return 1;
+  if(pet&&slot===0xe8)return createNativeFrameConstraints(world).invoke(actor,table,slot,...args);
   if(slot===0x3c)return hold(actor,...args);if(slot===0x40)return setHold(actor,...args);
   if(slot===0x28||slot===0x34)return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
   if(slot===0x18c)return s[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];

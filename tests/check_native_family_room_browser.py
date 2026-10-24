@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).parents[1]
 HELPERS = {'native-startup-fixture.js', 'native-family-room-startup-fixture.js',
-           'native-family-room-interaction-fixture.js', 'native-adoption-audio-fixture.js', 'native-family-room-frame-fixture.js', 'native-world-frame-fixture.js', 'native-case-catalog-fixture.js', 'native-fixture-assert.js'}
+           'native-family-room-interaction-fixture.js', 'native-family-pet-carry-fixture.js', 'native-adoption-audio-fixture.js', 'native-family-room-frame-fixture.js', 'native-world-frame-fixture.js', 'native-case-catalog-fixture.js', 'native-fixture-assert.js'}
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -16,7 +16,18 @@ def main():
     parser.add_argument('--ticks', type=int, default=0, help='Execute full world updates after entering the room')
     parser.add_argument('--audio', action='store_true', help='Use an activated Web Audio context and original sound modules')
     parser.add_argument('--interaction', action='store_true', help='Exercise original rendered toy pickup and release with real Web Audio offline')
+    parser.add_argument('--throw-drag', action='store_true', help='Move held toy through world updates, then throw')
+    parser.add_argument('--throw-only', action='store_true', help='Throw immediately from actual cursor delta')
+    parser.add_argument('--pet-carry-initiated', action='store_true', help='Start pickup Plan64 from phase0 before actual carry and release')
+    parser.add_argument('--pet-carry', action='store_true', help='Execute real State18 brush attachment, following geometry and release')
+    parser.add_argument('--flight', action='store_true', help='Lift and throw through actual world updates, then verify airborne, landing and settling')
     args = parser.parse_args()
+    if args.pet_carry_initiated:
+        args.pet_carry = True
+    if args.flight:
+        args.throw_only = True
+    if args.throw_drag or args.throw_only or args.pet_carry:
+        args.interaction = True
     origin = args.url.rstrip('/')
     metrics = {str(i): ctypes.windll.user32.GetSystemMetrics(i) for i in range(100)}
     with sync_playwright() as playwright:
@@ -48,7 +59,7 @@ def main():
                 page.goto(origin + '/tests/family-room-browser')
                 if args.audio or args.interaction:
                     page.get_by_role('button', name='Start').click()
-                page.evaluate(r"""({mode,metrics,ticks,withAudio,interaction})=>{
+                page.evaluate(r"""({mode,metrics,ticks,withAudio,interaction,throwDrag,throwOnly,postThrowTicks,petCarry,petCarryInitiated})=>{
                   window.familyPending=(async()=>{
                     window.familyStage='imports';
                     const [familyFixture,frameFixture,{fixtureAssert:assert},{readBrowserSystemColors}]=await Promise.all([import('/tests/native-family-room-startup-fixture.js'),import('/tests/native-family-room-frame-fixture.js'),import('/tests/native-fixture-assert.js'),import('/browser-palette-platform.js')]);
@@ -78,14 +89,14 @@ def main():
                     window.familyStage='offline startup';
                     const ctx=document.querySelector('canvas').getContext('2d');
                     const run=interaction?interactionFixture.runNativeFamilyRoomInteractionFixture:ticks?frameFixture.runNativeFamilyRoomFrameFixture:familyFixture.runNativeFamilyRoomFixture;
-                    const result=await run({source,inputs,assert,digest,mode,audio:interactionAudio,tickCount:ticks,installAudioPlatform,windowElement:document.querySelector('#window'),createDisplayContext:publish=>({canvas:ctx.canvas,createImageData:(...args)=>ctx.createImageData(...args),putImageData(image,x,y){ctx.putImageData(image,x,y);publish(image);}})});
+                    const result=await run({source,inputs,assert,digest,mode,throwDrag,throwOnly,postThrowTicks,petCarry,petCarryInitiated,audio:interactionAudio,tickCount:ticks,installAudioPlatform,windowElement:document.querySelector('#window'),createDisplayContext:publish=>({canvas:ctx.canvas,createImageData:(...args)=>ctx.createImageData(...args),putImageData(image,x,y){ctx.putImageData(image,x,y);publish(image);}})});
                     if(ticks||interaction){const rgba=ctx.getImageData(0,0,640,480).data;let visiblePixels=0;for(let i=0;i<rgba.length;i+=4)if(rgba[i]||rgba[i+1]||rgba[i+2])visiblePixels++;assert.ok(visiblePixels>0);result.visiblePixels=visiblePixels;}
                     if(audio){assert.equal(familyAudioContext.state,'running');assert.ok(played.every(sound=>sound.length>0&&sound.nonzero));result.audio={played,state:familyAudioContext.state,diagnostics:audio.diagnostics()};}
-                    if(interaction){assert.equal(familyAudioContext.state,'running');assert.ok(result.interaction.audioPlays>=2);result.audio={played:interactionAudio.played,uploads:interactionAudio.details.uploads,state:familyAudioContext.state};}
+                    if(interaction){assert.equal(familyAudioContext.state,'running');assert.ok(result.interaction.audioPlays>=((petCarry||throwDrag||throwOnly)?1:2));result.audio={played:interactionAudio.played,uploads:interactionAudio.details.uploads,state:familyAudioContext.state};}
                     return result;
                   })();
                   window.familyPending.catch(error=>{window.familyFailure=String(error.stack??error);});
-                }""", {'mode': mode, 'metrics': metrics, 'ticks': args.ticks, 'withAudio': args.audio, 'interaction': args.interaction})
+                }""", {'mode': mode, 'metrics': metrics, 'ticks': args.ticks, 'withAudio': args.audio, 'interaction': args.interaction, 'throwDrag': args.throw_drag, 'throwOnly': args.throw_only, 'postThrowTicks': 20 if args.flight else 0, 'petCarry': args.pet_carry, 'petCarryInitiated': args.pet_carry_initiated})
                 try:
                     page.wait_for_function("typeof window.releaseFamily === 'function' || window.familyFailure", timeout=60000)
                 except Exception:
@@ -99,13 +110,21 @@ def main():
                 result = page.evaluate('window.familyPending')
                 assert not errors, errors
                 assert not gameplay_requests, gameplay_requests
-                assert result['children'] == [14, 12, 16][mode], result
+                assert result['children'] == [14, 12, 16][mode] + int(args.pet_carry and mode == 0), result
                 assert result['defaultToys'] == [7, 6, 8][mode], result
                 assert result['petInActiveArea'], result
-                if args.interaction:
+                if args.pet_carry:
+                    assert result['interaction']['petCarry']['attached'] and result['interaction']['petCarry']['released'], result
+                    assert result['visiblePixels'] > 0 and result['audio']['state'] == 'running' and result['audio']['played'] > 0, result
+                elif args.interaction:
                     assert result['interaction']['pickups'] == result['interaction']['releases'] == 1, result
-                    assert result['interaction']['events'] == [2, 3] and result['visiblePixels'] > 0, result
-                    assert result['interaction']['audioPlays'] >= 2 and result['audio']['state'] == 'running', result
+                    assert result['interaction']['events'] == [2, 5 if args.throw_drag or args.throw_only else 3] and result['visiblePixels'] > 0, result
+                    assert result['interaction']['audioPlays'] >= (1 if args.throw_drag or args.throw_only else 2) and result['audio']['state'] == 'running', result
+                    if args.flight:
+                        flight = result['interaction']['flight']
+                        assert any(p['state'] == 0 for p in flight), result
+                        assert any(p['state'] == 1 for p in flight), result
+                        assert all(p['speed'] == 0 for p in flight[-3:]), result
                 elif args.ticks:
                     assert result['ticks'] == result['petTicks'] == args.ticks and result['visiblePixels'] > 0, result
                 else:
@@ -114,7 +133,7 @@ def main():
                 print('Mode', mode, result, flush=True)
                 page.close()
             print(json.dumps(results))
-            activity = 'rendered pickup/release with real Web Audio' if args.interaction else f'{args.ticks} full updates per mode'
+            activity = 'pet brush attachment/carry/release with real Web Audio' if args.pet_carry else 'rendered pickup/release with real Web Audio' if args.interaction else f'{args.ticks} full updates per mode'
             print(f'Fresh Edge: original Family Room construction, transitions and {activity} pass offline; no gameplay requests.')
         finally:
             browser.close()

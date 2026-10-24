@@ -1,7 +1,10 @@
+import {countNativeScriptFrames} from './native-script-frame-count.js';
 import { resolveNativeStack } from "./native-stack-storage.js";
 
 import { normalizePetzAngle } from "./motion.js";
 import { createNativeFudgerControls } from "./native-fudger-controls.js";
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeFrameRequests} from './native-frame-requests.js';
 
 // PopScript [4826c0,48535e), original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -96,6 +99,11 @@ export function createNativeFrameUpdate(actor, world) {
   const present = value => value !== 0 && value !== null;
   const ballz = () => object(pointer("field3080"), "field3080 Ballz");
   const call = (name, ...args) => {
+    if (world?.[name] === undefined && nativeRuntimeMemoryFor(actor)) {
+      if(name==='getFrameUpdateFrameCount')return countNativeScriptFrames(actor,world);
+      const methods = {processFrameUpdateAlignRequest:'processAlignRequest', initializeFrameUpdateAlignment:'initializeAlignRequest', initializeFrameUpdateThrow:'initializeThrowRequest'};
+      if (methods[name]) return createNativeFrameRequests(actor,world)[methods[name]](args[0].drawRect);
+    }
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     const value = world[name](actor, ...args);
     if (value && typeof value.then === "function") fail(`requires synchronous ${name}`);
@@ -135,7 +143,7 @@ export function createNativeFrameUpdate(actor, world) {
     }
     for (const key of ["lookAtUser", "initializeAlignment", "initializeThrow"]) {
       const flag = context.callFlags[key];
-      const enabled = key === "lookAtUser" ? world?.enableGazeDialog : world?.enableDeferredFrameRequests;
+      const enabled = nativeRuntimeMemoryFor(actor) ? true : key === "lookAtUser" ? world?.enableGazeDialog : world?.enableDeferredFrameRequests;
       if (flag !== false && (flag !== true || enabled !== true)) {
         fail(`unsupported call-local ${key} at 0x00484a86`);
       }
@@ -175,7 +183,8 @@ export function createNativeFrameUpdate(actor, world) {
       // A negative index aliases unrelated native fields, not this frame array.
       integer(blendIndex, "blend frame index", 0);
       const blendFrames = world?.getFrameUpdateBlendFrames === undefined
-        ? state.field2df8 : call("getFrameUpdateBlendFrames");
+        ? nativeRuntimeMemoryFor(actor) ? actor.stackReset.capturedValues : state.field2df8
+        : call("getFrameUpdateBlendFrames");
       state.field3244 = integer(blendFrames?.[blendIndex], "blend frame");
       if (read("field2df4") === 1) {
         const resources = ballz();
@@ -234,7 +243,8 @@ export function createNativeFrameUpdate(actor, world) {
     const hold = point(call("getFrameUpdateHoldPoint", actor));
     state.field1d0 = hold.x;
     state.field1d4 = hold.y;
-    if (read("field32ec") === 0) {
+    const snapshot = state.field32ec;
+    if (snapshot === null || (typeof snapshot !== "object" && integer(snapshot, "field32ec") === 0)) {
       call("constrainFrameUpdateRect", context);
       call("contactFrameUpdate", read("field3068"));
     }

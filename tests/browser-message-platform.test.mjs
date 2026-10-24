@@ -63,3 +63,4 @@ test('queued MSG stores pointer words without owning or dereferencing their allo
  f.host.postMessageA(f.hwnd,0x867,0,pointer);f.memory.hostServices.freeNativePetConstruction(pointer);
  assert.equal(f.host.peekMessageA(raw,null,0,0,1),true);assert.equal(new DataView(raw.buffer).getUint32(12,true),token);assert.equal(f.jobs.size,0);f.platform.dispose();
 });
+test('startup input drains remove only requested ranges and retain unrelated posted messages',()=>{const f=fixture(),raw=new Uint8Array(28);for(const id of[0x111,0x100,0x200,0x108,0x209])f.host.postMessageA(f.hwnd,id,0,0);for(const [min,max,expected]of[[0x100,0x108,[0x100,0x108]],[0x200,0x209,[0x200,0x209]]]){const found=[];while(f.host.peekMessageA(raw,null,min,max,1))found.push(new DataView(raw.buffer).getUint32(4,true));assert.deepEqual(found,expected);}assert.equal(f.platform.diagnostics().queued,1);f.run();assert.equal(f.received[0].message,0x111);f.platform.dispose();});

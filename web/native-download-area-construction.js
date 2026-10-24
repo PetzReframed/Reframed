@@ -3,6 +3,7 @@ import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './native-reference-link.js';
 import { assignNativeAdoptionReference } from './native-adoption-sprite-construction.js';
 import {isNativeFamilyRoomBannerTable,isNativeFamilyRoomDownloadTable} from './native-family-room-construction.js';
+import {isNativeEditorBannerTable,isNativeEditorDownloadTable} from './native-editor-area-construction.js';
 
 // DownloadArea4afae0..4afc39; embedded SoundAble48b9b0 and XDownload463560.
 // ENV Area_Adpt10002610..100026fd, also inlined by its GetSprite export.
@@ -13,8 +14,8 @@ export const NATIVE_DOWNLOAD_AREA_TABLES = Object.freeze({
 });
 const environments = new WeakMap(), knownRoots = new WeakSet(), knownBanners = new WeakSet(), knownDownloads = new WeakSet();
 export const isNativeAdoptionAreaTable = value => knownRoots.has(value);
-export const isNativeDownloadAreaBannerTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.banner || knownBanners.has(value) || isNativeFamilyRoomBannerTable(value);
-export const isNativeDownloadAreaDownloadTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.download || knownDownloads.has(value) || isNativeFamilyRoomDownloadTable(value);
+export const isNativeDownloadAreaBannerTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.banner || knownBanners.has(value) || isNativeFamilyRoomBannerTable(value) || isNativeEditorBannerTable(value);
+export const isNativeDownloadAreaDownloadTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.download || knownDownloads.has(value) || isNativeFamilyRoomDownloadTable(value) || isNativeEditorDownloadTable(value);
 export function createNativeDownloadAreaConstruction(world) {
   const fail = name => { throw new Error(`Native DownloadArea construction requires ${name}.`); };
   const call = (name, ...args) => {

@@ -1,3 +1,5 @@
+import {initializeNativeAdoptionReference} from '../web/native-adoption-sprite-construction.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../web/native-reference-link.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
@@ -75,3 +77,5 @@ test('ENV derived tables retain canonical verified module ownership and reject l
   assert.equal(isNativeAdoptionSpriteTable({ rva: 0x5e34, module: foreign }), false);
   assert.throws(() => constructNativeAdoptionEnvironmentSprite(f.memory, other, f.world, { ...module, sha256: 'bad' }), /verified/);
 });
+
+test('original CRT registers static reference exit that detaches without deleting target',()=>{const f=fixture(),exits=[];f.world.registerNativeExitHandler=fn=>exits.push(fn);const ref=initializeNativeAdoptionReference(f.memory,f.memory.registerStaticStorage(new Uint8Array(16)),f.world),head={};head.field4=head;head.field8=head;const target={};ref.fieldc=target;createNativeReferenceLink(f.world).link(ref,head);exits[0]();assert.equal(ref.field0,NATIVE_REFERENCE_LINK_BASE_VTABLE);assert.equal(ref.fieldc,target);assert.equal(head.field4,head);assert.equal(head.field8,head);assert.equal(ref.field4,ref);});

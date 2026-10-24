@@ -17,6 +17,7 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 
 //Door4e71f0/4e7360. Shared0x3ca4 receiver owns virtual head3c98.
 //Automatic0x544 bytes must be supplied by getNativeDoorInitializationScratch;
+//unregistered bytes are scoped here; already shared scratch remains caller-owned.
 //no zero padding is invented. Init publishes Filmstrip before its actual load.
 //Door4e7a10 includes occupied-child movement4e7b4c. Its borrowed snapshot
 //uses flags0; point setters and pet-bound stores reload live children.
@@ -102,7 +103,8 @@ export function createNativeAdoptionDoor(world){
   }catch(error){if(native(error)){if(live)query.destroyPredicate(predicate);heap.releaseStackStorage(raw);}throw error;}
  }
  function initialize(actor,id,name){
-  const s=actor.execution,raw=call('getNativeDoorInitializationScratch',actor,0x544),heap=nativeRuntimeMemoryFor(raw);if(!heap)fail('shared automatic scratch');
+  const s=actor.execution,supplied=call('getNativeDoorInitializationScratch',actor,0x544),heap=nativeRuntimeMemoryFor(actor),owned=!nativeRuntimeMemoryFor(supplied);if(!heap||!(supplied instanceof Uint8Array)||supplied.length<0x544)fail('actual automatic scratch');const raw=owned?heap.registerStackStorage(supplied):supplied;if(nativeRuntimeMemoryFor(raw)!==heap)fail('shared automatic scratch');
+  try{
   const b=heap.bytes(raw);if(b.length<0x544)fail('0x544 automatic bytes');
   b.fill(0,0x14,0x114); //global658824 is the original static zero byte.
   const table=s.field0,info=createNativeBreedLoadInfo(world).construct(b.subarray(0x114,0x544),id,'Door');
@@ -126,6 +128,8 @@ export function createNativeAdoptionDoor(world){
   use('registerNativeDoor',(a)=>createNativePetUtilitySprites(a,world).register(a),actor);
   use('initializeNativeDoorHost',(a)=>createNativeHostInitialization(a,world).init(a.execution.field3430,3,0,0),actor);
   invoke(actor,s.field0,0x1ac,0);
+  if(owned)heap.releaseStackStorage(raw);
+  }catch(error){if(owned&&native(error))heap.releaseStackStorage(raw);throw error;}
  }
  return {construct,initialize,updateGeometry,moveChildren};
 }

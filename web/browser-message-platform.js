@@ -9,7 +9,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-settimer
 // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-killtimer
 // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-peekmessagea
-// Supports owned windows, NULL TIMERPROC and unfiltered PeekMessage only.
+// Supports owned windows, NULL TIMERPROC and unfiltered and original startup keyboard/mouse PeekMessage ranges.
 // Input/sent/paint messages and modal pumps require their own recovered owners.
 export function createBrowserMessagePlatform(memory, {
  now=()=>performance.now(), schedule=(fn,ms)=>setTimeout(fn,ms), cancel=id=>clearTimeout(id), getCursorPosition,
@@ -71,16 +71,16 @@ export function createBrowserMessagePlatform(memory, {
   queue.push(message(hwnd,id,wParam,lParam));arm();return true;
  }
  function peekMessageA(raw,hwnd,min,max,remove){
-  live();if((hwnd!==null&&hwnd!==0)||min!==0||max!==0||(remove!==0&&remove!==1))fail('unfiltered PM_NOREMOVE or PM_REMOVE');
+  live();const filtered=min===0x100&&max===0x108||min===0x200&&max===0x209;if((hwnd!==null&&hwnd!==0)||!filtered&&(min!==0||max!==0)||(remove!==0&&remove!==1))fail('unfiltered or original startup keyboard/mouse PM_NOREMOVE or PM_REMOVE');
   if(!(raw instanceof Uint8Array)||raw.length<28||raw.byteOffset%4)fail('DWORD-aligned28-byte MSG output');
-  const next=first();if(!next)return false;
+  const index=filtered?queue.findIndex(m=>m.message===0x12||m.message>=min&&m.message<=max):0,next=filtered?queue[index]:first();if(!next)return false;
   const owner=nativeRuntimeMemoryFor(raw);if(owner&&owner!==memory)fail('MSG storage from the shared heap');
   if(owner)memory.bytes(raw); // Validate owned storage without taking its lifetime.
   const data=new DataView(raw.buffer,raw.byteOffset,raw.length),words=encoded.get(next);
   data.setUint32(0,words[0],true);data.setUint32(4,next.message,true);
   data.setUint32(8,words[1],true);data.setUint32(12,words[2],true);
   data.setUint32(16,next.time,true);data.setInt32(20,next.x,true);data.setInt32(24,next.y,true);
-  if(remove)queue.shift();arm();return true;
+  if(remove)queue.splice(index,1);arm();return true;
  }
  function dispose(){if(disposed)return;disposed=true;cancelWake();windows.clear();queue.length=0;}
  const diagnostics=()=>({windows:windows.size,timers:[...windows.values()].reduce((n,w)=>n+w.timers.size,0),queued:queue.length,scheduled:wake!==null,faulted});

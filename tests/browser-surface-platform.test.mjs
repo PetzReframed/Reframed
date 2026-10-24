@@ -119,9 +119,9 @@ test('unscaled bitmap copies retain duplicate palette indices, snapshot overlap 
  assert.throws(()=>h.stretchBlt(dc,0,0,3,1,dc,0,0,3,1,0x8800c6),/SRCCOPY/);assert.deepEqual(p,before);
 });
 
-test('window DCs report live Canvas dimensions and balance acquisitions independently of memory DCs',()=>{
+test('window DCs report the explicitly bound display dimensions and balance acquisitions',()=>{
  const f=setup(),h=f.api.hostServices,hwnd={},other={};f.ctx.canvas={width:1024,height:768};
- const dc=f.api.bindWindow(hwnd,f.ctx);assert.equal(h.getDC(other),null);assert.throws(()=>h.getDeviceCaps(dc,12),/acquired/);
+ const dc=f.api.bindWindow(hwnd,f.ctx);f.api.setDesktopWindow(hwnd);assert.equal(h.getDC(other),null);assert.throws(()=>h.getDeviceCaps(dc,12),/acquired/);
  assert.equal(h.getDC(hwnd),dc);assert.equal(h.getDC(hwnd),dc);assert.deepEqual([8,10,12,14].map(i=>h.getDeviceCaps(dc,i)),[1024,768,24,1]);
  f.ctx.canvas.width=1280;assert.equal(h.getDeviceCaps(dc,8),1280);assert.equal(h.releaseDC(other,dc),0);assert.equal(h.releaseDC(hwnd,dc),1);
  assert.throws(()=>f.api.unbindWindow(hwnd),/acquired/);const compatible=h.createCompatibleDC(dc),bitmap=f.dib(1,1);h.selectObject(compatible,bitmap);
@@ -166,4 +166,14 @@ test('CreateDIBitmap rejects truncated source or undefined palette before alloca
  const f=setup(),h=f.api.hostServices,dc=f.api.createDisplayContext();f.d.setInt32(4,2,true);f.d.setInt32(8,2,true);f.d.setUint16(14,8,true);f.d.setUint32(32,2,true);
  const pixels=f.alloc(8);pixels.fill(0);assert.equal(h.createDIBitmap(dc,f.info,4,pixels.subarray(0,7),f.info,0),null);pixels[0]=2;
  assert.equal(h.createDIBitmap(dc,f.info,4,pixels,f.info,0),null);assert.equal(f.api.diagnostics().ownedBitmaps,0);assert.throws(()=>h.createDIBitmap(dc,f.info,0,pixels,f.info,0),/CBM_INIT/);
+});
+
+test('window and compatible memory DC capabilities use desktop resolution rather than client dimensions',()=>{const f=setup(),h=f.api.hostServices,desktop={},child={};f.ctx.canvas={width:1024,height:768};f.api.bindWindow(desktop,f.ctx);f.api.setDesktopWindow(desktop);const client={canvas:{width:200,height:100},createImageData:f.ctx.createImageData,putImageData:f.ctx.putImageData};f.api.bindWindow(child,client);const dc=h.getDC(child),memory=h.createCompatibleDC(dc);assert.deepEqual([h.getDeviceCaps(dc,8),h.getDeviceCaps(dc,10),h.getDeviceCaps(memory,8)],[1024,768,1024]);client.canvas.width=300;assert.equal(h.getDeviceCaps(dc,8),1024);h.deleteDC(memory);h.releaseDC(child,dc);f.api.unbindWindow(child);f.api.unbindWindow(desktop);});
+
+test('SRCCOPY BitBlt clips source extents like Windows GDI and retains uncovered destination bytes',()=>{
+ const f=setup(),h=f.api.hostServices,source=f.dib(2,-2),destination=f.dib(4,-3),s=h.createCompatibleDC(null),d=h.createCompatibleDC(null),oldS=h.selectObject(s,source),oldD=h.selectObject(d,destination);
+ f.api.bitmapPixels(source).set([1,2,3,4,5,6,0,0,7,8,9,10,11,12,0,0]);
+ const cases=[[[0,0],[1,2,3,4,5,6,99,99,99,99,99,99,7,8,9,10,11,12,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99]],[[-1,-1],[99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,1,2,3,4,5,6,99,99,99,99,99,99,7,8,9,10,11,12,99,99,99]],[[3,0],new Array(36).fill(99)]];
+ for(const [[x,y],expected]of cases){f.api.bitmapPixels(destination).fill(99);assert.equal(h.bitBlt(d,0,0,4,3,s,x,y,0xcc0020),true);assert.deepEqual([...f.api.bitmapPixels(destination)],expected);}
+ assert.throws(()=>h.stretchBlt(d,0,0,4,3,s,0,0,4,3,0xcc0020),/out-of-bounds/);h.selectObject(s,oldS);h.selectObject(d,oldD);h.deleteObject(source);h.deleteObject(destination);h.deleteDC(s);h.deleteDC(d);
 });

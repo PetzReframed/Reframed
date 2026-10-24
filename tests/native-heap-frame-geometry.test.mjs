@@ -123,3 +123,31 @@ test('playback captures the live canonical Ballz receiver, independent of the le
   assert.equal(captured, f.node);
   assert.equal(f.memory.owner(captured), f.memory.owner(f.node));
 });
+
+
+test('raw-offset host retains captured Ballz across live resource replacement and releases after differences',()=>{
+ const f=fixture(),headings=f.allocate(8),words=new Int32Array(headings.buffer,headings.byteOffset,2);words.set([64,0]);f.node.field144=headings;
+ const next=prepareNativeBallzStorage(f.memory,f.allocate(0xb220));next.field4=f.node;next.field158=1;next.field154=1;next.field144=f.allocate(4);f.node.field4=next;f.node.field154=1;
+ const second=createNativeRawFrameStorage(f.allocate(26),1);second.points[0]=[2,3,4];
+ const events=[];f.world.acquireRawFrame=(a,node,id)=>{assert.equal(a,f.actor);assert.equal(node,f.node);events.push(['acquire',id]);if(id===1)f.actor.execution.field3080=next;return id===0?f.raw:second;};
+ f.world.releaseRawFrame=(a,node,id)=>{assert.equal(a,f.actor);assert.equal(node,id===0?f.node:next);events.push(['release',id]);f.raw.points[0]=[1000,2000,3000];second.points[0]=[700,800,900];};
+ assert.deepEqual(f.world.getFrameUpdateRawOffset(f.actor,f.node,0,1,0),{x:6,y:17,z:32});
+ assert.deepEqual(events,[['acquire',0],['acquire',1],['release',0],['release',1]]);
+});
+
+test('spatial raw offset uses the same original signed differences and explicit receiver',()=>{
+ const f=fixture(),headings=f.allocate(8);new Int32Array(headings.buffer,headings.byteOffset,2).set([0,0]);f.node.field144=headings;
+ const second=createNativeRawFrameStorage(f.allocate(26),1);second.points[0]=[-20,40,-10];
+ f.world.acquireRawFrame=(_a,node,id)=>{assert.equal(node,f.node);return id===0?f.raw:second;};
+ assert.deepEqual(f.world.getSpatialRawOffset(f.actor,f.node,0,1,0),{x:30,y:-20,z:40});
+ assert.equal(f.events.filter(e=>e[0]==='release').length,2);
+});
+
+test('pose retained lists shrink across independently created heap geometry adapters',()=>{
+ const f=fixture(),source=f.world.getCartesianPoseRetainedState(f.actor,f.state.fielde4),rows=f.world.allocateRetainedReferences(128);
+ createNativeRetainedVector(f.world).construct(rows,0,8);source.field0=rows;source.field4=8;source.field8=8;
+ const token=f.node.field10cc[1].fieldf4,destination=f.world.getCartesianPoseRetainedState(f.actor,token);
+ f.world.copyCartesianPoseRetainedState(f.actor,token,f.state.fielde4);assert.equal(destination.field4,8);
+ const other=createNativeHeapFrameGeometry({...f.memory.hostServices}).hostServices;
+ source.field4=0;other.copyCartesianPoseRetainedState(f.actor,token,f.state.fielde4);assert.equal(destination.field4,0);
+});

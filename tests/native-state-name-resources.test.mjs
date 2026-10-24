@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { loadNativeStateNameResources } from "../web/native-state-name-resources.js";
 import { createNativePetStateNames } from "../web/native-pet-state-names.js";
 import { NATIVE_APPLICATION_STRING_INVENTORY } from '../web/native-application-string-inventory.js';
+import {NATIVE_MOUSE_STATE_NAME_INVENTORY} from '../web/native-mouse-state-name-inventory.js';
 
 const sourceSha256 = "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab";
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -30,6 +31,21 @@ function applicationPacket(){
   value.resources.push(...NATIVE_APPLICATION_STRING_INVENTORY.map(row=>({...row,encoded:exe.subarray(row.offset,row.offset+row.size).toString('base64')})));
   return value;
 }
+
+test('Mouse state-name resources extend the same executable owner with complete original bytes',original,async()=>{
+ const value=applicationPacket(),exe=readFileSync(join(process.env.PETZ_GAME_DIR,'Petz 5.exe'));
+ value.format='petz-native-state-names-v3';
+ value.resources.push(...NATIVE_MOUSE_STATE_NAME_INVENTORY.map(row=>({...row,encoded:exe.subarray(row.offset,row.offset+row.size).toString('base64')})));
+ const runtime=await loadNativeStateNameResources({fetchImpl:fetchPacket(value)}),s=runtime.hostServices;
+ assert.equal(runtime.resources.length,101);assert.equal(runtime.diagnostics().sourceBytes,124989);
+ for(const row of NATIVE_MOUSE_STATE_NAME_INVENTORY){
+  const handle=s.findResource(runtime.module,Number(row.name),'STBL'),lease=s.loadResource(runtime.module,handle);
+  assert.deepEqual(Buffer.from(s.lockResource(lease)),exe.subarray(row.offset,row.offset+row.size));s.freeResource(lease);
+ }
+ assert.equal(runtime.diagnostics().outstandingLoads,0);
+ const changed=structuredClone(value);changed.resources.at(-1).encoded=Buffer.alloc(195).toString('base64');
+ await assert.rejects(loadNativeStateNameResources({fetchImpl:fetchPacket(changed)}),/SHA-256/);
+});
 
 test('all executable string blocks retain canonical module ownership and exact bounded metadata',original,async()=>{
   const value=applicationPacket(),runtime=await loadNativeStateNameResources({fetchImpl:fetchPacket(value)}),services=runtime.hostServices;

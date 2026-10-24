@@ -43,3 +43,5 @@ test('native application input uses owned client geometry after a window moves',
  api.inputPrelude(app,true);assert.deepEqual([shell.field2f8,shell.field2fc,shell.flag2da,app.flag2e],[38,37,1,0]);
  f.host.getWindowPlacement(f.hwnd,f.placement);for(const [at,n]of [[28,-20],[32,-30],[36,280],[40,170]])f.data.setInt32(at,n,true);f.host.setWindowPlacement(f.hwnd,f.placement);api.inputPrelude(app,true);assert.deepEqual([shell.field2f8,shell.field2fc],[68,87]);
 });
+
+test('native non-erasing invalidation repaints only a live intersecting window and coalesces requests',()=>{const f=fixture(),rect=f.heap.registerStaticStorage(new Uint8Array(16)),d=new Int32Array(rect.buffer);d.set([500,500,510,510]);assert.equal(f.host.invalidateRect(f.hwnd,rect,0),true);f.host.updateWindow(f.hwnd);assert.equal(f.paints.length,0);d.set([1,1,5,5]);f.host.invalidateRect(f.hwnd,rect,0);f.host.invalidateRect(f.hwnd,rect,0);assert.equal(f.paints.length,0);f.host.updateWindow(f.hwnd);assert.deepEqual(f.paints,[f.hwnd]);assert.equal(f.host.invalidateRect({},rect,0),false);assert.throws(()=>f.host.invalidateRect(f.hwnd,rect,1),/non-erasing/);});

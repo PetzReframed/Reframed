@@ -5,21 +5,30 @@ import {createNativeSceneMembership} from './native-scene-membership.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {randomSample} from './goal-selection.js';
+import {createNativeScriptAttachmentCore} from './native-script-attachment-core.js';
+import {createNativePetPickupAttachment} from './native-pet-pickup-attachment.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 // CharacterSprite+3a0,4b6ee0..4b7186. Detach/drop a held sprite; a null
 // held-target getter exits without changing animation, scene, references or RNG.
-// Nonnull held-body47f3a0 and foreign actor virtuals remain explicit consumers.
+// Nonnull held-body47f3a0 retains BallState capacity and detaches both actors.
 export function createNativeScriptSpriteAttachment(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native script sprite attachment requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native script sprite attachment requires synchronous ${n}.`);return r;};
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),low=v=>(Number(v)&255)!==0,nil=v=>v===null||v===0;
  const s=a=>a.execution,links=createNativeReferenceLink(world);
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeScriptSpriteAttachmentVirtual!==undefined)return call('invokeNativeScriptSpriteAttachmentVirtual',actor,table,slot,...args);
+  if(known(table)||nativeFamilyRoomToyKind(table)){
+   if([0x10,0x1c,0x20,0x26c,0x270].includes(slot))return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
+   if([0x220,0x280,0x288].includes(slot))return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
+  }
   if(known(table)){
    if(slot===0x3a0)return drop(actor,...args);
    if(slot===0x100)return s(actor).field32fc;
    if(slot===0x10)return 1;
    if(slot===0x1c||slot===0x20)return 0;
    if(slot===0x374)return createNativePetStateLocomotion(world).invoke(actor,table,slot,...args);
+   if(slot===0x738)return createNativePetPickupAttachment(world).carrying(actor,...args);
   }
   return call('invokeUnknownNativeScriptSpriteAttachmentVirtual',actor,table,slot,...args);
  }
@@ -27,7 +36,7 @@ export function createNativeScriptSpriteAttachment(world){
  function drop(actor,speed,angle){
   if(nil(v(actor,0x100)))return;
   const target=v(actor,0x100);
-  call('clearNativeScriptSpriteAttachment47f3a0',actor);
+  if(world.clearNativeScriptSpriteAttachment47f3a0!==undefined)call('clearNativeScriptSpriteAttachment47f3a0',actor);else createNativeScriptAttachmentCore(world).clear(actor);
   if(!nil(target)){
    if(low(v(target,0x1c)))links.assign(s(target).field3d90,null);
    if(low(v(target,0x20))){v(target,0x220,0,actor);v(target,0x280,0);}

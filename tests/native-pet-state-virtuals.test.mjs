@@ -74,7 +74,13 @@ test('shelf predicate handles real absent Case without fabricating target classi
   const f=fixture(); f.world.global66ab54=null;
   assert.equal(f.api.invoke(f.actor,table,0x348,{execution:{field0:NATIVE_UTILITY_SPRITE_VTABLES.root}}),false);
   const target={execution:{field0:table},stateMachine:{field0:{address:0x5b7dc0},field4:1}};
-  assert.equal(f.api.invoke(f.actor,table,0x348,target),true);
+  assert.equal(f.api.invoke(f.actor,table,0x348,target),false);
   target.stateMachine.field4=3;
   assert.equal(f.api.invoke(f.actor,table,0x348,target),false);
+});
+
+test('shelf state-machine branch depends on actual target1c result rather than IsPet classification',()=>{
+ const f=fixture(),target={execution:{field0:{address:7}},stateMachine:{field0:{address:0x5b7dc0},field4:1}};
+ f.world.invokeUnknownNativeStateTargetVirtual=(receiver,slot)=>{assert.equal(receiver,target);assert.equal(slot,0x1c);return 0x101;};
+ assert.equal(f.api.invoke(f.actor,table,0x348,target),true);target.stateMachine.field4=3;assert.equal(f.api.invoke(f.actor,table,0x348,target),false);
 });

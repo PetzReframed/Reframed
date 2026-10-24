@@ -20,6 +20,15 @@ from petz.native_case_resources import DEFAULT_CASE_SKIN, validate_default_case_
 from petz.native_shell_media_resources import (
     SHELL_MEDIA_BUNDLE_FILE, decode_shell_media_resources, extract_shell_media_resources,
 )
+from petz.native_application_icon_resources import (
+    APPLICATION_ICON_BUNDLE_FILE, decode_application_icon_resources, extract_application_icon_resources,
+)
+from petz.native_application_splash_resources import (
+    APPLICATION_SPLASH_BUNDLE_FILE, decode_application_splash_resources, extract_application_splash_resources,
+)
+from petz.native_application_ui_resources import (
+    APPLICATION_UI_BUNDLE_FILE, decode_application_ui_resources, extract_application_ui_resources,
+)
 
 ASSET_ROOT = Path(__file__).resolve().parent.parent / "assets"
 BUNDLE_VERSION = 2
@@ -61,7 +70,7 @@ def load_project_assets(root: Path = ASSET_ROOT) -> AssetStore:
     for key, entry in files.items():
         if not isinstance(key, str) or not (key in ("scp-commands.bin", "texture-remap.bin", CURSOR_BUNDLE_FILE,
                                                    PALETTE_BUNDLE_FILE, STATE_NAME_BUNDLE_FILE,
-                                                   SHELL_MEDIA_BUNDLE_FILE, DEFAULT_CASE_SKIN)
+                                                   SHELL_MEDIA_BUNDLE_FILE, APPLICATION_ICON_BUNDLE_FILE, APPLICATION_UI_BUNDLE_FILE, APPLICATION_SPLASH_BUNDLE_FILE, DEFAULT_CASE_SKIN)
                                            or key.startswith("Resource/")):
             raise AssetError("Unexpected project bundle entry")
         if (not isinstance(entry, dict) or type(entry.get("size")) is not int
@@ -82,6 +91,12 @@ def load_project_assets(root: Path = ASSET_ROOT) -> AssetStore:
             decode_state_name_resources(data)
         if key == SHELL_MEDIA_BUNDLE_FILE:
             decode_shell_media_resources(data)
+        if key == APPLICATION_ICON_BUNDLE_FILE:
+            decode_application_icon_resources(data)
+        if key == APPLICATION_SPLASH_BUNDLE_FILE:
+            decode_application_splash_resources(data)
+        if key == APPLICATION_UI_BUNDLE_FILE:
+            decode_application_ui_resources(data)
         if key == DEFAULT_CASE_SKIN:
             validate_default_case_skin(data)
     resource_root = root / "source" / "Resource"
@@ -108,6 +123,9 @@ def import_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
     palettes = extract_palette_resources(original)
     state_names = extract_state_name_resources(original)
     shell_media = extract_shell_media_resources(original)
+    application_icon = extract_application_icon_resources(original)
+    application_splash = extract_application_splash_resources(original)
+    application_ui = extract_application_ui_resources(original)
     skin_path = game_dir / DEFAULT_CASE_SKIN
     if skin_path.is_symlink() or not skin_path.resolve().is_relative_to(game_dir):
         raise AssetError('Linked Case skin cannot be imported')
@@ -158,6 +176,9 @@ def import_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
         write(PALETTE_BUNDLE_FILE, palettes, "Petz 5.exe BMP/PALETTE and OUT/PAL data only")
         write(STATE_NAME_BUNDLE_FILE, state_names, "Petz 5.exe STBL state names and RT_STRING data only")
         write(SHELL_MEDIA_BUNDLE_FILE, shell_media, "Petz 5.exe shell RT_BITMAP data only")
+        write(APPLICATION_ICON_BUNDLE_FILE, application_icon, "Petz 5.exe application RT_GROUP_ICON/RT_ICON data only")
+        write(APPLICATION_SPLASH_BUNDLE_FILE, application_splash, "Petz 5.exe splash bitmap/dialog resources and original quote text")
+        write(APPLICATION_UI_BUNDLE_FILE, application_ui, "Petz 5.exe application RT_MENU/RT_ACCELERATOR/RT_BITMAP data only")
         if case_skin is not None:
             write(DEFAULT_CASE_SKIN, case_skin, DEFAULT_CASE_SKIN)
         # Conversion reads the copied containers, not the source installation.
@@ -340,6 +361,99 @@ def import_shell_media_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
     return manifest
 
 
+def import_application_icon_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
+    """Add the verified application icon without recopying resources or converting media."""
+    game_dir, root = game_dir.resolve(), root.resolve()
+    if root.is_relative_to(game_dir) or game_dir.is_relative_to(root):
+        raise AssetError("Import source and project assets must be separate directories")
+    load_project_assets(root)
+    payload = extract_application_icon_resources(AssetStore(game_dir))
+    lock = root / ".importing"
+    try:
+        stream = lock.open("x")
+    except FileExistsError as exc:
+        raise AssetError("Another asset import is active") from exc
+    try:
+        with stream:
+            stream.write("Stop the server while importing application icon resources.\n")
+        path = root / "source" / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        target = root / "source" / APPLICATION_ICON_BUNDLE_FILE
+        if not target.is_file() or target.read_bytes() != payload:
+            atomic_write(target, payload)
+        manifest["files"][APPLICATION_ICON_BUNDLE_FILE] = {
+            "size": len(payload), "sha256": digest(payload),
+            "source": "Petz 5.exe application RT_GROUP_ICON/RT_ICON data only",
+        }
+        atomic_write(path, json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8"))
+    finally:
+        lock.unlink()
+    load_project_assets(root)
+    return manifest
+
+
+def import_application_ui_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
+    """Add the verified application UI without recopying resources or converting media."""
+    game_dir, root = game_dir.resolve(), root.resolve()
+    if root.is_relative_to(game_dir) or game_dir.is_relative_to(root):
+        raise AssetError("Import source and project assets must be separate directories")
+    load_project_assets(root)
+    payload = extract_application_ui_resources(AssetStore(game_dir))
+    lock = root / ".importing"
+    try:
+        stream = lock.open("x")
+    except FileExistsError as exc:
+        raise AssetError("Another asset import is active") from exc
+    try:
+        with stream:
+            stream.write("Stop the server while importing application UI resources.\n")
+        path = root / "source" / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        target = root / "source" / APPLICATION_UI_BUNDLE_FILE
+        if not target.is_file() or target.read_bytes() != payload:
+            atomic_write(target, payload)
+        manifest["files"][APPLICATION_UI_BUNDLE_FILE] = {
+            "size": len(payload), "sha256": digest(payload),
+            "source": "Petz 5.exe application RT_MENU/RT_ACCELERATOR/RT_BITMAP data only",
+        }
+        atomic_write(path, json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8"))
+    finally:
+        lock.unlink()
+    load_project_assets(root)
+    return manifest
+
+
+def import_application_splash_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
+    """Add the verified application splash without recopying resources or converting media."""
+    game_dir, root = game_dir.resolve(), root.resolve()
+    if root.is_relative_to(game_dir) or game_dir.is_relative_to(root):
+        raise AssetError("Import source and project assets must be separate directories")
+    load_project_assets(root)
+    payload = extract_application_splash_resources(AssetStore(game_dir))
+    lock = root / ".importing"
+    try:
+        stream = lock.open("x")
+    except FileExistsError as exc:
+        raise AssetError("Another asset import is active") from exc
+    try:
+        with stream:
+            stream.write("Stop the server while importing application splash resources.\n")
+        path = root / "source" / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        target = root / "source" / APPLICATION_SPLASH_BUNDLE_FILE
+        if not target.is_file() or target.read_bytes() != payload:
+            atomic_write(target, payload)
+        manifest["files"][APPLICATION_SPLASH_BUNDLE_FILE] = {
+            "size": len(payload), "sha256": digest(payload),
+            "source": "Petz 5.exe splash bitmap/dialog resources and original quote text",
+        }
+        atomic_write(path, json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8"))
+    finally:
+        lock.unlink()
+    load_project_assets(root)
+    return manifest
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game-dir", required=True, type=Path, help="Read-only installed Petz 5 directory")
@@ -353,11 +467,20 @@ def main() -> None:
                          help="Add verified startup state-name resources without other conversions")
     partial.add_argument("--shell-media-only", action="store_true",
                          help="Add verified shell bitmap resources without other conversions")
+    partial.add_argument("--application-icon-only", action="store_true",
+                         help="Add verified application icon resources without other conversions")
+    partial.add_argument("--application-ui-only", action="store_true",
+                         help="Add verified application UI resources without other conversions")
+    partial.add_argument("--application-splash-only", action="store_true",
+                         help="Add verified splash graphics, dialog and quote resources without other conversions")
     args = parser.parse_args()
     try:
         importer = (import_cursor_assets if args.cursors_only else import_palette_assets if args.palette_only
                     else import_state_name_assets if args.state_names_only
-                    else import_shell_media_assets if args.shell_media_only else import_assets)
+                    else import_shell_media_assets if args.shell_media_only
+                    else import_application_icon_assets if args.application_icon_only
+                    else import_application_ui_assets if args.application_ui_only
+                    else import_application_splash_assets if args.application_splash_only else import_assets)
         manifest = importer(args.game_dir, args.assets_dir)
     except (AssetError, OSError) as exc:
         parser.exit(1, f"Asset import failed: {exc}\n")

@@ -1,3 +1,13 @@
+import {NATIVE_AREA_TABLES} from './native-area-construction.js';
+import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
+import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {NATIVE_UPDATE_INTERFACE_VTABLE} from './native-update-interface-construction.js';
+import {isNativeBreedHostVtable} from './native-breed-construction.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeActorStorage} from './native-actor-storage.js';
+import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
@@ -18,8 +28,17 @@ import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 export function createNativeToySceneMembership(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw new Error(`Native toy scene membership requires ${name}.`);const value=world[name].call(world,...args);if(value?.then)throw new Error(`Native toy scene membership requires synchronous ${name}.`);return value;};
  const nil=value=>value===null||value===0;
+ // Complete Alpo Added4a7e70..4a7ee3 / Removed4a7ef0..4a7f63.
+ // The intrusive Case reference is retired before the holder is reread.
+ function baseScene(actor,scene,added){
+  const s=actor.execution,key=added?'field3c48':'field3c38';if(nil(s[key]))return;
+  const ref=world.getPetStartupCaseReference===undefined?createNativePetStartupWorldReferences(world).caseReference():call('getPetStartupCaseReference');
+  const target=ref.fieldc,match=scene===(nil(target)?null:target.execution.field3430),next=ref.field4;
+  if(next!==ref){next.field8=ref.field8;ref.field8.field4=ref.field4;}
+  if(match){const args=[added?1:0,actor,s[key],0];if(world.notifyNativeToySceneEvent===undefined)createNativeAlpoDestruction(world).notify(...args);else call('notifyNativeToySceneEvent',...args);}
+ }
  function added(actor,scene){
-  const s=actor.execution;if(!nil(s.field3c3c.fieldc))call('invokeNativeToyAlpoAdded',actor,scene);
+  const s=actor.execution;if(world.invokeNativeToyAlpoAdded===undefined)baseScene(actor,scene,true);else if(!nil(s.field3c3c.fieldc))call('invokeNativeToyAlpoAdded',actor,scene);
   if(nil(s.field3c24)||!s.flag3666)return;
   const get=index=>{const table=s.field0;if(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table))return s[`field${(0x3ac4+index*4).toString(16)}`];return call('invokeNativeToySceneVirtual',actor,table,0x18c,index);};
   if(get(4)!==-1||get(5)!==-1||scene.field10c===3)return;
@@ -33,6 +52,7 @@ export function createNativeToySceneMembership(world){
   const invoke=(owner,slot,...args)=>{
    const state=owner.execution,table=state.field0;
    if(world.invokeNativeToySceneVirtual!==undefined)return call('invokeNativeToySceneVirtual',owner,table,slot,...args);
+   if(slot===0x1ac&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return; //4ad580 RET4
    if(isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionBackgroundTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)){
     if(slot===0x28)return {field0:state.field140,field4:state.field144,field8:state.field148,fieldc:state.field14c};
     if(slot===0x2c)return createNativeAlpoDrawPoint(owner,world).setDrawRect(...args);
@@ -50,17 +70,15 @@ export function createNativeToySceneMembership(world){
   const film=s.field3c24;s.flag3690=0;
   if(!nil(film)&&(((world.stepNativeToyFilmstrip435da0===undefined?createNativeFilmstripPlayback(world).step(film,rect):call('stepNativeToyFilmstrip435da0',film,rect))&255)!==0)){
    invoke(actor,0x2c,rect);
-   const cast=()=>nil(s.field3b64)?null:call('castNativeHost',actor,s.field3b64,'AlpoSprite');
+   const cast=()=>{const host=s.field3b64;if(nil(host))return null;if(world.castNativeHost===undefined&&([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(host.field0)||isNativeAdoptionAreaTable(host.field0)||isNativeFamilyRoomAreaTable(host.field0)||isNativeEditorAreaTable(host.field0)))return null;let owner=actor;if(isNativeBreedHostVtable(host.field0)){const heap=nativeRuntimeMemoryFor(host);owner=createNativeActorStorage(heap,heap.owner(host));}return call('castNativeHost',owner,host,'AlpoSprite');};
    if(!nil(cast()))invoke(cast(),0x1ac,1);
   }
   return invoke(actor,0x1ac,0);
  }
- // ToySprite::Removed4ebe10. Active Filmstrip operations remain explicit
- // until their native playback bodies are available; initial inactive toys
- // take the original early return, not a substituted playback callback.
+ // ToySprite::Removed4ebe10 preserves the base notification before playback.
  function removed(actor,scene,first,second){
   const s=actor.execution;
-  if(!nil(s.field3c2c.fieldc))call('invokeNativeToyAlpoRemoved',actor,scene,first,second);
+  if(world.invokeNativeToyAlpoRemoved===undefined)baseScene(actor,scene,false);else if(!nil(s.field3c2c.fieldc))call('invokeNativeToyAlpoRemoved',actor,scene,first,second);
   if(nil(s.field3c24)||!s.flag3666)return;
   const invoke=(slot,...args)=>{const table=s.field0;if(slot===0x18c&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x21c&&world.invokeNativeToySceneVirtual===undefined&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s.field3c2c.fieldc;return call('invokeNativeToySceneVirtual',actor,table,slot,...args);};
   if(invoke(0x18c,4)!==-1||invoke(0x18c,5)!==-1)return;

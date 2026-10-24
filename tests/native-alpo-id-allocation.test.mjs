@@ -172,3 +172,5 @@ test('canonical Hart participates in ID screening through live unavailable byte'
 test('canonical Cursor participates in ID screening without accepting forged root addresses',()=>{
  const cursor=actor(100);cursor.execution.field0=NATIVE_CURSOR_TABLES.root;const f=fixture([cursor]);assert.equal(f.api.getUniqueId(100),101);cursor.execution.flag1c8=1;assert.equal(f.api.getUniqueId(100),100);cursor.execution.field0={address:0x5b64c8};assert.throws(()=>f.api.getUniqueId(100),/isAlpoRegistryActorUnavailable/);
 });
+
+test('canonical Banner ID screening reads live unavailable flag',async()=>{const {NATIVE_BANNER_SPRITE_TABLES:T}=await import('../web/native-banner-sprite-construction.js');const banner=actor(100);banner.execution.field0=T.root;const f=fixture([banner]);assert.equal(f.api.getUniqueId(100),101);banner.execution.flag1c8=1;assert.equal(f.api.getUniqueId(100),100);banner.execution.field0={address:T.root.address};assert.throws(()=>f.api.getUniqueId(100),/isAlpoRegistryActorUnavailable/);});

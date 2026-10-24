@@ -141,7 +141,8 @@ test('verified species slots distinguish Bunny/Pig from Cat/Dog and keep module4
   for(const [name,cat,dog] of [['Alley Cat.cat',true,false],['Bulldog.dog',false,true],['Bunny.cat',false,false],['Pig.dog',false,false]]) {
     const f=await fixture(name);assert.equal(f.world.isPetStartupGenomeCat(f.actor),cat);assert.equal(f.world.isPetStartupGenomeDog(f.actor),dog);
     assert.equal(f.dispatch.slots[0x450].module,f.dispatch.vtable.module);assert.equal(Object.keys(f.dispatch.slots).length,32);
-    f.actor.execution.field3692=-31;assert.equal(f.world.getPetStartupGenomeBreed(f.actor),-31);assert.equal(f.world.getPersonalityRelationshipId(f.actor),-31);
+    // Genome consumes a signed breed ID; virtual188 returns the raw AX word.
+    f.actor.execution.field3692=-31;assert.equal(f.world.getPetStartupGenomeBreed(f.actor),-31);assert.equal(f.world.getPersonalityRelationshipId(f.actor),0xffe1);
     assert.equal(f.world.isPersonalityRelationshipPet(f.actor,f.actor),true);assert.equal(f.world.isPersonalityRelationshipPet(f.actor,null),false);
   }
 });

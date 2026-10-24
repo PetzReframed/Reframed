@@ -241,5 +241,5 @@ export function createNativeMemoryLoading(world) {
     if (byte(throwing)) throwNative(ansi(path), 14, 0x1b1);
     return 14;
   }
-  return { load, loadFile, loadLibrary, findResource };
+  return { load, loadFile, loadLibrary, findResource, openFile };
 }

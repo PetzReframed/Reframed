@@ -9,3 +9,11 @@ import {createNativeTextureBitmapStorage} from '../web/native-texture-bitmap.js'
 test('film hold point uses actual packed DIB dimensions and Milk virtual204 offset',()=>{const f=fixture(),s=f.actor.execution,film=createNativeTextureBitmapStorage(f.world.allocateNativePetConstruction(0x150));film.fieldc=2;film.field11c.field4=100;film.field11c.field0=80;film.field112=0;s.field3c24=film;s.field140=10;s.field148=110;s.field144=20;s.field14c=100;assert.deepEqual(f.api.hostServices.getHoldPoint(f.actor,{}),{x:138,y:110});s.field3ad8=100;s.field3310=-1;assert.deepEqual(f.api.hostServices.getHoldPoint(f.actor,{}),{x:60,y:60});});
 
 test('Bone shares native Alpo film hold geometry with its canonical root',()=>{const f=fixture('bone'),s=f.actor.execution,film=createNativeTextureBitmapStorage(f.world.allocateNativePetConstruction(0x150));film.fieldc=2;film.field11c.field4=100;film.field11c.field0=80;film.field112=0;s.field3c24=film;s.field140=-200;s.field148=-100;s.field144=-40;s.field14c=40;assert.deepEqual(f.api.hostServices.getHoldPoint(f.actor,{}),{x:-72,y:50});});
+
+test('Pet hold geometry projects the selected actual pose ball against its live rectangle',()=>{
+ const f=fixture(),s=f.actor.execution;s.field0={address:0x5b88c0};s.field3c24=null;s.field3310=1;s.field140=100;s.field144=200;s.field148=140;s.field14c=250;
+ const resource=f.world.allocateNativePetConstruction(4);s.field3080=resource;
+ f.world.getFrameGeometryPose=(actor,captured,base)=>{assert.ok(actor===f.actor);assert.ok(captured===resource);assert.equal(base,0x31b8);return{points:[[0,0,0],[12,19,0]],bounds:{left:2,top:3}};};
+ const first=f.api.invoke(f.actor,s.field0,0x3c,{});s.field140+=20;s.field144-=10;
+ const moved=f.api.invoke(f.actor,s.field0,0x3c,{});assert.equal(moved.x-first.x,20);assert.equal(moved.y-first.y,-10);assert.notEqual(first.x,120);
+});

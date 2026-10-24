@@ -55,9 +55,13 @@ export function createNativeAdoptionSpriteInitialization(world) {
     return strip;
   }
   function initialize(actor, id) {
-    const s = actor.execution, raw = call('getNativeAdoptionInitializationScratch', actor, 0x464);
-    const heap = nativeRuntimeMemoryFor(raw); if (!heap) fail('registered automatic scratch');
-    const bytes = heap.bytes(raw); if (bytes.length < 0x464) fail('0x464 automatic bytes');
+    const heap=nativeRuntimeMemoryFor(actor),supplied=call('getNativeAdoptionInitializationScratch',actor,0x464),owner=nativeRuntimeMemoryFor(supplied),owned=!owner;
+    if(!heap||(owned&&(!(supplied instanceof Uint8Array)||supplied.length<0x464))||(!owned&&(owner!==heap||heap.bytes(supplied).length<0x464)))fail('actual0x464 automatic bytes');
+    const raw=owned?heap.registerStackStorage(supplied):supplied;
+    try{const result=initializeBody(actor,id,raw);if(owned)heap.releaseStackStorage(raw);return result;}catch(error){if(owned&&Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+  }
+  function initializeBody(actor,id,raw){
+    const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),bytes=heap.bytes(raw);
     const views = createNativeHeapRecordViews(heap, raw), captured = s.field0;
     const info = createNativeBreedLoadInfo(world).construct(bytes.subarray(0x34, 0x464), id, 'Adpt');
     invoke(actor, captured, 0x1f4, info, 4);

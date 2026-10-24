@@ -1,9 +1,9 @@
-import ctypes as c,struct,json,base64,pefile,os
+import ctypes as c,struct,json,base64,pefile,os,sys
 from pathlib import Path
-p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Resource/Catz 5 Snd.dll'))
+p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/('Resource/'+(sys.argv[2] if len(sys.argv)>2 else 'Catz 5 Snd.dll'))))
 for t in p.DIRECTORY_ENTRY_RESOURCE.entries:
  for n in t.directory.entries:
-  if str(n.name)=='KPLAY1':
+  if str(n.name)==(sys.argv[3] if len(sys.argv)>3 else 'KPLAY1'):
    d=n.directory.entries[0].data.struct;raw=p.get_data(d.OffsetToData,d.Size)
 a=12
 while a+8<=len(raw):
@@ -19,7 +19,7 @@ api=c.WinDLL('msacm32')
 for name,args in [('acmMetrics',[P,U,P]),('acmFormatSuggest',[P,P,P,U,U]),('acmStreamOpen',[P,P,P,P,P,P,P,U]),('acmStreamSize',[P,U,P,U]),('acmStreamPrepareHeader',[P,P,U]),('acmStreamConvert',[P,P,U]),('acmStreamUnprepareHeader',[P,P,U]),('acmStreamClose',[P,U])]:
  f=getattr(api,name);f.argtypes=args;f.restype=U
 metric=U();assert api.acmMetrics(None,0x32,c.byref(metric))==0
-srcfmt=c.create_string_buffer(fmt);dstfmt=c.create_string_buffer(max(metric.value,20));struct.pack_into('<HHIIHH',dstfmt,0,1,1,22050,0,0,16)
+srcfmt=c.create_string_buffer(fmt);dstfmt=c.create_string_buffer(max(metric.value,20));struct.pack_into('<HHIIHH',dstfmt,0,1,1,22050,0,0,int(sys.argv[1]) if len(sys.argv)>1 else 16)
 assert api.acmFormatSuggest(None,srcfmt,dstfmt,len(dstfmt),0xf0000)==0
 handle=P();assert api.acmStreamOpen(c.byref(handle),None,srcfmt,dstfmt,None,None,None,0)==0
 sizes={}

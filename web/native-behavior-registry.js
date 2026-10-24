@@ -82,7 +82,7 @@ function cloneDefault(world, kind, row, randomValue) {
   }
   return entry;
 }
-export function initializeNativeBehaviorRegistries(world) {
+export function initializeNativeBehaviorRegistryStorage(world) {
   if (states.has(world)) fail("one initialization per world lifetime");
   const state = { released: false };
   states.set(world, state);
@@ -97,6 +97,13 @@ export function initializeNativeBehaviorRegistries(world) {
     const allocation = allocate(world, 0);
     view.field0 = allocation === null ? null : nativeRuntimeMemoryFor(allocation).pointerWords(allocation);
   }
+  return state;
+}
+
+//50bc70 follows the three CRT static vector constructors.
+export function initializeNativeBehaviorRegistryEntries(world) {
+  const state = states.get(world);
+  if (!state || state.released) fail("explicit static registry storage before entries");
   for (const kind of Object.keys(layouts)) {
     reserve(world, state[kind], 100);
     state[kind].field4 = 0;
@@ -126,6 +133,11 @@ export function initializeNativeBehaviorRegistries(world) {
     }
   }
   return state;
+}
+
+export function initializeNativeBehaviorRegistries(world) {
+  initializeNativeBehaviorRegistryStorage(world);
+  return initializeNativeBehaviorRegistryEntries(world);
 }
 
 export function clearNativeBehaviorRegistries(world) {

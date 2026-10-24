@@ -24,19 +24,21 @@ test('actual geometry translates frame rectangles and frees empty query vector',
 });
 test('init publishes frames and fixed sound path with source call order and untouched scratch padding',()=>{
  const f=fixture(),actor=f.api.construct(f.raw),s=actor.execution,events=[],bitmap=strip(f);
- f.world.getNativeDoorInitializationScratch=()=>f.heap.registerStackStorage(new Uint8Array(0x544).fill(0x99));f.world.mapNativeLoadInfoId=id=>id;
+ f.world.getNativeDoorInitializationScratch=()=>new Uint8Array(0x544).fill(0x99);f.world.mapNativeLoadInfoId=id=>id;
  f.world.constructNativePetz5Filmstrip=()=>{events.push('construct');return bitmap;};
  f.world.loadNativePetz5Filmstrip=(raw,path)=>{assert.equal(s.field3c24,bitmap);assert.equal(new TextDecoder().decode(path).split('\0')[0],'\\Art\\Sprites\\Adpt\\AdptDoor.spr');events.push('load');};
  f.world.invokeNativeDoorVirtual=(a,table,slot,...args)=>{if(slot===0x1f4){assert.equal(args[0].field0,12);assert.equal(args[1],2);assert.equal(args[0].backing[0x306],0x99);events.push('identity');}else if(slot===0x2c){assert.deepEqual(args[0],{field0:10,field4:20,field8:40,fieldc:60});events.push('rect');}else{assert.equal(slot,0x1ac);assert.equal(args[0],0);events.push('geometry');}};
  f.world.loadNativeDoorSounds=(a,path)=>{assert.equal(path,'\\Art\\Sprites\\Door\\Sounds_Door.txt');events.push('sounds');};f.world.registerNativeDoor=()=>events.push('register');f.world.initializeNativeDoorHost=()=>events.push('host');
- f.api.initialize(actor,12,'Adpt');assert.deepEqual(events,['identity','construct','load','rect','sounds','register','host','geometry']);assert.equal(bitmap.field112,0);assert.equal(bitmap.field114.field90,0);assert.deepEqual([s.field3c88,s.field3c8c,s.field3c90],[1,1,3]);
+ f.api.initialize(actor,12,'Adpt');assert.equal(f.heap.stackDiagnostics().frames,0);assert.deepEqual(events,['identity','construct','load','rect','sounds','register','host','geometry']);assert.equal(bitmap.field112,0);assert.equal(bitmap.field114.field90,0);assert.deepEqual([s.field3c88,s.field3c8c,s.field3c90],[1,1,3]);
 });
 
 test('nonempty child movement fails explicitly after real geometry and retains temporary allocation on host failure',()=>{
  const f=fixture(),actor=f.api.construct(f.raw),s=actor.execution;s.field3c24=strip(f);s.field140=100;s.field144=200;s.field3ba4=1;
  const before=f.heap.diagnostics().heapAllocations;
- assert.throws(()=>f.api.updateGeometry(actor,0),/moveNativeDoorChildren4e7b4c/);
+ assert.throws(()=>f.api.updateGeometry(actor,0),/getNativeDoorChildrenStackBytes/);
  assert.equal(s.flag3bcc,0);assert.equal(s.field3c68,100);assert.equal(f.heap.diagnostics().heapAllocations,before+1);
  s.flag3bcc=1;f.world.moveNativeDoorChildren4e7b4c=()=>{throw Object.assign(new Error('native'),{nativeCode:9});};
  assert.throws(()=>f.api.updateGeometry(actor,0),e=>e.nativeCode===9);assert.equal(f.heap.diagnostics().heapAllocations,before+1);
 });
+
+test('Door native unwind retires only scratch registered by this initializer',()=>{for(const callerOwns of[false,true]){const f=fixture(),actor=f.api.construct(f.raw),bytes=new Uint8Array(0x544),error=Object.assign(Error('identity'),{nativeCode:8});if(callerOwns)f.heap.registerStackStorage(bytes);f.world.getNativeDoorInitializationScratch=()=>bytes;f.world.mapNativeLoadInfoId=()=>{throw error;};assert.throws(()=>f.api.initialize(actor,3,'Case'),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,Number(callerOwns));if(callerOwns)f.heap.releaseStackStorage(bytes);}});

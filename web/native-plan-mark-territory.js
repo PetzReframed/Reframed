@@ -40,7 +40,7 @@ export function createNativePlanMarkTerritory(world){
   const v=(s,...args)=>owner(actor,actor.execution.field0,s,...args),m=(s,...args)=>{const object=actor.execution.field3d50;return manager(actor,object,object.field0,s,...args);};
   function body(){
    if(state===0){
-    plan.field34=1;const destination=createNativeHeapRecordViews(heap,heap.bytes(plan,0x78,8)).record(0,8);
+    plan.field34=1;const allocation=heap.owner(plan),destination=createNativeHeapRecordViews(heap,allocation).record(heap.bytes(plan).byteOffset-allocation.byteOffset+0x78,8);
     if(!(Number(v(0x3e8,destination))&255)){
      const horizontal=shell();let large=(edge(horizontal,0x2b4)-edge(horizontal,0x2ac)|0)>=200;
      if(large){const vertical=shell();large=(edge(vertical,0x2b8)-edge(vertical,0x2b0)|0)>=200;}

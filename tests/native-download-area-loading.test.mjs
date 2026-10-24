@@ -17,6 +17,8 @@ function fixture() {
   const text=offset=>{const bytes=heap.bytes(area).subarray(offset);return String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));};
   return {heap,world,area,info,library,module,calls,text,api:createNativeDownloadAreaLoading(world)};
 }
+
+test('loading owns only unregistered automatic storage and retains host failure frames',()=>{for(const outcome of ['ok','native','host']){const f=fixture(),error=Object.assign(Error(outcome),outcome==='native'?{nativeCode:7}:{});f.world.getNativeDownloadAreaLoadingScratch=()=>new Uint8Array(52).fill(0xcd);if(outcome!=='ok')f.world.invokeNativeDownloadAreaLoadingVirtual=()=>{throw error;};if(outcome==='ok')f.api.initialize(f.area,f.info,f.library);else assert.throws(()=>f.api.initialize(f.area,f.info,f.library),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,outcome==='host'?1:0);assert.equal(f.area.fieldaec,f.library);}const f=fixture();f.api.initialize(f.area,f.info,f.library);assert.equal(f.heap.stackDiagnostics().frames,1);});
 test('DoInitDownload borrows library, copies descriptor and builds enabled native paths before real-init dispatch',()=>{
   const f=fixture();f.heap.bytes(f.area)[0x694]=1;f.heap.bytes(f.area)[0x6a9]=1;
   f.api.initialize(f.area,f.info,f.library);

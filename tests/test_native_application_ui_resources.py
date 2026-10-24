@@ -1,0 +1,26 @@
+import os,tempfile,unittest
+from pathlib import Path
+from types import SimpleNamespace
+from petz.assets import AssetStore,AssetError
+from petz.native_application_ui_resources import APPLICATION_UI_BUNDLE_FILE,extract_application_ui_resources,decode_application_ui_resources,native_application_ui_sources
+class ApplicationUiTests(unittest.TestCase):
+ def test_original_resources_and_portable_bundle(self):
+  if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
+  assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));bundle=extract_application_ui_resources(assets);self.assertEqual([len(b) for b in decode_application_ui_resources(bundle)],[742,96,1648,238])
+  with tempfile.TemporaryDirectory() as folder:
+   Path(folder,APPLICATION_UI_BUNDLE_FILE).write_bytes(bundle)
+   self.assertEqual(native_application_ui_sources(SimpleNamespace(root=Path(folder))),native_application_ui_sources(assets))
+  for at in [0,len(bundle)-1]:
+   bad=bytearray(bundle);bad[at]^=1
+   with self.assertRaises(AssetError):decode_application_ui_resources(bytes(bad))
+
+ def test_previous_bundle_remains_exact_three_resource_packet(self):
+  if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
+  assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));bundle=extract_application_ui_resources(assets)
+  old=bundle[:7]+b'\x01'+bundle[8:-238]
+  self.assertEqual([len(b) for b in decode_application_ui_resources(old)],[742,96,1648])
+  with tempfile.TemporaryDirectory() as folder:
+   Path(folder,APPLICATION_UI_BUNDLE_FILE).write_bytes(old)
+   packet=native_application_ui_sources(SimpleNamespace(root=Path(folder)))
+   self.assertEqual(packet['format'],'petz-native-application-ui-v1')
+   self.assertEqual(len(packet['resources']),3)

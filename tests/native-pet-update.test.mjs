@@ -132,6 +132,7 @@ test("base update traverses native children before grabbed ownership and rereads
   update.runUpdate();
   assert.deepEqual(names(f).slice(0, 5), ["children", "grabbed", "cast", "empty-sound", "updatePetLifecycle"]);
   delete f.world.emptyPetSoundQueue;
+  f.state.field0={address:0x5b7e28}; // Pet2bc is the verified405ce0 empty body.
   update.runUpdate();
   f.state.flag3669 = 0;
   delete f.world.castPetUpdateAttachment;

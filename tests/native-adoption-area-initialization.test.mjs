@@ -92,3 +92,5 @@ test('Ledge allocation failure unwinds the completed native intrusive base',()=>
  const view=createNativeHeapRecordViews(f.heap,raw);view.pointers.add(0);view.pointers.add(4);view.pointers.add(8);const ledge=view.record(0,48);
  assert.equal(ledge.field0.address,0x5a76ac);assert.equal(f.heap.token(ledge.field4),f.heap.token(ledge));assert.equal(f.heap.token(ledge.field8),f.heap.token(ledge));
 });
+
+test('Adoption automatic regions and once-only frames have native lifetimes',()=>{const f=fixture();f.world.getNativeAdoptionAreaScratch=(_a,n)=>new Uint8Array(n);f.api.configureRegions(f.area);assert.equal(f.heap.stackDiagnostics().frames,0);f.world.initializeNativeHostToy=()=>{throw Object.assign(Error('native toy'),{nativeCode:4});};assert.throws(()=>f.api.onceOnly(f.area,2,0),e=>e.nativeCode===4);assert.equal(f.heap.stackDiagnostics().frames,0);});

@@ -3,6 +3,12 @@ import { resolveNativeStack } from "./native-stack-storage.js";
 import { createNativeFudgerSetup } from "./native-fudger-setup.js";
 import { createNativeFudgerControls } from "./native-fudger-controls.js";
 import { nativeBallScreenPoint } from "./eyelids.js";
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeScriptSpriteClone} from './native-script-sprite-clone.js';
+import {createNativeFrameUpdate} from './native-frame-update.js';
+import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
+import {createNativeReferenceLink} from './native-reference-link.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
 
 // Read-only Petz 5.exe: 8679424 bytes, SHA256
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -72,9 +78,16 @@ export function createNativeFrameRequests(actor, world) {
   const state = () => object(actor?.execution, "actor.execution");
   const read = name => integer(state()[name], name);
   const float = name => {
+    const heap = nativeRuntimeMemoryFor(actor);
+    if (heap) { const bytes=heap.bytes(actor,parseInt(name.slice(5),16),4); return new DataView(bytes.buffer,bytes.byteOffset,4).getFloat32(0,true); }
     const value = state()[name];
     if (typeof value !== "number") fail(`requires ${name} float`);
     return Math.fround(value);
+  };
+  const storeFloat = (name,value) => {
+    const heap=nativeRuntimeMemoryFor(actor);
+    if(heap){const bytes=heap.bytes(actor,parseInt(name.slice(5),16),4);new DataView(bytes.buffer,bytes.byteOffset,4).setFloat32(0,value,true);}
+    else state()[name]=Math.fround(value);
   };
   const pointer = (value, name) => {
     if (value === undefined || (typeof value !== "object" && typeof value !== "number") ||
@@ -85,6 +98,17 @@ export function createNativeFrameRequests(actor, world) {
   };
   const present = value => value !== null && value !== 0;
   const call = (name, ...args) => {
+    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)){
+      const table=state().field0,known=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8,0x5aa794].includes(table?.address);
+      if(known&&name==='captureFrameRequestState')return createNativeScriptSpriteClone(world).clone(actor,...args);
+      if(known&&name==='restoreFrameRequestState')return createNativeScriptSpriteClone(world).restore(actor,...args);
+      if(name==='releaseFrameRequestState'&&args[0]?.execution?.field0?.address===0x5aa794)return createNativeScriptSpriteClone(world).destroy(...args);
+      if(name==='advanceFrameRequestPrediction')return createNativeFrameUpdate(actor,world).popScript();
+      if(name==='getFrameRequestRect')return createNativeFramePointVirtuals(world).invoke(actor,table,0x28);
+      if(name==='getFrameRequestGlobals'&&typeof world.getShlGlobals==='function')return world.getShlGlobals();
+      if(name==='isFrameRequestSwingLinked'){const ref=state().field3358;return ref.field4!==ref;}
+      if(name==='detachFrameRequestSwing')return createNativeReferenceLink(world).detach(state().field3358);
+    }
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     const result = world[name](actor, ...args);
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
@@ -133,9 +157,9 @@ export function createNativeFrameRequests(actor, world) {
   function processAlignRequest(rect) {
     const oldX = ftol(float("field2ddc")), oldY = ftol(float("field2de0"));
     const x = float("field2dd4") + float("field2ddc");
-    state().field2ddc = Math.fround(x);
+    storeFloat('field2ddc',x);
     const y = float("field2dd8") + float("field2de0");
-    state().field2de0 = Math.fround(y);
+    storeFloat('field2de0',y);
     const dy = ftol(y - oldY), dx = ftol(x - oldX);
     object(rect, "rect");
     rect.left = (integer(rect.left, "rect.left") + dx) | 0;
@@ -186,8 +210,8 @@ export function createNativeFrameRequests(actor, world) {
     state().field2ddc = 0;
     state().field2de4 = 0;
     state().field2de8 = steps;
-    state().field2dd4 = Math.fround(dx / steps);
-    state().field2dd8 = Math.fround(dy / steps);
+    storeFloat('field2dd4',dx / steps);
+    storeFloat('field2dd8',dy / steps);
   }
 
   function initializeThrowRequest(rect) {

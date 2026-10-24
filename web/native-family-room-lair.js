@@ -3,6 +3,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeAlpoConstruction,NATIVE_ALPO_CONSTRUCTION_VTABLES} from './native-alpo-construction.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 import {nativeFamilyRoomTables} from './native-family-room-construction.js';
+import {nativeEditorAreaTables} from './native-editor-area-construction.js';
 import {createNativeBreedLoadInfo} from './native-breed-load-info.js';
 import {createNativeAlpoInitialization} from './native-alpo-initialization.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
@@ -24,8 +25,12 @@ export function createNativeFamilyRoomLair(world){
  function construct(raw,module=null,virtualBase=1){
   let derived=null;
   if(module!==null){
-   nativeFamilyRoomTables(module);
-   if(!owners.has(module)){const opaque=rva=>Object.freeze({module,rva});const t={root:opaque(0x7544),member:opaque(0x7534),head:opaque(0x7524)};owners.set(module,t);roots.add(t.root);}
+   if(module.container==='Area/Editor.env'){
+    const tables=nativeEditorAreaTables(module);if(!owners.has(module)){const t={root:tables.lair,member:tables.lairMember,head:tables.lairHead};owners.set(module,t);roots.add(t.root);}
+   }else{
+    nativeFamilyRoomTables(module);
+    if(!owners.has(module)){const opaque=rva=>Object.freeze({module,rva});const t={root:opaque(0x7544),member:opaque(0x7534),head:opaque(0x7524)};owners.set(module,t);roots.add(t.root);}
+   }
    derived=owners.get(module);
   }
   const actor=createNativeActorStorage(nativeRuntimeMemoryFor(raw),raw,'alpo'),s=actor.execution;let head;

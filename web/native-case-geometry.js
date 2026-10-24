@@ -37,5 +37,5 @@ export function createNativeCaseGeometry(world){
    free();stage=-1;heap.releaseStackStorage(raw);
   }catch(e){if(Number.isInteger(e?.nativeCode)){if(stage===1)heads.destroyPredicate(v.record(4,16));if(stage>=0)free();heap.releaseStackStorage(raw);}throw e;}
  }
- return{update,invoke};
+ return{update,invoke,enumerateToys:query.enumerate};
 }

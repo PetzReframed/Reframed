@@ -10,6 +10,8 @@ function fixture(payload){
  const raw=world.allocateNativePetConstruction(32),api=createNativeAreaSurfaceMap(world);return {heap,world,raw,api};
 }
 function payload(){const p=new Uint8Array(34),d=new DataView(p.buffer);[7,3,2].forEach((x,i)=>d.setInt32(i*4,x,true));p.set([1,2,3,4,5,6],12);[11,-12,21,-22].forEach((x,i)=>d.setInt32(18+i*4,x,true));return p;}
+
+test('SurfaceMap automatic XMemory storage is owned only when supplied unregistered',()=>{for(const outcome of ['ok','native','host']){const f=fixture(payload()),error=Object.assign(Error(outcome),outcome==='native'?{nativeCode:7}:{});f.world.getNativeAreaSurfaceMapScratch=()=>new Uint8Array(32).fill(0x66);if(outcome!=='ok')f.world.loadRawMemoryFile=()=>{throw error;};if(outcome==='ok')f.api.construct(f.raw,'SurfaceMap.bin',null);else assert.throws(()=>f.api.construct(f.raw,'SurfaceMap.bin',null),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,outcome==='host'?1:0);}const f=fixture(payload());f.api.construct(f.raw,'SurfaceMap.bin',null);assert.equal(f.heap.stackDiagnostics().frames,1);});
 test('binary map constructor reads exact header/cells/row arrays and releases owned XMemory',()=>{
  const f=fixture(payload()),m=f.api.construct(f.raw,'SurfaceMap.bin',null);
  assert.deepEqual([m.field4,m.field14,m.fieldc,m.field10],[-1,7,3,2]);assert.deepEqual([...m.field8],[1,2,3,4,5,6]);
@@ -61,4 +63,21 @@ test('original Adoption SRF loads through verified provider and native XMemory w
  assert.deepEqual(progress,[globals]);assert.equal(provider.diagnostics().outstandingLoads,0);assert.equal(heap.diagnostics().globalAllocations,0);assert.equal(heap.diagnostics().globalLocks,0);
  assert.equal(heap.diagnostics().heapAllocations,4);
  api.destroy(raw,1);assert.equal(heap.diagnostics().heapAllocations,0);assert.equal(heap.diagnostics().allocatedBytes,0);
+});
+
+function physicsMap(cells,horizons){
+ const width=horizons.length,height=cells.length/width,p=new Uint8Array(12+cells.length+width*8),d=new DataView(p.buffer);
+ [10,height,width].forEach((v,i)=>d.setInt32(i*4,v,true));p.set(cells,12);horizons.forEach((v,i)=>d.setInt32(12+cells.length+i*4,v,true));
+ const f=fixture(p),map=f.api.construct(f.raw,'SurfaceMap.bin',null);f.world.getShlGlobals=()=>({field2ac:{field0:0,field4:0,field8:width*10,fieldc:height*10}});return {...f,map};
+}
+test('horizon query clamps screen edges and includes both endpoint columns',()=>{
+ const f=physicsMap([1,2,3,4,5,6,7,8],[15,37,22,49]);
+ assert.equal(f.api.lowestHorizon(f.map,-90,20),37);assert.equal(f.api.lowestHorizon(f.map,20,300),49);
+ assert.equal(f.api.lowestHorizon(f.map,30,0),-1);assert.equal(f.api.lowestHorizon(f.map,10,10),37);
+});
+test('bounce query samples original column stride and all eight material cases',()=>{
+ const f=physicsMap([1,2,3,4,5,6,7,8],[15,37,22,49]);
+ assert.deepEqual(Array.from({length:8},(_,i)=>f.api.bounceAt(f.map,{field0:i%4*10+5,field4:Math.trunc(i/4)*10+5},100)),[0.5,0.5,1,0,0.5,0,0,1]);
+ assert.equal(f.api.bounceAt(f.map,{field0:999,field4:999},60),0.6);
+ assert.equal(f.api.bounceAt(f.map,{field0:-99,field4:-99},60),0.3);
 });

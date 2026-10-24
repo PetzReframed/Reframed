@@ -1,3 +1,5 @@
+import {nativePictureFrameTables} from '../web/native-family-room-picture-frame.js';
+import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 import {NATIVE_WEATHER_PARTICLE_TABLES} from '../web/native-weather-particles.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,6 +7,8 @@ import {createNativeFramePointVirtuals} from '../web/native-frame-point-virtuals
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {NATIVE_UTILITY_SPRITE_VTABLES} from '../web/native-pet-utility-sprites.js';
+import {nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const make=table=>{const raw=heap.hostServices.allocateNativePetConstruction(0x4be4),actor=createNativeActorStorage(heap,raw,'pet');actor.execution.field0=table;return actor;};
@@ -45,6 +49,15 @@ test('unknown target never gets a guessed root implementation',()=>{
  const events=[];f.world.invokeUnknownNativeFramePointVirtual=(...args)=>{events.push(args);return {x:3,y:4};};
  assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:3,y:4});
  assert.equal(events[0][0],f.target);assert.equal(events[0][2],0x34);
+});
+
+test('original Family toy hold points use inherited34 only for verified module identities',()=>{
+ const f=fixture();Object.assign(f.target.execution,{field140:-6,field148:1,field144:12,field14c:15});
+ for(const container of ['Toyz/Cuckoo Clock.toy','Toyz/White Pillow.toy','Toyz/Blue Pillow.toy','Toyz/Wool Scratching Post.toy','Toyz/Blue Dog Brush.toy']){
+  const source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container===container),table=nativeFamilyRoomToyTables({container,sha256:source.sha256}).root;
+  f.target.execution.field0=table;assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-2,y:13});
+  f.target.execution.field0={...table};assert.throws(()=>f.api.getFrameUpdateHoldPoint(f.actor,f.target),/invokeUnknownNativeFramePointVirtual/);
+ }
 });
 test('c4 runs complete gaze calculation and mutates real aim channels',()=>{
  const f=fixture(),s=f.actor.execution;
@@ -92,3 +105,7 @@ test('d0 forwards the captured actor and exact ball/dimension arguments to nativ
  };
  assert.equal(f.api.getFrameUpdateTargetRect(f.actor,9,20,30,4),rect);
 });
+
+test('script restoration can aim at canonical Case midpoint and observe later geometry changes',()=>{const f=fixture();f.target.execution.field0=NATIVE_CASE_TABLES.root;Object.assign(f.target.execution,{field140:-9,field148:4,field144:180,field14c:221});assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-2,y:200});f.target.execution.field148=14;assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:2,y:200});});
+
+test('script restoration reads Yellow Picture Frame live midpoint through its verified module table',()=>{const f=fixture(),source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/Yellow Picture Frame.toy'),table=nativePictureFrameTables({container:source.container,sha256:source.sha256}).root;f.target.execution.field0=table;Object.assign(f.target.execution,{field140:-9,field148:4,field144:180,field14c:221});assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-2,y:200});f.target.execution.field148=2147483647;f.target.execution.field140=2147483647;assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-1,y:200});assert.throws(()=>f.api.invoke(f.target,{...table},0x34),/invokeUnknownNativeFramePointVirtual/);assert.throws(()=>f.api.invoke(f.target,table,0x54,f.actor),/invokeUnknownNativeFramePointVirtual/);});

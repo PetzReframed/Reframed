@@ -18,6 +18,8 @@ function fixture() {
   return { heap, world, host, area, rect, calls, api: createNativeAreaInitialization(world) };
 }
 
+test('rectangle automatic lifetime covers early return and native failure while caller-owned storage survives',()=>{for(const outcome of ['ok','native','host']){const f=fixture(),error=Object.assign(Error(outcome),outcome==='native'?{nativeCode:2}:{});f.world.getNativeAreaInitializationScratch=()=>new Uint8Array(28).fill(0xa5);if(outcome!=='ok')f.world.loadNativeAreaSavedRectangle=()=>{throw error;};if(outcome==='ok')assert.equal(f.api.rectangle(f.area,'AreaRect',f.rect),f.rect);else assert.throws(()=>f.api.rectangle(f.area,'AreaRect',f.rect),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,outcome==='host'?1:0);}const f=fixture();f.api.rectangle(f.area,'AreaRect',f.rect);assert.equal(f.heap.stackDiagnostics().frames,1);});
+
 test('maximum dimensions preserve metric order and reload shell after width publication', () => {
   const f = fixture(), width = {field0:2147483647}, height = {field0:2147483647};
   f.world.getNativeAreaSystemMetric = index => { f.calls.push(index); if(index === 32) f.host.field2a8 = 600; return 8; };

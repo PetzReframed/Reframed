@@ -1,8 +1,11 @@
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativePetPickupApproach} from './native-pet-pickup-approach.js';
 // Pet550528f60..529146. Nested97c/3dc/560/558/554 require their real
-// captured-table dispatch. Stack output cells alias exactly across both passes.
+// captured-table dispatch. Each pass has separate target projection and start
+// point outputs; the two previous coordinates stay on the native call stack
+// through97c and belong to3dc's six arguments.
 export function createNativePetLocomotionAdjustment(world){
  const fail=n=>{throw new Error(`Native pet locomotion adjustment requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const v=world[n](...a);if(v?.then)fail(`synchronous ${n}`);return v;};
@@ -10,6 +13,7 @@ export function createNativePetLocomotionAdjustment(world){
  function invoke(actor,table,slot,...args){
   if(slot===0x550&&known(table))return adjust(actor);
   if(world.invokeNativePetLocomotionAdjustmentVirtual!==undefined)return call('invokeNativePetLocomotionAdjustmentVirtual',actor,table,slot,...args);
+  if(known(table)&&[0x97c,0x3dc].includes(slot))return createNativePetPickupApproach(world).invoke(actor,table,slot,...args);
   if(known(table)&&slot===0x18c)return actor.execution[`field${(0x3ac4+args[0]*4).toString(16)}`];
   return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
  }
@@ -24,9 +28,9 @@ export function createNativePetLocomotionAdjustment(world){
     const target=s.field3dd4,captured=s.field0;
     let p=invoke(actor,captured,0x97c,views.record(offset,8),target,1);
     const y=p.field4,nextTable=s.field0,x=p.field0;
-    p=invoke(actor,nextTable,0x97c,views.record(offset+8,8),target,0,x,y);
+    p=invoke(actor,nextTable,0x97c,views.record(offset+8,8),target,0);
     const nextY=p.field4,nextX=p.field0;
-    p=invoke(actor,captured,0x3dc,views.record(offset+24,8),distance,nextX,nextY);
+    p=invoke(actor,captured,0x3dc,views.record(offset+16,8),distance,nextX,nextY,x,y);
     const targetX=p.field0,startTable=s.field0,targetY=p.field4;
     p=invoke(actor,startTable,0x560,views.record(offset+24,8),distance);
     const fromX=p.field0;saved.field0=p.field4;

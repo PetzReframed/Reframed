@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_STATE_NAME_INVENTORY} from './native-mouse-state-name-inventory.js';
 import { NATIVE_APPLICATION_STRING_INVENTORY } from './native-application-string-inventory.js';
 import { createNativeLoadStringA } from './native-load-string.js';
 // Verified original Petz 5.exe STBL and RT_STRING resources. Acquisition is async; the
@@ -43,9 +44,9 @@ export async function loadNativeStateNameResources({ fetchImpl = globalThis.fetc
   const payload = await response.json();
   signal?.throwIfAborted();
   keys(payload, ["format", "source", "sourceSha256", "resources"]);
-  if (!["petz-native-state-names-v1", "petz-native-state-names-v2"].includes(payload.format) || payload.source !== source ||
+  if (!["petz-native-state-names-v1", "petz-native-state-names-v2", "petz-native-state-names-v3"].includes(payload.format) || payload.source !== source ||
       payload.sourceSha256 !== sourceSha256) fail("source identity mismatch");
-  const selected = payload.format === "petz-native-state-names-v2" ? Object.freeze([...inventory, ...NATIVE_APPLICATION_STRING_INVENTORY]) : inventory;
+  const selected = payload.format === "petz-native-state-names-v3" ? Object.freeze([...inventory, ...NATIVE_APPLICATION_STRING_INVENTORY, ...NATIVE_MOUSE_STATE_NAME_INVENTORY]) : payload.format === "petz-native-state-names-v2" ? Object.freeze([...inventory, ...NATIVE_APPLICATION_STRING_INVENTORY]) : inventory;
   if (!Array.isArray(payload.resources) || payload.resources.length !== selected.length) fail("exact application resource inventory required");
   const loaded = new Map();
   for (const row of payload.resources) {

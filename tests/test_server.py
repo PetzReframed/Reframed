@@ -120,6 +120,10 @@ class ServerTests(unittest.TestCase):
                    "/native-case-drop-target.js",
                    "/native-family-room-watch-fire-filter.js", "/native-alpo-drop-targets.js",
                    "/native-plan-mark-territory.js",
+                   "/native-shell-translation.js", "/native-application-command-line.js",
+                   "/native-application-initialization.js", "/native-application-main-window.js",
+                   "/native-application-ui-resources.js", "/native-application-hidden-window.js", "/native-application-icon-resources.js",
+                   "/native-application-window-procedure.js", "/browser-cursor-platform.js",
                    "/native-sprite-boundary.js", "/browser-readonly-file-platform.js",
                    "/native-family-room-behavior-registration.js", "/native-family-room-background.js"]
         visited = set()
@@ -608,6 +612,23 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing converted fonts"})
 
+    def test_native_splash_font_resources_contract(self):
+        payload = {"format": "petz-gdi-font-v1", "fonts": [{"size": 1, "style": 1}]}
+        with patch("petz.server.load_native_font_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-application-splash-fonts") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+            self.assertEqual(packet.call_args.args[0].name, "native-splash-fonts.json")
+            for path, code in (("/api/native-application-splash-fonts?path=private", 400),
+                               ("/api/native-application-splash-fonts/extra", 404)):
+                with self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.load_native_font_packet", side_effect=AssetError("Missing converted fonts")):
+            with self.fetch("/api/native-application-splash-fonts") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing converted fonts"})
+
     def test_native_shell_media_sources_contract(self):
         payload = {"format": "petz-native-shell-media-v1", "resources": []}
         with patch("petz.server.native_shell_media_sources", return_value=payload) as packet:
@@ -624,6 +645,57 @@ class ServerTests(unittest.TestCase):
             with self.fetch("/api/native-shell-media-sources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing shell bitmap"})
+
+    def test_native_application_icon_sources_contract(self):
+        payload = {"format": "petz-native-application-icon-v1", "resources": []}
+        with patch("petz.server.native_application_icon_sources", return_value=payload) as packet:
+            with self.fetch("/api/native-application-icon-sources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-application-icon-sources?path=private", 400),
+                               ("/api/native-application-icon-sources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_application_icon_sources", side_effect=AssetError("Missing application icon")):
+            with self.fetch("/api/native-application-icon-sources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing application icon"})
+
+    def test_native_application_ui_sources_contract(self):
+        payload = {"format": "petz-native-application-ui-v1", "resources": []}
+        with patch("petz.server.native_application_ui_sources", return_value=payload) as packet:
+            with self.fetch("/api/native-application-ui-sources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-application-ui-sources?path=private", 400),
+                               ("/api/native-application-ui-sources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_application_ui_sources", side_effect=AssetError("Missing application UI")):
+            with self.fetch("/api/native-application-ui-sources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing application UI"})
+
+    def test_native_application_splash_sources_contract(self):
+        payload = {"format": "petz-native-application-splash-v1", "resources": []}
+        with patch("petz.server.native_application_splash_sources", return_value=payload) as packet:
+            with self.fetch("/api/native-application-splash-sources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-application-splash-sources?path=private", 400),
+                               ("/api/native-application-splash-sources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_application_splash_sources", side_effect=AssetError("Missing application splash")):
+            with self.fetch("/api/native-application-splash-sources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing application splash"})
 
     def test_native_adoption_resources_contract(self):
         payload = {"version": 1, "scope": "adoption-startup-resources", "modules": []}
@@ -692,6 +764,57 @@ class ServerTests(unittest.TestCase):
             with self.fetch("/api/native-case-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing suitcase resource"})
+
+    def test_native_mouse_resources_contract(self):
+        payload = {"version": 1, "scope": "mouse-startup-resources", "modules": []}
+        with patch("petz.server.native_mouse_resource_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-mouse-resources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-mouse-resources?path=private", 400),
+                               ("/api/native-mouse-resources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_mouse_resource_packet", side_effect=AssetError("Missing MouseSprite resource")):
+            with self.fetch("/api/native-mouse-resources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing MouseSprite resource"})
+
+    def test_native_intro_resources_contract(self):
+        payload = {"version": 1, "scope": "intro-retail-resources", "modules": []}
+        with patch("petz.server.native_intro_resource_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-intro-resources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-intro-resources?path=private", 400),
+                               ("/api/native-intro-resources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_intro_resource_packet", side_effect=AssetError("Missing Intro Retail resource")):
+            with self.fetch("/api/native-intro-resources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing Intro Retail resource"})
+
+    def test_native_editor_resources_contract(self):
+        payload = {"version": 1, "scope": "editor-resources", "modules": []}
+        with patch("petz.server.native_editor_resource_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-editor-resources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-editor-resources?path=private", 400),
+                               ("/api/native-editor-resources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_editor_resource_packet", side_effect=AssetError("Missing Editor resource")):
+            with self.fetch("/api/native-editor-resources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing Editor resource"})
 
     def test_native_case_toy_resources_contract(self):
         payload = {"version": 1, "scope": "case-toy-resources", "modules": []}

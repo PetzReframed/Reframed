@@ -25,8 +25,12 @@ export function createNativeHostToyInitialization(world){
  }
  function initialize(host,name,selector,point){
   if(host.flag109){const count=host.field114;if(call('getNativeHostToyLimit',0)>=count)return null;}
-  const raw=call('getNativeHostToyInitializationScratch',host,0x10c),heap=nativeRuntimeMemoryFor(raw);
-  if(!heap||heap.bytes(raw).length<0x10c)fail('registered automatic bytes');
+  const supplied=call('getNativeHostToyInitializationScratch',host,0x10c),owner=nativeRuntimeMemoryFor(supplied),heap=owner??nativeRuntimeMemoryFor(host),owned=!owner;
+  if(!heap||(owned&&(!(supplied instanceof Uint8Array)||supplied.length<0x10c))||(!owned&&heap.bytes(supplied).length<0x10c))fail('actual automatic bytes in Host heap');
+  const raw=owned?heap.registerStackStorage(supplied):supplied;
+  try{const result=body(host,name,selector,point,heap,raw);if(owned)heap.releaseStackStorage(raw);return result;}catch(error){if(owned&&Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
+ function body(host,name,selector,point,heap,raw){
   const bytes=heap.bytes(raw),path=bytes.subarray(8);let at=0;
   const put=byte=>{if(at>=path.length)fail('native sprintf backing');path[at++]=byte;};
   for(const c of '\\Resource\\Toyz\\')put(c.charCodeAt(0));
@@ -34,7 +38,8 @@ export function createNativeHostToyInitialization(world){
   let terminated=false;for(const byte of name){if(!byte){terminated=true;break;}put(byte);}if(!terminated)fail('terminated ANSI name');
   for(const c of '.toy')put(c.charCodeAt(0));put(0);
   const loaded=world.loadNativeHostToyDownload===undefined?createNativeDownloadLoading(world,heap).load(2,path,selector):call('loadNativeHostToyDownload',2,path,selector);
-  const toy=call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');
+  const captured=loaded?.execution?.field0??loaded?.field0,known=nativeFamilyRoomToyKind(captured)||isNativePictureFrameTable(captured)||nativeStarterToyKind(captured)||nativeAdoptionBallKind(captured);
+  const toy=world.castNativeHostToyDownload===undefined&&(loaded===null||loaded===0||known)?loaded:call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');
   if(toy===null||toy===0)return null;
   const table=toy.field0??toy.execution?.field0;
   toyVirtual(toy,table,0x2d8,1,0);

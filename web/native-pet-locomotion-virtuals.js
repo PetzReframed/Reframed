@@ -1,3 +1,4 @@
+import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
 import {isNativeBreedVtable,getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -117,7 +118,7 @@ export function createNativePetLocomotionVirtuals(world) {
   if(slot===0x1c)return 0;
   if(slot===0x374){const target=args[0];if(low(child(actor,0x26c,target)))return target.execution.field32dc;if(low(child(actor,0x270,target)))return target.execution.field31f8;return 0;}
   if(slot===0x364){if(nil(args[0]))return 0;const p={};child(actor,0x318,p,args[0]);return child(actor,0x368,p.field0,p.field4);}
-  if(slot===0x368){const manager=world.global66a820;if(!manager)fail('global66a820');const point={field0:args[0],field4:args[1]},captured=manager.field0,horizon=[NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib].includes(captured)?0:call('invokeNativeLocomotionWorldVirtual',manager,captured,0xbc,point);return horizon>point.field4;}
+  if(slot===0x368){const manager=world.global66a820;if(!manager)fail('global66a820');const point={field0:args[0],field4:args[1]},captured=manager.field0,horizon=[NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib].includes(captured)?0:world.invokeNativeLocomotionWorldVirtual===undefined?createNativePetRestoredAdmission(world).floor(manager,captured,point):call('invokeNativeLocomotionWorldVirtual',manager,captured,0xbc,point);return horizon>point.field4;}
   if(slot===0x480){const age=traitValue(actor,8);return age>=6&&age<12;}
   if(slot===0x72c){const target=args[0];return low(child(target,0x10))?traitValue(target,args[1]):50;}
   if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);

@@ -1,3 +1,4 @@
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { NATIVE_UTILITY_SPRITE_VTABLES } from './native-pet-utility-sprites.js';
@@ -34,7 +35,7 @@ export function createNativePetUserTugging(world) {
         const target = args[0]; if (nil(target)) return false;
         const targetTable = target.execution.field0;
         if (known(targetTable)) return true;
-        if (targetTable === NATIVE_UTILITY_SPRITE_VTABLES.root) return false;
+        if (targetTable === NATIVE_UTILITY_SPRITE_VTABLES.root || nativeFamilyRoomToyKind(targetTable)==='brush') return false; //Brush +10=4b2670
         return call('invokeNativePetUserTuggingVirtual', target, targetTable, 0x10);
       }
       if (slot === 0x240) return false; //4b2670

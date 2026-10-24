@@ -1,3 +1,5 @@
+import {createNativeLightFrameHost} from './native-light-frame-host.js';
+import {createNativeToyUse} from './native-toy-use.js';
 import {createNativeAlpoDropTargets} from './native-alpo-drop-targets.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 import {createNativeToyPickup} from './native-toy-pickup.js';
@@ -23,6 +25,8 @@ export function createNativeToyUpdateVirtuals(world){
    if(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)){
     if(slot===0x2ac)return createNativeAlpoEventSound(world,virtual).surface(actor);
     if(slot===0x2a8){const kind=nativeFamilyRoomToyKind(table),event=args[0];if(!(kind==='clock'&&(event===5||event===7))&&!(kind==='brush'&&event===5)&&!(kind==='post'&&event===8)&&!(isNativePictureFrameTable(table)&&event===5))return createNativeAlpoEventSound(world,virtual).handle(actor,...args);}
+    if(slot===0x274&&nativeFamilyRoomToyKind(table)==='brush')return createNativeToyUse(world,virtual).useBrush(actor,...args);
+    if(slot===0x274&&nativeFamilyRoomToyKind(table)==='pillow')return createNativeToyUse(world,virtual).use(actor,...args);
     if(slot===0x198)return createNativeToyPickup(world,virtual).pickup(actor,...args);
     if(slot===0x19c&&!isNativePictureFrameTable(table)&&nativeFamilyRoomToyKind(table)!=='clock')return createNativeToyPickup(world,virtual).release(actor,...args);
     if(slot===0x18c)return s['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)];
@@ -32,6 +36,8 @@ export function createNativeToyUpdateVirtuals(world){
     if(slot===0x180)return s.field366c; //4206a0
     if(slot===0x194&&!isNativePictureFrameTable(table))return; //405ce0 RET
    }
+   if(nativeFamilyRoomToyKind(table)==='pillow'&&(slot===0x3c||slot===0x40))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args);
+   if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
    if(slot===0x28)return views.record(0x140,16);
    if(slot===0x34){const out=args[0],x=midpoint(s.field148,s.field140),y=midpoint(s.field144,s.field14c);out.field0=x;out.field4=y;return out;}
    if(slot===0x48)return createNativeAlpoDrawPoint(actor,world).forwardDirty(slot,...args);

@@ -1,3 +1,13 @@
+import {nativeSignedRound} from './color-state.js';
+import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
+import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
+import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
+import {isNativeCaseTable} from './native-case-construction.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -7,7 +17,10 @@ import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from './n
 import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
 // Complete528c30..528f5b. Owns two separate case-reference lifetimes and an
 // owning16-byte reference vector; only native exceptions enter C++ cleanup.
-// Unknown child virtuals and490880 fixed-table translation remain explicit.
+// Unknown child virtuals remain explicit.490880 uses the490590 fixed-point tables.
+ //490590 initializes257 entries at integer angles-128..128 using pi/128.
+ const sine=Int32Array.from({length:257},(_,i)=>nativeSignedRound(Math.sin((i-128)*Math.PI/128)*256));
+ const cosine=Int32Array.from({length:257},(_,i)=>nativeSignedRound(Math.cos((i-128)*Math.PI/128)*256));
 export function createNativePetLocomotionCase(world){
  const fail=n=>{throw new Error(`Native pet locomotion case requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -16,6 +29,12 @@ export function createNativePetLocomotionCase(world){
  function invoke(actor,table,slot,...args){
   if(slot===0x54c&&known(table))return run(actor);
   if(world.invokeNativePetLocomotionCaseVirtual!==undefined)return call('invokeNativePetLocomotionCaseVirtual',actor,table,slot,...args);
+  if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
+  if(slot===0x260)return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
+  if(known(table)&&[0x374,0x2b8].includes(slot))return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
+  if([0x298,0x274].includes(slot)&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(known(table)&&slot===0x33c)return createNativeSpriteHolderQuery(world).invoke(actor,table,slot,...args);
+  if(known(table)&&slot===0x1b8)return isBefore(actor,...args);
   if(known(table)&&slot===0x384)return createNativePetSocialObjects(world).query(actor,...args);
   if(known(table)&&slot===0x350)return refs.shelfHere();
   if(slot===0x28||known(table)&&slot===0x328)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
@@ -24,6 +43,38 @@ export function createNativePetLocomotionCase(world){
  }
  const child=(a,slot,...args)=>invoke(a,state(a).field0,slot,...args);
  const overlap=(a,b)=>b.field0<a.field8&&b.field4<a.fieldc&&b.field8>a.field0&&b.fieldc>a.field4;
+ // Alpo::IsBefore4a7a70..4a7bb0, including both order modes and native cleanup.
+ function isBefore(actor,target,mode){
+  const heap=nativeRuntimeMemoryFor(actor);if(!heap)fail('shared actor for order query');
+  const raw=heap.registerStackStorage(new Uint8Array(28)),views=createNativeHeapRecordViews(heap,raw);
+  for(const o of[0,12,16,20])views.pointers.add(o);
+  const vector=views.record(0,12),predicate=views.record(12,16),output=createNativeWorldFrameOutput(world);
+  vector.field0=null;vector.field4=0;vector.field8=0;
+  let stage=-1;
+  const retire=()=>{if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);};
+  try{
+   const allocation=call('allocateNativePetConstruction',1);
+   if(nil(allocation)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native order allocation failure.'),{nativeCode:e.code});}
+   heap.bytes(allocation).fill(0);vector.field0=allocation;stage=0;
+   let accepted=false;
+   if(!low(mode)){const first=state(actor).field3b94,table=state(target).field0,other=known(table)||isNativeCaseTable(table)?target:call('castNativeLocomotionOrderTarget',target,0,0x63bf78,0x63bfb0,1);accepted=first<state(other).field3b94;}
+   else{
+    output.constructPredicate(predicate);stage=1;
+    const adapter=new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const v=Reflect.get(o,k,o);return typeof v==='function'?v.bind(o):v;}});
+    createNativeSceneCandidateQuery(adapter).query(world.global66a820,vector,predicate,2);
+    stage=0;output.destroyPredicate(predicate);
+    const count=vector.field4,pointers=heap.pointerWords(vector.field0);
+    for(let i=0;i<count;i++)if(pointers[i]===actor){for(++i;i<count;i++)if(pointers[i]===target){accepted=true;break;}if(accepted)break;}
+   }
+   stage=-1;retire();heap.releaseStackStorage(raw);return Number(accepted);
+  }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===1)output.destroyPredicate(predicate);if(stage>=0)retire();heap.releaseStackStorage(raw);}throw error;}
+ }
+ function translate(point,angle,distance){
+  const index=angle>128?(angle-256)|0:angle< -128?(-256-angle)|0:angle;
+  const read=(values,address)=>index>=-128&&index<=128?values[index+128]:call('readNativeLocomotionTrigOutsideTable',address,index);
+  const x=Math.trunc(Math.imul(read(sine,0x669070),distance)/256);point.field0=(point.field0-x)|0;
+  const y=Math.trunc(Math.imul(read(cosine,0x669474),distance)/256);point.field4=(point.field4+y)|0;
+ }
  function run(actor){
   const s=state(actor);let reference=null,vector=null,stage=-1;
   function retireCase(){const r=reference;reference=null;stage=-1;r.field0={address:0x5b1524};links.destroy(r,0);}
@@ -38,17 +89,17 @@ export function createNativePetLocomotionCase(world){
    const raw=call('allocateNativePetConstruction',1);if(nil(raw)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native locomotion temporary allocation failure.'),{nativeCode:e.code});}nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);vector={field0:raw,field4:0,field8:0};stage=2;
    const count=child(actor,0x384,0,0,vector,0,0),rect=child(actor,0x28),left=(rect.field0+10)|0,top=(rect.field4+10)|0,right=(rect.field8-10)|0,bottom=(rect.fieldc-10)|0;
    for(let i=0;i<count;i++){
-    let target=at(i).fieldc;if(nil(target)||target===s.field3dd4||child(actor,0x33c,target)!==0)continue;
+    let target=at(i).fieldc;if(nil(target)||target===s.field3dd4||!nil(child(actor,0x33c,target)))continue;
     if(child(at(i).fieldc,0x18c,8)>=100)continue;
     const attachment=state(at(i).fieldc).field3b64;if(nil(attachment)||nil(castNativeStartupArea(attachment,world)))continue;
     const out={};child(actor,0x328,out,at(i).fieldc);
     if(!(left<out.field8&&top<out.fieldc&&right>out.field0&&bottom>out.field4))continue;
     const delta={field0:0,field4:0};
-    if(!low(child(at(i).fieldc,0x260))){const distance=random(5,15),angle=child(actor,0x374,actor),next=(angle+random(-40,40))|0;call('translateNativeLocomotionPoint490880',delta,next,distance);const selected=at(i).fieldc,y=delta.field4,x=delta.field0;child(selected,0x298,{},x,y);}
+    if(!low(child(at(i).fieldc,0x260))){const distance=random(5,15),angle=child(actor,0x374,actor),next=(angle+random(-40,40))|0;world.translateNativeLocomotionPoint490880===undefined?translate(delta,next,distance):call('translateNativeLocomotionPoint490880',delta,next,distance);const selected=at(i).fieldc,y=delta.field4,x=delta.field0;child(selected,0x298,{},x,y);}
     if(low(child(actor,0x2b8,80)))child(at(i).fieldc,0x274,actor);
    }
    retireVector();
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===0||stage===1)retireCase();else if(stage===2)retireVector();}throw error;}
  }
- return {run,invoke};
+ return {run,invoke,isBefore,translate};
 }

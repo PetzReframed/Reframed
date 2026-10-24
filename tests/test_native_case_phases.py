@@ -22,3 +22,8 @@ class NativeCasePhasesTests(unittest.TestCase):
    imports={x.address:x.ordinal for lib in pe.DIRECTORY_ENTRY_IMPORT for x in lib.imports};a=struct.unpack('<I',pe.get_data(row['vtableRva']+0x13c,4))[0];thunk=pe.get_data(a-0x10000000,6);self.assertEqual(thunk[:2],b'\xff\x25');self.assertEqual(audit.exports[imports[struct.unpack('<I',thunk[2:])[0]]][1],0x4cfe50,row['name']);count+=1
   self.assertEqual(count,32)
   p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'));self.assertEqual(p.get_data(0xcfe50,7),bytes.fromhex('8a810c3e0000c3'))
+
+ def test_complete_used_body_and_virtual(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  self.assertEqual(struct.unpack('<I',p.get_data(0x1ba5c8+0x274,4))[0],0x4e2de0)
+  self.assertEqual(hashlib.sha256(p.get_data(0xe2de0,395)).hexdigest(),'4d5543f769ca0f4b07c375b58b9c27c8aba633fed8fd29f1c5503900177deabb')

@@ -21,6 +21,8 @@ class FamilyRoomToyInitializationEvidence(unittest.TestCase):
   clock=pefile.PE(str(root/'Resource/Toyz/Cuckoo Clock.toy'))
   self.assertEqual(sha256(clock.get_data(0x1340,0x20e)).hexdigest(),'1b6f8dfe246753b463361ab0bb2024bd5a998344caa5af0b8ddc9cc19a95cd99')
   self.assertEqual(clock.get_data(0x31cc,6),b'BirdA\0')
+  self.assertEqual(clock.get_data(0x13da,4),bytes.fromhex('8d442424'))
+  self.assertEqual(clock.get_data(0x13ef,4),bytes.fromhex('8d542414'))
   self.assertEqual(sha256(exe.get_data(0x9ff60,0x11e)).hexdigest(),'2392423597076bb4272071ea81239459e2cdc6e4cf0dc907d711d46022157d11')
   self.assertEqual(sha256(exe.get_data(0x96320,0x335)).hexdigest(),'8f4d3824945164de83cd69a5b3a069eca02029f3c5fd77c17bcaf0148eccfeb3')
   self.assertEqual(sha256(exe.get_data(0x96660,0x2f)).hexdigest(),'1e86c1a9a41271326ac9254f54608bdce44eec6b691cba500f64b51527aa24c1')

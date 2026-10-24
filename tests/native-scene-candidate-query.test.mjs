@@ -1,3 +1,4 @@
+import {createNativeMouseSpriteConstruction} from '../web/native-mouse-sprite-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from '../web/native-scene-candidate-query.js';
@@ -112,3 +113,5 @@ test('Family Room and Case candidates preserve pet/kind classification and live 
  const f=fixture(),module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},lair=createNativeFamilyRoomLair(f.world).construct(f.world.allocateNativePetConstruction(0x3c6c),module),tables=[NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,lair.execution.field0,...['background','foreground','weather','fire'].map(kind=>nativeFamilyRoomBackgroundTables(module,kind).root),...NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.map(module=>(module.container==='Toyz/Yellow Picture Frame.toy'?nativePictureFrameTables(module):nativeFamilyRoomToyTables(module)).root)];
  for(const table of tables){const a=actor(false);a.execution.field0=table;for(const predicate of [NATIVE_PET_SCENE_PREDICATE,{address:0x5a799c}]){f.filter.field0=predicate;f.filter.fieldc=0;assert.equal(f.ops.predicate(f.filter,a),null);f.filter.fieldc=2;assert.equal(f.ops.predicate(f.filter,a),a);a.execution.flag1c8=1;assert.equal(f.ops.predicate(f.filter,a),null);a.execution.flag1c8=0;}a.execution.field0={...table};assert.throws(()=>f.ops.predicate(f.filter,a),/invokeNativeSceneCandidateActorVirtual/);}
 });
+
+test('actual MouseSprite matches original Character and Mouse predicates while staying outside Pet queries',()=>{const f=fixture(),mouse=createNativeMouseSpriteConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3dd4)),scene={field110:[mouse],field114:1,flag109:0};mouse.execution.flag1c8=0;for(const [address,expected] of [[0x5b1538,1],[0x5a799c,1],[0x5a76e0,0]]){f.filter.field0={address};assert.equal(f.ops.query(scene,f.output,f.filter,16),expected);}mouse.execution.flag1c8=1;f.filter.field0={address:0x5b1538};assert.equal(f.ops.query(scene,f.output,f.filter,16),0);});

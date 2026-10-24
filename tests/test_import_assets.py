@@ -16,6 +16,12 @@ from petz.native_palette_resources import PALETTE_BUNDLE_FILE
 from petz.import_assets import import_state_name_assets, import_shell_media_assets
 from petz.native_state_name_resources import STATE_NAME_BUNDLE_FILE
 from petz.native_shell_media_resources import SHELL_MEDIA_BUNDLE_FILE
+from petz.native_application_icon_resources import APPLICATION_ICON_BUNDLE_FILE
+from petz.import_assets import import_application_icon_assets
+from petz.native_application_splash_resources import APPLICATION_SPLASH_BUNDLE_FILE
+from petz.import_assets import import_application_splash_assets
+from petz.native_application_ui_resources import APPLICATION_UI_BUNDLE_FILE
+from petz.import_assets import import_application_ui_assets
 from petz.scp import ScriptLibrary, command_table
 from test_scp import descriptors
 
@@ -62,6 +68,25 @@ class ImportTests(unittest.TestCase):
         shell_media_decoder = patch("petz.import_assets.decode_shell_media_resources", return_value=(b"", b"", b""))
         shell_media_decoder.start()
         self.addCleanup(shell_media_decoder.stop)
+        application_icon = patch("petz.import_assets.extract_application_icon_resources", return_value=b"application icon fixture")
+        application_icon.start()
+        self.addCleanup(application_icon.stop)
+        application_icon_decoder = patch("petz.import_assets.decode_application_icon_resources", return_value=(b"", b"", b""))
+        application_icon_decoder.start()
+        self.addCleanup(application_icon_decoder.stop)
+
+        application_ui = patch("petz.import_assets.extract_application_ui_resources", return_value=b"application UI fixture")
+        application_ui.start()
+        self.addCleanup(application_ui.stop)
+        application_ui_decoder = patch("petz.import_assets.decode_application_ui_resources", return_value=(b"", b"", b""))
+        application_ui_decoder.start()
+        self.addCleanup(application_ui_decoder.stop)
+        application_splash = patch("petz.import_assets.extract_application_splash_resources", return_value=b"application splash fixture")
+        application_splash.start()
+        self.addCleanup(application_splash.stop)
+        application_splash_decoder = patch("petz.import_assets.decode_application_splash_resources", return_value=(b"", b"", b""))
+        application_splash_decoder.start()
+        self.addCleanup(application_splash_decoder.stop)
 
     def run_import(self):
         with patch("petz.import_assets.export_audio", return_value=0) as audio:
@@ -77,11 +102,12 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(ScriptLibrary(store).specs(), original_specs)
         self.assertEqual(len(store.breeds), 1)
         self.assertEqual(len(store.scenes), 1)
-        self.assertEqual(len(result["files"]), 8)
+        self.assertEqual(len(result["files"]), 11)
         self.assertEqual((store.root / CURSOR_BUNDLE_FILE).read_bytes(), b"cursor fixture")
         self.assertEqual((store.root / PALETTE_BUNDLE_FILE).read_bytes(), b"palette fixture")
         self.assertEqual((store.root / STATE_NAME_BUNDLE_FILE).read_bytes(), b"state name fixture")
         self.assertEqual((store.root / SHELL_MEDIA_BUNDLE_FILE).read_bytes(), b"shell media fixture")
+        self.assertEqual((store.root / APPLICATION_ICON_BUNDLE_FILE).read_bytes(), b"application icon fixture")
         self.assertFalse((store.root / "Petz 5.exe").exists())
         commands = store.command_file.read_bytes()
         self.assertNotIn(b"synthetic executable padding", commands)
@@ -110,6 +136,90 @@ class ImportTests(unittest.TestCase):
             load_project_assets(self.root)
         media.unlink()
         with self.assertRaisesRegex(AssetError, "Missing project asset.*shell-media"):
+            load_project_assets(self.root)
+
+    def test_application_icon_upgrade_preserves_other_payloads_and_manifest_fields(self):
+        original = self.run_import()
+        path = self.root / "source" / "manifest.json"
+        del original["files"][APPLICATION_ICON_BUNDLE_FILE]
+        path.write_text(json.dumps(original), encoding="utf-8")
+        (path.parent / APPLICATION_ICON_BUNDLE_FILE).unlink()
+        before = {key: ((path.parent / key).read_bytes(), (path.parent / key).stat().st_mtime_ns)
+                  for key in original["files"]}
+        with patch("petz.import_assets.export_audio", side_effect=AssertionError("No audio conversion")), \
+             patch("petz.import_assets.export_textures", side_effect=AssertionError("No texture conversion")):
+            updated = import_application_icon_assets(self.game, self.root)
+        self.assertEqual({**updated, "files": {key: value for key, value in updated["files"].items()
+                                              if key != APPLICATION_ICON_BUNDLE_FILE}}, original)
+        self.assertEqual({key: ((path.parent / key).read_bytes(), (path.parent / key).stat().st_mtime_ns)
+                          for key in before}, before)
+        self.assertEqual((path.parent / APPLICATION_ICON_BUNDLE_FILE).read_bytes(), b"application icon fixture")
+        self.assertFalse((self.root / ".importing").exists())
+
+    def test_imported_application_icon_missing_or_tampered_payload_is_rejected(self):
+        self.run_import()
+        icon = self.root / "source" / APPLICATION_ICON_BUNDLE_FILE
+        icon.write_bytes(b"modified")
+        with self.assertRaisesRegex(AssetError, "checksum mismatch.*application-icon"):
+            load_project_assets(self.root)
+        icon.unlink()
+        with self.assertRaisesRegex(AssetError, "Missing project asset.*application-icon"):
+            load_project_assets(self.root)
+
+    def test_application_ui_upgrade_preserves_other_payloads_and_manifest_fields(self):
+        original = self.run_import()
+        path = self.root / "source" / "manifest.json"
+        del original["files"][APPLICATION_UI_BUNDLE_FILE]
+        path.write_text(json.dumps(original), encoding="utf-8")
+        (path.parent / APPLICATION_UI_BUNDLE_FILE).unlink()
+        before = {key: ((path.parent / key).read_bytes(), (path.parent / key).stat().st_mtime_ns)
+                  for key in original["files"]}
+        with patch("petz.import_assets.export_audio", side_effect=AssertionError("No audio conversion")), \
+             patch("petz.import_assets.export_textures", side_effect=AssertionError("No texture conversion")):
+            updated = import_application_ui_assets(self.game, self.root)
+        self.assertEqual({**updated, "files": {key: value for key, value in updated["files"].items()
+                                              if key != APPLICATION_UI_BUNDLE_FILE}}, original)
+        self.assertEqual({key: ((path.parent / key).read_bytes(), (path.parent / key).stat().st_mtime_ns)
+                          for key in before}, before)
+        self.assertEqual((path.parent / APPLICATION_UI_BUNDLE_FILE).read_bytes(), b"application UI fixture")
+        self.assertFalse((self.root / ".importing").exists())
+
+    def test_imported_application_ui_missing_or_tampered_payload_is_rejected(self):
+        self.run_import()
+        icon = self.root / "source" / APPLICATION_UI_BUNDLE_FILE
+        icon.write_bytes(b"modified")
+        with self.assertRaisesRegex(AssetError, "checksum mismatch.*application-ui"):
+            load_project_assets(self.root)
+        icon.unlink()
+        with self.assertRaisesRegex(AssetError, "Missing project asset.*application-ui"):
+            load_project_assets(self.root)
+
+    def test_application_splash_upgrade_preserves_other_payloads_and_manifest_fields(self):
+        original = self.run_import()
+        path = self.root / "source" / "manifest.json"
+        del original["files"][APPLICATION_SPLASH_BUNDLE_FILE]
+        path.write_text(json.dumps(original), encoding="utf-8")
+        (path.parent / APPLICATION_SPLASH_BUNDLE_FILE).unlink()
+        before = {key: ((path.parent / key).read_bytes(), (path.parent / key).stat().st_mtime_ns)
+                  for key in original["files"]}
+        with patch("petz.import_assets.export_audio", side_effect=AssertionError("No audio conversion")), \
+             patch("petz.import_assets.export_textures", side_effect=AssertionError("No texture conversion")):
+            updated = import_application_splash_assets(self.game, self.root)
+        self.assertEqual({**updated, "files": {key: value for key, value in updated["files"].items()
+                                              if key != APPLICATION_SPLASH_BUNDLE_FILE}}, original)
+        self.assertEqual({key: ((path.parent / key).read_bytes(), (path.parent / key).stat().st_mtime_ns)
+                          for key in before}, before)
+        self.assertEqual((path.parent / APPLICATION_SPLASH_BUNDLE_FILE).read_bytes(), b"application splash fixture")
+        self.assertFalse((self.root / ".importing").exists())
+
+    def test_imported_application_splash_missing_or_tampered_payload_is_rejected(self):
+        self.run_import()
+        icon = self.root / "source" / APPLICATION_SPLASH_BUNDLE_FILE
+        icon.write_bytes(b"modified")
+        with self.assertRaisesRegex(AssetError, "checksum mismatch.*application-splash"):
+            load_project_assets(self.root)
+        icon.unlink()
+        with self.assertRaisesRegex(AssetError, "Missing project asset.*application-splash"):
             load_project_assets(self.root)
 
     def test_relocation(self):

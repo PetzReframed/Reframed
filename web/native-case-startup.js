@@ -9,9 +9,10 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 // Static owner66ab48 (4e0920/4e50f0), publication4e09c0 and the Case
 // portion of Oberon construction4ccb8c..4ccc01. The caller supplies the real
 // 16-byte global allocation; startup uses a separate caller stack reference.
+const globalReferences=new WeakMap();
 export function createNativeCaseStartup(world,storage){
  const heap=nativeRuntimeMemoryFor(storage);if(!heap||heap.bytes(storage).length!==16)throw Error('Native Case startup requires 16-byte shared global storage.');
- const view=createNativeHeapRecordViews(heap,storage);for(let o=0;o<16;o+=4)view.pointers.add(o);const reference=view.record(0,16),links=createNativeReferenceLink(world),nil=x=>x===null||x===0;
+ let references=globalReferences.get(heap);if(!references){references=new Map();globalReferences.set(heap,references);}const owner=heap.owner(storage);let reference=references.get(owner);if(!reference){const view=createNativeHeapRecordViews(heap,storage);for(let o=0;o<16;o+=4)view.pointers.add(o);reference=view.record(0,16);references.set(owner,reference);}const links=createNativeReferenceLink(world),nil=x=>x===null||x===0;
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Case startup requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native Case startup requires synchronous ${n}.`);return r;};
  function bind(){for(const[o,name]of[[0,'global66ab48'],[4,'global66ab4c'],[8,'global66ab50'],[12,'global66ab54']])Object.defineProperty(world,name,{configurable:true,get:()=>reference[`field${o.toString(16)}`],set:x=>{reference[`field${o.toString(16)}`]=x;}});return reference;}
  function exit(){return links.destroy(reference,0);}

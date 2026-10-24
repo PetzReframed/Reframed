@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
@@ -72,7 +73,7 @@ export const NATIVE_BREED_STARTUP_SLOTS = Object.freeze({
 const genericAlpoId = actor => {
   const table = actor?.execution?.field0;
   if ((nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table)) return (signed(actor.execution.field3692) << 16) >> 16;
-  return isNativeCaseTable(table) ? 201 : nativeFamilyRoomBackgroundKind(table) ? 209 : isNativeLairTable(table) ? 208 : table===NATIVE_CURSOR_TABLES.root ? 100 : table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : table === NATIVE_UTILITY_SPRITE_VTABLES.root ? 211
+  return table===NATIVE_MOUSE_SPRITE_TABLES.root ? 300 : isNativeCaseTable(table) ? 201 : nativeFamilyRoomBackgroundKind(table) ? 209 : isNativeLairTable(table) ? 208 : table===NATIVE_CURSOR_TABLES.root ? 100 : table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : table === NATIVE_UTILITY_SPRITE_VTABLES.root ? 211
     : isNativeAdoptionSpriteTable(table) ? 200 : table === NATIVE_DOOR_TABLES.root ? 204 : null;
 };
 const fail = detail => { throw new Error(`Native breed dispatch requires ${detail}.`); };

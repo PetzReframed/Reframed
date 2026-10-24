@@ -262,6 +262,174 @@ restoration and balanced module, allocation and display-context ownership.
 This bounded catalog check does not cover every installed module or complete
 application startup.
 
+The application icon provider preserves original group 100 and image resources
+99/100, validates their source and payloads, and supplies a shared browser icon
+with the original transparency mask. Hidden-window initialization `405f20`
+composes class registration, DOM window ownership and the original `402390`
+window procedure in Edge. Its creation messages pass through `403590`, the
+Case prefilter `4ce4b0` and native sound-pause dispatch. The application
+initializer `402570` retains complete outer ordering in component tests.
+Main-window creation `405ff0` passes in Edge with the original menu resource
+120, title, creation messages and a 371x250 client rectangle shared by DOM
+layout, `GetClientRect` and `ClientToScreen`. Interface construction `406740`
+and `407b80` creates original system-color brushes, the monochrome checker and
+bitmap 507. Splash startup `416110`, painting `416a60` and cleanup `416980`
+pass in Edge with original dialog 174, all three 406x396 mode bitmaps and
+converted quote fonts. The bordered dialog has a 404x394 client area, matching
+the Windows comparison. Graphics startup `4f1e90` composes cursor, display,
+surface and renderer construction. Math startup `490590` generates all 514
+sine/cosine DWORDs with original Windows x87 comparisons. World initialization
+`4f21e0` has its complete outer order and five MouseSprite constructors.
+Oberon initialization `4ccac0` composes Crib, Case, Hart, Cursor, Banner and
+Utility startup, required Area loads, Screensaver/Transitory construction,
+catalog loading and saved-area selection. Tests cover live global reloads,
+intrusive scene ownership, translated names, the Nursery fallback and native
+activation recovery. The special scenes own actual Host/vector storage;
+Transitory retains the original stored name `Fullscreen`.
+
+Registration `40c6e0` composes the original option writes, serial validation
+`4864e0` and adopter-name updates through owned TextInfo and AncestryInfo strings.
+Tests cover species selection, cached digits, registry changes during callbacks,
+dialog cancellation and failure prefixes. Intro sequence `419980` uses the
+original species page lists, next/back results and numeric template aliases.
+Application `initializeAsync` retains startup state and automatic storage while
+awaiting a browser modal result; its synchronous entry remains available for
+native component tests. Component tests cover suspension and native exception
+cleanup. An offline Edge check runs the complete first-run Intro sequence with
+the original `419240` procedure and resource-defined browser controls. It opens
+and closes the nested ordering dialog through real clicks, advances to the last
+page and finishes with Enter. Original DIB artwork is painted through the native
+bitmap routines. Dialogs, controls, paints, heap allocations, automatic frames,
+GDI bitmaps and resource leases are released with zero requests after loading.
+Help dispatch `40a080` and unavailable-help dialog `40cb30` have component
+coverage; the browser's original help-file viewer remains an explicit dependency.
+
+Mouse activation composes the three outer states `52ad30`, `52bd30` and
+`52bbc0`, shared transition `4cbbd0`, and the complete embedded idle state
+`52ad70`. The idle coordinator preserves owned predicate/query vectors,
+captured tables, live trait storage and native exception cleanup. Real-heap
+tests run both state machines through the original Area/Crib enable gates;
+the Crib disables mouse behavior during initial activation. Other embedded
+states and unrecovered idle virtual children remain explicit dependencies.
+
+The Editor resource provider validates all 20 original resources, totaling
+3,917,105 bytes, without shipping executable module code. Its constructor
+`1000a440` uses the original 0x102c allocation, embedded strings and vectors,
+resource labels, listener references and settings. Native exceptions unwind
+completed members and the DownloadArea base. `GetSprite` returns the actual
+adjusted Download receiver or one of the four auxiliary receivers. Editor
+initialization `1000f160` composes DownloadArea initialization, the module-owned
+Icons Filmstrip and one Lair with the original rectangle. Tests cover captured
+tables, library ownership, publication before callbacks, live vector reloads,
+cache reuse and unfinished-constructor cleanup. DownloadArea destruction
+`4afee0` preserves its original member order, rectangle persistence and unwind
+states; unknown populated child destructors remain explicit dependencies.
+The custom Editor loader `1000bdc0` and initializer `1000be40` also have component
+coverage. Its dimensions-based SurfaceMap constructor retains original copies
+and frees the original game's lost temporary inputs, as documented in
+[Original Petz 5 bug fixes](bug-fixes.md#empty-surfacemap-construction-leaks-its-temporary-buffers).
+
+The Goto menu coordinators `408db0` and `408c90` use original menu resource 122,
+owned native strings and bitmap lookup. Component tests exercise rebuilding,
+catalog quotas, custom scene name overflow, cleanup and failure prefixes.
+Full application startup, remaining Editor workflows and main-page runtime
+ownership remain integration work.
+
+Directory watcher startup `41bbe0`, worker `41c250` and cleanup `41c200`/`41c3b0`
+run against the browser's virtual filesystem. Six client-owned workers monitor
+filename changes in adopted pets, toys, clothes, both breed folders and scenes.
+Cooperative waits preserve the original change, resume and acknowledgement
+events without blocking the page. An offline Edge check adds and removes a
+virtual file, receives both original window notifications, acknowledges and
+rearms the watcher, then stops all six workers. It records zero remaining
+native allocations, event/notification/thread handles or waits, and no requests
+after module loading. The original `41c010` notification dispatcher composes
+scene, toy, clothing and breed catalog refreshes, preserving original scanning,
+filtering, sorting, dirty flags and acknowledgement order. Adopted-pet refresh
+remains an explicit dependency. Scene requests through `4ceb10` translate and look up names,
+update the pending intrusive reference and leave activation to the update loop.
+
+The Family Room interaction fixture uses the full `4a9ac0` physics coordinator,
+Area motion, surface-map sampling and ledge queries. All three modes pass a
+mouse lift and native release, followed by 20 full world updates through flight,
+landing, rolling and stable zero speed in Node and offline Edge. Canvas and
+original Web Audio remain active after resource loading. This establishes a
+bounded throw interaction; sustained autonomous behavior requires further
+integration.
+
+Shared-heap prediction uses `native-script-sprite-clone.js`: `47c550` allocates
+and constructs the actual ScriptSprite snapshot, `47c5e0` copies its base
+history vectors, raw state, BallStates, references and shared stack pointers,
+and `47c5d0` restores through that same assignment. Flag 135 selects either
+the source active-stack cursor or all eleven full StackState snapshots. Restore
+reads the live destination snapshot flag. Destruction skips shared stack
+ownership, releases retained resources and frees only owned storage. Alignment
+requests store and read their increments and accumulators as binary32 bytes.
+State 18's proximity and attachment coordinators compose this runtime with
+actual held references, BallState attachment rows and carried-pet relationships.
+All three modes pass original Brush pickup, exact following of the pet's
+movement, three held world updates, native drop and post-drop rendering in
+Node and offline Edge. Mode 1 additionally passes Plan 64 from phase 0 through
+the complete approach and attachment sequence. Retained frame copies and
+rendering share canonical row identities across geometry adapters.
+
+State 1 routes object sound and use events through the original Family toy and
+Case tables. `Case::Used` (`4e2de0..4e2f6b`) plays its selected response sound,
+queries actual toy children when the open-case chance succeeds, moves the
+selected toy into the current scene, and applies the original toy and Case
+velocity impulses. Its tests preserve the captured CRT random import, live
+object tables, predicate/vector cleanup and reused automatic output storage.
+The Case's inherited `4a8ce0` sound-event handler also retains events for which
+the original material table selects no sound.
+
+Ledge and sharpening plans now use their complete native coordinators in the
+shared goal/state dispatch. The source ranges below include the final return
+and exclude alignment bytes; registry numbers are decimal.
+
+| Registry entry | Original coordinator | Implementation |
+| --- | --- | --- |
+| Plan 5, BeOnLedge | `5537e0..553ed8` | [native-plan-be-on-ledge.js](../web/native-plan-be-on-ledge.js) |
+| Plan 78, SharpenClaws | `567440..567a7a` | [native-plan-sharpen-claws.js](../web/native-plan-sharpen-claws.js) |
+| State 6, turn | `5277f0..5278d2` | [native-pet-state-turn.js](../web/native-pet-state-turn.js) |
+| State 43, ledge entry | `5215e0..521791` | [native-pet-state-ledge-entry.js](../web/native-pet-state-ledge-entry.js) |
+| State 44, wall jump | `521840..521a42` | [native-pet-state-wall-jump.js](../web/native-pet-state-wall-jump.js) |
+| State 47, ledge jump | `5224a0..5227cf` | [native-pet-state-ledge-jump.js](../web/native-pet-state-ledge-jump.js) |
+| State 48, on ledge | `5228b0..523e36` | [native-pet-state-on-ledge.js](../web/native-pet-state-on-ledge.js) |
+
+The plans retain weak ledge references, sprite targets, actual candidate vectors
+and native manager transitions. Ledge actions `+640/+6a8/+6ac/+6f8` preserve
+occupant-vector growth and retirement, reference assignment and reset-before-state
+ordering. Their utility-point helper `+52c` and approach query `+74c` use live
+Shell bounds and the shared CRT stream. State 47's `+3d4` helper preserves the
+held-target facing intervals, model-ball point, relative target point and their
+signed difference. Wall-jump viewport interruption retains its original alert,
+flag, reset and manager-notification order.
+
+State 48 includes ordinary action selection, goal 32's toy-drop phases, goal
+85's Sink query and drinking phases, recent-event handling, and exit cleanup.
+Its ledge occupancy counter belongs to the retained `+367c` target. Temporary
+sprite references and borrowed pointer vectors have separate lifetimes; native
+exceptions unwind constructed owners, while missing host implementations retain
+the completed prefix. Prediction captures the original dispatch table and
+pending target coordinates before child callbacks. Ordinary ledge choices also
+retain the captured CRT import. The complete `+51c` fall-point helper at
+`523e50..523ee0` uses one shared point through model-ball lookup, facing offset
+and the live Area floor query, and leaves the caller output untouched when the
+point is rejected.
+
+The reached Family Room foreground `+1e4` query is its original seven-byte
+`10002a40` body reading BYTE `+3c60`. Friendly posture `+3b8` dispatches through
+[the verified breed implementations](../web/native-breed-friendly-expression.js),
+including Calico/Mutt random targets and the Alley Cat trait update. Canonical
+Pet/Cat/Dog tables retain `4b74d0`; breed overrides are not replaced with that
+base body. Complete-body hashes, registry descriptors and common slots across
+all 32 original breeds are pinned in
+[test_native_goal_ledge_sharpen.py](../tests/test_native_goal_ledge_sharpen.py).
+Shared-heap regressions cover Sink selection, retained ledges, event replacement,
+allocation failure, captured callbacks and the unchanged-output fall-point
+branch. These integrations still fail explicitly at unrecovered state or child
+virtual dispatch; they do not establish coverage of every ledge interaction.
+
 The contained browser windows supply client-to-workspace coordinates and client
 rectangles to the native input wrapper. Placement and maximization use the same
 live geometry as window rendering; native POINT/RECT storage and the input
@@ -357,8 +525,10 @@ Sound resource transport provides all1,225 original WAV rows through
 sound module vector is shared heap storage, ordered common, dog, cat; WAV
 fallback reads it before the general resource vector. The reached KPLAY1 path
 loads original data and passes WaveFile conversion, cache selection and
-buffer preparation. The browser mono IMA conversion matches Windows ACM,
-including its treatment of the partial final block. `browser-audio-platform.js`
+buffer preparation. Browser mono IMA conversion to PCM8/PCM16 matches Windows
+ACM, including its treatment of partial final blocks. MS-ADPCM conversion to
+PCM16 matches Windows for all 104 original compressed sounds; PCM8 seed-sample
+behavior is also covered by Windows comparisons. `browser-audio-platform.js`
 owns actual PCM buffers and Web Audio playback; an Edge test composes the
 recovered mixer, WaveFile copy, selector, buffer Lock/Unlock and Play with real
 audio rendering. The permanent `check_native_world_audio_browser.py` regression
@@ -4052,7 +4222,7 @@ field-specific copy at `0x47c5e0`. The base copy restores rectangle, invalidatio
 flags and regions without invoking setters; its bulk copy covers
 `+0x1cc..+0x306f`, including channels, counters and positional state. BallStates
 are copied separately and resource/queue objects remain shared. Consequently,
-the JS restore keeps the channels captured when the surviving snapshot was
+the prototype renderer's restore keeps the channels captured when the surviving snapshot was
 created but discards their predicted stepping, restores its cursor, pose,
 counters, cues, actor-owned block bookkeeping and actual rectangle, and retains
 shared group changes and derived auxiliary rectangle/`field3bcc` effects.

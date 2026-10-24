@@ -11,7 +11,7 @@ from unittest.mock import patch
 from petz.assets import AssetError, AssetStore
 from petz.native_state_name_resources import (
     STATE_NAME_BUNDLE_FILE, decode_state_name_resources, extract_state_name_resources,
-    native_state_name_sources,
+    native_state_name_sources, MOUSE_STATE_NAME_SOURCES,
 )
 from petz.native_application_string_inventory import APPLICATION_STRING_SOURCES
 
@@ -52,7 +52,7 @@ class OriginalStateNameBundleTests(unittest.TestCase):
 
     def test_original_raw_nul_names_and_complete_resource_hashes(self):
         local, global_names = decode_state_name_resources(self.bundle)
-        self.assertEqual((len(local), len(global_names), len(self.bundle)), (2249, 1125, 124391))
+        self.assertEqual((len(local), len(global_names), len(self.bundle)), (2249, 1125, 125034))
         self.assertEqual(sha256(local).hexdigest(),
                          "e223d20f75f8a62943ae24d4e8bbb40e3e2ad394dedf3f263fbe131eb0ed6511")
         self.assertEqual(sha256(global_names).hexdigest(),
@@ -96,7 +96,7 @@ class OriginalStateNameBundleTests(unittest.TestCase):
             (root / STATE_NAME_BUNDLE_FILE).write_bytes(self.bundle)
             with patch.object(AssetStore, "pe", side_effect=AssertionError("No executable access")):
                 packet = native_state_name_sources(fixture_store(root))
-            self.assertEqual(packet["format"], "petz-native-state-names-v2")
+            self.assertEqual(packet["format"], "petz-native-state-names-v3")
             self.assertEqual(packet["source"], "Petz 5.exe")
             self.assertEqual(packet["sourceSha256"],
                              "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab")
@@ -119,13 +119,19 @@ class OriginalStateNameBundleTests(unittest.TestCase):
         self.assertEqual(len(original), 97)
         self.assertEqual(sum(row.size for row in original), 120972)
         packet = native_state_name_sources(self.store)
-        self.assertEqual(len(packet['resources']), 99)
+        self.assertEqual(len(packet['resources']), 101)
         for row, expected in zip(packet['resources'][2:], APPLICATION_STRING_SOURCES):
             kind, name, offset, size, checksum = expected
             source = pe.get(kind, name)
             self.assertEqual(base64.b64decode(row['encoded']), source)
             self.assertEqual((row['offset'], row['size'], row['sha256']), (offset, size, checksum))
             self.assertEqual(sha256(source).hexdigest(), checksum)
+        for row, expected in zip(packet['resources'][-2:], MOUSE_STATE_NAME_SOURCES):
+            kind, name, offset, size, checksum = expected
+            self.assertEqual(base64.b64decode(row['encoded']), pe.get(kind, name))
+            self.assertEqual((row['offset'], row['size'], row['sha256']), (offset, size, checksum))
+        previous = bytearray(self.bundle[:-643]); previous[12] = 2
+        self.assertEqual(decode_state_name_resources(bytes(previous)), decode_state_name_resources(self.bundle))
         legacy = bytearray(self.bundle[:3419]); legacy[12] = 1
         self.assertEqual(decode_state_name_resources(bytes(legacy)), decode_state_name_resources(self.bundle))
 

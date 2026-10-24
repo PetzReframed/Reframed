@@ -7,6 +7,12 @@ import {createNativePetActionViewport} from './native-pet-action-viewport.js';
 import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativeFudgerControls} from './native-fudger-controls.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
+import {isNativeCaseTable} from './native-case-construction.js';
+import {createNativeCasePhases} from './native-case-phases.js';
 //State1 descriptor5be0f8,504250..504d6a. Recovered entry/exit, ordinary
 //playback and common completion; nontrivial event branches remain explicit.
 export function createNativePetStateAction(world){
@@ -16,7 +22,13 @@ export function createNativePetStateAction(world){
  function execute(actor,enter,exit){
   const heap=nativeRuntimeMemoryFor(actor);if(!heap)fail('shared actor');const s=actor.execution,raw=heap.registerStackStorage(new Uint8Array(0x1b8)),views=createNativeHeapRecordViews(heap,raw),result=views.record(0x5c,4);
   const v=(owner,slot,...args)=>{const table=owner.execution.field0;if(world.invokeNativePetActionStateVirtual!==undefined)return call('invokeNativePetActionStateVirtual',owner,table,slot,...args);
-   if(owner!==actor)return call('invokeUnknownNativePetActionStateVirtual',owner,table,slot,...args);
+   if(owner!==actor){
+    if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(owner,table,slot,...args);
+    if([0x2a8,0x274].includes(slot)&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeFamilyRoomToyPhases(world).virtual(owner,table,slot,...args);
+    if([0x2a8,0x274].includes(slot)&&isNativeCaseTable(table))return createNativeCasePhases(world).root(owner,table,slot,...args);
+    if(world.invokeUnknownNativePetActionStateVirtual===undefined)fail(`invokeUnknownNativePetActionStateVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
+    return call('invokeUnknownNativePetActionStateVirtual',owner,table,slot,...args);
+   }
    if(slot===0x8b8)return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
    if(slot===0x4e8)return createNativePetActionViewport(world).adjust(actor);
    if(slot===0x600)return createNativePetAreaExit(world).invoke(actor,actor,table,slot,...args);

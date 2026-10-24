@@ -1,3 +1,4 @@
+import {createNativeStackEffects} from './native-stack-effects.js';
 import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import { resolveNativeStack } from "./native-stack-storage.js";
@@ -45,7 +46,7 @@ export const NATIVE_STACK_BLOCK_OPCODES = Object.freeze([
   0x40000057, 0x40000058, 0x40000059, 0x4000005a,
 ]);
 
-export function createNativeStackBlocks(actor, world) {
+export function createNativeStackBlocks(actor, world, evaluateCondition) {
   const fail = message => { throw new Error(`Native stack blocks ${message}.`); };
   const integer = (value, name) => {
     if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) {
@@ -63,6 +64,8 @@ export function createNativeStackBlocks(actor, world) {
     return record(resolveNativeStack(data, data.activeStack), "active stack");
   };
   const call = (name, ...args) => {
+    if(name==='evaluateStackCondition'&&world?.[name]===undefined&&evaluateCondition!==undefined)return evaluateCondition(args[1],args[2]);
+    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)&&name==='skipStackLoop')return createNativeStackEffects(actor,world).skipToEndOfLoop(args[1]);
     if (world?.[name] === undefined && nativeRuntimeMemoryFor(actor) && ["getStackPlaybackOtherPet", "notifyStackPlaybackOtherPet"].includes(name))
       return createNativeScriptSpriteSelection(world).hostServices[name](...args);
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);

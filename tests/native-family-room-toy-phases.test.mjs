@@ -115,3 +115,20 @@ test('toy cursor grab and release maintain actual holder and global intrusive re
  assert.equal(api(actor,s.field0,0x220,null,0),null);assert.equal(reads,4);assert.equal(s.field3b6c,17);assert.equal(s.field3c58,null);assert.equal(world.global66a088.fieldc,null);assert.equal(world.global66a088.field4,world.global66a088);assert.equal(s.field3c2c.field4,s.field3c2c);assert.equal(s.field3c4c.field4,s.field3c4c);
 });
 test('Post scratch and Picture hit preserve their original eight/three sound choices',()=>{for(const[kind,event,expected]of[['post',8,7],['picture',5,1]]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cac),inventory[0]),table=actor.execution.field0;world.getNativeFamilyRoomToySoundStackBytes=(_a,n)=>{assert.equal(n,20);return new Uint8Array(n);};world.nextRandom=()=>28;world.invokeNativeFamilyRoomToyUpdateVirtual=(a,t,slot,out,...args)=>{assert.equal(t,table);assert.equal(slot,0x2a4);assert.deepEqual(args,[expected,0,100,0,0]);};createNativeFamilyRoomToyPhases(world).soundEvent(actor,kind,event);assert.equal(heap.stackDiagnostics().frames,0);}});
+
+test('Clock cycle sound writes all five shared result words while subsequent rectangle reuses first four',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cac),inventory[0]),s=actor.execution;
+ const film=world.allocateNativePetConstruction(0x150);Object.defineProperty(film,'field112',{value:5});s.field3c24=film;s.field3c80=1;const b=heap.bytes(actor),d=new DataView(b.buffer,b.byteOffset,b.length);d.setInt16(0x3c78,5,true);
+ let storage,sound=0;world.getNativeClockUpdateStackBytes=()=>storage=new Uint8Array(24).fill(0xa5);world.runNativeFamilyRoomToyBaseUpdate=()=>{};
+ world.invokeNativeFamilyRoomToyUpdateVirtual=(_a,_t,slot,...args)=>{if(slot===0x21c)return null;if(slot===0x28)return{field0:0,field4:0};if(slot===0x2a4){const out=heap.bytes(args[0],0,20);assert.equal(out.byteOffset,storage.byteOffset+4);assert.deepEqual(args.slice(1),[4,0,100,0,0]);out.fill(0x37);sound++;}};
+ world.getNativeClockUpdateRectangle=()=>({field0:1,field4:2,field8:4,fieldc:6});world.nextUnixTime=()=>123;world.localtime=()=>({field4:1});
+ createNativeFamilyRoomToyPhases(world).clock(actor);assert.equal(sound,1);assert.ok(storage.subarray(20).every(v=>v===0x37));assert.equal(heap.stackDiagnostics().frames,0);
+});
+
+test('Brush direct draw passes one live member rectangle as both clipping and bounds',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),inventory.find(m=>m.container==='Toyz/Blue Dog Brush.toy')),s=actor.execution,table=s.field0,destination={};
+ s.field140=17;s.field144=21;s.field148=63;s.field14c=40;s.field3c24={fieldc:1,field112:4};
+ world.drawNativeBitmap=(film,frame,target,bounds,clip,color)=>{assert.ok(bounds===clip);assert.ok(target===destination);assert.equal(frame,4);assert.equal(color,253);assert.equal(bounds.field0,17);s.field140=29;assert.equal(bounds.field0,29);assert.equal(heap.bytes(bounds).byteOffset,heap.bytes(actor).byteOffset+0x140);return 73;};
+ assert.equal(createNativeFamilyRoomToyPhases(world).invoke(actor,table,0x70,destination,2),73);
+ assert.throws(()=>createNativeFamilyRoomToyPhases(world).invoke(actor,{...table},0x70,destination,0),/invokeUnknownNativeFamilyRoomToyDrawing/);
+});

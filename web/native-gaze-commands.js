@@ -1,7 +1,8 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeGazeTargets} from './native-gaze-targets.js';
-import {clearNativeReferenceTarget} from './native-reference-link.js';
+import {clearNativeReferenceTarget,createNativeReferenceLink} from './native-reference-link.js';
+import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
 import { createNativeFudgerControls } from "./native-fudger-controls.js";
 
 // Read-only original Petz 5.exe SHA256:
@@ -73,10 +74,13 @@ export function createNativeGazeCommands(actor, world) {
     if (typeof value !== "string" || value.length === 0) fail(`requires ${name} node/key`);
     return value;
   };
-  const sprite = value => value === null ? null : key(value, "sprite");
+  const sprite = value => nativeRuntimeMemoryFor(actor)
+    ? value === null || value === 0 ? null : record(value,"sprite")
+    : value === null ? null : key(value, "sprite");
   const state = () => record(actor?.execution, "actor.execution");
   const call = (name, ...args) => {
     if (world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)) {
+      if(name==="resolveGazeSprite")return createNativeScriptSpriteSelection(world).invoke(actor,state().field0,0x118,args[1]);
       const invoke=(table,slot,...values)=>{
         if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)){
           const targets=createNativeGazeTargets(actor,world);
@@ -173,6 +177,10 @@ export function createNativeGazeCommands(actor, world) {
     state()[targetField] = null;
   };
   const assign = (offset, target) => {
+    if(nativeRuntimeMemoryFor(actor)){
+      const scoped=new Proxy(world,{get(object,name){const value=Reflect.get(object,name,object);if(value!==undefined)return typeof value==='function'?value.bind(world):value;if(name==='resolveReferenceLinkHead')return(resource,adjusted)=>(resource.execution??resource)[`field${adjusted.toString(16)}`];}});
+      createNativeReferenceLink(scoped).assign(state()[`field${Number(offset).toString(16)}`],target);return;
+    }
     const targetField = layouts[offset][2];
     if (target === sprite(state()[targetField])) return;
     unlink(offset);
@@ -209,7 +217,7 @@ export function createNativeGazeCommands(actor, world) {
     }
     if (opcode === 0x4000003d || opcode === 0x40000041) {
       const value = operand();
-      state()[opcode === 0x4000003d ? "field3044" : "field3048"] =
+      state()[opcode === 0x4000003d ? "field3044" : nativeRuntimeMemoryFor(actor)?"flag3048":"field3048"] =
         opcode === 0x40000041 ? Number(value !== 0) : value;
       return true;
     }
@@ -237,7 +245,7 @@ export function createNativeGazeCommands(actor, world) {
       if (sprite(state().field3384) === null) {
         assign("0x3378", sprite(call("resolveGazeSprite", actor, 1)));
       }
-      state().field3034 = Number(opcode === 0x4000001c);
+      state()[nativeRuntimeMemoryFor(actor)?'flag3034':'field3034'] = Number(opcode === 0x4000001c);
     } else if (opcode === 0x4000001d) {
       controls.setAimTarget(0x408, (-signed(state().field31f8, "field31f8")) | 0);
       controls.setAimTarget(0x4c0, 0);

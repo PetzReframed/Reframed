@@ -1,6 +1,7 @@
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
-import { createNativeReferenceLink } from "./native-reference-link.js";
+import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "./native-reference-link.js";
+import { createNativeRetainedVector, nativeBallStateCapacity } from './native-retained-vector.js';
 
 // Original Petz 5.exe (8679424 bytes), SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -46,7 +47,8 @@ import { createNativeReferenceLink } from "./native-reference-link.js";
 // assignBallStateReference(destinationRecord, resource)              [481e80]
 // linkBallStateResource(link, vtable, resource, signedAdjustedOffset) [vtable+4]
 // destroyRetainedReference(record, 0)                               [vtable+8]
-// Helpers own their native mutations; no guessed resize/assignment defaults.
+// Shared heap actors compose the recovered retained-vector and link bodies.
+// Non-heap projections continue to require the explicit hooks above.
 // adjustedOffset is (0x130 + resource.field130.field4)|0, relative to resource.
 // Hooks retain the world receiver; returned promises are rejected.
 const fail = message => { throw new Error(`Native frame reference requires ${message}.`); };
@@ -81,7 +83,10 @@ const allocation = value => {
   if (value === null || Array.isArray(value)) return value;
   const memory = nativeRuntimeMemoryFor(value);
   if (!memory) fail("reference allocation or null");
-  const bytes = memory.bytes(value);
+  const owner = memory.owner(value), pointer = memory.bytes(value);
+  if (pointer.byteOffset !== owner.byteOffset) fail('base retained array allocation');
+  value = owner;
+  const bytes = memory.bytes(owner);
   if (retainedViews.has(value)) return retainedViews.get(value);
   const views = createNativeHeapRecordViews(memory, value);
   const result = Array.from({ length: Math.floor(bytes.length / 16) }, (_, index) => {
@@ -94,6 +99,45 @@ const allocation = value => {
   return result;
 };
 const entry = (storage, index) => object(allocation(storage)?.[index], `reference record ${index}`);
+
+const heapWorlds = new WeakMap();
+function frameWorld(memory, world) {
+  if (!world || !nativeRuntimeMemoryFor(memory)) return world;
+  if (heapWorlds.has(world)) return heapWorlds.get(world);
+  const lists = new WeakMap();
+  const list = value => {
+    if (lists.has(value)) return lists.get(value);
+    const view = {get field0() {return allocation(value.field0);}, set field0(rows) {value.field0=rows;},
+      get field4() {return value.field4;}, set field4(n) {value.field4=n;},
+      get field8() {return value.field8;}, set field8(n) {value.field8=n;}};
+    lists.set(value,view);return view;
+  };
+  const destroy = (ref, flags) => {
+    if (ref.field0 !== NATIVE_REFERENCE_LINK_VTABLE) fail('destroyRetainedReference for captured table');
+    return links.destroy(ref,flags);
+  };
+  const services = {
+    allocateRetainedReferences: size => allocation(call(world,'allocateNativePetConstruction',size)),
+    freeRetainedReferences: rows => call(world,'freeNativePetConstruction',rows),
+    ballStateCapacity: nativeBallStateCapacity,
+    resizeBallStateReferences: (value,capacity) => vectors.resize(list(value),capacity),
+    constructBallStateReferences: (_value,rows,start,count) => vectors.construct(rows,start>>>0,count),
+    destroyBallStateReferences: (_value,rows,start,count) => {for(let i=0;i<(count>>>0);i++)destroy(rows[start/16+i],0);},
+    assignBallStateReference: (ref,resource) => links.assign(ref,resource),
+    destroyRetainedReference: destroy,
+    resolveReferenceLinkHead: (resource,relative) => (resource.execution??resource)[key(relative)],
+    linkBallStateResource(ref,table,resource,relative) {
+      if (table !== NATIVE_REFERENCE_LINK_VTABLE) fail('linkBallStateResource for captured table');
+      links.link(ref,call(scoped,'resolveReferenceLinkHead',resource,relative));
+    },
+  };
+  const scoped = new Proxy(world,{get(target,name) {
+    const value=Reflect.get(target,name,target);
+    return value===undefined?services[name]:typeof value==='function'?value.bind(world):value;
+  }});
+  const links=createNativeReferenceLink(scoped),vectors=createNativeRetainedVector(scoped);
+  heapWorlds.set(world,scoped);return scoped;
+}
 
 // Offsets identify BallState starts within the supplied raw memory objects.
 export function nativeBallStatesEqualRaw(left, leftOffset, right, rightOffset) {
@@ -109,6 +153,7 @@ export function nativeBallStatesEqualRaw(left, leftOffset, right, rightOffset) {
 // Even a null retained pointer faults only after the zero stores and restore.
 export function clearNativeBallStateRaw(memory, stateOffset, world) {
   object(memory, "state memory"); offset(stateOffset);
+  world = frameWorld(memory, world);
   const retained = memory[key(stateOffset + 0xe4)];
   for (let i = 0; i < 0x134; i += 4) memory[key(stateOffset + i)] = 0;
   memory[key(stateOffset + 0xe4)] = retained;
@@ -126,6 +171,7 @@ export function clearNativeBallStateRaw(memory, stateOffset, world) {
 export function copyNativeBallStateRaw(destination, destinationOffset, source, sourceOffset, world) {
   object(destination, "destination memory"); object(source, "source memory");
   offset(destinationOffset); offset(sourceOffset);
+  world = frameWorld(destination, world);
   const retained = object(destination[key(destinationOffset + 0xe4)], "destination reference list");
   for (let i = 0; i < 0x134; i += 4) {
     destination[key(destinationOffset + i)] = word(source, sourceOffset + i);

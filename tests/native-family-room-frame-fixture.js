@@ -23,6 +23,12 @@ export async function runNativeFamilyRoomFrameFixture({tickCount=1,createDisplay
   world.getNativeDoorChildrenStackBytes=size=>new Uint8Array(size).fill(0xa5);
   world.getNativeBrushUpdateStackBytes=(_actor,size)=>new Uint8Array(size).fill(0xa5);
   world.getNativeFamilyRoomWatchFireStackBytes=size=>new Uint8Array(size).fill(0xa5);
+  world.getNativePickUpPlanStackBytes=size=>new Uint8Array(size).fill(0xa5);
+  world.getNativePetPickupApproachStackBytes=(_actor,size)=>new Uint8Array(size).fill(0xa5);
+  world.getNativeBounceDockStackBytes=(_actor,size)=>new Uint8Array(size).fill(0xa5);
+  world.getNativePickupStateStackBytes=(_actor,size)=>new Uint8Array(size).fill(0xa5);
+  world.getNativePickupAttachmentStackBytes=(_actor,size)=>new Uint8Array(size).fill(0xa5);
+  for(const name of ['AlpoPhysics','AlpoPhysicsArea','AlpoPhysicsOrder'])world[`getNative${name}StackBytes`]=(_receiver,size)=>new Uint8Array(size).fill(0xa5);
   const before=actor.execution.field3e1c,beforeWorld=shell.field368,update=createNativeWorldUpdate(shell,world),stackBefore=heap.stackDiagnostics().frames;
   for(let i=0;i<tickCount;i++){
    try{update.update();}catch(error){error.message=`Family Room tick ${i+1}: ${error.message}`;throw error;}

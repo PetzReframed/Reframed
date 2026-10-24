@@ -19,3 +19,5 @@ test('Edible initialization preserves original resource, range, virtual capture 
  const data=new DataView(f.heap.bytes(f.actor).buffer);for(const offset of [0x350,0x1e0,0x298]){assert.equal(data.getInt32(offset+0x14,true),-128);assert.equal(data.getInt32(offset+0x18,true),128);}
  assert.equal(s.field31cc,9);assert.equal(s.field31f4,11);
 });
+
+test('Edible automatic frame releases on native failure and retains diagnostic prefix',()=>{for(const native of [true,false]){const f=fixture(),error=Object.assign(Error('virtual'),native?{nativeCode:4}:{});f.world.getNativeEdibleInitializationScratch=(_a,n)=>new Uint8Array(n);f.world.invokeNativeEdibleInitializationVirtual=()=>{throw error;};assert.throws(()=>f.api.initialize(f.actor,Uint8Array.of(0),1),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}});

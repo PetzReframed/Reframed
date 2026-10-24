@@ -78,3 +78,5 @@ test('ENV sequence publishes the real derived actor before session allocation an
   assert.equal(createNativeAdoptionSpriteInitialization(world).createEnvironmentSprite(module), captured);
   assert.equal(world.global66aacc, null);
 });
+
+test('InitAdpt owns raw automatic bytes on success and native failure while borrowed frame survives',()=>{for(const failing of [false,true]){const f=fixture(),error=Object.assign(Error('native load'),{nativeCode:9});f.memory.releaseStackStorage(f.scratch);f.world.getNativeAdoptionInitializationScratch=(_a,n)=>new Uint8Array(n).fill(0xcc);if(failing)f.world.loadNativePetz5Filmstrip=()=>{throw error;};if(failing)assert.throws(()=>f.api.initialize(f.actor,1000),e=>e===error);else f.api.initialize(f.actor,1000);assert.equal(f.memory.stackDiagnostics().frames,0);}const f=fixture();f.api.initialize(f.actor,1000);assert.equal(f.memory.stackDiagnostics().frames,1);});

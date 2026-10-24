@@ -164,7 +164,7 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
   Object.assign(world, {
     getGlobalBallGroupMaster: () => world.global663150,
     findResource(module, name, type) {
-      if (module === names.module) return type.toUpperCase() === 'STBL' ? names.hostServices.findResource(module, name, type) : null;
+      if (module === names.module) return String(type).toUpperCase() === 'STBL' ? names.hostServices.findResource(module, name, type) : null;
       const found = provider.hostServices.findResource(module, name, type);
       if (found && String(name).toUpperCase() === 'RAW_AC' && String(type).toUpperCase() === 'LNZ') rawLnzResolutions.push(found);
       return found;

@@ -39,7 +39,13 @@ export function createNativeScriptCallbacks(actor, world) {
     integer(type, "callback type");
     if (type === 0) return integer(call("percentChance", integer(parameter, "callback parameter")), "callback return", 4294967295) & 255;
     if (type === 1) return integer(call("canSoundAdult"), "callback return", 4294967295) & 255;
-    if (type === 2) return Number(integer(call("getScriptCallbackGlobals")?.field30, "globals.field30") === 0);
+    if (type === 2) {
+      const area = call("getScriptCallbackGlobals")?.field30;
+      //57e269..57e270 tests the Area pointer, including shared-heap projections.
+      if (area === null) return 1;
+      if (typeof area === "object") return 0;
+      return Number(integer(area, "globals.field30") === 0);
+    }
     return 0;
   }
   return { handleBaseCallbacks, handlePetCallbacks };

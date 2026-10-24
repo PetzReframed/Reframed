@@ -14,7 +14,7 @@ function fixture(count=1){
  const api=createNativeBallzDrawing(world),run=()=>api.draw(actor,ballz,destination,bounds,state);
  const word=(p,o,v)=>{const bytes=heap.bytes(p);new DataView(bytes.buffer,bytes.byteOffset,bytes.length).setInt16(o,v,true);};
  const byte=(p,o,v)=>{heap.bytes(p)[o]=v;};
- return {heap,world,ballz,model,state,frame,shell,events,points,bounds,api,run,word,byte};
+ return {heap,world,ballz,model,state,frame,shell,retained,events,points,bounds,api,run,word,byte};
 }
 test('empty drawing bounds still acquire actual Cartesian state before returning',()=>{
  const f=fixture();f.bounds.field8=10;f.run();assert.deepEqual(f.events,['Cartesian']);
@@ -39,5 +39,18 @@ test('later temporary initialization error preserves native absence of destructo
  const f=fixture(0);f.byte(f.state,0xe8,1);const free=f.world.freeNativePetConstruction;let freed=0;
  f.world.freeNativePetConstruction=p=>{freed++;free(p);};f.world.initializeNativeSurfacePlatform43d970=()=>{throw Object.assign(new Error('platform failure'),{nativeCode:9});};
  assert.throws(f.run,/platform failure/);assert.equal(freed,0);
+});
+
+test('attached ball drawing indexes the full retained array when its pointer resolves to a narrow first-row view',()=>{
+ for(const offset of [0,8]){const f=fixture(2),raw=f.world.allocateNativePetConstruction(offset+32),views=createNativeHeapRecordViews(f.heap,raw),first=views.record(offset,16),resource=f.world.allocateNativePetConstruction(4),table={address:0x1234};
+  f.heap.writePointer(f.retained,0,first);f.retained.field4=2;assert.equal(f.heap.bytes(f.heap.readPointer(f.retained,0)).length,16);
+  f.heap.writePointer(raw,offset+28,resource);f.heap.writePointer(resource,0,table);f.byte(f.model,0x35cd,1);let drawn=0;
+  f.world.invokeNativeBallzDrawingVirtual=(actor,value,captured,slot,destination,part)=>{assert.equal(value,resource);assert.equal(captured,table);assert.equal(slot,0x70);assert.equal(part,0);drawn++;};
+  f.run();assert.equal(drawn,1);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+test('attached ball lookup still rejects an index beyond the owned array allocation',()=>{
+ const f=fixture(2),raw=f.world.allocateNativePetConstruction(16),first=createNativeHeapRecordViews(f.heap,raw).record(0,16);f.heap.writePointer(f.retained,0,first);f.retained.field4=2;f.byte(f.model,0x35cd,1);
+ assert.throws(f.run,/in-bounds pointer access/);
 });
 

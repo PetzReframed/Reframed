@@ -1,4 +1,6 @@
+import {isNativeBreedHostVtable} from './native-breed-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import { createNativeReferenceLink } from './native-reference-link.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
@@ -20,8 +22,8 @@ export function nativeStartupNonpetId(target) {
 export function castNativeStartupArea(host, world) {
   if (nil(host)) return null;
   const table = record(host).field0;
-  if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || table === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeAdoptionAreaTable(table) || isNativeFamilyRoomAreaTable(table)) return host;
-  if (table === NATIVE_UPDATE_INTERFACE_VTABLE || table === NATIVE_CURSOR_TABLES.update) return null;
+  if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || table === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeAdoptionAreaTable(table) || isNativeFamilyRoomAreaTable(table) || isNativeEditorAreaTable(table)) return host;
+  if (isNativeBreedHostVtable(table) || table === NATIVE_UPDATE_INTERFACE_VTABLE || table === NATIVE_CURSOR_TABLES.update) return null;
   if (typeof world.castNativeAreaHost !== 'function') fail('castNativeAreaHost for unknown Host RTTI');
   const result = world.castNativeAreaHost(host);
   if (result?.then) fail('synchronous castNativeAreaHost');

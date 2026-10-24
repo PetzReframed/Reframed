@@ -250,6 +250,15 @@ export default async function(test, equal, assert) {
     equal(f.state.field2f94, -2147483648);
     equal(f.events.slice(-3), ["hold", "publish", ["queue", ALIGN, END]]);
   });
+  await test("frame update: live snapshot pointers suppress contacts while null pointers retain them", () => {
+    for (const snapshot of [{}, new Uint8Array(16), null]) {
+      const f = fixture([]); f.state.field32ec = snapshot;
+      equal(f.update(), 1);
+      equal(f.events.includes("constraints"), snapshot === null);
+      equal(f.events.some(e => Array.isArray(e) && e[0] === "contacts"), snapshot === null);
+      assert(f.events.includes("publish"));
+    }
+  });
   await test("frame update: target uses two live point queries and half-open bounds for bit two", () => {
     for (const [x, y, expected] of [[0, 0, 3], [9, 9, 3], [10, 9, 1], [9, 10, 1], [-1, 2, 1]]) {
       const f = fixture([]);

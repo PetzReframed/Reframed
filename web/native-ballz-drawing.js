@@ -1,3 +1,5 @@
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
 import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
 import {createNativeBallzIris} from './native-ballz-iris.js';
 import {createNativeBallzPaint} from './native-ballz-paint.js';
@@ -27,8 +29,14 @@ export function createNativeBallzDrawing(world){
  const i=(p,o)=>data(p).getInt32(o,true), w=(p,o)=>data(p).getInt16(o,true), b=(p,o)=>data(p).getUint8(o);
  const ptr=(p,o)=>nativeRuntimeMemoryFor(p).readPointer(p,o);
  const set=(p,o,v)=>data(p).setInt32(o,v,true);
- const resource=(state,index)=>{const retained=ptr(state,0xe4);if(index>=i(retained,4))return null;return ptr(ptr(retained,0),index*16+12);};
- const invoke=(actor,p,slot,...args)=>call('invokeNativeBallzDrawingVirtual',actor,p,ptr(p,0),slot,...args);
+ const resource=(state,index)=>{
+  const retained=ptr(state,0xe4);if(index>=i(retained,4))return null;
+  const rows=ptr(retained,0),heap=nativeRuntimeMemoryFor(rows),owner=heap.owner(rows);
+  // A native array pointer can resolve to its first reference's narrow view.
+  // Index from that address within the allocation, preserving interior offsets.
+  return heap.readPointer(owner,heap.bytes(rows).byteOffset-owner.byteOffset+index*16+12);
+ };
+ const invoke=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&nativeFamilyRoomToyKind(table)==='brush')return createNativeFamilyRoomToyPhases(world).invoke(p,table,slot,...args);return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
  function allocate(n){const p=call('allocateNativePetConstruction',n);if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native Ballz drawing allocation failure'),{nativeCode:s.code});}
  const geometry=createNativeHeapFrameGeometry(world).hostServices;
  const scoped=new Proxy(world,{get(t,k){return geometry[k]??Reflect.get(t,k,t);}});

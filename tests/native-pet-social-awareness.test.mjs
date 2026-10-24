@@ -8,7 +8,7 @@ import { createNativePetSocialAwareness } from '../web/native-pet-social-awarene
 function fixture() {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
   const shell = { field368: 42 }, events = [];
-  const world = { ...heap.hostServices, getShell: () => shell, global66acf8: null,
+  const world = { ...heap.hostServices, getShell: () => shell, global66acf8: null, global66ab54:null,
     getNativePetSocialStackBytes: n => new Uint8Array(n).fill(0xcc) };
   function actor(id) {
     const raw = heap.hostServices.allocateNativePetConstruction(0x4be4), value = createNativeActorStorage(heap, raw, 'pet'), s = value.execution;
@@ -126,3 +126,5 @@ test('sixtieth tick defaults to actual384 query and retires both nested vectors'
  assert.equal(f.heap.diagnostics().heapAllocations,before);
  assert.equal(f.heap.stackDiagnostics().frames,0);assert.deepEqual(f.events,[]);
 });
+
+test('social candidate defaults compose real target gate, type and relative draw-point children',()=>{const f=fixture();delete f.world.invokeNativePetSocialVirtual;const table=f.pet.execution.field0,out={};assert.equal(f.api.invoke(f.pet,table,0x35c,null),false);assert.equal(f.api.invoke(f.pet,table,0x260),0);assert.equal(f.api.invoke(f.pet,table,0x270,f.other),0);f.other.execution.field3b54=73;assert.equal(f.api.invoke(f.other,f.other.execution.field0,0x18c,36),73);f.api.invoke(f.pet,table,0x318,out,f.other);assert.deepEqual(out,{field0:20,field4:30});assert.equal(f.heap.stackDiagnostics().frames,0);});

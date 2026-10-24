@@ -26,7 +26,7 @@ export function createNativeBannerLoading(world) {
     return result;
   };
   const known = table => isNativePictureFrameBannerTable(table) || isNativeFamilyRoomToyBannerTable(table) || isNativeBreedBannerVtable(table) || isNativeStarterToyBannerTable(table) || isNativeAdoptionBallBannerTable(table) ||
-    [0x5b54cc, 0x5b7604, 0x5b7de4, 0x5b887c, 0x5b9294].includes(table?.address);
+    [0x5b54cc, 0x5b605c, 0x5b7604, 0x5b7de4, 0x5b887c, 0x5b9294].includes(table?.address);
   function loadNativeBreedBanner(actor, member, capturedTable, path, output) {
     if (!known(capturedTable)) return call('invokeUnknownNativeBannerVirtual', actor, member, capturedTable, 8, path, output);
     const heap = nativeRuntimeMemoryFor(actor);

@@ -1,4 +1,12 @@
+import {createNativePetStateOnLedge} from './native-pet-state-on-ledge.js';
+import {createNativePetStateWallJump} from './native-pet-state-wall-jump.js';
+import {createNativePetStateLedgeJump} from './native-pet-state-ledge-jump.js';
+import {createNativePetStateLedgeEntry} from './native-pet-state-ledge-entry.js';
+import {createNativePetStateTurn} from './native-pet-state-turn.js';
+import {createNativePetStateLookAroundAtToys} from './native-pet-state-look-around-at-toys.js';
 import {createNativePetStateCatMoment} from './native-pet-state-cat-moment.js';
+import {createNativePetStateBounceDock} from './native-pet-state-bounce-dock.js';
+import {createNativePetStatePickup} from './native-pet-state-pickup.js';
 import {createNativePetStateAction} from './native-pet-state-action.js';
 import {createNativePetStateLocomotion} from './native-pet-state-locomotion.js';
 import { createNativePetStartupWorldReferences } from "./native-pet-startup-world-references.js";
@@ -93,8 +101,17 @@ export function createNativePetStateDispatch(world) {
     if (descriptor.field0?.address === 0x5be128) return inactive(owner, enter, exit);
     if (descriptor.field0?.address === 0x5bf180) return locomotion(owner, enter, exit);
     if (descriptor.field0?.address === 0x5be0f8) return createNativePetStateAction(world).execute(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bf314) return createNativePetStateOnLedge(world).execute(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bf2d4) return createNativePetStateWallJump(world).execute(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bf304) return createNativePetStateLedgeJump(world).execute(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bf2c4) return createNativePetStateLedgeEntry(world).execute(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bf150) return createNativePetStateTurn(world).execute(owner, enter, exit);
     if (descriptor.field0?.address === 0x5bf170) return createNativePetStateLocomotion(world).execute(owner, enter, exit);
     if (descriptor.field0?.address === 0x5be198) return createNativePetStateCatMoment(world).execute(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bdf4c) return createNativePetStateBounceDock(world).execute(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bdf3c) return createNativePetStatePickup(world).execute(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5be1a8) return createNativePetStateLookAroundAtToys(world).execute(owner, enter, exit);
+    if (world.executeNativeStateVirtual === undefined) throw new Error(`Native pet state dispatch requires executeNativeStateVirtual for state ${index}, table0x${Number(descriptor.field0?.address).toString(16)}.`);
     return call('executeNativeStateVirtual', descriptor, owner, enter, exit);
   }
   return { dispatch };

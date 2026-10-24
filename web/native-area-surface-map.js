@@ -3,6 +3,7 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeRawMemory} from './native-raw-memory.js';
 import {createNativeMemoryLoading} from './native-memory-loading.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
+export const NATIVE_AREA_SURFACE_MAP_TABLE=Object.freeze({address:0x5bc124});
 
 //SurfaceMap4eaff0 binary constructor, XMemory fread4914c0 and4eae90 deletion.
 //Header order: field14, widthfieldc, heightfield10 (signed DWORDs), then
@@ -35,8 +36,14 @@ export function createNativeAreaSurfaceMap(world){
  }
  function construct(raw,path,library){
   const result=storage(raw);
-  result.field8=null;result.fieldc=0;result.field10=0;result.field14=0;result.field18=null;result.field1c=null;result.field4=-1;result.field0={address:0x5bc124};
-  const scratch=call('getNativeAreaSurfaceMapScratch',32),memory=rawOps.construct(scratch,library);
+  result.field8=null;result.fieldc=0;result.field10=0;result.field14=0;result.field18=null;result.field1c=null;result.field4=-1;result.field0=NATIVE_AREA_SURFACE_MAP_TABLE;
+  const supplied=call('getNativeAreaSurfaceMapScratch',32),heap=nativeRuntimeMemoryFor(raw),owner=nativeRuntimeMemoryFor(supplied),owned=owner===null||owner===undefined;
+  if(owned&&(!(supplied instanceof Uint8Array)||supplied.length<32)||!owned&&(owner!==heap||heap.bytes(supplied).length<32))fail('32-byte automatic storage in SurfaceMap heap');
+  const scratch=owned?heap.registerStackStorage(supplied):supplied;
+  try{const value=constructBody(raw,path,library,result,scratch);if(owned)heap.releaseStackStorage(scratch);return value;}catch(error){if(owned&&Number.isInteger(error?.nativeCode))heap.releaseStackStorage(scratch);throw error;}
+ }
+ function constructBody(raw,path,library,result,scratch){
+  const memory=rawOps.construct(scratch,library);
   try{
    const status=world.loadRawMemoryFile===undefined?createNativeMemoryLoading(world).load(memory,path,'rb',0,1):call('loadRawMemoryFile',memory,path,'rb',0,1);
    if(status===0){
@@ -48,6 +55,27 @@ export function createNativeAreaSurfaceMap(world){
   }catch(e){if(Number.isInteger(e?.nativeCode))destruction.destroy(memory);throw e;}
   destruction.destroy(memory);return result;
  }
- function destroy(value,flags=0){const s=storage(value);const first=s.field8;s.field0={address:0x5bc124};free(first);free(s.field18);free(s.field1c);if(flags&1)free(nativeRuntimeMemoryFor(value).owner(value));return value;}
- return {construct,read,destroy};
+ function destroy(value,flags=0){const s=storage(value);const first=s.field8;s.field0=NATIVE_AREA_SURFACE_MAP_TABLE;free(first);free(s.field18);free(s.field1c);if(flags&1)free(nativeRuntimeMemoryFor(value).owner(value));return value;}
+ // SurfaceMap::GetLowestHorizonAt4eb590..4eb60f scans inclusive columns.
+ function lowestHorizon(value,left,right){
+  const s=storage(value),r=call('getShlGlobals').field2ac;
+  const clamp=x=>Math.min(Math.max(x|0,r.field0??r.left),(r.field8??r.right)-1);
+  const divisor=s.field14;if(divisor===0)fail('nonzero native signed DIV divisor');
+  const first=Math.trunc(clamp(left)/divisor),last=Math.trunc(clamp(right)/divisor),rows=view(s.field18);let result=-1;
+  for(let i=first;i<=last;i++)result=Math.max(result,rows.getInt32(i*4,true));
+  return result;
+ }
+ // SurfaceMap virtual8,4eb450..4eb55c, including the original material switch.
+ function bounceAt(value,point,amount){
+  const s=storage(value),r=call('getShlGlobals').field2ac,left=r.field0??r.left,top=r.field4??r.top,right=r.field8??r.right,bottom=r.fieldc??r.bottom;
+  let x=Math.min(Math.max(point.field0,left),right),y=Math.min(Math.max(point.field4,top),bottom);
+  if(x===right)x--;if(y===bottom)y--;
+  const divisor=s.field14;if(divisor===0)fail('nonzero native signed DIV divisor');
+  const index=(Math.imul(Math.trunc(y/divisor),s.field10)+Math.trunc(x/divisor))|0;
+  const material=view(s.field8).getUint8(index);
+  if(material===1||material===2||material===5)return amount*0.005;
+  if(material===3||material===8)return amount*0.01;
+  return 0;
+ }
+ return {construct,read,destroy,lowestHorizon,bounceAt};
 }

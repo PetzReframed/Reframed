@@ -112,7 +112,9 @@ export function createNativeStackEffects(actor, world) {
       const sound = operand(stack);
       if (sound >= 0) candidates.push(sound);
     }
-    if (candidates.length === 0 || integer(state.field32ec, "field32ec") !== 0) return true;
+    if (candidates.length === 0) return true;
+    const snapshot = state.field32ec;
+    if (snapshot !== null && (typeof snapshot === "object" || integer(snapshot, "field32ec") !== 0)) return true;
     const fx = state;
     const sample = randomSample(() => call("nextRandom"));
     const sound = candidates[(sample >> 2) % candidates.length];

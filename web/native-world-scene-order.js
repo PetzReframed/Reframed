@@ -2,6 +2,7 @@ import { createNativeWorldFrameOutput } from './native-world-frame-output.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
+import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 
 //4c1ce0 sorts a Host's sprite vector; it does not resolve physical collisions.
@@ -41,7 +42,7 @@ export function createNativeWorldSceneOrder(world) {
     if (nil(scene)) fail('current scene');
     const table = scene.field0;
     const height = table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib ? 0
-      : call('invokeNativeWorldSceneOrderVirtual', scene, table, 0xc0, left, right);
+      : world.invokeNativeWorldSceneOrderVirtual===undefined?createNativeAlpoPhysicsArea(world).invoke(scene,table,0xc0,left,right):call('invokeNativeWorldSceneOrderVirtual', scene, table, 0xc0, left, right);
     const offset = (height - s.field3c0c) | 0;
     return offset < 0 ? 0 : offset;
   }

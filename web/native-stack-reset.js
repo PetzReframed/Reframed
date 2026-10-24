@@ -1,3 +1,6 @@
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES} from './native-script-sprite-construction.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 import { resolveNativeStack } from "./native-stack-storage.js";
 import { nativeScriptActionRecords, nativeScriptActionWord } from "./native-script-action-storage.js";
@@ -201,7 +204,9 @@ export function createNativeStackReset(actor, world) {
       // x86 loads this BYTE even when the action WORD later makes it irrelevant.
       const flag = integer(state.flag3014, "flag3014", 0, 255);
       if ((index >= 0 && actionRead("field14") !== 0 || flag === 0) && read("field2f94") > 1) {
-        call("resetStack", 0, 5);
+        const table = state.field0; //47e895 captures +84 before the recursive call.
+        if(world?.resetStack===undefined&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)||table===NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES.root||nativeStarterToyKind(table)!==null))invokeResetStack(table,0,5);
+        else call("resetStack", 0, 5);
         return;
       }
     } else if (type !== 2) {
@@ -261,5 +266,10 @@ export function createNativeStackReset(actor, world) {
   }
   const resetStack = (type, flags) => enter(type, flags, true);
   const resetScriptStack = (type, flags) => enter(type, flags, false);
-  return { resetStack, resetScriptStack };
+  function invokeResetStack(table,type,flags){
+    if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address))return resetStack(type,flags);
+    if(table===NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES.root||nativeStarterToyKind(table)!==null)return resetScriptStack(type,flags);
+    return call('invokeUnknownNativeStackReset',table,0x84,type,flags);
+  }
+  return { resetStack, resetScriptStack, invokeResetStack };
 }

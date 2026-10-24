@@ -1,0 +1,80 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeReferenceLink} from './native-reference-link.js';
+import {createNativeAdjectivePredicate,NATIVE_ADJECTIVE_PREDICATE_TABLE} from './native-adjective-predicate.js';
+import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
+import {createNativeFrameUpdate} from './native-frame-update.js';
+import {createNativeMouseStateActivation} from './native-mouse-state-activation.js';
+import {NATIVE_AREA_TABLES} from './native-area-construction.js';
+// Entire embedded Mouse state1,52ad70..52b770. Stack offsets are relative
+// to the original post-prologue ESP; owned arrays retain native unwind order.
+export function createNativeMouseIdleState(world){
+ const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Mouse idle requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Mouse idle requires synchronous ${name}.`);return r;},nil=x=>x===0||x===null,low=x=>(Number(x)&255)!==0;
+ const state=a=>a.execution??a,invoke=(a,t,slot,...args)=>{
+  if(world.invokeNativeMouseActivationVirtual!==undefined)return call('invokeNativeMouseActivationVirtual',a,t,slot,...args);
+  if(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib){
+   if(slot===0xe4||slot===0xe8)return 0; //4b2670 XOR AL,AL; RET
+   if(slot===0xd0){const heap=nativeRuntimeMemoryFor(a),views=createNativeHeapRecordViews(heap,heap.owner(a));views.pointers.add(0x680);return views.record(0x680,12);}
+  }
+  throw Error(`Native Mouse idle requires virtual +${slot.toString(16)} table ${t?.address?.toString(16)??'unknown'}.`);
+ };
+ const cursor=()=>('global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'));
+ function execute(actor,enter,leave){
+  const s=state(actor),heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeMouseIdleStackBytes',actor,0x78);
+  if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==0x78)throw Error('Native Mouse idle requires shared actor and0x78 stack bytes.');
+  const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),point=o=>views.record(o,8),v=(slot,...args)=>invoke(actor,s.field0,slot,...args),links=createNativeReferenceLink(world);
+  let vector=null,predicate=null;
+  const local=new Proxy(world,{get(w,k){if(k==='invokeNativeSceneCandidatePredicate')return (r,t,slot,...a)=>t===NATIVE_ADJECTIVE_PREDICATE_TABLE?predicates.invoke(r,t,slot,...a):call(k,r,t,slot,...a);return Reflect.get(w,k);}}),predicates=createNativeAdjectivePredicate(local);
+  function dispose(){if(predicate){const p=predicate;predicate=null;try{predicates.destroy(p);}catch(e){if(Number.isInteger(e?.nativeCode)&&vector&&!nil(vector.field0)){call('freeNativePetConstruction',vector.field0);vector=null;}throw e;}}if(vector){const p=vector.field0;vector=null;if(!nil(p))call('freeNativePetConstruction',p);}}
+  const change=id=>createNativeMouseStateActivation(world).change(actor,id);
+  function trait(index,slot,...args){const backing=heap.readPointer(actor,0x3d4c),tv=createNativeHeapRecordViews(heap,backing);tv.pointers.add(index*44);const t=tv.record(index*44,44);return invoke(t,t.field0,slot,...args);}
+  function clear(link){if(!nil(link.fieldc)){if(link.field4!==link)links.detach(link);link.fieldc=null;}}
+  function chance(index,a,b){const table=s.field0,threshold=invoke(actor,table,0x4b0,index,a,b);return low(invoke(actor,table,0x2b8,threshold));}
+  function run(){
+   let disabled=false;if(s.flag3d5c){const scene=world.global66a820;disabled=!low(invoke(scene,state(scene).field0,0xe4));}
+   let otherDisabled=false;if(!s.flag3d5c){const scene=world.global66a820;otherDisabled=!low(invoke(scene,state(scene).field0,0xe8));}
+   if(disabled||otherDisabled)return;
+   if(low(enter)){s.field31f8=0;s.flag3d64=0;s.field3d68=0;clear(s.field3d70);v(0xdc,0,0,0,2500,0);v(0xac,28,-1,0);if(nil(v(0x380,actor,0,0,2,0,32,-1)))s.flag3da0=1;}
+   if(low(leave)){s.flag3da0=0;return;}
+   if(s.flag3da1){const table=s.field0;s.flag3da1=0;invoke(actor,table,0x220,cursor(),0);links.assign(s.field3d90,cursor());v(0xb8,10,-1,1,0,-1);change(6);return;}
+   if(s.field3d68<0)s.field3d68=0;
+   if(s.field3d68>100){
+    s.field3d68=0;const target=v(0x4a4);invoke(target,state(target).field0,0x34,point(0x20));v(0x38,point(0x30),point(0x20).field0,point(0x20).field4);trait(0,0x14,5);
+    views.pointers.add(0x38);vector=views.record(0x38,12);vector.field0=null;vector.field4=0;vector.field8=0;vector.field0=call('allocateNativePetConstruction',0);
+    predicate=predicates.construct(heap.bytes(raw,0x44,0x34),0);predicates.append(predicate,7,0,7);
+    const count=createNativeSceneCandidateQuery(local).query(world.global66a820,vector,predicate,0);
+    let candidate=s.flag3d5c?v(0x380,actor,0,0,12,1,2,-1):v(0x380,actor,0,0,12,1,2,8,2,20,-1);
+    if(low(v(0x364,candidate)))candidate=null;
+    let selected=null;
+    if(count<=0){if(!nil(candidate)){selected=candidate;trait(0,0x14,20);trait(1,0x18,20);trait(2,0x18,20);}}
+    else{
+     for(let i=0;i<count;i++){
+      let item=heap.pointerWords(vector.field0)[i];if(low(v(0x364,item)))continue;
+      item=heap.pointerWords(vector.field0)[i];v(0x318,point(0x28),item);v(0x34,point(0x30));const dx=(point(0x28).field0-point(0x30).field0)|0,dy=(point(0x28).field4-point(0x30).field4)|0,sum=(Math.imul(dx,dx)+Math.imul(dy,dy))|0,distance=Math.sqrt(sum),rounded=Number.isFinite(distance)?Math.trunc(distance+0.5):0;
+      if(rounded<100){trait(0,0x14,10);trait(1,0x18,10);trait(2,0x18,5);}
+     }
+     const index=(call('nextRandom')>>2)%count;selected=heap.pointerWords(vector.field0)[index];if(low(v(0x364,selected)))selected=null;
+    }
+    if(!nil(selected)&&!s.flag3da3&&low(v(0x2b8,90))){trait(0,0x10,100);trait(1,0x10,10);trait(2,0x10,10);}
+    if(s.flag3d5c)links.assign(s.field3d70,v(0x49c));
+    if(chance(2,100,0)&&!nil(selected))links.assign(s.field3d70,selected);
+    else if(chance(3,0,100))links.assign(s.field3d70,v(0x49c));else clear(s.field3d70);
+    let threshold=0;if(!nil(call('getShlGlobals'))&&call('getShlGlobals').flag2b)threshold=70;
+    const wants=chance(1,100,threshold)&&!low(v(0x4b4,1));
+    const table=s.field0,traitValue=trait(0,0xc);
+    let activate=low(invoke(actor,table,0x2b8,traitValue))&&low(v(0x4a0))&&!nil(s.field3d7c)&&wants&&!low(v(0x48c))&&!low(v(0x484,0));
+    if(activate){const captured=s.field0;activate=!low(invoke(actor,captured,0x484,cursor()));}
+    if(activate&&(!s.flag3d5c||!nil(candidate))&&state(v(0x45c)).field3d04!==2){
+     if(s.flag3d5c&&low(v(0x2b8,25))){trait(1,0x10,100);trait(0,0x10,0);}
+     else{s.field3d60=v(0x4ac);v(0x84,2,5);s.field31f8=0;change(2);dispose();return;}
+    }
+    dispose();
+   }else s.field3d68=(s.field3d68+1)|0;
+   const mask=world.popNativeMouseIdleScript===undefined?createNativeFrameUpdate(actor,world).popScript():call('popNativeMouseIdleScript',actor);
+   if(mask&1){if(s.flag3d64)return;s.flag3d64=1;const scene=world.global66a820,hosts=invoke(scene,state(scene).field0,0xd0),index=s.field3d60;if(hosts.field4>index){const hostActor=heap.pointerWords(hosts.field0)[index],host=state(hostActor).field3430;invoke(host,host.field0,0x14,actor,0);}return;}
+   const target=v(0x4a4),targetTable=state(target).field0,table=s.field0,result=invoke(target,targetTable,0x34,point(0x28));invoke(actor,table,0x38,point(0x14),result.field0,result.field4);
+  }
+  try{run();heap.releaseStackStorage(raw);}catch(e){if(Number.isInteger(e?.nativeCode)){dispose();heap.releaseStackStorage(raw);}throw e;}
+ }
+ return{execute};
+}

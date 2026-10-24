@@ -1,3 +1,4 @@
+import { createNativeRawFrameOffsets } from './native-raw-frame-offsets.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeHeapRecordViews, nativeActorRetainedView } from './native-actor-storage.js';
 import { nativeBallzCartesianStorage, nativeBallzDwords } from './native-ballz-storage.js';
@@ -58,7 +59,8 @@ export function createNativeHeapFrameGeometry(world) {
     const views = createNativeHeapRecordViews(memory, allocation);
     const result = Array.from({ length: Math.floor(bytes.length / 16) }, (_, index) => {
       for (const relative of [0, 4, 8, 12]) views.pointers.add(index * 16 + relative);
-      return views.record(index * 16, 16);
+      const row=views.record(index * 16,16),canonical=memory.resolvePointer(memory.token(row));
+      return canonical?.fieldc!==undefined?canonical:row;
     });
     Object.defineProperty(result, 'backing', { value: bytes });
     memory.bindView(result, allocation);
@@ -148,6 +150,16 @@ export function createNativeHeapFrameGeometry(world) {
         get left() { return frame.bounds[0]; }, get top() { return frame.bounds[1]; },
       } };
     },
+    //4552b0 captures both raw leases and the Ballz receiver before alignment.
+    //452580 performs the same root lock/group unlock sequence as its inlined
+    //root branch; nonroot calls start from the selected live ring node.
+    acquireRawOffsetFrame: (actor, node, frame) => scoped.acquireRawFrame(actor, node, frame),
+    getRawOffsetAlignment: (actor, node, from, to) => alignment(actor, node, from, to),
+    getRawOffsetData: (_actor, node) => node,
+    releaseRawOffsetRootFrame: (actor, _resource, frame, _raw, node) => scoped.releaseRawFrame(actor, node, frame),
+    releaseRawOffsetFrame: (actor, _resource, frame, _raw, node) => scoped.releaseRawFrame(actor, node, frame),
+    getFrameUpdateRawOffset: (actor, node, from, to, ball) => createNativeRawFrameOffsets(actor, scoped).getRawOffset(node, from, to, ball),
+    getSpatialRawOffset: (actor, node, from, to, ball) => createNativeRawFrameOffsets(actor, scoped).getRawOffset(node, from, to, ball),
     getRawFrameAlignment: (actor, node, from, to) => alignment(actor, node, from, to),
     extendCatLegs: (actor, ...args) => createNativeCatLegExtensions(actor, scoped).apply(...args),
     extendDogLegs: (actor, ...args) => createNativeDogLegExtensions(actor, scoped).apply(...args),

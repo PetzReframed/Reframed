@@ -1,8 +1,16 @@
+import {nativePictureFrameTables} from '../web/native-family-room-picture-frame.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../web/native-reference-link.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {createNativePetStateLocomotion} from '../web/native-pet-state-locomotion.js';
+import {nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
+
+test('canonical Family toys expose their stored binary64 speed to locomotion',()=>{
+ const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8);
+ for(const row of NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.filter(x=>!x.container.includes('Picture Frame'))){const table=nativeFamilyRoomToyTables({container:row.container,sha256:row.sha256}).root;for(const speed of [-25.5,0,50,Infinity,NaN]){data.setFloat64(0,speed,true);assert.equal(f.api.invoke(f.actor,table,0x27c),speed);}assert.throws(()=>f.api.invoke(f.actor,{...table},0x27c),/invokeUnknownNativePetLocomotionVirtual/);}
+});
 
 test('completed follow-up choice preserves the table captured before the breed getter',()=>{
  for(const[requested,enabled,area]of[[109,1,{}],[0,1,{}],[109,0,{}],[109,1,null]]){
@@ -29,6 +37,29 @@ function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Ui
 }
 test('state4 entry preserves original byte/DWORD stores and live point publication before early script return',()=>{const f=fixture();f.api.execute(f.actor,1,0);assert.deepEqual(f.events,[0x53c,0x310,0x56c,0x318,0x318,0xe8,0x26c,0x348,0x4a0]);assert.equal(f.s.field3c64,10000);assert.equal(f.s.field3c68,10000);assert.equal(f.s.flag3ea0,1);assert.deepEqual([f.s.field3d98,f.s.field3d9c,f.s.field3d90,f.s.field3d94],[10,20,30,40]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('ordinary script continuation increments age',()=>{const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual;f.world.invokeNativePetLocomotionStateVirtual=(a,t,s,...args)=>{if(s===0x4a0){args[0].field0=0;return 0;}return base(a,t,s,...args);};f.world.nextRandom=()=>396;f.api.execute(f.actor,1,0);assert.equal(f.s.field3e20,1);assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+test('relative turn enters state6 only beyond twenty units and strictly within twice live width',()=>{
+ for(const [rotation,width,turn]of[[20,11,false],[21,11,true],[-235,11,true],[21,10,false]]){
+  const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,target={execution:{field0:f.s.field0}},states=[];
+  Object.assign(f.actor,{kind:'pet',id:1,guidHex:'0'.repeat(32)});
+  Object.assign(f.s,{field3dd4:target,field3d84:1,flag3da0:1,flag4b88:1,field302c:101,field3e04:width,field3e20:3});
+  f.s.field4b64={field9b0:{field0:Array.from({length:9},()=>({field0:{address:0x5a95bc},field4:0}))},field5bb90:null};
+  f.world.nextRandom=()=>396;f.world.getShell=()=>({flag2b:1,field30:{},field2ac:{left:0,top:0,right:640,bottom:480}});
+  f.world.petStateMachineNewState=(actor,id)=>{assert.equal(actor,f.actor);assert.deepEqual([f.s.field4b90,f.s.field4b94],[0,21]);states.push(id);};
+  f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{
+   if(slot===0x53c)return 3;
+   if(slot===0x318){args[0].field0=args[1]===target?20:0;args[0].field4=0;return args[0];}
+   if(slot===0xe8)return -1;
+   if(slot===0x4a0){args[0].field0=1;return 0;}
+   if(slot===0x328){Object.assign(args[0],{field0:10,field4:10,field8:20,fieldc:20});return args[0];}
+   if(slot===0x8b4)return args[0]+100;
+   if(slot===0x31c){assert.deepEqual(args,[target,f.actor]);return 0;}
+   if(slot===0x374)return rotation;
+   return base(a,t,slot,...args);
+  };
+  f.api.execute(f.actor,0,0);assert.deepEqual(states,turn?[6]:[]);assert.equal(f.s.field3e20,turn?3:4);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
 
 test('current-goal vocalization uses the strict3-percent shared-random boundary',()=>{
  for(const sample of[8,12]){
@@ -112,3 +143,5 @@ test('arrival manager phase store precedes live update dispatch and preserves a 
 });
 
 test('state4 exit preserves callback order then restores actual first Fudger captured parameters',()=>{const f=fixture(),g=f.actor.fudgers['0x1e0'];Object.assign(g,{field50:1,field54:2,field40:3,field44:4,field60:5,field64:6,field30:0x7fffffff,field8:9});f.api.execute(f.actor,0,1);assert.deepEqual(f.events,[0x53c,0x600,0x568,0xd8]);assert.deepEqual([g.field48,g.field4c,g.field38,g.field3c,g.field58,g.field5c,g.field8],[1,2,3,4,5,6,0]);assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+test('reached Yellow Picture Frame exposes only its verified inherited speed query',()=>{const f=fixture(),source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/Yellow Picture Frame.toy'),table=nativePictureFrameTables({container:source.container,sha256:source.sha256}).root,bytes=f.heap.bytes(f.actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8);for(const speed of[-25.5,-0,0,50,Infinity,NaN]){data.setFloat64(0,speed,true);assert.ok(Object.is(f.api.invoke(f.actor,table,0x27c),speed));}assert.throws(()=>f.api.invoke(f.actor,{...table},0x27c),/invokeUnknownNativePetLocomotionVirtual/);assert.throws(()=>f.api.invoke(f.actor,table,0x820,1),/invokeUnknownNativePetLocomotionVirtual/);});

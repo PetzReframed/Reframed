@@ -15,7 +15,7 @@ import {createNativeWorldUpdate} from '../web/native-world-update.js';
 
 // Caller-owned automatic bytes; original constructors initialize their fields.
 export function installNativeWorldFrameScratch(world) {
-  for(const name of ['PetLocomotion','SurfaceFill','SurfaceBlit','PetSocial','SocialRectangle','WorldFrameOutput','FramePublication','FrameActorDrawing','BallzDrawing','BallzLineDrawing','SurfaceLine','BallzPen','BallzPaint','BallzWhiskers','WhiskerLine','BallzIris','ClippedCircle','FilledCircle','ThinCircle','ThickCircle','CircleTexture','HighlightCircle','BallzDrawOrder'])world[`getNative${name}StackBytes`]=size=>new Uint8Array(size).fill(0xa5);
+  for(const name of ['GoalManagerRequest','PetLocomotion','SurfaceFill','SurfaceBlit','PetSocial','SocialRectangle','WorldFrameOutput','FramePublication','FrameActorDrawing','BallzDrawing','BallzLineDrawing','SurfaceLine','BallzPen','BallzPaint','BallzWhiskers','WhiskerLine','BallzIris','ClippedCircle','FilledCircle','ThinCircle','ThickCircle','CircleTexture','HighlightCircle','BallzDrawOrder'])world[`getNative${name}StackBytes`]=size=>new Uint8Array(size).fill(0xa5);
   // Explicit automatic-storage bytes for the autonomous goal/plan path. Native
   // constructors and callees initialize their own fields in these shared views.
   for(const name of [

@@ -1,3 +1,4 @@
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {createNativePetVocalizationSelection} from './native-pet-vocalization-selection.js';
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
 import {createNativePetAlertActions} from './native-pet-alert-actions.js';
@@ -26,6 +27,9 @@ import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
 import {createNativePetRelativePoint} from './native-pet-relative-point.js';
 import {NATIVE_UTILITY_SPRITE_VTABLES} from './native-pet-utility-sprites.js';
 import {randomSample} from './goal-selection.js';
+import {createNativePetPickupApproach} from './native-pet-pickup-approach.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {createNativePetState} from './native-pet-state.js';
 
 // State4 table5bf170 ->524f70. Entry and ordinary admission-mode progression
 // and the reached completed-action prefixes are recovered here. Remaining decisions and
@@ -38,7 +42,7 @@ export function createNativePetStateLocomotion(world){
  const shell=()=>call('getShell');
  function invoke(actor,table,slot,...args){
   if(slot===0x18c)return known(table)&&world.invokeNativePetLocomotionVirtual!==undefined?call('invokeNativePetLocomotionVirtual',actor,table,slot,...args):createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
-  if(!known(table)&&!(slot===0x27c&&table===NATIVE_UTILITY_SPRITE_VTABLES.root))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
+  if(!known(table)&&!(slot===0x27c&&(table===NATIVE_UTILITY_SPRITE_VTABLES.root||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table))))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
   if(slot===0x81c)return createNativePetVocalizationSelection(world).invoke(actor,table,slot,...args);
   if(slot===0x820)return createNativePetAlertActions(world).invoke(actor,table,slot,...args);
   if([0x8b8,0x8bc,0x8c8,0x8dc].includes(slot))return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
@@ -51,6 +55,7 @@ export function createNativePetStateLocomotion(world){
   if(slot===0x90)return createNativeScriptQueue(actor,world).queueStackWords(args);
   if(slot===0x908){const manager=actor.execution.field3d50,token=manager.field0?.address===0x5bf1ec?manager.field14[0]:call('callNativePetManagerVirtual',manager,0xc),index=token.field4;if(index<0)return null;const registry=world.getNativeGoalRegistry===undefined?getNativeGoalRegistry(world):call('getNativeGoalRegistry');return index>=registry.field4?null:registry.field0[index];}
   if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);
+  if(slot===0x55c)return createNativePetPickupApproach(world).approach(actor);
   if(slot===0x328)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
   if(slot===0x27c){const bytes=nativeRuntimeMemoryFor(actor).bytes(actor,0x3bd0,8);return new DataView(bytes.buffer,bytes.byteOffset,8).getFloat64(0,true);}
   if([0x53c,0x56c,0x37c,0x8b4,0x414,0x480,0x72c,0x550,0x540,0x18c,0x31c,0x374,0x564,0x568,0x570,0x54c].includes(slot))return world.invokeNativePetLocomotionVirtual===undefined?createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args):call('invokeNativePetLocomotionVirtual',actor,table,slot,...args);
@@ -179,7 +184,12 @@ export function createNativePetStateLocomotion(world){
     }
     }
     const currentAction=s.field302c,mapped=virtual(actor,0x8b4,1);
-    if(currentAction===mapped&&s.field3dc0===12&&s.flag4b88!==0)fail('526688 relative turn transition');
+    if(currentAction===mapped&&s.field3dc0===12&&s.flag4b88!==0){
+     const heading=virtual(actor,0x31c,views.record(12,4).field0,actor),delta=normalizePetzAngle((virtual(actor,0x374,actor)-heading)|0);
+     if(Math.abs(delta)>20&&new DataView(raw.buffer,raw.byteOffset,raw.byteLength).getInt32(4,true)<(s.field3e04<<1)){
+      s.field4b90=heading;s.field4b94=delta;createNativePetState(actor,world).newState(6);heap.releaseStackStorage(raw);return;
+     }
+    }
     s.flag4b88=1;
     const goalSuppresses=()=>!nil(virtual(actor,0x908))&&virtual(actor,0x908).flag17!==0;
     if(!goalSuppresses()){

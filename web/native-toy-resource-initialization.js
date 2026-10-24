@@ -16,7 +16,13 @@ export function createNativeToyResourceInitialization(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const value=world[name].call(world,...args);if(value?.then)fail(`synchronous ${name}`);return value;};
  const use=(name,fallback,...args)=>world[name]===undefined?fallback(...args):call(name,...args);
  function assets(actor,pillowModule=null){
-  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),raw=call('getNativeStarterToyAssetsScratch',actor,0x204);if(nativeRuntimeMemoryFor(raw)!==heap||heap.bytes(raw).length<0x204)fail('registered automatic bytes');
+  const heap=nativeRuntimeMemoryFor(actor),supplied=call('getNativeStarterToyAssetsScratch',actor,0x204),owner=nativeRuntimeMemoryFor(supplied),owned=!owner;
+  if(!heap||(owned&&(!(supplied instanceof Uint8Array)||supplied.length<0x204))||(!owned&&(owner!==heap||heap.bytes(supplied).length<0x204)))fail('actual0x204 automatic bytes');
+  const raw=owned?heap.registerStackStorage(supplied):supplied;
+  try{const result=assetsBody(actor,pillowModule,raw);if(owned)heap.releaseStackStorage(raw);return result;}catch(error){if(owned&&Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
+ function assetsBody(actor,pillowModule,raw){
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor);
   const bytes=heap.bytes(raw),name=bytes.subarray(4,260),path=bytes.subarray(260),library=s.field4,handles=library===null||library===0?world.global663324:createNativeResourceLibrary(world).handles(library);
   if(handles===undefined)fail('global663324');const modules=nativeRuntimeMemoryFor(handles)?.pointerWords(handles)??handles;
   use('loadNativeStarterToyString',(m,id,out,n)=>createNativeLoadStringA(world).loadStringA(m,id,out,n),modules[0],1002,name,256);

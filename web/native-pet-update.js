@@ -1,3 +1,6 @@
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {createNativeAlpoPhysics} from './native-alpo-physics.js';
+import {createNativeAlpoGrabbed} from './native-alpo-grabbed.js';
 import {createNativePetCarryBaby} from './native-pet-carry-baby.js';
 import { createNativePetting } from "./native-petting.js";
 import { createNativePettingCleanup } from "./native-petting-cleanup.js";
@@ -75,7 +78,11 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     return value;
   };
   const call = (name, ...args) => {
-    if (typeof world?.[name] !== "function") fail(name);
+    if (typeof world?.[name] !== "function") {
+      // Brush +18c=4206c0 reads its live adjective DWORD; unknown classes stay explicit.
+      if(name==='getPetUpdateTargetAdjective' && nativeFamilyRoomToyKind(args[0]?.execution?.field0)==='brush')return args[0].execution[`field${(0x3ac4+Math.imul(args[1],4)).toString(16)}`];
+      fail(name);
+    }
     const result = world[name](actor, ...args);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
     return result;
@@ -110,15 +117,15 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     if (cursor !== null) record(cursor, "cursor singleton");
     const holder = state().field3c38;
     if (holder !== null) record(holder, "holder");
-    if (holder === cursor) call("runUpdateGrabbed");
+    if (holder === cursor) virtual("runUpdateGrabbed", () => createNativeAlpoGrabbed(world).invoke(actor,state().field0,0x1a0));
     if (state().field3c38 === null && byte(state().flag3669, "physical flag") !== 0) {
       const attachment = state().field3b64;
       if (attachment !== null) {
         const cast = virtual("castPetUpdateAttachment", host => castNativePetUpdateAttachment(actor, host, world), record(attachment, "attachment"));
         if (cast !== null) {
           record(cast, "attachment cast");
-          // Both pet vtables resolve +2bc to the original empty RET at405ce0.
           if (world?.emptyPetSoundQueue !== undefined) call("emptyPetSoundQueue");
+          else createNativeAlpoPhysics(world).invoke(actor,state().field0,0x2bc);
         }
       }
     }

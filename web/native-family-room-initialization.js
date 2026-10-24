@@ -32,7 +32,11 @@ export function createNativeFamilyRoomInitialization(world){
   const heap=nativeRuntimeMemoryFor(raw),owner=heap.owner(raw),base=heap.bytes(raw).byteOffset-heap.bytes(owner).byteOffset;
   const views=createNativeHeapRecordViews(heap,owner);for(const p of pointers)views.pointers.add(base+offset+p);return views.record(base+offset,length);
  }
- function scratch(area,size){const raw=call('getNativeFamilyRoomInitializationScratch',area,size);if(nativeRuntimeMemoryFor(raw)!==nativeRuntimeMemoryFor(area)||nativeRuntimeMemoryFor(raw).bytes(raw).length<size)throw new Error('Native Family Room initialization requires shared automatic storage.');return record(raw,0,size);}
+ function scratch(area,size,body){const supplied=call('getNativeFamilyRoomInitializationScratch',area,size),heap=nativeRuntimeMemoryFor(area),owner=nativeRuntimeMemoryFor(supplied),owned=owner===null||owner===undefined;
+  if(!heap||owned&&(!(supplied instanceof Uint8Array)||supplied.length<size)||!owned&&(owner!==heap||heap.bytes(supplied).length<size))throw new Error('Native Family Room initialization requires shared automatic storage.');
+  const raw=owned?heap.registerStackStorage(supplied):supplied;
+  try{const result=body(record(raw,0,size));if(owned)heap.releaseStackStorage(raw);return result;}catch(error){if(owned&&Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
  function invoke(area,captured,slot,...args){
   if(!isNativeFamilyRoomAreaTable(captured))return call('invokeUnknownNativeFamilyRoomVirtual',area,captured,slot,...args);
   if(slot===0xf4)return configureRegions(area);
@@ -42,8 +46,9 @@ export function createNativeFamilyRoomInitialization(world){
   if(slot===0x20)return world.initializeNativeHostToy===undefined?createNativeHostToyInitialization(world).initialize(area,...args):call('initializeNativeHostToy',area,...args);
   return call('invokeUnknownNativeFamilyRoomVirtual',area,captured,slot,...args);
  }
- function configureRegions(area){
-  const rect=scratch(area,16),add=createNativeRegionAdd(world).add;
+ function configureRegions(area){return scratch(area,16,rect=>configureRegionsBody(area,rect));}
+ function configureRegionsBody(area,rect){
+  const add=createNativeRegionAdd(world).add;
   const store=row=>{rect.field0=row[0];rect.field4=row[1];rect.field8=row[2];rect.fieldc=row[3];};
   const region=(base,offset)=>record(base,offset,52,[0,12]);
   for(const row of [[0,0,243,140],[0,140,111,224],[0,224,82,289],[243,135,317,289],[243,0,300,135],[300,0,755,116],[755,0,813,289],[735,135,755,289]]){
@@ -54,8 +59,8 @@ export function createNativeFamilyRoomInitialization(world){
   target=region(area.field668,0x9c);store([813,233,1024,289]);add(target,rect);
   rect.field0=32;target=region(area.field668,0x2a4);rect.field4=234;rect.field8=77;rect.fieldc=292;add(target,rect);
  }
- function onceOnly(area,mode,explicit){
-  const point=scratch(area,8);
+ function onceOnly(area,mode,explicit){return scratch(area,8,point=>onceOnlyBody(area,mode,explicit,point));}
+ function onceOnlyBody(area,mode,explicit,point){
   const add=(name,x,y)=>{const captured=area.field0;point.field0=x;point.field4=y;invoke(area,captured,0x20,names[name],0,point);};
   if((Number(explicit)&255)===0){add('Cuckoo Clock',140,55);add('Yellow Picture Frame',547,55);}
   if(mode===0||mode===2){add('White Pillow',355,405);add('Wool Scratching Post',85,470);}
@@ -69,9 +74,9 @@ export function createNativeFamilyRoomInitialization(world){
   const copyCount=area[key(4)],destination=area[key(0)];for(let i=0;i<copyCount;i++)heap.writePointer(destination,i*4,heap.readPointer(old,i*4));
   if(!nil(old))call('freeNativePetConstruction',old);
  }
- function initialize(area){
-  if(!isNativeFamilyRoomAreaTable(area.field0))throw new Error('Native Family Room requires canonical Area.');
-  const module=area.field0.module,heap=nativeRuntimeMemoryFor(area),automatic=scratch(area,0x40),rect=record(automatic,4,16);
+ function initialize(area){if(!isNativeFamilyRoomAreaTable(area.field0))throw new Error('Native Family Room requires canonical Area.');return scratch(area,0x40,automatic=>initializeBody(area,automatic));}
+ function initializeBody(area,automatic){
+  const module=area.field0.module,heap=nativeRuntimeMemoryFor(area),rect=record(automatic,4,16);
   use('initializeNativeFamilyRoomDownloadArea',a=>createNativeDownloadAreaInitialization(world).initialize(a),area);
   const initialAllocator=world.allocateNativePetConstruction;
   if(!ledgeTables.has(module))ledgeTables.set(module,Object.freeze({module,rva:0x7828}));

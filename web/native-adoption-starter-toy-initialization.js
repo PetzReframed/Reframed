@@ -79,8 +79,13 @@ export function createNativeAdoptionStarterToyInitialization(world){
   invoke(actor,s.field0,0x2e8);invoke(actor,s.field0,0x1ac,0);
  }
  function assets(actor){
-  const s=state(actor),heap=nativeRuntimeMemoryFor(actor),raw=call('getNativeStarterToyAssetsScratch',actor,0x204);
-  if(nativeRuntimeMemoryFor(raw)!==heap||heap.bytes(raw).length<0x204)fail('registered0x204 automatic bytes');
+  const heap=nativeRuntimeMemoryFor(actor),supplied=call('getNativeStarterToyAssetsScratch',actor,0x204),owner=nativeRuntimeMemoryFor(supplied),owned=!owner;
+  if(!heap||(owned&&(!(supplied instanceof Uint8Array)||supplied.length<0x204))||(!owned&&(owner!==heap||heap.bytes(supplied).length<0x204)))fail('actual0x204 automatic bytes');
+  const raw=owned?heap.registerStackStorage(supplied):supplied;
+  try{const result=assetsBody(actor,raw);if(owned)heap.releaseStackStorage(raw);return result;}catch(error){if(owned&&Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
+ function assetsBody(actor,raw){
+  const s=state(actor),heap=nativeRuntimeMemoryFor(actor);
   const bytes=heap.bytes(raw),name=bytes.subarray(4,260),path=bytes.subarray(260),library=s.field4;
   const handles=library===null||library===0?world.global663324:createNativeResourceLibrary(world).handles(library);
   if(handles===undefined)fail('global663324');const modules=nativeRuntimeMemoryFor(handles)?.pointerWords(handles)??handles;

@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeCasePhases} from './native-case-phases.js';
 import {createNativeLairPhases} from './native-lair-phases.js';
 import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
@@ -47,6 +48,7 @@ import { createNativeWorldUpdate } from './native-world-update.js';
 // operation; its successful allocation must belong to the supplied memory.
 const fail = detail => { throw new Error(`Native breed construction requires ${detail}.`); };
 const identities = new WeakMap();
+export const isNativeBreedHostVtable = value => Boolean(value && identities.get(value.module)?.update === value);
 export const isNativeBreedStateVtable = value => Boolean(value && identities.get(value.module)?.state === value);
 export const isNativeBreedBannerVtable = value => Boolean(value && identities.get(value.module)?.member364c === value);
 const key = offset => `field${offset.toString(16)}`;
@@ -74,7 +76,7 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
       fail('owning module actor and embedded Host');
     }
   }
-  const genericHostTables = [NATIVE_CASE_TABLES.host, NATIVE_LAIR_TABLES.host, NATIVE_CURSOR_TABLES.update, NATIVE_HART_TABLES.host, NATIVE_ADOPTION_SPRITE_TABLES.update, NATIVE_DOOR_TABLES.update];
+  const genericHostTables = [NATIVE_MOUSE_SPRITE_TABLES.host, NATIVE_CASE_TABLES.host, NATIVE_LAIR_TABLES.host, NATIVE_CURSOR_TABLES.update, NATIVE_HART_TABLES.host, NATIVE_ADOPTION_SPRITE_TABLES.update, NATIVE_DOOR_TABLES.update];
   function embeddedOwner(actor, host) {
     if (actor?.execution?.field3430 !== host || memory.owner(host) !== memory.owner(actor) ||
         memory.bytes(host).byteOffset - memory.bytes(actor).byteOffset !== 0x3430) fail('native Host receiver at owner+3430');
@@ -82,7 +84,7 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
   function genericHost(actor, host) {
     if(host?.field0===NATIVE_HART_TABLES.host||host?.field0===NATIVE_CURSOR_TABLES.update){embeddedOwner(actor,host);return true;}
     const root = actor?.execution?.field0;
-    const expected = nativeFamilyRoomToyKind(root) ? nativeFamilyRoomToyTables(root.module).host : isNativePictureFrameTable(root) ? nativePictureFrameTables(root.module).host : isNativeCaseTable(root) ? NATIVE_CASE_TABLES.host : nativeFamilyRoomBackgroundKind(root) ? nativeFamilyRoomBackgroundTables(root.module,nativeFamilyRoomBackgroundKind(root)).host : isNativeLairTable(root) ? NATIVE_LAIR_TABLES.host : nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
+    const expected = root===NATIVE_MOUSE_SPRITE_TABLES.root ? NATIVE_MOUSE_SPRITE_TABLES.host : nativeFamilyRoomToyKind(root) ? nativeFamilyRoomToyTables(root.module).host : isNativePictureFrameTable(root) ? nativePictureFrameTables(root.module).host : isNativeCaseTable(root) ? NATIVE_CASE_TABLES.host : nativeFamilyRoomBackgroundKind(root) ? nativeFamilyRoomBackgroundTables(root.module,nativeFamilyRoomBackgroundKind(root)).host : isNativeLairTable(root) ? NATIVE_LAIR_TABLES.host : nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
       : root === NATIVE_DOOR_TABLES.root ? NATIVE_DOOR_TABLES.update : null;
     if (expected === null) return false;
     embeddedOwner(actor, host);

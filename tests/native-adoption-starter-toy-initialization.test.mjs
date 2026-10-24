@@ -45,3 +45,5 @@ test('Bone rotation getters consume only the native RNG draws and immediate rota
  f.api.invoke(f.actor,table,0x110,7,8,9,0);
  assert.equal(view.getInt32(0x358,true),2);assert.equal(raw[0x384],0);assert.equal(view.getInt32(0x360,true),7);
 });
+
+test('toy asset automatic bytes unwind native errors but retain host diagnostic frames',()=>{for(const native of [true,false]){const f=fixture(),error=Object.assign(Error('resource'),native?{nativeCode:9}:{});f.world.global663324=[{}];f.world.getNativeStarterToyAssetsScratch=(_a,n)=>new Uint8Array(n);f.world.loadNativeStarterToyString=()=>{throw error;};assert.throws(()=>f.api.assets(f.actor),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}});

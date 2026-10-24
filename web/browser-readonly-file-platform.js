@@ -40,6 +40,13 @@ export function createBrowserReadonlyFilePlatform({files}){
   if(read<requested)file.flagc|=0x10;
   return Math.floor(read/size);
  }
+ function fgets(destination,count,file){
+  const s=state(file);if(s.closed||count<=0)return null;if(!(destination instanceof Uint8Array)||!Number.isInteger(count)||count>destination.length)throw Error('Readonly fgets requires bounded writable bytes');let length=0;
+  while(length<count-1){const byte=new Uint8Array(1);if(fread(byte,1,1,file)!==1)break;destination[length++]=byte[0];if(byte[0]===10)break;}
+  if(length===0&&count!==1)return null;destination[length]=0;return destination;
+ }
  function fclose(file){const s=state(file);if(s.closed)return -1;s.closed=true;open--;return 0;}
- return Object.freeze({hostServices:Object.freeze({fopen,fseek,ftell,fread,fclose}),diagnostics:()=>({files:mounted.size,openFiles:open})});
+ function mountFile(file){if(!file||!(file.bytes instanceof Uint8Array))throw Error('Readonly file platform requires mounted bytes.');const key=path(file.path);if(!key)throw Error('Readonly file platform requires mounted path.');mounted.set(key,file.bytes.slice());}
+ function removeFile(name){return mounted.delete(path(name));}
+ return Object.freeze({mountFile,removeFile,hostServices:Object.freeze({fopen,fseek,ftell,fread,fgets,fclose}),diagnostics:()=>({files:mounted.size,openFiles:open})});
 }

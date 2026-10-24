@@ -25,6 +25,8 @@ function fixture() {
   return { heap, world, area, events, rect, api: createNativeDownloadAreaInitialization(world) };
 }
 
+test('initialization releases its automatic buffer on success/native failure and preserves supplied frames',()=>{for(const outcome of ['ok','native','host']){const f=fixture(),before=f.heap.stackDiagnostics().frames,error=Object.assign(Error(outcome),outcome==='native'?{nativeCode:4}:{});f.world.getNativeDownloadAreaInitializationScratch=()=>new Uint8Array(0x20c).fill(0xcc);if(outcome!=='ok')f.world.loadNativeDownloadAreaSounds=()=>{throw error;};if(outcome==='ok')f.api.initialize(f.area);else assert.throws(()=>f.api.initialize(f.area),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,before+(outcome==='host'?1:0));}const f=fixture(),before=f.heap.stackDiagnostics().frames;f.api.initialize(f.area);assert.equal(f.heap.stackDiagnostics().frames,before);});
+
 test('DownloadArea loads named resources then publishes map, rectangle, membership and live virtual callbacks in native order', () => {
   const f = fixture(); f.api.initialize(f.area);
   assert.deepEqual(f.events, ['\\Art\\Sprites\\Area\\Adpt\\Sounds_Area_Adpt.txt', '\\Art\\Sprites\\Area\\Adpt\\BEvent_Adpt.txt', '\\Art\\Sprites\\Area\\Adpt\\Adpt.srf', 0x4c, 0x34, 'register', 'host', 0xf4, 0xc]);

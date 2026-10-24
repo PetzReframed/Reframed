@@ -91,8 +91,8 @@ export function createNativeResourceModuleRegistry() {
       if (typeof type === "number") type = String(integer(type, 0, 65535));
       if (typeof type !== "string") fail("resource type must be a string or WORD ID");
       const kind = type.toUpperCase();
-      if ((kind === "6" || kind === "10") && typeof name === "number") name = String(integer(name, 0, 65535));
-      if (!["BMP", "LNZ", "CLZ", "BHD", "BDT", "SCP", "TXT", "SPR", "SRF", "WAV", "6", "10"].includes(kind)) return null;
+      if ((["2", "5", "6", "10"].includes(kind)) && typeof name === "number") name = String(integer(name, 0, 65535));
+      if (!["BMP", "LNZ", "CLZ", "BHD", "BDT", "SCP", "TXT", "SPR", "SRF", "WAV", "2", "5", "6", "10"].includes(kind)) return null;
       return row.resources.get(`${kind}:${nameKey(name)}`)?.resource ?? null;
     },
     sizeofResource(module, resource) { return resourceRecord(module, resource).bytes.length; },

@@ -81,7 +81,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
       const owner = createNativeActorStorage(heap, heap.owner(host));
       if (owner.execution.field3430 !== host) fail('canonical embedded parent Host');
       if (world.castNativeHost !== undefined) return call('castNativeHost', owner, host, 'AlpoSprite');
-      if ([0x5b9e64, 0x5bace4].includes(host.field0?.address)) return owner;
+      if ([0x5b9e64, 0x5bace4].includes(host.field0?.address)||(host.field0===NATIVE_CASE_TABLES.host&&isNativeCaseTable(owner.execution.field0))) return owner;
     }
     return call('castNativeDrawPointAlpo', host);
   }

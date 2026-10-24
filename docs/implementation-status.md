@@ -64,11 +64,29 @@ script execution, rendering and audio.
   every update, its delay expires and
   the native renderer publishes the original room into a 640x480 Canvas.
   A separate original-resource interaction fixture completes pillow pickup and
-  release in Node and offline Edge modes 0/1. It exercises native input,
-  cursor/toy references, pet events 2/3, Canvas and two original sounds through
-  Web Audio, with balanced temporary storage and no gameplay requests. Mode 2
-  reaches the unresolved Blue Pillow drop-target callback `4a0460`.
-  Sustained room gameplay remains an integration dependency.
+  release in Node and offline Edge in all three modes, including the original
+  Pillow drop-target callback. Held dragging and immediate throwing also pass
+  all three modes: two world updates move the held pillow with the cursor,
+  and release computes speed 50 and queues pet event 5. These checks exercise
+  native input, reference ownership, Canvas and Web Audio, with balanced
+  temporary storage and no gameplay requests. The sustained throw check also
+  passes in Node and offline Edge in all three modes: a real mouse lift and
+  release is followed by 20 production world updates, including airborne
+  motion, landing, rolling and at least three final updates at zero speed.
+  All room actors use the recovered physics coordinator, Area motion and
+  surface-map sampling. Native ScriptSprite clone/restore supports alignment
+  prediction with both snapshot modes, shared stacks and retained resources.
+  Original Brush carrying passes in all three modes in Node and offline Edge:
+  Plan 64 phase 4 enters State 18, the script attaches the toy at update 6,
+  three held updates preserve attachment, movement follows the pet exactly,
+  and native drop restores Area membership before a post-drop render.
+  Mode 1 also completes the Plan 64 approach from phase 0 through states
+  3, 4 and 18 in Node and offline Edge, with actual attachment and release.
+  Longer Node runs complete 1,000/600/1,000 updates in modes 0/1/2. Offline Edge
+  completes 1,000/200/1,000 updates, with 2,303/501/2,878 Canvas publications,
+  native audio playback and no gameplay requests.
+  Longer autonomous room behavior remains under integration testing;
+  the all-mode browser baseline is 20 updates.
 - Suitcase construction and skin loading use the original storage and resource
   ownership. Decoding the 47 generated skin frames reproduces the original BMP
   pixels exactly. Original startup initializes the suitcase and Door, loads
@@ -81,9 +99,30 @@ script execution, rendering and audio.
   original catalog: eight suitcase toys, Family Room, Adoption Center, Alley Cat
   and Dalmatian. The checks include the six general/sound modules, original
   menu bitmaps and labels, options, catalog parsing/sorting, an empty adopted-pet
-  registry and teardown. Application initialization remains separate; recovered
-  translation loading, command-line parsing and hidden-window coordination have
-  component tests, while browser window creation dependencies remain explicit.
+  registry and teardown. Original application icons, shared cursor ownership,
+  class registration and hidden-window creation compose with the native window
+  procedure and message dispatcher in Edge. The visible main-window coordinator
+  also passes in Edge with the original File/Options/Web/Help menu, title and
+  consistent client geometry. Interface construction creates the original
+  brushes, checker bitmap and resource bitmap. The splash coordinator also
+  passes in Edge with the original dialog, mode-specific bitmap, quote/progress
+  painting and balanced cleanup. Graphics startup composes the original cursor,
+  display, surface, renderer and math/RNG setup. The application initializer has
+  complete outer ordering. All five Mouse/Cockroach actors initialize from
+  original model, script, state-name and sound resources with actual Utility
+  sprites and scene registration. Oberon startup composes its utility actors,
+  scene loading, Screensaver/Fullscreen scenes, catalog, Goto menu and saved
+  scene selection. The Editor constructor, export factory and initialization
+  have shared-memory component coverage, including original resource identity,
+  icon caching, Lair ownership and native exception cleanup. Goto menu tests
+  cover original menu 122, bitmap lookup, rebuilding and catalog limits.
+  The combined browser startup path completes Case, Hart and Cursor startup,
+  registers Banner and completes Family Room initialization with its starter
+  toys and audio. Registration has component coverage. The full first-run Intro
+  sequence passes separately in offline Edge with original artwork, nested
+  dialog clicks, keyboard completion and balanced ownership. Async startup
+  retains native state while awaiting dialog results. Remaining dependencies
+  still prevent complete startup.
 
 These checks establish bounded runtime compositions. They do not establish
 complete gameplay, application timer ownership, populated-save admission or

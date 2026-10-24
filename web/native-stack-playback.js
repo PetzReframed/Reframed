@@ -1,4 +1,4 @@
-import {createNativeGazeCommands} from './native-gaze-commands.js';
+import {createNativeGazeCommands,NATIVE_GAZE_OPCODES} from './native-gaze-commands.js';
 import {createNativeStackEffects} from './native-stack-effects.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeLayeredActions} from './native-layered-actions.js';
@@ -120,6 +120,10 @@ export function createNativeStackCommandStep(actor, world) {
   const state = record(actor?.execution, "actor.execution");
   const controls = createNativeFudgerControls(actor, {});
   const read = name => integer(state[name], name);
+  const snapshotAbsent = () => {
+    const value = state.field32ec;
+    return value === null || (typeof value !== "object" && integer(value, "field32ec") === 0);
+  };
   const byte = name => integer(state[name], name, 0, 255);
   const data = () => record(actor.stackReset, "actor.stackReset");
   const active = () => {
@@ -133,7 +137,7 @@ export function createNativeStackCommandStep(actor, world) {
       if(name==="skipStackLoop")return createNativeStackEffects(actor,world).skipToEndOfLoop(...args);
     }
     if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)){
-      if(name==="executeStackBlock")return createNativeStackBlocks(actor,world).execute(...args);
+      if(name==="executeStackBlock")return createNativeStackBlocks(actor,world,(...operands)=>call('evaluateStackCondition',...operands)).execute(...args);
       if(name==="pushLayeredStackAction")return createNativeLayeredActions(actor,world).pushLayeredAction(...args);
       if(name==="evaluateStackCondition"){
         const table=state.field0;
@@ -204,7 +208,7 @@ export function createNativeStackCommandStep(actor, world) {
         const difference = integer(call("checkStackPlaybackAlignment", opcode, read("field3084")), "alignment delta");
         if (difference > 6 || difference < -6) {
           state.field31f8 = normalizePetzAngle((read("field31f8") + difference) | 0);
-          if (world?.enableGazeDialog === true && context?.callFlags?.lookAtUser === true) {
+          if ((world?.enableGazeDialog === true || nativeRuntimeMemoryFor(actor)) && context?.callFlags?.lookAtUser === true) {
             controls.setAimTarget(0x408, (-read("field31f8")) | 0);
           }
         }
@@ -292,7 +296,7 @@ export function createNativeStackCommandStep(actor, world) {
         if (typeof block !== "boolean") fail("requires boolean executeStackBlock result");
         if (block) continue;
       }
-      if (world?.enableExtendedCommands === true) {
+      if (world?.enableExtendedCommands === true || nativeRuntimeMemoryFor(actor)) {
         switch (opcode) {
           case 0x40000004:
             state.field2dc8 = operand();
@@ -345,7 +349,7 @@ export function createNativeStackCommandStep(actor, world) {
           state.flag3014 = 1;
           state.flag214 = 1;
           state.field304c = -2;
-          if (byte("flag3389") !== 0 && read("field32ec") === 0) {
+          if (byte("flag3389") !== 0 && snapshotAbsent()) {
             if (world?.enableResourceLifecycle === true) call("completeStackActionResidency");
             else fail(`unsupported actionDone residency branch at 0x00482a29 (word ${cursor})`);
           }
@@ -394,7 +398,13 @@ export function createNativeStackCommandStep(actor, world) {
           break;
         }
         default:
-          if(nativeRuntimeMemoryFor(actor)&&opcode===0x4000001e){createNativeGazeCommands(actor,world).execute(opcode,operand,context);break;}
+          //484905 dispatches unhandled primary verbs to485550. Its complete
+          //43..53 sound range is available on shared actors without a feature flag.
+          if(nativeRuntimeMemoryFor(actor)&&opcode>=0x40000043&&opcode<=0x40000053){
+            if(call('handleStackSoundVerb',opcode,active())!==true)fail('requires handled native sound opcode');
+            break;
+          }
+          if(nativeRuntimeMemoryFor(actor)&&NATIVE_GAZE_OPCODES.includes(opcode)){createNativeGazeCommands(actor,world).execute(opcode,operand,context);break;}
           if (nativeRuntimeMemoryFor(actor) && NATIVE_STACK_BLOCK_OPCODES.includes(opcode)) {
             if (world?.executeStackBlock === undefined) createNativeStackBlocks(actor,world).execute(opcode,operand,context);
             else if (call("executeStackBlock",opcode,operand,context)!==true) fail("requires handled native block opcode");

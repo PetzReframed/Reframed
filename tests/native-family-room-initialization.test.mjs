@@ -1,3 +1,4 @@
+import {createNativeHostInitialization} from '../web/native-host-initialization.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -11,6 +12,8 @@ function fixture(){
  const area=createNativeFamilyRoomConstruction(world).construct(world.allocateNativePetConstruction(0xc8c),{container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256});
  return {heap,world,area,frames,api:createNativeFamilyRoomInitialization(world)};
 }
+
+test('Family Room owns unregistered regions, once-only and RealInit frames but retains diagnostic failure prefix',()=>{const f=fixture();f.world.getNativeFamilyRoomInitializationScratch=(_a,n)=>new Uint8Array(n).fill(0xa5);f.api.configureRegions(f.area);assert.equal(f.heap.stackDiagnostics().frames,0);f.world.initializeNativeHostToy=()=>{};f.api.onceOnly(f.area,2,0);assert.equal(f.heap.stackDiagnostics().frames,0);f.world.initializeNativeFamilyRoomDownloadArea=()=>{};f.world.getShell=()=>({field278:1});f.world.registerNativeFamilyRoomWatchFireGoal=()=>{};f.api.initialize(f.area);assert.equal(f.heap.stackDiagnostics().frames,0);for(const native of [true,false]){const g=fixture(),error=Object.assign(Error('child'),native?{nativeCode:3}:{});g.world.getNativeFamilyRoomInitializationScratch=(_a,n)=>new Uint8Array(n);g.world.initializeNativeFamilyRoomDownloadArea=()=>{throw error;};assert.throws(()=>g.api.initialize(g.area),e=>e===error);assert.equal(g.heap.stackDiagnostics().frames,native?0:1);}});
 test('Family Room region override builds actual unions and preserves distinct inaccessible and action regions',()=>{
  const f=fixture();f.api.configureRegions(f.area);const views=createNativeHeapRecordViews(f.heap,f.area.field668);
  for(const [offset,bounds]of [[0x9c,[0,0,1024,289]],[0x2a4,[32,234,77,292]]]){
@@ -63,4 +66,10 @@ test('Family Room GetSprite returns actual secondary receiver and auxiliary owne
  }
  f.world.allocateNativePetConstruction=()=>assert.fail('invalid selector must not allocate');
  assert.equal(f.api.getSprite(module,{field308:5},library),null);assert.equal(f.api.getSprite(module,{field308:-1},library),null);
+});
+
+test('canonical Family Host initializes Area name and invokes real once-only placement',()=>{
+ const f=fixture(),placements=[];f.world.getScriptCallbackGlobals=()=>({field278:2});f.world.getNativeFamilyRoomInitializationScratch=(_a,n)=>new Uint8Array(n);f.world.readNativeHostOption=()=>{};f.world.writeNativeHostOption=()=>{};f.world.initializeNativeHostToy=(...args)=>placements.push(args);
+ f.area.field32a.set(new TextEncoder().encode('Family Room\0'));createNativeHostInitialization(f.area,f.world).init(f.area,3,0,0);
+ assert.equal(new TextDecoder().decode(f.area.field9).split('\0')[0],'Family Room');assert.equal(placements.length,6);assert.equal(f.area.field10c,3);assert.equal(f.heap.stackDiagnostics().frames,0);
 });

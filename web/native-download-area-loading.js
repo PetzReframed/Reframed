@@ -6,6 +6,8 @@ import { createNativeDownloadAreaInitialization } from './native-download-area-i
 import { createNativeAdoptionAreaInitialization } from './native-adoption-area-initialization.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {createNativeFamilyRoomInitialization} from './native-family-room-initialization.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {createNativeEditorAreaInitialization} from './native-editor-area-initialization.js';
 
 // InitDownload4635d0 captures secondary+4. DoInitDownload4b0290 borrows its
 // library, copies LoadInfo in forward DWORD order, builds paths, then calls+30.
@@ -17,8 +19,16 @@ export function createNativeDownloadAreaLoading(world) {
   };
   function doInitialize(area, loadInfo, library) {
     const heap = nativeRuntimeMemoryFor(area); if (!heap) fail('shared Area allocation');
-    const scratch = call('getNativeDownloadAreaLoadingScratch', area, 0x34);
-    if (nativeRuntimeMemoryFor(scratch) !== heap || heap.bytes(scratch).length < 0x34) fail('registered 0x34 automatic bytes');
+    const supplied = call('getNativeDownloadAreaLoadingScratch', area, 0x34), owner = nativeRuntimeMemoryFor(supplied);
+    const owned = owner === null || owner === undefined;
+    if (owned && (!(supplied instanceof Uint8Array) || supplied.length < 0x34)) fail('0x34 automatic bytes');
+    if (!owned && (owner !== heap || heap.bytes(supplied).length < 0x34)) fail('automatic bytes in Area heap');
+    const scratch = owned ? heap.registerStackStorage(supplied) : supplied;
+    try { const result = doInitializeBody(area, loadInfo, library, scratch); if (owned) heap.releaseStackStorage(scratch); return result; }
+    catch (error) { if (owned && Number.isInteger(error?.nativeCode)) heap.releaseStackStorage(scratch); throw error; }
+  }
+  function doInitializeBody(area, loadInfo, library, scratch) {
+    const heap = nativeRuntimeMemoryFor(area);
     //4635f0 deliberately replaces the borrowed pointer without releasing it.
     area.fieldaec = library;
     const source = heap.bytes(loadInfo), target = heap.bytes(area);
@@ -46,6 +56,7 @@ export function createNativeDownloadAreaLoading(world) {
     if (world.invokeNativeDownloadAreaLoadingVirtual !== undefined) return call('invokeNativeDownloadAreaLoadingVirtual', area, table, 0x30);
     if (table === NATIVE_DOWNLOAD_AREA_TABLES.root) return createNativeDownloadAreaInitialization(world).initialize(area);
     if (isNativeFamilyRoomAreaTable(table)) return createNativeFamilyRoomInitialization(world).initialize(area);
+    if (isNativeEditorAreaTable(table)) return createNativeEditorAreaInitialization(world).initialize(area);
     if (isNativeAdoptionAreaTable(table)) return createNativeAdoptionAreaInitialization(world).initialize(area);
     return call('invokeUnknownNativeDownloadAreaLoadingVirtual', area, table, 0x30);
   }

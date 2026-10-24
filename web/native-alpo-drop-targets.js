@@ -23,6 +23,7 @@ export function createNativeAlpoDropTargets(world,childVirtual){
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeAlpoDropTargetVirtual!==undefined)return call('invokeNativeAlpoDropTargetVirtual',actor,table,slot,...args);
   if(table===NATIVE_CURSOR_TABLES.root&&slot===0x1a4)return 0;
+  if(nativeFamilyRoomToyKind(table)==='pillow'&&slot===0x1a4)return pillowAccept(actor,args[0]);
   if(isNativeCaseTable(table)&&slot===0x1a4)return createNativeCaseDropTarget(world).accept(actor,args[0]);
   if(common(table)&&slot===0x1bc)return excluded(actor,args[0]);
   if(common(table)&&slot===0x1a4&&!isNativeCaseTable(table)&&nativeFamilyRoomToyKind(table)!=='pillow')return accept(actor,args[0]);
@@ -36,5 +37,17 @@ export function createNativeAlpoDropTargets(world,childVirtual){
   const inside=(p,r)=>{const x=p.field0??p.x;if(x<edge(r,0)||x>=edge(r,8))return false;const y=p.field4??p.y;return y>=edge(r,4)&&y<edge(r,12);};
   try{const result=invoke(target,target.execution.field0,0x34,point);let hit=inside(result,invoke(actor,s.field0,0x28));if(!hit){const shell=call('getShlGlobals'),mouse={get field0(){return shell.field2f8;},get field4(){return shell.field2fc;}};hit=inside(mouse,invoke(actor,s.field0,0x28));}const attachment=hit?s.field3b64:null,value=hit&&!nil(attachment)&&areaCast(attachment)!==null?1:0;heap.releaseStackStorage(raw);return value;}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
- return{invoke,excluded,accept};
+ // Pillow4a0460..4a0523 copies both rectangles before testing their cropped overlap.
+ function pillowAccept(actor,target){
+  const edge=(r,n)=>r['field'+n.toString(16)]??r[({0:'left',4:'top',8:'right',12:'bottom'})[n]];
+  const a=invoke(actor,actor.execution.field0,0x28),left=edge(a,0),top=edge(a,4),right=edge(a,8),bottom=edge(a,12);
+  const b=invoke(target,target.execution.field0,0x28),otherLeft=edge(b,0),otherTop=edge(b,4),otherRight=edge(b,8),otherBottom=edge(b,12);
+  const croppedTop=(top+Math.trunc(((bottom-top)|0)/4))|0;
+  const croppedOtherTop=(otherTop+Math.trunc(((otherBottom-otherTop)|0)/2))|0;
+  if(left>=otherRight||croppedTop>=otherBottom||right<=otherLeft||bottom<=croppedOtherTop)return 0;
+  const host=actor.execution.field3b64;if(nil(host)||nil(areaCast(host)))return 0;
+  if(childVirtual)childVirtual(actor,actor.execution.field0,0x274,0);else invoke(actor,actor.execution.field0,0x274,0);
+  return 1;
+ }
+ return{invoke,excluded,accept,pillowAccept};
 }

@@ -21,7 +21,7 @@ export function createNativeAdoptionAreaInitialization(world){
  const nil=x=>x===null||x===0;
  const memory=value=>{const heap=nativeRuntimeMemoryFor(value);if(!heap)fail('actual shared bytes');return heap;};
  function record(value,offset,length,pointers=[]){const heap=memory(value),owner=heap.owner(value),base=heap.bytes(value).byteOffset-heap.bytes(owner).byteOffset,views=createNativeHeapRecordViews(heap,owner);for(const p of pointers)views.pointers.add(base+offset+p);return views.record(base+offset,length);}
- function scratch(area,size){const raw=call('getNativeAdoptionAreaScratch',area,size);if(memory(raw)!==memory(area)||memory(raw).bytes(raw).length<size)fail('registered automatic scratch');return raw;}
+ function scratch(area,size,body){const heap=memory(area),supplied=call('getNativeAdoptionAreaScratch',area,size),owner=nativeRuntimeMemoryFor(supplied),owned=!owner;if((owned&&(!(supplied instanceof Uint8Array)||supplied.length<size))||(!owned&&(owner!==heap||heap.bytes(supplied).length<size)))fail('actual automatic bytes');const raw=owned?heap.registerStackStorage(supplied):supplied;try{const result=body(raw);if(owned)heap.releaseStackStorage(raw);return result;}catch(error){if(owned&&Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}}
  function allocate(size){const raw=call('allocateNativePetConstruction',Math.max(size>>>0,1));if(!nil(raw)){memory(raw).bytes(raw).fill(0);return raw;}const state=call('getRawMemoryErrorState');state.parameter=String(size|0);state.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native adoption allocation failure.'),{nativeCode:state.code,parameter:state.parameter});}
  const free=raw=>{if(!nil(raw))call('freeNativePetConstruction',raw);};
  const integers=raw=>memory(raw).pointerWords(raw);
@@ -33,8 +33,9 @@ export function createNativeAdoptionAreaInitialization(world){
   if(slot===0x14){createNativeSceneMembership(world).moveToArea(world.global66a810,args[0],area,-1);return true;}
   return call('invokeUnknownNativeAdoptionAreaVirtual',area,captured,slot,...args);
  }
- function configureRegions(area){
-  const rect=record(scratch(area,16),0,16),add=createNativeRegionAdd(world).add;
+ function configureRegions(area){return scratch(area,16,raw=>configureRegionsBody(area,raw));}
+ function configureRegionsBody(area,raw){
+  const rect=record(raw,0,16),add=createNativeRegionAdd(world).add;
   // Reload field668 for every append: callbacks may replace the region vector.
   for(const [offset,x0,y0,x1,y1] of [[0xd0,0,352,1024,768],[0xd0,595,306,1024,352],
    [0x104,68,550,91,570],[0x104,710,573,733,594],[0x104,932,442,950,460],[0x104,35,430,53,445],
@@ -43,8 +44,9 @@ export function createNativeAdoptionAreaInitialization(world){
    const target=record(area.field668,offset,0x34,[0,12]);add(target,rect);
   }
  }
- function onceOnly(area,mode,_explicit){
-  const point=record(scratch(area,8),0,8);
+ function onceOnly(area,mode,_explicit){return scratch(area,8,raw=>onceOnlyBody(area,mode,raw));}
+ function onceOnlyBody(area,mode,raw){
+  const point=record(raw,0,8);
   const add=(name,x,y)=>{const captured=area.field0;point.field0=x;point.field4=y;invoke(area,captured,0x20,names[name],0,point);};
   if(mode===0||mode===2){add('Milk Bottle',112,315);add('Yarn Ball',495,435);}
   if(mode===1||mode===2){add('Bone',200,415);add('Rubber Star Ball',85,338);}
@@ -80,7 +82,8 @@ export function createNativeAdoptionAreaInitialization(world){
   createNativeDownloadAreaLoading(world).initialize(area,loadInfo,library);
   return area.fieldae8;
  }
- function initialize(area){
+ function initialize(area){return scratch(area,0x20,automatic=>initializeBody(area,automatic));}
+ function initializeBody(area,automatic){
   if(!isNativeAdoptionAreaTable(area.field0))fail('canonical ENV Area receiver');
   const module=area.field0.module;
   use('initializeNativeAdoptionDownloadArea',owner=>createNativeDownloadAreaInitialization(world).initialize(owner),area);
@@ -89,7 +92,7 @@ export function createNativeAdoptionAreaInitialization(world){
   const sample=call('nextRandom');if(!Number.isInteger(sample)||sample<0||sample>32767)fail('MSVCRT rand');
   area.flagc6c=Number(((sample>>2)%100)<25);
   area.fieldc70=(call('getShell').field368+2400)|0;
-  const raw=allocate(0x30),rect=record(scratch(area,0x20),0x10,16);let ledge;
+  const raw=allocate(0x30),rect=record(automatic,0x10,16);let ledge;
   rect.field0=720;rect.field4=191;rect.field8=975;rect.fieldc=193;
   try{ledge=constructLedge(raw,rect,1,1);}catch(error){if(Number.isInteger(error?.nativeCode))free(raw);throw error;}
   if(!ledgeTables.has(module))ledgeTables.set(module,Object.freeze({module,rva:0x5e04}));

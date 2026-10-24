@@ -84,6 +84,15 @@ export default async function(test, equal, assert) {
       }
     }
   });
+  await test("stack effects: snapshot pointers consume operands without sound or RNG, null permits playback", () => {
+    for (const snapshot of [{}, new Uint8Array(16), null]) {
+      const f = fixture([7], snapshot === null ? [0] : []);
+      f.actor.execution.field32ec = snapshot;
+      equal(f.effects.handleSoundVerb(0x40000046, f.stack), true);
+      equal(f.stack.field98, 1); equal(f.draws(), snapshot === null ? 1 : 0);
+      if (snapshot !== null) equal(f.events, []);
+    }
+  });
   await test("stack effects: ten candidate opcodes, every negative mask and shifted selection", () => {
     for (let opcode = 0x40000046; opcode <= 0x4000004f; opcode++) {
       const play = opcode < 0x4000004b, count = (opcode - 0x40000046) % 5 + 1;

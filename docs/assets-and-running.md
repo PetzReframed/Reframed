@@ -77,11 +77,19 @@ The default runtime uses only the project bundle:
 - `assets/source/palette-resources.bin`: the original `BMP/PALETTE` and
   `OUT/PAL` resources, with fixed source identity and per-payload checksums.
   Only resource data is retained, not executable code.
-- `assets/source/state-name-resources.bin`: verified original `STBL/1000` and
-  `STBL/3000` data for the pet and global state machines, plus application
-  `RT_STRING` resources, without executable code.
+- `assets/source/state-name-resources.bin`: verified original `STBL/1000`,
+  `STBL/2000`, `STBL/3000` and `STBL/4000` data for pet, Mouse and global state
+  machines, plus application `RT_STRING` resources, without executable code.
 - `assets/source/shell-media-resources.bin`: the three original shell menu
   `RT_BITMAP` resources, with source identity and per-resource checksums.
+- `assets/source/application-icon-resources.bin`: original application icon
+  group 100 and its two image resources, with source and payload validation.
+- `assets/source/application-ui-resources.bin`: original menu 120,
+  accelerator table 125 and bitmap 507, with source and payload validation.
+- `assets/source/application-splash-resources.bin`: original splash bitmaps
+  501/502/503, dialog 174 and the three quote text files.
+- `assets/native-splash-fonts.json`: nine converted splash font profiles,
+  rendered in the browser without runtime Windows font services.
 - `assets/source/manifest.json`: import version, per-file sizes, SHA-256 checksums,
   relative provenance and source-executable checksum for the descriptors.
 - `assets/audio`: separate browser-ready PCM WAVs and their conversion manifest.
@@ -113,6 +121,43 @@ images and uses the original hotspot coordinates for native cursor commands.
 This resource delivery does not imply that the main game's native input/world
 bootstrap is complete; see [game runtime](game-runtime.md#native-shell-and-actor-update-ownership).
 
+### Original application icon
+
+Full imports preserve application icon group 100 and its two images as verified
+resource data. To add them to an existing bundle, stop the server and run:
+
+```powershell
+.\.venv\Scripts\python.exe -m petz.import_assets --game-dir 'D:\Others\Petz 5' --application-icon-only
+```
+
+`/api/native-application-icon-sources` serves only this fixed resource set.
+The browser validates the source and payload hashes, creates the shared native
+icon owner, and preserves the original image and transparency mask. Missing or
+modified resources fail explicitly. This conversion does not recopy other
+resources or reconvert audio and textures.
+
+Full imports also preserve application menu 120, accelerator table 125 and
+bitmap 507. To add this fixed UI resource set to an existing bundle:
+
+```powershell
+.\.venv\Scripts\python.exe -m petz.import_assets --game-dir 'D:\Others\Petz 5' --application-ui-only
+```
+
+`/api/native-application-ui-sources` serves the verified resource payloads.
+The browser menu, accelerator and monochrome-bitmap owners read those original
+bytes; native menu command execution remains part of application integration.
+
+Full imports also preserve the splash graphics, dialog and quote files. To add
+this fixed resource set to an existing bundle:
+
+```powershell
+.\.venv\Scripts\python.exe -m petz.import_assets --game-dir 'D:\Others\Petz 5' --application-splash-only
+```
+
+`/api/native-application-splash-sources` serves those verified payloads;
+`/api/native-application-splash-fonts` reads the converted font packet. The
+browser splash renders the original mode bitmap and quote/progress updates.
+
 ### Original application palette
 
 Full imports include the original application palette resources. To upgrade
@@ -133,7 +178,7 @@ memory services; resource availability does not complete the main-game bootstrap
 
 ### Original startup state names
 
-Full imports include both original state-name tables. To add them to an existing
+Full imports include all four original state-name tables. To add them to an existing
 bundle without other resource or media conversions, stop its server and run:
 
 ```powershell
@@ -145,8 +190,9 @@ no query parameters or caller-selected paths. Browser acquisition verifies sourc
 identity, lengths and hashes before supplying synchronous resource lookup and
 owned resource leases to the native numeric-ID/XMemory loader. State-name loading
 and index construction are recovered; the application's owning actor and memory
-host remain integration work. Existing bundles still load normally, but requesting
-missing state-name data produces an explicit upgrade error.
+host remain integration work. Version 3 adds the Mouse tables; versions 1/2
+remain readable. Requesting missing state-name data produces an explicit upgrade
+error.
 
 ### Original shell menu bitmaps
 

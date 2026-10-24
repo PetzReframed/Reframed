@@ -15,8 +15,13 @@ export function createNativeEdibleToyInitialization(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const v=world[name].call(world,...args);if(v?.then)fail(`synchronous ${name}`);return v;};
  const use=(name,fallback,...args)=>world[name]===undefined?fallback(...args):call(name,...args);
  function initialize(actor,name,size,folder=null){
-  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),raw=call('getNativeEdibleInitializationScratch',actor,0x304);
-  if(!heap||nativeRuntimeMemoryFor(raw)!==heap||heap.bytes(raw).length<0x304)fail('registered0x304 automatic bytes');
+  const heap=nativeRuntimeMemoryFor(actor),supplied=call('getNativeEdibleInitializationScratch',actor,0x304),owner=nativeRuntimeMemoryFor(supplied),owned=!owner;
+  if(!heap||(owned&&(!(supplied instanceof Uint8Array)||supplied.length<0x304))||(!owned&&(owner!==heap||heap.bytes(supplied).length<0x304)))fail('actual0x304 automatic bytes');
+  const raw=owned?heap.registerStackStorage(supplied):supplied;
+  try{const result=initializeBody(actor,name,size,folder,raw);if(owned)heap.releaseStackStorage(raw);return result;}catch(error){if(owned&&Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
+ function initializeBody(actor,name,size,folder,raw){
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor);
   const bytes=heap.bytes(raw);bytes.fill(0,4,0x304);
   const invoke=(table,slot,...args)=>call('invokeNativeEdibleInitializationVirtual',actor,table,slot,...args);
   invoke(s.field0,0x190,5,100);

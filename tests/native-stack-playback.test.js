@@ -477,6 +477,18 @@ export default async function(test, equal, assert) {
     allowed.actor.execution.field32ec = 1;
     equal(allowed.core.stepCommands().kind, "empty");
   });
+  await test("stack playback: snapshot pointers gate residency and native null retains it", () => {
+    for (const snapshot of [{}, new Uint8Array(16), null]) {
+      const f = fixture([DONE]); f.actor.execution.flag3389 = 1;
+      f.actor.execution.field32ec = snapshot; f.world.enableResourceLifecycle = true;
+      let calls = 0; f.world.completeStackActionResidency = () => { calls++; };
+      equal(f.core.stepCommands().kind, "empty"); equal(calls, snapshot === null ? 1 : 0);
+      equal(f.actor.execution.flag3014, 1); equal(f.actor.execution.field3030, -1);
+    }
+    const disabled = fixture([DONE]); disabled.actor.execution.flag3389 = 0;
+    Object.defineProperty(disabled.actor.execution, 'field32ec', {get() {throw new Error('unreached snapshot read');}});
+    equal(disabled.core.stepCommands().kind, "empty");
+  });
   await test("stack playback: resource lifecycle completes after prefix writes and before action clear", () => {
     const { actor, core, world } = fixture([DONE]);
     actor.execution.flag3389 = 1;

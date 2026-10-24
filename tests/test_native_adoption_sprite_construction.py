@@ -13,6 +13,8 @@ class NativeAdoptionSpriteEvidence(unittest.TestCase):
         evidence.NativeBreedStartupValuesTests.setUpClass()
         exe = evidence.NativeBreedStartupValuesTests.exe
         for start, end, digest in [
+            (0x4dd0c0,0x4dd0d6,'0fa98af73a844286cbc5eb04244bed6cd9745d2e402e6b3e3c2d9bacc880c60e'),
+            (0x4dd0e0,0x4dd0ea,'2c7dee5b951945669eaa9a99f36c1a2f96fa0639a8c1e8ed0aaf83811858cfcd'),
             (0x4dd0f0, 0x4dd27d, 'ff495b34e24103bfdd34ca4a4aeae49424ecf7455f1d78a7bf4db7f422bd4d85'),
             (0x4df120, 0x4df136, 'd251cb9af09bcb03c7dff8dde2712c668ac8b56fb25ca2ccec4db2429317f741'),
             (0x4dd400, 0x4dd763, 'a11a010deb00cc3e14eff6a7a00d97a8821faa866240d326b3eccbf5c9ee0334'),

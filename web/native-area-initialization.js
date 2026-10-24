@@ -42,10 +42,17 @@ export function createNativeAreaInitialization(world) {
     return call('invokeUnknownNativeAreaInitializationVirtual', area, table, slot, ...args);
   }
   function rectangle(area, name, rect) {
+    const heap = nativeRuntimeMemoryFor(area); if (!heap) fail('shared Area allocation');
+    const supplied = call('getNativeAreaInitializationScratch', area, 0x1c), owner = nativeRuntimeMemoryFor(supplied);
+    const owned = owner === null || owner === undefined;
+    if (owned && (!(supplied instanceof Uint8Array) || supplied.length < 0x1c)) fail('0x1c automatic bytes');
+    if (!owned && (owner !== heap || heap.bytes(supplied).length < 0x1c)) fail('automatic bytes in Area heap');
+    const scratch = owned ? heap.registerStackStorage(supplied) : supplied;
+    try { const result = rectangleBody(area, name, rect, scratch); if (owned) heap.releaseStackStorage(scratch); return result; }
+    catch (error) { if (owned && Number.isInteger(error?.nativeCode)) heap.releaseStackStorage(scratch); throw error; }
+  }
+  function rectangleBody(area, name, rect, scratch) {
     const heap = nativeRuntimeMemoryFor(area);
-    if (!heap) fail('shared Area allocation');
-    const scratch = call('getNativeAreaInitializationScratch', area, 0x1c);
-    if (nativeRuntimeMemoryFor(scratch) !== heap || heap.bytes(scratch).length < 0x1c) fail('registered 0x1c automatic bytes');
     const views = createNativeHeapRecordViews(heap, scratch);
     const minWidth = views.record(0, 4), maxWidth = views.record(4, 4), minHeight = views.record(12, 4), maxHeight = views.record(20, 4);
     maxWidth.field0 = 0x7fffffff; maxHeight.field0 = 0x7fffffff;

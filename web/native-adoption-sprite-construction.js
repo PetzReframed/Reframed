@@ -112,3 +112,12 @@ export function assignNativeAdoptionReference(ref, actor, world) {
   }
   return actor;
 }
+
+// CRT4dd0c0 and exit4dd0e0 preserve the static target while detaching its link.
+export function initializeNativeAdoptionReference(memory,allocation,world){
+ const ref=constructNativeAdoptionReference(memory,allocation,world);
+ if(typeof world.registerNativeExitHandler!=='function')throw Error('Native adoption reference requires exit registration.');
+ const result=world.registerNativeExitHandler(()=>createNativeReferenceLink(world).destroy(ref,0));
+ if(result?.then)throw Error('Native adoption reference requires synchronous exit registration.');
+ return ref;
+}

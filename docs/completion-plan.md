@@ -37,9 +37,10 @@ application ownership of that runtime remains incomplete.
 | --- | --- | --- |
 | Breed startup | All 32 original breed factories and verified module identities; original BHD, SCP, STBL, LnZ, texture, Genome and personality initialization. | Persistent saved-pet loading, complete actor teardown and application lifecycle ownership. |
 | Shared world | Shell, world registry, scene references, cursor, actor update phases, pending deletion, sorting and dirty-region publication. | Browser timer/input ownership and sustained gameplay in the main application. |
+| Application startup | Original hidden/main windows, menus, splash, graphics/math, utility actors and Oberon startup coordinators; Editor constructor/factory/initialization and Goto menu have component coverage. | Complete combined startup, remaining scene/editor workflows and main-page runtime ownership. |
 | Pet simulation | An original Alley Cat completes 200 native simulation ticks in Edge with networking disabled after initialization, including entrance movement, layered playback, the Pause goal, autonomous selection, later locomotion, vocalization, Canvas and Web Audio. | Sustained autonomous behavior and all remaining action/plan dependencies. |
 | Adoption Center | All three modes complete the original room transition and 20 top-level updates in Node and Edge. Tests include empty-roster admission checks, timer reset, 320 weather particles, original controls, labels, starter toys and ambient audio. Shared-heap component tests cover populated-roster selection and admission coordination; the native file scanner loads an original non-pregnant save into the roster. | Remaining saved-pet formats and actor initialization callbacks, sustained room behavior and adoption workflows. |
-| Family Room and suitcase | All three modes construct and enter the original room offline in Edge, restore the pet, place the suitcase and complete 20 full world updates with native room rendering to Canvas and Web Audio for triggered sounds. Modes 0/1 also complete native pillow pickup/release offline, including pet events and sound. Suitcase startup loads all default toy thumbnails and persists settings in browser storage. | Combined-mode Blue Pillow drop-target callback, inventory interaction, autonomous room behavior and sustained gameplay. |
+| Family Room and suitcase | All three modes construct and enter the original room offline in Edge, restore the pet, place the suitcase and complete 20 full world updates with native room rendering to Canvas and Web Audio. Pillow throwing and Brush carrying pass in all three modes in Node and offline Edge; mode 1 also completes the full pickup approach. Suitcase startup loads all default toy thumbnails and persists settings in browser storage. | Remaining pet-held interactions, inventory interaction, autonomous room behavior and sustained gameplay. |
 | Behavior selection | Native goal request, candidate enumeration, willingness and weighted selection; candidate filters for all 107 original goal descriptors, with source-backed target ownership, priorities and scoring. | Remaining live-target dependencies, action execution and persistent outcomes. |
 | Personality and relationships | Trait/DataValue comparison, raw affinity, relationship lookup, EmotionManager queries, readiness and bilateral target configuration. | Complete autonomous observation, learning, reward and emotion lifecycles. |
 | Food search | Native hunger-dependent predicates, scene and held-object candidates, reference ownership and shared-RNG selection. | Complete feeding/eating interactions and their effects on the pet and object. |
@@ -90,45 +91,68 @@ corresponding behavior in the application.
 
 ### Current integration checkpoint
 
-- **Family Room interaction:**
-  `tests/native-family-room-interaction-original.test.mjs` passes. The shared
-  interaction fixture also passes offline Edge modes 0/1 through
-  `tests/check_native_family_room_browser.py --interaction`. Mode 2 stops at
-  Blue Pillow root RVA `24fc`, virtual `1a4`, original body `4a0460`, during
-  White Pillow release. That body is not implemented. Browser evidence is in
-  `local/native-family-interaction-browser.log` and
-  `local/native-family-interaction-browser-other.log`.
-- **Territory marking:** Goal 55 dispatch is covered by 24 Node and seven
-  original-source tests. `web/native-plan-mark-territory.js` and
-  `web/native-pet-territory.js` are saved work in progress, with central dispatch
-  and static routes connected. Their dedicated tests and source pins are not
-  written, and the longer Family Room probe has not been rerun after these
-  additions. Review and test before treating the plan as verified. The original
-  plan body is `55f680..55f97d`; territory lookup, write and clear are
-  `4b7ce0..4b7e5f`, `4b7e60..4b7efa` and `4b5030..4b5046`. Shared static
-  storage is the 48-byte BSS span at `66a250`; clear changes only two WORD IDs.
-- **Sprite pickup plan:** `web/native-plan-pick-up-sprite.js` contains the full
-  Plan 64 coordinator and phase mapping; eight Node and two original-source
-  tests pass. It is not connected to central dispatch or static routes. Review
-  the coordinator, provide `getNativePickUpPlanStackBytes(32)` and recover the
-  first reached child, owner `6b8 = 4f4990`, before integration. Further action
-  children remain explicit. Complete disassembly is in
-  `local/native-plan64-full-source.txt`.
+- **Family Room interaction:** the original-resource regression passes nine
+  cases: stationary pickup/release, held dragging followed by release, and
+  immediate throwing in each mode. The same three paths pass offline Edge.
+  Held dragging includes two complete world updates; throwing checks the
+  original cursor-derived speed of 50 and pet event 5. The sustained throw
+  check adds a real mouse lift and 20 production world updates through flight,
+  landing, rolling and stable zero speed in all three modes. Browser evidence
+  is recorded in `local/native-family-physics-flight-browser.log`.
+- **Territory marking:** Goal 55, Plan 51 and the two-row territory store are
+  connected to central dispatch. Their combined regression passes 45 Node
+  tests and ten original-source checks. The plan body is `55f680..55f97d`;
+  lookup, write and clear are `4b7ce0..4b7e5f`, `4b7e60..4b7efa` and
+  `4b5030..4b5046`. Tests preserve the 48-byte BSS store at `66a250`, live
+  evaluation order and the original replacement comparison. Clear changes
+  only the two WORD IDs.
+- **Ledges and claw sharpening:** Goals 5/83, Plans 5/78, locomotion target
+  selection and the reached ledge entry/action states are connected to central
+  dispatch. State 48 and its fall-point helper have complete recovered bodies
+  and focused regression tests. Mode 1 completes 600 updates in Node and 200
+  in offline Edge through the reached ledge paths.
+- **Sprite pickup plan:** Plan 64 is connected to central dispatch and its
+  automatic storage provider. Source-backed locomotion entry `4f4990`, action
+  entries, compatibility queries and Case dependencies have focused tests.
+  State 18 includes native proximity, attachment and carried-pet relationships.
+  ScriptSprite attachment maintains both actors' intrusive links and BallState
+  references; release retains the native vector capacity. All three modes pass
+  original-resource State 18 pickup, three held world updates, exact Brush
+  movement, native release and a post-release update in Node and offline Edge.
+  Mode 1 also passes the complete Plan 64 approach from phase 0 through
+  states 3, 4 and 18 in Node and offline Edge.
 - **Application startup:** full Shell startup passes with the bounded catalog
-  described in the implementation status. Original translation loading and
-  parsing pass six Node tests and two source/Windows-CRT checks. Command-line
-  parsing `405d90` and hidden-window initialization `405f20` have standalone
-  modules and twelve Node checks plus source evidence. Those two modules are
-  not routed or connected. Browser icon/cursor ownership, class registration,
-  window creation and `WndProc402390` remain dependencies. Preserve original
-  `402570` initializer ordering: world-controller creation follows Shell/UI
-  and graphics initialization.
+  described in the implementation status. Translation, command-line parsing,
+  original icon acquisition, class registration and hidden-window creation
+  compose in Edge through `405f20`, `402390`, `403590`, `4ce4b0` and the
+  native sound-pause path. Main-window creation `405ff0` passes in Edge with
+  the original File/Options/Web/Help menu and consistent client geometry.
+  Interface construction creates the original brushes and bitmaps. The
+  original splash dialog, all three mode bitmaps, quote/progress painting
+  and cleanup pass in Edge. Graphics startup composes cursor, surface and
+  renderer construction, display setup and the original math/RNG initialization.
+  The `402570` application initializer retains complete outer ordering. All
+  five Mouse/Cockroach actors initialize from original resources with actual
+  state-name, UtilitySprite, sound and scene owners. Full application startup
+  and the remaining world-controller dependencies remain under integration.
+  World-controller creation retains its original late position after Shell,
+  UI and graphics initialization.
 
-The verified Family Room duration remains 20 ticks in all three modes. The
-55-tick probe in `local/native-family-room-long-probe.mjs` previously reached
-Plan 51 in mode 0 and Plan 64 in mode 2 after entrance delay; neither longer
-path is verified. The separate 200-tick pet/world result does not establish
-sustained Family Room gameplay.
+The Family Room baseline covers all three modes with production toy physics.
+The sustained throw check performs an actual mouse lift and release, then 20
+world updates through airborne motion, rolling and stable zero speed. Canvas
+and Web Audio remain active after networking is disabled. Longer autonomous
+traces continue to identify remaining state and script dependencies.
+Native clone/restore now composes both snapshot modes, eleven shared stacks,
+history vectors, retained resources and alignment prediction. These bounded
+checks do not establish sustained gameplay across every goal and interaction.
+Longer original-resource runs complete 1,000 updates in mode 0, 600 in mode 1
+and 1,000 in mode 2 in Node with production physics, rendering and decoded audio.
+Offline Edge completes 1,000/200/1,000 updates in modes 0/1/2, publishing
+2,303/501/2,878 dirty-region updates without gameplay requests. Browser results
+are recorded in `local/native-family-mode0-case-sound1000-browser.log`,
+`local/native-family-mode1-state48-200-browser.log` and
+`local/native-family-mode2-picture-edge1000.log`.
 
 ## Completion criteria
 

@@ -1,3 +1,7 @@
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {createNativeLightFrameHost} from './native-light-frame-host.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 
@@ -6,7 +10,17 @@ import { createNativeHeapRecordViews } from './native-actor-storage.js';
 export function createNativeShiftSpriteUpdate(world) {
   const fail = name => { throw new Error(`Native shift sprite update requires ${name}.`); };
   const invoke = (actor, table, slot, ...args) => {
-    if (typeof world.invokeNativeShiftSpriteUpdateVirtual !== 'function') fail('invokeNativeShiftSpriteUpdateVirtual');
+    if (typeof world.invokeNativeShiftSpriteUpdateVirtual !== 'function') {
+      const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
+      if (!pet && nativeFamilyRoomToyKind(table)!=='brush') fail('invokeNativeShiftSpriteUpdateVirtual');
+      const geometry=createNativeLightFrameHost(world);
+      if(slot===0x3c){const p=geometry.invoke(actor,table,slot,{});Object.assign(args[0],{field0:p.x,field4:p.y});return args[0];}
+      //47f510..47f527 forwards the captured x/y through live +40, using argument storage as POINT output.
+      if(slot===0x10c)return geometry.invoke(actor,actor.execution.field0,0x40,{},...args);
+      if(slot===0x28){const heap=nativeRuntimeMemoryFor(actor),owner=heap.owner(actor),offset=heap.bytes(actor).byteOffset-heap.bytes(owner).byteOffset;return createNativeHeapRecordViews(heap,owner).record(offset+0x140,16);}
+      if(slot===0x44||slot===0x48)return createNativeAlpoDrawPoint(actor,world).forwardDirty(slot,...args);
+      fail('invokeNativeShiftSpriteUpdateVirtual');
+    }
     const value = world.invokeNativeShiftSpriteUpdateVirtual(actor, table, slot, ...args);
     if (value?.then) fail('synchronous virtual'); return value;
   };

@@ -83,3 +83,12 @@ test('captured loader dispatch reloads live member table for the library virtual
   f.run();
   assert.equal(f.heap.stackDiagnostics().frames, 0);
 });
+
+test('BannerSprite member uses its verified inherited loader and original shared output', () => {
+  const f=fixture(),table={address:0x5b605c};f.member.field0=table;
+  f.world.parseNativeBannerText=(_text,vector)=>{vector.field4=9;};
+  createNativeBannerLoading(f.world).loadNativeBreedBanner(f.actor,f.member,table,
+    '\\PtzFiles\\cat\\ac\\BEvent_cat_AC.txt',f.output);
+  assert.equal(f.actor.execution.field3654,9);assert.equal(f.loads(),0);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+});

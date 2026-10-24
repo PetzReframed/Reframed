@@ -21,3 +21,13 @@ class HeapFrameGeometryEvidence(unittest.TestCase):
         self.assertEqual(decoded[0x4566a0], ('mov', 'edx, dword ptr [eax]'))
         self.assertEqual(decoded[0x4566a4], ('mov', 'edx, dword ptr [eax + 4]'))
         self.assertEqual(decoded[0x4566aa], ('mov', 'ax, word ptr [eax + 8]'))
+
+    def test_raw_offset_and_script_frame_count_bodies(self):
+        evidence = Evidence()
+        for start, size, digest in [
+            (0x4552b0, 622, '73d6766a4c337f658681ca15c8e5f715b1e0bde5988664c73563d868008b3d75'),
+            (0x452580, 188, '6aa509a95a8c5c90cb80eafe2b1bc90005cb8db605dad6c8e48365a93f6dce82'),
+            (0x480490, 190, '324cb4f01526045155da426da0366731eb4e83c934e526766d55ce2008478c30')]:
+            self.assertEqual(sha256(evidence.read(start, size)).hexdigest(), digest)
+        for table in [0x5b7e28, 0x5b88c0, 0x5b92d8]:
+            self.assertEqual(int.from_bytes(evidence.read(table + 0x98, 4), 'little'), 0x480490)

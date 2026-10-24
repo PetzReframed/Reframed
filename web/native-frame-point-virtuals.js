@@ -1,5 +1,8 @@
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {isNativeCaseTable} from './native-case-construction.js';
 import {isNativeAlpoDrawPointTable} from './native-alpo-draw-point.js';
 import { nativeStarterToyKind } from './native-adoption-starter-toy-construction.js';
+import { nativeFamilyRoomToyKind } from './native-family-room-toy-construction.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { NATIVE_UTILITY_SPRITE_VTABLES } from './native-pet-utility-sprites.js';
 import { NATIVE_CURSOR_TABLES } from './native-cursor-construction.js';
@@ -26,8 +29,8 @@ export function createNativeFramePointVirtuals(world) {
   const known = table => table === NATIVE_UTILITY_SPRITE_VTABLES.root || table === NATIVE_CURSOR_TABLES.root ||
     isNativeBreedVtable(table) || nativeStarterToyKind(table) || isNativeAdoptionSpriteTable(table) || [0x5b7e28,0x5b88c0,0x5b92d8,0x5b9e98].includes(table?.address);
   function invoke(actor, table, slot, ...args) {
-    if (!known(table) && !(slot===0x28&&isNativeAlpoDrawPointTable(table))) {
-      if (typeof world?.invokeUnknownNativeFramePointVirtual !== 'function') fail('invokeUnknownNativeFramePointVirtual');
+    if (!known(table) && !(slot===0x28&&isNativeAlpoDrawPointTable(table)) && !(slot===0x34&&(nativeFamilyRoomToyKind(table)||isNativeCaseTable(table)||isNativePictureFrameTable(table)))) {
+      if (typeof world?.invokeUnknownNativeFramePointVirtual !== 'function') fail(`invokeUnknownNativeFramePointVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
       const result=world.invokeUnknownNativeFramePointVirtual(actor,table,slot,...args);
       if (result?.then) fail('synchronous owner virtual');
       return result;

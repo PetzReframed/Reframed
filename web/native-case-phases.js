@@ -16,10 +16,15 @@ import {createNativeDoorUpdate} from './native-door-update.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {createNativePetUpdatePhases} from './native-pet-update-phases.js';
 import {createNativePetUpdate} from './native-pet-update.js';
-import {createNativeCaseGeometry} from './native-case-geometry.js';
+import {createNativeCaseGeometry,NATIVE_CASE_TOY_PREDICATE} from './native-case-geometry.js';
+import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {createNativeCaseOptions} from './native-case-options.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeTextureBitmap} from './native-texture-bitmap.js';
+import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 // Case Host history4e4e80..4e4fc2 and run4e2020..4e2083.
 // Input4e17a0 includes native inventory/button interaction. Reached platform
@@ -30,6 +35,7 @@ export function createNativeCasePhases(world,updateScenePhase){
  function root(actor,table,slot,...args){
   if(world.invokeNativeCasePhaseVirtual!==undefined)return call('invokeNativeCasePhaseVirtual',actor,table,slot,...args);
   if(slot===0x13c&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return actor.execution.flag3e0c;
+  if(slot===0x298&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if(table===NATIVE_CASE_TABLES.root){
    const s=actor.execution;
    if(slot===0x28)return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),nativeRuntimeMemoryFor(actor).owner(actor)).record(0x140,16);
@@ -40,6 +46,8 @@ export function createNativeCasePhases(world,updateScenePhase){
    if(slot===0x298)return velocity(actor,...args);
    if(slot===0x2d8)return createNativeCasePetPopup(world).show(actor,...args);
    if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);
+   if(slot===0x2a8)return createNativeAlpoEventSound(world,root).handle(actor,...args);
+   if(slot===0x274)return used(actor);
    if(slot===0x21c)return s.field3c38;
    if(slot===0x228){const r=createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),nativeRuntimeMemoryFor(actor).owner(actor)).record(0x3bb0,16);return r.field0||r.field8||r.field4||r.fieldc?r:root(actor,s.field0,0x28);}
    if(slot===0x1d0)return root(actor,s.field0,0x21c)!==null&&s.field3c48===null?1:0;
@@ -52,6 +60,33 @@ export function createNativeCasePhases(world,updateScenePhase){
  }
 
  function velocity(actor,out,x,y){return setNativeAlpoVelocity(actor,out,x,y);}
+ // Case::Used4e2de0..4e2f6b. The sound, predicate and velocity output reuse
+ // the same automatic bytes; selected toy movement precedes both impulses.
+ function used(actor){
+  const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(32)),v=createNativeHeapRecordViews(heap,raw),pv=createNativeHeapRecordViews(heap,raw),s=actor.execution,heads=createNativeWorldFrameOutput(world);
+  v.pointers.add(0);for(const n of[12,16,20])pv.pointers.add(n);
+  const vector=v.record(0,12),predicate=pv.record(12,16),out=v.record(12,20),nil=x=>x===null||x===0;let stage=-1;
+  const free=()=>{if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);};
+  try{
+   vector.field0=null;vector.field4=0;vector.field8=0;const allocation=call('allocateNativePetConstruction',1);
+   if(nil(allocation)){const error=call('getRawMemoryErrorState');error.parameter='0';error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native Case use allocation failed'),{nativeCode:error.code});}
+   heap.bytes(allocation).fill(0);vector.field0=allocation;stage=0;
+   const rng=world.nextRandom;if(typeof rng!=='function')throw Error('Native Case use requires nextRandom.');
+   const random=()=>{const n=rng.call(world);if(!Number.isInteger(n)||n<0||n>32767)throw Error('Native Case use requires CRT rand.');return n>>2;};
+   const table=s.field0;root(actor,table,0x2a4,out,random()%7+5,0,100,0,0);
+   if(s.field3c60===1&&random()%10===0){
+    heads.constructPredicate(predicate,0);predicate.field0=NATIVE_CASE_TOY_PREDICATE;predicate.fieldc=0;stage=1;
+    const count=createNativeCaseGeometry(world).enumerateToys(s.field3430,vector,predicate,0);stage=0;heads.destroyPredicate(predicate);
+    if(count!==0){
+     const divisor=vector.field4;if(divisor===0)throw Error('Native Case use IDIV by zero.');const index=random()%divisor,target=heap.readPointer(vector.field0,index*4);
+     use('moveNativeCaseUsedToy4cdec0',(manager,toy,index)=>createNativeSceneMembership(world).addToCurrent(manager,toy,index),world.global66a810,target,-1);
+     const x=random(),y=random();root(target,target.execution.field0,0x298,v.record(12,16),x%11-5,y%11-5);
+    }
+   }
+   const x=random(),y=random();root(actor,s.field0,0x298,v.record(12,16),x%3-1,y%3-1);
+   stage=-1;free();heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===1)heads.destroyPredicate(predicate);if(stage>=0)free();heap.releaseStackStorage(raw);}throw error;}
+ }
  function compareAreaName(scene,_literal){
   const bytes=nativeRuntimeMemoryFor(scene)?.bytes(scene,0x32a,256);
   if(!bytes)throw Error('Native Case input requires original Area name storage.');
@@ -205,5 +240,5 @@ export function createNativeCasePhases(world,updateScenePhase){
   if(table===NATIVE_CASE_TABLES.host){if(slot===0)return input(actor);if(slot===4)return history(actor);if(slot===8)return run(actor);}
   return call('invokeUnknownNativeCaseHostPhase',actor,table,slot,...args);
  }
- return{invokeHost,input,history,run,root,scroll,velocity};
+ return{invokeHost,input,history,run,root,scroll,velocity,used};
 }

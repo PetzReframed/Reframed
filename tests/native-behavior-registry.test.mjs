@@ -1,3 +1,4 @@
+import {initializeNativeBehaviorRegistryStorage,initializeNativeBehaviorRegistryEntries} from '../web/native-behavior-registry.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
@@ -94,3 +95,5 @@ test('getters never seed isolated entries or reinitialize world ownership', () =
   releaseNativeBehaviorRegistries(world);
   assert.throws(() => getNativeGoalRegistry(world), /initialization/);
 });
+
+test('CRT registry storage and Application50bc70 entries have separate actual allocation lifetimes',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),sizes=[],world={...heap.hostServices,nextRandom:()=>1},allocate=world.allocateNativePetConstruction;world.allocateNativePetConstruction=n=>{sizes.push(n);return allocate(n);};initializeNativeBehaviorRegistryStorage(world);assert.deepEqual(sizes,[0,0,0]);assert.equal(getNativeGoalRegistry(world).field4,0);const before=sizes.length;initializeNativeBehaviorRegistryEntries(world);assert.deepEqual(sizes.slice(before,before+3),[400,400,400]);assert.ok(getNativeGoalRegistry(world).field4>0);assert.throws(()=>initializeNativeBehaviorRegistryEntries({...heap.hostServices}),/static registry storage/);});

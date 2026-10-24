@@ -31,5 +31,22 @@ class NativePetScriptLoadingEvidenceTests(unittest.TestCase):
         self.assertEqual(self.read(0x643778, 62), b"PFM_[V2.001] (c) 1997 PF. Magic, Inc. Lets not talk about me.\0")
         self.assertEqual(struct.unpack("<II", self.read(0x5b7e28 + 0x84, 8)), (0x57f980, 0x47ed40))
 
+    def test_loader_captures_reset_virtual_and_edibles_inherit_script_body(self):
+        self.assertEqual(self.read(0x47e3c0,14),bytes.fromhex('8b036a056a028bcbff9084000000'))
+        for table in [0x5aa794,0x5bc1c8,0x5b0e28,0x5ac3e8]:
+            self.assertEqual(struct.unpack('<I',self.read(table+0x84,4))[0],0x47e820)
+        import pefile
+        exe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+        export=next(e for e in exe.DIRECTORY_ENTRY_EXPORT.symbols if e.ordinal==5881)
+        self.assertEqual(export.address+0x400000,0x47e820)
+        for name,table,thunk,digest in [('Milk Bottle',0x24dc,0x1bbe,'82d67511974b7fc800da6090d969c97929a4fd4e904e17573ee047875b30c278'),('Bone',0x24cc,0x1b38,'559076922e909179faf98434b84f7654dc2540aff2dbbb007fe006ba614d4c53')]:
+            path=Path(os.environ['PETZ_GAME_DIR'])/'Resource/Toyz'/f'{name}.toy'
+            self.assertEqual(sha256(path.read_bytes()).hexdigest(),digest)
+            module=pefile.PE(str(path));self.assertEqual(struct.unpack('<I',module.get_data(table+0x84,4))[0],0x10000000+thunk)
+            instruction=module.get_data(thunk,6);self.assertEqual(instruction[:2],bytes.fromhex('ff25'))
+            address=struct.unpack('<I',instruction[2:])[0]
+            imported=next(i for d in module.DIRECTORY_ENTRY_IMPORT for i in d.imports if i.address==address)
+            self.assertEqual(imported.ordinal,5881)
+
 if __name__ == "__main__":
     unittest.main()
