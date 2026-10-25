@@ -118,3 +118,7 @@ test('second case constructor native failure destroys its temporary then the she
   assert.equal(partial.field0.address,0x5a76ac);assert.equal(partial.field4,partial);
   assert.equal(head.field4,head);assert.equal(head.field8,head);
 });
+import {castNativeStartupArea} from '../web/native-pet-startup-world-references.js';
+import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from '../web/native-adoption-door.js';
+import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+test('actual Door and Case embedded Hosts have negative Area RTTI while copied tables remain explicit',()=>{const f=fixture(),door=createNativeAdoptionDoor(f.world).construct(f.world.allocateNativePetConstruction(0x3ca4)),caseActor=createNativeCaseConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x43bc));for(const actor of[door,caseActor])assert.equal(castNativeStartupArea(actor.execution.field3430,f.world),null);assert.throws(()=>castNativeStartupArea({field0:{...NATIVE_DOOR_TABLES.update}},f.world),/unknown Host RTTI/);});

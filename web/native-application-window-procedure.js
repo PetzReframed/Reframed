@@ -6,7 +6,8 @@ export function createNativeApplicationWindowProcedure(world){
  function dispatch(hwnd,message,wParam,lParam){
   if(!world.global6587c0)throw Error('Native application window procedure requires global6587c0.');
   try{return call('dispatchNativeApplicationMessage403590',world.global6587c0,hwnd,message,wParam,lParam);}
-  catch(error){if(!Number.isInteger(error?.nativeCode))throw error;const code=error.nativeCode;world.global6587c0.field14=code;world.global6587c0.flag11=1;call('postQuitMessage',0);call('nativeApplicationDiagnostic',0x63abdc,code);return 0;}
+  catch(error){return handleError(error);}
  }
- return{dispatch};
+ function handleError(error){if(!Number.isInteger(error?.nativeCode))throw error;const code=error.nativeCode;world.global6587c0.field14=code;world.global6587c0.flag11=1;call('postQuitMessage',0);call('nativeApplicationDiagnostic',0x63abdc,code);return 0;}
+ return{dispatch,handleError};
 }

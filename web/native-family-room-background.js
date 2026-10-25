@@ -14,8 +14,9 @@ import {createNativeActorStorage,createNativeHeapRecordViews} from './native-act
 import {createNativeAlpoConstruction,NATIVE_ALPO_CONSTRUCTION_VTABLES} from './native-alpo-construction.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
-const modules=new WeakMap(),kinds=new WeakMap(),hostKinds=new WeakMap(),filmTables=new WeakMap();
-export function nativeFamilyRoomFireFilmTables(module){nativeFamilyRoomTables(module);if(!filmTables.has(module))filmTables.set(module,Object.freeze({root:Object.freeze({module,rva:0x69b4}),member:Object.freeze({module,rva:0x6990})}));return filmTables.get(module);}
+const modules=new WeakMap(),kinds=new WeakMap(),hostKinds=new WeakMap(),filmTables=new WeakMap(),fireFilmRoots=new WeakSet();
+export function nativeFamilyRoomFireFilmTables(module){nativeFamilyRoomTables(module);if(!filmTables.has(module))filmTables.set(module,Object.freeze({root:Object.freeze({module,rva:0x69b4}),member:Object.freeze({module,rva:0x6990})}));fireFilmRoots.add(filmTables.get(module).root);return filmTables.get(module);}
+export const isNativeFamilyRoomFireFilmTable=table=>fireFilmRoots.has(table);
 const definitions={background:[0x3c9c,0x6a14,0x69e0,0x69d0,0x69c0,0x6cf8,0x6cf0],foreground:[0x3c74,0x6d80,0x6d4c,0x6d3c,0x6d2c,0x7064,0x705c],weather:[0x3c94,0x66a0,0x666c,0x665c,0x664c,0x6984,0x697c],fire:[0x3c6c,0x70c4,0x7090,0x7080,0x7070,0x73a8,0x73a0]};
 export const isNativeFamilyRoomBackgroundHostTable=table=>hostKinds.has(table);
 export const nativeFamilyRoomBackgroundHostKind=table=>hostKinds.get(table)??null;

@@ -1,3 +1,5 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {createNativeLightFrameHost} from './native-light-frame-host.js';
 import {countNativeScriptFrames} from './native-script-frame-count.js';
 import { resolveNativeStack } from "./native-stack-storage.js";
 
@@ -101,6 +103,7 @@ export function createNativeFrameUpdate(actor, world) {
   const call = (name, ...args) => {
     if (world?.[name] === undefined && nativeRuntimeMemoryFor(actor)) {
       if(name==='getFrameUpdateFrameCount')return countNativeScriptFrames(actor,world);
+      if(name==='updateFrameUpdateSwing'&&state.field0===NATIVE_MOUSE_SPRITE_TABLES.root)return createNativeLightFrameHost(world).hostServices.updateSwing(actor);
       const methods = {processFrameUpdateAlignRequest:'processAlignRequest', initializeFrameUpdateAlignment:'initializeAlignRequest', initializeFrameUpdateThrow:'initializeThrowRequest'};
       if (methods[name]) return createNativeFrameRequests(actor,world)[methods[name]](args[0].drawRect);
     }

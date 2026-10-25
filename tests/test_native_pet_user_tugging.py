@@ -31,7 +31,9 @@ class NativePetUserTuggingTests(unittest.TestCase):
         slots = {0x500: 0x51e910, 0x100: 0x420d10, 0x26c: 0x420b10,
                  0x318: 0x4b5130, 0x328: 0x4b5490, 0x240: 0x4b2670,
                  0x410: 0x4b8b40, 0x2b8: 0x420b90, 0x84: 0x57f980, 0x108: 0x47f4a0,
-                 0x4f8: 0x51d9d0, 0x514: 0x51e1f0}
+                 0x4f8: 0x51d9d0, 0x514: 0x51e1f0, 0x518: 0x51e2f0,
+                 0x47c: 0x4cfdf0, 0x480: 0x4cfe00, 0x72c: 0x4f5c70,
+                 0x18c: 0x4206c0, 0x2a4: 0x4a8c90}
         for table in [0x5b7e28, 0x5b88c0, 0x5b92d8]:
             for slot, target in slots.items():
                 self.assertEqual(struct.unpack('<I', self.audit.exe.get_data(table + slot - 0x400000, 4))[0], target)
@@ -69,13 +71,19 @@ class NativePetUserTuggingTests(unittest.TestCase):
     def test_case_z_sort_and_foot_selector_complete_bodies(self):
         for address, length, digest in [
             (0x51d9d0, 2072, '235d41d264e2c1e7212c8c239853a7bc91711ceba0005fa14672ed466cc61d9d'),
+            (0x51e2f0, 277, '2ed1e6660da8bba7d08e38b16a38d19b9fc9f6335c111ceb18a66e198d1832c2'),
             (0x51e1f0, 250, 'd0172725ec5cf073dca6e55df2b7b1b66556df65ffc46cfa6e54bab3ea8d72da'),
         ]:
             self.assertEqual(hashlib.sha256(self.audit.exe.get_data(address - 0x400000, length)).hexdigest(), digest)
         code = self.audit.exe.get_data(0x11d9d0, 2072)
         ins = {i.address: (i.mnemonic, i.op_str) for i in self.audit.dis.disasm(code, 0x51d9d0)}
         for address, expected in {
+            0x51D9E5: ('sub', 'esp, 0x58'),
             0x51D9F8: ('mov', 'dword ptr [esi + 0x4924], edi'),
+            0x51DB2A: ('push', 'ebp'),
+            0x51DEA4: ('lea', 'ecx, [esp + 0x2c]'),
+            0x51DF44: ('lea', 'edx, [esp + 0x40]'),
+            0x51DF49: ('call', 'dword ptr [ebp + 0x2a4]'),
             0x51DA1D: ('call', 'dword ptr [edx + 0x330]'),
             0x51DA37: ('mov', 'dword ptr [esp + 0x54], 0x5a76ac'),
             0x51DC3D: ('call', 'dword ptr [edx + 0x298]'),

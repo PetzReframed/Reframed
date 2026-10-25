@@ -23,8 +23,14 @@ export function createNativeMemoryLines() {
         output[byte(output, written++)] = value;
         memory.field14 = (signed(memory.field14) + 1) | 0;
         cursor++;
-        const next = source[byte(source, cursor)];
-        if (next === 13) { cursor++; memory.field14 = (signed(memory.field14) + 1) | 0; }
+        //4915e7/49160e peek before the native length check. An unterminated
+        //final line reaches one byte past its exact XMemory allocation. Avoid
+        //that overread only at the declared and physical end; short backing
+        //still fails, and an allocated CR beyond the logical limit still skips.
+        if (cursor !== size || cursor !== source.length) {
+          const next = source[byte(source, cursor)];
+          if (next === 13) { cursor++; memory.field14 = (signed(memory.field14) + 1) | 0; }
+        }
         if (value === 10 || signed(memory.field14) >= limit) break;
       }
     }

@@ -1,3 +1,5 @@
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
+import {createNativeWorldFrameActorDrawing} from '../web/native-world-frame-actor-drawing.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -53,4 +55,19 @@ test('toy AfterDraw retires original regions before reloading the completion vir
  };
  assert.equal(f.api.invoke(f.actor,captured,0x50),17);
  assert.throws(()=>createNativeToyDrawing({}).invoke(f.actor,{...captured},0x74),/invokeUnknownNativeToyDrawingVirtual/);
+});
+
+
+test('actual Mouse draws ScriptSprite BallState and completes world publication with native region retirement',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,getNativeFrameActorDrawingStackBytes:n=>new Uint8Array(n)},actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),s=actor.execution,api=createNativeToyDrawing(world),clip={},bounds={},surface={},ballz={};
+ s.field3080=ballz;
+ world.drawNativeBallz459140=(receiver,resource,destination,rectangle,state)=>{assert.deepEqual([receiver,resource,destination,rectangle],[actor,ballz,surface,bounds]);assert.equal(state.field0,s.field31b8);return 19;};
+ assert.equal(api.invoke(actor,s.field0,0x74,clip,bounds,surface,0),19);
+ assert.throws(()=>api.invoke(actor,{...NATIVE_MOUSE_SPRITE_TABLES.root},0x74),/invokeUnknownNativeToyDrawingVirtual/);
+ Object.assign(s,{field140:10,field144:20,field148:30,field14c:40,flag137:1,flag13c:0});
+ // Empty publication region still retires the live actor's old regions and
+ // advances its BallState through +50 -> live +120, without drawing pixels.
+ createNativeWorldFrameActorDrawing(world).draw(null,actor,surface,{field2c:null,field4:0});
+ assert.equal(s.flag137,0);assert.equal(s.field150,10);assert.equal(s.field154,20);assert.equal(s.field158,30);assert.equal(s.field15c,40);
+ assert.equal(s.flag2d49,1);assert.deepEqual(heap.stackDiagnostics(),{frames:0,bytes:0});
 });

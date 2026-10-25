@@ -15,6 +15,8 @@ class LairPhasesEvidence(unittest.TestCase):
    address,=struct.unpack('<I',module.get_data(0x7544+slot,4));thunk=module.get_data(address-0x10000000,6);self.assertEqual(thunk[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',thunk[2:])[0]]],target)
   for slot,target in [(0,0x4a7070),(4,0x4a7500),(8,0x4e61c0)]:self.assertEqual(struct.unpack('<I',exe.get_data(0x5b0a8c+slot-0x400000,4))[0],target)
   self.assertEqual(struct.unpack('<I',exe.get_data(0x5b0a8c+0x14-0x400000,4))[0],0x49cdd0)
+  for slot in [0x28,0x2c]:self.assertEqual(struct.unpack('<I',exe.get_data(0x5b0a8c+slot-0x400000,4))[0],0x4a7e00)
+  for slot,target in [(0x28,0x420c10),(0x38,0x4a80a0)]:self.assertEqual(struct.unpack('<I',exe.get_data(0x5b7124+slot-0x400000,4))[0],target)
   for address,size,digest in [(0x49cdd0,73,'135f5bc4d4b87d85b1cfb382ac5e43e616e6058158766d31ebbb99dc394f5d97'),(0x4c1c60,23,'5a71509cd4ca79f9dfe5adc04f68bf227d612a85a636c47d3ca4f32564215a3f')]:self.assertEqual(sha256(exe.get_data(address-0x400000,size)).hexdigest(),digest)
  def test_all32_pet_child_bounds_and_placement_match_canonical_base(self):
   from tests import test_native_breed_startup_values as evidence

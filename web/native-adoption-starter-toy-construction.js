@@ -13,7 +13,8 @@ const definitions={
 };
 for(const d of Object.values(definitions)){d.tables=d.exe.map(table);d.virtuals=[Object.freeze({address:d.vb[0],field0:-0x130,field4:0x3b78}),Object.freeze({address:d.vb[1],field0:-4,field4:0x874})];}
 for(const [kind,d] of Object.entries(definitions)){roots.set(d.tables[0],kind);hosts.set(d.tables[1],kind);banners.add(d.tables[2]);}
-const intermediate=[0x5ab954,0x5ab920,0x5ab910,0x5ab900].map(table), edible=[0x5bc1c8,0x5bc194,0x5bc184,0x5bc174].map(table);
+export const NATIVE_EDIBLE_TOY_TABLES=[0x5bc1c8,0x5bc194,0x5bc184,0x5bc174].map(table);
+const intermediate=[0x5ab954,0x5ab920,0x5ab910,0x5ab900].map(table), edible=NATIVE_EDIBLE_TOY_TABLES;
 // Edible4ebf50, Milk49d0d0 and Bone494530; module GetSprite publishes only
 // verified owner-relative tables. This constructor does not initialize a toy.
 export function createNativeAdoptionStarterToyConstruction(world){
@@ -27,7 +28,8 @@ export function createNativeAdoptionStarterToyConstruction(world){
    derived=modules.get(module);
    roots.set(derived.tables[0],kind);hosts.set(derived.tables[1],kind);banners.add(derived.tables[2]);
   }
-  const actor=createNativeActorStorage(heap,raw,'alpo'),s=actor.execution,views=createNativeHeapRecordViews(heap,raw),tail=views.record(0x3c60,0x48);
+  const actor=createNativeActorStorage(heap,raw,'alpo'),s=actor.execution,views=createNativeHeapRecordViews(heap,raw);
+  views.pointers.add(0x3c60);views.pointers.add(0x3c9c);const tail=views.record(0x3c60,0x48);
   for(let offset=0x3c60;offset<0x3ca8;offset+=4){const key=`field${offset.toString(16)}`,relative=`field${(offset-0x3c60).toString(16)}`;Object.defineProperty(s,key,{configurable:true,get:()=>tail[relative],set:value=>{tail[relative]=value;}});}
   for(const offset of [0x3ca8,0x3cac,0x3cb0])views.pointers.add(offset);
   const head=views.record(0x3ca8,12);Object.defineProperty(s,'field3ca8',{configurable:true,value:head});

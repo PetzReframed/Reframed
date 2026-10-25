@@ -16,7 +16,6 @@ from petz.assets import AssetError, PeFile, unpack
 EXE_SHA256 = "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab"
 ROOT = Path(__file__).resolve().parents[1]
 DOCS_ROOT = ROOT.parent / "Petz5Reframed-Docs"
-WORKBOOK = DOCS_ROOT / "data" / "behavior-text" / "02-toyz-adjectives.tsv"
 OUTPUT = DOCS_ROOT / "data" / "sprites"
 TYPE_NAME = re.compile(rb"\.\?AV([A-Za-z0-9_]+)@@\x00")
 
@@ -275,32 +274,7 @@ def engine_sprite_bases(pe: PeFile) -> list[dict]:
     return result
 
 
-def workbook_columns(source: Path, names: set[str]) -> dict:
-    data = source.read_bytes()
-    rows = list(csv.DictReader(StringIO(data.decode("utf-8"), newline=""), delimiter="\t"))
-    if not rows or set(rows[0]) != {"cell", "type", "value", "formula"}:
-        raise AssetError("Sprite workbook export requires cell/type/value/formula columns")
-    cells = {}
-    for row in rows:
-        if (set(row) != {"cell", "type", "value", "formula"} or None in row.values()
-                or not re.fullmatch(r"[A-Z]+[1-9][0-9]*", row["cell"])
-                or row["cell"] in cells):
-            raise AssetError("Sprite workbook export has an invalid or duplicate cell")
-        cells[row["cell"]] = row
-    columns = []
-    for cell, row in cells.items():
-        match = re.fullmatch(r"([A-Z]+)1", cell)
-        if match:
-            column = match[1]
-            columns.append({"cell": cell, "column": column, "label": row["value"],
-                            "nativeClass": row["value"] if row["value"] in names else None,
-                            "populatedCells": sum(bool(re.fullmatch(column + r"[1-9][0-9]*", key))
-                                                  for key in cells)})
-    return {"source": source.name, "sha256": sha256(data).hexdigest(), "cellCount": len(cells),
-            "columns": columns}
-
-
-def build_inventory(game_dir: Path, workbook: Path = WORKBOOK) -> dict:
+def build_inventory(game_dir: Path) -> dict:
     root = game_dir.resolve()
     executable = root / "Petz 5.exe"
     if executable.is_symlink():
@@ -343,30 +317,27 @@ def build_inventory(game_dir: Path, workbook: Path = WORKBOOK) -> dict:
                                                                if key != "name"}})
     if not classes:
         raise AssetError("No native Sprite_ RTTI names found")
-    reference = workbook_columns(workbook, set(classes))
     for name, record in classes.items():
         stem = name.removeprefix("Sprite_").upper()
         record["resourceNameLeads"] = resource_names.get(stem, []) + resource_names.get(stem + "_AWAY", [])
-        record["workbookCells"] = [column["cell"] for column in reference["columns"] if column["nativeClass"] == name]
     return {
-        "version": 3,
+        "version": 4,
         "scope": "Petz 5.exe and PE files recursively under Resource; RTTI Sprite_ names only",
         "limitations": [
             "Names and primary RTTI tables do not establish complete initialization, interactions or lifecycle.",
             "Class occurrences recover primary locators only; engineBases additionally recover secondary non-construction locators.",
             "Vtable firstFunction is not identified as a constructor; module paths qualify all virtual addresses.",
             "Resource name leads and same-module resources are not verified class-to-resource load mappings.",
-            "Workbook columns are supplied reference data, not native-verified property values; duplicates remain.",
             "Engine-base slot changes compare executable-pointer prefixes, not complete C++ ABI layouts or all source overrides.",
             "Engine export lists omit unexported helpers; empty vtable matches do not prove a method is nonvirtual.",
             "Deleting-destructor links recognize one complete compiler wrapper shape; null means unresolved, not absent.",
         ],
-        "modules": modules, "classes": [classes[name] for name in sorted(classes)], "workbook": reference,
+        "modules": modules, "classes": [classes[name] for name in sorted(classes)],
         "engineBases": engine_sprite_bases(original),
     }
 
 
-def export_inventory(game_dir: Path, destination: Path, workbook: Path = WORKBOOK) -> dict[str, int]:
+def export_inventory(game_dir: Path, destination: Path) -> dict[str, int]:
     source, destination = game_dir.resolve(), destination.resolve()
     if destination.is_relative_to(source) or source.is_relative_to(destination):
         raise AssetError("Sprite inventory output must be separate from the original installation")
@@ -374,17 +345,17 @@ def export_inventory(game_dir: Path, destination: Path, workbook: Path = WORKBOO
     if destination.exists() and (not destination.is_dir() or any(p.name not in expected or not p.is_file()
                                                                 or p.is_symlink() for p in destination.iterdir())):
         raise AssetError("Sprite inventory output contains unexpected files")
-    inventory = build_inventory(source, workbook)
+    inventory = build_inventory(source)
     output = StringIO(newline="")
     writer = csv.writer(output, delimiter="\t", quoting=csv.QUOTE_ALL, lineterminator="\n")
     writer.writerow(["class", "modules", "primary_vtables", "direct_bases", "resource_name_leads",
-                     "workbook_cells", "behavior_coverage"])
+                     "behavior_coverage"])
     for item in inventory["classes"]:
         tables = [table for occurrence in item["occurrences"] for table in occurrence["primaryTables"]]
         writer.writerow([item["name"], "; ".join(entry["module"] for entry in item["occurrences"]),
                          sum(len(table["vtables"]) for table in tables),
                          "; ".join(sorted({base for table in tables for base in table["directBases"]})),
-                         len(item["resourceNameLeads"]), "; ".join(item["workbookCells"]),
+                         len(item["resourceNameLeads"]),
                          "not assessed by exporter"])
     destination.mkdir(parents=True, exist_ok=True)
     (destination / "inventory.json").write_text(json.dumps(inventory, indent=2, ensure_ascii=True) + "\n",
@@ -404,19 +375,16 @@ def export_inventory(game_dir: Path, destination: Path, workbook: Path = WORKBOO
                                           if member["kind"] not in {"vftable", "vbtable"}),
                                 item["deletingDestructor"]["destructor"] if item["deletingDestructor"] else "unresolved"])
     (destination / "engine-bases.tsv").write_text(engine.getvalue(), encoding="utf-8", newline="\n")
-    return {"classes": len(inventory["classes"]), "modules": len(inventory["modules"]),
-            "workbookColumns": len(inventory["workbook"]["columns"]),
-            "matchedWorkbookColumns": sum(column["nativeClass"] is not None for column in inventory["workbook"]["columns"])}
+    return {"classes": len(inventory["classes"]), "modules": len(inventory["modules"])}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=OUTPUT)
-    parser.add_argument("--workbook", type=Path, default=WORKBOOK)
     args = parser.parse_args()
     try:
-        result = export_inventory(args.game_dir, args.output, args.workbook)
+        result = export_inventory(args.game_dir, args.output)
     except (AssetError, OSError, UnicodeError, csv.Error) as exc:
         parser.error(str(exc))
     print(json.dumps(result, sort_keys=True))

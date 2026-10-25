@@ -44,6 +44,14 @@ export function createBrowserAudioPlatform(heap,context){
   if(slot===0x24){put(args[0],r.playing?(1|(r.loop?4:0)):0);return 0;}
   if(slot===0x2c){const [offset,length,p1,n1,p2,n2,flags]=args;if(r.primary||r.playing||r.lock)fail('stopped unlocked secondary buffer');if(flags!==0||!Number.isInteger(offset)||!Number.isInteger(length)||offset<0||offset>=r.raw.length||length<0||length>r.raw.length)return INVALID;const first=Math.min(length,r.raw.length-offset),second=length-first,a=heap.bytes(r.raw,offset,first),b=second?heap.bytes(r.raw,0,second):null;r.lock={a,b,first,second};put(p1,a);put(n1,first);put(p2,b);put(n2,second);return 0;}
   if(slot===0x4c){const lock=r.lock;if(!lock||args[0]!==lock.a||args[1]!==lock.first||args[2]!==lock.b||args[3]!==lock.second)return INVALID;r.lock=null;r.dirty=true;return 0;}
+  if(slot===0x34){
+   const offset=args[0];if(r.primary)return 0x88780032|0;if(!Number.isInteger(offset)||offset<0||offset>=r.raw.length)return INVALID;
+   // DirectSound positions are bytes, rounded down to the PCM block. Seeking
+   // a playing buffer replaces its WebAudio source without a stop notification.
+   const playing=r.playing,loop=r.loop;if(playing)stop(r,false);
+   r.position=Math.floor(offset/r.format.align);
+   return playing?play(r,0,0,Number(loop)):0;
+  }
   if(slot===0x30)return play(r,...args);
   if(slot===0x48){stop(r);return 0;}
   if(slot===0x3c){const v=args[0];if(!Number.isInteger(v)||v< -10000||v>0)return INVALID;r.volume=v;gains(r);return 0;}

@@ -503,3 +503,23 @@ test("missing storage is rejected only on reached paths, never initialized", () 
   assert.equal(g.state.field3ba8, 1);
   assert.equal(g.state.field3ba0, null);
 });
+test('input Salon lookup defaults to live native area registry before rejecting outside cursor',()=>{const f=fixture();delete f.world.findPetUpdateScene;f.world.global66a810.field38=0;f.shell.field378=0;f.shell.flag2da=1;f.shell.field2f8=200;f.shell.field2fc=200;let reads=0;f.world.getShlGlobals=()=>{reads++;return f.shell;};f.api.runInputPhase();assert.equal(reads,1);assert.ok(!named(f).includes('grab'));assert.ok(!named(f).includes('new-state'));});
+
+
+test('shared history memmove preserves untouched tail and live rectangle reads after zeroing',()=>{
+ const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(160),data=new DataView(raw.buffer);
+ for(let i=0;i<40;i++)data.setInt32(i*4,i+100,true);
+ Object.assign(f.state,{field3ba0:raw,field3ba4:7,field3ba8:10});
+ f.world.getPettingSpriteRect=()=>({get left(){return data.getInt32(0,true);},top:-2,right:3,bottom:4});
+ f.api.runHistoryPhase();
+ assert.deepEqual(Array.from({length:40},(_,i)=>data.getInt32(i*4,true)),[0,-2,3,4,...Array.from({length:28},(_,i)=>100+i),...Array.from({length:8},(_,i)=>132+i)]);
+});
+
+test('short shared history preserves completed writes before the original diagnostic boundary',()=>{
+ const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(32),data=new DataView(raw.buffer);
+ for(let i=0;i<8;i++)data.setInt32(i*4,i+10,true);
+ Object.assign(f.state,{field3ba0:raw,field3ba4:2,field3ba8:3});
+ assert.throws(()=>f.api.runHistoryPhase(),/in-bounds/);
+ assert.deepEqual(Array.from({length:8},(_,i)=>data.getInt32(i*4,true)),[10,11,12,13,10,11,12,13]);
+ assert.equal(f.state.field3ba4,3);
+});

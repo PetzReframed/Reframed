@@ -1,3 +1,4 @@
+import {createNativeMouseSpriteConstruction} from '../web/native-mouse-sprite-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -17,3 +18,5 @@ test('session selector reads actual global registry record and retains captured 
 test('session selector also accepts live registry cells over a shared pointer allocation',()=>{const f=fixture(),raw=f.world.allocateNativePetConstruction(4);f.heap.pointerWords(raw)[0]=f.peer;f.world.global66a85c={field0:raw,field4:1,field8:1};assert.equal(f.api.resolve(f.owner,101),f.peer);});
 
 test('session selector reads registry at manager66a810 plus4c/50 when globals are projected through their owner',()=>{const f=fixture(),raw=f.world.allocateNativePetConstruction(4);f.heap.pointerWords(raw)[0]=f.peer;f.world.global66a810={field4c:raw,field50:1};assert.equal(f.api.resolve(f.owner,101),f.peer);});
+
+test('constructed Mouse uses inherited peer selection while retaining non-pet and non-adopted predicates',()=>{const f=fixture(),mouse=createNativeMouseSpriteConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3dd4)),table=mouse.execution.field0;f.world.global66a820={field110:[mouse],field114:1};const before=f.heap.diagnostics().heapAllocations;assert.equal(f.api.invoke(mouse,table,0x10),0);assert.equal(f.api.invoke(mouse,table,0x138),0);assert.equal(f.api.getOther(mouse),null);f.world.global66a820.field110.push(f.peer);f.world.global66a820.field114=2;assert.equal(f.api.getOther(mouse),f.peer);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);});

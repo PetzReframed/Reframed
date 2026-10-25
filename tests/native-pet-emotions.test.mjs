@@ -360,3 +360,5 @@ test("unknown virtuals and asynchronous services fail only after preceding nativ
   assert.throws(() => f.api.clearEmotion(f.manager, 0), /synchronous/);
   assert.equal(token.field4, 99);
 });
+
+test('emotion dispatch uses shared signed time source when explicit clock is absent',()=>{const f=fixture(),token=active(f,0,3);delete f.world.getPetEmotionTime;let reads=0;f.world.nextUnixTime=function(){assert.equal(this,f.world);reads++;return 104;};f.api.dispatchEmotions(f.actor,token);assert.equal(reads,1);assert.equal(token.field2c,20);f.actor.stateMachine.field4=48;f.api.dispatchEmotions(f.actor,token);assert.equal(reads,1);});

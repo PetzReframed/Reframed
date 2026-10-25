@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import { nativeStarterToyKind } from './native-adoption-starter-toy-construction.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { createNativeFudgerPass } from './native-fudger-pass.js';
@@ -8,7 +9,7 @@ import { createNativeFudgerStep } from './native-fudger-step.js';
 // Existing pass/step preserve ordered field stores and reached morph callbacks.
 export function createNativeFrameUpdateVirtuals(world) {
   function invoke(owner, capturedTable, slot) {
-    if (slot !== 0x124 || !(isNativeBreedVtable(capturedTable) || nativeStarterToyKind(capturedTable) ||
+    if (slot !== 0x124 || !(capturedTable === NATIVE_MOUSE_SPRITE_TABLES.root || isNativeBreedVtable(capturedTable) || nativeStarterToyKind(capturedTable) ||
         [0x5b5510,0x5b7e28,0x5b88c0,0x5b92d8].includes(capturedTable?.address))) {
       if (typeof world?.invokeUnknownNativeFrameUpdateVirtual !== 'function') {
         throw new Error('Native frame update virtuals require invokeUnknownNativeFrameUpdateVirtual.');

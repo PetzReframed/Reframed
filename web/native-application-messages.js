@@ -1,13 +1,21 @@
+import {createNativeApplicationNotice} from './native-application-notice.js';
+import {createNativeApplicationMenuCommand} from './native-application-menu-command.js';
+import {createNativeApplicationMenuPreparation} from './native-application-menu-preparation.js';
+import {resumeNativeDirectoryWatcher} from './native-directory-watchers.js';
+import {createNativeShellTimer} from './native-shell-timer.js';
+import {createNativeRegionAdd} from './native-region-add.js';
 import {setNativeApplicationClientRectangle} from './native-application-main-window.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeDirectoryChangeMessages} from './native-directory-change-messages.js';
+import {createNativeApplicationActivation} from './native-application-activation.js';
 //403590..404195, including all jump-table arms. Native helper addresses retain
 // explicit owners; the caller supplies their implementations and the platform.
 export function createNativeApplicationMessages(world){
  const nil=x=>x===null||x===0,call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native application messages require ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native application messages require synchronous ${name}.`);return r;},shell=()=>call('getShlGlobals'),options=()=>call('getNativeApplicationGlobals');
  const global=name=>{if(!(name in world))throw Error(`Native application messages require ${name}.`);return world[name];};
- const invoke=(address,...args)=>call(`nativeApplicationMessage${address.toString(16)}`,...args);
+ const regions=createNativeRegionAdd(world);
+ const invoke=(address,...args)=>{if(address===0x406280&&world.nativeApplicationMessage406280===undefined)return createNativeApplicationNotice(world).queue(...args);if(address===0x4046b0&&world.nativeApplicationMessage4046b0===undefined)return createNativeApplicationMenuCommand(world).dispatch(...args);if(address===0x4045c0&&world.nativeApplicationMessage4045c0===undefined)return createNativeApplicationMenuPreparation(world).prepare(...args);if(address===0x4042d0&&world.nativeApplicationMessage4042d0===undefined)return resumeNativeDirectoryWatcher(world,...args);if(address===0x404450&&world.nativeApplicationMessage404450===undefined)return createNativeApplicationActivation(world).activate(...args);if(address===0x404310&&world.nativeApplicationMessage404310===undefined)return createNativeShellTimer(world).dispatch(...args);if(address===0x405340&&world.nativeApplicationMessage405340===undefined){const [owner,rectangle,primary]=args,heap=nativeRuntimeMemoryFor(owner);if(!heap)throw Error('Native application paint requires live region owner.');const at=primary?0x14:0x48,views=createNativeHeapRecordViews(heap,owner);for(const offset of[0,0xc,0x2c])views.pointers.add(at+offset);return regions.add(views.record(at,0x34),rectangle);}return call(`nativeApplicationMessage${address.toString(16)}`,...args);};
  function dispatch(app,hwnd,message,wParam,lParam){
   const heap=nativeRuntimeMemoryFor(app);if(!heap)throw Error('Native application messages require shared Application storage.');
   const bytes=call('getNativeApplicationMessageStackBytes',0x8c);if(!(bytes instanceof Uint8Array)||bytes.length!==0x8c)throw Error('Native application messages require actual0x8c-byte stack storage.');

@@ -1,3 +1,4 @@
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import { randomSample } from "./goal-selection.js";
 import { compressNativeStack } from "./native-stack-compress.js";
 import { createNativeStackRand } from "./native-stack-rand.js";
@@ -71,6 +72,10 @@ export function createNativePettingCursor(actor, world) {
   };
   const pointer = (value, name) => value === null ? null : record(value, name);
   const call = (name, ...args) => {
+    if(world?.[name]===undefined){
+      if(name==='getPettingHeldSprite'){const held=world.global66a094===undefined?world.global66a088?.fieldc:world.global66a094;if(held===undefined)fail('getPettingHeldSprite or global66a094 / global66a088.fieldc');return held;}
+      if(name==='getPettingHeldType'){if(!args[0]?.execution)fail(name);return createNativePetSocialObjects(world).actorVirtual(args[0],args[0].execution.field0,0x18c,args[1]);}
+    }
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name](actor, ...args);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);

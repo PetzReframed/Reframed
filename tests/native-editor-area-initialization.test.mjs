@@ -1,3 +1,4 @@
+import {createNativeSharedWorldRouting} from '../web/native-shared-world-routing.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -58,4 +59,16 @@ test('canonical Editor Host initialization uses actual option path and empty Onc
  const f=fixture(),a=f.area;f.heap.bytes(a).set(Buffer.from('Editor\0'),0x32a);const calls=[];f.world.readNativeHostOption=(_actor,key,cell)=>{assert.equal(key,"Host Editor's OnceOnly");assert.equal(cell.field0,-1);calls.push('read');};f.world.writeNativeHostOption=(_actor,key,cell)=>{assert.equal(cell.field0,2);calls.push('write');};
  createNativeHostInitialization(a,f.world).init(a,3,0,0);assert.deepEqual(calls,['read','write']);assert.equal(a.flag8,1);assert.equal(a.flag109,0);assert.equal(a.field10c,3);
  delete f.world.invokeNativeEditorAreaVirtual;for(const slot of [0x94,0xf4,0x1c])assert.equal(f.api.invoke(a,a.field0,slot),undefined);assert.throws(()=>f.api.invoke(a,{...a.field0},0x94),/invokeUnknownNativeEditorAreaVirtual/);
+});
+
+
+test('shared Application routing retains canonical Editor Area cast and real Host option initialization',()=>{
+ const f=fixture(),a=f.area;createNativeSharedWorldRouting(f.world,f.heap).install();
+ f.heap.bytes(a).set(Buffer.from('Editor\0'),0x32a);const calls=[];
+ f.world.readNativeHostOption=(_actor,key,cell)=>{assert.equal(key,"Host Editor's OnceOnly");assert.equal(cell.field0,-1);calls.push('read');};
+ f.world.writeNativeHostOption=(_actor,key,cell)=>{assert.equal(cell.field0,2);calls.push('write');};
+ assert.equal(f.world.castNativeHost(null,a,'Area'),a);assert.equal(f.world.castNativeHost(null,a,'AlpoSprite'),null);
+ createNativeHostInitialization(a,f.world).init(a,3,0,0);assert.deepEqual(calls,['read','write']);
+ assert.equal(a.flag8,1);assert.equal(a.flag109,0);assert.equal(a.field10c,3);
+ a.field0={...a.field0};assert.throws(()=>f.world.castNativeHost(null,a,'Area'),/registered embedded Host/);
 });

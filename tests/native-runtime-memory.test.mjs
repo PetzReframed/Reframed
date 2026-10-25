@@ -191,3 +191,34 @@ test('borrowed static storage joins pointer aliases without allocation, clearing
   assert.throws(() => memory.registerStaticStorage(raw.subarray(4)), /overlapping/);
   assert.equal(memory.readPointer(raw, 4), marker);
 });
+
+
+test('base byte lookup preserves identity without bypassing live alias bounds or released owners',()=>{
+ const memory=setup(),raw=memory.hostServices.allocateNativePetConstruction(16);
+ assert.equal(memory.bytes(raw),raw);raw[3]=37;assert.equal(memory.bytes(raw)[3],37);
+ const alias=memory.bindView({backing:raw.subarray(4,8)},raw);
+ assert.deepEqual([...memory.bytes(alias)],[165,165,165,165]);
+ assert.throws(()=>memory.bytes(alias,0,5),/in-bounds/);
+ alias.backing=new Uint8Array(4);assert.throws(()=>memory.bytes(alias),/within owned/);
+ for(const offset of[-1,1.5,'0'])assert.throws(()=>memory.bytes(raw,offset),/DWORD/);
+ assert.throws(()=>memory.bytes(raw,0,17),/in-bounds/);
+ memory.hostServices.freeNativePetConstruction(raw);
+ assert.throws(()=>memory.bytes(raw),/freed/);
+ const other=setup();assert.throws(()=>other.bytes(raw),/owned allocation/);
+});
+
+
+test('pointer view reuse reads raw changes and preserves alias-relative offsets, alignment and lifetimes',()=>{
+ const memory=setup(),raw=memory.hostServices.allocateNativePetConstruction(16),a={},b={};
+ memory.writePointer(raw,4,a);assert.equal(memory.readPointer(raw,4),a);
+ const data=new DataView(raw.buffer);data.setUint32(4,memory.token(b),true);assert.equal(memory.readPointer(raw,4),b);
+ const alias=memory.bindView({backing:raw.subarray(4,12)},raw);assert.equal(memory.readPointer(alias,0),b);
+ memory.writePointer(alias,4,a);assert.equal(memory.readPointer(raw,8),a);
+ alias.backing=raw.subarray(8,16);assert.equal(memory.readPointer(alias,0),a);
+ assert.throws(()=>memory.readPointer(raw,2),/aligned/);assert.throws(()=>memory.readPointer(raw,16),/in-bounds/);
+ const unaligned=memory.bytes(raw,1,8);assert.throws(()=>memory.readPointer(unaligned,0),/aligned/);
+ memory.hostServices.freeNativePetConstruction(raw);assert.throws(()=>memory.readPointer(raw,4),/freed/);assert.throws(()=>memory.writePointer(alias,0,null),/freed/);
+});
+
+test('cached base byte access retains lifetime identity across alias free and stack-buffer reuse',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(8),access=heap.createByteAccess(raw),alias={};heap.bindView(alias,raw);raw[3]=77;assert.equal(access()[3],77);heap.hostServices.freeNativePetConstruction(alias);assert.throws(access,/freed/);const buffer=new ArrayBuffer(8),first=heap.registerStackStorage(new Uint8Array(buffer)),read=heap.createByteAccess(first);heap.releaseStackStorage(first);const second=heap.registerStackStorage(new Uint8Array(buffer)),next=heap.createByteAccess(second);assert.throws(read,/freed/);assert.equal(next(),second);heap.releaseStackStorage(second);assert.throws(next,/freed/);});
+test('cached custom byte access still checks mutable alias backing bounds and foreign owners',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),other=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(8),alias={backing:raw.subarray(0,4)};heap.bindView(alias,raw);const read=heap.createByteAccess(alias);assert.equal(read().length,4);alias.backing=raw.subarray(4,8);alias.backing[0]=11;assert.equal(read()[0],11);alias.backing=new Uint8Array(4);assert.throws(read,/view within owned/);assert.throws(()=>other.createByteAccess(raw),/owned allocation/);});

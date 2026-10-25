@@ -85,10 +85,12 @@ def main():
               main.field2f8=10; native.applyPettingCursorFrame(manager,20);
               const inside=manager.field120===20 && main.field53c.groupId===1020;
               const failures={};
-              for(const frame of [8,-100]) {
+              for(const frame of [8,-99]) {
                 try {native.applyPettingCursorFrame(manager,frame);}
                 catch(error) {failures[frame]=error.message;}
               }
+              native.applyPettingCursorFrame(manager,-100);
+              const systemArrow=manager.field120===-100 && getComputedStyle(element).cursor==='default' && main.field53c.systemId===32512;
               main.field274=5;
               try {native.applyPettingCursorFrame(manager,0);}
               catch(error) {failures.mode5=error.message;}
@@ -127,7 +129,7 @@ def main():
               const scheduled={firstFrame,paused,ticks:main.field368,afterReset:active.field120,
                 empty:active.field124.field90===0,resetFlag:main.flag2c4,timeline,
                 originalImage:element.style.cursor.includes('/api/ui/cursor/0')};
-              return {applied,pixels,inactive,outside,inside,failures,mode5Applied,scheduled};
+              return {applied,pixels,inactive,outside,inside,systemArrow,failures,mode5Applied,scheduled};
             }""")
             assert len(result["applied"]) == 98
             for actual, expected in zip(result["applied"], manifest["frames"]):
@@ -140,9 +142,9 @@ def main():
                 rgba = b"".join(b"\0\0\0\0" if v is None else b"\xff" * 4 if v else b"\0\0\0\xff"
                                 for v in frame["indices"])
                 assert actual["sha256"] == sha256(rgba).hexdigest()
-            assert result["inactive"] and result["outside"] and result["inside"]
+            assert result["inactive"] and result["outside"] and result["inside"] and result["systemArrow"]
             assert "Missing original cursor group 1008" in result["failures"]["8"]
-            assert "Unsupported Win32 system cursor" in result["failures"]["-100"]
+            assert "Unsupported Win32 system cursor" in result["failures"]["-99"]
             assert "cannot warp" in result["failures"]["mode5"] and result["mode5Applied"] == 0
             scheduled = result["scheduled"]
             assert scheduled["firstFrame"] == 40 and scheduled["paused"]

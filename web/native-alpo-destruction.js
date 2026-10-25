@@ -1,3 +1,12 @@
+import {NATIVE_SPRITE_BOUNDARY_TABLE} from './native-sprite-boundary.js';
+import {createNativeLedgeDestruction} from './native-ledge-destruction.js';
+import {isNativePillowFilmstripTable} from './native-toy-resource-initialization.js';
+import {isNativeAdoptionBackgroundFilmTable} from './native-adoption-background-initialization.js';
+import {createNativeActorDeletion} from './native-actor-deletion.js';
+import {createNativeTextureBitmap,NATIVE_TEXTURE_BITMAP_VTABLE} from './native-texture-bitmap.js';
+import {isNativeFamilyRoomFireFilmTable} from './native-family-room-background.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {createNativeMouseObjectDeletion} from './native-mouse-object-deletion.js';
 import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE,NATIVE_SCENE_KIND_PREDICATE} from './native-scene-candidate-query.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
@@ -6,6 +15,16 @@ import {NATIVE_ALPO_CONSTRUCTION_VTABLES} from './native-alpo-construction.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,NATIVE_TEXTURE_REFERENCE_LINK_VTABLE,NATIVE_TEXTURE_CACHE_LINK_VTABLE} from './native-reference-link.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
+import {createNativeStackDestruction} from './native-stack-destruction.js';
+import {NATIVE_STACK_VTABLE} from './native-stack-storage.js';
+import {createNativeMemoryDestruction} from './native-memory-destruction.js';
+import {NATIVE_RAW_MEMORY_VTABLE} from './native-raw-memory.js';
+import {createNativeSoundMixer} from './native-sound-mixer.js';
+import {createNativeCaseOptions} from './native-case-options.js';
+import {createNativeResourceLibrary,NATIVE_RESOURCE_LIBRARY_BASE_VTABLE,NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE,NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE} from './native-resource-library.js';
+import {createNativeHostObjectSaving} from './native-host-object-saving.js';
+import {createNativeBallzDestruction} from './native-ballz-destruction.js';
+import {NATIVE_BALLZ_VTABLES} from './native-ballz-initialization.js';
 
 // Nondeleting AlpoSprite4a6bf0..4a6dd6. Neither the enclosing actor nor its
 // displaced virtual reference head is owned here; the derived unwind owns both.
@@ -39,9 +58,9 @@ export function createNativeAlpoDestruction(world){
   const steps=[()=>world.destroyNativeAlpoScriptSprite?call('destroyNativeAlpoScriptSprite',actor):destroyScript(actor),()=>world.destroyNativeAlpoHost?call('destroyNativeAlpoHost',actor,host):destroyHost(actor,host),()=>{member.field0=t.base364c;freeField(member,'field4');},()=>links.destroy(s.field3b58,0),()=>links.destroy(s.field3b7c,0),()=>freeField(s,'field3ba0'),()=>freeField(s,'field3c18'),()=>links.destroy(s.field3c2c,0),()=>links.destroy(s.field3c3c,0),()=>links.destroy(s.field3c4c,0)];
   try{
    if(world.global66a094===actor){const reference=world.global66a088;if(!reference)throw new Error('Native Alpo destruction requires global66a088 reference.');if(reference.field4!==reference)links.unlink(reference);world.global66a094=null;}
-   let child=s.field3c24;if(!nil(child)){call('invokeNativeAlpoDestructionVirtual',child,child.field0,0,1);s.field3c24=null;}
+   let child=s.field3c24;if(!nil(child)){if(world.invokeNativeAlpoDestructionVirtual===undefined&&(child.field0===NATIVE_TEXTURE_BITMAP_VTABLE||isNativePillowFilmstripTable(child.field0)||isNativeFamilyRoomFireFilmTable(child.field0)||isNativeAdoptionBackgroundFilmTable(child.field0)))createNativeTextureBitmap(world).destroy(child,1);else call('invokeNativeAlpoDestructionVirtual',child,child.field0,0,1);s.field3c24=null;}
    const shell=call('getShlGlobals');if(!shell.flag2d){if(world.notifyNativeAlpoDestruction4cefd0)call('notifyNativeAlpoDestruction4cefd0',11,actor,actor,actor);else notify(11,actor,actor,actor);}
-   child=s.field3678;if(!nil(child)){call('invokeNativeAlpoDestructionVirtual',child,child.field0,8,1);s.field3678=null;}
+   child=s.field3678;if(!nil(child)){const table=child.field0;if(world.invokeNativeAlpoDestructionVirtual===undefined&&table===NATIVE_SPRITE_BOUNDARY_TABLE)createNativeLedgeDestruction(world).invoke(child,table,8,1);else call('invokeNativeAlpoDestructionVirtual',child,table,8,1);s.field3678=null;}
    unregister(actor);
    // The three inline reference destructors retain state9 until the vector.
    steps[9]();steps[8]();steps[7]();
@@ -50,17 +69,20 @@ export function createNativeAlpoDestruction(world){
   }catch(error){if(Number.isInteger(error?.nativeCode))while(stage>=0){const current=stage--;steps[current]();}throw error;}
  }
  function unwindSteps(steps){let i=0;try{for(;i<steps.length;i++)steps[i]();}catch(error){if(Number.isInteger(error?.nativeCode))for(i++;i<steps.length;i++)steps[i]();throw error;}}
- function destroyHost(actor,host){
-  host.field0={address:0x5b6930};actor.execution[`field${(host.field4.field4+0x3434).toString(16)}`].field0={address:0x5b6920};
+ function destroyHost(actor,host,explicitHead=null){
+  //4c0620 is shared by Alpo Hosts and standalone Area Hosts.
+  host.field0={address:0x5b6930};
+  const head=typeof explicitHead==='function'?explicitHead():explicitHead??actor.execution[`field${(host.field4.field4+0x3434).toString(16)}`];
+  head.field0={address:0x5b6920};
   const rows=raw=>nativeRuntimeMemoryFor(raw)?.pointerWords(raw)??raw;
   try{if(host.flag8){
    const shell=call('getShlGlobals'),persist=(shell.flag2d||host.flag10a)?1:0,table=host.field0;
-   if(table?.address===0x5b6930)call('saveNativeAlpoHost4c18d0',host,persist);
+   if(table?.address===0x5b6930){if(world.saveNativeAlpoHost4c18d0!==undefined)call('saveNativeAlpoHost4c18d0',host,persist);else createNativeHostObjectSaving(world).save(host,persist);}
    else call('invokeNativeAlpoDestructionVirtual',host,table,0x10,persist);
    if(call('getShlGlobals').flag2d){
-    for(let i=0;i<host.field114;i++){const captured=rows(host.field110),child=captured[i];if(!nil(child)){const receiver=child.execution??child;call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0,1);captured[i]=null;}}
+    for(let i=0;i<host.field114;i++){const captured=rows(host.field110),child=captured[i];if(!nil(child)){const receiver=child.execution??child;if(world.invokeNativeAlpoDestructionVirtual===undefined){try{createNativeActorDeletion(world).invoke(child,receiver.field0,0,1);}catch(error){const bytes=host.field32a??host.field9,name=bytes instanceof Uint8Array?String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)<0?bytes.length:bytes.indexOf(0))):'unknown';error.stack+=`\nNative deleting Host owner: ${name}, child index ${i}`;throw error;}}else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0,1);captured[i]=null;}}
    }else{
-    if(!host.flag10a){const bytes=host.field9;let name='',i=0;for(;i<bytes.length&&bytes[i]!==0;i++)name+=String.fromCharCode(bytes[i]);if(i===bytes.length)throw new Error('Native Alpo destruction requires terminated Host name.');call('removeNativeAlpoHostOption477fd0',`Host ${name}'s OnceOnly`);}
+    if(!host.flag10a){const bytes=host.field9;let name='',i=0;for(;i<bytes.length&&bytes[i]!==0;i++)name+=String.fromCharCode(bytes[i]);if(i===bytes.length)throw new Error('Native Alpo destruction requires terminated Host name.');const key=`Host ${name}'s OnceOnly`;if(world.removeNativeAlpoHostOption477fd0!==undefined)call('removeNativeAlpoHostOption477fd0',key);else createNativeCaseOptions(world).removeOption(world.global6658d0,key);}
     for(let i=0;i<host.field114;i++){const child=rows(host.field110)[i];if(!nil(child)){const receiver=child.execution??child;call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x6c,1);}}
    }
   }}catch(error){if(Number.isInteger(error?.nativeCode))freeField(host,'field110');throw error;}
@@ -75,7 +97,7 @@ export function createNativeAlpoDestruction(world){
    const retiring=filter;filter=null;frames.destroyPredicate(retiring);
   }
   try{
-   if(event===11){collect(NATIVE_SCENE_KIND_PREDICATE);for(let i=0;i<vector.field4;i++){const child=at(i);if(child!==excluded){const receiver=child.execution??child;call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x460,first);}}vector.field4=0;}
+   if(event===11){collect(NATIVE_SCENE_KIND_PREDICATE);for(let i=0;i<vector.field4;i++){const child=at(i);if(child!==excluded){const receiver=child.execution??child;if(world.invokeNativeAlpoDestructionVirtual===undefined&&receiver.field0===NATIVE_MOUSE_SPRITE_TABLES.root)createNativeMouseObjectDeletion(world).notify(child,first);else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x460,first);}}vector.field4=0;}
    collect(NATIVE_PET_SCENE_PREDICATE);
    for(let i=0;i<vector.field4;i++){const child=at(i);if(child!==excluded){const receiver=child.execution??child;if(world.invokeNativeAlpoDestructionVirtual===undefined)createNativePetEventInsertion(world).invoke(child,receiver.field0,0x790,event,first,second);else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x790,event,first,second);}}
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(filter!==null)frames.destroyPredicate(filter);freeField(vector,'field0');}throw error;}
@@ -84,7 +106,15 @@ export function createNativeAlpoDestruction(world){
  function destroyScript(actor){
   const s=actor.execution,heap=nativeRuntimeMemoryFor(actor);
   const at=offset=>`field${offset.toString(16)}`;
-  const invoke=(value,slot,...args)=>call('invokeNativeAlpoDestructionVirtual',value,value.field0,slot,...args);
+  const invoke=(value,slot,...args)=>{
+   if(world.invokeNativeAlpoDestructionVirtual!==undefined)return call('invokeNativeAlpoDestructionVirtual',value,value.field0,slot,...args);
+   if(slot===0&&value.field0===NATIVE_STACK_VTABLE)return createNativeStackDestruction(world).deleteStack(value,args[0]);
+   if(slot===0&&(value.field0?.address??value.field0)===NATIVE_RAW_MEMORY_VTABLE)return createNativeMemoryDestruction(world).deleteMemory(value,args[0]);
+   if(slot===0&&(value.field0?.address??value.field0)===0x5ab38c)return createNativeSoundMixer(world).deleteMixer(value,args[0]);
+   if(slot===0&&[NATIVE_RESOURCE_LIBRARY_BASE_VTABLE,NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE,NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE].includes(value.field0))return createNativeResourceLibrary(world).deleteLibrary(value,args[0]);
+   if(slot===8&&value.field0===NATIVE_BALLZ_VTABLES.ballz)return createNativeBallzDestruction(world).deleteBallz(value,args[0]);
+   throw new Error(`Native Alpo destruction requires invokeNativeAlpoDestructionVirtual for table ${Number(value.field0?.address??value.field0).toString(16)} slot ${slot}.`);
+  };
   const owned=offset=>{const value=s[at(offset)];if(!nil(value)){invoke(value,0,1);s[at(offset)]=null;}};
   const vec=offset=>freeField(s,at(offset));
   const refs=offset=>links.destroy(s[at(offset)],0);
@@ -109,7 +139,7 @@ export function createNativeAlpoDestruction(world){
   const steps=[()=>unwindSteps([()=>vec(0x33e0),()=>vec(0x33d4),()=>vec(0x33c8)]),()=>unwindSteps([()=>vec(0x33b8),()=>vec(0x33ac),()=>vec(0x33a0)]),()=>vec(0x3390),... [0x3378,0x3368,0x3358,0x3344,0x3334,0x3324,0x3314,0x3300,0x32f0].map(offset=>()=>refs(offset)),()=>pose(0x31b8),()=>pose(0x3084),ballReference,base];
   s.field0={address:0x5aa794};s[at(s.field130.field4+0x130)].field0={address:0x5aa784};
   try{if(!s.flag134){for(let i=0;i<6;i++)owned(0x3400+i*4);for(let i=0;i<5;i++)owned(0x341c+i*4);
-    if(!nil(s.field33f8)){call('unlockNativeAlpoMemory',s.field33f8);if(!nil(s.field33f8))invoke(s.field33f8,0,1);}s.field33f8=null;
+    if(!nil(s.field33f8)){if(world.unlockNativeAlpoMemory!==undefined)call('unlockNativeAlpoMemory',s.field33f8);else createNativeMemoryDestruction(world).unlock(s.field33f8);if(!nil(s.field33f8))invoke(s.field33f8,0,1);}s.field33f8=null;
     vec(0x33c4);vec(0x33fc);owned(0x32ec);
    }}catch(error){if(Number.isInteger(error?.nativeCode))unwindSteps(steps);throw error;}
   unwindSteps(steps);

@@ -5,3 +5,13 @@ test('pause only stops playing buffers and resume validates original generation 
 test('stale original handle is invalidated and not resumed',()=>{const f=setup();f.pool[1].field18=0;f.pool[1].field1c=8;f.pool[1].flag30=1;f.api.pause(0);assert.equal(f.pool[1].flag20,0);assert.equal(f.pool[1].flag30,1);assert.equal(f.events.filter(e=>e[0]==='com').length,0);});
 test('GetStatus Stop and Play HRESULT failures preserve reached flag and native held lock',()=>{for(const offset of[0x24,0x48,0x30]){const f=setup(),invoke=f.world.invokeNativeSoundBuffer;if(offset===0x30)f.pool[0].flag30=1;f.world.invokeNativeSoundBuffer=(...a)=>a[2]===offset?-1:invoke(...a);assert.throws(()=>f.api.pause(offset===0x30?0:1),e=>e instanceof NativeSoundNameError&&e.sourceLine===({36:0x487,72:0x48a,48:0x498})[offset]);assert.equal(f.events.at(-1)[0]==='leave',false);assert.equal(f.pool[0].flag30,offset===0x48?1:0);}});
 test('live count changes during callbacks are observed without recapturing the pool rows',()=>{const f=setup(),invoke=f.world.invokeNativeSoundBuffer;f.world.invokeNativeSoundBuffer=(...a)=>{const r=invoke(...a);if(a[2]===0x48)f.g.field65b390=1;return r;};f.api.pause(1);assert.deepEqual(f.events.filter(e=>e[0]==='com').map(e=>e[2]),[0x24,0x48]);assert.equal(f.events.at(-1)[0],'leave');});
+test('focus mute sets every buffer volume without changing playback flags and observes live count',()=>{
+ const f=setup();f.pool[0].flag30=1;f.pool[1].flag20=0;
+ f.api.mute(1);assert.deepEqual(f.events.filter(e=>e[0]==='com').map(e=>e.slice(2)),[[0x3c,-10000],[0x3c,-10000]]);assert.equal(f.pool[0].flag30,1);assert.equal(f.pool[1].flag20,0);
+ f.events.length=0;const invoke=f.world.invokeNativeSoundBuffer;f.world.invokeNativeSoundBuffer=(...a)=>{const r=invoke(...a);f.g.field65b390=1;return r;};
+ f.api.mute(256);assert.deepEqual(f.events.filter(e=>e[0]==='com').map(e=>e.slice(2)),[[0x3c,0]]);assert.equal(f.events.at(-1)[0],'leave');
+});
+test('focus mute failure retains native held lock and does not touch subsequent buffers',()=>{
+ const f=setup();f.world.invokeNativeSoundBuffer=()=>-1;assert.throws(()=>f.api.mute(1),e=>e instanceof NativeSoundNameError&&e.sourceLine===0x470);assert.deepEqual(f.events,[['enter',f.g.field662070]]);
+ createNativeSoundPause({getNativeSoundMixerGlobals:()=>({field662058:null})}).mute(1);
+});

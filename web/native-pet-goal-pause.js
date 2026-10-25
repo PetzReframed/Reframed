@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativePetStateLocomotion} from './native-pet-state-locomotion.js';
@@ -26,7 +27,7 @@ export function createNativePetGoalPause(world){
  const registry=()=>world.getNativeGoalRegistry===undefined?getNativeGoalRegistry(world):call('getNativeGoalRegistry');
  function child(actor,table,slot,...args){
   if(world.invokeNativePetGoalPauseVirtual!==undefined)return call('invokeNativePetGoalPauseVirtual',actor,table,slot,...args);
-  if(!known(table))return call('invokeUnknownNativePetGoalPauseVirtual',actor,table,slot,...args);
+  if(!known(table)&&!(table===NATIVE_MOUSE_SPRITE_TABLES.root&&slot===0x2b8))return call('invokeUnknownNativePetGoalPauseVirtual',actor,table,slot,...args);
   if(slot===0x2b8)return Number((randomSample(()=>call('nextRandom'))>>2)%100<args[0]);
   if(slot===0x3a0)return createNativeScriptSpriteAttachment(world).invoke(actor,table,slot,...args);
   if(slot===0x908)return createNativePetStateLocomotion(world).invoke(actor,table,slot,...args);

@@ -1,3 +1,5 @@
+import {nativePetEventRow,createNativePetEventInsertion} from '../web/native-pet-event-insertion.js';
+import {NATIVE_AREA_TABLES} from '../web/native-area-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativePetGoalTargetInfo} from '../web/native-pet-goal-target-info.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -20,4 +22,11 @@ test('constructed Milk and Bone pass actual760 and7f0 through source type and ad
   f.api.query(f.actor,toy,f.out,0);assert.deepEqual([f.out.field0,f.out.flag4,f.out.field8,f.out.fieldc],[50,0,1,0]);assert.equal(createNativePetGoalTargetReadiness(f.world).willing(f.actor,toy),true);
   assert.equal(toy.execution.field3ca8.field4,toy.execution.field3ca8);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
+});
+
+test('target-info canonical event default retains the actual22 event and respects explicit overrides',()=>{
+ const f=fixture(),vector=f.actor.execution.field4b48;f.actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};vector.field0=f.alloc(1);vector.field4=0;vector.field8=0;
+ f.api.child(f.actor,f.actor.execution.field0,0x790,22,f.target,null);const row=nativePetEventRow(vector.field0);assert.equal(row.field4,22);assert.equal(row.field8.fieldc,f.target);assert.equal(row.field18.fieldc,null);assert.notEqual(f.head.field4,f.head);assert.equal(f.heap.stackDiagnostics().frames,0);
+ createNativePetEventInsertion(f.world).destroy(row);assert.equal(f.head.field4,f.head);
+ let overridden=0;f.world.invokeNativePetGoalTargetInfoVirtual=(a,t,slot,...args)=>{overridden++;assert.equal(slot,0x790);assert.deepEqual(args,[22,f.target,null]);};f.api.child(f.actor,f.actor.execution.field0,0x790,22,f.target,null);assert.equal(overridden,1);
 });

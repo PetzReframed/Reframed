@@ -87,6 +87,7 @@ export async function loadNativeStateNameResources({ fetchImpl = globalThis.fetc
   const services = {
     findResource(owner, numericId, type) {
       checkModule(owner);
+      if (typeof type === 'string' && !['STBL', '6'].includes(type.toUpperCase())) return null;
       if (!Number.isInteger(numericId) || numericId < 0 || numericId > 65535) fail("numeric WORD resource ID required");
       if (type !== 6 && typeof type !== "string") fail("resource type must be a string or numeric RT_STRING");
       return handles.get(`${type === 6 ? '6' : type.toUpperCase()}/${numericId}`) ?? null;

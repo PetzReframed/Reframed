@@ -106,14 +106,16 @@ export async function loadOriginalCursorFrames({
   return resources;
 }
 
-// CSS is only the browser's delivery API for the real decoded original image.
+// CSS delivers decoded original images; IDC_ARROW uses the browser system arrow.
 // "auto" is mandatory CSS syntax, not a substitute resource: decode is required
 // before use, and dimensions are within Edge's native custom-cursor limits.
 export function createBrowserCursorFrameHost({ element, resources, getMainWindow }) {
   if (!element?.style || !(resources instanceof Map) || typeof getMainWindow !== "function") {
     throw new Error("Browser cursor delivery requires an element, loaded resources and main-window reader");
   }
+  const arrow=Object.freeze({systemId:32512,cursor:'default'});
   const apply = resource => {
+    if(resource===arrow){element.style.cursor='default';if(element.style.cursor!=='default')throw new Error('Browser rejected system arrow cursor');return;}
     if (!resource || resources.get(resource.groupId) !== resource || !resource.image?.complete ||
         resource.image.naturalWidth !== 32 || resource.image.naturalHeight !== 32) {
       throw new Error("Original cursor resource is missing or not decoded");
@@ -129,7 +131,8 @@ export function createBrowserCursorFrameHost({ element, resources, getMainWindow
       return resource;
     },
     loadSystemCursorResource(_actor, id) {
-      throw new Error(`Unsupported Win32 system cursor resource ${id}; browser CSS shapes are not original resources`);
+      if(id===32512)return arrow;
+      throw new Error(`Unsupported Win32 system cursor resource ${id}`);
     },
     setCursorWindowClass(_actor, _main, resource) { apply(resource); },
     setCursorWindowHandle(_actor, _main, resource) { apply(resource); },

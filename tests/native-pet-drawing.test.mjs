@@ -40,3 +40,5 @@ test('completion performs actual BallState advance only after region retirement'
  assert.equal(f.s.field3084,91);assert.equal(f.s.field3088,20);assert.equal(f.s.field31bc,21);assert.equal(f.s.flag2d49,1);
 });
 
+import {createNativeAdoptionDoorDrawing} from '../web/native-adoption-door-drawing.js';
+test('Door child Pet wrapper passes actual live bounds through inherited70 and Pet74',()=>{const f=fixture(),destination={};f.s.field3080={};f.s.field140=13;f.s.field144=17;f.s.field148=31;f.s.field14c=43;let reached=false;f.world.drawNativeBallz459140=(actor,node,out,bounds)=>{reached=true;assert.equal(actor,f.actor);assert.equal(out,destination);assert.deepEqual([bounds.field0,bounds.field4,bounds.field8,bounds.fieldc],[13,17,31,43]);bounds.field0=19;};createNativeAdoptionDoorDrawing(f.world).invoke(f.actor,f.s.field0,0x70,destination,0);assert.equal(reached,true);assert.equal(f.s.field140,19);});

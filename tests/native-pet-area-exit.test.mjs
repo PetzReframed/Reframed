@@ -3,6 +3,15 @@ import {createNativePetAreaExit} from '../web/native-pet-area-exit.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../web/native-family-room-construction.js';
+import {createNativeAdoptionDoor} from '../web/native-adoption-door.js';
+import {createNativeCaseConstruction} from '../web/native-case-construction.js';
+
+test('restriction resolves canonical enclosing Door and Case then invokes their false pet virtual',()=>{
+ for(const door of[false,true]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,global66a338:{},global66a820:{field110:null,field114:0}},parent=door?createNativeAdoptionDoor(world).construct(world.allocateNativePetConstruction(0x3ca4)):createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),actor={execution:{field0:{address:0x5b7e28},field3c38:null,field3b64:parent.execution.field3430}};let casts=0;
+ world.castNativeHost=(owner,host,type)=>{assert.equal(owner,parent);assert.equal(host,parent.execution.field3430);assert.equal(type,'AlpoSprite');casts++;return owner;};
+ assert.equal(createNativePetAreaExit(world).restricted(actor,actor),1);assert.equal(casts,2);assert.equal(heap.stackDiagnostics().frames,0);
+ }
+});
 test('exit captures event rows/count, reloads all actor/manager tables, and retains full prefix at scene move boundary',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},raw=world.allocateNativePetConstruction(80),views=createNativeHeapRecordViews(heap,raw);for(const off of [0,40])views.pointers.add(off);const first=views.record(0,40),second=views.record(40,40);first.field0={address:901};second.field0={address:902};
  const ref={fieldc:{}};ref.field4=ref;ref.field8=ref;const actor={execution:{field0:{address:123},field3d50:{field0:{address:1}},field3d54:{field0:{address:2}},field3cd0:ref,field4b48:{field0:raw},field4b4c:2,field3b58:{fieldc:null}}},s=actor.execution,calls=[];

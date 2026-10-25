@@ -6,6 +6,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativePetStateVirtuals } from '../web/native-pet-state-virtuals.js';
 const table = { address: 0x5b7e28 };
+
+test('native petting descriptor dispatch reaches all four actual state exit bodies',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],world={...heap.hostServices,nextRandom:()=>0,setPurring:(a,n)=>events.push(['purr',n]),lookForward:()=>events.push(['forward']),resetEyelids:()=>events.push(['reset'])};initializeNativeBehaviorRegistries(world);
+ const actor={execution:{field0:table},stateMachine:{field8:0}},api=createNativePetStateDispatch(world);
+ for(const state of [52,53,54,55])api.dispatch(actor,{field4:state},0,1);
+ assert.deepEqual(events,[['purr',0],['forward'],['reset'],['reset']]);
+});
+
+test('native eyelid virtuals preserve original ordered aims and leave slant unchanged for open/closed eyes',()=>{
+ for(const [slot,eye,slant]of [[0x3b8,20,10],[0x3bc,100,null],[0x3c0,0,null],[0x3cc,65,20]]){
+  const f=fixture();f.api.invoke(f.actor,table,slot);
+  assert.deepEqual(f.events.filter(e=>e[1]==='field10'),[[0x6e8,'field10',eye],[0x630,'field10',eye],...(slant===null?[]:[[0x858,'field10',slant],[0x7a0,'field10',slant]])]);
+  if(slant===null)assert.equal(f.actor.fudgers['0x858'].field10,-5);
+ }
+});
+test('state trait virtuals read actual personality owner and keep original empty increment body',()=>{
+ const f=fixture(),source={field4:43,field8:0,fieldc:100,flag10:1,flag11:0,flag12:1,field14:7,field18:60,field1c:0};
+ f.actor.execution.field4b64={field5bb84:{field4:[source]}};f.actor.execution.field3d44={field14:f.actor};
+ assert.equal(f.api.invoke(f.actor,table,0x414,f.actor,0),50);assert.equal(f.api.invoke(f.actor,table,0x410,0,10,20),15);
+ const before={...source};f.api.invoke(f.actor,table,0x41c,f.actor,0,1);assert.deepEqual(source,before);
+});
 function fixture() {
   const events = [], actor = { execution: { field0: table }, fudgers: {} };
   for (const offset of [0x630,0x6e8,0x7a0,0x858]) actor.fudgers[`0x${offset.toString(16)}`] = new Proxy({

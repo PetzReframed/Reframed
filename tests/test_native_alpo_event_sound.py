@@ -16,6 +16,14 @@ class AlpoEventSoundEvidence(unittest.TestCase):
   self.assertEqual(d[0x4a8d04],('mov','byte ptr [0x66a0c0], al'))
   self.assertEqual(d[0x4a8ce5],('sub','esp, 0x280'))
 
+ def test_original_sound_static_span_is_loader_zero_fill(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  section=next(s for s in p.sections if s.VirtualAddress<=0x269f30<s.VirtualAddress+s.Misc_VirtualSize)
+  self.assertEqual(section.Name.rstrip(b'\0'),b'.data')
+  for rva in [0x269f30,0x269f40,0x26a0c0,0x26a0c3]:
+   self.assertGreaterEqual(rva,section.VirtualAddress+section.SizeOfRawData)
+   self.assertLess(rva,section.VirtualAddress+section.Misc_VirtualSize)
+
  def test_six_original_toys_share_event_fallback_and_surface_sound(self):
   root=Path(os.environ['PETZ_GAME_DIR']);e=pefile.PE(str(root/'Petz 5.exe'));exports={x.ordinal:0x400000+x.address for x in e.DIRECTORY_ENTRY_EXPORT.symbols}
   for name,local,iat in [('Cuckoo Clock',0x1580,0x237c),('Yellow Picture Frame',0x11d0,0x21cc),('White Pillow',None,None),('Blue Pillow',None,None),('Wool Scratching Post',0x1220,0x2390),('Blue Dog Brush',0x1260,0x2390)]:

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativeRuntimeMemory } from "../web/native-runtime-memory.js";
-import { createNativeActorStorage, nativeActorDwords } from "../web/native-actor-storage.js";
+import { createNativeActorStorage, createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields, nativeActorDwords } from "../web/native-actor-storage.js";
 import { createNativeAlpoConstruction } from "../web/native-alpo-construction.js";
 import { createNativeScriptSpriteConstruction } from "../web/native-script-sprite-construction.js";
 import { createNativeSpriteConstruction } from "../web/native-sprite-construction.js";
@@ -110,4 +110,46 @@ test("real outer PetSprite preserves raw initialization before its reached PetzI
   assert.equal(f.data.getInt16(0x3e16, true), -1);
   assert.equal(f.memory.readPointer(f.raw, 0x4adc), null);
   assert.equal(f.actor.execution.field2c.byteOffset, f.raw.byteOffset + 0x2c);
+});
+
+test('petting mode history aliases its original40 DWORDs without initializing neighbouring state',()=>{
+ const f=fixture('pet',0x4be4);assert.equal(f.actor.pettingModes.length,40);assert.equal(f.actor.pettingModes[0],0xa5a5a5a5|0);
+ f.actor.pettingModes.fill(0);for(let i=0;i<40;i++)assert.equal(f.data.getInt32(0x49ac+i*4,true),0);
+ assert.equal(f.data.getUint32(0x49a8,true),0xa5a5a5a5);assert.equal(f.data.getUint32(0x4a4c,true),0xa5a5a5a5);
+ f.actor.pettingModes[39]=7;assert.equal(f.actor.execution.field4a48,7);f.actor.execution.field49ac=-9;assert.equal(f.actor.pettingModes[0],-9);
+});
+
+
+test("repeated field spellings preserve live width, pointer promotion, raw overwrites and freed-owner checks", () => {
+  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=memory.hostServices.allocateNativePetConstruction(16);
+  const views=createNativeHeapRecordViews(memory,raw),a=views.record(0,8),b=views.record(8,8,{words:[0]});
+  a.field0=0x12345678;b.field0=-2;
+  assert.equal(a.field0,0x12345678);assert.equal(b.field0,-2);
+  const data=new DataView(raw.buffer);data.setInt32(0,91,true);assert.equal(a.field0,91);
+  const pointer={};a.field0=pointer;assert.equal(a.field0,pointer);
+  memory.writePointer(raw,0,null);assert.equal(a.field0,null);
+  a.flag4=255;assert.equal(a.flag4,255);assert.equal(a.field4,255);
+  Object.defineProperty(a,'field4',{value:17,writable:true});assert.equal(a.field4,17);assert.equal(data.getInt32(4,true),255);
+  assert.throws(()=>a.field8,/backing/);
+  memory.hostServices.freeNativePetConstruction(raw);
+  assert.throws(()=>a.field0,/freed/);assert.throws(()=>{b.field0=1;},/freed/);
+});
+
+
+test("pure-loop guards accept only original direct records and retain scalar pointer promotion",()=>{
+ const f=fixture('alpo',0x3c6c),s=f.actor.execution;
+ assert.equal(nativeActorStorageExecution(f.actor),s);
+ assert.equal(nativeActorStorageExecution({execution:s}),null);
+ Object.defineProperty(f.actor,'backing',{configurable:true,get(){throw Error('guard must not invoke pointer alias');}});
+ assert.equal(nativeActorStorageExecution(f.actor),null);delete f.actor.backing;
+ assert.equal(nativeHeapRecordHasDirectFields(s,['field140','flag3b78'],true),true);
+ assert.equal(nativeHeapRecordHasDirectFields(s,['field0'],true),false);
+ assert.equal(nativeHeapRecordHasDirectFields(s,['field0']),true);
+ s.field140={};assert.equal(nativeHeapRecordHasDirectFields(s,['field140'],true),false);
+ s.field140=null;assert.equal(nativeHeapRecordHasDirectFields(s,['field140'],true),false);
+ Object.defineProperty(s,'field144',{get(){throw Error('guard must not invoke alias');}});
+ assert.equal(nativeHeapRecordHasDirectFields(s,['field144'],true),false);
+ assert.equal(nativeHeapRecordHasDirectFields(s,['field3c6c'],true),false);
+ Object.defineProperty(f.actor,'execution',{get(){throw Error('guard must not invoke receiver getter');}});
+ assert.equal(nativeActorStorageExecution(f.actor),null);
 });

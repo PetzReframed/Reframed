@@ -125,5 +125,17 @@ export function createNativeBallzAppearance(actor, world) {
       throw error;
     }
   }
-  return { adjust, applyOverride };
+  //4577a0 has no C++ unwind scope: failures preserve the detached prefix.
+  function capture(node, value) {
+    const scope = { lnz: root(node), bound: null };
+    if (!nil(scope.lnz.field3218)) scope.bound = detach(scope.lnz.field3218);
+    const output = overrideView(value);
+    output.field0 = 1; output.field1 = 0; output.field4 = root(node).field35c0;
+    for (let i = 0; i < 512; i++) output.field8[slot(output.field8, i)] = node.field78e9[slot(node.field78e9, i)];
+    for (let i = 0; i < 15; i++) output.field208[slot(output.field208, i)] = node.field7aec[slot(node.field7aec, i)];
+    const colors = root(node).fieldd7d4;
+    for (let i = 0; i < 512; i++) output.field244[slot(output.field244, i)] = colors[slot(colors, i)];
+    restore(scope);
+  }
+  return { adjust, applyOverride, capture };
 }

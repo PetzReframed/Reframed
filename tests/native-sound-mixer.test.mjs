@@ -256,3 +256,5 @@ test('missing diagnostic scratch is a host boundary after device publication, no
   assert.equal(m.flag68, 0x7f); assert.equal(f.g.field6620b0, b.device);
   assert.equal(b.liveEvents.length, 65); assert.deepEqual(f.events, []);
 });
+
+test('stop compares retained mixer addresses without dereferencing a freed previous mixer',()=>{const f=fixture(),old=f.construct(),live=f.construct();f.pool[0].field28=old;f.pool[0].flag30=1;f.g.field65b390=1;f.world.freeNativePetConstruction(old);assert.throws(()=>f.pool[0].field28,/freed/);f.api.stop(live);assert.equal(f.pool[0].flag30,1);assert.ok(!f.events.some(e=>e[0]==='com'));});

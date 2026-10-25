@@ -4,6 +4,8 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 export const NATIVE_ADJECTIVE_PREDICATE_TABLE=Object.freeze({address:0x5b1554});
 //4b6510/4cf360 construction,4b9240 append,49e130 destruction,
 //4ca170 predicate and4ca4b0 comparator. Three actual owned DWORD vectors.
+//52d350 reuses a retired predicate's stack address: construction must retain
+//the heap's canonical receiver identity for its reconstructed self pointers.
 export function createNativeAdjectivePredicate(world){
  const fail=n=>{throw new Error(`Native adjective predicate requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const v=world[n](...a);if(v?.then)fail(`synchronous ${n}`);return v;};
@@ -11,7 +13,7 @@ export function createNativeAdjectivePredicate(world){
  const data=p=>{const h=nativeRuntimeMemoryFor(p),b=h?.bytes(p);if(!b)fail('actual shared vector bytes');return new DataView(b.buffer,b.byteOffset,b.length);};
  function alloc(size){const p=call('allocateNativePetConstruction',Math.max(size>>>0,1));if(nil(p)){const e=call('getRawMemoryErrorState');e.parameter=String(size|0);e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native adjective allocation failure.'),{nativeCode:e.code});}nativeRuntimeMemoryFor(p).bytes(p).fill(0);return p;}
  const free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
- function construct(raw,mode=0){const heap=nativeRuntimeMemoryFor(raw);if(!heap||heap.bytes(raw).length<0x34)fail('shared0x34 record');const owner=heap.owner(raw),offset=heap.bytes(raw).byteOffset-heap.bytes(owner).byteOffset,views=createNativeHeapRecordViews(heap,owner);for(const o of [0,4,8,16,28,40])views.pointers.add(offset+o);const r=views.record(offset,0x34);r.field8=r;r.field4=r;r.field0={address:0x5b1574};r.fieldc=mode;let stage=-1;
+ function construct(raw,mode=0){const heap=nativeRuntimeMemoryFor(raw);if(!heap||heap.bytes(raw).length<0x34)fail('shared0x34 record');const owner=heap.owner(raw),offset=heap.bytes(raw).byteOffset-heap.bytes(owner).byteOffset,views=createNativeHeapRecordViews(heap,owner);for(const o of [0,4,8,16,28,40])views.pointers.add(offset+o);const projected=views.record(offset,0x34),r=heap.resolvePointer(heap.token(projected));r.field8=r;r.field4=r;r.field0={address:0x5b1574};r.fieldc=mode;let stage=-1;
   try{for(const o of [16,28,40]){r[`field${o.toString(16)}`]=null;r[`field${(o+4).toString(16)}`]=0;r[`field${(o+8).toString(16)}`]=0;r[`field${o.toString(16)}`]=alloc(0);stage++;}r.field0=NATIVE_ADJECTIVE_PREDICATE_TABLE;r.fieldc=mode;return r;}catch(e){if(Number.isInteger(e?.nativeCode)){for(let i=stage;i>=0;i--){const key=`field${[16,28,40][i].toString(16)}`;free(r[key]);r[key]=null;}links.destroy(r,0);}throw e;}
  }
  function appendWord(r,offset,value){const key=n=>`field${(offset+n).toString(16)}`,wanted=(r[key(4)]+1)|0;if(wanted>r[key(8)]){const old=r[key(0)],capacity=Math.max(1,(r[key(8)]*2)|0,wanted);r[key(8)]=capacity;const replacement=alloc(capacity*4),zero=r[key(4)];r[key(0)]=replacement;for(let i=0;i<zero;i++)data(replacement).setInt32(i*4,0,true);const count=r[key(4)],destination=r[key(0)];for(let i=0;i<count;i++)data(destination).setInt32(i*4,data(old).getInt32(i*4,true),true);free(old);}const index=r[key(4)];r[key(4)]=(index+1)|0;data(r[key(0)]).setInt32(index*4,0,true);data(r[key(0)]).setInt32(index*4,value|0,true);}

@@ -89,5 +89,5 @@ export function createNativeSocialCandidateQuery(world){
  const query=(scene,output,filter,flags=0,_ignoredExclude)=>collect(scene,output,filter,flags,false);
  const hostChildren=(host,output,filter,flags=0)=>collect(host,output,filter,flags,true);
  const petCandidates=(scene,output,filter,flags=0,_ignoredExclude)=>collect(scene,output,filter,flags,false,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE);
- return {query,hostChildren,petCandidates,appendNull,reserve,refAt,destroyRows,hostServices:{enumerateNativeSocialCandidates:query}};
+ return {query,hostChildren,petCandidates,appendNull,reserve,refAt,constructRows,destroyRows,hostServices:{enumerateNativeSocialCandidates:query}};
 }

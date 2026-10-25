@@ -1,5 +1,5 @@
 import {
-  createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE,
+  createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE, NATIVE_SCRIPT_REFERENCE_LINK_VTABLE,
   NATIVE_REFERENCE_LINK_BASE_VTABLE,
 } from "./native-reference-link.js";
 import { createNativeFrameReference } from "./native-frame-reference.js";
@@ -41,7 +41,7 @@ import { nativeActorRetainedView } from "./native-actor-storage.js";
 const table = address => Object.freeze({ address });
 export const NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES = Object.freeze({
   root: table(0x5aa794), head: table(0x5aa784), linkHead: table(0x5a76d0),
-  ballzReference: table(0x5aa8e4), scriptReference: table(0x5aa8d0),
+  ballzReference: table(0x5aa8e4), scriptReference: NATIVE_SCRIPT_REFERENCE_LINK_VTABLE,
 });
 export const NATIVE_SCRIPT_SPRITE_VBTABLE = Object.freeze({
   address: 0x5aa8f4, field0: -0x130, field4: 0x3300,

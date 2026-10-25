@@ -13,11 +13,19 @@ export function createNativeLineScanlines(world){
  function allocate(n){const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n|0);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native scanline allocation failure'),{nativeCode:s.code});}
  const free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
  function vector(storage,offset=0){const v=createNativeHeapRecordViews(nativeRuntimeMemoryFor(storage),storage);v.pointers.add(offset);return v.record(offset,12);}
- function constructGlobals(scanStorage,fuzzStorage){
-  const v=vector(scanStorage);v.field0=null;v.field4=0;v.field8=128;v.field0=allocate(1024);
+ function constructGlobals(scanStorage,fuzzStorage,registerExit=false){
+  const v=vector(scanStorage);
   for(const [name,field]of [['global663488','field0'],['global66348c','field4'],['global663490','field8']])Object.defineProperty(world,name,{configurable:true,enumerable:true,get:()=>v[field],set:x=>{v[field]=x;}});
-  createNativeScreenSurface(world).constructGlobals(fuzzStorage);world.global6634a0=fuzzStorage;return {scanStorage,fuzzStorage};
+  v.field0=null;v.field4=0;v.field8=128;v.field0=allocate(1024);
+  if(registerExit)call('registerNativeExitHandler',destroyScanlines);
+  world.global6634a0=fuzzStorage;createNativeScreenSurface(world).constructGlobals(fuzzStorage);
+  if(registerExit)call('registerNativeExitHandler',destroyFuzz);
+  return {scanStorage,fuzzStorage};
  }
+ //468050 captures backing before publishing guard bit1, clears only after
+ //successful free;4680b0 publishes bit2 before reverse eight-row destruction.
+ function destroyScanlines(){const guard=global('global665609');if(guard&1)return;const old=global('global663488');world.global665609=guard|1;if(!nil(old)){free(old);world.global663488=null;}}
+ function destroyFuzz(){const guard=global('global665609');if(guard&2)return;world.global665609=guard|2;createNativeScreenSurface(world).destroyGlobals(global('global6634a0'));}
  function reserve(v,wanted,width){
   if(wanted<=v.field8)return;
   const old=v.field0;v.field8=Math.max(wanted,Math.max(v.field8*2|0,1));const p=allocate(Math.imul(v.field8,width)),count=v.field4;v.field0=p;
@@ -49,5 +57,5 @@ export function createNativeLineScanlines(world){
   }
   for(let y=p.field2c-1;y>=0;y--){let d=data(v.field0);d.setInt32(y*8,(d.getInt32(y*8,true)+data(f.field0).getInt32(y*4,true))|0,true);d=data(v.field0);d.setInt32(y*8+4,(d.getInt32(y*8+4,true)+data(f.field0).getInt32(y*4,true))|0,true);}
  }
- return {constructGlobals,bounds,raster,reserve};
+ return {constructGlobals,initializeGlobals:(scan,fuzz)=>constructGlobals(scan,fuzz,true),destroyScanlines,destroyFuzz,bounds,raster,reserve};
 }

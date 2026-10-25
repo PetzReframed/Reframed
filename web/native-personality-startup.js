@@ -1,3 +1,4 @@
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import { createNativeGoalTokens } from './native-petting-cleanup.js';
 import { createNativeRelationshipManager } from './native-relationship-manager.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
@@ -12,8 +13,9 @@ import { createNativeTraitMapping } from './native-trait-mapping.js';
 // getNativeNullSprite(), getPersonalityLearningScratch(personality,0x170).
 // Scratch is caller-initialized Uint8Array storage, borrowed until return or
 // native unwind. Missing host services preserve the reached failure prefix.
-// Unknown target virtuals require isPersonalityRelationshipPet(target,target)
-// and getPersonalityRelationshipId(target); known EXE root tables are pinned.
+// Canonical target virtuals use the shared class query bodies. Explicit
+// isPersonalityRelationshipPet(target,target) and getPersonalityRelationshipId
+// callbacks retain priority; unknown tables are never assigned a guessed ID.
 // Relationship allocation/free use the shared heap construction services.
 const fail = detail => { throw new Error(`Native personality startup requires ${detail}.`); };
 const object = value => { if (!value || typeof value !== 'object') fail('live record'); return value; };
@@ -105,13 +107,12 @@ export function createNativePersonalityStartup(world) {
       return (value&255)!==0;
     }
     const table=object(target.execution).field0;
-    if(![0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address))fail('isPersonalityRelationshipPet for virtual26c');
-    return true; //420b10 -> virtual10 ->4cfdb0
+    return (Number(createNativeGoalTargetTypes(world).invoke(target,table,0x26c,target))&255)!==0;
   }
   function identifier(target) {
     if(world?.getPersonalityRelationshipId!==undefined)return call('getPersonalityRelationshipId',target);
-    if(![0x5b7e28,0x5b88c0,0x5b92d8].includes(target.execution?.field0?.address))fail('getPersonalityRelationshipId for virtual188');
-    return target.execution.field3692;
+    const table=object(target.execution).field0;
+    return createNativeGoalTargetTypes(world).invoke(target,table,0x188);
   }
   function guid(target) {
     const state=object(target.execution), heap=nativeRuntimeMemoryFor(state);

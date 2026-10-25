@@ -20,6 +20,19 @@ class NativeSoundStartupTests(unittest.TestCase):
         offset = self.pe.rva_offset(address - 0x400000, size)
         return self.pe.data[offset:offset + size]
 
+    def test_editor_final_line_reaches_native_lookahead_before_limit_check(self):
+        editor = PeFile(Path(os.environ["PETZ_GAME_DIR"]) / "Resource" / "Area" / "Editor.env")
+        payload = editor.get("TXT", "SOUNDS_AREA_EDITOR")
+        self.assertEqual(sha256(payload).hexdigest(), "4929065b432de86b1435a90a84e37d2c059fcc75a984b3d1c511b6f0353bcefb")
+        self.assertEqual(len(payload), 11246)
+        self.assertTrue(payload.endswith(b"env_birdcalls09.wav"))
+        self.assertEqual(len(payload.splitlines()), 250)
+        # Increment source pointer and cursor, then read the following byte;
+        # the logical-limit comparison occurs only after that read/CR branch.
+        self.assertEqual(self.read(0x4915e2, 7), bytes.fromhex("42478979148a1a"))
+        self.assertEqual(self.read(0x4915f3, 5), bytes.fromhex("3969147cdd"))
+        self.assertEqual(self.read(0x49160e, 6), bytes.fromhex("8a5a0180fb0d"))
+
     def test_complete_bodies_and_exception_tables(self):
         for start, end, digest in (
             (0x48BA90, 0x48BD1E, "2f13f7c630b4a8783ebf9e3a2b0e7a4f75de74241695addf31ee3a5f38d0ba62"),

@@ -1,3 +1,5 @@
+import {constructNativeParameterizedEmotionToken,createNativePetEmotions} from './native-pet-emotions.js';
+import {createNativePetReinforcement} from './native-pet-reinforcement.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -14,11 +16,14 @@ export function createNativePetGoalNotification(world){
  const links=createNativeReferenceLink(world);
  function child(actor,table,slot,...args){
   if(known(table)&&slot===0x2b8&&world.invokeNativePetGoalNotificationVirtual===undefined)return Number((randomSample(()=>call('nextRandom'))>>2)%100<args[0]);
+  if(known(table)&&slot===0x8b0&&world.invokeNativePetGoalNotificationVirtual===undefined)return createNativePetReinforcement(world).invoke(actor,table,slot,...args);
+  if(known(table)&&slot===0x418&&world.invokeNativePetGoalNotificationVirtual===undefined)return; //4b8d20 RET12.
   return call('invokeNativePetGoalNotificationVirtual',actor,table,slot,...args);
  }
  function manager(actor,receiver,slot,...args){
   const table=receiver.field0;
   if(slot===0xc&&table?.address===0x5bf1ec)return receiver.field14[0];
+  if(slot===0x14&&table?.address===0x5be078&&world.invokeNativePetGoalNotificationManagerVirtual===undefined)return createNativePetEmotions(actor,world).addEmotion(receiver,...args);
   return call('invokeNativePetGoalNotificationManagerVirtual',actor,receiver,table,slot,...args);
  }
  // Inline base destruction changes only the base table and linked neighbours;
@@ -47,12 +52,13 @@ export function createNativePetGoalNotification(world){
    child(actor,actor.execution.field0,0x8b0,token,1,optional,extra);
    if(!(optional&255)){
     child(actor,actor.execution.field0,0x418,actor,3,3);
-    const other=second===actor?call('getNativeCursorSprite4ba5a0'):second;
+    const other=second===actor?(world.getNativeCursorSprite4ba5a0===undefined?world.global66a338:call('getNativeCursorSprite4ba5a0')):second;
     for(const offset of [0x188,0x198])for(const x of [0,4,8,12])views.pointers.add(offset+x);
     secondArg=constructNativeSpriteReference(views.record(0x188,16));links.assign(secondArg,other);
     firstArg=constructNativeSpriteReference(views.record(0x198,16));links.assign(firstArg,first);
     const firstReference=firstArg,secondReference=secondArg;firstArg=null;secondArg=null;
-    event=call('constructNativeGoalNotificationEmotion4ff140',actor,views.record(0x158,0x30),5,100,firstReference,secondReference);
+    const output=views.record(0x158,0x30);views.pointers.add(0x158);for(const offset of [0x160,0x170]){for(const n of [0,4,8,12])views.pointers.add(offset+n);views.embed(output,offset===0x160?'field8':'field18',views.record(offset,16));}
+    event=world.constructNativeGoalNotificationEmotion4ff140===undefined?constructNativeParameterizedEmotionToken(world,output,5,100,firstReference,secondReference):call('constructNativeGoalNotificationEmotion4ff140',actor,output,5,100,firstReference,secondReference);
     manager(actor,actor.execution.field3d54,0x14,event);
     event.field0={address:0x5b87c8};event.field18.field0={address:0x5b57ec};links.destroy(event.field18,0);links.destroy(event.field8,0);event=null;
    }

@@ -31,6 +31,18 @@ export function createNativeScreenSurface(world){
   catch(e){if(Number.isInteger(e?.nativeCode))while(completed){const v=vector(storage,--completed);free(v.field0);v.field0=null;}throw e;}
   return storage;
  }
+ //4680d0/594394 reverse array destruction, including remaining elements
+ //after a native exception. The failing element is not retried.
+ function destroyGlobals(storage){
+  let index=7;const release=i=>{const row=vector(storage,i),old=row.field0;if(!nil(old)){free(old);row.field0=null;}};
+  try{for(;index>=0;index--)release(index);}catch(e){if(Number.isInteger(e?.nativeCode))for(index--;index>=0;index--)release(index);throw e;}
+ }
+ //464150 registration and guarded464170 cleanup of the static byte tables.
+ function initializeGlobals(storage){
+  world.global663328=storage;constructGlobals(storage);
+  call('registerNativeExitHandler',()=>{const guard=global('global665608');if(!(guard&2)){world.global665608=guard|2;destroyGlobals(global('global663328'));}});
+  return storage;
+ }
  function resize(v,wanted,width){
   if(wanted>v.field8){
    const old=v.field0;v.field8=Math.max(wanted,Math.max((v.field8*2)|0,1));
@@ -92,5 +104,5 @@ export function createNativeScreenSurface(world){
    if(row>1){const destination=vector(s,i,0x2c).field0,prior=getByte(i,index-1),d=data(destination);d.setInt16(index*2,d.getInt16(index*2,true)+step-prior,true);}
   }
  }
- return {constructGlobals,buildTables,resizeWords:(v,n)=>resize(v,n,2),initializeNativeScreenSurface464790,hostServices:{initializeNativeScreenSurface464790}};
+ return {constructGlobals,initializeGlobals,destroyGlobals,buildTables,resizeWords:(v,n)=>resize(v,n,2),initializeNativeScreenSurface464790,hostServices:{initializeNativeScreenSurface464790}};
 }

@@ -1,3 +1,4 @@
+import {createNativeDeviceControl} from './native-device-control.js';
 import {createNativeApplicationSceneWindow} from './native-application-scene-window.js';
 import {createNativePetRegistryRefresh} from './native-pet-registry-refresh.js';
 import {createNativeShellProgress} from './native-shell-progress.js';
@@ -54,7 +55,7 @@ export function createNativeApplicationInitialization(world){
    if(shell().field278!==2){invoke(0x441950,0x1c01,at(0x3c,50),50);call('sprintf',at(8,52),at(0x3c,50),ansi(shell().field278===1?'Dogz':'Catz'));call('modifyMenuA',app.field38,0x4e46,0,0x4e46,at(8,52));}
    if(use(0x43e220,()=>createNativeApplicationUpdate(world).acquireDisplay())){invoke(0x441950,0x20b8,at(0x274,512),512);call('messageBoxA',shell().field544,at(0x274,512),null,48);return false;}
    use(0x4f1e90,()=>createNativeApplicationGraphicsInitialization(world).initialize());temporary=allocate(4);constructing=true;const controller=nil(temporary)?null:use(0x4f1fe0,p=>createNativeWorldControllerConstruction(world).construct(p),temporary);constructing=false;app.field1c=controller;use(0x4f21e0,p=>createNativeApplicationWorldInitialization(world).initialize(p),controller);
-   use(0x43e3a0,()=>createNativeApplicationUpdate(world).releaseDisplay());use(0x41bbe0,()=>createNativeDirectoryWatchers(world,heap).initialize());if(!nil(shell().field2cc))invoke(0x52e520,shell().field2cc,0);use(0x47aca0,()=>createNativeShellProgress(world).finish(),shell());if(!screensaver().field10)use(0x416980,()=>createNativeApplicationSplashDialog(world).destroy());
+   use(0x43e3a0,()=>createNativeApplicationUpdate(world).releaseDisplay());use(0x41bbe0,()=>createNativeDirectoryWatchers(world,heap).initialize());if(!nil(shell().field2cc))use(0x52e520,(owner,name)=>createNativeDeviceControl(world).initialize(owner,name),shell().field2cc,0);use(0x47aca0,()=>createNativeShellProgress(world).finish(),shell());if(!screensaver().field10)use(0x416980,()=>createNativeApplicationSplashDialog(world).destroy());
    if(shell().field274===3){invoke(0x4b2190,0);use(0x43e220,()=>createNativeApplicationUpdate(world).acquireDisplay());invoke(0x48df00,global('global668e30'),3);use(0x43e3a0,()=>createNativeApplicationUpdate(world).releaseDisplay());}
    const show=world.showWindow;if(typeof show!=='function')fail('showWindow');const showWindow=(h,n)=>{const r=show.call(world,h,n);if(r?.then)fail('synchronous showWindow');return r;};world.global66a138=1;
    if(mode!==1){let displayOptions=Boolean(shell().flag1d);if(!displayOptions){const s=shell(),species=shell().field278;displayOptions=species!==s.field27c;}if(displayOptions){showWindow(shell().field544,6);app.flag44=1;const present=shell();const nonzero=nil(present)||shell().field30!==0;

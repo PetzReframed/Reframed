@@ -1,3 +1,4 @@
+import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
 import {createNativeAlpoInitialization} from './native-alpo-initialization.js';
 import {createNativeBreedLoadInfo} from './native-breed-load-info.js';
 import {createNativeSoundStartup} from './native-sound-startup.js';
@@ -36,7 +37,9 @@ export function createNativeCursorUpdate(world,updateScenePhase){
   if(x!==get(0x3cb4)||y!==get(0x3cb8))set(0x3cbc,0);else{set(0x3cbc,get(0x3cbc)+1);const threshold=()=>shell().field274&&shell().field30?1200:6000;if(get(0x3cbc)>=threshold()&&get(0x3cbc)%threshold()===0)notify(0x31);}
   const code=x<get(0x3cb4)?(y<get(0x3cb8)?1:3):(y<get(0x3cb8)?2:4);set(0x3c64+get(0x3c60)*4,code);set(0x3cb4,x);set(0x3cb8,y);set(0x3c60,get(0x3c60)+1);
  }
- function notify(event){const reference=call('createNativeCursorEventReference4eace0',world.global66a338,0);call('notifyNativeCursorEvent4cefd0',event,reference);}
+ //4eace0 is the Empty singleton accessor, not a reference constructor.
+ //The cursor argument is captured before that accessor and4cefd0 owns delivery.
+ function notify(event){const captured=world.global66a338,empty=world.getNativeNullSprite===undefined?world.global66acf8:call('getNativeNullSprite');if(empty===undefined)throw Error('Native cursor update requires actual global66acf8.');if(world.notifyNativeCursorEvent4cefd0!==undefined)return call('notifyNativeCursorEvent4cefd0',event,empty,captured,0);return createNativeAlpoDestruction(world).notify(event,empty,captured,0);}
  function reset(manager){const stack=manager.field124;stack.field98=0;stack.field90=0;manager.field12c=0;manager.field130=-1;manager.field128=-1;}
  function run(actor){const cursor=createNativePettingCursor(actor,world);
   if(shell().flag2ee&&!shell().flag2d0){if(shell().field514===0){const mode=shell().field278,table=state(actor).field0,choice=mode===0?call('randomNativeCursorPair490a00',3,4):call('randomNativeCursorTriple490a30',2,3,4);virtual(actor,table,0x2a4,{},choice,0,100,0,0);reset(world.global663238);cursor.queuePettingCursorCommand(world.global663238,15,1);cursor.setPettingCursorState(world.global663238,0);notify(0x2f);}}

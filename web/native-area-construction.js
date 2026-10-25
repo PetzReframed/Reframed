@@ -1,3 +1,8 @@
+import {retireNativeAreaBackdrops} from './native-area-backdrop-ownership.js';
+import {createNativeActorDeletion} from './native-actor-deletion.js';
+import {createNativeTextureBitmap,NATIVE_TEXTURE_BITMAP_VTABLE} from './native-texture-bitmap.js';
+import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
+import {createNativeAreaWeather} from './native-area-weather.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeUpdateInterfaceConstruction, NATIVE_UPDATE_INTERFACE_VTABLE,
@@ -38,7 +43,7 @@ export function createNativeAreaStorage(memory, allocation, layout = 'area') {
   const [length, head] = selected;
   const { record, embed, backing, pointers } = createNativeHeapRecordViews(memory, allocation);
   const area = record(0, length);
-  for (const offset of [0, 4, 0x110, 0x224, 0x658, 0x668, 0x680, 0x690, 0x9b8, 0x9d4, head, head + 4, head + 8]) pointers.add(offset);
+  for (const offset of [0, 4, 0x110, 0x21c, 0x224, 0x658, 0x668, 0x680, 0x690, 0x9b8, 0x9d4, head, head + 4, head + 8]) pointers.add(offset);
   for (const [offset, length] of [[9, 256], [0x11c, 256], [0x228, 0x430], [0x32a, 256]]) {
     embed(area, key(offset), backing.subarray(offset, offset + length));
   }
@@ -167,35 +172,40 @@ export function createNativeAreaConstruction(world) {
     head.field0 = NATIVE_REFERENCE_LINK_BASE_VTABLE; links.detach(head);
   }
   function destroyConstructedHost(area) {
-    area.field0 = NATIVE_UPDATE_INTERFACE_VTABLE;
-    area[key((integer(area.field4.field4) + 4) | 0)].field0 = NATIVE_UPDATE_INTERFACE_HEAD_VTABLE;
-    if (area.flag8 !== 0) { call('destroyActiveNativeAreaHost', area); return; }
-    const owner = area.field110; if (!nil(owner)) { release(owner); area.field110 = null; }
+    const head=()=>area[key((integer(area.field4.field4)+4)|0)];
+    if(area.flag8!==0&&world.destroyActiveNativeAreaHost!==undefined){area.field0=NATIVE_UPDATE_INTERFACE_VTABLE;head().field0=NATIVE_UPDATE_INTERFACE_HEAD_VTABLE;call('destroyActiveNativeAreaHost',area);return;}
+    createNativeAlpoDestruction(world).destroyHost(null,area,head);
   }
-  //4ad5d0, reached by DownloadArea constructor unwind. Fresh members use the
-  //same real vectors as construction; populated foreign owners retain their
-  //native destructor boundary rather than being silently discarded.
+  //Complete4ad5d0..4ad781, including EH map5dcd10 states0..4.
+  // Direct body-owned objects are not retried by the member unwind chain.
+  function destroyOwned(owner,table,flags){
+    if(world.destroyNativeAreaOwnedVirtual!==undefined)return call('destroyNativeAreaOwnedVirtual',owner,table,flags);
+    if(table===NATIVE_TEXTURE_BITMAP_VTABLE)return createNativeTextureBitmap(world).destroy(owner,flags);
+    return createNativeActorDeletion(world).invoke(owner,table,0,flags);
+  }
   function destroyConstructed(area) {
-    area.field0 = NATIVE_AREA_TABLES.root;
-    area[key((integer(area.field4.field4) + 4) | 0)].field0 = NATIVE_AREA_TABLES.head;
-    if (!nil(area.field21c)) { call('destroyNativeAreaOwnedVirtual', area.field21c, area.field21c.field0, 1); area.field21c = null; }
-    if (!nil(area.field690)) { release(area.field690); area.field690 = null; }
-    for (const [offset, body] of [[0x9b8,0x4f1950],[0x9d4,0x5933d0]]) {
-      const owner = area[key(offset)];
-      if (!nil(owner)) { call('destroyNativeAreaOwnedBody', owner, body); release(owner); area[key(offset)] = null; }
-    }
-    const count = integer(area.field684), allocation = area.field680;
-    if (count !== 0) {
-      const entries = nativeRuntimeMemoryFor(allocation).pointerWords(allocation);
-      for (let i = 0; i < count; i++) {
-        const owner = entries[i];
-        if (!nil(owner)) { call('destroyNativeAreaOwnedVirtual', owner, owner.field0, 1); entries[i] = null; }
+    area.field0=NATIVE_AREA_TABLES.root;
+    area[key((integer(area.field4.field4)+4)|0)].field0=NATIVE_AREA_TABLES.head;
+    const steps=[()=>destroyConstructedHost(area),()=>{if(!nil(area.field224)){release(area.field224);area.field224=null;}},()=>freeVector(vector(area,0x658)),()=>releaseRows(vector(area,0x668)),()=>freeVector(vector(area,0x680))];
+    let stage=4;
+    try{
+      retireNativeAreaBackdrops(world,area);
+      if(!nil(area.field21c)){destroyOwned(area.field21c,(area.field21c.execution??area.field21c).field0,1);area.field21c=null;}
+      if(!nil(area.field690)){release(area.field690);area.field690=null;}
+      for(const [offset,body] of [[0x9b8,0x4f1950],[0x9d4,0x5933d0]]){
+        const owner=area[key(offset)];
+        if(!nil(owner)){
+          if(world.destroyNativeAreaOwnedBody!==undefined)call('destroyNativeAreaOwnedBody',owner,body);
+          else if(body===0x4f1950)createNativeAreaWeather(world).destroy(owner);
+          else{const child=owner.field4;if(!nil(child)){destroyOwned(child,(child.execution??child).field0,1);owner.field4=null;owner.field4=null;}}
+          release(owner);area[key(offset)]=null;
+        }
       }
-    }
-    area.field684 = 0; freeVector(vector(area, 0x680));
-    releaseRows(vector(area, 0x668)); freeVector(vector(area, 0x658));
-    if (!nil(area.field224)) { release(area.field224); area.field224 = null; }
-    destroyConstructedHost(area);
+      const count=integer(area.field684),allocation=area.field680;
+      if(count!==0){const entries=nativeRuntimeMemoryFor(allocation).pointerWords(allocation);for(let i=0;i<count;i++){const owner=entries[i];if(!nil(owner)){destroyOwned(owner,(owner.execution??owner).field0,1);entries[i]=null;}}}
+      area.field684=0;
+      stage=3;steps[4]();stage=2;steps[3]();stage=1;steps[2]();stage=0;steps[1]();stage=-1;steps[0]();
+    }catch(error){if(nativeError(error))while(stage>=0){const current=stage--;steps[current]();}throw error;}
   }
   function construct(area, flag) {
     const memory = nativeRuntimeMemoryFor(area);

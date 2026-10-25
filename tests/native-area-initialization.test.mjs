@@ -54,3 +54,13 @@ test('captured dimensions dispatch reloads the root after callbacks and registry
   assert.throws(()=>f.api.rectangle(f.area,'AreaRect',f.rect),/platform unavailable/);
   assert.equal(f.area.field0,changed); assert.equal(step,2);
 });
+
+ test('maximum position centers with strict spare-space gate and clamps oversized origin with live reads',()=>{
+  const f=fixture(),x={field0:19},y={field0:23};let reads=0;f.world.getScriptCallbackGlobals=()=>{reads++;return f.host;};
+  f.api.maximumPosition(f.area,x,y,1024,768);assert.deepEqual([x.field0,y.field0,reads],[288,216,8]);
+  reads=0;f.host.field2a4=100;f.host.field2a8=80;f.api.maximumPosition(f.area,x,y,101,81);assert.deepEqual([x.field0,y.field0,reads],[0,0,12]);
+  reads=0;x.field0=0;y.field0=0;f.api.maximumPosition(f.area,x,y,99,79);assert.deepEqual([x.field0,y.field0,reads],[0,0,4]);
+ });
+ test('maximum position captures span before next Shell callback and publishes x before vertical queries',()=>{
+  const f=fixture(),x={field0:0},y={field0:0};let n=0;f.world.getScriptCallbackGlobals=()=>{n++;if(n===3){f.host.field2a4=2000;f.host.field29c=10;}if(n===5)assert.equal(x.field0,298);return f.host;};f.api.maximumPosition(f.area,x,y,1024,768);assert.equal(x.field0,298);assert.equal(y.field0,216);
+ });

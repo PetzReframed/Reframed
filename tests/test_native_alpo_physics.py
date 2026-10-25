@@ -18,7 +18,7 @@ class AlpoPhysicsEvidence(unittest.TestCase):
 
  def test_inherited_family_collision_virtuals(self):
   e=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
-  for table in [0x5b1d20,0x5ad5ac,0x5b2098,0x5acb30,0x5b1998,0x5ba5c8,0x5b0ac0]:
+  for table in [0x5b9e98,0x5b1d20,0x5ad5ac,0x5b2098,0x5acb30,0x5b1998,0x5ba5c8,0x5b0ac0]:
    for slot,address in [(0x30,0x420c20),(0x27c,0x420b50),(0x2c,0x4a8040),(0x1b4,0x4a7940),(0x2bc,0x4a9400),(0x2c0,0x4a9ac0)]:self.assertEqual(struct.unpack('<I',e.get_data(table-0x400000+slot,4))[0],address)
 
  def test_room_collision_import_thunks(self):
@@ -42,6 +42,33 @@ class AlpoPhysicsEvidence(unittest.TestCase):
     target=struct.unpack('<I',p.get_data(value['vtableRva']+slot,4))[0];code=p.get_data(target-0x10000000,6)
     self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]]],address)
   self.assertEqual(count,32)
+
+ def test_adoption_toys_and_area_collision_imports(self):
+  root=Path(os.environ['PETZ_GAME_DIR']);e=pefile.PE(str(root/'Petz 5.exe'))
+  exports={v.ordinal:v.address+0x400000 for v in e.DIRECTORY_ENTRY_EXPORT.symbols}
+  for name,table in [('Yarn Ball',0x34a0),('Rubber Star Ball',0x249c),('Milk Bottle',0x24dc),('Bone',0x24cc)]:
+   p=pefile.PE(str(root/'Resource'/'Toyz'/f'{name}.toy'));imports={v.address:v.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for v in d.imports}
+   for slot,address in [(0x28,0x420c10),(0x30,0x420c20),(0x18c,0x4206c0),(0x27c,0x420b50),(0x2c,0x4a8040),(0x1b4,0x4a7940),(0x2bc,0x4a9400),(0x2c0,0x4a9ac0)]:
+    target=struct.unpack('<I',p.get_data(table+slot,4))[0];code=p.get_data(target-0x10000000,6)
+    self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]]],address)
+  p=pefile.PE(str(root/'Resource'/'Area'/'Adoption Center.env'));imports={v.address:v.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for v in d.imports}
+  for table in [0x59a8,0x5638,0x5e34]:
+   for slot,address in [(0x28,0x420c10),(0x30,0x420c20),(0x18c,0x4206c0),(0x27c,0x420b50),(0x2c,0x4a8040),(0x1b4,0x4a7940),(0x2bc,0x4a9400),(0x2c0,0x4a9ac0)]:
+    target=struct.unpack('<I',p.get_data(table+slot,4))[0];code=p.get_data(target-0x10000000,6)
+    self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]]],address)
+  for slot,address in [(0xa4,0x4ad4f0),(0xac,0x4ae420),(0xc0,0x4afda0),(0xd8,0x4afe40)]:
+   target=struct.unpack('<I',p.get_data(0x5cc0+slot,4))[0];code=p.get_data(target-0x10000000,6)
+   self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]]],address)
+  self.assertEqual(struct.unpack('<I',p.get_data(0x5cc0+0xf0,4))[0],0x100031e0)
+  self.assertEqual(sha256(p.get_data(0x31e0,27)).hexdigest(),'2ccecd172cc267b687c402f421ba001ecbbcdede6fe89ba0defb66062abc1f89')
+  self.assertEqual(exports[imports[0x10005520]],0x4aeab0)
+
+ def test_application_particle_and_utility_collision_slots(self):
+  e=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  self.assertEqual(e.get_data(0xaa0b9,11),bytes.fromhex('c7842460010000b8795a00'))
+  for table in [0x5bcf94,0x5bcc40,0x5bbe20,0x5bad18,0x5bb3d8,0x5b7124]:
+   for slot,address in [(0x28,0x420c10),(0x30,0x420c20),(0x18c,0x4206c0),(0x27c,0x420b50),(0x2c,0x4a8040),(0x1b4,0x4a7940),(0x2bc,0x4cb610 if table==0x5b7124 else 0x4a9400),(0x2c0,0x4a9ac0)]:
+    self.assertEqual(struct.unpack('<I',e.get_data(table-0x400000+slot,4))[0],address)
 
  def test_original_physics_constants(self):
   e=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))

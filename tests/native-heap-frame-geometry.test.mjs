@@ -151,3 +151,14 @@ test('pose retained lists shrink across independently created heap geometry adap
  const other=createNativeHeapFrameGeometry({...f.memory.hostServices}).hostServices;
  source.field4=0;other.copyCartesianPoseRetainedState(f.actor,token,f.state.fielde4);assert.equal(destination.field4,0);
 });
+
+ test('petting contact acquires the shared Cartesian frame and preserves its radii and storage aliases', () => {
+  const f = fixture(), frame = f.world.getPettingCartesianPose(f.actor, f.node, 0x31b8);
+  assert.equal(frame, f.node.field10cc[f.node.field7b28]);
+  assert.deepEqual([...frame.field544.points[0]], [10, 20, 30]);
+  assert.deepEqual(f.events, [['acquire', 0], ['release', 0, 0]]);
+  const geometry = f.world.getFrameGeometryPose(f.actor, f.node, 0x31b8);
+  assert.equal(geometry.points, frame.field544.points);
+  assert.equal(f.events.length, 2);
+  assert.throws(() => f.world.getPettingCartesianPose(f.actor, f.node, 0x3084), /petting BallState/);
+});

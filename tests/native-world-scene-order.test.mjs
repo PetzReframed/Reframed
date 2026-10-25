@@ -91,3 +91,30 @@ test('disabled Hosts still allocate/free temporary vector; native failures unwin
   assert.throws(() => f.api.sort(scene, 0), /host predicate/);
   assert.equal(f.memory.stackDiagnostics().frames, 1); assert.equal(f.memory.diagnostics().heapAllocations, before.heapAllocations + 1);
 });
+
+
+test('pure native bubble schedule matches live virtual dispatch for overlap, ties, dirty flags, overflow and relative modes',()=>{
+ let seed=0x35ab891;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return seed>>>0;};
+ for(let iteration=0;iteration<48;iteration++){
+  const input=Array.from({length:6},(_,i)=>({left:(random()%41)-20,top:(random()%31)-15,right:(random()%41)-20,bottom:i%3===0?20:(random()%61)-30,offset:[0,-2147483648,2147483647,13][random()%4],dirty:random()%2})),force=iteration%2;
+  function run(live){const f=fixture(),actors=input.map(r=>{const a=f.actor(r.bottom),s=a.execution;Object.assign(s,{field140:r.left,field144:r.top,field148:r.right,field14c:r.bottom,field3b6c:r.offset,flag3b78:r.dirty});return a;}),scene=f.scene(actors);f.world.global66a820=scene;
+   const chosen=actors[iteration%actors.length];chosen.execution.field3b88=actors[(iteration+2)%actors.length];chosen.execution.field3b8c=iteration%4;
+   let calls=0;if(live){f.world.isNativeSceneActorUnavailable=a=>a.execution.flag1c8;const unknown=Object.freeze({address:0x123456});for(const a of actors)a.execution.field0=unknown;f.world.invokeUnknownNativeFramePointVirtual=(a,t,slot)=>{assert.equal(slot,0x28);calls++;const s=a.execution;return{get left(){return s.field140;},get top(){return s.field144;},get right(){return s.field148;},get bottom(){return s.field14c;}};};}
+   f.api.sort(scene,force);assert.equal(f.memory.stackDiagnostics().frames,0);return{order:f.order(scene).map(a=>actors.indexOf(a)),indices:actors.map(a=>a.execution.field3b74),flags:actors.map(a=>a.execution.flag3b78),calls};
+  }
+  const pure=run(false),live=run(true);assert.ok(live.calls>0);assert.deepEqual({...pure,calls:0},{...live,calls:0},'seed case'+iteration);
+ }
+});
+
+test('custom scalar aliases and ground callbacks retain live repeated comparison effects',()=>{
+ const f=fixture(),actors=[f.actor(50,100),f.actor(30,50),f.actor(10)],scene=f.scene(actors);f.world.global66a820=scene;
+ let reads=0;Object.defineProperty(actors[0].execution,'field140',{get(){reads++;return 100;}});
+ f.api.sort(scene,0);assert.ok(reads>1);assert.deepEqual(f.order(scene),[actors[2],actors[1],actors[0]]);
+ for(const a of actors)a.execution.field3c10=0;scene.field0=Object.freeze({address:0x234567});let calls=0;
+ f.world.invokeNativeWorldSceneOrderVirtual=()=>{calls++;return calls%2?15:0;};f.api.sort(scene,1);assert.ok(calls>=12);
+});
+
+test('force coercion remains per comparison when caller supplies an observable conversion',()=>{
+ const f=fixture(),actors=[f.actor(50),f.actor(30),f.actor(10)],scene=f.scene(actors);let conversions=0;
+ f.api.sort(scene,{valueOf(){conversions++;return 1;}});assert.equal(conversions,6);assert.deepEqual(f.order(scene),[actors[2],actors[1],actors[0]]);
+});

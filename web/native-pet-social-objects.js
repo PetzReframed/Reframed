@@ -1,3 +1,6 @@
+import {isNativeFootprintTable} from './native-footprint.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
@@ -27,7 +30,7 @@ export function createNativePetSocialObjects(world){
  const nil=v=>v===null||v===0,links=createNativeReferenceLink(world);let predicates;
  function actorVirtual(actor,table,slot,...args){
   if(world.invokeNativePetCandidateActorVirtual!==undefined)return call('invokeNativePetCandidateActorVirtual',actor,table,slot,...args);
-  const known=nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||isNativeCaseTable(table)||isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5b9e98].includes(table?.address)||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table);
+  const known=isNativeFootprintTable(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||isNativeCaseTable(table)||isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5b9e98].includes(table?.address)||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table);
   if(known){const s=actor.execution??actor;if(slot===0x68)return s.flag1c8;if(slot===0x18c)return s[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];}
   return call('invokeUnknownNativePetCandidateActorVirtual',actor,table,slot,...args);
  }

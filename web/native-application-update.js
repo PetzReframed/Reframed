@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeWorldUpdate} from './native-world-update.js';
 //402f30 application wrapper;403370..403586 input history/poll;43e220..43e391
@@ -58,10 +59,11 @@ export function createNativeApplicationUpdate(world){
   let target=shell(),source=shell();word(target,0x2f8,(cursor.x-word(source,0x2bc)-rect.left)|0);
   target=shell();source=shell();word(target,0x2fc,(cursor.y-word(source,0x2c0)-rect.top)|0);
  }
- function updateNativeApplication402f30(app){
+ function* updateNativeApplication402f30Task(app){
   if(byte(app,0x10))return;
-  try{inputPrelude(app,true);byte(app,0x10,1);acquireDisplay();createNativeWorldUpdate(shell(),world).update();releaseDisplay();byte(app,0x10,0);}
+  try{inputPrelude(app,true);byte(app,0x10,1);acquireDisplay();yield* createNativeWorldUpdate(shell(),world).updateTask();releaseDisplay();byte(app,0x10,0);}
   catch(error){if(Number.isInteger(error?.nativeCode))byte(app,0x10,0);throw error;}
  }
- return {inputPrelude,acquireDisplay,releaseDisplay,updateNativeApplication402f30,hostServices:{updateNativeApplication402f30}};
+ function updateNativeApplication402f30(app){return runNativeSynchronousTask(updateNativeApplication402f30Task(app));}
+ return {inputPrelude,acquireDisplay,releaseDisplay,updateNativeApplication402f30,updateNativeApplication402f30Task,hostServices:{updateNativeApplication402f30,updateNativeApplication402f30Task}};
 }

@@ -1,3 +1,5 @@
+import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {isNativeCaseTable} from './native-case-construction.js';
 import {isNativeAlpoDrawPointTable} from './native-alpo-draw-point.js';
@@ -19,6 +21,9 @@ import { isNativeAdoptionSpriteTable } from './native-adoption-sprite-constructi
 //requires getGazeDrawRect/getGazeBallOffset from the production geometry host.
 //Unknown virtuals require invokeUnknownNativeFramePointVirtual(receiver,
 //capturedTable,slot,...args), synchronous; +28 returns a live named RECT.
+const knownFrameTable = table => table === NATIVE_MOUSE_SPRITE_TABLES.root || table === NATIVE_UTILITY_SPRITE_VTABLES.root || table === NATIVE_CURSOR_TABLES.root ||
+  isNativeBreedVtable(table) || nativeStarterToyKind(table) || isNativeAdoptionSpriteTable(table) || [0x5b7e28,0x5b88c0,0x5b92d8,0x5b9e98].includes(table?.address);
+export const isNativeFrameRectangleTable = table => knownFrameTable(table) || isNativeAlpoDrawPointTable(table) || table === NATIVE_BANNER_SPRITE_TABLES.root;
 export function createNativeFramePointVirtuals(world) {
   const fail = name => { throw new Error(`Native frame point virtuals require ${name}.`); };
   const state = actor => { if (!actor?.execution) fail('live actor.execution'); return actor.execution; };
@@ -26,10 +31,10 @@ export function createNativeFramePointVirtuals(world) {
     if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) fail('signed DWORD');
     return value;
   };
-  const known = table => table === NATIVE_UTILITY_SPRITE_VTABLES.root || table === NATIVE_CURSOR_TABLES.root ||
-    isNativeBreedVtable(table) || nativeStarterToyKind(table) || isNativeAdoptionSpriteTable(table) || [0x5b7e28,0x5b88c0,0x5b92d8,0x5b9e98].includes(table?.address);
+  const known = knownFrameTable;
+  const rectangles = new WeakMap();
   function invoke(actor, table, slot, ...args) {
-    if (!known(table) && !(slot===0x28&&isNativeAlpoDrawPointTable(table)) && !(slot===0x34&&(nativeFamilyRoomToyKind(table)||isNativeCaseTable(table)||isNativePictureFrameTable(table)))) {
+    if (!known(table) && !(slot===0x28&&(isNativeAlpoDrawPointTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root)) && !(slot===0x34&&(nativeFamilyRoomToyKind(table)||isNativeCaseTable(table)||isNativePictureFrameTable(table)))) {
       if (typeof world?.invokeUnknownNativeFramePointVirtual !== 'function') fail(`invokeUnknownNativeFramePointVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
       const result=world.invokeUnknownNativeFramePointVirtual(actor,table,slot,...args);
       if (result?.then) fail('synchronous owner virtual');
@@ -37,10 +42,12 @@ export function createNativeFramePointVirtuals(world) {
     }
     const s=state(actor);
     if (slot===0x28) {
+      if(rectangles.has(s))return rectangles.get(s);
       const rect={};
       for(const [name,field] of [['left','field140'],['top','field144'],['right','field148'],['bottom','field14c']]) {
         Object.defineProperty(rect,name,{enumerable:true,get:()=>s[field],set:value=>{s[field]=value;}});
       }
+      rectangles.set(s,rect);
       return rect;
     }
     if (slot===0x34) {

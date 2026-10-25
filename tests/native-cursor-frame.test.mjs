@@ -145,7 +145,9 @@ test("browser adapter accepts only its decoded resources and rejects native-only
   assert.equal(element.style.cursor, 'url("http://localhost/0.png") 4 3, auto');
   assert.throws(() => host.setCursorWindowHandle(null, null, { ...resource }), /not decoded/);
   assert.throws(() => host.loadOriginalCursorResource(null, 1008), /Missing original cursor group/);
-  assert.throws(() => host.loadSystemCursorResource(null, 32512), /Unsupported Win32/);
+  assert.throws(() => host.loadSystemCursorResource(null, 32514), /Unsupported Win32/);
+  const arrow=host.loadSystemCursorResource(null,32512);host.setCursorWindowClass(null,null,arrow);assert.equal(element.style.cursor,'default');
+  assert.throws(()=>host.setCursorWindowHandle(null,null,{...arrow}),/not decoded/);
   assert.throws(() => host.refreshCursorScreenPosition(), /cannot warp/);
 });
 

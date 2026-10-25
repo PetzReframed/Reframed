@@ -18,5 +18,16 @@ export function createNativeSoundPause(world){
   }
   call('leaveCriticalSection',g.field662070);
  }
- return{pause,hostServices:{nativeApplicationMessage48c830:pause}};
+ //48c840 forwards to4312a0. Focus muting writes volume on every live
+ // buffer; it does not stop playback or alter the per-buffer pause flags.
+ function mute(value){
+  const g=call('getNativeSoundMixerGlobals');if(g.field662058===undefined)throw Error('Native sound mute requires explicit primary buffer.');if(nil(g.field662058))return;
+  call('enterCriticalSection',g.field662070);const volume=(value&255)?-10000:0;
+  for(let index=0;index<(g.field65b390>>>0);index++){
+   const row=g.field65b4c0?.[index];if(!row)throw Error('Native sound mute requires original buffer pool.');
+   checked(com(row.field0,0x3c,volume),0x470,'SetVolume');
+  }
+  call('leaveCriticalSection',g.field662070);
+ }
+ return{pause,mute,hostServices:{nativeApplicationMessage48c830:pause,nativeApplicationMessage48c840:mute}};
 }

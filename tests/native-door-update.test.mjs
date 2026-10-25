@@ -55,3 +55,5 @@ test('Door animation captures opening flag before old index and parent gate capt
 test('actual Exceptf from sound unwinds Door automatic storage without rolling back prior animation',()=>{
  const f=fixture();f.s.field3c88=1;f.s.field3c90=4;f.world.getShlGlobals=()=>({flag3f2:1});f.world.nextRandom=()=>0;const error=new NativeSoundNameError('native sound failure');f.world.invokeNativeDoorUpdateVirtual=()=>{throw error;};assert.throws(()=>f.api.run(f.actor),e=>e===error);assert.equal(f.s.field3c88,2);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+
+test('canonical Door update sound reaches inherited playback and clears its real five-word output',()=>{const f=fixture();f.s.flag18=0;f.world.getNativeFamilyRoomPhaseStackBytes=(_actor,n)=>new Uint8Array(n).fill(0xa5);const out=f.world.allocateNativePetConstruction(20);out.fill(0xff);assert.equal(f.api.virtual(f.actor,NATIVE_DOOR_TABLES.root,0x2a4,out,8,0,100,0,0),out);assert.deepEqual(Array.from(out),Array(20).fill(0));assert.equal(f.heap.stackDiagnostics().frames,0);assert.throws(()=>f.api.virtual(f.actor,{...NATIVE_DOOR_TABLES.root},0x2a4,out,8,0,100,0,0),/invokeNativeDoorUpdateVirtual/);});

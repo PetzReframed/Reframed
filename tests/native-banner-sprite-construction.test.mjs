@@ -1,3 +1,5 @@
+import {createNativeActorDeletion} from '../web/native-actor-deletion.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from '../web/native-reference-link.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeBannerSpriteConstruction,NATIVE_BANNER_SPRITE_TABLES as T} from '../web/native-banner-sprite-construction.js';
@@ -15,3 +17,6 @@ test('Banner second load failure preserves first load and prevents registration'
 
 
 
+
+test('Banner scalar deletion executes actual inherited resource cleanup and displaced borrowed head',()=>{for(const flags of [0,1]){const f=fixture();f.world.global66a094=null;const actor=f.api.construct(f.raw),ref=constructNativeSpriteReference({});ref.fieldc=actor;createNativeReferenceLink(f.world).link(ref,actor.execution.field3eb8);actor.execution.field0={address:123};assert.equal(createNativeActorDeletion(f.world).invoke(actor,T.root,0,flags),actor);assert.equal(ref.fieldc,null);assert.equal(f.heap.diagnostics().heapAllocations,flags?0:1);if(!flags)f.world.freeNativePetConstruction(actor);}});
+test('failed Banner inherited child does not retire outer head or free actor',()=>{for(const nativeCode of [undefined,9]){const f=fixture();f.world.global66a094=null;const actor=f.api.construct(f.raw),ref=constructNativeSpriteReference({}),error=Object.assign(Error('film'),{nativeCode});ref.fieldc=actor;createNativeReferenceLink(f.world).link(ref,actor.execution.field3eb8);const child={field0:{address:123}};actor.execution.field3c24=child;f.world.invokeNativeAlpoDestructionVirtual=()=>{throw error;};assert.throws(()=>createNativeActorDeletion(f.world).invoke(actor,T.root,0,1),e=>e===error);assert.equal(actor.execution.field3c24,child);assert.equal(ref.fieldc,actor);assert.equal(f.heap.bytes(actor).length,0x3ec4);}});

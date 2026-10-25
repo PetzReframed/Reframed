@@ -1,3 +1,6 @@
+import {createNativeAdoptionAreaInitialization} from '../web/native-adoption-area-initialization.js';
+import {createNativeFamilyRoomLair} from '../web/native-family-room-lair.js';
+import {createNativeTextureBitmap} from '../web/native-texture-bitmap.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -47,3 +50,5 @@ test('foreign owned tables remain explicit and native failure still unwinds comp
  const f=fixture();f.area.fieldc28={field0:{address:0x5bc124}};assert.throws(()=>f.api.destroy(f.area),/invokeNativeDownloadAreaOwnedDestructor/);
  assert.equal(f.area.field0,NATIVE_DOWNLOAD_AREA_TABLES.root);assert.notEqual(f.area.fieldc1c,null);
 });
+
+test('DownloadArea and base Area defaults retire actual Ledge, Lair and film owners',()=>{const f=fixture();Object.assign(f.world,{getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:{field4c:null,field50:0}});const ledge=createNativeAdoptionAreaInitialization(f.world).constructLedge(f.world.allocateNativePetConstruction(48),{field0:0,field4:0,field8:10,fieldc:20},1,1),lair=createNativeFamilyRoomLair(f.world).construct(f.world.allocateNativePetConstruction(0x3c6c));for(const [offset,child]of [[0x658,ledge],[0x680,lair]]){const key='field'+offset.toString(16);f.world.freeNativePetConstruction(f.area[key]);f.area[key]=f.world.allocateNativePetConstruction(4);f.heap.writePointer(f.area[key],0,child);f.area['field'+(offset+4).toString(16)]=1;}const bitmap=createNativeTextureBitmap(f.world);f.area.field21c=bitmap.construct(f.world.allocateNativePetConstruction(0x150),null);const wrapper=f.record(0x18,[0,4]);wrapper.field4=bitmap.construct(f.world.allocateNativePetConstruction(0x150),null);f.area.field9d4=wrapper;f.api.destroy(f.area);assert.equal(f.heap.diagnostics().heapAllocations,2);assert.equal(f.area.field21c,null);assert.equal(f.area.field9d4,null);assert.equal(f.area.field684,0);});

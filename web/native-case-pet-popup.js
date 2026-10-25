@@ -51,7 +51,7 @@ export function createNativeCasePetPopup(world){
    const menu=call('createPopupMenu');heap.writePointer(raw,at(0x2c),menu);initial.field75c=menu;
    span(0x48,44).fill(0);load(0x1b5f,span(0xa8,50),50);load(0x1b59,span(0x74,50),50);
    frames.constructPredicate(predicate,0);active=true;predicate.field0={address:0x5a76e0};predicate.fieldc=0;
-   use('enumerateNativeCasePopupPets4c9720',(registry,out,filter)=>{if(!registry||registry.field0===undefined||registry.field4===undefined)throw Error('Native Case pet popup requires global66a85c vector receiver.');const projected={get field110(){return registry.field0;},get field114(){return registry.field4;},flag109:0};return createNativeSceneCandidateQuery(world).enumerate(projected,out,filter,0);},world.global66a85c,vector,predicate);
+   use('enumerateNativeCasePopupPets4c9720',(registry,out,filter)=>{const projected={get field110(){return registry?.field0===undefined?world.global66a85c:registry.field0;},get field114(){return registry?.field4===undefined?world.global66a860:registry.field4;},flag109:0};return createNativeSceneCandidateQuery(world).enumerate(projected,out,filter,0);},world.global66a85c,vector,predicate);
    frames.destroyPredicate(predicate);active=false;
    d.setInt32(at(0x10),0,true);d.setInt32(at(0x14),0,true);let descriptorOffset=0;
    const currentDescriptor=()=>memory(world.global66aa00).bytes(world.global66aa00,descriptorOffset,0x430);

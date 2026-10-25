@@ -13,6 +13,8 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 // Original Adoption Center.env: RealInitArea10002820, region override10002b40,
 // OnceOnly10002d10. Child creation uses original InitAdpt; no ENV code executes.
 const ledgeTables=new WeakMap();
+export const NATIVE_LEDGE_TABLE=Object.freeze({address:0x5b6ffc});
+export const isNativeAdoptionLedgeTable=table=>table===NATIVE_LEDGE_TABLE||Boolean(table?.module&&ledgeTables.get(table.module)===table);
 const names=Object.freeze(Object.fromEntries(['Milk Bottle','Yarn Ball','Bone','Rubber Star Ball'].map(name=>[name,Uint8Array.from([...name].map(c=>c.charCodeAt(0)).concat(0))])));
 export function createNativeAdoptionAreaInitialization(world){
  const fail=n=>{throw new Error(`Native Adoption Area initialization requires ${n}.`);};
@@ -58,7 +60,7 @@ export function createNativeAdoptionAreaInitialization(world){
   for(const offset of [0,4,8,12])ledge[`field${(12+offset).toString(16)}`]=rect[`field${offset.toString(16)}`];
   ledge.field1c=null;ledge.field20=0;ledge.field24=0;
   try{ledge.field1c=allocate(0);}catch(error){if(Number.isInteger(error?.nativeCode)){ledge.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;createNativeReferenceLink(world).detach(ledge);}throw error;}
-  ledge.flag29=Number(second)&255;ledge.field2c=0;ledge.flag28=Number(first)&255;ledge.field0={address:0x5b6ffc};return ledge;
+  ledge.flag29=Number(second)&255;ledge.field2c=0;ledge.flag28=Number(first)&255;ledge.field0=NATIVE_LEDGE_TABLE;return ledge;
  }
  function appendLedge(area,ledge){
   const required=(area.field65c+1)|0,capacity=area.field660;

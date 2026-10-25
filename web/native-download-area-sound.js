@@ -1,3 +1,4 @@
+import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -17,5 +18,7 @@ export function createNativeDownloadAreaSound(world){
   // these live aliases retain the actual standalone16-byte record.
   try{if(world.playNativeDownloadAreaSound48c040===undefined)createNativeSoundPlayback(actor,world).play(result,id,{get field8(){return fx.field0;},get fieldc(){return fx.field4;},get field10(){return fx.field8;},get flag14(){return fx.flagc;}},0);else call('playNativeDownloadAreaSound48c040',actor,result,id,fx,0);heap.releaseStackStorage(raw);return out;}catch(error){if(Number.isInteger(error.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
- return{invoke};
+ //48c920 forwards to global buffer stop431690 only when XSound owns a mixer.
+ function stop(sound){if(sound?.field28===undefined)throw Error('Native DownloadArea sound requires explicit mixer pointer.');if(sound.field28!==null&&sound.field28!==0)return createNativeAlpoEventSound(world).stopAll();}
+ return{invoke,stop};
 }

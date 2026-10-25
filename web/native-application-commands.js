@@ -1,3 +1,4 @@
+import {createNativeApplicationPopup} from './native-application-popup.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
@@ -10,11 +11,13 @@ import {createNativePetStartupWorldReferences} from './native-pet-startup-world-
 // unrecovered action bodies, not a successful placeholder. Case13 transfers a
 // by-value sprite reference to415da0, which owns its destruction after the call
 // begins. The record passed to405b70 is a live20-byte pointer into the snapshot.
+const pendingCloseBatches=new WeakMap(),closeContinuations=new WeakSet();
+export const isNativeApplicationCloseContinuation=value=>closeContinuations.has(value);
 const commandReferenceTable=Object.freeze({address:0x5a76bc});
 export function createNativeApplicationCommands(world){
  const fail=n=>{throw new Error(`Native application commands require ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n].call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;};
- const invoke=(address,...args)=>call('invokeNativeApplicationCommand',address,...args);
+ const invoke=(address,...args)=>address===0x405b70&&world.invokeNativeApplicationCommand===undefined?createNativeApplicationPopup(world).show(...args):call('invokeNativeApplicationCommand',address,...args);
  const options=()=>call('getPetLifecycleGlobals'),shell=()=>call('getShlGlobals');
  const nil=v=>v===null||v===0;
  const scalar=(v,key)=>{const n=v?.[key];if(!Number.isInteger(n))fail(key);return n|0;};
@@ -34,7 +37,7 @@ export function createNativeApplicationCommands(world){
   }
   options().flag29=1;
  }
- function processNativeApplicationCommands402fb0(app){
+ function* execute(app){
   const heap=nativeRuntimeMemoryFor(app);if(!heap)fail('shared heap application receiver');
   const count=scalar(app,'field24'),capacity=scalar(app,'field24');
   const snapshot=call('allocateNativePetConstruction',Math.imul(capacity,20));
@@ -70,11 +73,25 @@ export function createNativeApplicationCommands(world){
      case 15:invoke(0x41b170);break;
      case 16:invoke(0x41b1d0);break;
      case 17:invoke(0x40a220,argument(16));break;
-     case 18:invoke(0x405240,global('global6587c0'),argument(8));break;
+     case 18:{const window=argument(8),application=global('global6587c0');if(world.invokeNativeApplicationCommand===undefined&&typeof world.queueNativeApplicationClose==='function')yield {application,window};else invoke(0x405240,application,window);break;}
     }
    }
    stage=-1;if(!nil(snapshot))call('freeNativePetConstruction',snapshot);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===1||stage===2)links.destroy(local,0);if(stage>=0&&!nil(snapshot))call('freeNativePetConstruction',snapshot);}throw error;}
+ }
+ // Only Exit can suspend. Its native heap snapshot remains owned until the
+ // remaining command iteration finishes or receives the original failure.
+ function processNativeApplicationCommands402fb0(app){
+  if(pendingCloseBatches.has(app))fail('completed pending Exit command continuation');
+  const execution=execute(app);let complete=false;
+  function advance(method='next',error){
+   let step;try{step=execution[method](error);}catch(failure){pendingCloseBatches.delete(app);throw failure;}
+   if(step.done){complete=true;pendingCloseBatches.delete(app);return;}
+   let pending=true;
+   const continuation=Object.freeze({...step.value,get pending(){return pending;},get batchComplete(){return complete;},resume(){if(!pending)fail('one continuation resume');pending=false;return advance();},fail(error){if(!pending)fail('one continuation failure');pending=false;return advance('throw',error);}});
+   closeContinuations.add(continuation);pendingCloseBatches.set(app,continuation);return continuation;
+  }
+  return advance();
  }
  return {processNativeApplicationCommands402fb0,hostServices:{processNativeApplicationCommands402fb0}};
 }

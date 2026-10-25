@@ -1,3 +1,7 @@
+import {NATIVE_CURSOR_TABLES} from '../web/native-cursor-construction.js';
+import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from '../web/native-banner-sprite-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {NATIVE_AREA_TABLES} from '../web/native-area-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
@@ -81,3 +85,5 @@ test('scene finalization defaults canonical Alpo208 to actual clipping and dirty
  f.world.invokeNativeAreaActivationVirtual=()=>{throw new Error('canonical208 must use actual body');};f.api.finalize({field5c:1});
  assert.deepEqual([state.field140,state.field144,state.field148,state.field14c],[210,210,220,220]);assert.deepEqual([state.flag3bcc,state.flag137,state.flag13c],[1,1,1]);assert.deepEqual([state.field3bb0,state.field3bb4,state.field3bb8,state.field3bbc],[210,210,220,220]);
 });
+
+test('Area exit classifies canonical Cursor, Case, Banner and Mouse without treating them as pets or toys',()=>{const f=fixture(),actors=[NATIVE_CURSOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_BANNER_SPRITE_TABLES.root,NATIVE_MOUSE_SPRITE_TABLES.root].map(table=>({execution:{field0:table,field3430:{flag8:0}}}));f.area.field110=f.alloc(16);actors.forEach((a,i)=>f.heap.pointerWords(f.area.field110)[i]=a);f.area.field114=f.area.field118=4;f.world.isNativeSceneActorUnavailable=()=>false;const original=f.world.invokeNativeAreaActivationVirtual;f.world.invokeNativeAreaActivationVirtual=(receiver,table,slot,...args)=>{if(receiver===actors[3].execution){assert.equal(slot,0x468);f.events.push('Mouse Exit');return;}return original(receiver,table,slot,...args);};f.api.exit(f.area);assert.deepEqual(f.events,[0x90,'Mouse Exit',0x80]);});

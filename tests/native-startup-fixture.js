@@ -43,13 +43,16 @@ import { createNativePetNewInfo } from '../web/native-pet-new-info.js';
 import { createNativeBannerCrt } from '../web/native-banner-crt.js';
 import { createNativeOberonStorage, createNativeOberonConstruction, bindNativeOberonGlobals } from '../web/native-oberon-construction.js';
 import { createNativePetScriptLoading } from '../web/native-pet-script-loading.js';
+import { createNativeStateMachineDestruction } from '../web/native-state-machine-destruction.js';
+import { createNativePetManagerDestruction } from '../web/native-pet-manager-destruction.js';
+import { createNativePetInternalsDestruction } from '../web/native-pet-internals-destruction.js';
 
 // Shared original-resource integration fixture. Platform/test inputs remain explicit;
 // this is not a production world owner. Sound COM/events below are test doubles.
 const base64 = value => Uint8Array.from(atob(value), c => c.charCodeAt(0));
 const encode = value => Uint8Array.from(value, c => c.charCodeAt(0) & 255);
 const decode = value => Array.from(value, c => String.fromCharCode(c)).join('');
-export async function runNativeStartupFixture({source,assert,digest,installAudioPlatform=null}, fullBootstrap=false, withAdoption=false, afterStartup=null, shellMode=0, beforeStartup=null) {
+export async function runNativeStartupFixture({source,assert,digest,installAudioPlatform=null,observeAllocation=null}, fullBootstrap=false, withAdoption=false, afterStartup=null, shellMode=0, beforeStartup=null) {
   const payload=source.startup;
   const provider = await createNativeStartupResourcesFromPayload({ payload, breedId: payload.breedId });
   const adoption = withAdoption ? await createNativeAdoptionResourcesFromPayload({payload:source.adoption,moduleRegistry:provider.moduleRegistry}) : null;
@@ -59,7 +62,7 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
   const hair = payload.modules.flatMap(module => module.resources).find(resource => resource.type === 'BMP' && resource.name === 'HAIR6');
   const palette = Uint8Array.from(base64(hair.encoded).subarray(54, 1078));
   const tables = createNativeBitmapPaletteTables(palette), diagnostics = [];
-  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
+  const heap = createNativeRuntimeMemory({ allocateBytes: size => {const raw=new Uint8Array(size).fill(0xa5);observeAllocation?.(raw);return raw;} });
   const randomCounts = { general: 0, lnz: 0 }, randomSeeds = [];
   const random = new NativeRandom(1), error = { code: 0, previousCode: 0, parameter: '' };
   const cache = { field0: null, field4: 0, field8: 0 };
@@ -140,7 +143,10 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
   assert.equal(loadInfo.field314,new DataView(descriptorBytes.buffer).getInt32(0x48,true));
   assert.equal(loadInfo.field308,0);assert.equal(loadInfo.field310,0);
   assert.deepEqual([...loadInfo.backing.subarray(0x306,0x308)],[0xa5,0xa5]);
-  const actor = factory.getSprite(loadInfo, provider.library);
+  // Download loading passes an owned native library to GetSprite. The provider
+  // acquisition token alone has no native destructor or allocated storage.
+  const actorLibrary = fullBootstrap ? libraries.clone(provider.library) : provider.library;
+  const actor = factory.getSprite(loadInfo, actorLibrary);
   assert.equal(actor.execution.field3692,loadInfo.field0);
   assert.equal(actor.execution.field3694,-1);
   assert.deepEqual(heap.bytes(actor,0x3696,0x42e),loadInfo.backing.subarray(2));
@@ -183,7 +189,7 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
     ? names.hostServices.freeResource(handle) : provider.hostServices.freeResource(handle);
   if (!fullBootstrap) createNativePetStartup(actor, world).setStateMachine(0);
   const baseline = heap.diagnostics(), libraryBaseline = provider.diagnostics().outstandingLibraries;
-  actor.execution.field4 = provider.library;
+  actor.execution.field4 = actorLibrary;
   const mixerGlobals = { field662060: 0, field65b390: 0, field6620b0: null, field662058: null, field662070: {},
     field65b4c0: createNativeSoundBufferPool(heap.registerStaticStorage(new Uint8Array(80 * 0x15c))) };
   const soundFlags = { flag668d78: 0, flag668d79: 0 }, soundNames = { value: '' };
@@ -222,6 +228,7 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
     bindNativeOberonGlobals(world, manager);
     world.global66a338 = constructNativeCursor(heap, heap.hostServices.allocateNativePetConstruction(0x3cdc), world);
     world.global66ab54 = null;
+    world.global66aacc = null; // Native BSS; adoption construction replaces this owner.
     world.global66a240 = null; world.global66a678 = 0;
     for (const name of ['global66a088', 'global66a098']) {
       const allocation = heap.registerStaticStorage(new Uint8Array(16));
@@ -395,6 +402,23 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
       assert.equal(heap.diagnostics().globalLocks,beforeAdoption.globalLocks);
     }
     if (afterStartup) await afterStartup({world,heap,provider,shell,libraries,actor,names,adoption,petRegistry});
+    if(!afterStartup&&!withAdoption){
+      // Exercise recovered children of PetSprite's actual destructor on the
+      // fully initialized actor, after admission/entrance assertions above.
+      const deletion=createNativePetManagerDestruction(world),stateDeletion=createNativeStateMachineDestruction(world);
+      const before=heap.diagnostics(),s=actor.execution;
+      deletion.deleteGoal(s.field3d50,1);s.field3d50=null;
+      deletion.deleteEmotion(s.field3d54,1);s.field3d54=null;
+      deletion.deleteStochastics(s.field3c28,1);s.field3c28=null;
+      deletion.deleteDebug(s.field3d58,1);s.field3d58=null;
+      stateDeletion.deleteGlobal(s.field3d48,1);s.field3d48=null;
+      createNativePetInternalsDestruction(world).destroy(actor);
+      stateDeletion.destroy(actor.stateMachine);
+      assert.equal(heap.diagnostics().heapAllocations,before.heapAllocations-16);
+      assert.equal(heap.diagnostics().globalAllocations,before.globalAllocations-4);
+      assert.equal(heap.diagnostics().globalLocks,before.globalLocks);
+      assert.equal(names.diagnostics().outstandingLoads,0);
+    }
     return;
   }
   createNativePetLnzLoading(actor, world).load(provider.lnz.entry);
@@ -487,4 +511,19 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
   assert.equal(heap.diagnostics().globalLocks, baseline.globalLocks);
   assert.equal(heap.diagnostics().globalAllocations, baseline.globalAllocations);
   assert.equal(provider.diagnostics().outstandingLoads, 0); assert.equal(names.diagnostics().outstandingLoads, 0);
+  // Retire the real initialized actor's two StateMachine resource owners.
+  // PetSprite4d05ac deletes the global machine;4d07d1 destroys the embedded one.
+  const stateDeletion=createNativeStateMachineDestruction(world),beforeStateDeletion=heap.diagnostics();
+  const globalMachine=actor.execution.field3d48,ownerHead=actor.execution.field4bd8,globalOwnerLink=globalMachine.field44;
+  const stateMemories=[globalMachine,actor.stateMachine].flatMap(machine=>
+    [heap.resolvePointer(machine.field38),heap.resolvePointer(machine.field3c)]);
+  assert.equal(globalMachine.field44.fieldc,actor);
+  stateDeletion.deleteGlobal(globalMachine,1);actor.execution.field3d48=null;
+  stateDeletion.destroy(actor.stateMachine);
+  for(const memory of stateMemories)assert.throws(()=>heap.bytes(memory),/freed/);
+  assert.notEqual(ownerHead.field4,globalOwnerLink);
+  assert.equal(heap.diagnostics().heapAllocations,beforeStateDeletion.heapAllocations-5);
+  assert.equal(heap.diagnostics().globalAllocations,beforeStateDeletion.globalAllocations-4);
+  assert.equal(heap.diagnostics().globalLocks,beforeStateDeletion.globalLocks);
+  assert.equal(provider.diagnostics().outstandingLibraries,libraryBaseline);
  }

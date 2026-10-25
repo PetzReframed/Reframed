@@ -14,6 +14,7 @@ import {createNativeFamilyRoomBehaviorRegistration} from './native-family-room-b
 // RealInitArea and background initialization are separate operations.
 const names=Object.freeze(Object.fromEntries(['Cuckoo Clock','Yellow Picture Frame','White Pillow','Wool Scratching Post','Blue Pillow','Blue Dog Brush'].map(name=>[name,Uint8Array.from([...name].map(c=>c.charCodeAt(0)).concat(0))])));
 const ledgeTables=new WeakMap(),downloadTables=new WeakMap();
+export const isNativeFamilyRoomLedgeTable=table=>Boolean(table?.module&&ledgeTables.get(table.module)===table);
 export function createNativeFamilyRoomInitialization(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw new Error(`Native Family Room initialization requires ${name}.`);const value=world[name](...args);if(value?.then)throw new Error(`Native Family Room initialization requires synchronous ${name}.`);return value;};
  const use=(name,fallback,...args)=>world[name]===undefined?fallback(...args):call(name,...args);

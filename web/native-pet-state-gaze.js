@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { createNativeGazeTargets } from './native-gaze-targets.js';
 import { createNativeFudgerControls } from './native-fudger-controls.js';
@@ -18,7 +19,7 @@ export function createNativePetStateGaze(actor, world) {
   const links = createNativeReferenceLink(world);
   function invoke(table, slot, ...args) {
     const address = typeof table === 'number' ? table : table?.address;
-    if (isNativeBreedVtable(table) || [0x5b7e28,0x5b88c0,0x5b92d8].includes(address)) {
+    if (table === NATIVE_MOUSE_SPRITE_TABLES.root || isNativeBreedVtable(table) || [0x5b7e28,0x5b88c0,0x5b92d8].includes(address)) {
       return slot === 0xc8 ? gaze.setEyesTarget(...args) : gaze.setHeadTarget(...args);
     }
     if (typeof world?.invokeUnknownNativePetStateVirtual !== 'function') {

@@ -206,3 +206,9 @@ test("original STBL bytes load through numeric resource and state-name bodies wi
   assert.equal(runtime.diagnostics().outstandingLoads, 0);
   assert.equal(runtime.diagnostics().releases, 2);
 });
+
+test('unsupported named resource types return absent before numeric string-table validation', {skip:!process.env.PETZ_GAME_DIR}, async()=>{
+ const source=await loadNativeStateNameResources({fetchImpl:fetchPacket(packet(true))});
+ assert.equal(source.hostServices.findResource(source.module,'SOUNDLIST','TXT'),null);
+ assert.throws(()=>source.hostServices.findResource(source.module,'not-a-number','STBL'),/numeric WORD/);
+});

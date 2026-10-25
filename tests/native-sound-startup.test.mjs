@@ -226,3 +226,33 @@ test('global event XSound retains full native prefix and loads original Sounds_G
  for(let i=0;i<86;i++)assert.ok(f.names.getSoundName(i).value.endsWith(expected[i]));
  assert.equal(exits.length,1);f.clear();
 });
+
+
+test("fgets finishes an unterminated final line without peeking outside exact allocated memory",()=>{
+ const api=createNativeMemoryLines(),source=Uint8Array.from([65,0,66,0]),memory={field4:source,field14:0,field8:4},out=new Uint8Array(8);
+ assert.equal(api.read(memory,out,8),out);assert.deepEqual([...out.subarray(0,5)],[65,0,66,0,0]);
+ assert.equal(memory.field14,4);assert.equal(api.read(memory,out,8),null);
+ // A declared size exceeding real backing remains an error, not an implicit terminator.
+ const truncated={field4:Uint8Array.of(65),field14:0,field8:2};
+ assert.throws(()=>api.read(truncated,out,8),/allocated byte backing/);
+ // Preserve the original CR peek beyond a shorter logical length when bytes actually exist.
+ const extra={field4:Uint8Array.of(65,13,90),field14:0,field8:1};
+ api.read(extra,out,8);assert.equal(extra.field14,2);assert.equal(out[0],65);
+});
+
+test("original Editor sound-list final bird-call line survives bounded XMemory line reading",async context=>{
+ const {existsSync}=await import('node:fs'),{spawnSync}=await import('node:child_process');
+ if(!existsSync('assets/source/Resource/Area/Editor.env')){context.skip('Imported original Editor required');return;}
+ const python=process.env.PETZ_TEST_PYTHON??(process.platform==='win32'?'.venv/Scripts/python.exe':'.venv/bin/python');
+ const result=spawnSync(python,['-c',"from pathlib import Path; import base64; from petz.assets import PeFile; print(base64.b64encode(PeFile(Path('assets/source/Resource/Area/Editor.env')).get('TXT','SOUNDS_AREA_EDITOR')).decode())"],{encoding:'utf8'});
+ assert.equal(result.status,0,result.stderr);const original=Buffer.from(result.stdout.trim(),'base64');
+ const {createHash}=await import('node:crypto');
+ assert.equal(createHash('sha256').update(original).digest('hex'),'4929065b432de86b1435a90a84e37d2c059fcc75a984b3d1c511b6f0353bcefb');
+ assert.equal(original.length,11246);assert.equal(original.at(-1),118);
+ const source=Uint8Array.from([...original].filter(byte=>byte!==13).concat(0));
+ const memory={field4:source,field8:source.length,field14:0},api=createNativeMemoryLines(),out=new Uint8Array(261),lines=[];
+ while(api.read(memory,out,260)!==null){const end=out.indexOf(0);lines.push(new TextDecoder().decode(out.subarray(0,end)));}
+ assert.equal(lines[0],'Sounds root path=.\n');
+ assert.equal(lines.at(-1),'Art\\Sprites\\Area\\Editor\\Sounds\\env_birdcalls09.wav');
+ assert.equal(memory.field14,source.length);assert.equal(lines.length,250);
+});

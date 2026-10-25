@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeFrameConstraints} from './native-frame-constraints.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
@@ -32,10 +33,12 @@ export function createNativeLightFrameHost(world){
   invoke(actor,s.field0,0x4c,1);invoke(actor,s.field0,0x208);return scriptHold(actor,out);
  }
  function invoke(actor,table,slot,...args){
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&(slot===0x28||slot===0x34))return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
-  if(!pet&&!nativeStarterToyKind(table)&&!['pillow','brush'].includes(nativeFamilyRoomToyKind(table)))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
+  const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
+  if(!pet&&!mouse&&!nativeStarterToyKind(table)&&!['pillow','brush'].includes(nativeFamilyRoomToyKind(table)))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
   const s=actor.execution;
-  if(pet&&slot===0x10)return 1;
+  if((pet||mouse)&&slot===0x10)return Number(pet);
   if(pet&&slot===0xe8)return createNativeFrameConstraints(world).invoke(actor,table,slot,...args);
   if(slot===0x3c)return hold(actor,...args);if(slot===0x40)return setHold(actor,...args);
   if(slot===0x28||slot===0x34)return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
@@ -45,10 +48,10 @@ export function createNativeLightFrameHost(world){
   if(slot===0x208)return createNativeAlpoDrawPoint(actor,world).clip();
   return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
  }
- const hostServices={getHoldPoint:(a,out)=>invoke(a,a.execution.field0,0x3c,out),setHoldPoint:(a,...args)=>invoke(a,a.execution.field0,0x40,...args),
+ const hostServices={getSwingInputs:(_actor,target,out)=>{const p=createNativeFramePointVirtuals(world).invoke(target,target.execution.field0,0x34,out);out.x=p.x;out.y=p.y;},getHoldPoint:(a,out)=>invoke(a,a.execution.field0,0x3c,out),setHoldPoint:(a,...args)=>invoke(a,a.execution.field0,0x40,...args),
   getFrameRect:a=>invoke(a,a.execution.field0,0x28),updateFudgers:a=>createNativeFrameUpdateVirtuals(world).updateFrame(a),
   moveFrameRect:(a,resource,rect)=>createNativeFrameGeometry(a,Object.assign(Object.create(world),{getFrameGeometryResources:()=>resource})).moveStackPlaybackRect(a,{rect}),
   setFrameRect:(a,rect)=>createNativeAlpoDrawPoint(a,world).setDrawRect({get field0(){return rect.left;},get field4(){return rect.top;},get field8(){return rect.right;},get fieldc(){return rect.bottom;}}),copyFrameState:(a,d,s)=>copyNativeBallStateRaw(a.execution,d,a.execution,s,world),
-  updateSwing:a=>createNativeLightFrameUpdate(a,Object.assign(Object.create(world),hostServices)).updateSwing()};
+  updateSwing:a=>createNativeLightFrameUpdate(a,new Proxy(world,{get(target,name){const value=target[name]??hostServices[name];return typeof value==='function'?value.bind(target):value;}})).updateSwing()};
  return{invoke,hold,setHold,scriptHold,hostServices};
 }

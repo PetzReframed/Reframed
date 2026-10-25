@@ -1,3 +1,7 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeReferenceLink,clearNativeReferenceTarget} from './native-reference-link.js';
+import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
+import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 // Original read-only Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Full PopScript [4826c0,48535e), 11422 bytes:
@@ -33,7 +37,9 @@
 // readOperand owns active-stack cursor and shared RAND, including ignored args.
 //
 // Synchronous actor-first callbacks, required only when reached:
-// resolveSpatialSprite(actor, signedSelector) -> stable nonempty key|null.
+// resolveSpatialSprite(actor, signedSelector) -> native owner or stable key|null.
+// Shared heap owners default to the original +118 selector, intrusive reference
+// assignment and +28 frame rectangle; explicit callbacks retain precedence.
 // assignSpatialReference(actor, 0x3358, key|null) and
 // clearSpatialReference(actor, 0x3358) own the shared native linked-reference
 // helper: exact unlink/target store/virtual attach, not copied link records.
@@ -67,6 +73,12 @@ export function createNativeSpatialCommands(actor, world) {
   };
   const state = () => record(actor?.execution, "actor.execution");
   const call = (name, ...args) => {
+    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)){
+      if(name==='resolveSpatialSprite')return createNativeScriptSpriteSelection(world).invoke(actor,state().field0,0x118,args[0]);
+      if(name==='assignSpatialReference')return createNativeReferenceLink(world).assign(state()[`field${args[0].toString(16)}`],args[1]);
+      if(name==='clearSpatialReference')return clearNativeReferenceTarget(state()[`field${args[0].toString(16)}`]);
+      if(name==='getFrameRect')return createNativeFramePointVirtuals(world).invoke(actor,state().field0,0x28);
+    }
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     const result = world[name](actor, ...args);
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
@@ -92,8 +104,8 @@ export function createNativeSpatialCommands(actor, world) {
         break;
       case 0x40000010: {
         const selector = operand(), target = call("resolveSpatialSprite", selector);
-        if (target !== null && (typeof target !== "string" || target.length === 0)) {
-          fail("requires stable sprite key or null");
+        if (target !== null && (nativeRuntimeMemoryFor(actor) ? !nativeRuntimeMemoryFor(target) : (typeof target !== "string" || target.length === 0))) {
+          fail("requires native sprite owner or stable sprite key, or null");
         }
         call("assignSpatialReference", 0x3358, target);
         if (integer(state().flag2d3a, "flag2d3a", 0, 255) !== 0) {

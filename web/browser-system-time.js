@@ -38,3 +38,15 @@ export function createBrowserCrtTime(heap,{now=Date.now}={}){
  }
  return{nextUnixTime,localtime,hostServices:{nextUnixTime,localtime}};
 }
+
+
+// A browser-owned high-resolution counter: microseconds since the monotonic
+// performance time origin, never the wall-clock timestamp.
+export function createBrowserPerformanceCounter({now=()=>performance.now()}={}){
+ function queryPerformanceCounter(bytes){
+  if(!(bytes instanceof Uint8Array)||bytes.length<8)throw TypeError('Performance counter requires eight writable bytes.');
+  const microseconds=Math.floor(now()*1000);if(!Number.isSafeInteger(microseconds)||microseconds<0)throw RangeError('Performance counter requires bounded monotonic milliseconds.');
+  new DataView(bytes.buffer,bytes.byteOffset,8).setBigUint64(0,BigInt(microseconds),true);return true;
+ }
+ return{queryPerformanceCounter,hostServices:{queryPerformanceCounter}};
+}

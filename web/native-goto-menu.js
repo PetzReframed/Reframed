@@ -18,9 +18,10 @@ export function createNativeGotoMenu(world){
  function automatic(heap,size){const b=call('getNativeGotoMenuStackBytes',size);if(!(b instanceof Uint8Array)||b.length!==size)fail('actual automatic storage');return heap.registerStackStorage(b);}
  function information(heap,raw,offset){const b=heap.bytes(raw,offset,44),d=new DataView(b.buffer,b.byteOffset,44);return{b,d,set:(o,n)=>d.setUint32(o,n,true),get:o=>d.getUint32(o,true),ptr:(o,p)=>heap.writePointer(b,o,p),reset(mask){b.fill(0);d.setUint32(0,44,true);d.setUint32(4,mask,true);}};}
  function clear(menu){const heap=nativeRuntimeMemoryFor(menu),raw=automatic(heap,64),m=information(heap,raw,20),handles=[menu.field5c,menu.field64],v=vector(menu),base=v.field0,count=v.field4;
-  for(let i=0;i<count;i++)owned.destroyString(strings.row(base,i));v.field4=0;
-  for(const handle of handles)if(!nil(handle)){m.reset(8);for(let i=0;call('getMenuItemInfoA',handle,i,1,m.b);i++){const checked=heap.readPointer(m.b,24);if(!nil(checked))call('deleteObject',checked);const unchecked=heap.readPointer(m.b,28);if(!nil(unchecked))call('deleteObject',unchecked);m.set(0,44);m.set(4,8);}call('destroyMenu',handle);}
-  menu.field5c=null;menu.field64=null;if(!nil(menu.field60))call('destroyMenu',menu.field60);menu.field60=null;heap.releaseStackStorage(raw);
+  try{for(let i=0;i<count;i++)owned.destroyString(strings.row(base,i));const getInfo=world.getMenuItemInfoA;if(typeof getInfo!=='function')fail('getMenuItemInfoA');v.field4=0;
+  for(const handle of handles)if(!nil(handle)){m.reset(8);for(let i=0;getInfo.call(world,handle,i,1,m.b);i++){const checked=heap.readPointer(m.b,24);if(!nil(checked))call('deleteObject',checked);const unchecked=heap.readPointer(m.b,28);if(!nil(unchecked))call('deleteObject',unchecked);m.set(0,44);m.set(4,8);}call('destroyMenu',handle);}
+  const root=menu.field60;menu.field5c=null;menu.field64=null;if(!nil(root)){call('destroyMenu',root);menu.field60=null;}heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
  function build(menu){const heap=nativeRuntimeMemoryFor(menu),raw=automatic(heap,0x38c),b=heap.bytes(raw),m=information(heap,raw,0x1c),prefix=b.subarray(0x58,0x8a),name=b.subarray(0x8c,0x18c),canonical=b.subarray(0x18c,0x28c),display=b.subarray(0x28c,0x38c),views=createNativeHeapRecordViews(heap,raw);views.pointers.add(0x48);const temporary=views.record(0x48,4),v=vector(menu);let live=false;
   const shell=()=>call('getShlGlobals'),translate=out=>use('translateNativeOberonAreaName',(s,p)=>createNativeOberonInitialization(world).translate(s,p),shell(),out),bitmap=input=>use('getNativeOberonMenuBitmap4ce6c0',(manager,p)=>bitmaps.lookup(manager,p),world.global66a810,input);

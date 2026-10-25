@@ -1,5 +1,5 @@
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
-import { createNativeHeapRecordViews } from './native-actor-storage.js';
+import { createNativeHeapRecordViews, tryCopyNativeHeapRecordDwords } from './native-actor-storage.js';
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE } from "./native-reference-link.js";
 import { createNativeRetainedVector, nativeBallStateCapacity } from './native-retained-vector.js';
 
@@ -61,12 +61,18 @@ const integer = (value, name) => {
   return value === 0 ? 0 : value;
 };
 const key = offset => `field${offset.toString(16)}`;
+// Cache property spelling only, never field contents or descriptors. Bound the
+// cache so arbitrary external offsets cannot retain unbounded metadata.
+const stateFieldNames = new Map();
+function stateKeys(start) {
+  let names = stateFieldNames.get(start);
+  if (!names) {
+    names = Array.from({length:77}, (_, i) => key(start + i * 4));
+    if (stateFieldNames.size < 32) stateFieldNames.set(start, names);
+  }
+  return names;
+}
 const read = (memory, offset) => integer(memory[key(offset)], key(offset));
-const word = (memory, offset) => {
-  const value = memory[key(offset)];
-  return value === null || (value && typeof value === "object")
-    ? value : integer(value, key(offset));
-};
 const offset = value => {
   if (!Number.isSafeInteger(value) || value < 0 || value % 4 !== 0 || value > 0xfffffecc) fail("aligned DWORD offset");
 };
@@ -172,13 +178,20 @@ export function copyNativeBallStateRaw(destination, destinationOffset, source, s
   object(destination, "destination memory"); object(source, "source memory");
   offset(destinationOffset); offset(sourceOffset);
   world = frameWorld(destination, world);
-  const retained = object(destination[key(destinationOffset + 0xe4)], "destination reference list");
-  for (let i = 0; i < 0x134; i += 4) {
-    destination[key(destinationOffset + i)] = word(source, sourceOffset + i);
+  const destinationNames = stateKeys(destinationOffset), sourceNames = stateKeys(sourceOffset);
+  const retained = object(destination[destinationNames[57]], "destination reference list");
+  const copiedPrefix=tryCopyNativeHeapRecordDwords(destination,destinationOffset,source,sourceOffset,57);
+  // Keep the retained pointer's read/token/write on the ordinary live path.
+  // Recheck the trailing scalar range after that operation can invoke aliases.
+  for (let i = copiedPrefix?57:0; i < 77; i++) {
+    if(copiedPrefix&&i===58&&tryCopyNativeHeapRecordDwords(destination,destinationOffset+232,source,sourceOffset+232,19))break;
+    const name = sourceNames[i], value = source[name];
+    destination[destinationNames[i]] = value === null || (value && typeof value === "object")
+      ? value : integer(value, name);
   }
-  destination[key(destinationOffset + 0xe4)] = retained;
+  destination[destinationNames[57]] = retained;
   // The source pointer is loaded AFTER the restore, even for self-assignment.
-  const incoming = object(source[key(sourceOffset + 0xe4)], "source reference list");
+  const incoming = object(source[sourceNames[57]], "source reference list");
   const capacity = read(retained, 8), count = read(incoming, 4);
   if (count > capacity) {
     const next = integer(call(world, "ballStateCapacity", retained, count), "capacity result");

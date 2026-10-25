@@ -1,3 +1,4 @@
+import {isNativeFootprintTable} from './native-footprint.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
@@ -70,9 +71,12 @@ export function createNativeAlpoIdAllocation(actor, world) {
     let value;
     if (world?.isAlpoRegistryActorUnavailable !== undefined) {
       value = call("isAlpoRegistryActorUnavailable", target);
-    } else if (state.field0===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(state.field0) || nativeFamilyRoomBackgroundKind(state.field0) || isNativeLairTable(state.field0) || state.field0===NATIVE_CURSOR_TABLES.root || state.field0===NATIVE_HART_TABLES.root || state.field0===NATIVE_BANNER_SPRITE_TABLES.root || (nativeFamilyRoomToyKind(state.field0)||isNativePictureFrameTable(state.field0)||nativeStarterToyKind(state.field0)) || nativeAdoptionBallKind(state.field0) || isNativeBreedVtable(state.field0) || (isNativeAdoptionBackgroundTable(state.field0)||nativeWeatherSpriteKind(state.field0)||nativeWeatherParticleKind(state.field0)) || isNativeAdoptionSpriteTable(state.field0) || [0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5b9e98, 0x5bad18].includes(state.field0?.address)) {
-      value = state.flag1c8;
-    } else value = call("isAlpoRegistryActorUnavailable", target);
+    } else {
+      const table = state.field0; //4c935c captures the receiver vtable once
+      if (isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table===NATIVE_CURSOR_TABLES.root || table===NATIVE_HART_TABLES.root || table===NATIVE_BANNER_SPRITE_TABLES.root || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeBreedVtable(table) || (isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || [0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5b9e98, 0x5bad18].includes(table?.address)) {
+        value = state.flag1c8;
+      } else value = call("isAlpoRegistryActorUnavailable", target);
+    }
     return typeof value === "boolean" ? value : (integer(value, "unavailable byte", 0, 255) !== 0);
   }
   function snapshot() {

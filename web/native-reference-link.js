@@ -28,6 +28,12 @@
 // Constructor 45b1f0 installs 005a94a0: slots +0=406470, +4=403300,
 // +8=4929b0, +c=4098f0. Base 005a76ac: +0=4032e0, +4=403300.
 // The exports below are identities, NOT duck-typed numeric address lookups.
+export const NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5a79ec });
+export const NATIVE_WORLD_CONTROLLER_REFERENCE_TABLE = Object.freeze({ address: 0x5bdcf4 });
+export const NATIVE_ADOPTION_REFERENCE_TABLE = Object.freeze({ address: 0x5ba188 });
+export const NATIVE_CASE_REFERENCE_TABLE = Object.freeze({ address: 0x5b1524 });
+// ScriptSprite 5aa8d0 has the same four slots (source pinned by clone evidence).
+export const NATIVE_SCRIPT_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5aa8d0 });
 export const NATIVE_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5a94a0 });
 export const NATIVE_REFERENCE_LINK_BASE_VTABLE = Object.freeze({ address: 0x5a76ac });
 export const NATIVE_SPRITE_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5b57ec });
@@ -35,6 +41,7 @@ export const NATIVE_CHARACTER_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0
 export const NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE = Object.freeze({ address: 0x5b6400 });
 export const NATIVE_TEXTURE_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5ab574 });
 export const NATIVE_TEXTURE_CACHE_LINK_VTABLE = Object.freeze({ address: 0x5ab53c });
+export const NATIVE_UTILITY_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5b75e0 });
 
 //4acbd0..4acbe6, also used by static initializers4a6640/4a6680.
 export function constructNativeSpriteReference(reference) {
@@ -86,9 +93,11 @@ const call = (world, name, ...args) => {
   if (result && typeof result.then === "function") fail(`synchronous ${name}`);
   return result;
 };
-const releasing = vtable => vtable === NATIVE_REFERENCE_LINK_VTABLE || vtable === NATIVE_CHARACTER_REFERENCE_LINK_VTABLE ||
+const releasing = vtable => vtable === NATIVE_SCRIPT_REFERENCE_LINK_VTABLE || vtable === NATIVE_REFERENCE_LINK_VTABLE || vtable === NATIVE_CHARACTER_REFERENCE_LINK_VTABLE ||
   vtable === NATIVE_SPRITE_REFERENCE_LINK_VTABLE || vtable === NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE ||
-  vtable === NATIVE_TEXTURE_REFERENCE_LINK_VTABLE || vtable === NATIVE_TEXTURE_CACHE_LINK_VTABLE;
+  vtable === NATIVE_TEXTURE_REFERENCE_LINK_VTABLE || vtable === NATIVE_TEXTURE_CACHE_LINK_VTABLE ||
+  vtable === NATIVE_UTILITY_REFERENCE_LINK_VTABLE || vtable === NATIVE_CASE_REFERENCE_TABLE || vtable === NATIVE_ADOPTION_REFERENCE_TABLE || vtable === NATIVE_WORLD_CONTROLLER_REFERENCE_TABLE ||
+  vtable === NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE;
 const known = vtable => releasing(vtable) || vtable === NATIVE_REFERENCE_LINK_BASE_VTABLE;
 
 // The next register can be captured before a vtable store (destructor).

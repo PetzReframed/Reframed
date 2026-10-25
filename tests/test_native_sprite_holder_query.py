@@ -46,3 +46,14 @@ class NativeSpriteHolderQueryTests(unittest.TestCase):
                 code = module.get_data(pointer - 0x10000000, 6)
                 self.assertEqual(code[:2], b'\xff\x25')
                 self.assertEqual(exports[imports[struct.unpack('<I', code[2:])[0]]], target)
+
+    def test_base_and_derived_lair_holder_getter(self):
+        from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests as T
+        T.setUpClass()
+        self.assertEqual(struct.unpack('<I',T.exe.get_data(0x5b0ac0+0x21c-0x400000,4))[0],0x420960)
+        for name,table in [('Family Room.env',0x7544),('Editor.env',0x1eaac)]:
+            p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Resource'/'Area'/name))
+            imports={x.address:x.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for x in d.imports}
+            address=struct.unpack('<I',p.get_data(table+0x21c,4))[0];code=p.get_data(address-0x10000000,6)
+            self.assertEqual(code[:2],bytes.fromhex('ff25'))
+            self.assertEqual(T.exports[imports[struct.unpack('<I',code[2:])[0]]][1],0x420960)

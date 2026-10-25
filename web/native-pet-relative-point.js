@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { createNativePetSocialAwareness } from './native-pet-social-awareness.js';
 import { createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
@@ -17,7 +18,7 @@ export function createNativePetRelativePoint(world) {
  function virtual(a,slot,...args){return createNativePetSocialAwareness(world).invoke(a,state(a).field0,slot,...args);}
  function relativePoint(actor,output,target){
   const table=state(actor).field0;
-  if(!known(table))return call('invokeUnknownNativeRelativePointVirtual',actor,table,0x318,output,target);
+  if(!known(table)&&table!==NATIVE_MOUSE_SPRITE_TABLES.root)return call('invokeUnknownNativeRelativePointVirtual',actor,table,0x318,output,target);
   if(nil(target)){virtual(actor,0x34,output);return output;}
   if(!low(virtual(actor,0x348,target))||!low(virtual(actor,0x34c))){virtual(target,0x34,output);return output;}
   let ref=null;

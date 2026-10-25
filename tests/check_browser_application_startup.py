@@ -1,5 +1,5 @@
 """Exercise original 402570 with real browser owners and a bounded resource catalog."""
-import re,json,threading
+import argparse,re,json,threading
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -10,6 +10,9 @@ ORIGIN = 'http://127.0.0.1:49332'
 
 
 def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--updates',type=int,default=0,choices=range(0,1001),metavar='0..1000')
+    update_count=parser.parse_args().updates
     packet = json.dumps(application_startup_payload())
 
     packet = packet.encode('utf-8')
@@ -55,12 +58,12 @@ def main():
                 route.abort()
             page.context.route('**/*',block)
             page.context.set_offline(True)
-            page.evaluate('''()=>{
+            page.evaluate('''updateCount=>{
                 window.startupStatus={done:false};
-                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game')).then(
+                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount}).then(
                     result=>{startupStatus={done:true,result};},
                     error=>{startupStatus={done:true,error:error.message+'\\n'+error.stack};});
-            }''')
+            }''',update_count)
             pages=[]
             for step in range(20):
                 page.wait_for_function("startupStatus.done || document.querySelector('[role=dialog]')",timeout=180000)
@@ -69,6 +72,20 @@ def main():
                     if status.get('error'):
                         raise RuntimeError(status['error'])
                     assert status['result']['phase']==2,status
+                    assert status['result']['updates']==update_count,status
+                    assert len(status['result']['updateDurationsMilliseconds'])==update_count,status
+                    assert status['result']['stack']=={'frames':0,'bytes':0},status
+                    assert status['result']['display']['leases']==0,status
+                    assert not status['result']['messages']['faulted'],status
+                    assert status['result']['messages']['timers']==0,status
+                    if update_count>1:
+                        assert status['result']['finalTick']>status['result']['initialTick'],status
+                        assert status['result']['publications']>0,status
+                        assert status['result']['finalDisplay']['colors']>1,status
+                        assert status['result']['finalDisplay']['hash']!=status['result']['initialDisplay']['hash'],status
+                    resets=status['result']['scriptResets']
+                    assert {row['module'] for row in resets} == {'Toyz/Milk Bottle.toy','Toyz/Bone.toy'},resets
+                    assert all(row['ownLnz'] and row['cursor']==0 and row['length']==0 and row['frame']==-2 for row in resets),resets
                     assert not requests,requests
                     print(json.dumps({'application':status['result'],'introPages':pages,'offline':True,'postLoadRequests':requests}),flush=True)
                     break

@@ -35,6 +35,7 @@ class NativeAlpoIdEvidenceTests(unittest.TestCase):
                 self.assertEqual(sha256(self.read(address, size)).hexdigest(), digest)
 
     def test_screening_uses_real_known_virtuals(self):
+        self.assertEqual(self.read(0x4C935C, 7), bytes.fromhex('8b068bceff5068'))
         for table in (0x5B5510, 0x5B7648, 0x5B7E28, 0x5BBE20, 0x5B9E98, 0x5BAD18):
             self.assertEqual(struct.unpack("<I", self.read(table + 0x68, 4))[0], 0x420C90)
         self.assertEqual(struct.unpack("<I", self.read(0x5A79B8 + 0xC, 4))[0], 0x4C9350)

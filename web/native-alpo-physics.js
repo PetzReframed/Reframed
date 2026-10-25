@@ -1,5 +1,15 @@
+import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
+import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
+import {isNativeFootprintTable} from './native-footprint.js';
+import {nativeWeatherParticleKind} from './native-weather-particles.js';
+import {NATIVE_HART_TABLES} from './native-hart-construction.js';
+import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
+import {NATIVE_UTILITY_SPRITE_VTABLES} from './native-pet-utility-sprites.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
 import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
 import {createNativeAlpoPhysicsMotion} from './native-alpo-physics-motion.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
@@ -16,11 +26,25 @@ import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeCasePhases} from './native-case-phases.js';
 import {isNativeCaseTable} from './native-case-construction.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 // Complete Alpo::DoPhysics4a9ac0..4ac658. Original slot2bc4a9400 delegates
 // to current Area+a4; Area4ad4f0 forwards force0 through the actor's slot2c0.
 export function createNativeAlpoPhysics(world){
+ const additionalAlpo=t=>isNativeFootprintTable(t)||nativeWeatherParticleKind(t)||t===NATIVE_HART_TABLES.root||t===NATIVE_DOOR_TABLES.root||t===NATIVE_UTILITY_SPRITE_VTABLES.root;
+ // Positive immutable table identities retain their verified Alpo inheritance.
+ // Actor/table loads and explicit virtual overrides remain live on every call.
+ const knownAlpoTables=new WeakSet();
+ const rectangleViews=new WeakMap(),rectangleFields=['field0','field4','field8','fieldc'];
+ function actorRect(actor){const heap=nativeRuntimeMemoryFor(actor),backing=heap.bytes(actor),cached=rectangleViews.get(actor);
+  if(cached&&cached.heap===heap&&cached.backing.buffer===backing.buffer&&cached.backing.byteOffset===backing.byteOffset&&cached.backing.length===backing.length&&nativeHeapRecordHasDirectFields(cached.rect,rectangleFields,true))return cached.rect;
+  const rect=createNativeHeapRecordViews(heap,actor).record(0x140,16);rectangleViews.set(actor,{heap,backing,rect});return rect;
+ }
+
+ const inheritedAlpo=t=>{if(t&&knownAlpoTables.has(t))return true;const known=additionalAlpo(t)||t===NATIVE_MOUSE_SPRITE_TABLES.root||t===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionSpriteTable(t)||nativeAdoptionBackgroundKind(t)||nativeAdoptionBallKind(t)||nativeStarterToyKind(t)||nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||nativeFamilyRoomBackgroundKind(t)||isNativeLairTable(t)||isNativeBreedVtable(t)||isNativeCaseTable(t);if(known&&Object.isFrozen(t))knownAlpoTables.add(t);return known;};
  const nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0;
- const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Alpo physics requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Alpo physics requires synchronous ${name}.`);return r;};
+ const call=(name,...args)=>{if(typeof world[name]!=='function'){const table=name==='castNativeAlpoPhysicsOrderTarget'?args[0]?.execution?.field0:null;throw Error(`Native Alpo physics requires ${name}${table?` (${table.module?.container??'EXE'}:${table.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table.address).toString(16)})`:''}.`);}const r=world[name](...args);if(r?.then)throw Error(`Native Alpo physics requires synchronous ${name}.`);return r;};
  function allocateBytes(n){const raw=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(raw)){nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);return raw;}const error=call('getRawMemoryErrorState');error.parameter=String(n|0);error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native physics allocation failure.'),{nativeCode:error.code});}
  const integer=x=>Number.isFinite(x)&&x>=-(2**63)&&x<2**63?Math.trunc(x)|0:0; // CRT_ftol qword, low EAX
  const midpoint=(a,b)=>Math.trunc(((a+b)|0)/2)|0,copy=(a,b)=>{for(const n of[0,8,4,12])a['field'+n.toString(16)]=b['field'+n.toString(16)];return a;};
@@ -28,9 +52,24 @@ export function createNativeAlpoPhysics(world){
  const overlap=(a,b)=>a.field0<b.field8&&a.field4<b.fieldc&&a.field8>b.field0&&a.fieldc>b.field4;
  const empty=r=>!r.field0&&!r.field8&&!r.field4&&!r.fieldc;
  function child(actor,table,slot,...args){if(world.invokeNativeAlpoPhysicsVirtual!==undefined)return call('invokeNativeAlpoPhysicsVirtual',actor,table,slot,...args);
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root){
+   // Mouse4cb610: ordinary states do not run base Alpo physics.
+   if(slot===0x2bc){if(actor.execution.field3d04===7&&low(child(actor,actor.execution.field0,0x438)))return area(world.global66a820,0xa4,actor);return;}
+   if(slot===0x34){const p=createNativeFramePointVirtuals(world).invoke(actor,table,slot);args[0].field0=p.x;args[0].field4=p.y;return args[0];}
+   if(slot===0x438){
+    const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(call('getNativeMousePhysicsStackBytes',actor,8)),point=createNativeHeapRecordViews(heap,raw).record(0,8);
+    try{child(actor,actor.execution.field0,0x34,point);const y=point.field4,captured=actor.execution.field0;point.field4=(y+100)|0;const result=child(actor,captured,0x368,point.field0,point.field4);heap.releaseStackStorage(raw);return result;}
+    catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+   }
+   if(slot===0x368){
+    const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8)),point=createNativeHeapRecordViews(heap,raw).record(0,8);point.field0=args[0];point.field4=args[1];
+    try{const current=world.global66a820,result=createNativePetRestoredAdmission(world).floor(current,current.field0,point),inside=Number(result>point.field4);heap.releaseStackStorage(raw);return inside;}
+    catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+   }
+  }
   if(slot===0x2bc&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return; //405ce0
-  if(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||isNativeBreedVtable(table)||isNativeCaseTable(table)){
-   if(slot===0x28)return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor).record(0x140,16);
+  if(inheritedAlpo(table)&&(table!==NATIVE_MOUSE_SPRITE_TABLES.root||slot!==0x2bc)){
+   if(slot===0x28)return actorRect(actor);
    if(slot===0x18c)return actor.execution['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)];
    if(slot===0x30)return child(actor,table,0x28);
    if(slot===0x27c){const b=nativeRuntimeMemoryFor(actor).bytes(actor);return new DataView(b.buffer,b.byteOffset,b.length).getFloat64(0x3bd0,true);}
@@ -45,7 +84,7 @@ export function createNativeAlpoPhysics(world){
  // as the physics caller's cheap mode0; unknown RTTI remains explicit.
  function order(actor,target,mode){
   if(!(Number(mode)&255)){
-   const first=actor.execution.field3b94,other=(nativeFamilyRoomToyKind(target.execution?.field0)||nativeFamilyRoomBackgroundKind(target.execution?.field0)||isNativeLairTable(target.execution?.field0)||isNativePictureFrameTable(target.execution?.field0)||isNativeBreedVtable(target.execution?.field0)||isNativeCaseTable(target.execution?.field0))?target:call('castNativeAlpoPhysicsOrderTarget',target,0,0x63bf78,0x63bfb0,1);
+   const first=actor.execution.field3b94,targetTable=target.execution?.field0,other=inheritedAlpo(targetTable)?target:call('castNativeAlpoPhysicsOrderTarget',target,0,0x63bf78,0x63bfb0,1);
    return Number(first>other.execution.field3b94);
   }
   const heap=nativeRuntimeMemoryFor(actor),automatic=call('getNativeAlpoPhysicsOrderStackBytes',actor,28);

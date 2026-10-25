@@ -26,3 +26,9 @@ class NativeCaseIconCacheTests(unittest.TestCase):
    self.assertNotIn(1100//16+1,blocks,row['name']);self.assertNotIn(1101//16+1,blocks,row['name'])
    count+=1
   self.assertEqual(count,32)
+ def test_cache_crt_guard_is_loader_zero_byte_in_data_virtual_tail(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  section=next(s for s in p.sections if s.Name.rstrip(b'\0')==b'.data')
+  self.assertEqual((section.VirtualAddress,section.SizeOfRawData,section.Misc_VirtualSize),(0x238000,0x21000,0x3416c))
+  self.assertGreaterEqual(0x26a918,section.VirtualAddress+section.SizeOfRawData)
+  self.assertLessEqual(0x26a918+1,section.VirtualAddress+section.Misc_VirtualSize)

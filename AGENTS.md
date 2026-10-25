@@ -5,6 +5,10 @@ Project documentation lives in the sibling `../Petz5Reframed-Docs` repository
 `implementation-status.md` and `completion-plan.md` for project context.
 Update documentation there, including the original-game bug-fix record;
 do not recreate a `docs` directory in this code repository.
+Keep external research as attributed written findings with verification limits.
+Do not store imported spreadsheets, their cell exports, or outside reference
+images in the documentation repository. Native analysis inventories are separate
+from community reference data and must not embed imported workbook values.
 
 ## 1. Think Before Coding
 

@@ -1,3 +1,4 @@
+import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
 import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {createNativeCaseDropTarget} from './native-case-drop-target.js';
@@ -16,7 +17,7 @@ import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 export function createNativeAlpoDropTargets(world,childVirtual){
  const nil=v=>v===null||v===0;
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native drop target requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native drop target requires synchronous ${name}.`);return r;};
- const common=table=>table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_DOOR_TABLES.root||isNativeCaseTable(table)||isNativeBreedVtable(table)||[0x5b5510,0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
+ const common=table=>table===NATIVE_BANNER_SPRITE_TABLES.root||table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_DOOR_TABLES.root||isNativeCaseTable(table)||isNativeBreedVtable(table)||[0x5b5510,0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
  function areaCast(host){const heap=nativeRuntimeMemoryFor(host);if(heap&&heap.bytes(host).byteOffset-heap.bytes(heap.owner(host)).byteOffset===0x3430){const owner=createNativeActorStorage(heap,heap.owner(host));return call('castNativeHost',owner,host,'Area');}return castNativeStartupArea(host,world);}
  function parent(host){if(nil(host))return null;const heap=nativeRuntimeMemoryFor(host);if(!heap)throw Error('Native drop target requires shared parent Host.');const actor=createNativeActorStorage(heap,heap.owner(host));return call('castNativeHost',actor,host,'AlpoSprite');}
  function excluded(actor,target){const s=actor.execution,first=s.field3b64;if(!nil(first)&&areaCast(first)!==null)return 0;const second=s.field3b64,owner=nil(second)?null:parent(second);if(owner===target)return 1;const third=s.field3b64,next=nil(third)?null:parent(third);if(nil(next))throw Error('Native drop target reached original null parent virtual1bc.');return invoke(next,next.execution.field0,0x1bc,target);}

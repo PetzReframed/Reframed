@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -26,12 +27,13 @@ export function createNativeScriptSpriteSelection(world){
  function destroyRows(vector,clear=false){const raw=vector.field0,count=vector.field4;for(let i=0;i<count;i++){const ref=row(raw,i),table=ref.field0;if(table===NATIVE_CHARACTER_REFERENCE_LINK_VTABLE)links.destroy(ref,0);else call('invokeNativeScriptSelectionReference',ref,table,8,0);}free(vector.field0);if(clear)vector.field0=null;}
  function append(vector,target){const needed=(vector.field4+1)|0;if(needed>vector.field8){const old=vector.field0;vector.field8=Math.max(1,(vector.field8*2)|0,needed);vector.field0=allocate(vector.field8*16);for(let i=0;i<vector.field4;i++)construct(row(vector.field0,i));for(let i=0;i<vector.field4;i++)links.assign(row(vector.field0,i),row(old,i).fieldc);for(let i=0;i<vector.field4;i++)links.destroy(row(old,i),0);free(old);}const index=vector.field4,raw=vector.field0;vector.field4=(index+1)|0;construct(row(raw,index));links.assign(row(raw,index),target());}
  function invoke(actor,table,slot,...args){
-  if(known(table)){
+  const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
+  if(known(table)||mouse){
    if(slot===0x118)return resolve(actor,args[0]);
    if(slot===0x420)return enumerate(actor,...args);
    if(slot===0x424)return suitable(actor,...args);
-   if(slot===0x10)return 1;
-   if(slot===0x138)return actor.execution.field4b64.flag5bbb2;
+   if(slot===0x10)return Number(!mouse);
+   if(slot===0x138)return mouse?0:actor.execution.field4b64.flag5bbb2;
    if(slot===0xa0)return createNativeDialogCoordination(actor,world).stopWaitingForOtherPet(...args);
   }
   return call('invokeNativeScriptSelectionVirtual',actor,table,slot,...args);

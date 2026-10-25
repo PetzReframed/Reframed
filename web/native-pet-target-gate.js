@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativePetCaseOpen} from './native-pet-case-open.js';
 import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -18,7 +19,7 @@ export function createNativePetTargetGate(world){
  function test(actor,target){
   if(nil(target))return false;
   const holder=world.getNativeTargetHolder4aca60===undefined?createNativeSpriteHolderQuery(world).find(target):call('getNativeTargetHolder4aca60',target);if(!nil(holder)&&low(v(holder,0x10)))return false;
-  if(low(v(target,0x1c))){const heap=nativeRuntimeMemoryFor(target),state=heap?createNativeHeapRecordViews(heap,heap.owner(target)).record(0x3d00,16):target.execution.field3d00;return call('invokeNativeTargetGateStateVirtual',state,state.field0,8)===1;}
+  if(low(v(target,0x1c))){const heap=nativeRuntimeMemoryFor(target),views=heap?createNativeHeapRecordViews(heap,heap.owner(target)):null;if(views)views.pointers.add(0x3d00);const state=views?views.record(0x3d00,16):target.execution.field3d00,table=state.field0;const result=world.invokeNativeTargetGateStateVirtual!==undefined?call('invokeNativeTargetGateStateVirtual',state,table,8):table===NATIVE_MOUSE_SPRITE_TABLES.state?state.field4:call('invokeNativeTargetGateStateVirtual',state,table,8);return result===1;}
   const special=v(target,0x18c,2)===10&&!low(nativeRuntimeMemoryFor(target)?.bytes(target,0x3c6c,1)[0]??target.execution.flag3c6c);
   if(!low(v(target,0x214))&&!low(v(target,0x264)))return true;
   const attachment=cast(actor,target.execution.field3b64),heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativePetTargetGateStackBytes',16);

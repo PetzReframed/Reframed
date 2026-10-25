@@ -4,7 +4,17 @@ import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeAdoptionBallConstruction} from '../web/native-adoption-ball-construction.js';
 import {createNativeToySceneMembership} from '../web/native-toy-scene-membership.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from '../web/native-toy-resource-inventory.js';
+import {createNativeCaseConstruction} from '../web/native-case-construction.js';
+import {createNativeAdoptionDoor} from '../web/native-adoption-door.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null},module=NATIVE_TOY_RESOURCE_INVENTORY[1],actor=createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(0x3cdc),'yarn',module);return{world,actor,api:createNativeToySceneMembership(world)};}
+test('film refresh projects canonical Case and Door parent owners before RTTI',()=>{
+ for(const door of[false,true]){const f=fixture(),parent=door?createNativeAdoptionDoor(f.world).construct(f.world.allocateNativePetConstruction(0x3ca4)):createNativeCaseConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x43bc)),s=f.actor.execution;let casts=0;
+ s.field3b64=parent.execution.field3430;s.flag3690=1;s.field3c24={};f.world.stepNativeToyFilmstrip435da0=()=>1;
+ f.world.invokeNativeToySceneVirtual=(_a,_t,slot)=>{if(slot===0x28)return{field0:0,field4:0,field8:1,fieldc:1};};
+ f.world.castNativeHost=(owner,host,type)=>{assert.equal(owner,parent);assert.equal(host,parent.execution.field3430);assert.equal(type,'AlpoSprite');casts++;return parent;};
+ f.api.refresh(f.actor);assert.equal(casts,2);
+ }
+});
 test('constructed ToySprite empty held reference and disabled film flag take actual Added branches',()=>{const f=fixture();f.actor.execution.flag3666=0;f.api.added(f.actor,{field10c:0});f.actor.execution.flag3666=1;f.actor.execution.field3c24=null;f.api.added(f.actor,{field10c:0});});
 test('film refresh requires both native property sentinels and non-Crib host mode',()=>{const f=fixture(),s=f.actor.execution,calls=[];s.field3c24={};s.flag3666=1;s.field3ad4=-1;s.field3ad8=-1;f.world.invokeNativeToySceneVirtual=(actor,table,slot)=>calls.push([actor,table,slot]);f.api.added(f.actor,{field10c:3});assert.equal(calls.length,0);f.api.added(f.actor,{field10c:0});assert.deepEqual(calls,[[f.actor,s.field0,0x1f8]]);s.field3ad4=1;f.api.added(f.actor,{field10c:0});assert.equal(calls.length,1);});
 test('nonempty held reference requires original Case lookup and override mutations are reloaded',()=>{const f=fixture(),s=f.actor.execution;s.field3c3c.fieldc={};assert.throws(()=>f.api.added(f.actor,{}),/global66ab54/);let base=0;f.world.invokeNativeToyAlpoAdded=()=>{base++;s.field3c24=null;};f.api.added(f.actor,{});assert.equal(base,1);});

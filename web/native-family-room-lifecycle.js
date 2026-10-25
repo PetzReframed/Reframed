@@ -1,3 +1,5 @@
+import {createNativeFamilyRoomBackgroundDestruction} from './native-family-room-background-destruction.js';
+import {createNativeDownloadAreaSound} from './native-download-area-sound.js';
 import {createNativeAreaUpdate} from './native-area-update.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -10,7 +12,8 @@ import {createNativeAreaRestoredPets} from './native-area-restored-pets.js';
 export function createNativeFamilyRoomLifecycle(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Family Room lifecycle requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native Family Room lifecycle requires synchronous ${name}.`);return result;};
  function enter(area){return world.enterNativeArea4aefd0===undefined?createNativeAreaActivation(world).enter(area):call('enterNativeArea4aefd0',area);}
- function exit(area){call('stopNativeDownloadAreaSound48c920',area.fieldae8);return world.exitNativeArea4af3c0===undefined?createNativeAreaActivation(world).exit(area):call('exitNativeArea4af3c0',area);}
+ function exit(area){if(world.stopNativeDownloadAreaSound48c920===undefined)createNativeDownloadAreaSound(world).stop(area.fieldae8);else call('stopNativeDownloadAreaSound48c920',area.fieldae8);return world.exitNativeArea4af3c0===undefined?createNativeAreaActivation(world).exit(area):call('exitNativeArea4af3c0',area);}
+ function clearBackground(area){for(const key of['fieldc6c','fieldc70','fieldc74','fieldc78','fieldc7c']){const actor=area[key];if(actor!==null&&actor!==0){createNativeFamilyRoomBackgroundDestruction(world).deleteActor(actor,1);area[key]=null;}}}
  function update(area,updateScenePhase){
   const byte=(p,o,value)=>{const memory=nativeRuntimeMemoryFor(p);if(!memory)throw Error('Native Family Room update requires real byte storage.');const b=memory.bytes(p);if(value===undefined)return b[o];b[o]=value;};
   const shell=call('getShlGlobals');byte(shell,1,1);
@@ -33,7 +36,8 @@ export function createNativeFamilyRoomLifecycle(world){
    if(slot===0x7c)return exit(area);
    if(slot===0x54)return 2;
    if(slot===0x3c||slot===0x40)return 1;
-   if(slot===0x84)return createNativeAreaRestoredPets(world).restore(area);
+   if(slot===0x90)return clearBackground(area);
+  if(slot===0x84)return createNativeAreaRestoredPets(world).restore(area);
    if(slot===0x8c)return createNativeFamilyRoomBackground(world).initialize(area);
   }
   return call('invokeUnknownNativeFamilyRoomLifecycle',area,table,slot,...args);

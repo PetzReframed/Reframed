@@ -218,9 +218,14 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   //already written by this call. Padding stays outside the copied pixel rows.
   const channels=destination.bitsPerPixel/8,rowLength=(endX-startX)*channels,copy=new Uint8Array(rowLength*(endY-startY));
   let output=0;
-  for(let row=startY;row<endY;row++)for(let col=startX;col<endX;col++){
+  if(samePalette||(source.bitsPerPixel===24&&channels===3)){
+   // Equal formats copy complete pixel rows; keep the snapshot for overlap.
+   for(let row=startY;row<endY;row++){
+    const sy=sourceY+row,offset=(source.topDown?sy:source.height-1-sy)*source.stride+(sourceX+startX)*channels;
+    copy.set(sourcePixels.subarray(offset,offset+rowLength),output);output+=rowLength;
+   }
+  }else for(let row=startY;row<endY;row++)for(let col=startX;col<endX;col++){
    const sx=sourceX+col,sy=sourceY+row,offset=(source.topDown?sy:source.height-1-sy)*source.stride+sx*(source.bitsPerPixel/8);
-   if(samePalette){copy[output++]=sourcePixels[offset];continue;}
    const colorOffset=source.bitsPerPixel===8?sourcePixels[offset]*4:offset,colorBytes=source.bitsPerPixel===8?source.palette:sourcePixels;
    if(colorOffset+2>=colorBytes.length)throw new RangeError('DIB pixel references an undefined palette entry.');
    const blue=colorBytes[colorOffset],green=colorBytes[colorOffset+1],red=colorBytes[colorOffset+2];

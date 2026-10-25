@@ -1,3 +1,7 @@
+import {createNativeAreaStorage} from '../web/native-area-construction.js';
+import {createNativeMouseSpriteConstruction} from '../web/native-mouse-sprite-construction.js';
+import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../web/native-family-room-lair.js';
+import {castNativeStartupArea} from '../web/native-pet-startup-world-references.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeFrameConstraints} from '../web/native-frame-constraints.js';
@@ -21,6 +25,7 @@ function fixture(){
  };
  return {heap,actor,s,shell,world,raw,events,api:createNativeFrameConstraints(world)};
 }
+test('actual Mouse inside a Lair skips Area-only frame clipping with strict canonical parent RTTI',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},mouse=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),lair=createNativeFamilyRoomLair(world).construct(world.allocateNativePetConstruction(0x3c6c));mouse.execution.field3b64=lair.execution.field3430;const context={drawRect:{left:-100,right:200,top:-300,bottom:400}},before=structuredClone(context);assert.equal(castNativeStartupArea(lair.execution.field3430,world),null);createNativeFrameConstraints(world).constrainFrameUpdateRect(mouse,context);assert.deepEqual(context,before);assert.throws(()=>castNativeStartupArea({field0:{...NATIVE_LAIR_TABLES.host}},world),/unknown Host RTTI/);assert.equal(heap.stackDiagnostics().frames,0);});
 test('active-shell constraint clips mutable working rectangle with live shell calls, leaves actual actor bounds intact',()=>{
  const f=fixture(),context={drawRect:{left:-30,right:-10,top:120,bottom:140}};
  f.api.constrainFrameUpdateRect(f.actor,context);
@@ -88,4 +93,17 @@ test('screen-ball wrapper retains Ballz before live draw-rectangle virtual',()=>
  f.world.invokeUnknownNativeFramePointVirtual=(_actor,_table,slot)=>{assert.equal(slot,0x28);f.s.field3080={changed:true};return {left:9,top:8,right:7,bottom:6};};
  f.world.getGazeBallOffset=(_actor,resource,base,rect,ball)=>{assert.equal(resource,ballz);assert.equal(base,0x31b8);assert.equal(rect.left,9);assert.equal(ball,3);return {x:4,y:5};};
  assert.deepEqual(f.api.invoke(f.actor,table,0xf8,3),{x:4,y:5});
+});
+
+test('actual Mouse ground constraint uses Mouse states and target proximity rather than Pet state exclusions',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2b:0},world={...heap.hostServices,getShlGlobals:()=>shell,getScriptCallbackGlobals:()=>shell},api=createNativeFrameConstraints(world);
+ const actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),target=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),s=actor.execution;
+ const ground=()=>api.invoke(actor,s.field0,0x5c);
+ s.field3d04=1;assert.equal(ground(),1);s.field3d04=2;assert.equal(ground(),0);
+ s.field3d04=7;s.flag3d64=0;assert.equal(ground(),0);s.flag3d64=1;assert.equal(ground(),1);
+ shell.flag2b=1;assert.equal(ground(),0);shell.flag2b=0;
+ const area=createNativeAreaStorage(heap,world.allocateNativePetConstruction(0xaf4),'area');area.field0=NATIVE_AREA_TABLES.root;area.field680=world.allocateNativePetConstruction(4);area.field684=1;heap.writePointer(area.field680,0,target);world.global66a820=area;s.field3dc4=target;s.field3d60=0;s.field3d04=3;
+ const bounds=(a,x,y)=>Object.assign(a.execution,{field140:x,field148:x,field144:y,field14c:y});bounds(target,100,100);
+ for(const [x,y,want]of [[100,51,0],[50,51,1],[150,51,1],[100,50,1]]){bounds(actor,x,y);assert.equal(ground(),want);}
+ for(const slot of [0x18,0x60,0x64,0xe8])assert.equal(api.invoke(actor,s.field0,slot,999),0);
 });

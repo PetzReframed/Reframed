@@ -66,3 +66,33 @@ class PictureFrameEvidence(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+    def test_complete_deletion_body_eh_and_original_impossible_filename_sentinel(self):
+        from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+        root = Path(os.environ['PETZ_GAME_DIR'])
+        pe = pefile.PE(str(root / 'Petz 5.exe'))
+        for address, size, digest in [
+            (0x49f4c0, 0x221, 'c7d0dea65b01f34784bcdbfe59e0779a8651c0b62b993ee534b4c03f2050849e'),
+            (0x5983f0, 0x38, 'b3f72affc1ced7b6a1c74806c2f16d0637bb77d3a61bfeb71e11bdab48282579'),
+            (0x478120, 0x28, '4edfbfb3ad302cdffa8da0a5f09e1231ff3dafc906a70baf79ff3327b07c9aae'),
+        ]:
+            self.assertEqual(sha256(pe.get_data(address - 0x400000, size)).hexdigest(), digest)
+        self.assertEqual(struct.unpack('<8I', pe.get_data(0x1dc228, 32)),
+                         (0xffffffff, 0x5983f0, 0, 0x5983fb, 1, 0x59840c, 0xffffffff, 0x59841d))
+        dis = Cs(CS_ARCH_X86, CS_MODE_32)
+        code = {i.address: (i.mnemonic, i.op_str) for i in dis.disasm(pe.get_data(0x9f4c0, 0x221), 0x49f4c0)}
+        self.assertEqual(code[0x49f5f1], ('movsx', 'ecx, byte ptr [esi + 0x3c78]'))
+        self.assertEqual(code[0x49f5fe], ('cmp', 'ecx, 0x2f30'))
+        for address, target in [(0x49f5ec, 0x477ab0), (0x49f611, 0x478120), (0x49f62c, 0x477fd0), (0x49f63b, 0x477fd0), (0x49f64e, 0x434a70), (0x49f661, 0x434a70), (0x49f6c6, 0x4a6bf0)]:
+            self.assertEqual(code[address], ('call', hex(target)))
+        module = pefile.PE(str(root / 'Resource/Toyz/Yellow Picture Frame.toy'))
+        self.assertEqual(struct.unpack('<I', module.get_data(0x249c, 4))[0], 0x100013a0)
+        imports = {x.address: x.ordinal for lib in module.DIRECTORY_ENTRY_IMPORT for x in lib.imports}
+        exports = {x.ordinal: x.address + 0x400000 for x in pe.DIRECTORY_ENTRY_EXPORT.symbols}
+        wrapper = list(dis.disasm(module.get_data(0x13a0, 43), 0x100013a0))
+        self.assertEqual([i.mnemonic for i in wrapper], ['push','mov','call','lea','call','test','je','push','call','add','mov','pop','ret'])
+        self.assertEqual(wrapper[2].op_str, '0x100013d0')
+        self.assertEqual(wrapper[3].op_str, 'ecx, [esi + 0x4020]')
+        for address, target in [(0x10002384, 0x4058d0), (0x1000237c, 0x463fe0), (0x10002388, 0x49f4c0)]:
+            self.assertEqual(exports[imports[address]], target)
+        self.assertEqual(module.get_data(0x13d0, 6), bytes.fromhex('ff2588230010'))

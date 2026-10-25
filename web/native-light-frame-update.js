@@ -64,7 +64,7 @@ export function createNativeLightFrameUpdate(actor, world) {
   const execution = () => object(actor?.execution, "actor.execution");
   const signed = (state, name) => integer(state[name], name);
   const byte = (state, name) => integer(state[name], name, 0, 255);
-  const word = (state, name) => integer(state[name], name, 0, 0xffffffff);
+  const word = (state, name) => integer(state[name], name, -0x80000000, 0xffffffff) >>> 0;
   const dword = (state, base) => integer(state[`field${base.toString(16)}`],
     `field${base.toString(16)}`, -0x80000000, 0xffffffff);
   const target = state => {

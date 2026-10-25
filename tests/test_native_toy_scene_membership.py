@@ -46,13 +46,14 @@ class ToySceneMembershipEvidence(unittest.TestCase):
 
     def test_shift_hold_wrapper_and_brush_geometry_slots(self):
         evidence=Evidence()
+        self.assertEqual(sha256(evidence.read(0x4a88b0,62)).hexdigest(),'49ffad9afc48169164c33bbc12db832f9f06709f9fe70862c2ddaa1b103bb8a8')
         self.assertEqual(sha256(evidence.read(0x48d230,28)).hexdigest(),'f92a5d86dee34697c17440eba92e68ce33898d868d34600d01db380017b5b74a')
         self.assertEqual(sha256(evidence.read(0x4206c0,14)).hexdigest(),'d99aba3b2612b35f58f6079ca1e58d1bac78b51e27ab50a65a3acace9ad1d9b9')
         self.assertEqual(sha256(evidence.read(0x47f510,23)).hexdigest(),'6f5b169e610077067d4d602b677bac6cafad9bc019279e4b2cee7b894f6c5a4e')
         root=Path(os.environ['PETZ_GAME_DIR']);module=pefile.PE(str(root/'Resource'/'Toyz'/'Blue Dog Brush.toy'));exe=pefile.PE(str(root/'Petz 5.exe'))
         imports={v.address:v.ordinal for d in module.DIRECTORY_ENTRY_IMPORT for v in d.imports};exports={v.ordinal:v.address+0x400000 for v in exe.DIRECTORY_ENTRY_EXPORT.symbols}
-        for slot,target in [(0x28,0x420c10),(0x3c,0x4a8180),(0x40,0x4a82b0),(0x44,0x420840),(0x48,0x4207b0),(0x10c,0x47f510),(0x204,0x420920),(0x18c,0x4206c0),(0x70,0x48d230),(0x10,0x4b2670)]:
+        for slot,target in [(0x224,0x4a88b0),(0x1a0,0x4a7780),(0x28,0x420c10),(0x3c,0x4a8180),(0x40,0x4a82b0),(0x44,0x420840),(0x48,0x4207b0),(0x10c,0x47f510),(0x204,0x420920),(0x18c,0x4206c0),(0x70,0x48d230),(0x10,0x4b2670),(0x240,0x4b2670)]:
             address=struct.unpack('<I',module.get_data(0x249c+slot,4))[0];code=module.get_data(address-0x10000000,6)
             self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]]],target)
-            if slot not in [0x204,0x18c,0x10]:
+            if slot not in [0x224,0x1a0,0x204,0x18c,0x10,0x240]:
                 for table in [0x5b7e28,0x5b88c0,0x5b92d8]:self.assertEqual(struct.unpack('<I',evidence.read(table+slot,4))[0],target)

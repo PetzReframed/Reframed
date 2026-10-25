@@ -559,7 +559,7 @@ test("trait bit descriptor uses its least significant set bit and the shared shi
     assert.equal(draws, bits === 2 || bits === 6 ? 1 : 0);
   }
 });
-test("native newborn sound and alignment request precede region selection without new animation substitutes", () => {
+test("native newborn sound and held-sprite drop request precede region selection", () => {
   const f = fixture(); f.actor.execution.field3310 = -1;
   f.world.pettingAlignmentRequest = (_, ...args) => f.calls.push(["alignment", ...args]);
   f.world.getIsNewborn = () => true;
@@ -568,6 +568,14 @@ test("native newborn sound and alignment request precede region selection withou
   assert(f.calls.some(row => JSON.stringify(row) === '["alignment",-1,666]'));
   assert.deepEqual(f.calls.filter(([name]) => ["sound", "reset", "state"].includes(name)),
     [["sound", 34], ["reset", 1, 5], ["state", 0x34]]);
+});
+
+test('petting held-sprite drop defaults to native attachment dispatch and preserves unknown tables',()=>{
+ const f=fixture();Object.assign(f.actor.execution,{field0:{address:0x5b7e28},field3310:-1,field32fc:null});
+ f.petting.handlePetting();assert.equal(f.actor.stateMachine.field4,52);assert.equal(f.actor.execution.field32fc,null);
+ const g=fixture();Object.assign(g.actor.execution,{field0:{address:7},field3310:-1,field32fc:null});
+ assert.throws(()=>g.petting.handlePetting(),/invokeUnknownNativeScriptSpriteAttachmentVirtual/);
+ assert.deepEqual(g.descriptor().field0,{address:0x5b6888});
 });
 test("failure preserves earlier native side effects and destroys the reached descriptor", () => {
   const f = fixture();

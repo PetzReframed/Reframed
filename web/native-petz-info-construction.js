@@ -1,3 +1,4 @@
+import {NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE} from './native-reference-link.js';
 import { createNativeReferenceLink } from "./native-reference-link.js";
 import { createNativeLnzConstruction } from "./native-lnz-construction.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
@@ -40,7 +41,7 @@ const table = address => Object.freeze({ address });
 export const NATIVE_PETZ_INFO_VTABLES = Object.freeze({
   base: table(0x5b9d70), intermediate: table(0x5b9d80),
   root: table(0x5b9d90), headBase: table(0x5a76d0),
-  head: table(0x5b9da4), reference: table(0x5a79ec), trait: table(0x5a95bc),
+  head: table(0x5b9da4), reference: NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE, trait: table(0x5a95bc),
 });
 
 const fail = name => { throw new Error(`Native PetzInfo construction requires ${name}.`); };

@@ -12,6 +12,8 @@ export function createNativeMouseStateMachine(world,embeddedActor=null){
  const sprite=(...args)=>world.invokeNativeMouseSpriteVirtual===undefined?createNativeMouseStateActivation(world).execute(...args):call('invokeNativeMouseSpriteVirtual',...args);
  function construct(raw){const heap=nativeRuntimeMemoryFor(raw);if(!heap||heap.bytes(raw).length!==0x48)throw Error('Native Mouse state requires shared0x48 allocation.');const v=createNativeHeapRecordViews(heap,raw);v.pointers.add(0);v.pointers.add(0x44);const m=v.record(0,0x48,{unsigned:[0x38,0x3c]});m.field0={address:0x5ab4b4};m.field38=0;m.field3c=0;m.flag40=0;m.flag41=0;m.field4=0;for(let o=12;o<52;o+=4)m[`field${o.toString(16)}`]=0;m.field0=NATIVE_MOUSE_STATE_MACHINE_TABLE;return m;}
  function invoke(m,table,slot,...a){
+  if(slot===0x10&&(table===NATIVE_MOUSE_STATE_MACHINE_TABLE||(embeddedActor&&table===NATIVE_MOUSE_SPRITE_TABLES.state))){const leave=m.flag41,captured=m.field0,enter=m.flag40;return invoke(m,captured,4,enter,leave);} //48fd00..48fd0e
+
   if(embeddedActor&&table===NATIVE_MOUSE_SPRITE_TABLES.state){
    if(slot===0x14)return transition(m,a[0]);
    if(slot===4){const id=m.field4;if(id>=1&&id<=8)return sprite(embeddedActor,embeddedActor.execution.field0,[0x46c,0x470,0x474,0x478,0x47c,0x454,0x458,0x480][id-1],...a);return;}

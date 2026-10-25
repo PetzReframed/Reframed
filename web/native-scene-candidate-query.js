@@ -1,3 +1,5 @@
+import {isNativeFootprintTable} from './native-footprint.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
 import {nativeWeatherParticleKind} from './native-weather-particles.js';
@@ -21,13 +23,18 @@ import {isNativeBreedVtable} from './native-breed-startup-values.js';
 export const NATIVE_PET_SCENE_PREDICATE=Object.freeze({address:0x5a76e0});
 export const NATIVE_SCENE_KIND_PREDICATE=Object.freeze({address:0x5a799c});
 export const NATIVE_CHARACTER_SCENE_PREDICATE=Object.freeze({address:0x5b1538});
+// Cache only positive classifications of canonical immutable EXE identities.
+// Mutable/foreign tables and accessor-backed addresses keep every original
+// classification read. Actor table and unavailable-byte loads remain live.
+const actorTableClasses=new WeakMap();
 export function createNativeSceneCandidateQuery(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw new Error(`Native scene candidates requires ${name}.`);const v=world[name](...args);if(v?.then)throw new Error(`Native scene candidates requires synchronous ${name}.`);return v;};
  const nil=v=>v===null||v===0;
  const signed=v=>{if(!Number.isInteger(v))throw new Error('Native scene candidates requires signed count/flags.');return v|0;};
- const pointers=raw=>nativeRuntimeMemoryFor(raw)?.pointerWords(raw)??raw;
- const at=(raw,index)=>pointers(raw)[index];
- const put=(raw,index,value)=>{pointers(raw)[index]=value;};
+ // Single DWORD accesses need no whole-vector accessor array. The heap still
+ // validates the live owner, alignment and exact view bounds on every access.
+ const at=(raw,index)=>{const heap=nativeRuntimeMemoryFor(raw);return heap?heap.readPointer(raw,index*4):raw[index];};
+ const put=(raw,index,value)=>{const heap=nativeRuntimeMemoryFor(raw);if(heap)heap.writePointer(raw,index*4,value);else raw[index]=value;};
  function allocate(size){const raw=call('allocateNativePetConstruction',Math.max(size>>>0,1));if(!nil(raw)){nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);return raw;}
   const s=call('getRawMemoryErrorState');s.parameter=String(size|0);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native scene candidate allocation failed.'),{nativeCode:s.code,parameter:s.parameter});}
  function reserve(vector,capacity){
@@ -41,10 +48,16 @@ export function createNativeSceneCandidateQuery(world){
   const count=(signed(vector.field4)+1)|0,raw=vector.field0;vector.field4=count;put(raw,count-1,null);put(raw,count-1,read());
  }
  function actorVirtual(actor,slot){
-  const s=actor.execution,table=s.field0,pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
+  const s=actor.execution,table=s.field0,cached=table&&actorTableClasses.get(table);
+  if(cached)return slot===0x68?s.flag1c8:slot===0x1c?cached.mouse:slot===0xc?cached.character:cached.pet;
+  const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
-  const known=mouse||table===NATIVE_HART_TABLES.root||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table)||pet||[0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(table?.address)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table);
-  if(known)return slot===0x68?s.flag1c8:slot===0x1c?Number(mouse):slot===0xc?Number(mouse||pet||table?.address===0x5b7648):Number(pet);
+  const known=isNativeFootprintTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root||mouse||table===NATIVE_HART_TABLES.root||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table)||pet||[0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(table?.address)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table);
+  if(known){
+   const canonical=mouse||table===NATIVE_BANNER_SPRITE_TABLES.root||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeCaseTable(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table);
+   if(canonical&&Object.isFrozen(table))actorTableClasses.set(table,{pet:Number(pet),mouse:Number(mouse),character:Number(mouse||pet||table.address===0x5b7648)});
+   return slot===0x68?s.flag1c8:slot===0x1c?Number(mouse):slot===0xc?Number(mouse||pet||table?.address===0x5b7648):Number(pet);
+  }
   return call('invokeNativeSceneCandidateActorVirtual',actor,table,slot);
  }
  function predicate(filter,actor){

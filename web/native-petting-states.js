@@ -1,7 +1,16 @@
 import { randomSample } from "./goal-selection.js";
 import { createNativePetting } from "./native-petting.js";
 import { createNativeStackScheduling } from "./native-stack-scheduling.js";
-import { createNativeReferenceLink } from "./native-reference-link.js";
+import { createNativeReferenceLink,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE } from "./native-reference-link.js";
+import {createNativePetGoalPause} from './native-pet-goal-pause.js';
+import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
+import {createNativeFrameUpdate} from './native-frame-update.js';
+import {createNativePetAlertActions} from './native-pet-alert-actions.js';
+import {createNativeDeviceControl} from './native-device-control.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
+import {createNativePetRelativePoint} from './native-pet-relative-point.js';
+import {createNativePetState} from './native-pet-state.js';
 
 // StatePetting::Execute 4d4320..4d5238, tables 4d5238/4d5248;
 // StateMayEndPetting::Execute 4d5300..4d553d, table 4d5540;
@@ -16,23 +25,17 @@ import { createNativeReferenceLink } from "./native-reference-link.js";
 // dispatchPettingState(state,enter,exit) handles 34..37; false means that the
 // real state dispatcher must supply an executor outside this petting cycle.
 //
-// Required host effects are named after recovered virtuals, not no-op defaults:
-// getIsNewborn, mapAndPlayPetSound, setPurring, lookAtUser/lookForward/
-// lookAtRandomPoint, eyesNormal/eyesClosed/eyesPleased/eyesWideOpen/eyesSad/resetEyelids,
-// getTraitValue2(self,trait), incrementTraitValue3(self,trait,delta),
-// mapTraitToRange(trait,min,max), canGoToSleepAfterPetting,
-// resetStack(1,5), getCursorSprite, getSpriteLocation(target),
-// getOtherSuitablePet(reference,-1), getEmptySprite, pushEvent(peer,event,a,b),
-// setHeadTracking(enabled,target,mode,duration,flag). These remain explicit
-// native-subsystem boundaries; providing mocks does NOT make a live runtime.
-// Contact/HandlePetting are reconstructed in native-petting*.js; live geometry,
-// cursor ownership and GoalManager consumers still belong to the host runtime.
+// Defaults compose native age checks, cue/purr selection, gaze/eyelids, trait
+// reads, peer selection and frame playback. IncrementTraitValue3 is the original
+// RET12 body. Named world callbacks may supply alternate virtual dispatch.
+// Remaining reached boundaries include random gaze, sleep transition,
+// peer-event delivery and the surrounding goal/plan consumers.
 //
 // getScriptCallbackGlobals returns live shell backing: field30, flag2da,
-// field2c8 (current petted actor), field2cc (native sound object with float
-// field1c). setPettingSoundRate(actor,sound,rate) owns original 52e620 effects;
-// pettingSoundCommand7(actor,sound) owns 52e6c0. No success or audio state is
-// invented. getNextPetState optionally overrides StateMachine::GetNextState;
+// field2c8 (current petted actor), field2cc (MMouse.VxD device controller;
+// field1c holds float32 bits). DeviceIoControl52e620/52e6c0 use the native
+// device-control adapter; a null device handle follows the original early exit.
+// getNextPetState optionally overrides StateMachine::GetNextState;
 // otherwise actor.stateMachine.field8 is its exact backing.
 // StateMayEndPetting owns execution.field4a6c (entry mode snapshot). It selects
 // cues from that snapshot AFTER possibly decreasing the current mode history.
@@ -41,7 +44,7 @@ import { createNativeReferenceLink } from "./native-reference-link.js";
 // real goal/plan registry effects. It never invents a goal or marks the pet idle.
 const NEUTRALS = { 2: [116, 47], 3: [116, 49], 4: [67, 25],
   12: [24, -1], 22: [61, 53], 23: [118, 52] };
-const SLOW_SOUND_RATE = Math.fround(0.6);
+const SLOW_DEVICE_RATE = Math.fround(0.6);
 
 export function createNativePettingStates(actor, world) {
   const petting = createNativePetting(actor, world);
@@ -67,7 +70,24 @@ export function createNativePettingStates(actor, world) {
     if (value && typeof value.then === "function") fail(`synchronous ${name}`);
     return value;
   };
-  const call = (name, ...args) => invoke(name, actor, ...args);
+  const call = (name, ...args) => {
+    if(world[name]===undefined){
+      if(name==='getIsNewborn')return createNativePetGoalPause(world).child(actor,actor.execution.field0,0x47c);
+      if(name==='popPetScript')return createNativeFrameUpdate(actor,world).popPetScript(...args);
+      if(name==='mapAndPlayPetSound')return createNativePetAlertActions(world).invoke(actor,actor.execution.field0,0x820,...args);
+      if(name==='setPurring')return createNativePetAlertActions(world).purr(actor,...args);
+      if(name==='setPettingDeviceRate')return createNativeDeviceControl(world).setRate(...args);
+      if(name==='pettingDeviceCommand7')return createNativeDeviceControl(world).command7(...args);
+      if(name==='getOtherSuitablePet')return createNativeScriptSpriteSelection(world).invoke(actor,actor.execution.field0,0x424,...args);
+      if(name==='getSpriteLocation')return createNativePetRelativePoint(world).getPettingRelativePoint(actor,...args);
+      if(name==='newState')return createNativePetState(actor,world).newState(...args);
+      const traits={mapTraitToRange:0x410,getTraitValue2:0x414,incrementTraitValue3:0x41c};
+      if(Object.hasOwn(traits,name))return createNativePetStateVirtuals(world).invoke(actor,actor.execution.field0,traits[name],...args);
+      const slots={lookAtUser:0x3b0,lookForward:0x3ac,eyesNormal:0x3b8,eyesClosed:0x3bc,eyesWideOpen:0x3c0,eyesSad:0x3c4,eyesPleased:0x3cc,resetEyelids:0x3b4,setHeadTracking:0xdc};
+      if(Object.hasOwn(slots,name))return createNativePetStateVirtuals(world).invoke(actor,actor.execution.field0,slots[name],...args);
+    }
+    return invoke(name, actor, ...args);
+  };
   const virtual = (name, ...args) => world?.[name] === undefined && typeof petting[name] === "function"
     ? petting[name](...args) : call(name, ...args);
   const state = () => record(actor?.execution, "actor.execution");
@@ -99,7 +119,7 @@ export function createNativePettingStates(actor, world) {
   };
 
   function notifyPeer() {
-    const reference = { field0: { address: 0x5b63b4 }, fieldc: null };
+    const reference = { field0:NATIVE_CHARACTER_REFERENCE_LINK_VTABLE, fieldc: null };
     reference.field4 = reference;
     reference.field8 = reference;
     try {
@@ -132,10 +152,10 @@ export function createNativePettingStates(actor, world) {
   // Returns true only when native CanGoToSleepAfterPetting causes an early exit.
   function ongoingEffects() {
     if (lowByte(shell().flag2da, "shell.flag2da")) {
-      const rate = record(shell().field2cc, "shell.field2cc").field1c;
-      if (typeof rate !== "number") fail("sound.field1c");
+      const controller=record(shell().field2cc, "shell.field2cc"),rate=nativeRuntimeMemoryFor(controller)?createNativeDeviceControl(world).readRate(controller):controller.field1c;
+      if (typeof rate !== "number") fail("device.field1c");
       // x87 unordered comparisons have C3 set: native treats NaN like equality.
-      if (rate !== SLOW_SOUND_RATE && !Number.isNaN(rate)) call("setPettingSoundRate", shell().field2cc, SLOW_SOUND_RATE);
+      if (rate !== SLOW_DEVICE_RATE && !Number.isNaN(rate)) call("setPettingDeviceRate", shell().field2cc, SLOW_DEVICE_RATE);
       if (!boolean("getIsNewborn") && species() === 0 && chance(1)) {
         if (read("field3e9c") === 0) {
           call("setPurring", signed(call("getTraitValue2", actor, 1), "trait 1") >= 50 ? 2 : 1);
@@ -185,11 +205,11 @@ export function createNativePettingStates(actor, world) {
         if (read("field4b90") > 900 && chance(10) && boolean("canGoToSleepAfterPetting")) return true;
       }
     } else {
-      const rate = record(shell().field2cc, "shell.field2cc").field1c;
-      if (typeof rate !== "number") fail("sound.field1c");
-      if (rate === SLOW_SOUND_RATE || Number.isNaN(rate)) {
-        call("setPettingSoundRate", shell().field2cc, 1);
-        call("pettingSoundCommand7", shell().field2cc);
+      const controller=record(shell().field2cc, "shell.field2cc"),rate=nativeRuntimeMemoryFor(controller)?createNativeDeviceControl(world).readRate(controller):controller.field1c;
+      if (typeof rate !== "number") fail("device.field1c");
+      if (rate === SLOW_DEVICE_RATE || Number.isNaN(rate)) {
+        call("setPettingDeviceRate", shell().field2cc, 1);
+        call("pettingDeviceCommand7", shell().field2cc);
       }
     }
     return false;

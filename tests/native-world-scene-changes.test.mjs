@@ -1,3 +1,7 @@
+import {createNativeFootprint} from '../web/native-footprint.js';
+import {createNativePetUtilitySprites} from '../web/native-pet-utility-sprites.js';
+import {createNativeMouseSpriteConstruction} from '../web/native-mouse-sprite-construction.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from '../web/native-banner-sprite-construction.js';
 import {NATIVE_HART_TABLES} from '../web/native-hart-construction.js';
 import {NATIVE_WEATHER_PARTICLE_TABLES} from '../web/native-weather-particles.js';
 import {NATIVE_WEATHER_SPRITE_TABLES} from '../web/native-weather-sprite-construction.js';
@@ -78,3 +82,15 @@ test('Family Room and Case owners use native screening and preserve captured del
   a.execution.field0={...table};a.execution.flag1c8=0;delete f.world.invokeNativeWorldSceneChangeVirtual;assert.throws(f.run,/invokeNativeWorldSceneChangeVirtual/);
  }
 });
+
+test('canonical Banner screens unavailable flag without accepting a forged table',()=>{
+ const f=fixture(),banner=actor(101,0);banner.execution.field0=NATIVE_BANNER_SPRITE_TABLES.root;f.manager.field4c=[banner];f.manager.field50=1;f.run();
+ banner.execution.field0={...NATIVE_BANNER_SPRITE_TABLES.root};assert.throws(f.run,/invokeNativeWorldSceneChangeVirtual/);
+});
+
+test('constructed live Mouse is screened without a deleting callback or leaked temporary vector',()=>{const f=fixture(),mouse=createNativeMouseSpriteConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3dd4)),before=f.heap.diagnostics().heapAllocations;f.manager.field4c=[mouse];f.manager.field50=1;f.run();assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(mouse.execution.flag1c8,0);assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+test('scene retirement deletes a real canonical Utility owner and its retained duplicate references exactly once',()=>{const f=fixture();Object.assign(f.world,{getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:f.manager,resolveReferenceLinkHead:(a,n)=>a.execution['field'+n.toString(16)]});const a=createNativePetUtilitySprites(null,f.world).construct(f.world.allocateNativePetConstruction(0x3c6c),1);a.execution.flag1c8=1;f.manager.field4c=[a,a];f.manager.field50=2;f.run();assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.events.filter(row=>row[0]==='free'&&row[1]===0x3c6c).length,1);});
+test('scene deleting default rejects copied canonical roots without freeing actor ownership',()=>{const f=fixture();Object.assign(f.world,{getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:f.manager,resolveReferenceLinkHead:(a,n)=>a.execution['field'+n.toString(16)]});const a=createNativePetUtilitySprites(null,f.world).construct(f.world.allocateNativePetConstruction(0x3c6c),1);const forged={field130:a.field130,execution:{field0:{...a.execution.field0},flag1c8:1,field3c60:a.execution.field3c60}};f.manager.field4c=[forged];f.manager.field50=1;assert.throws(f.run,/recovered captured table/);assert.equal(f.heap.bytes(a).length,0x3c6c);});
+
+test('scene task keeps FootSprite scalar destruction on its existing canonical route',()=>{const f=fixture();Object.assign(f.world,{getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:f.manager,resolveReferenceLinkHead:(a,n)=>a.execution['field'+n.toString(16)]});const a=createNativeFootprint(f.world).construct(f.world.allocateNativePetConstruction(0x3c6c),1);a.execution.flag1c8=1;f.manager.field4c=[a,a];f.manager.field50=2;const task=createNativeWorldSceneChanges(f.world).resolveWorldSceneChangesTask(f.manager);assert.equal(task.next().done,true);assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.events.filter(row=>row[0]==='free'&&row[1]===0x3c6c).length,1);});

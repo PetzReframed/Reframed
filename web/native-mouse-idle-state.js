@@ -1,5 +1,25 @@
+import {createNativeMouseTraitMapping} from './native-mouse-trait-mapping.js';
+import {createNativeStackReset} from './native-stack-reset.js';
+import {createNativeMouseActivity} from './native-mouse-activity.js';
+import {createNativeMouseProximity} from './native-mouse-proximity.js';
+import {createNativeMousePetProximity} from './native-mouse-pet-proximity.js';
+import {createNativeMouseTargetSelection} from './native-mouse-target-selection.js';
+import {createNativePetGoalPause} from './native-pet-goal-pause.js';
+import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
+import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
+import {createNativeLairPhases} from './native-lair-phases.js';
+import {NATIVE_LAIR_TABLES,isNativeLairTable} from './native-family-room-lair.js';
+import {createNativeMouseTarget} from './native-mouse-target.js';
+import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
+import {createNativeAlpoDrawPoint,isNativeAlpoDrawPointTable} from './native-alpo-draw-point.js';
+import {createNativeStoredActions} from './native-stored-actions.js';
+import {createNativePetCandidateSelection} from './native-pet-candidate-selection.js';
+import {createNativePetStateGaze} from './native-pet-state-gaze.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativeAdjectivePredicate,NATIVE_ADJECTIVE_PREDICATE_TABLE} from './native-adjective-predicate.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
@@ -12,6 +32,31 @@ export function createNativeMouseIdleState(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Mouse idle requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Mouse idle requires synchronous ${name}.`);return r;},nil=x=>x===0||x===null,low=x=>(Number(x)&255)!==0;
  const state=a=>a.execution??a,invoke=(a,t,slot,...args)=>{
   if(world.invokeNativeMouseActivationVirtual!==undefined)return call('invokeNativeMouseActivationVirtual',a,t,slot,...args);
+  if((t?.address??t)===0x5a95bc)return createNativePetBiorhythmUpdate(world).traitVirtual(a,t,slot,...args);
+  if(t===NATIVE_LAIR_TABLES.host&&slot===0x14){const heap=nativeRuntimeMemoryFor(a);if(!heap)throw Error('Native Mouse Lair admission requires shared Host.');const owner=createNativeActorStorage(heap,heap.owner(a));if(owner.execution.field3430!==a||!isNativeLairTable(owner.execution.field0))throw Error('Native Mouse Lair admission requires canonical embedded Host owner.');return createNativeLairPhases(world).invokeHost(owner,t,slot,...args);}
+  if(t===NATIVE_MOUSE_SPRITE_TABLES.root){
+   if(slot===0x4b0)return createNativeMouseTraitMapping(world).map(a,...args);
+   if(slot===0x84)return createNativeStackReset(a,world).resetScriptStack(...args);
+   if(slot===0x4b4)return createNativeMouseTraitMapping(world).atLeastHalf(a,...args);
+   if(slot===0x4a0)return createNativeMouseActivity(world).canActivate(a);
+   if(slot===0x45c)return createNativeMouseActivity(world).otherMouse(a);
+   if(slot===0x484)return createNativeMouseProximity(world).nearby(a,...args);
+   if(slot===0x488)return createNativeMouseProximity(world).close(a,...args);
+   if(slot===0x48c)return createNativeMousePetProximity(world).evaluate(a);
+   if(slot===0x49c)return createNativeMouseTargetSelection(world).select(a);
+   if(slot===0x2b8)return createNativePetGoalPause(world).child(a,t,slot,...args);
+   if(slot===0x364||slot===0x318)return createNativePetLocomotionVirtuals(world).invoke(a,t,slot,...args);
+   if(slot===0x4a4)return createNativeMouseTarget(world).target(a);
+   if(slot===0x4ac)return createNativeMouseTarget(world).index();
+   if(slot===0xdc)return createNativePetStateGaze(a,world).setGaze(...args);
+   if(slot===0xac)return createNativeStoredActions(a,world).pushStoredAction(...args);
+   if(slot===0x380)return createNativePetCandidateSelection(world).select(...args);
+  }
+  if(slot===0x34&&isNativeAlpoDrawPointTable(t)){const p=createNativeFramePointVirtuals(world).invoke(a,t,slot);args[0].field0=p.x;args[0].field4=p.y;return args[0];}
+  if(slot===0x38&&isNativeAlpoDrawPointTable(t))return createNativeAlpoDrawPoint(a,world).setDrawPoint(...args);
+  if(isNativeFamilyRoomAreaTable(t)&&slot===0xd0)return createNativeMouseTarget(world).hosts();
+  // Family Room.env+e4 imports false4b2670; +e8 is its true100034e0.
+  if(isNativeFamilyRoomAreaTable(t)&&(slot===0xe4||slot===0xe8))return Number(slot===0xe8);
   if(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib){
    if(slot===0xe4||slot===0xe8)return 0; //4b2670 XOR AL,AL; RET
    if(slot===0xd0){const heap=nativeRuntimeMemoryFor(a),views=createNativeHeapRecordViews(heap,heap.owner(a));views.pointers.add(0x680);return views.record(0x680,12);}
@@ -24,7 +69,7 @@ export function createNativeMouseIdleState(world){
   if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==0x78)throw Error('Native Mouse idle requires shared actor and0x78 stack bytes.');
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),point=o=>views.record(o,8),v=(slot,...args)=>invoke(actor,s.field0,slot,...args),links=createNativeReferenceLink(world);
   let vector=null,predicate=null;
-  const local=new Proxy(world,{get(w,k){if(k==='invokeNativeSceneCandidatePredicate')return (r,t,slot,...a)=>t===NATIVE_ADJECTIVE_PREDICATE_TABLE?predicates.invoke(r,t,slot,...a):call(k,r,t,slot,...a);return Reflect.get(w,k);}}),predicates=createNativeAdjectivePredicate(local);
+  const local=new Proxy(world,{get(w,k){if(k==='invokeNativeAdjectivePredicateActorVirtual')return createNativePetSocialObjects(world).actorVirtual;if(k==='invokeNativeSceneCandidatePredicate')return (r,t,slot,...a)=>t===NATIVE_ADJECTIVE_PREDICATE_TABLE?predicates.invoke(r,t,slot,...a):call(k,r,t,slot,...a);return Reflect.get(w,k);}}),predicates=createNativeAdjectivePredicate(local);
   function dispose(){if(predicate){const p=predicate;predicate=null;try{predicates.destroy(p);}catch(e){if(Number.isInteger(e?.nativeCode)&&vector&&!nil(vector.field0)){call('freeNativePetConstruction',vector.field0);vector=null;}throw e;}}if(vector){const p=vector.field0;vector=null;if(!nil(p))call('freeNativePetConstruction',p);}}
   const change=id=>createNativeMouseStateActivation(world).change(actor,id);
   function trait(index,slot,...args){const backing=heap.readPointer(actor,0x3d4c),tv=createNativeHeapRecordViews(heap,backing);tv.pointers.add(index*44);const t=tv.record(index*44,44);return invoke(t,t.field0,slot,...args);}
@@ -76,5 +121,5 @@ export function createNativeMouseIdleState(world){
   }
   try{run();heap.releaseStackStorage(raw);}catch(e){if(Number.isInteger(e?.nativeCode)){dispose();heap.releaseStackStorage(raw);}throw e;}
  }
- return{execute};
+ return{execute,invoke};
 }

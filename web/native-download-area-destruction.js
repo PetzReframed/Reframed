@@ -1,3 +1,4 @@
+import {createNativeLedgeDestruction} from './native-ledge-destruction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES} from './native-download-area-construction.js';
 import {createNativeAreaConstruction} from './native-area-construction.js';
@@ -20,7 +21,7 @@ export function createNativeDownloadAreaDestruction(world){
   let state=2;
   try{
    const count=area.field65c,storage=area.field658;
-   for(let i=0;i<count;i++){const target=heap.readPointer(storage,i*4);if(!nil(target)){call('invokeNativeDownloadAreaOwnedDestructor',target,target.field0,8,1);heap.writePointer(storage,i*4,null);}}
+   for(let i=0;i<count;i++){const target=heap.readPointer(storage,i*4);if(!nil(target)){use('invokeNativeDownloadAreaOwnedDestructor',(...args)=>createNativeLedgeDestruction(world).invoke(...args),target,target.field0,8,1);heap.writePointer(storage,i*4,null);}}
    const map=area.fieldc28;
    if(!nil(map)){
     const captured=map.field0;

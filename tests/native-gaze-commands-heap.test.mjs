@@ -1,3 +1,4 @@
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
 import {createNativeGazeCommands} from '../web/native-gaze-commands.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,3 +33,5 @@ test('look-forward preserves callback order and leaves reference intact when hea
  assert.throws(()=>createNativeGazeCommands(f.actor,f.world).execute(0x4000001e,()=>assert.fail(),{}),/native consumer/);
  assert.deepEqual(events,['reset','head']);assert.equal(f.ref.fieldc,target);
 });
+
+test('constructed Mouse look-forward dispatches inherited eyes and head methods with actual fudger storage',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),s=actor.execution;s.field3040=19;s.field303c=2;s.flag3034=1;const before=heap.diagnostics().heapAllocations;for(const key of['0x408','0x4c0','0x910','0x9c8'])actor.fudgers[key].field10=37;assert.equal(createNativeGazeCommands(actor,world).execute(0x4000001e,()=>assert.fail('no operands'),{}),true);assert.equal(s.field303c,19);assert.equal(s.field3240,1);assert.equal(s.flag3034,0);for(const key of['0x408','0x4c0','0x910','0x9c8'])assert.equal(actor.fudgers[key].field10,0);assert.equal(heap.diagnostics().heapAllocations,before);s.field0={address:0x1234};assert.throws(()=>createNativeGazeCommands(actor,world).execute(0x4000001e,()=>assert.fail(),{}),/table 1234 slot c8/);});

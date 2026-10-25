@@ -7,6 +7,20 @@ from petz.assets import PeFile
 
 @unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR")
 class NativePetStateDispatchEvidence(unittest.TestCase):
+    def test_inactive_continuation_virtuals(self):
+        import struct
+        pe = PeFile(Path(os.environ['PETZ_GAME_DIR']) / 'Petz 5.exe')
+        def read(address, size):
+            offset = pe.rva_offset(address - 0x400000, size)
+            return pe.data[offset:offset + size]
+        self.assertEqual(struct.unpack('<I', read(0x5be128 + 4, 4))[0], 0x505320)
+        self.assertEqual(sha256(read(0x59d720, 10)).hexdigest(),
+                         '9207ba85a7085ed6ad554627d64177b9acc6d0aa990530cd0e225131068cb941')
+        for slot, address in [(0x38,0x4a80a0),(0x84,0x57f980),(0xbc,0x480a60),
+                              (0x420,0x4b8d30),(0x3b0,0x4b7420),(0x318,0x4b5130),
+                              (0x4a0,0x4d35d0),(0x90,0x481340),(0xdc,0x481a40),(0x8b8,0x57d400)]:
+            self.assertEqual(struct.unpack('<I', read(0x5b88c0 + slot, 4))[0], address)
+
     def test_dispatch_and_startup_state_bodies(self):
         pe = PeFile(Path(os.environ["PETZ_GAME_DIR"]) / "Petz 5.exe")
         self.assertEqual(sha256(pe.data).hexdigest(), "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab")

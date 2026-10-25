@@ -1,3 +1,9 @@
+import {createNativePetRelativePoint} from './native-pet-relative-point.js';
+import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
+import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
+import {createNativePetAlertActions} from './native-pet-alert-actions.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
@@ -29,7 +35,12 @@ export function createNativePetUserTugging(world) {
     return value;
   };
   function invoke(actor, table, slot, ...args) {
+    if (slot === 0x224 && nativeFamilyRoomToyKind(table)==='brush') return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
     if (known(table)) {
+      if (slot === 0x318) return createNativePetRelativePoint(world).relativePoint(actor,...args);
+      if (slot === 0x328 || slot === 0x18c) return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
+      if (slot === 0x3a0) return createNativeScriptSpriteAttachment(world).invoke(actor,table,slot,...args);
+      if (slot === 0x820) return createNativePetAlertActions(world).invoke(actor,table,slot,...args);
       if (slot === 0x100) return actor.execution.field32fc;
       if (slot === 0x26c) {
         const target = args[0]; if (nil(target)) return false;
@@ -67,7 +78,7 @@ export function createNativePetUserTugging(world) {
     let physical = false;
     const host = s.field3b64;
     if (!nil(host)) {
-      const alpo = host.field0 === NATIVE_AREA_TABLES.root || host.field0 === NATIVE_AREA_TABLES.crib
+      const alpo = host.field0 === NATIVE_AREA_TABLES.root || host.field0 === NATIVE_AREA_TABLES.crib || isNativeFamilyRoomAreaTable(host.field0)
         ? null : call('castNativeHost', actor, host, 'AlpoSprite');
       if (!nil(alpo)) physical = truth(invoke(alpo, alpo.execution.field0, 0x240));
     }

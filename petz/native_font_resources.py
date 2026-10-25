@@ -12,7 +12,7 @@ import unicodedata
 from ctypes import wintypes as w
 
 
-def native_font_resource_packet(sizes=(0, 1, 2, 3), styles=(0, 1, 2, 3), *, splash=False):
+def native_font_resource_packet(sizes=(0, 1, 2, 3), styles=(0, 1, 2, 3), *, splash=False, banner=False):
     if os.name != 'nt':
         raise RuntimeError('Native font conversion requires Windows GDI')
     g = ctypes.WinDLL('gdi32', use_last_error=True)
@@ -45,6 +45,11 @@ def native_font_resource_packet(sizes=(0, 1, 2, 3), styles=(0, 1, 2, 3), *, spla
             for style in styles:
                 if style not in range(4): raise ValueError('Native font style must contain only weight/italic bits')
                 requests.append((size,style,height,face,0,False))
+        if banner:
+            # Banner fitting requests style zero and shrinks 24 through 12.
+            for height in range(24, 11, -1):
+                request=(-height,0,height,'MS Sans Serif' if height<=16 else 'Times New Roman',0,False)
+                if request not in requests: requests.append(request)
         if splash:
             requests.extend((0,0,height,'MS Sans Serif' if height==-12 else 'SmallFonts',32,True) for height in range(-12,-3))
         for size,style,height,face,pitch,is_splash in requests:
@@ -128,11 +133,13 @@ if __name__ == '__main__':
     parser.add_argument('--output',type=Path,default=Path('assets/native-fonts.json'))
     parser.add_argument('--full',action='store_true',help='Convert all four native sizes and all four weight/italic combinations')
     parser.add_argument('--negative-size',type=int,action='append',default=[],help='Explicit additional negative native size selector (e.g. -18)')
+    parser.add_argument('--banner',action='store_true',help='Include native Banner fitting heights 24 through 12, style zero')
+    parser.add_argument('--splash',action='store_true',help='Include splash profiles together with gameplay fonts')
     parser.add_argument("--splash-only",action="store_true",help="Convert original splash LOGFONT profiles; supply a separate output path")
     args=parser.parse_args()
     if any(n>=0 for n in args.negative_size): parser.error('--negative-size must be negative')
-    if args.splash_only and (args.full or args.negative_size or args.output==Path('assets/native-fonts.json')): parser.error('--splash-only requires a separate --output and no other profile selectors')
-    packet=(native_font_resource_packet(sizes=(),styles=(),splash=True) if args.splash_only else native_font_resource_packet(tuple(dict.fromkeys((0,1,2,3) if args.full else (0,1)))+tuple(args.negative_size),(0,1,2,3) if args.full else (1,)))
+    if args.splash_only and (args.full or args.negative_size or args.banner or args.splash or args.output==Path('assets/native-fonts.json')): parser.error('--splash-only requires a separate --output and no other profile selectors')
+    packet=(native_font_resource_packet(sizes=(),styles=(),splash=True) if args.splash_only else native_font_resource_packet(tuple(dict.fromkeys((0,1,2,3) if args.full else (0,1)))+tuple(args.negative_size),(0,1,2,3) if args.full else (1,),banner=args.banner,splash=args.splash))
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(packet,separators=(',',':')),encoding='utf-8')
     print(f"Converted {len(packet['fonts'])} owned GDI font profiles to {args.output}")

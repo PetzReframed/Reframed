@@ -1,3 +1,6 @@
+import {createNativeSceneMembership} from './native-scene-membership.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {createNativeAreaWeather} from './native-area-weather.js';
 import {createNativeAreaAnimation} from './native-area-animation.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
@@ -11,6 +14,7 @@ import { castNativeStartupArea } from './native-pet-startup-world-references.js'
 export function createNativeAreaUpdate(world, updateScenePhase) {
   const fail = name => { throw new Error(`Native Area update requires ${name}.`); };
   const call = (name, ...args) => {
+    if (name === 'addPetUpdateAccessory' && world[name] === undefined) return createNativeSceneMembership(world).addToCurrent(...args);
     if (name === 'updateNativeAreaVideo' && world[name] === undefined) return createNativeAreaWeather(world).update(...args);
     if (name === 'updateNativeAreaAnimation' && world[name] === undefined) return createNativeAreaAnimation(world).update(...args);
     if (typeof world[name] !== 'function') fail(name);
@@ -31,8 +35,11 @@ export function createNativeAreaUpdate(world, updateScenePhase) {
     if (world.global66a240 === undefined) fail('global66a240');
     return world.global66a240; //4b3c80 reloads the actual global each call.
   };
-  const invoke = (actor, slot, ...args) => call('invokeNativeAreaUpdateVirtual',
-    actor, actor.execution.field0, slot, ...args);
+  const invoke = (actor, slot, ...args) => {
+    const table=actor.execution.field0;
+    if(world.invokeNativeAreaUpdateVirtual===undefined&&table===NATIVE_BANNER_SPRITE_TABLES.root&&slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);
+    return call('invokeNativeAreaUpdateVirtual',actor,table,slot,...args);
+  };
   function runUpdate(area) {
     const option = new Int32Array(1);
     updateScenePhase(area, 8);

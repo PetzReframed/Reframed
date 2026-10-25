@@ -2,6 +2,17 @@ import hashlib,os,struct,unittest
 from tests import test_native_breed_startup_values as evidence
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR')
 class PetStateLocomotionEvidence(unittest.TestCase):
+ def test_case_avoidance_body_captured_rng_and_byte_arithmetic(self):
+  evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe
+  code=exe.get_data(0x525770-0x400000,364)
+  self.assertEqual(hashlib.sha256(code).hexdigest(),'a228e8d9b2beccc71b9ce6e1a9b109604d071265f5c1c4632022b741698491ce')
+  instructions={i.address:(i.mnemonic,i.op_str) for i in evidence.NativeBreedStartupValuesTests.dis.disasm(code,0x525770)}
+  for address,expected in {0x525776:('mov','ebp, dword ptr [0x5a73a8]'),0x525841:('jle','0x52584c'),0x525862:('and','al, 0xc4'),0x525891:('jg','0x525897'),0x5258b6:('mov','edi, dword ptr [esi]'),0x5258d0:('and','al, 0xfe')}.items():self.assertEqual(instructions[address],expected)
+ def test_viewport_proxy_target_branch_and_cursor_speed(self):
+  evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe
+  for start,end,digest in [(0x525193,0x525289,'238c05daa20164c75ea8c9b3a99ebb182e81197c2a47e9b513810ca75ea07b93'),(0x525621,0x52563c,'65f3318238288334218c71e722fa635882046bb08ebbb8d88f42610784f1a2e7')]:
+   self.assertEqual(hashlib.sha256(exe.get_data(start-0x400000,end-start)).hexdigest(),digest)
+  self.assertEqual(struct.unpack('<I',exe.get_data(0x5b64c8+0x27c-0x400000,4))[0],0x420b50)
  def test_relative_turn_transition_branch(self):
   evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe
   self.assertEqual(hashlib.sha256(exe.get_data(0x526688-0x400000,95)).hexdigest(),'48d09da39ec5b361223e82d2537f6c2db8e13e06308d5417e08b653a3c3426d7')
@@ -40,3 +51,17 @@ class PetStateLocomotionEvidence(unittest.TestCase):
   evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe
   self.assertEqual(next(x.address for x in exe.DIRECTORY_ENTRY_EXPORT.symbols if x.ordinal==4905),0x20b50)
   self.assertEqual(hashlib.sha256(exe.get_data(0x20b50,7)).hexdigest(),'906bc61c464ecb4df5ee4011ef2e725e0f32da09a84de1d053a790ebde1a2575')
+
+ def test_mouse_door_case_lair_exact_target_speed_slots(self):
+  evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe
+  for table in [0x5b7124,0x5bad18,0x5ba5c8,0x5b0ac0]:self.assertEqual(struct.unpack('<I',exe.get_data(table+0x27c-0x400000,4))[0],0x420b50)
+  self.assertEqual(exe.get_data(0x20b50,7),bytes.fromhex('dd81d03b0000c3'))
+
+ def test_case_overlap_full_gate_rectangle_and_rng_capture_block(self):
+  evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe
+  read=lambda a,n:exe.get_data(a-0x400000,n)
+  self.assertEqual(hashlib.sha256(read(0x52569f,0x119)).hexdigest(),'3b161a35928e0786cf9e86dd2da23b701c7a47993555efde01af988c4b8e75d6')
+  self.assertEqual(struct.unpack('<I',read(0x5ba5c8+0x28,4))[0],0x420c10)
+  self.assertEqual(read(0x420c10,7),bytes.fromhex('8d8140010000c3'))
+  self.assertEqual(read(0x525770,6),bytes.fromhex('8a86c43d0000'))
+  self.assertEqual(read(0x525776,6),bytes.fromhex('8b2da8735a00'))

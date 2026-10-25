@@ -177,3 +177,44 @@ test('SRCCOPY BitBlt clips source extents like Windows GDI and retains uncovered
  for(const [[x,y],expected]of cases){f.api.bitmapPixels(destination).fill(99);assert.equal(h.bitBlt(d,0,0,4,3,s,x,y,0xcc0020),true);assert.deepEqual([...f.api.bitmapPixels(destination)],expected);}
  assert.throws(()=>h.stretchBlt(d,0,0,4,3,s,0,0,4,3,0xcc0020),/out-of-bounds/);h.selectObject(s,oldS);h.selectObject(d,oldD);h.deleteObject(source);h.deleteObject(destination);h.deleteDC(s);h.deleteDC(d);
 });
+
+
+test('matching-format row copies preserve clipped pixels, both row orientations, padding and two-axis overlap',()=>{
+ for(const bits of [8,24])for(const sourceSign of [-1,1])for(const destinationSign of [-1,1])for(const shared of [false,true]){
+  if(shared&&sourceSign!==destinationSign)continue;
+  const f=setup(),h=f.api.hostServices,channels=bits/8;
+  f.info.set([0,0,0,0,3,5,7,11,3,5,7,19,13,17,23,0],40);
+  const source=f.dib(5,sourceSign*4,bits,4),destination=shared?source:f.dib(5,destinationSign*4,bits,4);
+  const sourceDC=f.api.createMemoryContext(),destinationDC=shared?sourceDC:f.api.createMemoryContext();
+  const oldSource=h.selectObject(sourceDC,source),oldDestination=shared?null:h.selectObject(destinationDC,destination);
+  const a=f.api.describeBitmap(source),b=f.api.describeBitmap(destination),input=f.api.bitmapPixels(source),output=f.api.bitmapPixels(destination);
+  for(const [x,y,sx,sy,width,height]of [[1,1,0,0,4,3],[-1,-1,0,0,5,4],[0,0,-1,-1,7,6],[2,-1,-1,1,6,4],[-2,1,1,-1,6,5],[6,0,0,0,3,2]]){
+   input.fill(201);output.fill(202);
+   for(let row=0;row<4;row++)for(let col=0;col<5;col++)for(let c=0;c<channels;c++)input[(sourceSign<0?row:3-row)*a.stride+col*channels+c]=bits===8?(row*5+col)%4:row*31+col*5+c;
+   const snapshot=input.slice(),expected=output.slice();
+   for(let row=0;row<height;row++)for(let col=0;col<width;col++){
+    const dx=x+col,dy=y+row,rx=sx+col,ry=sy+row;
+    if(dx<0||dx>=5||dy<0||dy>=4||rx<0||rx>=5||ry<0||ry>=4)continue;
+    for(let c=0;c<channels;c++)expected[(destinationSign<0?dy:3-dy)*b.stride+dx*channels+c]=snapshot[(sourceSign<0?ry:3-ry)*a.stride+rx*channels+c];
+   }
+   assert.equal(h.bitBlt(destinationDC,x,y,width,height,sourceDC,sx,sy,0xcc0020),true);
+   assert.deepEqual(output,expected,JSON.stringify({bits,sourceSign,destinationSign,shared,x,y,sx,sy}));
+  }
+  h.selectObject(sourceDC,oldSource);if(!shared)h.selectObject(destinationDC,oldDestination);
+  h.deleteObject(source);h.deleteDC(sourceDC);if(!shared){h.deleteObject(destination);h.deleteDC(destinationDC);}
+  assert.deepEqual(f.api.diagnostics(),{ownedBitmaps:0,ownedBytes:0});
+ }
+});
+
+test('indexed copies recheck live palettes and use color conversion when they diverge',()=>{
+ const f=setup(),h=f.api.hostServices;
+ f.info.set([3,5,7,0,13,17,23,0],40);
+ const source=f.dib(2,-1,8,2),destination=f.dib(2,-1,8,2),s=f.api.createMemoryContext(),d=f.api.createMemoryContext();
+ const oldS=h.selectObject(s,source),oldD=h.selectObject(d,destination),input=f.api.bitmapPixels(source),output=f.api.bitmapPixels(destination);input.set([0,1,201,202]);output.fill(203);
+ h.bitBlt(d,0,0,2,1,s,0,0,0xcc0020);assert.deepEqual([...output],[0,1,203,203]);
+ f.api.setBitmapPalette(destination,0,new Uint8Array([13,17,23,99,3,5,7,101]));
+ h.bitBlt(d,0,0,2,1,s,0,0,0xcc0020);assert.deepEqual([...output],[1,0,203,203]);
+ f.api.setBitmapPalette(source,0,new Uint8Array([13,17,23,17,3,5,7,19]));
+ h.bitBlt(d,0,0,2,1,s,0,0,0xcc0020);assert.deepEqual([...output],[0,1,203,203]);
+ h.selectObject(s,oldS);h.selectObject(d,oldD);h.deleteObject(source);h.deleteObject(destination);h.deleteDC(s);h.deleteDC(d);
+});

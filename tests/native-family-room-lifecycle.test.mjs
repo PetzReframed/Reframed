@@ -25,3 +25,5 @@ test('Family Room update reloads media flags and retains captured reset callback
  createNativeFamilyRoomLifecycle(world).update(area,()=>assert.fail('base seam owns traversal'));
  assert.deepEqual(trace,['base',rainFilm,snowFilm,rainFilm,snowFilm]);assert.equal(heap.bytes(rain)[0x3c81],1);assert.equal(heap.bytes(snow)[0x3c60],1);
 });
+
+test('default DownloadArea exit stops the actual mixer pool before base Area exit',()=>{for(const mixer of[null,{}]){const events=[],area={fieldae8:{field28:mixer}},lock={},world={getNativeSoundMixerGlobals:()=>({field662070:lock,field65b390:0}),enterCriticalSection:p=>{assert.equal(p,lock);events.push('lock');},leaveCriticalSection:p=>{assert.equal(p,lock);events.push('unlock');},exitNativeArea4af3c0:a=>{assert.equal(a,area);events.push('exit');}};createNativeFamilyRoomLifecycle(world).exit(area);assert.deepEqual(events,mixer?['lock','unlock','exit']:['exit']);}});

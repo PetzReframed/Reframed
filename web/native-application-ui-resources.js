@@ -38,6 +38,8 @@ export async function createNativeApplicationUiResources({payload,module}){
  function menuItems(handle){return menu(handle).rows.map(row=>{let text=row.text;if(row.type&0x100){if(!ownerDrawText)fail('owner-draw text reader');text=ownerDrawText(row.itemData);if(text?.then||typeof text!=='string')fail('synchronous owner-draw ANSI label');}return Object.freeze({...row,text,flags:row.type|row.state|(row.children?16:0)});});}
  function info(raw){const heap=nativeRuntimeMemoryFor(raw),bytes=heap?heap.bytes(raw):raw;if(!(bytes instanceof Uint8Array)||bytes.length<44)fail('44-byte MENUITEMINFOA');const d=new DataView(bytes.buffer,bytes.byteOffset,44);if(d.getUint32(0,true)!==44)fail('MENUITEMINFOA.cbSize44');return{heap,bytes,d,mask:d.getUint32(4,true),ptr:o=>heap?heap.readPointer(raw,o):d.getUint32(o,true),put:(o,v)=>{if(heap)heap.writePointer(raw,o,v);else if(typeof v==='number')d.setUint32(o,v,true);else fail('shared menu pointer storage');}};}
  const locate=(handle,item,byPosition)=>byPosition?menu(handle).rows[item]:find(handle,item);
+ // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-enablemenuitem
+ function enableMenuItem(handle,item,flags){if(!menus.has(handle))return -1;if(!Number.isInteger(flags)||(flags&~0x403)!==0)fail('menu enable state by command or position');const row=locate(handle,item,Boolean(flags&0x400));if(!row)return -1;const previous=row.state&3;row.state=(row.state&~3)|(flags&3);row.flags=row.type|row.state|(row.children?16:0);return previous;}
  function getMenuItemInfoA(handle,item,byPosition,raw){if(!menus.has(handle))return 0;const row=locate(handle,item,byPosition);if(!row)return 0;const m=info(raw),{d,mask}=m;
   if(mask&1)d.setUint32(12,row.state,true);if(mask&2)d.setUint32(16,row.id??0,true);if(mask&4)m.put(20,row.children);if(mask&8){m.put(24,row.checkedBitmap);m.put(28,row.uncheckedBitmap);}if(mask&32)d.setUint32(32,row.itemData>>>0,true);
   if(mask&16){d.setUint32(8,row.type,true);const pointer=m.ptr(36),capacity=d.getUint32(40,true);if(pointer&&!(row.type&0x900)){const target=m.heap?m.heap.bytes(pointer):pointer;if(!(target instanceof Uint8Array)||target.length<capacity)fail('bounded menu string output');const count=Math.max(0,Math.min(row.text.length,capacity-1));for(let i=0;i<count;i++)target[i]=row.text.charCodeAt(i);if(capacity)target[count]=0;d.setUint32(40,count,true);}else d.setUint32(40,row.text.length,true);}
@@ -49,7 +51,7 @@ export async function createNativeApplicationUiResources({payload,module}){
  function createMenu(){return instantiate([]);}
 
  function resourceBytes(m,type,id){owner(m);return resources.get(`${type}/${id}`)?.slice()??null;}
- return{module,hostServices:{loadMenuA,getSubMenu,destroyMenu,modifyMenuA,loadAcceleratorsA,createMenu,getMenuItemInfoA,setMenuItemInfoA,insertMenuItemA},bindOwnerDrawMenuText,menuItems,acceleratorEntries,resourceBytes,diagnostics:()=>({menus:menus.size})};
+ return{module,hostServices:{loadMenuA,getSubMenu,destroyMenu,modifyMenuA,enableMenuItem,loadAcceleratorsA,createMenu,createPopupMenu:createMenu,getMenuItemInfoA,setMenuItemInfoA,insertMenuItemA},bindOwnerDrawMenuText,menuItems,acceleratorEntries,resourceBytes,diagnostics:()=>({menus:menus.size})};
 }
 export async function loadNativeApplicationUiResources({module,fetchImpl=globalThis.fetch,signal}={}){const response=await fetchImpl('/api/native-application-ui-sources',{signal});if(!response.ok)throw Error('Native application UI request failed.');return createNativeApplicationUiResources({module,payload:await response.json()});}
 

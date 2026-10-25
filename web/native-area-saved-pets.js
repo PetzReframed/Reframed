@@ -6,13 +6,20 @@ import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {createNativePetStartupWorldReferences,castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {nativeOberonSceneReferences} from './native-oberon-construction.js';
+import {createNativeCaseSavedPets} from './native-case-saved-pets.js';
+import {isNativeCaseTable} from './native-case-construction.js';
 //Area4af5f0: preserve the last nonempty pet snapshot across scene changes.
 export function createNativeAreaSavedPets(world){
  const fail=n=>{throw Error(`Native Area saved pets requires ${n}.`);};
  const call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...args);if(r?.then)fail(`synchronous ${n}`);return r;};
  const frames=createNativeWorldFrameOutput(world),query=createNativeSceneCandidateQuery(world),links=createNativeReferenceLink(world),refs=createNativePetStartupWorldReferences(world),nil=x=>x===null||x===0;
  function predicate(record){const p=frames.constructPredicate(record,0);p.field0=Object.freeze({address:0x5a76e0});return p;}
- function virtual(actor,slot,...args){return call('invokeNativeAreaSavedPetVirtual',actor,actor.execution.field0,slot,...args);}
+ function virtual(actor,slot,...args){
+  const table=actor.execution.field0;
+  if(typeof world.invokeNativeAreaSavedPetVirtual==='function')return call('invokeNativeAreaSavedPetVirtual',actor,table,slot,...args);
+  if(slot===0x2e0&&isNativeCaseTable(table))return createNativeCaseSavedPets(world).save(actor,...args);
+  return call('invokeNativeAreaSavedPetVirtual',actor,table,slot,...args);
+ }
  function retire(ref){if(ref.field4!==ref){ref.field4.field8=ref.field8;ref.field8.field4=ref.field4;}}
  function save(area){
   const heap=nativeRuntimeMemoryFor(area)??nativeRuntimeMemoryFor(world.global66a0e8);if(!heap)fail('shared automatic storage');

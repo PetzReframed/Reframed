@@ -16,6 +16,17 @@ const environments = new WeakMap(), knownRoots = new WeakSet(), knownBanners = n
 export const isNativeAdoptionAreaTable = value => knownRoots.has(value);
 export const isNativeDownloadAreaBannerTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.banner || knownBanners.has(value) || isNativeFamilyRoomBannerTable(value) || isNativeEditorBannerTable(value);
 export const isNativeDownloadAreaDownloadTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.download || knownDownloads.has(value) || isNativeFamilyRoomDownloadTable(value) || isNativeEditorDownloadTable(value);
+export function nativeAdoptionAreaTables(module) {
+    if (module?.container !== 'Area/Adoption Center.env' || module?.sha256 !== '45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6') (()=>{throw Error('Native Adoption Area requires verified module.');})();
+    let tables = environments.get(module);
+    if (!tables) {
+      const opaque = rva => Object.freeze({ module, rva });
+      tables = { root: opaque(0x5cc0), download: opaque(0x5cb4), banner: opaque(0x5ca4), head: opaque(0x5c94),
+        vb: Object.freeze({ module, rva: 0x5df8, field0: -4, field4: 0xc74 }) };
+      environments.set(module, tables); knownRoots.add(tables.root); knownBanners.add(tables.banner); knownDownloads.add(tables.download);
+    }
+    return tables;
+}
 export function createNativeDownloadAreaConstruction(world) {
   const fail = name => { throw new Error(`Native DownloadArea construction requires ${name}.`); };
   const call = (name, ...args) => {
@@ -80,14 +91,7 @@ export function createNativeDownloadAreaConstruction(world) {
     return area;
   }
   function constructAdoption(raw, module) {
-    if (module?.container !== 'Area/Adoption Center.env' || module?.sha256 !== '45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6') fail('verified Adoption Center module');
-    let tables = environments.get(module);
-    if (!tables) {
-      const opaque = rva => Object.freeze({ module, rva });
-      tables = { root: opaque(0x5cc0), download: opaque(0x5cb4), banner: opaque(0x5ca4), head: opaque(0x5c94),
-        vb: Object.freeze({ module, rva: 0x5df8, field0: -4, field4: 0xc74 }) };
-      environments.set(module, tables); knownRoots.add(tables.root); knownBanners.add(tables.banner); knownDownloads.add(tables.download);
-    }
+    const tables = nativeAdoptionAreaTables(module);
     const area = createNativeAreaStorage(nativeRuntimeMemoryFor(raw), raw, 'adoption'), head = area.fieldc78;
     area.field4 = tables.vb; head.field8 = head; head.field4 = head; head.field0 = NATIVE_AREA_TABLES.linkHead;
     try { construct(area, 0); }

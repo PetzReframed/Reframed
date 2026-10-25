@@ -1,3 +1,10 @@
+import {retireNativeAreaBackdrops} from './native-area-backdrop-ownership.js';
+import {createNativeAdoptionAreaLifecycle} from './native-adoption-area-lifecycle.js';
+import {createNativeMouseAreaExit} from './native-mouse-area-exit.js';
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
+import {NATIVE_CASE_TABLES} from './native-case-construction.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeAreaCaseMovement} from './native-area-case-movement.js';
 import {isNativeLairTable} from './native-family-room-lair.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
@@ -22,7 +29,7 @@ import {createNativeTextureBitmap} from './native-texture-bitmap.js';
 import {createNativeAreaInitialization} from './native-area-initialization.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
@@ -50,16 +57,19 @@ export function createNativeAreaActivation(world){
  function construct(size,body){const p=allocate(size);try{return body(p);}catch(e){if(native(e))release(p);throw e;}}
  function invoke(receiver,slot,...args){const table=receiver.field0;
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address),toy=nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table);
-  const actor=pet||toy||isNativeLairTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||table?.address===0x5bbe20;
+  const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
+  if(mouse&&slot===0x468&&world.invokeNativeAreaActivationVirtual===undefined){const h=heap(receiver);return createNativeMouseAreaExit(world).exit(createNativeActorStorage(h,h.owner(receiver),'alpo'));}
+  const actor=table===NATIVE_CURSOR_TABLES.root||mouse||table===NATIVE_CASE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||toy||isNativeLairTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||table?.address===0x5bbe20;
   if(actor){
    if(slot===0x1b0)return; //4098f0 bare RET.
    if(slot===0x10)return Number(pet);
-   if(slot===0x1c)return 0;
+   if(slot===0x1c)return Number(mouse);
    if(slot===0x20)return Number(Boolean(toy));
    if(slot===0x18c)return receiver[`field${(0x3ac4+(args[0]|0)*4).toString(16)}`];
   }
   const family=isNativeFamilyRoomAreaTable(table);
-  if(family&&[0x3c,0x40,0x54,0x70,0x74,0x78,0x7c,0x84,0x8c].includes(slot))return createNativeFamilyRoomLifecycle(world).invoke(receiver,table,slot,...args);
+  if(family&&[0x3c,0x40,0x54,0x70,0x74,0x78,0x7c,0x84,0x8c,0x90].includes(slot))return createNativeFamilyRoomLifecycle(world).invoke(receiver,table,slot,...args);
+  if(isNativeAdoptionAreaTable(table)&&[0x3c,0x40,0x54,0x70,0x74,0x78,0x7c,0x8c,0x90].includes(slot))return createNativeAdoptionAreaLifecycle(world).invoke(receiver,table,slot,...args);
   const download=family||table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table);
   if(download&&slot===0x9c)return loadBitmaps(receiver);
   if(download&&slot===0x58)return placeWindow(receiver,args[0]);
@@ -75,6 +85,7 @@ export function createNativeAreaActivation(world){
    if(slot===0x44)return shell()!==null&&Boolean(shell().flag2c);
    if(slot===0x50){args[0].field0=560;args[1].field0=440;return;}
   }
+  if(world.invokeNativeAreaActivationVirtual===undefined)fail(`virtual +${slot.toString(16)} for ${table?.module?.container??'EXE'}:${Number(table?.rva??table?.address).toString(16)}`);
   return call('invokeNativeAreaActivationVirtual',receiver,table,slot,...args);
  }
  function move(actor,area,index){if(world.moveNativeActorToArea!==undefined)return call('moveNativeActorToArea',world.global66a810,actor,area,index);return createNativeSceneMembership(world).moveToArea(world.global66a810,actor,area,index);}
@@ -82,6 +93,7 @@ export function createNativeAreaActivation(world){
  // DownloadArea4b0390 loads night/dusk conditionally and day unconditionally.
  // Publish each owner before its load; only a failing constructor frees it.
  function loadBitmaps(area){
+  retireNativeAreaBackdrops(world,area);
   const bitmap=createNativeTextureBitmap(world),h=heap(area);
   function load(offset,path){
    const owner=construct(0x150,p=>world.constructNativeAreaBitmap434980===undefined?bitmap.construct(p,area.fieldaec):call('constructNativeAreaBitmap434980',p,area.fieldaec));

@@ -1,3 +1,8 @@
+import {runNativeSynchronousTask} from './native-runtime-continuation.js';
+import {createNativeActorDeletion} from './native-actor-deletion.js';
+import {isNativeFootprintTable,createNativeFootprint} from './native-footprint.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
@@ -40,7 +45,9 @@ export function createNativeWorldSceneChanges(world) {
   const links=createNativeReferenceLink(world);
   function invoke(actor,slot,...args) {
     const s=state(actor),table=s.field0,pet=isNativeBreedVtable(table)||table?.address===0x5b7e28;
-    const known=pet||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeAdoptionBackgroundKind(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||[0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5bad18].includes(table?.address);
+    const known=isNativeFootprintTable(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeAdoptionBackgroundKind(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||[0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5bad18].includes(table?.address);
+    if(isNativeFootprintTable(table)&&slot===0)return createNativeFootprint(world).destroy(actor,...args);
+    if(slot===0&&world.invokeNativeWorldSceneChangeVirtual===undefined)return createNativeActorDeletion(world).invoke(actor,table,slot,...args);
     if(known&&slot===0x68)return integer(s.flag1c8)&255;
     if(known&&slot===0x10)return Number(pet);
     return call('invokeNativeWorldSceneChangeVirtual',actor,table,slot,...args);
@@ -52,7 +59,7 @@ export function createNativeWorldSceneChanges(world) {
     const next=r.field4;r.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;
     if(next!==r){next.field8=r.field8;r.field8.field4=r.field4;r.field8=r;r.field4=r;}
   }
-  function resolveWorldSceneChanges(manager) {
+  function* resolveWorldSceneChangesTask(manager) {
     let raw=call('allocateNativePetConstruction',0),records=[],count=0,capacity=0,active=null;
     const allocate=n=>{
       const memoryRaw=call('allocateNativePetConstruction',(n*16)>>>0),heap=nativeRuntimeMemoryFor(memoryRaw);
@@ -92,7 +99,7 @@ export function createNativeWorldSceneChanges(world) {
         }
         append(at(manager.field4c,i));
       }
-      for(let i=0;i<count;i++){const target=records[i].fieldc;if(target!==null)invoke(target,0,1);}
+      for(let i=0;i<count;i++){const target=records[i].fieldc;if(target!==null){if(isNativeFootprintTable(state(target).field0))createNativeFootprint(world).destroy(target,1);else if(world.invokeNativeWorldSceneChangeVirtual===undefined)yield* createNativeActorDeletion(world).invokeTask(target,state(target).field0,0,1);else{const operation=invoke(target,0,1);if(operation?.next)yield* operation;}}}
       const queue=call('getNativeResourceLibraryModuleQueue');
       if(integer(queue.field4)>0)createNativeModuleUnloading(world,{queue}).flush();
     } catch(error) {
@@ -101,6 +108,7 @@ export function createNativeWorldSceneChanges(world) {
     }
     cleanup();
   }
-  return {resolveWorldSceneChanges,hostServices:{resolveWorldSceneChanges}};
+  function resolveWorldSceneChanges(manager){return runNativeSynchronousTask(resolveWorldSceneChangesTask(manager));}
+  return {resolveWorldSceneChanges,resolveWorldSceneChangesTask,hostServices:{resolveWorldSceneChanges}};
 }
 

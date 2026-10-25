@@ -1,4 +1,5 @@
 import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
@@ -10,7 +11,7 @@ import {createNativeFrameReference} from './native-frame-reference.js';
 export function createNativeAdoptionDoorDrawing(world){
  const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native Door drawing requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native Door drawing requires synchronous ${n}.`);return r;},nil=x=>x===null||x===0;
  const owner=value=>value.execution?value:createNativeActorStorage(nativeRuntimeMemoryFor(value),nativeRuntimeMemoryFor(value).owner(value),'alpo');
- function invoke(value,table,slot,...args){if(table!==NATIVE_DOOR_TABLES.root)return call('invokeUnknownNativeDoorDrawingVirtual',value,table,slot,...args);const actor=owner(value),s=actor.execution,heap=nativeRuntimeMemoryFor(actor);
+ function invoke(value,table,slot,...args){if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address))return createNativePetDrawing(world).invoke(value,table,slot,...args);if(table!==NATIVE_DOOR_TABLES.root)return call('invokeUnknownNativeDoorDrawingVirtual',value,table,slot,...args);const actor=owner(value),s=actor.execution,heap=nativeRuntimeMemoryFor(actor);
   if(slot===0x70){const bounds=createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x140,16);return invoke(actor,s.field0,0x74,bounds,bounds,args[0],args[1]);}
   if(slot===0x74)return draw(actor,...args);
   if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);if(s.field0!==NATIVE_DOOR_TABLES.root)return call('invokeUnknownNativeDoorDrawingVirtual',actor,s.field0,0x120,1);return createNativeFrameReference(actor,world).advanceToNextBallState(true);}

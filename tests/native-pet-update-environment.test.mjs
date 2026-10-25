@@ -3,6 +3,7 @@ import {createNativePetUpdateEnvironment} from '../web/native-pet-update-environ
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {createNativePetIdentityInfo} from '../web/native-pet-identity-info.js';
+import {createNativePetManagers} from '../web/native-pet-managers.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(0x4be4),actor=createNativeActorStorage(heap,raw,'pet');actor.execution.field0={address:123};const world={},ops=createNativePetUpdateEnvironment(world);return{heap,raw,actor,s:actor.execution,world,ops};}
 
 test('name pointer getter preserves TextInfo empty sentinel and exact live string allocation identity',()=>{
@@ -35,6 +36,11 @@ test('empty event pass clears raw count and dirty byte after manager callback, i
  f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot)=>{assert.equal(m,manager);assert.equal(t,manager.field0);assert.equal(slot,0x28);f.s.field4b4c=2;f.s.field4b48.field0={rows:true};};
  f.world.destroyNativePetEvent=(a,storage,index,flags)=>events.push([storage,index,flags]);
  f.ops.handleEvents(f.actor);assert.equal(events.length,2);assert.equal(f.s.field4b4c,0);assert.equal(f.s.flag4b54,0);
+});
+
+test('dirty empty queue uses actual GoalManager print gate and preserves state on a missing debug-window child',()=>{
+ const f=fixture();Object.assign(f.world,f.heap.hostServices,{nextUnixTime:()=>123});const manager=createNativePetManagers(f.actor,f.world).constructGoalManager(f.world.allocateNativePetConstruction(0x174));f.s.field3d50=manager;f.s.flag4b54=1;f.s.field3ce4=null;createNativePetManagers(f.actor,f.world).initGoalManager(manager);f.ops.handleEvents(f.actor);assert.equal(f.s.flag4b54,0);assert.equal(f.s.field4b4c,0);
+ f.s.flag4b54=1;f.s.field3ce4={debug:true};assert.throws(()=>f.ops.handleEvents(f.actor),/printPettingGoals/);assert.equal(f.s.flag4b54,1);f.s.field3ce4=null;manager.field0={address:0x12345678};assert.throws(()=>f.ops.handleEvents(f.actor),/invokeNativePetUpdateGoalManagerVirtual/);assert.equal(f.s.flag4b54,1);
 });
 test('missing event scratch and failed pending event preserve input',()=>{
  const f=fixture();f.s.field4b4c=1;assert.throws(()=>f.ops.handleEvents(f.actor),/getNativePetEventDispatchStackBytes/);assert.equal(f.s.field4b4c,1);

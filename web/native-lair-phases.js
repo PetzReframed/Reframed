@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {NATIVE_LAIR_TABLES,isNativeLairTable} from './native-family-room-lair.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -31,7 +32,7 @@ export function createNativeLairPhases(world,updateScenePhase){
  const child=(a,slot,...args)=>invoke(a,a.execution.field0,slot,...args);
  function target(actor,table,slot,...args){
   if(world.invokeNativeLairChildVirtual!==undefined)return call('invokeNativeLairChildVirtual',actor,table,slot,...args);
-  if(isNativeLairTable(table)||isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)){
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeLairTable(table)||isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)){
    if(slot===0x28){const heap=nativeRuntimeMemoryFor(actor);return createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x140,16);}
    if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
   }

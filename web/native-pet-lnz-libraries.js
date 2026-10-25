@@ -1,4 +1,5 @@
 import { NATIVE_AREA_TABLES } from "./native-area-construction.js";
+import { isNativeFamilyRoomAreaTable } from "./native-family-room-construction.js";
 import {
   createNativeResourceLibrary, NATIVE_RESOURCE_LIBRARY_BASE_VTABLE,
   NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
@@ -222,8 +223,9 @@ export function createNativePetLnzLibraries(actor, world) {
       if (world?.getPetLnzFallbackLibrary !== undefined) fallback = pointer(call("getPetLnzFallbackLibrary", actor));
       else {
         const table = world?.global66a820?.field0;
-        if (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib) fail("getPetLnzFallbackLibrary");
-        fallback = null; // Area/Crib+a8 ->494610: XOR EAX,EAX;RET.
+        if (isNativeFamilyRoomAreaTable(table)) fallback=pointer(world.global66a820.fieldaec); //Family+a8 -> import7066 ->4afe80.
+        else {if (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib) fail("getPetLnzFallbackLibrary");
+        fallback = null;} // Area/Crib+a8 ->494610: XOR EAX,EAX;RET.
       }
       add(target, fallback);
     }

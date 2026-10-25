@@ -1,3 +1,7 @@
+import {isNativePillowFilmstripTable} from './native-toy-resource-initialization.js';
+import {isNativeEditorIconsTable} from './native-editor-area-construction.js';
+import {isNativeAdoptionBackgroundFilmTable} from './native-adoption-background-initialization.js';
+import {isNativeFamilyRoomFireFilmTable} from './native-family-room-background.js';
 import {createNativeSpriteLoading} from './native-sprite-loading.js';
 import {createNativeStackDestruction} from './native-stack-destruction.js';
 import {nativeStackStorage,NATIVE_STACK_VTABLE} from './native-stack-storage.js';
@@ -182,7 +186,7 @@ export function createNativeTextureBitmap(world) {
   }
   function destroy(bitmap, flags = 1) {
     record(bitmap); unsigned(flags);
-    if (world?.destroyNativeBitmap !== undefined || bitmap.field0 !== NATIVE_TEXTURE_BITMAP_VTABLE) {
+    if (world?.destroyNativeBitmap !== undefined || bitmap.field0 !== NATIVE_TEXTURE_BITMAP_VTABLE && !isNativeFamilyRoomFireFilmTable(bitmap.field0) && !isNativePillowFilmstripTable(bitmap.field0) && !isNativeEditorIconsTable(bitmap.field0) && !isNativeAdoptionBackgroundFilmTable(bitmap.field0)) {
       return call("destroyNativeBitmap", bitmap, flags);
     }
     bitmap.field0 = NATIVE_TEXTURE_BITMAP_VTABLE; bitmap.field8 = NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE;

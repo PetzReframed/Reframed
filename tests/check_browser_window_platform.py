@@ -29,10 +29,17 @@ def main():
     const bounds=()=>{const r=element.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom];},normal=bounds(),pixel=[...canvas.getContext('2d').getImageData(0,0,1,1).data];
     world.global66a0d8=256;api.showWindow();const maximized=bounds();world.global66a0d8=0;api.showWindow();const restored=bounds();
     const result={hidden,normal,maximized,restored,pixel,backing:[canvas.width,canvas.height],paints,splash:getComputedStyle(document.querySelector('#splash')).display,frames:heap.stackDiagnostics().frames};
+    const host=platform.hostServices,client={},placement=heap.registerStaticStorage(new Uint8Array(44)),view=new DataView(placement.buffer);view.setUint32(0,44,true);
+    host.showWindow(main,3);const minimizeReturn=host.showWindow(main,6);host.getClientRect(main,client);host.getWindowPlacement(main,placement);
+    const minimized={display:getComputedStyle(element).display,client,command:view.getUint32(8,true),flags:view.getUint32(4,true),previous:minimizeReturn};
+    host.showWindow(main,9);const restoredMax=bounds();host.bringWindowToTop(main);
+    result.minimize={minimized,restoredMax,front:element.parentElement.lastElementChild===element,focused:document.activeElement===element,backing:[canvas.width,canvas.height],pixel:[...canvas.getContext('2d').getImageData(0,0,1,1).data],missing:host.bringWindowToTop({})};
     platform.unbindWindow(main);platform.unbindWindow(splash);heap.hostServices.freeNativePetConstruction(area);return result;
    }""")
+   minimize=result.pop('minimize')
    assert result=={'hidden':'none','normal':[100,110,500,410],'maximized':[0,0,800,600],'restored':[100,110,500,410],'pixel':[8,16,32,255],'backing':[4,4],'paints':3,'splash':'none','frames':0},result
-   print('Browser window: native Area placement/show, real DOM bounds, restore/maximize, Canvas repaint and automatic-storage cleanup passed.')
+   assert minimize=={'minimized':{'display':'none','client':{'left':0,'top':0,'right':0,'bottom':0},'command':2,'flags':2,'previous':True},'restoredMax':[0,0,800,600],'front':True,'focused':True,'backing':[4,4],'pixel':[8,16,32,255],'missing':False},minimize
+   print('Browser window: native Area placement/show, minimize/restore state, DOM order/focus, Canvas preservation/repaint and automatic-storage cleanup passed.')
   finally:browser.close()
 
 if __name__=='__main__':main()

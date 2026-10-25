@@ -1,4 +1,6 @@
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -31,6 +33,16 @@ export function createNativePetPickupAttachment(world){
  const cursor=()=>('global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'));
  function invoke(actor,table,slot,...args){
   if(world.invokeNativePickupAttachmentVirtual!==undefined)return call('invokeNativePickupAttachmentVirtual',actor,table,slot,...args);
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root){
+   if(slot===0x394)return attach(actor,...args);
+   if(slot===0x358)return createNativePetAreaExit(world).restricted(actor,...args);
+   if(slot===0x350)return createNativePetStartupWorldReferences(world).shelfHere();
+   if(slot===0x354)return createNativePetCasePosition(world).test(actor,...args);
+   if(slot===0x3a0)return createNativeScriptSpriteAttachment(world).drop(actor,...args);
+   if(slot===0x328)return createNativePetSocialAwareness(world).relativeRectangle(actor,...args);
+   if(slot===0x18c)return actor.execution[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];
+   if(slot===0x100)return actor.execution.field32fc;
+  }
   if(pet(table)){
    if(slot===0x32c)return heldByOther(actor,...args);
    if(slot===0x38c)return safe(actor,...args);
@@ -47,7 +59,7 @@ export function createNativePetPickupAttachment(world){
    if(slot===0x18c)return actor.execution[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];
    if(slot===0x100)return actor.execution.field32fc;
   }
-  if(pet(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)){
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root||pet(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)){
    if([0x10,0x1c,0x26c,0x270,0x214].includes(slot))return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
    if([0xfc,0x104].includes(slot))return createNativeScriptAttachmentCore(world).invoke(actor,table,slot,...args);
    if(slot===0x220)return setNativeAlpoHolder(actor,world,...args);
@@ -110,7 +122,7 @@ export function createNativePetPickupAttachment(world){
   if(nil(target)||low(child(actor,0x358,target))||target===cursor())return;
   if(child(target,0x18c,8)===100||child(target,0x18c,2)===16||!low(child(target,0x214)))return;
   if(low(child(actor,0x350))){const onShelf=Number(child(actor,0x354,target,1))&255;if((Number(child(actor,0x354,actor,1))&255)!==onShelf)return;}
-  if(low(child(actor,0x270,target))){const state=target.execution.field3d00,value=call('invokeNativePickupAttachmentStateVirtual',state,state.field0,8);if(value===1||value===2)return;}
+  if(low(child(actor,0x270,target))){const state=target.execution.field3d00,value=world.invokeNativePickupAttachmentStateVirtual===undefined&&state.field0===NATIVE_MOUSE_SPRITE_TABLES.state?state.field4:call('invokeNativePickupAttachmentStateVirtual',state,state.field0,8);if(value===1||value===2)return;}
   child(actor,0x3a0,-1,666);
   const adaptable=child(target,0x18c,5),s=actor.execution;
   if(adaptable===100&&action===-1){
@@ -120,7 +132,11 @@ export function createNativePetPickupAttachment(world){
    if(child(target,0x18c,0)===6){let mouth=false;if(low(child(actor,0x10)))mouth=ball===child(actor,0xe8,20);target.execution.field3ca4=Number(mouth);}
   }
   if(low(child(target,0x10)))child(target,0x3a0,-1,666);
-  else if(low(child(target,0x1c))){const manager=target.execution.field3d4c,view=manager.field2c;call('invokeNativePickupAttachmentManagerVirtual',view,view.field0,0x10,100);child(target,0x3a0,-1,666);}
+  else if(low(child(target,0x1c))){
+   const heap=nativeRuntimeMemoryFor(target);let view;if(heap){const views=createNativeHeapRecordViews(heap,heap.readPointer(target,0x3d4c));views.pointers.add(44);view=views.record(44,44);}else view=target.execution.field3d4c.field2c;
+   if(world.invokeNativePickupAttachmentManagerVirtual===undefined&&heap)createNativePetBiorhythmUpdate(world).traitVirtual(view,view.field0,0x10,100);else call('invokeNativePickupAttachmentManagerVirtual',view,view.field0,0x10,100);
+   child(target,0x3a0,-1,666);
+  }
   else{child(target,0x104);child(target,0x220,actor,0);child(target,0x280,0);}
   child(actor,0xfc,target,low(enabled)?0:-1,mode,ball,action);
   if(world.moveNativePickupAttachmentToArea!==undefined)call('moveNativePickupAttachmentToArea',world.global66a810,target,s.field3430,0);

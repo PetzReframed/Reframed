@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativePetEmotionBehavior} from '../web/native-pet-emotion-behavior.js';
+import {createNativePetEmotions,createNativeEmotionToken} from '../web/native-pet-emotions.js';
+function fixture(lifetime){const owner={execution:{field0:{address:0x5b88c0},field3d50:{field0:{address:123}},field3ecc:0},stateMachine:{field4:3}},token=createNativeEmotionToken(),events=[];token.field4=5;token.field2c=lifetime;token.field8.fieldc={first:true};token.field18.fieldc={second:true};const world={getPetEmotionTime:()=>100,invokeNativeEmotionBehaviorManagerVirtual:(o,m,t,s,...a)=>{events.push([m,s,...a]);return null;}};return{owner,token,world,events,api:createNativePetEmotionBehavior(world)};}
+test('emotion5 uses strict lifetime thresholds for removal and request before decrement',()=>{
+ for(const lifetime of [85,86,90,91]){const f=fixture(lifetime);f.api.execute5(f.owner,f.token);assert.equal(f.token.field28,1);assert.equal(f.token.field2c,lifetime-1);assert.deepEqual(f.events.map(x=>x[1]),lifetime===85?[]:lifetime===91?[0x30,0x30,8,8,0x3c]:[8,8,0x3c]);if(lifetime>85)assert.deepEqual(f.events.at(-1).slice(2),[0,20,f.token.field8.fieldc,f.token.field18.fieldc,0]);}
+});
+test('each existing target query independently prevents a duplicate request',()=>{
+ for(const which of [1,2]){const f=fixture(90);let queries=0;f.world.invokeNativeEmotionBehaviorManagerVirtual=(o,m,t,s,...a)=>{f.events.push([s,...a]);return ++queries===which?{}:null;};f.api.execute5(f.owner,f.token);assert.equal(queries,which);assert.equal(f.events.some(x=>x[0]===0x3c),false);assert.equal(f.token.field2c,89);}
+});
+test('removal callbacks observe started and reload manager, target and lifetime',()=>{
+ const f=fixture(91),replacement={field0:{}},target={changed:true};f.world.invokeNativeEmotionBehaviorManagerVirtual=(o,m,t,s,...args)=>{assert.equal(f.token.field28,1);f.events.push([m,s,...args]);f.owner.execution.field3d50=replacement;f.token.field18.fieldc=target;f.token.field2c=40;};
+ f.api.execute5(f.owner,f.token);assert.equal(f.events.length,2);assert.equal(f.events[1][0],replacement);assert.equal(f.events[1][2],target);assert.equal(f.token.field2c,39);
+});
+test('failed child retains started publication without decrementing lifetime',()=>{
+ const f=fixture(91),error={nativeCode:7};f.world.invokeNativeEmotionBehaviorManagerVirtual=()=>{throw error;};assert.throws(()=>f.api.execute5(f.owner,f.token),e=>e===error);assert.equal(f.token.field28,1);assert.equal(f.token.field2c,91);
+});
+test('canonical EmotionManager dispatch uses actual goal query without host behavior override',()=>{
+ const f=fixture(90),first=f.token.field8.fieldc;delete f.world.invokeNativeEmotionBehaviorManagerVirtual;f.world.global66acf8=null;f.owner.execution.field3d50={field0:{address:0x5bf1ec},field14:Array.from({length:10},()=>({field4:3,field8:{fieldc:first},field18:{fieldc:null},field38:1}))};
+ createNativePetEmotions(f.owner,f.world).dispatchEmotions(f.owner,f.token);assert.equal(f.token.field2c,89);assert.equal(f.token.field28,1);
+});

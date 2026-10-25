@@ -23,6 +23,11 @@ export function createBrowserOptionPlatform({storage,namespace}){
   regQueryValueExA(handle,name,reserved,typeOut,destination,count){const h=keyHandle(handle);if(!h)return 6;if(!(h.access&1))return ACCESS;if(reserved!==null&&reserved!==0)return INVALID;if(!count||!Number.isInteger(count[0]))return INVALID;
    try{const data=read(h.key),row=data?.values.find(v=>v.name===valueKey(name));if(!row)return NOT_FOUND;if(!Number.isInteger(row.type)||!Array.isArray(row.bytes)||row.bytes.some(v=>!Number.isInteger(v)||v<0||v>255))throw Error('Invalid browser option value.');const capacity=count[0]>>>0;count[0]=row.bytes.length;if(typeOut&&typeOut!==0)typeOut[0]=row.type;if(destination===null||destination===0)return 0;if(!(destination instanceof Uint8Array)||capacity>destination.length)return INVALID;if(capacity<row.bytes.length)return 234;destination.set(row.bytes);return 0;}catch(error){const code=status(error);if(code===null)throw error;return code;}
   },
+  // RegDeleteValueA: case-insensitive name, KEY_SET_VALUE, NULL/default name.
+  // https://learn.microsoft.com/en-us/windows/win32/api/winreg/nf-winreg-regdeletevaluea
+  regDeleteValueA(handle,name){const h=keyHandle(handle);if(!h)return 6;if(!(h.access&2))return ACCESS;if(name!==null&&name!==0&&typeof name!=='string')return INVALID;
+   try{const data=read(h.key);if(!data)return NOT_FOUND;const key=valueKey(name),index=data.values.findIndex(v=>v.name===key);if(index<0)return NOT_FOUND;data.values.splice(index,1);storage.setItem(h.key,JSON.stringify(data));return 0;}catch(error){const code=status(error);if(code===null)throw error;return code;}
+  },
   regCloseKey(handle){const h=keyHandle(handle);if(!h)return 6;h.closed=true;live.delete(handle);return 0;},
  };
  return {hostServices:services,diagnostics:()=>({openKeys:live.size})};

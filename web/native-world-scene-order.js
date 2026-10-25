@@ -1,7 +1,7 @@
 import { createNativeWorldFrameOutput } from './native-world-frame-output.js';
-import { createNativeHeapRecordViews } from './native-actor-storage.js';
+import { createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields } from './native-actor-storage.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
-import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
+import { createNativeFramePointVirtuals, isNativeFrameRectangleTable } from './native-frame-point-virtuals.js';
 import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 
@@ -65,6 +65,36 @@ export function createNativeWorldSceneOrder(world) {
     else if (mode === 2) move(vector, index, index < other ? other : other + 1);
     else if (mode === 3 && index < other) move(vector, index, other);
   }
+  function pureOrder(vector, force) {
+    const count = vector.field4;
+    if (count < 2 || !['number','boolean'].includes(typeof force) || world.invokeNativeWorldSceneOrderVirtual !== undefined) return false;
+    const rows = [];
+    //420c10 returns member+140;4a9980 returns zero without an Area call for
+    //modes other than0/3. With direct native scalar fields these comparisons
+    //have no writes/callbacks. Unknown receivers and custom aliases stay live.
+    try {
+      for (let i = 0; i < count; i++) {
+        const actor = at(vector.field0, i), s = nativeActorStorageExecution(actor);
+        if (!s || !nativeHeapRecordHasDirectFields(s, ['field0']) ||
+            !nativeHeapRecordHasDirectFields(s, ['field140','field144','field148','field14c','field3b6c','flag3b78','field3c10'], true)) return false;
+        const table = s.field0;
+        if (!Object.isFrozen(table) || Object.values(Object.getOwnPropertyDescriptors(table)).some(d => d.get || d.set) || !isNativeFrameRectangleTable(table)) return false;
+        const mode = s.field3c10; if (mode === 0 || mode === 3) return false;
+        rows.push({actor, left:s.field140, top:s.field144, right:s.field148, bottom:s.field14c, dirty:s.flag3b78, depth:(s.field14c+s.field3b6c)|0});
+      }
+    } catch { return false; } //diagnostics occur at their original live access
+    const forced = (Number(force) & 255) !== 0;
+    //Keep the native adjacent comparison schedule: overlap constraints make
+    //this comparator nontransitive, so a general-purpose sort is incorrect.
+    for (let pass = 0; pass < count; pass++) for (let i = 1; i < count; i++) {
+      const a = rows[i-1], b = rows[i];
+      if ((forced || a.dirty || b.dirty || !(a.left < b.right && a.top < b.bottom && a.right > b.left && a.bottom > b.top)) && a.depth > b.depth) {
+        rows[i-1] = b; rows[i] = a;
+      }
+    }
+    for (let i = 0; i < count; i++) put(vector.field0, i, rows[i].actor);
+    return true;
+  }
   function sort(scene, force) {
     const memory = nativeRuntimeMemoryFor(scene); if (!memory) fail('shared Host backing');
     const scratch = call('getNativeWorldSceneOrderScratch', 0x2c);
@@ -80,7 +110,7 @@ export function createNativeWorldSceneOrder(world) {
         frames.constructPredicate(predicate); predicateReady = true;
         frames.enumerate(scene, vector, predicate, 0);
         predicateReady = false; frames.destroyPredicate(predicate);
-        for (let pass = 0; pass < vector.field4; pass++) {
+        if (!pureOrder(vector, force)) for (let pass = 0; pass < vector.field4; pass++) {
           for (let i = 1; i < vector.field4; i++) {
             const entries = vector.field0, left = at(entries, i - 1), right = at(entries, i);
             let compare = (Number(force) & 255) !== 0 || state(left).flag3b78 || state(right).flag3b78;

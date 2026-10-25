@@ -25,7 +25,42 @@ test('UpdateWindow paints invalidated owner synchronously, retaining invalidatio
 });
 test('minimized placement skips geometry consumers and unsupported flags remain explicit',()=>{
  const f=fixture();f.host.showWindow(f.hwnd,2);f.host.getWindowPlacement(f.hwnd,f.placement);assert.equal(f.data.getUint32(8,true),2);assert.equal(f.element.style.display,'none');assert.throws(()=>f.host.getWindowRect(f.hwnd,f.placement),/nonminimized/);
- f.data.setUint32(4,1,true);assert.throws(()=>f.host.setWindowPlacement(f.hwnd,f.placement),/flags0/);assert.throws(()=>f.host.showWindow(f.hwnd,6),/supported/);
+ f.data.setUint32(4,1,true);assert.throws(()=>f.host.setWindowPlacement(f.hwnd,f.placement),/flags0/);assert.throws(()=>f.host.showWindow(f.hwnd,7),/supported/);
+});
+
+test('startup minimize preserves normal placement and restores the prior maximized state',()=>{
+ const f=fixture(),rect={};f.host.showWindow(f.hwnd,0);
+ assert.equal(f.host.showWindow(f.hwnd,6),false);assert.equal(f.host.isIconic(f.hwnd),true);
+ f.host.getClientRect(f.hwnd,rect);assert.deepEqual(rect,{left:0,top:0,right:0,bottom:0});
+ f.host.getWindowPlacement(f.hwnd,f.placement);assert.deepEqual([f.data.getInt32(4,true),f.data.getInt32(8,true)],[0,2]);
+ assert.equal(f.host.showWindow(f.hwnd,9),true);assert.equal(f.element.style.width,'300px');
+ f.host.showWindow(f.hwnd,3);f.host.showWindow(f.hwnd,6);f.host.showWindow(f.hwnd,6);
+ f.host.getWindowPlacement(f.hwnd,f.placement);assert.deepEqual([f.data.getInt32(4,true),f.data.getInt32(8,true)],[2,2]);
+ assert.deepEqual(Array.from(new Int32Array(f.placement.buffer,28,4)),[10,20,310,220]);
+ f.host.showWindow(f.hwnd,0);f.host.showWindow(f.hwnd,5);f.host.showWindow(f.hwnd,9);
+ assert.equal(f.element.style.width,'800px');assert.equal(f.host.isIconic(f.hwnd),false);
+ f.host.showWindow(f.hwnd,9);assert.equal(f.element.style.width,'300px');
+ f.host.getWindowPlacement(f.hwnd,f.placement);assert.equal(f.data.getInt32(4,true),2,'SW_RESTORE retains the placement flag until the next minimize or normal show');
+ f.host.showWindow(f.hwnd,6);f.host.getWindowPlacement(f.hwnd,f.placement);assert.equal(f.data.getInt32(4,true),0);f.host.showWindow(f.hwnd,9);assert.equal(f.element.style.width,'300px');
+});
+
+test('placement restore-to-maximized flag controls the next minimized restore',()=>{
+ const f=fixture();f.host.getWindowPlacement(f.hwnd,f.placement);f.data.setUint32(4,2,true);f.data.setUint32(8,2,true);
+ f.host.setWindowPlacement(f.hwnd,f.placement);f.host.showWindow(f.hwnd,9);assert.equal(f.element.style.width,'800px');
+ f.host.showWindow(f.hwnd,1);f.host.showWindow(f.hwnd,6);f.host.showWindow(f.hwnd,9);assert.equal(f.element.style.width,'300px');
+});
+
+test('minimized client coordinates remain valid without chrome and restore live viewport geometry',()=>{
+ const f=fixture(),hwnd={},element={style:{}},rect={left:70,top:90,right:470,bottom:390};
+ f.platform.bindWindow(hwnd,{element,rect,viewport:()=>({left:0,top:0,right:800,bottom:600}),repaint:()=>{},clientInsets:()=>({left:8,top:42,right:8,bottom:8})});
+ const normal={x:-17,y:23};f.host.clientToScreen(hwnd,normal);assert.deepEqual(normal,{x:61,y:155});
+ f.host.showWindow(hwnd,3);f.host.showWindow(hwnd,6);
+ const storage=f.heap.registerStaticStorage(new Uint8Array(16).fill(0xa5)),point=storage.subarray(4,12),data=new DataView(point.buffer,point.byteOffset,8);data.setInt32(0,-17,true);data.setInt32(4,23,true);
+ assert.equal(f.host.clientToScreen(hwnd,point),true);assert.deepEqual([data.getInt32(0,true),data.getInt32(4,true)],[53,113]);
+ assert.ok(storage.subarray(0,4).every(n=>n===0xa5));assert.ok(storage.subarray(12).every(n=>n===0xa5));
+ const size={};f.host.getClientRect(hwnd,size);assert.deepEqual(size,{left:0,top:0,right:0,bottom:0});assert.equal(element.style.display,'none');
+ f.host.showWindow(hwnd,9);const restored={x:0,y:0};f.host.clientToScreen(hwnd,restored);assert.deepEqual(restored,{x:8,y:42});
+ f.host.showWindow(hwnd,1);f.host.clientToScreen(hwnd,{x:0,y:0});assert.equal(element.style.left,'70px');
 });
 
 test('client coordinates follow live placement and maximize bounds in shared POINT and RECT storage',()=>{
@@ -45,3 +80,12 @@ test('native application input uses owned client geometry after a window moves',
 });
 
 test('native non-erasing invalidation repaints only a live intersecting window and coalesces requests',()=>{const f=fixture(),rect=f.heap.registerStaticStorage(new Uint8Array(16)),d=new Int32Array(rect.buffer);d.set([500,500,510,510]);assert.equal(f.host.invalidateRect(f.hwnd,rect,0),true);f.host.updateWindow(f.hwnd);assert.equal(f.paints.length,0);d.set([1,1,5,5]);f.host.invalidateRect(f.hwnd,rect,0);f.host.invalidateRect(f.hwnd,rect,0);assert.equal(f.paints.length,0);f.host.updateWindow(f.hwnd);assert.deepEqual(f.paints,[f.hwnd]);assert.equal(f.host.invalidateRect({},rect,0),false);assert.throws(()=>f.host.invalidateRect(f.hwnd,rect,1),/non-erasing/);});
+
+test('IsWindowVisible retains WS_VISIBLE while minimized and clears on hide/unbind',()=>{const f=fixture();assert.equal(f.host.isWindowVisible(f.hwnd),true);f.host.showWindow(f.hwnd,6);assert.equal(f.element.style.display,'none');assert.equal(f.host.isWindowVisible(f.hwnd),true);f.host.showWindow(f.hwnd,0);assert.equal(f.host.isWindowVisible(f.hwnd),false);f.host.showWindow(f.hwnd,9);assert.equal(f.host.isWindowVisible(f.hwnd),true);f.platform.unbindWindow(f.hwnd);assert.equal(f.host.isWindowVisible(f.hwnd),false);});
+
+ test('maximized geometry retains native limits and requeries on restore without getter reentry',()=>{
+  const f=fixture(),hwnd={},element={style:{}};let calls=0,limit=1028;
+  f.platform.bindWindow(hwnd,{element,rect:{left:0,top:0,right:300,bottom:200},viewport:()=>({left:0,top:0,right:1172,bottom:818}),repaint:()=>{},clientInsets:()=>({left:2,top:48,right:2,bottom:2}),maximizeRectangle:v=>{calls++;assert.equal(v.right,1172);return{left:72,top:0,right:72+limit,bottom:818};}});
+  f.host.showWindow(hwnd,3);const r={};f.host.getClientRect(hwnd,r);assert.deepEqual(r,{left:0,top:0,right:1024,bottom:768});f.host.getClientRect(hwnd,r);assert.equal(calls,1);
+  f.host.showWindow(hwnd,2);limit=900;f.host.showWindow(hwnd,9);f.host.getClientRect(hwnd,r);assert.equal(r.right,896);assert.equal(calls,2);
+ });

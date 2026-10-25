@@ -17,7 +17,9 @@ import {createNativeFudgerControls} from './native-fudger-controls.js';
 import {createNativePetEmotions,NATIVE_EMOTION_MANAGER_VTABLE} from './native-pet-emotions.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,createNativeActorStorage} from './native-actor-storage.js';
+import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
+import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 // Pet/Cat/Dog/all32 +918=57e600..57e704. No EH handler: reached failures
 // retain every completed prefix. Managers and held-object release require their
 // real virtual bodies through invokeNativePetAreaExitVirtual(actor,receiver,
@@ -26,6 +28,7 @@ export function createNativePetAreaExit(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw new Error(`Native Pet Area exit requires ${name}.`);const value=world[name](...args);if(value?.then)throw new Error(`Native Pet Area exit requires synchronous ${name}.`);return value;};
  const nil=v=>v===null||v===0,known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
  function invoke(actor,receiver,table,slot,...args){
+  if(slot===0x10&&(table===NATIVE_DOOR_TABLES.root||table===NATIVE_CASE_TABLES.root))return 0; //4b2670
   if(receiver===actor&&known(table)){
    if(slot===0x84)return createNativeStackReset(actor,world).resetStack(...args);
    if(slot===0xbc)return createNativeStoredActions(actor,world).suppressNextAutoTransition();
@@ -64,7 +67,7 @@ export function createNativePetAreaExit(world){
  function restricted(actor,target){
   if(nil(target))return 0;const carrying=holder(actor,target);if(!nil(carrying)&&(Number(invoke(carrying,carrying,carrying.execution.field0,0x10))&255))return 0;
   const state=target.execution;
-  function cast(host){if(nil(host))return null;const t=host.field0;if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(t)||isNativeAdoptionAreaTable(t)||isNativeFamilyRoomAreaTable(t))return null;return world.castNativePetAreaExitHostAlpo===undefined?call('castNativeHost',actor,host,'AlpoSprite'):call('castNativePetAreaExitHostAlpo',host);}
+  function cast(host){if(nil(host))return null;const t=host.field0;if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(t)||isNativeAdoptionAreaTable(t)||isNativeFamilyRoomAreaTable(t))return null;const h=nativeRuntimeMemoryFor(host),owner=(t===NATIVE_DOOR_TABLES.update||t===NATIVE_CASE_TABLES.host)&&h?createNativeActorStorage(h,h.owner(host)):actor;return world.castNativePetAreaExitHostAlpo===undefined?call('castNativeHost',owner,host,'AlpoSprite'):call('castNativePetAreaExitHostAlpo',host);}
   if(!nil(state.field3b64)&&!nil(cast(state.field3b64))){const container=cast(state.field3b64);if(!(Number(invoke(container,container,container.execution.field0,0x10))&255))return 1;}
   return Number(Boolean(Number(invoke(target,target,state.field0,0x260))&255));
  }

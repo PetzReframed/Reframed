@@ -1,3 +1,6 @@
+import {createNativePetStateDispatch} from '../web/native-pet-state-dispatch.js';
+import {createNativeBannerSpriteConstruction} from '../web/native-banner-sprite-construction.js';
+import {createNativeBannerCrt} from '../web/native-banner-crt.js';
 import {createNativeLightFrameHost} from '../web/native-light-frame-host.js';
 import {createNativeShiftSpriteUpdate} from '../web/native-shift-sprite-update.js';
 import {castNativeStartupArea} from '../web/native-pet-startup-world-references.js';
@@ -12,7 +15,7 @@ import {createNativeWorldUpdate} from '../web/native-world-update.js';
 import {createNativeScriptSpriteAttachment} from '../web/native-script-sprite-attachment.js';
 // Deterministic Plan64 input at phase4, or full phase0 initiation. Subsequent
 // approach, scripts and state updates use the admitted pet and original brush.
-export function exerciseNativeFamilyPetCarry({world,heap,shell,actor,toy:pillow,area,assert,mode,initiated=false}){
+export function exerciseNativeFamilyPetCarry({world,heap,shell,actor,toy:pillow,area,assert,mode,initiated=false,userTake=false}){
  const s=actor.execution,plan=s.field3d50.field14[0].field40;
  assert.ok(castNativeStartupArea(s.field3430,world)===null);
  let toy=Array.from({length:area.field114},(_,i)=>heap.readPointer(area.field110,i*4)).find(a=>nativeFamilyRoomToyKind(a.execution.field0)==='brush');
@@ -38,13 +41,13 @@ export function exerciseNativeFamilyPetCarry({world,heap,shell,actor,toy:pillow,
  const before=heap.stackDiagnostics().frames;
  createNativePettingCleanup(actor,world).updatePlan(s.field3d50,plan);
  const trace=[{initialMouth:mouth,initialToy:[t.field140,t.field144,t.field148,t.field14c],ball,traits:Array.from({length:12},(_,i)=>t[`field${(0x3ac4+i*4).toString(16)}`]),positionSafe:createNativePetPickupAttachment(world).positionSafe(actor,toy,ball,30)}];
- for(let tick=0;tick<(initiated?160:22);tick++){
+ for(let tick=0;tick<(initiated?(mode===0?600:160):22);tick++){
   try{createNativeWorldUpdate(shell,world).update();}catch(error){error.message=`Pet carry tick${tick} retained=${JSON.stringify({count:s.field329c.field4,span:s.field329c.field0?heap.bytes(s.field329c.field0).length:0,ownerSpan:s.field329c.field0?heap.bytes(heap.owner(s.field329c.field0)).length:0})}: ${error.message}; trace=${JSON.stringify(trace)}`;throw error;}
   trace.push({state:s.field3d04,action:s.field302c,flags:s.field3068,phase:plan.field38,held:s.field32fc===toy,holder:t.field3c38===actor,mouth:geometry.invoke(actor,s.field0,0xf8,ball),toy:[t.field140,t.field144,t.field148,t.field14c],safe:createNativePetPickupAttachment(world).safe(actor,toy,ball,30)});
   if(s.field32fc===toy)break;
  }
- if(initiated){assert.ok(trace.some(x=>x.phase===1));assert.ok(trace.some(x=>x.state===4));assert.ok(trace.some(x=>x.phase===5&&x.state===18));}
- assert.ok(s.field32fc===toy,`Actual State18 attaches the brush: ${JSON.stringify(trace)}`);
+ if(initiated){assert.ok(trace.some(x=>x.phase===1));if(mode===2){assert.ok(trace.some(x=>x.phase===9&&x.state===19),JSON.stringify(trace));assert.ok(trace.some(x=>x.state===24),JSON.stringify(trace));}else if(mode===0){assert.ok(trace.some(x=>x.state===4));assert.ok(trace.some(x=>x.state===32),JSON.stringify(trace));}else{assert.ok(trace.some(x=>x.state===4));assert.ok(trace.some(x=>x.phase===5&&x.state===18));}}
+ assert.ok(s.field32fc===toy,`Actual pickup state attaches the brush: ${JSON.stringify(trace)}`);
  assert.ok(s.field330c===toy);assert.ok(t.field3320===actor);assert.ok(t.field3c38===null);assert.ok(t.field3b64===s.field3430);
  assert.ok(s.field329c.field4>ball);assert.ok(heap.readPointer(heap.owner(s.field329c.field0),ball*16+12)===toy);
  const hold=createNativeLightFrameHost(world),beforeBrush=hold.hold(toy,{}),beforePet=hold.hold(actor,{});
@@ -54,10 +57,40 @@ export function exerciseNativeFamilyPetCarry({world,heap,shell,actor,toy:pillow,
  assert.deepEqual(movedBrush,movedPet);assert.equal(movedPet.x-beforePet.x,20);assert.equal(movedPet.y-beforePet.y,-10);
  assert.notDeepEqual(movedBrush,beforeBrush);
  for(let tick=0;tick<3;tick++){try{createNativeWorldUpdate(shell,world).update();}catch(e){e.message=`Held update ${tick}: ${e.message}`;throw e;}assert.ok(s.field32fc===toy);assert.deepEqual(hold.hold(toy,{}),hold.hold(actor,{}));}
- createNativeScriptSpriteAttachment(world).drop(actor,0,0);
+ let take=null;
+ if(userTake){
+  Object.assign(world,createNativeBannerCrt({locale:'C'}).hostServices,{getNativeBannerLoadScratch:n=>new Uint8Array(n).fill(0xa5),getNativeBannerParseScratch:n=>new Uint8Array(n).fill(0xa5),getNativeBannerSpriteInitializationStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)});
+  world.global66a1f8=heap.registerStaticStorage(new Uint8Array(12));
+  world.global66a240=createNativeBannerSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3ec4),1);
+  createNativeBannerSpriteConstruction(world).initialize(world.global66a240,-1);
+  world.getNativeBannerUpdateStackBytes=(_actor,n)=>new Uint8Array(n).fill(0xa5);
+  world.getNativeBannerDrawingStackBytes=(_actor,n)=>new Uint8Array(n).fill(0xa5);
+  for(const name of ['PetGoalNotification','PetReinforcement','PersonalityReinforcement'])world[`getNative${name}StackBytes`]=n=>new Uint8Array(n).fill(0xa5);
+  const matrix=s.field4b64.field5bb7c,values=()=>{const raw=heap.readPointer(matrix,0x24),n=new DataView(heap.bytes(matrix).buffer,heap.bytes(matrix).byteOffset).getInt32(0x28,true);return Array.from(new Int32Array(heap.bytes(raw).buffer,heap.bytes(raw).byteOffset,n));},priorValues=values();
+  shell.field2f8=(t.field140+t.field148)>>1;shell.field2fc=(t.field144+t.field14c)>>1;shell.field300=shell.field2f8;shell.field304=shell.field2fc;shell.flag2da=1;shell.flag2db=0;
+  const clickTrace=[],stateTrace=[];
+  const nativeDispatch=createNativePetStateDispatch(world);
+  world.dispatchPetState=(owner,machine,enter,exit)=>{const index=machine.field4;if(index===52&&enter)assert.deepEqual(heap.bytes(world.global647d28),heap.bytes(world.global66a240.execution.field3650).subarray(0,576));const result=nativeDispatch.dispatch(owner,machine,enter,exit);stateTrace.push({index,enter,exit});return result;};
+  for(let clickTick=0;clickTick<12;clickTick++){
+   shell.field2f8=(t.field140+t.field148)>>1;shell.field2fc=(t.field144+t.field14c)>>1;shell.field300=shell.field2f8;shell.field304=shell.field2fc;
+   try{createNativeWorldUpdate(shell,world).update();}catch(error){error.message=`User grabs held Brush tick${clickTick}: ${error.message}`;throw error;}
+   clickTrace.push({state:s.field3d04,held:s.field32fc===toy,ownerCursor:t.field3320===world.global66a338,cursorHeld:world.global66a088.fieldc===toy,cursorClass:world.global66a088.fieldc?.execution?.field3692});
+   if(s.field32fc===null&&world.global66a088.fieldc===toy)break;
+  }
+
+  assert.ok(s.field32fc===null,`click ownership ${JSON.stringify({clickTrace,petHeld:s.field32fc===toy,held:s.field330c===toy,cursorHeld:world.global66a088.fieldc===toy,ownerPet:t.field3320===actor,ownerCursor:t.field3320===world.global66a338,state:s.field3d04,tug:s.flag496c,mouse:[shell.field2f8,shell.field2fc],cursor:[world.global66a338.execution.field140,world.global66a338.execution.field144],rect:[t.field140,t.field144,t.field148,t.field14c]})}`);assert.ok(s.field330c===null);assert.ok(world.global66a088.fieldc===toy,JSON.stringify(clickTrace));assert.ok(t.field3320===null);assert.ok(t.field3c38===world.global66a338);
+  assert.ok(stateTrace.some(x=>x.index===52&&x.enter));assert.notDeepEqual(values(),priorValues);
+  assert.ok(world.global66a240.execution.field3b64===area);assert.ok(Array.from({length:area.field114},(_,i)=>heap.readPointer(area.field110,i*4)).includes(world.global66a240));
+  // The exact petting Banner copy is checked at State52 entry above. A later
+  // real Brush pickup can replace the pending message with its grooming tip.
+  take={takenByUser:true,enteredPettingState:52,finalState:s.field3d04,clickTrace,stateTrace,associationValues:values(),bannerWords:144};
+  shell.flag2da=0;shell.flag2db=1;
+  try{createNativeWorldUpdate(shell,world).update();}catch(error){error.message=`User releases Brush: ${error.message}`;throw error;}
+  shell.flag2db=0;assert.ok(world.global66a088.fieldc===null);
+ }else createNativeScriptSpriteAttachment(world).drop(actor,0,0);
  assert.ok(s.field32fc===null);assert.ok(s.field330c===null);assert.ok(t.field3320===null);assert.ok(t.field3c38===null);assert.equal(s.field329c.field4,0);
  assert.ok(t.field3b64===area);assert.ok(Array.from({length:area.field114},(_,i)=>heap.readPointer(area.field110,i*4)).includes(toy));
  try{createNativeWorldUpdate(shell,world).update();}catch(e){e.message=`Post-drop update: ${e.message}`;throw e;}assert.ok(s.field32fc===null);assert.ok(t.field3320===null);assert.ok(t.field3b64===area);
  assert.equal(heap.stackDiagnostics().frames,before);
- return{petCarry:{ball,mouth,trace,attached:true,heldUpdates:3,movedFrom:beforeBrush,movedTo:movedBrush,released:true}};
+ return{petCarry:{...take,ball,mouth,trace,attached:true,heldUpdates:3,movedFrom:beforeBrush,movedTo:movedBrush,released:true}};
 }

@@ -1,3 +1,4 @@
+import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -20,6 +21,7 @@ export function createNativePetGoalTargetInfo(world){
   if(world.invokeNativePetGoalTargetInfoVirtual!==undefined)return call('invokeNativePetGoalTargetInfoVirtual',a,t,s,...args);
   if([0x26c,0x10,0x20,0x1c].includes(s))return createNativeGoalTargetTypes(world).invoke(a,t,s,...args);
   if(s===0x18c)return createNativePetSocialObjects(world).actorVirtual(a,t,s,...args);
+  if(known(t)&&s===0x790)return createNativePetEventInsertion(world).invoke(a,t,s,...args);
   if(known(t)&&s===0x798)return createNativePetGoalTargetPredicate(world).invoke(a,t,s,...args);
   if(known(t)){if(s===0x2ec)return a.execution.field3d44;if(s===0x410)return createNativeTraitMapping(a,world).map(...args);if(s===0x2b8)return Number((randomSample(()=>call('nextRandom'))>>2)%100<args[0]);}
   return call('invokeUnknownNativePetGoalTargetInfoVirtual',a,t,s,...args);
@@ -48,5 +50,5 @@ export function createNativePetGoalTargetInfo(world){
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(active)links.destroy(active,0);finish();}throw error;}
  }
  function invoke(actor,table,slot,...args){if(known(table)&&slot===0x760)return query(actor,...args);return call('invokeUnknownNativePetGoalTargetInfoVirtual',actor,table,slot,...args);}
- return{query,invoke,pair};
+ return{query,invoke,pair,child};
 }

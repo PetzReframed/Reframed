@@ -1,3 +1,6 @@
+import {createNativeReferenceHeadDestruction} from './native-reference-head-destruction.js';
+import {createNativeOptionWriting} from './native-option-writing.js';
+import {createNativeCaseOptions} from './native-case-options.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeFamilyRoomToyConstruction} from './native-family-room-toy-construction.js';
@@ -109,5 +112,26 @@ export function createNativeFamilyRoomPictureFrame(world){
   if(s.field3d7c.fieldc!==2){s.flag3c78=0;load('\\Art\\AutoBuild\\Picture.bmp');}
   s.field3d7c.field112=0;invoke(actor,s.field0,0x1ac,1);return invoke(actor,s.field0,0x2f8);
  }
- return {construct,constructNative,constructBody,destroyToyBase,properties,initializeProperties,updateGeometry,setPicture,invoke};
+ // Complete Sprite_Pict49f4c0..49f6e0; frame contains actor and two256-byte keys.
+ function destroy(actor){const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),automatic=call('getNativePictureFrameDestructionStackBytes',actor,0x204);if(!(automatic instanceof Uint8Array)||automatic.length!==0x204)fail('actual516-byte automatic frame');const raw=heap.registerStackStorage(automatic);heap.writePointer(raw,0,actor);publish(actor,exe);
+  const embedded=offset=>use('destroyNativePictureFrameEmbeddedBitmap',(p)=>createNativeTextureBitmap(world).destroy(p,0),s['field'+offset.toString(16)]);
+  const steps=[()=>destroyToyBase(actor),()=>embedded(0x3d7c),()=>embedded(0x3ecc)];let stage=2;
+  const shell=()=>call('getShlGlobals'),remove=key=>use('removeNativePictureFrameOption',(o,k)=>createNativeCaseOptions(world).removeOption(o,k),world.global6658d0,key),write=(key,value,size,type)=>use('writeNativePictureFrameOption',(o,k,v,n,t)=>createNativeOptionWriting(world).write(o,k,v,n,t),world.global6658d0,key,value,size,type);
+  try{
+   if(!nil(shell())&&shell().flag2c&&(nil(shell())||shell().field30!==0)&&!call('getNativeShellGlobalStorage').global668a84.flag10){
+    const physical=world.invokeNativePictureFrameDestructionVirtual===undefined?s.flag366a:call('invokeNativePictureFrameDestructionVirtual',actor,s.field0,0x178);
+    if((physical&255)&&!(s.field39a8&0x200)){
+     const physicalKey=heap.bytes(raw,260,256),fileKey=heap.bytes(raw,4,256),format=world.formatNativePictureFrameOption??formatOption,name=heap.bytes(actor,0x3696,256);
+     format(physicalKey,"%s %d's Physical",name,(s.field3694<<16)>>16);format(fileKey,"%s %d's PictFile",name,(s.field3694<<16)>>16);
+     if(shell().flag2d){write(physicalKey,heap.bytes(actor,0x3669,1),1,3);const filename=heap.bytes(actor,0x3c78);const first=(filename[0]<<24)>>24;
+      // Original compares a signed byte with0x2f30; even empty filenames take write.
+      if(first!==0x2f30){const end=filename.indexOf(0);if(end<0)fail('terminated picture filename');write(fileKey,filename,end+1,1);}else remove(fileKey);
+     }else{remove(physicalKey);remove(fileKey);}
+    }
+   }
+   while(stage>=0){const index=stage--;steps[index]();}heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode)){while(stage>=0){const index=stage--;steps[index]();}heap.releaseStackStorage(raw);}throw error;}
+ }
+ function deleteActor(actor,flags,capturedTable=actor.execution.field0){if(!isNativePictureFrameTable(capturedTable))fail('canonical captured deleting root');destroy(actor);createNativeReferenceHeadDestruction(world).destroy(actor.execution.field4020);if(flags&1)call('freeNativePetConstruction',actor);return actor;}
+ return {construct,constructNative,constructBody,destroyToyBase,destroy,deleteActor,properties,initializeProperties,updateGeometry,setPicture,invoke};
 }

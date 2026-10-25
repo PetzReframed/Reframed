@@ -29,6 +29,8 @@ class ScriptSpriteCloneEvidence(unittest.TestCase):
             self.assertEqual(hashlib.sha256(exe.get_data(address - 0x400000, size)).hexdigest(), digest)
         for table in [0x5aa8d0, 0x5aa8e4]:
             self.assertEqual(struct.unpack('<II', exe.get_data(table - 0x400000, 8)), (0x406470, 0x403300))
+            if table == 0x5aa8d0:
+                self.assertEqual(struct.unpack('<I', exe.get_data(table + 8 - 0x400000, 4))[0], 0x4929b0)
             self.assertEqual(struct.unpack('<I', exe.get_data(table + 12 - 0x400000, 4))[0], 0x4098f0)
         self.assertEqual(struct.unpack('<I', exe.get_data(0x5aa794 - 0x400000, 4))[0], 0x47c000)
 

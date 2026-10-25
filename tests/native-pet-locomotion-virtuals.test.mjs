@@ -156,3 +156,7 @@ test('pending locomotion action gates, reload and post-call clearing match the o
  f.world.getShell=()=>{f.actor.execution.field3dbc=106;return{field30:{}};};const error=Error('queue');f.world.invokeUnknownNativePetLocomotionVirtual=(a,t,s,...args)=>{assert.deepEqual([s,...args],[0x8c8,107,1,1]);throw error;};
  assert.throws(()=>f.api.invoke(f.actor,table,0x568),e=>e===error);assert.equal(f.actor.execution.field3dbc,106);
 });
+
+import {createNativeMouseSpriteConstruction} from '../web/native-mouse-sprite-construction.js';
+import {constructNativeCursor} from '../web/native-cursor-construction.js';
+test('inherited Pet target tests dispatch actual Mouse and Cursor type bodies without treating them as Pet',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},mouse=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),cursor=constructNativeCursor(heap,world.allocateNativePetConstruction(0x3cdc),world),owner={execution:{field0:table}},api=createNativePetLocomotionVirtuals(world);assert.equal(api.invoke(owner,table,0x26c,mouse),0);assert.equal(api.invoke(owner,table,0x270,mouse),1);assert.equal(api.invoke(owner,table,0x26c,cursor),0);assert.equal(api.invoke(owner,table,0x270,cursor),0);assert.equal(api.invoke(owner,table,0x26c,owner),1);assert.equal(api.invoke(owner,table,0x270,owner),0);assert.equal(heap.stackDiagnostics().frames,0);});

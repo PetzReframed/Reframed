@@ -1,3 +1,7 @@
+import { createNativePetSocialObjects } from './native-pet-social-objects.js';
+import { createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
+import { createNativePetSocialAwareness } from './native-pet-social-awareness.js';
+import { createNativePetLocomotionCase } from './native-pet-locomotion-case.js';
 import { createNativePetRelativePoint } from './native-pet-relative-point.js';
 import { createNativeReferenceLink } from "./native-reference-link.js";
 import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
@@ -47,6 +51,15 @@ export function createNativePettingContact(actor, world) {
       return held;
     }
     if (name === "getPettingRelativePoint" && world[name] === undefined) return createNativePetRelativePoint(world).getPettingRelativePoint(...args);
+    if (world[name] === undefined) {
+      if (name === 'getPettingHeldType') return createNativePetSocialObjects(world).actorVirtual(args[1], args[1].execution.field0, 0x18c, args[2]);
+      if (name === 'isPettingSceneConstrained') return createNativePetStartupWorldReferences(world).shelfHere();
+      if (name === 'matchesPettingScene') return createNativePetLocomotionCase(world).invoke(actor, actor.execution.field0, 0x1b8, args[1], args[2]);
+      if (name === 'getPettingRelativeRect') {
+        const r = createNativePetSocialAwareness(world).invoke(actor, actor.execution.field0, 0x328, {}, args[1]);
+        return { left: r.field0, top: r.field4, right: r.field8, bottom: r.fieldc };
+      }
+    }
     if (typeof world?.[name] !== "function") fail(name);
     const value = world[name](...args);
     if (value && typeof value.then === "function") fail(`synchronous ${name}`);

@@ -16,3 +16,8 @@ class DoorUpdateEvidence(unittest.TestCase):
         self.assertEqual(struct.unpack('<III', exe.get_data(0x1bace4, 12)), (0x4e7510, 0x4a7500, 0x4e7700))
         for address, name in [(0x64aca0, b'ShutForwA'), (0x64ac94, b'ShutBackA'), (0x64a6ac, b'DoorA')]:
             self.assertEqual(exe.get_data(address - 0x400000, len(name) + 1), name + b'\0')
+    def test_complete_open_body_and_sound_dispatch(self):
+        exe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+        self.assertEqual(hashlib.sha256(exe.get_data(0xe7ce0,0x127)).hexdigest(),'ec6b93bdc7a9c949c45b04f31eb357454a374e102354e0f62bc5650b423474f1')
+        self.assertEqual(struct.unpack('<I',exe.get_data(0x1bad18+0x2a4,4))[0],0x4a8c90)
+        self.assertEqual([exe.get_data(a-0x400000,20).split(bytes([0]))[0] for a in [0x64acc0,0x64acb4,0x64a6f0,0x64acac]],[b'OpenForwA',b'OpenBackA',b'OpenA',b'BackA'])

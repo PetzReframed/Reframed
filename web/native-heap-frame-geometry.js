@@ -141,6 +141,12 @@ export function createNativeHeapFrameGeometry(world) {
     loadFrameGeometryRawFrame: (actor, node, frame) => scoped.acquireRawFrame(actor, originalNodes.get(node) ?? node, frame),
     releaseFrameGeometryRawFrame: (actor, node, frame) => scoped.releaseRawFrame(actor, originalNodes.get(node) ?? node, frame),
     getFrameGeometryDrawRect: actor => scoped.getGazeDrawRect(actor),
+    getPettingCartesianPose(actor, node, base) {
+      if (base !== 0x31b8) fail("native petting BallState offset");
+      const memory = heap(actor), bytes = memory.bytes(actor).subarray(base, base + 0x134);
+      const state = createNativeCartesianPoseState(new Uint32Array(bytes.buffer, bytes.byteOffset, 77));
+      return createNativeCartesianPoseCache(actor, scoped).get(node, state);
+    },
     getFrameGeometryPose(actor, node, base) {
       if (base !== 0x3084 && base !== 0x31b8) fail('native actor BallState offset');
       const memory = heap(actor), bytes = memory.bytes(actor).subarray(base, base + 0x134);

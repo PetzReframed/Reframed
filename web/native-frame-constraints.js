@@ -1,3 +1,5 @@
+import {createNativeMouseTarget} from './native-mouse-target.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeDownloadAreaFootstep} from './native-download-area-footstep.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeAdoptionAreaTable,NATIVE_DOWNLOAD_AREA_TABLES} from './native-download-area-construction.js';
@@ -35,9 +37,23 @@ export function createNativeFrameConstraints(world) {
   return call('invokeUnknownNativeFrameConstraintVirtual',receiver,table,slot,...args);
  }
  function invoke(actor,table,slot,...args){
+  const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
+  if(mouse){
+   if(slot===0x4a4)return createNativeMouseTarget(world).target(actor);
+   if([0x18,0x60,0x64,0xe8].includes(slot))return 0;
+   if(slot===0x5c){ // Mouse4cc420..4cc4b4; independent from Pet57df30.
+    const s=actor.execution;
+    if(s.field3d04===3){
+     const target=invoke(actor,s.field0,0x4a4),own=points.invoke(actor,s.field0,0x34),other=points.invoke(target,target.execution.field0,0x34);
+     if(own.y>((other.y-50)|0)&&own.x>((other.x-50)|0)&&own.x<((other.x+50)|0))return 0;
+    }
+    const first=shell(actor);if(first!==null&&first!==0&&byte(shell(actor).flag2b))return 0;
+    return Number(s.field3d04!==2&&(s.field3d04!==7||byte(s.flag3d64)!==0));
+   }
+  }
   const toy = nativeStarterToyKind(table);
   if(toy && [12,0x18,0x5c,0x60,0x64].includes(slot))return 0;
-  if(!known(table) && !(toy && [8,0x28,0x34,0xe4,0xf0].includes(slot)))return call('invokeUnknownNativeFrameConstraintVirtual',actor,table,slot,...args);
+  if(!known(table) && !(mouse&&[8,12,0x28,0x34,0xe4,0xec,0xf0,0xf8].includes(slot)) && !(toy && [8,0x28,0x34,0xe4,0xf0].includes(slot)))return call('invokeUnknownNativeFrameConstraintVirtual',actor,table,slot,...args);
   const s=actor.execution;
   switch(slot){
    case 8:case 12:return 1;

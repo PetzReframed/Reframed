@@ -10,10 +10,12 @@ import {createNativePetUtilitySprites} from './native-pet-utility-sprites.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
-const filmTables=new WeakMap();
+const filmTables=new WeakMap(),filmRoots=new WeakSet();
+export const isNativeAdoptionBackgroundFilmTable=table=>filmRoots.has(table);
 export function nativeAdoptionBackgroundFilmTables(module){
+ if(module?.container!=='Area/Adoption Center.env'||module.sha256!=='45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6')throw Error('Native Adoption film tables require the original module.');
  if(!filmTables.has(module))filmTables.set(module,{root:Object.freeze({module,rva:0x5948}),member:Object.freeze({module,rva:0x5924})});
- return filmTables.get(module);
+ filmRoots.add(filmTables.get(module).root);return filmTables.get(module);
 }
 // ENV10002470 background and10001a70 large-post child. Both keep their
 // published library/Filmstrip owners if a later initialization operation fails.

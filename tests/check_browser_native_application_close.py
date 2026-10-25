@@ -1,0 +1,166 @@
+"""Actual page native confirmation and shutdown using the prepared bundle, offline."""
+import json,os,re,threading,time,base64,hashlib,subprocess
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from tests.native_case_admission_browser import admit_native_case_pet
+from petz.import_assets import load_project_assets
+from petz.server import handler_for,PetzHTTPServer
+
+def main():
+ populated=os.environ.get('PETZ_NATIVE_CLOSE_POPULATED')=='1'
+ menu_exit=populated or os.environ.get('PETZ_NATIVE_MENU_EXIT')=='1'
+ heap_audit=os.environ.get('PETZ_NATIVE_HEAP_AUDIT')=='1'
+ base=handler_for(load_project_assets())
+ class Handler(base):
+  def log_message(self,*args):pass
+ server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();origin=f'http://127.0.0.1:{server.server_port}'
+ try:
+  with sync_playwright() as p:
+   browser=p.chromium.launch(channel='msedge',headless=True)
+   try:
+    page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(e.stack or str(e)));page.on('requestfailed',lambda r:(failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
+    if heap_audit:
+     page.add_init_script('Error.stackTraceLimit=40')
+     def instrument_memory(route):
+      response=route.fetch();source=response.text()
+      needle='const record = { raw, kind, freed: false, memory, locks: 0, pointerTokens: new Map() };'
+      assert source.count(needle)==1
+      source=source.replace(needle,needle+' if(kind === "heap" || kind === "global") record.allocationStack = new Error("allocation").stack;')
+      needle='memory = { hostServices, owner, bytes,'
+      assert source.count(needle)==1
+      source=source.replace(needle,'memory = { allocationInventory:()=>[...live].map(r=>({size:r.raw.length,kind:r.kind,stack:r.allocationStack,firstBytes:Array.from(r.raw.subarray(0,32))})), hostServices, owner, bytes,')
+      route.fulfill(response=response,body=source)
+     page.route('**/native-runtime-memory.js',instrument_memory)
+    response=page.goto(origin+'/');assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
+    page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+    page.evaluate('(value)=>window.nativeMenuExit=value',menu_exit)
+    page.evaluate('(value)=>window.populatedClose=value',populated)
+    original_path=Path('D:/Others/Petz 5/Adopted Petz/Pouncer.pet');original=None;admission=None
+    if populated:
+     original=original_path.read_bytes()
+     page.evaluate("async()=>{window.petStoreModule=await import('/browser-native-pet-storage.js');}")
+     page.locator('input[type=file]').set_input_files(str(original_path))
+     page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
+    def poll(expression,arg=None,timeout=90):
+     until=time.monotonic()+timeout
+     while time.monotonic()<until:
+      assert not errors,errors
+      failure=page.evaluate("()=>{const e=entryModule.applicationSession.snapshot().error;return e?e.stack??String(e):null;}")
+      if failure:raise RuntimeError(failure)
+      if page.evaluate(expression,arg):return
+      page.wait_for_timeout(50)
+     raise AssertionError('Populated close condition timed out: '+json.dumps(page.evaluate('entryModule.applicationSession.snapshot()')))
+
+    page.get_by_role('button',name='Start game',exact=True).click();deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None
+    def block(route):offline.append(route.request.url);route.abort()
+    while time.monotonic()<deadline:
+     state=page.evaluate("()=>{const s=entryModule.applicationSession.snapshot();if(s.error)return{error:s.error.stack??String(s.error)};if(s.phase==='playing'&&s.application.tick>=(window.populatedClose?20:1)){if(window.populatedClose)return{...s,readyForPet:true};if(window.nativeMenuExit){entryModule.applicationSession.runtime.stop();return{...entryModule.applicationSession.snapshot(),pausedForClose:true};}entryModule.applicationSession.stop();return entryModule.applicationSession.snapshot();}return s;}")
+     if state.get('error'):raise RuntimeError(state['error'])
+     if state['phase'] in ('initializing','playing','stopped') and not blocked:
+      page.context.route('**/*',block);page.context.set_offline(True);blocked=True
+     if state['phase']=='playing' and playing is None:playing=time.monotonic()
+     if state['phase']=='stopped' or state.get('pausedForClose') or state.get('readyForPet'):result=state;break
+     dialogs=page.locator('[role=dialog]')
+     if dialogs.count():
+      dialog=dialogs.last;identity=dialog.get_attribute('data-native-dialog-id');button=dialog.locator('[data-native-control-id="10001"]');finish=dialog.locator('[data-native-control-id="10002"]')
+      if identity not in intro:
+       intro.append(identity)
+       if button.count() and button.is_enabled():button.click()
+       elif finish.count() and finish.is_enabled():finish.click()
+       else:raise RuntimeError('Original Intro requires unsupported input')
+     page.wait_for_timeout(100)
+    assert result is not None,'Page did not reach an initialized phase2 update'
+    if populated:
+     slot,admission_path,admitted=admit_native_case_pet(page,poll);tick=admitted['application']['tick']
+     poll("tick=>{const r=entryModule.applicationSession.runtime,p=r.owners.manager.actors.slice(0,r.owners.manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004&&!(a.execution.field39a8&0x200));if(p.length!==1)throw Error('Populated shutdown requires one live writable Pouncer');return entryModule.applicationSession.snapshot().application.tick>=tick+10;}",tick)
+     page.evaluate('entryModule.applicationSession.runtime.stop()');result=page.evaluate('entryModule.applicationSession.snapshot()')
+     admission={'path':admission_path,'caseSlot':slot['index'],'tick':tick,'updates':result['application']['tick']-tick}
+     print('Populated close admission:',json.dumps(admission),flush=True)
+    app=result['application'];assert app['phase']==2 and app['tick']>=1,app
+    print('Native close: initialized phase 2, tick',app['tick'],flush=True)
+    census=page.evaluate("()=>{const rows=new Map();for(const actor of entryModule.applicationSession.runtime.owners.manager.actors){if(!actor)continue;const s=actor.execution??actor,t=s.field0,key=t?.module?`${t.module.container}:0x${t.rva.toString(16)}`:`EXE:0x${t?.address?.toString(16)}`;rows.set(key,(rows.get(key)??0)+1);}return Object.fromEntries(rows);}")
+    print('Native close actor census:',json.dumps(census,sort_keys=True),flush=True)
+    assert app['stack']=={'frames':0,'bytes':0} and app['display']['leases']==0,app
+    assert app['messages']['timers']==0 and not app['messages']['faulted'],app
+    assert intro==['2006','2007'],intro;assert not offline,offline;assert not errors,errors;assert not failures,failures
+    assert not any(url.endswith('/prototype-app.js') or url.endswith('/simulation-clock.js') for url in requests),requests
+    canvas=page.evaluate("()=>{const c=document.querySelector('[role=menubar]').parentElement.querySelector('canvas');const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);return{width:c.width,height:c.height,colors:colors.size};}")
+    assert canvas['colors']>1,canvas
+    durable_before_close=None
+    if populated:durable_before_close=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{return(await store.loadFiles()).find(f=>f.name==='Pouncer.pet').id;}finally{store.close();}}")
+    def request_close():
+     if menu_exit:
+      page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click()
+      print('Native File menu:',page.get_by_role('menu').all_text_contents(),'errors:',errors,flush=True)
+      assert not errors,errors
+      page.get_by_role('menuitem',name=re.compile(r'^Exit(?:\s|$)',re.I)).click()
+      page.evaluate('entryModule.applicationSession.runtime.start()')
+     else:page.get_by_role('button',name='Close game',exact=True).click()
+    request_close()
+    dialog=page.get_by_role('alertdialog')
+    def wait_confirmation():
+     deadline=time.monotonic()+30
+     while time.monotonic()<deadline:
+      assert not errors,errors
+      state=page.evaluate("()=>{const s=entryModule.applicationSession.snapshot();return{phase:s.phase,error:s.error?.stack??null};}")
+      assert not state['error'],state
+      if dialog.count() and dialog.is_visible():return
+      page.wait_for_timeout(100)
+     raise AssertionError('Native confirmation did not open: '+json.dumps(state))
+    wait_confirmation()
+    assert dialog.get_by_role('button',name='Yes',exact=True).count()==1
+    page.keyboard.press('Escape');assert dialog.is_visible()
+    dialog.get_by_role('button',name='No',exact=True).click()
+    deadline=time.monotonic()+10
+    while time.monotonic()<deadline:
+     cancelled=page.evaluate('entryModule.applicationSession.snapshot()')
+     if cancelled['phase']!='closing':break
+     page.wait_for_timeout(50)
+    assert cancelled['phase']==('playing' if menu_exit else 'stopped') and cancelled['application']['stack']['frames']==0,cancelled
+    if menu_exit:page.evaluate('entryModule.applicationSession.runtime.stop()')
+    assert page.evaluate('entryModule.applicationSession.runtime.owners.world.getShlGlobals().field550')==0
+    if populated:
+     imported=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{return(await store.loadFiles()).find(f=>f.name==='Pouncer.pet').id;}finally{store.close();}}")
+     assert imported==durable_before_close,'No must leave the prior durable head unchanged before shutdown save'
+    print('Native close: Escape/No balanced; beginning Yes cleanup',flush=True)
+    request_close()
+    wait_confirmation();dialog.get_by_role('button',name='Yes',exact=True).click()
+    deadline=time.monotonic()+120;closed=None
+    while time.monotonic()<deadline:
+     state=page.evaluate("()=>{const s=entryModule.applicationSession.snapshot();return {...s,error:s.error?.stack??null};}")
+     if state.get('error'):raise RuntimeError(state['error'])
+     if state['phase']=='closed':closed=state;break
+     page.wait_for_timeout(100)
+    assert closed is not None,'Native shutdown did not complete'
+    page.get_by_role('status').filter(has_text='Game closed.').wait_for(timeout=30000)
+    if heap_audit:
+     inventory=page.evaluate('entryModule.applicationSession.runtime.owners.heap.allocationInventory()')
+     target=Path('local/native-close-heap-inventory.json');target.write_text(json.dumps(inventory,indent=2),encoding='utf-8')
+     print('Native close surviving allocation inventory:',len(inventory),'rows in',target,flush=True)
+    persisted=None
+    if populated:
+     persisted=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{const f=(await store.loadFiles()).find(f=>f.name==='Pouncer.pet');if(!f)throw Error('Shutdown lost durable Pouncer');return{name:f.name,id:f.id,bytes:f.bytes.length,encoded:btoa(Array.from(f.bytes,b=>String.fromCharCode(b)).join(''))};}finally{store.close();}}")
+     encoded=persisted.pop('encoded');saved=base64.b64decode(encoded);assert saved!=original;assert hashlib.sha256(saved).hexdigest()==persisted['id'];assert original_path.read_bytes()==original
+     artifact=Path('local/native-populated-close-Pouncer.pet');artifact.write_bytes(saved);persisted['artifact']=str(artifact)
+     editor=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',"import * as p from '../Petz5OnlineEditor/web/pet-save.js';import fs from 'node:fs';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),h=p.inspectPetHeader(b),original=p.inspectPetHeader(new Uint8Array(fs.readFileSync('D:/Others/Petz 5/Adopted Petz/Pouncer.pet')));for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(h[k],original[k],k);assert.equal(h.name,'Pouncer');assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);console.log(JSON.stringify({name:h.name,checksum:true}));"],input=encoded,text=True,capture_output=True)
+     assert editor.returncode==0,editor.stderr;persisted['independentEditor']=json.loads(editor.stdout)
+     native_env=dict(os.environ,PETZ_CLOSED_PET_FILE=str(artifact.resolve()))
+     native=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--test','--test-name-pattern=closed-session durable Pouncer','tests/native-closed-pet-original.test.mjs'],env=native_env,text=True,encoding='utf-8',capture_output=True,timeout=120)
+     assert native.returncode==0,native.stdout+'\n'+native.stderr;assert 'pass 1' in native.stdout,native.stdout;persisted['freshNativeReload']=True
+     assert original_path.read_bytes()==original
+
+    if populated:print('Populated shutdown saved-file validation: '+json.dumps(persisted),flush=True)
+    assert closed['application']['stack']=={'frames':0,'bytes':0},closed
+    assert closed['application']['heap']=={'heapAllocations':0,'globalAllocations':0,'globalLocks':0,'allocatedBytes':0},closed
+    assert all(value==0 for value in closed['application']['watchers'].values()),closed
+    assert closed['application']['audio']=={'interfaces':0,'comInitializations':0} and closed['application']['mixers']==0,closed
+    assert closed['application']['graphics']['ownedBitmaps']==0 and closed['application']['graphics']['ownedBytes']==0,closed
+    assert closed['application']['windows']=={'classes':0,'windows':0},closed
+    assert closed['application']['messages']['windows']==0 and closed['application']['messages']['timers']==0 and closed['application']['messages']['queued']==0,closed
+    assert closed['application']['display']['windows']==0 and closed['application']['display']['leases']==0 and closed['application']['input']['disposed'],closed
+    assert not closed['application']['messages']['faulted'] and not closed['application']['messages']['scheduled'],closed
+    assert not offline and not errors and not failures,(offline,errors,failures)
+    print(json.dumps({'populated':populated,'admission':admission,'persisted':persisted,'nativeMenuExit':menu_exit,'closed':closed,'cancelBalanced':True,'escapeStayedOpen':True,'offlineRequests':offline}),flush=True)
+   finally:browser.close()
+ finally:server.shutdown();server.server_close()
+if __name__=='__main__':main()

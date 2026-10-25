@@ -19,3 +19,19 @@ class CursorUpdateEvidence(unittest.TestCase):
   p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
   self.assertEqual(p.get_data(0x4ba718-0x400000,46),bytes.fromhex('89be603c000089beb43c000089beb83c000089bebc3c0000c786c03c0000ffffffff89bec43c0000ff92e4020000'))
   self.assertEqual(p.get_data(0x5430a1-0x400000,21),bytes.fromhex('e8fa74f7ff81b8bc3c0000e02e00000f8fe3000000'))
+
+ def test_notification_uses_empty_accessor_and_four_original_arguments(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  self.assertEqual(p.get_data(0xeace0,6),bytes.fromhex('a1f8ac6600c3'))
+  for address,target in [(0x4ba832,0x4eace0),(0x4ba83a,0x4cefd0),(0x4bae9a,0x4eace0),(0x4baea2,0x4cefd0)]:
+   raw=p.get_data(address-0x400000,5);self.assertEqual(raw[0],0xe8);self.assertEqual(address+5+struct.unpack('<i',raw[1:])[0],target)
+  self.assertEqual(p.get_data(0xba829,9),bytes.fromhex('8b1538a366006a0052'))
+  self.assertEqual(p.get_data(0xba837,3),bytes.fromhex('506a2f'))
+  self.assertEqual(p.get_data(0xbae92,8),bytes.fromhex('528b1538a3660052'))
+  self.assertEqual(p.get_data(0xbae9f,3),bytes.fromhex('506a31'))
+  for address in [0x4ba83f,0x4baea7]:self.assertEqual(p.get_data(address-0x400000,3),bytes.fromhex('83c410'))
+
+ def test_mouse_inherits_actual_grabbed_and_hold_children(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  for slot,target in [(0x1a0,0x4a7780),(0x34,0x48d490),(0x38,0x4a80a0),(0x3c,0x4a8180),(0x40,0x4a82b0),(0x18c,0x4206c0),(0x204,0x420920),(0x208,0x4a83a0),(0x4c,0x4a7d00),(0x10,0x4b2670)]:
+   self.assertEqual(struct.unpack('<I',p.get_data(0x1b7124+slot,4))[0],target)

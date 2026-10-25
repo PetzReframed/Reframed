@@ -11,6 +11,7 @@ import { NATIVE_PETTING_CURSOR_COMMANDS, createNativePettingCursor } from './nat
 // transition pairs and +128/+12c untouched. Init allocates Stack+4096 DWORDs.
 // Global publication/ownership belongs to the caller, not these constructors.
 // Frame45f310 keeps its explicit original-resource/Win32 delivery boundaries.
+export const NATIVE_CURSOR_MANAGER_TABLE=Object.freeze({address:0x5aa2c4});
 export function createNativeWorldCursor(world) {
   const requireGlobal = name => {
     if (world[name] === undefined) throw new Error(`Native world cursor requires ${name}.`);
@@ -31,7 +32,7 @@ export function createNativeWorldCursor(world) {
     }
     manager.commandLengths = lengths; manager.commandTransitions = transitions;
     manager.field11c = -1; manager.field130 = -1; manager.field120 = -1;
-    manager.field0 = { address: 0x5aa2c4 }; manager.field124 = null;
+    manager.field0 = NATIVE_CURSOR_MANAGER_TABLE; manager.field124 = null;
     manager.field138 = 0; manager.field134 = 1; manager.field4 = 0;
     for (let i = 0; i < 23; i++) lengths[i] = 0;
     return manager;
@@ -67,7 +68,7 @@ export function createNativeWorldCursor(world) {
     setNativeAlpoInputCursor(manager,state){return createNativePettingCursor(requireGlobal('global66a338'),world).setPettingCursorState(manager,state);},
     getCursorSprite: () => requireGlobal('global66a338'),
     getPettingCursorManager: () => requireGlobal('global663238'),
-    getCursorFrameMainWindow: () => requireGlobal('global668a80'),
+    getCursorFrameMainWindow: () => typeof world.getShlGlobals==='function' ? world.getShlGlobals() : requireGlobal('global668a80'),
     updateWorldCursorPosition(cursor, output, x, y) {
       createNativeAlpoDrawPoint(cursor, world).setDrawPoint(output, x, y);
       return output;

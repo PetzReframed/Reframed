@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativePetTargetGate} from './native-pet-target-gate.js';
 import {createNativePetRelativePoint} from './native-pet-relative-point.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
@@ -120,6 +121,8 @@ export function createNativePetSocialAwareness(world) {
         if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,captured,slot,...args);
       }
     }
+    if (captured===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x348,0x350].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,captured,slot,...args);
+    if (captured===NATIVE_MOUSE_SPRITE_TABLES.root&&slot===0x34c)return Number(createNativePetCaseOpen(world).invoke(actor,captured,slot));
     if (known(captured)) {
       if (slot === 0x384 && world.invokeNativePetSocialVirtual === undefined) return createNativePetSocialObjects(world).query(actor,...args);
       if (slot === 0x328) return relativeRectangle(actor, ...args);
@@ -209,7 +212,7 @@ export function createNativePetSocialAwareness(world) {
         if (!overlaps(near, otherRect) || actor.stateMachine.field4 === 14) continue;
         const phase = at(pets, i).stateMachine.field4;
         if (phase === 14 || phase === 16 || elapsed(at(pets, i)) <= s.field3f44) continue;
-        const table = s.field0; invoke(actor, table, 0x790, 19, global('global66acf8'));
+        const table = s.field0, other = at(pets, i); invoke(actor, table, 0x790, 19, global('global66acf8'), other);
         const updateTable = s.field0, id = state(at(pets, i)).field3694 & 65535, tick = shell().field368;
         invoke(actor, updateTable, 0x60c, id, tick);
         if (s.flag3ea0 !== 0 && overlaps(close, otherRect) && nil(s.field48c0.fieldc)) follow(() => at(pets, i));

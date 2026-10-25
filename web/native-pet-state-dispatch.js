@@ -1,3 +1,11 @@
+import {createNativePetStateEnterBasket} from './native-pet-state-enter-basket.js';
+import {createNativePetStateInBasket} from './native-pet-state-in-basket.js';
+import {createNativePetState13} from './native-pet-state13.js';
+import {createNativePetStateExitDoor} from './native-pet-state-exit-door.js';
+import {createNativePetState11} from './native-pet-state11.js';
+import {createNativePetStatePouncing} from './native-pet-state-pouncing.js';
+import {createNativePetStateInactive} from './native-pet-state-inactive.js';
+import {createNativePetStateEnterDoor} from './native-pet-state-enter-door.js';
 import {createNativePetStateOnLedge} from './native-pet-state-on-ledge.js';
 import {createNativePetStateWallJump} from './native-pet-state-wall-jump.js';
 import {createNativePetStateLedgeJump} from './native-pet-state-ledge-jump.js';
@@ -7,7 +15,9 @@ import {createNativePetStateLookAroundAtToys} from './native-pet-state-look-arou
 import {createNativePetStateCatMoment} from './native-pet-state-cat-moment.js';
 import {createNativePetStateBounceDock} from './native-pet-state-bounce-dock.js';
 import {createNativePetStatePickup} from './native-pet-state-pickup.js';
+import {createNativePetStatePickupSprite} from './native-pet-state-pickup-sprite.js';
 import {createNativePetStateAction} from './native-pet-state-action.js';
+import {createNativePettingStates} from './native-petting-states.js';
 import {createNativePetStateLocomotion} from './native-pet-state-locomotion.js';
 import { createNativePetStartupWorldReferences } from "./native-pet-startup-world-references.js";
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
@@ -37,10 +47,14 @@ export function createNativePetStateDispatch(world) {
     //505320 constructs a zero-capacity temporary vector even on the null-case
     // fast return. The missing Case really skips the remaining behavior.
     const allocation = call('allocateNativePetConstruction', 0);
-    const ref = createNativePetStartupWorldReferences(world).caseReference();
+    let ref;
+    try { ref = createNativePetStartupWorldReferences(world).caseReference(); }
+    catch(error) { if(Number.isInteger(error?.nativeCode)&&!nil(allocation))call('freeNativePetConstruction',allocation);throw error; }
     const absent = nil(ref.fieldc);
     createNativeReferenceLink(world).destroy(ref, 0);
-    if (!absent) return call('continueNativeInactiveState', owner, enter, exit, allocation);
+    if (!absent) return world.continueNativeInactiveState===undefined
+      ?createNativePetStateInactive(world).continueState(owner,enter,exit,allocation)
+      :call('continueNativeInactiveState', owner, enter, exit, allocation);
     if (!nil(allocation)) call('freeNativePetConstruction', allocation);
   }
   function locomotion(owner, enter, exit) {
@@ -97,8 +111,16 @@ export function createNativePetStateDispatch(world) {
     const descriptor = registry.field0[index];
     if (descriptor === null) return;
     if (descriptor === undefined) throw new Error(`Native state registry read outside initialized storage: ${index}.`);
+    if(descriptor.field0?.address===0x5be188)return createNativePetState11(world).execute(owner,enter,exit);
     if (descriptor.field0?.address === 0x5bf354) return state0(owner);
     if (descriptor.field0?.address === 0x5be128) return inactive(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5be138) return createNativePetStateExitDoor(world).execute(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bdddc) return createNativePetStateEnterBasket(world).execute(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bddfc) return createNativePetStateInBasket(world).execute40(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bde0c) return createNativePetStateInBasket(world).execute41(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bde1c) return createNativePetStateInBasket(world).execute42(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5be158) return createNativePetState13(world).execute(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5be148) return createNativePetStateEnterDoor(world).execute(owner, enter, exit);
     if (descriptor.field0?.address === 0x5bf180) return locomotion(owner, enter, exit);
     if (descriptor.field0?.address === 0x5be0f8) return createNativePetStateAction(world).execute(owner, enter, exit);
     if (descriptor.field0?.address === 0x5bf314) return createNativePetStateOnLedge(world).execute(owner, enter, exit);
@@ -110,7 +132,11 @@ export function createNativePetStateDispatch(world) {
     if (descriptor.field0?.address === 0x5be198) return createNativePetStateCatMoment(world).execute(owner, enter, exit);
     if (descriptor.field0?.address === 0x5bdf4c) return createNativePetStateBounceDock(world).execute(owner, enter, exit);
     if (descriptor.field0?.address === 0x5bdf3c) return createNativePetStatePickup(world).execute(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bdf9c) return createNativePetStatePickupSprite(world).execute(owner, enter, exit);
     if (descriptor.field0?.address === 0x5be1a8) return createNativePetStateLookAroundAtToys(world).execute(owner, enter, exit);
+    if(descriptor.field0?.address===0x5bdd70)return createNativePetStatePouncing(world).execute(owner,enter,exit);
+    const pettingState=new Map([[0x5b9cb0,52],[0x5b9cc8,53],[0x5b9cd8,54],[0x5b9ce8,55]]).get(descriptor.field0?.address);
+    if(pettingState!==undefined){createNativePettingStates(owner,world).dispatchPettingState(pettingState,enter,exit);return;}
     if (world.executeNativeStateVirtual === undefined) throw new Error(`Native pet state dispatch requires executeNativeStateVirtual for state ${index}, table0x${Number(descriptor.field0?.address).toString(16)}.`);
     return call('executeNativeStateVirtual', descriptor, owner, enter, exit);
   }

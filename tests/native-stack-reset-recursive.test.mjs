@@ -15,3 +15,14 @@ test('canonical ScriptSprite and starter toys dispatch inherited reset without P
   for(const module of[null,{container,sha256}])tables.push(createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),kind,module).execution.field0);
  for(const table of tables){const f=fixture(table);delete f.world.resetStackFudger;const api=createNativeStackReset(f.actor,f.world);api.invokeResetStack(table,1,5);assert.deepEqual(f.events,[['compress',0,2],['queue',[0x4000000b,0,0x40000032,-1,0x40000003,0x40000063]]]);assert.equal(f.s.field3028,71);assert.throws(()=>api.invokeResetStack({...table},1,5),/invokeUnknownNativeStackReset/);}
 });
+
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
+import {nativeStackStorage} from '../web/native-stack-storage.js';
+import {createNativeScriptQueue} from '../web/native-script-queue.js';
+test('constructed Mouse recursively invokes inherited type0 reset with real stack compression and queue words',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),s=actor.execution,stack=nativeStackStorage(world.allocateNativePetConstruction(0xa4));
+ stack.words=world.allocateNativePetConstruction(64);[10,0x40000001,90].forEach((word,i)=>stack.words[i]=word);Object.assign(stack,{field84:-1,field90:3,field94:3,field98:0});actor.stackReset.stackSlots[0]=stack;actor.stackReset.activeStack=stack;Object.assign(s,{field3030:-1,flag3014:0,field2f94:2,field302c:71,field3244:99});
+ const queue=createNativeScriptQueue(actor,world);world.compressStack=(_a,current)=>queue.compressStack(current);world.queueStackWords=(_a,words)=>queue.queueStackWords(words);
+ const before=heap.diagnostics();createNativeStackReset(actor,world).invokeResetStack(NATIVE_MOUSE_SPRITE_TABLES.root,1,90);
+ assert.deepEqual(stack.words.slice(0,stack.field90),[10,0x40000001,0x4000000b,0,0x40000032,-1,0x40000003]);assert.equal(s.field3028,71);assert.equal(s.field3244,99);assert.equal(stack.field84,-1);assert.equal(stack.field98,0);assert.deepEqual(heap.diagnostics(),before);assert.equal(heap.stackDiagnostics().frames,0);
+});

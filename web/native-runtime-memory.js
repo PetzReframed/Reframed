@@ -35,11 +35,13 @@ function locate(value) {
   return null;
 }
 export function nativeRuntimeMemoryFor(value) { return locate(value)?.memory ?? null; }
+const pureBaseByteAccesses=new WeakSet();
+export function nativeRuntimeByteAccessIsPure(access){return pureBaseByteAccesses.has(access);}
 
 export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   if (typeof allocateBytes !== 'function') fail('allocateBytes storage provider');
   const live = new Set(), stackFrames = new Set(), handles = new WeakMap(), references = new Map(), tokens = new WeakMap(), releasedTokens = new Set();
-  const arrays = new WeakMap();
+  const arrays = new WeakMap(), pointerDataViews = new WeakMap();
   let nextToken = 0x80000000, lastError = 0, memory;
   function checked(value) {
     const record = locate(value);
@@ -104,6 +106,9 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   }
   function bytes(value, offset = 0, length) {
     const record = checked(value);
+    // The registered base already establishes its buffer and exact bounds.
+    // Retain checked() on every access so a freed base never becomes usable.
+    if (value === record.raw && offset === 0 && length === undefined) return record.raw;
     let source = ArrayBuffer.isView(value) ? value : value?.backing;
     if (!ArrayBuffer.isView(source)) source = record.raw;
     if (source.buffer !== record.raw.buffer || source.byteOffset < record.raw.byteOffset || source.byteOffset + source.byteLength > record.raw.byteOffset + record.raw.byteLength) fail('view within owned allocation');
@@ -113,6 +118,18 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     const result = new Uint8Array(source.buffer, source.byteOffset + offset, length);
     registered.set(result, record);
     return result;
+  }
+  // A registered base has immutable ownership and bounds. Record projections
+  // may retain that check without repeating pointer lookup on each scalar read.
+  // Interior/custom views keep the full live backing validation.
+  function createByteAccess(value) {
+    const record = checked(value);
+    if (value !== record.raw) return () => bytes(value);
+    const access = () => {
+      if (record.freed) fail('allocation that has not been freed');
+      return record.raw;
+    };
+    pureBaseByteAccesses.add(access);return access;
   }
   function token(value) {
     if (nil(value)) return 0;
@@ -153,12 +170,17 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     const raw = bytes(value);
     if (offset % 4 || raw.byteOffset % 4) fail('DWORD-aligned pointer access');
     if (offset + 4 > raw.length) fail('in-bounds pointer access');
-    return new DataView(raw.buffer, raw.byteOffset + offset, 4);
+    let data = pointerDataViews.get(raw);
+    if (!data) {
+      data = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+      pointerDataViews.set(raw, data);
+    }
+    return data;
   }
-  function readPointer(value, offset) { return resolvePointer(word(value, offset).getUint32(0, true)); }
+  function readPointer(value, offset) { return resolvePointer(word(value, offset).getUint32(offset, true)); }
   function writePointer(value, offset, pointer) {
     const destination = word(value, offset);
-    destination.setUint32(0, token(pointer), true);
+    destination.setUint32(offset, token(pointer), true);
   }
   function pointerWords(value, offset = 0, count) {
     const raw = bytes(value);
@@ -255,7 +277,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     }
     return { heapAllocations, globalAllocations, globalLocks, allocatedBytes };
   }
-  memory = { hostServices, owner, bytes, bindView, registerStaticStorage, pointerWords, readPointer, writePointer, token, resolvePointer, diagnostics,
+  memory = { hostServices, owner, bytes, createByteAccess, bindView, registerStaticStorage, pointerWords, readPointer, writePointer, token, resolvePointer, diagnostics,
     registerStackStorage, releaseStackStorage,
     stackDiagnostics: () => ({ frames: stackFrames.size, bytes: [...stackFrames].reduce((sum, frame) => sum + frame.raw.length, 0) }) };
   return memory;

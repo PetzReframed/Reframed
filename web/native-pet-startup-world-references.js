@@ -2,15 +2,18 @@ import {isNativeBreedHostVtable} from './native-breed-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
-import { createNativeReferenceLink } from './native-reference-link.js';
+import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
+import {NATIVE_CASE_TABLES} from './native-case-construction.js';
+import { createNativeReferenceLink,NATIVE_CASE_REFERENCE_TABLE } from './native-reference-link.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { NATIVE_UPDATE_INTERFACE_VTABLE } from './native-update-interface-construction.js';
 import { NATIVE_CURSOR_TABLES } from './native-cursor-construction.js';
+import {NATIVE_LAIR_TABLES} from './native-family-room-lair.js';
 
 const fail = name => { throw new Error(`Native startup world references require ${name}.`); };
 const record = value => { if (!value || typeof value !== 'object') fail('live record'); return value; };
 const nil = value => value === null || value === 0;
-export const NATIVE_CASE_REFERENCE_TABLE = Object.freeze({ address: 0x5b1524 });
+export {NATIVE_CASE_REFERENCE_TABLE} from './native-reference-link.js';
 const caseTable = NATIVE_CASE_REFERENCE_TABLE;
 function global(world, name) { const value = world[name]; if (value === undefined) fail(name); return value; }
 export function nativeStartupNonpetId(target) {
@@ -23,7 +26,7 @@ export function castNativeStartupArea(host, world) {
   if (nil(host)) return null;
   const table = record(host).field0;
   if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || table === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeAdoptionAreaTable(table) || isNativeFamilyRoomAreaTable(table) || isNativeEditorAreaTable(table)) return host;
-  if (isNativeBreedHostVtable(table) || table === NATIVE_UPDATE_INTERFACE_VTABLE || table === NATIVE_CURSOR_TABLES.update) return null;
+  if (isNativeBreedHostVtable(table) || table === NATIVE_UPDATE_INTERFACE_VTABLE || table === NATIVE_CURSOR_TABLES.update || table===NATIVE_DOOR_TABLES.update || table===NATIVE_CASE_TABLES.host || table===NATIVE_LAIR_TABLES.host) return null;
   if (typeof world.castNativeAreaHost !== 'function') fail('castNativeAreaHost for unknown Host RTTI');
   const result = world.castNativeAreaHost(host);
   if (result?.then) fail('synchronous castNativeAreaHost');

@@ -1,3 +1,4 @@
+import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
 import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
@@ -16,7 +17,7 @@ import {invokeNativeFramePublicationVirtual} from './native-surface-virtuals.js'
 import {createNativeSurfaceBlit} from './native-surface-blit.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
 //459140..459812: complete Ballz drawing coordinator. Inner raster, iris,
-//line and effect bodies remain explicit synchronous callbacks named by address.
+//Recovered line and clipping bodies compose the shared surface and frame owners.
 //Only temporary CONSTRUCTION has native unwind ownership; later draw failures
 //must not be turned into successful cleanup or a completed rendered frame.
 export function createNativeBallzDrawing(world){
@@ -36,16 +37,26 @@ export function createNativeBallzDrawing(world){
   // Index from that address within the allocation, preserving interior offsets.
   return heap.readPointer(owner,heap.bytes(rows).byteOffset-owner.byteOffset+index*16+12);
  };
- const invoke=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&nativeFamilyRoomToyKind(table)==='brush')return createNativeFamilyRoomToyPhases(world).invoke(p,table,slot,...args);return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
+ const invoke=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0&&table?.address===0x5aa34c)return createNativeSurfaceDestruction(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&nativeFamilyRoomToyKind(table)==='brush')return createNativeFamilyRoomToyPhases(world).invoke(p,table,slot,...args);return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
  function allocate(n){const p=call('allocateNativePetConstruction',n);if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native Ballz drawing allocation failure'),{nativeCode:s.code});}
  const geometry=createNativeHeapFrameGeometry(world).hostServices;
  const scoped=new Proxy(world,{get(t,k){return geometry[k]??Reflect.get(t,k,t);}});
  const surfaces=createNativeWorldRendererSurfaces(world),sort=createNativeBallzDrawOrder(world);
+ //459040 restores the four strips outside the BallState clipping rectangle.
+ //Each strip rereads live bounds/state after the preceding surface blit.
+ function restoreClip(state,bounds,temporary,destination){const memory=nativeRuntimeMemoryFor(state),bytes=call('getNativeBallzClipStackBytes',16);if(!(bytes instanceof Uint8Array)||bytes.length!==16)fail('16 clipping automatic bytes');const raw=memory.registerStackStorage(bytes),rect=createNativeHeapRecordViews(memory,raw).record(0,16),blit=()=>createNativeSurfaceBlit(world).blit(temporary,destination,rect,rect,0);
+  try{rect.field8=bounds.field8;rect.field4=bounds.field4;rect.field0=bounds.field0;rect.fieldc=i(state,0xf4);blit();
+   rect.field8=bounds.field8;rect.fieldc=bounds.fieldc;rect.field0=bounds.field0;rect.field4=i(state,0xfc);blit();
+   rect.fieldc=i(state,0xfc);rect.field0=bounds.field0;rect.field4=i(state,0xf4);rect.field8=i(state,0xf0);blit();
+   rect.fieldc=i(state,0xfc);rect.field8=bounds.field8;rect.field4=i(state,0xf4);rect.field0=i(state,0xf8);blit();memory.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(raw);throw error;}
+ }
  function draw(actor,ballz,destination,bounds,state){
   const memory=nativeRuntimeMemoryFor(ballz);if(!memory)fail('actual Ballz receiver');
   const raw=call('getNativeBallzDrawingStackBytes',0x294);
   if(!(raw instanceof Uint8Array)||raw.length!==0x294)fail('explicit 0x294 stack bytes');
   const stack=memory.registerStackStorage(raw),views=createNativeHeapRecordViews(memory,stack);
+  try{
   // Offsets below exclude the four pushed registers (native esp+10).
   const pen=views.record(0x40,0x40,{bytes:[0x18]}),rect=views.record(0x60,16),point=views.record(0x2c,8),offset=views.record(0x1c,8),tempRect=views.record(0x84,16);
   pen.field0=i(ballz.field184,0x3224);pen.field4=244;pen.field8=244;
@@ -83,7 +94,7 @@ export function createNativeBallzDrawing(world){
    if(b(model,0x35cc+index)){const r=resource(state,index);if(!nil(r))invoke(actor,r,0x70,destination,0);continue;}
    const radius=w(frame,0x144+index*2);if(radius<=0||i(model,0x74+index*4)===14)continue;
    if(b(state,0xe8)&&!effect&&w(frame.field544,index*10+4)<((i(state,0xec)+i(state,0x100))|0)){
-    effect=true;call('drawNativeBallzEffect459040',actor,ballz,state,bounds,temporary,destination);
+    effect=true;if(world.drawNativeBallzEffect459040===undefined)restoreClip(state,bounds,temporary,destination);else call('drawNativeBallzEffect459040',actor,ballz,state,bounds,temporary,destination);
    }
    const points=frame.field544;point.field0=(offset.field0+w(points,index*10))|0;point.field4=(offset.field4+w(points,index*10+2))|0;
    rect.field0=(point.field0-radius)|0;rect.field4=(point.field4-radius)|0;rect.field8=(point.field0+radius)|0;rect.fieldc=(point.field4+radius)|0;
@@ -104,11 +115,12 @@ export function createNativeBallzDrawing(world){
    const r=resource(state,index);if(!nil(r))invoke(actor,r,0x70,destination,0);
    model=ballz.field184;if(b(model,0x87f8+index*40)&&i(model,0x87d4+index*40)>0)call('drawNativeBallzLines458e30',actor,ballz,destination,state,frame,lineFlags,index,offset);
   }
-  if(b(state,0xe8)&&!effect)call('drawNativeBallzEffect459040',actor,ballz,state,bounds,temporary,destination);
+  if(b(state,0xe8)&&!effect){if(world.drawNativeBallzEffect459040===undefined)restoreClip(state,bounds,temporary,destination);else call('drawNativeBallzEffect459040',actor,ballz,state,bounds,temporary,destination);}
   if(!nil(temporary))invoke(actor,temporary,0,1);
   memory.releaseStackStorage(stack);
+  }catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(stack);throw error;}
  }
- return {draw,hostServices:{drawNativeBallz459140:draw}};
+ return {draw,restoreClip,hostServices:{drawNativeBallz459140:draw}};
 }
 
 

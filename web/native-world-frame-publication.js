@@ -1,3 +1,4 @@
+import {createNativeSurfaceBrightness} from './native-surface-brightness.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { createNativeRegionAdd } from './native-region-add.js';
@@ -26,7 +27,7 @@ const rectangle = (owner, offset) => record(owner, offset, 16);
 
 export function createNativeWorldFramePublication(world) {
   const drawing = { ...createNativeWorldFrameDrawing(world).hostServices, ...createNativeWorldFrameActorDrawing(world).hostServices,
-    ...createNativeSurfaceBlit(world).hostServices };
+    ...createNativeSurfaceBlit(world).hostServices, ...createNativeSurfaceBrightness(world).hostServices };
   const regions = createNativeRegionAdd(world);
   const call = (name, ...args) => {
     const service = world[name] === undefined ? drawing[name] : world[name];

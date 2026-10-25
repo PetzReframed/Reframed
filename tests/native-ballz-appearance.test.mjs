@@ -148,3 +148,6 @@ test("clone native failure frees allocation and restores outer scope after compl
   assert.equal(f.events.filter(e => Array.isArray(e) && e[0] === "free" && e[1] === allocation).length, 1);
   assert.equal(f.node.field10dc[0], null);
 });
+
+test('capture saves live root appearance and preserves override padding',()=>{const f=fixture(),bytes=new Uint8Array(0xa44).fill(0x5a),root={...f.lnz,field35c0:314,fieldd7d4:new Int32Array(512).fill(-93)};f.node.fieldc={field184:root};f.api.capture(f.node,bytes);const saved=createNativeBallzAppearanceOverride(bytes);assert.equal(saved.field0,1);assert.equal(saved.field1,0);assert.equal(saved.field4,314);assert.ok(saved.field8.every(x=>x===7));assert.ok(saved.field208.every(x=>x===4));assert.ok(saved.field244.every(x=>x===-93));assert.deepEqual([...bytes.subarray(2,4)],[0x5a,0x5a]);});
+test('capture restores captured clothing owner after reading live replacement root',()=>{const f=fixture(),clothing={},bound={},next={...f.lnz,field35c0:73};f.lnz.field3218=clothing;f.world.takeOffAllClothing=()=>{f.node.fieldc={field184:next};return bound;};f.world.putOnAllClothing=(actor,c,node,flag)=>{assert.equal(c,clothing);assert.equal(node,bound);assert.equal(flag,false);f.events.push('restored');};f.api.capture(f.node,f.override);assert.equal(f.override.field4,73);assert.deepEqual(f.events,['restored']);});

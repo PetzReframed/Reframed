@@ -2,8 +2,9 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoConstruction} from './native-alpo-construction.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
-import {createNativeReferenceLink} from './native-reference-link.js';
-const table=address=>Object.freeze({address});
+import {createNativeReferenceLink,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE,NATIVE_UTILITY_REFERENCE_LINK_VTABLE} from './native-reference-link.js';
+const referenceTables=new Map([[0x5b63b4,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE],[0x5b57ec,NATIVE_SPRITE_REFERENCE_LINK_VTABLE],[0x5b75e0,NATIVE_UTILITY_REFERENCE_LINK_VTABLE]]);
+const table=address=>referenceTables.get(address)??Object.freeze({address});
 export const NATIVE_MOUSE_SPRITE_TABLES=Object.freeze({root:table(0x5b7124),host:table(0x5b70f0),member:table(0x5b70e0),state:table(0x5b70bc),head:table(0x5b70ac),vb:Object.freeze({address:0x5b7a88,field0:-0x130,field4:0x3c98}),hostVb:Object.freeze({address:0x5b7a80,field0:-4,field4:0x994})});
 // Full4cab10..4cadba, including inlined CharacterSprite construction.
 // The original four trait records are owned; this does not initialize their LNZ.
@@ -12,7 +13,7 @@ export function createNativeMouseSpriteConstruction(world){
  function construct(raw,flag=1){const heap=nativeRuntimeMemoryFor(raw);if(!heap||heap.bytes(raw).length!==0x3dd4)throw Error('Native MouseSprite requires shared0x3dd4 allocation.');const actor=createNativeActorStorage(heap,raw,'alpo'),s=actor.execution,v=createNativeHeapRecordViews(heap,raw),bytes=heap.bytes(raw);
   for(const o of [0x3c60,0x3c64,0x3c68])v.pointers.delete(o);
   for(const o of [0x3cd0,0x3d70,0x3d80,0x3d90,0x3da8,0x3db8])for(let d=0;d<16;d+=4)v.pointers.add(o+d);
-  for(const o of [0x3d00,0x3d44,0x3d48,0x3d4c,0x3dc8,0x3dcc,0x3dd0])v.pointers.add(o);
+  for(const o of [0x3d00,0x3d44,0x3d48,0x3d4c,0x3d58,0x3dc8,0x3dcc,0x3dd0])v.pointers.add(o);
   const tail=v.record(0x3c60,0x174);for(let o=0x3c60;o<0x3dd4;o+=4){const key=`field${(o-0x3c60).toString(16)}`;Object.defineProperty(s,`field${o.toString(16)}`,{configurable:true,get:()=>tail[key],set:x=>{tail[key]=x;}});}for(let o=0x3c60;o<0x3dd4;o++)Object.defineProperty(s,`flag${o.toString(16)}`,{configurable:true,get:()=>bytes[o],set:x=>{bytes[o]=x;}});
   const records=new Map();for(const [o,n] of [[0x3cd0,16],[0x3d00,0x44],[0x3d4c,12],[0x3d70,16],[0x3d80,16],[0x3d90,16],[0x3da8,16],[0x3db8,16],[0x3dc8,12]]){const r=v.record(o,n,o===0x3d00?{unsigned:[0x38,0x3c]}:{});records.set(o,r);Object.defineProperty(s,`field${o.toString(16)}`,{configurable:true,value:r});}
   const head=records.get(0x3dc8),state=records.get(0x3d00),traits=records.get(0x3d4c),links=createNativeReferenceLink(world),completed=[];

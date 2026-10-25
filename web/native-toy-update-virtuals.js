@@ -32,11 +32,17 @@ export function createNativeToyUpdateVirtuals(world){
     if(slot===0x18c)return s['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)];
     if(slot===0x208)return createNativeAlpoDrawPoint(actor,world).clip();
     if(slot===0x220)return setNativeAlpoHolder(actor,world,...args);
+    if(slot===0x224&&nativeFamilyRoomToyKind(table)==='brush'){
+     // Alpo AttachedToGrabbing4a88b0..4a88ed: captured holder/hold setters.
+     const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8)),out=createNativeHeapRecordViews(heap,raw).record(0,8);
+     try{const captured=s.field0;virtual(actor,captured,0x220,world.global66a338,0);const table=s.field0,shell=call('getShlGlobals'),y=shell.field2fc,x=shell.field2f8;virtual(actor,table,0x40,out,x,y);}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+     heap.releaseStackStorage(raw);return;
+    }
     if(slot===0x298)return setNativeAlpoVelocity(actor,...args);
     if(slot===0x180)return s.field366c; //4206a0
     if(slot===0x194&&!isNativePictureFrameTable(table))return; //405ce0 RET
    }
-   if(nativeFamilyRoomToyKind(table)==='pillow'&&(slot===0x3c||slot===0x40))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args);
+   if(['pillow','brush'].includes(nativeFamilyRoomToyKind(table))&&(slot===0x3c||slot===0x40))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args);
    if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
    if(slot===0x28)return views.record(0x140,16);
    if(slot===0x34){const out=args[0],x=midpoint(s.field148,s.field140),y=midpoint(s.field144,s.field14c);out.field0=x;out.field4=y;return out;}

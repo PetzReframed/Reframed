@@ -27,6 +27,8 @@ export function createNativePlanCatMoment(world){
   if(world.callNativePetManagerVirtual!==undefined)return call('callNativePetManagerVirtual',manager,slot,...args);
   if(table?.address===0x5bf1ec){
    if(slot===0xc)return createNativeGoalManagerQueries(world).invoke(manager,table,slot,...args);
+   //51bb30: publish the embedded plan status, then dispatch the live manager table.
+   if(slot===0x5c){manager.field14[0].field74=args[0];return managerVirtual(actor,manager,manager.field0,0x14);}
    if(slot===0x50)return createNativePettingCleanup(actor,world).updatePlan(manager,...args);
    if(slot===0x54||slot===0x58){const owner=manager.field10;ownerVirtual(owner,owner.execution.field0,0x2e0);manager.field14[0].field34=slot===0x54?3:4;return managerVirtual(actor,manager,manager.field0,0x14);}
    if(slot===0x14)return createNativePettingCleanup(actor,world).updateGoals(manager);

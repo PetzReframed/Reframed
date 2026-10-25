@@ -310,6 +310,46 @@ export const NATIVE_ADOPTION_RESOURCE_INVENTORY = [
       },
       {
         "type": "SPR",
+        "name": "FOOT_C1",
+        "language": "1033",
+        "offset": 5613288,
+        "size": 349,
+        "sha256": "c6f2dc3e672d778fa2cf5660809ef537e806da74bfd75abebd55247e4fcba1c3"
+      },
+      {
+        "type": "SPR",
+        "name": "FOOT_D1",
+        "language": "1033",
+        "offset": 5613640,
+        "size": 930,
+        "sha256": "8c0fd087794de670f3794411c6eba53c1364e3faed8aedf1e6c968946e582e47"
+      },
+      {
+        "type": "SPR",
+        "name": "FOOT_G1",
+        "language": "1033",
+        "offset": 5614576,
+        "size": 965,
+        "sha256": "94dba002430843efb1228878f93b9ce9a98e61e6602b34282f6416f5a611f435"
+      },
+      {
+        "type": "SPR",
+        "name": "FOOT_S1",
+        "language": "1033",
+        "offset": 5615544,
+        "size": 639,
+        "sha256": "4bb7cc0067b88bc9e4b8079ab713bedd9bfdf73fcc710ee38cf8b1e4a2793f95"
+      },
+      {
+        "type": "SPR",
+        "name": "FOOT_W1",
+        "language": "1033",
+        "offset": 5616184,
+        "size": 4037,
+        "sha256": "01ef1176ed3f65aa81e63056f7998a21a7f4116bcba5e748d7912f3d3840f2c3"
+      },
+      {
+        "type": "SPR",
         "name": "HART",
         "language": "1033",
         "offset": 5620224,

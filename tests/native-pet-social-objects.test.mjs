@@ -1,3 +1,5 @@
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
+import {createNativeBannerSpriteConstruction,NATIVE_BANNER_SPRITE_TABLES} from '../web/native-banner-sprite-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativePetSocialObjects} from '../web/native-pet-social-objects.js';
@@ -12,3 +14,13 @@ test('current-scene pet query appends its real Host children and retires charact
 test('native predicate exception retires all nested scratch allocations while preserving caller output',()=>{const f=fixture(),a=f.actor({2:1});f.scene.field110=[a];f.scene.field114=1;const output=f.output.field0;f.world.invokeNativePetCandidateActorVirtual=()=>{throw {nativeCode:7};};assert.throws(()=>f.api.query(null,0,null,f.output,0,0),e=>e.nativeCode===7);assert.equal(f.output.field0,output);assert.equal(f.output.field4,0);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});assert.equal(f.heap.diagnostics().heapAllocations,1);assert.equal(a.head.field4,a.head);});
 
 test('default canonical actor screening uses captured table and live scalar storage, rejecting unknown tables',()=>{const f=fixture(),a=f.actor();delete f.world.invokeNativePetCandidateActorVirtual;const captured={address:0x5b7e28};a.execution.field0={address:777};a.execution.flag1c8=1;a.execution.field3acc=28;assert.equal(f.api.actorVirtual(a,captured,0x68),1);assert.equal(f.api.actorVirtual(a,captured,0x18c,2),28);assert.throws(()=>f.api.actorVirtual(a,a.execution.field0,0x18c,2),/invokeUnknownNativePetCandidateActorVirtual/);});
+
+test('actual Mouse and Banner adjective lookup retains owned scalar storage and live unavailable byte',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,global647d28:new Uint8Array(576)},api=createNativePetSocialObjects(world);
+ for(const [constructor,size,table]of [[createNativeMouseSpriteConstruction,0x3dd4,NATIVE_MOUSE_SPRITE_TABLES.root],[createNativeBannerSpriteConstruction,0x3ec4,NATIVE_BANNER_SPRITE_TABLES.root]]){
+  const actor=constructor(world).construct(world.allocateNativePetConstruction(size));actor.execution.field3ae0=37;actor.execution.flag1c8=1;
+  assert.equal(api.actorVirtual(actor,table,0x18c,7),37);assert.equal(api.actorVirtual(actor,table,0x68),1);
+  actor.execution.flag1c8=0;assert.equal(api.actorVirtual(actor,table,0x68),0);
+  assert.throws(()=>api.actorVirtual(actor,{address:table.address},0x18c,7),/invokeUnknownNativePetCandidateActorVirtual/);
+ }
+});

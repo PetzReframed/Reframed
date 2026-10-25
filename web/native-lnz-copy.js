@@ -28,7 +28,8 @@ const fail = name => { throw new Error(`Native LnZ copy requires ${name}.`); };
 const nil = value => value === null || value === 0;
 const key = offset => `field${offset.toString(16)}`;
 const record = value => {
-  if (!value || typeof value !== "object" || Array.isArray(value) || ArrayBuffer.isView(value)) fail("live record");
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      (ArrayBuffer.isView(value) && !(nativeRuntimeMemoryFor(value) && value.backing instanceof Uint8Array))) fail("live record");
   return value;
 };
 const pointer = value => {

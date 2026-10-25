@@ -1,3 +1,5 @@
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
 import {isNativeBreedVtable,getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
@@ -11,7 +13,6 @@ import {normalizePetzAngle} from './motion.js';
 import {createNativeLocomotionReached} from './native-locomotion-reached.js';
 import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
-import {NATIVE_UTILITY_SPRITE_VTABLES} from './native-pet-utility-sprites.js';
 import {createNativePetLocomotionAdjustment} from './native-pet-locomotion-adjustment.js';
 import {createNativePetActionMapping} from './native-pet-action-mapping.js';
 import {createNativePetLocomotionCase} from './native-pet-locomotion-case.js';
@@ -26,6 +27,7 @@ const actions1=Object.freeze([-1,61,47,49,25,67,105,95,74,17,18,37,-1,60,57,70,0
 export function createNativePetLocomotionVirtuals(world) {
  const fail=n=>{throw Error(`Native pet locomotion virtuals require ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const v=world[n].call(world,...a);if(v?.then)fail(`synchronous ${n}`);return v;};
+ const types=createNativeGoalTargetTypes(Object.assign(Object.create(world),{invokeUnknownNativeGoalTargetTypes:(...args)=>call('invokeUnknownNativePetLocomotionVirtual',...args)}));
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
  const nil=v=>{if(v===undefined)fail('explicit pointer or null');return v===null||v===0;};
  const low=v=>(Number(v)&255)!==0;
@@ -95,8 +97,8 @@ export function createNativePetLocomotionVirtuals(world) {
   return createNativeLocomotionReached(actor,adapter).isLocomotionTargetReached(target);
  }
  function invoke(actor,table,slot,...args){
-  if(table===NATIVE_UTILITY_SPRITE_VTABLES.root&&[0x10,0x1c].includes(slot))return 0;
-  if(!known(table))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
+  if(slot===0x10||slot===0x1c)return types.invoke(actor,table,slot,...args);
+  if(!known(table)&&!(table===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x318,0x364,0x368].includes(slot)))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
   if(slot===0x53c)return classify(actor,...args);
   if(slot===0x2b8)return createNativePetGoalPause(world).child(actor,table,slot,...args);
   if(slot===0x56c)return gaze(actor,...args);
@@ -114,8 +116,6 @@ export function createNativePetLocomotionVirtuals(world) {
   if(slot===0x54c)return createNativePetLocomotionCase(world).invoke(actor,table,slot,...args);
   if(slot===0x328)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
   if(slot===0x26c||slot===0x270){const target=args[0];return nil(target)?0:child(target,slot===0x26c?0x10:0x1c);}
-  if(slot===0x10)return 1;
-  if(slot===0x1c)return 0;
   if(slot===0x374){const target=args[0];if(low(child(actor,0x26c,target)))return target.execution.field32dc;if(low(child(actor,0x270,target)))return target.execution.field31f8;return 0;}
   if(slot===0x364){if(nil(args[0]))return 0;const p={};child(actor,0x318,p,args[0]);return child(actor,0x368,p.field0,p.field4);}
   if(slot===0x368){const manager=world.global66a820;if(!manager)fail('global66a820');const point={field0:args[0],field4:args[1]},captured=manager.field0,horizon=[NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib].includes(captured)?0:world.invokeNativeLocomotionWorldVirtual===undefined?createNativePetRestoredAdmission(world).floor(manager,captured,point):call('invokeNativeLocomotionWorldVirtual',manager,captured,0xbc,point);return horizon>point.field4;}

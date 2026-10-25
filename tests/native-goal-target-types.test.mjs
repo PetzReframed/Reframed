@@ -1,3 +1,4 @@
+import {NATIVE_BANNER_SPRITE_TABLES} from '../web/native-banner-sprite-construction.js';
 import {NATIVE_HART_TABLES} from '../web/native-hart-construction.js';
 import {NATIVE_DOOR_TABLES} from '../web/native-adoption-door.js';
 import {NATIVE_ADOPTION_SPRITE_TABLES,constructNativeAdoptionEnvironmentSprite} from '../web/native-adoption-sprite-construction.js';
@@ -48,3 +49,8 @@ test('registry ID scan recognizes retained canonical Adoption, Door, Hart and we
  const{heap,world}=fixture(),module={container:'Area/Adoption Center.env',sha256:'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6'},actor=constructNativeAdoptionEnvironmentSprite(heap,world.allocateNativePetConstruction(0x3d2c),world,module),api=createNativeGoalTargetTypes(world);
  for(const [table,id]of[[actor.execution.field0,200],[NATIVE_ADOPTION_SPRITE_TABLES.root,200],[NATIVE_DOOR_TABLES.root,204],[NATIVE_HART_TABLES.root,206],...[NATIVE_WEATHER_PARTICLE_TABLES.rain.root,NATIVE_WEATHER_PARTICLE_TABLES.snow.root,NATIVE_WEATHER_SPRITE_TABLES.rain.root,NATIVE_WEATHER_SPRITE_TABLES.snow.root].map(t=>[t,209])]){assert.equal(api.invoke(actor,table,0x188),id);assert.deepEqual([0x10,0x1c,0x20,0x260,0x264].map(slot=>api.invoke(actor,table,slot)),[0,0,0,0,0]);assert.throws(()=>api.invoke(actor,{...table},0x188),/invokeUnknownNativeGoalTargetTypes/);}
 });
+
+test('Banner class identity uses original constant101 and rejects forged table',()=>{const api=createNativeGoalTargetTypes({});assert.equal(api.invoke({},NATIVE_BANNER_SPRITE_TABLES.root,0x188),101);assert.throws(()=>api.invoke({},{...NATIVE_BANNER_SPRITE_TABLES.root},0x188),/invokeUnknown/);});
+
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
+test('Mouse is a Prop but not a Toy or Pet; Banner also stays outside saved toy enumeration',()=>{const api=createNativeGoalTargetTypes({}),mouse={execution:{field0:NATIVE_MOUSE_SPRITE_TABLES.root,flag3667:165}},banner={execution:{field0:NATIVE_BANNER_SPRITE_TABLES.root,flag3667:7}};assert.deepEqual([0x10,0x1c,0x20,0x188,0x214,0x260,0x264].map(s=>api.invoke(mouse,mouse.execution.field0,s)),[0,1,0,300,165,0,0]);assert.deepEqual([0x10,0x1c,0x20,0x188,0x214].map(s=>api.invoke(banner,banner.execution.field0,s)),[0,0,0,101,7]);assert.equal(api.invoke(banner,banner.execution.field0,0x270,mouse),1);assert.equal(api.invoke(mouse,mouse.execution.field0,0x26c,banner),0);assert.throws(()=>api.invoke(mouse,{...NATIVE_MOUSE_SPRITE_TABLES.root},0x20),/invokeUnknownNativeGoalTargetTypes/);});

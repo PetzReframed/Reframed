@@ -1,7 +1,8 @@
+import {runNativeTask,isNativeTaskContinuation,failNativeTaskContinuation} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeWorldUpdate} from './native-world-update.js';
 import {createNativeApplicationUpdate} from './native-application-update.js';
-import {createNativeApplicationCommands} from './native-application-commands.js';
+import {createNativeApplicationCommands,isNativeApplicationCloseContinuation} from './native-application-commands.js';
 // Original404310..404443 (307 bytes), SHA256
 //54f8d558ba7f502d2dd9024153c07a74d169b263e0a3167f829c77e23907f6f1.
 // Startup40229d and alternate loop402e70 request SetTimer(HWND,1003,50,NULL).
@@ -22,9 +23,9 @@ export function createNativeShellTimer(world){
  const byte=(object,offset)=>read(object,`flag${offset}`);
  function start(){call('setTimer',shell().field544,1003,50,null);}
  function stop(){call('killTimer',shell().field544,1003);}
- function dispatch(application){
+ function* dispatchTask(application){
   const initialShell=shell();
-  if(byte(initialShell,'29')){createNativeWorldUpdate(initialShell,world).transitionOrPause();return;}
+  if(byte(initialShell,'29')){yield* createNativeWorldUpdate(initialShell,world).transitionOrPauseTask();return;}
   if(byte(application,'11'))return;
   if(read(options(),'field34')!==0){
    if(read(options(),'field34')>0){
@@ -37,8 +38,9 @@ export function createNativeShellTimer(world){
    if(!byte(options(),'28'))call('applyNativeTimerOption418900',read(options(),'field38'));
    if(!byte(shell(),'3e6'))options().flag29=0;
   }
-  if(world.updateNativeApplication402f30===undefined)createNativeApplicationUpdate(world).updateNativeApplication402f30(application);
-  else call('updateNativeApplication402f30',application);
+  if(world.updateNativeApplication402f30Task!==undefined)yield* call('updateNativeApplication402f30Task',application);
+  else if(world.updateNativeApplication402f30!==undefined)call('updateNativeApplication402f30',application);
+  else yield* createNativeApplicationUpdate(world).updateNativeApplication402f30Task(application);
   for(let i=0;i<read(application,'field4');i++){
    const array=application.field0, memory=nativeRuntimeMemoryFor(array);
    const member=memory?memory.readPointer(array,i*4):array[i];
@@ -46,14 +48,23 @@ export function createNativeShellTimer(world){
    const table=member.field0;call('dispatchNativeTimerMember',member,table,0);
   }
   if(read(application,'field24')>0){
-   if(world.processNativeApplicationCommands402fb0===undefined)createNativeApplicationCommands(world).processNativeApplicationCommands402fb0(application);
-   else call('processNativeApplicationCommands402fb0',application);
+   const continuation=world.processNativeApplicationCommands402fb0===undefined?createNativeApplicationCommands(world).processNativeApplicationCommands402fb0(application):call('processNativeApplicationCommands402fb0',application);
+   if(isNativeApplicationCloseContinuation(continuation)){
+    let tailPending=true;const finish=()=>{if(!tailPending||!continuation.batchComplete)fail('one completed suspended command batch before timer tail');tailPending=false;finishTimer();};
+    try{call('queueNativeApplicationClose',Object.freeze({commands:continuation,finish}));}
+    catch(error){if(continuation.pending)continuation.fail(error);throw error;}
+    return;
+   }
   }
+  finishTimer();
+ }
+ function finishTimer(){
   if(!shell())return;
   if(!byte(shell(),'b'))return;
   const scratch=call('getNativeTimerMessageScratch');
   if(!(scratch instanceof Uint8Array)||scratch.length!==28)fail('actual28-byte MSG scratch');
   if(!call('peekMessageA',scratch,null,0,0,0))call('postMessageA',shell().field544,0x113,1003,0);
  }
- return {start,stop,dispatch};
+ function dispatch(application){const result=runNativeTask(dispatchTask(application));if(isNativeTaskContinuation(result)){try{call('queueNativeApplicationTask',result);}catch(error){failNativeTaskContinuation(result,error);}return;}return result;}
+ return {start,stop,dispatch,dispatchTask};
 }

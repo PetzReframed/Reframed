@@ -94,6 +94,10 @@ class NativePetzInfoConstructionEvidenceTests(unittest.TestCase):
         self.assertEqual(self.read(0x45B4EF, 3), bytes.fromhex("89481c"))
         self.assertEqual(9 * 0x2C, 0x18C)
 
+    def test_shared_petz_info_reference_table_slots(self):
+        self.assertEqual(struct.unpack('<IIII', self.read(0x5a79ec,16)),
+                         (0x406470,0x403300,0x4929b0,0x4098f0))
+
 
 if __name__ == "__main__":
     unittest.main()

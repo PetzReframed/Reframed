@@ -13,6 +13,7 @@ import { NATIVE_PETTING_CURSOR_COMMANDS as cursorCommands } from "../web/native-
 import { createNativeWorldUpdate, NATIVE_WORLD_SCENE_VTABLE } from "../web/native-world-update.js";
 import { NATIVE_REFERENCE_LINK_VTABLE } from "../web/native-reference-link.js";
 import { createNativePetEmotions, createNativeEmotionManager } from "../web/native-pet-emotions.js";
+import {NATIVE_CURSOR_TABLES} from '../web/native-cursor-construction.js';
 
 // Explicit control-test boundaries, NOT substitutes for gameplay host services.
 function fixture({ species = 0, mode = 2, region = 0, movement = 0, stopped = false,
@@ -52,7 +53,7 @@ function fixture({ species = 0, mode = 2, region = 0, movement = 0, stopped = fa
     "mapAndPlayPetSound", "setPurring", "lookAtUser", "lookForward", "lookAtRandomPoint",
     "eyesNormal", "eyesClosed", "eyesPleased", "eyesWideOpen", "eyesSad",
     "resetStack", "resetEyelids", "cleanUpAfterPetting",
-    "incrementTraitValue3", "setHeadTracking", "setPettingSoundRate", "pettingSoundCommand7"]) {
+    "incrementTraitValue3", "setHeadTracking", "setPettingDeviceRate", "pettingDeviceCommand7"]) {
     world[name] = (_, ...args) => calls.push([name, ...args]);
   }
   return { actor, world, globals, calls, draws, states: createNativePettingStates(actor, world) };
@@ -142,6 +143,14 @@ test("short stack captures actual cursor point then clears the capture byte", ()
   assert.equal(f.actor.execution.field4a64, 10);
   assert.equal(f.actor.execution.field4a68, 20);
   assert.equal(f.actor.execution.flag4b6c, 0);
+});
+
+test('short-stack capture uses the canonical cursor midpoint without an injected location reader',()=>{
+ const f=fixture({mask:0});delete f.world.getSpriteLocation;
+ f.actor.execution.field0={address:0x5b7e28};f.actor.execution.flag4b6c=1;f.world.getStackRemaining=()=>4;
+ const cursor={execution:{field0:NATIVE_CURSOR_TABLES.root,field140:-15,field144:12,field148:8,field14c:21}};
+ f.world.getCursorSprite=()=>cursor;f.world.global66ab54=null;
+ f.states.executePetting(0,0);assert.deepEqual([f.actor.execution.field4a64,f.actor.execution.field4a68,f.actor.execution.flag4b6c],[-3,16,0]);
 });
 test("peer event uses and destroys a real intrusive local reference", () => {
   const f = fixture({ mask: 0 });
@@ -248,17 +257,17 @@ test("rough movement paths preserve probability order, action mapping and head t
   dog.states.executePetting(0, 0);
   assert.deepEqual(dog.calls.find(([n]) => n === "pushDogAction"), ["pushDogAction", 219]);
 });
-test("active petting sound rate and purr branches preserve the separate sound backing", () => {
+test("active petting device rate and purr branches preserve the controller rate backing", () => {
   const f = fixture({ mask: 0, mode: 9 });
   f.globals.flag2da = 1;
   randoms(f, [0, 396]);
   f.states.executePetting(0, 0);
-  assert.deepEqual(f.calls.slice(1), [["setPettingSoundRate", f.globals.field2cc, Math.fround(.6)], ["setPurring", 2]]);
+  assert.deepEqual(f.calls.slice(1), [["setPettingDeviceRate", f.globals.field2cc, Math.fround(.6)], ["setPurring", 2]]);
   assert.equal(f.globals.field2cc.field1c, 1, "The actual sound subsystem owns success/state writes.");
   const g = fixture({ mask: 0 });
   g.globals.field2cc.field1c = Math.fround(.6);
   g.states.executePetting(0, 0);
-  assert.deepEqual(g.calls.slice(1), [["setPettingSoundRate", g.globals.field2cc, 1], ["pettingSoundCommand7", g.globals.field2cc]]);
+  assert.deepEqual(g.calls.slice(1), [["setPettingDeviceRate", g.globals.field2cc, 1], ["pettingDeviceCommand7", g.globals.field2cc]]);
 });
 test("mode-three gaze case zero deliberately falls through to LookForward", () => {
   const f = fixture({ mask: 0, mode: 3, species: 1 });
@@ -601,6 +610,7 @@ test("COMPOSITION: contact, gestures, native state/SCP execution and cleanup res
   assert.equal(a.stateMachine.field4, 0x34);
   assert.equal(a.pettingModes[0], 2);
   assert.equal(raw.field90, 0, "Entry's same-tick skip does not manufacture queued frames.");
+  delete world.newState; // Continuation uses the executor's actual StateMachine default.
   tick++;
   f.states.executePetting(0, 0);
   assert.equal(s.field3030, 268, "Native mode-two region-one UAction175 was mapped, loaded and started.");

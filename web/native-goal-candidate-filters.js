@@ -1,3 +1,4 @@
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {createNativeFamilyRoomWatchFireFilter} from './native-family-room-watch-fire-filter.js';
 import {isNativeFamilyRoomBehaviorTable} from './native-family-room-behavior-registration.js';
 import {createNativeGoalWatchFilter} from './native-goal-watch-filter.js';
@@ -88,6 +89,9 @@ export function createNativeGoalCandidateFilters(world){
  const low=value=>(Number(value)&255)!==0;
  function child(actor,table,slot,...args){
   if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);
+  // Empty UtilitySprite5bbe20 inherits IsCat/IsDog4b2670 (xor al,al;ret).
+  if(table?.address===0x5bbe20&&(slot===0x14||slot===0x18))return 0;
+  if(table===NATIVE_CURSOR_TABLES.root&&slot===0x14)return 0; //original4b2670 IsCat
   if(known(table)){
    if(slot===0x47c)return createNativePetGoalPause(world).child(actor,table,slot,...args);
    if(slot===0x480)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
@@ -100,6 +104,7 @@ export function createNativeGoalCandidateFilters(world){
    }
    if(slot===0x810)return createNativePetGoalSocialFilter(world).invoke(actor,table,slot,...args);
   }
+  if(world.invokeUnknownNativeGoalCandidateOwnerVirtual===undefined)fail(`invokeUnknownNativeGoalCandidateOwnerVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
   return call('invokeUnknownNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);
  }
  function social(descriptor,owner,parameters,definition){

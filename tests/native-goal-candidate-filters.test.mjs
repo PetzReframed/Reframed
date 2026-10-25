@@ -1,3 +1,4 @@
+import {NATIVE_CURSOR_TABLES} from '../web/native-cursor-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeGoalCandidateFilters} from '../web/native-goal-candidate-filters.js';
 import {createNativeGoalChaseFilter} from '../web/native-goal-chase-filter.js';
@@ -101,3 +102,5 @@ test('canonical species and live subtype slots drive the original cat/dog-only g
  for(const api of [f.api,createNativeGoalChaseFilter(f.world)])for(const [table,cat,dog]of[[0x5b88c0,1,0],[0x5b92d8,0,1]]){f.actor.execution.field0={address:table};assert.equal(api.child(f.actor,f.actor.execution.field0,0x14),cat);assert.equal(api.child(f.actor,f.actor.execution.field0,0x18),dog);}
  f.actor.execution.field3ac8=7;assert.equal(f.api.child(f.actor,f.actor.execution.field0,0x18c,1),7);f.actor.execution.flag3e14=23;assert.equal(f.api.child(f.actor,f.actor.execution.field0,0x930),23);
 });
+
+test('social cat-only peer gate rejects canonical Cursor through original IsCat and preserves unknown RTTI',()=>{const f=fixture();delete f.world.invokeNativeGoalCandidateOwnerVirtual;const cursor={execution:{field0:NATIVE_CURSOR_TABLES.root}};assert.equal(f.api.child(cursor,NATIVE_CURSOR_TABLES.root,0x14),0);assert.throws(()=>f.api.child(cursor,{...NATIVE_CURSOR_TABLES.root},0x14),/invokeUnknownNativeGoalCandidateOwnerVirtual/);});

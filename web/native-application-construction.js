@@ -1,3 +1,4 @@
+import {createNativeApplicationInterfaceConstruction} from './native-application-interface-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeShellConstruction} from './native-shell-construction.js';
@@ -22,7 +23,7 @@ export function createNativeApplicationConstruction(world){
   }catch(error){if(Number.isInteger(error?.nativeCode)&&listeners)retire(app,'field0');throw error;}
  }
  function destroy(raw){const app=createNativeApplicationStorage(raw);let stage=1;
-  try{if(world.global658868===undefined)throw Error('Native application construction requires global658868.');const ui=world.global658868;if(!nil(ui)){call('destroyNativeApplicationInterface406840',ui);call('freeNativePetConstruction',ui);world.global658868=null;}
+  try{if(world.global658868===undefined)throw Error('Native application construction requires global658868.');const ui=world.global658868;if(!nil(ui)){if(world.destroyNativeApplicationInterface406840===undefined)createNativeApplicationInterfaceConstruction(world).destroy(ui);else call('destroyNativeApplicationInterface406840',ui);call('freeNativePetConstruction',ui);world.global658868=null;}
    if(world.teardownNativeShell47ab30===undefined)createNativeShellConstruction(world).teardown();else call('teardownNativeShell47ab30');
    stage=0;retire(app,'field20');stage=-1;retire(app,'field0');
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===1)retire(app,'field20');if(stage>=0)retire(app,'field0');}throw error;}

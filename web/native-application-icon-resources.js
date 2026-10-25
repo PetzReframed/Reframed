@@ -15,8 +15,12 @@ export async function createNativeApplicationIconResources({payload,module,creat
  d.setUint16(2,1,true);d.setUint16(4,1,true);ico.set(group.subarray(entry,entry+12),6);d.setUint32(18,22,true);ico.set(dib,22);
  let handle=null,disposed=false;
  function loadIconA(owner,id){if(disposed||owner!==module)fail();if(id!==100)return null;if(!handle)handle=Object.freeze({url:createObjectURL(new Blob([ico],{type:'image/x-icon'})),width:32,height:32});return handle;}
+ // LoadIcon owns a shared module resource. Windows accepts DestroyIcon but
+ // retains that handle; only module retirement releases our backing Blob URL.
+ // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-destroyicon
+ function destroyIcon(icon){if(disposed)fail();if(icon===null||icon===0)return 0;if(!handle||icon!==handle)fail();return 1;}
  function iconBytes(icon){if(disposed||!handle||icon!==handle)fail();return ico.slice();}
  function dispose(){if(disposed)return;disposed=true;if(handle)revokeObjectURL(handle.url);}
- return{module,hostServices:{loadIconA},iconBytes,dispose};
+ return{module,hostServices:{loadIconA,destroyIcon},iconBytes,dispose};
 }
 export async function loadNativeApplicationIconResources({module,fetchImpl=globalThis.fetch,signal,...options}={}){const response=await fetchImpl('/api/native-application-icon-sources',{signal});if(!response.ok)throw Error('Native application icon request failed.');return createNativeApplicationIconResources({module,payload:await response.json(),...options});}

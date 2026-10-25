@@ -1,3 +1,4 @@
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativePetLnzLoading } from "../web/native-pet-lnz-loading.js";
@@ -158,7 +159,7 @@ test("breed search uses the original WORD IDs, first match, and shell mode's alt
   assert.equal(f.api.getBreedIndex(), -1);
 });
 
-test("failed clothing validation still reloads geometry before error243 and sounds", () => {
+test("failed clothing reconstruction reloads geometry before legacy portrait243 override and sounds", () => {
   const f = fixture();
   f.shell.field274 = {}; f.reserved.entries[0].field318 = 0x4d4;
   f.world.validatePetLnzClothing = () => { f.events.push("clothing"); return 0; };
@@ -199,7 +200,7 @@ test("startup rebuilds real saved clothing owners before geometry and sound disp
   assert.equal(owned.size, 0);
 });
 
-test("default sound startup reaches mixer ownership after geometry and clothing error reporting", () => {
+test("default sound startup reaches mixer ownership after geometry and clothing portrait override", () => {
   const f = fixture(), allocation = {};
   delete f.world.loadPetLnzSounds;
   Object.assign(f.actor.execution, { field20: 0, field24: 0, field28: 0 });
@@ -345,4 +346,12 @@ test("aggregate composes with real LnZ construction, reset, scalar loading and r
   assert.equal(young.field8bc.fieldc, resource);
   assert.equal(head.field4.field8, head);
   assert.equal(head.field8.field4, head);
+});
+
+
+test("clothing invalidation defaults to actual portrait capture after geometry, preserving its failure prefix",()=>{
+ const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(16),error={nativeCode:31};heap.bindView(f.actor,raw);
+ f.shell.field274={};f.reserved.entries[0].field318=0x4d4;f.world.validatePetLnzClothing=()=>0;delete f.world.reportPetLnzError;
+ f.world.getNativePetPictureStackBytes=size=>{assert.equal(size,0x194);assert.equal(f.events.at(-1),'geometry');throw error;};
+ assert.throws(()=>f.api.load(bytes('adult.lnz')),e=>e===error);assert.equal(f.events.some(e=>Array.isArray(e)&&e[0]==='sounds'),false);assert.equal(heap.stackDiagnostics().frames,0);
 });

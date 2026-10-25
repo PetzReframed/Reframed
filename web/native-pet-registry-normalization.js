@@ -1,3 +1,4 @@
+import {resumeNativeDirectoryWatcher} from './native-directory-watchers.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
@@ -5,8 +6,8 @@ import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
 import {createNativeAlpoIdAllocation} from './native-alpo-id-allocation.js';
 
 //4d982f..4d9ae2: normalization tail of adopted-pet loading. The registry
-// retains ownership of descriptors and PetzInfo references. Save4d9d20 and
-// progress4042d0 are explicit host boundaries; this helper never writes files.
+// retains ownership of descriptors and PetzInfo references. Save4d9d20 remains
+// an explicit host boundary; watcher resume uses the shared4042d0 body.
 export function createNativePetRegistryNormalization(world){
  const fail=n=>{throw Error(`Native pet registry normalization requires ${n}.`);};
  const call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...args);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -33,7 +34,7 @@ export function createNativePetRegistryNormalization(world){
      const infoStorage=world.global66aa10,descriptorStorage=world.global66aa00;
      const selected=nativeRuntimeMemoryFor(infoStorage).readPointer(infoStorage,index*16+12),selectedRow=nativeLoadInfoRows(descriptorStorage)[index];
      call('saveNativeRegistryPet4d9d20',selectedRow,selected,1);
-     const liveProgress=world.global6597e4;if(!nil(liveProgress))call('advanceNativeRegistryProgress4042d0',liveProgress,1);
+     const liveProgress=world.global6597e4;if(!nil(liveProgress)){if(world.advanceNativeRegistryProgress4042d0===undefined)resumeNativeDirectoryWatcher(world,liveProgress,1);else call('advanceNativeRegistryProgress4042d0',liveProgress,1);}
     }
    }
    for(const [oldKey,nextKey,limitKey,amountKey] of [['field30','field34','field20','fieldc'],['field38','field3c','field24','field10']]){

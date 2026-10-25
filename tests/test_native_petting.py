@@ -32,6 +32,9 @@ class NativePettingEvidenceTests(unittest.TestCase):
         self.assertEqual(self.read(0x64a420, 18), b'.?AVSprite_Adpt@@\0')
 
     def test_complete_producer_bodies(self):
+        self.assertEqual(self.read(0x51ee8c,18),bytes.fromhex('8b4500689a0200006aff8bcdff90a0030000'))
+        for table in (0x5b7e28,0x5b88c0,0x5b92d8):
+            self.assertEqual(self.uint(table+0x3a0),0x4b6ee0)
         bodies = [
             (0x4D5DA0, 413, "047fdc8bbeac736b50a2044110aae7563471f9ba7160f48eb51351fdee98e6b0"),
             (0x4D57D0, 18, "fdad2c630ce50e4bfa5f851ea1d4ffdc9200fbcbfe12db54929e77e00c37f3c9"),

@@ -71,3 +71,15 @@ test('event snapshot reads actual global backing and reloads it after predicate 
  f.world.invokeNativeAlpoDestructionVirtual=(actor,table,slot,...args)=>events.push([actor,slot,...args]);
  f.api.notify(2,a,null,null);assert.deepEqual(events,[[b,0x790,2,a,null]]);
 });
+
+test('shared Host destruction stores base root before resolving the live displaced head',()=>{const f=fixture(),host=f.actor.execution.field3430,first={field0:null},second={field0:null},events=[];let selected=first;Object.defineProperty(host,'field0',{configurable:true,get:()=>({address:0x5b6930}),set:table=>{events.push(table.address);selected=second;}});host.flag8=0;f.api.destroyHost(null,host,()=>{events.push('head');return selected;});assert.deepEqual(events,[0x5b6930,'head']);assert.equal(first.field0,null);assert.equal(second.field0.address,0x5b6920);});
+
+test('Alpo retires its actual Case-style boundary owner and observers through canonical Ledge deletion',async()=>{
+ const {createNativeSpriteBoundary}=await import('../web/native-sprite-boundary.js'),{createNativeReferenceLink,constructNativeSpriteReference}=await import('../web/native-reference-link.js');
+ const f=fixture(),b=createNativeSpriteBoundary(f.world).construct(f.world.allocateNativePetConstruction(48),{field0:1,field4:2,field8:3,fieldc:4},1,0),vector=b.field1c,ref=constructNativeSpriteReference({});ref.fieldc=b;createNativeReferenceLink(f.world).link(ref,b);f.actor.execution.field3678=b;
+ f.api.destroy(f.actor);assert.equal(f.actor.execution.field3678,null);assert.equal(ref.fieldc,null);assert.ok(f.freed.includes(vector));assert.ok(f.freed.includes(b));assert.equal(f.heap.diagnostics().heapAllocations,2,'only outer actor and derived allocation remain');
+});
+test('Alpo boundary override retains captured table and only clears ownership after successful deletion',async()=>{
+ const {createNativeSpriteBoundary}=await import('../web/native-sprite-boundary.js');const f=fixture(),b=createNativeSpriteBoundary(f.world).construct(f.world.allocateNativePetConstruction(48),{field0:0,field4:0,field8:0,fieldc:0},0,0),table=b.field0,error=Error('platform unavailable');f.actor.execution.field3678=b;
+ f.world.invokeNativeAlpoDestructionVirtual=(owner,t,slot,flags)=>{assert.equal(owner,b);assert.equal(t,table);assert.equal(slot,8);assert.equal(flags,1);throw error;};assert.throws(()=>f.api.destroy(f.actor),e=>e===error);assert.equal(f.actor.execution.field3678,b);assert.ok(f.heap.bytes(b).length>0);
+});

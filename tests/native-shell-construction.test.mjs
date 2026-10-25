@@ -152,3 +152,18 @@ test('random gaze retains scalar-shell behavior and accepts the shared shell rec
   assert.deepEqual(events,['reset','random','globals','globals','globals','random','globals','globals','globals','target']);f.ops.teardown();
  }
 });
+
+
+test('mouse button current/history byte aliases share raw Shell input storage without overwriting neighbours',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),raw=heap.registerStaticStorage(new Uint8Array(0x764).fill(0xa5)),shell=createNativeShellStorage(raw);
+ for(const offset of [0x2d0,0x2d1,0x2da,0x2db,0x2dc,0x2dd]){
+  const name='flag'+offset.toString(16);assert.equal(shell[name],0xa5);raw[offset]=0;assert.equal(shell[name],0);shell[name]=1;assert.equal(raw[offset],1);
+ }
+ assert.equal(raw[0x2d2],0xa5);assert.equal(raw[0x2d9],0xa5);assert.equal(raw[0x2de],0xa5);
+});
+
+
+test('modal nesting counter is a signed DWORD, including zero and native negative values',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.registerStaticStorage(new Uint8Array(0x764)),shell=createNativeShellStorage(raw),data=new DataView(raw.buffer,raw.byteOffset,raw.length);
+ assert.equal(shell.field550,0);shell.field550=-1;assert.equal(data.getInt32(0x550,true),-1);data.setInt32(0x550,7,true);assert.equal(shell.field550,7);
+});

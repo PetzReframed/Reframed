@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -17,6 +18,6 @@ export function createNativePetCaseOpen(world){
    if(raw)heap.releaseStackStorage(raw);return result;
   }catch(error){if(raw&&Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
- function invoke(actor,table,slot,...args){if(known(table)&&slot===0x34c)return test(actor);return call('invokeUnknownNativeCaseOpenVirtual',actor,table,slot,...args);}
+ function invoke(actor,table,slot,...args){if((known(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root)&&slot===0x34c)return test(actor);return call('invokeUnknownNativeCaseOpenVirtual',actor,table,slot,...args);}
  return{test,invoke};
 }

@@ -1,3 +1,10 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativePetGoalPause} from './native-pet-goal-pause.js';
+import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
+import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
+import {createNativeCasePhases} from './native-case-phases.js';
+import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-background-phases.js';
 import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
 import { createNativePetCasePosition } from './native-pet-case-position.js';
 import { createNativeFrameConstraints } from './native-frame-constraints.js';
@@ -8,6 +15,9 @@ import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './
 import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
 import { createNativePettingContact } from './native-petting-contact.js';
 import { randomSample } from './goal-selection.js';
+import {NATIVE_CASE_TABLES} from './native-case-construction.js';
+import {createNativeCaseGeometry} from './native-case-geometry.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 
 // Complete CaseZSort51d9d0..51e1e8 and foot selector51e1f0..51e2ea.
 // Case references are real owning rings. Each temporary has its original
@@ -26,7 +36,21 @@ export function createNativePetCaseZSort(world) {
   const point = value => ({ field0: i32(value.field0), field4: i32(value.field4) });
   const rectangle = value => ({ field0: i32(value.field0), field4: i32(value.field4), field8: i32(value.field8), fieldc: i32(value.fieldc) });
   function invoke(actor, table, slot, ...args) {
+    if(table===NATIVE_CASE_TABLES.root&&world.invokeNativePetCaseVirtual===undefined){
+      if(slot===0x28){const rect=createNativeFramePointVirtuals(world).invoke(actor,table,slot);return Object.defineProperties({},Object.fromEntries(['left','top','right','bottom'].map((key,index)=>['field'+(index*4).toString(16),{get:()=>rect[key]}])));}
+      if(slot===0x34){const point=createNativeFramePointVirtuals(world).invoke(actor,table,slot);args[0].field0=point.x;args[0].field4=point.y;return args[0];}
+      if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
+      if(slot===0x1ac)return createNativeCaseGeometry(world).update(actor,...args);
+      if(slot===0x298)return createNativeCasePhases(world).root(actor,table,slot,...args);
+    }
     if (known(table)) {
+      if(world.invokeNativePetCaseVirtual===undefined){
+        if(slot===0x518)return alignToCase(actor,...args);
+        if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
+        if(slot===0x47c)return createNativePetGoalPause(world).child(actor,table,slot,...args);
+        if([0x480,0x72c,0x18c].includes(slot))return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
+        if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);
+      }
       if (slot === 0x354) return createNativePetCasePosition(world).test(actor, ...args);
       if (slot === 0xec) return createNativeFrameConstraints(world).invoke(actor, table, slot, ...args);
       if (slot === 0xf8) {
@@ -71,8 +95,8 @@ export function createNativePetCaseZSort(world) {
       : (first.field4 < second.field4 ? first : second);
     Object.assign(output, chosen); return output;
   }
-  function withCase(work, base = true) {
-    const reference = references.caseReference();
+  function withCase(work, base = true, destination = null) {
+    const reference = references.caseReference(destination);
     let result;
     try { result = work(reference.fieldc); }
     catch (error) { if (Number.isInteger(error?.nativeCode)) links.destroy(reference, 0); throw error; }
@@ -82,7 +106,30 @@ export function createNativePetCaseZSort(world) {
     }
     return result;
   }
+  // Pet+518,51e2f0..51e405. Only feetY participates; the other three
+  // arguments are nevertheless consumed by the original callee (RET16).
+  function alignToCase(actor, feetX, feetY, dx, dy) {
+    const s = actor.execution, v = (slot, ...args) => invoke(actor, s.field0, slot, ...args);
+    const bounds = withCase(target => rectangle(invoke(target, target.execution.field0, 0x28)), false);
+    const center = {}; v(0x34, center);
+    const delta = (bounds.fieldc - i32(feetY)) | 0;
+    const absAngle = () => { const angle = i32(v(0x374, actor)); return angle < 0 ? (-angle) | 0 : angle; };
+    const behind = s.field492c === 2 && delta > 0 && absAngle() > 96;
+    // The source reloads the side after the first angle callback.
+    const inFront = s.field492c === 1 && delta < 0 && absAngle() < 32;
+    if (!behind && !inFront) {
+      center.field4 = (i32(center.field4) + delta) | 0;
+      v(0x38, {}, i32(center.field0), center.field4);
+    }
+  }
   function handleCaseZSort(actor) {
+    const heap=nativeRuntimeMemoryFor(actor);if(!heap)fail('shared CaseZSort actor');
+    const bytes=call('getNativePetCaseZSortStackBytes',0x58);if(!(bytes instanceof Uint8Array)||bytes.length!==0x58)fail('exact88-byte automatic frame');
+    const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw);
+    try{handleCaseBody(actor,views);heap.releaseStackStorage(raw);}
+    catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+  }
+  function handleCaseBody(actor,views) {
     const s = actor.execution, v = (slot, ...args) => invoke(actor, s.field0, slot, ...args);
     const cv = (target, slot, ...args) => invoke(target, target.execution.field0, slot, ...args);
     const shell = () => call('getScriptCallbackGlobals', actor);
@@ -117,7 +164,7 @@ export function createNativePetCaseZSort(world) {
           : low(v(0x2b8, 25)) ? 1 : Math.trunc(i32(v(0x72c, actor, 8)) / 50);
         const midpoint = { field0: Math.trunc(((rect.field0 + rect.field8) | 0) / 2), field4: Math.trunc(((rect.field4 + rect.fieldc) | 0) / 2) };
         const area = world.global66a820;
-        const floor = call('invokeNativePetCaseAreaVirtual', area, area.field0, 0xbc, midpoint);
+        const floor = world.invokeNativePetCaseAreaVirtual===undefined?createNativePetRestoredAdmission(world).floor(area,area.field0,midpoint):call('invokeNativePetCaseAreaVirtual', area, area.field0, 0xbc, midpoint);
         if (((rect.fieldc - floor) | 0) < 75) speed = 0;
         const limit = old => Math.min(speed, ((old < 0 ? -old : old) + 1) | 0);
         const clamp = (delta, maximum) => delta > maximum ? maximum : delta < -maximum ? -maximum : delta;
@@ -128,11 +175,14 @@ export function createNativePetCaseZSort(world) {
         const origin = withCase(target => { const output = {}; cv(target, 0x34, output); return point(output); });
         origin.field0 = (origin.field0 + dx) | 0; origin.field4 = (origin.field4 + dy) | 0;
         withCase(target => cv(target, 0x38, {}, origin.field0, origin.field4));
-        withCase(target => cv(target, 0x1ac, 0));
+        // The geometry temporary at automatic+1c is retired in place and then
+        // reused as the20-byte sound result (51dea4/51df44).
+        for(const offset of [0x1c,0x20,0x24,0x28])views.pointers.add(offset);
+        withCase(target => cv(target, 0x1ac, 0),true,views.record(0x1c,20));
         if ((dx > 0 || dy > 0) && i32(shell().field368) % 5 === 0) {
           const subtype = v(0x18c, 1), table = s.field0;
           const sample = randomSample(() => call('nextRandom')) >> 2;
-          invoke(actor, table, 0x2a4, {}, sample % 7 + (subtype === 0 ? 306 : 357), 0, 90, 0, 0);
+          invoke(actor, table, 0x2a4, views.record(0x1c,20), sample % 7 + (subtype === 0 ? 306 : 357), 0, 90, 0, 0);
         }
         v(0x518, feet.field0, feet.field4, dx, dy);
         s.field3df8 = dx; s.field3dfc = dy;
@@ -155,5 +205,5 @@ export function createNativePetCaseZSort(world) {
     const center = v(0x34, {});
     s.field3df0 = i32(center.field0); s.field3df4 = i32(center.field4);
   }
-  return { invoke, handleCaseZSort, footPoint, hostServices: { handleCaseZSort } };
+  return { invoke, handleCaseZSort, footPoint, alignToCase, hostServices: { handleCaseZSort } };
 }

@@ -14,8 +14,8 @@ from petz.assets import AssetError, PeFile
 from petz.scp import command_table
 from tests.test_assets import synthetic_pe
 from tools.export_sprite_inventory import (
-    OUTPUT, WORKBOOK, build_inventory, class_metadata, deleting_destructor, engine_sprite_bases, export_inventory,
-    named_exports, primary_sprite_metadata, vtable_slots, workbook_columns,
+    OUTPUT, build_inventory, class_metadata, deleting_destructor, engine_sprite_bases, export_inventory,
+    named_exports, primary_sprite_metadata, vtable_slots,
 )
 
 
@@ -133,10 +133,6 @@ class SpriteInventoryTests(unittest.TestCase):
         self.exe = self.game / "Petz 5.exe"
         self.data = sprite_fixture()
         self.exe.write_bytes(self.data)
-        self.workbook = self.root / "reference.tsv"
-        self.workbook.write_text(
-            "cell\ttype\tvalue\tformula\nD1\ts\tSprite_Test\t\nE1\ts\tSprite_Test\t\n"
-            "F1\ts\tSprite Test\t\nD3\tn\t0.0\t\nC3\ts\tType\t\n", encoding="utf-8")
 
     def metadata(self, data=None):
         self.exe.write_bytes(self.data if data is None else data)
@@ -326,38 +322,17 @@ class SpriteInventoryTests(unittest.TestCase):
         self.assertEqual(item["deletingDestructor"]["destructor"], "0x004011f0")
         self.assertEqual(item["deletingDestructor"]["destructorExports"], [])
 
-    def test_workbook_keeps_duplicate_labels_coordinates_numeric_text_and_unknown_names(self):
-        before = self.workbook.read_bytes()
-        result = workbook_columns(self.workbook, {"Sprite_Test"})
-        self.assertEqual(result["cellCount"], 5)
-        self.assertEqual(result["sha256"], sha256(before).hexdigest())
-        self.assertEqual([c["cell"] for c in result["columns"]], ["D1", "E1", "F1"])
-        self.assertEqual([c["nativeClass"] for c in result["columns"]], ["Sprite_Test", "Sprite_Test", None])
-        self.assertEqual([c["populatedCells"] for c in result["columns"]], [2, 1, 1])
-        self.assertEqual(self.workbook.read_bytes(), before)
-
-    def test_malformed_workbook_cells_fail_instead_of_disappearing(self):
-        header = "cell\ttype\tvalue\tformula\n"
-        for data in ("", header, "bad\theader\n1\t2\n", header + "A0\ts\tbad\t\n",
-                     header + "A1\ts\tone\t\nA1\ts\ttwo\t\n",
-                     header + "A1\ts\tone\t\nB1\ts\ttwo\t\textra\n",
-                     header + "A1\ts\n"):
-            with self.subTest(data=data):
-                self.workbook.write_text(data, encoding="utf-8")
-                with self.assertRaises(AssetError):
-                    workbook_columns(self.workbook, {"Sprite_Test"})
-
     def test_unverified_executable_fails_before_output_is_created(self):
         destination = self.root / "export"
         with self.assertRaisesRegex(AssetError, "verified"):
-            export_inventory(self.game, destination, self.workbook)
+            export_inventory(self.game, destination)
         self.assertFalse(destination.exists())
 
     def test_malformed_native_module_is_not_silently_skipped(self):
         (self.game / "Resource" / "broken.toy").write_bytes(b"broken")
         with patch("tools.export_sprite_inventory.EXE_SHA256", sha256(self.data).hexdigest()):
             with self.assertRaisesRegex(AssetError, "Expected a native PE"):
-                build_inventory(self.game, self.workbook)
+                build_inventory(self.game)
 
     def test_export_deduplicates_classes_but_preserves_modules_and_resource_ownership(self):
         toy = self.game / "Resource" / "Example.toy"
@@ -365,14 +340,13 @@ class SpriteInventoryTests(unittest.TestCase):
         (self.game / "Resource" / "plain.txt").write_text("not a module", encoding="utf-8")
         destination = self.root / "export"
         with patch("tools.export_sprite_inventory.EXE_SHA256", sha256(self.data).hexdigest()):
-            counts = export_inventory(self.game, destination, self.workbook)
+            counts = export_inventory(self.game, destination)
             first = {p.name: p.read_bytes() for p in destination.iterdir()}
-            self.assertEqual(counts, {"classes": 1, "modules": 2, "workbookColumns": 3,
-                                      "matchedWorkbookColumns": 2})
-            export_inventory(self.game, destination, self.workbook)
+            self.assertEqual(counts, {"classes": 1, "modules": 2})
+            export_inventory(self.game, destination)
             self.assertEqual(first, {p.name: p.read_bytes() for p in destination.iterdir()})
         inventory = json.loads(first["inventory.json"])
-        self.assertEqual(inventory["version"], 3)
+        self.assertEqual(inventory["version"], 4)
         self.assertEqual(set(first), {"inventory.json", "classes.tsv", "engine-bases.tsv"})
         engine_rows = list(csv.DictReader(StringIO(first["engine-bases.tsv"].decode()), delimiter="\t"))
         self.assertEqual(engine_rows[0]["class"], "Sprite_Test")
@@ -381,13 +355,15 @@ class SpriteInventoryTests(unittest.TestCase):
         item, = inventory["classes"]
         self.assertEqual([o["module"] for o in item["occurrences"]],
                          ["Petz 5.exe", r"Resource\Example.toy"])
-        self.assertEqual(item["workbookCells"], ["D1", "E1"])
+        self.assertNotIn("workbookCells", item)
+        self.assertNotIn("workbook", inventory)
         self.assertEqual(item["resourceNameLeads"], [])
         for module in inventory["modules"]:
             resource, = module["resources"]
             self.assertEqual(resource["kind"], "10")
             self.assertEqual(resource["sha256"], sha256(b"test").hexdigest())
         rows = list(csv.DictReader(StringIO(first["classes.tsv"].decode()), delimiter="\t"))
+        self.assertNotIn("workbook_cells", rows[0])
         self.assertEqual(rows[0]["class"], "Sprite_Test")
         self.assertEqual(rows[0]["primary_vtables"], "2")
         self.assertEqual(self.exe.read_bytes(), self.data)
@@ -401,7 +377,7 @@ class SpriteInventoryTests(unittest.TestCase):
         data[650:658] = "TEST".encode("utf-16-le")
         self.exe.write_bytes(data)
         with patch("tools.export_sprite_inventory.EXE_SHA256", sha256(data).hexdigest()):
-            inventory = build_inventory(self.game, self.workbook)
+            inventory = build_inventory(self.game)
         self.assertEqual(inventory["classes"][0]["resourceNameLeads"],
                          [{"module": "Petz 5.exe", "kind": "10", "name": "TEST", "language": "1033"}])
         self.assertTrue(any("not verified" in text for text in inventory["limitations"]))
@@ -409,13 +385,13 @@ class SpriteInventoryTests(unittest.TestCase):
     def test_output_overlap_and_unexpected_files_are_rejected_without_changes(self):
         for destination in (self.game, self.game / "export", self.root):
             with self.subTest(destination=destination), self.assertRaisesRegex(AssetError, "separate"):
-                export_inventory(self.game, destination, self.workbook)
+                export_inventory(self.game, destination)
         destination = self.root / "export"
         destination.mkdir()
         keep = destination / "notes.txt"
         keep.write_text("keep", encoding="utf-8")
         with self.assertRaisesRegex(AssetError, "unexpected"):
-            export_inventory(self.game, destination, self.workbook)
+            export_inventory(self.game, destination)
         self.assertEqual(keep.read_text(), "keep")
         self.assertEqual(list(destination.iterdir()), [keep])
 
@@ -484,20 +460,10 @@ class InstalledSpriteInventoryTests(unittest.TestCase):
         self.assertTrue(any(r["kind"] == "SPR" and r["name"] == "BALL_A1"
                             for r in self.classes["Sprite_Ball_A1"]["resourceNameLeads"]))
 
-    def test_reference_coverage_preserves_unresolved_and_duplicate_columns(self):
-        workbook = self.inventory["workbook"]
-        self.assertEqual(workbook["sha256"], sha256(WORKBOOK.read_bytes()).hexdigest())
-        self.assertEqual(workbook["cellCount"], 7298)
-        self.assertEqual(len(workbook["columns"]), 184)
-        matched = [c for c in workbook["columns"] if c["nativeClass"] is not None]
-        self.assertEqual(len(matched), 172)
-        self.assertEqual(len({c["nativeClass"] for c in matched}), 171)
-        self.assertEqual(self.classes["Sprite_Stol_S1"]["workbookCells"], ["DZ1", "EA1"])
-        unresolved = {c["cell"]: c["label"] for c in workbook["columns"] if c["nativeClass"] is None}
-        self.assertEqual(len(unresolved), 12)
-        self.assertEqual(unresolved["ED1"], "Sprite Xmas_T1")
-        self.assertIn("Sprite_Xmas_T1", self.classes)
-        self.assertEqual(self.classes["Sprite_Xmas_T1"]["workbookCells"], [])
+    def test_inventory_contains_native_evidence_without_reference_exports(self):
+        self.assertEqual(self.inventory["version"], 4)
+        self.assertNotIn("workbook", self.inventory)
+        self.assertTrue(all("workbookCells" not in item for item in self.inventory["classes"]))
 
     def test_all_module_hashes_still_match_read_only_inputs(self):
         for module in self.inventory["modules"]:
@@ -7107,7 +7073,7 @@ class InstalledSpriteInventoryTests(unittest.TestCase):
         self.assert_native_export(5235, "?InitToyLnzAndScp@ToySprite3D@@UAEXPBDI0@Z", 0x4EC320)
         self.assert_native_export(941, "??0ToySprite3D@@QAE@XZ", 0x4EBF50)
 
-    def test_auto_rolling_ball_three_conditional_adjective_writes_match_reference(self):
+    def test_auto_rolling_ball_three_conditional_adjective_writes(self):
         self.assertEqual(self.toy_bytes(0x10001377, 12), bytes.fromhex(
             "8a 44 24 08 84 c0 0f 84 64 01 00 00"))
         self.assertEqual(self.toy_bytes(0x10001383, 44), bytes.fromhex(
@@ -7118,7 +7084,3 @@ class InstalledSpriteInventoryTests(unittest.TestCase):
         self.assertEqual(self.toy_bytes(0x100036C8, 6), bytes.fromhex("ff 25 f0 41 00 10"))
         self.assertEqual(struct.unpack("<I", self.toy_bytes(0x100041F0, 4))[0], 0x80000000 | 6040)
         self.assert_native_export(6040, "?SetAdjValue@AlpoSprite@@UAEHW4EAdj@@H@Z", 0x4206D0)
-        with WORKBOOK.open(encoding="utf-8", newline="") as stream:
-            cells = {row["cell"]: row["value"] for row in csv.DictReader(stream, delimiter="\t")}
-        self.assertEqual([(cells[f"B{row}"], cells[f"E{row}"]) for row in (5, 9, 10)],
-                         [("2.0", "1.0"), ("6.0", "3.0"), ("7.0", "9.0")])

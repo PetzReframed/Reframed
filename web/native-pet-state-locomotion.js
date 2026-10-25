@@ -1,4 +1,14 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
+import {NATIVE_CASE_TABLES} from './native-case-construction.js';
+import {NATIVE_LAIR_TABLES} from './native-family-room-lair.js';
+import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
+import {createNativePetCaseZSort} from './native-pet-case-z-sort.js';
+import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativePetVocalizationSelection} from './native-pet-vocalization-selection.js';
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
 import {createNativePetAlertActions} from './native-pet-alert-actions.js';
@@ -9,7 +19,7 @@ import {createNativeStackScheduling} from './native-stack-scheduling.js';
 import {createNativeFudgerSetup} from './native-fudger-setup.js';
 import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
-import {createNativeReferenceLink,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE} from './native-reference-link.js';
+import {createNativeReferenceLink,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 import {createNativeTraitMapping} from './native-trait-mapping.js';
 import {createNativeScriptQueue} from './native-script-queue.js';
 import {createNativePetActionMapping} from './native-pet-action-mapping.js';
@@ -36,14 +46,20 @@ import {createNativePetState} from './native-pet-state.js';
 // distinct shelf/offset/moving-target branches retain their exact boundaries.
 export function createNativePetStateLocomotion(world){
  const fail=at=>{throw Error(`Native pet locomotion requires source branch ${at}.`);};
- const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const v=world[n].call(world,...a);if(v?.then)fail(`synchronous ${n}`);return v;};
+ const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n==='invokeUnknownNativePetLocomotionVirtual'?`${n} (slot0x${a[2]?.toString(16)}, table ${a[1]?.module?.container??'EXE'}:${a[1]?.rva!==undefined?'rva0x'+a[1].rva.toString(16):'0x'+Number(a[1]?.address).toString(16)})`:n);const v=world[n].call(world,...a);if(v?.then)fail(`synchronous ${n}`);return v;};
  const low=v=>(Number(v)&255)!==0,nil=v=>v===null||v===0;
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
  const shell=()=>call('getShell');
  function invoke(actor,table,slot,...args){
+  if(slot===0x28&&table===NATIVE_CASE_TABLES.root)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
+  if(slot===0x38&&table===NATIVE_UTILITY_SPRITE_VTABLES.root)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
   if(slot===0x18c)return known(table)&&world.invokeNativePetLocomotionVirtual!==undefined?call('invokeNativePetLocomotionVirtual',actor,table,slot,...args):createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
-  if(!known(table)&&!(slot===0x27c&&(table===NATIVE_UTILITY_SPRITE_VTABLES.root||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table))))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
+  if(!known(table)&&!(slot===0x27c&&([NATIVE_MOUSE_SPRITE_TABLES.root,NATIVE_DOOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,NATIVE_CURSOR_TABLES.root,NATIVE_UTILITY_SPRITE_VTABLES.root].includes(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table))))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
   if(slot===0x81c)return createNativePetVocalizationSelection(world).invoke(actor,table,slot,...args);
+  if(slot===0x924)return createNativePetVocalizationSelection(world).child(actor,table,slot,...args);
+  if(slot===0xf8)return createNativePetCaseZSort(world).invoke(actor,table,slot,...args);
+  if(slot===0x28)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
+  if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,table,slot,...args);
   if(slot===0x820)return createNativePetAlertActions(world).invoke(actor,table,slot,...args);
   if([0x8b8,0x8bc,0x8c8,0x8dc].includes(slot))return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
   if(slot===0x600)return createNativePetAreaExit(world).invoke(actor,actor,table,slot,...args);
@@ -85,20 +101,70 @@ export function createNativePetStateLocomotion(world){
    virtual(actor,0x318,targetPoint,s.field3dd4);virtual(actor,0x318,selfPoint,actor);
    s.field3d98=s.field3d90;s.field3d9c=s.field3d94;s.field3d90=selfPoint.field0;s.field3d94=selfPoint.field4;
    raw[2]=0;local(0x74).field0=targetPoint.field0;local(0x74).field4=targetPoint.field4;
-   if((shell()===null||shell().flag2b===0)&&!climbing&&!special)fail('525193 non-admission viewport/case adjustment');
-   views.pointers.add(4);views.record(4,4).field0=s.field3dd4;
+   views.pointers.add(4);
+   let adjusted=false;
+   if((shell()===null||shell().flag2b===0)&&!climbing&&!special){
+    //525193..525289/525621..525637. Capture target bounds before the
+    //separate live viewport reads; use a real utility actor for clipped goals.
+    const rect=virtual(actor,0x328,views.record(0x14,16),s.field3dd4),top=rect.field4,left=rect.field0,right=rect.field8,bottom=rect.fieldc,point=local(0x74);
+    views.record(0x38,4).field0=top;
+    const readEdge=(owner,offset)=>{const memory=nativeRuntimeMemoryFor(owner);if(memory){const b=memory.bytes(owner,offset,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);}const box=owner.field2ac;return box&&typeof box==='object'?box[({0x2ac:'left',0x2b0:'top',0x2b4:'right',0x2b8:'bottom'})[offset]]:owner['field'+offset.toString(16)];};const edge=offset=>readEdge(shell(),offset);
+    if(right<edge(0x2ac)){point.field0=edge(0x2ac);raw[2]=1;}
+    else if(left>edge(0x2b4)){point.field0=edge(0x2b4);raw[2]=1;}
+    if(bottom<edge(0x2b0)){point.field4=edge(0x2b0);raw[2]=1;}
+    else {const owner=shell(),savedTop=views.record(0x38,4).field0,bottomEdge=readEdge(owner,0x2b8);if(savedTop>bottomEdge){point.field4=edge(0x2b8);raw[2]=1;}}
+    const area=world.global66a820,table=area.field0,floor=world.invokeNativePetLocomotionAreaVirtual===undefined?createNativePetRestoredAdmission(world).floor(area,table,point):call('invokeNativePetLocomotionAreaVirtual',area,table,0xbc,point);
+    if(floor>bottom){point.field4=floor;raw[3]=Number(s.flag3d7d===0);adjusted=true;}
+    else adjusted=raw[2]!==0;
+    if(adjusted){const y=point.field4,helper=s.field4adc,x=point.field0,table=helper.execution.field0;views.record(4,4).field0=helper;(world.invokeNativePetLocomotionStateVirtual===undefined?invoke:(...args)=>call('invokeNativePetLocomotionStateVirtual',...args))(helper,table,0x38,local(0xa0),x,y);}
+   }
+   if(!adjusted)views.record(4,4).field0=s.field3dd4;
    if((s.field3da8!==0||s.field3dac!==0)&&low(virtual(actor,0x26c,s.field3dd4)))fail('5252b6 target-relative offsets');
    const modelBall=virtual(actor,0xe8,0);
    if(s.field3db0!==modelBall&&low(virtual(actor,0x26c,s.field3dd4)))fail('525354 target model-ball offset');
    if(s.field3d84===3)fail('5253c0 moving-target lead');
-   if(low(virtual(actor,0x348,s.field3dd4))&&low(virtual(actor,0x350)))fail('5256cc case overlap');
-   if(s.flag3dc4===0&&s.field4924!==0&&(!low(virtual(actor,0x348,s.field3dd4))||s.field4924!==1))fail('5257b8 case avoidance');
+   let caseOverlap=false;
+   if(low(virtual(actor,0x348,s.field3dd4))&&low(virtual(actor,0x350))){
+    //5256cc..52576e: strict overlap plus a wrapped bottom gap greater than10.
+    const self=virtual(actor,0x28),left=self.field0;views.record(0x18,4).field0=self.field4;views.record(0x1c,4).field0=self.field8;const bottom=self.fieldc;
+    const offsets=[0x34,0x38,0x3c,0x40];for(const o of offsets)views.pointers.add(o);
+    const reference=createNativePetStartupWorldReferences(world).caseReference(views.record(0x34,16)),links=createNativeReferenceLink(world);let rect,caseLeft;
+    try{rect=virtual(reference.fieldc,0x28);caseLeft=rect.field0;}
+    catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(reference,0);throw error;}
+    //EH state is cleared after the left load, before the remaining edge loads.
+    views.record(0x54,4).field0=caseLeft;views.record(0x58,4).field0=rect.field4;views.record(0x5c,4).field0=rect.field8;const caseBottom=rect.fieldc,next=reference.field4;
+    reference.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;if(next!==reference)links.detach(reference);for(const o of offsets)views.pointers.delete(o);
+    caseOverlap=left<views.record(0x5c,4).field0&&views.record(0x18,4).field0<caseBottom&&views.record(0x1c,4).field0>views.record(0x54,4).field0&&bottom>views.record(0x58,4).field0&&((caseBottom-bottom)|0)>10;
+   }
+   const avoidanceFlag=s.flag3dc4,avoidanceRandom=world.nextRandom;
+   const avoidanceRoll=()=>{if(typeof avoidanceRandom!=='function')fail('nextRandom');return(randomSample(()=>avoidanceRandom.call(world))>>2)%100;};
+   if(avoidanceFlag===0&&(caseOverlap||s.field4924!==0&&(!low(virtual(actor,0x348,s.field3dd4))||s.field4924!==1))){
+    //5257b8..5258dc: real Case reference in the existing automatic frame.
+    //Equal free margins choose the right side. Only side1 offsets Y by60.
+    s.flag3dc4=1;
+    const links=createNativeReferenceLink(world),offsets=[0x34,0x38,0x3c,0x40];for(const offset of offsets)views.pointers.add(offset);
+    const reference=createNativePetStartupWorldReferences(world).caseReference(views.record(0x34,16));
+    try{virtual(actor,0x328,views.record(0x14,16),reference.fieldc);}
+    catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(reference,0);throw error;}
+    reference.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(reference);for(const offset of offsets)views.pointers.delete(offset);
+    const sh=shell(),memory=nativeRuntimeMemoryFor(sh),edge=offset=>{if(memory){const b=memory.bytes(sh,offset,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);}return typeof sh.field2ac==='object'?sh.field2ac[['left','top','right','bottom'][(offset-0x2ac)/4]]:sh['field'+offset.toString(16)];};
+    const rect=views.record(0x14,16),left=rect.field0,leftSpace=(left-edge(0x2ac))|0;
+    views.record(0x58,4).field0=edge(0x2b0);const rightEdge=edge(0x2b4);views.record(0x60,4).field0=edge(0x2b8);
+    const right=rect.field8,point=views.record(12,8);point.field0=leftSpace>((rightEdge-right)|0)?(left-100)|0:(right+100)|0;
+    point.field4=(rect.fieldc-(s.field4924===1?60:0))|0;
+    const area=world.global66a820,table=area.field0,floor=world.invokeNativePetLocomotionAreaVirtual===undefined?createNativePetRestoredAdmission(world).floor(area,table,point):call('invokeNativePetLocomotionAreaVirtual',area,table,0xbc,point),currentY=point.field4,limit=(floor+25)|0;
+    views.record(0x24,4).field0=limit;point.field4=currentY>limit?currentY:limit;
+    const helper=s.field4afc,y=point.field4,x=point.field0,helperTable=helper.execution.field0;
+    (world.invokeNativePetLocomotionStateVirtual===undefined?invoke:(...args)=>call('invokeNativePetLocomotionStateVirtual',...args))(helper,helperTable,0x38,views.record(0x74,8),x,y);
+    const petTable=s.field0,action=avoidanceRoll()<50?7:9;
+    (world.invokeNativePetLocomotionStateVirtual===undefined?invoke:(...args)=>call('invokeNativePetLocomotionStateVirtual',...args))(actor,petTable,0x820,action);
+   }
    views.pointers.add(12);views.record(12,4).field0=s.flag3dc4!==0?s.field4afc:views.record(4,4).field0;
    const result=local(0x94);
    if(low(virtual(actor,0x4a0,result))){heap.releaseStackStorage(raw);return;}
    if(s.flag3da0===0&&s.flag3dc4===0&&low(virtual(actor,0x55c))){heap.releaseStackStorage(raw);return;}
-   if(s.field3d80!==0){if((randomSample(()=>call('nextRandom'))>>2)%100<10||s.field3d80===33)virtual(actor,0x820,s.field3d80);}
-   else if((randomSample(()=>call('nextRandom'))>>2)%100<3){
+   if(s.field3d80!==0){if(avoidanceRoll()<10||s.field3d80===33)virtual(actor,0x820,s.field3d80);}
+   else if(avoidanceRoll()<3){
     //525988..5259e5 captures the current goal once, then reloads its first
     //target before each adjective query and its second target for the fallback.
     const goal=current();let specialVoice=false;

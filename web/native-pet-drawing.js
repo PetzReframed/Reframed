@@ -53,6 +53,7 @@ export function createNativePetDrawing(world){
  function invoke(actor,table,slot,...args){
   if(!known(table))return call('invokeUnknownNativePetDrawingVirtual',actor,table,slot,...args);
   const s=actor.execution;if(!s)fail('actor.execution');
+  if(slot===0x70){const heap=nativeRuntimeMemoryFor(actor),bounds=createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x140,16);return invoke(actor,s.field0,0x74,bounds,bounds,args[0],args[1]);}
   if(slot===0x74){
    if(!(Number(s.flag4918)&255)&&(s.field3d04===14||s.field3d04===72))return;
    return drawScript(actor,...args);

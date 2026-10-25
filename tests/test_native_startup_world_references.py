@@ -63,3 +63,9 @@ class NativeStartupWorldReferencesTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+    def test_door_and_case_host_rtti_excludes_area(self):
+        u=lambda a:struct.unpack('<I',self.read(a,4))[0]
+        for table,name in [(0x5bace4,b'.?AVSprite_Door@@'),(0x5ba594,b'.?AVSprite_Case@@')]:
+            hierarchy=u(u(table-4)+16);count=u(hierarchy+8);array=u(hierarchy+12)
+            names=[self.read(u(u(array+4*i))+8,64).split(bytes([0]))[0] for i in range(count)]
+            self.assertEqual(names[0],name);self.assertIn(b'.?AVHost@@',names);self.assertIn(b'.?AVAlpoSprite@@',names);self.assertNotIn(b'.?AVArea@@',names)

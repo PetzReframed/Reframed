@@ -1,3 +1,4 @@
+import {NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE} from './native-reference-link.js';
 import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
 import {createNativePetzInfoDestruction} from './native-petz-info-destruction.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
@@ -11,11 +12,14 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
-import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {isNativeBreedVtable,getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
+import {createNativePetDestruction} from './native-pet-destruction.js';
+import {createNativeCasePetAdmission} from './native-case-pet-admission.js';
+import {isNativeCaseTable} from './native-case-construction.js';
 // Selected admission4f2f93..4f33b7. Registry rows and actor pointers remain live.
 // The caller owns both outer vectors. Material actor initialization/destruction
 // and Case/Adoption insertion retain explicit virtual services when unrecovered.
-const infoReferenceTable=Object.freeze({address:0x5a79ec}),admissionPredicateTable=Object.freeze({address:0x5bdcd8});
+const infoReferenceTable=NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE,admissionPredicateTable=Object.freeze({address:0x5bdcd8});
 export function createNativeWorldAdmissionRealization(world){
  const fail=n=>{throw Error(`Native world admission realization requires ${n}.`);};
  const call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...args);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -26,8 +30,13 @@ export function createNativeWorldAdmissionRealization(world){
  const descriptor=i=>nativeLoadInfoRows(global('global66aa00'))[i];
  const knownPet=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
  function virtual(actor,table,slot,...args){
+  if(slot===0x2dc&&isNativeCaseTable(table)&&world.invokeNativeWorldAdmissionVirtual===undefined)return createNativeCasePetAdmission(world).admit(actor,...args);
   if(slot===0x10||slot===0x68)return createNativeSceneCandidateQuery(world).invokeActor(actor,slot);
   if(knownPet(table)){
+   if(slot===0x468&&world.invokeNativeWorldAdmissionVirtual===undefined)return call('initializeNativeBreedNormal',actor,...args);
+   // Original B+W scalar1510 calls PetSprite4d0220, head4058d0 at4bd8,
+   // then PetzDelete for flags&1. Special breed-owned tails are not inferred.
+   if(slot===0&&world.invokeNativeWorldAdmissionVirtual===undefined&&getNativeBreedVtableEvidence(table)?.name==='B+W Shorthair.cat')return createNativePetDestruction(world).deletePet(actor,args[0]);
    if(slot===0x91c&&world.invokeNativeWorldAdmissionVirtual===undefined)return createNativePetRestoredAdmission(world).invoke(actor,table,slot,...args);
    if(slot===0x8fc)return createNativePetLnzLoading(actor,world).getBreedIndex();
   }

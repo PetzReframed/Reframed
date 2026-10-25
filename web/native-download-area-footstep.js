@@ -1,3 +1,6 @@
+import {createNativeFootprint} from './native-footprint.js';
+import {createNativeAlpoIdAllocation} from './native-alpo-id-allocation.js';
+import {createNativeSceneMembership} from './native-scene-membership.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
@@ -5,6 +8,7 @@ import {createNativeDownloadAreaSound} from './native-download-area-sound.js';
 import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
 // DownloadArea::PlayFootstep4b0530..4b06a0, including the five footprint branches.
 export function createNativeDownloadAreaFootstep(world){
+ const use=(n,f,...args)=>world[n]===undefined?f(...args):call(n,...args);
  const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native DownloadArea footstep requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native DownloadArea footstep requires synchronous ${n}.`);return r;};
  function invoke(area,table,slot,...args){
   if(world.invokeNativeDownloadAreaFootstepVirtual!==undefined)return call('invokeNativeDownloadAreaFootstepVirtual',area,table,slot,...args);
@@ -25,8 +29,8 @@ export function createNativeDownloadAreaFootstep(world){
    if(kind!==2&&!(flag&255)&&name!==undefined){
     heap.bytes(raw,20,name.length+1).set([...name].map(c=>c.charCodeAt(0)).concat(0));
     pending=call('allocateNativePetConstruction',0x3c6c);
-    const footprint=pending===null||pending===0?null:call('constructNativeFootprint4e8140',pending,1);pending=null;
-    if(footprint!==null&&footprint!==0){const id=call('allocateNativeFootprintId4ac930',4000);call('initializeNativeFootprint4e8220',footprint,id,point,heap.bytes(raw,20,3));call('addNativeFootprint4cdf00',world.global66a810,footprint,area,-1);}
+    const footprint=pending===null||pending===0?null:use('constructNativeFootprint4e8140',(r,f)=>createNativeFootprint(world).construct(r,f),pending,1);pending=null;
+    if(footprint!==null&&footprint!==0){const id=use('allocateNativeFootprintId4ac930',n=>createNativeAlpoIdAllocation(null,world).getUniqueId(n),4000);use('initializeNativeFootprint4e8220',(...a)=>createNativeFootprint(world).initialize(...a),footprint,id,point,heap.bytes(raw,20,3));use('addNativeFootprint4cdf00',(...a)=>createNativeSceneMembership(world).moveToArea(...a),world.global66a810,footprint,area,-1);}
    }
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(pending!==null)call('freeNativePetConstruction',pending);heap.releaseStackStorage(raw);}throw error;}
   heap.releaseStackStorage(raw);

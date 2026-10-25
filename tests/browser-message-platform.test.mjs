@@ -64,3 +64,25 @@ test('queued MSG stores pointer words without owning or dereferencing their allo
  assert.equal(f.host.peekMessageA(raw,null,0,0,1),true);assert.equal(new DataView(raw.buffer).getUint32(12,true),token);assert.equal(f.jobs.size,0);f.platform.dispose();
 });
 test('startup input drains remove only requested ranges and retain unrelated posted messages',()=>{const f=fixture(),raw=new Uint8Array(28);for(const id of[0x111,0x100,0x200,0x108,0x209])f.host.postMessageA(f.hwnd,id,0,0);for(const [min,max,expected]of[[0x100,0x108,[0x100,0x108]],[0x200,0x209,[0x200,0x209]]]){const found=[];while(f.host.peekMessageA(raw,null,min,max,1))found.push(new DataView(raw.buffer).getUint32(4,true));assert.deepEqual(found,expected);}assert.equal(f.platform.diagnostics().queued,1);f.run();assert.equal(f.received[0].message,0x111);f.platform.dispose();});
+
+
+test('asynchronous save suspension holds posted input and materialized timers in order',()=>{
+ const f=fixture();f.host.setTimer(f.hwnd,1003,50,null);f.advance(50);f.host.peekMessageA(new Uint8Array(28),null,0,0,0);
+ const resume=f.platform.suspend();f.host.killTimer(f.hwnd,1003);f.host.postMessageA(f.hwnd,0x201,1,2);f.host.postMessageA(f.hwnd,0x1c,0,0);f.advance(1000);
+ assert.equal(f.jobs.size,0);assert.equal(f.received.length,0);assert.throws(()=>f.platform.suspend(),/exclusive/);assert.throws(()=>f.host.peekMessageA(new Uint8Array(28),null,0,0,1),/asynchronous save/);
+ resume();resume();f.run();f.run();f.run();assert.deepEqual(f.received.map(m=>m.message),[0x113,0x201,0x1c]);assert.equal(f.jobs.size,0);f.platform.dispose();
+});
+
+
+test('PostQuitMessage coalesces and remains a low-priority thread request across filtered Peek',()=>{
+ const f=fixture(),raw=new Uint8Array(28),d=new DataView(raw.buffer);f.host.postMessageA(f.hwnd,0x867,3,0);f.host.postQuitMessage(1);f.host.postQuitMessage(-7);
+ assert.equal(f.host.peekMessageA(raw,null,0x100,0x108,0),false);f.run();assert.equal(f.received.length,1);
+ for(const range of [[0,0],[0x100,0x108],[0x200,0x209]]){assert.equal(f.host.peekMessageA(raw,null,...range,0),true);assert.equal(d.getUint32(0,true),0);assert.equal(d.getUint32(4,true),0x12);assert.equal(d.getInt32(8,true),-7);}
+ assert.equal(f.host.peekMessageA(raw,null,0x100,0x108,1),true);assert.equal(f.platform.quitStatus().pending,null);assert.equal(f.jobs.size,0);assert.equal(f.received.length,1);
+});
+test('automatic pump consumes WM_QUIT without dispatching a window procedure or further timers',()=>{
+ const f=fixture();f.host.setTimer(f.hwnd,1003,50,null);f.host.postQuitMessage(9);f.advance(100);f.run();assert.equal(f.platform.quitStatus().exitCode,9);assert.equal(f.received.length,0);assert.equal(f.jobs.size,0);assert.equal(f.platform.diagnostics().faulted,false);f.platform.dispose();
+});
+
+test('Exit task runs after synchronous WndProc and holds later messages behind exclusive continuation',()=>{const f=fixture(),order=[],request={},raw=new Uint8Array(28);let resume;const closeWindow=f.platform.createWindow(()=>{order.push('wndproc');assert.equal(f.platform.deferCloseContinuation(request,()=>{order.push('close');resume=f.platform.suspend();}),true);assert.equal(f.platform.deferCloseContinuation(request,()=>assert.fail('duplicate')),false);order.push('returned');});f.host.postMessageA(closeWindow,0x111,0,0);f.host.postMessageA(f.hwnd,0x201,0,0);f.run();assert.deepEqual(order,['wndproc','returned']);f.run();assert.deepEqual(order,['wndproc','returned','close']);assert.equal(f.received.length,0);assert.throws(()=>f.host.peekMessageA(raw,null,0,0,0),/save boundary/);assert.throws(()=>f.platform.runCloseContinuation({},()=>{}),/owned close continuation/);f.platform.runCloseContinuation(request,()=>assert.equal(f.host.peekMessageA(raw,null,0,0,0),true));assert.throws(()=>f.host.peekMessageA(raw,null,0,0,0),/save boundary/);f.platform.retireCloseContinuation(request);resume();f.run();assert.equal(f.received[0].message,0x201);});
+test('public close can claim an already queued Exit without starting duplicate work',()=>{const f=fixture(),request={};f.platform.deferCloseContinuation(request,()=>assert.fail('already claimed'));assert.equal(f.platform.pendingCloseContinuation(),request);f.platform.claimCloseContinuation(request);const resume=f.platform.suspend();f.platform.runCloseContinuation(request,()=>{});f.platform.retireCloseContinuation(request);resume();assert.equal(f.jobs.size,0);assert.equal(f.platform.pendingCloseContinuation(),null);});

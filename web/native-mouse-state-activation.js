@@ -1,3 +1,12 @@
+import {createNativeActorRemoval} from './native-actor-removal.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
+import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
+import {createNativeLayeredActions} from './native-layered-actions.js';
+import {NATIVE_MOUSE_STATE_MACHINE_TABLE} from './native-mouse-state-machine.js';
+import {createNativeMouseStateActive} from './native-mouse-state-active.js';
+import {createNativeMouseStateNavigation} from './native-mouse-state-navigation.js';
+import {createNativeMouseStateInteraction} from './native-mouse-state-interaction.js';
+import {createNativeMouseStateContact} from './native-mouse-state-contact.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativeMouseStateMachine} from './native-mouse-state-machine.js';
@@ -11,7 +20,7 @@ export function createNativeMouseStateActivation(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Mouse activation requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native Mouse activation requires synchronous ${name}.`);return result;};
  const nil=p=>p===null||p===0;
  const state=owner=>owner.execution??owner;
- const invoke=(owner,table,slot,...args)=>{if(world.invokeNativeMouseActivationVirtual===undefined)throw Error(`Native Mouse activation requires virtual +${slot.toString(16)} table ${table?.address?.toString(16)??'unknown'}.`);return call('invokeNativeMouseActivationVirtual',owner,table,slot,...args);};
+ const invoke=(owner,table,slot,...args)=>{if(world.invokeNativeMouseActivationVirtual!==undefined)return call('invokeNativeMouseActivationVirtual',owner,table,slot,...args);if(table===NATIVE_MOUSE_STATE_MACHINE_TABLE&&slot===0x20)return createNativeMouseStateMachine(world).invoke(owner,table,slot,...args);if(table===NATIVE_MOUSE_SPRITE_TABLES.root){if(slot===0x3a0)return createNativeScriptSpriteAttachment(world).drop(owner,...args);if(slot===0xb4)return createNativeLayeredActions(owner,world).resetLayeredAction(...args);}if(slot===0x6c)return createNativeActorRemoval(world).invoke(owner,table,slot,...args);if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);return createNativeMouseStateActive(world).invoke(owner,table,slot,...args);};
  function change(actor,id){
   if(world.changeNativeMouseEmbeddedState4cbbd0!==undefined)return call('changeNativeMouseEmbeddedState4cbbd0',actor,id);
   const s=actor.execution,m=s.field3d00;
@@ -25,6 +34,10 @@ export function createNativeMouseStateActivation(world){
  }
  function execute(actor,table,slot,enter,leave){
   if(table!==NATIVE_MOUSE_SPRITE_TABLES.root)return call('invokeNativeMouseSpriteVirtual',actor,table,slot,enter,leave);
+  if(slot===0x470)return createNativeMouseStateActive(world).execute(actor,enter,leave);
+  if(slot===0x474)return createNativeMouseStateNavigation(world).execute(actor,enter,leave);
+  if(slot===0x478||slot===0x47c||slot===0x480)return createNativeMouseStateInteraction(world).execute(actor,slot===0x478?4:slot===0x47c?5:8,enter,leave);
+  if(slot===0x454||slot===0x458)return createNativeMouseStateContact(world).execute(actor,slot===0x454?6:7,enter,leave);
   if(slot===0x46c)return createNativeMouseIdleState(world).execute(actor,enter,leave);
   const s=actor.execution,v=(offset,...args)=>invoke(actor,s.field0,offset,...args),links=createNativeReferenceLink(world);
   if(slot===0x448){if(enter&255){const target=s.field330c;if(!nil(target)){v(0x3a0,-1,0x29a);invoke(target,state(target).field0,0x6c,1);}change(actor,1);}return;}

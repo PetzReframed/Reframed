@@ -48,6 +48,7 @@ import { createNativeWorldUpdate } from './native-world-update.js';
 // operation; its successful allocation must belong to the supplied memory.
 const fail = detail => { throw new Error(`Native breed construction requires ${detail}.`); };
 const identities = new WeakMap();
+export const getNativeBreedConstructionTables = root => {const tables=identities.get(root?.module);return tables?.root===root?tables:null;};
 export const isNativeBreedHostVtable = value => Boolean(value && identities.get(value.module)?.update === value);
 export const isNativeBreedStateVtable = value => Boolean(value && identities.get(value.module)?.state === value);
 export const isNativeBreedBannerVtable = value => Boolean(value && identities.get(value.module)?.member364c === value);

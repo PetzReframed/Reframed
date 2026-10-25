@@ -26,6 +26,32 @@ export function createNativeAreaInitialization(world) {
     const maxHeight = (Math.imul(border, 2) + 768 + menu + caption) | 0;
     height.field0 = Math.min(height.field0, Math.min(maxHeight, availableHeight));
   }
+  //4ae7a0..4ae8ee: preserve live Shell reads, strict spare-space tests,
+  // and the trailing unused getter when a clamped origin crosses the near edge.
+  function maximumPosition(area, x, y, width, height) {
+    let h = shell(), far = h.field2a4, near = h.field29c;
+    if (((far - width - near) | 0) > 1) {
+      h = shell(); far = h.field2a4; near = h.field29c; const span = (far - near) | 0;
+      h = shell(); x.field0 = (half((span - width) | 0) + h.field29c) | 0;
+    }
+    h = shell(); let origin = x.field0; far = h.field2a4;
+    if (((origin + width) | 0) > far) {
+      h = shell(); x.field0 = (h.field2a4 - width) | 0;
+      h = shell(); origin = x.field0; near = h.field29c;
+      if (origin < near) { h = shell(); x.field0 = h.field29c; shell(); }
+    }
+    h = shell(); far = h.field2a8; near = h.field2a0;
+    if (((far - near - height) | 0) > 1) {
+      h = shell(); far = h.field2a8; near = h.field2a0; const span = (far - near) | 0;
+      h = shell(); y.field0 = (half((span - height) | 0) + h.field2a0) | 0;
+    }
+    h = shell(); origin = y.field0; far = h.field2a8;
+    if (((origin + height) | 0) > far) {
+      h = shell(); y.field0 = (h.field2a8 - height) | 0;
+      h = shell(); origin = y.field0; near = h.field2a0;
+      if (origin < near) { h = shell(); y.field0 = h.field2a0; shell(); }
+    }
+  }
   function minimum(area, width, height) {
     invoke(area, area.field0, 0x50, width, height);
     let host = shell(); width.field0 = Math.min(width.field0, (host.field2a4 - host.field29c) | 0);
@@ -36,6 +62,7 @@ export function createNativeAreaInitialization(world) {
     if (![NATIVE_AREA_TABLES.root, NATIVE_AREA_TABLES.crib, NATIVE_DOWNLOAD_AREA_TABLES.root].includes(table) && !isNativeAdoptionAreaTable(table) && !isNativeFamilyRoomAreaTable(table)) {
       return call('invokeUnknownNativeAreaInitializationVirtual', area, table, slot, ...args);
     }
+    if (slot === 0x60) return maximumPosition(area, ...args);
     if (slot === 0x4c) return maximum(area, ...args);
     if (slot === 0x48) return minimum(area, ...args);
     if (slot === 0x50) { args[0].field0 = 560; args[1].field0 = 440; return; }
@@ -85,5 +112,5 @@ export function createNativeAreaInitialization(world) {
     }
     return rect;
   }
-  return { maximum, minimum, rectangle, invoke };
+  return { maximum, maximumPosition, minimum, rectangle, invoke };
 }

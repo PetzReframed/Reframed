@@ -1,8 +1,8 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeSocialCandidateQuery} from './native-social-candidate-query.js';
-import {createNativeReferenceLink} from './native-reference-link.js';
+import {createNativeReferenceLink,NATIVE_WORLD_CONTROLLER_REFERENCE_TABLE} from './native-reference-link.js';
 export const NATIVE_WORLD_CONTROLLER_TABLE=Object.freeze({address:0x5bdcb4});
-export const NATIVE_WORLD_CONTROLLER_REFERENCE_TABLE=Object.freeze({address:0x5bdcf4});
+export {NATIVE_WORLD_CONTROLLER_REFERENCE_TABLE} from './native-reference-link.js';
 // 4f1fe0 owns the five global references, not the Shell receiver used by4f3550.
 export function createNativeWorldControllerConstruction(world){
  const nil=x=>x===null||x===0,call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native world controller requires ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native world controller requires synchronous ${name}.`);return value;};

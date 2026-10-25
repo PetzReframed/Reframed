@@ -13,6 +13,15 @@ export function createNativePetAlertActions(world){
  function map(actor,event){const variant=v(actor,0x11c,1,0)!==0?1:0,index=((event|0)-1)>>>0;return index<57?actions[index][variant]:0;}
  function alert(actor,event){const remaining=v(actor,0x94,0);if(remaining>0){if(![2,17,24,30,32].includes(event|0))return;v(actor,0xb4,0);}const selected=v(actor,0x824,event);return v(actor,0x8c8,selected,1,0);}
  function look(actor,target){return v(actor,0xdc,1,target,0,2500,0);}
+ //56e6c0: cat-only purr level; start/stop cues occur only across zero.
+ function purr(actor,level){
+  const t=actor.execution.field0,species=world.invokeNativeGoalCandidateOwnerVirtual!==undefined?call('invokeNativeGoalCandidateOwnerVirtual',actor,t,0x18c,1):known(t)?actor.execution.field3ac8:call('invokeUnknownNativePetAlertVirtual',actor,t,0x18c,1);
+  if(species===1)return;
+  const old=actor.execution.field3e9c;
+  if(level!==0&&old===0)v(actor,0x8c8,614,1,0);
+  else if(level===0&&old!==0)v(actor,0x8c8,617,1,0);
+  actor.execution.field3e9c=level;
+ }
  function invoke(actor,table,slot,...args){if(known(table)){if(slot===0x820)return alert(actor,...args);if(slot===0x824)return map(actor,...args);if(slot===0x6c0)return look(actor,...args);}return call('invokeUnknownNativePetAlertVirtual',actor,table,slot,...args);}
- return{alert,map,look,invoke};
+ return{alert,map,look,invoke,purr};
 }

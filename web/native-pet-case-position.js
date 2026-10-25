@@ -1,4 +1,5 @@
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import { createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
 import { createNativeReferenceLink } from './native-reference-link.js';
 import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
@@ -10,7 +11,7 @@ import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js
 // reached only by flag-low-byte0 when the first geometric predicate is false.
 export function createNativePetCasePosition(world) {
  const fail=n=>{throw new Error(`Native pet case position requires ${n}.`);};
- const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
+ const known=t=>t===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
  const state=a=>a?.execution??fail('actor execution');
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const r=world[name](...args);if(r?.then)fail(`synchronous ${name}`);return r;};
  const integer=v=>{if(!Number.isInteger(v))fail('signed DWORD');return v|0;};

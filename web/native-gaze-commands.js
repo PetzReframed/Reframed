@@ -1,4 +1,5 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeGazeTargets} from './native-gaze-targets.js';
 import {clearNativeReferenceTarget,createNativeReferenceLink} from './native-reference-link.js';
@@ -82,10 +83,11 @@ export function createNativeGazeCommands(actor, world) {
     if (world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)) {
       if(name==="resolveGazeSprite")return createNativeScriptSpriteSelection(world).invoke(actor,state().field0,0x118,args[1]);
       const invoke=(table,slot,...values)=>{
-        if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)){
+        if(table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)){
           const targets=createNativeGazeTargets(actor,world);
           return slot===0xc8?targets.setEyesTarget(...values):targets.setHeadTarget(...values);
         }
+        if(world.invokeUnknownNativeGazeCommandVirtual===undefined)fail(`requires invokeUnknownNativeGazeCommandVirtual for table ${table?.address?.toString(16)??'unknown'} slot ${slot.toString(16)} actor ${state().field3694}`);
         return call("invokeUnknownNativeGazeCommandVirtual",actor,table,slot,...values);
       };
       if(name==="resetHeadEyes"){

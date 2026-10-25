@@ -1,8 +1,12 @@
+import {createNativeBannerGlobals} from '../web/native-banner-globals.js';
+import {createNativeBannerSpriteConstruction} from '../web/native-banner-sprite-construction.js';
 import {createNativeMouseSpriteConstruction} from '../web/native-mouse-sprite-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from '../web/native-scene-candidate-query.js';
 import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+import {NATIVE_WEATHER_PARTICLE_TABLES} from '../web/native-weather-particles.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
 import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../web/native-family-room-lair.js';
 import {nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
 import {nativePictureFrameTables} from '../web/native-family-room-picture-frame.js';
@@ -11,6 +15,26 @@ import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../web/native-family-room-constr
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},ops=createNativeSceneCandidateQuery(world),output={field0:world.allocateNativePetConstruction(4),field4:0,field8:1},filter={field0:NATIVE_PET_SCENE_PREDICATE,fieldc:0};return{heap,world,ops,output,filter};}
 const actor=(pet=true,flag=0)=>({execution:{field0:{address:pet?0x5b7e28:0x5b5510},flag1c8:flag,field3430:{flag8:0}}});
+
+test('canonical classification cache retains live actor table, unavailable byte and unknown callback',()=>{
+ const f=fixture(),a=actor(false);a.execution.field0=NATIVE_WEATHER_PARTICLE_TABLES.rain.root;
+ assert.equal(f.ops.invokeActor(a,0x68),0);assert.equal(f.ops.invokeActor(a,0xc),0);
+ a.execution.flag1c8=9;assert.equal(f.ops.invokeActor(a,0x68),9);
+ a.execution.field0=NATIVE_MOUSE_SPRITE_TABLES.root;assert.equal(f.ops.invokeActor(a,0x1c),1);assert.equal(f.ops.invokeActor(a,0xc),1);
+ const unknown=Object.freeze({address:123});a.execution.field0=unknown;
+ f.world.invokeNativeSceneCandidateActorVirtual=(got,table,slot)=>{assert.equal(got,a);assert.equal(table,unknown);assert.equal(slot,0x10);return 77;};
+ assert.equal(f.ops.invokeActor(a,0x10),77);
+});
+
+test('mutable and accessor-backed foreign tables retain all classification reads and reclassification',()=>{
+ const f=fixture(),a=actor(),table=a.execution.field0;
+ assert.equal(f.ops.invokeActor(a,0x10),1);table.address=0x5b5510;assert.equal(f.ops.invokeActor(a,0x10),0);
+ let reads=0,address=0x5b7e28;const foreign=Object.freeze({get address(){reads++;return address;}});a.execution.field0=foreign;
+ assert.equal(f.ops.invokeActor(a,0x10),1);const first=reads;assert.equal(f.ops.invokeActor(a,0x10),1);assert.equal(reads,first*2);
+ address=0x5b5510;assert.equal(f.ops.invokeActor(a,0x10),0);
+ let traps=0;a.execution.field0=new Proxy(Object.freeze({address:0x5b7e28}),{get(target,key,receiver){if(key==='address')traps++;return Reflect.get(target,key,receiver);}});
+ assert.equal(f.ops.invokeActor(a,0x10),1);const firstTraps=traps;assert.equal(f.ops.invokeActor(a,0x10),1);assert.equal(traps,firstTraps*2);
+});
 test('social flags0 filters direct children only into real borrowed pointer vector',()=>{
  const f=fixture(),pet=actor(),hidden=actor(true,1),nonpet=actor(false),nested=actor();pet.execution.field3430={flag8:1,field110:[nested],field114:1,flag109:0};
  const scene={field110:[pet,null,hidden,nonpet],field114:4,flag109:0};assert.equal(f.ops.query(scene,f.output,f.filter,0),1);assert.equal(f.heap.pointerWords(f.output.field0)[0],pet);
@@ -115,3 +139,23 @@ test('Family Room and Case candidates preserve pet/kind classification and live 
 });
 
 test('actual MouseSprite matches original Character and Mouse predicates while staying outside Pet queries',()=>{const f=fixture(),mouse=createNativeMouseSpriteConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3dd4)),scene={field110:[mouse],field114:1,flag109:0};mouse.execution.flag1c8=0;for(const [address,expected] of [[0x5b1538,1],[0x5a799c,1],[0x5a76e0,0]]){f.filter.field0={address};assert.equal(f.ops.query(scene,f.output,f.filter,16),expected);}mouse.execution.flag1c8=1;f.filter.field0={address:0x5b1538};assert.equal(f.ops.query(scene,f.output,f.filter,16),0);});
+
+test('actual Application Banner is excluded by native kind, character and pet predicates while unavailable is live',()=>{
+ const f=fixture(),exits=[];f.world.registerNativeExitHandler=fn=>exits.push(fn);createNativeBannerGlobals(f.world,f.heap).initialize();const banner=createNativeBannerSpriteConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3ec4));
+ for(const address of [0x5a76e0,0x5a799c,0x5b1538]){
+  const filter={field0:{address},fieldc:0};assert.equal(f.ops.predicate(filter,banner),null);
+  filter.fieldc=2;assert.equal(f.ops.predicate(filter,banner),banner);
+  banner.execution.flag1c8=1;assert.equal(f.ops.predicate(filter,banner),null);banner.execution.flag1c8=0;
+ }
+});
+
+test('query reads live interior pointer views and preserves adjacent owner words',()=>{
+ const f=fixture(),first=actor(),second=actor(),raw=f.world.allocateNativePetConstruction(16),left={},right={};f.heap.writePointer(raw,0,left);f.heap.writePointer(raw,4,first);f.heap.writePointer(raw,8,second);f.heap.writePointer(raw,12,right);const interior=f.heap.bytes(raw,4,8);
+ assert.equal(f.ops.query({field110:interior,field114:2,flag109:0},f.output,f.filter),2);assert.deepEqual([f.heap.readPointer(f.output.field0,0),f.heap.readPointer(f.output.field0,4)],[first,second]);assert.equal(f.heap.readPointer(raw,0),left);assert.equal(f.heap.readPointer(raw,12),right);
+ assert.throws(()=>f.ops.query({field110:interior,field114:3,flag109:0},f.output,f.filter),/in-bounds/);
+});
+test('predicate replacement reloads pointer backing while freed captured views still fail',()=>{
+ const f=fixture(),first=actor(),next=actor(),raw=f.world.allocateNativePetConstruction(4),replacement=f.world.allocateNativePetConstruction(4);first.execution.field0={address:123};f.heap.writePointer(raw,0,first);f.heap.writePointer(replacement,0,next);const scene={field110:raw,field114:1,flag109:0};
+ f.world.invokeNativeSceneCandidateActorVirtual=(_a,_t,slot)=>{if(slot===0x68)return 0;scene.field110=replacement;f.world.freeNativePetConstruction(raw);return 1;};
+ assert.equal(f.ops.query(scene,f.output,f.filter),1);assert.equal(f.heap.readPointer(f.output.field0,0),next);scene.field110=raw;assert.throws(()=>f.ops.query(scene,f.output,f.filter),/not been freed/);
+});

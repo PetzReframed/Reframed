@@ -79,3 +79,14 @@ export function createNativeDirectoryWatchers(world,heap){
  }
  return{initialize,construct,destroy,retire,run,hostServices:{nativeApplicationInitialize41bbe0:initialize}};
 }
+
+//4042d0..4042f0. SetEvent failure is ignored; a thrown host/native error
+//retains flag14 because the original clear follows the platform call.
+export function resumeNativeDirectoryWatcher(world,owner,force){
+ if((force&255)!==0)owner.flag15=1;
+ const event=owner.field0,setEvent=world.setEvent;
+ if(typeof setEvent!=='function')throw Error('Native directory watcher requires setEvent.');
+ const result=setEvent.call(world,event);
+ if(result?.then)throw Error('Native directory watcher requires synchronous setEvent.');
+ owner.flag14=0;
+}

@@ -9,6 +9,7 @@ import {createNativeBannerLoading} from './native-banner-loading.js';
 
 const pillowFilms=new WeakMap();
 export function nativePillowFilmstripTables(module){nativeFamilyRoomToyTables(module);if(!pillowFilms.has(module))pillowFilms.set(module,Object.freeze({root:Object.freeze({module,rva:0x2490}),member:Object.freeze({module,rva:0x246c})}));return pillowFilms.get(module);}
+export function isNativePillowFilmstripTable(table){return !!table?.module&&pillowFilms.get(table.module)?.root===table&&(table.module.container==='Toyz/White Pillow.toy'||table.module.container==='Toyz/Blue Pillow.toy');}
 // Complete ToySprite::InitToyResources4eb900..4ebace. Automatic storage is
 // supplied by the caller; the historical registered-scratch ABI is retained.
 export function createNativeToyResourceInitialization(world){

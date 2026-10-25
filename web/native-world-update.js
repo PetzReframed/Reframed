@@ -1,3 +1,5 @@
+import {runNativeSynchronousTask} from './native-runtime-continuation.js';
+import {createNativeWorldAdmissionPrelude} from './native-world-admission-prelude.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {createNativeFamilyRoomLifecycle} from './native-family-room-lifecycle.js';
 import {createNativeAdoptionAreaUpdate} from './native-adoption-area-update.js';
@@ -52,7 +54,8 @@ import { createNativeWorldFramePublication } from './native-world-frame-publicat
 // runWorldAdmissionSelection(shell, {startupIndex}):
 // owns [4f2e58,4f33d0), including nested selection gates, allocation, retained
 // references, constructors, and native recovery. It must not reset +370.
-// These are genuine unreconstructed admission consumers, NOT no-op hooks.
+// Optional overrides preserve the same ABI; default prelude and selection
+// compose the recovered native admission bodies.
 //
 // dispatchWorldSceneUpdate(receiver, slot) handles derived root interfaces.
 // dispatchWorldSpriteUpdate(sprite, receiver, slot) handles derived children;
@@ -108,9 +111,11 @@ export function createNativeWorldUpdate(shell, world) {
   const manager = () => object(world.global66a810, "global66a810");
   const currentScene = value => object(resource(value, "field4"), "current scene");
   const links = createNativeReferenceLink(world);
-  const resolveSceneChanges = value => world.resolveWorldSceneChanges === undefined
-    ? createNativeWorldSceneChanges(world).resolveWorldSceneChanges(value)
-    : call("resolveWorldSceneChanges", value);
+  function* resolveSceneChangesTask(value) {
+    if(world.resolveWorldSceneChangesTask!==undefined)return yield* call('resolveWorldSceneChangesTask',value);
+    if(world.resolveWorldSceneChanges!==undefined)return call('resolveWorldSceneChanges',value);
+    return yield* createNativeWorldSceneChanges(world).resolveWorldSceneChangesTask(value);
+  }
 
   function dispatchScene(receiver, slot, sprite = null) {
     object(receiver, "scene receiver");
@@ -161,12 +166,12 @@ export function createNativeWorldUpdate(shell, world) {
   const sceneLifecycle=(receiver,slot)=>world.dispatchWorldSceneLifecycle===undefined
     ?createNativeAdoptionAreaLifecycle(world).invoke(receiver,receiver.field0,slot)
     :call('dispatchWorldSceneLifecycle',receiver,slot);
-  function transitionOrPause() {
+  function* transitionOrPauseTask() {
     const value = manager();
     const pending = resource(value, "field14");
     if (pending !== null && pending !== resource(value, "field4")) {
       sceneLifecycle(currentScene(value), 0x74);
-      resolveSceneChanges(value);
+      yield* resolveSceneChangesTask(value);
       const previous = resource(value, "field4");
       if (previous !== resource(value, "field24")) {
         call("assignWorldSceneReference", reference(value, "field24"), previous);
@@ -176,7 +181,7 @@ export function createNativeWorldUpdate(shell, world) {
         call("assignWorldSceneReference", reference(value, "field4"), next);
       }
       sceneLifecycle(currentScene(value), 0x70);
-      resolveSceneChanges(value);
+      yield* resolveSceneChangesTask(value);
       return true;
     }
     return byte(shell, "flag29") !== 0;
@@ -203,7 +208,7 @@ export function createNativeWorldUpdate(shell, world) {
     const context = { startupIndex };
     let select = false;
     if (byte(shell, "flag2b") === 0) {
-      select = call("runWorldAdmissionPrelude", shell, context);
+      select = world.runWorldAdmissionPrelude === undefined ? createNativeWorldAdmissionPrelude(world).run(shell) : call("runWorldAdmissionPrelude", shell, context);
       if (typeof select !== "boolean") fail("admission prelude branch boolean");
     }
     if (select || byte(shell, "flag2b") !== 0) {
@@ -215,7 +220,7 @@ export function createNativeWorldUpdate(shell, world) {
     shell.field370 = slow ? ((sample % 30) + 30) * 20 : ((sample % 8) + 2) * 20;
   }
 
-  function updateWorld() {
+  function* updateWorldTask() {
     const value = manager();
     if (world.collectWorldSpriteOrdinals === undefined) createNativeSceneMembership(world).collectOrdinals(value);
     else call("collectWorldSpriteOrdinals", value);
@@ -230,7 +235,7 @@ export function createNativeWorldUpdate(shell, world) {
     if (resource(world, "global66a098") !== null) {
       links.assign(reference(world, "global66a098"), null);
     }
-    resolveSceneChanges(value);
+    yield* resolveSceneChangesTask(value);
     if (byte(shell, "flag2da") !== 0 || byte(shell, "flag2d0") !== 0) return;
     const held = resource(world, "global66a088");
     if (held !== null) {
@@ -242,17 +247,17 @@ export function createNativeWorldUpdate(shell, world) {
     }
   }
 
-  function update() {
+  function* updateTask() {
     object(shell, "shell");
     const cursor = object(call("getCursorSprite", shell), "cursor singleton");
     const y = read(shell, "field2fc"), x = read(shell, "field2f8");
     call("updateWorldCursorPosition", cursor, {}, x, y);
-    if (transitionOrPause()) return;
+    if (yield* transitionOrPauseTask()) return;
     shell.field368 = (read(shell, "field368") + 1) | 0;
     updateAdmission();
     createNativePettingCursor(cursor, world).tickPettingCursor(
       object(call("getPettingCursorManager", cursor), "global663238"));
-    updateWorld();
+    yield* updateWorldTask();
     if (byte(shell, "flag2c4") !== 0) {
       shell.flag2c4 = 0;
       const cursorManager = object(call("getPettingCursorManager", cursor), "global663238");
@@ -268,5 +273,6 @@ export function createNativeWorldUpdate(shell, world) {
     }
   }
 
-  return { update, updateAdmission, updateWorld, updateScenePhase, transitionOrPause };
+  const update=()=>runNativeSynchronousTask(updateTask()),updateWorld=()=>runNativeSynchronousTask(updateWorldTask()),transitionOrPause=()=>runNativeSynchronousTask(transitionOrPauseTask());
+  return { update,updateTask, updateAdmission, updateWorld,updateWorldTask, updateScenePhase, transitionOrPause,transitionOrPauseTask };
 }

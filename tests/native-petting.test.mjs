@@ -100,6 +100,23 @@ test("expanded stop bounds retain signed overflow rather than clamping screen co
   f.rect = { left: 10, top: 20, right: 2147483647, bottom: 40 };
   assert.equal(f.native.hasUserStoppedPetting(), true);
 });
+
+test('stopping resolves native relative bounds from actual actor storage without a rectangle callback',async()=>{
+  const {createNativeRuntimeMemory}=await import('../web/native-runtime-memory.js');
+  const {createNativeActorStorage}=await import('../web/native-actor-storage.js');
+  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');
+  Object.assign(actor.execution,{field0:{address:0x5b88c0},field140:10,field144:20,field148:30,field14c:40});
+  const point={x:39,y:49},world={global66ab54:null,getScriptCallbackGlobals:()=>({flag2da:1}),getCursorSprite:()=>({}),getPettingRelativePoint:()=>point,getCursorMovement:()=>1};
+  const api=createNativePetting(actor,world);assert.equal(api.hasUserStoppedPetting(),false);point.x=40;assert.equal(api.hasUserStoppedPetting(),true);
+  actor.execution.field148=31;assert.equal(api.hasUserStoppedPetting(),false);assert.deepEqual(heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+
+test('intimacy maps its history span through the retained Personality owner by default',()=>{
+  const f=fixture(),s=f.actor.execution,indices=[];s.field0={address:0x5b88c0};s.field3d44={field14:f.actor};s.field4b64={field5bb84:null};
+  f.world.getPettingModeHistory=(_,index)=>{indices.push(index);return 3;};
+  assert.equal(f.native.isPetGettingMoreIntimate(),true);assert.equal(Math.max(...indices),7);
+  s.field3d44=null;assert.throws(()=>f.native.isPetGettingMoreIntimate(),/live Personality owner/);
+});
 for (const [kind, mode, threshold] of [[0, 2, 15], [0, 3, 15], [0, 4, 15], [0, 5, 5],
   [1, 2, 15], [1, 3, 75], [1, 4, 5], [1, 5, 5]]) {
   test(`intimacy species ${kind} mode ${mode} uses the exact ${threshold}% boundary`, () => {

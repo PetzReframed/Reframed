@@ -1,15 +1,16 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativePetRelativePoint} from '../web/native-pet-relative-point.js';
 import {NATIVE_AREA_TABLES} from '../web/native-area-construction.js';
-function pet(x=10,y=20){return {execution:{field0:{address:0x5b7e28},field140:x-3,field148:x+3,field144:y-4,field14c:y+4},stateMachine:{field0:{address:0x5b7dc0},field4:0}};}
-function special(){const actor=pet(),target=pet();target.stateMachine.field4=1;
+function pet(x=10,y=20){return {execution:{field0:{address:0x5b7e28},field140:x-3,field148:x+3,field144:y-4,field14c:y+4,field3b64:null},stateMachine:{field0:{address:0x5b7dc0},field4:0}};}
+function special(){const actor=pet(),target=pet();target.execution.field0=NATIVE_MOUSE_SPRITE_TABLES.root;target.stateMachine.field0=NATIVE_MOUSE_SPRITE_TABLES.state;target.stateMachine.field4=1;
  const area={field0:NATIVE_AREA_TABLES.root},shelf=pet(70,80),head={};head.field4=head;head.field8=head;
  shelf.field130={field4:0};shelf.execution.field3b64=area;shelf.execution.field3c60=null;
  const world={global66ab54:shelf,global66a820:area,global66aacc:pet(90,100),resolveReferenceLinkHead:()=>head,getShell:()=>({field274:0,field30:0})};
  return {actor,target,shelf,head,world};}
 test('null and ordinary targets use exact signed midpoint without subtraction',()=>{
- const actor=pet(),target=pet(-30,50),api=createNativePetRelativePoint({});
+ const actor=pet(),target=pet(-30,50),api=createNativePetRelativePoint({global66ab54:null});
  assert.deepEqual(api.getPettingRelativePoint(actor,null),{x:10,y:20});
  assert.deepEqual(api.getPettingRelativePoint(actor,target),{x:-30,y:50});
  actor.execution.field140=2147483647;actor.execution.field148=2147483647;

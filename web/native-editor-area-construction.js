@@ -11,6 +11,7 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 import {createNativeLoadStringA} from './native-load-string.js';
 import {createNativeOptionStorage} from './native-option-storage.js';
 const modules=new WeakMap(),roots=new WeakSet(),downloads=new WeakSet(),banners=new WeakSet();
+export const isNativeEditorIconsTable=value=>Boolean(value?.module&&modules.get(value.module)?.icons===value);
 export const isNativeEditorAreaTable=value=>roots.has(value);
 export const isNativeEditorDownloadTable=value=>downloads.has(value);
 export const isNativeEditorBannerTable=value=>banners.has(value);

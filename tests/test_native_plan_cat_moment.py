@@ -19,3 +19,8 @@ class NativePlanCatMomentTests(unittest.TestCase):
    imports={x.address:x.ordinal for lib in pe.DIRECTORY_ENTRY_IMPORT for x in lib.imports};address=struct.unpack('<I',pe.get_data(row['vtableRva']+0x668,4))[0];thunk=pe.get_data(address-0x10000000,6)
    self.assertEqual(thunk[:2],b'\xff\x25');self.assertEqual(audit.exports[imports[struct.unpack('<I',thunk[2:])[0]]][1],0x4f3f50,row['name']);count+=1
   self.assertEqual(count,32)
+
+ def test_goal_manager_set_plan_status_complete_body_and_slot(self):
+  pe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'));read=lambda a,n:pe.get_data(a-0x400000,n)
+  self.assertEqual(struct.unpack('<I',read(0x5bf1ec+0x5c,4))[0],0x51bb30)
+  self.assertEqual(hashlib.sha256(read(0x51bb30,18)).hexdigest(),'8beb5a325094020ee0107eb0218522928b8ac8e052894f4f87bc92715b5daab8')

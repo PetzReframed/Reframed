@@ -1,3 +1,4 @@
+import {NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE} from './native-reference-link.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {nativeLoadInfoRows,createNativeBreedLoadInfo,copyNativeLoadInfoBytes} from './native-breed-load-info.js';
@@ -65,7 +66,7 @@ export function createNativePetRegistry(world,storage){
  }
  function infoRows(){return infos.field4===0?[]:referenceRows(infos.field0);}
  //41de00/41de80 and41e2d0/41df60: real registry storage growth.
- const infoReferenceTable=Object.freeze({address:0x5a79ec});
+ const infoReferenceTable=NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE;
  function initializeDescriptorRows(allocation,count){heap.bytes(allocation,0,Math.imul(count,0x430)).fill(0);if(count===0)return;const rows=nativeLoadInfoRows(allocation),ctor=createNativeBreedLoadInfo(world);for(let i=0;i<count;i++)ctor.construct(rows[i]);}
  function initializeInfoRows(allocation,count){heap.bytes(allocation,0,count*16).fill(0);if(count===0)return;const rows=referenceRows(allocation);for(let i=0;i<count;i++){const row=rows[i];row.field8=row;row.field4=row;row.fieldc=null;row.field0=infoReferenceTable;}}
  function assignInfo(reference,target){

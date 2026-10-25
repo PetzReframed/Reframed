@@ -1,4 +1,18 @@
+import {createNativeStackReset} from './native-stack-reset.js';
+import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
+import {createNativePetGoalPause} from './native-pet-goal-pause.js';
+import {createNativePetState} from './native-pet-state.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import { createNativePetGoalNotification } from './native-pet-goal-notification.js';
+import { createNativePetCursorInteraction } from './native-pet-cursor-interaction.js';
+import { createNativePersonalityTraitDescriptor } from './native-personality-trait-descriptor.js';
+import { isNativeFamilyRoomAreaTable } from './native-family-room-construction.js';
+import { NATIVE_AREA_TABLES } from './native-area-construction.js';
+import { createNativeGoalManagerQueries } from './native-goal-manager-queries.js';
+import { createNativePetSocialObjects } from './native-pet-social-objects.js';
 import { createNativePetRelativePoint } from './native-pet-relative-point.js';
+import { createNativePetSocialAwareness } from './native-pet-social-awareness.js';
+import { createNativePetStateVirtuals } from './native-pet-state-virtuals.js';
 import { randomSample } from "./goal-selection.js";
 import { createNativePettingContact } from "./native-petting-contact.js";
 import { nativeRoundedPointDistance } from "./native-sprite-kinematics.js";
@@ -42,7 +56,8 @@ import { createNativePettingCleanup, clearNativePettingFuzz } from "./native-pet
 // the original bit descriptor, including its native source-update behavior.
 // castPettingAttachment, pettingAttachmentIsActive, pettingAttachmentAllowsRelease
 // own RTTI/+8/+240 on field3b64. They are not inferred from JS object presence.
-// pettingAlignmentRequest(-1,666) binds +3a0. Cleanup defaults to the recovered
+// pettingAlignmentRequest(-1,666) binds +3a0: the original held-sprite drop,
+// despite the legacy callback name. Cleanup defaults to the recovered
 // +5e4/GoalManager implementation in native-petting-cleanup.js.
 // Cursor feedback +5ec [4d6100,4d61ff) and fuzz history +5f0 [4d6220,4d6328)
 // have native defaults below. getPettingCursorManager returns global 663238;
@@ -142,6 +157,26 @@ export function createNativePetting(actor, world) {
       return held;
     }
     if (name === "getPettingRelativePoint" && world[name] === undefined) return createNativePetRelativePoint(world).getPettingRelativePoint(actor, ...args);
+    if (world[name] === undefined) {
+      if (name === 'getEmptySprite' && world.global66acf8 !== undefined) return world.global66acf8;
+      if (name === 'mapTraitToRange') return createNativePetStateVirtuals(world).invoke(actor,actor.execution.field0,0x410,...args);
+      if (name === 'getPettingRelativeRect') {
+        const r=createNativePetSocialAwareness(world).invoke(actor,actor.execution.field0,0x328,{},args[0]);
+        return {left:r.field0,top:r.field4,right:r.field8,bottom:r.fieldc};
+      }
+      if (name === 'pettingAlignmentRequest') return createNativeScriptSpriteAttachment(world).invoke(actor,actor.execution.field0,0x3a0,...args);
+      if (name === 'resetStack' && nativeRuntimeMemoryFor(actor)) return createNativeStackReset(actor,world).resetStack(...args);
+      if (name === 'getIsNewborn') return createNativePetGoalPause(world).child(actor,actor.execution.field0,0x47c);
+      if (name === 'newState' && nativeRuntimeMemoryFor(actor)) return createNativePetState(actor,world).newState(...args);
+      if (name === 'getPettingFuzzCursor' && world.global66a240 !== undefined && world.global66a240 !== null) { const b=nativeRuntimeMemoryFor(actor).bytes(world.global66a240.execution.field3650); return {field3650:new Int32Array(b.buffer,b.byteOffset,144)}; }
+      if (name === 'getPettingFuzzBackup' && world.global647d28 !== undefined) { const b=nativeRuntimeMemoryFor(actor).bytes(world.global647d28); return new Int32Array(b.buffer,b.byteOffset,144); }
+      if (name === 'rewardPetting') return createNativePetGoalNotification(world).invoke(actor, actor.execution.field0, 0x8a8, ...args);
+      if (name === 'beginPettingInteraction') return createNativePetCursorInteraction(world).invoke(actor, actor.execution.field0, 0x7ec);
+      if (name === 'readPettingTraitDescriptor') return createNativePersonalityTraitDescriptor(world).read(...args);
+      if (name === 'castPettingAttachment' && (args[0].field0 === NATIVE_AREA_TABLES.root || args[0].field0 === NATIVE_AREA_TABLES.crib || isNativeFamilyRoomAreaTable(args[0].field0))) return null;
+      if (name === 'queryPettingGoal') return Number(createNativeGoalManagerQueries(world).invoke(args[0], args[0].field0, 8, ...args.slice(1)) !== null);
+      if (name === 'getPettingHeldType') return createNativePetSocialObjects(world).actorVirtual(args[0], args[0].execution.field0, 0x18c, args[1]);
+    }
     if (typeof world?.[name] !== "function") fail(name);
     const value = world[name](actor, ...args);
     if (value && typeof value.then === "function") fail(`synchronous ${name}`);

@@ -54,3 +54,6 @@ test('attached ball lookup still rejects an index beyond the owned array allocat
  assert.throws(f.run,/in-bounds pointer access/);
 });
 
+
+test('native Cartesian failure retires only automatic drawing storage; host failure retains the diagnostic frame',()=>{for(const native of[true,false]){const f=fixture(),before=f.heap.diagnostics(),error=Object.assign(Error('Cartesian'),native?{nativeCode:7}:{});f.world.getNativeBallzDrawingCartesian=()=>{throw error;};assert.throws(f.run,e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);assert.deepEqual(f.heap.diagnostics(),before);}});
+test('native raster failure releases automatic storage without publishing the drawn marker',()=>{const f=fixture(),error=Object.assign(Error('raster'),{nativeCode:7});f.word(f.frame,0x144,3);f.world.prepareNativeBallzPen458740=()=>{throw error;};assert.throws(f.run,e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.heap.bytes(f.ballz)[0x9014],0);});

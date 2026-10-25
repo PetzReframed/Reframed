@@ -199,7 +199,11 @@ export function createNativeSoundMixer(world) {
     const buffers = g.field65b4c0;
     for (let index = 0; index < (integer(g.field65b390) >>> 0); index++) {
       const buffer = slot(buffers, index);
-      if (buffer.field28 === mixer) {
+      // Native compares the DWORD association without dereferencing an old
+      // mixer. Stopped pool slots intentionally retain that pointer value.
+      const heap = nativeRuntimeMemoryFor(buffer);
+      const same = heap ? data(buffer).getUint32(0x28, true) === heap.token(mixer) : buffer.field28 === mixer;
+      if (same) {
         const target = buffer.field0;
         if (target === undefined) fail('buffer pointer');
         if (!nil(target)) com(target, 0x48);

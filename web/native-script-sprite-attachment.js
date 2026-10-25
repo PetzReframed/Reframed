@@ -1,4 +1,5 @@
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from './native-reference-link.js';
 import {createNativePetStateLocomotion} from './native-pet-state-locomotion.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
@@ -18,10 +19,11 @@ export function createNativeScriptSpriteAttachment(world){
  const s=a=>a.execution,links=createNativeReferenceLink(world);
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeScriptSpriteAttachmentVirtual!==undefined)return call('invokeNativeScriptSpriteAttachmentVirtual',actor,table,slot,...args);
-  if(known(table)||nativeFamilyRoomToyKind(table)){
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root||known(table)||nativeFamilyRoomToyKind(table)){
    if([0x10,0x1c,0x20,0x26c,0x270].includes(slot))return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
    if([0x220,0x280,0x288].includes(slot))return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
   }
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root){if(slot===0x3a0)return drop(actor,...args);if(slot===0x100)return s(actor).field32fc;}
   if(known(table)){
    if(slot===0x3a0)return drop(actor,...args);
    if(slot===0x100)return s(actor).field32fc;

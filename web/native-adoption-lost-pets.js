@@ -7,6 +7,7 @@ import {createNativeWorldAdmission} from './native-world-admission.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 const tables=new WeakMap();
+export function nativeAdoptionLostPetReferenceTable(module){if(!tables.has(module))tables.set(module,Object.freeze({module,rva:0x6120}));return tables.get(module);}
 // ENV2150..2438: refresh at most four runaway PetzInfo owners. Month lengths,
 // UTC-versus-local clocks and the seven-day test deliberately follow original.
 export function createNativeAdoptionLostPets(world){
@@ -24,7 +25,7 @@ export function createNativeAdoptionLostPets(world){
  function virtual(actor,slot,value){const table=actor.execution.field0;if(nativeAdoptionBackgroundKind(table)){if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(value);if(slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(value);}return call('invokeUnknownNativeAdoptionBackgroundUpdateVirtual',actor,table,slot,value);}
  function refresh(actor){
   const s=actor.execution,module=s.field0.module,heap=nativeRuntimeMemoryFor(actor);if(!heap||nativeAdoptionBackgroundKind(s.field0)!=='background')fail('canonical background actor');
-  if(!tables.has(module))tables.set(module,Object.freeze({module,rva:0x6120}));const table=tables.get(module);
+  const table=nativeAdoptionLostPetReferenceTable(module);
   const bytes=call('getNativeBackgroundLostPetsStackBytes',actor,48);if(!(bytes instanceof Uint8Array)||bytes.length!==48)fail('actual48-byte automatic storage');const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw);views.pointers.add(0);const locals=views.record(0,32),bounds=views.record(16,16),rect=views.record(32,16),data=new DataView(raw.buffer,raw.byteOffset,48);
   // No native EH surrounds this method: faults retain automatic storage.
   locals.fieldc=s.field3c64;locals.field0=actor;

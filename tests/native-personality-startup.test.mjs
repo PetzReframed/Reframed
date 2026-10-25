@@ -264,3 +264,11 @@ test('head unlink failure uses real detach-before-release and only native except
   f.heap.bytes(f.manager); // failing scalar-delete never frees the receiver
  }
 });
+
+import {createNativeMouseSpriteConstruction} from '../web/native-mouse-sprite-construction.js';
+test('530170 learns a constructed Mouse through its actual non-Pet identity and deduplicates later sightings',()=>{
+ const f=fixture();Object.assign(f.world,f.heap.hostServices);const d=new DataView(f.manager.buffer);for(const offset of[12,24,36,48]){f.heap.writePointer(f.manager,offset,f.alloc(0));d.setInt32(offset+4,0,true);d.setInt32(offset+8,0,true);}f.api.construct(f.raw,{fieldc:f.actor});
+ const mouse=createNativeMouseSpriteConstruction(f.world).construct(f.alloc(0x3dd4));mouse.execution.field3692=999;const resolve=f.world.resolveReferenceLinkHead;f.world.resolveReferenceLinkHead=(a,o)=>a===f.actor?resolve(a,o):(a.execution??a)['field'+o.toString(16)];f.world.getNativeNullSprite=()=>null;let frames=0;f.world.getPersonalityLearningScratch=()=>{frames++;return new Uint8Array(0x170).fill(0xa5);};
+ f.api.learn(f.raw,{fieldc:mouse});assert.equal(d.getInt32(16,true),1);const rows=f.heap.readPointer(f.manager,12);assert.equal(new DataView(rows.buffer,rows.byteOffset).getInt16(32,true),300,'Mouse class identity, not instance word');assert.equal(f.api.knows(f.raw,{fieldc:mouse}),true);const before=f.heap.diagnostics();f.api.learn(f.raw,{fieldc:mouse});assert.deepEqual(f.heap.diagnostics(),before);assert.equal(frames,1);assert.equal(mouse.execution.field3dd0.field4,mouse.execution.field3dd0);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('known-target guard rejects unknown virtual tables without inventing a class ID',()=>{const f=fixture();f.api.construct(f.raw,{fieldc:f.actor});const rows=f.alloc(36);f.heap.writePointer(f.manager,12,rows);new DataView(f.manager.buffer).setInt32(16,1,true);assert.throws(()=>f.api.knows(f.raw,{fieldc:{execution:{field0:{address:123}}}}),/invokeUnknownNativeGoalTargetTypes/);});

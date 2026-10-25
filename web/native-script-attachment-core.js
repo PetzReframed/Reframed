@@ -4,6 +4,7 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_VTABLE} from './native-r
 import {createNativeRetainedVector,nativeBallStateCapacity} from './native-retained-vector.js';
 import {NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES as T} from './native-script-sprite-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
@@ -15,7 +16,7 @@ import {isNativeCaseTable} from './native-case-construction.js';
 export function createNativeScriptAttachmentCore(world){
  const nil=value=>value===null||value===0,call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native script attachment core requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native script attachment core requires synchronous ${name}.`);return r;};
  const pet=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
- const known=t=>pet(t)||t===T.root||nativeFamilyRoomToyKind(t)||isNativeCaseTable(t);
+ const known=t=>t===NATIVE_MOUSE_SPRITE_TABLES.root||pet(t)||t===T.root||nativeFamilyRoomToyKind(t)||isNativeCaseTable(t);
  const arrays=new WeakMap();
  function rows(raw){
   if(Array.isArray(raw)||nil(raw))return raw;

@@ -164,3 +164,5 @@ test("long missing text stops at the actual native overflow-copy boundary", () =
   assert.equal(f.state.code, 0);
   assert.equal(f.events.some(e => e[0] === "diagnostic"), false);
 });
+import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../web/native-family-room-construction.js';
+test('canonical Family Room contributes its actual area library in writable mode',()=>{const f=fixture(),areaLibrary=createNativeResourceLibrary(f.world).constructSmall({},'family',null),table=nativeFamilyRoomTables({container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256}).root;delete f.world.getPetLnzFallbackLibrary;f.world.getScriptCallbackGlobals=()=>({flag2b:0});f.world.global66a820={field0:table,fieldaec:areaLibrary};const result=f.api.prepare(f.descriptors,f.source);assert.equal(result.field8,2);assert.equal(result.field4[1].field10,'family');assert.notEqual(result.field4[1],areaLibrary);});

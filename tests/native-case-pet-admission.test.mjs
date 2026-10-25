@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeActorStorage} from '../web/native-actor-storage.js';
+import {createNativeCaseConstruction} from '../web/native-case-construction.js';
+import {createNativePetConstruction} from '../web/native-pet-construction.js';
+import {constructNativePetzInfo} from '../web/native-petz-info-construction.js';
+import {createNativePetDestruction} from '../web/native-pet-destruction.js';
+import {createNativeCasePetAdmission} from '../web/native-case-pet-admission.js';
+import {nativeLoadInfoRows} from '../web/native-breed-load-info.js';
+
+function fixture(){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[],shell={flag2c:0,flag2d:1,field2c8:null,field278:0,field368:123};
+ const world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>20,getNativeNullSprite:()=>null,getShlGlobals:()=>shell,
+  global66a860:0,global66aacc:null,global66ab54:null,global66a820:null,global66a810:{field50:0,field4c:[]},
+  resolveReferenceLinkHead:(a,o)=>a.execution['field'+o.toString(16)],getNativeCasePetAdmissionStackBytes:n=>new Uint8Array(n).fill(0xa5)};
+ const alloc=n=>world.allocateNativePetConstruction(n);world.global66a85c=alloc(4);
+ const actor=createNativeCaseConstruction(world).construct(alloc(0x43bc));actor.execution.field3dc0=1;
+ const pet=createNativeActorStorage(heap,alloc(0x4be4),'pet');createNativePetConstruction(pet,world).construct(1);
+ const old=pet.execution.field4b64,info=constructNativePetzInfo(alloc(0x5bc88),world);
+ world.global66aa00=alloc(0x430);world.global66aa10=alloc(16);world.global66aa04=1;heap.writePointer(world.global66aa10,12,info);
+ const row=nativeLoadInfoRows(world.global66aa00)[0];row.field0=3000;row.field310=0;row.field308=7;
+ world.loadNativeCasePetDownload=(path,selector)=>{events.push(['load',path,selector]);return pet;};
+ world.invokeNativeCasePetAdmissionVirtual=(receiver,table,slot,...args)=>{
+  events.push([slot,receiver,...args]);
+  if(slot===0x4c)assert.equal(receiver.execution.field3dc0,-1);
+  else if(slot===0){createNativePetDestruction(world).deletePet(receiver,args[0]);}
+  else if(slot!==0x468&&slot!==0x8c8)throw Error('unexpected virtual');
+ };
+ const api=createNativeCasePetAdmission(world),admit=(startup=0,errors=0)=>api.admit(actor,3000,startup,errors,0);
+ return{heap,world,events,shell,alloc,actor,pet,old,info,row,api,admit};
+}
+
+test('writable admission retains chosen suitcase slot and binds the actual roster info without preview flag',()=>{
+ const f=fixture(),before=f.heap.diagnostics().heapAllocations;
+ assert.equal(f.admit(),true);assert.equal(f.actor.execution.field3dc0,-1);
+ assert.equal(f.actor.execution.field3da8.fieldc,f.pet);assert.equal(f.actor.execution.field3d98.fieldc,null);assert.equal(f.actor.execution.field3dbc,0);
+ assert.equal(f.pet.execution.field4b64,f.info);assert.equal(f.info.field1408.field4,f.pet.execution.field4b58);assert.equal(f.info.field1408.field8,f.pet.execution.field4b58);
+ assert.equal(f.pet.execution.field39a8&0x200,0);assert.throws(()=>f.heap.bytes(f.old),/freed/);
+ assert.deepEqual(f.events.map(x=>x[0]),[0x4c,'load',0x468]);assert.deepEqual(f.events[2].slice(2),[f.row,1]);
+ assert.equal(f.shell.field370,400);assert.equal(f.shell.field36c,123);assert.equal(f.heap.stackDiagnostics().frames,0);assert.ok(f.heap.diagnostics().heapAllocations<before);
+});
+
+test('startup uses low byte and performs the original action only after initialization',()=>{
+ for(const startup of[1,256]){const f=fixture();assert.equal(f.admit(startup),true);assert.equal(f.events[2][3],startup===1?0:1);assert.deepEqual(f.events.slice(3).map(x=>x.slice(2)),startup===1?[[613,1,2]]:[]);}
+});
+
+test('duplicate live WORD id resets selection before random draw or any child work',()=>{
+ const f=fixture();f.world.global66a860=1;f.heap.writePointer(f.world.global66a85c,0,f.pet);f.pet.execution.field3694=3000;f.world.nextRandom=()=>{throw Error('unexpected RNG');};
+ assert.equal(f.api.admit(f.actor,3000+65536,0,0,0),false);assert.equal(f.actor.execution.field3dc0,-1);assert.equal(f.events.length,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('species mismatch and signed descriptor ids reject before loading',()=>{
+ const f=fixture();f.row.field310=1;const notices=[];f.world.showNativeCasePetAdmissionSpeciesNotice401430=x=>notices.push(x);
+ assert.equal(f.admit(0,1),false);assert.deepEqual(notices,[1]);assert.deepEqual(f.events.map(x=>x[0]),[0x4c]);
+ f.row.field310=0;f.row.field0=-1;f.actor.execution.field3dc0=1;assert.equal(f.api.admit(f.actor,65535,0,0,0),false);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('null download still publishes the selected roster index and reports missing data',()=>{
+ const f=fixture();f.world.loadNativeCasePetDownload=()=>null;let seen;f.world.reportNativeCasePetAdmissionMissing4e3c94=(...args)=>{seen=args;};
+ assert.equal(f.admit(0,1),false);assert.equal(f.actor.execution.field3dbc,0);assert.equal(f.actor.execution.field3da8.fieldc,null);assert.equal(seen[1],0);assert.equal(seen[2].length,0x504);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('native initialization errors delete the admitted actor, handle only 6/70, and release automatic storage',()=>{
+ for(const code of[6,70,9]){const f=fixture(),dispatch=f.world.invokeNativeCasePetAdmissionVirtual,error=Object.assign(Error('initialization'),{nativeCode:code});
+  f.world.invokeNativeCasePetAdmissionVirtual=(a,t,s,...args)=>{if(s===0x468)throw error;return dispatch(a,t,s,...args);};
+  let reported;f.world.reportNativeCasePetAdmissionFailure4e3bd5=(...args)=>{reported=args;};
+  if(code===9)assert.throws(()=>f.admit(0,1),e=>e===error);else{assert.equal(f.admit(0,1),false);assert.equal(reported[1],code);assert.equal(reported[2],0);}
+  assert.equal(f.actor.execution.field3da8.fieldc,null);assert.throws(()=>f.heap.bytes(f.pet),/freed/);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+
+test('action failure is outside initialization cleanup while host failure preserves reached owner state',()=>{
+ for(const action of[true,false]){const f=fixture(),dispatch=f.world.invokeNativeCasePetAdmissionVirtual,error=Object.assign(Error('failure'),action?{nativeCode:6}:{});
+  f.world.invokeNativeCasePetAdmissionVirtual=(a,t,s,...args)=>{if(s===(action?0x8c8:0x468))throw error;return dispatch(a,t,s,...args);};
+  assert.throws(()=>f.admit(1),e=>e===error);assert.equal(f.actor.execution.field3da8.fieldc,f.pet);assert.equal(f.pet.execution.field4b64,f.info);assert.equal(f.heap.stackDiagnostics().frames,action?0:1);
+ }
+});
+
+test('sex prompt uses actual automatic bytes and publishes the retained info before loading',()=>{
+ for(const answer of[7,6]){const f=fixture(),app={field34:4};f.row.field314=0x1c01;const name=f.alloc(0x34);name.fill(0xa5);f.info.field5bbb4=name;
+  f.world.getNativeShellGlobalStorage=()=>({global668a88:app});f.shell.field540={window:1};f.shell.field518={module:1};
+  f.world.dialogBoxParamA=(module,id,window,procedure,params)=>{assert.equal(app.field34,5);assert.equal(module,f.shell.field518);assert.equal(window,f.shell.field540);assert.equal(id,0xa7);assert.equal(procedure,0x4c5980);assert.equal(f.heap.readPointer(params,0),f.row.field2);assert.deepEqual([...params.subarray(4)],[0,0xa5,0xa5,0xa5]);return answer;};
+  const load=f.world.loadNativeCasePetDownload;f.world.loadNativeCasePetDownload=(...args)=>{assert.equal(f.row.field314,0x1001);assert.equal(f.info.flag5bbb0,Number(answer===7));assert.equal(name[0x31],Number(answer===7));assert.equal(name[0x30],0xa5);return load(...args);};
+  assert.equal(f.admit(),true);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+
+test('dirty callback may change active slot without changing the captured destination',()=>{
+ const f=fixture(),dispatch=f.world.invokeNativeCasePetAdmissionVirtual;f.world.invokeNativeCasePetAdmissionVirtual=(a,t,s,...args)=>{const result=dispatch(a,t,s,...args);if(s===0x4c)a.execution.field3dc0=0;return result;};
+ assert.equal(f.admit(),true);assert.equal(f.actor.execution.field3da8.fieldc,f.pet);assert.equal(f.actor.execution.field3d98.fieldc,null);assert.equal(f.actor.execution.field3dc0,0);
+});
+
+test('timer reads old-shell timestamp after acquiring the destination shell',()=>{
+ const f=fixture(),source={...f.shell},destination={...f.shell};let calls=0;
+ f.world.getShlGlobals=()=>{calls++;if(calls===2)return source;if(calls===3){source.field368=876;return destination;}return f.shell;};
+ assert.equal(f.admit(),true);assert.equal(destination.field36c,876);assert.equal(source.field36c,undefined);
+});

@@ -1,4 +1,5 @@
 import {createNativeCasePetPopup} from './native-case-pet-popup.js';
+import {createNativeCasePetAdmission} from './native-case-pet-admission.js';
 import {createNativeApplicationNotice} from './native-application-notice.js';
 import {setNativeAlpoHolder,setNativeAlpoVelocity} from './native-toy-update-virtuals.js';
 import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-background-phases.js';
@@ -45,6 +46,7 @@ export function createNativeCasePhases(world,updateScenePhase){
    if(slot===0x220)return setNativeAlpoHolder(actor,world,...args);
    if(slot===0x298)return velocity(actor,...args);
    if(slot===0x2d8)return createNativeCasePetPopup(world).show(actor,...args);
+   if(slot===0x2dc)return createNativeCasePetAdmission(world).admit(actor,...args);
    if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);
    if(slot===0x2a8)return createNativeAlpoEventSound(world,root).handle(actor,...args);
    if(slot===0x274)return used(actor);

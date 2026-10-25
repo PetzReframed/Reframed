@@ -1,4 +1,6 @@
+import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-background-phases.js';
 import {NativeSoundNameError} from './native-sound-names.js';
+import {createNativeDoorOpening} from './native-door-opening.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
@@ -24,6 +26,7 @@ export function createNativeDoorUpdate(world,updateScenePhase){
  const rect=(actor,offset)=>createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor).record(offset,16);
  function virtual(actor,table,slot,...args){
   if(table===NATIVE_DOOR_TABLES.root){
+   if(slot===0x2a4&&world.invokeNativeDoorUpdateVirtual===undefined)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);
    if(slot===0x21c)return actor.execution.field3c38;
    if(slot===0x28)return rect(actor,0x140);
    if(slot===0x48)return createNativeAlpoDrawPoint(actor,world).forwardDirty(slot,...args);
@@ -44,7 +47,7 @@ export function createNativeDoorUpdate(world,updateScenePhase){
   if(!shell().flag2da||shell().flag2db)return;
   shell().field514=10;if(!idle(actor))return;
   if(inside(shell(),rect(actor,0x3c78))){const toggled=s.flag3c66?0:1;shell().flag3f2=toggled;s.flag3c66=s.flag3c66?0:1;return;}
-  if(!s.flag3c66){cursor(actor,7);call('openNativeDoor4e7ce0',actor,2,0);}
+  if(!s.flag3c66){cursor(actor,7);if(world.openNativeDoor4e7ce0===undefined)createNativeDoorOpening(world).open(actor,2,0);else call('openNativeDoor4e7ce0',actor,2,0);}
  }
  function run(actor){
   const s=actor.execution;if(!s.flag3c94)return;

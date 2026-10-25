@@ -132,10 +132,11 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
     getPetStartupSpecies: body((actor, index) => signed(actor.execution[`field${(0x3ac4 + signed(index) * 4).toString(16)}`])),
     getAdjValue: body((actor, index) => signed(actor.execution[`field${(0x3ac4 + signed(index) * 4).toString(16)}`])),
     pushPetStartupUAction: body((actor, action) => createNativePetting(actor, world).pushUAction(action)),
-    pushStoredAction: body((actor, ...args) => createNativeStoredActions(actor, world).pushStoredAction(...args)),
-    virtualPushStoredAction: body((actor, ...args) => createNativeStoredActions(actor, world).pushStoredAction(...args)),
+    // Primary action calls +ac (480860) on shared ScriptSprites, including Mouse.
+    pushStoredAction: sharedBody((actor, ...args) => createNativeStoredActions(actor, world).pushStoredAction(...args)),
+    virtualPushStoredAction: sharedBody((actor, ...args) => createNativeStoredActions(actor, world).pushStoredAction(...args)),
     getPrimaryActionWords: sharedBody((_actor, source) => nativeStackWords(source)),
-    pushTransitionToNeutralPos: body((actor, target) => createNativeActionTransitions(actor, world).pushTransitionToNeutralPos(target)),
+    pushTransitionToNeutralPos: sharedBody((actor, target) => createNativeActionTransitions(actor, world).pushTransitionToNeutralPos(target)),
     dispatchPettingGoal: body((actor, id, token) => createNativePetGoalDispatch(world).dispatchPettingGoal(actor, id, token)),
     dispatchPettingPlan: body((actor, token) => createNativePetGoalDispatch(world).dispatchPettingPlan(actor, token)),
     invokeNativePetStateVirtual: (actor, table, slot, ...args) => createNativePetStateVirtuals(world).invoke(actor, table, slot, ...args),
@@ -206,10 +207,8 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
     })(stack)),
     resetStackFudger: sharedBody((actor, offset) => createNativeFudgerSetup(actor, world).resetStackFudger(offset)),
     setAction: sharedBody((actor, type, flags) => createNativeStackReset(actor, world).resetStack(type, flags)),
-    resetScriptInitialization: actor => {
-      if (genericAlpoId(actor) === null) receiver(actor);
-      return createNativeAlpoInitialization(actor, world).resetScriptInitialization();
-    },
+    resetScriptInitialization: sharedBody(actor =>
+      createNativeAlpoInitialization(actor, world).resetScriptInitialization()),
     loadPetStartupBiorhythms: body(actor => createNativePetBiorhythms(actor, world).load()),
     initPetStartupDramaManager: body(actor => createNativePetDramaStartup(actor, world).initialize()),
     computePetStartupMatchmakerID: body(actor => createNativePetMatchmaker(actor, world).compute()),

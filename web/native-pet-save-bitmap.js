@@ -11,5 +11,9 @@ export function createNativePetSaveBitmap(world){
    if(!success())destroy(raw);const result=success();h.releaseStackStorage(stack);return result;
   }catch(error){if(Number.isInteger(error?.nativeCode))h.releaseStackStorage(stack);throw error;}
  }
- return{construct,destroy,read};
+ //45f830. No unwind handler: a failed write retains the reached lock/mode.
+ function write(raw,output){const h=heap(raw),previous=call('setNativePetSaveOutputMode',output,0x80);let success=false;const handle=h.readPointer(raw,4);if(!nil(handle)){const size=call('globalSize',handle),data=call('globalLock',h.readPointer(raw,4)),length=new Uint8Array(4);new DataView(length.buffer).setUint32(0,size,true);call('writeNativePetSaveStream',output,length,4);call('writeNativePetSaveStream',output,data,size);call('flushNativePetSaveOutput',output);success=((output.rdstate??0)&6)===0;call('globalUnlock',h.readPointer(raw,4));}call('setNativePetSaveOutputMode',output,previous);return success;}
+ //45f6c0..45f716: transfer DIB ownership before conversion; failure retains it.
+ function install(raw,handle,background){destroy(raw);if(!nil(handle)){const h=heap(raw);h.writePointer(raw,4,handle);if(world.global6626a8===undefined)fail('global6626a8 palette');const args=[handle,world.global6626a8,253,background],bitmap=world.createNativeSavedBitmapFromDib43d290===undefined?createNativeSavedDibBitmap(world).convert(...args):call('createNativeSavedBitmapFromDib43d290',...args);h.writePointer(raw,0,bitmap);}}
+ return{construct,destroy,read,write,install};
 }

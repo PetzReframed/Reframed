@@ -19,3 +19,25 @@ class ApplicationIconTests(unittest.TestCase):
    changed=bytearray(bundle);changed[offset]^=1
    with self.assertRaises(AssetError):decode_application_icon_resources(bytes(changed))
   with self.assertRaises(AssetError):decode_application_icon_resources(bundle+b'\0')
+
+ @unittest.skipUnless(os.name=='nt','Windows shared-icon lifetime oracle')
+ def test_windows_shared_load_icon_survives_destroy_until_module_retirement(self):
+  import ctypes
+  from ctypes import wintypes as w
+  root=os.environ.get('PETZ_GAME_DIR')
+  if not root:self.skipTest('PETZ_GAME_DIR required')
+  # LOAD_LIBRARY_AS_DATAFILE maps original resources without executing game code.
+  kernel=ctypes.WinDLL('kernel32',use_last_error=True);user=ctypes.WinDLL('user32',use_last_error=True)
+  kernel.LoadLibraryExW.argtypes=[w.LPCWSTR,w.HANDLE,w.DWORD];kernel.LoadLibraryExW.restype=w.HMODULE
+  kernel.FreeLibrary.argtypes=[w.HMODULE];kernel.FreeLibrary.restype=w.BOOL
+  user.LoadIconW.argtypes=[w.HINSTANCE,ctypes.c_void_p];user.LoadIconW.restype=w.HICON
+  user.DestroyIcon.argtypes=[w.HICON];user.DestroyIcon.restype=w.BOOL
+  module=kernel.LoadLibraryExW(str(Path(root,'Petz 5.exe')),None,2)
+  self.assertTrue(module)
+  try:
+   icon=user.LoadIconW(module,100);self.assertTrue(icon)
+   self.assertEqual(user.DestroyIcon(None),0)
+   for _ in range(2):
+    self.assertNotEqual(user.DestroyIcon(icon),0)
+    self.assertEqual(user.LoadIconW(module,100),icon)
+  finally:self.assertNotEqual(kernel.FreeLibrary(module),0)

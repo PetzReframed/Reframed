@@ -3,6 +3,8 @@ import { createNativeResourceLibrary } from "./native-resource-library.js";
 import { createNativePetLnzLibraries } from "./native-pet-lnz-libraries.js";
 import { createNativePetLnzGeometry } from "./native-pet-lnz-geometry.js";
 import { createNativeSoundStartup } from "./native-sound-startup.js";
+import { createNativePetPicture } from "./native-pet-picture.js";
+import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { createNativePetLnzClothing } from "./native-pet-lnz-clothing.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 
@@ -17,7 +19,8 @@ import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 // saved-clothing reconstruction4c7870 and returns its validity byte.
 // reloadPetLnzGeometry(actor) optionally overrides known virtual8f0/57da00;
 // its default uses native age blending and real Ballz geometry world services.
-// reportPetLnzError(actor,243) [virtual474] remains a reached service.
+// Legacy reportPetLnzError(actor,243) overrides virtual474: portrait refresh,
+// not an error report. Canonical default4d3620 ignores the caller argument.
 // Optional loadPetLnzSounds(actor,NULbytes) overrides48ba90; its default owns
 // sound-list memory and requires actual mixer/device backend services.
 // getPetLnzBreedRecords(actor) supplies66aa10's 16-byte rows (.fieldc.field4c).
@@ -180,7 +183,14 @@ export function createNativePetLnzLoading(actor, world) {
       }
     }
     virtual("reloadPetLnzGeometry", () => createNativePetLnzGeometry(actor, world).reload());
-    if (valid === 0) call("reportPetLnzError", 0xf3);
+    if (valid === 0) {
+      if(world?.reportPetLnzError!==undefined)call("reportPetLnzError",0xf3);
+      else {
+        const table=state().field0;
+        if(!isNativeBreedVtable(table)&&![0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address))fail("canonical portrait refresh virtual474");
+        createNativePetPicture(world).capture(actor);
+      }
+    }
     const sounds = bytes(aggregate().field3240);
     if (world?.loadPetLnzSounds === undefined) createNativeSoundStartup(actor, world).load(sounds);
     else call("loadPetLnzSounds", sounds);

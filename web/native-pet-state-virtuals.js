@@ -1,3 +1,4 @@
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import { createNativePetStateGaze } from "./native-pet-state-gaze.js";
 import { createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
 import { createNativeReferenceLink } from './native-reference-link.js';
@@ -14,6 +15,7 @@ import { createNativeAlpoDrawPoint } from './native-alpo-draw-point.js';
 import { createNativeGoalTargetTypes } from './native-goal-target-types.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeActorStorage } from './native-actor-storage.js';
+import {createNativeTraitMapping} from './native-trait-mapping.js';
 
 // Captured native Pet vtable slots reached by state3. Receiver fields are read
 // live, but dispatch never rereads the already captured virtual table.
@@ -26,9 +28,12 @@ export function createNativePetStateVirtuals(world) {
   };
   const known = table => isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(table?.address);
   function invoke(owner, table, slot, ...args) {
-    if (!known(table)) return call('invokeUnknownNativePetStateVirtual', owner, table, slot, ...args);
+    if (!known(table)&&!(table===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x348,0x350].includes(slot))) return call('invokeUnknownNativePetStateVirtual', owner, table, slot, ...args);
     const s = owner.execution;
     switch (slot) {
+      case 0x410: return createNativeTraitMapping(owner,world).map(...args);
+      case 0x414: return createNativeTraitMapping(owner,world).value(args[1],args[0]);
+      case 0x41c: return; //4b8d20 RET12: original IncrementTraitValue3 has no effects.
       case 0x310: { //57e4c0, manager reloaded before second virtual0c
         const active = () => {
           const manager = s.field3d50;
@@ -45,6 +50,12 @@ export function createNativePetStateVirtuals(world) {
         const setup = createNativeFudgerSetup(owner, world), controls = createNativeFudgerControls(owner, world);
         for (const offset of [0x630, 0x6e8, 0x7a0, 0x858]) setup.resetStackFudger(offset);
         for (const [offset, rate] of [[0x6e8,20],[0x630,20],[0x858,0],[0x7a0,0]]) controls.setAimTarget(offset, rate);
+        return;
+      }
+      case 0x3b8: case 0x3bc: case 0x3c0: case 0x3cc: {
+        const controls=createNativeFudgerControls(owner,world),eye=slot===0x3b8?20:slot===0x3bc?100:slot===0x3cc?65:0;
+        controls.setAimTarget(0x6e8,eye);controls.setAimTarget(0x630,eye);
+        if(slot===0x3b8||slot===0x3cc){const slant=slot===0x3b8?10:20;controls.setAimTarget(0x858,slant);controls.setAimTarget(0x7a0,slant);}
         return;
       }
       case 0x3c4: {
@@ -64,7 +75,7 @@ export function createNativePetStateVirtuals(world) {
               : createNativeGoalTargetTypes(world).invoke(target, targetTable, 0x1c);
           if ((Number(pet) & 255) !== 0) {
             const machine = target.stateMachine;
-            const state = isNativeBreedStateVtable(machine.field0) || [0x5b7dc0,0x5b8858,0x5b9270].includes(machine.field0?.address)
+            const state = machine.field0===NATIVE_MOUSE_SPRITE_TABLES.state || isNativeBreedStateVtable(machine.field0) || [0x5b7dc0,0x5b8858,0x5b9270].includes(machine.field0?.address)
               ? machine.field4 : call('invokeNativeStateMachineVirtual', target, machine, 8);
             return state === 1;
           }
@@ -83,7 +94,13 @@ export function createNativePetStateVirtuals(world) {
       }
       case 0x350: return createNativePetStartupWorldReferences(world).shelfHere();
       case 0xdc: return createNativePetStateGaze(owner, world).setGaze(...args);
-      case 0x3b0: { //4b7420, LookForward
+      case 0x3ac: { //4b7480, LookForward
+        invoke(owner,s.field0,0xdc,0,null,0,2500,0);
+        const controls=createNativeFudgerControls(owner,world);
+        for(const offset of [0x408,0x4c0,0x578])controls.setAimTarget(offset,0);
+        return;
+      }
+      case 0x3b0: { //4b7420, LookAtUser
         invoke(owner, s.field0, 0xdc, 0, null, 0, 2500, 0);
         const controls = createNativeFudgerControls(owner, world);
         controls.setAimTarget(0x408, (-s.field31f8) | 0);

@@ -1,3 +1,5 @@
+import {createNativeFamilyRoomLair,NATIVE_LAIR_TABLES} from '../web/native-family-room-lair.js';
+import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeSpriteHolderQuery} from '../web/native-sprite-holder-query.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -34,3 +36,7 @@ test('340 observes byte type returns and reloads owner and target tables after e
  };
  assert.equal(f.api.invoke(f.first,f.first.execution.field0,0x340,f.target),f.second);assert.deepEqual(events,[0x26c,0x270,0x100]);
 });
+
+test('canonical Mouse holder first resolves cursor and then actual scene Pet ownership',()=>{const f=fixture(),mouse=createNativeMouseSpriteConstruction(f.world).construct(f.alloc(0x3dd4)),before=f.live.size;mouse.execution.field3c38=f.cursor;assert.equal(f.api.find(mouse),f.cursor);mouse.execution.field3c38=null;f.second.execution.field32fc=mouse;assert.equal(f.api.find(mouse),f.second);assert.equal(f.second.execution.field32fc,mouse);assert.equal(f.live.size,before);assert.equal(f.heap.stackDiagnostics().frames,0);assert.throws(()=>f.api.child(mouse,{...NATIVE_MOUSE_SPRITE_TABLES.root},0x21c),/slot0x21c/);});
+
+test('canonical Lair holder uses live cursor and scene references and rejects forged root',()=>{const f=fixture(),lair=createNativeFamilyRoomLair(f.world).construct(f.alloc(0x3c84)),before=f.live.size;lair.execution.field3c38=f.cursor;assert.equal(f.api.find(lair),f.cursor);lair.execution.field3c38=null;f.second.execution.field32fc=lair;assert.equal(f.api.find(lair),f.second);assert.equal(f.live.size,before);assert.equal(f.heap.stackDiagnostics().frames,0);assert.throws(()=>f.api.child(lair,{...NATIVE_LAIR_TABLES.root},0x21c),/slot0x21c/);});

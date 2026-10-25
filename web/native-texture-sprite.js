@@ -84,7 +84,8 @@ export function createNativeTextureSprite(world, views) {
     if (!selected) return;
     const castSurface = world?.castNativeTextureSpriteSurface===undefined&&surface?.field0?.address===0x5aa34c&&nativeRuntimeMemoryFor(surface)
       ? surface : pointer(call("castNativeTextureSpriteSurface", surface, 0, 0x63e178, 0x63e198, 0));
-    call("getNativeTextureSpritePaletteEntries", pointer(world.nativeTextureSpritePalette), 0, 256, new Uint8Array(1024));
+    const alias=world.nativeTextureSpritePalette,palette=alias===undefined?world.global6626a8:alias;
+    call(world.getNativeTextureSpritePaletteEntries===undefined?"getPaletteEntries":"getNativeTextureSpritePaletteEntries", pointer(palette), 0, 256, new Uint8Array(1024));
     // The native tail reloads the owner and entry after BOTH reentrant calls,
     // but retains the previously selected index and relative frame.
     blit(entry(bitmap.field148, selected.index), selected.frame, castSurface, area, sourcePoint);

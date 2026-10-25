@@ -23,7 +23,7 @@ export function createNativeSoundWavePlayback(world){
  const alloc=n=>{const raw=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(nil(raw))return raw;bytes(raw,0,Math.max(n>>>0,1)).fill(0);return raw;};
  function project(raw){const heap=heapFor(raw),owner=heap.owner(raw),offset=heap.bytes(raw).byteOffset-heap.bytes(owner).byteOffset,v=createNativeHeapRecordViews(heap,owner);for(const o of [0,0x10c,0x118])v.pointers.add(offset+o);return v.record(offset,0x128,{words:[0x124]});}
  function construct(raw){const w=project(raw);w.field0=null;w.field4=-1;w.field10c=null;w.field110=0;w.field114=0;w.field118=null;w.field11c=0;w.field120=0;w.field124=16;return w;}
- function destroy(w){for(const key of ['field118','field0','field10c'])if(!nil(w[key])){call('freeNativePetConstruction',w[key]);w[key]=null;}}
+ function destroy(w){for(const key of ['field118','field0','field10c']){const owned=w[key];if(!nil(owned)){call('freeNativePetConstruction',owned);w[key]=null;}}}
  function parse(w){
   w.field11c=0;for(const key of ['field0','field118'])if(!nil(w[key])){call('freeNativePetConstruction',w[key]);w[key]=null;}
   const source=w.field10c,magic=u32(source,0),length=u32(source,4),type=u32(source,8);let cursor=12;

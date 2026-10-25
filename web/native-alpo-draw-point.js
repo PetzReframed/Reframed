@@ -1,3 +1,6 @@
+import {isNativeFootprintTable} from './native-footprint.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
@@ -38,9 +41,9 @@ const midpoint = (a, b) => { const sum = (integer(a) + integer(b)) | 0; return (
 const copy = source => ({ field0: integer(source.field0), field8: integer(source.field8),
   field4: integer(source.field4), fieldc: integer(source.fieldc) });
 function write(target, source) { for (const field of ['field0', 'field8', 'field4', 'fieldc']) target[field] = integer(source[field]); }
-export const isNativeAlpoDrawPointTable = table => isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table === NATIVE_HART_TABLES.root || nativeWeatherSpriteKind(table) || nativeWeatherParticleKind(table) || isNativeAdoptionBackgroundTable(table) || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || table === NATIVE_UTILITY_SPRITE_VTABLES.root || isNativeBreedVtable(table) || isNativeAdoptionSpriteTable(table) || [0x5b5510, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5b64c8, 0x5bad18, 0x5b9e98].includes(table?.address);
+export const isNativeAlpoDrawPointTable = table => isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table === NATIVE_HART_TABLES.root || nativeWeatherSpriteKind(table) || nativeWeatherParticleKind(table) || isNativeAdoptionBackgroundTable(table) || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || table === NATIVE_UTILITY_SPRITE_VTABLES.root || isNativeBreedVtable(table) || isNativeAdoptionSpriteTable(table) || [0x5b5510, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5b64c8, 0x5bad18, 0x5b9e98].includes(table?.address);
 
-const supported = isNativeAlpoDrawPointTable;
+const supported = table=>table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAlpoDrawPointTable(table);
 
 export function createNativeAlpoDrawPoint(actor, world) {
   const s = object(actor.execution);
@@ -227,5 +230,5 @@ export function createNativeAlpoDrawPoint(actor, world) {
     virtual(0x4c, 1); virtual(0x208);
     return rectangle(0x140);
   }
-  return { setDrawPoint, setDrawRect, dirty, clip, forwardDirty };
+  return { setDrawPoint, setDrawRect, dirty, clip, forwardDirty, castParent };
 }

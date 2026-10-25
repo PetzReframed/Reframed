@@ -44,11 +44,16 @@ class NativePetEmotionsEvidenceTests(unittest.TestCase):
             (0x535420, 181, "994750cde6d056c805a4e2b03c70ab9ae1760a26f95fa9cb36eafd5d87274a16"),
             (0x535500, 188, "4aaa6ab28e80d4a574f29f1793d7e3139a9402b5c7815e4f5e0873171aff59bc"),
             (0x5355F0, 76, "e77717f7fe4cd682a11d374ca3929a109d8ec8b777a18fa76ccf99fe6c1fdf5c"),
+            (0x535860, 157, "af43553f7931a915415aa595e154f96dc2b01de638c823a83dca3fcd71a805a8"),
             (0x4FF8E0, 137, "c3d03a808f725cd85d0ab908d04a385e8bebae0dfde19359ed4cd6bae0a73a19"),
         ]
         for address, size, digest in bodies:
             with self.subTest(address=hex(address)):
                 self.assertEqual(sha256(self.read(address, size)).hexdigest(), digest)
+
+    def test_emotion5_canonical_virtual(self):
+        for table in [0x5b7e28, 0x5b88c0, 0x5b92d8]:
+            self.assertEqual(self.uint(table + 0x784), 0x535860)
 
     def test_manager_and_token_virtuals(self):
         self.assertEqual(struct.unpack("<10I", self.read(0x5BE078, 40)), (

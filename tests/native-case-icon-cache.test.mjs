@@ -1,3 +1,4 @@
+import {createNativeShellMediaRetirement} from '../web/native-shell-media-retirement.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeCaseIconCache} from '../web/native-case-icon-cache.js';
@@ -15,3 +16,11 @@ test('actual CRT owner retains calloc1, deletes bitmap rows in reverse, retires 
 test('native bitmap deletion failure unwinds strings/vector while retaining failed bitmap ownership',()=>{const f=fixture(),row=f.api.get(f.vector,f.descriptor),label=row.field8,allocation=f.vector.field0,failure=Object.assign(Error('GDI'),{nativeCode:11});f.world.deleteObject=()=>{throw failure;};assert.throws(()=>f.api.destroy(f.vector),e=>e===failure);assert.equal(f.vector.field0,null);assert.equal(f.vector.field4,1);for(const p of[label,allocation])assert.throws(()=>f.heap.bytes(p));});
 
 test('cache composes actual menu bitmap native resource failure, releases DCs, and retains fallback-ready row',()=>{const f=fixture(),state={},screen={},dcs=[],deleted=[];delete f.world.loadNativeShellMenuBitmap4d6bf0;Object.assign(f.world,{getNativeShellMenuBitmapStackBytes:n=>new Uint8Array(n).fill(0xa5),getSystemMetrics:id=>id===71?17:19,getDC:()=>screen,createCompatibleDC:()=>{const dc={};dcs.push(dc);return dc;},loadBitmapA:(module,id)=>{assert.equal(module,f.module);assert.equal(id,1050);return null;},getLastError:()=>1814,getRawMemoryErrorState:()=>state,reportRawMemoryDiagnostic:(...args)=>f.calls.push(['diagnostic',...args]),deleteDC:dc=>deleted.push(dc),releaseDC:(window,dc)=>{assert.equal(window,null);assert.equal(dc,screen);f.calls.push(['releaseDC']);},loadStringA:()=>0});const row=f.api.get(f.vector,f.descriptor);assert.equal(row.field4,null);assert.equal(text(f.heap,row.field8),'');assert.equal(text(f.heap,row.fieldc),'');assert.deepEqual(deleted,[dcs[1],dcs[0]]);assert.deepEqual(state,{parameter:'1050',code:0,previousCode:5});assert.equal(f.calls.at(-1)[0],'free');assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+test('actual Shell retirement empties initialized cache before registered CRT exit frees its backing once',()=>{
+ const f=fixture(),exits=[],deleted=[];f.world.global66a918=0;f.world.registerNativeExitHandler=fn=>exits.push(fn);f.world.deleteObject=h=>deleted.push(h);
+ const baseline=f.heap.diagnostics().heapAllocations,vector=f.api.initialize(f.heap.registerStaticStorage(new Uint8Array(12))),row=f.api.get(vector,f.descriptor),backing=vector.field0,labels=[row.field8,row.fieldc];
+ const media=f.heap.registerStaticStorage(new Uint8Array(12));createNativeShellMediaRetirement(f.world).destroy(media);
+ assert.deepEqual(deleted,[f.bitmap]);assert.equal(vector.field4,0);assert.equal(vector.field8,1);assert.equal(vector.field0,backing);assert.equal(f.heap.bytes(backing).length,16);for(const label of labels)assert.throws(()=>f.heap.bytes(label));
+ exits[0]();assert.equal(vector.field0,null);assert.equal(f.world.global66a918,1);assert.throws(()=>f.heap.bytes(backing));assert.equal(f.heap.diagnostics().heapAllocations,baseline);exits[0]();assert.deepEqual(deleted,[f.bitmap]);
+});

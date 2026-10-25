@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserSystemTime} from '../web/browser-system-time.js';
+import {createBrowserSystemTime,createBrowserPerformanceCounter} from '../web/browser-system-time.js';
 test('GetLocalTime samples once, writes local SYSTEMTIME and respects the output view',()=>{
  const date=new Date(2024,1,29,23,59,58,987);let calls=0;const api=createBrowserSystemTime({now:()=>{calls++;return date.getTime();}}),buffer=new Uint8Array(20).fill(0xa5);
  api.getLocalTime(buffer.subarray(2,18));const d=new DataView(buffer.buffer,2,16);
@@ -15,3 +15,6 @@ test('GetSystemTime samples the same injected clock once and writes UTC calendar
  let calls=0;const bytes=new Uint8Array(20).fill(0xa5),api=createBrowserSystemTime({now:()=>{calls++;return Date.UTC(2026,9,23,17,18,19,20);}});
  api.getSystemTime(bytes);assert.equal(calls,1);assert.deepEqual([...new Uint16Array(bytes.buffer,0,8)],[2026,10,5,23,17,18,19,20]);assert.deepEqual([...bytes.subarray(16)],[165,165,165,165]);
 });
+
+
+test('performance counter writes full little-endian monotonic microseconds with DWORD rollover',()=>{const bytes=new Uint8Array(12).fill(0xa5),api=createBrowserPerformanceCounter({now:()=>4294967.297});assert.equal(api.queryPerformanceCounter(bytes.subarray(2,10)),true);const d=new DataView(bytes.buffer,2,8);assert.equal(d.getUint32(0,true),1);assert.equal(d.getUint32(4,true),1);assert.deepEqual([...bytes.subarray(0,2),...bytes.subarray(10)],[165,165,165,165]);});

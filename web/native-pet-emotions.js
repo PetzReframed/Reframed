@@ -1,3 +1,8 @@
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeReferenceLink,constructNativeSpriteReference} from './native-reference-link.js';
+import {createNativePetEmotionBehavior} from './native-pet-emotion-behavior.js';
 import { createNativeInteractionTokens, zeroNativeInteractionToken } from "./native-petting-cleanup.js";
 
 // Original PE SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -66,7 +71,13 @@ export function createNativeEmotionManager() {
 export function createNativePetEmotions(actor, world) {
   const interaction = createNativeInteractionTokens(world);
   const invoke = (name, ...args) => {
-    if (typeof world?.[name] !== "function") fail(name);
+    if(name==='dispatchPetEmotionBehavior'&&world[name]===undefined&&args[2]===0x784&&args[3]===0x535860){const table=args[0]?.execution?.field0;if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address))return createNativePetEmotionBehavior(world).execute5(args[0],args[1]);}
+    if(name==='getPetEmotionTime'&&world[name]===undefined&&typeof world.nextUnixTime==='function'){const value=world.nextUnixTime();if(value?.then)fail('synchronous getPetEmotionTime');return value;}
+    if (name === 'castPetEmotionOwner' && world[name] === undefined) {
+      const table = args[0]?.execution?.field0;
+      if (isNativeBreedVtable(table) || [0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)) return args[0];
+    }
+    if (typeof world?.[name] !== "function") fail(name==='dispatchPetEmotionBehavior'?`${name} (emotion${args[1]?.field4}, slot0x${Number(args[2]).toString(16)}, body0x${Number(args[3]).toString(16)})`:name);
     const result = world[name](...args);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
     return result;
@@ -260,4 +271,21 @@ export function createNativePetEmotions(actor, world) {
   }
   return { initEmotions, updateEmotions, clearEmotion, copyEmotion, deleteEmotion,
     addEmotion, getEmotion, getEmotionLevel, removeEmotionsFor, printOutEmotions, dispatchEmotions, initializeToken };
+}
+
+// EmotionToken4ff140 parameter constructor owns two by-value arguments and
+// the two additional copies passed to InteractionToken519320.
+export function constructNativeParameterizedEmotionToken(world,token,id,lifetime,first,second){
+ const heap=nativeRuntimeMemoryFor(token),raw=heap.registerStackStorage(new Uint8Array(32)),views=createNativeHeapRecordViews(heap,raw),links=createNativeReferenceLink(world);
+ for(let n=0;n<32;n+=4)views.pointers.add(n);
+ const a=views.record(0,16),b=views.record(16,16);let copied=[],embedded=[];
+ const copy=(to,from)=>{constructNativeSpriteReference(to);links.assign(to,from.fieldc);return to;};
+ const retire=r=>{const next=r.field4;if(next!==r){next.field8=r.field8;r.field8.field4=next;}};
+ try{
+  copied.push(b);copy(b,second);copied.push(a);copy(a,first);
+  token.field4=id;embedded.push(token.field8);copy(token.field8,a);embedded.push(token.field18);copy(token.field18,b);
+  token.field0={address:0x5b87c8};retire(a);retire(b);copied=[];
+  token.field28=0;token.field2c=lifetime;token.field0=NATIVE_EMOTION_TOKEN_VTABLE;
+  retire(first);retire(second);heap.releaseStackStorage(raw);return token;
+ }catch(error){if(Number.isInteger(error?.nativeCode)){for(const r of embedded.reverse())links.destroy(r,0);for(const r of copied.reverse())links.destroy(r,0);links.destroy(first,0);links.destroy(second,0);heap.releaseStackStorage(raw);}throw error;}
 }

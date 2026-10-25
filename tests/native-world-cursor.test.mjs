@@ -1,3 +1,4 @@
+import {bindNativeShellGlobals} from '../web/native-shell-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativeWorldCursor } from '../web/native-world-cursor.js';
@@ -57,3 +58,9 @@ test('failed stack data allocation leaves constructor and pointer stores visible
  assert.equal(f.manager.field128,-1515870811);
 });
 test('input reset clears queue in source order and state selection composes actual cursor transitions',()=>{const f=fixture();f.ops.initializeManager(f.manager);f.world.global66a338={};f.world.global668a80={field274:5,flag2b:1};const q=f.manager.field124;q.field90=4;q.field98=2;f.manager.field120=17;f.world.resetNativeAlpoInputCursor(f.manager,0,0);assert.equal(q.field90,0);assert.equal(q.field98,0);assert.equal(f.manager.field130,-1);assert.equal(f.manager.field128,0);assert.equal(f.manager.field11c,0);assert.equal(f.manager.field120,17);f.world.resetNativeAlpoInputCursor(f.manager,0,1);assert.equal(f.manager.field120,-1);f.world.setNativeAlpoInputCursor(f.manager,5);assert.equal(f.manager.field128,5);assert.ok(q.field90>0);});
+
+test('cursor publication reads the current Shell singleton through its actual bound accessor',()=>{
+ const world={},globals={global668a80:null,global668a84:null,global668a88:null};bindNativeShellGlobals(world,globals);
+ const getter=createNativeWorldCursor(world).hostServices.getCursorFrameMainWindow;
+ assert.equal(getter(),null);const first={field274:2},next={field274:5};globals.global668a80=first;assert.equal(getter(),first);globals.global668a80=next;assert.equal(getter(),next);globals.global668a80=null;assert.equal(getter(),null);
+});

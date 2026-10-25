@@ -1,3 +1,4 @@
+import {createNativeReferenceLink} from '../web/native-reference-link.js';
 import {createNativePetEventDispatch} from '../web/native-pet-event-dispatch.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativePetEventInsertion,nativePetEventRow} from '../web/native-pet-event-insertion.js';
@@ -7,14 +8,23 @@ import {NATIVE_AREA_TABLES} from '../web/native-area-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeNullSprite:()=>null},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};const vector=actor.execution.field4b48;vector.field0=world.allocateNativePetConstruction(1);vector.field4=0;vector.field8=0;const raw=world.allocateNativePetConstruction(16),views=createNativeHeapRecordViews(heap,raw);for(const n of[0,4,8,12])views.pointers.add(n);const head=views.record(0,16);head.field0={address:0x5a76ac};head.field4=head;head.field8=head;const target={field130:{field4:0},head};world.resolveReferenceLinkHead=t=>t.head;return{heap,world,actor,vector,target,head,api:createNativePetEventInsertion(world)};}
 function ring(h){let n=0;for(let r=h.field4;r!==h;r=r.field4){assert.equal(r.field4.field8,r);assert.ok(++n<25);}return n;}
 
+test('peer reaction always queries target before reloading event and choosing its native return arm',()=>{
+ const f=fixture(),api=createNativePetEventDispatch(f.world),event={field4:19,field18:{fieldc:f.target}},seen=[];
+ f.world.getNativePetPeerReactionStackBytes=n=>new Uint8Array(n).fill(0xa5);
+ f.world.invokeNativePetEventDispatchVirtual=(actor,table,slot,target,out,suppress)=>{assert.equal(slot,0x760);assert.equal(target,f.target);assert.equal(suppress,0);assert.equal(out.field0,0xa5a5a5a5|0);seen.push(slot);event.field4=38;};
+ f.world.executeNativePetPeerReaction502a20=(actor,row,priority)=>{assert.equal(row,event);assert.equal(priority,100);seen.push(row.field4);};
+ api.peerReaction(f.actor,event,100);assert.deepEqual(seen,[0x760,38]);assert.equal(f.heap.stackDiagnostics().frames,0);
+ f.world.invokeNativePetEventDispatchVirtual=()=>{seen.push(0x760);};event.field4=19;api.peerReaction(f.actor,event,100);assert.deepEqual(seen,[0x760,38,0x760]);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
 test('cursor reaction ignores ordinary pickup drop throw and signed boundary IDs without mutating event bytes',()=>{
  const f=fixture(),api=createNativePetEventDispatch(f.world),row=nativePetEventRow(f.heap.registerStaticStorage(new Uint8Array(40).fill(0xa5)));
  f.world.nextRandom=()=>assert.fail('Ignored cursor event cannot consume randomness');
  for(const id of[-2147483648,-1,0,2,3,5,46,52,2147483647]){row.field4=id;const before=f.heap.bytes(row).slice();api.child(f.actor,f.actor.execution.field0,0x7b0,row,100);assert.deepEqual(f.heap.bytes(row),before);}
  assert.equal(f.heap.stackDiagnostics().frames,0);
 });
-test('cursor events47..51 require their specialized body with unchanged event pointer and priority',()=>{
- const f=fixture(),api=createNativePetEventDispatch(f.world),event={field4:47};assert.throws(()=>api.child(f.actor,f.actor.execution.field0,0x7b0,event,100),/executeNativePetCursorReaction501460/);
+test('cursor reaction override preserves the event pointer and priority; default requires real automatic bytes',()=>{
+ const f=fixture(),api=createNativePetEventDispatch(f.world),event={field4:47};assert.throws(()=>api.child(f.actor,f.actor.execution.field0,0x7b0,event,100),/getNativePetCursorReactionStackBytes/);
  const seen=[];f.world.executeNativePetCursorReaction501460=(actor,row,priority)=>{assert.equal(actor,f.actor);assert.equal(row,event);assert.equal(priority,73);seen.push(row.field4);};
  for(let id=47;id<=51;id++){event.field4=id;api.child(f.actor,f.actor.execution.field0,0x7b0,event,73);}assert.deepEqual(seen,[47,48,49,50,51]);
 });
@@ -32,3 +42,158 @@ test('event20 case reaction constructs actual priority99 goal98 and retires embe
 test('known second target constructs goal33 after second argument link and preserves requested360',()=>{const f=dispatchFixture();f.api.insert(f.actor,21,f.target,f.target);f.world.getShlGlobals=()=>({flag2b:0,field30:{}});f.world.getNativeNullSprite=()=>{assert.equal(ring(f.head),3);return null;};f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{if(slot===0x18c)return args[0]===0?6:0;if(slot===0x47c)return 0;if(slot===0x908)return null;if(slot===0x26c)return 1;if(slot===0x760){args[1].flag4=0;return;}throw Error('slot '+slot.toString(16));};let calls=0;f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot,token)=>{calls++;assert.equal(slot,0x10);assert.deepEqual([token.field4,token.field38,token.field28],[33,98,360]);assert.equal(token.field14,null);assert.equal(token.field24,f.target);assert.equal(ring(f.head),3);};f.dispatch.handle(f.actor);assert.equal(calls,1);assert.equal(ring(f.head),0);assert.equal(f.heap.stackDiagnostics().frames,0);});
 
 test('57fa20 compares actual target ancestry with sex-selected owner parent and aliases real GUID bytes',()=>{const f=dispatchFixture(),alloc=n=>f.world.allocateNativePetConstruction(n),ownerInfo=alloc(0x5bc84),targetInfo=alloc(0x5bc84),ownerAnc=alloc(44),targetAnc=alloc(44),male=alloc(44),female=alloc(44),target=createNativeActorStorage(f.heap,alloc(0x4be4),'pet');f.actor.execution.field4b64=ownerInfo;target.execution.field4b64=targetInfo;f.heap.writePointer(ownerInfo,0x5bbb4,ownerAnc);f.heap.writePointer(targetInfo,0x5bbb4,targetAnc);f.heap.writePointer(ownerAnc,0,male);f.heap.writePointer(ownerAnc,4,female);f.heap.bytes(targetAnc,28,16).fill(7);f.heap.bytes(male,28,16).fill(7);f.heap.bytes(female,28,16).fill(8);const calls=[];f.world.uuidEqual=(a,b,status)=>{calls.push([a[0],b[0]]);assert.equal(status.field0>>>0,f.heap.token(target));status.field0=0;return Number(a.every((x,i)=>x===b[i]));};f.heap.bytes(targetInfo,0x5bbb0,1)[0]=1;assert.equal(f.dispatch.parentMatches(f.actor,target),true);f.heap.bytes(targetInfo,0x5bbb0,1)[0]=0;assert.equal(f.dispatch.parentMatches(f.actor,target),false);f.heap.writePointer(ownerAnc,4,null);assert.equal(f.dispatch.parentMatches(f.actor,target),false);assert.deepEqual(calls,[[7,7],[7,8]]);assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+test('entrance peer event constructs native self, dependent and other-pet goals after one information query',()=>{
+ for(const kind of['self','dependent','missing-dependent','other']){const f=fixture(),api=createNativePetEventDispatch(f.world),self=kind!=='other',event={field4:0,field18:{fieldc:self?f.actor:f.target}};f.actor.execution.field4900=kind.includes('dependent')?42:-1;f.actor.execution.field3d50={field0:{address:0x5bf1ec}};
+  f.target.execution={field3694:42};f.world.global66a860=kind==='dependent'?1:0;f.world.global66a85c=f.world.allocateNativePetConstruction(4);f.heap.writePointer(f.world.global66a85c,0,f.target);f.world.getNativePetPeerReactionStackBytes=n=>new Uint8Array(n).fill(0xa5);
+  const calls=[];f.world.invokeNativePetEventDispatchVirtual=(a,t,slot)=>{assert.equal(slot,0x760);calls.push('info');};f.world.getNativeNullSprite=()=>{calls.push('empty');return null;};
+  f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot,token)=>{assert.equal(slot,0x10);calls.push('goal');assert.equal(token.field4,self?(kind.includes('dependent')?10:36):33);assert.equal(token.field38,kind.includes('dependent')?99:98);assert.equal(token.field28,kind.includes('dependent')?1:-1);assert.equal(token.field2c,-1);assert.equal(token.field30,-1);assert.equal(token.field14,null);assert.equal(token.field24,kind==='dependent'||kind==='other'?f.target:null);assert.equal(token.field40.field4,-1);assert.equal(ring(f.head),kind==='dependent'||kind==='other'?1:0);};
+  api.peerReaction(f.actor,event,100);assert.deepEqual(calls,kind==='self'?['info','empty','empty','goal']:['info','empty','goal']);assert.equal(ring(f.head),0);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+test('entrance goal insertion failure retires genuine temporary references only for native exceptions',()=>{
+ for(const native of[true,false]){const f=fixture(),api=createNativePetEventDispatch(f.world),event={field4:0,field18:{fieldc:f.target}},error=Object.assign(Error('goal'),native?{nativeCode:6}:{});f.world.getNativePetPeerReactionStackBytes=n=>new Uint8Array(n);f.actor.execution.field3d50={field0:{address:0x5bf1ec}};f.world.invokeNativePetEventDispatchVirtual=()=>{};f.world.invokeNativePetUpdateGoalManagerVirtual=()=>{assert.equal(ring(f.head),1);throw error;};assert.throws(()=>api.peerReaction(f.actor,event,100),e=>e===error);assert.equal(ring(f.head),native?0:1);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}
+});
+
+
+function targetReactionFixture(){
+ const f=fixture(),trace=[],event={field4:19,field8:{fieldc:f.target},field18:{fieldc:null}},api=createNativePetEventDispatch(f.world);
+ f.target.execution={field0:{address:0x1234}};f.actor.execution.field4900=-1;f.actor.execution.field3d50={field0:{address:0x5bf1ec}};
+ f.world.getNativePetTargetReactionStackBytes=n=>new Uint8Array(n).fill(0xa5);
+ f.world.getShell=()=>({field30:{}});f.world.getNativeCursorSprite=()=>null;
+ f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{trace.push([slot,...args]);if(slot===0x414)return 50;if(slot===0x18c)return 0;throw Error('unexpected '+slot.toString(16));};
+ f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot,...args)=>{trace.push(['manager',slot,...args]);if(slot===8)return null;if(slot===0x10){const token=args[0];assert.equal(token.field14,f.target);assert.equal(token.field24,null);assert.equal(ring(f.head),1);return;}throw Error('unexpected manager');};
+ return {...f,trace,event,reaction:()=>api.targetReaction(f.actor,event,100)};
+}
+
+test('target reaction shell gate touches neither event nor traits and retires its exact automatic frame',()=>{
+ const f=targetReactionFixture();f.world.getShell=()=>({field30:null});f.event.field8=null;f.reaction();assert.deepEqual(f.trace,[]);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('timid target reaction captures trait/chance table, owns Goal81 references and ignores caller priority',()=>{
+ const f=targetReactionFixture(),table=f.actor.execution.field0,replacement={address:0x5b7e28};let added=0;
+ f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{if(slot===0x414){assert.deepEqual(args,[f.actor,3]);return 29;}if(slot===0x410){assert.equal(t,table);assert.deepEqual(args,[3,20,0]);f.actor.execution.field0=replacement;return 17;}if(slot===0x2b8){assert.equal(t,table);assert.deepEqual(args,[17]);return 257;}throw Error('unexpected');};
+ f.world.getNativeCursorSprite=()=>{assert.equal(ring(f.head),1);f.event.field18.fieldc=f.target;return f.target;};
+ f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot,token)=>{added++;assert.equal(slot,0x10);assert.deepEqual([token.field4,token.field38,token.field28,token.field2c,token.field30],[81,98,0,-1,-1]);assert.equal(token.field14,f.target);assert.equal(ring(f.head),1);};
+ f.reaction();assert.equal(added,1);assert.equal(ring(f.head),0);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('target reaction priority and replacement gates retain existing strong Goal47 unless event20 forces replacement',()=>{
+ for(const kind of ['absent','weak','strong','ordinary','force','type3','priority99','priority75']){
+  const f=targetReactionFixture(),oldTarget={execution:{field0:{address:0x1234}}},previous=kind==='absent'?null:{field14:oldTarget},added=[];
+  if(kind==='force')f.event.field4=20;
+  if(kind==='priority75')f.world.getNativeCursorSprite=()=>({});
+  f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{if(slot===0x414)return 30;assert.equal(slot,0x18c);const index=args[0];if(index===1)return kind==='priority99'?2:0;if(a===oldTarget)return index===36&&kind==='strong'?51:0;return index===36&&['weak','strong'].includes(kind)?51:index===2&&kind==='type3'?3:0;};
+  f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot,...args)=>{if(slot===8){assert.deepEqual(args,[47,0,0,kind==='priority99'?99:kind==='priority75'?75:98]);return previous;}assert.equal(slot,0x10);added.push([args[0].field4,args[0].field38,args[0].field28]);};
+  f.reaction();assert.equal(added.length,['absent','weak','force','type3'].includes(kind)?1:0,kind);if(added.length)assert.deepEqual(added[0],[47,98,-1]);assert.equal(ring(f.head),0);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+
+test('dependent WORD suppresses timid goal after chance and cursor priority reloads event after callback',()=>{
+ const f=targetReactionFixture();f.actor.execution.field4900=65534;let chance=0,added=0;
+ f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,index)=>{if(slot===0x414)return 0;if(slot===0x410)return 20;if(slot===0x2b8){chance++;return 1;}assert.equal(slot,0x18c);return 0;};
+ f.world.getNativeCursorSprite=()=>{f.event.field18.fieldc=f.target;return f.target;};
+ f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot,...args)=>{if(slot===8){assert.deepEqual(args,[47,0,0,98]);return null;}added++;assert.equal(args[0].field4,47);};
+ f.reaction();assert.equal(chance,1);assert.equal(added,1);assert.equal(ring(f.head),0);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('target reaction native manager failure unwinds goal references and frames; host failure preserves prefix',()=>{
+ for(const native of [true,false]){const f=targetReactionFixture(),error=Object.assign(Error('manager'),native?{nativeCode:6}:{});
+  f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot)=>{if(slot===8)return null;assert.equal(ring(f.head),1);throw error;};
+  assert.throws(f.reaction,e=>e===error);assert.equal(ring(f.head),native?0:1);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);
+ }
+});
+
+
+test('canonical Pet virtual reaches target reaction without an override and keeps unknown tables explicit',()=>{
+ const f=targetReactionFixture(),api=createNativePetEventDispatch(f.world);delete f.world.invokeNativePetEventDispatchVirtual;f.world.getShell=()=>({field30:0});
+ api.child(f.actor,f.actor.execution.field0,0x7d8,f.event,100);assert.equal(f.heap.stackDiagnostics().frames,0);
+ assert.throws(()=>api.child(f.actor,{address:0x1234},0x7d8,f.event,100),/invokeUnknownNativePetEventDispatchVirtual/);
+});
+
+test('target reaction reloads candidate pointers after adjective callbacks before replacement decision',()=>{
+ const f=targetReactionFixture(),other={execution:{field0:{address:0x1234}}},previous={field14:other};let changed=false;
+ f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,index)=>{if(slot===0x414)return 50;assert.equal(slot,0x18c);if(index===1)return 0;if(index===36&&a===other){previous.field14=f.target;return 0;}if(index===2&&a===f.target&&!changed){changed=true;return 0;}if(index===36&&a===f.target){f.event.field8.fieldc=other;return 0;}if(index===2&&a===other)return 3;throw Error('unexpected live target');};
+ f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot,token)=>{if(slot===8)return previous;assert.equal(slot,0x10);assert.equal(token.field14,other);};
+ other.field130={field4:0};other.head=f.head;
+ f.reaction();assert.equal(changed,true);assert.equal(ring(f.head),0);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+function cursorFixture(id){
+ const f=fixture(),trace=[],goals=[],event={field4:id,field18:{fieldc:f.target}},s=f.actor.execution;
+ s.field4900=-1;s.field3d50={field0:{address:0x5bf1ec}};s.field3e04=123;
+ f.world.getNativePetCursorReactionStackBytes=n=>new Uint8Array(n).fill(0xa5);
+ f.world.getShell=()=>({flag2b:0,field274:1,field30:{},field550:0});
+ f.world.global66a338={execution:{field3cbc:2400}};f.world.global66a820={field32a:'Family Room'};
+ f.world.stricmp=(a,b)=>a.toLowerCase()===b.toLowerCase()?0:1;
+ f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{trace.push([slot,...args]);switch(slot){case 0x7ec:case 0x6c0:case 0x84:return;case 0x318:args[0].field0=10;args[0].field4=20;return;case 0x410:return 2;case 0x2b8:case 0x424:return 0;case 0x18c:return 1;case 0x380:return f.target;default:throw Error('slot '+slot.toString(16));}};
+ f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot,...args)=>{trace.push(['manager',slot,...args]);if(slot===8)return null;if(slot===0xc)return{field4:0};if(slot===0x34)return;assert.equal(slot,0x10);const g=args[0];goals.push([g.field4,g.field38,g.field28,g.field2c,g.field30,g.field14,g.field24]);assert.equal(g.field40.field4,-1);};
+ return{...f,trace,goals,event,reaction:()=>createNativePetEventDispatch(f.world).cursorReaction(f.actor,event,73)};
+}
+function cursorBalanced(f){assert.equal(ring(f.head),0);assert.equal(f.heap.stackDiagnostics().frames,0);}
+
+test('cursor event48 is a native no-op without callbacks or RNG',()=>{const f=cursorFixture(48);delete f.world.getNativePetCursorReactionStackBytes;f.reaction();assert.deepEqual(f.trace,[]);assert.deepEqual(f.goals,[]);cursorBalanced(f);});
+
+test('cursor event50 resets the stack before owning the parameterized Goal24',()=>{const f=cursorFixture(50);f.reaction();assert.deepEqual(f.trace[0],[0x84,0,5]);assert.deepEqual(f.goals,[[24,99,515,0,-1,null,null]]);cursorBalanced(f);});
+
+test('cursor event51 selects a real target and clears manager before Goal45, with current-goal and null gates',()=>{
+ for(const kind of ['select','null','already']){const f=cursorFixture(51),virtual=f.world.invokeNativePetEventDispatchVirtual,manager=f.world.invokeNativePetUpdateGoalManagerVirtual;
+ f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{assert.equal(slot,0x380);assert.deepEqual(args,[f.actor,0,0,2,0,2,-1]);return kind==='null'?null:virtual(a,t,slot,...args);};
+ f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot,...args)=>{if(slot===0xc&&kind==='already')return{field4:45};if(slot===0x34)assert.deepEqual(args,[-1,0]);if(slot===0x10)assert.equal(ring(f.head),1);return manager(a,m,t,slot,...args);};
+ f.reaction();assert.deepEqual(f.goals,kind==='select'?[[45,98,0,-1,-1,f.target,null]]:[]);if(kind==='select')assert.deepEqual(f.trace.filter(x=>x[0]==='manager').map(x=>x[1]),[0xc,0x34,0x10]);cursorBalanced(f);}
+});
+
+test('cursor idle reaction applies dependent, shell, interval and active-session gates',()=>{
+ for(const kind of ['dependent','no-session','before','nonmultiple','zero-interval','demo','no-owner','eligible']){const f=cursorFixture(49),virtual=f.world.invokeNativePetEventDispatchVirtual;
+ if(kind==='dependent')f.actor.execution.field4900=9;
+ if(kind==='no-session')f.world.getShell=()=>({flag2b:0,field274:0,field30:null,field550:0});
+ if(kind==='before')f.world.global66a338.execution.field3cbc=2399;
+ if(kind==='nonmultiple')f.world.global66a338.execution.field3cbc=2401;
+ if(kind==='zero-interval')f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>slot===0x410?0:virtual(a,t,slot,...args);
+ if(kind==='demo')f.world.getShell=()=>({flag2b:1});
+ if(kind==='no-owner')f.world.getShell=()=>({flag2b:0,field274:0,field30:null,field550:1});
+ f.reaction();assert.deepEqual(f.goals,['no-session','zero-interval','eligible'].includes(kind)?[[kind==='no-session'?25:50,99,-1,-1,-1,null,null]]:[],kind);cursorBalanced(f);}
+});
+
+test('cursor idle selected peer owns a character reference and suppresses duplicate Goal50',()=>{
+ const f=cursorFixture(49),links=createNativeReferenceLink(f.world),virtual=f.world.invokeNativePetEventDispatchVirtual;
+ f.target.execution={field3d50:{field0:{address:0x5bf1ec}}};let selected;
+ f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{if(slot===0x424){selected=args[0];assert.equal(selected.field0.address,0x5b63b4);assert.equal(args[1],-1);links.assign(selected,f.target);assert.equal(ring(f.head),1);return 257;}return virtual(a,t,slot,...args);};
+ f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot)=>{assert.equal(a,f.target);assert.equal(slot,0xc);assert.equal(ring(f.head),1);return{field4:50};};
+ f.reaction();assert.deepEqual(f.goals,[]);cursorBalanced(f);
+});
+
+test('cursor idle chance uses its low byte and Nursery comparison to choose Goal25 or50',()=>{
+ for(const [chance,room,id] of [[257,'Family Room',25],[256,'Family Room',50],[1,'nUrSeRy',50]]){const f=cursorFixture(49),virtual=f.world.invokeNativePetEventDispatchVirtual;let comparisons=0;f.world.global66a820.field32a=room;f.world.stricmp=(a,b)=>{comparisons++;return a.toLowerCase()===b.toLowerCase()?0:1;};f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{if(slot===0x2b8){assert.deepEqual(args,[25]);return chance;}return virtual(a,t,slot,...args);};f.reaction();assert.equal(f.goals[0][0],id);assert.equal(comparisons,chance===256?0:1);cursorBalanced(f);}
+});
+
+test('cursor event47 captures tables across callbacks, compares floor and creates Goal5',()=>{
+ const f=cursorFixture(47),initial=f.actor.execution.field0,replacement={address:0x5b7e28},virtual=f.world.invokeNativePetEventDispatchVirtual;f.actor.execution.flag3ea0=1;delete f.world.global66a338;
+ f.world.getNativeCursorSprite=()=>{f.actor.execution.field0=replacement;return f.target;};
+ f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{if(slot===0x318){assert.equal(t,initial);assert.equal(args[1],f.target);}if(slot===0x410){assert.equal(t,replacement);assert.deepEqual(args,[2,0,50]);f.actor.execution.field0=initial;return 37;}if(slot===0x2b8){assert.equal(t,replacement);assert.deepEqual(args,[37]);return 256;}if(slot===0x18c){assert.equal(t,initial);return 0;}return virtual(a,t,slot,...args);};
+ f.world.invokeNativeCursorReactionAreaVirtual=(area,t,slot,point)=>{assert.equal(slot,0xbc);assert.deepEqual([point.field0,point.field4],[10,20]);return 21;};
+ f.reaction();assert.deepEqual(f.goals,[[5,99,0,-1,-1,null,null]]);assert.deepEqual(f.trace.slice(0,2),[[0x7ec],[0x6c0,f.target]]);cursorBalanced(f);
+});
+
+test('cursor event47 preserves held target gates, Goal28 priorities and AL arithmetic',()=>{
+ for(const kind of ['held-first','held-second','ordinary','timid','existing','cat']){const f=cursorFixture(47),virtual=f.world.invokeNativePetEventDispatchVirtual,manager=f.world.invokeNativePetUpdateGoalManagerVirtual;let rolls=0;
+ if(kind==='held-first')f.actor.execution.field4b1c=f.target;if(kind==='held-second')f.actor.execution.field4b2c=f.target;
+ f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{if(slot===0x18c)return kind==='cat'?0:1;if(slot===0x2b8){rolls++;if(rolls===1)return ['timid','existing','cat'].includes(kind)?1:0;assert.deepEqual(args,[kind==='cat'?50:80]);return kind==='cat'?257:256;}return virtual(a,t,slot,...args);};
+ f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot,...args)=>{if(slot===8){assert.deepEqual(args,[28,f.target,0,0]);return kind==='existing'?{}:null;}if(slot===0x10)assert.equal(ring(f.head),1);return manager(a,m,t,slot,...args);};
+ f.reaction();assert.deepEqual(f.goals,kind.startsWith('held')?[]:[[28,['timid','cat'].includes(kind)?75:98,123,kind==='cat'?1:27,0,null,f.target]],kind);cursorBalanced(f);}
+});
+
+test('cursor native failure unwinds both selected and Goal references; host failure retains its prefix',()=>{
+ for(const native of [true,false]){const f=cursorFixture(49),links=createNativeReferenceLink(f.world),virtual=f.world.invokeNativePetEventDispatchVirtual,error=Object.assign(Error('insertion'),native?{nativeCode:6}:{});f.target.execution={field3d50:{field0:{address:0x5bf1ec}}};
+ f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{if(slot===0x424){links.assign(args[0],f.target);return 0;}return virtual(a,t,slot,...args);};
+ f.world.getNativeNullSprite=()=>f.target;f.world.invokeNativePetUpdateGoalManagerVirtual=()=>{assert.equal(ring(f.head),3);throw error;};
+ assert.throws(f.reaction,e=>e===error);assert.equal(ring(f.head),native?0:3);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}
+});
+
+
+test('cursor retirement uses the original per-arm EH state and never retries disarmed goals',()=>{
+ for(const id of [47,49,50,51]){const f=cursorFixture(id),error=Object.assign(Error('retire'),{nativeCode:6}),virtual=f.world.invokeNativePetEventDispatchVirtual,manager=f.world.invokeNativePetUpdateGoalManagerVirtual;let attempts=0;
+ if(id===49)f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{if(slot===0x424){createNativeReferenceLink(f.world).assign(args[0],f.target);return 0;}return virtual(a,t,slot,...args);};
+ f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot,...args)=>{if(slot===0x10){const ref=args[0].field40.fielde4;ref.field4={set field8(value){attempts++;if(attempts===1)throw error;}};return;}return manager(a,m,t,slot,...args);};
+ assert.throws(f.reaction,e=>e===error);assert.equal(attempts,id===49||id===50?1:2);cursorBalanced(f);}
+});

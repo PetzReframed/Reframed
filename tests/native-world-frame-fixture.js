@@ -15,7 +15,7 @@ import {createNativeWorldUpdate} from '../web/native-world-update.js';
 
 // Caller-owned automatic bytes; original constructors initialize their fields.
 export function installNativeWorldFrameScratch(world) {
-  for(const name of ['GoalManagerRequest','PetLocomotion','SurfaceFill','SurfaceBlit','PetSocial','SocialRectangle','WorldFrameOutput','FramePublication','FrameActorDrawing','BallzDrawing','BallzLineDrawing','SurfaceLine','BallzPen','BallzPaint','BallzWhiskers','WhiskerLine','BallzIris','ClippedCircle','FilledCircle','ThinCircle','ThickCircle','CircleTexture','HighlightCircle','BallzDrawOrder'])world[`getNative${name}StackBytes`]=size=>new Uint8Array(size).fill(0xa5);
+  for(const name of ['SurfaceBrightness','GoalManagerRequest','PetLocomotion','SurfaceFill','SurfaceBlit','PetSocial','SocialRectangle','WorldFrameOutput','FramePublication','FrameActorDrawing','BallzDrawing','BallzLineDrawing','SurfaceLine','BallzPen','BallzPaint','BallzWhiskers','WhiskerLine','BallzIris','ClippedCircle','FilledCircle','ThinCircle','ThickCircle','CircleTexture','HighlightCircle','BallzDrawOrder'])world[`getNative${name}StackBytes`]=size=>new Uint8Array(size).fill(0xa5);
   // Explicit automatic-storage bytes for the autonomous goal/plan path. Native
   // constructors and callees initialize their own fields in these shared views.
   for(const name of [
@@ -34,12 +34,12 @@ export function installNativeWorldFrameScratch(world) {
    'GoalRunAroundFilter','GoalPutToBedFilter','PetFetchPartner','GoalPushWithNoseFilter',
    'PetPlaySelection','PetPlayTargets','PetChewSelection','PersonalityPreferredTarget','SpriteHolderQuery',
    'PetTargetGate','PetCaseOpen','GoalLureMouseFilter','GoalMarkTerritoryFilter',
-   'PetFoodPreference','GoalFierceInfantFilter','PetGoalTargetConfig','PetGoalTargetInfo',
+   'State11Actions','State11','PetCaseZSort','SocialApproach','TugGoal','PetFoodPreference','GoalFierceInfantFilter','PetGoalTargetConfig','PetGoalTargetInfo',
    'PetGoalTargetReadiness','PersonalityAffinity','GoalChewFilter','GoalChaseFilter',
    'GoalClimbFilter','GoalCursorAffection','GoalBuryFilter','GoalLedgeFilter',
    'GoalCandidateFilter','GoalManagerCandidates','PersonalityWillingness',
    'GoalManagerSelection','PetGoalPause','ScriptSpriteAttachment',
-   'PetVocalization','SoundWave','WaveConversion',
+   'PetVocalization','SoundWave','WaveConversion','PetPeerReaction','WorldAdmissionPrelude','PetGoalSocialFilter',
   ])world[`getNative${name}StackBytes`]=size=>new Uint8Array(size).fill(0xa5);
   world.getNativeSoundPlaybackFxScratch=(_actor,size)=>new Uint8Array(size).fill(0xa5);
   world.getNativeWorldSceneOrderScratch=size=>new Uint8Array(size).fill(0xa5);

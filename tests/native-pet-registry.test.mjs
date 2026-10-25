@@ -1,3 +1,6 @@
+import {createNativeActorStorage} from '../web/native-actor-storage.js';
+import {createNativePetConstruction,NATIVE_PET_CONSTRUCTION_VTABLES} from '../web/native-pet-construction.js';
+import {NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE} from '../web/native-reference-link.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativePetRegistry} from '../web/native-pet-registry.js';
@@ -78,4 +81,19 @@ test('registry descriptor append constructs real defaults and growth copies all1
 });
 test('registry info growth relinks actual PetzInfo head, retires old references and never destroys pointee',()=>{
  const f=fixture();f.api.constructInfos();const info=constructNativePetzInfo(f.world.allocateNativePetConstruction(0x5bc88),f.world),a=f.api.appendInfo();f.api.assignInfo(a,info);assert.equal(info.field1408.field4,a);const old=f.world.global66aa10,b=f.api.appendInfo(),rows=f.api.infoRows();assert.equal(rows[0].fieldc,info);assert.equal(b.fieldc,null);assert.equal(info.field1408.field4,rows[0]);assert.equal(info.field1408.field8,rows[0]);assert.throws(()=>f.heap.bytes(old));f.api.assignInfo(b,info);assert.equal(info.field1408.field4,b);f.api.destroyInfos();assert.equal(info.field1408.field4,info.field1408);assert.equal(info.field1408.field8,info.field1408);assert.ok(f.heap.bytes(info).length>=0x5bc88);
+});
+
+
+test('roster-first heap table identity survives later actual Pet and PetzInfo construction',()=>{
+ const f=fixture();f.api.constructInfos();f.api.appendInfo(null);
+ const roster=f.api.infoRows()[0];assert.equal(roster.field0,NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE);
+ Object.assign(f.world,{nextUnixTime:()=>123,nextRandom:()=>20,getNativeNullSprite:()=>null});
+ const actor=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet');
+ createNativePetConstruction(actor,f.world).construct(1);
+ const reference=actor.execution.field4b58,info=actor.execution.field4b64;
+ assert.equal(reference.field0,NATIVE_PET_CONSTRUCTION_VTABLES.petzInfoReference);
+ assert.equal(reference.field0,roster.field0);assert.equal(reference.fieldc,info);
+ assert.equal(info.field1408.field4,reference);assert.equal(info.field1408.field8,reference);
+ createNativeReferenceLink(f.world).unlink(reference);
+ assert.equal(reference.fieldc,null);assert.equal(info.field1408.field4,info.field1408);
 });

@@ -1,3 +1,5 @@
+import {nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativePettingCursor, NATIVE_PETTING_CURSOR_COMMANDS as commands }
@@ -205,3 +207,5 @@ test("all reached callbacks are synchronous, and construction is lazy", () => {
   f.manager.field128 = -1;
   assert.throws(() => f.api.setPettingCursorState(f.manager, 0), /synchronous/);
 });
+
+test('suppression defaults read live grabbed reference and native Brush adjective without cached ownership',()=>{const f=fixture();delete f.world.getPettingHeldSprite;const table=nativeFamilyRoomToyTables(NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/Blue Dog Brush.toy')).root,brush={execution:{field0:table,field3acc:6}};f.world.global66a088={fieldc:brush};assert.equal(f.api.isPettingCursorFeedbackSuppressed(),true);f.world.global66a088.fieldc=null;assert.equal(f.api.isPettingCursorFeedbackSuppressed(),false);f.world.global66a094=brush;assert.equal(f.api.isPettingCursorFeedbackSuppressed(),true);});

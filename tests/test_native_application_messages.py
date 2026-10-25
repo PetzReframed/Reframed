@@ -23,3 +23,9 @@ class ApplicationMessageEvidence(unittest.TestCase):
   import struct
   p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
   self.assertEqual(struct.unpack('<I',p.get_data(0x5b70f0+0x1c-0x400000,4))[0],0x519180)
+
+ def test_directory_watcher_resume_complete_body_and_setevent_import(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  self.assertEqual(sha256(p.get_data(0x42d0,32)).hexdigest(),'4939ec69bcad224c1bad133856318e6cb6e0aa4a9495034b2e561a357ce88ac7')
+  names={i.address:i.name for d in p.DIRECTORY_ENTRY_IMPORT for i in d.imports}
+  self.assertEqual(names[0x5a71f0],b'SetEvent')

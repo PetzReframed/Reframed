@@ -19,3 +19,28 @@ class MouseActivationSource(unittest.TestCase):
    for slot,target in [(0xe4,0x4b2670),(0xe8,0x4b2670),(0xd0,0x4ad550)]:self.assertEqual(struct.unpack('<I',data(table+slot,4))[0],target)
   self.assertEqual(data(0x4b2670,3),bytes.fromhex('32c0c3'))
   self.assertEqual(data(0x4ad550,7),bytes.fromhex('8d8180060000c3'))
+  for slot,target in [(0x68,0x420c90),(0x18c,0x4206c0)]:self.assertEqual(struct.unpack('<I',data(0x5b7124+slot,4))[0],target)
+  self.assertEqual(data(0x420c90,7),bytes.fromhex('8a81c8010000c3'))
+  self.assertEqual(data(0x4206c0,14),bytes.fromhex('8b4424048b8481c43a0000c20400'))
+  for slot,target in [(0x318,0x4b5130),(0x348,0x4b57e0),(0x34c,0x4b58b0),(0x350,0x4b5910),(0x364,0x4b5e80),(0x368,0x4b5ed0)]:self.assertEqual(struct.unpack('<I',data(0x5b7124+slot,4))[0],target)
+  self.assertEqual(struct.unpack('<I',data(0x5b70bc+8,4))[0],0x45b580)
+  self.assertEqual(data(0x45b580,4),bytes.fromhex('8b4104c3'))
+  for slot,target in [(0x4b0,0x4cc2f0),(0x2b8,0x420b90)]:self.assertEqual(struct.unpack('<I',data(0x5b7124+slot,4))[0],target)
+  self.assertEqual(hashlib.sha256(data(0x4cc2f0,109)).hexdigest(),'f8b1ab6c0b9f41d0bf5dde0a8549e74224fff50812ffc7e293a4a35a0368ae1a')
+  self.assertEqual(hashlib.sha256(data(0x420b90,31)).hexdigest(),'11283bf46193a66e2586befb6d8e2cb6619007f64abe88160e4837a97864b0fb')
+  self.assertEqual(data(0x5a89e8,8),struct.pack('<d',0.01))
+  self.assertEqual(data(0x5a9540,8),struct.pack('<d',1.0))
+
+  for start,end,digest in [(0x52d350,0x52dda9,"cf0e4ac568b52d96db2ad682bee618f10706de5dfe0ac837e0ec8523f26d1f17"),(0x52ddb0,0x52de48,"585ac03d2f28fdc81163ced35e742875d05bd09540eef97e8dc257c4d9bfed1f"),(0x52e480,0x52e4a0,"ef2b9d9833ec135c2d15e56e150104ce11a985119cdfaa5af6604095ff2071e2"),(0x4caeb0,0x4caed6,"2168ba8b03d47d1578f4d04305a0dff05a750f2a6ae1a75cf4444c4e262c0ec1")]:self.assertEqual(hashlib.sha256(data(start,end-start)).hexdigest(),digest)
+  for slot,target in [(0x49c,0x52d350),(0x4b4,0x4caeb0)]:self.assertEqual(struct.unpack("<I",data(0x5b7124+slot,4))[0],target)
+
+  self.assertEqual(struct.unpack("<I",data(0x5b7124+0x84,4))[0],0x47e820)
+
+  for slot,target in [(0xc4,0x480cb0),(0xc8,0x480ba0)]:self.assertEqual(struct.unpack("<I",data(0x5b7124+slot,4))[0],target)
+
+  self.assertEqual(struct.unpack("<I",data(0x5b7124+0x21c,4))[0],0x420960)
+  self.assertEqual(data(0x420960,7),bytes.fromhex("8b81383c0000c3"))
+
+  # Canonical inherited Character pickup and its actual Mouse child defaults.
+  for slot,target in [(0x394,0x4b6c90),(0x354,0x4b59e0),(0x358,0x4b5b60),(0x328,0x4b5490),(0x100,0x420d10),(0x3a0,0x4b6ee0),(0xfc,0x47f200),(0x104,0x47f3a0),(0x220,0x4a86e0),(0x280,0x420b60),(0x288,0x420b80),(0x2b0,0x4cfdc0),(0x48,0x4207b0),(0x4c,0x4a7d00)]:self.assertEqual(struct.unpack("<I",data(0x5b7124+slot,4))[0],target)
+  for slot in [0x28,0x2c]:self.assertEqual(struct.unpack("<I",data(0x5b70f0+slot,4))[0],0x4a7e00)

@@ -4,12 +4,13 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeReferenceLink,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE} from './native-reference-link.js';
 import {createNativeGoalGiftFilter} from './native-goal-gift-filter.js';
 import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
+import {createNativePetActionMapping} from './native-pet-action-mapping.js';
 //Pet+880574ea0..57500d: a retained character candidate competes with the
 //captured cursor only after both readiness checks;760+8 is read as a DWORD.
 export function createNativePetFetchPartner(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native fetch partner requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native fetch partner requires synchronous ${n}.`);return r;};
  const nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0,known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),child=createNativeGoalGiftFilter(world).child;
- const v=(a,s,...args)=>s===0x424&&world.invokeNativeGoalCandidateOwnerVirtual===undefined?createNativeScriptSpriteSelection(world).invoke(a,a.execution.field0,s,...args):child(a,a.execution.field0,s,...args);
+ const v=(a,s,...args)=>world.invokeNativeGoalCandidateOwnerVirtual===undefined&&s===0x2b8?createNativePetActionMapping(world).invoke(a,a.execution.field0,s,...args):s===0x424&&world.invokeNativeGoalCandidateOwnerVirtual===undefined?createNativeScriptSpriteSelection(world).invoke(a,a.execution.field0,s,...args):child(a,a.execution.field0,s,...args);
  function select(actor){
   const heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativePetFetchPartnerStackBytes',32);if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==32)throw Error('Native fetch partner requires32-byte shared scratch.');
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw);for(const n of[0,4,8,12])views.pointers.add(n);const ref=views.record(0,16),info=views.record(16,16),links=createNativeReferenceLink(world);ref.field4=ref;ref.field8=ref;ref.fieldc=null;ref.field0=NATIVE_CHARACTER_REFERENCE_LINK_VTABLE;

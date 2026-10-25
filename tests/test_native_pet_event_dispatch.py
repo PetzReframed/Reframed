@@ -11,3 +11,32 @@ class PetEventDispatchEvidence(unittest.TestCase):
   for row,p,_ in audit.modules():
    imports={s.address:s.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for s in d.imports};address=struct.unpack('<I',p.get_data(row['vtableRva']+0x794,4))[0];code=p.get_data(address-0x10000000,6);self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(audit.exports[imports[struct.unpack('<I',code[2:])[0]]][1],0x4ffea0)
    address=struct.unpack('<I',p.get_data(row['vtableRva']+0x7b0,4))[0];code=p.get_data(address-0x10000000,6);self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(audit.exports[imports[struct.unpack('<I',code[2:])[0]]][1],0x501460)
+
+ def test_target_reaction_complete_body_unwind_and_all32_imports(self):
+  from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
+  NativeBreedStartupValuesTests.setUpClass();audit=NativeBreedStartupValuesTests();e=audit.exe
+  self.assertEqual(hashlib.sha256(e.get_data(0x1037f0,0x34d)).hexdigest(),'136c6ec4e48d70701e6161f3de40cc4471e02f56c914af0364553bd5abd89ec3')
+  self.assertEqual(hashlib.sha256(e.get_data(0x19d4d0,0x37)).hexdigest(),'1c6d1e41c1edd6f2da72d582a98023dd1c4cb642e1f15aafcdf2e8fb0d846778')
+  self.assertEqual(struct.unpack('<10I',e.get_data(0x1e1818,40)),(0xffffffff,0x59d4d0,0,0x59d4db,0xffffffff,0x59d4e6,0xffffffff,0x59d4f1,0xffffffff,0x59d4fc))
+  self.assertEqual(e.get_data(0x103f90,17),bytes.fromhex('8b490c8b54240433c03bca0f94c0c20400'))
+  for table in [0x5b7e28,0x5b88c0,0x5b92d8]:
+   for slot,target in [(0x7d8,0x5037f0),(0x414,0x4b8ca0)]:self.assertEqual(struct.unpack('<I',e.get_data(table+slot-0x400000,4))[0],target)
+  for row,p,_ in audit.modules():
+   imports={symbol.address:symbol.ordinal for directory in p.DIRECTORY_ENTRY_IMPORT for symbol in directory.imports}
+   for slot,target in [(0x7d8,0x5037f0),(0x414,0x4b8ca0)]:
+    with self.subTest(module=row['name'],slot=slot):
+     address=struct.unpack('<I',p.get_data(row['vtableRva']+slot,4))[0];code=p.get_data(address-0x10000000,6)
+     self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(audit.exports[imports[struct.unpack('<I',code[2:])[0]]][1],target)
+
+ def test_cursor_reaction_complete_body_switch_and_exception_ownership(self):
+  from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
+  NativeBreedStartupValuesTests.setUpClass();e=NativeBreedStartupValuesTests.exe
+  self.assertEqual(hashlib.sha256(e.get_data(0x101460,0x951)).hexdigest(),'3f983254df4cf92457d8a37e292c74f52a5954cd277daf7bf0ce92355b5b1a0b')
+  self.assertEqual(struct.unpack('<5I',e.get_data(0x101db4,20)),(0x50149e,0x501d96,0x501702,0x501ae9,0x501bfd))
+  self.assertEqual(hashlib.sha256(e.get_data(0x101dd0,16)).hexdigest(),'43cc82e1ce6c2113c5b4fe7f2930d0d64851bcbd36284f102417a0be6191a502')
+  self.assertEqual(hashlib.sha256(e.get_data(0x19d1d0,0xaf)).hexdigest(),'4dd1243e7019b05c9b1ae5c91a952a9eee493f49012db09ff2e37305b0b39fa4')
+  self.assertEqual(struct.unpack('<8I',e.get_data(0x1e1518,32)),(0x19930520,15,0x5e1538,0,0,0,0,0))
+  targets=[0x59d1d0,0x59d1db,0x59d1e6,0x59d1f1,0x59d1fc,0x59d207,0x59d212,0x59d21d,0x59d228,0x59d233,0x59d23e,0x59d249,0x59d254,0x59d25f,0x59d26a]
+  states=[0xffffffff]*7+[6]*4+[0xffffffff]*4
+  self.assertEqual(struct.unpack('<30I',e.get_data(0x1e1538,120)),tuple(v for pair in zip(states,targets) for v in pair))
+  self.assertEqual(e.get_data(0x23b2b0,8),b'Nursery'+bytes([0]))

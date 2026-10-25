@@ -1,6 +1,6 @@
 import { createNativeActorStorage, createNativeHeapRecordViews } from './native-actor-storage.js';
 import { createNativeAlpoConstruction } from './native-alpo-construction.js';
-import { NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE, createNativeReferenceLink } from './native-reference-link.js';
+import { NATIVE_ADOPTION_REFERENCE_TABLE,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE, createNativeReferenceLink } from './native-reference-link.js';
 
 // Sprite_Adpt4dd0f0..4dd27d and static reference4df120..4df136.
 // Construction does not run InitAdpt4dd400 or ENV RealInitArea10002820.
@@ -9,7 +9,7 @@ const environmentTables = new WeakMap(), knownEnvironmentRoots = new WeakSet();
 const ENV_SHA256 = '45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6';
 export const NATIVE_ADOPTION_SPRITE_TABLES = Object.freeze({
   root: table(0x5b9e98), update: table(0x5b9e64), member: table(0x5b9e54),
-  head: table(0x5b9e44), reference: table(0x5ba188),
+  head: table(0x5b9e44), reference: NATIVE_ADOPTION_REFERENCE_TABLE,
   vb: Object.freeze({ address: 0x5ba17c, field0: -0x130, field4: 0x3bf0 }),
   updateVb: Object.freeze({ address: 0x5ba174, field0: -4, field4: 0x8ec }),
 });

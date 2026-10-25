@@ -1,0 +1,63 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {createNativeHostObjectSaving} from '../web/native-host-object-saving.js';
+import {createNativeOptionStorage} from '../web/native-option-storage.js';
+import {createNativeOptionWriting} from '../web/native-option-writing.js';
+import {createBrowserOptionPlatform} from '../web/browser-option-platform.js';
+import {createNativeFamilyRoomToyConstruction} from '../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
+const str=s=>new TextEncoder().encode(s+'\0');
+function fixture(){
+ const stored=new Map(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),platform=createBrowserOptionPlatform({namespace:'host-test',storage:{getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,v)}});
+ const shell={flag2c:1,field30:1},ssv={flag10:0},world={...heap.hostServices,...platform.hostServices,getShlGlobals:()=>shell,getNativeShellGlobalStorage:()=>({global668a84:ssv}),getNativeHostSaveStackBytes:n=>new Uint8Array(n).fill(0xa5)};
+ const options=createNativeOptionStorage(world);world.global6658d0=options.initialize(heap.registerStaticStorage(new Uint8Array(0x3000)));
+ const raw=world.allocateNativePetConstruction(0x120),v=createNativeHeapRecordViews(heap,raw);v.pointers.add(0x110);
+ const host=v.record(0,0x120,{bytes:[8,0x109]});Object.defineProperty(host,'flag8',{get:()=>host.field8,set:x=>host.field8=x});Object.defineProperty(host,'flag109',{get:()=>host.field109});v.embed(host,'field9',heap.bytes(raw,9,256));host.field9.fill(0);host.field9.set(str('Room'));host.flag8=1;host.field109=0;host.field110=null;host.field114=0;
+ const events=[];world.invokeNativeSceneCandidateActorVirtual=(a,t,slot)=>{assert.equal(slot,0x68);return 0;};world.invokeUnknownNativeGoalTargetTypes=(a,t,slot)=>{assert.equal(slot,0x20);return 1;};
+ world.invokeNativeHostSaveVirtual=(a,t,slot,index)=>{events.push([a,slot,index]);if(slot===0x178)return a.eligible??1;if(slot===0x28)return{field0:11,field4:22,field8:33,fieldc:44};assert.equal(slot,0x18c);return index*7;};
+ function children(rows){const slots=world.allocateNativePetConstruction(rows.length*4);rows.forEach((row,i)=>heap.writePointer(slots,i*4,row));host.field110=slots;host.field114=rows.length;}
+ const actor=(id=7)=>({execution:{field0:{address:id},field3896:str('toy.toy'),field3696:str('Display'),field399c:123,field3694:0x1234,field39a8:0}});
+ const read=(name,size)=>{const out=new Uint8Array(size);return options.read(world.global6658d0,`Host Room's ${name}`,out,size,3,1)?out:null;};
+ return{heap,world,shell,ssv,host,events,children,actor,read,platform,api:createNativeHostObjectSaving(world),writer:createNativeOptionWriting(world)};
+}
+test('Host saving applies original gates but still allocates and retires both empty vectors',()=>{
+ for(const gate of ['host','shell','ready','running','ssv']){const f=fixture();if(gate==='host')f.host.flag8=0;if(gate==='shell')f.world.getShlGlobals=()=>null;if(gate==='ready')f.shell.flag2c=0;if(gate==='running')f.shell.field30=0;if(gate==='ssv')f.ssv.flag10=1;
+  f.writer.write(f.world.global6658d0,"Host Room's ListSize",Uint8Array.of(9,0,0,0),4,3);const before=f.heap.diagnostics().heapAllocations;f.api.save(f.host,1);assert.equal(f.read('ListSize',4)[0],9);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);assert.deepEqual(f.events,[]);
+ }
+});
+test('false low-byte persistence removes both saved keys through browser registry and leaves unrelated values',()=>{
+ const f=fixture();for(const name of ['ListSize','AlpoInfo','OnceOnly'])f.writer.write(f.world.global6658d0,`Host Room's ${name}`,Uint8Array.of(9),1,3);
+ f.api.save(f.host,256);assert.equal(f.read('ListSize',1),null);assert.equal(f.read('AlpoInfo',1),null);assert.equal(f.read('OnceOnly',1)[0],9);assert.equal(f.platform.diagnostics().openKeys,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('populated Host writes two exact native AlpoInfo rows, excludes flagged/ineligible toys and balances temporaries',()=>{
+ const f=fixture(),a=f.actor(),b=f.actor(8),skip=f.actor(9),denied=f.actor(10);skip.execution.field39a8=0x200;denied.eligible=0;f.children([a,skip,denied,b]);const before=f.heap.diagnostics().heapAllocations;
+ f.api.save(f.host,1);assert.equal(new DataView(f.read('ListSize',4).buffer).getInt32(0,true),2);
+ const bytes=f.read('AlpoInfo',0x568);for(const at of [0,0x2b4]){const d=new DataView(bytes.buffer,at,0x2b4);assert.deepEqual(bytes.subarray(at,at+8),str('toy.toy'));assert.equal(d.getInt32(0x208,true),123);assert.equal(d.getUint16(0x20c,true),0x1234);assert.equal(d.getUint16(0x20e,true),0);assert.deepEqual([0x210,0x214,0x218,0x21c].map(o=>d.getInt32(o,true)),[11,22,33,44]);assert.equal(d.getInt32(0x2b0,true),252);}
+ assert.equal(f.events.filter(e=>e[1]===0x18c).length,74);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.platform.diagnostics().openKeys,0);
+});
+test('snapshot preserves native alignment bytes and reloads the actor virtual table for each property',()=>{
+ const f=fixture(),actor=f.actor(),row=new Uint8Array(0x2b4).fill(0xa5),first=actor.execution.field0,second={address:77};let properties=0;
+ f.world.invokeNativeHostSaveVirtual=(a,t,slot,i)=>{if(slot===0x28){assert.equal(t,first);a.execution.field0=second;return{field0:0,field4:1,field8:2,fieldc:3};}assert.equal(t,second);assert.equal(slot,0x18c);properties++;return -i;};f.api.snapshot(row,actor);assert.deepEqual([...row.subarray(0x20e,0x210)],[0xa5,0xa5]);assert.equal(properties,37);
+});
+test('native snapshot failure frees both vectors; host contract errors retain the reached allocation prefix',()=>{
+ for(const native of [true,false]){const f=fixture(),actor=f.actor();f.children([actor]);const before=f.heap.diagnostics().heapAllocations,error=Object.assign(Error('snapshot'),native?{nativeCode:5}:{}),invoke=f.world.invokeNativeHostSaveVirtual;
+  f.world.invokeNativeHostSaveVirtual=(a,t,slot,...args)=>{if(slot===0x18c)throw error;return invoke(a,t,slot,...args);};assert.throws(()=>f.api.save(f.host,1),e=>e===error);assert.equal(f.heap.diagnostics().heapAllocations,before+(native?0:2));assert.equal(f.heap.stackDiagnostics().frames,native?0:1);assert.equal(f.read('ListSize',4),null);
+ }
+});
+
+test('constructed Brush saves live inline bounds and all native properties without virtual substitutes',()=>{
+ const f=fixture(),module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/Blue Dog Brush.toy');
+ const actor=createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3c74),module),s=actor.execution;
+ delete f.world.invokeNativeHostSaveVirtual;
+ s.field3896.fill(0);s.field3896.set(str('Blue Dog Brush.toy'));s.field3696.fill(0);s.field3696.set(str('Brush'));s.field399c=17;s.field3694=42;s.field39a8=0;s.flag366a=1;
+ [s.field140,s.field144,s.field148,s.field14c]=[-15,4,86,124];
+ for(let i=0;i<37;i++)s[`field${(0x3ac4+i*4).toString(16)}`]=-i*9;
+ f.children([actor]);const before=f.heap.diagnostics().heapAllocations;f.api.save(f.host,1);
+ const row=new DataView(f.read('AlpoInfo',0x2b4).buffer);
+ assert.deepEqual([0x210,0x214,0x218,0x21c].map(o=>row.getInt32(o,true)),[-15,4,86,124]);
+ for(let i=0;i<37;i++)assert.equal(row.getInt32(0x220+i*4,true),(-i*9)|0);
+ assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);
+ s.flag366a=0;f.api.save(f.host,1);assert.equal(f.read('AlpoInfo',0x2b4),null);
+ s.field0={...s.field0};assert.throws(()=>f.api.save(f.host,1),/invokeNativeHostSaveVirtual/);
+});

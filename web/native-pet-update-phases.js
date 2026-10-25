@@ -1,3 +1,4 @@
+import {createNativeAreaLookup} from './native-area-lookup.js';
 import { createNativeSceneMembership } from "./native-scene-membership.js";
 import { randomSample } from "./goal-selection.js";
 import { nativeBallScreenPoint } from "./eyelids.js";
@@ -74,6 +75,7 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
   const read = name => integer(state()[name], name);
   const machineState = () => integer(object(actor.stateMachine, "stateMachine").field4, "stateMachine.field4");
   const invoke = (name, ...args) => {
+    if(name==='findPetUpdateScene'&&world[name]===undefined&&world.global66a810!==undefined)return createNativeAreaLookup(world).find(world.global66a810,args[1]);
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name](...args);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
@@ -318,8 +320,17 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     if (((count - 1) | 0) > 0) {
       const bytes = ((count + 0xfffffff) << 4) >>> 0;
       // memmove must snapshot the overlapping source before ANY destination write.
-      const source = Array.from({ length: bytes / 4 }, (_, i) => historyItem(storage, i));
-      source.forEach((value, i) => historyWrite(storage, i + 4, value));
+      const memory = nativeRuntimeMemoryFor(storage);
+      const raw = memory && storage instanceof Uint8Array && memory.owner(storage) === storage ? memory.bytes(storage) : null;
+      if (raw && raw.length >= bytes + 16) {
+        //The native memmove has no callbacks. Copying the checked shared bytes
+        //preserves overlap without thousands of temporary DWORD views.
+        Uint8Array.prototype.copyWithin.call(raw, 16, 0, bytes);
+      } else {
+        //Keep observable nonshared access and diagnostic partial-write order.
+        const source = Array.from({ length: bytes / 4 }, (_, i) => historyItem(storage, i));
+        source.forEach((value, i) => historyWrite(storage, i + 4, value));
+      }
     }
     for (let i = 0; i < 4; i++) historyWrite(storage, i, 0);
     const destination = state().field3ba0;

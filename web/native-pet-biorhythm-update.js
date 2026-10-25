@@ -68,7 +68,7 @@ export function createNativePetBiorhythmUpdate(world) {
     if(slot===8)return updateTrait(t);
     if(slot===12)return integer(t.field4);
     if(slot===16)return setTrait(t,args[0]);
-    if(slot===20){const captured=t.field0;return traitVirtual(t,captured,16,(integer(t.field4)+integer(args[0]))|0);}
+    if(slot===20||slot===24){const value=integer(t.field4),captured=t.field0,delta=integer(args[0]);return traitVirtual(t,captured,16,(slot===20?value+delta:value-delta)|0);}
     fail('recovered trait virtual');
   }
   function updatePersonality(p){

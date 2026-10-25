@@ -41,7 +41,7 @@ test('nearby pet notification precedes timestamp storage and reloads tick after 
   f.world.invokeNativePetSocialVirtual = (...args) => { original(...args); f.shell.field368 = 77; };
   f.api.handleSocialAwareness(f.pet);
   assert.equal(f.events.length, 1); assert.equal(f.events[0][2], 0x790);
-  assert.deepEqual(f.events[0].slice(3), [19, null]);
+  assert.deepEqual(f.events[0].slice(3), [19, null, f.other]);
   assert.equal(f.api.timestamp(f.pet, 101), 77);
   f.api.handleSocialAwareness(f.pet); assert.equal(f.events.length, 1);
 });

@@ -45,3 +45,10 @@ class TargetTypesEvidence(unittest.TestCase):
    a=struct.unpack('<I',p.get_data(t+0x188,4))[0];raw=p.get_data(a-0x10000000,6)
    if t==0x5e34:self.assertEqual(exports[imports[struct.unpack('<I',raw[2:])[0]]],0x4dd280)
    else:self.assertEqual(raw[:5],bytes.fromhex('66b8d100c3'))
+
+ def test_mouse_and_banner_canonical_queries(self):
+  exe=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  for table in [0x5b7124,0x5b60a0]:
+   for slot,target in [(0x10,0x4b2670),(0x1c,0x4cfdb0 if table==0x5b7124 else 0x4b2670),(0x20,0x4b2670),(0x188,0x4cae90 if table==0x5b7124 else 0x4b3ec0),(0x214,0x420940),(0x260,0x4b2670),(0x264,0x4b2670),(0x26c,0x420b10),(0x270,0x420b30)]:self.assertEqual(struct.unpack('<I',exe.get_data(table+slot-0x400000,4))[0],target)
+  self.assertEqual(exe.get_data(0xcae90,5),bytes.fromhex('66b82c01c3'))
+  self.assertEqual(exe.get_data(0xb3ec0,5),bytes.fromhex('66b86500c3'))

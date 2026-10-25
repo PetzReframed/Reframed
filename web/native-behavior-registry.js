@@ -1,3 +1,4 @@
+import {isNativeFamilyRoomBehaviorTable,createNativeFamilyRoomBehaviorRegistration} from './native-family-room-behavior-registration.js';
 import { NATIVE_BEHAVIOR_REGISTRY_DATA } from "./native-behavior-registry-data.js";
 import { createNativeHeapRecordViews } from "./native-actor-storage.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
@@ -82,7 +83,7 @@ function cloneDefault(world, kind, row, randomValue) {
   }
   return entry;
 }
-export function initializeNativeBehaviorRegistryStorage(world) {
+export function initializeNativeBehaviorRegistryStorage(world, registerExit = false) {
   if (states.has(world)) fail("one initialization per world lifetime");
   const state = { released: false };
   states.set(world, state);
@@ -96,6 +97,7 @@ export function initializeNativeBehaviorRegistryStorage(world) {
     view.field0 = null; view.field4 = 0; view.field8 = 0;
     const allocation = allocate(world, 0);
     view.field0 = allocation === null ? null : nativeRuntimeMemoryFor(allocation).pointerWords(allocation);
+    if(registerExit)call(world, "registerNativeExitHandler", ()=>retireNativeBehaviorRegistryStorage(world,kind));
   }
   return state;
 }
@@ -146,7 +148,8 @@ export function clearNativeBehaviorRegistries(world) {
     for (let i = 0; i < count; i++) {
       const entry = storage[i];
       if (entry === null) continue;
-      if (!known.has(entry.field0?.address)) call(world, "callNativeBehaviorDescriptorVirtual", entry, 0, 1);
+      if (isNativeFamilyRoomBehaviorTable(entry.field0) && world.callNativeBehaviorDescriptorVirtual === undefined) createNativeFamilyRoomBehaviorRegistration(world).invoke(entry, 0, 1);
+      else if (!known.has(entry.field0?.address)) { if (world.callNativeBehaviorDescriptorVirtual === undefined) fail(`callNativeBehaviorDescriptorVirtual (${kind}[${i}], table ${entry.field0?.address?.toString(16) ?? (entry.field0?.module ? entry.field0.module.container + ':' + entry.field0.rva?.toString(16) : String(entry.field0))}, receiver ${entry?.constructor?.name ?? typeof entry})`); call(world, "callNativeBehaviorDescriptorVirtual", entry, 0, 1); }
       else {
         // All default descriptor deleting destructors reach 51af50/4f6850.
         entry.field0 = reference(tables, 0x5b9cc0);
@@ -174,4 +177,18 @@ export function releaseNativeBehaviorRegistries(world) {
     }
   }
   states.get(world).released = true;
+}
+
+//50bb50/50bbc0/50bc30: loader-zero66b0b8 gates each static vector exit.
+//Descriptor Clear50bdf0 runs earlier; these exits own only vector backing.
+export function retireNativeBehaviorRegistryStorage(world,kind){
+ const bit={goal:1,plan:2,action:4}[kind];if(bit===undefined)fail('canonical static vector kind');
+ const guard=world.global66b0b8;if(!Number.isInteger(guard))fail('loader byte global66b0b8');if(guard&bit)return;
+ const target=vector(world,kind),old=target.field0;world.global66b0b8=guard|bit;
+ if(old!==null&&old!==0){call(world,'freeNativePetConstruction',old);target.field0=null;}
+}
+export function initializeNativeBehaviorRegistryLifetime(world,memory){
+ if(Object.hasOwn(world,'global66b0b8'))fail('unclaimed behavior CRT guard');
+ const guard=memory.registerStaticStorage(new Uint8Array(1));Object.defineProperty(world,'global66b0b8',{enumerable:true,get:()=>guard[0],set:value=>{guard[0]=value;}});
+ return initializeNativeBehaviorRegistryStorage(world,true);
 }

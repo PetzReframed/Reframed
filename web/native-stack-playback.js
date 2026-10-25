@@ -1,3 +1,4 @@
+import {createNativeSpatialCommands,NATIVE_SPATIAL_OPCODES} from './native-spatial-commands.js';
 import {createNativeGazeCommands,NATIVE_GAZE_OPCODES} from './native-gaze-commands.js';
 import {createNativeStackEffects} from './native-stack-effects.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -218,6 +219,12 @@ export function createNativeStackCommandStep(actor, world) {
         call("moveStackPlaybackRectBall", resources, context, ball);
         call("saveStackPlaybackReference", 0);
         continue; // An alignment frame does NOT yield.
+      }
+      if(nativeRuntimeMemoryFor(actor)&&NATIVE_SPATIAL_OPCODES.includes(opcode)){
+        const handled=world.executeSpatialCommand===undefined?createNativeSpatialCommands(actor,world).execute(opcode,operand,context):call('executeSpatialCommand',opcode,operand,context);
+        if(handled!==true)fail('requires handled native spatial opcode');
+        if(opcode===0x40000008)return {kind:'frame',frame:read('field31b8'),continuation:0x484a86};
+        continue;
       }
       if (world?.enableSpatialPlayback === true) {
         const handled = call("executeSpatialCommand", opcode, operand, context);

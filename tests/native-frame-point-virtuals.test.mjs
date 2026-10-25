@@ -1,3 +1,4 @@
+import {NATIVE_BANNER_SPRITE_TABLES} from '../web/native-banner-sprite-construction.js';
 import {nativePictureFrameTables} from '../web/native-family-room-picture-frame.js';
 import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 import {NATIVE_WEATHER_PARTICLE_TABLES} from '../web/native-weather-particles.js';
@@ -109,3 +110,18 @@ test('d0 forwards the captured actor and exact ball/dimension arguments to nativ
 test('script restoration can aim at canonical Case midpoint and observe later geometry changes',()=>{const f=fixture();f.target.execution.field0=NATIVE_CASE_TABLES.root;Object.assign(f.target.execution,{field140:-9,field148:4,field144:180,field14c:221});assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-2,y:200});f.target.execution.field148=14;assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:2,y:200});});
 
 test('script restoration reads Yellow Picture Frame live midpoint through its verified module table',()=>{const f=fixture(),source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/Yellow Picture Frame.toy'),table=nativePictureFrameTables({container:source.container,sha256:source.sha256}).root;f.target.execution.field0=table;Object.assign(f.target.execution,{field140:-9,field148:4,field144:180,field14c:221});assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-2,y:200});f.target.execution.field148=2147483647;f.target.execution.field140=2147483647;assert.deepEqual(f.api.getFrameUpdateHoldPoint(f.actor,f.target),{x:-1,y:200});assert.throws(()=>f.api.invoke(f.target,{...table},0x34),/invokeUnknownNativeFramePointVirtual/);assert.throws(()=>f.api.invoke(f.target,table,0x54,f.actor),/invokeUnknownNativeFramePointVirtual/);});
+
+test('canonical Banner exposes its live native RECT for scene sorting without admitting copied tables',()=>{
+ const f=fixture(),s=f.target.execution;s.field0=NATIVE_BANNER_SPRITE_TABLES.root;Object.assign(s,{field140:1,field144:2,field148:3,field14c:4});
+ const r=f.api.invoke(f.target,s.field0,0x28);assert.deepEqual(r,{left:1,top:2,right:3,bottom:4});s.field14c=8;assert.equal(r.bottom,8);
+ assert.throws(()=>f.api.invoke(f.target,{...s.field0},0x28),/unknown/i);
+});
+
+
+test('member rectangle reuses a live facade while execution replacement retains the captured member',()=>{
+ const f=fixture(),original=f.target.execution,table=original.field0;
+ const a=f.api.invoke(f.target,table,0x28),b=f.api.invoke(f.target,table,0x28);
+ assert.equal(a,b);original.field140=17;assert.equal(a.left,17);b.bottom=81;assert.equal(original.field14c,81);
+ f.target.execution={...original,field140:29};const c=f.api.invoke(f.target,table,0x28);
+ assert.notEqual(c,a);assert.equal(c.left,29);assert.equal(a.left,17);
+});

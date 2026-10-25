@@ -1,3 +1,4 @@
+import {NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE} from './native-reference-link.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
@@ -7,7 +8,7 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 // Entire4daf00..4db136: refresh saved descriptors whose PetzInfo has pending
 // data5bc84. The loop reloads vector/count globals after native callbacks.
-const referenceTable=Object.freeze({address:0x5a79ec}),nil=x=>x===null||x===0;
+const referenceTable=NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE,nil=x=>x===null||x===0;
 export function createNativePetRegistryRefresh(world){
  const fail=n=>{throw Error(`Native pet registry refresh requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};

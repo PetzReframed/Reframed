@@ -21,3 +21,10 @@ class NativePetSocialAwarenessEvidence(unittest.TestCase):
         for table in [0x5b7e28, 0x5b88c0, 0x5b92d8]:
             for slot, target in [(0x5fc, 0x576cd0), (0x328, 0x4b5490), (0x608, 0x5777a0), (0x60c, 0x5777e0)]:
                 self.assertEqual(struct.unpack('<I', exe.get_data(table + slot - 0x400000, 4))[0], target)
+        from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+        instructions = [(i.mnemonic, i.op_str) for i in Cs(CS_ARCH_X86, CS_MODE_32).disasm(
+            exe.get_data(0x576f91 - 0x400000, 20), 0x576f91)]
+        self.assertEqual(instructions, [
+            ('mov', 'edx, dword ptr [ecx + ebx*4]'), ('push', 'edx'),
+            ('call', '0x4eace0'), ('push', 'eax'), ('push', '0x13'),
+            ('mov', 'ecx, esi'), ('call', 'dword ptr [edi + 0x790]')])

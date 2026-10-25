@@ -1,3 +1,12 @@
+import {createNativeActorStorage} from './native-actor-storage.js';
+import {createNativeMouseUpdate} from './native-mouse-update.js';
+import {createNativeMouseInput} from './native-mouse-input.js';
+import {isNativeFootprintTable,NATIVE_FOOTPRINT_TABLES,createNativeFootprint} from './native-footprint.js';
+import {createNativeBannerPhases} from './native-banner-phases.js';
+import {getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry} from './native-behavior-registry.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativeCasePhases} from './native-case-phases.js';
 import {createNativeLairPhases} from './native-lair-phases.js';
@@ -11,7 +20,7 @@ import {createNativeFamilyRoomInitialization} from './native-family-room-initial
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeLairTable,NATIVE_LAIR_TABLES} from './native-family-room-lair.js';
 import {createNativeFrameUpdateVirtuals} from './native-frame-update-virtuals.js';
-import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
+import {isNativeAdoptionAreaTable,NATIVE_DOWNLOAD_AREA_TABLES} from './native-download-area-construction.js';
 import {createNativeAdoptionAreaInitialization} from './native-adoption-area-initialization.js';
 import {createNativePetUpdatePhases} from './native-pet-update-phases.js';
 import {createNativeWeatherUpdate,nativeWeatherUpdateHostKind} from './native-weather-update.js';
@@ -89,9 +98,11 @@ const sharedKernelServices = ['updateFrameUpdateFrame','internalUpdateFudger',
   'copyCartesianPoseRetainedState', 'getCartesianPoseRetainedState', 'linkCartesianPoseRetainedState',
   'computeCartesianPoseGeometry', 'computeCartesianPoseBounds', 'releaseCartesianPoseRawFrame',
   'getFrameGeometryResources', 'getStackPlaybackResources', 'getFrameGeometryBallCount', 'getFrameGeometryDefaultGlueBall',
+  'acquireRawOffsetFrame', 'getRawOffsetAlignment', 'getRawOffsetData',
+  'releaseRawOffsetRootFrame', 'releaseRawOffsetFrame',
   'getFrameUpdateRawOffset', 'getSpatialRawOffset',
   'getFrameGeometryData', 'loadFrameGeometryRawFrame', 'releaseFrameGeometryRawFrame',
-  'getFrameGeometryDrawRect', 'getFrameGeometryPose', 'getRawFrameAlignment', 'extendCatLegs', 'extendDogLegs',
+  'getFrameGeometryDrawRect', 'getFrameGeometryPose', 'getPettingCartesianPose', 'getRawFrameAlignment', 'extendCatLegs', 'extendDogLegs',
   'moveRawBallz', 'projectRawBallz', 'updateRawFrameAlignment', 'extendRawBody', 'extendRawLegs',
   'extendRawFace', 'enlargeRawHead', 'extendRawEars', 'enlargeRawFeet', 'getGazeBallOffset',
   'moveStackPlaybackRect', 'checkStackPlaybackAlignment', 'getStackPlaybackGlueBall',
@@ -102,7 +113,7 @@ const sharedKernelServices = ['updateFrameUpdateFrame','internalUpdateFudger',
 const genericAlpoId = actor => {
   const table = actor?.execution?.field0;
   if((nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table))||nativeAdoptionBallKind(table))return (signed(actor.execution.field3692)<<16)>>16;
-  return isNativeCaseTable(table) ? 201 : nativeFamilyRoomBackgroundKind(table) ? 209 : isNativeLairTable(table) ? 208 : table===NATIVE_CURSOR_TABLES.root ? 100 : table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : table === NATIVE_UTILITY_SPRITE_VTABLES.root ? 211
+  return isNativeFootprintTable(table) ? 205 : table===NATIVE_BANNER_SPRITE_TABLES.root ? 101 : table===NATIVE_MOUSE_SPRITE_TABLES.root ? 300 : isNativeCaseTable(table) ? 201 : nativeFamilyRoomBackgroundKind(table) ? 209 : isNativeLairTable(table) ? 208 : table===NATIVE_CURSOR_TABLES.root ? 100 : table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : table === NATIVE_UTILITY_SPRITE_VTABLES.root ? 211
     : isNativeAdoptionSpriteTable(table) ? 200 : table === NATIVE_DOOR_TABLES.root ? 204 : null;
 };
 const fail = name => { throw new Error(`Native shared world routing requires ${name}.`); };
@@ -119,8 +130,8 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
   const knownServices = new Set([...actorServices, ...specialServices, ...pointServices, ...sharedKernelServices]);
   const own = value => { if (nativeRuntimeMemoryFor(value) !== memory) fail('receiver in this world heap'); return value; };
   const utility = actor => actor?.execution?.field0 === NATIVE_UTILITY_SPRITE_VTABLES.root;
-  const area = host => isNativeFamilyRoomAreaTable(host?.field0) || isNativeAdoptionAreaTable(host?.field0) || host?.field0 === NATIVE_AREA_TABLES.root || host?.field0 === NATIVE_AREA_TABLES.crib;
-  const genericHostTables = [NATIVE_CASE_TABLES.host, NATIVE_LAIR_TABLES.host, NATIVE_CURSOR_TABLES.update, NATIVE_HART_TABLES.host, NATIVE_ADOPTION_SPRITE_TABLES.update, NATIVE_DOOR_TABLES.update];
+  const area = host => isNativeEditorAreaTable(host?.field0) || host?.field0 === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeFamilyRoomAreaTable(host?.field0) || isNativeAdoptionAreaTable(host?.field0) || host?.field0 === NATIVE_AREA_TABLES.root || host?.field0 === NATIVE_AREA_TABLES.crib;
+  const genericHostTables = [NATIVE_FOOTPRINT_TABLES.host,NATIVE_BANNER_SPRITE_TABLES.host, NATIVE_MOUSE_SPRITE_TABLES.host, NATIVE_CASE_TABLES.host, NATIVE_LAIR_TABLES.host, NATIVE_CURSOR_TABLES.update, NATIVE_HART_TABLES.host, NATIVE_ADOPTION_SPRITE_TABLES.update, NATIVE_DOOR_TABLES.update];
   function embeddedOwner(actor, host) {
     own(actor); own(host);
     if (actor?.execution?.field3430 !== host || memory.owner(host) !== memory.owner(actor) ||
@@ -129,7 +140,11 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
   function genericHost(actor, host) {
     if(host?.field0===NATIVE_HART_TABLES.host||host?.field0===NATIVE_CURSOR_TABLES.update){embeddedOwner(actor,host);return true;}
     const root = actor?.execution?.field0;
-    const expected = nativeFamilyRoomToyKind(root) ? nativeFamilyRoomToyTables(root.module).host : isNativePictureFrameTable(root) ? nativePictureFrameTables(root.module).host : isNativeCaseTable(root) ? NATIVE_CASE_TABLES.host : nativeFamilyRoomBackgroundKind(root) ? nativeFamilyRoomBackgroundTables(root.module,nativeFamilyRoomBackgroundKind(root)).host : isNativeLairTable(root) ? NATIVE_LAIR_TABLES.host : nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
+    const ball=nativeAdoptionBallKind(root);
+    if(ball!==null){embeddedOwner(actor,host);if(nativeAdoptionBallHostKind(host.field0)!==ball||host.field0.module!==root.module)fail('canonical adoption ball Host table');return true;}
+    const starter=nativeStarterToyKind(root);
+    if(starter!==null){embeddedOwner(actor,host);if(nativeStarterToyHostKind(host.field0)!==starter||host.field0.module!==root.module)fail('canonical starter toy Host table');return true;}
+    const expected = isNativeFootprintTable(root) ? NATIVE_FOOTPRINT_TABLES.host : root===NATIVE_UTILITY_SPRITE_VTABLES.root ? NATIVE_UTILITY_SPRITE_VTABLES.update : root===NATIVE_BANNER_SPRITE_TABLES.root ? NATIVE_BANNER_SPRITE_TABLES.host : root===NATIVE_MOUSE_SPRITE_TABLES.root ? NATIVE_MOUSE_SPRITE_TABLES.host : nativeFamilyRoomToyKind(root) ? nativeFamilyRoomToyTables(root.module).host : isNativePictureFrameTable(root) ? nativePictureFrameTables(root.module).host : isNativeCaseTable(root) ? NATIVE_CASE_TABLES.host : nativeFamilyRoomBackgroundKind(root) ? nativeFamilyRoomBackgroundTables(root.module,nativeFamilyRoomBackgroundKind(root)).host : isNativeLairTable(root) ? NATIVE_LAIR_TABLES.host : nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
       : root === NATIVE_DOOR_TABLES.root ? NATIVE_DOOR_TABLES.update : null;
     if (expected === null) return false;
     embeddedOwner(actor, host);
@@ -167,6 +182,9 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
     fail('foreign-library virtual implementation');
   }
   const hostServices = {
+    // Factory proxies borrow these exact world-owned registries. A proxy is
+    // never a second registry owner and must not initialize replacement data.
+    ...Object.fromEntries(Object.entries({getNativeGoalRegistry,getNativePlanRegistry,getNativeActionRegistry}).map(([name,get])=>[name,world[name]===undefined?()=>get(world):world[name].bind(world)])),
     ...createNativeFramePointVirtuals(world).hostServices,
     ...createNativeRawFrameHost(world).hostServices,
     ...createNativeHeapFrameGeometry(world).actorHostServices,
@@ -178,6 +196,18 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
     updateFrameUpdateFrame(actor){own(actor);return createNativeFrameUpdateVirtuals(world).updateFrame(actor);},
     dispatchWorldSpriteUpdate(actor, host, slot, capturedTable = host?.field0) {
       own(actor); own(host);
+      if(capturedTable===NATIVE_MOUSE_SPRITE_TABLES.host){
+        embeddedOwner(actor,host);const base=createNativeWorldUpdate(null,world).updateScenePhase;
+        if(slot===0)return createNativeMouseInput(world,base).run(actor);
+        if(slot===4)return createNativePetUpdatePhases(actor,world,base).runHistoryPhase();
+        if(slot===8)return createNativeMouseUpdate(world,base).run(actor);
+        return fail('Mouse update phase0/4/8');
+      }
+      if(capturedTable===NATIVE_FOOTPRINT_TABLES.host){embeddedOwner(actor,host);return createNativeFootprint(world,createNativeWorldUpdate(null,world).updateScenePhase).phase(actor,capturedTable,slot);}
+      if(capturedTable===NATIVE_BANNER_SPRITE_TABLES.host){
+        embeddedOwner(actor,host);
+        return createNativeBannerPhases(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
+      }
       if(nativeWeatherUpdateHostKind(capturedTable)){
         embeddedOwner(actor,host);
         return createNativeWeatherUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
@@ -226,7 +256,7 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
         embeddedOwner(actor,host);
         return createNativeAdoptionBackgroundUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
       }
-      if (hostOwners.get(host) !== actor || actor.execution.field3430 !== host) fail('registered native update owner');
+      if (hostOwners.get(host) !== actor || actor.execution.field3430 !== host) fail(`registered native update owner (root ${actor.execution.field0?.module?.container??'EXE'}:${(actor.execution.field0?.rva??actor.execution.field0?.address??0).toString(16)}, host ${(capturedTable?.rva??capturedTable?.address??0).toString(16)}, phase ${slot}, id ${actor.execution.field3694})`);
       const factory = hosts.get(capturedTable);
       if (!factory) fail('canonical captured update table');
       // The secondary table selects the imported body even if callbacks have
@@ -270,9 +300,13 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
         if (type === 'AlpoSprite') return null;
         fail('verified Area/AlpoSprite RTTI target');
       }
-      if (genericHost(actor, host)) {
+      // actor is the calling sprite, not necessarily this Host's owner. The
+      // native RTTI input is the Host pointer itself (e.g. Mouse inside Lair).
+      const allocation=memory.owner(host),offset=memory.bytes(host).byteOffset-memory.bytes(allocation).byteOffset;
+      const projected=offset===0x3430&&memory.bytes(allocation).length>=0x3c6c?createNativeActorStorage(memory,allocation):null;
+      if (projected!==null&&genericHost(projected, host)) {
         if (type === 'Area') return null;
-        if (type === 'AlpoSprite') return actor;
+        if (type === 'AlpoSprite') return projected;
         fail('verified Area/AlpoSprite RTTI target');
       }
       const owner = hostOwners.get(host);
@@ -297,7 +331,7 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       own(host);
       if(isNativeFamilyRoomAreaTable(capturedTable))return createNativeFamilyRoomInitialization(world).onceOnly(host,value,explicit);
       if(isNativeAdoptionAreaTable(capturedTable))return createNativeAdoptionAreaInitialization(world).onceOnly(host,value,explicit);
-      if (capturedTable === NATIVE_AREA_TABLES.root || capturedTable === NATIVE_AREA_TABLES.crib) return;
+      if (capturedTable === NATIVE_AREA_TABLES.root || capturedTable === NATIVE_AREA_TABLES.crib || capturedTable === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeEditorAreaTable(capturedTable)) return;
       if ((genericHostTables.includes(capturedTable)||nativeFamilyRoomToyHostKind(capturedTable)||isNativePictureFrameHostTable(capturedTable)||isNativeFamilyRoomBackgroundHostTable(capturedTable)||isNativeAdoptionBackgroundHostTable(capturedTable))) { embeddedOwner(actor, host); return; }
       own(actor);
       if (!actors.has(actor) || actor.execution.field3430 !== host) fail('registered owning actor and embedded Host');

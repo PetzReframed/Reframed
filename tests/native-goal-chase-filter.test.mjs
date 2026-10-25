@@ -1,3 +1,5 @@
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyTables} from '../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeGoalChaseFilter} from '../web/native-goal-chase-filter.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -15,3 +17,16 @@ test('readiness818 precedes invalid priority rejection and no output mutations o
 test('native relationship failure unlinks both active refs without destroying caller ownership',()=>{const f=fixture(),before=f.heads.get(f.peer).field4;f.world.evaluateNativeSocialGoalRelationship530b00=()=>{throw Object.assign(Error('native relationship'),{nativeCode:2});};assert.throws(()=>f.run(),/native relationship/);assert.equal(f.heads.get(f.peer).field4,before);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.out.field0,7);});
 
 test('pair filter rereads config from the same scratch changed by earlier readiness callback',()=>{const f=fixture(),bytes=new Uint8Array(104).fill(0xa5),original=f.world.invokeNativeGoalCandidateOwnerVirtual;f.world.getNativeGoalChaseFilterStackBytes=()=>bytes;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,...args)=>{if(s===0x920)return 0;if(s===0x818){new DataView(bytes.buffer).setInt32(44,17,true);return 1;}if(s===0x814){assert.equal(args[3],17);return 0;}return original(a,t,s,...args);};assert.equal(f.run(),0);assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+test('chase rejects Brush physical-holder flag through canonical original240 and preserves unknown identity',()=>{const table=nativeFamilyRoomToyTables(NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container==='Toyz/Blue Dog Brush.toy')).root,api=createNativeGoalChaseFilter({}),actor={execution:{field0:table}};assert.equal(api.child(actor,table,0x240),0);assert.throws(()=>api.child(actor,{...table},0x240),/invokeUnknownNativeGoalCandidateOwnerVirtual/);});
+
+
+test('basket candidate child rejects all five constructed Family toys through their original240 body',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},construct=createNativeFamilyRoomToyConstruction(world),api=createNativeGoalChaseFilter(world);
+ for(const row of NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.filter(r=>!r.container.includes('Picture Frame'))){
+  const actor=construct.construct(world.allocateNativePetConstruction(row.container.includes('Clock')?0x3cac:0x3c74),row),table=actor.execution.field0,before=heap.diagnostics();
+  assert.equal(api.child(actor,table,0x240),0);assert.deepEqual(heap.diagnostics(),before);assert.equal(heap.stackDiagnostics().frames,0);
+  assert.throws(()=>api.child(actor,{...table},0x240),/invokeUnknownNativeGoalCandidateOwnerVirtual/);
+  world.invokeNativeGoalCandidateOwnerVirtual=(a,t,slot)=>{assert.equal(a,actor);assert.equal(t,table);assert.equal(slot,0x240);return 0x101;};assert.equal(api.child(actor,table,0x240),0x101);delete world.invokeNativeGoalCandidateOwnerVirtual;
+ }
+});

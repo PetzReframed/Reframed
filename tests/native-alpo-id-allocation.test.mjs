@@ -174,3 +174,10 @@ test('canonical Cursor participates in ID screening without accepting forged roo
 });
 
 test('canonical Banner ID screening reads live unavailable flag',async()=>{const {NATIVE_BANNER_SPRITE_TABLES:T}=await import('../web/native-banner-sprite-construction.js');const banner=actor(100);banner.execution.field0=T.root;const f=fixture([banner]);assert.equal(f.api.getUniqueId(100),101);banner.execution.flag1c8=1;assert.equal(f.api.getUniqueId(100),100);banner.execution.field0={address:T.root.address};assert.throws(()=>f.api.getUniqueId(100),/isAlpoRegistryActorUnavailable/);});
+
+
+test('availability classification captures the original single virtual table load',()=>{
+ const target=actor(100),f=fixture([target]);let reads=0;
+ Object.defineProperty(target.execution,'field0',{get(){reads++;return reads===1?{address:0x5b7e28}:{address:0x123456};}});
+ assert.equal(f.api.getUniqueId(100),101);assert.equal(reads,1);
+});

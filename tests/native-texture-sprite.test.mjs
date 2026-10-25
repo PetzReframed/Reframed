@@ -188,7 +188,7 @@ for (const name of ["castNativeTextureSpriteSurface", "getNativeTextureSpritePal
     const f = fixture();
     delete f.world[name];
     const invoke = () => f.sprites.drawClipped(f.bitmap, 0, f.surface, rect(0,0,4,3), { field0: 0, field4: 0 });
-    assert.throws(invoke, new RegExp(name));
+    assert.throws(invoke, new RegExp(name==="getNativeTextureSpritePaletteEntries"?"getPaletteEntries":name));
     f.world[name] = () => Promise.resolve(null);
     assert.throws(invoke, new RegExp(`synchronous ${name}`));
   });
@@ -208,3 +208,5 @@ test("explicit palette handle is required, while a null native handle is forward
   invoke();
   assert.equal(f.events.at(-1)[0], "blit");
 });
+
+test('sprite drawing defaults to original live palette global and GDI backend after RTTI',()=>{const f=fixture(),before={},after={};delete f.world.nativeTextureSpritePalette;delete f.world.getNativeTextureSpritePaletteEntries;f.world.global6626a8=before;f.world.castNativeTextureSpriteSurface=()=>{f.world.global6626a8=after;return f.castSurface;};f.world.getPaletteEntries=(handle,first,count,output)=>{assert.equal(handle,after);assert.equal(first,0);assert.equal(count,256);assert.equal(output.length,1024);f.events.push('original palette');return 256;};f.sprites.drawClipped(f.bitmap,0,f.surface,rect(0,0,1,1),{field0:0,field4:0});assert.equal(f.events[0],'original palette');assert.equal(f.events[1][0],'blit');delete f.world.global6626a8;f.world.castNativeTextureSpriteSurface=()=>f.castSurface;assert.throws(()=>f.sprites.drawClipped(f.bitmap,0,f.surface,rect(0,0,1,1),{field0:0,field4:0}),/explicit pointer or null/);});
