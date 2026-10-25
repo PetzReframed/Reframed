@@ -398,7 +398,7 @@ class ServerTests(unittest.TestCase):
                      "/native-lnz-parser.js", "/native-lnz-resource.js",
                      "/native-resource-library.js", "/native-lnz-section-ordering.js",
                      "/native-texture-resources.js",
-                     "/native-clothing-resources.js", "/native-lnz-copy.js", "/native-lnz-average.js",
+                     "/clothing-definition.js", "/native-clothing-resources.js", "/native-lnz-copy.js", "/native-lnz-average.js",
                      "/native-pet-lnz-geometry.js", "/native-module-unloading.js",
                      "/tests/native-texture-loading.test.js",
                      "/native-pet-lifecycle.js", "/native-pet-update-phases.js",

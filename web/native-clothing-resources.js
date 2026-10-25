@@ -93,6 +93,26 @@ export async function createNativeClothingResourcesFromPayload({payload,clothing
     if (index===0 && !resources.some(row=>row.metadata.type==="CLZ")) fail("missing original CLZ resources");
     return {module,exports,exportsSha256,resources};
   });
+  const looseNames=new Set(), looseRows=packet.looseTextures??[];
+  if (!Array.isArray(looseRows) || looseRows.length>768) fail("invalid loose texture inventory");
+  const looseTextures=looseRows.map(raw=>{
+    object(raw);
+    if (typeof raw.name!=="string" || !/^[\x20-\x7e]{1,119}\.bmp$/i.test(raw.name) || /[\\/:]/.test(raw.name) ||
+        raw.container!==`Downloaded_Textures/${raw.name}`) fail("invalid loose texture path");
+    const key=raw.name.toUpperCase();
+    if (looseNames.has(key)) fail("duplicate loose texture path");
+    looseNames.add(key);
+    if (raw.offset!==undefined || raw.type!==undefined || raw.language!==undefined) fail("loose texture must not impersonate a PE resource");
+    const size=integer(raw.size,1,4*1024*1024);
+    total+=size; count++;
+    if (total>16*1024*1024 || count>768) fail("resource budget exceeded");
+    return {metadata:Object.freeze({name:raw.name,container:raw.container,size,sha256:digestText(raw.sha256)}),
+      encoded:raw.encoded};
+  });
+  for (const row of looseTextures) {
+    // Decode before the first await: caller mutation cannot change this snapshot.
+    row.bytes=decodedBytes(row.encoded,row.metadata.size);
+  }
   const filename=entries[0].module.container.slice(8).toLowerCase();
   if (`clothing-${(await digest(new TextEncoder().encode(filename))).slice(0,16)}`!==clothingId) fail("clothing container identity mismatch");
   for (const entry of entries) {
@@ -105,6 +125,11 @@ export async function createNativeClothingResourcesFromPayload({payload,clothing
       if (row.metadata.type==="BMP") validateNativeResourceBitmap(bytes);
       row.bytes=bytes;
     }
+  }
+  for (const row of looseTextures) {
+    signal?.throwIfAborted();
+    if (await digest(row.bytes)!==row.metadata.sha256) fail("loose texture SHA-256 mismatch");
+    validateNativeResourceBitmap(row.bytes);
   }
   signal?.throwIfAborted();
   const platform=platformRegistries.get(moduleRegistry)??{paths:new Map(),exports:new Map(),exportDigests:new Map(),acquired:new Map(),loads:0,releases:0};
@@ -151,7 +176,18 @@ export async function createNativeClothingResourcesFromPayload({payload,clothing
       platform.releases++; return true;
     },
   });
+  const loosePaths=new Map();
+  for (const row of looseTextures) {
+    const suffix=row.metadata.container.replaceAll("/","\\").toUpperCase();
+    loosePaths.set(`${root}\\${suffix}`,row.bytes);
+    loosePaths.set(`\\RESOURCE\\${suffix}`,row.bytes);
+  }
+  function readLooseTexture(path) {
+    const bytes=loosePaths.get(pathKey(path));
+    return bytes?bytes.slice():null;
+  }
   return Object.freeze({clothingId,moduleRegistry,modules:Object.freeze(modules),hostServices,
+    looseTextures:Object.freeze(looseTextures.map(row=>row.metadata)),readLooseTexture,
     diagnostics:()=>({sourceBytes:total,resources:count,...moduleRegistry.diagnostics(),moduleLoads:platform.loads,moduleReleases:platform.releases,
       outstandingModules:[...platform.acquired.values()].reduce((sum,value)=>sum+value,0)}),
   });

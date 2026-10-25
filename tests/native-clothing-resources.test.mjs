@@ -173,3 +173,41 @@ test("original imported clothing and breed packets share verified CommonRez and 
   clothing.hostServices.freeLibrary(module);
   assert.equal(clothing.diagnostics().outstandingModules,0); assert.equal(clothing.diagnostics().outstandingLoads,0);
 });
+
+
+function looseTextureFixture() {
+  const bytes=new Uint8Array(1082), view=new DataView(bytes.buffer);
+  bytes.set([66,77]); view.setUint32(2,bytes.length,true); view.setUint32(10,1078,true);
+  view.setUint32(14,40,true); view.setInt32(18,1,true); view.setInt32(22,1,true);
+  view.setUint16(26,1,true); view.setUint16(28,8,true); view.setUint32(34,4,true);
+  return {bytes,row:{name:"CottonGreen.bmp",container:"Downloaded_Textures/CottonGreen.bmp",
+    size:bytes.length,sha256:hash(bytes),encoded:Buffer.from(bytes).toString("base64")}};
+}
+
+test("loose textures retain filesystem identity and isolated bytes without PE resource registration", async()=>{
+  const f=fixture(), loose=looseTextureFixture(); f.payload.looseTextures=[loose.row];
+  const pending=create(f.payload);
+  f.payload.looseTextures[0].name="changed.bmp";
+  const provider=await pending;
+  assert.equal(provider.modules.length,2);
+  assert.equal(provider.looseTextures[0].name,"CottonGreen.bmp");
+  assert.ok(Object.isFrozen(provider.looseTextures[0]));
+  const path="\\resource\\Downloaded_Textures\\cottongreen.bmp";
+  assert.deepEqual(provider.readLooseTexture(path),loose.bytes);
+  assert.deepEqual(provider.readLooseTexture("C:/Petz/Resource/Downloaded_Textures/CottonGreen.bmp"),loose.bytes);
+  provider.readLooseTexture(path)[0]=0;
+  assert.deepEqual(provider.readLooseTexture(path),loose.bytes);
+  for (const bad of ["CottonGreen.bmp","C:/Other/Downloaded_Textures/CottonGreen.bmp",
+    "\\resource\\Downloaded_Textures\\..\\Downloaded_Textures\\CottonGreen.bmp",
+    "\\resource\\Downloaded_Textures\\missing.bmp"]) assert.equal(provider.readLooseTexture(bad),null);
+});
+
+test("loose textures reject modified bytes, traversal, duplicate names and fabricated PE fields",async()=>{
+  for(const mutate of [
+    row=>{row.sha256="0".repeat(64);},row=>{row.container="../CottonGreen.bmp";},
+    row=>{row.offset=0;},row=>{row.type="BMP";},row=>{row.name="../CottonGreen.bmp";},
+    row=>{row.encoded="A".repeat(row.encoded.length);},
+  ]) {const f=fixture(),loose=looseTextureFixture();mutate(loose.row);f.payload.looseTextures=[loose.row];await assert.rejects(create(f.payload));}
+  const f=fixture(),loose=looseTextureFixture();f.payload.looseTextures=[loose.row,{...loose.row}];
+  await assert.rejects(create(f.payload),/duplicate loose/);
+});

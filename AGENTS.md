@@ -1,5 +1,11 @@
 # AGENTS.md
 
+Project documentation lives in the sibling `../Petz5Reframed-Docs` repository
+(`C:\GitHub\Petz5Reframed-Docs` in this workspace). Read its `README.md`,
+`implementation-status.md` and `completion-plan.md` for project context.
+Update documentation there, including the original-game bug-fix record;
+do not recreate a `docs` directory in this code repository.
+
 ## 1. Think Before Coding
 
 **Don't assume. Don't hide confusion. Surface tradeoffs.**

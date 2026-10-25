@@ -8,6 +8,7 @@ XMemory's native rt path performs text conversion later.
 
 from __future__ import annotations
 
+import base64
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -166,4 +167,29 @@ def native_clothing_resource_packet(assets: AssetStore, clothing_id: str) -> dic
         if index == 0 and not any(resource["type"] == "CLZ" for resource in resources):
             raise AssetError("Clothing module has no original CLZ resources")
         modules.append({**metadata, "resources": resources})
-    return {"version": 1, "scope": "clothing-resources", "clothingId": clothing_id, "modules": modules}
+    loose_textures = []
+    directory = _contained(assets, assets.resource_root / "Downloaded_Textures")
+    names = set()
+    for path in sorted(directory.glob("*")):
+        _contained(assets, path)
+        if path.suffix.lower() != ".bmp":
+            continue
+        if (not path.is_file() or not re.fullmatch(r"[\x20-\x7e]{1,119}\.bmp", path.name, re.IGNORECASE)
+                or any(c in path.name for c in "\\/:")):
+            raise AssetError("Invalid loose clothing texture filename")
+        if path.name.upper() in names:
+            raise AssetError("Duplicate loose clothing texture filename")
+        names.add(path.name.upper())
+        if not 0 < path.stat().st_size <= MAX_RESOURCE_BYTES:
+            raise AssetError("Loose clothing texture exceeds byte limit")
+        payload = path.read_bytes()
+        total += len(payload)
+        count += 1
+        if not 0 < len(payload) <= MAX_RESOURCE_BYTES or total > MAX_TOTAL_BYTES or count > MAX_RESOURCES:
+            raise AssetError("Native clothing packet exceeds resource budget")
+        indexed_bitmap(payload)
+        loose_textures.append({"name": path.name, "container": "Downloaded_Textures/" + path.name,
+                               "size": len(payload), "sha256": sha256(payload).hexdigest(),
+                               "encoded": base64.b64encode(payload).decode("ascii")})
+    return {"version": 1, "scope": "clothing-resources", "clothingId": clothing_id,
+            "modules": modules, "looseTextures": loose_textures}

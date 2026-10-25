@@ -90,6 +90,35 @@ class NativeClothingResourcesTests(unittest.TestCase):
                 self.assertEqual(base64.b64decode(row["encoded"]), source)
                 self.assertEqual(row["sha256"], sha256(source).hexdigest())
 
+    def test_loose_downloaded_textures_are_distinct_files_with_exact_bytes(self):
+        directory = self.store.resource_root / "Downloaded_Textures"
+        directory.mkdir()
+        (directory / "CottonGreen.bmp").write_bytes(self.store.bitmap)
+        row, = self.packet()["looseTextures"]
+        self.assertEqual(row["container"], "Downloaded_Textures/CottonGreen.bmp")
+        self.assertEqual(base64.b64decode(row["encoded"]), self.store.bitmap)
+        self.assertEqual(row["sha256"], sha256(self.store.bitmap).hexdigest())
+        self.assertNotIn("offset", row)
+        self.assertNotIn("type", row)
+        self.assertEqual(len(self.packet()["modules"]), 2)
+        (directory / "CottonGreen.bmp").write_bytes(b"invalid")
+        with self.assertRaises(AssetError):
+            self.packet()
+
+    def test_loose_texture_budget_and_link_guard(self):
+        directory = self.store.resource_root / "Downloaded_Textures"
+        directory.mkdir()
+        path = directory / "CottonGreen.bmp"
+        path.write_bytes(self.store.bitmap)
+        base_size = sum(row["size"] for module in self.packet()["modules"] for row in module["resources"])
+        with patch("petz.native_clothing_resources.MAX_TOTAL_BYTES", base_size):
+            with self.assertRaisesRegex(AssetError, "budget"):
+                self.packet()
+        original = Path.is_symlink
+        with patch.object(Path, "is_symlink", lambda value: value == path or original(value)):
+            with self.assertRaisesRegex(AssetError, "escaped"):
+                self.packet()
+
     def test_exports_are_file_backed_metadata_with_exact_case_and_digest(self):
         exports = self.packet()["modules"][0]["exports"]
         self.assertEqual(exports, [{"name": "GetDLLVersion", "ordinal": 1, "rva": 0x1800, "offset": 0xA00},

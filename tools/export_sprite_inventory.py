@@ -15,8 +15,9 @@ from petz.assets import AssetError, PeFile, unpack
 
 EXE_SHA256 = "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab"
 ROOT = Path(__file__).resolve().parents[1]
-WORKBOOK = ROOT / "docs" / "data" / "behavior-text" / "02-toyz-adjectives.tsv"
-OUTPUT = ROOT / "docs" / "data" / "sprites"
+DOCS_ROOT = ROOT.parent / "Petz5Reframed-Docs"
+WORKBOOK = DOCS_ROOT / "data" / "behavior-text" / "02-toyz-adjectives.tsv"
+OUTPUT = DOCS_ROOT / "data" / "sprites"
 TYPE_NAME = re.compile(rb"\.\?AV([A-Za-z0-9_]+)@@\x00")
 
 
