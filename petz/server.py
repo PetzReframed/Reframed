@@ -11,6 +11,7 @@ import logging
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from petz.runtime_config import load_runtime_config
 from petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from petz.audio import AUDIO_ROOT, SoundLibrary
 from petz.import_assets import ASSET_ROOT, load_project_assets
@@ -41,7 +42,7 @@ from petz.native_clothing_resources import native_clothing_catalog, native_cloth
 WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
 PET_SAMPLES = {"chip": "Chip.pet", "jester": "Jester.pet"}
-STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
+STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charset=utf-8"),"/": ("index.html", "text/html; charset=utf-8"),
           "/original": ("index.html", "text/html; charset=utf-8"),
           "/prototype-app.js": ("prototype-app.js", "text/javascript; charset=utf-8"),
           "/native-application-page.js": ("native-application-page.js", "text/javascript; charset=utf-8"),
@@ -1140,8 +1141,9 @@ def query_variation_seed(query: dict[str, list[str]]) -> int | None:
 def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                 texture_root: Path = TEXTURE_ROOT, pet_sample_root: Path = PET_SAMPLE_ROOT,
                 font_packet_path: Path = ASSET_ROOT / "native-fonts.json",
-                application_bundle_root: Path | None = None) -> type[BaseHTTPRequestHandler]:
+                application_bundle_root: Path | None = None, runtime_config: dict | None = None) -> type[BaseHTTPRequestHandler]:
     application_bundle_root = application_bundle_root or font_packet_path.parent / "native-application"
+    runtime_config = load_runtime_config() if runtime_config is None else runtime_config
     scripts = ScriptLibrary(store)
     sounds = SoundLibrary(store, audio_root)
     textures = TextureLibrary(store, texture_root)
@@ -1254,7 +1256,9 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
         def do_GET(self) -> None:
             parsed = urlsplit(self.path)
             try:
-                if parsed.path in STATIC:
+                if parsed.path == "/api/runtime-config":
+                    self.send_json(200, runtime_config)
+                elif parsed.path in STATIC:
                     filename, content_type = STATIC[parsed.path]
                     self.send_data(200, (WEB_ROOT / filename).read_bytes(), content_type)
                 elif parsed.path == "/api/health":
@@ -1596,7 +1600,7 @@ def main() -> None:
         font_packet_path = (ASSET_ROOT if args.game_dir else args.assets_dir) / "native-fonts.json"
         server = PetzHTTPServer(("127.0.0.1", args.port), handler_for(store, audio_root, texture_root,
                                                                  font_packet_path=font_packet_path))
-    except (OSError, AssetError) as exc:
+    except (OSError, AssetError, ValueError) as exc:
         parser.exit(1, f"Cannot start Petz prototype: {exc}\n")
     LOG.info("Assets: %s (%s)", store.root, "original-install research mode" if args.game_dir else "project-local")
     LOG.info("Open http://127.0.0.1:%s in Edge.", args.port)

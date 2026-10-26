@@ -18,6 +18,7 @@ def main():
      path=request.request.url.removeprefix(ORIGIN).split('?',1)[0];requests.append(path)
      if path=='/':request.fulfill(content_type='text/html',body='<body><p id="old">Prototype markup</p><script type="module" src="/app.js"></script></body>')
      elif path=='/tests/browser-file-library.test.js':request.fulfill(content_type='text/javascript',body=(ROOT/path[1:]).read_text('utf-8'))
+     elif path=='/api/runtime-config':request.fulfill(content_type='application/json',body=json.dumps({'hidden':[],'disabled':[],'allowPrototype':True}))
      elif path=='/prototype-app.js':request.fulfill(content_type='text/javascript',body='window.prototypeStarted=true;')
      elif path=='/browser-native-application.js':request.fulfill(content_type='text/javascript',body="export async function createBrowserNativeApplication(o){if(o.audioContext.state!=='running'||Object.keys(o.payload).length!==22)throw Error('Entry ownership');if((await o.petStorage.loadFiles()).length!==1)throw Error('Imported pet head missing');window.entryEvents=['prepared'];return{savePets:async()=>({saved:1,cancelled:false}),initialize:async()=>{entryEvents.push('initialized');return true;},start:()=>entryEvents.push('started'),stop:()=>{entryEvents.push('stopped');if(window.failStop)throw Error('Stop also failed');},snapshot:()=>({phase:2})};}")
      elif path=='/api/native-application/manifest.json':request.fulfill(content_type='application/json',body=json.dumps(manifest))

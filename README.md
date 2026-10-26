@@ -10,6 +10,7 @@ Documentation is maintained in
 
 - [Project overview](https://github.com/PetzReframed/Petz5Reframed-Docs/blob/main/project-overview.md)
 - [Setup and asset management](https://github.com/PetzReframed/Petz5Reframed-Docs/blob/main/assets-and-running.md)
+- [Deployment settings](https://github.com/PetzReframed/Petz5Reframed-Docs/blob/main/deployment-settings.md)
 - [Implementation status](https://github.com/PetzReframed/Petz5Reframed-Docs/blob/main/implementation-status.md)
 - [Completion plan](https://github.com/PetzReframed/Petz5Reframed-Docs/blob/main/completion-plan.md)
 - [Testing](https://github.com/PetzReframed/Petz5Reframed-Docs/blob/main/testing.md)

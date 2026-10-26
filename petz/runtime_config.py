@@ -1,0 +1,44 @@
+"""Public deployment controls; never serialize the process environment."""
+import os
+import re
+from pathlib import Path
+
+ENV_PATH = Path(__file__).resolve().parent.parent / '.env'
+KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_ALLOW_PROTOTYPE')
+
+def load_runtime_config(path=ENV_PATH, environ=None):
+    values = {}
+    if Path(path).is_file():
+        for number, line in enumerate(Path(path).read_text(encoding='utf-8-sig').splitlines(), 1):
+            line = line.strip()
+            if not line or line.startswith('#'):
+                continue
+            key, sep, value = line.removeprefix('export ').partition('=')
+            key = key.strip()
+            if key not in KEYS:
+                continue
+            if not sep:
+                raise ValueError(f'.env line {number}: expected KEY=VALUE')
+            value = value.strip()
+            if value.startswith(('"', "'")):
+                quote = value[0]
+                end = value.find(quote, 1)
+                if end < 0 or (value[end+1:].strip() and not value[end+1:].strip().startswith('#')):
+                    raise ValueError(f'.env line {number}: invalid quoted value')
+                value = value[1:end]
+            else:
+                value = re.split(r'\s+#', value, maxsplit=1)[0].strip()
+            values[key] = value
+    env = os.environ if environ is None else environ
+    values.update({key: env[key] for key in KEYS if key in env})
+    def controls(key):
+        rows = [x.strip() for x in values.get(key, '').split(',') if x.strip()]
+        for row in rows:
+            if not re.fullmatch(r'(?:menu(?:\.[a-z0-9_]+)*|command\.[0-9]+|toolbar(?:\.(?:start|save_pets|import_pet|close_game))?|window(?:\.(?:minimize|maximize|close))?)', row):
+                raise ValueError(f'{key}: invalid UI control {row!r}')
+        return list(dict.fromkeys(rows))
+    prototype = values.get('PETZ_ALLOW_PROTOTYPE', 'true').lower()
+    if prototype not in ('true', 'false'):
+        raise ValueError('PETZ_ALLOW_PROTOTYPE must be true or false')
+    return {'hidden': controls('PETZ_UI_HIDDEN'), 'disabled': controls('PETZ_UI_DISABLED'),
+            'allowPrototype': prototype == 'true'}
