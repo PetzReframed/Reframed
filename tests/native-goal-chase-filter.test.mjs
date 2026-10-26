@@ -30,3 +30,16 @@ test('basket candidate child rejects all five constructed Family toys through th
   world.invokeNativeGoalCandidateOwnerVirtual=(a,t,slot)=>{assert.equal(a,actor);assert.equal(t,table);assert.equal(slot,0x240);return 0x101;};assert.equal(api.child(actor,table,0x240),0x101);delete world.invokeNativeGoalCandidateOwnerVirtual;
  }
 });
+
+test('Pet/Cat/Dog240 is false without receiver access; special identities remain explicit',()=>{
+ const api=createNativeGoalChaseFilter({});for(const address of[0x5b7e28,0x5b88c0,0x5b92d8])assert.equal(api.child(null,{address},0x240),0);
+ for(const address of[0x5abcd0,0x5ba5c8,0x123456])assert.throws(()=>api.child(null,{address},0x240),/invokeUnknownNativeGoalCandidateOwnerVirtual/);
+});
+
+test('all32 original breed240 bindings include B+W Shorthair and retain canonical identity',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+ const {readFile}=await import('node:fs/promises'),{join}=await import('node:path');
+ const {NATIVE_BREED_STARTUP_EVIDENCE,createNativeBreedStartupValues}=await import('../web/native-breed-startup-values.js');
+ const api=createNativeGoalChaseFilter({});let count=0;
+ for(const row of NATIVE_BREED_STARTUP_EVIDENCE){const bytes=new Uint8Array(await readFile(join(process.env.PETZ_GAME_DIR,'Resource',row.name.endsWith('.cat')?'Catz':'Dogz',row.name))),startup=await createNativeBreedStartupValues({},bytes,{}),table=startup.vtable;assert.equal(api.child(null,table,0x240),0,row.name);assert.throws(()=>api.child(null,{...table},0x240),/invokeUnknownNativeGoalCandidateOwnerVirtual/);count++;}
+ assert.equal(count,32);
+});

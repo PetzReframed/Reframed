@@ -57,3 +57,5 @@ test('high priority, registry flag15 and excluded goal IDs stop before chance or
  const f=fixture();f.goal.field4=999;f.world.getNativeGoalRegistry=()=>({field0:[],field4:0});
  assert.throws(()=>f.api.maybeAdd(f.actor,95),error=>error.nativeCode===0xc0000005);
 });
+
+test('pause insertion keeps automatic token until pending callback settles or throws natively',()=>{for(const fail of[false,true]){const f=fixture(),base=f.world.invokeNativePetGoalPauseManagerVirtual;let calls=0,token;f.world.invokeNativePetGoalPauseManagerVirtual=(a,m,t,slot,g)=>{if(slot!==0x10)return base(a,m,t,slot,g);calls++;token=g;return(function*(){yield 'durable-save';if(fail)throw {nativeCode:19};})();};const task=f.api.maybeAddTask(f.actor,95);assert.equal(task.next().value,'durable-save');assert.equal(token.field4,68);assert.equal(f.heap.stackDiagnostics().frames,1);if(fail)assert.throws(()=>task.next(),e=>e.nativeCode===19);else assert.deepEqual(task.next(),{done:true,value:true});assert.equal(calls,1);assert.equal(f.heap.stackDiagnostics().frames,0);}});

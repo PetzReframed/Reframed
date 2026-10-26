@@ -1,3 +1,5 @@
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeFootprintTable} from './native-footprint.js';
 import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
@@ -141,7 +143,7 @@ export function createNativeAlpoInitialization(actor, world) {
     const result = use("isAlpoInitializationPet", () => {
       const table = state().field0;
       if (table === NATIVE_PET_CONSTRUCTION_VTABLES.root) return true;
-      if (isNativeFootprintTable(table) || table === NATIVE_CURSOR_TABLES.root || table === NATIVE_BANNER_SPRITE_TABLES.root || table === NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table === NATIVE_HART_TABLES.root || table === NATIVE_ALPO_CONSTRUCTION_VTABLES.root ||
+      if (isNativeEnchantedBoxTable(table) || nativeNurseryPropKind(table) || isNativeFootprintTable(table) || table === NATIVE_CURSOR_TABLES.root || table === NATIVE_BANNER_SPRITE_TABLES.root || table === NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table === NATIVE_HART_TABLES.root || table === NATIVE_ALPO_CONSTRUCTION_VTABLES.root ||
           table === NATIVE_CHARACTER_INITIALIZATION_VTABLE ||
           table === NATIVE_SCRIPT_SPRITE_CONSTRUCTION_VTABLES.root ||
           isNativeAdoptionSpriteTable(table) || isNativeAdoptionBackgroundTable(table) || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || [0x5bbe20,0x5bad18,0x5b9e98].includes(table?.address)) return false; // UtilitySprite +10 -> 4b2670
@@ -219,9 +221,9 @@ export function createNativeAlpoInitialization(actor, world) {
       }
     }
     state().field3692 = word(use("getAlpoInitializationId", () =>
-      state().field0 === NATIVE_PET_CONSTRUCTION_VTABLES.root || (nativeFamilyRoomToyKind(state().field0)||isNativePictureFrameTable(state().field0)||nativeStarterToyKind(state().field0)) || nativeAdoptionBallKind(state().field0)
+      state().field0 === NATIVE_PET_CONSTRUCTION_VTABLES.root || (isNativeEnchantedBoxTable(state().field0)||nativeFamilyRoomToyKind(state().field0)||isNativePictureFrameTable(state().field0)||nativeStarterToyKind(state().field0)) || nativeAdoptionBallKind(state().field0)
         ? state().field3692 : state().field0?.address === 0x5bbe20
-          ? 211 : isNativeFootprintTable(state().field0) ? 205 : state().field0===NATIVE_BANNER_SPRITE_TABLES.root ? 101 : state().field0===NATIVE_CURSOR_TABLES.root ? 100 : state().field0===NATIVE_MOUSE_SPRITE_TABLES.root ? 300 : isNativeCaseTable(state().field0) ? 201 : nativeFamilyRoomBackgroundKind(state().field0) ? 209 : isNativeLairTable(state().field0) ? 208 : state().field0===NATIVE_HART_TABLES.root ? 206 : isNativeAdoptionBackgroundTable(state().field0) ? 209 : state().field0?.address === 0x5bad18 ? 204 : isNativeAdoptionSpriteTable(state().field0) || state().field0?.address === 0x5b9e98 ? 200 : call("getAlpoInitializationId"))); // UtilitySprite +188 -> 4eadb0
+          ? 211 : nativeNurseryPropKind(state().field0) ? 209 : isNativeFootprintTable(state().field0) ? 205 : state().field0===NATIVE_BANNER_SPRITE_TABLES.root ? 101 : state().field0===NATIVE_CURSOR_TABLES.root ? 100 : state().field0===NATIVE_MOUSE_SPRITE_TABLES.root ? 300 : isNativeCaseTable(state().field0) ? 201 : nativeFamilyRoomBackgroundKind(state().field0) ? 209 : isNativeLairTable(state().field0) ? 208 : state().field0===NATIVE_HART_TABLES.root ? 206 : isNativeAdoptionBackgroundTable(state().field0) ? 209 : state().field0?.address === 0x5bad18 ? 204 : isNativeAdoptionSpriteTable(state().field0) || state().field0?.address === 0x5b9e98 ? 200 : call("getAlpoInitializationId"))); // UtilitySprite +188 -> 4eadb0
     ensureUniqueId();
     return state();
   }

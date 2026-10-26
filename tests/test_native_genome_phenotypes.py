@@ -48,6 +48,12 @@ class NativeGenomePhenotypesEvidence(unittest.TestCase):
         self.assertEqual(self.at(0x5969d0,0x5969d8)[0x5969d3],('jmp','0x482160'))
         self.assertEqual(self.at(0x482160,0x48217a)[0x48216a],('call','0x463fe0'))
     def test_inverse_global_is_constructed_not_bss_zero_and_signed_half(self):
+        binding=self.at(0x4764d0,0x4764da)
+        self.assertEqual(binding[0x4764d0],('mov','ecx, 0x665818'))
+        self.assertEqual(binding[0x4764d5],('jmp','0x4764e0'))
+        self.assertEqual(self.at(0x4892d9,0x4892e0)[0x4892d9],
+                         ('mov','eax, dword ptr [eax*4 + 0x665840]'))
+        self.assertEqual(0x665818 + 0x28,0x665840)
         at=self.at(0x4764e0,0x47658f)
         self.assertEqual(at[0x476504],('mov','ecx, 0xe'))
         self.assertEqual(at[0x47650b],('rep stosd','dword ptr es:[edi], eax'))

@@ -31,7 +31,7 @@ export function createNativeGoalChaseFilter(world){
  const nullSprite=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
  function child(a,t,s,...args){
   if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',a,t,s,...args);
-  if(s===0x240&&nativeFamilyRoomToyKind(t)!==null)return 0; //original4b2670
+  if(s===0x240&&(known(t)||nativeFamilyRoomToyKind(t)!==null))return 0; //original4b2670
   if([0x26c,0x10,0x20,0x1c,0x214,0x260,0x264].includes(s))return createNativeGoalTargetTypes(world).invoke(a,t,s,...args);
   if([0x21c,0x100,0x33c,0x340].includes(s))return createNativeSpriteHolderQuery(world).invoke(a,t,s,...args);
   if(s===0x18c)return createNativePetSocialObjects(world).actorVirtual(a,t,s,...args);

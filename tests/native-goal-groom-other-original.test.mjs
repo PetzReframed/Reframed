@@ -1,0 +1,22 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {isNativeBreedVtable} from '../web/native-breed-startup-values.js';
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {createNativePetGoalNotification} from '../web/native-pet-goal-notification.js';
+import {createNativeGoalTokens} from '../web/native-petting-cleanup.js';
+import {createNativeReferenceLink} from '../web/native-reference-link.js';
+import {createNativePetGoalDispatch} from '../web/native-pet-goal-dispatch.js';
+import {createNativePlanMaltoScript} from '../web/native-plan-malto-script.js';
+test('original Pouncer groom-other selects own and peer actions then enters native paired action state',context=>runSavedPetWorldOriginal(true,context,{tickCount:10,familyMode:2,afterLiveTicks:async({world,heap,actor})=>{
+ world.getNativeGroomOtherStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);
+ world.getNativePetSocialPairStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);world.getNativePersonalityPairWriteStackBytes=n=>new Uint8Array(n).fill(0xa5);
+ world.getNativeMaltoScriptStateStackBytes=(_a,n)=>new Uint8Array(n).fill(0xa5);
+ const registry=world.global66a810,peer=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a&&a!==actor&&isNativeBreedVtable(a.execution?.field0));assert.ok(peer,'original second pet owner');assert.ok(peer.execution.field4b64,'second pet native info');
+ const notifications=createNativePetGoalNotification(world),links=createNativeReferenceLink(world),raw=world.allocateNativePetConstruction(320),goal=notifications.projectGoal(createNativeHeapRecordViews(heap,raw),0),baseline=heap.stackDiagnostics();createNativeGoalTokens(actor,world).constructGoal(goal);
+ goal.field4=39;goal.field34=0;goal.field3c=1;goal.field28=1;links.assign(goal.field8,peer);links.assign(goal.field18,peer);
+ createNativePetGoalDispatch(world).dispatchGoal(actor,39,goal);assert.deepEqual([goal.field44,goal.field68,goal.field6c,goal.field70,goal.flag138],[50,341,342,0,1]);assert.deepEqual(heap.stackDiagnostics(),baseline);
+ const other=peer.execution.field3d50.field14[0],saved=[other.field68,other.field6c];other.field68=342;other.field6c=341;goal.field28=0;createNativePetGoalDispatch(world).dispatchGoal(actor,39,goal);assert.deepEqual([goal.field68,goal.field6c],[342,341]);[other.field68,other.field6c]=saved;
+ const plan=goal.field40;plan.field4=50;plan.field34=0;plan.field38=0;plan.field28=goal.field68;plan.field2c=goal.field6c;plan.field30=0;links.assign(plan.field18,peer);
+ createNativePlanMaltoScript(world).execute(actor,plan);assert.equal(actor.execution.field3d04,2);assert.deepEqual([actor.execution.field3e78,actor.execution.field3e7c],[342,341]);assert.equal(actor.execution.field4b2c,peer);assert.deepEqual(heap.stackDiagnostics(),baseline);
+ notifications.destroyGoal(goal);world.freeNativePetConstruction(raw);context.diagnostic('actual groom-other initiator/follower action selection and Plan50 State2 entry completed');
+}}));

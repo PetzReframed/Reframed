@@ -359,3 +359,7 @@ test('unavailable virtual dispatch retains a single captured receiver table',()=
  Object.defineProperty(actor.execution,'field0',{get(){reads++;return reads===1?{address:0x5b7e28}:{address:0x123456};}});
  assert.equal(f.api.isActorUnavailable(actor),true);assert.equal(reads,1);
 });
+
+test('remove matches canonical raw scene pointer against typed actor at the same native address',()=>{
+ const f=fixture(true),raw=f.world.allocateNativePetConstruction(0x3c6c),publication=f.world.allocateNativePetConstruction(4);f.heap.writePointer(publication,0,raw);const actor=f.utilities.construct(raw,1),scene=f.scene();f.api.add(scene,actor);assert.equal(f.slots(scene)[0],raw);assert.notEqual(raw,actor);f.api.remove(scene,actor);assert.equal(f.slots(scene)[0],null);assert.equal(actor.execution.field3b64,null);f.world.freeNativePetConstruction(raw);assert.equal(f.slots(scene)[0],null,'retired allocation is absent from scene snapshots');
+});

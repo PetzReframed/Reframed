@@ -1,3 +1,4 @@
+import {isNativeNurseryBannerTable,isNativeNurseryDownloadTable} from './native-nursery-construction.js';
 import { createNativeAreaConstruction, createNativeAreaStorage, NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './native-reference-link.js';
@@ -14,8 +15,8 @@ export const NATIVE_DOWNLOAD_AREA_TABLES = Object.freeze({
 });
 const environments = new WeakMap(), knownRoots = new WeakSet(), knownBanners = new WeakSet(), knownDownloads = new WeakSet();
 export const isNativeAdoptionAreaTable = value => knownRoots.has(value);
-export const isNativeDownloadAreaBannerTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.banner || knownBanners.has(value) || isNativeFamilyRoomBannerTable(value) || isNativeEditorBannerTable(value);
-export const isNativeDownloadAreaDownloadTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.download || knownDownloads.has(value) || isNativeFamilyRoomDownloadTable(value) || isNativeEditorDownloadTable(value);
+export const isNativeDownloadAreaBannerTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.banner || knownBanners.has(value) || isNativeFamilyRoomBannerTable(value) || isNativeEditorBannerTable(value) || isNativeNurseryBannerTable(value);
+export const isNativeDownloadAreaDownloadTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.download || knownDownloads.has(value) || isNativeFamilyRoomDownloadTable(value) || isNativeEditorDownloadTable(value) || isNativeNurseryDownloadTable(value);
 export function nativeAdoptionAreaTables(module) {
     if (module?.container !== 'Area/Adoption Center.env' || module?.sha256 !== '45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6') (()=>{throw Error('Native Adoption Area requires verified module.');})();
     let tables = environments.get(module);

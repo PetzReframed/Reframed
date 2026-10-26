@@ -1,3 +1,5 @@
+import {diffPeerRelationships} from '/tests/native-peer-relationship-diff.js';
+export {diffPeerRelationships,persistentPeerRelationshipChanges} from '/tests/native-peer-relationship-diff.js';
 import {readPeerRelationships} from '/tests/native-two-pet-relationships.js';
 import {createNativeApplicationUpdate} from '/native-application-update.js';
 import {openBrowserNativePetStorage} from '/browser-native-pet-storage.js';
@@ -8,6 +10,7 @@ import {createNativePetzInfoDestruction} from '/native-petz-info-destruction.js'
 import {createNativePetSaveWriting} from '/native-pet-save-writing.js';
 import {createNativePetSaveOutput} from '/native-pet-save-output.js';
 const check=(condition,message)=>{if(!condition)throw Error(message);};
+export function inspectInitialTerritoryStorage(runtime){const {world,heap}=runtime.owners,bytes=heap.bytes(world.global66a250);check(bytes.length===48,'original48-byte territory BSS');check(bytes.every(value=>value===0),'territory BSS starts zeroed before pet admission');return{bytes:bytes.length,zeroed:true,tick:runtime.snapshot().tick};}
 export async function inspectApplicationPersistedPet(runtime,{id,filename}){
  const {world,heap,manager}=runtime.owners,actors=manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===id&&!(a.execution.field39a8&0x200));check(actors.length===1,'one writable requested pet');const actor=actors[0],info=actor.execution.field4b64;
  const store=await openBrowserNativePetStorage();let file;try{const files=await store.loadFiles();file=files.find(f=>f.name===filename);check(file,'durable requested filename');}finally{store.close();}
@@ -21,7 +24,23 @@ export async function inspectApplicationPersistedPet(runtime,{id,filename}){
 }
 
 
-export function observeTwoPets(runtime,ids){const counts=new Map(ids.map(id=>[id,0])),original=runtime.owners.world.dispatchWorldSpriteUpdate;runtime.owners.world.dispatchWorldSpriteUpdate=function(actor,host,slot,...args){const id=actor.execution.field3694&65535,selected=slot===8&&counts.has(id)&&!(actor.execution.field39a8&0x200),result=original.call(this,actor,host,slot,...args);if(selected)counts.set(id,counts.get(id)+1);return result;};return()=>Object.fromEntries(counts);}
+export function observeTwoPets(runtime,ids){const counts=new Map(ids.map(id=>[id,0])),original=runtime.owners.world.dispatchWorldSpriteUpdateTask;runtime.owners.world.dispatchWorldSpriteUpdateTask=function*(actor,host,slot,...args){const id=actor.execution.field3694&65535,selected=slot===8&&counts.has(id)&&!(actor.execution.field39a8&0x200),result=yield* original.call(this,actor,host,slot,...args);if(selected)counts.set(id,counts.get(id)+1);return result;};return()=>Object.fromEntries(counts);}
 export function inspectTwoPets(runtime,ids){const {world,manager}=runtime.owners,c=world.global66ab54.execution;return ids.map(id=>{const matches=manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===id&&!(a.execution.field39a8&0x200));check(matches.length<=1,'unique live pet identity');const actor=matches[0];return{id,live:!!actor,writable:!!actor?.execution.field4b64,inCase:!!actor&&[c.field3d98.fieldc,c.field3da8.fieldc].includes(actor),state:actor?.execution.field3d04,goal:actor?.execution.field3d50?.field14?.[0]?.field4,plan:actor?.execution.field3d50?.field14?.[0]?.field44,planPhase:actor?.execution.field3d50?.field14?.[0]?.field78};});}
 
 export function inspectPeerRelationships(runtime,ids){const {heap,manager}=runtime.owners,actors=ids.map(id=>manager.actors.slice(0,manager.actorCount).find(a=>a&&(a.execution.field3694&65535)===id&&!(a.execution.field39a8&0x200)));check(actors.every(Boolean),'both live pets for peer relationship observation');return actors.map((actor,i)=>{const peer=actors[1-i];return{owner:ids[i],peer:ids[1-i],values:readPeerRelationships(heap,heap.readPointer(actor.execution.field4b64,0x5bb7c),peer.execution.field3692&65535,heap.bytes(peer,0x39b4,16))};});}
+
+// Observe completed production updates without changing native decisions or data.
+export function observePeerRelationshipChanges(runtime,ids){
+ const {world}=runtime.owners,original=world.dispatchWorldSpriteUpdateTask,changes=[];let updates=0;
+ world.dispatchWorldSpriteUpdateTask=function*(actor,host,slot,...args){
+  const id=actor.execution.field3694&65535,selected=slot===8&&ids.includes(id)&&!(actor.execution.field39a8&0x200),live=selected?inspectTwoPets(runtime,ids):null;
+  const before=live?.every(p=>p.live)?inspectPeerRelationships(runtime,ids):null;
+  const result=yield* original.call(this,actor,host,slot,...args);
+  if(selected){updates++;if(before&&inspectTwoPets(runtime,ids).every(p=>p.live)){
+   const after=inspectPeerRelationships(runtime,ids);
+   for(const change of diffPeerRelationships(before,after))changes.push({update:updates,updatingPet:id,...change,before:live,after:inspectTwoPets(runtime,ids)});
+  }}
+  return result;
+ };
+ return()=>({completedPetUpdates:updates,changes:changes.slice()});
+}

@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -243,7 +244,7 @@ export function createNativePetEmotions(actor, world) {
     }
     token.field2c = (read(token, "field2c") - 1) | 0;
   }
-  function dispatchEmotions(owner, token) {
+  function* dispatchEmotionsTask(owner, token) {
     if (read(object(owner.stateMachine, "owner.stateMachine"), "field4") === 48) return;
     const now = signed(invoke("getPetEmotionTime", owner), "time_t");
     if (((now - read(state(owner), "field3ecc")) | 0) < 5) return;
@@ -253,9 +254,13 @@ export function createNativePetEmotions(actor, world) {
       4: [0x77c, 0x535640], 5: [0x784, 0x535860], 6: [0x780, 0x535900],
       8: [0x788, 0x535f60], 10: [0x78c, 0x536170],
     }[id];
-    if (route) invoke("dispatchPetEmotionBehavior", owner, token, ...route);
+    if(route){
+      if(world.dispatchPetEmotionBehaviorTask!==undefined)yield* resolveNativeTaskResultTask(invoke('dispatchPetEmotionBehaviorTask',owner,token,...route));
+      else if(world.dispatchPetEmotionBehavior===undefined&&route[0]===0x784&&route[1]===0x535860&&(isNativeBreedVtable(owner?.execution?.field0)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(owner?.execution?.field0?.address)))yield* createNativePetEmotionBehavior(world).execute5Task(owner,token);
+      else yield* resolveNativeTaskResultTask(invoke('dispatchPetEmotionBehavior',owner,token,...route));
+    }
   }
-  function updateEmotions(manager) {
+  function* updateEmotionsTask(manager) {
     const countdown = (read(manager, "field10") - 1) | 0;
     manager.field10 = countdown;
     if (countdown > 0) return;
@@ -264,12 +269,14 @@ export function createNativePetEmotions(actor, world) {
       const token = slot(manager, i);
       if (read(token, "field4") === -1) break;
       if (read(token, "field2c") <= 0) virtual(manager, 0x18, deleteEmotion, i);
-      else if (world?.dispatchPetEmotions !== undefined) invoke("dispatchPetEmotions", manager.field14, token);
-      else dispatchEmotions(manager.field14, token);
+      else if(world?.dispatchPetEmotionsTask!==undefined)yield* resolveNativeTaskResultTask(invoke('dispatchPetEmotionsTask',manager.field14,token));
+      else if (world?.dispatchPetEmotions !== undefined) yield* resolveNativeTaskResultTask(invoke("dispatchPetEmotions", manager.field14, token));
+      else yield* dispatchEmotionsTask(manager.field14, token);
     }
     virtual(manager, 0x20, printOutEmotions);
   }
-  return { initEmotions, updateEmotions, clearEmotion, copyEmotion, deleteEmotion,
+  const dispatchEmotions=(...args)=>runNativeSynchronousTask(dispatchEmotionsTask(...args)),updateEmotions=(...args)=>runNativeSynchronousTask(updateEmotionsTask(...args));
+  return { initEmotions, updateEmotions,updateEmotionsTask,dispatchEmotionsTask, clearEmotion, copyEmotion, deleteEmotion,
     addEmotion, getEmotion, getEmotionLevel, removeEmotionsFor, printOutEmotions, dispatchEmotions, initializeToken };
 }
 

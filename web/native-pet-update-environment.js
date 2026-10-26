@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativePetActionMapping} from './native-pet-action-mapping.js';
 import {createNativePetEventDispatch} from './native-pet-event-dispatch.js';
@@ -69,14 +70,15 @@ export function createNativePetUpdateEnvironment(world) {
       s.flag4914=0;
     }
   }
-  function handleEvents(actor){
+  function* handleEventsTask(actor){
     const s=state(actor),dirty=integer(s.flag4b54)&255;
-    if(integer(s.field4b4c)!==0)return world.handleNativeNonemptyPetEvents4ffea0===undefined?createNativePetEventDispatch(world).handle(actor):call('handleNativeNonemptyPetEvents4ffea0',actor);
+    if(integer(s.field4b4c)!==0)return yield* resolveNativeTaskResultTask(world.handleNativeNonemptyPetEvents4ffea0===undefined?createNativePetEventDispatch(world).handleTask(actor):call('handleNativeNonemptyPetEvents4ffea0',actor));
     if(dirty){const manager=s.field3d50,table=manager.field0;if(world.invokeNativePetUpdateGoalManagerVirtual===undefined&&table===NATIVE_GOAL_MANAGER_VTABLE)createNativeGoalInsertion(actor,world).printGoals(manager);else call('invokeNativePetUpdateGoalManagerVirtual',actor,manager,table,0x28);}
     const count=integer(s.field4b4c),storage=s.field4b48.field0;
     for(let i=0;i<count;i++)createNativePetEventDispatch(world).destroy(actor,storage,i);
     s.field4b4c=0;s.flag4b54=0;
   }
+  const handleEvents=(...args)=>runNativeSynchronousTask(handleEventsTask(...args));
   //51d770..51d8cc: blink width and sleep/wake requests, shared CRT draws.
   function updateBlink(actor){
     const s=state(actor),v=(slot,...args)=>invoke(actor,s.field0,slot,...args);
@@ -122,7 +124,7 @@ export function createNativePetUpdateEnvironment(world) {
       v(0x8c8,0x264,1,0);s.flag4910=0;
     }
   }
-  return {handleMiscEnvironment,handleMiscLayering,handleEvents,getPetUpdateNamePointer,
-    hostServices:{handleMiscEnvironment,handleMiscLayering,handleEvents,getPetUpdateNamePointer}};
+  return {handleMiscEnvironment,handleMiscLayering,handleEvents,handleEventsTask,getPetUpdateNamePointer,
+    hostServices:{handleMiscEnvironment,handleMiscLayering,handleEvents,handleEventsTask,getPetUpdateNamePointer}};
 }
 

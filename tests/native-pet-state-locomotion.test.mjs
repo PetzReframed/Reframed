@@ -233,3 +233,40 @@ test('Case overlap uses actual Case reference/bounds, strict edges and bottom ga
 });
 test('Case overlap native failure while reading first rectangle cell retires owned reference',()=>{const f=overlapFixture([-10,-10,110,111]),base=f.world.invokeNativePetLocomotionStateVirtual,error=Object.assign(Error('Case left'),{nativeCode:7});f.world.invokeNativePetLocomotionStateVirtual=(a,t,s,...args)=>a===f.box&&s===0x28?{get field0(){throw error;}}:base(a,t,s,...args);assert.throws(()=>f.api.execute(f.actor,0,0),e=>e===error);assert.equal(f.s.flag3dc4,0);assert.equal(f.box.execution.field43b0.field4,f.box.execution.field43b0);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('Case overlap detour uses the avoidance byte captured before the RNG import getter',()=>{const f=overlapFixture([-10,-10,110,111]);Object.defineProperty(f.world,'nextRandom',{get(){f.s.flag3dc4=1;return()=>0;}});f.api.execute(f.actor,0,0);assert.equal(f.counts().moves,1);assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+test('floor-clipped unheld target enters state8 and returns before ordinary goal completion',()=>{
+ for(const held of [0,1]){const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,target={execution:{field0:{address:9}}},helper={execution:{field0:{address:10}}},states=[];
+ Object.assign(f.actor,{kind:'pet',id:1,guidHex:'0'.repeat(32)});Object.assign(f.s,{field3dd4:target,field4adc:helper,field4afc:helper,flag3d7d:0,flag3da0:1,field3d80:0,field3d78:0,field3e20:3,flag3dc4:1});
+ f.s.field4b64={field9b0:{field0:Array.from({length:9},()=>({field0:{address:0x5a95bc},field4:0}))},field5bb90:null};f.world.global66a820={field0:{}};f.world.nextRandom=()=>396;f.world.getShell=()=>({flag2b:0,field30:{},field2ac:{left:0,top:0,right:640,bottom:480}});f.world.invokeNativePetLocomotionAreaVirtual=()=>100;f.world.petStateMachineNewState=(a,id)=>{assert.equal(a,f.actor);states.push(id);};
+ f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{if(slot===0x328){Object.assign(args[0],{field0:10,field4:10,field8:20,fieldc:20});return args[0];}if(slot===0x348)return held;if(slot===0x4a0){args[0].field0=1;return 0;}if(slot===0x8b4)return 99;if(slot===0x540)return 1;if(slot===0x27c)return 1;return base(a,t,slot,...args);};
+ f.api.execute(f.actor,0,0);assert.deepEqual(states,held?[]:[8]);assert.equal(f.s.flag3dc4,held?0:1);assert.equal(f.s.field3e20,held?4:3);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+
+test('locomotion random follow-up enters state7 only for selected action19 and returns before queueing',()=>{
+ const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,states=[],rolls=[396,396,0];Object.assign(f.actor,{kind:'pet',id:1,guidHex:'0'.repeat(32)});Object.assign(f.s,{field3dd4:f.actor,flag3d72:1,flag3d75:1,field302c:105,field3e20:3,field3d80:0});f.s.field4b64={field9b0:{field0:Array.from({length:9},()=>({field0:{address:0x5a95bc},field4:0}))}};
+ f.world.getShell=()=>({flag2b:1,field30:{},field2ac:{left:0,top:0,right:100,bottom:100}});f.world.nextRandom=()=>rolls.shift()??396;f.world.petStateMachineNewState=(a,n)=>states.push(n);
+ f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{if(slot===0x414)return 1;if(slot===0x53c)return 1;if(slot===0x4a0){args[0].field0=1;return 0;}if(slot===0x328){Object.assign(args[0],{field0:10,field4:10,field8:20,fieldc:20});return args[0];}if(slot===0x8b4)return args[0]+100;if(slot===0x72c)return 40;if(slot===0x90)throw Error('queued after transition7');return base(a,t,slot,...args);};
+ f.api.execute(f.actor,0,0);assert.deepEqual(states,[7]);assert.equal(f.s.field3dc0,19);assert.equal(f.s.field3e20,3);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('avoidance POINT and floor limit become full Character reference and ball POINT in the same native frame',()=>{
+ for(const selected of[false,true]){
+  const f=overlapFixture([-10,-10,110,111]),base=f.world.invokeNativePetLocomotionStateVirtual,head={field0:NATIVE_REFERENCE_LINK_BASE_VTABLE};head.field4=head;head.field8=head;
+  const peer={execution:{field0:f.s.field0},field130:{field4:0}},error=Object.assign(Error('native speed boundary after peer retirement'),{nativeCode:9});let utility,reference,point,caughtEvents=0;
+  const resolve=f.world.resolveReferenceLinkHead;f.world.resolveReferenceLinkHead=(a,o)=>a===peer?head:resolve(a,o);f.world.global66acf8=f.actor;f.world.nextRandom=()=>396;f.s.field3dd4=f.actor;f.s.field3dc0=19;
+  f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{
+   if(slot===0x38){utility=args[0];utility.field0=args[1];utility.field4=args[2];return utility;}
+   if(slot===0x4a0){args[0].field0=1;return 0;}
+   if(slot===0x424){reference=args[0];assert.equal(reference,utility);assert.equal(reference.field4,reference);assert.equal(reference.field8,reference);assert.equal(reference.fieldc,null);if(selected)createNativeReferenceLink(f.world).assign(reference,peer);return Number(selected);}
+   if(slot===0xe8&&args[0]===15)return 15;
+   if(slot===0xf8){point=args[0];assert.equal(point.field0,-175);point.field0=5;point.field4=6;return point;}
+   if(a===peer&&slot===0x28)return{field0:0,field4:0,field8:10,fieldc:10};
+   if(slot===0x924)return 0;
+   if(slot===0x790){assert.equal(a,peer);assert.deepEqual(args,[38,f.actor,f.actor]);caughtEvents++;return;}
+   if(slot===0x27c)throw error;
+   return base(a,t,slot,...args);
+  };
+  assert.throws(()=>f.api.execute(f.actor,0,0),e=>e===error);assert.equal(caughtEvents,Number(selected));assert.equal(Boolean(point),selected);assert.equal(head.field4,head);assert.equal(head.field8,head);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});

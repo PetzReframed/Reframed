@@ -33,9 +33,9 @@ export async function exerciseApplicationMouseContact(runtime){
 export async function inspectApplicationDurableHeads(){const store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(file=>({name:file.name,id:file.id,bytes:file.bytes.length,stat:file.stat}));}finally{store.close();}}
 
 // Observation only: delegate each real update once, count only completed writable Pet Host+8 calls.
-export function observeApplicationPetUpdates(runtime){const {world}=runtime.owners,original=world.dispatchWorldSpriteUpdate,owners=new Set(),applicationTimes=[];let count=0,lastLive=null;
+export function observeApplicationPetUpdates(runtime){const {world}=runtime.owners,original=world.dispatchWorldSpriteUpdateTask,owners=new Set(),applicationTimes=[];let count=0,lastLive=null;
  const applicationTask=world.updateNativeApplication402f30Task??function*(...args){if(world.updateNativeApplication402f30!==undefined)return world.updateNativeApplication402f30.apply(world,args);return yield*createNativeApplicationUpdate(world).updateNativeApplication402f30Task(...args);};world.updateNativeApplication402f30Task=function*(...args){const start=performance.now(),iterator=applicationTask.apply(this,args);let suspended=false;const observed={next(value){const result=iterator.next(value);if(!result.done)suspended=true;return result;},throw:error=>iterator.throw(error),return:value=>iterator.return(value),[Symbol.iterator](){return this;}};const result=yield*observed;if(!suspended)applicationTimes.push(performance.now()-start);return result;};
- const timing=()=>{const warm=applicationTimes.slice(3).sort((a,b)=>a-b);return{completedUnsuspendedUpdates:applicationTimes.length,warmSamples:warm.length,medianMs:warm.length?warm[Math.floor(warm.length/2)]:null,p95Ms:warm.length?warm[Math.min(warm.length-1,Math.floor(warm.length*.95))]:null};};world.dispatchWorldSpriteUpdate=function(actor,host,slot,...args){const selected=slot===8&&(actor.execution.field3694&65535)===3004&&!(actor.execution.field39a8&0x200),result=original.call(this,actor,host,slot,...args);if(selected){count++;owners.add(actor);const s=actor.execution;lastLive={state:s.field3d04,departing:s.flag4b6c,rect:[s.field140,s.field144,s.field148,s.field14c]};}return result;};return{snapshot:()=>({count,ownerInstances:owners.size,lastLive,applicationTiming:timing()})};}
+ const timing=()=>{const warm=applicationTimes.slice(3).sort((a,b)=>a-b);return{completedUnsuspendedUpdates:applicationTimes.length,warmSamples:warm.length,medianMs:warm.length?warm[Math.floor(warm.length/2)]:null,p95Ms:warm.length?warm[Math.min(warm.length-1,Math.floor(warm.length*.95))]:null};};world.dispatchWorldSpriteUpdateTask=function*(actor,host,slot,...args){const selected=slot===8&&(actor.execution.field3694&65535)===3004&&!(actor.execution.field39a8&0x200),result=yield* original.call(this,actor,host,slot,...args);if(selected){count++;owners.add(actor);const s=actor.execution;lastLive={state:s.field3d04,departing:s.flag4b6c,rect:[s.field140,s.field144,s.field148,s.field14c]};}return result;};return{snapshot:()=>({count,ownerInstances:owners.size,lastLive,applicationTiming:timing()})};}
 
 
 // A departed actor has no live PetzInfo to compare; validate fresh native owners
@@ -47,4 +47,16 @@ export async function inspectApplicationDepartedPet(runtime){
  check(createNativePetSaveDeserialization(reader).read(input,header,loaded,false,new Uint8Array(1),new Uint8Array(1)),'departed-file native deserialization');check(input.position===file.bytes.length,'complete departed-file consumption');
  createNativePetzInfoDestruction(world).invoke(loaded,loaded.field0,0,1);world.freeNativePetConstruction(header);check(JSON.stringify(heap.diagnostics())===before&&heap.stackDiagnostics().frames===frames,'departed-file fresh owners balanced');
  return{name:file.name,id:file.id,bytes:file.bytes.length,stat:file.stat,nativeReloadVerified:true,encoded:btoa(Array.from(file.bytes,b=>String.fromCharCode(b)).join(''))};
+}
+// Deterministic reproduction of a freed pointer outside Oberon's active count.
+// Stop only the update loop; the public page remains playing and Save pets
+// still enters its ordinary task/persistence boundary.
+export function injectApplicationFreedRegistryTail(runtime){
+ runtime.stop();const {heap,manager}=runtime.owners,count=manager.actorCount,storage=manager.field4c,bytes=heap.bytes(storage),offset=count*4;
+ check(offset+4<=bytes.length,'unused registry capacity for freed-tail regression');
+ const raw=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),original=raw.getUint32(offset,true),before=heap.diagnostics(),temporary=heap.hostServices.allocateNativePetConstruction(4);
+ heap.writePointer(storage,offset,temporary);const freedToken=raw.getUint32(offset,true);heap.hostServices.freeNativePetConstruction(temporary);
+ let rejected=false;try{heap.readPointer(storage,offset);}catch(error){if(!error.message.includes('allocation that has not been freed'))throw error;rejected=true;}
+ check(rejected,'injected registry tail resolves to freed storage');check(manager.actorCount===count,'active registry count unchanged');check(JSON.stringify(heap.diagnostics())===JSON.stringify(before),'temporary allocation already retired');
+ return{evidence:{actorCount:count,capacity:bytes.length/4,offset,freedToken,rejected},restore(){const unchanged=manager.actorCount===count&&manager.field4c===storage;raw.setUint32(offset,original,true);check(unchanged,'registry stayed stable while saving stopped runtime');check(raw.getUint32(offset,true)===original,'raw unused registry token restored');}};
 }

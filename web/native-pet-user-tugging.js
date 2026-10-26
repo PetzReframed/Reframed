@@ -1,3 +1,6 @@
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {createNativePetEndFloorPlay} from './native-pet-end-floor-play.js';
 import {createNativePetRelativePoint} from './native-pet-relative-point.js';
 import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
 import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
@@ -57,11 +60,15 @@ export function createNativePetUserTugging(world) {
     }
     return call('invokeNativePetUserTuggingVirtual', actor, table, slot, ...args);
   }
-  function handleUserTugging(actor) {
+  function* endTugTask(actor,table,value) {
+    if(known(table)&&world.invokeNativePetUserTuggingVirtual===undefined)return yield* createNativePetEndFloorPlay(world).invokeTask(actor,0x620,value);
+    return yield* resolveNativeTaskResultTask(invoke(actor,table,0x620,value));
+  }
+  function* handleUserTuggingTask(actor) {
     const s = actor.execution, v = (slot, ...args) => invoke(actor, s.field0, slot, ...args);
     if (flag(s, 0x496c)) {
       const manager = s.field3d50, table = manager.field0;
-      if (!nil(call('invokeNativePetUserTuggingGoalVirtual', actor, manager, table, 8, -1, 0, 0, 100))) v(0x620, 0);
+      if (!nil(call('invokeNativePetUserTuggingGoalVirtual', actor, manager, table, 8, -1, 0, 0, 100))) yield* endTugTask(actor,s.field0,0);
       return;
     }
     const held = v(0x100);
@@ -78,7 +85,7 @@ export function createNativePetUserTugging(world) {
     let physical = false;
     const host = s.field3b64;
     if (!nil(host)) {
-      const alpo = host.field0 === NATIVE_AREA_TABLES.root || host.field0 === NATIVE_AREA_TABLES.crib || isNativeFamilyRoomAreaTable(host.field0)
+      const alpo = host.field0 === NATIVE_AREA_TABLES.root || host.field0 === NATIVE_AREA_TABLES.crib || (isNativeFamilyRoomAreaTable(host.field0)||isNativeNurseryAreaTable(host.field0))
         ? null : call('castNativeHost', actor, host, 'AlpoSprite');
       if (!nil(alpo)) physical = truth(invoke(alpo, alpo.execution.field0, 0x240));
     }
@@ -95,12 +102,13 @@ export function createNativePetUserTugging(world) {
       s.flag496c = 1;
       createNativeReferenceLink(world).assign(s.field4b10, world.global66a338);
       v(0x84, 1, 5);
-      createNativePetState(actor, world).newState(59);
+      yield* createNativePetState(actor, world).newStateTask(59);
       return;
     }
     v(0x3a0, -1, 666);
     invoke(held, held.execution.field0, 0x224);
     v(0x820, 9);
   }
-  return { handleUserTugging, hostServices: { handleUserTugging } };
+  const handleUserTugging=(...args)=>runNativeSynchronousTask(handleUserTuggingTask(...args));
+  return { handleUserTugging,handleUserTuggingTask, hostServices: { handleUserTugging,handleUserTuggingTask } };
 }

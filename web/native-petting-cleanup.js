@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetBiorhythmGoals} from './native-pet-biorhythm-goals.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
@@ -303,6 +304,16 @@ export function createNativePettingCleanup(actor, world) {
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
     return result;
   };
+  function* generatePettingGoalTask(owner) {
+    if(world.generatePettingGoalTask!==undefined)return yield* resolveNativeTaskResultTask(invoke('generatePettingGoalTask',owner));
+    if(world.generatePettingGoal===undefined&&nativeRuntimeMemoryFor(owner))return yield* createNativePetBiorhythmGoals(world).invokeTask(owner,owner.execution.field0,0x2d8);
+    return yield* resolveNativeTaskResultTask(invoke('generatePettingGoal',owner));
+  }
+  function* maybeAddPettingPauseGoalTask(owner,value) {
+    if(world.maybeAddPettingPauseGoalTask!==undefined)return yield* resolveNativeTaskResultTask(invoke('maybeAddPettingPauseGoalTask',owner,value));
+    if(world.maybeAddPettingPauseGoal===undefined&&nativeRuntimeMemoryFor(owner))return yield* createNativePetGoalPause(world).invokeTask(owner,owner.execution.field0,0x2dc,value);
+    return yield* resolveNativeTaskResultTask(invoke('maybeAddPettingPauseGoal',owner,value));
+  }
   const call = (name, ...args) => invoke(name, actor, ...args);
   const cursor = createNativePettingCursor(actor, world);
   const interaction = createNativeInteractionTokens(world);
@@ -399,7 +410,7 @@ export function createNativePettingCleanup(actor, world) {
     token.field38 = planPhasePosition(read(token, "field38"), phase);
   }
 
-  function updatePlan(gm, token) {
+  function* updatePlanTask(gm, token) {
     const previous = read(token, "field38");
     token.field44 = (read(token, "field44") + 1) | 0;
     token.field3c = Math.trunc(token.field44 / 20) | 0;
@@ -421,15 +432,15 @@ export function createNativePettingCleanup(actor, world) {
         token.field34 = 1; token.field4c = -1;
         break;
     }
-    invoke("dispatchPettingPlan", owner(gm), token);
+    yield* resolveNativeTaskResultTask(invoke(world.dispatchPettingPlanTask===undefined?"dispatchPettingPlan":"dispatchPettingPlanTask", owner(gm), token));
     if (read(token, "field38") % 4 === 0) moveToPhase(token, 1);
     if (Math.trunc(previous / 4) !== Math.trunc(read(token, "field38") / 4)) printGoals(gm);
   }
 
-  function updateGoals(gm) {
+  function* updateGoalsTask(gm) {
     if (byte(gm.flag20, "GoalManager.flag20") === 0) return;
     let active = slot(gm, 0);
-    if (read(active, "field4") === -1) invoke("generatePettingGoal", owner(gm));
+    if (read(active, "field4") === -1) yield* generatePettingGoalTask(owner(gm));
     else if ([60, 50].includes(read(active, "field38"))) active.field38 = 75;
     active = slot(gm, 0);
     const id = read(active, "field4");
@@ -460,7 +471,7 @@ export function createNativePettingCleanup(actor, world) {
     }
     active = slot(gm, 0);
     if (read(active, "field34") !== 1) {
-      invoke("dispatchPettingGoal", owner(gm), read(active, "field4"), active);
+      yield* resolveNativeTaskResultTask(invoke(world.dispatchPettingGoalTask===undefined?"dispatchPettingGoal":"dispatchPettingGoalTask", owner(gm), read(active, "field4"), active));
       printGoals(gm);
     }
     active = slot(gm, 0);
@@ -469,12 +480,12 @@ export function createNativePettingCleanup(actor, world) {
     if (read(active, "field34") === 5) {
       const finishedId = read(active, "field4");
       deleteGoal(gm, 0, true);
-      invoke("maybeAddPettingPauseGoal", owner(gm), finishedId);
-      updateGoals(gm);
-    } else if (read(active, "field34") === 1) updatePlan(gm, plan(active));
+      yield* maybeAddPettingPauseGoalTask(owner(gm), finishedId);
+      yield* updateGoalsTask(gm);
+    } else if (read(active, "field34") === 1) yield* updatePlanTask(gm, plan(active));
   }
 
-  function cleanUpAfterPetting() {
+  function* cleanUpAfterPettingTask() {
     cursor.setPettingCursorState(object(call("getPettingCursorManager"), "cursor manager"), 0);
     clearPettingFuzz();
     if (lowByte(call("getIsNewborn"), "getIsNewborn")) call("eyesClosed");
@@ -483,13 +494,14 @@ export function createNativePettingCleanup(actor, world) {
     const active = slot(manager(), 0);
     if (byte(active.flag138, "GoalToken.flag138") !== 0 && byte(state().flag4a74, "flag4a74") === 0) {
       deleteGoal(manager(), 0, true);
-      updateGoals(manager());
+      yield* updateGoalsTask(manager());
     } else {
       const gm = manager();
       plan(slot(gm, 0)).field34 = 2;
-      updateGoals(gm);
+      yield* updateGoalsTask(gm);
     }
   }
 
-  return { cleanUpAfterPetting, updateGoals, updatePlan, copyGoalToken, copyGoal, deleteGoal };
+  const cleanUpAfterPetting=()=>runNativeSynchronousTask(cleanUpAfterPettingTask()),updateGoals=gm=>runNativeSynchronousTask(updateGoalsTask(gm)),updatePlan=(...args)=>runNativeSynchronousTask(updatePlanTask(...args));
+  return { cleanUpAfterPetting, cleanUpAfterPettingTask, updateGoals, updateGoalsTask, updatePlan, updatePlanTask, copyGoalToken, copyGoal, deleteGoal };
 }

@@ -25,3 +25,17 @@ class NativeGoalChaseFilterTests(unittest.TestCase):
     code=toy.get_data(pointer-toy.OPTIONAL_HEADER.ImageBase,6)
     self.assertEqual(code[:2],bytes.fromhex('ff25'))
     self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]]],0x4b2670)
+
+ def test_all32_breed_and_base240_bindings(self):
+  from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
+  NativeBreedStartupValuesTests.setUpClass();audit=NativeBreedStartupValuesTests()
+  self.assertEqual(self.read(0x4b2670,3),bytes.fromhex('32c0c3'))
+  for table in [0x5b7e28,0x5b88c0,0x5b92d8]:self.assertEqual(struct.unpack('<I',self.read(table+0x240,4))[0],0x4b2670)
+  count=0
+  for row,pe,_ in audit.modules():
+   imports={s.address:s.ordinal for d in pe.DIRECTORY_ENTRY_IMPORT for s in d.imports}
+   target=struct.unpack('<I',pe.get_data(row['vtableRva']+0x240,4))[0]
+   code=pe.get_data(target-pe.OPTIONAL_HEADER.ImageBase,6)
+   self.assertEqual(code[:2],bytes.fromhex('ff25'))
+   self.assertEqual(audit.exports[imports[struct.unpack('<I',code[2:])[0]]][1],0x4b2670,row['name']);count+=1
+  self.assertEqual(count,32)

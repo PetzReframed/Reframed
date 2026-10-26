@@ -2,6 +2,16 @@ import hashlib,os,struct,unittest
 from tests import test_native_breed_startup_values as evidence
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'Set PETZ_GAME_DIR')
 class PetStateLocomotionEvidence(unittest.TestCase):
+ def test_avoidance_and_peer_query_share_wide_native_unions(self):
+  evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe;dis=evidence.NativeBreedStartupValuesTests.dis
+  code={i.address:(i.mnemonic,i.op_str) for start,size in [(0x525880,58),(0x525a11,160)] for i in dis.disasm(exe.get_data(start-0x400000,size),start)}
+  for at,want in {0x525887:('mov','dword ptr [esp + 0x34], eax'),0x5258ab:('lea','eax, [esp + 0x8c]'),0x5258b3:('call','dword ptr [edx + 0x38]'),0x525a11:('lea','eax, [esp + 0x84]'),0x525a1f:('mov','dword ptr [esp + 0x8c], eax'),0x525a2d:('mov','dword ptr [esp + 0x90], 0'),0x525a76:('lea','ecx, [esp + 0x34]'),0x525a7e:('call','dword ptr [edi + 0xf8]')}.items():self.assertEqual(code[at],want)
+ def test_floor_clipped_state8_early_return(self):
+  evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe
+  code=exe.get_data(0x525d41-0x400000,0x2b)
+  self.assertEqual(hashlib.sha256(code).hexdigest(),'a006eab75a75451b92be1e3c1e1d437f6e722eb515b85bc5827550cf7c6c8a9b')
+  instructions={i.address:(i.mnemonic,i.op_str) for i in evidence.NativeBreedStartupValuesTests.dis.disasm(code,0x525d41)}
+  for address,expected in {0x525d41:('mov','al, byte ptr [esp + 0x13]'),0x525d54:('call','dword ptr [edx + 0x348]'),0x525d5c:('jne','0x525d6c'),0x525d5e:('push','8'),0x525d62:('call','0x4d32f0'),0x525d67:('jmp','0x5270af')}.items():self.assertEqual(instructions[address],expected)
  def test_case_avoidance_body_captured_rng_and_byte_arithmetic(self):
   evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe
   code=exe.get_data(0x525770-0x400000,364)

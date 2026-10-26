@@ -17,8 +17,23 @@ export function createNativeShellStartup(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const result=world[name].call(world,...args);if(result?.then)fail(`synchronous ${name}`);return result;};
  const global=name=>{if(world[name]===undefined)fail(name);return world[name];};
  const options=createNativeOptionStorage(world);
+ // Exact active launch-day block; caller supplies the existing four-byte
+ // automatic cell. It performs no resource/runtime initialization.
+ function loadAdoptedPetsForLaunch(shell,scratch){
+  const heap=nativeRuntimeMemoryFor(shell);if(!heap)fail('actual shared shell');
+  const b=heap.bytes(scratch,0,4),local=new DataView(b.buffer,b.byteOffset,4),at=(offset,size)=>heap.bytes(shell,offset,size);
+  const putByte=(offset,value)=>{at(offset,1)[0]=value;};
+  const read=(name,offset,size)=>world.readNativeShellOption477e40===undefined?options.read(global('global6658d0'),name,at(offset,size),size,3,0):call('readNativeShellOption477e40',global('global6658d0'),name,at(offset,size),size,3,0);
+  const write=(name,offset,size,type)=>world.writeNativeShellOption477ab0===undefined?createNativeOptionWriting(world).write(global('global6658d0'),name,at(offset,size),size,type):call('writeNativeShellOption477ab0',global('global6658d0'),name,at(offset,size),size,type);
+    read('Time Last Launched',0x360,4);
+    const localtime=world.localtime;if(typeof localtime!=='function')fail('localtime');
+    const day=value=>{if(value?.then)fail('synchronous localtime');const owner=nativeRuntimeMemoryFor(value);if(owner){const b=owner.bytes(value);return new DataView(b.buffer,b.byteOffset,b.length).getInt32(0x1c,true);}const yday=value?.field1c;if(Number.isInteger(yday))return yday|0;fail('actual localtime tm_yday');};
+    local.setInt32(0,day(localtime.call(world,at(0x35c,4))),true);
+    const previous=localtime.call(world,at(0x360,4)),capturedDay=local.getInt32(0,true),previousDay=day(previous);putByte(0x364,Number(capturedDay!==previousDay));
+    if(world.loadNativeAdoptedPets4d93d0===undefined)createNativePetRegistryLoading(world,call('getNativePetRegistry')).load();else call('loadNativeAdoptedPets4d93d0');write('Time Last Launched',0x35c,4,3);
+ }
  function initialize(shell){
-  const heap=nativeRuntimeMemoryFor(shell);if(!heap)fail('actual shared shell');const raw=heap.bytes(shell),data=new DataView(raw.buffer,raw.byteOffset,raw.length),scratch=heap.registerStackStorage(new Uint8Array(4)),local=new DataView(scratch.buffer,scratch.byteOffset,4);
+  const heap=nativeRuntimeMemoryFor(shell);if(!heap)fail('actual shared shell');const raw=heap.bytes(shell),data=new DataView(raw.buffer,raw.byteOffset,raw.length),scratch=heap.registerStackStorage(new Uint8Array(4));
   const at=(offset,size)=>heap.bytes(shell,offset,size),byte=offset=>data.getUint8(offset),putByte=(offset,value)=>data.setUint8(offset,value),putWord=(offset,value)=>data.setInt32(offset,value,true);
   const read=(name,offset,size,type=3,readOnly=0)=>world.readNativeShellOption477e40===undefined?options.read(global('global6658d0'),name,at(offset,size),size,type,readOnly):call('readNativeShellOption477e40',global('global6658d0'),name,at(offset,size),size,type,readOnly);
   const write=(name,offset,size,type)=>world.writeNativeShellOption477ab0===undefined?createNativeOptionWriting(world).write(global('global6658d0'),name,at(offset,size),size,type):call('writeNativeShellOption477ab0',global('global6658d0'),name,at(offset,size),size,type);
@@ -45,12 +60,7 @@ export function createNativeShellStartup(world){
    putWord(0x14,-1);read('Cprintf Channels',0x14,4);putByte(0x12,0);
    if(world.initializeNativeRuntime4bbb70===undefined)createNativeRuntimeInitialization(world).initialize();else call('initializeNativeRuntime4bbb70');
    if(activeMode()){
-    read('Time Last Launched',0x360,4);
-    const localtime=world.localtime;if(typeof localtime!=='function')fail('localtime');
-    const day=value=>{if(value?.then)fail('synchronous localtime');const owner=nativeRuntimeMemoryFor(value);if(owner){const b=owner.bytes(value);return new DataView(b.buffer,b.byteOffset,b.length).getInt32(0x1c,true);}if(Number.isInteger(value?.field1c))return value.field1c|0;fail('actual localtime tm_yday');};
-    local.setInt32(0,day(localtime.call(world,at(0x35c,4))),true);
-    const previousDay=day(localtime.call(world,at(0x360,4)));putByte(0x364,Number(local.getInt32(0,true)!==previousDay));
-    if(world.loadNativeAdoptedPets4d93d0===undefined)createNativePetRegistryLoading(world,call('getNativePetRegistry')).load();else call('loadNativeAdoptedPets4d93d0');write('Time Last Launched',0x35c,4,3);
+    loadAdoptedPetsForLaunch(shell,scratch);
    }
    const defaults=byte(0x1c),files=byte(0x1a),resources=byte(0x1b);
    if(Number(defaults!==0)+Number(files!==0)+Number(resources!==0)!==1){putByte(0x1a,0);putByte(0x1b,0);putByte(0x1c,1);}
@@ -58,5 +68,5 @@ export function createNativeShellStartup(world){
    heap.releaseStackStorage(scratch);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(scratch);throw error;}
  }
- return {initialize,hostServices:{initializeNativeShellStartup4795c0:initialize}};
+ return {initialize,loadAdoptedPetsForLaunch,hostServices:{initializeNativeShellStartup4795c0:initialize}};
 }

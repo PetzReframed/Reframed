@@ -5704,6 +5704,18 @@ class InstalledSpriteInventoryTests(unittest.TestCase):
                                  (0x47FBE8, "8b530c"), (0x480319, "894a10"), (0x48040D, "ff92ac000000")):
             self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
 
+        # Failed BuildTransition diagnoses through a RET-only callee, then joins
+        # the common negative-output loop and returns AL=1 without a push.
+        self.assertEqual(self.native_bytes(0x4098F0, 1), b"\xc3")
+        for address in (0x4803B3, 0x4803C0, 0x4803D5, 0x4803E2, 0x4803EF):
+            raw = self.native_bytes(address, 5)
+            self.assertEqual(raw[0], 0xe8)
+            self.assertEqual(address + 5 + int.from_bytes(raw[1:], 'little', signed=True), 0x4098F0)
+        for address, encoded in ((0x4803AC, "7549"), (0x4803C5, "8b9628300000"),
+                                 (0x4803F4, "83c40453"), (0x480400, "85c07c18"),
+                                 (0x48041E, "b001")):
+            self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
+
     def test_tug_primary_blocks_and_cursor_stores(self):
         for address, length, digest in (
             (0x482B45, 673, "d172452bf6f2e2f10a2e88b4676cedf715a15fb701d5d349d8318a8f0ec84a35"),

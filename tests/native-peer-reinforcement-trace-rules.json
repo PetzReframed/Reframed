@@ -1,0 +1,53 @@
+{
+  "prefix": "const __petzTrace=(...args)=>{try{globalThis.__petzPeerTrace?.record(...args);}catch{}};\nconst __petzTraceResult=(kind,actor,value,...args)=>{__petzTrace(kind,actor,value,...args);return value;};\n",
+  "modules": {
+    "native-pet-goal-notification.js": [
+      [
+        " function notify(actor,first,second,optional,extra){",
+        " function notify(actor,first,second,optional,extra){\n  __petzTrace('notification',actor,first,second,optional,extra);"
+      ],
+      [
+        "if(first===singleton()&&second===singleton())return;",
+        "if(first===singleton()&&second===singleton()){__petzTrace('notification-empty',actor);return;}"
+      ],
+      [
+        "Number(child(actor,actor.execution.field0,0x2b8,95))",
+        "Number(__petzTraceResult('notification-gate',actor,child(actor,actor.execution.field0,0x2b8,95)))"
+      ],
+      [
+        "  const goal=manager(actor,actor.execution.field3d50,0xc);",
+        "  __petzTrace('notification-passed',actor,first,second,optional,extra);\n  const goal=manager(actor,actor.execution.field3d50,0xc);"
+      ],
+      [
+        "randomSample(()=>call('nextRandom'))",
+        "__petzTraceResult('notification-rng',actor,randomSample(()=>call('nextRandom')))"
+      ]
+    ],
+    "native-pet-reinforcement.js": [
+      [
+        " function learn(actor,goal,positive,gated,banner){",
+        " function learn(actor,goal,positive,gated,banner){\n  __petzTrace('reinforcement',actor,goal,positive,gated,banner);"
+      ],
+      [
+        "if(id===-1||nativeReinforcementGoalDescriptor(world,id).flag16){",
+        "if(__petzTraceResult('reinforcement-eligible',actor,id===-1||nativeReinforcementGoalDescriptor(world,id).flag16,id)){"
+      ]
+    ],
+    "native-personality-reinforcement.js": [
+      [
+        " function reinforce(personality,source,positive,gated){",
+        " function reinforce(personality,source,positive,gated){\n  __petzTrace('personality',personality,source,positive,gated);"
+      ]
+    ],
+    "native-relationship-manager.js": [
+      [
+        "  function add(raw,reference,category,value,dispatch) {",
+        "  function add(raw,reference,category,value,dispatch) {\n    __petzTrace('matrix-enter',raw,reference,category,value);"
+      ],
+      [
+        "      links.destroy(reference,0);\n    } catch(error) {",
+        "      links.destroy(reference,0);\n      __petzTrace('matrix-complete',raw,reference,category,value);\n    } catch(error) {\n      __petzTrace('matrix-failed',raw,reference,category,value,error);"
+      ]
+    ]
+  }
+}

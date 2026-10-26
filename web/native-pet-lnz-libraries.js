@@ -1,3 +1,9 @@
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
+import {createNativeDownloadRegistry} from './native-download-registry.js';
+import {createNativeDownloadLoading} from './native-download-loading.js';
+import {createNativePetDestruction} from './native-pet-destruction.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import { NATIVE_AREA_TABLES } from "./native-area-construction.js";
 import { isNativeFamilyRoomAreaTable } from "./native-family-room-construction.js";
 import {
@@ -67,6 +73,14 @@ export function createNativePetLnzLibraries(actor, world) {
     if (name === "allocateNativeResourceLibraryPointers") return libraries.allocatePointers(...args);
     if (name === "freeNativeResourceLibraryObject") return libraries.freeObject(...args);
     if (name === "freeNativeResourceLibraryPointers") return libraries.freePointers(...args);
+    if (world?.[name] === undefined) {
+      const known=pet=>isNativeBreedVtable(pet?.execution?.field0)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(pet?.execution?.field0?.address);
+      if(name==='findPetLnzBreedResource')return createNativeDownloadRegistry(world,nativeRuntimeMemoryFor(actor)).find(0,row=>Number((row.field0&65535)===args[1]));
+      if(name==='loadPetLnzBreedResource')return createNativeDownloadLoading(world,nativeRuntimeMemoryFor(actor)).load(...args.slice(1));
+      if(name==='castPetLnzBreedSprite'){const loaded=args[1];if(nil(loaded)||known(loaded))return loaded;return call('castNativePetChildDownload',loaded,0,0x63bf48,0x6477a0,0);}
+      if(name==='deletePetLnzBreedSprite'){const pet=args[1];if(known(pet))return createNativePetDestruction(world).deletePet(pet,args[2]);return call('invokeNativePetLnzBreedDestructor',pet,pet?.execution?.field0??pet.field0,0,args[2]);}
+      if(name==='getScriptCallbackGlobals')return call('getShlGlobals');
+    }
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name].call(world, ...args);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
@@ -151,7 +165,7 @@ export function createNativePetLnzLibraries(actor, world) {
     record(descriptors);
     clear(descriptors);
     const count = () => integer(record(descriptors.fielddcc).field4);
-    const row = index => record(array(descriptors.fielddcc.field0, index + 1)[index]);
+    const row = index => {const storage=descriptors.fielddcc.field0,heap=nativeRuntimeMemoryFor(storage);if(!heap)return record(array(storage,index+1)[index]);const base=heap.owner(storage),offset=heap.bytes(storage).byteOffset-heap.bytes(base).byteOffset+index*8,views=createNativeHeapRecordViews(heap,base);views.pointers.add(offset+4);return views.record(offset,8,{words:[0]});};
     if (count() > 1 || nil(pointer(module))) {
       let missing = pointer(call("allocateNativePetConstruction", 1));
       bytes(missing, 1)[0] = 0;
@@ -179,10 +193,10 @@ export function createNativePetLnzLibraries(actor, world) {
             missingCount++;
           } else if (missingCount === 0) {
             if (nil(pointer(descriptors.fielddc8))) {
-              const constructed = constructLarge(() => record(sprite).field4);
+              const constructed = constructLarge(() => record(sprite.execution??sprite).field4);
               clear(descriptors);
               descriptors.fielddc8 = constructed;
-            } else add(descriptors.fielddc8, record(sprite).field4);
+            } else add(descriptors.fielddc8, record(sprite.execution??sprite).field4);
           }
           if (!nil(sprite)) call("deletePetLnzBreedSprite", actor, sprite, 1);
         }
@@ -223,7 +237,7 @@ export function createNativePetLnzLibraries(actor, world) {
       if (world?.getPetLnzFallbackLibrary !== undefined) fallback = pointer(call("getPetLnzFallbackLibrary", actor));
       else {
         const table = world?.global66a820?.field0;
-        if (isNativeFamilyRoomAreaTable(table)) fallback=pointer(world.global66a820.fieldaec); //Family+a8 -> import7066 ->4afe80.
+        if ((isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table))) fallback=pointer(world.global66a820.fieldaec); //Family+a8 -> import7066 ->4afe80.
         else {if (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib) fail("getPetLnzFallbackLibrary");
         fallback = null;} // Area/Crib+a8 ->494610: XOR EAX,EAX;RET.
       }

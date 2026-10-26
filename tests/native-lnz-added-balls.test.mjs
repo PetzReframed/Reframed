@@ -159,3 +159,8 @@ test("unused-row failure retains flag/texture writes and does not clear that pai
   assert.equal(lnz.field8dc[2].field4, 9);
   assert.equal(lnz.field1510c, 77);
 });
+
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+test('fixTextures visits live shared paint rows at base and interior addresses without copying payload',()=>{
+ for(const offset of [0,12]){const{lnz,api}=fixture(1,0),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),base=heap.hostServices.allocateNativePetConstruction(offset+0x120),raw=heap.bytes(base,offset,0x120),data=new DataView(raw.buffer,raw.byteOffset,raw.length);data.setInt32(0x34,0,true);data.setInt32(0xc4,1,true);lnz.field8dc[0].field8={field0:raw,field4:2,field8:2};const before=raw.slice();api.fixTextures(lnz);assert.equal(data.getInt32(0x34,true),-1);assert.equal(data.getInt32(0xc4,true),1);for(let i=0;i<raw.length;i++)if(i<0x34||i>=0x38)assert.equal(raw[i],before[i]);}
+});

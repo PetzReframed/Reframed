@@ -1,3 +1,4 @@
+import {nativePetzInfoTraits} from '../web/native-petz-info-storage.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativePetStateAction} from '../web/native-pet-state-action.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -51,4 +52,51 @@ test('action event8 reloads its target after sound before the material gate and 
   f.world.invokeNativeCasePhaseVirtual=(a,_t,slot,...args)=>{calls.push([a,slot]);if(slot===0x2a8){assert.equal(a,first);assert.deepEqual(args,[2,-1]);f.s.field4b1c=second;}else{assert.equal(a,second);assert.equal(slot,0x274);assert.deepEqual(args,[f.actor]);}};
   f.api.execute(f.actor,0,0);assert.deepEqual(calls,material===12?[[first,0x2a8]]:[[first,0x2a8],[second,0x274]]);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
+});
+
+
+test('event13 dispatches the real infant predicate: ages0..5 skip licking; signed out-of-range ages enable licking',()=>{
+ for(const age of [-1,0,5,6]){const f=targetFixture(),raw=f.world.allocateNativePetConstruction(9*0x2c),traits=nativePetzInfoTraits(raw);
+  f.s.field4b64={field9b0:{field0:raw}};traits[8].field0={address:0x5a95bc};traits[8].field4=age;f.s.field3068=1<<13;
+  f.world.invokeUnknownNativePetStateVirtual=(_a,_t,slot,out)=>{assert.equal(slot,0x4a0);out.field0=0;f.s.field0={address:0x5b88c0};return 0;};
+  if(age>=0&&age<6){f.api.execute(f.actor,0,0);assert.equal(f.s.flag4b89,0);assert.equal(f.heap.stackDiagnostics().frames,0);}
+  else{f.api.execute(f.actor,0,0);assert.equal(f.s.flag4b89,1);assert.equal(f.heap.stackDiagnostics().frames,0);}
+ }
+});
+
+
+test('licking events preserve captured RNG, update actual trait, then read live event mask',()=>{
+ const f=fixture(),raw=f.world.allocateNativePetConstruction(9*0x2c),traits=nativePetzInfoTraits(raw);
+ f.s.field4b64={field9b0:{field0:raw}};traits[0].field0={address:0x5a95bc};traits[0].field4=10;traits[0].field8=0;
+ f.s.flag4b89=1;f.s.field3068=(1<<14)|(1<<15)|(1<<16);const draws=[196,76,36],alerts=[];
+ f.world.nextRandom=function(){assert.equal(this,f.world);return draws.shift();};
+ f.world.invokeNativePetActionStateVirtual=(_a,_t,slot,...args)=>{
+  if(slot===0x4a0){args[0].field0=0;return 0;}if(slot===0x4e8)return;
+  if(slot===0x410){assert.deepEqual(args,[0,1,3]);f.world.nextRandom=()=>{throw Error('must retain RNG');};return 2;}
+  assert.equal(slot,0x820);alerts.push(args[0]);if(args[0]===20)f.s.field3068=0;
+ };
+ f.api.execute(f.actor,0,0);assert.equal(traits[0].field4,12);assert.deepEqual(alerts,[19,20]);assert.deepEqual(draws,[]);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('licking strict thresholds skip optional work and event16 still alerts without RNG',()=>{
+ const f=fixture();f.s.flag4b89=1;f.s.field3068=(1<<14)|(1<<15)|(1<<16);const draws=[200,40];f.world.nextRandom=()=>draws.shift();
+ f.api.execute(f.actor,0,0);assert.deepEqual(f.events.map(x=>x[1]),[0x4e8,0x4a0,0x820]);assert.equal(f.events[2][2],8);assert.deepEqual(draws,[]);
+});
+
+
+test('licking retains trait receiver/table across mapping callback before both successful probability branches',()=>{
+ const f=fixture(),raw=f.world.allocateNativePetConstruction(9*0x2c),traits=nativePetzInfoTraits(raw),captured={address:0x1234},replacement={address:0x5678};
+ f.s.field4b64={field9b0:{field0:raw}};traits[0].field0=captured;f.s.flag4b89=1;f.s.field3068=1<<14;let updates=0,draws=0;
+ f.world.nextRandom=()=>{draws++;return 0;};
+ f.world.invokeNativePetActionStateVirtual=(_a,_t,slot,...args)=>{if(slot===0x4a0){args[0].field0=0;return 0;}if(slot===0x4e8)return;if(slot===0x410){traits[0].field0=replacement;return 3;}assert.equal(slot,0x820);assert.deepEqual(args,[19]);};
+ f.world.invokeNativeBiorhythmTraitVirtual=(trait,table,slot,amount)=>{assert.equal(trait,traits[0]);assert.equal(table,captured);assert.equal(slot,0x14);assert.equal(amount,3);updates++;};
+ f.api.execute(f.actor,0,0);assert.equal(updates,1);assert.equal(draws,2);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+
+test('licking reloads automatic local0 after mapping mutates the retained playback frame alias',()=>{
+ const f=fixture(),raw=f.world.allocateNativePetConstruction(9*0x2c),traits=nativePetzInfoTraits(raw),original={address:0x1234},replacement={address:0x5678};let frame,updates=0;
+ f.s.field4b64={field9b0:{field0:raw}};traits[0].field0=original;f.s.flag4b89=1;f.s.field3068=1<<14;const draws=[0,80];f.world.nextRandom=()=>draws.shift();
+ f.world.invokeNativePetActionStateVirtual=(_a,_t,slot,...args)=>{if(slot===0x4a0){frame=f.heap.owner(args[0]);args[0].field0=0;return 0;}if(slot===0x4e8)return;assert.equal(slot,0x410);assert.equal(f.heap.readPointer(frame,0),original);f.heap.writePointer(frame,0,replacement);return 2;};
+ f.world.invokeNativeBiorhythmTraitVirtual=(trait,table,slot,value)=>{assert.equal(trait,traits[0]);assert.equal(table,replacement);assert.equal(slot,0x14);assert.equal(value,2);updates++;};
+ f.api.execute(f.actor,0,0);assert.equal(updates,1);assert.equal(f.heap.stackDiagnostics().frames,0);
 });

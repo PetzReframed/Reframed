@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
@@ -32,7 +33,7 @@ export function createNativePetStateExitDoor(world){
   if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args);
   return createNativePetStateLocomotion(world).invoke(actor,table,slot,...args);
  }
- function execute(actor,enter,exit){
+ function* executeTask(actor,enter,exit){
   const heap=nativeRuntimeMemoryFor(actor);if(!heap)fail('shared Pet receiver');const bytes=call('getNativeExitDoorStateStackBytes',actor,72);if(!(bytes instanceof Uint8Array)||bytes.length!==72)fail('72 automatic bytes');
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),s=actor.execution,active=[];
   const view=(at,size,pointers=[])=>{for(let n=at;n<at+size;n+=4)views.pointers.delete(n);for(const n of pointers)views.pointers.add(at+n);return views.record(at,size);};
@@ -61,12 +62,12 @@ export function createNativePetStateExitDoor(world){
    else{const info=s.field4b64,high=v(0x72c,actor,7)>=info.field1c;v(0x8b8,high?135:136);selectedPeer(8,(found,peer)=>{if(found)notify(peer);if(high)banner();});}
    s.flag4b8a=0;
   }
-  function state16(door,open){if(open){if(world.openNativeDoor4e7ce0!==undefined)call('openNativeDoor4e7ce0',door,1,1);else createNativeDoorOpening(world).open(door,1,1);}v(0x84,1,5);createNativePetState(actor,world).newState(16);}
-  function normal(door){const d=door.execution,closed=d.field3c60===0,open=d.flag3c66,{r,owner}=reference(36);const other=low(v(0x424,r,-1))&&r.fieldc.execution.flag3e0c!==0;
+  function* state16Task(door,open){if(open){if(world.openNativeDoor4e7ce0!==undefined)call('openNativeDoor4e7ce0',door,1,1);else createNativeDoorOpening(world).open(door,1,1);}v(0x84,1,5);(yield* resolveNativeTaskResultTask(createNativePetState(actor,world).newStateTask(16)));}
+  function* normalTask(door){const d=door.execution,closed=d.field3c60===0,open=d.flag3c66,{r,owner}=reference(36);const other=low(v(0x424,r,-1))&&r.fieldc.execution.flag3e0c!==0;
    if(!s.flag4b6c){
-    if((!s.flag4b89&&(!open||!closed))||other){state16(door,closed);retireReference(r,owner);return;}
+    if((!s.flag4b89&&(!open||!closed))||other){(yield* resolveNativeTaskResultTask(state16Task(door,closed)));retireReference(r,owner);return;}
     if(s.flag4b89&&!closed){v(0x84,0,5);const peers=vector(8,true),chance=v(0x410,3,100,0);
-     if(percent()>=chance&&(shell().field30!==0||!low(v(0x420,peers.r,-1)))){state16(door,false);retire(peers.owner);retireReference(r,owner);return;}
+     if(percent()>=chance&&(shell().field30!==0||!low(v(0x420,peers.r,-1)))){(yield* resolveNativeTaskResultTask(state16Task(door,false)));retire(peers.owner);retireReference(r,owner);return;}
      s.flag4b8a=1;retire(peers.owner);
     }
    }
@@ -85,8 +86,9 @@ export function createNativePetStateExitDoor(world){
    }
    retireReference(r,owner,true);
   }
-  function body(){const door=selectDoor();if(nil(door))return;if(low(enter))entry(door);if(low(exit)){s.field8=100;return;}s.field8=86;if(low(v(0x4a0,result)))return;if(event(5)&&!nil(s.field4b2c))v(0xdc,1,s.field4b2c,1,2500,0);normal(door);}
-  try{body();heap.releaseStackStorage(raw);}catch(error){if(Number.isInteger(error?.nativeCode)){for(let i=active.length-1;i>=0;i--)if(active[i].live)retire(active[i]);heap.releaseStackStorage(raw);}throw error;}
+  function* bodyTask(){const door=selectDoor();if(nil(door))return;if(low(enter))entry(door);if(low(exit)){s.field8=100;return;}s.field8=86;if(low(v(0x4a0,result)))return;if(event(5)&&!nil(s.field4b2c))v(0xdc,1,s.field4b2c,1,2500,0);(yield* resolveNativeTaskResultTask(normalTask(door)));}
+  try{(yield* resolveNativeTaskResultTask(bodyTask()));heap.releaseStackStorage(raw);}catch(error){if(Number.isInteger(error?.nativeCode)){for(let i=active.length-1;i>=0;i--)if(active[i].live)retire(active[i]);heap.releaseStackStorage(raw);}throw error;}
  }
- return{execute,invoke};
+ const execute=(...args)=>runNativeSynchronousTask(executeTask(...args));
+ return{execute,executeTask,invoke};
 }

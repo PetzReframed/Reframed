@@ -1,3 +1,4 @@
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {nativeSoundCacheStorage} from './native-sound-cache-storage.js';
 import {createNativeSoundMixer} from './native-sound-mixer.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
@@ -53,7 +54,7 @@ export function createNativeAlpoEventSound(world,invokeVirtual){
  function areaVirtual(area,table,slot,point){
   if(world.invokeNativeAlpoEventSoundAreaVirtual!==undefined)return call('invokeNativeAlpoEventSoundAreaVirtual',area,table,slot,point);
   if(slot===0xb8&&(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib))return 3;
-  if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)){
+  if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||(isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table))){
    if(slot===0xb8){const index=areaVirtual(area,area.field0,0xb4,point),value=scalar(area,(0xc2c+Math.imul(index,4))|0);return value===3?0:[1,2,4].includes(value)?1:value===5?2:3;}
    if(slot===0xb4){const map=area.fieldc28,y0=point.field4,x0=point.field0,first=call('getShlGlobals');let x=x0<=scalar(first,0x2ac)?scalar(first,0x2ac):x0;x=x>=scalar(first,0x2b4)?scalar(first,0x2b4):x;let y=y0<=scalar(first,0x2b0)?scalar(first,0x2b0):y0;y=y>=scalar(first,0x2b8)?scalar(first,0x2b8):y;
     if(x===scalar(call('getShlGlobals'),0x2b4))x=(x-1)|0;if(y===scalar(call('getShlGlobals'),0x2b8))y=(y-1)|0;

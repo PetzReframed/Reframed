@@ -2,7 +2,7 @@
 
 A ground-up remake of **Petz 5** for modern browsers, with client-side gameplay
 and compatibility with original `.pet`, `.dog` and `.cat` files as its target.
-The main application currently uses a prototype playroom; complete gameplay
+The main application runs the reconstructed native runtime; complete gameplay
 integration remains in progress.
 
 Documentation is maintained in

@@ -11,7 +11,11 @@ try{
  }else if(!prototype){
   const {mountNativeApplicationPage}=await import('./native-application-page.js');
   applicationSession=mountNativeApplicationPage(document.body,{uiConfiguration});
- }else await import('./prototype-app.js');
+ }else{
+  const {installPrototypeUiAvailability}=await import('./prototype-ui-availability.js');
+  installPrototypeUiAvailability(document,uiConfiguration);
+  await import('./prototype-app.js');
+ }
 }catch(error){
  document.body.replaceChildren(document.createTextNode('The game could not load. Check the server configuration and reload.'));
  console.error(error);

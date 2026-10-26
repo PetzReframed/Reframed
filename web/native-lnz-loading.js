@@ -1,3 +1,4 @@
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import { createNativeLnzConstruction, NATIVE_LNZ_VTABLES } from "./native-lnz-construction.js";
 import { createNativeReferenceLink } from "./native-reference-link.js";
 import { createNativeLnzSections } from "./native-lnz-sections.js";
@@ -419,7 +420,11 @@ export function createNativeLnzLoading(world) {
     for (let i = 0; i < total; i++) {
       count(groups[i]);
       const vector = record(record(lnz.field8dc?.[i]).field8);
-      for (let j = signed(vector.field4) - 1; j >= 0; j--) count(record(vector.field0?.[j]).field48);
+      for (let j = signed(vector.field4) - 1; j >= 0; j--) {
+        const storage=vector.field0,heap=nativeRuntimeMemoryFor(storage);
+        if(heap){const owner=heap.owner(storage),offset=heap.bytes(storage).byteOffset-heap.bytes(owner).byteOffset+j*0x90;count(createNativeHeapRecordViews(heap,owner).record(offset,0x90).field48);}
+        else count(record(storage?.[j]).field48);
+      }
     }
     lnz.fieldffd4 = 0;
     let group = -1;

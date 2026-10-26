@@ -1,0 +1,44 @@
+"""Application resource closure includes the actual Nursery dependency packet keys."""
+import base64
+from contextlib import ExitStack
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+from petz.assets import AssetError
+from petz import native_application_resources as resources
+
+class ApplicationNurseryClosureTests(unittest.TestCase):
+ def fixture(self, directory, stack):
+  root=Path(directory)
+  names=['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env','Area/Nursery.env','Toyz/Enchanted Box.toy','Toyz/Other.toy','Catz/Test.cat','TranslationKit.txt','TranslationKitUnicode.txt']
+  for name in names:
+   path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(name.encode('ascii'))
+  (root/'Dogz').mkdir()
+  store=SimpleNamespace(resource_root=root,breeds={'test':('cat',root/'Catz/Test.cat')})
+  for name in vars(resources):
+   if name.startswith('native_') and callable(getattr(resources,name)):
+    stack.enter_context(patch.object(resources,name,return_value={}))
+  for name,modules in [('native_case_toy_resource_packet',[]),('native_family_room_toy_resource_packet',[]),('native_toy_resource_packet',[]),('native_nursery_resource_packet',['Area/Nursery.env']),('native_enchanted_box_resource_packet',['Toyz/Enchanted Box.toy'])]:
+   getattr(resources,name).return_value={'modules':[{'container':x} for x in modules]}
+  resources.native_enchanted_box_file_sources.return_value=[{'relativePath':'Songz/TYenchbx_jingle.wav','encoded':base64.b64encode(b'verified song fixture').decode('ascii')}]
+  stack.enter_context(patch.object(resources,'ScriptLibrary')).return_value.specs.return_value=[]
+  cursor=stack.enter_context(patch.object(resources,'CursorAssets')).return_value;cursor.manifest.return_value={};cursor.image.return_value=b'cursor'
+  return store
+ def test_both_verified_packets_modules_and_song_join_portable_files(self):
+  with TemporaryDirectory() as directory,ExitStack() as stack:
+   store=self.fixture(directory,stack);payload=resources.application_startup_payload(store,fonts={'font':'existing'})
+   self.assertEqual(len(payload),24)
+   self.assertEqual(payload['nursery']['modules'][0]['container'],'Area/Nursery.env')
+   self.assertEqual(payload['enchantedBox']['modules'][0]['container'],'Toyz/Enchanted Box.toy')
+   files={row['path']:base64.b64decode(row['encoded']) for row in payload['files']}
+   for relative in ['Area/Nursery.env','Toyz/Enchanted Box.toy']:
+    self.assertEqual(files['C:/Petz/Resource/'+relative],relative.encode('ascii'))
+   self.assertEqual(files['C:/Petz/Resource/Songz/TYenchbx_jingle.wav'],b'verified song fixture')
+   self.assertNotIn('C:/Petz/Resource/Toyz/Other.toy',files)
+   resources.native_enchanted_box_file_sources.assert_called_once_with(store)
+ def test_verified_song_failure_is_not_replaced_by_empty_or_synthetic_bytes(self):
+  with TemporaryDirectory() as directory,ExitStack() as stack:
+   store=self.fixture(directory,stack);resources.native_enchanted_box_file_sources.side_effect=AssetError('Enchanted Box music file identity mismatch')
+   with self.assertRaisesRegex(AssetError,'identity mismatch'):resources.application_startup_payload(store,fonts={})

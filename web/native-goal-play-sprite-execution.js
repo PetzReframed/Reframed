@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativePlanPickUpSprite} from './native-plan-pick-up-sprite.js';
 import {createNativePetTargetGate} from './native-pet-target-gate.js';
@@ -26,12 +27,13 @@ export function createNativeGoalPlaySpriteExecution(world){
  }
  const v=(actor,slot,...args)=>child(actor,actor.execution.field0,slot,...args);
  function manager(actor,slot){const m=actor.execution.field3d50,t=m.field0;if(world.invokeNativePlaySpriteGoalManagerVirtual!==undefined)return call('invokeNativePlaySpriteGoalManagerVirtual',m,t,slot);if(t?.address===0x5bf1ec){if(slot===0xc)return m.field14[0];if(slot===0x14)return createNativePettingCleanup(actor,world).updateGoals(m);}return call('invokeUnknownNativePlaySpriteGoalManagerVirtual',m,t,slot);}
- function execute(input,token){
+ function* managerTask(actor,slot){const m=actor.execution.field3d50,t=m.field0;if(world.invokeNativePlaySpriteGoalManagerVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativePlaySpriteGoalManagerVirtual',m,t,slot));if(t?.address===0x5bf1ec){if(slot===0xc)return yield* resolveNativeTaskResultTask(m.field14[0]);if(slot===0x14)return yield* resolveNativeTaskResultTask(createNativePettingCleanup(actor,world).updateGoalsTask(m));}return yield* resolveNativeTaskResultTask(call('invokeUnknownNativePlaySpriteGoalManagerVirtual',m,t,slot));}
+ function* executeTask(input,token){
   const actor=known(input.execution.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x649510,0x6477a0,1),status=token.field34;
   token.flag139=1;
-  const retry=()=>{manager(actor,0xc).field34=0;return manager(actor,0x14);};
-  if(status===4){if(low(v(actor,0x358,token.field14))||low(v(actor,0x364,token.field14))){token.field34=5;return;}const next=(token.field134+1)|0;token.field134=next;if(next>3){token.field34=5;return;}return retry();}
-  if(status===3){const phase=token.field3c;if(phase===0||token.field44===96||phase<2)return retry();/* Original phase==1 RNG arm is unreachable after signed phase<2. */v(actor,0x3a0,10,666);token.field34=5;return;}
+  const retry=function*(){manager(actor,0xc).field34=0;return yield* managerTask(actor,0x14);};
+  if(status===4){if(low(v(actor,0x358,token.field14))||low(v(actor,0x364,token.field14))){token.field34=5;return;}const next=(token.field134+1)|0;token.field134=next;if(next>3){token.field34=5;return;}return (yield* retry());}
+  if(status===3){const phase=token.field3c;if(phase===0||token.field44===96||phase<2)return (yield* retry());/* Original phase==1 RNG arm is unreachable after signed phase<2. */v(actor,0x3a0,10,666);token.field34=5;return;}
   if(status!==0)return;
   if(low(v(actor,0x35c,token.field14))&&!low(v(token.field14,0x260))){token.field34=5;return;}
   const unavailable=v(actor,0x358,token.field14),random=world.nextRandom;
@@ -59,5 +61,5 @@ export function createNativeGoalPlaySpriteExecution(world){
    case 3:{token.field44=6;const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'),links=createNativeReferenceLink(world);links.assign(token.field40.field18,cursor);links.assign(token.field18,cursor);return;}
   }
  }
- return{execute,child,manager};
+ return{execute:(...args)=>runNativeSynchronousTask(executeTask(...args)),executeTask,child,manager};
 }

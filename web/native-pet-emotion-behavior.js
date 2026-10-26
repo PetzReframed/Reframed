@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativePetTargetRemoval} from './native-pet-target-removal.js';
 import {createNativeGoalManagerQueries} from './native-goal-manager-queries.js';
@@ -18,11 +19,12 @@ export function createNativePetEmotionBehavior(world){
   }
   return call('invokeUnknownNativeEmotionBehaviorManagerVirtual',owner,m,t,slot,...args);
  }
- function execute5(owner,token){
+ function* managerTask(owner,slot,...args){const m=owner.execution.field3d50,t=m.field0;if(world.invokeNativeEmotionBehaviorManagerVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeEmotionBehaviorManagerVirtual',owner,m,t,slot,...args));if(t?.address===0x5bf1ec&&slot===0x3c)return yield* createNativeGoalManagerRequest(world).invokeTask(owner,m,t,slot,...args);return yield* resolveNativeTaskResultTask(call('invokeUnknownNativeEmotionBehaviorManagerVirtual',owner,m,t,slot,...args));}
+ function* execute5Task(owner,token){
   if(!known(owner?.execution?.field0))throw Error('Native emotion5 requires verified Pet receiver.');
   if(token.field28===0){const lifetime=token.field2c;token.field28=1;if(lifetime>90){manager(owner,0x30,token.field8.fieldc,0);manager(owner,0x30,token.field18.fieldc,0);}}
-  if(token.field2c>85&&nil(manager(owner,8,-1,token.field8.fieldc,null,0))&&nil(manager(owner,8,-1,null,token.field18.fieldc,0)))manager(owner,0x3c,0,20,token.field8.fieldc,token.field18.fieldc,0);
+  if(token.field2c>85&&nil(manager(owner,8,-1,token.field8.fieldc,null,0))&&nil(manager(owner,8,-1,null,token.field18.fieldc,0)))yield* managerTask(owner,0x3c,0,20,token.field8.fieldc,token.field18.fieldc,0);
   token.field2c=(token.field2c-1)|0;
  }
- return{execute5};
+ return{execute5:(...args)=>runNativeSynchronousTask(execute5Task(...args)),execute5Task};
 }

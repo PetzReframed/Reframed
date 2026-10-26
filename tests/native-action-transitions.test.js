@@ -66,12 +66,18 @@ export default async function(test, equal, assert) {
       equal(output, [1, 2, 3, 4, 5].slice(0, length).concat([99, 98, 97, 96, 95].slice(length)));
     });
   }
-  await test("native transitions: exhaustion returns false without output stores; wrapper diagnoses", () => {
-    const { api, pushes } = fixture(2);
+  await test("native transitions: exhaustion preserves outputs; wrapper returns true without queueing", () => {
+    const { actor, world, api, pushes } = fixture(2);
     const output = [11, 12, 13, 14, 15];
     equal(api.buildTransition(output, 0, 1), false);
     equal(output, [11, 12, 13, 14, 15]);
-    throws(() => api.pushTransitionToNeutralPos(1), "diagnostic4098f0");
+    const before = JSON.stringify(actor.execution);
+    let reads = 0;
+    Object.defineProperty(actor.execution, "field3028", {enumerable:true, get(){reads++; return 0;}});
+    delete world.virtualPushStoredAction;
+    equal(api.pushTransitionToNeutralPos(1), true);
+    equal(reads, 2); // entry capture and native diagnostic argument reload
+    equal(JSON.stringify(actor.execution), before);
     equal(pushes, []);
   });
   await test("native transitions: direct zero differs from negative nonzero success", () => {

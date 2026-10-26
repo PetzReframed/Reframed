@@ -15,3 +15,21 @@ class CasePetAdmissionEvidence(unittest.TestCase):
         self.assertEqual(hashlib.sha256(read(0x4e37b0, 0x565)).hexdigest(),
                          '2f38ab1bbf44912b859a7d1d7c2aa9580e75b9b353d88ce88c2f017214d7f90d')
         self.assertEqual(struct.unpack('<I', read(0x5ba5c8 + 0x2dc, 4))[0], 0x4e37b0)
+
+    def test_scottie_scalar_delete_complete_body_and_import_chain(self):
+        from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests as Audit
+        Audit.setUpClass(); audit=Audit()
+        row,pe,data=next(item for item in audit.modules() if item[0]['name']=='Scottie.dog')
+        self.assertEqual(hashlib.sha256(data).hexdigest(),row['sha256'])
+        self.assertEqual(struct.unpack('<I',pe.get_data(row['vtableRva'],4))[0],0x100013c0)
+        raw=pe.get_data(0x13c0,43)
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),'77ac1642bb76e30b1013adec17f5777b02f4393338a52b891afbabea08ee455a')
+        self.assertEqual(pe.get_data(0x13f0,6),bytes.fromhex('ff25283a0010'))
+        imports={s.address:s.ordinal for lib in pe.DIRECTORY_ENTRY_IMPORT for s in lib.imports}
+        for address,target in [(0x10003a28,0x4d0220),(0x10003a24,0x4058d0),(0x10003a1c,0x463fe0)]:
+            self.assertEqual(audit.exports[imports[address]][1],target)
+        code={i.address:(i.mnemonic,i.op_str) for i in audit.dis.disasm(raw,0x100013c0)}
+        self.assertEqual(code[0x100013c3],('call','0x100013f0'))
+        self.assertEqual(code[0x100013c8],('lea','ecx, [esi + 0x4bd8]'))
+        self.assertEqual(code[0x100013d4],('test','byte ptr [esp + 8], 1'))
+        self.assertEqual(code[0x100013e8],('ret','4'))

@@ -1,10 +1,23 @@
 from tests.native_case_admission_browser import admit_native_case_pet
 """Actual page startup, Case admission, durable save, and fresh native reload."""
-import json,threading,time,base64,subprocess,os,hashlib
+import json,threading,time,base64,subprocess,os,hashlib,sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
+
+def cleanup_preserving_error(operation,label):
+ primary=sys.exc_info()[1]
+ try:return operation()
+ except Exception as error:
+  if primary is None:raise
+  print(f'{label} cleanup failed while preserving {type(primary).__name__}: {error}',flush=True)
+
+def save_cpu_profile(session,artifact):
+ try:profile=session.send('Profiler.stop')['profile']
+ finally:cleanup_preserving_error(session.detach,'CPU profiler detach')
+ artifact.parent.mkdir(exist_ok=True);artifact.write_text(json.dumps(profile),encoding='utf-8')
+ print('Gameplay CPU profile:',str(artifact),'samples:',len(profile.get('samples',[])),flush=True)
 
 def validate_editor(encoded):
  editor=subprocess.run([str(Path('.venv/Lib/site-packages/playwright/driver/node.exe')),'--input-type=module','-e',"""import * as p from '../Petz5OnlineEditor/web/pet-save.js';import fs from 'node:fs';import assert from 'node:assert/strict';const b=new Uint8Array(Buffer.from(fs.readFileSync(0,'utf8'),'base64')),old=new Uint8Array(fs.readFileSync('D:/Others/Petz 5/Adopted Petz/Pouncer.pet')),a=p.inspectPetHeader(b),o=p.inspectPetHeader(old);for(const k of ['name','breedName','species','characterId','definitionPath','extensionHex'])assert.equal(a[k],o[k],k);assert.equal(p.inspectPetAppearance(b).payloadChecksumVerified,true);p.inspectPetBehavior(b);p.inspectPetAssociations(b);console.log(JSON.stringify({name:a.name,characterId:a.characterId,checksum:true}));"""],input=encoded,text=True,capture_output=True)
@@ -19,6 +32,13 @@ def main():
  try:
   with sync_playwright() as p:
    browser=p.chromium.launch(channel='msedge',headless=True)
+   profiler=None
+   def finish_profile():
+    nonlocal profiler
+    if profiler is None:return
+    session=profiler;profiler=None
+    artifact=Path('local')/f'native-application-persistence-{live_ticks}.cpuprofile'
+    cleanup_preserving_error(lambda:save_cpu_profile(session,artifact),'CPU profile')
    try:
     page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(getattr(e,'stack',str(e))));page.on('console',lambda e:errors.append(e.text) if e.type=='error' and not e.text.startswith('Failed to load resource:') else None);page.on('requestfailed',lambda r:(failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
     response=page.goto(origin+'/');assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
@@ -70,6 +90,9 @@ def main():
     assert result is not None,'Page did not complete20 ticks'
     def admit_from_case():return admit_native_case_pet(page,poll)
     slot,admission_path,admitted=admit_from_case()
+    if os.environ.get('PETZ_APPLICATION_CPU_PROFILE')=='1':
+     profiler=page.context.new_cdp_session(page)
+     profiler.send('Profiler.enable');profiler.send('Profiler.setSamplingInterval',{'interval':1000});profiler.send('Profiler.start')
     page.evaluate('()=>{window.petUpdateObservation=savedPetChecks.observeApplicationPetUpdates(entryModule.applicationSession.runtime);}')
     if os.environ.get('PETZ_APPLICATION_MOUSE_CONTACT')=='1':
      # Original Mouse idle activation explicitly rejects a nearby cursor.
@@ -99,12 +122,20 @@ def main():
      assert time.monotonic()<live_deadline,'Extended world run timed out'
      page.wait_for_timeout(50)
     update_evidence=page.evaluate('()=>petUpdateObservation.snapshot()')
+    finish_profile()
 
     registry_vacant_slots=page.evaluate("()=>{const m=entryModule.applicationSession.runtime.owners.manager;return m.actors.slice(0,m.actorCount).filter(a=>a===null||a===0).length;}")
-    page.get_by_role('button',name='Save pets',exact=True).click()
-    poll("()=>[...document.querySelectorAll('[role=status],[role=alert]')].some(e=>!e.hidden&&(/Saved [1-9][0-9]* pets? in this browser\\./.test(e.textContent)||e.getAttribute('role')==='alert'||e.textContent==='No pets are ready to save.'))")
-    save_status=page.locator('[role=status],[role=alert]').all_text_contents();assert any('Saved ' in text and 'in this browser.' in text for text in save_status),save_status
-    print('Public Save completed:',save_status,flush=True)
+    freed_tail=None
+    if os.environ.get('PETZ_APPLICATION_FAULT_TAIL')=='1':
+     freed_tail=page.evaluate('()=>{window.registryTailFault=savedPetChecks.injectApplicationFreedRegistryTail(entryModule.applicationSession.runtime);return registryTailFault.evidence;}')
+     print('Freed registry capacity tail:',json.dumps(freed_tail),flush=True)
+    try:
+     page.get_by_role('button',name='Save pets',exact=True).click()
+     poll("()=>[...document.querySelectorAll('[role=status],[role=alert]')].some(e=>!e.hidden&&(/Saved [1-9][0-9]* pets? in this browser\\./.test(e.textContent)||e.getAttribute('role')==='alert'||e.textContent==='No pets are ready to save.'))")
+     save_status=page.locator('[role=status],[role=alert]').all_text_contents();assert any('Saved ' in text and 'in this browser.' in text for text in save_status),save_status
+     print('Public Save completed:',save_status,flush=True)
+    finally:
+     if freed_tail is not None:page.evaluate('()=>{registryTailFault.restore();delete window.registryTailFault;}')
     page.evaluate("()=>entryModule.applicationSession.stop()")
     persisted=page.evaluate("()=>savedPetChecks.inspectApplicationPersistedPet(entryModule.applicationSession.runtime)")
     encoded=persisted.pop('encoded');saved_bytes=base64.b64decode(encoded);assert saved_bytes!=original,'Actual live save must change the original PET bytes'
@@ -152,7 +183,9 @@ def main():
     assert not offline and not errors and not failures,(offline,errors,failures)
     assert Path('D:/Others/Petz 5/Adopted Petz/Pouncer.pet').read_bytes()==original
     reloaded.update({'admissionPath':reload_route,'caseSlot':reload_slot['index'],'withoutReimport':True})
-    print(json.dumps({'application':app,'worldUpdates':app['tick']-tick,'requestedWorldUpdates':live_ticks,'petUpdates':update_evidence,'departures':departures,'registryVacantSlots':registry_vacant_slots,'persisted':persisted,'pageReload':reloaded,'caseSlot':slot['index'],'admissionPath':admission_path,'canvas':canvas,'introPages':intro,'offlineRequests':offline,'elapsedSinceFirstPlayingSeconds':None if playing is None else time.monotonic()-playing}),flush=True)
-   finally:browser.close()
+    print(json.dumps({'application':app,'worldUpdates':app['tick']-tick,'requestedWorldUpdates':live_ticks,'petUpdates':update_evidence,'departures':departures,'registryVacantSlots':registry_vacant_slots,'freedRegistryTail':freed_tail,'persisted':persisted,'pageReload':reloaded,'caseSlot':slot['index'],'admissionPath':admission_path,'canvas':canvas,'introPages':intro,'offlineRequests':offline,'elapsedSinceFirstPlayingSeconds':None if playing is None else time.monotonic()-playing}),flush=True)
+   finally:
+    try:finish_profile()
+    finally:cleanup_preserving_error(browser.close,'Browser')
  finally:server.shutdown();server.server_close()
 if __name__=='__main__':main()

@@ -4,6 +4,25 @@ import { createNativePetLifecycle } from "../web/native-pet-lifecycle.js";
 import { createNativePetUpdate } from "../web/native-pet-update.js";
 import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
 import { prepareNativePetzInfoStorage } from '../web/native-petz-info-storage.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {createNativeAreaStorage} from '../web/native-area-construction.js';
+import {nativeOberonSceneReferences,createNativeOberonStorage,NATIVE_OBERON_REFERENCE_VTABLE} from '../web/native-oberon-construction.js';
+
+function sharedNurseryFixture(){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},a=world.allocateNativePetConstruction,actor=createNativeActorStorage(heap,a(0x4be4),'pet'),info=prepareNativePetzInfoStorage(heap,a(0x5bc88));
+ actor.execution.field4b64=info;info.flag5bbb0=1;info.field5bb90=a(4);info.field5bb98=0;actor.execution.field4bd0=0;
+ const manager=createNativeOberonStorage(heap,a(0x64)),areaRaw=a(0xaf4),area=createNativeAreaStorage(heap,areaRaw),head=area.fieldae8;
+ area.field32a.set(new TextEncoder().encode('Nursery\0'));area.field4={field4:0xae4};head.field4=head.field8=head;
+ for(const r of[manager.field4,manager.field14]){r.field0=NATIVE_OBERON_REFERENCE_VTABLE;r.field4=r.field8=r;r.fieldc=null;}
+ manager.field34=a(16);manager.field38=manager.field3c=1;const row=nativeOberonSceneReferences(manager.field34)[0];row.field0=NATIVE_OBERON_REFERENCE_VTABLE;row.field4=row.field8=row;row.fieldc=area;
+ const shell={field378:0,flag19:1};Object.assign(world,{global66a810:manager,getScriptCallbackGlobals:()=>shell,getPettingGoalTime:()=>172800});
+ return{heap,world,a,actor,info,manager,area,head,shell,api:createNativePetLifecycle(actor,world)};
+}
+test('raw-first base and interior Nursery addresses enter actual pending-reference assignment',()=>{for(const offset of[0,32]){const f=sharedNurseryFixture(),owner=f.a(0xaf4+offset),raw=f.heap.bytes(owner,offset,0xaf4);raw.set(f.heap.bytes(f.area));f.heap.token(raw);f.heap.writePointer(owner,offset+4,{field4:0xae4});const v=createNativeHeapRecordViews(f.heap,owner);for(const n of[0,4,8])v.pointers.add(offset+0xae8+n);const head=v.record(offset+0xae8,12);head.field4=head.field8=head;nativeOberonSceneReferences(f.manager.field34)[0].fieldc=raw;f.api.updatePetLifecycle();assert.equal(f.actor.execution.field4bd0,1);assert.equal(f.manager.field14.fieldc,raw);assert.equal(head.field4,f.manager.field14);assert.equal(head.field8,f.manager.field14);assert.equal(f.manager.field14.field4,head);assert.equal(f.manager.field14.field8,head);}});
+test('shared lifecycle resolves actual Oberon reference storage and ANSI Area name with real scene assignment',()=>{const f=sharedNurseryFixture(),active=f.manager.field4;f.api.updatePetLifecycle();assert.equal(f.actor.execution.field4bd0,1);assert.equal(f.shell.flag19,0);assert.equal(f.manager.field4,active);assert.equal(active.fieldc,null);assert.equal(f.manager.field14.fieldc,f.area);assert.equal(f.head.field4,f.manager.field14);assert.equal(f.head.field8,f.manager.field14);});
+test('shared translated Nursery uses pointer-backed strings and case-sensitive scene equality',()=>{const f=sharedNurseryFixture(),string=value=>{const b=f.a(value.length+1);b.set(new TextEncoder().encode(value));return b;};f.shell.field378=1;f.shell.field380=f.a(4);f.shell.field374=f.a(4);f.heap.writePointer(f.shell.field380,0,string('NURSERY'));f.heap.writePointer(f.shell.field374,0,string('Nurserie'));f.area.field32a.fill(0);f.area.field32a.set(new TextEncoder().encode('Nurserie'));let calls=0;f.world.comparePetLifecycleSceneNames=(actor,left,right)=>{assert.equal(actor,f.actor);assert.equal(left,'Nursery');assert.equal(right,'NURSERY');calls++;return left.toLowerCase()===right.toLowerCase()?0:1;};f.api.updatePetLifecycle();assert.equal(calls,2);assert.equal(f.manager.field14.fieldc,f.area);f.actor.execution.field4bd0=0;f.shell.flag19=1;f.area.field32a[0]=110;f.api.updatePetLifecycle();assert.equal(f.actor.execution.field4bd0,0);assert.equal(f.shell.flag19,1);});
+test('canonical raw and typed views of current Nursery compare as one native scene address',()=>{const f=sharedNurseryFixture(),raw=f.heap.bytes(f.area);f.world.global66a810={field4:{fieldc:raw},field14:f.manager.field14,field34:[{fieldc:f.area}],field38:1};f.api.updatePetLifecycle();assert.equal(f.actor.execution.field4bd0,0);assert.equal(f.shell.flag19,1);assert.equal(f.manager.field14.fieldc,null);});
+test('shared scene assignment callback overrides native default without extra reference mutation',()=>{const f=sharedNurseryFixture(),error={nativeCode:55};f.world.assignPetLifecycleSceneReference=function(owner,reference,scene){assert.equal(this,f.world);assert.equal(owner,f.actor);assert.equal(reference,f.manager.field14);assert.equal(scene,f.area);throw error;};assert.throws(()=>f.api.updatePetLifecycle(),e=>e===error);assert.equal(f.manager.field14.fieldc,null);assert.equal(f.head.field4,f.head);assert.equal(f.actor.execution.field4bd0,0);});
 
 function fixture() {
   const events = [];
@@ -312,3 +331,6 @@ test("actual RunUpdate invokes actor-owned lifecycle before the normal schedulin
   assert.deepEqual(names(f).slice(0, 2), ["runAlpoUpdate", "updatePetLifecycle"]);
   assert.equal(f.state.field3e1c, 1); assert.equal(f.state.field4928, 1);
 });
+
+
+

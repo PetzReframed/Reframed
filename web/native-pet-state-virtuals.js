@@ -1,3 +1,4 @@
+import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import { createNativePetStateGaze } from "./native-pet-state-gaze.js";
 import { createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
@@ -43,6 +44,7 @@ export function createNativePetStateVirtuals(world) {
         const id = active().field4;
         return ((id === 86 || id === 87) && active().field28 === 1) || id === 88;
       }
+      case 0x3a0: return createNativeScriptSpriteAttachment(world).invoke(owner,table,slot,...args);
       case 0x100: return s.field32fc; //420d10
       case 0xe8: return createNativePettingContact(owner, world).getModelBall(args[0]);
       case 0x2e8: return createNativePetEmotions(owner, world).getEmotionLevel(owner, args[0]);

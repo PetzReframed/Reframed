@@ -5,7 +5,7 @@
 // then frees it. str9ae0 freezes storage; freeze9930(0) restores ownership.
 // These CRT RVAs are relative to verified x86 MSVCIRT.dll, not Petz EXE.
 export function createNativeLnzSaveStreamPlatform(world){
- const streams=new WeakMap(),buffers=new WeakMap();
+ const streams=new WeakMap(),buffers=new WeakMap(),writeFailed=new WeakSet();
  const fail=n=>{throw Error(`Native LnZ save stream platform requires ${n}.`);};
  const call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);return world[n](...args);};
  const nil=x=>x===null||x===0;
@@ -15,6 +15,9 @@ export function createNativeLnzSaveStreamPlatform(world){
  function getBuffer(raw){return streams.get(raw)??fail('owned live ostrstream');}
  function freeze(b,flag){buffer(b).owned=!flag;}
  function text(raw){const s=buffer(getBuffer(raw));s.owned=false;return s.storage;}
+ // CRT ostream::write 8060 and streambuf::xsputn 8f30 capture the buffer,
+ // read each byte before overflow, and set fail/bad on a short write.
+ function write(raw,bytes,count){if(!(bytes instanceof Uint8Array)||!Number.isInteger(count)||count<0||count>bytes.length)fail('bounded ostream write');const b=getBuffer(raw);if(writeFailed.has(raw))return raw;for(let i=0;i<count;i++)if(!append(b,bytes[i])){writeFailed.add(raw);break;}return raw;}
  function destroy(raw,flags){const b=getBuffer(raw),s=buffer(b);if(s.owned&&!nil(s.storage))call('freeNativePetConstruction',s.storage);buffers.delete(b);call('freeNativePetConstruction',b);streams.delete(raw);if(flags&1)call('freeNativePetConstruction',raw);}
  const hostServices={
   constructNativeLnzOutputStream:construct,getNativeLnzOutputStreamBuffer:getBuffer,freezeNativeLnzOutputStreamBuffer:freeze,deleteNativeLnzOutputStream:destroy,getNativeLnzLoadingText:text,
@@ -23,6 +26,9 @@ export function createNativeLnzSaveStreamPlatform(world){
   getNativePetSaveCharacter:input=>input.get(),
   setNativePetSaveFailed:input=>input.setFailed(),isNativePetSaveFailed:input=>input.failed,
   putNativeLnzOutputStream(raw,byte){return append(getBuffer(raw),byte);},
+  writeNativeLnzOutputStream:write,
+  // MSVCIRT endl4040→flush77b0; owned strstreambuf sync leaves memory bytes unchanged.
+  flushNativeLnzOutputStream(raw){getBuffer(raw);return raw;},
  };
- return{hostServices,construct,getBuffer,freeze,text,destroy};
+ return{hostServices,construct,getBuffer,freeze,text,destroy,write};
 }

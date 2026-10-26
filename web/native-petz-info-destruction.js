@@ -69,8 +69,10 @@ export function createNativePetzInfoDestruction(world){
    const count=info.field5bbc0.field4,raw=info.field5bbc0.field0;
    for(let i=0;i<(count>>>0);i++){const value=ptr(raw,i*4);if(!nil(value)){if(value.field0===NATIVE_TEXTURE_VTABLE)createNativeTextureOwnership(world).destroy(value,1);else invoke(value,value.field0,0,1);setptr(raw,i*4,null);}}
    for(let i=0;i<4;i++){const r=info['field'+(0x5bc04+i*16).toString(16)],child=r.fieldc;if(!nil(child)){invoke(child,child.field0,0,1);if(!nil(r.fieldc)){links.detach(r);r.fieldc=null;}}}
-   // Original live guard is5bb90, even after its earlier genome deletion.
-   if(!nil(info.field5bb90)){const extra=ptr(info,0x5bbb0);if(!nil(extra)){const h=heap(extra),c=createNativeHeapRecordViews(h,extra),aggregate=createNativeLnzStorage(h,extra,0,0x5a764,c);c.embed(aggregate,'field1e274',createNativeLnzStorage(h,extra,0x1e274,0x1e274,c));c.embed(aggregate,'field3c4e8',createNativeLnzStorage(h,extra,0x3c4e8,0x1e274,c));c.pointers.add(0x5a760);createNativeLnzDestruction(world).destroyAggregate(aggregate);free(extra);setptr(info,0x5bbb0,null);setptr(info,0x5bbb0,null);}}
+   // Original bug4d7eb3: the genome guard was already cleared4d7dfc,
+   // and5bbb0 contains sex/status bytes, not an offspring owner. Retire the
+   // four actual LnZ slots; retain each slot until destructor and free succeed.
+   for(let offset=0x5bba0;offset<0x5bbb0;offset+=4){const child=ptr(info,offset);if(!nil(child)){const h=heap(child),base=h.owner(child),at=h.bytes(child).byteOffset-h.bytes(base).byteOffset,c=createNativeHeapRecordViews(h,base),aggregate=createNativeLnzStorage(h,base,at,0x5a764,c);c.embed(aggregate,'field1e274',createNativeLnzStorage(h,base,at+0x1e274,0x1e274,c));c.embed(aggregate,'field3c4e8',createNativeLnzStorage(h,base,at+0x3c4e8,0x1e274,c));c.pointers.add(at+0x5a760);createNativeLnzDestruction(world).destroyAggregate(aggregate);free(child);setptr(info,offset,null);}}
    const extra=info.field5bc84;if(!nil(extra)){free(extra);info.field5bc84=null;}
    state=6;references(info);state=5;releaseVector(info.field5bbf4);state=4;releaseVector(info.field5bbe8);state=3;releaseVector(info.field5bbdc);state=2;releaseVector(info.field5bbc0);state=1;lnz();
    info.field1408.field0=T.headBase;state=8;

@@ -378,3 +378,11 @@ test("reached failures retain earlier stores/links; missing services and promise
   assert.throws(() => h.add(h.make(95, 75)), /synchronous adjustPetGoalWillingness/);
   assert.equal(h.gm.field14[0].field4, -1);
 });
+
+for(const result of [true,false])for(const fail of [false,true])test(`temporary replacement awaits pause insertion (${result}, ${fail?'failure':'success'})`,()=>{
+ const f=fixture();fill(f,[20,19,18]);f.gm.field14[0].flag138=1;let reads=0,calls=0;Object.defineProperty(f.gm,'flag20',{get(){reads++;return 0;}});
+ const intent={kind:'durable-save'},error={nativeCode:19};f.world.maybeAddPettingPauseGoalTask=function*(owner,id){assert.equal(this,f.world);assert.equal(owner,f.actor);assert.equal(id,95);calls++;yield intent;return result;};
+ const op=createNativeGoalInsertion(f.actor,f.world).addGoalTask(f.gm,f.make());assert.equal(op.next().value,intent);assert.equal(calls,1);assert.equal(reads,0);assert.deepEqual(f.gm.field14.slice(0,3).map(g=>g.field4),[95,101,102]);
+ if(fail)assert.throws(()=>op.throw(error),e=>e===error);else assert.equal(op.next().done,true);
+ assert.equal(calls,1);assert.equal(reads,fail||result?0:1);assert.deepEqual(f.gm.field14.slice(0,3).map(g=>g.field4),[95,101,102]);
+});

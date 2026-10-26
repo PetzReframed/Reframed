@@ -51,3 +51,12 @@ test('first-visit notice preserves uninitialized middle DWORD and native option 
   assert.deepEqual(f.calls, [8, 'read', 'write', 'notice']);
   assert.equal(new DataView(f.shell.buffer).getInt32(0x758, true), 0x20b3);
 });
+
+
+test('Area child save suspension defers first-visit notice and visibility effects until resumption',()=>{
+ const f=fixture();f.area.field32a.set(new TextEncoder().encode('Wild West'));f.shell[0x3ef]=1;
+ f.world.global6587d0=0;f.world.readNativeAreaHelpOption=(_o,_n,out)=>{f.calls.push('read');out[0]=0;};f.world.writeNativeAreaHelpOption=()=>f.calls.push('write');f.world.postMessageA=()=>f.calls.push('notice');
+ const api=createNativeAreaUpdate(f.world,function*(a,slot){assert.equal(a,f.area);f.calls.push(slot);yield 'save';f.calls.push('commit');});
+ const task=api.runUpdateTask(f.area);assert.deepEqual(task.next(),{done:false,value:'save'});assert.deepEqual(f.calls,[8]);assert.equal(f.area.flag68c,0);assert.equal(new DataView(f.shell.buffer).getInt32(0x758,true),0);
+ assert.deepEqual(task.next(),{done:true,value:undefined});assert.deepEqual(f.calls,[8,'commit','read','write','notice']);assert.equal(f.area.flag68c,1);
+});

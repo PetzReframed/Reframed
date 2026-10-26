@@ -31,6 +31,14 @@ export function createNativeApplicationInitialization(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;},shell=()=>call('getShlGlobals'),options=()=>call('getNativeApplicationGlobals'),screensaver=()=>call('getNativeShellGlobalStorage').global668a84;
  const invoke=(address,...args)=>call(`nativeApplicationInitialize${address.toString(16)}`,...args),use=(address,f,...args)=>world[`nativeApplicationInitialize${address.toString(16)}`]===undefined?f(...args):invoke(address,...args);
  const global=n=>{if(world[n]===undefined)fail(n);return world[n];},ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
+ //402af1..402b43: selected final readiness phase, with the original captured
+ // ShowWindow import passed by the enclosing initialization continuation.
+ function finishReadiness(app,showWindow){
+  shell().field550=null;options().field34=0;showWindow(shell().field540,9);
+  const scene=global('global66a820');world.global66a138=0;
+  (world.dispatchNativeApplicationInitializeVirtual===undefined?createNativeApplicationSceneWindow(world).invoke:(...args)=>call('dispatchNativeApplicationInitializeVirtual',...args))(scene,0x108);
+  app.fieldc=2;shell().flag2c=1;use(0x4daf00,flag=>createNativePetRegistryRefresh(world).run(flag),0);return true;
+ }
  function initialize(app,module,previousInstance,commandLine,showCommand,asyncModal=false){
   if(nil(module))return false;const heap=nativeRuntimeMemoryFor(app);if(!heap)fail('shared Application owner');
   const bytes=call('getNativeApplicationInitializationStackBytes',0x474);if(!(bytes instanceof Uint8Array)||bytes.length!==0x474)fail('actual0x474-byte scratch');const stack=heap.registerStackStorage(bytes),at=(o,n)=>heap.bytes(stack,o,n);let temporary=null,constructing=false;
@@ -68,12 +76,12 @@ export function createNativeApplicationInitialization(world){
    const request=name=>use(0x4ceb10,(manager,name)=>createNativeOberonInitialization(world).request(manager,name),global('global66a810'),name);
    if(mode===0){if(global('global66aa04')===0)request('Adoption Center');}else if(mode===1){const current=shell();current.field358=(current.field358-1)|0;request('Screen Saver');}else if(mode===2)request('Fullscreen');
    const owner=shell(),main=shell().field540;if(main===owner.field544){showWindow(shell().field544,showCommand);call('updateWindow',shell().field544);call('bringWindowToTop',shell().field544);}
-   shell().field550=null;options().field34=0;showWindow(shell().field540,9);world.global66a138=0;(world.dispatchNativeApplicationInitializeVirtual===undefined?createNativeApplicationSceneWindow(world).invoke:(...args)=>call('dispatchNativeApplicationInitializeVirtual',...args))(global('global66a820'),0x108);app.fieldc=2;shell().flag2c=1;use(0x4daf00,flag=>createNativePetRegistryRefresh(world).run(flag),0);return true;
+   return finishReadiness(app,showWindow);
    }
   }
   const done=result=>{heap.releaseStackStorage(stack);return result;},failed=error=>{if(Number.isInteger(error?.nativeCode)){if(constructing&&!nil(temporary))call('freeNativePetConstruction',temporary);heap.releaseStackStorage(stack);}throw error;};
   try{const result=body();return result?.then?result.then(done,failed):done(result);}catch(error){return failed(error);}
  }
  const initializeAsync=async(app,module,previousInstance,commandLine,showCommand)=>initialize(app,module,previousInstance,commandLine,showCommand,true);
- return{initialize,initializeAsync,hostServices:{initializeNativeApplication402570:initialize}};
+ return{initialize,initializeAsync,finishReadiness,hostServices:{initializeNativeApplication402570:initialize}};
 }

@@ -1,3 +1,6 @@
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeLnzObjectConstruction} from '../web/native-lnz-object-construction.js';
+import {createNativeLnzDestruction} from '../web/native-lnz-destruction.js';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativePetLnzCleanup } from "../web/native-pet-lnz-cleanup.js";
@@ -198,4 +201,10 @@ test("asynchronous callbacks fail after reached effects and before pointer clear
   f.world.deleteRawMemoryLibrary = () => { f.events.push("called"); return Promise.resolve(); };
   assert.throws(() => f.api.clear(f.root), /synchronous deleteRawMemoryLibrary/);
   assert.equal(f.root.field5a760.fielddc8, library); assert.deepEqual(f.events, ["called"]);
+});
+
+test('raw-first published unborn aggregate uses actual three LnZ owners during parent cleanup',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},construction=createNativeLnzObjectConstruction(world),rootRaw=world.allocateNativePetConstruction(0x5a764),extraRaw=world.allocateNativePetConstruction(0x5a764),token=heap.token(extraRaw),root=construction.construct(rootRaw),extra=construction.construct(extraRaw),descriptor=extra.field5a760,sections=[extra,extra.field1e274,extra.field3c4e8].map(x=>x.field8b0),info={field5bb90:{},field5bba0:heap.resolvePointer(token),field5bba4:null,field5bba8:null,field5bbac:null};assert.equal(info.field5bba0,extraRaw);
+ const before=heap.diagnostics();createNativePetLnzCleanup({execution:{field4b64:info}},world).clear(root);assert.deepEqual(heap.diagnostics(),before);assert.equal(extra.field5a760,descriptor);for(const [i,part]of[extra,extra.field1e274,extra.field3c4e8].entries()){assert.equal(part.field8,-1);assert.equal(part.field8b0,sections[i]);assert.equal(part.field8b0.field170.field4,0);}
+ const destruction=createNativeLnzDestruction(world);destruction.destroyAggregate(root);destruction.destroyAggregate(extra);world.freeNativePetConstruction(rootRaw);world.freeNativePetConstruction(extraRaw);assert.equal(heap.diagnostics().heapAllocations,0);
 });

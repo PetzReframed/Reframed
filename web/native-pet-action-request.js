@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
 import {randomSample} from './goal-selection.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
@@ -9,7 +10,7 @@ import {isNativeBreedVtable} from './native-breed-startup-values.js';
 export function createNativePetActionRequest(world){
  const known=table=>isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Pet action request requires ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native Pet action request requires synchronous ${name}.`);return value;};
- function request(actor,action,flag,first,second,reset){
+ function* requestTask(actor,action,flag,first,second,reset){
   const s=actor.execution,links=createNativeReferenceLink(world);
   s.field4b30=action;
   links.assign(s.field4b10,first);links.assign(s.field4b20,second);
@@ -21,10 +22,10 @@ export function createNativePetActionRequest(world){
     else call('resetStack',actor,0,5);
    }else call('invokeUnknownNativePetActionRequestVirtual',actor,table,0x84,0,5);
   }
-  createNativePetState(actor,world).newState(1);
+  yield* createNativePetState(actor,world).newStateTask(1);
  }
  // Pet+7204f58e0..4f59e5; +7284f5c60..4f5c6d.
- function targetRequest(actor,target,action,flag){
+ function* targetRequestTask(actor,target,action,flag){
   const s=actor.execution,links=createNativeReferenceLink(world);
   function child(slot,...args){const table=s.field0;if(world.invokeNativePetActionRequestVirtual!==undefined)return call('invokeNativePetActionRequestVirtual',actor,table,slot,...args);if(!known(table))return call('invokeUnknownNativePetActionRequestVirtual',actor,table,slot,...args);if(slot===0x2b8)return (randomSample(()=>call('nextRandom'))>>2)%100<args[0];if(slot===0x84)return world.resetStack===undefined?createNativeStackReset(actor,world).resetStack(...args):call('resetStack',actor,...args);return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);}
   const cursor=('global66a338'in world)?world.global66a338:call('getNativeCursorSprite4ba5a0');
@@ -36,8 +37,11 @@ export function createNativePetActionRequest(world){
   if(world.invokeNativePetActionRequestVirtual!==undefined)call('invokeNativePetActionRequestVirtual',actor,table,0x84,0,5);
   else if(known(table)){if(world.resetStack===undefined)createNativeStackReset(actor,world).resetStack(0,5);else call('resetStack',actor,0,5);}
   else call('invokeUnknownNativePetActionRequestVirtual',actor,table,0x84,0,5);
-  return createNativePetState(actor,world).newState(1);
+  return yield* createNativePetState(actor,world).newStateTask(1);
  }
  function invoke(actor,table,slot,...args){if(known(table)&&slot===0x720)return targetRequest(actor,...args);if(known(table)&&slot===0x728)return args[0].execution.field3d04;if(known(table)&&slot===0x6e0)return request(actor,...args);return call('invokeUnknownNativePetActionRequestVirtual',actor,table,slot,...args);}
- return{request,targetRequest,invoke};
+ function* invokeTask(actor,table,slot,...args){if(known(table)&&slot===0x720)return yield* targetRequestTask(actor,...args);if(known(table)&&slot===0x728)return args[0].execution.field3d04;if(known(table)&&slot===0x6e0)return yield* requestTask(actor,...args);return yield* resolveNativeTaskResultTask(call('invokeUnknownNativePetActionRequestVirtual',actor,table,slot,...args));}
+ const request=(...args)=>runNativeSynchronousTask(requestTask(...args));
+ const targetRequest=(...args)=>runNativeSynchronousTask(targetRequestTask(...args));
+ return{request,requestTask,targetRequest,targetRequestTask,invoke,invokeTask};
 }

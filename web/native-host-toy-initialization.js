@@ -1,3 +1,5 @@
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
@@ -19,7 +21,7 @@ export function createNativeHostToyInitialization(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const value=world[name].call(world,...args);if(value?.then)fail(`synchronous ${name}`);return value;};
  function toyVirtual(actor,table,slot,...args){
   if(world.invokeNativeHostToyVirtual!==undefined)return call('invokeNativeHostToyVirtual',actor,table,slot,...args);
-  if(!(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return call('invokeUnknownNativeStarterToyVirtual',actor,table,slot,...args);
+  if(!(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return call('invokeUnknownNativeStarterToyVirtual',actor,table,slot,...args);
   if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
   return createNativeAdoptionStarterToyInitialization(world).invoke(actor,table,slot,...args);
  }
@@ -38,7 +40,7 @@ export function createNativeHostToyInitialization(world){
   let terminated=false;for(const byte of name){if(!byte){terminated=true;break;}put(byte);}if(!terminated)fail('terminated ANSI name');
   for(const c of '.toy')put(c.charCodeAt(0));put(0);
   const loaded=world.loadNativeHostToyDownload===undefined?createNativeDownloadLoading(world,heap).load(2,path,selector):call('loadNativeHostToyDownload',2,path,selector);
-  const captured=loaded?.execution?.field0??loaded?.field0,known=nativeFamilyRoomToyKind(captured)||isNativePictureFrameTable(captured)||nativeStarterToyKind(captured)||nativeAdoptionBallKind(captured);
+  const captured=loaded?.execution?.field0??loaded?.field0,known=isNativeEnchantedBoxTable(captured)||nativeFamilyRoomToyKind(captured)||isNativePictureFrameTable(captured)||nativeStarterToyKind(captured)||nativeAdoptionBallKind(captured);
   const toy=world.castNativeHostToyDownload===undefined&&(loaded===null||loaded===0||known)?loaded:call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');
   if(toy===null||toy===0)return null;
   const table=toy.field0??toy.execution?.field0;
@@ -50,7 +52,7 @@ export function createNativeHostToyInitialization(world){
   toyVirtual(toy,live,0x38,output,x,y);
   const parentTable=host.field0;
   if(world.invokeNativeHostToyParentVirtual!==undefined)call('invokeNativeHostToyParentVirtual',host,parentTable,0x14,toy,0);
-  else if(isNativeFamilyRoomAreaTable(parentTable)||isNativeAdoptionAreaTable(parentTable)||parentTable===NATIVE_AREA_TABLES.root||parentTable===NATIVE_AREA_TABLES.crib)createNativeSceneMembership(world).moveToArea(world.global66a810,toy,host,-1);
+  else if((isNativeFamilyRoomAreaTable(parentTable)||isNativeNurseryAreaTable(parentTable))||isNativeAdoptionAreaTable(parentTable)||parentTable===NATIVE_AREA_TABLES.root||parentTable===NATIVE_AREA_TABLES.crib)createNativeSceneMembership(world).moveToArea(world.global66a810,toy,host,-1);
   else call('invokeNativeHostToyParentVirtual',host,parentTable,0x14,toy,0);
   return toy;
  }

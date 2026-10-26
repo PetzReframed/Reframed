@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativePetGoalNotification} from './native-pet-goal-notification.js';
@@ -11,7 +12,7 @@ import {randomSample} from './goal-selection.js';
 export function createNativeGoalManagerSelection(world){
  const fail=name=>{throw Error(`Native goal manager selection requires ${name}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const result=world[name].call(world,...args);if(result?.then)fail(`synchronous ${name}`);return result;};
- function choose(manager,_flag){
+ function* chooseTask(manager,_flag){
   const heap=nativeRuntimeMemoryFor(manager);if(!heap)fail('shared manager');
   const input=call('getNativeGoalManagerSelectionStackBytes',0x144);if(!(input instanceof Uint8Array)||input.length!==0x144)fail('actual324-byte scratch');
   const raw=heap.registerStackStorage(input),views=createNativeHeapRecordViews(heap,raw),cleanup=createNativePetGoalNotification(world),links=createNativeReferenceLink(world);
@@ -34,13 +35,14 @@ export function createNativeGoalManagerSelection(world){
    const planTable=plan.field0;token.field0={address:0x5b8830};token.field38=0;token.field34=0;token.field3c=0;token.field134=0;token.flag138=0;token.field13c=0;tokens.initializePlan(plan,planTable);
    constructed=true;first=null;second=null;token.field38=row.field38;
    const table=manager.field0;
-   if(world.invokeNativeGoalSelectionManagerVirtual!==undefined)call('invokeNativeGoalSelectionManagerVirtual',manager,table,0x10,token);
-   else if(table?.address===0x5bf1ec)createNativeGoalInsertion(manager.field10,world).addGoal(manager,token);
-   else call('invokeUnknownNativeGoalSelectionManagerVirtual',manager,table,0x10,token);
+   if(world.invokeNativeGoalSelectionManagerVirtual!==undefined)yield* resolveNativeTaskResultTask(call('invokeNativeGoalSelectionManagerVirtual',manager,table,0x10,token));
+   else if(table?.address===0x5bf1ec)yield* createNativeGoalInsertion(manager.field10,world).addGoalTask(manager,token);
+   else yield* resolveNativeTaskResultTask(call('invokeUnknownNativeGoalSelectionManagerVirtual',manager,table,0x10,token));
    constructed=false;cleanup.destroyGoal(token);
    if(world.reportRawMemoryDiagnostic!==undefined){call('reportRawMemoryDiagnostic',0x1000,0x64f65c,index);call('reportRawMemoryDiagnostic',0x1000,0x64f644);}
    finish();
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(constructed)cleanup.destroyGoal(token);else{if(second)links.destroy(second,0);if(first)links.destroy(first,0);}finish();}throw error;}
  }
- return{choose,hostServices:{chooseNativeGoalManagerRequest:choose}};
+ const choose=(...args)=>runNativeSynchronousTask(chooseTask(...args));
+ return{choose,chooseTask,hostServices:{chooseNativeGoalManagerRequest:choose,chooseNativeGoalManagerRequestTask:chooseTask}};
 }

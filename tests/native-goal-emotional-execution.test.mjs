@@ -78,3 +78,5 @@ test('normal followup retirement captures second next before publishing outer in
  };
  f.run();assert.equal(mutations,1);balanced(f);
 });
+
+test('followup insertion retains GoalToken across pending callback and unwinds native failure once',()=>{for(const fail of[false,true]){const f=fixture();Object.assign(f.goal,{field34:3,field28:62,field38:100});f.world.invokeNativeEmotionalGoalVirtual=()=>0;let calls=0,token;f.world.invokeNativeEmotionalGoalManagerVirtual=(_m,_t,slot,g)=>{assert.equal(slot,0x10);calls++;token=g;return(function*(){yield 'durable-save';if(fail)throw {nativeCode:19};})();};const task=f.api.executeTask(f.actor,f.goal);assert.equal(task.next().value,'durable-save');assert.equal(f.goal.field34,5);assert.equal(token.field4,62);assert.equal(f.heap.stackDiagnostics().frames,1);if(fail)assert.throws(()=>task.next(),e=>e.nativeCode===19);else assert.equal(task.next().done,true);assert.equal(calls,1);balanced(f);}});

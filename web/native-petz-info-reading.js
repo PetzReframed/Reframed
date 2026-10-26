@@ -1,3 +1,5 @@
+import {createNativeLnzObjectConstruction} from './native-lnz-object-construction.js';
+import {createNativePetIdentityInfo} from './native-pet-identity-info.js';
 import {createNativeGenomeReading} from './native-genome-reading.js';
 import {createNativeAttitudeReading} from './native-attitude-reading.js';
 import {createNativeRelationshipReading} from './native-relationship-reading.js';
@@ -8,7 +10,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativePetzInfoBaseReading} from './native-petz-info-base-reading.js';
 import {createNativeLnzAggregateReading} from './native-lnz-aggregate-reading.js';
 // Staged PetzInfo virtual+8 (4db7d0). The original non-pregnant saved-pet
-// path is covered through its tail; pregnancy/offspring owners remain explicit.
+// path includes unborn Genome/LnZ/Ancestry owners; born-child tail remains explicit.
 const marker=Uint8Array.from('p.f.magicpetzIII\0',c=>c.charCodeAt(0));
 export function createNativePetzInfoReading(world){
  const fail=n=>{throw Error(`Native PetzInfo reading requires ${n}.`);},call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);return world[n](...args);};
@@ -27,9 +29,23 @@ export function createNativePetzInfoReading(world){
   }finally{h.releaseStackStorage(raw);}
  }
  function readGenome(info,input){const raw=call('allocateNativePetConstruction',0x18);let genome=null;if(raw!==null&&raw!==0){try{genome=createNativeGenomeReading(world).construct(raw);}catch(error){if(Number.isInteger(error?.nativeCode))call('freeNativePetConstruction',raw);throw error;}}info.field5bb88=genome;createNativeGenomeReading(world).read(genome,input);return genome;}
- function readAttitudes(info,input,unbornFlag){const h=nativeRuntimeMemoryFor(info);if(!h)fail('shared PetzInfo');
-  if(world.global66aa28===0xacb0002)info.field5bb8c=unbornFlag?1:0;else call('readNativePetSaveStream',input,h.bytes(info,0x5bb8c,4),4);
-  if(unbornFlag)fail('pregnancy Genome and unborn LnZ owners before attitudes');
+ //4db94c..4dba8e. Preserve native local output-slot8/pending24 and
+ // reused incoming stream argument84 (unborn BYTE); constructor EH frees only
+ // unpublished pending storage. Successfully published owners remain on read failure.
+ function readPregnancy(info,input,unbornFlag){const h=nativeRuntimeMemoryFor(info);if(!h)fail('shared PetzInfo');const bytes=call('getNativePetSaveStackBytes',88),raw=h.registerStackStorage(bytes);h.bytes(raw,84,1)[0]=Number(unbornFlag)&255;let stage=-1;
+  const nil=x=>x===null||x===0,alloc=n=>call('allocateNativePetConstruction',n),genome=createNativeGenomeReading(world),lnz=createNativeLnzObjectConstruction(world),identity=createNativePetIdentityInfo(world);
+  function construct(size,which,body){const pending=alloc(size);h.writePointer(raw,24,pending);stage=which;const result=nil(pending)?null:body(pending);stage=-1;return result;}
+  try{
+   if(world.global66aa28===0xacb0002)info.field5bb8c=h.bytes(raw,84,1)[0]?1:0;else call('readNativePetSaveStream',input,h.bytes(info,0x5bb8c,4),4);
+   if(h.bytes(raw,84,1)[0]){
+    const child=construct(24,2,genome.construct);info.field5bb90=child;genome.read(child,input);
+    let index=0;if(info.field5bb8c>0){h.writePointer(raw,8,h.bytes(info,0x5bba0));do{const child=construct(0x5a764,3,lnz.construct),slot=h.readPointer(raw,8);h.writePointer(slot,0,child);createNativeLnzAggregateReading(world).read(child,input);const previous=h.readPointer(raw,8),count=info.field5bb8c;index++;const owner=h.owner(previous),offset=h.bytes(previous).byteOffset-h.bytes(owner).byteOffset;h.writePointer(raw,8,h.bytes(owner,offset+4));if(index>=count)break;}while(true);}
+    const ancestry=construct(52,4,identity.constructAncestry);info.field5bb94=ancestry;createNativePetIdentityReading(world).readAncestry(ancestry,input);const read=world.readNativePetSaveStream;if(typeof read!=='function')fail('readNativePetSaveStream');read.call(world,input,h.bytes(info,0x5bb98,4),4);read.call(world,input,h.bytes(info,0x5bb9c,1),1);
+   }
+   h.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage!==-1)call('freeNativePetConstruction',h.readPointer(raw,24));h.releaseStackStorage(raw);}throw error;}
+ }
+ function readAttitudes(info,input,unbornFlag){const h=nativeRuntimeMemoryFor(info);if(!h)fail('shared PetzInfo');readPregnancy(info,input,unbornFlag);
   const raw=h.registerStackStorage(call('getNativePetSaveStackBytes',17));try{const bytes=h.bytes(raw);call('readNativePetSaveStream',input,bytes,17);if(call('isNativePetSaveFailed',input)||marker.some((byte,i)=>byte!==bytes[i])){call('setNativePetSaveFailed',input);return false;}}finally{h.releaseStackStorage(raw);}
   const reader=createNativeAttitudeReading(world);for(const[kind,offset]of [['sprite',0x5bb80],['behavior',0x5bb84]]){const storage=call('allocateNativePetConstruction',16);let owner=null;if(storage!==null&&storage!==0){try{owner=reader.construct(storage,kind);}catch(error){if(Number.isInteger(error?.nativeCode))call('freeNativePetConstruction',storage);throw error;}}h.writePointer(info,offset,owner);reader.read(owner,input);}return true;
  }
@@ -41,5 +57,5 @@ export function createNativePetzInfoReading(world){
   }finally{h.releaseStackStorage(raw);}
  }
  const readTail=(info,input)=>createNativePetzInfoTailReading(world).read(info,input);
- return{readPrefix,readHistory,readGenome,readAttitudes,readRelationships,readIdentity,readTail};
+ return{readPrefix,readHistory,readGenome,readPregnancy,readAttitudes,readRelationships,readIdentity,readTail};
 }

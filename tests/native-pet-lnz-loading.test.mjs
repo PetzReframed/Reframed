@@ -1,3 +1,4 @@
+import {createNativeLnzObjectConstruction} from '../web/native-lnz-object-construction.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -354,4 +355,16 @@ test("clothing invalidation defaults to actual portrait capture after geometry, 
  f.shell.field274={};f.reserved.entries[0].field318=0x4d4;f.world.validatePetLnzClothing=()=>0;delete f.world.reportPetLnzError;
  f.world.getNativePetPictureStackBytes=size=>{assert.equal(size,0x194);assert.equal(f.events.at(-1),'geometry');throw error;};
  assert.throws(()=>f.api.load(bytes('adult.lnz')),e=>e===error);assert.equal(f.events.some(e=>Array.isArray(e)&&e[0]==='sounds'),false);assert.equal(heap.stackDiagnostics().frames,0);
+});
+
+
+test('pregnancy auxiliary loading reads descriptor from the canonical raw LnZ owner without reconstructing it',()=>{
+ const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},raw=world.allocateNativePetConstruction(0x5a764);
+ const token=heap.token(raw),auxiliary=createNativeLnzObjectConstruction(world).construct(raw),slot=world.allocateNativePetConstruction(4);heap.writePointer(slot,0,auxiliary);
+ assert.equal(heap.readPointer(slot,0),raw);assert.equal(raw.field5a760,undefined);
+ Object.assign(f.info,{field5bb90:{},field5bba0:heap.readPointer(slot,0),field5bba4:null,field5bba8:null,field5bbac:null});
+ const before=heap.bytes(raw).slice(),baseline=heap.diagnostics();
+ f.api.loadAggregate(f.root,bytes('adult.lnz'),9);
+ const prepared=f.events.filter(e=>Array.isArray(e)&&e[0]==='libraries');assert.equal(prepared.length,2);assert.equal(prepared[1][1],auxiliary.field5a760);assert.equal(prepared[1][2],0);
+ assert.deepEqual(heap.bytes(raw),before);assert.deepEqual(heap.diagnostics(),baseline);assert.equal(heap.token(raw),token);assert.equal(heap.readPointer(slot,0),raw);
 });

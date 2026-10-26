@@ -1,4 +1,5 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeLayeredActions} from './native-layered-actions.js';
 import {createNativeStackEffects} from './native-stack-effects.js';
 import { resolveNativeStack } from "./native-stack-storage.js";
 
@@ -33,7 +34,8 @@ import { resolveNativeStack } from "./native-stack-storage.js";
 // skipStackLoop(actor, stack) -> void, native SkipToEndOfLoop.
 // evaluateStackCondition(actor, a, b) -> signed i32.
 // restartSecondaryStack(actor, action, -1, repeats, slot, -1) -> void:
-// required when reached, owns real queue restart; never simulated here.
+// optional override; shared actors use native PushLayeredAction480690.
+// Legacy projections still require an explicit real queue restart provider.
 // All pointers/counts are reloaded where x86 reloads them after callbacks.
 // Lookahead saves/restores only the cursor, NOT random state; a reached RAND
 // draws again on subsequent execution. Skip's descriptor count is re-read
@@ -83,6 +85,7 @@ export function createNativeSecondaryPlayback(actor, world) {
   };
   const call = (name, ...args) => {
     if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)){
+      if(name==="restartSecondaryStack")return createNativeLayeredActions(actor,world).pushLayeredAction(...args);
       if(name==="handleStackSoundVerb")return createNativeStackEffects(actor,world).handleSoundVerb(...args);
       if(name==="skipStackLoop")return createNativeStackEffects(actor,world).skipToEndOfLoop(...args);
     }

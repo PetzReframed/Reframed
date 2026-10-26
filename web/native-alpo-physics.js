@@ -1,3 +1,5 @@
+import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
 import {isNativeFootprintTable} from './native-footprint.js';
@@ -42,7 +44,7 @@ export function createNativeAlpoPhysics(world){
   const rect=createNativeHeapRecordViews(heap,actor).record(0x140,16);rectangleViews.set(actor,{heap,backing,rect});return rect;
  }
 
- const inheritedAlpo=t=>{if(t&&knownAlpoTables.has(t))return true;const known=additionalAlpo(t)||t===NATIVE_MOUSE_SPRITE_TABLES.root||t===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionSpriteTable(t)||nativeAdoptionBackgroundKind(t)||nativeAdoptionBallKind(t)||nativeStarterToyKind(t)||nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||nativeFamilyRoomBackgroundKind(t)||isNativeLairTable(t)||isNativeBreedVtable(t)||isNativeCaseTable(t);if(known&&Object.isFrozen(t))knownAlpoTables.add(t);return known;};
+ const inheritedAlpo=t=>{if(t&&knownAlpoTables.has(t))return true;const known=nativeNurseryPropKind(t)||isNativeEnchantedBoxTable(t)||additionalAlpo(t)||t===NATIVE_MOUSE_SPRITE_TABLES.root||t===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionSpriteTable(t)||nativeAdoptionBackgroundKind(t)||nativeAdoptionBallKind(t)||nativeStarterToyKind(t)||nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||nativeFamilyRoomBackgroundKind(t)||isNativeLairTable(t)||isNativeBreedVtable(t)||isNativeCaseTable(t);if(known&&Object.isFrozen(t))knownAlpoTables.add(t);return known;};
  const nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0;
  const call=(name,...args)=>{if(typeof world[name]!=='function'){const table=name==='castNativeAlpoPhysicsOrderTarget'?args[0]?.execution?.field0:null;throw Error(`Native Alpo physics requires ${name}${table?` (${table.module?.container??'EXE'}:${table.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table.address).toString(16)})`:''}.`);}const r=world[name](...args);if(r?.then)throw Error(`Native Alpo physics requires synchronous ${name}.`);return r;};
  function allocateBytes(n){const raw=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(raw)){nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);return raw;}const error=call('getRawMemoryErrorState');error.parameter=String(n|0);error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native physics allocation failure.'),{nativeCode:error.code});}

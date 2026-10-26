@@ -301,3 +301,35 @@ test("zero fuzz count does not dereference its buffer and nonzero added/base fuz
   override.cleanup();
   assert.deepEqual(override.events.slice(0, 3), ["cursor", "fuzz", "newborn"]);
 });
+
+
+test("pending plan dispatch retains counters and previous phase until one commit resumes the goal update",()=>{
+ const f=fixture(),token=f.gm.field14[0].field40;token.field38=44;f.actor.execution.field3ce4=1;
+ let calls=0;f.world.dispatchPettingPlanTask=function*(actor,plan){assert.equal(actor,f.actor);assert.equal(plan,token);calls++;assert.equal(plan.field44,20);yield 'save';plan.field38=48;};
+ const task=createNativePettingCleanup(f.actor,f.world).updateGoalsTask(f.gm);
+ assert.deepEqual(task.next(),{done:false,value:'save'});assert.equal(token.field38,44);assert.equal(token.field44,20);assert.deepEqual(f.events,[]);
+ assert.deepEqual(task.next(),{done:true,value:undefined});assert.equal(token.field38,49);assert.equal(token.field44,20);assert.equal(token.field48,20);assert.equal(calls,1);assert.deepEqual(f.events,['print']);
+});
+
+test("failed pending plan leaves its phase and completed counters without printing or replay",()=>{
+ const f=fixture(),token=f.gm.field14[0].field40,error={nativeCode:19};token.field38=44;f.actor.execution.field3ce4=1;
+ f.world.dispatchPettingPlanTask=function*(){yield 'save';throw error;};
+ const task=createNativePettingCleanup(f.actor,f.world).updatePlanTask(f.gm,token);task.next();assert.throws(()=>task.next(),e=>e===error);
+ assert.equal(token.field38,44);assert.equal(token.field44,20);assert.deepEqual(f.events,[]);
+});
+
+for(const failure of [false,true])test('empty goal generation waits before reading replacement active token '+(failure?'on failure':'until commit'),()=>{
+ const f=fixture(),old=f.gm.field14[0],replacement=goal(7),intent={kind:'durable-save'},error={nativeCode:19};let calls=0;old.field4=-1;
+ f.world.generatePettingGoalTask=function*(actor){assert.equal(actor,f.actor);calls++;yield intent;f.gm.field14[0]=replacement;};
+ const task=createNativePettingCleanup(f.actor,f.world).updateGoalsTask(f.gm);assert.equal(task.next().value,intent);assert.equal(f.gm.field14[0],old);assert.deepEqual(f.events,[]);
+ if(failure){assert.throws(()=>task.throw(error),e=>e===error);assert.equal(f.gm.field14[0],old);assert.deepEqual(f.events,[]);}else{assert.equal(task.next().done,true);assert.equal(f.gm.field14[0],replacement);assert.equal(f.events.at(-1)[1],107);}
+ assert.equal(calls,1);
+});
+
+for(const failure of [false,true])test('completed goal pauses before processing the shifted queue '+(failure?'on failure':'until insertion returns'),()=>{
+ const f=fixture(),intent={kind:'durable-save'},error={nativeCode:19},finished=f.gm.field14[0].field4;let calls=0;f.gm.field14[0].field34=5;
+ f.world.maybeAddPettingPauseGoalTask=function*(owner,id){assert.equal(owner,f.actor);assert.equal(id,finished);calls++;yield intent;};
+ const task=createNativePettingCleanup(f.actor,f.world).updateGoalsTask(f.gm);assert.equal(task.next().value,intent);assert.equal(calls,1);assert.equal(f.gm.field14[0].field4,20001);assert.equal(f.events.some(e=>Array.isArray(e)&&e[0]==='plan'),false);
+ if(failure){assert.throws(()=>task.throw(error),e=>e===error);assert.equal(f.events.some(e=>Array.isArray(e)&&e[0]==='plan'),false);}else{assert.equal(task.next().done,true);assert.equal(f.events.at(-1)[1],101);}
+ assert.equal(calls,1);assert.equal(f.gm.field14[0].field4,20001);
+});

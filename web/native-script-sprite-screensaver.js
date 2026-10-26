@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeActorRemoval} from './native-actor-removal.js';
 import {createNativeStackReset} from './native-stack-reset.js';
 import {createNativePetState} from './native-pet-state.js';
@@ -39,7 +40,9 @@ export function createNativeScriptSpriteScreensaver(world){
  //4b8740 captures the held sprite before dropping it; drop may change field330c.
  function discard(actor){const target=actor.execution.field330c;if(nil(target))return;if(child(target,target.execution.field0,0x18c,4)===100)return;child(actor,actor.execution.field0,0x3a0,-1,666);child(target,target.execution.field0,0x6c,1);}
  // Pet+678,4f4120: reset first, publish action, assign actual reference, then NewState25.
- function initializeAction(actor,action,target){child(actor,actor.execution.field0,0x84,0,5);actor.execution.field4b30=action;createNativeReferenceLink(world).assign(actor.execution.field4b20,target===0?null:target);return createNativePetState(actor,world).newState(25);}
+ function* initializeActionTask(actor,action,target){child(actor,actor.execution.field0,0x84,0,5);actor.execution.field4b30=action;createNativeReferenceLink(world).assign(actor.execution.field4b20,target===0?null:target);return yield* createNativePetState(actor,world).newStateTask(25);}
  function invoke(a,t,s,...args){if(known(t)){if(s===0x3a4)return remove(a);if(s===0x3fc)return acquire(a);if(s===0x400)return discard(a);if(s===0x678)return initializeAction(a,...args);}return call('invokeUnknownNativeScreensaverSpriteVirtual',a,t,s,...args);}
- return{remove,acquire,discard,initializeAction,invoke};
+ const initializeAction=(...args)=>runNativeSynchronousTask(initializeActionTask(...args));
+ function* invokeTask(a,t,s,...args){if(known(t)&&s===0x678)return yield* initializeActionTask(a,...args);return yield* resolveNativeTaskResultTask(invoke(a,t,s,...args));}
+ return{remove,acquire,discard,initializeAction,initializeActionTask,invoke,invokeTask};
 }

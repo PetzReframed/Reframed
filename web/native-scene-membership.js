@@ -1,3 +1,7 @@
+import {createNativeEnchantedBoxPhases} from './native-enchanted-box-phases.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {isNativeFootprintTable} from './native-footprint.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {NATIVE_AREA_TABLES} from './native-area-construction.js';
@@ -60,6 +64,7 @@ const object = (value, name) => {
   return value;
 };
 const nil = value => value === null || value === 0;
+const samePointer = (first,second) => { if(first===second)return true;const heap=nativeRuntimeMemoryFor(first);return !!heap&&heap===nativeRuntimeMemoryFor(second)&&heap.token(first)===heap.token(second); };
 const signed = (value, name = "signed DWORD") => {
   if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) fail(name);
   return value;
@@ -149,7 +154,7 @@ export function createNativeSceneMembership(world) {
   function sceneNotification(scene, offset, actor) {
     if (world?.notifyNativeSceneMembership !== undefined) return call("notifyNativeSceneMembership", scene, offset, actor);
     if (scene.field0?.address === 0x5b6930) return; // 4ad580 RET4
-    if ([0x5b590c, 0x5b7c54].includes(scene.field0?.address) || isNativeAdoptionAreaTable(scene.field0) || isNativeFamilyRoomAreaTable(scene.field0) || isNativeEditorAreaTable(scene.field0)) {
+    if ([0x5b590c, 0x5b7c54].includes(scene.field0?.address) || isNativeAdoptionAreaTable(scene.field0) || (isNativeFamilyRoomAreaTable(scene.field0)||isNativeNurseryAreaTable(scene.field0)) || isNativeEditorAreaTable(scene.field0)) {
       if (offset === 0x28) return; // Area/Crib4ad580 RET4
       if (offset === 0x2c) {
         const current = object(world?.global66a810, "canonical global66a810").field4.fieldc;
@@ -173,7 +178,7 @@ export function createNativeSceneMembership(world) {
       if (!owner?.execution || owner.execution.field3430 !== scene) fail("owned Alpo Host receiver");
       const cast = host => {
         if (nil(host)) return null;
-        if(world.castNativeHost===undefined&&([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(host.field0)||isNativeAdoptionAreaTable(host.field0)||isNativeFamilyRoomAreaTable(host.field0)||isNativeEditorAreaTable(host.field0)))return null;
+        if(world.castNativeHost===undefined&&([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(host.field0)||isNativeAdoptionAreaTable(host.field0)||(isNativeFamilyRoomAreaTable(host.field0)||isNativeNurseryAreaTable(host.field0))||isNativeEditorAreaTable(host.field0)))return null;
         const heap = nativeRuntimeMemoryFor(host), allocation = heap?.owner(host);
         const target = allocation && heap.bytes(allocation).length >= 0x3c6c ? createNativeActorStorage(heap, allocation) : owner;
         return call("castNativeHost", target, host, "AlpoSprite");
@@ -198,6 +203,8 @@ export function createNativeSceneMembership(world) {
       if(nativeStarterToyKind(state(actor).field0))return createNativeEdibleToySceneMembership(world).removed(actor,...args);
       if(nativeAdoptionBallKind(state(actor).field0))return createNativeToySceneMembership(world).removedBall(actor,...args);
     }
+    if(world?.notifyNativeActorSceneMembership===undefined&&isNativeEnchantedBoxTable(state(actor).field0)&&[0x1fc,0x200].includes(offset))return createNativeEnchantedBoxPhases(world).invoke(actor,state(actor).field0,offset,...args);
+    if(world?.notifyNativeActorSceneMembership===undefined&&nativeNurseryPropKind(state(actor).field0))return createNativeToySceneMembership(world).baseScene(actor,scene,offset===0x1fc);
     if (world?.notifyNativeActorSceneMembership !== undefined) return call("notifyNativeActorSceneMembership", actor, offset, ...args);
     if (isNativeFootprintTable(state(actor).field0) || [0x5b5510, 0x5b7648, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5bbe20, 0x5bad18].includes(state(actor).field0?.address) || (state(actor).field0===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeCaseTable(state(actor).field0)||nativeFamilyRoomBackgroundKind(state(actor).field0)||isNativeLairTable(state(actor).field0)||state(actor).field0===NATIVE_HART_TABLES.root||state(actor).field0===NATIVE_CURSOR_TABLES.root||state(actor).field0===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionBackgroundTable(state(actor).field0)||nativeWeatherSpriteKind(state(actor).field0)||nativeWeatherParticleKind(state(actor).field0)) || isNativeAdoptionSpriteTable(state(actor).field0) || isNativeBreedVtable(state(actor).field0)) {
       const reference = object(state(actor)[offset === 0x200 ? "field3c2c" : "field3c3c"], "constructed held reference");
@@ -263,7 +270,7 @@ export function createNativeSceneMembership(world) {
       const count = signed(scene.field114);
       if (count > 0) {
         const output = scene.field110, target = reference.fieldc;
-        for (let i = 0; i < count; i++) if (at(output, i) === target) { put(output, i, 0); break; }
+        for (let i = 0; i < count; i++) if (samePointer(at(output, i),target)) { put(output, i, 0); break; }
       }
       sceneNotification(scene, 0x2c, actor);
       const attached = attachment(actor);
@@ -280,7 +287,7 @@ export function createNativeSceneMembership(world) {
   function unavailable(actor) {
     if (world?.isNativeSceneActorUnavailable !== undefined) return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
     const s = state(actor), table = s.field0; //4c935c captures one virtual receiver table
-    if (isNativeFootprintTable(table) || [0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5bad18].includes(table?.address) || (table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || isNativeBreedVtable(table) || nativeFamilyRoomToyKind(table) || isNativePictureFrameTable(table) || nativeStarterToyKind(table) || nativeAdoptionBallKind(table)) return byte(s.flag1c8) !== 0;
+    if (isNativeEnchantedBoxTable(table) || nativeNurseryPropKind(table) || isNativeFootprintTable(table) || [0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5bad18].includes(table?.address) || (table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || isNativeBreedVtable(table) || nativeFamilyRoomToyKind(table) || isNativePictureFrameTable(table) || nativeStarterToyKind(table) || nativeAdoptionBallKind(table)) return byte(s.flag1c8) !== 0;
     return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
   }
   // Reached flags=2 specialization, with the original capacity pre-reserve,

@@ -289,3 +289,11 @@ test('GoalLonely captures status and phase before flag callbacks and preserves n
  f.api.dispatchGoal(f.owner,50,token);assert.deepEqual([token.field34,token.field3c,token.field44,token.field68,token.field6c,token.field70],[4,0,29,30,505,0]);
  const retry={field34:3,field3c:0},error=Object.assign(Error('current goal'),{nativeCode:6});f.world.callNativePetManagerVirtual=()=>{throw error;};assert.throws(()=>f.api.dispatchGoal(f.owner,50,retry),e=>e===error);assert.deepEqual(retry,{field34:3,field3c:1,flag139:1});
 });
+
+
+test('plan task fallback retains selected descriptor through explicit suspension',()=>{
+ const f=fixture(),descriptor={field0:{address:0x123456}},plan={field4:7};f.plans.field0[7]=descriptor;let calls=0;
+ f.world.executeNativePlanVirtualTask=function*(selected,owner,p){assert.equal(selected,descriptor);assert.equal(owner,f.owner);assert.equal(p,plan);calls++;yield 'save';return 9;};
+ const task=f.api.dispatchPlanTask(f.owner,plan);assert.equal(task.next().value,'save');f.plans.field0[7]=null;plan.field4=8;
+ assert.deepEqual(task.next(),{done:true,value:9});assert.equal(calls,1);
+});

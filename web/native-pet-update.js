@@ -1,3 +1,4 @@
+import {createNativePetNotices,createNativePetNoticeFrame} from './native-pet-notices.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {createNativeAlpoPhysics} from './native-alpo-physics.js';
 import {createNativeAlpoGrabbed} from './native-alpo-grabbed.js';
@@ -16,6 +17,7 @@ import { createNativePetSocialAwareness } from './native-pet-social-awareness.js
 import { createNativeShiftSpriteUpdate } from './native-shift-sprite-update.js';
 import { createNativePetCaseZSort } from './native-pet-case-z-sort.js';
 import { createNativePetBiorhythmUpdate } from './native-pet-biorhythm-update.js';
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 
 export function getNativePetUpdateSceneName(world) {
   const scene = world.global66a820, memory = nativeRuntimeMemoryFor(scene);
@@ -78,6 +80,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     return value;
   };
   const call = (name, ...args) => {
+    if(world[name]===undefined&&['isPetUpdateNoticeQueued','queuePetUpdateNotice','postPetUpdateMessage'].includes(name))return createNativePetNotices(world).hostServices[name](actor,...args);
     if (typeof world?.[name] !== "function") {
       // Brush +18c=4206c0 reads its live adjective DWORD; unknown classes stay explicit.
       if(name==='getPetUpdateTargetAdjective' && nativeFamilyRoomToyKind(args[0]?.execution?.field0)==='brush')return args[0].execution[`field${(0x3ac4+Math.imul(args[1],4)).toString(16)}`];
@@ -108,11 +111,16 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
   };
   const virtual = (name, implementation, ...args) => world?.[name] === undefined
     ? implementation(...args) : call(name, ...args);
+  function* virtualTask(name,implementation,...args){
+    const taskName=`${name}Task`,result=world[taskName]!==undefined?call(taskName,...args):virtual(name,implementation,...args);
+    return yield* resolveNativeTaskResultTask(result);
+  }
 
-  function runAlpoUpdate() {
+  function* runAlpoUpdateTask() {
     if (typeof updateScenePhase !== "function") fail("native child updateScenePhase");
     const result = updateScenePhase(record(state().field3430, "update interface"), 8);
     if (result && typeof result.then === "function") fail("synchronous child updateScenePhase");
+    yield* resolveNativeTaskResultTask(result);
     const cursor = call("getCursorSprite");
     if (cursor !== null) record(cursor, "cursor singleton");
     const holder = state().field3c38;
@@ -131,8 +139,8 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     }
   }
 
-  function runUpdate() {
-    virtual("runAlpoUpdate", runAlpoUpdate);
+  function* runUpdateBodyTask(frame) {
+    yield* virtualTask("runAlpoUpdate", runAlpoUpdateTask);
     virtual("updatePetLifecycle", () => createNativePetLifecycle(actor, world).updatePetLifecycle());
     if (sceneIs("nursery")) state().field4bd4 = (signed(state().field4bd4, "nursery ticks") + 1) | 0;
     else state().field4bd4 = 0;
@@ -145,7 +153,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
       data().flag5bc80 = 1;
       const queued = boolean(call("isPetUpdateNoticeQueued"), "notice queue flag");
       const index = signed(call("getMyAdoptedPetIndex", 1), "adopted pet index");
-      if (queued) call("queuePetUpdateNotice", { field0: 12, field8: index });
+      if (queued) {const notice=frame?frame.views.record(8,20):{};notice.field0=12;notice.field8=index;call("queuePetUpdateNotice",notice);}
       else call("postPetUpdateMessage", shell().field540, 0x865, 0x84a50000, index);
     }
 
@@ -169,7 +177,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
       other.field3b8c = -1;
       links.assign(record(state().field4930, "pet linked reference"), null);
     }
-    virtual("handleEvents", () => createNativePetUpdateEnvironment(world).handleEvents(actor));
+    yield* virtualTask("handleEvents", () => createNativePetUpdateEnvironment(world).handleEventsTask(actor));
     if (signed(state().field4928, "dependent countdown") > 0) {
       state().field4928 = (state().field4928 - 1) | 0;
       if (state().field4928 === 0 && boolean(virtual("carryBaby", () => createNativePetCarryBaby(world).carry(actor)), "carry baby")) {
@@ -181,16 +189,16 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     virtual("handleMiscEnvironment", () => createNativePetUpdateEnvironment(world).handleMiscEnvironment(actor));
     virtual("handleMiscLayering", () => createNativePetUpdateEnvironment(world).handleMiscLayering(actor));
     virtual('handleSocialAwareness', () => createNativePetSocialAwareness(world).handleSocialAwareness(actor));
-    virtual('handleUserTugging', () => createNativePetUserTugging(world).handleUserTugging(actor));
-    virtual("handlePetting", petting.handlePetting);
-    virtual('handleBiorhythms', () => createNativePetBiorhythmUpdate(world).handleBiorhythms(actor));
-    virtual("handleEvents", () => createNativePetUpdateEnvironment(world).handleEvents(actor));
-    virtual("updatePetEmotions", manager => createNativePetEmotions(actor, world).updateEmotions(manager),
+    yield* virtualTask('handleUserTugging', () => createNativePetUserTugging(world).handleUserTuggingTask(actor));
+    yield* virtualTask("handlePetting", petting.handlePettingTask);
+    yield* virtualTask('handleBiorhythms', () => createNativePetBiorhythmUpdate(world).handleBiorhythmsTask(actor));
+    yield* virtualTask("handleEvents", () => createNativePetUpdateEnvironment(world).handleEventsTask(actor));
+    yield* virtualTask("updatePetEmotions", manager => createNativePetEmotions(actor, world).updateEmotionsTask(manager),
       record(state().field3d54, "emotion manager"));
-    virtual("updatePetGoals", goals.updateGoals, record(state().field3d50, "goal manager"));
-    virtual("updatePetGlobalState", machine => createNativePetState(actor, world).updateGlobalState(machine),
+    yield* virtualTask("updatePetGoals", goals.updateGoalsTask, record(state().field3d50, "goal manager"));
+    yield* virtualTask("updatePetGlobalState", machine => createNativePetState(actor, world).updateGlobalStateTask(machine),
       record(state().field3d48, "global state machine"));
-    virtual("updatePetState", () => createNativePetState(actor, world).updateState());
+    yield* virtualTask("updatePetState", () => createNativePetState(actor, world).updateStateTask());
     virtual('handleCaseZSort', () => createNativePetCaseZSort(world).handleCaseZSort(actor));
     const sliders = state().field3d4c;
     if (sliders !== null) call("updatePetSliders", record(sliders, "slider window"));
@@ -209,5 +217,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     }
     state().flag490c = 0;
   }
-  return { runUpdate, runAlpoUpdate };
+  function* runUpdateTask(){const frame=createNativePetNoticeFrame(actor,world,'getNativePetUpdateStackBytes',348);try{yield* runUpdateBodyTask(frame);}catch(error){if(Number.isInteger(error?.nativeCode))frame?.release();throw error;}frame?.release();}
+  const runUpdate=(...args)=>runNativeSynchronousTask(runUpdateTask(...args)),runAlpoUpdate=(...args)=>runNativeSynchronousTask(runAlpoUpdateTask(...args));
+  return { runUpdate, runAlpoUpdate, runUpdateTask, runAlpoUpdateTask };
 }

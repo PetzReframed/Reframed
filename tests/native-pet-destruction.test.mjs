@@ -5,6 +5,7 @@ import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {createNativePetConstruction,NATIVE_PET_CONSTRUCTION_VTABLES} from '../web/native-pet-construction.js';
 import {createNativePetDestruction} from '../web/native-pet-destruction.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from '../web/native-reference-link.js';
+import {nativePetEventRow,NATIVE_PET_EVENT_TABLE} from '../web/native-pet-event-insertion.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),shell={flag2c:0,flag2d:1,field2c8:null};
  const world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>20,getNativeNullSprite:()=>null,getShlGlobals:()=>shell,
@@ -14,6 +15,10 @@ function fixture(){
  createNativePetConstruction(actor,world).construct(1);
  return{heap,world,actor,ops:createNativePetDestruction(world),shell};
 }
+function eventRow(f){const raw=f.world.allocateNativePetConstruction(40),row=nativePetEventRow(raw),heads=[{},{}];row.field0=NATIVE_PET_EVENT_TABLE;for(const [i,ref]of[row.field8,row.field18].entries()){constructNativeSpriteReference(ref);const head=heads[i];head.field4=head;head.field8=head;createNativeReferenceLink(f.world).link(ref,head);}return{raw,row,heads};}
+test('queued event vector projects and retires both real intrusive references before freeing storage',()=>{const f=fixture(),e=eventRow(f),vector={field0:e.raw,field4:1,field8:1},free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{if(p===e.raw)for(const head of e.heads){assert.equal(head.field4,head);assert.equal(head.field8,head);}free(p);};f.ops.scalarVector(vector);assert.equal(vector.field0,null);assert.throws(()=>f.heap.bytes(e.raw),/freed/);f.ops.deletePet(f.actor,1);assert.equal(f.heap.diagnostics().heapAllocations,0);});
+test('event scalar deleting path frees only after both references retire',()=>{const f=fixture(),e=eventRow(f),free=f.world.freeNativePetConstruction;f.actor.execution.field4afc=e.row;let freed=false;f.world.freeNativePetConstruction=p=>{if(p===e.row){freed=true;for(const head of e.heads)assert.equal(head.field4,head);}free(p);};f.ops.deletePet(f.actor,1);assert.equal(freed,true);assert.equal(f.heap.diagnostics().heapAllocations,0);});
+test('event destructor failure preserves published base tables and the unretired reference/storage',()=>{const f=fixture(),e=eventRow(f),vector={field0:e.raw,field4:1},firstTable=e.row.field8.field0,error=Error('reference detach failure');Object.defineProperty(e.heads[1],'field8',{configurable:true,set:()=>{throw error;}});assert.throws(()=>f.ops.scalarVector(vector),x=>x===error);assert.equal(e.row.field0.address,0x5b87c8);assert.equal(e.row.field18.field0.address,0x5a76ac);assert.equal(e.row.field8.field0,firstTable);assert.equal(vector.field0,e.raw);assert.equal(f.heap.bytes(e.raw).length,40);});
 test('complete constructed pet scalar destructor releases sole-owned info, members, base and enclosing storage',()=>{
  const f=fixture(),observer=constructNativeSpriteReference({});observer.fieldc=f.actor;
  createNativeReferenceLink(f.world).link(observer,f.actor.execution.field4bd8);

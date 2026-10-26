@@ -166,3 +166,8 @@ test("long missing text stops at the actual native overflow-copy boundary", () =
 });
 import {nativeFamilyRoomTables,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../web/native-family-room-construction.js';
 test('canonical Family Room contributes its actual area library in writable mode',()=>{const f=fixture(),areaLibrary=createNativeResourceLibrary(f.world).constructSmall({},'family',null),table=nativeFamilyRoomTables({container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256}).root;delete f.world.getPetLnzFallbackLibrary;f.world.getScriptCallbackGlobals=()=>({flag2b:0});f.world.global66a820={field0:table,fieldaec:areaLibrary};const result=f.api.prepare(f.descriptors,f.source);assert.equal(result.field8,2);assert.equal(result.field4[1].field10,'family');assert.notEqual(result.field4[1],areaLibrary);});
+
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+test('descriptor preparation reads real shared eight-byte rows including interior backing and live string pointers',()=>{
+ for(const offset of [0,12]){const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),base=heap.hostServices.allocateNativePetConstruction(offset+8),rows=heap.bytes(base,offset,8),name=heap.hostServices.allocateNativePetConstruction(6);name.set(bytes('breed'));new DataView(rows.buffer,rows.byteOffset,8).setUint16(0,0x8123,true);heap.writePointer(base,offset+4,name);f.descriptors.fielddcc={field0:rows,field4:1,field8:1};f.world.findPetLnzBreedResource=(_a,id)=>{assert.equal(id,0x8123);return{field202:bytes('breed.cat')};};const result=f.api.prepare(f.descriptors,null);assert.equal(result.field8,1);assert.ok(f.events.some(e=>e[0]==='load'));assert.ok(f.events.some(e=>e[0]==='deleteSprite'));}
+});

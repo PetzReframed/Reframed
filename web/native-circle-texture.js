@@ -5,10 +5,13 @@ import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtu
 //4643d0..4645c5: locks the captured texture, centers the sampling window,
 //wraps against its live repeat periods and rewrites both accumulated angles
 //when either axis wraps. The caller owns the later texture+8 release.
+// Private layout adapters only; native values and pointer targets stay live.
+// Exact owner identity separates replacement allocations and automatic frames.
+const recordAdapters=new WeakMap();
 export function createNativeCircleTexture(world){
  const fail=n=>{throw new Error(`Native circle texture requires ${n}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const r=world[name](...args);if(r?.then)fail(`synchronous ${name}`);return r;};
- const record=(raw,length,pointers=[])=>{const memory=nativeRuntimeMemoryFor(raw);if(!memory)fail('actual shared storage');const owner=memory.owner(raw),offset=memory.bytes(raw).byteOffset-owner.byteOffset,views=createNativeHeapRecordViews(memory,owner);for(const p of pointers)views.pointers.add(offset+p);return views.record(offset,length);};
+ const record=(raw,length,pointers=[])=>{const memory=nativeRuntimeMemoryFor(raw);if(!memory)fail('actual shared storage');const owner=memory.owner(raw),offset=memory.bytes(raw).byteOffset-owner.byteOffset;let cache=recordAdapters.get(owner);if(!cache){cache=new Map();recordAdapters.set(owner,cache);}const layout=`${offset}:${length}:${pointers.join(',')}`;let adapter=cache.get(layout);if(!adapter){const views=createNativeHeapRecordViews(memory,owner);for(const p of pointers)views.pointers.add(offset+p);adapter=views.record(offset,length);cache.set(layout,adapter);}return adapter;};
  const half=n=>((n-(n>>31))|0)>>1;
  const textures=createNativeTextureSurfaceVirtuals(world);
  const textureVirtual=(texture,slot,...args)=>world.invokeNativeTextureSurfaceVirtual===undefined?textures.invoke(texture,record(texture,4,[0]).field0,slot,...args):call('invokeNativeTextureSurfaceVirtual',texture,record(texture,4,[0]).field0,slot,...args);

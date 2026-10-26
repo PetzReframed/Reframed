@@ -1,4 +1,6 @@
 """Prepare native application resources; no gameplay or per-frame server work."""
+from petz.native_nursery_resources import native_nursery_resource_packet
+from petz.native_enchanted_box_resources import native_enchanted_box_resource_packet, native_enchanted_box_file_sources
 from petz.native_goto_icon_resources import native_goto_icon_resource_packet
 from dataclasses import asdict
 from petz.scp import ScriptLibrary
@@ -29,9 +31,10 @@ def application_startup_payload(s, *, fonts, breed_ids=None):
  if not ids or len(set(ids))!=len(ids) or any(k not in s.breeds for k in ids):
   raise AssetError('Application bootstrap requires distinct installed breed IDs')
  p={'breeds':[native_startup_resource_packet(s,k) for k in ids],'case':native_case_toy_resource_packet(s),'family':native_family_room_resource_packet(s),'adoption':native_adoption_resource_packet(s)}
+ p['nursery']=native_nursery_resource_packet(s);p['enchantedBox']=native_enchanted_box_resource_packet(s)
  p['commands']=[asdict(value) for value in ScriptLibrary(s).specs()]
  p['familyToys']=native_family_room_toy_resource_packet(s);p['adoptionToys']=native_toy_resource_packet(s)
- paths={m['container'] for m in p['case']['modules']};paths.update(['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env']);paths.update(s.breeds[k][1].relative_to(s.resource_root).as_posix() for k in ids)
+ paths={m['container'] for m in p['case']['modules']};paths.update(['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env']);paths.update(m['container'] for key in ['nursery','enchantedBox'] for m in p[key]['modules']);paths.update(s.breeds[k][1].relative_to(s.resource_root).as_posix() for k in ids)
  paths.update(m['container'] for key in ['familyToys','adoptionToys'] for m in p[key]['modules'] if m['container'].endswith('.toy'))
  p['sounds']={k:native_sound_resource_packet(s,k) for k in ['common','dog','cat']}
  p['application']=native_state_name_sources(s);p['media']=native_shell_media_sources(s)
@@ -40,6 +43,7 @@ def application_startup_payload(s, *, fonts, breed_ids=None):
   for entry in os.scandir(s.resource_root/directory):
    relative=directory+'/'+entry.name
    if relative in paths:p['files'].append({'path':'C:/Petz/Resource/'+relative,'encoded':base64.b64encode((s.resource_root/relative).read_bytes()).decode()})
+ p['files'].extend({'path':'C:/Petz/Resource/'+row['relativePath'],'encoded':row['encoded']} for row in native_enchanted_box_file_sources(s))
  for name in ['TranslationKit.txt','TranslationKitUnicode.txt']:
   p['files'].append({'path':'C:/Petz/Resource/'+name,'encoded':base64.b64encode((s.resource_root/name).read_bytes()).decode()})
  p["gotoIcons"]=native_goto_icon_resource_packet(s)

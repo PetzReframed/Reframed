@@ -1,4 +1,6 @@
-import {runNativeSynchronousTask} from './native-runtime-continuation.js';
+import {createNativeNurseryLifecycle} from './native-nursery-lifecycle.js';
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeWorldAdmissionPrelude} from './native-world-admission-prelude.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {createNativeFamilyRoomLifecycle} from './native-family-room-lifecycle.js';
@@ -117,28 +119,29 @@ export function createNativeWorldUpdate(shell, world) {
     return yield* createNativeWorldSceneChanges(world).resolveWorldSceneChangesTask(value);
   }
 
-  function dispatchScene(receiver, slot, sprite = null) {
+  function* dispatchSceneTask(receiver, slot, sprite = null) {
     object(receiver, "scene receiver");
-    if (receiver.field0 === NATIVE_WORLD_SCENE_VTABLE) updateScenePhase(receiver, slot);
-    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&isNativeFamilyRoomAreaTable(receiver.field0)){if(slot===8)createNativeFamilyRoomLifecycle(world).update(receiver,updateScenePhase);else updateScenePhase(receiver,slot);}
-    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&isNativeAdoptionAreaTable(receiver.field0)){if(slot===8)createNativeAdoptionAreaUpdate(world,updateScenePhase).run(receiver);else updateScenePhase(receiver,slot);}
-    else if (sprite === null && world.dispatchWorldSceneUpdate === undefined &&
+    if (receiver.field0 === NATIVE_WORLD_SCENE_VTABLE) yield* updateScenePhaseTask(receiver, slot);
+    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeNurseryAreaTable(receiver.field0)){if(slot===8)yield* createNativeNurseryLifecycle(world).runUpdateTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}
+    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeFamilyRoomAreaTable(receiver.field0)){if(slot===8)yield* createNativeFamilyRoomLifecycle(world).updateTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}
+    else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeAdoptionAreaTable(receiver.field0)){if(slot===8)yield* createNativeAdoptionAreaUpdate(world,updateScenePhaseTask).runTask(receiver);else yield* updateScenePhaseTask(receiver,slot);}
+    else if (sprite === null && world.dispatchWorldSceneUpdate === undefined && world.dispatchWorldSceneUpdateTask === undefined &&
         (receiver.field0 === NATIVE_AREA_TABLES.root || receiver.field0 === NATIVE_AREA_TABLES.crib)) {
-      if (slot === 8) createNativeAreaUpdate(world, updateScenePhase).runUpdate(receiver);
-      else updateScenePhase(receiver, slot);
-    } else if (sprite !== null && world.dispatchWorldSpriteUpdate === undefined &&
+      if (slot === 8) yield* createNativeAreaUpdate(world, updateScenePhaseTask).runUpdateTask(receiver);
+      else yield* updateScenePhaseTask(receiver, slot);
+    } else if (sprite !== null && world.dispatchWorldSpriteUpdate === undefined && world.dispatchWorldSpriteUpdateTask === undefined &&
         [0x5b7df4, 0x5b888c, 0x5b92a4].includes(receiver.field0?.address)) {
-      if (slot === 8) createNativePetUpdate(sprite, world, updateScenePhase).runUpdate();
+      if (slot === 8) yield* createNativePetUpdate(sprite, world, updateScenePhaseTask).runUpdateTask();
       else {
         const phases = createNativePetUpdatePhases(sprite, world, updateScenePhase);
         if (slot === 0) phases.runInputPhase();
         else phases.runHistoryPhase();
       }
-    } else if (sprite !== null) call("dispatchWorldSpriteUpdate", sprite, receiver, slot);
-    else call("dispatchWorldSceneUpdate", receiver, slot);
+    } else if (sprite !== null) yield* resolveNativeTaskResultTask(call(world.dispatchWorldSpriteUpdateTask===undefined?"dispatchWorldSpriteUpdate":"dispatchWorldSpriteUpdateTask", sprite, receiver, slot));
+    else yield* resolveNativeTaskResultTask(call(world.dispatchWorldSceneUpdateTask===undefined?"dispatchWorldSceneUpdate":"dispatchWorldSceneUpdateTask", receiver, slot));
   }
 
-  function updateScenePhase(receiver, slot) {
+  function* updateScenePhaseTask(receiver, slot) {
     object(receiver, "scene receiver");
     if (![0, 4, 8].includes(slot)) fail("scene slot 0, 4 or 8");
     if (byte(receiver, "flag8") === 0) return;
@@ -156,7 +159,7 @@ export function createNativeWorldUpdate(shell, world) {
       if (sprite !== null) {
         const childReceiver = object(object(sprite.execution, "sprite.execution").field3430,
           "sprite.execution.field3430");
-        dispatchScene(childReceiver, slot, sprite);
+        yield* dispatchSceneTask(childReceiver, slot, sprite);
         if (slot === 0 && read(receiver, "field10c") === 1) break;
       }
     }
@@ -224,7 +227,7 @@ export function createNativeWorldUpdate(shell, world) {
     const value = manager();
     if (world.collectWorldSpriteOrdinals === undefined) createNativeSceneMembership(world).collectOrdinals(value);
     else call("collectWorldSpriteOrdinals", value);
-    for (const slot of [0, 4, 8]) dispatchScene(currentScene(value), slot);
+    for (const slot of [0, 4, 8]) yield* dispatchSceneTask(currentScene(value), slot);
     if (world.updateWorldSceneCollisions === undefined) createNativeWorldSceneOrder(world).sort(currentScene(value), 0);
     else call("updateWorldSceneCollisions", currentScene(value), 0);
     if (world.collectWorldFrameOutput === undefined) createNativeWorldFrameOutput(world).collect(nativeWorldFrameOutputVector(value), 0x10);
@@ -273,6 +276,7 @@ export function createNativeWorldUpdate(shell, world) {
     }
   }
 
+  const updateScenePhase=(...args)=>runNativeSynchronousTask(updateScenePhaseTask(...args));
   const update=()=>runNativeSynchronousTask(updateTask()),updateWorld=()=>runNativeSynchronousTask(updateWorldTask()),transitionOrPause=()=>runNativeSynchronousTask(transitionOrPauseTask());
-  return { update,updateTask, updateAdmission, updateWorld,updateWorldTask, updateScenePhase, transitionOrPause,transitionOrPauseTask };
+  return { update,updateTask, updateAdmission, updateWorld,updateWorldTask, updateScenePhase, updateScenePhaseTask, transitionOrPause,transitionOrPauseTask };
 }

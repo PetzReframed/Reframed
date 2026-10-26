@@ -156,3 +156,17 @@ test('actual Tabby root captures imported970 across a chance callback changing t
   assert.equal(f.actor.execution.field0,replacement);
   for(const half of [genome.field0,genome.fieldc])assert.equal(nativeGenomeValues(f.heap.pointerWords(half)[1].field4)[16].field4,0);
 });
+
+import {createNativeNurseryPropConstruction,nativeNurseryPropTables} from '../web/native-nursery-prop-construction.js';
+import {NATIVE_NURSERY_MODULE_SHA256} from '../web/native-nursery-construction.js';
+test('installed breed services admit constructor-owned Nursery props as shared class209', original, async()=>{
+ const f=await fixture(),module={container:'Area/Nursery.env',sha256:NATIVE_NURSERY_MODULE_SHA256};
+ for(const kind of ['window','mobile']){
+  const actor=createNativeNurseryPropConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3c74),module,kind);
+  assert.equal(f.world.isAlpoInitializationPet(actor),false);
+  assert.equal(f.world.getAlpoInitializationId(actor),209);
+  f.world.setAdjValue(actor,0,17);assert.equal(actor.execution.field3ac4,17);
+  assert.throws(()=>f.world.getAlpoInitializationId({execution:{field0:{...nativeNurseryPropTables(module)[kind].root}}}),/module-owned/);
+ }
+ assert.equal(f.world.isAlpoInitializationPet(f.actor),true);
+});

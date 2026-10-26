@@ -1,3 +1,4 @@
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeMouseTarget} from './native-mouse-target.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeDownloadAreaFootstep} from './native-download-area-footstep.js';
@@ -32,7 +33,7 @@ export function createNativeFrameConstraints(world) {
  const points=createNativeFramePointVirtuals(world);
  function sceneVirtual(receiver,table,slot,...args){
   if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib){if(slot===0xbc)return 0;if(slot===0x10c)return;}
-  if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)){const api=createNativeDownloadAreaFootstep(world),p=args[0],point={get field0(){return p.x;},get field4(){return p.y;}};if(slot===0x10c)return api.play(receiver,point,...args.slice(1));if(slot===0xbc)return api.invoke(receiver,table,slot,point);}
+  if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||(isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table))){const api=createNativeDownloadAreaFootstep(world),p=args[0],point={get field0(){return p.x;},get field4(){return p.y;}};if(slot===0x10c)return api.play(receiver,point,...args.slice(1));if(slot===0xbc)return api.invoke(receiver,table,slot,point);}
   if(world.invokeUnknownNativeFrameConstraintVirtual===undefined)throw Error(`Native frame constraints require scene virtual slot0x${slot.toString(16)} (${table?.module?.container??'EXE'}, table0x${Number(table?.rva??table?.address).toString(16)}).`);
   return call('invokeUnknownNativeFrameConstraintVirtual',receiver,table,slot,...args);
  }

@@ -12,3 +12,12 @@ test('rare flower branch preserves deadline and reaches explicit original predic
 test('sound branch retains captured random and root but reloads shell getter after callback',()=>{const f=fixture(),original=f.area.field0,nextShell={flag1:1,field368:0};f.shell.field368=0;f.d.setUint8(0xc6c,1);const draws=[0,24,360],calls=[];f.world.nextRandom=()=>{f.world.nextRandom=()=>{throw Error('must retain CRT import');};return draws.shift();};f.world.randomNativeAreaRange490bc0=(a,b)=>{assert.deepEqual([a,b],[-100,100]);f.area.field0={};return 7;};f.world.invokeNativeAdoptionAreaUpdateVirtual=(a,t,slot,_output,...args)=>{calls.push([t,slot,...args]);f.world.getShlGlobals=()=>nextShell;};f.api.run(f.area);assert.deepEqual(calls,[[original,0x130,246,0,100,7,0]]);assert.equal(f.d.getUint8(0xc6c),0);assert.equal(draws.length,0);});
 
 test('default ambient pan consumes real inclusive CRT range after event selection',()=>{const f=fixture();f.shell.field368=0;f.d.setUint8(0xc6c,1);const draws=[0,24,800,360],events=[];f.world.nextRandom=()=>draws.shift();f.world.invokeNativeAdoptionAreaUpdateVirtual=(_a,_t,slot,_out,...args)=>events.push([slot,...args]);f.api.run(f.area);assert.deepEqual(events,[[0x130,246,0,100,100,0]]);assert.equal(draws.length,0);});
+
+
+test('Adoption inherited update suspension retains scratch and delays background synchronization and RNG',()=>{
+ const f=fixture(),events=[];f.shell.field368=0;f.media[20]=1;f.background.execution.field0={};
+ f.world.runNativeAdoptionBaseAreaUpdateTask=function*(a){assert.equal(a,f.area);assert.equal(f.shell.flag1,0);events.push('base');yield 'save';events.push('commit');};
+ f.world.invokeNativeAdoptionAreaUpdateVirtual=()=>events.push('dirty');f.world.nextRandom=()=>{events.push('random');return 8;};
+ const task=f.api.runTask(f.area);assert.equal(task.next().value,'save');assert.equal(f.heap.stackDiagnostics().frames,1);assert.equal(f.heap.bytes(f.background)[0x3c71],0);assert.deepEqual(events,['base']);
+ assert.equal(task.next().done,true);assert.deepEqual(events,['base','commit','dirty','random']);assert.equal(f.heap.bytes(f.background)[0x3c71],1);assert.equal(f.heap.stackDiagnostics().frames,0);
+});

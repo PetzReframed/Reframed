@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -15,7 +16,8 @@ import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativeFrameConstraints} from './native-frame-constraints.js';
 import {createNativeScriptQueue} from './native-script-queue.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
-import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativeToyUpdateVirtuals,setNativeAlpoHolder} from './native-toy-update-virtuals.js';
+import {createNativeToyUse} from './native-toy-use.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import {nativeRoundedPointDistance} from './native-sprite-kinematics.js';
@@ -41,6 +43,11 @@ export function createNativePetStateBounceDock(world){
   if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
   if(nativeFamilyRoomToyKind(table)&&[0x18c,0x274].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if(!known(table))return call('invokeUnknownNativeBounceDockVirtual',actor,table,slot,...args);
+  // All32 Pet breed tables inherit Alpo Used4a88f0/SetHolder4a86e0;
+  // their sound-event override519180 is RET8, not Alpo's sound dispatcher.
+  if(slot===0x274)return createNativeToyUse(world,invoke).use(actor,...args);
+  if(slot===0x220)return setNativeAlpoHolder(actor,world,...args);
+  if(slot===0x2a8)return;
   if(slot===0x488)return createNativePetTrickSelection(actor,world).youngAge();
   if(slot===0x4cc)return targetPoint(actor,...args);
   if(slot===0x8f8)return predict(actor,...args);
@@ -73,10 +80,10 @@ export function createNativePetStateBounceDock(world){
   }
   let result;try{result=body();}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}heap.releaseStackStorage(raw);return result;
  }
- function complete(actor,phase){const manager=actor.execution.field3d50,table=manager.field0;
-  if(world.callNativePetManagerVirtual!==undefined||table?.address!==0x5bf1ec)return call('callNativePetManagerVirtual',manager,0x5c,phase);
+ function* completeTask(actor,phase){const manager=actor.execution.field3d50,table=manager.field0;
+  if(world.callNativePetManagerVirtual!==undefined||table?.address!==0x5bf1ec)return yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,0x5c,phase));
   manager.field14[0].field74=phase;
-  if(manager.field0?.address===0x5bf1ec)createNativePettingCleanup(actor,world).updateGoals(manager);else call('callNativePetManagerVirtual',manager,0x14);
+  if(manager.field0?.address===0x5bf1ec)yield* createNativePettingCleanup(actor,world).updateGoalsTask(manager);else yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,0x14));
  }
  //57e0f0..57e24e predicts a ball position using an owned saved frame state.
  //The non-aligned path has the original100 PopScript limit; aligned requests
@@ -97,14 +104,14 @@ export function createNativePetStateBounceDock(world){
   let result;try{result=body();}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}heap.releaseStackStorage(raw);return result;
  }
  const pointDistance=(a,b)=>nativeRoundedPointDistance({x:a.field0,y:a.field4},{x:b.field0,y:b.field4});
- function execute(actor,enter,exit){
+ function* executeTask(actor,enter,exit){
   if(!known(actor?.execution?.field0))fail('Pet RTTI4fbb3a');
   //24 local bytes, return address and three caller argument DWORDs. Two
   //arguments become scratch after their last native use (result28, distance32).
   const {heap,raw,views}=scratch(actor,40),s=actor.execution,point=views.record(0,8),rect=views.record(8,16),outPoint=views.record(8,16),result=views.record(28,4),data=new DataView(raw.buffer,raw.byteOffset,raw.length);
   heap.writePointer(raw,28,actor);data.setInt32(32,Number(enter),true);data.setInt32(36,Number(exit),true);
   const ownerRaw=heap.owner(actor),actorOffset=heap.bytes(actor).byteOffset-ownerRaw.byteOffset,dock=createNativeHeapRecordViews(heap,ownerRaw).record(actorOffset+0x3cc4,8);
-  function body(){
+  function* body(){
    if(low(enter)){
     const capturedRandom=world.nextRandom;if(typeof capturedRandom!=='function')fail('nextRandom');
     const roll=()=>((randomSample(()=>capturedRandom.call(world))>>2)%100);
@@ -138,9 +145,10 @@ export function createNativePetStateBounceDock(world){
    child(actor,0x4cc,point,s.field4b1c,s.field3c7c);point.field0=(point.field0+s.field3c84)|0;point.field4=(point.field4+s.field3c88)|0;
    const range=pointDistance(dock,point);data.setInt32(32,range,true);const near=range<=s.field3c70,table=s.field0,ball=invoke(actor,table,0xe8,6);invoke(actor,table,0xf8,outPoint,ball);
    const remaining=pointDistance({field0:s.field4b70,field4:s.field4b74},outPoint);data.setInt32(32,remaining,true);
-   complete(actor,near&&remaining<=15&&s.field4b30!==1?3:4);
+   yield* completeTask(actor,near&&remaining<=15&&s.field4b30!==1?3:4);
   }
-  try{body();}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}heap.releaseStackStorage(raw);
+  try{yield* body();}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}heap.releaseStackStorage(raw);
  }
- return{execute,targetPoint,predict,invoke};
+ const execute=(...args)=>runNativeSynchronousTask(executeTask(...args));
+ return{execute,executeTask,targetPoint,predict,invoke};
 }

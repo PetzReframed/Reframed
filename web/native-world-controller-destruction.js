@@ -1,3 +1,5 @@
+import {createNativeNurseryLifecycle} from './native-nursery-lifecycle.js';
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeAreaVectorRetirement} from './native-area-vector-retirement.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {NATIVE_WORLD_CONTROLLER_TABLE,NATIVE_WORLD_CONTROLLER_REFERENCE_TABLE,createNativeWorldControllerConstruction} from './native-world-controller-construction.js';
@@ -31,6 +33,7 @@ export function createNativeWorldControllerDestruction(world){
   if(!nil(active)){
    const table=active.field0;
    if(world.invokeNativeControllerAreaVirtual!==undefined)call('invokeNativeControllerAreaVirtual',active,table,0x74);
+   else if(isNativeNurseryAreaTable(table))createNativeNurseryLifecycle(world).invoke(active,table,0x74);
    else if(isNativeFamilyRoomAreaTable(table))createNativeFamilyRoomLifecycle(world).invoke(active,table,0x74);
    else if(isNativeAdoptionAreaTable(table))createNativeAdoptionAreaLifecycle(world).invoke(active,table,0x74);
    else fail('canonical active Area exit');

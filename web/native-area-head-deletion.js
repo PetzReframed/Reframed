@@ -1,3 +1,5 @@
+import {nativeNurseryTables} from './native-nursery-construction.js';
+import {createNativeNurseryDestruction} from './native-nursery-destruction.js';
 import {createNativeEditorAreaDestruction} from './native-editor-area-destruction.js';
 import {createNativeActorDeletion} from './native-actor-deletion.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -30,6 +32,7 @@ export function createNativeAreaHeadDeletion(world){
   if(table===NATIVE_SPECIAL_AREA_TABLES.transitoryHead)return{type:'special',offset:0xafc};
   const module=table?.module;if(module?.container==='Area/Family Room.env'){const tables=nativeFamilyRoomTables(module);if(table===tables.head)return{type:'family',offset:0xc80,tables};}
   if(module?.container==='Area/Adoption Center.env'){const tables=nativeAdoptionAreaTables(module);if(table===tables.head)return{type:'adoption',offset:0xc78,tables};}
+  if(module?.container==='Area/Nursery.env'){const tables=nativeNurseryTables(module);if(table===tables.head)return{type:'nursery',offset:0xc78,tables};}
   if(module?.container==='Area/Editor.env'){const tables=nativeEditorAreaTables(module);if(table===tables.head)return{type:'editor',offset:0x1020,tables};}
   return null;
  }
@@ -45,6 +48,7 @@ export function createNativeAreaHeadDeletion(world){
   const definition=kind(table);if(!definition||slot!==8)return call('invokeUnknownNativeAreaHeadVirtual',area,head,table,slot,flags);
   const heap=nativeRuntimeMemoryFor(area);if(!heap)fail('shared Area allocation');
   const owner=heap.owner(area),expected=area['field'+definition.offset.toString(16)];if(head!==expected)fail('exact adjusted deleting receiver');
+  if(definition.type==='nursery')return createNativeNurseryDestruction(world).deleteArea(area,flags,definition.tables.root);
   if(definition.type==='editor'){if(world.destroyNativeEditorArea1000b610===undefined)createNativeEditorAreaDestruction(world).destroy(area,definition.tables.root);else call('destroyNativeEditorArea1000b610',area);}
   else if(definition.type==='family'||definition.type==='adoption')derived(area,definition);
   else if(definition.type==='download')download(area);

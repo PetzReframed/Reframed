@@ -1,3 +1,4 @@
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -8,7 +9,7 @@ import {createNativeSoundPlayback} from './native-sound-playback.js';
 export function createNativeDownloadAreaSound(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native DownloadArea sound requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native DownloadArea sound requires synchronous ${name}.`);return r;};
  function invoke(area,table,slot,out,id,loop,volume,pan,frequency){
-  if(!(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)))return call('invokeUnknownNativeDownloadAreaSoundVirtual',area,table,slot,out,id,loop,volume,pan,frequency);
+  if(!(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||(isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table))))return call('invokeUnknownNativeDownloadAreaSoundVirtual',area,table,slot,out,id,loop,volume,pan,frequency);
   const heap=nativeRuntimeMemoryFor(area);
   if(slot===0x130){const shell=call('getShlGlobals');if(heap.bytes(shell,0x3ed,1)[0]){invoke(area,area.field0,0x12c,out,id,loop,volume,pan,frequency);return out;}out.field0=0;out.field4=0;out.flag8=0;out.fieldc=0;out.field10=0;return out;}
   if(slot!==0x12c)return call('invokeUnknownNativeDownloadAreaSoundVirtual',area,table,slot,out,id,loop,volume,pan,frequency);

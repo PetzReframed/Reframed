@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -16,10 +17,10 @@ export function createNativePetStateCatMoment(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native cat-moment state requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native cat-moment state requires synchronous ${n}.`);return r;},low=x=>(Number(x)&255)!==0;
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
  function child(a,t,s,...args){if(world.invokeNativeCatMomentStateVirtual!==undefined)return call('invokeNativeCatMomentStateVirtual',a,t,s,...args);if(known(t)){if(s===0xc4)return createNativeFramePointVirtuals(world).invoke(a,t,s,...args);if([0x600,0x3ac].includes(s))return createNativePetAreaExit(world).invoke(a,a,t,s,...args);if([0x4a0,0x3b0].includes(s))return createNativePetStateVirtuals(world).invoke(a,t,s,...args);if(s===0x4e8)return createNativePetActionViewport(world).adjust(a);if(s===0x8b8)return createNativePetActionMapping(world).invoke(a,t,s,...args);}return call('invokeUnknownNativeCatMomentStateVirtual',a,t,s,...args);}
- function execute(owner,enter,exit){
+ function* executeTask(owner,enter,exit){
   const actor=known(owner?.execution?.field0)?owner:call('castNativeGoalCandidateOwnerToPet',owner,0,0x649510,0x6477a0,1),rng=world.nextRandom,s=actor.execution,v=(slot,...args)=>child(actor,s.field0,slot,...args),shell=()=>call('getShell'),sample=()=>randomSample(()=>{if(typeof rng!=='function')throw Error('Native cat-moment state requires nextRandom.');return rng.call(world);})>>2;
   const heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeCatMomentStateStackBytes',4);if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==4)throw Error('Native cat-moment state requires shared actor and4-byte owner argument.');const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),status=views.record(0,4);heap.writePointer(raw,0,owner);const controls=createNativeFudgerControls(actor,world),finish=()=>heap.releaseStackStorage(raw);
-  const advance=()=>{const manager=s.field3d50,table=manager.field0;if(world.invokeNativeCatMomentStateManagerVirtual!==undefined)return call('invokeNativeCatMomentStateManagerVirtual',manager,table,0x5c,3);if(world.callNativePetManagerVirtual!==undefined)return call('callNativePetManagerVirtual',manager,0x5c,3);if(table?.address!==0x5bf1ec)return call('invokeUnknownNativeCatMomentStateManagerVirtual',manager,table,0x5c,3);manager.field14[0].field74=3;if(manager.field0?.address===0x5bf1ec)return createNativePettingCleanup(actor,world).updateGoals(manager);return call('invokeUnknownNativeCatMomentStateManagerVirtual',manager,manager.field0,0x14);};
+  const advance=function*(){const manager=s.field3d50,table=manager.field0;if(world.invokeNativeCatMomentStateManagerVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeCatMomentStateManagerVirtual',manager,table,0x5c,3));if(world.callNativePetManagerVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,0x5c,3));if(table?.address!==0x5bf1ec)return yield* resolveNativeTaskResultTask(call('invokeUnknownNativeCatMomentStateManagerVirtual',manager,table,0x5c,3));manager.field14[0].field74=3;if(manager.field0?.address===0x5bf1ec)return yield* createNativePettingCleanup(actor,world).updateGoalsTask(manager);return yield* resolveNativeTaskResultTask(call('invokeUnknownNativeCatMomentStateManagerVirtual',manager,manager.field0,0x14));};
   try{
    if(low(enter)){
     s.field4b68=0;s.flag4b6c=0;s.flag3ea0=1;s.field3e8c=0;s.field3e90=1;s.field3e94=sample()%3+1;
@@ -29,7 +30,7 @@ export function createNativePetStateCatMoment(world){
    }
    if(low(exit)){v(0x600);controls.setAimTarget(0x578,0);createNativeFudgerSetup(actor,world).resetStackFudger(0x578);v(0x3ac);finish();return;}
    if(low(v(0x4a0,status))){finish();return;}
-   if(low(v(0x4e8))){advance();finish();return;}
+   if(low(v(0x4e8))){yield* advance();finish();return;}
    const counter=s.field3e8c;
    if(counter===0){
     s.field4b68=(s.field4b68+1)|0;s.field3e8c=sample()%40+9;
@@ -37,9 +38,10 @@ export function createNativePetStateCatMoment(world){
     if(sample()%100<70){controls.setAimRate(0x578,2000);controls.setAimTarget(0x578,sample()%20-10);}
     if(s.field4b68>5&&sample()%100<40)s.field3e90=s.field3e90===2?27:2;
    }else s.field3e8c=(counter-1)|0;
-   if((status.field0&1)!==0){if(low(s.flag4b6c)){advance();finish();return;}const count=s.field4b68;if(count>s.field3e94){const threshold=count<5?25:90;if(sample()%100<threshold)s.flag4b6c=1;}const flag=s.flag4b6c,table=s.field0;child(actor,table,0x8b8,flag===1?1:s.field3e90);v(0x4a0,status);}
+   if((status.field0&1)!==0){if(low(s.flag4b6c)){yield* advance();finish();return;}const count=s.field4b68;if(count>s.field3e94){const threshold=count<5?25:90;if(sample()%100<threshold)s.flag4b6c=1;}const flag=s.flag4b6c,table=s.field0;child(actor,table,0x8b8,flag===1?1:s.field3e90);v(0x4a0,status);}
    finish();
   }catch(e){if(Number.isInteger(e?.nativeCode))finish();throw e;}
  }
- return{execute,child};
+ const execute=(...args)=>runNativeSynchronousTask(executeTask(...args));
+ return{execute,executeTask,child};
 }

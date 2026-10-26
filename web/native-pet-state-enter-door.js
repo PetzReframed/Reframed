@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
@@ -27,21 +28,22 @@ export function createNativePetStateEnterDoor(world){
   if(slot===0xfc)return createNativeScriptAttachmentCore(world).invoke(actor,table,slot,...args);
   return createNativePetStateLocomotion(world).invoke(actor,table,slot,...args);
  }
- function managerVirtual(manager,slot,...args){
-  if(world.callNativePetManagerVirtual!==undefined||manager.field0?.address!==0x5bf1ec)return call('callNativePetManagerVirtual',manager,slot,...args);
+ function* managerVirtualTask(manager,slot,...args){
+  if(world.callNativePetManagerVirtual!==undefined||manager.field0?.address!==0x5bf1ec)return yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,slot,...args));
   const cleanup=createNativePettingCleanup(manager.field10,world);
-  if(slot===0x14)return cleanup.updateGoals(manager);
+  if(slot===0x14)return yield* cleanup.updateGoalsTask(manager);
   if(slot===0x24)return cleanup.deleteGoal(manager,...args,managerVirtual);
   if(slot===0x20)return cleanup.copyGoal(manager,...args);
   if(slot===0x1c)return createNativeGoalTokens(manager.field10,world).initializeGoal(manager.field14[args[0]]);
   if(slot===0x28){if(manager.field10.execution.field3ce4!==0)return call('printPettingGoals',manager.field10,manager);return;}
-  if(slot===0x5c){manager.field14[0].field74=args[0];return managerVirtual(manager,0x14);}
+  if(slot===0x5c){manager.field14[0].field74=args[0];return yield* managerVirtualTask(manager,0x14);}
   if(slot===0x2c){const value=Number(args[0])&255;if(value===manager.flag20)return;manager.flag20=value;if(!value)return;
-   const current=manager.field14[0];if(current.flag138){managerVirtual(manager,0x24,0,1);return managerVirtual(manager,0x14);}if(current.field4!==-1)return managerVirtual(manager,0x5c,2);return;
+   const current=manager.field14[0];if(current.flag138){yield* managerVirtualTask(manager,0x24,0,1);return yield* managerVirtualTask(manager,0x14);}if(current.field4!==-1)return yield* managerVirtualTask(manager,0x5c,2);return;
   }
-  return call('callNativePetManagerVirtual',manager,slot,...args);
+  return yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,slot,...args));
  }
- function execute(actor,enter,exit){
+ const managerVirtual=(...args)=>runNativeSynchronousTask(managerVirtualTask(...args));
+ function* executeTask(actor,enter,exit){
   const heap=nativeRuntimeMemoryFor(actor);if(!heap)fail('shared Pet receiver');const bytes=call('getNativeEnterDoorStateStackBytes',actor,64);if(!(bytes instanceof Uint8Array)||bytes.length!==64)fail('64 automatic bytes');
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),s=actor.execution,active=[];
   const view=(at,size,pointers=[])=>{for(let n=at;n<at+size;n+=4)views.pointers.delete(n);for(const n of pointers)views.pointers.add(at+n);return views.record(at,size);};
@@ -77,16 +79,17 @@ export function createNativePetStateEnterDoor(world){
    for(let i=0;i<peers.field4;i++){const p=heap.readPointer(peers.field0,i*4);if(p!==actor)v(0x790,0,global('global66acf8'),p);}
    retire(owner);
   }
-  function body(){const door=selectDoor();if(nil(door))return;
+  function* body(){const door=selectDoor();if(nil(door))return;
    if(low(enter)){shell().field2c8=actor;s.flag490f=1;banner();if(hasPeer(s.field4900))warning();s.flag4b6c=0;s.field4b68=0;entryAction();}
    if(low(exit)){if(world.openNativeDoor4e7ce0!==undefined)call('openNativeDoor4e7ce0',door,0,1);else createNativeDoorOpening(world).open(door,0,1);links.assign(s.field3b7c,null);s.field3b8c=-1;s.flag32a0=0;if(hasPeer(s.field4900))peer(s.field4900).execution.flag32a0=0;return;}
    const old=s.field4b68;s.field4b68=(old+1)|0;if(old>5&&percent()<10)v(0x81c,0);
    if(low(v(0x4a0,event)))return;if(s.field3068&1)entrance(door);
    const d=door.execution,x=middle(d.field3c70,d.field3c68),y=middle(d.field3c74,d.field3c6c);
    if(s.flag4b6c&&(x!==s.field4b70||y!==s.field4b74)){const point=view(0,8);v(0x318,point,actor);const dx=(x-s.field4b70)|0,dy=(y-s.field4b74)|0,newX=(point.field0+dx)|0,newY=(point.field4+dy)|0;point.field0=newX;point.field4=newY;v(0x38,view(16,8),newX,newY);clip(s,door);s.field4b70=middle(d.field3c70,d.field3c68);s.field4b74=middle(d.field3c74,d.field3c6c);}
-   if(event.field0&1)managerVirtual(s.field3d50,0x2c,1);
+   if(event.field0&1)yield* managerVirtualTask(s.field3d50,0x2c,1);
   }
-  try{body();heap.releaseStackStorage(raw);}catch(error){if(Number.isInteger(error?.nativeCode)){for(let i=active.length-1;i>=0;i--)if(active[i].live)retire(active[i]);heap.releaseStackStorage(raw);}throw error;}
+  try{yield* body();heap.releaseStackStorage(raw);}catch(error){if(Number.isInteger(error?.nativeCode)){for(let i=active.length-1;i>=0;i--)if(active[i].live)retire(active[i]);heap.releaseStackStorage(raw);}throw error;}
  }
- return{execute,managerVirtual};
+ const execute=(...args)=>runNativeSynchronousTask(executeTask(...args));
+ return{execute,executeTask,managerVirtual,managerVirtualTask};
 }

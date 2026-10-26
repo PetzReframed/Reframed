@@ -1,5 +1,5 @@
 //Resource transport ends before the synchronous native runtime starts.
-const KEYS=['breeds','case','family','adoption','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor'];
+const KEYS=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor'];
 export async function loadNativeApplicationPayload({manifestUrl='/api/native-application/manifest.json',fetchImpl=fetch,cryptoImpl=globalThis.crypto,signal}={}){
  const request=async url=>{const response=await fetchImpl(url,{signal});if(!response.ok)throw Error(`Cannot load native application resources (${response.status}).`);return response;};
  const manifest=await(await request(manifestUrl)).json();

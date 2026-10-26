@@ -1,3 +1,5 @@
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeStackReset} from './native-stack-reset.js';
 import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
@@ -173,7 +175,7 @@ export function createNativePetting(actor, world) {
       if (name === 'rewardPetting') return createNativePetGoalNotification(world).invoke(actor, actor.execution.field0, 0x8a8, ...args);
       if (name === 'beginPettingInteraction') return createNativePetCursorInteraction(world).invoke(actor, actor.execution.field0, 0x7ec);
       if (name === 'readPettingTraitDescriptor') return createNativePersonalityTraitDescriptor(world).read(...args);
-      if (name === 'castPettingAttachment' && (args[0].field0 === NATIVE_AREA_TABLES.root || args[0].field0 === NATIVE_AREA_TABLES.crib || isNativeFamilyRoomAreaTable(args[0].field0))) return null;
+      if (name === 'castPettingAttachment' && (args[0].field0 === NATIVE_AREA_TABLES.root || args[0].field0 === NATIVE_AREA_TABLES.crib || (isNativeFamilyRoomAreaTable(args[0].field0)||isNativeNurseryAreaTable(args[0].field0)))) return null;
       if (name === 'queryPettingGoal') return Number(createNativeGoalManagerQueries(world).invoke(args[0], args[0].field0, 8, ...args.slice(1)) !== null);
       if (name === 'getPettingHeldType') return createNativePetSocialObjects(world).actorVirtual(args[0], args[0].execution.field0, 0x18c, args[1]);
     }
@@ -293,7 +295,7 @@ export function createNativePetting(actor, world) {
     }
     push(NATIVE_PETTING_ACTIONS[1][kind]);
   }
-  function petRegionSwitch(region) {
+  function* petRegionSwitchTask(region) {
     const shellMode = signed(call("getScriptCallbackGlobals")?.field30, "globals.field30");
     const effective = shellMode === 0 ? 6 : signed(region, "region");
     const mode = value => override("setPettingMode", setPettingMode, value);
@@ -304,7 +306,7 @@ export function createNativePetting(actor, world) {
       mode(repeat ? 3 : 2);
       if (!actor?.execution || typeof actor.execution !== "object") fail("actor.execution");
       actor.execution.flag4a75 = 0;
-      call("newState", 0x34);
+      yield* changeStateTask(0x34);
       return;
     }
     mode(1);
@@ -322,9 +324,11 @@ export function createNativePetting(actor, world) {
         cue(((random() >> 2) % 2) === 1 ? 7 : 0x13);
       }
     }
-    call("newState", 0x37);
+    yield* changeStateTask(0x37);
   }
 
+  function* changeStateTask(id){if(world.newStateTask!==undefined)return yield* resolveNativeTaskResultTask(call('newStateTask',id));if(world.newState===undefined&&nativeRuntimeMemoryFor(actor))return yield* createNativePetState(actor,world).newStateTask(id);return yield* resolveNativeTaskResultTask(call('newState',id));}
+  const petRegionSwitch=(...args)=>runNativeSynchronousTask(petRegionSwitchTask(...args));
   const fuzzParameters = () => record(record(record(actor?.execution?.field3080,
     "Ballz").fieldc, "Ballz.fieldc").field184, "Ballz parameters");
 
@@ -395,7 +399,7 @@ export function createNativePetting(actor, world) {
     override("setPettingCursorAction", cursor.setPettingCursorAction, call("getCursorSprite"), action);
   }
 
-  function handlePetting() {
+  function* handlePettingTask() {
     const state = record(actor?.execution, "actor.execution");
     const read = name => signed(state[name], name);
     const flag = name => byte(state[name], name) !== 0;
@@ -412,10 +416,11 @@ export function createNativePetting(actor, world) {
     if (byte(record(state.field3d50, "GoalManager").flag20, "GoalManager.flag20") === 0) return;
     if (currentState() === 0x41) return;
 
-    function continuing() {
+    function* continuing() {
       if (!active() && !flag("flag4a7c") && !wasState30) return;
       if (goal() && !flag("flag4a7c") && !wasState30) {
-        override("cleanUpAfterPetting", cleanup.cleanUpAfterPetting);
+        const result=world.cleanUpAfterPettingTask!==undefined?call("cleanUpAfterPettingTask"):override("cleanUpAfterPetting", cleanup.cleanUpAfterPettingTask);
+        yield* resolveNativeTaskResultTask(result);
         return;
       }
       const target = held();
@@ -424,17 +429,17 @@ export function createNativePetting(actor, world) {
       override("updatePettingFuzz", updatePettingFuzz);
     }
 
-    if (active() || flag("flag4a74") || flag("flag4a7c")) { continuing(); return; }
+    if (active() || flag("flag4a74") || flag("flag4a7c")) { yield* continuing(); return; }
     const bounds = contact.getPettingAreaRect();
     const at = record(call("getPettingRelativePoint", actor), "relative point");
     const x = signed(at.x, "relative x"), y = signed(at.y, "relative y");
     const inside = x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom;
-    if (flag("flag4916")) { continuing(); return; }
+    if (flag("flag4916")) { yield* continuing(); return; }
     const fallback = contact.getModelBall(0);
     if (signed(override("whichBallBeingPet", contact.whichBallBeingPet), "contact ball") === fallback) {
-      continuing(); return;
+      yield* continuing(); return;
     }
-    if (read("field3b6c") === -30000 && inside) { continuing(); return; }
+    if (read("field3b6c") === -30000 && inside) { yield* continuing(); return; }
     const blockedByGoal = goal();
     let target = held();
     const current = currentState();
@@ -455,7 +460,7 @@ export function createNativePetting(actor, world) {
       state.flag4a7c = 1;
       return;
     }
-    if (blockedByGoal || wasState30 || blockedByHolder) { continuing(); return; }
+    if (blockedByGoal || wasState30 || blockedByHolder) { yield* continuing(); return; }
     if (target === null) target = call("getEmptySprite");
     const cursor = call("getCursorSprite");
     call("rewardPetting", target, cursor, 0, 1);
@@ -494,19 +499,20 @@ export function createNativePetting(actor, world) {
       if (boolean(call("getIsNewborn"), "getIsNewborn")) call("mapAndPlayPetSound", 34);
       const region = signed(override("whichRegionBeingPet", whichRegionBeingPet), "contact region");
       call("resetStack", 1, 5);
-      override("petRegionSwitch", petRegionSwitch, region);
+      yield* resolveNativeTaskResultTask(world.petRegionSwitchTask!==undefined?call("petRegionSwitchTask",region):override("petRegionSwitch", petRegionSwitchTask, region));
     } finally {
       descriptor.field0 = { address: 0x5b6888 };
     }
   }
+  const handlePetting=()=>runNativeSynchronousTask(handlePettingTask());
   return { initPettingModes, setPettingMode, getPettingModeHistory,
     whichBallBeingPet: contact.whichBallBeingPet, whichRegionBeingPet,
     getModelBall: contact.getModelBall, whichRegionBeingPet,
-    getBadPetReaction, amIPetting, petRegionSwitch, pushUAction, handlePetting,
+    getBadPetReaction, amIPetting, petRegionSwitch, petRegionSwitchTask, pushUAction, handlePetting, handlePettingTask,
     updatePettingCursor, updatePettingFuzz, clearPettingFuzz, setPettingFuzz,
     getCursorMovement, hasUserStoppedPetting, isPetGettingMoreIntimate,
     isUserHoldingBrush,
-    cleanUpAfterPetting: cleanup.cleanUpAfterPetting,
+    cleanUpAfterPetting: cleanup.cleanUpAfterPetting, cleanUpAfterPettingTask: cleanup.cleanUpAfterPettingTask,
     pushCatAction: action => pushSpeciesAction(action, 0),
     pushDogAction: action => pushSpeciesAction(action, 1) };
 }

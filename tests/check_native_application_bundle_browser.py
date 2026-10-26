@@ -42,6 +42,7 @@ def main():
                     window.createRuntime=(await import('/browser-native-application.js')).createBrowserNativeApplication;
                     await import('/native-renderer-margin-initialization.js');
                     window.nativeUpdate=(await import('/native-application-update.js')).createNativeApplicationUpdate;
+                    window.nativeAreaLookup=(await import('/native-area-lookup.js')).createNativeAreaLookup;
                 }''')
                 count = page.evaluate('payload.breeds.length')
                 print(f'Loaded {count} breed packets through production transport', flush=True)
@@ -60,6 +61,8 @@ def main():
                         const runtime=await createRuntime({payload,container:document.querySelector('#game'),optionStorage:sessionStorage,audioContext});
                         window.runtime=runtime;
                         if(await runtime.initialize()!==true)throw Error('Application initialization failed');
+                        const nursery=nativeAreaLookup(runtime.owners.world).find(runtime.owners.manager,'Nursery');
+                        if(nursery?.field0?.module?.container!=='Area/Nursery.env')throw Error('Original Nursery missing from application scene catalog');
                         let completed=0;
                         if(updates){
                             const owner=runtime.owners.world,step=nativeUpdate(owner);
@@ -73,7 +76,7 @@ def main():
                         }
                         const shell=runtime.owners.world.getShlGlobals(),canvas=runtime.owners.windows.canvas(shell.field540),pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data,colors=new Set();
                         for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);
-                        return{...runtime.snapshot(),updates:completed,breeds:payload.breeds.length,colors:colors.size};
+                        return{...runtime.snapshot(),updates:completed,breeds:payload.breeds.length,nurseryRegistered:true,resourcePackets:Object.keys(payload).length,colors:colors.size};
                     })().then(result=>{statusResult={done:true,result};},error=>{statusResult={done:true,error:error.message+'\\n'+error.stack};});
                 }''', args.updates)
                 def wait_for(expression, argument=None, timeout=180):
@@ -96,6 +99,7 @@ def main():
                         result = status['result']
                         assert result['phase'] == 2, result
                         assert result['updates'] == args.updates, result
+                        assert result['nurseryRegistered'] and result['resourcePackets'] == 24, result
                         assert result['stack'] == {'frames': 0, 'bytes': 0}, result
                         assert result['display']['leases'] == 0, result
                         assert result['messages']['timers'] == 0, result

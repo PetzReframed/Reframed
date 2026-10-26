@@ -1,0 +1,51 @@
+import copy
+import subprocess
+import unittest
+from tests.compare_browser_circle_texture import ROOT, baseline_circle, instrument_fixture, invariant, replace_once, summary, validate_workload
+
+
+class CircleTextureComparisonTests(unittest.TestCase):
+    def test_baseline_changes_only_adapter_construction_and_retains_native_body(self):
+        current=(ROOT/'web/native-circle-texture.js').read_text(encoding='utf-8')
+        baseline=baseline_circle(current)
+        self.assertNotIn('recordAdapters',baseline)
+        self.assertEqual(current.split(' function prepare(',1)[1],baseline.split(' function prepare(',1)[1])
+        saved=ROOT/'local/native-circle-texture-before-cache.mjs'
+        if saved.exists():
+            self.assertEqual(baseline,saved.read_text(encoding='utf-8').replace("from '../web/","from './"))
+        with self.assertRaises(ValueError):baseline_circle(baseline)
+
+    def test_instrumented_fixture_parses_and_delegates_native_rng_updates(self):
+        source=instrument_fixture((ROOT/'tests/browser-application-startup-fixture.mjs').read_text(encoding='utf-8'))
+        self.assertIn('const value=original.apply(this,args)',source)
+        self.assertIn('yield* applicationUpdate.updateNativeApplication402f30Task(owner)',source)
+        self.assertIn('actor.execution.field3694&65535)===3004',source)
+        self.assertLess(source.index('updateDurationsMilliseconds.push'),source.index('comparison.frames.push'))
+        node=ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
+        checked=subprocess.run([str(node),'--check','--input-type=module'],input=source,text=True,capture_output=True)
+        self.assertEqual(checked.returncode,0,checked.stderr)
+
+    def test_changed_or_ambiguous_fixture_anchor_fails_before_browser(self):
+        for source in ['', 'anchor anchor']:
+            with self.assertRaises(ValueError):replace_once(source,'anchor','replacement')
+
+    def test_workload_requires_pet_and_circle_work_after_warmup(self):
+        result={'application':{'updates':40,'comparison':{'frames':[{'petUpdates':30,'circleCalls':100}]*40,'petUpdates':30,'circleCalls':100}}}
+        with self.assertRaises(AssertionError):validate_workload(result)
+        result['application']['comparison']['petUpdates']=50
+        with self.assertRaises(AssertionError):validate_workload(result)
+        result['application']['comparison']['circleCalls']=101
+        validate_workload(result)
+
+    def test_invariants_include_each_frame_rng_and_pixels_exclude_measurement_time(self):
+        names=['phase','updates','publications','initialDisplay','finalDisplay','initialTick','finalTick','scriptResets','comparison','stack','display','messages','scenes','actors','mixers']
+        first={'application':{name:0 for name in names}}
+        first['application'].update(comparison={'frames':[{'rngHash':1,'display':{'hash':2}}]},updateDurationsMilliseconds=list(range(24)),loopElapsedMilliseconds=100)
+        second=copy.deepcopy(first);second['application']['loopElapsedMilliseconds']=999
+        self.assertEqual(invariant(first),invariant(second))
+        second['application']['comparison']['frames'][0]['rngHash']=3
+        self.assertNotEqual(invariant(first),invariant(second))
+        self.assertEqual(summary(first)['medianMs'],21.5)
+
+
+if __name__=='__main__':unittest.main()

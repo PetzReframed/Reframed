@@ -29,3 +29,22 @@ test('scratch aliases retain size trailers and final return reloads a replacemen
  assert.equal(result.bytes,replacement);assert.deepEqual([...result.points[0]],[7,8,9]);assert.deepEqual(f.released,[1,2]);
 });
 
+
+test('scratch adapters reuse across factories while bytes, pointer replacement and lifetime stay live',()=>{
+ const f=fixture(),run=()=>createNativeRawFrameComposition({},f.world).generateDiffFrame('node',f.base,1,2,true);
+ const first=run();f.base.points[0]=[30,40,50];const second=run();
+ assert.equal(second,first);assert.deepEqual([...first.points[0]],[33,45,57]);
+ const prior=f.node.field7b34;f.node.field7b34=f.allocate(32);f.node.field7b34.fill(0);
+ const replaced=run();assert.notEqual(replaced,first);assert.equal(replaced.bytes,f.node.field7b34);
+ f.node.field7b34=prior;f.heap.hostServices.freeNativePetConstruction(prior);
+ assert.throws(run,/allocation that has not been freed/);
+});
+test('shared scratch adapters re-read layout on every factory use',()=>{
+ const f=fixture();f.node.field7b34=f.allocate(64);f.node.field7b34.fill(0);
+ const base=createNativeRawFrameStorage(f.allocate(64),2);base.bytes.fill(0);base.points[0]=[1,2,3];base.points[1]=[4,5,6];
+ f.world.acquireRawFrame=()=>base;
+ const run=()=>createNativeRawFrameComposition({},f.world).generateDiffFrame('node',base,1,2,true);
+ const one=run();f.node.field150=2;const two=run();
+ assert.notEqual(two,one);assert.equal(two.bytes,one.bytes);assert.equal(two.points.length,2);assert.deepEqual([...two.points[1]],[4,5,6]);
+ f.node.field150=0;assert.throws(run,/ball count requires/);
+});

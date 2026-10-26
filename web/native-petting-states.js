@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import { randomSample } from "./goal-selection.js";
 import { createNativePetting } from "./native-petting.js";
 import { createNativeStackScheduling } from "./native-stack-scheduling.js";
@@ -90,6 +91,8 @@ export function createNativePettingStates(actor, world) {
   };
   const virtual = (name, ...args) => world?.[name] === undefined && typeof petting[name] === "function"
     ? petting[name](...args) : call(name, ...args);
+  function* callTask(name,...args){if(world[name+'Task']!==undefined)return yield* resolveNativeTaskResultTask(invoke(name+'Task',actor,...args));if(name==='newState'&&world[name]===undefined)return yield* createNativePetState(actor,world).newStateTask(...args);return yield* resolveNativeTaskResultTask(call(name,...args));}
+  function* virtualTask(name,...args){if(world[name+'Task']!==undefined)return yield* resolveNativeTaskResultTask(invoke(name+'Task',actor,...args));if(world[name]===undefined&&typeof petting[name+'Task']==='function')return yield* petting[name+'Task'](...args);return yield* resolveNativeTaskResultTask(virtual(name,...args));}
   const state = () => record(actor?.execution, "actor.execution");
   const read = name => signed(state()[name], name);
   const shell = () => record(call("getScriptCallbackGlobals"), "shell globals");
@@ -150,7 +153,7 @@ export function createNativePettingStates(actor, world) {
   }
 
   // Returns true only when native CanGoToSleepAfterPetting causes an early exit.
-  function ongoingEffects() {
+  function* ongoingEffectsTask() {
     if (lowByte(shell().flag2da, "shell.flag2da")) {
       const controller=record(shell().field2cc, "shell.field2cc"),rate=nativeRuntimeMemoryFor(controller)?createNativeDeviceControl(world).readRate(controller):controller.field1c;
       if (typeof rate !== "number") fail("device.field1c");
@@ -196,13 +199,13 @@ export function createNativePettingStates(actor, world) {
       } else if (current === 4 && chance(30)) {
         if (species() === 1) sound(pick(52, 29, 45, 52, 15));
         else if (chance(20)) sound(pick(31, 15));
-        if (read("field4b90") > 400 && chance(3) && boolean("canGoToSleepAfterPetting")) return true;
+        if (read("field4b90") > 400 && chance(3) && lowByte((yield* callTask("canGoToSleepAfterPetting")), "canGoToSleepAfterPetting")) return true;
       } else if (current === 5 && chance(30)) {
         const fourth = species() === 1 ? 45 : 31;
         const third = species() === 1 ? 52 : 31;
         const second = species() === 1 ? 52 : 31;
         sound(pick(9, second, third, fourth, 15));
-        if (read("field4b90") > 900 && chance(10) && boolean("canGoToSleepAfterPetting")) return true;
+        if (read("field4b90") > 900 && chance(10) && lowByte((yield* callTask("canGoToSleepAfterPetting")), "canGoToSleepAfterPetting")) return true;
       }
     } else {
       const controller=record(shell().field2cc, "shell.field2cc"),rate=nativeRuntimeMemoryFor(controller)?createNativeDeviceControl(world).readRate(controller):controller.field1c;
@@ -255,7 +258,7 @@ export function createNativePettingStates(actor, world) {
     else cue(movement < 10 ? 185 : 184);
   }
 
-  function executePetting(enter, exit) {
+  function* executePettingTask(enter, exit) {
     if (lowByte(enter, "enter")) entry();
     if (lowByte(exit, "exit")) {
       const next = world?.getNextPetState === undefined ? signed(actor?.stateMachine?.field8, "stateMachine.field8")
@@ -266,7 +269,7 @@ export function createNativePettingStates(actor, world) {
     const output = {};
     if (pop(output)) return;
     state().field4b90 = (read("field4b90") + 1) | 0;
-    if (ongoingEffects()) return;
+    if (yield* ongoingEffectsTask()) return;
     const remaining = world?.getStackRemaining === undefined ? scheduling.getStackRemaining()
       : signed(call("getStackRemaining"), "stack remaining");
     if (remaining < 5 && read("flag4b6c") === 1) {
@@ -281,12 +284,12 @@ export function createNativePettingStates(actor, world) {
     const movement = signed(virtual("getCursorMovement"), "cursor movement");
     const region = signed(virtual("whichRegionBeingPet"), "region");
     if (!boolean("getIsNewborn") && mode() === 2 && chance(30) && region >= 3 && region <= 5) {
-      virtual("petRegionSwitch", region); return;
+      yield* virtualTask("petRegionSwitch", region); return;
     }
     const stopped = lowByte(virtual("hasUserStoppedPetting"), "hasUserStoppedPetting");
     if (stopped && chance(20)) {
-      if (boolean("getIsNewborn")) virtual("cleanUpAfterPetting");
-      else call("newState", 0x35);
+      if (boolean("getIsNewborn")) yield* virtualTask("cleanUpAfterPetting");
+      else yield* callTask("newState", 0x35);
       return;
     }
     state().flag4b6c = 1;
@@ -312,23 +315,23 @@ export function createNativePettingStates(actor, world) {
         else if (chance(50)) cue(187);
         else cue(mode() === 5 ? 166 : 186);
       } else if (current === 6) {
-        call("newState", 0x36); return;
+        yield* callTask("newState", 0x36); return;
       }
     }
     state().field4b68 = (read("field4b68") + 1) | 0;
     if (!pop(output)) shell().field2c8 = actor;
   }
 
-  function executeUpsetPetting(enter, exit) {
+  function* executeUpsetPettingTask(enter, exit) {
     // enter is unused in the native body, including validation.
     if (lowByte(exit, "exit")) { call("resetEyelids"); return; }
     const output = {};
     if (pop(output) || (signed(output.value, "frame mask") & 1) === 0) return;
-    if (mode() > 2) call("newState", 0x34);
-    else virtual("cleanUpAfterPetting");
+    if (mode() > 2) yield* callTask("newState", 0x34);
+    else yield* virtualTask("cleanUpAfterPetting");
   }
 
-  function executeMayEndPetting(enter, exit) {
+  function* executeMayEndPettingTask(enter, exit) {
     if (lowByte(enter, "enter")) {
       state().field4a6c = mode();
       call("lookAtUser");
@@ -348,10 +351,10 @@ export function createNativePettingStates(actor, world) {
       ? signed(virtual("getCursorMovement"), "cursor movement") : 0;
     const region = signed(virtual("whichRegionBeingPet"), "region");
     if (region !== 0 && movement !== 0 && lowByte(shell().flag2da, "shell.flag2da")) {
-      virtual("petRegionSwitch", region);
+      yield* virtualTask("petRegionSwitch", region);
       return;
     }
-    if (mode() <= 1) { virtual("cleanUpAfterPetting"); return; }
+    if (mode() <= 1) { yield* virtualTask("cleanUpAfterPetting"); return; }
     const current = mode();
     const threshold = signed(call("mapTraitToRange", 2, 20, 50), "trait range");
     // Mode 2 skips the full-threshold draw. Other modes get a second draw only
@@ -366,27 +369,32 @@ export function createNativePettingStates(actor, world) {
     pop(output); // Native intentionally ignores this second gate's return/mask.
   }
 
-  function executeAfterPetting(enter, exit) {
+  function* executeAfterPettingTask(enter, exit) {
     if (lowByte(enter, "enter")) {
       call("resetStack", 1, 5);
       if (chance(50)) {
-        if (boolean("canGoToSleepAfterPetting")) return;
+        if (lowByte((yield* callTask("canGoToSleepAfterPetting")), "canGoToSleepAfterPetting")) return;
       } else cue(189);
     }
     if (lowByte(exit, "exit")) { call("resetEyelids"); return; }
     const output = {};
     if (pop(output) || (signed(output.value, "frame mask") & 1) === 0) return;
-    virtual("cleanUpAfterPetting");
+    yield* virtualTask("cleanUpAfterPetting");
   }
 
-  function dispatchPettingState(requested, enter, exit) {
-    if (requested === 0x34) executePetting(enter, exit);
-    else if (requested === 0x35) executeMayEndPetting(enter, exit);
-    else if (requested === 0x36) executeAfterPetting(enter, exit);
-    else if (requested === 0x37) executeUpsetPetting(enter, exit);
+  function* dispatchPettingStateTask(requested, enter, exit) {
+    if (requested === 0x34) yield* executePettingTask(enter, exit);
+    else if (requested === 0x35) yield* executeMayEndPettingTask(enter, exit);
+    else if (requested === 0x36) yield* executeAfterPettingTask(enter, exit);
+    else if (requested === 0x37) yield* executeUpsetPettingTask(enter, exit);
     else return false;
     return true;
   }
+  const executePetting=(...args)=>runNativeSynchronousTask(executePettingTask(...args)),
+    executeUpsetPetting=(...args)=>runNativeSynchronousTask(executeUpsetPettingTask(...args)),
+    executeMayEndPetting=(...args)=>runNativeSynchronousTask(executeMayEndPettingTask(...args)),
+    executeAfterPetting=(...args)=>runNativeSynchronousTask(executeAfterPettingTask(...args)),
+    dispatchPettingState=(...args)=>runNativeSynchronousTask(dispatchPettingStateTask(...args));
   return { executePetting, executeMayEndPetting, executeAfterPetting,
-    executeUpsetPetting, dispatchPettingState };
+    executeUpsetPetting, dispatchPettingState, executePettingTask,executeUpsetPettingTask,executeMayEndPettingTask,executeAfterPettingTask,dispatchPettingStateTask };
 }

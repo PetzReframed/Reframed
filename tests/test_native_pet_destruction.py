@@ -7,6 +7,15 @@ from petz.assets import PeFile
 
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'Set PETZ_GAME_DIR for native evidence')
 class NativePetDestructionTests(unittest.TestCase):
+    def test_complete_queued_event_scalar_wrapper_and_binding(self):
+        import struct, capstone
+        pe=PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe')
+        at=pe.rva_offset(0xcfc70,30);body=pe.data[at:at+30]
+        self.assertEqual(sha256(body).hexdigest(),'a47ef5840c85e7428eb4c1bce2aad2a63a1a2012420477ee6a6d8a87a6ba0300')
+        at=pe.rva_offset(0x1be0c4,4);self.assertEqual(struct.unpack('<I',pe.data[at:at+4])[0],0x4cfc70)
+        code={i.address:(i.mnemonic,i.op_str) for i in capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32).disasm(body,0x4cfc70)}
+        for address,pair in [(0x4cfc73,('call','0x51aaf0')),(0x4cfc78,('test','byte ptr [esp + 8], 1')),(0x4cfc7d,('je','0x4cfc88')),(0x4cfc80,('call','0x463fe0')),(0x4cfc88,('mov','eax, esi'))]:self.assertEqual(code[address],pair)
+
     def test_complete_parent_and_scalar_body_and_exception_map(self):
         pe = PeFile(Path(os.environ['PETZ_GAME_DIR']) / 'Petz 5.exe')
         self.assertEqual(sha256(pe.data).hexdigest(),

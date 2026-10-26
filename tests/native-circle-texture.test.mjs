@@ -45,3 +45,38 @@ test('captured texture survives lock mutation while wrap writes use the current 
  assert.deepEqual([newAngles.field0,newAngles.field4],[expected.horizontal,expected.vertical]);assert.deepEqual([f.angles.field0,f.angles.field4],[1024,1]);
  assert.equal(f.pen.field10,replacement);assert.ok(bounds>3);
 });
+
+
+test('shared adapters across factories retain live scalar bytes, embedded offsets and pointer replacement',()=>{
+ const f=fixture(),storage=f.alloc(32),views=createNativeHeapRecordViews(f.heap,storage),a=views.record(8,8),b=views.record(20,8);
+ f.pen.field30=a;a.field0=0;a.field4=0;f.api.prepare(f.s,f.pen,20,f.out);
+ const cases=[[a,300,-257,80,2],[b,-500,380,15,7],[a,60,-90,30,5]];
+ for(const [angles,x,y,size,fuzz] of cases){
+  f.pen.field30=angles;f.pen.fieldc=fuzz;angles.field0=x;angles.field4=y;f.s.field1c=303;
+  const expected=texturePlacement(32,64,size+fuzz,x,y),result=createNativeCircleTexture(f.world).prepare(f.s,f.pen,size,f.out);
+  assert.equal(result.byteOffset-f.pixels.byteOffset,expected.y*256+expected.x);assert.deepEqual([angles.field0,angles.field4],[expected.horizontal,expected.vertical]);assert.equal(f.out.field0,155);
+ }
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+
+test('texture short table and long owner layouts remain separate and owner pointer stays live',()=>{
+ const f=fixture();f.angles.field0=1024;f.angles.field4=1;f.api.prepare(f.s,f.pen,100,f.out);
+ const source=f.view(f.alloc(0x184),0x184);source.field17c=64;source.field180=128;f.texture.field134=source;f.angles.field0=1024;f.angles.field4=1;
+ const result=createNativeCircleTexture(f.world).prepare(f.s,f.pen,100,f.out),expected=texturePlacement(128,256,100,1024,1);
+ assert.equal(result.byteOffset-f.pixels.byteOffset,expected.y*256+expected.x);assert.deepEqual([f.angles.field0,f.angles.field4],[expected.horizontal,expected.vertical]);
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+
+test('cached owners cannot revive after free and replacement storage does not reuse adapters',()=>{
+ const f=fixture();f.api.prepare(f.s,f.pen,20,f.out);const old=f.angles;f.world.freeNativePetConstruction(f.heap.owner(old));
+ const next=f.view(f.alloc(8),8);next.field0=60;next.field4=-90;f.pen.field30=next;
+ const expected=texturePlacement(32,64,30,60,-90),result=createNativeCircleTexture(f.world).prepare(f.s,f.pen,30,f.out);
+ assert.equal(result.byteOffset-f.pixels.byteOffset,expected.y*256+expected.x);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ f.world.freeNativePetConstruction(f.heap.owner(f.pen));assert.throws(()=>createNativeCircleTexture(f.world).prepare(f.s,f.pen,20,f.out),/has not been freed/);
+});
+
+test('warm cached adapters preserve native callback failure prefix and automatic cleanup',()=>{
+ const f=fixture();f.api.prepare(f.s,f.pen,20,f.out);const error=Object.assign(Error('native texture failure'),{nativeCode:7}),original=f.world.invokeNativeTextureSurfaceVirtual;f.calls.length=0;
+ f.world.invokeNativeTextureSurfaceVirtual=(owner,table,slot,...args)=>{if(slot===0xc){f.calls.push(slot);throw error;}return original(owner,table,slot,...args);};
+ assert.throws(()=>createNativeCircleTexture(f.world).prepare(f.s,f.pen,20,f.out),e=>e===error);assert.deepEqual(f.calls,[4,0x10,0xc]);assert.equal(f.out.field0,156);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});

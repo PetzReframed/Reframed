@@ -27,7 +27,7 @@ import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 // actual stored-action loader, not pushTransitionToAction itself.
 // 004098f0 is RET in this binary: four/five-hop diagnostic successes are valid.
 // BuildTransition's exhausted search returns false; the neutral wrapper instead
-// fails explicitly at its diagnostic branch rather than claiming a queued action.
+// runs five no-op diagnostics, then returns true without queueing any action.
 // Minimal serializable fixture (pushTransitionToNeutralPos(1) queues [1,-1,0]):
 // {execution:{field3016:2,field3022:0,field3028:0,field301e:-2,field301a:-3,
 //   flag3015:0,field33a4:2,field33ec:2,field33f0:0},
@@ -183,7 +183,9 @@ export function createNativeActionTransitions(actor, world) {
     }
     const output = [-1, -1, -1, -1, -1];
     if (!buildTransition(output, current, target)) {
-      fail("reached native diagnostic4098f0 at 004803b3: no transition can be queued");
+      // 4803b3..4803ef: five calls to4098f0 (RET), including this live read.
+      // Continue through the same output loop; all five words remain -1.
+      read("field3028");
     }
     for (let i = 0; i < 5; i++) {
       const id = output[i];

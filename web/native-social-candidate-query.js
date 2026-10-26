@@ -24,7 +24,7 @@ export function createNativeSocialCandidateQuery(world){
   // Publishing vector.field0 may have already made the raw allocation the
   // canonical pointer at offset0. Intrusive links must read/write that same
   // object through bytes, rather than attach detached JS fields to it.
-  if(reference!==projected)for(const at of [0,4,8,12])Object.defineProperty(reference,`field${at.toString(16)}`,{
+  if(reference instanceof Uint8Array&&reference!==projected)for(const at of [0,4,8,12])if(Object.getOwnPropertyDescriptor(reference,`field${at.toString(16)}`)?.configurable!==false)Object.defineProperty(reference,`field${at.toString(16)}`,{
    configurable:true,enumerable:true,get:()=>heap.readPointer(owner,offset+at),set:value=>heap.writePointer(owner,offset+at,value),
   });
   return reference;

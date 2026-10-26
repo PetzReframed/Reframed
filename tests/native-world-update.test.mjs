@@ -445,3 +445,31 @@ test("default pet base uses this scheduler for nested children without ticking g
 });
 
 test('frame publication precedes suspension; live held-input gate and cursor reset run only after resumption',()=>{const f=fixture(1),held={},intent={kind:'pet-write'};f.world.global66a088.fieldc=held;f.shell.flag2c4=1;f.world.resolveWorldSceneChangesTask=function*(manager){assert.equal(manager,f.manager);f.events.push('save');assert.equal(yield intent,true);};f.world.releaseWorldHeldSprite=(target,a,b)=>{assert.equal(target,held);assert.deepEqual([a,b],[0,0]);f.events.push('release-held');};const task=f.runtime.updateTask();assert.deepEqual(task.next(),{done:false,value:intent});assert.equal(f.shell.field368,1);assert.equal(f.shell.field370,99);assert.equal(f.shell.flag2c4,1);assert.equal(f.world.global66a088.fieldc,held);assert.equal(f.events.at(-2),'publish');assert.equal(task.next(true).done,true);assert.equal(f.world.global66a088.fieldc,null);assert.equal(f.shell.flag2c4,0);assert.equal(f.events.filter(x=>x==='publish').length,1);assert.equal(f.events.filter(x=>x==='release-held').length,1);assert.deepEqual(f.events.at(-1),['cursor',0,1]);});
+
+
+test("pending actor save retains traversal and defers later actors, collision, publication and scene changes",()=>{
+ const f=fixture(3),events=[],intent={kind:'durable-save'},replacement={index:9,execution:{field3430:{field0:{}}}};
+ delete f.world.dispatchWorldSpriteUpdate;
+ f.world.dispatchWorldSpriteUpdateTask=function*(actor,receiver,slot){
+  assert.equal(this,f.world);assert.equal(receiver,actor.execution.field3430);events.push([actor.index,slot]);
+  if(actor.index===2&&slot===8){const result=yield intent;assert.equal(result,17);events.push('committed');}
+ };
+ const task=f.runtime.updateTask();assert.deepEqual(task.next(),{done:false,value:intent});
+ assert.equal(f.world.global66a678,1);assert.equal(f.shell.field368,1);assert.equal(f.shell.field370,99);
+ assert.deepEqual(events,[0,4].flatMap(slot=>[2,1,0].map(i=>[i,slot])).concat([[2,8]]));
+ assert.equal(f.events.some(e=>['collisions','collect','publish','resolve'].includes(e)),false);
+ // A suspended traversal retains its initial index but reloads live child storage.
+ f.scene.field110=[f.sprites[0],replacement];f.scene.field114=0;
+ assert.deepEqual(task.next(17),{done:true,value:undefined});
+ assert.deepEqual(events.slice(-3),['committed',[9,8],[0,8]]);
+ assert.deepEqual(f.events.slice(-4),['collisions','collect','publish','resolve']);
+ assert.equal(f.world.global66a678,0);assert.equal(f.shell.field368,1);assert.equal(f.shell.field370,99);
+});
+
+test("failed pending actor save preserves native traversal depth and skips every later service",()=>{
+ const f=fixture(2),error={nativeCode:19},events=[];
+ f.world.dispatchWorldSpriteUpdateTask=function*(actor,receiver,slot){events.push([actor.index,slot]);if(slot===8){yield 'save';throw error;}};
+ const task=f.runtime.updateWorldTask();assert.equal(task.next().value,'save');
+ assert.throws(()=>task.next(),e=>e===error);assert.equal(f.world.global66a678,1);
+ assert.deepEqual(events.at(-1),[1,8]);assert.deepEqual(f.events,['ordinals']);
+});

@@ -41,6 +41,9 @@ import { nativeAngleTrig, rotateRawOffset } from "./texture-orientation.js";
 // Packed MOVSD/MOVSW capture order is retained; arbitrary byte-offset overlapping
 // pointers, invalid native memory and observation getter reentrancy are not an
 // emulated address space. Such invalid records fail, without invented XApex codes.
+// Adapters contain only a byte view and layout; actor/world factories share them.
+// Every lookup still validates the allocation lifetime and current ball count.
+const scratchViews = new WeakMap();
 export function createNativeRawFrameComposition(actor, world) {
   const fail = message => { throw new Error(`Native raw frame composition ${message}.`); };
   const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
@@ -70,7 +73,6 @@ export function createNativeRawFrameComposition(actor, world) {
   const row = (frame, field, ball) => item(frame[field], ball, field);
   const coordinate = (frame, ball, axis) => i16(item(row(frame, "points", ball), axis, "point"));
   const count = node => integer(node.field150, "field150", 0, 512);
-  const scratchViews = new WeakMap();
   const scratch = node => {
     const pointer = object(node.field7b34, "field7b34 scratch");
     const memory = nativeRuntimeMemoryFor(pointer);

@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeGoalManagerCandidates,nativeGoalRequestRow} from './native-goal-manager-candidates.js';
 import {createNativePersonalityStartup} from './native-personality-startup.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -34,7 +35,7 @@ export function createNativeGoalManagerRequest(world){
   }
   return call('invokeUnknownNativeGoalRequestManagerVirtual',actor,manager,table,slot,...args);
  }
- function request(manager,mode,priority,first,second,flag){
+ function* requestTask(manager,mode,priority,first,second,flag){
   const actor=manager.field10;
   if(!nil(ownerVirtual(actor,0x908))&&low(ownerVirtual(actor,0x908).flag17))return;
   let raw=null,views=null;const heap=nativeRuntimeMemoryFor(manager)||nativeRuntimeMemoryFor(actor),links=createNativeReferenceLink(world);
@@ -59,9 +60,14 @@ export function createNativeGoalManagerRequest(world){
    if(!nil(second)&&second!==nullSprite()&&!check(second,true)){release();return;}
    invoke(actor,manager,manager.field0,0x4c);
    invoke(actor,manager,manager.field0,0x40,mode,priority,first,second);
-   invoke(actor,manager,manager.field0,0x48,0);
+   yield* invokeTask(actor,manager,manager.field0,0x48,0);
    release();
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(active)links.destroy(active,0);release();}throw error;}
  }
- return{request,invoke,clear};
+ function* invokeTask(actor,manager,table,slot,...args){
+  if(table?.address===0x5bf1ec){if(slot===0x3c)return yield* requestTask(manager,...args);if(slot===0x48){if(world.chooseNativeGoalManagerRequestTask!==undefined)return yield* resolveNativeTaskResultTask(call('chooseNativeGoalManagerRequestTask',manager,...args));if(world.chooseNativeGoalManagerRequest!==undefined)return yield* resolveNativeTaskResultTask(call('chooseNativeGoalManagerRequest',manager,...args));return yield* createNativeGoalManagerSelection(world).chooseTask(manager,...args);}}
+  return yield* resolveNativeTaskResultTask(invoke(actor,manager,table,slot,...args));
+ }
+ const request=(...args)=>runNativeSynchronousTask(requestTask(...args));
+ return{request,requestTask,invoke,invokeTask,clear};
 }

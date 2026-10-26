@@ -1,3 +1,4 @@
+import {createNativeLnzObjectConstruction} from './native-lnz-object-construction.js';
 import { createNativeLnzConstruction } from "./native-lnz-construction.js";
 import { createNativeLnzResource } from "./native-lnz-resource.js";
 import { createNativeReferenceLink } from "./native-reference-link.js";
@@ -108,6 +109,7 @@ export function createNativePetLnzCleanup(actor, world) {
     clearSection(lnz.field8b0);
   }
   function clearAggregate(root, owner) {
+    if(root instanceof Uint8Array)root=createNativeLnzObjectConstruction(world).view(root);
     record(root);
     // Native captures descriptors+dc8 before deleting, even if the callback
     // replaces root.field5a760. It never clears/frees descriptor.fielddcc.

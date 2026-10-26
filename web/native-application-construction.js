@@ -28,6 +28,6 @@ export function createNativeApplicationConstruction(world){
    stage=0;retire(app,'field20');stage=-1;retire(app,'field0');
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===1)retire(app,'field20');if(stage>=0)retire(app,'field0');}throw error;}
  }
- function initialize(raw){const app=createNativeApplicationStorage(raw);world.global6587c0=app;world.global6587e0=createNativeApplicationNoticeStorage(raw);construct(raw);call('registerNativeExitHandler',()=>destroy(raw));return app;}
+ function initialize(raw){const app=createNativeApplicationStorage(raw);world.global6587c0=app;Object.defineProperty(world,'global6587d0',{configurable:true,enumerable:true,get:()=>app.flag10,set:value=>{app.flag10=value;}});world.global6587e0=createNativeApplicationNoticeStorage(raw);construct(raw);call('registerNativeExitHandler',()=>destroy(raw));return app;}
  return{construct,destroy,initialize};
 }

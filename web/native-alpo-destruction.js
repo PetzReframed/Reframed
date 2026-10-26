@@ -1,3 +1,5 @@
+import {isNativeEnchantedBoxFilmTable} from './native-enchanted-box-construction.js';
+import {isNativeNurseryFilmTable} from './native-nursery-prop-construction.js';
 import {NATIVE_SPRITE_BOUNDARY_TABLE} from './native-sprite-boundary.js';
 import {createNativeLedgeDestruction} from './native-ledge-destruction.js';
 import {isNativePillowFilmstripTable} from './native-toy-resource-initialization.js';
@@ -37,6 +39,7 @@ import {NATIVE_BALLZ_VTABLES} from './native-ballz-initialization.js';
 export function createNativeAlpoDestruction(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw new Error(`Native Alpo destruction requires ${name}.`);const value=world[name](...args);if(value?.then)throw new Error(`Native Alpo destruction requires synchronous ${name}.`);return value;};
  const nil=value=>value===null||value===0,links=createNativeReferenceLink(world);
+ const samePointer=(first,second)=>{if(first===second)return true;const heap=nativeRuntimeMemoryFor(first);return !!heap&&heap===nativeRuntimeMemoryFor(second)&&heap.token(first)===heap.token(second);};
  function freeField(receiver,key){const value=receiver[key];if(!nil(value)){call('freeNativePetConstruction',value);receiver[key]=null;}}
  function unregister(actor){
   const s=actor.execution,manager=world.global66a810;
@@ -44,7 +47,7 @@ export function createNativeAlpoDestruction(world){
   if(!nil(s.field3b64))createNativeSceneMembership(world).remove(s.field3b64,actor);
   for(let i=0;i<manager.field50;i++){
    const raw=manager.field4c,heap=nativeRuntimeMemoryFor(raw),rows=heap?heap.pointerWords(raw):raw;
-   if(rows[i]===actor){manager.field50=(manager.field50-1)|0;const count=manager.field50;
+   if(samePointer(rows[i],actor)){manager.field50=(manager.field50-1)|0;const count=manager.field50;
     if(i<count){const live=manager.field4c,h=nativeRuntimeMemoryFor(live);if(h){const b=h.bytes(live);b.copyWithin(i*4,(i+1)*4,(count+1)*4);}else for(let j=i;j<count;j++)live[j]=live[j+1];}
    }
   }
@@ -58,7 +61,7 @@ export function createNativeAlpoDestruction(world){
   const steps=[()=>world.destroyNativeAlpoScriptSprite?call('destroyNativeAlpoScriptSprite',actor):destroyScript(actor),()=>world.destroyNativeAlpoHost?call('destroyNativeAlpoHost',actor,host):destroyHost(actor,host),()=>{member.field0=t.base364c;freeField(member,'field4');},()=>links.destroy(s.field3b58,0),()=>links.destroy(s.field3b7c,0),()=>freeField(s,'field3ba0'),()=>freeField(s,'field3c18'),()=>links.destroy(s.field3c2c,0),()=>links.destroy(s.field3c3c,0),()=>links.destroy(s.field3c4c,0)];
   try{
    if(world.global66a094===actor){const reference=world.global66a088;if(!reference)throw new Error('Native Alpo destruction requires global66a088 reference.');if(reference.field4!==reference)links.unlink(reference);world.global66a094=null;}
-   let child=s.field3c24;if(!nil(child)){if(world.invokeNativeAlpoDestructionVirtual===undefined&&(child.field0===NATIVE_TEXTURE_BITMAP_VTABLE||isNativePillowFilmstripTable(child.field0)||isNativeFamilyRoomFireFilmTable(child.field0)||isNativeAdoptionBackgroundFilmTable(child.field0)))createNativeTextureBitmap(world).destroy(child,1);else call('invokeNativeAlpoDestructionVirtual',child,child.field0,0,1);s.field3c24=null;}
+   let child=s.field3c24;if(!nil(child)){if(world.invokeNativeAlpoDestructionVirtual===undefined&&(isNativeEnchantedBoxFilmTable(child.field0)||isNativeNurseryFilmTable(child.field0)||child.field0===NATIVE_TEXTURE_BITMAP_VTABLE||isNativePillowFilmstripTable(child.field0)||isNativeFamilyRoomFireFilmTable(child.field0)||isNativeAdoptionBackgroundFilmTable(child.field0)))createNativeTextureBitmap(world).destroy(child,1);else call('invokeNativeAlpoDestructionVirtual',child,child.field0,0,1);s.field3c24=null;}
    const shell=call('getShlGlobals');if(!shell.flag2d){if(world.notifyNativeAlpoDestruction4cefd0)call('notifyNativeAlpoDestruction4cefd0',11,actor,actor,actor);else notify(11,actor,actor,actor);}
    child=s.field3678;if(!nil(child)){const table=child.field0;if(world.invokeNativeAlpoDestructionVirtual===undefined&&table===NATIVE_SPRITE_BOUNDARY_TABLE)createNativeLedgeDestruction(world).invoke(child,table,8,1);else call('invokeNativeAlpoDestructionVirtual',child,table,8,1);s.field3678=null;}
    unregister(actor);

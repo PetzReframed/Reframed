@@ -1,3 +1,4 @@
+import {loadNativeSavedCatalogForLaunchFixture} from './native-launch-day-fixture.js';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
 import {NATIVE_DOOR_TABLES} from '../web/native-adoption-door.js';
 import {createNativeApplicationCaseMessages} from '../web/native-application-case-messages.js';
@@ -32,28 +33,33 @@ import {createNativeBallzDrawing} from '../web/native-ballz-drawing.js';
 import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
 import {createNativeBannerGlobals} from '../web/native-banner-globals.js';
 
-export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat,assert,digest,audio,tickCount=55,createDisplayContext=null,writable=false,inspectSavedBytes=null,afterLiveTicks=null,familyMode=1}){
+export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat,assert,digest,audio,tickCount=55,createDisplayContext=null,createWindowHandle=null,writable=false,inspectSavedBytes=null,afterLiveTicks=null,familyMode=1,launchDay=null,companion=null,petName='Pouncer',definitionPath='\\Resource\\Catz\\B+W Shorthair.cat'}){
  const publications=[],original=savedBytes.slice();let result;
- await runNativeFamilyRoomFixture({source,inputs:source,assert,digest,mode:familyMode,installAudioPlatform:audio.install,createDisplayContext:publish=>{const display=createDisplayContext??(observe=>({canvas:{width:640,height:480},createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData:observe}));return display((image,x,y)=>{publications.push({image,x,y});publish(image);});},afterEnter:async({world,heap,provider,shell,petRegistry,names,actor:alley,area,surface})=>{
+ await runNativeFamilyRoomFixture({source,inputs:source,assert,digest,mode:familyMode,installAudioPlatform:audio.install,createWindowHandle,createDisplayContext:publish=>{const display=createDisplayContext??(observe=>({canvas:{width:640,height:480},createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData:observe}));return display((image,x,y)=>{publications.push({image,x,y});publish(image);});},afterEnter:async({world,heap,provider,libraries,shell,petRegistry,names,actor:alley,area,surface})=>{
   const stackBaseline=heap.stackDiagnostics().frames;
   const bw=await createNativeStartupResourcesFromPayload({payload:source.pouncer,breedId:source.pouncer.breedId,moduleRegistry:provider.moduleRegistry});
   // Download-owned Small libraries contain the breed only; shared texture
   // lookup must also see the actual species/common resource modules.
   world.freeNativePetConstruction(shell.field51c);shell.field51c=heap.pointerWords(world.allocateNativePetConstruction(8));shell.field51c[0]=bw.modules[1];shell.field51c[1]=bw.modules[2];shell.field520=2;shell.field524=2;
   const routing=createNativeSharedWorldRouting(world,heap,{moduleRegistry:provider.moduleRegistry});await routing.registerStartupProvider(provider);const {factory}=await routing.registerStartupProvider(bw);routing.registerExistingActor(alley);routing.registerResourceProvider(names);routing.install();
-  const platform=createNativeBreedModulePlatform({moduleRegistry:provider.moduleRegistry,resourceRoot:'C:\\Petz5\\Resource',breeds:[{provider:bw,factory}],world});Object.assign(world,platform.hostServices);
+  let companionProvider,companionFactory;
+  if(companion){companionProvider=await createNativeStartupResourcesFromPayload({payload:source.companion,breedId:source.companion.breedId,moduleRegistry:provider.moduleRegistry});companionFactory=(await routing.registerStartupProvider(companionProvider)).factory;}
+  const platform=createNativeBreedModulePlatform({moduleRegistry:provider.moduleRegistry,resourceRoot:'C:\\Petz5\\Resource',breeds:[{provider:bw,factory},...(companion?[{provider:companionProvider,factory:companionFactory}]:[])],world});Object.assign(world,platform.hostServices);
   const moduleQueue={shutdownFlags:0},exitHandlers=[];world.getNativeResourceLibraryModuleQueue=()=>moduleQueue;world.registerNativeExitHandler=f=>exitHandlers.push(f);const unloading=createNativeModuleUnloading(world);unloading.initialize();
   if(world.global647d28===undefined)createNativeBannerGlobals(world,heap).initialize();
   const breedWorld=Object.assign(Object.create(world),bw.hostServices),catalog={field0:null,field4:0,field8:0};
-  createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,0,'\\Resource\\Catz\\B+W Shorthair.cat',createNativeResourceLibrary(breedWorld).clone(bw.library));
+  createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,0,definitionPath,createNativeResourceLibrary(breedWorld).clone(bw.library));
+  if(companion)createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,0,companion.definitionPath,createNativeResourceLibrary(Object.assign(Object.create(world),companionProvider.hostServices)).clone(companionProvider.library));
   world.global66a598=catalog.field0;world.global66a59c=catalog.field4;world.global66a5a0=catalog.field8;
   shell.field278=2;world.getShell=()=>shell;world.getNativePetSaveStackBytes=n=>new Uint8Array(n).fill(0xa5);world.nextMilliseconds=()=>123;
   Object.assign(world,nativePetSaveInputHostServices,nativePetSaveOutputHostServices,createNativeLnzSaveStreamPlatform(world).hostServices);
   Object.assign(world,createBrowserCursorPlatform({style:{}}).hostServices);
   const text=b=>typeof b==='string'?b:String.fromCharCode(...b.subarray(0,b.indexOf(0)));
-  const files=createBrowserRuntimeFilesystem({files:[{path:'C:\\Petz5\\Adopted Petz\\Pouncer.pet',bytes:savedBytes,stat:savedStat}],currentDirectory:'C:\\Petz5'});for(const name of ['getCurrentDirectoryA','setCurrentDirectoryA','findFirstFileA','findNextFileA','findClose','getNativePetSaveFileOpenProtection','constructNativePetSaveFileInput','readNativePetSaveStream','closeNativePetSaveFileInput','destroyNativePetSaveFileInput','nativePetSaveFstat'])world[name]=files.hostServices[name];world.getNativeModulePathBuffer=()=>new Uint8Array(1024);
-  createNativePetRegistryLoading(world,petRegistry).load();assert.equal(files.diagnostics().openInputs,0);assert.equal(files.diagnostics().activeSearches,0);
-  const info=petRegistry.infoRows()[0].fieldc,header=petRegistry.descriptorRows()[0];assert.equal(text(header.field2),'Pouncer');assert.equal(text(info.field5bbb4.field8),'Pouncer');
+  const files=createBrowserRuntimeFilesystem({files:[{path:`C:\\Petz5\\Adopted Petz\\${petName}.pet`,bytes:savedBytes,stat:savedStat},...(companion?[{path:`C:\\Petz5\\Adopted Petz\\${companion.name}.pet`,bytes:companion.bytes,stat:companion.stat}]:[])],currentDirectory:'C:\\Petz5'});for(const name of ['getCurrentDirectoryA','setCurrentDirectoryA','findFirstFileA','findNextFileA','findClose','getNativePetSaveFileOpenProtection','constructNativePetSaveFileInput','readNativePetSaveStream','closeNativePetSaveFileInput','destroyNativePetSaveFileInput','nativePetSaveFstat'])world[name]=files.hostServices[name];world.getNativeModulePathBuffer=()=>new Uint8Array(1024);
+  world.getNativePetRegistryIdentityStackBytes=n=>new Uint8Array(n).fill(0xa5);
+  if(launchDay)loadNativeSavedCatalogForLaunchFixture({world,heap,shell,petRegistry,launchDay,assert});else createNativePetRegistryLoading(world,petRegistry).load();assert.equal(files.diagnostics().openInputs,0);assert.equal(files.diagnostics().activeSearches,0);
+  const primaryIndex=petRegistry.descriptorRows().findIndex(row=>text(row.field2)===petName);assert.ok(primaryIndex>=0);
+  const info=petRegistry.infoRows()[primaryIndex].fieldc,header=petRegistry.descriptorRows()[primaryIndex];assert.equal(text(header.field2),petName);assert.equal(text(info.field5bbb4.field8),petName);
   const genome=info.field5bb88,ancestry=info.field5bbb4,relationships=info.field5bb7c,attitudes=info.field5bb80,guid=heap.bytes(ancestry,0x1c,16).slice();
   world.getNativeWorldAdmissionStackBytes=n=>new Uint8Array(n).fill(0xa5);
   world.reportNativeLnzTextureLoadFailure=(_flags,_message,path)=>{throw Error('Saved texture missing: '+String.fromCharCode(...path.subarray(0,path.indexOf(0))));};
@@ -104,17 +110,23 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   world.getNativeEnterDoorStateStackBytes=(_actor,n)=>new Uint8Array(n).fill(0xa5);
   world.getNativeGoToPlanStackBytes=n=>new Uint8Array(n).fill(0xa5);
   const beforeTick=loaded.execution.field3e1c,update=createNativeWorldUpdate(shell,world);
-  const savedUpdateHosts=[],savedDispatch=world.dispatchWorldSpriteUpdate;world.dispatchWorldSpriteUpdate=(a,r,p,...rest)=>{if(a===loaded&&p===8){savedUpdateHosts.push(a.execution.field3b64);if(writable&&savedUpdateHosts.length===2){assert.notEqual(a.execution.field3b64,area);assert.ok(!heap.pointerWords(area.field110).slice(0,area.field114).includes(loaded),'Door transfer removes prior Area ownership');}}return savedDispatch(a,r,p,...rest);};
-  for(let tick=0;tick<tickCount;tick++){try{update.update();}catch(error){error.message=`Saved Pouncer tick ${tick+1}: ${error.message}; rendererBrightness=${world.global668e30.fieldb8}, sharedBrightness=${world.global6443bc}`;throw error;}assert.equal(loaded.execution.field3e1c,beforeTick+tick+1+(writable?1:0),String(tick+1));assert.equal(info.field5bb7c,relationships);assert.equal(info.field9b0.field0,traits);assert.equal(info.field5bb88,genome);verifyMembership();assert.equal(heap.stackDiagnostics().frames,stackBaseline);}
-  world.dispatchWorldSpriteUpdate=savedDispatch;if(writable){assert.equal(savedUpdateHosts[0],area);assert.notEqual(savedUpdateHosts[1],area);verifyMembership();}assert.equal(savedUpdateHosts.length,tickCount+(writable?1:0));
+  const savedUpdateHosts=[],savedDispatch=world.dispatchWorldSpriteUpdateTask;world.dispatchWorldSpriteUpdateTask=function*(a,r,p,...rest){if(a===loaded&&p===8){savedUpdateHosts.push(a.execution.field3b64);if(writable&&savedUpdateHosts.length===2){assert.notEqual(a.execution.field3b64,area);assert.ok(!heap.pointerWords(area.field110).slice(0,area.field114).includes(loaded),'Door transfer removes prior Area ownership');}}return yield* savedDispatch.call(this,a,r,p,...rest);};
+  for(let tick=0;tick<tickCount;tick++){try{update.update();}catch(error){error.message=`Saved ${petName} tick ${tick+1}: ${error.message}; rendererBrightness=${world.global668e30.fieldb8}, sharedBrightness=${world.global6443bc}`;throw error;}assert.equal(loaded.execution.field3e1c,beforeTick+tick+1+(writable?1:0),String(tick+1));assert.equal(info.field5bb7c,relationships);assert.equal(info.field9b0.field0,traits);assert.equal(info.field5bb88,genome);verifyMembership();assert.equal(heap.stackDiagnostics().frames,stackBaseline);}
+  world.dispatchWorldSpriteUpdateTask=savedDispatch;if(writable){assert.equal(savedUpdateHosts[0],area);assert.notEqual(savedUpdateHosts[1],area);verifyMembership();}assert.equal(savedUpdateHosts.length,tickCount+(writable?1:0));
   assert.equal(shell.field368,beforeWorld+tickCount);assert.ok(publications.length>beforePublications);assert.ok(publications.slice(beforePublications).some(({image})=>image.data.some((v,i)=>i%4!==3&&v!==0)));assert.equal(provider.diagnostics().outstandingLoads,0);assert.equal(bw.diagnostics().outstandingLoads,0);assert.equal(audio.outstandingLoads,0);
   const saved=writable?verifyNativeLivePetSave({world,heap,actor:loaded,descriptor:header,original,assert,inspectSavedBytes}):{};
-  if(afterLiveTicks)await afterLiveTicks({world,heap,actor:loaded,descriptor:header,info,original});
+  let companionActor=null,companionHeader=null;
+  if(companion){assert.ok(writable);createNativeCasePetPopup(world).show(caseActor,0);companionHeader=petRegistry.descriptorRows().find(row=>text(row.field2)===companion.name);assert.ok(companionHeader);const out=heap.registerStackStorage(new Uint8Array(4));try{assert.equal(createNativeApplicationCaseMessages(world).dispatch(world.global66a810,shell.field540,0x111,companionHeader.field0,0,out),1);}finally{heap.releaseStackStorage(out);}companionActor=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a?.execution?.field0===companionFactory.tables.root&&text(a.execution.field4b64.field5bbb4.field8)===companion.name);assert.ok(companionActor);}
+  const completion=afterLiveTicks?await afterLiveTicks({world,heap,actor:loaded,descriptor:header,info,original,area,companionActor,companionHeader,provider,libraries,shell,petRegistry,names,filesystem:files,source,modulePlatforms:[platform]}):null;
+  async function retire(actor){const task=createNativePetDestruction(world).deletePetTask(actor,1);let step=task.next();while(!step.done){const intent=step.value;assert.equal(intent.kind,'write');assert.equal(typeof completion?.commitNativeWrite,'function','Fixture needs a real write completion for asynchronous teardown');await completion.commitNativeWrite(intent);const now=world.nextUnixTime();files.mountFile({path:'C:\\Petz5'+intent.relativePath,bytes:intent.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}}
+
+  if(companionActor){await retire(companionActor);unloading.flush();assert.equal(companionProvider.diagnostics().outstandingLoads,0);}
+
   const privateOwners=[loaded,...[4,0x20,0x24,0x28,0x3d44,0x3d48,0x3d50,0x3d54,0x3c28,0x3d58,0x4afc,0x4b0c,0x4aec,0x4adc].map(n=>loaded.execution['field'+n.toString(16)])].filter(p=>p!==null&&p!==0).map(p=>heap.owner(p));
   assert.ok(publications.length>0);assert.deepEqual(heap.bytes(ancestry,0x1c,16),guid);
-  createNativePetDestruction(world).deletePet(loaded,1);unloading.flush();
+  await retire(loaded);unloading.flush();
   for(const owner of privateOwners)assert.throws(()=>heap.bytes(owner),/freed/);assert.ok(!heap.pointerWords(area.field110).slice(0,area.field114).includes(loaded));assert.ok(!heap.pointerWords(registry.field4c).slice(0,registry.field50).includes(loaded));
-  assert.throws(()=>heap.bytes(loaded),/freed/);assert.equal(petRegistry.infoRows()[0].fieldc,info);assert.equal(info.field1408.field4,petRegistry.infoRows()[0]);assert.equal(info.field5bb7c,relationships);assert.deepEqual(heap.bytes(ancestry,0x1c,16),guid);assert.equal(platform.diagnostics().outstandingModules,0);assert.equal(heap.stackDiagnostics().frames,stackBaseline);
+  assert.throws(()=>heap.bytes(loaded),/freed/);assert.equal(petRegistry.infoRows()[primaryIndex].fieldc,info);assert.equal(info.field1408.field4,petRegistry.infoRows()[primaryIndex]);assert.equal(info.field5bb7c,relationships);assert.deepEqual(heap.bytes(ancestry,0x1c,16),guid);assert.equal(platform.diagnostics().outstandingModules,0);assert.equal(heap.stackDiagnostics().frames,stackBaseline);
   const beforeFailure=heap.diagnostics(),allocate=world.allocateNativePetConstruction,exportSprite=world.invokeNativeDownloadExport,signal=Object.assign(Error('GlobalPetStateMachine allocation fault'),{nativeCode:31});let armed=false,failedActor=null;
   world.global6696c0=31;world.global6696c4=0;
   world.invokeNativeDownloadExport=(...args)=>{const actor=exportSprite(...args);failedActor=actor;armed=true;return actor;};
@@ -122,10 +134,10 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   if(writable){let caught;try{admit();}catch(error){caught=error;}assert.equal(caught,signal);}else admit();
   world.allocateNativePetConstruction=allocate;world.invokeNativeDownloadExport=exportSprite;unloading.flush();
   assert.ok(failedActor);assert.throws(()=>heap.bytes(failedActor),/freed/);if(writable){assert.equal(world.global6696c0,31);assert.equal(world.global6696c4,0);}else{assert.equal(world.global6696c0,0);assert.equal(world.global6696c4,31);}assert.deepEqual(heap.diagnostics(),beforeFailure);
-  assert.equal(petRegistry.infoRows()[0].fieldc,info);assert.equal(info.field5bb7c,relationships);assert.deepEqual(heap.bytes(ancestry,0x1c,16),guid);assert.equal(heap.stackDiagnostics().frames,stackBaseline);assert.equal(platform.diagnostics().outstandingModules,0);
+  assert.equal(petRegistry.infoRows()[primaryIndex].fieldc,info);assert.equal(info.field5bb7c,relationships);assert.deepEqual(heap.bytes(ancestry,0x1c,16),guid);assert.equal(heap.stackDiagnostics().frames,stackBaseline);assert.equal(platform.diagnostics().outstandingModules,0);
   admit();
   const retry=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a?.execution?.field0===factory.tables.root&&a.execution.field4b64===info);assert.ok(retry);assert.equal(info.field5bb7c,relationships);
-  createNativePetDestruction(world).deletePet(retry,1);unloading.flush();assert.equal(platform.diagnostics().outstandingModules,0);assert.equal(heap.stackDiagnostics().frames,stackBaseline);
+  await retire(retry);unloading.flush();assert.equal(platform.diagnostics().outstandingModules,0);assert.equal(heap.stackDiagnostics().frames,stackBaseline);
   assert.deepEqual(savedBytes,original);result={...saved,ticks:tickCount,petTicks:savedUpdateHosts.length,publications:publications.length-beforePublications,disposed:true,failureBalanced:true,retried:true};
  }});
  assert.equal(audio.outstandingLoads,0);assert.ok(audio.played>0);assert.ok(audio.details.uploads.length>0);assert.ok(audio.details.uploads.every(upload=>upload.nonzero));

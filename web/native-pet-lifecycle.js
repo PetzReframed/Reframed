@@ -1,4 +1,10 @@
+import {createNativePetNotices,createNativePetNoticeFrame} from './native-pet-notices.js';
 import { randomSample } from "./goal-selection.js";
+import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { createNativePetChildFactory } from './native-pet-child-factory.js';
+import { createNativePetChildRestoration } from './native-pet-child-restoration.js';
+import {createNativePetLifecycleServices} from './native-pet-lifecycle-services.js';
+import {nativeOberonSceneReferences} from './native-oberon-construction.js';
 
 // PetSprite 4d1270..4d138d; 4d1390..4d1588; 57eb30..57eb69.
 // RunUpdate's receiver is pet+3430: 4d2db6 subtracts3430, 4d2dbc passes
@@ -15,6 +21,8 @@ import { randomSample } from "./goal-selection.js";
 // its field178..field188 are five individually addressed DWORDs.
 //
 // All services below are synchronous, receiver=world, first argument=actor:
+// Shared actors default the five scene/index/brain/position boundaries to
+// native-pet-lifecycle-services; explicit world callbacks retain precedence.
 // getScriptCallbackGlobals(), getPetLifecycleGlobals(), getPettingGoalTime()
 // (the existing signed time(NULL) clock), getMyAdoptedPetIndex(1),
 // getPetLifecycleChildIndex(child,1) [child v+8fc],
@@ -30,22 +38,32 @@ import { randomSample } from "./goal-selection.js";
 // assignWorldSceneReference implementation (+4 virtual-base adjustment),
 // NOT sprite native-reference-link.assign's +130 adjustment.
 //
-// Genuine large external consumers, mandatory only when reached:
+// Lifecycle consumers, required only when reached:
 // createPetLifecycleChild(index) [57eb70..57f186,1558 bytes]: asset/roster
 // lookup, pet allocation/construction, adoption, scene insertion, naming;
-// returns owning actor or null. Its effects are not synthesized here.
+// returns owning actor or null. Shared actors use the native factory default;
+// an explicit callback retains precedence for composed hosts and trace tests.
 // restorePetLifecycleChildren() [4d1590..4d1a42,1202 bytes]: saved-child
 // roster matching/loading, reference ownership, scene insertion, positioning,
 // notification and exception cleanup. Must perform that complete consumer.
-// Neither is a success/no-op fallback. They indirectly need the unrecovered
-// full pet constructors; this module does not call Init4d0800 independently.
+// Shared saved-child restoration also uses its native consumer. This module
+// does not call Init4d0800 independently of construction/admission.
 export function createNativePetLifecycle(actor, world) {
+  let defaults;
+  const defaultNames=new Set(['assignPetLifecycleSceneReference','getMyAdoptedPetIndex','getPetLifecycleChildIndex','setPetLifecycleBrainValue','positionPetLifecycleChild']);
   const fail = name => { throw new Error(`Native pet lifecycle requires ${name}.`); };
   const record = (value, name) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) fail(name);
     return value;
   };
   const pointer = (value, name) => value === null ? null : record(value, name);
+  const samePointer=(left,right)=>{
+    if(left===right)return true;
+    const memory=nativeRuntimeMemoryFor(left);
+    if(!memory||memory!==nativeRuntimeMemoryFor(right))return false;
+    const a=memory.bytes(left),b=memory.bytes(right);
+    return a.buffer===b.buffer&&a.byteOffset===b.byteOffset;
+  };
   const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
     if (!Number.isInteger(value) || value < low || value > high) fail(name);
     return value;
@@ -60,6 +78,17 @@ export function createNativePetLifecycle(actor, world) {
   const boolean = (value, name) => typeof value === "boolean" ? value :
     (integer(value, name, -0x80000000, 0xffffffff) & 255) !== 0;
   const call = (name, ...args) => {
+    if(world[name]===undefined&&['isPetUpdateNoticeQueued','queuePetUpdateNotice','postPetUpdateMessage'].includes(name))return createNativePetNotices(world).hostServices[name](actor,...args);
+    if(defaultNames.has(name)&&world[name]===undefined&&nativeRuntimeMemoryFor(actor)){
+      defaults??=createNativePetLifecycleServices(world).hostServices;
+      return defaults[name](actor,...args);
+    }
+    if (name === 'createPetLifecycleChild' && world[name] === undefined && nativeRuntimeMemoryFor(actor)) {
+      return createNativePetChildFactory(world).create(actor, ...args);
+    }
+    if (name === 'restorePetLifecycleChildren' && world[name] === undefined && nativeRuntimeMemoryFor(actor)) {
+      return createNativePetChildRestoration(world).restore(actor);
+    }
     if (typeof world?.[name] !== "function") fail(name);
     const value = world[name](actor, ...args);
     if (value && typeof value.then === "function") fail(`synchronous ${name}`);
@@ -71,12 +100,14 @@ export function createNativePetLifecycle(actor, world) {
   const globals = () => record(call("getPetLifecycleGlobals"), "668a88 singleton");
   const manager = () => record(world.global66a810, "global66a810");
   const text = value => {
+    if(value instanceof Uint8Array){const end=value.indexOf(0);if(end<0)fail('terminated ANSI scene name');return String.fromCharCode(...value.subarray(0,end));}
     if (typeof value !== "string") fail("ANSI scene name");
     const name = value.split("\0", 1)[0];
     if ([...name].some(c => c.charCodeAt(0) > 255)) fail("ANSI scene name");
     return name;
   };
   const at = (array, index, name) => {
+    if(!Array.isArray(array)&&nativeRuntimeMemoryFor(array))array=nativeRuntimeMemoryFor(array).pointerWords(array);
     if (!Array.isArray(array) || !(index in array)) fail(`${name}[${index}]`);
     return array[index];
   };
@@ -97,10 +128,13 @@ export function createNativePetLifecycle(actor, world) {
     }
     const count = integer(scenes.field38, "scene count");
     if (count <= 0) return null;
-    const references = scenes.field34;
+    const references = nativeOberonSceneReferences(scenes.field34);
     for (index = 0; index < count; index++) {
       const scene = pointer(record(at(references, index, "scene references"), "scene reference").fieldc, "scene");
-      if (scene !== null && text(scene.field32a) === name) return scene;
+      if (scene !== null) {
+        const memory=nativeRuntimeMemoryFor(scene),nameBytes=memory?memory.bytes(scene,0x32a,256):scene.field32a;
+        if(text(nameBytes)===name)return scene;
+      }
     }
     return null;
   }
@@ -108,14 +142,14 @@ export function createNativePetLifecycle(actor, world) {
   function requestNursery() {
     // The second lookup is intentional: 4ceb10 repeats translation/search.
     const scene = findNursery(), pending = record(manager().field14, "pending scene reference");
-    if (scene !== pointer(pending.fieldc, "pending scene")) {
+    if (!samePointer(scene,pointer(pending.fieldc, "pending scene"))) {
       call("assignPetLifecycleSceneReference", pending, scene);
     }
   }
 
   function nurseryIsCurrent() {
     const scene = findNursery();
-    return pointer(record(manager().field4, "current scene reference").fieldc, "current scene") === scene;
+    return samePointer(pointer(record(manager().field4, "current scene reference").fieldc, "current scene"),scene);
   }
 
   // 57eb30: signed time_t difftime, binary64 reciprocal-day multiplier,
@@ -129,15 +163,19 @@ export function createNativePetLifecycle(actor, world) {
 
   // 4d1390. The final notice uses ESI: the last create result, even if NULL,
   // not the last successful child and not the mother. Preserve that failure.
-  function deliverChildren() {
+  function deliverChildrenBody(frame) {
     for (let offset = 0x178; offset < 0x18c; offset += 4) {
       globals()[`field${offset.toString(16)}`] = -1;
     }
     const motherIndex = integer(call("getMyAdoptedPetIndex", 1), "mother adopted index");
     globals().field178 = motherIndex;
     let child = null;
-    for (let index = 0; index < integer(data().field5bb8c, "child count"); index++) {
-      if (childSlot(index) !== null) continue;
+    let info=data(),count=integer(info.field5bb8c,"child count"),slotOffset=0x5bc10;
+    const cells=frame?frame.views.record(0,8):{};
+    if(count>0){cells.field0=0x17c;cells.field4=slotOffset;}
+    const advance=()=>{info=data();const nextGlobal=cells.field0;slotOffset=(slotOffset+16)|0;count=integer(info.field5bb8c,"child count");cells.field4=slotOffset;cells.field0=(nextGlobal+4)|0;};
+    for (let index = 0; index < count; index++,advance()) {
+      if (pointer(info[`field${slotOffset.toString(16)}`],"child pointer") !== null) continue;
       child = pointer(call("createPetLifecycleChild", index), "created child");
       if (child === null) continue;
       const childState = record(child.execution, "child.execution");
@@ -149,25 +187,29 @@ export function createNativePetLifecycle(actor, world) {
       state().field4900 = childID;
       childState.field4902 = motherID;
       if (integer(shell().field30, "shell mode") !== 0 &&
-          integer(shell().field274, "shell.field274") !== 0 && index !== 0) {
+          integer(shell().field274, "shell.field274") !== 0 && slotOffset !== 0x5bc10) {
         const x = ((randomSample(() => call("nextRandom")) >> 2) % 700) + 250;
-        call("positionPetLifecycleChild", child, {}, x, 500);
+        call("positionPetLifecycleChild", child, frame?frame.views.record(8,8):{}, x, 500);
       }
       childState.flag4917 = 1;
       record(childState.field4b64, "child PetzInfo").flag5bbb2 = 1;
+      const childTable=childState.field0;
       childState.flag3ea1 = 0;
       childState.flag3e0c = 0;
       childState.flag4918 = 1;
-      const adoptedIndex = integer(call("getPetLifecycleChildIndex", child, 1), "child adopted index");
-      globals()[`field${(0x17c + index * 4).toString(16)}`] = adoptedIndex;
+      const adoptedIndex = integer(world.getPetLifecycleChildIndex===undefined&&nativeRuntimeMemoryFor(actor)?createNativePetLifecycleServices(world).childIndex(child,childTable,1):call("getPetLifecycleChildIndex", child, 1), "child adopted index");
+      globals()[`field${cells.field0.toString(16)}`] = adoptedIndex;
+      slotOffset=cells.field4;
     }
     state().field4bd0 = 3;
     const queued = boolean(call("isPetUpdateNoticeQueued"), "notice queue flag");
     record(child, "final created child (native ESI)");
     const index = integer(call("getPetLifecycleChildIndex", child, 1), "notice child index");
-    if (queued) call("queuePetUpdateNotice", { field0: 10, field8: index });
+    if (queued) {const notice=frame?frame.views.record(16,20):{};notice.field8=index;notice.field0=10;call("queuePetUpdateNotice",notice);}
     else call("postPetUpdateMessage", shell().field540, 0x863, 0x84a50000, index);
   }
+
+  function deliverChildren(){const frame=createNativePetNoticeFrame(actor,world,'getNativePetDeliveryStackBytes',36);try{deliverChildrenBody(frame);}catch(error){if(Number.isInteger(error?.nativeCode))frame?.release();throw error;}frame?.release();}
 
   function updatePetLifecycle() {
     if (byte(data().flag5bbb0, "PetzInfo.flag5bbb0") === 0) return;
@@ -200,3 +242,4 @@ export function createNativePetLifecycle(actor, world) {
 
   return { updatePetLifecycle };
 }
+

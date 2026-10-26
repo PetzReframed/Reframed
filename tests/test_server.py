@@ -84,7 +84,7 @@ class TestStore:
 
 class ServerTests(unittest.TestCase):
     def test_native_startup_import_dependencies_are_served(self):
-        pending = ["/native-ballz-bitmap-rendering.js", "/native-surface-dib-export.js", "/browser-native-application.js", "/native-application-loader.js", "/native-pet-bootstrap.js", "/native-breed-construction.js", "/native-shell-construction.js",
+        pending = ["/native-enchanted-box-resources.js", "/native-nursery-resources.js", "/native-lnz-materialized-writing.js", "/native-lnz-materialized-sections.js", "/native-lnz-text-output.js", "/native-lnz-clothing-writing.js", "/native-lnz-fur-writing.js", "/tests/native-two-pet-persistence-fixture.js", "/native-ballz-bitmap-rendering.js", "/native-surface-dib-export.js", "/browser-native-application.js", "/native-application-loader.js", "/native-pet-bootstrap.js", "/native-breed-construction.js", "/native-shell-construction.js",
                    "/native-area-construction.js", "/native-cursor-construction.js", "/native-petz-info-owned-destruction.js",
                    "/native-lnz-destruction.js", "/native-shell-timer.js", "/native-application-construction.js", "/native-breed-load-info.js",
                    "/native-banner-crt.js", "/native-adoption-resources.js",
@@ -425,6 +425,8 @@ class ServerTests(unittest.TestCase):
                      "/native-pet-lnz-geometry.js", "/native-module-unloading.js",
                      "/tests/native-texture-loading.test.js",
                      "/native-pet-lifecycle.js", "/native-pet-update-phases.js",
+                     "/native-goal-mate.js", "/native-plan-mate.js", "/native-pet-mate-point.js",
+                     "/native-pet-state-mate.js", "/native-hart-mating.js", "/native-pet-lifecycle-services.js",
                      "/native-stack-reset.js", "/native-sprite-kinematics.js",
                      "/native-locomotion-reached.js", "/native-toy-mouth-distance.js",
                      "/tests/native-pet-state.test.js", "/tests/native-stack-reset.test.js",
@@ -753,6 +755,40 @@ class ServerTests(unittest.TestCase):
             with self.fetch("/api/native-family-room-resources") as response:
                 self.assertEqual(response.status, 422)
                 self.assertEqual(json.load(response), {"error": "Missing Family Room resource"})
+
+    def test_native_nursery_resources_contract(self):
+        payload = {"version": 1, "scope": "nursery-startup-resources", "modules": []}
+        with patch("petz.server.native_nursery_resource_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-nursery-resources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-nursery-resources?path=private", 400),
+                               ("/api/native-nursery-resources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_nursery_resource_packet", side_effect=AssetError("Missing Nursery resource")):
+            with self.fetch("/api/native-nursery-resources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing Nursery resource"})
+
+    def test_native_enchanted_box_resources_contract(self):
+        payload = {"version": 1, "scope": "enchanted-box-resources", "modules": []}
+        with patch("petz.server.native_enchanted_box_resource_packet", return_value=payload) as packet:
+            with self.fetch("/api/native-enchanted-box-resources") as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.load(response), payload)
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+            for path, code in (("/api/native-enchanted-box-resources?path=private", 400),
+                               ("/api/native-enchanted-box-resources/extra", 404)):
+                with self.subTest(path=path), self.fetch(path) as response:
+                    self.assertEqual(response.status, code)
+            packet.assert_called_once()
+        with patch("petz.server.native_enchanted_box_resource_packet", side_effect=AssetError("Missing Enchanted Box resource")):
+            with self.fetch("/api/native-enchanted-box-resources") as response:
+                self.assertEqual(response.status, 422)
+                self.assertEqual(json.load(response), {"error": "Missing Enchanted Box resource"})
 
     def test_native_family_room_toy_resources_contract(self):
         payload = {"version": 1, "scope": "family-room-toy-resources", "modules": []}

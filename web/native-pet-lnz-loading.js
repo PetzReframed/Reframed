@@ -137,7 +137,11 @@ export function createNativePetLnzLoading(actor, world) {
       for (const key of ["field5bba0", "field5bba4", "field5bba8", "field5bbac"]) {
         const extra = pointer(info()[key]);
         if (!nil(extra)) {
-          const descriptors = pointer(record(extra, "auxiliary LnZ").field5a760);
+          // Saved unborn objects can retain their canonical raw allocation.
+          //4c774a reads the descriptor pointer; it does not reconstruct the LnZ.
+          const memory = nativeRuntimeMemoryFor(extra);
+          const descriptors = pointer(extra instanceof Uint8Array && memory
+            ? memory.readPointer(extra, 0x5a760) : record(extra, "auxiliary LnZ").field5a760);
           if (!nil(descriptors)) prepareLibraries(descriptors, 0);
         }
       }

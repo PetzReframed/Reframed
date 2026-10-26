@@ -1,3 +1,4 @@
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {NATIVE_AREA_TABLES} from './native-area-construction.js';
 import {NATIVE_SPECIAL_AREA_TABLES} from './native-special-area-construction.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
@@ -14,7 +15,7 @@ export function createNativeApplicationAreaMessages(world){
  const result=(output,value)=>{if(output?.field0!==undefined)output.field0=value;else{const b=nativeRuntimeMemoryFor(output)?.bytes(output)??output;if(!(b instanceof Uint8Array)||b.length<4)fail('LRESULT storage');new DataView(b.buffer,b.byteOffset,4).setInt32(0,value,true);}};
  function invoke(area,slot,hwnd,message,wParam,lParam,output){if(slot!==0x88)fail('Area message slot88');const table=area?.field0;
   if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib||table===NATIVE_SPECIAL_AREA_TABLES.fullscreen)return 0;
-  if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)||isNativeEditorAreaTable(table)){
+  if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||(isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table))||isNativeEditorAreaTable(table)){
    if(message===0x47&&area===world.global66a820&&hwnd===shell().field540)call('invokeNativeAreaWindowMessageVirtual',area,table,0x6c,world.global66a0c8,hwnd,message,wParam,lParam);
    return 0;
   }

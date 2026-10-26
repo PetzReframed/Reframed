@@ -44,9 +44,9 @@ export async function runNativeFamilyRoomInteractionFixture({audio,throwDrag=fal
   let releaseRows=null,releasedSpeed=null;
   shell.flag2da=0;
   if(postThrowTicks){
-   const original=world.dispatchWorldSpriteUpdate;
-   world.dispatchWorldSpriteUpdate=(a,receiver,phase,table)=>{const value=original(a,receiver,phase,table);if(a===toy&&phase===0&&releaseRows===null){const q=actor.execution.field4b48;releaseRows=Array.from({length:q.field4},(_,i)=>{const r=nativePetEventRow(q.field0,i);return{field4:r.field4,field8:{fieldc:r.field8.fieldc},field18:{fieldc:r.field18.fieldc}};});const b=heap.bytes(toy);releasedSpeed=new DataView(b.buffer,b.byteOffset,b.length).getFloat64(0x3bd0,true);}return value;};
-   createNativeWorldUpdate(shell,world).update();world.dispatchWorldSpriteUpdate=original;
+   const original=world.dispatchWorldSpriteUpdateTask;
+   world.dispatchWorldSpriteUpdateTask=function*(a,receiver,phase,table){const value=yield* original.call(this,a,receiver,phase,table);if(a===toy&&phase===0&&releaseRows===null){const q=actor.execution.field4b48;releaseRows=Array.from({length:q.field4},(_,i)=>{const r=nativePetEventRow(q.field0,i);return{field4:r.field4,field8:{fieldc:r.field8.fieldc},field18:{fieldc:r.field18.fieldc}};});const b=heap.bytes(toy);releasedSpeed=new DataView(b.buffer,b.byteOffset,b.length).getFloat64(0x3bd0,true);}return value;};
+   createNativeWorldUpdate(shell,world).update();world.dispatchWorldSpriteUpdateTask=original;
   }else world.dispatchWorldSpriteUpdate(toy,s.field3430,0,s.field3430.field0);
   assert.equal(s.field3c38,null);assert.equal(world.global66a088.fieldc,null);assert.equal(s.field3b64,area);assert.equal(audio.outstandingLoads,0);assert.equal(heap.stackDiagnostics().frames,stackBefore);const events=actor.execution.field4b48,rows=releaseRows??Array.from({length:events.field4},(_,i)=>nativePetEventRow(events.field0,i));for(const id of((throwDrag||postThrowTicks)?[5]:[2,throwOnly?5:3])){const row=rows.find(r=>r.field4===id&&r.field8.fieldc===toy);assert.ok(row);assert.equal(row.field18.fieldc,world.global66a338);}assert.ok(audio.played>=playedBefore+((throwDrag||throwOnly)?1:2));assert.ok(audio.details.uploads.every(x=>x.nonzero));
 

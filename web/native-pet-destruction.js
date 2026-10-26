@@ -21,6 +21,7 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {isNativeCaseTable} from './native-case-construction.js';
 import {createNativeCasePhases} from './native-case-phases.js';
+import {createNativePetEventInsertion,nativePetEventRow} from './native-pet-event-insertion.js';
 
 // PetSprite4d0220..4d07f7, scalar wrapper4cfea0..4cfec8.
 // EH5deba0/map5debc0: member states0..17, temporary references18..20.
@@ -35,11 +36,13 @@ export function createNativePetDestruction(world){
   const s=p.execution??p;
   // Utility4eadc0 ->4e85f0 is a direct Alpo tail jump, then its own head/free.
   if(s.field0?.address===0x5bbe20&&slot===0){createNativeAlpoDestruction(world).destroy(p);createNativeReferenceHeadDestruction(world).destroy(s.field3c60);if(args[0]&1)free(p);return p;}
+  // Event scalar wrapper4cfc70..4cfc8e: retire both references before optional free.
+  if(s.field0?.address===0x5be0c4&&slot===0){createNativePetEventInsertion(world).destroy(s);if(args[0]&1)free(p);return p;}
   if(slot===0x4c&&isNativeCaseTable(s.field0)&&world.invokeUnknownNativePetDestructionVirtual===undefined)return createNativeCasePhases(world).root(p,s.field0,slot,...args);
   const result=call('invokeUnknownNativePetDestructionVirtual',p,s.field0,slot,...args);if(result?.next)throw Error('Native pet destruction virtual requires asynchronous task propagation.');return result;
  }
  function* deletingVirtualTask(p,flags){const s=p.execution??p;
-  if(s.field0?.address===0x5bbe20)return virtual(p,0,flags);
+  if(s.field0?.address===0x5bbe20||s.field0?.address===0x5be0c4)return virtual(p,0,flags);
   if(world.invokeUnknownNativePetDestructionVirtual!==undefined){const operation=call('invokeUnknownNativePetDestructionVirtual',p,s.field0,0,flags);return operation?.next?yield* operation:operation;}
   return yield* createNativeActorDeletion(world).invokeTask(p,s.field0,0,flags);
  }
@@ -47,9 +50,9 @@ export function createNativePetDestruction(world){
  function scalarVector(v){
   const raw=v.field0,count=v.field4,h=nativeRuntimeMemoryFor(raw);
   let values=raw;
-  if(h){const views=createNativeHeapRecordViews(h,h.owner(raw)),start=h.bytes(raw).byteOffset-views.backing.byteOffset;
+  if(h){
    if(!Number.isInteger(count)||count<0||count*40>h.bytes(raw).length)throw Error('Native pet destruction requires bounded scalar vector.');
-   values=Array.from({length:count},(_,i)=>{views.pointers.add(start+i*40);return views.record(start+i*40,40);});}
+   values=Array.from({length:count},(_,i)=>nativePetEventRow(raw,i));}
   for(let i=0;i<count;i++)virtual(values[i],0,0);
   if(!nil(v.field0)){free(v.field0);v.field0=null;}
  }

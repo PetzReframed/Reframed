@@ -1,3 +1,4 @@
+import {isNativeEnchantedBoxBehaviorTable,createNativeEnchantedBoxBehaviorRegistration} from './native-enchanted-box-behavior-registration.js';
 import {isNativeFamilyRoomBehaviorTable,createNativeFamilyRoomBehaviorRegistration} from './native-family-room-behavior-registration.js';
 import { NATIVE_BEHAVIOR_REGISTRY_DATA } from "./native-behavior-registry-data.js";
 import { createNativeHeapRecordViews } from "./native-actor-storage.js";
@@ -148,7 +149,8 @@ export function clearNativeBehaviorRegistries(world) {
     for (let i = 0; i < count; i++) {
       const entry = storage[i];
       if (entry === null) continue;
-      if (isNativeFamilyRoomBehaviorTable(entry.field0) && world.callNativeBehaviorDescriptorVirtual === undefined) createNativeFamilyRoomBehaviorRegistration(world).invoke(entry, 0, 1);
+      if (isNativeEnchantedBoxBehaviorTable(entry.field0) && world.callNativeBehaviorDescriptorVirtual === undefined) createNativeEnchantedBoxBehaviorRegistration(world).invoke(entry, 0, 1);
+      else if (isNativeFamilyRoomBehaviorTable(entry.field0) && world.callNativeBehaviorDescriptorVirtual === undefined) createNativeFamilyRoomBehaviorRegistration(world).invoke(entry, 0, 1);
       else if (!known.has(entry.field0?.address)) { if (world.callNativeBehaviorDescriptorVirtual === undefined) fail(`callNativeBehaviorDescriptorVirtual (${kind}[${i}], table ${entry.field0?.address?.toString(16) ?? (entry.field0?.module ? entry.field0.module.container + ':' + entry.field0.rva?.toString(16) : String(entry.field0))}, receiver ${entry?.constructor?.name ?? typeof entry})`); call(world, "callNativeBehaviorDescriptorVirtual", entry, 0, 1); }
       else {
         // All default descriptor deleting destructors reach 51af50/4f6850.

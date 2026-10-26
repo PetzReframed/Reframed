@@ -1,3 +1,6 @@
+import {createNativeEnchantedBoxProperties} from './native-enchanted-box-properties.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {createNativeEnchantedBoxInitialization} from './native-enchanted-box-initialization.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable,createNativeFamilyRoomPictureFrame} from './native-family-room-picture-frame.js';
 import {createNativeFamilyRoomToyInitialization} from './native-family-room-toy-initialization.js';
@@ -33,7 +36,9 @@ export function createNativeAdoptionStarterToyInitialization(world){
  }
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeStarterToyVirtual!==undefined)return call('invokeNativeStarterToyVirtual',actor,table,slot,...args);
-  const family=nativeFamilyRoomToyKind(table),picture=isNativePictureFrameTable(table),kind=nativeStarterToyKind(table),ball=nativeAdoptionBallKind(table);if(!kind&&!ball&&!family&&!picture)return call('invokeUnknownNativeStarterToyVirtual',actor,table,slot,...args);
+  const box=isNativeEnchantedBoxTable(table),family=nativeFamilyRoomToyKind(table),picture=isNativePictureFrameTable(table),kind=nativeStarterToyKind(table),ball=nativeAdoptionBallKind(table);if(!box&&!kind&&!ball&&!family&&!picture)return call('invokeUnknownNativeStarterToyVirtual',actor,table,slot,...args);
+  if(box&&slot===0x2e0)return createNativeEnchantedBoxInitialization(world).initialize(actor);
+  if(box&&[0x2e4,0x1ac,0x2e8].includes(slot))return createNativeEnchantedBoxProperties(world).invoke(actor,table,slot,...args);
   if(slot===4)return download(actor,...args);
   if(slot===0x2d8)return initialize(actor,...args);
   if(slot===0x1f4)return createNativeAlpoInitialization(actor,world).initAlpoSprite(...args);

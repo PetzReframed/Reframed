@@ -20,7 +20,16 @@ test('Application default Intro continuation retains both frames across pages an
   Object.assign(f.world,createNativeApplicationSplashCrt().hostServices,{getNativeApplicationIntroStackBytes:n=>new Uint8Array(n),loadCursorA:()=>({}),setCursor:()=>null,findResourceA:(_m,id)=>id===2007?{}:null,loadStringA:(_m,id,b)=>{const s=id===1000?'(c) 2002 Ubi Soft Entertainment, Inc.':id===1004?'2000':id===1007?'2006 2007':'';b.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0)));return s.length;},dialogBoxParamA:(_m,id)=>{pages.push(id);if(pages.length===1)return new Promise(r=>{firstAnswer=r;});ready();return new Promise((r,e)=>{secondAnswer=r;secondReject=e;});}});
   const pending=f.api.initializeAsync(f.app,f.module,null,Uint8Array.of(0),1);assert.deepEqual(pages,[2006]);assert.equal(f.heap.stackDiagnostics().frames,2);assert.equal(f.app.flag44,1);assert.equal(f.shell.field550,1);
   firstAnswer(10001);await secondPage;assert.deepEqual(pages,[2006,2007]);assert.equal(f.heap.stackDiagnostics().frames,2);assert.equal(f.events.some(e=>e[0]===0x40c6e0),false);
-  if(reject){const error=Object.assign(Error('second page'),{nativeCode:9});secondReject(error);await assert.rejects(pending,e=>e===error);assert.equal(f.app.flag44,1);assert.equal(f.app.fieldc,1);assert.equal(f.shell.field550,1);}else{secondAnswer(10002);assert.equal(await pending,true);assert.equal(f.app.flag44,0);assert.equal(f.app.fieldc,2);assert.equal(f.shell.field550,null);}
+  if(reject){const error=Object.assign(Error('second page'),{nativeCode:9});secondReject(error);await assert.rejects(pending,e=>e===error);assert.equal(f.app.flag44,1);assert.equal(f.app.fieldc,1);assert.equal(f.shell.field550,1);}else{secondAnswer(10002);assert.equal(await pending,true);assert.equal(f.app.flag44,0);assert.equal(f.app.fieldc,2);assert.equal(f.shell.field550,0);}
   assert.equal(f.heap.stackDiagnostics().frames,0);
  }
+});
+
+test('selected readiness uses captured window import, captured scene before publication, and native refresh ordering',()=>{
+ const f=setup(),first={},replacement={},events=[];let gate=1;f.world.global66a820=first;Object.defineProperty(f.world,'global66a138',{configurable:true,get:()=>gate,set:v=>{events.push('gate');gate=v;f.world.global66a820=replacement;}});
+ f.world.dispatchNativeApplicationInitializeVirtual=(scene,slot)=>{assert.equal(scene,first);assert.equal(slot,0x108);assert.equal(f.app.fieldc,0);assert.equal(f.shell.flag2c,0);events.push('scene');};f.world.nativeApplicationInitialize4daf00=flag=>{assert.equal(flag,0);assert.equal(f.app.fieldc,2);assert.equal(f.shell.flag2c,1);events.push('refresh');};
+ const before=f.heap.stackDiagnostics();assert.equal(f.api.finishReadiness(f.app,(window,mode)=>{assert.equal(window,f.shell.field540);assert.equal(mode,9);assert.equal(f.shell.field550,0);assert.equal(f.options.field34,0);events.push('show');}),true);assert.deepEqual(events,['show','gate','scene','refresh']);assert.deepEqual(f.heap.stackDiagnostics(),before);
+});
+test('readiness scene failure preserves prefix without publishing ready state or invoking refresh',()=>{
+ const f=setup(),error={nativeCode:8};f.world.dispatchNativeApplicationInitializeVirtual=()=>{throw error;};assert.throws(()=>f.api.finishReadiness(f.app,()=>{}),e=>e===error);assert.equal(f.world.global66a138,0);assert.equal(f.app.fieldc,0);assert.equal(f.shell.flag2c,0);assert.ok(!f.events.some(e=>e[0]===0x4daf00));assert.equal(f.heap.stackDiagnostics().frames,0);
 });

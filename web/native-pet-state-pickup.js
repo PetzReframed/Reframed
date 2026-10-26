@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -35,19 +36,19 @@ export function createNativePetStatePickup(world){
   return call('invokeUnknownNativePickupStateVirtual',actor,table,slot,...args);
  }
  const child=(actor,slot,...args)=>invoke(actor,actor.execution.field0,slot,...args);
- function complete(actor,phase){
+ function* completeTask(actor,phase){
   const manager=actor.execution.field3d50,table=manager.field0;
-  if(world.callNativePetManagerVirtual!==undefined||table?.address!==0x5bf1ec)return call('callNativePetManagerVirtual',manager,0x5c,phase);
+  if(world.callNativePetManagerVirtual!==undefined||table?.address!==0x5bf1ec)return (yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,0x5c,phase)));
   manager.field14[0].field74=phase;
-  if(manager.field0?.address===0x5bf1ec)createNativePettingCleanup(actor,world).updateGoals(manager);else call('callNativePetManagerVirtual',manager,0x14);
+  if(manager.field0?.address===0x5bf1ec)(yield* resolveNativeTaskResultTask(createNativePettingCleanup(actor,world).updateGoalsTask(manager)));else (yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,0x14)));
  }
- function execute(actor,enter,exit){
+ function* executeTask(actor,enter,exit){
   if(!known(actor?.execution?.field0))fail('verified Pet receiver');
   const heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativePickupStateStackBytes',actor,24);
   if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==24)fail('shared actor and24 automatic bytes');
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),s=actor.execution;
   heap.writePointer(raw,12,actor);const words=new DataView(bytes.buffer,bytes.byteOffset,24);words.setInt32(16,Number(enter),true);words.setInt32(20,Number(exit),true);
-  function body(){
+  function* body(){
    if(low(enter)){
     const point=child(actor,0x318,views.record(0,8),s.field4b1c);
     s.field3cc4=point.field0;const y=point.field4,flag=s.flag3c74;s.field3cc8=y;
@@ -70,14 +71,15 @@ export function createNativePetStatePickup(world){
     }
    }
    if(!(status.field0&1))return;
-   if(!nil(s.field330c)){complete(actor,3);return;}
+   if(!nil(s.field330c)){(yield* resolveNativeTaskResultTask(completeTask(actor,3)));return;}
    const target=s.field4b1c;
-   if(s.field3ef4===target){complete(actor,3);return;}
-   if(s.flag3c74===0&&low(child(actor,0x390,target,s.field3cb0,30))){complete(actor,3);return;}
-   complete(actor,4);
+   if(s.field3ef4===target){(yield* resolveNativeTaskResultTask(completeTask(actor,3)));return;}
+   if(s.flag3c74===0&&low(child(actor,0x390,target,s.field3cb0,30))){(yield* resolveNativeTaskResultTask(completeTask(actor,3)));return;}
+   (yield* resolveNativeTaskResultTask(completeTask(actor,4)));
   }
-  try{body();}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+  try{yield* body();}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
   heap.releaseStackStorage(raw);
  }
- return{execute,invoke};
+ const execute=(...args)=>runNativeSynchronousTask(executeTask(...args));
+ return{execute,executeTask,invoke};
 }

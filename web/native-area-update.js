@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
@@ -40,9 +41,9 @@ export function createNativeAreaUpdate(world, updateScenePhase) {
     if(world.invokeNativeAreaUpdateVirtual===undefined&&table===NATIVE_BANNER_SPRITE_TABLES.root&&slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);
     return call('invokeNativeAreaUpdateVirtual',actor,table,slot,...args);
   };
-  function runUpdate(area) {
+  function* runUpdateTask(area) {
     const option = new Int32Array(1);
-    updateScenePhase(area, 8);
+    yield* resolveNativeTaskResultTask(updateScenePhase(area, 8));
     const data = raw(area);
     if (data.getUint8(0x694)) {
       const media = pointer(area, 0x690);
@@ -110,5 +111,5 @@ export function createNativeAreaUpdate(world, updateScenePhase) {
       }
     }
   }
-  return { runUpdate };
+  return { runUpdate: area=>runNativeSynchronousTask(runUpdateTask(area)), runUpdateTask };
 }

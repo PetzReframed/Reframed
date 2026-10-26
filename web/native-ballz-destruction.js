@@ -78,5 +78,5 @@ export function createNativeBallzDestruction(world){
   }catch(error){if(native(error)){if(stage===2)retained(frame);if(stage>=1)textureVector(node);if(stage>=0)dataBase(node);}throw error;}
  }
  function deleteBallz(node,flags=1){destroy(node);if(flags&1)free(node);return node;}
- return{destroy,deleteBallz};
+ return{destroy,deleteBallz,dataBase,frameBase};
 }

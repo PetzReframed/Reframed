@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -55,12 +56,12 @@ export function createNativeGoalEmotionalExecution(world){
   p.field0=table(0x5b87c8);p.field18.field0=NATIVE_SPRITE_REFERENCE_LINK_VTABLE;links.destroy(p.field18,0);
   p.field8.field0=NATIVE_SPRITE_REFERENCE_LINK_VTABLE;links.destroy(p.field8,0);interaction(t);
  }
- function execute(input,goal){
+ function* executeTask(input,goal){
   const actor=known(input.execution.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x649510,0x6477a0,1),heap=nativeRuntimeMemoryFor(actor);
   const bytes=call('getNativeEmotionalGoalStackBytes',328);if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==328)throw Error('Native emotional goal requires shared actor and328 automatic bytes.');
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw);
   let stage=-1,token=null,argsRaw=null,second=null;
-  function followup(){
+  function* followup(){
    const value30=goal.field30,value2c=goal.field2c,other=empty();
    argsRaw=heap.registerStackStorage(new Uint8Array(32));const av=createNativeHeapRecordViews(heap,argsRaw);for(let n=0;n<32;n+=4)av.pointers.add(n);
    second=av.record(16,16);constructArgument(second,other);
@@ -69,15 +70,15 @@ export function createNativeGoalEmotionalExecution(world){
    createNativeGoalTokens(actor,world).constructParameterizedGoal(token,id,priority,first,second,value2c,value30,-1);
    heap.releaseStackStorage(argsRaw);argsRaw=null;stage=1;
    const manager=actor.execution.field3d50;
-   if(world.invokeNativeEmotionalGoalManagerVirtual!==undefined)call('invokeNativeEmotionalGoalManagerVirtual',manager,manager.field0,0x10,token);
-   else createNativeGoalInsertion(actor,world).addGoal(manager,token);
+   if(world.invokeNativeEmotionalGoalManagerVirtual!==undefined)yield* resolveNativeTaskResultTask(call('invokeNativeEmotionalGoalManagerVirtual',manager,manager.field0,0x10,token));
+   else yield* createNativeGoalInsertion(actor,world).addGoalTask(manager,token);
    token.field0=table(0x5b8830);stage=2;const plan=token.field40;plan.field0=table(0x5b8824);stage=3;
    plan.fielde4.field0=NATIVE_SPRITE_REFERENCE_LINK_VTABLE;links.destroy(plan.fielde4,0);
    plan.fieldd0.field0=table(0x5b5a3c);links.destroy(plan.fieldd0,0);links.destroy(plan.fieldc0,0);
    plan.field0=table(0x5b87c8);stage=4;links.destroy(plan.field18,0);stage=2;links.destroy(plan.field8,0);
    const outerSecond=token.field18,next=outerSecond.field4;token.field0=table(0x5b87c8);outerSecond.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;if(next!==outerSecond)links.detach(outerSecond);token.field8.field0=NATIVE_SPRITE_REFERENCE_LINK_VTABLE;links.destroy(token.field8,0);
   }
-  function body(){
+  function* body(){
    const status=goal.field34;goal.flag139=1;
    if(status===0){
     goal.flag138=1;goal.field44=25;const target=goal.field24;
@@ -89,9 +90,9 @@ export function createNativeGoalEmotionalExecution(world){
    const next=goal.field28;goal.field34=5;if(next===-1)return;
    const target=goal.field54,captured=actor.execution.field0;
    if(low(child(actor,captured,0x26c,target))){const other=goal.field24,live=actor.execution.field0;if(low(child(actor,live,0x7e4,other)))return;}
-   followup();
+   yield* followup();
   }
-  try{body();heap.releaseStackStorage(raw);}catch(error){
+  try{yield* body();heap.releaseStackStorage(raw);}catch(error){
    if(Number.isInteger(error?.nativeCode)){
     if(stage===0)links.destroy(second,0);
     if(stage===1)destroyFull(token);
@@ -103,5 +104,5 @@ export function createNativeGoalEmotionalExecution(world){
    throw error;
   }
  }
- return{execute,peerCommitted};
+ return{execute:(...args)=>runNativeSynchronousTask(executeTask(...args)),executeTask,peerCommitted};
 }

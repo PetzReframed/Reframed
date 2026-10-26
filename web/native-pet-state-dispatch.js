@@ -1,3 +1,22 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {createNativePetStateMate} from './native-pet-state-mate.js';
+import {createNativePetStatePreStalking} from './native-pet-state-pre-stalking.js';
+import {createNativePetStateCatFightResponse} from './native-pet-state-cat-fight-response.js';
+import {createNativePetStateCatFightInitiator} from './native-pet-state-cat-fight-initiator.js';
+import {createNativePetStateTurningToAngle} from './native-pet-state-turning-to-angle.js';
+import {createNativePetStateCatFightEnd} from './native-pet-state-cat-fight-end.js';
+import {createNativePetWrestleTransitions} from './native-pet-wrestle-transitions.js';
+import {createNativePetStateWrestling} from './native-pet-state-wrestling.js';
+import {createNativePetState21} from './native-pet-state21.js';
+import {createNativePetStateSnagHanging} from './native-pet-state-snag-hanging.js';
+import {createNativePetStateSnagPouncing} from './native-pet-state-snag-pouncing.js';
+import {createNativePetStateDropSprite} from './native-pet-state-drop-sprite.js';
+import {createNativePetStateCatStalking} from './native-pet-state-cat-stalking.js';
+import {createNativePetState63} from './native-pet-state63.js';
+import {createNativePetState8} from './native-pet-state8.js';
+import {createNativePetStateTripAndSkid} from './native-pet-state-trip-and-skid.js';
+import {createNativePetStateMaltoScript} from './native-pet-state-malto-script.js';
+import {createNativePetState62} from './native-pet-state62.js';
 import {createNativePetStateEnterBasket} from './native-pet-state-enter-basket.js';
 import {createNativePetStateInBasket} from './native-pet-state-in-basket.js';
 import {createNativePetState13} from './native-pet-state13.js';
@@ -43,7 +62,7 @@ export function createNativePetStateDispatch(world) {
   function state0(owner) {
     if (!low(owner.execution.flag3e0c) && !nil(shell(owner))) shell(owner);
   }
-  function inactive(owner, enter, exit) {
+  function* inactiveTask(owner, enter, exit) {
     //505320 constructs a zero-capacity temporary vector even on the null-case
     // fast return. The missing Case really skips the remaining behavior.
     const allocation = call('allocateNativePetConstruction', 0);
@@ -52,12 +71,12 @@ export function createNativePetStateDispatch(world) {
     catch(error) { if(Number.isInteger(error?.nativeCode)&&!nil(allocation))call('freeNativePetConstruction',allocation);throw error; }
     const absent = nil(ref.fieldc);
     createNativeReferenceLink(world).destroy(ref, 0);
-    if (!absent) return world.continueNativeInactiveState===undefined
-      ?createNativePetStateInactive(world).continueState(owner,enter,exit,allocation)
-      :call('continueNativeInactiveState', owner, enter, exit, allocation);
+    if (!absent) return yield* resolveNativeTaskResultTask(world.continueNativeInactiveState===undefined
+      ?createNativePetStateInactive(world).continueStateTask(owner,enter,exit,allocation)
+      :call('continueNativeInactiveState', owner, enter, exit, allocation));
     if (!nil(allocation)) call('freeNativePetConstruction', allocation);
   }
-  function locomotion(owner, enter, exit) {
+  function* locomotionTask(owner, enter, exit) {
     const s = owner.execution;
     if (low(enter)) {
       if (!low(v(owner, 0x310)) && s.field322c === 100 && s.field3228 === 100) v(owner, 0x3b4);
@@ -101,44 +120,71 @@ export function createNativePetStateDispatch(world) {
     }
     if (!low(exit)) {
       const result = {};
-      if (!low(v(owner, 0x4a0, result)) && (result.field0 & 1)) createNativePetState(owner, world).newState(4);
+      if (!low(v(owner, 0x4a0, result)) && (result.field0 & 1)) yield* createNativePetState(owner, world).newStateTask(4);
     }
   }
-  function dispatch(owner, machine, enter, exit) {
+  function* executeStateTask(implementation,name,...args){
+    const task=implementation[`${name}Task`];
+    return yield* resolveNativeTaskResultTask(task===undefined?implementation[name](...args):task(...args));
+  }
+  function* dispatchTask(owner, machine, enter, exit) {
     if (!known(owner?.execution?.field0)) throw new Error('Native pet state dispatch requires verified Pet receiver.');
     const index = machine.field4; // virtual45c is551fc0 for every original breed
     const registry = world?.getNativeActionRegistry === undefined ? getNativeActionRegistry(world) : call('getNativeActionRegistry');
     const descriptor = registry.field0[index];
     if (descriptor === null) return;
     if (descriptor === undefined) throw new Error(`Native state registry read outside initialized storage: ${index}.`);
-    if(descriptor.field0?.address===0x5be188)return createNativePetState11(world).execute(owner,enter,exit);
+    if(descriptor.field0?.address===0x5bf384)return yield* createNativePetStateMate(world).executeTask(owner,enter,exit);
+    if(descriptor.field0?.address===0x5bf130)return yield* executeStateTask(createNativePetState8(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5bf140)return yield* executeStateTask(createNativePetStateTripAndSkid(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5be108)return yield* executeStateTask(createNativePetStateMaltoScript(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5bdfac)return yield* executeStateTask(createNativePetStateDropSprite(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5bdd50)return yield* executeStateTask(createNativePetStatePreStalking(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5bdd60)return yield* executeStateTask(createNativePetStateCatStalking(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5bf704)return yield* executeStateTask(createNativePetState63(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5bf6f4)return yield* executeStateTask(createNativePetState62(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5be188)return yield* executeStateTask(createNativePetState11(world),'execute',owner,enter,exit);
     if (descriptor.field0?.address === 0x5bf354) return state0(owner);
-    if (descriptor.field0?.address === 0x5be128) return inactive(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5be138) return createNativePetStateExitDoor(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bdddc) return createNativePetStateEnterBasket(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bddfc) return createNativePetStateInBasket(world).execute40(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bde0c) return createNativePetStateInBasket(world).execute41(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bde1c) return createNativePetStateInBasket(world).execute42(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5be158) return createNativePetState13(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5be148) return createNativePetStateEnterDoor(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bf180) return locomotion(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5be0f8) return createNativePetStateAction(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bf314) return createNativePetStateOnLedge(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bf2d4) return createNativePetStateWallJump(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bf304) return createNativePetStateLedgeJump(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bf2c4) return createNativePetStateLedgeEntry(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bf150) return createNativePetStateTurn(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bf170) return createNativePetStateLocomotion(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5be198) return createNativePetStateCatMoment(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bdf4c) return createNativePetStateBounceDock(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bdf3c) return createNativePetStatePickup(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5bdf9c) return createNativePetStatePickupSprite(world).execute(owner, enter, exit);
-    if (descriptor.field0?.address === 0x5be1a8) return createNativePetStateLookAroundAtToys(world).execute(owner, enter, exit);
-    if(descriptor.field0?.address===0x5bdd70)return createNativePetStatePouncing(world).execute(owner,enter,exit);
+    if (descriptor.field0?.address === 0x5be128) return yield* inactiveTask(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5be138) return yield* executeStateTask(createNativePetStateExitDoor(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bdddc) return yield* executeStateTask(createNativePetStateEnterBasket(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bddfc) return yield* executeStateTask(createNativePetStateInBasket(world),'execute40',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bde0c) return yield* executeStateTask(createNativePetStateInBasket(world),'execute41',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bde1c) return yield* executeStateTask(createNativePetStateInBasket(world),'execute42',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5be158) return yield* executeStateTask(createNativePetState13(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5be148) return yield* executeStateTask(createNativePetStateEnterDoor(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bf180) return yield* locomotionTask(owner, enter, exit);
+    if (descriptor.field0?.address === 0x5be0f8) return yield* executeStateTask(createNativePetStateAction(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bf314) return yield* executeStateTask(createNativePetStateOnLedge(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bf2d4) return yield* executeStateTask(createNativePetStateWallJump(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bf304) return yield* executeStateTask(createNativePetStateLedgeJump(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bf2c4) return yield* executeStateTask(createNativePetStateLedgeEntry(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bf150) return yield* executeStateTask(createNativePetStateTurn(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bf170) return yield* executeStateTask(createNativePetStateLocomotion(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5be198) return yield* executeStateTask(createNativePetStateCatMoment(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bde5c) return yield* executeStateTask(createNativePetStateCatFightResponse(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bde4c) return yield* executeStateTask(createNativePetStateCatFightInitiator(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bde6c) return yield* executeStateTask(createNativePetStateCatFightEnd(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bf854) return yield* executeStateTask(createNativePetWrestleTransitions(world),'execute',owner, enter, exit,75);
+    if (descriptor.field0?.address === 0x5bf40c) return yield* executeStateTask(createNativePetWrestleTransitions(world),'execute',owner, enter, exit,78);
+    if (descriptor.field0?.address === 0x5bf834) return yield* executeStateTask(createNativePetStateWrestling(world),'execute',owner, enter, exit,73);
+    if (descriptor.field0?.address === 0x5bf844) return yield* executeStateTask(createNativePetStateWrestling(world),'execute',owner, enter, exit,74);
+    if (descriptor.field0?.address === 0x5bdf5c) return yield* executeStateTask(createNativePetState21(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bdf4c) return yield* executeStateTask(createNativePetStateBounceDock(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bdf3c) return yield* executeStateTask(createNativePetStatePickup(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bdf8c) return yield* executeStateTask(createNativePetStateTurningToAngle(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5bdf9c) return yield* executeStateTask(createNativePetStatePickupSprite(world),'execute',owner, enter, exit);
+    if (descriptor.field0?.address === 0x5be1a8) return yield* executeStateTask(createNativePetStateLookAroundAtToys(world),'execute',owner, enter, exit);
+    if(descriptor.field0?.address===0x5bdd90)return yield* executeStateTask(createNativePetStateSnagHanging(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5bdd80)return yield* executeStateTask(createNativePetStateSnagPouncing(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5bdd70)return yield* executeStateTask(createNativePetStatePouncing(world),'execute',owner,enter,exit);
     const pettingState=new Map([[0x5b9cb0,52],[0x5b9cc8,53],[0x5b9cd8,54],[0x5b9ce8,55]]).get(descriptor.field0?.address);
-    if(pettingState!==undefined){createNativePettingStates(owner,world).dispatchPettingState(pettingState,enter,exit);return;}
+    if(pettingState!==undefined){yield* createNativePettingStates(owner,world).dispatchPettingStateTask(pettingState,enter,exit);return;}
+    if(world.executeNativeStateVirtualTask!==undefined){return yield* resolveNativeTaskResultTask(call('executeNativeStateVirtualTask',descriptor,owner,enter,exit));}
     if (world.executeNativeStateVirtual === undefined) throw new Error(`Native pet state dispatch requires executeNativeStateVirtual for state ${index}, table0x${Number(descriptor.field0?.address).toString(16)}.`);
-    return call('executeNativeStateVirtual', descriptor, owner, enter, exit);
+    const result=call('executeNativeStateVirtual', descriptor, owner, enter, exit);
+    return yield* resolveNativeTaskResultTask(result);
   }
-  return { dispatch };
+  const dispatch=(...args)=>runNativeSynchronousTask(dispatchTask(...args));
+  return { dispatch, dispatchTask };
 }

@@ -1,3 +1,5 @@
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {createNativeEnchantedBoxDestruction} from './native-enchanted-box-destruction.js';
 import {createNativePetDestruction} from './native-pet-destruction.js';
 import {NATIVE_PET_CONSTRUCTION_VTABLES} from './native-pet-construction.js';
 import {runNativeSynchronousTask} from './native-runtime-continuation.js';
@@ -37,6 +39,7 @@ export function createNativeActorDeletion(world){
    if(isNativePictureFrameTable(table))return createNativeFamilyRoomPictureFrame(world).deleteActor(actor,flags,table);
    if(table===NATIVE_CASE_TABLES.root)return createNativeCaseDestruction(world).invoke(actor,table,slot,flags);
    if(table===NATIVE_MOUSE_SPRITE_TABLES.root)return createNativeMouseSpriteDestruction(world).invoke(actor,table,slot,flags);
+   if(isNativeEnchantedBoxTable(table))return createNativeEnchantedBoxDestruction(world).deleteActor(actor,flags,table);
    if(nativeFamilyRoomToyKind(table))return createNativeFamilyRoomToyDestruction(world).deleteActor(actor,flags,table);
    // Utility/Lair4eadc0, Hart4e85c0 and Banner4b3ee0 call the same
    //4e85f0 ->Alpo4a6bf0 body, then their own displaced head/free.

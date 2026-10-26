@@ -1,3 +1,6 @@
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {isNativeFootprintTable} from './native-footprint.js';
 import {createNativeAlpoGrabbed} from './native-alpo-grabbed.js';
 import {NATIVE_AREA_TABLES} from './native-area-construction.js';
@@ -42,7 +45,7 @@ export function createNativeToySceneMembership(world){
  function added(actor,scene){
   const s=actor.execution;if(world.invokeNativeToyAlpoAdded===undefined)baseScene(actor,scene,true);else if(!nil(s.field3c3c.fieldc))call('invokeNativeToyAlpoAdded',actor,scene);
   if(nil(s.field3c24)||!s.flag3666)return;
-  const get=index=>{const table=s.field0;if(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table))return s[`field${(0x3ac4+index*4).toString(16)}`];return call('invokeNativeToySceneVirtual',actor,table,0x18c,index);};
+  const get=index=>{const table=s.field0;if(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table))return s[`field${(0x3ac4+index*4).toString(16)}`];return call('invokeNativeToySceneVirtual',actor,table,0x18c,index);};
   if(get(4)!==-1||get(5)!==-1||scene.field10c===3)return;
   if(world.invokeNativeToySceneVirtual!==undefined)return call('invokeNativeToySceneVirtual',actor,s.field0,0x1f8);
   return refresh(actor);
@@ -55,10 +58,10 @@ export function createNativeToySceneMembership(world){
    const state=owner.execution,table=state.field0;
    if(world.invokeNativeToySceneVirtual!==undefined)return call('invokeNativeToySceneVirtual',owner,table,slot,...args);
    if(slot===0x1ac&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return; //4ad580 RET4
-   if(isNativeFootprintTable(table)||isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionBackgroundTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)){
+   if(isNativeEnchantedBoxTable(table)||nativeNurseryPropKind(table)||isNativeFootprintTable(table)||isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionBackgroundTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)){
     if(slot===0x28)return {field0:state.field140,field4:state.field144,field8:state.field148,fieldc:state.field14c};
     if(slot===0x2c)return createNativeAlpoDrawPoint(owner,world).setDrawRect(...args);
-    if(slot===0x1ac&&isNativeFootprintTable(table))return;
+    if(slot===0x1ac&&(nativeNurseryPropKind(table)||isNativeFootprintTable(table)))return;
     if(slot===0x1ac&&isNativeCaseTable(table))return createNativeCaseGeometry(world).update(owner,...args);
     if(slot===0x1ac&&nativeFamilyRoomBackgroundKind(table)){return createNativeFamilyRoomBackground(world).invoke(owner,table,slot,...args);}
     if(slot===0x1ac&&isNativeAdoptionBackgroundTable(table))return; //4ad580 RET4
@@ -73,7 +76,7 @@ export function createNativeToySceneMembership(world){
   const film=s.field3c24;s.flag3690=0;
   if(!nil(film)&&(((world.stepNativeToyFilmstrip435da0===undefined?createNativeFilmstripPlayback(world).step(film,rect):call('stepNativeToyFilmstrip435da0',film,rect))&255)!==0)){
    invoke(actor,0x2c,rect);
-   const cast=()=>{const host=s.field3b64;if(nil(host))return null;if(world.castNativeHost===undefined&&([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(host.field0)||isNativeAdoptionAreaTable(host.field0)||isNativeFamilyRoomAreaTable(host.field0)||isNativeEditorAreaTable(host.field0)))return null;let owner=actor;if(isNativeBreedHostVtable(host.field0)||host.field0===NATIVE_CASE_TABLES.host||host.field0===NATIVE_DOOR_TABLES.update){const heap=nativeRuntimeMemoryFor(host);owner=createNativeActorStorage(heap,heap.owner(host));}return call('castNativeHost',owner,host,'AlpoSprite');};
+   const cast=()=>{const host=s.field3b64;if(nil(host))return null;if(world.castNativeHost===undefined&&([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(host.field0)||isNativeAdoptionAreaTable(host.field0)||(isNativeFamilyRoomAreaTable(host.field0)||isNativeNurseryAreaTable(host.field0))||isNativeEditorAreaTable(host.field0)))return null;let owner=actor;if(isNativeBreedHostVtable(host.field0)||host.field0===NATIVE_CASE_TABLES.host||host.field0===NATIVE_DOOR_TABLES.update){const heap=nativeRuntimeMemoryFor(host);owner=createNativeActorStorage(heap,heap.owner(host));}return call('castNativeHost',owner,host,'AlpoSprite');};
    if(!nil(cast()))invoke(cast(),0x1ac,1);
   }
   return invoke(actor,0x1ac,0);
@@ -83,7 +86,7 @@ export function createNativeToySceneMembership(world){
   const s=actor.execution;
   if(world.invokeNativeToyAlpoRemoved===undefined)baseScene(actor,scene,false);else if(!nil(s.field3c2c.fieldc))call('invokeNativeToyAlpoRemoved',actor,scene,first,second);
   if(nil(s.field3c24)||!s.flag3666)return;
-  const invoke=(slot,...args)=>{const table=s.field0;if(slot===0x18c&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x1a0&&world.invokeNativeToySceneVirtual===undefined&&['pillow','brush'].includes(nativeFamilyRoomToyKind(table)))return createNativeAlpoGrabbed(world).invoke(actor,table,slot);if(slot===0x21c&&world.invokeNativeToySceneVirtual===undefined&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s.field3c2c.fieldc;return call('invokeNativeToySceneVirtual',actor,table,slot,...args);};
+  const invoke=(slot,...args)=>{const table=s.field0;if(slot===0x18c&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x1a0&&world.invokeNativeToySceneVirtual===undefined&&['pillow','brush'].includes(nativeFamilyRoomToyKind(table)))return createNativeAlpoGrabbed(world).invoke(actor,table,slot);if(slot===0x21c&&world.invokeNativeToySceneVirtual===undefined&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s.field3c2c.fieldc;return call('invokeNativeToySceneVirtual',actor,table,slot,...args);};
   if(invoke(0x18c,4)!==-1||invoke(0x18c,5)!==-1)return;
   let grabbed=false;
   if(!nil(invoke(0x21c))){
@@ -126,5 +129,5 @@ export function createNativeToySceneMembership(world){
   }else if(kind!=='brush')throw new Error('Native Family Room removal requires a canonical toy.');
   return removed(actor,scene,first,second);
  }
- return {added,removed,removedBall,removedFamily,refresh};
+ return {added,removed,removedBall,removedFamily,refresh,baseScene};
 }

@@ -34,7 +34,7 @@ export function createNativeCasePetAdmission(world){
   if(known(t)){
    if(slot===0x468)return call('initializeNativeBreedNormal',actor,...args);
    if(slot===0x8c8)return createNativePetActionMapping(world).invoke(actor,t,slot,...args);
-   if(slot===0&&getNativeBreedVtableEvidence(t)?.name==='B+W Shorthair.cat')return createNativePetDestruction(world).deletePet(actor,...args);
+   if(slot===0&&['B+W Shorthair.cat','Scottie.dog'].includes(getNativeBreedVtableEvidence(t)?.name))return createNativePetDestruction(world).deletePet(actor,...args);
   }
   return call('invokeUnknownNativeCasePetAdmissionVirtual',actor,t,slot,...args);
  }

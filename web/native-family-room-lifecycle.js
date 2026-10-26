@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeFamilyRoomBackgroundDestruction} from './native-family-room-background-destruction.js';
 import {createNativeDownloadAreaSound} from './native-download-area-sound.js';
 import {createNativeAreaUpdate} from './native-area-update.js';
@@ -14,10 +15,10 @@ export function createNativeFamilyRoomLifecycle(world){
  function enter(area){return world.enterNativeArea4aefd0===undefined?createNativeAreaActivation(world).enter(area):call('enterNativeArea4aefd0',area);}
  function exit(area){if(world.stopNativeDownloadAreaSound48c920===undefined)createNativeDownloadAreaSound(world).stop(area.fieldae8);else call('stopNativeDownloadAreaSound48c920',area.fieldae8);return world.exitNativeArea4af3c0===undefined?createNativeAreaActivation(world).exit(area):call('exitNativeArea4af3c0',area);}
  function clearBackground(area){for(const key of['fieldc6c','fieldc70','fieldc74','fieldc78','fieldc7c']){const actor=area[key];if(actor!==null&&actor!==0){createNativeFamilyRoomBackgroundDestruction(world).deleteActor(actor,1);area[key]=null;}}}
- function update(area,updateScenePhase){
+ function* updateTask(area,updateScenePhase){
   const byte=(p,o,value)=>{const memory=nativeRuntimeMemoryFor(p);if(!memory)throw Error('Native Family Room update requires real byte storage.');const b=memory.bytes(p);if(value===undefined)return b[o];b[o]=value;};
   const shell=call('getShlGlobals');byte(shell,1,1);
-  if(world.runNativeFamilyRoomBaseAreaUpdate===undefined)createNativeAreaUpdate(world,updateScenePhase).runUpdate(area);else call('runNativeFamilyRoomBaseAreaUpdate',area);
+  if(world.runNativeFamilyRoomBaseAreaUpdateTask!==undefined)yield* resolveNativeTaskResultTask(call('runNativeFamilyRoomBaseAreaUpdateTask',area));else if(world.runNativeFamilyRoomBaseAreaUpdate===undefined)yield* createNativeAreaUpdate(world,updateScenePhase).runUpdateTask(area);else yield* resolveNativeTaskResultTask(call('runNativeFamilyRoomBaseAreaUpdate',area));
   const captured=world.resetNativeFamilyRoomFilmstrip,reset=film=>captured===undefined?createNativeFilmstripPlayback(world).reset(film,0):captured.call(world,film,0),state=a=>a.execution??a;
   for(const offset of ['fieldc78','fieldc74']){
    const night=Number(byte(area.field690,0x14)===0),actor=area[offset],s=state(actor);if(night!==byte(actor,0x3c81)){byte(actor,0x3c81,night);reset(s.field3c24);}
@@ -42,5 +43,5 @@ export function createNativeFamilyRoomLifecycle(world){
   }
   return call('invokeUnknownNativeFamilyRoomLifecycle',area,table,slot,...args);
  }
- return{enter,exit,invoke,update};
+ return{enter,exit,invoke,update:(...args)=>runNativeSynchronousTask(updateTask(...args)),updateTask};
 }

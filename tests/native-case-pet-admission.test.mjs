@@ -1,3 +1,5 @@
+import {readFileSync,existsSync} from 'node:fs';
+import {createNativeBreedStartupValues} from '../web/native-breed-startup-values.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -96,3 +98,5 @@ test('timer reads old-shell timestamp after acquiring the destination shell',()=
  f.world.getShlGlobals=()=>{calls++;if(calls===2)return source;if(calls===3){source.field368=876;return destination;}return f.shell;};
  assert.equal(f.admit(),true);assert.equal(destination.field36c,876);assert.equal(source.field36c,undefined);
 });
+
+test('Scottie actual default admission destructor preserves initialization exception and releases ownership',async context=>{const path=(process.env.PETZ_GAME_DIR??'D:/Others/Petz 5')+'/Resource/Dogz/Scottie.dog';if(!existsSync(path)){context.skip('Original Scottie module required');return;}const f=fixture(),breed=await createNativeBreedStartupValues({},new Uint8Array(readFileSync(path)),f.world),error=Object.assign(Error('initialization'),{nativeCode:31});f.pet.execution.field0=breed.vtable;delete f.world.invokeNativeCasePetAdmissionVirtual;f.world.initializeNativeBreedNormal=()=>{throw error;};assert.throws(()=>f.admit(),e=>e===error);assert.equal(f.actor.execution.field3da8.fieldc,null);assert.throws(()=>f.heap.bytes(f.pet),/freed/);assert.throws(()=>f.heap.bytes(f.info),/freed/);assert.equal(f.heap.stackDiagnostics().frames,0);});

@@ -68,6 +68,7 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
   const cache = { field0: null, field4: 0, field8: 0 };
   let shell = null;
   const world = { ...heap.hostServices, ...provider.hostServices, stackCommands: source.commands,
+    getNativePetUpdateStackBytes: (_actor,n) => new Uint8Array(n).fill(0xa5),
     enablePrimaryActions: true,
     nextUnixTime: () => 123, nextRandom: () => { randomCounts.general++; return random.next(); }, getNativeNullSprite: () => null,
     resolveReferenceLinkHead: (actor, offset) => actor.execution[`field${offset.toString(16)}`],

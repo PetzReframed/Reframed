@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -38,7 +39,7 @@ export function createNativePetStatePouncing(world){
   if(current===v(actor,0x8b4,13))return v(actor,0x8c0,851);
   //4098f0 is the original RET-only diagnostic.
  }
- function execute(actor,enter,exit){
+ function* executeTask(actor,enter,exit){
   if(!known(actor?.execution?.field0))throw Error('Native pouncing requires verified Pet receiver.');
   const heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativePouncingStackBytes',actor,48);if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==48)throw Error('Native pouncing requires shared actor and48 automatic bytes.');
   const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),s=actor.execution,self=views.record(16,8),target=views.record(8,8),status=views.record(4,4),tmp=views.record(24,8),tmp2=views.record(32,8),projected=views.record(40,8);
@@ -67,10 +68,11 @@ export function createNativePetStatePouncing(world){
    }
    if(!low(exit)&&!low(v(actor,0x4a0,status))){
     if(s.field3068&4){const captured=s.field0,peer=s.field4b1c,ball=invoke(actor,captured,0xe8,20);if(low(invoke(actor,captured,0x38c,peer,ball,30))){const table=s.field0,target=s.field4b1c,node=invoke(actor,table,0xe8,20);invoke(actor,table,0x394,target,node,0,-1,0,1,0);v(s.field4b1c,0x274,actor);}}
-    if(status.field0&1){const manager=s.field3d50,result=s.field330c===s.field4b1c?3:4;if(manager.field0?.address===0x5bf1ec){manager.field14[0].field74=result;createNativePettingCleanup(actor,world).updateGoals(manager);}else call('callNativePetManagerVirtual',manager,0x5c,result);}
+    if(status.field0&1){const manager=s.field3d50,result=s.field330c===s.field4b1c?3:4;if(manager.field0?.address===0x5bf1ec){manager.field14[0].field74=result;(yield* resolveNativeTaskResultTask(createNativePettingCleanup(actor,world).updateGoalsTask(manager)));}else (yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,0x5c,result)));}
    }
    heap.releaseStackStorage(raw);
   }catch(e){if(Number.isInteger(e?.nativeCode))heap.releaseStackStorage(raw);throw e;}
  }
- return{execute,prepare,invoke};
+ const execute=(...args)=>runNativeSynchronousTask(executeTask(...args));
+ return{execute,executeTask,prepare,invoke};
 }

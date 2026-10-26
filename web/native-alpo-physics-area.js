@@ -1,3 +1,4 @@
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
@@ -40,7 +41,7 @@ export function createNativeAlpoPhysicsArea(world,actorVirtual){
   free(unusedAllocation);heap.releaseStackStorage(raw);
  }
  function invoke(area,table,slot,...args){
-  if(!isNativeFamilyRoomAreaTable(table)&&!isNativeAdoptionAreaTable(table))return call('invokeNativeAlpoPhysicsAreaVirtual',area,table,slot,...args);
+  if(!(isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table))&&!isNativeAdoptionAreaTable(table))return call('invokeNativeAlpoPhysicsAreaVirtual',area,table,slot,...args);
   if(slot===0xa4){if(typeof actorVirtual!=='function')throw Error('Native physics Area requires actor virtual dispatcher.');const actor=args[0];return actorVirtual(actor,actor.execution.field0,0x2c0,0);}
   if(slot===0xac)return ledges(area,...args);
   if(slot===0xc0)return surface.lowestHorizon(area.fieldc28,...args);

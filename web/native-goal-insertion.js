@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { createNativeGoalTokens, createNativeInteractionTokens,
@@ -67,7 +68,7 @@ export function createNativeGoalInsertion(actor, world) {
     }
     switch (offset) {
       case 0x0c: return slot(gm, 0);
-      case 0x10: return insert(gm, ...args);
+      case 0x10: return runNativeSynchronousTask(insertTask(gm, ...args));
       case 0x14: return cleanup.updateGoals(gm);
       case 0x1c: return tokens.initializeGoal(slot(gm, args[0]));
       case 0x20: return cleanup.copyGoal(gm, ...args);
@@ -76,6 +77,12 @@ export function createNativeGoalInsertion(actor, world) {
       case 0x38: return limitGoalPriority(gm, ...args);
       default: return invoke("callNativePetManagerVirtual", gm, offset, ...args);
     }
+  }
+  function* managerVirtualTask(gm,offset,...args){
+    if(object(object(gm,"manager").field0,"manager vtable").address!==0x5bf1ec)return yield* resolveNativeTaskResultTask(invoke("callNativePetManagerVirtual",gm,offset,...args));
+    if(offset===0x10)return yield* insertTask(gm,...args);
+    if(offset===0x14)return yield* cleanup.updateGoalsTask(gm);
+    return managerVirtual(gm,offset,...args);
   }
   function ownerVirtual(receiver, offset, ...args) {
     const identity = object(state(receiver).field0, "owner vtable"), table = identity.address;
@@ -99,6 +106,12 @@ export function createNativeGoalInsertion(actor, world) {
       case 0x2dc: return world.maybeAddPettingPauseGoal===undefined?createNativePetGoalPause(world).maybeAdd(receiver,...args):invoke("maybeAddPettingPauseGoal", receiver, ...args);
       default: return invoke("callNativePetGoalOwnerVirtual", receiver, offset, ...args);
     }
+  }
+  function* pauseTask(receiver,...args) {
+    const identity=object(state(receiver).field0,"owner vtable"),table=identity.address;
+    if(!isNativeBreedVtable(identity)&&table!==0x5b7e28&&table!==0x5b88c0&&table!==0x5b92d8)return yield* resolveNativeTaskResultTask(invoke("callNativePetGoalOwnerVirtual",receiver,0x2dc,...args));
+    if(world.maybeAddPettingPauseGoalTask!==undefined)return yield* resolveNativeTaskResultTask(invoke("maybeAddPettingPauseGoalTask",receiver,...args));
+    return yield* resolveNativeTaskResultTask(world.maybeAddPettingPauseGoal===undefined?createNativePetGoalPause(world).maybeAddTask(receiver,...args):invoke("maybeAddPettingPauseGoal",receiver,...args));
   }
   // Complete5201c0..52031b. Manager and token storage are reloaded at each
   // original use; the held sprite and owner table are captured once.
@@ -167,7 +180,7 @@ export function createNativeGoalInsertion(actor, world) {
     const end = (first + ((count - maximum) | 0)) | 0;
     for (let index = first; index < end; index++) managerVirtual(gm, 0x24, index, true);
   }
-  function insert(gm, input) {
+  function* insertTask(gm, input) {
     let replacedTemporary = false;
     if (boolean(ownerVirtual(owner(gm), 0x310), "owner +310") && read(input, "field38") !== 100) return;
     if (read(input, "field38") === 0) return;
@@ -216,8 +229,8 @@ export function createNativeGoalInsertion(actor, world) {
     managerVirtual(gm, 0x28);
     if (index !== 0) return;
     ownerVirtual(owner(gm), 0x2e0);
-    if (replacedTemporary && boolean(ownerVirtual(owner(gm), 0x2dc, read(slot(gm, 0), "field4")), "owner +2dc")) return;
-    managerVirtual(gm, 0x14);
+    if (replacedTemporary && boolean(yield* pauseTask(owner(gm), read(slot(gm, 0), "field4")), "owner +2dc")) return;
+    yield* managerVirtualTask(gm, 0x14);
   }
-  return { addGoal: (gm, input) => managerVirtual(gm, 0x10, input), interruptGoal, printGoals, adjustWillingness };
+  return { addGoalTask: (gm,input)=>managerVirtualTask(gm,0x10,input), addGoal: (gm, input) => managerVirtual(gm, 0x10, input), interruptGoal, printGoals, adjustWillingness };
 }

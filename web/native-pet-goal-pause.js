@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -44,7 +45,8 @@ export function createNativePetGoalPause(world){
   if(table?.address===0x5bf1ec){if(slot===0xc)return receiver.field14[0];if(slot===0x10)return createNativeGoalInsertion(actor,world).addGoal(receiver,...args);}
   return call('invokeUnknownNativePetGoalPauseManagerVirtual',actor,receiver,table,slot,...args);
  }
- function maybeAdd(actor,finishedId){
+ function* managerTask(actor,receiver,slot,...args){const table=receiver.field0;if(world.invokeNativePetGoalPauseManagerVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativePetGoalPauseManagerVirtual',actor,receiver,table,slot,...args));if(table?.address===0x5bf1ec&&slot===0x10)return yield* createNativeGoalInsertion(actor,world).addGoalTask(receiver,...args);return yield* resolveNativeTaskResultTask(call('invokeUnknownNativePetGoalPauseManagerVirtual',actor,receiver,table,slot,...args));}
+ function* maybeAddTask(actor,finishedId){
   const s=actor.execution,v=(slot,...args)=>child(actor,s.field0,slot,...args);
   if(finishedId===68||finishedId===51)return false;
   if(low(v(0x47c)))return false;
@@ -77,10 +79,12 @@ export function createNativePetGoalPause(world){
    second=argument(0x298,nullSprite());first=argument(0x2a8,nullSprite());
    const a=first,b=second;first=null;second=null;
    createNativeGoalTokens(actor,world).constructParameterizedGoal(token,chooseShort?51:68,chooseShort?75:99,a,b,-1,-1,-1);active=true;
-   manager(actor,s.field3d50,0x10,token);
+   yield* managerTask(actor,s.field3d50,0x10,token);
    active=false;cleanup.destroyGoal(token);heap.releaseStackStorage(raw);return true;
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(first)links.destroy(first,0);if(second)links.destroy(second,0);if(active)cleanup.destroyGoal(token);heap.releaseStackStorage(raw);}throw error;}
  }
  function invoke(actor,table,slot,...args){if(known(table)&&slot===0x2dc)return maybeAdd(actor,...args);return call('invokeUnknownNativePetGoalPauseVirtual',actor,table,slot,...args);}
- return{maybeAdd,child,invoke,hostServices:{maybeAddPettingPauseGoal:(actor,id)=>invoke(actor,actor.execution.field0,0x2dc,id)}};
+ const maybeAdd=(...args)=>runNativeSynchronousTask(maybeAddTask(...args));
+ function* invokeTask(actor,table,slot,...args){if(known(table)&&slot===0x2dc)return yield* maybeAddTask(actor,...args);return yield* resolveNativeTaskResultTask(call('invokeUnknownNativePetGoalPauseVirtual',actor,table,slot,...args));}
+ return{maybeAdd,maybeAddTask,child,invoke,invokeTask,hostServices:{maybeAddPettingPauseGoalTask:(actor,id)=>invokeTask(actor,actor.execution.field0,0x2dc,id),maybeAddPettingPauseGoal:(actor,id)=>invoke(actor,actor.execution.field0,0x2dc,id)}};
 }

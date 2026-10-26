@@ -1,3 +1,5 @@
+import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
@@ -72,8 +74,8 @@ export const NATIVE_BREED_STARTUP_SLOTS = Object.freeze({
 //foreign DLL address is insufficient, including ENV's preferred image address.
 const genericAlpoId = actor => {
   const table = actor?.execution?.field0;
-  if ((nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table)) return (signed(actor.execution.field3692) << 16) >> 16;
-  return table===NATIVE_MOUSE_SPRITE_TABLES.root ? 300 : isNativeCaseTable(table) ? 201 : nativeFamilyRoomBackgroundKind(table) ? 209 : isNativeLairTable(table) ? 208 : table===NATIVE_CURSOR_TABLES.root ? 100 : table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : table === NATIVE_UTILITY_SPRITE_VTABLES.root ? 211
+  if ((isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table)) return (signed(actor.execution.field3692) << 16) >> 16;
+  return table===NATIVE_MOUSE_SPRITE_TABLES.root ? 300 : isNativeCaseTable(table) ? 201 : (nativeFamilyRoomBackgroundKind(table)||nativeNurseryPropKind(table)) ? 209 : isNativeLairTable(table) ? 208 : table===NATIVE_CURSOR_TABLES.root ? 100 : table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : table === NATIVE_UTILITY_SPRITE_VTABLES.root ? 211
     : isNativeAdoptionSpriteTable(table) ? 200 : table === NATIVE_DOOR_TABLES.root ? 204 : null;
 };
 const fail = detail => { throw new Error(`Native breed dispatch requires ${detail}.`); };
@@ -138,7 +140,9 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
     getPrimaryActionWords: sharedBody((_actor, source) => nativeStackWords(source)),
     pushTransitionToNeutralPos: sharedBody((actor, target) => createNativeActionTransitions(actor, world).pushTransitionToNeutralPos(target)),
     dispatchPettingGoal: body((actor, id, token) => createNativePetGoalDispatch(world).dispatchPettingGoal(actor, id, token)),
+    dispatchPettingGoalTask: body((actor, id, token) => createNativePetGoalDispatch(world).dispatchPettingGoalTask(actor, id, token)),
     dispatchPettingPlan: body((actor, token) => createNativePetGoalDispatch(world).dispatchPettingPlan(actor, token)),
+    dispatchPettingPlanTask: body((actor, token) => createNativePetGoalDispatch(world).dispatchPettingPlanTask(actor, token)),
     invokeNativePetStateVirtual: (actor, table, slot, ...args) => createNativePetStateVirtuals(world).invoke(actor, table, slot, ...args),
     invokeNativeStateTargetVirtual: (actor, slot, ...args) => createNativePetStateVirtuals(world).target(actor, slot, ...args),
     getPetFrameUpdateTick: body(actor => {

@@ -1,0 +1,32 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeLnzPointerView as lnz} from './native-lnz-pointer-view.js';
+import {createNativeTextureOwnership,createNativeTextureStorage} from './native-texture-ownership.js';
+import {nativeLnzClothingPointerView as pointers,nativeLnzClothingPointerOwner as owner} from './native-lnz-clothing-construction.js';
+// GetMyTextureIndex488080..488222 and ByTextureIndex488230..488421.
+// Neither body installs EH cleanup: failed vector growth retains its prefix.
+export function createNativePhenotypeTextureLookup(world,invoke){
+ const nil=p=>p===null||p===0,ownership=createNativeTextureOwnership(world),call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native phenotype texture lookup requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native phenotype texture lookup requires synchronous ${n}.`);return r;},free=p=>call('freeNativePetConstruction',owner(p));
+ function frame(receiver,n,index,source,body){const h=nativeRuntimeMemoryFor(receiver),bytes=call('getNativePhenotypeTextureLookupStackBytes',n);if(!h||!(bytes instanceof Uint8Array)||bytes.length!==n)throw Error('Native phenotype texture lookup requires exact shared automatic bytes.');const raw=h.registerStackStorage(bytes),d=new DataView(bytes.buffer,bytes.byteOffset,n),arg=n-8,get=o=>d.getInt32(o,true),put=(o,v)=>d.setInt32(o,v,true),read=o=>h.readPointer(raw,o),write=(o,v)=>h.writePointer(raw,o,v),slot=(p,i)=>h.bytes(p,Math.imul(i,4),4);put(arg,index);write(arg+4,source);try{const result=body({h,raw,get,put,read,write,slot});h.releaseStackStorage(raw);return result;}catch(e){if(Number.isInteger(e?.nativeCode))h.releaseStackStorage(raw);throw e;}}
+ function initialize(p,count){const h=nativeRuntimeMemoryFor(p);if(count===0)return;h.bytes(p,0,(count<<2)>>>0).fill(0);for(let i=0;i<count;i++)h.writePointer(p,i*4,null);}
+ function copySlot(destination,source){ownership.copySlot(pointers(destination),0,pointers(source),0);}
+ function destroyRows(p,count){const rows=pointers(p);for(let i=0;i<count;i++)ownership.clearSlot(rows,i);}
+ function copyRows(destination,source,count,h){for(let i=0;i<count;i++)copySlot(h.bytes(destination,i*4,4),h.bytes(source,i*4,4));}
+ function missing(f,offset){const p=world.global6444a8;if(p===undefined)throw Error('Native phenotype texture lookup requires global6444a8.');const h=nativeRuntimeMemoryFor(p),b=h?h.bytes(p):p;if(!(b instanceof Uint8Array)||b.length<6)throw Error('Native phenotype texture lookup requires writable error buffer.');b.set([52,52,50,48,56,0]);world.global6696c0=4;const code=world.global6696c0;f.put(offset,code);throw Object.assign(Error('Native missing source texture44208.'),{nativeCode:f.get(offset)});}
+ function byBall(receiver,index,source){return frame(receiver,24,index,source,f=>{const{h,get,put,read,write,slot}=f;write(8,receiver);if(index>=0){const source=lnz(read(20)),texture=source.field8dc[index].field0,table=receiver.field0;if(typeof invoke!=='function')throw Error('Native phenotype texture lookup requires virtual48 dispatcher.');return invoke(receiver,table,0x48,texture,source);}if(receiver.field8d8!==0)return 0;
+  let sourceSlot=slot(lnz(read(20)).field8cc.field0,0);write(12,sourceSlot);if(nil(h.readPointer(sourceSlot,0)))missing(f,20);const vector=receiver.field8cc,wanted=(vector.field4+1)|0,capacity=vector.field8;
+  if(wanted>capacity){const doubled=capacity<<1;put(0,doubled);put(4,wanted);put(16,1);const chosen=doubled<1?16:0,maximum=get(chosen),selected=wanted>maximum?4:chosen,growth=get(selected),old=vector.field0;write(20,old);vector.field8=growth;const fresh=call('allocateNativePetConstruction',(growth<<2)>>>0),count=vector.field4;vector.field0=fresh;initialize(fresh,count);const copied=vector.field4,oldBase=read(20),newBase=vector.field0;copyRows(newBase,oldBase,copied,h);if(copied>0)receiver=lnz(read(8));const destroyed=vector.field4,previous=read(20);destroyRows(previous,destroyed);const discarded=read(20);if(!nil(discarded)){free(discarded);write(20,null);}sourceSlot=read(12);}
+  const count=vector.field4,next=(count+1)|0;vector.field4=next;const output=slot(vector.field0,next-1);initialize(output,1);copySlot(output,sourceSlot);const old=receiver.field8d8;receiver.field8d8=(old+1)|0;return 0;
+ });}
+ const texture=p=>p instanceof Uint8Array?createNativeTextureStorage(p):p;
+ function same(first,second){if(first===second)return true;if(nil(first)||nil(second))return false;const a=texture(first),b=texture(second),bPath=b.field18,aPath=a.field18;if(call('compareNativeTexturePaths',aPath,bPath)!==0)return false;const prefix=p=>new DataView(p.field4.buffer,p.field4.byteOffset,p.field4.byteLength);if(prefix(a).getInt32(0,true)!==prefix(b).getInt32(0,true))return false;for(const key of['field8','fieldc','field10','field11c','field120'])if(a[key]!==b[key])return false;return true;}
+ function byTexture(receiver,index,source){return frame(receiver,20,index,source,f=>{const{h,get,put,read,write,slot}=f;if(index<0)return-1;source=lnz(source);let sourceSlot=slot(source.field8cc.field0,index);write(16,sourceSlot);if(nil(h.readPointer(sourceSlot,0)))missing(f,12);let found=(receiver.field8cc.field4-1)|0;for(;found>=0;found--){const base=receiver.field8cc.field0,sourceTexture=h.readPointer(sourceSlot,0),candidate=h.readPointer(base,found*4);if(same(candidate,sourceTexture))return found;if(!nil(candidate)&&!nil(sourceTexture))sourceSlot=read(16);}
+  const vector=receiver.field8cc,wanted=(vector.field4+1)|0,capacity=vector.field8;if(wanted>capacity){const doubled=capacity<<1;put(4,doubled);put(8,wanted);put(0,1);const chosen=doubled<1?0:4,maximum=get(chosen),selected=wanted>maximum?8:chosen,growth=get(selected),old=vector.field0;vector.field8=growth;write(12,old);const fresh=call('allocateNativePetConstruction',(growth<<2)>>>0),count=vector.field4;vector.field0=fresh;initialize(fresh,count);const copied=vector.field4,oldBase=read(12),destination=vector.field0;copyRows(destination,oldBase,copied,h);const destroyed=vector.field4,discarded=read(12);destroyRows(discarded,destroyed);const live=read(12);if(!nil(live)){free(live);write(12,null);}}
+  const count=vector.field4,next=(count+1)|0;vector.field4=next;const output=slot(vector.field0,next-1);initialize(output,1);copySlot(output,read(16));const result=(receiver.field8cc.field4-1)|0,old=receiver.field8d8;receiver.field8d8=(old+1)|0;return result;
+ });}
+ return{byBall,byTexture};
+}
+
+
+
+
+

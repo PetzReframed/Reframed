@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import { isNativeBreedStateVtable } from "./native-breed-construction.js";
 import { createNativePetStateDispatch } from "./native-pet-state-dispatch.js";
 import { createNativeRawMemory } from "./native-raw-memory.js";
@@ -84,16 +85,17 @@ export function createNativePetState(actor, world) {
     return result;
   };
   let depth = 0, transitions = 0;
-  function bounded(work) {
+  const settle=resolveNativeTaskResultTask;
+  function* boundedTask(work) {
     if (depth === 0) transitions = 0;
     if (++transitions > NATIVE_PET_STATE_TRANSITION_LIMIT) {
       throw new Error("Native pet state transition budget exceeded.");
     }
     depth++;
-    try { return work(); } finally { depth--; }
+    try { return yield* work(); } finally { depth--; }
   }
-  function transition(requested, machine, dispatch) {
-    return bounded(() => {
+  function* transitionTask(requested, machine, dispatch) {
+    return yield* boundedTask(function* () {
       integer(requested, "state");
       if (!machine || typeof machine !== "object" || Array.isArray(machine)) {
         throw new Error("Native pet state requires an explicit stateMachine record.");
@@ -112,7 +114,7 @@ export function createNativePetState(actor, world) {
       if (entering) machine.flag40 = 0;
       machine.flag41 = 1;
       machine.field8 = requested;
-      dispatch(machine, 0, 1);
+      yield* settle(dispatch(machine, 0, 1));
       machine.flag41 = 0;
       if (entering) machine.flag40 = 1;
       for (let offset = 0x30; offset >= 0x10; offset -= 4) {
@@ -126,36 +128,37 @@ export function createNativePetState(actor, world) {
         const exit = unsigned(machine.flag41, "stateMachine.flag41", 255);
         const enter = unsigned(machine.flag40, "stateMachine.flag40", 255);
         machine.field4 = requested;
-        dispatch(machine, enter, exit);
+        yield* settle(dispatch(machine, enter, exit));
       } else {
         const milliseconds = unsigned(call("nextMilliseconds"), "milliseconds");
         const exit = unsigned(machine.flag41, "stateMachine.flag41", 255);
         machine.field34 = Math.floor(milliseconds / 17);
         machine.field4 = requested;
         machine.flag40 = 1;
-        dispatch(machine, 1, exit);
+        yield* settle(dispatch(machine, 1, exit));
       }
       machine.flag40 = 0;
     });
   }
-  function baseNewState(requested) {
-    return transition(requested, actor.stateMachine,
-      (machine, enter, exit) => dispatchState(machine, enter, exit));
+  function* baseNewStateTask(requested) {
+    return yield* transitionTask(requested, actor.stateMachine,
+      (machine, enter, exit) => dispatchStateTask(machine, enter, exit));
   }
-  function newGlobalState(requested, machine = actor.execution.field3d48) {
+  function* newGlobalStateTask(requested, machine = actor.execution.field3d48) {
     if (!machine || typeof machine !== "object" || Array.isArray(machine)) {
       throw new Error("Native pet state requires the global state machine.");
     }
     if (machine?.field0 !== NATIVE_GLOBAL_PET_STATE_MACHINE_VTABLE) {
-      return call("newPetGlobalState", actor, machine, requested);
+      return yield* settle(call(world.newPetGlobalStateTask===undefined?"newPetGlobalState":"newPetGlobalStateTask", actor, machine, requested));
     }
-    return transition(requested, machine, dispatchGlobal);
+    return yield* transitionTask(requested, machine, dispatchGlobalTask);
   }
-  function newState(requested) {
-    return bounded(() => {
+  function* newStateTask(requested) {
+    return yield* boundedTask(function* () {
       integer(requested, "state");
-      if (native && isNativeBreedStateVtable(actor.stateMachine?.field0) && world?.petStateMachineNewState === undefined) baseNewState(requested);
-      else call("petStateMachineNewState", actor, requested);
+      if (world?.petStateMachineNewStateTask !== undefined) yield* settle(call("petStateMachineNewStateTask", actor, requested));
+      else if (native && isNativeBreedStateVtable(actor.stateMachine?.field0) && world?.petStateMachineNewState === undefined) yield* baseNewStateTask(requested);
+      else yield* settle(call("petStateMachineNewState", actor, requested));
       if ([9, 10, 17, 34].includes(requested)) return;
       const state = actor.execution;
       if (integer(state.field31fc, "field31fc") === 0 &&
@@ -180,34 +183,37 @@ export function createNativePetState(actor, world) {
       }
     });
   }
-  function dispatchState(machine, enter, exit) {
-    if (native && isNativeBreedStateVtable(machine?.field0) && world?.dispatchPetState === undefined) return createNativePetStateDispatch(world).dispatch(actor, machine, enter, exit);
-    return call("dispatchPetState", actor, machine, enter, exit);
+  function* dispatchStateTask(machine, enter, exit) {
+    if (world?.dispatchPetStateTask !== undefined) return yield* settle(call("dispatchPetStateTask", actor, machine, enter, exit));
+    if (native && isNativeBreedStateVtable(machine?.field0) && world?.dispatchPetState === undefined) return yield* createNativePetStateDispatch(world).dispatchTask(actor, machine, enter, exit);
+    return yield* settle(call("dispatchPetState", actor, machine, enter, exit));
   }
-  function updateState() {
+  function* updateStateTask() {
     const machine = actor.stateMachine;
     if (!machine || typeof machine !== "object" || Array.isArray(machine)) {
       throw new Error("Native pet state requires an explicit stateMachine record.");
     }
     const exit = unsigned(machine.flag41, "stateMachine.flag41", 255);
     const enter = unsigned(machine.flag40, "stateMachine.flag40", 255);
-    dispatchState(machine, enter, exit);
+    yield* dispatchStateTask(machine, enter, exit);
   }
-  function updateGlobalState(machine = actor.execution.field3d48) {
+  function* updateGlobalStateTask(machine = actor.execution.field3d48) {
     if (!machine || typeof machine !== "object" || Array.isArray(machine)) {
       throw new Error("Native pet state requires the global state machine.");
     }
     const exit = unsigned(machine.flag41, "global stateMachine.flag41", 255);
     const table = machine.field0;
     const enter = unsigned(machine.flag40, "global stateMachine.flag40", 255);
-    dispatchGlobal(machine, enter, exit, table);
+    yield* dispatchGlobalTask(machine, enter, exit, table);
   }
-  function dispatchGlobal(machine, enter, exit, table = machine.field0) {
+  function* dispatchGlobalTask(machine, enter, exit, table = machine.field0) {
+    if (world?.dispatchPetGlobalStateTask !== undefined) return yield* settle(call("dispatchPetGlobalStateTask", actor, machine, enter, exit, table));
     if (world?.dispatchPetGlobalState !== undefined ||
         (table !== NATIVE_GLOBAL_PET_STATE_MACHINE_VTABLE && table !== NATIVE_STATE_MACHINE_VTABLE)) {
-      call("dispatchPetGlobalState", actor, machine, enter, exit, table);
+      yield* settle(call("dispatchPetGlobalState", actor, machine, enter, exit, table));
     }
     // Both original +4 slots are 559cd0, an actual RET 8 (not trait updates).
   }
-  return { newState, baseNewState, updateState, updateGlobalState, newGlobalState };
+  const newState=(...args)=>runNativeSynchronousTask(newStateTask(...args)),baseNewState=(...args)=>runNativeSynchronousTask(baseNewStateTask(...args)),updateState=(...args)=>runNativeSynchronousTask(updateStateTask(...args)),updateGlobalState=(...args)=>runNativeSynchronousTask(updateGlobalStateTask(...args)),newGlobalState=(...args)=>runNativeSynchronousTask(newGlobalStateTask(...args));
+  return { newState, baseNewState, updateState, updateGlobalState, newGlobalState, newStateTask, baseNewStateTask, updateStateTask, updateGlobalStateTask, newGlobalStateTask };
 }

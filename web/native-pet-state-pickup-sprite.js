@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -33,15 +34,15 @@ export function createNativePetStatePickupSprite(world){
   return call('invokeUnknownNativePickupSpriteStateVirtual',actor,table,slot,...args);
  }
  const child=(actor,slot,...args)=>invoke(actor,actor.execution.field0,slot,...args);
- function goal(actor,slot,...args){
+ function* goalTask(actor,slot,...args){
   const manager=actor.execution.field3d50;
-  if(world.callNativePetManagerVirtual!==undefined||manager.field0?.address!==0x5bf1ec)return call('callNativePetManagerVirtual',manager,slot,...args);
+  if(world.callNativePetManagerVirtual!==undefined||manager.field0?.address!==0x5bf1ec)return (yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,slot,...args)));
   if(slot===0xc)return manager.field14[0];
   manager.field14[0].field74=args[0];
-  if(manager.field0?.address===0x5bf1ec)return createNativePettingCleanup(actor,world).updateGoals(manager);
-  return call('callNativePetManagerVirtual',manager,0x14);
+  if(manager.field0?.address===0x5bf1ec)return (yield* resolveNativeTaskResultTask(createNativePettingCleanup(actor,world).updateGoalsTask(manager)));
+  return (yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,0x14)));
  }
- function execute(actor,enter,exit){
+ function* executeTask(actor,enter,exit){
   if(!known(actor?.execution?.field0))fail('verified Pet receiver');
   const heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativePickupStateStackBytes',actor,32);
   if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==32)fail('shared actor and32 automatic bytes');
@@ -55,13 +56,13 @@ export function createNativePetStatePickupSprite(world){
      if(count>0){const registry=world.global66a85c,owner=nativeRuntimeMemoryFor(registry);if(!owner)fail('global actor registry storage');
       for(let i=0;i<count;i++){const candidate=owner.readPointer(registry,i*4);if((candidate.execution.field3694&65535)===id){found=owner.readPointer(registry,i*4);break;}}
      }
-     if(s.field4b1c===found&&goal(actor,0xc).field44!==35)s.field4b30=77;
+     if(s.field4b1c===found&&(yield* resolveNativeTaskResultTask(goalTask(actor,0xc))).field44!==35)s.field4b30=77;
     }
     child(actor,0x8b8,s.field4b30);
    }
    if(!low(exit)&&!low(child(actor,0x4a0,status))){
     if(s.field3068&4){
-     if(low(child(actor,0x138))&&child(s.field4b1c,0x18c,8)>=30){child(s.field4b1c,0x274,actor);goal(actor,0x5c,4);heap.releaseStackStorage(raw);return;}
+     if(low(child(actor,0x138))&&child(s.field4b1c,0x18c,8)>=30){child(s.field4b1c,0x274,actor);(yield* resolveNativeTaskResultTask(goalTask(actor,0x5c,4)));heap.releaseStackStorage(raw);return;}
      if(s.field4b2c!==null&&s.field4b2c!==0){
       createNativeSceneMembership(world).addToCurrent(world.global66a810,s.field4b1c,-1);
       child(actor,0xf8,v.record(0,8),s.field3cc0);
@@ -78,10 +79,11 @@ export function createNativePetStatePickupSprite(world){
       }
      }
     }
-    if(status.field0&1){const target=s.field4b1c;goal(actor,0x5c,s.field330c===target||s.field3ef4===target||s.flag4b88!==0?3:4);}
+    if(status.field0&1){const target=s.field4b1c;(yield* resolveNativeTaskResultTask(goalTask(actor,0x5c,s.field330c===target||s.field3ef4===target||s.flag4b88!==0?3:4)));}
    }
    heap.releaseStackStorage(raw);
   }catch(e){if(Number.isInteger(e?.nativeCode))heap.releaseStackStorage(raw);throw e;}
  }
- return{execute};
+ const execute=(...args)=>runNativeSynchronousTask(executeTask(...args));
+ return{execute,executeTask};
 }

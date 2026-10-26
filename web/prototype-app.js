@@ -6,6 +6,7 @@ import { traceAction } from "./script-trace.js";
 import { SoundPreview, resumeSoundContext, resolveSound } from "./audio.js";
 import { createTransitionModel } from "./transitions.js";
 import { SimulationClock } from "./simulation-clock.js";
+import { prototypeControlAllowed } from "./prototype-ui-availability.js";
 
 const $ = (id) => {
   const element = document.getElementById(id);
@@ -169,7 +170,7 @@ async function loadToolboxArt() {
 function initializeGameMenus() {
   const bar = $("game-menubar");
   const overlay = $("game-menu-overlay");
-  const triggers = [...bar.querySelectorAll("button")];
+  const triggers = [...bar.querySelectorAll("button")].filter(prototypeControlAllowed);
   const importTrigger = $("game-import-from");
   const importMenu = $("game-import-items");
   const placements = {
@@ -205,7 +206,7 @@ function initializeGameMenus() {
   let finish = null;
   let closing = false;
   const items = () => [...(importMenu.hidden ? $(current.getAttribute("aria-controls")) : importMenu).children]
-    .filter(item => item.matches("[role^='menuitem']") && !item.hidden && !item.matches(":disabled"));
+    .filter(item => prototypeControlAllowed(item) && item.matches("[role^='menuitem']") && !item.hidden && !item.matches(":disabled"));
   const selectTrigger = trigger => {
     for (const button of triggers) button.tabIndex = button === trigger ? 0 : -1;
   };
@@ -220,6 +221,7 @@ function initializeGameMenus() {
     panel.style.maxHeight = `${Math.max(0, roomRect.bottom - menuBottom)}px`;
   };
   const showMenu = (trigger, last = false) => {
+    if (!prototypeControlAllowed(trigger)) return;
     importMenu.hidden = true;
     importTrigger.setAttribute("aria-expanded", "false");
     current = trigger;
@@ -233,6 +235,7 @@ function initializeGameMenus() {
     (last ? items().at(-1) : items()[0])?.focus();
   };
   const setImportOpen = open => {
+    if (open && !prototypeControlAllowed(importTrigger)) return;
     importMenu.hidden = !open;
     importTrigger.setAttribute("aria-expanded", String(open));
     positionMenu();
@@ -244,6 +247,7 @@ function initializeGameMenus() {
     finish(command);
   };
   const openMenu = async (trigger, last = false) => {
+    if (!prototypeControlAllowed(trigger)) return;
     if (closing) return;
     if (current) {
       showMenu(trigger, last);
@@ -258,7 +262,7 @@ function initializeGameMenus() {
       command = await withPlayroomModal(overlay, overlay,
         () => {
           if (!current) showMenu(trigger, last);
-          return overlay.contains(document.activeElement) ? document.activeElement : items()[0];
+          return overlay.contains(document.activeElement) ? document.activeElement : (items()[0] ?? trigger);
         }, () => closeMenu(), () => closed, undefined, [bar]);
     } finally {
       for (const button of triggers) {

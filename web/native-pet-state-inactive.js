@@ -1,3 +1,4 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
@@ -36,7 +37,7 @@ export function createNativePetStateInactive(world){
   if(slot===0x3b0)return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
   return createNativePetStateLocomotion(world).invoke(actor,table,slot,...args);
  }
- function continueState(actor,enter,exit,initialAllocation){
+ function* continueStateTask(actor,enter,exit,initialAllocation){
   const heap=nativeRuntimeMemoryFor(actor);if(!heap)fail('shared actor');
   const bytes=call('getNativeInactiveStateStackBytes',actor,56);if(!(bytes instanceof Uint8Array)||bytes.length!==56)fail('56 automatic bytes');
   const raw=heap.registerStackStorage(bytes),s=actor.execution,views=createNativeHeapRecordViews(heap,raw),view=(offset,size,pointers=[])=>{for(let n=offset;n<offset+size;n+=4)views.pointers.delete(n);for(const n of pointers)views.pointers.add(offset+n);return views.record(offset,size);};
@@ -67,7 +68,7 @@ export function createNativePetStateInactive(world){
   const mid=(a,b)=>{const sum=(a+b)|0;return ((sum-(sum>>31))|0)>>1;};
   function clip(state,r,configure){if(configure){state.flag32a0=1;state.field32a4=-32000;state.field32b8=0;}state.field32a8=r.field0;state.field32b0=r.field8;state.field32ac=r.field4;state.field32b4=r.fieldc;}
   function queue(table,ball,x,y){const model=invoke(actor,table,0xe8,ball);invoke(actor,table,0x90,0x40000039,0,2000,0x4000003a,0,0,0x40000004,model,x,y,0x40000063);}
-  function body(){
+  function* bodyTask(){
    candidate=select(28,initialAllocation,true);if(nil(candidate))return;
    if(low(enter))s.field4b68=0;if(low(exit))return;s.field4b68=(s.field4b68+1)|0;
    if(s.field4b68===2){const door=select(12);if(!nil(door))addToDoor(door);}
@@ -97,9 +98,10 @@ export function createNativePetStateInactive(world){
    if(x!==s.field4b70||y!==s.field4b74){const point=view(0,8);v(0x318,point,actor);const dx=(x-s.field4b70)|0,dy=(y-s.field4b74)|0,newX=(point.field0+dx)|0,newY=(point.field4+dy)|0;point.field0=newX;point.field4=newY;v(0x38,view(12,8),newX,newY);clip(s,r,false);s.field4b70=mid(r.field8,r.field0);s.field4b74=mid(r.fieldc,r.field4);}
    if(low(v(0x4a0,event)))return;
    if(s.flag4b88&&(s.field3068&8)&&!linkedEntrance){if(world.openNativeDoor4e7ce0!==undefined)call('openNativeDoor4e7ce0',candidate,1,1);else createNativeDoorOpening(world).open(candidate,1,1);}
-   if(event.field0&1){if(linkedEntrance)v(0x8b8,137);else createNativePetState(actor,world).newState(s.flag4b88?16:15);}
+   if(event.field0&1){if(linkedEntrance)v(0x8b8,137);else (yield* resolveNativeTaskResultTask(createNativePetState(actor,world).newStateTask(s.flag4b88?16:15)));}
   }
-  try{body();heap.releaseStackStorage(raw);}catch(e){if(native(e)){for(let i=active.length-1;i>=0;i--)if(active[i].live)retire(active[i]);heap.releaseStackStorage(raw);}throw e;}
+  try{(yield* resolveNativeTaskResultTask(bodyTask()));heap.releaseStackStorage(raw);}catch(e){if(native(e)){for(let i=active.length-1;i>=0;i--)if(active[i].live)retire(active[i]);heap.releaseStackStorage(raw);}throw e;}
  }
- return{continueState,invoke};
+ const continueState=(...args)=>runNativeSynchronousTask(continueStateTask(...args));
+ return{continueState,continueStateTask,invoke};
 }

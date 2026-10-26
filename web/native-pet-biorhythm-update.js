@@ -1,4 +1,6 @@
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetProximityBiorhythm} from './native-pet-proximity-biorhythm.js';
+import {createNativePetPeerRelationshipUpdate} from './native-pet-peer-relationship-update.js';
 import {createNativePetBiorhythmGoals} from './native-pet-biorhythm-goals.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
@@ -86,6 +88,7 @@ export function createNativePetBiorhythmUpdate(world) {
   function invoke(actor,table,slot,...args){
     if(world.invokeNativeBiorhythmVirtual!==undefined)return call('invokeNativeBiorhythmVirtual',actor,table,slot,...args);
     if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address??table)){
+      if(slot===0x59c)return createNativePetPeerRelationshipUpdate(world).update(actor,...args);
       if(slot===0x610)return createNativePetProximityBiorhythm(world,traitVirtual).invoke(actor,table,slot,...args);
       if(slot===0x2d8)return createNativePetBiorhythmGoals(world).invoke(actor,table,slot,...args);
       if(slot===0x908)return createNativePetStateLocomotion(world).invoke(actor,table,slot,...args);
@@ -108,7 +111,7 @@ export function createNativePetBiorhythmUpdate(world) {
     catch(e){if(Number.isInteger(e?.nativeCode))destroy();throw e;}
     destroy();
   }
-  function handleBiorhythms(actor){
+  function* handleBiorhythmsTask(actor){
     const s=actor.execution;
     const trait=(index,slot,...args)=>{const t=nativePetzInfoTraits(s.field4b64.field9b0.field0)[index];return traitVirtual(t,t.field0,slot,...args);};
     const v=(slot,...args)=>invoke(actor,s.field0,slot,...args);
@@ -130,10 +133,10 @@ export function createNativePetBiorhythmUpdate(world) {
     if(!nil(v(0x908))&&low(v(0x908).flag17))return;
     const manager=s.field3d50;s.field3e40=200;const table=manager.field0;
     const second=nullSprite(),first=nullSprite();
-    if(world.invokeNativeBiorhythmManagerVirtual===undefined)createNativeGoalManagerRequest(world).invoke(actor,s.field3d50,table,0x3c,1,-1,first,second,0);
-    else call('invokeNativeBiorhythmManagerVirtual',actor,s.field3d50,table,0x3c,1,-1,first,second,0);
+    if(world.invokeNativeBiorhythmManagerVirtual===undefined)yield* createNativeGoalManagerRequest(world).invokeTask(actor,s.field3d50,table,0x3c,1,-1,first,second,0);
+    else yield* resolveNativeTaskResultTask(call('invokeNativeBiorhythmManagerVirtual',actor,s.field3d50,table,0x3c,1,-1,first,second,0));
     const shell=call('getShell');const chance=!nil(shell)&&low(call('getShell').flag2b)?25:15;
-    if(low(v(0x2b8,chance)))v(0x2d8);
+    if(low(v(0x2b8,chance)))yield* invokeTask(actor,s.field0,0x2d8);
     const captured=s.field0;s.flag4a74=0;
     if(low(invoke(actor,captured,0x2b8,1))&&low(v(0x2b8,30)))s.flag3e35=1;
     if(integer(call('getShell').field274)===0&&low(v(0x2b8,5))){const t=s.field0;if(!('global66a338' in world))fail('global66a338');const cursor=world.global66a338;invoke(actor,t,0x790,51,nullSprite(),cursor);}
@@ -141,5 +144,7 @@ export function createNativePetBiorhythmUpdate(world) {
     if(v(0x72c,actor,2)<10||v(0x72c,actor,1)<10){v(0x418,actor,0,3);v(0x418,actor,2,3);v(0x41c,actor,1,3);}
     if(v(0x414,actor,11)===100){trait(5,16,100);trait(3,16,100);v(0x610,1);}
   }
-  return {invoke,traitVirtual,handleBiorhythms,updateTrait,setTrait,updatePersonality,hostServices:{handleBiorhythms}};
+  function* invokeTask(actor,table,slot,...args){if(world.invokeNativeBiorhythmVirtual===undefined&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address??table))&&slot===0x2d8)return yield* createNativePetBiorhythmGoals(world).invokeTask(actor,table,slot,...args);return yield* resolveNativeTaskResultTask(invoke(actor,table,slot,...args));}
+  const handleBiorhythms=(...args)=>runNativeSynchronousTask(handleBiorhythmsTask(...args));
+  return {invoke,invokeTask,traitVirtual,handleBiorhythms,handleBiorhythmsTask,updateTrait,setTrait,updatePersonality,hostServices:{handleBiorhythms,handleBiorhythmsTask}};
 }

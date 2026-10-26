@@ -1,3 +1,4 @@
+import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
@@ -59,7 +60,7 @@ export function createNativeAreaInitialization(world) {
   }
   function invoke(area, table, slot, ...args) {
     if (world.invokeNativeAreaInitializationVirtual !== undefined) return call('invokeNativeAreaInitializationVirtual', area, table, slot, ...args);
-    if (![NATIVE_AREA_TABLES.root, NATIVE_AREA_TABLES.crib, NATIVE_DOWNLOAD_AREA_TABLES.root].includes(table) && !isNativeAdoptionAreaTable(table) && !isNativeFamilyRoomAreaTable(table)) {
+    if (![NATIVE_AREA_TABLES.root, NATIVE_AREA_TABLES.crib, NATIVE_DOWNLOAD_AREA_TABLES.root].includes(table) && !isNativeAdoptionAreaTable(table) && !(isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table))) {
       return call('invokeUnknownNativeAreaInitializationVirtual', area, table, slot, ...args);
     }
     if (slot === 0x60) return maximumPosition(area, ...args);

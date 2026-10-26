@@ -1,3 +1,5 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
 // Added-ball copier472880..472949 and texture fixup46e5e0..46e6c6.
 // Executable SHA256908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Full-byte/callsite evidence: tests/test_native_lnz_added_balls.py.
@@ -5,7 +7,7 @@
 // Canonical LnZ backing: field15110 is a flattened Int32Array of fourteen
 // DWORDs per definition. Scalar destination arrays are Int32Array. field8dc
 // contains live 0x14 records {field0:texture,field4:byte,field8:paintVector};
-// paintVector={field0:Array of 0x90 records,field4:count,field8:capacity}.
+// paintVector={field0:shared backing or Array of0x90 records,field4:count,field8:capacity}.
 // Texture pointers are field8cc.field0. Nonnegative indices address allocated
 // slots directly, irrespective of field8cc.field4. Paint texture is field34.
 //
@@ -66,7 +68,8 @@ export function createNativeLnzAddedBalls(world) {
     for (let ball = 0; ball < total; ball++) {
       const paints = record(rowAt(rows, ball).field8, "paint vector");
       for (let entry = 0; entry < signed(paints.field4); entry++) {
-        const paint = record(slot(paints.field0, entry, "paint records", Array)[entry], "paint record");
+        const storage=paints.field0,heap=nativeRuntimeMemoryFor(storage);
+        let paint;if(heap){const owner=heap.owner(storage),offset=heap.bytes(storage).byteOffset-heap.bytes(owner).byteOffset+entry*0x90;paint=createNativeHeapRecordViews(heap,owner).record(offset,0x90);}else paint=record(slot(storage,entry,"paint records",Array)[entry],"paint record");
         const texture = signed(paint.field34);
         if (texture >= 0 && missingTexture(texture)) paint.field34 = -1;
       }

@@ -1132,3 +1132,8 @@ test("default433b80 collection is reused with reset, text, RNG and actual parser
   assert.equal(f.lnz.field8b0.field104, 9);
   assert.equal(f.lnz.field4, 1);
 });
+
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+test('available groups reads shared paint rows at base/interior storage and preserves every owner byte',()=>{
+ for(const offset of [0,12]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),base=heap.hostServices.allocateNativePetConstruction(offset+0x120),raw=heap.bytes(base,offset,0x120),data=new DataView(raw.buffer,raw.byteOffset,raw.length);data.setInt32(0x48,4,true);data.setInt32(0xd8,7,true);const before=raw.slice(),lnz={field8:1,field10:0,fieldf7d4:Int32Array.of(2),field8dc:[{field8:{field0:raw,field4:2,field8:2}}],fieldffd8:new Int32Array(15)};createNativeLnzLoading({}).availableGroups(lnz);assert.equal(lnz.fieldffd4,12);assert.deepEqual([...lnz.fieldffd8],[0,1,3,5,6,8,9,10,11,12,13,14,-1,-1,-1]);assert.deepEqual(raw,before);}
+});

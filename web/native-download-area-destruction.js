@@ -1,3 +1,4 @@
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeLedgeDestruction} from './native-ledge-destruction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES} from './native-download-area-construction.js';
@@ -12,6 +13,9 @@ export function createNativeDownloadAreaDestruction(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native DownloadArea destruction requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native DownloadArea destruction requires synchronous ${name}.`);return result;};
  const use=(name,fallback,...args)=>world[name]===undefined?fallback(...args):call(name,...args),nil=value=>value===null||value===0;
  function banner(area){area.fieldc18.field0=NATIVE_DOWNLOAD_AREA_BANNER_BASE_TABLE;const allocation=area.fieldc1c;if(!nil(allocation)){call('freeNativePetConstruction',allocation);area.fieldc1c=null;}}
+ // A ledge may have been published as raw storage before its constructor view.
+ // Decorate that canonical pointer, preserving self-link identity and interior offset.
+ function ledgeView(heap,target){if(!(target instanceof Uint8Array))return target;const owner=heap.owner(target),offset=heap.bytes(target).byteOffset-heap.bytes(owner).byteOffset,views=createNativeHeapRecordViews(heap,owner);for(const n of[0,4,8,0x1c])views.pointers.add(offset+n);const view=views.record(offset,48);for(let n=0;n<48;n+=4){const key='field'+n.toString(16);if(!Object.getOwnPropertyDescriptor(target,key))Object.defineProperty(target,key,{get:()=>view[key],set:value=>{view[key]=value;}});}return target;}
  const sound=area=>use('destroyNativeDownloadAreaSound',s=>createNativeAlpoEventSound(world).destroy(s),area.fieldae8);
  const base=area=>use('destroyNativeDownloadAreaBase',a=>createNativeAreaConstruction(world).destroyConstructed(a),area);
  function destroy(area){
@@ -21,7 +25,7 @@ export function createNativeDownloadAreaDestruction(world){
   let state=2;
   try{
    const count=area.field65c,storage=area.field658;
-   for(let i=0;i<count;i++){const target=heap.readPointer(storage,i*4);if(!nil(target)){use('invokeNativeDownloadAreaOwnedDestructor',(...args)=>createNativeLedgeDestruction(world).invoke(...args),target,target.field0,8,1);heap.writePointer(storage,i*4,null);}}
+   for(let i=0;i<count;i++){const pointer=heap.readPointer(storage,i*4);if(!nil(pointer)){const target=ledgeView(heap,pointer);use('invokeNativeDownloadAreaOwnedDestructor',(...args)=>createNativeLedgeDestruction(world).invoke(...args),target,target.field0,8,1);heap.writePointer(storage,i*4,null);}}
    const map=area.fieldc28;
    if(!nil(map)){
     const captured=map.field0;
