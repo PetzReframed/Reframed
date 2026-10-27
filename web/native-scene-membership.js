@@ -38,7 +38,7 @@ import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from "./native-alpo-construction.js"
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 import { createNativeSpriteBowl } from "./native-sprite-bowl.js";
-import { createNativeSpriteTreatBox } from "./native-sprite-treat-box.js";
+import { createNativeSpriteTreatBox, isNativeTreatBoxModuleSlot } from "./native-sprite-treat-box.js";
 
 // 4c1fd0 Add/4c21c0 Remove, 4cda10 ordinals and reached41b990(flags2)
 // ->4c0c90 depth-first enumeration. Original full-body/effect pins in Python.
@@ -168,7 +168,8 @@ export function createNativeSceneMembership(world) {
     if (scene.field0===NATIVE_CASE_TABLES.host && offset===0x28) {
       //Case4e3f80 clears placement mode/adjective before base4a7e00.
       const invoke=(slot,...args)=>{const receiver=state(actor),table=receiver.field0;
-        if(table?.address===0x5bad18){if(slot===0x1c4)return receiver.field3b98;if(slot===0x1c8){receiver.field3b98=args[0];return;}if(slot===0x18c)return receiver[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x190){receiver[`field${(0x3ac4+args[0]*4).toString(16)}`]=args[1];return;}}
+        // Sprite_Door and every built toy module reach the same 4206c0..420700 bodies.
+        if(table?.address===0x5bad18||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table)){if(slot===0x1c4)return receiver.field3b98;if(slot===0x1c8){receiver.field3b98=args[0];return;}if(slot===0x18c)return receiver[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x190){receiver[`field${(0x3ac4+args[0]*4).toString(16)}`]=args[1];return;}}
         return call("invokeNativeSceneChildVirtual",actor,table,slot,...args);
       };
       if(invoke(0x1c4)===1)invoke(0x1c8,0);
@@ -205,6 +206,7 @@ export function createNativeSceneMembership(world) {
     const args = offset === 0x200 ? [scene, 0, 0] : [scene];
     if(world?.notifyNativeActorSceneMembership===undefined && nativeFamilyRoomToyKind(state(actor).field0)==='bowl' && (offset===0x1fc||offset===0x200)) return offset===0x1fc ? createNativeSpriteBowl(world).added(actor,scene) : createNativeSpriteBowl(world).removed(actor,scene); //494e90/494f30
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x1fc && (nativeFamilyRoomToyKind(state(actor).field0)||isNativePictureFrameTable(state(actor).field0)||nativeStarterToyKind(state(actor).field0)||nativeAdoptionBallKind(state(actor).field0))) return createNativeToySceneMembership(world).added(actor,scene);
+    if(world?.notifyNativeActorSceneMembership===undefined && offset===0x200 && isNativeTreatBoxModuleSlot(state(actor).field0,0x200)) return createNativeSpriteTreatBox(world).invoke(actor,state(actor).field0,0x200,...args); //Bacon and Spider Snacks module +200
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x200){
       if(nativeFamilyRoomToyKind(state(actor).field0)||isNativePictureFrameTable(state(actor).field0))return createNativeToySceneMembership(world).removedFamily(actor,...args);
       if(nativeStarterToyKind(state(actor).field0))return createNativeEdibleToySceneMembership(world).removed(actor,...args);

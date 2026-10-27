@@ -115,6 +115,7 @@ export function createNativePetSocialAwareness(world) {
     if(world.invokeNativePetSocialVirtual===undefined){
       if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,captured,slot,...args);
       if(slot===0x260||slot===0x270)return createNativeGoalTargetTypes(world).invoke(actor,captured,slot,...args);
+      if(slot===0x10&&!known(captured))return createNativeGoalTargetTypes(world).invoke(actor,captured,slot,...args); //hovered toy or prop: IsPet 4cfdb0/4b2670
       if(known(captured)){
         if(slot===0x35c)return createNativePetTargetGate(world).invoke(actor,captured,slot,...args);
         if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);

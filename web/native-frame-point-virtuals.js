@@ -7,6 +7,7 @@ import {isNativeCaseTable} from './native-case-construction.js';
 import {isNativeAlpoDrawPointTable} from './native-alpo-draw-point.js';
 import { nativeStarterToyKind } from './native-adoption-starter-toy-construction.js';
 import { nativeFamilyRoomToyKind } from './native-family-room-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { NATIVE_UTILITY_SPRITE_VTABLES } from './native-pet-utility-sprites.js';
 import { NATIVE_CURSOR_TABLES } from './native-cursor-construction.js';
@@ -36,7 +37,7 @@ export function createNativeFramePointVirtuals(world) {
   const known = knownFrameTable;
   const rectangles = new WeakMap();
   function invoke(actor, table, slot, ...args) {
-    if (!known(table) && !(slot===0x28&&(isNativeAlpoDrawPointTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root)) && !(slot===0x34&&(nativeFamilyRoomToyKind(table)||isNativeCaseTable(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||nativeNurseryPropKind(table)))) {
+    if (!known(table) && !(slot===0x28&&(isNativeAlpoDrawPointTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root)) && !(slot===0x34&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||nativeNurseryPropKind(table)))) {
       if (typeof world?.invokeUnknownNativeFramePointVirtual !== 'function') fail(`invokeUnknownNativeFramePointVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
       const result=world.invokeUnknownNativeFramePointVirtual(actor,table,slot,...args);
       if (result?.then) fail('synchronous owner virtual');

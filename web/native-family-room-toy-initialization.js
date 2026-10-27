@@ -8,7 +8,7 @@ import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativeOptionStorage} from './native-option-storage.js';
 import {createNativeSpriteBowl} from './native-sprite-bowl.js';
-import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
+import {createNativeSpriteTreatBox,isNativeTreatBoxModuleSlot} from './native-sprite-treat-box.js';
 export function createNativeFamilyRoomToyInitialization(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Family Room toy initialization requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Family Room toy initialization requires synchronous ${name}.`);return r;};
  function invoke(actor,table,slot,...args){
@@ -19,6 +19,7 @@ export function createNativeFamilyRoomToyInitialization(world){
    if(slot===0x2d8)return createNativeAdoptionStarterToyInitialization(world).initialize(actor,...args);
    if(slot===0x1f4)return createNativeAlpoInitialization(actor,world).initAlpoSprite(...args);
    if(slot===0x190){s[`field${(0x3ac4+Math.imul(args[0]|0,4)).toString(16)}`]=args[1]|0;return;}
+   if(isNativeTreatBoxModuleSlot(table,slot))return createNativeSpriteTreatBox(world).invoke(actor,table,slot,...args); //Bacon box module100015f0
    if(slot===0x2e0&&kind==='treat')return createNativeSpriteTreatBox(world).treatResources(actor); //module10001110
    if(slot===0x2e0){const api=createNativeToyResourceInitialization(world);return kind==='pillow'?api.pillow(actor,table):api.initialize(actor);}
    if(slot===0x2e4)return properties(actor,table,...args);

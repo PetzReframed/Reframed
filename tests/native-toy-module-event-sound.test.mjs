@@ -22,7 +22,7 @@ function fixture(container,{rolls=[],type=0,speed=0}={}){
 }
 test('module +2a8 bodies select by container; Fish Bone and Yarn Ball publish the 4a8ce0 thunk',()=>{
  for(const name of ['Milk Bottle','Bone','Rubber Star Ball','Hair Ball','Stick','Driftwood','Fish Bone','Yarn Ball'])assert.equal(isNativeToyModuleEventSoundTable({module:{container:`Toyz/${name}.toy`}}),true);
- assert.equal(isNativeToyModuleEventSoundTable({module:{container:'Toyz/Beach Ball.toy'}}),false);
+ assert.equal(isNativeToyModuleEventSoundTable({module:{container:'Toyz/Catz Plush.toy'}}),false);
  assert.equal(isNativeToyModuleEventSoundTable({address:0x5b3c18}),false);
 });
 test('Stick event0 pick-up plays rand%4+4 from its own list at frame 0x1c',()=>{
@@ -50,10 +50,10 @@ test('Milk, Bone, Rubber Star and Hair Ball module sounds keep their original id
  assert.deepEqual(run('Toyz/Hair Ball.toy',4,[4*3]),[['frame',0x28],['virtual',0x2ac],['rand'],['sound',0,1,0,100,0,0]]);
 });
 test('other events forward to the shared 4a8ce0 body inside the module frame',()=>{
- for(const [container,event] of [['Toyz/Milk Bottle.toy',2],['Toyz/Milk Bottle.toy',-1],['Toyz/Bone.toy',0],['Toyz/Rubber Star Ball.toy',0],['Toyz/Hair Ball.toy',2],['Toyz/Stick.toy',5],['Toyz/Fish Bone.toy',2]]){
+ for(const [container,event] of [['Toyz/Milk Bottle.toy',2],['Toyz/Milk Bottle.toy',-1],['Toyz/Bone.toy',0],['Toyz/Rubber Star Ball.toy',0],['Toyz/Hair Ball.toy',2],['Toyz/Stick.toy',5],['Toyz/Fish Bone.toy',2],['Toyz/Chewy Sneaker.toy',2],['Toyz/Leprechaun.toy',1],['Toyz/Green Flying Disk.toy',5],['Toyz/Beach Ball.toy',3]]){
   const f=fixture(container);assert.throws(()=>f.api.handle(f.actor,f.table,event,-1),/loader byte66a0c0/);
  }
- const f=fixture('Toyz/Beach Ball.toy');assert.throws(()=>f.api.handle(f.actor,f.table,1,-1),/verified module table/);
+ const f=fixture('Toyz/Catz Plush.toy');assert.throws(()=>f.api.handle(f.actor,f.table,1,-1),/verified module table/);
 });
 test('standard ball bodies: Tennis/Duo reuse Star, Jingle and Soccer play their own rolls, Circus forwards',()=>{
  const run=(container,event,rolls)=>{const f=fixture(container,{rolls});f.api.handle(f.actor,f.table,event,-1);return f.events;};

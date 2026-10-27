@@ -18,11 +18,14 @@ export function createNativeScriptAttachmentCore(world){
  const pet=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
  const known=t=>t===NATIVE_MOUSE_SPRITE_TABLES.root||pet(t)||t===T.root||nativeFamilyRoomToyKind(t)||isNativeCaseTable(t);
  const arrays=new WeakMap();
+ // Rows past the live count (or destroyed by a clear) keep stale +c words that
+ // may name freed sprites; native reconstructs them before use, so the canonical
+ // row is chosen without reading its contents (row 0 resolves to the raw owner).
  function rows(raw){
   if(Array.isArray(raw)||nil(raw))return raw;
   const heap=nativeRuntimeMemoryFor(raw),owner=heap.owner(raw);if(arrays.has(owner))return arrays.get(owner);
   const views=createNativeHeapRecordViews(heap,owner),result=[];
-  for(let offset=0;offset<heap.bytes(owner).length;offset+=16){for(const rel of[0,4,8,12])views.pointers.add(offset+rel);const row=views.record(offset,16),live=heap.resolvePointer(heap.token(row));result.push(live?.fieldc!==undefined?live:row);}
+  for(let offset=0;offset<heap.bytes(owner).length;offset+=16){for(const rel of[0,4,8,12])views.pointers.add(offset+rel);const row=views.record(offset,16),live=heap.resolvePointer(heap.token(row));result.push(live!==null&&typeof live==='object'&&!ArrayBuffer.isView(live)?live:row);}
   heap.bindView(result,owner);arrays.set(owner,result);return result;
  }
  const services={

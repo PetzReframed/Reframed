@@ -132,3 +132,18 @@ test('Brush direct draw passes one live member rectangle as both clipping and bo
  assert.equal(createNativeFamilyRoomToyPhases(world).invoke(actor,table,0x70,destination,2),73);
  assert.throws(()=>createNativeFamilyRoomToyPhases(world).invoke(actor,{...table},0x70,destination,0),/invokeUnknownNativeFamilyRoomToyDrawing/);
 });
+
+test('Post and Pillow +274 both reach the exe SetUsed body instead of the unknown hook',()=>{for(const index of [2,3]){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,resolveReferenceLinkHead:(a,o)=>a.execution['field'+o.toString(16)]},make=i=>createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),inventory[i]),actor=make(index),cursor=make(5),pending=make(5),s=actor.execution,api=createNativeToyUpdateVirtuals(world);
+ const raw=heap.registerStaticStorage(new Uint8Array(16)),views=createNativeHeapRecordViews(heap,raw);for(const n of [0,4,8,12])views.pointers.add(n);world.global66a088=constructNativeSpriteReference(views.record(0,16));world.global66a338=cursor;
+ world.invokeUnknownNativeToyUpdateVirtual=(_a,_t,slot)=>assert.fail(`unknown slot 0x${slot.toString(16)}`);
+ s.field3c24=null;s.field3b6c=17;api(actor,s.field0,0x220,cursor,pending);assert.equal(s.field3c58,pending);api(actor,s.field0,0x274,0);assert.equal(s.field3b6c,17);assert.equal(s.field3c58,null);assert.equal(s.field3c38,null);assert.equal(world.global66a088.fieldc,null);
+}});
+
+test('Bowl head draw +70 reaches Sprite_Bowl +74 like the brush instead of the unknown hook',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0},actor=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c94),inventory.find(m=>m.container==='Toyz/Red Cat Food Bowl.toy')),table=actor.execution.field0;
+ world.invokeUnknownNativeFamilyRoomToyDrawing=(_a,_t,slot)=>assert.fail(`unknown slot 0x${slot.toString(16)}`);
+ //494f60 returns before drawing for a negative mode and for modes above 2.
+ assert.equal(createNativeFamilyRoomToyPhases(world).invoke(actor,table,0x70,{},-1),undefined);
+ assert.equal(createNativeFamilyRoomToyPhases(world).invoke(actor,table,0x70,{},3),undefined);
+});

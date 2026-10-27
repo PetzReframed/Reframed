@@ -76,13 +76,16 @@ test('Ball selects all eight native directional sequences and consumes live valu
   data.setFloat64(0x3bd0,speed,true);data.setFloat64(0x3bd8,direction,true);s.flag3669=0;s.field3b64={field0:NATIVE_AREA_TABLES.root};s.field3c24={field114:{field90:0,field98:0}};
   world.getCursorSprite=()=>({});world.global669760=10;
   world.selectNativeToyFilmstrip4351a0=(_film,name)=>f.events.push(name);
-  world.invokeUnknownNativeToyUpdateVirtual=(_owner,_table,slot,...args)=>{assert.equal(slot,0x2a8);assert.deepEqual(args,[5,-1]);s.field0={};world.invokeUnknownNativeToyUpdateVirtual=(_a,_t,next)=>{assert.equal(next,0x1f8);};};
-  api.runBall(actor);assert.deepEqual(f.events,[['children',8],expected]);
+  // Star's module +2a8 event 5 reaches the base Alpo event sound; its global sound load is the live callback.
+  world.global66a0c0=0;world.global669f40=world.allocateNativePetConstruction(16);world.getNativeAlpoEventSoundStackBytes=(_actor,n)=>new Uint8Array(n);
+  world.loadNativeAlpoGlobalSound=()=>{f.events.push('event5');s.field0={};world.invokeUnknownNativeToyUpdateVirtual=(_a,_t,next)=>{assert.equal(next,0x1f8);};return 0;};
+  api.runBall(actor);assert.deepEqual(f.events,[['children',8],expected,'event5']);
  }
  const f=fixture(),{s,world,actor}=f,bytes=f.heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
  data.setFloat64(0x3bd0,6,true);data.setFloat64(0x3bd8,6,true);s.flag3669=0;s.field3b64={field0:NATIVE_AREA_TABLES.root};s.field3c24={field114:{field90:0,field98:0}};world.getCursorSprite=()=>({});world.global669760=10;
  world.selectNativeToyFilmstrip4351a0=(_film,name)=>{f.events.push(name);data.setFloat64(0x3bd8,-6,true);};
- world.invokeUnknownNativeToyUpdateVirtual=(_owner,_table,slot)=>{assert.equal(slot,0x2a8);s.field0={};world.invokeUnknownNativeToyUpdateVirtual=()=>{};};
+ world.global66a0c0=0;world.global669f40=world.allocateNativePetConstruction(16);world.getNativeAlpoEventSoundStackBytes=(_actor,n)=>new Uint8Array(n);
+ world.loadNativeAlpoGlobalSound=()=>{s.field0={};world.invokeUnknownNativeToyUpdateVirtual=()=>{};return 0;};
  f.api.runBall(actor);assert.deepEqual(f.events,[['children',8],'UsedB','UsedH']);
 });
 

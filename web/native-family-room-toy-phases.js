@@ -158,7 +158,8 @@ export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
   const kind=nativeFamilyRoomToyKind(table),picture=isNativePictureFrameTable(table);
   if(!kind&&!picture)return call('invokeUnknownNativeFamilyRoomToyDrawing',actor,table,slot,...args);
   //48d230..48d24c: captured +74 with the same live RECT for clip and bounds.
-  if(slot===0x70&&kind==='brush'){const heap=nativeRuntimeMemoryFor(actor),owner=heap.owner(actor),offset=heap.bytes(actor).byteOffset-heap.bytes(owner).byteOffset,rect=createNativeHeapRecordViews(heap,owner).record(offset+0x140,16);return invoke(actor,table,0x74,rect,rect,...args);}
+  //Sprite_TBox, Sprite_Trea and Sprite_Bowl keep 48d230 like the brush.
+  if(slot===0x70&&['brush','tbox','treat','bowl'].includes(kind)){const heap=nativeRuntimeMemoryFor(actor),owner=heap.owner(actor),offset=heap.bytes(actor).byteOffset-heap.bytes(owner).byteOffset,rect=createNativeHeapRecordViews(heap,owner).record(offset+0x140,16);return invoke(actor,table,0x74,rect,rect,...args);}
   if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState(Boolean(Number(args[0])&255));
   if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}
   if(slot===0x74&&kind==='clock')return clockDraw(actor,...args);

@@ -19,9 +19,13 @@ const productionStackNames=[...readFileSync(new URL('../web/browser-native-appli
 // Food-bowl observation: a real Red Cat Food Bowl is placed in the Family Room
 // through Host::InitFillToyz and the saved test male cat is made hungry through
 // his fullness trait (row 1) only. Ordinary updates then decide what he does.
+// Reproduction of the completion-plan bowl TODO (no fix shipped): he takes
+// goal23/Plan24 but never eats. PETZ_BOWL_X/PETZ_BOWL_Y move the drop point.
+// The default (540,400) is clear of the Case; x=320 overlaps the Case's rect,
+// whose obstruction alone keeps the bowl cycling. y=340 rests it on the back floor line.
 const updates=Number(process.env.PETZ_BOWL_UPDATES??2000),stepMs=Number(process.env.PETZ_BOWL_STEP_MS??100);
 const ansi=text=>Uint8Array.from([...text].map(c=>c.charCodeAt(0)).concat(0));
-export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Food Bowl',bowlPoint={field0:320,field4:Number(process.env.PETZ_BOWL_Y??400)}}={}){let outcome=null;
+export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Food Bowl',bowlPoint={field0:Number(process.env.PETZ_BOWL_X??540),field4:Number(process.env.PETZ_BOWL_Y??400)}}={}){let outcome=null;
  await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async owners=>{
   const{world,heap,shell,area,actor:pet,provider,libraries,source}=owners;
   installNativeReproductionFixturePlatform(context,owners);
@@ -41,20 +45,20 @@ export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Fo
   for(const module of toys.modules.filter(m=>/Bowl|Leftovers/.test(m.container))){const path='\\Resource\\'+module.container.replaceAll('/','\\'),owned=libraries.clone(createBorrowedNativeResourceLibrary([module]));factory.invokeExport(module,factory.getProcAddress(module,'GetLoadInfo'),registry.toyVector,2,path,owned);}
   const bowl=createNativeHostToyInitialization(world).initialize(area,ansi(bowlName),0,bowlPoint);assert.ok(bowl,'bowl constructed in the Family Room');
   const traits=nativePetzInfoTraits(pet.execution.field4b64.field9b0.field0);traits[1].field4=fullness;
-  const recovers=[],eatLog=[];const s=pet.execution,b=bowl.execution,trace=[],seen=new Map(),events=[];
+  const transitions=[];let lastKey='';const s=pet.execution,b=bowl.execution,trace=[],seen=new Map(),events=[];
   const goal=()=>{const g=s.field3d50?.field14?.[0];return g?{goal:g.field4,plan:g.field44,phase:g.field40?.field38}:null;};
   const point=()=>[b.field140,b.field144];let last=point(),moves=0,eatEntries=0,eatEnds=new Map(),mouthHolds=0,wasEating=false;
-  globalThis.__petzBowlTrace={bowl,log:[],eat:[]};const update=createNativeWorldUpdate(shell,world);let failure=null,ticks=0;const amount0=b.field3c6c;
+  const update=createNativeWorldUpdate(shell,world);let failure=null,ticks=0;const amount0=b.field3c6c;
   try{for(;ticks<updates;ticks++){
    await (async()=>{const task=update.updateTask();let step=task.next();while(!step.done)step=task.next(true);})();elapsed+=stepMs;
    const g=goal(),state=s.field3d04,key=`${g?.goal}/${g?.plan}/${state}`;seen.set(key,(seen.get(key)??0)+1);
-   for(const e of globalThis.__petzBowlTrace.log)if(e.recover)recovers.push(ticks);const p=point();if(p[0]!==last[0]||p[1]!==last[1]){moves++;const kicks=globalThis.__petzBowlTrace.log.splice(0);if(g?.goal===23&&events.length<80)events.push({t:ticks,kicks,bottom:b.field14c,target:s.field3dd4===bowl,mode:b.field3c10,move:[last,p],pet:[s.field140,s.field144,s.field148,s.field14c,s.field3c84,s.field3c88,s.field3b8c],order:[s.field3b94,b.field3b94],goal:g,state,held:s.field330c===bowl});last=p;}
+   const p=point();if(p[0]!==last[0]||p[1]!==last[1]){moves++;if(g?.goal===23&&events.length<80)events.push({t:ticks,bottom:b.field14c,target:s.field3dd4===bowl,mode:b.field3c10,move:[last,p],pet:[s.field140,s.field144,s.field148,s.field14c,s.field3c84,s.field3c88,s.field3b8c],order:[s.field3b94,b.field3b94],goal:g,state,held:s.field330c===bowl});last=p;}
    if(s.field330c===bowl)mouthHolds++;
-   if((state===37||wasEating)&&eatLog.length<12)eatLog.push({t:ticks,state,phase:g?.phase,held:s.field330c===bowl,heading:s.field374??null,snap:[s.field4b70,s.field4b74],bowl:[b.field140,b.field144,b.field148,b.field14c],pet:[s.field140,s.field144,s.field148,s.field14c],action:s.field4b30,target:s.field4b1c===bowl});const eating=state===37;if(eating&&!wasEating){eatEntries++;}if(!eating&&wasEating){const k=`${g?.goal}/${g?.plan}/${g?.phase}`;eatEnds.set(k,(eatEnds.get(k)??0)+1);}wasEating=eating;
+   {const k=`${g?.goal}/${g?.phase}/${state}`;if(k!==lastKey&&transitions.length<160){transitions.push(`${ticks}:${k}:${g?.goal===23?[s.field140,s.field14c,(g.field40?.field3c)]:''}`);lastKey=k;}}const eating=state===37;if(eating&&!wasEating){eatEntries++;}if(!eating&&wasEating){const k=`${g?.goal}/${g?.plan}/${g?.phase}`;eatEnds.set(k,(eatEnds.get(k)??0)+1);}wasEating=eating;
    if(ticks%250===0)trace.push(`${ticks}:${key}:${b.field3c6c}`);
   }}catch(error){failure=error;}
   outcome={ticks,failure:failure?String(failure.message).slice(0,300):null,bites:amount0-b.field3c6c,amount:b.field3c6c,fullness:traits[1].field4,moves,mouthHolds,eatEntries,eatEnds:[...eatEnds]};
-  context.diagnostic(JSON.stringify(outcome));{const sh=world.getShlGlobals?.()??shell,r=sh.field2ac;context.diagnostic('screen '+JSON.stringify({rect:[r.field0??r.left,r.field4??r.top,r.field8??r.right,r.fieldc??r.bottom],taskbar:sh.flag3f1,bowl:[b.field140,b.field144,b.field148,b.field14c]}));}context.diagnostic('recovers '+recovers.length+' '+recovers.slice(0,20).join(','));context.diagnostic('eatlog '+JSON.stringify(eatLog));context.diagnostic('eatexits '+JSON.stringify(globalThis.__petzBowlTrace.eat.slice(0,12)));context.diagnostic('trace '+trace.join(' '));
+  context.diagnostic(JSON.stringify(outcome));{const sh=world.getShlGlobals?.()??shell,r=sh.field2ac;context.diagnostic('screen '+JSON.stringify({rect:[r.field0??r.left,r.field4??r.top,r.field8??r.right,r.fieldc??r.bottom],bannerHelp:sh.flag3f1,bowl:[b.field140,b.field144,b.field148,b.field14c]}));}context.diagnostic('transitions '+transitions.join(' '));context.diagnostic('trace '+trace.join(' '));
   context.diagnostic('goal/plan/state '+JSON.stringify([...seen].sort((a,b)=>b[1]-a[1]).slice(0,30)));
   context.diagnostic('bowl moves '+JSON.stringify(events.slice(0,80)));
   if(failure)context.diagnostic(failure.stack.split('\n').slice(0,25).join(' | '));

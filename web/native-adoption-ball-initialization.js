@@ -15,6 +15,18 @@ const ballProperties={
  'Toyz/Red And Yellow Circus Ball.toy':[5,8,circusRows,false],
  'Toyz/Striped Circus Ball.toy':[2,8,circusRows,false]
 };
+// Chew, Flying Disk and Beach Ball +2e4 bodies (10001110/100012b0) in call order:
+// [index, base, divisor]; divisor0 writes base, otherwise rand%divisor+base.
+const chewRows=(seven,ten,twentyThree,twentySix,six=3)=>[[2,7,0],[6,six,0],[7,seven,0],[8,35,11],[9,35,11],[10,ten,5],[11,65,11],[19,90,11],[23,twentyThree,11],[24,35,11],[26,twentySix,11]];
+const diskRows=six=>[[2,34,0],[6,six,0],[7,8,0],[8,40,11],[9,75,11],[10,18,5],[19,55,11],[25,90,11],[26,35,11],[34,90,11]];
+const moduleRows={
+ 'Toyz/Chewy Sneaker.toy':chewRows(10,50,35,20),
+ 'Toyz/Leprechaun.toy':chewRows(9,60,15,30),
+ 'Toyz/Wool Chew Doll.toy':chewRows(10,28,15,15,0),
+ 'Toyz/Green Flying Disk.toy':diskRows(3),
+ 'Toyz/Yellow Flying Disk.toy':diskRows(4),
+ 'Toyz/Beach Ball.toy':[[2,1,0],[6,0,0],[7,8,0],[8,100,0],[9,15,11],[10,10,0],[19,45,11],[23,45,11],[25,90,11],[26,90,11],[27,90,11],[35,90,11],[21,30,0]]
+};
 export function createNativeAdoptionBallInitialization(world){
  const fail=n=>{throw new Error(`Native adoption ball initialization requires ${n}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const value=world[name].call(world,...args);if(value?.then)fail(`synchronous ${name}`);return value;};
@@ -29,9 +41,15 @@ export function createNativeAdoptionBallInitialization(world){
  }
  function property(actor,table,index,value){return use('invokeNativeStarterToyVirtual',invoke,actor,table,0x190,index,value);}
  function properties(actor,table,first,_second){
-  const kind=nativeAdoptionBallKind(table),rowsFor=ballProperties[table.module?.container];if(!kind||!rowsFor)fail('canonical property override');const s=actor.execution;
+  const kind=nativeAdoptionBallKind(table),program=moduleRows[table.module?.container];
+  const rand=()=>{const n=call('nextRandom');if(!Number.isInteger(n)||n<0||n>32767)fail('MSVCRT rand');return n>>2;};
+  if(kind&&program){if(!(Number(first)&255))return;const s=actor.execution;
+   for(const [index,base,divisor] of program){const captured=s.field0;property(actor,captured,index,divisor?rand()%divisor+base:base);}
+   return;
+  }
+  const rowsFor=ballProperties[table.module?.container];if(!kind||!rowsFor)fail('canonical property override');const s=actor.execution;
   if(kind==='yarn')s.field138=1;if(!(Number(first)&255))return;
-  const set=(index,value)=>property(actor,s.field0,index,value),rand=()=>{const n=call('nextRandom');if(!Number.isInteger(n)||n<0||n>32767)fail('MSVCRT rand');return n>>2;};
+  const set=(index,value)=>property(actor,s.field0,index,value);
   const [six,seven,rows,chanceTail]=rowsFor;set(2,1);set(6,six);set(7,seven);
   for(const [index,base,divisor] of rows){const captured=s.field0,value=rand()%divisor+base;property(actor,captured,index,value);}
   if(chanceTail){const chance=rand()%100;if(chance<=4)set(10,[1,1,33,33,99][chance]);else{const captured=s.field0,value=(rand()%2)+1;property(actor,captured,10,value);}}

@@ -43,6 +43,19 @@ bodies['Toyz/Soccer Ball.toy']=[0x28,(event,f)=>{ //10001280, jump table events0
   if(event===1||event===4){f.surface();return f.play(0,2,2);}
   return f.base();
 }];
+// Beach Ball100016d0 is byte-for-byte Soccer's jump table and bodies at other RVAs.
+bodies['Toyz/Beach Ball.toy']=bodies['Toyz/Soccer Ball.toy'];
+// Sprite_Chew modules play no surface sound; Sneaker10001240 and Leprechaun/Wool10001240.
+bodies['Toyz/Chewy Sneaker.toy']=[0x28,(event,f)=>{if(event===0)return f.play(0x14,2,2);if(event===1||event===5)return f.play(0,2,0);return f.base();}];
+bodies['Toyz/Leprechaun.toy']=[0x14,(event,f)=>event===0||event===5?f.play(0,8,0):f.base()];
+bodies['Toyz/Wool Chew Doll.toy']=[0x14,(event,f)=>event===0||event===5?f.play(0,2,0):f.base()];
+// Flying Disk10001220 (Green and Yellow identical): event6 is the throw, event1 lands.
+bodies['Toyz/Green Flying Disk.toy']=bodies['Toyz/Yellow Flying Disk.toy']=[0x44,(event,f)=>{
+ if(event===0)return f.play(0x30,0,3);
+ if(event===1){f.surface();if(f.areaType(0)===3)f.play(0x10,3,0);return;}
+ if(event===6)return f.play(8,2,4);
+ return f.base();
+}];
 export const isNativeToyModuleEventSoundTable=table=>Boolean(table?.module&&(Object.hasOwn(bodies,table.module.container)||base.has(table.module.container)));
 export function createNativeToyModuleEventSound(world,invokeVirtual){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native toy module event sound requires ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native toy module event sound requires synchronous ${name}.`);return value;};

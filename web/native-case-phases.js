@@ -27,6 +27,11 @@ import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeTextureBitmap} from './native-texture-bitmap.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {createNativeToySpawn} from './native-toy-spawn.js';
+import {createNativeFamilyRoomToyInitialization} from './native-family-room-toy-initialization.js';
+import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
 // Case Host history4e4e80..4e4fc2 and run4e2020..4e2083.
 // Input4e17a0 includes native inventory/button interaction. Reached platform
 // dialogs, download casts and manager command consumers remain explicit.
@@ -61,6 +66,25 @@ export function createNativeCasePhases(world,updateScenePhase){
   return call('invokeUnknownNativeCasePhaseVirtual',actor,table,slot,...args);
  }
 
+ // Inventory selection4e19ff/4e1a15 __RTDynamicCast: every built toy class
+ // (Sprite_Ball/Chew/Toss/Bowl/TBox/Trea/Cloc/Pill/Post/Brus, ToySprite3D
+ // Milk/Bone/Stic/Tugs and the module Sprite_Ball_* leaves) derives from
+ // ToySprite and XDownload, and none from Sprite_Seed.
+ const builtToy=table=>nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table);
+ function castInventory(value,from,to){
+  if(world.castNativeCaseInventoryDownload!==undefined)return call('castNativeCaseInventoryDownload',value,from,to);
+  if(value===null||value===0)return null;
+  if(builtToy(value.execution?.field0)){if(from==='XDownload'&&to==='ToySprite')return value;if(from==='ToySprite'&&to==='Sprite_Seed')return null;}
+  return call('castNativeCaseInventoryDownload',value,from,to);
+ }
+ // 4e1a5b..4e1a8d reach the selected toy's +2d8 (InitToy4eb890), +220 and
+ // module +2a8; the Case's own +4c stays on the Case table.
+ function inventoryVirtual(actor,table,slot,...args){
+  if(world.invokeNativeCasePhaseVirtual!==undefined)return root(actor,table,slot,...args);
+  if(nativeStarterToyKind(table)||nativeAdoptionBallKind(table))return createNativeToySpawn(world,nativeRuntimeMemoryFor(actor)).toyVirtual(actor,table,slot,...args);
+  if(nativeFamilyRoomToyKind(table))return slot===0x2d8?createNativeFamilyRoomToyInitialization(world).invoke(actor,table,slot,...args):createNativeFamilyRoomToyPhases(world,updateScenePhase).virtual(actor,table,slot,...args);
+  return root(actor,table,slot,...args);
+ }
  function velocity(actor,out,x,y){return setNativeAlpoVelocity(actor,out,x,y);}
  // Case::Used4e2de0..4e2f6b. The sound, predicate and velocity output reuse
  // the same automatic bytes; selected toy movement precedes both impulses.
@@ -117,7 +141,7 @@ export function createNativeCasePhases(world,updateScenePhase){
      if(byte(0x3e30+i)&&inside(x,y,rect(0x3c74+i*16))){shell().field514=10;write(0x3d14+i*4,(read(0x3d14+i*4)+1)|0);write(0x3d3c+i*4,(read(0x3d3c+i*4)+1)|0);dirty(i);}
      else if(read(0x3d14+i*4)===1){write(0x3d14+i*4,0);if(byte(0x3d64+i))put(0x3d64+i,0);else{write(0x3d3c+i*4,(read(0x3d3c+i*4)-1)|0);dirty(i);}}
     }
-    if(s.field3c60===1&&inside(x,y,rect(0x3de8)))selectInventory(actor,x,y,root,raw);
+    if(s.field3c60===1&&inside(x,y,rect(0x3de8)))selectInventory(actor,x,y,inventoryVirtual,raw);
    }
    if(shell().flag2da&&read(0x3d30)!==0){const r=rect(0x3ce4),left=(r.field0-60)|0,top=(r.field4-60)|0,right=(r.field8+60)|0,bottom=(r.fieldc+60)|0;if(x>=left&&x<right&&y>=top&&y<bottom)use('scrollNativeCaseInventory4e4880',scroll,actor);}
    if(!shell().flag2da&&shell().flag2db)for(let i=0;i<10;i++)if(read(0x3d14+i*4)===1){write(0x3d14+i*4,inside(x,y,rect(0x3c74+i*16))?2:0);if(byte(0x3d64+i))put(0x3d64+i,0);else{write(0x3d3c+i*4,(read(0x3d3c+i*4)-1)|0);dirty(i);}}
@@ -178,8 +202,8 @@ export function createNativeCasePhases(world,updateScenePhase){
    const rowIndex=(Math.imul(s.field3dfc,s.field3de4)+index)|0;if(rowIndex<0||rowIndex>=s.field3dcc)continue;
    const info=nativeLoadInfoRows(s.field3dc8)[rowIndex],selector=info.field308,path=info.field202;
    const download=use('loadNativeCaseInventoryDownload',(type,p,id)=>createNativeDownloadLoading(world,heap).load(type,p,id),2,path,selector);
-   selected=call('castNativeCaseInventoryDownload',download,'XDownload','ToySprite');
-   const wearable=call('castNativeCaseInventoryDownload',selected,'ToySprite','Sprite_Seed');if(wearable!==null)wearable.execution.flag3c68=0;
+   selected=castInventory(download,'XDownload','ToySprite');
+   const wearable=castInventory(selected,'ToySprite','Sprite_Seed');if(wearable!==null)wearable.execution.flag3c68=0;
    if(selected!==null)break;
   }
   if(selected===null)return;

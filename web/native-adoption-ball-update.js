@@ -9,6 +9,7 @@ import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativeTextureBitmapStorage} from './native-texture-bitmap.js';
 import {nativeStackStorage} from './native-stack-storage.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
+import {createNativeToyClassOverrides} from './native-toy-class-overrides.js';
 
 const half=value=>((value-(value>>31))|0)>>1;
 const quarter=value=>((value+((value>>31)&3))|0)>>2;
@@ -82,6 +83,14 @@ export function createNativeAdoptionBallUpdate(world,updateScenePhase){
  }
  function invoke(actor,capturedHost,slot){
   const kind=nativeAdoptionBallHostKind(capturedHost);
+  if(kind==='chew'||kind==='toss'||kind==='beach'){
+   // Sprite_Chew keeps ToySprite58bd00; Sprite_Toss4a5240 and Beach Ball100013f0 replace it.
+   const overrides=createNativeToyClassOverrides(world,updateScenePhase);
+   if(slot===0)return createNativeAlpoUpdatePhases(actor,world,updateScenePhase,overrides.virtual).runInputPhase();
+   if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();
+   if(slot===8)return overrides.runUpdate(actor,kind);
+   fail('Host phase0/4/8');
+  }
   if(kind!=='yarn'&&kind!=='star')fail('canonical Yarn/Star captured Host');
   if(slot===0)return createNativeAlpoUpdatePhases(actor,world,updateScenePhase,virtual).runInputPhase();
   if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();

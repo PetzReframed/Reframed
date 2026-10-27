@@ -51,3 +51,14 @@ test('native failure retains completed attachment references before BallState al
  const f=fixture(),s=f.actor.execution;f.world.allocateNativePetConstruction=()=>{throw{nativeCode:8};};
  assert.throws(()=>f.api.attach(f.actor,f.target,0,0,3,7),e=>e.nativeCode===8);assert.equal(s.field32fc,f.target);assert.equal(s.field330c,f.target);assert.equal(f.target.execution.field3320,f.actor);assert.equal(s.field329c.field8,4);assert.equal(s.field329c.field4,0);
 });
+test('a later attachment reconstructs BallState rows without reading a freed sprite left in a cleared row',()=>{
+ // Clearing destroys the rows (4929b0 keeps their +c words), so a row can still
+ // name a sprite that was eaten and freed. Native reconstructs the rows before
+ // assigning them; the port must not resolve the stale words either.
+ const f=fixture(),s=f.actor.execution,replacement=f.make();
+ f.api.attach(f.actor,f.target,0,0,2,6);f.api.clear(f.actor);
+ const raw=f.heap.owner(s.field329c.field0);assert.equal(s.field329c.field4,0);
+ f.world.freeNativePetConstruction(f.heap.owner(f.target));assert.throws(()=>f.heap.readPointer(raw,2*16+12),/freed/);
+ assert.equal(createNativeScriptAttachmentCore(f.world).attach(f.actor,replacement,0,0,2,6),replacement);
+ assert.equal(s.field329c.field4,3);assert.equal(f.heap.readPointer(raw,2*16+12),replacement);assert.equal(f.heap.readPointer(raw,12),null);
+});

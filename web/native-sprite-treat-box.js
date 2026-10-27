@@ -25,6 +25,10 @@ import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {NATIVE_UPDATE_INTERFACE_VTABLE} from './native-update-interface-construction.js';
 import {isNativeBreedHostVtable} from './native-breed-construction.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
+import {createNativeToyPickup} from './native-toy-pickup.js';
+import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
+import {createNativeSoundStartup} from './native-sound-startup.js';
+import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 
 // Sprite_TBox 4a28b0..4a4f50 (tables 5b46a4/5b4670/5b4660/5b4650) and the
 // Sprite_Trea it dispenses, 4a4870..4a49fb (tables 5b4350/5b431c/5b430c/5b42fc),
@@ -38,6 +42,12 @@ const treat=(six,seven,eleven=90,thirteen=90)=>[[2,33],[6,six],[7,seven],[8,5,6]
 const art=(folder,name)=>({film:`${folder}Trea_${name}.spr`,banner:`${folder}BEvent_Trea_${name}.txt`});
 const toyz=code=>`\\Art\\Sprites\\Toyz\\TBox_${code}\\`;
 const L1=[0x34b0,0x348c],L2=[0x34c0,0x349c];
+// Bacon Treat Box and Spider Snacks Box come from a newer SDK. Both classes
+// also override +40, +198, +19c and +200, which play these default grabbed,
+// dropped and resting groups after the named base ('toy' 4ebad0, 'alpo' 4a76f0).
+// Bacon's treat loads a sound list, and its box (+2e0) loads its own art.
+const sdk=code=>{const folder=`\\Art\\Sprites\\Toyz\\${code}\\`;return{film:`${folder}${code}.spr`,away:`${folder}${code}_Away.spr`,sounds:`${folder}Sounds_${code}.txt`,banner:`${folder}BEvent_${code}.txt`};};
+const A=['GrabbedAstill','DroppedAanim','RestingAstill'];
 // Rows are (adjective, value) then (adjective, base, rand modulus); 'heart' is Candy Hearts' variant switch.
 const MODULES=Object.freeze({
  'Toyz/Beef Treat Box.toy':{box:box(9,1),treat:treat(9,1),...art(toyz('B1'),'B1'),films:L1},
@@ -49,11 +59,18 @@ const MODULES=Object.freeze({
  'Toyz/Healthy Treat Box.toy':{box:box(9,28),treat:treat(9,0,70),...art('\\Art\\NewDownloads\\Toyz\\TBox_L1\\','L1'),films:L1},
  'Toyz/Olive Treat Dish.toy':{box:box(3,2),treat:treat(3,2),...art(toyz('O2'),'O2'),films:L2,inner:[5,5],dish:true},
  'Toyz/Popcorn Treat Box.toy':{box:box(0,5),treat:treat(0,5,90,10),...art(toyz('P1'),'P1'),films:L2,inner:[5,10]},
+ 'Toyz/Bacon Treat Box.toy':{box:box(9,1),treat:treat(9,1),film:sdk('Trea_B2').film,sounds:sdk('Trea_B2').sounds,banner:sdk('Trea_B2').banner,boxArt:sdk('TBox_B2'),films:L2,grabs:{tbox:['toy','BaconTreatsBagGrabbedstill','BaconTreatsBagDropanim','BaconTreatsBagstill'],treat:['alpo','BaconTreatHeldstill','BaconTreatDropanim','BaconTreatstill']}},
+ 'Toyz/Spider Snacks Box.toy':{box:box(9,1),treat:treat(9,1),...art(toyz('S1'),'S1'),films:L2,grabs:{tbox:['alpo',...A],treat:['alpo',...A]}},
 });
 export const NATIVE_SPRITE_TREAT_BOX_MODULES=Object.freeze(Object.keys(MODULES));
 // Candy Hearts' treat holds its heart (3c68) and banner index (3c6c) before its head.
 export const nativeSpriteTreatHead=module=>module?.container==='Toyz/Candy Hearts.toy'?0x3c70:0x3c68;
 export const NATIVE_SPRITE_TREAT_BOX_SLOTS=Object.freeze([0x1a8,0x2a8,0x2ec,0x2f0]);
+export function isNativeTreatBoxModuleSlot(table,slot){
+ const kind=nativeFamilyRoomToyKind(table),data=MODULES[table?.module?.container];
+ if(!data?.grabs||(kind!=='tbox'&&kind!=='treat'))return false;
+ return [0x40,0x198,0x19c,0x200].includes(slot)||(slot===0x2e0&&kind==='tbox'&&!!data.boxArt);
+}
 const films=new WeakMap();
 // Treat +2e0 builds its Petz5Filmstrip with module-local tables (destructor only).
 export function nativeTreatFilmstripTables(module){nativeFamilyRoomToyTables(module,true);if(!films.has(module)){const[root,member]=MODULES[module.container].films;films.set(module,Object.freeze({root:Object.freeze({module,rva:root}),member:Object.freeze({module,rva:member})}));}return films.get(module);}
@@ -86,20 +103,28 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
  // Treat +2e0 10001110: one filmstrip and the banner list; Candy Hearts first
  // draws its heart and afterwards a banner line.
  function treatResources(actor){
-  const s=actor.execution,data=module(actor,'treat'),heap=nativeRuntimeMemoryFor(actor),strips=createNativeFilmstripLoading(world);
+  const s=actor.execution,data=module(actor,'treat');
   if(data.hearts)s.field3c68=random()%3;
+  filmstrip(actor,'field3c24',data.hearts?data.hearts[s.field3c68]:data.film);
+  if(data.sounds)sounds(actor,data.sounds);
+  banner(actor,data.banner);
+  if(data.hearts){const count=s.field3654|0;if(count===0)fail('nonfaulting IDIV at 100011ed');s.field3c6c=random()%count;}
+ }
+ // Bacon box +2e0 100015f0: InitToyResources 4eb900 with the fixed name
+ // TBox_B2 and the module's filmstrip tables.
+ function boxResources(actor){const art=module(actor,'tbox').boxArt;filmstrip(actor,'field3c24',art.film);filmstrip(actor,'field3c60',art.away);sounds(actor,art.sounds);banner(actor,art.banner);}
+ function filmstrip(actor,field,path){
+  const s=actor.execution,heap=nativeRuntimeMemoryFor(actor),strips=createNativeFilmstripLoading(world);
   const raw=call('allocateNativePetConstruction',0x150);
   if(nil(raw)){const state=call('getRawMemoryErrorState');state.code=1;state.parameter='336';call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native Filmstrip allocation failure.'),{nativeCode:state.code});}
   heap.bytes(raw).fill(0);
   try{use('constructNativePetz5Filmstrip',(r,library)=>strips.construct(r,library),raw,s.field4);}catch(error){if(Number.isInteger(error?.nativeCode))call('freeNativePetConstruction',raw);throw error;}
-  const tables=nativeTreatFilmstripTables(s.field0.module);raw.field0=tables.root;raw.field8=tables.member;s.field3c24=raw;
-  const path=data.hearts?data.hearts[s.field3c68]:data.film;
-  if(path!==undefined)use('loadNativePetz5Filmstrip',(strip,p)=>strips.load(strip,p),s.field3c24,path);
-  s.field3c24.field112=0;
-  const member=s.field364c,views=createNativeHeapRecordViews(heap,heap.owner(actor));
-  use('loadNativeStarterToyBanner',(a,m,t,p,v)=>createNativeBannerLoading(world).loadNativeBreedBanner(a,m,t,p,v),actor,member,member.field0,data.banner,views.record(0x3650,12));
-  if(data.hearts){const count=s.field3654|0;if(count===0)fail('nonfaulting IDIV at 100011ed');s.field3c6c=random()%count;}
+  const tables=nativeTreatFilmstripTables(s.field0.module);raw.field0=tables.root;raw.field8=tables.member;s[field]=raw;
+  if(path!==undefined)use('loadNativePetz5Filmstrip',(strip,p)=>strips.load(strip,p),s[field],path);
+  s[field].field112=0;
  }
+ const sounds=(actor,path)=>use('loadNativeStarterToySounds',(a,p)=>createNativeSoundStartup(a,world).load(p),actor,path); //XSoundInit 48ba90
+ function banner(actor,path){const heap=nativeRuntimeMemoryFor(actor),member=actor.execution.field364c,views=createNativeHeapRecordViews(heap,heap.owner(actor));use('loadNativeStarterToyBanner',(a,m,t,p,v)=>createNativeBannerLoading(world).loadNativeBreedBanner(a,m,t,p,v),actor,member,member.field0,path,views.record(0x3650,12));}
  // InitToyHostStuff 4a28b0: an open, empty Host, then the first treat.
  function hostStuff(actor){createNativeHostInitialization(actor,world).init(actor.execution.field3430,1,0,0);return newTreat(actor);}
  // Module +2f0: DLLNew(2, own path, 1) cast from XDownload to ToySprite.
@@ -202,12 +227,47 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
   if(world.global647d28===undefined)fail('global647d28 banner storage');
   const heap=nativeRuntimeMemoryFor(actor);heap.bytes(world.global647d28,0,576).set(heap.bytes(s.field3650,s.field3c6c*576,576));
  }
+ // Module +40 (Bacon 10001e30, Spider 10001b80; the treats' copies match):
+ // recentre the draw rectangle on (x, y) through +2c and +4c(1) and return
+ // (x, y) as given, without Alpo's hold-point offset (4a82b0).
+ function setPoint(actor,out,x,y){
+  const r=virtual(actor,0x28),left=r.field0|0,top=r.field4|0,right=r.field8|0,bottom=r.fieldc|0,dx=(x-half((left+right)|0))|0,dy=(y-half((top+bottom)|0))|0;
+  createNativeAlpoDrawPoint(actor,world).setDrawRect({field0:(left+dx)|0,field4:(top+dy)|0,field8:(right+dx)|0,fieldc:(bottom+dy)|0}); //+2c 4a8040
+  virtual(actor,0x4c,1);out.field0=x;out.field4=y;return out;
+ }
+ const groups=actor=>{const kind=nativeFamilyRoomToyKind(actor.execution.field0);return module(actor,kind).grabs[kind];};
+ const animated=actor=>{const s=actor.execution;return !!(Number(s.flag3666)&255)&&!nil(s.field3c24)&&virtual(actor,0x18c,5)===-1;};
+ const reset=(film,value)=>use('resetNativeToyPickupFilmstrip',(f,v)=>createNativeFilmstripPlayback(world).reset(f,v),film,value),select=(film,name)=>use('selectNativeToyPickupFilmstrip',(f,n)=>createNativeFilmstripPlayback(world).selectNamed(f,n),film,name); //435b00, 4351a0
+ // Module +198: the base pickup, then Reset(1), the grabbed group and +1f8,
+ // then the event banner.
+ function grabbed(actor,name){
+  const s=actor.execution,[base,fallback]=groups(actor),pickup=createNativeToyPickup(world,dispatch);
+  if(base==='toy')pickup.pickup(actor,name);else pickup.basePickup(actor);
+  if(animated(actor)){reset(s.field3c24,1);select(s.field3c24,nil(name)?fallback:name);virtual(actor,0x1f8);}
+  if(s.field3654!==0){if(world.global647d28===undefined)fail('global647d28 banner storage');const heap=nativeRuntimeMemoryFor(actor);heap.bytes(world.global647d28,0,576).set(heap.bytes(s.field3650,0,576));}
+ }
+ // Module +19c: Alpo's release, then Reset(0) and the dropped and resting
+ // groups. Unlike ToySprite 4ebb50 it never calls +208.
+ function dropped(actor,first,second){
+  const s=actor.execution,[,,drop,rest]=groups(actor);createNativeToyPickup(world,dispatch).baseRelease(actor);
+  if(!animated(actor))return;
+  reset(s.field3c24,0);select(s.field3c24,nil(first)?drop:first);select(s.field3c24,nil(second)?rest:second);
+ }
+ // Module +200: ToySprite::Removed 4ebe10 with the module's own defaults.
+ function removedFromHost(actor,host,first,second){const[,held,,rest]=groups(actor);return createNativeToySceneMembership(world).removed(actor,host,nil(first)?held:first,nil(second)?rest:second);}
  function invoke(actor,table,slot,...args){
+  if(isNativeTreatBoxModuleSlot(table,slot)){
+   if(slot===0x40)return setPoint(actor,...args);
+   if(slot===0x198)return grabbed(actor,...args);
+   if(slot===0x19c)return dropped(actor,...args);
+   if(slot===0x200)return removedFromHost(actor,...args);
+   return boxResources(actor);
+  }
   if(slot===0x1a8)return 1;
   if(slot===0x2a8)return foley(actor,...args);
   if(slot===0x2ec)return newTreat(actor);
   if(slot===0x2f0)return dispense(actor);
   fail(`recovered slot 0x${slot.toString(16)}`);
  }
- return{construct,constructTreat,adjectives,treatAdjectives,treatResources,hostStuff,dispense,newTreat,moveInside,removed,count,fixRects,accepts,foley,afterUpdate,invoke};
+ return{construct,constructTreat,adjectives,treatAdjectives,treatResources,boxResources,hostStuff,dispense,newTreat,moveInside,removed,count,fixRects,accepts,foley,afterUpdate,invoke};
 }

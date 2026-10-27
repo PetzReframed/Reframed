@@ -7,6 +7,8 @@ import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {nativeFamilyRoomToyHostKind} from './native-family-room-toy-construction.js';
 import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
+import {NATIVE_CASE_TABLES} from './native-case-construction.js';
+import {createNativeCaseHostAdd} from './native-case-host-add.js';
 
 // Alpo Host input4a7070..4a74fe,1166bytes SHA256
 // a1f6cd9f6a386d0065fd6875a94d1f1b293d03441cc4fbb9199e593ac7536c25.
@@ -89,7 +91,7 @@ export function createNativeAlpoUpdatePhases(actor,world,updateScenePhase,invoke
        if(byte(virtual(target,0x1bc,actor))!==0)continue;
        target=nativeActorPointers(vector.field0)[index];const response=virtual(target,0x1a4,actor);
        if(response===1)break;
-       if(response===2){target=nativeActorPointers(vector.field0)[index];const host=target.execution.field3430,table=host.field0,cursor=global('global66a338');if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='tbox')createNativeSpriteTreatBox(world).moveInside(target,actor,cursor);else call('invokeNativeAlpoInputHostVirtual',host,table,0x14,actor,cursor);break;}
+       if(response===2){target=nativeActorPointers(vector.field0)[index];const host=target.execution.field3430,table=host.field0,cursor=global('global66a338');if(world.invokeNativeAlpoInputHostVirtual===undefined&&nativeFamilyRoomToyHostKind(table)==='tbox')createNativeSpriteTreatBox(world).moveInside(target,actor,cursor);else if(world.invokeNativeAlpoInputHostVirtual===undefined&&table===NATIVE_CASE_TABLES.host)createNativeCaseHostAdd(world).add(host,actor,cursor); /*Case Host+14 4e2560*/else call('invokeNativeAlpoInputHostVirtual',host,table,0x14,actor,cursor);break;}
       }
      }
     }

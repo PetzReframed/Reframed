@@ -41,6 +41,8 @@ import {NATIVE_UTILITY_SPRITE_VTABLES} from './native-pet-utility-sprites.js';
 import {randomSample} from './goal-selection.js';
 import {createNativePetPickupApproach} from './native-pet-pickup-approach.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {createNativePetState} from './native-pet-state.js';
 
 // State4 table5bf170 ->524f70. Entry and ordinary admission-mode progression
@@ -56,7 +58,7 @@ export function createNativePetStateLocomotion(world){
   if(slot===0x28&&table===NATIVE_CASE_TABLES.root)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
   if(slot===0x38&&table===NATIVE_UTILITY_SPRITE_VTABLES.root)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
   if(slot===0x18c)return known(table)&&world.invokeNativePetLocomotionVirtual!==undefined?call('invokeNativePetLocomotionVirtual',actor,table,slot,...args):createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
-  if(!known(table)&&!(slot===0x27c&&([NATIVE_MOUSE_SPRITE_TABLES.root,NATIVE_DOOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,NATIVE_CURSOR_TABLES.root,NATIVE_UTILITY_SPRITE_VTABLES.root].includes(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table))))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
+  if(!known(table)&&!(slot===0x27c&&([NATIVE_MOUSE_SPRITE_TABLES.root,NATIVE_DOOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,NATIVE_CURSOR_TABLES.root,NATIVE_UTILITY_SPRITE_VTABLES.root].includes(table)||nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativePictureFrameTable(table))))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
   if(slot===0x81c)return createNativePetVocalizationSelection(world).invoke(actor,table,slot,...args);
   if(slot===0x924)return createNativePetVocalizationSelection(world).child(actor,table,slot,...args);
   if(slot===0xf8)return createNativePetCaseZSort(world).invoke(actor,table,slot,...args);

@@ -5,13 +5,13 @@ import {createNativeFamilyRoomToyInitialization} from '../web/native-family-room
 import {createNativeFamilyRoomToyFactory} from '../web/native-family-room-toy-factory.js';
 import {createNativeActorDeletion} from '../web/native-actor-deletion.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../web/native-family-room-toy-resource-inventory.js';
-import {createNativeSpriteTreatBox,NATIVE_SPRITE_TREAT_BOX_MODULES,isNativeTreatFilmstripTable} from '../web/native-sprite-treat-box.js';
+import {createNativeSpriteTreatBox,NATIVE_SPRITE_TREAT_BOX_MODULES,isNativeTreatFilmstripTable,isNativeTreatBoxModuleSlot} from '../web/native-sprite-treat-box.js';
 import {createNativeToyUpdateVirtuals} from '../web/native-toy-update-virtuals.js';
 import {createNativeAlpoDropTargets} from '../web/native-alpo-drop-targets.js';
 import {createNativePetEatFood} from '../web/native-pet-eat-food.js';
 import {constructNativeSpriteReference,createNativeReferenceLink} from '../web/native-reference-link.js';
 
-// Sprite_TBox 4a28b0..4a4f50 and Sprite_Trea 4a4870..4a49fb over the nine treat
+// Sprite_TBox 4a28b0..4a4f50 and Sprite_Trea 4a4870..4a49fb over the eleven treat
 // box modules, with hooked rand. Expected values are written out from the
 // original module and EXE bodies.
 const row=container=>inventory.find(r=>r.container===container);
@@ -24,9 +24,9 @@ function fixture({draws=[0]}={}){
  const make=(container,treat=false)=>{const r=row(container),size=treat?(container==='Toyz/Candy Hearts.toy'?0x3c7c:0x3c74):0x3c84,raw=world.allocateNativePetConstruction(size);heap.bytes(raw).fill(0);return createNativeFamilyRoomToyConstruction(world).construct(raw,{container:r.container,sha256:r.sha256},treat);};
  return{heap,world,shell,rolls,used,make};
 }
-test('all nine treat box modules construct Sprite_TBox and their Sprite_Trea with module tables and constructor state',()=>{
- assert.deepEqual(NATIVE_SPRITE_TREAT_BOX_MODULES,['Beef Treat Box','Bone Treat Box','Candy Hearts','Chicken Treat Box','Cotton Candy Treat Box','Fish Treat Box','Healthy Treat Box','Olive Treat Dish','Popcorn Treat Box'].map(n=>`Toyz/${n}.toy`));
- const layout={'Toyz/Cotton Candy Treat Box.toy':[0x3880,0x352c],'Toyz/Popcorn Treat Box.toy':[0x3880,0x352c],'Toyz/Olive Treat Dish.toy':[0x3888,0x3534]};
+test('all eleven treat box modules construct Sprite_TBox and their Sprite_Trea with module tables and constructor state',()=>{
+ assert.deepEqual(NATIVE_SPRITE_TREAT_BOX_MODULES,['Beef Treat Box','Bone Treat Box','Candy Hearts','Chicken Treat Box','Cotton Candy Treat Box','Fish Treat Box','Healthy Treat Box','Olive Treat Dish','Popcorn Treat Box','Bacon Treat Box','Spider Snacks Box'].map(n=>`Toyz/${n}.toy`));
+ const layout={'Toyz/Cotton Candy Treat Box.toy':[0x3880,0x352c],'Toyz/Popcorn Treat Box.toy':[0x3880,0x352c],'Toyz/Bacon Treat Box.toy':[0x3880,0x352c],'Toyz/Spider Snacks Box.toy':[0x3880,0x352c],'Toyz/Olive Treat Dish.toy':[0x3888,0x3534]};
  for(const container of NATIVE_SPRITE_TREAT_BOX_MODULES){
   const f=fixture(),box=f.make(container),s=box.execution,[root,treatRoot]=layout[container]??[0x3870,0x351c];
   assert.equal(nativeFamilyRoomToyKind(s.field0),'tbox');assert.equal(nativeFamilyRoomToyHostKind(s.field3430.field0),'tbox');assert.equal(s.field0.rva,root);
@@ -123,3 +123,39 @@ test('factory selector 1 builds the treat, GetFilmstrip names both classes, and 
  // GetFilmstripFromDLL drops the 'Sprite_' prefix, so the auxiliary 'XDownload' becomes 'ad'.
  assert.deepEqual(paths,['\\Art\\Sprites\\Toyz\\TBox_O2\\TBox_O2_Away.spr','\\Art\\Sprites\\Toyz\\Trea_O2\\Trea_O2_Away.spr','\\Art\\Sprites\\Toyz\\ad\\ad_Away.spr']);
 });
+test('Bacon and Spider Snacks: Beef adjectives, their own art loaders, and grab, drop and removal groups after the module bases',()=>{
+ const draws=[0,4,8,12,16,20,24];
+ for(const container of ['Toyz/Bacon Treat Box.toy','Toyz/Spider Snacks Box.toy']){
+  let f=fixture({draws:[...draws]});const box=f.make(container),treat=f.make(container,true),init=createNativeFamilyRoomToyInitialization(f.world);
+  init.invoke(box,box.execution.field0,0x2e4,1,null);assert.deepEqual([2,6,7,8,9,10,11,19,26].map(i=>adj(box,i)),[32,9,1,55,56,30,93,19,10]);
+  f.rolls.splice(0,f.rolls.length,...draws);init.invoke(treat,treat.execution.field0,0x2e4,1,null);assert.deepEqual([2,6,7,8,9,10,11,12,13,23,26].map(i=>adj(treat,i)),[33,9,1,5,6,30,93,100,94,20,21]);
+  for(const slot of [0x40,0x198,0x19c,0x200]){assert.ok(isNativeTreatBoxModuleSlot(box.execution.field0,slot));assert.ok(isNativeTreatBoxModuleSlot(treat.execution.field0,slot));}
+  assert.equal(isNativeTreatBoxModuleSlot(box.execution.field0,0x2e0),container==='Toyz/Bacon Treat Box.toy');assert.equal(isNativeTreatBoxModuleSlot(treat.execution.field0,0x2e0),false);
+ }
+ const beef=fixture(),plain=beef.make('Toyz/Beef Treat Box.toy');assert.equal(isNativeTreatBoxModuleSlot(plain.execution.field0,0x198),false);
+ // Treat +2e0 (Bacon 10001110 also loads a sound list) and Bacon box +2e0 100015f0.
+ const art=(container,treat)=>{const f=fixture(),actor=f.make(container,treat),s=actor.execution,seen=[];
+  Object.assign(f.world,{constructNativePetz5Filmstrip:raw=>raw,loadNativePetz5Filmstrip:(strip,path)=>seen.push(['film',path,strip===s.field3c24?'3c24':'3c60']),loadNativeStarterToySounds:(a,path)=>seen.push(['sounds',path]),loadNativeStarterToyBanner:(a,m,t,path)=>seen.push(['banner',path])});
+  createNativeFamilyRoomToyInitialization(f.world).invoke(actor,s.field0,0x2e0);assert.ok(isNativeTreatFilmstripTable(s.field3c24.field0));assert.equal(s.field3c24.field8.rva,0x349c);return seen;};
+ const T='\\Art\\Sprites\\Toyz\\';
+ assert.deepEqual(art('Toyz/Bacon Treat Box.toy',true),[['film',`${T}Trea_B2\\Trea_B2.spr`,'3c24'],['sounds',`${T}Trea_B2\\Sounds_Trea_B2.txt`],['banner',`${T}Trea_B2\\BEvent_Trea_B2.txt`]]);
+ assert.deepEqual(art('Toyz/Spider Snacks Box.toy',true),[['film',`${T}TBox_S1\\Trea_S1.spr`,'3c24'],['banner',`${T}TBox_S1\\BEvent_Trea_S1.txt`]]);
+ assert.deepEqual(art('Toyz/Bacon Treat Box.toy',false),[['film',`${T}TBox_B2\\TBox_B2.spr`,'3c24'],['film',`${T}TBox_B2\\TBox_B2_Away.spr`,'3c60'],['sounds',`${T}TBox_B2\\Sounds_TBox_B2.txt`],['banner',`${T}TBox_B2\\BEvent_TBox_B2.txt`]]);
+ // Module +40 recentres the draw rectangle on (x, y) and returns (x, y) itself.
+ const f=fixture(),bag=f.make('Toyz/Bacon Treat Box.toy'),b=bag.execution;Object.assign(b,{field140:10,field144:20,field148:31,field14c:41,flag3bcc:0});
+ const out={},dirty=[];const api=createNativeSpriteTreatBox(f.world,(a,t,slot,...args)=>{if(slot===0x28)return{field0:b.field140,field4:b.field144,field8:b.field148,fieldc:b.field14c};if(slot===0x4c||slot===0x208)dirty.push(slot);});
+ assert.equal(api.invoke(bag,b.field0,0x40,out,100,200),out);assert.deepEqual([out.field0,out.field4],[100,200]);
+ assert.deepEqual([b.field140,b.field144,b.field148,b.field14c],[90,190,111,211]);assert.equal(b.flag3bcc,1);assert.deepEqual(dirty,[0x4c]);
+ // +198, +19c and +200 replay the module's default groups once the strip animates.
+ const g=fixture(),spider=g.make('Toyz/Spider Snacks Box.toy',true),bacon=g.make('Toyz/Bacon Treat Box.toy'),groups=[],events=[];
+ for(const actor of [spider,bacon])Object.assign(actor.execution,{flag3666:1,field3c24:{strip:true},field3654:0,field3ac4:0,field3ad8:-1,field3c38:null});
+ Object.assign(g.world,{resetNativeToyPickupFilmstrip:(film,v)=>groups.push(`reset${v}`),selectNativeToyPickupFilmstrip:(film,name)=>groups.push(name),notifyNativeToyPickup:(...args)=>events.push(args[0])});
+ const playback=createNativeSpriteTreatBox(g.world,(a,t,slot,...args)=>{if(slot===0x18c)return a.execution[`field${(0x3ac4+4*args[0]).toString(16)}`];events.push(slot);});
+ playback.invoke(spider,spider.execution.field0,0x198,null);assert.deepEqual(groups.splice(0),['reset1','GrabbedAstill']);assert.deepEqual(events.splice(0),[0x2a8,2,0x1f8]);
+ // Bacon's box runs ToySprite's whole pickup (GrabbedA) before its own group.
+ playback.invoke(bacon,bacon.execution.field0,0x198,null);assert.deepEqual(groups.splice(0),['reset1','GrabbedA','reset1','BaconTreatsBagGrabbedstill']);assert.deepEqual(events.splice(0),[0x2a8,2,0x1f8,0x1f8]);
+ // A slow drop plays the drop sound, then the dropped and resting groups, with no +208.
+ playback.invoke(bacon,bacon.execution.field0,0x19c,null,'Named');assert.deepEqual(groups.splice(0),['reset0','BaconTreatsBagDropanim','Named']);assert.deepEqual(events.splice(0),[0x2a8,3]);
+ spider.execution.flag3666=0;playback.invoke(spider,spider.execution.field0,0x19c,null,null);assert.deepEqual(groups.splice(0),[]);assert.deepEqual(events.splice(0),[0x2a8,3]);
+});
+

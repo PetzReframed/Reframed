@@ -9,7 +9,7 @@ export function createUiAvailability(config={}){
 }
 export async function loadUiConfiguration(fetchImpl=globalThis.fetch){
  const response=await fetchImpl('/api/runtime-config',{cache:'no-store'});if(!response.ok)throw Error('Cannot load deployment settings.');
- const config=await response.json();createUiAvailability(config);if(typeof config.allowPrototype!=='boolean')throw Error('Invalid prototype availability setting.');return config;
+ const config=await response.json();createUiAvailability(config);if(typeof config.allowPrototype!=='boolean')throw Error('Invalid prototype availability setting.');if(config.skipPregame!==undefined&&typeof config.skipPregame!=='boolean')throw Error('Invalid pre-game skip setting.');return config;
 }
 
 export function guardUiCommands(dispatch,menus,config={}){

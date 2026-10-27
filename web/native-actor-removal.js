@@ -1,12 +1,14 @@
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
 import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {createNativeAreaLookup} from './native-area-lookup.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
-// Pet+6c4d3cd0..4d3d54 delegates to Alpo4a85e0..4a8620 unless the
+// Pet+6c4d3cd0..4d3d54 delegates to Alpo4a85e0..4a8620 (which every Family
+// Room toy table also holds at +6c) unless the
 // screensaver redirects this pet to Crib. Actual destruction is deferred to
 // scene processing; a successful redirect does not set the unavailable byte.
 export function createNativeActorRemoval(world){
@@ -18,6 +20,6 @@ export function createNativeActorRemoval(world){
  function move(actor){const target=world.findNativeArea4ced30===undefined?createNativeAreaLookup(world).find(world.global66a810,'Crib'):call('findNativeArea4ced30',world.global66a810,'Crib',-1);return world.moveNativeActorToArea===undefined?createNativeSceneMembership(world).moveToArea(world.global66a810,actor,target,-1):call('moveNativeActorToArea',world.global66a810,actor,target);}
  function removeAlpo(actor,value){const flag=Number(value)&255;if(flag&&byte(actor,0x3b68))move(actor);actor.execution.flag1c8=flag;return flag;}
  function removePet(actor,value){const flag=Number(value)&255,s=actor.execution;if(flag){if(Number(child(actor,s.field0,0x470))&255){child(actor,s.field0,0x918);child(actor,s.field0,0x3a0,-1,666);}const first=shell();if(first!==null&&first!==0&&(Number(shell().flag2b)&255)&&!(s.field39a8&0x200)){move(actor);return flag;}}return removeAlpo(actor,value);}
- function invoke(actor,table,slot,...args){if(slot===0x6c){if(pet(table))return removePet(actor,...args);if(nativeStarterToyKind(table)||nativeAdoptionBallKind(table))return removeAlpo(actor,...args);}return call('invokeUnknownNativeActorRemovalVirtual',actor,table,slot,...args);}
+ function invoke(actor,table,slot,...args){if(slot===0x6c){if(pet(table))return removePet(actor,...args);if(nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table))return removeAlpo(actor,...args);}return call('invokeUnknownNativeActorRemovalVirtual',actor,table,slot,...args);}
  return{invoke,removePet,removeAlpo};
 }

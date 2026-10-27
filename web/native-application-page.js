@@ -3,7 +3,8 @@ import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
 import {nativeUnixTime} from './browser-system-time.js';
 import {loadNativeApplicationPayload} from './native-application-loader.js';
 // User activation creates/resumes audio before asynchronous resource preload.
-// The prototype module is never imported by this entry.
+// The prototype module is never imported by this entry. skipPregame launches on
+// mount without activation, so audio resumes on the first pointer or key input.
 export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
  const availability=createUiAvailability(uiConfiguration);
  const doc=root.ownerDocument,view=doc.defaultView;if(!doc||!view)throw Error('Game page requires a DOM owner.');
@@ -23,10 +24,10 @@ export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
  }
  const storage=()=>storagePromise??=(openBrowserNativePetStorage().then(value=>petStorage=value));
  function failed(reason){error=reason;phase='failed';start.disabled=true;save.disabled=true;closeButton.disabled=true;importButton.disabled=true;status.hidden=false;status.setAttribute('role','alert');status.textContent='The game could not continue. Reload this page to try again.';view.console.error(reason);controls();}
- async function launch(){
+ async function launch(automatic=false){
   if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;phase='loading';start.disabled=true;importButton.disabled=true;status.textContent='Loading game files…';controls();
   try{
-   audio=new view.AudioContext();await audio.resume();
+   audio=new view.AudioContext();if(automatic===true){const resume=()=>{if(audio.state==='suspended')void audio.resume();};for(const type of ['pointerdown','keydown'])view.addEventListener(type,resume,{once:true,capture:true});}else await audio.resume();
    const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload(),storage()]);
    application=await createBrowserNativeApplication({uiConfiguration,payload,container:workspace,optionStorage:view.localStorage,audioContext:audio,petStorage,onCloseRequest:request=>closeGame(request),onFailure:failed,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})});
    phase='initializing';status.textContent='Starting Petz…';if(await application.initialize()!==true)throw Error('Application initialization did not succeed.');
@@ -60,5 +61,6 @@ export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
  start.addEventListener('click',launch);
  view.addEventListener('error',event=>{if(phase==='playing'){const reason=event.error??Error(event.message);try{application.stop();}catch(stopError){view.console.error(stopError);}finally{failed(reason);}}});
  controls();
+ if(uiConfiguration.skipPregame===true)void launch(true);
  return Object.freeze({get runtime(){return application;},start:launch,savePets,importPet,close:closeGame,stop:()=>{if(phase==='playing'){application.stop();phase='stopped';controls();}},snapshot:()=>({phase,error,application:application?.snapshot()??null})});
 }

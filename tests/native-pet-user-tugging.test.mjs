@@ -74,6 +74,12 @@ test('actual carried Brush classification reaches the live mouse-button return w
  brush.execution.field0={...brush.execution.field0};assert.throws(()=>f.ops.handleUserTugging(f.actor),/invokeNativePetUserTuggingVirtual/);
 });
 
+// A food or water bowl held in the mouth imports the brush's +10 (4b2670) and +224 (4a88b0).
+for(const container of ['Toyz/Red Cat Food Bowl.toy','Toyz/Brown Water Bowl.toy'])test(`carried ${container} classification reaches the live mouse-button return without a virtual stub`,()=>{
+ const f=fixture(),world={...f.heap.hostServices,nextRandom:()=>0},bowl=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c94),NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container===container));
+ f.s.field32fc=bowl;let reads=0;f.world.getScriptCallbackGlobals=()=>{reads++;return{flag2da:0};};f.ops.handleUserTugging(f.actor);assert.equal(reads,1);assert.equal(f.s.flag496c,0);
+});
+
 for(const fail of [false,true])test('tug initiation retains cursor and reset prefix across pending state exit '+(fail?'failure':'success'),()=>{
  const f=heldFixture(),intent={kind:'durable-save'},error={nativeCode:19};let entries=0;f.world.petStateMachineNewStateTask=function*(actor,id){assert.equal(actor,f.actor);assert.equal(id,59);entries++;yield intent;};
  const task=f.ops.handleUserTuggingTask(f.actor);assert.equal(task.next().value,intent);const before=f.calls.slice();assert.equal(f.s.flag496c,1);assert.equal(f.s.field4b10.fieldc,f.cursor);

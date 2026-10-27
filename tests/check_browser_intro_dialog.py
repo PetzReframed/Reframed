@@ -46,7 +46,14 @@ def main():
     assert last['focus']=='10002' and last['visiblePixels'][0]>10000,last
     page.keyboard.press('Enter');page.wait_for_function('introCase.status().result===10002 || introCase.status().error')
     result=page.evaluate('introCase.finish()');assert not requests,requests
-    print(json.dumps({'firstPixels':first['visiblePixels'],'lastPixels':last['visiblePixels'],'nestedStackFrames':nested['stackFrames'],'final':result,'postLoadRequests':len(requests),'offline':True}),flush=True)
+    # PETZ_SKIP_PREGAME: the same sequence completes with no page input.
+    context.unroute('**/*');context.set_offline(False)
+    page.evaluate("async payload=>{window.seen=[];new MutationObserver(()=>{for(const d of document.querySelectorAll('[role=dialog]'))if(seen.at(-1)!==d.dataset.nativeDialogId)seen.push(d.dataset.nativeDialogId);}).observe(document.body,{childList:true,subtree:true});window.introCase=await (await import('/tests/browser-intro-dialog-fixture.mjs')).createIntroDialogBrowserCase(payload,{autoAdvance:true});}",payload)
+    context.route('**/*',block);context.set_offline(True)
+    page.evaluate('introCase.startSequence()');page.wait_for_function('introCase.status().result!==null || introCase.status().error')
+    skipped=page.evaluate('introCase.finish()');assert skipped['result']==10002 and not skipped['error'],skipped
+    seen=page.evaluate('seen');assert seen==['2006','2007'],seen;assert not requests,requests
+    print(json.dumps({'firstPixels':first['visiblePixels'],'lastPixels':last['visiblePixels'],'nestedStackFrames':nested['stackFrames'],'final':result,'postLoadRequests':len(requests),'offline':True,'skipPregamePages':seen}),flush=True)
    finally:browser.close()
  finally:server.shutdown();server.server_close()
 if __name__=='__main__':main()

@@ -127,7 +127,7 @@ export function createNativePetState37(world){
     // +e8(3) cleans one argument; +394 receives the pre-pushed (0,-1,0,0,1).
     const mouthTarget=s.field4b1c,ball=child(actor,0xe8,3);child(actor,0x394,mouthTarget,ball,0,-1,0,0,1);
    }
-   const point=child(actor,0x318,{},s.field4b1c);s.field4b70=point.field0;s.field4b74=point.field4;globalThis.__petzBowlTrace?.eat?.push({enter:[point.field0,point.field4],angle,held:s.field330c===s.field4b1c}); /*TEMP-BOWL-TRACE*/
+   const point=child(actor,0x318,{},s.field4b1c);s.field4b70=point.field0;s.field4b74=point.field4;
   }
   if(low(exit)){
    if(child(actor,0x72c,actor,4)>10)s.flag3ed4=1;
@@ -158,11 +158,11 @@ export function createNativePetState37(world){
   }
   const point=child(actor,0x318,{},s.field4b1c);
   if(point.field0!==s.field4b70||point.field4!==s.field4b74){
-   if(Math.abs((s.field4b70-point.field0)|0)>=3||Math.abs((s.field4b74-point.field4)|0)>=3){globalThis.__petzBowlTrace?.eat?.push({exit:'drift',point:[point.field0,point.field4],snap:[s.field4b70,s.field4b74],held:s.field330c===s.field4b1c}); /*TEMP-BOWL-TRACE*/yield* end(actor,4);return;}
+   if(Math.abs((s.field4b70-point.field0)|0)>=3||Math.abs((s.field4b74-point.field4)|0)>=3){yield* end(actor,4);return;}
    s.field4b70=point.field0;s.field4b74=point.field4;
   }
   const mouth=child(actor,0xf8,{},child(actor,0xe8,3)),rect=child(actor,0x328,{},s.field4b1c);
-  if(((mouth.field4-rect.fieldc)|0)>=0){globalThis.__petzBowlTrace?.eat?.push({exit:'mouth',mouth:[mouth.field0,mouth.field4],rect:[rect.field0,rect.field4,rect.field8,rect.fieldc],held:s.field330c===s.field4b1c}); /*TEMP-BOWL-TRACE*/yield* end(actor,4);return;} //4098f0 diagnostic is a RET
+  if(((mouth.field4-rect.fieldc)|0)>=0){yield* end(actor,4);return;} //4098f0 diagnostic is a RET
   if(!(status.field0&1))return;
   s.field4b68=(s.field4b68+1)|0;
   if(s.field4b30===0x19d&&s.field4b68>3&&draw()%100<10){yield* end(actor,3);return;}

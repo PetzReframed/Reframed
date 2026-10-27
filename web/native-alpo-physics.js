@@ -135,18 +135,12 @@ export function createNativeAlpoPhysics(world){
    }else{const center=midpoint(rect.field0,rect.field8);if(center>=next.field0&&center<=next.field8){move(rect,0,(next.fieldc-old.fieldc)|0);copy(old,next);return;}clearMount();setNumber(0x3bd0,0);s.field3c10=0;setNumber(0x3bd8,c.pi*0.5);}
    c.force=1;
   }
-  // Port fix for an original defect (bug-fixes.md): the 4aa19b..4aa28a filter
-  // lets a pet docked behind a food bowl by Plan24 obstruct it, so every dock
-  // shoves the bowl toward the camera and the pet never eats. Water bowls,
-  // other plans and other pets keep the original obstruction.
-  const eatingHere=target=>{if(nativeFamilyRoomToyKind(s.field0)!=='bowl'||v(0x18c,7)===14)return false;const t=target.execution;if(!isNativeBreedVtable(t?.field0)&&![0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.field0?.address))return false;const goal=t.field3d50?.field14?.[0];return goal?.field44===24&&goal.field40?.field14===actor;};
   function collect(){candidates.field0=allocate();candidates.field4=0;candidates.field8=0;candidateLive=true;for(const d of[0,4,8])views.pointers.add(0x160-12+d);const predicate=rec(0x160,16);output.constructPredicate(predicate);predicate.fieldc=0;predicateActive=true;
    createNativeSceneCandidateQuery(new Proxy(world,{get(target,name){if(name==='invokeNativeSceneCandidatePredicate')return output.invokePredicate;const value=Reflect.get(target,name,target);return typeof value==='function'?value.bind(world):value;}})).query(world.global66a820,candidates,predicate,0);predicateActive=false;output.destroyPredicate(predicate);
    for(const n of[0,4,8,12])collision['field'+n.toString(16)]=0;
    if((v(0x18c,0)===4||v(0x18c,0)===5)&&!c.caseMatches(0x190))return;
    for(let i=0;i<candidates.field4;i++){const target=heap.readPointer(candidates.field0,i*4);if(target===actor||target===world.global66a338||!low(v(0x1b4,target,0))||!(peer(target,0x27c)<1))continue;
     if((peer(target,0x18c,0)===4||peer(target,0x18c,0)===5)&&!reference(0x180,selected=>selected===target))continue;if(target===world.global66a094)continue;
-    if(eatingHere(target))continue;
     const first=peer(target,0x30);if(!overlap(v(0x28),first))continue;const r=peer(target,0x30);if(empty(r))continue;if(empty(collision))copy(collision,r);else{collision.field0=Math.min(collision.field0,r.field0);collision.field4=Math.min(collision.field4,r.field4);collision.field8=Math.max(collision.field8,r.field8);collision.fieldc=Math.max(collision.fieldc,r.fieldc);}
    }
   }
@@ -159,7 +153,7 @@ export function createNativeAlpoPhysics(world){
    const a=number(0x3bd8);if(a>=0&&a<=c.pi){s.field3c10=1;return;}
    s.field3c10=0;setNumber(0x3bf8,-1);setNumber(0x3bf0,integer(((physical.fieldc-c.floor)|0)*(1/2.7)));c.perspectiveShift();const speed=number(0x3bd0);setPolar(Math.cos(a)*speed*0.4,Math.sin(a)*speed);if(number(0x3bd0)<2){s.field3c10=1;copy(physical,v(0x28));}
   }
-  function recoverOffscreen(){if(s.flag3664)return;const r=v(0x228);if(r.field8>screen.field0&&r.field0<screen.field8&&r.field4<screen.fieldc)return;if(number(0x3bd0)!==0)return;if(globalThis.__petzBowlTrace?.bowl===actor)globalThis.__petzBowlTrace.log.push({recover:[r.field0,r.field4,r.field8,r.fieldc],screen:[screen.field0,screen.field4,screen.field8,screen.fieldc],floor:c.floor}); /*TEMP-BOWL-TRACE*/clearMount();let left=(screen.field0+150)|0,right=(screen.field8-150)|0,top=(c.floor+150)|0,bottom=(screen.fieldc-150)|0;
+  function recoverOffscreen(){if(s.flag3664)return;const r=v(0x228);if(r.field8>screen.field0&&r.field0<screen.field8&&r.field4<screen.fieldc)return;if(number(0x3bd0)!==0)return;clearMount();let left=(screen.field0+150)|0,right=(screen.field8-150)|0,top=(c.floor+150)|0,bottom=(screen.fieldc-150)|0;
    if(right<=left){const d=Math.trunc((((left-right)|0)+2)/2)|0;left=(left-d)|0;right=(right+d)|0;}if(bottom<=top){const d=Math.trunc((((top-bottom)|0)+2)/2)|0;top=(top-d)|0;bottom=(bottom+d)|0;}
    const x=(left+((c.random()>>2)%((right-left)|0)))|0,y=(top+((c.random()>>2)%((bottom-top)|0)))|0,first=v(0x34,rec(0x13c,8)),dy=(first.field4-y)|0,second=v(0x34,rec(0x11c,8));setNumber(0x3bd8,-Math.atan2(dy,(x-second.field0)|0));setNumber(0x3bd0,(1-c.friction)*70+2);if(number(0x3bd0)<0)setNumber(0x3bd0,0);
    if(rect.field8<screen.field0)move(rect,(screen.field0-rect.field8)|0,0);if(rect.field0>screen.field8)move(rect,(screen.field8-rect.field0)|0,0);if(rect.field4>screen.fieldc)move(rect,0,(screen.fieldc-rect.field4)|0);s.field3c10=1;

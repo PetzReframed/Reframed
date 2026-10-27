@@ -1727,5 +1727,623 @@ export const NATIVE_TOY_RESOURCE_INVENTORY = [
         "sha256": "3da4d984b4de14b889faeb825c63c02297c4cd77ebb95a496a49fa45901c55ef"
       }
     ]
+  },
+  {
+    "container": "Toyz/Chewy Sneaker.toy",
+    "size": 128100,
+    "sha256": "60d899cd5a7e62e57738bf7dfd1ea239287ceb1260c3d34a75456ae1fb90d12b",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "CHEW_K1",
+        "language": "1033",
+        "offset": 17408,
+        "size": 47856,
+        "sha256": "395a73355943999de2b79067300f0ce7672e2f5919af5ba1b376212b6c7fe60a"
+      },
+      {
+        "type": "SPR",
+        "name": "CHEW_K1_AWAY",
+        "language": "1033",
+        "offset": 65264,
+        "size": 6319,
+        "sha256": "11ad27619f6b7dd1e5c15f0355ecc0312eea5f0854bb7488d8730c82875caaff"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_CHEW_K1",
+        "language": "1033",
+        "offset": 17360,
+        "size": 42,
+        "sha256": "ad5ff04a20c5281fe4f083f9472c94151a0d236784187d9495fec2ba6344abe2"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_CHEW_K1",
+        "language": "1033",
+        "offset": 71584,
+        "size": 123,
+        "sha256": "02bb6b1830bf8d50d8b519df9c4eda3c6c49de48c88fb64c1c036cd8f98423d7"
+      },
+      {
+        "type": "WAV",
+        "name": "DROP_SHOE01",
+        "language": "1033",
+        "offset": 71712,
+        "size": 3470,
+        "sha256": "951834827ea335587038724ba641b8da6166a2220895dc1b5a2f5ded75022c4b"
+      },
+      {
+        "type": "WAV",
+        "name": "DROP_SHOE02",
+        "language": "1033",
+        "offset": 75184,
+        "size": 2902,
+        "sha256": "a505ae70af26f91da1524ac6c6c1181820395590adc490bd8953d7d906457717"
+      },
+      {
+        "type": "WAV",
+        "name": "PICK_SHOE01",
+        "language": "1033",
+        "offset": 78088,
+        "size": 2108,
+        "sha256": "bc1c7263f979c5ff7a69ff19773c099dfc9170d5b80f41737122bf68991af02f"
+      },
+      {
+        "type": "WAV",
+        "name": "PICK_SHOE02",
+        "language": "1033",
+        "offset": 80200,
+        "size": 2272,
+        "sha256": "4a47af5fd68fe4ff219d1bdc58f1f042ddb75273cabce98c2941e1f89c66f43b"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 82472,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 82552,
+        "size": 98,
+        "sha256": "81dd69dd5153cbea2f1fd057470338cc27da2b7aa44a612a9d0e4c7b97da59bd"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 17280,
+        "size": 76,
+        "sha256": "55d27df4028565a00af74a8d3d6937f1ec65ebba80d2174ad125f6b4dc9a755e"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Leprechaun.toy",
+    "size": 271529,
+    "sha256": "e231bbb1dad9dee1815a75ef98f2eb3cea27174a3d05fd7587976b0593f3f095",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "CHEW_L1",
+        "language": "1033",
+        "offset": 17696,
+        "size": 39413,
+        "sha256": "3e7c0d01dce01a30b70fa52984ef04c47d4e90edf9a1191a27e81ddda4dc76e5"
+      },
+      {
+        "type": "SPR",
+        "name": "CHEW_L1_AWAY",
+        "language": "1033",
+        "offset": 57112,
+        "size": 21542,
+        "sha256": "5051ede5c583817257b30d5dd96155e790e6271e5fc57b51e5a6d0915ff543b0"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_CHEW_L1",
+        "language": "1033",
+        "offset": 17648,
+        "size": 42,
+        "sha256": "56d4496383b5a2891d4903ea6cfb5ace6e9ad7966f51a6db80852b6f8a300180"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_CHEW_L1",
+        "language": "1033",
+        "offset": 78656,
+        "size": 191,
+        "sha256": "1a064dd1212a57285e4e96341ca351c06e6c550190fea8b38088b00188d5cb08"
+      },
+      {
+        "type": "WAV",
+        "name": "LEPRECHAUN1",
+        "language": "1033",
+        "offset": 78848,
+        "size": 18900,
+        "sha256": "91c5a96eb80a24ffb75744afa0310186a0d8ce025877d4587bcd81df024d161c"
+      },
+      {
+        "type": "WAV",
+        "name": "LEPRECHAUN2",
+        "language": "1033",
+        "offset": 97752,
+        "size": 12024,
+        "sha256": "1b3a79f5ab4f7d7e19a2e712c25e3532f25a4c9dc102e51daa926a77f5686000"
+      },
+      {
+        "type": "WAV",
+        "name": "LEPRECHAUN3",
+        "language": "1033",
+        "offset": 109776,
+        "size": 21340,
+        "sha256": "b80afaa66c594f5f34db60479d5a6729b9ce980b6b9433372f74998b896939ae"
+      },
+      {
+        "type": "WAV",
+        "name": "LEPRECHAUN4",
+        "language": "1033",
+        "offset": 131120,
+        "size": 17348,
+        "sha256": "f595524676d67775bf77b2d4c3dcd7e1cf121e71bc0db41c1c46c2e2fb4e357c"
+      },
+      {
+        "type": "WAV",
+        "name": "LEPRECHAUN5",
+        "language": "1033",
+        "offset": 148472,
+        "size": 28660,
+        "sha256": "ec182ce033ba1ee3f2cc27c65da4a5f25de890df40758009fd985db3955d0207"
+      },
+      {
+        "type": "WAV",
+        "name": "LEPRECHAUN6",
+        "language": "1033",
+        "offset": 177136,
+        "size": 15350,
+        "sha256": "854e323c17761017381bf3776ecf6c61d9ecf7c1e7af440568b1ae30b390659e"
+      },
+      {
+        "type": "WAV",
+        "name": "LEPRECHAUN7",
+        "language": "1033",
+        "offset": 192488,
+        "size": 15350,
+        "sha256": "f3f25e42a0bd09d4b7885b3a0c35f8d1f3cff74bc0e5b3606cce6d7303365ef4"
+      },
+      {
+        "type": "WAV",
+        "name": "LEPRECHAUN8",
+        "language": "1033",
+        "offset": 207840,
+        "size": 20010,
+        "sha256": "affee734d7c3732620b21c7a68d43b4afc7ded9d43f2698f416bd0169eca47d4"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 227856,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 227936,
+        "size": 86,
+        "sha256": "e7c5d00156790e1c40819abafef949753f4876769a10010c8c97c6397eb91261"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 17568,
+        "size": 76,
+        "sha256": "81488484a4ea48c06b9dba8680fca5a35a36ac6ae0a85865ef926c57977f139c"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Wool Chew Doll.toy",
+    "size": 103489,
+    "sha256": "89d6aa7036ac27ff3d86253520e3d5b7c17a685cc20b7ea29c2fabed07971255",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "CHEW_W1",
+        "language": "1033",
+        "offset": 17200,
+        "size": 36059,
+        "sha256": "553742b98ff73b7bf6464de22341d60d4035b62a17f5a8b7059db67828990e4b"
+      },
+      {
+        "type": "SPR",
+        "name": "CHEW_W1_AWAY",
+        "language": "1033",
+        "offset": 53264,
+        "size": 4197,
+        "sha256": "5b60bdf2ef16a64472578e6eb5a7ae4d235e502f30fc0fbf98cbd5d2ca29036e"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_CHEW_W1",
+        "language": "1033",
+        "offset": 57464,
+        "size": 42,
+        "sha256": "85e13c95cc872165c17f142ccd9961162613f2cfa82fa04be0e70f16f628d51a"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_CHEW_W1",
+        "language": "1033",
+        "offset": 57512,
+        "size": 80,
+        "sha256": "0177ea8d3963180a8650df2a122ac9933190efd80601a0d1f91edd99076642b0"
+      },
+      {
+        "type": "WAV",
+        "name": "TSQUEEZE1",
+        "language": "1033",
+        "offset": 57592,
+        "size": 1100,
+        "sha256": "756f9ed69e6c5b300c1e91b078941abc46b9efc38d6c2ff08a61e39b62f8d10b"
+      },
+      {
+        "type": "WAV",
+        "name": "TSQUEEZE2",
+        "language": "1033",
+        "offset": 58696,
+        "size": 1336,
+        "sha256": "dea1f0875da9e71b77c94a720562dff1a8e82da7891e07e3923f08c80eac9f5c"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 60032,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 60112,
+        "size": 102,
+        "sha256": "e26ef14bfee812eb49e4344cac09ba7eb33b9c83df507a0b1eac01a6ac279d2e"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 17120,
+        "size": 76,
+        "sha256": "5ecb38f25c0beec8d7180f8cfaa9ef3882ba87cda2a0f7964b1b7bd182581fe6"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Green Flying Disk.toy",
+    "size": 111980,
+    "sha256": "a79aeca1d39dc412fca638fa59dd43abc532d09a865124e52fc85bde98cd6663",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "TOSS_G1",
+        "language": "1033",
+        "offset": 17568,
+        "size": 22630,
+        "sha256": "65e6f2494861994ef841faca5526ce34b7517dd36ae48995d8a11d7a61e334e0"
+      },
+      {
+        "type": "SPR",
+        "name": "TOSS_G1_AWAY",
+        "language": "1033",
+        "offset": 40200,
+        "size": 2254,
+        "sha256": "90819723e89c2be7868ec9f5e400a37f460b1aa6471db98131e9255356c925f4"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_TOSS_G1",
+        "language": "1033",
+        "offset": 42456,
+        "size": 42,
+        "sha256": "396348c2fbf621b9a48d2a0e645cf27a77dc0f34de17b62e92f0fca28ad9d464"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_TOSS_G1",
+        "language": "1033",
+        "offset": 42504,
+        "size": 182,
+        "sha256": "24f32a226b9d886a5182d4f4de024505aed656b3a02d460563b1c240549b11b2"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_FRISBEELAND01",
+        "language": "1033",
+        "offset": 42688,
+        "size": 4372,
+        "sha256": "db4b60ccc6f6b922f7445b05e6f7b54a341605f10c4f3ce7678da19ed769ca80"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_FRISBEELAND02",
+        "language": "1033",
+        "offset": 47064,
+        "size": 3564,
+        "sha256": "d9469feee54556b37eed3d6607fe5e3b0fa662cc7301f908ff10754d291f0e52"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_FRISBEELAND03",
+        "language": "1033",
+        "offset": 50632,
+        "size": 4132,
+        "sha256": "0671976765ebf83a11f2b254602a04f4d7b9a6ee54973c20720577a73a568fb9"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_FRISBEEPICK",
+        "language": "1033",
+        "offset": 54768,
+        "size": 2658,
+        "sha256": "125d799d5b8cc6e79f6a653c6146dcb85381e46212c43843e0a75d9e47faed6a"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_FRISBEETHROW02",
+        "language": "1033",
+        "offset": 57432,
+        "size": 6544,
+        "sha256": "87ca32b1a4b0a9ce0670955c72c11d9b9fdfe081313c8671e496b7f15cf2781e"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_FRISBEETHROW03",
+        "language": "1033",
+        "offset": 63976,
+        "size": 4314,
+        "sha256": "af412bb362f737d16dffacb39a882a4fdc7b1a325c878dd7479f0cc4c2c63c6e"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 68296,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 68376,
+        "size": 114,
+        "sha256": "7bbc062b0e3daee38732a2890a8a4a57b65814b87cb43319b6a6d8377023f8f7"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 17488,
+        "size": 76,
+        "sha256": "086429c78f0c8f478a9c2ebac1d1afa257bc89f749eae38eebb25cb3ec8f3b13"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Yellow Flying Disk.toy",
+    "size": 120173,
+    "sha256": "6decb598a0493b2d79cefa7cc9a9b4bac3a4e444cf420a600321f39739dc358a",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "TOSS_Y1",
+        "language": "1033",
+        "offset": 17568,
+        "size": 31519,
+        "sha256": "e0503a1f34ee4e936f0c3cda18e47c5001ad5257f271310a95331908d6bab36b"
+      },
+      {
+        "type": "SPR",
+        "name": "TOSS_Y1_AWAY",
+        "language": "1033",
+        "offset": 49088,
+        "size": 2493,
+        "sha256": "071c9480d47f694c5663a0857c95ba8d686545718110de560354f99599b170d9"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_TOSS_Y1",
+        "language": "1033",
+        "offset": 51584,
+        "size": 42,
+        "sha256": "df250af8e466d93164c7be94ead531a44ff97d3db55d6e396e85d51cb621d930"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_TOSS_Y1",
+        "language": "1033",
+        "offset": 51632,
+        "size": 182,
+        "sha256": "6ae132e3928ab3fae4308fabc639cf281a190a9085241f4895c6d11e8d619b37"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_FRISBEELAND01",
+        "language": "1033",
+        "offset": 51816,
+        "size": 4372,
+        "sha256": "db4b60ccc6f6b922f7445b05e6f7b54a341605f10c4f3ce7678da19ed769ca80"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_FRISBEELAND02",
+        "language": "1033",
+        "offset": 56192,
+        "size": 3564,
+        "sha256": "d9469feee54556b37eed3d6607fe5e3b0fa662cc7301f908ff10754d291f0e52"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_FRISBEELAND03",
+        "language": "1033",
+        "offset": 59760,
+        "size": 4132,
+        "sha256": "0671976765ebf83a11f2b254602a04f4d7b9a6ee54973c20720577a73a568fb9"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_FRISBEEPICK",
+        "language": "1033",
+        "offset": 63896,
+        "size": 2658,
+        "sha256": "125d799d5b8cc6e79f6a653c6146dcb85381e46212c43843e0a75d9e47faed6a"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_FRISBEETHROW02",
+        "language": "1033",
+        "offset": 66560,
+        "size": 6544,
+        "sha256": "87ca32b1a4b0a9ce0670955c72c11d9b9fdfe081313c8671e496b7f15cf2781e"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_FRISBEETHROW03",
+        "language": "1033",
+        "offset": 73104,
+        "size": 4314,
+        "sha256": "af412bb362f737d16dffacb39a882a4fdc7b1a325c878dd7479f0cc4c2c63c6e"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 77424,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 77504,
+        "size": 118,
+        "sha256": "06ee7c2c7d59b764a75e4e6c760dce479f8c070a845c9c54fee6cf96e0f06340"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 17488,
+        "size": 76,
+        "sha256": "66d23364c5079b304e0156440fc3b2666018b43c9ae39ec104b85e5b2fb6cade"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Beach Ball.toy",
+    "size": 1246793,
+    "sha256": "d409d4a7dfe7f80b6baa7f5357894fe562ce84d1c06099afbbbfff781397f443",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "BALL_B2",
+        "language": "1033",
+        "offset": 21424,
+        "size": 1141421,
+        "sha256": "58b9b143dfb0068207a1be4921d46b011deeac024352d3232e62f6803857128e"
+      },
+      {
+        "type": "SPR",
+        "name": "BALL_B2_AWAY",
+        "language": "1033",
+        "offset": 1162848,
+        "size": 16167,
+        "sha256": "9f98cb63118ae13abda69ae26b46d5aa0f762c4194274927f41fa82736f4c978"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_BALL_B2",
+        "language": "1033",
+        "offset": 1179016,
+        "size": 42,
+        "sha256": "7315eeefa79bbd610c2358fd1c753404d4eea6a669ba94b9ebdcd73cdae933b0"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_BALL_B2",
+        "language": "1033",
+        "offset": 1179064,
+        "size": 102,
+        "sha256": "e83c70529e97c79e63796566d4d0549a2524ceef67d3b61fcc3c4d1aec6ba75a"
+      },
+      {
+        "type": "WAV",
+        "name": "BBDROP1",
+        "language": "1033",
+        "offset": 1179168,
+        "size": 3162,
+        "sha256": "194d9a774c1761fac63aa7a2cb1f8e7092a54c83637a35a74b943fe6c715f994"
+      },
+      {
+        "type": "WAV",
+        "name": "BBDROP2",
+        "language": "1033",
+        "offset": 1182336,
+        "size": 3162,
+        "sha256": "d6a638da43e0c86d220815d4aa84974596815d166b08e2a175723bd595d8e20b"
+      },
+      {
+        "type": "WAV",
+        "name": "BBGRAB1",
+        "language": "1033",
+        "offset": 1185504,
+        "size": 3674,
+        "sha256": "139948defe5d3f552d073d657b05edeec4b40791ea1222efd7f6fad6bc51f8ee"
+      },
+      {
+        "type": "WAV",
+        "name": "BBGRAB2",
+        "language": "1033",
+        "offset": 1189184,
+        "size": 5722,
+        "sha256": "d25fd4763010787538bcfe7a6d7f8063126c7f2c7bd0a39cc70c4adaaafd1245"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 1194912,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 1194992,
+        "size": 86,
+        "sha256": "c516adf8182c1a6c384af01fa33e10af8109b419105c0ad30f8ea5db943b7603"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 21344,
+        "size": 76,
+        "sha256": "d73e32bfcb924fa4d5a6669bfdc33f4440a5f9b682da3f42af610bd027e9eff8"
+      }
+    ]
   }
 ];

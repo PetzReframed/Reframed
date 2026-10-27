@@ -12,7 +12,8 @@ export function createNativeShiftSpriteUpdate(world) {
   const invoke = (actor, table, slot, ...args) => {
     if (typeof world.invokeNativeShiftSpriteUpdateVirtual !== 'function') {
       const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
-      if (!pet && nativeFamilyRoomToyKind(table)!=='brush') fail('invokeNativeShiftSpriteUpdateVirtual');
+      // Bowl, treat box and treat tables hold the same exe bodies for +10c/+28/+3c/+40/+44/+48 as the brush.
+      if (!pet && !['brush','bowl','tbox','treat'].includes(nativeFamilyRoomToyKind(table))) fail('invokeNativeShiftSpriteUpdateVirtual');
       const geometry=createNativeLightFrameHost(world);
       if(slot===0x3c){const p=geometry.invoke(actor,table,slot,{});Object.assign(args[0],{field0:p.x,field4:p.y});return args[0];}
       //47f510..47f527 forwards the captured x/y through live +40, using argument storage as POINT output.

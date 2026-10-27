@@ -21,10 +21,12 @@ const productionStackNames=[...readFileSync(new URL('../web/browser-native-appli
 // Treat box observation: a real Beef Treat Box is placed in the Family Room
 // through Host::InitFillToyz, which runs InitToyHostStuff and dispenses its first
 // treat through the module's own DLLNew(2, path, 1). The saved test male cat is
-// made hungry through his fullness trait (row 1); ordinary updates follow.
-const updates=Number(process.env.PETZ_TREAT_UPDATES??400),stepMs=100;
+// made hungry through his fullness trait (row 1); ordinary updates follow. He
+// chooses the eat goal, stalks and pounces on a treat, carries it and eats it
+// (Pet +4d4, then the +7b8 eat-event reaction) within the first 600 updates.
+const updates=Number(process.env.PETZ_TREAT_UPDATES??600),stepMs=100;
 const ansi=text=>Uint8Array.from([...text].map(c=>c.charCodeAt(0)).concat(0));
-test('a real Beef Treat Box in the Family Room dispenses a treat, refills when emptied and keeps running with a hungry cat',async context=>{
+test('a real Beef Treat Box in the Family Room dispenses a treat, refills when emptied, and a hungry cat eats a treat',async context=>{
  let outcome=null;
  await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async owners=>{
   const{world,heap,shell,area,actor:pet,provider,libraries,source}=owners;
@@ -50,15 +52,16 @@ test('a real Beef Treat Box in the Family Room dispenses a treat, refills when e
   createNativeSceneMembership(world).addToCurrent(world.global66a810,treat,-1);
   const second=inside();assert.equal(second.length,1,'an emptied box refills at once');assert.notEqual(second[0],treat);assert.notEqual(treat.execution.field3b64,host);
   const traits=nativePetzInfoTraits(pet.execution.field4b64.field9b0.field0);traits[1].field4=5;
-  const s=pet.execution,seen=new Map(),update=createNativeWorldUpdate(shell,world);let failure=null,ticks=0,mouthTreats=0,eats=0;
+  const s=pet.execution,seen=new Map(),update=createNativeWorldUpdate(shell,world);let failure=null,ticks=0,mouthTreats=0,eats=0,meals=0,fullness=traits[1].field4;
   const treats=new Set([treat,second[0]]);
   try{for(;ticks<updates;ticks++){
    await (async()=>{const task=update.updateTask();let step=task.next();while(!step.done)step=task.next(true);})();elapsed+=stepMs;
    for(const child of inside())treats.add(child);
+   if(traits[1].field4>fullness)meals++;fullness=traits[1].field4;
    if(treats.has(s.field330c))mouthTreats++;if(s.field3d04===36)eats++;
    const key=`${s.field3d50?.field14?.[0]?.field4}/${s.field3d04}`;seen.set(key,(seen.get(key)??0)+1);
   }}catch(error){failure=error;}
-  outcome={ticks,failure:failure?String(failure.message).slice(0,300):null,dispensed:treats.size,mouthTreats,eats,fullness:traits[1].field4};
+  outcome={ticks,failure:failure?String(failure.message).slice(0,300):null,dispensed:treats.size,mouthTreats,eats,meals,fullness:traits[1].field4};
   context.diagnostic(JSON.stringify(outcome));context.diagnostic('goal/state '+JSON.stringify([...seen].sort((a,b)=>b[1]-a[1]).slice(0,20)));
   if(failure)context.diagnostic(failure.stack.split('\n').slice(0,25).join(' | '));
   const live=a=>{try{heap.bytes(a);return true;}catch{return false;}};
@@ -66,4 +69,6 @@ test('a real Beef Treat Box in the Family Room dispenses a treat, refills when e
  }});
  if(outcome===null)return;
  assert.equal(outcome.failure,null,'no native boundary during the treat box observation');
+ assert.ok(outcome.mouthTreats>0,'the cat carried a treat in his mouth');
+ assert.ok(outcome.meals>0,'eating a treat raised his fullness');
 });

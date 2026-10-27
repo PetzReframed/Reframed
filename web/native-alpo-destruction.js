@@ -1,3 +1,4 @@
+import {createNativeActorRemoval} from './native-actor-removal.js';
 import {isNativeEnchantedBoxFilmTable} from './native-enchanted-box-construction.js';
 import {isNativeNurseryFilmTable} from './native-nursery-prop-construction.js';
 import {NATIVE_SPRITE_BOUNDARY_TABLE} from './native-sprite-boundary.js';
@@ -87,7 +88,7 @@ export function createNativeAlpoDestruction(world){
     for(let i=0;i<host.field114;i++){const captured=rows(host.field110),child=captured[i];if(!nil(child)){const receiver=child.execution??child;if(world.invokeNativeAlpoDestructionVirtual===undefined){try{createNativeActorDeletion(world).invoke(child,receiver.field0,0,1);}catch(error){const bytes=host.field32a??host.field9,name=bytes instanceof Uint8Array?String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)<0?bytes.length:bytes.indexOf(0))):'unknown';error.stack+=`\nNative deleting Host owner: ${name}, child index ${i}`;throw error;}}else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0,1);captured[i]=null;}}
    }else{
     if(!host.flag10a){const bytes=host.field9;let name='',i=0;for(;i<bytes.length&&bytes[i]!==0;i++)name+=String.fromCharCode(bytes[i]);if(i===bytes.length)throw new Error('Native Alpo destruction requires terminated Host name.');const key=`Host ${name}'s OnceOnly`;if(world.removeNativeAlpoHostOption477fd0!==undefined)call('removeNativeAlpoHostOption477fd0',key);else createNativeCaseOptions(world).removeOption(world.global6658d0,key);}
-    for(let i=0;i<host.field114;i++){const child=rows(host.field110)[i];if(!nil(child)){const receiver=child.execution??child;call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x6c,1);}}
+    for(let i=0;i<host.field114;i++){const child=rows(host.field110)[i];if(!nil(child)){const receiver=child.execution??child;if(world.invokeNativeAlpoDestructionVirtual===undefined)createNativeActorRemoval(world).invoke(child,receiver.field0,0x6c,1);else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x6c,1);}}
    }
   }}catch(error){if(Number.isInteger(error?.nativeCode))freeField(host,'field110');throw error;}
   freeField(host,'field110');

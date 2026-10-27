@@ -2,8 +2,8 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createUiAvailability,menuControlKey,loadUiConfiguration,guardUiCommands} from '../web/ui-availability.js';
 import {createBrowserApplicationMenuPlatform} from '../web/browser-application-menu-platform.js';
 import {mountNativeApplicationPage} from '../web/native-application-page.js';
-function dom(){
- const doc={defaultView:{addEventListener(){},console:{error(){}},AudioContext:class{constructor(){throw Error('audio unavailable');}}},createElement(tag){const e={tag,ownerDocument:doc,style:{},dataset:{},children:[],listeners:{},disabled:false,hidden:false,offsetLeft:0,clientHeight:500,setAttribute(k,v){this[k]=v;},addEventListener(k,f){this.listeners[k]=f;},removeEventListener(k){delete this.listeners[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},append(...children){children.forEach(c=>this.appendChild(c));},replaceChildren(...children){this.children=[];this.append(...children);},remove(){const p=this.parentElement;if(p)p.children.splice(p.children.indexOf(this),1);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children.splice(p.children.indexOf(this),1,other);},focus(){doc.activeElement=this;},querySelector(){return this.children.find(x=>x.tag==='button'&&!x.disabled);}};return e;}};
+function dom(view={}){
+ const doc={defaultView:{addEventListener(){},console:{error(){}},AudioContext:class{constructor(){throw Error('audio unavailable');}},...view},createElement(tag){const e={tag,ownerDocument:doc,style:{},dataset:{},children:[],listeners:{},disabled:false,hidden:false,offsetLeft:0,clientHeight:500,setAttribute(k,v){this[k]=v;},addEventListener(k,f){this.listeners[k]=f;},removeEventListener(k){delete this.listeners[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},append(...children){children.forEach(c=>this.appendChild(c));},replaceChildren(...children){this.children=[];this.append(...children);},remove(){const p=this.parentElement;if(p)p.children.splice(p.children.indexOf(this),1);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children.splice(p.children.indexOf(this),1,other);},focus(){doc.activeElement=this;},querySelector(){return this.children.find(x=>x.tag==='button'&&!x.disabled);}};return e;}};
  const root=doc.createElement('div');root.parentElement={clientHeight:500};return{doc,root};
 }
 function menu(config={}){
@@ -40,4 +40,33 @@ test('page failure retains hidden import and disables all visible toolbar action
 test('configuration loads once without caching and fails closed on HTTP or schema error',async()=>{
  const config={hidden:[],disabled:[],allowPrototype:false};assert.equal(await loadUiConfiguration(async(url,opts)=>{assert.equal(url,'/api/runtime-config');assert.equal(opts.cache,'no-store');return{ok:true,json:async()=>config};}),config);
  await assert.rejects(loadUiConfiguration(async()=>({ok:false})),/Cannot load/);await assert.rejects(loadUiConfiguration(async()=>({ok:true,json:async()=>({hidden:'menu'})})),/Invalid/);
+});
+function audioView(){
+ const audio={contexts:[],listeners:[]};
+ return{audio,view:{addEventListener(type,fn,options){if(type!=='error')audio.listeners.push({type,fn,options});},AudioContext:class{constructor(){this.state='suspended';this.resumed=0;audio.contexts.push(this);}resume(){this.resumed++;this.state='running';return Promise.resolve();}}}};
+}
+test('PETZ_SKIP_PREGAME unset leaves the page waiting for Start game',()=>{
+ for(const uiConfiguration of [{},{skipPregame:false}]){
+  const {audio,view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration});
+  assert.equal(session.snapshot().phase,'idle');assert.equal(audio.contexts.length,0);assert.deepEqual(audio.listeners,[]);
+  assert.equal(root.children[0].children.find(x=>x.textContent==='Start game').disabled,false);
+ }
+});
+test('PETZ_SKIP_PREGAME launches on mount and resumes audio on the first input instead of awaiting activation',async()=>{
+ const {audio,view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration:{skipPregame:true}});
+ assert.equal(session.snapshot().phase,'loading');assert.equal(audio.contexts.length,1);assert.equal(audio.contexts[0].resumed,0);
+ assert.equal(root.children[0].children.find(x=>x.textContent==='Start game').disabled,true);
+ assert.deepEqual(audio.listeners.map(x=>[x.type,x.options]),[['pointerdown',{once:true,capture:true}],['keydown',{once:true,capture:true}]]);
+ audio.listeners[0].fn();audio.listeners[1].fn();assert.equal(audio.contexts[0].resumed,1);
+ await session.start();assert.equal(audio.contexts.length,1);
+});
+test('PETZ_SKIP_PREGAME respects a restricted Start game control',()=>{
+ const {audio,view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration:{skipPregame:true,disabled:['toolbar.start']}});
+ assert.equal(session.snapshot().phase,'idle');assert.equal(audio.contexts.length,0);
+});
+test('configuration accepts an absent or boolean pre-game skip and rejects other values',async()=>{
+ const load=config=>loadUiConfiguration(async()=>({ok:true,json:async()=>config}));
+ assert.equal((await load({hidden:[],disabled:[],allowPrototype:true,skipPregame:true})).skipPregame,true);
+ assert.equal((await load({hidden:[],disabled:[],allowPrototype:true})).skipPregame,undefined);
+ await assert.rejects(load({hidden:[],disabled:[],allowPrototype:true,skipPregame:'true'}),/pre-game skip/);
 });

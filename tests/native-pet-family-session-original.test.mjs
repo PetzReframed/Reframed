@@ -70,12 +70,13 @@ a=load_project_assets();print(json.dumps(dict(nursery=native_nursery_resource_pa
  }});
 }finally{messages?.dispose();}
  assert.equal(outcome?.failure,null,'no native boundary is reached during the family window');
- // Later launches: each new-day launch ages every registry row (+3 up to 12,
+ // Later launches: each new-day launch ages every registry row (+3 while 12 or less,
  // then +6; 4d93d0 normalization), and the mother's first updates run 4d1590,
  // whose age>=12 branch makes a child independent and posts 0x864.
  assert.ok(family,'the mother save carries the litter');const history=[];
- for(let day=1;day<=launches;day++){const next=await relaunchFamily(context,family,resources,day);history.push(next.summary);context.diagnostic('launch '+JSON.stringify(next.summary));if(next.summary.independent||!next.family)break;family=next.family;}
+ for(let day=1;day<=launches;day++){const next=await relaunchFamily(context,family,resources,day);history.push(next.summary);if(next.summary.independent||!next.family)break;family=next.family;}
  context.diagnostic('launches '+JSON.stringify(history));
+ if(launches>=4){assert.deepEqual(history.map(h=>h.ages),[[3,3],[6,6],[9,9],[12,12]]);assert.ok(history.slice(0,3).every(h=>!h.independent&&h.remainingSlots===2));const last=history[3];assert.ok(last.independent,'age-12 children post 0x864');assert.equal(last.remainingSlots,0);assert.equal(last.motherLive,false);}
 });
 
 async function relaunchFamily(context,family,resources,day){let messages=null,summary=null,next=null;const jobs=new Map(),written=[];try{
@@ -91,20 +92,21 @@ async function relaunchFamily(context,family,resources,day){let messages=null,su
    for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
    world.reportSoundPlaybackError=()=>{};
    let saved=null;
-   async function finish(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=12,'bounded native writes per operation');written.push(step.value.relativePath);const now=world.nextUnixTime();if(/Jeep\.pet$/.test(step.value.relativePath))saved={bytes:step.value.bytes.slice(),savedAt:now};filesystem.mountFile({path:'C:\Petz5'+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}return step.value;}
+   async function finish(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=12,'bounded native writes per operation');written.push(step.value.relativePath);const now=world.nextUnixTime();if(/Jeep\.pet$/.test(step.value.relativePath))saved={bytes:step.value.bytes.slice(),savedAt:now};filesystem.mountFile({path:'C:\\Petz5'+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}return step.value;}
    const update=createNativeWorldUpdate(shell,world);let ticks=0;
-   while(ticks<8&&(mother.execution.field4bd0!==-1||world.global66a810.field4.fieldc!==nursery.room)){await finish(update.updateTask());ticks++;}
-   const pets=()=>heap.pointerWords(world.global66a810.field4c).slice(0,world.global66a810.field50).filter(a=>a&&isNativeBreedVtable(a.execution?.field0));
-   const children=pets().filter(a=>a!==mother&&slots.some(c=>c&&heap.token(c)===heap.token(a.execution.field4b64)));
-   const noticeBytes=new Uint8Array(28),notices=[];while(messages.hostServices.peekMessageA(noticeBytes,null,0,0,1))notices.push(new DataView(noticeBytes.buffer).getUint32(4,true));
-   const after=[...Array(n)].map((_,i)=>info['field'+(0x5bc10+i*16).toString(16)]);
-   summary={day,ages,restorationUpdates:ticks,dependentChildren:children.length,remainingSlots:after.filter(c=>c!==null&&c!==0).length,independent:notices.includes(0x864),notices:notices.map(x=>'0x'+x.toString(16))};
    const live=a=>{try{heap.bytes(a);return true;}catch{return false;}},destruction=createNativePetDestruction(world);
+   while(ticks<8&&live(mother)&&(mother.execution.field4bd0!==-1||world.global66a810.field4.fieldc!==nursery.room)){await finish(update.updateTask());ticks++;}
+   const pets=()=>heap.pointerWords(world.global66a810.field4c).slice(0,world.global66a810.field50).filter(a=>a&&isNativeBreedVtable(a.execution?.field0));
+   const children=pets().filter(a=>a!==mother&&a!==owners.actor);
+   const noticeBytes=new Uint8Array(28),notices=[];while(messages.hostServices.peekMessageA(noticeBytes,null,0,0,1))notices.push(new DataView(noticeBytes.buffer).getUint32(4,true));
+   const after=live(mother)?[...Array(n)].map((_,i)=>info['field'+(0x5bc10+i*16).toString(16)]):[];
+   summary={day,ages,restorationUpdates:ticks,motherLive:live(mother),children:children.map(a=>({name:(b=>String.fromCharCode(...b.subarray(0,b.indexOf(0))))(heap.bytes(a.execution.field4b64.field5bbb4.field8)),info:heap.token(a.execution.field4b64),actor:heap.token(a),newborn:a.execution.flag4917,mother:a.execution.field4902&65535,age:age(a.execution.field4b64)})),remainingSlots:after.filter(c=>c!==null&&c!==0).length,independent:notices.includes(0x864),notices:notices.map(x=>'0x'+x.toString(16)),written:[...written]};
    for(const child of children)if(live(child))await finish(destruction.deletePetTask(child,1));if(live(mother))await finish(destruction.deletePetTask(mother,1));
    for(const a of pets())if(a!==owners.actor&&live(a))await finish(destruction.deletePetTask(a,1));
    world.assignWorldSceneReference(world.global66a810.field14,area);await finish(update.transitionOrPauseTask());
    summary.writes=written;next=saved;
-   return{commitNativeWrite:async()=>{},companionRetired:true,primaryRetired:true};
+   context.diagnostic('launch world '+JSON.stringify(summary));
+   return{commitNativeWrite:async()=>{},companionRetired:true,primaryRetired:!live(owners.actor)};
   }});
 }finally{messages?.dispose();}
  return{summary,family:next};}

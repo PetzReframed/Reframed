@@ -4,10 +4,15 @@ from hashlib import sha256
 import pefile
 from petz.native_family_room_toy_inventory import INVENTORY
 
-# Sprite_TBox 4a28b0..4a4f50, Sprite_Trea 4a4870..4a49fb and the nine treat box
-# modules that reuse them (Bacon Treat Box and Spider Snacks Box are not built).
+# Sprite_TBox 4a28b0..4a4f50, Sprite_Trea 4a4870..4a49fb and the eleven treat box
+# modules that reuse them. Bacon Treat Box and Spider Snacks Box (a newer SDK)
+# also override +40, +198, +19c and +200 on both classes.
 MODULES={'Beef Treat Box':('B1',0x3870,0x351c),'Bone Treat Box':('O1',0x3870,0x351c),'Candy Hearts':('H1',0x3870,0x351c),'Chicken Treat Box':('C1',0x3870,0x351c),
- 'Cotton Candy Treat Box':('C2',0x3880,0x352c),'Fish Treat Box':('F1',0x3870,0x351c),'Healthy Treat Box':('L1',0x3870,0x351c),'Olive Treat Dish':('O2',0x3888,0x3534),'Popcorn Treat Box':('P1',0x3880,0x352c)}
+ 'Cotton Candy Treat Box':('C2',0x3880,0x352c),'Fish Treat Box':('F1',0x3870,0x351c),'Healthy Treat Box':('L1',0x3870,0x351c),'Olive Treat Dish':('O2',0x3888,0x3534),'Popcorn Treat Box':('P1',0x3880,0x352c),
+ 'Bacon Treat Box':('B2',0x3880,0x352c),'Spider Snacks Box':('S1',0x3880,0x352c)}
+SDK=[0x40,0x198,0x19c,0x200]
+# Module overrides beyond the older modules', and the exe base each +198 calls first.
+NEWER={'Bacon Treat Box':([0x2cc,0x2e0],[0x2cc],0x4ebad0,0x4a76f0),'Spider Snacks Box':([],[],0x4a76f0,0x4a76f0)}
 # Sprite_TBox overrides of ToySprite: dtor, GetDropTest, GetMoreRoom, FixRects, InitToyHostStuff, GetNewTrea, pure +2f0.
 TBOX={0x1a4:0x4a4bb0,0x1a8:0x4cfdb0,0x1ac:0x4a4d50,0x2e8:0x4a28b0,0x2ec:0x4a2c30,0x2f0:0x594306}
 HOST={0x14:0x4a4c90,0x2c:0x4a4d20}
@@ -42,9 +47,26 @@ class SpriteTreatBoxEvidence(unittest.TestCase):
    self.assertEqual([pe.get_data(x-0x10000000,40).split(b'\0')[0].decode() for x in struct.unpack('<5I',pe.get_data(table,20))],[f'Sprite_TBox_{code}',f'Sprite_Trea_{code}']+['XDownload']*3)
    local=lambda table,offset:slot(table,offset)>=0x10000000
    box_local=sorted(o for o in range(0,0x2f4,4) if local(box,o));treat_local=sorted(o for o in range(0,0x2e8,4) if local(treat,o))
-   self.assertEqual(box_local,[0,0x1ac,0x2a8,0x2e4,0x2f0] if name in ('Cotton Candy Treat Box','Olive Treat Dish','Popcorn Treat Box') else [0,0x2a8,0x2e4,0x2f0],name)
-   self.assertEqual(treat_local,[0,0x2e0,0x2e4],name)
+   extra_box,extra_treat,box_base,treat_base=NEWER.get(name,([],[],None,None))
+   self.assertEqual(box_local,sorted([0,0x2a8,0x2e4,0x2f0]+([0x1ac] if name in ('Cotton Candy Treat Box','Olive Treat Dish','Popcorn Treat Box') else [])+(SDK+extra_box if name in NEWER else [])),name)
+   self.assertEqual(treat_local,sorted([0,0x2e0,0x2e4]+(SDK+extra_treat if name in NEWER else [])),name)
+   if name in NEWER:
+    def base(table,offset):
+     at=slot(table,offset)-0x10000000;code=pe.get_data(at,64);i=code.index(b'\xff\x15');return exports[imports[struct.unpack_from('<I',code,i+2)[0]]]
+    self.assertEqual((base(box,0x198),base(treat,0x198)),(box_base,treat_base),name)
+    for table in (box,treat):self.assertEqual([base(table,o) for o in (0x19c,0x200)],[0x4a7720,0x4a7ef0],name)
    for offset,expected in TBOX.items():
     if offset not in box_local:self.assertEqual(slot(box,offset),expected)
+
+ def test_eat_event_reaction_releases_the_mouth_and_removes_the_food(self):
+  # Pet +7b8 501f50: +3a0(-1, 666), then the event row's sprite (+14) gets +6c(1).
+  self.assertEqual(self.exe.get_data(0x501f50-0x400000,0x20).hex(),'8b01689a0200006affff90a00300008b4c24046a018b49148b11ff526cc20800')
+  for table in (0x5b7e28,0x5b88c0,0x5b92d8):self.assertEqual(self.slot(table,0x7b8),0x501f50)
+  # Pet +7d4 5035a0: only events 0, 2, 4 and 20 reach the goal branch 50361f (cases table 5037c4/5037cc).
+  for table in (0x5b7e28,0x5b88c0,0x5b92d8):self.assertEqual(self.slot(table,0x7d4),0x5035a0)
+  self.assertEqual(self.exe.get_data(0x5035ee-0x400000,0x31).hex(),'8b166a10568bceff921404000083f8640f85a40100008b450483f8140f879801000033c98a88cc375000ff248dc4375000')
+  self.assertEqual(self.exe.get_data(0x5037c4-0x400000,8+21),bytes.fromhex('1f365000a8375000')+bytes([0,1,0,1,0]+[1]*15+[0]))
+  # Every Family Room toy class keeps Alpo's +6c 4a85e0.
+  for table in (0x5acb30,0x5ac7a8,0x5ad5ac,0x5b1d20,0x5b2098,0x5b0040,0x5b46a4,0x5b4350):self.assertEqual(self.slot(table,0x6c),0x4a85e0)
 
 if __name__=='__main__':unittest.main()

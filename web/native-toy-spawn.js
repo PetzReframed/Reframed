@@ -12,6 +12,7 @@ import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-backg
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeToyUse} from './native-toy-use.js';
 import {setNativeAlpoHolder,setNativeAlpoVelocity} from './native-toy-update-virtuals.js';
+import {createNativeToyClassOverrides,isNativeToyClassOverride} from './native-toy-class-overrides.js';
 
 // Runtime toy spawn shared by switchSprite+10 (56c6a0) and the State1/State12
 // Hair Ball branch: a \Resource\Toyz path goes through DownloadInfo::Load463600
@@ -39,6 +40,7 @@ export function createNativeToySpawn(world,heap=null){
  function toyVirtual(toy,table,slot,...args){
   if(world.invokeNativeSpawnedToyVirtual!==undefined)return call('invokeNativeSpawnedToyVirtual',toy,table,slot,...args);
   if(nativeStarterToyKind(table)||nativeAdoptionBallKind(table)){
+   if(isNativeToyClassOverride(table,slot))return createNativeToyClassOverrides(world).virtual(toy,table,slot,...args); //Chew274, Toss19c/2ec, Beach19c
    if(slot===0x2d8)return createNativeAdoptionStarterToyInitialization(world).invoke(toy,table,slot,...args); //4eb890
    if(slot===0x18c)return toy.execution[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`]; //4206c0
    if(slot===0x38)return createNativeAlpoDrawPoint(toy,world).setDrawPoint(...args); //4a80a0

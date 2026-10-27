@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 ENV_PATH = Path(__file__).resolve().parent.parent / '.env'
-KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_ALLOW_PROTOTYPE')
+KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_ALLOW_PROTOTYPE', 'PETZ_SKIP_PREGAME')
 
 def load_runtime_config(path=ENV_PATH, environ=None):
     values = {}
@@ -37,8 +37,11 @@ def load_runtime_config(path=ENV_PATH, environ=None):
             if not re.fullmatch(r'(?:menu(?:\.[a-z0-9_]+)*|command\.[0-9]+|toolbar(?:\.(?:start|save_pets|import_pet|close_game))?|window(?:\.(?:minimize|maximize|close))?)', row):
                 raise ValueError(f'{key}: invalid UI control {row!r}')
         return list(dict.fromkeys(rows))
-    prototype = values.get('PETZ_ALLOW_PROTOTYPE', 'true').lower()
-    if prototype not in ('true', 'false'):
-        raise ValueError('PETZ_ALLOW_PROTOTYPE must be true or false')
+    def boolean(key, default):
+        value = values.get(key, default).lower()
+        if value not in ('true', 'false'):
+            raise ValueError(f'{key} must be true or false')
+        return value == 'true'
     return {'hidden': controls('PETZ_UI_HIDDEN'), 'disabled': controls('PETZ_UI_DISABLED'),
-            'allowPrototype': prototype == 'true'}
+            'allowPrototype': boolean('PETZ_ALLOW_PROTOTYPE', 'true'),
+            'skipPregame': boolean('PETZ_SKIP_PREGAME', 'false')}

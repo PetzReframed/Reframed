@@ -29,7 +29,7 @@ export function createNativeToyDrawing(world){
   if(slot===0x74){
    if(isNativeEnchantedBoxTable(table))return createNativeEnchantedBoxDrawing(world).draw(actor,...args);
    if(table===NATIVE_MOUSE_SPRITE_TABLES.root||nativeStarterToyKind(table))return pet.drawScript(actor,...args);
-   if(nativeNurseryPropKind(table)||nativeAdoptionBallKind(table)==='star')return drawAlpo(actor,...args);
+   if(nativeNurseryPropKind(table)||['star','chew','toss','beach'].includes(nativeAdoptionBallKind(table)))return drawAlpo(actor,...args); //only Yarn overrides Draw4ac7e0
    return typeof world.drawNativeYarnBall10001790==='function'?call('drawNativeYarnBall10001790',actor,...args):createNativeYarnDrawing(world).draw(actor,...args);
   }
   if(slot===0x50){pet.afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}

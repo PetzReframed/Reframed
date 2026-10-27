@@ -78,11 +78,11 @@ test('Fish Bone, Hair Ball, Stick, Driftwood, Tug Toy and the standard balls spa
 function stubToy(table={address:0x7001}){return{field130:{field4:0},execution:{field0:table}};}
 test('modules the port cannot construct stay an explicit spawn boundary',()=>{
  const spawner=createNativeToySpawn({});
- for(const name of ['Bone','Fish Bone','Hair Ball','Rubber Star Ball','Yarn Ball','Milk Bottle','Stick','Driftwood','Tug Toy','Tennis Ball'])assert.equal(spawner.spawnable(`\\Resource\\Toyz\\${name}.toy`),true);
- for(const name of ['Beach Ball','Green Flying Disk'])assert.equal(spawner.spawnable(`\\Resource\\Toyz\\${name}.toy`),false);
- assert.throws(()=>spawner.spawn('\\Resource\\Toyz\\Beach Ball.toy'),/spawnUnknownNativeToy/);
+ for(const name of ['Bone','Fish Bone','Hair Ball','Rubber Star Ball','Yarn Ball','Milk Bottle','Stick','Driftwood','Tug Toy','Tennis Ball','Beach Ball','Green Flying Disk','Chewy Sneaker'])assert.equal(spawner.spawnable(`\\Resource\\Toyz\\${name}.toy`),true);
+ for(const name of ['Catz Plush','Scarecrow Ragdoll'])assert.equal(spawner.spawnable(`\\Resource\\Toyz\\${name}.toy`),false);
+ assert.throws(()=>spawner.spawn('\\Resource\\Toyz\\Catz Plush.toy'),/spawnUnknownNativeToy/);
  const seen=[],hooked=createNativeToySpawn({spawnUnknownNativeToy:path=>{seen.push(path);return null;}});
- assert.equal(hooked.spawn('\\Resource\\Toyz\\Beach Ball.toy'),null);assert.deepEqual(seen,['\\Resource\\Toyz\\Beach Ball.toy']);
+ assert.equal(hooked.spawn('\\Resource\\Toyz\\Catz Plush.toy'),null);assert.deepEqual(seen,['\\Resource\\Toyz\\Catz Plush.toy']);
  assert.throws(()=>createNativeToySpawn({}).toyVirtual(stubToy(),{address:0x7001},0x2d8,1,0),/invokeUnknownNativeSpawnedToyVirtual/);
 });
 
