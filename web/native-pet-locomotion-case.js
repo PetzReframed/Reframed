@@ -1,7 +1,9 @@
 import {nativeSignedRound} from './color-state.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
-import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativeToyUpdateVirtuals,setNativeAlpoVelocity} from './native-toy-update-virtuals.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
@@ -21,6 +23,14 @@ import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
  //490590 initializes257 entries at integer angles-128..128 using pi/128.
  const sine=Int32Array.from({length:257},(_,i)=>nativeSignedRound(Math.sin((i-128)*Math.PI/128)*256));
  const cosine=Int32Array.from({length:257},(_,i)=>nativeSignedRound(Math.cos((i-128)*Math.PI/128)*256));
+//490880: move a point by distance along a Petz angle through the490590 tables;
+//readOutside(address,index) resolves indices beyond -128..128 (native table overrun).
+export function translateNativePoint490880(point,angle,distance,readOutside){
+ const index=angle>128?(angle-256)|0:angle< -128?(-256-angle)|0:angle;
+ const read=(values,address)=>index>=-128&&index<=128?values[index+128]:readOutside(address,index);
+ const x=Math.trunc(Math.imul(read(sine,0x669070),distance)/256);point.field0=(point.field0-x)|0;
+ const y=Math.trunc(Math.imul(read(cosine,0x669474),distance)/256);point.field4=(point.field4+y)|0;
+}
 export function createNativePetLocomotionCase(world){
  const fail=n=>{throw new Error(`Native pet locomotion case requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -33,6 +43,10 @@ export function createNativePetLocomotionCase(world){
   if(slot===0x260)return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
   if(known(table)&&[0x374,0x2b8].includes(slot))return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
   if([0x298,0x274].includes(slot)&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(slot===0x298&&isNativeEnchantedBoxTable(table))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(slot===0x298&&nativeNurseryPropKind(table))return setNativeAlpoVelocity(actor,...args); //shared Alpo +298 import, as the brush
+  if(slot===0x274&&nativeNurseryPropKind(table))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(slot===0x274&&isNativeEnchantedBoxTable(table))return; //Enchanted Box +274 10002300 is RET 4
   if(known(table)&&slot===0x33c)return createNativeSpriteHolderQuery(world).invoke(actor,table,slot,...args);
   if(known(table)&&slot===0x1b8)return isBefore(actor,...args);
   if(known(table)&&slot===0x384)return createNativePetSocialObjects(world).query(actor,...args);
@@ -69,12 +83,7 @@ export function createNativePetLocomotionCase(world){
    stage=-1;retire();heap.releaseStackStorage(raw);return Number(accepted);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===1)output.destroyPredicate(predicate);if(stage>=0)retire();heap.releaseStackStorage(raw);}throw error;}
  }
- function translate(point,angle,distance){
-  const index=angle>128?(angle-256)|0:angle< -128?(-256-angle)|0:angle;
-  const read=(values,address)=>index>=-128&&index<=128?values[index+128]:call('readNativeLocomotionTrigOutsideTable',address,index);
-  const x=Math.trunc(Math.imul(read(sine,0x669070),distance)/256);point.field0=(point.field0-x)|0;
-  const y=Math.trunc(Math.imul(read(cosine,0x669474),distance)/256);point.field4=(point.field4+y)|0;
- }
+ function translate(point,angle,distance){return translateNativePoint490880(point,angle,distance,(address,index)=>call('readNativeLocomotionTrigOutsideTable',address,index));}
  function run(actor){
   const s=state(actor);let reference=null,vector=null,stage=-1;
   function retireCase(){const r=reference;reference=null;stage=-1;r.field0={address:0x5b1524};links.destroy(r,0);}

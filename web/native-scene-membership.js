@@ -1,4 +1,5 @@
 import {createNativeEnchantedBoxPhases} from './native-enchanted-box-phases.js';
+import { createNativeSpriteHole } from './native-sprite-hole.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
@@ -11,7 +12,7 @@ import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {isNativeBreedHostVtable} from './native-breed-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
-import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {isNativeCaseTable,NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {createNativeCaseGeometry} from './native-case-geometry.js';
@@ -36,6 +37,8 @@ import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
 import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from "./native-alpo-construction.js";
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { createNativeSpriteBowl } from "./native-sprite-bowl.js";
+import { createNativeSpriteTreatBox } from "./native-sprite-treat-box.js";
 
 // 4c1fd0 Add/4c21c0 Remove, 4cda10 ordinals and reached41b990(flags2)
 // ->4c0c90 depth-first enumeration. Original full-body/effect pins in Python.
@@ -171,7 +174,10 @@ export function createNativeSceneMembership(world) {
       if(invoke(0x1c4)===1)invoke(0x1c8,0);
       if(invoke(0x18c,14)===1)invoke(0x190,14,0);
     }
-    if ((isNativeBreedHostVtable(scene.field0) || scene.field0===NATIVE_MOUSE_SPRITE_TABLES.host || scene.field0===NATIVE_CASE_TABLES.host || scene.field0===NATIVE_HART_TABLES.host || scene.field0===NATIVE_LAIR_TABLES.host || [0x5b9e64, 0x5bace4].includes(scene.field0?.address)) && [0x28, 0x2c].includes(offset)) {
+    const treatBox = nativeFamilyRoomToyHostKind(scene.field0) === 'tbox';
+    //Sprite_TBox +2c 4a4d20 refills an emptied box before the base 4a7e00.
+    if (treatBox && offset === 0x2c) { const memory = nativeRuntimeMemoryFor(scene); createNativeSpriteTreatBox(world).removed(createNativeActorStorage(memory, memory.owner(scene))); }
+    if ((treatBox || isNativeBreedHostVtable(scene.field0) || scene.field0===NATIVE_MOUSE_SPRITE_TABLES.host || scene.field0===NATIVE_CASE_TABLES.host || scene.field0===NATIVE_HART_TABLES.host || scene.field0===NATIVE_LAIR_TABLES.host || [0x5b9e64, 0x5bace4].includes(scene.field0?.address)) && [0x28, 0x2c].includes(offset)) {
       //4a7e00 adjusts the embedded Host back to its Alpo owner.
       const memory = nativeRuntimeMemoryFor(scene), raw = memory?.owner(scene);
       const owner = raw ? createNativeActorStorage(memory, raw) : null;
@@ -190,13 +196,14 @@ export function createNativeSceneMembership(world) {
         else call("invokeNativeSceneChildVirtual", parent, table, 0x1ac, 1);
       }
       const table = state(owner).field0;
-      if (table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeBreedVtable(table) || isNativeCaseTable(table) || isNativeLairTable(table) || table===NATIVE_HART_TABLES.root || isNativeAdoptionSpriteTable(table) || table?.address === 0x5bad18) return createNativeAlpoDrawPoint(owner, world).dirty(1);
+      if (nativeFamilyRoomToyKind(table)==='tbox' || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeBreedVtable(table) || isNativeCaseTable(table) || isNativeLairTable(table) || table===NATIVE_HART_TABLES.root || isNativeAdoptionSpriteTable(table) || table?.address === 0x5bad18) return createNativeAlpoDrawPoint(owner, world).dirty(1);
       return call("invokeNativeSceneChildVirtual", owner, table, 0x4c, 1);
     }
     call("notifyNativeSceneMembership", scene, offset, actor);
   }
   function actorNotification(actor, offset, scene) {
     const args = offset === 0x200 ? [scene, 0, 0] : [scene];
+    if(world?.notifyNativeActorSceneMembership===undefined && nativeFamilyRoomToyKind(state(actor).field0)==='bowl' && (offset===0x1fc||offset===0x200)) return offset===0x1fc ? createNativeSpriteBowl(world).added(actor,scene) : createNativeSpriteBowl(world).removed(actor,scene); //494e90/494f30
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x1fc && (nativeFamilyRoomToyKind(state(actor).field0)||isNativePictureFrameTable(state(actor).field0)||nativeStarterToyKind(state(actor).field0)||nativeAdoptionBallKind(state(actor).field0))) return createNativeToySceneMembership(world).added(actor,scene);
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x200){
       if(nativeFamilyRoomToyKind(state(actor).field0)||isNativePictureFrameTable(state(actor).field0))return createNativeToySceneMembership(world).removedFamily(actor,...args);
@@ -234,6 +241,8 @@ export function createNativeSceneMembership(world) {
     }
   }
   function add(scene, actor, index) {
+    // Sprite_Hole Host +14 49bdd0 centres and clips the child before Host::AddChild4c1c60.
+    if (scene?.field0?.address === 0x5b000c) { const heap = nativeRuntimeMemoryFor(scene); createNativeSpriteHole(world).prepareChild(createNativeActorStorage(heap, heap.owner(scene)), actor); }
     if (attachment(actor).fieldc === scene) return actor;
     object(scene, "scene receiver");
     const fixed = byte(scene.flag109) !== 0, reference = temporary();

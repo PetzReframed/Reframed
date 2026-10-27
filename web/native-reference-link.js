@@ -94,7 +94,7 @@ const call = (world, name, ...args) => {
   return result;
 };
 // LnZ5aa4ac shares406470 unlink and4098f0 release; its deleting slot differs.
-const releasing = vtable => vtable?.address === 0x5aa4ac || vtable === NATIVE_SCRIPT_REFERENCE_LINK_VTABLE || vtable === NATIVE_REFERENCE_LINK_VTABLE || vtable === NATIVE_CHARACTER_REFERENCE_LINK_VTABLE ||
+const releasing = vtable => vtable?.address === 0x5aa4ac || vtable?.address === 0x5b5fec || vtable === NATIVE_SCRIPT_REFERENCE_LINK_VTABLE || vtable === NATIVE_REFERENCE_LINK_VTABLE || vtable === NATIVE_CHARACTER_REFERENCE_LINK_VTABLE ||
   vtable === NATIVE_SPRITE_REFERENCE_LINK_VTABLE || vtable === NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE ||
   vtable === NATIVE_TEXTURE_REFERENCE_LINK_VTABLE || vtable === NATIVE_TEXTURE_CACHE_LINK_VTABLE ||
   vtable === NATIVE_UTILITY_REFERENCE_LINK_VTABLE || vtable === NATIVE_CASE_REFERENCE_TABLE || vtable === NATIVE_ADOPTION_REFERENCE_TABLE || vtable === NATIVE_WORLD_CONTROLLER_REFERENCE_TABLE ||

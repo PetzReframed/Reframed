@@ -51,3 +51,15 @@ test('actual controller Mouse observer clears payload while its vector remains o
  const {createNativeWorldControllerConstruction}=await import('../web/native-world-controller-construction.js');const f=fixture(),exits=[],controller=createNativeWorldControllerConstruction(f.world);f.world.registerNativeExitHandler=fn=>exits.push(fn);controller.initializeStatic(f.heap.registerStaticStorage(new Uint8Array(12)));controller.construct(f.world.allocateNativePetConstruction(4));const vector=f.world.global66a7c0,row=controller.refAt(vector,0);row.fieldc=f.head;f.links.link(row,f.head);const allocations=f.heap.diagnostics().heapAllocations;
  f.api.destroy(f.head);assert.equal(row.fieldc,null);assert.equal(row.field4,row);assert.equal(row.field8,row);assert.equal(f.heap.diagnostics().heapAllocations,allocations);assert.equal(f.world.global66a7c0,vector);exits[0]();assert.equal(f.world.global66a7c0,null);assert.equal(f.heap.diagnostics().heapAllocations,allocations-1);
 });
+
+test('Oberon references (5b5fec, slot0 406470) unlink like sprite references when their owner head dies',async()=>{
+ const {NATIVE_OBERON_REFERENCE_VTABLE}=await import('../web/native-oberon-construction.js');
+ const f=fixture(),oberon=f.append(NATIVE_OBERON_REFERENCE_VTABLE);
+ f.api.destroy(f.head);assert.equal(oberon.fieldc,null);assert.equal(oberon.field4,oberon);assert.equal(f.head.field4,f.head);
+});
+
+test('ScriptSprite references (5aa8d0, slot0 406470) unlink like sprite references when their owner head dies',async()=>{
+ const {NATIVE_SCRIPT_REFERENCE_LINK_VTABLE}=await import('../web/native-reference-link.js');
+ const f=fixture(),script=f.append(NATIVE_SCRIPT_REFERENCE_LINK_VTABLE);
+ f.api.destroy(f.head);assert.equal(script.fieldc,null);assert.equal(script.field4,script);assert.equal(f.head.field4,f.head);
+});

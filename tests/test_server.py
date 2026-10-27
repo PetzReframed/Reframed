@@ -91,7 +91,7 @@ class ServerTests(unittest.TestCase):
                    "/native-adoption-sprite-initialization.js", "/native-download-area-loading.js",
                    "/native-adoption-area-initialization.js", "/native-toy-resources.js", "/browser-surface-platform.js",
                    "/browser-message-platform.js", "/browser-native-runtime-loop.js", "/browser-palette-platform.js", "/native-display-surface.js",
-                   "/native-starter-toy-factory.js", "/native-download-registry.js", "/native-download-loading.js",
+                   "/native-starter-toy-factory.js", "/native-download-registry.js", "/native-download-loading.js", "/native-toy-spawn.js", "/native-toy-module-event-sound.js",
                    "/native-pet-registry-loading.js", "/native-family-room-resources.js",
                    "/native-family-room-construction.js", "/native-family-room-initialization.js",
                    "/native-family-room-toy-resources.js",

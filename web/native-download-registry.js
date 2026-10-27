@@ -30,7 +30,7 @@ export function createNativeDownloadRegistry(world,heap){
  }
  function findPath(type,path,selector){return find(type,row=>matches(row,path,selector));}
  function getToyLoadInfo(module,path,library){
-  if(![...NATIVE_TOY_RESOURCE_INVENTORY.slice(0,4),...NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY].some(row=>row.container===module?.container&&row.sha256===module?.sha256))fail('verified original toy module');
+  if(![...NATIVE_TOY_RESOURCE_INVENTORY.filter(row=>row.container.startsWith('Toyz/')),...NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY].some(row=>row.container===module?.container&&row.sha256===module?.sha256))fail('verified original toy module');
   return createNativeBreedLoadInfo(world,heap).getLoadInfo(vectors[1],2,path,library);
  }
  return {find,findPath,matches,getToyLoadInfo,toyVector:vectors[1]};

@@ -139,7 +139,18 @@ export function nativeRawFrameGroupHeader(backing) {
       if(backing[i]===0)return text; text+=String.fromCharCode(backing[i]);
     } fail('terminated BDT signature'); } };
 }
-export function nativeRawFrameGroupPointer(header,offset,ballCount,end=header.backing.length) {
+// Without an explicit end, the view stops at the frame's own BDT boundary: the
+// i16 trailer count's size-change rows. Group frames are contiguous and their
+// counts are read-only, so this preserves every reachable row while keeping the
+// fixed-capacity sizeChanges array linear in the frame rather than the group.
+export function nativeRawFrameGroupPointer(header,offset,ballCount,end) {
+  if(end===undefined){
+    const length=header.backing.length,trailer=offset+14+ballCount*10;end=length;
+    if(Number.isInteger(trailer)&&offset>=0&&trailer+2<=length){
+      const count=new DataView(header.backing.buffer,header.backing.byteOffset+trailer,2).getInt16(0,true);
+      if(count>=0)end=Math.min(length,trailer+2+count*4);
+    }
+  }
   if(!Number.isInteger(offset)||!Number.isInteger(end)||offset<0||end>header.backing.length||offset>=end)
     fail('bounded BDT frame pointer');
   return createNativeRawFrameStorage(header.backing.subarray(offset,end),ballCount);

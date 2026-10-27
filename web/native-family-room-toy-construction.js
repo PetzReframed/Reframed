@@ -3,7 +3,9 @@ import {createNativeActorStorage,createNativeHeapRecordViews} from './native-act
 import {createNativeAlpoConstruction} from './native-alpo-construction.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from './native-family-room-toy-resource-inventory.js';
-const fixed=address=>Object.freeze({address}),modules=new WeakMap(),roots=new WeakMap(),hosts=new WeakMap(),banners=new WeakSet();
+import {createNativeSpriteBowl} from './native-sprite-bowl.js';
+import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
+const fixed=address=>Object.freeze({address}),boxes=new WeakMap(),treats=new WeakMap(),roots=new WeakMap(),hosts=new WeakMap(),banners=new WeakSet();
 export const NATIVE_TOY_BASE_TABLES=Object.freeze([0x5ab954,0x5ab920,0x5ab910,0x5ab900].map(fixed));
 const base=NATIVE_TOY_BASE_TABLES;
 const definitions={
@@ -12,18 +14,38 @@ const definitions={
  'Toyz/Blue Pillow.toy':{kind:'pillow',tables:[0x24fc,0x24c8,0x24b8,0x24a8],vb:[0x27f0,0x27e8],exe:[0x5b1d20,0x5b1cec,0x5b1cdc,0x5b1ccc]},
  'Toyz/Wool Scratching Post.toy':{kind:'post',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5b2098,0x5b2064,0x5b2054,0x5b2044]},
  'Toyz/Blue Dog Brush.toy':{kind:'brush',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5acb30,0x5acafc,0x5acaec,0x5acadc]},
+ 'Toyz/Blue Dog Food Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
+ 'Toyz/Gray Dog Food Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
+ 'Toyz/Green Cat Food Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
+ 'Toyz/Red Cat Food Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
+ 'Toyz/Plate of Leftovers.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
+ 'Toyz/Brown Water Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
+ 'Toyz/White Water Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
+ 'Toyz/Beef Treat Box.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3870,0x383c,0x382c,0x381c],vb:[0x3b6c,0x3b64],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c74,head:0x3c68,tables:[0x351c,0x34e8,0x34d8,0x34c8],vb:[0x3810,0x3808],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
+ 'Toyz/Bone Treat Box.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3870,0x383c,0x382c,0x381c],vb:[0x3b6c,0x3b64],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c74,head:0x3c68,tables:[0x351c,0x34e8,0x34d8,0x34c8],vb:[0x3810,0x3808],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
+ 'Toyz/Candy Hearts.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3870,0x383c,0x382c,0x381c],vb:[0x3b6c,0x3b64],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c7c,head:0x3c70,tables:[0x351c,0x34e8,0x34d8,0x34c8],vb:[0x3810,0x3808],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
+ 'Toyz/Chicken Treat Box.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3870,0x383c,0x382c,0x381c],vb:[0x3b6c,0x3b64],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c74,head:0x3c68,tables:[0x351c,0x34e8,0x34d8,0x34c8],vb:[0x3810,0x3808],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
+ 'Toyz/Cotton Candy Treat Box.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3880,0x384c,0x383c,0x382c],vb:[0x3b7c,0x3b74],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c74,head:0x3c68,tables:[0x352c,0x34f8,0x34e8,0x34d8],vb:[0x3820,0x3818],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
+ 'Toyz/Fish Treat Box.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3870,0x383c,0x382c,0x381c],vb:[0x3b6c,0x3b64],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c74,head:0x3c68,tables:[0x351c,0x34e8,0x34d8,0x34c8],vb:[0x3810,0x3808],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
+ 'Toyz/Healthy Treat Box.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3870,0x383c,0x382c,0x381c],vb:[0x3b6c,0x3b64],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c74,head:0x3c68,tables:[0x351c,0x34e8,0x34d8,0x34c8],vb:[0x3810,0x3808],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
+ 'Toyz/Olive Treat Dish.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3888,0x3854,0x3844,0x3834],vb:[0x3b84,0x3b7c],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c74,head:0x3c68,tables:[0x3534,0x3500,0x34f0,0x34e0],vb:[0x3828,0x3820],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
+ 'Toyz/Popcorn Treat Box.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3880,0x384c,0x383c,0x382c],vb:[0x3b7c,0x3b74],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c74,head:0x3c68,tables:[0x352c,0x34f8,0x34e8,0x34d8],vb:[0x3820,0x3818],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
 };
 export const nativeFamilyRoomToyKind=table=>roots.get(table)??null;
 export const nativeFamilyRoomToyHostKind=table=>hosts.get(table)??null;
 export const isNativeFamilyRoomToyBannerTable=table=>banners.has(table);
-export function nativeFamilyRoomToyTables(module){
- const d=definitions[module?.container],source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container===module?.container);
+// EXE ToySprite subclasses (Sprite_Hole) share the Family Room toy dispatch by kind.
+export function registerNativeExeFamilyRoomToy(tables,kind){roots.set(tables.root,kind);hosts.set(tables.host,kind);banners.add(tables.member);}
+// A treat box module also builds the Sprite_Trea it dispenses (GetSprite selector 1).
+export function nativeFamilyRoomToyTables(module,treat=false){
+ const outer=definitions[module?.container],d=treat?outer?.treat:outer,source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container===module?.container),modules=treat?treats:boxes;
  if(!d||module.sha256!==source?.sha256)throw Error('Native Family Room toy requires verified original module.');
  if(!modules.has(module)){const opaque=rva=>Object.freeze({module,rva}),t={root:opaque(d.tables[0]),host:opaque(d.tables[1]),member:opaque(d.tables[2]),head:opaque(d.tables[3]),vb:Object.freeze({module,rva:d.vb[0],field0:-0x130,field4:(d.head??0x3c68)-0x130}),hostVb:Object.freeze({module,rva:d.vb[1],field0:-4,field4:(d.head??0x3c68)-0x3434})};modules.set(module,t);roots.set(t.root,d.kind);hosts.set(t.host,d.kind);banners.add(t.member);}
  return modules.get(module);
 }
 // Exact module GetSprite inlined constructors and EXE Pillow4a0260,
-// ScratchingPost4a0630, Brush495140, through ToySprite4eb7d0 and Alpo.
+// ScratchingPost4a0630, Brush495140, Sprite_Bowl4947f0, Sprite_TBox4a4a00,
+// Sprite_Trea4a4870, through ToySprite4eb7d0 and Alpo.
 export function createNativeFamilyRoomToyConstruction(world){
  function constructBase(actor,virtualBase=0){
   const heap=nativeRuntimeMemoryFor(actor),s=actor.execution;
@@ -36,20 +58,24 @@ export function createNativeFamilyRoomToyConstruction(world){
   try{createNativeAlpoConstruction(actor,world).construct(0);}catch(error){if(Number.isInteger(error?.nativeCode)&&virtualBase!==0){const head=s.field3c68;head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;createNativeReferenceLink(world).detach(head);}throw error;}
   s.field0=base[0];s.field3430.field0=base[1];s.field364c.field0=base[2];s[`field${(s.field130.field4+0x130).toString(16)}`].field0=base[3];s.field3c60=null;return actor;
  }
- function construct(raw,module){
-  const tables=nativeFamilyRoomToyTables(module),d=definitions[module.container],heap=nativeRuntimeMemoryFor(raw);
+ function construct(raw,module,treat=false){
+  const tables=nativeFamilyRoomToyTables(module,treat),d=treat?definitions[module.container].treat:definitions[module.container],heap=nativeRuntimeMemoryFor(raw);
   const headOffset=d.head??0x3c68;if(!heap||heap.bytes(raw).length!==(d.size??0x3c74))throw Error('Native Family Room toy requires actual0x3c74 or class-specific allocation.');
   const actor=createNativeActorStorage(heap,raw,'alpo'),s=actor.execution,views=createNativeHeapRecordViews(heap,raw);
   for(const offset of [0x3c60,headOffset,headOffset+4,headOffset+8])views.pointers.add(offset);
   const tail=views.record(0x3c60,headOffset-0x3c60),head=views.record(headOffset,12);
   for(let offset=0x3c60;offset<headOffset;offset+=4){const local=`field${(offset-0x3c60).toString(16)}`;Object.defineProperty(s,`field${offset.toString(16)}`,{configurable:true,get:()=>tail[local],set:value=>{tail[local]=value;}});}
   Object.defineProperty(s,`field${headOffset.toString(16)}`,{configurable:true,value:head});
+  if(d.kind==='bowl')for(const offset of [0x3c74,0x3c84])Object.defineProperty(s,`flag${offset.toString(16)}`,{configurable:true,get:()=>tail[`flag${(offset-0x3c60).toString(16)}`],set:value=>{tail[`flag${(offset-0x3c60).toString(16)}`]=value;}});
   s.field130=tables.vb;s.field3434=tables.hostVb;head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;head.field8=head;head.field4=head;head.field0=fixed(0x5a76d0);
   try{constructBase(actor,0);}catch(error){if(Number.isInteger(error?.nativeCode)){head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;createNativeReferenceLink(world).detach(head);}throw error;}
   const publish=t=>{s.field0=t[0];s.field3430.field0=t[1];s.field364c.field0=t[2];head.field0=t[3];};
-  publish(d.exe.map(fixed));s.flag365d=1;
+  publish(d.exe.map(fixed));if(d.kind!=='treat')s.flag365d=1;
   if(d.kind==='post')s.field366c=5;
   if(d.kind==='brush'||d.kind==='clock'){s.flag365c=1;s.flag365e=1;s.flag3660=1;}
+  if(d.kind==='bowl')createNativeSpriteBowl(world).construct(actor);
+  if(d.kind==='tbox')createNativeSpriteTreatBox(world).construct(actor);
+  if(d.kind==='treat')createNativeSpriteTreatBox(world).constructTreat(actor);
   if(d.kind==='clock'){s.field366c=5;s.flag3669=0;for(const offset of [0x3c68,0x3c6c,0x3c70,0x3c74])s[`field${offset.toString(16)}`]=0;}
   publish([tables.root,tables.host,tables.member,tables.head]);
   if(d.kind==='clock'){const bytes=heap.bytes(raw),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);for(const offset of [0x3c78,0x3c7a,0x3c7c])data.setUint16(offset,0,true);s.field3c80=0;s.field3c98=0;bytes[0x3c94]=1;}return actor;

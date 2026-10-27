@@ -350,6 +350,30 @@ export const NATIVE_ADOPTION_RESOURCE_INVENTORY = [
       },
       {
         "type": "SPR",
+        "name": "HOLE_D1",
+        "language": "1033",
+        "offset": 6028192,
+        "size": 64363,
+        "sha256": "a627e14c3d1c0156df631f475179cb9e059a9ad759203ea0a219d1ff690435c0"
+      },
+      {
+        "type": "SPR",
+        "name": "HOLE_G1",
+        "language": "1033",
+        "offset": 6092560,
+        "size": 59001,
+        "sha256": "d588c523e80013daebe90d3f423712ff91a42fa773d1a9479505393d2ab926a8"
+      },
+      {
+        "type": "SPR",
+        "name": "HOLE_S1",
+        "language": "1033",
+        "offset": 6151568,
+        "size": 87026,
+        "sha256": "4d67791f6da84b750b34e2e1300fb4ae595197be04b5c1cc2666d7abe6b97029"
+      },
+      {
+        "type": "SPR",
         "name": "HART",
         "language": "1033",
         "offset": 5620224,

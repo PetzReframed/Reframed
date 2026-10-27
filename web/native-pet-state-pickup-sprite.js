@@ -1,4 +1,5 @@
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {createNativePetEatFood} from './native-pet-eat-food.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -22,6 +23,7 @@ export function createNativePetStatePickupSprite(world){
   if(world.invokeNativePickupSpriteStateVirtual!==undefined)return call('invokeNativePickupSpriteStateVirtual',actor,table,slot,...args);
   if(known(table)){
    if([0x3ac,0x4a0].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
+   if(slot===0x4d4)return createNativePetEatFood(world).invoke(actor,table,slot,...args);
    if(slot===0x8b8)return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
    if([0xf8,0x38c,0x394,0x738,0x18c].includes(slot))return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
    if(slot===0x26c)return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);

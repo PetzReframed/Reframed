@@ -12,8 +12,8 @@ test('all original sound modules retain canonical owners and exact RIFF data und
  const registry=createNativeResourceModuleRegistry();
  for(const [kind,payload] of Object.entries(packets)){
   const provider=await create({kind,payload,moduleRegistry:registry}),owner=provider.modules[0];
-  assert.equal(provider.diagnostics().resources,payload.modules[0].resources.length);
-  for(const row of payload.modules[0].resources){const resource=provider.hostServices.findResource(owner,row.name,row.type),lease=provider.hostServices.loadResource(owner,resource);assert.deepEqual(Buffer.from(provider.hostServices.lockResource(lease)),Buffer.from(row.encoded,'base64'));provider.hostServices.freeResource(lease);}
+  assert.equal(provider.diagnostics().resources,payload.modules.reduce((n,m)=>n+m.resources.length,0));
+  payload.modules.forEach((module,i)=>{for(const row of module.resources){const holder=provider.modules[i],resource=provider.hostServices.findResource(holder,row.name,row.type),lease=provider.hostServices.loadResource(holder,resource);assert.deepEqual(Buffer.from(provider.hostServices.lockResource(lease)),Buffer.from(row.encoded,'base64'));provider.hostServices.freeResource(lease);}});
   assert.equal(provider.diagnostics().outstandingLoads,0);
   if(kind==='cat'){
    const handle=provider.hostServices.findResource(owner,'KPLAY1','WAV'),lease=provider.hostServices.loadResource(owner,handle);

@@ -1,4 +1,5 @@
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {createNativeSpriteHole} from './native-sprite-hole.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {isNativeFootprintTable} from './native-footprint.js';
@@ -62,6 +63,7 @@ export function createNativeToySceneMembership(world){
     if(slot===0x28)return {field0:state.field140,field4:state.field144,field8:state.field148,fieldc:state.field14c};
     if(slot===0x2c)return createNativeAlpoDrawPoint(owner,world).setDrawRect(...args);
     if(slot===0x1ac&&(nativeNurseryPropKind(table)||isNativeFootprintTable(table)))return;
+    if(slot===0x1ac&&nativeFamilyRoomToyKind(table)==='hole')return createNativeSpriteHole(world).update(owner,...args); //49be40
     if(slot===0x1ac&&isNativeCaseTable(table))return createNativeCaseGeometry(world).update(owner,...args);
     if(slot===0x1ac&&nativeFamilyRoomBackgroundKind(table)){return createNativeFamilyRoomBackground(world).invoke(owner,table,slot,...args);}
     if(slot===0x1ac&&isNativeAdoptionBackgroundTable(table))return; //4ad580 RET4
@@ -86,7 +88,7 @@ export function createNativeToySceneMembership(world){
   const s=actor.execution;
   if(world.invokeNativeToyAlpoRemoved===undefined)baseScene(actor,scene,false);else if(!nil(s.field3c2c.fieldc))call('invokeNativeToyAlpoRemoved',actor,scene,first,second);
   if(nil(s.field3c24)||!s.flag3666)return;
-  const invoke=(slot,...args)=>{const table=s.field0;if(slot===0x18c&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x1a0&&world.invokeNativeToySceneVirtual===undefined&&['pillow','brush'].includes(nativeFamilyRoomToyKind(table)))return createNativeAlpoGrabbed(world).invoke(actor,table,slot);if(slot===0x21c&&world.invokeNativeToySceneVirtual===undefined&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s.field3c2c.fieldc;return call('invokeNativeToySceneVirtual',actor,table,slot,...args);};
+  const invoke=(slot,...args)=>{const table=s.field0;if(slot===0x18c&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x1a0&&world.invokeNativeToySceneVirtual===undefined&&['pillow','brush','bowl','tbox','treat'].includes(nativeFamilyRoomToyKind(table)))return createNativeAlpoGrabbed(world).invoke(actor,table,slot);if(slot===0x21c&&world.invokeNativeToySceneVirtual===undefined&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s.field3c2c.fieldc;return call('invokeNativeToySceneVirtual',actor,table,slot,...args);};
   if(invoke(0x18c,4)!==-1||invoke(0x18c,5)!==-1)return;
   let grabbed=false;
   if(!nil(invoke(0x21c))){
@@ -126,7 +128,7 @@ export function createNativeToySceneMembership(world){
      s.flag3666=0;
     }
    }
-  }else if(kind!=='brush')throw new Error('Native Family Room removal requires a canonical toy.');
+  }else if(!['brush','tbox','treat'].includes(kind))throw new Error('Native Family Room removal requires a canonical toy.'); //Sprite_TBox and Sprite_Trea keep ToySprite 4ebe10 like the brush
   return removed(actor,scene,first,second);
  }
  return {added,removed,removedBall,removedFamily,refresh,baseScene};

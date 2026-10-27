@@ -9,6 +9,7 @@ import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js'
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 
 // Host::Save4c18d0..4c1b8e, AlpoInfo4c0390, assignment4c2490 and
 // append4c26c0. Save snapshots selected toys before writing registry/file data.
@@ -23,7 +24,7 @@ export function createNativeHostObjectSaving(world){
  const free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
  function invoke(actor,slot,...args){
   const s=actor.execution,table=s.field0;
-  if(world.invokeNativeHostSaveVirtual===undefined&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table))){
+  if(world.invokeNativeHostSaveVirtual===undefined&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativeEnchantedBoxTable(table))){ //Enchanted Box imports ordinals 4869/4326/4111 = the same bodies
    if(slot===0x178)return s.flag366a; //420680
    if(slot===0x28)return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor).record(0x140,16); //420c10
    if(slot===0x18c)return s[`field${(0x3ac4+args[0]*4).toString(16)}`]; //4206c0

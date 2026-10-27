@@ -46,13 +46,16 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   world.freeNativePetConstruction(shell.field51c);shell.field51c=heap.pointerWords(world.allocateNativePetConstruction(8));shell.field51c[0]=bw.modules[1];shell.field51c[1]=bw.modules[2];shell.field520=2;shell.field524=2;
   const routing=createNativeSharedWorldRouting(world,heap,{moduleRegistry:provider.moduleRegistry});await routing.registerStartupProvider(provider);const {factory}=await routing.registerStartupProvider(bw);routing.registerExistingActor(alley);routing.registerResourceProvider(names);routing.install();
   let companionProvider,companionFactory;
-  if(companion){companionProvider=await createNativeStartupResourcesFromPayload({payload:source.companion,breedId:source.companion.breedId,moduleRegistry:provider.moduleRegistry});companionFactory=(await routing.registerStartupProvider(companionProvider)).factory;}
-  const platform=createNativeBreedModulePlatform({moduleRegistry:provider.moduleRegistry,resourceRoot:'C:\\Petz5\\Resource',breeds:[{provider:bw,factory},...(companion?[{provider:companionProvider,factory:companionFactory}]:[])],world});Object.assign(world,platform.hostServices);
+  // A same-breed companion shares the primary's breed module and catalog row, as in the original.
+  const sameBreed=companion&&source.companion.breedId===source.pouncer.breedId;
+  if(companion&&sameBreed){companionProvider=bw;companionFactory=factory;}
+  else if(companion){companionProvider=await createNativeStartupResourcesFromPayload({payload:source.companion,breedId:source.companion.breedId,moduleRegistry:provider.moduleRegistry});companionFactory=(await routing.registerStartupProvider(companionProvider)).factory;}
+  const platform=createNativeBreedModulePlatform({moduleRegistry:provider.moduleRegistry,resourceRoot:'C:\\Petz5\\Resource',breeds:[{provider:bw,factory},...(companion&&!sameBreed?[{provider:companionProvider,factory:companionFactory}]:[])],world});Object.assign(world,platform.hostServices);
   const moduleQueue={shutdownFlags:0},exitHandlers=[];world.getNativeResourceLibraryModuleQueue=()=>moduleQueue;world.registerNativeExitHandler=f=>exitHandlers.push(f);const unloading=createNativeModuleUnloading(world);unloading.initialize();
   if(world.global647d28===undefined)createNativeBannerGlobals(world,heap).initialize();
   const breedWorld=Object.assign(Object.create(world),bw.hostServices),catalog={field0:null,field4:0,field8:0};
   createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,0,definitionPath,createNativeResourceLibrary(breedWorld).clone(bw.library));
-  if(companion)createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,0,companion.definitionPath,createNativeResourceLibrary(Object.assign(Object.create(world),companionProvider.hostServices)).clone(companionProvider.library));
+  if(companion&&!sameBreed)createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,0,companion.definitionPath,createNativeResourceLibrary(Object.assign(Object.create(world),companionProvider.hostServices)).clone(companionProvider.library));
   world.global66a598=catalog.field0;world.global66a59c=catalog.field4;world.global66a5a0=catalog.field8;
   shell.field278=2;world.getShell=()=>shell;world.getNativePetSaveStackBytes=n=>new Uint8Array(n).fill(0xa5);world.nextMilliseconds=()=>123;
   Object.assign(world,nativePetSaveInputHostServices,nativePetSaveOutputHostServices,createNativeLnzSaveStreamPlatform(world).hostServices);

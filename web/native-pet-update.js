@@ -1,5 +1,5 @@
 import {createNativePetNotices,createNativePetNoticeFrame} from './native-pet-notices.js';
-import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeAlpoPhysics} from './native-alpo-physics.js';
 import {createNativeAlpoGrabbed} from './native-alpo-grabbed.js';
 import {createNativePetCarryBaby} from './native-pet-carry-baby.js';
@@ -82,8 +82,9 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
   const call = (name, ...args) => {
     if(world[name]===undefined&&['isPetUpdateNoticeQueued','queuePetUpdateNotice','postPetUpdateMessage'].includes(name))return createNativePetNotices(world).hostServices[name](actor,...args);
     if (typeof world?.[name] !== "function") {
-      // Brush +18c=4206c0 reads its live adjective DWORD; unknown classes stay explicit.
-      if(name==='getPetUpdateTargetAdjective' && nativeFamilyRoomToyKind(args[0]?.execution?.field0)==='brush')return args[0].execution[`field${(0x3ac4+Math.imul(args[1],4)).toString(16)}`];
+      // Held-sprite +18c is AlpoSprite::GetAdjValue (4206c0) for pets, toys, props and the
+      // brush alike; social objects reads the live adjective DWORD and keeps unknown classes explicit.
+      if(name==='getPetUpdateTargetAdjective'&&args[0]?.execution)return createNativePetSocialObjects(world).actorVirtual(args[0],args[0].execution.field0,0x18c,args[1]);
       fail(name);
     }
     const result = world[name](actor, ...args);

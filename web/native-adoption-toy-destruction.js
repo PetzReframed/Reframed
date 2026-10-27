@@ -14,6 +14,6 @@ export function createNativeAdoptionToyDestruction(world){
   catch(error){if(Number.isInteger(error?.nativeCode))toy(actor);throw error;}
   toy(actor);
  }
- function deleteActor(actor,flags,table=actor.execution.field0){const kind=nativeStarterToyKind(table)??nativeAdoptionBallKind(table);if(!kind)throw Error('Native adoption toy destruction requires canonical captured root.');if(kind==='milk'||kind==='bone')edible(actor);else toy(actor,true);createNativeReferenceHeadDestruction(world).destroy(actor.execution[kind==='star'?'field3c70':kind==='yarn'?'field3cd0':'field3ca8']);if(flags&1)call('freeNativePetConstruction',actor);return actor;}
+ function deleteActor(actor,flags,table=actor.execution.field0){const kind=nativeStarterToyKind(table)??nativeAdoptionBallKind(table);if(!kind)throw Error('Native adoption toy destruction requires canonical captured root.');if(kind==='milk'||kind==='bone'||kind==='stick'||kind==='tug'||kind==='dirt')edible(actor);else toy(actor,true);createNativeReferenceHeadDestruction(world).destroy(actor.execution[kind==='star'?'field3c70':kind==='yarn'?'field3cd0':'field3ca8']);if(flags&1)call('freeNativePetConstruction',actor);return actor;}
  return{deleteActor};
 }

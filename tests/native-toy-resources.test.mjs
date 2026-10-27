@@ -6,12 +6,12 @@ import {createNativeToyResourcesFromPayload as create,loadNativeToyResources} fr
 import {createNativeResourceModuleRegistry} from '../web/native-texture-resources.js';
 import {createNativeLoadStringA} from '../web/native-load-string.js';
 const root=fileURLToPath(new URL('..',import.meta.url));
-const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_toy_resources import native_toy_resource_packet;print(json.dumps(native_toy_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:2*1024*1024});
+const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_toy_resources import native_toy_resource_packet;print(json.dumps(native_toy_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});
 assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
 
 test('four original starter toy modules expose exact data and names through canonical module owners',async()=>{
  const registry=createNativeResourceModuleRegistry(),provider=await create({payload,moduleRegistry:registry}),h=provider.hostServices;
- assert.equal(provider.diagnostics().sourceBytes,491380);assert.equal(provider.diagnostics().resources,59);
+ assert.equal(provider.diagnostics().sourceBytes,2374598);assert.equal(provider.diagnostics().resources,202);
  for(let i=0;i<5;i++)for(const row of payload.modules[i].resources){
   const owner=provider.modules[i],resource=h.findResource(owner,row.name,row.type),lease=h.loadResource(owner,resource);
   assert.deepEqual(Buffer.from(h.lockResource(lease)),Buffer.from(row.encoded,'base64'));h.freeResource(lease);

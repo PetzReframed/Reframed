@@ -1,4 +1,5 @@
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
+import {createNativeSpriteHole} from './native-sprite-hole.js';
 import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-background-phases.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {NATIVE_PET_SCENE_PREDICATE,createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
@@ -20,6 +21,8 @@ import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativeToyDrawing} from './native-toy-drawing.js';
 import {createNativePetDrawing} from './native-pet-drawing.js';
 import {createNativeFrameReference} from './native-frame-reference.js';
+import {createNativeSpriteBowl} from './native-sprite-bowl.js';
+import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
 
 // Canonical module Host tables select native bodies independently of live root changes.
 export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
@@ -93,10 +96,14 @@ export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
   const kind=nativeFamilyRoomToyHostKind(table),picture=isNativePictureFrameHostTable(table);
   if(!kind&&!picture)return call('invokeUnknownNativeFamilyRoomToyHostPhase',actor,table,slot);
   if(slot===0)return createNativeAlpoUpdatePhases(actor,world,updateScenePhase,createNativeToyUpdateVirtuals(world)).runInputPhase();
+  if(slot===4&&kind==='hole'){const result=createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();createNativeSpriteHole(world).afterHostHistory(actor);return result;} //49bc90
+  if(slot===4&&kind==='bowl'){const result=createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();createNativeSpriteBowl(world,dispatch).afterHistory(actor);return result;} //494a50
   if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();
   if(slot===8&&kind==='brush')return brush(actor);
   if(slot===8&&kind==='clock')return clock(actor);
-  if(slot===8&&(picture||kind==='post')){base(actor);return child(actor,0x1f8);}
+  if(slot===8&&(picture||kind==='post'||kind==='hole'||kind==='tbox')){base(actor);return child(actor,0x1f8);}
+  if(slot===8&&kind==='treat'){base(actor);const result=child(actor,0x1f8);createNativeSpriteTreatBox(world,dispatch).afterUpdate(actor);return result;} //Candy Hearts10001390
+  if(slot===8&&kind==='bowl'){base(actor);createNativeSpriteBowl(world,dispatch).afterUpdate(actor);return child(actor,0x1f8);} //494bb0
   if(slot===8&&kind==='pillow'){
    base(actor);const s=actor.execution,stack=s.field3c24.field114;
    if((stack.field90|0)<=(stack.field98|0)&&!nil(child(actor,0x21c))){
@@ -156,7 +163,9 @@ export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
   if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}
   if(slot===0x74&&kind==='clock')return clockDraw(actor,...args);
   if(slot===0x74&&picture)return pictureDraw(actor,...args);
-  if(slot===0x74&&['pillow','post','brush'].includes(kind))return createNativeToyDrawing(world).drawAlpo(actor,...args);
+  if(slot===0x74&&['pillow','post','brush','tbox','treat'].includes(kind))return createNativeToyDrawing(world).drawAlpo(actor,...args);
+  if(slot===0x74&&kind==='hole')return createNativeSpriteHole(world).draw(actor,...args);
+  if(slot===0x74&&kind==='bowl')return createNativeSpriteBowl(world,dispatch).draw(actor,...args);
   return call('invokeUnknownNativeFamilyRoomToyDrawing',actor,table,slot,...args);
  }
  return{invokeHost,invoke,virtual:dispatch,clock,pictureDraw,clockHands,clockDraw,brush,soundEvent};

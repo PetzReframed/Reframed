@@ -8,6 +8,7 @@ import {createNativeFamilyRoomToyConstruction} from '../web/native-family-room-t
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../web/native-family-room-toy-resource-inventory.js';
 import {createNativeFamilyRoomToyPhases} from '../web/native-family-room-toy-phases.js';
 import {createNativeCaseConstruction} from '../web/native-case-construction.js';
+import {normalizePetzAngle as normalizeAngle} from '../web/motion.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet'),s=actor.execution;const events=[];s.field0={address:0x5b88c0};world.invokeNativePetActionStateVirtual=(a,t,slot,...args)=>{events.push([a,slot,...args]);if(slot===0x4a0){args[0].field0=0;return 0;}return 0;};return{heap,world,actor,s,events,api:createNativePetStateAction(world)};}
 test('entry captures request action and flag before state stores, then viewport and actual script callback',()=>{const f=fixture();f.s.field4b30=505;f.s.flag4b88=2;f.s.flag4b89=1;f.s.flag4b6c=1;f.api.execute(f.actor,1,0);assert.deepEqual(f.events.map(x=>x[1]),[0x8b8,0x4e8,0x4a0]);assert.equal(f.events[0][2],505);assert.equal(f.s.flag3ea0,2);assert.equal(f.s.flag4b89,0);assert.equal(f.s.flag4b6c,0);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('playback nonzero low byte returns before event consumers and retains original flags',()=>{const f=fixture();f.s.field3068=-1;f.s.flag4b89=1;f.world.invokeNativePetActionStateVirtual=(a,t,slot)=>slot===0x4a0?257:0;f.api.execute(f.actor,0,0);assert.equal(f.s.flag4b89,1);assert.equal(f.heap.stackDiagnostics().frames,0);});
@@ -99,4 +100,18 @@ test('licking reloads automatic local0 after mapping mutates the retained playba
  f.world.invokeNativePetActionStateVirtual=(_a,_t,slot,...args)=>{if(slot===0x4a0){frame=f.heap.owner(args[0]);args[0].field0=0;return 0;}if(slot===0x4e8)return;assert.equal(slot,0x410);assert.equal(f.heap.readPointer(frame,0),original);f.heap.writePointer(frame,0,replacement);return 2;};
  f.world.invokeNativeBiorhythmTraitVirtual=(trait,table,slot,value)=>{assert.equal(trait,traits[0]);assert.equal(table,replacement);assert.equal(slot,0x14);assert.equal(value,2);updates++;};
  f.api.execute(f.actor,0,0);assert.equal(updates,1);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('events10/11 on a hole target take the dirt sprite, dig through 49c130 and throw dirt from balls 0x14/0x1b',()=>{
+ const f=fixture(),hole={execution:{field0:{address:0x77},field3c24:{field114:{words:[],field90:0,field98:0,field94:64,field84:-1,savedPositions:[],field8c:0}}}},dirt=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x3c6c),'alpo'),area={field0:{address:0x99}},depth={value:50},dirtCalls=[];
+ f.s.field4b2c=hole;f.s.field3068=(1<<10)|(1<<11);f.world.global66a820=area;f.world.nextRandom=()=>0;
+ dirt.execution.field0={address:0x88};dirt.field130={field4:0};constructNativeSpriteReference(f.s.field4ac0);const heads=new Map();f.world.resolveReferenceLinkHead=t=>{if(!heads.has(t)){const h={};h.field4=h;h.field8=h;heads.set(t,h);}return heads.get(t);};
+ const base=f.world.invokeNativePetActionStateVirtual;
+ f.world.invokeNativePetActionStateVirtual=(a,t,slot,...args)=>{if(a===hole&&slot===0x18c)return 16;if(slot===0x34)return{field0:5,field4:6};if(slot===0x350)return 0;if(slot===0x374)return 10;if(slot===0xe8)return args[0];if(slot===0xf8){args[0].field0=args[1];args[0].field4=-args[1];return args[0];}return base(a,t,slot,...args);};
+ f.world.invokeNativeActionDirtAreaVirtual=(receiver,table,slot,point)=>{assert.equal(receiver,area);assert.equal(slot,0x104);assert.deepEqual([point.field0,point.field4],[5,6]);return dirt;};
+ f.world.invokeNativeHoleVirtual=(a,t,slot,...args)=>{if(slot===0x18c)return depth.value;if(slot===0x190){depth.value=args[1];return;}throw Error('hole slot '+slot);};
+ f.world.invokeNativeDirtSpriteVirtual=(a,t,slot,...args)=>{dirtCalls.push([slot,...args.filter(x=>typeof x!=='object')]);return 0;};
+ f.api.execute(f.actor,0,0);
+ assert.equal(f.s.field4acc,dirt);assert.equal(depth.value,47); //+3 deeper, then -6 fill
+ assert.deepEqual(dirtCalls,[[0x98],[0x38,0x14,-0x14],[0xac,0,-1,0],[0x84,2,5],[0x38,0x1b,-0x1b],[0xac,1,-1,0]]);
+ assert.equal(dirt.fudgers['0x1e0'].field10|0,normalizeAngle(10-5));assert.equal(f.heap.stackDiagnostics().frames,0);
 });

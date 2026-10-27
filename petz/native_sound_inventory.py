@@ -9825,6 +9825,157 @@ INVENTORY = {
           "sha256": "1015c3da3cb924f50884753d5737012fbaf8d3907b2f87954215d509cc9d6618"
         }
       ]
+    },
+    {
+      "container": "Petz 5 Rez.dll",
+      "size": 47965817,
+      "sha256": "9c3beb51d1eb8a1212cc06893fbf27e301454fb140109c4da69467acf55b8eff",
+      "resources": [
+        {
+          "type": "WAV",
+          "name": "FO_COMEOUT01",
+          "language": "1033",
+          "offset": 54936,
+          "size": 9120,
+          "sha256": "6d93a1976afe10d01c323c0a47527d72cb3f26fa89b7df2d7cd15166c6ddc8c3"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_COMEOUT02",
+          "language": "1033",
+          "offset": 64056,
+          "size": 7540,
+          "sha256": "7ff43ce10746972c5fcaf3de427e0fa09603dc68ab39e3cc51668a5acc3f4771"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_FFTGESTUREDOWN",
+          "language": "1033",
+          "offset": 71600,
+          "size": 3644,
+          "sha256": "4ffd83efce5973364a963cd707e31aaebcf2a07feeb9a36a1fc31393e1de1dbb"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_FFTGESTUREHERE",
+          "language": "1033",
+          "offset": 75248,
+          "size": 4156,
+          "sha256": "01f7017a314f93310783ef7f5095f36f1597f6b9f9a435d1e08b7bdca0cdad06"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_FFTGESTURELFT",
+          "language": "1033",
+          "offset": 79408,
+          "size": 3432,
+          "sha256": "5199feed08128afadccf038b2a9a938f40173a250a90fff3b7af2489b6ac6e77"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_FFTGESTURERIT",
+          "language": "1033",
+          "offset": 82840,
+          "size": 3360,
+          "sha256": "3dc0e6b22e2e6a57d73295073a5f593b0cd97f85cad03b021d446879946168d4"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_FFTGESTUREUP",
+          "language": "1033",
+          "offset": 86200,
+          "size": 3644,
+          "sha256": "9270a623edbc6696cdd2cde2e550fa96cf7ea30d25d29826d0fa2e204d7b33bc"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_PETCHFUR01",
+          "language": "1033",
+          "offset": 89848,
+          "size": 5180,
+          "sha256": "49ea5d1e12a8b8d3bda5fc9c6d2606f689a68558a2fc7be5221d5f410d35f166"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_PETCHFUR02",
+          "language": "1033",
+          "offset": 95032,
+          "size": 7228,
+          "sha256": "3b9010ef57cb0c517cbcc3278041c76aa1646a33fc069219d47eaade3481b6c8"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_PETCHFUR03",
+          "language": "1033",
+          "offset": 102264,
+          "size": 8764,
+          "sha256": "cbcf9041521960a1e9b81fa5ad4fe0173487bf55ea458606bef351c86ac97c42"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_PETCHFUR04",
+          "language": "1033",
+          "offset": 111032,
+          "size": 6716,
+          "sha256": "454bb6adc69ccd9156330c65cdfa29fe68f8f74cde851f8f77e8bbade8080581"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_PETFUR01",
+          "language": "1033",
+          "offset": 117752,
+          "size": 6204,
+          "sha256": "78adf6f1ca0ef5bc79024a8599dd3fa5412d8f541dbb87ddf514e9bb61eace49"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_PETFUR02",
+          "language": "1033",
+          "offset": 123960,
+          "size": 6204,
+          "sha256": "a3d834dea79332064c909521cf0fbcc8660fddd20d1351cc3d31fcc53015b52b"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_PETFUR03",
+          "language": "1033",
+          "offset": 130168,
+          "size": 4668,
+          "sha256": "a26989fffeef84d92dfaef11914931db354a358b72681bcade44b5fb9b21fd16"
+        },
+        {
+          "type": "WAV",
+          "name": "FO_PETFUR04",
+          "language": "1033",
+          "offset": 134840,
+          "size": 4668,
+          "sha256": "e92e6bbb078da1e61b908232c7de8e160c0a51a5eb5c22b0667e987aeae1acdc"
+        },
+        {
+          "type": "WAV",
+          "name": "KISSKISS1",
+          "language": "1033",
+          "offset": 139512,
+          "size": 6344,
+          "sha256": "e46bb8f5fe53cee67941378217d31b837013e374d0e842b281f444e4aed59b23"
+        },
+        {
+          "type": "WAV",
+          "name": "KISSKISS2",
+          "language": "1033",
+          "offset": 145856,
+          "size": 3478,
+          "sha256": "d08457cd18b802e8195c2a5c4fcc0fd140818d6b588af3034a818a494d61383f"
+        },
+        {
+          "type": "WAV",
+          "name": "WHISTLE2",
+          "language": "1033",
+          "offset": 149336,
+          "size": 4732,
+          "sha256": "1d80896b750f8cd921f9b7cec3f2e5aad012d94805a1a74ac19f6e6156a7fddf"
+        }
+      ]
     }
   ]
 }

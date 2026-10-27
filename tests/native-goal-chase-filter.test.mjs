@@ -23,7 +23,7 @@ test('chase rejects Brush physical-holder flag through canonical original240 and
 
 test('basket candidate child rejects all five constructed Family toys through their original240 body',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},construct=createNativeFamilyRoomToyConstruction(world),api=createNativeGoalChaseFilter(world);
- for(const row of NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.filter(r=>!r.container.includes('Picture Frame'))){
+ for(const row of NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.slice(0,6).filter(r=>!r.container.includes('Picture Frame'))){
   const actor=construct.construct(world.allocateNativePetConstruction(row.container.includes('Clock')?0x3cac:0x3c74),row),table=actor.execution.field0,before=heap.diagnostics();
   assert.equal(api.child(actor,table,0x240),0);assert.deepEqual(heap.diagnostics(),before);assert.equal(heap.stackDiagnostics().frames,0);
   assert.throws(()=>api.child(actor,{...table},0x240),/invokeUnknownNativeGoalCandidateOwnerVirtual/);

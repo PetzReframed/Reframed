@@ -1,4 +1,6 @@
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
+import {createNativeSpriteHole} from './native-sprite-hole.js';
+import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
 import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {createNativeCaseDropTarget} from './native-case-drop-target.js';
@@ -25,6 +27,8 @@ export function createNativeAlpoDropTargets(world,childVirtual){
   if(world.invokeNativeAlpoDropTargetVirtual!==undefined)return call('invokeNativeAlpoDropTargetVirtual',actor,table,slot,...args);
   if(table===NATIVE_CURSOR_TABLES.root&&slot===0x1a4)return 0;
   if(nativeFamilyRoomToyKind(table)==='pillow'&&slot===0x1a4)return pillowAccept(actor,args[0]);
+  if(nativeFamilyRoomToyKind(table)==='hole'&&slot===0x1a4)return createNativeSpriteHole(world).accepts(actor,args[0]); //49bcf0
+  if(nativeFamilyRoomToyKind(table)==='tbox'&&slot===0x1a4)return createNativeSpriteTreatBox(world,childVirtual).accepts(actor,args[0]); //4a4bb0
   if(isNativeCaseTable(table)&&slot===0x1a4)return createNativeCaseDropTarget(world).accept(actor,args[0]);
   if(common(table)&&slot===0x1bc)return excluded(actor,args[0]);
   if(common(table)&&slot===0x1a4&&!isNativeCaseTable(table)&&nativeFamilyRoomToyKind(table)!=='pillow')return accept(actor,args[0]);

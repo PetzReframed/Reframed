@@ -1,4 +1,6 @@
 import {isNativeFootprintTable,createNativeFootprint} from './native-footprint.js';
+import {createNativeHartDrawing} from './native-hart-drawing.js';
+import {NATIVE_HART_TABLES} from './native-hart-construction.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {createNativeBannerDrawing} from './native-banner-drawing.js';
 import {isNativeCaseTable} from './native-case-construction.js';
@@ -45,7 +47,7 @@ export function createNativeWorldFrameActorDrawing(world) {
     return views.record(offset, length);
   }
   const virtual = (receiver, table, slot, ...args) => world.invokeNativeFramePublicationVirtual === undefined && (slot === 0x74 || slot === 0x50)
-    ? (isNativeFootprintTable(table)?createNativeFootprint(world):table===NATIVE_BANNER_SPRITE_TABLES.root?createNativeBannerDrawing(world):isNativeCaseTable(table)?createNativeCaseDrawing(world):isNativeLairTable(table)?createNativeLairPhases(world):nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)?createNativeFamilyRoomToyPhases(world):nativeFamilyRoomBackgroundKind(table)?createNativeFamilyRoomBackgroundPhases(world):nativeAdoptionBackgroundKind(table)?createNativeAdoptionBackgroundDrawing(world):isNativeAdoptionSpriteTable(table)?createNativeAdoptionSpriteDrawing(world):table===NATIVE_DOOR_TABLES.root?createNativeAdoptionDoorDrawing(world):table===NATIVE_CURSOR_TABLES.root?createNativeCursorDrawing(world):nativeWeatherParticleKind(table)?createNativeWeatherParticleDrawing(world):isNativeToyDrawingTable(table)?createNativeToyDrawing(world):createNativePetDrawing(world)).invoke(receiver, table, slot, ...args)
+    ? (isNativeFootprintTable(table)?createNativeFootprint(world):table===NATIVE_HART_TABLES.root?createNativeHartDrawing(world):table===NATIVE_BANNER_SPRITE_TABLES.root?createNativeBannerDrawing(world):isNativeCaseTable(table)?createNativeCaseDrawing(world):isNativeLairTable(table)?createNativeLairPhases(world):nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)?createNativeFamilyRoomToyPhases(world):nativeFamilyRoomBackgroundKind(table)?createNativeFamilyRoomBackgroundPhases(world):nativeAdoptionBackgroundKind(table)?createNativeAdoptionBackgroundDrawing(world):isNativeAdoptionSpriteTable(table)?createNativeAdoptionSpriteDrawing(world):table===NATIVE_DOOR_TABLES.root?createNativeAdoptionDoorDrawing(world):table===NATIVE_CURSOR_TABLES.root?createNativeCursorDrawing(world):nativeWeatherParticleKind(table)?createNativeWeatherParticleDrawing(world):isNativeToyDrawingTable(table)?createNativeToyDrawing(world):createNativePetDrawing(world)).invoke(receiver, table, slot, ...args)
     : call('invokeNativeFramePublicationVirtual', receiver, table, slot, ...args);
   function count(region) {
     const delegate = region.field2c;

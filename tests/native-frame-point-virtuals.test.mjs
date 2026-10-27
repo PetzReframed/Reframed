@@ -135,3 +135,10 @@ test('c8 is the 480ba0 eye target used by popScript when +3034 is set',()=>{
  s.field3240=0;f.api.frameUpdatePointC8(f.actor,null);
  assert.deepEqual([f.actor.fudgers['0x910'].field10,f.actor.fudgers['0x9c8'].field10,s.field3240],[0,0,1]);
 });
+test('Enchanted Box and Nursery props share the +34 centre point body (exe export 4324)',async()=>{
+ const {nativeNurseryPropTables}=await import('../web/native-nursery-prop-construction.js'),{NATIVE_NURSERY_MODULE_SHA256}=await import('../web/native-nursery-construction.js');
+ const {nativeEnchantedBoxTables}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY:inv}=await import('../web/native-enchanted-box-resource-inventory.js');
+ const nursery=nativeNurseryPropTables({container:'Area/Nursery.env',sha256:NATIVE_NURSERY_MODULE_SHA256}),box=nativeEnchantedBoxTables({container:inv[0].container,sha256:inv[0].sha256});
+ const api=createNativeFramePointVirtuals({invokeUnknownNativeFramePointVirtual:()=>assert.fail('unknown frame point table')});
+ for(const table of[box.root,nursery.window.root,nursery.mobile.root])assert.deepEqual(api.invoke({execution:{field0:table,field140:10,field144:20,field148:30,field14c:41}},table,0x34),{x:20,y:30});
+});

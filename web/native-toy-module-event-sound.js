@@ -1,0 +1,69 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
+
+// Module-local PlayFoleySound (+2a8) overrides. Each plays from the toy's own
+// sound list through +2a4(out,id,0,100,0,0) and forwards other events to 4a8ce0.
+// Rows are [automatic frame size, body]; play offsets are frame-relative.
+// Fish Bone and Yarn Ball publish the 4a8ce0 thunk itself.
+// Both Circus balls' 10001260 only forward their arguments to it.
+const base=new Set(['Toyz/Fish Bone.toy','Toyz/Yarn Ball.toy','Toyz/Red And Yellow Circus Ball.toy','Toyz/Striped Circus Ball.toy']);
+const bodies={
+ 'Toyz/Milk Bottle.toy':[0x3c,(event,f)=>{ //10001250, jump table events0..5
+  if(event===0)return f.play(0x14,3,0);
+  if(event===1||event===4){f.surface();return f.play(0,3,3);}
+  if(event===5)return f.play(0x28,0,6);
+  return f.base();
+ }],
+ 'Toyz/Bone.toy':[0x14,(event,f)=>event===2?f.play(0,13,0):f.base()], //10001250
+ 'Toyz/Rubber Star Ball.toy':[0x14,(event,f)=>{if(event===1||event===4){f.surface();return f.play(0,0,0);}return f.base();}], //100012f0
+ 'Toyz/Hair Ball.toy':[0x28,(event,f)=>{ //10001280
+  if(event===0)return f.play(0x14,2,2);
+  if(event===1||event===4){f.surface();return f.play(0,2,0);}
+  return f.base();
+ }],
+ 'Toyz/Tug Toy.toy':[0x14,(event,f)=>{if(event===1){f.surface();return f.play(0,0,0);}return f.base();}], //10001240
+ // Stick/Driftwood10001260: events1/4 play only on area surface type3 or above speed 10.
+ 'Toyz/Stick.toy':[0x30,(event,f)=>{
+  if(event===0)return f.play(0x1c,4,4);
+  if(event===1||event===4){f.surface();if(f.areaType(0)===3||f.speed()>10)f.play(8,4,0);return;}
+  return f.base();
+ }]
+};
+bodies['Toyz/Driftwood.toy']=bodies['Toyz/Stick.toy'];
+// Tennis10001280 and Rubber Duo100012f0 are byte-identical to Rubber Star's body.
+bodies['Toyz/Tennis Ball.toy']=bodies['Toyz/Rubber Duo Ball.toy']=bodies['Toyz/Rubber Star Ball.toy'];
+bodies['Toyz/Jingle Ball.toy']=[0x28,(event,f)=>{ //10001240: event1 falls into event5 after +2ac
+  if(event===4)return f.play(0,2,0);
+  if(event===1||event===5){if(event===1)f.surface();return f.play(0x14,4,2);}
+  return f.base();
+}];
+bodies['Toyz/Soccer Ball.toy']=[0x28,(event,f)=>{ //10001280, jump table events0..4
+  if(event===0||event===2)return f.play(0x14,2,0);
+  if(event===1||event===4){f.surface();return f.play(0,2,2);}
+  return f.base();
+}];
+export const isNativeToyModuleEventSoundTable=table=>Boolean(table?.module&&(Object.hasOwn(bodies,table.module.container)||base.has(table.module.container)));
+export function createNativeToyModuleEventSound(world,invokeVirtual){
+ const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native toy module event sound requires ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native toy module event sound requires synchronous ${name}.`);return value;};
+ function handle(actor,table,event,material){
+  const container=table?.module?.container;
+  if(base.has(container))return createNativeAlpoEventSound(world,invokeVirtual).handle(actor,event,material);
+  if(!Object.hasOwn(bodies,container))throw Error('Native toy module event sound requires a verified module table.');
+  const [size,body]=bodies[container],heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeAlpoEventSoundStackBytes',actor,size);
+  if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==size)throw Error('Native toy module event sound requires exact automatic bytes.');
+  const raw=heap.registerStackStorage(bytes),views=createNativeHeapRecordViews(heap,raw),s=actor.execution;
+  const frame={
+   // The receiver table is captured before rand, as each body loads it first.
+   play(offset,divisor,add){const captured=s.field0;let id=add;if(divisor){const n=call('nextRandom');if(!Number.isInteger(n)||n<0||n>32767)throw Error('Native toy module event sound requires MSVCRT rand.');id=((n>>2)%divisor+add)|0;}invokeVirtual(actor,captured,0x2a4,views.record(offset,20),id,0,100,0,0);},
+   surface:()=>invokeVirtual(actor,s.field0,0x2ac),
+   // g_Oberon+10 is the current area; its table is captured before the toy's +34.
+   areaType(offset){const area=world.global66a820,areaTable=area.field0,point=invokeVirtual(actor,s.field0,0x34,views.record(offset,8));return createNativeAlpoEventSound(world,invokeVirtual).areaVirtual(area,areaTable,0xb8,point);},
+   speed:()=>invokeVirtual(actor,s.field0,0x27c),
+   base:()=>createNativeAlpoEventSound(world,invokeVirtual).handle(actor,event,material)
+  };
+  try{body(event,frame);}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+  heap.releaseStackStorage(raw);
+ }
+ return{handle};
+}

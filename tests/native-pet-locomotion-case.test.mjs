@@ -19,3 +19,24 @@ test('numeric order mode reads signed depth after allocation and ignores upper f
 test('native recursive traversal failure releases predicate and both order vectors',()=>{const f=orderFixture();f.world.global66a820.field110=[{execution:{field0:{address:123}}}];f.world.global66a820.field114=1;let frees=0;const free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{frees++;free(p);};f.world.isNativeSceneActorUnavailable=()=>{throw {nativeCode:4};};assert.throws(()=>f.api.isBefore(f.actor,f.target,1),e=>e.nativeCode===4);assert.equal(frees,3);assert.equal(f.heap.stackDiagnostics().frames,0);});
 
 test('fixed-point translation keeps one-step negative wrap, signed truncation and DWORD products',()=>{const f=fixture();for(const[angle,distance,want]of[[0,15,[0,15]],[64,15,[-15,0]],[128,15,[0,-15]],[192,15,[15,0]],[-129,15,[0,-15]],[32,5,[-3,3]],[32,-5,[3,-3]],[64,0x1000001,[-1,0]]]){const p={field0:0,field4:0};f.api.translate(p,angle,distance);assert.deepEqual([p.field0,p.field4],want);}});
+test('Case avoidance nudges Nursery props through the shared Alpo +298 velocity body',async()=>{
+ const {createNativePetLocomotionCase}=await import('../web/native-pet-locomotion-case.js');
+ const {nativeNurseryPropTables}=await import('../web/native-nursery-prop-construction.js'),{NATIVE_NURSERY_MODULE_SHA256}=await import('../web/native-nursery-construction.js');
+ const {createNativeRuntimeMemory}=await import('../web/native-runtime-memory.js'),{createNativeActorStorage}=await import('../web/native-actor-storage.js');
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),prop=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),table=nativeNurseryPropTables({container:'Area/Nursery.env',sha256:NATIVE_NURSERY_MODULE_SHA256}).window.root;
+ prop.execution.field0=table;const out={};createNativePetLocomotionCase({invokeUnknownNativePetLocomotionVirtual:()=>assert.fail('unknown')}).invoke(prop,table,0x298,out,3,4);
+ const bytes=heap.bytes(prop),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);assert.equal(data.getFloat64(0x3bd0,true),5);
+});
+test('Case avoidance uses Nursery props through AlpoSprite::SetUsed and leaves the Box RET 4 +274 inert',async()=>{
+ const {createNativePetLocomotionCase}=await import('../web/native-pet-locomotion-case.js');
+ const {nativeNurseryPropTables}=await import('../web/native-nursery-prop-construction.js'),{NATIVE_NURSERY_MODULE_SHA256}=await import('../web/native-nursery-construction.js');
+ const {nativeEnchantedBoxTables}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY:inv}=await import('../web/native-enchanted-box-resource-inventory.js');
+ const {createNativeRuntimeMemory}=await import('../web/native-runtime-memory.js'),{createNativeActorStorage}=await import('../web/native-actor-storage.js');
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),prop=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet'),table=nativeNurseryPropTables({container:'Area/Nursery.env',sha256:NATIVE_NURSERY_MODULE_SHA256}).window.root,box=nativeEnchantedBoxTables({container:inv[0].container,sha256:inv[0].sha256}).root;
+ const {createNativeHeapRecordViews}=await import('../web/native-actor-storage.js'),{constructNativeSpriteReference}=await import('../web/native-reference-link.js'),views=createNativeHeapRecordViews(heap,prop);
+ for(const o of[0x3c2c,0x3c4c]){for(const n of[0,4,8,12])views.pointers.add(o+n);constructNativeSpriteReference(views.record(o,16));}
+ const s=prop.execution;s.field0=table;s.field3c24=null;s.field3b70=7;s.field3b6c=1;
+ const world={global66a338:{},global66a088:{field0:0,field4:null,field8:null,fieldc:null},invokeUnknownNativePetLocomotionVirtual:()=>assert.fail('unknown')},api=createNativePetLocomotionCase(world);
+ api.invoke(prop,table,0x274,null);assert.equal(s.field3c38,null);assert.equal(s.field3b6c,7);
+ assert.equal(api.invoke(prop,box,0x274,null),undefined);
+});

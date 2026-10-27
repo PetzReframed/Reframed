@@ -1,0 +1,108 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeHeapRecordViews,createNativeActorStorage} from './native-actor-storage.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {createNativeBreedLoadInfo,nativeLoadInfoRows,copyNativeLoadInfoBytes} from './native-breed-load-info.js';
+import {createNativeOptionStorage} from './native-option-storage.js';
+import {createNativeOptionWriting} from './native-option-writing.js';
+import {createNativeDownloadLoading} from './native-download-loading.js';
+import {createNativeDownloadFilmstrip} from './native-download-filmstrip.js';
+import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
+import {createNativeCaseGeometry} from './native-case-geometry.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
+import {createNativeActorRemoval} from './native-actor-removal.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativeCaseOptions} from './native-case-options.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+
+// Case Host +14 4e2560: admit a toy child into the suitcase. The gate requires
+// child+39a8 bit1 and child+20; the WORD ID list at Case+439c grows through
+// 4e5300 (capacity max(needed,max(cap*2,1)), zeroing only the old count) and
+// gains the child's +3694 ID once. A path absent from the +3dc8 LoadInfo rows
+// (exact byte compare against +202) with an ID below 15000 (4c9130) is
+// persisted by 4e2250. The child then runs +6c(1) and, with a second
+// argument, +2a8(1,-1); the result is the byte 1 (0 when the gate fails).
+// 4e2250 rereads "Case ListSize"/"Case NameInfo", appends the child's LoadInfo
+// row, its 260-byte name row and its downloaded Petz5Filmstrip, writes both
+// options back and recomputes the Case scrollbar like Case4e49f0. Bytes after
+// the copied name come from the automatic frame (zero here).
+export function createNativeCaseHostAdd(world){
+ const fail=n=>{throw Error(`Native Case host add requires ${n}.`);},nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0;
+ const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
+ const pet=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
+ const toy=t=>nativeStarterToyKind(t)||nativeAdoptionBallKind(t)||nativeFamilyRoomToyKind(t);
+ const div=(a,b)=>{a|=0;b|=0;if(b===0||(a===-2147483648&&b===-1))fail('nonfaulting IDIV');return Math.trunc(a/b)|0;};
+ function child(actor,slot,...args){
+  const t=actor.execution.field0;
+  if(world.invokeNativeCaseHostChildVirtual!==undefined)return call('invokeNativeCaseHostChildVirtual',actor,t,slot,...args);
+  if(slot===0x20)return createNativeGoalTargetTypes(world).invoke(actor,t,slot,...args);
+  if(slot===0x6c){if(pet(t))return createNativeActorRemoval(world).removePet(actor,...args);if(toy(t))return createNativeActorRemoval(world).removeAlpo(actor,...args);}
+  if(slot===0x2a8&&toy(t))return createNativeToyUpdateVirtuals(world)(actor,t,slot,...args);
+  return call('invokeUnknownNativeCaseHostChildVirtual',actor,t,slot,...args);
+ }
+ const caseOf=host=>{const heap=nativeRuntimeMemoryFor(host);if(!heap)fail('shared Case host');return createNativeActorStorage(heap,heap.owner(host),'alpo');};
+ const text=bytes=>{const end=bytes.indexOf(0);return end<0?bytes:bytes.subarray(0,end);};
+ const same=(a,b)=>{a=text(a);b=text(b);if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;};
+ //4e2250
+ function addToList(caseActor,toyActor){
+  const s=caseActor.execution,heap=nativeRuntimeMemoryFor(caseActor),owner=heap.owner(caseActor),av=createNativeHeapRecordViews(heap,owner);
+  av.pointers.add(0x3dc8);av.pointers.add(0x3dd4);
+  const raw=heap.registerStackStorage(new Uint8Array(0x580)),views=createNativeHeapRecordViews(heap,raw),data=new DataView(raw.buffer,raw.byteOffset,raw.length);
+  views.pointers.add(0x10);
+  const loadInfo=createNativeBreedLoadInfo(world),frames=createNativeFilmstripFrames(world),descriptors=av.record(0x3dc8,12),strips=av.record(0x3dd4,12),filenames=views.record(0x10,12);
+  const allocate=size=>{const p=call('allocateNativePetConstruction',Math.max(size>>>0,1));if(!nil(p)){heap.bytes(p).fill(0);return p;}const e=call('getRawMemoryErrorState');e.parameter=String(size|0);e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native Case host add allocation failed.'),{nativeCode:e.code});};
+  const free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
+  function reserve(vector,wanted,stride){if(wanted<=vector.field8)return;const cap=Math.max(wanted,1,vector.field8<<1),old=vector.field0,count=vector.field4;vector.field8=cap;const p=allocate(Math.imul(cap,stride));vector.field0=p;if(stride===0x430)for(let i=0;i<count;i++)loadInfo.construct(nativeLoadInfoRows(p)[i]);if(count&&!nil(old))heap.bytes(p).set(heap.bytes(old,0,count*stride));free(old);}
+  const read=(name,dest,size)=>world.readNativeShellOption477e40===undefined?createNativeOptionStorage(world).read(world.global6658d0,name,dest,size,3,0):call('readNativeShellOption477e40',world.global6658d0,name,dest,size,3,0);
+  const write=(name,src,size)=>world.writeNativeShellOption477ab0===undefined?createNativeOptionWriting(world).write(world.global6658d0,name,src,size,3):call('writeNativeShellOption477ab0',world.global6658d0,name,src,size,3);
+  let active=false;
+  try{
+   data.setInt32(0xc,0,true);filenames.field0=null;filenames.field4=0;filenames.field8=0;filenames.field0=allocate(0);active=true;
+   read('Case ListSize',raw.subarray(0xc,0x10),4);
+   const stored=data.getInt32(0xc,true);reserve(filenames,stored,260);
+   if(stored>filenames.field4)heap.bytes(filenames.field0).fill(0,filenames.field4*260,stored*260);
+   if(stored>0){filenames.field4=stored;read('Case NameInfo',filenames.field0,Math.imul(stored,260));}
+   //41de80 then the 0x10c-DWORD copy of the child's LoadInfo (+3694).
+   const source=heap.bytes(toyActor,0x3694,0x430).slice(),index=descriptors.field4;
+   reserve(descriptors,(index+1)|0,0x430);descriptors.field4=(index+1)|0;const row=nativeLoadInfoRows(descriptors.field0)[index];row.backing.fill(0);loadInfo.construct(row);copyNativeLoadInfoBytes(row,source,0x430);
+   //Name row: strcpy of +3896 into a 260-byte automatic buffer, then a 0x41-DWORD copy.
+   const name=text(heap.bytes(toyActor,0x3896,260)),buffer=raw.subarray(0x50,0x50+260);buffer.set(name);buffer[name.length]=0;
+   reserve(filenames,(filenames.field4+1)|0,260);filenames.field4=(filenames.field4+1)|0;heap.bytes(filenames.field0,(filenames.field4-1)*260,260).set(buffer);
+   const added=nativeLoadInfoRows(descriptors.field0)[index],selector=added.field308,path=added.field202;
+   const download=world.loadNativeCaseFilmstripDownload?call('loadNativeCaseFilmstripDownload',3,path,selector):createNativeDownloadLoading(world,heap).load(3,path,selector);
+   const strip=world.castNativeCaseFilmstripDownload?call('castNativeCaseFilmstripDownload',download,'XDownload','Petz5Filmstrip'):createNativeDownloadFilmstrip(world,heap).cast(download);
+   reserve(strips,(strips.field4+1)|0,4);strips.field4=(strips.field4+1)|0;heap.writePointer(strips.field0,(strips.field4-1)*4,strip);
+   const count=filenames.field4;data.setInt32(0xc,count,true);
+   if(count>0){write('Case ListSize',raw.subarray(0xc,0x10),4);write('Case NameInfo',filenames.field0,Math.imul(count,260));}
+   else{const options=createNativeCaseOptions(world);options.removeOption(world.global6658d0,'Case ListSize');options.removeOption(world.global6658d0,'Case NameInfo');}
+   const columns=s.field3dfc,quotient=div(s.field3dcc,columns);s.field3de4=(div(quotient,2)-div(s.field3df8,2))|0;s.field3e40=(div(s.field3dcc,columns)-1)|0;
+   const out=offset=>{const r={};for(const o of[0,4,8,12])Object.defineProperty(r,`field${o.toString(16)}`,{get:()=>data.getInt32(offset+o,true),set:x=>data.setInt32(offset+o,x,true)});return r;};
+   const film=s.field3c24,rect=frames.namedRectangle(film,out(0x28),'ToyzA'),frame=frames.rectangle(film,out(0x38),film.field112),draw=createNativeCaseGeometry(world).invoke(caseActor,s.field0,0x28);
+   const dx=(draw.field0-frame.field0)|0,start=(dx+rect.field0+5)|0,end=(dx+rect.field8-10)|0;s.field3e44=(div(Math.imul((end-start)|0,s.field3de4),s.field3e40)-dx+start)|0;
+   call('getShlGlobals').flag2c4=1;
+  }finally{if(active)free(filenames.field0);heap.releaseStackStorage(raw);}
+ }
+ //4e25b2..4e26a4: the part after the gate (also the basket helper's continuation).
+ function admit(host,toyActor,second){
+  const caseActor=caseOf(host),s=caseActor.execution,heap=nativeRuntimeMemoryFor(caseActor),av=createNativeHeapRecordViews(heap,heap.owner(caseActor));av.pointers.add(0x439c);
+  const ids=av.record(0x439c,12),id=toyActor.execution.field3694&0xffff,words=()=>nil(ids.field0)?null:heap.bytes(ids.field0);
+  let found=false;{const w=words();for(let i=0;i<(ids.field4>>>0);i++)if((w[i*2]|(w[i*2+1]<<8))===id){found=true;break;}}
+  if(!found){
+   const needed=(ids.field4+1)|0;
+   if(needed>ids.field8){const cap=Math.max(needed,Math.max(ids.field8<<1,1)),old=ids.field0,count=ids.field4;ids.field8=cap;const p=call('allocateNativePetConstruction',Math.max(cap*2,1));heap.bytes(p).fill(0,0,count*2);ids.field0=p;if(count)heap.bytes(p).set(heap.bytes(old,0,count*2));if(!nil(old))call('freeNativePetConstruction',old);}
+   ids.field4=needed;const w=words();w[(needed-1)*2]=0;w[(needed-1)*2+1]=0;w[(needed-1)*2]=id&255;w[(needed-1)*2+1]=id>>8;
+  }
+  const name=heap.bytes(toyActor,0x3896,260);let matched=false;
+  for(let i=0;i<(s.field3dcc>>>0);i++)if(same(name,nativeLoadInfoRows(s.field3dc8)[i].backing.subarray(0x202,0x202+260))){matched=true;break;}
+  if(!matched&&(toyActor.execution.field39a8&2)&&((id<<16)>>16)<15000)addToList(caseActor,toyActor);
+  child(toyActor,0x6c,1);
+  if(!nil(second))child(toyActor,0x2a8,1,-1);
+  return 1;
+ }
+ function add(host,toyActor,second){
+  if(!(toyActor.execution.field39a8&2)||!low(child(toyActor,0x20)))return 0;
+  return admit(host,toyActor,second);
+ }
+ return{add,admit,addToList};
+}

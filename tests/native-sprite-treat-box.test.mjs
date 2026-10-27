@@ -1,0 +1,125 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from '../web/native-family-room-toy-construction.js';
+import {createNativeFamilyRoomToyInitialization} from '../web/native-family-room-toy-initialization.js';
+import {createNativeFamilyRoomToyFactory} from '../web/native-family-room-toy-factory.js';
+import {createNativeActorDeletion} from '../web/native-actor-deletion.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../web/native-family-room-toy-resource-inventory.js';
+import {createNativeSpriteTreatBox,NATIVE_SPRITE_TREAT_BOX_MODULES,isNativeTreatFilmstripTable} from '../web/native-sprite-treat-box.js';
+import {createNativeToyUpdateVirtuals} from '../web/native-toy-update-virtuals.js';
+import {createNativeAlpoDropTargets} from '../web/native-alpo-drop-targets.js';
+import {createNativePetEatFood} from '../web/native-pet-eat-food.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../web/native-reference-link.js';
+
+// Sprite_TBox 4a28b0..4a4f50 and Sprite_Trea 4a4870..4a49fb over the nine treat
+// box modules, with hooked rand. Expected values are written out from the
+// original module and EXE bodies.
+const row=container=>inventory.find(r=>r.container===container);
+const adj=(actor,i)=>actor.execution[`field${(0x3ac4+4*i).toString(16)}`];
+function fixture({draws=[0]}={}){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),rolls=[...draws],used=[],shell={flag2c:0,flag2d:1,field30:1,field2f8:-1,field2fc:-1};
+ const world={...heap.hostServices,getShlGlobals:()=>shell,getNativeShellGlobalStorage:()=>({global668a84:{flag10:0}}),global66a094:null,global66a810:{field4c:null,field50:0},global66a338:{cursor:true},
+  nextRandom:()=>{const value=rolls.length>1?rolls.shift():rolls[0];used.push(value);return value;}};
+ // The factory zero-fills its allocation before GetSprite's constructor runs.
+ const make=(container,treat=false)=>{const r=row(container),size=treat?(container==='Toyz/Candy Hearts.toy'?0x3c7c:0x3c74):0x3c84,raw=world.allocateNativePetConstruction(size);heap.bytes(raw).fill(0);return createNativeFamilyRoomToyConstruction(world).construct(raw,{container:r.container,sha256:r.sha256},treat);};
+ return{heap,world,shell,rolls,used,make};
+}
+test('all nine treat box modules construct Sprite_TBox and their Sprite_Trea with module tables and constructor state',()=>{
+ assert.deepEqual(NATIVE_SPRITE_TREAT_BOX_MODULES,['Beef Treat Box','Bone Treat Box','Candy Hearts','Chicken Treat Box','Cotton Candy Treat Box','Fish Treat Box','Healthy Treat Box','Olive Treat Dish','Popcorn Treat Box'].map(n=>`Toyz/${n}.toy`));
+ const layout={'Toyz/Cotton Candy Treat Box.toy':[0x3880,0x352c],'Toyz/Popcorn Treat Box.toy':[0x3880,0x352c],'Toyz/Olive Treat Dish.toy':[0x3888,0x3534]};
+ for(const container of NATIVE_SPRITE_TREAT_BOX_MODULES){
+  const f=fixture(),box=f.make(container),s=box.execution,[root,treatRoot]=layout[container]??[0x3870,0x351c];
+  assert.equal(nativeFamilyRoomToyKind(s.field0),'tbox');assert.equal(nativeFamilyRoomToyHostKind(s.field3430.field0),'tbox');assert.equal(s.field0.rva,root);
+  assert.equal(s.field3c78.field4,s.field3c78);assert.equal(s.field130.field4,0x3c78-0x130);
+  for(const n of [0x365c,0x365d,0x365e,0x3660])assert.equal(s[`flag${n.toString(16)}`],1);assert.equal(s.field366c,5);
+  assert.deepEqual([s.field3c68,s.field3c6c,s.field3c70,s.field3c74],[0,0,0,0]);
+  const treat=f.make(container,true),t=treat.execution,head=container==='Toyz/Candy Hearts.toy'?0x3c70:0x3c68;
+  assert.equal(nativeFamilyRoomToyKind(t.field0),'treat');assert.equal(t.field0.rva,treatRoot);assert.equal(t[`field${head.toString(16)}`].field4,t[`field${head.toString(16)}`]);
+  assert.deepEqual([t.flag365e,t.flag3661,t.flag3662,t.flag366a],[1,1,1,0]);assert.notEqual(t.flag365d,1);
+  assert.deepEqual(f.used,[]);
+ }
+});
+test('module +2e4 writes box and treat adjectives in rand order; Healthy and Candy Hearts differ',()=>{
+ const draws=[0,4,8,12,16,20,24];
+ let f=fixture({draws:[...draws]}),box=f.make('Toyz/Beef Treat Box.toy'),init=createNativeFamilyRoomToyInitialization(f.world);
+ init.invoke(box,box.execution.field0,0x2e4,1,null);
+ assert.deepEqual([2,6,7,8,9,10,11,19,26].map(i=>adj(box,i)),[32,9,1,55,56,30,93,19,10]);
+ f=fixture({draws:[...draws]});const treat=f.make('Toyz/Beef Treat Box.toy',true);createNativeFamilyRoomToyInitialization(f.world).invoke(treat,treat.execution.field0,0x2e4,1,null);
+ assert.deepEqual([2,6,7,8,9,10,11,12,13,23,26].map(i=>adj(treat,i)),[33,9,1,5,6,30,93,100,94,20,21]);assert.equal(f.used.length,7);
+ f=fixture();const healthy=f.make('Toyz/Healthy Treat Box.toy'),healthyTreat=f.make('Toyz/Healthy Treat Box.toy',true),i2=createNativeFamilyRoomToyInitialization(f.world);
+ i2.invoke(healthy,healthy.execution.field0,0x2e4,1,null);i2.invoke(healthyTreat,healthyTreat.execution.field0,0x2e4,1,null);
+ assert.deepEqual([adj(healthy,7),adj(healthyTreat,7),adj(healthyTreat,11)],[28,0,70]);
+ for(const [variant,six] of [[0,7],[1,0],[2,4]]){
+  f=fixture();const heart=f.make('Toyz/Candy Hearts.toy',true);heart.execution.field3c68=variant;createNativeFamilyRoomToyInitialization(f.world).invoke(heart,heart.execution.field0,0x2e4,1,null);
+  assert.deepEqual([2,6,7,13,17].map(i=>adj(heart,i)),[33,six,5,90,5]);
+ }
+ f=fixture();const popcorn=f.make('Toyz/Popcorn Treat Box.toy',true),before=adj(popcorn,2);createNativeFamilyRoomToyInitialization(f.world).invoke(popcorn,popcorn.execution.field0,0x2e4,0,null);
+ assert.equal(adj(popcorn,2),before);assert.deepEqual(f.used,[]);
+ createNativeFamilyRoomToyInitialization(f.world).invoke(popcorn,popcorn.execution.field0,0x2e4,1,null);assert.deepEqual([6,7,13].map(i=>adj(popcorn,i)),[0,5,10]);
+});
+test('treat +2e0 loads one module filmstrip and the banner list; Candy Hearts draws a heart and a banner line',()=>{
+ for(const [container,film,banner] of [['Toyz/Beef Treat Box.toy','\\Art\\Sprites\\Toyz\\TBox_B1\\Trea_B1.spr','\\Art\\Sprites\\Toyz\\TBox_B1\\BEvent_Trea_B1.txt'],['Toyz/Cotton Candy Treat Box.toy','\\Art\\Sprites\\Toyz\\TBox_P1\\Trea_C2.spr','\\Art\\Sprites\\Toyz\\TBox_P1\\BEvent_Trea_C2.txt'],['Toyz/Healthy Treat Box.toy','\\Art\\NewDownloads\\Toyz\\TBox_L1\\Trea_L1.spr','\\Art\\NewDownloads\\Toyz\\TBox_L1\\BEvent_Trea_L1.txt'],['Toyz/Candy Hearts.toy','\\Art\\Sprites\\Toyz\\TBox_H1\\Trea_H3.spr','\\Art\\Sprites\\Toyz\\TBox_H1\\BEvent_Trea_H1.txt']]){
+  const f=fixture({draws:[8,4*7]}),treat=f.make(container,true),s=treat.execution,seen=[];
+  Object.assign(f.world,{constructNativePetz5Filmstrip:raw=>raw,loadNativePetz5Filmstrip:(strip,path)=>seen.push(['film',path]),loadNativeStarterToyBanner:(a,m,t,path,out)=>{seen.push(['banner',path]);s.field3654=12;}});
+  createNativeFamilyRoomToyInitialization(f.world).invoke(treat,s.field0,0x2e0);
+  assert.deepEqual(seen,[['film',film],['banner',banner]]);assert.ok(isNativeTreatFilmstripTable(s.field3c24.field0));assert.equal(s.field3c24.field8.rva,container==='Toyz/Cotton Candy Treat Box.toy'?0x349c:0x348c);assert.equal(s.field3c24.field112,0);
+  if(container==='Toyz/Candy Hearts.toy'){assert.deepEqual([s.field3c68,s.field3c6c],[2,7]);assert.equal(f.used.length,2);}else assert.deepEqual(f.used,[]);
+  f.heap.bytes(s.field3c24).fill(0);
+ }
+});
+test('foley: boxes lift with sound 4 or 5 and drop with one of four after the surface sound; Olive Treat Dish only thuds',()=>{
+ const f=fixture({draws:[4*7,4*6,4*3]}),box=f.make('Toyz/Fish Treat Box.toy'),played=[],calls=[];f.world.playNativeSpriteTreatBoxSound=(a,out,...args)=>played.push(args);
+ const api=createNativeSpriteTreatBox(f.world,(a,t,slot)=>{calls.push(slot);return slot===0x34?{field0:0,field4:0}:undefined;});
+ api.foley(box,0,-1);api.foley(box,1,-1);api.foley(box,4,-1);
+ assert.deepEqual(played,[[5,0,100,0,0],[2,0,100,0,0],[3,0,100,0,0]]);assert.deepEqual(calls,[0x2ac,0x2ac]);
+ const g=fixture({draws:[0]}),dish=g.make('Toyz/Olive Treat Dish.toy'),heard=[];g.world.playNativeSpriteTreatBoxSound=(a,out,...args)=>heard.push(args);g.world.global66a820={field0:{address:1}};
+ let cell=1;g.world.invokeNativeAlpoEventSoundAreaVirtual=()=>cell;const olive=createNativeSpriteTreatBox(g.world,(a,t,slot)=>slot===0x34?{field0:0,field4:0}:undefined);
+ olive.foley(dish,4,-1);assert.deepEqual(heard,[]);cell=3;olive.foley(dish,1,-1);assert.deepEqual(heard,[[0,0,100,0,0]]);assert.deepEqual(g.used,[]);
+ assert.equal(createNativeToyUpdateVirtuals(g.world)(dish,dish.execution.field0,0x1a8),1);
+});
+test('GetDropTest takes a TBoxable sprite over the inner rectangle or under the cursor, otherwise an Area host answers 1',()=>{
+ const f=fixture(),box=f.make('Toyz/Bone Treat Box.toy'),s=box.execution,treat=f.make('Toyz/Bone Treat Box.toy',true),other=f.make('Toyz/Bone Treat Box.toy');
+ Object.assign(s,{field3c68:100,field3c6c:200,field3c70:140,field3c74:225,field3b64:null});
+ const place=(actor,x,y)=>Object.assign(actor.execution,{field140:x-2,field148:x+2,field144:y-2,field14c:y+2});
+ const drop=target=>createNativeAlpoDropTargets(f.world,createNativeToyUpdateVirtuals(f.world)).invoke(box,s.field0,0x1a4,target);
+ place(treat,120,210);assert.equal(drop(treat),2);place(treat,10,10);assert.equal(drop(treat),0);
+ f.shell.field2f8=139;f.shell.field2fc=224;assert.equal(drop(treat),2);f.shell.field2f8=140;assert.equal(drop(treat),0);
+ place(other,120,210);other.execution.flag3662=0;assert.equal(drop(other),0);
+});
+test('a held Candy Hearts treat publishes its banner line as the shared event banner',()=>{
+ const f=fixture(),heart=f.make('Toyz/Candy Hearts.toy',true),s=heart.execution,lines=f.world.allocateNativePetConstruction(3*576);
+ f.heap.bytes(lines).forEach((_,i,b)=>{b[i]=Math.floor(i/576)+1;});s.field3650=lines;s.field3654=3;s.field3c6c=2;f.world.global647d28=f.world.allocateNativePetConstruction(576);
+ let grabbed=0;const api=createNativeSpriteTreatBox(f.world,(a,t,slot)=>slot===0x1d0?grabbed:undefined);
+ api.afterUpdate(heart);assert.equal(f.heap.bytes(f.world.global647d28)[0],0xa5);
+ grabbed=1;api.afterUpdate(heart);assert.ok(f.heap.bytes(f.world.global647d28).every(b=>b===3));
+ s.field3c6c=3;f.heap.bytes(f.world.global647d28).fill(0);api.afterUpdate(heart);assert.equal(f.heap.bytes(f.world.global647d28)[0],0);
+});
+test('MoveAlpoInside deletes a treat dropped back in from elsewhere',()=>{
+ const f=fixture(),box=f.make('Toyz/Chicken Treat Box.toy'),treat=f.make('Toyz/Chicken Treat Box.toy',true);
+ treat.execution.field3acc=33;treat.execution.flag1c8=0;
+ assert.equal(createNativeSpriteTreatBox(f.world).moveInside(box,treat,f.world.global66a338),1);assert.equal(treat.execution.flag1c8,1);
+});
+test('Pet +4d4 eats a treat from its own adjectives: the eat event, and the special blink for a pet whose attitude picks kind1 food',()=>{
+ const f=fixture({draws:[0]}),treat=f.make('Toyz/Beef Treat Box.toy',true);createNativeFamilyRoomToyInitialization(f.world).invoke(treat,treat.execution.field0,0x2e4,1,null);
+ const seen=[],pet={execution:{field0:{address:0x5b88c0},flag3e35:0}},world={...f.world,global66acf8:'empty',readNativeEatFoodAttitude5303e0:(_p,_i,value)=>{value.field4=1<<4;},invokeNativePetEatFoodVirtual:(a,t,slot,...args)=>{
+  if(a===treat)return createNativeToyUpdateVirtuals(f.world)(a,t,slot,...args);
+  seen.push([slot,...args.map(x=>x===treat?'treat':x)]);return slot===0x2ec?'personality':undefined;}};
+ createNativePetEatFood(world).eat(pet,treat);
+ assert.deepEqual(seen,[[0x4d8,'treat'],[0x790,0xa,'treat','empty'],[0x2ec]]);assert.equal(pet.execution.flag3e35,1);
+ assert.deepEqual([7,13,16,17].map(i=>adj(treat,i)),[1,90,-1,-1]);
+});
+test('factory selector 1 builds the treat, GetFilmstrip names both classes, and teardown releases both',()=>{
+ const f=fixture(),factory=createNativeFamilyRoomToyFactory(f.world,f.heap),module=row('Toyz/Olive Treat Dish.toy'),library={};
+ const info=selector=>{const raw=f.world.allocateNativePetConstruction(0x430);const v=f.heap.bytes(raw);v.fill(0);new DataView(v.buffer,v.byteOffset,v.length).setUint32(0x308,selector,true);return Object.assign(raw,{field308:selector});};
+ const sprite=factory.getSprite(module,info(0),library),treat=factory.getSprite(module,info(1),library),aux=factory.getSprite(module,info(2),library);
+ assert.equal(nativeFamilyRoomToyKind(sprite.execution.field0),'tbox');assert.equal(nativeFamilyRoomToyKind(treat.execution.field0),'treat');assert.equal(aux.field0.rva,0x34d4);
+ assert.equal(factory.castDownload(treat),treat);assert.equal(factory.castDownload(aux),null);
+ const deletion=createNativeActorDeletion(f.world);
+ for(const actor of [sprite,treat]){const s=actor.execution;s.field4=null;const head=s[nativeFamilyRoomToyKind(s.field0)==='tbox'?'field3c78':'field3c68'],ref=constructNativeSpriteReference({});ref.fieldc=actor;createNativeReferenceLink(f.world).link(ref,head);deletion.invoke(actor,s.field0,0,1);assert.equal(ref.fieldc,null);}
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+ // The probe stops each load at its first allocation, after the path is built.
+ const paths=[];let stack;f.world.getNativeDownloadFilmstripStackBytes=n=>stack=new Uint8Array(n);
+ for(const selector of [0,1,2]){f.world.allocateNativePetConstruction=()=>{paths.push(Buffer.from(stack).toString('latin1').split('\0')[0]);throw Error('stop');};assert.throws(()=>factory.invokeExport(module,factory.getProcAddress(module,'GetFilmstrip'),{field308:selector},library),/stop/);}
+ // GetFilmstripFromDLL drops the 'Sprite_' prefix, so the auxiliary 'XDownload' becomes 'ad'.
+ assert.deepEqual(paths,['\\Art\\Sprites\\Toyz\\TBox_O2\\TBox_O2_Away.spr','\\Art\\Sprites\\Toyz\\Trea_O2\\Trea_O2_Away.spr','\\Art\\Sprites\\Toyz\\ad\\ad_Away.spr']);
+});

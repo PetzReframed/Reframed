@@ -1,4 +1,6 @@
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
+import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {isNativeCaseTable} from './native-case-construction.js';
@@ -34,7 +36,7 @@ export function createNativeFramePointVirtuals(world) {
   const known = knownFrameTable;
   const rectangles = new WeakMap();
   function invoke(actor, table, slot, ...args) {
-    if (!known(table) && !(slot===0x28&&(isNativeAlpoDrawPointTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root)) && !(slot===0x34&&(nativeFamilyRoomToyKind(table)||isNativeCaseTable(table)||isNativePictureFrameTable(table)))) {
+    if (!known(table) && !(slot===0x28&&(isNativeAlpoDrawPointTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root)) && !(slot===0x34&&(nativeFamilyRoomToyKind(table)||isNativeCaseTable(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||nativeNurseryPropKind(table)))) {
       if (typeof world?.invokeUnknownNativeFramePointVirtual !== 'function') fail(`invokeUnknownNativeFramePointVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
       const result=world.invokeUnknownNativeFramePointVirtual(actor,table,slot,...args);
       if (result?.then) fail('synchronous owner virtual');

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
-import {createNativeAdoptionStarterToyConstruction} from '../web/native-adoption-starter-toy-construction.js';
+import {createNativeAdoptionStarterToyConstruction,nativeStarterToyKind} from '../web/native-adoption-starter-toy-construction.js';
 import {createNativeAdoptionStarterToyInitialization} from '../web/native-adoption-starter-toy-initialization.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null};const module={container:'Toyz/Bone.toy',sha256:'559076922e909179faf98434b84f7654dc2540aff2dbbb007fe006ba614d4c53'},actor=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),'bone',module);return{heap,world,actor,module,api:createNativeAdoptionStarterToyInitialization(world)};}
 test('DoInitDownload reloads original WORD after aliased copy and copied ID overwrite',()=>{
@@ -47,3 +47,39 @@ test('Bone rotation getters consume only the native RNG draws and immediate rota
 });
 
 test('toy asset automatic bytes unwind native errors but retain host diagnostic frames',()=>{for(const native of [true,false]){const f=fixture(),error=Object.assign(Error('resource'),native?{nativeCode:9}:{});f.world.global663324=[{}];f.world.getNativeStarterToyAssetsScratch=(_a,n)=>new Uint8Array(n);f.world.loadNativeStarterToyString=()=>{throw error;};assert.throws(()=>f.api.assets(f.actor),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}});
+function stickFixture(container='Toyz/Stick.toy'){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null};const sha256={'Toyz/Stick.toy':'d44b774b51614f1fef1ff407763bfacab946bd396078ff840de262e7dd31ab94','Toyz/Driftwood.toy':'5bb3c9f4ffc4621516e6bfc6d4ce291973bbf68b53af608474063ccbc460ea0a'}[container],module={container,sha256},actor=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),'stick',module);return{heap,world,actor,module,api:createNativeAdoptionStarterToyInitialization(world)};}
+test('Sprite_Stic4a3c90 publishes Stick tables, mouth ball0 and +3c6c 6; Driftwood shares the RVAs',()=>{
+ for(const container of ['Toyz/Stick.toy','Toyz/Driftwood.toy']){
+  const f=stickFixture(container),s=f.actor.execution;
+  assert.equal(nativeStarterToyKind(s.field0),'stick');assert.deepEqual([s.field0.module,s.field0.rva],[f.module,0x24e4]);
+  assert.deepEqual([s.field3430.field0.rva,s.field364c.field0.rva,s.field3ca8.field0.rva],[0x24b0,0x24a0,0x2490]);
+  assert.deepEqual([s.field3c68,s.field3c6c,s.flag365c,s.flag3660,s.field130.rva,s.field3434.rva],[0,6,1,1,0x2824,0x281c]);
+ }
+ assert.throws(()=>stickFixture('Toyz/Bone.toy'),/verified canonical toy module/);
+});
+test('Stick module properties10001110 write its rows and end with adjective22 30',()=>{
+ const f=stickFixture(),table=f.actor.execution.field0,calls=[];let count=0;
+ f.world.getNativeStarterToyModuleStatic=()=>({});f.world.invokeNativeStarterToyVirtual=(_a,t,slot,...args)=>calls.push([slot,...args]);
+ f.world.nextRandom=()=>{count++;return 40;};
+ f.api.properties(f.actor,table,1,0);assert.equal(count,7);assert.equal(calls[0][0],0x318);
+ assert.deepEqual(calls.slice(1).map(row=>row.slice(1)),[[2,29],[6,9],[7,12],[8,65],[9,65],[10,40],[11,100],[19,100],[20,85],[26,85],[34,65],[22,30]]);
+});
+test('Stick rotation getters: +324 -96, +328/+32c draw rand%17-8 when the flag is set',()=>{
+ const f=stickFixture(),table=f.actor.execution.field0,draws=[64,0,64,4];let count=0;
+ f.world.nextRandom=()=>draws[count++];
+ assert.equal(f.api.invoke(f.actor,table,0x324),-96);
+ assert.equal(f.api.invoke(f.actor,table,0x32c,1),8);assert.equal(count,1);
+ assert.equal(f.api.invoke(f.actor,table,0x328,0),-120);assert.equal(count,3);
+ assert.equal(f.api.invoke(f.actor,table,0x330,1),-7);
+});
+test('Sprite_Tugs4a5a00 rewrites the Edible tail; Tug +2e4 draws adjective10 as rand%5+28',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null};
+ const module={container:'Toyz/Tug Toy.toy',sha256:'22b741b5c8320091ce926f4a217ee8bbd649a6b958f7b5fbc4cc09b5182affc0'},actor=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),'tug',module),s=actor.execution;
+ assert.equal(nativeStarterToyKind(s.field0),'tug');assert.deepEqual([s.field0.rva,s.field130.rva],[0x24dc,0x281c]);
+ assert.deepEqual([s.field3c68,s.field3c6c,heap.bytes(actor)[0x3c70],s.field3c74,s.field3c78,s.field3c8c,s.field3c90,s.flag2d38],[13,16,1,100,-64,64,0,1]);
+ const api=createNativeAdoptionStarterToyInitialization(world),calls=[];let count=0;
+ world.getNativeStarterToyModuleStatic=()=>({});world.invokeNativeStarterToyVirtual=(_a,_t,slot,...args)=>calls.push([slot,...args]);world.nextRandom=()=>{count++;return 40;};
+ api.properties(actor,s.field0,1,0);assert.equal(count,7);
+ assert.deepEqual(calls.slice(1).map(row=>row.slice(1)),[[2,35],[6,2],[7,9],[8,65],[9,65],[10,28],[11,100],[19,85],[20,100],[26,65]]);
+ delete world.invokeNativeStarterToyVirtual;count=0;assert.equal(api.invoke(actor,s.field0,0x32c,0),0);assert.equal(api.invoke(actor,s.field0,0x324),0);assert.equal(count,0);
+});

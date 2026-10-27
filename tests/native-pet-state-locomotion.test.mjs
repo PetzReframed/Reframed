@@ -283,3 +283,41 @@ test('525354 moves the utility target to the target model ball, records it, then
  f.api.execute(f.actor,1,0);
  assert.deepEqual(calls,[['target',0xf8,12],['helper',0x38,111,222],['actor',0xdc,1,'helper',1,2500,0]]);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+test('5252b6 offsets the utility target from the target through +374, +318 and seven-argument +3e0',()=>{
+ const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,target={execution:{field0:{address:0x5b92d8}}},helper={execution:{field0:{address:0x5b9d00}}},calls=[];
+ f.s.field3dd4=target;f.s.field4adc=helper;f.s.field3da8=7;f.s.field3dac=-9;
+ f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{
+  if(slot===0x26c)return 1;
+  if(a===f.actor&&slot===0x374&&args[0]===target){calls.push([0x374]);return 96;}
+  if(a===f.actor&&slot===0x318&&args[1]===target){calls.push([0x318]);args[0].field0=30;args[0].field4=40;return args[0];}
+  if(slot===0x3e0){calls.push([0x3e0,...args.slice(1)]);args[0].field0=55;args[0].field4=66;return args[0];}
+  if(a===helper&&slot===0x38){calls.push(['helper',args[1],args[2]]);return;}
+  return base(a,t,slot,...args);
+ };
+ f.api.execute(f.actor,1,0);
+ const at=calls.findIndex(c=>c[0]===0x374);assert.ok(at>=0);assert.deepEqual(calls.slice(at,at+4),[[0x374],[0x318],[0x3e0,30,40,96,7,-9,1],['helper',55,66]]);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('5253c0 moving-target lead projects the last two +97c points and stores a reachable lead point',async()=>{
+ const {createNativeReferenceLink}=await import('../web/native-reference-link.js');
+ for(const [size,accepted] of [[20,true],[10,false]]){
+  const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,head={},target={execution:{field0:{address:0x5b92d8}},field130:{field4:0}},calls=[];head.field4=head;head.field8=head;
+  f.s.field3dd4=target;f.s.field3d84=3;f.s.field302c=77;f.s.field3e04=size;f.s.field3d8c=-1;
+  f.world.resolveReferenceLinkHead=()=>head;f.world.getShell=()=>({flag2b:1,field2ac:0,field2b0:0,field2b4:640,field2b8:480});
+  f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{
+   if(a===f.actor&&slot===0x8b4&&args[0]===5)return 77;
+   if(a===f.actor&&slot===0x330)return 0;
+   if(a===target&&slot===0x27c)return 6.5;
+   if(a===f.actor&&slot===0x18c)return 1;
+   if(slot===0x97c){calls.push([0x97c,args[1]===target,args[2]]);Object.assign(args[0],args[2]===1?{field0:11,field4:12}:{field0:21,field4:22});return args[0];}
+   if(slot===0x3dc){calls.push([0x3dc,...args.slice(1)]);args[0].field0=55;args[0].field4=66;return args[0];}
+   if(slot===0x37c){calls.push([0x37c,args[1].field0,args[1].field4]);return 10;}
+   if(a===f.actor&&slot===0x374&&args[0]===f.actor)return 0;
+   return base(a,t,slot,...args);
+  };
+  const before=[f.s.field3cc4,f.s.field3cc8];
+  f.api.execute(f.actor,1,0);
+  assert.deepEqual(calls,[[0x97c,true,1],[0x97c,true,0],[0x3dc,10,21,22,11,12],[0x37c,55,66]]);
+  assert.deepEqual([f.s.field3cc4,f.s.field3d8c,f.s.field3cc8],accepted?[55,83,66]:[before[0],-1,before[1]]);
+  assert.equal(head.field4,head);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});

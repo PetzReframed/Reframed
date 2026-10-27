@@ -13,21 +13,21 @@ class StarterToyResourcesTests(unittest.TestCase):
     def setUpClass(cls):
         cls.assets = load_project_assets()
 
-    def test_original_four_modules_include_all_data_resources_and_no_code(self):
+    def test_original_toy_modules_include_all_data_resources_and_no_code(self):
         packet = native_toy_resource_packet(self.assets)
         self.assertEqual(packet['scope'], 'adoption-toy-resources')
-        self.assertEqual(len(packet['modules']), 5)
-        self.assertEqual(sum(len(m['resources']) for m in packet['modules']), 59)
-        self.assertEqual(sum(r['size'] for m in packet['modules'] for r in m['resources']), 491380)
+        self.assertEqual(len(packet['modules']), 16)
+        self.assertEqual(sum(len(m['resources']) for m in packet['modules']), 202)
+        self.assertEqual(sum(r['size'] for m in packet['modules'] for r in m['resources']), 2374598)
         for index, (module, expected) in enumerate(zip(packet['modules'], INVENTORY, strict=True)):
             self.assertEqual(set(module), {'container', 'size', 'sha256', 'resources'})
             pe = self.assets.pe(self.assets.resource_root / module['container'])
-            if index < 4:
+            if module['container'].startswith('Toyz/'):
                 self.assertEqual(len(module['resources']), len(pe.resources))
             else:
-                self.assertEqual(len(module['resources']), 8)
+                self.assertEqual(len(module['resources']), 34)
             for row, pin in zip(module['resources'], expected['resources'], strict=True):
-                self.assertIn(row['type'], ('SPR', 'TXT', 'WAV', '6', '10', 'LNZ', 'BHD', 'BDT', 'SCP'))
+                self.assertIn(row['type'], ('SPR', 'TXT', 'WAV', '6', '10', 'LNZ', 'BHD', 'BDT', 'SCP', 'BMP'))
                 decoded = base64.b64decode(row['encoded'])
                 self.assertEqual(decoded, pe.data[row['offset']:row['offset'] + row['size']])
                 self.assertEqual(sha256(decoded).hexdigest(), pin['sha256'])

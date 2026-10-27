@@ -1,4 +1,5 @@
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {createNativePetSleepTogetherGeometry} from './native-pet-sleep-together-geometry.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
@@ -20,7 +21,7 @@ import {createNativeStackScheduling} from './native-stack-scheduling.js';
 import {createNativeFudgerSetup} from './native-fudger-setup.js';
 import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
-import {createNativeReferenceLink,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
+import {createNativeReferenceLink,constructNativeSpriteReference,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 import {createNativeTraitMapping} from './native-trait-mapping.js';
 import {createNativeScriptQueue} from './native-script-queue.js';
 import {createNativePetActionMapping} from './native-pet-action-mapping.js';
@@ -59,6 +60,8 @@ export function createNativePetStateLocomotion(world){
   if(slot===0x81c)return createNativePetVocalizationSelection(world).invoke(actor,table,slot,...args);
   if(slot===0x924)return createNativePetVocalizationSelection(world).child(actor,table,slot,...args);
   if(slot===0xf8)return createNativePetCaseZSort(world).invoke(actor,table,slot,...args);
+  if(slot===0x330&&known(table))return createNativePetCaseZSort(world).invoke(actor,table,slot,...args);
+  if((slot===0x97c||slot===0x3dc)&&known(table))return createNativePetPickupApproach(world).invoke(actor,table,slot,...args);
   if(slot===0x28)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
   if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,table,slot,...args);
   if(slot===0x820)return createNativePetAlertActions(world).invoke(actor,table,slot,...args);
@@ -72,6 +75,7 @@ export function createNativePetStateLocomotion(world){
   if(slot===0x90)return createNativeScriptQueue(actor,world).queueStackWords(args);
   if(slot===0x908){const manager=actor.execution.field3d50,token=manager.field0?.address===0x5bf1ec?manager.field14[0]:call('callNativePetManagerVirtual',manager,0xc),index=token.field4;if(index<0)return null;const registry=world.getNativeGoalRegistry===undefined?getNativeGoalRegistry(world):call('getNativeGoalRegistry');return index>=registry.field4?null:registry.field0[index];}
   if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);
+  if(slot===0x3e0&&known(table))return createNativePetSleepTogetherGeometry(world).invoke(actor,table,slot,...args);
   if(slot===0x55c)return createNativePetPickupApproach(world).approach(actor);
   if(slot===0x328)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
   if(slot===0x27c){const bytes=nativeRuntimeMemoryFor(actor).bytes(actor,0x3bd0,8);return new DataView(bytes.buffer,bytes.byteOffset,8).getFloat64(0,true);}
@@ -123,7 +127,13 @@ export function createNativePetStateLocomotion(world){
     if(adjusted){const y=point.field4,helper=s.field4adc,x=point.field0,table=helper.execution.field0;views.record(4,4).field0=helper;(world.invokeNativePetLocomotionStateVirtual===undefined?invoke:(...args)=>call('invokeNativePetLocomotionStateVirtual',...args))(helper,table,0x38,local(0xa0),x,y);}
    }
    if(!adjusted)views.record(4,4).field0=s.field3dd4;
-   if((s.field3da8!==0||s.field3dac!==0)&&low(virtual(actor,0x26c,s.field3dd4)))fail('5252b6 target-relative offsets');
+   if((s.field3da8!==0||s.field3dac!==0)&&low(virtual(actor,0x26c,s.field3dd4))){
+    //5252b6..525328: +374 cleans one argument, so +3e0 receives the pre-pushed
+    //(+3da8,+3dac,1) after the +318 point and angle: offset from the target.
+    const target=s.field3dd4,helper=s.field4adc;views.record(4,4).field0=helper;
+    const angle=virtual(actor,0x374,target),near=virtual(actor,0x318,local(0xa0),target),offset=virtual(actor,0x3e0,local(0xb0),near.field0,near.field4,angle,s.field3da8,s.field3dac,1);
+    (world.invokeNativePetLocomotionStateVirtual===undefined?invoke:(...args)=>call('invokeNativePetLocomotionStateVirtual',...args))(helper,helper.execution.field0,0x38,local(0xa0),offset.field0,offset.field4);
+   }
    const modelBall=virtual(actor,0xe8,0);
    if(s.field3db0!==modelBall&&low(virtual(actor,0x26c,s.field3dd4))){
     //525354..5253b2: utility target at the target's model ball, then gaze at it.
@@ -132,7 +142,35 @@ export function createNativePetStateLocomotion(world){
     (world.invokeNativePetLocomotionStateVirtual===undefined?invoke:(...args)=>call('invokeNativePetLocomotionStateVirtual',...args))(helper,helper.execution.field0,0x38,local(0x30),x,y);
     virtual(actor,0xdc,1,s.field4adc,1,2500,0);
    }
-   if(s.field3d84===3)fail('5253c0 moving-target lead');
+   if(s.field3d84===3){
+    //5253c0..52569f moving-target lead: when the current action is the mode-5
+    //walk and the selected target moves at least 5.0, two temporary references
+    //(5b57ec) take its last two +97c history points; +97c cleans three arguments,
+    //so +3dc(out, 10|12, x2, y2, x1, y1) receives the first point pre-pushed.
+    const captured=s.field302c;
+    if(captured===virtual(actor,0x8b4,5)&&!low(virtual(actor,0x330,views.record(4,4).field0))){
+     const selected=views.record(4,4).field0;
+     if(virtual(selected,0x27c)>=5){
+      const links=createNativeReferenceLink(world),offsets=[0x14,0x18,0x1c,0x20,0x34,0x38,0x3c,0x40],active=[];for(const o of offsets)views.pointers.add(o);
+      const temporary=at=>{const r=constructNativeSpriteReference(views.record(at,16));active.push(r);links.assign(r,selected);return r;};
+      const retire=r=>{r.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;if(r.field4!==r)links.detach(r);active.splice(active.indexOf(r),1);};
+      let first,second;
+      try{
+       first=temporary(0x34);const firstTarget=first.fieldc;second=temporary(0x14);views.record(0x24,4).field0=second.fieldc;
+       const cat=virtual(actor,0x18c,1)===1,table=s.field0;
+       const viaTable=(t,slot,...a)=>world.invokeNativePetLocomotionStateVirtual===undefined?invoke(actor,t,slot,...a):call('invokeNativePetLocomotionStateVirtual',actor,t,slot,...a);const older=viaTable(table,0x97c,local(0x1f8),firstTarget,1),x1=older.field0,y1=older.field4;
+       const newer=viaTable(s.field0,0x97c,local(0x84),views.record(0x24,4).field0,0),x2=newer.field0,y2=newer.field4;
+       viaTable(table,0x3dc,local(0x1c),cat?10:12,x2,y2,x1,y1);
+      }catch(error){if(Number.isInteger(error?.nativeCode)){for(const r of active.slice().reverse())links.destroy(r,0);for(const o of offsets)views.pointers.delete(o);}throw error;}
+      retire(second);retire(first);for(const o of offsets)views.pointers.delete(o);
+      const lead=local(0x1c),self=local(0x7c);let heading=virtual(actor,0x37c,self,lead);if(heading===0x7fff)heading=0;
+      const turn=Math.abs(normalizePetzAngle((heading-virtual(actor,0x374,actor))|0)),x=lead.field0,y=lead.field4,view=shell();
+      const edgeOf=o=>{const m=nativeRuntimeMemoryFor(view);if(m){const b=m.bytes(view,o,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);}return typeof view.field2ac==='object'?view.field2ac[['left','top','right','bottom'][(o-0x2ac)/4]]:view['field'+o.toString(16)];};if(x>=edgeOf(0x2ac)&&x<edgeOf(0x2b4)&&y>=edgeOf(0x2b0)&&y<edgeOf(0x2b8)&&turn<90&&nativeRoundedPointDistance({x,y},{x:self.field0,y:self.field4})<Math.imul(s.field3e04,2)){
+       s.field3cc4=x;s.field3d8c=83;s.field3cc8=y;
+      }
+     }
+    }
+   }
    let caseOverlap=false;
    if(low(virtual(actor,0x348,s.field3dd4))&&low(virtual(actor,0x350))){
     //5256cc..52576e: strict overlap plus a wrapped bottom gap greater than10.

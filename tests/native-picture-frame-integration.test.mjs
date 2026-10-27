@@ -23,7 +23,7 @@ a=ctypes.windll.advapi32;h=w.HKEY();opened=a.RegOpenKeyExA(w.HKEY(0x80000002),br
   const open=query('',1);world.regOpenKeyExA=(_key,_path,_reserved,_access,out)=>{assert.deepEqual([_key,_path,_reserved,_access],[0x80000002,'Software\\StudioMythos\\Petz 5\\4.00.00',0,0xf003f]);if(open.open===0)out.field0=open;return open.open;};world.regQueryValueExA=(handle,name,_reserved,_type,out,size)=>{assert.equal(handle,open);const r=query(name,size[0]);if(r.status===0)out.set(r.bytes);size[0]=r.size;return r.status;};world.regCloseKey=handle=>{assert.equal(handle,open);return open.closed;};
   world.global6658d0=createNativeOptionStorage(world).initialize(heap.registerStaticStorage(new Uint8Array(0x3000)));
 
-  const module=resources.modules[1],library=libraries.clone(createBorrowedNativeResourceLibrary([module,resources.modules[6]])),vector={field0:null,field4:0,field8:0};
+  const module=resources.modules[1],library=libraries.clone(createBorrowedNativeResourceLibrary([module,resources.modules.at(-1)])),vector={field0:null,field4:0,field8:0};
   assert.equal(createNativeBreedLoadInfo(world,heap).parse(vector,2,'\\Resource\\Toyz\\Yellow Picture Frame.toy',library),true);
   const row=nativeLoadInfoRows(vector.field0)[0],actor=createNativeFamilyRoomToyFactory(world,heap).getSprite(module,row,library);
   createNativeAdoptionStarterToyInitialization(world).initialize(actor,1,0);

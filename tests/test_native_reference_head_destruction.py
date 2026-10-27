@@ -28,6 +28,9 @@ class NativeReferenceHeadDestructionTests(unittest.TestCase):
                          (0x406470, 0x403300, 0x4929b0, 0x4098f0))
         self.assertEqual(struct.unpack('<IIII', read(0x5ba188, 16)),
                          (0x406470, 0x403300, 0x4929b0, 0x4098f0))
+        # ScriptSprite references share the same releasing slot 0.
+        self.assertEqual(struct.unpack('<IIII', read(0x5aa8d0, 16)),
+                         (0x406470, 0x403300, 0x4929b0, 0x4098f0))
         self.assertEqual(read(0x4098f0, 1), b'\xc3')
         self.assertEqual(struct.unpack('<iI', read(0x5d7c20, 8)), (-1, 0x594810))
         self.assertEqual(0x594818 + struct.unpack('<i', read(0x594814, 4))[0], 0x4acbf0)

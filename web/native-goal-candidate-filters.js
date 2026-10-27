@@ -1,4 +1,6 @@
 import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
+import {isNativeEnchantedBoxBehaviorTable} from './native-enchanted-box-behavior-registration.js';
+import {createNativeEnchantedBoxGoalFilter} from './native-enchanted-box-goal-filter.js';
 import {createNativeFamilyRoomWatchFireFilter} from './native-family-room-watch-fire-filter.js';
 import {isNativeFamilyRoomBehaviorTable} from './native-family-room-behavior-registration.js';
 import {createNativeGoalWatchFilter} from './native-goal-watch-filter.js';
@@ -150,6 +152,7 @@ export function createNativeGoalCandidateFilters(world){
   if(slot===0xc&&table?.address===0x5be3e4)return createNativeGoalLedgeFilter(world).filter(descriptor,...args);
   if(slot===0xc&&table?.address===0x5be394)return createNativeGoalBuryFilter(world).filter(descriptor,...args);
   if(slot===0xc&&table?.address===0x5be358)return createNativeGoalCatnapFilter(world).filter(descriptor,...args);
+  if(slot===0xc&&isNativeEnchantedBoxBehaviorTable(table))return createNativeEnchantedBoxGoalFilter(world).filter(descriptor,...args);
   if(slot===0xc&&table?.address===0x5be330)return createNativeGoalChaseFilter(world).filter(descriptor,...args);
   if(slot===0xc&&table?.address===0x5be31c)return createNativeGoalChewFilter(world).filter(descriptor,...args);
   if(slot===0xc&&table?.address===0x5be2f4)return createNativeGoalClimbFilter(world).filter(descriptor,...args);

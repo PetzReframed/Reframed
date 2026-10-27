@@ -9,12 +9,15 @@ import {createNativeToyPickup} from './native-toy-pickup.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
+import {createNativeSpriteBowl,NATIVE_SPRITE_BOWL_SLOTS} from './native-sprite-bowl.js';
+import {createNativeSpriteTreatBox,NATIVE_SPRITE_TREAT_BOX_SLOTS} from './native-sprite-treat-box.js';
 const nil=value=>value===null||value===0;
 const midpoint=(a,b)=>{const value=(a+b)|0;return ((value-(value>>31))|0)>>1;};
 // The four original starter toys share these inherited Alpo methods.
@@ -25,13 +28,16 @@ export function createNativeToyUpdateVirtuals(world){
   if(isNativeEnchantedBoxTable(table)&&slot===0x1a0)return createNativeAlpoGrabbed(world,virtual).run(actor);
   if(isNativeEnchantedBoxTable(table)&&slot===0x40)return createNativeEnchantedBoxDrawing(world).setDrawPoint(actor,...args);
   if(slot===0x1bc||slot===0x1a4)return createNativeAlpoDropTargets(world,virtual).invoke(actor,table,slot,...args);
-  if((isNativeEnchantedBoxTable(table)&&[0x28,0x34,0x38,0x48,0x4c,0x21c,0x228,0x1d0,0x1d4,0x1d8,0x1f8,0x18c,0x208,0x220,0x298,0x180,0x194].includes(slot))||nativeAdoptionBallKind(table)||nativeStarterToyKind(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)){
+  if((isNativeEnchantedBoxTable(table)&&[0x28,0x34,0x38,0x48,0x4c,0x21c,0x228,0x1d0,0x1d4,0x1d8,0x1f8,0x18c,0x208,0x220,0x298,0x180,0x194].includes(slot))||nativeAdoptionBallKind(table)||nativeStarterToyKind(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||(nativeNurseryPropKind(table)&&[0x220,0x2a8,0x274].includes(slot))){
    const s=actor.execution,views=createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor);
-   if(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||(isNativeEnchantedBoxTable(table)&&[0x18c,0x208,0x220,0x298,0x180,0x194].includes(slot))){
+   if(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||(isNativeEnchantedBoxTable(table)&&[0x18c,0x208,0x220,0x298,0x180,0x194].includes(slot))||nativeNurseryPropKind(table)){
+    if(nativeFamilyRoomToyKind(table)==='bowl'&&NATIVE_SPRITE_BOWL_SLOTS.includes(slot))return createNativeSpriteBowl(world,virtual).invoke(actor,table,slot,...args);
+    if(nativeFamilyRoomToyKind(table)==='tbox'&&NATIVE_SPRITE_TREAT_BOX_SLOTS.includes(slot))return createNativeSpriteTreatBox(world,virtual).invoke(actor,table,slot,...args);
     if(slot===0x2ac)return createNativeAlpoEventSound(world,virtual).surface(actor);
     if(slot===0x2a8){const kind=nativeFamilyRoomToyKind(table),event=args[0];if(!(kind==='clock'&&(event===5||event===7))&&!(kind==='brush'&&event===5)&&!(kind==='post'&&event===8)&&!(isNativePictureFrameTable(table)&&event===5))return createNativeAlpoEventSound(world,virtual).handle(actor,...args);}
     if(slot===0x274&&nativeFamilyRoomToyKind(table)==='brush')return createNativeToyUse(world,virtual).useBrush(actor,...args);
     if(slot===0x274&&nativeFamilyRoomToyKind(table)==='pillow')return createNativeToyUse(world,virtual).use(actor,...args);
+    if(slot===0x274&&nativeNurseryPropKind(table))return createNativeToyUse(world,virtual).use(actor,...args); //Nursery props import AlpoSprite::SetUsed 4a88f0, exe export 6290
     if(slot===0x198)return createNativeToyPickup(world,virtual).pickup(actor,...args);
     if(slot===0x19c&&!isNativePictureFrameTable(table)&&nativeFamilyRoomToyKind(table)!=='clock')return createNativeToyPickup(world,virtual).release(actor,...args);
     if(slot===0x18c)return s['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)];
@@ -47,7 +53,7 @@ export function createNativeToyUpdateVirtuals(world){
     if(slot===0x180)return s.field366c; //4206a0
     if(slot===0x194&&!isNativePictureFrameTable(table))return; //405ce0 RET
    }
-   if(['pillow','brush'].includes(nativeFamilyRoomToyKind(table))&&(slot===0x3c||slot===0x40))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args);
+   if(['pillow','brush','bowl','tbox','treat'].includes(nativeFamilyRoomToyKind(table))&&(slot===0x3c||slot===0x40))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args);
    if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
    if(slot===0x28)return views.record(0x140,16);
    if(slot===0x34){const out=args[0],x=midpoint(s.field148,s.field140),y=midpoint(s.field144,s.field14c);out.field0=x;out.field4=y;return out;}
@@ -84,6 +90,7 @@ export function setNativeAlpoHolder(actor,world,holderArg,pendingArg){
 
 //4a89e0, shared Alpo velocity conversion and POINT(double,double) result.
 export function setNativeAlpoVelocity(actor,out,x,y){
+ if(globalThis.__petzBowlTrace?.bowl===actor)globalThis.__petzBowlTrace.log.push({x,y,stack:new Error().stack.split(String.fromCharCode(10)).slice(2,9).map(l=>l.trim().replace(/.*web[/]/,'')).join(' < ')}); //TEMP-BOWL-TRACE
  const bytes=nativeRuntimeMemoryFor(actor).bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),result=new DataView(new ArrayBuffer(16));
      data.setFloat64(0x3bd0,Math.sqrt(x*x+y*y),true);data.setFloat64(0x3bd8,x===0&&y===0?0:Math.atan2(Math.fround(y),x),true);
      for(const offset of [0x3be0,0x3be8,0x3be4,0x3bec])data.setUint32(offset,0,true);

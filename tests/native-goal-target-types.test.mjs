@@ -54,3 +54,13 @@ test('Banner class identity uses original constant101 and rejects forged table',
 
 import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
 test('Mouse is a Prop but not a Toy or Pet; Banner also stays outside saved toy enumeration',()=>{const api=createNativeGoalTargetTypes({}),mouse={execution:{field0:NATIVE_MOUSE_SPRITE_TABLES.root,flag3667:165}},banner={execution:{field0:NATIVE_BANNER_SPRITE_TABLES.root,flag3667:7}};assert.deepEqual([0x10,0x1c,0x20,0x188,0x214,0x260,0x264].map(s=>api.invoke(mouse,mouse.execution.field0,s)),[0,1,0,300,165,0,0]);assert.deepEqual([0x10,0x1c,0x20,0x188,0x214].map(s=>api.invoke(banner,banner.execution.field0,s)),[0,0,0,101,7]);assert.equal(api.invoke(banner,banner.execution.field0,0x270,mouse),1);assert.equal(api.invoke(mouse,mouse.execution.field0,0x26c,banner),0);assert.throws(()=>api.invoke(mouse,{...NATIVE_MOUSE_SPRITE_TABLES.root},0x20),/invokeUnknownNativeGoalTargetTypes/);});
+test('Enchanted Box answers as a ToySprite and Nursery props as plain Alpo props (class 0xd1)',async()=>{
+ const {nativeNurseryPropTables}=await import('../web/native-nursery-prop-construction.js'),{NATIVE_NURSERY_MODULE_SHA256}=await import('../web/native-nursery-construction.js');
+ const {nativeEnchantedBoxTables}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY:inv}=await import('../web/native-enchanted-box-resource-inventory.js');
+ const {createNativeGoalTargetTypes}=await import('../web/native-goal-target-types.js');
+ const nursery=nativeNurseryPropTables({container:'Area/Nursery.env',sha256:NATIVE_NURSERY_MODULE_SHA256}),box=nativeEnchantedBoxTables({container:inv[0].container,sha256:inv[0].sha256});
+ const api=createNativeGoalTargetTypes({invokeUnknownNativeGoalTargetTypes:()=>assert.fail('unknown target type table')});
+ const boxActor={execution:{field0:box.root,field3692:0x10123,flag3667:1}};
+ assert.deepEqual([0x10,0x1c,0x20,0x188,0x214,0x260,0x264].map(s=>api.invoke(boxActor,box.root,s)),[0,0,1,0x123,1,0,0]);
+ for(const table of[nursery.window.root,nursery.mobile.root]){const prop={execution:{field0:table,flag3667:0}};assert.deepEqual([0x10,0x1c,0x20,0x188,0x214,0x260,0x264].map(s=>api.invoke(prop,table,s)),[0,0,0,0xd1,0,0,0]);}
+});

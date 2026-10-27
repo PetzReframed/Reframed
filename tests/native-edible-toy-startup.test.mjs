@@ -13,7 +13,7 @@ import {createNativeAdoptionStarterToyInitialization} from '../web/native-adopti
 
 test('original Milk and Bone complete InitToy with real filmstrips, LnZ, BHD, BDT and scripts in the existing world',context=>runAlley(context,true,true,async({world,heap,provider,libraries,shell})=>{
  const root=fileURLToPath(new URL('..',import.meta.url));
- const packet=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_toy_resources import native_toy_resource_packet;print(json.dumps(native_toy_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:2*1024*1024});assert.equal(packet.status,0,packet.stderr);
+ const packet=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_toy_resources import native_toy_resource_packet;print(json.dumps(native_toy_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});assert.equal(packet.status,0,packet.stderr);
  const toys=await createNativeToyResourcesFromPayload({payload:JSON.parse(packet.stdout),moduleRegistry:provider.moduleRegistry});
  // The shared registry is already routed alongside the actual EXE resources.
  world.global66a348=null;world.global66a34c=0;world.global66a350=0;

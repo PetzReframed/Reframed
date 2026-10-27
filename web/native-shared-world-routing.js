@@ -37,6 +37,7 @@ import {createNativeCursorUpdate} from './native-cursor-update.js';
 import {createNativeDoorUpdate} from './native-door-update.js';
 import {createNativeAdoptionSpriteUpdate} from './native-adoption-sprite-update.js';
 import {createNativeMilkUpdate} from './native-milk-update.js';
+import {createNativeSpriteDirt} from './native-sprite-dirt.js';
 import {nativeStarterToyHostKind,nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
@@ -237,6 +238,7 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       if(edibleKind){
         embeddedOwner(actor,host);
         const base=createNativeWorldUpdate(null,world).updateScenePhase;
+        if(slot===8&&edibleKind==='dirt')return createNativeSpriteDirt(world).runUpdate(actor);
         if(slot===8){const update=createNativeMilkUpdate(world,base);return edibleKind==='milk'?update.run(actor):update.runEdible(actor);}
         if(slot!==0&&slot!==4)fail('Host phase0/4/8');
         return slot===0?createNativeAlpoUpdatePhases(actor,world,base,createNativeToyUpdateVirtuals(world)).runInputPhase():createNativePetUpdatePhases(actor,world,base).runHistoryPhase();

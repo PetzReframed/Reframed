@@ -17,25 +17,32 @@ class NativeSoundResourcesTests(unittest.TestCase):
         cls.assets = load_project_assets()
 
     def test_all_original_wave_bytes_and_module_boundaries(self):
-        for kind, count, size in [('cat', 436, 3170813), ('dog', 618, 4156934), ('common', 171, 6998126)]:
+        # Petz 5 Rez.dll is the base module; its 18 cursor WAVs (kiss, fur,
+        # gesture, whistle) are found there before the WAV module walk.
+        expected = {'cat': [('Catz 5 Snd.dll', 436, 3170813)], 'dog': [('Dogz 5 Snd.dll', 618, 4156934)],
+                    'common': [('Petz 5 Snd.dll', 171, 6998126), ('Petz 5 Rez.dll', 18, 99082)]}
+        for kind, modules in expected.items():
             packet = native_sound_resource_packet(self.assets, kind)
             self.assertEqual(packet['scope'], f'sound-playback-{kind}')
-            self.assertEqual(len(packet['modules']), 1)
-            module = packet['modules'][0]
-            self.assertEqual(len(module['resources']), count)
-            self.assertEqual(sum(row['size'] for row in module['resources']), size)
-            original = self.assets.pe(self.assets.resource_root / module['container']).data
-            for row in module['resources']:
-                data = base64.b64decode(row['encoded'])
-                self.assertEqual(data, original[row['offset']:row['offset'] + row['size']])
-                self.assertEqual(row['type'], 'WAV')
-                self.assertEqual(data[:4], b'RIFF')
-                self.assertEqual(data[8:12], b'WAVE')
-                self.assertEqual(sha256(data).hexdigest(), row['sha256'])
+            self.assertEqual([m['container'] for m in packet['modules']], [m[0] for m in modules])
+            for module, (_container, count, size) in zip(packet['modules'], modules):
+                self.assertEqual(len(module['resources']), count)
+                self.assertEqual(sum(row['size'] for row in module['resources']), size)
+                original = self.assets.pe(self.assets.resource_root / module['container']).data
+                for row in module['resources']:
+                    data = base64.b64decode(row['encoded'])
+                    self.assertEqual(data, original[row['offset']:row['offset'] + row['size']])
+                    self.assertEqual(row['type'], 'WAV')
+                    self.assertEqual(data[:4], b'RIFF')
+                    self.assertEqual(data[8:12], b'WAVE')
+                    self.assertEqual(sha256(data).hexdigest(), row['sha256'])
             if kind == 'cat':
-                row = next(r for r in module['resources'] if r['name'] == 'KPLAY1')
+                row = next(r for r in packet['modules'][0]['resources'] if r['name'] == 'KPLAY1')
                 self.assertEqual((row['offset'], row['size']), (2472280, 8604))
                 self.assertEqual(row['sha256'], 'd23da056dca23591cbd8915f6d4cf05558e87ca8c42a9b305dfb7307bf7e75b0')
+            if kind == 'common':
+                row = next(r for r in packet['modules'][1]['resources'] if r['name'] == 'KISSKISS1')
+                self.assertEqual(base64.b64decode(row['encoded'])[:4], b'RIFF')
 
     def test_original_module_identity_and_kind_are_required(self):
         for kind in ('../cat', '', 'cat/extra'):

@@ -24,5 +24,7 @@ export function createNativeToyModulePlatform({provider,factory,resourceRoot},in
  return {owns:module=>state.owners.has(module),handlesPath:path=>state.paths.has(pathKey(path)),hostServices,diagnostics:()=>({loads:state.loads,releases:state.releases,outstandingModules:[...state.acquired.values()].reduce((a,b)=>a+b,0)})};
 }
 
-export const createNativeStarterToyModulePlatform=options=>createNativeToyModulePlatform(options,NATIVE_TOY_RESOURCE_INVENTORY.slice(0,4));
+// Toy rows only: the shared Rez row is a data module, not a GetSprite export owner.
+const toyModule=row=>row?.container?.startsWith('Toyz/');
+export const createNativeStarterToyModulePlatform=options=>createNativeToyModulePlatform({...options,provider:options?.provider&&{moduleRegistry:options.provider.moduleRegistry,modules:options.provider.modules?.filter(toyModule)}},NATIVE_TOY_RESOURCE_INVENTORY.filter(toyModule));
 export const createNativeFamilyRoomToyModulePlatform=options=>createNativeToyModulePlatform(options,NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY);

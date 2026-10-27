@@ -9,13 +9,17 @@ export const nativeAdoptionBallKind=table=>kinds.get(table)??null;
 export const nativeAdoptionBallHostKind=table=>hosts.get(table)??null;
 const ball=[0x5ab600,0x5ab5cc,0x5ab5bc,0x5ab5ac].map(fixed),base=[0x5ab954,0x5ab920,0x5ab910,0x5ab900].map(fixed);
 const definitions={star:{container:'Toyz/Rubber Star Ball.toy',size:0x3c7c,head:0x3c70,tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788]},yarn:{container:'Toyz/Yarn Ball.toy',size:0x3cdc,head:0x3cd0,tables:[0x34a0,0x346c,0x345c,0x344c],vb:[0x3794,0x378c]}};
+// Hair Ball GetSprite10001360 publishes the Rubber Star Ball RVAs; only its +2a8
+// and +2e4 bodies differ, so it constructs as the star layout. The other standard
+// Sprite_Ball modules (Tennis, Jingle, Soccer, Duo and both Circus balls) do the same.
+const starLayout=['Toyz/Rubber Star Ball.toy','Toyz/Hair Ball.toy','Toyz/Tennis Ball.toy','Toyz/Jingle Ball.toy','Toyz/Soccer Ball.toy','Toyz/Rubber Duo Ball.toy','Toyz/Red And Yellow Circus Ball.toy','Toyz/Striped Circus Ball.toy'];
 // Ball492c10 (ToySprite4eb7d0→Alpo) and Yarn10001110. Module tables are
 // opaque identities; matching relocated numeric addresses are never sufficient.
 export function createNativeAdoptionBallConstruction(world){
  const fail=n=>{throw new Error(`Native adoption ball construction requires ${n}.`);};
  function construct(raw,kind,module){
-  const d=definitions[kind],heap=nativeRuntimeMemoryFor(raw),source=NATIVE_TOY_RESOURCE_INVENTORY.find(row=>row.container===d?.container);
-  if(!d||!heap||heap.bytes(raw).length!==d.size||module?.container!==d.container||module.sha256!==source.sha256)fail('original module and actual allocation');
+  const d=definitions[kind],heap=nativeRuntimeMemoryFor(raw),containers=kind==='star'?starLayout:[d?.container],source=NATIVE_TOY_RESOURCE_INVENTORY.find(row=>containers.includes(row.container)&&row.container===module?.container);
+  if(!d||!heap||heap.bytes(raw).length!==d.size||!source||module.sha256!==source.sha256)fail('original module and actual allocation');
   if(!canonical.has(module)){const opaque=rva=>Object.freeze({module,rva});canonical.set(module,{tables:d.tables.map(opaque),vb:[Object.freeze({module,rva:d.vb[0],field0:-0x130,field4:d.head-0x130}),Object.freeze({module,rva:d.vb[1],field0:-4,field4:d.head-0x3434})]});}
   const tables=canonical.get(module);kinds.set(tables.tables[0],kind);hosts.set(tables.tables[1],kind);banners.add(tables.tables[2]);const actor=createNativeActorStorage(heap,raw,'alpo'),s=actor.execution,views=createNativeHeapRecordViews(heap,raw);
   views.pointers.add(0x3c60);for(const offset of [d.head,d.head+4,d.head+8])views.pointers.add(offset);

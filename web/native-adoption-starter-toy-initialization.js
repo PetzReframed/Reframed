@@ -20,9 +20,19 @@ import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {createNativeAdoptionBallInitialization} from './native-adoption-ball-initialization.js';
 import {nativeLoadInfoStorage} from './native-breed-load-info.js';
 const moduleNames=new WeakMap();
+// Module static0x3064: the name each module's +2e4 passes to EdibleSprite::Init3D.
+// Module +2e4 adjective rows [index, base, divisor]: divisor0 writes base, otherwise
+// rand%divisor+base with the receiver table captured before rand.
+const moduleProperties={
+ milk:[[2,18,0],[6,0,0],[7,4,0],[8,55,11],[9,55,11],[10,40,0],[11,90,11],[19,90,11],[20,75,11],[26,75,11],[14,90,11]],
+ bone:[[2,4,0],[6,0,0],[7,11,0],[8,40,11],[9,55,11],[10,40,0],[11,70,11],[12,15,11],[19,90,11],[20,75,11],[26,45,11]],
+ stick:[[2,29,0],[6,9,0],[7,12,0],[8,55,11],[9,55,11],[10,40,0],[11,90,11],[19,90,11],[20,75,11],[26,75,11],[34,55,11],[22,30,0]],
+ tug:[[2,35,0],[6,2,0],[7,9,0],[8,55,11],[9,55,11],[10,28,5],[11,90,11],[19,75,11],[20,90,11],[26,55,11]]
+};
+const moduleStatic3064={'Toyz/Milk Bottle.toy':'Milk','Toyz/Bone.toy':'Bone','Toyz/Fish Bone.toy':'Bone_F1','Toyz/Stick.toy':'Stic','Toyz/Driftwood.toy':'Stic_D1','Toyz/Tug Toy.toy':'Tugs'};
 
 // Alpo DoInitDownload4a6e30, InitToy4eb890, Edible assets4ec1c0 and the
-// original Milk/Bone module initialization10001110. Unknown virtuals stay explicit.
+// original Milk/Bone/Stick/Tug module initialization10001110. Unknown virtuals stay explicit.
 export function createNativeAdoptionStarterToyInitialization(world){
  const fail=n=>{throw new Error(`Native starter toy initialization requires ${n}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const v=world[name].call(world,...args);if(v?.then)fail(`synchronous ${name}`);return v;};
@@ -54,11 +64,12 @@ export function createNativeAdoptionStarterToyInitialization(world){
   }
   if((slot===0x2e8||slot===0x1ac)&&kind)return;
   if(slot===0x190){state(actor)[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`]=args[1];return;}
-  if(slot===0x324&&kind)return kind==='milk'?64:0;
+  if(slot===0x324&&kind)return kind==='milk'?64:kind==='stick'?-96:0; //Stick4a3d70
   const random=()=>{const value=call('nextRandom');if(!Number.isInteger(value)||value<0||value>32767)fail('MSVCRT rand');return value>>2;};
   if(slot===0x330&&kind)return kind==='milk'?invoke(actor,state(actor).field0,0x324):random()%17-8;
   if((slot===0x32c||slot===0x328)&&kind){
-   if(kind==='milk'||(Number(args[0])&255))return 0;
+   if(kind==='stick'&&(Number(args[0])&255))return random()%17-8; //Stick4a3d80
+   if(kind==='milk'||kind==='dirt'||kind==='tug'||(Number(args[0])&255))return 0; //Milk/Dirt/Tugs4a5b50 return0
    const choose=random()%2,value=random()%17;
    if(choose)return value-8;
    const angle=value+120;return angle>128?angle-256:angle;
@@ -111,16 +122,16 @@ export function createNativeAdoptionStarterToyInitialization(world){
   if(world.getNativeStarterToyModuleStatic!==undefined)registration=call('getNativeStarterToyModuleStatic',table.module,0x3064,5);
   else{
    const heap=nativeRuntimeMemoryFor(actor);let names=moduleNames.get(heap);if(!names){names=new WeakMap();moduleNames.set(heap,names);}
-   if(!names.has(table.module))names.set(table.module,heap.registerStaticStorage(Uint8Array.from([...(kind==='milk'?'Milk':'Bone')].map(c=>c.charCodeAt(0)).concat(0))));
+   if(!names.has(table.module))names.set(table.module,heap.registerStaticStorage(Uint8Array.from([...moduleStatic3064[table.module.container]].map(c=>c.charCodeAt(0)).concat(0))));
    registration=names.get(table.module);
   }
   invoke(actor,state(actor).field0,0x318,registration,0x3cb4,0);
   if(!(Number(first)&255))return;
   const property=(index,value,captured=state(actor).field0)=>invoke(actor,captured,0x190,index,value);
-  property(2,kind==='milk'?18:4);property(6,0);property(7,kind==='milk'?4:11);
-  const random=(index,base)=>{const captured=state(actor).field0,value=call('nextRandom');if(!Number.isInteger(value)||value<0||value>32767)fail('MSVCRT rand');property(index,((value>>2)%11)+base,captured);};
-  random(8,kind==='milk'?55:40);random(9,55);property(10,40);
-  for(const [index,base] of kind==='milk'?[[11,90],[19,90],[20,75],[26,75],[14,90]]:[[11,70],[12,15],[19,90],[20,75],[26,45]])random(index,base);
+  for(const [index,base,divisor] of moduleProperties[kind]){
+   if(!divisor){property(index,base);continue;}
+   const captured=state(actor).field0,value=call('nextRandom');if(!Number.isInteger(value)||value<0||value>32767)fail('MSVCRT rand');property(index,((value>>2)%divisor)+base,captured);
+  }
  }
  return {download,initialize,assets,properties,invoke};
 }

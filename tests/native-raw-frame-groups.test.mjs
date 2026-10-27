@@ -158,3 +158,13 @@ test('generic lifecycle selects original base/group tables and unknown virtuals 
   assert.deepEqual(calls,[[unknown,0x1234,4,8,2],[unknown,0x1234,8],[unknown,0x1234,0,1]]);
   assert.equal(host.actorHostServices.freeRawMemory,undefined);
 });
+test('group frame pointers stop at their own size-change trailer instead of the group end',()=>{
+ const backing=new Uint8Array(4096),data=new DataView(backing.buffer),header=nativeRawFrameGroupHeader(backing);
+ // Frame at84 with2 balls: trailer at84+14+20=118, count3 -> rows end at118+2+12=132.
+ data.setInt16(118,3,true);for(let i=0;i<3;i++){data.setInt16(120+i*4,i,true);data.setInt16(122+i*4,-i,true);}
+ const frame=nativeRawFrameGroupPointer(header,84,2);
+ assert.equal(frame.bytes.length,132-84);assert.equal(frame.sizeChanges.length,3);assert.deepEqual({...frame.sizeChanges[2]},{ball:2,delta:-2});
+ data.setInt16(118,-1,true);assert.equal(nativeRawFrameGroupPointer(header,84,2).bytes.length,4096-84,'negative count keeps the group bound');
+ data.setInt16(118,2000,true);assert.equal(nativeRawFrameGroupPointer(header,84,2).bytes.length,4096-84,'oversized count clamps to the group');
+ assert.equal(nativeRawFrameGroupPointer(header,84,2,200).bytes.length,116,'explicit end is unchanged');
+});

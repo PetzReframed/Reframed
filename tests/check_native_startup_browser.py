@@ -238,7 +238,7 @@ def main():
             assert len(result["adoptionFrames"]) == 6, result
             assert result["adoptionBytes"] == 14701611, result
             assert result["toyNames"] == ["Milk_X1", "Ball_Y1", "Bone_X1", "Ball_S1"], result
-            assert result["toyBytes"] == 491380, result
+            assert result["toyBytes"] == 2374598, result
             assert not errors, "\n".join(errors)
             print("PASS: startup module graph, original STBL, shared memory, concrete Alley GetSprite, six original adoption Filmstrips and four starter-toy resource owners")
         finally:

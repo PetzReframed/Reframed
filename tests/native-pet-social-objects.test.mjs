@@ -24,3 +24,21 @@ test('actual Mouse and Banner adjective lookup retains owned scalar storage and 
   assert.throws(()=>api.actorVirtual(actor,{address:table.address},0x18c,7),/invokeUnknownNativePetCandidateActorVirtual/);
  }
 });
+test('Nursery props and the Enchanted Box answer +68/+18c through the shared XSprite/AlpoSprite bodies',async()=>{
+ const {nativeNurseryPropTables}=await import('../web/native-nursery-prop-construction.js'),{NATIVE_NURSERY_MODULE_SHA256}=await import('../web/native-nursery-construction.js');
+ const {nativeEnchantedBoxTables}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../web/native-enchanted-box-resource-inventory.js');
+ const {createNativePetSocialObjects}=await import('../web/native-pet-social-objects.js');
+ const nursery=nativeNurseryPropTables({container:'Area/Nursery.env',sha256:NATIVE_NURSERY_MODULE_SHA256}),box=nativeEnchantedBoxTables({container:NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY[0].container,sha256:NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY[0].sha256});
+ const api=createNativePetSocialObjects({invokeUnknownNativePetCandidateActorVirtual:()=>assert.fail('unknown candidate table')});
+ for(const table of[nursery.window.root,nursery.mobile.root,box.root]){const actor={execution:{field0:table,flag1c8:1,field3acc:7}};assert.equal(api.actorVirtual(actor,table,0x68),1);assert.equal(api.actorVirtual(actor,table,0x18c,2),7);}
+});
+test('a held pet answers +18c through AlpoSprite::GetAdjValue (4206c0), as pet update reads for a carried newborn',async()=>{
+ const {createNativePetSocialObjects}=await import('../web/native-pet-social-objects.js');
+ const api=createNativePetSocialObjects({invokeUnknownNativePetCandidateActorVirtual:()=>assert.fail('unknown candidate table')});
+ for(const address of[0x5b88c0,0x5b92d8]){const table={address},pet={execution:{field0:table,field3ac4:6,field3ad8:100}};assert.equal(api.actorVirtual(pet,table,0x18c,0),6);assert.equal(api.actorVirtual(pet,table,0x18c,5),100);}
+});
+test('Hart announcement answers +68/+18c through the shared Alpo bodies (420c90/4206c0)',async()=>{
+ const {NATIVE_HART_TABLES}=await import('../web/native-hart-construction.js');const {createNativePetSocialObjects:create}=await import('../web/native-pet-social-objects.js');
+ const hart={execution:{field0:NATIVE_HART_TABLES.root,flag1c8:1,field3acc:7}},api=create({invokeUnknownNativePetCandidateActorVirtual:()=>{throw Error('unrouted Hart');}});
+ assert.equal(api.actorVirtual(hart,NATIVE_HART_TABLES.root,0x68),1);assert.equal(api.actorVirtual(hart,NATIVE_HART_TABLES.root,0x18c,2),7);
+});
