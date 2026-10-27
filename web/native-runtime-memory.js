@@ -118,6 +118,31 @@ export function nativeRuntimeByteDataView(value) {
   }
   return nativeByteDataView(memory.bytes(value));
 }
+// Draw fast paths: what bytes(value) and the record projections over value's
+// owner read, resolved once. Null when no heap owns value, it is freed, its
+// view leaves its owner, or the heap's byte, pointer or view methods have been
+// replaced; callers then keep their checked path. access() repeats the freed
+// check with the same failure and returns the owner's bytes; data is the
+// owner's DataView; offset and length are value's byte range in the owner (the
+// view bytes(value) returns). resolvePointer is the heap's own token lookup and
+// direct() is true while readPointer, writePointer and bytes are still the
+// heap's own, so a pointer read may use resolvePointer after its alignment and
+// range checks.
+export function nativeRuntimeSpan(value) {
+  const record = locate(value);
+  if (!record || record.freed) return null;
+  const memory = record.memory, internal = viewBases.get(memory);
+  if (!internal || memory.bytes !== internal.bytes || memory.createByteAccess !== internal.createByteAccess || memory.readPointer !== internal.readPointer
+    || memory.writePointer !== internal.writePointer || memory.bindView !== internal.bindView) return null;
+  const raw = record.raw;
+  let source = value;
+  if (value !== raw) {
+    if (!ArrayBuffer.isView(value)) { source = value.backing; if (!ArrayBuffer.isView(source)) source = raw; }
+    if (source.buffer !== raw.buffer || source.byteOffset < raw.byteOffset || source.byteOffset + source.byteLength > raw.byteOffset + raw.byteLength) return null;
+  }
+  return { memory, access: pureAccess(record, false), data: baseDataView(record), bytes: raw, offset: source.byteOffset - raw.byteOffset, length: source.byteLength,
+    resolvePointer: internal.resolvePointer, direct: internal.direct };
+}
 const pureBaseByteAccesses=new WeakSet();
 export function nativeRuntimeByteAccessIsPure(access){return pureBaseByteAccesses.has(access);}
 // A registered base has immutable ownership and bounds. Record projections
@@ -414,6 +439,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   memory = { hostServices, owner, bytes, createByteAccess, bindView, registerStaticStorage, pointerWords, pointerWordCount, readPointer, writePointer, token, resolvePointer, diagnostics,
     registerStackStorage, releaseStackStorage,
     stackDiagnostics: () => ({ frames: stackFrames.size, bytes: [...stackFrames].reduce((sum, frame) => sum + frame.raw.length, 0) }) };
-  viewBases.set(memory, { base, checked, bytes, createByteAccess, readPointer, writePointer, pointerWords, resolvePointer, bindView });
+  const direct = () => memory.readPointer === readPointer && memory.writePointer === writePointer && memory.bytes === bytes;
+  viewBases.set(memory, { base, checked, bytes, createByteAccess, readPointer, writePointer, pointerWords, resolvePointer, bindView, direct });
   return memory;
 }

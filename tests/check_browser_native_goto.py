@@ -90,7 +90,7 @@ def run(browser, origin, runtime, with_pet=False):
         if with_pet:
             page.locator('input[type=file]').set_input_files(SAVED_PET)
             page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
-            page.get_by_role('button', name='Start game', exact=True).click()
+            page.get_by_role('button', name='Run', exact=True).click()
             intro = []
             until = time.monotonic() + 240
             while time.monotonic() < until:
@@ -167,7 +167,7 @@ def main():
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     parser.add_argument('--with-pet', action='store_true', help='travel with the saved test male cat in the Family Room')
     args = parser.parse_args()
-    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'allowPrototype': True, 'skipPregame': not args.with_pet})
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': not args.with_pet})
 
     class Handler(base):
         def log_message(self, *a): pass

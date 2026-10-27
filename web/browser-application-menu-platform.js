@@ -5,7 +5,12 @@ import {createUiAvailability,menuControlKey} from './ui-availability.js';
 // presented frame rate through frameRate ({fps, set}); it never reaches the
 // native window procedure and is hidden or disabled like any other command.
 export const BROWSER_FRAME_RATE_COMMANDS=Object.freeze([[61020,'20 (Original)',20],[61040,'40',40],[61060,'60',60]]);
-export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},frameRate=null}={}){
+// Port addition: File > Import From > Petz 5 Pet (.pet)... (command 61100) asks
+// the page to pick a .pet file through importPet(); it never reaches the native
+// window procedure. toolbar.import_pet (the former page button) still restricts it.
+export const BROWSER_IMPORT_PET_COMMAND=Object.freeze({id:61100,text:'Petz 5 Pet (.pet)...',parent:'menu.file.import_from',alias:'toolbar.import_pet'});
+export const browserImportPetKeys=()=>[menuControlKey(BROWSER_IMPORT_PET_COMMAND.parent,BROWSER_IMPORT_PET_COMMAND.text),'command.'+BROWSER_IMPORT_PET_COMMAND.id,BROWSER_IMPORT_PET_COMMAND.alias];
+export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},frameRate=null,importPet=null}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
@@ -35,6 +40,12 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     b.replaceWith(children);});
    parent.appendChild(b);
   }
+  function importRow(parent,parentPath,anchor){
+   const {id,text,parent:importParent}=BROWSER_IMPORT_PET_COMMAND,keys=browserImportPetKeys();
+   if(typeof importPet!=='function'||parentPath!==importParent||keys.some(policy.hidden))return;
+   const allowed=()=>keys.every(policy.allowed),item=button({text,flags:0,id},{key:keys[0],hidden:false,allowed:allowed()});item.dataset.portCommand='import-pet';parent.appendChild(doc.createElement('hr'));
+   item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();importPet();});parent.appendChild(item);
+  }
   function open(menu,anchor,index,path){
    if(anchor.disabled||!policy.allowed(path))return;
    close();send(hwnd,0x117,menu,index);const panel=doc.createElement('div');panel.setAttribute('role','menu');Object.assign(panel.style,{position:'absolute',top:'22px',left:`${anchor.offsetLeft}px`,minWidth:'180px',maxWidth:'100%',maxHeight:`${Math.max(0,container.parentElement.clientHeight-48)}px`,overflow:'auto',zIndex:'10',display:'flex',flexDirection:'column',padding:'2px',border:'1px solid ButtonShadow',background:'ButtonFace',boxShadow:'2px 2px 3px #0005'});
@@ -49,6 +60,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
      else b.addEventListener('click',()=>{if(b.disabled||!allowsCommand(hwnd,item.id))return;close();anchor.focus();send(hwnd,0x111,item.id,0);});
      parent.appendChild(b);
     }
+    importRow(parent,parentPath,anchor);
    }
    rows(panel,resources.menuItems(menu),path);frameRateRows(panel,path,anchor);container.appendChild(panel);panels.add(panel);panel.querySelector('button:not(:disabled)')?.focus();
   }

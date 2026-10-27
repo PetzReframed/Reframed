@@ -4,10 +4,12 @@ import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-
 import {createNativeLineScanlines} from './native-line-scanlines.js';
 import {nativeSignedRound} from './color-state.js';
 import {fillNativePaletteSpan,copyNativeTextureSpan} from './native-palette-spans.js';
+import {nativeDrawRecordSpan,spanInt,spanByte,spanSetInt,spanPointer} from './native-draw-spans.js';
 //4684a0..469261: four-corner clipped24-bit line fill, texture rows and outlines.
 //Known surface storage is live; texture calls retain the captured native table.
 // Polygon corner fields: x at +0,+8,+10,+18 and y at +4,+c,+14,+1c.
 const CORNER_X=['field0','field8','field10','field18'],CORNER_Y=['field4','fieldc','field14','field1c'];
+const CX=[0,8,0x10,0x18],CY=[4,0xc,0x14,0x1c],FIELD={0:'field0',4:'field4',8:'field8',0xc:'fieldc'};
 export function createNativeSurfaceLine(world){
  const fail=n=>{throw new Error(`Native surface line requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n].call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -24,9 +26,100 @@ export function createNativeSurfaceLine(world){
  }
  const scan=createNativeLineScanlines(world),global=(name,service)=>world[name]===undefined?call(service):world[name];
  const mapColor=color=>{const index=color===255?244:color===0?245:color===8?7:color===9?248:color;return data(global('global663388','getNativeBitmapColorMap')).getUint8(index);};
+ // draw's body over validated spans of the surface (0x1c), pen (0x3c, pointer
+ // +10) and its automatic bytes Q (polygon at +34, outputs at +74/+84): the
+ // same reads, calls and writes in the same order. Each receiver's 0xa0
+ // projection becomes a span at its first virtual call; known surface and
+ // texture +c/+10 virtuals read it directly, other virtuals are the same calls
+ // with record arguments. A +c result is returned as a field reader.
+ function drawSpans(surface,pen,memory,stack,views,S,P,Q){
+  const finish=()=>memory.releaseStackStorage(stack);
+  const pi=o=>spanInt(P,o),qi=o=>spanInt(Q,0x34+o),qs=(o,v)=>spanSetInt(Q,0x34+o,v),si=o=>spanInt(S,o);
+  const polygon=()=>views.record(0x34,0x34),output=at=>views.record(at,16);
+  const spans=new Map(),projections=new Map();
+  const virtual=(receiver,slot,at)=>{
+   let R=spans.get(receiver);if(R===undefined){R=nativeDrawRecordSpan(receiver,0xa0);spans.set(receiver,R);}
+   const args=slot===0xc?[output(at)]:[];
+   if(!R){let r=projections.get(receiver);if(!r)projections.set(receiver,r=record(receiver,0xa0,[0,0x94]));const value=dispatch(r,receiver,slot,...args);return slot===0xc?o=>value[FIELD[o]]:value;}
+   const table=spanPointer(R,0);
+   if(table?.address===0x5aa34c){
+    if(slot===0x10)return spanInt(R,0x1c);if(slot===4)return spanPointer(R,0x94);if(slot===8)return;
+    if(slot===0xc){spanSetInt(Q,at,0);spanSetInt(Q,at+4,0);spanSetInt(Q,at+8,spanInt(R,0x14));spanSetInt(Q,at+12,spanInt(R,0x18));return o=>spanInt(Q,at+o);}
+   }
+   if(table?.address===0x5ab550){
+    if(world.invokeNativeTextureSurfaceVirtual===undefined){
+     textureSurfaces??=createNativeTextureSurfaceVirtuals(world);
+     if((slot===0xc||slot===0x10)&&R.length>=24){
+      R.access();const d=R.data,base=R.offset;
+      if(slot===0x10)return d.getInt32(base+20,true);
+      spanSetInt(Q,at,d.getInt32(base+4,true));spanSetInt(Q,at+4,d.getInt32(base+8,true));spanSetInt(Q,at+8,d.getInt32(base+12,true));spanSetInt(Q,at+12,d.getInt32(base+16,true));return o=>spanInt(Q,at+o);
+     }
+     const value=textureSurfaces.invoke(receiver,table,slot,...args);return slot===0xc?o=>value[FIELD[o]]:value;
+    }
+    const value=call('invokeNativeTextureSurfaceVirtual',receiver,table,slot,...args);return slot===0xc?o=>value[FIELD[o]]:value;
+   }
+   const value=call('invokeNativeSurfaceLineVirtual',receiver,table,slot,...args);return slot===0xc?o=>value[FIELD[o]]:value;
+  };
+  spanSetInt(P,0xc,Math.max(0,Math.min(7,pi(0xc))));
+  qs(0,pi(0x1c));qs(8,pi(0x1c));qs(4,pi(0x20));qs(0xc,pi(0x20));qs(0x10,pi(0x24));qs(0x18,pi(0x24));qs(0x14,pi(0x28));qs(0x1c,pi(0x28));
+  qs(0x20,0);qs(0x24,0);qs(0x28,0);qs(0x2c,0);qs(0x30,pi(0xc));
+  const dx=(pi(0x1c)-pi(0x24))|0,dy=(pi(0x28)-pi(0x20))|0,length=2*Math.sqrt((Math.imul(dx,dx)+Math.imul(dy,dy))|0);
+  const ax=nativeSignedRound(Math.imul((pi(0x2c)-1)|0,dx)/length),ay=nativeSignedRound(Math.imul((pi(0x2c)-1)|0,dy)/length);
+  qs(0,(qi(0)-ay)|0);qs(4,(qi(4)-ax)|0);qs(8,(qi(8)+ay)|0);qs(0xc,(qi(0xc)+ax)|0);
+  const bx=nativeSignedRound(Math.imul((pi(0x30)-1)|0,dx)/length),by=nativeSignedRound(Math.imul((pi(0x30)-1)|0,dy)/length);
+  qs(0x10,(qi(0x10)+by)|0);qs(0x14,(qi(0x14)+bx)|0);qs(0x18,(qi(0x18)-by)|0);qs(0x1c,(qi(0x1c)-bx)|0);
+  const width=(si(0x14)-si(0xc))|0,left=(Math.trunc(pi(0xc)/2)-si(0xc))|0,bottom=(si(0x18)-si(0x10)-1)|0,top=(-si(0x10))|0;
+  for(let j=0;j<4;j++){const x=CX[j],y=CY[j],right=(Math.trunc(pi(0xc)/2)-pi(0xc)+width-1)|0;qs(x,Math.max(left,Math.min(right,qi(x))));qs(y,Math.max(top,Math.min(bottom,qi(y))));}
+  if(!scan.boundsAt(Q,0x34)){finish();return;}
+  const type=pi(0);if(type!==0){if(type===1||type===2)call('drawNativeSurfacePolygon43f670',surface,polygon(),type===2?-1:pi(4),type===2?244:pi(8));finish();return;}
+  for(let j=0;j<4;j++){const x=CX[j],y=CY[j];qs(x,(qi(x)-qi(0x20))|0);qs(y,(qi(y)-qi(0x24))|0);}
+  if(!nil(spanPointer(P,0x10))){
+   const width=qi(0x28),r=virtual(spanPointer(P,0x10),0xc,0x74);
+   if(width>((r(8)-r(0))|0)){finish();return;} //4098f0 diagnostic is a bare RET.
+   const height=qi(0x2c),r2=virtual(spanPointer(P,0x10),0xc,0x74);
+   if(height>((r2(0xc)-r2(4))|0)){finish();return;}
+  }
+  scan.rasterAt(Q,0x34);
+  let stride=virtual(surface,0x10),destination=(Math.imul((si(0x18)-si(0x10)-qi(0x2c)-qi(0x24))|0,stride)+Math.imul((qi(0x20)+si(0xc))|0,3))|0;
+  const pixels=bytes(virtual(surface,4)),fill=mapColor(pi(4)),leftColor=pi(8)<0?fill:mapColor(pi(8)),rightColor=pi(0x34)<0?fill:mapColor(pi(0x34));
+  stride=virtual(surface,0x10);const rows=data(global('global663488','getNativeLineScanlines')),height=qi(0x2c);
+  let paletteOwner,paletteBytes;const palette=()=>{const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteBytes=bytes(global('global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}return paletteBytes;};
+  let texture=null,textureStride=0,source=0;const owner=spanPointer(P,0x10);
+  if(!nil(owner)){
+   const width=qi(0x28);texture=bytes(virtual(owner,4));textureStride=virtual(owner,0x10);
+   let r=virtual(owner,0xc,0x74),x=Math.trunc((((r(8)-r(0))|0)-width|0)/2);
+   r=virtual(owner,0xc,0x84);const y=Math.trunc((((r(0xc)-r(4))|0)-height|0)/2);
+   source=(Math.imul(virtual(owner,0x10),y)+x)|0;
+  }
+  const mode=pi(0x38);
+  if(mode===-1||mode===0||mode===1){
+   for(let row=height-1;row>=0;row--){const start=rows.getInt32(row*8,true),end=rows.getInt32(row*8+4,true),count=(end-start+1)|0;
+    const selective=spanByte(P,0x18)!==0,shift=pi(0x14),colors=palette();
+    let first=start,last=end;
+    if(mode===0&&start<=end){if(count<=2){fillNativePaletteSpan(pixels,colors,destination+start*3,end-start+1,leftColor);first=end+1;}else{fillNativePaletteSpan(pixels,colors,destination+start*3,1,leftColor);first=start+1;last=end-1;}}
+    if(texture)copyNativeTextureSpan(pixels,colors,destination+first*3,texture,source+first,last-first+1,selective,shift);
+    else fillNativePaletteSpan(pixels,colors,destination+first*3,last-first+1,fill);
+    if(mode===0&&count>2&&start<=end)fillNativePaletteSpan(pixels,colors,destination+end*3,1,rightColor);
+    source=(source+textureStride)|0;destination=(destination+stride)|0;
+   }
+  }
+  if(texture)virtual(spanPointer(P,0x10),8);
+  if(pi(0x38)===1){
+   for(let j=0;j<4;j++){const x=CX[j],y=CY[j];qs(x,(qi(x)+si(0xc)+qi(0x20))|0);qs(y,(si(0x18)-((qi(y)+si(0x10)+qi(0x24))|0)-1)|0);}
+   function edge(a,b,color){const pixels=bytes(virtual(surface,4)),stride=virtual(surface,0x10),palette=bytes(global('global662cd8','getNativeBitmapDibPalette'));let x=qi(CX[a]),y=qi(CY[a]);const tx=qi(CX[b]),ty=qi(CY[b]),dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;
+    const put=()=>fillNativePaletteSpan(pixels,palette,Math.imul(y,stride)+Math.imul(x,3),1,color);put();
+    if(dx>dy){let e=dy-dx/2;while(x!==tx){if(e>=0){y+=sy;e-=dx;}x+=sx;e+=dy;put();}}else{let e=dx-dy/2;while(y!==ty){if(e>=0){x+=sx;e-=dy;}y+=sy;e+=dx;put();}}
+   }
+   edge(0,3,leftColor);edge(1,2,rightColor);
+  }
+  virtual(surface,8);finish();
+ }
  function draw(surface,pen){
   const memory=nativeRuntimeMemoryFor(surface);if(!memory)fail('shared surface');const raw=call('getNativeSurfaceLineStackBytes',0x94);if(!(raw instanceof Uint8Array)||raw.length!==0x94)fail('explicit148-byte stack');
-  const stack=memory.registerStackStorage(raw),views=createNativeHeapRecordViews(memory,stack),polygon=views.record(0x34,0x34),out=views.record(0x74,16),out2=views.record(0x84,16),s=record(surface,0x1c),p=record(pen,0x3c,[0x10]);
+  const stack=memory.registerStackStorage(raw),views=createNativeHeapRecordViews(memory,stack);
+  const S=nativeDrawRecordSpan(surface,0x1c),P=nativeDrawRecordSpan(pen,0x3c),Q=nativeDrawRecordSpan(stack,0x94);
+  if(S&&P&&Q)return drawSpans(surface,pen,memory,stack,views,S,P,Q);
+  const polygon=views.record(0x34,0x34),out=views.record(0x74,16),out2=views.record(0x84,16),s=record(surface,0x1c),p=record(pen,0x3c,[0x10]);
   const finish=()=>memory.releaseStackStorage(stack);
   // One projection per receiver for this draw; plain projections are reused
   // while their layout is unchanged, and nothing here reshapes a receiver.

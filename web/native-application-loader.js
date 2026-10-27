@@ -1,6 +1,12 @@
 //Resource transport ends before the synchronous native runtime starts.
+// onProgress receives real transport events for the page's loading display:
+// {stage:'download'|'verify',file,files:{done,count},bytes:{loaded,total}}.
+// Without an injected fetchImpl, packet bodies use XMLHttpRequest progress
+// events. (A fetch body stream read to its end can still be reported as an
+// aborted request by Chromium.) An injected fetchImpl reports whole files.
 const KEYS=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor','clothes'];
-export async function loadNativeApplicationPayload({manifestUrl='/api/native-application/manifest.json',fetchImpl=fetch,cryptoImpl=globalThis.crypto,signal}={}){
+export async function loadNativeApplicationPayload({manifestUrl='/api/native-application/manifest.json',fetchImpl,cryptoImpl=globalThis.crypto,signal,onProgress=()=>{}}={}){
+ const xhr=fetchImpl===undefined&&typeof XMLHttpRequest==='function';fetchImpl??=fetch;
  const request=async url=>{const response=await fetchImpl(url,{signal});if(!response.ok)throw Error(`Cannot load native application resources (${response.status}).`);return response;};
  const manifest=await(await request(manifestUrl)).json();
  if(manifest?.format!=='petz-native-application-v1'||!Array.isArray(manifest.entries)||manifest.entries.length!==KEYS.length)throw Error('Invalid native application manifest.');
@@ -14,12 +20,22 @@ export async function loadNativeApplicationPayload({manifestUrl='/api/native-app
   seen.add(entry.key);
  }
  const base=manifestUrl.slice(0,manifestUrl.lastIndexOf('/')+1),payload={};let next=0;
+ const files=[manifest.strings,manifest.bytes,...manifest.entries].filter(Boolean),progress={files:{done:0,count:files.length},bytes:{loaded:0,total:files.reduce((sum,entry)=>sum+entry.size,0)}};
+ const report=(stage,file)=>onProgress({stage,file,files:{...progress.files},bytes:{...progress.bytes}});
+ const received=new Map(),count=(entry,name,loaded)=>{loaded=Math.min(loaded,entry.size);progress.bytes.loaded+=loaded-(received.get(name)??0);received.set(name,loaded);report('download',name);};
+ const receive=(url,entry,name)=>xhr?new Promise((resolve,reject)=>{
+  const transfer=new XMLHttpRequest();transfer.responseType='arraybuffer';
+  transfer.onprogress=event=>count(entry,name,event.loaded);
+  transfer.onload=()=>{if(transfer.status<200||transfer.status>299){reject(Error(`Cannot load native application resources (${transfer.status}).`));return;}count(entry,name,transfer.response.byteLength);resolve(transfer.response);};
+  transfer.onerror=()=>reject(Error('Cannot load native application resources (network error).'));transfer.onabort=()=>reject(signal?.reason??Error('Native application resource loading was aborted.'));
+  signal?.addEventListener('abort',()=>transfer.abort(),{once:true});transfer.open('GET',url);transfer.send();
+ }):request(url).then(response=>response.arrayBuffer()).then(bytes=>{count(entry,name,bytes.byteLength);return bytes;});
  async function fetchChecked(entry,name){
-  const bytes=await(await request(base+entry.file)).arrayBuffer();
+  report('download',name);const bytes=await receive(base+entry.file,entry,name);
   if(bytes.byteLength!==entry.size)throw Error(`Native application resource size mismatch: ${name}.`);
-  const hash=Array.from(new Uint8Array(await cryptoImpl.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+  report('verify',name);const hash=Array.from(new Uint8Array(await cryptoImpl.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
   if(hash!==entry.sha256)throw Error(`Native application resource checksum mismatch: ${name}.`);
-  return bytes;
+  progress.files.done++;return bytes;
  }
  const read=async entry=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await fetchChecked(entry,entry.key??'strings')));
  const [strings,table]=await Promise.all([read(manifest.strings),manifest.bytes&&fetchChecked(manifest.bytes,'bytes')]),blobs=new Map();

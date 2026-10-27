@@ -32,6 +32,9 @@ export function createBrowserBallzPoseFrames({world,heap,surface}){
  // turns it on only when updates leave time for in-between renders. Poses from
  // different capture runs (epochs) are never interpolated.
  let storage=null,rendering=false,recording=null,capturing=true,epoch=0,observed=[];
+ // A render is one native Ballz draw, so the cost of the pets' own draws (timed
+ // whether or not capturing) is the scheduler's render-cost estimate.
+ let timing=null,drawCost=null;
  const skip=reason=>{skipped[reason]=(skipped[reason]??0)+1;return null;};
  function presentation(){
   if(storage)return storage;
@@ -68,7 +71,9 @@ export function createBrowserBallzPoseFrames({world,heap,surface}){
  const rect=r=>({left:Math.min(r.field0,r.field8),top:Math.min(r.field4,r.fieldc),right:Math.max(r.field0,r.field8),bottom:Math.max(r.field4,r.fieldc)});
 
  function observe(actor,ballz,frame,bounds,state,destination){
-  if(rendering||!capturing)return;
+  if(rendering)return;
+  timing={actor,at:performance.now()};
+  if(!capturing)return;
   const count=(ballz.field150+ballz.field10c0)|0,points=frame.field544;
   if(count<=0||count>MAX_BALLS||!points)return;
   const surfaceBefore=heap.bytes(destination).slice(),m=mapping(destination,surfaceBefore);if(!m)return;
@@ -82,6 +87,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface}){
   world.nextRandom=()=>{const value=shared();snapshot.draws.push(value);return value;};
  }
  function drawn(actor){
+  if(timing?.actor===actor){const spent=performance.now()-timing.at;drawCost=drawCost===null?spent:drawCost*0.8+spent*0.2;timing=null;}
   if(recording?.actor!==actor)return;
   const {shared,snapshot,m}=recording;world.nextRandom=shared;recording=null;
   if(snapshot.area)snapshot.native=read(m,snapshot.area);
@@ -150,5 +156,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface}){
   continuous:actor=>{const e=poses.get(actor);return continuous(e?.previous,e?.current);},
   // The current pose's area, underlay and native pixels (regression checks).
   current:actor=>{const c=poses.get(actor)?.current;if(!c?.area)return null;const d=new DataView(c.surfaceBefore.buffer);return {...c.area,under:c.under,native:c.native,destination:c.destination,ox:d.getInt32(0xc,true),oy:d.getInt32(0x10,true)};},
+  // Recent native Ballz draw cost in milliseconds, or null before the first draw.
+  drawCost:()=>drawCost,
   stats:()=>({...skipped})};
 }

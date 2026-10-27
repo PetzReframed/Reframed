@@ -37,6 +37,22 @@ export function createNativeHeapFrameGeometry(world) {
     return memory;
   };
   const vectors = new WeakMap(), facades = new WeakMap();
+  // The BallState at actor+3084/31b8 as a Cartesian pose state. Its fields
+  // are live accessors over the actor's own bytes and it carries no other
+  // state, so one projection per allocation and base serves every lookup;
+  // the caller still checks the actor's lifetime first.
+  const poseStates = new WeakMap();
+  function poseState(memory, actor, base) {
+    const bytes = memory.bytes(actor);
+    let states = poseStates.get(bytes);
+    if (!states) poseStates.set(bytes, states = new Map());
+    let state = states.get(base);
+    if (!state) {
+      const view = bytes.subarray(base, base + 0x134);
+      states.set(base, state = createNativeCartesianPoseState(new Uint32Array(view.buffer, view.byteOffset, 77)));
+    }
+    return state;
+  }
   const rings = new WeakMap(), originalNodes = new WeakMap();
   function headingNode(node) {
     heap(node);
@@ -143,14 +159,12 @@ export function createNativeHeapFrameGeometry(world) {
     getFrameGeometryDrawRect: actor => scoped.getGazeDrawRect(actor),
     getPettingCartesianPose(actor, node, base) {
       if (base !== 0x31b8) fail("native petting BallState offset");
-      const memory = heap(actor), bytes = memory.bytes(actor).subarray(base, base + 0x134);
-      const state = createNativeCartesianPoseState(new Uint32Array(bytes.buffer, bytes.byteOffset, 77));
+      const state = poseState(heap(actor), actor, base);
       return createNativeCartesianPoseCache(actor, scoped).get(node, state);
     },
     getFrameGeometryPose(actor, node, base) {
       if (base !== 0x3084 && base !== 0x31b8) fail('native actor BallState offset');
-      const memory = heap(actor), bytes = memory.bytes(actor).subarray(base, base + 0x134);
-      const state = createNativeCartesianPoseState(new Uint32Array(bytes.buffer, bytes.byteOffset, 77));
+      const state = poseState(heap(actor), actor, base);
       const frame = createNativeCartesianPoseCache(actor, scoped).get(node, state);
       return { get points() { return frame.field544.points; }, bounds: {
         get left() { return frame.bounds[0]; }, get top() { return frame.bounds[1]; },

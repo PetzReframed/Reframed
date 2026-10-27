@@ -1,6 +1,7 @@
-import { createNativeRawFrameStorage } from "./native-raw-frame-storage.js";
+import { createNativeRawFrameStorage, nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 import { normalizePetzAngle } from "./motion.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
 import { nativeAngleTrig, rotateRawOffset } from "./texture-orientation.js";
 
 // Original Petz 5.exe: 8679424 bytes, SHA256
@@ -43,7 +44,18 @@ import { nativeAngleTrig, rotateRawOffset } from "./texture-orientation.js";
 // emulated address space. Such invalid records fail, without invented XApex codes.
 // Adapters contain only a byte view and layout; actor/world factories share them.
 // Every lookup still validates the allocation lifetime and current ball count.
+//
+// Raw paths: when the frames involved are raw frame storages built by
+// createNativeRawFrameStorage over byte ranges disjoint from each other and
+// from the receiver, the base copy, the per-ball difference loop and the size
+// change output loop read and write their bytes directly, in the checked
+// order, with the receiver's ball count and scratch frame read once. Any
+// failed validation runs the checked code, which fails exactly as before.
 const scratchViews = new WeakMap();
+const RAW_NODE = ["field150", "field7b34"];
+const canonical = node => node instanceof Uint8Array && nativeBallzAccessorsIntact(node, RAW_NODE);
+const disjoint = (a, b) => a.buffer !== b.buffer || a.byteOffset + a.byteLength <= b.byteOffset ||
+  b.byteOffset + b.byteLength <= a.byteOffset;
 export function createNativeRawFrameComposition(actor, world) {
   const fail = message => { throw new Error(`Native raw frame composition ${message}.`); };
   const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
@@ -124,10 +136,27 @@ export function createNativeRawFrameComposition(actor, world) {
   function copyBlock(from, to, offset, bytes, targetOffset = offset) {
     writePacked(to, targetOffset, bytes, readPacked(from, offset, bytes));
   }
+  // The base copy is one forward copy of [0, 14 + 10 * count) when both
+  // frames are raw storages holding count balls in disjoint bytes.
+  function rawCopy(node, base, target) {
+    try {
+      const from = nativeRawFrameStorageData(base), to = nativeRawFrameStorageData(target), balls = node.field150;
+      if (!from || !to || !canonical(node) || !Number.isInteger(balls) || balls < 1 || balls > 512 ||
+          balls > from.ballCount || balls > to.ballCount || !disjoint(from.bytes, to.bytes) || !disjoint(to.bytes, node)) return false;
+      to.bytes.set(from.bytes.subarray(0, 14 + balls * 10));
+      return true;
+    } catch {
+      return false;
+    }
+  }
   function copyBase(node, base) {
     let target = scratch(node);
     if (target === base || (target.bytes && base.bytes &&
         target.bytes.buffer === base.bytes.buffer && target.bytes.byteOffset === base.bytes.byteOffset)) return;
+    if (rawCopy(node, base, target)) {
+      scratch(node).sizeChangeCount = 0;
+      return;
+    }
     for (let offset = 0; offset < 24; offset += 4) copyBlock(base, target, offset, 4);
     const bytes = count(node) * 10 - 10;
     if (bytes < 0) fail("cannot copy a zero-ball native unsigned extent");
@@ -152,6 +181,20 @@ export function createNativeRawFrameComposition(actor, world) {
     const z = integer(item(rotation, 2, "rotation"), "rotation byte", -128, 127);
     const y = integer(item(rotation, 1, "rotation"), "rotation byte", -128, 127);
     return rotateRawOffset(delta, [x, y, z]);
+  }
+  // The difference loop reads from/to points and writes scratch points; the
+  // scratch frame and ball count are those of the checked loop's first test.
+  function rawDifference(node, from, to) {
+    try {
+      const balls = count(node), frame = scratch(node);
+      const source = nativeRawFrameStorageData(from), target = nativeRawFrameStorageData(to), output = nativeRawFrameStorageData(frame);
+      if (!source || !target || !output || !canonical(node) || balls > source.ballCount ||
+          balls > target.ballCount || balls > output.ballCount) return null;
+      for (const bytes of [source.bytes, target.bytes, node]) if (!disjoint(output.bytes, bytes)) return null;
+      return { balls, source: source.data, target: target.data, output: output.data };
+    } catch {
+      return null;
+    }
   }
   function generateDiffFrame(nodeKey, baseFrame, fromFrame, toFrame, flag) {
     const node = receiver(nodeKey);
@@ -191,7 +234,21 @@ export function createNativeRawFrameComposition(actor, world) {
         sizes[ball] = (sizes[ball] + i16(change.delta)) | 0;
       }
     }
-    for (let ball = 0; ball < count(node); ball++) {
+    const raw = rawDifference(node, from, to);
+    if (raw) {
+      const { balls, source, target, output } = raw;
+      for (let ball = 0; ball < balls; ball++) {
+        const at = 14 + ball * 10;
+        const fx = source.getInt16(at, true), tx = target.getInt16(at, true);
+        const ty = target.getInt16(at + 2, true), tz = target.getInt16(at + 4, true);
+        const fy = source.getInt16(at + 2, true), fz = source.getInt16(at + 4, true);
+        let delta = [tx - fx, ty - fy, tz - fz];
+        if (delta[0] !== 0 || delta[1] !== 0 || delta[2] !== 0) {
+          if (!flag) delta = rotateRawOffset(delta, [output.getInt8(at + 6), output.getInt8(at + 7), output.getInt8(at + 8)]);
+          for (let axis = 0; axis < 3; axis++) output.setInt16(at + axis * 2, short(output.getInt16(at + axis * 2, true) + delta[axis]), true);
+        }
+      }
+    } else for (let ball = 0; ball < count(node); ball++) {
       const fx = coordinate(from, ball, 0), tx = coordinate(to, ball, 0);
       const ty = coordinate(to, ball, 1), tz = coordinate(to, ball, 2);
       const fy = coordinate(from, ball, 1), fz = coordinate(from, ball, 2);
@@ -233,10 +290,13 @@ export function createNativeRawFrameComposition(actor, world) {
         ball = next;
       }
     }
-    count(node);
+    const balls = count(node);
     const output = scratch(node);
+    const outputRaw = nativeRawFrameStorageData(output);
+    // The loop below writes only the scratch frame's size changes.
+    const stable = outputRaw !== null && canonical(node) && disjoint(outputRaw.bytes, node);
     let outputCount = 0;
-    for (let ball = 0; ball < count(node); ball++) {
+    for (let ball = 0; ball < (stable ? balls : count(node)); ball++) {
       if (sizes[ball] !== 0) {
         const changes = output.sizeChanges;
         if (!Array.isArray(changes)) fail("requires scratch sizeChanges storage");

@@ -84,7 +84,7 @@ class TestStore:
 
 class ServerTests(unittest.TestCase):
     def test_native_startup_import_dependencies_are_served(self):
-        pending = ["/native-enchanted-box-resources.js", "/native-nursery-resources.js", "/native-lnz-materialized-writing.js", "/native-lnz-materialized-sections.js", "/native-lnz-text-output.js", "/native-lnz-clothing-writing.js", "/native-lnz-fur-writing.js", "/tests/native-two-pet-persistence-fixture.js", "/native-ballz-bitmap-rendering.js", "/native-surface-dib-export.js", "/browser-native-application.js", "/native-application-loader.js", "/native-pet-bootstrap.js", "/native-breed-construction.js", "/native-shell-construction.js",
+        pending = ["/app.js", "/native-application-page.js", "/browser-native-application-worker.js", "/native-enchanted-box-resources.js", "/native-nursery-resources.js", "/native-lnz-materialized-writing.js", "/native-lnz-materialized-sections.js", "/native-lnz-text-output.js", "/native-lnz-clothing-writing.js", "/native-lnz-fur-writing.js", "/tests/native-two-pet-persistence-fixture.js", "/native-ballz-bitmap-rendering.js", "/native-surface-dib-export.js", "/browser-native-application.js", "/native-application-loader.js", "/native-pet-bootstrap.js", "/native-breed-construction.js", "/native-shell-construction.js",
                    "/native-area-construction.js", "/native-cursor-construction.js", "/native-petz-info-owned-destruction.js",
                    "/native-lnz-destruction.js", "/native-shell-timer.js", "/native-application-construction.js", "/native-breed-load-info.js",
                    "/native-banner-crt.js", "/native-adoption-resources.js",
@@ -136,7 +136,7 @@ class ServerTests(unittest.TestCase):
             filename, content_type = STATIC[route]
             self.assertIn("javascript", content_type)
             source = (WEB_ROOT / filename).read_text(encoding="utf-8")
-            for dependency in re.findall(r'''\bfrom\s*["']([^"']+)["']''', source):
+            for dependency in re.findall(r'''\b(?:from\s*|import\(\s*|new URL\(\s*)["']([^"']+)["']''', source):
                 if dependency.startswith(("./", "../", "/")):
                     pending.append(urljoin(route, dependency))
 
@@ -352,7 +352,7 @@ class ServerTests(unittest.TestCase):
                      "/texture-orientation.js", "/texture-body.js", "/ball-surface.js", "/color-state.js", "/paintball-geometry.js", "/paintball-surface.js", "/pets", "/pets.js", "/pet-save.js",
                      "/tests/pet-save", "/tests/pet-save.test.js", "/pet-preview.js", "/byte-patches.js", "/pet-document.js",
                      "/breed-file.js", "/tests/breed-file", "/tests/breed-file.test.js",
-                     "/original", "/original-pet.js", "/individual-model.js", "/script-trace.js", "/goal-selection.js", "/tug-goal.js", "/food-acceptance.js", "/sprite-scene.js", "/toy-search.js", "/sprite-context.js", "/favorite-toy.js", "/toy-probe.js", "/pet-willingness.js", "/sprite-relationships.js", "/native-goals.js",
+                     "/individual-model.js", "/script-trace.js", "/goal-selection.js", "/tug-goal.js", "/food-acceptance.js", "/sprite-scene.js", "/toy-search.js", "/sprite-context.js", "/favorite-toy.js", "/toy-probe.js", "/pet-willingness.js", "/sprite-relationships.js", "/native-goals.js",
                      "/tug-execution.js", "/tug-execution-probe.js", "/tug-reward.js",
                      "/native-action-resets.js", "/native-docking-actions.js", "/native-pickup-action.js",
                      "/native-play-actions.js", "/native-locomotion-action.js",
@@ -483,13 +483,22 @@ class ServerTests(unittest.TestCase):
                      "/tests/native-raw-frame-alignment.test.js", "/tests/raw-frame-data.test.js",
                      "/tests/native-raw-body-legs.test.js", "/tests/native-raw-face-head.test.js", "/tests/native-raw-ears-feet.test.js",
                      "/tests/native-base-ball-sizes.test.js", "/tests/raw-frame-directory.test.js", "/tests/raw-frame-size-data.test.js",
-                     "/tests/native-fatness-offsets.test.js", "/tests/native-initial-frame-sizing.test.js", "/tests/native-dynamic-ball-sizes.test.js",
-                     "/tests/original-pet", "/tests/original-pet.test.js"):
+                     "/tests/native-fatness-offsets.test.js", "/tests/native-initial-frame-sizing.test.js", "/tests/native-dynamic-ball-sizes.test.js"):
             with self.subTest(path=path), self.fetch(path) as response:
                 self.assertEqual(response.status, 200)
                 self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
                 self.assertIn("object-src 'none'", response.headers["Content-Security-Policy"])
                 self.assertGreater(len(response.read()), 100)
+
+    def test_game_page_has_no_prototype_routes(self):
+        for path in ("/original", "/original?view=workbench", "/?runtime=prototype", "/?view=workbench",
+                     "/prototype-app.js", "/prototype-ui-availability.js", "/original-pet.js",
+                     "/tests/original-pet", "/tests/original-pet.test.js"):
+            with self.subTest(path=path), self.fetch(path) as response:
+                self.assertEqual(response.status, 404)
+        with self.fetch("/?runtime=main") as response:
+            self.assertEqual(response.status, 200)
+            self.assertIn(b'src="/app.js"', response.read())
 
     def test_editor_routes_moved(self):
         for path in ("/editor", "/editor.js", "/editor.css", "/lnz-text.js",

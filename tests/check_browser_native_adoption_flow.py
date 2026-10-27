@@ -196,7 +196,7 @@ def main():
     args = parser.parse_args()
     cases = ([(b, None) for b in CLOTHED] + [('Scottie', 'Scottie')] if args.clothed
              else [(args.stray, args.stray)] if args.stray else [(args.breed, None)])
-    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'allowPrototype': True, 'skipPregame': True})
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
 
     class Handler(base):
         def log_message(self, *args): pass

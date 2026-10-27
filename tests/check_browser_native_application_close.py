@@ -57,7 +57,7 @@ def main(worker=False):
       page.wait_for_timeout(50)
      raise AssertionError('Populated close condition timed out: '+json.dumps(page.evaluate('entryModule.applicationSession.snapshot()')))
 
-    page.get_by_role('button',name='Start game',exact=True).click();deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None
+    page.get_by_role('button',name='Run',exact=True).click();deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None
     def block(route):offline.append(route.request.url);route.abort()
     while time.monotonic()<deadline:
      state=page.evaluate("()=>{const s=entryModule.applicationSession.snapshot();if(s.error)return{error:s.error.stack??String(s.error)};if(s.phase==='playing'&&s.application.tick>=(window.populatedClose?20:1)){if(window.populatedClose)return{...s,readyForPet:true};if(window.nativeMenuExit){entryModule.applicationSession.runtime.stop();return{...entryModule.applicationSession.snapshot(),pausedForClose:true};}entryModule.applicationSession.stop();return entryModule.applicationSession.snapshot();}return s;}")
@@ -106,7 +106,7 @@ def main(worker=False):
     assert app['stack']=={'frames':0,'bytes':0} and app['display']['leases']==0,app
     assert app['messages']['timers']==0 and not app['messages']['faulted'],app
     assert intro==['2006','2007'],intro;assert not offline,offline;assert not errors,errors;assert not failures,failures
-    assert not any(url.endswith('/prototype-app.js') or url.endswith('/simulation-clock.js') for url in requests),requests
+    assert not any(url.endswith('/simulation-clock.js') for url in requests),requests
     canvas=page.evaluate("()=>{const c=document.querySelector('[role=menubar]').parentElement.querySelector('canvas');const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);return{width:c.width,height:c.height,colors:colors.size};}")
     assert canvas['colors']>1,canvas
     durable_before_close=None

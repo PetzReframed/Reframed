@@ -6,16 +6,32 @@ import { createNativeCartesianRecordStorage } from "./native-cartesian-buffers.j
 // Projections of453920/4542e0 storage only. Decorating the original allocation
 // preserves the constructor's SAME receiver, intrusive links and free identity.
 // Untouched bytes stay supplied allocator bytes; pointers use the shared heap.
-const prepared = new WeakSet(), words = new WeakMap();
+const prepared = new WeakSet(), words = new WeakMap(), decorations = new WeakMap();
 const field = offset => `field${offset.toString(16)}`;
 function decorate(raw, view, names) {
-  const memory = nativeRuntimeMemoryFor(raw);
+  const memory = nativeRuntimeMemoryFor(raw), getters = new Map();
   Object.defineProperty(raw, "backing", { value: view.backing ?? raw, configurable: true });
-  for (const name of names) Object.defineProperty(raw, name, {
-    configurable: true, enumerable: true,
-    get() { memory.bytes(raw); return view[name]; },
-    set(value) { memory.bytes(raw); view[name] = value; },
-  });
+  for (const name of names) {
+    Object.defineProperty(raw, name, {
+      configurable: true, enumerable: true,
+      get() { memory.bytes(raw); return view[name]; },
+      set(value) { memory.bytes(raw); view[name] = value; },
+    });
+    getters.set(name, Object.getOwnPropertyDescriptor(raw, name).get);
+  }
+  decorations.set(raw, getters);
+}
+// True while each named property of a decorated allocation is still the
+// decorating accessor, so reading it is a pure lifetime-checked projection
+// read. Validated raw-byte paths use this before hoisting such reads.
+export function nativeBallzAccessorsIntact(allocation, names) {
+  const getters = decorations.get(allocation);
+  if (!getters) return false;
+  for (const name of names) {
+    const get = getters.get(name);
+    if (!get || Object.getOwnPropertyDescriptor(allocation, name)?.get !== get) return false;
+  }
+  return true;
 }
 
 export function prepareNativeBallzStorage(memory, allocation) {

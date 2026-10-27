@@ -87,8 +87,14 @@ export function createNativeCartesianRecordStorage(bytes) {
     trailingBytes: aliases(count, 9, 10, 1, true),
   };
   Object.defineProperty(storage, "bytes", { value: bytes });
+  recordData.set(storage.points, data);
   return storage;
 }
+// The frozen points array of a record storage reads and writes exactly
+// data.getInt16/setInt16(ball * 10 + axis * 2); its rotations and trailing
+// bytes are the bytes at +6..+9 of the same 10-byte record. Null otherwise.
+const recordData = new WeakMap();
+export function nativeCartesianRecordData(points) { return recordData.get(points) ?? null; }
 
 export function createNativeCartesianBuffers(world) {
   const call = (name, ...args) => {

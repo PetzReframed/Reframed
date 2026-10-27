@@ -78,7 +78,7 @@ def main():
      evaluate("async()=>{window.entryModule=await import('/app.js');window.twoPetChecks=await import('/tests/native-two-pet-persistence-fixture.js');}")
      if tracing:evaluate("async()=>{const {installPeerReinforcementTrace}=await import('/tests/native-peer-reinforcement-trace.js');window.peerReinforcementTrace=installPeerReinforcementTrace({runtime:()=>entryModule.applicationSession.runtime});}")
     def start():
-     page.get_by_role('button',name='Start game',exact=True).click();deadline=time.monotonic()+240;blocked=False;seen=[];last=None;territory_checked=False
+     page.get_by_role('button',name='Run',exact=True).click();deadline=time.monotonic()+240;blocked=False;seen=[];last=None;territory_checked=False
      while time.monotonic()<deadline:
       check();state=evaluate('()=>entryModule.applicationSession.snapshot()')
       if state['phase']!=last:last=state['phase'];print('Two-pet application phase:',last,flush=True)

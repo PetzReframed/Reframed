@@ -39,3 +39,13 @@ test('original packets parse then acquire and construct all four native actors t
 });
 
 test('catalog export bridge rejects forged tokens and unacquired modules before dispatch',async()=>{const provider=await createNativeToyResourcesFromPayload({payload}),factory=createNativeStarterToyFactory({}),platform=createNativeStarterToyModulePlatform({provider,factory,resourceRoot:'C:\\Petz\\Resource'}),h=platform.hostServices,module=provider.modules[0],entry=factory.getProcAddress(module,'GetLoadInfo');assert.throws(()=>h.invokeNativeCatalogLoadInfoExport(module,entry),/acquired original/);h.loadLibraryA('C:\\Petz\\Resource\\'+module.container.replaceAll('/','\\'));assert.throws(()=>h.invokeNativeCatalogLoadInfoExport(module,{...entry}),/captured canonical/);h.freeLibrary(module);assert.equal(platform.diagnostics().outstandingModules,0);});
+test('a module registered by a later wrapper platform keeps the earlier factory exports the wrapper lacks',async()=>{
+ const {createNativeToyModulePlatform}=await import('../web/native-starter-toy-module-platform.js');
+ const provider=await createNativeToyResourcesFromPayload({payload}),factory=createNativeStarterToyFactory({}),platform=createNativeStarterToyModulePlatform({provider,factory,resourceRoot:'C:/Petz/Resource'});
+ const module=provider.modules.find(m=>m.container==='Toyz/Tennis Ball.toy'),filmstrip=Object.freeze({name:'GetFilmstrip'}),wrapper={getProcAddress:(m,name)=>m===module&&name==='GetFilmstrip'?filmstrip:null,invokeExport:()=>'wrapper'};
+ const later=createNativeToyModulePlatform({provider:{moduleRegistry:provider.moduleRegistry,modules:[module]},factory:wrapper,resourceRoot:'C:/Petz/Resource'},[{container:module.container,sha256:module.sha256}]),h=later.hostServices;
+ assert.equal(h.loadLibraryA('C:/Petz/Resource/Toyz/Tennis Ball.toy'),module);
+ assert.equal(h.getProcAddress(module,'GetFilmstrip'),filmstrip);assert.equal(h.invokeNativeDownloadExport(module,filmstrip),'wrapper');
+ assert.equal(h.getProcAddress(module,'GetSprite'),factory.getProcAddress(module,'GetSprite'));assert.ok(h.getProcAddress(module,'GetSprite'));
+ assert.equal(platform.hostServices.getProcAddress(module,'GetSprite'),factory.getProcAddress(module,'GetSprite'));h.freeLibrary(module);
+});

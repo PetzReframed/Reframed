@@ -4,6 +4,7 @@ import {createNativeOberonInitialization} from './native-oberon-initialization.j
 import {runNativeTask,isNativeTaskContinuation,failNativeTaskContinuation} from './native-runtime-continuation.js';
 import {createNativeGeneralOptions} from './native-general-options.js';
 import {createNativeScreenSaverOptions} from './native-screen-saver-options.js';
+import {createNativeCaseCleanup} from './native-case-cleanup.js';
 //4046b0 entry, Exit arms 4049ae..4049d8 (0x4e23 and Go To 0x2b0d), the Go To
 //row range 0x2b5c..13999 (WinMenu::SetAreaByMenuText 409900) and the fixed
 //Go To rows that queue a named scene through 4ceb10. Options > General Options
@@ -13,7 +14,7 @@ import {createNativeScreenSaverOptions} from './native-screen-saver-options.js';
 //Other command bodies remain explicit until recovered; ids outside every arm
 //return 0 as in the original.
 const AREAS=Object.freeze({11000:'Adoption Center',0x2afb:'Editor',0x2b01:'Beach',0x2b02:'Back Yard',0x2b03:'Kitchen',0x2b04:'Family Room',0x2b05:'Wild West',0x2b06:'Arabia',0x2b07:'South Seas',0x2b08:'Snow Scene',0x2b09:'Circus',0x2b0b:'Fullscreen'});
-const UNRECOVERED=new Set([0x4e21,0x2b0c,0x2b0e,0x4e2e,0x4e34,0x4e35,0x4e36,0x4e38,0x4e39,0x4e44,0x4e45,0x4e46,0x4e47,0x4e4c,0x4e4f,0x4e50,0x4e92]);
+const UNRECOVERED=new Set([0x4e21,0x2b0c,0x2b0e,0x4e34,0x4e35,0x4e36,0x4e38,0x4e39,0x4e44,0x4e45,0x4e46,0x4e47,0x4e4c,0x4e4f,0x4e50,0x4e92]);
 export function createNativeApplicationMenuCommand(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native application commands require ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native application commands require synchronous ${name}.`);return value;};
  const use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
@@ -26,6 +27,7 @@ export function createNativeApplicationMenuCommand(world){
   if(area!==undefined){use('requestNativeOberonArea4ceb10',(m,n)=>createNativeOberonInitialization(world).request(m,n),world.global66a810,Uint8Array.from([...area].map(c=>c.charCodeAt(0)).concat(0)));return 1;}
   if(command===0x4e2a){yield* createNativeGeneralOptions(world).open();return 1;}
   if(command===0x4e2c){yield* createNativeScreenSaverOptions(world).open();return 1;}
+  if(command===0x4e2e){use('nativeApplicationCleanup4e2e',()=>createNativeCaseCleanup(world).command());return 1;} //404a2d..404aec
   if(UNRECOVERED.has(command))throw Error(`Native application command ${command} is not recovered.`);
   return 0;
  }

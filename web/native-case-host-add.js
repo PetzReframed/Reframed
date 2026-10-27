@@ -17,6 +17,8 @@ import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {createNativeToySpawn} from './native-toy-spawn.js';
 import {createNativeSpriteSpray} from './native-sprite-spray.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 
 // Case Host +14 4e2560: admit a toy child into the suitcase. The gate requires
 // child+39a8 bit1 and child+20; the WORD ID list at Case+439c grows through
@@ -39,7 +41,7 @@ export function createNativeCaseHostAdd(world){
   const t=actor.execution.field0;
   if(world.invokeNativeCaseHostChildVirtual!==undefined)return call('invokeNativeCaseHostChildVirtual',actor,t,slot,...args);
   if(slot===0x20)return createNativeGoalTargetTypes(world).invoke(actor,t,slot,...args);
-  if(slot===0x6c){if(pet(t))return createNativeActorRemoval(world).removePet(actor,...args);if(nativeFamilyRoomToyKind(t)==='spra')return createNativeSpriteSpray(world).setDeleted(actor,...args); /*Sprite_Spra 499cc0*/if(toy(t))return createNativeActorRemoval(world).removeAlpo(actor,...args);}
+  if(slot===0x6c){if(pet(t))return createNativeActorRemoval(world).removePet(actor,...args);if(nativeFamilyRoomToyKind(t)==='spra')return createNativeSpriteSpray(world).setDeleted(actor,...args); /*Sprite_Spra 499cc0*/if(toy(t)||isNativePictureFrameTable(t)||isNativeEnchantedBoxTable(t))return createNativeActorRemoval(world).removeAlpo(actor,...args);} //the frame and box modules import Alpo 4a85e0 too
   if(slot===0x2a8&&(nativeStarterToyKind(t)||nativeAdoptionBallKind(t)))return createNativeToySpawn(world,nativeRuntimeMemoryFor(actor)).toyVirtual(actor,t,slot,...args); //module +2a8
   if(slot===0x2a8&&toy(t))return createNativeToyUpdateVirtuals(world)(actor,t,slot,...args);
   return call('invokeUnknownNativeCaseHostChildVirtual',actor,t,slot,...args);

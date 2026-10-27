@@ -6,9 +6,11 @@ function dom(view={}){
  const doc={defaultView:{addEventListener(){},console:{error(){}},AudioContext:class{constructor(){throw Error('audio unavailable');}},...view},createElement(tag){const e={tag,ownerDocument:doc,style:{},dataset:{},children:[],listeners:{},disabled:false,hidden:false,offsetLeft:0,clientHeight:500,setAttribute(k,v){this[k]=v;},addEventListener(k,f){this.listeners[k]=f;},removeEventListener(k){delete this.listeners[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},append(...children){children.forEach(c=>this.appendChild(c));},replaceChildren(...children){this.children=[];this.append(...children);},remove(){const p=this.parentElement;if(p)p.children.splice(p.children.indexOf(this),1);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children.splice(p.children.indexOf(this),1,other);},focus(){doc.activeElement=this;},querySelector(){return this.children.find(x=>x.tag==='button'&&!x.disabled);}};return e;}};
  const root=doc.createElement('div');root.parentElement={clientHeight:500};return{doc,root};
 }
-function menu(config={}){
+// Every button under an element, including the Run overlay inside the game frame.
+const buttons=e=>(e.children??[]).flatMap(c=>c.tag==='button'?[c,...buttons(c)]:buttons(c));
+function menu(config={},importPet=undefined){
  const {root}=dom(),sent=[],handle={},file={},web={},nested={},hwnd={},trees=new Map([[handle,[{text:'&File',id:null,flags:0,children:file},{text:'&Web',id:null,flags:0,children:web}]],[file,[{text:'&Import From',id:null,flags:0,children:nested},{text:'',id:0,flags:0},{text:'E&xit',id:20003,flags:0},{text:'Native disabled',id:9,flags:3}]],[web,[{text:'Website',id:8,flags:0}]],[nested,[{text:'Saved pet',id:7,flags:0}]]]);
- const resources={menuItems:h=>trees.get(h)},platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:config,sendMessage:(...a)=>sent.push(a)}),binding=platform.attachMenu(handle,root,hwnd);return{root,sent,hwnd,platform,binding,trees,file};
+ const resources={menuItems:h=>trees.get(h)},platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:config,importPet,sendMessage:(...a)=>sent.push(a)}),binding=platform.attachMenu(handle,root,hwnd);return{root,sent,hwnd,platform,binding,trees,file};
 }
 test('containers inherit restrictions and deployment cannot undo runtime disabled state',()=>{
  const p=createUiAvailability({hidden:['menu.web'],disabled:['toolbar']});assert.equal(p.allowed('menu.website'),true);assert.equal(p.allowed('menu.web.links'),false);const e={dataset:{}};p.apply(e,'toolbar.start');assert.equal(e.disabled,true);assert.equal(e.hidden,false);p.apply(e,'menu.file',{disabled:true});assert.equal(e.disabled,true);assert.equal(menuControlKey('menu.file','&Import From...\tCtrl+I'),'menu.file.import_from');
@@ -30,43 +32,66 @@ test('native command click and accelerator share the same policy, unrelated mess
 test('enabled command dispatches original ID and native-disabled command cannot dispatch',()=>{
  const f=menu();f.root.children[0].listeners.click();const panel=f.root.children.at(-1),disabled=panel.children.find(x=>x.textContent==='Native disabled');disabled.listeners.click();assert.equal(f.sent.length,1);panel.children.find(x=>x.textContent==='Exit').listeners.click();assert.equal(f.sent.at(-1)[1],0x111);assert.equal(f.sent.at(-1)[2],20003);f.binding.dispose();assert.equal(f.root.children.length,0);
 });
+// Run lives in an overlay inside the game frame; the page has no title or Import pet button.
 test('page restrictions guard public toolbar methods before audio or file I/O',async()=>{
- const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet'],disabled:['toolbar.start','toolbar.save_pets','toolbar.close_game']}}),controls=root.children[0].children.filter(x=>x.tag==='button');assert.equal(controls.find(x=>x.textContent==='Import pet').hidden,true);assert.equal(controls.find(x=>x.textContent==='Start game').disabled,true);
+ const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet'],disabled:['toolbar.start','toolbar.save_pets','toolbar.close_game']}}),controls=buttons(root);
+ assert.deepEqual(controls.map(x=>x.textContent),['Save pets','Close game','Run']);assert.equal(root.children[0].children.some(x=>x.tag==='h1'),false);
+ const run=controls.find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,false);assert.equal(run.parentElement.style.position,'absolute');assert.equal(run.parentElement.style.display,'flex');
  await session.start();await session.importPet({arrayBuffer(){assert.fail('restricted file read');}});await session.savePets();assert.equal(await session.close(),false);assert.equal(session.snapshot().phase,'idle');
 });
-test('page failure retains hidden import and disables all visible toolbar actions',async()=>{
- const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet']}});await session.start();assert.equal(session.snapshot().phase,'failed');const controls=root.children[0].children.filter(x=>x.tag==='button');assert.ok(controls.every(x=>x.disabled));assert.equal(controls.find(x=>x.textContent==='Import pet').hidden,true);
+test('the import menu keys and the toolbar.import_pet alias all restrict page import',async()=>{
+ for(const config of [{hidden:['command.61100']},{disabled:['menu.file.import_from.petz_5_pet_pet']},{disabled:['toolbar.import_pet']},{disabled:['toolbar']},{hidden:['menu.file']}]){
+  const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:config});assert.equal(await session.importPet({arrayBuffer(){assert.fail('restricted file read');}}),undefined,JSON.stringify(config));
+ }
+});
+test('page failure hides Run and the loading text and disables all visible toolbar actions',async()=>{
+ const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet']}});await session.start();assert.equal(session.snapshot().phase,'failed');const controls=buttons(root);assert.ok(controls.every(x=>x.disabled));
+ const run=controls.find(x=>x.textContent==='Run');assert.equal(run.hidden,true);assert.equal(session.snapshot().loading,null);assert.equal(run.parentElement.style.display,'none');
+});
+test('File > Import From gains a port-only Petz 5 Pet item that asks the page for a file',()=>{
+ let requests=0;const f=menu({},()=>requests++);f.root.children[0].listeners.click();const panel=f.root.children.at(-1);panel.children[0].listeners.click();
+ const items=panel.children.find(x=>x.role==='menu').children,row=items.at(-1);
+ assert.deepEqual(items.filter(x=>x.tag==='button').map(x=>x.textContent),['Saved pet','Petz 5 Pet (.pet)...']);assert.equal(items.at(-2).tag,'hr');
+ assert.equal(row.dataset.uiCommand,'61100');assert.equal(row.dataset.uiControl,'menu.file.import_from.petz_5_pet_pet');assert.equal(row.dataset.portCommand,'import-pet');
+ const sent=f.sent.length;row.listeners.click();assert.equal(requests,1);assert.ok(f.sent.slice(sent).every(([,message])=>message!==0x111),'no WM_COMMAND for the port command');
+ assert.equal(f.root.children.includes(panel),false,'the menu closes');
+});
+test('the import item follows its menu key, command.61100 and the toolbar.import_pet alias',()=>{
+ const item=(config,importPet=()=>assert.fail('restricted import'))=>{const f=menu(config,importPet);f.root.children[0].listeners.click();const panel=f.root.children.at(-1);panel.children[0].listeners.click();return panel.children.find(x=>x.role==='menu').children.find(x=>x.dataset.portCommand==='import-pet');};
+ for(const key of ['menu.file.import_from.petz_5_pet_pet','command.61100','toolbar.import_pet','toolbar'])assert.equal(item({hidden:[key]}),undefined,key);
+ for(const key of ['menu.file.import_from.petz_5_pet_pet','command.61100','toolbar.import_pet','toolbar']){const row=item({disabled:[key]});assert.equal(row.disabled,true,key);row.listeners.click();}
+ assert.equal(item({},null),undefined,'no row without a page import owner');
 });
 test('configuration loads once without caching and fails closed on HTTP or schema error',async()=>{
- const config={hidden:[],disabled:[],allowPrototype:false};assert.equal(await loadUiConfiguration(async(url,opts)=>{assert.equal(url,'/api/runtime-config');assert.equal(opts.cache,'no-store');return{ok:true,json:async()=>config};}),config);
+ const config={hidden:[],disabled:[]};assert.equal(await loadUiConfiguration(async(url,opts)=>{assert.equal(url,'/api/runtime-config');assert.equal(opts.cache,'no-store');return{ok:true,json:async()=>config};}),config);
  await assert.rejects(loadUiConfiguration(async()=>({ok:false})),/Cannot load/);await assert.rejects(loadUiConfiguration(async()=>({ok:true,json:async()=>({hidden:'menu'})})),/Invalid/);
 });
 function audioView(){
  const audio={contexts:[],listeners:[]};
  return{audio,view:{addEventListener(type,fn,options){if(type!=='error')audio.listeners.push({type,fn,options});},AudioContext:class{constructor(){this.state='suspended';this.resumed=0;audio.contexts.push(this);}resume(){this.resumed++;this.state='running';return Promise.resolve();}}}};
 }
-test('PETZ_SKIP_PREGAME unset leaves the page waiting for Start game',()=>{
+test('PETZ_SKIP_PREGAME unset leaves the page waiting for Run',()=>{
  for(const uiConfiguration of [{},{skipPregame:false}]){
   const {audio,view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration});
   assert.equal(session.snapshot().phase,'idle');assert.equal(audio.contexts.length,0);assert.deepEqual(audio.listeners,[]);
-  assert.equal(root.children[0].children.find(x=>x.textContent==='Start game').disabled,false);
+  const run=buttons(root).find(x=>x.textContent==='Run');assert.equal(run.disabled,false);assert.equal(run.hidden,false);assert.equal(session.snapshot().loading,null);
  }
 });
 test('PETZ_SKIP_PREGAME launches on mount and resumes audio on the first input instead of awaiting activation',async()=>{
  const {audio,view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration:{skipPregame:true}});
  assert.equal(session.snapshot().phase,'loading');assert.equal(audio.contexts.length,1);assert.equal(audio.contexts[0].resumed,0);
- assert.equal(root.children[0].children.find(x=>x.textContent==='Start game').disabled,true);
+ const run=buttons(root).find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,true);assert.equal(session.snapshot().loading,'Loading game files…');
  assert.deepEqual(audio.listeners.map(x=>[x.type,x.options]),[['pointerdown',{once:true,capture:true}],['keydown',{once:true,capture:true}]]);
  audio.listeners[0].fn();audio.listeners[1].fn();assert.equal(audio.contexts[0].resumed,1);
  await session.start();assert.equal(audio.contexts.length,1);
 });
-test('PETZ_SKIP_PREGAME respects a restricted Start game control',()=>{
+test('PETZ_SKIP_PREGAME respects a restricted Run control',()=>{
  const {audio,view}=audioView(),{root}=dom(view),session=mountNativeApplicationPage(root,{uiConfiguration:{skipPregame:true,disabled:['toolbar.start']}});
  assert.equal(session.snapshot().phase,'idle');assert.equal(audio.contexts.length,0);
 });
 test('configuration accepts an absent or boolean pre-game skip and rejects other values',async()=>{
  const load=config=>loadUiConfiguration(async()=>({ok:true,json:async()=>config}));
- assert.equal((await load({hidden:[],disabled:[],allowPrototype:true,skipPregame:true})).skipPregame,true);
- assert.equal((await load({hidden:[],disabled:[],allowPrototype:true})).skipPregame,undefined);
- await assert.rejects(load({hidden:[],disabled:[],allowPrototype:true,skipPregame:'true'}),/pre-game skip/);
+ assert.equal((await load({hidden:[],disabled:[],skipPregame:true})).skipPregame,true);
+ assert.equal((await load({hidden:[],disabled:[]})).skipPregame,undefined);
+ await assert.rejects(load({hidden:[],disabled:[],skipPregame:'true'}),/pre-game skip/);
 });

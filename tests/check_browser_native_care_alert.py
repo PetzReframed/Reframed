@@ -18,7 +18,7 @@ NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta']
 
 
 def main():
-    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'allowPrototype': True, 'skipPregame': True})
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
 
     class Handler(base):
         def log_message(self, *args): pass

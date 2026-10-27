@@ -79,6 +79,7 @@ export function createNativePetPickupAttachment(world){
   if(slot===0x100&&table?.address===0x5b7648)return actor.execution.field32fc;
   if(slot===0x21c)return createNativeSpriteHolderQuery(world).child(actor,table,slot,...args);
   if(slot===0x18c&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //4206c0, imported by the starter and ball modules too
+  if(typeof world.invokeUnknownNativePickupAttachmentVirtual!=='function')fail(`invokeUnknownNativePickupAttachmentVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
   return call('invokeUnknownNativePickupAttachmentVirtual',actor,table,slot,...args);
  }
  const child=(actor,slot,...args)=>invoke(actor,actor.execution.field0,slot,...args);

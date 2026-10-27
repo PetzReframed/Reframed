@@ -47,3 +47,26 @@ test('transported resource bytes are checked once and restored as separately own
  f.manifest.bytes.file=hash+'.json';await assert.rejects(loadNativeApplicationPayload(f.options),/Invalid native application byte table/);
  delete f.manifest.bytes;await assert.rejects(loadNativeApplicationPayload(f.options),/Missing native application resource bytes/);
 });
+function checkProgress(f,events){
+ const total=f.manifest.strings.size+f.entries.reduce((sum,entry)=>sum+entry.size,0),last=events.at(-1);
+ assert.ok(events.every(event=>event.bytes.total===total&&event.files.count===26));
+ assert.equal(last.bytes.loaded,total);assert.equal(last.stage,'verify');
+ assert.deepEqual(new Set(events.filter(event=>event.stage==='verify').map(event=>event.file)),new Set(['strings',...keys]));
+ for(let i=1;i<events.length;i++)assert.ok(events[i].bytes.loaded>=events[i-1].bytes.loaded&&events[i].files.done>=events[i-1].files.done);
+ return total;
+}
+test('an injected fetch reports each file download and verification against the manifest totals',async()=>{
+ const f=setup(),events=[];f.options.onProgress=event=>events.push(event);await loadNativeApplicationPayload(f.options);checkProgress(f,events);
+});
+test('without an injected fetch, packet bodies report XMLHttpRequest byte progress',async()=>{
+ const f=setup(),events=[],manifest=f.options.fetchImpl,opened=[];delete f.options.fetchImpl;f.options.onProgress=event=>events.push(event);
+ // The manifest still uses fetch; each packet arrives in two progress steps.
+ const saved=[globalThis.fetch,globalThis.XMLHttpRequest];globalThis.fetch=manifest;
+ globalThis.XMLHttpRequest=class{open(method,url){opened.push([method,url]);this.url=url;}send(){const body=f.bodies.get(this.url);queueMicrotask(()=>{this.onprogress({loaded:body.length>>1});this.status=200;this.response=body.buffer.slice(body.byteOffset,body.byteOffset+body.byteLength);this.onload();});}};
+ try{
+  const payload=await loadNativeApplicationPayload(f.options),total=checkProgress(f,events);assert.deepEqual(payload.case,{key:'case'});assert.equal(opened.length,26);assert.ok(opened.every(([method])=>method==='GET'));
+  assert.ok(events.some(event=>event.stage==='download'&&event.bytes.loaded>0&&event.bytes.loaded<total));
+  globalThis.XMLHttpRequest=class{open(){}send(){queueMicrotask(()=>{this.status=404;this.onload();});}};
+  await assert.rejects(loadNativeApplicationPayload(f.options),/resources \(404\)/);
+ }finally{[globalThis.fetch,globalThis.XMLHttpRequest]=saved;}
+});

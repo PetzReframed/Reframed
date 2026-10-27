@@ -49,7 +49,7 @@ def main(worker=False):
     original=(Path('D:/Others/Petz 5/Adopted Petz/Pouncer.pet')).read_bytes()
     page.locator('input[type=file]').set_input_files('D:/Others/Petz 5/Adopted Petz/Pouncer.pet')
     page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
-    page.get_by_role('button',name='Start game',exact=True).click();deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None;last_phase=None
+    page.get_by_role('button',name='Run',exact=True).click();deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None;last_phase=None
     def block(route):offline.append(route.request.url);route.abort()
     def poll(expression,arg=None,timeout=90,where='page'):
      until=time.monotonic()+timeout
@@ -152,7 +152,7 @@ def main(worker=False):
     assert app['stack']=={'frames':0,'bytes':0} and app['display']['leases']==0,app
     assert app['messages']['timers']==0 and not app['messages']['faulted'],app
     assert intro==['2006','2007'],intro;assert not offline,offline;assert not errors,errors;assert not failures,failures
-    assert not any(url.endswith('/prototype-app.js') or url.endswith('/simulation-clock.js') for url in requests),requests
+    assert not any(url.endswith('/simulation-clock.js') for url in requests),requests
     canvas=page.evaluate("()=>{const c=document.querySelector('[role=menubar]').parentElement.querySelector('canvas');const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);return{width:c.width,height:c.height,colors:colors.size};}")
     assert canvas['colors']>1,canvas
     assert Path('D:/Others/Petz 5/Adopted Petz/Pouncer.pet').read_bytes()==original,'Original Pouncer must remain unchanged'
@@ -160,7 +160,7 @@ def main(worker=False):
     # A second document in the same context must mount the committed head without import.
     page.context.unroute('**/*',block);page.context.set_offline(False)
     page.reload();page.evaluate("async()=>{window.entryModule=await import('/app.js');window.savedPetChecks=await import('/tests/native-application-persistence-fixture.js');}")
-    page.get_by_role('button',name='Start game',exact=True).click()
+    page.get_by_role('button',name='Run',exact=True).click()
     reload_deadline=time.monotonic()+240;reload_blocked=False;reload_intro=[];reload_ready=False
     while time.monotonic()<reload_deadline:
      if errors:raise RuntimeError('\n'.join(errors))

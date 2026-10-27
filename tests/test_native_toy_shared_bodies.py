@@ -95,6 +95,15 @@ class ToySharedBodiesEvidence(unittest.TestCase):
                 elif name not in base:
                     self.assertEqual(body[0], 'module')
 
+    def test_carried_3d_toys_align_to_the_pet(self):
+        # PetSprite::RunUpdate: a carried sprite with adjectives 0 = 6 and 5 = 100 gets +2f0 (pet, enabled,
+        # on mouth ball 3, +153c byte); every ToySprite3D module publishes AlignToPet 4ecc30 there.
+        self.assertEqual(self.exe.get_data(0x4d3269 - 0x400000, 11).hex(), '5150568bcdff92f0020000')
+        for name, table, kind in MODULES:
+            if kind in ('bone', 'milk', 'stick', 'tug', 'autoroll'):
+                with self.subTest(module=name):
+                    self.assertEqual(self.slot(name, table, 0x2f0), 0x4ecc30)
+
     def test_free_ball_bodies_write_their_two_outputs(self):
         # Each body: attach kind 1 compares the ball with one constant; outputs [esp+c]/[esp+10]; RET 10.
         expected = {0x4946b0: (4, [(2, 0x40), (4, -0x40), (3, 0)]), 0x49d270: (2, [(1, 0x40), (2, -0x40), (0, 0)]),

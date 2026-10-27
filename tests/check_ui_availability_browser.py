@@ -7,8 +7,7 @@ from tests.test_server import TestStore
 
 def main():
     config = {'hidden': ['toolbar.import_pet', 'menu.web', 'window.minimize'],
-              'disabled': ['toolbar.start', 'menu.options', 'window.close', 'command.20003'],
-              'allowPrototype': False}
+              'disabled': ['toolbar.start', 'menu.options', 'window.close', 'command.20003']}
     base = handler_for(TestStore(), runtime_config=config)
     class Handler(base):
         def log_message(self, *args): pass
@@ -25,8 +24,9 @@ def main():
                     page.on('pageerror', lambda error: errors.append(str(error)))
                     origin = f'http://127.0.0.1:{server.server_port}'
                     page.goto(origin)
-                    expect(page.get_by_role('button', name='Start game', exact=True)).to_be_disabled()
-                    expect(page.locator('[data-ui-control="toolbar.import_pet"]')).to_be_hidden()
+                    expect(page.get_by_role('button', name='Run', exact=True)).to_be_disabled()
+                    expect(page.locator('h1')).to_have_count(0)
+                    expect(page.get_by_role('button', name='Import pet')).to_have_count(0)
                     assert not any('/api/native-application' in url for url in requests)
                     await_result = page.evaluate('''async()=>{
                       const {createNativeRuntimeMemory}=await import('/native-runtime-memory.js');
@@ -41,9 +41,9 @@ def main():
                       const container=document.createElement('div');container.style.height='600px';document.body.append(container);
                       const message=createBrowserMessagePlatform(heap,{getCursorPosition:()=>({x:0,y:0})}),windowPlatform=createBrowserWindowPlatform(heap);
                       const root={},file={},options={},web={},module={},shell={field518:module},calls=[];
-                      const trees=new Map([[root,[{text:'&File',children:file,flags:0},{text:'&Options',children:options,flags:0},{text:'&Web',children:web,flags:0}]],[file,[{text:'E&xit',id:20003,flags:0}]],[options,[{text:'General Options...',id:20010,flags:0}]],[web,[{text:'Website',id:20048,flags:0}]]]);
+                      const importFrom={},trees=new Map([[root,[{text:'&File',children:file,flags:0},{text:'&Options',children:options,flags:0},{text:'&Web',children:web,flags:0}]],[file,[{text:'&Import From',children:importFrom,flags:0},{text:'E&xit',id:20003,flags:0}]],[importFrom,[{text:'&Petz 3...',id:20039,flags:0}]],[options,[{text:'General Options...',id:20010,flags:0}]],[web,[{text:'Website',id:20048,flags:0}]]]);
                       let platform;
-                      const menus=createBrowserApplicationMenuPlatform({menuItems:h=>trees.get(h)},{uiConfiguration:config,sendMessage:(...args)=>platform.sendMessage(...args)});
+                      const menus=createBrowserApplicationMenuPlatform({menuItems:h=>trees.get(h)},{uiConfiguration:config,importPet:()=>{},sendMessage:(...args)=>platform.sendMessage(...args)});
                       platform=createBrowserApplicationWindowPlatform(heap,{uiConfiguration:config,container,windowPlatform,messagePlatform:message,menuPlatform:menus,viewport:()=>({left:0,top:0,right:800,bottom:600}),resolveProcedure:()=>guardUiCommands((...args)=>{calls.push(args);return args[1]===36?0:platform.hostServices.defWindowProcA(...args);},menus,config)});
                       const app=createNativeApplicationStorage(heap.registerStaticStorage(new Uint8Array(0x48)));
                       createNativeApplicationHiddenWindow({...platform.hostServices,getShlGlobals:()=>shell,loadIconA:()=>null,loadCursorA:()=>null}).initialize(app);
@@ -63,15 +63,16 @@ def main():
                     page.locator('[data-ui-control="menu.file"]').click()
                     expect(page.locator('[data-ui-command="20003"]')).to_be_visible()
                     expect(page.locator('[data-ui-command="20003"]')).to_be_disabled()
-                    page.goto(origin + '/?runtime=prototype')
-                    expect(page.locator('body')).to_have_text('The workbench is disabled for this deployment.')
-                    assert not any('/prototype-app.js' in url for url in requests)
+                    # toolbar.import_pet still hides the import, now File > Import From > Petz 5 Pet.
+                    page.locator('[data-ui-control="menu.file.import_from"]').click()
+                    expect(page.locator('[data-ui-command="20039"]')).to_be_visible()
+                    expect(page.locator('[data-port-command="import-pet"]')).to_have_count(0)
                     assert not errors, errors
                     page.route('**/api/runtime-config', lambda route: route.fulfill(status=503, body='unavailable'))
                     page.goto(origin)
                     expect(page.locator('body')).to_have_text('The game could not load. Check the server configuration and reload.')
                     expect(page.get_by_role('button')).to_have_count(0)
-                    print('PASS: served configuration, toolbar, menus, window buttons, shortcuts, workbench gate and fail-closed entry')
+                    print('PASS: served configuration, Run overlay, import alias, toolbar, menus, window buttons, shortcuts and fail-closed entry')
                 finally:
                     browser.close()
         finally:

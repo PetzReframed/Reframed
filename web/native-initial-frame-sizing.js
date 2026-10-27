@@ -1,4 +1,6 @@
 import { rotateNativeActorPoint } from "./texture-orientation.js";
+import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
+import { nativeCartesianRecordData } from "./native-cartesian-buffers.js";
 
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -37,6 +39,47 @@ import { rotateNativeActorPoint } from "./texture-orientation.js";
 // head transforms, CalcAfterTilt, dynamic sizes, final clamps/bounds or cache
 // ownership. Scale sums and the auxiliary zero gate are captured before the
 // count test; base/activity, rotations, size operands and flag remain live.
+//
+// For the canonical Ballz receiver, frame and Cartesian record storage, the
+// receiver members, field544 and its points are read once per call after
+// validation and points are read and written through the record DataView, in
+// the checked loop's order. The loop writes only radii and points, which are
+// disjoint from the hoisted cells, so every read sees the same value. Any
+// failed validation (including an inactive ball before the first active one)
+// runs the checked loop, which raises its errors exactly as before.
+const disjoint = (a, b) => a.buffer !== b.buffer || a.byteOffset + a.byteLength <= b.byteOffset ||
+  b.byteOffset + b.byteLength <= a.byteOffset;
+const RAW_NODE = ["field150", "field9cc", "field9218", "field188", "field184"], RAW_FRAME = ["field544"], RAW_HEADER = ["points"];
+function rawSizing(node, frame, radii, count) {
+  try {
+    if (!(radii instanceof Int16Array) || count > radii.length || !(node instanceof Uint8Array) ||
+        !nativeBallzAccessorsIntact(node, RAW_NODE) || !nativeBallzAccessorsIntact(frame, RAW_FRAME)) return null;
+    const header = frame.field544;
+    if (!nativeBallzAccessorsIntact(header, RAW_HEADER)) return null;
+    const points = header.points, data = nativeCartesianRecordData(points);
+    if (!data || count > points.length) return null;
+    const base = node.field150, activity = node.field9cc, offsets = node.field9218, diameters = node.field188, own = node.field184;
+    if (!Number.isInteger(base) || !(activity instanceof Int32Array) || !(offsets instanceof Int32Array) ||
+        !(diameters instanceof Int32Array) || !own || typeof own !== "object" || Array.isArray(own) ||
+        !(own.backing instanceof Uint8Array)) return null;
+    const small = own.field323c;
+    if (!Number.isInteger(small) || small < -0x80000000 || small > 0x7fffffff) return null;
+    const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    for (const written of [radii, bytes]) if (!disjoint(written, node) || !disjoint(written, own.backing)) return null;
+    let started = false;
+    for (let ball = 0; ball < count; ball++) {
+      const added = (ball - base) | 0;
+      if (ball >= base && added >= activity.length) return null;
+      if (ball < base || activity[added] > 0) {
+        if (ball >= offsets.length || ball >= diameters.length) return null;
+        started = true;
+      } else if (!started) return null;
+    }
+    return { base, activity, offsets, diameters, small, data };
+  } catch {
+    return null;
+  }
+}
 export function createNativeInitialFrameSizing(actor, world) {
   const fail = message => { throw new Error(`Native initial frame sizing ${message}.`); };
   const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
@@ -84,6 +127,35 @@ export function createNativeInitialFrameSizing(actor, world) {
     if (count <= 0) return;
     object(frame, "frame");
     const radii = frame.field144;
+    const raw = rawSizing(node, frame, radii, count);
+    if (raw) {
+      const { base, activity, offsets, diameters, small, data } = raw;
+      let z;
+      for (let ball = 0; ball < count; ball++) {
+        const at = ball * 10;
+        let x, y, radius;
+        if (ball < base || activity[(ball - base) | 0] > 0) {
+          x = Math.imul(data.getInt16(at, true), sx) >> 8;
+          y = Math.imul(data.getInt16(at + 2, true), sy) >> 8;
+          z = Math.imul(data.getInt16(at + 4, true), sz) >> 8;
+          if (auxiliary) [x, y, z] = rotateNativeActorPoint([x, y, z], rotation(state, true));
+          [x, y, z] = rotateNativeActorPoint([x, y, z], rotation(state, false));
+          const offset = offsets[ball], diameter = diameters[ball];
+          const radiusScale = integer(state.field3c, "field3c");
+          const sum = (offset + diameter) | 0;
+          radius = Math.imul(radiusScale, sum) >> 9;
+          if (small !== 0 && radius <= 0 && sum > 0) radius = 1;
+        } else {
+          x = y = 0x5000;
+          radius = 0;
+        }
+        radii[ball] = short(radius);
+        data.setInt16(at, short(x), true);
+        data.setInt16(at + 2, short(y), true);
+        data.setInt16(at + 4, short(z), true);
+      }
+      return;
+    }
     let z;
     for (let ball = 0; ball < count; ball++) {
       const baseCount = integer(node.field150, "field150");

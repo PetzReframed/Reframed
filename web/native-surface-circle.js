@@ -6,6 +6,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeFilledCircle} from './native-filled-circle.js';
 import {createNativeClippedCircle} from './native-clipped-circle.js';
+import {nativeDrawRecordSpan,spanInt,spanSetInt,spanPointer} from './native-draw-spans.js';
 
 //467500..467763, jump table467764..467778. Mutates the actual XColor fuzz,
 //rectangle and rotation before pixel dispatch. Parent clipping bypasses only
@@ -19,7 +20,50 @@ export function createNativeSurfaceCircle(world){
  const plain=(raw,length,pointers)=>{const memory=nativeRuntimeMemoryFor(raw);if(!memory)fail('actual shared storage');const owner=memory.owner(raw);return nativePlainHeapRecord(memory,owner,memory.bytes(raw).byteOffset-owner.byteOffset,length,pointers);};
  const half=n=>((n-(n>>31))|0)>>1;
  function angle(n){n|=0;if(n< -128)n=(n+((((127-n)|0)>>>8)<<8))|0;if(n>128)n=(n+(-(((n+127)|0)>>>8)<<8))|0;return n;}
+ // draw over validated spans of the surface (0x1c, pointer +0) and pen
+ // (0x40, pointers +10/+3c): the same reads, calls and writes in the same order.
+ function drawSpans(surface,pen,S,P){
+  const get=o=>spanInt(P,o),put=(o,v)=>spanSetInt(P,o,v);
+  let width=(get(0x28)-get(0x20))|0;
+  if(width<=1)return false;
+  put(0xc,Math.max(0,Math.min(7,get(0xc))));
+  width=(get(0x28)-get(0x20))|0;
+  if(((width+get(0xc)-1)|0)>127){
+   const left=get(0x20),top=get(0x24),right=get(0x28),bottom=get(0x2c),extent=(128-get(0xc))|0;
+   put(0x20,0);put(0x24,0);put(0x28,extent);put(0x2c,extent);
+   const dx=(half((right+left)|0)-half(extent))|0,dy=(half((bottom+top)|0)-half(extent))|0;
+   put(0x20,(get(0x20)+dx)|0);put(0x28,(extent+dx)|0);put(0x24,(get(0x24)+dy)|0);put(0x2c,(get(0x2c)+dy)|0);
+  }
+  const parent=spanPointer(P,0x3c);
+  if(parent===null||parent===0){
+   let origin=spanInt(S,0xc);
+   if(get(0x20)<(-origin|0)||get(0x28)>((spanInt(S,0x14)-origin)|0))return false;
+   origin=spanInt(S,0x10);
+   if(get(0x24)<(-origin|0)||get(0x2c)>((spanInt(S,0x18)-origin)|0))return false;
+  }
+  const type=get(0);
+  if(type===1||type===2){
+   const rectangle=view(nativeRuntimeMemoryFor(pen).bytes(pen,0x20,16),16);
+   call('drawNativeSurfaceEllipse43f8e0',surface,rectangle,type===2?-1:get(4),type===2?244:get(8));
+   return true;
+  }
+  if(type!==0)return false;
+  let result=true;
+  if(parent!==null&&parent!==0)result=world.drawNativeClippedCircle466920===undefined?createNativeClippedCircle(world).draw(surface,pen):Boolean(Number(call('drawNativeClippedCircle466920',surface,pen))&255);
+  else switch(get(0x1c)){
+   case -4:put(0x34,angle((128-get(0x34))|0));result=world.drawNativeRotatedCircle4651e0===undefined?createNativeRotatedCircle(world).draw(surface,pen):Boolean(Number(call('drawNativeRotatedCircle4651e0',surface,pen))&255);break;
+   case -3:if(world.drawNativeHighlightCircle467360===undefined)createNativeHighlightCircle(world).draw(surface,pen);else call('drawNativeHighlightCircle467360',surface,pen);break;
+   case -2:case 0:if(world.drawNativeThinCircle465a70===undefined)createNativeThinCircle(world).draw(surface,pen);else call('drawNativeThinCircle465a70',surface,pen);break;
+   case -1:if(world.drawNativeFilledCircle4657c0===undefined)createNativeFilledCircle(world).draw(surface,pen);else call('drawNativeFilledCircle4657c0',surface,pen);break;
+   default:if(world.drawNativeThickCircle466000===undefined)createNativeThickCircle(world).draw(surface,pen);else call('drawNativeThickCircle466000',surface,pen);break;
+  }
+  const table=spanPointer(S,0);
+  if(table?.address!==0x5aa34c)call('invokeNativeSurfaceCircleVirtual',surface,table,8);
+  return result;
+ }
  function draw(surface,pen){
+  const S=nativeDrawRecordSpan(surface,0x1c),P=nativeDrawRecordSpan(pen,0x40);
+  if(S&&P)return drawSpans(surface,pen,S,P);
   const s=plain(surface,0x1c,[0]),p=plain(pen,0x40,[0x10,0x3c]);
   let width=(p.field28-p.field20)|0;
   if(width<=1)return false;

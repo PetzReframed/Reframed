@@ -33,7 +33,8 @@ async function run(context,renderPoses){
   Object.assign(world,createBrowserSystemTime({now}).hostServices,createBrowserCrtTime(heap,{now}).hostServices);world.getPettingGoalTime=()=>world.nextUnixTime();
   // Every shared random draw is recorded; pose renders never consult the shared generator.
   const draws=[],shared=world.nextRandom;world.nextRandom=()=>{const value=shared();draws.push(value);return value;};
-  const poses=createBrowserBallzPoseFrames({world,heap,surface});world.nativeBallzPoseFrames=poses;
+  // The plain run keeps capture off, as the scheduler does when updates leave no time.
+  const poses=createBrowserBallzPoseFrames({world,heap,surface});world.nativeBallzPoseFrames=poses;poses.setCapturing(renderPoses);
   const backHash=()=>digest(surface.bitmapPixels(surface.bitmapForSurface(world.global668e30.fieldc)));
   const goal=a=>{const g=a.execution.field3d50?.field14?.[0];return g?`${g.field4}/${g.field44}`:'-';};
   const frames=[],seen=new Map();let rendered=0,continuous=0,exact=0;
@@ -58,7 +59,7 @@ async function run(context,renderPoses){
   }
   const saves=[];
   for(const [descriptor,actor] of [[owners.descriptor,father],[owners.companionHeader,mother]]){const task=createNativePetSaveCoordinator(world).save(descriptor,actor.execution.field4b64,1);let step=task.next();while(!step.done){saves.push(digest(step.value.bytes));step=task.next(true);}}
-  result={frames,draws:digest(Uint32Array.from(draws)),drawCount:draws.length,frequencies:[...seen].sort(),saves,rendered,continuous,exact,skipped:poses.stats()};
+  result={frames,draws:digest(Uint32Array.from(draws)),drawCount:draws.length,frequencies:[...seen].sort(),saves,rendered,continuous,exact,skipped:poses.stats(),drawCost:poses.drawCost()};
   // Teardown writes (pet retirement) need a completion; they are not compared.
   return {commitNativeWrite:async()=>{}};
  }});
@@ -70,6 +71,7 @@ test('in-between pose renders leave the simulation, frames, random stream and sa
  const posed=await run(context,true);
  context.diagnostic(`renders ${posed.rendered}, continuous pose pairs ${posed.continuous}, exact current-pose renders ${posed.exact}, random draws ${posed.drawCount}, skipped ${JSON.stringify(posed.skipped)}`);
  assert.ok(posed.rendered>0&&posed.exact>0,'pose renders and current-pose comparisons ran');
+ assert.ok(plain.drawCost>0,'native Ballz draw cost is measured while capture is off');
  assert.deepEqual(posed.frequencies,plain.frequencies,'goal/plan frequencies');
  assert.equal(posed.drawCount,plain.drawCount,'shared random draw count');assert.equal(posed.draws,plain.draws,'shared random sequence');
  assert.deepEqual(posed.frames,plain.frames,'back surface after every update');

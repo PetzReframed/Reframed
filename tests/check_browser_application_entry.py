@@ -12,33 +12,44 @@ def main():
  with sync_playwright() as p:
   browser=p.chromium.launch(channel='msedge',headless=True)
   try:
-   for native in [False,True]:
-    requests=[];page=browser.new_page()
-    def route(request):
-     path=request.request.url.removeprefix(ORIGIN).split('?',1)[0];requests.append(path)
-     if path=='/':request.fulfill(content_type='text/html',body='<body><p id="old">Prototype markup</p><script type="module" src="/app.js"></script></body>')
-     elif path=='/tests/browser-file-library.test.js':request.fulfill(content_type='text/javascript',body=(ROOT/path[1:]).read_text('utf-8'))
-     elif path=='/api/runtime-config':request.fulfill(content_type='application/json',body=json.dumps({'hidden':[],'disabled':[],'allowPrototype':True}))
-     elif path=='/prototype-app.js':request.fulfill(content_type='text/javascript',body='window.prototypeStarted=true;')
-     elif path=='/browser-native-application.js':request.fulfill(content_type='text/javascript',body="export async function createBrowserNativeApplication(o){if(o.audioContext.state!=='running'||Object.keys(o.payload).length!=="+str(len(KEYS))+")throw Error('Entry ownership');if((await o.petStorage.loadFiles()).length!==1)throw Error('Imported pet head missing');window.entryEvents=['prepared'];return{savePets:async()=>({saved:1,cancelled:false}),initialize:async()=>{entryEvents.push('initialized');return true;},start:()=>entryEvents.push('started'),stop:()=>{entryEvents.push('stopped');if(window.failStop)throw Error('Stop also failed');},snapshot:()=>({phase:2})};}")
-     elif path=='/api/native-application/manifest.json':request.fulfill(content_type='application/json',body=json.dumps(manifest))
-     elif path.startswith('/api/native-application/') and path.rsplit('/',1)[1] in files:request.fulfill(content_type='application/json',body=files[path.rsplit('/',1)[1]])
-     elif re.fullmatch(r'/(?:vendor/)?[a-z0-9-]+\.js',path) and (ROOT/'web'/path[1:]).is_file():request.fulfill(content_type='text/javascript',body=(ROOT/'web'/path[1:]).read_text('utf-8'))
-     else:request.fulfill(status=404,body='No test resource')
-    page.route(ORIGIN+'/**',route);page.goto(ORIGIN+('/' if native else '/?runtime=prototype'))
-    if not native:
-     page.wait_for_function('window.prototypeStarted===true');assert '/native-application-page.js' not in requests,requests;assert page.locator('#old').count()==1
-    else:
-     fixture=bytes(page.evaluate("async()=>Array.from((await import('/tests/browser-file-library.test.js')).petFixture())"))
-     page.locator('input[type=file]').set_input_files({'name':'Mittens.pet','mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('status').filter(has_text='Pet imported.').wait_for()
-     page.locator('input[type=file]').set_input_files({'name':'Mittens.pet','mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('alert').filter(has_text='already stored').wait_for()
-     page.get_by_role('button',name='Start game').click();page.wait_for_function("window.entryEvents?.includes('started')")
-     assert page.evaluate('entryEvents')==['prepared','initialized','started'];assert '/prototype-app.js' not in requests,requests;assert page.locator('#old').count()==0
-     assert page.get_by_role('button',name='Start game').is_hidden()
-     page.get_by_role('button',name='Save pets',exact=True).click();page.get_by_role('status').filter(has_text='Saved 1 pet in this browser.').wait_for()
-     count=len(requests);page.evaluate("window.failStop=true;window.dispatchEvent(new ErrorEvent('error',{error:Error('Runtime failure'),message:'Runtime failure'}))")
-     assert page.get_by_role('alert').is_visible();assert page.evaluate('entryEvents.at(-1)')=='stopped';assert len(requests)==count;assert page.evaluate("async()=>(await import('/app.js')).applicationSession.snapshot().error.message")=='Runtime failure'
-    page.close()
-   print('Application entry: exclusive prototype/native imports, real AudioContext activation, verified preload before initialization/start, and runtime-fault UI passed.')
+   requests=[];page=browser.new_page()
+   def route(request):
+    path=request.request.url.removeprefix(ORIGIN).split('?',1)[0];requests.append(path)
+    if path=='/':request.fulfill(content_type='text/html',body='<body><p id="old">Static markup</p><script type="module" src="/app.js"></script></body>')
+    elif path=='/tests/browser-file-library.test.js':request.fulfill(content_type='text/javascript',body=(ROOT/path[1:]).read_text('utf-8'))
+    elif path=='/api/runtime-config':request.fulfill(content_type='application/json',body=json.dumps({'hidden':[],'disabled':[]}))
+    elif path=='/browser-native-application.js':request.fulfill(content_type='text/javascript',body="export async function createBrowserNativeApplication(o){if(o.audioContext.state!=='running'||Object.keys(o.payload).length!=="+str(len(KEYS))+")throw Error('Entry ownership');if((await o.petStorage.loadFiles()).length!==1)throw Error('Imported pet head missing');window.entryEvents=['prepared'];window.requestImport=o.onImportRequest;return{savePets:async()=>({saved:1,cancelled:false}),initialize:async()=>{entryEvents.push('initialized');return true;},start:()=>entryEvents.push('started'),stop:()=>{entryEvents.push('stopped');if(window.failStop)throw Error('Stop also failed');},snapshot:()=>({phase:2,tick:window.fakeTick??0,scene:'Family Room'})};}")
+    elif path=='/api/native-application/manifest.json':request.fulfill(content_type='application/json',body=json.dumps(manifest))
+    elif path.startswith('/api/native-application/') and path.rsplit('/',1)[1] in files:request.fulfill(content_type='application/json',body=files[path.rsplit('/',1)[1]])
+    elif re.fullmatch(r'/(?:vendor/)?[a-z0-9-]+\.js',path) and (ROOT/'web'/path[1:]).is_file():request.fulfill(content_type='text/javascript',body=(ROOT/'web'/path[1:]).read_text('utf-8'))
+    else:request.fulfill(status=404,body='No test resource')
+   page.route(ORIGIN+'/**',route);page.goto(ORIGIN+'/')
+   # No page title or Import pet button; Run is centred over the game frame.
+   page.get_by_role('button',name='Run',exact=True).wait_for();assert page.locator('h1').count()==0;assert page.get_by_role('button',name='Import pet').count()==0
+   frame=page.get_by_label('Petz game').bounding_box();run=page.get_by_role('button',name='Run',exact=True).bounding_box()
+   assert abs((run['x']+run['width']/2)-(frame['x']+frame['width']/2))<2 and abs((run['y']+run['height']/2)-(frame['y']+frame['height']/2))<2,(frame,run)
+   page.evaluate("()=>{window.loadingTexts=[];new MutationObserver(()=>{const text=document.querySelector('[aria-label=\"Petz game\"]+div [role=status]');if(text&&!text.hidden&&loadingTexts.at(-1)!==text.textContent)loadingTexts.push(text.textContent);}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true});}")
+   fixture=bytes(page.evaluate("async()=>Array.from((await import('/tests/browser-file-library.test.js')).petFixture())"))
+   page.locator('input[type=file]').set_input_files({'name':'Mittens.pet','mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('status').filter(has_text='Pet imported.').wait_for()
+   page.locator('input[type=file]').set_input_files({'name':'Mittens.pet','mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('alert').filter(has_text='already stored').wait_for()
+   page.get_by_role('button',name='Run').click();page.wait_for_function("window.entryEvents?.includes('started')")
+   assert page.evaluate('entryEvents')==['prepared','initialized','started'];assert page.locator('#old').count()==0
+   assert page.get_by_role('button',name='Run').is_hidden()
+   # Loading text follows real loader events and startup phases, then stays until the first update has run.
+   session="(await import('/app.js')).applicationSession"
+   assert page.evaluate(f"async()=>{session}.snapshot().loading")=='Building Family Room…'
+   texts=page.evaluate('loadingTexts');kinds=[t for t in texts if not t.startswith(('Loading ','Verifying '))]
+   assert texts[0]=='Loading game files…' and kinds[-3:]==['Preparing game resources…','Starting native application…','Building Family Room…'],texts
+   assert any(t.startswith('Loading breeds (file ') and ' MB (' in t for t in texts) and any(t.startswith('Verifying resource strings') for t in texts),texts
+   page.evaluate('window.fakeTick=1');page.wait_for_function(f"async()=>{session}.snapshot().loading===null")
+   assert page.locator('[aria-label="Petz game"]+div').evaluate('e=>getComputedStyle(e).display')=='none'
+   # File > Import From > Petz 5 Pet asks the page to pick a file (the menu itself is checked in the real game).
+   with page.expect_file_chooser() as chooser:page.evaluate('requestImport()')
+   chooser.value.set_files({'name':'Second.pet','mimeType':'application/octet-stream','buffer':fixture});page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for()
+   page.get_by_role('button',name='Save pets',exact=True).click();page.get_by_role('status').filter(has_text='Saved 1 pet in this browser.').wait_for()
+   count=len(requests);page.evaluate("window.failStop=true;window.dispatchEvent(new ErrorEvent('error',{error:Error('Runtime failure'),message:'Runtime failure'}))")
+   assert page.get_by_role('alert').is_visible();assert page.evaluate('entryEvents.at(-1)')=='stopped';assert len(requests)==count;assert page.evaluate("async()=>(await import('/app.js')).applicationSession.snapshot().error.message")=='Runtime failure'
+   page.close()
+   print('Application entry: native page import, Run overlay, loading progress, page-side import picker, real AudioContext activation, verified preload before initialization/start, and runtime-fault UI passed.')
   finally:browser.close()
 if __name__=='__main__':main()

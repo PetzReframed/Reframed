@@ -1,0 +1,174 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from './native-scene-candidate-query.js';
+import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
+import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
+import {createNativeCaseHostAdd} from './native-case-host-add.js';
+import {createNativeCaseSize} from './native-case-size.js';
+import {createNativeActorRemoval} from './native-actor-removal.js';
+import {createNativePetAreaExit} from './native-pet-area-exit.js';
+import {createNativeSpriteSpray} from './native-sprite-spray.js';
+import {isNativeCaseTable,NATIVE_CASE_TABLES} from './native-case-construction.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
+import {isNativeFootprintTable} from './native-footprint.js';
+import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
+import {NATIVE_HART_TABLES} from './native-hart-construction.js';
+import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
+import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
+import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
+import {nativeWeatherParticleKind} from './native-weather-particles.js';
+import {nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
+import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
+import {isNativeLairTable} from './native-family-room-lair.js';
+// Options > Cleanup, 4046b0 arm 404a2d..404aec: Get_g_Case 4e0950 into a
+// SpriteReference local, Case +2ec CleanUpPlaypen(1) 4e2f70, retire the local,
+// Sprite_CClo::NukeClot 4e6c20 on g_CClo (66ab98), a second Get_g_Case local,
+// Case +2f0 DestroyAllToys 4e31a0, retire it.
+//  - CleanUpPlaypen: the Area's pets (41b990, PetzMatch 5a76e0, flags 2) whose
+//    Host +3b64 casts Host->AlpoSprite (59430c) or that hold a sprite (+330c),
+//    and are not leaving (+3e0c), run ResetPet +918, last to first. The Area's
+//    toys (ToyzMatch 5b696c tests +20, flags 0x18) then get four passes, last to
+//    first: GetCaseable +144, GetCleanUpOrder +1c4 == pass and not
+//    GetIsInside(Case) +1bc go to Case Host +14 (MoveAlpoInside 4e2560, second
+//    argument 0); every toy whose GetAdjValue(2) +18c is 16 runs
+//    SetShouldIBeDeleted +6c(1) in every pass. With the argument set, every toy
+//    whose GetSaveable +178 is false runs +6c(1). Finally Case SetSize 4e2b90
+//    with its own +3c60 and the vector is freed (463fe0).
+//  - NukeClot: the Area's clothing (ClotMatch 5bac88 tests +24, flags 0) goes
+//    to CClo Host +14 (4e6510). g_CClo is not constructed here (null); the
+//    loop only dereferences it when a clothing sprite is present.
+//  - DestroyAllToys: the Case Host's own toys (4c0c90, ToyzMatch, flags 0)
+//    run +6c(1), first to last.
+// Every Alpo class here shares 4205b0 (+365d), 4206f0 (+3b98), 4206c0
+// (+3ac4[i]), 420680 (+366a), 4a7bb0 (GetIsInside), 420c90 (+1c8); +6c is
+// Alpo 4a85e0, Pet 4d3cd0 or Sprite_Spra 499cc0; +20 is 4cfdb0 for toys.
+const TOYZ_MATCH=Object.freeze({address:0x5b696c}),CLOT_MATCH=Object.freeze({address:0x5bac88}),SMART_OBJECT=Object.freeze({address:0x5a76d0});
+export const NATIVE_CASE_CLEANUP_PREDICATES=Object.freeze({toys:TOYZ_MATCH,clothing:CLOT_MATCH});
+export function createNativeCaseCleanup(world){
+ const fail=n=>{throw Error(`Native Case cleanup requires ${n}.`);},nil=x=>x===null||x===0||x===undefined,low=x=>(Number(x)&255)!==0;
+ const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
+ const global=n=>{if(world[n]===undefined)fail(n);return world[n];};
+ const pet=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
+ const toy=t=>nativeStarterToyKind(t)||nativeAdoptionBallKind(t)||nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||isNativeEnchantedBoxTable(t);
+ const other=t=>isNativeCaseTable(t)||t===NATIVE_DOOR_TABLES.root||isNativeLairTable(t)||nativeFamilyRoomBackgroundKind(t)||t===NATIVE_MOUSE_SPRITE_TABLES.root||t===NATIVE_BANNER_SPRITE_TABLES.root||t===NATIVE_HART_TABLES.root||isNativeFootprintTable(t)||nativeNurseryPropKind(t)||isNativeAdoptionSpriteTable(t)||nativeAdoptionBackgroundKind(t)||nativeWeatherParticleKind(t)||nativeWeatherSpriteKind(t)||[0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(t?.address);
+ const adjective=(s,i)=>s[`field${(0x3ac4+Math.imul(i,4)).toString(16)}`];
+ const links=createNativeReferenceLink(world);
+ function child(actor,slot,...args){
+  const t=actor.execution.field0,s=actor.execution;
+  if(world.invokeNativeCaseCleanupVirtual!==undefined)return call('invokeNativeCaseCleanupVirtual',actor,t,slot,...args);
+  const isPet=pet(t),isToy=toy(t);
+  if(isPet||isToy||other(t)){
+   if(slot===0x20)return isToy?1:0; //4cfdb0 / 4b2670
+   if(slot===0x24)return 0; //only Sprite_Clot_Flat/More answer 4cfdb0
+   if(slot===0x68)return s.flag1c8; //420c90
+   if(slot===0x1bc)return isInside(actor,args[0]); //4a7bb0
+   if(isToy){
+    if(slot===0x144)return s.flag365d; //4205b0
+    if(slot===0x1c4)return s.field3b98; //4206f0
+    if(slot===0x18c)return adjective(s,args[0]|0); //4206c0
+    if(slot===0x178)return s.flag366a; //420680
+    if(slot===0x6c)return nativeFamilyRoomToyKind(t)==='spra'?createNativeSpriteSpray(world).setDeleted(actor,...args):createNativeActorRemoval(world).removeAlpo(actor,...args); //499cc0 / 4a85e0
+   }
+   if(isPet&&slot===0x918)return createNativePetAreaExit(world).exit(actor); //57e600
+  }
+  return call('invokeUnknownNativeCaseCleanupVirtual',actor,t,slot,...args);
+ }
+ const cast=(actor,host,type)=>call('castNativeHost',actor,host,type); //59430c(host,0,Host,type,0)
+ // AlpoSprite::GetIsInside 4a7bb0: false inside an Area; true when the holding
+ // sprite is the argument; otherwise the holder answers. A Host that is neither
+ // an Area nor an AlpoSprite dereferences null at 4a7c4a, as the original does.
+ function isInside(actor,sprite){
+  const s=actor.execution;
+  if(!nil(s.field3b64)&&!nil(cast(actor,s.field3b64,'Area')))return 0;
+  const holder=nil(s.field3b64)?null:cast(actor,s.field3b64,'AlpoSprite');
+  if((holder??0)===sprite)return 1;
+  if(nil(holder))fail('a holding AlpoSprite (the original dereferences null at 4a7c4a)');
+  return child(holder,0x1bc,sprite);
+ }
+ // Match::ScreenAlpo 4c9350 for ToyzMatch (+14 4c1c50 -> +20) and ClotMatch
+ // (+14 4e6df0 -> +24); PetzMatch stays with the shared query.
+ function screen(filter,table,slot,actor){
+  if(slot!==0xc||(table!==TOYZ_MATCH&&table!==CLOT_MATCH))return call('invokeNativeSceneCandidatePredicate',filter,table,slot,actor);
+  if(nil(actor)||low(child(actor,0x68)))return null;
+  const test=low(child(actor,table===TOYZ_MATCH?0x20:0x24));
+  return (filter.fieldc===2?!test:test)?actor:null;
+ }
+ const query=createNativeSceneCandidateQuery(new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return screen;const x=o[k];return typeof x==='function'?x.bind(world):x;}}));
+ const heapOf=p=>nativeRuntimeMemoryFor(p)??fail('shared vector storage');
+ const at=(vector,i)=>heapOf(vector.field0).readPointer(vector.field0,i*4);
+ function vector(){ //463ff0(0)
+  const raw=call('allocateNativePetConstruction',1);
+  if(nil(raw)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native Case cleanup vector allocation failed.'),{nativeCode:e.code});}
+  return{field0:raw,field4:0,field8:0};
+ }
+ const release=v=>{if(!nil(v.field0))call('freeNativePetConstruction',v.field0);}; //463fe0
+ const match=table=>{const p={field0:table,fieldc:0};p.field4=p;p.field8=p;return p;};
+ const retire=p=>{p.field0=SMART_OBJECT;while(p.field4!==p)links.unlink(p.field4);p.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(p);}; //XSmartObject, then XDLink::Detach
+ const caseHost=actor=>actor.execution.field3430;
+ const moveInside=(host,sprite)=>{if(world.moveNativeAlpoInsideCase4e2560!==undefined)return call('moveNativeAlpoInsideCase4e2560',host,sprite,0);if(host.field0!==NATIVE_CASE_TABLES.host)fail('Sprite_Case Host +14');return createNativeCaseHostAdd(world).add(host,sprite,0);}; //4e2560
+ // Sprite_Case::CleanUpPlaypen 4e2f70.
+ function cleanUpPlaypen(caseActor,all){
+  const v=vector();
+  try{
+   const pets=match(NATIVE_PET_SCENE_PREDICATE);query.query(global('global66a820'),v,pets,2,0);retire(pets);
+   for(let i=v.field4-1;i>=0;i--){
+    const actor=at(v,i),s=actor.execution;
+    const held=!nil(s.field3b64)&&!nil(cast(actor,s.field3b64,'AlpoSprite'));
+    if((held||!nil(s.field330c))&&!low(s.flag3e0c))child(actor,0x918);
+   }
+   const toys=match(TOYZ_MATCH);query.query(global('global66a820'),v,toys,0x18,0);retire(toys);
+   for(let pass=0;pass<4;pass++)for(let i=v.field4-1;i>=0;i--){
+    const actor=at(v,i);
+    if(low(child(actor,0x144))&&(child(actor,0x1c4)|0)===pass&&!low(child(actor,0x1bc,caseActor)))moveInside(caseHost(caseActor),actor);
+    if((child(at(v,i),0x18c,2)|0)===16)child(at(v,i),0x6c,1);
+   }
+   if(low(all))for(let i=v.field4-1;i>=0;i--){const actor=at(v,i);if(!low(child(actor,0x178)))child(actor,0x6c,1);}
+   if(world.setNativeCaseSize4e2b90!==undefined)call('setNativeCaseSize4e2b90',caseActor,caseActor.execution.field3c60);else createNativeCaseSize(world).size(caseActor,caseActor.execution.field3c60);
+  }catch(error){if(Number.isInteger(error?.nativeCode))release(v);throw error;}
+  release(v);
+ }
+ // Sprite_Case::DestroyAllToys 4e31a0.
+ function destroyAllToys(caseActor){
+  const v=vector();
+  try{
+   const toys=match(TOYZ_MATCH);query.enumerate(caseHost(caseActor),v,toys,0);retire(toys);
+   for(let i=0;i<v.field4;i++)child(at(v,i),0x6c,1);
+  }catch(error){if(Number.isInteger(error?.nativeCode))release(v);throw error;}
+  release(v);
+ }
+ // Sprite_CClo::NukeClot 4e6c20; the CClo Host +14 (4e6510) is not recovered.
+ function nukeClot(clothingCase){
+  const v=vector();
+  try{
+   const clothes=match(CLOT_MATCH);query.query(global('global66a820'),v,clothes,8,0);retire(clothes);
+   for(let i=0;i<v.field4;i++){if(nil(clothingCase))fail('g_CClo (NukeClot dereferences its null receiver at 4e6ceb)');call('invokeNativeClothingCaseHostVirtual',clothingCase.execution.field3430,0x14,at(v,i),0);}
+  }catch(error){if(Number.isInteger(error?.nativeCode))release(v);throw error;}
+  release(v);
+ }
+ function caseVirtual(caseActor,slot,...args){
+  const t=caseActor.execution.field0;
+  if(!isNativeCaseTable(t))return call('invokeUnknownNativeCaseCleanupVirtual',caseActor,t,slot,...args);
+  if(slot===0x2ec)return cleanUpPlaypen(caseActor,...args);
+  if(slot===0x2f0)return destroyAllToys(caseActor);
+  fail(`Sprite_Case slot 0x${slot.toString(16)}`);
+ }
+ // 4046b0 0x4e2e arm (404a2d..404aec).
+ function command(){
+  const references=createNativePetStartupWorldReferences(world);
+  let local=references.caseReference();
+  try{caseVirtual(local.fieldc,0x2ec,1);}catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(local,0);throw error;}
+  links.destroy(local,0);
+  nukeClot(global('global66ab98'));
+  local=references.caseReference();
+  try{caseVirtual(local.fieldc,0x2f0);}catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(local,0);throw error;}
+  links.destroy(local,0);
+  return 1;
+ }
+ return{command,cleanUpPlaypen,destroyAllToys,nukeClot,isInside,invoke:child};
+}

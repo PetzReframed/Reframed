@@ -55,15 +55,17 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
  // Pose renders run only in idle time. An idle probe records the last moment
  // the worker was idle, so an update's cost is the time from then to its
  // presentation. Pets are rendered at 1/3 and 2/3 only while the 50 ms update
- // interval leaves room for the measured render cost; capture of drawing state
- // is switched on for the next update only when that holds.
+ // interval leaves room for the render cost, estimated from the pets' own
+ // native Ballz draws (measured every update, so renders resume as soon as
+ // draws get faster); capture of drawing state is switched on for the next
+ // update only when that holds.
  function presenter({interpolation='pose',now=()=>performance.now()}={}){
   const visibles=new Map(),pending=new Set(),UPDATE=50,SAFETY=6;
   // phases: in-between frames per update for the selected frame rate (none at 20).
-  let scheduled=false,capture=null,poses=null,frame=0,idleAt=now(),renderCost=null,phases=browserFramePhases(60);
+  let scheduled=false,capture=null,poses=null,frame=0,idleAt=now(),phases=browserFramePhases(60);
   function idle(){idleAt=now();setTimeout(idle,2);}
   function plan(busy,backing){
-   const budget=UPDATE-busy-SAFETY,cost=renderCost??20,actors=poses.drawnActors(),renders=phases.length*cost;
+   const budget=UPDATE-busy-SAFETY,cost=poses.drawCost()??20,actors=poses.drawnActors(),renders=phases.length*cost;
    poses.setCapturing(phases.length>0&&budget>=renders);
    const offset=capture?.offset(backing);if(!offset||!phases.length||budget<renders)return [];
    return actors.filter(actor=>poses.continuous(actor)).map(actor=>({actor,current:poses.current(actor)}))
@@ -76,8 +78,8 @@ export function createBrowserWorkerCanvases({send,sendPoses=()=>{}}){
    for(const {actor,current,dx,dy} of planned){
     const rendered=[];
     for(const t of phases){
-     if(now()+(renderCost??20)>deadline)break;
-     const started=now(),output=poses.render(actor,t);renderCost=renderCost===null?now()-started:renderCost*0.8+(now()-started)*0.2;
+     if(now()+(poses.drawCost()??20)>deadline)break;
+     const output=poses.render(actor,t);
      if(output)rendered.push({t,x:output.left+dx,y:output.top+dy,width:output.width,height:output.height,pixels:output.pixels,mask:output.mask});
     }
     if(rendered.length===phases.length)pets.push({erase:{x:current.left+dx,y:current.top+dy,width:current.width,height:current.height,under:current.under,native:current.native},poses:rendered});

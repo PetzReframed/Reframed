@@ -18,11 +18,14 @@ async function create({buffer,roots,uiConfiguration,storageNamespace,frameRate:f
  const {container,optionStorage,audioContext,viewport}=bridge;
  // The menu changes the frame rate here; the page persists it and presents with it.
  const frameRate=createBrowserFrameRateSetting({defaultFps:fps});frameRate.subscribe(value=>post({k:'frameRate',v:value}));
- const [{createBrowserNativeApplication},payload,petStorage]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload(),openBrowserNativePetStorage()]);
+ const [{createBrowserNativeApplication},payload,petStorage]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:progress=>post({k:'progress',v:progress})}),openBrowserNativePetStorage()]);
+ post({k:'progress',v:{stage:'prepare'}});
  application=await createBrowserNativeApplication({uiConfiguration,payload,container,optionStorage,audioContext,petStorage,storageNamespace,frameRate,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
   viewport:()=>viewport(),
   onFailure:error=>{publishSnapshot();post({k:'failure',e:failure(error)});},
-  onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});}});
+  onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
+  // File > Import From > Petz 5 Pet (port): the page owns the file picker.
+  onImportRequest:()=>post({k:'importPet'})});
  // Same inspection surface as the page's applicationSession.runtime (owners).
  self.nativeApplicationRuntime=application;
  snapshotTimer=setInterval(publishSnapshot,50);

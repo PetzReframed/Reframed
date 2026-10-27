@@ -45,9 +45,7 @@ WEB_ROOT = Path(__file__).resolve().parent.parent / "web"
 PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
 PET_SAMPLES = {"chip": "Chip.pet", "jester": "Jester.pet"}
 STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charset=utf-8"),
-          "/prototype-ui-availability.js": ("prototype-ui-availability.js", "text/javascript; charset=utf-8"),"/": ("index.html", "text/html; charset=utf-8"),
-          "/original": ("index.html", "text/html; charset=utf-8"),
-          "/prototype-app.js": ("prototype-app.js", "text/javascript; charset=utf-8"),
+          "/": ("index.html", "text/html; charset=utf-8"),
           "/native-application-page.js": ("native-application-page.js", "text/javascript; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/browser-file-library.js": ("browser-file-library.js", "text/javascript; charset=utf-8"),
@@ -320,6 +318,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-plan-adoption-kit-faceoff.js": ("native-plan-adoption-kit-faceoff.js", "text/javascript; charset=utf-8"),
           "/native-plan-nudged.js": ("native-plan-nudged.js", "text/javascript; charset=utf-8"),
           "/native-plan-capture-sprite.js": ("native-plan-capture-sprite.js", "text/javascript; charset=utf-8"),
+          "/native-general-options.js": ("native-general-options.js", "text/javascript; charset=utf-8"),
+          "/native-screen-saver-options.js": ("native-screen-saver-options.js", "text/javascript; charset=utf-8"),
           "/native-personality-peer-departure.js": ("native-personality-peer-departure.js", "text/javascript; charset=utf-8"),
           "/native-relationship-identity-rows.js": ("native-relationship-identity-rows.js", "text/javascript; charset=utf-8"),
           "/native-plan-hairball.js": ("native-plan-hairball.js", "text/javascript; charset=utf-8"),
@@ -817,6 +817,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-case-geometry.js": ("native-case-geometry.js", "text/javascript; charset=utf-8"),
           "/native-case-options.js": ("native-case-options.js", "text/javascript; charset=utf-8"),
           "/native-case-host-add.js": ("native-case-host-add.js", "text/javascript; charset=utf-8"),
+          "/native-case-cleanup.js": ("native-case-cleanup.js", "text/javascript; charset=utf-8"),
           "/native-case-initialization.js": ("native-case-initialization.js", "text/javascript; charset=utf-8"),
           "/native-case-startup.js": ("native-case-startup.js", "text/javascript; charset=utf-8"),
           "/native-case-toy-resource-inventory.js": ("native-case-toy-resource-inventory.js", "text/javascript; charset=utf-8"),
@@ -900,6 +901,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/browser-frame-presenter.js": ("browser-frame-presenter.js", "text/javascript; charset=utf-8"),
           "/browser-frame-rate-setting.js": ("browser-frame-rate-setting.js", "text/javascript; charset=utf-8"),
           "/native-palette-spans.js": ("native-palette-spans.js", "text/javascript; charset=utf-8"),
+          "/native-draw-spans.js": ("native-draw-spans.js", "text/javascript; charset=utf-8"),
           "/browser-remote-channel.js": ("browser-remote-channel.js", "text/javascript; charset=utf-8"),
           "/browser-frame-motion.js": ("browser-frame-motion.js", "text/javascript; charset=utf-8"),
           "/browser-ballz-pose-frames.js": ("browser-ballz-pose-frames.js", "text/javascript; charset=utf-8"),
@@ -1300,13 +1302,10 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/pet-willingness.js": ("pet-willingness.js", "text/javascript; charset=utf-8"),
           "/sprite-relationships.js": ("sprite-relationships.js", "text/javascript; charset=utf-8"),
           "/native-goals.js": ("native-goals.js", "text/javascript; charset=utf-8"),
-          "/original-pet.js": ("original-pet.js", "text/javascript; charset=utf-8"),
           "/tests/pet-save": (WEB_ROOT.parent / "tests" / "pet-save.html", "text/html; charset=utf-8"),
           "/tests/pet-save.test.js": (WEB_ROOT.parent / "tests" / "pet-save.test.js", "text/javascript; charset=utf-8"),
           "/tests/breed-file": (WEB_ROOT.parent / "tests" / "breed-file.html", "text/html; charset=utf-8"),
           "/tests/breed-file.test.js": (WEB_ROOT.parent / "tests" / "breed-file.test.js", "text/javascript; charset=utf-8"),
-          "/tests/original-pet": (WEB_ROOT.parent / "tests" / "original-pet.html", "text/html; charset=utf-8"),
-          "/tests/original-pet.test.js": (WEB_ROOT.parent / "tests" / "original-pet.test.js", "text/javascript; charset=utf-8"),
           "/script-vm.js": ("script-vm.js", "text/javascript; charset=utf-8"),
           "/transitions.js": ("transitions.js", "text/javascript; charset=utf-8"),
           "/tests/scripts": (WEB_ROOT.parent / "tests" / "scripts.html", "text/html; charset=utf-8"),
@@ -1537,11 +1536,15 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
             try:
                 if parsed.path == "/api/runtime-config":
                     self.send_json(200, runtime_config)
+                elif parsed.path == "/" and {("runtime", "prototype"), ("view", "workbench")} & {
+                        (key, value) for key, values in parse_qs(parsed.query).items() for value in values}:
+                    # The game page has no prototype or workbench mode.
+                    self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
                 elif parsed.path in STATIC:
                     filename, content_type = STATIC[parsed.path]
                     self.send_data(200, (WEB_ROOT / filename).read_bytes(), content_type)
                 elif parsed.path == "/api/health":
-                    self.send_json(200, {"status": "ok", "mode": "native-browser-prototype"})
+                    self.send_json(200, {"status": "ok", "mode": "native-browser"})
                 elif parsed.path == "/api/catalog":
                     self.send_json(200, store.catalog())
                 elif parsed.path == "/api/ui/toolbox":
@@ -1888,7 +1891,7 @@ def main() -> None:
         server = PetzHTTPServer(("127.0.0.1", args.port), handler_for(store, audio_root, texture_root,
                                                                  font_packet_path=font_packet_path))
     except (OSError, AssetError, ValueError) as exc:
-        parser.exit(1, f"Cannot start Petz prototype: {exc}\n")
+        parser.exit(1, f"Cannot start Petz server: {exc}\n")
     LOG.info("Assets: %s (%s)", store.root, "original-install research mode" if args.game_dir else "project-local")
     LOG.info("Open http://127.0.0.1:%s in Edge.", args.port)
     try:

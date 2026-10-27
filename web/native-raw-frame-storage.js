@@ -9,6 +9,11 @@
 // the input to a BDT frame boundary, or supply the full scratch allocation.
 // Fields accept safe integer Numbers and wrap to their native widths. Array
 // row replacement copies values through existing aliases (never rebinds them).
+//
+// nativeRawFrameStorageData(frame) returns {bytes, data, ballCount} for a frame
+// built here, whose frozen fields read and write exactly those bytes, else null.
+const storages = new WeakMap();
+export function nativeRawFrameStorageData(frame) { return storages.get(frame) ?? null; }
 export function createNativeRawFrameStorage(bytes, ballCount) {
   if (!(bytes instanceof Uint8Array)) {
     throw new TypeError("Native raw frame storage requires Uint8Array bytes.");
@@ -83,5 +88,6 @@ export function createNativeRawFrameStorage(bytes, ballCount) {
   field(frame, "fieldc", 12, "Uint16");
   field(frame, "sizeChangeCount", trailer, "Int16");
   Object.defineProperty(frame, "bytes", { value: bytes });
+  storages.set(frame, { bytes, data, ballCount });
   return Object.freeze(frame);
 }

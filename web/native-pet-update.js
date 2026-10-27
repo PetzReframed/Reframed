@@ -88,8 +88,8 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
       // Held-sprite +18c is AlpoSprite::GetAdjValue (4206c0) for pets, toys, props and the
       // brush alike; social objects reads the live adjective DWORD and keeps unknown classes explicit.
       if(name==='getPetUpdateTargetAdjective'&&args[0]?.execution)return createNativePetSocialObjects(world).actorVirtual(args[0],args[0].execution.field0,0x18c,args[1]);
-      // A carried Milk Bottle, Bone, Stick or Tug Toy is EdibleSprite: its +2f0 is AlignToPet 4ecc30.
-      if(name==='updatePetCarriedSprite'&&['milk','bone','stick','tug'].includes(nativeStarterToyKind(args[0]?.execution?.field0)))return createNativeEdibleToyClicks(world,createNativeToyUpdateVirtuals(world)).alignToPet(args[0],actor,...args.slice(1));
+      // A carried Milk Bottle, Bone, Stick, Tug Toy or Auto-Rolling Ball is ToySprite3D: its +2f0 is AlignToPet 4ecc30 (call 4d326e).
+      if(name==='updatePetCarriedSprite'&&['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(args[0]?.execution?.field0)))return createNativeEdibleToyClicks(world,createNativeToyUpdateVirtuals(world)).alignToPet(args[0],actor,...args.slice(1));
       fail(name);
     }
     const result = world[name](actor, ...args);

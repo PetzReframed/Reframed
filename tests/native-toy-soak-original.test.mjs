@@ -134,7 +134,7 @@ async function soak(context,species,batch,updates){
    }
   }catch(error){failure=error;}
   // Observation: each pet's top goal/plan with its two targets, and who holds each toy.
-  const label=a=>a===null||a===undefined||a===0?'-':toys.get(a)??pets.get(a)??(a===cursor?'cursor':a===world.global66acf8?'empty':a?.execution?.field0?.module?.container?.replace(/^.*\/|\.toy$/g,'')??(isNativeBreedVtable(a?.execution?.field0)?'pet':'other'));
+  const label=a=>a===null||a===undefined||a===0?'-':toys.get(a)??pets.get(a)??(a===cursor?'cursor':a===world.global66acf8?'empty':isNativeBreedVtable(a?.execution?.field0)?'other pet':a?.execution?.field0?.module?.container?.replace(/^.*\/|\.toy$/g,'')??'other');
   const goals=new Map(),holds=new Map(),trace=[];
   const count=(map,key)=>map.set(key,(map.get(key)??0)+1);
   if(!failure)try{for(;ticks<updates;ticks++){

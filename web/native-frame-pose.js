@@ -1,6 +1,73 @@
 import { NATIVE_HEAD_FLAGS } from "./native-base-ball-sizes.js";
 import { rotateNativeAddedOffset, rotateHeadPoint, nativeActorTilt } from "./texture-orientation.js";
 import { nativeLnzAddedDefinition, nativeLnzProjectionDefinition } from "./native-lnz-added-storage.js";
+import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
+import { nativeCartesianRecordData } from "./native-cartesian-buffers.js";
+
+// Validated raw paths for the added-ball and head loops. For the canonical
+// Ballz receiver, frame and Cartesian record storage, the receiver members,
+// field544, the parameter record and its arrays are read once per loop after
+// validation; points, rotations and trailing bytes are read and written
+// through the record DataView in the checked loop's order. The loops write
+// only that record storage, which must be disjoint from every hoisted cell.
+// A failed validation runs the checked loop, which raises its errors as before.
+const disjoint = (a, b) => a.buffer !== b.buffer || a.byteOffset + a.byteLength <= b.byteOffset ||
+  b.byteOffset + b.byteLength <= a.byteOffset;
+const RAW_FRAME = ["field544"], RAW_HEADER = ["points"];
+const RAW_ADDED = ["field150", "field10c0", "field9cc", "field7b38", "field184"], RAW_HEAD = ["field150", "field9cc", "field184"];
+function rawRecords(node, frame, names) {
+  if (!(node instanceof Uint8Array) || !(frame instanceof Uint8Array) || !nativeBallzAccessorsIntact(node, names) ||
+      !nativeBallzAccessorsIntact(frame, RAW_FRAME)) return null;
+  const header = frame.field544;
+  if (!nativeBallzAccessorsIntact(header, RAW_HEADER)) return null;
+  const points = header.points, data = nativeCartesianRecordData(points), own = node.field184;
+  if (!data || !own || typeof own !== "object" || Array.isArray(own) || !(own.backing instanceof Uint8Array)) return null;
+  const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  if (!disjoint(bytes, node) || !disjoint(bytes, frame) || !disjoint(bytes, own.backing)) return null;
+  const base = node.field150, activity = node.field9cc;
+  if (!Number.isInteger(base) || !(activity instanceof Int32Array)) return null;
+  return { data, count: points.length, own, base, activity };
+}
+function rawAdded(node, frame) {
+  try {
+    const raw = rawRecords(node, frame, RAW_ADDED);
+    if (!raw) return null;
+    const { count, own, base, activity } = raw, added = node.field10c0, offsets = node.field7b38, definitions = own.field15110;
+    if (!Number.isInteger(added) || !Array.isArray(offsets) || !(definitions instanceof Int32Array)) return null;
+    for (let index = 0; index < added; index++) {
+      const ball = (base + index) | 0;
+      if (ball < 0 || ball >= count || index >= activity.length) return null;
+      if (activity[index] <= 0) continue;
+      if (index * 14 >= definitions.length) return null;
+      const parent = definitions[index * 14];
+      if (parent < 0 || parent >= count || index >= offsets.length) return null;
+      const row = offsets[index];
+      if (!(row instanceof Int32Array) || row.length < 3) return null;
+    }
+    return { ...raw, added, offsets, definitions };
+  } catch {
+    return null;
+  }
+}
+function rawHead(node, frame, capturedCount) {
+  try {
+    const raw = rawRecords(node, frame, RAW_HEAD);
+    if (!raw) return null;
+    const { count, own, base, activity } = raw, areas = own.field74, pivot = own.field87c;
+    if (!(areas instanceof Int32Array) || !Number.isInteger(pivot) || pivot < 0 || pivot >= count) return null;
+    for (let ball = 0; ball < capturedCount; ball++) {
+      if (ball >= areas.length) return null;
+      const area = areas[ball];
+      if (area < 0 || area >= NATIVE_HEAD_FLAGS.length) return null;
+      if (!NATIVE_HEAD_FLAGS[area]) continue;
+      if (ball >= base && (ball - base >= activity.length)) return null;
+      if (ball >= count) return null;
+    }
+    return { ...raw, areas, pivot };
+  } catch {
+    return null;
+  }
+}
 
 // GetCartesianCoordinates [4566d4,456a8f): after species modifications, before sizing.
 // Petz 5.exe SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -47,7 +114,32 @@ export function createNativeFramePose(actor, world) {
     apply(nodeKey, state, frame, rawFrame, capturedCount) {
       const node = object(world.getRawFrameNode(actor, nodeKey), "live receiver");
       integer(capturedCount, "captured count");
-      for (let added = 0; added < integer(node.field10c0, "added count"); added++) {
+      const addedRaw = rawAdded(node, frame);
+      if (addedRaw) {
+        const { data, base, activity, added: addedCount, offsets, definitions } = addedRaw;
+        for (let added = 0; added < addedCount; added++) {
+          const ball = (base + added) | 0, at = ball * 10;
+          if (activity[added] <= 0) {
+            data.setInt16(at + 4, 0x5000, true); data.setInt16(at + 2, 0x5000, true); data.setInt16(at, 0x5000, true);
+            continue;
+          }
+          const parent = definitions[added * 14], from = parent * 10;
+          const x = data.getInt16(from, true), y = data.getInt16(from + 2, true);
+          data.setInt16(at, x, true); data.setInt16(at + 2, y, true);
+          const z = data.getInt16(from + 4, true), r0 = data.getInt8(from + 6), r1 = data.getInt8(from + 7);
+          data.setInt16(at + 4, z, true);
+          data.setUint8(at + 6, r0); data.setUint8(at + 7, r1);
+          const r2 = data.getInt8(from + 8), tail = data.getUint8(from + 9);
+          data.setUint8(at + 8, r2); data.setUint8(at + 9, tail);
+          const row = offsets[added], ox = row[0];
+          if (ox !== 0 || row[1] !== 0 || row[2] !== 0) {
+            const oy = row[1], oz = row[2];
+            const roll = data.getInt8(from + 6), pitch = data.getInt8(from + 8), yaw = data.getInt8(from + 7);
+            const transformed = rotateNativeAddedOffset([ox, oy, oz], [roll, yaw, pitch]);
+            for (let axis = 0; axis < 3; axis++) data.setInt16(at + axis * 2, short(data.getInt16(at + axis * 2, true) + transformed[axis]), true);
+          }
+        }
+      } else for (let added = 0; added < integer(node.field10c0, "added count"); added++) {
         const ball = (integer(node.field150, "base count") + added) | 0;
         const header = object(frame.field544, "field544"), destination = point(header, ball);
         if (integer(item(node.field9cc, added, "activity"), "activity") <= 0) {
@@ -96,7 +188,18 @@ export function createNativeFramePose(actor, world) {
           own = params(node);
         }
       }
-      for (let ball = 0; ball < capturedCount; ball++) {
+      const headRaw = rawHead(node, frame, capturedCount);
+      if (headRaw) {
+        const { data, base, activity, areas, pivot } = headRaw, at = pivot * 10;
+        for (let ball = 0; ball < capturedCount; ball++) {
+          if (!NATIVE_HEAD_FLAGS[areas[ball]]) continue;
+          if (ball >= base && activity[ball - base] <= 0) continue;
+          const from = ball * 10;
+          const coordinates = [data.getInt16(from, true), data.getInt16(from + 2, true), data.getInt16(from + 4, true)];
+          const transformed = headRotation(state, coordinates, [data.getInt16(at, true), data.getInt16(at + 2, true), data.getInt16(at + 4, true)]);
+          for (let axis = 0; axis < 3; axis++) data.setInt16(from + axis * 2, short(transformed[axis]), true);
+        }
+      } else for (let ball = 0; ball < capturedCount; ball++) {
         const area = integer(item(params(node).field74, ball, "body areas"), "body area");
         if (!item(NATIVE_HEAD_FLAGS, area, "head flags")) continue;
         const base = integer(node.field150, "base count");

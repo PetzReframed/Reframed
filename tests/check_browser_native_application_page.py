@@ -1,14 +1,22 @@
-"""Actual page Start/Intro/20 ticks using the prepared bundle and production CSP.
+"""Actual page Run/Intro/20 ticks using the prepared bundle and production CSP.
+Loading text in the game frame must follow the loader and startup phases and
+be gone once the game plays.
 --skip-pregame serves PETZ_SKIP_PREGAME=true and gives the page no input.
 --worker opens the default worker runtime; otherwise ?runtime=main.
---fps N serves PETZ_FPS=N, then checks Options > Frame Rate and switches it live."""
-import json,sys,threading,time
+--fps N serves PETZ_FPS=N, then checks Options > Frame Rate and switches it live.
+--import-pet imports a temporary copy of a sample pet through the port's
+File > Import From > Petz 5 Pet (.pet)... item and checks the stored copy."""
+import json,shutil,sys,tempfile,threading,time
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 
-def main(skip=False,worker=False,fps=None):
- base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'allowPrototype':True,'skipPregame':skip,'fps':fps or 60})
+SAMPLE_PET=Path(__file__).parents[1]/'local'/'pet-samples'/'Chip.pet'
+LOADING_TEXTS="""()=>{window.loadingTexts=[];new MutationObserver(()=>{const text=document.querySelector('[aria-label="Petz game"]+div [role=status]');if(text&&!text.hidden&&loadingTexts.at(-1)!==text.textContent)loadingTexts.push(text.textContent);}).observe(document,{subtree:true,childList:true,characterData:true,attributes:true});}"""
+
+def main(skip=False,worker=False,fps=None,import_pet=False):
+ base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':skip,'fps':fps or 60})
  class Handler(base):
   def log_message(self,*args):pass
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();origin=f'http://127.0.0.1:{server.server_port}'
@@ -17,9 +25,10 @@ def main(skip=False,worker=False,fps=None):
    browser=p.chromium.launch(channel='msedge',headless=True)
    try:
     page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(str(e)));page.on('requestfailed',lambda r:(failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
+    page.add_init_script(f'({LOADING_TEXTS})()')
     response=page.goto(origin+('/' if worker else '/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
     page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
-    if not skip:page.get_by_role('button',name='Start game',exact=True).click()
+    if not skip:page.get_by_role('button',name='Run',exact=True).click()
     else:page.evaluate("()=>{window.seenDialogs=[];new MutationObserver(()=>{for(const d of document.querySelectorAll('[role=dialog]'))if(d.dataset.nativeDialogId&&!seenDialogs.includes(d.dataset.nativeDialogId))seenDialogs.push(d.dataset.nativeDialogId);}).observe(document.body,{childList:true,subtree:true});}")
     deadline=time.monotonic()+240;intro=[];offline=[];blocked=False;playing=None;result=None
     def block(route):offline.append(route.request.url);route.abort()
@@ -48,7 +57,7 @@ def main(skip=False,worker=False,fps=None):
     assert app['stack']=={'frames':0,'bytes':0} and app['display']['leases']==0,app
     assert app['messages']['timers']==0 and not app['messages']['faulted'],app
     assert intro==['2006','2007'],intro;assert not offline,offline;assert not errors,errors;assert not failures,failures
-    assert not any(url.endswith('/prototype-app.js') or url.endswith('/simulation-clock.js') for url in requests),requests
+    assert not any(url.endswith('/simulation-clock.js') for url in requests),requests
     frame_rate=None
     if fps:
      # Port setting: the current rate is checked; another one applies at once and is kept per browser.
@@ -61,11 +70,26 @@ def main(skip=False,worker=False,fps=None):
      stored=page.evaluate("()=>localStorage.getItem('petz-port.frame-rate')");assert stored==str(other),stored
      items=rates();assert items.nth((20,40,60).index(other)).get_attribute('aria-checked')=='true';page.keyboard.press('Escape')
      frame_rate={'default':fps,'switchedTo':other}
+    texts=page.evaluate('loadingTexts');phases=[t for t in texts if not t.startswith(('Loading ','Verifying '))]
+    assert phases[-3:]==['Preparing game resources…','Starting native application…',f"Building {app['scene']}…"],texts
+    assert any(t.startswith('Loading resource data (file ') and ' MB (' in t for t in texts) and any(t.startswith('Verifying resource data') for t in texts),texts
+    assert page.evaluate('()=>entryModule.applicationSession.snapshot().loading') is None
+    imported=None
+    if import_pet:
+     # Port item: the worker's menu asks the page, which opens the file picker and stores the pet.
+     with tempfile.TemporaryDirectory() as folder:
+      copy=Path(folder)/'ImportedSample.pet';shutil.copyfile(SAMPLE_PET,copy)
+      page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click();page.locator('[data-ui-control="menu.file.import_from"]').click()
+      item=page.locator('[data-port-command="import-pet"]');assert item.get_attribute('data-ui-command')=='61100' and item.inner_text()=='Petz 5 Pet (.pet)...'
+      with page.expect_file_chooser() as chooser:item.click()
+      chooser.value.set_files(str(copy));page.get_by_role('status').filter(has_text='Pet imported. Reload this page').wait_for()
+      stored=page.evaluate("""async name=>{const storage=await (await import('/browser-native-pet-storage.js')).openBrowserNativePetStorage();try{return (await storage.loadFiles()).filter(f=>f.name===name).map(f=>f.bytes.length);}finally{storage.close();}}""",copy.name)
+      assert stored==[copy.stat().st_size],stored;imported={'name':copy.name,'bytes':stored[0]}
     canvas=page.evaluate("()=>{const c=document.querySelector('[role=menubar]').parentElement.querySelector('canvas');const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);return{width:c.width,height:c.height,colors:colors.size};}")
     assert canvas['colors']>1,canvas
-    print(json.dumps({'application':app,'canvas':canvas,'introPages':intro,'offlineRequests':offline,'observedPlayingSeconds':None if playing is None else time.monotonic()-playing,'skipPregame':skip,'frameRate':frame_rate}),flush=True)
+    print(json.dumps({'application':app,'canvas':canvas,'loadingPhases':phases,'loadingTexts':len(texts),'importedPet':imported,'introPages':intro,'offlineRequests':offline,'observedPlayingSeconds':None if playing is None else time.monotonic()-playing,'skipPregame':skip,'frameRate':frame_rate}),flush=True)
    finally:browser.close()
  finally:server.shutdown();server.server_close()
 if __name__=='__main__':
  args=sys.argv[1:];fps=int(args[args.index('--fps')+1]) if '--fps' in args else None
- main('--skip-pregame' in args,'--worker' in args,fps)
+ main('--skip-pregame' in args,'--worker' in args,fps,'--import-pet' in args)
