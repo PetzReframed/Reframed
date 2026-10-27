@@ -56,6 +56,7 @@ import {createNativePetState20} from './native-pet-state20.js';
 import {createNativePetState26} from './native-pet-state26.js';
 import {createNativePetState59} from './native-pet-state59.js';
 import {createNativePetState9} from './native-pet-state9.js';
+import {createNativePetState10} from './native-pet-state10.js';
 import {createNativePetTugEndStates} from './native-pet-state-tug-ends.js';
 import {createNativePetState46} from './native-pet-state46.js';
 import {createNativePetState64} from './native-pet-state64.js';
@@ -171,6 +172,7 @@ export function createNativePetStateDispatch(world) {
     if(descriptor.field0?.address===0x5bdedc)return yield* executeStateTask(createNativePetState71(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf784)return yield* executeStateTask(createNativePetState59(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5be168)return yield* executeStateTask(createNativePetState9(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5be178)return yield* executeStateTask(createNativePetState10(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf7a4)return yield* executeStateTask(createNativePetTugEndStates(world),'execute56',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf774)return yield* executeStateTask(createNativePetTugEndStates(world),'execute58',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf794)return yield* executeStateTask(createNativePetTugEndStates(world),'execute60',owner,enter,exit);

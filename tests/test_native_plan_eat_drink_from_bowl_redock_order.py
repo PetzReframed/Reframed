@@ -13,8 +13,10 @@ import pefile
 # dock reaches phase 7, which jumps back to phase 0 through GoalManager +68
 # without +2e0, and the re-approach does not write +3b8c either. The original
 # therefore keeps the behind-the-bowl order while the pet walks up again, and
-# Alpo::DoPhysics shoves the bowl. This pins that original defect; the port's
-# phase 7 clears its own order (bug-fixes.md, tests/native-plan-batch-h.test.mjs).
+# Alpo::DoPhysics shoves the bowl. Phase 4 also sets the order before the dock
+# walk, while the pet may still stand in front of the bowl. This pins that
+# original defect; the port applies the order once docked (phase 8) and clears
+# its own order on re-approach (bug-fixes.md, tests/native-plan-batch-h.test.mjs).
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'), 'original executable required')
 class EatDrinkFromBowlRedockOrderEvidence(unittest.TestCase):
     def setUp(self):
@@ -40,6 +42,16 @@ class EatDrinkFromBowlRedockOrderEvidence(unittest.TestCase):
         for body, size in [(0x51bb30, 0x12), (0x51cd50, 139)]:
             self.assertFalse([i for i in self.code(body, size) if i[2].endswith('+ 0x2e0]')])
 
+    def test_original_order_release_marks_the_sprite_for_resorting(self):
+        # SetHolder (4a86e0) releases an order by setting the one-shot re-sort
+        # byte +3b78, clearing +3b7c and storing -1 in +3b8c; the scene sort
+        # (4c1ce0) clears +3b78 again. The port's Plan 24 clears follow it.
+        release = self.code(0x4a87c6, 0x3b)
+        self.assertEqual(release[0], (0x4a87c6, 'mov', 'byte ptr [esi + 0x3b78], 1'))
+        self.assertIn((0x4a87f0, 'mov', 'dword ptr [eax + 0xc], 0'), release)
+        self.assertIn((0x4a87f7, 'mov', 'dword ptr [esi + 0x3b8c], 0xffffffff'), release)
+        self.assertEqual(self.code(0x4c1f0d, 7), [(0x4c1f0d, 'mov', 'byte ptr [eax + 0x3b78], 0')])
+
     def test_failed_dock_rejumps_without_clearing_the_order(self):
         handlers = struct.unpack('<15I', self.read(0x559340, 60))
         phases = self.read(0x55937c, 73)
@@ -57,6 +69,13 @@ class EatDrinkFromBowlRedockOrderEvidence(unittest.TestCase):
         phase0 = self.code(0x558dfc, 0x71)
         self.assertEqual([i[2] for i in phase0 if i[1] == 'call' and i[2].startswith('dword ptr [e')],
                          ['dword ptr [edx + 0x36c]', 'dword ptr [eax + 0x3a0]', 'dword ptr [edx + 0x740]', 'dword ptr [edx + 0x6b8]'])
+        self.assertEqual(handlers[phases[4]], 0x558ee9)
+        phase4 = self.code(0x558ee9, 0x1a0)
+        self.assertIn((0x558f59, 'cmp', 'eax, 6'), phase4)
+        self.assertIn((0x559035, 'mov', 'dword ptr [esi + 0x3b8c], eax'), phase4)
+        dock = [i[0] for i in phase4 if i[1] == 'call' and i[2].endswith('+ 0x654]')]
+        self.assertEqual(len(dock), 1)
+        self.assertGreater(dock[0], 0x559035)
         for table in [0x5b7e28, 0x5b88c0, 0x5b92d8]:
             for slot, body in [(0x740, 0x4f5a70), (0x744, 0x4f5ba0), (0x6b8, 0x4f4990), (0x654, 0x4f3cb0)]:
                 self.assertEqual(struct.unpack('<I', self.read(table + slot, 4))[0], body)

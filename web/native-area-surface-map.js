@@ -65,6 +65,13 @@ export function createNativeAreaSurfaceMap(world){
   for(let i=first;i<=last;i++)result=Math.max(result,rows.getInt32(i*4,true));
   return result;
  }
+ // 4eb560: the cached average horizon (field4, -1 until computed): the unsigned sum of the
+ // field10 column horizons divided (unsigned) by their count.
+ function averageHorizon(value){
+  const s=storage(value);
+  if(s.field4===-1){const count=s.field10>>>0,rows=view(s.field18);let total=0;for(let i=0;i<count;i++)total=(total+rows.getUint32(i*4,true))>>>0;if(count===0)fail('nonzero native unsigned DIV divisor');s.field4=Math.floor(total/count)|0;}
+  return s.field4;
+ }
  // SurfaceMap virtual8,4eb450..4eb55c, including the original material switch.
  function bounceAt(value,point,amount){
   const s=storage(value),r=call('getShlGlobals').field2ac,left=r.field0??r.left,top=r.field4??r.top,right=r.field8??r.right,bottom=r.fieldc??r.bottom;
@@ -77,5 +84,5 @@ export function createNativeAreaSurfaceMap(world){
   if(material===3||material===8)return amount*0.01;
   return 0;
  }
- return {construct,read,destroy,lowestHorizon,bounceAt};
+ return {construct,read,destroy,lowestHorizon,bounceAt,averageHorizon};
 }

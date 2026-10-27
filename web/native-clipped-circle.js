@@ -2,6 +2,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeCircleTexture} from './native-circle-texture.js';
 import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtuals.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan} from './native-palette-spans.js';
 
 //466920..467274. Clips actual child scanlines against a parent pen's inward
 //outline, using the shared BYTE widths/offsets and surface WORD row deltas.
@@ -25,7 +26,7 @@ export function createNativeClippedCircle(world){
    const size=(((p.field28-p.field20)|0)-1)|0,color=mapped(p.field4);raw[0x48]=color;
    function pixelStart(pen,size){const stride=virtual(surface,0x10);return Math.imul((Math.imul((s.field18-pen.field24-s.field10-size)|0,Math.trunc(stride/3))+s.fieldc+pen.field20)|0,3);}
    function wordOffsets(fuzz,size){const vector=record(heap.bytes(surface,0x2c+Math.imul(fuzz,12),12),12,[0]);return {data:data(vector.field0),at:Math.imul(triangle(size),2)};}
-   let destination=pixelStart(p,size);const pixelBytes=bytes(virtual(surface,4)),pixels=data(pixelBytes),childIndex=triangle(size),widths=data(world.global663530),child=wordOffsets(p.fieldc,size);
+   let destination=pixelStart(p,size);const pixelBytes=bytes(virtual(surface,4)),childIndex=triangle(size),widths=data(world.global663530),child=wordOffsets(p.fieldc,size);
    const edge=p.field8<0?color:mapped(p.field8);raw[0x30]=edge;
    const capturedParent=record(p.field3c,64),thickness=(p.field1c-1)|0,parentSize=(((capturedParent.field28-capturedParent.field20)|0)-1)|0;
    out.field0=thickness;
@@ -38,9 +39,8 @@ export function createNativeClippedCircle(world){
    const advance=(liveParent.field2c-p.field2c-end+size)|0;
    for(let i=0;i<advance;i++){parentDestination=(parentDestination+Math.imul(parent.data.getInt16(parent.at,true),3))|0;parent.at+=2;parentIndex++;}
    // Paint loops make no calls; an unchanged published palette keeps its view.
-   let paletteOwner,paletteView;const palette=()=>{const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteView=data(global('global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}return paletteView;};
-   const paint=(at,index)=>{const colors=palette();for(let c=0;c<3;c++)pixels.setUint8(at+c,colors.getUint8((index&255)*4+c));};
-   const fill=(at,count,index)=>{for(let x=0;x<count;x++)paint(at+x*3,index);};
+   let paletteOwner,paletteBytes;const palette=()=>{const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteBytes=bytes(global('global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}return paletteBytes;};
+   const fill=(at,count,index)=>fillNativePaletteSpan(pixelBytes,palette(),at,count,index);
    function clippedSpan(width){
     parentDestination=(parentDestination+Math.imul(parent.data.getInt16(parent.at,true),3))|0;
     const offset=(Math.trunc(((parentDestination-destination)|0)/3)+inset)|0,parentWidth=(widths.getUint8(parentIndex)-Math.imul(inset,2))|0;
@@ -48,11 +48,11 @@ export function createNativeClippedCircle(world){
    }
    if(!nil(p.field10)){
     const pointer=world.prepareNativeFilledCircleTexture4643d0===undefined?createNativeCircleTexture(world).prepare(surface,pen,size,out):call('prepareNativeFilledCircleTexture4643d0',surface,pen,size,out);
-    const texture=data(pointer);let delta=child.data.getInt16(child.at,true);child.at+=2;let source=delta;destination=(destination+Math.imul(delta,3))|0;
+    const texture=bytes(pointer);let delta=child.data.getInt16(child.at,true);child.at+=2;let source=delta;destination=(destination+Math.imul(delta,3))|0;
     for(let remaining=size,row=0;remaining>skip;remaining--,row++){
      if(remaining<=end){
       const {start,count}=clippedSpan(widths.getUint8(childIndex+row));
-      if(count>0){const selective=p.flag18!==0,shift=p.field14;for(let x=0;x<count;x++){let value=texture.getUint8(source+start+x);if(selective?value<10:shift!==0)value=(value+shift)&255;paint(destination+(start+x)*3,value);}}
+      if(count>0){const selective=p.flag18!==0,shift=p.field14;copyNativeTextureSpan(pixelBytes,palette(),destination+start*3,texture,source+start,count,selective,shift);}
       parentIndex++;parent.at+=2;
      }
      delta=child.data.getInt16(child.at,true);child.at+=2;destination=(destination+Math.imul(delta,3))|0;source=(source+delta+out.field0)|0;

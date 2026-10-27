@@ -3,6 +3,7 @@ import {isNativeEnchantedBoxFilmTable} from './native-enchanted-box-construction
 import {isNativePillowFilmstripTable} from './native-toy-resource-initialization.js';
 import {isNativeTreatFilmstripTable} from './native-sprite-treat-box.js';
 import {isNativeCrumbFilmstripTable} from './native-sprite-food.js';
+import {isNativeMistFilmstripTable} from './native-sprite-spray.js';
 import {isNativeRagdollFilmstripTable} from './native-toy-ragdoll.js';
 import {isNativeEditorIconsTable} from './native-editor-area-construction.js';
 import {isNativeAdoptionBackgroundFilmTable} from './native-adoption-background-initialization.js';
@@ -191,7 +192,7 @@ export function createNativeTextureBitmap(world) {
   }
   function destroy(bitmap, flags = 1) {
     record(bitmap); unsigned(flags);
-    if (world?.destroyNativeBitmap !== undefined || bitmap.field0 !== NATIVE_TEXTURE_BITMAP_VTABLE && !isNativeNurseryFilmTable(bitmap.field0) && !isNativeEnchantedBoxFilmTable(bitmap.field0) && !isNativeFamilyRoomFireFilmTable(bitmap.field0) && !isNativePillowFilmstripTable(bitmap.field0) && !isNativeTreatFilmstripTable(bitmap.field0) && !isNativeCrumbFilmstripTable(bitmap.field0) && !isNativeRagdollFilmstripTable(bitmap.field0) && !isNativeEditorIconsTable(bitmap.field0) && !isNativeAdoptionBackgroundFilmTable(bitmap.field0)) {
+    if (world?.destroyNativeBitmap !== undefined || bitmap.field0 !== NATIVE_TEXTURE_BITMAP_VTABLE && !isNativeNurseryFilmTable(bitmap.field0) && !isNativeEnchantedBoxFilmTable(bitmap.field0) && !isNativeFamilyRoomFireFilmTable(bitmap.field0) && !isNativePillowFilmstripTable(bitmap.field0) && !isNativeTreatFilmstripTable(bitmap.field0) && !isNativeCrumbFilmstripTable(bitmap.field0) && !isNativeMistFilmstripTable(bitmap.field0) && !isNativeRagdollFilmstripTable(bitmap.field0) && !isNativeEditorIconsTable(bitmap.field0) && !isNativeAdoptionBackgroundFilmTable(bitmap.field0)) {
       return call("destroyNativeBitmap", bitmap, flags);
     }
     bitmap.field0 = NATIVE_TEXTURE_BITMAP_VTABLE; bitmap.field8 = NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE;

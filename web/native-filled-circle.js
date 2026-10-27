@@ -2,6 +2,7 @@ import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeCircleTexture} from './native-circle-texture.js';
 import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtuals.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan} from './native-palette-spans.js';
 
 //4657c0..465a68: actual24-bit fill, including indexed texture sampling.
 //Rows use the already-built screen word deltas and global width lookup;
@@ -31,28 +32,20 @@ export function createNativeFilledCircle(world){
    raw[0x20]=color; //The later texture-stride output reuses this color byte.
    const stride=surfaceVirtual(surface,0x10),height=s.field18,top=p.field24,originY=s.field10;
    let destination=(Math.imul((height-top-originY-size)|0,Math.trunc(stride/3)) + s.fieldc + p.field20)|0;
-   const pixels=data(surfaceVirtual(surface,4));destination=Math.imul(destination,3);
+   const pixels=bytes(surfaceVirtual(surface,4));destination=Math.imul(destination,3);
    const product=Math.imul((size-1)|0,size),tableIndex=((product-(product>>31))|0)>>1;
    if(world.global663530===undefined)fail('initialized global663530 widths');
    const widths=data(world.global663530),offset=0x2c+Math.imul(p.fieldc,12);
    const deltas=data(record(memory.bytes(surface,offset,12),12,[0]).field0);let deltaOffset=Math.imul(tableIndex,2);
    // Paint loops make no calls; an unchanged published palette keeps its view.
-   let paletteOwner,paletteView;const palette=()=>{const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteView=data(global('global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}return paletteView;};
-   function paint(start,count,index){
-    const colors=palette();
-    for(let i=0;i<count;i++)for(let channel=0;channel<3;channel++)pixels.setUint8(start+i*3+channel,colors.getUint8((index&255)*4+channel));
-   }
+   let paletteOwner,paletteBytes;const palette=()=>{const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteBytes=bytes(global('global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}return paletteBytes;};
    if(!nil(p.field10)){
     const texturePointer=world.prepareNativeFilledCircleTexture4643d0===undefined?createNativeCircleTexture(world).prepare(surface,pen,size,outStride):call('prepareNativeFilledCircleTexture4643d0',surface,pen,size,outStride);
-    const texture=data(texturePointer);let source=0,delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;
+    const textureBytes=bytes(texturePointer);let source=0,delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;
     source=(source+delta)|0;destination=(destination+Math.imul(delta,3))|0;
     for(let row=0;row<size;row++){
      const count=widths.getUint8(tableIndex+row),selective=p.flag18!==0,shift=p.field14;
-     for(let col=0;col<count;col++){
-      let index=texture.getUint8(source+col);
-      if(selective?index<10:shift!==0)index=(index+shift)&255;
-      paint(destination+col*3,1,index);
-     }
+     copyNativeTextureSpan(pixels,palette(),destination,textureBytes,source,count,selective,shift);
      //Native consumes the next delta even after its final texture row.
      delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;destination=(destination+Math.imul(delta,3))|0;
      source=(source+delta+outStride.field0)|0;
@@ -64,7 +57,7 @@ export function createNativeFilledCircle(world){
    }else{
     for(let row=0;row<size;row++){
      const delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;destination=(destination+Math.imul(delta,3))|0;
-     paint(destination,widths.getUint8(tableIndex+row),color);
+     fillNativePaletteSpan(pixels,palette(),destination,widths.getUint8(tableIndex+row),color);
     }
    }
    memory.releaseStackStorage(scratch);

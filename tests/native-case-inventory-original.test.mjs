@@ -15,6 +15,7 @@ import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 import {nativeLoadInfoRows} from '../web/native-breed-load-info.js';
 import {nativeAdoptionBallKind} from '../web/native-adoption-ball-construction.js';
 import {nativeFamilyRoomToyKind} from '../web/native-family-room-toy-construction.js';
+import {nativeStarterToyKind} from '../web/native-adoption-starter-toy-construction.js';
 import {createNativeWorldUpdate} from '../web/native-world-update.js';
 import {createNativeHostToyInitialization} from '../web/native-host-toy-initialization.js';
 import {createNativeToyUpdateVirtuals} from '../web/native-toy-update-virtuals.js';
@@ -32,7 +33,7 @@ const toyPath=container=>'\\Resource\\'+container.replaceAll('/','\\');
 // the cursor; releasing a held toy over the open inventory runs Case Host +14
 // (4e2560) through Alpo input4a7451, which remembers an unlisted toy in the
 // "Case ListSize"/"Case NameInfo" options.
-test('Case inventory places Jingle Ball and a food bowl in the Family Room and takes them back',context=>runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async({world,heap,shell,provider,libraries,source,area})=>{
+async function caseWorld({world,heap,shell,provider,libraries,source}){
  for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
  world.getNativeStarterToyAssetsScratch??=(_actor,size)=>heap.registerStackStorage(new Uint8Array(size).fill(0xa5));world.getNativeEdibleInitializationScratch??=world.getNativeStarterToyAssetsScratch;
  world.getNativeHostToyInitializationScratch??=(_host,size)=>new Uint8Array(size);world.getNativeHostToyLimit??=()=>-1;
@@ -45,7 +46,7 @@ test('Case inventory places Jingle Ball and a food bowl in the Family Room and t
  const platforms=[createNativeStarterToyModulePlatform({provider:starters,factory:starterFactory,resourceRoot}),createNativeFamilyRoomToyModulePlatform({provider:family,factory:familyFactory,resourceRoot})];
  for(const name of['loadLibraryA','loadLibraryExA']){const prior=world[name];world[name]=(path,...rest)=>{const p=platforms.find(p=>p.handlesPath(path));return p?p.hostServices[name](path,...rest):prior.call(world,path,...rest);};}
  for(const name of['freeLibrary','getProcAddress','invokeNativeDownloadExport']){const prior=world[name];world[name]=(module,...rest)=>{const p=platforms.find(p=>p.owns(module));return p?p.hostServices[name](module,...rest):prior.call(world,module,...rest);};}
- world.castNativeHostToyDownload=familyFactory.castDownload;
+ world.castNativeHostToyDownload=(value,...rest)=>nativeStarterToyKind(value?.execution?.field0)?starterFactory.castDownload(value,...rest):familyFactory.castDownload(value,...rest);
  const registry=createNativeDownloadRegistry(world,heap),outstanding=()=>platforms[0].diagnostics().outstandingModules; //both platforms report the shared registry's references
  for(const module of starters.modules.filter(m=>m.container==='Toyz/Jingle Ball.toy')){const path=toyPath(module.container);if(!registry.findPath(2,path,0))registry.getToyLoadInfo(module,path,libraries.clone(createBorrowedNativeResourceLibrary([module])));}
  for(const module of family.modules.filter(m=>m.container==='Toyz/Red Cat Food Bowl.toy')){const path=toyPath(module.container);if(!registry.findPath(2,path,0))familyFactory.invokeExport(module,familyFactory.getProcAddress(module,'GetLoadInfo'),registry.toyVector,2,path,libraries.clone(createBorrowedNativeResourceLibrary([module])));}
@@ -59,6 +60,11 @@ test('Case inventory places Jingle Ball and a food bowl in the Family Room and t
  const cell=index=>{const b=heap.bytes(s.field3e0c,index*16,16),d=new DataView(b.buffer,b.byteOffset,16);return[(d.getInt32(0,true)+d.getInt32(8,true))>>1,(d.getInt32(4,true)+d.getInt32(12,true))>>1];};
  const press=(index,container)=>{const present=new Set(scene()),[x,y]=cell(index);mouse(x,y,1,0);frame();return scene().find(a=>!present.has(a)&&a?.execution?.field0?.module?.container===container);};
  const timer=index=>new DataView(heap.bytes(s.field3e24).buffer,heap.bytes(s.field3e24).byteOffset).getInt32(index*4,true);
+ return{manager,scene,caseActor,s,cursor,rows,ids,listSize,frame,mouse,cell,press,timer,outstanding,registry,starters,family,familyFactory};
+}
+
+test('Case inventory places Jingle Ball and a food bowl in the Family Room and takes them back',context=>runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async(live)=>{
+ const {world,heap,area}=live,{scene,s,cursor,rows,ids,listSize,frame,mouse,cell,press,timer,outstanding}=await caseWorld(live);
  // Shl+278 = 2 lists every default toy, and the saved world has the inventory open.
  assert.equal(s.field3c60,1);assert.ok(rows().includes('\\Resource\\Toyz\\Jingle Ball.toy'));
  const before=outstanding(),count=s.field3dcc,stored=listSize(),visible=row=>row-Math.imul(s.field3dfc,s.field3de4);
@@ -92,4 +98,74 @@ test('Case inventory places Jingle Ball and a food bowl in the Family Room and t
  // Case module offers only GetLoadInfo/GetFilmstrip, so the press loads nothing.
  const inert=visible(rows().indexOf('\\Resource\\Toyz\\Music Box.toy')),known=scene().length;
  assert.equal(press(inert,'Toyz/Music Box.toy'),undefined);assert.equal(scene().length,known);assert.equal(timer(inert),0);
+}}));
+
+// Bone, Stick, Milk Bottle and Tug Toy keep EdibleSprite's RunClicksGrabbed 4ec6b0
+// and RunClicksDropped 4ec7a0. Real mouse input picks each one up in the Family
+// Room, carries it, drops it gently (adjective 10 = 40, cursor link 3358 cleared)
+// and throws it (speed above 30: adjective 10 = 3 and a spin drift target).
+test('Bone, Stick, Milk Bottle and Tug Toy are carried, dropped and thrown through EdibleSprite clicks',context=>runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async live=>{
+ const {world,heap,libraries,area}=live,{scene,cursor,frame,mouse,registry,starters,s,cell}=await caseWorld(live);
+ for(const module of starters.modules.filter(m=>['Bone','Stick','Milk Bottle','Tug Toy'].some(n=>m.container===`Toyz/${n}.toy`))){const path=toyPath(module.container);if(!registry.findPath(2,path,0))registry.getToyLoadInfo(module,path,libraries.clone(createBorrowedNativeResourceLibrary([module])));}
+ const center=t=>[(t.execution.field140+t.execution.field148)>>1,(t.execution.field144+t.execution.field14c)>>1];
+ const adjective=(t,i)=>t.execution['field'+(0x3ac4+i*4).toString(16)];
+ const speed=t=>{const b=heap.bytes(t,0x3bd0,8);return new DataView(b.buffer,b.byteOffset,8).getFloat64(0,true);};
+ const kinds={Bone:'bone',Stick:'stick','Milk Bottle':'milk','Tug Toy':'tug'};
+ for(const [name,kind] of Object.entries(kinds)){
+  const toy=createNativeHostToyInitialization(world).initialize(area,ansi(name),0,{field0:610,field4:380});
+  assert.equal(nativeStarterToyKind(toy.execution.field0),kind,name);assert.ok(scene().includes(toy),name);
+  for(let i=0;i<30;i++){mouse(100,100,0,0);frame();} //let it land
+  // Pick up: press on the toy.
+  let [x,y]=center(toy);mouse(x,y,1,0);frame();
+  assert.equal(toy.execution.field3c38,cursor,`${name} is held by the cursor`);assert.equal(toy.execution.field3358.fieldc,cursor,`${name} links its holder at 3358 (4ec6b0)`);
+  // Carry: small steps with the button held (Shl 2da).
+  for(let i=1;i<=6;i++){mouse(x-i*4,y-i*2,1,0);frame();}
+  assert.equal(toy.execution.field3c38,cursor,`${name} stays held while carried`);
+  const [cx]=center(toy);assert.ok(Math.abs(cx-(x-24))<80,`${name} follows the cursor`);
+  // Gentle drop.
+  mouse(x-24,y-12,0,1);frame();
+  assert.notEqual(toy.execution.field3c38,cursor,`${name} is released`);assert.equal(toy.execution.field3358.fieldc,null,`${name} clears 3358 (4ec7a0)`);
+  assert.equal(toy.execution.field3ca0,0);assert.ok(speed(toy)<=30);assert.equal(adjective(toy,10),40,`${name} slow release sets adjective 10 to 40`);
+  mouse(x-24,y-12,0,0);for(let i=0;i<10;i++)frame();assert.ok(scene().includes(toy),`${name} stays in the room`);
+  // Throw: pick up again and fling it upwards.
+  [x,y]=center(toy);mouse(x,y,1,0);frame();assert.equal(toy.execution.field3c38,cursor,`${name} is picked up again`);
+  mouse(x,y-50,1,0);frame();mouse(x,y-130,0,1);frame();
+  assert.notEqual(toy.execution.field3c38,cursor,`${name} is thrown`);
+  assert.ok(speed(toy)>30,`${name} leaves the hand fast (${speed(toy)})`);assert.equal(adjective(toy,10),3,`${name} fast release sets adjective 10 to 3`);
+  mouse(x,y-130,0,0);for(let i=0;i<200&&speed(toy)!==0;i++)frame();assert.equal(speed(toy),0,`${name} comes to rest`);assert.ok(scene().includes(toy),`${name} lands in the room`);
+  // Put it back: carry it over the open inventory and release (Case Host +14).
+  const rows=s.field3dcc;[x,y]=center(toy);mouse(x,y,1,0);frame();assert.equal(toy.execution.field3c38,cursor,`${name} is picked up from where it landed`);
+  const [ix,iy]=cell(0);mouse(ix,iy,1,0);frame();mouse(ix,iy,0,1);frame();mouse(ix,iy,0,0);frame();
+  assert.ok(!scene().includes(toy),`${name} goes back into the Case`);assert.equal(s.field3dcc,rows+1,`${name} becomes a remembered row`);
+ }
+}}));
+
+// Auto-Rolling Ball (Sprite_Ball_A1, a module-only ToySprite3D): pressing its Case row puts a
+// real ball on the cursor; dropped on the floor it propels itself (DoPhysics 10001ae0), turns its
+// 3D orientation into the three fudgers every update (100014f0) and plays its roll sounds.
+test('Auto-Rolling Ball comes out of the Case and rolls by itself in the Family Room',context=>runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async live=>{
+ const {world,heap,libraries}=live,{scene,cursor,frame,mouse,registry,starters,s,cell,press,rows,timer}=await caseWorld(live);
+ for(const module of starters.modules.filter(m=>m.container==='Toyz/Auto-Rolling Ball.toy')){const path=toyPath(module.container);if(!registry.findPath(2,path,0))registry.getToyLoadInfo(module,path,libraries.clone(createBorrowedNativeResourceLibrary([module])));}
+ const visible=row=>row-Math.imul(s.field3dfc,s.field3de4),index=visible(rows().indexOf('\\Resource\\Toyz\\Auto-Rolling Ball.toy'));assert.ok(index>=0&&index<s.field3e10);
+ const ball=press(index,'Toyz/Auto-Rolling Ball.toy');
+ assert.ok(ball,'pressing the row adds an Auto-Rolling Ball');assert.equal(nativeStarterToyKind(ball.execution.field0),'autoroll');
+ assert.equal(ball.execution.field3c38,cursor);assert.ok(timer(index)>0);
+ const data=()=>{const b=heap.bytes(ball);return new DataView(b.buffer,b.byteOffset,b.length);};
+ const adjective=i=>ball.execution['field'+(0x3ac4+i*4).toString(16)];
+ assert.deepEqual([2,6,7,36].map(adjective),[1,3,9,100]);
+ // Carry it clear of the Case and set it down gently.
+ for(let i=1;i<=8;i++){mouse(320+i*30,300,1,0);frame();}
+ mouse(560,300,0,1);frame();mouse(560,300,0,0);
+ assert.notEqual(ball.execution.field3c38,cursor,'the ball is released');
+ const centre=()=>[(ball.execution.field140+ball.execution.field148)>>1,(ball.execution.field144+ball.execution.field14c)>>1];
+ for(let i=0;i<40&&data().getUint8(0x3d0c);i++)frame();
+ assert.equal(data().getUint8(0x3d0c),0,'once landed the ball leaves Alpo physics');
+ const start=centre(),fudgers=()=>['0x350','0x1e0','0x298'].map(k=>ball.fudgers[k].field10),before=fudgers();
+ let moved=0,maxRamp=0;
+ for(let i=0;i<120;i++){frame();const [x,y]=centre();moved=Math.max(moved,Math.abs(x-start[0])+Math.abs(y-start[1]));maxRamp=Math.max(maxRamp,data().getFloat64(0x3ca8,true));}
+ assert.ok(moved>40,`the ball rolls on its own (${moved})`);assert.ok(maxRamp>0.5&&maxRamp<=8,'the speed ramp grows to at most 8');
+ assert.notDeepEqual(fudgers(),before,'its orientation drives the fudgers');
+ const m=Array.from({length:9},(_,i)=>data().getFloat64(0x3cb8+i*8,true));
+ for(let r=0;r<3;r++)assert.ok(Math.abs(Math.hypot(m[r*3],m[r*3+1],m[r*3+2])-1)<1e-6,'the orientation stays orthonormal');
+ assert.ok(scene().includes(ball));
 }}));

@@ -1,21 +1,25 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {nativeSignedRound as round} from './color-state.js';
+import {fillNativePaletteSpan} from './native-palette-spans.js';
 //458f00..458fc9,467e50..468006,467bf0..467e4e.
 export function createNativeBallzWhiskers(world){
  const fail=n=>{throw new Error(`Native Ballz whiskers requires ${n}.`);};
  const call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...args);if(r?.then)fail(`synchronous ${n}`);return r;};
- const data=p=>{const b=nativeRuntimeMemoryFor(p)?.bytes(p)??p;if(!(b instanceof Uint8Array))fail('byte storage');return new DataView(b.buffer,b.byteOffset,b.length);};
+ const bytes=p=>{const b=nativeRuntimeMemoryFor(p)?.bytes(p)??p;if(!(b instanceof Uint8Array))fail('byte storage');return b;};
+ const data=p=>{const b=bytes(p);return new DataView(b.buffer,b.byteOffset,b.length);};
  const i=(p,o)=>data(p).getInt32(o,true),w=(p,o)=>data(p).getInt16(o,true);
- const record=(p,n,ptrs=[])=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');const owner=h.owner(p),at=h.bytes(p).byteOffset-owner.byteOffset,v=createNativeHeapRecordViews(h,owner);for(const o of ptrs)v.pointers.add(at+o);return v.record(at,n);};
+ const record=(p,n,ptrs=[])=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');const owner=h.owner(p),at=h.bytes(p).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,at,n,ptrs);};
  const virtual=(surface,slot)=>{const s=record(surface,0xa0,[0,0x94]),table=s.field0;if(table?.address===0x5aa34c){if(slot===8)return;if(slot===4)return s.field94;if(slot===0x10)return s.field1c;}return call('invokeNativeWhiskerSurfaceVirtual',surface,table,slot);};
  function raster(surface,first,second,color){
   const s=record(surface,0x20);let x=first.field0,y=first.field4,endX=second.field0,endY=second.field4;
   const left=(-s.fieldc)|0,right=(s.field14-s.fieldc)|0,top=(-s.field10)|0,bottom=(s.field18-s.field10)|0;
   if(x<left||x>=right||y<top||y>=bottom||endX<left||endX>=right||endY<top||endY>=bottom)return;
   const height=s.field18;x=(x+s.fieldc)|0;y=(height-((y+s.field10)|0)-1)|0;endX=(endX+s.fieldc)|0;endY=(height-((endY+s.field10)|0)-1)|0;
-  const pixels=data(virtual(surface,4)),stride=virtual(surface,0x10),dx=(endX-x)|0,dy=(endY-y)|0,ax=(Math.abs(dx)*2)|0,ay=(Math.abs(dy)*2)|0,sx=dx>=0?1:-1,sy=dy>=0?1:-1;
-  const paint=()=>{const palette=data(world.global662cd8===undefined?call('getNativeBitmapDibPalette'):world.global662cd8),at=(Math.imul(y,stride)+Math.imul(x,3))|0;for(let c=0;c<3;c++)pixels.setUint8(at+c,palette.getUint8((color&255)*4+c));};
+  const pixels=bytes(virtual(surface,4)),stride=virtual(surface,0x10),dx=(endX-x)|0,dy=(endY-y)|0,ax=(Math.abs(dx)*2)|0,ay=(Math.abs(dy)*2)|0,sx=dx>=0?1:-1,sy=dy>=0?1:-1;
+  // The pixel loop makes no calls, so one palette acquisition serves the line.
+  const palette=bytes(world.global662cd8===undefined?call('getNativeBitmapDibPalette'):world.global662cd8);
+  const paint=()=>fillNativePaletteSpan(pixels,palette,(Math.imul(y,stride)+Math.imul(x,3))|0,1,color);
   if(ax>ay){let error=(ay-(ax>>1))|0;for(;;){paint();if(x===endX)break;if(error>=0){y=(y+sy)|0;error=(error-ax)|0;}x=(x+sx)|0;error=(error+ay)|0;}}
   else{let error=(ax-(ay>>1))|0;for(;;){paint();if(y===endY)break;if(error>=0){x=(x+sx)|0;error=(error-ay)|0;}y=(y+sy)|0;error=(error+ax)|0;}}
   virtual(surface,8);

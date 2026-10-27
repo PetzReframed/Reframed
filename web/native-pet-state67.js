@@ -19,15 +19,20 @@ import {createNativeFudgerSetup} from './native-fudger-setup.js';
 import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import {createNativePetState} from './native-pet-state.js';
 import {randomSample} from './goal-selection.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {createNativeEdibleToyClicks} from './native-edible-toy-clicks.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativePetEatFood} from './native-pet-eat-food.js';
 
 // State67 suckle, descriptor5bf6b4: complete578240..57870a. Entered through
 // Pet+708 (Plan94 suckleSprite). The infant links the mother through +4a80
 // (+4a8c) and her +3b7c/+3ca0/+3ca4/+3b8c, hiding its ball19 and her ball3
-// (Ballz456ff0). Each update asks the mother's +308 (535400): that inherited
-// body is sprintf("%d") into the static buffer66b360 and returns the buffer
-// address, so both comparisons (>75, >100) always succeed and the state ends
-// with4 after the nursing setup; the remaining pickup/State68/script code is
-// unreachable through the native +308 and kept only for completeness.
+// (Ballz456ff0). The suckle filter (54ebc0) accepts only a target whose
+// adjective 2 is 18, the Milk Bottle, so the "mother" is that bottle. Each
+// update asks its +308, EdibleSprite GetHandDistFromPetMouth (4ed620): the
+// mouse's distance from the pet's drink ball (19). Over 75 (or a 1-in-201
+// roll) starts the nursing action; over 100 ends with4. A Pet's own +308
+// (535400) would be sprintf("%d") into 66b360 and return that address.
 const SPRINTF_BUFFER=0x66b360;
 export function createNativePetState67(world){
  const fail=name=>{throw Error(`Native state67 requires ${name}.`);};
@@ -53,6 +58,11 @@ export function createNativePetState67(world){
    if(slot===0x330)return createNativePetCaseZSort(world).invoke(actor,table,slot,...args);
    if(slot===0x394)return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
    if(slot===0x414)return createNativeTraitMapping(actor,world).value(args[1],args[0]);
+   if(slot===0x4d8)return createNativePetEatFood(world).invoke(actor,table,slot,...args);
+  }
+  if(nativeStarterToyKind(table)==='milk'){
+   if(slot===0x308)return createNativeEdibleToyClicks(world,createNativeToyUpdateVirtuals(world)).handDistance(actor,...args);
+   if(slot===0x2a8)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //module 10001250
   }
   return call('invokeUnknownNativeState67Virtual',actor,table,slot,...args);
  }

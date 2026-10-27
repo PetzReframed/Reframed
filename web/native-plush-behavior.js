@@ -28,9 +28,9 @@ import {randomSample} from './goal-selection.js';
 // IsWilling 2200/20c0/20e0 (the Music Box bytes), Respond 22d0/2190/21b0,
 // plan Execute 2b10/29d0/29f0, Catz plan +c 2e20 and Catz state 2f00.
 const MODULES=Object.freeze({
- 'Toyz/Catz Plush.toy':Object.freeze({goal:[0x5868,0x4e8f,'catPlushToy_behavior'],plan:[0x5894,0x6e,'catPlushToy_plan'],state:[0x5884,0x61fe],adjective:38,rtti:[0x100076e8,0x10007708],stem:'c1',last:100000}),
- 'Toyz/Dogz Plush.toy':Object.freeze({goal:[0x4848,0x4e90,'dogPlushToy_behavior'],plan:[0x4864,0x6f,'DogPlushToy_plan'],state:null,adjective:39,rtti:[0x100066a8,0x100066c8],stem:'d1',last:100000}),
- 'Toyz/Parrot Plush.toy':Object.freeze({goal:[0x4848,0x4e95,'parrotPlushToy_behavior'],plan:[0x4864,0x72,'parrotPlushToy_plan'],state:null,adjective:71,rtti:[0x10006720,0x10006740],stem:'p1',last:100002})
+ 'Toyz/Catz Plush.toy':Object.freeze({goal:[0x5868,0x4e8f,'catPlushToy_behavior'],plan:[0x5894,0x6e,'catPlushToy_plan'],state:[0x5884,0x61fe],adjective:38,rtti:[0x100076e8,0x10007708],stem:'c1',last:100000,frame:[0x50,0xc,0x24]}),
+ 'Toyz/Dogz Plush.toy':Object.freeze({goal:[0x4848,0x4e90,'dogPlushToy_behavior'],plan:[0x4864,0x6f,'DogPlushToy_plan'],state:null,adjective:39,rtti:[0x100066a8,0x100066c8],stem:'d1',last:100000,frame:[0x54,0x10,0x28]}),
+ 'Toyz/Parrot Plush.toy':Object.freeze({goal:[0x4848,0x4e95,'parrotPlushToy_behavior'],plan:[0x4864,0x72,'parrotPlushToy_plan'],state:null,adjective:71,rtti:[0x10006720,0x10006740],stem:'p1',last:100002,frame:[0x54,0x10,0x28]})
 });
 export const NATIVE_PLUSH_BEHAVIOR_MODULES=Object.freeze(Object.keys(MODULES));
 export const nativePlushScript=(container,dog)=>{const stem=MODULES[container].stem,kind=dog?'dog':'cat';return `\\ptzfiles\\${kind}\\_${kind}_chew_${stem}\\_${kind}_chew_${stem}.scp`;};
@@ -81,18 +81,19 @@ export function createNativePlushBehavior(world){
   return call('callNativeBehaviorDescriptorVirtual',descriptor,slot,...args);
  }
  // +2e4 tail (Catz 1403..1515): Plan, then the Catz State, then the Goal.
- // Temporaries live in the toy's 0x50-byte frame (Catz: Plan/State at +c, Goal at +24).
+ // Temporaries live in the toy's frame: Catz 0x50 bytes with Plan/State at +c and Goal at +24;
+ // Dogz and Parrot also save EBX (12b0 pushes four registers), so 0x54 with Plan at +10, Goal at +28.
  function register(toy){
   const s=toy.execution,h=nativeRuntimeMemoryFor(toy),tables=nativePlushBehaviorTables(s.field0.module),data=MODULES[s.field0.module.container],text=names(tables.goal,h);
-  const raw=h.registerStackStorage(new Uint8Array(0x50)),registration=createNativeBehaviorRegistration(world,invoke),ids={};let stage=null,target;
+  const [size,low,high]=data.frame,raw=h.registerStackStorage(new Uint8Array(size)),registration=createNativeBehaviorRegistration(world,invoke),ids={};let stage=null,target;
   try{
-   target=shared.project(h.bytes(raw,0xc,24),'plan');shared.construct(target,'plan',data.plan[1],text.plan,0x44454620);target.field0=tables.plan;stage='plan';
+   target=shared.project(h.bytes(raw,low,24),'plan');shared.construct(target,'plan',data.plan[1],text.plan,0x44454620);target.field0=tables.plan;stage='plan';
    ids.plan=registration.registerPlan(target,s.field4);stage=null;target.field0=tables.plan;shared.destroy(target,'plan');
    if(data.state){
-    target=shared.project(h.bytes(raw,0xc,20),'state');shared.construct(target,'state',data.state[1],0x44454620);target.field0=tables.state;stage='state';
+    target=shared.project(h.bytes(raw,low,20),'state');shared.construct(target,'state',data.state[1],0x44454620);target.field0=tables.state;stage='state';
     ids.state=registration.registerState(target,s.field4);stage=null;const library=target.field4;target.field0=base;if(!nil(library))call('deleteRawMemoryLibrary',library,1);
    }
-   target=shared.project(h.bytes(raw,0x24,44),'goal');shared.construct(target,'goal',data.goal[1],text.goal,1,0x44454620);target.field18=1;target.field0=tables.goal;stage='goal';
+   target=shared.project(h.bytes(raw,high,44),'goal');shared.construct(target,'goal',data.goal[1],text.goal,1,0x44454620);target.field18=1;target.field0=tables.goal;stage='goal';
    ids.goal=registration.registerGoal(target,s.field4);stage=null;target.field0=tables.goal;shared.destroy(target,'goal');
    h.releaseStackStorage(raw);return ids;
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage){target.field0=tables[stage];shared.destroy(target,stage);}h.releaseStackStorage(raw);}throw error;}

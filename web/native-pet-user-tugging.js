@@ -8,6 +8,8 @@ import {createNativePetAlertActions} from './native-pet-alert-actions.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { NATIVE_UTILITY_SPRITE_VTABLES } from './native-pet-utility-sprites.js';
@@ -39,6 +41,7 @@ export function createNativePetUserTugging(world) {
   };
   function invoke(actor, table, slot, ...args) {
     if (slot === 0x224 && ['brush','bowl','hotc'].includes(nativeFamilyRoomToyKind(table))) return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+    if (slot === 0x224 && (nativeStarterToyKind(table) || nativeAdoptionBallKind(table))) return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //4a88b0
     if (known(table)) {
       if (slot === 0x318) return createNativePetRelativePoint(world).relativePoint(actor,...args);
       if (slot === 0x328 || slot === 0x18c) return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
@@ -49,7 +52,8 @@ export function createNativePetUserTugging(world) {
         const target = args[0]; if (nil(target)) return false;
         const targetTable = target.execution.field0;
         if (known(targetTable)) return true;
-        if (targetTable === NATIVE_UTILITY_SPRITE_VTABLES.root || ['brush','tbox','treat','food','crumb','bowl','hotc'].includes(nativeFamilyRoomToyKind(targetTable))) return false; //Brush, Sprite_TBox, Sprite_Trea, Sprite_Food, Sprite_Crum, Sprite_Bowl and Sprite_HotC +10=4b2670
+        if (nativeStarterToyKind(targetTable) || nativeAdoptionBallKind(targetTable)) return false; //starter and ball modules import IsPet 4b2670
+        if (targetTable === NATIVE_UTILITY_SPRITE_VTABLES.root || ['brush','tbox','treat','food','crumb','bowl','hotc','spra','mist'].includes(nativeFamilyRoomToyKind(targetTable))) return false; //Brush, Sprite_TBox, Sprite_Trea, Sprite_Food, Sprite_Crum, Sprite_Bowl, Sprite_HotC, Sprite_Spra and Sprite_Mist +10=4b2670
         return call('invokeNativePetUserTuggingVirtual', target, targetTable, 0x10);
       }
       if (slot === 0x240) return false; //4b2670

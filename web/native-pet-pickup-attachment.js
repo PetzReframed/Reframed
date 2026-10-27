@@ -21,6 +21,8 @@ import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativeFudgerControls} from './native-fudger-controls.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 
 // CharacterSprite+38c4b6b10..4b6bc1 and+3904b6bd0..4b6c8f.
 // +32c4b55e0..4b5702 snapshots CharacterSprite candidates before asking
@@ -59,7 +61,7 @@ export function createNativePetPickupAttachment(world){
    if(slot===0x18c)return actor.execution[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];
    if(slot===0x100)return actor.execution.field32fc;
   }
-  if(table===NATIVE_MOUSE_SPRITE_TABLES.root||pet(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)){
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root||pet(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeAdoptionBallKind(table)==='plush'){ //the Plush modules import these same bodies
    if([0x10,0x1c,0x26c,0x270,0x214].includes(slot))return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
    if([0xfc,0x104].includes(slot))return createNativeScriptAttachmentCore(world).invoke(actor,table,slot,...args);
    if(slot===0x220)return setNativeAlpoHolder(actor,world,...args);
@@ -68,7 +70,7 @@ export function createNativePetPickupAttachment(world){
   }
   if(slot===0x100&&table?.address===0x5b7648)return actor.execution.field32fc;
   if(slot===0x21c)return createNativeSpriteHolderQuery(world).child(actor,table,slot,...args);
-  if(slot===0x18c&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(slot===0x18c&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //4206c0, imported by the starter and ball modules too
   return call('invokeUnknownNativePickupAttachmentVirtual',actor,table,slot,...args);
  }
  const child=(actor,slot,...args)=>invoke(actor,actor.execution.field0,slot,...args);

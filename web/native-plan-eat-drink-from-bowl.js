@@ -41,9 +41,9 @@ export function createNativePlanEatDrinkFromBowl(world){
    case 0:{
     // Bug fix (bug-fixes.md): original 558dfc re-approaches (after a failed
     // dock, or after eating) with this plan's bowl order still set, so the pet
-    // walking up in front of the bowl shoves it. Clear only that order, as
-    // Pet+2e0 5523f0 does when the goal ends.
-    if(!nil(plan.field14)&&s.field3b7c.fieldc===plan.field14){createNativeReferenceLink(world).assign(s.field3b7c,null);s.field3b8c=-1;}
+    // walking up in front of the bowl shoves it. Clear only that order and
+    // mark the pet for re-sorting, as SetHolder 4a87c6..4a87f7 releases one.
+    if(!nil(plan.field14)&&s.field3b7c.fieldc===plan.field14){s.flag3b78=1;createNativeReferenceLink(world).assign(s.field3b7c,null);s.field3b8c=-1;}
     if(low(v(0x36c,plan.field14)))v(0x3a0,-1,666);v(0x740);const roll=draw()%100;s.field3da4=1;s.field3d68=64;s.flag3d70=Number(roll<10);s.flag3d74=plan.flag6c;yield* vt(0x6b8,plan.field14);break;}
    case 4:{
     v(0x3a0,-1,666);plan.field4c=0;v(0x744);s.field3c6c=0x49;s.field3cb0=v(0xe8,10);v(0x3ac);v(0x68c,plan.field14);
@@ -52,9 +52,10 @@ export function createNativePlanEatDrinkFromBowl(world){
     // bowl here (+3b7c bowl, +3b8c 3 or 1) before the dock walk. A pet still in
     // front of the bowl is then sorted behind it, and Alpo::DoPhysics shoves the
     // bowl as it walks to the dock point. The order is applied in phase 8 once
-    // docked; this still replaces any earlier order, as the original assignment did.
+    // docked; this still replaces any earlier order, as the original assignment
+    // did, and marks the pet for re-sorting as SetHolder 4a87c6 does.
     if(sprite(target,0x18c,7)!==6)s.field3c80=heading>64&&heading<128?50:heading>-128&&heading<-64?-50:heading;
-    createNativeReferenceLink(world).assign(s.field3b7c,null);s.field3b8c=-1;
+    s.flag3b78=1;createNativeReferenceLink(world).assign(s.field3b7c,null);s.field3b8c=-1;
     const facing=s.field3c80===-999?heading:s.field3c80,point=sprite(plan.field14,0x258,{},facing);s.field3c84=point.field0;s.field3c88=point.field4;
     yield* vt(0x654,plan.field14,-1);break;
    }

@@ -18,9 +18,10 @@ import {createNativeFudgerControls} from './native-fudger-controls.js';
 import {createNativePetEmotions,NATIVE_EMOTION_MANAGER_VTABLE} from './native-pet-emotions.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews,createNativeActorStorage} from './native-actor-storage.js';
+import {createNativeActorStorage} from './native-actor-storage.js';
 import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
+import {NATIVE_PET_EVENT_TABLE,nativePetEventRow,createNativePetEventInsertion} from './native-pet-event-insertion.js';
 // Pet/Cat/Dog/all32 +918=57e600..57e704. No EH handler: reached failures
 // retain every completed prefix. Managers and held-object release require their
 // real virtual bodies through invokeNativePetAreaExitVirtual(actor,receiver,
@@ -49,6 +50,7 @@ export function createNativePetAreaExit(world){
    if(slot===0x24)return createNativePettingCleanup(actor,world).deleteGoal(receiver,...args);
    if(slot===0x28){const owner=receiver.field10;if(owner.execution.field3ce4!==null&&owner.execution.field3ce4!==0)return call('printPettingGoals',owner,receiver);return;}
   }
+  if(table?.address===NATIVE_PET_EVENT_TABLE.address&&slot===0&&world.invokeNativePetAreaExitVirtual===undefined)return createNativePetEventInsertion(world).destroy(receiver); //pet event row destructor
   if(table===NATIVE_EMOTION_MANAGER_VTABLE&&slot===4)return createNativePetEmotions(actor,world).initEmotions(receiver,...args);
   if(world.invokeNativePetAreaExitVirtual===undefined&&[0x10,0x260].includes(slot))return createNativeGoalTargetTypes(world).invoke(receiver,table,slot,...args);
   return call('invokeNativePetAreaExitVirtual',actor,receiver,table,slot,...args);
@@ -80,7 +82,7 @@ export function createNativePetAreaExit(world){
   v(0x600);v(0x3a0,-1,666);manager=s.field3d54;invoke(actor,manager,manager.field0,4,actor);v(0x3ac);
   s.flag4920=1;s.field492c=0;
   const count=s.field4b4c,vector=s.field4b48,storage=vector.field0;
-  if(count){const heap=nativeRuntimeMemoryFor(storage),views=heap?createNativeHeapRecordViews(heap,heap.owner(storage)):null;for(let i=0;i<(count>>>0);i++){let token;if(views){for(const off of [0,8,12,16,20,24,28,32,36])views.pointers.add(i*40+off);token=views.record(i*40,40);}else token=storage[i];invoke(actor,token,token.field0,0,0);}}
+  if(count){const heap=nativeRuntimeMemoryFor(storage);for(let i=0;i<(count>>>0);i++){const token=heap?nativePetEventRow(storage,i):storage[i];invoke(actor,token,token.field0,0,0);}} //rows start at the vector's own (possibly interior) storage
   s.field4b4c=0;s.flag4b54=0;s.flag32a0=0;
   return createNativeSceneMembership(world).addToCurrent(world.global66a810,actor,-1);
  }

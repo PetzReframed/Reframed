@@ -273,6 +273,23 @@ class NativePlushToyEvidenceTests(unittest.TestCase):
                 self.assertIn(b"\x6a\x28\x8b\xce\xff\x90\xb8\x02\x00\x00", used)  # percentChance(40)
                 self.assertIn(b"\xb9\x0b\x00\x00\x00", used)
 
+    def test_percent_chance_slot_and_registration_frame(self):
+        # Toy +2b8 is the imported AlpoSprite::percentChance (420b90): rand >> 2, % 100, setl.
+        self.assertEqual(self.exe.get_data(0x420B90 - EXE, 0x1C)[6:], bytes.fromhex("c1f80299b964000000f7f98b4c240433c03bd10f9cc0"))
+        for name, (_, _, tables, *_rest) in LAYOUTS.items():
+            pe = self.toys[name]
+            self.assertEqual(self.slot(pe, tables[0], 0x2B8), 0x420B90, name)
+            # 12b0 reserves 0x44 bytes after the SEH frame; Catz saves EBP/ESI/EDI, Dogz and Parrot EBX too,
+            # so the Plan temporary sits at ESP+0c (Catz) or ESP+10 and the Goal at ESP+24 or ESP+28.
+            code = pe.get_data(0x12B0, 0x30)
+            self.assertEqual(code[0x19:0x1C], bytes.fromhex("83ec44"), name)
+            pushes = [ins.mnemonic + " " + ins.op_str for ins in self.disassembler.disasm(code[0x1C:0x28], IMAGE + 0x12CC) if ins.mnemonic == "push"]
+            self.assertEqual(pushes, ["push ebp", "push esi", "push edi"] if name == "Catz Plush" else ["push ebx", "push ebp", "push esi", "push edi"], name)
+            tail = pe.get_data(0x1400, 0x120)
+            plan, goal = ("8d54240c", "8d4c2424") if name == "Catz Plush" else ("8d542410", "8d4c2428")
+            self.assertIn(bytes.fromhex(plan), tail, name)
+            self.assertIn(bytes.fromhex(goal), tail, name)
+
 
 if __name__ == "__main__":
     unittest.main()

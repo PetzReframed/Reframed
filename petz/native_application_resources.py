@@ -25,6 +25,21 @@ from petz.native_adoption_resources import native_adoption_resource_packet
 from petz.native_sound_resources import native_sound_resource_packet
 from petz.native_state_name_resources import native_state_name_sources
 from petz.native_shell_media_resources import native_shell_media_sources
+from petz.native_clothing_resources import native_clothing_resource_packet
+import re
+from hashlib import sha256
+
+
+def breed_flat_clothing_ids(s):
+    """Clothing modules named by installed breeds' [Flat Clothing] rows.
+
+    Adoption Center pets of these breeds can arrive wearing them, so their
+    LnZ loading acquires the module during breed initialization."""
+    names = set()
+    for directory, suffix in (('Dogz', '*.dog'), ('Catz', '*.cat')):
+        for path in sorted((s.resource_root / directory).glob(suffix)):
+            names.update(m.decode('ascii').lower() for m in re.findall(rb'\\Resource\\Clothes\\([ -~]{1,123}?\.clo)', path.read_bytes(), re.IGNORECASE))
+    return ['clothing-' + sha256(name.encode('ascii')).hexdigest()[:16] for name in sorted(names)]
 
 def application_startup_payload(s, *, fonts, breed_ids=None):
  ids=list(s.breeds) if breed_ids is None else list(breed_ids)
@@ -47,6 +62,7 @@ def application_startup_payload(s, *, fonts, breed_ids=None):
  for name in ['TranslationKit.txt','TranslationKitUnicode.txt']:
   p['files'].append({'path':'C:/Petz/Resource/'+name,'encoded':base64.b64encode((s.resource_root/name).read_bytes()).decode()})
  p["gotoIcons"]=native_goto_icon_resource_packet(s)
+ p['clothes']=[native_clothing_resource_packet(s,identity) for identity in breed_flat_clothing_ids(s)]
  p["intro"]=native_intro_resource_packet(s)
  p["editor"]=native_editor_resource_packet(s)
  p["suitcase"]=native_case_resource_packet(s);p["mouse"]=native_mouse_resource_packet(s)

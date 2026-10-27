@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createBrowserRemoteWorkerObjects,createBrowserRemotePageObjects} from '../web/browser-remote-objects.js';
+
+// The two halves joined in one thread: worker calls reach the page handler
+// directly; page calls into worker functions are nested while serving.
+function pair({serving=true}={}){
+ let worker,page,depth=0;const posted=[],awaited=[];
+ page=createBrowserRemotePageObjects({nested:message=>worker.invoke(message),isServing:()=>serving&&depth>0,post:message=>posted.push(message),awaitEvent:(sequence,timeout)=>{awaited.push([sequence,timeout]);return true;}});
+ worker=createBrowserRemoteWorkerObjects({call:message=>{depth++;try{return JSON.parse(JSON.stringify(page.handle(JSON.parse(JSON.stringify(message)))));}finally{depth--;}}});
+ return {worker,page,posted,awaited,remote:value=>worker.proxy(page.register(value),{f:typeof value==='function'?1:undefined})};
+}
+
+test('reads, method calls and constructors act on the live page object',()=>{
+ const {remote}=pair();
+ class Box{constructor(v){this.v=v;}}
+ const target={n:4,s:'x',nested:{a:1},items:[1,2],Box,add(a,b){return a+b+this.n;},nan:NaN,missing:undefined};
+ const r=remote(target);
+ assert.equal(r.n,4);assert.equal(r.s,'x');assert.equal(r.add(1,2),7);assert.ok(Number.isNaN(r.nan));assert.equal(r.missing,undefined);
+ assert.equal(r.nested.a,1,'objects cross by handle');assert.equal(r.nested,r.nested,'one proxy per page object');
+ const box=new r.Box(9);assert.equal(box.v,9);
+ assert.deepEqual([...remote([5,6])],[5,6]);assert.ok('add' in r);assert.ok(!('nope' in r));
+});
+
+test('writes are ordered and delivered before the next synchronous read',()=>{
+ const {remote,worker}=pair(),log=[];
+ const target={set a(v){log.push(['a',v]);},get a(){return log.length;},b:0};
+ const r=remote(target);
+ r.a=1;r.b=2;r.a=3;assert.equal(log.length,0,'writes wait for a flush or read');assert.equal(worker.pending,3);
+ assert.equal(r.a,2);assert.deepEqual(log,[['a',1],['a',3]]);assert.equal(target.b,2);
+ Object.assign(r,{b:7});worker.flush();assert.equal(target.b,7);
+});
+
+test('worker functions keep identity and run nested while the page serves',()=>{
+ const {remote}=pair(),listeners=new Map(),target={on(type,fn){listeners.set(type,fn);},off(type,fn){if(listeners.get(type)===fn)listeners.delete(type);},fire(type,v){return listeners.get(type)(v);}};
+ const r=remote(target),seen=[];const fn=v=>{seen.push(v);return v*2;};
+ r.on('x',fn);assert.equal(r.fire('x',21),42,'nested call returns the worker result');assert.deepEqual(seen,[21]);
+ r.off('x',fn);assert.equal(listeners.size,0,'the same worker function maps to the same page function');
+});
+
+test('page invocations outside a worker call are posted; cancelable events wait',()=>{
+ const {page,posted,awaited}=pair({serving:false});
+ const fn=page.decode({$:'w',i:1});
+ assert.equal(fn('plain'),undefined);assert.equal(posted.length,1);assert.equal(awaited.length,0,'callbacks are asynchronous');
+ if(typeof Event==='function'){
+  fn(new Event('keydown',{cancelable:true}));assert.equal(awaited.length,1,'cancelable events wait for the listener');
+  fn(new Event('pointermove',{cancelable:true}));fn(new Event('ended'));assert.equal(awaited.length,1,'pointer movement and non-cancelable events do not wait');
+ }
+});
+
+test('unsupported values fail explicitly',()=>{
+ const {remote}=pair(),r=remote({take(){}});
+ assert.throws(()=>r.take(new Map()),/cannot cross/);
+ assert.throws(()=>{r[Symbol('x')]=1;},/Symbol/);
+});

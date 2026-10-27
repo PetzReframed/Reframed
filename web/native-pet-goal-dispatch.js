@@ -144,6 +144,8 @@ import {createNativePlanTrickPreWait} from './native-plan-trick-pre-wait.js';
 import {createNativePlanTrickPerform} from './native-plan-trick-perform.js';
 import {createNativePlanTrickSprite} from './native-plan-trick-sprite.js';
 import {createNativePlanCaptureSprite} from './native-plan-capture-sprite.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativePetFoodProp} from './native-pet-food-prop.js';
 
 // Root dispatch 551f90/56dd40 -> 50c130/50c160. GoalSSIdle54d510,
 // PlanSSIdle56a9e0, and LocomoteToPoint4f4920. Registry slots are runtime
@@ -195,6 +197,7 @@ export function createNativePetGoalDispatch(world) {
       if(slot===0x414)return createNativePetLocomotionVirtuals(world).invoke(owner,table,slot,...args); //4b8ca0
       if(slot===0x7f0||slot===0x7f4)return createNativePetGoalTargetReadiness(world).invoke(owner,table,slot,...args); //5203d0/5204d0
       if(slot===0x4dc)return createNativePetFoodPreference(world).invoke(owner,table,slot,...args); //4fea20
+      if(slot===0x834)return createNativePetFoodProp(world).invoke(owner,table,slot,...args); //5718d0 FindAFoodProp (plush Respond)
       if(slot===0x940)return createNativePetHoardTarget(world).invoke(owner,table,slot,...args); //57fed0 hoard-target search
       if(slot===0x334)return createNativePlanPlayFetch(world).ownerVirtual(owner,table,slot,...args); //4b5750 pair check (trainTricks status3)
       if(slot===0x900){ //57e500: target kind5, or kind31 whose own +260 holds
@@ -268,7 +271,7 @@ export function createNativePetGoalDispatch(world) {
       else if(status>2&&status<=4)token.field34=5;
       return;
     }
-    if(isNativePlushBehaviorTable(descriptor.field0))return createNativePlushBehavior(world).executeGoal(descriptor,owner,token,{ownerVirtual,managerVirtual}); //Catz/Dogz/Parrot Plush module goals
+    if(isNativePlushBehaviorTable(descriptor.field0))return createNativePlushBehavior(world).executeGoal(descriptor,owner,token,{ownerVirtual,managerVirtual,toyVirtual:(toy,table,slot,...args)=>createNativeToyUpdateVirtuals(world)(toy,table,slot,...args)}); //Catz/Dogz/Parrot Plush module goals; Execute calls the target toy's +1ec
     if(address(descriptor.field0)===0x5be308)return yield* executePlanTask(createNativeGoalCircleTogether(world),owner,token);
     if(address(descriptor.field0)===0x5be8bc)return yield* executePlanTask(createNativeGoalSleepwalk(world),owner,token);
     if(address(descriptor.field0)===0x5be63c)return yield* executePlanTask(createNativeGoalMate(world),owner,token);

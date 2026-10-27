@@ -7,6 +7,7 @@ import {createNativeSpriteBowl} from './native-sprite-bowl.js';
 import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
 import {createNativeSpriteFood} from './native-sprite-food.js';
 import {createNativeSpriteHotC,nativeSpriteHotCDrinkable} from './native-sprite-hotc.js';
+import {createNativeSpriteSpray} from './native-sprite-spray.js';
 const fixed=address=>Object.freeze({address}),boxes=new WeakMap(),treats=new WeakMap(),roots=new WeakMap(),hosts=new WeakMap(),banners=new WeakSet(),drinks=new WeakSet();
 export const NATIVE_TOY_BASE_TABLES=Object.freeze([0x5ab954,0x5ab920,0x5ab910,0x5ab900].map(fixed));
 const base=NATIVE_TOY_BASE_TABLES;
@@ -24,6 +25,10 @@ const definitions={
  'Toyz/Brown Water Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
  'Toyz/White Water Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
  'Toyz/Cheese.toy':{kind:'food',size:0x3c74,head:0x3c68,tables:[0x3860,0x382c,0x381c,0x380c],vb:[0x3b5c,0x3b54],exe:[0x5af94c,0x5af918,0x5af908,0x5af8f8],treat:{kind:'crumb',size:0x3c7c,head:0x3c70,tables:[0x350c,0x34d8,0x34c8,0x34b8],vb:[0x3800,0x37f8],exe:[0x5af5f8,0x5af5c4,0x5af5b4,0x5af5a4]}},
+ 'Toyz/Water Spray Bottle.toy':{kind:'spra',size:0x3c7c,head:0x3c70,tables:[0x3870,0x383c,0x382c,0x381c],vb:[0x3b68,0x3b60],exe:[0x5b389c,0x5b3868,0x5b3858,0x5b3848],treat:{kind:'mist',size:0x3c84,head:0x3c78,tables:[0x351c,0x34e8,0x34d8,0x34c8],vb:[0x3810,0x3808],exe:[0x5b3548,0x5b3514,0x5b3504,0x5b34f4]}},
+ 'Toyz/Flea Spray Bottle.toy':{kind:'spra',size:0x3c7c,head:0x3c70,tables:[0x3870,0x383c,0x382c,0x381c],vb:[0x3b68,0x3b60],exe:[0x5b389c,0x5b3868,0x5b3858,0x5b3848],treat:{kind:'mist',size:0x3c84,head:0x3c78,tables:[0x351c,0x34e8,0x34d8,0x34c8],vb:[0x3810,0x3808],exe:[0x5b3548,0x5b3514,0x5b3504,0x5b34f4]}},
+ 'Toyz/Perfume Spray Bottle.toy':{kind:'spra',size:0x3c7c,head:0x3c70,tables:[0x3870,0x383c,0x382c,0x381c],vb:[0x3b68,0x3b60],exe:[0x5b389c,0x5b3868,0x5b3858,0x5b3848],treat:{kind:'mist',size:0x3c84,head:0x3c78,tables:[0x351c,0x34e8,0x34d8,0x34c8],vb:[0x3810,0x3808],exe:[0x5b3548,0x5b3514,0x5b3504,0x5b34f4]}},
+ 'Toyz/Love Potion Bottle.toy':{kind:'spra',size:0x3c7c,head:0x3c70,tables:[0x38b4,0x3880,0x3870,0x3860],vb:[0x3bac,0x3ba4],exe:[0x5b389c,0x5b3868,0x5b3858,0x5b3848],treat:{kind:'mist',size:0x3c84,head:0x3c78,tables:[0x3560,0x352c,0x351c,0x350c],vb:[0x3854,0x384c],exe:[0x5b3548,0x5b3514,0x5b3504,0x5b34f4]}},
  'Toyz/Hearts Mug.toy':{kind:'hotc',size:0x3c84,head:0x3c78,tables:[0x24c0,0x248c,0x247c,0x2460],drink:0x2470,vb:[0x27b4,0x27ac],exe:[0x5b073c,0x5b0708,0x5b06f8,0x5b06dc]},
  'Toyz/Stars Mug.toy':{kind:'hotc',size:0x3c84,head:0x3c78,tables:[0x24c0,0x248c,0x247c,0x2460],drink:0x2470,vb:[0x27b4,0x27ac],exe:[0x5b073c,0x5b0708,0x5b06f8,0x5b06dc]},
  'Toyz/Striped Mug.toy':{kind:'hotc',size:0x3c84,head:0x3c78,tables:[0x24c0,0x248c,0x247c,0x2460],drink:0x2470,vb:[0x27b4,0x27ac],exe:[0x5b073c,0x5b0708,0x5b06f8,0x5b06dc]},
@@ -47,7 +52,7 @@ export const isNativeFamilyRoomToyDrinkableTable=table=>drinks.has(table);
 // EXE ToySprite subclasses (Sprite_Hole) share the Family Room toy dispatch by kind.
 export function registerNativeExeFamilyRoomToy(tables,kind){roots.set(tables.root,kind);hosts.set(tables.host,kind);banners.add(tables.member);}
 // A treat box module also builds the Sprite_Trea it dispenses (GetSprite selector 1),
-// and Cheese its Sprite_Crum.
+// and Cheese its Sprite_Crum, each spray bottle its Sprite_Mist.
 export function nativeFamilyRoomToyTables(module,treat=false){
  const outer=definitions[module?.container],d=treat?outer?.treat:outer,source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container===module?.container),modules=treat?treats:boxes;
  if(!d||module.sha256!==source?.sha256)throw Error('Native Family Room toy requires verified original module.');
@@ -56,7 +61,7 @@ export function nativeFamilyRoomToyTables(module,treat=false){
 }
 // Exact module GetSprite inlined constructors and EXE Pillow4a0260,
 // ScratchingPost4a0630, Brush495140, Sprite_Bowl4947f0, Sprite_TBox4a4a00,
-// Sprite_Trea4a4870, Sprite_Food49b1a0, Sprite_Crum49afd0, Sprite_HotC49c6a0, through ToySprite4eb7d0 and Alpo.
+// Sprite_Trea4a4870, Sprite_Food49b1a0, Sprite_Crum49afd0, Sprite_HotC49c6a0, Sprite_Spra4a3890, Sprite_Mist4a3050, through ToySprite4eb7d0 and Alpo.
 export function createNativeFamilyRoomToyConstruction(world){
  function constructBase(actor,virtualBase=0){
   const heap=nativeRuntimeMemoryFor(actor),s=actor.execution;
@@ -74,6 +79,7 @@ export function createNativeFamilyRoomToyConstruction(world){
   const headOffset=d.head??0x3c68;if(!heap||heap.bytes(raw).length!==(d.size??0x3c74))throw Error('Native Family Room toy requires actual0x3c74 or class-specific allocation.');
   const actor=createNativeActorStorage(heap,raw,'alpo'),s=actor.execution,views=createNativeHeapRecordViews(heap,raw);
   for(const offset of [0x3c60,headOffset,headOffset+4,headOffset+8])views.pointers.add(offset);
+  if(d.kind==='spra'||d.kind==='mist')views.pointers.add(0x3c68);if(d.kind==='mist')views.pointers.add(0x3c6c); //bottle->mist, mist->bottle and thrower
   const tail=views.record(0x3c60,headOffset-0x3c60),head=views.record(headOffset,12);
   for(let offset=0x3c60;offset<headOffset;offset+=4){const local=`field${(offset-0x3c60).toString(16)}`;Object.defineProperty(s,`field${offset.toString(16)}`,{configurable:true,get:()=>tail[local],set:value=>{tail[local]=value;}});}
   Object.defineProperty(s,`field${headOffset.toString(16)}`,{configurable:true,value:head});
@@ -81,7 +87,7 @@ export function createNativeFamilyRoomToyConstruction(world){
   s.field130=tables.vb;s.field3434=tables.hostVb;head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;head.field8=head;head.field4=head;head.field0=fixed(0x5a76d0);
   try{constructBase(actor,0);}catch(error){if(Number.isInteger(error?.nativeCode)){head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;createNativeReferenceLink(world).detach(head);}throw error;}
   const publish=t=>{s.field0=t[0];s.field3430.field0=t[1];s.field364c.field0=t[2];head.field0=t[3];};
-  publish(d.exe.map(fixed));if(d.kind!=='treat'&&d.kind!=='crumb')s.flag365d=1;
+  publish(d.exe.map(fixed));if(d.kind!=='treat'&&d.kind!=='crumb'&&d.kind!=='mist')s.flag365d=1;
   if(d.kind==='post')s.field366c=5;
   if(d.kind==='brush'||d.kind==='clock'){s.flag365c=1;s.flag365e=1;s.flag3660=1;}
   if(d.kind==='bowl')createNativeSpriteBowl(world).construct(actor);
@@ -90,6 +96,8 @@ export function createNativeFamilyRoomToyConstruction(world){
   if(d.kind==='food')createNativeSpriteFood(world).construct(actor);
   if(d.kind==='crumb')createNativeSpriteFood(world).constructCrumb(actor);
   if(d.kind==='hotc')createNativeSpriteHotC(world).construct(actor);
+  if(d.kind==='spra')createNativeSpriteSpray(world).construct(actor);
+  if(d.kind==='mist')createNativeSpriteSpray(world).constructMist(actor);
   if(d.kind==='clock'){s.field366c=5;s.flag3669=0;for(const offset of [0x3c68,0x3c6c,0x3c70,0x3c74])s[`field${offset.toString(16)}`]=0;}
   publish([tables.root,tables.host,tables.member,tables.head]);if(d.kind==='hotc')nativeSpriteHotCDrinkable(actor).field0=tables.drink;
   if(d.kind==='clock'){const bytes=heap.bytes(raw),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);for(const offset of [0x3c78,0x3c7a,0x3c7c])data.setUint16(offset,0,true);s.field3c80=0;s.field3c98=0;bytes[0x3c94]=1;}return actor;

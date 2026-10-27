@@ -20,9 +20,36 @@ const uint = value => {
   if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) fail('unsigned DWORD');
   return value;
 };
+// Views that keep their owner in private state instead of the registry, such
+// as record projections. Binding repeats bindView's base-allocation checks.
+const viewBases = new WeakMap(), pointerResolvers = new WeakMap();
+export class NativeRuntimeView {
+  #owner = null;
+  // Returns false for memory objects not created by createNativeRuntimeMemory.
+  static attach(view, memory, allocation) {
+    const internal = viewBases.get(memory);
+    if (!internal) return false;
+    view.#owner = internal.base(allocation); return true;
+  }
+  static owner(value) { return #owner in value ? value.#owner : null; }
+  // Shared projection state for a live base allocation of an unmodified heap:
+  // its checked byte access, a DataView over it, the heap's resolvePointer and
+  // a binder for views. Other memories and interior or custom views get null.
+  static base(memory, allocation) {
+    const internal = viewBases.get(memory);
+    if (!internal || memory.createByteAccess !== internal.createByteAccess) return null;
+    const record = internal.checked(allocation);
+    if (allocation !== record.raw) return null;
+    return record.view ??= {
+      access: pureAccess(record), backing: record.raw, data: new DataView(record.raw.buffer, record.raw.byteOffset, record.raw.byteLength),
+      resolve: internal.resolvePointer,
+      attach(view) { if (record.freed) fail('allocation that has not been freed'); view.#owner = record; },
+    };
+  }
+}
 function locate(value) {
   if (!object(value)) return null;
-  const direct = registered.get(value);
+  const direct = registered.get(value) ?? NativeRuntimeView.owner(value);
   if (direct) return direct;
   if (ArrayBuffer.isView(value)) {
     const candidates = buffers.get(value.buffer) ?? [];
@@ -35,6 +62,8 @@ function locate(value) {
   return null;
 }
 export function nativeRuntimeMemoryFor(value) { return locate(value)?.memory ?? null; }
+// The heap's own resolvePointer, independent of later changes to its public object.
+export function nativeRuntimePointerResolver(memory) { return pointerResolvers.get(memory) ?? null; }
 // A fixed-length byte view has one equivalent DataView. Callers still obtain
 // the bytes through their checked access first, so freed storage still fails.
 const byteDataViews = new WeakMap();
@@ -45,6 +74,16 @@ export function nativeByteDataView(bytes) {
 }
 const pureBaseByteAccesses=new WeakSet();
 export function nativeRuntimeByteAccessIsPure(access){return pureBaseByteAccesses.has(access);}
+// A registered base has immutable ownership and bounds. Record projections
+// may retain that check without repeating pointer lookup on each scalar read.
+function pureAccess(record) {
+  if (record.access) return record.access;
+  const access = record.access = () => {
+    if (record.freed) fail('allocation that has not been freed');
+    return record.raw;
+  };
+  pureBaseByteAccesses.add(access); return access;
+}
 
 export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   if (typeof allocateBytes !== 'function') fail('allocateBytes storage provider');
@@ -76,7 +115,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
       const prior = existing.raw;
       if (raw.byteLength && prior.byteLength && raw.byteOffset < prior.byteOffset + prior.byteLength && prior.byteOffset < raw.byteOffset + raw.byteLength) fail('nonoverlapping live storage');
     }
-    const record = { raw, kind, freed: false, memory, locks: 0, pointerTokens: new Map() };
+    const record = { raw, kind, freed: false, memory, locks: 0, pointerTokens: null };
     registered.set(raw, record); siblings.push(record); buffers.set(raw.buffer, siblings);
     if (kind === 'stack') stackFrames.add(record);
     else if (kind !== 'static') live.add(record);
@@ -104,7 +143,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   }
   function release(record) {
     record.freed = true; live.delete(record); stackFrames.delete(record);
-    const values = [...record.pointerTokens.values()];
+    const values = record.pointerTokens ? [...record.pointerTokens.values()] : [];
     if (record.handle && tokens.has(record.handle)) values.push(tokens.get(record.handle));
     for (const value of values) { references.delete(value); releasedTokens.add(value); }
     if (record.temporarySlots) { const held = [...record.temporarySlots.values()]; record.temporarySlots = null; for (const value of held) dropTemporary(value); }
@@ -117,7 +156,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   function owner(value) { return checked(value).raw; }
   function bindView(view, allocation) {
     if (!object(view)) fail('object view');
-    const record = base(allocation), prior = registered.get(view);
+    const record = base(allocation), prior = registered.get(view) ?? NativeRuntimeView.owner(view);
     if (prior && prior !== record) fail('unchanging view owner');
     registered.set(view, record);
     return view;
@@ -137,17 +176,11 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     registered.set(result, record);
     return result;
   }
-  // A registered base has immutable ownership and bounds. Record projections
-  // may retain that check without repeating pointer lookup on each scalar read.
   // Interior/custom views keep the full live backing validation.
   function createByteAccess(value) {
     const record = checked(value);
     if (value !== record.raw) return () => bytes(value);
-    const access = () => {
-      if (record.freed) fail('allocation that has not been freed');
-      return record.raw;
-    };
-    pureBaseByteAccesses.add(access);return access;
+    return pureAccess(record);
   }
   function token(value) { return pointerToken(value, true); }
   function pointerToken(value, pin) {
@@ -160,7 +193,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
       checked(value);
       const source = ArrayBuffer.isView(value) ? value : value.backing;
       pointerOffset = ArrayBuffer.isView(source) ? source.byteOffset - allocation.raw.byteOffset : 0;
-      if (allocation.pointerTokens.has(pointerOffset)) return allocation.pointerTokens.get(pointerOffset);
+      if (allocation.pointerTokens?.has(pointerOffset)) return allocation.pointerTokens.get(pointerOffset);
     }
     if (tokens.has(value)) {
       const known = tokens.get(value), temporary = pin && temporaries.get(known);
@@ -178,7 +211,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
       result = nextToken++;
     }
     tokens.set(value, result);
-    if (allocation) allocation.pointerTokens.set(pointerOffset, result);
+    if (allocation) (allocation.pointerTokens ??= new Map()).set(pointerOffset, result);
     if (!references.has(result)) references.set(result, value);
     // Explicit token() callers may compare or store the value outside tracked
     // slots, so only pointers first written through writePointer are released.
@@ -189,10 +222,13 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   }
   function resolvePointer(value) {
     value = uint(value);
+    // A held reference is never also a released token.
+    const known = references.get(value);
+    if (known !== undefined) return known;
     if (value === 0) return null;
     if (releasedTokens.has(value)) fail('pointer to an allocation that has not been freed');
-    if (value >= 0x80000000 && value < nextToken && !references.has(value)) fail('pointer to a temporary reference that is still held');
-    return references.get(value) ?? value;
+    if (value >= 0x80000000 && value < nextToken) fail('pointer to a temporary reference that is still held');
+    return value;
   }
   function word(value, offset) {
     uint(offset);
@@ -316,5 +352,6 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   memory = { hostServices, owner, bytes, createByteAccess, bindView, registerStaticStorage, pointerWords, readPointer, writePointer, token, resolvePointer, diagnostics,
     registerStackStorage, releaseStackStorage,
     stackDiagnostics: () => ({ frames: stackFrames.size, bytes: [...stackFrames].reduce((sum, frame) => sum + frame.raw.length, 0) }) };
+  viewBases.set(memory, { base, checked, createByteAccess, resolvePointer }); pointerResolvers.set(memory, resolvePointer);
   return memory;
 }

@@ -1,3 +1,7 @@
+import {createNativeAdoptionSavedPets} from './native-adoption-saved-pets.js';
+import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
+import {createNativeActorRemoval} from './native-actor-removal.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
@@ -18,6 +22,8 @@ export function createNativeAreaSavedPets(world){
   const table=actor.execution.field0;
   if(typeof world.invokeNativeAreaSavedPetVirtual==='function')return call('invokeNativeAreaSavedPetVirtual',actor,table,slot,...args);
   if(slot===0x2e0&&isNativeCaseTable(table))return createNativeCaseSavedPets(world).save(actor,...args);
+  if(slot===0x2d8&&isNativeAdoptionSpriteTable(table))return createNativeAdoptionSavedPets(world).save(actor,...args); //4de310
+  if(slot===0x6c&&isNativeBreedVtable(table))return createNativeActorRemoval(world).invoke(actor,table,slot,...args); //4d3cd0
   return call('invokeNativeAreaSavedPetVirtual',actor,table,slot,...args);
  }
  function retire(ref){if(ref.field4!==ref){ref.field4.field8=ref.field8;ref.field8.field4=ref.field4;}}

@@ -3,7 +3,8 @@
 // Arial when installed), its text extents, 41a0a0 bitmap placement and 419f30
 // text placement inside hidden static controls. The converted GDI font packet
 // does not contain these fonts, so text uses Canvas measurement and drawing;
-// glyph metrics are not Windows-verified. Bitmaps use the owned surface DCs.
+// glyph metrics are not Windows-verified. Bitmaps use the owned surface DCs
+// without 41a0a0's scaling.
 export function createBrowserAdoptionDialogGdi(world,{surface,document}){
  const fail=n=>{throw Error(`Browser Adoption dialog GDI requires ${n}.`);};
  if(typeof surface?.textTarget!=='function'||!document)fail('owned surface platform and document');
@@ -21,7 +22,9 @@ export function createBrowserAdoptionDialogGdi(world,{surface,document}){
  }
  function drawBitmap(bitmap,hwnd,dc,id){
   const r=controlRect(hwnd,id),heap=call('getNativeRuntimeMemory'),info=heap.registerStackStorage(new Uint8Array(24)),source=call('createCompatibleDC',dc);
-  try{call('getObjectA',bitmap,24,info);const d=new DataView(info.buffer,info.byteOffset,24),previous=call('selectObject',source,bitmap);call('stretchBlt',dc,r.left,r.top,r.width,r.height,source,0,0,d.getInt32(4,true),d.getInt32(8,true),0xcc0020);call('selectObject',source,previous);}
+  // Owned display DCs cannot be StretchBlt scaling targets; an exact-size bitmap
+  // is copied, otherwise its unscaled top-left part fills the control.
+  try{call('getObjectA',bitmap,24,info);const d=new DataView(info.buffer,info.byteOffset,24),w=d.getInt32(4,true),h=d.getInt32(8,true),previous=call('selectObject',source,bitmap);call('bitBlt',dc,r.left,r.top,Math.min(w,r.width),Math.min(h,r.height),source,0,0,0xcc0020);call('selectObject',source,previous);}
   finally{call('deleteDC',source);heap.releaseStackStorage(info);}
   return 1;
  }

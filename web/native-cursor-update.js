@@ -19,6 +19,8 @@ import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {createNativeSoundPlayback} from './native-sound-playback.js';
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
+import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-background-phases.js';
+import {randomSample} from './goal-selection.js';
 const nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0,half=x=>((x-(x>>31))|0)>>1;
 export function createNativeCursorUpdate(world,updateScenePhase){
  const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native cursor update requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native cursor update requires synchronous ${n}.`);return r;};
@@ -34,6 +36,7 @@ export function createNativeCursorUpdate(world,updateScenePhase){
   if(slot===0x2e0)return sample(actor);
   if(slot===0x2e4){nativeRuntimeMemoryFor(actor).bytes(actor,0x3c64,80).fill(0);return;}
   if(slot===0x1f4)return createNativeAlpoInitialization(actor,world).initAlpoSprite(...args);
+  if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args); //4a8c90
  }return call('invokeUnknownNativeCursorUpdateVirtual',actor,table,slot,...args);}
  function sample(actor){
   const heap=nativeRuntimeMemoryFor(actor),bytes=heap.bytes(actor),d=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),get=o=>d.getInt32(o,true),set=(o,v)=>d.setInt32(o,v,true);
@@ -99,8 +102,10 @@ export function createNativeCursorUpdate(world,updateScenePhase){
  function notify(event){const captured=world.global66a338,empty=world.getNativeNullSprite===undefined?world.global66acf8:call('getNativeNullSprite');if(empty===undefined)throw Error('Native cursor update requires actual global66acf8.');return deliver(event,empty,captured);}
  function deliver(event,target,captured){if(world.notifyNativeCursorEvent4cefd0!==undefined)return call('notifyNativeCursorEvent4cefd0',event,target,captured,0);return createNativeAlpoDestruction(world).notify(event,target,captured,0);}
  function reset(manager){const stack=manager.field124;stack.field98=0;stack.field90=0;manager.field12c=0;manager.field130=-1;manager.field128=-1;}
+ // 490a00/490a30: one CRT draw, shifted, picks one of two or three arguments.
+ const pick=(...choices)=>choices[(randomSample(()=>call('nextRandom'))>>2)%choices.length];
  function run(actor){const cursor=createNativePettingCursor(actor,world);
-  if(shell().flag2ee&&!shell().flag2d0){if(shell().field514===0){const mode=shell().field278,table=state(actor).field0,choice=mode===0?call('randomNativeCursorPair490a00',3,4):call('randomNativeCursorTriple490a30',2,3,4);virtual(actor,table,0x2a4,{},choice,0,100,0,0);reset(world.global663238);cursor.queuePettingCursorCommand(world.global663238,15,1);cursor.setPettingCursorState(world.global663238,0);notify(0x2f);}}
+  if(shell().flag2ee&&!shell().flag2d0){if(shell().field514===0){const mode=shell().field278,table=state(actor).field0,choice=mode===0?(world.randomNativeCursorPair490a00===undefined?pick(3,4):call('randomNativeCursorPair490a00',3,4)):(world.randomNativeCursorTriple490a30===undefined?pick(2,3,4):call('randomNativeCursorTriple490a30',2,3,4)),heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(20));try{virtual(actor,table,0x2a4,createNativeHeapRecordViews(heap,raw).record(0,20),choice,0,100,0,0);}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}heap.releaseStackStorage(raw);reset(world.global663238);cursor.queuePettingCursorCommand(world.global663238,15,1);cursor.setPettingCursorState(world.global663238,0);notify(0x2f);}}
   else if(!shell().flag2da&&!shell().flag2d0)cursor.setPettingCursorState(world.global663238,0);
   const countdown=Math.max(0,(shell().field514-1)|0);shell().field514=countdown;virtual(actor,state(actor).field0,0x2e0);
  }

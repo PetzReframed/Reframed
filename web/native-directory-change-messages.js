@@ -1,5 +1,6 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeAdoptionThumbnails} from './native-adoption-thumbnails.js';
+import {createNativeAdoptedPetsDirectoryUpdate} from './native-adopted-pets-directory-update.js';
 import {createNativeOberonAreaLoading} from './native-oberon-area-loading.js';
 import {createNativeGotoMenu} from './native-goto-menu.js';
 import {createNativeAreaDirectoryRefresh} from './native-area-directory-refresh.js';
@@ -16,6 +17,7 @@ export function createNativeDirectoryChangeMessages(world){
  function invoke(address,owner,...args){
   const name=`nativeApplicationMessage${address.toString(16)}`;
   if(world[name]!==undefined)return call(name,owner,...args);
+  if(address===0x41c510)return createNativeAdoptedPetsDirectoryUpdate(world).update(owner,...args);
   if(address===0x4de4b0)return createNativeAdoptionThumbnails(world).load(owner);
   if(address===0x4ce860)return createNativeOberonAreaLoading(world).load(owner);
   if(address===0x408db0)return createNativeGotoMenu(world).build(owner);

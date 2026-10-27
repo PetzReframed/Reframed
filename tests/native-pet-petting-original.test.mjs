@@ -1,83 +1,24 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {observePlayerInteraction as observePetting,PETTING,relationsOf,relationshipBytesOf} from './native-player-interaction-fixture.js';
 import {verifyNativeLivePetSave} from './native-live-pet-save-fixture.js';
-import {createNativeWorldUpdate} from '../web/native-world-update.js';
-import {createNativePetSocialAwareness} from '../web/native-pet-social-awareness.js';
-import {createNativeBannerSpriteConstruction} from '../web/native-banner-sprite-construction.js';
-import {createNativeAlpoIdAllocation} from '../web/native-alpo-id-allocation.js';
 import {createNativeGoalTargetTypes} from '../web/native-goal-target-types.js';
-import {createNativePetSaveWriting} from '../web/native-pet-save-writing.js';
-import {createNativePetSaveOutput} from '../web/native-pet-save-output.js';
 import {createNativePettingContact} from '../web/native-petting-contact.js';
 import {nativeFamilyRoomToyKind} from '../web/native-family-room-toy-construction.js';
 import {nativePetEventRow} from '../web/native-pet-event-insertion.js';
-import {isNativeBreedVtable} from '../web/native-breed-startup-values.js';
-import {createBrowserSystemTime,createBrowserCrtTime} from '../web/browser-system-time.js';
+import {createNativeFamilyRoomToyResourcesFromPayload} from '../web/native-family-room-toy-resources.js';
+import {createNativeFamilyRoomToyFactory} from '../web/native-family-room-toy-factory.js';
+import {createNativeFamilyRoomToyModulePlatform} from '../web/native-starter-toy-module-platform.js';
+import {createNativeDownloadRegistry} from '../web/native-download-registry.js';
+import {createBorrowedNativeResourceLibrary} from '../web/native-resource-library.js';
+import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+import {nativeLoadInfoRows} from '../web/native-breed-load-info.js';
+import {nativeReinforcementGoalDescriptor} from '../web/native-personality-reinforcement.js';
 
-// Production's automatic-stack name lists; each provider takes its size as the last argument.
-const productionStackNames=[...readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
-const PETTING=[0x34,0x35,0x36,0x37];
 // Cat contact classes from WhichRegionBeingPet's table (4d5bfc): model balls
 // whose region starts a reaction instead of StatePetting, with the reaction
 // cue PetRegionSwitch (4d5da0) pushes: region 3 -> UAction 190 (cat 584),
 // region 4 -> UAction 193 (cat 308), region 5 -> GetBadPetReaction: cat 108 or UAction 1 (cat 210).
 const CAT_REACTIONS={3:{balls:[16,17,18,19,20,21,22,23,34,35,63,64],actions:[584]},4:{balls:[0,1,41,42,49,50,51,52,53,54],actions:[308]},5:{balls:[43,44,45,46,47,48],actions:[108,210]}};
-
-// Observation setup: the saved test male cat enters the Family Room through
-// the writable Case command and finishes its Door entrance. Afterwards only the
-// shell's mouse fields change (cursor x/y, previous x/y and the left button).
-// Production world updates run HandlePetting (51eb60), the native contact
-// picker (4d5930/457d00), petting states 0x34..0x37, fur fuzz and cursor
-// feedback and CleanUpAfterPetting (4d6040). No petting function is called here.
-function observePetting(context,body,pet={}){return runSavedPetWorldOriginal(true,context,{tickCount:10,...pet,afterLiveTicks:async owners=>{
- const {world,heap,actor,shell}=owners;
- for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
- // Production's Oberon initialization constructs the global banner (66a240, 4b3d10/4b3f10);
- // the minimal startup fixture leaves it null. Positive petting reinforcement copies its +3650 rows.
- if(world.global66a240===null||world.global66a240===undefined){
-  world.getNativeBannerSpriteInitializationStackBytes??=(_a,n)=>new Uint8Array(n).fill(0xa5);
-  const raw=world.allocateNativePetConstruction(0x3ec4);heap.bytes(raw).fill(0);const banners=createNativeBannerSpriteConstruction(world);
-  world.global66a240=banners.construct(raw,1);banners.initialize(world.global66a240,createNativeAlpoIdAllocation(null,world).getUniqueId(1000));
- }
- // Platform time advances 100 ms per world update, so the later save records a new timestamp.
- const start=world.nextUnixTime()*1000;let elapsed=0;const now=()=>start+elapsed;
- Object.assign(world,createBrowserSystemTime({now}).hostServices,createBrowserCrtTime(heap,{now}).hostServices);
- const s=actor.execution,update=createNativeWorldUpdate(shell,world),manager=world.global663238;
- const actions=[],push=world.pushStoredAction;world.pushStoredAction=function(a,action,...rest){if(a===actor)actions.push(action);return push.call(this,a,action,...rest);};
- assert.equal(world.global66a088.fieldc,null,'default hand cursor holds nothing');
- const rect=()=>{const r=createNativePetSocialAwareness(world).invoke(actor,s.field0,0x328,{},actor);return {left:r.field0,top:r.field4,right:r.field8,bottom:r.fieldc};};
- const fuzz=()=>Array.from(s.field3080.fieldc.field184.field1da70);
- const log=[],peerEvents=[];let last='';
- // Other pets whose event queues (+4b48) hold StatePetting's Event 0x2b from the petted cat.
- // Inspected before each other pet's own update (phase 8) consumes its queue.
- const dispatch=world.dispatchWorldSpriteUpdateTask;world.dispatchWorldSpriteUpdateTask=function*(a,receiver,phase,...rest){
-  if(phase===8&&a!==actor&&isNativeBreedVtable(a.execution?.field0)){const q=a.execution.field4b48;for(let i=0;i<q.field4;i++){const row=nativePetEventRow(q.field0,i);if(row.field4===0x2b&&row.field18.fieldc===actor)peerEvents.push(a);}}
-  return yield* dispatch.call(this,a,receiver,phase,...rest);};
- const step=(label,point,press)=>{
-  shell.field300=shell.field2f8;shell.field304=shell.field2fc;shell.flag2da=press?1:0;shell.field2f8=point.x;shell.field2fc=point.y;
-  const count=actions.length;elapsed+=100;
-  try{update.update();}catch(error){context.diagnostic(log.join(' | '));error.message=`${label}: ${error.message}`;throw error;}
-  const key=JSON.stringify({state:actor.stateMachine.field4,modes:actor.pettingModes.slice(0,3),purr:s.field3e9c,cursor:manager.field128,goals:s.field3d50.field14.filter(g=>g.field4>0).map(g=>`${g.field4}/${g.field40.field4}`)});
-  if(key!==last||actions.length>count){log.push(`${label}${press?'*':''} ${key} ${actions.slice(count)}`);last=key;}
-  return actions.slice(count);
- };
- // Door entrance (state 16 with a disabled GoalManager) ends before any input.
- const settle=limit=>{let n=0;while(!(s.field3d50.flag20&&!PETTING.includes(actor.stateMachine.field4)&&actor.stateMachine.field4!==16)&&n<limit)step(`settle${n++}`,rect(),false);return n;};
- assert.ok(settle(200)<200,'cat finishes its entrance');
- try{await body({...owners,context,s,manager,actions,rect,fuzz,step,settle,log,start,now,peerEvents});}
- finally{context.diagnostic(log.join(' | '));world.pushStoredAction=push;world.dispatchWorldSpriteUpdateTask=dispatch;}
-}});}
-
-const dv=b=>new DataView(b.buffer,b.byteOffset,b.length);
-// RelationshipManager (5310f0) at PetzInfo+5bb7c: "identity id/category" -> value.
-function relationsOf(heap,info){const raw=info.field5bb7c,m=dv(heap.bytes(raw,0,0x48)),out={},owner=new Map();
- const indexes=row=>{const n=dv(row).getInt32(8,true),p=n?heap.readPointer(row,4):null;return Array.from({length:n},(_,i)=>dv(heap.bytes(p,i*4,4)).getInt32(0,true));};
- const vn=m.getInt32(0x28,true),values=vn?dv(heap.bytes(heap.readPointer(raw,0x24),0,vn*4)):null;
- for(let i=0;i<m.getInt32(0x10,true);i++){const row=heap.bytes(heap.readPointer(raw,0xc),i*36,36);for(const k of indexes(row))owner.set(k,dv(row).getInt16(32,true));}
- for(let i=0;i<m.getInt32(0x1c,true);i++){const row=heap.bytes(heap.readPointer(raw,0x18),i*20,20);for(const k of indexes(row))out[`${owner.get(k)}/${dv(row).getInt16(16,true)}`]=values.getInt32(k*4,true);}
- return out;}
-function relationshipBytesOf(world,info){const out=createNativePetSaveOutput();createNativePetSaveWriting(world).writeRelationships(info.field5bb7c,out);return out.copyBytes();}
 
 // Stroke and release observation; cues are the species' region 1/2 stroke cues
 // (UActions 175..178) and its no-contact cue (UAction 1).
@@ -228,4 +169,77 @@ test('original writable Pouncer released after a short stroke decays through Sta
  // CleanUpAfterPetting returns the hand cursor to state 0 and clears the fur fuzz.
  assert.equal(manager.field128,0);
  assert.ok(fuzz().every(v=>v===0));
+}));
+
+// Spraying: the player takes the Water Spray Bottle (Sprite_Spra_W1) out of the
+// Case with a real press, carries it beside the cat with the button held and
+// releases it. Sprite_Spra RunClicksDropped (4a3a80) restarts the bottle's
+// Sprite_Mist UsedA beside it; on the mist's frame 2 its update (4a31f0) pushes
+// Event 14 (bottle, cursor) on the overlapped cat. The bottle's adjective 18 is
+// 100, so the cat's dispatch runs Pet+7b4 (501de0): DetachSprites, the +8ac
+// punishment (57aa70) and goal 92 (sprayed) at priority 100, whose Plan 88
+// enters State 64.
+test('original writable Pouncer is sprayed with the Water Spray Bottle through real Case and cursor input and keeps the weakened associations',context=>observePetting(context,async({world,heap,actor,descriptor,original,info,s,provider,libraries,source,shell,rect,step})=>{
+ const family=await createNativeFamilyRoomToyResourcesFromPayload({payload:source.toys,moduleRegistry:provider.moduleRegistry}),factory=createNativeFamilyRoomToyFactory(world,heap);
+ const platform=createNativeFamilyRoomToyModulePlatform({provider:family,factory,resourceRoot:Buffer.from(shell.field38.subarray(0,shell.field38.indexOf(0))).toString('latin1')+'\\Resource'});
+ for(const name of['loadLibraryA','loadLibraryExA']){const prior=world[name];world[name]=(path,...rest)=>platform.handlesPath(path)?platform.hostServices[name](path,...rest):prior.call(world,path,...rest);}
+ for(const name of['freeLibrary','getProcAddress','invokeNativeDownloadExport']){const prior=world[name];world[name]=(module,...rest)=>platform.owns(module)?platform.hostServices[name](module,...rest):prior.call(world,module,...rest);}
+ world.castNativeHostToyDownload=factory.castDownload;
+ const registry=createNativeDownloadRegistry(world,heap),path='\\Resource\\Toyz\\Water Spray Bottle.toy';
+ for(const module of family.modules.filter(m=>m.container==='Toyz/Water Spray Bottle.toy'))if(!registry.findPath(2,path,0))factory.invokeExport(module,factory.getProcAddress(module,'GetLoadInfo'),registry.toyVector,2,path,libraries.clone(createBorrowedNativeResourceLibrary([module])));
+ const manager=world.global66a810,scene=()=>heap.pointerWords(manager.field4c).slice(0,manager.field50);
+ const kase=scene().find(a=>a?.execution?.field0===NATIVE_CASE_TABLES.root).execution,cursor=world.global66a338;
+ const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
+ const rows=()=>Array.from({length:kase.field3dcc},(_,i)=>text(nativeLoadInfoRows(kase.field3dc8)[i].backing.subarray(0x202,0x202+260)));
+ const cell=index=>{const b=heap.bytes(kase.field3e0c,index*16,16),d=new DataView(b.buffer,b.byteOffset,16);return{x:(d.getInt32(0,true)+d.getInt32(8,true))>>1,y:(d.getInt32(4,true)+d.getInt32(12,true))>>1};};
+ assert.equal(kase.field3c60,1,'the Case inventory is open');
+ const index=rows().indexOf(path)-Math.imul(kase.field3dfc,kase.field3de4);assert.ok(index>=0&&index<kase.field3e10,'the Water Spray Bottle row is visible');
+ // Mist events (14 hit, 13 miss) on the cat's own queue, read before its phase-8 update
+ // consumes them, with the goal the cat is running at that moment.
+ const sprays=[],dispatch=world.dispatchWorldSpriteUpdateTask;world.dispatchWorldSpriteUpdateTask=function*(a,receiver,phase,...rest){
+  if(phase===8&&a===actor){const q=s.field4b48;for(let i=0;i<q.field4;i++){const row=nativePetEventRow(q.field0,i);if(row.field4===14||row.field4===13){const goal=s.field3d50.field14[0],target=goal.field8.fieldc;sprays.push({id:row.field4,first:row.field8.fieldc,second:row.field18.fieldc,goal:goal.field4,target:target===null||target===0||target===actor||target===world.global66acf8?-1:createNativeGoalTargetTypes(world).invoke(target,target.execution.field0,0x188)});}}}
+  return yield* dispatch.call(this,a,receiver,phase,...rest);};
+ try{
+  const present=new Set(scene());step('press',cell(index),true);
+  const bottle=scene().find(a=>!present.has(a)&&a?.execution?.field0?.module?.container==='Toyz/Water Spray Bottle.toy'),b=bottle?.execution;
+  assert.ok(bottle,'pressing the row adds a Water Spray Bottle to the Family Room');
+  assert.equal(nativeFamilyRoomToyKind(b.field0),'spra');assert.equal(b.field3c38,cursor,'the bottle is on the cursor');
+  // InitToyHostStuff (4a3a30) built the mist through the module factory and linked both ways.
+  const mist=b.field3c68,m=mist.execution;assert.equal(nativeFamilyRoomToyKind(m.field0),'mist');assert.equal(m.field3c68,bottle);
+  assert.equal(b.field3b0c,100,'the bottle publishes adjective 18 = 100');
+  assert.deepEqual([m.field3c70,m.field3c74],[-53,-23],'mist offsets from the module +2e4');
+  const bottleId=createNativeGoalTargetTypes(world).invoke(bottle,b.field0,0x188),before=relationsOf(heap,info),beforeBytes=relationshipBytesOf(world,info);
+  // Carry the bottle to the cat's right, clear of the open Case (a release over it would store the bottle),
+  // so that the mist, which spreads about 260 pixels to the bottle's left, covers the cat; hold still, then release.
+  const centre=()=>({x:(b.field140+b.field148)>>1,y:(b.field144+b.field14c)>>1});
+  let point=cell(index);
+  for(let tick=0;tick<40;tick++){const r=rect(),want={x:Math.max(r.right+40,kase.field148+45),y:(r.top+r.bottom)>>1},c=centre();point={x:point.x+Math.max(-40,Math.min(40,want.x-c.x)),y:point.y+Math.max(-40,Math.min(40,want.y-c.y))};step(`carry${tick}`,point,true);assert.equal(b.field3c38,cursor,'the bottle stays held');}
+  for(let tick=0;tick<4;tick++)step(`hold${tick}`,point,true);
+  shell.flag2db=1;step('release',point,false);shell.flag2db=0;
+  assert.equal(b.field3c38,null,'releasing the button drops the bottle');assert.ok(scene().includes(mist),'the drop moves the mist into the Family Room');
+  const film=()=>m.field3c24.field112;
+  let hitAt=-1,state64=-1,goal92=-1,frames=new Set();
+  for(let tick=0;tick<120&&(state64<0||hitAt<0);tick++){
+   step(`after${tick}`,{x:point.x+200,y:point.y},false);frames.add(film());
+   if(hitAt<0&&sprays.some(e=>e.id===14))hitAt=tick;
+   if(goal92<0&&s.field3d50.field14.some(g=>g.field4===92&&g.field38>=100))goal92=tick;
+   if(state64<0&&actor.stateMachine.field4===64)state64=tick;
+  }
+  const after=relationsOf(heap,info);
+  const hit=sprays.find(e=>e.id===14&&e.first===bottle&&e.second===cursor);
+  context.diagnostic(JSON.stringify({bottleId,hitAt,goal92,state64,frames:[...frames],events:sprays.map(e=>[e.id,e.goal,e.target]),before,after}));
+  assert.ok(hit,'the mist pushes Event 14 (bottle, cursor) on the cat');
+  assert.ok(goal92>=0,'Pet+7b4 adds goal 92 at priority 100');
+  assert.ok(state64>=0,'the sprayed goal enters State 64');
+  // Persistent punishment (+8ac -> +8b0 LearnByReinforcement, negative): the
+  // (bottle, cursor) token weakens both associations in the saved table.
+  assert.ok((after[`${bottleId}/20000`]??0)<(before[`${bottleId}/20000`]??0),'spraying weakens the association with the bottle');
+  assert.ok((after['100/20000']??0)<(before['100/20000']??0),'spraying weakens the association with the cursor');
+  // The goal the cat was running when hit is weakened under its descriptor's category (+28);
+  // ReinforceAssociation files the cat itself and Empty as -1.
+  const goalKey=`${hit.target}/${nativeReinforcementGoalDescriptor(world,hit.goal).field28}`;
+  assert.ok(hit.goal>=0&&(after[goalKey]??0)<(before[goalKey]??0),'spraying weakens the association of the interrupted goal');
+  assert.notDeepEqual(relationshipBytesOf(world,info),beforeBytes,'saved relationship section changes');
+  assert.equal(verifyNativeLivePetSave({world,heap,actor,descriptor,original,assert}).reloaded,true);
+ }finally{world.dispatchWorldSpriteUpdateTask=dispatch;}
 }));

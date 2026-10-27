@@ -1,4 +1,4 @@
-import { nativeRuntimeMemoryFor, nativeRuntimeByteAccessIsPure } from "./native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimeByteAccessIsPure, nativeRuntimePointerResolver, NativeRuntimeView } from "./native-runtime-memory.js";
 
 // Storage projections only: no native constructor stores, allocation policy,
 // uninitialized-byte defaults, or resource acquisition happen here.
@@ -7,8 +7,8 @@ import { nativeRuntimeMemoryFor, nativeRuntimeByteAccessIsPure } from "./native-
 // pointer values use the same heap token map as every other native consumer.
 const fail = name => { throw new Error(`Native actor storage requires ${name}.`); };
 const key = offset => `field${offset.toString(16)}`;
-const views = new WeakMap(), recordInfo = new WeakMap();
-const originalSetHas=Set.prototype.has,originalReflectHas=Reflect.has;
+const views = new WeakMap();
+const originalSetHas=Set.prototype.has,ownProperty=Object.hasOwn,prototypeOf=Object.getPrototypeOf;
 const originalDataViewPrototype=DataView.prototype,originalDwordRead=DataView.prototype.getInt32,originalDwordWrite=DataView.prototype.setInt32;
 const dataViewBuffer=Object.getOwnPropertyDescriptor(DataView.prototype,'buffer').get,dataViewOffset=Object.getOwnPropertyDescriptor(DataView.prototype,'byteOffset').get;
 // Only the property spelling is invariant. Width, pointer membership, bytes and
@@ -25,61 +25,123 @@ function field(property) {
 // A pure base-allocation access and its DataView are fixed per heap/allocation.
 // Reuse still calls access() for each projection, retaining the freed check.
 const pureBases = new WeakMap();
-// Forwarding shape traps only record that a target gained, lost or froze own
-// properties; every operation still reaches the target unchanged.
-const reshaped = new WeakSet(), shapeTraps = {
-  defineProperty(owner, property, descriptor) { reshaped.add(owner); return Reflect.defineProperty(owner, property, descriptor); },
-  deleteProperty(owner, property) { reshaped.add(owner); return Reflect.deleteProperty(owner, property); },
-  preventExtensions(owner) { reshaped.add(owner); return Reflect.preventExtensions(owner); },
-  setPrototypeOf(owner, prototype) { reshaped.add(owner); return Reflect.setPrototypeOf(owner, prototype); },
-};
+
+// Record projections are ordinary objects. Own properties are the projection's
+// backing plus any embedded or aliased members, as before. Field names resolve
+// through one shared prototype: each canonical fieldN/flagN name gains one
+// accessor on first use, and every access repeats the owner lifetime check,
+// the record's range and width rules and the live pointer-slot lookup.
+// Other spellings, names not yet defined and non-field names reach the
+// fallback below, which applies the same rules. Unlike the former Proxy,
+// `in` reports names that have accessors.
+const BYTE = 1, WORD = 2, DWORD = 4, UNSIGNED = 12;
+class NativeHeapRecord extends NativeRuntimeView {
+  #state; backing;
+  constructor(state, backing) { super(); this.#state = state; this.backing = backing; }
+  static direct(value) { return typeof value === "object" && value !== null && #state in value ? value.#state : undefined; }
+  // Accessor receivers are records, or objects that inherit from one.
+  static of(value) {
+    for (let owner = value; typeof owner === "object" && owner !== null; owner = prototypeOf(owner)) if (#state in owner) return owner.#state;
+    return fail("native heap record receiver");
+  }
+}
+const recordState = NativeHeapRecord.direct, stateOf = NativeHeapRecord.of, recordPrototype = NativeHeapRecord.prototype;
+// A layout is the record length with its byte, word and unsigned relative
+// offsets. Integer layouts precompute each offset's kind; others keep the sets.
+function kindOf(layout, relative, flag) {
+  if (flag) return BYTE;
+  if (layout.kinds) return relative < layout.length ? layout.kinds[relative] : BYTE;
+  return layout.bytes.has(relative) ? BYTE : layout.words.has(relative) ? WORD : layout.unsigned.has(relative) ? UNSIGNED : DWORD;
+}
+function read(s, relative, kind) {
+  const absolute = s.offset + relative;
+  if (kind === BYTE) return s.data.getUint8(absolute);
+  if (kind === WORD) return s.data.getInt16(absolute, true);
+  if (s.pointers.has(absolute)) {
+    // Base allocations: the access check already established a live owner;
+    // misaligned or out-of-range words take the heap's checked path.
+    if (s.resolve && !(absolute & 3) && !(s.backing.byteOffset & 3) && absolute + 4 <= s.backing.length) return s.resolve(s.data.getUint32(absolute, true));
+    return s.memory.readPointer(s.backing, absolute);
+  }
+  return kind === UNSIGNED ? s.data.getUint32(absolute, true) : s.data.getInt32(absolute, true);
+}
+function write(s, relative, kind, value) {
+  const absolute = s.offset + relative;
+  if (kind === BYTE) s.data.setUint8(absolute, value);
+  else if (kind === WORD) s.data.setInt16(absolute, value, true);
+  else if (value === null || typeof value === "object" || s.pointers.has(absolute)) {
+    s.pointers.add(absolute); s.memory.writePointer(s.backing, absolute, value);
+  } else s.data.setInt32(absolute, value, true);
+}
+// Generic field access: the owner check precedes width and range checks.
+function access(s, property, relative, flag) {
+  s.access();
+  const kind = kindOf(s.layout, relative, flag);
+  if (relative + (kind & 7) > s.layout.length) fail(`allocated ${String(property)} backing`);
+  return kind;
+}
+function defineAccessor(property, relative, flag) {
+  Object.defineProperty(recordPrototype, property, { configurable: true, enumerable: false,
+    get() { const s = stateOf(this); return read(s, relative, access(s, property, relative, flag)); },
+    set(value) { const s = stateOf(this); write(s, relative, access(s, property, relative, flag), value); },
+  });
+}
+// Names inherited from Object.prototype keep their ordinary meaning, as they
+// did on the former Proxy target.
+const fallbackTarget = {}, fallback = new Proxy(fallbackTarget, {
+  get(target, property, receiver) {
+    const parsed = property in target ? null : field(property);
+    if (!parsed) return Reflect.get(target, property, receiver);
+    const s = stateOf(receiver), kind = access(s, property, parsed[0], parsed[1]);
+    if (property === (parsed[1] ? "flag" : "field") + parsed[0].toString(16)) defineAccessor(property, parsed[0], parsed[1]);
+    return read(s, parsed[0], kind);
+  },
+  set(target, property, value, receiver) {
+    const parsed = property in target ? null : field(property);
+    if (!parsed) return Reflect.set(target, property, value, receiver);
+    const s = stateOf(receiver), kind = access(s, property, parsed[0], parsed[1]);
+    if (property === (parsed[1] ? "flag" : "field") + parsed[0].toString(16)) defineAccessor(property, parsed[0], parsed[1]);
+    write(s, parsed[0], kind, value); return true;
+  },
+});
+Object.setPrototypeOf(recordPrototype, fallback); delete recordPrototype.constructor;
+const plainLayouts = new Map(), layouts = new Map();
+const integers = values => Array.isArray(values) && values.every(Number.isInteger);
+function layoutFor(length, bytes, words, unsigned) {
+  const plain = Array.isArray(bytes) && Array.isArray(words) && Array.isArray(unsigned) && !bytes.length && !words.length && !unsigned.length;
+  const shared = Number.isInteger(length) && length >= 0 && (plain || (integers(bytes) && integers(words) && integers(unsigned)));
+  const id = shared && !plain ? `${length}|${bytes}|${words}|${unsigned}` : null;
+  let layout = shared ? (plain ? plainLayouts.get(length) : layouts.get(id)) : undefined;
+  if (layout) return layout;
+  layout = { length, bytes: new Set(bytes), words: new Set(words), unsigned: new Set(unsigned), kinds: null };
+  layout.narrow = [...layout.bytes, ...layout.words, ...layout.unsigned];
+  if (shared) {
+    const kinds = layout.kinds = new Uint8Array(length).fill(DWORD);
+    for (const [set, kind] of [[layout.unsigned, UNSIGNED], [layout.words, WORD], [layout.bytes, BYTE]]) for (const relative of set) if (relative >= 0 && relative < length) kinds[relative] = kind;
+    if (plain) plainLayouts.set(length, layout); else layouts.set(id, layout);
+  }
+  return layout;
+}
 
 export function createNativeHeapRecordViews(memory, allocation) {
   let bases = pureBases.get(memory), base = bases?.get(allocation);
   if (!base) {
     const access = memory.createByteAccess ? memory.createByteAccess(allocation) : () => memory.bytes(allocation);
     const backing = access(), data = new DataView(backing.buffer, backing.byteOffset, backing.byteLength);
-    base = { access, backing, data, pureAccess: nativeRuntimeByteAccessIsPure(access) && nativeRuntimeMemoryFor(backing)===memory };
+    const pureAccess = nativeRuntimeByteAccessIsPure(access) && nativeRuntimeMemoryFor(backing)===memory;
+    base = { access, backing, data, pureAccess, resolve: pureAccess ? nativeRuntimePointerResolver(memory) : null };
     if (base.pureAccess && backing === allocation) { if (!bases) pureBases.set(memory, bases = new WeakMap()); bases.set(allocation, base); }
   } else base.access();
-  const { access, backing, data, pureAccess } = base;
+  const { access, backing, data, pureAccess, resolve } = base;
   const pointers = new Set(), cache = new Map();
   function record(offset, length, { bytes = [], words = [], unsigned = [] } = {}) {
     if (offset < 0 || length < 0 || offset + length > backing.length) fail("allocated receiver backing");
     if (cache.has(offset)) return cache.get(offset);
-    const byteFields = new Set(bytes), wordFields = new Set(words), unsignedFields = new Set(unsigned);
-    const target = { backing: backing.subarray(offset, offset + length) };
-    const proxy = new Proxy(target, {
-      __proto__: shapeTraps,
-      get(owner, property, receiver) {
-        if (Reflect.has(owner, property)) return Reflect.get(owner, property, receiver);
-        const parsed = field(property); if (!parsed) return undefined;
-        access();
-        const relative = parsed[0], flag = parsed[1], absolute = offset + relative;
-        const width = flag || byteFields.has(relative) ? 1 : wordFields.has(relative) ? 2 : 4;
-        if (relative + width > length) fail(`allocated ${String(property)} backing`);
-        if (width === 1) return data.getUint8(absolute);
-        if (width === 2) return data.getInt16(absolute, true);
-        if (pointers.has(absolute)) return memory.readPointer(backing, absolute);
-        return unsignedFields.has(relative) ? data.getUint32(absolute, true) : data.getInt32(absolute, true);
-      },
-      set(owner, property, value, receiver) {
-        if (Reflect.has(owner, property)) return Reflect.set(owner, property, value, receiver);
-        const parsed = field(property); if (!parsed) return Reflect.set(owner, property, value, receiver);
-        access();
-        const relative = parsed[0], flag = parsed[1], absolute = offset + relative;
-        const width = flag || byteFields.has(relative) ? 1 : wordFields.has(relative) ? 2 : 4;
-        if (relative + width > length) fail(`allocated ${String(property)} backing`);
-        if (width === 1) data.setUint8(absolute, value);
-        else if (width === 2) data.setInt16(absolute, value, true);
-        else if (value === null || typeof value === "object" || pointers.has(absolute)) {
-          pointers.add(absolute); memory.writePointer(backing, absolute, value);
-        } else data.setInt32(absolute, value, true);
-        return true;
-      },
-    });
-    recordInfo.set(proxy, { target, pointers, offset, length, byteFields, wordFields, unsignedFields, narrowFields:[...byteFields,...wordFields,...unsignedFields], memory, pureAccess, backing, data, access });
-    cache.set(offset, proxy); memory.bindView(proxy, allocation); return proxy;
+    const layout = layoutFor(length, bytes, words, unsigned);
+    const value = new NativeHeapRecord({ layout, offset, access, data, backing, memory, pointers, pureAccess, resolve }, backing.subarray(offset, offset + length));
+    cache.set(offset, value);
+    if (!NativeRuntimeView.attach(value, memory, allocation)) memory.bindView(value, allocation);
+    return value;
   }
   // Binding an embedded view must not overwrite the native bytes at its start.
   const embed = (owner, property, value) => Object.defineProperty(owner, property, {
@@ -88,20 +150,26 @@ export function createNativeHeapRecordViews(memory, allocation) {
   return { record, embed, backing, pointers };
 }
 // Call-site reuse of createNativeHeapRecordViews(memory, owner), its pointer
-// slots and record(offset, length). The proxy is reused only while it matches a
-// fresh projection: unchanged pointer slots, backing and target (no aliases or
-// embeds). Callers still validate the receiver; bytes and lifetime stay live.
+// slots and record(offset, length). The record is reused only while it matches
+// a fresh projection: unchanged pointer slots, prototype, extensibility and
+// sole own backing property (no aliases or embeds). Callers still validate the
+// receiver; bytes and lifetime stay live.
 const plainRecords = new WeakMap();
+function plainShape(cached) {
+  const value = cached.record, keys = Reflect.ownKeys(value), backing = keys.length === 1 && Object.getOwnPropertyDescriptor(value, "backing");
+  return Boolean(backing) && backing.value === cached.backing && backing.writable && backing.enumerable && backing.configurable
+    && Object.isExtensible(value) && prototypeOf(value) === recordPrototype;
+}
 export function nativePlainHeapRecord(memory, owner, offset, length, pointers = []) {
   let layouts = plainRecords.get(owner);
   const layout = pointers.length ? `${offset}:${length}:${pointers}` : `${offset}:${length}`, cached = layouts?.get(layout);
-  if (cached && cached.slots.size === cached.size && !reshaped.has(cached.target)) return cached.proxy;
+  if (cached && cached.slots.size === cached.size && plainShape(cached)) return cached.record;
   const views = createNativeHeapRecordViews(memory, owner);
   for (const p of pointers) views.pointers.add(offset + p);
-  const proxy = views.record(offset, length), { target } = recordInfo.get(proxy);
+  const record = views.record(offset, length);
   if (!layouts) plainRecords.set(owner, layouts = new Map());
-  layouts.set(layout, { proxy, slots: views.pointers, size: views.pointers.size, target });
-  return proxy;
+  layouts.set(layout, { record, slots: views.pointers, size: views.pointers.size, backing: record.backing });
+  return record;
 }
 
 // A conservative purity guard for native loops which contain no callbacks.
@@ -111,15 +179,18 @@ export function nativeActorStorageExecution(actor) {
   const memory = nativeRuntimeMemoryFor(actor);
   if (!memory || views.get(memory.owner(actor)) !== actor || Reflect.has(actor, 'backing')) return null;
   const execution = Object.getOwnPropertyDescriptor(actor, 'execution')?.value;
-  return recordInfo.has(execution) ? execution : null;
+  return recordState(execution) ? execution : null;
 }
+// Direct fields are neither own (aliased or embedded) properties, inherited
+// Object.prototype names, nor shadowed through a replaced prototype.
+const directName = (value, name) => !ownProperty(value, name) && !(name in fallbackTarget) && prototypeOf(value) === recordPrototype;
 export function nativeHeapRecordHasDirectFields(value, names, scalar = false) {
-  const info = recordInfo.get(value); if (!info) return false;
+  const info = recordState(value); if (!info) return false;
   for (const name of names) {
     const parsed = field(name);
-    if (!parsed || Reflect.has(info.target, name)) return false;
-    const [relative, flag] = parsed, width = flag || info.byteFields.has(relative) ? 1 : info.wordFields.has(relative) ? 2 : 4;
-    if (relative + width > info.length || (scalar && info.pointers.has(info.offset + relative))) return false;
+    if (!parsed || !directName(value, name)) return false;
+    const [relative, flag] = parsed;
+    if (relative + (kindOf(info.layout, relative, flag) & 7) > info.layout.length || (scalar && info.pointers.has(info.offset + relative))) return false;
   }
   return true;
 }
@@ -132,19 +203,19 @@ export function nativeHeapRecordHasDirectFields(value, names, scalar = false) {
 const copyRangeNames=new Map();
 function copyNames(start,count){const id=`${start}:${count}`;let names=copyRangeNames.get(id);if(!names){names=Array.from({length:count},(_,i)=>key(start+i*4));if(copyRangeNames.size<32)copyRangeNames.set(id,names);}return names;}
 export function tryCopyNativeHeapRecordDwords(destination,destinationOffset,source,sourceOffset,count){
-  const d=recordInfo.get(destination),s=recordInfo.get(source);
+  const d=recordState(destination),s=recordState(source);
   if(!d||!s||!d.pureAccess||!s.pureAccess||d.memory!==s.memory||!Number.isSafeInteger(count)||count<=0||!Number.isSafeInteger(destinationOffset)||!Number.isSafeInteger(sourceOffset)||destinationOffset<0||sourceOffset<0||destinationOffset%4||sourceOffset%4)return false;
-  if(Object.getOwnPropertyDescriptor(Set.prototype,'has')?.value!==originalSetHas||Object.getOwnPropertyDescriptor(Reflect,'has')?.value!==originalReflectHas)return false;
+  if(Object.getOwnPropertyDescriptor(Set.prototype,'has')?.value!==originalSetHas)return false;
   if(Object.getOwnPropertyDescriptor(originalDataViewPrototype,'getInt32')?.value!==originalDwordRead||Object.getOwnPropertyDescriptor(originalDataViewPrototype,'setInt32')?.value!==originalDwordWrite)return false;
-  for(const info of[s,d])if(Object.getPrototypeOf(info.target)!==Object.prototype||Object.getPrototypeOf(info.pointers)!==Set.prototype||Object.hasOwn(info.pointers,'has')||Object.getPrototypeOf(info.data)!==originalDataViewPrototype||Object.hasOwn(info.data,'getInt32')||Object.hasOwn(info.data,'setInt32'))return false;
+  for(const info of[s,d])if(Object.getPrototypeOf(info.pointers)!==Set.prototype||Object.hasOwn(info.pointers,'has')||Object.getPrototypeOf(info.data)!==originalDataViewPrototype||Object.hasOwn(info.data,'getInt32')||Object.hasOwn(info.data,'setInt32'))return false;
   const size=count*4;
-  if(!Number.isSafeInteger(size)||destinationOffset+size>d.length||sourceOffset+size>s.length)return false;
-  for(const [info,start]of[[s,sourceOffset],[d,destinationOffset]]){
-    for(let i=0;i<info.narrowFields.length;i++){const relative=info.narrowFields[i];if(relative>=start&&relative<start+size)return false;}
+  if(!Number.isSafeInteger(size)||destinationOffset+size>d.layout.length||sourceOffset+size>s.layout.length)return false;
+  for(const [info,value,start]of[[s,source,sourceOffset],[d,destination,destinationOffset]]){
+    for(let i=0;i<info.layout.narrow.length;i++){const relative=info.layout.narrow[i];if(relative>=start&&relative<start+size)return false;}
     const names=copyNames(start,count);
     for(let i=0;i<count;i++){
       const relative=start+i*4;
-      if(originalReflectHas(info.target,names[i])||originalSetHas.call(info.pointers,info.offset+relative))return false;
+      if(!directName(value,names[i])||originalSetHas.call(info.pointers,info.offset+relative))return false;
     }
   }
   const from=s.offset+sourceOffset,to=d.offset+destinationOffset;

@@ -1,0 +1,157 @@
+// Page objects as seen from the game worker, and worker functions as seen from
+// the page. Property reads, method calls and constructors are synchronous calls
+// on the live page object. Property writes are queued in order and delivered
+// before the next synchronous call or at the end of the worker task, so every
+// later read observes them. Values cross by handle (objects, functions) or by
+// copy (primitives, plain objects, arrays, typed arrays, DOMRect). Anything
+// else fails explicitly.
+
+const MARK='$';
+function encodeNumber(v){return Number.isNaN(v)?{[MARK]:'n',v:'NaN'}:v===Infinity?{[MARK]:'n',v:'Infinity'}:v===-Infinity?{[MARK]:'n',v:'-Infinity'}:Object.is(v,-0)?{[MARK]:'n',v:'-0'}:v;}
+function decodeNumber(v){return v==='NaN'?NaN:v==='Infinity'?Infinity:v==='-Infinity'?-Infinity:-0;}
+const typedArrays={Uint8Array,Uint8ClampedArray,Int8Array,Uint16Array,Int16Array,Uint32Array,Int32Array,Float32Array,Float64Array};
+function encodeTyped(value){const bytes=new Uint8Array(value.buffer,value.byteOffset,value.byteLength);let text='';for(let i=0;i<bytes.length;i+=0x8000)text+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return {[MARK]:'t',c:value.constructor.name,d:btoa(text)};}
+function decodeTyped(value){const type=typedArrays[value.c];if(!type)throw TypeError(`Unsupported remote typed array ${value.c}.`);const text=atob(value.d),bytes=new Uint8Array(text.length);for(let i=0;i<text.length;i++)bytes[i]=text.charCodeAt(i);return new type(bytes.buffer);}
+const plain=value=>{const p=Object.getPrototypeOf(value);return p===Object.prototype||p===null;};
+
+// ---------------------------------------------------------------- worker side
+// call(request) performs one synchronous page call and returns its decoded value.
+export function createBrowserRemoteWorkerObjects({call,canvasFactory=null}){
+ const proxies=new Map(),handleOf=new WeakMap(),functions=new Map(),functionIds=new WeakMap(),pending=[],methodMarker={};
+ let nextFunction=1,flushScheduled=false;
+ const released=typeof FinalizationRegistry==='function'?new FinalizationRegistry(id=>{const ref=proxies.get(id);if(ref&&!ref.deref()){proxies.delete(id);pending.push({d:id});schedule();}}):null;
+ function schedule(){if(!flushScheduled){flushScheduled=true;queueMicrotask(flush);}}
+ function flush(){flushScheduled=false;if(pending.length)call({o:pending.splice(0)});}
+ function request(q){const message={q};if(pending.length)message.o=pending.splice(0);return decode(call(message));}
+ function encode(value){
+  if(value===undefined)return {[MARK]:'u'};
+  if(value===null||typeof value==='string'||typeof value==='boolean')return value;
+  if(typeof value==='number')return encodeNumber(value);
+  const handle=handleOf.get(value);if(handle!==undefined){if(value.__remoteAttach)value.__remoteAttach();return {[MARK]:'h',i:handle};}
+  if(typeof value==='function'){let id=functionIds.get(value);if(id===undefined){id=nextFunction++;functionIds.set(value,id);functions.set(id,value);}return {[MARK]:'w',i:id};}
+  if(ArrayBuffer.isView(value)&&typedArrays[value.constructor.name]===value.constructor)return encodeTyped(value);
+  if(Array.isArray(value))return value.map(encode);
+  if(typeof value==='object'&&plain(value)){const out={};for(const [k,v] of Object.entries(value))out[k]=encode(v);return {[MARK]:'o',v:out};}
+  throw TypeError(`Value cannot cross to the page: ${Object.prototype.toString.call(value)}.`);
+ }
+ function decode(value){
+  if(value===null||typeof value!=='object')return value;
+  if(Array.isArray(value))return value.map(decode);
+  switch(value[MARK]){
+   case 'u':return undefined;
+   case 'n':return decodeNumber(value.v);
+   case 't':return decodeTyped(value);
+   case 'o':{const out={};for(const [k,v] of Object.entries(value.v))out[k]=decode(v);return out;}
+   case 'w':{const fn=functions.get(value.i);if(!fn)throw Error('Unknown worker function handle.');return fn;}
+   case 'h':return proxy(value.i,value);
+   case 'm':return methodMarker;
+  }
+  throw TypeError('Malformed remote value.');
+ }
+ function proxy(id,info={}){
+  const known=proxies.get(id)?.deref();if(known)return known;
+  let result;
+  if(info.f)result=new Proxy(function(){},{apply:(_t,self,args)=>request({a:id,t:encode(self),g:args.map(encode)}),construct:(_t,args)=>request({n:id,g:args.map(encode)}),get:(_t,k)=>k===Symbol.toPrimitive?undefined:request({p:id,k:String(k)})});
+  else result=remote(id);
+  if(info.c&&canvasFactory)result=canvasFactory(result,id);
+  handleOf.set(result,id);proxies.set(id,new WeakRef(result));released?.register(result,id);
+  return result;
+ }
+ function remote(id){
+  const methods=new Map();
+  return new Proxy({},{
+   get(_t,k){
+    if(typeof k==='symbol'){
+     if(k===Symbol.iterator)return function*(){const length=request({p:id,k:'length'});for(let i=0;i<length;i++)yield request({p:id,k:String(i)});};
+     return undefined;
+    }
+    const value=request({p:id,k});
+    if(value!==methodMarker)return value;
+    let method=methods.get(k);
+    if(!method){method=function(...args){const self=this===undefined||this===globalThis?id:handleOf.get(this);if(self===undefined)throw TypeError(`Remote method ${k} requires a page receiver.`);return request({c:self,k,g:args.map(encode)});};methods.set(k,method);}
+    return method;
+   },
+   set(_t,k,value){if(typeof k==='symbol')throw TypeError('Symbol properties cannot be written on page objects.');pending.push({s:id,k,v:encode(value)});schedule();return true;},
+   has(_t,k){return typeof k==='symbol'?false:request({h:id,k});},
+   deleteProperty(_t,k){pending.push({x:id,k:String(k)});schedule();return true;},
+   ownKeys(){return request({y:id});},
+   getOwnPropertyDescriptor(_t,k){return typeof k==='symbol'?undefined:{configurable:true,enumerable:true,writable:true,value:this.get(_t,k)};},
+  });
+ }
+ // Page-initiated calls: worker functions, invoked nested or after posting.
+ function invoke(message){
+  const fn=functions.get(message.w);if(!fn)throw Error('Unknown worker function handle.');
+  return encode(fn.apply(decode(message.t),decode(message.g)));
+ }
+ return {proxy,encode,decode,invoke,flush,handleOf:value=>handleOf.get(value),get pending(){return pending.length;}};
+}
+
+// ------------------------------------------------------------------ page side
+// Cancelable page events wait (bounded) for the worker listener so its
+// preventDefault applies; pointer movement and non-cancelable events do not.
+const ASYNC_EVENTS=new Set(['pointermove','pointerrawupdate','mousemove']);
+export function createBrowserRemotePageObjects({nested,isServing,post,awaitEvent,eventTimeoutMilliseconds=250,onEventTimeout=()=>{}}){
+ const objects=new Map(),ids=new WeakMap(),stubs=new Map();let nextId=1,sequence=0,asyncError=null;
+ function register(value){let id=ids.get(value);if(id===undefined){id=nextId++;ids.set(value,id);objects.set(id,value);}return id;}
+ function object(id){if(!objects.has(id))throw Error('Released or unknown page object handle.');return objects.get(id);}
+ function encode(value){
+  if(value===undefined)return {[MARK]:'u'};
+  if(value===null||typeof value==='string'||typeof value==='boolean')return value;
+  if(typeof value==='number')return encodeNumber(value);
+  if(typeof value==='bigint')throw TypeError('BigInt cannot cross to the worker.');
+  if(value.__workerFunction!==undefined)return {[MARK]:'w',i:value.__workerFunction};
+  if(ArrayBuffer.isView(value)&&typedArrays[value.constructor.name]===value.constructor)return encodeTyped(value);
+  if(typeof DOMRectReadOnly==='function'&&value instanceof DOMRectReadOnly){const {x,y,width,height,top,right,bottom,left}=value;return {[MARK]:'o',v:{x,y,width,height,top,right,bottom,left}};}
+  const info={[MARK]:'h',i:register(value)};
+  if(typeof value==='function')info.f=1;
+  else if(typeof HTMLCanvasElement==='function'&&value instanceof HTMLCanvasElement)info.c=1;
+  return info;
+ }
+ function decode(value){
+  if(value===null||typeof value!=='object')return value;
+  if(Array.isArray(value))return value.map(decode);
+  switch(value[MARK]){
+   case 'u':return undefined;
+   case 'n':return decodeNumber(value.v);
+   case 't':return decodeTyped(value);
+   case 'o':{const out={};for(const [k,v] of Object.entries(value.v))out[k]=decode(v);return out;}
+   case 'h':return object(value.i);
+   case 'w':return stub(value.i);
+  }
+  throw TypeError('Malformed remote value.');
+ }
+ function stub(id){
+  let fn=stubs.get(id);if(fn)return fn;
+  fn=function(...args){
+   const message={w:id,t:encode(this===globalThis?undefined:this),g:args.map(encode)};
+   if(isServing())return decode(nested(message));
+   const event=args[0];
+   if(typeof Event==='function'&&event instanceof Event&&event.cancelable&&!ASYNC_EVENTS.has(event.type)){
+    message.e=++sequence;post(message);
+    if(!awaitEvent(message.e,eventTimeoutMilliseconds))onEventTimeout(event);
+    return undefined;
+   }
+   post(message);return undefined;
+  };
+  Object.defineProperty(fn,'__workerFunction',{value:id});stubs.set(id,fn);return fn;
+ }
+ function apply(op){
+  if(op.s!==undefined){object(op.s)[op.k]=decode(op.v);return;}
+  if(op.x!==undefined){delete object(op.x)[op.k];return;}
+  if(op.d!==undefined){const value=objects.get(op.d);objects.delete(op.d);if(value!==undefined&&ids.get(value)===op.d)ids.delete(value);}
+ }
+ function handle(message){
+  if(message.o)for(const op of message.o){try{apply(op);}catch(error){asyncError??=error;}}
+  if(asyncError){const error=asyncError;asyncError=null;throw error;}
+  const q=message.q;if(!q)return null;
+  // Built-in methods have no prototype; constructors (Image, Event) cross as functions.
+  if(q.p!==undefined){const target=object(q.p),value=target[q.k];return typeof value==='function'&&value.prototype===undefined&&value.__workerFunction===undefined?{[MARK]:'m'}:encode(value);}
+  if(q.c!==undefined){const target=object(q.c),method=target[q.k];if(typeof method!=='function')throw TypeError(`Page object has no method ${q.k}.`);return encode(method.apply(target,decode(q.g)));}
+  if(q.a!==undefined)return encode(Reflect.apply(object(q.a),decode(q.t),decode(q.g)));
+  if(q.n!==undefined)return encode(Reflect.construct(object(q.n),decode(q.g)));
+  if(q.h!==undefined)return q.k in object(q.h);
+  if(q.y!==undefined)return Reflect.ownKeys(object(q.y)).filter(k=>typeof k==='string');
+  throw TypeError('Unknown remote request.');
+ }
+ return {register,encode,decode,handle,object};
+}

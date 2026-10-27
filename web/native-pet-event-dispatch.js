@@ -25,11 +25,14 @@ import {createNativeGoalManagerQueries} from './native-goal-manager-queries.js';
 import {createNativeGoalManagerRequest} from './native-goal-manager-request.js';
 import {createNativeGoalInsertion} from './native-goal-insertion.js';
 import {createNativeGoalTokens} from './native-petting-cleanup.js';
+import {nativePetTokenArray} from './native-pet-manager-storage.js';
+import {createNativePetTargetGate} from './native-pet-target-gate.js';
 import {createNativePetGoalNotification} from './native-pet-goal-notification.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from './native-reference-link.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {constructNativeParameterizedEmotionToken,createNativePetEmotions} from './native-pet-emotions.js';
 import {createNativePersonalityPeerDeparture} from './native-personality-peer-departure.js';
+import {createNativePetDiscipline} from './native-pet-discipline.js';
 //Full Pet+7944ffea0..5008f3. Reaction virtuals retain their individual boundaries.
 export function createNativePetEventDispatch(world){
  const nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0,known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native pet event dispatch requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native pet event dispatch requires synchronous ${n}.`);return r;};
@@ -174,12 +177,34 @@ export function createNativePetEventDispatch(world){
  function eatenReaction(actor,event){child(actor,actor.execution.field0,0x3a0,-1,0x29a);const target=event.field8.fieldc,table=target.execution.field0;return world.invokeNativePetEventDispatchVirtual===undefined?createNativeActorRemoval(world).invoke(target,table,0x6c,1):call('invokeNativePetEventDispatchVirtual',target,table,0x6c,1);}
  //5035a0..5037c0: reaction to a familiar target. A cursor-sent event other
  // than 19 or 8 calls +7ec. Only events 0, 2, 4 and 20 continue, and only at
- // trait mapping 16 = 100; that goal-building branch (50361f) is not recovered.
- function familiarReaction(actor,event){
+ // trait mapping 16 = 100. Branch 50361f scans the ten goal slots: an eat goal
+ // (23) whose target +798 accepts while +35c and +330 refuse it ends the
+ // reaction, as does an event the pet sent itself. Otherwise goal 102 is added
+ // at priority 99 with (event target, event sender); the sender's reference is
+ // built first. The 0x148-byte frame holds the goal token at +8.
+ function* familiarReactionTask(actor,event){
   const t=actor.execution.field0,id=event.field4;
   if(event.field18.fieldc===cursor()&&id!==19&&id!==8)child(actor,t,0x7ec);
   if(child(actor,t,0x414,actor,16)!==100||![0,2,4,20].includes(id>>>0))return;
-  return call('invokeUnknownNativePetEventDispatchVirtual',actor,t,0x7d4,event,100);
+  for(let i=0;i<10;i++){
+   const goal=nativePetTokenArray(actor.execution.field3d50.field14,'goal')[i],target=goal.field14;
+   if(goal.field4!==23||!low(child(actor,t,0x798,target)))continue;
+   if(low(child(actor,t,0x35c,target)))continue;
+   if(!low(child(actor,t,0x330,target)))return;
+  }
+  if(event.field18.fieldc===actor)return;
+  const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(0x148)),views=createNativeHeapRecordViews(heap,raw),links=createNativeReferenceLink(world),notifications=createNativePetGoalNotification(world);
+  let argumentsRaw=null,active=[],argumentOwnership=false,goal=null;
+  try{
+   argumentsRaw=heap.registerStackStorage(new Uint8Array(32));const av=createNativeHeapRecordViews(heap,argumentsRaw);
+   for(const n of[0,4,8,12,16,20,24,28])av.pointers.add(n);
+   const first=av.record(0,16),second=av.record(16,16),make=(ref,target)=>{constructNativeSpriteReference(ref);active.push(ref);links.assign(ref,target);};
+   make(second,event.field18.fieldc);make(first,event.field8.fieldc);
+   const token=notifications.projectGoal(views,8);
+   argumentOwnership=true;createNativeGoalTokens(actor,world).constructParameterizedGoal(token,102,99,first,second,-1,-1,-1);argumentOwnership=false;active=[];goal=token;
+   heap.releaseStackStorage(argumentsRaw);argumentsRaw=null;(yield* managerTask(actor,0x10,token));notifications.destroyGoal(token);goal=null;
+   heap.releaseStackStorage(raw);
+  }catch(error){if(Number.isInteger(error?.nativeCode)){if(goal)notifications.destroyGoal(goal);if(argumentsRaw){if(!argumentOwnership)for(let i=active.length-1;i>=0;i--)links.destroy(active[i],0);heap.releaseStackStorage(argumentsRaw);}heap.releaseStackStorage(raw);}throw error;}
  }
  //5037f0..503b3d: unfamiliar target reaction. Goal81 is the timid arm;
  //otherwise Goal47 replaces an absent/weaker target at the computed priority.
@@ -218,11 +243,11 @@ export function createNativePetEventDispatch(world){
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(goal)notifications.destroyGoal(goal);if(argumentsRaw){if(!argumentOwnership)for(let i=active.length-1;i>=0;i--)links.destroy(active[i],0);heap.releaseStackStorage(argumentsRaw);}heap.releaseStackStorage(raw);}throw error;}
   heap.releaseStackStorage(raw);
  }
- function child(a,t,s,...args){if(world.invokeNativePetEventDispatchVirtual!==undefined)return call('invokeNativePetEventDispatchVirtual',a,t,s,...args);if(s===0x18c)return createNativePetSocialObjects(world).actorVirtual(a,t,s,...args);if([0x10,0x26c].includes(s))return createNativeGoalTargetTypes(world).invoke(a,t,s,...args);if(known(t)){if(s===0x318)return createNativePetLocomotionVirtuals(world).invoke(a,t,s,...args);if(s===0x424)return createNativeScriptSpriteSelection(world).invoke(a,t,s,...args);if(s===0x380)return createNativePetCandidateSelection(world).select(...args);if(s===0x7d8)return targetReaction(a,...args);if(s===0x414)return createNativeTraitMapping(a,world).value(args[1],args[0]);if(s===0x7d0)return peerReaction(a,...args);if(s===0x7b0)return cursorReaction(a,...args);if(s===0x7ec)return createNativePetCursorInteraction(world).invoke(a,t,s,...args);if(s===0x508)return createNativePetTargetRemoval(world).invoke(a,t,s,...args);if(s===0x6c0)return createNativePetAlertActions(world).invoke(a,t,s,...args);if([0x47c,0x314,0x3a0,0x2b8].includes(s))return createNativePetGoalPause(world).child(a,t,s,...args);if(s===0x330)return createNativePetTargetMotion(world).invoke(a,t,s,...args);if(s===0x410)return createNativeTraitMapping(a,world).map(...args);if(s===0x270)return createNativePetLocomotionVirtuals(world).invoke(a,t,s,...args);if(s===0x84)return createNativeStackReset(a,world).resetStack(...args);if(s===0x760)return createNativePetGoalTargetInfo(world).invoke(a,t,s,...args);if(s===0x798)return createNativePetGoalTargetPredicate(world).invoke(a,t,s,...args);if(s===0x908)return createNativePetStateLocomotion(world).invoke(a,t,s,...args);}return call('invokeUnknownNativePetEventDispatchVirtual',a,t,s,...args);}
+ function child(a,t,s,...args){if(world.invokeNativePetEventDispatchVirtual!==undefined)return call('invokeNativePetEventDispatchVirtual',a,t,s,...args);if(s===0x18c)return createNativePetSocialObjects(world).actorVirtual(a,t,s,...args);if([0x10,0x26c].includes(s))return createNativeGoalTargetTypes(world).invoke(a,t,s,...args);if(known(t)){if(s===0x318)return createNativePetLocomotionVirtuals(world).invoke(a,t,s,...args);if(s===0x424)return createNativeScriptSpriteSelection(world).invoke(a,t,s,...args);if(s===0x380)return createNativePetCandidateSelection(world).select(...args);if(s===0x7d8)return targetReaction(a,...args);if(s===0x414)return createNativeTraitMapping(a,world).value(args[1],args[0]);if(s===0x7d0)return peerReaction(a,...args);if(s===0x7b0)return cursorReaction(a,...args);if(s===0x7ec)return createNativePetCursorInteraction(world).invoke(a,t,s,...args);if(s===0x508)return createNativePetTargetRemoval(world).invoke(a,t,s,...args);if(s===0x6c0)return createNativePetAlertActions(world).invoke(a,t,s,...args);if([0x47c,0x314,0x3a0,0x2b8].includes(s))return createNativePetGoalPause(world).child(a,t,s,...args);if(s===0x330)return createNativePetTargetMotion(world).invoke(a,t,s,...args);if(s===0x410)return createNativeTraitMapping(a,world).map(...args);if(s===0x270)return createNativePetLocomotionVirtuals(world).invoke(a,t,s,...args);if(s===0x84)return createNativeStackReset(a,world).resetStack(...args);if(s===0x760)return createNativePetGoalTargetInfo(world).invoke(a,t,s,...args);if(s===0x798)return createNativePetGoalTargetPredicate(world).invoke(a,t,s,...args);if(s===0x35c)return createNativePetTargetGate(world).invoke(a,t,s,...args);if(s===0x908)return createNativePetStateLocomotion(world).invoke(a,t,s,...args);}return call('invokeUnknownNativePetEventDispatchVirtual',a,t,s,...args);}
  function manager(a,s,...args){const m=a.execution.field3d50,t=m.field0;return managerCaptured(a,m,t,s,...args);}
  function managerCaptured(a,m,t,s,...args){if(world.invokeNativePetUpdateGoalManagerVirtual!==undefined)return call('invokeNativePetUpdateGoalManagerVirtual',a,m,t,s,...args);if(t?.address===0x5bf1ec){if(s===0x34)return createNativePetAreaExit(world).invoke(a,m,t,s,...args);if(s===0x30)return createNativePetTargetRemoval(world).removeGoals(m,...args);if(s===0x28)return createNativeGoalInsertion(a,world).printGoals(m);if(s===8||s===0xc)return createNativeGoalManagerQueries(world).invoke(m,t,s,...args);if(s===0x10)return createNativeGoalInsertion(a,world).addGoal(m,...args);if(s===0x3c)return createNativeGoalManagerRequest(world).invoke(a,m,t,s,...args);}return call('invokeUnknownNativePetEventManagerVirtual',a,m,t,s,...args);}
  function* managerTask(a,s,...args){const m=a.execution.field3d50,t=m.field0;if(world.invokeNativePetUpdateGoalManagerVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativePetUpdateGoalManagerVirtual',a,m,t,s,...args));if(t?.address===0x5bf1ec){if(s===0x10)return yield* createNativeGoalInsertion(a,world).addGoalTask(m,...args);if(s===0x3c)return yield* createNativeGoalManagerRequest(world).invokeTask(a,m,t,s,...args);}return yield* resolveNativeTaskResultTask(managerCaptured(a,m,t,s,...args));}
- function* childTask(a,t,s,...args){if(world.invokeNativePetEventDispatchVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativePetEventDispatchVirtual',a,t,s,...args));if(known(t)){if(s===0x7b8)return eatenReaction(a,...args);if(s===0x7d4)return familiarReaction(a,...args);if(s===0x7d8)return yield* targetReactionTask(a,...args);if(s===0x7d0)return yield* peerReactionTask(a,...args);if(s===0x7b0)return yield* cursorReactionTask(a,...args);if(s===0x2dc)return yield* createNativePetGoalPause(world).invokeTask(a,t,s,...args);}return yield* resolveNativeTaskResultTask(child(a,t,s,...args));}
+ function* childTask(a,t,s,...args){if(world.invokeNativePetEventDispatchVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativePetEventDispatchVirtual',a,t,s,...args));if(known(t)){if(s===0x7b4)return yield* createNativePetDiscipline(world).eventDisciplineToyTask(a,...args);if(s===0x7c4)return yield* createNativePetDiscipline(world).eventFleaToyTask(a,...args);if(s===0x7a0)return yield* createNativePetDiscipline(world).eventScentToyTask(a,...args);if(s===0x7b8)return eatenReaction(a,...args);if(s===0x7d4)return yield* familiarReactionTask(a,...args);if(s===0x7d8)return yield* targetReactionTask(a,...args);if(s===0x7d0)return yield* peerReactionTask(a,...args);if(s===0x7b0)return yield* cursorReactionTask(a,...args);if(s===0x2dc)return yield* createNativePetGoalPause(world).invokeTask(a,t,s,...args);}return yield* resolveNativeTaskResultTask(child(a,t,s,...args));}
  //57fa20: target sex selects one of the owner's two parent ancestry pointers.
  function parentMatches(actor,target){const ownerInfo=actor.execution.field4b64,targetInfo=target.execution.field4b64,heap=nativeRuntimeMemoryFor(ownerInfo);if(!heap||nativeRuntimeMemoryFor(targetInfo)!==heap)throw Error('Native parent comparison requires shared PetzInfo.');const sex=heap.bytes(targetInfo,0x5bbb0,1)[0],ancestry=heap.readPointer(ownerInfo,0x5bbb4),parent=heap.readPointer(ancestry,sex?0:4);if(nil(parent))return false;const targetAncestry=heap.readPointer(targetInfo,0x5bbb4),raw=heap.registerStackStorage(new Uint8Array(4)),views=createNativeHeapRecordViews(heap,raw),status=views.record(0,4);status.field0=heap.token(target);let result;try{result=call('uuidEqual',heap.bytes(targetAncestry,0x1c,16),heap.bytes(parent,0x1c,16),status);}catch(e){if(Number.isInteger(e?.nativeCode))heap.releaseStackStorage(raw);throw e;}heap.releaseStackStorage(raw);return result!==0;}
  function reset(row){if(row.field0?.address!==0x5be0c4)return call('invokeUnknownNativePetEventVirtual',row,row.field0,4);row.field4=-1;const links=createNativeReferenceLink(world);links.assign(row.field8,null);links.assign(row.field18,null);}
@@ -260,6 +285,6 @@ export function createNativePetEventDispatch(world){
   }
   try{(yield* body());}catch(e){if(Number.isInteger(e?.nativeCode)){if(goal)createNativePetGoalNotification(world).destroyGoal(goal);if(argsRaw){if(!argumentOwnership)for(let i=argsActive.length-1;i>=0;i--)links.destroy(argsActive[i],0);heap.releaseStackStorage(argsRaw);}heap.releaseStackStorage(raw);}throw e;}heap.releaseStackStorage(raw);
  }
- const handle=(...args)=>runNativeSynchronousTask(handleTask(...args)),peerReaction=(...args)=>runNativeSynchronousTask(peerReactionTask(...args)),targetReaction=(...args)=>runNativeSynchronousTask(targetReactionTask(...args)),cursorReaction=(...args)=>runNativeSynchronousTask(cursorReactionTask(...args));
- return{handle,handleTask,child,childTask,destroy,reset,parentMatches,peerReaction,peerReactionTask,targetReaction,targetReactionTask,cursorReaction,cursorReactionTask};
+ const handle=(...args)=>runNativeSynchronousTask(handleTask(...args)),peerReaction=(...args)=>runNativeSynchronousTask(peerReactionTask(...args)),targetReaction=(...args)=>runNativeSynchronousTask(targetReactionTask(...args)),cursorReaction=(...args)=>runNativeSynchronousTask(cursorReactionTask(...args)),familiarReaction=(...args)=>runNativeSynchronousTask(familiarReactionTask(...args));
+ return{handle,handleTask,child,childTask,destroy,reset,parentMatches,peerReaction,peerReactionTask,targetReaction,targetReactionTask,cursorReaction,cursorReactionTask,familiarReaction,familiarReactionTask};
 }

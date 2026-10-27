@@ -11,6 +11,7 @@ import {createNativeSpriteBowl} from './native-sprite-bowl.js';
 import {createNativeSpriteTreatBox,isNativeTreatBoxModuleSlot} from './native-sprite-treat-box.js';
 import {createNativeSpriteFood} from './native-sprite-food.js';
 import {createNativeSpriteHotC} from './native-sprite-hotc.js';
+import {createNativeSpriteSpray} from './native-sprite-spray.js';
 export function createNativeFamilyRoomToyInitialization(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Family Room toy initialization requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Family Room toy initialization requires synchronous ${name}.`);return r;};
  function invoke(actor,table,slot,...args){
@@ -24,8 +25,10 @@ export function createNativeFamilyRoomToyInitialization(world){
    if(isNativeTreatBoxModuleSlot(table,slot))return createNativeSpriteTreatBox(world).invoke(actor,table,slot,...args); //Bacon box module100015f0
    if(slot===0x2e0&&kind==='treat')return createNativeSpriteTreatBox(world).treatResources(actor); //module10001110
    if(slot===0x2e0&&kind==='crumb')return createNativeSpriteFood(world).crumbResources(actor); //Cheese module10001110
+   if(slot===0x2e0&&kind==='mist')return createNativeSpriteSpray(world).mistResources(actor); //Water Spray Bottle module10001110
    if(slot===0x2e0){const api=createNativeToyResourceInitialization(world);return kind==='pillow'?api.pillow(actor,table):api.initialize(actor);}
    if(slot===0x2e4)return properties(actor,table,...args);
+   if(slot===0x2e8&&kind==='spra')return createNativeSpriteSpray(world).hostStuff(actor); //4a3a30
    if(slot===0x2e8)return kind==='tbox'?createNativeSpriteTreatBox(world).hostStuff(actor):undefined; //4a28b0
    if(slot===0x1ac&&kind==='tbox')return createNativeSpriteTreatBox(world).fixRects(actor,...args); //4a4d50 or the module's height variant
    if(slot===0x1ac)return kind==='clock'?clockGeometry(actor,...args):undefined;
@@ -43,6 +46,8 @@ export function createNativeFamilyRoomToyInitialization(world){
   if(kind==='food')return createNativeSpriteFood(world).adjectives(actor,first);
   if(kind==='crumb')return createNativeSpriteFood(world).crumbAdjectives(actor,first);
   if(kind==='hotc')return createNativeSpriteHotC(world).adjectives(actor,first);
+  if(kind==='spra')return createNativeSpriteSpray(world).adjectives(actor,first);
+  if(kind==='mist')return createNativeSpriteSpray(world).mistAdjectives(actor,first);
   if((Number(first)&255)!==0){
    const fixed=kind==='brush'?[[2,6],[6,5],[7,12]]:kind==='clock'?[[2,8],[6,9],[7,12],[8,100]]:kind==='post'?[[2,23],[6,0],[7,10],[8,100]]:[[2,22],[6,table.module.container==='Toyz/Blue Pillow.toy'?5:0],[7,10],[8,100]];
    for(const [index,value]of fixed)invoke(actor,s.field0,0x190,index,value);

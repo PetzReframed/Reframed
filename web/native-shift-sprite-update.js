@@ -1,5 +1,6 @@
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {createNativeLightFrameHost} from './native-light-frame-host.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
@@ -13,7 +14,8 @@ export function createNativeShiftSpriteUpdate(world) {
     if (typeof world.invokeNativeShiftSpriteUpdateVirtual !== 'function') {
       const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
       // Bowl, treat box and treat tables hold the same exe bodies for +10c/+28/+3c/+40/+44/+48 as the brush.
-      if (!pet && !['brush','bowl','tbox','treat','food','crumb','hotc'].includes(nativeFamilyRoomToyKind(table))) fail('invokeNativeShiftSpriteUpdateVirtual');
+      // The three Plush modules import the same bodies too.
+      if (!pet && !['brush','bowl','tbox','treat','food','crumb','hotc','spra','mist'].includes(nativeFamilyRoomToyKind(table)) && nativeAdoptionBallKind(table)!=='plush') fail('invokeNativeShiftSpriteUpdateVirtual');
       const geometry=createNativeLightFrameHost(world);
       if(slot===0x3c){const p=geometry.invoke(actor,table,slot,{});Object.assign(args[0],{field0:p.x,field4:p.y});return args[0];}
       //47f510..47f527 forwards the captured x/y through live +40, using argument storage as POINT output.

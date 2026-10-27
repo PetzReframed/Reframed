@@ -1,3 +1,4 @@
+import {isNativeFootprintTable} from './native-footprint.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeNurseryLifecycle} from './native-nursery-lifecycle.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
@@ -9,7 +10,7 @@ import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeAreaCaseMovement} from './native-area-case-movement.js';
-import {isNativeLairTable} from './native-family-room-lair.js';
+import {isNativeLairTable,NATIVE_LAIR_TABLES} from './native-family-room-lair.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
@@ -62,7 +63,7 @@ export function createNativeAreaActivation(world){
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address),toy=isNativeEnchantedBoxTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
   if(mouse&&slot===0x468&&world.invokeNativeAreaActivationVirtual===undefined){const h=heap(receiver);return createNativeMouseAreaExit(world).exit(createNativeActorStorage(h,h.owner(receiver),'alpo'));}
-  const actor=table===NATIVE_CURSOR_TABLES.root||mouse||table===NATIVE_CASE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||toy||isNativeLairTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||table?.address===0x5bbe20;
+  const actor=table===NATIVE_CURSOR_TABLES.root||mouse||table===NATIVE_CASE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||toy||isNativeLairTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||table?.address===0x5bbe20||isNativeFootprintTable(table); //footprints share 4098f0/4b2670/4206c0
   if(actor){
    if(slot===0x1b0)return; //4098f0 or Enchanted Box1340 bare RET.
    if(slot===0x10)return Number(pet);
@@ -89,6 +90,7 @@ export function createNativeAreaActivation(world){
    if(slot===0x44)return shell()!==null&&Boolean(shell().flag2c);
    if(slot===0x50){args[0].field0=560;args[1].field0=440;return;}
   }
+  if(table===NATIVE_LAIR_TABLES.host&&slot===0x14&&world.invokeNativeAreaActivationVirtual===undefined)return createNativeSceneMembership(world).add(receiver,...args); //49cdd0
   if(world.invokeNativeAreaActivationVirtual===undefined)fail(`virtual +${slot.toString(16)} for ${table?.module?.container??'EXE'}:${Number(table?.rva??table?.address).toString(16)}`);
   return call('invokeNativeAreaActivationVirtual',receiver,table,slot,...args);
  }

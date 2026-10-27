@@ -212,7 +212,7 @@ export function createNativeLnzClothingResources(world, helpers = {}) {
         if (!nil(module)) {
           const allocation = pointer(call("allocateNativePetConstruction", 28));
           if (!nil(allocation)) {
-            try { library = libraries.constructSmall(record(allocation), module, null); }
+            try { library = libraries.constructSmall(allocation, module, null); } // shared-heap allocation, like 4c4e60 callers
             catch (error) { if (native(error)) call("freeNativePetConstruction", allocation); throw error; }
           }
         }

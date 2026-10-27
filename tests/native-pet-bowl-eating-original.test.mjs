@@ -27,7 +27,7 @@ const productionStackNames=[...readFileSync(new URL('../web/browser-native-appli
 // whose obstruction alone keeps the bowl cycling. y=340 rests it on the back floor line.
 const updates=Number(process.env.PETZ_BOWL_UPDATES??700),stepMs=Number(process.env.PETZ_BOWL_STEP_MS??100);
 const ansi=text=>Uint8Array.from([...text].map(c=>c.charCodeAt(0)).concat(0));
-export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Food Bowl',modules=/Bowl|Leftovers/,updates:limit=updates,bowlPoint={field0:Number(process.env.PETZ_BOWL_X??540),field4:Number(process.env.PETZ_BOWL_Y??400)}}={}){let outcome=null;
+export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Food Bowl',modules=/Bowl|Leftovers/,consumable=false,updates:limit=updates,bowlPoint={field0:Number(process.env.PETZ_BOWL_X??540),field4:Number(process.env.PETZ_BOWL_Y??400)}}={}){let outcome=null;
  await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async owners=>{
   const{world,heap,shell,area,actor:pet,provider,libraries,source}=owners;
   installNativeReproductionFixturePlatform(context,owners);
@@ -49,18 +49,24 @@ export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Fo
   const traits=nativePetzInfoTraits(pet.execution.field4b64.field9b0.field0);traits[1].field4=fullness;
   const transitions=[];let lastKey='';const s=pet.execution,b=bowl.execution,trace=[],seen=new Map(),events=[];
   const goal=()=>{const g=s.field3d50?.field14?.[0];return g?{goal:g.field4,plan:g.field44,phase:g.field40?.field38}:null;};
-  const point=()=>[b.field140,b.field144];let last=point(),moves=0,eatEntries=0,movesBeforeEating=0,drinkEntries=0,eatEnds=new Map(),mouthHolds=0,wasEating=false;
-  const update=createNativeWorldUpdate(shell,world);let failure=null,ticks=0;const amount0=b.field3c6c;
+  const point=()=>[b.field140,b.field144];let last=point(),moves=0,eatEntries=0,movesBeforeEating=0,eatGoalShoves=0,orderShoves=0,drinkEntries=0,eatEnds=new Map(),mouthHolds=0,wasEating=false;
+  const update=createNativeWorldUpdate(shell,world);let failure=null,ticks=0;
+  // Bowls keep their amount (mugs their drunk flag) at 3c6c; the Cheese has none.
+  const amount=()=>consumable?null:b.field3c6c,amount0=amount();
+  // A consumable target (the Cheese) is freed once eaten; the run stops there.
+  const alive=()=>{try{heap.bytes(bowl);return true;}catch{return false;}};let eatenAt=null;
   try{for(;ticks<limit;ticks++){
    await (async()=>{const task=update.updateTask();let step=task.next();while(!step.done)step=task.next(true);})();elapsed+=stepMs;
+   if(consumable&&!alive()){eatenAt=ticks;break;}
    const g=goal(),state=s.field3d04,key=`${g?.goal}/${g?.plan}/${state}`;seen.set(key,(seen.get(key)??0)+1);
-   const p=point();if(p[0]!==last[0]||p[1]!==last[1]){moves++;if(eatEntries===0)movesBeforeEating++;if(g?.goal===23&&events.length<80)events.push({t:ticks,bottom:b.field14c,target:s.field3dd4===bowl,mode:b.field3c10,move:[last,p],pet:[s.field140,s.field144,s.field148,s.field14c,s.field3c84,s.field3c88,s.field3b8c],order:[s.field3b94,b.field3b94],goal:g,state,held:s.field330c===bowl});last=p;}
+   const p=point();if(p[0]!==last[0]||p[1]!==last[1]){moves++;if(eatEntries===0)movesBeforeEating++;if(g?.goal===23&&b.field3c10===3){eatGoalShoves++;if(s.field3b7c?.fieldc===bowl)orderShoves++;}if(g?.goal===23&&events.length<80)events.push({t:ticks,bottom:b.field14c,target:s.field3dd4===bowl,mode:b.field3c10,move:[last,p],pet:[s.field140,s.field144,s.field148,s.field14c,s.field3c84,s.field3c88,s.field3b8c],order:[s.field3b94,b.field3b94],goal:g,state,held:s.field330c===bowl});last=p;}
    if(s.field330c===bowl)mouthHolds++;
    {const k=`${g?.goal}/${g?.phase}/${state}`;if(k!==lastKey&&transitions.length<160){transitions.push(`${ticks}:${k}:${g?.goal===23?[s.field140,s.field14c,(g.field40?.field3c)]:''}`);lastKey=k;}}const eating=state===37;if(eating&&!wasEating){eatEntries++;if(s.field4b30===0x19d)drinkEntries++;}if(!eating&&wasEating){const k=`${g?.goal}/${g?.plan}/${g?.phase}`;eatEnds.set(k,(eatEnds.get(k)??0)+1);}wasEating=eating;
-   if(ticks%250===0)trace.push(`${ticks}:${key}:${b.field3c6c}`);
+   if(ticks%250===0)trace.push(`${ticks}:${key}:${amount()}`);
   }}catch(error){failure=error;}
-  outcome={ticks,failure:failure?String(failure.message).slice(0,300):null,bites:amount0-b.field3c6c,amount:b.field3c6c,fullness:traits[1].field4,moves,movesBeforeEating,mouthHolds,eatEntries,drinkEntries,eatEnds:[...eatEnds]};
-  context.diagnostic(JSON.stringify(outcome));{const sh=world.getShlGlobals?.()??shell,r=sh.field2ac;context.diagnostic('screen '+JSON.stringify({rect:[r.field0??r.left,r.field4??r.top,r.field8??r.right,r.fieldc??r.bottom],bannerHelp:sh.flag3f1,bowl:[b.field140,b.field144,b.field148,b.field14c]}));}context.diagnostic('transitions '+transitions.join(' '));context.diagnostic('trace '+trace.join(' '));
+  const present=alive();
+  outcome={ticks,failure:failure?String(failure.message).slice(0,300):null,eatenAt,bites:present&&!consumable?amount0-amount():null,amount:present?amount():null,fullness:traits[1].field4,moves,movesBeforeEating,eatGoalShoves,orderShoves,mouthHolds,eatEntries,drinkEntries,eatEnds:[...eatEnds]};
+  context.diagnostic(JSON.stringify(outcome));{const sh=world.getShlGlobals?.()??shell,r=sh.field2ac;context.diagnostic('screen '+JSON.stringify({rect:[r.field0??r.left,r.field4??r.top,r.field8??r.right,r.fieldc??r.bottom],bannerHelp:sh.flag3f1,bowl:present?[b.field140,b.field144,b.field148,b.field14c]:null}));}context.diagnostic('transitions '+transitions.join(' '));context.diagnostic('trace '+trace.join(' '));
   context.diagnostic('goal/plan/state '+JSON.stringify([...seen].sort((a,b)=>b[1]-a[1]).slice(0,30)));
   context.diagnostic('bowl moves '+JSON.stringify(events.slice(0,80)));
   if(failure)context.diagnostic(failure.stack.split('\n').slice(0,25).join(' | '));
@@ -75,6 +81,11 @@ test('a hungry saved test male cat with a real food bowl in the Family Room',asy
  if(process.env.PETZ_BOWL_X===undefined&&process.env.PETZ_BOWL_Y===undefined&&updates>=700){
   assert.ok(outcome.eatEntries>=1,'the docked cat enters State 37');
   assert.ok(outcome.bites>=1,'the cat takes bites from the bowl');
+  // Bug fix (bug-fixes.md): the original keeps Plan 24's behind-the-bowl order
+  // while the cat walks up in front of the bowl, so it shoves the bowl (136
+  // moves in this run before the fix). One move, before he takes goal 23, remains.
+  assert.ok(outcome.movesBeforeEating<=1,'the bowl is not shoved while the cat walks up');
+  assert.equal(outcome.eatGoalShoves,0,'no obstruction shove (Alpo state 3) during the eating goal');
  }
 });
 // Opt-in (about 2,000 updates): with only a White Water Bowl and an empty
@@ -85,6 +96,10 @@ test('a hungry saved test male cat drinks from a real water bowl',async context=
  const outcome=await observeBowlEating(context,{fullness:0,bowlName:'White Water Bowl',updates:Number(process.env.PETZ_BOWL_DRINK_UPDATES??2000)});if(outcome===null)return;
  assert.equal(outcome.failure,null,'no native boundary during the drinking observation');
  assert.ok(outcome.drinkEntries>=1,'the docked cat drinks from the water bowl');
+ // Bug fix (bug-fixes.md): no shove while he holds Plan 24's bowl order. Other
+ // shoves in this long run come from the Case after he carries the bowl into its
+ // area, and from the scene sort keeping an overlapping pair in its old order.
+ assert.equal(outcome.orderShoves,0,'no obstruction shove (Alpo state 3) while the bowl order is set');
  assert.equal(outcome.amount,100,'water bowls never empty');
 });
 // Opt-in: a Hearts Mug is the only food. The mug is no Sprite_Bowl, so the
@@ -97,4 +112,12 @@ test('a hungry saved test male cat drinks from a real Hearts Mug',async context=
  assert.equal(outcome.failure,null,'no native boundary during the mug observation');
  assert.ok(outcome.drinkEntries>=1,'the docked cat drinks from the mug');
  assert.equal(outcome.amount,1,'the first sip empties the mug');
+});
+// Opt-in: the Cheese is the only food. A hungry cat takes goal 23 for it, but
+// the saved test male cat does not like it (+4dc) and snubs it (Plan 86)
+// through 3,000 updates. The run would stop when an eaten cheese is freed.
+test('a hungry saved test male cat with a real Cheese',async context=>{
+ if(process.env.PETZ_CHEESE_EAT!=='1'){context.skip('Set PETZ_CHEESE_EAT=1 for the cheese observation');return;}
+ const outcome=await observeBowlEating(context,{fullness:0,bowlName:'Cheese',modules:/Cheese/,consumable:true,updates:Number(process.env.PETZ_CHEESE_UPDATES??1000)});if(outcome===null)return;
+ assert.equal(outcome.failure,null,'no native boundary during the cheese observation');
 });

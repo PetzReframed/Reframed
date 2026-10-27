@@ -2,6 +2,7 @@ import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeCircleTexture} from './native-circle-texture.js';
 import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtuals.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan} from './native-palette-spans.js';
 
 //466000..4668f0, with465770 and4668f0 helpers. The outline1 textured
 //branch writes two edge pixels even on a one-pixel row; flat rows overlap.
@@ -22,20 +23,19 @@ export function createNativeThickCircle(world){
   try{
    const size=(((p.field28-p.field20)|0)-1)|0,color=map(p.field4);raw[0x28]=color;
    const stride=virtual(surface,0x10);let destination=(Math.imul((s.field18-p.field24-s.field10-size)|0,Math.trunc(stride/3))+p.field20+s.fieldc)|0;
-   const pixels=data(virtual(surface,4));destination=Math.imul(destination,3);
+   const pixels=bytes(virtual(surface,4));destination=Math.imul(destination,3);
    const index=triangle(size);if(world.global663530===undefined)fail('initialized global663530');const widths=data(world.global663530);
    const deltas=data(record(heap.bytes(surface,0x2c+Math.imul(p.fieldc,12),12),12,[0]).field0);let deltaOffset=index*2;
    const edge=map(p.field8);raw[8]=edge;const thickness=(p.field1c-1)|0,double=(thickness*2)|0;
    // Paint loops make no calls; an unchanged published palette keeps its view.
-   let paletteOwner,paletteView;const palette=()=>{const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteView=data(global('global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}return paletteView;};
-   function paint(at,value){const colors=palette();for(let channel=0;channel<3;channel++)pixels.setUint8(at+channel,colors.getUint8((value&255)*4+channel));}
-   function fill(at,count,value){for(let col=0;col<count;col++)paint(at+col*3,value);}
+   let paletteOwner,paletteBytes;const palette=()=>{const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteBytes=bytes(global('global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}return paletteBytes;};
+   const fill=(at,count,value)=>fillNativePaletteSpan(pixels,palette(),at,count,value),paint=(at,value)=>fill(at,1,value);
    const solid=size<=double;
    const textured=!solid&&p.field10!==null&&p.field10!==0;
    let texture=null,source=0;
    if(textured){
     const pointer=world.prepareNativeFilledCircleTexture4643d0===undefined?createNativeCircleTexture(world).prepare(surface,pen,size,out):call('prepareNativeFilledCircleTexture4643d0',surface,pen,size,out);
-    texture=data(pointer);const delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;source=delta;destination=(destination+Math.imul(delta,3))|0;
+    texture=bytes(pointer);const delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;source=delta;destination=(destination+Math.imul(delta,3))|0;
    }
    let innerIndex=0,innerOffset=0,outerOffset=index,offsets=null;
    if(!solid&&thickness>0){
@@ -43,7 +43,7 @@ export function createNativeThickCircle(world){
     if(world.global663328===undefined)fail('initialized global663328');
     offsets=data(record(heap.bytes(world.global663328,Math.imul(p.fieldc,12),12),12,[0]).field0);
    }
-   function textureFill(at,start,count){const selective=p.flag18!==0,shift=p.field14;for(let col=0;col<count;col++){let value=texture.getUint8(start+col);if(selective?value<10:shift!==0)value=(value+shift)&255;paint(at+col*3,value);}}
+   function textureFill(at,start,count){const selective=p.flag18!==0,shift=p.field14;copyNativeTextureSpan(pixels,palette(),at,texture,start,count,selective,shift);}
    for(let row=0;row<size;row++){
     if(!textured){const delta=deltas.getInt16(deltaOffset,true);deltaOffset+=2;destination=(destination+Math.imul(delta,3))|0;}
     if(solid)fill(destination,widths.getUint8(index+row),edge);
@@ -52,7 +52,7 @@ export function createNativeThickCircle(world){
      if(textured){textureFill(destination+3,source+1,count);paint(destination+3+Math.max(count,0)*3,edge);}
      else{
       fill(destination+3,Math.max(count,0),color);
-      const colors=palette();for(let channel=0;channel<3;channel++){const value=colors.getUint8(edge*4+channel),width=widths.getUint8(index+row);pixels.setUint8(destination+width*3-3+channel,value);}
+      paint(destination+widths.getUint8(index+row)*3-3,edge);
      }
     }else{
      const width=widths.getUint8(index+row);

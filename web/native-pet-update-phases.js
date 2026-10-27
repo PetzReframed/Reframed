@@ -7,6 +7,8 @@ import { createNativePettingContact } from "./native-petting-contact.js";
 import { createNativeReferenceLink } from "./native-reference-link.js";
 import { castNativePetUpdateAttachment } from './native-pet-startup-world-references.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { isNativeBreedVtable } from './native-breed-startup-values.js';
+import { setNativeAlpoHolder } from './native-toy-update-virtuals.js';
 
 // Pet +3430 interface slots 0/4, NOT additional RunUpdate calls:
 // 4d2860..4d2d89 input; 4a7500..4a7669 history. Original-body hashes and
@@ -76,6 +78,10 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
   const machineState = () => integer(object(actor.stateMachine, "stateMachine").field4, "stateMachine.field4");
   const invoke = (name, ...args) => {
     if(name==='findPetUpdateScene'&&world[name]===undefined&&world.global66a810!==undefined)return createNativeAreaLookup(world).find(world.global66a810,args[1]);
+    // Case +1c0 is the shared Alpo 4a7c60: its +3b64 host, cast Host->Area, is the current Area (66a820).
+    if(name==='petUpdateSceneAllowsGrab'&&world[name]===undefined&&args[1]?.execution?.field0?.address===0x5ba5c8){const host=args[1].execution.field3b64;if(host===null||host===0)return false;const area=castNativePetUpdateAttachment(args[1],host,world);return area!==null&&area!==0&&area===world.global66a820;}
+    // Every Pet breed table inherits the Alpo SetHolder 4a86e0 at +220.
+    if(name==='grabPetUpdateSprite'&&world[name]===undefined&&isNativeBreedVtable(args[1]?.execution?.field0))return setNativeAlpoHolder(args[1],world,args[2],args[3]);
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name](...args);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);

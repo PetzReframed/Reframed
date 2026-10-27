@@ -27,9 +27,11 @@ const moduleProperties={
  milk:[[2,18,0],[6,0,0],[7,4,0],[8,55,11],[9,55,11],[10,40,0],[11,90,11],[19,90,11],[20,75,11],[26,75,11],[14,90,11]],
  bone:[[2,4,0],[6,0,0],[7,11,0],[8,40,11],[9,55,11],[10,40,0],[11,70,11],[12,15,11],[19,90,11],[20,75,11],[26,45,11]],
  stick:[[2,29,0],[6,9,0],[7,12,0],[8,55,11],[9,55,11],[10,40,0],[11,90,11],[19,90,11],[20,75,11],[26,75,11],[34,55,11],[22,30,0]],
+ // Auto-Rolling Ball 10001360: fixed 2, 6, 7, ten rand rows, then 36 = 100.
+ autoroll:[[2,1,0],[6,3,0],[7,9,0],[8,40,11],[9,40,11],[10,28,5],[19,50,11],[23,20,11],[25,90,11],[26,90,11],[27,90,11],[32,30,11],[35,90,11],[36,100,0]],
  tug:[[2,35,0],[6,2,0],[7,9,0],[8,55,11],[9,55,11],[10,28,5],[11,90,11],[19,75,11],[20,90,11],[26,55,11]]
 };
-const moduleStatic3064={'Toyz/Milk Bottle.toy':'Milk','Toyz/Bone.toy':'Bone','Toyz/Fish Bone.toy':'Bone_F1','Toyz/Stick.toy':'Stic','Toyz/Driftwood.toy':'Stic_D1','Toyz/Tug Toy.toy':'Tugs'};
+const moduleStatic3064={'Toyz/Milk Bottle.toy':'Milk','Toyz/Bone.toy':'Bone','Toyz/Fish Bone.toy':'Bone_F1','Toyz/Stick.toy':'Stic','Toyz/Driftwood.toy':'Stic_D1','Toyz/Tug Toy.toy':'Tugs','Toyz/Auto-Rolling Ball.toy':'Ball_A1'};
 
 // Alpo DoInitDownload4a6e30, InitToy4eb890, Edible assets4ec1c0 and the
 // original Milk/Bone/Stick/Tug module initialization10001110. Unknown virtuals stay explicit.
@@ -69,7 +71,7 @@ export function createNativeAdoptionStarterToyInitialization(world){
   if(slot===0x330&&kind)return kind==='milk'?invoke(actor,state(actor).field0,0x324):random()%17-8;
   if((slot===0x32c||slot===0x328)&&kind){
    if(kind==='stick'&&(Number(args[0])&255))return random()%17-8; //Stick4a3d80
-   if(kind==='milk'||kind==='dirt'||kind==='tug'||(Number(args[0])&255))return 0; //Milk/Dirt/Tugs4a5b50 return0
+   if(kind==='milk'||kind==='dirt'||kind==='tug'||kind==='autoroll'||(Number(args[0])&255))return 0; //Milk/Dirt/Tugs and ToySprite3D (Auto-Rolling Ball) 4a5b50 return0
    const choose=random()%2,value=random()%17;
    if(choose)return value-8;
    const angle=value+120;return angle>128?angle-256:angle;
@@ -119,13 +121,13 @@ export function createNativeAdoptionStarterToyInitialization(world){
  function properties(actor,table,first,_second){
   const kind=nativeStarterToyKind(table);if(!kind||!table.module)fail('canonical module property table');
   let registration;
-  if(world.getNativeStarterToyModuleStatic!==undefined)registration=call('getNativeStarterToyModuleStatic',table.module,0x3064,5);
+  if(world.getNativeStarterToyModuleStatic!==undefined)registration=call('getNativeStarterToyModuleStatic',table.module,...(kind==='autoroll'?[0x6590,8]:[0x3064,5]));
   else{
    const heap=nativeRuntimeMemoryFor(actor);let names=moduleNames.get(heap);if(!names){names=new WeakMap();moduleNames.set(heap,names);}
    if(!names.has(table.module))names.set(table.module,heap.registerStaticStorage(Uint8Array.from([...moduleStatic3064[table.module.container]].map(c=>c.charCodeAt(0)).concat(0))));
    registration=names.get(table.module);
   }
-  invoke(actor,state(actor).field0,0x318,registration,0x3cb4,0);
+  invoke(actor,state(actor).field0,0x318,registration,kind==='autoroll'?0x3d1c:0x3cb4,0);
   if(!(Number(first)&255))return;
   const property=(index,value,captured=state(actor).field0)=>invoke(actor,captured,0x190,index,value);
   for(const [index,base,divisor] of moduleProperties[kind]){

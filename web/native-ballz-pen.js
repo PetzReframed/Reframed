@@ -1,5 +1,5 @@
 import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeBallzLineDrawing} from './native-ballz-line-drawing.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
 import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from './texture-orientation.js';
@@ -23,12 +23,15 @@ export function createNativeBallzPen(world){
   const stack=memory.registerStackStorage(raw),sd=new DataView(raw.buffer,raw.byteOffset,raw.length),points=frame.field544,point=data(points),pointOffset=index*10;
   // Local basis begins native esp+3c minus16 saved registers, at2c.
   for(let j=0;j<9;j++)sd.setInt32(0x2c+j*4,j%4===0?256:0,true);
+  // The rotation rows call only pure helpers, so one checked state access
+  // serves their reads; it is still made at the first read.
+  let stateData;const stateWord=o=>(stateData??=data(state)).getInt32(o,true);
   for(let row=0;row<3;row++){
    let vector=Array.from({length:3},(_,c)=>sd.getInt32(0x2c+row*12+c*4,true));
    vector=rotateNativeAddedOffset(vector,[point.getInt8(pointOffset+6),point.getInt8(pointOffset+7),point.getInt8(pointOffset+8)]);
    const category=i(ballz.field184,0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)fail('native head category');
-   if(head&&(index<ballz.field150||ballz.field9cc[index-ballz.field150]>0))vector=rotateHeadPoint(vector,[i(state,0x54),i(state,0x58),i(state,0x5c)]);
-   vector=rotateNativeActorPoint(vector,{yaw:i(state,0x40),pitch:i(state,0x48),roll:i(state,0x44),tilt:i(state,0x4c)});
+   if(head&&(index<ballz.field150||ballz.field9cc[index-ballz.field150]>0))vector=rotateHeadPoint(vector,[stateWord(0x54),stateWord(0x58),stateWord(0x5c)]);
+   vector=rotateNativeActorPoint(vector,{yaw:stateWord(0x40),pitch:stateWord(0x48),roll:stateWord(0x44),tilt:stateWord(0x4c)});
    for(let c=0;c<3;c++)sd.setInt32(0x2c+row*12+c*4,vector[c],true);
   }
   const old=0x10f8+index*52,d=data(ballz);
@@ -42,7 +45,7 @@ export function createNativeBallzPen(world){
   const dx=angle(x,z),base=0x10e8+index*52;d.setInt32(base,dx,true);
   const dy=angle(y,z);d.setInt32(base+4,dy,true);d.setInt32(base+8,(d.getInt32(base+8,true)+dx)|0,true);d.setInt32(base+12,(d.getInt32(base+12,true)+dy)|0,true);
   for(let j=0;j<9;j++)d.setInt32(old+j*4,sd.getInt32(0x2c+j*4,true),true);
-  const owner=memory.owner(ballz),relative=bytes(ballz).byteOffset-bytes(owner).byteOffset,view=createNativeHeapRecordViews(memory,owner).record(relative+base+8,8);memory.writePointer(pen,0x30,view);
+  const owner=memory.owner(ballz),relative=bytes(ballz).byteOffset-bytes(owner).byteOffset,view=nativePlainHeapRecord(memory,owner,relative+base+8,8);memory.writePointer(pen,0x30,view);
   memory.releaseStackStorage(stack);
  }
  return {prepare,hostServices:{prepareNativeBallzPen458740:prepare}};

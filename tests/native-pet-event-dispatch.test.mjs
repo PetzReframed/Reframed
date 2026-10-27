@@ -212,3 +212,25 @@ for(const fail of[false,true])test(`task peer reaction suspends with live Goal r
 
 import {createNativePetManagers} from '../web/native-pet-managers.js';
 test('event insertion defaults reach real GoalManager update and retain input until downstream task settles',()=>{const f=dispatchFixture(),w=f.world,s=f.actor.execution;w.nextUnixTime=()=>123;const gm=createNativePetManagers(f.actor,w).constructGoalManager(w.allocateNativePetConstruction(0x174));gm.field10=f.actor;gm.flag20=1;s.field3d50=gm;s.field338c=0;s.field3ce4=0;s.field3ef4=null;w.getPettingGoalTime=()=>123;f.api.insert(f.actor,20,f.target,f.target);w.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>slot===0x18c?(args[0]===0?6:18):1;let calls=0;const error=Object.assign(Error('downstream task'),{nativeCode:7});w.dispatchPettingGoalTask=function*(a,id,g){assert.equal(a,f.actor);assert.equal(id,98);assert.equal(g,gm.field14[0]);calls++;yield 'goal';throw error;};const task=f.dispatch.handleTask(f.actor);assert.equal(task.next().value,'goal');assert.equal(calls,1);assert.equal(gm.field14[0].field4,98);assert.equal(f.vector.field4,1);assert.equal(ring(f.head),8);assert.throws(()=>task.next(),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(ring(f.head),6);assert.equal(f.vector.field4,1);assert.equal(calls,1);});
+
+// Pet +7d4 5035a0: the goal-building branch 50361f.
+function familiarFixture({id=0,trait=100,goals=[],sender=null}={}){
+ const f=fixture(),trace=[],event={field4:id,field8:{fieldc:f.target},field18:{fieldc:sender}},api=createNativePetEventDispatch(f.world),slots=Array.from({length:10},(_,i)=>goals[i]??{field4:-1,field14:null});
+ f.target.execution={field0:{address:0x1234}};f.actor.execution.field3d50={field0:{address:0x5bf1ec},field14:slots};
+ f.world.getNativeCursorSprite=()=>({cursor:true});
+ f.world.invokeNativePetEventDispatchVirtual=(a,t,slot,...args)=>{trace.push([slot,...args.map(x=>x===f.actor?'self':x===f.target?'target':x)]);if(slot===0x414)return trait;if(slot===0x798)return args[0]===f.target?1:0;if(slot===0x35c||slot===0x330)return (args[0]?.[`gate${slot.toString(16)}`])??0;throw Error('unexpected '+slot.toString(16));};
+ const added=[];f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot,token)=>{assert.equal(slot,0x10);added.push([token.field4,token.field38,token.field14===f.target,token.field24,token.field28,token.field2c,token.field30]);assert.equal(ring(f.head),1);};
+ return{...f,trace,event,added,run:()=>api.familiarReaction(f.actor,event,100)};
+}
+test('familiar reaction adds goal102 at priority 99 for events 0, 2, 4 and 20 at trait mapping 16 = 100',()=>{
+ for(const id of [0,2,4,20]){const f=familiarFixture({id});f.run();assert.deepEqual(f.added,[[102,99,true,null,-1,-1,-1]]);assert.equal(ring(f.head),0);assert.equal(f.heap.stackDiagnostics().frames,0);}
+ for(const [id,trait] of [[1,100],[19,100],[21,100],[0,99]]){const f=familiarFixture({id,trait});f.run();assert.deepEqual(f.added,[]);}
+});
+test('familiar reaction keeps a reachable eat goal and ignores events the pet sent itself',()=>{
+ const blocked=familiarFixture({goals:[{field4:-1,field14:null},{field4:23,field14:null}]});
+ // Goal23's target: +798 holds, +35c and +330 refuse, so the reaction ends.
+ const g=blocked.actor.execution.field3d50.field14;g[1].field14=blocked.target;blocked.run();assert.deepEqual(blocked.added,[]);
+ assert.deepEqual(blocked.trace.map(e=>e[0]),[0x414,0x798,0x35c,0x330]);
+ for(const gate of ['gate35c','gate330']){const f=familiarFixture();const slots=f.actor.execution.field3d50.field14;slots[0]={field4:23,field14:Object.assign(f.target,{[gate]:1})};f.run();assert.equal(f.added.length,1,gate);}
+ const self=familiarFixture();self.event.field18.fieldc=self.actor;self.run();assert.deepEqual(self.added,[]);
+});

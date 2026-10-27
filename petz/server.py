@@ -150,6 +150,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-application-update.js": ("native-application-update.js", "text/javascript; charset=utf-8"),
           "/native-application-construction.js": ("native-application-construction.js", "text/javascript; charset=utf-8"),
           "/native-toy-pickup.js": ("native-toy-pickup.js", "text/javascript; charset=utf-8"),
+          "/native-edible-toy-clicks.js": ("native-edible-toy-clicks.js", "text/javascript; charset=utf-8"),
+          "/native-auto-rolling-ball.js": ("native-auto-rolling-ball.js", "text/javascript; charset=utf-8"),
           "/native-toy-use.js": ("native-toy-use.js", "text/javascript; charset=utf-8"),
           "/native-toy-spawn.js": ("native-toy-spawn.js", "text/javascript; charset=utf-8"),
           "/native-toy-case-placement.js": ("native-toy-case-placement.js", "text/javascript; charset=utf-8"),
@@ -207,6 +209,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-pet-state26.js": ("native-pet-state26.js", "text/javascript; charset=utf-8"),
           "/native-pet-state59.js": ("native-pet-state59.js", "text/javascript; charset=utf-8"),
           "/native-pet-state9.js": ("native-pet-state9.js", "text/javascript; charset=utf-8"),
+          "/native-pet-state10.js": ("native-pet-state10.js", "text/javascript; charset=utf-8"),
           "/native-pet-state-tug-ends.js": ("native-pet-state-tug-ends.js", "text/javascript; charset=utf-8"),
           "/native-pet-state46.js": ("native-pet-state46.js", "text/javascript; charset=utf-8"),
           "/native-pet-state69.js": ("native-pet-state69.js", "text/javascript; charset=utf-8"),
@@ -416,6 +419,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-sprite-bowl.js": ("native-sprite-bowl.js", "text/javascript; charset=utf-8"),
           "/native-sprite-treat-box.js": ("native-sprite-treat-box.js", "text/javascript; charset=utf-8"),
           "/native-sprite-food.js": ("native-sprite-food.js", "text/javascript; charset=utf-8"),
+          "/native-sprite-spray.js": ("native-sprite-spray.js", "text/javascript; charset=utf-8"),
           "/native-sprite-hotc.js": ("native-sprite-hotc.js", "text/javascript; charset=utf-8"),
           "/native-sprite-dirt.js": ("native-sprite-dirt.js", "text/javascript; charset=utf-8"),
           "/native-download-area-footstep.js": ("native-download-area-footstep.js", "text/javascript; charset=utf-8"),
@@ -431,6 +435,9 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-adoption-adopt-now.js": ("native-adoption-adopt-now.js", "text/javascript; charset=utf-8"),
           "/native-adoption-dialogs.js": ("native-adoption-dialogs.js", "text/javascript; charset=utf-8"),
           "/browser-adoption-dialog-gdi.js": ("browser-adoption-dialog-gdi.js", "text/javascript; charset=utf-8"),
+          "/native-adopted-pets-directory-update.js": ("native-adopted-pets-directory-update.js", "text/javascript; charset=utf-8"),
+          "/native-adoption-saved-pets.js": ("native-adoption-saved-pets.js", "text/javascript; charset=utf-8"),
+          "/native-clothing-module-platform.js": ("native-clothing-module-platform.js", "text/javascript; charset=utf-8"),
           "/native-adoption-background-destruction.js": ("native-adoption-background-destruction.js", "text/javascript; charset=utf-8"),
           "/native-case-destruction.js": ("native-case-destruction.js", "text/javascript; charset=utf-8"),
           "/native-mouse-sprite-destruction.js": ("native-mouse-sprite-destruction.js", "text/javascript; charset=utf-8"),
@@ -631,6 +638,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-pet-goal-pairing.js": ("native-pet-goal-pairing.js", "text/javascript; charset=utf-8"),
           "/native-pet-goal-target-config.js": ("native-pet-goal-target-config.js", "text/javascript; charset=utf-8"),
           "/native-pet-food-selection.js": ("native-pet-food-selection.js", "text/javascript; charset=utf-8"),
+          "/native-pet-food-prop.js": ("native-pet-food-prop.js", "text/javascript; charset=utf-8"),
           "/native-goal-eat-filter.js": ("native-goal-eat-filter.js", "text/javascript; charset=utf-8"),
           "/native-pet-candidate-selection.js": ("native-pet-candidate-selection.js", "text/javascript; charset=utf-8"),
           "/native-pet-goal-social-gate.js": ("native-pet-goal-social-gate.js", "text/javascript; charset=utf-8"),
@@ -884,6 +892,14 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-adoption-sprite-initialization.js": ("native-adoption-sprite-initialization.js", "text/javascript; charset=utf-8"),
           "/native-adoption-geometry.js": ("native-adoption-geometry.js", "text/javascript; charset=utf-8"),
           "/browser-surface-platform.js": ("browser-surface-platform.js", "text/javascript; charset=utf-8"),
+          "/browser-frame-presenter.js": ("browser-frame-presenter.js", "text/javascript; charset=utf-8"),
+          "/native-palette-spans.js": ("native-palette-spans.js", "text/javascript; charset=utf-8"),
+          "/browser-remote-channel.js": ("browser-remote-channel.js", "text/javascript; charset=utf-8"),
+          "/browser-remote-objects.js": ("browser-remote-objects.js", "text/javascript; charset=utf-8"),
+          "/browser-worker-canvas.js": ("browser-worker-canvas.js", "text/javascript; charset=utf-8"),
+          "/browser-remote-audio.js": ("browser-remote-audio.js", "text/javascript; charset=utf-8"),
+          "/browser-native-application-worker.js": ("browser-native-application-worker.js", "text/javascript; charset=utf-8"),
+          "/browser-native-application-host.js": ("browser-native-application-host.js", "text/javascript; charset=utf-8"),
           "/native-download-area-construction.js": ("native-download-area-construction.js", "text/javascript; charset=utf-8"),
           "/native-area-surface-map.js": ("native-area-surface-map.js", "text/javascript; charset=utf-8"),
           "/native-download-area-initialization.js": ("native-download-area-initialization.js", "text/javascript; charset=utf-8"),
@@ -1216,6 +1232,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-pet-state-pouncing.js": ("native-pet-state-pouncing.js", "text/javascript; charset=utf-8"),
           "/native-pet-state-pickup-sprite.js": ("native-pet-state-pickup-sprite.js", "text/javascript; charset=utf-8"),
           "/native-pet-reinforcement.js": ("native-pet-reinforcement.js", "text/javascript; charset=utf-8"),
+          "/native-pet-discipline.js": ("native-pet-discipline.js", "text/javascript; charset=utf-8"),
           "/native-personality-reinforcement.js": ("native-personality-reinforcement.js", "text/javascript; charset=utf-8"),
           "/native-pet-goal-notification.js": ("native-pet-goal-notification.js", "text/javascript; charset=utf-8"),
           "/native-pet-goal-pause.js": ("native-pet-goal-pause.js", "text/javascript; charset=utf-8"),
@@ -1405,6 +1422,9 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            # Cross-origin isolation enables SharedArrayBuffer for the worker Application.
+            self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+            self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; img-src 'self' blob:; "
                              "script-src 'self'; style-src 'self'; object-src 'none'; "

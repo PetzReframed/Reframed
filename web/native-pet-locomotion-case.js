@@ -16,6 +16,9 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativePetStartupWorldReferences,castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from './native-reference-link.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {createNativeToySpawn} from './native-toy-spawn.js';
 import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
 // Complete528c30..528f5b. Owns two separate case-reference lifetimes and an
 // owning16-byte reference vector; only native exceptions enter C++ cleanup.
@@ -44,6 +47,7 @@ export function createNativePetLocomotionCase(world){
   if(known(table)&&[0x374,0x2b8].includes(slot))return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
   if([0x298,0x274].includes(slot)&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if(slot===0x298&&isNativeEnchantedBoxTable(table))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if([0x298,0x274].includes(slot)&&(nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return createNativeToySpawn(world).toyVirtual(actor,table,slot,...args); //starter and ball modules: Alpo velocity 4a89e0, SetUsed 4a88f0 or the class body
   if(slot===0x298&&nativeNurseryPropKind(table))return setNativeAlpoVelocity(actor,...args); //shared Alpo +298 import, as the brush
   if(slot===0x274&&nativeNurseryPropKind(table))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if(slot===0x274&&isNativeEnchantedBoxTable(table))return; //Enchanted Box +274 10002300 is RET 4

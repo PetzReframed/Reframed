@@ -14,6 +14,7 @@ import {createNativeToyUse} from './native-toy-use.js';
 import {setNativeAlpoHolder,setNativeAlpoVelocity} from './native-toy-update-virtuals.js';
 import {createNativeToyClassOverrides,isNativeToyClassOverride} from './native-toy-class-overrides.js';
 import {createNativeToyPickup} from './native-toy-pickup.js';
+import {isNativeAutoRollingBallTable,NATIVE_AUTO_ROLLING_BALL_SLOTS} from './native-auto-rolling-ball.js';
 
 // Runtime toy spawn shared by switchSprite+10 (56c6a0) and the State1/State12
 // Hair Ball branch: a \Resource\Toyz path goes through DownloadInfo::Load463600
@@ -42,6 +43,8 @@ export function createNativeToySpawn(world,heap=null){
   if(world.invokeNativeSpawnedToyVirtual!==undefined)return call('invokeNativeSpawnedToyVirtual',toy,table,slot,...args);
   if(nativeStarterToyKind(table)||nativeAdoptionBallKind(table)){
    if(isNativeToyClassOverride(table,slot))return createNativeToyClassOverrides(world).virtual(toy,table,slot,...args); //Chew274, Toss19c/2ec, Beach19c, ragdoll bodies
+   if(isNativeAutoRollingBallTable(table)&&NATIVE_AUTO_ROLLING_BALL_SLOTS.includes(slot))return createNativeToyUpdateVirtuals(world)(toy,table,slot,...args); //module bodies and PlayFoleySound 4a8ce0
+   if((slot===0x198||slot===0x19c)&&nativeStarterToyKind(table))return createNativeToyUpdateVirtuals(world)(toy,table,slot,...args); //EdibleSprite 4ec6b0/4ec7a0
    if(slot===0x19c&&['star','yarn'].includes(nativeAdoptionBallKind(table)))return createNativeToyPickup(world,toyVirtual).release(toy,...args); //every Sprite_Ball module publishes ToySprite release4ebb50
    if(slot===0x208&&nativeAdoptionBallKind(table))return createNativeAlpoDrawPoint(toy,world).clip(); //4a83a0, reached by an unanimated release
    if(slot===0x2d8)return createNativeAdoptionStarterToyInitialization(world).invoke(toy,table,slot,...args); //4eb890

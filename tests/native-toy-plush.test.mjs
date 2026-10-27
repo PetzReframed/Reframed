@@ -62,7 +62,10 @@ test('+2e4 writes the property rows, clears the patch stamps and registers the m
  for(const name of Object.keys(LAYOUTS)){
   const draws=Array.from({length:8},(_,i)=>(i+1)*4*7),f=fixture(name,{draws:[0,...draws,...draws]}),{world,toy,s}=f;
   world.getRawMemoryLibrary=library=>({library});world.deleteRawMemoryLibrary=()=>{};initializeNativeBehaviorRegistries(world); // PlanSwitchSprite draws once
-  s.field4={tag:'library'};f.plush.properties(toy,1,0);
+  // 12b0's frame: Catz saves three registers, Dogz and Parrot four (EBX too).
+  const frames=[],reserve=f.heap.registerStackStorage;f.heap.registerStackStorage=raw=>{frames.push(raw.length);return reserve.call(f.heap,raw);};
+  s.field4={tag:'library'};f.plush.properties(toy,1,0);f.heap.registerStackStorage=reserve;
+  assert.ok(frames.includes(name==='Catz Plush'?0x50:0x54),name);assert.ok(!frames.includes(name==='Catz Plush'?0x54:0x50),name);
   const two={'Catz Plush':38,'Dogz Plush':39,'Parrot Plush':71}[name];
   assert.deepEqual([2,6,7].map(i=>s[key(0x3ac4+i*4)]),[two,{'Catz Plush':8,'Dogz Plush':9,'Parrot Plush':5}[name],10],name);
   assert.equal(s[key(0x3ac4+10*4)],(draws[2]>>2)%5+28,name);
@@ -94,24 +97,25 @@ test('Host +8: a countdown, then 14 matching scans before the sound, the countdo
 });
 
 test('Parrot Host +8: a sticky 10% flag, any adjective 2 of 5, 6 or 63; random sound and group; the count is never reset',()=>{
- const f=fixture('Parrot Plush',{draws:[rand(1),rand(7)]}),{toy,s,events,returns}=f;returns[0x2b8]=0;
+ // +2b8 is the imported percentChance 420b90: one rand per roll (rand(50) misses the 10%).
+ const f=fixture('Parrot Plush',{draws:[rand(50),rand(1),rand(7)]}),{toy,s,events}=f;
  area(f,[f.sprite({0:0,2:63},[0,0,20,20])]);s.field3c6c=14;
  f.plush.runUpdate(toy,()=>{});
- assert.deepEqual(events,[[0x2b8,10],['group','DroppedA'],[0x2a4,1,0,100,0,0],['notify',13,'toy','empty',0]]);assert.equal(s.field3c70,50);
+ assert.deepEqual(events,[['group','DroppedA'],[0x2a4,1,0,100,0,0],['notify',13,'toy','empty',0]]);assert.equal(s.field3c70,50);
  events.length=0;s.field3c70=0;area(f,[]);f.plush.runUpdate(toy,()=>{});assert.deepEqual(events,[]);assert.equal(s.field3c6c,14);
 });
 
 test('+2a8 and +274: the 20% plush sound with its countdown, then PlayFoleySound; used pushes a group then foley 1',()=>{
- const f=fixture('Dogz Plush',{draws:[rand(3),rand(2)]}),{toy,s,events,returns}=f;returns[0x2b8]=1;
+ const f=fixture('Dogz Plush',{draws:[rand(5),rand(3),rand(10),rand(2)]}),{toy,s,events}=f; // percentChance(20) draws before the countdown test
  f.world.playNativeToyFoleySound4a8ce0=(actor,event,flavor)=>events.push(['foley',event,flavor]);
  f.plush.sound(toy,7,-1);assert.deepEqual(events,[['foley',7,-1]]);
  events.length=0;f.plush.sound(toy,1,-1);
- assert.deepEqual(events,[[0x2b8,20],[0x2a4,3,0,100,0,0],['notify',13,'toy','empty',0],['foley',1,-1]]);assert.equal(s.field3c70,45);
- events.length=0;f.plush.sound(toy,5,2);assert.deepEqual(events,[[0x2b8,20],['foley',5,2]]); // countdown still running
+ assert.deepEqual(events,[[0x2a4,3,0,100,0,0],['notify',13,'toy','empty',0],['foley',1,-1]]);assert.equal(s.field3c70,45);
+ events.length=0;f.plush.sound(toy,5,2);assert.deepEqual(events,[['foley',5,2]]);assert.equal(f.queue.length,1); // the roll passes, the countdown is still running
  // +274: the strip is at its end in a fresh toy, so a chew group is pushed, then +2a8(1,-1).
  s.field3c24={field114:{field90:0,field98:0}};events.length=0;f.plush.setUsed(toy);assert.deepEqual(events,[['group','ChewC'],[0x2a8,1,-1]]);
- const parrot=fixture('Parrot Plush',{draws:[rand(4),rand(5)]});parrot.returns[0x2b8]=1;parrot.s.field3c24={field114:{field90:0,field98:0}};parrot.plush.setUsed(parrot.toy);
- assert.deepEqual(parrot.events,[['group','TurnRight'],[0x2b8,40],[0x2a4,5,0,100,0,0]]);
+ const parrot=fixture('Parrot Plush',{draws:[rand(4),rand(30),rand(5)]});parrot.s.field3c24={field114:{field90:0,field98:0}};parrot.plush.setUsed(parrot.toy);
+ assert.deepEqual(parrot.events,[['group','TurnRight'],[0x2a4,5,0,100,0,0]]);
 });
 
 test('+1ec: the pet slot among the area pets, four pet gates, a 180-tick timeGetTime/17 stamp, then LoadDownloadedScripts',()=>{

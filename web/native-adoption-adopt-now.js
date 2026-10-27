@@ -80,7 +80,7 @@ export function createNativeAdoptionAdoptNow(world){
    const pet=heap.readPointer(vector.field0,index*4);petVirtual(pet,0x474,0xf3);
    if(!played.value){played.value=1;dialogs.cursorSound(0x10);}
    {const o=options();o.field34=(o.field34+1)|0;}
-   const picture=heap.readPointer(vector.field0,index*4).execution.field4b64.field1404,bitmap=nil(picture)?null:nativeRuntimeMemoryFor(picture).readPointer(picture,0);
+   const owner=heap.readPointer(vector.field0,index*4).execution.field4b64,picture=nativeRuntimeMemoryFor(owner).readPointer(owner,0x1404),bitmap=nil(picture)?null:nativeRuntimeMemoryFor(picture).readPointer(picture,0); //46d940
    const result=yield* dialog(0xa4,NATIVE_ADOPTION_DIALOGS.certificate,bitmap);
    {const s=shell();s.field550=(s.field550-1)|0;}
    if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);vector.field0=null;heap.releaseStackStorage(stack);

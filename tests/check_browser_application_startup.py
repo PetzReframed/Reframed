@@ -12,7 +12,9 @@ ORIGIN = 'http://127.0.0.1:49332'
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--updates',type=int,default=0,choices=range(0,1001),metavar='0..1000')
-    update_count=parser.parse_args().updates
+    # Virtual time makes the final display hash independent of host speed.
+    parser.add_argument('--virtual-time',action='store_true')
+    arguments=parser.parse_args();update_count=arguments.updates;virtual_time=arguments.virtual_time
     packet = json.dumps(application_startup_payload())
 
     packet = packet.encode('utf-8')
@@ -58,12 +60,12 @@ def main():
                 route.abort()
             page.context.route('**/*',block)
             page.context.set_offline(True)
-            page.evaluate('''updateCount=>{
+            page.evaluate('''([updateCount,virtualTime])=>{
                 window.startupStatus={done:false};
-                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount}).then(
+                startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount,virtualTime}).then(
                     result=>{startupStatus={done:true,result};},
                     error=>{startupStatus={done:true,error:error.message+'\\n'+error.stack};});
-            }''',update_count)
+            }''',[update_count,virtual_time])
             pages=[]
             for step in range(20):
                 page.wait_for_function("startupStatus.done || document.querySelector('[role=dialog]')",timeout=180000)

@@ -38,6 +38,8 @@ export function createNativeToyPlush(world,invokeVirtual){
  const v=(actor,slot,...args)=>invokeVirtual(actor,actor.execution.field0,slot,...args);
  const module=actor=>{const found=MODULES[actor.execution.field0?.module?.container];if(!found)fail('a verified Plush module table');return found;};
  const draw=()=>randomSample(()=>call('nextRandom'))>>2;
+ // Toy +2b8 in all three module tables is the imported AlpoSprite::percentChance 420b90.
+ const chance=percent=>draw()%100<percent;
  const empty=()=>'global66acf8'in world?world.global66acf8:call('getNativeNullSprite');
  const adjective=(sprite,index)=>createNativePetSocialObjects(world).actorVirtual(sprite,sprite.execution.field0,0x18c,index);
  const notify=(toy)=>world.notifyNativeToyEvent4cefd0===undefined?createNativeAlpoDestruction(world).notify(13,toy,empty(),0):call('notifyNativeToyEvent4cefd0',13,toy,empty(),0); //PushEventToAllPetz 4cefd0
@@ -92,7 +94,7 @@ export function createNativeToyPlush(world,invokeVirtual){
      let flag=false;
      for(let i=list.length-1;i>=0;i--){
       const sprite=list[i];if(!overlaps(actor,sprite))continue;const first=adjective(sprite,0);
-      if(first===0){if(Number(v(actor,0x2b8,10))&255)flag=true;}else if(first!==6)continue;
+      if(first===0){if(chance(10))flag=true;}else if(first!==6)continue;
       const type=adjective(sprite,2);if(!(type===5||type===6||type===0x3f||flag))continue;
       if(s[key(f.count)]<14){s[key(f.count)]=(s[key(f.count)]+1)|0;return;}
       const id=draw()%6;s[key(f.wait)]=data.waits[id];push(s.field3c24,data.groups[draw()%11]);
@@ -117,14 +119,14 @@ export function createNativeToyPlush(world,invokeVirtual){
  function setUsed(actor){
   const s=actor.execution,data=module(actor),parrot=data.scan==='parrot';
   if(ended(s.field3c24))push(s.field3c24,data.groups[draw()%(parrot?11:3)]);
-  if(parrot&&(Number(v(actor,0x2b8,40))&255))return frame(actor,0x14,views=>play(actor,views,0,draw()%6));
+  if(parrot&&chance(40))return frame(actor,0x14,views=>play(actor,views,0,draw()%6));
   return v(actor,0x2a8,1,-1);
  }
  // +2a8: events 0, 1 and 5 with percentChance(20) and no countdown play a random sound,
  // reload the countdown and tell every pet; every event then reaches PlayFoleySound 4a8ce0.
  function sound(actor,event,flavor){
   const s=actor.execution,data=module(actor),f=data.fields;
-  if(event>=0&&(event<=1||event===5)&&(Number(v(actor,0x2b8,20))&255)&&s[key(f.wait)]<=0){
+  if(event>=0&&(event<=1||event===5)&&chance(20)&&s[key(f.wait)]<=0){
    const id=draw()%6;frame(actor,0x14,views=>play(actor,views,0,id));s[key(f.wait)]=data.waits[id];notify(actor);
   }
   return world.playNativeToyFoleySound4a8ce0===undefined?createNativeAlpoEventSound(world,invokeVirtual).handle(actor,event,flavor):call('playNativeToyFoleySound4a8ce0',actor,event,flavor);

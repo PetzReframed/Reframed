@@ -1,5 +1,5 @@
 import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeBallzLineDrawing} from './native-ballz-line-drawing.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
@@ -14,7 +14,7 @@ export function createNativeBallzPaint(world){
  const bytes=p=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');return h.bytes(p);};
  const data=p=>nativeByteDataView(bytes(p));
  const i=(p,o)=>data(p).getInt32(o,true),b=(p,o)=>data(p).getUint8(o),ptr=(p,o)=>nativeRuntimeMemoryFor(p).readPointer(p,o),nil=p=>p===null||p===0;
- const view=(p,o,n,pointers=[])=>{const h=nativeRuntimeMemoryFor(p),owner=h.owner(p),at=bytes(p).byteOffset-owner.byteOffset+o,v=createNativeHeapRecordViews(h,owner);for(const offset of pointers)v.pointers.add(at+offset);return v.record(at,n);};
+ const view=(p,o,n,pointers=[])=>{const h=nativeRuntimeMemoryFor(p),owner=h.owner(p),at=bytes(p).byteOffset-owner.byteOffset+o;return nativePlainHeapRecord(h,owner,at,n,pointers);};
  const half=n=>((n-(n>>31))|0)>>1;
  //Inline x87 rounding also preserves FISTP's indefinite DWORD for NaN.
  const round=n=>{if(Number.isNaN(n))return -2147483648;if(n===0)return 0;const t=Math.trunc(n),integer=Number.isFinite(t)&&t>=-2147483648&&t<=2147483647?t:-2147483648;return n>0?(integer+Number(!(n-integer<0.5)))|0:(integer-Number(!(integer-n<0.5)))|0;};

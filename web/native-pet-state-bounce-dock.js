@@ -27,6 +27,7 @@ import {createNativePetPickupApproach} from './native-pet-pickup-approach.js';
 import {createNativeFrameUpdate} from './native-frame-update.js';
 import {createNativeStackReset} from './native-stack-reset.js';
 import {createNativeStoredActions} from './native-stored-actions.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 
 // State19 BounceDock4fbb20..4fc0ad, descriptor5bdf4c; target point4fd460..4fd523.
 // Pending native arguments survive8bc (RET4) and e8 (RET4) and belong to
@@ -42,6 +43,7 @@ export function createNativePetStateBounceDock(world){
   if(world.invokeNativeBounceDockVirtual!==undefined)return call('invokeNativeBounceDockVirtual',actor,table,slot,...args);
   if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
   if(nativeFamilyRoomToyKind(table)&&[0x18c,0x274].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(nativeAdoptionBallKind(table)==='plush'&&slot===0x274)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //Plush +274 module bodies 1970/1830/1810
   if(!known(table))return call('invokeUnknownNativeBounceDockVirtual',actor,table,slot,...args);
   // All32 Pet breed tables inherit Alpo Used4a88f0/SetHolder4a86e0;
   // their sound-event override519180 is RET8, not Alpo's sound dispatcher.

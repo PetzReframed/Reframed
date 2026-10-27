@@ -20,6 +20,7 @@ import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {createNativeOptionStorage} from './native-option-storage.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativeAutoRollingBall,isNativeAutoRollingBallTable} from './native-auto-rolling-ball.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
 import {isNativeLairTable} from './native-family-room-lair.js';
@@ -70,6 +71,7 @@ export function createNativeAlpoPhysics(world){
    }
   }
   if(slot===0x2bc&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return; //405ce0
+  if(slot===0x2bc&&isNativeAutoRollingBallTable(table))return createNativeAutoRollingBall(world,createNativeToyUpdateVirtuals(world)).doPhysics(actor,a=>area(world.global66a820,0xa4,a)); //module DoPhysics 10001ae0, base 4a9400
   if(inheritedAlpo(table)&&(table!==NATIVE_MOUSE_SPRITE_TABLES.root||slot!==0x2bc)){
    if(slot===0x28)return actorRect(actor);
    if(slot===0x18c)return actor.execution['field'+(0x3ac4+Math.imul(args[0],4)).toString(16)];

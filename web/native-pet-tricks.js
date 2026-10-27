@@ -56,9 +56,9 @@ export function createNativePetTricks(world,dispatch){
  }
  // +798: the held sprite is a treat (adjective11>=90, adjective2!=5, adjective12==100).
  const trainable=(actor,sprite)=>nil(sprite)?0:Number(signed(v(sprite,0x18c,11))>=0x5a&&signed(v(sprite,0x18c,2))!==5&&signed(v(sprite,0x18c,12))===100);
- // +8a4: side of the cursor relative to the pet's heading.
+ // +8a4 (57a710): side of the cursor relative to the pet's heading, +31c(cursor, pet).
  function gesture(actor){
-  const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'),angle=signed(v(actor,0x31c,cursor));
+  const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0'),angle=signed(v(actor,0x31c,cursor,actor));
   if(angle>0x60||angle<-0x60)return 1;if(angle<-0x20)return 4;return angle>=0x20?3:2;
  }
  // +838(held): a type-6 sprite, not in the Case, overlapping the held sprite's

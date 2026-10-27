@@ -18,7 +18,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 export class UnsupportedBrowserSurfaceError extends Error {
  constructor(message){super(`Browser surface adapter does not support ${message}.`);this.name='UnsupportedBrowserSurfaceError';}
 }
-export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024}={}){
+export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024,onDisplayWrite=()=>{}}={}){
  if(!memory?.hostServices||!Number.isSafeInteger(maxPixelBytes)||maxPixelBytes<1)throw new TypeError('Browser surface adapter requires native memory and a positive byte limit.');
  const bitmaps=new WeakMap(),contexts=new WeakMap(),brushes=new WeakMap(),selectedBitmaps=new WeakMap(),windows=new Map();let lastError=0,ownedBytes=0,ownedBitmaps=0,desktopDC=null;
  const stockBitmap=Object.freeze({kind:'browser-stock-bitmap'}),stockBrush=Object.freeze({kind:'browser-stock-brush'}),stockPen=Object.freeze({kind:'browser-stock-pen'}),nullPen=Object.freeze({kind:'browser-null-pen'});
@@ -239,7 +239,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
    const image=display.context.createImageData(endX-startX,endY-startY),rgba=image.data;
    if(!(rgba instanceof Uint8ClampedArray)||rgba.length!==(endX-startX)*(endY-startY)*4)throw new TypeError('Canvas did not create matching ImageData.');
    for(let input=0,output=0;input<copy.length;input+=3,output+=4){rgba[output]=copy[input+2];rgba[output+1]=copy[input+1];rgba[output+2]=copy[input];rgba[output+3]=255;}
-   display.context.putImageData(image,x+startX,y+startY);
+   display.context.putImageData(image,x+startX,y+startY);onDisplayWrite(display.context.canvas);
   }else for(let row=startY;row<endY;row++){
     const dy=y+row,offset=(destination.topDown?dy:destination.height-1-dy)*destination.stride+(x+startX)*channels;
     destinationPixels.set(copy.subarray((row-startY)*rowLength,(row-startY+1)*rowLength),offset);
@@ -281,7 +281,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
  function validateTextContext(dc){if(!contexts.has(dc))unsupported('text without an owned context');if(contexts.get(dc).display)displayFor(dc);return true;}
  function textTarget(dc){
   validateTextContext(dc);const display=contexts.get(dc).display;
-  if(display){const context=display.context,{width,height}=displaySize(display);if(typeof context.getImageData!=='function')unsupported('text display without Canvas readback');const image=context.getImageData(0,0,width,height);return {width,height,read(x,y){const p=(y*width+x)*4;return Array.from(image.data.subarray(p,p+3));},write(x,y,rgb){const p=(y*width+x)*4;image.data.set([...rgb,255],p);},commit(){context.putImageData(image,0,0);}};}
+  if(display){const context=display.context,{width,height}=displaySize(display);if(typeof context.getImageData!=='function')unsupported('text display without Canvas readback');const image=context.getImageData(0,0,width,height);return {width,height,read(x,y){const p=(y*width+x)*4;return Array.from(image.data.subarray(p,p+3));},write(x,y,rgb){const p=(y*width+x)*4;image.data.set([...rgb,255],p);},commit(){context.putImageData(image,0,0);onDisplayWrite(context.canvas);}};}
   const b=bitmap(drawingContext(dc).bitmap);if(b.bitsPerPixel!==24)unsupported('font rasterization on indexed surfaces');const pixels=bytes(b.pixels),offset=(x,y)=>(b.topDown?y:b.height-1-y)*b.stride+x*3;
   return {width:b.width,height:b.height,read(x,y){const p=offset(x,y);return [pixels[p+2],pixels[p+1],pixels[p]];},write(x,y,rgb){const p=offset(x,y);pixels[p]=rgb[2];pixels[p+1]=rgb[1];pixels[p+2]=rgb[0];},commit(){}};
  }

@@ -1,8 +1,10 @@
 import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeScreenSurface} from './native-screen-surface.js';
 //468010/468090 static construction,4680e0 polygon bounds,
 //4681b0/468470 scan conversion,469960/434070 reserve, native lazy fuzz RNG.
+// Polygon corner fields: x at +0,+8,+10,+18 and y at +4,+c,+14,+1c.
+const CORNER_X=['field0','field8','field10','field18'],CORNER_Y=['field4','fieldc','field14','field1c'];
 export function createNativeLineScanlines(world){
  const fail=n=>{throw new Error(`Native line scanlines require ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
@@ -12,7 +14,8 @@ export function createNativeLineScanlines(world){
  const nil=p=>p===null||p===0;
  function allocate(n){const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n|0);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native scanline allocation failure'),{nativeCode:s.code});}
  const free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
- function vector(storage,offset=0){const v=createNativeHeapRecordViews(nativeRuntimeMemoryFor(storage),storage);v.pointers.add(offset);return v.record(offset,12);}
+ // Reused while its layout is unchanged; the vector fields themselves stay live.
+ function vector(storage,offset=0){const m=nativeRuntimeMemoryFor(storage);if(!m)fail('actual shared storage');const owner=m.owner(storage);return nativePlainHeapRecord(m,owner,m.bytes(storage).byteOffset-owner.byteOffset+offset,12,[0]);}
  function constructGlobals(scanStorage,fuzzStorage,registerExit=false){
   const v=vector(scanStorage);
   for(const [name,field]of [['global663488','field0'],['global66348c','field4'],['global663490','field8']])Object.defineProperty(world,name,{configurable:true,enumerable:true,get:()=>v[field],set:x=>{v[field]=x;}});
@@ -35,7 +38,7 @@ export function createNativeLineScanlines(world){
  }
  function bounds(p){
   let left=p.field0,right=left,top=p.field4,bottom=top;
-  for(let j=1;j<4;j++){const x=p['field'+(j*8).toString(16)],y=p['field'+(j*8+4).toString(16)];left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+  for(let j=1;j<4;j++){const x=p[CORNER_X[j]],y=p[CORNER_Y[j]];left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
   p.field28=(right-left+p.field30+1)|0;p.field2c=(bottom-top+1)|0;p.field24=top;p.field20=(left-Math.trunc(p.field30/2))|0;
   return right-left>0||bottom-top>0;
  }
@@ -48,7 +51,7 @@ export function createNativeLineScanlines(world){
   for(let y=p.field2c-1;y>=0;y--){cleared().setInt32(y*8,32767,true);cleared().setInt32(y*8+4,-32768,true);}
   world.global665620=p.field2c;
   const edges=once(()=>v.field0),visit=(x,y)=>{const d=edges();if(x<d.getInt32(y*8,true))d.setInt32(y*8,x,true);if(x>d.getInt32(y*8+4,true))d.setInt32(y*8+4,x,true);};
-  for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=p['field'+(j*8).toString(16)],y=p['field'+(j*8+4).toString(16)];const tx=p['field'+(other*8).toString(16)],ty=p['field'+(other*8+4).toString(16)],dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;visit(x,y);
+  for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=p[CORNER_X[j]],y=p[CORNER_Y[j]];const tx=p[CORNER_X[other]],ty=p[CORNER_Y[other]],dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;visit(x,y);
    if(dx>dy){let error=dy-dx/2;while(x!==tx){if(error>=0){y+=sy;error-=dx;}x+=sx;error+=dy;visit(x,y);}}
    else{let error=dx-dy/2;while(y!==ty){if(error>=0){x+=sx;error-=dy;}y+=sy;error+=dx;visit(x,y);}}
   }

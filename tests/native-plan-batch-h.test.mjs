@@ -31,7 +31,7 @@ test('eatDrinkFromBowl phase4 clamps the heading into +3c80, reads Sprite+258 an
   const f=fixture(kinds.bowl,{plan:{field38:4},returns:{0xe8:7,0x374:heading,0x18c:kind}});f.s.field3c80=-999;let assigned=null;
   const head={};head.field4=head;head.field8=head;f.world.resolveReferenceLinkHead=()=>head;f.s.field3b7c=constructNativeSpriteReference({});f.target.field130={field4:0};createNativeReferenceLink(f.world).assign(f.s.field3b7c,f.target);f.s.field3b8c=1;
   f.run();assigned=f.s.field3b7c.fieldc;
-  assert.equal(assigned,null);assert.equal(f.s.field3b8c,-1);assert.equal(f.s.field3c80,facing);assert.deepEqual([f.s.field3c6c,f.s.field3cb0],[0x49,7]);
+  assert.equal(assigned,null);assert.equal(f.s.field3b8c,-1);assert.equal(f.s.flag3b78,1);assert.equal(f.s.field3c80,facing);assert.deepEqual([f.s.field3c6c,f.s.field3cb0],[0x49,7]);
   const read=f.events.find(e=>e[1]===0x258);assert.deepEqual(read,['T',0x258,'out',kind===6?heading:facing]);assert.deepEqual([f.s.field3c84,f.s.field3c88],[0x258,0x259]);
   assert.deepEqual(f.events.at(-1),['own',0x654,'T',-1]);
  }
@@ -42,7 +42,7 @@ test('eatDrinkFromBowl phase0 clears only its own bowl order before re-approachi
   const order=own?f.target:f.peer;order.field130={field4:0};f.s.field3b7c=constructNativeSpriteReference({});createNativeReferenceLink(f.world).assign(f.s.field3b7c,order);f.s.field3b8c=1;
   f.run();
   assert.deepEqual(f.events,[['own',0x36c,'T'],['own',0x740],['own',0x6b8,'T']]);
-  assert.equal(f.s.field3b8c,own?-1:1);assert.equal(f.s.field3b7c.fieldc,own?null:f.peer);
+  assert.equal(f.s.field3b8c,own?-1:1);assert.equal(f.s.field3b7c.fieldc,own?null:f.peer);assert.equal(f.s.flag3b78,own?1:undefined);
  }
  const g=fixture(kinds.bowl,{plan:{field38:7}});g.s.field3b8c=1;g.run();
  assert.deepEqual(g.events,[['m',0x68,'plan',0]]);assert.equal(g.plan.flag6c,1);assert.equal(g.s.field3b8c,1);

@@ -5,6 +5,8 @@ import {createNativePetUpdate} from './native-pet-update.js';
 import {createNativeFudgerControls} from './native-fudger-controls.js';
 import {createNativeLightFrameHost} from './native-light-frame-host.js';
 import {createNativeLightFrameUpdate} from './native-light-frame-update.js';
+import {createNativeEdibleToyClicks} from './native-edible-toy-clicks.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 // Milk4a5b30 calls Edible4ec570 on its embedded Host, then reloads root2ec.
 export function createNativeMilkUpdate(world,updateScenePhase){
  const call=(n,...args)=>{if(typeof world[n]!=='function')throw Error(`Native Milk update requires ${n}.`);const r=world[n](...args);if(r?.then)throw Error(`Native Milk update requires synchronous ${n}.`);return r;},nil=x=>x===null||x===0;
@@ -20,7 +22,7 @@ export function createNativeMilkUpdate(world,updateScenePhase){
    if(slot===0x2ec){
     //4ec930's unheld branch exits before any material interaction or allocation.
     if(nil(invoke(actor,s.field0,0x21c)))return;
-    return call('continueNativeEdibleHeldUpdate4ec946',actor);
+    return createNativeEdibleToyClicks(world,createNativeToyUpdateVirtuals(world)).heldUpdate(actor);
    }
   }
   return call('invokeUnknownNativeMilkUpdateVirtual',actor,table,slot,...args);

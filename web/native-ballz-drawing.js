@@ -3,6 +3,8 @@ import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativePetDrawing} from './native-pet-drawing.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {createNativeToyDrawing} from './native-toy-drawing.js';
 import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
 import {createNativeBallzIris} from './native-ballz-iris.js';
 import {createNativeBallzPaint} from './native-ballz-paint.js';
@@ -39,7 +41,7 @@ export function createNativeBallzDrawing(world){
   // Index from that address within the allocation, preserving interior offsets.
   return heap.readPointer(owner,heap.bytes(rows).byteOffset-owner.byteOffset+index*16+12);
  };
- const invoke=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0&&table?.address===0x5aa34c)return createNativeSurfaceDestruction(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&['brush','tbox','treat','food','crumb','bowl','hotc'].includes(nativeFamilyRoomToyKind(table)))return createNativeFamilyRoomToyPhases(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return createNativePetDrawing(world).invoke(p,table,slot,...args);return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
+ const invoke=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0&&table?.address===0x5aa34c)return createNativeSurfaceDestruction(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&['brush','tbox','treat','food','crumb','bowl','hotc','spra','mist'].includes(nativeFamilyRoomToyKind(table)))return createNativeFamilyRoomToyPhases(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&nativeAdoptionBallKind(table)==='plush'){const heap=nativeRuntimeMemoryFor(p),owner=heap.owner(p),rect=createNativeHeapRecordViews(heap,owner).record(heap.bytes(p).byteOffset-heap.bytes(owner).byteOffset+0x140,16);return createNativeToyDrawing(world).invoke(p,table,0x74,rect,rect,...args);}/*a held Plush: DrawStacked 48d230, then its +74 (Alpo Draw)*/if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return createNativePetDrawing(world).invoke(p,table,slot,...args);return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
  function allocate(n){const p=call('allocateNativePetConstruction',n);if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native Ballz drawing allocation failure'),{nativeCode:s.code});}
  const geometry=createNativeHeapFrameGeometry(world).hostServices;
  const scoped=new Proxy(world,{get(t,k){return geometry[k]??Reflect.get(t,k,t);}});

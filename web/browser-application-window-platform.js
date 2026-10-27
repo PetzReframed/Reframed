@@ -3,7 +3,9 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 // Copies original WNDCLASS before native scratch expires. Window handles own
 // actual contained DOM, placement and message records. Main-window chrome is
 // browser-owned; client geometry uses its real caption/menu/border insets.
-export function createBrowserApplicationWindowPlatform(memory,{container,windowPlatform,messagePlatform,viewport,resolveProcedure,menuPlatform,surface,getSystemColor,clientInput,uiConfiguration={}}={}){
+// With a presenter, native drawing targets an unattached backing canvas and
+// the presenter shows it on the client canvas at the next animation frame.
+export function createBrowserApplicationWindowPlatform(memory,{container,windowPlatform,messagePlatform,viewport,resolveProcedure,menuPlatform,surface,getSystemColor,clientInput,presenter=null,uiConfiguration={}}={}){
  const fail=detail=>{throw Error(`Browser application window adapter requires ${detail}.`);};
  if(!memory?.bytes||!container?.ownerDocument?.createElement||typeof container.appendChild!=='function'||!windowPlatform?.bindWindow||!messagePlatform?.createWindow||typeof viewport!=='function'||typeof resolveProcedure!=='function')fail('shared memory, DOM game container, window/message owners, viewport and procedure resolver');
  const policy=createUiAvailability(uiConfiguration);
@@ -22,8 +24,8 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   if([...windows.values()].some(w=>w.registered===registered))return false;
   owner.delete(name);if(owner.size===0)classes.delete(instance);return true;
  }
- function send(hwnd,msg,wp,lp){const w=windows.get(hwnd);if(!w)fail('live destination window');if(msg===5&&w.canvas&&wp!==1){const width=lp&65535,height=(lp>>>16)&65535;if(width>0&&height>0){if(w.canvas.width!==width)w.canvas.width=width;if(w.canvas.height!==height)w.canvas.height=height;}}return sync(w.registered.procedure,hwnd,msg,wp,lp);}
- function retire(hwnd){const w=windows.get(hwnd);if(!w)return;clientInput?.unbindWindow(hwnd);if(w.canvas)surface.unbindWindow(hwnd);windowPlatform.unbindWindow(hwnd);messagePlatform.destroyWindow(hwnd);w.menu?.dispose();w.element.remove();windows.delete(hwnd);}
+ function send(hwnd,msg,wp,lp){const w=windows.get(hwnd);if(!w)fail('live destination window');if(msg===5&&w.canvas&&wp!==1){const width=lp&65535,height=(lp>>>16)&65535;if(width>0&&height>0){if(w.canvas.width!==width)w.canvas.width=width;if(w.canvas.height!==height)w.canvas.height=height;presenter?.invalidate(w.canvas);}}return sync(w.registered.procedure,hwnd,msg,wp,lp);}
+ function retire(hwnd){const w=windows.get(hwnd);if(!w)return;clientInput?.unbindWindow(hwnd);if(w.canvas){surface.unbindWindow(hwnd);presenter?.unbind(w.canvas);}windowPlatform.unbindWindow(hwnd);messagePlatform.destroyWindow(hwnd);w.menu?.dispose();w.element.remove();windows.delete(hwnd);}
  function destroyWindow(hwnd){const w=windows.get(hwnd);if(!w||w.destroying)return false;if([...paints.values()].some(p=>p.hwnd===hwnd))fail('destruction after paint ends');w.destroying=true;send(hwnd,2,0,0);if(windows.has(hwnd))send(hwnd,0x82,0,0);retire(hwnd);return true;}
  function createWindowExA(exStyle,className,title,style,x,y,width,height,parent,menu,instance,param){
   const name=string(className),registered=classes.get(instance)?.get(name);if(!registered)return null;const main=(style>>>0)===0x02cf0000;
@@ -36,7 +38,7 @@ export function createBrowserApplicationWindowPlatform(memory,{container,windowP
   }
   const maximizeRectangle=main?v=>{const raw=memory.registerStackStorage(new Uint8Array(40)),d=new DataView(raw.buffer,raw.byteOffset,40);for(const [offset,value]of[[8,v.right-v.left],[12,v.bottom-v.top],[16,v.left],[20,v.top],[32,v.right-v.left],[36,v.bottom-v.top]])d.setInt32(offset,value,true);try{send(hwnd,36,0,raw);const left=d.getInt32(16,true),top=d.getInt32(20,true),result={left,top,right:left+d.getInt32(8,true),bottom:top+d.getInt32(12,true)};memory.releaseStackStorage(raw);return result;}catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(raw);throw error;}}:undefined;
   windowPlatform.bindWindow(hwnd,{maximizeRectangle,resized:(kind,width,height)=>send(hwnd,5,kind,((height&65535)<<16)|(width&65535)),element,rect:{left:x,top:y,right:x+width,bottom:y+height},viewport,repaint:()=>send(hwnd,15,0,0),visible:false,clientInsets:()=>w.insets});
-  if(surface){if(typeof surface.bindWindow!=='function'||typeof surface.unbindWindow!=='function')fail('owned window surface');const canvas=container.ownerDocument.createElement('canvas');canvas.width=Math.max(1,width-w.insets.left-w.insets.right);canvas.height=Math.max(1,height-w.insets.top-w.insets.bottom);Object.assign(canvas.style,{display:'block',width:'100%',height:'100%'});w.client.appendChild(canvas);surface.bindWindow(hwnd,canvas);w.canvas=canvas;}
+  if(surface){if(typeof surface.bindWindow!=='function'||typeof surface.unbindWindow!=='function')fail('owned window surface');const visible=container.ownerDocument.createElement('canvas'),canvas=presenter?container.ownerDocument.createElement('canvas'):visible;canvas.width=Math.max(1,width-w.insets.left-w.insets.right);canvas.height=Math.max(1,height-w.insets.top-w.insets.bottom);Object.assign(visible.style,{display:'block',width:'100%',height:'100%'});w.client.appendChild(visible);surface.bindWindow(hwnd,canvas);w.canvas=canvas;presenter?.bind(canvas,visible);}
   if(main)clientInput?.bindWindow(hwnd,{client:w.client,classStyle:registered.style});
   const raw=memory.registerStackStorage(new Uint8Array(64+title.length+1)),d=new DataView(raw.buffer,raw.byteOffset,raw.byteLength),text=memory.bytes(raw,64,title.length+1);text.set(Uint8Array.from(title,c=>c.charCodeAt(0)));
   for(const [at,p]of [[0,param],[4,instance],[8,menu],[12,parent],[36,text],[40,registered.nameBytes]])memory.writePointer(raw,at,p);

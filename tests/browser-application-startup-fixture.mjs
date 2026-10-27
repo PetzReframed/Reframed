@@ -4,9 +4,12 @@ import {createNativeWorldFramePublication} from '../web/native-world-frame-publi
 import {nativeStarterToyKind} from '../web/native-adoption-starter-toy-construction.js';
 import {resolveNativeStack} from '../web/native-stack-storage.js';
 // Regression observations stay outside production Application composition.
-export async function runApplicationStartupCase(payload,container,{updateCount=0}={}){
+// virtualTime: the monotonic clock advances only to each armed timer deadline and
+// system time is a fixed date plus that clock, so frames do not depend on host speed.
+export async function runApplicationStartupCase(payload,container,{updateCount=0,virtualTime=false}={}){
  if(!Number.isInteger(updateCount)||updateCount<0||updateCount>1000)throw Error('Bounded Application update count required.');
- const runtime=await createBrowserNativeApplication({payload,container,optionStorage:sessionStorage,storageNamespace:'application-startup',audioContext:new AudioContext()}),{world,heap,application:app,windows,desktopWindow:hwnd,desktopCanvas:canvas}=runtime.owners;
+ let virtual=0;const clocks=virtualTime?{monotonicMilliseconds:()=>virtual,unixMilliseconds:()=>Date.UTC(2026,9,26,12)+virtual,scheduleTimeout:(fn,ms)=>{const due=virtual+ms;return setTimeout(()=>{virtual=Math.max(virtual,due);fn();},0);}}:{};
+ const runtime=await createBrowserNativeApplication({payload,container,optionStorage:sessionStorage,storageNamespace:'application-startup',audioContext:new AudioContext(),...clocks}),{world,heap,application:app,windows,desktopWindow:hwnd,desktopCanvas:canvas}=runtime.owners;
 const scriptResets=[],resetScriptInitialization=world.resetScriptInitialization;
 world.resetScriptInitialization=(actor)=>{
  const result=resetScriptInitialization(actor),kind=nativeStarterToyKind(actor.execution.field0);

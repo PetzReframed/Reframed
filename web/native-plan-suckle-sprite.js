@@ -10,6 +10,9 @@ import {createNativePetCaseZSort} from './native-pet-case-z-sort.js';
 import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import {createNativePetState} from './native-pet-state.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {createNativeEdibleToyClicks} from './native-edible-toy-clicks.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 // Plan94 suckleSprite/table5bf028. Complete56b710..56bb4d; byte map56bb80 sends
 // phases0..22 to eleven handlers at56bb50. A character reference temporary
 // (5b63b4) is constructed on every entry and retired on every exit.
@@ -18,7 +21,10 @@ export function createNativePlanSuckleSprite(world){
  const empty=()=>'global66acf8'in world?world.global66acf8:call('getNativeNullSprite');
  // Pet+304 56dd20 sprintf(66b488,"%d",n) returns the static buffer address;
  // +708 4f5570 retargets +4b10, resets with +84(0,5) and enters state67.
+ // The target is the Milk Bottle (suckle filter: adjective 2 = 18): its +304 is
+ // EdibleSprite GetToyDistFromPetMouth 4ed570, the bottle ball 3c68 to the pet's drink ball.
  function* route(a,t,slot,args){
+  if(slot===0x304&&nativeStarterToyKind(t)==='milk')return{value:createNativeEdibleToyClicks(world,createNativeToyUpdateVirtuals(world)).distance(a,...args)};
   if(!known(t))return null;
   if(slot===0x304)return{value:0x66b488};
   if(slot===0x330)return{value:createNativePetCaseZSort(world).invoke(a,t,slot,...args)};

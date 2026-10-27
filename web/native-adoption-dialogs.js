@@ -7,6 +7,7 @@ import {createNativeApplicationNotice} from './native-application-notice.js';
 import {createNativeErrorMessage} from './native-error-message.js';
 import {translateNativeShellLabel} from './native-shell-labels.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
+import {createNativeApplicationSplashBitmap} from './native-application-splash-bitmap.js';
 // Adoption dialog procedures reached from 40fef0: naming 40ea70..40ee6b with
 // its edit filter 40ea10, duplicate-name check 40e940, owner-name filter
 // 441840/490540 and messages 401220; pledge 40f4c0..40fbef. Care alert 40f1f0
@@ -40,6 +41,7 @@ export function createNativeAdoptionDialogs(world){
  const item=(h,id)=>call('getDlgItem',h,id);
  const dlgText=(h,id,n)=>{const out=new Uint8Array(n);call('getDlgItemTextA',h,id,out,n);return text(out);};
  const setText=(h,id,s)=>call('setDlgItemTextA',h,id,ansi(s));
+ const automatic=(size,body)=>{const heap=call('getNativeRuntimeMemory'),raw=heap.registerStackStorage(new Uint8Array(size));try{return body(raw);}finally{heap.releaseStackStorage(raw);}};
  const close=(h,result)=>world.closeNativeIntroDialog401ef0===undefined?createNativeIntroDialog(world,call('getNativeRuntimeMemory')).close(h,result):call('closeNativeIntroDialog401ef0',h,result);
  function cursorVirtual(actor,table,slot,...args){
   if(slot===0x34)return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args); //48d490
@@ -54,7 +56,7 @@ export function createNativeAdoptionDialogs(world){
  // 401220: deferred while DoWM_TIMER is active, otherwise a yielded MessageBox.
  function* message(code,titleId,prefixId,flags,clear){
   world.global6696c0=code;global('global6444a8')[0]=0;global('global6448a8')[0]=0;
-  if(Number(global('global6587d0'))&255){const heap=call('getNativeRuntimeMemory'),row=heap.registerStackStorage(new Uint8Array(20)),d=new DataView(row.buffer,row.byteOffset,20);world.global658638=titleId;world.global65863c=prefixId;world.global65864c=flags===0x84a50000?0:flags;d.setInt32(0,6,true);try{createNativeApplicationNotice(world).queue(global('global6587e0'),row);}finally{heap.releaseStackStorage(row);}world.global658688=world.global6696c0;return -2;}
+  if(Number(global('global6587d0'))&255){const heap=call('getNativeRuntimeMemory'),row=heap.registerStackStorage(new Uint8Array(20)),d=new DataView(row.buffer,row.byteOffset,20);world.global658638=prefixId;world.global65863c=titleId; /*401243..401259*/world.global65864c=flags===0x84a50000?0:flags;d.setInt32(0,6,true);try{createNativeApplicationNotice(world).queue(global('global6587e0'),row);}finally{heap.releaseStackStorage(row);}world.global658688=world.global6696c0;return -2;}
   return yield* createNativeErrorMessage(world).message(titleId,prefixId,flags===0x84a50000?0x10:flags,clear);
  }
  const subclass=(h,id)=>{const edit=item(h,id),old=call('setWindowLongA',edit,-4,NATIVE_ADOPTION_DIALOGS.edit);call('setWindowLongA',item(h,id),-21,old);};
@@ -88,7 +90,7 @@ export function createNativeAdoptionDialogs(world){
   if(param&1)setText(h,0x450,format(dlgText(h,0x450,0x100),[global('global659104')]));
   return 1;
  }
- function paletteOnly(h){const ps=new Uint8Array(64),dc=call('beginPaint',h,ps),palette=world.global6626a8;if(!nil(palette)){const old=call('selectPalette',dc,palette,0);call('realizePalette',dc);call('selectPalette',dc,old,0);}call('endPaint',h,ps);return 0;}
+ function paletteOnly(h){return automatic(64,ps=>{const dc=call('beginPaint',h,ps),palette=world.global6626a8;if(!nil(palette)){const old=call('selectPalette',dc,palette,0);call('realizePalette',dc);call('selectPalette',dc,old,0);}call('endPaint',h,ps);return 0;});}
  function nameProcedure(h,message,wp,lp){
   if(message===0x110)return nameInit(h,lp);
   if(message===0xf)return paletteOnly(h);
@@ -105,8 +107,7 @@ export function createNativeAdoptionDialogs(world){
  }
  function pledgeInit(h,param){
   cursorSound(0x15);world.global659538=param;
-  const rect=new Uint8Array(16),r=()=>{const d=new DataView(rect.buffer);return[0,4,8,12].map(o=>d.getInt32(o,true));};
-  call('getWindowRect',h,rect);let [left,,right]=r();
+  const window=automatic(16,raw=>{call('getWindowRect',h,raw);const d=new DataView(raw.buffer,raw.byteOffset,16);return[0,4,8,12].map(o=>d.getInt32(o,true));});let [left,,right]=window;
   if(((right-left)|0)>0x23b){
    for(const [id,x,y,w,hh]of PLEDGE_MOVES)call('moveWindow',item(h,id),x,y,w,hh,0);
    const area=call('getShlGlobals'),screen=[area.field29c,area.field2a0,area.field2a4,area.field2a8];
@@ -115,27 +116,27 @@ export function createNativeAdoptionDialogs(world){
   const fonts=global('global659534'),empty=text(global('global658824')),owner=text(global('global659424')),pet=text(global('global658e10')),breed=text(global('global659104'));
   const line=(i,pad)=>format(dlgText(h,PLEDGE_LINES[i],0x200),i===0?[pad,owner]:[pad,pet,breed]);
   let widest=0;for(let i=0;i<5;i++){const cx=gdi().textWidth(h,fonts.field4,line(i,empty));if(cx>widest)widest=cx;}
-  call('getWindowRect',item(h,0x45e),rect);[left,,right]=r();
+  [left,,right]=automatic(16,raw=>{call('getWindowRect',item(h,0x45e),raw);const d=new DataView(raw.buffer,raw.byteOffset,16);return[0,4,8,12].map(o=>d.getInt32(o,true));});
   const spare=Math.trunc((((right-left)|0)-widest)/2)+1,space=(gdi().textWidth(h,fonts.field4,'   M')-gdi().textWidth(h,fonts.field4,'  M'))|0;
   let count=(Math.trunc(spare/space)+1)|0;if(count<0)count=0;else if(count>=0x100)count=0xff;
   const pad=' '.repeat(count);
   for(let i=0;i<5;i++)setText(h,PLEDGE_LINES[i],line(i,pad));
   setText(h,0x463,format(dlgText(h,0x463,0x200),[pet,breed]));
-  const time=new Uint8Array(16);call('getLocalTime',time);const t=new DataView(time.buffer),year=t.getUint16(0,true),month=t.getUint16(2,true),day=t.getUint16(6,true);
+  const [year,month,day]=automatic(16,raw=>{call('getLocalTime',raw);const t=new DataView(raw.buffer,raw.byteOffset,16);return[t.getUint16(0,true),t.getUint16(2,true),t.getUint16(6,true)];});
   const kind=day>=1&&day<=31?DAY_SUFFIX[day-1]:3,template=dlgText(h,0x464,0x200);
   if(month<1||month>12)fail('SYSTEMTIME month inside the original 5a? month table');
-  const monthText=ansi(MONTHS[month]),suffixText=ansi(SUFFIXES[kind]);translateNativeShellLabel(shell(),monthText,world);translateNativeShellLabel(shell(),suffixText,world);
+  const monthText=ansi(MONTHS[month]),suffixText=ansi(SUFFIXES[kind]);const translate=t=>world.translateNativeAdoptionPledgeLabel47b0a0===undefined?translateNativeShellLabel(shell(),t,world):call('translateNativeAdoptionPledgeLabel47b0a0',shell(),t);translate(monthText);translate(suffixText);
   setText(h,0x464,format(template,[day,suffixText,monthText,year]));
-  world.global6590f4=world.loadNativeAdoptionPledgeBitmap43d350===undefined?call('nativeApplicationSplash43d350',shell().field518,0x1ff,world.global6626a8):call('loadNativeAdoptionPledgeBitmap43d350',shell().field518,0x1ff,world.global6626a8);
+  world.global6590f4=world.loadNativeAdoptionPledgeBitmap43d350===undefined?createNativeApplicationSplashBitmap(world).load(shell().field518,0x1ff,world.global6626a8):call('loadNativeAdoptionPledgeBitmap43d350',shell().field518,0x1ff,world.global6626a8);
   return 1;
  }
  function pledgePaint(h){
-  const ps=new Uint8Array(64),dc=call('beginPaint',h,ps);
+  return automatic(64,ps=>{const dc=call('beginPaint',h,ps);
   if(!nil(world.global6590f4))gdi().drawBitmap(world.global6590f4,h,dc,0x4b5,0,0);
   if(!nil(world.global659538))gdi().drawBitmap(world.global659538,h,dc,0x465,0,0);
   for(const id of PLEDGE_LINES)gdi().drawText(global('global659534').field4,dlgText(h,id,0x200),h,dc,id,0,1);
   for(const id of PLEDGE_TAIL)gdi().drawText(world.global658f94,dlgText(h,id,0x200),h,dc,id,1,1);
-  call('endPaint',h,ps);return 1;
+  call('endPaint',h,ps);return 1;});
  }
  function pledgeClose(h,result){if(!nil(world.global6590f4)){call('deleteObject',world.global6590f4);world.global6590f4=null;}close(h,result);return 1;}
  function pledgeProcedure(h,message,wp,lp){

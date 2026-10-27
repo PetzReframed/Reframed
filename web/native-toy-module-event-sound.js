@@ -68,6 +68,13 @@ bodies['Toyz/Unicorn.toy']=[0x28,(event,f)=>{
  if(event===1||event===4){f.surface();return f.play(0,0,0);}
  return f.base();
 }];
+// Water Spray Bottle100013c0: event1 plays after +2ac; other events go to 4a8ce0.
+bodies['Toyz/Water Spray Bottle.toy']=[0x14,(event,f)=>{if(event===1){f.surface();return f.play(0,0,0);}return f.base();}];
+// Flea Spray Bottle100013e0 plays sound 0 the same way; Perfume Spray Bottle100013b0
+// and Love Potion Bottle10001bb0 draw rand%2 between their two spray sounds.
+bodies['Toyz/Flea Spray Bottle.toy']=bodies['Toyz/Water Spray Bottle.toy'];
+bodies['Toyz/Perfume Spray Bottle.toy']=[0x14,(event,f)=>{if(event===1){f.surface();return f.play(0,2,0);}return f.base();}];
+bodies['Toyz/Love Potion Bottle.toy']=bodies['Toyz/Perfume Spray Bottle.toy'];
 export const isNativeToyModuleEventSoundTable=table=>Boolean(table?.module&&(Object.hasOwn(bodies,table.module.container)||base.has(table.module.container)));
 export function createNativeToyModuleEventSound(world,invokeVirtual){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native toy module event sound requires ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native toy module event sound requires synchronous ${name}.`);return value;};

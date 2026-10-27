@@ -23,6 +23,7 @@ import {createNativePetDrawing} from './native-pet-drawing.js';
 import {createNativeFrameReference} from './native-frame-reference.js';
 import {createNativeSpriteBowl} from './native-sprite-bowl.js';
 import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
+import {createNativeSpriteSpray} from './native-sprite-spray.js';
 
 // Canonical module Host tables select native bodies independently of live root changes.
 export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
@@ -101,7 +102,8 @@ export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
   if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();
   if(slot===8&&kind==='brush')return brush(actor);
   if(slot===8&&kind==='clock')return clock(actor);
-  if(slot===8&&(picture||kind==='post'||kind==='hole'||kind==='tbox'||kind==='food'||kind==='crumb'||kind==='hotc')){base(actor);return child(actor,0x1f8);}
+  if(slot===8&&(picture||kind==='post'||kind==='hole'||kind==='tbox'||kind==='food'||kind==='crumb'||kind==='hotc'||kind==='spra')){base(actor);return child(actor,0x1f8);}
+  if(slot===8&&kind==='mist')return createNativeSpriteSpray(world,dispatch).mistUpdate(actor,base); //4a31f0
   if(slot===8&&kind==='treat'){base(actor);const result=child(actor,0x1f8);createNativeSpriteTreatBox(world,dispatch).afterUpdate(actor);return result;} //Candy Hearts10001390
   if(slot===8&&kind==='bowl'){base(actor);createNativeSpriteBowl(world,dispatch).afterUpdate(actor);return child(actor,0x1f8);} //494bb0
   if(slot===8&&kind==='pillow'){
@@ -159,12 +161,12 @@ export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
   if(!kind&&!picture)return call('invokeUnknownNativeFamilyRoomToyDrawing',actor,table,slot,...args);
   //48d230..48d24c: captured +74 with the same live RECT for clip and bounds.
   //Sprite_TBox, Sprite_Trea, Sprite_Food, Sprite_Crum, Sprite_Bowl and Sprite_HotC keep 48d230 like the brush.
-  if(slot===0x70&&['brush','tbox','treat','food','crumb','bowl','hotc'].includes(kind)){const heap=nativeRuntimeMemoryFor(actor),owner=heap.owner(actor),offset=heap.bytes(actor).byteOffset-heap.bytes(owner).byteOffset,rect=createNativeHeapRecordViews(heap,owner).record(offset+0x140,16);return invoke(actor,table,0x74,rect,rect,...args);}
+  if(slot===0x70&&['brush','tbox','treat','food','crumb','bowl','hotc','spra','mist'].includes(kind)){const heap=nativeRuntimeMemoryFor(actor),owner=heap.owner(actor),offset=heap.bytes(actor).byteOffset-heap.bytes(owner).byteOffset,rect=createNativeHeapRecordViews(heap,owner).record(offset+0x140,16);return invoke(actor,table,0x74,rect,rect,...args);}
   if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState(Boolean(Number(args[0])&255));
   if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}
   if(slot===0x74&&kind==='clock')return clockDraw(actor,...args);
   if(slot===0x74&&picture)return pictureDraw(actor,...args);
-  if(slot===0x74&&['pillow','post','brush','tbox','treat','food','crumb','hotc'].includes(kind))return createNativeToyDrawing(world).drawAlpo(actor,...args);
+  if(slot===0x74&&['pillow','post','brush','tbox','treat','food','crumb','hotc','spra','mist'].includes(kind))return createNativeToyDrawing(world).drawAlpo(actor,...args);
   if(slot===0x74&&kind==='hole')return createNativeSpriteHole(world).draw(actor,...args);
   if(slot===0x74&&kind==='bowl')return createNativeSpriteBowl(world,dispatch).draw(actor,...args);
   return call('invokeUnknownNativeFamilyRoomToyDrawing',actor,table,slot,...args);

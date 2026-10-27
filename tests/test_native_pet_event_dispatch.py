@@ -40,3 +40,11 @@ class PetEventDispatchEvidence(unittest.TestCase):
   states=[0xffffffff]*7+[6]*4+[0xffffffff]*4
   self.assertEqual(struct.unpack('<30I',e.get_data(0x1e1538,120)),tuple(v for pair in zip(states,targets) for v in pair))
   self.assertEqual(e.get_data(0x23b2b0,8),b'Nursery'+bytes([0]))
+ def test_familiar_reaction_goal_branch(self):
+  # Pet +7d4 50361f: ten goal slots (0x140 apart); a goal 23 whose target +798 accepts
+  # while +35c and +330 refuse ends it, as does a self-sent event (+24). Otherwise
+  # the sender (+18) then target (+8) references are copied (4ff830) and goal 102
+  # at priority 99 (51a460) goes to the manager's +10.
+  from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
+  NativeBreedStartupValuesTests.setUpClass();e=NativeBreedStartupValuesTests.exe
+  self.assertEqual(e.get_data(0x10361f,0xc0).hex(),'33db8b96503d00008b421403c38b48048b781483f91775318b16578bceff929807000084c074228b06578bceff905c03000084c075138b16578bceff923003000084c00f844001000081c34001000081fb800c00007cab3975240f842901000083cfff8d451857575783ec108bcc8964243050e899c1ffff83ec1083c5088bcc8964243c55c784249001000000000000e87cc1ffff6a636a668d4c244c89bc2494010000e8986d01008b8e503d000050c7842464010000010000008b11ff5210')

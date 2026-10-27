@@ -23,6 +23,7 @@ import {createNativeTraitMapping} from './native-trait-mapping.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
 import {createNativePetAlertActions} from './native-pet-alert-actions.js';
+import {createNativePetEndFloorPlay} from './native-pet-end-floor-play.js';
 
 // State9 (held by the player or carried by a pet) descriptor5be168, execute
 // 507f90..508e82. Entered from the pet update input phase (4d2860) when the
@@ -70,9 +71,10 @@ export function createNativePetState9(world){
  function* completeTask(a,phase){
   const m=a.execution.field3d50;
   if(world.invokeNativeState9ManagerVirtual!==undefined)return (yield* resolveNativeTaskResultTask(call('invokeNativeState9ManagerVirtual',a,m,m.field0,0x5c,phase)));
+  if(world.callNativePetManagerVirtual===undefined)return (yield* createNativePetEndFloorPlay(world).managerVirtualTask(a,m,m.field0,0x5c,phase)); //51bb30
   return (yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',m,0x5c,phase)));
  }
- const managerOff=a=>{const m=a.execution.field3d50;if(world.invokeNativeState9ManagerVirtual!==undefined)return call('invokeNativeState9ManagerVirtual',a,m,m.field0,0x2c,0);return call('callNativePetManagerVirtual',m,0x2c,0);};
+ const managerOff=a=>{const m=a.execution.field3d50;if(world.invokeNativeState9ManagerVirtual!==undefined)return call('invokeNativeState9ManagerVirtual',a,m,m.field0,0x2c,0);if(world.callNativePetManagerVirtual===undefined)return createNativePetEndFloorPlay(world).managerVirtual(a,m,m.field0,0x2c,0);return call('callNativePetManagerVirtual',m,0x2c,0);};
  const rate=(controller,value)=>world.setNativeState9DeviceRate===undefined?createNativeDeviceControl(world).setRate(controller,value):call('setNativeState9DeviceRate',controller,value);
  const command7=controller=>world.commandNativeState9Device7===undefined?createNativeDeviceControl(world).command7(controller):call('commandNativeState9Device7',controller);
  const diameter=(a,ball)=>{const s=a.execution,resource=s.field3080;return world.getNativeState9BallDiameter===undefined?(Math.imul((word(resource,0x9218+Math.imul(ball,4))+word(resource,0x188+Math.imul(ball,4)))|0,s.field31f4)>>8):call('getNativeState9BallDiameter',a,resource,0x31b8,ball);};

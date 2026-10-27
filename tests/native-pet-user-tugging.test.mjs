@@ -1,3 +1,4 @@
+import {createNativeAdoptionStarterToyConstruction} from '../web/native-adoption-starter-toy-construction.js';
 import {createNativeFamilyRoomToyConstruction} from '../web/native-family-room-toy-construction.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 import test from 'node:test';
@@ -90,4 +91,10 @@ for(const fail of [false,true])test('tug completion propagates pending owner620 
  const f=fixture(),intent={kind:'durable-save'},error={nativeCode:19};f.s.flag496c=1;f.s.field3d50={field0:{}};let calls=0;
  f.world.invokeNativePetUserTuggingGoalVirtual=()=>({});f.world.invokeNativePetUserTuggingVirtual=function*(actor,table,slot,value){assert.equal(actor,f.actor);assert.equal(slot,0x620);assert.equal(value,0);calls++;yield intent;};
  const task=f.ops.handleUserTuggingTask(f.actor);assert.equal(task.next().value,intent);if(fail)assert.throws(()=>task.throw(error),e=>e===error);else assert.equal(task.next().done,true);assert.equal(calls,1);
+});
+
+// A Tug Toy or Bone held in the mouth imports IsPet 4b2670 (+10) and AttachedToGrabbing 4a88b0 (+224) like the Brush.
+for(const kind of ['tug','bone'])test(`carried ${kind} starter toy classification reaches the live mouse-button return without a virtual stub`,()=>{
+ const f=fixture(),world={...f.heap.hostServices,nextRandom:()=>0,nextUnixTime:()=>1,getNativeNullSprite:()=>null},toy=createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),kind);
+ f.s.field32fc=toy;let reads=0;f.world.getScriptCallbackGlobals=()=>{reads++;return{flag2da:0};};f.ops.handleUserTugging(f.actor);assert.equal(reads,1);assert.equal(f.s.flag496c,0);
 });

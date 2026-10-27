@@ -1,3 +1,4 @@
+import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {createNativeEnchantedBoxPhases} from './native-enchanted-box-phases.js';
 import { createNativeSpriteHole } from './native-sprite-hole.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
@@ -251,6 +252,8 @@ export function createNativeSceneMembership(world) {
   function add(scene, actor, index) {
     // Sprite_Hole Host +14 49bdd0 centres and clips the child before Host::AddChild4c1c60.
     if (scene?.field0?.address === 0x5b000c) { const heap = nativeRuntimeMemoryFor(scene); createNativeSpriteHole(world).prepareChild(createNativeActorStorage(heap, heap.owner(scene)), actor); }
+    // Lair Host +14 49cdd0 places the child at the Lair's +34 point (child +38) before 4c1c60.
+    if (scene?.field0 === NATIVE_LAIR_TABLES.host && world.invokeNativeSceneChildVirtual === undefined) { const heap = nativeRuntimeMemoryFor(scene), lair = createNativeActorStorage(heap, heap.owner(scene)), point = createNativeFramePointVirtuals(world).invoke(lair, state(lair).field0, 0x34); createNativeAlpoDrawPoint(actor, world).setDrawPoint({}, point.x, point.y); }
     if (attachment(actor).fieldc === scene) return actor;
     object(scene, "scene receiver");
     const fixed = byte(scene.flag109) !== 0, reference = temporary();

@@ -29,7 +29,7 @@ export function createNativeShellTimer(world){
   if(byte(application,'11'))return;
   if(read(options(),'field34')!==0){
    if(read(options(),'field34')>0){
-    call('nativeTimerCountdownDiagnostic',4,0x63ae50,read(options(),'field34'));
+    if(world.nativeTimerCountdownDiagnostic!==undefined)call('nativeTimerCountdownDiagnostic',4,0x63ae50,read(options(),'field34')); //404368 calls 4098f0: RET
     const current=options();current.field34=(read(current,'field34')-1)|0;
    }
    return;

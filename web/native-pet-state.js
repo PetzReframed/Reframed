@@ -5,7 +5,8 @@ import { createNativeRawMemory } from "./native-raw-memory.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { isSignedInteger, resolveSpriteTarget } from "./goal-selection.js";
-import { NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE } from "./native-reference-link.js";
+import { NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE, clearNativeReferenceTarget } from "./native-reference-link.js";
+import { createNativeFudgerSetup } from "./native-fudger-setup.js";
 import { nativeGlobalPetStateStorage } from "./native-actor-storage.js";
 
 export { NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE };
@@ -163,6 +164,14 @@ export function createNativePetState(actor, world) {
       const state = actor.execution;
       if (integer(state.field31fc, "field31fc") === 0 &&
           integer(state.field3200, "field3200") === 0) return;
+      // 4d334a..4d33b4: native owners clear the 3358 reference and realign the swing fudgers.
+      if (native && world?.getSmartReferenceTarget === undefined && world?.setupStateAlignment === undefined) {
+        clearNativeReferenceTarget(state.field3358);
+        const setup = createNativeFudgerSetup(actor, world);
+        if (integer(state.field31fc, "field31fc") !== 0) { setup.setupStateAlignment(0x350, 0); setup.startStateAlignment(0x350, 5); }
+        if (integer(state.field3200, "field3200") !== 0) { setup.setupStateAlignment(0x298, 0); setup.startStateAlignment(0x298, 5); }
+        return;
+      }
       const target = call("getSmartReferenceTarget", actor, 0x3358);
       resolveSpriteTarget(target);
       if (target !== null) {

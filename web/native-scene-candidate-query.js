@@ -1,3 +1,4 @@
+import {createNativeGoalTargetClassQueries,supportsNativeGoalTargetClassQuery} from './native-goal-target-class-queries.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {isNativeFootprintTable} from './native-footprint.js';
@@ -51,26 +52,28 @@ export function createNativeSceneCandidateQuery(world){
  }
  function actorVirtual(actor,slot){
   const s=actor.execution,table=s.field0,cached=table&&actorTableClasses.get(table);
-  if(cached)return slot===0x68?s.flag1c8:slot===0x1c?cached.mouse:slot===0xc?cached.character:cached.pet;
+  // +240 (basket): Sprite_Bask 4cfdb0 and the class-query tables answer themselves; every other class here inherits Alpo 4b2670 (false).
+  if(slot===0x240&&supportsNativeGoalTargetClassQuery(table,0x240))return createNativeGoalTargetClassQueries(world).invoke(actor,table,0x240);
+  if(cached)return slot===0x240?0:slot===0x68?s.flag1c8:slot===0x1c?cached.mouse:slot===0xc?cached.character:cached.pet;
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
   const known=nativeNurseryPropKind(table)||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root||mouse||table===NATIVE_HART_TABLES.root||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table)||pet||[0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(table?.address)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table);
   if(known){
    const canonical=mouse||table===NATIVE_BANNER_SPRITE_TABLES.root||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeCaseTable(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table);
    if(canonical&&Object.isFrozen(table))actorTableClasses.set(table,{pet:Number(pet),mouse:Number(mouse),character:Number(mouse||pet||table.address===0x5b7648)});
-   return slot===0x68?s.flag1c8:slot===0x1c?Number(mouse):slot===0xc?Number(mouse||pet||table?.address===0x5b7648):Number(pet);
+   return slot===0x240?0:slot===0x68?s.flag1c8:slot===0x1c?Number(mouse):slot===0xc?Number(mouse||pet||table?.address===0x5b7648):Number(pet);
   }
   return call('invokeNativeSceneCandidateActorVirtual',actor,table,slot);
  }
  function predicate(filter,actor){
   const table=filter.field0;
-  if(![0x5a76e0,0x5a799c,0x5b1538].includes(table?.address))return call('invokeNativeSceneCandidatePredicate',filter,table,0xc,actor);
+  if(![0x5a76e0,0x5a799c,0x5b1538,0x5b63e4].includes(table?.address))return call('invokeNativeSceneCandidatePredicate',filter,table,0xc,actor);
   if(nil(actor)||(Number(actorVirtual(actor,0x68))&255))return null;
   //predicate table is reloaded AFTER the actor unavailable callback.
   const heap=nativeRuntimeMemoryFor(filter),raw=heap?.bytes(filter);
   const mode=raw?new DataView(raw.buffer,raw.byteOffset,raw.length).getInt32(12,true):signed(filter.fieldc);
   const invert=mode===2,next=filter.field0;
-  const result=next?.address===0x5a76e0?actorVirtual(actor,0x10):next?.address===0x5a799c?actorVirtual(actor,0x1c):next?.address===0x5b1538?actorVirtual(actor,0xc):call('invokeNativeSceneCandidatePredicate',filter,next,0x14,actor,0);
+  const result=next?.address===0x5a76e0?actorVirtual(actor,0x10):next?.address===0x5a799c?actorVirtual(actor,0x1c):next?.address===0x5b1538?actorVirtual(actor,0xc):next?.address===0x5b63e4?actorVirtual(actor,0x240):call('invokeNativeSceneCandidatePredicate',filter,next,0x14,actor,0);
   return ((Number(result)&255)!==0)===!invert?actor:null;
  }
  function enumerate(scene,vector,filter,flags){

@@ -1,5 +1,6 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {nativePlainHeapRecord} from './native-actor-storage.js';
+import {fillNativePaletteSpan} from './native-palette-spans.js';
 
 //4651e0..465762, 1410 bytes. Flat BGR pixels only: this material never
 //locks pen.texture. Circle widths/deltas are borrowed from screen initialization.
@@ -7,8 +8,9 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 export function createNativeRotatedCircle(world){
  const fail=n=>{throw new Error(`Native rotated circle requires ${n}.`);};
  const call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);const r=world[n].call(world,...args);if(r?.then)fail(`synchronous ${n}`);return r;};
- const data=p=>{const b=nativeRuntimeMemoryFor(p)?.bytes(p)??p;if(!(b instanceof Uint8Array))fail('byte storage');return new DataView(b.buffer,b.byteOffset,b.length);};
- const record=(p,n,pointers=[])=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');const owner=h.owner(p),offset=h.bytes(p).byteOffset-owner.byteOffset,v=createNativeHeapRecordViews(h,owner);for(const x of pointers)v.pointers.add(offset+x);return v.record(offset,n);};
+ const bytes=p=>{const b=nativeRuntimeMemoryFor(p)?.bytes(p)??p;if(!(b instanceof Uint8Array))fail('byte storage');return b;};
+ const data=p=>{const b=bytes(p);return new DataView(b.buffer,b.byteOffset,b.length);};
+ const record=(p,n,pointers=[])=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');const owner=h.owner(p),offset=h.bytes(p).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,offset,n,pointers);};
  const global=(n,service)=>world[n]===undefined?call(service):world[n];
  const virtual=(p,slot)=>{const s=record(p,0xa0,[0,0x94]),table=s.field0;if(table?.address===0x5aa34c)return slot===0x10?s.field1c:s.field94;return call('invokeNativeRotatedCircleVirtual',p,table,slot);};
  const angle=n=>{n|=0;if(n< -128)n=(n+((((127-n)|0)>>>8)<<8))|0;if(n>128)n=(n+(-(((n+127)|0)>>>8)<<8))|0;return n;};
@@ -19,7 +21,7 @@ export function createNativeRotatedCircle(world){
   const color=data(global('global663388','getNativeBitmapColorMap')).getUint8(mapped);
   const firstStride=virtual(surface,0x10);
   let rowBase=Math.imul((Math.imul((s.field18-p.field24-s.field10-size)|0,Math.trunc(firstStride/3))+s.fieldc+p.field20)|0,3);
-  const pixels=data(virtual(surface,4));let destination=rowBase;
+  const pixels=bytes(virtual(surface,4));let destination=rowBase;
   const product=Math.imul(size-1,size),index=((product-(product>>31))|0)>>1;
   const widths=data(global('global663530','getNativeCircleWidths'));
   const deltas=data(record(heap.bytes(surface,0x2c+Math.imul(p.fieldc,12),12),12,[0]).field0);
@@ -27,7 +29,7 @@ export function createNativeRotatedCircle(world){
   if(height<1)return false;
   const rotation=p.field34,magnitude=Math.abs(rotation);let row=0;
   function advance(){destination=(destination+Math.imul(deltas.getInt16((index+row)*2,true),3))|0;}
-  function fill(at,count){if(count<=0)return;const palette=data(global('global662cd8','getNativeBitmapDibPalette'));for(let x=0;x<count;x++)for(let c=0;c<3;c++)pixels.setUint8(at+x*3+c,palette.getUint8(color*4+c));}
+  function fill(at,count){if(count<=0)return;fillNativePaletteSpan(pixels,bytes(global('global662cd8','getNativeBitmapDibPalette')),at,count,color);}
   if(magnitude<3||height>=size){for(;row<height;row++){advance();fill(destination,widths.getUint8(index+row));}return true;}
   if(magnitude>125){for(;row<size-height;row++)advance();for(;row<size;row++){advance();fill(destination,widths.getUint8(index+row));}return true;}
   const radians=angle((rotation+64)|0)*(world.global6655f8??6.283185307179586)*.00390625,slope=-Math.tan(radians),center=size*.5,distance=center-height;
