@@ -1,5 +1,5 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeCircleTexture} from './native-circle-texture.js';
 import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtuals.js';
 
@@ -11,7 +11,7 @@ export function createNativeClippedCircle(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const r=world[name](...args);if(r?.then)fail(`synchronous ${name}`);return r;};
  const bytes=raw=>nativeRuntimeMemoryFor(raw)?.bytes(raw)??(raw instanceof Uint8Array?raw:fail('explicit bytes'));
  const data=raw=>{const b=bytes(raw);return new DataView(b.buffer,b.byteOffset,b.length);};
- const record=(raw,length,pointers=[])=>{const heap=nativeRuntimeMemoryFor(raw);if(!heap)fail('shared receiver');const owner=heap.owner(raw),offset=heap.bytes(raw).byteOffset-owner.byteOffset,v=createNativeHeapRecordViews(heap,owner);for(const p of pointers)v.pointers.add(offset+p);return v.record(offset,length);};
+ const record=(raw,length,pointers=[])=>{const heap=nativeRuntimeMemoryFor(raw);if(!heap)fail('shared receiver');const owner=heap.owner(raw),offset=heap.bytes(raw).byteOffset-owner.byteOffset;return nativePlainHeapRecord(heap,owner,offset,length,pointers);};
  const global=(name,service)=>world[name]===undefined?call(service):world[name];
  const mapped=n=>data(global('global663388','getNativeBitmapColorMap')).getUint8(n===255?244:n===0?245:n===8?7:n===9?248:n);
  const triangle=n=>{const product=Math.imul(n-1,n);return ((product-(product>>31))|0)>>1;};
@@ -37,7 +37,9 @@ export function createNativeClippedCircle(world){
    if(end<=skip||p.field20>=right||p.field24>=bottom||p.field28<=left||p.field2c<=top){heap.releaseStackStorage(stack);return false;}
    const advance=(liveParent.field2c-p.field2c-end+size)|0;
    for(let i=0;i<advance;i++){parentDestination=(parentDestination+Math.imul(parent.data.getInt16(parent.at,true),3))|0;parent.at+=2;parentIndex++;}
-   const paint=(at,index)=>{const palette=data(global('global662cd8','getNativeBitmapDibPalette'));for(let c=0;c<3;c++)pixels.setUint8(at+c,palette.getUint8((index&255)*4+c));};
+   // Paint loops make no calls; an unchanged published palette keeps its view.
+   let paletteOwner,paletteView;const palette=()=>{const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteView=data(global('global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}return paletteView;};
+   const paint=(at,index)=>{const colors=palette();for(let c=0;c<3;c++)pixels.setUint8(at+c,colors.getUint8((index&255)*4+c));};
    const fill=(at,count,index)=>{for(let x=0;x<count;x++)paint(at+x*3,index);};
    function clippedSpan(width){
     parentDestination=(parentDestination+Math.imul(parent.data.getInt16(parent.at,true),3))|0;

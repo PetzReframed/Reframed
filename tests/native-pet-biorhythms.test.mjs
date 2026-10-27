@@ -39,14 +39,17 @@ test('special pet uses age30 and skips the elapsed clock, even with active sourc
   assert.equal(f.rows[8].field4,30); assert.equal(f.rows[2].field4,50);
   assert.deepEqual(f.events,['random','random']);
 });
-test('elapsed reset uses truncated minutes and signed time_t difference without DWORD wrap', () => {
+test('elapsed reset uses truncated minutes and the wrapped DWORD time_t difference', () => {
   for (const [elapsed, resets] of [[1859,false],[1860,true],[-1860,false]]) {
     const f=fixture(); f.world.nextUnixTime=()=>1000+elapsed; f.run();
     assert.equal(f.rows[0].field4,resets?100:11);
     assert.equal(f.events.length,resets?2:0);
   }
-  const f=fixture(); f.info.field48=-2147483648; f.world.nextUnixTime=()=>2147483647; f.run();
-  assert.equal(f.rows[0].field4,100);
+  // Original-bug correction: elapsed time continues across 2038-01-19.
+  for (const [then, now, resets] of [[-2147483648,2147483647,false],[2147483000,(2147483000+1860)|0,true],[2147483000,(2147483000+1859)|0,false]]) {
+    const f=fixture(); f.info.field48=then; f.world.nextUnixTime=()=>now; f.run();
+    assert.equal(f.rows[0].field4,resets?100:11);
+  }
 });
 test('low mood selects25 percent threshold and nonpositive age suppresses illness range draw', () => {
   const f=fixture(); f.info.flag4=1; f.rows[8].field4=0; f.draws.push(4*24,4*50,0); f.run();

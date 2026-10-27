@@ -1,5 +1,6 @@
 import {createUiAvailability} from './ui-availability.js';
 import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
+import {nativeUnixTime} from './browser-system-time.js';
 import {loadNativeApplicationPayload} from './native-application-loader.js';
 // User activation creates/resumes audio before asynchronous resource preload.
 // The prototype module is never imported by this entry.
@@ -49,7 +50,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
  }
  async function importPet(file){
   if(!availability.allowed('toolbar.import_pet')||importing||saving||!['idle','playing','stopped'].includes(phase))return;importing=true;controls();
-  try{const owner=await storage(),seconds=Math.floor(Date.now()/1000);await owner.commit({name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),stat:{ctime:seconds,mtime:seconds},expectedId:null});status.hidden=false;status.setAttribute('role','status');status.textContent=phase==='idle'?'Pet imported. Start the game to make it available.':'Pet imported. Reload this page to make it available.';return true;}
+  try{const owner=await storage(),seconds=nativeUnixTime(Date.now());await owner.commit({name:file.name,bytes:new Uint8Array(await file.arrayBuffer()),stat:{ctime:seconds,mtime:seconds},expectedId:null});status.hidden=false;status.setAttribute('role','status');status.textContent=phase==='idle'?'Pet imported. Start the game to make it available.':'Pet imported. Reload this page to make it available.';return true;}
   catch(reason){status.hidden=false;status.setAttribute('role','alert');status.textContent=reason.message.includes('conflicts')?'A pet with that filename is already stored. Import a different filename to keep both.':'This pet could not be imported. Existing pets are unchanged.';return false;}
   finally{importing=false;controls();fileInput.value='';}
  }

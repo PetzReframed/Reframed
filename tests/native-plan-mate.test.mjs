@@ -31,3 +31,7 @@ for(const failure of [false,true])test('phase12 defaults to actual Malto action 
  if(failure)assert.throws(()=>task.throw(error),e=>e===error);else assert.equal(task.next().done,true);
  assert.equal(entries,1);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+test('mate phase0 IsCat/IsDog (Pet+14/+18, 4fa790/4b9230) answer by species without an unknown owner',()=>{
+ const world={invokeUnknownNativeSSBringPropOwnerVirtual:()=>assert.fail('unrecovered species slot')},api=createNativePlanMate(world);
+ for(const [address,cat] of[[0x5b88c0,1],[0x5b92d8,0]]){const actor={execution:{field0:{address}}};assert.equal(api.ownerVirtual(actor,actor.execution.field0,0x14),cat);assert.equal(api.ownerVirtual(actor,actor.execution.field0,0x18),1-cat);}
+});

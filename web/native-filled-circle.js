@@ -1,5 +1,5 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeCircleTexture} from './native-circle-texture.js';
 import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtuals.js';
 
@@ -12,7 +12,7 @@ export function createNativeFilledCircle(world){
  const bytes=raw=>{const memory=nativeRuntimeMemoryFor(raw);if(memory)return memory.bytes(raw);if(raw instanceof Uint8Array)return raw;fail('explicit byte storage');};
  const data=raw=>{const b=bytes(raw);return new DataView(b.buffer,b.byteOffset,b.length);};
  const nil=x=>x===null||x===0;
- function record(raw,length,pointers=[]){const memory=nativeRuntimeMemoryFor(raw);if(!memory)fail('actual shared receiver');const owner=memory.owner(raw),offset=memory.bytes(raw).byteOffset-owner.byteOffset,views=createNativeHeapRecordViews(memory,owner);for(const p of pointers)views.pointers.add(offset+p);return views.record(offset,length);}
+ function record(raw,length,pointers=[]){const memory=nativeRuntimeMemoryFor(raw);if(!memory)fail('actual shared receiver');const owner=memory.owner(raw),offset=memory.bytes(raw).byteOffset-owner.byteOffset;return nativePlainHeapRecord(memory,owner,offset,length,pointers);}
  function global(name,service){const value=world[name];return value===undefined?call(service):value;}
  function surfaceVirtual(surface,slot){
   const s=record(surface,0xa0,[0,0x94]),table=s.field0;
@@ -36,9 +36,11 @@ export function createNativeFilledCircle(world){
    if(world.global663530===undefined)fail('initialized global663530 widths');
    const widths=data(world.global663530),offset=0x2c+Math.imul(p.fieldc,12);
    const deltas=data(record(memory.bytes(surface,offset,12),12,[0]).field0);let deltaOffset=Math.imul(tableIndex,2);
+   // Paint loops make no calls; an unchanged published palette keeps its view.
+   let paletteOwner,paletteView;const palette=()=>{const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){paletteView=data(global('global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}return paletteView;};
    function paint(start,count,index){
-    const palette=data(global('global662cd8','getNativeBitmapDibPalette'));
-    for(let i=0;i<count;i++)for(let channel=0;channel<3;channel++)pixels.setUint8(start+i*3+channel,palette.getUint8((index&255)*4+channel));
+    const colors=palette();
+    for(let i=0;i<count;i++)for(let channel=0;channel<3;channel++)pixels.setUint8(start+i*3+channel,colors.getUint8((index&255)*4+channel));
    }
    if(!nil(p.field10)){
     const texturePointer=world.prepareNativeFilledCircleTexture4643d0===undefined?createNativeCircleTexture(world).prepare(surface,pen,size,outStride):call('prepareNativeFilledCircleTexture4643d0',surface,pen,size,outStride);

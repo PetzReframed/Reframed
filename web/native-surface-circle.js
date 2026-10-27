@@ -3,7 +3,7 @@ import {createNativeThickCircle} from './native-thick-circle.js';
 import {createNativeThinCircle} from './native-thin-circle.js';
 import {createNativeHighlightCircle} from './native-highlight-circle.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeFilledCircle} from './native-filled-circle.js';
 import {createNativeClippedCircle} from './native-clipped-circle.js';
 
@@ -15,10 +15,12 @@ export function createNativeSurfaceCircle(world){
  const fail=n=>{throw new Error(`Native surface circle requires ${n}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const result=world[name].call(world,...args);if(result?.then)fail(`synchronous ${name}`);return result;};
  const view=(raw,length,pointers=[])=>{const memory=nativeRuntimeMemoryFor(raw);if(!memory)fail('actual shared storage');const owner=memory.owner(raw),offset=memory.bytes(raw).byteOffset-owner.byteOffset,views=createNativeHeapRecordViews(memory,owner);for(const p of pointers)views.pointers.add(offset+p);return views.record(offset,length);};
+ // Surface and pen projections stay local; the ellipse rectangle escapes fresh.
+ const plain=(raw,length,pointers)=>{const memory=nativeRuntimeMemoryFor(raw);if(!memory)fail('actual shared storage');const owner=memory.owner(raw);return nativePlainHeapRecord(memory,owner,memory.bytes(raw).byteOffset-owner.byteOffset,length,pointers);};
  const half=n=>((n-(n>>31))|0)>>1;
  function angle(n){n|=0;if(n< -128)n=(n+((((127-n)|0)>>>8)<<8))|0;if(n>128)n=(n+(-(((n+127)|0)>>>8)<<8))|0;return n;}
  function draw(surface,pen){
-  const s=view(surface,0x1c,[0]),p=view(pen,0x40,[0x10,0x3c]);
+  const s=plain(surface,0x1c,[0]),p=plain(pen,0x40,[0x10,0x3c]);
   let width=(p.field28-p.field20)|0;
   if(width<=1)return false;
   p.fieldc=Math.max(0,Math.min(7,p.fieldc));

@@ -94,7 +94,7 @@ const specialServices = ['isAlpoInitializationPet', 'getAlpoInitializationId', '
   'isPersonalityRelationshipPet', 'getPersonalityRelationshipId',
   'castNativeHost', 'initNativeHostOptions', 'setNativeHostOnceOnly',
   'invokeNativePetStateVirtual', 'invokeNativeStateTargetVirtual', 'dispatchWorldSpriteUpdate', 'dispatchWorldSpriteUpdateTask'];
-const pointServices = ['getFrameUpdateHoldPoint', 'frameUpdateCompare58', 'frameUpdateCompare54', 'getFrameUpdateTargetRect', 'frameUpdatePointC0', 'frameUpdatePointC4'];
+const pointServices = ['getFrameUpdateHoldPoint', 'frameUpdateCompare58', 'frameUpdateCompare54', 'getFrameUpdateTargetRect', 'frameUpdatePointC0', 'frameUpdatePointC4', 'frameUpdatePointC8'];
 const sharedKernelServices = ['updateFrameUpdateFrame','internalUpdateFudger',
   'morphAddedBallz',
   'allocateRawMemory', 'freeRawMemory', 'destroyRawMemory',

@@ -1,4 +1,6 @@
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
+import {createNativePetCaseZSort} from './native-pet-case-z-sort.js';
 import {createNativePlanMate} from './native-plan-mate.js';
 import {createNativeGoalSleepwalk} from './native-goal-sleepwalk.js';
 import {createNativeGoalMate} from './native-goal-mate.js';
@@ -6,6 +8,7 @@ import {createNativePlanDropZone} from './native-plan-drop-zone.js';
 import {createNativeGoalCircleTogether} from './native-goal-circle-together.js';
 import {createNativePlanCircleTogether} from './native-plan-circle-together.js';
 import {createNativeGoalSleep} from './native-goal-sleep.js';
+import {createNativeGoalCatnap} from './native-goal-catnap.js';
 import {createNativeGoalNesting} from './native-goal-nesting.js';
 import {createNativePlanSleepOnSprite} from './native-plan-sleep-on-sprite.js';
 import {createNativePlanSleepTogether} from './native-plan-sleep-together.js';
@@ -57,6 +60,11 @@ import {createNativePetTargetGate} from './native-pet-target-gate.js';
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativePlanSocialApproach} from './native-plan-social-approach.js';
+import {createNativePlanBounceOffShelf} from './native-plan-bounce-off-shelf.js';
+import {createNativePlanSnubSprite} from './native-plan-snub-sprite.js';
+import {createNativePlanChewOnSprite} from './native-plan-chew-on-sprite.js';
+import {createNativePlanChaseSprite} from './native-plan-chase-sprite.js';
+import {createNativePlanCatNap} from './native-plan-cat-nap.js';
 import {createNativeGoalTugExecution} from './native-goal-tug-execution.js';
 import {createNativePlanStalkAttackSprite} from './native-plan-stalk-attack-sprite.js';
 import {createNativePlanBeOnLedge} from './native-plan-be-on-ledge.js';
@@ -101,11 +109,14 @@ export function createNativePetGoalDispatch(world) {
   const address = table => typeof table === "number" ? table : table?.address;
   const known = table => isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(address(table));
   function ownerVirtual(owner, table, slot, ...args) {
-    if(slot===0x260&&world.callNativePetGoalOwnerVirtual===undefined)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);
+    if((slot===0x260||slot===0x26c)&&world.callNativePetGoalOwnerVirtual===undefined)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);
     if(known(table)&&world.callNativePetGoalOwnerVirtual===undefined){
       if(slot===0x930)return owner.execution.flag3e14;
       if(slot===0x35c)return createNativePetTargetGate(world).invoke(owner,table,slot,...args);
       if(slot===0x358)return createNativePetAreaExit(world).invoke(owner,owner,table,slot,...args);
+      if(slot===0x364)return createNativePetLocomotionVirtuals(world).invoke(owner,table,slot,...args);
+      if(slot===0x330)return createNativePetCaseZSort(world).invoke(owner,table,slot,...args);
+      if(slot===0x39c)return 1; //4fa790 mov al,1
     }
     if (!known(table)) return call("callNativePetGoalOwnerVirtual", owner, slot, ...args);
     if(slot===0x18c&&world.callNativePetGoalOwnerVirtual===undefined)return createNativePetSocialObjects(world).actorVirtual(owner,table,slot,...args);
@@ -174,6 +185,7 @@ export function createNativePetGoalDispatch(world) {
     if(address(descriptor.field0)===0x5be8bc)return yield* executePlanTask(createNativeGoalSleepwalk(world),owner,token);
     if(address(descriptor.field0)===0x5be63c)return yield* executePlanTask(createNativeGoalMate(world),owner,token);
     if(address(descriptor.field0)===0x5be894)return yield* executePlanTask(createNativeGoalSleep(world),owner,token);
+    if(address(descriptor.field0)===0x5be358)return yield* executePlanTask(createNativeGoalCatnap(world),owner,token);
     if(address(descriptor.field0)===0x5be6b4)return yield* executePlanTask(createNativeGoalNesting(world),owner,token);
     if(address(descriptor.field0)===0x5be5ec)return yield* executePlanTask(createNativeGoalLookAtLover(world),owner,token);
     if(address(descriptor.field0)===0x5be344)return yield* executePlanTask(createNativeGoalChaseFlirt(world),owner,token);
@@ -220,6 +232,9 @@ export function createNativePetGoalDispatch(world) {
     if (address(descriptor.field0) === 0x5be72c) return yield* executePauseGoalTask(owner,token);
     if (address(descriptor.field0) === 0x5be934) return yield* executeSSBringPropGoalTask(owner,token);
     if (address(descriptor.field0) === 0x5be948) return executeSSIdleGoal(owner, token);
+    if (address(descriptor.field0) === 0x5be8f8) return executeSnubSpriteGoal(token);
+    if (address(descriptor.field0) === 0x5be31c) return executeChewOnSpriteGoal(owner, token);
+    if (address(descriptor.field0) === 0x5be330) return executeChaseSpriteGoal(owner, token);
     if(typeof world.executeNativeGoalVirtual!=="function")throw Error(`Native goal dispatch requires executeNativeGoalVirtual (id${mapped}, table0x${Number(address(descriptor.field0)).toString(16)}).`);
     return yield* resolveNativeTaskResultTask(call("executeNativeGoalVirtual", descriptor, owner, token));
   }
@@ -241,6 +256,58 @@ export function createNativePetGoalDispatch(world) {
     const phase=token.field3c;
     if(phase===0)token.field44=96;
     else if(phase===1){const action=token.field28;token.field44=40;token.field68=action;}
+  }
+  //GoalChaseSprite53a420..53a571. Status is captured before flag139. Status0
+  //publishes Plan15, copies the goal target past the Empty accessor and stores
+  //the +26c target type in +68; retries clear +3c and rerun the manager.
+  function executeChaseSpriteGoal(input,token){
+    const actor=known(input.execution.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x649510,0x6477a0,1),status=token.field34;
+    token.flag139=1;
+    const low=value=>(Number(value)&255)!==0,v=(slot,...args)=>ownerVirtual(actor,actor.execution.field0,slot,...args);
+    if(status===0){
+      token.field44=15;const target=token.field24,empty=call('getNativeCurrentPet');
+      if(target!==empty){const links=createNativeReferenceLink(world);links.assign(token.field40.field8,target);links.assign(token.field8,target);}
+      token.field68=Number(v(0x26c,token.field14))&255;return;
+    }
+    if(status===3){token.field34=5;return;}
+    if(status!==4)return;
+    if(low(v(0x358,token.field14))||low(v(0x364,token.field14))){token.field34=5;return;}
+    token.field134=(token.field134+1)|0;
+    if(token.field134>3){token.field34=5;return;}
+    managerVirtual(actor,0xc).field34=0;token.field3c=0;return managerVirtual(actor,0x14);
+  }
+  //GoalChewOnSprite53ab90..53ad2b. Status is captured before flag139. Phase +3c
+  //picks Plan96 (+358 accepts the target), Plan64/83 (target held elsewhere) or
+  //Plan16 (target is +330c); retries rerun the manager at most three times.
+  function executeChewOnSpriteGoal(input,token){
+    const actor=known(input.execution.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x649510,0x6477a0,1),status=token.field34;
+    token.flag139=1;
+    const low=value=>(Number(value)&255)!==0,v=(slot,...args)=>ownerVirtual(actor,actor.execution.field0,slot,...args);
+    if(status===0){
+      if(low(v(0x35c,token.field14))){token.field34=5;return;}
+      if(low(v(0x358,token.field14)))token.field3c=0;
+      else token.field3c=actor.execution.field330c!==token.field14?1:2;
+      const phase=token.field3c;
+      if(phase===0)token.field44=96;
+      else if(phase===1){token.field44=low(v(0x39c))&&low(v(0x330,token.field14))&&call('getShell').field30!==0?83:64;token.field68=0;token.field6c=0;}
+      else if(phase===2)token.field44=16;
+      return;
+    }
+    if(status===3){if(token.field3c<2){managerVirtual(actor,0xc).field34=0;return managerVirtual(actor,0x14);}v(0x3a0,10,666);token.field34=5;return;}
+    if(status!==4)return;
+    if(low(v(0x358,token.field14))||low(v(0x364,token.field14))){token.field34=5;return;}
+    token.field134=(token.field134+1)|0;
+    if(token.field134>3){token.field34=5;return;}
+    managerVirtual(actor,0xc).field34=0;return managerVirtual(actor,0x14);
+  }
+  //GoalSnubSprite54ca50..54cb2a: Plan86 with both target references taken
+  //across the Empty accessor; status3/4 finishes with5.
+  function executeSnubSpriteGoal(token){
+    const status=token.field34;token.flag139=1;
+    if(status===0){
+      token.flag138=1;token.field44=86;const target=token.field24,empty=call('getNativeCurrentPet');
+      if(target!==empty){const links=createNativeReferenceLink(world);links.assign(token.field40.field8,target);links.assign(token.field8,target);}
+    }else if(status>2&&status<=4)token.field34=5;
   }
   //GoalFollowSprite53d960..53da45. No RTTI or automatic frame: the
   //second target is captured across the Empty accessor and both assignments.
@@ -328,7 +395,12 @@ export function createNativePetGoalDispatch(world) {
     if(address(descriptor.field0)===0x5bed28)return yield* executePlanTask(createNativePlanLonely(world),owner,plan);
     if(address(descriptor.field0)===0x5bf048)return yield* executePlanTask(createNativePlanSwatSprite(world),owner,plan);
     if(address(descriptor.field0)===0x5bece8)return yield* executePlanTask(createNativePlanInvestigateSprite(world),owner,plan);
+    if(address(descriptor.field0)===0x5beb58)return yield* executePlanTask(createNativePlanCatNap(world),owner,plan);
     if(address(descriptor.field0)===0x5bea48)return yield* executePlanTask(createNativePlanSocialApproach(world),owner,plan);
+    if(address(descriptor.field0)===0x5beba8)return yield* executePlanTask(createNativePlanBounceOffShelf(world),owner,plan);
+    if(address(descriptor.field0)===0x5befa8)return yield* executePlanTask(createNativePlanSnubSprite(world),owner,plan);
+    if(address(descriptor.field0)===0x5beb28)return yield* executePlanTask(createNativePlanChewOnSprite(world),owner,plan);
+    if(address(descriptor.field0)===0x5beb38)return yield* executePlanTask(createNativePlanChaseSprite(world),owner,plan);
     if (address(descriptor.field0) === 0x5beb68) return yield* executePlanTask(createNativePlanCatMoment(world),owner,plan);
     if(address(descriptor.field0)===0x5bed38)return yield* executeLookAroundAtToysPlanTask(owner,plan);
     if (address(descriptor.field0) === 0x5bed78) return yield* executePlanTask(createNativePlanMarkTerritory(world),owner,plan);

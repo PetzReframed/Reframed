@@ -58,11 +58,11 @@ test("raw PetzInfo descriptors pass actual aggregate cleanup and saved-clothing 
   assert.equal(root.field1e274.field3218.field4, 0);
   assert.equal(root.field3c4e8.field3218.field4, 0);
   assert.notEqual(root.field1e274.field3218, root.field3c4e8.field3218);
-  assert.throws(() => createNativePetLnzLibraries(f.actor, f.world).prepare(descriptor, null), /getScriptCallbackGlobals/);
+  assert.throws(() => createNativePetLnzLibraries(f.actor, f.world).prepare(descriptor, null), /getShlGlobals/);
   assert.ok(descriptor.fielddc8 instanceof Uint8Array);
   assert.equal(f.heap.readPointer(descriptor.fielddc8, 0x10), descriptor.fielddc8.field10);
   assert.throws(() => createNativePetLnzLoading(f.actor, f.world).load("Cat.lnz"), /getScriptCallbackGlobals/);
-  assert.throws(() => createNativePetLnzCleanup(f.actor, f.world).clear(new Uint8Array(32)), /live record/);
+  assert.throws(() => createNativePetLnzCleanup(f.actor, f.world).clear(new Uint8Array(32)), /shared aggregate/);
 });
 
 test("SetStateMachine completes original STBL, aggregate cleanup and CAT ScriptSprite initialization on one raw heap", {

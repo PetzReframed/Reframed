@@ -1,4 +1,6 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeBallzDwords} from './native-ballz-storage.js';
+import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
 import {createNativeStackScheduling} from './native-stack-scheduling.js';
 import { resolveNativeStack } from "./native-stack-storage.js";
 
@@ -53,6 +55,8 @@ export function createNativePrimaryActionCommands(actor, world) {
     if (!Array.isArray(value)) fail(`requires ${name}`);
     return value;
   };
+  // Shared-heap actors keep the +33fc DWORD vector natively (47e6a0 writes it).
+  const lastScriptIndices = (owner, data) => data.lastScriptIndices ?? (nativeRuntimeMemoryFor(owner) ? nativeBallzDwords(owner.execution.field33fc) : undefined);
   const cell = (values, index, name) => {
     array(values, name);
     if (index < 0 || index >= values.length) fail(`${name}[${index}] outside physical capacity`);
@@ -71,6 +75,7 @@ export function createNativePrimaryActionCommands(actor, world) {
   const read = (stack, name) => signed(stack[name], `stack.${name}`);
   const call = (name, ...args) => {
     if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)&&name==="pushStackList")return createNativeStackScheduling(actor,world).pushStackList();
+    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)&&name==="getStackPlaybackOtherPet")return createNativeScriptSpriteSelection(world).hostServices.getStackPlaybackOtherPet(actor,...args); //47c9e0: Pet+118(3)
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     const result = world[name](actor, ...args);
     if (result && typeof result.then === "function") fail(`requires synchronous ${name}`);
@@ -101,7 +106,7 @@ export function createNativePrimaryActionCommands(actor, world) {
     const state = record(other?.execution, "actor.execution");
     if (action >= signed(state.field339c, "field339c")) return;
     const data = record(other.stackReset, "actor.stackReset");
-    put(data.lastScriptIndices, action, signed(index, "last script index"), "lastScriptIndices");
+    put(lastScriptIndices(other, data), action, signed(index, "last script index"), "lastScriptIndices");
   }
 
   function insertElement(stack, word, index) {
@@ -144,7 +149,7 @@ export function createNativePrimaryActionCommands(actor, world) {
       let baseIndex = -1, lastIndex = -1;
       if (opcode === 0x40000028) {
         const data = record(actor?.stackReset, "actor.stackReset");
-        const stored = cell(data.lastScriptIndices, action, "lastScriptIndices");
+        const stored = cell(lastScriptIndices(actor, data), action, "lastScriptIndices");
         if (stored < 0) diagnostic("recall-unset", { action, index: stored });
         else baseIndex = stored;
       }

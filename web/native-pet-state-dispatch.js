@@ -42,6 +42,7 @@ import { createNativePetStartupWorldReferences } from "./native-pet-startup-worl
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { createNativeReferenceLink } from './native-reference-link.js';
 import { createNativePetState } from './native-pet-state.js';
+import {createNativePetState71} from './native-pet-state71.js';
 import { getNativeActionRegistry } from './native-behavior-registry.js';
 
 // Embedded StateMachine dispatch4d33c0, indexed registry50c100,
@@ -142,6 +143,7 @@ export function createNativePetStateDispatch(world) {
     if(descriptor.field0?.address===0x5bdd50)return yield* executeStateTask(createNativePetStatePreStalking(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bdd60)return yield* executeStateTask(createNativePetStateCatStalking(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf704)return yield* executeStateTask(createNativePetState63(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5bdedc)return yield* executeStateTask(createNativePetState71(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf6f4)return yield* executeStateTask(createNativePetState62(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5be188)return yield* executeStateTask(createNativePetState11(world),'execute',owner,enter,exit);
     if (descriptor.field0?.address === 0x5bf354) return state0(owner);

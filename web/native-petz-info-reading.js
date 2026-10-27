@@ -10,7 +10,8 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativePetzInfoBaseReading} from './native-petz-info-base-reading.js';
 import {createNativeLnzAggregateReading} from './native-lnz-aggregate-reading.js';
 // Staged PetzInfo virtual+8 (4db7d0). The original non-pregnant saved-pet
-// path includes unborn Genome/LnZ/Ancestry owners; born-child tail remains explicit.
+// path includes unborn Genome/LnZ/Ancestry owners; read() composes every stage and
+// is the recursive saved-offspring reader of the tail (4dbd3a..4dbe80).
 const marker=Uint8Array.from('p.f.magicpetzIII\0',c=>c.charCodeAt(0));
 export function createNativePetzInfoReading(world){
  const fail=n=>{throw Error(`Native PetzInfo reading requires ${n}.`);},call=(n,...args)=>{if(typeof world[n]!=='function')fail(n);return world[n](...args);};
@@ -56,6 +57,7 @@ export function createNativePetzInfoReading(world){
    info.field5bbb8=api.create('text');api.read(info.field5bbb8,input);info.field5bbbc=api.create('comment');api.read(info.field5bbbc,input);read.call(world,input,h.bytes(raw,4,4),4);const count=()=>{const b=h.bytes(raw,4,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};for(let i=0;i<count();i++){const row=api.create('comment');api.read(row,input);createNativePetHistoryReading(world).append(h.bytes(info,0x5bbc0,12),row);}return true;
   }finally{h.releaseStackStorage(raw);}
  }
- const readTail=(info,input)=>createNativePetzInfoTailReading(world).read(info,input);
- return{readPrefix,readHistory,readGenome,readPregnancy,readAttitudes,readRelationships,readIdentity,readTail};
+ const readTail=(info,input)=>createNativePetzInfoTailReading(world).read(info,input,read);
+ function read(info,input){if(!readPrefix(info,input))return;const unborn=readHistory(info,input);readGenome(info,input);if(!readAttitudes(info,input,unborn))return;readRelationships(info,input);if(!readIdentity(info,input))return;readTail(info,input);}
+ return{read,readPrefix,readHistory,readGenome,readPregnancy,readAttitudes,readRelationships,readIdentity,readTail};
 }

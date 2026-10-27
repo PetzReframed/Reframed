@@ -74,6 +74,11 @@ export function copyNativeTextureDescriptor(destination, source) {
 export function copyNativeTextureBytes(destination, source, count) {
   bytes(destination); bytes(source);
   if (!Number.isInteger(count) || count < 0 || count > 0xffffffff) fail("unsigned byte copy count");
+  // An in-bounds copy between disjoint bytes cannot observe the word order.
+  if (count <= source.length && count <= destination.length && (destination.buffer !== source.buffer ||
+      destination.byteOffset + count <= source.byteOffset || source.byteOffset + count <= destination.byteOffset)) {
+    destination.set(source.subarray(0, count)); return;
+  }
   let i = 0;
   for (; i + 4 <= count; i += 4) {
     const word = [0, 1, 2, 3].map(j => pixel(source, i + j)[i + j]);
@@ -248,17 +253,24 @@ export function createNativeTextureImages(world) {
     target = variant(data, texture);
     const output = memory.lock(target.array[target.index], 0, 0);
     const collapsed = byte(texture.field11c) !== 0 && signed(texture.field120) < 0;
+    // The loop makes no calls and writes only the separate variant allocation:
+    // the texture's row and band fields are read once, at their first use.
+    let row, table, ownBand;
     for (let i = 0; i < length; i++) {
       let value = pixel(input, i)[i];
       if (value >= 10 && value < 150) {
-        const shade = (value - 10) % 10, row = signed(texture.field13c);
-        const table = collapsed ? NATIVE_TEXTURE_REMAP : NATIVE_TEXTURE_BAND_REMAP;
-        if (row < 0 || row >= table.length) fail("native remap table row");
+        const shade = (value - 10) % 10;
+        if (table === undefined) {
+          row = signed(texture.field13c);
+          table = collapsed ? NATIVE_TEXTURE_REMAP : NATIVE_TEXTURE_BAND_REMAP;
+          if (row < 0 || row >= table.length) fail("native remap table row");
+        }
         const remapped = table[row][shade];
         if (collapsed) value = remapped + 10;
         else {
           const band = Math.trunc((value - 10) / 10);
-          value = band === signed(texture.field120) ? remapped : remapped + (band + 1) * 10;
+          ownBand ??= signed(texture.field120);
+          value = band === ownBand ? remapped : remapped + (band + 1) * 10;
         }
       }
       pixel(output, i)[i] = value;

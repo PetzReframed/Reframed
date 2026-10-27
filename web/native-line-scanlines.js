@@ -42,9 +42,12 @@ export function createNativeLineScanlines(world){
  function raster(p){
   const v={};for(const [field,name]of [['field0','global663488'],['field4','global66348c'],['field8','global663490']])Object.defineProperty(v,field,{get:()=>global(name),set:x=>{world[name]=x;}});
   if(v.field4<p.field2c){const wanted=Math.max(p.field2c,v.field4*2|0);reserve(v,wanted,8);if(wanted>v.field4)bytes(v.field0).fill(0,v.field4*8,wanted*8);v.field4=wanted;}
-  for(let y=p.field2c-1;y>=0;y--){data(v.field0).setInt32(y*8,32767,true);data(v.field0).setInt32(y*8+4,-32768,true);}
+  // These scan loops make no calls or vector writes, so the live vector cannot
+  // move or be freed inside one loop: each reuses its first acquired view.
+  const once=read=>{let view=null;return ()=>view??=data(read());},cleared=once(()=>v.field0);
+  for(let y=p.field2c-1;y>=0;y--){cleared().setInt32(y*8,32767,true);cleared().setInt32(y*8+4,-32768,true);}
   world.global665620=p.field2c;
-  const visit=(x,y)=>{let d=data(v.field0);if(x<d.getInt32(y*8,true)){d.setInt32(y*8,x,true);d=data(v.field0);}if(x>d.getInt32(y*8+4,true))d.setInt32(y*8+4,x,true);};
+  const edges=once(()=>v.field0),visit=(x,y)=>{const d=edges();if(x<d.getInt32(y*8,true))d.setInt32(y*8,x,true);if(x>d.getInt32(y*8+4,true))d.setInt32(y*8+4,x,true);};
   for(let j=3;j>=0;j--){const other=j>0?j-1:3;let x=p['field'+(j*8).toString(16)],y=p['field'+(j*8+4).toString(16)];const tx=p['field'+(other*8).toString(16)],ty=p['field'+(other*8+4).toString(16)],dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;visit(x,y);
    if(dx>dy){let error=dy-dx/2;while(x!==tx){if(error>=0){y+=sy;error-=dx;}x+=sx;error+=dy;visit(x,y);}}
    else{let error=dx-dy/2;while(y!==ty){if(error>=0){x+=sx;error-=dy;}y+=sy;error+=dx;visit(x,y);}}
@@ -55,7 +58,8 @@ export function createNativeLineScanlines(world){
    const random=world.nextRandom;if(typeof random!=='function')fail('nextRandom');
    for(let j=oldCount;j<f.field4;j++){const level=p.field30,sample=random.call(world);if(!Number.isInteger(sample)||sample<0||sample>32767)fail('CRT rand');data(f.field0).setInt32(j*4,(sample>>2)%(level+1)-Math.trunc(level/2),true);}
   }
-  for(let y=p.field2c-1;y>=0;y--){let d=data(v.field0);d.setInt32(y*8,(d.getInt32(y*8,true)+data(f.field0).getInt32(y*4,true))|0,true);d=data(v.field0);d.setInt32(y*8+4,(d.getInt32(y*8+4,true)+data(f.field0).getInt32(y*4,true))|0,true);}
+  const rows=once(()=>v.field0),offsets=once(()=>f.field0);
+  for(let y=p.field2c-1;y>=0;y--){const d=rows();d.setInt32(y*8,(d.getInt32(y*8,true)+offsets().getInt32(y*4,true))|0,true);d.setInt32(y*8+4,(d.getInt32(y*8+4,true)+offsets().getInt32(y*4,true))|0,true);}
  }
  return {constructGlobals,initializeGlobals:(scan,fuzz)=>constructGlobals(scan,fuzz,true),destroyScanlines,destroyFuzz,bounds,raster,reserve};
 }

@@ -16,6 +16,15 @@ export function createBrowserSystemTime({now=Date.now}={}){
 }
 
 
+// Original-bug correction: MSVCRT _time32 (IAT5a740c) returns -1 after
+// 0x7fffffff (2038-01-19 03:14:07 UTC) and _localtime32 (IAT5a73a4) returns
+// NULL for it; 479ab4, 4ee78b and49639a dereference that tm unchecked. The
+// saved formats keep four-byte time_t, so later clocks wrap modulo 2^32 and
+// every native difference uses the wrapped DWORD. Pre-2038 values are unchanged.
+export const nativeUnixTime=milliseconds=>{const seconds=Math.floor(milliseconds/1000);return seconds<0?-1:seconds|0;};
+// A stored DWORD names the 2^32-second epoch window nearest the current clock.
+export const nativeUnixSeconds=(time,milliseconds)=>{const unsigned=time>>>0;return unsigned+Math.round((Math.floor(milliseconds/1000)-unsigned)/0x100000000)*0x100000000;};
+
 // The original imports use signed 32-bit time_t and a reusable nine-DWORD tm.
 // Calendar fields follow the browser's local timezone. Callers keep the same
 // shared tm pointer across calls, including calls that overwrite its contents.
@@ -25,11 +34,12 @@ export function createBrowserCrtTime(heap,{now=Date.now}={}){
  const view=pointer=>{const owner=nativeRuntimeMemoryFor(pointer),bytes=owner?.bytes(pointer)??pointer;if(!(bytes instanceof Uint8Array)||bytes.length<4)throw new TypeError('CRT time requires four writable time_t bytes.');return new DataView(bytes.buffer,bytes.byteOffset,4);};
  function nextUnixTime(output=null){
   const milliseconds=now();if(typeof milliseconds!=='number'||!Number.isFinite(milliseconds))throw new TypeError('System clock must return milliseconds.');
-  const seconds=Math.floor(milliseconds/1000),result=seconds<0||seconds>0x7fffffff?-1:seconds;
+  const result=nativeUnixTime(milliseconds);
   if(output!==null&&output!==0)view(output).setInt32(0,result,true);return result;
  }
  function localtime(pointer){
-  const seconds=view(pointer).getInt32(0,true);if(seconds<0)return null;
+  const milliseconds=now();if(typeof milliseconds!=='number'||!Number.isFinite(milliseconds))throw new TypeError('System clock must return milliseconds.');
+  const seconds=nativeUnixSeconds(view(pointer).getInt32(0,true),milliseconds);if(seconds<0)return null;
   const date=new Date(seconds*1000),year=date.getFullYear(),month=date.getMonth(),day=date.getDate();
   const yearDay=(Date.UTC(year,month,day)-Date.UTC(year,0,1))/86400000;
   const standardOffset=Math.max(new Date(year,0,1).getTimezoneOffset(),new Date(year,6,1).getTimezoneOffset());

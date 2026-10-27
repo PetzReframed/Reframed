@@ -5,6 +5,10 @@ import { createNativePetChildFactory } from './native-pet-child-factory.js';
 import { createNativePetChildRestoration } from './native-pet-child-restoration.js';
 import {createNativePetLifecycleServices} from './native-pet-lifecycle-services.js';
 import {nativeOberonSceneReferences} from './native-oberon-construction.js';
+import {createNativeLnzObjectConstruction} from './native-lnz-object-construction.js';
+import {createNativeLnzDestruction} from './native-lnz-destruction.js';
+import {createNativeGenomeStartup} from './native-genome-startup.js';
+import {createNativePetzInfoOwnedDestruction} from './native-petz-info-owned-destruction.js';
 
 // PetSprite 4d1270..4d138d; 4d1390..4d1588; 57eb30..57eb69.
 // RunUpdate's receiver is pet+3430: 4d2db6 subtracts3430, 4d2dbc passes
@@ -154,11 +158,12 @@ export function createNativePetLifecycle(actor, world) {
 
   // 57eb30: signed time_t difftime, binary64 reciprocal-day multiplier,
   // CRT _ftol truncation then signed EAX >=2. time() happens BEFORE PetzInfo
-  // reload; signed time_t bounds keep this conversion well inside int32.
+  // reload. Original-bug correction: the wrapped DWORD difference keeps a
+  // pregnancy due across 2038; it is identical for every pre-2038 pair.
   function birthIsDue() {
     const now = integer(call("getPettingGoalTime"), "time_t");
     const then = integer(data().field5bb98, "birth time_t");
-    return Math.trunc((now - then) * 1.1574074074074073e-5) >= 2;
+    return Math.trunc(((now - then) | 0) * 1.1574074074074073e-5) >= 2;
   }
 
   // 4d1390. The final notice uses ESI: the last create result, even if NULL,
@@ -211,12 +216,33 @@ export function createNativePetLifecycle(actor, world) {
 
   function deliverChildren(){const frame=createNativePetNoticeFrame(actor,world,'getNativePetDeliveryStackBytes',36);try{deliverChildrenBody(frame);}catch(error){if(Number.isInteger(error?.nativeCode))frame?.release();throw error;}frame?.release();}
 
+  // Original leak correction: 4d12a3..4d12cd only zeroes the pregnancy Genome
+  // and ancestry after 57eb70 copied them, and leaves the unborn LnZ slots
+  // (and their breed libraries) unreachable behind the cleared Genome guard.
+  // Shared PetzInfo retires those owners; trace records keep the native writes.
+  function retirePregnancyOwners() {
+    const info = data();
+    if (!nativeRuntimeMemoryFor(info)) return;
+    const free = value => { if (typeof world.freeNativePetConstruction !== "function") fail("freeNativePetConstruction"); world.freeNativePetConstruction(value); }, lnz = createNativeLnzObjectConstruction(world);
+    for (let offset = 0x5bba0; offset < 0x5bbb0; offset += 4) {
+      const key = `field${offset.toString(16)}`, value = info[key];
+      if (value === null || value === 0) continue;
+      createNativeLnzDestruction(world).destroyAggregate(value instanceof Uint8Array ? lnz.view(value) : value);
+      free(value); info[key] = null;
+    }
+    const genome = info.field5bb90;
+    if (genome !== null && genome !== 0) { createNativeGenomeStartup(actor, world).destroy(genome); free(genome); info.field5bb90 = null; }
+    const ancestry = info.field5bb94;
+    if (ancestry !== null && ancestry !== 0) { createNativePetzInfoOwnedDestruction(null, world).destroyAncestry(ancestry); free(ancestry); info.field5bb94 = null; }
+  }
+
   function updatePetLifecycle() {
     if (byte(data().flag5bbb0, "PetzInfo.flag5bbb0") === 0) return;
     const phase = integer(state().field4bd0, "lifecycle phase");
     if (phase === -1) return;
     if (phase === 1) {
       deliverChildren();
+      retirePregnancyOwners();
       data().field5bb90 = 0;
       data().field5bb94 = null;
       data().field5bb98 = 0;

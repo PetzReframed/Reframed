@@ -76,7 +76,8 @@ export function createNativePetBiorhythms(actor, world) {
         if (!truth(info().flag4)) {
           const now = signed(call('nextUnixTime', null));
           // MSVCRT difftime converts both time_t values separately to double.
-          const elapsed = now - signed(info().field48);
+          // Original-bug correction: the wrapped DWORD difference continues past 2038.
+          const elapsed = (now - signed(info().field48)) | 0;
           reset = (Math.trunc(elapsed * (1 / 60)) | 0) > 30;
         }
       }

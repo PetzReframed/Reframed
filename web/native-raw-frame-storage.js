@@ -28,10 +28,11 @@ export function createNativeRawFrameStorage(bytes, ballCount) {
     return value;
   };
   const field = (target, key, offset, kind) => {
+    const read = `get${kind}`, write = `set${kind}`;
     Object.defineProperty(target, key, {
       enumerable: true,
-      get: () => data[`get${kind}`](offset, true),
-      set: value => data[`set${kind}`](offset, integer(value), true),
+      get: () => data[read](offset, true),
+      set: value => data[write](offset, integer(value), true),
     });
   };
   const row = (length, offset, stride, kind) => {
@@ -42,32 +43,39 @@ export function createNativeRawFrameStorage(bytes, ballCount) {
   const rows = (length, make, keys, isPoint) => {
     const values = new Array(length);
     for (let i = 0; i < length; i++) {
-      const alias = make(i);
+      // Building an alias reads no bytes; each is created once, on first use.
+      let alias = null;
       Object.defineProperty(values, i, {
         enumerable: true,
-        get: () => alias,
+        get: () => alias ??= make(i),
         set: value => {
           if (isPoint ? !(Array.isArray(value) || ArrayBuffer.isView(value)) || value.length !== 3 :
             !value || typeof value !== "object" || Array.isArray(value) || ArrayBuffer.isView(value)) {
             throw new TypeError("Native raw frame replacement requires a complete row.");
           }
           const captured = keys.map(key => integer(value[key]));
+          alias ??= make(i);
           keys.forEach((key, index) => { alias[key] = captured[index]; });
         },
       });
     }
     return Object.freeze(values);
   };
+  // Trailer capacity reaches the end of the supplied bytes (a whole BDT group
+  // for frame pointers), so its fixed row array is built on first read.
+  let sizeChanges = null;
   const frame = {
     points: rows(ballCount, i => row(3, 14 + i * 10, 2, "Int16"), [0, 1, 2], true),
     rotations: rows(ballCount, i => row(3, 20 + i * 10, 1, "Int8"), [0, 1, 2], true),
     trailingBytes: row(ballCount, 23, 10, "Uint8"),
-    sizeChanges: rows(Math.floor((bytes.byteLength - trailer - 2) / 4), i => {
-      const change = {};
-      field(change, "ball", trailer + 2 + i * 4, "Int16");
-      field(change, "delta", trailer + 4 + i * 4, "Int16");
-      return Object.freeze(change);
-    }, ["ball", "delta"], false),
+    get sizeChanges() {
+      return sizeChanges ??= rows(Math.floor((bytes.byteLength - trailer - 2) / 4), i => {
+        const change = {};
+        field(change, "ball", trailer + 2 + i * 4, "Int16");
+        field(change, "delta", trailer + 4 + i * 4, "Int16");
+        return Object.freeze(change);
+      }, ["ball", "delta"], false);
+    },
   };
   for (const [i, name] of ["field0", "field2", "field4", "field6", "field8", "fielda"].entries()) {
     field(frame, name, i * 2, "Int16");

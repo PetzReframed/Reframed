@@ -53,7 +53,8 @@ export function createNativePetMatchmaker(actor,world) {
     if(typeof world?.nextUnixTime!=='function')fail('nextUnixTime');
     const now=world.nextUnixTime(null);
     if(now&&typeof now.then==='function')fail('synchronous nextUnixTime');
-    return (Math.trunc((signed(now)-words[4])*(1/86400))|0)<threshold;
+    // Original-bug correction: the wrapped DWORD difference continues past 2038.
+    return (Math.trunc(((signed(now)-words[4])|0)*(1/86400))|0)<threshold;
   }
   function canBreed() {
     const threshold=trait(actor,18);if(threshold===0)return false;

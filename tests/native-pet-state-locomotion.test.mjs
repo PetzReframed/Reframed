@@ -270,3 +270,16 @@ test('avoidance POINT and floor limit become full Character reference and ball P
   assert.throws(()=>f.api.execute(f.actor,0,0),e=>e===error);assert.equal(caughtEvents,Number(selected));assert.equal(Boolean(point),selected);assert.equal(head.field4,head);assert.equal(head.field8,head);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });
+test('525354 moves the utility target to the target model ball, records it, then gazes at it',()=>{
+ const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual,target={execution:{field0:{address:0x5b92d8}}},helper={execution:{field0:{address:0x5b9d00}}},calls=[];
+ f.s.field3dd4=target;f.s.field4adc=helper;f.s.field3db0=12;
+ f.world.invokeNativePetLocomotionStateVirtual=(a,t,slot,...args)=>{
+  if(slot===0x26c)return 1;
+  if(a===target&&slot===0xf8){calls.push(['target',0xf8,args[1]]);args[0].field0=111;args[0].field4=222;return args[0];}
+  if(a===helper&&slot===0x38){calls.push(['helper',0x38,args[1],args[2]]);return;}
+  if(slot===0xdc){calls.push(['actor',0xdc,args[0],args[1]===helper?'helper':args[1],args[2],args[3],args[4]]);return;}
+  return base(a,t,slot,...args);
+ };
+ f.api.execute(f.actor,1,0);
+ assert.deepEqual(calls,[['target',0xf8,12],['helper',0x38,111,222],['actor',0xdc,1,'helper',1,2500,0]]);assert.equal(f.heap.stackDiagnostics().frames,0);
+});

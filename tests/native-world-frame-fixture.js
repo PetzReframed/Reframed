@@ -40,8 +40,27 @@ export function installNativeWorldFrameScratch(world) {
    'GoalCandidateFilter','GoalManagerCandidates','PersonalityWillingness',
    'GoalManagerSelection','PetGoalPause','ScriptSpriteAttachment',
    'PetVocalization','SoundWave','WaveConversion','PetPeerReaction','WorldAdmissionPrelude','PetGoalSocialFilter',
+   'PetCursorReaction','SwatPlan','AdoptionKitFaceoffPlan','AmbushPlan',
+   'BasketPlan','BatEyesPlan','ChaseFlirtPlan','CircleTogetherPlan',
+   'CursorAffectionPlan','DropSpriteState','DropZonePlan','EmotionalGoal',
+   'EnterPetDoorPlan','GivingGiftsPlan','InvestigatePlan','LonelyPlan',
+   'LookAtLoverPlan','NaughtyMessPlan','PetGoalNotification',
+   'PetReinforcement','PetTargetReaction','PushWithNosePlan',
+   'RunawayFlirtPlan','SleepGoal','SleepOnSpritePlan','SleepTogetherPlan',
+   'SleepwalkGoal','StalkAttackPlan','State62','State63','State8',
   ])world[`getNative${name}StackBytes`]=size=>new Uint8Array(size).fill(0xa5);
   world.getNativeSoundPlaybackFxScratch=(_actor,size)=>new Uint8Array(size).fill(0xa5);
+  // Actor-first automatic-storage services reached by autonomous pet states/plans.
+  for(const name of [
+   'Pouncing','CatFightEndState','CatFightInitiatorState','CatFightResponse',
+   'CatStalkingState','EnterBasketState','ExitDoorState','GroomOther',
+   'InBasketState','MaltoScriptState','PetBasketHelpers',
+   'PetLocomotionAdjustment','PetOppositeCorner','PetSleepTogetherGeometry',
+   'PetSocialPair','PetSwattingSelection','PetViewportReturn',
+   'PreStalkingState','RelationshipPredicate','SnagHanging','SnagPouncing',
+   'State13','State21','TripAndSkidState','TurningToAngle',
+   'WrestleTransition','WrestlingState',
+  ])world[`getNative${name}StackBytes`]=(_actor,size)=>new Uint8Array(size).fill(0xa5);
   world.getNativeWorldSceneOrderScratch=size=>new Uint8Array(size).fill(0xa5);
 }
 

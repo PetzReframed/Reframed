@@ -91,10 +91,10 @@ test('fight/wrestle output writes precede live descriptor ID; configuration stor
  }
 });
 test('mating retains cursor/gestation/marker/infant/species gates and wrapped result multiplication',()=>{
- for(const blocked of['cursor','gestation','marker','infant','species','none']){const f=fixture();f.descriptor.field0={address:0x5be63c};f.descriptor.flag19=1;
- f.world.global66a338={execution:{field3cbc:blocked==='cursor'?12001:12000}};f.actor.execution.field4b64={field5bb90:blocked==='gestation'?1:0};if(blocked==='marker')f.actor.execution.field4900=0;
+ for(const blocked of['cursor','gestation','marker','infant','species','none','nullGenome']){const f=fixture();f.descriptor.field0={address:0x5be63c};f.descriptor.flag19=1;
+ f.world.global66a338={execution:{field3cbc:blocked==='cursor'?12001:12000}};f.actor.execution.field4b64={field5bb90:blocked==='gestation'?1:blocked==='nullGenome'?null:0};if(blocked==='marker')f.actor.execution.field4900=0;
  f.world.invokeNativeGoalCandidateOwnerVirtual=(_a,_t,slot)=>{if(slot===0x930)return blocked==='infant'?1:0;if(slot===0x14||slot===0x18)return blocked==='species'?0:1;if(slot===0x810)return 0x40000001;return 0;};
- assert.equal(f.run(),blocked==='none'?20:0);assert.equal(f.heap.stackDiagnostics().frames,0);
+ assert.equal(f.run(),blocked==='none'||blocked==='nullGenome'?20:0);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });
 test('canonical species and live subtype slots drive the original cat/dog-only gates',()=>{

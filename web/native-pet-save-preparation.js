@@ -13,7 +13,8 @@ export function createNativePetSavePreparation(world){
  const fail=n=>{throw Error(`Native pet save preparation requires ${n}.`);},nil=x=>x===null||x===0;
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const shell=()=>call('getShlGlobals');
- const days=(a,b)=>{const value=(a-b)*1.1574074074074073e-5;return Number.isFinite(value)&&value>=-9223372036854775808&&value<9223372036854775808?Math.trunc(value)|0:0;};
+ // Original-bug correction: difftime uses the wrapped DWORD difference past 2038.
+ const days=(a,b)=>{const value=((a-b)|0)*1.1574074074074073e-5;return Number.isFinite(value)&&value>=-9223372036854775808&&value<9223372036854775808?Math.trunc(value)|0:0;};
  function prepare(){
   const heap=nativeRuntimeMemoryFor(world.global66aa10);if(!heap)fail('shared registry storage');
   const bytes=call('getNativePetSavePreparationStackBytes',28);if(!(bytes instanceof Uint8Array)||bytes.length!==28)fail('28 automatic bytes');

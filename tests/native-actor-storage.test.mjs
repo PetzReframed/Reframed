@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativeRuntimeMemory } from "../web/native-runtime-memory.js";
-import { createNativeActorStorage, createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields, nativeActorDwords } from "../web/native-actor-storage.js";
+import { createNativeActorStorage, createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields, nativeActorDwords, nativePlainHeapRecord } from "../web/native-actor-storage.js";
 import { createNativeAlpoConstruction } from "../web/native-alpo-construction.js";
 import { createNativeScriptSpriteConstruction } from "../web/native-script-sprite-construction.js";
 import { createNativeSpriteConstruction } from "../web/native-sprite-construction.js";
@@ -152,4 +152,33 @@ test("pure-loop guards accept only original direct records and retain scalar poi
  assert.equal(nativeHeapRecordHasDirectFields(s,['field3c6c'],true),false);
  Object.defineProperty(f.actor,'execution',{get(){throw Error('guard must not invoke receiver getter');}});
  assert.equal(nativeActorStorageExecution(f.actor),null);
+});
+test("plain record reuse matches fresh projections and rebuilds after shape changes", () => {
+ const f = fixture("sprite", 0x1d8), m = f.memory, fresh = (o, n, p = []) => { const v = createNativeHeapRecordViews(m, f.raw); for (const x of p) v.pointers.add(o + x); return v.record(o, n); };
+ const a = nativePlainHeapRecord(m, f.raw, 0x20, 16, [4]), other = { address: 0x5aa34c };
+ assert.equal(nativePlainHeapRecord(m, f.raw, 0x20, 16, [4]), a);
+ assert.notEqual(nativePlainHeapRecord(m, f.raw, 0x20, 16, []), a);
+ assert.notEqual(nativePlainHeapRecord(m, f.raw, 0x20, 12, [4]), a);
+ a.field4 = other; a.field8 = 7; f.data.setInt32(0x2c, -9, true);
+ const live = fresh(0x20, 16, [4]);
+ for (const name of ["field0", "field4", "field8", "fieldc"]) assert.equal(a[name], live[name]);
+ // A pointer stored into a scalar slot changes this proxy's classification.
+ a.field0 = other; const grown = nativePlainHeapRecord(m, f.raw, 0x20, 16, [4]);
+ assert.notEqual(grown, a); assert.equal(a.field0, other); assert.equal(typeof grown.field0, "number");
+ assert.equal(grown.field0, fresh(0x20, 16, [4]).field0);
+ Object.defineProperty(grown, "field8", { configurable: true, get: () => 1 });
+ const plain = nativePlainHeapRecord(m, f.raw, 0x20, 16, [4]);
+ assert.notEqual(plain, grown); assert.equal(plain.field8, 7);
+ assert.equal(nativePlainHeapRecord(m, f.raw, 0x20, 16, [4]), plain);
+ // Backing rebinding, deletion and freezing each retire the reused projection.
+ plain.backing = new Uint8Array(16); const rebound = nativePlainHeapRecord(m, f.raw, 0x20, 16, [4]);
+ assert.notEqual(rebound, plain); assert.equal(rebound.backing.byteOffset, 0x20);
+ Object.freeze(rebound); const thawed = nativePlainHeapRecord(m, f.raw, 0x20, 16, [4]);
+ assert.notEqual(thawed, rebound); assert.ok(Object.isExtensible(thawed));
+ delete thawed.backing; assert.notEqual(nativePlainHeapRecord(m, f.raw, 0x20, 16, [4]), thawed);
+ const rejected = nativePlainHeapRecord(m, f.raw, 0x30, 8);
+ f.world.freeNativePetConstruction(f.raw);
+ assert.throws(() => rejected.field0, /not been freed/);
+ assert.throws(() => nativePlainHeapRecord(m, f.raw, 0x30, 8).field0, /not been freed/);
+ assert.throws(() => createNativeHeapRecordViews(m, f.raw), /not been freed/);
 });

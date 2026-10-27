@@ -7,6 +7,9 @@ import { prepareNativePetzInfoStorage } from '../web/native-petz-info-storage.js
 import {createNativeActorStorage,createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativeAreaStorage} from '../web/native-area-construction.js';
 import {nativeOberonSceneReferences,createNativeOberonStorage,NATIVE_OBERON_REFERENCE_VTABLE} from '../web/native-oberon-construction.js';
+import {createNativeGenomeStartup} from '../web/native-genome-startup.js';
+import {createNativePetIdentityInfo} from '../web/native-pet-identity-info.js';
+import {createNativeLnzObjectConstruction} from '../web/native-lnz-object-construction.js';
 
 function sharedNurseryFixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},a=world.allocateNativePetConstruction,actor=createNativeActorStorage(heap,a(0x4be4),'pet'),info=prepareNativePetzInfoStorage(heap,a(0x5bc88));
@@ -108,9 +111,10 @@ test("due birth queues a Nursery request without replacing active/reference iden
     "getScriptCallbackGlobals", "getScriptCallbackGlobals", "assignPetLifecycleSceneReference"]);
 });
 
-test("time helper uses live signed time_t, two days inclusive, truncation and no wrap", () => {
+test("time helper uses live signed time_t, two days inclusive, truncation and wrapped DWORD difference", () => {
   for (const [now, then, due] of [[172799, 0, false], [172800, 0, true],
-    [172801, 0, true], [0, 172800, false], [2147483647, -2147483648, true]]) {
+    [172801, 0, true], [0, 172800, false], [2147483647, -2147483648, false],
+    [(2147400000 + 172800) | 0, 2147400000, true]]) {
     const f = fixture();
     f.data.field5bb90 = 1;
     f.service("getPettingGoalTime", () => { f.data.field5bb98 = then; return now; });
@@ -334,3 +338,21 @@ test("actual RunUpdate invokes actor-owned lifecycle before the normal schedulin
 
 
 
+
+test('shared delivery retires copied pregnancy Genome, ancestry and unborn LnZ owners (leak correction after 4d1270)', () => {
+  const f = fixture(), memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) }), alloc = memory.hostServices.allocateNativePetConstruction;
+  Object.assign(f.world, memory.hostServices);
+  const info = prepareNativePetzInfoStorage(memory, alloc(0x5bc88));
+  info.flag5bbb0 = 1; info.field5bb8c = 1; info.field5bc10 = null; info.field9b0 = f.data.field9b0; info.field5bb98 = 0; info.flag5bb9c = 1;
+  const baseline = memory.diagnostics();
+  info.field5bb90 = createNativeGenomeStartup(null, f.world).construct(alloc(24));
+  info.field5bb94 = createNativePetIdentityInfo(f.world).constructAncestry(alloc(52));
+  info.field5bba0 = createNativeLnzObjectConstruction(f.world).construct(alloc(0x5a764));
+  assert.ok(memory.diagnostics().heapAllocations > baseline.heapAllocations + 3);
+  f.state.field4b64 = info; f.state.field4bd0 = 1;
+  f.api.updatePetLifecycle();
+  assert.deepEqual(memory.diagnostics(), baseline);
+  for (const offset of [0x5bba0, 0x5bba4, 0x5bba8, 0x5bbac]) assert.equal(info[`field${offset.toString(16)}`], null);
+  assert.deepEqual([info.field5bb90, info.field5bb94, info.field5bb98, info.flag5bb9c, f.state.field4bd0], [null, null, 0, 0, -1]);
+  assert.equal(names(f).includes("createPetLifecycleChild"), true);
+});

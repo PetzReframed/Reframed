@@ -4,10 +4,10 @@ import {createBrowserCrtTime} from '../web/browser-system-time.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 
 function fixture(now){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),api=createBrowserCrtTime(heap,{now}),time=heap.registerStaticStorage(new Uint8Array(8).fill(0xa5));return{heap,api,time,stamp:new DataView(heap.bytes(time).buffer,heap.bytes(time).byteOffset,8)};}
-test('32-bit time samples once, writes caller storage and reports the native representable boundary',()=>{
+test('32-bit time samples once, writes caller storage and wraps modulo 2^32 past the 2038 boundary',()=>{
  let calls=0,milliseconds=1709251199987;const f=fixture(()=>{calls++;return milliseconds;});assert.equal(f.api.nextUnixTime(f.time),1709251199);assert.equal(calls,1);assert.equal(f.stamp.getInt32(0,true),1709251199);assert.equal(f.stamp.getUint32(4,true),0xa5a5a5a5);
- for(const [value,result]of [[-1,-1],[0,0],[2147483647999,2147483647],[2147483648000,-1]]){milliseconds=value;assert.equal(f.api.nextUnixTime(f.time),result);assert.equal(f.stamp.getInt32(0,true),result);}
- milliseconds=NaN;assert.throws(()=>f.api.nextUnixTime(f.time),/milliseconds/);assert.equal(f.stamp.getInt32(0,true),-1);
+ for(const [value,result]of [[-1,-1],[0,0],[2147483647999,2147483647],[2147483648000,-2147483648],[4294967296000,0]]){milliseconds=value;assert.equal(f.api.nextUnixTime(f.time),result);assert.equal(f.stamp.getInt32(0,true),result);}
+ milliseconds=NaN;assert.throws(()=>f.api.nextUnixTime(f.time),/milliseconds/);assert.equal(f.stamp.getInt32(0,true),0);
 });
 test('localtime shares its tm storage, counts leap day and preserves bytes on negative input',()=>{
  const previous=process.env.TZ;process.env.TZ='UTC';try{

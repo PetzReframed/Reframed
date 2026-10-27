@@ -14,7 +14,7 @@ test('four Family Room classes retain canonical identity and physically owned ca
   assert.equal(world.isAlpoInitializationPet(actor),false);assert.equal(world.getAlpoInitializationId(actor),209);
   world.setAdjValue(actor,6,27);assert.equal(s.field3adc,27);
   assert.equal(world.castNativeHost(actor,host,'AlpoSprite'),actor);assert.equal(world.castNativeHost(actor,host,'Area'),null);
-  assert.throws(()=>world.castNativeHost(actor,other.execution.field3430,'AlpoSprite'),/Host receiver/);
+  assert.equal(world.castNativeHost(actor,other.execution.field3430,'AlpoSprite'),other);
   const table=host.field0;s.field0={...s.field0};host.field0={};
   world.setNativeHostOnceOnly(actor,host,0,0,table);
   assert.throws(()=>world.setNativeHostOnceOnly(actor,host,0,0,{...table}),/registered owning/);

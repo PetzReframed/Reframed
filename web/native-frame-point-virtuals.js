@@ -17,7 +17,7 @@ import { isNativeAdoptionSpriteTable } from './native-adoption-sprite-constructi
 //420c60..420c8a:26c44be16f97318a2a65b91f650b449e8a26d86eb74d9b12b6b5209e1c7a17e1
 //+28=420c10 returns the LIVE member RECT at+140. Compare captures target's
 //RECT before calling owner's +28; its bottom is read only after that call.
-//+c4 delegates the complete recovered480cb0 gaze body. Its nonnull point
+//+c4 delegates the complete recovered480cb0 gaze body; +c8 the480ba0 eye body. Its nonnull point
 //requires getGazeDrawRect/getGazeBallOffset from the production geometry host.
 //Unknown virtuals require invokeUnknownNativeFramePointVirtual(receiver,
 //capturedTable,slot,...args), synchronous; +28 returns a live named RECT.
@@ -69,6 +69,7 @@ export function createNativeFramePointVirtuals(world) {
     }
     if (slot===0xc0) return createNativeGazeTargets(actor,world).setTargetLocation(...args);
     if (slot===0xc4) return createNativeGazeTargets(actor,world).setHeadTarget(...args);
+    if (slot===0xc8) return createNativeGazeTargets(actor,world).setEyesTarget(...args);
     fail(`recovered virtual ${slot.toString(16)}`);
   }
   const hostServices=Object.freeze({
@@ -78,6 +79,7 @@ export function createNativeFramePointVirtuals(world) {
     getFrameUpdateTargetRect:(actor,...args)=>invoke(actor,state(actor).field0,0xd0,...args),
     frameUpdatePointC0:(actor,point)=>invoke(actor,state(actor).field0,0xc0,point),
     frameUpdatePointC4:(actor,point,side)=>invoke(actor,state(actor).field0,0xc4,point,side),
+    frameUpdatePointC8:(actor,point)=>invoke(actor,state(actor).field0,0xc8,point),
   });
   return Object.freeze({invoke,hostServices,...hostServices});
 }

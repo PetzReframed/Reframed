@@ -16,7 +16,7 @@ export function nativeSoundCacheStorage(globals){
  for(let i=0;i<80;i++){
   const offset=i*0x15c+8;views.pointers.add(offset+0x120);
   const slot=views.record(offset,0x154);
-  Object.defineProperty(slot,'field0',{get(){let name='';for(let n=0;n<0x120;n++){const ch=heap.bytes(raw,offset+n,1)[0];if(!ch)return name;name+=String.fromCharCode(ch);}throw Error('Native sound cache storage requires terminated slot name.');}});
+  Object.defineProperty(slot,'field0',{get(){const bytes=heap.bytes(raw);let name='';for(let n=0;n<0x120;n++){const ch=bytes[offset+n];if(!ch)return name;name+=String.fromCharCode(ch);}throw Error('Native sound cache storage requires terminated slot name.');}});
   Object.defineProperty(slot,'handle',{value:nativeStackWords(heap.bytes(raw,offset+0x138,20))});slots.push(slot);
  }
  caches.set(raw,slots);return {get count(){return globals.field65b390;},slots};

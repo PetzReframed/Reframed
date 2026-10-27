@@ -128,7 +128,7 @@ export async function runNativeAdoptionWorldFixture({context,runAlley,assert,inp
  Object.assign(world,createNativeAdoptionAreaLifecycle(world).hostServices);
  world.assignWorldSceneReference=(reference,scene)=>createNativeAreaRegistration(world).assign(reference,scene);
  world.getNativeBackgroundLostPetsStackBytes=(_actor,size)=>new Uint8Array(size).fill(0xa5);
- world.getNativeHartStackBytes=(_actor,size)=>new Uint8Array(size).fill(0xa5);
+ world.getNativeHartStackBytes=(_actor,size)=>new Uint8Array(size).fill(0xa5);for(const name of ['AlpoPhysics','AlpoPhysicsOrder','AlpoPhysicsArea'])world['getNative'+name+'StackBytes']=(_actor,size)=>new Uint8Array(size).fill(0xa5);
  const savedState=createNativeAreaSavedState(world,heap.registerStaticStorage(new Uint8Array(0x40)));savedState.bind();savedState.initializePets();savedState.initializeObjects();
  createNativeHartConstruction(world).createGlobal();
  world.invokeNativeWorldSceneChangeVirtual=(actor,table,slot,...args)=>{throw Error(`SCENE CHANGE ${slot.toString(16)} ${JSON.stringify(table,(_key,value)=>_key==='module'?value?.container:value)}`);};

@@ -32,3 +32,22 @@ test('social approach captures screen-side threshold before the RNG callback mut
  f.world.invokeNativeSocialApproachVirtual=(a,t,slot,...args)=>{if(slot===0x328){rect=args[0];rect.field0=60;return rect;}if(slot===0x374)return 128;if(slot===0x65c)turns.push(args[0]);};
  f.api.execute(f.actor,f.p);assert.deepEqual(turns,[32]);
 });
+test('social approach routes its 55ae54 look-at call through Pet+6c0 4f4a30',()=>{
+ const f=fixture(0),target={},gaze=[];delete f.world.invokeNativeSocialApproachVirtual;f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,...args)=>{gaze.push([a,t,s,...args]);return 7;};
+ assert.equal(f.api.ownerVirtual(f.actor,f.actor.execution.field0,0x6c0,target),7);assert.deepEqual(gaze,[[f.actor,f.actor.execution.field0,0xdc,1,target,0,2500,0]]);
+});
+test('social approach phase52 Pet+63c 4f3900 retargets +4b10 and stores fields before +84(0,5)',async()=>{
+ const {createNativeActorStorage}=await import('../web/native-actor-storage.js');
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),heads=new Map(),stop={nativeCode:1},world={...heap.hostServices,resolveReferenceLinkHead:a=>heads.get(a)},make=()=>{const a=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.field130={field4:0};const head={};head.field4=head;head.field8=head;heads.set(a,head);return a;},actor=make(),peer=make(),s=actor.execution,table=s.field0;constructNativeSpriteReference(s.field4b10);
+ let seen;world.invokeNativeGoToPlanOwnerVirtual=(a,t,slot,...args)=>{seen=[a,t,slot,...args,s.field4b10.fieldc,s.field3c8c,s.field4b30,s.flag3c90];throw stop;};
+ assert.throws(()=>createNativePlanSocialApproach(world).ownerVirtual(actor,table,0x63c,peer,7,468,0x101),e=>e===stop);
+ assert.deepEqual(seen,[actor,table,0x84,0,5,peer,7,468,1]);assert.equal(heads.get(peer).field4,s.field4b10);
+});
+test('social approach owner dispatch reaches a recovered Pet body for every Plan30 Pet slot',async()=>{
+ const {createNativeActorStorage}=await import('../web/native-actor-storage.js');
+ for(const slot of[0xf8,0x26c,0x3ac,0x3c8,0x3e0,0x68c,0x8f4,0x6c0,0x63c]){const sentinel={},world={invokeUnknownNativeSSBringPropOwnerVirtual:(a,t,s)=>{throw Object.assign(sentinel,{slot:s});}},actor={execution:{field0:{address:0x5b92d8}}};
+  try{createNativePlanSocialApproach(world).ownerVirtual(actor,actor.execution.field0,slot,{},{},0,0);}catch(error){assert.ok(error!==sentinel||error.slot!==slot,`slot0x${slot.toString(16)} is unrecovered`);}}
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),actor=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b7e28};
+ assert.equal(createNativePlanSocialApproach({...heap.hostServices}).ownerVirtual(actor,actor.execution.field0,0x3c8),undefined);
+ assert.deepEqual(['0x6e8','0x630','0x858','0x7a0'].map(k=>[actor.fudgers[k].field10,actor.fudgers[k].field8]),[[30,2],[30,2],[-40,2],[-40,2]]);
+});

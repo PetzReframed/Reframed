@@ -160,3 +160,25 @@ test('pending locomotion action gates, reload and post-call clearing match the o
 import {createNativeMouseSpriteConstruction} from '../web/native-mouse-sprite-construction.js';
 import {constructNativeCursor} from '../web/native-cursor-construction.js';
 test('inherited Pet target tests dispatch actual Mouse and Cursor type bodies without treating them as Pet',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},mouse=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),cursor=constructNativeCursor(heap,world.allocateNativePetConstruction(0x3cdc),world),owner={execution:{field0:table}},api=createNativePetLocomotionVirtuals(world);assert.equal(api.invoke(owner,table,0x26c,mouse),0);assert.equal(api.invoke(owner,table,0x270,mouse),1);assert.equal(api.invoke(owner,table,0x26c,cursor),0);assert.equal(api.invoke(owner,table,0x270,cursor),0);assert.equal(api.invoke(owner,table,0x26c,owner),1);assert.equal(api.invoke(owner,table,0x270,owner),0);assert.equal(heap.stackDiagnostics().frames,0);});
+test('Pet+758 4f6480 looks at +3de4, retargets three fudgers, then calls +3d0',()=>{
+ const f=fixture(),target={},keys=['0x408','0x4c0','0x578'];f.actor.execution.field3de4=target;
+ f.actor.fudgers=Object.fromEntries(keys.map((k,i)=>[k,{field0:[1,0,2][i],field8:0,field10:9}]));
+ const original=f.world.invokeUnknownNativePetLocomotionVirtual;
+ f.world.invokeUnknownNativePetLocomotionVirtual=(a,t,s,...args)=>{if(s===0x68c)assert.deepEqual(keys.map(k=>a.fudgers[k].field8),[0,0,0]);if(s===0x3d0)assert.deepEqual(keys.map(k=>[a.fudgers[k].field8,a.fudgers[k].field10]),[[2,0],[2,0x2a],[2,0]]);return original(a,t,s,...args);};
+ assert.equal(f.api.invoke(f.actor,table,0x758),undefined);
+ assert.deepEqual(f.events,[[0x68c,target],[0x3d0]]);
+});
+test('Pet+68c 4f4270 forwards a look request through +dc(1,target,0,2500,1)',()=>{
+ const f=fixture(),target={};f.api.invoke(f.actor,table,0x68c,target);assert.deepEqual(f.events,[[0xdc,1,target,0,2500,1]]);
+});
+test('Pet+544 528820 clamps an offscreen pet point inside the 50-pixel inset and skips +47c when visible',()=>{
+ const run=(rect,paused=0)=>{const f=fixture(),out={field0:-1,field4:-1},calls=[];Object.assign(f.shell,{field2ac:0,field2b0:0,field2b4:640,field2b8:480});
+  f.world.invokeUnknownNativePetLocomotionVirtual=(a,t,s,...args)=>{calls.push(s);if(s===0x328)Object.assign(args[0],rect);if(s===0x47c)return paused;if(s===0x318)return{field0:300,field4:200};};
+  return{result:f.api.invoke(f.actor,table,0x544,out),out,calls};};
+ let r=run({field0:100,field4:100,field8:200,fieldc:200});assert.deepEqual([r.result,r.calls],[0,[0x328]]);assert.deepEqual(r.out,{field0:-1,field4:-1});
+ r=run({field0:600,field4:100,field8:700,fieldc:200});assert.deepEqual([r.result,r.calls,r.out],[1,[0x328,0x47c,0x318],{field0:570,field4:200}]);
+ r=run({field0:-80,field4:440,field8:20,fieldc:500});assert.deepEqual([r.result,r.out],[1,{field0:70,field4:410}]);
+ r=run({field0:100,field4:-60,field8:200,fieldc:10});assert.deepEqual([r.result,r.out],[1,{field0:300,field4:70}]);
+ r=run({field0:600,field4:100,field8:700,fieldc:200},0x100);assert.deepEqual([r.result,r.calls],[1,[0x328,0x47c,0x318]]);
+ r=run({field0:600,field4:100,field8:700,fieldc:200},1);assert.deepEqual([r.result,r.calls,r.out],[0,[0x328,0x47c],{field0:-1,field4:-1}]);
+});

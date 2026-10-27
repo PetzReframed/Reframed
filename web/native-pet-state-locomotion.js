@@ -125,7 +125,13 @@ export function createNativePetStateLocomotion(world){
    if(!adjusted)views.record(4,4).field0=s.field3dd4;
    if((s.field3da8!==0||s.field3dac!==0)&&low(virtual(actor,0x26c,s.field3dd4)))fail('5252b6 target-relative offsets');
    const modelBall=virtual(actor,0xe8,0);
-   if(s.field3db0!==modelBall&&low(virtual(actor,0x26c,s.field3dd4)))fail('525354 target model-ball offset');
+   if(s.field3db0!==modelBall&&low(virtual(actor,0x26c,s.field3dd4))){
+    //525354..5253b2: utility target at the target's model ball, then gaze at it.
+    const ball=s.field3db0,target=s.field3dd4,helper=s.field4adc;views.record(4,4).field0=helper;
+    const point=virtual(target,0xf8,local(0xa0),ball),x=point.field0,y=point.field4;
+    (world.invokeNativePetLocomotionStateVirtual===undefined?invoke:(...args)=>call('invokeNativePetLocomotionStateVirtual',...args))(helper,helper.execution.field0,0x38,local(0x30),x,y);
+    virtual(actor,0xdc,1,s.field4adc,1,2500,0);
+   }
    if(s.field3d84===3)fail('5253c0 moving-target lead');
    let caseOverlap=false;
    if(low(virtual(actor,0x348,s.field3dd4))&&low(virtual(actor,0x350))){

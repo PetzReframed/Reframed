@@ -114,7 +114,7 @@ export function createNativeWorldAdmission(world) {
  function prefer(output,selected,best){ //4f2950: elapsed whole DAYS, not minutes.
   for(let i=0;i<output.field4;i++){
    const now=integer(call('nextUnixTime',null),'time_t'),prior=infoAt(indexAt(output,i)).field44;
-   if((Math.trunc((now-prior)*(1/86400))|0)<=0)continue;
+   if((Math.trunc(((now-prior)|0)*(1/86400))|0)<=0)continue; // wrapped past 2038
    const trait=nativePetzInfoTraits(infoAt(indexAt(output,i)).field9b0.field0)[7],table=trait.field0;
    const value=table?.address===0x5a95bc?trait.field4:call('invokeNativeWorldAdmissionTrait',trait,table,0xc);
    const minimum=infoAt(indexAt(output,i)).field1c;

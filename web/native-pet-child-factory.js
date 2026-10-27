@@ -7,6 +7,7 @@ import {createNativeGenomeCopy} from './native-genome-copy.js';
 import {createNativeAncestryCopy} from './native-ancestry-copy.js';
 import {createNativeGenomeStartup} from './native-genome-startup.js';
 import {createNativeLnzObjectCopy} from './native-lnz-object-copy.js';
+import {createNativeLnzObjectConstruction} from './native-lnz-object-construction.js';
 import {createNativePetIdentityInfo} from './native-pet-identity-info.js';
 import {createNativeAlpoIdAllocation} from './native-alpo-id-allocation.js';
 import {createNativePetNewInfo} from './native-pet-new-info.js';
@@ -21,6 +22,8 @@ import {randomSample} from './goal-selection.js';
 export function createNativePetChildFactory(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native pet child factory requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native pet child factory requires synchronous ${n}.`);return r;},nil=x=>x===null||x===0;
  const knownTable=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),known=a=>knownTable(a?.execution?.field0);
+ // Saved unborn slots can retain their canonical raw allocation (4db94c reading).
+ const lnzView=x=>x instanceof Uint8Array?createNativeLnzObjectConstruction(world).view(x):x;
  const text=value=>{if(typeof value==='string')return value.split('\0')[0];if(!(value instanceof Uint8Array))throw Error('Native child factory requires ANSI string backing.');const end=value.indexOf(0);if(end<0)throw Error('Native child factory requires terminated ANSI string.');return String.fromCharCode(...value.subarray(0,end));};
  function writeText(out,value){const s=text(value),bytes=Uint8Array.from([...s].map(c=>{const n=c.charCodeAt(0);if(n>255)throw Error('Native child factory requires single-byte text.');return n;}).concat(0));if(bytes.length>out.length)throw Error('Native child factory reached original fixed-buffer overflow boundary.');copyNativeLoadInfoBytes(out,bytes,bytes.length);}
  function virtual(actor,table,slot,...args){if(world.invokeNativePetChildFactoryVirtual!==undefined)return call('invokeNativePetChildFactoryVirtual',actor,table,slot,...args);if(!knownTable(table))return call('invokeUnknownNativePetChildFactoryVirtual',actor,table,slot,...args);if(slot===0x44c)return createNativePetNewInfo(actor,world).initialize(...args);if(slot===0x468)return call('initializeNativeBreedNormal',actor,...args);if(slot===0x474)return createNativePetPicture(world).capture(actor);if(slot===0x8fc)return createNativePetLnzLoading(actor,world).getBreedIndex(...args);return call('invokeUnknownNativePetChildFactoryVirtual',actor,table,slot,...args);}
@@ -40,8 +43,8 @@ export function createNativePetChildFactory(world){
    // then57ecd8 overwrites its result without publication or release. Omit
    // that discarded owner; retain the actual recursive clone unchanged.
    const ancestrySource=mother.execution.field4b64.field5bb94,ancestry=createNativeAncestryCopy(world).clone(ancestrySource),genderInfo=child.execution.field4b64,sex=Number((randomSample(()=>call('nextRandom'))>>2)%2!==0);genderInfo.flag5bbb0=sex;ancestry.flag31=sex;child.execution.field4b64.field5bbb4=ancestry;
-   const sourceInfo=mother.execution.field4b64,destinationInfo=child.execution.field4b64,offspring=sourceInfo['field'+(0x5bba0+index*4).toString(16)];use('copyNativeChildLnz4c7450',(dst,src)=>createNativeLnzObjectCopy(world).assign(dst,src),destinationInfo.field1414,offspring);
-   const motherInfo=mother.execution.field4b64,seed=motherInfo['field'+(0x5bba0+index*4).toString(16)].field5a75c;child.execution.field4b64.field4c=seed;
+   const sourceInfo=mother.execution.field4b64,destinationInfo=child.execution.field4b64,offspring=lnzView(sourceInfo['field'+(0x5bba0+index*4).toString(16)]);use('copyNativeChildLnz4c7450',(dst,src)=>createNativeLnzObjectCopy(world).assign(dst,src),destinationInfo.field1414,offspring);
+   const motherInfo=mother.execution.field4b64,seed=lnzView(motherInfo['field'+(0x5bba0+index*4).toString(16)]).field5a75c;child.execution.field4b64.field4c=seed;
    let targetInfo=child.execution.field4b64;targetInfo.field5bb80=use('createNativeChildSpriteAttitudes',g=>genetics.createSpriteAttitudes(g),targetInfo.field5bb88);targetInfo=child.execution.field4b64;targetInfo.field5bb84=use('createNativeChildBehaviorAttitudes',g=>genetics.createBehaviorAttitudes(g),targetInfo.field5bb88);
    const guid=child.execution.field4b64.field5bbb4.field1c;copyNativeLoadInfoBytes(descriptor.field320,guid,16);descriptor.field0=use('allocateNativeChildId4ac930',n=>createNativeAlpoIdAllocation(mother,world).getUniqueId(n),3000);
    writeText(baseName,descriptor.field2);let number=2;

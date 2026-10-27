@@ -20,7 +20,7 @@ test('complete original startup validates both EXE values through real client op
  f.world.regQueryValueExA=(...args)=>{seen.push(args[1]);return query(...args);};
  f.world.global6587ec=7;f.world.global6587ed=8;
  assert.equal(f.api.initialize(),true);assert.deepEqual(seen,['Serial Number Dogz','Serial Number Catz']);
- assert.equal(text(f.world.global658f50),'325420255979');assert.equal(f.shell.field550,null);assert.equal(f.options.field34,0);
+ assert.equal(text(f.world.global658f50),'325420255979');assert.equal(f.shell.field550,0);assert.equal(f.options.field34,0);
  assert.equal(f.world.global6587ec,0);assert.equal(f.world.global6587ed,0);assert.equal(f.world.global668ba8,0);
  assert.deepEqual([...new Int32Array(f.world.global668b48.buffer,f.world.global668b48.byteOffset,12)],[3,2,5,4,2,0,2,5,5,9,7,9]);
  assert.equal(f.platform.diagnostics().openKeys,0);assert.equal(f.heap.stackDiagnostics().frames,0);
@@ -64,7 +64,7 @@ test('successful dialog writes username and updates only empty or original-defau
  f.world.loadNativeShellString441950=(module,id,buffer,size)=>{assert.equal(module,f.shell.field518);assert.equal(id,0x1c02);assert.equal(size,50);buffer.set(ansi('Nobody'));return 6;};
  assert.equal(f.api.initialize(),true);assert.deepEqual(dialogs,[[f.shell.field518,130,f.shell.field540,NATIVE_REGISTRATION_DIALOG,1]]);
  assert.deepEqual(entries.map(p=>text(p.label.field4)),['Alex','Alex','Other']);assert.deepEqual(entries.map(p=>text(p.ancestry.field10)),['Alex','Alex','Previous']);
- assert.notEqual(entries[0].label.field4,entries[0].ancestry.field10);assert.equal(f.options.field34,1);assert.equal(f.shell.field550,null);
+ assert.notEqual(entries[0].label.field4,entries[0].ancestry.field10);assert.equal(f.options.field34,1);assert.equal(f.shell.field550,0);
  const username=JSON.parse([...f.records.values()][0]).values.find(v=>v.name==='LAST USER NAME ENTERED');assert.equal(username.type,1);assert.deepEqual(username.bytes,[65,108,101,120,0]);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('dialog cancellation preserves the original incremented guard and skips remaining species',()=>{

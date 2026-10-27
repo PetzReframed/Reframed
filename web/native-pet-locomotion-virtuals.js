@@ -17,6 +17,8 @@ import {createNativePetLocomotionAdjustment} from './native-pet-locomotion-adjus
 import {createNativePetActionMapping} from './native-pet-action-mapping.js';
 import {createNativePetLocomotionCase} from './native-pet-locomotion-case.js';
 import {NATIVE_AREA_TABLES} from './native-area-construction.js';
+import {createNativeFudgerControls} from './native-fudger-controls.js';
+import {createNativePetSleepTogetherGeometry} from './native-pet-sleep-together-geometry.js';
 
 // 57d6a0 selects by the full DWORD returned by virtual18c(1).
 const actions0=Object.freeze([-1,130,116,116,67,146,-1,-1,148,40,40,130,24,129,122,170,172,174,175,176,177,12,61,118,1,5,-1,163,166]);
@@ -102,6 +104,18 @@ export function createNativePetLocomotionVirtuals(world) {
   if(slot===0x53c)return classify(actor,...args);
   if(slot===0x2b8)return createNativePetGoalPause(world).child(actor,table,slot,...args);
   if(slot===0x56c)return gaze(actor,...args);
+  //4f4270 Pet+68c: look at a sprite through +dc(1,target,0,2500,1).
+  if(slot===0x68c)return child(actor,0xdc,1,args[0],0,2500,1);
+  //4f6480 Pet+758: look at +3de4, set three aim targets, then +3d0 (4b7610).
+  if(slot===0x758){const f=createNativeFudgerControls(actor,world);child(actor,0x68c,actor.execution.field3de4);f.setAimTarget(0x408,0);f.setAimTarget(0x4c0,0x2a);f.setAimTarget(0x578,0);child(actor,0x3d0);return;}
+  if(slot===0x3d0)return createNativePetSleepTogetherGeometry(world).invoke(actor,table,slot,...args);
+  //528820 Pet+544: if the +328 rectangle leaves the 50-pixel inset view and +47c
+  // is false, publish the +318 point clamped onscreen. 4098f0's trace is a RET.
+  if(slot===0x544){const s=actor.execution,rect={};child(actor,0x328,rect,actor);const right=(shellField(call('getShell'),0x2b4)-50)|0,left=(shellField(call('getShell'),0x2ac)+50)|0,bottom=(shellField(call('getShell'),0x2b8)-50)|0,top=(shellField(call('getShell'),0x2b0)+50)|0;
+   const pastRight=signed(rect.field0)>right,pastLeft=signed(rect.field8)<left,pastBottom=signed(rect.field4)>bottom,pastTop=signed(rect.fieldc)<top;
+   if(!pastRight&&!pastLeft&&!pastBottom&&!pastTop||low(child(actor,0x47c)))return 0;
+   const p=child(actor,0x318,{},actor),out=args[0];out.field0=p.field0;out.field4=p.field4;if(pastRight)out.field0=(right-signed(s.field3e04))|0;if(pastLeft)out.field0=(signed(s.field3e04)+left)|0;if(pastBottom)out.field4=(bottom-signed(s.field3e08))|0;if(pastTop)out.field4=(signed(s.field3e08)+top)|0;return 1;}
+  if(slot===0x47c)return createNativePetGoalPause(world).child(actor,table,slot,...args);
   //529840 retains the requested action through layered playback. Concrete
   //+570 overrides are constant getters; their complete bodies are source-pinned.
   if(slot===0x564){const s=actor.execution;if(s.field3dbc!==0)return;if(nil(call('getShell').field30))return;const requested=args[0];if(requested===0)return;const opening=({103:102,106:105,109:108,112:111})[requested];if(opening!==undefined)child(actor,0x8c8,opening,1,1);s.field3dbc=requested;return;}

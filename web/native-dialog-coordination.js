@@ -1,4 +1,6 @@
 import { resolveNativeStack } from "./native-stack-storage.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { createNativeScriptSpriteSelection } from "./native-script-sprite-selection.js";
 
 // Original Petz 5.exe: 8679424 bytes, SHA256
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -67,6 +69,11 @@ export function createNativeDialogCoordination(actor, world) {
     return value;
   };
   const call = (name, ...args) => {
+    // Shared-heap defaults: Pet+118(3) selection and the peer's own +a0 (47ee80).
+    if (world?.[name] === undefined && nativeRuntimeMemoryFor(actor)) {
+      if (name === "resolveScriptSprite") return createNativeScriptSpriteSelection(world).invoke(actor, state().field0, 0x118, args[0]);
+      if (name === "notifyDialogPeer") return createNativeScriptSpriteSelection(world).invoke(args[0], args[0].execution.field0, 0xa0, actor);
+    }
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     return sync(world[name](actor, ...args), name);
   };

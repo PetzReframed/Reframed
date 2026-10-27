@@ -19,7 +19,7 @@ test('all original mode/species branches select exact lists and low-byte flags',
   const ids=f.events.filter(e=>e[0]==='load').map(e=>e[2]),base=species===0?1006:species===1?1005:1007;
   assert.deepEqual(ids,[1004,...(mode<=2?[base+[3,0,6][mode]]:[]),1000,...(mode>=3?[65535-65536]:[])]);
   const dialog=f.events.find(e=>e[0]==='dialog');assert.deepEqual(dialog,['dialog',f.module,mode<=2?40:50,f.shell.field540,NATIVE_INTRO_DIALOG,mode<=2?2:mode===3?10:14]);
-  assert.equal(f.world.global658988,1);assert.equal(f.world.global658df8,2);assert.equal(f.shell.field550,null);assert.equal(f.options.field34,1);assert.equal(f.heap.stackDiagnostics().frames,0);
+  assert.equal(f.world.global658988,1);assert.equal(f.world.global658df8,2);assert.equal(f.shell.field550,0);assert.equal(f.options.field34,1);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });
 test('absent Intro owner and module return before platform calls; copyright mismatch preserves modal counters',()=>{
@@ -43,12 +43,12 @@ test('resource callbacks may change the live next-page cell before string fallba
 test('failed dialog uses numeric string alias and preserves module/parent captured before counter callback',()=>{
  const f=fixture(),seen=[];f.strings.set(40,'70001');f.world.dialogBoxParamA=(...a)=>{seen.push(a);return seen.length===1?-1:10002;};
  assert.equal(f.api.run(1,1,0),10002);assert.deepEqual(seen.map(a=>[a[1],a[4]]),[[40,2],[70001&65535,2]]);assert.equal(f.options.field34,2);
- for(const value of['','not an alias']){const g=fixture();g.strings.set(40,value);g.world.dialogBoxParamA=()=>-1;assert.equal(g.api.run(1,0,0),10001);assert.equal(g.shell.field550,null);assert.equal(g.heap.stackDiagnostics().frames,0);}
+ for(const value of['','not an alias']){const g=fixture();g.strings.set(40,value);g.world.dialogBoxParamA=()=>-1;assert.equal(g.api.run(1,0,0),10001);assert.equal(g.shell.field550,0);assert.equal(g.heap.stackDiagnostics().frames,0);}
 });
 test('async modal suspension retains automatic storage and guard until the actual platform result arrives',async()=>{
  const f=fixture();let resolve,request;f.world.dialogBoxParamA=(...a)=>{request=a;return new Promise(r=>{resolve=r;});};
  const pending=f.api.runAsync(1,1,0);assert.equal(f.shell.field550,1);assert.equal(f.options.field34,1);assert.equal(f.heap.stackDiagnostics().frames,1);assert.equal(request[3],NATIVE_INTRO_DIALOG);
- await Promise.resolve();assert.equal(f.heap.stackDiagnostics().frames,1);resolve(10002);assert.equal(await pending,10002);assert.equal(f.shell.field550,null);assert.equal(f.heap.stackDiagnostics().frames,0);
+ await Promise.resolve();assert.equal(f.heap.stackDiagnostics().frames,1);resolve(10002);assert.equal(await pending,10002);assert.equal(f.shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('native modal rejection releases the frame without inventing normal-exit stores; host rejection preserves prefix',async()=>{
  for(const native of[true,false]){const f=fixture(),error=Error('modal failure');if(native)error.nativeCode=9;f.world.dialogBoxParamA=async()=>{throw error;};await assert.rejects(f.api.runAsync(1,1,0),e=>e===error);assert.equal(f.shell.field550,1);assert.equal(f.options.field34,1);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}

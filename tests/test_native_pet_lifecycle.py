@@ -107,5 +107,17 @@ class NativePetLifecycleEvidenceTests(unittest.TestCase):
         self.assertIn((0x4CEB54, "0x47b130"), self.calls(0x4CEB10, 257))
 
 
+    def test_birth_arm_abandons_copied_pregnancy_owners_without_release(self):
+        # 4d129c..4d12e5: delivery, then only stores. No destructor/free retires the
+        # Genome (+5bb90), ancestry (+5bb94) or unborn LnZ slots (+5bba0..+5bbac).
+        arm = [(i.mnemonic, i.op_str) for i in self.disassembler.disasm(self.read(0x4D129C, 0x4A), 0x4D129C)]
+        self.assertEqual([op for name, op in arm if name == "call"], ["0x4d1390"])
+        stores = [op for name, op in arm if name == "mov" and op.startswith(("dword ptr [e", "byte ptr [e")) and "0x5bb" in op]
+        self.assertEqual(stores, ["dword ptr [eax + 0x5bb90], ebx", "dword ptr [ecx + 0x5bb94], ebx",
+                                  "dword ptr [edx + 0x5bb98], ebx", "byte ptr [eax + 0x5bb9c], bl"])
+        self.assertFalse(any("0x5bba" in op for _, op in arm))
+        self.assertEqual(arm[-1], ("ret", ""))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -125,3 +125,13 @@ test('member rectangle reuses a live facade while execution replacement retains 
  f.target.execution={...original,field140:29};const c=f.api.invoke(f.target,table,0x28);
  assert.notEqual(c,a);assert.equal(c.left,29);assert.equal(a.left,17);
 });
+test('c8 is the 480ba0 eye target used by popScript when +3034 is set',()=>{
+ const f=fixture(),s=f.actor.execution;
+ s.field3080={fieldc:{field184:{field87c:3}}};s.flag3048=0;
+ f.world.getGazeDrawRect=()=>({left:0,top:0,right:100,bottom:100});
+ f.world.getGazeBallOffset=(actor,resource,base,rect,ball)=>{assert.equal(base,0x31b8);assert.equal(ball,3);return {x:100,y:-50};};
+ f.api.frameUpdatePointC8(f.actor,{x:0,y:0});
+ assert.deepEqual([f.actor.fudgers['0x910'].field10,f.actor.fudgers['0x9c8'].field10,s.field3240],[-10,5,1]);
+ s.field3240=0;f.api.frameUpdatePointC8(f.actor,null);
+ assert.deepEqual([f.actor.fudgers['0x910'].field10,f.actor.fudgers['0x9c8'].field10,s.field3240],[0,0,1]);
+});

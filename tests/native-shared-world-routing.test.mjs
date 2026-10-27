@@ -72,6 +72,7 @@ async function fixture() {
     resolveReferenceLinkHead: (actor, offset) => actor.execution[`field${offset.toString(16)}`],
     getScriptCallbackGlobals: () => ({ field4fc: -1, field278: 2 }),
     getNativeAreaConstructionScratch: () => new Uint8Array(0x34).fill(0xa5),
+    getNativePetUpdateStackBytes: (_actor, size) => new Uint8Array(size).fill(0xa5),
   };
   const routing = createNativeSharedWorldRouting(world, memory);
   routing.install();

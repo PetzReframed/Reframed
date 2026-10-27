@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {runSavedPetWorldOriginal} from './native-saved-pet-world-original.test.mjs';
+import {installNativeReproductionFixturePlatform} from './native-pet-conception-fixture.js';
+import {createBrowserSystemTime,createBrowserCrtTime} from '../web/browser-system-time.js';
+import {createNativeWorldUpdate} from '../web/native-world-update.js';
+import {inspectPetAppearance} from '../../Petz5OnlineEditor/web/pet-save.js';
+import {readFileSync} from 'node:fs';
+
+// Production's automatic-stack name lists; each provider takes its size as the last argument.
+const productionStackNames=[...readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+
+// Observation of naturally selected mating: the original Pouncer/Jeep pair runs
+// ordinary world updates while only platform time advances. No goal, plan,
+// relationship or trait is assigned; the run stops at conception or a boundary.
+// The session launches one day after the saved one, so native launch-day aging
+// matures Pouncer (age 27 -> 33); Pet+48c requires age >= 30 to conceive.
+const updates=Number(process.env.PETZ_NATURAL_MATING_UPDATES??4000),stepMs=Number(process.env.PETZ_NATURAL_MATING_STEP_MS??100);
+test('original Pouncer and Jeep reach naturally selected mating through ordinary updates',async context=>{let outcome=null;
+ await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,companionName:'Jeep',launchDay:{currentMilliseconds:new Date(2026,9,26,12).getTime(),previousMilliseconds:new Date(2026,9,25,12).getTime()},afterLiveTicks:async owners=>{
+  const{world,heap,shell,filesystem,actor:father,companionActor:mother}=owners,info=mother.execution.field4b64;
+  installNativeReproductionFixturePlatform(context,owners);
+  // Unhandled-virtual boundaries report their slot; nothing tests these hooks for presence.
+  for(const name of['invokeUnknownNativeSSBringPropOwnerVirtual','invokeUnknownNativePetLocomotionVirtual'])world[name]??=(_a,t,slot)=>{throw Error(`${name} reached slot 0x${slot.toString(16)} on table 0x${(t?.address??0).toString(16)}`);};
+  assert.ok(productionStackNames.includes('CursorAffectionPlan'));for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
+  for(const name of['PetChildFactory','PetChildRestoration','PetDelivery','PetUpdate'])world['getNative'+name+'StackBytes']??=(_actor,n)=>new Uint8Array(n).fill(0xa5);
+  for(const name of['PetSavePreparation','PetRegistryIdentity','PetHistorySnapshot'])world['getNative'+name+'StackBytes']??=n=>new Uint8Array(n).fill(0xa5);
+  const start=world.nextUnixTime()*1000;let elapsed=0;const now=()=>start+elapsed;
+  Object.assign(world,createBrowserSystemTime({now}).hostServices,createBrowserCrtTime(heap,{now}).hostServices);world.getPettingGoalTime=()=>world.nextUnixTime();
+  const written=[];
+  async function commitNativeWrite(intent){assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\(?:Pouncer|Jeep)\.pet$/);assert.equal(inspectPetAppearance(intent.bytes).payloadChecksumVerified,true);written.push(intent.relativePath);}
+  async function finish(task){let step=task.next(),count=0;while(!step.done){assert.ok(++count<=12,'bounded native writes per operation');await commitNativeWrite(step.value);const t=world.nextUnixTime();filesystem.mountFile({path:'C:\\Petz5'+step.value.relativePath,bytes:step.value.bytes,stat:{mtime:t,ctime:t}});step=task.next(true);}return step.value;}
+  const live=a=>{try{heap.bytes(a);return true;}catch{return false;}};
+  const goal=a=>{if(!live(a))return 'retired';const g=a.execution.field3d50?.field14?.[0];return g?`${g.field4}/${g.field44}`:'-';};
+  const update=createNativeWorldUpdate(shell,world),seen=new Map(),trace=[];let ticks=0,failure=null;
+  try{for(;ticks<updates&&(info.field5bb90===null||info.field5bb90===0);ticks++){
+   await finish(update.updateTask());elapsed+=stepMs;
+   for(const[who,a]of[['Pouncer',father],['Jeep',mother]]){const g=goal(a);const key=who+':'+g;seen.set(key,(seen.get(key)??0)+1);}
+   if(ticks%250===0)trace.push(`${ticks}:${goal(father)},${goal(mother)}`);
+   if(!live(father)||!live(mother))break;
+  }}catch(error){failure=error;}
+  outcome={ticks,pregnant:info.field5bb90!==null&&info.field5bb90!==0,offspring:info.field5bb8c,written,failure:failure?String(failure.message).slice(0,300):null};
+  context.diagnostic(JSON.stringify(outcome));context.diagnostic('goal trace '+trace.join(' '));
+  context.diagnostic('goal/plan frequencies '+JSON.stringify([...seen].sort((a,b)=>b[1]-a[1]).slice(0,40)));
+  if(failure)context.diagnostic(failure.stack.split('\n').slice(0,25).join(' | '));
+  return{commitNativeWrite,companionRetired:!live(mother),primaryRetired:!live(father)};
+ }});
+ assert.equal(outcome?.failure,null,'no native boundary is reached during the observation');
+ assert.ok(outcome.pregnant,'natural mating produced a pregnancy within the observation window');
+});

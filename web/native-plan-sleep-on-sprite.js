@@ -1,4 +1,5 @@
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativePlanNudged} from './native-plan-nudged.js';
 import {createNativePlanPickUpSprite} from './native-plan-pick-up-sprite.js';
 import {createNativePetSleepTogetherGeometry} from './native-pet-sleep-together-geometry.js';
@@ -12,8 +13,8 @@ import {randomSample} from './goal-selection.js';
 // No locals: incoming owner argument is reused for saved plan ID/table.
 export function createNativePlanSleepOnSprite(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native sleep-on-sprite plan requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native sleep-on-sprite plan requires synchronous ${n}.`);return r;},known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),low=x=>(Number(x)&255)!==0,nil=x=>x===null||x===0,base=createNativePlanNudged(world),managers=createNativePlanPickUpSprite(world);
- function owner(a,t,slot,...args){if(world.invokeNativeSleepOnSpritePlanVirtual!==undefined)return call('invokeNativeSleepOnSpritePlanVirtual',a,t,slot,...args);if(known(t)&&slot===0x3d0)return createNativePetSleepTogetherGeometry(world).invoke(a,t,slot,...args);return base.ownerVirtual(a,t,slot,...args);}
- function* ownerTask(a,t,slot,...args){if(world.invokeNativeSleepOnSpritePlanVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeSleepOnSpritePlanVirtual',a,t,slot,...args));if(known(t)&&slot===0x3d0)return yield* resolveNativeTaskResultTask(createNativePetSleepTogetherGeometry(world).invoke(a,t,slot,...args));return yield* resolveNativeTaskResultTask(base.ownerVirtualTask(a,t,slot,...args));}
+ function owner(a,t,slot,...args){if(world.invokeNativeSleepOnSpritePlanVirtual!==undefined)return call('invokeNativeSleepOnSpritePlanVirtual',a,t,slot,...args);if(known(t)&&slot===0x3d0)return createNativePetSleepTogetherGeometry(world).invoke(a,t,slot,...args);if(known(t)&&slot===0x26c)return createNativeGoalTargetTypes(world).invoke(a,t,slot,...args);return base.ownerVirtual(a,t,slot,...args);}
+ function* ownerTask(a,t,slot,...args){if(world.invokeNativeSleepOnSpritePlanVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeSleepOnSpritePlanVirtual',a,t,slot,...args));if(known(t)&&slot===0x3d0)return yield* resolveNativeTaskResultTask(createNativePetSleepTogetherGeometry(world).invoke(a,t,slot,...args));if(known(t)&&slot===0x26c)return yield* resolveNativeTaskResultTask(createNativeGoalTargetTypes(world).invoke(a,t,slot,...args));return yield* resolveNativeTaskResultTask(base.ownerVirtualTask(a,t,slot,...args));}
  function* executeTask(input,plan){
   function* vTask(slot,...args){return yield* ownerTask(actor,s.field0,slot,...args);}
 

@@ -15,7 +15,7 @@ export function createNativeMouseActivity(world){
   flags[0]=!s.flag3d5c&&low(invoke(actor,s.field0,0x43c))?1:0;
   flags[3]=!s.flag3d5c&&shell().field278===1?1:0;
   let busy=false;if(s.flag3d5c){const refs=world.global66a7c0,memory=nativeRuntimeMemoryFor(refs);if(!memory)throw Error('Native Mouse activity requires shared Mouse references.');busy=!!state(memory.readPointer(refs,44)).flag3da4||!!state(memory.readPointer(refs,60)).flag3da4||!!state(memory.readPointer(refs,76)).flag3da4;}
-  const now=call('nextUnixTime',null),started=shell().field24,value=(now-started)*0.000011574074074074073,days=Number.isFinite(value)&&value>=-9223372036854775808&&value<9223372036854775808?Math.trunc(value)|0:0;
+  const now=call('nextUnixTime',null),started=shell().field24,value=((now-started)|0)*0.000011574074074074073,days=Number.isFinite(value)&&value>=-9223372036854775808&&value<9223372036854775808?Math.trunc(value)|0:0;
   const early=!!s.flag3d5c&&(shell().field368<24000||days<7),result=Number(!flags[0]&&!flags[1]&&!flags[2]&&!flags[3]&&!busy&&!early);heap.releaseStackStorage(raw);return result;
  }
  return{canActivate,otherMouse,invoke};

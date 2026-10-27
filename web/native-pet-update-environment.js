@@ -4,6 +4,7 @@ import {createNativePetActionMapping} from './native-pet-action-mapping.js';
 import {createNativePetEventDispatch} from './native-pet-event-dispatch.js';
 import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativeStackScheduling} from './native-stack-scheduling.js';
+import {createNativePetAlertActions} from './native-pet-alert-actions.js';
 import {getNativePetUpdateBrainValue} from './native-pet-update.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { randomSample } from './goal-selection.js';
@@ -36,6 +37,7 @@ export function createNativePetUpdateEnvironment(world) {
       if(slot===0x8c8)return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
       if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,table,slot,...args);
       if(slot===0x94)return createNativeStackScheduling(actor,world).getLayeredFramesRemaining(...args);
+      if(slot===0x820)return createNativePetAlertActions(world).invoke(actor,table,slot,...args);
       if(slot===0x2b8)return Number((randomSample(()=>call('nextRandom'))>>2)%100<args[0]);
     }
     if(slot===0x4f0&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return updateBlink(actor);

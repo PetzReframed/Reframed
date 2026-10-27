@@ -1,6 +1,6 @@
 import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtuals.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeLineScanlines} from './native-line-scanlines.js';
 import {nativeSignedRound} from './color-state.js';
 //4684a0..469261: four-corner clipped24-bit line fill, texture rows and outlines.
@@ -10,7 +10,7 @@ export function createNativeSurfaceLine(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n].call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const bytes=p=>{const m=nativeRuntimeMemoryFor(p);if(m)return m.bytes(p);if(p instanceof Uint8Array)return p;fail('explicit byte storage');};
  const data=p=>{const b=bytes(p);return new DataView(b.buffer,b.byteOffset,b.length);};
- const record=(p,n,pointers=[])=>{const m=nativeRuntimeMemoryFor(p);if(!m)fail('shared receiver');const owner=m.owner(p),offset=m.bytes(p).byteOffset-m.bytes(owner).byteOffset,v=createNativeHeapRecordViews(m,owner);for(const o of pointers)v.pointers.add(offset+o);return v.record(offset,n);};
+ const record=(p,n,pointers=[])=>{const m=nativeRuntimeMemoryFor(p);if(!m)fail('shared receiver');const owner=m.owner(p),offset=m.bytes(p).byteOffset-m.bytes(owner).byteOffset;return nativePlainHeapRecord(m,owner,offset,n,pointers);};
  const nil=p=>p===null||p===0;
  function virtual(receiver,slot,...args){const s=record(receiver,0xa0,[0,0x94]),table=s.field0;
   if(table?.address===0x5aa34c){if(slot===0x10)return s.field1c;if(slot===4)return s.field94;if(slot===8)return;if(slot===0xc){const out=args[0];out.field0=0;out.field4=0;out.field8=s.field14;out.fieldc=s.field18;return out;}}
@@ -46,7 +46,8 @@ export function createNativeSurfaceLine(world){
   let stride=virtual(surface,0x10),destination=(Math.imul((s.field18-s.field10-polygon.field2c-polygon.field24)|0,stride)+Math.imul((polygon.field20+s.fieldc)|0,3))|0;
   const pixels=data(virtual(surface,4)),fill=mapColor(p.field4),leftColor=p.field8<0?fill:mapColor(p.field8),rightColor=p.field34<0?fill:mapColor(p.field34);
   stride=virtual(surface,0x10);const rows=data(global('global663488','getNativeLineScanlines')),height=polygon.field2c;
-  const paint=(at,index)=>{const palette=data(global('global662cd8','getNativeBitmapDibPalette'));for(let c=0;c<3;c++)pixels.setUint8(at+c,palette.getUint8((index&255)*4+c));};
+  // The fill loop makes no calls; an unchanged published palette keeps its view.
+  let paletteOwner,palette;const paint=(at,index)=>{const owner=world.global662cd8;if(owner===undefined||owner!==paletteOwner){palette=data(global('global662cd8','getNativeBitmapDibPalette'));paletteOwner=owner;}for(let c=0;c<3;c++)pixels.setUint8(at+c,palette.getUint8((index&255)*4+c));};
   let texture=null,textureStride=0,source=0;const owner=p.field10;
   if(!nil(owner)){
    const width=polygon.field28;texture=data(virtual(owner,4));textureStride=virtual(owner,0x10);

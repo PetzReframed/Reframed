@@ -15,7 +15,9 @@ MAX_MODULE_BYTES = 512 * 1024 * 1024
 MAX_RESOURCES = 768
 
 
-def _encoded_resource(pe, resource, *, max_resource_bytes: int = MAX_RESOURCE_BYTES) -> dict:
+def _encoded_resource(pe, resource, *, max_resource_bytes: int | None = None) -> dict:
+    if max_resource_bytes is None:
+        max_resource_bytes = MAX_RESOURCE_BYTES
     if (not isinstance(resource.name, str) or not re.fullmatch(r"[\x20-\x7e]{1,123}", resource.name)
             or any(c in resource.name for c in "\\/")):
         raise AssetError("Native texture resource name must fit its ANSI path buffer")

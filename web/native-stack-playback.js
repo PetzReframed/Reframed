@@ -10,6 +10,7 @@ import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativePlaybackContext} from './native-playback-context.js';
 import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeDialogCoordination} from './native-dialog-coordination.js';
 import { resolveNativeStack } from "./native-stack-storage.js";
 import { nativeScriptActionRecords, nativeScriptActionWord } from "./native-script-action-storage.js";
 
@@ -412,6 +413,8 @@ export function createNativeStackCommandStep(actor, world) {
             break;
           }
           if(nativeRuntimeMemoryFor(actor)&&NATIVE_GAZE_OPCODES.includes(opcode)){createNativeGazeCommands(actor,world).execute(opcode,operand,context);break;}
+          //482dfc/482e25 doneTalking: optional operand, then Pet+118(3) peer +a0.
+          if(nativeRuntimeMemoryFor(actor)&&(opcode===0x4000000d||opcode===0x4000000e)){createNativeDialogCoordination(actor,world).execute(opcode,operand,context);break;}
           if (nativeRuntimeMemoryFor(actor) && NATIVE_STACK_BLOCK_OPCODES.includes(opcode)) {
             if (world?.executeStackBlock === undefined) createNativeStackBlocks(actor,world).execute(opcode,operand,context);
             else if (call("executeStackBlock",opcode,operand,context)!==true) fail("requires handled native block opcode");

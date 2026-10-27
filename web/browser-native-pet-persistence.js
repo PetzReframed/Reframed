@@ -1,5 +1,7 @@
+import {nativeUnixTime} from './browser-system-time.js';
 // Drives native 4d9d20 yielded writes across the durable browser boundary.
 // Files become visible to the native scanner only after the head transaction.
+// File times are the native signed32-bit time_t, wrapped after 2038 like time().
 export async function createBrowserNativePetPersistence({store,filesystem,now=Date.now}){
  const heads=new Map();for(const file of await store.loadFiles()){filesystem.mountFile(file);heads.set(file.key,file);}
  async function save(iterator,{resolveRetry,resolveMessageBox}={}){
@@ -7,7 +9,7 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   while(!step.done){const intent=step.value;
    if(intent.kind==='write'){
     const name=intent.name+'.pet';if(intent.relativePath!=='\\Adopted Petz\\'+name)throw Error('Native save requires its original adopted-pet filename.');
-    const key=name.toLowerCase(),prior=heads.get(key),seconds=Math.floor(now()/1000),stat={ctime:prior?.stat.ctime??seconds,mtime:seconds};let committed;
+    const key=name.toLowerCase(),prior=heads.get(key),seconds=nativeUnixTime(now()),stat={ctime:prior?.stat.ctime??seconds,mtime:seconds};let committed;
     try{committed=await store.commit({name,bytes:intent.bytes,stat,expectedId:prior?.id??null});writeError=null;}
     catch(error){writeError=error;step=iterator.next(false);continue;}
     heads.set(key,committed);filesystem.mountFile({path:committed.path,bytes:intent.bytes,stat:committed.stat});step=iterator.next(true);

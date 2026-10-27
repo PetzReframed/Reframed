@@ -222,3 +222,33 @@ test('pointer view reuse reads raw changes and preserves alias-relative offsets,
 
 test('cached base byte access retains lifetime identity across alias free and stack-buffer reuse',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(8),access=heap.createByteAccess(raw),alias={};heap.bindView(alias,raw);raw[3]=77;assert.equal(access()[3],77);heap.hostServices.freeNativePetConstruction(alias);assert.throws(access,/freed/);const buffer=new ArrayBuffer(8),first=heap.registerStackStorage(new Uint8Array(buffer)),read=heap.createByteAccess(first);heap.releaseStackStorage(first);const second=heap.registerStackStorage(new Uint8Array(buffer)),next=heap.createByteAccess(second);assert.throws(read,/freed/);assert.equal(next(),second);heap.releaseStackStorage(second);assert.throws(next,/freed/);});
 test('cached custom byte access still checks mutable alias backing bounds and foreign owners',()=>{const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),other=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(8),alias={backing:raw.subarray(0,4)};heap.bindView(alias,raw);const read=heap.createByteAccess(alias);assert.equal(read().length,4);alias.backing=raw.subarray(4,8);alias.backing[0]=11;assert.equal(read()[0],11);alias.backing=new Uint8Array(4);assert.throws(read,/view within owned/);assert.throws(()=>other.createByteAccess(raw),/owned allocation/);});
+
+test('retired reference-link temporaries release their pointer token and target', () => {
+  const memory = setup(), heap = memory.hostServices, raw = heap.allocateNativePetConstruction(16).fill(0), target = {};
+  const word = (at, offset) => new DataView(at.buffer, at.byteOffset, at.byteLength).getUint32(offset, true);
+  const temporary = () => { const ref = { field0: { address: 0x5b5000 }, fieldc: target }; ref.field4 = ref; ref.field8 = ref; return ref; };
+  // A ring neighbour holds the temporary twice; the token survives until both slots drop it.
+  const first = temporary(); memory.writePointer(raw, 4, first); memory.writePointer(raw, 8, first);
+  const token = word(raw, 4); assert.equal(word(raw, 8), token);
+  memory.writePointer(raw, 4, raw); assert.equal(memory.readPointer(raw, 8), first);
+  memory.writePointer(raw, 8, raw);
+  assert.throws(() => memory.resolvePointer(token), /temporary reference that is still held/);
+  memory.writePointer(raw, 4, first); assert.notEqual(word(raw, 4), token); assert.equal(memory.readPointer(raw, 4), first);
+  // Freeing the holder releases it as well; repeated cycles keep no stale tokens.
+  const holder = heap.allocateNativePetConstruction(8).fill(0), second = temporary();
+  memory.writePointer(holder, 4, second); const held = word(holder, 4); heap.freeNativePetConstruction(holder);
+  assert.throws(() => memory.resolvePointer(held), /temporary reference that is still held/);
+  for (let i = 0; i < 1000; i++) { memory.writePointer(raw, 12, temporary()); }
+  memory.writePointer(raw, 12, raw); assert.equal(memory.readPointer(raw, 4), first);
+});
+
+test('explicitly tokenized or raw-copied temporaries are never released early', () => {
+  const memory = setup(), heap = memory.hostServices, raw = heap.allocateNativePetConstruction(16).fill(0);
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  const pinned = { fieldc: null }; pinned.field4 = pinned; pinned.field8 = pinned;
+  const token = memory.token(pinned); memory.writePointer(raw, 4, pinned); memory.writePointer(raw, 4, null);
+  assert.equal(memory.resolvePointer(token), pinned);
+  const copied = { fieldc: null }; copied.field4 = copied; copied.field8 = copied;
+  memory.writePointer(raw, 4, copied); view.setUint32(8, view.getUint32(4, true), true); view.setUint32(4, 0, true);
+  memory.writePointer(raw, 4, null); assert.equal(memory.readPointer(raw, 8), copied);
+});

@@ -17,6 +17,6 @@ test('first-run sequence loads original species lists, templates and labels with
   const world={...provider.hostServices,...createNativeApplicationSplashCrt().hostServices,getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>options,getNativeApplicationIntroStackBytes:n=>new Uint8Array(n),loadCursorA:()=>({}),setCursor:()=>null,findResourceA:provider.hostServices.findResource};
   initializeNativeApplicationRegistrationGlobals(world,heap);initializeNativeApplicationIntroGlobals(world,heap);world.loadStringA=createNativeLoadStringA(world).loadStringA;shell.field278=species;shell.field540={window:true};options.field5c=module;
   world.dialogBoxParamA=async(...a)=>{requests.push(a);assert.equal(a[0],module);assert.equal(a[3],NATIVE_INTRO_DIALOG);assert.ok(provider.hostServices.findResource(module,a[1],5));return requests.length===1?10001:10002;};
-  assert.equal(await createNativeApplicationIntroSequence(world,heap).runAsync(1,1,0),10002);assert.deepEqual(requests.map(a=>[a[1],a[4]]),[[species===0?2004:species===1?2001:2006,2],[species===0?2005:species===1?2003:2007,1]]);assert.equal(shell.field550,null);assert.equal(heap.stackDiagnostics().frames,0);
+  assert.equal(await createNativeApplicationIntroSequence(world,heap).runAsync(1,1,0),10002);assert.deepEqual(requests.map(a=>[a[1],a[4]]),[[species===0?2004:species===1?2001:2006,2],[species===0?2005:species===1?2003:2007,1]]);assert.equal(shell.field550,0);assert.equal(heap.stackDiagnostics().frames,0);
  }
 });

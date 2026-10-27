@@ -16,16 +16,33 @@ const dataViewBuffer=Object.getOwnPropertyDescriptor(DataView.prototype,'buffer'
 const parsedFields = new Map();
 function field(property) {
   if (typeof property !== "string") return null;
-  if (parsedFields.has(property)) return parsedFields.get(property);
-  if (!/^(field|flag)[0-9a-f]+$/.test(property)) return null;
+  const known = parsedFields.get(property);
+  if (known !== undefined) return known;
+  if (!/^(field|flag)[0-9a-f]+$/.test(property)) { if (parsedFields.size < 4096) parsedFields.set(property, null); return null; }
   const parsed = [parseInt(property.replace(/^(field|flag)/, ""), 16), property.startsWith("flag")];
   parsedFields.set(property, parsed); return parsed;
 }
+// A pure base-allocation access and its DataView are fixed per heap/allocation.
+// Reuse still calls access() for each projection, retaining the freed check.
+const pureBases = new WeakMap();
+// Forwarding shape traps only record that a target gained, lost or froze own
+// properties; every operation still reaches the target unchanged.
+const reshaped = new WeakSet(), shapeTraps = {
+  defineProperty(owner, property, descriptor) { reshaped.add(owner); return Reflect.defineProperty(owner, property, descriptor); },
+  deleteProperty(owner, property) { reshaped.add(owner); return Reflect.deleteProperty(owner, property); },
+  preventExtensions(owner) { reshaped.add(owner); return Reflect.preventExtensions(owner); },
+  setPrototypeOf(owner, prototype) { reshaped.add(owner); return Reflect.setPrototypeOf(owner, prototype); },
+};
 
 export function createNativeHeapRecordViews(memory, allocation) {
-  const access = memory.createByteAccess ? memory.createByteAccess(allocation) : () => memory.bytes(allocation);
-  const backing = access(), data = new DataView(backing.buffer, backing.byteOffset, backing.byteLength);
-  const pureAccess = nativeRuntimeByteAccessIsPure(access) && nativeRuntimeMemoryFor(backing)===memory;
+  let bases = pureBases.get(memory), base = bases?.get(allocation);
+  if (!base) {
+    const access = memory.createByteAccess ? memory.createByteAccess(allocation) : () => memory.bytes(allocation);
+    const backing = access(), data = new DataView(backing.buffer, backing.byteOffset, backing.byteLength);
+    base = { access, backing, data, pureAccess: nativeRuntimeByteAccessIsPure(access) && nativeRuntimeMemoryFor(backing)===memory };
+    if (base.pureAccess && backing === allocation) { if (!bases) pureBases.set(memory, bases = new WeakMap()); bases.set(allocation, base); }
+  } else base.access();
+  const { access, backing, data, pureAccess } = base;
   const pointers = new Set(), cache = new Map();
   function record(offset, length, { bytes = [], words = [], unsigned = [] } = {}) {
     if (offset < 0 || length < 0 || offset + length > backing.length) fail("allocated receiver backing");
@@ -33,11 +50,12 @@ export function createNativeHeapRecordViews(memory, allocation) {
     const byteFields = new Set(bytes), wordFields = new Set(words), unsignedFields = new Set(unsigned);
     const target = { backing: backing.subarray(offset, offset + length) };
     const proxy = new Proxy(target, {
+      __proto__: shapeTraps,
       get(owner, property, receiver) {
         if (Reflect.has(owner, property)) return Reflect.get(owner, property, receiver);
         const parsed = field(property); if (!parsed) return undefined;
         access();
-        const [relative, flag] = parsed, absolute = offset + relative;
+        const relative = parsed[0], flag = parsed[1], absolute = offset + relative;
         const width = flag || byteFields.has(relative) ? 1 : wordFields.has(relative) ? 2 : 4;
         if (relative + width > length) fail(`allocated ${String(property)} backing`);
         if (width === 1) return data.getUint8(absolute);
@@ -49,7 +67,7 @@ export function createNativeHeapRecordViews(memory, allocation) {
         if (Reflect.has(owner, property)) return Reflect.set(owner, property, value, receiver);
         const parsed = field(property); if (!parsed) return Reflect.set(owner, property, value, receiver);
         access();
-        const [relative, flag] = parsed, absolute = offset + relative;
+        const relative = parsed[0], flag = parsed[1], absolute = offset + relative;
         const width = flag || byteFields.has(relative) ? 1 : wordFields.has(relative) ? 2 : 4;
         if (relative + width > length) fail(`allocated ${String(property)} backing`);
         if (width === 1) data.setUint8(absolute, value);
@@ -68,6 +86,22 @@ export function createNativeHeapRecordViews(memory, allocation) {
     configurable: true, enumerable: true, value, writable: true,
   });
   return { record, embed, backing, pointers };
+}
+// Call-site reuse of createNativeHeapRecordViews(memory, owner), its pointer
+// slots and record(offset, length). The proxy is reused only while it matches a
+// fresh projection: unchanged pointer slots, backing and target (no aliases or
+// embeds). Callers still validate the receiver; bytes and lifetime stay live.
+const plainRecords = new WeakMap();
+export function nativePlainHeapRecord(memory, owner, offset, length, pointers = []) {
+  let layouts = plainRecords.get(owner);
+  const layout = pointers.length ? `${offset}:${length}:${pointers}` : `${offset}:${length}`, cached = layouts?.get(layout);
+  if (cached && cached.slots.size === cached.size && !reshaped.has(cached.target)) return cached.proxy;
+  const views = createNativeHeapRecordViews(memory, owner);
+  for (const p of pointers) views.pointers.add(offset + p);
+  const proxy = views.record(offset, length), { target } = recordInfo.get(proxy);
+  if (!layouts) plainRecords.set(owner, layouts = new Map());
+  layouts.set(layout, { proxy, slots: views.pointers, size: views.pointers.size, target });
+  return proxy;
 }
 
 // A conservative purity guard for native loops which contain no callbacks.

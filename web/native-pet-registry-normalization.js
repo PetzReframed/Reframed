@@ -18,7 +18,8 @@ export function createNativePetRegistryNormalization(world){
  const traits=createNativePetBiorhythmUpdate(world);
  const invoke=(t,slot,...args)=>traits.traitVirtual(t,t.field0,slot,...args);
  // MSVCRT difftime(time1,time0), followed by _ftol QWORD's low EAX.
- const days=(first,second)=>{const value=(first-second)*0.000011574074074074073;return Number.isFinite(value)&&value>=-9223372036854775808&&value<9223372036854775808?Math.trunc(value)|0:0;};
+ // Original-bug correction: the wrapped DWORD difference continues past 2038.
+ const days=(first,second)=>{const value=((first-second)|0)*0.000011574074074074073;return Number.isFinite(value)&&value>=-9223372036854775808&&value<9223372036854775808?Math.trunc(value)|0:0;};
  function run(){
   if(world.global66aa14<=0)return;
   const clock=world.nextUnixTime;if(typeof clock!=='function')fail('nextUnixTime');

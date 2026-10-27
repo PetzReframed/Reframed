@@ -2,6 +2,14 @@ import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-run
 import {createNativePetCaseZSort} from './native-pet-case-z-sort.js';
 import {createNativePlanGoToSprite} from './native-plan-go-to-sprite.js';
 import {createNativePetVocalizationSelection} from './native-pet-vocalization-selection.js';
+import {createNativePetAlertActions} from './native-pet-alert-actions.js';
+import {createNativePetState} from './native-pet-state.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
+import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
+import {createNativeFudgerControls} from './native-fudger-controls.js';
+import {createNativePetSleepTogetherGeometry} from './native-pet-sleep-together-geometry.js';
+import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
+import {createNativePetMatePoint} from './native-pet-mate-point.js';
 import {createNativePetGoalTargetInfo} from './native-pet-goal-target-info.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -13,7 +21,8 @@ import {randomSample} from './goal-selection.js';
 export function createNativePlanSocialApproach(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native social approach requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native social approach requires synchronous ${n}.`);return r;};
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),low=x=>(Number(x)&255)!==0,fallback=createNativePlanGoToSprite(world);
- function* ownerTask(a,t,slot,...args){if(world.invokeNativeSocialApproachVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeSocialApproachVirtual',a,t,slot,...args));if(known(t)&&slot===0x330)return yield* resolveNativeTaskResultTask(createNativePetCaseZSort(world).invoke(a,t,slot,...args));if(known(t)&&[0x2ec,0x760,0x3c4].includes(slot))return yield* resolveNativeTaskResultTask(createNativePetVocalizationSelection(world).child(a,t,slot,...args));return yield* resolveNativeTaskResultTask(fallback.ownerVirtualTask(a,t,slot,...args));}
+ // Pet+3c8 is 4b7590 (four fudger aims); Pet+6c0 is 4f4a30 (look); Pet+63c is 4f3900: retarget +4b10, store +3c8c/+4b30/+3c90, +84(0,5), state71.
+ function* ownerTask(a,t,slot,...args){if(world.invokeNativeSocialApproachVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeSocialApproachVirtual',a,t,slot,...args));if(known(t)&&(slot===0x330||slot===0xf8))return yield* resolveNativeTaskResultTask(createNativePetCaseZSort(world).invoke(a,t,slot,...args));if(known(t)){if(slot===0x26c)return createNativeGoalTargetTypes(world).invoke(a,t,slot,...args);if(slot===0x3ac)return createNativePetStateVirtuals(world).invoke(a,t,slot,...args);if(slot===0x3c8){const c=createNativeFudgerControls(a,world);for(const [offset,rate] of [[0x6e8,30],[0x630,30],[0x858,-40],[0x7a0,-40]])c.setAimTarget(offset,rate);return;}if(slot===0x3e0)return createNativePetSleepTogetherGeometry(world).invoke(a,t,slot,...args);if(slot===0x68c)return createNativePetLocomotionVirtuals(world).invoke(a,t,slot,...args);if(slot===0x8f4)return createNativePetMatePoint(world).point(a,...args);}if(known(t)&&[0x2ec,0x760,0x3c4].includes(slot))return yield* resolveNativeTaskResultTask(createNativePetVocalizationSelection(world).child(a,t,slot,...args));if(known(t)&&slot===0x6c0)return yield* resolveNativeTaskResultTask(createNativePetAlertActions(world).invoke(a,t,slot,...args));if(known(t)&&slot===0x63c){const s=a.execution;createNativeReferenceLink(world).assign(s.field4b10,args[0]===0?null:args[0]);s.field3c8c=args[1];s.field4b30=args[2];s.flag3c90=args[3]&0xff;owner(a,s.field0,0x84,0,5);return yield* createNativePetState(a,world).newStateTask(71);}return yield* resolveNativeTaskResultTask(fallback.ownerVirtualTask(a,t,slot,...args));}
  const owner=(...args)=>runNativeSynchronousTask(ownerTask(...args));
  function* managerTask(a,slot,...args){const m=a.execution.field3d50;return world.invokeNativeSocialApproachManagerVirtual===undefined?yield* fallback.managerVirtualTask(a,m,m.field0,slot,...args):yield* resolveNativeTaskResultTask(call('invokeNativeSocialApproachManagerVirtual',a,m,m.field0,slot,...args));}
  function edge(shell,offset){const heap=nativeRuntimeMemoryFor(shell);if(heap){const bytes=heap.bytes(shell,offset,4);return new DataView(bytes.buffer,bytes.byteOffset,4).getInt32(0,true);}if(typeof shell.field2ac==='object')return shell.field2ac[['left','top','right','bottom'][(offset-0x2ac)/4]];return shell['field'+offset.toString(16)];}

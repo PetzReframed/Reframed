@@ -6,7 +6,7 @@ function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Ui
 for(const kind of ['milk','bone'])test(`${kind} constructs actual Alpo/Edible storage and preserves unwritten tail padding`,()=>{
  const f=fixture(),raw=f.world.allocateNativePetConstruction(0x3cb4),actor=f.api.construct(raw,kind),s=actor.execution;
  assert.equal(s.field0.address,kind==='milk'?0x5b0e28:0x5ac3e8);assert.equal(s.field3ca8.field4,s.field3ca8);assert.equal(s.field3ca8.field8,s.field3ca8);
- assert.equal(s.field3c60,0);assert.equal(s.field3c68,kind==='milk'?3:2);assert.equal(s.field3c6c,kind==='milk'?1:4);
+ assert.equal(s.field3c60,null);assert.equal(s.field3c68,kind==='milk'?3:2);assert.equal(s.field3c6c,kind==='milk'?1:4);
  assert.equal(raw[0x3c70],kind==='milk'?1:0);assert.equal(s.field3c74,1000);assert.equal(s.field3c78,12);assert.equal(s.field3c8c,-64);assert.equal(s.field3c90,64);assert.equal(s.field3ca4,1);
  assert.deepEqual([...raw.subarray(0x3c64,0x3c68)],[165,165,165,165]);assert.deepEqual([...raw.subarray(0x3c71,0x3c74)],[165,165,165]);
  assert.equal(f.heap.stackDiagnostics().frames,0);

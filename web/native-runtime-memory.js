@@ -42,6 +42,10 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   if (typeof allocateBytes !== 'function') fail('allocateBytes storage provider');
   const live = new Set(), stackFrames = new Set(), handles = new WeakMap(), references = new Map(), tokens = new WeakMap(), releasedTokens = new Set();
   const arrays = new WeakMap(), pointerDataViews = new WeakMap();
+  // Unallocated reference-link nodes model automatic C++ temporaries. Their
+  // tokens are held only while a tracked heap slot stores them, so a retired
+  // temporary (and the sprite at its +c) does not stay reachable forever.
+  const temporaries = new Map();
   let nextToken = 0x80000000, lastError = 0, memory;
   function checked(value) {
     const record = locate(value);
@@ -95,6 +99,12 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     const values = [...record.pointerTokens.values()];
     if (record.handle && tokens.has(record.handle)) values.push(tokens.get(record.handle));
     for (const value of values) { references.delete(value); releasedTokens.add(value); }
+    if (record.temporarySlots) { const held = [...record.temporarySlots.values()]; record.temporarySlots = null; for (const value of held) dropTemporary(value); }
+  }
+  function dropTemporary(value) {
+    const state = temporaries.get(value);
+    if (!state || --state.holds > 0 || state.pinned) return;
+    temporaries.delete(value); tokens.delete(references.get(value)); references.delete(value);
   }
   function owner(value) { return checked(value).raw; }
   function bindView(view, allocation) {
@@ -131,7 +141,8 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     };
     pureBaseByteAccesses.add(access);return access;
   }
-  function token(value) {
+  function token(value) { return pointerToken(value, true); }
+  function pointerToken(value, pin) {
     if (nil(value)) return 0;
     if (typeof value === 'number') return uint(value);
     if (!object(value)) fail('explicit pointer reference');
@@ -143,7 +154,11 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
       pointerOffset = ArrayBuffer.isView(source) ? source.byteOffset - allocation.raw.byteOffset : 0;
       if (allocation.pointerTokens.has(pointerOffset)) return allocation.pointerTokens.get(pointerOffset);
     }
-    if (tokens.has(value)) return tokens.get(value);
+    if (tokens.has(value)) {
+      const known = tokens.get(value), temporary = pin && temporaries.get(known);
+      if (temporary) temporary.pinned = true;
+      return known;
+    }
     let result;
     if (Number.isInteger(value.address)) {
       result = uint(value.address);
@@ -157,12 +172,18 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     tokens.set(value, result);
     if (allocation) allocation.pointerTokens.set(pointerOffset, result);
     if (!references.has(result)) references.set(result, value);
+    // Explicit token() callers may compare or store the value outside tracked
+    // slots, so only pointers first written through writePointer are released.
+    if (!allocation && !Number.isInteger(value.address) && Object.hasOwn(value, 'field4') && Object.hasOwn(value, 'field8') && Object.hasOwn(value, 'fieldc')) {
+      temporaries.set(result, { holds: 0, pinned: pin });
+    }
     return result;
   }
   function resolvePointer(value) {
     value = uint(value);
     if (value === 0) return null;
     if (releasedTokens.has(value)) fail('pointer to an allocation that has not been freed');
+    if (value >= 0x80000000 && value < nextToken && !references.has(value)) fail('pointer to a temporary reference that is still held');
     return references.get(value) ?? value;
   }
   function word(value, offset) {
@@ -179,8 +200,15 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   }
   function readPointer(value, offset) { return resolvePointer(word(value, offset).getUint32(offset, true)); }
   function writePointer(value, offset, pointer) {
-    const destination = word(value, offset);
-    destination.setUint32(offset, token(pointer), true);
+    const destination = word(value, offset), next = pointerToken(pointer, false), previous = destination.getUint32(offset, true);
+    destination.setUint32(offset, next, true);
+    if (previous === next) return;
+    const record = locate(value), state = temporaries.get(next);
+    if (!state && !record.temporarySlots) return;
+    // Slots changed by raw byte copies are not tracked; their holds only stay higher.
+    const slot = bytes(value).byteOffset - record.raw.byteOffset + offset, tracked = record.temporarySlots?.get(slot);
+    if (tracked !== undefined) { record.temporarySlots.delete(slot); if (tracked === previous) dropTemporary(previous); }
+    if (state) { state.holds++; (record.temporarySlots ??= new Map()).set(slot, next); }
   }
   function pointerWords(value, offset = 0, count) {
     const raw = bytes(value);

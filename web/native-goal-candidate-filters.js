@@ -130,7 +130,7 @@ export function createNativeGoalCandidateFilters(world){
    if((body===0x5386b0||body===0x551400)&&priority>=24&&priority<=37)return finish(0);
    if(body===0x543020){
     const cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0');
-    if(cursor.execution.field3cbc>12000||pet.execution.field4b64.field5bb90!==0||pet.execution.field4900!==-1||low(v(0x930)))return finish(0);
+    if(cursor.execution.field3cbc>12000||(pet.execution.field4b64.field5bb90!==null&&pet.execution.field4b64.field5bb90!==0)||pet.execution.field4900!==-1||low(v(0x930)))return finish(0);
     if(!low(v(0x14))&&!low(v(0x18)))return finish(0);
    }
    if(body===0x544a10&&v(0x18c,1)!==1)return finish(0);

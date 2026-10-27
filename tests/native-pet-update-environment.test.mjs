@@ -81,3 +81,11 @@ test('expired canonical layering scans the actual empty stack then consumes chan
  f.ops.handleMiscLayering(f.actor);
  assert.equal(f.s.field3e98,61);assert.equal(f.s.field3e30,9);assert.deepEqual(draws,[]);
 });
+
+test('reopening blink with a high biorhythm reaches Pet+820 alert(4) through the recovered alert actions',()=>{
+ const f=fixture(),alerts=[];f.s.field0={address:0x5b7e28};f.s.field3e98=10;f.s.flag3e34=1;f.s.field3e38=37;f.s.flag3e35=0;f.s.field4b64={field9b0:{}};
+ f.world.nextRandom=()=>0;f.world.getPetUpdateBrainValue=(a,b,offset)=>offset===0x2c?98:0;
+ f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,slot,...args)=>{alerts.push([slot,...args]);return slot===0x824?777:0;};
+ f.ops.handleMiscLayering(f.actor);
+ assert.deepEqual(alerts,[[0x94,0],[0x824,4],[0x8c8,777,1,0]]);assert.equal(f.s.flag3e34,0);
+});

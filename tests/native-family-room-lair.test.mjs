@@ -50,7 +50,7 @@ test('canonical module Lair identity and physical Host use shared routing withou
  const api=createNativeFamilyRoomLair(world),module={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},actor=api.construct(world.allocateNativePetConstruction(0x3c6c),module),other=api.construct(world.allocateNativePetConstruction(0x3c6c),module),host=actor.execution.field3430;
  assert.equal(world.isAlpoInitializationPet(actor),false);assert.equal(world.getAlpoInitializationId(actor),208);world.setAdjValue(actor,6,27);assert.equal(actor.execution.field3adc,27);
  assert.equal(world.castNativeHost(actor,host,'AlpoSprite'),actor);assert.equal(world.castNativeHost(actor,host,'Area'),null);
- assert.throws(()=>world.castNativeHost(actor,other.execution.field3430,'AlpoSprite'),/Host receiver/);
+ assert.equal(world.castNativeHost(actor,other.execution.field3430,'AlpoSprite'),other);
  const captured=host.field0;actor.execution.field0={};host.field0={};world.setNativeHostOnceOnly(actor,host,0,0,captured);
  assert.throws(()=>world.setNativeHostOnceOnly(actor,host,0,0,{...captured}),/registered owning/);
  assert.throws(()=>world.getAlpoInitializationId(actor),/registered actor/);
