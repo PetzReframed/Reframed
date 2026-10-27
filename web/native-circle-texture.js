@@ -14,20 +14,17 @@ export function createNativeCircleTexture(world){
  const record=(raw,length,pointers=[])=>{const memory=nativeRuntimeMemoryFor(raw);if(!memory)fail('actual shared storage');const owner=memory.owner(raw),offset=memory.bytes(raw).byteOffset-owner.byteOffset;let cache=recordAdapters.get(owner);if(!cache){cache=new Map();recordAdapters.set(owner,cache);}const layout=`${offset}:${length}:${pointers.join(',')}`;let adapter=cache.get(layout);if(!adapter){const views=createNativeHeapRecordViews(memory,owner);for(const p of pointers)views.pointers.add(offset+p);adapter=views.record(offset,length);cache.set(layout,adapter);}return adapter;};
  const half=n=>((n-(n>>31))|0)>>1;
  const textures=createNativeTextureSurfaceVirtuals(world);
+ const textureVirtual=(texture,slot,...args)=>world.invokeNativeTextureSurfaceVirtual===undefined?textures.invoke(texture,record(texture,4,[0]).field0,slot,...args):call('invokeNativeTextureSurfaceVirtual',texture,record(texture,4,[0]).field0,slot,...args);
  function prepare(surface,pen,size,outStride){
   const memory=nativeRuntimeMemoryFor(surface);if(!memory)fail('shared surface');
   const raw=call('getNativeCircleTextureStackBytes',0x24);if(!(raw instanceof Uint8Array)||raw.length!==0x24)fail('actual36-byte automatic storage');
   const stack=memory.registerStackStorage(raw),views=createNativeHeapRecordViews(memory,stack),output=views.record(0x14,16);
   try{
-   // Adapters never expire, so one lookup per prepare returns the same views.
-   const p=record(pen,64,[0x10,0x30]),texture=p.field10,textureRecord=record(texture,4,[0]);
-   const virtual=(slot,...args)=>world.invokeNativeTextureSurfaceVirtual===undefined?textures.invoke(texture,textureRecord.field0,slot,...args):call('invokeNativeTextureSurfaceVirtual',texture,textureRecord.field0,slot,...args);
-   const buffer=virtual(4),s=record(surface,0x20,[0]);
+   const p=record(pen,64,[0x10,0x30]),texture=p.field10,buffer=textureVirtual(texture,4),s=record(surface,0x20,[0]);
    const stride=s.field0?.address===0x5aa34c?s.field1c:call('invokeNativeCircleTextureSurfaceVirtual',surface,s.field0,0x10);
-   outStride.field0=(virtual(0x10)-Math.trunc(stride/3))|0;
+   outStride.field0=(textureVirtual(texture,0x10)-Math.trunc(stride/3))|0;
    const extent=(p.fieldc+size)|0;
-   // The rectangle virtual returns its output argument; other results are projected.
-   const bounds=()=>{const r=virtual(0xc,output);return r===output?output:record(r,16);};
+   const bounds=()=>record(textureVirtual(texture,0xc,output),16);
    let r=bounds(),x=half(((r.field8-r.field0)|0)-extent|0);r=bounds();
    let y=half(((r.fieldc-r.field4)|0)-extent|0);
    const anglePointer=p.field30;
@@ -46,7 +43,7 @@ export function createNativeCircleTexture(world){
      }
     }
    }
-   const offset=(Math.imul(virtual(0x10),y)+x)|0;
+   const offset=(Math.imul(textureVirtual(texture,0x10),y)+x)|0;
    const owner=nativeRuntimeMemoryFor(buffer);if(!owner)fail('actual texture pixels');
    const result=owner.bytes(buffer,offset);memory.releaseStackStorage(stack);return result;
   }catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(stack);throw error;}

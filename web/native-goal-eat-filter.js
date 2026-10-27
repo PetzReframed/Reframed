@@ -7,6 +7,7 @@ import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtual
 import {createNativePetGoalTargetReadiness} from './native-pet-goal-target-readiness.js';
 import {createNativePersonalityGoalScoring} from './native-personality-goal-scoring.js';
 import {createNativePetFoodSelection} from './native-pet-food-selection.js';
+import {createNativePetFoodPreference} from './native-pet-food-preference.js';
 import {nativePetTokenArray} from './native-pet-manager-storage.js';
 import {createNativePetGoalTargetPredicate} from './native-pet-goal-target-predicate.js';
 
@@ -23,6 +24,7 @@ export function createNativeGoalEatFilter(world){
   if(known(table)){
    if(slot===0x798)return createNativePetGoalTargetPredicate(world).invoke(actor,table,slot,...args);
    if(slot===0x4e0)return createNativePetFoodSelection(world).invoke(actor,table,slot,...args);
+   if(slot===0x4dc)return createNativePetFoodPreference(world).invoke(actor,table,slot,...args); //4fea20 MeetFoodFinickinessRequirement (53c529)
    if(slot===0x72c)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
    if(slot===0x7f0||slot===0x7f4)return createNativePetGoalTargetReadiness(world).invoke(actor,table,slot,...args);
   }
@@ -84,5 +86,5 @@ export function createNativeGoalEatFilter(world){
    return finish(Math.trunc(((Math.trunc(relationship/3)+50)|0)*multiplier)|0);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(data)data.field0=0x5b6888;for(const r of active.reverse())links.destroy(r,0);heap.releaseStackStorage(raw);}throw error;}
  }
- return{filter};
+ return{filter,child};
 }

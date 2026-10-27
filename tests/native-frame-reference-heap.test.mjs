@@ -137,9 +137,10 @@ function projectedStates(sourceMemory){
  return{heap,sourceViews,source,destination};
 }
 
-test('custom prototype has traps preserve property-by-property observation rather than preflight reads',()=>{
+// Record fields resolve through the record's prototype, so the observer wraps it.
+test('custom prototype traps preserve property-by-property observation rather than preflight reads',()=>{
  const f=projectedStates(),seen=[];
- Object.setPrototypeOf(f.source,new Proxy({},{has(_target,key){seen.push([key,f.destination.field0]);return false;}}));
+ Object.setPrototypeOf(f.source,new Proxy(Object.getPrototypeOf(f.source),{get(target,key,receiver){if(typeof key==='string')seen.push([key,f.destination.field0]);return Reflect.get(target,key,receiver);}}));
  assert.equal(tryCopyNativeHeapRecordDwords(f.destination,0,f.source,0,57),false);assert.deepEqual(seen,[]);
  copyNativeBallStateRaw(f.destination,0,f.source,0,{});
  assert.equal(seen.length,78);assert.deepEqual(seen.slice(0,2),[['field0',91],['field4',17]]);

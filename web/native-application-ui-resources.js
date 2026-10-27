@@ -11,9 +11,11 @@ export const NATIVE_APPLICATION_UI_INVENTORY=Object.freeze([
  {kind:'5',name:'163',offset:8277640,size:570,sha256:'12d8c0f05f1c26bf54666299e5425b8c2abd9bce7cbf0b20d7ebcd8fc92503d2'},
  {kind:'5',name:'164',offset:8280904,size:1256,sha256:'f58dbb0a82beeb72b9a28285b30ed100a6acefce1832347fa2971bb5235cb2b5'},
  {kind:'5',name:'177',offset:8278704,size:2194,sha256:'fccd8c71ad88f85f09f6e1554264b169a38084ddcf4a2c88b4f7b80d2d823f28'},
- {kind:'2',name:'511',offset:5267184,size:259606,sha256:'01419dcd9135567c8bdfc9acf60db3bc93e6ffd758eaf0729262decfb8de5d0e'}
+ {kind:'2',name:'511',offset:5267184,size:259606,sha256:'01419dcd9135567c8bdfc9acf60db3bc93e6ffd758eaf0729262decfb8de5d0e'},
+ // v4: WarnErr dialog 176 for the Adoption Center slot messages (401b40/401a80).
+ {kind:'5',name:'176',offset:8294152,size:766,sha256:'c90027498664b03d370a52982167502e960c9850ca7fd530160c40564d5421d8'}
 ].map(Object.freeze));
-const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8});
+const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8,'petz-native-application-ui-v4':9});
 export async function createNativeApplicationUiResources({payload,module,memory=null}){
  const fail=detail=>{throw Error(`Native application UI requires ${detail}.`);};
  if(!module||!UI_FORMAT_COUNTS[payload?.format]||payload.source!=='Petz 5.exe'||payload.sourceSha256!=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'||payload.resources?.length!==UI_FORMAT_COUNTS[payload.format])fail('verified original resources and application module');

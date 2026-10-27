@@ -1,5 +1,6 @@
 import { createNativeResourceModuleRegistry, registerNativeResourceModules } from './native-texture-resources.js';
 import { createBorrowedNativeResourceLibrary } from './native-resource-library.js';
+import { decodeNativeBase64, nativeEncodedLength } from './native-base64.js';
 
 export function createFixedNativeResourceProvider({inventory,scope,label,endpoint,maxResourceBytes=4*1024*1024}) {
 const fail = message => { throw new Error(`${label}: ${message}.`); };
@@ -28,13 +29,10 @@ async function fromPayload({payload, moduleRegistry = createNativeResourceModule
       if (Object.keys(metadata).some(k=>source[k]!==metadata[k])) fail('resource inventory mismatch');
       total+=source.size; count++;
       if (source.size>maxResourceBytes || total>16*1024*1024 || count>768) fail('resource budget exceeded');
-      // Avoid a repeated capture-sized group: original large SPRs exceed the
-      // engine's regexp backtracking stack. Length and the canonical roundtrip
-      // below still enforce quartet shape, padding position and unused bits.
-      if (typeof source.encoded!=='string' || source.encoded.length!==4*Math.ceil(source.size/3) || !/^[A-Za-z0-9+/]*={0,2}$/.test(source.encoded)) fail('invalid bounded base64');
-      const text=atob(source.encoded);
-      if (text.length!==source.size || btoa(text)!==source.encoded) fail('noncanonical base64');
-      const bytes=Uint8Array.from(text,c=>c.charCodeAt(0));
+      if (nativeEncodedLength(source.encoded)!==4*Math.ceil(source.size/3)) fail('invalid bounded base64');
+      const bytes=decodeNativeBase64(source.encoded,source.size);
+      if (bytes==='shape') fail('invalid bounded base64');
+      if (typeof bytes==='string') fail('noncanonical base64');
       if (await digest(bytes)!==metadata.sha256) fail('resource SHA-256 mismatch');
       signal?.throwIfAborted();
       resources.push({metadata:Object.freeze({...metadata,container:expected.container}),bytes});

@@ -17,7 +17,7 @@ const productionStackNames=[...readFileSync(new URL('../web/browser-native-appli
 // relationship or trait is assigned; the run stops at conception or a boundary.
 // The session launches one day after the saved one, so native launch-day aging
 // matures Pouncer (age 27 -> 33); Pet+48c requires age >= 30 to conceive.
-const updates=Number(process.env.PETZ_NATURAL_MATING_UPDATES??4000),stepMs=Number(process.env.PETZ_NATURAL_MATING_STEP_MS??100);
+const updates=Number(process.env.PETZ_NATURAL_MATING_UPDATES??12000),stepMs=Number(process.env.PETZ_NATURAL_MATING_STEP_MS??100);
 // pair names the saved files; the primary is the male and the companion the female.
 async function observe(context,{primaryName,companionName,primaryBreed=null,primaryDefinitionPath=null,constructBanner=false,allowMissingSounds=false,companionBreed='Siamese',companionDefinitionPath=undefined}){let outcome=null;
  const filePattern=new RegExp(String.raw`^\\Adopted Petz\\(?:${primaryName}|${companionName})\.pet$`);

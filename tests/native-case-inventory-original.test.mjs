@@ -94,10 +94,13 @@ test('Case inventory places Jingle Ball and a food bowl in the Family Room and t
  assert.ok(s.field148<480,'the drop point is clear of the Case');mouse(480,400,1,0);frame();mouse(480,400,0,1);frame();mouse(480,400,0,0);for(let i=0;i<5;i++)frame();
  assert.ok(scene().includes(placed),'the bowl dropped in the room stays there');assert.notEqual(placed.execution.field3c38,cursor);
  assert.equal(s.field3dcc,count+1);assert.equal(outstanding(),before+1);
- // Music Box is a Case default whose toy class the port does not build: its
- // Case module offers only GetLoadInfo/GetFilmstrip, so the press loads nothing.
- const inert=visible(rows().indexOf('\\Resource\\Toyz\\Music Box.toy')),known=scene().length;
- assert.equal(press(inert,'Toyz/Music Box.toy'),undefined);assert.equal(scene().length,known);assert.equal(timer(inert),0);
+ // The Music Box default row now builds the module's own ToySprite: the Family Room
+ // toy platform (listed before the Case thumbnails) carries the whole module.
+ mouse(480,400,0,0);frame();
+ const musicRow=visible(rows().indexOf('\\Resource\\Toyz\\Music Box.toy')),box=press(musicRow,'Toyz/Music Box.toy');
+ assert.ok(box,'pressing the Music Box row adds a Music Box');assert.equal(nativeFamilyRoomToyKind(box.execution.field0),'musicbox');assert.equal(box.execution.field3c38,cursor);
+ mouse(480,400,1,0);frame();mouse(480,400,0,1);frame();mouse(480,400,0,0);for(let i=0;i<5;i++)frame();
+ assert.ok(scene().includes(box),'the Music Box dropped in the room stays there');
 }}));
 
 // Bone, Stick, Milk Bottle and Tug Toy keep EdibleSprite's RunClicksGrabbed 4ec6b0

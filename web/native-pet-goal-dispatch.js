@@ -92,6 +92,7 @@ import { createNativeStackReset } from "./native-stack-reset.js";
 import { createNativePetState } from "./native-pet-state.js";
 import { getNativeGoalRegistry, getNativePlanRegistry } from "./native-behavior-registry.js";
 import {createNativePlushBehavior,isNativePlushBehaviorTable} from './native-plush-behavior.js';
+import {createNativeMusicBoxBehavior,isNativeMusicBoxBehaviorTable} from './native-music-box-behavior.js';
 import {createNativePlanGoToOpenFullscreenArea} from './native-plan-go-to-open-fullscreen-area.js';
 import {createNativePlanDefendToy} from './native-plan-defend-toy.js';
 import {createNativePlanScarePet} from './native-plan-scare-pet.js';
@@ -272,6 +273,7 @@ export function createNativePetGoalDispatch(world) {
       return;
     }
     if(isNativePlushBehaviorTable(descriptor.field0))return createNativePlushBehavior(world).executeGoal(descriptor,owner,token,{ownerVirtual,managerVirtual,toyVirtual:(toy,table,slot,...args)=>createNativeToyUpdateVirtuals(world)(toy,table,slot,...args)}); //Catz/Dogz/Parrot Plush module goals; Execute calls the target toy's +1ec
+    if(isNativeMusicBoxBehaviorTable(descriptor.field0))return yield* createNativeMusicBoxBehavior(world).executeGoalTask(descriptor,owner,token,{managerVirtual,toyVirtual:(toy,table,slot,...args)=>createNativeToyUpdateVirtuals(world)(toy,table,slot,...args)}); //Music Box goal 2b10; Respond and +1ec
     if(address(descriptor.field0)===0x5be308)return yield* executePlanTask(createNativeGoalCircleTogether(world),owner,token);
     if(address(descriptor.field0)===0x5be8bc)return yield* executePlanTask(createNativeGoalSleepwalk(world),owner,token);
     if(address(descriptor.field0)===0x5be63c)return yield* executePlanTask(createNativeGoalMate(world),owner,token);
@@ -626,6 +628,7 @@ export function createNativePetGoalDispatch(world) {
     if (descriptor === null) return;
     if (descriptor === undefined) throw new Error(`Native plan registry read outside initialized storage: ${mapped}.`);
     if(isNativePlushBehaviorTable(descriptor.field0))return yield* createNativePlushBehavior(world).executePlanTask(descriptor,owner,plan); //Plush module plans
+    if(isNativeMusicBoxBehaviorTable(descriptor.field0))return yield* createNativeMusicBoxBehavior(world).executePlanTask(descriptor,owner,plan); //MusicBox_plan 35f0
     if(address(descriptor.field0)===0x5bed88)return yield* createNativePlanMate(world).executeTask(owner,plan);
     if(address(descriptor.field0)===0x5beb18)return yield* executePlanTask(createNativePlanCircleTogether(world),owner,plan);
     if(address(descriptor.field0)===0x5beac8)return yield* executePlanTask(createNativePlanDropZone(world),owner,plan);

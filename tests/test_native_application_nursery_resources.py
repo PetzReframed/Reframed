@@ -29,7 +29,7 @@ class ApplicationNurseryClosureTests(unittest.TestCase):
  def test_both_verified_packets_modules_and_song_join_portable_files(self):
   with TemporaryDirectory() as directory,ExitStack() as stack:
    store=self.fixture(directory,stack);payload=resources.application_startup_payload(store,fonts={'font':'existing'})
-   self.assertEqual(len(payload),24)
+   self.assertEqual(len(payload),25)
    self.assertEqual(payload['nursery']['modules'][0]['container'],'Area/Nursery.env')
    self.assertEqual(payload['enchantedBox']['modules'][0]['container'],'Toyz/Enchanted Box.toy')
    files={row['path']:base64.b64decode(row['encoded']) for row in payload['files']}

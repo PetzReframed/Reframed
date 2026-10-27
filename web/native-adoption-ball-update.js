@@ -11,6 +11,9 @@ import {nativeStackStorage} from './native-stack-storage.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {createNativeToyClassOverrides} from './native-toy-class-overrides.js';
 
+// Static initializer 492b30 (CRT table entry 639630) copies the binary64 pi at 5ab590 into 669760,
+// the direction scale Ball492e80 reads.
+export const createNativeBallStaticGlobals=()=>({global669760:Math.PI});
 const half=value=>((value-(value>>31))|0)>>1;
 const quarter=value=>((value+((value>>31)&3))|0)>>2;
 const midpoint=(a,b)=>half((a+b)|0);

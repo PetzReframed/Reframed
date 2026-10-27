@@ -1,11 +1,12 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {decodeNativeBase64} from './native-base64.js';
 
 // Installed Windows GDI fonts converted by native_font_resources.py. Both glyph
 // coverage and the device's color-dependent smoothing transfer are owned data;
 // no Canvas font substitution, guessed advances or linear-alpha approximation.
 export function createBrowserFontPlatform({surface,payload}={}){
  const fail=name=>{throw Error(`Browser font platform requires ${name}.`);};
- const decode=text=>Uint8Array.from(atob(text),c=>c.charCodeAt(0));
+ const decode=text=>{const bytes=decodeNativeBase64(text);if(typeof bytes==='string')fail('canonical base64 font data');return bytes;};
  if(payload?.format!=='petz-gdi-font-v1'||typeof surface?.textTarget!=='function'||!Array.isArray(payload.fonts)||!Array.isArray(payload.coverageLevels))fail('converted GDI font packet and owned surface platform');
  const complex=new Set(payload.complexBytes??[]);
  const levels=payload.coverageLevels.slice(),transfer=decode(payload.channelTransfer),levelIndex=new Map(levels.map((v,i)=>[v,i]));
@@ -37,7 +38,8 @@ export function createBrowserFontPlatform({surface,payload}={}){
   if(flags&32&&lines.length!==1)fail('single-line splash without embedded line breaks');
   if(flags&1024){rect.field8=rect.field0+extent(f,lines[0]);rect.fieldc=rect.field4+f.height;return f.height;}
   const target=surface.textTarget(dc),fg=[s.color&255,(s.color>>>8)&255,(s.color>>>16)&255],bg=[s.background&255,(s.background>>>8)&255,(s.background>>>16)&255];
-  const inside=(x,y)=>x>=0&&y>=0&&x<target.width&&y<target.height&&x>=rect.field0&&x<rect.field8&&y>=rect.field4&&y<rect.fieldc;
+  const left=rect.field0,clipTop=rect.field4,right=rect.field8,bottom=rect.fieldc;
+  const inside=(x,y)=>x>=0&&y>=0&&x<target.width&&y<target.height&&x>=left&&x<right&&y>=clipTop&&y<bottom;
   for(let line=0;line<lines.length;line++){
    const chars=lines[line],width=extent(f,chars),top=rect.field4+line*f.height+((flags&4)?Math.trunc((rect.fieldc-rect.field4-f.height)/2):0);let x=(flags&2)?rect.field8-width-f.overhang:(flags&1)?rect.field0+Math.trunc((rect.field8-rect.field0-width-f.overhang)/2):rect.field0;
    if(s.mode===2)for(let yy=top;yy<top+f.height;yy++)for(let xx=x;xx<x+width;xx++)if(inside(xx,yy))target.write(xx,yy,bg);

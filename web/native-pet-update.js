@@ -39,6 +39,9 @@ export function getNativePetUpdateBrainValue(actor, brain, offset, world) {
   return result;
 }
 import { castNativePetUpdateAttachment } from './native-pet-startup-world-references.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {createNativeEdibleToyClicks} from './native-edible-toy-clicks.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 
 // PetSprite::RunUpdate [4d2d90,4d3294). Native receiver is pet+3430;
 // this API accepts the owning actor and keeps all offsets relative to that actor.
@@ -85,6 +88,8 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
       // Held-sprite +18c is AlpoSprite::GetAdjValue (4206c0) for pets, toys, props and the
       // brush alike; social objects reads the live adjective DWORD and keeps unknown classes explicit.
       if(name==='getPetUpdateTargetAdjective'&&args[0]?.execution)return createNativePetSocialObjects(world).actorVirtual(args[0],args[0].execution.field0,0x18c,args[1]);
+      // A carried Milk Bottle, Bone, Stick or Tug Toy is EdibleSprite: its +2f0 is AlignToPet 4ecc30.
+      if(name==='updatePetCarriedSprite'&&['milk','bone','stick','tug'].includes(nativeStarterToyKind(args[0]?.execution?.field0)))return createNativeEdibleToyClicks(world,createNativeToyUpdateVirtuals(world)).alignToPet(args[0],actor,...args.slice(1));
       fail(name);
     }
     const result = world[name](actor, ...args);

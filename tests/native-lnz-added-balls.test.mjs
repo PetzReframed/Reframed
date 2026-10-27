@@ -164,3 +164,12 @@ import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 test('fixTextures visits live shared paint rows at base and interior addresses without copying payload',()=>{
  for(const offset of [0,12]){const{lnz,api}=fixture(1,0),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),base=heap.hostServices.allocateNativePetConstruction(offset+0x120),raw=heap.bytes(base,offset,0x120),data=new DataView(raw.buffer,raw.byteOffset,raw.length);data.setInt32(0x34,0,true);data.setInt32(0xc4,1,true);lnz.field8dc[0].field8={field0:raw,field4:2,field8:2};const before=raw.slice();api.fixTextures(lnz);assert.equal(data.getInt32(0x34,true),-1);assert.equal(data.getInt32(0xc4,true),1);for(let i=0;i<raw.length;i++)if(i<0x34||i>=0x38)assert.equal(raw[i],before[i]);}
 });
+test('texture lookup reads a shared-heap pointer vector through its DWORD slots',()=>{
+ const{lnz,api}=fixture(2,1),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),slots=heap.hostServices.allocateNativePetConstruction(16),texture=heap.hostServices.allocateNativePetConstruction(4);
+ // An LnZ field8cc.field0 read through the shared heap resolves to the raw slot allocation.
+ heap.writePointer(slots,4,texture);lnz.field8cc.field0=slots;
+ lnz.field15110[12]=1;lnz.field8dc[0].field0=0;lnz.field8dc[1].field0=1;
+ api.copy(lnz,0,1);
+ assert.deepEqual(lnz.field8dc.slice(0,3).map(row=>row.field0),[-1,1,1]);
+ lnz.field8dc[0].field0=4;assert.throws(()=>api.fixTextures(lnz),/texture pointers\[4\] backing/);
+});

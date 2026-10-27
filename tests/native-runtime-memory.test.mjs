@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory, nativeRuntimeMemoryFor } from '../web/native-runtime-memory.js';
+import { createNativeRuntimeMemory, nativeRuntimeMemoryFor, nativeRuntimeByteDataView, nativeByteDataView } from '../web/native-runtime-memory.js';
 import { createNativeRawMemory } from '../web/native-raw-memory.js';
 
 const setup = () => createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });
@@ -251,4 +251,18 @@ test('explicitly tokenized or raw-copied temporaries are never released early', 
   const copied = { fieldc: null }; copied.field4 = copied; copied.field8 = copied;
   memory.writePointer(raw, 4, copied); view.setUint32(8, view.getUint32(4, true), true); view.setUint32(4, 0, true);
   memory.writePointer(raw, 4, null); assert.equal(memory.readPointer(raw, 8), copied);
+});
+
+test('owned byte DataViews match checked bytes, keep freed failures and leave unowned storage to callers', () => {
+  const memory = setup(), raw = memory.hostServices.allocateNativePetConstruction(16), interior = memory.bytes(raw, 4, 8);
+  const base = nativeRuntimeByteDataView(raw);
+  assert.deepEqual([base.buffer, base.byteOffset, base.byteLength], [raw.buffer, raw.byteOffset, 16]);
+  assert.equal(nativeRuntimeByteDataView(interior), nativeByteDataView(interior));
+  assert.equal(nativeRuntimeByteDataView(new Uint8Array(4)), null);
+  let calls = 0; const bytes = memory.bytes; memory.bytes = (...args) => { calls++; return bytes(...args); };
+  assert.equal(nativeRuntimeByteDataView(raw).byteLength, 16); assert.equal(calls, 1);
+  memory.bytes = bytes; memory.hostServices.freeNativePetConstruction(raw);
+  assert.throws(() => nativeRuntimeByteDataView(raw), /not been freed/);
+  assert.throws(() => nativeRuntimeByteDataView(interior), /not been freed/);
+  assert.throws(() => memory.readPointer(raw, 0), /not been freed/);
 });

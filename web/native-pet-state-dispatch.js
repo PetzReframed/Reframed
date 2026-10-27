@@ -69,6 +69,7 @@ import {createNativePetStateToss} from './native-pet-state-toss.js';
 import {createNativePetState38} from './native-pet-state38.js';
 import { getNativeActionRegistry } from './native-behavior-registry.js';
 import {createNativePlushBehavior,isNativePlushBehaviorTable} from './native-plush-behavior.js';
+import {createNativeMusicBoxBehavior,isNativeMusicBoxBehaviorTable} from './native-music-box-behavior.js';
 
 // Embedded StateMachine dispatch4d33c0, indexed registry50c100,
 // state0 handler524ac0 and locomotion state3 handler524b80..524ee4.
@@ -161,6 +162,7 @@ export function createNativePetStateDispatch(world) {
     if (descriptor === null) return;
     if (descriptor === undefined) throw new Error(`Native state registry read outside initialized storage: ${index}.`);
     if(isNativePlushBehaviorTable(descriptor.field0))return yield* createNativePlushBehavior(world).executeStateTask(descriptor,owner,enter,exit); //StateCatPlushToyDropSprite
+    if(isNativeMusicBoxBehaviorTable(descriptor.field0))return yield* createNativeMusicBoxBehavior(world).executeStateTask(descriptor,owner,enter,exit); //Music Box state 3e30
     if(descriptor.field0?.address===0x5bf384)return yield* createNativePetStateMate(world).executeTask(owner,enter,exit);
     if(descriptor.field0?.address===0x5bf130)return yield* executeStateTask(createNativePetState8(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf140)return yield* executeStateTask(createNativePetStateTripAndSkid(world),'execute',owner,enter,exit);
@@ -180,6 +182,7 @@ export function createNativePetStateDispatch(world) {
     if(descriptor.field0?.address===0x5bf5fc)return yield* executeStateTask(createNativePetState64(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf614)return yield* executeStateTask(createNativePetState66(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf6b4)return yield* executeStateTask(createNativePetState67(world),'execute',owner,enter,exit);
+    if(descriptor.field0?.address===0x5bf6c4)return yield* executeStateTask(createNativePetState67(world),'execute68',owner,enter,exit); //State68 5787b0
     if(descriptor.field0?.address===0x5bdfdc)return yield* executeStateTask(createNativePetState28(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bdf7c)return yield* executeStateTask(createNativePetState20(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bdfbc)return yield* executeStateTask(createNativePetState26(world),'execute',owner,enter,exit);

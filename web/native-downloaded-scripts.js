@@ -5,6 +5,7 @@ import {createNativeMemoryLoading} from './native-memory-loading.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
 import {createNativeBreedFrameLoading} from './native-breed-frame-loading.js';
 import {createNativeFrameData} from './native-frame-data.js';
+import {resolveNativeStack} from './native-stack-storage.js';
 // LoadDownloadedScripts47d2f0..47d7f4, including its ErrorType catch.
 // Frame maps EBP-40 through EBP+14:52 locals,20 saved bytes,12 incoming.
 const MAGIC='PFM_[V2.001] (c) 1997 PF. Magic, Inc. Lets not talk about me.';
@@ -23,7 +24,8 @@ export function createNativeDownloadedScripts(world){
  function zero(pointer,count){for(let i=0;i<count;i++)put(pointer,i*4,0);}
  function clear(s,base){const count=s[key(base+4)];if(count!==0)zero(s[key(base)],count);}
  function loadFrames(owner,path,library){const old=owner.field17c;if(!nil(old)){frames.destroy(old,1);owner.field17c=null;}owner.field17c=frames.create(owner,path,library);}
- function unload(actor){const s=actor.execution;s.flag3389=0;s.field338c=0;s.field3394=0;resize(s,0x33d4,0);resize(s,0x33e0,0);const ignoredCount=s.field33d8,ignoredBase=s.field33d4;const count=s.field33d8,p=s.field33d4;zero(p,count);clear(s,0x33e0);s.field33f0=0;const bound=s.field339c;s.field3022=0;if(bound>0){resize(s,0x33a0,s.field33bc,32);const count=s.field33a4,source=s.field33b8,destination=s.field33a0;for(let i=0;i<count*8;i++)put(destination,i*4,get(source,i*4));s.field33b0=0;}const resource=s.field3080;if(nil(resource))return;const downloaded=resource.field17c;if(!nil(downloaded)){frames.destroy(downloaded,1);resource.field17c=null;}const scope=new Proxy(world,{get(t,k){if(k==='getFrameDataNode')return(_a,node)=>node;const v=Reflect.get(t,k,t);return typeof v==='function'?v.bind(t):v;}}),resolve=createNativeFrameData(actor,scope);let frame=s.field3084,root=s.field3080;if(nil(resolve.getRealData(root,frame,false)))s.field3084=0;frame=s.field31b8;root=s.field3080;if(nil(resolve.getRealData(root,frame,false)))s.field31b8=s.field3084;}
+ const resolver=actor=>createNativeFrameData(actor,new Proxy(world,{get(t,k){if(k==='getFrameDataNode')return(_a,node)=>node;const v=Reflect.get(t,k,t);return typeof v==='function'?v.bind(t):v;}}));
+ function unload(actor){const s=actor.execution;s.flag3389=0;s.field338c=0;s.field3394=0;resize(s,0x33d4,0);resize(s,0x33e0,0);const ignoredCount=s.field33d8,ignoredBase=s.field33d4;const count=s.field33d8,p=s.field33d4;zero(p,count);clear(s,0x33e0);s.field33f0=0;const bound=s.field339c;s.field3022=0;if(bound>0){resize(s,0x33a0,s.field33bc,32);const count=s.field33a4,source=s.field33b8,destination=s.field33a0;for(let i=0;i<count*8;i++)put(destination,i*4,get(source,i*4));s.field33b0=0;}const resource=s.field3080;if(nil(resource))return;const downloaded=resource.field17c;if(!nil(downloaded)){frames.destroy(downloaded,1);resource.field17c=null;}const resolve=resolver(actor);let frame=s.field3084,root=s.field3080;if(nil(resolve.getRealData(root,frame,false)))s.field3084=0;frame=s.field31b8;root=s.field3080;if(nil(resolve.getRealData(root,frame,false)))s.field31b8=s.field3084;}
  function load(actor,path,withFrames,library){if(typeof path==='string')path=Uint8Array.from([...path.split('\0')[0]].map(c=>c.charCodeAt(0)).concat(0));const h=heap(actor),input=call('getNativeDownloadedScriptsStackBytes',actor,84);if(!(input instanceof Uint8Array)||input.length!==84)throw Error('Native downloaded scripts require84 frame bytes.');const raw=h.registerStackStorage(input),s=actor.execution;h.writePointer(raw,72,path);put(raw,76,withFrames);h.writePointer(raw,80,library);h.writePointer(raw,36,actor);h.writePointer(raw,44,null);let armed=false,pending=false;
  const read=o=>get(raw,o),write=(o,v)=>put(raw,o,v),pointer=o=>h.readPointer(raw,o),store=(o,v)=>h.writePointer(raw,o,v);
  function destroy(p){if(p.field0===NATIVE_RAW_MEMORY_VTABLE)return createNativeMemoryDestruction(world).deleteMemory(p,1);return call('invokeNativeDownloadedScriptMemoryVirtual',p,p.field0,0,1);}
@@ -36,5 +38,20 @@ export function createNativeDownloadedScripts(world){
  length=read(24);let source=pointer(20);const cap=s.field3398;if(length>cap)reserve(s,0x3390,Math.max(length,Math.max((cap*2)|0,1)));const prior=s.field3394;if(length>prior){const count=(length-prior)|0,p=s.field3390;for(let i=0;i<count;i++)put(p,(prior+i)*4,0);}s.field3394=length;write(76,length);const current=s.field3394,requested=current>length?current:read(76);resize(s,0x3390,requested);let destination=s.field3390,remaining=length;store(76,source);for(;;){const old=remaining;remaining=(remaining-1)|0;write(80,remaining);if(old<=0)break;const next=pointer(76),value=get(next,0);put(destination,0,value);destination=heap(destination).bytes(destination,4);store(76,heap(next).bytes(next,4));remaining=read(80);}const tail=heap(source).bytes(source,length*4);if(!compare(tail))wrong(0x3cc,16);const owned=pointer(44);memory.unlock(owned);if(!nil(owned))destroy(owned);h.releaseStackStorage(raw);return s.field338c>0;
  }catch(error){if(!Number.isInteger(error?.nativeCode))throw error;if(pending)call('freeNativePetConstruction',pointer(76));if(!armed){h.releaseStackStorage(raw);throw error;}const object=pointer(44);if(!nil(object))destroy(object);const owner=pointer(36);unload(owner);const state=call('getRawMemoryErrorState'),code=state.code;state.code=0;call('getRawMemoryErrorState').previousCode=code;const restored=pointer(36);h.releaseStackStorage(raw);return restored.execution.field338c>0;}
  }
- return{load,unload,loadFrames};
+ // PopScript's actionDone residency branch 482a29..482b45, reached with +3389 set and no +32ec
+ // snapshot; the caller then writes +3030 = -1. An action still in use, or a current or
+ // reference frame inside the downloaded frames, clears +3388; the first pass only arms it.
+ function completeResidency(actor){
+  const s=actor.execution,index=s.field3030;
+  if(index<0||index>=s.field339c){s.flag3388=0;return;}
+  const ordinary=index<s.field33a4,rows=ordinary?s.field33a0:s.field33ac,row=ordinary?index:(index-100000)|0;
+  if(data(rows).getInt16((row<<5)+0x1a,true)!==0){s.flag3388=0;return;}
+  for(const frame of['field3084','field31b8']){const root=s.field3080,downloaded=root.field17c;if(!nil(downloaded)&&resolver(actor).getRealData(root,s[frame],false)===downloaded){s.flag3388=0;return;}}
+  if(!(Number(s.flag3388)&255)){s.flag3388=1;return;}
+  if(s.field2d64!==0)return; //4098f0 diagnostic only
+  const stack=resolveNativeStack(actor.stackReset,actor.stackReset.activeStack);
+  if(stack.field90>stack.field98)return; //4098f0 diagnostic only
+  unload(actor);
+ }
+ return{load,unload,loadFrames,completeResidency};
 }

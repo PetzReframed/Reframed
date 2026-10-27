@@ -99,12 +99,20 @@ export function createBrowserWindowPlatform(memory){
   }
   w.normal=r;w.dirty=true;showWindow(hwnd,command);if(command===2&&flags===2)w.restoreToMaximized=true;return true;
  }
+ // SetWindowPos with SWP_NOZORDER and only NOSIZE/NOMOVE/NOACTIVATE: the
+ // normal rectangle moves or resizes in place; visibility is unchanged.
+ // https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos
+ function setWindowPos(hwnd,_after,x,y,cx,cy,flags){
+  const w=windows.get(hwnd);if(!w)return false;if(!(flags&4)||(flags&~0x17))fail('SetWindowPos NOZORDER with NOSIZE/NOMOVE/NOACTIVATE');
+  const r=w.normal,left=flags&2?r.left:i32(x),top=flags&2?r.top:i32(y),width=flags&1?r.right-r.left:i32(cx),height=flags&1?r.bottom-r.top:i32(cy);
+  w.normal=rectangle({left,top,right:left+width,bottom:top+height});w.dirty=true;render(w);return true;
+ }
  function invalidate(hwnd){const w=windows.get(hwnd);if(!w)return false;w.dirty=true;return true;}
  // The browser repaints the owned canvas as a whole after a nonempty dirty
  // client intersection. Reached native calls request no background erasure.
  function invalidateRect(hwnd,rect,erase){const w=windows.get(hwnd);if(!w)return false;if(erase!==0&&erase!==false)fail('non-erasing invalidation');if(rect!==null&&rect!==0){const d=data(rect,16),client={};getClientRect(hwnd,client);if(d.getInt32(8,true)<=Math.max(0,d.getInt32(0,true))||d.getInt32(12,true)<=Math.max(0,d.getInt32(4,true))||d.getInt32(0,true)>=client.right||d.getInt32(4,true)>=client.bottom)return true;}return invalidate(hwnd);}
  function updateWindow(hwnd){const w=windows.get(hwnd);if(!w)return false;if(w.dirty){w.dirty=false;try{sync(w.repaint,hwnd);}catch(error){w.dirty=true;throw error;}}return true;}
- const hostServices={isWindowVisible:hwnd=>windows.get(hwnd)?.visible??false,isIconic:hwnd=>windows.get(hwnd)?.showCmd===2,isZoomed:hwnd=>windows.get(hwnd)?.showCmd===3,getWindowPlacement,getWindowRect,setWindowPlacement,showWindow,bringWindowToTop,updateWindow,invalidateRect,clientToScreen,getClientRect,offsetRect,
+ const hostServices={isWindowVisible:hwnd=>windows.get(hwnd)?.visible??false,isIconic:hwnd=>windows.get(hwnd)?.showCmd===2,isZoomed:hwnd=>windows.get(hwnd)?.showCmd===3,getWindowPlacement,getWindowRect,setWindowPlacement,setWindowPos,showWindow,bringWindowToTop,updateWindow,invalidateRect,clientToScreen,getClientRect,offsetRect,
   nativeAreaGetWindowPlacement:getWindowPlacement,nativeAreaGetWindowRect:getWindowRect,nativeAreaSetWindowPlacement:setWindowPlacement,nativeAreaShowWindow:showWindow,nativeAreaUpdateWindow:updateWindow};
  return{bindWindow,unbindWindow:hwnd=>windows.delete(hwnd),invalidate,hostServices};
 }

@@ -5,7 +5,7 @@ import {
 import { createNativeFrameReference } from "./native-frame-reference.js";
 import { createNativeGazeTargets } from "./native-gaze-targets.js";
 import { createNativeSpriteConstruction } from "./native-sprite-construction.js";
-import { nativeActorRetainedView } from "./native-actor-storage.js";
+import { nativeActorRetainedView, nativeActorHasFudgerAlias } from "./native-actor-storage.js";
 
 // Petz 5.exe SHA256: 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // ScriptSprite 47bb50..47bfff, Fudger 469a40..469b0f, vectors
@@ -58,6 +58,9 @@ const embedded = (owner, property) => {
   return record(owner[property], property);
 };
 function alias(owner, property, target, targetProperty) {
+  // Actor storage already provides this exact Fudger alias; both reads below
+  // would return the same live value and the redefinition would be equivalent.
+  if (nativeActorHasFudgerAlias(owner, property, target, targetProperty)) return;
   if (owner[property] !== undefined && target[targetProperty] === undefined) {
     target[targetProperty] = owner[property];
   }

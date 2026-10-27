@@ -36,5 +36,12 @@ export function createBrowserAdoptionDialogGdi(world,{surface,document}){
   for(let y=0;y<height;y++)for(let px=0;px<width;px++){const a=pixels[(y*width+px)*4+3];if(!a)continue;const tx=r.left+px,ty=r.top+y;if(tx<0||ty<0||tx>=target.width||ty>=target.height)continue;const under=target.read(tx,ty);target.write(tx,ty,under.map(v=>Math.round(v*(255-a)/255)));}
   target.commit();return 1;
  }
- return{createFonts,destroyFonts,textWidth,drawBitmap,drawText};
+ // DrawTextA(DT_CALCRECT|DT_WORDBREAK) height for a width: words wrap at spaces,
+ // CR/LF break lines; the line height is the font's ascent plus descent.
+ function textHeight(_hwnd,font,text,width){
+  measure.font=css(font);const m=measure.measureText('Mg'),line=Math.ceil(m.fontBoundingBoxAscent+m.fontBoundingBoxDescent);let lines=0;
+  for(const paragraph of text.split(/\r?\n/)){let current='';for(const word of paragraph.split(' ')){const next=current?current+' '+word:word;if(current&&measure.measureText(next).width>width){lines++;current=word;}else current=next;}lines++;}
+  return Math.imul(lines,line);
+ }
+ return{createFonts,destroyFonts,textWidth,textHeight,drawBitmap,drawText};
 }

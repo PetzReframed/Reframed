@@ -133,9 +133,9 @@ export function createNativeToyPlush(world,invokeVirtual){
  }
  // +1ec PatchDownloadedScripts(pet, script, frames): the pet's slot among the area's pets,
  // four pet gates, a timeGetTime/17 stamp 180 ticks apart, then LoadDownloadedScripts.
- function patch(actor,pet,script,withFrames){
+ function patch(actor,pet,script,withFrames,f=module(actor).fields){ //the Music Box (24c0) passes its own field offsets
   return withVector(vector=>{
-  const s=actor.execution,f=module(actor).fields,list=scene(vector,NATIVE_PET_SCENE_PREDICATE);
+  const s=actor.execution,list=scene(vector,NATIVE_PET_SCENE_PREDICATE);
   let slot=0;if(list.length>0){for(let i=0;i<list.length;i++)if(list[i]===pet)slot=i;if(slot<0||slot>=8)slot=0;}
   const p=pet.execution;
   if(p.field338c>0)return 0;

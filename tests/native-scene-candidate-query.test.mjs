@@ -159,3 +159,12 @@ test('predicate replacement reloads pointer backing while freed captured views s
  f.world.invokeNativeSceneCandidateActorVirtual=(_a,_t,slot)=>{if(slot===0x68)return 0;scene.field110=replacement;f.world.freeNativePetConstruction(raw);return 1;};
  assert.equal(f.ops.query(scene,f.output,f.filter),1);assert.equal(f.heap.readPointer(f.output.field0,0),next);scene.field110=raw;assert.throws(()=>f.ops.query(scene,f.output,f.filter),/not been freed/);
 });
+
+test('basket predicate 5b63e4 asks each candidate +240: only a Basket answers true',()=>{
+ const f=fixture(),pet=actor(),utility=actor(false),kase=actor(false),basket=actor(false);kase.execution.field0=NATIVE_CASE_TABLES.root;basket.execution.field0={address:0x5abcd0};
+ // 4b8550 calls the candidate's +240: Sprite_Bask 4cfdb0 returns 1; the other classes inherit Alpo 4b2670 (0).
+ // The port builds no Basket; its availability byte (+68) comes from the explicit actor hook.
+ f.world.invokeNativeSceneCandidateActorVirtual=(a,_t,slot)=>{assert.equal(a,basket);assert.equal(slot,0x68);return a.execution.flag1c8;};
+ const filter={field0:{address:0x5b63e4},fieldc:0},scene={field110:[pet,utility,kase,basket],field114:4,flag109:0};
+ assert.equal(f.ops.query(scene,f.output,filter,16),1);assert.equal(f.heap.pointerWords(f.output.field0)[0],basket);
+});

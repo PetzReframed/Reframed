@@ -1,0 +1,189 @@
+"""Go To travel between scenes on the production page, with real input.
+
+PETZ_SKIP_PREGAME starts the page in the Adoption Center. The check presses
+the Adoption Center's Go To button (Sprite_Adpt 4dd770 -> Oberon::PickArea
+4cec20), requires the original Go To popup (menu 122 rebuilt by 408db0, row
+states from 409a20, presented through 405b70's TrackPopupMenu) with the
+current scene disabled and the world update held by Shell +554, and chooses
+Family Room (WM_COMMAND 0x2b5c+n -> 4046b0 -> SetAreaByMenuText 409900 ->
+4ceb10). In the Family Room it presses the Case's Go To button (Sprite_Case
+4e17a0 button 3) and returns to the Adoption Center through the fixed
+"Adoption Center" row (command 11000). The page runs in its default worker
+runtime; native state is read where the Application runs (native(page, ...)).
+--runtime main pins the main-thread runtime instead.
+
+--with-pet imports the saved test male cat (a read-only copy of the installed
+file), starts through the original Intro, admits the cat from the Case into the
+Family Room with real input, then travels to the Adoption Center and back,
+reporting where the cat is hosted after each move."""
+import argparse, json, threading, time
+from playwright.sync_api import sync_playwright
+from petz.import_assets import load_project_assets
+from petz.server import handler_for, PetzHTTPServer
+from tests.native_application_context import native, wait_native
+from tests.native_case_admission_browser import admit_native_case_pet
+
+SAVED_PET = 'D:/Others/Petz 5/Adopted Petz/Pouncer.pet'
+# The saved test male cat (registry id 3004): its scene reference (+3b58) names its host.
+PET = """R=>{const {world,manager}=R.owners,area=world.global66a820,name=b=>String.fromCharCode(...b.slice(0,b.indexOf(0)));
+ return manager.actors.slice(0,manager.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004).map(a=>{const h=a.execution.field3b58.fieldc;let host=null;
+  if(h){try{host=name(h.field32a);}catch{host=h.execution?.field0?.address??'actor';}}
+  return{flags:a.execution.field39a8,state:a.execution.field3d04,host,inCurrentArea:h===area};});}"""
+
+AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}"
+SNAPSHOT = "()=>{const s=entryModule.applicationSession.snapshot();return{phase:s.phase,tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
+# Button rectangles: Sprite_Adpt 0x3c60+i*16 (Go To is button 3), Sprite_Case 0x3c74+i*16 (Go To is button 3).
+BUTTON = """(R,C,G,[global,offset])=>{const {world,heap,windows}=R.owners,actor=world[global],shell=world.getShlGlobals(),b=heap.bytes(actor,offset,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();
+ return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"""
+SLOTS = "R=>{const s=R.owners.world.global66aacc.execution;return[s.field3ce4.fieldc!==null,s.field3cf4.fieldc!==null];}"
+ROWS = "()=>[...document.querySelectorAll('[data-native-track-popup] [role=menuitem]')].map(e=>({text:e.textContent,disabled:e.disabled,id:e.dataset.commandId??null}))"
+
+
+def press(page, poll, tick, global_name, offset):
+    point = native(page, BUTTON, [global_name, offset])
+    page.mouse.move(point['x'], point['y']); page.mouse.down()
+    poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 2)
+    page.mouse.up()
+
+
+def arrive(page, poll, tick, destination):
+    until = time.monotonic() + 120
+    while native(page, AREA) != destination:
+        if time.monotonic() > until: raise AssertionError('Scene did not change to ' + destination)
+        state = page.evaluate(SNAPSHOT)
+        if state['error']: raise RuntimeError(state['error'])
+        page.wait_for_timeout(100)
+    poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 20)
+
+
+def travel(page, poll, tick, global_name, offset, destination):
+    press(page, poll, tick, global_name, offset)
+    poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
+    rows = page.evaluate(ROWS)
+    held = native(page, "R=>R.owners.world.getShlGlobals().flag554")
+    frozen = tick(); page.wait_for_timeout(500); frozen_after = tick()
+    page.locator(f'[data-native-track-popup="true"] [role=menuitem]:text-is("{destination}")').click()
+    poll("()=>document.querySelector('[data-native-track-popup=true]')===null")
+    arrive(page, poll, tick, destination)
+    return {'rows': rows, 'shell554WhileOpen': held, 'ticksWhileOpen': frozen_after - frozen,
+            'area': native(page, AREA), 'shell554After': native(page, "R=>R.owners.world.getShlGlobals().flag554"), 'tick': tick()}
+
+
+def run(browser, origin, runtime, with_pet=False):
+    context = browser.new_context(viewport={'width': 1200, 'height': 900})
+    try:
+        page = context.new_page(); errors = []
+        page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
+        page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+        page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+
+        def poll(expression, arg=None, timeout=240):
+            until = time.monotonic() + timeout
+            while time.monotonic() < until:
+                state = page.evaluate(SNAPSHOT)
+                if state['error'] or errors: raise RuntimeError(state['error'] or '\n'.join(errors))
+                if page.evaluate(expression, arg): return
+                page.wait_for_timeout(50)
+            raise AssertionError('Timed out waiting for ' + expression)
+
+        tick = lambda: page.evaluate(SNAPSHOT)['tick']
+        if with_pet:
+            page.locator('input[type=file]').set_input_files(SAVED_PET)
+            page.get_by_role('status').filter(has_text='Pet imported.').wait_for(timeout=30000)
+            page.get_by_role('button', name='Start game', exact=True).click()
+            intro = []
+            until = time.monotonic() + 240
+            while time.monotonic() < until:
+                state = page.evaluate(SNAPSHOT)
+                if state['error'] or errors: raise RuntimeError(state['error'] or '\n'.join(errors))
+                if state['phase'] == 'playing' and state['tick'] >= 20: break
+                dialog = page.locator('[role=dialog]')
+                if dialog.count():
+                    identity = dialog.last.get_attribute('data-native-dialog-id')
+                    if identity is not None and identity not in intro:
+                        intro.append(identity)
+                        for control in ('10001', '10002'):
+                            button = dialog.last.locator(f'[data-native-control-id="{control}"]')
+                            if button.count() and button.is_enabled(): button.click(); break
+                page.wait_for_timeout(100)
+        poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
+        worker = any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers)
+        out = {'runtime': 'worker' if worker else 'main'}
+        if with_pet:
+            out['startArea'] = native(page, AREA)
+            if out['startArea'] != 'Family Room':
+                out['toStartFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            # A pet may walk out through the Door on its own (State 13/15) and
+            # leave the scene; admit it again until it is in the Family Room.
+            admissions, until = 0, time.monotonic() + 300
+            while True:
+                pets = native(page, PET)
+                if len(pets) == 1 and pets[0]['inCurrentArea'] and pets[0]['state'] not in (13, 15, 16): break
+                if time.monotonic() > until: raise AssertionError({'pet': pets, 'area': native(page, AREA), 'admissions': admissions})
+                if not pets and admissions < 3: admit_native_case_pet(page, poll); admissions += 1
+                page.wait_for_timeout(200)
+            out['admissions'] = admissions
+            out['petInFamilyRoom'] = native(page, PET)
+            out['toAdoptionCenter'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Adoption Center')
+            out['petInAdoptionCenter'] = native(page, PET)
+            out['toFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+            poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 40)
+            out['petBackInFamilyRoom'] = native(page, PET)
+            # HidePetz (Area +80) keeps the cat in the Family Room host while the
+            # Adoption Center (+40 false: no MovePetz) is current; MovePetz restores it.
+            assert out['petInAdoptionCenter'][0]['host'] == 'Family Room' and not out['petInAdoptionCenter'][0]['inCurrentArea'], out
+            assert out['petBackInFamilyRoom'][0]['inCurrentArea'], out
+            for key in ('toAdoptionCenter', 'toFamilyRoom'): out[key].pop('rows')
+            assert not errors, errors
+            return out
+        assert native(page, AREA) == 'Adoption Center'
+        out['slotPetsBefore'] = native(page, SLOTS)
+        out['toFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        out['slotPetsAfter'] = native(page, SLOTS)
+        assert out['slotPetsAfter'] == [False, False], out   # KillPetz 4de2b0 on Adoption Center exit
+        first = out['toFamilyRoom']['rows']
+        assert [r['text'] for r in first] == ['Adoption Center', 'Family Room', 'Editor', 'Custom Scenes', 'Desktop', 'www.petz.com', 'Petz Publisher', 'Exit'], first
+        assert first[0]['disabled'] and not first[1]['disabled'], first
+        assert out['toFamilyRoom']['shell554WhileOpen'] == 1 and out['toFamilyRoom']['shell554After'] == 0, out
+        out['toAdoptionCenter'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Adoption Center')
+        back = out['toAdoptionCenter']['rows']
+        assert [r['text'] for r in back] == [r['text'] for r in first], back
+        assert back[1]['disabled'] and not back[0]['disabled'], back
+        # With no adopted pets, a Case slot button goes to the Adoption Center (4e17a0 -> 4ceb10).
+        out['toFamilyRoomAgain'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
+        assert native(page, "R=>R.owners.world.global66aa04") == 0
+        press(page, poll, tick, 'global66ab54', 0x3c74)
+        arrive(page, poll, tick, 'Adoption Center')
+        out['caseSlotButton'] = {'area': native(page, AREA), 'tick': tick()}
+        for key in ('toAdoptionCenter', 'toFamilyRoomAgain'): out[key].pop('rows')
+        assert not errors, errors
+        return out
+    finally:
+        context.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
+    parser.add_argument('--with-pet', action='store_true', help='travel with the saved test male cat in the Family Room')
+    args = parser.parse_args()
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'allowPrototype': True, 'skipPregame': not args.with_pet})
+
+    class Handler(base):
+        def log_message(self, *a): pass
+
+    server = PetzHTTPServer(('127.0.0.1', 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(channel='msedge', headless=True)
+            try:
+                print(json.dumps(run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime, args.with_pet)), flush=True)
+            finally:
+                browser.close()
+    finally:
+        server.shutdown(); server.server_close()
+
+
+if __name__ == '__main__':
+    main()

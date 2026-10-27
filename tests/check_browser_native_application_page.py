@@ -1,13 +1,14 @@
 """Actual page Start/Intro/20 ticks using the prepared bundle and production CSP.
 --skip-pregame serves PETZ_SKIP_PREGAME=true and gives the page no input.
---worker opens ?runtime=worker (the Application runs in a dedicated worker)."""
+--worker opens the default worker runtime; otherwise ?runtime=main.
+--fps N serves PETZ_FPS=N, then checks Options > Frame Rate and switches it live."""
 import json,sys,threading,time
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 
-def main(skip=False,worker=False):
- base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'allowPrototype':True,'skipPregame':skip})
+def main(skip=False,worker=False,fps=None):
+ base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'allowPrototype':True,'skipPregame':skip,'fps':fps or 60})
  class Handler(base):
   def log_message(self,*args):pass
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();origin=f'http://127.0.0.1:{server.server_port}'
@@ -16,7 +17,7 @@ def main(skip=False,worker=False):
    browser=p.chromium.launch(channel='msedge',headless=True)
    try:
     page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(str(e)));page.on('requestfailed',lambda r:(failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
-    response=page.goto(origin+('/?runtime=worker' if worker else '/'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
+    response=page.goto(origin+('/' if worker else '/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
     page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
     if not skip:page.get_by_role('button',name='Start game',exact=True).click()
     else:page.evaluate("()=>{window.seenDialogs=[];new MutationObserver(()=>{for(const d of document.querySelectorAll('[role=dialog]'))if(d.dataset.nativeDialogId&&!seenDialogs.includes(d.dataset.nativeDialogId))seenDialogs.push(d.dataset.nativeDialogId);}).observe(document.body,{childList:true,subtree:true});}")
@@ -48,9 +49,23 @@ def main(skip=False,worker=False):
     assert app['messages']['timers']==0 and not app['messages']['faulted'],app
     assert intro==['2006','2007'],intro;assert not offline,offline;assert not errors,errors;assert not failures,failures
     assert not any(url.endswith('/prototype-app.js') or url.endswith('/simulation-clock.js') for url in requests),requests
+    frame_rate=None
+    if fps:
+     # Port setting: the current rate is checked; another one applies at once and is kept per browser.
+     def rates():
+      page.get_by_role('menubar').get_by_role('menuitem',name='Options',exact=True).click();page.locator('[data-ui-control="menu.options.frame_rate"]').click()
+      return page.locator('[data-port-command="frame-rate"]')
+     items=rates();checked=[items.nth(i).get_attribute('aria-checked') for i in range(items.count())]
+     assert checked==[str(r==fps).lower() for r in (20,40,60)],checked
+     other=20 if fps!=20 else 60;items.nth((20,40,60).index(other)).click()
+     stored=page.evaluate("()=>localStorage.getItem('petz-port.frame-rate')");assert stored==str(other),stored
+     items=rates();assert items.nth((20,40,60).index(other)).get_attribute('aria-checked')=='true';page.keyboard.press('Escape')
+     frame_rate={'default':fps,'switchedTo':other}
     canvas=page.evaluate("()=>{const c=document.querySelector('[role=menubar]').parentElement.querySelector('canvas');const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);return{width:c.width,height:c.height,colors:colors.size};}")
     assert canvas['colors']>1,canvas
-    print(json.dumps({'application':app,'canvas':canvas,'introPages':intro,'offlineRequests':offline,'observedPlayingSeconds':None if playing is None else time.monotonic()-playing,'skipPregame':skip}),flush=True)
+    print(json.dumps({'application':app,'canvas':canvas,'introPages':intro,'offlineRequests':offline,'observedPlayingSeconds':None if playing is None else time.monotonic()-playing,'skipPregame':skip,'frameRate':frame_rate}),flush=True)
    finally:browser.close()
  finally:server.shutdown();server.server_close()
-if __name__=='__main__':main('--skip-pregame' in sys.argv[1:],'--worker' in sys.argv[1:])
+if __name__=='__main__':
+ args=sys.argv[1:];fps=int(args[args.index('--fps')+1]) if '--fps' in args else None
+ main('--skip-pregame' in args,'--worker' in args,fps)

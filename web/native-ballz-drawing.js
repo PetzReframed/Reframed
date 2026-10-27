@@ -4,6 +4,7 @@ import {createNativePetDrawing} from './native-pet-drawing.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {createNativeToyDrawing} from './native-toy-drawing.js';
 import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
 import {createNativeBallzIris} from './native-ballz-iris.js';
@@ -11,7 +12,7 @@ import {createNativeBallzPaint} from './native-ballz-paint.js';
 import {createNativeBallzPen} from './native-ballz-pen.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
 import {createNativeBallzLineDrawing} from './native-ballz-line-drawing.js';
-import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntimeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeCartesianPoseCache,createNativeCartesianPoseState} from './native-cartesian-pose-cache.js';
 import {createNativeHeapFrameGeometry} from './native-heap-frame-geometry.js';
@@ -30,7 +31,7 @@ export function createNativeBallzDrawing(world){
  const call=(n,...a)=>{if(world[n]===undefined&&typeof defaults[n]==='function')return defaults[n](...a);if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const nil=x=>x===null||x===0;
  const bytes=p=>{const m=nativeRuntimeMemoryFor(p);if(!m)fail('shared storage');return m.bytes(p);};
- const data=p=>nativeByteDataView(bytes(p));
+ const data=p=>nativeRuntimeByteDataView(p)??nativeByteDataView(bytes(p));
  const i=(p,o)=>data(p).getInt32(o,true), w=(p,o)=>data(p).getInt16(o,true), b=(p,o)=>data(p).getUint8(o);
  const ptr=(p,o)=>nativeRuntimeMemoryFor(p).readPointer(p,o);
  const set=(p,o,v)=>data(p).setInt32(o,v,true);
@@ -41,7 +42,7 @@ export function createNativeBallzDrawing(world){
   // Index from that address within the allocation, preserving interior offsets.
   return heap.readPointer(owner,heap.bytes(rows).byteOffset-owner.byteOffset+index*16+12);
  };
- const invoke=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0&&table?.address===0x5aa34c)return createNativeSurfaceDestruction(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&['brush','tbox','treat','food','crumb','bowl','hotc','spra','mist'].includes(nativeFamilyRoomToyKind(table)))return createNativeFamilyRoomToyPhases(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&nativeAdoptionBallKind(table)==='plush'){const heap=nativeRuntimeMemoryFor(p),owner=heap.owner(p),rect=createNativeHeapRecordViews(heap,owner).record(heap.bytes(p).byteOffset-heap.bytes(owner).byteOffset+0x140,16);return createNativeToyDrawing(world).invoke(p,table,0x74,rect,rect,...args);}/*a held Plush: DrawStacked 48d230, then its +74 (Alpo Draw)*/if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return createNativePetDrawing(world).invoke(p,table,slot,...args);return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
+ const invoke=(actor,p,slot,...args)=>{const table=ptr(p,0);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0&&table?.address===0x5aa34c)return createNativeSurfaceDestruction(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&['brush','tbox','treat','food','crumb','bowl','hotc','spra','mist','musicbox'].includes(nativeFamilyRoomToyKind(table)))return createNativeFamilyRoomToyPhases(world).invoke(p,table,slot,...args);if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&(nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table)))){const heap=nativeRuntimeMemoryFor(p),owner=heap.owner(p),rect=createNativeHeapRecordViews(heap,owner).record(heap.bytes(p).byteOffset-heap.bytes(owner).byteOffset+0x140,16);return createNativeToyDrawing(world).invoke(p,table,0x74,rect,rect,...args);}/*a held ball, chew, disc, doll, Plush, EdibleSprite or Auto-Rolling Ball: DrawStacked 48d230, then its +74*/if(world.invokeNativeBallzDrawingVirtual===undefined&&slot===0x70&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return createNativePetDrawing(world).invoke(p,table,slot,...args);return call('invokeNativeBallzDrawingVirtual',actor,p,table,slot,...args);};
  function allocate(n){const p=call('allocateNativePetConstruction',n);if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native Ballz drawing allocation failure'),{nativeCode:s.code});}
  const geometry=createNativeHeapFrameGeometry(world).hostServices;
  const scoped=new Proxy(world,{get(t,k){return geometry[k]??Reflect.get(t,k,t);}});
@@ -70,6 +71,7 @@ export function createNativeBallzDrawing(world){
   const stateBytes=bytes(state),pose=createNativeCartesianPoseState(new Uint32Array(stateBytes.buffer,stateBytes.byteOffset,77));
   const frame=world.getNativeBallzDrawingCartesian===undefined?createNativeCartesianPoseCache(actor,scoped).get(ballz,pose):call('getNativeBallzDrawingCartesian',actor,ballz,pose);
   if(bounds.field0>=bounds.field8||bounds.field4>=bounds.fieldc){memory.releaseStackStorage(stack);return;}
+  world.nativeBallzPoseFrames?.observe(actor,ballz,frame,bounds,state,destination); // presentation-only, read-only
   let temporary=null,effect=false,headStarted=false,headCount=0;
   if(b(state,0xe8)){
    tempRect.field0=0;tempRect.field4=bounds.field4;
@@ -123,6 +125,7 @@ export function createNativeBallzDrawing(world){
   if(!nil(temporary))invoke(actor,temporary,0,1);
   memory.releaseStackStorage(stack);
   }catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(stack);throw error;}
+  finally{world.nativeBallzPoseFrames?.drawn(actor);}
  }
  return {draw,restoreClip,hostServices:{drawNativeBallz459140:draw}};
 }

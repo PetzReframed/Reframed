@@ -7,6 +7,9 @@
 // else fails explicitly.
 
 const MARK='$';
+// A worker object passed to the page may observe it (worker canvases record
+// insertion); symbol reads on remote proxies stay local.
+export const REMOTE_ATTACH=Symbol('remote attach');
 function encodeNumber(v){return Number.isNaN(v)?{[MARK]:'n',v:'NaN'}:v===Infinity?{[MARK]:'n',v:'Infinity'}:v===-Infinity?{[MARK]:'n',v:'-Infinity'}:Object.is(v,-0)?{[MARK]:'n',v:'-0'}:v;}
 function decodeNumber(v){return v==='NaN'?NaN:v==='Infinity'?Infinity:v==='-Infinity'?-Infinity:-0;}
 const typedArrays={Uint8Array,Uint8ClampedArray,Int8Array,Uint16Array,Int16Array,Uint32Array,Int32Array,Float32Array,Float64Array};
@@ -27,7 +30,7 @@ export function createBrowserRemoteWorkerObjects({call,canvasFactory=null}){
   if(value===undefined)return {[MARK]:'u'};
   if(value===null||typeof value==='string'||typeof value==='boolean')return value;
   if(typeof value==='number')return encodeNumber(value);
-  const handle=handleOf.get(value);if(handle!==undefined){if(value.__remoteAttach)value.__remoteAttach();return {[MARK]:'h',i:handle};}
+  const handle=handleOf.get(value);if(handle!==undefined){value[REMOTE_ATTACH]?.();return {[MARK]:'h',i:handle};}
   if(typeof value==='function'){let id=functionIds.get(value);if(id===undefined){id=nextFunction++;functionIds.set(value,id);functions.set(id,value);}return {[MARK]:'w',i:id};}
   if(ArrayBuffer.isView(value)&&typedArrays[value.constructor.name]===value.constructor)return encodeTyped(value);
   if(Array.isArray(value))return value.map(encode);
@@ -65,15 +68,17 @@ export function createBrowserRemoteWorkerObjects({call,canvasFactory=null}){
      if(k===Symbol.iterator)return function*(){const length=request({p:id,k:'length'});for(let i=0;i<length;i++)yield request({p:id,k:String(i)});};
      return undefined;
     }
+    // A key once read as a built-in method of this page object stays one (DOM
+    // and storage methods are not replaced), so its stub is reused without a read.
+    let method=methods.get(k);if(method)return method;
     const value=request({p:id,k});
     if(value!==methodMarker)return value;
-    let method=methods.get(k);
-    if(!method){method=function(...args){const self=this===undefined||this===globalThis?id:handleOf.get(this);if(self===undefined)throw TypeError(`Remote method ${k} requires a page receiver.`);return request({c:self,k,g:args.map(encode)});};methods.set(k,method);}
+    {method=function(...args){const self=this===undefined||this===globalThis?id:handleOf.get(this);if(self===undefined)throw TypeError(`Remote method ${k} requires a page receiver.`);return request({c:self,k,g:args.map(encode)});};methods.set(k,method);}
     return method;
    },
-   set(_t,k,value){if(typeof k==='symbol')throw TypeError('Symbol properties cannot be written on page objects.');pending.push({s:id,k,v:encode(value)});schedule();return true;},
+   set(_t,k,value){if(typeof k==='symbol')throw TypeError('Symbol properties cannot be written on page objects.');methods.delete(k);pending.push({s:id,k,v:encode(value)});schedule();return true;},
    has(_t,k){return typeof k==='symbol'?false:request({h:id,k});},
-   deleteProperty(_t,k){pending.push({x:id,k:String(k)});schedule();return true;},
+   deleteProperty(_t,k){methods.delete(String(k));pending.push({x:id,k:String(k)});schedule();return true;},
    ownKeys(){return request({y:id});},
    getOwnPropertyDescriptor(_t,k){return typeof k==='symbol'?undefined:{configurable:true,enumerable:true,writable:true,value:this.get(_t,k)};},
   });

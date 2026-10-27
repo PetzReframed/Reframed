@@ -46,7 +46,10 @@ export function createNativeLnzAddedBalls(world) {
     const total = (signed(lnz.fieldc) + signed(lnz.field8)) | 0;
     const rows = lnz.field8dc;
     const missingTexture = index => {
-      const pointers = record(lnz.field8cc, "texture vector").field0;
+      let pointers = record(lnz.field8cc, "texture vector").field0;
+      // A shared-heap vector pointer resolves to its raw allocation; read its DWORD slots.
+      const heap = nativeRuntimeMemoryFor(pointers);
+      if (heap) pointers = heap.pointerWords(pointers);
       return nil(pointer(slot(pointers, index, "texture pointers", Array)[index]));
     };
     for (let ball = 0; ball < total; ball++) {

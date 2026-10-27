@@ -230,3 +230,37 @@ for(const [name,offset,size,digest,resource,counts] of [
   if(parserOwners.has(section.field17c.field0))parserWorld.freeNativePetConstruction(section.field17c.field0);
   assert.equal(parserOwners.size,0);text.release();
 });
+
+import { createNativeRuntimeMemory } from "../web/native-runtime-memory.js";
+import { createNativeLnzStorage } from "../web/native-lnz-storage.js";
+import { prepareNativeBallzStorage } from "../web/native-ballz-storage.js";
+import { nativeLnzClothingAllocationView } from "../web/native-lnz-clothing-construction.js";
+import { createNativeLnzClothingAttachment } from "../web/native-lnz-clothing-attachment.js";
+test("shared-heap Ballz binding is its decorated allocation through flat attach, detach and 454570",()=>{
+  const h=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),initial=h.diagnostics(),world={...h.hostServices},alloc=n=>world.allocateNativePetConstruction(n);
+  const lnzRaw=alloc(0x1e274),lnz=createNativeLnzStorage(h,lnzRaw);
+  Object.assign(lnz,{field8:20,field10:10,field18:1,fieldffd4:2});lnz.fieldffd8.fill(-1);lnz.fieldffd8.set([3,7]);
+  for(const [i,name] of ["fieldd7d4","fielddfd4","fielde7d4","field1ca70","fieldefd4","field1d270","fieldf7d4"].entries())lnz[name].fill(100+i);
+  for(const row of lnz.field8dc)row.field0=-1;
+  const construction=createNativeLnzClothingConstruction(world),container=nativeLnzClothingAllocationView(alloc(0x218));lnz.field3218=container;
+  const row=construction.appendVector(container,0,"flat"),part=construction.appendVector(row,0xe0,"part");
+  Object.assign(part,{field0:6,field4:20,field8:21,fieldc:22,field10:23,field14:24,field18:5,field1c:1,field20:-1});
+  // 453920 storage: XBallz pointers resolve to this same decorated allocation.
+  const ballz=prepareNativeBallzStorage(h,alloc(0xb220));ballz.fieldc=ballz;ballz.field184=lnz;
+  const frames=[0,1,2,3].map(()=>({field10:5,field130:1}));frames.forEach((frame,i)=>{ballz.field10cc[i]=frame;});
+  const changed=[];world.initAddedBallz=(_actor,node)=>changed.push(["added",node]);world.loadTextures=(_actor,node,clothes)=>changed.push(["textures",node,clothes]);
+  const attachment=createNativeLnzClothingAttachment(null,world);
+  attachment.attach(container,ballz,1);
+  assert.ok(ArrayBuffer.isView(row.fieldc8));assert.equal(row.fieldc8,ballz);
+  assert.deepEqual([lnz.fieldd7d4[6],lnz.field1d270[6],lnz.fieldf7d4[6],container.field18[6]],[20,110,7,1]);
+  assert.equal(attachment.detach(container),ballz);
+  assert.deepEqual([lnz.fieldd7d4[6],lnz.field1d270[6],lnz.fieldf7d4[6],container.field18[6]],[100,105,106,0]);
+  // Without a legacy node-key service, ClothesAddBallzChanged receives the actual XBallz.
+  assert.deepEqual(changed,[["added",ballz],["textures",ballz,true]]);
+  assert.ok(frames.every(frame=>frame.field10===-1&&frame.field130===0));
+  assert.equal(row.fieldc8,null);
+  for(const row of lnz.field8dc)assert.equal(row.field8.field4,0);
+  construction.destroy(container,1);
+  for(const raw of [ballz,lnzRaw])world.freeNativePetConstruction(raw);
+  assert.deepEqual(h.diagnostics(),initial);
+});

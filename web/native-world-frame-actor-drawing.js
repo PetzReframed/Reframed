@@ -74,6 +74,9 @@ export function createNativeWorldFrameActorDrawing(world) {
           combined.field8 = Math.max(combined.field8, dirty.field8); combined.fieldc = Math.max(combined.fieldc, dirty.fieldc);
         }
       }
+      // Presentation-only observer (in-between frames): reads pixels and bounds.
+      const motion = world.nativeFrameMotion;
+      motion?.before(actor, destination, combined);
       if (state.flag13c !== 0) paint(combined);
       else for (let i = 0; i < count(region); i++) {
         const r = at(region, i);
@@ -85,6 +88,7 @@ export function createNativeWorldFrameActorDrawing(world) {
         if (state.field138 !== 0 || equal(clipped, combined)) { paint(combined); break; }
         paint(clipped);
       }
+      motion?.after(actor, destination, combined, bounds);
       virtual(actor, state.field0, 0x50);
       memory.releaseStackStorage(stack);
     } catch (error) {

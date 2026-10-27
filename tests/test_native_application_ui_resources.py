@@ -6,7 +6,7 @@ from petz.native_application_ui_resources import APPLICATION_UI_BUNDLE_FILE,extr
 class ApplicationUiTests(unittest.TestCase):
  def test_original_resources_and_portable_bundle(self):
   if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
-  assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));bundle=extract_application_ui_resources(assets);self.assertEqual([len(b) for b in decode_application_ui_resources(bundle)],[742,96,1648,238,570,1256,2194,259606])
+  assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));bundle=extract_application_ui_resources(assets);self.assertEqual([len(b) for b in decode_application_ui_resources(bundle)],[742,96,1648,238,570,1256,2194,259606,766])
   with tempfile.TemporaryDirectory() as folder:
    Path(folder,APPLICATION_UI_BUNDLE_FILE).write_bytes(bundle)
    self.assertEqual(native_application_ui_sources(SimpleNamespace(root=Path(folder))),native_application_ui_sources(assets))
@@ -34,4 +34,14 @@ class ApplicationUiTests(unittest.TestCase):
    Path(folder,APPLICATION_UI_BUNDLE_FILE).write_bytes(old)
    packet=native_application_ui_sources(SimpleNamespace(root=Path(folder)))
    self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v2',4))
-  self.assertEqual(native_application_ui_sources(assets)['format'],'petz-native-application-ui-v3')
+  self.assertEqual(native_application_ui_sources(assets)['format'],'petz-native-application-ui-v4')
+
+ def test_v3_bundle_remains_exact_eight_resource_packet(self):
+  if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
+  assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));bundle=extract_application_ui_resources(assets)
+  old=bundle[:7]+bytes([3])+bundle[8:len(bundle)-766]
+  self.assertEqual(len(decode_application_ui_resources(old)),8)
+  with tempfile.TemporaryDirectory() as folder:
+   Path(folder,APPLICATION_UI_BUNDLE_FILE).write_bytes(old)
+   packet=native_application_ui_sources(SimpleNamespace(root=Path(folder)))
+   self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v3',8))

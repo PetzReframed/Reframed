@@ -239,7 +239,7 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
    const image=display.context.createImageData(endX-startX,endY-startY),rgba=image.data;
    if(!(rgba instanceof Uint8ClampedArray)||rgba.length!==(endX-startX)*(endY-startY)*4)throw new TypeError('Canvas did not create matching ImageData.');
    for(let input=0,output=0;input<copy.length;input+=3,output+=4){rgba[output]=copy[input+2];rgba[output+1]=copy[input+1];rgba[output+2]=copy[input];rgba[output+3]=255;}
-   display.context.putImageData(image,x+startX,y+startY);onDisplayWrite(display.context.canvas);
+   display.context.putImageData(image,x+startX,y+startY);onDisplayWrite(display.context.canvas,{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
   }else for(let row=startY;row<endY;row++){
     const dy=y+row,offset=(destination.topDown?dy:destination.height-1-dy)*destination.stride+(x+startX)*channels;
     destinationPixels.set(copy.subarray((row-startY)*rowLength,(row-startY+1)*rowLength),offset);

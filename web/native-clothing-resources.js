@@ -2,6 +2,7 @@ import {
   registerNativeResourceModules, retainNativeResourceModule, releaseNativeResourceModule,
   nativeResourceModuleReferences, validateNativeResourceBitmap,
 } from "./native-texture-resources.js";
+import { decodeNativeBase64, nativeEncodedLength } from "./native-base64.js";
 
 // Preload verified original PE resources and export metadata; never execute DLL
 // bytes. The explicit shared registry preserves CommonRez identity with breed
@@ -41,12 +42,11 @@ function pathKey(value) {
   return parts.filter(part => part !== ".").join("\\").replace(/\\+$/, "").toUpperCase();
 }
 function decodedBytes(encoded, size) {
-  const padding = (3 - size % 3) % 3;
-  if (typeof encoded !== "string" || encoded.length !== 4 * Math.ceil(size / 3) ||
-      !encoded.endsWith("=".repeat(padding)) || /[^A-Za-z0-9+/]/.test(encoded.slice(0,encoded.length-padding))) fail("invalid bounded base64");
-  const text = atob(encoded);
-  if (text.length !== size || btoa(text) !== encoded) fail("noncanonical resource bytes");
-  return Uint8Array.from(text, char => char.charCodeAt(0));
+  if (nativeEncodedLength(encoded) !== 4 * Math.ceil(size / 3)) fail("invalid bounded base64");
+  const bytes = decodeNativeBase64(encoded, size);
+  if (bytes === "shape" || bytes === "size") fail("invalid bounded base64");
+  if (bytes === "noncanonical") fail("noncanonical resource bytes");
+  return bytes;
 }
 const platformRegistries = new WeakMap();
 
@@ -87,7 +87,7 @@ export async function createNativeClothingResourcesFromPayload({payload,clothing
       const metadata=Object.freeze({name:row.name,type,language:row.language,offset:integer(row.offset,0,module.size-size),
         size,sha256:digestText(row.sha256),container:module.container});
       const encoded=row.encoded;
-      if (typeof encoded!=="string" || encoded.length!==4*Math.ceil(size/3)) fail("invalid bounded base64");
+      if (nativeEncodedLength(encoded)!==4*Math.ceil(size/3)) fail("invalid bounded base64");
       return {metadata,encoded};
     });
     if (index===0 && !resources.some(row=>row.metadata.type==="CLZ")) fail("missing original CLZ resources");

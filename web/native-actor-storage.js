@@ -1,4 +1,4 @@
-import { nativeRuntimeMemoryFor, nativeRuntimeByteAccessIsPure, nativeRuntimePointerResolver, NativeRuntimeView } from "./native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimeByteAccessIsPure, NativeRuntimeView } from "./native-runtime-memory.js";
 
 // Storage projections only: no native constructor stores, allocation policy,
 // uninitialized-byte defaults, or resource acquisition happen here.
@@ -33,19 +33,44 @@ const pureBases = new WeakMap();
 // the record's range and width rules and the live pointer-slot lookup.
 // Other spellings, names not yet defined and non-field names reach the
 // fallback below, which applies the same rules. Unlike the former Proxy,
-// `in` reports names that have accessors.
+// `in` reports names that have accessors, and replacing a record's prototype
+// replaces its field accessors.
 const BYTE = 1, WORD = 2, DWORD = 4, UNSIGNED = 12;
-class NativeHeapRecord extends NativeRuntimeView {
+// Receivers that wrap or inherit from a record (a forwarding Proxy, or
+// Object.create(record)) reach its state through this non-enumerable own
+// data property; direct records use the private field.
+const STATE = Symbol("native heap record state");
+class NativeHeapRecordState extends NativeRuntimeView {
   #state; backing;
-  constructor(state, backing) { super(); this.#state = state; this.backing = backing; }
+  constructor(state, backing) { super(); this.#state = state; this.backing = backing; Object.defineProperty(this, STATE, { value: state }); }
   static direct(value) { return typeof value === "object" && value !== null && #state in value ? value.#state : undefined; }
-  // Accessor receivers are records, or objects that inherit from one.
   static of(value) {
-    for (let owner = value; typeof owner === "object" && owner !== null; owner = prototypeOf(owner)) if (#state in owner) return owner.#state;
+    if (typeof value === "object" && value !== null) {
+      if (#state in value) return value.#state;
+      const state = value[STATE];
+      if (state !== undefined) return state;
+    }
     return fail("native heap record receiver");
   }
 }
-const recordState = NativeHeapRecord.direct, stateOf = NativeHeapRecord.of, recordPrototype = NativeHeapRecord.prototype;
+const recordState = NativeHeapRecordState.direct, stateOf = NativeHeapRecordState.of;
+// Field accessors live on a fixed chain of class prototypes, at most
+// FIELDS_PER_LINK on each; the first link is every record's prototype and the
+// last one inherits from the fallback below. A single prototype holding
+// thousands of accessors (or one that had a property deleted) is in V8's
+// dictionary mode, where each field access cost about 100 ns instead of a few.
+// The chain is built once by class extension: linking or deleting later would
+// also turn a prototype into a dictionary. Lookups see the same accessors.
+const FIELD_LINKS = 32, FIELDS_PER_LINK = 1000;
+let FieldLink = class {};
+const fieldLinks = [FieldLink.prototype];
+for (let i = 1; i < FIELD_LINKS; i++) { FieldLink = class extends FieldLink {}; fieldLinks.unshift(FieldLink.prototype); }
+class NativeHeapRecord extends FieldLink {}
+const recordPrototype = NativeHeapRecord.prototype;
+fieldLinks.unshift(recordPrototype);
+// Only the state class's constructor runs; the prototype is recordPrototype.
+const createRecord = (state, backing, target = NativeHeapRecord) => Reflect.construct(NativeHeapRecordState, [state, backing], target);
+let fieldLink = 0, fieldLinkSize = 0;
 // A layout is the record length with its byte, word and unsigned relative
 // offsets. Integer layouts precompute each offset's kind; others keep the sets.
 function kindOf(layout, relative, flag) {
@@ -58,9 +83,11 @@ function read(s, relative, kind) {
   if (kind === BYTE) return s.data.getUint8(absolute);
   if (kind === WORD) return s.data.getInt16(absolute, true);
   if (s.pointers.has(absolute)) {
-    // Base allocations: the access check already established a live owner;
-    // misaligned or out-of-range words take the heap's checked path.
-    if (s.resolve && !(absolute & 3) && !(s.backing.byteOffset & 3) && absolute + 4 <= s.backing.length) return s.resolve(s.data.getUint32(absolute, true));
+    // Base allocation of an unmodified heap: the access check already
+    // established a live owner; misaligned or out-of-range words and replaced
+    // readPointer methods take the heap's public path.
+    const base = s.base;
+    if (base && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(s.backing.byteOffset & 3) && absolute + 4 <= s.backing.length) return base.resolvePointer(s.data.getUint32(absolute, true));
     return s.memory.readPointer(s.backing, absolute);
   }
   return kind === UNSIGNED ? s.data.getUint32(absolute, true) : s.data.getInt32(absolute, true);
@@ -81,7 +108,9 @@ function access(s, property, relative, flag) {
   return kind;
 }
 function defineAccessor(property, relative, flag) {
-  Object.defineProperty(recordPrototype, property, { configurable: true, enumerable: false,
+  if (fieldLinkSize >= FIELDS_PER_LINK && fieldLink < fieldLinks.length - 1) { fieldLink++; fieldLinkSize = 0; }
+  fieldLinkSize++;
+  Object.defineProperty(fieldLinks[fieldLink], property, { configurable: true, enumerable: false,
     get() { const s = stateOf(this); return read(s, relative, access(s, property, relative, flag)); },
     set(value) { const s = stateOf(this); write(s, relative, access(s, property, relative, flag), value); },
   });
@@ -104,7 +133,10 @@ const fallbackTarget = {}, fallback = new Proxy(fallbackTarget, {
     write(s, parsed[0], kind, value); return true;
   },
 });
-Object.setPrototypeOf(recordPrototype, fallback); delete recordPrototype.constructor;
+Object.setPrototypeOf(fieldLinks.at(-1), fallback);
+// record.constructor is Object, as through the fallback target; assigning
+// (not deleting) the class's own constructor keeps the prototype fast.
+for (const link of fieldLinks) link.constructor = Object;
 const plainLayouts = new Map(), layouts = new Map();
 const integers = values => Array.isArray(values) && values.every(Number.isInteger);
 function layoutFor(length, bytes, words, unsigned) {
@@ -123,24 +155,62 @@ function layoutFor(length, bytes, words, unsigned) {
   return layout;
 }
 
+// The 59 Fudgers of an actor (0x1e0 + i*0xb8) are records over the same
+// allocation, and the execution record exposes each of their 46 DWORDs under
+// its absolute name (byte members as flag<absolute>). Those 2,714 aliases are
+// shared accessors on a prototype chain between the execution record and
+// recordPrototype, not own properties: defining them per actor (and again in
+// ScriptSprite construction) dominated actor construction. Each access still
+// reads the actor's own Fudger record, exactly as the former closures did.
+const FUDGER_ALIASES = Symbol("native fudger aliases"), FUDGER_BYTES = [4, 0x34, 0x70, 0x7c];
+const fudgerRecords = new WeakMap(), fudgerAliasNames = new Map();
+let FudgerAliasRecord = NativeHeapRecord;
+const fudgerAliasLinks = [];
+for (let i = 0; i < 3; i++) { FudgerAliasRecord = class extends FudgerAliasRecord {}; fudgerAliasLinks.unshift(FudgerAliasRecord.prototype); }
+const fudgerAliasPrototype = fudgerAliasLinks[0];
+for (const link of fudgerAliasLinks) link.constructor = Object;
+for (let index = 0, count = 0; index < 59; index++) {
+  for (let relative = 0; relative < 0xb8; relative += 4) {
+    const offset = 0x1e0 + index * 0xb8 + relative, target = key(relative);
+    const name = `${FUDGER_BYTES.includes(relative) ? "flag" : "field"}${offset.toString(16)}`;
+    fudgerAliasNames.set(name, [index, target]);
+    Object.defineProperty(fudgerAliasLinks[Math.floor(count++ / 1000)], name, { configurable: true, enumerable: true,
+      get() { return fudgerRecords.get(stateOf(this))[index][target]; },
+      set(value) { fudgerRecords.get(stateOf(this))[index][target] = value; },
+    });
+  }
+}
+// True when owner already reads and writes property as target[targetProperty]
+// through the shared Fudger aliases; redefining it would change nothing.
+export function nativeActorHasFudgerAlias(owner, property, target, targetProperty) {
+  const alias = fudgerAliasNames.get(property), state = recordState(owner);
+  return alias !== undefined && state !== undefined && alias[1] === targetProperty && !ownProperty(owner, property)
+    && prototypeOf(owner) === fudgerAliasPrototype && fudgerRecords.get(state)?.[alias[0]] === target;
+}
+
 export function createNativeHeapRecordViews(memory, allocation) {
-  let bases = pureBases.get(memory), base = bases?.get(allocation);
+  // A heap base allocation shares its projection state; its checked lookup
+  // fails exactly as the byte access below would.
+  let base = NativeRuntimeView.base(memory, allocation), heapBase = base, pureAccess = true;
   if (!base) {
-    const access = memory.createByteAccess ? memory.createByteAccess(allocation) : () => memory.bytes(allocation);
-    const backing = access(), data = new DataView(backing.buffer, backing.byteOffset, backing.byteLength);
-    const pureAccess = nativeRuntimeByteAccessIsPure(access) && nativeRuntimeMemoryFor(backing)===memory;
-    base = { access, backing, data, pureAccess, resolve: pureAccess ? nativeRuntimePointerResolver(memory) : null };
-    if (base.pureAccess && backing === allocation) { if (!bases) pureBases.set(memory, bases = new WeakMap()); bases.set(allocation, base); }
-  } else base.access();
-  const { access, backing, data, pureAccess, resolve } = base;
+    const bases = pureBases.get(memory); base = bases?.get(allocation);
+    if (!base) {
+      const access = memory.createByteAccess ? memory.createByteAccess(allocation) : () => memory.bytes(allocation);
+      const backing = access(), data = new DataView(backing.buffer, backing.byteOffset, backing.byteLength);
+      base = { access, backing, data, pureAccess: nativeRuntimeByteAccessIsPure(access) && nativeRuntimeMemoryFor(backing)===memory };
+      if (base.pureAccess && backing === allocation) { if (!bases) pureBases.set(memory, new WeakMap([[allocation, base]])); else bases.set(allocation, base); }
+    } else base.access();
+    pureAccess = base.pureAccess;
+  }
+  const { access, backing, data } = base;
   const pointers = new Set(), cache = new Map();
-  function record(offset, length, { bytes = [], words = [], unsigned = [] } = {}) {
+  function record(offset, length, { bytes = [], words = [], unsigned = [], [FUDGER_ALIASES]: fudgerAliases = false } = {}) {
     if (offset < 0 || length < 0 || offset + length > backing.length) fail("allocated receiver backing");
     if (cache.has(offset)) return cache.get(offset);
     const layout = layoutFor(length, bytes, words, unsigned);
-    const value = new NativeHeapRecord({ layout, offset, access, data, backing, memory, pointers, pureAccess, resolve }, backing.subarray(offset, offset + length));
+    const value = createRecord({ layout, offset, access, data, backing, memory, pointers, pureAccess, base: heapBase }, backing.subarray(offset, offset + length), fudgerAliases ? FudgerAliasRecord : NativeHeapRecord);
     cache.set(offset, value);
-    if (!NativeRuntimeView.attach(value, memory, allocation)) memory.bindView(value, allocation);
+    if (heapBase && memory.bindView === heapBase.bindView) heapBase.attach(value); else memory.bindView(value, allocation);
     return value;
   }
   // Binding an embedded view must not overwrite the native bytes at its start.
@@ -156,18 +226,18 @@ export function createNativeHeapRecordViews(memory, allocation) {
 // receiver; bytes and lifetime stay live.
 const plainRecords = new WeakMap();
 function plainShape(cached) {
-  const value = cached.record, keys = Reflect.ownKeys(value), backing = keys.length === 1 && Object.getOwnPropertyDescriptor(value, "backing");
+  const value = cached.record, keys = Reflect.ownKeys(value), backing = keys.length === 2 && Object.getOwnPropertyDescriptor(value, "backing");
   return Boolean(backing) && backing.value === cached.backing && backing.writable && backing.enumerable && backing.configurable
     && Object.isExtensible(value) && prototypeOf(value) === recordPrototype;
 }
 export function nativePlainHeapRecord(memory, owner, offset, length, pointers = []) {
-  let layouts = plainRecords.get(owner);
-  const layout = pointers.length ? `${offset}:${length}:${pointers}` : `${offset}:${length}`, cached = layouts?.get(layout);
+  let layouts = plainRecords.get(owner)?.get(offset);
+  const layout = pointers.length ? `${length}:${pointers}` : length, cached = layouts?.get(layout);
   if (cached && cached.slots.size === cached.size && plainShape(cached)) return cached.record;
   const views = createNativeHeapRecordViews(memory, owner);
   for (const p of pointers) views.pointers.add(offset + p);
   const record = views.record(offset, length);
-  if (!layouts) plainRecords.set(owner, layouts = new Map());
+  if (!layouts) { const offsets = plainRecords.get(owner) ?? new Map(); plainRecords.set(owner, offsets); offsets.set(offset, layouts = new Map()); }
   layouts.set(layout, { record, slots: views.pointers, size: views.pointers.size, backing: record.backing });
   return record;
 }
@@ -183,7 +253,11 @@ export function nativeActorStorageExecution(actor) {
 }
 // Direct fields are neither own (aliased or embedded) properties, inherited
 // Object.prototype names, nor shadowed through a replaced prototype.
-const directName = (value, name) => !ownProperty(value, name) && !(name in fallbackTarget) && prototypeOf(value) === recordPrototype;
+const directName = (value, name) => {
+  if (ownProperty(value, name) || name in fallbackTarget) return false;
+  const prototype = prototypeOf(value);
+  return prototype === recordPrototype || (prototype === fudgerAliasPrototype && !fudgerAliasNames.has(name));
+};
 export function nativeHeapRecordHasDirectFields(value, names, scalar = false) {
   const info = recordState(value); if (!info) return false;
   for (const name of names) {
@@ -318,7 +392,7 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
     }
   }
   const execution = record(0, lengths[kind], { words: [0x3692, 0x3694, 0x39b0, 0x39b2, 0x3e16, 0x4900, 0x4902],
-    unsigned: kind === "pet" ? [0x3d38, 0x3d3c] : [] });
+    unsigned: kind === "pet" ? [0x3d38, 0x3d3c] : [], [FUDGER_ALIASES]: kind !== "sprite" });
   const actor = { execution, fudgers: {}, stackReset: {} };
   embed(execution, "field2c", backing.subarray(0x2c, 0x130));
   memory.bindView(actor, allocation);
@@ -333,14 +407,13 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
   else {
     const unsigned = [0x28, 0x2c, 0x38, 0x3c, 0x40, 0x44, 0x48, 0x4c, 0x50, 0x54,
       0x58, 0x5c, 0x60, 0x64, 0x88, 0x8c, 0x90, 0x94, 0xa0, 0xa4, 0xb0, 0xb4];
+    const fudgers = [];
     for (let i = 0; i < 59; i++) {
       const offset = 0x1e0 + i * 0xb8;
-      const fudger = record(offset, 0xb8, { bytes: [4, 0x34, 0x70, 0x7c], unsigned });
-      actor.fudgers[`0x${offset.toString(16)}`] = fudger;
-      for (let relative = 0; relative < 0xb8; relative += 4) {
-        alias(execution, `${[4, 0x34, 0x70, 0x7c].includes(relative) ? "flag" : "field"}${(offset + relative).toString(16)}`, fudger, key(relative));
-      }
+      const fudger = record(offset, 0xb8, { bytes: FUDGER_BYTES, unsigned });
+      actor.fudgers[`0x${offset.toString(16)}`] = fudger; fudgers.push(fudger);
     }
+    fudgerRecords.set(recordState(execution), fudgers);
     for (const offset of [0x3074, 0x32f0, 0x3300, 0x3314, 0x3324, 0x3334, 0x3344, 0x3358, 0x3368, 0x3378]) member(offset);
     for (const [name, offset] of [["normalActions", 0x33a0], ["specialActions", 0x33ac],
       ["baseActions", 0x33b8], ["transitions", 0x33c8],

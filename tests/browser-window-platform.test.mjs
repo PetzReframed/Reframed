@@ -89,3 +89,9 @@ test('IsWindowVisible retains WS_VISIBLE while minimized and clears on hide/unbi
   f.host.showWindow(hwnd,3);const r={};f.host.getClientRect(hwnd,r);assert.deepEqual(r,{left:0,top:0,right:1024,bottom:768});f.host.getClientRect(hwnd,r);assert.equal(calls,1);
   f.host.showWindow(hwnd,2);limit=900;f.host.showWindow(hwnd,9);f.host.getClientRect(hwnd,r);assert.equal(r.right,896);assert.equal(calls,2);
  });
+test('SetWindowPos moves or resizes the normal rectangle without changing visibility',()=>{
+ const f=fixture();f.host.showWindow(f.hwnd,0);
+ assert.equal(f.host.setWindowPos(f.hwnd,null,40,50,0,0,0x15),true);assert.deepEqual([f.element.style.left,f.element.style.top,f.element.style.width,f.element.style.display],['40px','50px','300px','none']);
+ assert.equal(f.host.setWindowPos(f.hwnd,null,0,0,120,80,0x16),true);assert.deepEqual([f.element.style.left,f.element.style.width,f.element.style.height],['40px','120px','80px']);
+ assert.throws(()=>f.host.setWindowPos(f.hwnd,null,0,0,1,1,0x10),/NOZORDER/);assert.equal(f.host.setWindowPos({},null,0,0,1,1,0x15),false);
+});

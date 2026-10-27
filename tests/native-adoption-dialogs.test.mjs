@@ -79,3 +79,56 @@ test('40fef0 refuses a second modal, otherwise yields the original naming dialog
  assert.deepEqual([ansi(f.world.global658e10),ansi(f.world.global659104),ansi(f.world.global659424)],['Scamp','Alley Cat','Tester']);
  assert.deepEqual(task.next(0),{done:true,value:false});assert.equal(f.shell.field550,0);assert.deepEqual(f.events.at(-1),['fonts','f4']);assert.equal(f.world.global659534,null);
 });
+function alertFixture(count,{height=900,large=0,pictures}={}){
+ const names=Array.from({length:count},(_,i)=>i===1?'Bartholomew Jr':`Pet${i}`),f=fixture({names}),calls=[];
+ Object.assign(f.shell,{field2a0:0,field2a8:height});
+ const registry=f.heap.hostServices.allocateNativePetConstruction(count*16);
+ for(let i=0;i<count;i++){
+  const info=f.heap.hostServices.allocateNativePetConstruction(0x1408);f.heap.writePointer(registry,i*16+12,info);
+  if(pictures?.[i]!==null){const picture=f.heap.hostServices.allocateNativePetConstruction(4);f.heap.writePointer(picture,0,{bitmap:i});f.heap.writePointer(info,0x1404,picture);}
+ }
+ Object.assign(f.world,{global66aa10:registry,global659534:{field0:'f0',field4:'f4',flag8:0,flag9:large},
+  getWindowRect:(h,out)=>{const d=new DataView(out.buffer,out.byteOffset,16);if(h?.id===0x47e){d.setInt32(0,100,true);d.setInt32(8,148,true);}else if(h?.id){d.setInt32(0,h.id,true);d.setInt32(4,500,true);}else{d.setInt32(0,10,true);d.setInt32(4,20,true);d.setInt32(8,510,true);d.setInt32(12,620,true);}return 1;},
+  screenToClient:(_h,p)=>{const d=new DataView(p.buffer,p.byteOffset,8);d.setInt32(4,d.getInt32(4,true)-100,true);return 1;},
+  mapDialogRect:(_h,r)=>{const d=new DataView(r.buffer,r.byteOffset,16);d.setInt32(12,d.getInt32(12,true)*2,true);return 1;},
+  setWindowPos:(h,...a)=>{calls.push(['pos',h?.id??'dialog',...a]);return 1;},showWindow:(h,c)=>{calls.push(['show',h.id,c]);return 1;}});
+ f.world.nativeAdoptionDialogGdi.drawBitmap=(b,_h,dc,id,x,y)=>{calls.push(['draw',b.bitmap,dc,id,x,y]);return 1;};
+ f.controls.set(0x488,'you already have %d Petz right now.');
+ return{...f,calls};
+}
+test('Petz Care Alert 40f1f0 fits names, closes empty rows, formats the count and draws each portrait',()=>{
+ const f=alertFixture(3),h={hwnd:9};
+ assert.equal(f.api.alertProcedure(h,0x30,{font:'dialog'},0),0);assert.deepEqual(f.world.global658f3c,{font:'dialog'});
+ assert.equal(f.api.alertProcedure(h,0x110,0,0),1);
+ assert.deepEqual(f.events.filter(e=>e[0]==='sound'),[['sound',0x13]]);
+ assert.equal(f.world.global658f8c,3);assert.equal(f.world.global658cec,3);
+ // Width 48, "..." costs 12 (textWidth is 4 per character): 14 characters become 9 plus "...".
+ assert.deepEqual([0x47e,0x47f,0x480].map(id=>f.controls.get(id)),['Pet0','Bartholom...','Pet2']);
+ const moved=f.calls.filter(c=>c[0]==='pos'&&c[1]!=='dialog');
+ assert.deepEqual(moved.map(c=>c[1]),[0x48b,1,2,0x48e,0x48f,0x489,0x48a,0x48c,0x48d]);
+ assert.ok(moved.every(c=>c[3]===c[1]&&c[4]===500-100-2*0x43*2&&c[7]===0x15));
+ const hidden=f.calls.filter(c=>c[0]==='show').map(c=>c[1]);
+ assert.deepEqual(hidden,[0x477,0x481,0x478,0x482,0x479,0x483,0x47a,0x484,0x47b,0x485,0x47c,0x486,0x48b,0x48a,0x48f]);
+ assert.deepEqual(f.calls.find(c=>c[1]==='dialog'),['pos','dialog',0,0,0,500,600-0x43*4,0x16]);
+ assert.equal(f.controls.get(0x488),'you already have 3 Petz right now.');
+ f.calls.length=0;assert.equal(f.api.alertProcedure(h,0xf,0,0),1);
+ assert.deepEqual(f.calls,[['draw',0,'dc',0x474,0,0],['draw',1,'dc',0x475,0,0],['draw',2,'dc',0x476,0,0]]);
+ for(const [message,wp,result] of [[0x111,1,1],[0x111,2,0],[0x10,0,0]]){f.events.length=0;assert.equal(f.api.alertProcedure(h,message,wp,0),1);assert.deepEqual(f.events,[['close',result]]);}
+ f.events.length=0;assert.equal(f.api.alertProcedure(h,0x111,0x47e,0),0);assert.deepEqual(f.events,[]);
+ assert.equal(f.api.resolve(NATIVE_ADOPTION_DIALOGS.alert).procedure,f.api.alertProcedure);
+});
+test('Petz Care Alert limits portraits by screen height and large fonts and uses string 0x1bcd past the limit',()=>{
+ const f=alertFixture(10,{height:0x243,large:1,pictures:{1:null}}),h={hwnd:9};
+ f.api.alertProcedure(h,0x110,0,0);
+ assert.equal(f.world.global658cec,3);assert.equal(f.controls.get(0x488),'#7117');
+ assert.deepEqual(f.calls.filter(c=>c[0]==='show').slice(-2).map(c=>c[1]),[0x489,0x48e]);
+ assert.equal(f.calls.some(c=>c[0]==='show'&&c[1]===0x48b),false);
+ f.calls.length=0;f.api.alertProcedure(h,0xf,0,0);assert.deepEqual(f.calls.map(c=>c[3]),[0x474,0x476]);
+ const g=alertFixture(10,{height:0x2ed});g.api.alertProcedure(h,0x110,0,0);assert.equal(g.world.global658cec,9);
+ assert.equal(g.calls.some(c=>c[0]==='pos'),false);
+});
+test('Petz Care Alert keeps every cell when fewer than three are empty (40f060 divides by three)',()=>{
+ const f=alertFixture(7),h={hwnd:9};f.api.alertProcedure(h,0x110,0,0);
+ assert.equal(f.world.global658cec,7);assert.equal(f.calls.some(c=>c[0]==='pos'),false);
+ assert.deepEqual(f.calls.filter(c=>c[0]==='show').map(c=>c[1]),[0x48b,0x48a,0x48f]);
+});

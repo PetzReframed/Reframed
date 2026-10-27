@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntimeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeCircleTexture} from './native-circle-texture.js';
 import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtuals.js';
@@ -11,7 +11,7 @@ export function createNativeFilledCircle(world){
  const fail=n=>{throw new Error(`Native filled circle requires ${n}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const result=world[name].call(world,...args);if(result?.then)fail(`synchronous ${name}`);return result;};
  const bytes=raw=>{const memory=nativeRuntimeMemoryFor(raw);if(memory)return memory.bytes(raw);if(raw instanceof Uint8Array)return raw;fail('explicit byte storage');};
- const data=raw=>nativeByteDataView(bytes(raw));
+ const data=raw=>nativeRuntimeByteDataView(raw)??nativeByteDataView(bytes(raw));
  const nil=x=>x===null||x===0;
  function record(raw,length,pointers=[]){const memory=nativeRuntimeMemoryFor(raw);if(!memory)fail('actual shared receiver');const owner=memory.owner(raw),offset=memory.bytes(raw).byteOffset-owner.byteOffset;return nativePlainHeapRecord(memory,owner,offset,length,pointers);}
  function global(name,service){const value=world[name];return value===undefined?call(service):value;}

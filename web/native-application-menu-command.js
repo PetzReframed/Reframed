@@ -1,18 +1,45 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-//4046b0 entry and complete Exit arm4049ae..4049d8. Other command bodies
-//remain explicit until recovered; this arm posts WM_CLOSE to the live Shell.
+import {createNativeOberonPickArea} from './native-oberon-pick-area.js';
+import {createNativeOberonInitialization} from './native-oberon-initialization.js';
+import {runNativeTask,isNativeTaskContinuation,failNativeTaskContinuation} from './native-runtime-continuation.js';
+import {createNativeGeneralOptions} from './native-general-options.js';
+import {createNativeScreenSaverOptions} from './native-screen-saver-options.js';
+//4046b0 entry, Exit arms 4049ae..4049d8 (0x4e23 and Go To 0x2b0d), the Go To
+//row range 0x2b5c..13999 (WinMenu::SetAreaByMenuText 409900) and the fixed
+//Go To rows that queue a named scene through 4ceb10. Options > General Options
+//(0x4e2a, DoGeneralDialog 40a890) and Screen Saver Options (0x4e2c, 4b2df0)
+//run as native tasks: their DialogBoxParamA/MessageBox intents suspend this
+//WM_COMMAND like the shell timer's commands, and the arm returns 1 afterwards.
+//Other command bodies remain explicit until recovered; ids outside every arm
+//return 0 as in the original.
+const AREAS=Object.freeze({11000:'Adoption Center',0x2afb:'Editor',0x2b01:'Beach',0x2b02:'Back Yard',0x2b03:'Kitchen',0x2b04:'Family Room',0x2b05:'Wild West',0x2b06:'Arabia',0x2b07:'South Seas',0x2b08:'Snow Scene',0x2b09:'Circus',0x2b0b:'Fullscreen'});
+const UNRECOVERED=new Set([0x4e21,0x2b0c,0x2b0e,0x4e2e,0x4e34,0x4e35,0x4e36,0x4e38,0x4e39,0x4e44,0x4e45,0x4e46,0x4e47,0x4e4c,0x4e4f,0x4e50,0x4e92]);
 export function createNativeApplicationMenuCommand(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native application commands require ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native application commands require synchronous ${name}.`);return value;};
+ const use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
+ function* body(command){
+  if(command>27999&&command<29000)throw Error(`Native application command ${command} (DoPetProfileDialog) is not recovered.`);
+  if(command>0x2b5b&&command<14000){use('setNativeAreaByMenuText409900',(menu,id)=>createNativeOberonPickArea(world).select(menu,id),world.global658868,command);return 1;}
+  if(command>99&&command<0x72)throw Error(`Native application command ${command} (Case +2f0) is not recovered.`);
+  if(command===0x4e23||command===0x2b0d){call('postMessageA',call('getShlGlobals').field540,0x10,0,0);return 1;}
+  const area=AREAS[command];
+  if(area!==undefined){use('requestNativeOberonArea4ceb10',(m,n)=>createNativeOberonInitialization(world).request(m,n),world.global66a810,Uint8Array.from([...area].map(c=>c.charCodeAt(0)).concat(0)));return 1;}
+  if(command===0x4e2a){yield* createNativeGeneralOptions(world).open();return 1;}
+  if(command===0x4e2c){yield* createNativeScreenSaverOptions(world).open();return 1;}
+  if(UNRECOVERED.has(command))throw Error(`Native application command ${command} is not recovered.`);
+  return 0;
+ }
+ function* task(heap,stack,command){
+  try{const handled=yield* body(command);heap.releaseStackStorage(stack);return handled;}
+  catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(stack);throw error;}
+ }
  function dispatch(app,hwnd,command,lParam){
   const heap=nativeRuntimeMemoryFor(app);if(!heap)throw Error('Native application commands require shared Application storage.');
   const bytes=call('getNativeApplicationCommandStackBytes',0x58);if(!(bytes instanceof Uint8Array)||bytes.length!==0x58)throw Error('Native application commands require actual 0x58-byte stack storage.');
-  const stack=heap.registerStackStorage(bytes);
-  try{
-   if(command!==0x4e23)throw Error(`Native application command ${command} is not recovered.`);
-   const target=call('getShlGlobals').field540;
-   call('postMessageA',target,0x10,0,0);
-   heap.releaseStackStorage(stack);return 1;
-  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(stack);throw error;}
+  const stack=heap.registerStackStorage(bytes),result=runNativeTask(task(heap,stack,command));
+  if(!isNativeTaskContinuation(result))return result;
+  try{call('queueNativeApplicationTask',result);}catch(error){failNativeTaskContinuation(result,error);}
+  return 1;
  }
  return{dispatch,hostServices:{nativeApplicationMessage4046b0:dispatch}};
 }

@@ -53,3 +53,10 @@ test('unsupported values fail explicitly',()=>{
  assert.throws(()=>r.take(new Map()),/cannot cross/);
  assert.throws(()=>{r[Symbol('x')]=1;},/Symbol/);
 });
+
+test('a known method is called again without re-reading the property',()=>{
+ const {remote}=pair();let reads=0;
+ const r=remote(new Proxy({f(){return 7;}},{get(t,k){if(k==='f')reads++;return t[k];}}));
+ assert.equal(r.f(),7);assert.equal(reads,2,'first use: property read plus call');
+ assert.equal(r.f(),7);assert.equal(reads,3,'later uses: the call only');
+});

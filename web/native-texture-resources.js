@@ -2,6 +2,7 @@ import {
   createBorrowedNativeResourceLibrary, createNativeResourceLibrary,
   NATIVE_RESOURCE_LIBRARY_SMALL_VTABLE, NATIVE_RESOURCE_LIBRARY_LARGE_VTABLE,
 } from "./native-resource-library.js";
+import { decodeNativeBase64, nativeEncodedLength } from "./native-base64.js";
 
 // Imported resource bytes only. Await acquisition/verification before XLoad.
 // This is NOT an engine world: compose hostServices with the caller's allocator,
@@ -277,7 +278,7 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
       total += length;
       if (total > TOTAL_LIMIT || ++count > 768) fail("packet exceeds resource budget");
       const encoded = resource.encoded;
-      if (typeof encoded !== "string" || encoded.length !== 4 * Math.ceil(length / 3)) {
+      if (nativeEncodedLength(encoded) !== 4 * Math.ceil(length / 3)) {
         fail("invalid bounded base64");
       }
       jobs.push({ module, name, key, encoded, length, sha256: digestText(resource.sha256),
@@ -291,7 +292,7 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
   if (includeStartup) {
     const size = integer(modules[0].size, 1, RESOURCE_LIMIT);
     breedEncoded = object(packet.breedModule).encoded;
-    if (typeof breedEncoded !== "string" || breedEncoded.length !== 4 * Math.ceil(size / 3)) fail("invalid bounded breed module base64");
+    if (nativeEncodedLength(breedEncoded) !== 4 * Math.ceil(size / 3)) fail("invalid bounded breed module base64");
     total += size;
     if (total > TOTAL_LIMIT) fail("packet exceeds resource budget");
     for (const type of ["BHD", "SCP"]) {
@@ -307,29 +308,26 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
   const ownerId = (await sha256(new TextEncoder().encode(filename.toLowerCase()))).slice(0, 16);
   if (`${species}-${ownerId}` !== breedId) fail("breed container identity mismatch");
   if (includeStartup) {
-    const padding = (3 - modules[0].size % 3) % 3;
-    if (!breedEncoded.endsWith("=".repeat(padding)) || /[^A-Za-z0-9+/]/.test(breedEncoded.slice(0, breedEncoded.length - padding))) fail("invalid bounded breed module base64");
-    const decoded = atob(breedEncoded);
-    if (decoded.length !== modules[0].size || btoa(decoded) !== breedEncoded) fail("noncanonical breed module base64");
-    breedModuleBytes = Uint8Array.from(decoded, char => char.charCodeAt(0));
+    breedModuleBytes = decodeNativeBase64(breedEncoded, modules[0].size);
+    if (breedModuleBytes === "shape" || breedModuleBytes === "size") fail("invalid bounded breed module base64");
+    if (breedModuleBytes === "noncanonical") fail("noncanonical breed module base64");
     if (await sha256(breedModuleBytes) !== modules[0].sha256) fail("breed module SHA-256 mismatch");
     signal?.throwIfAborted();
   }
   const resourceRecords = new Map();
   for (const job of jobs) {
     signal?.throwIfAborted();
-    const padding = (3 - job.length % 3) % 3;
-    if (!job.encoded.endsWith("=".repeat(padding)) ||
-        /[^A-Za-z0-9+/]/.test(job.encoded.slice(0, job.encoded.length - padding))) fail("invalid bounded base64");
-    const decoded = atob(job.encoded);
-    if (decoded.length !== job.length || btoa(decoded) !== job.encoded) fail("noncanonical base64 or size mismatch");
-    const bytes = Uint8Array.from(decoded, char => char.charCodeAt(0));
+    const bytes = decodeNativeBase64(job.encoded, job.length);
+    if (bytes === "shape" || bytes === "size") fail("invalid bounded base64");
+    if (bytes === "noncanonical") fail("noncanonical base64 or size mismatch");
     if (await sha256(bytes) !== job.sha256) fail("resource SHA-256 mismatch");
     signal?.throwIfAborted();
     if (job.metadata.type === "BMP") validateNativeResourceBitmap(bytes);
     else if (job.metadata.type === "LNZ") job.lnz = lnzInventory(bytes);
-    if (includeStartup && job.module === modules[0] && bytes.some((value, index) => value !== breedModuleBytes[job.metadata.offset + index])) {
-      fail("breed resource differs from original module bytes");
+    if (includeStartup && job.module === modules[0]) {
+      for (let i = 0, at = job.metadata.offset; i < bytes.length; i++) {
+        if (bytes[i] !== breedModuleBytes[at + i]) fail("breed resource differs from original module bytes");
+      }
     }
     const resource = job.metadata;
     resourceRecords.set(resource, { module: job.module, bytes });

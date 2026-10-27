@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntimeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeBallzLineDrawing} from './native-ballz-line-drawing.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
@@ -12,7 +12,7 @@ export function createNativeBallzPaint(world){
  const fail=n=>{throw new Error(`Native Ballz paint requires ${n}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const r=world[name].call(world,...args);if(r?.then)fail(`synchronous ${name}`);return r;};
  const bytes=p=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');return h.bytes(p);};
- const data=p=>nativeByteDataView(bytes(p));
+ const data=p=>nativeRuntimeByteDataView(p)??nativeByteDataView(bytes(p));
  const i=(p,o)=>data(p).getInt32(o,true),b=(p,o)=>data(p).getUint8(o),ptr=(p,o)=>nativeRuntimeMemoryFor(p).readPointer(p,o),nil=p=>p===null||p===0;
  const view=(p,o,n,pointers=[])=>{const h=nativeRuntimeMemoryFor(p),owner=h.owner(p),at=bytes(p).byteOffset-owner.byteOffset+o;return nativePlainHeapRecord(h,owner,at,n,pointers);};
  const half=n=>((n-(n>>31))|0)>>1;

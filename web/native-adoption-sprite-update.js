@@ -9,7 +9,12 @@ import {createNativeAdoptionGeometry} from './native-adoption-geometry.js';
 import {createNativeAdoptionPetMenu} from './native-adoption-pet-menu.js';
 import {createNativeApplicationNotice} from './native-application-notice.js';
 import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-background-phases.js';
+import {createNativeWarningMessage} from './native-warning-message.js';
+import {createNativeAdoptionDialogs} from './native-adoption-dialogs.js';
 const nil=v=>v===null||v===0;
+// 401b40 and 401220 run inside DoWM_TIMER (6587d0), where both queue a shell
+// request (7 or 6) instead of opening a modal; a yielded modal here fails.
+const deferred=task=>{const step=task.next();if(!step.done)throw Error('Native Adoption sprite update requires the DoWM_TIMER deferral of its slot message.');return step.value;};
 // Sprite_Adpt Host input4dd770..4ddb5b and RunUpdate4ddb70..4ddba3.
 export function createNativeAdoptionSpriteUpdate(world,updateScenePhase){
  const byte=(owner,offset)=>{const heap=nativeRuntimeMemoryFor(owner);if(heap)return heap.bytes(owner,offset,1)[0];const value=owner[`flag${offset.toString(16)}`];if(value===undefined)throw Error('Native adoption sprite update requires byte field');return Number(value)&255;};
@@ -60,12 +65,12 @@ export function createNativeAdoptionSpriteUpdate(world,updateScenePhase){
      s[state(i)]=0;
      if(i<2){
       const target=(i?s.field3cf4:s.field3ce4).fieldc;
-      if(!nil(target))call('showNativeAdoptionOccupiedDialog401b40',0x13,0x1586,0x1589,app(),0x167,0,0,0,0);
+      if(!nil(target)){if(world.showNativeAdoptionOccupiedDialog401b40!==undefined)call('showNativeAdoptionOccupiedDialog401b40',0x13,0x1586,0x1589,app(),0x167,0,0,0,0);else deferred(createNativeWarningMessage(world).warning(0x13,0x1586,0x1589,heap.bytes(app(),0x167,1),0,0,0,0));}
       else if(world.requestNativeAdoptionPet4dddc0===undefined)createNativeAdoptionPetMenu(world).request(actor,i);else call('requestNativeAdoptionPet4dddc0',actor,i);
       virtual(actor,s.field0,0x2a4,stack.record(0x1c,20),0,0,100,0,0);
      }else if(i===2){
       for(i=0;i<2;i++){const target=(i?s.field3cf4:s.field3ce4).fieldc;if(!nil(target)&&!target.execution.flag3e0c)break;}
-      if(i===2){virtual(actor,s.field0,0x2a4,stack.record(0x30,20),0,0,100,0,0);call('showNativeAdoptionEmptyDialog401220',0x14,0x1587,0x1589,0x84a50000,1);}
+      if(i===2){virtual(actor,s.field0,0x2a4,stack.record(0x30,20),0,0,100,0,0);if(world.showNativeAdoptionEmptyDialog401220!==undefined)call('showNativeAdoptionEmptyDialog401220',0x14,0x1587,0x1589,0x84a50000,1);else deferred(createNativeAdoptionDialogs(world).message(0x14,0x1587,0x1589,0x84a50000,1));}
       else{const notice=stack.record(8,20);notice.field0=4;if(world.queueNativeAreaNotice===undefined)createNativeApplicationNotice(world).queue(world.global6587e0,heap.bytes(raw,8,20));else call('queueNativeAreaNotice',world.global6587e0,notice);}
      }else{
       const second=s.field3c94,first=s.field3c98;call('switchNativeAdoptionScene4cec20',world.global66a810,first,second);

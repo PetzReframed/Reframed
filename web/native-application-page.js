@@ -2,11 +2,12 @@ import {createUiAvailability} from './ui-availability.js';
 import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
 import {nativeUnixTime} from './browser-system-time.js';
 import {loadNativeApplicationPayload} from './native-application-loader.js';
+import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 // User activation creates/resumes audio before asynchronous resource preload.
 // The prototype module is never imported by this entry. skipPregame launches on
 // mount without activation, so audio resumes on the first pointer or key input.
-// ?runtime=worker runs the Application in a dedicated worker when the page is
-// cross-origin isolated; otherwise it runs on this thread as before.
+// The Application runs in a dedicated worker when the page is cross-origin
+// isolated; ?runtime=main, or a page without isolation, runs it on this thread.
 export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
  const availability=createUiAvailability(uiConfiguration);
  const doc=root.ownerDocument,view=doc.defaultView;if(!doc||!view)throw Error('Game page requires a DOM owner.');
@@ -17,6 +18,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
  heading.textContent='Petz5Reframed';start.type='button';start.textContent='Start game';status.textContent='Development build. Gameplay is incomplete. Use Save pets to keep changes in this browser.';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  Object.assign(page.style,{maxWidth:'none',padding:'16px',margin:'0'});Object.assign(viewport.style,{overflow:'auto',width:'100%'});Object.assign(workspace.style,{position:'relative',width:'100%',minWidth:'1024px',height:'max(768px, calc(100vh - 150px))',background:'#285b60',overflow:'hidden'});workspace.setAttribute('aria-label','Petz game');viewport.appendChild(workspace);page.append(heading,start,save,closeButton,importButton,fileInput,status,viewport);root.replaceChildren(page);
  let started=false;
+ // Options > Frame Rate (port setting): the player's choice, else PETZ_FPS.
+ const frameRate=createBrowserFrameRateSetting({storage:view.localStorage,defaultFps:uiConfiguration.fps??60});
  let phase='idle',application=null,error=null,audio=null,petStorage=null,storagePromise=null,saving=false,importing=false;
  function controls(){
   availability.apply(start,'toolbar.start',{hidden:started,disabled:phase!=='idle'||importing});
@@ -30,8 +33,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
   if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;phase='loading';start.disabled=true;importButton.disabled=true;status.textContent='Loading game files…';controls();
   try{
    audio=new view.AudioContext();if(automatic===true){const resume=()=>{if(audio.state==='suspended')void audio.resume();};for(const type of ['pointerdown','keydown'])view.addEventListener(type,resume,{once:true,capture:true});}else await audio.resume();
-   const owners={container:workspace,optionStorage:view.localStorage,audioContext:audio,onCloseRequest:request=>closeGame(request),onFailure:failed,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
-   const host=new URLSearchParams(view.location.search).get('runtime')==='worker'?await import('./browser-native-application-host.js'):null;
+   const owners={container:workspace,optionStorage:view.localStorage,audioContext:audio,frameRate,onCloseRequest:request=>closeGame(request),onFailure:failed,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration,...owners});}
    else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload(),storage()]);
     application=await createBrowserNativeApplication({uiConfiguration,payload,petStorage,...owners});}

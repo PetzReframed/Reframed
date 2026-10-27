@@ -40,6 +40,9 @@ import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {createNativeAdjectivePredicate,NATIVE_ADJECTIVE_PREDICATE_TABLE} from './native-adjective-predicate.js';
 import {translateNativePoint490880} from './native-pet-locomotion-case.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 //State1 descriptor5be0f8,504250..504d6a. Recovered entry/exit, ordinary
 //playback and common completion; nontrivial event branches remain explicit.
 //State12 descriptor5bf120,527cd0..5285a0 is the same body with a smaller frame
@@ -56,6 +59,7 @@ export function createNativePetStateAction(world){
     if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(owner,table,slot,...args);
     if([0x2a8,0x274].includes(slot)&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeFamilyRoomToyPhases(world).virtual(owner,table,slot,...args);
     if([0x2a8,0x274].includes(slot)&&isNativeCaseTable(table))return createNativeCasePhases(world).root(owner,table,slot,...args);
+    if([0x2a8,0x274].includes(slot)&&(nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativeToyUpdateVirtuals(world)(owner,table,slot,...args); //each module's +2a8 (or PlayFoleySound 4a8ce0) and +274 (SetUsed 4a88f0, Sprite_Chew 495aa0 or the Plush body)
     if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);
     if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)){
      if(slot===0x84)return world.resetStack===undefined?createNativeStackReset(owner,world).resetStack(...args):call('resetStack',owner,...args);

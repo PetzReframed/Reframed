@@ -47,3 +47,8 @@ test('Case use native failure while filtering retires predicate and owned vector
  f.world.invokeNativeSceneCandidateActorVirtual=()=>{throw failure;};f.world.invokeNativeCasePhaseVirtual=(_a,_t,slot)=>assert.equal(slot,0x2a4);const before=f.heap.diagnostics();
  assert.throws(()=>f.api.used(f.actor),e=>e===failure);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+test('production supplies the 56-byte Case scroll frame (4e4880) the slider drag reaches',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const names=[...readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]=n=>automaticBytes\(n\)/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
+ assert.ok(names.includes('CaseScroll'));
+});

@@ -52,3 +52,8 @@ test('mode2 rejects after age gates and before food search, retaining borrowed r
 test('native scoring failure unwinds temporary owning references and leaves caller references intact',()=>{
  const f=fixture();f.links.assign(f.first,f.food);f.world.evaluateNativeSocialGoalRelationship530b00=()=>{throw Object.assign(Error('native scoring'),{nativeCode:2});};assert.throws(()=>f.run(),/native scoring/);assert.equal(f.first.fieldc,f.food);assert.equal(f.heads.get(f.food).field4,f.first);assert.equal(f.first.field4,f.heads.get(f.food));assert.equal(f.out.field0,-7);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+test('pet +4dc reaches MeetFoodFinickinessRequirement (4fea20) without a captured owner hook',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),pet=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');pet.execution.field0={address:0x5b88c0};
+ const frames=[],world={getNativePetFoodPreferenceStackBytes:n=>{frames.push(n);return new Uint8Array(n);},invokeUnknownNativeGoalCandidateOwnerVirtual:()=>{throw Error('unrouted');}};
+ assert.equal(createNativeGoalEatFilter(world).child(pet,0x4dc,null),false);assert.deepEqual(frames,[160]);assert.equal(heap.stackDiagnostics().frames,0);
+});

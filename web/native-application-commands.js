@@ -3,6 +3,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
 import {createNativeAdoptionAdoptNow} from './native-adoption-adopt-now.js';
+import {createNativeWarningMessage} from './native-warning-message.js';
 import {runNativeTask} from './native-runtime-continuation.js';
 //402fb0..40328d,733bytes; c227d9076459e0720cc1e509c6cad44b3b130078918ff43c15c985a7d81edc05.
 // Copy20-byte commands via4063f0/4064c0, clear ONLY live source count, execute
@@ -58,8 +59,8 @@ export function createNativeApplicationCommands(world){
      case 1:case 2:case 3:invoke(0x405950,app,0x1eab+kind);break;
      case 4:if(world.invokeNativeApplicationCommand===undefined)yield* createNativeAdoptionAdoptNow(world).adopt(global('global66aacc'));else invoke(0x4de7a0,global('global66aacc'));break;
      case 5:optionCommand();break;
-     case 6:invoke(0x4011e0);break;
-     case 7:invoke(0x401a80,0);break;
+     case 6:if(world.invokeNativeApplicationCommand===undefined)yield* createNativeWarningMessage(world).engineError();else invoke(0x4011e0);break;
+     case 7:if(world.invokeNativeApplicationCommand===undefined)yield* createNativeWarningMessage(world).engineWarning(0);else invoke(0x401a80,0);break;
      case 8:case 9:invoke(0x405b70,app,bytes.subarray(offset,offset+20));break;
      case 10:invoke(0x4129f0,argument(8));break;
      case 11:invoke(0x411770,argument(8));break;

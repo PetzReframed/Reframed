@@ -11,7 +11,7 @@ const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;fro
 assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
 test('Family Room toys original bytes share canonical module and leases across repeated provider loads',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),first=await create({payload,moduleRegistry});
- assert.equal(first.diagnostics().sourceBytes,5730050);assert.equal(first.diagnostics().resources,357);
+ assert.equal(first.diagnostics().sourceBytes,6147056);assert.equal(first.diagnostics().resources,370);
  const module=first.modules[0],h=first.hostServices.findResource(module,'CLOC_C1','SPR'),lease=first.hostServices.loadResource(module,h);
  const again=await create({payload,moduleRegistry});assert.equal(again.modules[0],module);
  assert.equal(again.hostServices.findResource(module,'CLOC_C1','SPR'),h);
@@ -25,8 +25,8 @@ test('Family Room toys original bytes share canonical module and leases across r
 });
 
 test('Family Room picture extends the canonical common owner without replacing existing resources or leases',async()=>{
- const moduleRegistry=createNativeResourceModuleRegistry(),row=payload.modules[32],prior=createFixedNativeResourceProvider({inventory:[{...common,resources:[]}],scope:'common-owner',label:'Common owner'}),existing=await prior.fromPayload({payload:{version:1,scope:'common-owner',modules:[{...row,resources:[]}]},moduleRegistry}),provider=await create({payload,moduleRegistry});
- assert.equal(provider.modules[32],existing.modules[0]);const h=existing.hostServices.findResource(existing.modules[0],'PICTURE','BMP'),load=existing.hostServices.loadResource(existing.modules[0],h);assert.deepEqual(Buffer.from(existing.hostServices.lockResource(load)),Buffer.from(row.resources[0].encoded,'base64'));existing.hostServices.freeResource(load);assert.equal(provider.diagnostics().outstandingLoads,0);
+ const moduleRegistry=createNativeResourceModuleRegistry(),row=payload.modules[33],prior=createFixedNativeResourceProvider({inventory:[{...common,resources:[]}],scope:'common-owner',label:'Common owner'}),existing=await prior.fromPayload({payload:{version:1,scope:'common-owner',modules:[{...row,resources:[]}]},moduleRegistry}),provider=await create({payload,moduleRegistry});
+ assert.equal(provider.modules[33],existing.modules[0]);const h=existing.hostServices.findResource(existing.modules[0],'PICTURE','BMP'),load=existing.hostServices.loadResource(existing.modules[0],h);assert.deepEqual(Buffer.from(existing.hostServices.lockResource(load)),Buffer.from(row.resources[0].encoded,'base64'));existing.hostServices.freeResource(load);assert.equal(provider.diagnostics().outstandingLoads,0);
 });
 test('Family Room toys reject altered inventory, resource bounds and executable payloads',async()=>{
  for(const mutate of [p=>p.modules[0].resources[0].type='CODE',p=>p.modules[0].encoded='MZ',p=>p.modules[0].resources.pop(),p=>p.modules[0].resources.find(r=>r.name==='CLOC_C1').size++]){

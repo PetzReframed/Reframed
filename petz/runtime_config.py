@@ -4,7 +4,8 @@ import re
 from pathlib import Path
 
 ENV_PATH = Path(__file__).resolve().parent.parent / '.env'
-KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_ALLOW_PROTOTYPE', 'PETZ_SKIP_PREGAME')
+KEYS = ('PETZ_UI_HIDDEN', 'PETZ_UI_DISABLED', 'PETZ_ALLOW_PROTOTYPE', 'PETZ_SKIP_PREGAME', 'PETZ_FRAME_INTERPOLATION', 'PETZ_FPS')
+FRAME_INTERPOLATION = ('pose', 'translation', 'off')
 
 def load_runtime_config(path=ENV_PATH, environ=None):
     values = {}
@@ -42,6 +43,12 @@ def load_runtime_config(path=ENV_PATH, environ=None):
         if value not in ('true', 'false'):
             raise ValueError(f'{key} must be true or false')
         return value == 'true'
+    interpolation = values.get('PETZ_FRAME_INTERPOLATION', 'pose').lower()
+    if interpolation not in FRAME_INTERPOLATION:
+        raise ValueError('PETZ_FRAME_INTERPOLATION must be pose, translation or off')
+    fps = values.get('PETZ_FPS', '60').strip()
+    if fps not in ('20', '40', '60'):
+        raise ValueError('PETZ_FPS must be 20, 40 or 60')
     return {'hidden': controls('PETZ_UI_HIDDEN'), 'disabled': controls('PETZ_UI_DISABLED'),
             'allowPrototype': boolean('PETZ_ALLOW_PROTOTYPE', 'true'),
-            'skipPregame': boolean('PETZ_SKIP_PREGAME', 'false')}
+            'skipPregame': boolean('PETZ_SKIP_PREGAME', 'false'), 'frameInterpolation': interpolation, 'fps': int(fps)}

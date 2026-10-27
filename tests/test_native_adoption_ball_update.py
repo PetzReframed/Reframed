@@ -77,3 +77,14 @@ class AdoptionBallUpdateEvidence(unittest.TestCase):
                 thunk = module.get_data(pointer - 0x10000000, 6)
                 self.assertEqual(thunk[:2], b'\xff\x25')
                 self.assertEqual(exports[imports[struct.unpack('<I', thunk[2:])[0]].ordinal], target)
+
+    def test_static_initializer_copies_pi_into_the_direction_scale(self):
+        # 492b30 is a CRT initializer-table entry; it copies the binary64 at 5ab590 into 669760,
+        # the scale Ball492e80 reads (four FLD/FMUL sites).
+        exe = pefile.PE(str(Path(os.environ['PETZ_GAME_DIR']) / 'Petz 5.exe'))
+        self.assertEqual(struct.unpack('<3I', exe.get_data(0x63962c - 0x400000, 12)), (0x491720, 0x492b30, 0x492b50))
+        self.assertEqual(exe.get_data(0x492b30 - 0x400000, 23).hex(),
+                         'a190b55a008b0d94b55a00a360976600890d64976600c3')
+        self.assertEqual(struct.unpack('<d', exe.get_data(0x5ab590 - 0x400000, 8))[0], 3.141592653589793)
+        body = exe.get_data(0x492e80 - 0x400000, 569)
+        self.assertEqual(body.count(bytes.fromhex('60976600')), 4)

@@ -5,6 +5,8 @@ import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
 import {createNativeAdoptionGeometry} from './native-adoption-geometry.js';
 import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {createNativeActorRemoval} from './native-actor-removal.js';
 //Adpt AreaGoTo4ddd70, KillPetz4de2b0, Door Reset4e7c60.
 export function createNativeAdoptionAreaSprites(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw new Error(`Native Adoption Area sprites require ${name}.`);const value=world[name].call(world,...args);if(value?.then)throw new Error(`Native Adoption Area sprites require synchronous ${name}.`);return value;};
@@ -16,6 +18,7 @@ export function createNativeAdoptionAreaSprites(world){
    if(slot===0x1f8)return createNativeToySceneMembership(world).refresh(actor);
   }
   if(isNativeAdoptionSpriteTable(table)&&slot===0x1ac)return createNativeAdoptionGeometry(world).update(actor,...args);
+  if(slot===0x6c&&isNativeBreedVtable(table))return createNativeActorRemoval(world).invoke(actor,table,slot,...args); //KillPetz: Pet +6c 4d3cd0
   return call('invokeUnknownNativeAdoptionAreaSpriteVirtual',actor,table,slot,...args);
  }
  function resetDoor(actor){

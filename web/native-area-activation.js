@@ -12,6 +12,8 @@ import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js'
 import {createNativeAreaCaseMovement} from './native-area-case-movement.js';
 import {isNativeLairTable,NATIVE_LAIR_TABLES} from './native-family-room-lair.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {createNativeMusicBox} from './native-music-box.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
@@ -65,6 +67,7 @@ export function createNativeAreaActivation(world){
   if(mouse&&slot===0x468&&world.invokeNativeAreaActivationVirtual===undefined){const h=heap(receiver);return createNativeMouseAreaExit(world).exit(createNativeActorStorage(h,h.owner(receiver),'alpo'));}
   const actor=table===NATIVE_CURSOR_TABLES.root||mouse||table===NATIVE_CASE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||toy||isNativeLairTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||table?.address===0x5bbe20||isNativeFootprintTable(table); //footprints share 4098f0/4b2670/4206c0
   if(actor){
+   if(slot===0x1b0&&nativeFamilyRoomToyKind(table)==='musicbox'){const h=heap(receiver),actor=createNativeActorStorage(h,h.owner(receiver),'alpo');return createNativeMusicBox(world,createNativeToyUpdateVirtuals(world)).invoke(actor,table,slot);} //Music Box 1290 stops its song
    if(slot===0x1b0)return; //4098f0 or Enchanted Box1340 bare RET.
    if(slot===0x10)return Number(pet);
    if(slot===0x1c)return Number(mouse);

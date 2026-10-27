@@ -50,6 +50,12 @@ class NativeLnzAddedBallsTests(unittest.TestCase):
             delta, = struct.unpack("<i", self.read(address + 1, 4))
             self.assertEqual(address + 5 + delta, target)
 
+    def test_texture_lookup_reads_raw_pointer_slots_of_the_vector_allocation(self):
+        # mov edi,[esp+10]; mov edi,[edi+8cc]; cmp dword [edi+ecx*4],0; jne; mov dword [eax],-1
+        # The vector's +0 is a plain DWORD array: a shared-heap pointer resolves
+        # to that allocation, whose slots are read as pointer words.
+        self.assertEqual(self.read(0x46E608, 22), bytes.fromhex("8b7c24108bbfcc080000833c8f007506c700ffffffff"))
+
     def test_zero_count_branch_and_captured_morph_scan(self):
         self.assertEqual(self.read(0x472884, 12), bytes.fromhex("5685c0578bf10f8e82000000"))
         self.assertEqual(self.read(0x472912, 13), bytes.fromhex("8b460cc7860c51010000000000"))

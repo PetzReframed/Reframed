@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativeAdoptionBallConstruction} from '../web/native-adoption-ball-construction.js';
-import {createNativeAdoptionBallUpdate} from '../web/native-adoption-ball-update.js';
+import {createNativeAdoptionBallUpdate,createNativeBallStaticGlobals} from '../web/native-adoption-ball-update.js';
+import {readFileSync} from 'node:fs';
 import {createNativeSharedWorldRouting} from '../web/native-shared-world-routing.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from '../web/native-toy-resource-inventory.js';
 import {NATIVE_AREA_TABLES} from '../web/native-area-construction.js';
@@ -150,4 +151,8 @@ test('Star shared routing honors captured tables and rejects copied or foreign o
  assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,0,{...captured}),/native update owner/);
  assert.throws(()=>world.dispatchWorldSpriteUpdate(actor,host,12,captured),/phase0\/4\/8/);
  assert.throws(()=>world.dispatchWorldSpriteUpdate(fixture('star').actor,host,0,captured),/this world heap/);
+});
+test('static initializer 492b30 gives the ball direction scale binary64 pi in production',()=>{
+ assert.deepEqual(createNativeBallStaticGlobals(),{global669760:Math.PI});
+ assert.match(readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8'),/Object\.assign\(world,createNativeBallStaticGlobals\(\)\);/);
 });

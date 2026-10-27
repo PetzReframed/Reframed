@@ -32,6 +32,7 @@ import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {createNativeToySpawn} from './native-toy-spawn.js';
 import {createNativeFamilyRoomToyInitialization} from './native-family-room-toy-initialization.js';
 import {createNativeFamilyRoomToyPhases} from './native-family-room-toy-phases.js';
+import {createNativeOberonInitialization} from './native-oberon-initialization.js';
 // Case Host history4e4e80..4e4fc2 and run4e2020..4e2083.
 // Input4e17a0 includes native inventory/button interaction. Reached platform
 // dialogs, download casts and manager command consumers remain explicit.
@@ -153,7 +154,7 @@ export function createNativeCasePhases(world,updateScenePhase){
      if(use('compareNativeCaseAreaName',compareAreaName,scene,0x63b2b0)===0){shell().field758=0x20b9;notice(0x40,15,0);continue;}
      const restrictions=scene.field9d4;if(restrictions!==null&&restrictions.flag14)continue;
      if(world.global66aa04!==0){if(s[i===0?'field3d98':'field3da8'].fieldc!==null)call('showNativeCasePetDialog401b40',19,0x1586,0x1589,heap.bytes(call('getNativeCaseGlobals478410'),0x167),0,0,0,0);else{live(0x2d8,i);dirty(i);}}
-     else call('setNativeCaseArea4ceb10',world.global66a810,0x63ac10);
+     else use('setNativeCaseArea4ceb10',(manager,name)=>createNativeOberonInitialization(world).request(manager,name),world.global66a810,Uint8Array.from([...'Adoption Center'].map(c=>c.charCodeAt(0)).concat(0))); //0x63ac10
      sound(actor,s.field0,0x7c);
     }else if(i===2)notice(0x68,5);
     else if(i===3||i===4){const offset=i===3?0x3ca8:0x3cb8,second=read(offset),first=read(offset+4);call('switchNativeCaseScene4cec20',world.global66a810,first,second);sound(actor,s.field0,i===3?0xb8:0xcc);}

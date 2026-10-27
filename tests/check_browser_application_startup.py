@@ -14,7 +14,9 @@ def main():
     parser.add_argument('--updates',type=int,default=0,choices=range(0,1001),metavar='0..1000')
     # Virtual time makes the final display hash independent of host speed.
     parser.add_argument('--virtual-time',action='store_true')
-    arguments=parser.parse_args();update_count=arguments.updates;virtual_time=arguments.virtual_time
+    # --worker runs the same case in a dedicated worker through the page bridge.
+    parser.add_argument('--worker',action='store_true')
+    arguments=parser.parse_args();update_count=arguments.updates;virtual_time=arguments.virtual_time;worker=arguments.worker
     packet = json.dumps(application_startup_payload())
 
     packet = packet.encode('utf-8')
@@ -36,6 +38,8 @@ def main():
             self.send_response(status)
             self.send_header('Content-Type', content_type)
             self.send_header('Content-Length', str(len(body)))
+            self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
+            self.send_header('Cross-Origin-Embedder-Policy', 'require-corp')
             self.end_headers()
             self.wfile.write(body)
     class Server(ThreadingHTTPServer):
@@ -54,21 +58,35 @@ def main():
                 window.startupModule=await import('/tests/browser-application-startup-fixture.mjs');
                 await import('/web/native-renderer-margin-initialization.js');
             }''')
+            if worker:
+                # The worker loads every module before the page goes offline.
+                page.evaluate('''async ()=>{
+                    window.startupBridge=(await import('/web/browser-native-application-host.js')).connectBrowserPageWorker;
+                    window.startupWorker=new Worker('/tests/browser-application-startup-worker.js',{type:'module'});
+                    await new Promise((resolve,reject)=>{startupWorker.onmessage=e=>{if(e.data.k==='ready')resolve();};startupWorker.onerror=e=>reject(Error(e.message));});
+                }''')
             requests=[]
             def block(route):
                 requests.append(route.request.url)
                 route.abort()
             page.context.route('**/*',block)
             page.context.set_offline(True)
-            page.evaluate('''([updateCount,virtualTime])=>{
+            page.evaluate('''([updateCount,virtualTime,worker])=>{
                 window.startupStatus={done:false};
+                if(worker){
+                    const bridge=startupBridge({view:window,worker:startupWorker,roots:{container:document.querySelector('#game'),optionStorage:sessionStorage,audioContext:new AudioContext()},
+                        onMessage:data=>{if(data.k==='done')startupStatus=data.error?{done:true,error:data.error}:{done:true,result:data.result};}});
+                    startupWorker.postMessage({k:'run',buffer:bridge.buffer,roots:bridge.roots,payload:startupPacket,updateCount,virtualTime});
+                    return;
+                }
                 startupModule.runApplicationStartupCase(startupPacket,document.querySelector('#game'),{updateCount,virtualTime}).then(
                     result=>{startupStatus={done:true,result};},
                     error=>{startupStatus={done:true,error:error.message+'\\n'+error.stack};});
-            }''',[update_count,virtual_time])
+            }''',[update_count,virtual_time,worker])
             pages=[]
             for step in range(20):
-                page.wait_for_function("startupStatus.done || document.querySelector('[role=dialog]')",timeout=180000)
+                # Intro pages carry a native dialog id; the splash window, visible while a worker loads, does not.
+                page.wait_for_function("startupStatus.done || document.querySelector('[role=dialog][data-native-dialog-id]')",timeout=180000)
                 status=page.evaluate('startupStatus')
                 if status['done']:
                     if status.get('error'):
@@ -91,7 +109,7 @@ def main():
                     assert not requests,requests
                     print(json.dumps({'application':status['result'],'introPages':pages,'offline':True,'postLoadRequests':requests}),flush=True)
                     break
-                dialog=page.locator('[role=dialog]').last
+                dialog=page.locator('[role=dialog][data-native-dialog-id]').last
                 identity=dialog.get_attribute('data-native-dialog-id')
                 pages.append(identity)
                 next_button=dialog.locator('[data-native-control-id="10001"]')

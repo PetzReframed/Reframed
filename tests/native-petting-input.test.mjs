@@ -677,3 +677,13 @@ test("fuzz storage cannot silently truncate native DWORDs to bytes or floats", (
     assert.deepEqual(f.descriptor().field0, { address: 0x5b6888 });
   }
 });
+import { nativeAdoptionAreaTables } from "../web/native-download-area-construction.js";
+test("a slot pet hosted by the Adoption Center Area casts to no AlpoSprite and starts petting (51ed79)", () => {
+  const f = fixture(), module = { container: "Area/Adoption Center.env", sha256: "45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6" };
+  f.actor.execution.field3b64 = { field0: nativeAdoptionAreaTables(module).root };
+  assert.equal(f.world.castPettingAttachment, undefined);
+  f.petting.handlePetting();
+  assert.equal(f.actor.execution.flag4a7c, 0);
+  assert.equal(f.actor.stateMachine.field4, 0x34);
+  assert.equal(f.calls.some(row => JSON.stringify(row) === '["reset",0,5]'), false);
+});

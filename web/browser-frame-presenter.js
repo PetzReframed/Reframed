@@ -3,22 +3,39 @@
 // animation frame copies backings written since the previous presentation to
 // their visible canvases. Simulation timing, drawing and backing pixels are
 // unchanged; only the moment the browser shows a published frame moves to vsync.
-// submit(visible, bitmap) shows a snapshot produced elsewhere (a worker canvas);
-// a newer snapshot for the same canvas replaces an unshown one.
+// submit(visible, bitmap, motion) shows a snapshot produced elsewhere (a worker
+// canvas); a newer snapshot for the same canvas replaces an unshown one. With
+// motion (browser-frame-motion.js), the frame's moving actors are composed at
+// interpolated positions on each animation frame until the next expected update,
+// ending exactly on the submitted frame. submitPoses(visible, poses) adds that
+// frame's pet poses (composeBrowserFramePoses) when they arrive in time.
+// Phases follow the selected frame rate (20, 40 or 60) by elapsed time, so the
+// cadence is the same on any display refresh rate.
+import {composeBrowserFrameMotion,composeBrowserFramePoses,browserFramePhase,browserFramePhases} from './browser-frame-motion.js';
 export function createBrowserFramePresenter(view){
  if(typeof view?.requestAnimationFrame!=='function'||typeof view.cancelAnimationFrame!=='function')throw TypeError('Frame presenter requires requestAnimationFrame.');
- const visibles=new Map(),pending=new Set(),submitted=new Map();let frame=0;
- function present(){
+ const visibles=new Map(),pending=new Set(),submitted=new Map(),motions=new Map(),arrivals=new Map();let frame=0,fps=60;
+ function present(time){
   frame=0;
   for(const backing of pending)draw(visibles.get(backing),backing);
   pending.clear();
   for(const [visible,source] of submitted){draw(visible,source);source.close?.();}
   submitted.clear();
+  for(const [visible,m] of motions){
+   const t=(time-m.arrival)/m.interval,phase=browserFramePhase(t,fps),context=visible.getContext('2d');
+   if(phase!==m.phase||m.posesShown!==m.poses){
+    m.phase=phase;m.posesShown=m.poses;
+    if(m.motion){const {patch,base}=m.motion;context.putImageData(new view.ImageData(composeBrowserFrameMotion(patch,base,phase),patch.width,patch.height),patch.x,patch.y);}
+    if(m.poses){const p=m.poses;context.putImageData(new view.ImageData(composeBrowserFramePoses(p,phase),p.width,p.height),p.x,p.y);}
+   }
+   if(t>=1)motions.delete(visible);
+  }
+  if(motions.size)schedule();
  }
  function draw(visible,source){
   if(visible.width!==source.width)visible.width=source.width;
   if(visible.height!==source.height)visible.height=source.height;
-  const context=visible.getContext('2d');context.globalCompositeOperation='copy';context.drawImage(source,0,0);
+  const context=visible.getContext('2d');context.globalCompositeOperation='copy';context.drawImage(source,0,0);context.globalCompositeOperation='source-over';
  }
  function schedule(){if(!frame)frame=view.requestAnimationFrame(present);}
  function invalidate(backing){
@@ -27,9 +44,16 @@ export function createBrowserFramePresenter(view){
  }
  return Object.freeze({
   bind(backing,visible){if(visibles.has(backing))throw Error('Frame presenter backing is already bound.');visibles.set(backing,visible);invalidate(backing);},
-  unbind(backing){visibles.delete(backing);pending.delete(backing);if(!pending.size&&!submitted.size&&frame){view.cancelAnimationFrame(frame);frame=0;}},
+  unbind(backing){visibles.delete(backing);pending.delete(backing);if(!pending.size&&!submitted.size&&!motions.size&&frame){view.cancelAnimationFrame(frame);frame=0;}},
   invalidate,
-  submit(visible,source){const prior=submitted.get(visible);if(prior&&prior!==source)prior.close?.();submitted.set(visible,source);schedule();},
-  pending:()=>pending.size+submitted.size,
+  submit(visible,source,motion=null,frame=0){
+   const prior=submitted.get(visible);if(prior&&prior!==source)prior.close?.();submitted.set(visible,source);
+   const arrival=view.performance.now(),last=arrivals.get(visible);arrivals.set(visible,arrival);
+   motions.set(visible,{motion,poses:null,posesShown:null,phase:null,frame,arrival,interval:Math.min(250,Math.max(16,last===undefined?50:arrival-last))});
+   schedule();
+  },
+  submitPoses(visible,poses){const m=motions.get(visible);if(m&&m.frame===poses.frame){m.poses=poses;schedule();}},
+  setFrameRate(value){browserFramePhases(value);fps=value;},
+  pending:()=>pending.size+submitted.size+motions.size,
  });
 }

@@ -27,13 +27,16 @@ class EnchantedBoxResourcesTests(unittest.TestCase):
 
     def test_loose_music_file_is_exact_and_changed_bytes_are_rejected(self):
         rows=native_enchanted_box_file_sources(self.assets)
-        self.assertEqual(len(rows),1)
-        row=rows[0]
-        self.assertEqual(row['relativePath'],'Songz/TYenchbx_jingle.wav')
-        data=base64.b64decode(row['encoded'])
-        self.assertEqual(data,(self.assets.resource_root/row['relativePath']).read_bytes())
-        self.assertEqual(len(data),414112)
-        self.assertEqual(sha256(data).hexdigest(),FILE_INVENTORY[0]['sha256'])
+        # Every *.wav in Resource\Songz (the Music Box's FindFiles list), in directory name order.
+        installed=sorted((p.name for p in (self.assets.resource_root/'Songz').iterdir() if p.suffix.lower()=='.wav'),key=str.upper)
+        self.assertEqual([r['relativePath'] for r in rows],['Songz/'+name for name in installed])
+        self.assertEqual(len(rows),19)
+        for row,pin in zip(rows,FILE_INVENTORY):
+            data=base64.b64decode(row['encoded'])
+            self.assertEqual(data,(self.assets.resource_root/row['relativePath']).read_bytes())
+            self.assertEqual((len(data),sha256(data).hexdigest()),(pin['size'],pin['sha256']))
+        jingle=next(r for r in rows if r['relativePath']=='Songz/TYenchbx_jingle.wav')
+        self.assertEqual(len(base64.b64decode(jingle['encoded'])),414112)
         with patch('pathlib.Path.read_bytes',return_value=b'changed'):
             with self.assertRaisesRegex(AssetError,'identity'):
                 native_enchanted_box_file_sources(self.assets)

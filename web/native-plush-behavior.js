@@ -18,6 +18,7 @@ import {createNativePetBasketHelpers} from './native-pet-basket-helpers.js';
 import {createNativePetStateEnterDoor} from './native-pet-state-enter-door.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {randomSample} from './goal-selection.js';
+import {createNativeFudgerControls} from './native-fudger-controls.js';
 
 // GoalCatPlushToy/PlanCatPlushToy/StateCatPlushToyDropSprite and the Dogz and Parrot
 // Plush goal and plan. The toy's +2e4 registers them with SBehaviorRegistry
@@ -153,7 +154,8 @@ export function createNativePlushBehavior(world){
  function* executePlanTask(descriptor,owner,plan){
   const {data,kind}=module(descriptor);if(kind!=='plan')fail('a Plush plan descriptor');
   const pet=cast(owner,data),s=pet.execution,saved=plan.field4,follow=createNativePlanFollowSprite(world),pickup=createNativePlanPickUpSprite(world);
-  const v=function*(slot,...args){return world.invokeNativePlushPlanVirtual===undefined?yield* follow.ownerVirtualTask(pet,s.field0,slot,...args):yield* resolveNativeTaskResultTask(call('invokeNativePlushPlanVirtual',pet,s.field0,slot,...args));};
+  const v=function*(slot,...args){if(slot===0x3c8&&world.invokeNativePlushPlanVirtual===undefined&&known(s.field0)){const c=createNativeFudgerControls(pet,world);for(const [offset,rate] of [[0x6e8,30],[0x630,30],[0x858,-40],[0x7a0,-40]])c.setAimTarget(offset,rate);return;} //EyesMean 4b7590, imported by every breed
+   return world.invokeNativePlushPlanVirtual===undefined?yield* follow.ownerVirtualTask(pet,s.field0,slot,...args):yield* resolveNativeTaskResultTask(call('invokeNativePlushPlanVirtual',pet,s.field0,slot,...args));};
   const m=function*(slot,...args){const manager=s.field3d50;return world.invokeNativePlushPlanManagerVirtual===undefined?yield* pickup.managerVirtualTask(pet,manager,manager.field0,slot,...args):yield* resolveNativeTaskResultTask(call('invokeNativePlushPlanManagerVirtual',manager,manager.field0,slot,...args));};
   function* release(){const goal=yield* m(0xc);yield* v(0x8a8,goal.field14,empty(),1,0);yield* m(0x54);}
   const act=function*(id,third,fourth){const dog=(yield* v(0x18c,1))===1;yield* v(dog?0x6d8:0x6d4,id,0,third,fourth);};

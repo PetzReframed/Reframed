@@ -12,7 +12,8 @@ import {randomSample} from './goal-selection.js';
 // includes caller4190's single by-value reference copy; callers pass a borrowed
 // source reference, not a second already-copied/owned argument.
 const tables=new WeakMap();
-export function nativeMusicBoxReferenceTables(module){if(!tables.has(module))tables.set(module,{sprite:Object.freeze({module,rva:0x6924}),other:Object.freeze({module,rva:0x6938})});return tables.get(module);}
+// Reference tables: Enchanted Box 6924/6938, Music Box 68e8/68fc (the same body, shifted).
+export function nativeMusicBoxReferenceTables(module){const music=module?.container==='Toyz/Music Box.toy';if(!tables.has(module))tables.set(module,{sprite:Object.freeze({module,rva:music?0x68e8:0x6924}),other:Object.freeze({module,rva:music?0x68fc:0x6938})});return tables.get(module);}
 export function createNativeEnchantedBoxMusicAction(world){
  const nil=x=>x===null||x===0,call=(n,...a)=>{const f=world[n];if(typeof f!=='function')throw Error(`Native MusicBox action requires ${n}.`);const r=f.call(world,...a);if(r?.then)throw Error(`Native MusicBox action requires synchronous ${n}.`);return r;},links=createNativeReferenceLink(world);
  const child=(actor,slot,...a)=>{const t=actor.execution.field0;return world.invokeNativeMusicBoxActionVirtual===undefined?(slot===0x18c?createNativePetSocialObjects(world).actorVirtual(actor,t,slot,...a):createNativePetStateVirtuals(world).invoke(actor,t,slot,...a)):call('invokeNativeMusicBoxActionVirtual',actor,t,slot,...a);};
@@ -23,7 +24,7 @@ export function createNativeEnchantedBoxMusicAction(world){
  function interaction(t){t.field0=T(0x5b87c8);retire(t.field18);retire(t.field8);}
  function goalException(t){t.field0=T(0x5b8830);const p=t.field40;p.field0=T(0x5b8824);p.fielde4.field0=T(0x5b57ec);retire(p.fielde4);const r=p.fieldd0,next=r.field4;r.field0=base;if(next!==r)links.detach(r);p.fieldc0.field0=T(0x5b5a3c);retire(p.fieldc0);p.field0=T(0x5b87c8);p.field18.field0=T(0x5b57ec);retire(p.field18);p.field8.field0=T(0x5b57ec);retire(p.field8);interaction(t);}
  function* executeTask(descriptor,actor,sourceReference,priority){
-  const h=nativeRuntimeMemoryFor(actor),input=call('getNativeMusicBoxActionStackBytes',actor,372);if(!h||!(input instanceof Uint8Array)||input.length!==372)throw Error('Native MusicBox action requires372 frame bytes.');
+  const h=nativeRuntimeMemoryFor(actor),input=world.getNativeMusicBoxActionStackBytes===undefined?new Uint8Array(372):call('getNativeMusicBoxActionStackBytes',actor,372);if(!h||!(input instanceof Uint8Array)||input.length!==372)throw Error('Native MusicBox action requires372 frame bytes.');
   const raw=h.registerStackStorage(input),v=createNativeHeapRecordViews(h,raw),s=actor.execution,rt=nativeMusicBoxReferenceTables(descriptor.field0.module),d=new DataView(input.buffer,input.byteOffset,input.byteLength),scratch=v.record(0,12),args=v.record(348,24),notifications=createNativePetGoalNotification(world),token=notifications.projectGoal(v,12);
   for(const o of[0,8,348,352,356,360,364])v.pointers.add(o);
   const incoming=v.record(352,16);h.writePointer(raw,348,actor);args.field14=priority;let stage=-1,argRaw=null;

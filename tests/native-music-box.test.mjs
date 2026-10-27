@@ -1,0 +1,146 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {nativeLoadInfoStorage} from '../web/native-breed-load-info.js';
+import {createNativeFamilyRoomToyFactory} from '../web/native-family-room-toy-factory.js';
+import {nativeFamilyRoomToyKind} from '../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
+import {constructNativeSpriteReference} from '../web/native-reference-link.js';
+import {createNativeMusicBox,NATIVE_MUSIC_BOX_SLOTS} from '../web/native-music-box.js';
+import {createNativeMusicBoxBehavior,nativeMusicBoxBehaviorTables,isNativeMusicBoxBehaviorTable} from '../web/native-music-box-behavior.js';
+import {createNativeToyUpdateVirtuals} from '../web/native-toy-update-virtuals.js';
+
+const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Music Box.toy');
+const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
+// rand values whose (r>>2)%100 is each given percentage.
+const draws=list=>{const queue=list.map(p=>p*4);return()=>{if(!queue.length)throw Error('unexpected rand');return queue.shift();};};
+function fixture(){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],songs=[],sounds=[],groups=[];
+ const world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null,global66acf8:null};
+ const info=nativeLoadInfoStorage(world.allocateNativePetConstruction(0x430));info.field308=0;info.field0=123;
+ const box=createNativeFamilyRoomToyFactory(world,heap).getSprite(module,info,null),s=box.execution;
+ const reference=()=>constructNativeSpriteReference(createNativeHeapRecordViews(heap,heap.registerStaticStorage(new Uint8Array(16))).record(0,16));
+ const shell={flag2da:0,flag2db:0,field2f8:0,field2fc:0,field514:0,flag3ec:1,field38:ansi('C:\\Petz')};
+ Object.assign(world,{global66a088:reference(),global66a098:reference(),getShlGlobals:()=>shell,resolveReferenceLinkHead:(actor,offset)=>(actor.execution??actor)[`field${offset.toString(16)}`],castNativeHost:(_a,host,type)=>host,
+  notifyNativeToyEvent4cefd0:(event,first)=>events.push([event,first]),playNativeMusicBoxSong:(_a,_out,path,fx)=>songs.push([String.fromCharCode(...path.subarray(0,path.indexOf(0))),fx.flagc]),
+  playNativeMusicBoxSound48c040:(_a,id,fx)=>sounds.push([id,fx.flagc]),selectNativeToyFilmstrip4351a0:(_f,name)=>groups.push(name),resetNativeToyFilmstrip435b00:(_f,v)=>groups.push('reset'+v)});
+ // Three 256-byte song paths, as +2e4 builds them from FindFiles.
+ const names=['C:\\Petz\\Resource\\Songz\\Blinky.wav','C:\\Petz\\Resource\\Songz\\LovePiano.wav','C:\\Petz\\Resource\\Songz\\Rock.wav'];
+ const songsRaw=world.allocateNativePetConstruction(names.length<<8);heap.bytes(songsRaw).fill(0);names.forEach((n,i)=>heap.bytes(songsRaw,i<<8,256).set(ansi(n)));
+ world.freeNativePetConstruction(s.field3cb4);s.field3cb4=songsRaw;s.field3cb8=3;s.field3cbc=3;s.field3cb0=3;
+ s.field3c24={field10:ansi('RestA'),field114:{field90:0,field98:0}};s.field3b64={};
+ const virtual=createNativeToyUpdateVirtuals(world),calls=[];
+ const v=(actor,table,slot,...args)=>{calls.push(slot);if(slot===0x1f8||slot===0x48)return;return virtual(actor,table,slot,...args);};
+ return{heap,world,box,s,shell,events,songs,sounds,groups,calls,api:createNativeMusicBox(world,v)};
+}
+
+test('the Music Box is a Family Room ToySprite with its own tables, tail and slots',()=>{
+ const {box,s,heap}=fixture();
+ assert.equal(nativeFamilyRoomToyKind(s.field0),'musicbox');assert.equal(s.field0.rva,0x6598);assert.equal(s.field3430.field0.rva,0x6564);
+ assert.equal(heap.bytes(box).length,0x3cf4);assert.equal(s.field366c,5);
+ for(const flag of ['flag365c','flag365d','flag365e','flag3660','flag366a'])assert.equal(s[flag],1);
+ assert.deepEqual([...NATIVE_MUSIC_BOX_SLOTS],[0x74,0x198,0x19c,0x1ac,0x1b0,0x1ec,0x1fc,0x268,0x274,0x2e4,0x2ec,0x2f0]);
+});
+
+test('a song whose file name starts with love makes +268 true only while playing',()=>{
+ const {box,s,heap,api}=fixture();
+ for(const [index,love] of [[0,0],[1,1],[2,0]]){api.invoke(box,s.field0,0x2f0,heap.bytes(s.field3cb4,index<<8,256));assert.equal(s.flag3c73,love);}
+ api.setLove(box,'LOVEsong.wav');assert.equal(s.flag3c73,1);
+ s.flag3c72=0;assert.equal(api.invoke(box,s.field0,0x268),0);s.flag3c72=1;assert.equal(api.invoke(box,s.field0,0x268),1);assert.equal(api.invoke(box,s.field0,0x2ec),1);
+});
+
+test('a pet use (+274) asks for the lid and picks a random song',()=>{
+ const {box,s,world,api}=fixture();world.nextRandom=draws([2]);s.field3ca8=0;
+ api.invoke(box,s.field0,0x274,{});assert.equal(s.flag3c70,1);assert.equal(s.field3ca8,2);
+});
+
+test('RunUpdate opens the lid with a looping song, counts down with event 13 every 60 updates and shuts',()=>{
+ const f=fixture(),{box,s,world,api}=f;let base=0;
+ s.flag3c70=1;s.flag3c71=0;s.field3ca8=0;world.nextRandom=draws([50,1]);
+ api.runUpdate(box,()=>base++);
+ assert.equal(base,1);assert.deepEqual([s.flag3c70,s.flag3c71,s.flag3c72,s.flag3c74],[0,1,1,1]);
+ assert.deepEqual(f.songs,[['C:\\Petz\\Resource\\Songz\\Blinky.wav',1]]);assert.deepEqual(f.events.map(e=>e[0]),[0x11]);
+ assert.equal(s.field3cac,50%225+675-1,'the same update already counts the song down once');assert.deepEqual(f.groups,['OpenA','SpinA'],'the stub film never starts OpenA, so the playing branch queues SpinA too');assert.deepEqual(f.sounds,[[1,0]]);
+ assert.equal(s.flag3c73,0,'+2f0 checked the song name');
+ // Playing: event 13 when the countdown reaches a multiple of 60, SpinA when the animation ends.
+ s.field3cac=61;f.groups.length=0;f.events.length=0;api.runUpdate(box,()=>{});assert.equal(s.field3cac,60);assert.deepEqual(f.events.map(e=>e[0]),[0xd]);assert.deepEqual(f.groups,['SpinA']);
+ s.field3c24.field114={field90:5,field98:0};f.groups.length=0;api.runUpdate(box,()=>{});assert.deepEqual(f.groups,[],'the open animation is still running');
+ // The countdown runs out: the song stops and the box keeps its lid open.
+ s.field3cac=0;f.groups.length=0;api.runUpdate(box,()=>{});assert.deepEqual([s.flag3c72,s.flag3c74,s.flag3c71],[0,0,1]);assert.deepEqual(f.groups,['reset1']);
+ // Sound off in the options stops the song; turned back on, the same song resumes.
+ s.flag3c72=1;s.flag3c74=1;s.field3cac=100;f.shell.flag3ec=0;api.runUpdate(box,()=>{});assert.equal(s.flag3c74,0);
+ f.shell.flag3ec=1;f.songs.length=0;api.runUpdate(box,()=>{});assert.equal(s.flag3c74,1);assert.equal(f.songs.length,1);
+ // A toggle while open (or spinning) shuts the lid without a countdown.
+ s.flag3c70=1;s.field3c24={field10:ansi('SpinA'),field114:{field90:9,field98:0}};f.groups.length=0;world.nextRandom=draws([0]);s.field3cac=5;
+ api.runUpdate(box,()=>{});assert.deepEqual([s.flag3c71,s.flag3c72,s.flag3c74],[0,0,0]);assert.deepEqual(f.groups,['reset1','ShutA']);
+});
+
+test('RunClicks: the lid rectangle asks for a toggle; the button of an open box plays the next song',()=>{
+ const f=fixture(),{box,s,world,api,shell}=f;let input=0;
+ Object.assign(s,{field3c78:10,field3c7c:10,field3c80:50,field3c84:40,field3c88:20,field3c8c:50,field3c90:40,field3c94:70});
+ shell.flag2da=1;shell.flag2db=0;shell.field2f8=15;shell.field2fc=20;
+ api.runClicks(box,()=>input++);assert.equal(s.flag3c70,1);assert.equal(shell.field514,10);assert.equal(input,1);assert.deepEqual(f.events,[]);
+ s.flag3c70=0;shell.field514=0;shell.field2f8=30;shell.field2fc=60;s.flag3c71=0;api.runClicks(box,()=>input++);assert.deepEqual(f.events,[],'a shut box ignores its button');
+ s.flag3c71=1;s.field3ca8=2;world.nextRandom=draws([10,0]);api.runClicks(box,()=>input++);
+ assert.equal(s.field3ca8,0);assert.deepEqual(f.songs,[['C:\\Petz\\Resource\\Songz\\Blinky.wav',1]]);assert.equal(s.flag3c98,1);assert.equal(s.field3ca0,0);
+ assert.equal(s.field3cac,10+675);assert.deepEqual(f.sounds,[[0,0]]);assert.deepEqual(f.events.map(e=>e[0]),[0x11,0xd]);assert.equal(world.global66a098.fieldc,box);
+ // A held box, or another sprite held or stopped by the user, takes no clicks.
+ f.events.length=0;api.runClicks(box,()=>input++);assert.deepEqual(f.events,[],'the user-stop reference is now taken');assert.equal(input,4);
+});
+
+test('the button animation draws PushA frames over the box and wraps at the frame count',()=>{
+ const f=fixture(),{box,s,world,api}=f,drawn=[];
+ world.drawNativeMusicBoxAlpo=()=>drawn.push('alpo');world.drawNativeMusicBoxFilm=(_film,index)=>drawn.push(index);
+ s.field3c9c=40;s.field3ca4=3;s.flag3c98=0;s.field3ca0=0;api.invoke(box,s.field0,0x74,{},{},{},0);assert.deepEqual(drawn,['alpo']);
+ s.flag3c98=1;for(let i=0;i<4;i++)api.invoke(box,s.field0,0x74,{},{},{},0);assert.deepEqual(drawn,['alpo','alpo',40,'alpo',41,'alpo',42,'alpo']);assert.equal(s.field3ca0,0);assert.equal(s.flag3c98,0);
+ s.flag3c98=1;s.field3ca4=0;assert.throws(()=>api.invoke(box,s.field0,0x74,{},{},{},0),e=>e.nativeCode===0xc0000094);
+});
+
+test('MusicBox_plan phase 12 picks the downloaded action from biorhythm, traits and emotions',()=>{
+ const {world,box}=fixture(),tables=nativeMusicBoxBehaviorTables({container:'Toyz/Music Box.toy'});
+ assert.ok(isNativeMusicBoxBehaviorTable(tables.plan));
+ const descriptor={field0:tables.plan},second={};
+ for(const [values,dice,expected,biorhythm] of [
+  [{dog:0,trait2:60,energy:50,trait0:50},[10,50,10],[0x8c0,100006],[]],
+  [{dog:0,trait2:60,energy:20,trait0:50},[95],[0x8c0,100012],[]],
+  [{dog:1,trait2:40,energy:70,trait0:50},[50,50],[0x8c4,100011],[]],
+  [{dog:1,trait2:40,energy:96,trait0:50},[10,99,1],[0x8c4,100009],[[0,0x59]]],
+  [{dog:0,trait2:40,energy:40,trait0:10},[10,10],[0x8c0,100012],[[0,0x1d]]]]){
+  const pushed=[],states=[],set=[];world.nextRandom=draws(dice);
+  const pet={execution:{field0:{address:0x5b7e28},field4b10:{fieldc:box},field4b20:{fieldc:second},field3d50:{}}};
+  world.invokeNativeMusicBoxPlanVirtual=(_p,_t,slot,...args)=>{
+   if(slot===0x414)return values[`trait${args[1]}`];if(slot===0x72c)return values.energy;if(slot===0x2e8)return 0;if(slot===0x18c)return values.dog;
+   if(slot===0x730){set.push([args[1],args[2]]);return;}if(slot===0x8c0||slot===0x8c4){pushed.push(slot,args[0]);return;}if(slot===0x84)return;throw Error('slot '+slot.toString(16));};
+  world.enterNativeMusicBoxPetState=(_p,id)=>states.push(id);
+  const plan={field34:1,field38:12,field4:9,field14:box,field24:second};
+  createNativeMusicBoxBehavior(world).executePlan(descriptor,pet,plan);
+  assert.deepEqual(pushed,expected,JSON.stringify(values));assert.deepEqual(states,[box.execution.field3c6c]);assert.deepEqual(set,biorhythm);assert.equal(plan.field50,expected[1]);
+ }
+});
+
+test('MusicBox_plan phase 13 ends with the song and returns to the box when the pet is off screen',()=>{
+ const {world,box,shell}=fixture(),tables=nativeMusicBoxBehaviorTables({container:'Toyz/Music Box.toy'}),descriptor={field0:tables.plan};
+ const manager=[],pet={execution:{field0:{address:0x5b7e28},field3d50:{}}},rect={field0:100,field4:100,field8:200,fieldc:200};
+ world.invokeNativeMusicBoxPlanVirtual=(_p,_t,slot,...args)=>{if(slot===0x28)return rect;if(slot===0x84)return manager.push(['reset',...args]);throw Error('slot '+slot.toString(16));};
+ world.invokeNativeMusicBoxPlanManagerVirtual=(_m,_t,slot,...args)=>manager.push([slot,args[1]]);
+ box.execution.field3acc=17;shell.field2ac={field0:0,field4:0,field8:640,fieldc:480};
+ const plan=()=>({field34:2,field38:13,field4:9,field14:box,field24:null});
+ box.execution.flag3c72=1;createNativeMusicBoxBehavior(world).executePlan(descriptor,pet,plan());assert.deepEqual(manager,[],'playing and on screen: stay');
+ rect.field0=620;rect.field8=720;const p=plan();createNativeMusicBoxBehavior(world).executePlan(descriptor,pet,p);assert.deepEqual(manager,[[0x68,8]]);assert.equal(p.flag6c,1);
+ manager.length=0;box.execution.flag3c72=0;createNativeMusicBoxBehavior(world).executePlan(descriptor,pet,plan());assert.deepEqual(manager,[['reset',0,5],[0x68,16]]);
+});
+
+test('the Enchanted Box registers byte-identical MusicBox_behavior copies that run the same bodies',async()=>{
+ const {NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../web/native-enchanted-box-resource-inventory.js');
+ const {nativeEnchantedBoxBehaviorTables}=await import('../web/native-enchanted-box-behavior-registration.js');
+ const copies=nativeEnchantedBoxBehaviorTables(NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY[0]);
+ for(const kind of ['goal','plan','state'])assert.ok(isNativeMusicBoxBehaviorTable(copies[kind]),kind);
+ assert.equal(isNativeMusicBoxBehaviorTable({module:NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY[0],rva:0x68dc}),false,'only the canonical table objects');
+ const {world,box}=fixture(),second={},pushed=[];world.nextRandom=draws([95]);
+ const pet={execution:{field0:{address:0x5b7e28},field4b10:{fieldc:box},field4b20:{fieldc:second},field3d50:{}}};
+ world.invokeNativeMusicBoxPlanVirtual=(_p,_t,slot,...args)=>{if(slot===0x414)return 60;if(slot===0x72c)return 20;if(slot===0x18c)return 0;if(slot===0x8c0)return pushed.push(args[0]);if(slot===0x84)return;throw Error('slot '+slot.toString(16));};
+ world.enterNativeMusicBoxPetState=()=>{};
+ createNativeMusicBoxBehavior(world).executePlan({field0:copies.plan},pet,{field34:1,field38:12,field4:9,field14:box,field24:second});
+ assert.deepEqual(pushed,[100012]);
+});

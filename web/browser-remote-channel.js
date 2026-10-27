@@ -6,7 +6,9 @@
 // worker task: they arrive by postMessage and run at the worker's next task
 // boundary, while the page waits (bounded) for their completion.
 // Requires cross-origin isolation (SharedArrayBuffer).
-const TURN=0,LENGTH=1,PAGE_ACTIVE=2,EVENT_DONE=3,SLOT_BYTES=1<<24,HEADER=16;
+// PAGE_WAITING: the page holds an Atomics.waitAsync on TURN, so the worker's
+// notify wakes it without a posted message and without the page spinning.
+const TURN=0,LENGTH=1,PAGE_ACTIVE=2,EVENT_DONE=3,PAGE_WAITING=4,SLOT_BYTES=1<<24,HEADER=16;
 const IDLE=0,WORKER=1,PAGE=2;
 export function createBrowserRemoteChannelBuffer(){return new SharedArrayBuffer(HEADER*4+SLOT_BYTES);}
 export function browserRemoteChannelAvailable(scope=globalThis){return scope.crossOriginIsolated===true&&typeof SharedArrayBuffer==='function'&&typeof Atomics?.wait==='function';}
@@ -39,7 +41,7 @@ export function createBrowserRemoteWorkerChannel(buffer,{poke,handle}){
  return {
   call(request){
    write(request,PAGE);
-   if(Atomics.load(control,PAGE_ACTIVE)===0)poke();
+   if(Atomics.load(control,PAGE_ACTIVE)===0&&Atomics.load(control,PAGE_WAITING)===0)poke();
    const response=receive();
    if(response.r==='x'){const error=Error(response.m);error.name=response.n;throw error;}
    return response.v;
@@ -50,7 +52,7 @@ export function createBrowserRemoteWorkerChannel(buffer,{poke,handle}){
 
 // Page side. handle(request) serves worker calls; nested(request) calls the
 // worker synchronously and is valid only while a worker call is being served.
-export function createBrowserRemotePageChannel(buffer,{handle,lingerMilliseconds=2,now=()=>performance.now()}){
+export function createBrowserRemotePageChannel(buffer,{handle,lingerMilliseconds=0.25,now=()=>performance.now()}){
  const {control,write,read}=slot(buffer);let depth=0;
  function serveOne(){
   const message=read();depth++;let response;
@@ -93,5 +95,16 @@ export function createBrowserRemotePageChannel(buffer,{handle,lingerMilliseconds
    return true;
   }finally{Atomics.store(control,PAGE_ACTIVE,0);if(Atomics.load(control,TURN)===PAGE)serve();}
  }
+ // Between worker calls the page waits asynchronously for the next request.
+ function arm(){
+  if(typeof Atomics.waitAsync!=='function')return;
+  const value=Atomics.load(control,TURN);
+  if(value===PAGE){serve();queueMicrotask(arm);return;}
+  const wait=Atomics.waitAsync(control,TURN,value);
+  if(!wait.async){queueMicrotask(arm);return;}
+  Atomics.store(control,PAGE_WAITING,1);
+  wait.value.then(()=>{Atomics.store(control,PAGE_WAITING,0);if(Atomics.load(control,TURN)===PAGE)serve();arm();});
+ }
+ arm();
  return {serve,nested,awaitEvent,get serving(){return depth>0;}};
 }

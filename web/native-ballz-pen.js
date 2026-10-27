@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntimeByteDataView} from './native-runtime-memory.js';
 import {nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeBallzLineDrawing} from './native-ballz-line-drawing.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
@@ -9,7 +9,7 @@ import {nativeSignedRound} from './color-state.js';
 export function createNativeBallzPen(world){
  const fail=n=>{throw new Error(`Native Ballz pen requires ${n}.`);};
  const bytes=p=>{const m=nativeRuntimeMemoryFor(p);if(!m)fail('shared storage');return m.bytes(p);};
- const data=p=>nativeByteDataView(bytes(p));
+ const data=p=>nativeRuntimeByteDataView(p)??nativeByteDataView(bytes(p));
  const i=(p,o)=>data(p).getInt32(o,true),byte=(p,o)=>data(p).getUint8(o),ptr=(p,o)=>nativeRuntimeMemoryFor(p).readPointer(p,o);
  const recolor=createNativeBallzLineDrawing(world).recolor;
  function prepare(actor,ballz,pen,state,frame,index){

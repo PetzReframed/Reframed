@@ -10,8 +10,9 @@ import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeApplicationSplashBitmap} from './native-application-splash-bitmap.js';
 // Adoption dialog procedures reached from 40fef0: naming 40ea70..40ee6b with
 // its edit filter 40ea10, duplicate-name check 40e940, owner-name filter
-// 441840/490540 and messages 401220; pledge 40f4c0..40fbef. Care alert 40f1f0
-// (more than two adopted pets) remains an explicit unrecovered procedure.
+// 441840/490540 and messages 401220; pledge 40f4c0..40fbef. Care alert 40f1f0..40f4b2
+// (shown by 40fef0 when more than two pets are adopted) with its name layout
+// 40ee80 and row removal 40f060; 40ee80's text extents use the same GDI layer.
 // The pledge's custom GDI layer (font set 40e6f0/41b660, text extents, bitmap
 // 41a0a0 and text 419f30 drawing) is the explicit nativeAdoptionDialogGdi
 // presentation boundary; every other call keeps its original order.
@@ -25,7 +26,7 @@ const initialized=new WeakSet();
 export function initializeNativeAdoptionDialogGlobals(world,heap){
  if(initialized.has(world))return;
  for(const [name,size]of [['global658e10',0x100],['global659104',0x100],['global659424',0x100],['global658824',1]])if(world[name]===undefined)world[name]=heap.registerStaticStorage(new Uint8Array(size)); //658824 is the shared empty string
- Object.assign(world,{global658f24:-1,global659534:null,global6590f4:null,global659538:null,global658f94:null});initialized.add(world);
+ Object.assign(world,{global658f24:-1,global659534:null,global6590f4:null,global659538:null,global658f94:null,global658f3c:null,global658f8c:0,global658cec:0});initialized.add(world);
 }
 export function createNativeAdoptionDialogs(world){
  const nil=x=>x===null||x===0,fail=n=>{throw Error(`Native Adoption dialogs require ${n}.`);};
@@ -147,7 +148,57 @@ export function createNativeAdoptionDialogs(world){
   if(message===0x111){const id=wp&65535;if(id===1)return pledgeClose(h,1);if(id===2)return pledgeClose(h,0);}
   return 0;
  }
- const procedures=new Map([[NATIVE_ADOPTION_DIALOGS.name,{procedure:nameProcedure,procedureAsync:(h,m,wp,lp)=>m===0x111?runAsync(nameCommand(h,wp&65535)):nameProcedure(h,m,wp,lp)}],[NATIVE_ADOPTION_DIALOGS.certificate,{procedure:pledgeProcedure}],[NATIVE_ADOPTION_DIALOGS.edit,{procedure:editProcedure}]]);
+ // 40ee80: each adopted name fits control 0x47e's width, else is cut to the
+ // longest prefix that fits with "..." (first tried at length-1).
+ function alertNames(h,font,count){
+  const r=automatic(16,raw=>{call('getWindowRect',item(h,0x47e),raw);const d=new DataView(raw.buffer,raw.byteOffset,16);return[0,8].map(o=>d.getInt32(o,true));}),width=(r[1]-r[0])|0;
+  const extent=t=>gdi().textWidth(h,font,t),ellipsis=(extent('MM...')-extent('MM'))|0;
+  for(let i=0;i<count;i++){
+   let name=text(nativeLoadInfoRows(global('global66aa00'))[i].field2);
+   if(extent(name)>width)for(let n=name.length-1;n>0;n--)if(extent(name.slice(0,n))<=((width-ellipsis)|0)){name=name.slice(0,n)+'...';break;}
+   setText(h,0x47e+i,name);
+  }
+ }
+ // 40f060(hwnd, shown, 9): whole empty rows of 67 dialog units close up.
+ const ALERT_MOVED=[0x48b,1,2,0x48e,0x48f,0x489,0x48a,0x48c,0x48d]; //40f070..40f094
+ function alertRows(h,shown,total){
+  const rowHeight=automatic(16,raw=>{new DataView(raw.buffer,raw.byteOffset,16).setInt32(12,0x43,true);call('mapDialogRect',h,raw);return new DataView(raw.buffer,raw.byteOffset,16).getInt32(12,true);});
+  const delta=Math.imul(Math.trunc(((total-shown)|0)/3),rowHeight)|0;if(delta===0)return;
+  automatic(16,raw=>call('getWindowRect',h,raw));
+  for(const id of ALERT_MOVED)automatic(16,raw=>{call('getWindowRect',item(h,id),raw);call('screenToClient',h,raw);const d=new DataView(raw.buffer,raw.byteOffset,16);call('setWindowPos',item(h,id),0,d.getInt32(0,true),(d.getInt32(4,true)-delta)|0,0,0,0x15);});
+  for(let i=shown;i<total;i++){call('showWindow',item(h,0x474+i),0);call('showWindow',item(h,0x47e+i),0);}
+  automatic(16,raw=>{call('getWindowRect',h,raw);const d=new DataView(raw.buffer,raw.byteOffset,16);call('setWindowPos',h,0,0,0,(d.getInt32(8,true)-d.getInt32(0,true))|0,((d.getInt32(12,true)-delta)|0)-d.getInt32(4,true)|0,0x16);});
+ }
+ function alertInit(h){
+  cursorSound(0x13);world.global658f8c=global('global66aa04');
+  let limit=9;const height=()=>{const s=shell();return(s.field2a8-s.field2a0)|0;};
+  if(height()<0x2ee){if(Number(global('global659534').flag9)&255)limit=6;if(height()<0x244)limit=(limit-3)|0;}
+  const count=global('global658f8c');world.global658cec=count<limit?count:limit;
+  alertNames(h,world.global658f3c,world.global658cec);alertRows(h,world.global658cec,9);
+  let template,first,second;
+  if(count>limit){const b=new Uint8Array(0x100);call('loadStringA',shell().field518,0x1bcd,b,0x100);template=text(b);first=0x489;second=0x48e;}
+  else{template=dlgText(h,0x488,0x100);call('showWindow',item(h,0x48b),0);first=0x48a;second=0x48f;}
+  call('showWindow',item(h,first),0);call('showWindow',item(h,second),0);
+  setText(h,0x488,format(template,[count]));return 1;
+ }
+ function alertPaint(h){
+  return automatic(64,ps=>{const dc=call('beginPaint',h,ps),heap=call('getNativeRuntimeMemory');
+  for(let i=0;i<global('global658cec');i++){
+   const info=heap.readPointer(global('global66aa10'),i*16+12),picture=heap.readPointer(info,0x1404);
+   if(nil(picture))continue;const bitmap=heap.readPointer(picture,0); //46d940
+   if(!nil(bitmap))gdi().drawBitmap(bitmap,h,dc,0x474+i,0,0); //41a0a0 returns at once for a null bitmap
+  }
+  call('endPaint',h,ps);return 1;});
+ }
+ function alertProcedure(h,message,wp){
+  if(message===0x110)return alertInit(h);
+  if(message===0x30){world.global658f3c=wp;return 0;}
+  if(message===0xf)return alertPaint(h);
+  if(message===0x10){close(h,0);return 1;}
+  if(message===0x111){const id=wp&65535;if(id===1){close(h,1);return 1;}if(id===2){close(h,0);return 1;}}
+  return 0;
+ }
+ const procedures=new Map([[NATIVE_ADOPTION_DIALOGS.alert,{procedure:alertProcedure}],[NATIVE_ADOPTION_DIALOGS.name,{procedure:nameProcedure,procedureAsync:(h,m,wp,lp)=>m===0x111?runAsync(nameCommand(h,wp&65535)):nameProcedure(h,m,wp,lp)}],[NATIVE_ADOPTION_DIALOGS.certificate,{procedure:pledgeProcedure}],[NATIVE_ADOPTION_DIALOGS.edit,{procedure:editProcedure}]]);
  function resolve(entry){const found=procedures.get(entry);if(!found)fail(`recovered dialog procedure ${entry?.address?.toString(16)??entry}`);return found;}
- return{createFonts,destroyFonts,cursorSound,message,valid,nameProcedure,editProcedure,pledgeProcedure,resolve};
+ return{createFonts,destroyFonts,cursorSound,message,valid,nameProcedure,editProcedure,pledgeProcedure,alertProcedure,resolve};
 }

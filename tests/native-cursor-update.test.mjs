@@ -29,3 +29,18 @@ test('still cursor threshold delivers actual event49 with Empty and captured cur
 test('cursor event preserves captured cursor before live Empty accessor and emits all four native arguments',()=>{const f=fixture(),replacement=constructNativeCursor(f.heap,f.world.allocateNativePetConstruction(0x3cdc),f.world),empty={};f.d.setInt32(0x3cc0,-1,true);f.d.setInt32(0x3cbc,5999,true);let args;f.world.getNativeNullSprite=()=>{f.world.global66a338=replacement;return empty;};f.world.notifyNativeCursorEvent4cefd0=(...values)=>{args=values;};f.api.sample(f.actor);assert.deepEqual(args,[49,empty,f.actor,0]);assert.equal(f.actor.execution.field3cbc,6000);assert.equal(f.actor.execution.field3c60,1);});
 
 test('notification failure preserves incremented counter before subsequent direction history stores',()=>{const f=fixture(),error=Object.assign(Error('event delivery'),{nativeCode:7});f.world.global66acf8=f.actor;f.d.setInt32(0x3cc0,-1,true);f.d.setInt32(0x3cbc,5999,true);f.world.notifyNativeCursorEvent4cefd0=()=>{throw error;};assert.throws(()=>f.api.sample(f.actor),e=>e===error);assert.equal(f.actor.execution.field3cbc,6000);assert.equal(f.actor.execution.field3c60,0);assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+test('double-click call draws the call sound, reaches +2a4 and tells the pets Event 0x2f',()=>{
+ const f=fixture(),events=[],sizes=[];let draws=0;Object.assign(f.shell,{flag2ee:1,flag2d0:0,field514:0,field278:0,flag2da:0});
+ f.world.nextRandom=()=>{draws++;return 4;};const empty={};f.world.global66acf8=empty;
+ f.world.notifyNativeCursorEvent4cefd0=(...args)=>events.push(args);
+ // An inactive main window: the cursor manager applies no frame (45f310 gate).
+ f.world.getCursorFrameMainWindow=()=>({flag28:0,flag29:0,flag2b:0,field274:0,field53c:0,field2ac:{left:0,top:0,right:0,bottom:0},field2f8:0,field2fc:0});
+ // The +2a4 body (4a8c90, shared with the Family Room sounds) takes its 16-byte FX frame; this cursor's XSound is disabled.
+ f.world.getNativeFamilyRoomPhaseStackBytes=(_actor,n)=>{sizes.push(n);return new Uint8Array(n);};f.actor.execution.flag18=0;
+ f.api.run(f.actor);
+ assert.equal(draws,1,'490a00(3,4) draws once');
+ assert.deepEqual(sizes,[16],'the call sound reaches the shared +2a4 body');
+ assert.deepEqual(events,[[0x2f,empty,f.actor,0]],'Event 0x2f with Empty and the captured cursor');
+ assert.equal(f.shell.field514,0);
+});

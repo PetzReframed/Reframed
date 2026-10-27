@@ -1,3 +1,5 @@
+import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeActorDeletion} from './native-actor-deletion.js';
 import {createNativePetPicture} from './native-pet-picture.js';
 import {runNativeSynchronousTask} from './native-runtime-continuation.js';
@@ -39,6 +41,7 @@ export function createNativePetDestruction(world){
   // Event scalar wrapper4cfc70..4cfc8e: retire both references before optional free.
   if(s.field0?.address===0x5be0c4&&slot===0){createNativePetEventInsertion(world).destroy(s);if(args[0]&1)free(p);return p;}
   if(slot===0x4c&&isNativeCaseTable(s.field0)&&world.invokeUnknownNativePetDestructionVirtual===undefined)return createNativeCasePhases(world).root(p,s.field0,slot,...args);
+  if(slot===0x4c&&isNativeAdoptionSpriteTable(s.field0)&&world.invokeUnknownNativePetDestructionVirtual===undefined)return createNativeAlpoDrawPoint(p,world).dirty(...args); //Sprite_Adpt +4c is Alpo Dirty 4a7d00
   const result=call('invokeUnknownNativePetDestructionVirtual',p,s.field0,slot,...args);if(result?.next)throw Error('Native pet destruction virtual requires asynchronous task propagation.');return result;
  }
  function* deletingVirtualTask(p,flags){const s=p.execution??p;

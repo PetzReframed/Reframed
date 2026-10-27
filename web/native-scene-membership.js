@@ -39,10 +39,12 @@ import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
   NATIVE_REFERENCE_LINK_BASE_VTABLE } from "./native-reference-link.js";
 import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from "./native-alpo-construction.js";
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
-import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect } from "./native-runtime-memory.js";
 import { createNativeSpriteBowl } from "./native-sprite-bowl.js";
 import { createNativeSpriteHotC } from "./native-sprite-hotc.js";
 import { createNativeSpriteTreatBox, isNativeTreatBoxModuleSlot } from "./native-sprite-treat-box.js";
+import { createNativeMusicBox } from "./native-music-box.js";
+import { createNativeToyUpdateVirtuals } from "./native-toy-update-virtuals.js";
 
 // 4c1fd0 Add/4c21c0 Remove, 4cda10 ordinals and reached41b990(flags2)
 // ->4c0c90 depth-first enumeration. Original full-body/effect pins in Python.
@@ -84,13 +86,36 @@ const byte = value => {
 const state = actor => object(object(actor, "actor").execution, "actor.execution");
 const attachment = actor => object(state(actor).field3b58, "constructed actor scene reference");
 const pointers = storage => nativeRuntimeMemoryFor(storage)?.pointerWords(storage) ?? storage;
-const slot = (storage, index) => {
-  storage = pointers(storage);
-  if (!Array.isArray(storage) || !Number.isInteger(index) || index < 0 || index >= storage.length) fail("allocated pointer slot");
+const wordSlot = (words, index) => {
+  if (!Array.isArray(words) || !Number.isInteger(index) || index < 0 || index >= words.length) fail("allocated pointer slot");
   return index;
 };
-const at = (storage, index) => pointers(storage)[slot(storage, index)];
-const put = (storage, index, value) => { pointers(storage)[slot(storage, index)] = value; };
+// Heap storage is indexed as pointerWords(storage) would be, through the
+// heap's own checks, without building an accessor array per allocation.
+const directMemory = storage => {
+  const memory = nativeRuntimeMemoryFor(storage);
+  return memory && nativeRuntimePointerWordsAreDirect(memory) ? memory : null;
+};
+const directSlot = (memory, storage, index) => {
+  const count = memory.pointerWordCount(storage);
+  if (!Number.isInteger(index) || index < 0 || index >= count) fail("allocated pointer slot");
+  return index * 4;
+};
+const slot = (storage, index) => {
+  const memory = directMemory(storage);
+  if (memory) { directSlot(memory, storage, index); return index; }
+  return wordSlot(pointers(storage), index);
+};
+const at = (storage, index) => {
+  const memory = directMemory(storage);
+  if (memory) return memory.readPointer(storage, directSlot(memory, storage, index));
+  const words = pointers(storage); return words[wordSlot(words, index)];
+};
+const put = (storage, index, value) => {
+  const memory = directMemory(storage);
+  if (memory) { memory.writePointer(storage, directSlot(memory, storage, index), value); return; }
+  const words = pointers(storage); words[wordSlot(words, index)] = value;
+};
 function sceneVector(scene) {
   const vector = {};
   for (const [field, source] of [["field0", "field110"], ["field4", "field114"], ["field8", "field118"]]) {
@@ -212,6 +237,7 @@ export function createNativeSceneMembership(world) {
     const args = offset === 0x200 ? [scene, 0, 0] : [scene];
     if(world?.notifyNativeActorSceneMembership===undefined && nativeFamilyRoomToyKind(state(actor).field0)==='bowl' && (offset===0x1fc||offset===0x200)) return offset===0x1fc ? createNativeSpriteBowl(world).added(actor,scene) : createNativeSpriteBowl(world).removed(actor,scene); //494e90/494f30
     if(world?.notifyNativeActorSceneMembership===undefined && nativeFamilyRoomToyKind(state(actor).field0)==='hotc' && (offset===0x1fc||offset===0x200)) return offset===0x1fc ? createNativeSpriteHotC(world).added(actor,scene) : createNativeSpriteHotC(world).removed(actor,scene); //49c9a0/49ca00
+    if(world?.notifyNativeActorSceneMembership===undefined && offset===0x1fc && nativeFamilyRoomToyKind(state(actor).field0)==='musicbox') return createNativeMusicBox(world,createNativeToyUpdateVirtuals(world)).invoke(actor,state(actor).field0,0x1fc,scene); //Music Box 23b0
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x1fc && (nativeFamilyRoomToyKind(state(actor).field0)||isNativePictureFrameTable(state(actor).field0)||nativeStarterToyKind(state(actor).field0)||nativeAdoptionBallKind(state(actor).field0))) return createNativeToySceneMembership(world).added(actor,scene);
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x200 && isNativeTreatBoxModuleSlot(state(actor).field0,0x200)) return createNativeSpriteTreatBox(world).invoke(actor,state(actor).field0,0x200,...args); //Bacon and Spider Snacks module +200
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x200){

@@ -101,7 +101,8 @@ export function createNativeLnzClothingAttachment(actor, world, bodies = {}) {
   }
   function changed(node) {
     if (world?.clothesAddBallzChanged !== undefined) return call("clothesAddBallzChanged", actor, node);
-    const key = call("getPetLnzGeometryNodeKey", actor, node);
+    // 454570 receives the actual XBallz; legacy callers may still map it to a frame key.
+    const key = world?.getPetLnzGeometryNodeKey === undefined ? node : call("getPetLnzGeometryNodeKey", actor, node);
     return createNativeGeometryRebuild(actor, world).clothesChanged(key);
   }
   function attach(container, node, reload) {

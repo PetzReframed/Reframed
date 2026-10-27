@@ -6,6 +6,7 @@ import struct
 import unittest
 
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
+import pefile
 from petz.assets import PeFile
 
 
@@ -88,3 +89,31 @@ class NativeFlatClothingAttachmentEvidenceTests(unittest.TestCase):
         self.assertEqual(rebuild[0x472E79], ("xor", "edi, edi"))
         self.assertEqual(rebuild[0x472E8E], ("call", "0x472dd0"))
         self.assertEqual(rebuild[0x472E93], ("mov", "eax, dword ptr [esi + 0x37d0]"))
+
+    def test_binding_and_change_notice_use_the_xballz_pointer_itself(self):
+        # The shared heap resolves +c8 to the Ballz allocation itself, so the
+        # flat body and TakeOffAll's 454570 notice receive that same receiver.
+        exports = {symbol.name: symbol.address + 0x400000 for symbol in
+                   pefile.PE(Path(os.environ["PETZ_GAME_DIR"]) / "Petz 5.exe", fast_load=False).DIRECTORY_ENTRY_EXPORT.symbols if symbol.name}
+        self.assertEqual(exports[b"?DoPutOn@FlatClothingInfo@@UAEXXZ"], 0x4275A0)
+        self.assertEqual(exports[b"?TakeOffAll@Clothing@@QAEPAVXBallz@@XZ"], 0x428E40)
+        self.assertEqual(exports[b"?ClothesAddBallzChanged@XBallz@@QAEXXZ"], 0x454570)
+        body = self.instructions(0x4275A0, 0x4275D4)
+        for address, expected in (
+            (0x4275B9, ("mov", "ebx, ecx")),
+            (0x4275BD, ("mov", "eax, dword ptr [ebx + 0xc8]")),
+            (0x4275C9, ("mov", "ecx, dword ptr [eax + 0xc]")),
+            (0x4275CC, ("mov", "ebp, dword ptr [ecx + 0x184]")),
+        ):
+            self.assertEqual(body[address], expected)
+        take_off = {**self.instructions(0x428E40, 0x428E7C), **self.instructions(0x429033, 0x429058)}
+        for address, expected in (
+            (0x428E58, ("mov", "edx, dword ptr [eax + 0xc8]")),
+            (0x428E5E, ("mov", "dword ptr [esp + 0x18], edx")),
+            (0x428E6C, ("mov", "eax, dword ptr [eax + 0xc8]")),
+            (0x428E76, ("mov", "dword ptr [esp + 0x18], eax")),
+            (0x429037, ("mov", "ecx, dword ptr [esp + 0x18]")),
+            (0x42903B, ("call", "0x454570")),
+            (0x42904C, ("mov", "eax, dword ptr [esp + 0x18]")),
+        ):
+            self.assertEqual(take_off[address], expected)

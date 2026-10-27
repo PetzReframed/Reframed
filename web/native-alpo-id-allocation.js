@@ -124,15 +124,28 @@ export function createNativeAlpoIdAllocation(actor, world) {
       candidate = (candidate + 1) | 0;
       if (++increments === 65536) fail("a free WORD ID (namespace exhausted)");
     };
-    let changed;
+    // The first pass reads each snapshot actor's ID live. Nothing in this loop
+    // writes or calls out, so later passes compare the same IDs from that read.
+    let changed, ids = null;
     do {
       changed = false;
-      for (let i = 0; i < count; i++) {
-        bound(i);
-        const snapshot = nativeActorPointers(backing);
-        const target = record(snapshot[slot(snapshot, i)], "snapshot actor");
-        if ((candidate & 65535) === word(record(target.execution, "snapshot actor.execution").field3694)) {
-          advance(); changed = true;
+      if (ids === null) {
+        ids = new Array(count);
+        for (let i = 0; i < count; i++) {
+          bound(i);
+          const snapshot = nativeActorPointers(backing);
+          const target = record(snapshot[slot(snapshot, i)], "snapshot actor");
+          const id = ids[i] = word(record(target.execution, "snapshot actor.execution").field3694);
+          if ((candidate & 65535) === id) {
+            advance(); changed = true;
+          }
+        }
+      } else {
+        for (let i = 0; i < count; i++) {
+          bound(i);
+          if ((candidate & 65535) === ids[i]) {
+            advance(); changed = true;
+          }
         }
       }
       if (reservedCount > 0) {

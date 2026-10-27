@@ -62,7 +62,7 @@ export function observePlayerInteraction(context,body,pet={}){return runSavedPet
  // Door entrance (state 16 with a disabled GoalManager) ends before any input.
  const settle=limit=>{let n=0;while(!(s.field3d50.flag20&&!PETTING.includes(actor.stateMachine.field4)&&actor.stateMachine.field4!==16)&&n<limit)step(`settle${n++}`,rect(),false);return n;};
  assert.ok(settle(200)<200,'pet finishes its entrance');
- try{await body({...owners,context,s,manager,actions,rect,fuzz,step,settle,log,start,now,peerEvents});}
+ try{return await body({...owners,context,s,manager,actions,rect,fuzz,step,settle,log,start,now,peerEvents});}
  finally{context.diagnostic(log.join(' | '));world.pushStoredAction=push;world.dispatchWorldSpriteUpdateTask=dispatch;}
 }});}
 

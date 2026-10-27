@@ -101,6 +101,7 @@ class AdoptNowEvidence(unittest.TestCase):
 
     def test_area_exit_and_directory_short_paths(self):
         self.assertEqual(struct.unpack('<I', self.read(0x5b9e98 + 0x2d8, 4))[0], 0x4de310)
+        self.assertEqual(struct.unpack('<I', self.read(0x5b9e98 + 0x4c, 4))[0], 0x4a7d00)  # dirtied when a pet is deleted
         self.assertIn('mov dword ptr [esp + 0x1c], 0x5a76e0', self.code(0x4de310))
         self.assertIn('call 0x41b990', self.code(0x4de310))
         self.assertEqual(struct.unpack('<I', self.read(0x5b7e28 + 0x68, 4))[0], 0x420c90)

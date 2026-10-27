@@ -97,3 +97,10 @@ test('learned weights land in the PetzInfo+50 bytes the base writer/reader copy,
  createNativePetTricks({...heap.hostServices,nextRandom:()=>0},(r,slot)=>slot===0x18c?3:0).choose(pet,{},4,null,plan,action,parameter);
  assert.deepEqual([plan.field0,action.field0,parameter.field0],[102,600,7]);assert.equal(new DataView(reloaded.field50.buffer,reloaded.field50.byteOffset).getInt32(o+16,true),10);
 });
+
+test('gesture side passes the cursor and the pet to +31c, as 57a710 pushes both',()=>{
+ const f=fixture(),seen=[];
+ f.responses.set(0x31c,(...args)=>{seen.push(args);return 0;});
+ f.api.gesture(f.actor);
+ assert.equal(seen.length,1);assert.equal(seen[0].length,2);assert.equal(seen[0][1],f.actor);
+});

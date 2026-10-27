@@ -10,6 +10,7 @@ import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativePlaybackContext} from './native-playback-context.js';
 import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {createNativeDownloadedScripts} from './native-downloaded-scripts.js';
 import {createNativeDialogCoordination} from './native-dialog-coordination.js';
 import { resolveNativeStack } from "./native-stack-storage.js";
 import { nativeScriptActionRecords, nativeScriptActionWord } from "./native-script-action-storage.js";
@@ -359,6 +360,7 @@ export function createNativeStackCommandStep(actor, world) {
           state.field304c = -2;
           if (byte("flag3389") !== 0 && snapshotAbsent()) {
             if (world?.enableResourceLifecycle === true) call("completeStackActionResidency");
+            else if (nativeRuntimeMemoryFor(actor)) createNativeDownloadedScripts(world).completeResidency(actor);
             else fail(`unsupported actionDone residency branch at 0x00482a29 (word ${cursor})`);
           }
           state.field3030 = -1;

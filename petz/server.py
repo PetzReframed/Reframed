@@ -160,6 +160,9 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-toy-ragdoll.js": ("native-toy-ragdoll.js", "text/javascript; charset=utf-8"),
           "/native-toy-plush.js": ("native-toy-plush.js", "text/javascript; charset=utf-8"),
           "/native-plush-behavior.js": ("native-plush-behavior.js", "text/javascript; charset=utf-8"),
+          "/native-music-box.js": ("native-music-box.js", "text/javascript; charset=utf-8"),
+          "/native-music-box-behavior.js": ("native-music-box-behavior.js", "text/javascript; charset=utf-8"),
+          "/native-enchanted-box-music-action.js": ("native-enchanted-box-music-action.js", "text/javascript; charset=utf-8"),
           "/native-downloaded-scripts.js": ("native-downloaded-scripts.js", "text/javascript; charset=utf-8"),
           "/native-pet-carry-baby.js": ("native-pet-carry-baby.js", "text/javascript; charset=utf-8"),
           "/native-world-controller-construction.js": ("native-world-controller-construction.js", "text/javascript; charset=utf-8"),
@@ -434,6 +437,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-adoption-pet-menu.js": ("native-adoption-pet-menu.js", "text/javascript; charset=utf-8"),
           "/native-adoption-adopt-now.js": ("native-adoption-adopt-now.js", "text/javascript; charset=utf-8"),
           "/native-adoption-dialogs.js": ("native-adoption-dialogs.js", "text/javascript; charset=utf-8"),
+          "/native-warning-message.js": ("native-warning-message.js", "text/javascript; charset=utf-8"),
           "/browser-adoption-dialog-gdi.js": ("browser-adoption-dialog-gdi.js", "text/javascript; charset=utf-8"),
           "/native-adopted-pets-directory-update.js": ("native-adopted-pets-directory-update.js", "text/javascript; charset=utf-8"),
           "/native-adoption-saved-pets.js": ("native-adoption-saved-pets.js", "text/javascript; charset=utf-8"),
@@ -885,6 +889,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-adoption-door.js": ("native-adoption-door.js", "text/javascript; charset=utf-8"),
           "/native-adoption-resources.js": ("native-adoption-resources.js", "text/javascript; charset=utf-8"),
           "/native-fixed-resources.js": ("native-fixed-resources.js", "text/javascript; charset=utf-8"),
+          "/native-base64.js": ("native-base64.js", "text/javascript; charset=utf-8"),
           "/native-toy-resources.js": ("native-toy-resources.js", "text/javascript; charset=utf-8"),
           "/native-toy-resource-inventory.js": ("native-toy-resource-inventory.js", "text/javascript; charset=utf-8"),
           "/native-adoption-resource-inventory.js": ("native-adoption-resource-inventory.js", "text/javascript; charset=utf-8"),
@@ -893,11 +898,15 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-adoption-geometry.js": ("native-adoption-geometry.js", "text/javascript; charset=utf-8"),
           "/browser-surface-platform.js": ("browser-surface-platform.js", "text/javascript; charset=utf-8"),
           "/browser-frame-presenter.js": ("browser-frame-presenter.js", "text/javascript; charset=utf-8"),
+          "/browser-frame-rate-setting.js": ("browser-frame-rate-setting.js", "text/javascript; charset=utf-8"),
           "/native-palette-spans.js": ("native-palette-spans.js", "text/javascript; charset=utf-8"),
           "/browser-remote-channel.js": ("browser-remote-channel.js", "text/javascript; charset=utf-8"),
+          "/browser-frame-motion.js": ("browser-frame-motion.js", "text/javascript; charset=utf-8"),
+          "/browser-ballz-pose-frames.js": ("browser-ballz-pose-frames.js", "text/javascript; charset=utf-8"),
           "/browser-remote-objects.js": ("browser-remote-objects.js", "text/javascript; charset=utf-8"),
           "/browser-worker-canvas.js": ("browser-worker-canvas.js", "text/javascript; charset=utf-8"),
           "/browser-remote-audio.js": ("browser-remote-audio.js", "text/javascript; charset=utf-8"),
+          "/browser-worker-bridge.js": ("browser-worker-bridge.js", "text/javascript; charset=utf-8"),
           "/browser-native-application-worker.js": ("browser-native-application-worker.js", "text/javascript; charset=utf-8"),
           "/browser-native-application-host.js": ("browser-native-application-host.js", "text/javascript; charset=utf-8"),
           "/native-download-area-construction.js": ("native-download-area-construction.js", "text/javascript; charset=utf-8"),
@@ -981,6 +990,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-banner-globals.js": ("native-banner-globals.js", "text/javascript; charset=utf-8"),
           "/native-oberon-area-loading.js": ("native-oberon-area-loading.js", "text/javascript; charset=utf-8"),
           "/native-goto-menu.js": ("native-goto-menu.js", "text/javascript; charset=utf-8"),
+          "/native-oberon-pick-area.js": ("native-oberon-pick-area.js", "text/javascript; charset=utf-8"),
+          "/native-winmenu-events.js": ("native-winmenu-events.js", "text/javascript; charset=utf-8"),
           "/native-menu-strings.js": ("native-menu-strings.js", "text/javascript; charset=utf-8"),
           "/native-oberon-menu-bitmap.js": ("native-oberon-menu-bitmap.js", "text/javascript; charset=utf-8"),
           "/native-editor-menu-icon.js": ("native-editor-menu-icon.js", "text/javascript; charset=utf-8"),
@@ -1597,14 +1608,14 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     self.send_json(200, store.texture_model(breed_id, animation, variation_seed=query_variation_seed(query)))
                 elif parsed.path.startswith("/api/native-application/"):
                     name = parsed.path.removeprefix("/api/native-application/")
-                    if parsed.query or not re.fullmatch(r"(?:manifest|[a-f0-9]{64})\.json", name):
+                    if parsed.query or not re.fullmatch(r"(?:manifest|[a-f0-9]{64})\.json|[a-f0-9]{64}\.bin", name):
                         raise RequestError("Invalid native application resource name")
                     path = (application_bundle_root / name).resolve()
                     if not path.is_relative_to(application_bundle_root.resolve()):
                         raise RequestError("Native application resource escaped its bundle")
                     if not path.is_file():
                         raise AssetError("Native application resources are missing; run python -m petz.native_application_bundle")
-                    self.send_data(200, path.read_bytes(), "application/json")
+                    self.send_data(200, path.read_bytes(), "application/octet-stream" if name.endswith(".bin") else "application/json")
                 elif parsed.path == "/api/native-palette-sources":
                     if parsed.query:
                         raise RequestError("Native palette sources do not accept query parameters")

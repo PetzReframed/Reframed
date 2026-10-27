@@ -2,6 +2,7 @@ import { createNativeLnzClothingConstruction, createNativeLnzClothingRecordStora
   nativeLnzClothingPointerView } from "./native-lnz-clothing-construction.js";
 import { createNativeLnzLinesPaint } from "./native-lnz-lines-paint.js";
 import { nativeLnzAddedDefinition } from "./native-lnz-added-storage.js";
+import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 
 // Flat virtual+10 attachment4275a0..427bd9 and+14 detachment427be0..427e3f.
 // record.fieldc8 is the live Ballz receiver; its fieldc.field184 is captured
@@ -17,8 +18,11 @@ const signed = value => {
   if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) fail("signed DWORD");
   return value;
 };
+// A shared-heap XBallz pointer resolves to its allocation, decorated in place
+// with the record's fields (453920 storage); other byte arrays are not records.
 const record = value => {
-  if (!value || typeof value !== "object" || Array.isArray(value) || ArrayBuffer.isView(value)) fail("live record");
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+    (ArrayBuffer.isView(value) && !(nativeRuntimeMemoryFor(value) && value.backing instanceof Uint8Array))) fail("live record");
   return value;
 };
 function index(array, offset, Type = Int32Array) {

@@ -1,16 +1,21 @@
-"""Actual page native confirmation and shutdown using the prepared bundle, offline."""
-import json,os,re,threading,time,base64,hashlib,subprocess
+"""Actual page native confirmation and shutdown using the prepared bundle, offline.
+--worker opens the default worker runtime (native inspection runs inside the
+worker); otherwise ?runtime=main."""
+import json,os,re,sys,threading,time,base64,hashlib,subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from tests.native_case_admission_browser import admit_native_case_pet
+from tests.native_application_context import native as native_eval,RUNTIME_STOPPED,load_native_fixtures
 from petz.import_assets import load_project_assets
 from petz.server import handler_for,PetzHTTPServer
 
-def main():
+def main(worker=False):
  populated=os.environ.get('PETZ_NATIVE_CLOSE_POPULATED')=='1'
  live_ticks=int(os.environ.get('PETZ_NATIVE_CLOSE_WORLD_TICKS','10'));assert live_ticks>=10
  menu_exit=populated or os.environ.get('PETZ_NATIVE_MENU_EXIT')=='1'
  heap_audit=os.environ.get('PETZ_NATIVE_HEAP_AUDIT')=='1'
+ # A closed worker Application has ended, so its heap cannot be inventoried.
+ assert not (heap_audit and worker),'PETZ_NATIVE_HEAP_AUDIT requires the main-thread runtime'
  base=handler_for(load_project_assets())
  class Handler(base):
   def log_message(self,*args):pass
@@ -32,7 +37,7 @@ def main():
       source=source.replace(needle,'memory = { allocationInventory:()=>[...live].map(r=>({size:r.raw.length,kind:r.kind,stack:r.allocationStack,firstBytes:Array.from(r.raw.subarray(0,32))})), hostServices, owner, bytes,')
       route.fulfill(response=response,body=source)
      page.route('**/native-runtime-memory.js',instrument_memory)
-    response=page.goto(origin+'/');assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
+    response=page.goto(origin+('/' if worker else '/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
     page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
     page.evaluate('(value)=>window.nativeMenuExit=value',menu_exit)
     page.evaluate('(value)=>window.populatedClose=value',populated)
@@ -58,30 +63,32 @@ def main():
      state=page.evaluate("()=>{const s=entryModule.applicationSession.snapshot();if(s.error)return{error:s.error.stack??String(s.error)};if(s.phase==='playing'&&s.application.tick>=(window.populatedClose?20:1)){if(window.populatedClose)return{...s,readyForPet:true};if(window.nativeMenuExit){entryModule.applicationSession.runtime.stop();return{...entryModule.applicationSession.snapshot(),pausedForClose:true};}entryModule.applicationSession.stop();return entryModule.applicationSession.snapshot();}return s;}")
      if state.get('error'):raise RuntimeError(state['error'])
      if state['phase'] in ('initializing','playing','stopped') and not blocked:
-      page.context.route('**/*',block);page.context.set_offline(True);blocked=True
+      load_native_fixtures(page);page.context.route('**/*',block);page.context.set_offline(True);blocked=True
      if state['phase']=='playing' and playing is None:playing=time.monotonic()
      if state['phase']=='stopped' or state.get('pausedForClose') or state.get('readyForPet'):result=state;break
      dialogs=page.locator('[role=dialog]')
      if dialogs.count():
       dialog=dialogs.last;identity=dialog.get_attribute('data-native-dialog-id');button=dialog.locator('[data-native-control-id="10001"]');finish=dialog.locator('[data-native-control-id="10002"]')
-      if identity not in intro:
+      if identity is not None and identity not in intro: # the splash window has no dialog id
        intro.append(identity)
        if button.count() and button.is_enabled():button.click()
        elif finish.count() and finish.is_enabled():finish.click()
        else:raise RuntimeError('Original Intro requires unsupported input')
      page.wait_for_timeout(100)
     assert result is not None,'Page did not reach an initialized phase2 update'
+    # A worker Application publishes its stopped snapshot shortly after stop().
+    if not result.get('readyForPet'):page.wait_for_function(RUNTIME_STOPPED);result={**page.evaluate('()=>entryModule.applicationSession.snapshot()'),'pausedForClose':result.get('pausedForClose',False)}
     if populated:
      slot,admission_path,admitted=admit_native_case_pet(page,poll);tick=admitted['application']['tick']
-     page.evaluate('()=>{window.closePetUpdates=savedPetChecks.observeApplicationPetUpdates(entryModule.applicationSession.runtime);}')
+     native_eval(page,'(R,C,G)=>{G.closePetUpdates=C.observeApplicationPetUpdates(R);}')
      departures=[];live_deadline=time.monotonic()+max(90,live_ticks*.25)
      while True:
       poll('()=>true')
-      state=page.evaluate("target=>{const r=entryModule.applicationSession.runtime,m=r.owners.manager,tick=entryModule.applicationSession.snapshot().application.tick,live=m.actors.slice(0,m.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004&&!(a.execution.field39a8&0x200)).length;if(live===1&&tick>=target)r.stop();return{tick,live};}",tick+live_ticks)
+      state=native_eval(page,"(r,C,G,target)=>{const m=r.owners.manager,tick=r.snapshot().tick,live=m.actors.slice(0,m.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004&&!(a.execution.field39a8&0x200)).length;if(live===1&&tick>=target)r.stop();return{tick,live};}",tick+live_ticks)
       assert state['live']<=1,state
       if not state['live']:
        poll('()=>entryModule.applicationSession.snapshot().application.stack.frames===0')
-       head=page.evaluate('()=>savedPetChecks.inspectApplicationDepartedPet(entryModule.applicationSession.runtime)')
+       head=native_eval(page,'(R,C)=>C.inspectApplicationDepartedPet(R)')
        departure_bytes=base64.b64decode(head.pop('encoded'));assert head['nativeReloadVerified'] and hashlib.sha256(departure_bytes).hexdigest()==head['id'],head
        returned_slot,returned_path,returned=admit_native_case_pet(page,poll)
        departures.append({'tick':state['tick'],'head':head,'readmittedTick':returned['application']['tick'],'path':returned_path,'caseSlot':returned_slot['index']})
@@ -89,12 +96,12 @@ def main():
       elif state['tick']>=tick+live_ticks:break
       assert time.monotonic()<live_deadline,'Pre-shutdown gameplay timed out'
       page.wait_for_timeout(50)
-     result=page.evaluate("()=>{const r=entryModule.applicationSession.runtime;r.stop();const m=r.owners.manager,live=m.actors.slice(0,m.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004&&!(a.execution.field39a8&0x200));if(live.length!==1)throw Error('Populated shutdown requires a live writable Pouncer after stopping');if(closePetUpdates.snapshot().count<=0)throw Error('Populated shutdown requires actual pet updates');return entryModule.applicationSession.snapshot();}")
-     admission={'path':admission_path,'caseSlot':slot['index'],'tick':tick,'requestedWorldUpdates':live_ticks,'updates':result['application']['tick']-tick,'petUpdates':page.evaluate('()=>closePetUpdates.snapshot()'),'departures':departures}
+     result=native_eval(page,"(r,C,G)=>{r.stop();const m=r.owners.manager,live=m.actors.slice(0,m.actorCount).filter(a=>a&&(a.execution.field3694&65535)===3004&&!(a.execution.field39a8&0x200));if(live.length!==1)throw Error('Populated shutdown requires a live writable Pouncer after stopping');if(G.closePetUpdates.snapshot().count<=0)throw Error('Populated shutdown requires actual pet updates');return{application:r.snapshot()};}")
+     admission={'path':admission_path,'caseSlot':slot['index'],'tick':tick,'requestedWorldUpdates':live_ticks,'updates':result['application']['tick']-tick,'petUpdates':native_eval(page,'(R,C,G)=>G.closePetUpdates.snapshot()'),'departures':departures}
      print('Populated close admission:',json.dumps(admission),flush=True)
     app=result['application'];assert app['phase']==2 and app['tick']>=1,app
     print('Native close: initialized phase 2, tick',app['tick'],flush=True)
-    census=page.evaluate("()=>{const rows=new Map();for(const actor of entryModule.applicationSession.runtime.owners.manager.actors.slice(0,entryModule.applicationSession.runtime.owners.manager.actorCount)){if(!actor)continue;const s=actor.execution??actor,t=s.field0,key=t?.module?`${t.module.container}:0x${t.rva.toString(16)}`:`EXE:0x${t?.address?.toString(16)}`;rows.set(key,(rows.get(key)??0)+1);}return Object.fromEntries(rows);}")
+    census=native_eval(page,"R=>{const rows=new Map();for(const actor of R.owners.manager.actors.slice(0,R.owners.manager.actorCount)){if(!actor)continue;const s=actor.execution??actor,t=s.field0,key=t?.module?`${t.module.container}:0x${t.rva.toString(16)}`:`EXE:0x${t?.address?.toString(16)}`;rows.set(key,(rows.get(key)??0)+1);}return Object.fromEntries(rows);}")
     print('Native close actor census:',json.dumps(census,sort_keys=True),flush=True)
     assert app['stack']=={'frames':0,'bytes':0} and app['display']['leases']==0,app
     assert app['messages']['timers']==0 and not app['messages']['faulted'],app
@@ -133,8 +140,8 @@ def main():
      if cancelled['phase']!='closing':break
      page.wait_for_timeout(50)
     assert cancelled['phase']==('playing' if menu_exit else 'stopped') and cancelled['application']['stack']['frames']==0,cancelled
-    if menu_exit:page.evaluate('entryModule.applicationSession.runtime.stop()')
-    assert page.evaluate('entryModule.applicationSession.runtime.owners.world.getShlGlobals().field550')==0
+    if menu_exit:native_eval(page,'R=>R.stop()')
+    assert native_eval(page,'R=>R.owners.world.getShlGlobals().field550')==0
     if populated:
      imported=page.evaluate("async()=>{const store=await petStoreModule.openBrowserNativePetStorage();try{return(await store.loadFiles()).find(f=>f.name==='Pouncer.pet').id;}finally{store.close();}}")
      assert imported==durable_before_close,'No must leave the prior durable head unchanged before shutdown save'
@@ -179,4 +186,4 @@ def main():
     print(json.dumps({'populated':populated,'admission':admission,'persisted':persisted,'nativeMenuExit':menu_exit,'closed':closed,'cancelBalanced':True,'escapeStayedOpen':True,'offlineRequests':offline}),flush=True)
    finally:browser.close()
  finally:server.shutdown();server.server_close()
-if __name__=='__main__':main()
+if __name__=='__main__':main('--worker' in sys.argv[1:])

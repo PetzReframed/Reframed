@@ -28,6 +28,6 @@ export function createNativeAlpoGrabbed(world,invokeVirtual){
    heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
- function invoke(actor,table,slot){if((table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeBreedVtable(table)||['pillow','brush','bowl','tbox','treat','food','crumb','hotc','spra','mist'].includes(nativeFamilyRoomToyKind(table))||heldToy(table))&&slot===0x1a0)return run(actor);return call('invokeUnknownNativeAlpoGrabbedVirtual',actor,table,slot);}
+ function invoke(actor,table,slot){if((table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeBreedVtable(table)||['pillow','post','clock','brush','bowl','tbox','treat','food','crumb','hotc','spra','mist','musicbox'].includes(nativeFamilyRoomToyKind(table))||heldToy(table))&&slot===0x1a0)return run(actor);return call('invokeUnknownNativeAlpoGrabbedVirtual',actor,table,slot);}
  return{run,invoke,adjust};
 }

@@ -149,18 +149,21 @@ test('original writable Pouncer takes a treat offered by hand from a real treat 
  const traits=nativePetzInfoTraits(s.field4b64.field9b0.field0);traits[1].field4=5;
  const relationsBefore=relationsOf(heap,info),interactionBefore=info.field30,fullBefore=traits[1].field4;
  const centre=()=>({x:(t.field140+t.field148)>>1,y:(t.field144+t.field14c)>>1});
- const seen=[],dispatch0=world.dispatchWorldSpriteUpdateTask;world.dispatchWorldSpriteUpdateTask=function*(a,receiver,phase,...rest){if(phase===8&&a===actor){const q=s.field4b48;for(let i=0;i<q.field4;i++){const row=nativePetEventRow(q.field0,i);const f=row.field8.fieldc,sd=row.field18.fieldc;seen.push(row.field4+':'+(f===treat?'T':f===world.global66acf8?'E':f===actor?'P':'?')+(sd===world.global66a338?'C':sd===world.global66acf8?'E':sd===actor?'P':'?'));}const d=createNativePetStateLocomotion(world).invoke(actor,s.field0,0x908);seen.push('g'+s.field3d50.field14[0].field4+(d&&d.flag17?'x':''));}return yield* dispatch0.call(this,a,receiver,phase,...rest);};
- // Take the treat out of the box.
- // The box places its treat on its first update.
+ // The box places its treat on its first update. As with calling, the pet's
+ // event dispatch skips reactions while its goal descriptor has +17 set (Pet +908).
+ const listening=()=>{const d=createNativePetStateLocomotion(world).invoke(actor,s.field0,0x908);return d===null||d===0||d.flag17===0;};
  step('place',rect(),{});
- Error.stackTraceLimit=60;step('hover',centre(),{});let point=centre();step('take',point,{left:true});{const h=world.global66a088.fieldc,b=box.execution;context.diagnostic('DBG take '+JSON.stringify({box:[b.field140,b.field144,b.field148,b.field14c],treat:[t.field140,t.field144,t.field148,t.field14c],point,isBox:h===box,kind:h?nativeFamilyRoomToyKind(h.execution.field0):null,inside:inside().length,isInside:inside().includes(h)}));}
+ for(let wait=0;wait<900&&!listening();wait++)step(`listen${wait}`,rect(),{});
+ assert.ok(listening(),'the pet runs a goal that listens to the player');
+ // Take the treat out of the box at its current centre.
+ step('hover',centre(),{});let point=centre();step('take',point,{left:true});
  assert.equal(world.global66a088.fieldc,treat,'the cursor holds the treat');
  // Offer it in front of the pet's head and hold it there.
  const goals=new Set(),states=new Set();
  const head=()=>{const r=rect(),facing=createNativePetStateLocomotion(world).invoke(actor,s.field0,0x374,actor)>0;return{x:facing?r.right+30:r.left-30,y:r.top+20};};
  for(let tick=0;tick<Number(process.env.PETZ_TREAT_OFFER??120);tick++){
   const want=head();point={x:point.x+Math.max(-16,Math.min(16,want.x-point.x)),y:point.y+Math.max(-16,Math.min(16,want.y-point.y))};
-  try{step(`offer${tick}`,point,{left:true});}catch(e){context.diagnostic('DBG stack '+e.stack.split('\n').slice(0,40).join(' | ')+' GOALS '+JSON.stringify(s.field3d50.field14.map(g=>g.field4+'/'+g.field40.field4+'/'+g.field38))+' state '+actor.stateMachine.field4);throw e;}
+  step(`offer${tick}`,point,{left:true});
   for(const g of s.field3d50.field14)if(g.field4>0)goals.add(g.field4);states.add(actor.stateMachine.field4);
   if(world.global66a088.fieldc!==treat)break;
  }
@@ -168,13 +171,19 @@ test('original writable Pouncer takes a treat offered by hand from a real treat 
  // Release beside the pet if it is still in the hand.
  if(world.global66a088.fieldc===treat)step('release',point,{});
  let ate=-1,mouth=offered.mouth;
- for(let tick=0;tick<Number(process.env.PETZ_TREAT_UPDATES??600)&&ate<0;tick++){
+ for(let tick=0;tick<Number(process.env.PETZ_TREAT_UPDATES??1500)&&ate<0;tick++){
   step(`eat${tick}`,point,{});for(const g of s.field3d50.field14)if(g.field4>0)goals.add(g.field4);states.add(actor.stateMachine.field4);
   if(s.field330c===treat)mouth=true;if(traits[1].field4>fullBefore)ate=tick;
  }
- const relationsAfter=relationsOf(heap,info);world.dispatchWorldSpriteUpdateTask=dispatch0;context.diagnostic('DBG seen '+[...new Set(seen)].join(','));
+ const relationsAfter=relationsOf(heap,info);
  context.diagnostic(JSON.stringify({offered,ate,mouth,goals:[...goals],states:[...states],fullness:[fullBefore,traits[1].field4],interaction:info.field30!==interactionBefore,changed:Object.keys(relationsAfter).filter(k=>relationsAfter[k]!==relationsBefore[k]).map(k=>`${k}:${relationsBefore[k]}->${relationsAfter[k]}`)}));
+ // Event 2 (treat, cursor) reaches the pet's event dispatch, which records the interaction (+7ec);
+ // the pet then picks the held treat as the target of its eat goal (23).
+ assert.ok(offered.goals.includes(23),'the offered treat becomes the target of the eat goal');
+ assert.ok(info.field30!==interactionBefore,'the offer records a user interaction (+7ec)');
  assert.ok(mouth,'the pet takes the treat in its mouth');
  assert.ok(ate>=0,'eating the treat raises the fullness trait');
  assert.equal(verifyNativeLivePetSave({world,heap,actor,descriptor,original,assert}).reloaded,true);
+ // The loaded toy modules make teardown save the pet once more; the write is checked, not committed.
+ return{commitNativeWrite:async intent=>{assert.equal(intent.kind,'write');assert.match(intent.relativePath,/^\\Adopted Petz\\Pouncer\.pet$/);}};
 }));

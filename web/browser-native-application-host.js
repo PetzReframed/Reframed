@@ -10,33 +10,47 @@ import {createBrowserFramePresenter} from './browser-frame-presenter.js';
 
 export const browserNativeApplicationWorkerAvailable=view=>browserRemoteChannelAvailable(view)&&typeof view.Worker==='function'&&typeof view.OffscreenCanvas==='function';
 
-export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,viewport,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
+// Serves a worker's page calls and presents its canvases. roots maps names to
+// page objects the worker receives as proxies (connectBrowserWorkerPage);
+// onMessage receives the worker's other messages.
+export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{}}){
+ const buffer=createBrowserRemoteChannelBuffer(),presenter=createBrowserFramePresenter(view);let channel=null;
+ const objects=createBrowserRemotePageObjects({nested:message=>channel.nested(message),isServing:()=>channel.serving,post:message=>worker.postMessage(message),awaitEvent:(sequence,timeout)=>channel.awaitEvent(sequence,timeout)});
+ channel=createBrowserRemotePageChannel(buffer,{handle:message=>objects.handle(message)});
+ worker.onmessage=({data})=>{
+  if(data.k==='poke')channel.serve();
+  else if(data.k==='frame')presenter.submit(objects.object(data.i),data.b,data.m,data.f);
+  else if(data.k==='poses')presenter.submitPoses(objects.object(data.i),data.p);
+  else onMessage(data);
+ };
+ const ids={};for(const [name,value] of Object.entries(roots))if(value!==undefined)ids[name]=objects.register(value);
+ return {buffer,roots:ids,presenter};
+}
+
+export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,viewport,frameRate=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
  const view=container?.ownerDocument?.defaultView;
  if(!view||!browserNativeApplicationWorkerAvailable(view))throw Error('Worker Application requires a cross-origin isolated page with module workers and OffscreenCanvas.');
  if(!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Worker Application requires option storage, a caller-owned AudioContext and a viewport.');
- const buffer=createBrowserRemoteChannelBuffer(),worker=new view.Worker(workerUrl,{type:'module'}),presenter=createBrowserFramePresenter(view);
- let channel=null,latest={state:'prepared'},nextCommand=1,terminated=false;const results=new Map();
- const objects=createBrowserRemotePageObjects({nested:message=>channel.nested(message),isServing:()=>channel.serving,post:message=>worker.postMessage(message),awaitEvent:(sequence,timeout)=>channel.awaitEvent(sequence,timeout)});
- channel=createBrowserRemotePageChannel(buffer,{handle:message=>objects.handle(message)});
+ const worker=new view.Worker(workerUrl,{type:'module'});
+ let latest={state:'prepared'},nextCommand=1,terminated=false;const results=new Map();
  const error=e=>Object.assign(Error(e.m),{name:e.n,stack:e.s||undefined});
  function fail(reason){latest={...latest,state:'failed'};for(const {reject}of results.values())reject(reason);results.clear();if(typeof onFailure==='function')onFailure(reason);else view.reportError(reason);}
- worker.onmessage=({data})=>{
+ const bridge=connectBrowserPageWorker({view,worker,roots:{container,optionStorage,viewport,audioContext,view},onMessage:data=>{
   switch(data.k){
-   case 'poke':channel.serve();break;
-   case 'frame':presenter.submit(objects.object(data.i),data.b);break;
    case 'snapshot':latest=data.v;break;
    case 'result':{const pending=results.get(data.i);results.delete(data.i);if(!pending)break;if(data.e)pending.reject(error(data.e));else pending.resolve(data.v);break;}
    case 'failure':fail(error(data.e));break;
+   case 'frameRate':frameRate?.set(data.v);break;
    case 'closeRequest':{const id=data.i;void onCloseRequest?.({id,commands:{fail:reason=>command('failCloseRequest',id,{m:String(reason?.message??reason),n:reason?.name??'Error'})}});break;}
   }
- };
+ }});
+ if(frameRate){bridge.presenter.setFrameRate(frameRate.fps);frameRate.subscribe(fps=>bridge.presenter.setFrameRate(fps));}
  worker.onerror=event=>{event.preventDefault();fail(event.error??Error(event.message||'Worker Application failed to load.'));};
  function command(name,...args){
   if(terminated)return Promise.reject(Error('Worker Application has ended.'));
   const i=nextCommand++;return new Promise((resolve,reject)=>{results.set(i,{resolve,reject});worker.postMessage({k:'command',i,name,args});});
  }
- const roots={container:objects.register(container),optionStorage:objects.register(optionStorage),viewport:objects.register(viewport),audioContext:objects.register(audioContext)};
- await command('create',{buffer,roots,uiConfiguration,storageNamespace});
+ await command('create',{buffer:bridge.buffer,roots:bridge.roots,uiConfiguration,storageNamespace,frameRate:frameRate?.fps??uiConfiguration.fps??60});
  return Object.freeze({
   runtime:'worker',
   initialize:()=>command('initialize'),

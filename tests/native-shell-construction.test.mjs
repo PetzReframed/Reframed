@@ -167,3 +167,11 @@ test('modal nesting counter is a signed DWORD, including zero and native negativ
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.registerStaticStorage(new Uint8Array(0x764)),shell=createNativeShellStorage(raw),data=new DataView(raw.buffer,raw.byteOffset,raw.length);
  assert.equal(shell.field550,0);shell.field550=-1;assert.equal(data.getInt32(0x550,true),-1);data.setInt32(0x550,7,true);assert.equal(shell.field550,7);
 });
+
+test('Shell projects the double-click byte +2ee and the signed click countdown +514',()=>{
+ const f=fixture(), raw=f.world.allocateNativePetConstruction(0x764), shell=createNativeShellStorage(raw), d=new DataView(f.heap.bytes(raw).buffer,f.heap.bytes(raw).byteOffset,0x764);
+ // 403370 copies Application +2e into Shell +2ee; 4ba770 tests the byte.
+ f.heap.bytes(raw)[0x2ee]=1;assert.equal(shell.flag2ee,1);shell.flag2ee=0;assert.equal(f.heap.bytes(raw)[0x2ee],0);
+ // Clicks store 10 and 4ba870 decrements toward 0: a signed DWORD, not a pointer.
+ shell.field514=10;assert.equal(d.getInt32(0x514,true),10);d.setInt32(0x514,0,true);assert.equal(shell.field514,0);
+});

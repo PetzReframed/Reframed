@@ -48,3 +48,30 @@ test('with a small +308 the script branch counts suckles, nudges the mother ever
  const w=fixture({amount:10,mask:1,draws:[0,0,0]});w.s.field4b30=0x119;w.s.field4b68=10;w.api.execute(w.actor,0,0);assert.deepEqual(w.events.at(-1),['end',0x5c,3]);assert.equal(w.s.field4b68,11);
  const n=fixture({amount:10,mask:1,draws:[396,396]});n.s.field4b30=0x119;n.s.field4b68=3;n.world.nextRandom=()=>396;n.api.execute(n.actor,0,0);assert.ok(n.events.some(e=>e[1]===0x3b8));assert.ok(!n.events.some(e=>e[1]===0x4d8));
 });
+
+// State68 5787b0: the cat keeps drinking from the bottle in her mouth.
+test('State68 entry restarts the suckle count, links the bottle, hides both balls, plays 0x11a and runs the update',()=>{
+ const f=fixture({caseZ:0,pop:1});f.s.field4a8c=f.mother;f.s.field4b68=9;f.api.execute68(f.actor,1,0);const m=f.mother.execution;
+ assert.deepEqual([m.field3ca0,m.field3ca4,f.s.field4b68],[f.actor,3,0]);assert.deepEqual([f.omitted(f.actor,7),f.omitted(f.mother,3)],[1,1]);
+ assert.deepEqual(f.events,[['own',0x3ac],['own',0xe8,0x13],['mother',0x2a8,0,-1],['own',0x8b8,0x11a],['own',0x330,'M'],['own',0x4a0,'obj']]);
+});
+test('State68 exit drops the bottle, shows both balls and clears the drinking pet',()=>{
+ const f=fixture();f.s.field4a8c=f.mother;f.api.execute68(f.actor,1,0);f.events.length=0;f.api.execute68(f.actor,0,1);const m=f.mother.execution;
+ assert.deepEqual([m.field3ca0,m.field3ca4],[null,0]);assert.deepEqual([f.omitted(f.actor,7),f.omitted(f.mother,3)],[0,0]);
+ assert.deepEqual(f.events,[['own',0x3a0,-1,0x29a],['own',0xe8,0x13],['mother',0x2a8,5,-1]]);
+});
+test('State68 ends with4 once the cursor holds the bottle again',()=>{
+ const f=fixture({caseZ:1});f.s.field4a8c=f.mother;f.api.execute68(f.actor,0,0);
+ assert.deepEqual(f.events,[['own',0x330,'M'],['own',0x84,1,5],['end',0x5c,4]]);
+});
+test('State68 completed scripts: Pet+4d8 every tenth, the State67 weaning roll, then 0x11a without the infant test',()=>{
+ // Not finished: nothing after the pop.
+ const idle=fixture({caseZ:0,pop:0,mask:0});idle.s.field4a8c=idle.mother;idle.api.execute68(idle.actor,0,0);assert.deepEqual(idle.events.map(e=>e[1]),[0x330,0x4a0]);
+ // First completed script: +4d8, full (99) and trait 40 -> limit 20; draw 0 weans but the count is only 1.
+ const f=fixture({caseZ:0,mask:1,draws:[0,80*4]});f.s.field4a8c=f.mother;f.api.execute68(f.actor,0,0);
+ assert.deepEqual(f.events.map(e=>e.slice(0,2)),[['own',0x330],['own',0x4a0],['own',0x4d8],['own',0x72c],['own',0x414],['own',0x3b8],['own',0x8b8],['own',0x4a0]]);
+ assert.equal(f.s.field4b68,1);assert.deepEqual(f.events.find(e=>e[1]===0x8b8),['own',0x8b8,0x11a]);
+ // A weaned cat past ten scripts ends with3; a low second draw picks +3bc.
+ const g=fixture({caseZ:0,mask:1,draws:[0]});g.s.field4a8c=g.mother;g.s.field4b68=11;g.api.execute68(g.actor,0,0);assert.deepEqual(g.events.at(-1),['end',0x5c,3]);
+ const h=fixture({caseZ:0,mask:1,happiness:50,draws:[19*4]});h.s.field4a8c=h.mother;h.s.field4b68=3;h.api.execute68(h.actor,0,0);assert.ok(h.events.some(e=>e[1]===0x3bc));assert.ok(!h.events.some(e=>e[1]===0x4d8));
+});

@@ -279,6 +279,16 @@ class NativePlushToyEvidenceTests(unittest.TestCase):
         for name, (_, _, tables, *_rest) in LAYOUTS.items():
             pe = self.toys[name]
             self.assertEqual(self.slot(pe, tables[0], 0x2B8), 0x420B90, name)
+            # Imported EXE bodies the port shares with the Family Room toys once a pet catches,
+            # carries, tugs or draws a plush (GetIsPetz/Mice/Toyz, IsThisAPet/Mouse, GetGrabable,
+            # GetAdjValue, Get/SetControlSprite, EndControlSprite, GetGrabbing, SetGrabbing,
+            # SetSpeed, SetAngle, GetFreeBallToAttachTo, GetDrawRect, both SetDirty, Get/SetHoldPoint,
+            # Shift, DrawStacked and the 4b2670 "false" at +240).
+            shared = {0x10: 0x4B2670, 0x1C: 0x4B2670, 0x20: 0x4CFDB0, 0x26C: 0x420B10, 0x270: 0x420B30, 0x214: 0x420940,
+                      0x18C: 0x4206C0, 0x100: 0x420D10, 0xFC: 0x47F200, 0x104: 0x47F3A0, 0x21C: 0x420960, 0x220: 0x4A86E0,
+                      0x280: 0x420B60, 0x288: 0x420B80, 0x2B0: 0x4CFDC0, 0x28: 0x420C10, 0x44: 0x420840, 0x48: 0x4207B0,
+                      0x3C: 0x4A8180, 0x40: 0x4A82B0, 0x10C: 0x47F510, 0x70: 0x48D230, 0x240: 0x4B2670}
+            self.assertEqual({slot: self.slot(pe, tables[0], slot) for slot in shared}, shared, name)
             # 12b0 reserves 0x44 bytes after the SEH frame; Catz saves EBP/ESI/EDI, Dogz and Parrot EBX too,
             # so the Plan temporary sits at ESP+0c (Catz) or ESP+10 and the Goal at ESP+24 or ESP+28.
             code = pe.get_data(0x12B0, 0x30)

@@ -9,6 +9,8 @@ import {copyNativeBallStateRaw} from './native-frame-reference.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
+import {nativeSignedRound} from './color-state.js';
+import {normalizePetzAngle} from './motion.js';
 
 // EdibleSprite (ToySprite3D, root 5bc1c8) bodies shared by Bone, Stick, Milk
 // Bottle and Tug Toy: RunClicksGrabbed 4ec6b0, RunClicksDropped 4ec7a0, the
@@ -16,12 +18,14 @@ import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 // pet +2f4 4ed080, its distance +304 4ed570, the hold-to-mouth placement +310
 // 4ed740, the drag point +2fc 4ed290, the drink ball +314 4edbc0 and the hand
 // distance +308 4ed620 that the suckle state reads. Child virtuals go through
-// the caller's dispatcher. In 4ec930's drinking-pet (3ca0) branch only the
-// byte-3c70 path (Milk Bottle, Tug Toy) is local; the other path's +300 and
-// +2f8 (PutToyInMouth) go through the dispatcher.
+// the caller's dispatcher. In 4ec930's drinking-pet (3ca0) branch the byte-3c70
+// path (Milk Bottle, Tug Toy) is local; the other path calls +300 4ed340 (turn
+// toward the hand) and +2f8 4ed1c0 (PutToyInMouth) through the dispatcher.
 const SPIN_SPEED=30; //5bc158
 const TWO_PI=6.283185307179586; //5bc150, copied to 66ad58 by 4eb730
 const NONE=-129; //0xffffff7f: keep the toy's own aim target
+// 490590's cosine table (669474 is the entry for angle 0): round(cos(a*pi/128)*256).
+const COSINE=Int32Array.from({length:257},(_,i)=>nativeSignedRound(Math.cos((i-128)*Math.PI/128)*256));
 // 45b320: round half away from zero through _ftol.
 export const roundNativeEdible=value=>{if(Number.isNaN(value))return 0;const t=Math.trunc(value);return value>0?(value-t>=.5?t+1:t)|0:value<0?(t-value>=.5?t-1:t)|0:0;};
 export function createNativeEdibleToyClicks(world,invokeVirtual){
@@ -119,6 +123,47 @@ export function createNativeEdibleToyClicks(world,invokeVirtual){
   const s=actor.execution,b=ballPoint(actor,pv(actor,0x28),s.field3c6c),r=origin(pv(actor,0x28)),m=mouse(),dx=(m.x-b.x)|0,dy=(m.y-b.y)|0;
   setRect(actor,{left:(r.left+dx)|0,top:(r.top+dy)|0,right:(r.right+dx)|0,bottom:(r.bottom+dy)|0});
  }
+ // +2f8 4ed1c0 PutToyInMouth: move the toy so its 3c68 ball sits on the pet's drink ball.
+ function putInMouth(actor,pet){
+  const s=actor.execution,a=ballPoint(actor,pv(actor,0x28),s.field3c68),b=petBall(actor,pet),r=origin(pv(actor,0x28)),dx=(b.x-a.x)|0,dy=(b.y-a.y)|0;
+  setRect(actor,{left:(r.left+dx)|0,top:(r.top+dy)|0,right:(r.right+dx)|0,bottom:(r.bottom+dy)|0});
+ }
+ // Shared by +300 and AlignToPet's mode 3: aims 298/350 from atan2 of the toy's
+ // cosine-scaled yaw (31f8) against the offsets, in Petz angle units rounded
+ // half away from zero; skipped when either pair is all zero.
+ function turn(actor,dx,dy){
+  const yaw=actor.execution.field31f8;
+  if(!(yaw>=-128&&yaw<=128))fail('a normalized toy yaw for the 669474 cosine table');
+  const across=Math.trunc(COSINE[yaw+128]/5),length=Math.trunc(Math.sqrt((Math.imul(across,across)+Math.imul(dy,dy))|0))|0;
+  if((length===0&&dx===0)||(across===0&&dy===0))return;
+  const first=roundNativeEdible(Math.atan2(length,dx)*256/TWO_PI),second=roundNativeEdible(Math.atan2(across,dy)*256/TWO_PI);
+  aim(actor,0x298,(first-64)|0);aim(actor,0x350,second);
+ }
+ // +300 4ed340: turn the toy from the mouse toward the pet's drink ball, then +2fc under the mouse.
+ function turnToHand(actor,pet){
+  const b=petBall(actor,pet),m=mouse();turn(actor,(b.x-m.x)|0,(b.y-m.y)|0);followMouse(actor);
+ }
+ // +2f0 4ecc30 AlignToPet(pet, enabled, mouth, still): the pet update calls it for
+ // the sprite the pet carries when that sprite's adjective 0 is 6 and 5 is 100.
+ // Mode 3ca4 2 places the toy between pet balls 21 and 20; mode 3 (suckling)
+ // aims 1f58 = 12 and 1ea0 = 64, turns from ball 20 toward the drink ball and puts
+ // the toy in the mouth (+2f8); other modes copy the pet's angles (plus the mouth
+ // offsets) through +110 and the mode's aim targets. The pet then gets the toy's
+ // rectangle (+48) and region (+44) as dirty.
+ function alignToPet(actor,pet,enabled,mouth,still){
+  const s=actor.execution,p=pet.execution,mode=s.field3ca4,low=x=>(Number(x)&255)!==0;
+  const ball=index=>{const n=pv(pet,0xe8,index);return ballPoint(pet,pv(pet,0x28),n);};
+  if(mode===2){const near=ball(0x15),far=ball(0x14);place(actor,near,far,{positive:0,negative:0,ballA:-1,ballB:-1,toNear:0,toFar:0,aimX:NONE,aimY:NONE,aimZ:NONE,reach:-1});}
+  else if(mode===3){aim(actor,0x1f58,12);aim(actor,0x1ea0,64);const a=ball(0x14),b=petBall(actor,pet);turn(actor,(b.x-a.x)|0,(a.y-b.y)|0);v(actor,0x2f8,pet);}
+  else{
+   const x=normalizePetzAngle((p.field31fc+(low(mouth)?p.field3210:0))|0),y=low(still)?0x29a:normalizePetzAngle((p.field31f8+(low(mouth)?p.field320c:0))|0),z=normalizePetzAngle((p.field3200+(low(mouth)?p.field3214:0))|0);
+   v(actor,0x110,x,y,z,Number(enabled)&255);
+   aim(actor,0x1de8,s[`field${(0x3c88+mode*4).toString(16)}`]);aim(actor,0x1ea0,s[`field${(0x3c94+mode*4).toString(16)}`]);aim(actor,0x1f58,s[`field${(0x3c7c+mode*4).toString(16)}`]);
+  }
+  const heap=nativeRuntimeMemoryFor(actor),owner=heap.owner(actor),offset=heap.bytes(actor).byteOffset-heap.bytes(owner).byteOffset,views=createNativeHeapRecordViews(heap,owner);
+  for(const n of[0,12,44])views.pointers.add(offset+0x160+n);
+  const draw=createNativeAlpoDrawPoint(pet,world);draw.forwardDirty(0x48,views.record(offset+0x140,16),0);draw.forwardDirty(0x44,views.record(offset+0x160,0x34),0);
+ }
  // +2ec 4ec930, reached when +21c is set.
  function heldUpdate(actor){
   const s=actor.execution,holder=v(actor,0x21c);
@@ -144,5 +189,5 @@ export function createNativeEdibleToyClicks(world,invokeVirtual){
   }
   return v(actor,0x208);
  }
- return{pickup,release,heldUpdate,nearestPet,distance,handDistance,place:(actor,near,far,options)=>place(actor,near,far,options),followMouse,drinkBall};
+ return{pickup,release,heldUpdate,nearestPet,distance,handDistance,putInMouth,turnToHand,alignToPet,place:(actor,near,far,options)=>place(actor,near,far,options),followMouse,drinkBall};
 }

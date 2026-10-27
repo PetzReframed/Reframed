@@ -1,0 +1,38 @@
+"""Evaluate native Application expressions where the Application runs.
+
+On the main thread that is the page (entryModule.applicationSession.runtime);
+with ?runtime=worker it is the dedicated worker (self.nativeApplicationRuntime).
+native(page, source, arg) evaluates source, a function (R, C, G, arg) => value,
+with R the runtime (owners, snapshot()), C the persistence fixture module
+loaded in that context, and G that context's global object."""
+import time
+WORKER_SCRIPT='browser-native-application-worker.js'
+FIXTURES='/tests/native-application-persistence-fixture.js'
+RUNTIME_STOPPED="()=>entryModule.applicationSession.snapshot().application?.loop?.running===false"
+
+def application_worker(page):
+    return next((w for w in page.workers if w.url.split('?')[0].endswith('/'+WORKER_SCRIPT)),None)
+
+def native(page,source,arg=None,fixtures=FIXTURES):
+    """fixtures names the module passed as C (imported once per context)."""
+    worker=application_worker(page)
+    if worker:
+        return worker.evaluate(f"async(arg)=>{{const C=(self.nativeFixtures??={{}})['{fixtures}']??=await import('{fixtures}');return await ({source})(self.nativeApplicationRuntime,C,self,arg);}}",arg)
+    return page.evaluate(f"async(arg)=>{{const C=(window.nativeFixtures??={{}})['{fixtures}']??=await import('{fixtures}');return await ({source})(entryModule.applicationSession.runtime,C,window,arg);}}",arg)
+
+def stop_application(page):
+    """Stops the timer; a worker Application publishes its stopped snapshot shortly after."""
+    page.evaluate("()=>entryModule.applicationSession.stop()")
+    page.wait_for_function(RUNTIME_STOPPED)
+
+def wait_native(page,source,arg=None,timeout=90):
+    until=time.monotonic()+timeout
+    while time.monotonic()<until:
+        if native(page,source,arg):return
+        page.wait_for_timeout(50)
+    raise AssertionError('Native condition did not complete: '+source)
+
+def load_native_fixtures(page,fixtures=FIXTURES):
+    """Imports the fixture module where the Application runs, before a check
+    blocks the network (a worker exists only once the game has started)."""
+    native(page,'()=>true',fixtures=fixtures)

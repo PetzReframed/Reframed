@@ -10,6 +10,7 @@ import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativeCaseTable} from './native-case-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 
 // ScriptSprite47f200..47f393 and47f3a0..47f4a0; Ballz454940..454a62,
 // 454a70..454ad5. Every attachment owns intrusive references in the live
@@ -17,7 +18,7 @@ import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 export function createNativeScriptAttachmentCore(world){
  const nil=value=>value===null||value===0,call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native script attachment core requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native script attachment core requires synchronous ${name}.`);return r;};
  const pet=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
- const known=t=>t===NATIVE_MOUSE_SPRITE_TABLES.root||pet(t)||t===T.root||nativeFamilyRoomToyKind(t)||isNativeCaseTable(t)||nativeAdoptionBallKind(t)==='plush'; //the Plush modules import 47f200/47f3a0/420c10/4207b0
+ const known=t=>t===NATIVE_MOUSE_SPRITE_TABLES.root||pet(t)||t===T.root||nativeFamilyRoomToyKind(t)||isNativeCaseTable(t)||nativeAdoptionBallKind(t)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(t)); //every ball, chew, disc, doll, Plush, EdibleSprite and Auto-Rolling Ball module imports 47f200/47f3a0/420c10/4207b0
  const arrays=new WeakMap();
  // Rows past the live count (or destroyed by a clear) keep stale +c words that
  // may name freed sprites; native reconstructs them before use, so the canonical

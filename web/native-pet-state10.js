@@ -23,6 +23,7 @@ import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js
 import {createNativeAlpoPhysicsArea,NATIVE_LEDGE_REFERENCE_TABLE} from './native-alpo-physics-area.js';
 import {nativeRoundedPointDistance} from './native-sprite-kinematics.js';
 import {randomSample} from './goal-selection.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 
 // State10 StateDropped (descriptor 5be178, execute 508f30..50a638): a pet the
 // player let go of (State 9 releases into it) falls, lands and picks its next
@@ -156,7 +157,7 @@ export function createNativePetState10(world){
    // 508ff1: dropped by the Door while the pet may leave: Plan goal 34 toward the utility sprite.
    if(low(v(a,0x930))&&low(v(a,0x3e4))){
     const anchor={get field0(){return s.field4b70;},set field0(x){s.field4b70=x;},get field4(){return s.field4b74;},set field4(y){s.field4b74=y;}};
-    v(a,0x984,input,anchor);const utility=s.field4aec;invoke(utility,utility.execution.field0,0x38,{},s.field4b70,s.field4b74);
+    v(a,0x984,input,anchor);const utility=s.field4aec;createNativeAlpoDrawPoint(utility,world).setDrawPoint({},s.field4b70,s.field4b74); //utility +38 = Alpo SetDrawPt 4a80a0
     manager(a,0x34,-1,0);v(a,0x3a0,5,0x29a);s.flag4b8a=1;
     yield* addGoalTask(a,34,99,s.field4aec,empty(),s.field3e04,-1,-1);
    }

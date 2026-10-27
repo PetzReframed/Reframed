@@ -53,7 +53,7 @@ export function createNativePetState67(world){
    if(slot===0x2a8)return; //519180: RET8
    if(slot===0x308)return SPRINTF_BUFFER; //535400 sprintf(66b360,"%d",arg)
    if(slot===0x90)return createNativeScriptQueue(actor,world).queueStackWords(args[0]);
-   if([0x4a0,0x3b8,0x3bc].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
+   if([0x4a0,0x3b8,0x3bc,0x3ac,0x3a0].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
    if(slot===0x18c||slot===0x72c)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
    if(slot===0x330)return createNativePetCaseZSort(world).invoke(actor,table,slot,...args);
    if(slot===0x394)return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
@@ -125,6 +125,35 @@ export function createNativePetState67(world){
   const action=suckleAction(actor);s.field4b30=action;child(actor,0x8b8,action);
   child(actor,0x4a0,status);
  }
+ // State68 (descriptor5bf6c4, complete5787b0..578a26): a cat that kept
+ // suckling when the player let go of the bottle (State67's +394 put it in
+ // her mouth) goes on drinking with action 0x11a. The cursor taking the bottle
+ // back (+330) ends the goal with4; the completed-script loop is State67's
+ // without the infant test. Exit drops the bottle (+3a0(-1,666)).
+ function* execute68Task(actor,enter,exit){
+  if(!known(actor?.execution?.field0))fail('verified Pet receiver');
+  const s=actor.execution;
+  if(low(enter)){
+   s.field4b68=0;s.field4a8c.execution.field3ca0=actor;s.field4a8c.execution.field3ca4=3;child(actor,0x3ac);
+   const own=s.field3080;setBallShown(own,child(actor,0xe8,0x13),0);setBallShown(s.field4a8c.execution.field3080,3,0);
+   child(s.field4a8c,0x2a8,0,-1);child(actor,0x8b8,0x11a);
+  }
+  if(low(exit)){
+   child(actor,0x3a0,-1,0x29a);const own=s.field3080;setBallShown(own,child(actor,0xe8,0x13),1);
+   const mother=s.field4a8c;if(nil(mother))return;
+   mother.execution.field3ca0=0;mother.execution.field3ca4=0;child(mother,0x2a8,5,-1);setBallShown(mother.execution.field3080,3,1);return;
+  }
+  if(low(child(actor,0x330,s.field4a8c))){child(actor,0x84,1,5);return yield* completeTask(actor,4);}
+  const status={field0:0};if(low(child(actor,0x4a0,status))||!(status.field0&1))return;
+  if(s.field4b68%10===0)child(actor,0x4d8,s.field4a8c);
+  let weaned=false;
+  if(child(actor,0x72c,actor,1)>95){const limit=child(actor,0x414,actor,0)>=30?20:5;weaned=draw()%100<limit;}
+  s.field4b68=(s.field4b68+1)|0;
+  if(weaned&&s.field4b68>10)return yield* completeTask(actor,3);
+  if(draw()%100<20)child(actor,0x3bc);else child(actor,0x3b8);
+  child(actor,0x8b8,0x11a);child(actor,0x4a0,status);
+ }
  const execute=(...args)=>runNativeSynchronousTask(executeTask(...args));
- return{execute,executeTask,invoke,setBallShown};
+ const execute68=(...args)=>runNativeSynchronousTask(execute68Task(...args));
+ return{execute,executeTask,execute68,execute68Task,invoke,setBallShown};
 }

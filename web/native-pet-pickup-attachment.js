@@ -23,6 +23,12 @@ import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativeFudgerControls} from './native-fudger-controls.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {createNativeAutoRollingBall,isNativeAutoRollingBallTable} from './native-auto-rolling-ball.js';
+
+// GetFreeBallToAttachTo of the four ToySprite3D classes: [ball compared when the attach kind is 1,
+// outputs on that ball, outputs otherwise, outputs for other attach kinds]. Sprite_Bone 4946b0,
+// Sprite_Milk 49d270, Sprite_Stic 4a3e60, Sprite_Tugs 4a5bd0 (each RET16).
+const FREE_BALLS={bone:[4,[2,64],[4,-64],[3,0]],milk:[2,[1,64],[2,-64],[0,0]],stick:[6,[0,64],[6,-64],[3,0]],tug:[0,[4,128],[0,0],[3,64]]};
 
 // CharacterSprite+38c4b6b10..4b6bc1 and+3904b6bd0..4b6c8f.
 // +32c4b55e0..4b5702 snapshots CharacterSprite candidates before asking
@@ -61,11 +67,13 @@ export function createNativePetPickupAttachment(world){
    if(slot===0x18c)return actor.execution[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];
    if(slot===0x100)return actor.execution.field32fc;
   }
-  if(table===NATIVE_MOUSE_SPRITE_TABLES.root||pet(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeAdoptionBallKind(table)==='plush'){ //the Plush modules import these same bodies
+  if(table===NATIVE_MOUSE_SPRITE_TABLES.root||pet(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))){ //every ball, chew, disc, doll, plush, EdibleSprite and Auto-Rolling Ball module imports these same bodies
    if([0x10,0x1c,0x26c,0x270,0x214].includes(slot))return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
    if([0xfc,0x104].includes(slot))return createNativeScriptAttachmentCore(world).invoke(actor,table,slot,...args);
    if(slot===0x220)return setNativeAlpoHolder(actor,world,...args);
    if(slot===0x280||slot===0x288){const bytes=nativeRuntimeMemoryFor(actor).bytes(actor);new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).setFloat64(slot===0x280?0x3bd0:0x3bd8,args[0],true);return args[0];}
+   if(slot===0x2b0&&FREE_BALLS[nativeStarterToyKind(table)]){const [match,on,off,other]=FREE_BALLS[nativeStarterToyKind(table)],[a,b]=args[0]!==1?other:args[1]===match?on:off;args[2].field0=a;args[3].field0=b;return;}
+   if(slot===0x2b0&&isNativeAutoRollingBallTable(table))return createNativeAutoRollingBall(world).invoke(actor,table,slot,...args); //module 10001ac0
    if(slot===0x2b0)return; //4cfdc0 RET16; output references remain unchanged.
   }
   if(slot===0x100&&table?.address===0x5b7648)return actor.execution.field32fc;

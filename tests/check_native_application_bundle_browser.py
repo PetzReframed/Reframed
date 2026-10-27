@@ -99,7 +99,7 @@ def main():
                         result = status['result']
                         assert result['phase'] == 2, result
                         assert result['updates'] == args.updates, result
-                        assert result['nurseryRegistered'] and result['resourcePackets'] == 24, result
+                        assert result['nurseryRegistered'] and result['resourcePackets'] == 25, result
                         assert result['stack'] == {'frames': 0, 'bytes': 0}, result
                         assert result['display']['leases'] == 0, result
                         assert result['messages']['timers'] == 0, result

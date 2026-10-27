@@ -19,7 +19,9 @@ export function createNativeSoundWavePlayback(world){
  const bytes=(x,at=0,size)=>{const heap=nativeRuntimeMemoryFor(x);if(!heap)return av();const b=heap.bytes(x);if(at<0||at+(size??b.length-at)>b.length)return av();return b.subarray(at,at+(size??b.length-at));};
  const u16=(x,o)=>{const b=bytes(x,o,2);return new DataView(b.buffer,b.byteOffset,2).getUint16(0,true);};
  const u32=(x,o)=>{const b=bytes(x,o,4);return new DataView(b.buffer,b.byteOffset,4).getUint32(0,true);};
- const copy=(target,source,n)=>{let i=0;for(;i+4<=n;i+=4){const word=Uint8Array.from(bytes(source,i,4));bytes(target,i,4).set(word);}for(;i<n;i++)bytes(target,i,1)[0]=bytes(source,i,1)[0];};
+ // Separate in-range storage: one copy equals the native DWORD-then-byte loop.
+ // Overlap or an out-of-range size keeps the loop and its partial-copy fault.
+ const copy=(target,source,n)=>{if(n>0){const sh=nativeRuntimeMemoryFor(source),th=nativeRuntimeMemoryFor(target);if(sh&&th){const s=sh.bytes(source),t=th.bytes(target);if(n<=s.length&&n<=t.length&&(s.buffer!==t.buffer||s.byteOffset+n<=t.byteOffset||t.byteOffset+n<=s.byteOffset)){t.set(s.subarray(0,n));return;}}}let i=0;for(;i+4<=n;i+=4){const word=Uint8Array.from(bytes(source,i,4));bytes(target,i,4).set(word);}for(;i<n;i++)bytes(target,i,1)[0]=bytes(source,i,1)[0];};
  const alloc=n=>{const raw=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(nil(raw))return raw;bytes(raw,0,Math.max(n>>>0,1)).fill(0);return raw;};
  function project(raw){const heap=heapFor(raw),owner=heap.owner(raw),offset=heap.bytes(raw).byteOffset-heap.bytes(owner).byteOffset,v=createNativeHeapRecordViews(heap,owner);for(const o of [0,0x10c,0x118])v.pointers.add(offset+o);return v.record(offset,0x128,{words:[0x124]});}
  function construct(raw){const w=project(raw);w.field0=null;w.field4=-1;w.field10c=null;w.field110=0;w.field114=0;w.field118=null;w.field11c=0;w.field120=0;w.field124=16;return w;}

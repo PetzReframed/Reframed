@@ -12,6 +12,7 @@ import {createNativeSpriteTreatBox,isNativeTreatBoxModuleSlot} from './native-sp
 import {createNativeSpriteFood} from './native-sprite-food.js';
 import {createNativeSpriteHotC} from './native-sprite-hotc.js';
 import {createNativeSpriteSpray} from './native-sprite-spray.js';
+import {createNativeMusicBox} from './native-music-box.js';
 export function createNativeFamilyRoomToyInitialization(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Family Room toy initialization requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Family Room toy initialization requires synchronous ${name}.`);return r;};
  function invoke(actor,table,slot,...args){
@@ -27,6 +28,7 @@ export function createNativeFamilyRoomToyInitialization(world){
    if(slot===0x2e0&&kind==='crumb')return createNativeSpriteFood(world).crumbResources(actor); //Cheese module10001110
    if(slot===0x2e0&&kind==='mist')return createNativeSpriteSpray(world).mistResources(actor); //Water Spray Bottle module10001110
    if(slot===0x2e0){const api=createNativeToyResourceInitialization(world);return kind==='pillow'?api.pillow(actor,table):api.initialize(actor);}
+   if(kind==='musicbox'&&(slot===0x2e4||slot===0x1ac))return createNativeMusicBox(world,invoke).invoke(actor,table,slot,...args); //Music Box 1410, 2130
    if(slot===0x2e4)return properties(actor,table,...args);
    if(slot===0x2e8&&kind==='spra')return createNativeSpriteSpray(world).hostStuff(actor); //4a3a30
    if(slot===0x2e8)return kind==='tbox'?createNativeSpriteTreatBox(world).hostStuff(actor):undefined; //4a28b0

@@ -1,3 +1,4 @@
+import base64
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -35,7 +36,7 @@ class NativeApplicationBundleTests(unittest.TestCase):
     def test_routes_serve_only_prepared_packets_and_never_invoke_conversion(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            manifest = export_application_bundle({'breeds': []}, root)
+            manifest = export_application_bundle({'breeds': [{'encoded': base64.b64encode(bytes(300)).decode()}]}, root)
             with patch('petz.server.ScriptLibrary'), patch('petz.server.SoundLibrary'), \
                     patch('petz.server.TextureLibrary'), patch('petz.server.ToolboxAssets'), \
                     patch('petz.server.CursorAssets'):
@@ -44,12 +45,13 @@ class NativeApplicationBundleTests(unittest.TestCase):
             thread.start()
             origin = f'http://127.0.0.1:{server.server_port}/api/native-application/'
             try:
-                for name in ['manifest.json', manifest['entries'][0]['file']]:
+                for name, kind in [('manifest.json', 'application/json'), (manifest['entries'][0]['file'], 'application/json'),
+                                   (manifest['bytes']['file'], 'application/octet-stream')]:
                     with urlopen(origin + name) as response:
                         self.assertEqual(response.read(), (root / name).read_bytes())
-                        self.assertEqual(response.headers['Content-Type'], 'application/json')
-                for name, status in [('manifest.json?x=1', 400), ('../secret.json', 400),
-                                     ('%2e%2e/secret.json', 400), ('a' * 64 + '.json', 422)]:
+                        self.assertEqual(response.headers['Content-Type'], kind)
+                for name, status in [('manifest.json?x=1', 400), ('../secret.json', 400), ('%2e%2e/secret.json', 400),
+                                     ('a' * 64 + '.json', 422), ('a' * 64 + '.bin', 422), ('manifest.bin', 400)]:
                     with self.subTest(name=name), self.assertRaises(HTTPError) as caught:
                         urlopen(origin + name)
                     self.assertEqual(caught.exception.code, status)
@@ -71,3 +73,29 @@ class NativeApplicationBundleTests(unittest.TestCase):
             self.assertEqual(breeds, [{'encoded': {'$nativeString': identity}}] * 32)
             with self.assertRaisesRegex(ValueError, 'Reserved'):
                 export_application_bundle({'bad': {'$nativeString': 'untrusted'}}, root)
+
+    def test_canonical_resource_text_travels_once_as_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            first, second = bytes(range(256)) * 2 + bytes(2), b'' * 400
+            text = base64.b64encode(first).decode()
+            noncanonical = text[:-3] + 'B=='  # nonzero unused bits stay text for the loaders to reject
+            self.assertEqual(base64.b64decode(noncanonical), first)
+            manifest = export_application_bundle({
+                'breeds': [{'encoded': text, 'note': text}, {'encoded': text}],
+                'files': [{'encoded': base64.b64encode(second).decode()}, {'encoded': noncanonical}],
+                'ui': {'encoded': text}}, root)
+            table = (root / manifest['bytes']['file']).read_bytes()
+            self.assertEqual(table, first + second)
+            self.assertEqual(manifest['bytes'], {'file': sha256(table).hexdigest() + '.bin', 'size': len(table),
+                                                 'sha256': sha256(table).hexdigest()})
+            packets = {entry['key']: json.loads((root / entry['file']).read_bytes()) for entry in manifest['entries']}
+            identity = sha256(text.encode()).hexdigest()
+            self.assertEqual(packets['breeds'], [{'encoded': {'$nativeBytes': [0, 514]}, 'note': {'$nativeString': identity}},
+                                                 {'encoded': {'$nativeBytes': [0, 514]}}])
+            self.assertEqual(packets['files'], [{'encoded': {'$nativeBytes': [514, 400]}},
+                                                {'encoded': {'$nativeString': sha256(noncanonical.encode()).hexdigest()}}])
+            self.assertEqual(packets['ui'], {'encoded': {'$nativeString': identity}})
+            self.assertNotIn('bytes', export_application_bundle({'ui': {'encoded': text}}, root))
+            with self.assertRaisesRegex(ValueError, 'Reserved'):
+                export_application_bundle({'bad': {'$nativeBytes': [0, 1]}}, root)
