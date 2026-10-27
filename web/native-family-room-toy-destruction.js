@@ -26,6 +26,6 @@ export function createNativeFamilyRoomToyDestruction(world){
   }catch(error){if(Number.isInteger(error?.nativeCode)){toy(actor);heap.releaseStackStorage(raw);}throw error;}
   try{toy(actor);heap.releaseStackStorage(raw);}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
- function deleteActor(actor,flags,table=actor.execution.field0){const kind=nativeFamilyRoomToyKind(table);if(!kind)throw Error('Native Family toy destruction requires canonical captured root.');if(kind==='clock')clock(actor);else toy(actor,kind!=='hole');createNativeReferenceHeadDestruction(world).destroy(actor.execution[kind==='clock'?'field3ca0':kind==='hole'?'field3c80':kind==='bowl'?'field3c88':kind==='tbox'?'field3c78':kind==='treat'?`field${nativeSpriteTreatHead(table.module).toString(16)}`:'field3c68']);if(flags&1)call('freeNativePetConstruction',actor);return actor;}
+ function deleteActor(actor,flags,table=actor.execution.field0){const kind=nativeFamilyRoomToyKind(table);if(!kind)throw Error('Native Family toy destruction requires canonical captured root.');if(kind==='clock')clock(actor);else toy(actor,kind!=='hole');createNativeReferenceHeadDestruction(world).destroy(actor.execution[kind==='clock'?'field3ca0':kind==='hole'?'field3c80':kind==='bowl'?'field3c88':kind==='tbox'||kind==='hotc'?'field3c78':kind==='treat'?`field${nativeSpriteTreatHead(table.module).toString(16)}`:kind==='crumb'?'field3c70':'field3c68']);if(flags&1)call('freeNativePetConstruction',actor);return actor;}
  return{deleteActor,destroyToy:toy};
 }

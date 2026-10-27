@@ -3,7 +3,7 @@ import {claimNativeTaskContinuation,failNativeTaskContinuation,nativeTaskContinu
 // The native call stack remains suspended across durable writes. Each resume
 // executes synchronously under the message owner's capability; no native call
 // is replayed and no promise enters WndProc.
-export function createBrowserNativeTaskDriver({messages,boundary,persistence,resolveRetry,resolveMessageBox,handleError,onFailure}){
+export function createBrowserNativeTaskDriver({messages,boundary,persistence,resolveRetry,resolveMessageBox,resolveDialog,handleError,onFailure}){
  if(typeof onFailure!=='function')throw Error('Native task driver requires a host failure owner.');
  const completions=new WeakMap();let pending=null;
  async function run(request){
@@ -13,7 +13,7 @@ export function createBrowserNativeTaskDriver({messages,boundary,persistence,res
    try{
     const task=claimNativeTaskContinuation(request);
     const iterator={next:value=>resume(()=>task.next(value)),throw:error=>resume(()=>task.throw(error))};
-    return await persistence.save(iterator,{resolveRetry,resolveMessageBox});
+    return await persistence.save(iterator,{resolveRetry,resolveMessageBox,resolveDialog});
    }catch(error){
     if(nativeTaskContinuationPending(request))try{resume(()=>failNativeTaskContinuation(request,error));}catch(unwound){error=unwound;}
     if(typeof handleError!=='function')throw error;

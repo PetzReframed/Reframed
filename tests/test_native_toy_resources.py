@@ -16,9 +16,9 @@ class StarterToyResourcesTests(unittest.TestCase):
     def test_original_toy_modules_include_all_data_resources_and_no_code(self):
         packet = native_toy_resource_packet(self.assets)
         self.assertEqual(packet['scope'], 'adoption-toy-resources')
-        self.assertEqual(len(packet['modules']), 22)
-        self.assertEqual(sum(len(m['resources']) for m in packet['modules']), 274)
-        self.assertEqual(sum(r['size'] for m in packet['modules'] for r in m['resources']), 3978166)
+        self.assertEqual(len(packet['modules']), 27)
+        self.assertEqual(sum(len(m['resources']) for m in packet['modules']), 341)
+        self.assertEqual(sum(r['size'] for m in packet['modules'] for r in m['resources']), 6170604)
         for index, (module, expected) in enumerate(zip(packet['modules'], INVENTORY, strict=True)):
             self.assertEqual(set(module), {'container', 'size', 'sha256', 'resources'})
             pe = self.assets.pe(self.assets.resource_root / module['container'])

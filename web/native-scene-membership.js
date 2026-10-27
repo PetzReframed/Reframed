@@ -16,6 +16,8 @@ import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from './native-fami
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {isNativeCaseTable,NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {createNativeCaseGeometry} from './native-case-geometry.js';
+import {createNativeAdoptionDoor} from './native-adoption-door.js';
+import {createNativeAdoptionGeometry} from './native-adoption-geometry.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
 import {isNativeLairTable,NATIVE_LAIR_TABLES} from './native-family-room-lair.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
@@ -38,6 +40,7 @@ import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from "./native-alpo-construction.js"
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 import { createNativeSpriteBowl } from "./native-sprite-bowl.js";
+import { createNativeSpriteHotC } from "./native-sprite-hotc.js";
 import { createNativeSpriteTreatBox, isNativeTreatBoxModuleSlot } from "./native-sprite-treat-box.js";
 
 // 4c1fd0 Add/4c21c0 Remove, 4cda10 ordinals and reached41b990(flags2)
@@ -194,6 +197,8 @@ export function createNativeSceneMembership(world) {
         const parent = cast(state(owner).field3b64);
         const table=state(parent).field0;
         if(world.invokeNativeSceneChildVirtual===undefined&&isNativeCaseTable(table))createNativeCaseGeometry(world).update(parent,1);
+        else if(world.invokeNativeSceneChildVirtual===undefined&&table?.address===0x5bad18)createNativeAdoptionDoor(world).updateGeometry(parent,1); //Door+1ac 4e7a10
+        else if(world.invokeNativeSceneChildVirtual===undefined&&isNativeAdoptionSpriteTable(table))createNativeAdoptionGeometry(world).update(parent,1); //Sprite_Adpt+1ac 4ddbb0
         else call("invokeNativeSceneChildVirtual", parent, table, 0x1ac, 1);
       }
       const table = state(owner).field0;
@@ -205,6 +210,7 @@ export function createNativeSceneMembership(world) {
   function actorNotification(actor, offset, scene) {
     const args = offset === 0x200 ? [scene, 0, 0] : [scene];
     if(world?.notifyNativeActorSceneMembership===undefined && nativeFamilyRoomToyKind(state(actor).field0)==='bowl' && (offset===0x1fc||offset===0x200)) return offset===0x1fc ? createNativeSpriteBowl(world).added(actor,scene) : createNativeSpriteBowl(world).removed(actor,scene); //494e90/494f30
+    if(world?.notifyNativeActorSceneMembership===undefined && nativeFamilyRoomToyKind(state(actor).field0)==='hotc' && (offset===0x1fc||offset===0x200)) return offset===0x1fc ? createNativeSpriteHotC(world).added(actor,scene) : createNativeSpriteHotC(world).removed(actor,scene); //49c9a0/49ca00
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x1fc && (nativeFamilyRoomToyKind(state(actor).field0)||isNativePictureFrameTable(state(actor).field0)||nativeStarterToyKind(state(actor).field0)||nativeAdoptionBallKind(state(actor).field0))) return createNativeToySceneMembership(world).added(actor,scene);
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x200 && isNativeTreatBoxModuleSlot(state(actor).field0,0x200)) return createNativeSpriteTreatBox(world).invoke(actor,state(actor).field0,0x200,...args); //Bacon and Spider Snacks module +200
     if(world?.notifyNativeActorSceneMembership===undefined && offset===0x200){

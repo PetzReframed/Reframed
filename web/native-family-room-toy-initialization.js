@@ -9,6 +9,8 @@ import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativeOptionStorage} from './native-option-storage.js';
 import {createNativeSpriteBowl} from './native-sprite-bowl.js';
 import {createNativeSpriteTreatBox,isNativeTreatBoxModuleSlot} from './native-sprite-treat-box.js';
+import {createNativeSpriteFood} from './native-sprite-food.js';
+import {createNativeSpriteHotC} from './native-sprite-hotc.js';
 export function createNativeFamilyRoomToyInitialization(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Family Room toy initialization requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Family Room toy initialization requires synchronous ${name}.`);return r;};
  function invoke(actor,table,slot,...args){
@@ -21,6 +23,7 @@ export function createNativeFamilyRoomToyInitialization(world){
    if(slot===0x190){s[`field${(0x3ac4+Math.imul(args[0]|0,4)).toString(16)}`]=args[1]|0;return;}
    if(isNativeTreatBoxModuleSlot(table,slot))return createNativeSpriteTreatBox(world).invoke(actor,table,slot,...args); //Bacon box module100015f0
    if(slot===0x2e0&&kind==='treat')return createNativeSpriteTreatBox(world).treatResources(actor); //module10001110
+   if(slot===0x2e0&&kind==='crumb')return createNativeSpriteFood(world).crumbResources(actor); //Cheese module10001110
    if(slot===0x2e0){const api=createNativeToyResourceInitialization(world);return kind==='pillow'?api.pillow(actor,table):api.initialize(actor);}
    if(slot===0x2e4)return properties(actor,table,...args);
    if(slot===0x2e8)return kind==='tbox'?createNativeSpriteTreatBox(world).hostStuff(actor):undefined; //4a28b0
@@ -37,6 +40,9 @@ export function createNativeFamilyRoomToyInitialization(world){
   if(kind==='bowl')return createNativeSpriteBowl(world).adjectives(actor,table,first);
   if(kind==='tbox')return createNativeSpriteTreatBox(world).adjectives(actor,first);
   if(kind==='treat')return createNativeSpriteTreatBox(world).treatAdjectives(actor,first);
+  if(kind==='food')return createNativeSpriteFood(world).adjectives(actor,first);
+  if(kind==='crumb')return createNativeSpriteFood(world).crumbAdjectives(actor,first);
+  if(kind==='hotc')return createNativeSpriteHotC(world).adjectives(actor,first);
   if((Number(first)&255)!==0){
    const fixed=kind==='brush'?[[2,6],[6,5],[7,12]]:kind==='clock'?[[2,8],[6,9],[7,12],[8,100]]:kind==='post'?[[2,23],[6,0],[7,10],[8,100]]:[[2,22],[6,table.module.container==='Toyz/Blue Pillow.toy'?5:0],[7,10],[8,100]];
    for(const [index,value]of fixed)invoke(actor,s.field0,0x190,index,value);

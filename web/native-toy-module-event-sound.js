@@ -56,6 +56,18 @@ bodies['Toyz/Green Flying Disk.toy']=bodies['Toyz/Yellow Flying Disk.toy']=[0x44
  if(event===6)return f.play(8,2,4);
  return f.base();
 }];
+// Scarecrow Ragdoll10001680 (events0..5) and Unicorn100016d0 (events0..4).
+bodies['Toyz/Scarecrow Ragdoll.toy']=[0x3c,(event,f)=>{
+ if(event===0)return f.play(0x14,0,0);
+ if(event===1||event===4){f.surface();return f.play(0,0,1);}
+ if(event===2||event===5)return f.play(0x28,0,2);
+ return f.base();
+}];
+bodies['Toyz/Unicorn.toy']=[0x28,(event,f)=>{
+ if(event===0||event===2)return f.play(0x14,2,1);
+ if(event===1||event===4){f.surface();return f.play(0,0,0);}
+ return f.base();
+}];
 export const isNativeToyModuleEventSoundTable=table=>Boolean(table?.module&&(Object.hasOwn(bodies,table.module.container)||base.has(table.module.container)));
 export function createNativeToyModuleEventSound(world,invokeVirtual){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native toy module event sound requires ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native toy module event sound requires synchronous ${name}.`);return value;};

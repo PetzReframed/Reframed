@@ -198,6 +198,19 @@ class NativePettingEvidenceTests(unittest.TestCase):
             self.assertEqual(struct.unpack("<i", self.read(0x653EBC + neutral * 4, 4))[0], cat)
             self.assertEqual(struct.unpack("<i", self.read(0x653F30 + neutral * 4, 4))[0], dog)
 
+    def test_peer_notification_pushes_event_2b_with_empty_singleton_on_peer(self):
+        # 4d4abf..4d4ae2: +424 suitable pet; peer=[ref+c]; push this, 4eace0(), 0x2b; call peer vtable+790.
+        self.assertEqual(self.read(0x4D4ABF, 0x23), bytes.fromhex(
+            "ff922404000084c074198b442424568bf88b18e809620100506a2b8bcfff9390070000"))
+        self.assertEqual(self.read(0x4EACE0, 6), bytes.fromhex("a1f8ac6600c3"))  # mov eax,[66acf8]; ret
+
+    def test_breed_percent_chance_returns_setl_byte(self):
+        # 420b90: (rand()>>2)%100 < threshold via SETL AL; Cat/Dog +2b8 use it.
+        self.assertEqual(self.read(0x420B90, 0x1F), bytes.fromhex(
+            "ff15a8735a00c1f80299b964000000f7f98b4c240433c03bd10f9cc0c20400"))
+        for table in (0x5B88C0, 0x5B92D8):
+            self.assertEqual(self.uint(table + 0x2B8), 0x420B90)
+
     def test_executor_external_boundaries_are_actual_native_virtuals(self):
         slots = {
             0x3A8: 0x4B7330, 0x3AC: 0x4B7480, 0x3B0: 0x4B7420,
@@ -229,3 +242,27 @@ class NativePettingEvidenceTests(unittest.TestCase):
             "ffd5c1f80299b964000000f7f98bc78bca992bc2d1f83bc87d0c"))
         self.assertEqual(struct.unpack("<5I", self.read(0x4D5540, 20)),
                          (0x4D54F2, 0x4D54F8, 0x4D5509, 0x4D5509, 0x4D5509))
+
+    def test_spray_hit_reaction_punishes_through_pet_8ac(self):
+        # Event dispatch calls Pet+7b4 when the event's first sprite has adjective 18 = 100.
+        # 501de0: only event 14 continues; +3a0(0x32, 0x29a), then +8ac(first, second, 0)
+        # (57aa70, the counterpart of the +8a8 reward 57a750), then the +79c test.
+        for table in (0x5B7E28, 0x5B88C0, 0x5B92D8):
+            self.assertEqual(self.uint(table + 0x7B4), 0x501DE0)
+            self.assertEqual(self.uint(table + 0x8A8), 0x57A750)
+            self.assertEqual(self.uint(table + 0x8AC), 0x57AA70)
+            self.assertEqual(self.uint(table + 0x79C), 0x5009E0)
+        self.assertEqual(self.read(0x501E06, 0x3A), bytes.fromhex(
+            "837f040e0f85240100008b06689a0200006a32ff90a00300008b47248b4f148b166a00"
+            "50518bceff92ac0800008b06578bceff909c07000084c0"))
+
+    def test_water_spray_bottle_sets_adjective_18_to_100(self):
+        path = Path(os.environ["PETZ_GAME_DIR"]) / "Resource" / "Toyz" / "Water Spray Bottle.toy"
+        module = PeFile(path)
+        self.assertEqual(sha256(module.data).hexdigest(),
+                         "32d108393c59429ae7bc86d1537d2506b895b41e325bbe62854ea8dd2ad04f26")
+        # Sprite_Spra_W1 +2e4 (100012d0): +190(0x12, 0x64) when its first argument is set.
+        slot = module.rva_offset(0x3870 + 0x2E4, 4)
+        self.assertEqual(struct.unpack("<I", module.data[slot:slot + 4])[0], 0x100012D0)
+        offset = module.rva_offset(0x1356, 14)
+        self.assertEqual(module.data[offset:offset + 14], bytes.fromhex("8b066a646a128bceff9090010000"))

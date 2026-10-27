@@ -14,8 +14,9 @@ import {createNativePetPeerRelationshipUpdate} from './native-pet-peer-relations
 import {createNativePetAlertActions} from './native-pet-alert-actions.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
-import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeFamilyRoomToyKind,isNativeFamilyRoomToyDrinkableTable} from './native-family-room-toy-construction.js';
 import {createNativeSpriteBowl} from './native-sprite-bowl.js';
+import {createNativeSpriteHotC,nativeSpriteHotCDrinkable} from './native-sprite-hotc.js';
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {createNativePetInteractionHistory} from './native-pet-interaction-history.js';
@@ -42,7 +43,9 @@ export const NATIVE_STATE37_CAST_TYPES=Object.freeze({drinkable:0x6462e8,bowl:0x
 // trunc(+18c(13) / +410(15,50,20)) (at least 1 on a 25% roll) and stamps
 // PetzInfo +38 with time(0). The IDIV faults natively on a zero divisor.
 // Pets derive from neither SpriteDrinkable nor Sprite_Bowl (RTTI hierarchy of
-// 5b88c0/5b92d8), so those casts yield null for pet targets.
+// 5b88c0/5b92d8), so those casts yield null for pet targets. The drinkable
+// cast returns the mug's SpriteDrinkable subobject (3c68), whose [0] is DoDrink
+// (49c900) and [4] IsMoreToDrink (49c930).
 export function createNativePetState37(world){
  const fail=name=>{throw Error(`Native state37 requires ${name}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const value=world[name](...args);if(value?.then)fail(`synchronous ${name}`);return value;};
@@ -69,9 +72,10 @@ export function createNativePetState37(world){
   }
   if(slot===0x18c&&nativeFamilyRoomToyKind(table))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   // Sprite_Bowl amount left (+250), bite (+254), bite size (+25c) and the
-  // medicated byte (+2f4/+2f8). Other food sprites and the SpriteDrinkable
-  // subobject's [0]/[4] stay explicit.
+  // medicated byte (+2f4/+2f8), and a mug's SpriteDrinkable [0]/[4]. Other
+  // food sprites stay explicit.
   if(nativeFamilyRoomToyKind(table)==='bowl'&&[0x250,0x254,0x25c,0x2f4,0x2f8].includes(slot))return createNativeSpriteBowl(world).invoke(actor,table,slot,...args);
+  if(isNativeFamilyRoomToyDrinkableTable(table))return createNativeSpriteHotC(world).invoke(actor,table,slot,...args);
   if(world.invokeNativeState37TargetVirtual!==undefined)return call('invokeNativeState37TargetVirtual',actor,table,slot,...args);
   return call('invokeUnknownNativeState37Virtual',actor,table,slot,...args);
  }
@@ -79,8 +83,10 @@ export function createNativePetState37(world){
  function cast(target,type){
   if(nil(target))return null;
   if(known(target.execution?.field0))return null;
-  // Constructed Family Room toys: only Sprite_Bowl is a bowl; none is drinkable.
+  // Constructed Family Room toys: only Sprite_Bowl is a bowl and only
+  // Sprite_HotC (the mugs) is drinkable, through its subobject at 3c68.
   const kind=nativeFamilyRoomToyKind(target.execution?.field0);
+  if(kind==='hotc')return type===NATIVE_STATE37_CAST_TYPES.drinkable?nativeSpriteHotCDrinkable(target):null;
   if(kind)return kind==='bowl'&&type===NATIVE_STATE37_CAST_TYPES.bowl?target:null;
   if(world.castNativeState37Target!==undefined)return call('castNativeState37Target',target,type);
   return call('castUnknownNativeState37Target',target,type);
@@ -152,7 +158,8 @@ export function createNativePetState37(world){
     if(left<=full)child(actor,0x84,0,5);
    }else{
     const drinkable=cast(s.field4b1c,NATIVE_STATE37_CAST_TYPES.drinkable);
-    if(drinkable!==null){invoke(drinkable,drinkable.execution?.field0,0,actor);if(!low(invoke(drinkable,drinkable.execution?.field0,4)))child(actor,0x84,0,5);}
+    // 4fe308..4fe321: the subobject's own [0] DoDrink(pet) and [4] IsMoreToDrink.
+    if(drinkable!==null){invoke(drinkable,drinkable.field0,0,actor);if(!low(invoke(drinkable,drinkable.field0,4)))child(actor,0x84,0,5);}
     s.flag3e35=0;
    }
   }

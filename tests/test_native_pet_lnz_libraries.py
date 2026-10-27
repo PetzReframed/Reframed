@@ -72,3 +72,21 @@ class NativePetLnzLibrariesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(os.environ.get("PETZ_GAME_DIR"), "Set PETZ_GAME_DIR for native evidence")
+class NativeAdoptionAreaLnzLibraryTests(unittest.TestCase):
+    def test_adoption_env_slot_a8_imports_downloadarea_library_getter(self):
+        import pefile
+        root = Path(os.environ["PETZ_GAME_DIR"])
+        env = pefile.PE(str(root / "Resource/Area/Adoption Center.env"))
+        exe = pefile.PE(str(root / "Petz 5.exe"))
+        self.assertEqual(sha256(env.__data__).hexdigest(), "45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6")
+        slot, = struct.unpack("<I", env.get_data(0x5CC0 + 0xA8, 4))
+        self.assertEqual(slot, 0x1000439A)
+        self.assertEqual(env.get_data(0x439A, 6), bytes.fromhex("ff2548540010"))
+        imports = {x.address: x.ordinal for d in env.DIRECTORY_ENTRY_IMPORT for x in d.imports}
+        exports = {x.ordinal: x.address + 0x400000 for x in exe.DIRECTORY_ENTRY_EXPORT.symbols}
+        self.assertEqual(imports[0x10005448], 7066)
+        self.assertEqual(exports[7066], 0x4AFE80)
+        self.assertEqual(exe.get_data(0xAFE80, 7), bytes.fromhex("8b81ec0a0000c3"))

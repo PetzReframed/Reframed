@@ -176,5 +176,5 @@ export function createNativeSpriteBowl(world,invokeVirtual){
    createNativeTextureDrawing(world).draw(film,front,destination,rect,rect,0xfd);heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
- return{construct,adjectives,eat,setUsed,setRush,foley,invoke,afterHistory,afterUpdate,added,removed,draw};
+ return{construct,adjectives,eat,setUsed,setRush,foley,invoke,afterHistory,afterUpdate,added,removed,draw,castHost,hostAdjective};
 }

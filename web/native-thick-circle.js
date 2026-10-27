@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeCircleTexture} from './native-circle-texture.js';
 import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtuals.js';
@@ -9,7 +9,7 @@ export function createNativeThickCircle(world){
  const fail=n=>{throw new Error(`Native thick circle requires ${n}.`);};
  const call=(name,...args)=>{if(typeof world[name]!=='function')fail(name);const value=world[name].call(world,...args);if(value?.then)fail(`synchronous ${name}`);return value;};
  const bytes=raw=>nativeRuntimeMemoryFor(raw)?.bytes(raw)??(raw instanceof Uint8Array?raw:fail('byte storage'));
- const data=raw=>{const b=bytes(raw);return new DataView(b.buffer,b.byteOffset,b.length);};
+ const data=raw=>nativeByteDataView(bytes(raw));
  const record=(raw,length,pointers=[])=>{const h=nativeRuntimeMemoryFor(raw);if(!h)fail('shared storage');const owner=h.owner(raw),offset=h.bytes(raw).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,offset,length,pointers);};
  const global=(name,service)=>world[name]===undefined?call(service):world[name];
  const map=index=>data(global('global663388','getNativeBitmapColorMap')).getUint8(index===255?244:index===0?245:index===8?7:index===9?248:index);

@@ -224,6 +224,8 @@ export function createNativePetting(actor, world) {
   function percentChance(threshold) {
     const result = world?.percentChance === undefined ? Number((random() >> 2) % 100 < threshold)
       : call("percentChance", threshold);
+    // The breed-module percentChance (420b90) returns the native AL as a boolean.
+    if (typeof result === "boolean") return result;
     if (!Number.isInteger(result) || result < -2147483648 || result > 4294967295) fail("integer percentChance return");
     return (result & 255) !== 0;
   }

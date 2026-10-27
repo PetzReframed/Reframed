@@ -1,5 +1,5 @@
 import {createNativeSurfaceLine} from './native-surface-line.js';
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 //458e30..458ef4 reverse line-list traversal and45a570..45a93e line pen.
 //492360 metadata recoloring is implemented below;4684a0 raster stays explicit.
@@ -7,7 +7,7 @@ export function createNativeBallzLineDrawing(world){
  const fail=n=>{throw new Error(`Native Ballz line drawing requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const bytes=p=>{const m=nativeRuntimeMemoryFor(p);if(!m)fail('shared storage');return m.bytes(p);};
- const data=p=>{const a=bytes(p);return new DataView(a.buffer,a.byteOffset,a.length);};
+ const data=p=>nativeByteDataView(bytes(p));
  const i=(p,o)=>data(p).getInt32(o,true),w=(p,o)=>data(p).getInt16(o,true),b=(p,o)=>data(p).getUint8(o);
  const ptr=(p,o)=>nativeRuntimeMemoryFor(p).readPointer(p,o),nil=p=>p===null||p===0;
  const shade=(color,value)=>{if(color<10||color>=150)return color;const band=Math.trunc((color-10)/10);return Math.max(band*10+10,Math.min(band*10+19,(color+value)|0));};

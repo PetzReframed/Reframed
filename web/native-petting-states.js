@@ -12,6 +12,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
 import {createNativePetRelativePoint} from './native-pet-relative-point.js';
 import {createNativePetState} from './native-pet-state.js';
+import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 
 // StatePetting::Execute 4d4320..4d5238, tables 4d5238/4d5248;
 // StateMayEndPetting::Execute 4d5300..4d553d, table 4d5540;
@@ -29,8 +30,8 @@ import {createNativePetState} from './native-pet-state.js';
 // Defaults compose native age checks, cue/purr selection, gaze/eyelids, trait
 // reads, peer selection and frame playback. IncrementTraitValue3 is the original
 // RET12 body. Named world callbacks may supply alternate virtual dispatch.
-// Remaining reached boundaries include random gaze, sleep transition,
-// peer-event delivery and the surrounding goal/plan consumers.
+// Remaining reached boundaries include random gaze, sleep transition and the
+// surrounding goal/plan consumers. Peer events default to the peer's Pet+790.
 //
 // getScriptCallbackGlobals returns live shell backing: field30, flag2da,
 // field2c8 (current petted actor), field2cc (MMouse.VxD device controller;
@@ -81,6 +82,7 @@ export function createNativePettingStates(actor, world) {
       if(name==='pettingDeviceCommand7')return createNativeDeviceControl(world).command7(...args);
       if(name==='getOtherSuitablePet')return createNativeScriptSpriteSelection(world).invoke(actor,actor.execution.field0,0x424,...args);
       if(name==='getSpriteLocation')return createNativePetRelativePoint(world).getPettingRelativePoint(actor,...args);
+      if(name==='getEmptySprite'&&world.global66acf8!==undefined)return world.global66acf8; //4eace0 Empty singleton accessor.
       if(name==='newState')return createNativePetState(actor,world).newState(...args);
       const traits={mapTraitToRange:0x410,getTraitValue2:0x414,incrementTraitValue3:0x41c};
       if(Object.hasOwn(traits,name))return createNativePetStateVirtuals(world).invoke(actor,actor.execution.field0,traits[name],...args);
@@ -129,7 +131,9 @@ export function createNativePettingStates(actor, world) {
       if (boolean("getOtherSuitablePet", reference, -1)) {
         const peer = record(reference.fieldc, "suitable pet reference target");
         const empty = call("getEmptySprite");
-        invoke("pushEvent", peer, 0x2b, empty, actor);
+        // 4d4adc: peer Pet+790 PushEvent(0x2b, Empty, this).
+        if (world.pushEvent === undefined) createNativePetEventInsertion(world).invoke(peer, record(peer.execution, "suitable pet execution").field0, 0x790, 0x2b, empty, actor);
+        else invoke("pushEvent", peer, 0x2b, empty, actor);
       }
     } finally {
       links.destroy(reference, 0);

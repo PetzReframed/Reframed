@@ -1,14 +1,14 @@
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativePlanPickUpSprite} from './native-plan-pick-up-sprite.js';
-import {createNativeLayeredActions} from './native-layered-actions.js';
+import {createNativeStoredActions} from './native-stored-actions.js';
 import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
 import {createNativePetAlertActions} from './native-pet-alert-actions.js';
 // Plan61/table5bee18, complete561bc0..561db0; nine phase entries561db0.
 // Saved ID and angle difference are registers; no automatic outputs or RNG.
 export function createNativePlanNudged(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native nudged plan requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native nudged plan requires synchronous ${n}.`);return r;},known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),base=createNativePlanPickUpSprite(world);
- function* ownerTask(a,t,slot,...args){if(world.invokeNativeNudgedPlanVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeNudgedPlanVirtual',a,t,slot,...args));if(known(t)){if(slot===0xbc)return createNativeLayeredActions(a,world).resetAllLayeredActions();if(slot===0x374)return createNativePetLocomotionVirtuals(world).invoke(a,t,slot,...args);if(slot===0x6c0)return createNativePetAlertActions(world).invoke(a,t,slot,...args);}return yield* base.ownerVirtualTask(a,t,slot,...args);}
+ function* ownerTask(a,t,slot,...args){if(world.invokeNativeNudgedPlanVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeNudgedPlanVirtual',a,t,slot,...args));if(known(t)){if(slot===0xbc)return createNativeStoredActions(a,world).suppressNextAutoTransition();if(slot===0x374)return createNativePetLocomotionVirtuals(world).invoke(a,t,slot,...args);if(slot===0x6c0)return createNativePetAlertActions(world).invoke(a,t,slot,...args);}return yield* base.ownerVirtualTask(a,t,slot,...args);}
  const owner=(...args)=>runNativeSynchronousTask(ownerTask(...args));
  function* executeTask(input,plan){
   const actor=known(input.execution.field0)?input:call('castNativeGoalCandidateOwnerToPet',input,0,0x649510,0x6477a0,1),s=actor.execution,status=plan.field34,id=plan.field4,v=(slot,...args)=>owner(actor,s.field0,slot,...args),m=(slot,...args)=>{const receiver=s.field3d50,table=receiver.field0;return world.invokeNativeNudgedPlanManagerVirtual===undefined?base.managerVirtual(actor,receiver,table,slot,...args):call('invokeNativeNudgedPlanManagerVirtual',actor,receiver,table,slot,...args);},mTask=function*(slot,...args){const receiver=s.field3d50,table=receiver.field0;return yield* resolveNativeTaskResultTask(world.invokeNativeNudgedPlanManagerVirtual===undefined?base.managerVirtualTask(actor,receiver,table,slot,...args):call('invokeNativeNudgedPlanManagerVirtual',actor,receiver,table,slot,...args));};

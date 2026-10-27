@@ -26,7 +26,7 @@ import {randomSample} from './goal-selection.js';
 import {createNativePetPickupApproach} from './native-pet-pickup-approach.js';
 import {createNativeFrameUpdate} from './native-frame-update.js';
 import {createNativeStackReset} from './native-stack-reset.js';
-import {createNativeLayeredActions} from './native-layered-actions.js';
+import {createNativeStoredActions} from './native-stored-actions.js';
 
 // State19 BounceDock4fbb20..4fc0ad, descriptor5bdf4c; target point4fd460..4fd523.
 // Pending native arguments survive8bc (RET4) and e8 (RET4) and belong to
@@ -52,7 +52,8 @@ export function createNativePetStateBounceDock(world){
   if(slot===0x4cc)return targetPoint(actor,...args);
   if(slot===0x8f8)return predict(actor,...args);
   if(slot===0x84)return world.resetStack===undefined?createNativeStackReset(actor,world).resetStack(...args):call('resetStack',actor,...args);
-  if(slot===0xbc)return createNativeLayeredActions(actor,world).resetAllLayeredActions();
+  // Pet+bc is SupressNextAutoTransition480a60; ResetAllLayeredActions is +b0.
+  if(slot===0xbc)return createNativeStoredActions(actor,world).suppressNextAutoTransition();
   if([0x8b4,0x31c,0x374,0x368].includes(slot))return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
   if([0x350,0x4a0,0xdc].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
   if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);

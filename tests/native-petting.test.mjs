@@ -256,7 +256,8 @@ test("shell mode zero ignores even a missing region and cannot queue reaction cu
 test("percent virtual result tests AL, not truthiness or the full integer", () => {
   const f = fixture();
   delete f.world.nextRandom;
-  for (const [value, expected] of [[0, 4], [256, 4], [1, 3], [-1, 3], [0xffffffff, 3]]) {
+  // The production breed-module percentChance (420b90, SETL AL) returns a boolean.
+  for (const [value, expected] of [[0, 4], [256, 4], [1, 3], [-1, 3], [0xffffffff, 3], [false, 4], [true, 3]]) {
     f.world.percentChance = (actor, threshold) => { assert.equal(threshold, 50); return value; };
     assert.equal(f.native.getBadPetReaction(), expected);
   }

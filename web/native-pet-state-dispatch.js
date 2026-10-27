@@ -67,6 +67,7 @@ import {createNativePetState37} from './native-pet-state37.js';
 import {createNativePetStateToss} from './native-pet-state-toss.js';
 import {createNativePetState38} from './native-pet-state38.js';
 import { getNativeActionRegistry } from './native-behavior-registry.js';
+import {createNativePlushBehavior,isNativePlushBehaviorTable} from './native-plush-behavior.js';
 
 // Embedded StateMachine dispatch4d33c0, indexed registry50c100,
 // state0 handler524ac0 and locomotion state3 handler524b80..524ee4.
@@ -158,6 +159,7 @@ export function createNativePetStateDispatch(world) {
     const descriptor = registry.field0[index];
     if (descriptor === null) return;
     if (descriptor === undefined) throw new Error(`Native state registry read outside initialized storage: ${index}.`);
+    if(isNativePlushBehaviorTable(descriptor.field0))return yield* createNativePlushBehavior(world).executeStateTask(descriptor,owner,enter,exit); //StateCatPlushToyDropSprite
     if(descriptor.field0?.address===0x5bf384)return yield* createNativePetStateMate(world).executeTask(owner,enter,exit);
     if(descriptor.field0?.address===0x5bf130)return yield* executeStateTask(createNativePetState8(world),'execute',owner,enter,exit);
     if(descriptor.field0?.address===0x5bf140)return yield* executeStateTask(createNativePetStateTripAndSkid(world),'execute',owner,enter,exit);

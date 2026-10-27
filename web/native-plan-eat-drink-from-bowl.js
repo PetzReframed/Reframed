@@ -9,12 +9,13 @@ import {nativeFamilyRoomToyKind,NATIVE_TOY_BASE_TABLES} from './native-family-ro
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {randomSample} from './goal-selection.js';
 import {nativeSpriteBowlEatOffset} from './native-sprite-bowl.js';
+import {nativeSpriteHotCEatOffset} from './native-sprite-hotc.js';
 // Plan24 eatDrinkFromBowl/table5beaa8. Complete558da0..55933f; fifteen targets
 // 559340 and byte map55937c for phases0..72. The saved plan ID is the first
 // local; the +374 heading of phase4 is cached for the -999 facing sentinel.
 // Pet+680 4f41c0 retargets +4b10, resets with +84(0,5) and enters state37.
 // Sprite+258 420b00 (every Pet and toy table) clears the output point;
-// Sprite_Bowl tables use 4a2630 GetEatOffset instead.
+// Sprite_Bowl tables use 4a2630 GetEatOffset instead, Sprite_HotC tables 49c940.
 export function createNativePlanEatDrinkFromBowl(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native eatDrinkFromBowl plan requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native eatDrinkFromBowl plan requires synchronous ${n}.`);return r;},known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),toy=t=>nativeFamilyRoomToyKind(t)!==null||nativeStarterToyKind(t)!==null||NATIVE_TOY_BASE_TABLES.includes(t),low=x=>(Number(x)&255)!==0,nil=x=>x===null||x===0||x===undefined,base=createNativePlanFollowSprite(world),managers=createNativePlanPickUpSprite(world);
  const empty=()=>'global66acf8'in world?world.global66acf8:call('getNativeNullSprite'),cursor=()=>'global66a338'in world?world.global66a338:call('getNativeCursorSprite4ba5a0');
@@ -22,6 +23,7 @@ export function createNativePlanEatDrinkFromBowl(world){
  function* eatTask(a,target){const s=a.execution;createNativeReferenceLink(world).assign(s.field4b10,nil(target)?null:target);owner(a,s.field0,0x84,0,5);yield* resolveNativeTaskResultTask(createNativePetState(a,world).newStateTask(37));}
  function* routeTask(a,t,slot,args){
   if(slot===0x258&&nativeFamilyRoomToyKind(t)==='bowl')return{value:nativeSpriteBowlEatOffset(...args)};
+  if(slot===0x258&&nativeFamilyRoomToyKind(t)==='hotc')return{value:nativeSpriteHotCEatOffset(...args)};
   if(slot===0x258&&(known(t)||toy(t))){const out=args[0];out.field0=0;out.field4=0;return{value:out};}
   if(!known(t))return null;
   if(slot===0x680){yield* eatTask(a,args[0]);return{value:undefined};}
@@ -36,21 +38,32 @@ export function createNativePlanEatDrinkFromBowl(world){
   if(plan.field34===0){plan.field34=1;plan.flag6c=0;}
   const phase=plan.field38;
   switch(phase>>>0<=72?phase:-1){
-   case 0:{if(low(v(0x36c,plan.field14)))v(0x3a0,-1,666);v(0x740);const roll=draw()%100;s.field3da4=1;s.field3d68=64;s.flag3d70=Number(roll<10);s.flag3d74=plan.flag6c;yield* vt(0x6b8,plan.field14);break;}
+   case 0:{
+    // Bug fix (bug-fixes.md): original 558dfc re-approaches (after a failed
+    // dock, or after eating) with this plan's bowl order still set, so the pet
+    // walking up in front of the bowl shoves it. Clear only that order, as
+    // Pet+2e0 5523f0 does when the goal ends.
+    if(!nil(plan.field14)&&s.field3b7c.fieldc===plan.field14){createNativeReferenceLink(world).assign(s.field3b7c,null);s.field3b8c=-1;}
+    if(low(v(0x36c,plan.field14)))v(0x3a0,-1,666);v(0x740);const roll=draw()%100;s.field3da4=1;s.field3d68=64;s.flag3d70=Number(roll<10);s.flag3d74=plan.flag6c;yield* vt(0x6b8,plan.field14);break;}
    case 4:{
     v(0x3a0,-1,666);plan.field4c=0;v(0x744);s.field3c6c=0x49;s.field3cb0=v(0xe8,10);v(0x3ac);v(0x68c,plan.field14);
-    const heading=v(0x374,actor),target=plan.field14,links=createNativeReferenceLink(world);
-    if(sprite(target,0x18c,7)===6){const bowl=plan.field14;links.assign(s.field3b7c,nil(bowl)?null:bowl);s.field3b8c=nil(bowl)?-1:3;}
-    else{
-     s.field3c80=heading>64&&heading<128?50:heading>-128&&heading<-64?-50:heading;
-     const bowl=plan.field14;links.assign(s.field3b7c,nil(bowl)?null:bowl);s.field3b8c=nil(bowl)?-1:1;
-    }
+    const heading=v(0x374,actor),target=plan.field14;
+    // Bug fix (bug-fixes.md): original 558f59..559035 orders the pet against the
+    // bowl here (+3b7c bowl, +3b8c 3 or 1) before the dock walk. A pet still in
+    // front of the bowl is then sorted behind it, and Alpo::DoPhysics shoves the
+    // bowl as it walks to the dock point. The order is applied in phase 8 once
+    // docked; this still replaces any earlier order, as the original assignment did.
+    if(sprite(target,0x18c,7)!==6)s.field3c80=heading>64&&heading<128?50:heading>-128&&heading<-64?-50:heading;
+    createNativeReferenceLink(world).assign(s.field3b7c,null);s.field3b8c=-1;
     const facing=s.field3c80===-999?heading:s.field3c80,point=sprite(plan.field14,0x258,{},facing);s.field3c84=point.field0;s.field3c88=point.field4;
     yield* vt(0x654,plan.field14,-1);break;
    }
    case 5:if(plan.field3c>30){yield* m(0x58);return;}break;
    case 7:plan.flag6c=1;yield* m(0x68,plan,0);return;
-   case 8:{plan.field4c=0;v(0x680,plan.field14);const info=s.field4b64,value=v(0x72c,actor,2);if(world.recordNativePetInteractionHistory4ee5a0===undefined)createNativePetInteractionHistory(world).record(info.field5bb78,0x42464544,value,60);else call('recordNativePetInteractionHistory4ee5a0',info.field5bb78,0x42464544,value,60);break;}
+   case 8:{
+    // Bug fix (bug-fixes.md): phase 4's original order, applied once docked.
+    {const bowl=plan.field14;createNativeReferenceLink(world).assign(s.field3b7c,nil(bowl)?null:bowl);s.field3b8c=nil(bowl)?-1:sprite(bowl,0x18c,7)===6?3:1;}
+    plan.field4c=0;v(0x680,plan.field14);const info=s.field4b64,value=v(0x72c,actor,2);if(world.recordNativePetInteractionHistory4ee5a0===undefined)createNativePetInteractionHistory(world).record(info.field5bb78,0x42464544,value,60);else call('recordNativePetInteractionHistory4ee5a0',info.field5bb78,0x42464544,value,60);break;}
    case 10:{const chance=v(0x410,0,25,90);if(draw()%100<chance){yield* m(0x68,plan,72);return;}break;}
    case 12:{plan.field4c=72;const target=plan.field14,pointer=cursor(),level=v(0x72c,actor,1);yield* vt(0x6e0,level<=95?414:512,1,target,pointer,1);break;}
    case 14:yield* m(0x68,plan,72);return;

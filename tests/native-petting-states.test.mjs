@@ -173,6 +173,24 @@ test("peer event uses and destroys a real intrusive local reference", () => {
   assert.equal(reference.fieldc, peer);
   assert.equal(reference.field0.address, 0x5a76ac);
 });
+test("peer event defaults to the Empty singleton and the peer's own Pet+790", () => {
+  // 4d4ad2 calls 4eace0 (mov eax,[66acf8]); 4d4adc calls PEER vtable+790.
+  const f = fixture({ mask: 0 });
+  f.actor.execution.field4b90 = 0;
+  const table = { address: 0x123456 }, peer = { execution: { field0: table } }, empty = { kind: "empty" };
+  const head = {}; head.field4 = head; head.field8 = head;
+  f.world.getOtherSuitablePet = (_, ref) => {
+    ref.fieldc = peer; ref.field4 = head; ref.field8 = head;
+    head.field4 = ref; head.field8 = ref;
+    return 1;
+  };
+  f.world.global66acf8 = empty;
+  const pushed = [];
+  f.world.invokeUnknownNativePetEventOwnerVirtual = (...args) => pushed.push(args);
+  f.states.executePetting(0, 0);
+  assert.deepEqual(pushed, [[peer, table, 0x790, 0x2b, empty, f.actor]]);
+  assert.equal(head.field4, head);
+});
 test("native region switch and stopped-petting branches return before queue continuation", () => {
   const switcher = fixture({ region: 3 });
   randoms(switcher, [396, 0]);

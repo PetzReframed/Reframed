@@ -3,6 +3,7 @@ import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeFrameConstraints} from './native-frame-constraints.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {createNativeSpriteTreatBox,isNativeTreatBoxModuleSlot} from './native-sprite-treat-box.js';
+import {createNativeToyRagdoll} from './native-toy-ragdoll.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
@@ -38,11 +39,12 @@ export function createNativeLightFrameHost(world){
   if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&(slot===0x28||slot===0x34))return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
-  if(!pet&&!mouse&&!nativeStarterToyKind(table)&&!nativeAdoptionBallKind(table)&&!['pillow','brush','bowl','tbox','treat'].includes(nativeFamilyRoomToyKind(table)))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
+  if(!pet&&!mouse&&!nativeStarterToyKind(table)&&!nativeAdoptionBallKind(table)&&!['pillow','brush','bowl','tbox','treat','food','crumb','hotc'].includes(nativeFamilyRoomToyKind(table)))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
   const s=actor.execution;
   if((pet||mouse)&&slot===0x10)return Number(pet);
   if(pet&&slot===0xe8)return createNativeFrameConstraints(world).invoke(actor,table,slot,...args);
   if(isNativeTreatBoxModuleSlot(table,slot))return createNativeSpriteTreatBox(world).invoke(actor,table,slot,...args); //Bacon and Spider Snacks module +40
+  if(slot===0x40&&nativeAdoptionBallKind(table)==='ragdoll')return createNativeToyRagdoll(world).invoke(actor,table,slot,...args); //Scarecrow Ragdoll and Unicorn module +40
   if(slot===0x3c)return hold(actor,...args);if(slot===0x40)return setHold(actor,...args);
   if(slot===0x28||slot===0x34)return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
   if(slot===0x18c)return s[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];

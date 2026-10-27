@@ -31,3 +31,8 @@ test('rain reset retains film captured before activation while later sequence lo
  Object.defineProperty(state,'flag3c74',{configurable:true,get:descriptor.get,set(value){descriptor.set(value);state.field3c24=replacement;}});
  f.api.spawn(f.maker);assert.equal(f.events[0][1],old);assert.equal(f.events[1][1],replacement);assert.equal(f.events[2][1],replacement);
 });
+import {createNativeToySceneMembership} from '../web/native-toy-scene-membership.js';
+test('rain and snow refresh (4a7f70) read their own 420c10 bounds through the default scene route',()=>{
+ for(const kind of ['rain','snow']){const f=fixture(kind),p=f.particles[0];Object.assign(p.execution,{field140:3,field144:4,field148:13,field14c:24,flag3690:0});
+  assert.doesNotThrow(()=>createNativeToySceneMembership(f.world).refresh(p));assert.equal(p.execution.flag3690,0);}
+});

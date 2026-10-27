@@ -35,6 +35,14 @@ function locate(value) {
   return null;
 }
 export function nativeRuntimeMemoryFor(value) { return locate(value)?.memory ?? null; }
+// A fixed-length byte view has one equivalent DataView. Callers still obtain
+// the bytes through their checked access first, so freed storage still fails.
+const byteDataViews = new WeakMap();
+export function nativeByteDataView(bytes) {
+  let data = byteDataViews.get(bytes);
+  if (!data) byteDataViews.set(bytes, data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+  return data;
+}
 const pureBaseByteAccesses=new WeakSet();
 export function nativeRuntimeByteAccessIsPure(access){return pureBaseByteAccesses.has(access);}
 

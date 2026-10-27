@@ -6,6 +6,9 @@ import {createNativePetUpdatePhases} from './native-pet-update-phases.js';
 import {createNativePetUpdate} from './native-pet-update.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeAdoptionGeometry} from './native-adoption-geometry.js';
+import {createNativeAdoptionPetMenu} from './native-adoption-pet-menu.js';
+import {createNativeApplicationNotice} from './native-application-notice.js';
+import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-background-phases.js';
 const nil=v=>v===null||v===0;
 // Sprite_Adpt Host input4dd770..4ddb5b and RunUpdate4ddb70..4ddba3.
 export function createNativeAdoptionSpriteUpdate(world,updateScenePhase){
@@ -20,6 +23,7 @@ export function createNativeAdoptionSpriteUpdate(world,updateScenePhase){
    if(slot===0x21c)return s.field3c38;
    if(slot===0x48)return createNativeAlpoDrawPoint(actor,world).forwardDirty(slot,...args);
    if(slot===0x1ac)return createNativeAdoptionGeometry(world).update(actor,...args);
+   if(slot===0x2a4)return createNativeFamilyRoomBackgroundPhases(world).sound(actor,...args); //4a8c90
   }
   return call('invokeNativeAdoptionSpriteUpdateVirtual',actor,table,slot,...args);
  }
@@ -57,15 +61,15 @@ export function createNativeAdoptionSpriteUpdate(world,updateScenePhase){
      if(i<2){
       const target=(i?s.field3cf4:s.field3ce4).fieldc;
       if(!nil(target))call('showNativeAdoptionOccupiedDialog401b40',0x13,0x1586,0x1589,app(),0x167,0,0,0,0);
-      else call('requestNativeAdoptionPet4dddc0',actor,i);
-      virtual(actor,s.field0,0x2a4,stack.record(0x1c,16),0,0,100,0,0);
+      else if(world.requestNativeAdoptionPet4dddc0===undefined)createNativeAdoptionPetMenu(world).request(actor,i);else call('requestNativeAdoptionPet4dddc0',actor,i);
+      virtual(actor,s.field0,0x2a4,stack.record(0x1c,20),0,0,100,0,0);
      }else if(i===2){
       for(i=0;i<2;i++){const target=(i?s.field3cf4:s.field3ce4).fieldc;if(!nil(target)&&!target.execution.flag3e0c)break;}
-      if(i===2){virtual(actor,s.field0,0x2a4,stack.record(0x30,16),0,0,100,0,0);call('showNativeAdoptionEmptyDialog401220',0x14,0x1587,0x1589,0x84a50000,1);}
-      else{const notice=stack.record(8,16);notice.field0=4;call('queueNativeAreaNotice',world.global6587e0,notice);}
+      if(i===2){virtual(actor,s.field0,0x2a4,stack.record(0x30,20),0,0,100,0,0);call('showNativeAdoptionEmptyDialog401220',0x14,0x1587,0x1589,0x84a50000,1);}
+      else{const notice=stack.record(8,20);notice.field0=4;if(world.queueNativeAreaNotice===undefined)createNativeApplicationNotice(world).queue(world.global6587e0,heap.bytes(raw,8,20));else call('queueNativeAreaNotice',world.global6587e0,notice);}
      }else{
       const second=s.field3c94,first=s.field3c98;call('switchNativeAdoptionScene4cec20',world.global66a810,first,second);
-      virtual(actor,s.field0,0x2a4,stack.record(0x44,16),0,0,100,0,0);
+      virtual(actor,s.field0,0x2a4,stack.record(0x44,20),0,0,100,0,0);
      }
     }
    }

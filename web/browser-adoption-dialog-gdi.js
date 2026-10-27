@@ -1,0 +1,37 @@
+// Browser presentation of the Adoption pledge dialog's custom GDI layer: the
+// 40e6f0 font set (DEFAULT_GUI_FONT re-created at -20/-11 pixels, weight 600,
+// Arial when installed), its text extents, 41a0a0 bitmap placement and 419f30
+// text placement inside hidden static controls. The converted GDI font packet
+// does not contain these fonts, so text uses Canvas measurement and drawing;
+// glyph metrics are not Windows-verified. Bitmaps use the owned surface DCs.
+export function createBrowserAdoptionDialogGdi(world,{surface,document}){
+ const fail=n=>{throw Error(`Browser Adoption dialog GDI requires ${n}.`);};
+ if(typeof surface?.textTarget!=='function'||!document)fail('owned surface platform and document');
+ const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
+ const scratch=document.createElement('canvas'),measure=scratch.getContext('2d');
+ const DIALOG_FONT=Object.freeze({css:'400 11px "MS Sans Serif", Arial, sans-serif'});
+ const css=font=>(font??DIALOG_FONT).css??fail('presentation font');
+ function createFonts(){return {field0:Object.freeze({css:'600 20px Arial, sans-serif'}),field4:Object.freeze({css:'600 11px Arial, sans-serif'}),flag8:0,flag9:0};}
+ function destroyFonts(){return true;}
+ function textWidth(_hwnd,font,text){measure.font=css(font);return Math.round(measure.measureText(text).width)|0;}
+ function controlRect(hwnd,id){
+  const heap=call('getNativeRuntimeMemory'),raw=heap.registerStackStorage(new Uint8Array(16));
+  try{call('getWindowRect',call('getDlgItem',hwnd,id),raw);const d=new DataView(raw.buffer,raw.byteOffset,16),a={x:d.getInt32(0,true),y:d.getInt32(4,true)},b={x:d.getInt32(8,true),y:d.getInt32(12,true)};call('screenToClient',hwnd,raw);call('screenToClient',hwnd,heap.bytes(raw,8,8));return{left:d.getInt32(0,true),top:d.getInt32(4,true),right:d.getInt32(8,true),bottom:d.getInt32(12,true),width:b.x-a.x,height:b.y-a.y};}
+  finally{heap.releaseStackStorage(raw);}
+ }
+ function drawBitmap(bitmap,hwnd,dc,id){
+  const r=controlRect(hwnd,id),heap=call('getNativeRuntimeMemory'),info=heap.registerStackStorage(new Uint8Array(24)),source=call('createCompatibleDC',dc);
+  try{call('getObjectA',bitmap,24,info);const d=new DataView(info.buffer,info.byteOffset,24),previous=call('selectObject',source,bitmap);call('stretchBlt',dc,r.left,r.top,r.width,r.height,source,0,0,d.getInt32(4,true),d.getInt32(8,true),0xcc0020);call('selectObject',source,previous);}
+  finally{call('deleteDC',source);heap.releaseStackStorage(info);}
+  return 1;
+ }
+ function drawText(font,text,hwnd,dc,id,center){
+  const r=controlRect(hwnd,id),width=Math.max(1,r.width),height=Math.max(1,r.height),target=surface.textTarget(dc);
+  scratch.width=width;scratch.height=height;const ctx=scratch.getContext('2d');ctx.clearRect(0,0,width,height);ctx.font=css(font);ctx.textBaseline='top';ctx.fillStyle='#000';
+  const x=center?Math.round((width-ctx.measureText(text).width)/2):0;ctx.fillText(text,x,0);
+  const pixels=ctx.getImageData(0,0,width,height).data;
+  for(let y=0;y<height;y++)for(let px=0;px<width;px++){const a=pixels[(y*width+px)*4+3];if(!a)continue;const tx=r.left+px,ty=r.top+y;if(tx<0||ty<0||tx>=target.width||ty>=target.height)continue;const under=target.read(tx,ty);target.write(tx,ty,under.map(v=>Math.round(v*(255-a)/255)));}
+  target.commit();return 1;
+ }
+ return{createFonts,destroyFonts,textWidth,drawBitmap,drawText};
+}

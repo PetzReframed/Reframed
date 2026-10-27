@@ -6,7 +6,7 @@ from petz.native_application_ui_resources import APPLICATION_UI_BUNDLE_FILE,extr
 class ApplicationUiTests(unittest.TestCase):
  def test_original_resources_and_portable_bundle(self):
   if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
-  assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));bundle=extract_application_ui_resources(assets);self.assertEqual([len(b) for b in decode_application_ui_resources(bundle)],[742,96,1648,238])
+  assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));bundle=extract_application_ui_resources(assets);self.assertEqual([len(b) for b in decode_application_ui_resources(bundle)],[742,96,1648,238,570,1256,2194,259606])
   with tempfile.TemporaryDirectory() as folder:
    Path(folder,APPLICATION_UI_BUNDLE_FILE).write_bytes(bundle)
    self.assertEqual(native_application_ui_sources(SimpleNamespace(root=Path(folder))),native_application_ui_sources(assets))
@@ -17,10 +17,21 @@ class ApplicationUiTests(unittest.TestCase):
  def test_previous_bundle_remains_exact_three_resource_packet(self):
   if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
   assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));bundle=extract_application_ui_resources(assets)
-  old=bundle[:7]+b'\x01'+bundle[8:-238]
+  old=bundle[:7]+b'\x01'+bundle[8:40+742+96+1648]
   self.assertEqual([len(b) for b in decode_application_ui_resources(old)],[742,96,1648])
   with tempfile.TemporaryDirectory() as folder:
    Path(folder,APPLICATION_UI_BUNDLE_FILE).write_bytes(old)
    packet=native_application_ui_sources(SimpleNamespace(root=Path(folder)))
    self.assertEqual(packet['format'],'petz-native-application-ui-v1')
    self.assertEqual(len(packet['resources']),3)
+
+ def test_v2_bundle_remains_exact_four_resource_packet(self):
+  if not os.environ.get('PETZ_GAME_DIR'):self.skipTest('PETZ_GAME_DIR required')
+  assets=AssetStore(Path(os.environ['PETZ_GAME_DIR']));bundle=extract_application_ui_resources(assets)
+  old=bundle[:7]+bytes([2])+bundle[8:40+742+96+1648+238]
+  self.assertEqual([len(b) for b in decode_application_ui_resources(old)],[742,96,1648,238])
+  with tempfile.TemporaryDirectory() as folder:
+   Path(folder,APPLICATION_UI_BUNDLE_FILE).write_bytes(old)
+   packet=native_application_ui_sources(SimpleNamespace(root=Path(folder)))
+   self.assertEqual((packet['format'],len(packet['resources'])),('petz-native-application-ui-v2',4))
+  self.assertEqual(native_application_ui_sources(assets)['format'],'petz-native-application-ui-v3')

@@ -1,4 +1,4 @@
-import {runNativeTask,isNativeTaskContinuation,failNativeTaskContinuation} from './native-runtime-continuation.js';
+import {runNativeTask,isNativeTaskContinuation,failNativeTaskContinuation,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeWorldUpdate} from './native-world-update.js';
 import {createNativeApplicationUpdate} from './native-application-update.js';
@@ -49,7 +49,8 @@ export function createNativeShellTimer(world){
   }
   if(read(application,'field24')>0){
    const continuation=world.processNativeApplicationCommands402fb0===undefined?createNativeApplicationCommands(world).processNativeApplicationCommands402fb0(application):call('processNativeApplicationCommands402fb0',application);
-   if(isNativeApplicationCloseContinuation(continuation)){
+   if(isNativeTaskContinuation(continuation))yield* resolveNativeTaskResultTask(continuation); //Adopt Now dialogs/writes
+   else if(isNativeApplicationCloseContinuation(continuation)){
     let tailPending=true;const finish=()=>{if(!tailPending||!continuation.batchComplete)fail('one completed suspended command batch before timer tail');tailPending=false;finishTimer();};
     try{call('queueNativeApplicationClose',Object.freeze({commands:continuation,finish}));}
     catch(error){if(continuation.pending)continuation.fail(error);throw error;}

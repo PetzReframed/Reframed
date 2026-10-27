@@ -5,7 +5,9 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from './native-family-room-toy-resource-inventory.js';
 import {createNativeSpriteBowl} from './native-sprite-bowl.js';
 import {createNativeSpriteTreatBox} from './native-sprite-treat-box.js';
-const fixed=address=>Object.freeze({address}),boxes=new WeakMap(),treats=new WeakMap(),roots=new WeakMap(),hosts=new WeakMap(),banners=new WeakSet();
+import {createNativeSpriteFood} from './native-sprite-food.js';
+import {createNativeSpriteHotC,nativeSpriteHotCDrinkable} from './native-sprite-hotc.js';
+const fixed=address=>Object.freeze({address}),boxes=new WeakMap(),treats=new WeakMap(),roots=new WeakMap(),hosts=new WeakMap(),banners=new WeakSet(),drinks=new WeakSet();
 export const NATIVE_TOY_BASE_TABLES=Object.freeze([0x5ab954,0x5ab920,0x5ab910,0x5ab900].map(fixed));
 const base=NATIVE_TOY_BASE_TABLES;
 const definitions={
@@ -21,6 +23,10 @@ const definitions={
  'Toyz/Plate of Leftovers.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
  'Toyz/Brown Water Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
  'Toyz/White Water Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
+ 'Toyz/Cheese.toy':{kind:'food',size:0x3c74,head:0x3c68,tables:[0x3860,0x382c,0x381c,0x380c],vb:[0x3b5c,0x3b54],exe:[0x5af94c,0x5af918,0x5af908,0x5af8f8],treat:{kind:'crumb',size:0x3c7c,head:0x3c70,tables:[0x350c,0x34d8,0x34c8,0x34b8],vb:[0x3800,0x37f8],exe:[0x5af5f8,0x5af5c4,0x5af5b4,0x5af5a4]}},
+ 'Toyz/Hearts Mug.toy':{kind:'hotc',size:0x3c84,head:0x3c78,tables:[0x24c0,0x248c,0x247c,0x2460],drink:0x2470,vb:[0x27b4,0x27ac],exe:[0x5b073c,0x5b0708,0x5b06f8,0x5b06dc]},
+ 'Toyz/Stars Mug.toy':{kind:'hotc',size:0x3c84,head:0x3c78,tables:[0x24c0,0x248c,0x247c,0x2460],drink:0x2470,vb:[0x27b4,0x27ac],exe:[0x5b073c,0x5b0708,0x5b06f8,0x5b06dc]},
+ 'Toyz/Striped Mug.toy':{kind:'hotc',size:0x3c84,head:0x3c78,tables:[0x24c0,0x248c,0x247c,0x2460],drink:0x2470,vb:[0x27b4,0x27ac],exe:[0x5b073c,0x5b0708,0x5b06f8,0x5b06dc]},
  'Toyz/Beef Treat Box.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3870,0x383c,0x382c,0x381c],vb:[0x3b6c,0x3b64],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c74,head:0x3c68,tables:[0x351c,0x34e8,0x34d8,0x34c8],vb:[0x3810,0x3808],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
  'Toyz/Bone Treat Box.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3870,0x383c,0x382c,0x381c],vb:[0x3b6c,0x3b64],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c74,head:0x3c68,tables:[0x351c,0x34e8,0x34d8,0x34c8],vb:[0x3810,0x3808],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
  'Toyz/Candy Hearts.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3870,0x383c,0x382c,0x381c],vb:[0x3b6c,0x3b64],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c7c,head:0x3c70,tables:[0x351c,0x34e8,0x34d8,0x34c8],vb:[0x3810,0x3808],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
@@ -36,18 +42,21 @@ const definitions={
 export const nativeFamilyRoomToyKind=table=>roots.get(table)??null;
 export const nativeFamilyRoomToyHostKind=table=>hosts.get(table)??null;
 export const isNativeFamilyRoomToyBannerTable=table=>banners.has(table);
+// A mug module's own copy of the SpriteDrinkable table at 3c68.
+export const isNativeFamilyRoomToyDrinkableTable=table=>drinks.has(table);
 // EXE ToySprite subclasses (Sprite_Hole) share the Family Room toy dispatch by kind.
 export function registerNativeExeFamilyRoomToy(tables,kind){roots.set(tables.root,kind);hosts.set(tables.host,kind);banners.add(tables.member);}
-// A treat box module also builds the Sprite_Trea it dispenses (GetSprite selector 1).
+// A treat box module also builds the Sprite_Trea it dispenses (GetSprite selector 1),
+// and Cheese its Sprite_Crum.
 export function nativeFamilyRoomToyTables(module,treat=false){
  const outer=definitions[module?.container],d=treat?outer?.treat:outer,source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container===module?.container),modules=treat?treats:boxes;
  if(!d||module.sha256!==source?.sha256)throw Error('Native Family Room toy requires verified original module.');
- if(!modules.has(module)){const opaque=rva=>Object.freeze({module,rva}),t={root:opaque(d.tables[0]),host:opaque(d.tables[1]),member:opaque(d.tables[2]),head:opaque(d.tables[3]),vb:Object.freeze({module,rva:d.vb[0],field0:-0x130,field4:(d.head??0x3c68)-0x130}),hostVb:Object.freeze({module,rva:d.vb[1],field0:-4,field4:(d.head??0x3c68)-0x3434})};modules.set(module,t);roots.set(t.root,d.kind);hosts.set(t.host,d.kind);banners.add(t.member);}
+ if(!modules.has(module)){const opaque=rva=>Object.freeze({module,rva}),t={root:opaque(d.tables[0]),host:opaque(d.tables[1]),member:opaque(d.tables[2]),head:opaque(d.tables[3]),vb:Object.freeze({module,rva:d.vb[0],field0:-0x130,field4:(d.head??0x3c68)-0x130}),hostVb:Object.freeze({module,rva:d.vb[1],field0:-4,field4:(d.head??0x3c68)-0x3434})};if(d.drink!==undefined){t.drink=opaque(d.drink);drinks.add(t.drink);}modules.set(module,t);roots.set(t.root,d.kind);hosts.set(t.host,d.kind);banners.add(t.member);}
  return modules.get(module);
 }
 // Exact module GetSprite inlined constructors and EXE Pillow4a0260,
 // ScratchingPost4a0630, Brush495140, Sprite_Bowl4947f0, Sprite_TBox4a4a00,
-// Sprite_Trea4a4870, through ToySprite4eb7d0 and Alpo.
+// Sprite_Trea4a4870, Sprite_Food49b1a0, Sprite_Crum49afd0, Sprite_HotC49c6a0, through ToySprite4eb7d0 and Alpo.
 export function createNativeFamilyRoomToyConstruction(world){
  function constructBase(actor,virtualBase=0){
   const heap=nativeRuntimeMemoryFor(actor),s=actor.execution;
@@ -72,14 +81,17 @@ export function createNativeFamilyRoomToyConstruction(world){
   s.field130=tables.vb;s.field3434=tables.hostVb;head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;head.field8=head;head.field4=head;head.field0=fixed(0x5a76d0);
   try{constructBase(actor,0);}catch(error){if(Number.isInteger(error?.nativeCode)){head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;createNativeReferenceLink(world).detach(head);}throw error;}
   const publish=t=>{s.field0=t[0];s.field3430.field0=t[1];s.field364c.field0=t[2];head.field0=t[3];};
-  publish(d.exe.map(fixed));if(d.kind!=='treat')s.flag365d=1;
+  publish(d.exe.map(fixed));if(d.kind!=='treat'&&d.kind!=='crumb')s.flag365d=1;
   if(d.kind==='post')s.field366c=5;
   if(d.kind==='brush'||d.kind==='clock'){s.flag365c=1;s.flag365e=1;s.flag3660=1;}
   if(d.kind==='bowl')createNativeSpriteBowl(world).construct(actor);
   if(d.kind==='tbox')createNativeSpriteTreatBox(world).construct(actor);
   if(d.kind==='treat')createNativeSpriteTreatBox(world).constructTreat(actor);
+  if(d.kind==='food')createNativeSpriteFood(world).construct(actor);
+  if(d.kind==='crumb')createNativeSpriteFood(world).constructCrumb(actor);
+  if(d.kind==='hotc')createNativeSpriteHotC(world).construct(actor);
   if(d.kind==='clock'){s.field366c=5;s.flag3669=0;for(const offset of [0x3c68,0x3c6c,0x3c70,0x3c74])s[`field${offset.toString(16)}`]=0;}
-  publish([tables.root,tables.host,tables.member,tables.head]);
+  publish([tables.root,tables.host,tables.member,tables.head]);if(d.kind==='hotc')nativeSpriteHotCDrinkable(actor).field0=tables.drink;
   if(d.kind==='clock'){const bytes=heap.bytes(raw),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);for(const offset of [0x3c78,0x3c7a,0x3c7c])data.setUint16(offset,0,true);s.field3c80=0;s.field3c98=0;bytes[0x3c94]=1;}return actor;
  }
  return{construct,constructBase};

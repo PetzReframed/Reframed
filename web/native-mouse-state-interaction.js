@@ -10,6 +10,8 @@ import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativeWorldCursor} from './native-world-cursor.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {createNativeSpriteFood} from './native-sprite-food.js';
 
 // Full embedded states4(52c570..52ca0c),5(52ca10..52cb02) and8(52cb10..52cb55).
 // State4 captures Trait2 before RNG and the Mouse table before Trait3 reads.
@@ -20,6 +22,7 @@ export function createNativeMouseStateInteraction(world){
   if(world.invokeNativeMouseActivationVirtual!==undefined)return call('invokeNativeMouseActivationVirtual',a,t,slot,...args);
   if(t===NATIVE_MOUSE_SPRITE_TABLES.root){if(slot===0x328)return createNativePetSocialAwareness(world).relativeRectangle(a,...args);if(slot===0x394)return createNativePetPickupAttachment(world).attach(a,...args);}
   if(slot===0x220)return createNativePetPickupAttachment(world).invoke(a,t,slot,...args);
+  if(slot===0x2ec&&world.invokeNativeMouseInteractionTargetVirtual===undefined&&nativeFamilyRoomToyKind(t)==='food')return createNativeSpriteFood(world).newCrumb(a); //Sprite_Food GetNewCrum 49b330
   if(slot===0x2ec)return call('invokeNativeMouseInteractionTargetVirtual',a,t,slot,...args);
   return createNativeMouseStateNavigation(world).invoke(a,t,slot,...args);
  }

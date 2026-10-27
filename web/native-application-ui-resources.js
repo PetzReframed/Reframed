@@ -6,13 +6,19 @@ export const NATIVE_APPLICATION_UI_INVENTORY=Object.freeze([
  {kind:'4',name:'120',offset:8340728,size:742,sha256:'85bbf302e7f62a556a326714c2b929e1651af1117c7776993ebcd4c8e19cbcbc'},
  {kind:'9',name:'125',offset:8345000,size:96,sha256:'07da89b739279fc47c43566c8e7c691895cb90938ac89b54966e3afc867d74aa'},
  {kind:'2',name:'507',offset:4481960,size:1648,sha256:'011407000e016c3ecf94153672a30650307b0bc1823032aac53b03408b94753b'},
- {kind:'4',name:'122',offset:8341472,size:238,sha256:'a4cd6750623b025b04372eb968ec32a30526d5fae38af933ccc0a14529e5bb32'}
+ {kind:'4',name:'122',offset:8341472,size:238,sha256:'a4cd6750623b025b04372eb968ec32a30526d5fae38af933ccc0a14529e5bb32'},
+ // v3: Adoption naming/pledge/care-alert dialogs (40fef0) and the pledge background bitmap.
+ {kind:'5',name:'163',offset:8277640,size:570,sha256:'12d8c0f05f1c26bf54666299e5425b8c2abd9bce7cbf0b20d7ebcd8fc92503d2'},
+ {kind:'5',name:'164',offset:8280904,size:1256,sha256:'f58dbb0a82beeb72b9a28285b30ed100a6acefce1832347fa2971bb5235cb2b5'},
+ {kind:'5',name:'177',offset:8278704,size:2194,sha256:'fccd8c71ad88f85f09f6e1554264b169a38084ddcf4a2c88b4f7b80d2d823f28'},
+ {kind:'2',name:'511',offset:5267184,size:259606,sha256:'01419dcd9135567c8bdfc9acf60db3bc93e6ffd758eaf0729262decfb8de5d0e'}
 ].map(Object.freeze));
-export async function createNativeApplicationUiResources({payload,module}){
+const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8});
+export async function createNativeApplicationUiResources({payload,module,memory=null}){
  const fail=detail=>{throw Error(`Native application UI requires ${detail}.`);};
- if(!module||!['petz-native-application-ui-v1','petz-native-application-ui-v2'].includes(payload?.format)||payload.source!=='Petz 5.exe'||payload.sourceSha256!=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'||payload.resources?.length!==(payload?.format==='petz-native-application-ui-v2'?4:3))fail('verified original resources and application module');
+ if(!module||!UI_FORMAT_COUNTS[payload?.format]||payload.source!=='Petz 5.exe'||payload.sourceSha256!=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'||payload.resources?.length!==UI_FORMAT_COUNTS[payload.format])fail('verified original resources and application module');
  const resources=new Map();
- for(const expected of NATIVE_APPLICATION_UI_INVENTORY.slice(0,payload.format==='petz-native-application-ui-v2'?4:3)){const matches=payload.resources.filter(r=>r.kind===expected.kind&&r.name===expected.name);if(matches.length!==1)fail('unique resource graph');const row=matches[0];for(const key of Object.keys(expected))if(row[key]!==expected[key])fail('pinned resource metadata');if(row.language!=='1033'||row.path!==row.name||typeof row.encoded!=='string'||row.encoded.length!==Math.ceil(row.size/3)*4)fail('canonical resource encoding');const text=atob(row.encoded),bytes=Uint8Array.from(text,c=>c.charCodeAt(0));if(btoa(text)!==row.encoded||bytes.length!==row.size)fail('complete resource bytes');const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');if(hash!==row.sha256)fail('pinned resource digest');resources.set(`${row.kind}/${row.name}`,bytes);}
+ for(const expected of NATIVE_APPLICATION_UI_INVENTORY.slice(0,UI_FORMAT_COUNTS[payload.format])){const matches=payload.resources.filter(r=>r.kind===expected.kind&&r.name===expected.name);if(matches.length!==1)fail('unique resource graph');const row=matches[0];for(const key of Object.keys(expected))if(row[key]!==expected[key])fail('pinned resource metadata');if(row.language!=='1033'||row.path!==row.name||typeof row.encoded!=='string'||row.encoded.length!==Math.ceil(row.size/3)*4)fail('canonical resource encoding');const text=atob(row.encoded),bytes=Uint8Array.from(text,c=>c.charCodeAt(0));if(btoa(text)!==row.encoded||bytes.length!==row.size)fail('complete resource bytes');const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');if(hash!==row.sha256)fail('pinned resource digest');resources.set(`${row.kind}/${row.name}`,bytes);}
  function parseMenu(menuBytes){const d=new DataView(menuBytes.buffer,menuBytes.byteOffset,menuBytes.length);let position=4;
   const word=()=>{if(position+2>menuBytes.length)fail('complete menu template');const n=d.getUint16(position,true);position+=2;return n;};
   if(d.getUint16(0,true)!==0||d.getUint16(2,true)!==0)fail('standard menu template');
@@ -51,7 +57,12 @@ export async function createNativeApplicationUiResources({payload,module}){
  function createMenu(){return instantiate([]);}
 
  function resourceBytes(m,type,id){owner(m);return resources.get(`${type}/${id}`)?.slice()??null;}
- return{module,hostServices:{loadMenuA,getSubMenu,destroyMenu,modifyMenuA,enableMenuItem,loadAcceleratorsA,createMenu,createPopupMenu:createMenu,getMenuItemInfoA,setMenuItemInfoA,insertMenuItemA},bindOwnerDrawMenuText,menuItems,acceleratorEntries,resourceBytes,diagnostics:()=>({menus:menus.size})};
+ // v3 dialog/bitmap rows are served through FindResource/LoadResource/LockResource.
+ const dialogRows=NATIVE_APPLICATION_UI_INVENTORY.slice(4).filter(r=>resources.has(`${r.kind}/${r.name}`)),handles=new Map(),handleKeys=new Map(),leases=new Map(),locked=new Map();
+ for(const row of dialogRows){const handle=Object.freeze({});handles.set(`${row.kind}/${row.name}`,handle);handleKeys.set(handle,`${row.kind}/${row.name}`);}
+ const key=h=>handleKeys.get(h)??fail('owned UI resource');
+ const resourceSource=Object.freeze({resources:dialogRows,hostServices:{findResource(m,id,type){owner(m);return handles.get(`${type}/${id}`)??null;},sizeofResource(m,h){owner(m);return resources.get(key(h)).length;},loadResource(m,h){owner(m);const lease=Object.freeze({});leases.set(lease,key(h));return lease;},lockResource(lease){const k=leases.get(lease);if(!k)fail('live UI resource lease');if(!memory)fail('shared UI resource memory');if(!locked.has(k))locked.set(k,memory.registerStaticStorage(resources.get(k).slice()));return locked.get(k);},freeResource(lease){if(!leases.delete(lease))fail('live UI resource lease');return true;}}});
+ return{module,resourceSource,hostServices:{loadMenuA,getSubMenu,destroyMenu,modifyMenuA,enableMenuItem,loadAcceleratorsA,createMenu,createPopupMenu:createMenu,getMenuItemInfoA,setMenuItemInfoA,insertMenuItemA},bindOwnerDrawMenuText,menuItems,acceleratorEntries,resourceBytes,diagnostics:()=>({menus:menus.size})};
 }
 export async function loadNativeApplicationUiResources({module,fetchImpl=globalThis.fetch,signal}={}){const response=await fetchImpl('/api/native-application-ui-sources',{signal});if(!response.ok)throw Error('Native application UI request failed.');return createNativeApplicationUiResources({module,payload:await response.json()});}
 

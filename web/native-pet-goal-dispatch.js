@@ -91,6 +91,7 @@ import { createNativeActionResets } from "./native-action-resets.js";
 import { createNativeStackReset } from "./native-stack-reset.js";
 import { createNativePetState } from "./native-pet-state.js";
 import { getNativeGoalRegistry, getNativePlanRegistry } from "./native-behavior-registry.js";
+import {createNativePlushBehavior,isNativePlushBehaviorTable} from './native-plush-behavior.js';
 import {createNativePlanGoToOpenFullscreenArea} from './native-plan-go-to-open-fullscreen-area.js';
 import {createNativePlanDefendToy} from './native-plan-defend-toy.js';
 import {createNativePlanScarePet} from './native-plan-scare-pet.js';
@@ -142,6 +143,7 @@ import {createNativePlanRunAwayFromSprite} from './native-plan-run-away-from-spr
 import {createNativePlanTrickPreWait} from './native-plan-trick-pre-wait.js';
 import {createNativePlanTrickPerform} from './native-plan-trick-perform.js';
 import {createNativePlanTrickSprite} from './native-plan-trick-sprite.js';
+import {createNativePlanCaptureSprite} from './native-plan-capture-sprite.js';
 
 // Root dispatch 551f90/56dd40 -> 50c130/50c160. GoalSSIdle54d510,
 // PlanSSIdle56a9e0, and LocomoteToPoint4f4920. Registry slots are runtime
@@ -266,6 +268,7 @@ export function createNativePetGoalDispatch(world) {
       else if(status>2&&status<=4)token.field34=5;
       return;
     }
+    if(isNativePlushBehaviorTable(descriptor.field0))return createNativePlushBehavior(world).executeGoal(descriptor,owner,token,{ownerVirtual,managerVirtual}); //Catz/Dogz/Parrot Plush module goals
     if(address(descriptor.field0)===0x5be308)return yield* executePlanTask(createNativeGoalCircleTogether(world),owner,token);
     if(address(descriptor.field0)===0x5be8bc)return yield* executePlanTask(createNativeGoalSleepwalk(world),owner,token);
     if(address(descriptor.field0)===0x5be63c)return yield* executePlanTask(createNativeGoalMate(world),owner,token);
@@ -619,6 +622,7 @@ export function createNativePetGoalDispatch(world) {
     const descriptor = registry.field0[mapped];
     if (descriptor === null) return;
     if (descriptor === undefined) throw new Error(`Native plan registry read outside initialized storage: ${mapped}.`);
+    if(isNativePlushBehaviorTable(descriptor.field0))return yield* createNativePlushBehavior(world).executePlanTask(descriptor,owner,plan); //Plush module plans
     if(address(descriptor.field0)===0x5bed88)return yield* createNativePlanMate(world).executeTask(owner,plan);
     if(address(descriptor.field0)===0x5beb18)return yield* executePlanTask(createNativePlanCircleTogether(world),owner,plan);
     if(address(descriptor.field0)===0x5beac8)return yield* executePlanTask(createNativePlanDropZone(world),owner,plan);
@@ -719,6 +723,7 @@ export function createNativePetGoalDispatch(world) {
     if (address(descriptor.field0) === 0x5befe8) return yield* executePlanTask(createNativePlanSSBringProp(world),owner,plan);
     if (address(descriptor.field0) === 0x5bf008) return yield* executePlanTask(createNativePlanStalkAttackSprite(world),owner,plan);
     if (address(descriptor.field0) === 0x5beff8) return yield* executeSSIdlePlanTask(owner, plan);
+    if (address(descriptor.field0) === 0x5beb98) return yield* executePlanTask(createNativePlanCaptureSprite(world),owner,plan);
     if(world.executeNativePlanVirtualTask!==undefined)return yield* resolveNativeTaskResultTask(call("executeNativePlanVirtualTask",descriptor,owner,plan));
     if(typeof world.executeNativePlanVirtual!=="function")throw Error(`Native goal dispatch requires executeNativePlanVirtual (id${mapped}, table0x${Number(address(descriptor.field0)).toString(16)}, phase${plan.field38}).`);
     return yield* resolveNativeTaskResultTask(call("executeNativePlanVirtual", descriptor, owner, plan));

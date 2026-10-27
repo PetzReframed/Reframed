@@ -1,6 +1,7 @@
 import { createNativeLnzInputStream } from "./native-lnz-texture-row.js";
 import { createNativeLnzSections } from "./native-lnz-sections.js";
 import { createNativeLnzResource } from "./native-lnz-resource.js";
+import { nativeLnzResourceVector, nativeLnzSectionVector, nativeLnzIntegerVector } from "./native-lnz-storage.js";
 import { createNativeResourceLibrary } from "./native-resource-library.js";
 import { createNativeModuleLoading } from "./native-module-loading.js";
 
@@ -170,10 +171,10 @@ export function createNativeLnzClothingResources(world, helpers = {}) {
       field198: { field0: null, field4: 0, field8: 0 } };
     let stage = -1;
     try {
-      section.field170.field0 = pointer(call("allocateNativePetConstruction", 128)); stage = 0;
-      section.field17c.field0 = pointer(call("allocateNativePetConstruction", 160));
+      section.field170.field0 = nativeLnzResourceVector(pointer(call("allocateNativePetConstruction", 128))); stage = 0;
+      section.field17c.field0 = nativeLnzSectionVector(pointer(call("allocateNativePetConstruction", 160)));
       Object.assign(section.field17c, { fieldc: 0, field10: null, field14: -1 }); stage = 1;
-      section.field198.field0 = pointer(call("allocateNativePetConstruction", 0)); stage = 2;
+      section.field198.field0 = nativeLnzIntegerVector(pointer(call("allocateNativePetConstruction", 0))); stage = 2;
       section.field0[0] = 0; section.field104 = 0; clearSection(section);
       return section;
     } catch (error) {

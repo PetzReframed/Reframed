@@ -19,13 +19,15 @@ const productionStackNames=[...readFileSync(new URL('../web/browser-native-appli
 // Food-bowl observation: a real Red Cat Food Bowl is placed in the Family Room
 // through Host::InitFillToyz and the saved test male cat is made hungry through
 // his fullness trait (row 1) only. Ordinary updates then decide what he does.
-// Reproduction of the completion-plan bowl TODO (no fix shipped): he takes
-// goal23/Plan24 but never eats. PETZ_BOWL_X/PETZ_BOWL_Y move the drop point.
+// Regression for the completion-plan bowl TODO: BounceDock's aligned prediction
+// (57e0f0) must suppress the automatic transition (Pet +bc = 480a60) so the
+// eat dock is predicted in frame 2431, not a walk frame; he then enters State 37
+// and bites. PETZ_BOWL_X/PETZ_BOWL_Y move the drop point.
 // The default (540,400) is clear of the Case; x=320 overlaps the Case's rect,
 // whose obstruction alone keeps the bowl cycling. y=340 rests it on the back floor line.
-const updates=Number(process.env.PETZ_BOWL_UPDATES??2000),stepMs=Number(process.env.PETZ_BOWL_STEP_MS??100);
+const updates=Number(process.env.PETZ_BOWL_UPDATES??700),stepMs=Number(process.env.PETZ_BOWL_STEP_MS??100);
 const ansi=text=>Uint8Array.from([...text].map(c=>c.charCodeAt(0)).concat(0));
-export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Food Bowl',bowlPoint={field0:Number(process.env.PETZ_BOWL_X??540),field4:Number(process.env.PETZ_BOWL_Y??400)}}={}){let outcome=null;
+export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Food Bowl',modules=/Bowl|Leftovers/,updates:limit=updates,bowlPoint={field0:Number(process.env.PETZ_BOWL_X??540),field4:Number(process.env.PETZ_BOWL_Y??400)}}={}){let outcome=null;
  await runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async owners=>{
   const{world,heap,shell,area,actor:pet,provider,libraries,source}=owners;
   installNativeReproductionFixturePlatform(context,owners);
@@ -42,22 +44,22 @@ export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Fo
   for(const name of['loadLibraryA','loadLibraryExA']){const prior=world[name];world[name]=(path,...rest)=>toyPlatform.handlesPath(path)?toyPlatform.hostServices[name](path,...rest):prior.call(world,path,...rest);}
   for(const name of['freeLibrary','getProcAddress','invokeNativeDownloadExport']){const prior=world[name];world[name]=(module,...rest)=>toyPlatform.owns(module)?toyPlatform.hostServices[name](module,...rest):prior.call(world,module,...rest);}
   if(world.global66a348===null||world.global66a348===undefined){world.global66a348=world.allocateNativePetConstruction(1);world.global66a34c=0;world.global66a350=0;}
-  for(const module of toys.modules.filter(m=>/Bowl|Leftovers/.test(m.container))){const path='\\Resource\\'+module.container.replaceAll('/','\\'),owned=libraries.clone(createBorrowedNativeResourceLibrary([module]));factory.invokeExport(module,factory.getProcAddress(module,'GetLoadInfo'),registry.toyVector,2,path,owned);}
+  for(const module of toys.modules.filter(m=>modules.test(m.container))){const path='\\Resource\\'+module.container.replaceAll('/','\\'),owned=libraries.clone(createBorrowedNativeResourceLibrary([module]));factory.invokeExport(module,factory.getProcAddress(module,'GetLoadInfo'),registry.toyVector,2,path,owned);}
   const bowl=createNativeHostToyInitialization(world).initialize(area,ansi(bowlName),0,bowlPoint);assert.ok(bowl,'bowl constructed in the Family Room');
   const traits=nativePetzInfoTraits(pet.execution.field4b64.field9b0.field0);traits[1].field4=fullness;
   const transitions=[];let lastKey='';const s=pet.execution,b=bowl.execution,trace=[],seen=new Map(),events=[];
   const goal=()=>{const g=s.field3d50?.field14?.[0];return g?{goal:g.field4,plan:g.field44,phase:g.field40?.field38}:null;};
-  const point=()=>[b.field140,b.field144];let last=point(),moves=0,eatEntries=0,eatEnds=new Map(),mouthHolds=0,wasEating=false;
+  const point=()=>[b.field140,b.field144];let last=point(),moves=0,eatEntries=0,movesBeforeEating=0,drinkEntries=0,eatEnds=new Map(),mouthHolds=0,wasEating=false;
   const update=createNativeWorldUpdate(shell,world);let failure=null,ticks=0;const amount0=b.field3c6c;
-  try{for(;ticks<updates;ticks++){
+  try{for(;ticks<limit;ticks++){
    await (async()=>{const task=update.updateTask();let step=task.next();while(!step.done)step=task.next(true);})();elapsed+=stepMs;
    const g=goal(),state=s.field3d04,key=`${g?.goal}/${g?.plan}/${state}`;seen.set(key,(seen.get(key)??0)+1);
-   const p=point();if(p[0]!==last[0]||p[1]!==last[1]){moves++;if(g?.goal===23&&events.length<80)events.push({t:ticks,bottom:b.field14c,target:s.field3dd4===bowl,mode:b.field3c10,move:[last,p],pet:[s.field140,s.field144,s.field148,s.field14c,s.field3c84,s.field3c88,s.field3b8c],order:[s.field3b94,b.field3b94],goal:g,state,held:s.field330c===bowl});last=p;}
+   const p=point();if(p[0]!==last[0]||p[1]!==last[1]){moves++;if(eatEntries===0)movesBeforeEating++;if(g?.goal===23&&events.length<80)events.push({t:ticks,bottom:b.field14c,target:s.field3dd4===bowl,mode:b.field3c10,move:[last,p],pet:[s.field140,s.field144,s.field148,s.field14c,s.field3c84,s.field3c88,s.field3b8c],order:[s.field3b94,b.field3b94],goal:g,state,held:s.field330c===bowl});last=p;}
    if(s.field330c===bowl)mouthHolds++;
-   {const k=`${g?.goal}/${g?.phase}/${state}`;if(k!==lastKey&&transitions.length<160){transitions.push(`${ticks}:${k}:${g?.goal===23?[s.field140,s.field14c,(g.field40?.field3c)]:''}`);lastKey=k;}}const eating=state===37;if(eating&&!wasEating){eatEntries++;}if(!eating&&wasEating){const k=`${g?.goal}/${g?.plan}/${g?.phase}`;eatEnds.set(k,(eatEnds.get(k)??0)+1);}wasEating=eating;
+   {const k=`${g?.goal}/${g?.phase}/${state}`;if(k!==lastKey&&transitions.length<160){transitions.push(`${ticks}:${k}:${g?.goal===23?[s.field140,s.field14c,(g.field40?.field3c)]:''}`);lastKey=k;}}const eating=state===37;if(eating&&!wasEating){eatEntries++;if(s.field4b30===0x19d)drinkEntries++;}if(!eating&&wasEating){const k=`${g?.goal}/${g?.plan}/${g?.phase}`;eatEnds.set(k,(eatEnds.get(k)??0)+1);}wasEating=eating;
    if(ticks%250===0)trace.push(`${ticks}:${key}:${b.field3c6c}`);
   }}catch(error){failure=error;}
-  outcome={ticks,failure:failure?String(failure.message).slice(0,300):null,bites:amount0-b.field3c6c,amount:b.field3c6c,fullness:traits[1].field4,moves,mouthHolds,eatEntries,eatEnds:[...eatEnds]};
+  outcome={ticks,failure:failure?String(failure.message).slice(0,300):null,bites:amount0-b.field3c6c,amount:b.field3c6c,fullness:traits[1].field4,moves,movesBeforeEating,mouthHolds,eatEntries,drinkEntries,eatEnds:[...eatEnds]};
   context.diagnostic(JSON.stringify(outcome));{const sh=world.getShlGlobals?.()??shell,r=sh.field2ac;context.diagnostic('screen '+JSON.stringify({rect:[r.field0??r.left,r.field4??r.top,r.field8??r.right,r.fieldc??r.bottom],bannerHelp:sh.flag3f1,bowl:[b.field140,b.field144,b.field148,b.field14c]}));}context.diagnostic('transitions '+transitions.join(' '));context.diagnostic('trace '+trace.join(' '));
   context.diagnostic('goal/plan/state '+JSON.stringify([...seen].sort((a,b)=>b[1]-a[1]).slice(0,30)));
   context.diagnostic('bowl moves '+JSON.stringify(events.slice(0,80)));
@@ -70,4 +72,29 @@ export async function observeBowlEating(context,{fullness=5,bowlName='Red Cat Fo
 test('a hungry saved test male cat with a real food bowl in the Family Room',async context=>{
  const outcome=await observeBowlEating(context);if(outcome===null)return;
  assert.equal(outcome.failure,null,'no native boundary during the bowl observation');
+ if(process.env.PETZ_BOWL_X===undefined&&process.env.PETZ_BOWL_Y===undefined&&updates>=700){
+  assert.ok(outcome.eatEntries>=1,'the docked cat enters State 37');
+  assert.ok(outcome.bites>=1,'the cat takes bites from the bowl');
+ }
+});
+// Opt-in (about 2,000 updates): with only a White Water Bowl and an empty
+// fullness trait he picks goal23/Plan24 later in the run, docks through the
+// same aligned BounceDock prediction and drinks (State 37 with action 0x19d).
+test('a hungry saved test male cat drinks from a real water bowl',async context=>{
+ if(process.env.PETZ_BOWL_DRINK!=='1'){context.skip('Set PETZ_BOWL_DRINK=1 for the long drinking observation');return;}
+ const outcome=await observeBowlEating(context,{fullness:0,bowlName:'White Water Bowl',updates:Number(process.env.PETZ_BOWL_DRINK_UPDATES??2000)});if(outcome===null)return;
+ assert.equal(outcome.failure,null,'no native boundary during the drinking observation');
+ assert.ok(outcome.drinkEntries>=1,'the docked cat drinks from the water bowl');
+ assert.equal(outcome.amount,100,'water bowls never empty');
+});
+// Opt-in: a Hearts Mug is the only food. The mug is no Sprite_Bowl, so the
+// automatic food search (Pet +4e0, adjective 7 != 14) offers it to goal23;
+// State 37 casts it to its SpriteDrinkable subobject and drinks (0x19d). The
+// first DoDrink empties it (3c6c = 1); IsMoreToDrink then ends the sip.
+test('a hungry saved test male cat drinks from a real Hearts Mug',async context=>{
+ if(process.env.PETZ_MUG_DRINK!=='1'){context.skip('Set PETZ_MUG_DRINK=1 for the mug drinking observation');return;}
+ const outcome=await observeBowlEating(context,{fullness:0,bowlName:process.env.PETZ_MUG_NAME??'Hearts Mug',modules:/Mug/,updates:Number(process.env.PETZ_MUG_UPDATES??1000)});if(outcome===null)return;
+ assert.equal(outcome.failure,null,'no native boundary during the mug observation');
+ assert.ok(outcome.drinkEntries>=1,'the docked cat drinks from the mug');
+ assert.equal(outcome.amount,1,'the first sip empties the mug');
 });

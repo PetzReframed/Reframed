@@ -1,5 +1,5 @@
 import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtuals.js';
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeLineScanlines} from './native-line-scanlines.js';
 import {nativeSignedRound} from './color-state.js';
@@ -9,7 +9,7 @@ export function createNativeSurfaceLine(world){
  const fail=n=>{throw new Error(`Native surface line requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n].call(world,...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const bytes=p=>{const m=nativeRuntimeMemoryFor(p);if(m)return m.bytes(p);if(p instanceof Uint8Array)return p;fail('explicit byte storage');};
- const data=p=>{const b=bytes(p);return new DataView(b.buffer,b.byteOffset,b.length);};
+ const data=p=>nativeByteDataView(bytes(p));
  const record=(p,n,pointers=[])=>{const m=nativeRuntimeMemoryFor(p);if(!m)fail('shared receiver');const owner=m.owner(p),offset=m.bytes(p).byteOffset-m.bytes(owner).byteOffset;return nativePlainHeapRecord(m,owner,offset,n,pointers);};
  const nil=p=>p===null||p===0;
  function virtual(receiver,slot,...args){const s=record(receiver,0xa0,[0,0x94]),table=s.field0;

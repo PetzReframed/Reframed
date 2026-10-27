@@ -123,3 +123,14 @@ test("partial temporary construction unwinds only completed allocations on nativ
   assert.throws(() => f.run(), value => value === error); assert.equal(f.owned.size, 0);
   assert.equal(f.remove.value, 77);
 });
+import { createNativeRuntimeMemory } from "../web/native-runtime-memory.js";
+test("shared-heap clothing section exposes the same record vectors as 433120 and frees their allocations", () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) }), baseline = heap.diagnostics().heapAllocations;
+  const api = createNativeLnzClothingResources({ ...heap.hostServices, getNativeLnzParserLocale: () => "C" });
+  const section = api.createSection();
+  assert.ok(Array.isArray(section.field170.field0)); assert.equal(section.field170.field0.length, 4);
+  assert.ok(Array.isArray(section.field17c.field0)); assert.equal(section.field17c.field0.length, 8);
+  assert.ok(section.field198.field0 instanceof Int32Array);
+  api.destroySection(section);
+  assert.equal(heap.diagnostics().heapAllocations, baseline);
+});

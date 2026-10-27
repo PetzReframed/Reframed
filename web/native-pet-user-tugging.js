@@ -38,7 +38,7 @@ export function createNativePetUserTugging(world) {
     return value;
   };
   function invoke(actor, table, slot, ...args) {
-    if (slot === 0x224 && ['brush','bowl'].includes(nativeFamilyRoomToyKind(table))) return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+    if (slot === 0x224 && ['brush','bowl','hotc'].includes(nativeFamilyRoomToyKind(table))) return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
     if (known(table)) {
       if (slot === 0x318) return createNativePetRelativePoint(world).relativePoint(actor,...args);
       if (slot === 0x328 || slot === 0x18c) return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
@@ -49,7 +49,7 @@ export function createNativePetUserTugging(world) {
         const target = args[0]; if (nil(target)) return false;
         const targetTable = target.execution.field0;
         if (known(targetTable)) return true;
-        if (targetTable === NATIVE_UTILITY_SPRITE_VTABLES.root || ['brush','tbox','treat','bowl'].includes(nativeFamilyRoomToyKind(targetTable))) return false; //Brush, Sprite_TBox, Sprite_Trea and Sprite_Bowl +10=4b2670
+        if (targetTable === NATIVE_UTILITY_SPRITE_VTABLES.root || ['brush','tbox','treat','food','crumb','bowl','hotc'].includes(nativeFamilyRoomToyKind(targetTable))) return false; //Brush, Sprite_TBox, Sprite_Trea, Sprite_Food, Sprite_Crum, Sprite_Bowl and Sprite_HotC +10=4b2670
         return call('invokeNativePetUserTuggingVirtual', target, targetTable, 0x10);
       }
       if (slot === 0x240) return false; //4b2670

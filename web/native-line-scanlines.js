@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeByteDataView} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeScreenSurface} from './native-screen-surface.js';
 //468010/468090 static construction,4680e0 polygon bounds,
@@ -7,7 +7,7 @@ export function createNativeLineScanlines(world){
  const fail=n=>{throw new Error(`Native line scanlines require ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const bytes=p=>{const m=nativeRuntimeMemoryFor(p);if(!m)fail('actual shared storage');return m.bytes(p);};
- const data=p=>{const b=bytes(p);return new DataView(b.buffer,b.byteOffset,b.length);};
+ const data=p=>nativeByteDataView(bytes(p));
  const global=n=>{if(world[n]===undefined)fail(n);return world[n];};
  const nil=p=>p===null||p===0;
  function allocate(n){const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(p)){bytes(p).fill(0);return p;}const s=call('getRawMemoryErrorState');s.parameter=String(n|0);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native scanline allocation failure'),{nativeCode:s.code});}

@@ -1,5 +1,7 @@
 import {createNativeToyResourceInitialization} from './native-toy-resource-initialization.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {createNativeToyRagdoll} from './native-toy-ragdoll.js';
+import {createNativeToyPlush} from './native-toy-plush.js';
 // ToySprite assets4eb900 and original Sprite_Ball module property overrides10001110:
 // [adjective6, adjective7, [index, base, divisor] rows, Star/Duo adjective10 chance tail].
 const starRows=base=>[[8,base,11],[9,base,11],[11,45,11],[19,55,11],[23,15,11],[25,90,11],[26,90,11],[27,15,11],[35,50,11]];
@@ -23,6 +25,9 @@ const moduleRows={
  'Toyz/Chewy Sneaker.toy':chewRows(10,50,35,20),
  'Toyz/Leprechaun.toy':chewRows(9,60,15,30),
  'Toyz/Wool Chew Doll.toy':chewRows(10,28,15,15,0),
+ // Scarecrow Ragdoll and Unicorn 100012e0 write Leprechaun's rows.
+ 'Toyz/Scarecrow Ragdoll.toy':chewRows(9,60,15,30),
+ 'Toyz/Unicorn.toy':chewRows(9,60,15,30),
  'Toyz/Green Flying Disk.toy':diskRows(3),
  'Toyz/Yellow Flying Disk.toy':diskRows(4),
  'Toyz/Beach Ball.toy':[[2,1,0],[6,0,0],[7,8,0],[8,100,0],[9,15,11],[10,10,0],[19,45,11],[23,45,11],[25,90,11],[26,90,11],[27,90,11],[35,90,11],[21,30,0]]
@@ -33,7 +38,8 @@ export function createNativeAdoptionBallInitialization(world){
  const use=(name,fallback,...args)=>world[name]===undefined?fallback(...args):call(name,...args);
  function invoke(actor,table,slot,...args){
   if(!nativeAdoptionBallKind(table))return call('invokeUnknownNativeStarterToyVirtual',actor,table,slot,...args);
-  if(slot===0x2e0)return assets(actor);
+  if(slot===0x2e0)return nativeAdoptionBallKind(table)==='ragdoll'?createNativeToyRagdoll(world).resources(actor):assets(actor); //ragdoll module10001110
+  if(slot===0x2e4&&nativeAdoptionBallKind(table)==='plush')return createNativeToyPlush(world,(a,t,s,...x)=>use('invokeNativeStarterToyVirtual',invoke,a,t,s,...x)).properties(actor,...args); //Plush module12b0
   if(slot===0x2e4)return properties(actor,table,...args);
   if(slot===0x2e8||slot===0x1ac)return; //4098f0 RET and4ad580 RET4.
   if(slot===0x190){actor.execution[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`]=args[1];return;}

@@ -14,20 +14,23 @@ import {createNativePetUpdate} from './native-pet-update.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
 import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
+import {createNativeToyRagdoll,NATIVE_TOY_RAGDOLL_SLOTS} from './native-toy-ragdoll.js';
+import {createNativeToyPlush,NATIVE_TOY_PLUSH_SLOTS} from './native-toy-plush.js';
 
 const nil=value=>value===null||value===0||value===undefined;
 // _ftol keeps only the low dword; invalid conversions yield 0 (masked x87).
 const ftol=value=>!Number.isFinite(value)||value< -(2**63)||value>=2**63?0:Math.trunc(value)|0;
-const kinds=new Set(['chew','toss','beach']);
+const kinds=new Set(['chew','toss','beach','ragdoll','plush']);
 // Beach Ball group table10004140, indexed by level + sector*2.
 const BEACH_GROUPS=['Aggressive','UsedA','UsedB','UsedE','UsedF','UsedC','UsedD','UsedG','UsedH','Sprite_Ball_B2','XDownload','XDownload'];
 // Slots whose class or module body differs from the ToySprite bodies native-toy-spawn routes.
-export const isNativeToyClassOverride=(table,slot)=>{const kind=nativeAdoptionBallKind(table);return kind==='chew'?slot===0x274||slot===0x19c:kind==='toss'?slot===0x19c||slot===0x2ec:kind==='beach'&&slot===0x19c;};
+export const isNativeToyClassOverride=(table,slot)=>{const kind=nativeAdoptionBallKind(table);return kind==='ragdoll'?slot===0x274||NATIVE_TOY_RAGDOLL_SLOTS.includes(slot):kind==='plush'?slot===0x19c||NATIVE_TOY_PLUSH_SLOTS.includes(slot):kind==='chew'?slot===0x274||slot===0x19c:kind==='toss'?slot===0x19c||slot===0x2ec:kind==='beach'&&slot===0x19c;};
 export const isNativeToyClassKind=table=>kinds.has(nativeAdoptionBallKind(table));
 
 // Sprite_Chew SetUsed495aa0, Sprite_Toss RunUpdate4a5240/RunClicksDropped4a5720/
 // SetFlyingLoop4a5890, AlpoSprite SmoothPolarOffset4ac660 and the Beach Ball
-// module's RunUpdate100013f0 and RunClicksDropped10001610. Other slots fall
+// module's RunUpdate100013f0 and RunClicksDropped10001610; the Scarecrow Ragdoll
+// and Unicorn bodies are in native-toy-ragdoll.js. Other slots fall
 // through to the inherited ToySprite and Alpo bodies.
 export function createNativeToyClassOverrides(world,updateScenePhase){
  const fail=name=>{throw Error(`Native toy class override requires ${name}.`);};
@@ -53,7 +56,9 @@ export function createNativeToyClassOverrides(world,updateScenePhase){
   const kind=nativeAdoptionBallKind(table);
   if(!kinds.has(kind))return base(actor,table,slot,...args);
   const s=actor.execution;
-  if(kind==='chew'&&slot===0x274)return setUsedChew(actor);
+  if(kind==='plush'&&NATIVE_TOY_PLUSH_SLOTS.includes(slot))return createNativeToyPlush(world,dispatch).invoke(actor,table,slot,...args); //Plush module bodies
+  if((kind==='chew'||kind==='ragdoll')&&slot===0x274)return setUsedChew(actor);
+  if(kind==='ragdoll'&&NATIVE_TOY_RAGDOLL_SLOTS.includes(slot))return createNativeToyRagdoll(world,dispatch).invoke(actor,table,slot,...args);
   if(kind==='toss'&&slot===0x19c)return droppedToss(actor,...args);
   if(kind==='toss'&&slot===0x2ec)return setFlyingLoop(actor,...args);
   if(kind==='beach'&&slot===0x19c)return droppedBeach(actor,...args);
@@ -73,7 +78,8 @@ export function createNativeToyClassOverrides(world,updateScenePhase){
   return base(actor,table,slot,...args);
  }
  // Bodies dispatch through the captured root table; a host may intercept those calls.
- const v=(actor,slot,...args)=>{const table=actor.execution.field0;return world.invokeNativeToyClassVirtual===undefined?virtual(actor,table,slot,...args):call('invokeNativeToyClassVirtual',actor,table,slot,...args);};
+ const dispatch=(actor,table,slot,...args)=>world.invokeNativeToyClassVirtual===undefined?virtual(actor,table,slot,...args):call('invokeNativeToyClassVirtual',actor,table,slot,...args);
+ const v=(actor,slot,...args)=>dispatch(actor,actor.execution.field0,slot,...args);
 
  //495aa0: once the current sequence ends, queue UsedA and play foley5. The argument is unused.
  function setUsedChew(actor){
@@ -202,6 +208,6 @@ export function createNativeToyClassOverrides(world,updateScenePhase){
   for(let i=0;i<5;i++)select(s.field3c24,'RestingA');
   return v(actor,0x1f8);
  }
- function runUpdate(actor,kind){return kind==='toss'?runToss(actor):kind==='beach'?runBeach(actor):runToy(actor);}
+ function runUpdate(actor,kind){return kind==='toss'?runToss(actor):kind==='beach'?runBeach(actor):kind==='plush'?createNativeToyPlush(world,dispatch).runUpdate(actor,runToy):runToy(actor);}
  return{virtual,runUpdate,setUsedChew,setFlyingLoop,smoothPolarOffset,droppedToss,droppedBeach,runToss,runBeach};
 }

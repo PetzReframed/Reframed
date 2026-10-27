@@ -4,7 +4,7 @@ import {nativeUnixTime} from './browser-system-time.js';
 // File times are the native signed32-bit time_t, wrapped after 2038 like time().
 export async function createBrowserNativePetPersistence({store,filesystem,now=Date.now}){
  const heads=new Map();for(const file of await store.loadFiles()){filesystem.mountFile(file);heads.set(file.key,file);}
- async function save(iterator,{resolveRetry,resolveMessageBox}={}){
+ async function save(iterator,{resolveRetry,resolveMessageBox,resolveDialog}={}){
   let step=iterator.next(),writeError=null;
   while(!step.done){const intent=step.value;
    if(intent.kind==='write'){
@@ -19,6 +19,9 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
    }else if(intent.kind==='message-box'){
     if(typeof resolveMessageBox!=='function')throw Error('Native message box requires its dialog owner.');
     step=iterator.next(await resolveMessageBox(intent));
+   }else if(intent.kind==='dialog'){
+    if(typeof resolveDialog!=='function')throw Error('Native modal dialog requires its dialog owner.');
+    step=iterator.next(await resolveDialog(intent));
    }else throw Error('Unknown native save intent.');
   }
   return step.value;

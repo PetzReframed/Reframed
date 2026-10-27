@@ -18,8 +18,12 @@ import {createNativeDownloadRegistry} from '../web/native-download-registry.js';
 import {createBorrowedNativeResourceLibrary} from '../web/native-resource-library.js';
 import {createNativeToySpawn} from '../web/native-toy-spawn.js';
 import {createNativeModuleUnloading} from '../web/native-module-unloading.js';
+import {isNativeRagdollFilmstripTable} from '../web/native-toy-ragdoll.js';
+import {createNativeLightFrameHost} from '../web/native-light-frame-host.js';
+import {createNativeToySceneMembership} from '../web/native-toy-scene-membership.js';
+import {createNativeToyUpdateVirtuals} from '../web/native-toy-update-virtuals.js';
 
-const MODULES={'Chewy Sneaker':['chew',0x3c74,0x3c68],'Leprechaun':['chew',0x3c74,0x3c68],'Wool Chew Doll':['chew',0x3c74,0x3c68],'Green Flying Disk':['toss',0x3ccc,0x3cc0],'Yellow Flying Disk':['toss',0x3ccc,0x3cc0],'Beach Ball':['beach',0x3c84,0x3c78]};
+const MODULES={'Chewy Sneaker':['chew',0x3c74,0x3c68],'Leprechaun':['chew',0x3c74,0x3c68],'Wool Chew Doll':['chew',0x3c74,0x3c68],'Green Flying Disk':['toss',0x3ccc,0x3cc0],'Yellow Flying Disk':['toss',0x3ccc,0x3cc0],'Beach Ball':['beach',0x3c84,0x3c78],'Scarecrow Ragdoll':['ragdoll',0x3c74,0x3c68],'Unicorn':['ragdoll',0x3c74,0x3c68]};
 const property=(actor,index)=>actor.execution[`field${(0x3ac4+index*4).toString(16)}`];
 function construct(name){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},[kind,size]=MODULES[name];
@@ -53,7 +57,9 @@ test('module +2e4 rows: constants in order, one draw per random row, nothing whe
   'Wool Chew Doll':[[2,7,0],[6,0,0],[7,10,0],[8,35,11],[9,35,11],[10,28,5],[11,65,11],[19,90,11],[23,15,11],[24,35,11],[26,15,11]],
   'Green Flying Disk':[[2,34,0],[6,3,0],[7,8,0],[8,40,11],[9,75,11],[10,18,5],[19,55,11],[25,90,11],[26,35,11],[34,90,11]],
   'Yellow Flying Disk':[[2,34,0],[6,4,0],[7,8,0],[8,40,11],[9,75,11],[10,18,5],[19,55,11],[25,90,11],[26,35,11],[34,90,11]],
-  'Beach Ball':[[2,1,0],[6,0,0],[7,8,0],[8,100,0],[9,15,11],[10,10,0],[19,45,11],[23,45,11],[25,90,11],[26,90,11],[27,90,11],[35,90,11],[21,30,0]]};
+  'Beach Ball':[[2,1,0],[6,0,0],[7,8,0],[8,100,0],[9,15,11],[10,10,0],[19,45,11],[23,45,11],[25,90,11],[26,90,11],[27,90,11],[35,90,11],[21,30,0]],
+  'Scarecrow Ragdoll':[[2,7,0],[6,3,0],[7,9,0],[8,35,11],[9,35,11],[10,60,5],[11,65,11],[19,90,11],[23,15,11],[24,35,11],[26,30,11]],
+  'Unicorn':[[2,7,0],[6,3,0],[7,9,0],[8,35,11],[9,35,11],[10,60,5],[11,65,11],[19,90,11],[23,15,11],[24,35,11],[26,30,11]]};
  for(const [name,rows] of Object.entries(expected)){
   const {world,actor,s}=construct(name),rolls=[];let next=1234;
   world.nextRandom=()=>{next=(next*1103515245+12345)&0x7fff;rolls.push(next);return next;};
@@ -95,6 +101,13 @@ test('chew and disk module +2a8 bodies; Beach Ball reuses the Soccer body',()=>{
  assert.deepEqual(run('Green Flying Disk',1,{type:3,rolls:[4*5]}),[['frame',0x44],['virtual',0x2ac],['point'],['area',0xb8,11,22],['rand'],['sound',0x10,2,0,100,0,0]]);
  assert.deepEqual(run('Green Flying Disk',1,{type:1}),[['frame',0x44],['virtual',0x2ac],['point'],['area',0xb8,11,22]]);
  assert.deepEqual(run('Beach Ball',2,{rolls:[4*3]}),[['frame',0x28],['rand'],['sound',0x14,1,0,100,0,0]]);
+ // Scarecrow Ragdoll: fixed ids 0 (pick-up), 1 after the surface sound (1, 4) and 2 (2, 5); Unicorn rand%2+1 for 0 and 2.
+ for(const name of ['Scarecrow Ragdoll','Unicorn'])assert.equal(isNativeToyModuleEventSoundTable({module:{container:`Toyz/${name}.toy`}}),true);
+ assert.deepEqual(run('Scarecrow Ragdoll',0),[['frame',0x3c],['sound',0x14,0,0,100,0,0]]);
+ assert.deepEqual(run('Scarecrow Ragdoll',4),[['frame',0x3c],['virtual',0x2ac],['sound',0,1,0,100,0,0]]);
+ assert.deepEqual(run('Scarecrow Ragdoll',5),[['frame',0x3c],['sound',0x28,2,0,100,0,0]]);
+ assert.deepEqual(run('Unicorn',2,{rolls:[4*3]}),[['frame',0x28],['rand'],['sound',0x14,2,0,100,0,0]]);
+ assert.deepEqual(run('Unicorn',1),[['frame',0x28],['virtual',0x2ac],['sound',0,0,0,100,0,0]]);
 });
 
 // Behavior fixture: class bodies run for real; Alpo leaves (+38 draw point, +1f8 filmstrip
@@ -181,7 +194,77 @@ test('a disk resting on the floor (physical) only runs the Alpo update and its f
  assert.deepEqual(chew.events,[['alpo'],['virtual',0x1f8]]);
 });
 
-test('Chewy Sneaker, Leprechaun, Wool Chew Doll, both Flying Disks and Beach Ball spawn by \\Resource\\Toyz path, complete InitToy and balance module references',context=>runAlley(context,true,true,async({world,heap,provider,libraries,shell})=>{
+// Ragdoll fixture: the pickup, release and removal bodies run for real against recorded leaves.
+function ragdoll(name,options){
+ const f=behavior(name,options),{world,events,s}=f;
+ Object.assign(world,{notifyNativeToyPickup:(event,first,second)=>events.push(['notify',event,first===f.actor,second]),
+  resetNativeToyPickupFilmstrip:(_film,value)=>events.push(['reset',value]),selectNativeToyPickupFilmstrip:(film,group)=>events.push(['select',group,film===s.field3c60?'away':'main']),
+  selectNativeToyFilmstrip4351a0:(film,group)=>events.push(['select',group,film===s.field3c60?'away':'main']),
+  dispatchNativeAlpoDrawPoint:(_a,_t,slot,...args)=>events.push(['draw-point',slot,...args])});
+ s.flag3666=1;s.field3ad8=-1;s.field3ad4=-1;s.field3654=0;s.field3c60={away:true};
+ return f;
+}
+test('Scarecrow Ragdoll and Unicorn +198/+19c play their own groups; the Unicorn picks a drop pair with rand2(0,1)',()=>{
+ const scare=ragdoll('Scarecrow Ragdoll');
+ for(const slot of [0x40,0x198,0x19c,0x200,0x274])assert.equal(isNativeToyClassOverride(scare.s.field0,slot),true);
+ scare.api.virtual(scare.actor,scare.s.field0,0x198,0);
+ assert.deepEqual(scare.events,[['virtual',0x2a8,0,-1],['notify',2,true,scare.s.field3c38],['reset',1],['select','ScarecrowGrabbedStill','main'],['virtual',0x1f8]]);
+ scare.events.length=0;scare.api.virtual(scare.actor,scare.s.field0,0x19c,0,'Mine');
+ assert.deepEqual(scare.events,[['virtual',0x2a8,1,-1],['notify',3,true,scare.s.field3c48],['reset',0],['select','ScarecrowDropAnim','main'],['select','Mine','main']]);
+ for(const [roll,pair] of [[0,['unicornDropBanim','unicornRestBstill']],[4,['unicornDropanim','unicornReststill']]]){
+  const uni=ragdoll('Unicorn',{rolls:[roll]});uni.api.virtual(uni.actor,uni.s.field0,0x19c,0,0);
+  assert.deepEqual(uni.events,[['virtual',0x2a8,1,-1],['notify',3,true,uni.s.field3c48],['reset',0],['rand'],['select',pair[0],'main'],['select',pair[1],'main']]);
+ }
+ // Without animation (+18c(5) not -1) the release calls +208 and draws no rand.
+ const still=ragdoll('Unicorn');still.s.field3ad8=0;still.api.virtual(still.actor,still.s.field0,0x19c,0,0);
+ assert.deepEqual(still.events,[['virtual',0x2a8,1,-1],['notify',3,true,still.s.field3c48],['virtual',0x208]]);
+});
+test('ragdoll +40 recentres the draw rectangle on the point and returns the point unchanged',()=>{
+ for(const name of ['Scarecrow Ragdoll','Unicorn']){
+  const f=ragdoll(name),{s,api,actor}=f;[s.field140,s.field144,s.field148,s.field14c]=[10,20,30,40];s.flag3bcc=0;
+  const out={};assert.equal(api.virtual(actor,s.field0,0x40,out,100,50),out);assert.deepEqual([out.field0,out.field4],[100,50]);
+  assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],[90,40,110,60]);
+  // Scarecrow stores through +2c 4a8040 (moved flag, +4c, +208); Unicorn writes the fields itself.
+  assert.deepEqual(f.events,name==='Unicorn'?[['virtual',0x4c,1]]:[['draw-point',0x4c,1],['draw-point',0x208],['virtual',0x4c,1]],name);
+  assert.equal(s.flag3bcc,name==='Unicorn'?0:1,name);
+ }
+ // The shared toy update dispatcher routes the module +40 too.
+ const routed=ragdoll('Scarecrow Ragdoll');[routed.s.field140,routed.s.field144,routed.s.field148,routed.s.field14c]=[0,0,10,10];
+ createNativeToyUpdateVirtuals(routed.world)(routed.actor,routed.s.field0,0x40,{},5,15);assert.deepEqual([routed.s.field144,routed.s.field14c],[10,20]);
+ // The Alpo grab path reaches the module +40 through the light frame host.
+ const held=ragdoll('Scarecrow Ragdoll');[held.s.field140,held.s.field144,held.s.field148,held.s.field14c]=[0,0,10,10];
+ held.world.invokeUnknownNativeLightFrameVirtual=()=>assert.fail('module +40 must not fall back');
+ createNativeLightFrameHost(held.world).invoke(held.actor,held.s.field0,0x40,{},25,25);assert.deepEqual([held.s.field140,held.s.field148],[20,30]);
+});
+test('ragdoll +200: Scarecrow keeps ToySprite removal with its groups; the ungrabbed Unicorn pushes AwayA on its Case filmstrip',()=>{
+ const uni=ragdoll('Unicorn'),{s}=uni;uni.world.invokeNativeToyAlpoRemoved=()=>uni.events.push(['alpo-removed']);s.field3c2c={fieldc:{}};
+ uni.api.virtual(uni.actor,s.field0,0x200,{},0,0);
+ assert.deepEqual(uni.events,[['alpo-removed'],['reset',0],['select','AwayA','away']]);
+ // Scene removal reaches the same module body.
+ uni.events.length=0;createNativeToySceneMembership(uni.world).removedBall(uni.actor,{},0,0);assert.deepEqual(uni.events.at(-1),['select','AwayA','away']);
+ const grabbed=ragdoll('Unicorn');grabbed.world.invokeNativeToyAlpoRemoved=()=>{};grabbed.s.field3c2c={fieldc:{}};grabbed.s.field3320={pet:true};
+ grabbed.world.invokeNativeToyClassVirtual=(a,table,slot,...args)=>slot===0x21c?grabbed.s.field3c2c.fieldc:slot===0x18c?grabbed.api.virtual(a,table,slot,...args):grabbed.events.push(['virtual',slot]);
+ grabbed.api.virtual(grabbed.actor,grabbed.s.field0,0x200,{},0,0);
+ assert.deepEqual(grabbed.events,[['reset',0],['select','unicornGrabstill','main']]);
+ const scare=ragdoll('Scarecrow Ragdoll');scare.world.invokeNativeToyAlpoRemoved=()=>{};scare.s.field3c2c={fieldc:{}};
+ scare.world.invokeNativeToySceneVirtual=(_a,_t,slot)=>slot===0x21c?null:assert.fail(`slot ${slot}`);
+ scare.api.virtual(scare.actor,scare.s.field0,0x200,{},0,0);
+ assert.deepEqual(scare.events,[['reset',0],['select','ScarecrowRestingStill','main']]);
+});
+test('spawned standard balls and Yarn Ball route +19c to ToySprite release4ebb50 instead of the unknown boundary',()=>{
+ for(const [name,kind,size] of [['Rubber Star Ball','star',0x3c7c],['Tennis Ball','star',0x3c7c],['Yarn Ball','yarn',0x3cdc]]){
+  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),events=[];
+  const world={...heap.hostServices,invokeUnknownNativeSpawnedToyVirtual:(_a,_t,slot)=>assert.fail(`unknown slot 0x${slot.toString(16)}`),
+   notifyNativeToyPickup:event=>events.push(['notify',event]),resetNativeToyPickupFilmstrip:(_f,value)=>events.push(['reset',value]),selectNativeToyPickupFilmstrip:(_f,group)=>events.push(['select',group])};
+  const module=NATIVE_TOY_RESOURCE_INVENTORY.find(row=>row.container===`Toyz/${name}.toy`),actor=createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(size),kind,module),s=actor.execution;
+  const b=heap.bytes(actor);new DataView(b.buffer,b.byteOffset,b.length).setFloat64(0x3bd0,40,true); //a throw: event5 only, no foley
+  s.flag3666=1;s.field3ad8=-1;s.field3c24={};
+  createNativeToySpawn(world,heap).toyVirtual(actor,s.field0,0x19c,0,'Mine');
+  assert.deepEqual(events,[['notify',5],['reset',0],['select','DroppedA'],['select','Mine']],name);
+ }
+});
+
+test('Chewy Sneaker, Leprechaun, Wool Chew Doll, both Flying Disks, Beach Ball, Scarecrow Ragdoll and Unicorn spawn by \\Resource\\Toyz path, complete InitToy and balance module references',context=>runAlley(context,true,true,async({world,heap,provider,libraries,shell})=>{
  const root=fileURLToPath(new URL('..',import.meta.url));
  const packet=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_toy_resources import native_toy_resource_packet;print(json.dumps(native_toy_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:32*1024*1024});assert.equal(packet.status,0,packet.stderr);
  const toys=await createNativeToyResourcesFromPayload({payload:JSON.parse(packet.stdout),moduleRegistry:provider.moduleRegistry});
@@ -198,7 +281,8 @@ test('Chewy Sneaker, Leprechaun, Wool Chew Doll, both Flying Disks and Beach Bal
   assert.equal(table.module,module);assert.equal(nativeAdoptionBallKind(table),kind);assert.equal(platform.diagnostics().outstandingModules,before+1);
   try{spawner.toyVirtual(toy,table,0x2d8,1,0);}finally{automatic.reverse().forEach(raw=>heap.releaseStackStorage(raw));automatic.length=0;}
   assert.equal(s.field3c60.field110,1,name);assert.equal(toys.diagnostics().outstandingLoads,0,name);
-  assert.equal(spawner.toyVirtual(toy,table,0x18c,7),{chew:{'Leprechaun':9}[name]??10,toss:8,beach:8}[kind],name);
+  assert.equal(isNativeRagdollFilmstripTable(s.field3c24.field0)&&isNativeRagdollFilmstripTable(s.field3c60.field0),kind==='ragdoll',name);
+  assert.equal(spawner.toyVirtual(toy,table,0x18c,7),{chew:{'Leprechaun':9}[name]??10,toss:8,beach:8,ragdoll:9}[kind],name);
   const queue={field0:world.allocateNativePetConstruction(0),field4:0,field8:0};world.getNativeResourceLibraryModuleQueue=()=>queue;
   spawner.toyVirtual(toy,table,0,1);assert.equal(queue.field4,1,name);
   createNativeModuleUnloading(world).flush();

@@ -4,12 +4,12 @@ import {createNativePlanInsanity} from '../web/native-plan-insanity.js';
 import {createNativePlanTossSpriteWithPet} from '../web/native-plan-toss-sprite-with-pet.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeActorStorage} from '../web/native-actor-storage.js';
-import {constructNativeSpriteReference} from '../web/native-reference-link.js';
+import {constructNativeSpriteReference,createNativeReferenceLink} from '../web/native-reference-link.js';
 // Plans24/41/98 with hooked owner/manager virtuals, plus the new Pet bodies
 // +680 (4f41c0), +714 (4f5680) and Sprite+258 (420b00) on real references.
 function fixture(kind,{plan:fields={},returns={},random=0}={}){
  const events=[],empty={execution:{field0:{address:0x5bbe20}}},target={execution:{field0:{address:0x5b92d8}}},peer={execution:{field0:{address:0x5b92d8},flag3e0c:0,field3d50:{field0:{address:0x5bf1ec}},field4b70:70,field4b74:74}};
- const actor={execution:{}},s=actor.execution;s.field0={address:0x5b88c0};s.field3d50={field0:{address:0x5bf1ec}};s.field3e04=10;s.field4aec={execution:{field0:{address:0x5b9d00}}};s.field4b64={field5bb78:'history'};
+ const actor={execution:{}},s=actor.execution;s.field0={address:0x5b88c0};s.field3b7c=constructNativeSpriteReference({});s.field3d50={field0:{address:0x5bf1ec}};s.field3e04=10;s.field4aec={execution:{field0:{address:0x5b9d00}}};s.field4b64={field5bb78:'history'};
  const plan={field4:kind.id,field14:target,field24:peer,field28:1,field2c:0,field30:0,field34:1,field38:0,field40:0,...fields};
  const label=x=>x===target?'T':x===peer?'P':x===empty?'E':x===actor?'A':x===plan?'plan':x===s.field4aec?'H':typeof x==='object'&&x!==null?'out':x;
  const draws=Array.isArray(random)?[...random]:null;
@@ -26,18 +26,33 @@ test('eatDrinkFromBowl phase0 pauses only for a held bowl, then approaches with 
  for(const [held,roll,fast] of[[1,9*4,1],[0,10*4,0]]){const f=fixture(kinds.bowl,{plan:{field34:0},returns:{0x36c:held},random:roll});f.run();
   assert.deepEqual(f.events,[['own',0x36c,'T'],...(held?[['own',0x3a0,-1,666]]:[]),['own',0x740],['own',0x6b8,'T']]);assert.deepEqual([f.s.field3da4,f.s.field3d68,f.s.flag3d70,f.s.flag3d74,f.plan.flag6c],[1,64,fast,0,0]);}
 });
-test('eatDrinkFromBowl phase4 clamps the heading into +3c80, picks the +3b8c side by target kind and reads Sprite+258',()=>{
- for(const [heading,kind,facing,side]of[[100,0,50,1],[-100,0,-50,1],[20,0,20,1],[100,6,-999,3]]){
+test('eatDrinkFromBowl phase4 clamps the heading into +3c80, reads Sprite+258 and defers the bowl order to phase8 (bug fix; original set +3b8c here)',()=>{
+ for(const [heading,kind,facing]of[[100,0,50],[-100,0,-50],[20,0,20],[100,6,-999]]){
   const f=fixture(kinds.bowl,{plan:{field38:4},returns:{0xe8:7,0x374:heading,0x18c:kind}});f.s.field3c80=-999;let assigned=null;
-  const head={};head.field4=head;head.field8=head;f.world.resolveReferenceLinkHead=()=>head;f.s.field3b7c=constructNativeSpriteReference({});f.target.field130={field4:0};
+  const head={};head.field4=head;head.field8=head;f.world.resolveReferenceLinkHead=()=>head;f.s.field3b7c=constructNativeSpriteReference({});f.target.field130={field4:0};createNativeReferenceLink(f.world).assign(f.s.field3b7c,f.target);f.s.field3b8c=1;
   f.run();assigned=f.s.field3b7c.fieldc;
-  assert.equal(assigned,f.target);assert.equal(f.s.field3b8c,side);assert.equal(f.s.field3c80,facing);assert.deepEqual([f.s.field3c6c,f.s.field3cb0],[0x49,7]);
+  assert.equal(assigned,null);assert.equal(f.s.field3b8c,-1);assert.equal(f.s.field3c80,facing);assert.deepEqual([f.s.field3c6c,f.s.field3cb0],[0x49,7]);
   const read=f.events.find(e=>e[1]===0x258);assert.deepEqual(read,['T',0x258,'out',kind===6?heading:facing]);assert.deepEqual([f.s.field3c84,f.s.field3c88],[0x258,0x259]);
   assert.deepEqual(f.events.at(-1),['own',0x654,'T',-1]);
  }
 });
-test('eatDrinkFromBowl phase8 enters +680 then records DEFB history from +72c(actor,2) at interval60; phase12 maps +72c<=95 to 414',()=>{
- const f=fixture(kinds.bowl,{plan:{field38:8},returns:{0x72c:33}});f.run();assert.deepEqual(f.events,[['own',0x680,'T'],['own',0x72c,'A',2],['history','history',0x42464544,33,60]]);
+test('eatDrinkFromBowl phase0 clears only its own bowl order before re-approaching (bug fix; original 558dfc kept it); phase7 re-approaches through +68 (5590a2)',()=>{
+ for(const own of[true,false]){
+  const f=fixture(kinds.bowl,{plan:{field38:0}}),head={};head.field4=head;head.field8=head;f.world.resolveReferenceLinkHead=()=>head;
+  const order=own?f.target:f.peer;order.field130={field4:0};f.s.field3b7c=constructNativeSpriteReference({});createNativeReferenceLink(f.world).assign(f.s.field3b7c,order);f.s.field3b8c=1;
+  f.run();
+  assert.deepEqual(f.events,[['own',0x36c,'T'],['own',0x740],['own',0x6b8,'T']]);
+  assert.equal(f.s.field3b8c,own?-1:1);assert.equal(f.s.field3b7c.fieldc,own?null:f.peer);
+ }
+ const g=fixture(kinds.bowl,{plan:{field38:7}});g.s.field3b8c=1;g.run();
+ assert.deepEqual(g.events,[['m',0x68,'plan',0]]);assert.equal(g.plan.flag6c,1);assert.equal(g.s.field3b8c,1);
+});
+test('eatDrinkFromBowl phase8 orders the docked pet against the bowl, enters +680 then records DEFB history from +72c(actor,2) at interval60; phase12 maps +72c<=95 to 414',()=>{
+ for(const [kind,side]of[[0,1],[6,3]]){
+  const f=fixture(kinds.bowl,{plan:{field38:8},returns:{0x72c:33,0x18c:kind}}),head={};head.field4=head;head.field8=head;f.world.resolveReferenceLinkHead=()=>head;f.target.field130={field4:0};f.s.field3b7c=constructNativeSpriteReference({});
+  f.run();assert.deepEqual(f.events,[['T',0x18c,7],['own',0x680,'T'],['own',0x72c,'A',2],['history','history',0x42464544,33,60]]);
+  assert.equal(f.s.field3b7c.fieldc,f.target);assert.equal(f.s.field3b8c,side);
+ }
  for(const [level,action]of[[95,414],[96,512]]){const g=fixture(kinds.bowl,{plan:{field38:12},returns:{0x72c:level}});g.run();assert.equal(g.plan.field4c,72);assert.deepEqual(g.events.at(-1),['own',0x6e0,action,1,'T','cursor',1]);}
  const h=fixture(kinds.bowl,{plan:{field38:10},returns:{0x410:25},random:24*4});h.run();assert.deepEqual(h.events,[['own',0x410,0,25,90],['m',0x68,'plan',72]]);
 });

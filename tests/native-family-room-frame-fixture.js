@@ -24,6 +24,7 @@ export async function runNativeFamilyRoomFrameFixture({tickCount=1,createDisplay
   world.getNativeBrushUpdateStackBytes=(_actor,size)=>new Uint8Array(size).fill(0xa5);
   world.getNativeFamilyRoomWatchFireStackBytes=size=>new Uint8Array(size).fill(0xa5);
   world.getNativePickUpPlanStackBytes=size=>new Uint8Array(size).fill(0xa5);
+  world.getNativeCaptureSpritePlanStackBytes=size=>new Uint8Array(size).fill(0xa5);
   world.getNativePetPickupApproachStackBytes=(_actor,size)=>new Uint8Array(size).fill(0xa5);
   world.getNativeBounceDockStackBytes=(_actor,size)=>new Uint8Array(size).fill(0xa5);
   world.getNativePickupStateStackBytes=(_actor,size)=>new Uint8Array(size).fill(0xa5);

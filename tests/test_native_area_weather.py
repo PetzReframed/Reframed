@@ -12,3 +12,10 @@ class AreaWeatherEvidence(unittest.TestCase):
   for address,size,digest in [(0x4f1160,50,'50cd0d47a4df9b9e039aeb4868ba72702693962e535cc1f0632f8fd186d8efb4'),(0x4f11a0,8,'f1f94c54bdf2294728174af4486be4e993af2bbab2e95002fcb7c9bf5c3b2770')]:self.assertEqual(hashlib.sha256(p.get_data(address-0x400000,size)).hexdigest(),digest)
   for table in [0x5bd63c,0x5bd990]:
    self.assertEqual(struct.unpack('<II',p.get_data(table+0x2d8-0x400000,8)),(0x4f11a0,0x4f1160))
+ def test_particle_refresh_slots_use_shared_bounds_and_empty_geometry(self):
+  import struct
+  evidence.NativeBreedStartupValuesTests.setUpClass();p=evidence.NativeBreedStartupValuesTests().exe
+  for table in [0x5bcc40,0x5bcf94]:
+   for slot,target in [(0x28,0x420c10),(0x1ac,0x4ad580),(0x1f8,0x4a7f70)]:
+    self.assertEqual(struct.unpack('<I',p.get_data(table+slot-0x400000,4))[0],target)
+  self.assertEqual(p.get_data(0xad580,3),bytes.fromhex('c20400'))

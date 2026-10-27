@@ -1,6 +1,7 @@
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetBiorhythmGoals} from './native-pet-biorhythm-goals.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
+import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
 import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 import { setNativeGoalHistory } from "./native-goal-history.js";
 import { createNativePettingCursor } from "./native-petting-cursor.js";
@@ -299,6 +300,10 @@ export function createNativePettingCleanup(actor, world) {
   const invoke = (name, ...args) => {
     if(name==="generatePettingGoal"&&world[name]===undefined&&nativeRuntimeMemoryFor(args[0]))return createNativePetBiorhythmGoals(world).invoke(args[0],args[0].execution.field0,0x2d8);
     if(name==="maybeAddPettingPauseGoal"&&world[name]===undefined&&nativeRuntimeMemoryFor(args[0]))return createNativePetGoalPause(world).invoke(args[0],args[0].execution.field0,0x2dc,args[1]);
+    // 4d605e..4d6082: Pet +47c IsNewborn, then +3bc/+3b4 eyelids and +3ac LookForward.
+    if(name==="getIsNewborn"&&world[name]===undefined&&nativeRuntimeMemoryFor(args[0]))return createNativePetGoalPause(world).child(args[0],args[0].execution.field0,0x47c);
+    const eyes={eyesClosed:0x3bc,resetEyelids:0x3b4,lookForward:0x3ac};
+    if(Object.hasOwn(eyes,name)&&world[name]===undefined&&nativeRuntimeMemoryFor(args[0]))return createNativePetStateVirtuals(world).invoke(args[0],args[0].execution.field0,eyes[name]);
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name](...args);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);

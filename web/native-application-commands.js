@@ -2,6 +2,8 @@ import {createNativeApplicationPopup} from './native-application-popup.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
+import {createNativeAdoptionAdoptNow} from './native-adoption-adopt-now.js';
+import {runNativeTask} from './native-runtime-continuation.js';
 //402fb0..40328d,733bytes; c227d9076459e0720cc1e509c6cad44b3b130078918ff43c15c985a7d81edc05.
 // Copy20-byte commands via4063f0/4064c0, clear ONLY live source count, execute
 // snapshot in order, then free snapshot. Reentrant enqueues survive this pass.
@@ -54,7 +56,7 @@ export function createNativeApplicationCommands(world){
     switch(kind){
      case 0:invoke(0x40a080,0);break;
      case 1:case 2:case 3:invoke(0x405950,app,0x1eab+kind);break;
-     case 4:invoke(0x4de7a0,global('global66aacc'));break;
+     case 4:if(world.invokeNativeApplicationCommand===undefined)yield* createNativeAdoptionAdoptNow(world).adopt(global('global66aacc'));else invoke(0x4de7a0,global('global66aacc'));break;
      case 5:optionCommand();break;
      case 6:invoke(0x4011e0);break;
      case 7:invoke(0x401a80,0);break;
@@ -84,9 +86,12 @@ export function createNativeApplicationCommands(world){
  function processNativeApplicationCommands402fb0(app){
   if(pendingCloseBatches.has(app))fail('completed pending Exit command continuation');
   const execution=execute(app);let complete=false;
+  function* continueTask(first){let step=first;while(!step.done){if(typeof step.value?.kind!=='string')fail('no Exit request after a suspended native task command');let input,failed=false;try{input=yield step.value;}catch(error){failed=true;input=error;}step=failed?execution.throw(input):execution.next(input);}complete=true;}
   function advance(method='next',error){
    let step;try{step=execution[method](error);}catch(failure){pendingCloseBatches.delete(app);throw failure;}
    if(step.done){complete=true;pendingCloseBatches.delete(app);return;}
+   // Adopt Now's dialogs and durable writes suspend this batch as a native task.
+   if(typeof step.value?.kind==='string'){pendingCloseBatches.delete(app);return runNativeTask(continueTask(step));}
    let pending=true;
    const continuation=Object.freeze({...step.value,get pending(){return pending;},get batchComplete(){return complete;},resume(){if(!pending)fail('one continuation resume');pending=false;return advance();},fail(error){if(!pending)fail('one continuation failure');pending=false;return advance('throw',error);}});
    closeContinuations.add(continuation);pendingCloseBatches.set(app,continuation);return continuation;

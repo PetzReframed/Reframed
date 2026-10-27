@@ -18,7 +18,9 @@ import {randomSample} from './goal-selection.js';
 // Priority out is 0x62 for priorities 4/5/6/13/20/21, else 0x19. A goal run
 // within the last 30s (GoalManager::GetGoalFromHistory 51c0a0) is refused on a
 // 95% roll. Result: 1000 + MatchAttitude(DataValue(100,100))/3.
-export function createNativeEnchantedBoxGoalFilter(world){
+// The Plush modules' filters (native-plush-behavior.js) differ only in options:
+// the adjective-2 type, a non-cursor priority, the history test and their RTTI.
+export function createNativeEnchantedBoxGoalFilter(world,{adjective:kind=0x11,cursorPriority=null,recent=seconds=>(Math.trunc(seconds)|0)<30,rtti=[0x10008800,0x10008820]}={}){
  const fail=n=>{throw Error(`Native MusicBox goal filter requires ${n}.`);};
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),low=x=>(Number(x)&255)!==0,nil=x=>x===null||x===0;
@@ -40,7 +42,7 @@ export function createNativeEnchantedBoxGoalFilter(world){
  const adjective=(sprite,index)=>createNativePetSocialObjects(world).actorVirtual(sprite,sprite.execution.field0,0x18c,index);
  function history(pet,id){const manager=pet.execution.field3d50,count=manager.field16c;for(let i=0;i<count;i++){const row=manager.field168[i];if(row.field4===id)return row.field8;}return null;}
  function filter(descriptor,owner,mode,priority,priorityOut,first,second){
-  const pet=known(owner?.execution?.field0)?owner:call('castNativeGoalCandidateOwnerToPet',owner,0,0x10008800,0x10008820,1);
+  const pet=known(owner?.execution?.field0)?owner:call('castNativeGoalCandidateOwnerToPet',owner,0,rtti[0],rtti[1],1);
   const allowChild=descriptor.flag1b,allowInfant=descriptor.flag1a,flag19=descriptor.flag19;
   if(((pet.execution.field4900<<16)>>16)!==-1&&!low(flag19))return 0;
   if(low(v(pet,0x47c))&&!low(allowInfant))return 0;
@@ -52,7 +54,7 @@ export function createNativeEnchantedBoxGoalFilter(world){
   if(!nil(first.fieldc)){if(adjective(first.fieldc,0)===4)return 0;if(adjective(first.fieldc,0)===5)return 0;}
   const target=first.fieldc;if(nil(target)||target===empty())return 0;
   if(low(v(pet,0x35c,target)))return 0;
-  if(adjective(first.fieldc,2)!==0x11)return 0;
+  if(adjective(first.fieldc,2)!==kind)return 0;
   if(!low(v(pet,0x7f0,first.fieldc)))return 0;
   if(low(v(pet,0x7f4,first.fieldc)))return 0;
   // 2798..28ba: temporary Empty and target references around MatchAttitude.
@@ -74,11 +76,11 @@ export function createNativeEnchantedBoxGoalFilter(world){
   const held=second.fieldc;
   if(!nil(held)&&held!==empty()&&held!==cursor())return 0;
   if(nil(held)||held===empty())links.assign(second,empty());
-  priorityOut.field0=[0x14,5,6,0x15,4,0xd].includes(priority)?0x62:0x19;
+  priorityOut.field0=[0x14,5,6,0x15,4,0xd].includes(priority)?cursorPriority===null||second.fieldc===cursor()?0x62:cursorPriority:0x19;
   call('nextUnixTime',null); //29b3 time(0) seeds the timestamp that the history lookup overwrites
   if(second.fieldc!==cursor()||priority===0x13){
    const stamp=history(pet,descriptor.field20);
-   if(stamp!==null){const elapsed=Math.trunc(call('nextUnixTime',null)-stamp)|0;if(elapsed<30&&((randomSample(()=>call('nextRandom'))>>2)%100)<0x5f)return 0;}
+   if(stamp!==null){if(recent(call('nextUnixTime',null)-stamp)&&((randomSample(()=>call('nextRandom'))>>2)%100)<0x5f)return 0;}
   }
   return (1000+Math.trunc(attitude/3))|0;
  }

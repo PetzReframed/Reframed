@@ -33,7 +33,7 @@ import {createNativeCasePhases} from './native-case-phases.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeStackReset} from './native-stack-reset.js';
-import {createNativeLayeredActions} from './native-layered-actions.js';
+import {createNativeStoredActions} from './native-stored-actions.js';
 import {createNativeTraitMapping} from './native-trait-mapping.js';
 import {createNativeToySpawn} from './native-toy-spawn.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
@@ -59,7 +59,7 @@ export function createNativePetStateAction(world){
     if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);
     if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)){
      if(slot===0x84)return world.resetStack===undefined?createNativeStackReset(owner,world).resetStack(...args):call('resetStack',owner,...args);
-     if(slot===0xbc)return createNativeLayeredActions(owner,world).resetAllLayeredActions();
+     if(slot===0xbc)return createNativeStoredActions(owner,world).suppressNextAutoTransition();
      if(slot===0x8b8)return createNativePetActionMapping(world).invoke(owner,table,slot,...args);
     }
     if(world.invokeUnknownNativePetActionStateVirtual===undefined)fail(`invokeUnknownNativePetActionStateVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
