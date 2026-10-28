@@ -92,3 +92,18 @@ test("freed clothing and texture projections reject scalar and byte-range access
   assert.throws(() => { row.field4 = 1; }, /freed/);
   assert.throws(() => { texture.field8 = 1; }, /freed/);
 });
+
+test("XMemory scalar fields read and write the bytes each access returns", () => {
+  const heap = setup(), host = heap.hostServices, raw = host.allocateNativePetConstruction(32), other = host.allocateNativePetConstruction(32);
+  const bytes = heap.bytes;let target = raw, calls = 0;
+  heap.bytes = function (value, ...rest) { calls++; return bytes.call(this, value === raw && !rest.length ? target : value, ...rest); };
+  nativeMemoryStorage(raw); calls = 0;
+  raw.field8 = 5; raw.field10 = 7; target = other; raw.field8 = -6;
+  const values = [raw.field8, raw.field10]; target = raw; values.push(raw.field8, raw.field10);
+  target = host.allocateNativePetConstruction(32).subarray(0, 32); values.push(raw.fieldc);
+  assert.deepEqual(values, [-6, 0xa5, 5, 7, -0x5a5a5a5b]);
+  assert.equal(calls, 8, "bytes() is consulted on every access");
+  assert.deepEqual([new DataView(raw.buffer).getInt32(8, true), new DataView(other.buffer).getInt32(8, true)], [5, -6]);
+  host.freeNativePetConstruction(raw); target = raw;
+  assert.throws(() => raw.field8, /freed/); assert.throws(() => { raw.field10 = 1; }, /freed/);
+});

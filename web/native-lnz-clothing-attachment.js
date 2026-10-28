@@ -139,6 +139,21 @@ export function createNativeLnzClothingAttachment(actor, world, bodies = {}) {
       if (!(flag & 255)) changed(node);
     }
   }
+  // ClothingInfo::TakeOff 426e20 (TakeOffAll's body for each bound row): the row's textures
+  // cleared from the root LnZ vector, or the vector cut back to them when they are its tail,
+  // then the typed detach (+14) and the binding reset (+4).
+  function takeOff(row) {
+    const v = vector(pointer(row.fieldc8)), start = signed(row.fieldcc);
+    if (((start + signed(row.fieldd4)) | 0) >= signed(v.field4)) resize(v, start);
+    else {
+      for (let t = 0; t < signed(row.fieldd4); t++) {
+        const index = (signed(row.fieldcc) + t) | 0;
+        ownership.clearSlot(indexed(v.field0, index), index);
+      }
+    }
+    typed(row, "detach");
+    resetBinding(row);
+  }
   function detach(container) {
     container = record(nativeLnzClothingAllocationView(container));
     const bound = signed(container.field4) > 0 ? construction.vectorEntry(container, 0, "flat", 0).fieldc8 :
@@ -146,18 +161,9 @@ export function createNativeLnzClothingAttachment(actor, world, bodies = {}) {
     let any = false;
     for (const [offset, countField, kind] of [[0, "field4", "flat"], [0xc, "field10", "added"]]) {
       for (let i = 0; i < signed(container[countField]); i++) {
-        const row = construction.vectorEntry(container, offset, kind, i), node = pointer(row.fieldc8);
-        if (nil(node)) continue;
-        const v = vector(node), start = signed(row.fieldcc);
-        if (((start + signed(row.fieldd4)) | 0) >= signed(v.field4)) resize(v, start);
-        else {
-          for (let t = 0; t < signed(row.fieldd4); t++) {
-            const index = (signed(row.fieldcc) + t) | 0;
-            ownership.clearSlot(indexed(v.field0, index), index);
-          }
-        }
-        typed(row, "detach");
-        resetBinding(row);
+        const row = construction.vectorEntry(container, offset, kind, i);
+        if (nil(pointer(row.fieldc8))) continue;
+        takeOff(row);
         any = true;
       }
     }
@@ -166,5 +172,5 @@ export function createNativeLnzClothingAttachment(actor, world, bodies = {}) {
     container.field18.fill(0, 0, 512);
     return bound;
   }
-  return { attach, detach };
+  return { attach, detach, takeOff };
 }

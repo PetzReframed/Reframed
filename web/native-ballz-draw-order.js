@@ -1,4 +1,5 @@
-import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, nativeRuntimeSpan } from './native-runtime-memory.js';
+import { nativeBallzAccessorsIntact } from './native-ballz-storage.js';
 // Original EXE 458310..458719: 450669bf1760d56ee0e6bdf802195215c1e391f627b9e56d20a6438dd528637a.
 // Adjacent depth exchanges, shading hysteresis, then iris/feet constraints.
 // The inverse map uses caller-supplied stack bytes, never zero-filled defaults.
@@ -8,6 +9,40 @@ function depth(storage, index) {
   const memory = nativeRuntimeMemoryFor(storage), bytes = memory ? memory.bytes(storage) : storage?.bytes;
   if (bytes instanceof Uint8Array) return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getInt16(index * 10 + 4, true);
   return integer(storage?.points?.[index]?.[2]);
+}
+// Validated sources for the exchange and shading loops, which call nothing
+// and write only the given Int32Array members. Every frame.field544 read there
+// is the decorated BallFrameEx accessor over the same pointer word, and every
+// depth() the same DWORD-free Int16 read of the same Cartesian bytes; neither
+// changes while the loops write elsewhere. Validation only reads; any failure
+// or exception keeps the checked loops, which then raise the same errors.
+const overlaps = (array, bytes, start, end) => array.buffer === bytes.buffer
+  && array.byteOffset < bytes.byteOffset + end && bytes.byteOffset + start < array.byteOffset + array.byteLength;
+const int32Array = value => ArrayBuffer.isView(value) && Object.getPrototypeOf(value) === Int32Array.prototype;
+function depthSource(frame, writes) {
+  try {
+    if (!nativeBallzAccessorsIntact(frame, ['field544'])) return null;
+    const frameSpan = nativeRuntimeSpan(frame);
+    if (!frameSpan || frameSpan.bytes !== frame || !frameSpan.direct()) return null;
+    const points = frameSpan.memory.readPointer(frame, 0x544), span = nativeRuntimeSpan(points);
+    if (!span || span.bytes !== points || !span.direct()) return null;
+    for (const array of writes) if (!int32Array(array) || overlaps(array, frame, 0x544, 0x548) || overlaps(array, points, 0, points.length)) return null;
+    return span.data;
+  } catch { return null; }
+}
+const SHADING_FIELDS = ['field150', 'field9cc', 'fieldaa20', 'fielda220'];
+function shadingSource(ballz, frame) {
+  try {
+    if (!nativeBallzAccessorsIntact(ballz, SHADING_FIELDS)) return null;
+    const span = nativeRuntimeSpan(ballz);
+    if (!span || span.bytes !== ballz || !span.direct()) return null;
+    const base = ballz.field150, active = ballz.field9cc, previous = ballz.fieldaa20, shade = ballz.fielda220;
+    if (!int32Array(active) || !int32Array(previous) || !int32Array(shade)) return null;
+    // The +150 DWORD and the read-only +9cc cells stay outside the written members.
+    for (const array of [previous, shade]) if (overlaps(array, ballz, 0x150, 0x154) || overlaps(array, active, 0, active.byteLength)) return null;
+    const depths = depthSource(frame, [previous, shade]);
+    return depths && { base, active, previous, shade, depths };
+  } catch { return null; }
 }
 function round(value) {
   // 45b320..45b395; its _ftol boundary is explicit outside signed conversion range.
@@ -31,7 +66,17 @@ export function createNativeBallzDrawOrder(world) {
     }
     const order = ballz.field9a20;
     let swapped;
-    do {
+    const depths = total - 1 > 0 ? depthSource(frame, [order]) : null;
+    if (depths) do {
+      swapped = false;
+      for (let i = 0; i < total - 1; i++) {
+        const next = integer(order[i + 1]), current = integer(order[i]);
+        if ((depths.getInt16(next * 10 + 4, true) - depths.getInt16(current * 10 + 4, true) | 0) > tolerance) {
+          order[i + 1] = current; order[i] = next; swapped = true;
+        }
+      }
+    } while (swapped);
+    else do {
       swapped = false;
       for (let i = 0; i < total - 1; i++) {
         const next = integer(order[i + 1]), points = frame.field544, current = integer(order[i]);
@@ -41,7 +86,22 @@ export function createNativeBallzDrawOrder(world) {
       }
     } while (swapped);
     const factor = integer(ballz.field184.field3230) * .02 + 2.2;
-    for (let i = 0; i < total; i++) {
+    const shading = enabled && total > 0 ? shadingSource(ballz, frame) : null;
+    if (shading) {
+      const { base, active, previous, shade, depths } = shading;
+      for (let i = 0; i < total; i++) {
+        if (i >= base && integer(active[i - base]) <= 0) continue;
+        const current = (depths.getInt16(i * 10 + 4, true) - midpoint) | 0;
+        let difference = (current - integer(previous[i])) | 0;
+        if (difference < 0) difference = -difference | 0;
+        if (difference <= 10) continue;
+        const value = round(Math.imul(current, 6) * factor / denominator);
+        shade[i] = value;
+        if (value > 6) shade[i] = 6;
+        if (shade[i] < -6) shade[i] = -6;
+        previous[i] = current;
+      }
+    } else for (let i = 0; i < total; i++) {
       const base = integer(ballz.field150);
       if (i >= base && integer(ballz.field9cc[i - base]) <= 0) continue;
       if (!enabled) continue;

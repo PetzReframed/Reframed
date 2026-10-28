@@ -4,7 +4,9 @@ import {createNativePetSleepTogetherGeometry} from './native-pet-sleep-together-
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
-import {NATIVE_LAIR_TABLES} from './native-family-room-lair.js';
+import {NATIVE_LAIR_TABLES,isNativeLairTable} from './native-family-room-lair.js';
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
+import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
@@ -44,6 +46,7 @@ import {createNativePetPickupApproach} from './native-pet-pickup-approach.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativePetState} from './native-pet-state.js';
 
 // State4 table5bf170 ->524f70. Entry and ordinary admission-mode progression
@@ -59,7 +62,7 @@ export function createNativePetStateLocomotion(world){
   if(slot===0x28&&table===NATIVE_CASE_TABLES.root)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
   if(slot===0x38&&isNativeUtilitySpriteTable(table))return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
   if(slot===0x18c)return known(table)&&world.invokeNativePetLocomotionVirtual!==undefined?call('invokeNativePetLocomotionVirtual',actor,table,slot,...args):createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
-  if(!known(table)&&!(slot===0x27c&&([NATIVE_MOUSE_SPRITE_TABLES.root,NATIVE_DOOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,NATIVE_CURSOR_TABLES.root,NATIVE_UTILITY_SPRITE_VTABLES.root].includes(table)||nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativePictureFrameTable(table))))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
+  if(!known(table)&&!(slot===0x27c&&([NATIVE_MOUSE_SPRITE_TABLES.root,NATIVE_DOOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,NATIVE_CURSOR_TABLES.root,NATIVE_UTILITY_SPRITE_VTABLES.root].includes(table)||nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||isNativeLairTable(table)||nativeKitchenPropKind(table)!==null||isNativeKitchenCabinetTable(table))))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
   if(slot===0x81c)return createNativePetVocalizationSelection(world).invoke(actor,table,slot,...args);
   if(slot===0x924)return createNativePetVocalizationSelection(world).child(actor,table,slot,...args);
   if(slot===0xf8)return createNativePetCaseZSort(world).invoke(actor,table,slot,...args);
@@ -81,7 +84,8 @@ export function createNativePetStateLocomotion(world){
   if(slot===0x3e0&&known(table))return createNativePetSleepTogetherGeometry(world).invoke(actor,table,slot,...args);
   if(slot===0x55c)return createNativePetPickupApproach(world).approach(actor);
   if(slot===0x328)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
-  if(slot===0x27c){const bytes=nativeRuntimeMemoryFor(actor).bytes(actor,0x3bd0,8);return new DataView(bytes.buffer,bytes.byteOffset,8).getFloat64(0,true);}
+  if(slot===0x27c){//AlpoSprite::GetSpeed 420b50 (fld [ecx+3bd0]): every breed, every scene module's Alpo class (lairs, props, cabinets)
+   const bytes=nativeRuntimeMemoryFor(actor).bytes(actor,0x3bd0,8);return new DataView(bytes.buffer,bytes.byteOffset,8).getFloat64(0,true);}
   if([0x53c,0x56c,0x37c,0x8b4,0x414,0x480,0x72c,0x550,0x540,0x18c,0x31c,0x374,0x564,0x568,0x570,0x54c].includes(slot))return world.invokeNativePetLocomotionVirtual===undefined?createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args):call('invokeNativePetLocomotionVirtual',actor,table,slot,...args);
   if(slot===0x26c){const target=args[0];if(nil(target))return 0;const captured=target.execution.field0;if(known(captured))return 1;if(isNativeUtilitySpriteTable(captured))return 0;return call('invokeUnknownNativePetLocomotionVirtual',target,captured,0x10);}
   if([0x310,0xe8,0x348,0x350,0x4a0,0xdc,0x2e8,0x3c4].includes(slot))return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);

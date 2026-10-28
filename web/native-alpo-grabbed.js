@@ -9,9 +9,11 @@ import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 // Alpo1a0 4a7780..4a788a; CursorManager45e940..45e96f and400 POINTs5a9640.
 // Starter and ball modules import the same +1a0 and +40 EXE exports as the bowl.
-// Every Pet breed table, like the Mouse, keeps Alpo +1a0/+34/+38/+40 (4a7780/48d490/4a80a0/4a82b0).
+// Every Pet breed table, like the Mouse, keeps Alpo +1a0/+34/+38/+40 (4a7780/48d490/4a80a0/4a82b0);
+// so do the picture frames (Yellow Picture Frame root 249c), which a player can carry.
 const heldToy=table=>nativeStarterToyKind(table)||nativeAdoptionBallKind(table);
 const offsets=new Map([[300,[-10,17]],[301,[-10,19]],[302,[-10,21]],[303,[-10,23]],[320,[-14,-3]],[321,[-17,-3]],[322,[-18,-3]],[323,[-21,-3]],[324,[-23,-3]],[325,[-24,-3]],[340,[-10,0]],[341,[-9,-2]],[342,[-8,-4]],[343,[-8,-7]],[344,[-8,-8]],[345,[-8,-10]],[360,[-14,-2]],[361,[-10,-3]],[362,[-7,-4]],[363,[-5,-5]],[364,[-3,-5]]]);
 export function createNativeAlpoGrabbed(world,invokeVirtual){
@@ -28,6 +30,6 @@ export function createNativeAlpoGrabbed(world,invokeVirtual){
    heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
- function invoke(actor,table,slot){if((table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeBreedVtable(table)||['pillow','post','clock','brush','bowl','tbox','snkb','glmp','bask','shel','treat','food','crumb','hotc','spra','mist','musicbox'].includes(nativeFamilyRoomToyKind(table))||heldToy(table))&&slot===0x1a0)return run(actor);return call('invokeUnknownNativeAlpoGrabbedVirtual',actor,table,slot);}
+ function invoke(actor,table,slot){if((table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeBreedVtable(table)||['pillow','post','clock','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))||isNativePictureFrameTable(table)||heldToy(table))&&slot===0x1a0)return run(actor);return call('invokeUnknownNativeAlpoGrabbedVirtual',actor,table,slot);}
  return{run,invoke,adjust};
 }

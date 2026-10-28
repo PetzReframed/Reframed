@@ -1,4 +1,6 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
+import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 // Verified target-class slots only: Kitchen Sprite_Sink+1e4 reads its live
 //BYTE3c62; Sprite_Bask+240 returns1; these classes inherit explicit false
 //implementations for the other slot. Module tables retain owner identity.
@@ -13,12 +15,15 @@ export function getNativeGoalTargetClassTable(module,kind){
  const entry=modules[kind];if(!entry||module?.container!==entry.container||module.sha256!==entry.sha256)throw Error('Native target-class table requires its verified original resource module.');
  let owned=tables.get(module);if(!owned){owned=new Map();tables.set(module,owned);}if(!owned.has(kind)){const table=Object.freeze({module,rva:entry.rva});owned.set(kind,table);identities.set(table,kind);}return owned.get(kind);
 }
-function kind(table){return identities.get(table)??(table?.address===0x5abcd0?'basket':table?.address===0x5ba5c8?'case':null);}
+//Live Kitchen tables (native-kitchen-props.js): Sprite_Sink+1e4 10001b60 reads 3c62; the window's 10001210 reads its open byte 3c60.
+//Sprite_Cabn (EXE 5ba224, Kitchen root 61c0) imports the false 4b2670 for both slots.
+function kind(table){const prop=nativeKitchenPropKind(table);return identities.get(table)??(table?.address===0x5abcd0?'basket':table?.address===0x5ba5c8?'case':prop==='salondoor'||prop==='window'?'salondoor':prop==='sink'?'sink':isNativeKitchenCabinetTable(table)?'cabinet':null);}
 export function supportsNativeGoalTargetClassQuery(table,slot){return(slot===0x1e4||slot===0x240)&&kind(table)!==null;}
 export function createNativeGoalTargetClassQueries(world){
  function invoke(actor,table,slot,...args){
   const type=kind(table);if(type&&(slot===0x1e4||slot===0x240)){
    if(slot===0x240)return type==='basket'?1:0;
+   if(type==='salondoor')return nativeRuntimeMemoryFor(actor).bytes(actor,0x3c60,1)[0]; //Salon window +1e4 100016c0, Kitchen window 10001210: its open byte
    if(type!=='sink')return 0;
    const heap=nativeRuntimeMemoryFor(actor);if(!heap)throw Error('Native Sink query requires allocated receiver bytes.');return heap.bytes(actor,0x3c62,1)[0];
   }

@@ -229,6 +229,15 @@ class NativePettingEvidenceTests(unittest.TestCase):
         self.assertEqual(struct.unpack("<f", self.read(0x5B9CA8, 4))[0],
                          struct.unpack("<f", struct.pack("<f", 0.6))[0])
 
+    def test_mode_three_gaze_choice_calls_pet_look_random_slot(self):
+        # 4d4807..4d4871: (rand()>>2)%3; 0 calls +3b0 then falls into +3ac, 1 calls +3a8 (4b7330,
+        # LookRandom) and skips +3ac, 2 calls +3ac.
+        self.assertEqual(self.read(0x4D4807, 0x25), bytes.fromhex(
+            "ffd5c1f80299b903000000f7f985d2754a8b168bceff92b00300008b168bceff92ac030000"))
+        self.assertEqual(self.read(0x4D4862, 0x11), bytes.fromhex("83fa0175bb8b068bceff90a8030000ebb9"))
+        for table in (0x5B88C0, 0x5B92D8):
+            self.assertEqual(self.uint(table + 0x3A8), 0x4B7330)
+
     def test_may_end_and_after_handlers_state_identity_flags_and_mode_decay(self):
         self.assertEqual(self.read(0x4D5268, 13), bytes.fromhex("6a35e8d1f70400c706c89c5b00"))
         self.assertEqual(self.read(0x4D5568, 13), bytes.fromhex("6a36e8d1f40400c706d89c5b00"))

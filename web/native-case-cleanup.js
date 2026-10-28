@@ -1,4 +1,6 @@
 import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
+import {createNativeClothesCloset,NATIVE_CLOTHES_CLOSET_TABLES} from './native-clothes-closet.js';
+import {createNativeGarmentSprite,isNativeGarmentSlot} from './native-garment-sprite.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from './native-scene-candidate-query.js';
@@ -68,7 +70,7 @@ export function createNativeCaseCleanup(world){
   const isPet=pet(t),isToy=toy(t);
   if(isPet||isToy||other(t)){
    if(slot===0x20)return isToy?1:0; //4cfdb0 / 4b2670
-   if(slot===0x24)return 0; //only Sprite_Clot_Flat/More answer 4cfdb0
+   if(slot===0x24)return Number(isNativeGarmentSlot(t,0x24)); //only Sprite_Clot_Flat/More answer 4cfdb0
    if(slot===0x68)return s.flag1c8; //420c90
    if(slot===0x1bc)return isInside(actor,args[0]); //4a7bb0
    if(isToy){
@@ -145,12 +147,13 @@ export function createNativeCaseCleanup(world){
   }catch(error){if(Number.isInteger(error?.nativeCode))release(v);throw error;}
   release(v);
  }
- // Sprite_CClo::NukeClot 4e6c20; the CClo Host +14 (4e6510) is not recovered.
+ // Sprite_CClo::NukeClot 4e6c20, each garment handed to the closet's Host +14 (MoveAlpoInside 4e6510).
+ const moveClothing=(host,alpo)=>{if(world.invokeNativeClothingCaseHostVirtual!==undefined)return call('invokeNativeClothingCaseHostVirtual',host,0x14,alpo,0);if(host.field0!==NATIVE_CLOTHES_CLOSET_TABLES.host)fail('Sprite_CClo Host +14');return createNativeClothesCloset(world).moveInside(host,alpo,0);};
  function nukeClot(clothingCase){
   const v=vector();
   try{
    const clothes=match(CLOT_MATCH);query.query(global('global66a820'),v,clothes,8,0);retire(clothes);
-   for(let i=0;i<v.field4;i++){if(nil(clothingCase))fail('g_CClo (NukeClot dereferences its null receiver at 4e6ceb)');call('invokeNativeClothingCaseHostVirtual',clothingCase.execution.field3430,0x14,at(v,i),0);}
+   for(let i=0;i<v.field4;i++){if(nil(clothingCase))fail('g_CClo (NukeClot dereferences its null receiver at 4e6ceb)');moveClothing(clothingCase.execution.field3430,at(v,i));}
   }catch(error){if(Number.isInteger(error?.nativeCode))release(v);throw error;}
   release(v);
  }

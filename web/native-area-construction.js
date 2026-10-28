@@ -37,7 +37,7 @@ const key = n => `field${n.toString(16)}`;
 const views = new WeakMap();
 export function createNativeAreaStorage(memory, allocation, layout = 'area') {
   if (views.has(allocation)) return views.get(allocation);
-  const layouts = { area: [0xaf4, 0xae8], download: [0xc78, 0xc6c], adoption: [0xc84, 0xc78], nursery: [0xc84, 0xc78], kitchen: [0xcc0, 0xcb4], arabia: [0xcb4, 0xca8], backYard: [0xd00, 0xcf4], familyRoom: [0xc8c, 0xc80], screenSaver: [0xb34, 0xb28], transitory: [0xb08, 0xafc], editor: [0x102c, 0x1020] };
+  const layouts = { area: [0xaf4, 0xae8], download: [0xc78, 0xc6c], adoption: [0xc84, 0xc78], nursery: [0xc84, 0xc78], kitchen: [0xcc0, 0xcb4], arabia: [0xcb4, 0xca8], backYard: [0xd00, 0xcf4], asianTemple: [0xca0, 0xc94], fantasyCastle: [0xca8, 0xc9c], salon: [0xca0, 0xc94], beach: [0xcb4, 0xca8], southSeas: [0xcac, 0xca0], hauntedMansion: [0xc8c, 0xc80], familyRoom: [0xc8c, 0xc80], screenSaver: [0xb34, 0xb28], transitory: [0xb08, 0xafc], editor: [0x102c, 0x1020] };
   const selected = layouts[layout];
   if (!selected || memory.bytes(allocation).length !== selected[0]) fail('actual allocation for explicit Area layout');
   const [length, head] = selected;
@@ -48,7 +48,7 @@ export function createNativeAreaStorage(memory, allocation, layout = 'area') {
     embed(area, key(offset), backing.subarray(offset, offset + length));
   }
   embed(area, key(head), record(head, 12));
-  if (['download', 'adoption', 'nursery', 'kitchen', 'arabia', 'backYard', 'familyRoom', 'editor'].includes(layout)) {
+  if (['download', 'adoption', 'nursery', 'kitchen', 'arabia', 'backYard', 'asianTemple', 'fantasyCastle', 'salon', 'beach', 'southSeas', 'hauntedMansion', 'familyRoom', 'editor'].includes(layout)) {
     for (const offset of [0xae8, 0xaec, 0xb08, 0xb0c, 0xb10, 0xc18, 0xc1c, 0xc28]) pointers.add(offset);
     embed(area, 'fieldae8', record(0xae8, 0x130));
     embed(area.fieldae8, 'field2c', backing.subarray(0xb14, 0xc18));
@@ -64,6 +64,12 @@ export function createNativeAreaStorage(memory, allocation, layout = 'area') {
   if(layout==='kitchen')for(let offset=0xc6c;offset<=0xc90;offset+=4)pointers.add(offset); // Kitchen.env 10002310: cabinets, sink, windows, handles
   if(layout==='arabia'){for(const offset of [0xc6c,0xc70,0xc74,0xc78,0xc88,0xc8c,0xc90,0xc94,0xc98,0xc9c,0xca0,0xca4])pointers.add(offset);embed(area,'fieldc6c',record(0xc6c,16));embed(area,'fieldc98',record(0xc98,16));} // Arabia.env 10001110: host and toy XTSmartPtr links, four vase lids
   if(layout==='backYard'){for(const offset of [0xc6c,0xc70,0xc74,0xc78,0xcac,0xcb0,0xcb8,0xcbc,0xcc0,0xcc4])pointers.add(offset);embed(area,'fieldcb8',record(0xcb8,16));} // Back Yard.env 10001960: blinds, three leaves, patched pet, DistantDog utility, host XTSmartPtr link
+  if(layout==='asianTemple'){for(const offset of [0xc6c,0xc70,0xc74,0xc78,0xc88,0xc8c,0xc90])pointers.add(offset);embed(area,'fieldc6c',record(0xc6c,16));} // AsianTemple.env 10001dc0: host XTSmartPtr link, Snow and Rain Sprite_AT_Weather, Sprite_DayToCloudy_AT
+  if(layout==='fantasyCastle'){for(const offset of [0xc6c,0xc70,0xc74,0xc78,0xc7c,0xc8c,0xc90,0xc94,0xc98])pointers.add(offset);embed(area,'fieldc70',record(0xc70,16));embed(area,'fieldc8c',record(0xc8c,16));} // Fantasy Castle.env 100021a0: Sprite_SpellBook, host and toy XTSmartPtr links
+  if(layout==='salon')for(let offset=0xc6c;offset<=0xc90;offset+=4)pointers.add(offset); // Salon.env 100042c0: Sponge, Towel, two unused slots, windows, Snow, Rain, cloud, Sprite_Shower
+  if(layout==='beach'){for(const offset of [0xc6c,0xc70,0xc74,0xc78,0xc94,0xc98,0xc9c,0xca0,0xca4])pointers.add(offset);embed(area,'fieldc6c',record(0xc6c,16));} // Beach.env 10002660: themed toy XTSmartPtr link, clouds, plane, wave, Hermit Crab
+  if(layout==='hauntedMansion')for(const offset of [0xc6c,0xc70,0xc74,0xc78])pointers.add(offset); // Haunted Mansion.env 10003210: the clock, the bat, the eyes, the hourly toy
+  if(layout==='southSeas'){for(const offset of [0xc6c,0xc70,0xc74,0xc78,0xc8c,0xc90,0xc94,0xc98,0xc9c])pointers.add(offset);embed(area,'fieldc6c',record(0xc6c,16));embed(area,'fieldc90',record(0xc90,16));} // South Seas.env 10001550: host and themed toy XTSmartPtr links, the ship
   views.set(allocation, area); return area;
 }
 function vector(owner, offset) {

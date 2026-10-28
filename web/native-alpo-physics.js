@@ -1,5 +1,5 @@
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
-import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
+import {nativeKitchenPropKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
@@ -13,7 +13,7 @@ import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js'
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews,nativeHeapRecordHasDirectFields} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,nativeHeapRecordHasDirectFields,nativeActorRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
 import {createNativeAlpoPhysicsMotion} from './native-alpo-physics-motion.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
@@ -85,6 +85,7 @@ export function createNativeAlpoPhysics(world){
    if(slot===0x1b4)return order(actor,...args);
   }
   if(isNativeCaseTable(table))return createNativeCasePhases(world).root(actor,table,slot,...args);
+  if(nativeKitchenPropKind(table)?.startsWith('hm'))return nativeScenePropModule(nativeKitchenPropKind(table)).factory(world).invoke(actor,table,slot,...args); //Haunted Mansion props answer their own virtuals
   return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
  }
  // Alpo::IsInFront4a7940..4a7a70. Scene-order mode is retained as well
@@ -110,11 +111,11 @@ export function createNativeAlpoPhysics(world){
  function run(actor,force){
   const heap=nativeRuntimeMemoryFor(actor),automatic=call('getNativeAlpoPhysicsStackBytes',actor,0x1f4);if(!(automatic instanceof Uint8Array)||automatic.length!==0x1f4)throw Error('Native Alpo physics requires exact0x1f4 automatic bytes.');
   const raw=heap.registerStackStorage(automatic),views=createNativeHeapRecordViews(heap,raw),rec=(o,n)=>views.record(o-12,n),bytes=heap.bytes(actor),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),s=actor.execution;
-  createNativeHeapRecordViews(heap,heap.owner(actor)).pointers.add(0x367c);
+  nativeActorRecordViews(heap,actor).pointers.add(0x367c);
   const number=o=>data.getFloat64(o,true),setNumber=(o,v)=>data.setFloat64(o,v,true),v=(slot,...args)=>child(actor,s.field0,slot,...args),peer=(a,slot,...args)=>child(a,a.execution.field0,slot,...args),shell=()=>call('getShlGlobals');
   const shellRect=()=>{const r=shell().field2ac;return{field0:r.field0??r.left,field4:r.field4??r.top,field8:r.field8??r.right,fieldc:r.fieldc??r.bottom};};
   for(const o of[0x5c,0x90])views.pointers.add(o-12);
-  const retained=rec(0x5c,12),candidates=rec(0x90,12),rect=rec(0x14,16),initial=rec(0xac,16),screen=rec(0x68,16),bounds=rec(0x104,16),collision=rec(0x3c,16),own=createNativeHeapRecordViews(heap,heap.owner(actor)),physical=own.record(0x3c00,16);
+  const retained=rec(0x5c,12),candidates=rec(0x90,12),rect=rec(0x14,16),initial=rec(0xac,16),screen=rec(0x68,16),bounds=rec(0x104,16),collision=rec(0x3c,16),own=nativeActorRecordViews(heap,actor),physical=own.record(0x3c00,16);
   const links=createNativeReferenceLink(world),refs=createNativePetStartupWorldReferences(world),output=createNativeWorldFrameOutput(world);let activeReference=null,predicateActive=false,candidateLive=false,retainedLive=false;
   const allocate=()=>allocateBytes(0),free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
   const reference=(offset,body)=>{for(const d of[0,4,8,12])views.pointers.add(offset-12+d);const ref=rec(offset,16);refs.caseReference(ref);activeReference=ref;const result=body(ref.fieldc);activeReference=null;links.destroy(ref,0);return result;};

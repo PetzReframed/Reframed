@@ -16,15 +16,19 @@ import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
 import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
 import {createNativeToyRagdoll,NATIVE_TOY_RAGDOLL_SLOTS} from './native-toy-ragdoll.js';
 import {createNativeToyPlush,NATIVE_TOY_PLUSH_SLOTS} from './native-toy-plush.js';
+import {createNativeToyBoomerang,NATIVE_TOY_BOOMERANG_SLOTS} from './native-toy-boomerang.js';
+import {createNativeSpriteCrab,NATIVE_SPRITE_CRAB_SLOTS} from './native-sprite-crab.js';
+import {createNativeSpriteBttl,NATIVE_SPRITE_BTTL_SLOTS} from './native-sprite-bttl.js';
+import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 
 const nil=value=>value===null||value===0||value===undefined;
 // _ftol keeps only the low dword; invalid conversions yield 0 (masked x87).
 const ftol=value=>!Number.isFinite(value)||value< -(2**63)||value>=2**63?0:Math.trunc(value)|0;
-const kinds=new Set(['chew','toss','beach','ragdoll','plush']);
+const kinds=new Set(['chew','toss','beach','ragdoll','plush','boom','crab','bttl']);
 // Beach Ball group table10004140, indexed by level + sector*2.
 const BEACH_GROUPS=['Aggressive','UsedA','UsedB','UsedE','UsedF','UsedC','UsedD','UsedG','UsedH','Sprite_Ball_B2','XDownload','XDownload'];
 // Slots whose class or module body differs from the ToySprite bodies native-toy-spawn routes.
-export const isNativeToyClassOverride=(table,slot)=>{const kind=nativeAdoptionBallKind(table);return kind==='ragdoll'?slot===0x274||NATIVE_TOY_RAGDOLL_SLOTS.includes(slot):kind==='plush'?slot===0x19c||NATIVE_TOY_PLUSH_SLOTS.includes(slot):kind==='chew'?slot===0x274||slot===0x19c:kind==='toss'?slot===0x19c||slot===0x2ec:kind==='beach'&&slot===0x19c;};
+export const isNativeToyClassOverride=(table,slot)=>{const kind=nativeAdoptionBallKind(table);return kind==='boom'?NATIVE_TOY_BOOMERANG_SLOTS.includes(slot):kind==='crab'?NATIVE_SPRITE_CRAB_SLOTS.includes(slot):kind==='bttl'?NATIVE_SPRITE_BTTL_SLOTS.includes(slot):kind==='ragdoll'?slot===0x274||NATIVE_TOY_RAGDOLL_SLOTS.includes(slot):kind==='plush'?slot===0x19c||NATIVE_TOY_PLUSH_SLOTS.includes(slot):kind==='chew'?slot===0x274||slot===0x19c:kind==='toss'?slot===0x19c||slot===0x2ec:kind==='beach'&&slot===0x19c;};
 export const isNativeToyClassKind=table=>kinds.has(nativeAdoptionBallKind(table));
 
 // Sprite_Chew SetUsed495aa0, Sprite_Toss RunUpdate4a5240/RunClicksDropped4a5720/
@@ -57,6 +61,12 @@ export function createNativeToyClassOverrides(world,updateScenePhase){
   if(!kinds.has(kind))return base(actor,table,slot,...args);
   const s=actor.execution;
   if(kind==='plush'&&NATIVE_TOY_PLUSH_SLOTS.includes(slot))return createNativeToyPlush(world,dispatch).invoke(actor,table,slot,...args); //Plush module bodies
+  if(kind==='boom'&&NATIVE_TOY_BOOMERANG_SLOTS.includes(slot))return createNativeToyBoomerang(world,dispatch).invoke(actor,table,slot,...args); //Red Boomerang module bodies
+  if(kind==='crab'&&NATIVE_SPRITE_CRAB_SLOTS.includes(slot))return createNativeSpriteCrab(world,dispatch).invoke(actor,table,slot,...args); //Sprite_Crab and Hermit Crab module bodies
+  if(kind==='bttl'&&NATIVE_SPRITE_BTTL_SLOTS.includes(slot))return createNativeSpriteBttl(world,dispatch).invoke(actor,table,slot,...args); //Sprite_Bttl and message bottle module bodies
+  if(kind==='crab'&&slot===0x2b8)return rand()%100<args[0]?1:0; //420b90
+  if(kind==='crab'&&slot===0x218){data(actor).setUint8(0x3667,Number(args[0])&255);return Number(args[0])&255;} //420950
+  if(kind==='crab'&&slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args); //4a8040
   if((kind==='chew'||kind==='ragdoll')&&slot===0x274)return setUsedChew(actor);
   if(kind==='ragdoll'&&NATIVE_TOY_RAGDOLL_SLOTS.includes(slot))return createNativeToyRagdoll(world,dispatch).invoke(actor,table,slot,...args);
   if(kind==='toss'&&slot===0x19c)return droppedToss(actor,...args);
@@ -208,6 +218,6 @@ export function createNativeToyClassOverrides(world,updateScenePhase){
   for(let i=0;i<5;i++)select(s.field3c24,'RestingA');
   return v(actor,0x1f8);
  }
- function runUpdate(actor,kind){return kind==='toss'?runToss(actor):kind==='beach'?runBeach(actor):kind==='plush'?createNativeToyPlush(world,dispatch).runUpdate(actor,runToy):runToy(actor);}
+ function runUpdate(actor,kind){return kind==='toss'?runToss(actor):kind==='beach'?runBeach(actor):kind==='plush'?createNativeToyPlush(world,dispatch).runUpdate(actor,runToy):kind==='boom'?createNativeToyBoomerang(world,dispatch).runUpdate(actor,runAlpo):kind==='crab'?createNativeSpriteCrab(world,dispatch).runUpdate(actor,runAlpo):runToy(actor);}
  return{virtual,runUpdate,setUsedChew,setFlyingLoop,smoothPolarOffset,droppedToss,droppedBeach,runToss,runBeach};
 }

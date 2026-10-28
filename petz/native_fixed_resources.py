@@ -4,7 +4,7 @@ from petz.assets import AssetError, AssetStore
 from petz.native_texture_resources import _encoded_resource, MAX_TOTAL_BYTES, MAX_RESOURCES, MAX_RESOURCE_BYTES
 
 
-def native_fixed_resource_packet(assets: AssetStore, inventory: list, scope: str, label: str, *, max_resource_bytes: int = MAX_RESOURCE_BYTES) -> dict:
+def native_fixed_resource_packet(assets: AssetStore, inventory: list, scope: str, label: str, *, max_resource_bytes: int = MAX_RESOURCE_BYTES, max_total_bytes: int = MAX_TOTAL_BYTES) -> dict:
     modules, total, count = [], 0, 0
     root = assets.resource_root.resolve()
     for expected in inventory:
@@ -24,7 +24,7 @@ def native_fixed_resource_packet(assets: AssetStore, inventory: list, scope: str
                 raise AssetError(f'{label} resource metadata mismatch')
             total += encoded['size']
             count += 1
-            if total > MAX_TOTAL_BYTES or count > MAX_RESOURCES:
+            if total > max_total_bytes or count > MAX_RESOURCES:
                 raise AssetError(f'{label} resource packet exceeds budget')
             resources.append(encoded)
         modules.append({**expected, 'resources': resources})

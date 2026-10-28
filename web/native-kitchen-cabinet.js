@@ -123,7 +123,7 @@ export function createNativeKitchenCabinet(world){
    if(slot===0x28)return drawRect(actor);
    if(slot===0x34){const r=drawRect(actor),p=args[0];p.field0=Math.trunc(((r.field8+r.field0)|0)/2)|0;p.field4=Math.trunc(((r.fieldc+r.field4)|0)/2)|0;return p;} //48d490
    if(slot===0x1cc)return; //4098f0 RET
-   if(slot===0x1a8&&(kind==='tbox'||['bowl','food','spra','milk','bone'].includes(kind)))return Number(kind==='tbox');
+   if(slot===0x1a8&&(kind==='tbox'||['bowl','food','spra','milk','bone','seed','wcan','bfly'].includes(kind)))return Number(kind==='tbox');
    if(slot===0x2cc)return createNativeToyCasePlacement(world).away(actor,...args); //4ebbe0
    if(slot===0x2d4)return drawAway(actor,...args); //4ebd50
    if(slot===0x210)return createNativeCaseDropTarget(world).children(actor); //4a8620
@@ -193,7 +193,7 @@ export function createNativeKitchenCabinet(world){
   const host=s.field3b64;if(nil(host))return 0;return nil(castNativeStartupArea(host,world))?0:1;
  });}
  // PlayFoleySound 4e0530: 0 opens (cabinet sounds 0..3), 1 shuts (4..6).
- function foley(actor,index){actor=view(actor);if(index!==0&&index!==1)return;return scratch(actor,20,(h,raw)=>{const id=index===0?random()%4:(random()%3+4)|0;invoke(actor,actor.execution.field0,0x2a4,ints(raw,0,20),id,0,100,0,0);});}
+ function foley(actor,index){actor=view(actor);if(index!==0&&index!==1)return;return scratch(actor,20,(h,raw)=>{const id=index===0?random()%4:(random()%3+4)|0;invoke(actor,actor.execution.field0,0x2a4,createNativeHeapRecordViews(h,raw).record(0,20),id,0,100,0,0);});}
  function* hostTask(actor,table,slot,updateScenePhase){
   actor=view(actor);
   if(!isNativeKitchenCabinetHostTable(table))return yield* resolveNativeTaskResultTask(call('invokeUnknownNativeKitchenCabinetHostPhase',actor,table,slot));

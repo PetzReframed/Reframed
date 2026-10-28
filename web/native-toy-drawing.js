@@ -1,4 +1,5 @@
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
+import {createNativeKitchenProp} from './native-kitchen-props.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeEnchantedBoxDrawing} from './native-enchanted-box-drawing.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
@@ -30,9 +31,11 @@ export function createNativeToyDrawing(world){
   if(slot===0x74){
    if(isNativeEnchantedBoxTable(table))return createNativeEnchantedBoxDrawing(world).draw(actor,...args);
    if(table===NATIVE_MOUSE_SPRITE_TABLES.root||nativeStarterToyKind(table))return pet.drawScript(actor,...args);
-   if(nativeKitchenPropKind(table)==='vaselid'){const s=actor.execution;if(s.field3c24===null||s.field3c24===0||!(s.flag3c60&255))return;return drawAlpo(actor,...args);} //Sprite_StaticVaseLid 58b570
+   if(nativeKitchenPropKind(table)==='fcarmor')return; //Fantasy Castle Sprite_Armor 10001e10 draws nothing
+   if(nativeKitchenPropKind(table)==='salonclosetcase')return createNativeKitchenProp(world,table).draw(actor,...args); //Sprite_CClo::Draw 4e6e00
+   if(['vaselid','atmonkey','atweather','fcarm','fcknight','salonweather'].includes(nativeKitchenPropKind(table))){const s=actor.execution;if(s.field3c24===null||s.field3c24===0||!(s.flag3c60&255))return;return drawAlpo(actor,...args);} //Sprite_StaticVaseLid 58b570; AsianTemple monkey 10001530 and weather 10001780 draw only while +3c60
    if(nativeKitchenPropKind(table)==='sink')return call('invokeUnknownNativeToyDrawingVirtual',actor,table,slot,...args); //Kitchen Sink Draw 100022a0: native-kitchen-prop-phases.js
-   if(nativeNurseryPropKind(table)||['window','yardleaf','yardprop'].includes(nativeKitchenPropKind(table))||['star','chew','toss','beach','ragdoll','plush'].includes(nativeAdoptionBallKind(table)))return drawAlpo(actor,...args); //only Yarn overrides Draw4ac7e0
+   if(nativeNurseryPropKind(table)||['window','yardleaf','yardprop','atcloudy','fcbook','salondoor','saloncloudy','salontub','salonhandle','salonbubbles','salonsuds','salonhead'].includes(nativeKitchenPropKind(table))||['star','chew','toss','beach','ragdoll','plush','boom','crab','bttl'].includes(nativeAdoptionBallKind(table)))return drawAlpo(actor,...args); //only Yarn overrides Draw4ac7e0
    return typeof world.drawNativeYarnBall10001790==='function'?call('drawNativeYarnBall10001790',actor,...args):createNativeYarnDrawing(world).draw(actor,...args);
   }
   if(slot===0x50){pet.afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}

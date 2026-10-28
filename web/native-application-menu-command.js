@@ -1,5 +1,5 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeOberonPickArea} from './native-oberon-pick-area.js';
+import {createNativeOberonPickArea,NATIVE_DESKTOP_COMMAND} from './native-oberon-pick-area.js';
 import {createNativeOberonInitialization} from './native-oberon-initialization.js';
 import {runNativeTask,isNativeTaskContinuation,failNativeTaskContinuation} from './native-runtime-continuation.js';
 import {createNativeGeneralOptions} from './native-general-options.js';
@@ -28,6 +28,7 @@ export function createNativeApplicationMenuCommand(world){
   if(command>0x2b5b&&command<14000){use('setNativeAreaByMenuText409900',(menu,id)=>createNativeOberonPickArea(world).select(menu,id),world.global658868,command);return 1;}
   if(command>99&&command<0x72)throw Error(`Native application command ${command} (Case +2f0) is not recovered.`);
   if(command===0x4e23||command===0x2b0d){call('postMessageA',call('getShlGlobals').field540,0x10,0,0);return 1;}
+  if(command===NATIVE_DESKTOP_COMMAND)return 1; //port limitation: Desktop mode is not available in the browser port (see NATIVE_DESKTOP_COMMAND)
   const area=AREAS[command];
   if(area!==undefined){use('requestNativeOberonArea4ceb10',(m,n)=>createNativeOberonInitialization(world).request(m,n),world.global66a810,Uint8Array.from([...area].map(c=>c.charCodeAt(0)).concat(0)));return 1;}
   if(command===0x4e2a){yield* createNativeGeneralOptions(world).open();return 1;}

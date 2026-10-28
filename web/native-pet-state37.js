@@ -16,6 +16,7 @@ import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {nativeFamilyRoomToyKind,isNativeFamilyRoomToyDrinkableTable} from './native-family-room-toy-construction.js';
 import {createNativeSpriteBowl} from './native-sprite-bowl.js';
+import {createNativeSpriteSeed} from './native-sprite-seed.js';
 import {createNativeSpriteHotC,nativeSpriteHotCDrinkable} from './native-sprite-hotc.js';
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
@@ -75,6 +76,7 @@ export function createNativePetState37(world){
   // medicated byte (+2f4/+2f8), and a mug's SpriteDrinkable [0]/[4]. Other
   // food sprites stay explicit.
   if(nativeFamilyRoomToyKind(table)==='bowl'&&[0x250,0x254,0x25c,0x2f4,0x2f8].includes(slot))return createNativeSpriteBowl(world).invoke(actor,table,slot,...args);
+  if(nativeFamilyRoomToyKind(table)==='seed'&&[0x250,0x254,0x25c].includes(slot))return createNativeSpriteSeed(world).invoke(actor,table,slot,...args); //49e3b0, 4a2540, 4a1e30
   if(isNativeFamilyRoomToyDrinkableTable(table))return createNativeSpriteHotC(world).invoke(actor,table,slot,...args);
   if(world.invokeNativeState37TargetVirtual!==undefined)return call('invokeNativeState37TargetVirtual',actor,table,slot,...args);
   return call('invokeUnknownNativeState37Virtual',actor,table,slot,...args);

@@ -62,7 +62,12 @@ export function createNativeBallzLineDrawing(world){
   const model=ballz.field184,row=index*40+0x37d4,first=i(model,row),second=i(model,row+4),style=i(model,0x3228);
   const memory=nativeRuntimeMemoryFor(ballz),raw=call('getNativeBallzLineDrawingStackBytes',0x40);
   if(!(raw instanceof Uint8Array)||raw.length!==0x40)fail('explicit64-byte stack');
-  const stack=memory.registerStackStorage(raw),views=createNativeHeapRecordViews(memory,stack);views.pointers.add(0x14);
+  return registered(ballz,destination,frame,offset,model,row,first,second,style,memory,memory.registerStackStorage(raw));
+ }
+ // line after its automatic bytes are registered; also the checked
+ // continuation of the Ballz drawing kernel (native-ballz-draw-kernel.js).
+ function registered(ballz,destination,frame,offset,model,row,first,second,style,memory,stack){
+  const views=createNativeHeapRecordViews(memory,stack);views.pointers.add(0x14);
   const pen=views.record(4,0x3c,{bytes:[0x18]}),K=nativeDrawRecordSpan(stack,0x40);
   if(K)return lineSpans(ballz,destination,frame,offset,model,row,first,second,style,memory,stack,pen,K);
   pen.field0=style;pen.field4=244;pen.field8=244;pen.fieldc=0;pen.field10=null;pen.field14=0;pen.flag18=0;
@@ -104,7 +109,7 @@ export function createNativeBallzLineDrawing(world){
    line(actor,ballz,destination,state,frame,id,offset);data(flags).setUint8(id,1);
   }
  }
- return {line,lines,recolor,hostServices:{drawNativeBallzLines458e30:lines}};
+ return {line,lines,recolor,registered,hostServices:{drawNativeBallzLines458e30:lines}};
 }
 
 

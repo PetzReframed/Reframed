@@ -25,6 +25,7 @@ import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
 import {createNativePetTargetGate} from './native-pet-target-gate.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {createNativePetState65} from './native-pet-state65.js';
 // chaseSprite descriptor+c539f10..53a41c. The104-byte automatic frame retains
 // uninitialized config DWORDs and aliases the later relationship DataValue.
 export function createNativeGoalChaseFilter(world){
@@ -55,6 +56,7 @@ export function createNativeGoalChaseFilter(world){
    if(s===0x47c)return createNativePetGoalPause(world).child(a,t,s,...args);
    if(s===0x480)return createNativePetLocomotionVirtuals(world).invoke(a,t,s,...args);
    if(s===0x2ec)return a.execution.field3d44;
+   if(s===0x8cc)return createNativePetState65(world).invoke(a,t,s,...args); //57d620, reached from runawayFromSprite's alert (549804)
   }
   if(typeof world.invokeUnknownNativeGoalCandidateOwnerVirtual!=='function')throw Error(`Native chase filter requires invokeUnknownNativeGoalCandidateOwnerVirtual (slot0x${s.toString(16)}, table ${t?.module?.container??'EXE'}:${t?.rva!==undefined?'rva0x'+t.rva.toString(16):'0x'+Number(t?.address).toString(16)}).`);
   return call('invokeUnknownNativeGoalCandidateOwnerVirtual',a,t,s,...args);

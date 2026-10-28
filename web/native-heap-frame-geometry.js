@@ -75,8 +75,10 @@ export function createNativeHeapFrameGeometry(world) {
     const views = createNativeHeapRecordViews(memory, allocation);
     const result = Array.from({ length: Math.floor(bytes.length / 16) }, (_, index) => {
       for (const relative of [0, 4, 8, 12]) views.pointers.add(index * 16 + relative);
+      // Rows past the count keep stale +c words that may name freed sprites (4929b0); 45aee0 never
+      // reads them, so the canonical row is chosen without reading its contents.
       const row=views.record(index * 16,16),canonical=memory.resolvePointer(memory.token(row));
-      return canonical?.fieldc!==undefined?canonical:row;
+      return canonical!==null&&typeof canonical==='object'&&'fieldc' in canonical?canonical:row;
     });
     Object.defineProperty(result, 'backing', { value: bytes });
     memory.bindView(result, allocation);

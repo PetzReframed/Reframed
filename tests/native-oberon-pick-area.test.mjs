@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {spawnSync} from 'node:child_process';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 import {createNativeApplicationUiResources} from '../web/native-application-ui-resources.js';import {createNativeGotoMenu} from '../web/native-goto-menu.js';
-import {createNativeOberonPickArea} from '../web/native-oberon-pick-area.js';import {createNativeApplicationMenuCommand} from '../web/native-application-menu-command.js';
+import {createNativeOberonPickArea,NATIVE_DESKTOP_COMMAND} from '../web/native-oberon-pick-area.js';import {createNativeApplicationMenuCommand} from '../web/native-application-menu-command.js';
 import {createNativeWinMenuEvents} from '../web/native-winmenu-events.js';
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>Buffer.from(b).toString().split('\0')[0];
 const original={skip:!process.env.PETZ_GAME_DIR};
@@ -31,7 +31,7 @@ test('409a20 disables the current scene row and re-enables the others except the
  f.world.global66a820={field32a:ansi('Fullscreen')};f.api.enable(f.menu);
  assert.equal(states(f).Desktop,3);assert.equal(states(f)['Family Room'],0);
  f.world.global66a820={field32a:ansi('Adoption Center')};f.api.enable(f.menu);
- assert.equal(states(f)['Adoption Center'],3);assert.equal(states(f).Desktop,0);
+ assert.equal(states(f)['Adoption Center'],3);assert.equal(states(f).Desktop,3); //port limitation: Desktop stays disabled
  assert.ok(f.ui.menuItems(f.menu.field5c).filter(r=>r.type&0x800).every(r=>r.state===3));
  assert.equal(f.heap.stackDiagnostics().frames,0);
 });
@@ -51,12 +51,21 @@ test('409900 copies the row string, prefers a Trn Area and queues the scene',ori
 });
 test('4046b0 Go To arms: fixed scenes, the row range, Exit and unrecovered commands',original,async()=>{
  const f=await fixture(),app=f.world.allocateNativePetConstruction(0x40),d=createNativeApplicationMenuCommand(f.world).dispatch;f.world.findNativeArea4ced30=()=>null;
- for(const [id,name] of [[11000,'Adoption Center'],[0x2afb,'Editor'],[0x2b0b,'Fullscreen'],[0x2b04,'Family Room'],[0x2b5d,'Family Room']]){assert.equal(d(app,'main',id,0),1);assert.deepEqual(f.log.at(-1),['area',f.world.global66a810,name]);}
+ for(const [id,name] of [[11000,'Adoption Center'],[0x2afb,'Editor'],[0x2b04,'Family Room'],[0x2b5d,'Family Room']]){assert.equal(d(app,'main',id,0),1);assert.deepEqual(f.log.at(-1),['area',f.world.global66a810,name]);}
  for(const id of [0x2b0d,0x4e23]){assert.equal(d(app,'main',id,0),1);assert.deepEqual(f.log.at(-1),['post','main',0x10,0,0]);}
  assert.equal(d(app,'main',0x2afc,0),0);assert.equal(d(app,'main',0x4e24,0),0);
  assert.equal(f.heap.stackDiagnostics().frames,0);
  // Host failures keep the reached automatic frame, as every native boundary does.
  for(const id of [0x2b0c,28000,100])assert.throws(()=>d(app,'main',id,0),/not recovered/);
+});
+test('port limitation: the Desktop row (0x2b0b) is always disabled and its command does nothing',original,async()=>{
+ const f=await fixture('Family Room'),row=()=>f.ui.menuItems(f.menu.field5c).find(r=>r.text==='Desktop');
+ assert.equal(row().id,NATIVE_DESKTOP_COMMAND);assert.equal(NATIVE_DESKTOP_COMMAND,0x2b0b);
+ for(const area of['Family Room','Adoption Center','Fullscreen']){f.world.global66a820={field32a:ansi(area)};f.api.enable(f.menu);assert.equal(row().state,3,area);}
+ assert.equal(states(f)['Family Room'],0);assert.equal(states(f)['Adoption Center'],0);
+ const app=f.world.allocateNativePetConstruction(0x40),before=f.log.length;
+ assert.equal(createNativeApplicationMenuCommand(f.world).dispatch(app,'main',NATIVE_DESKTOP_COMMAND,0),1);assert.equal(f.log.length,before);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 test('406920 WM_MENUSELECT holds Shell +554 for owner-drawn rows and clears it when the menu closes',()=>{
  const shell={flag554:1},world={getShlGlobals:()=>shell,global6587ec:1,global6587ed:1,capture:{},getCapture(){return this.capture;},releaseCapture(){this.capture=null;}},e=createNativeWinMenuEvents(world);

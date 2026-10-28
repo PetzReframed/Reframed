@@ -26,6 +26,7 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.native_application_context import native
+from tests.native_dialog_geometry import check_dialog_geometry
 
 NAME, OWNER, TYPED = 'Whiskers', 'Tester', 'Whis/kers'
 # Breeds whose LnZ carries clothing rows: four [Flat Clothing] sweaters and the
@@ -64,7 +65,13 @@ def inspect_with_editor(encoded):
     return json.loads(editor.stdout)
 
 
-def adopt(browser, origin, breed, stray, worker=False):
+class StrayRace(Exception):
+    """The walk-in strays were admitted before the steering hook was installed."""
+
+
+def adopt(browser, origin, breed, stray, worker=False, after=None):
+    """after(page, poll, tick, clothing), if given, runs in the Family Room once the adoption is
+    saved, before the context closes; its result is reported as 'after'."""
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     try:
         page = context.new_page()
@@ -100,6 +107,10 @@ def adopt(browser, origin, breed, stray, worker=False):
                  const s=w.global66aacc.execution,before=[s.field3cf0,s.field3d00],result=insert.call(this,sprite,id,startup,picked,...rest);
                  if(G.steeredStray&&G.steeredStray.slot===undefined)G.steeredStray.slot=[s.field3cf0,s.field3d00].findIndex((p,i)=>p!==null&&p!==before[i]);
                  return result;}};}}""", stray)
+            # Admission (world-admission-realization, 4ddfe0 with a zero fourth argument) can place
+            # the strays before the hook is in; then no further stray arrives. Start again.
+            if native(page, f"R=>{{const s={WORLD}.global66aacc?.execution;return !!s&&(s.field3cf0!==null||s.field3d00!==null);}}"):
+                raise StrayRace()
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         assert native(page, f"R=>String.fromCharCode(...{WORLD}.global66a820.field32a.slice(0,15))") == 'Adoption Center'
         assert native(page, f"R=>{WORLD}.global66aa04") == 0
@@ -150,13 +161,13 @@ def adopt(browser, origin, breed, stray, worker=False):
                 identity = dialog.last.get_attribute('data-native-dialog-id')
                 heading = page.locator('[role=dialog] [data-native-control-id="1108"]').last.text_content() if identity == '163' else ''
                 if identity == '163' and adopted is None and heading.endswith(' ' + breed):
-                    dialogs.append(heading)
+                    dialogs.append(heading); check_dialog_geometry(page, 163)
                     for control, value in (('1102', TYPED), ('1103', OWNER)):
                         field = page.locator(f'[role=dialog] [data-native-control-id="{control}"]').last
                         field.click(); page.keyboard.press('Control+A'); page.keyboard.press('Delete'); page.keyboard.type(value)
                     assert page.locator('[role=dialog] [data-native-control-id="1102"]').last.input_value() == NAME
                     page.locator('[role=dialog] [data-native-control-id="1"]').last.click()
-                    page.locator('[role=dialog][data-native-dialog-id="164"]').wait_for(timeout=30000)
+                    page.locator('[role=dialog][data-native-dialog-id="164"]').wait_for(timeout=30000); check_dialog_geometry(page, 164)
                     pledge = page.evaluate("()=>[...document.querySelectorAll('[role=dialog][data-native-dialog-id=\"164\"] [data-native-control-id]')].map(e=>e.textContent)")
                     assert any(f'I promise to give {NAME}, my' in line for line in pledge) and any(f'{NAME} the ' in line for line in pledge), pledge
                     page.locator('[role=dialog][data-native-dialog-id="164"] [data-native-control-id="1"]').click()
@@ -177,7 +188,8 @@ def adopt(browser, origin, breed, stray, worker=False):
         # The saved descriptor slots name exactly the worn garments.
         assert sorted(s['file'] for s in editor['clothing']) == sorted(r['file'] for r in clothing['flat'] + clothing['added']), (editor, clothing)
         assert not errors, errors
-        return {'breed': breed, 'stray': stray is not None, 'steered': native(page, "(R,C,G)=>G.steeredStray??null"),
+        later = after(page, poll, tick, clothing) if after else None
+        return {'after': later, 'breed': breed, 'stray': stray is not None, 'steered': native(page, "(R,C,G)=>G.steeredStray??null"),
                 'slotsBeforeAdoptNow': before, 'clothing': {'flat': [{'file': r['file'], 'textures': r['textures'], 'balls': len(r['balls'])} for r in clothing['flat']],
                              'added': [r['file'] for r in clothing['added']]},
                 'namingHeadings': dialogs, 'declined': declined, 'result': result,
@@ -209,7 +221,12 @@ def main():
             browser = p.chromium.launch(channel='msedge', headless=True)
             try:
                 for breed, stray in cases:
-                    print(json.dumps(adopt(browser, origin, breed, stray, args.worker)), flush=True)
+                    for attempt in range(4):
+                        try:
+                            print(json.dumps(adopt(browser, origin, breed, stray, args.worker)), flush=True); break
+                        except StrayRace:
+                            if attempt == 3: raise
+                            print(json.dumps({'breed': breed, 'strayRace': attempt + 1}), flush=True)
             finally:
                 browser.close()
     finally:

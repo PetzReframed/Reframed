@@ -44,9 +44,12 @@ class NativeHeapRecordState extends NativeRuntimeView {
   #state; backing;
   constructor(state, backing) { super(); this.#state = state; this.backing = backing; Object.defineProperty(this, STATE, { value: state }); }
   static direct(value) { return typeof value === "object" && value !== null && #state in value ? value.#state : undefined; }
+  // A direct record's STATE property is fixed (non-writable and
+  // non-configurable) and equals its #state, so one property lookup serves
+  // every receiver. Field accessors see records of many shapes, where the
+  // private brand check and load cost about twice as much as this lookup.
   static of(value) {
     if (typeof value === "object" && value !== null) {
-      if (#state in value) return value.#state;
       const state = value[STATE];
       if (state !== undefined) return state;
     }
@@ -101,8 +104,11 @@ function write(s, relative, kind, value) {
   } else s.data.setInt32(absolute, value, true);
 }
 // Generic field access: the owner check precedes width and range checks.
+// A heap base allocation's access only checks its lifetime flag (life), so
+// it is called only once that flag is set, to raise the same failure.
 function access(s, property, relative, flag) {
-  s.access();
+  const life = s.life;
+  if (life === null || life.freed) s.access();
   const kind = kindOf(s.layout, relative, flag);
   if (relative + (kind & 7) > s.layout.length) fail(`allocated ${String(property)} backing`);
   return kind;
@@ -218,9 +224,9 @@ export function createNativeHeapRecordViews(memory, allocation) {
     if (offset < 0 || length < 0 || offset + length > backing.length) fail("allocated receiver backing");
     if (cache.has(offset)) return cache.get(offset);
     const layout = layoutFor(length, bytes, words, unsigned);
-    const value = createRecord({ layout, offset, access, data, backing, memory, pointers, pureAccess, base: heapBase }, backing.subarray(offset, offset + length), fudgerAliases ? FudgerAliasRecord : NativeHeapRecord);
+    const value = createRecord({ layout, offset, access, life: heapBase ? heapBase.life : null, data, backing, memory, pointers, pureAccess, base: heapBase }, backing.subarray(offset, offset + length), fudgerAliases ? FudgerAliasRecord : NativeHeapRecord);
     cache.set(offset, value);
-    if (heapBase && memory.bindView === heapBase.bindView) heapBase.attach(value); else memory.bindView(value, allocation);
+    if (heapBase && memory.bindView === heapBase.bindView) heapBase.attach(value); else memory.bindView(value, interiorOwners.get(allocation) ?? allocation);
     return value;
   }
   // Binding an embedded view must not overwrite the native bytes at its start.
@@ -388,6 +394,43 @@ export function createNativeUpdateInterfaceStorage(memory, allocation) {
   views.set(allocation, value); return value;
 }
 
+// Interior actors: an object whose AlpoSprite part sits inside its allocation,
+// such as a garment's ToySprite at +0x20 behind its Clot base (Sprite_Clot_Flat
+// 496bb0). The actor is projected over the interior bytes, its views bind to
+// the allocation, its backing gives it its own pointer token (offset +0x20) and
+// heap.bytes(actor) its own bytes. Rebuilding an actor from the allocation
+// (createNativeActorStorage(memory, memory.owner(x))) returns the interior
+// actor. Record views of the allocation itself are unchanged.
+const interiorOwners = new WeakMap();
+export function createNativeInteriorActorStorage(memory, allocation, offset, length, kind = "alpo") {
+  if (memory.owner(allocation) !== allocation) fail("base allocation for an interior actor");
+  if (views.has(allocation)) return views.get(allocation);
+  const inner = memory.bytes(allocation, offset, length);
+  interiorOwners.set(inner, allocation);
+  const actor = createNativeActorStorage(memory, inner, kind);
+  Object.defineProperty(actor, "backing", { value: inner });
+  interiorOwners.set(actor, allocation); //record views of the actor itself bind to the allocation too
+  memory.token(actor);
+  views.set(allocation, actor);
+  return actor;
+}
+// Record views of an actor's own storage: its allocation for an ordinary actor
+// (exactly createNativeHeapRecordViews(memory, memory.owner(actor))), its
+// interior bytes for an interior actor, so actor offsets stay actor offsets.
+export function nativeActorRecordViews(memory, actor) {
+  const inner = actor?.backing;
+  return createNativeHeapRecordViews(memory, inner instanceof Uint8Array && interiorOwners.has(inner) ? inner : memory.owner(actor));
+}
+// The interior actor projected over part of allocation, or null.
+export function nativeInteriorActor(allocation) {
+  const actor = views.get(allocation);
+  return actor !== undefined && interiorOwners.get(actor.backing) === allocation ? actor : null;
+}
+// The byte offset of an interior actor inside its allocation, or 0.
+export function nativeInteriorActorOffset(actor) {
+  const inner = actor?.backing;
+  return inner instanceof Uint8Array && interiorOwners.has(inner) ? inner.byteOffset - interiorOwners.get(inner).byteOffset : 0;
+}
 export function createNativeActorStorage(memory, allocation, kind = "alpo") {
   if (views.has(allocation)) return views.get(allocation);
   const lengths = { sprite: 0x1d8, script: 0x343c, alpo: 0x3c6c, utility: 0x3c6c, door: 0x3ca4, pet: 0x4be4 };
@@ -423,7 +466,7 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
     unsigned: kind === "pet" ? [0x3d38, 0x3d3c] : [], [FUDGER_ALIASES]: kind !== "sprite" });
   const actor = { execution, fudgers: {}, stackReset: {} };
   embed(execution, "field2c", backing.subarray(0x2c, 0x130));
-  memory.bindView(actor, allocation);
+  memory.bindView(actor, interiorOwners.get(allocation) ?? allocation);
   const alias = (owner, property, target, targetProperty) => Object.defineProperty(owner, property, {
     configurable: true, enumerable: true, get: () => target[targetProperty], set: value => { target[targetProperty] = value; },
   });

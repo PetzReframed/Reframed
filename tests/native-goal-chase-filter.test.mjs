@@ -43,3 +43,13 @@ test('all32 original breed240 bindings include B+W Shorthair and retain canonica
  for(const row of NATIVE_BREED_STARTUP_EVIDENCE){const bytes=new Uint8Array(await readFile(join(process.env.PETZ_GAME_DIR,'Resource',row.name.endsWith('.cat')?'Catz':'Dogz',row.name))),startup=await createNativeBreedStartupValues({},bytes,{}),table=startup.vtable;assert.equal(api.child(null,table,0x240),0,row.name);assert.throws(()=>api.child(null,{...table},0x240),/invokeUnknownNativeGoalCandidateOwnerVirtual/);count++;}
  assert.equal(count,32);
 });
+test('Pet +8cc reached from the runaway alert runs 57d620: a dog pushes the layered action, a cat does nothing',()=>{
+ for(const [adjective,pushes] of [[0,[[0x5b1,-1,1,0,-1]]],[1,[]]]){
+  const table={address:0x5b88c0},actor={execution:{field0:table}},seen=[],pushed=[];let reads=0;
+  // The first lookup is the entry into state65's real 57d620 body; its own +18c(1) and +b8 calls then go to the hook.
+  const hook=(a,t,slot,...args)=>{seen.push(slot);assert.equal(a,actor);if(slot===0x18c){assert.deepEqual(args,[1]);return adjective;}if(slot===0xb8){pushed.push(args);return;}throw Error('unexpected '+slot);};
+  const world={get invokeNativeState65Virtual(){return reads++===0?undefined:hook;}};
+  assert.equal(createNativeGoalChaseFilter(world).child(actor,table,0x8cc,0x5b1,1,0),undefined);
+  assert.deepEqual(seen,adjective?[0x18c]:[0x18c,0xb8]);assert.deepEqual(pushed,pushes);
+ }
+});

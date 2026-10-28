@@ -330,6 +330,16 @@ for (const selection of [1, 2]) {
       [selection === 1 ? "eyesClosed" : "eyesPleased"]]);
   });
 }
+test("mode-three random gaze without a host reaches Pet+3a8 LookRandom 4b7330", () => {
+  // Scene soak: the petting stroke reached this branch with no lookAtRandomPoint boundary.
+  const f = fixture({ mask: 0, mode: 3, species: 1 });
+  delete f.world.lookAtRandomPoint;
+  f.globals.flag2da = 1; f.globals.field2cc.field1c = Math.fround(.6);
+  randoms(f, [0, 4, 0, 4, 0, 4, 396]);
+  // The fixture's actor is not heap-backed, so LookRandom's first act (its shared-actor check) stops it.
+  assert.throws(() => f.states.executePetting(0, 0), /^Error: Native random gaze requires shared actor\.$/);
+  assert.deepEqual(f.calls, [["pop"], ["mapAndPlayPetSound", 52]]);
+});
 test("ongoing newborn, cat-mode-four and already-purring branches do not share invented probabilities", () => {
   for (const [options, words, expected] of [
     [{ newborn: true }, [0, 4, 396], ["mapAndPlayPetSound", 14]],

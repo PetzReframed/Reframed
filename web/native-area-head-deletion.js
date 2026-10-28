@@ -13,11 +13,31 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 import {nativeKitchenTables} from './native-kitchen-construction.js';
 import {nativeArabiaTables} from './native-arabia-construction.js';
 import {nativeBackYardTables} from './native-back-yard-construction.js';
+import {nativeAsianTempleTables} from './native-asian-temple-construction.js';
+import {nativeFantasyCastleTables} from './native-fantasy-castle-construction.js';
+import {nativeBeachTables} from './native-beach-construction.js';
+import {nativeSalonTables} from './native-salon-construction.js';
+import {nativeHauntedMansionTables} from './native-haunted-mansion-construction.js';
+import {createNativeSalonProps} from './native-salon-props.js';
+import {nativeSouthSeasTables} from './native-south-seas-construction.js';
 // Scene modules' deleting heads (head table +8): Kitchen.env 10003580 -> 10002440,
 // Arabia.env 10002760 -> 10001230 (10001270 unlinks the toy link +c98 and the host
 // link +c6c), Back Yard.env 100043a0 -> 10001a70 (10001ab0 unlinks the host link
-// +cb8); each then runs ~DownloadArea 4afee0, the head and, with bit 0, PetzDelete.
-const SCENES=Object.freeze({'Area/Kitchen.env':[nativeKitchenTables,0xcb4,[]],'Area/Arabia.env':[nativeArabiaTables,0xca8,[0xc98,0xc6c]],'Area/Back Yard.env':[nativeBackYardTables,0xcf4,[0xcb8]]});
+// +cb8), AsianTemple.env 10002d90 -> 10001ef0 (10001f30 deletes the weather sprites
+// +c88, +c8c and +c90 through slot 0, then unlinks the host link +c6c), Fantasy Castle.env
+// 100031e0 -> 100022d0 (10002310 deletes the spell book +c6c through slot 0, then unlinks
+// the toy link +c8c and the host link +c70), Beach.env 100044c0 -> 10002790 (100027d0 unlinks the
+// toy link +c6c); each then runs
+// ~DownloadArea 4afee0, the head and, with bit 0, PetzDelete. The fourth element lists
+// the owned sprites a destructor deletes first.
+// Salon.env 10005860 -> 100043f0 (10004430 deletes Snow +c84, Rain +c88, the cloud +c8c, the
+// Sprite_Shower +c90 (its parts, then PetzDelete), the Sponge +c6c and Towel +c70, then g_CClo,
+// which it clears; no links).
+// South Seas.env 10003360 -> 10001670 (100016b0 unlinks the toy link +c90 and the host link +c6c; the ship
+// +c8c is left to KillTempAlpo).
+// Haunted Mansion.env 10004050 -> 10003330 (10003370 deletes the clock +c6c, the eyes +c74, MrBonez
+// +21c and the bat +c70 through slot 0; no links).
+const SCENES=Object.freeze({'Area/Haunted Mansion.env':[nativeHauntedMansionTables,0xc80,[],[0xc6c,0xc74,0x21c,0xc70]],'Area/Salon.env':[nativeSalonTables,0xc94,[],[0xc84,0xc88,0xc8c,0xc90,0xc6c,0xc70]],'Area/Beach.env':[nativeBeachTables,0xca8,[0xc6c]],'Area/South Seas.env':[nativeSouthSeasTables,0xca0,[0xc90,0xc6c]],'Area/Fantasy Castle.env':[nativeFantasyCastleTables,0xc9c,[0xc8c,0xc70],[0xc6c]],'Area/AsianTemple.env':[nativeAsianTempleTables,0xc94,[0xc6c],[0xc88,0xc8c,0xc90]],'Area/Kitchen.env':[nativeKitchenTables,0xcb4,[]],'Area/Arabia.env':[nativeArabiaTables,0xca8,[0xc98,0xc6c]],'Area/Back Yard.env':[nativeBackYardTables,0xcf4,[0xcb8]]});
 // Original deleting head thunks preserve the complete allocation separately
 // from secondary+ae8 destructor receivers. Unknown heads remain explicit.
 export function createNativeAreaHeadDeletion(world){
@@ -41,7 +61,7 @@ export function createNativeAreaHeadDeletion(world){
   const module=table?.module;if(module?.container==='Area/Family Room.env'){const tables=nativeFamilyRoomTables(module);if(table===tables.head)return{type:'family',offset:0xc80,tables};}
   if(module?.container==='Area/Adoption Center.env'){const tables=nativeAdoptionAreaTables(module);if(table===tables.head)return{type:'adoption',offset:0xc78,tables};}
   if(module?.container==='Area/Nursery.env'){const tables=nativeNurseryTables(module);if(table===tables.head)return{type:'nursery',offset:0xc78,tables};}
-  const scene=SCENES[module?.container];if(scene){const tables=scene[0](module);if(table===tables.head)return{type:'scene',offset:scene[1],links:scene[2],tables};}
+  const scene=SCENES[module?.container];if(scene){const tables=scene[0](module);if(table===tables.head)return{type:'scene',offset:scene[1],links:scene[2],owned:scene[3]??[],tables};}
   if(module?.container==='Area/Editor.env'){const tables=nativeEditorAreaTables(module);if(table===tables.head)return{type:'editor',offset:0x1020,tables};}
   return null;
  }
@@ -60,7 +80,7 @@ export function createNativeAreaHeadDeletion(world){
   if(definition.type==='nursery')return createNativeNurseryDestruction(world).deleteArea(area,flags,definition.tables.root);
   if(definition.type==='editor'){if(world.destroyNativeEditorArea1000b610===undefined)createNativeEditorAreaDestruction(world).destroy(area,definition.tables.root);else call('destroyNativeEditorArea1000b610',area);}
   else if(definition.type==='family'||definition.type==='adoption')derived(area,definition);
-  else if(definition.type==='scene'){for(const offset of definition.links){const link=area['field'+offset.toString(16)];link.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;if(link.field4!==link){link.field4.field8=link.field8;link.field8.field4=link.field4;link.field8=link;link.field4=link;}}download(area);}
+  else if(definition.type==='scene'){for(const offset of definition.owned){const key='field'+offset.toString(16),target=area[key];if(!nil(target)){if(definition.tables.shower&&target.field0===definition.tables.shower){createNativeSalonProps(world).destroyShower(target);call('freeNativePetConstruction',nativeRuntimeMemoryFor(target).owner(target));}else owned(target);area[key]=null;}}if(definition.tables.closet){const closet=world.global66ab98;if(!nil(closet))owned(closet);world.global66ab98=null;}for(const offset of definition.links){const link=area['field'+offset.toString(16)];link.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;if(link.field4!==link){link.field4.field8=link.field8;link.field8.field4=link.field4;link.field8=link;link.field4=link;}}download(area);}
   else if(definition.type==='download')download(area);
   else{if(definition.type==='special'){const reference=area.fieldae8;reference.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(reference);}base(area);}
   headDestroy(head);if(Number(flags)&1)call('freeNativePetConstruction',owner);return area;

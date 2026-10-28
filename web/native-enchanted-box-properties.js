@@ -1,5 +1,5 @@
 import {createNativeEnchantedBoxBehaviorRegistration,nativeEnchantedBoxBehaviorTables} from './native-enchanted-box-behavior-registration.js';
-import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {isNativeEnchantedBoxTable,isNativeHauntedBoxTable} from './native-enchanted-box-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
@@ -17,13 +17,14 @@ export function createNativeEnchantedBoxProperties(world){
    if(slot===0x1ac)return geometry(actor,...args);if(slot===0x2e4)return initialize(actor,...args);if(slot===0x2e8)return;
   }return call('invokeUnknownNativeEnchantedBoxPropertiesVirtual',actor,table,slot,...args);
  }
- //18f0..1b6b: register the original module Plan, State and Goal descriptors.
+ //18f0..1b6b: register the original module Plan, State and Goal descriptors. The Haunted Box's
+ //+2e4 10001da0 is the same body with its frame group 'hauntedboxclosedstill' for 'RestA'.
  function initialize(actor,first,_second){
   const s=actor.execution,h=nativeRuntimeMemoryFor(actor),bytes=call('getNativeEnchantedBoxPropertiesStackBytes',actor,68);if(!(bytes instanceof Uint8Array)||bytes.length!==68)throw Error('Native Enchanted Box properties requires68 automatic bytes.');const raw=h.registerStackStorage(bytes),child=(slot,...args)=>invoke(actor,s.field0,slot,...args),behavior=createNativeEnchantedBoxBehaviorRegistration(world),module=s.field0.module,tables=nativeEnchantedBoxBehaviorTables(module);let stage=-1,target;
   const register=(kind,value,library)=>world.registerNativeEnchantedBoxBehavior===undefined?behavior.register(kind,value,library):call('registerNativeEnchantedBoxBehavior',kind,value,library);
   try{
    if(Number(first)&255){child(0x190,2,78);child(0x190,6,0);child(0x190,7,13);const random=world.nextRandom;if(typeof random!=='function')throw Error('Native Enchanted Box properties requires shared rand.');for(const [index,mod,base]of [[8,11,50],[9,11,50],[10,5,32],[19,11,20],[26,11,20],[27,11,75]]){const table=s.field0,value=((random.call(world)>>2)%mod)+base;invoke(actor,table,0x190,index,value);}}
-   const firstFilm=s.field3c24,find=world.getNativeEnchantedBoxCommentIndex??frames.find;const firstIndex=find.call(world,firstFilm,'RestA'),same=s.field3c24;s.field3cb8=word(firstIndex);const index=find.call(world,same,'RestA');s.field3cc0=world.getNativeEnchantedBoxCommentCount===undefined?frames.count(same,index):call('getNativeEnchantedBoxCommentCount',same,index);
+   const group=isNativeHauntedBoxTable(s.field0)?'hauntedboxclosedstill':'RestA',firstFilm=s.field3c24,find=world.getNativeEnchantedBoxCommentIndex??frames.find;const firstIndex=find.call(world,firstFilm,group),same=s.field3c24;s.field3cb8=word(firstIndex);const index=find.call(world,same,group);s.field3cc0=world.getNativeEnchantedBoxCommentCount===undefined?frames.count(same,index):call('getNativeEnchantedBoxCommentCount',same,index);
    h.bytes(actor,0x3c70,32).fill(0);const planLibrary=s.field4;target=behavior.project(h.bytes(raw,0,24),'plan');s.field3cc4=0;s.field3cc8=0;behavior.construct(target,'plan',0x70,behavior.globals(module,h).planName,0x44454620);target.field0=tables.plan;stage=0;s.field3c68=register('plan',target,planLibrary);stage=-1;target.field0=tables.plan;behavior.destroy(target,'plan');
    const stateLibrary=s.field4;target=behavior.project(h.bytes(raw,0,20),'state');behavior.construct(target,'state',0x61fd,0x44454620);target.field0=tables.state;stage=1;const stateIndex=register('state',target,stateLibrary),temporaryLibrary=target.field4;s.field3c6c=stateIndex;stage=-1;target.field0={address:0x5b9cc0};if(temporaryLibrary!==null&&temporaryLibrary!==0)call('deleteRawMemoryLibrary',temporaryLibrary,1);
    const name=behavior.globals(module,h).field8144,goalLibrary=s.field4;target=behavior.project(h.bytes(raw,24,44),'goal');behavior.construct(target,'goal',0x4e93,name,1,0x44454620);target.field18=1;target.field0=tables.goal;stage=2;register('goal',target,goalLibrary);stage=-1;target.field0=tables.goal;behavior.destroy(target,'goal');h.releaseStackStorage(raw);

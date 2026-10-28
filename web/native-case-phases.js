@@ -70,12 +70,12 @@ export function createNativeCasePhases(world,updateScenePhase){
  // Inventory selection4e19ff/4e1a15 __RTDynamicCast: every built toy class
  // (Sprite_Ball/Chew/Toss/Bowl/TBox/Trea/Cloc/Pill/Post/Brus, ToySprite3D
  // Milk/Bone/Stic/Tugs and the module Sprite_Ball_* leaves) derives from
- // ToySprite and XDownload, and none from Sprite_Seed.
+ // ToySprite and XDownload; only the seed boxes' Sprite_Seed (selector 1) is a Sprite_Seed.
  const builtToy=table=>nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table);
  function castInventory(value,from,to){
   if(world.castNativeCaseInventoryDownload!==undefined)return call('castNativeCaseInventoryDownload',value,from,to);
   if(value===null||value===0)return null;
-  if(builtToy(value.execution?.field0)){if(from==='XDownload'&&to==='ToySprite')return value;if(from==='ToySprite'&&to==='Sprite_Seed')return null;}
+  if(builtToy(value.execution?.field0)){if(from==='XDownload'&&to==='ToySprite')return value;if(from==='ToySprite'&&to==='Sprite_Seed')return nativeFamilyRoomToyKind(value.execution.field0)==='seed'?value:null;}
   return call('castNativeCaseInventoryDownload',value,from,to);
  }
  // 4e1a5b..4e1a8d reach the selected toy's +2d8 (InitToy4eb890), +220 and

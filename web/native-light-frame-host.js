@@ -1,4 +1,5 @@
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
+import {createNativeGarmentSprite,isNativeGarmentSlot} from './native-garment-sprite.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativeFrameConstraints} from './native-frame-constraints.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
@@ -13,6 +14,7 @@ import {createNativeFrameUpdateVirtuals} from './native-frame-update-virtuals.js
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {copyNativeBallStateRaw} from './native-frame-reference.js';
 import {createNativeLightFrameUpdate} from './native-light-frame-update.js';
+import {isNativeHauntedBoxTable} from './native-enchanted-box-construction.js';
 // Alpo hold4a8180/4a82b0 and ScriptSprite hold47f110. Verified Milk/Bone,
 // Pillow/Brush and Pet hold children dispatch here; unknown classes remain explicit.
 export function createNativeLightFrameHost(world){
@@ -39,7 +41,7 @@ export function createNativeLightFrameHost(world){
   if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&(slot===0x28||slot===0x34))return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
-  if(!pet&&!mouse&&!nativeStarterToyKind(table)&&!nativeAdoptionBallKind(table)&&!['pillow','brush','bowl','tbox','snkb','glmp','bask','shel','treat','food','crumb','hotc','spra','mist','musicbox'].includes(nativeFamilyRoomToyKind(table)))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
+  if(!pet&&!mouse&&!nativeStarterToyKind(table)&&!nativeAdoptionBallKind(table)&&!['pillow','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))&&!isNativeHauntedBoxTable(table))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
   const s=actor.execution;
   if((pet||mouse)&&slot===0x10)return Number(pet);
   if(pet&&slot===0xe8)return createNativeFrameConstraints(world).invoke(actor,table,slot,...args);
@@ -48,6 +50,7 @@ export function createNativeLightFrameHost(world){
   if(slot===0x3c)return hold(actor,...args);if(slot===0x40)return setHold(actor,...args);
   if(slot===0x28||slot===0x34)return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
   if(slot===0x18c)return s[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];
+  if(slot===0x204&&isNativeGarmentSlot(table,slot))return createNativeGarmentSprite(world).invoke(actor,table,slot,...args); //496cc0 or the host garments' 100013d0
   if(slot===0x204)return point(args[0],{x:128,y:90});
   if(slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);
   if(slot===0x208)return createNativeAlpoDrawPoint(actor,world).clip();

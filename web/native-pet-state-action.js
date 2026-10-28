@@ -17,6 +17,9 @@ import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
 import {createNativePetAlertActions} from './native-pet-alert-actions.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
+import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
+import {createNativeToyUse} from './native-toy-use.js';
+import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativePetActionMapping} from './native-pet-action-mapping.js';
 import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
@@ -50,6 +53,7 @@ import {createNativePetGoalNotification} from './native-pet-goal-notification.js
 import {createNativeGoalTokens} from './native-petting-cleanup.js';
 import {createNativeGoalInsertion} from './native-goal-insertion.js';
 import {constructNativeSpriteReference} from './native-reference-link.js';
+import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 //State1 descriptor5be0f8,504250..504d6a. Recovered entry/exit, ordinary
 //playback and common completion; nontrivial event branches remain explicit.
 //State12 descriptor5bf120,527cd0..5285a0 is the same body with a smaller frame
@@ -66,6 +70,12 @@ export function createNativePetStateAction(world){
     if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(owner,table,slot,...args);
     if([0x2a8,0x274].includes(slot)&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeFamilyRoomToyPhases(world).virtual(owner,table,slot,...args);
     if([0x2a8,0x274].includes(slot)&&isNativeCaseTable(table))return createNativeCasePhases(world).root(owner,table,slot,...args);
+    if(slot===0x2a8&&(isNativeUtilitySpriteTable(table)||table?.address===0x5bbe20)){ //Sprite_Util keeps PlayFoleySound 4a8ce0 (with GetAdjValue 4206c0 and 4a9320)
+     const util=(a,t,o,...r)=>o===0x18c?a.execution['field'+(0x3ac4+Math.imul(r[0],4)).toString(16)]:o===0x2ac?createNativeAlpoEventSound(world,util).surface(a):call('invokeUnknownNativePetActionStateVirtual',a,t,o,...r);
+     return createNativeAlpoEventSound(world,util).handle(owner,...args);}
+    if([0x280,0x288,0x274].includes(slot)&&(isNativeUtilitySpriteTable(table)||table?.address===0x5bbe20)){ //Sprite_Util (the Back Yard's DistantDog) keeps AlpoSprite SetSpeed 420b60, SetAngle 420b80 and SetUsed 4a88f0
+     if(slot===0x274)return createNativeToyUse(world,(a,t,s,...rest)=>s===0x220?setNativeAlpoHolder(a,world,...rest):call('invokeUnknownNativePetActionStateVirtual',a,t,s,...rest)).use(owner,...args);
+     const b=nativeRuntimeMemoryFor(owner).bytes(owner);new DataView(b.buffer,b.byteOffset,b.byteLength).setFloat64(slot===0x280?0x3bd0:0x3bd8,args[0],true);return args[0];}
     if([0x280,0x288].includes(slot)&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativePetPickupAttachment(world).invoke(owner,table,slot,...args); //AlpoSprite::SetSpeed 420b60 / SetAngle 420b80
     if([0x2a8,0x274].includes(slot)&&(nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativeToyUpdateVirtuals(world)(owner,table,slot,...args); //each module's +2a8 (or PlayFoleySound 4a8ce0) and +274 (SetUsed 4a88f0, Sprite_Chew 495aa0 or the Plush body)
     if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);

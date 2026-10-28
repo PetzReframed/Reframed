@@ -116,7 +116,12 @@ export function createNativeSurfaceLine(world){
  }
  function draw(surface,pen){
   const memory=nativeRuntimeMemoryFor(surface);if(!memory)fail('shared surface');const raw=call('getNativeSurfaceLineStackBytes',0x94);if(!(raw instanceof Uint8Array)||raw.length!==0x94)fail('explicit148-byte stack');
-  const stack=memory.registerStackStorage(raw),views=createNativeHeapRecordViews(memory,stack);
+  return registered(surface,pen,memory,memory.registerStackStorage(raw));
+ }
+ // draw after its automatic bytes are registered; also the checked
+ // continuation of the Ballz drawing kernel (native-ballz-draw-kernel.js).
+ function registered(surface,pen,memory,stack){
+  const views=createNativeHeapRecordViews(memory,stack);
   const S=nativeDrawRecordSpan(surface,0x1c),P=nativeDrawRecordSpan(pen,0x3c),Q=nativeDrawRecordSpan(stack,0x94);
   if(S&&P&&Q)return drawSpans(surface,pen,memory,stack,views,S,P,Q);
   const polygon=views.record(0x34,0x34),out=views.record(0x74,16),out2=views.record(0x84,16),s=record(surface,0x1c),p=record(pen,0x3c,[0x10]);
@@ -180,7 +185,7 @@ export function createNativeSurfaceLine(world){
   }
   virtual(surface,8);finish();
  }
- return {draw,hostServices:{drawNativeSurfaceLine4684a0:draw}};
+ return {draw,registered,hostServices:{drawNativeSurfaceLine4684a0:draw}};
 }
 
 

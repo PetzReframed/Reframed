@@ -1,11 +1,12 @@
 import {createNativeEnchantedBoxProperties} from './native-enchanted-box-properties.js';
-import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {createNativeGarmentSprite,isNativeGarmentSlot} from './native-garment-sprite.js';
+import {isNativeEnchantedBoxTable,isNativeHauntedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeEnchantedBoxInitialization} from './native-enchanted-box-initialization.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable,createNativeFamilyRoomPictureFrame} from './native-family-room-picture-frame.js';
 import {createNativeFamilyRoomToyInitialization} from './native-family-room-toy-initialization.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,nativeActorRecordViews} from './native-actor-storage.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {createNativeAlpoInitialization} from './native-alpo-initialization.js';
 import {createNativeResourceLibrary} from './native-resource-library.js';
@@ -19,6 +20,7 @@ import {createNativeFudgerControls} from './native-fudger-controls.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {createNativeAdoptionBallInitialization} from './native-adoption-ball-initialization.js';
 import {nativeLoadInfoStorage} from './native-breed-load-info.js';
+import {createNativeHauntedBox} from './native-haunted-box.js';
 const moduleNames=new WeakMap();
 // Module static0x3064: the name each module's +2e4 passes to EdibleSprite::Init3D.
 // Module +2e4 adjective rows [index, base, divisor]: divisor0 writes base, otherwise
@@ -48,8 +50,9 @@ export function createNativeAdoptionStarterToyInitialization(world){
  }
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeStarterToyVirtual!==undefined)return call('invokeNativeStarterToyVirtual',actor,table,slot,...args);
+  if(isNativeGarmentSlot(table,slot))return createNativeGarmentSprite(world).invoke(actor,table,slot,...args); //Sprite_Clot_Flat InitToy 496e40 and its module's +2e4
   const box=isNativeEnchantedBoxTable(table),family=nativeFamilyRoomToyKind(table),picture=isNativePictureFrameTable(table),kind=nativeStarterToyKind(table),ball=nativeAdoptionBallKind(table);if(!box&&!kind&&!ball&&!family&&!picture)return call('invokeUnknownNativeStarterToyVirtual',actor,table,slot,...args);
-  if(box&&slot===0x2e0)return createNativeEnchantedBoxInitialization(world).initialize(actor);
+  if(box&&slot===0x2e0)return isNativeHauntedBoxTable(table)?createNativeHauntedBox(world).initialize(actor):createNativeEnchantedBoxInitialization(world).initialize(actor); //Haunted Box 100019e0
   if(box&&[0x2e4,0x1ac,0x2e8].includes(slot))return createNativeEnchantedBoxProperties(world).invoke(actor,table,slot,...args);
   if(slot===4)return download(actor,...args);
   if(slot===0x2d8)return initialize(actor,...args);
@@ -71,7 +74,7 @@ export function createNativeAdoptionStarterToyInitialization(world){
   if(slot===0x330&&kind)return kind==='milk'?invoke(actor,state(actor).field0,0x324):random()%17-8;
   if((slot===0x32c||slot===0x328)&&kind){
    if(kind==='stick'&&(Number(args[0])&255))return random()%17-8; //Stick4a3d80
-   if(kind==='milk'||kind==='dirt'||kind==='tug'||kind==='autoroll'||(Number(args[0])&255))return 0; //Milk/Dirt/Tugs and ToySprite3D (Auto-Rolling Ball) 4a5b50 return0
+   if(kind==='milk'||kind==='dirt'||kind==='tug'||kind==='autoroll'||kind==='clotmore'||(Number(args[0])&255))return 0; //Milk/Dirt/Tugs and ToySprite3D (Auto-Rolling Ball, Sprite_Clot_More) 4a5b50 return0
    const choose=random()%2,value=random()%17;
    if(choose)return value-8;
    const angle=value+120;return angle>128?angle-256:angle;
@@ -115,7 +118,7 @@ export function createNativeAdoptionStarterToyInitialization(world){
   try{strip=use('constructNativePetz5Filmstrip',(r,lib)=>films.construct(r,lib),allocation,s.field4);}catch(error){if(Number.isInteger(error?.nativeCode))call('freeNativePetConstruction',allocation);throw error;}
   s.field3c60=strip;use('loadNativePetz5Filmstrip',(owner,p)=>films.load(owner,p),strip,path);s.field3c60.field112=0;
   use('loadNativeStarterToySounds',(a,p)=>createNativeSoundStartup(a,world).load(p),actor,format('Sounds_','.txt'));
-  format('BEvent_','.txt');const member=s.field364c,views=createNativeHeapRecordViews(heap,heap.owner(actor));
+  format('BEvent_','.txt');const member=s.field364c,views=nativeActorRecordViews(heap,actor);
   use('loadNativeStarterToyBanner',(a,m,t,p,v)=>createNativeBannerLoading(world).loadNativeBreedBanner(a,m,t,p,v),actor,member,member.field0,path,views.record(0x3650,12));
  }
  function properties(actor,table,first,_second){

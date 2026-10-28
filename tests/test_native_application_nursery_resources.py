@@ -12,10 +12,10 @@ from petz import native_application_resources as resources
 class ApplicationNurseryClosureTests(unittest.TestCase):
  def fixture(self, directory, stack):
   root=Path(directory)
-  names=['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env','Area/Nursery.env','Area/Kitchen.env','Area/Arabia.env','Area/Back Yard.env','Toyz/Enchanted Box.toy','Toyz/Other.toy','Catz/Test.cat','TranslationKit.txt','TranslationKitUnicode.txt','Wallpaper/Logo.bmp']
+  names=['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env','Area/Nursery.env','Area/Kitchen.env','Area/Arabia.env','Area/Back Yard.env','Area/South Seas.env','Toyz/Enchanted Box.toy','Toyz/Other.toy','Catz/Test.cat','TranslationKit.txt','TranslationKitUnicode.txt','Wallpaper/Logo.bmp']
   for name in names:
    path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(name.encode('ascii'))
-  (root/'Dogz').mkdir()
+  (root/'Dogz').mkdir();(root/'Clothes').mkdir()
   store=SimpleNamespace(resource_root=root,breeds={'test':('cat',root/'Catz/Test.cat')})
   for name in vars(resources):
    if name.startswith('native_') and callable(getattr(resources,name)):
@@ -29,7 +29,7 @@ class ApplicationNurseryClosureTests(unittest.TestCase):
  def test_both_verified_packets_modules_and_song_join_portable_files(self):
   with TemporaryDirectory() as directory,ExitStack() as stack:
    store=self.fixture(directory,stack);payload=resources.application_startup_payload(store,fonts={'font':'existing'})
-   self.assertEqual(len(payload),28)
+   self.assertEqual(len(payload),35)  # with the asianTemple, fantasyCastle, beach, hauntedMansion, southSeas, salon and garments packets
    self.assertIn('kitchen',payload)  # Kitchen.env's data packet (native_kitchen_resource_packet)
    self.assertEqual(payload['nursery']['modules'][0]['container'],'Area/Nursery.env')
    self.assertEqual(payload['enchantedBox']['modules'][0]['container'],'Toyz/Enchanted Box.toy')

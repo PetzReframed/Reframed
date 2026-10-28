@@ -127,10 +127,10 @@ export function createNativeOberonInitialization(world){
   const heap=nativeRuntimeMemoryFor(download);
   if(heap&&isNativeDownloadAreaDownloadTable(download.field0)){
    const owner=heap.owner(download),offset=heap.bytes(download).byteOffset-owner.byteOffset;
-   const layout=isNativeNurseryDownloadTable(download.field0)&&owner.length===0xc84?'nursery':({[0xc78]:'download',[0xc84]:'adoption',[0xc8c]:'familyRoom',[0xcc0]:'kitchen',[0xcb4]:'arabia',[0xd00]:'backYard',[0x102c]:'editor'})[owner.length];
+   const layout=isNativeNurseryDownloadTable(download.field0)&&owner.length===0xc84?'nursery':({[0xc78]:'download',[0xc84]:'adoption',[0xc8c]:download.field0?.module?.container==='Area/Haunted Mansion.env'?'hauntedMansion':'familyRoom',[0xcc0]:'kitchen',[0xcb4]:'arabia',[0xd00]:'backYard',[0xca0]:download.field0?.module?.container==='Area/Salon.env'?'salon':'asianTemple',[0xca8]:'fantasyCastle',[0xcac]:'southSeas',[0x102c]:'editor'})[owner.length];
    if(offset===0xae8&&layout){
     const area=createNativeAreaStorage(heap,owner,layout),table=area.field0;
-    if((layout==='download'&&table===NATIVE_DOWNLOAD_AREA_TABLES.root)||(layout==='adoption'&&isNativeAdoptionAreaTable(table))||(layout==='familyRoom'&&isNativeFamilyRoomAreaTable(table))||(layout==='nursery'&&isNativeNurseryAreaTable(table))||((layout==='kitchen'||layout==='arabia'||layout==='backYard')&&isNativeSceneAreaTable(table))||(layout==='editor'&&isNativeEditorAreaTable(table)))return area;
+    if((layout==='download'&&table===NATIVE_DOWNLOAD_AREA_TABLES.root)||(layout==='adoption'&&isNativeAdoptionAreaTable(table))||(layout==='familyRoom'&&isNativeFamilyRoomAreaTable(table))||(layout==='nursery'&&isNativeNurseryAreaTable(table))||((layout==='kitchen'||layout==='arabia'||layout==='backYard'||layout==='asianTemple'||layout==='fantasyCastle'||layout==='salon'||layout==='hauntedMansion'||layout==='southSeas')&&isNativeSceneAreaTable(table))||(layout==='editor'&&isNativeEditorAreaTable(table)))return area;
    }
   }
   return call('castUnknownNativeOberonDownloadArea',download,'XDownload','Area');

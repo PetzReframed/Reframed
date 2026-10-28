@@ -10,9 +10,13 @@ export function nativeMemoryStorage(receiver) {
   if (!heap || installed.has(receiver)) return receiver;
   const backing = heap.bytes(receiver);
   if (backing.byteLength < 32) throw new Error("Native XMemory storage requires 32 allocated bytes.");
+  // bytes(receiver) is checked on every access; a DataView is made only
+  // when it returns a different byte view than last time.
+  let viewed = null, view = null;
   const data = () => {
     const bytes = heap.bytes(receiver);
-    return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (bytes !== viewed) { view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); viewed = bytes; }
+    return view;
   };
   for (const [name, offset, kind] of [["field0",0,"word"],["field4",4,"pointer"],
     ["field8",8,"word"],["fieldc",12,"word"],["field10",16,"byte"],

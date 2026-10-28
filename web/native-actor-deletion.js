@@ -1,4 +1,5 @@
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
+import {createNativeGarmentSprite,isNativeGarmentSlot} from './native-garment-sprite.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {createNativeKitchenProp} from './native-kitchen-props.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
@@ -39,6 +40,7 @@ export function createNativeActorDeletion(world){
  function* invokeTask(actor,table,slot,flags){
   if(slot===0){
    if(table===NATIVE_PET_CONSTRUCTION_VTABLES.root)return yield* createNativePetDestruction(world).deletePetTask(actor,flags);
+   if(isNativeGarmentSlot(table,0))return createNativeGarmentSprite(world).deleteActor(actor,flags); //garment module 10001540 (Flat) or 10001410 (More)
    if(nativeStarterToyKind(table)||nativeAdoptionBallKind(table))return createNativeAdoptionToyDestruction(world).deleteActor(actor,flags,table);
    if(isNativePictureFrameTable(table))return createNativeFamilyRoomPictureFrame(world).deleteActor(actor,flags,table);
    if(table===NATIVE_CASE_TABLES.root)return createNativeCaseDestruction(world).invoke(actor,table,slot,flags);

@@ -13,6 +13,7 @@ import {createNativeScriptSpriteSelection} from './native-script-sprite-selectio
 import {createNativePetRelativePoint} from './native-pet-relative-point.js';
 import {createNativePetState} from './native-pet-state.js';
 import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
+import {createNativePetLookRandom} from './native-pet-look-random.js';
 
 // StatePetting::Execute 4d4320..4d5238, tables 4d5238/4d5248;
 // StateMayEndPetting::Execute 4d5300..4d553d, table 4d5540;
@@ -84,6 +85,7 @@ export function createNativePettingStates(actor, world) {
       if(name==='getSpriteLocation')return createNativePetRelativePoint(world).getPettingRelativePoint(actor,...args);
       if(name==='getEmptySprite'&&world.global66acf8!==undefined)return world.global66acf8; //4eace0 Empty singleton accessor.
       if(name==='newState')return createNativePetState(actor,world).newState(...args);
+      if(name==='lookAtRandomPoint')return createNativePetLookRandom(world).execute(actor); //Pet+3a8 4b7330, called at 4d486b.
       const traits={mapTraitToRange:0x410,getTraitValue2:0x414,incrementTraitValue3:0x41c};
       if(Object.hasOwn(traits,name))return createNativePetStateVirtuals(world).invoke(actor,actor.execution.field0,traits[name],...args);
       const slots={lookAtUser:0x3b0,lookForward:0x3ac,eyesNormal:0x3b8,eyesClosed:0x3bc,eyesWideOpen:0x3c0,eyesSad:0x3c4,eyesPleased:0x3cc,resetEyelids:0x3b4,setHeadTracking:0xdc};

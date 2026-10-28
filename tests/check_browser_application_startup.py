@@ -103,8 +103,9 @@ def main():
                         assert status['result']['publications']>0,status
                         assert status['result']['finalDisplay']['colors']>1,status
                         assert status['result']['finalDisplay']['hash']!=status['result']['initialDisplay']['hash'],status
+                    # Edible 3D toys with their own LnZ (Milk Bottle, Bone, Stick) reset their scripts at startup.
                     resets=status['result']['scriptResets']
-                    assert {row['module'] for row in resets} == {'Toyz/Milk Bottle.toy','Toyz/Bone.toy'},resets
+                    assert {row['module'] for row in resets} == {'Toyz/Milk Bottle.toy','Toyz/Bone.toy','Toyz/Stick.toy'},resets
                     assert all(row['ownLnz'] and row['cursor']==0 and row['length']==0 and row['frame']==-2 for row in resets),resets
                     assert not requests,requests
                     print(json.dumps({'application':status['result'],'introPages':pages,'offline':True,'postLoadRequests':requests}),flush=True)

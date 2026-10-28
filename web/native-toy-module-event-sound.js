@@ -7,7 +7,7 @@ import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 // Rows are [automatic frame size, body]; play offsets are frame-relative.
 // Fish Bone and Yarn Ball publish the 4a8ce0 thunk itself.
 // Both Circus balls' 10001260 only forward their arguments to it.
-const base=new Set(['Toyz/Fish Bone.toy','Toyz/Yarn Ball.toy','Toyz/Red And Yellow Circus Ball.toy','Toyz/Striped Circus Ball.toy']);
+const base=new Set(['Toyz/Fish Bone.toy','Toyz/Yarn Ball.toy','Toyz/Red And Yellow Circus Ball.toy','Toyz/Striped Circus Ball.toy','Toyz/Hermit Crab.toy']); //the Hermit Crab's 100011e0 forwards too
 const bodies={
  'Toyz/Milk Bottle.toy':[0x3c,(event,f)=>{ //10001250, jump table events0..5
   if(event===0)return f.play(0x14,3,0);
@@ -54,6 +54,18 @@ bodies['Toyz/Green Flying Disk.toy']=bodies['Toyz/Yellow Flying Disk.toy']=[0x44
  if(event===0)return f.play(0x30,0,3);
  if(event===1){f.surface();if(f.areaType(0)===3)f.play(0x10,3,0);return;}
  if(event===6)return f.play(8,2,4);
+ return f.base();
+}];
+// Red Boomerang 10001a30 (jump table 10001bac, events 0..7): 0 a pick-up sound (0..1), 1 the
+// surface sound and, on area surface type 3, a landing (2..5), 5 the whoosh as it turns back
+// (12..13), 6 the throw (6..7), 7 a flying sound (8..9); 2..4 go to 4a8ce0. Sounds 10 and 11
+// (boom_fly05, boom_fly06) are listed but never played.
+bodies['Toyz/Red Boomerang.toy']=[0x6c,(event,f)=>{
+ if(event===0)return f.play(8,2,0);
+ if(event===1){f.surface();if(f.areaType(0)===3)f.play(0x1c,4,2);return;}
+ if(event===5)return f.play(0x58,2,12);
+ if(event===6)return f.play(0x30,2,6);
+ if(event===7)return f.play(0x44,2,8);
  return f.base();
 }];
 // Scarecrow Ragdoll10001680 (events0..5) and Unicorn100016d0 (events0..4).

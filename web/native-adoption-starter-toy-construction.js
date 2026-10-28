@@ -7,6 +7,8 @@ const table=address=>Object.freeze({address}), modules=new WeakMap(), roots=new 
 export const nativeStarterToyKind=value=>roots.get(value)??null;
 export const nativeStarterToyHostKind=value=>hosts.get(value)??null;
 export const isNativeStarterToyBannerTable=value=>banners.has(value);
+// A ToySprite3D class built elsewhere (Sprite_Clot_More 496fa0) routes its inherited slots as these toys do.
+export function registerNativeStarterToyTables(tables,kind){roots.set(tables.root,kind);hosts.set(tables.host,kind);banners.add(tables.member);}
 const definitions={
  milk:{container:'Toyz/Milk Bottle.toy',sha256:'82d67511974b7fc800da6090d969c97929a4fd4e904e17573ee047875b30c278',exe:[0x5b0e28,0x5b0df4,0x5b0de4,0x5b0dd4],vb:[0x5b1168,0x5b1160],rva:[0x24dc,0x24a8,0x2498,0x2488],moduleVb:[0x281c,0x2814]},
  bone:{container:'Toyz/Bone.toy',sha256:'559076922e909179faf98434b84f7654dc2540aff2dbbb007fe006ba614d4c53',exe:[0x5ac3e8,0x5ac3b4,0x5ac3a4,0x5ac394],vb:[0x5ac724,0x5ac71c],rva:[0x24cc,0x2498,0x2488,0x2478],moduleVb:[0x2808,0x2800]},

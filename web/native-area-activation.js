@@ -1,3 +1,5 @@
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
+import {createNativeKitchenProp} from './native-kitchen-props.js';
 import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
@@ -68,7 +70,7 @@ export function createNativeAreaActivation(world){
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address),toy=isNativeEnchantedBoxTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
   if(mouse&&slot===0x468&&world.invokeNativeAreaActivationVirtual===undefined){const h=heap(receiver);return createNativeMouseAreaExit(world).exit(createNativeActorStorage(h,h.owner(receiver),'alpo'));}
-  const actor=table===NATIVE_CURSOR_TABLES.root||mouse||table===NATIVE_CASE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||toy||isNativeLairTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||table?.address===0x5bbe20||isNativeUtilitySpriteSubclass(table)||isNativeFootprintTable(table); //footprints share 4098f0/4b2670/4206c0
+  const actor=table===NATIVE_CURSOR_TABLES.root||mouse||table===NATIVE_CASE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||toy||isNativeLairTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||table?.address===0x5bbe20||isNativeUtilitySpriteSubclass(table)||isNativeFootprintTable(table)||nativeKitchenPropKind(table)==='salonclosetcase'||nativeKitchenPropKind(table)==='hmghost'; //the Haunted Box's Sprite_Ghost stays in its scene (+1b0 4098f0); footprints; the Salon's closet (AlpoSprite bodies) share 4098f0/4b2670/4206c0
   if(actor){
    if(slot===0x1b0&&nativeFamilyRoomToyKind(table)==='musicbox'){const h=heap(receiver),actor=createNativeActorStorage(h,h.owner(receiver),'alpo');return createNativeMusicBox(world,createNativeToyUpdateVirtuals(world)).invoke(actor,table,slot);} //Music Box 1290 stops its song
    if(slot===0x1b0)return; //4098f0 or Enchanted Box1340 bare RET.
@@ -97,6 +99,8 @@ export function createNativeAreaActivation(world){
    if(slot===0x44)return shell()!==null&&Boolean(shell().flag2c);
    if(slot===0x50){args[0].field0=560;args[1].field0=440;return;}
   }
+  // A scene prop in Area +21c (AsianTemple's Sleeping Monkey) is deleted through slot 0 with 1.
+  if(slot===0&&world.invokeNativeAreaActivationVirtual===undefined){const prop=receiver instanceof Uint8Array?heap(receiver).readPointer(receiver,0):receiver.execution?.field0??table;if(nativeKitchenPropKind(prop))return createNativeKitchenProp(world,prop).deleteActor(receiver,...args);}
   if(table===NATIVE_LAIR_TABLES.host&&slot===0x14&&world.invokeNativeAreaActivationVirtual===undefined)return createNativeSceneMembership(world).add(receiver,...args); //49cdd0
   if(world.invokeNativeAreaActivationVirtual===undefined)fail(`virtual +${slot.toString(16)} for ${table?.module?.container??'EXE'}:${Number(table?.rva??table?.address).toString(16)}`);
   return call('invokeNativeAreaActivationVirtual',receiver,table,slot,...args);

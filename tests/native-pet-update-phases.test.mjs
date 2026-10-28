@@ -468,11 +468,11 @@ test("Salon accessory services run in native order with descriptor and sprite id
     "cursor", "notify", "flags", "cursor", "grab", "place", "add"]);
 });
 
-test("Salon missing large consumers and promises fail at the reached boundary", () => {
+// Without world services the garment classes answer the Salon consumers (native-garment-sprite.js);
+// a world service still takes precedence, and a promise still fails at the reached boundary.
+test("Salon world consumers take precedence and promises fail at the reached boundary", () => {
   const f = fixture(); f.shell.flag2da = 1;
-  assert.throws(() => f.api.runInputPhase(), /queryPetUpdateAccessory/);
   f.world.queryPetUpdateAccessory = () => true;
-  assert.throws(() => f.api.runInputPhase(), /performPetUpdateAction/);
   f.world.performPetUpdateAction = () => { f.state.field3ed8.fieldc = f.actor; return Promise.resolve(); };
   assert.throws(() => f.api.runInputPhase(), /synchronous performPetUpdateAction/);
   assert.equal(f.state.field3ed8.fieldc, f.actor); assert.equal(f.actor.stateMachine.field4, 0);
@@ -522,4 +522,31 @@ test('short shared history preserves completed writes before the original diagno
  assert.throws(()=>f.api.runHistoryPhase(),/in-bounds/);
  assert.deepEqual(Array.from({length:8},(_,i)=>data.getInt32(i*4,true)),[10,11,12,13,10,11,12,13]);
  assert.equal(f.state.field3ba4,3);
+});
+
+// Shared-heap history DWORDs on a base allocation are read and written through
+// its span while the heap's methods are its own. A heap whose bytes method is
+// an identical wrapper keeps the former four-byte subviews; both must leave
+// the same bytes, counts and diagnostics, including the in-bounds failure.
+test('shared history span accesses match the checked subview path',()=>{
+ const run=wrap=>{
+  const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});let calls=0;
+  if(wrap){const bytes=heap.bytes;heap.bytes=function(...args){calls++;return bytes.apply(this,args);};}
+  f.world.allocatePetUpdateRectHistory=(_actor,size)=>heap.hostServices.allocateNativePetConstruction(size);
+  f.world.freePetUpdateRectHistory=(_actor,old)=>heap.hostServices.freeNativePetConstruction(old);
+  const log=[];
+  for(let frame=0;frame<12;frame++){
+   ['field140','field144','field148','field14c'].forEach((key,i)=>{f.state[key]=[-2000000000+frame*1000,-1024-frame,65536+frame,480+frame][i];});
+   f.api.runHistoryPhase();log.push(f.state.field3ba4,f.state.field3ba8,[...heap.bytes(f.state.field3ba0)]);
+  }
+  const short=heap.hostServices.allocateNativePetConstruction(32);new Uint8Array(short.buffer,short.byteOffset,32).forEach((_,i,a)=>{a[i]=i;});
+  Object.assign(f.state,{field3ba0:short,field3ba4:2,field3ba8:3});
+  try{f.api.runHistoryPhase();log.push('no error');}catch(error){log.push(error.message);}
+  log.push([...heap.bytes(short)],f.state.field3ba4,heap.diagnostics());
+  return {log,calls};
+ };
+ const fast=run(false),checked=run(true);
+ assert.deepEqual(fast.log,checked.log);
+ assert.match(String(fast.log.at(-4)),/in-bounds/);
+ assert.ok(checked.calls>100);
 });

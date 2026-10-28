@@ -59,10 +59,19 @@ export function createNativeBallzPaint(world){
  }
  function draw(actor,ballz,destination,index,parentPen,state,frame){
   const heap=nativeRuntimeMemoryFor(ballz),raw=call('getNativeBallzPaintStackBytes',0x30);if(!(raw instanceof Uint8Array)||raw.length!==0x30)fail('actual48-byte automatic storage');
-  const stack=heap.registerStackStorage(raw),point=createNativeHeapRecordViews(heap,stack).record(0x24,12);
+  return registered(ballz,destination,index,parentPen,state,frame,heap,heap.registerStackStorage(raw));
+ }
+ // draw after its automatic bytes are registered, and one row of its list;
+ // also the checked continuations of the Ballz drawing kernel.
+ function registered(ballz,destination,index,parentPen,state,frame,heap,stack){
+  const point=createNativeHeapRecordViews(heap,stack).record(0x24,12);
   try{
    const count=i(ballz.field184,0x8e8+index*20),size=(i(parentPen,0x28)-i(parentPen,0x20)-1)|0;
-   if(size>=4)for(let row=count-1;row>=0;row--){
+   if(size>=4)for(let row=count-1;row>=0;row--)drawRow(ballz,destination,index,parentPen,state,frame,heap,point,row,size);
+   heap.releaseStackStorage(stack);
+  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(stack);throw error;}
+ }
+ function drawRow(ballz,destination,index,parentPen,state,frame,heap,point,row,size){
     const storage=ptr(ballz.field184,0x8e4+index*20),paint=heap.bytes(storage,row*0x90,0x90),pen=prepare(paint,size,point);
     const p=data(frame.field544),offset=index*10;let vector=rotateNativeAddedOffset([point.field0,point.field4,point.field8],[p.getInt8(offset+6),p.getInt8(offset+7),p.getInt8(offset+8)]);
     point.field0=vector[0];point.field4=vector[1];point.field8=vector[2];
@@ -74,7 +83,7 @@ export function createNativeBallzPaint(world){
     const textureIndex=i(paint,0x34);
     if(textureIndex>=0){
      const textures=ptr(ballz.field184,0x8cc);
-     if(nil(textures)&&textureIndex===0){drawPaint(paint,destination,point,parentPen);continue;}
+     if(nil(textures)&&textureIndex===0){drawPaint(paint,destination,point,parentPen);return;}
      const texture=ptr(textures,textureIndex*4);
      if(nil(texture)||color<10||color>=150){pen.field10=null;pen.field14=0;pen.flag18=0;}
      else{
@@ -84,10 +93,7 @@ export function createNativeBallzPaint(world){
      }
     }
     drawPaint(paint,destination,point,parentPen);
-   }
-   heap.releaseStackStorage(stack);
-  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(stack);throw error;}
  }
- return {prepare,place,drawPaint,draw,hostServices:{drawNativeBallzPaint458b70:draw}};
+ return {prepare,place,drawPaint,draw,registered,drawRow,hostServices:{drawNativeBallzPaint458b70:draw}};
 }
 

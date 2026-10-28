@@ -162,3 +162,14 @@ test('pose retained lists shrink across independently created heap geometry adap
   assert.equal(f.events.length, 2);
   assert.throws(() => f.world.getPettingCartesianPose(f.actor, f.node, 0x3084), /petting BallState/);
 });
+
+test('a fresh adapter copies pose retained lists without reading a freed sprite left past the count',()=>{
+ // RetainedVector destruction (4929b0) keeps the rows' +c words, so a row past the count can still name a
+ // sprite that was dropped and freed. The copy (45aee0) never reads those rows; the port must not resolve them.
+ const f=fixture(),source=f.world.getCartesianPoseRetainedState(f.actor,f.state.fielde4),rows=f.world.allocateRetainedReferences(64);
+ createNativeRetainedVector(f.world).construct(rows,0,4);source.field0=rows;source.field4=1;source.field8=4;
+ const token=f.node.field10cc[1].fieldf4,destination=f.world.getCartesianPoseRetainedState(f.actor,token),freed=f.allocate(16);
+ f.memory.writePointer(f.memory.owner(rows),2*16+12,freed);f.world.freeNativePetConstruction(freed);
+ const other=createNativeHeapFrameGeometry({...f.memory.hostServices}).hostServices;
+ other.copyCartesianPoseRetainedState(f.actor,token,f.state.fielde4);assert.equal(destination.field4,1);
+});

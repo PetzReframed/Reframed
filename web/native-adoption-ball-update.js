@@ -86,8 +86,8 @@ export function createNativeAdoptionBallUpdate(world,updateScenePhase){
  }
  function invoke(actor,capturedHost,slot){
   const kind=nativeAdoptionBallHostKind(capturedHost);
-  if(kind==='chew'||kind==='toss'||kind==='beach'||kind==='ragdoll'||kind==='plush'){
-   // Sprite_Chew (and both ragdoll modules) keep ToySprite58bd00; Sprite_Toss4a5240, Beach Ball100013f0 and the Plush modules replace it.
+  if(kind==='chew'||kind==='toss'||kind==='beach'||kind==='ragdoll'||kind==='plush'||kind==='boom'||kind==='crab'||kind==='bttl'){
+   // Sprite_Chew (and both ragdoll modules) keep ToySprite58bd00; Sprite_Toss4a5240, Beach Ball100013f0, the Plush modules, the Red Boomerang (100013f0) and Sprite_Crab (497890) replace it.
    const overrides=createNativeToyClassOverrides(world,updateScenePhase);
    if(slot===0)return createNativeAlpoUpdatePhases(actor,world,updateScenePhase,overrides.virtual).runInputPhase();
    if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();

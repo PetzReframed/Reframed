@@ -34,10 +34,14 @@ export function createNativeGoalTargetTypes(world){
   if(known(table)){
    if(slot===0x26c||slot===0x270){const target=args[0];if(target===null||target===0)return 0;const captured=target.execution.field0,query=slot===0x26c?0x10:0x1c;return world.invokeNativeGoalCandidateOwnerVirtual===undefined?invoke(target,captured,query):call('invokeNativeGoalCandidateOwnerVirtual',target,captured,query);}
    if(slot===0x188){if(table===NATIVE_MOUSE_SPRITE_TABLES.root)return 300;if((nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)))return 0xd1;/*Nursery Window/Mobile local mov ax,0xd1*/if(table?.address===0x5b0040)return 0xcf;/*Sprite_Hole49b9a0*/if(isNativeFootprintTable(table))return 205;if(table===NATIVE_HART_TABLES.root)return 206;if(table===NATIVE_DOOR_TABLES.root)return 204;if(isNativeAdoptionSpriteTable(table))return 200;if(nativeAdoptionBackgroundKind(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table))return 209;if(isNativeCaseTable(table))return 201;if(isNativeLairTable(table))return 208;if(nativeFamilyRoomBackgroundKind(table))return 209;if(pet(table)||toy(table))return actor.execution.field3692&65535;if(table?.address===0x5b64c8)return 100;if(table?.address===0x5bbe20||isNativeUtilitySpriteSubclass(table))return 211;}
+   if(slot===0xc)return Number(pet(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||table?.address===0x5b7648); //GetIsChrz: CharacterSprite 4cfdb0
    if(slot===0x10)return Number(pet(table));
    if(slot===0x1c)return Number(table===NATIVE_MOUSE_SPRITE_TABLES.root);
    if(slot===0x20)return Number(Boolean(toy(table)));
    if(slot===0x214)return actor.execution.flag3667;
+   if(slot===0x260&&nativeFamilyRoomToyKind(table)==='seed')return actor.execution.flag3c70&255; //Sprite_Seed::GetRooted 4a2690
+   if(slot===0x264&&nativeFamilyRoomToyKind(table)==='bfly')return 1; //Flowers 10001330 GetNonGrabbableFlyingSprite
+   if(slot===0x264&&nativeAdoptionBallKind(table)==='crab')return 1; //Hermit Crab 10001350
    if(slot===0x260||slot===0x264)return 0;
   }
   if(typeof world.invokeUnknownNativeGoalTargetTypes!=='function')throw Error(`Native goal target types requires invokeUnknownNativeGoalTargetTypes (slot0x${slot.toString(16)}, table ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)}).`);

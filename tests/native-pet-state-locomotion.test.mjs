@@ -321,3 +321,21 @@ test('5253c0 moving-target lead projects the last two +97c points and stores a r
   assert.equal(head.field4,head);assert.equal(f.heap.stackDiagnostics().frames,0);
  }
 });
+
+test('a reached Enchanted Box or Haunted Box answers its inherited speed (+27c, 420b50)',async()=>{
+ const {nativeEnchantedBoxTables}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../web/native-enchanted-box-resource-inventory.js');
+ const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8);
+ for(const row of NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY){const table=nativeEnchantedBoxTables({container:row.container,sha256:row.sha256}).root;
+  for(const speed of[-25.5,-0,0,50,NaN]){data.setFloat64(0,speed,true);assert.ok(Object.is(f.api.invoke(f.actor,table,0x27c),speed));}
+  assert.throws(()=>f.api.invoke(f.actor,{...table},0x27c),/invokeUnknownNativePetLocomotionVirtual/);}
+ assert.deepEqual(NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY.map(r=>r.container),['Toyz/Enchanted Box.toy','Toyz/Haunted Box.toy']);
+});
+
+test('scene props, Kitchen cabinets and module lairs expose their stored binary64 speed (+27c GetSpeed 420b50)',async()=>{
+ // Scene soak: a cat in the Kitchen walked to a window and asked its +27c.
+ const {registerNativeKitchenPropTables}=await import('../web/native-kitchen-prop-tables.js'),{NATIVE_KITCHEN_CABINET_TABLES}=await import('../web/native-kitchen-cabinet.js');
+ const module={container:'Area/Kitchen.env'},t=rva=>Object.freeze({module,rva}),row={window:{root:t(0x56b0),host:t(0x567c)},sink:{root:t(0x5a2c),host:t(0x59f8)},film:t(0x59cc)};registerNativeKitchenPropTables(row);
+ const f=fixture(),bytes=f.heap.bytes(f.actor,0x3bd0,8),data=new DataView(bytes.buffer,bytes.byteOffset,8);
+ for(const table of[row.window.root,row.sink.root,NATIVE_KITCHEN_CABINET_TABLES.root])for(const speed of[-3,0,12.5]){data.setFloat64(0,speed,true);assert.equal(f.api.invoke(f.actor,table,0x27c),speed);}
+ assert.throws(()=>f.api.invoke(f.actor,{...row.window.root},0x27c),/invokeUnknownNativePetLocomotionVirtual/);
+});

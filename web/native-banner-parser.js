@@ -34,7 +34,9 @@ export function createNativeBannerParser(world){
    call('nativeBannerSscanf',scratch.subarray(0x264),NATIVE_BANNER_FORMAT,outputs);
    const id=call('nativeBannerAtoi',scratch.subarray(0x24));
    const shell=call('getShlGlobals');call('loadStringA',shell.field518,id,scratch.subarray(0x24),0x800);
-   if(scratch[0x24]===0)call('nativeBannerDiagnostic',0x6481dc,id);
+   // 4b41fb: a missing or empty string pushes ">>>>>>>>>> Missing String, ID = %d" for 4098f0, a bare RET
+   // in the shipped build; nativeBannerDiagnostic, when a caller supplies it, observes the call.
+   if(scratch[0x24]===0&&world.nativeBannerDiagnostic!==undefined)call('nativeBannerDiagnostic',0x6481dc,id);
    const needed=(integer(vector.field4)+1)|0;
    if(needed>integer(vector.field8)){
     const capacity=Math.max(needed,Math.max(1,integer(vector.field8)<<1));

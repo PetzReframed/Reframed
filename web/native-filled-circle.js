@@ -64,7 +64,12 @@ export function createNativeFilledCircle(world){
  function draw(surface,pen){
   const memory=nativeRuntimeMemoryFor(surface);if(!memory)fail('actual shared surface');
   const raw=call('getNativeFilledCircleStackBytes',0x24);if(!(raw instanceof Uint8Array)||raw.length!==0x24)fail('actual36-byte automatic storage');
-  const scratch=memory.registerStackStorage(raw),scratchViews=createNativeHeapRecordViews(memory,scratch),outStride=scratchViews.record(0x20,4);
+  return registered(surface,pen,memory,raw,memory.registerStackStorage(raw));
+ }
+ // draw after its automatic bytes are registered; also the checked
+ // continuation of the Ballz drawing kernel (native-ballz-draw-kernel.js).
+ function registered(surface,pen,memory,raw,scratch){
+  const scratchViews=createNativeHeapRecordViews(memory,scratch),outStride=scratchViews.record(0x20,4);
   const S=nativeDrawRecordSpan(surface,0xac),P=nativeDrawRecordSpan(pen,0x40),O=nativeDrawRecordSpan(scratch,0x24);
   if(S&&P&&O)return drawSpans(surface,pen,memory,raw,scratch,outStride,S,P,O);
   const s=record(surface,0xac),p=record(pen,0x40,[0x10]);
@@ -106,5 +111,5 @@ export function createNativeFilledCircle(world){
    memory.releaseStackStorage(scratch);
   }catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(scratch);throw error;}
  }
- return {draw,hostServices:{drawNativeFilledCircle4657c0:draw}};
+ return {draw,registered,hostServices:{drawNativeFilledCircle4657c0:draw}};
 }

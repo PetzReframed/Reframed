@@ -1,11 +1,12 @@
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
-import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {isNativeEnchantedBoxTable,isNativeHauntedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 // Complete adjusted Host RunClicks1d40..1e39 (249B). The first fifteen
-// calls return before Alpo input; all later calls reach the base after gating.
+// calls return before Alpo input; all later calls reach the base after gating. The Haunted Box's
+// RunClicks 100021f0 is the same body without that +3ccc count (its +3ccc is never read).
 export function createNativeEnchantedBoxInput(world,updateScenePhase){
  const nil=x=>x===null||x===0;
  const call=(name,...args)=>{const fn=world[name];if(typeof fn!=='function')throw Error(`Native Enchanted Box input requires ${name}.`);const value=fn.call(world,...args);if(value?.then)throw Error(`Native Enchanted Box input requires synchronous ${name}.`);return value;};
@@ -17,14 +18,14 @@ export function createNativeEnchantedBoxInput(world,updateScenePhase){
    if(slot===0x1d4)return nil(virtual(actor,s.field0,0x21c))&&!nil(s.field3c48)?1:0;
   }return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);}
  function* runClicksTask(actor){
-  const s=actor.execution,count=s.field3ccc;if(count<15){s.field3ccc=(count+1)|0;return;}
+  const s=actor.execution,counted=!isNativeHauntedBoxTable(s.field0),count=counted?s.field3ccc:15;if(count<15){s.field3ccc=(count+1)|0;return;}
   if(nil(virtual(actor,s.field0,0x21c))&&nil(world.global66a088.fieldc)&&nil(world.global66a098.fieldc)){
    const host=s.field3b64;
    if(!nil(host)&&!nil(world.castNativeEnchantedBoxInputArea===undefined?call('castNativeHost',actor,host,'Area'):call('castNativeEnchantedBoxInputArea',host))){
     const getter=world.getShlGlobals;if(typeof getter!=='function')throw Error('Native Enchanted Box input requires getShlGlobals.');
     if(getter.call(world).flag2da!==0&&getter.call(world).flag2db===0){
      const mouse=getter.call(world),x=mouse.field2f8;
-     if(x>=s.field3c94&&x<s.field3c9c){const y=mouse.field2fc;if(y>=s.field3c98&&y<s.field3ca0){s.flag3c90=1;getter.call(world).field514=10;s.field3ccc=0;}}
+     if(x>=s.field3c94&&x<s.field3c9c){const y=mouse.field2fc;if(y>=s.field3c98&&y<s.field3ca0){s.flag3c90=1;getter.call(world).field514=10;if(counted)s.field3ccc=0;}}
     }
    }
   }

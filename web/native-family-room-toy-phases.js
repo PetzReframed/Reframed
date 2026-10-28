@@ -1,3 +1,6 @@
+import {createNativeSpriteSeed} from './native-sprite-seed.js';
+import {createNativeSpriteWateringCan} from './native-sprite-watering-can.js';
+import {createNativeSpriteFlowers} from './native-sprite-flowers.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {createNativeSpriteHole} from './native-sprite-hole.js';
 import {createNativeFamilyRoomBackgroundPhases} from './native-family-room-background-phases.js';
@@ -29,6 +32,7 @@ import {createNativeToySnakeBasket} from './native-toy-snake-basket.js';
 import {createNativeToyGenieLamp} from './native-toy-genie-lamp.js';
 import {createNativeSpriteBask} from './native-sprite-bask.js';
 import {createNativeSpriteShel,nativeSpriteShelSparkles} from './native-sprite-shel.js';
+import {createNativeToyNightLight,isNativeNightLightTable,isNativeNightLightHostTable} from './native-toy-night-light.js';
 
 // Canonical module Host tables select native bodies independently of live root changes.
 export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
@@ -105,6 +109,8 @@ export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
   if(slot===0&&kind==='glmp')return createNativeToyGenieLamp(world,dispatch).runClicks(actor,a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,createNativeToyUpdateVirtuals(world)).runInputPhase()); //Genie Lamp 10001820
   if(slot===0)return createNativeAlpoUpdatePhases(actor,world,updateScenePhase,createNativeToyUpdateVirtuals(world)).runInputPhase();
   if(slot===4&&kind==='hole'){const result=createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();createNativeSpriteHole(world).afterHostHistory(actor);return result;} //49bc90
+  if(slot===4&&kind==='seed'){const result=createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();createNativeSpriteSeed(world,dispatch).afterHistory(actor);return result;} //4a1f90
+  if(slot===4&&kind==='bowl'&&table.module?.container==='Toyz/Flowers.toy'){const result=createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();createNativeSpriteFlowers(world,dispatch).flowerAfterHistory(actor);return result;} //Flowers 10002730
   if(slot===4&&kind==='bowl'){const result=createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();createNativeSpriteBowl(world,dispatch).afterHistory(actor);return result;} //494a50
   if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();
   if(slot===8&&kind==='snkb')return createNativeToySnakeBasket(world).runUpdate(actor,base,child); //Snake Basket 100013e0
@@ -112,9 +118,14 @@ export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
   if(slot===8&&kind==='shel'&&nativeSpriteShelSparkles(actor.execution.field0))return createNativeSpriteShel(world,dispatch).runUpdate(actor,base); //jewel modules 100011e0
   if(slot===8&&kind==='bask')return createNativeSpriteBask(world,dispatch).runUpdate(actor,base,child); //Sprite_Bask 493400
   if(slot===8&&kind==='brush')return brush(actor);
+  if(slot===8&&isNativeNightLightHostTable(table))return createNativeToyNightLight(world,dispatch).runUpdate(actor,base,child); //Cat/Paw Night Light 100015d0
   if(slot===8&&kind==='clock')return clock(actor);
   if(slot===8&&kind==='musicbox')return createNativeMusicBox(world,dispatch).runUpdate(actor,base); //Music Box 1cf0
-  if(slot===8&&(picture||kind==='post'||kind==='shel'||kind==='hole'||kind==='tbox'||kind==='food'||kind==='crumb'||kind==='hotc'||kind==='spra')){base(actor);return child(actor,0x1f8);}
+  if(slot===8&&(picture||kind==='post'||kind==='shel'||kind==='clot'||kind==='hole'||kind==='tbox'||kind==='food'||kind==='crumb'||kind==='hotc'||kind==='spra')){base(actor);return child(actor,0x1f8);}
+  if(slot===8&&kind==='seed'){base(actor);return child(actor,0x1f8);} //ToySprite::RunUpdate
+  if(slot===8&&kind==='wcan')return createNativeSpriteWateringCan(world,dispatch).runUpdate(actor,base); //4a5ed0
+  if(slot===8&&kind==='bfly')return createNativeSpriteFlowers(world,dispatch).butterflyUpdate(actor,base); //Flowers 10001860
+  if(slot===8&&kind==='bowl'&&table.module?.container==='Toyz/Flowers.toy')return createNativeSpriteFlowers(world,dispatch).flowerUpdate(actor,base); //Flowers 10002940
   if(slot===8&&kind==='mist')return createNativeSpriteSpray(world,dispatch).mistUpdate(actor,base); //4a31f0
   if(slot===8&&kind==='treat'){base(actor);const result=child(actor,0x1f8);createNativeSpriteTreatBox(world,dispatch).afterUpdate(actor);return result;} //Candy Hearts10001390
   if(slot===8&&kind==='bowl'){base(actor);createNativeSpriteBowl(world,dispatch).afterUpdate(actor);return child(actor,0x1f8);} //494bb0
@@ -173,14 +184,15 @@ export function createNativeFamilyRoomToyPhases(world,updateScenePhase){
   if(!kind&&!picture)return call('invokeUnknownNativeFamilyRoomToyDrawing',actor,table,slot,...args);
   //48d230..48d24c: captured +74 with the same live RECT for clip and bounds.
   //Sprite_TBox, Sprite_Trea, Sprite_Food, Sprite_Crum, Sprite_Bowl and Sprite_HotC keep 48d230 like the brush.
-  if(slot===0x70&&['brush','tbox','snkb','glmp','bask','shel','treat','food','crumb','bowl','hotc','spra','mist','musicbox'].includes(kind)){const heap=nativeRuntimeMemoryFor(actor),owner=heap.owner(actor),offset=heap.bytes(actor).byteOffset-heap.bytes(owner).byteOffset,rect=createNativeHeapRecordViews(heap,owner).record(offset+0x140,16);return invoke(actor,table,0x74,rect,rect,...args);}
+  if(slot===0x70&&['brush','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','bowl','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(kind)){const heap=nativeRuntimeMemoryFor(actor),owner=heap.owner(actor),offset=heap.bytes(actor).byteOffset-heap.bytes(owner).byteOffset,rect=createNativeHeapRecordViews(heap,owner).record(offset+0x140,16);return invoke(actor,table,0x74,rect,rect,...args);}
   if(slot===0x120)return createNativeFrameReference(actor,world).advanceToNextBallState(Boolean(Number(args[0])&255));
   if(slot===0x50){createNativePetDrawing(world).afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}
+  if(slot===0x74&&isNativeNightLightTable(table))return createNativeToyNightLight(world,dispatch).draw(actor,...args); //Cat/Paw Night Light 10001b20
   if(slot===0x74&&kind==='clock')return clockDraw(actor,...args);
   if(slot===0x74&&kind==='musicbox')return createNativeMusicBox(world,dispatch).invoke(actor,table,slot,...args); //Music Box 2440
   if(slot===0x74&&picture)return pictureDraw(actor,...args);
   if(slot===0x74&&kind==='bask')return createNativeSpriteBask(world,dispatch).draw(actor,...args); //Sprite_Bask 493ac0
-  if(slot===0x74&&['pillow','post','brush','tbox','snkb','glmp','shel','treat','food','crumb','hotc','spra','mist'].includes(kind))return createNativeToyDrawing(world).drawAlpo(actor,...args);
+  if(slot===0x74&&['pillow','post','brush','tbox','snkb','glmp','shel','clot','treat','food','crumb','hotc','spra','mist','seed','wcan','bfly'].includes(kind))return createNativeToyDrawing(world).drawAlpo(actor,...args);
   if(slot===0x74&&kind==='hole')return createNativeSpriteHole(world).draw(actor,...args);
   if(slot===0x74&&kind==='bowl')return createNativeSpriteBowl(world,dispatch).draw(actor,...args);
   return call('invokeUnknownNativeFamilyRoomToyDrawing',actor,table,slot,...args);

@@ -110,7 +110,7 @@ export function createNativeGeneralOptions(world){
   if(i===count)world.global658fac=(i-1)|0;
   world.global658f40=world.global658fac;
   for(const id of [0x3fc,0x3fe,0x52f])call('showWindow',item(h,id),0);
-  if(!NATIVE_DESKTOP_SCENE_ENTERABLE)call('enableWindow',item(h,0x400),0); //port safeguard until the Desktop scene is built; OK still stores the unchanged box
+  if(!NATIVE_DESKTOP_SCENE_ENTERABLE)call('enableWindow',item(h,0x400),0); //port limitation: Desktop mode is not available in the browser port; OK still stores the unchanged box
   return 1;
  }
  function accept(h){

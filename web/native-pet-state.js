@@ -1,4 +1,4 @@
-import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {runNativeSynchronousTask,resolveNativeTaskResultTask,callNativeTaskResultTask,driveNativeTaskCallsTask} from './native-runtime-continuation.js';
 import { isNativeBreedStateVtable } from "./native-breed-construction.js";
 import { createNativePetStateDispatch } from "./native-pet-state-dispatch.js";
 import { createNativeRawMemory } from "./native-raw-memory.js";
@@ -87,6 +87,11 @@ export function createNativePetState(actor, world) {
   };
   let depth = 0, transitions = 0;
   const settle=resolveNativeTaskResultTask;
+  // The outermost transition drives an explicit call stack and each state
+  // dispatch is a call on it (driveNativeTaskCallsTask): plans and states
+  // re-enter each other through NewState as deeply as the original without
+  // deepening the JavaScript stack.
+  const nested=callNativeTaskResultTask;
   function* boundedTask(work) {
     if (depth === 0) transitions = 0;
     if (++transitions > NATIVE_PET_STATE_TRANSITION_LIMIT) {
@@ -96,7 +101,7 @@ export function createNativePetState(actor, world) {
     try { return yield* work(); } finally { depth--; }
   }
   function* transitionTask(requested, machine, dispatch) {
-    return yield* boundedTask(function* () {
+    return yield* driveNativeTaskCallsTask(boundedTask(function* () {
       integer(requested, "state");
       if (!machine || typeof machine !== "object" || Array.isArray(machine)) {
         throw new Error("Native pet state requires an explicit stateMachine record.");
@@ -115,7 +120,7 @@ export function createNativePetState(actor, world) {
       if (entering) machine.flag40 = 0;
       machine.flag41 = 1;
       machine.field8 = requested;
-      yield* settle(dispatch(machine, 0, 1));
+      yield* nested(dispatch(machine, 0, 1));
       machine.flag41 = 0;
       if (entering) machine.flag40 = 1;
       for (let offset = 0x30; offset >= 0x10; offset -= 4) {
@@ -129,17 +134,17 @@ export function createNativePetState(actor, world) {
         const exit = unsigned(machine.flag41, "stateMachine.flag41", 255);
         const enter = unsigned(machine.flag40, "stateMachine.flag40", 255);
         machine.field4 = requested;
-        yield* settle(dispatch(machine, enter, exit));
+        yield* nested(dispatch(machine, enter, exit));
       } else {
         const milliseconds = unsigned(call("nextMilliseconds"), "milliseconds");
         const exit = unsigned(machine.flag41, "stateMachine.flag41", 255);
         machine.field34 = Math.floor(milliseconds / 17);
         machine.field4 = requested;
         machine.flag40 = 1;
-        yield* settle(dispatch(machine, 1, exit));
+        yield* nested(dispatch(machine, 1, exit));
       }
       machine.flag40 = 0;
-    });
+    }));
   }
   function* baseNewStateTask(requested) {
     return yield* transitionTask(requested, actor.stateMachine,

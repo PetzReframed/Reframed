@@ -21,7 +21,12 @@ export function createNativeClippedCircle(world){
  function draw(surface,pen){
   const heap=nativeRuntimeMemoryFor(surface);if(!heap)fail('shared surface');
   const raw=call('getNativeClippedCircleStackBytes',0x60);if(!(raw instanceof Uint8Array)||raw.length!==0x60)fail('actual96-byte automatic storage');
-  const stack=heap.registerStackStorage(raw),out=createNativeHeapRecordViews(heap,stack).record(0x2c,4),s=record(surface,0xac),p=record(pen,64,[0x10,0x3c]);
+  return registered(surface,pen,heap,raw,heap.registerStackStorage(raw));
+ }
+ // draw after its automatic bytes are registered; also the checked
+ // continuation of the Ballz drawing kernel (native-ballz-draw-kernel.js).
+ function registered(surface,pen,heap,raw,stack){
+  const out=createNativeHeapRecordViews(heap,stack).record(0x2c,4),s=record(surface,0xac),p=record(pen,64,[0x10,0x3c]);
   try{
    const size=(((p.field28-p.field20)|0)-1)|0,color=mapped(p.field4);raw[0x48]=color;
    function pixelStart(pen,size){const stride=virtual(surface,0x10);return Math.imul((Math.imul((s.field18-pen.field24-s.field10-size)|0,Math.trunc(stride/3))+s.fieldc+pen.field20)|0,3);}
@@ -89,5 +94,5 @@ export function createNativeClippedCircle(world){
    heap.releaseStackStorage(stack);return true;
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(stack);throw error;}
  }
- return {draw,hostServices:{drawNativeClippedCircle466920:draw}};
+ return {draw,registered,hostServices:{drawNativeClippedCircle466920:draw}};
 }

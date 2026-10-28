@@ -3,6 +3,7 @@ import {createNativeAdoptionStarterToyInitialization} from './native-adoption-st
 import {createNativeLightFrameUpdate} from './native-light-frame-update.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
+import {createNativeGarmentSprite,isNativeGarmentSlot} from './native-garment-sprite.js';
 
 // EdibleSprite::Removed4edbe0..4edca4. The Case temporary is retired before
 // rotation callbacks; native virtual110 retains its pre-getter root table.
@@ -12,6 +13,7 @@ export function createNativeEdibleToySceneMembership(world){
  const host=actor=>actor===null||actor===0?null:actor.host;
  const invoke=(actor,table,slot,...args)=>{
   if(world.invokeNativeEdibleSceneVirtual!==undefined)return call('invokeNativeEdibleSceneVirtual',actor,table,slot,...args);
+  if(isNativeGarmentSlot(table,slot))return createNativeGarmentSprite(world).invoke(actor,table,slot,...args); //the Pink Bow's own +31c
   if(nativeStarterToyKind(table)&&(slot===0x31c||slot===0x320))return 0;
   return createNativeAdoptionStarterToyInitialization(world).invoke(actor,table,slot,...args);
  };

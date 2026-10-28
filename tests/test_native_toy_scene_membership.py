@@ -36,6 +36,25 @@ class ToySceneMembershipEvidence(unittest.TestCase):
                 self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]]],expected)
         self.assertEqual(count,32)
 
+    def test_held_alpo_generic_classes_keep_added_and_removed(self):
+        # The scene-membership generic branch completes 4a7e70/4a7ef0 for AlpoSprite, the utility sprite, the
+        # pets, 5bbe20 and the Door, and for all 32 breeds. ~AlpoSprite (4a6bf0) stores AlpoSprite's root
+        # 5b5510 first (4a6c24), so a deleted toy still held by a pet takes this branch.
+        evidence = Evidence()
+        for table in [0x5b5510, 0x5b7648, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5bbe20, 0x5bad18]:
+            self.assertEqual(struct.unpack('<II', evidence.read(table + 0x1fc, 8)), (0x4a7e70, 0x4a7ef0))
+        self.assertEqual(evidence.read(0x4a6c24, 6).hex(), 'c70610555b00')
+        root=Path(os.environ['PETZ_GAME_DIR']);exe=pefile.PE(str(root/'Petz 5.exe'))
+        exports={v.ordinal:v.address+0x400000 for v in exe.DIRECTORY_ENTRY_EXPORT.symbols};count=0
+        for line in (Path(__file__).resolve().parents[1]/'web'/'native-breed-startup-values.js').read_text().splitlines():
+            if not line.strip().startswith('{"name"'):continue
+            value=json.loads(line.strip().rstrip(','));module=pefile.PE(str(root/'Resource'/('Catz' if value['name'].endswith('.cat') else 'Dogz')/value['name']))
+            imports={v.address:v.ordinal for d in module.DIRECTORY_ENTRY_IMPORT for v in d.imports};count+=1
+            for slot,expected in [(0x1fc,0x4a7e70),(0x200,0x4a7ef0)]:
+                target=struct.unpack('<I',module.get_data(value['vtableRva']+slot,4))[0];code=module.get_data(target-0x10000000,6)
+                self.assertEqual(code[:2],bytes.fromhex('ff25'));self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]]],expected)
+        self.assertEqual(count,32)
+
     def test_brush_use_override(self):
         evidence=Evidence()
         self.assertEqual(sha256(evidence.read(0x4954a0,18)).hexdigest(),'479c0372a15ce83389a001bde6489c12d94daccf9a72d8c2899f25eceb02f975')

@@ -11,7 +11,7 @@ export async function runSavedPetWorldOriginal(writable,context,{tickCount=Numbe
  if(!existsSync(python)||!existsSync(`${root}/assets/source/manifest.json`)||!existsSync(`${game}/Adopted Petz/${primaryName}.pet`)){context.skip(`Imported originals, ${primaryName} and project Python required`);return;}
  assert.ok(companionSavedBytes===null||(companionName!==null&&companionSavedBytes instanceof Uint8Array));
  const payloadArgs=[companionName?`companion=${JSON.stringify(companionBreed)}`:'',primaryBreed?`primary=${JSON.stringify(primaryBreed)}`:''].filter(Boolean).join(',');
- const result=spawnSync(python,['-c',"import json;from tests.native_saved_pet_world_inputs import payload;print(json.dumps(payload("+payloadArgs+")))"],{cwd:root,encoding:'utf8',maxBuffer:128*1024*1024});assert.equal(result.status,0,result.stderr);
+ const result=spawnSync(python,['-c',"import json;from tests.native_saved_pet_world_inputs import payload;print(json.dumps(payload("+payloadArgs+")))"],{cwd:root,encoding:'utf8',maxBuffer:512*1024*1024});assert.equal(result.status,0,result.stderr);
  const source=JSON.parse(result.stdout),original=new Uint8Array(readFileSync(`${game}/Adopted Petz/${primaryName}.pet`));
  const companion=companionName?{name:companionName,bytes:new Uint8Array(readFileSync(`${game}/Adopted Petz/${companionName}.pet`)),definitionPath:companionDefinitionPath,stat:{mtime:Math.floor(statSync(`${game}/Adopted Petz/${companionName}.pet`).mtimeMs/1000),ctime:Math.floor(statSync(`${game}/Adopted Petz/${companionName}.pet`).ctimeMs/1000)}}:null;
  const companionOriginal=companion?.bytes.slice();

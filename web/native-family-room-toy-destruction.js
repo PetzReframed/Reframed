@@ -7,6 +7,7 @@ import {createNativeCaseOptions} from './native-case-options.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {nativeSpriteTreatHead} from './native-sprite-treat-box.js';
 import {createNativeMusicBox} from './native-music-box.js';
+import {createNativeReferenceLink} from './native-reference-link.js';
 const clockTables=Object.freeze([0x5ad5ac,0x5ad578,0x5ad568,0x5ad558].map(address=>Object.freeze({address})));
 // Clock495d00..495e85; Toy492df0..492e7b and equivalent DLL inlined bodies.
 export function createNativeFamilyRoomToyDestruction(world){
@@ -27,6 +28,6 @@ export function createNativeFamilyRoomToyDestruction(world){
   }catch(error){if(Number.isInteger(error?.nativeCode)){toy(actor);heap.releaseStackStorage(raw);}throw error;}
   try{toy(actor);heap.releaseStackStorage(raw);}catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
- function deleteActor(actor,flags,table=actor.execution.field0){const kind=nativeFamilyRoomToyKind(table);if(!kind)throw Error('Native Family toy destruction requires canonical captured root.');if(kind==='clock')clock(actor);else{if(kind==='musicbox')createNativeMusicBox(world).destroyPrefix(actor,nativeFamilyRoomToyTables(table.module));toy(actor,kind!=='hole');} /*Music Box 12e0/1310*/createNativeReferenceHeadDestruction(world).destroy(actor.execution[kind==='clock'?'field3ca0':kind==='hole'?'field3c80':kind==='bowl'?'field3c88':kind==='tbox'||kind==='hotc'||kind==='mist'?'field3c78':kind==='treat'?`field${nativeSpriteTreatHead(table.module).toString(16)}`:kind==='crumb'||kind==='spra'||kind==='snkb'||kind==='glmp'?'field3c70':kind==='bask'?'field3c78':kind==='musicbox'?'field3ce8':'field3c68']);if(flags&1)call('freeNativePetConstruction',actor);return actor;}
+ function deleteActor(actor,flags,table=actor.execution.field0){const kind=nativeFamilyRoomToyKind(table);if(!kind)throw Error('Native Family toy destruction requires canonical captured root.');if(kind==='clock')clock(actor);else{if(kind==='musicbox')createNativeMusicBox(world).destroyPrefix(actor,nativeFamilyRoomToyTables(table.module));if(kind==='bfly'){const link=actor.execution.field3c84;if(link.field4!==link)createNativeReferenceLink(world).detach(link);} /*Flowers 10001370: the target XTSmartPtr unlinks first*/toy(actor,kind!=='hole');} /*Music Box 12e0/1310*/createNativeReferenceHeadDestruction(world).destroy(actor.execution[kind==='clock'?'field3ca0':kind==='hole'?'field3c80':kind==='bowl'?(table.module?.container==='Toyz/Flowers.toy'?'field3c90':'field3c88'):kind==='seed'?'field3c90':kind==='wcan'?'field3c80':kind==='bfly'?'field3cb0':kind==='tbox'||kind==='hotc'||kind==='mist'?'field3c78':kind==='treat'?`field${nativeSpriteTreatHead(table.module).toString(16)}`:kind==='crumb'||kind==='spra'||kind==='snkb'||kind==='glmp'?'field3c70':kind==='bask'?'field3c78':kind==='musicbox'?'field3ce8':'field3c68']);if(flags&1)call('freeNativePetConstruction',actor);return actor;}
  return{deleteActor,destroyToy:toy};
 }

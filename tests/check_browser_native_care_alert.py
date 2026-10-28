@@ -15,6 +15,7 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.native_application_context import native
+from tests.native_dialog_geometry import check_dialog_geometry
 from tests.check_browser_native_goto import AREA, BUTTON
 
 NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta']
@@ -153,6 +154,7 @@ def run(browser, origin, runtime):
         canvas = page.evaluate("""cells=>{const d=[...document.querySelectorAll('[role=dialog][data-native-dialog-id="177"]')].at(-1),k=d.querySelector('canvas'),copy=document.createElement('canvas'),x=copy.getContext('2d'),b=d.getBoundingClientRect(),o=k.getBoundingClientRect();copy.width=k.width;copy.height=k.height;x.drawImage(k,0,0);
             return cells.map(([l,t,w,h])=>{const p=x.getImageData(Math.round(l-(o.left-b.left)),Math.round(t-(o.top-b.top)),Math.max(1,Math.round(w)),Math.max(1,Math.round(h))).data,colors=new Set();for(let i=0;i<p.length;i+=4)colors.add((p[i]<<16)|(p[i+1]<<8)|p[i+2]);return colors.size;});}""", details['cells'])
         details['portraitColors'] = canvas
+        details['layout'] = check_dialog_geometry(page, 177, placed_by_procedure=True)  # WM_INITDIALOG moves the rows and fits the dialog to the pets
         return details
 
     poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")

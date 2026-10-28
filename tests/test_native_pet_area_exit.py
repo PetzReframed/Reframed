@@ -56,3 +56,18 @@ class PetAreaExitEvidence(unittest.TestCase):
   self.assertEqual(read(0x4c0649,6).hex(),'c70730695b00')
   col=struct.unpack('<I',read(0x5b6930-4,4))[0];self.assertEqual(col,0x5cd7d8)
   sig,offset,_,td,_=struct.unpack('<5I',read(col,20));self.assertEqual((offset,td),(0,0x63bf30));self.assertEqual(read(td+8,11),b'.?AVHost@@'+bytes(1))
+ def test_held_sprite_drop_continues_into_detach_sprites(self):
+  # Pet +918 (57e600) calls +3a0(-1,0x29a); +3a0 is CharacterSprite::DetachSprites (4b6ee0) in Pet/Cat/Dog.
+  # When +100 (the held sprite) is nonnull, 4b6f0d reloads it, ends the control link (47f3a0) and, with
+  # speed -1, skips the throw and hands the sprite to Oberon::MoveAlpoToHere (4cdec0) on g_Oberon 66a810:
+  # the sprite stays in the scene being left. No call made between 4b6f0d and 4b7186 leaves the body.
+  from capstone import Cs,CS_ARCH_X86,CS_MODE_32
+  e=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'),fast_load=True);read=lambda a,n:e.get_data(a-0x400000,n)
+  for table in (0x5b7e28,0x5b88c0,0x5b92d8):self.assertEqual(struct.unpack('<I',read(table+0x3a0,4))[0],0x4b6ee0)
+  ins={i.address:(i.mnemonic,i.op_str) for i in Cs(CS_ARCH_X86,CS_MODE_32).disasm(read(0x57e68a,15),0x57e68a)}
+  self.assertEqual(ins,{0x57e68a:('push','0x29a'),0x57e68f:('push','-1'),0x57e691:('mov','ecx, esi'),0x57e693:('call','dword ptr [edx + 0x3a0]')})
+  ins={i.address:(i.mnemonic,i.op_str) for i in Cs(CS_ARCH_X86,CS_MODE_32).disasm(read(0x4b6ee0,0x2a6),0x4b6ee0)}
+  self.assertEqual([ins[a] for a in (0x4b6eff,0x4b6f07,0x4b6f11,0x4b6f1b,0x4b6f7e,0x4b6f83)],[('call','dword ptr [eax + 0x100]'),('je','0x4b7172'),('call','dword ptr [edx + 0x100]'),('call','0x47f3a0'),('cmp','dword ptr [esp + 0x2c], -1'),('je','0x4b6ffa')])
+  self.assertEqual([ins[a] for a in (0x4b6ffa,0x4b6ffc,0x4b6ffd,0x4b7002)],[('push','-1'),('push','edi'),('mov','ecx, 0x66a810'),('call','0x4cdec0')])
+  direct={op for m,op in ins.values() if m=='call' and op.startswith('0x')}
+  self.assertEqual(direct,{'0x47f3a0','0x4032e0','0x4cdec0','0x481e80'})

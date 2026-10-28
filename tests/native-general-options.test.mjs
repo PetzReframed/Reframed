@@ -56,7 +56,7 @@ test('WM_INITDIALOG mirrors the option bytes, labels, Day-Night mode and the hid
   assert.deepEqual([0x4f8,0x4f9,0x4fa,0x4fb].map(id=>f.control(id).checked),[mode===1,mode===2,mode===3,![1,2,3].includes(mode)].map(Number));
   assert.deepEqual([0x527,0x4f8,0x4f9,0x4fa,0x4fb,0x528].map(id=>f.control(id).text),['Weather Effects','Compressed Time','Real Time','Always Night','Off','Day-Night Effects']);
   assert.deepEqual([0x3fc,0x3fe,0x52f].map(id=>f.control(id).shown),[0,0,0]);
-  assert.equal(f.control(0x400).enabled,0); //port safeguard: Startup in Desktop Mode until the Desktop scene is built
+  assert.equal(f.control(0x400).enabled,0); //port limitation: Startup in Desktop Mode; Desktop mode is not available in the browser port
   // Logo.bmp plus the "Logo" string row; the stored "Logo" is the last row.
   assert.equal(f.world.global658f88,2);assert.equal(f.world.global658fac,1);assert.equal(f.world.global658f40,1);
   assert.equal(ansi(f.heap.bytes(f.world.global659530,0,0x104)),'Logo.bmp');assert.equal(ansi(f.heap.bytes(f.world.global659530,0x104,0x104)),'Logo');

@@ -15,5 +15,5 @@ export function createNativeAdoptionToyDestruction(world){
   toy(actor);
  }
  function deleteActor(actor,flags,table=actor.execution.field0){const kind=nativeStarterToyKind(table)??nativeAdoptionBallKind(table);if(!kind)throw Error('Native adoption toy destruction requires canonical captured root.');if(kind==='milk'||kind==='bone'||kind==='stick'||kind==='tug'||kind==='dirt'||kind==='autoroll')edible(actor);else toy(actor,true);createNativeReferenceHeadDestruction(world).destroy(actor.execution['field'+(kind==='autoroll'?0x3d10:nativeAdoptionBallHeadOffset(table)??0x3ca8).toString(16)]);if(flags&1)call('freeNativePetConstruction',actor);return actor;}
- return{deleteActor};
+ return{deleteActor,edible};
 }

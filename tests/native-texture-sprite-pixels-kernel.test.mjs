@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory,nativeRuntimeSpan} from '../web/native-runtime-memory.js';
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {createNativeTextureSpritePixels} from '../web/native-texture-sprite-pixels.js';
+
+// Differential gate for native-texture-sprite-pixels-kernel.js: each seeded
+// case draws one sprite frame twice, on twin heaps. One heap is ordinary, so
+// the run decoder takes the kernel; the other heap's bytes method is an
+// identical wrapper, so the sprite has no span and the checked loop runs.
+// Results, failures, destination bytes, all heap bytes and view calls must match.
+const rng=seed=>()=>((seed=Math.imul(seed^(seed>>>15),0x2c1b3c6d)+0x6d2b79f5|0)>>>0)/4294967296;
+const FAULTS=['none','palette-null','palette-short','free-sprite','move-encoded','rewrite-descriptor','null-encoded','palette-aliases-destination','destination-in-heap','destination-over-descriptors'];
+function scene(seed,checked){
+ const r=rng(seed),int=n=>Math.floor(r()*n),small=()=>int(2)?int(8):int(256),buffers=[new ArrayBuffer(1<<20),new ArrayBuffer(1<<12)],next=[0,0];let region=0;
+ // The sprite record lives in a second buffer, so a destination can share the descriptors' buffer alone.
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>{const view=new Uint8Array(buffers[region],next[region],n);next[region]+=(n+7)&~7;return view;}});
+ if(checked){const bytes=memory.bytes;memory.bytes=function(...a){return bytes.apply(this,a);};}
+ const world={...memory.hostServices},alloc=n=>{const raw=world.allocateNativePetConstruction(n);memory.bytes(raw).fill(0);return raw;};
+ // Half the frames are long enough for the kernel (256 encoded bytes or more).
+ const fault=FAULTS[int(FAULTS.length)],big=int(2)===0,mode=1+int(4)+(int(12)===0?4:0),width=int(9)===0?0:big?16+int(24):1+int(6),height=big?8+int(8):1+int(5);
+ // Encoded runs: each run is a control byte and its payload, ending at the frame length.
+ const runs=[];for(let n=big?(width*height)>>1:1+int(2*height+2);n>0;n--){
+  // Mostly short runs that fit the destination; some of any length.
+  const control=int(6)===0?int(256):(int(4)<<6)|(1+int(3)),count=(control&(mode===3?63:127))||(mode===3?64:128);
+  runs.push(control);const literal=int(8)===0?Math.min(count,1+int(4)):count;
+  if(mode===1&&!(control&128))for(let i=0;i<literal;i++)runs.push(small());
+  else if(mode===2&&!(control&128))for(let i=0;i<literal*3;i++)runs.push(int(256));
+  else if(mode===3&&(control>>>6))for(let i=0;i<literal*3;i++)runs.push(int(256));
+  else if(mode===4)for(let i=0;i<literal;i++)runs.push(int(3)===0?253:small());
+ }
+ const lead=int(3)*4,encoded=alloc(lead+4+runs.length+int(6)),encodedBytes=memory.bytes(encoded);
+ new DataView(encodedBytes.buffer,encodedBytes.byteOffset).setUint32(lead,4+runs.length-int(2)*int(3),true);encodedBytes.set(runs,lead+4);
+ const other=alloc(encodedBytes.length);memory.bytes(other).set(encodedBytes);memory.bytes(other)[lead+4]=int(256);
+ const descriptors=alloc(48),d=new DataView(memory.bytes(descriptors).buffer,memory.bytes(descriptors).byteOffset,48);
+ for(const at of [0,24]){d.setUint16(at+8,height,true);d.setUint16(at+10,width,true);d.setUint32(at+12,lead,true);d.setUint32(at+20,mode,true);}
+ region=1;const raw=alloc(0x20);region=0;const views=createNativeHeapRecordViews(memory,raw);views.pointers.add(8);views.pointers.add(0x18);
+ const sprite=views.record(0,0x20);sprite.field8=encoded;sprite.field18=descriptors;sprite.field1c=2;
+ const stride=3*(width+2+int(3)),rows=height+1+int(3),events=[];
+ const area={field0:int(3),field4:int(2)*int(2),field8:0,fieldc:0},point=int(2)?null:{field0:int(2),field4:int(2)};
+ // Over the descriptors, the first pixels written land on frame 1's width and offset.
+ const first=(rows-1-area.field4+(point?point.field4:0))*stride+3*(area.field0-(point?point.field0:0));
+ const descriptorsAt=memory.bytes(descriptors).byteOffset,destination=fault==='destination-in-heap'?memory.bytes(alloc(stride*rows))
+  :fault==='destination-over-descriptors'?new Uint8Array(buffers[0],Math.max(0,descriptorsAt+34-int(4)-first),stride*rows)
+  :new Uint8Array(Math.max(1,stride*rows-int(2)*int(8)));
+ if(fault!=='destination-over-descriptors')for(let i=0;i<destination.length;i++)destination[i]=int(256);
+ const palette=new Uint8Array(1024);for(let i=0;i<1024;i++)palette[i]=int(256);
+ let paletteCalls=0;
+ const surface={},api=createNativeTextureSpritePixels(world,{
+  lock(){events.push('lock');return destination;},stride(){events.push('stride');return stride;},
+  origin(_s,out){events.push('origin');return Object.assign(out,{field0:0,field4:0});},
+  rectangle(_s,out){events.push('rectangle');return Object.assign(out,{field0:0,field4:0,field8:stride/3,fieldc:rows});},
+  bitDepth(){events.push('depth');return 24;},unlock(){events.push('unlock');},
+  palette(){events.push('palette');paletteCalls++;
+   if(fault==='palette-null')return null;
+   if(fault==='palette-short')return palette.subarray(0,4*int(8)+int(4));
+   if(fault==='free-sprite')world.freeNativePetConstruction(raw);
+   if(fault==='move-encoded')sprite.field8=other;
+   if(fault==='rewrite-descriptor'){d.setUint32(24+12,int(2)?lead+int(3):0,true);d.setUint16(24+10,int(4),true);}
+   if(fault==='null-encoded')sprite.field8=null;
+   if(fault==='palette-aliases-destination')return destination.subarray(0);
+   return palette;}});
+ const draw=()=>{try{return{value:api.blit(sprite,1,surface,area,point)};}catch(error){return{error:error.message};}};
+ return {big:runs.length>=260,draw,heap:()=>buffers.map(b=>new Uint8Array(b).slice()),destination,events,paletteCalls:()=>paletteCalls,memory,sprite,fault};
+}
+
+test('the texture sprite run kernel matches the checked run decoder over seeded runs and faults',()=>{
+ let kernels=0,drawn=0;const outcomes=new Map();
+ for(let seed=1;seed<=3000;seed++){
+  const a=scene(seed,false),b=scene(seed,true);
+  if(a.big&&nativeRuntimeSpan(a.sprite)!==null&&!a.fault.startsWith('destination'))kernels++;
+  assert.equal(nativeRuntimeSpan(b.sprite),null,'the twin takes the checked loop');
+  const x=a.draw(),y=b.draw();
+  assert.deepEqual(x,y,`seed ${seed} outcome (${a.fault})`);
+  assert.deepEqual(a.destination,b.destination,`seed ${seed} destination`);
+  assert.deepEqual(a.heap(),b.heap(),`seed ${seed} heap`);
+  assert.deepEqual(a.events,b.events,`seed ${seed} calls`);
+  assert.deepEqual(a.memory.stackDiagnostics(),b.memory.stackDiagnostics());
+  if(x.value===true)drawn++;
+  const key=x.error?x.error.replace(/0x[0-9a-f]+/g,''):String(x.value);outcomes.set(key,(outcomes.get(key)??0)+1);
+ }
+ assert.ok(kernels>900&&drawn>400,`kernel cases ${kernels}, drawn ${drawn}`);
+ // Every failure the checked loop can raise is reached.
+ for(const pattern of [/in-bounds encoded or pixel access/,/comparable live encoded allocation/,/nonzero run row divisor/,/freed/])
+  assert.ok([...outcomes.keys()].some(k=>pattern.test(k)),`reaches ${pattern}: ${[...outcomes.keys()].join(' | ')}`);
+});

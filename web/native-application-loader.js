@@ -6,24 +6,14 @@
 // aborted request by Chromium.) An injected fetchImpl reports whole files.
 // Scene packets added after the original set; a bundle prepared before a scene
 // was added still loads, without that scene in the Area catalog.
-const SCENE_KEYS=['kitchen','arabia','backYard'];
+const SCENE_KEYS=['kitchen','arabia','backYard','asianTemple','fantasyCastle','beach','salon','hauntedMansion','southSeas','garments'];
 const KEYS=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor','clothes'];
-export async function loadNativeApplicationPayload({manifestUrl='/api/native-application/manifest.json',fetchImpl,cryptoImpl=globalThis.crypto,signal,onProgress=()=>{}}={}){
+const validFile=(entry,extension='.json')=>entry&&Number.isSafeInteger(entry.size)&&entry.size>0&&(/^[a-f0-9]{64}$/).test(entry.sha256)&&entry.file===entry.sha256+extension;
+// Checked transfer of manifest-listed files below base, with shared progress.
+function createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files}){
  const xhr=fetchImpl===undefined&&typeof XMLHttpRequest==='function';fetchImpl??=fetch;
  const request=async url=>{const response=await fetchImpl(url,{signal});if(!response.ok)throw Error(`Cannot load native application resources (${response.status}).`);return response;};
- const manifest=await(await request(manifestUrl)).json();
- if(manifest?.format!=='petz-native-application-v1'||!Array.isArray(manifest.entries)||manifest.entries.length!==KEYS.length+manifest.entries.filter(e=>SCENE_KEYS.includes(e?.key)).length)throw Error('Invalid native application manifest.');
- const seen=new Set();
- const validFile=(entry,extension='.json')=>entry&&Number.isSafeInteger(entry.size)&&entry.size>0&&(/^[a-f0-9]{64}$/).test(entry.sha256)&&entry.file===entry.sha256+extension;
- if(!validFile(manifest.strings))throw Error('Invalid native application string table.');
- // Bundles without a byte table (older preparations) carry all resources as base64 text.
- if(manifest.bytes!==undefined&&!validFile(manifest.bytes,'.bin'))throw Error('Invalid native application byte table.');
- for(const entry of manifest.entries){
-  if(!(KEYS.includes(entry?.key)||SCENE_KEYS.includes(entry?.key))||seen.has(entry.key)||!validFile(entry))throw Error('Invalid native application resource entry.');
-  seen.add(entry.key);
- }
- const base=manifestUrl.slice(0,manifestUrl.lastIndexOf('/')+1),payload={};let next=0;
- const files=[manifest.strings,manifest.bytes,...manifest.entries].filter(Boolean),progress={files:{done:0,count:files.length},bytes:{loaded:0,total:files.reduce((sum,entry)=>sum+entry.size,0)}};
+ const progress={files:{done:0,count:files.length},bytes:{loaded:0,total:files.reduce((sum,entry)=>sum+entry.size,0)}};
  const report=(stage,file)=>onProgress({stage,file,files:{...progress.files},bytes:{...progress.bytes}});
  const received=new Map(),count=(entry,name,loaded)=>{loaded=Math.min(loaded,entry.size);progress.bytes.loaded+=loaded-(received.get(name)??0);received.set(name,loaded);report('download',name);};
  const receive=(url,entry,name)=>xhr?new Promise((resolve,reject)=>{
@@ -40,12 +30,15 @@ export async function loadNativeApplicationPayload({manifestUrl='/api/native-app
   if(hash!==entry.sha256)throw Error(`Native application resource checksum mismatch: ${name}.`);
   progress.files.done++;return bytes;
  }
- const read=async entry=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await fetchChecked(entry,entry.key??'strings')));
- const [strings,table]=await Promise.all([read(manifest.strings),manifest.bytes&&fetchChecked(manifest.bytes,'bytes')]),blobs=new Map();
- if(!strings||Array.isArray(strings)||typeof strings!=='object'||Object.entries(strings).some(([key,value])=>!(/^[a-f0-9]{64}$/).test(key)||typeof value!=='string'))throw Error('Invalid native application string table.');
- function restore(value){
+ const read=async(entry,name)=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await fetchChecked(entry,name)));
+ return{request,fetchChecked,read};
+}
+// Restores shared strings and transported bytes inside one packet tree.
+function createRestore(strings,table){
+ const blobs=new Map();
+ return function restore(value){
   if(!value||typeof value!=='object')return value;
-  if(Object.hasOwn(value,'$nativeString')){const key=value.$nativeString;if(Object.keys(value).length!==1||!Object.hasOwn(strings,key))throw Error('Missing native application resource string.');return strings[key];}
+  if(Object.hasOwn(value,'$nativeString')){const key=value.$nativeString;if(Object.keys(value).length!==1||!strings||!Object.hasOwn(strings,key))throw Error('Missing native application resource string.');return strings[key];}
   // Each transported resource owns its buffer; repeated references share it.
   if(Object.hasOwn(value,'$nativeBytes')){
    const [offset,size]=Array.isArray(value.$nativeBytes)&&value.$nativeBytes.length===2?value.$nativeBytes:[];
@@ -53,11 +46,51 @@ export async function loadNativeApplicationPayload({manifestUrl='/api/native-app
    const key=offset+':'+size;if(!blobs.has(key))blobs.set(key,new Uint8Array(table.slice(offset,offset+size)));return blobs.get(key);
   }
   for(const key of Object.keys(value))value[key]=restore(value[key]);return value;
+ };
+}
+// A bundle may list scene-scoped packets (manifest `scenes`): each is fetched
+// when its scene is first entered. Its startup entry keeps the scene in the
+// catalog; the deferred resources stay null until loadNativeApplicationScene.
+// payload.scenes carries the descriptors (JSON, so a worker can receive it).
+export async function loadNativeApplicationPayload({manifestUrl='/api/native-application/manifest.json',fetchImpl,cryptoImpl=globalThis.crypto,signal,onProgress=()=>{}}={}){
+ const base=manifestUrl.slice(0,manifestUrl.lastIndexOf('/')+1);
+ const manifest=await(await createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files:[]}).request(manifestUrl)).json();
+ if(manifest?.format!=='petz-native-application-v1'||!Array.isArray(manifest.entries)||manifest.entries.length!==KEYS.length+manifest.entries.filter(e=>SCENE_KEYS.includes(e?.key)).length)throw Error('Invalid native application manifest.');
+ const seen=new Set();
+ if(!validFile(manifest.strings))throw Error('Invalid native application string table.');
+ // Bundles without a byte table (older preparations) carry all resources as base64 text.
+ if(manifest.bytes!==undefined&&!validFile(manifest.bytes,'.bin'))throw Error('Invalid native application byte table.');
+ for(const entry of manifest.entries){
+  if(!(KEYS.includes(entry?.key)||SCENE_KEYS.includes(entry?.key))||seen.has(entry.key)||!validFile(entry))throw Error('Invalid native application resource entry.');
+  seen.add(entry.key);
  }
+ // Bundles without `scenes` (prepared earlier) carry every scene at startup.
+ const scenes=manifest.scenes??[],deferred=new Set();
+ if(!Array.isArray(scenes))throw Error('Invalid native application scene packet.');
+ for(const scene of scenes){
+  if(!SCENE_KEYS.includes(scene?.key)||!seen.has(scene.key)||deferred.has(scene.key)||deferred.has(scene.container)||typeof scene.container!=='string'||!/^Area\/[ -~]+\.env$/.test(scene.container)||typeof scene.name!=='string'||!validFile(scene.packet)||!validFile(scene.bytes,'.bin'))throw Error('Invalid native application scene packet.');
+  deferred.add(scene.key);deferred.add(scene.container);
+ }
+ const transport=createTransport({base,fetchImpl,cryptoImpl,signal,onProgress,files:[manifest.strings,manifest.bytes,...manifest.entries].filter(Boolean)}),payload={};let next=0;
+ const [strings,table]=await Promise.all([transport.read(manifest.strings,'strings'),manifest.bytes&&transport.fetchChecked(manifest.bytes,'bytes')]);
+ if(!strings||Array.isArray(strings)||typeof strings!=='object'||Object.entries(strings).some(([key,value])=>!(/^[a-f0-9]{64}$/).test(key)||typeof value!=='string'))throw Error('Invalid native application string table.');
+ const restore=createRestore(strings,table);
  async function worker(){
   while(next<manifest.entries.length){
-   const entry=manifest.entries[next++];payload[entry.key]=restore(await read(entry));
+   const entry=manifest.entries[next++];payload[entry.key]=restore(await transport.read(entry,entry.key));
   }
  }
- await Promise.all(Array.from({length:4},worker));return payload;
+ await Promise.all(Array.from({length:4},worker));
+ if(scenes.length)payload.scenes=scenes.map(({key,name,container,packet,bytes})=>({key,name,container,base,packet:{...packet},bytes:{...bytes}}));
+ return payload;
+}
+// One scene's deferred packets: {packets:{[key]:packet},files:[{path,encoded}]},
+// each size and SHA-256 checked like the startup packets. Packets are immutable
+// and content-addressed, so the browser cache can keep them across sessions.
+export async function loadNativeApplicationScene(scene,{fetchImpl,cryptoImpl=globalThis.crypto,signal,onProgress=()=>{}}={}){
+ if(!scene||typeof scene.base!=='string'||!validFile(scene.packet)||!validFile(scene.bytes,'.bin'))throw Error('Invalid native application scene packet.');
+ const transport=createTransport({base:scene.base,fetchImpl,cryptoImpl,signal,onProgress,files:[scene.packet,scene.bytes]});
+ const [packet,table]=await Promise.all([transport.read(scene.packet,scene.key),transport.fetchChecked(scene.bytes,scene.key+' data')]);
+ if(!packet||typeof packet!=='object'||!packet.packets||typeof packet.packets!=='object'||!Array.isArray(packet.files)||Object.keys(packet.packets).some(key=>key!==scene.key))throw Error('Invalid native application scene packet.');
+ return createRestore(null,table)(packet);
 }

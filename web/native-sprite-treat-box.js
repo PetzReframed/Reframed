@@ -49,6 +49,8 @@ const L1=[0x34b0,0x348c],L2=[0x34c0,0x349c];
 // Bacon's treat loads a sound list, and its box (+2e0) loads its own art.
 const sdk=code=>{const folder=`\\Art\\Sprites\\Toyz\\${code}\\`;return{film:`${folder}${code}.spr`,away:`${folder}${code}_Away.spr`,sounds:`${folder}Sounds_${code}.txt`,banner:`${folder}BEvent_${code}.txt`};};
 const A=['GrabbedAstill','DroppedAanim','RestingAstill'];
+const seedBox=[[2,30],[6,9],[7,27],[8,55,11],[9,55,11],[10,28,5],[11,10,11],[19,15,11],[26,5,11]];
+const seedArt=code=>{const folder=`\\Art\\Sprites\\Toyz\\SBox_${code}\\`;return{film:`${folder}Seed_${code}.spr`,away:`${folder}Seed_${code}_Away.spr`,banner:`${folder}BEvent_Seed_${code}.txt`};};
 // Rows are (adjective, value) then (adjective, base, rand modulus); 'heart' is Candy Hearts' variant switch.
 const MODULES=Object.freeze({
  'Toyz/Beef Treat Box.toy':{box:box(9,1),treat:treat(9,1),...art(toyz('B1'),'B1'),films:L1},
@@ -62,8 +64,20 @@ const MODULES=Object.freeze({
  'Toyz/Popcorn Treat Box.toy':{box:box(0,5),treat:treat(0,5,90,10),...art(toyz('P1'),'P1'),films:L2,inner:[5,10]},
  'Toyz/Bacon Treat Box.toy':{box:box(9,1),treat:treat(9,1),film:sdk('Trea_B2').film,sounds:sdk('Trea_B2').sounds,banner:sdk('Trea_B2').banner,boxArt:sdk('TBox_B2'),films:L2,grabs:{tbox:['toy','BaconTreatsBagGrabbedstill','BaconTreatsBagDropanim','BaconTreatsBagstill'],treat:['alpo','BaconTreatHeldstill','BaconTreatDropanim','BaconTreatstill']}},
  'Toyz/Spider Snacks Box.toy':{box:box(9,1),treat:treat(9,1),...art(toyz('S1'),'S1'),films:L2,grabs:{tbox:['alpo',...A],treat:['alpo',...A]}},
+ // Daisy and Tulip Seeds: Sprite_SBox 4a2700..4a2c6b (tables 5b2e4c/5b2e18/5b2e08/5b2df8)
+ // has Sprite_TBox's slot layout and shares InitToyHostStuff, GetNewSeed (GetNewTrea)
+ // and RemAlpoExtraCode with it. Its own GetDropTest 4a28d0 (GetSBoxable +158, byte
+ // 3661), MoveAlpoInside 4a29b0 (deletes a returning adjective-31 seed) and FixRects
+ // 4a2a40 (15 high in the Case, 20 elsewhere) differ only in those constants. The
+ // module's box +2e4 10001350, +2a8 10001450 and +2f0 100016d0 match the treat
+ // boxes' shapes; selector 1 builds the Sprite_Seed (native-sprite-seed.js).
+ 'Toyz/Daisy Seeds.toy':{box:seedBox,seed:true,...seedArt('D1'),films:[0x34f0,0x34cc],inner:[15,20]},
+ 'Toyz/Tulip Seeds.toy':{box:seedBox,seed:true,...seedArt('T1'),films:[0x34f0,0x34cc],inner:[15,20]},
+ // Flowers.toy's Sprite_BFly_X1 (+2e0 10001440) builds its filmstrip with the module tables 58d0/58ac.
+ 'Toyz/Flowers.toy':{butterfly:true,films:[0x58d0,0x58ac]},
 });
-export const NATIVE_SPRITE_TREAT_BOX_MODULES=Object.freeze(Object.keys(MODULES));
+export const NATIVE_SPRITE_TREAT_BOX_MODULES=Object.freeze(Object.keys(MODULES).filter(k=>!MODULES[k].seed&&!MODULES[k].butterfly));
+export const NATIVE_SPRITE_SEED_BOX_MODULES=Object.freeze(Object.keys(MODULES).filter(k=>MODULES[k].seed));
 // Candy Hearts' treat holds its heart (3c68) and banner index (3c6c) before its head.
 export const nativeSpriteTreatHead=module=>module?.container==='Toyz/Candy Hearts.toy'?0x3c70:0x3c68;
 export const NATIVE_SPRITE_TREAT_BOX_SLOTS=Object.freeze([0x1a8,0x2a8,0x2ec,0x2f0]);
@@ -147,7 +161,7 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
  // 4c1c60 calls Oberon::MoveAlpoToHost(sprite, host, -1).
  function moveInside(actor,sprite,from){
   const s=actor.execution;
-  if(adjective(sprite,2)===33&&!nil(from)){createNativeActorRemoval(world).removeAlpo(sprite,1);return 1;}
+  if(adjective(sprite,2)===(module(actor,'tbox').seed?31:33)&&!nil(from)){createNativeActorRemoval(world).removeAlpo(sprite,1);return 1;}
   const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8));
   try{
    createNativeAlpoDrawPoint(sprite,world).setDrawPoint(createNativeHeapRecordViews(heap,raw).record(0,8),half(s.field3c68+s.field3c70),half(s.field3c6c+s.field3c74));
@@ -201,7 +215,7 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
  function accepts(actor,target){
   const s=actor.execution,inside=p=>p.x>=s.field3c68&&p.x<s.field3c70&&p.y>=s.field3c6c&&p.y<s.field3c74;
   if(!inside(createNativeFramePointVirtuals(world).invoke(target,target.execution.field0,0x34))){const shell=call('getShlGlobals');if(!inside({x:shell.field2f8|0,y:shell.field2fc|0}))return 0;}
-  if(Number(target.execution.flag3662)&255)return 2;
+  if(Number(module(actor,'tbox').seed?target.execution.flag3661:target.execution.flag3662)&255)return 2; //GetSBoxable 420600 for a seed box
   return nil(s.field3b64)||nil(castNativeStartupArea(s.field3b64,world))?0:1;
  }
  // Module +2a8: pickups (0) play a lift sound (4 or 5), drops and slides (1, 4)
@@ -271,5 +285,7 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
   if(slot===0x2f0)return dispense(actor);
   fail(`recovered slot 0x${slot.toString(16)}`);
  }
- return{construct,constructTreat,adjectives,treatAdjectives,treatResources,boxResources,hostStuff,dispense,newTreat,moveInside,removed,count,fixRects,accepts,foley,afterUpdate,invoke};
+ // The seed module's data for its Sprite_Seed (+2e0 10001110).
+ const seedModule=actor=>{const found=MODULES[actor.execution.field0?.module?.container];if(!found?.seed)fail('canonical seed module table');return found;};
+ return{seedModule,filmstrip,banner,construct,constructTreat,adjectives,treatAdjectives,treatResources,boxResources,hostStuff,dispense,newTreat,moveInside,removed,count,fixRects,accepts,foley,afterUpdate,invoke};
 }

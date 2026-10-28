@@ -20,7 +20,18 @@ test('exit captures event rows/count, reloads all actor/manager tables, and reta
  assert.deepEqual(calls.map(row=>row[2]),[0x84,0xbc,0xb4,0xb4,0xb4,0x34,0x600,0x3a0,4,0x3ac,0,0]);assert.deepEqual(calls[0].slice(3),[2,5]);assert.deepEqual(calls[5].slice(3),[-1,1]);assert.deepEqual(calls[7].slice(3),[-1,666]);assert.equal(calls.at(-1)[1].address,903);assert.equal(ref.fieldc,null);assert.equal(s.flag4920,1);assert.equal(s.field492c,0);assert.equal(s.field4b4c,0);assert.equal(s.flag4b54,0);assert.equal(s.flag32a0,0);assert.equal(heap.bytes(raw).length,80);
 });
 test('canonical null held-object release reads actual pointer and does not invent a release callback',()=>{
- const actor={execution:{field0:{address:0x5b7e28},field32fc:null}},api=createNativePetAreaExit({});assert.equal(api.invoke(actor,actor,actor.execution.field0,0x3a0,-1,666),undefined);actor.execution.field32fc={};assert.throws(()=>api.invoke(actor,actor,actor.execution.field0,0x3a0,-1,666),/resumeNativePetAreaExitDrop4b6f0d/);
+ const actor={execution:{field0:{address:0x5b7e28},field32fc:null}},api=createNativePetAreaExit({});assert.equal(api.invoke(actor,actor,actor.execution.field0,0x3a0,-1,666),undefined);});
+test('held sprite: +3a0 runs DetachSprites 4b6ee0 and drops it into the scene being left',async()=>{
+ const {createNativeActorStorage}=await import('../web/native-actor-storage.js'),{constructNativeSpriteReference}=await import('../web/native-reference-link.js');
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),heads=new Map(),events=[],scene={};
+ const sprite=()=>{const a=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(0x4be4),'pet');a.execution.field0={address:0x5b88c0};a.field130={field4:0};const head={};head.field4=head;head.field8=head;heads.set(a,head);for(const name of['field3b7c','field4930'])constructNativeSpriteReference(a.execution[name]);return a;};
+ const pet=sprite(),toy=sprite();pet.execution.field32fc=toy;
+ const world={global66a810:scene,resolveReferenceLinkHead:a=>heads.get(a),getNativeScriptSpriteAttachmentStackBytes:n=>new Uint8Array(n),
+  clearNativeScriptSpriteAttachment47f3a0:a=>{events.push('clear');a.execution.field32fc=null;},addNativeAttachmentToCurrentArea:(area,a,index)=>events.push(['scene',area,a,index]),
+  invokeNativeScriptSpriteAttachmentVirtual:(a,table,slot)=>{events.push(slot);if(slot===0x100)return a.execution.field32fc;if(slot===0x1c||slot===0x20)return 0;if(slot===0x10)return 1;if(slot===0x374)return 80;throw Error('unexpected '+slot);}};
+ createNativePetAreaExit(world).invoke(pet,pet,pet.execution.field0,0x3a0,-1,666);
+ assert.deepEqual(events,[0x100,0x100,'clear',0x1c,0x20,['scene',scene,toy,-1],0x10,0x374]);
+ assert.equal(pet.execution.field32fc,null);assert.equal(toy.execution.field3b7c.fieldc,pet);assert.equal(toy.execution.field3b8c,0);assert.equal(pet.execution.field4930.fieldc,toy);assert.equal(heap.stackDiagnostics().frames,0);
 });
 
 test('forced goal clear still executes real holder query and reloads manager table for each descending deletion',async()=>{

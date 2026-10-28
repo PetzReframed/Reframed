@@ -11,7 +11,7 @@ import {isNativeEnchantedBoxTable,isNativeEnchantedBoxHostTable,nativeEnchantedB
 import {createNativeNurseryLifecycle} from './native-nursery-lifecycle.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {runNativeSynchronousTask} from './native-runtime-continuation.js';
-import {createNativeActorStorage} from './native-actor-storage.js';
+import {createNativeActorStorage, nativeInteriorActor, nativeInteriorActorOffset } from './native-actor-storage.js';
 import {createNativeMouseUpdate} from './native-mouse-update.js';
 import {createNativeMouseInput} from './native-mouse-input.js';
 import {isNativeFootprintTable,NATIVE_FOOTPRINT_TABLES,createNativeFootprint} from './native-footprint.js';
@@ -161,7 +161,7 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
     if(ball!==null){embeddedOwner(actor,host);if(nativeAdoptionBallHostKind(host.field0)!==ball||host.field0.module!==root.module)fail('canonical adoption ball Host table');return true;}
     const starter=nativeStarterToyKind(root);
     if(starter!==null){embeddedOwner(actor,host);if(nativeStarterToyHostKind(host.field0)!==starter||host.field0.module!==root.module)fail('canonical starter toy Host table');return true;}
-    const expected = nativeNurseryPropKind(root) ? nativeNurseryPropTables(root.module)[nativeNurseryPropKind(root)].host : nativeKitchenPropKind(root) ? nativeKitchenPropHostTable(root) : isNativeKitchenCabinetTable(root) ? NATIVE_KITCHEN_CABINET_TABLES.host : isNativeEnchantedBoxTable(root) ? nativeEnchantedBoxTables(root.module).host : isNativeFootprintTable(root) ? NATIVE_FOOTPRINT_TABLES.host : isNativeUtilitySpriteTable(root) ? NATIVE_UTILITY_SPRITE_VTABLES.update : root===NATIVE_BANNER_SPRITE_TABLES.root ? NATIVE_BANNER_SPRITE_TABLES.host : root===NATIVE_MOUSE_SPRITE_TABLES.root ? NATIVE_MOUSE_SPRITE_TABLES.host : nativeFamilyRoomToyKind(root) ? nativeFamilyRoomToyTables(root.module).host : isNativePictureFrameTable(root) ? nativePictureFrameTables(root.module).host : isNativeCaseTable(root) ? NATIVE_CASE_TABLES.host : nativeFamilyRoomBackgroundKind(root) ? nativeFamilyRoomBackgroundTables(root.module,nativeFamilyRoomBackgroundKind(root)).host : isNativeLairTable(root) ? NATIVE_LAIR_TABLES.host : nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
+    const expected = nativeNurseryPropKind(root) ? nativeNurseryPropTables(root.module)[nativeNurseryPropKind(root)].host : nativeKitchenPropKind(root) ? nativeKitchenPropHostTable(root) : isNativeKitchenCabinetTable(root) ? NATIVE_KITCHEN_CABINET_TABLES.host : isNativeEnchantedBoxTable(root) ? nativeEnchantedBoxTables(root.module).host : isNativeFootprintTable(root) ? NATIVE_FOOTPRINT_TABLES.host : isNativeUtilitySpriteTable(root) ? NATIVE_UTILITY_SPRITE_VTABLES.update : root===NATIVE_BANNER_SPRITE_TABLES.root ? NATIVE_BANNER_SPRITE_TABLES.host : root===NATIVE_MOUSE_SPRITE_TABLES.root ? NATIVE_MOUSE_SPRITE_TABLES.host : nativeFamilyRoomToyKind(root)==='clot' ? (nativeFamilyRoomToyHostKind(host.field0)==='clot'&&host.field0.module===root.module?host.field0:null) : nativeFamilyRoomToyKind(root) ? nativeFamilyRoomToyTables(root.module,nativeFamilyRoomToyKind(root)==='treat').host : isNativePictureFrameTable(root) ? nativePictureFrameTables(root.module).host : isNativeCaseTable(root) ? NATIVE_CASE_TABLES.host : nativeFamilyRoomBackgroundKind(root) ? nativeFamilyRoomBackgroundTables(root.module,nativeFamilyRoomBackgroundKind(root)).host : isNativeLairTable(root) ? NATIVE_LAIR_TABLES.host : nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
       : root === NATIVE_DOOR_TABLES.root ? NATIVE_DOOR_TABLES.update : null;
     if (expected === null) return false;
     embeddedOwner(actor, host);
@@ -333,7 +333,8 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       // actor is the calling sprite, not necessarily this Host's owner. The
       // native RTTI input is the Host pointer itself (e.g. Mouse inside Lair).
       const allocation=memory.owner(host),offset=memory.bytes(host).byteOffset-memory.bytes(allocation).byteOffset;
-      const projected=offset===0x3430&&memory.bytes(allocation).length>=0x3c6c?createNativeActorStorage(memory,allocation):null;
+      const interior=nativeInteriorActor(allocation); //a garment's ToySprite at +0x20 has its Host at +3450
+      const projected=interior!==null?(offset===0x3430+nativeInteriorActorOffset(interior)?interior:null):offset===0x3430&&memory.bytes(allocation).length>=0x3c6c?createNativeActorStorage(memory,allocation):null;
       if (projected!==null&&genericHost(projected, host)) {
         if (type === 'Area') return null;
         if (type === 'AlpoSprite') return projected;

@@ -1,0 +1,109 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeFamilyRoomToyConstruction,nativeFamilyRoomToyKind} from '../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY as inventory} from '../web/native-family-room-toy-resource-inventory.js';
+import {createNativeSpriteSeed,NATIVE_SPRITE_SEED_GROUPS} from '../web/native-sprite-seed.js';
+import {createNativeSpriteWateringCan} from '../web/native-sprite-watering-can.js';
+import {createNativeSpriteFlowers,isNativeFlowersTable} from '../web/native-sprite-flowers.js';
+import {createNativeSpriteTreatBox,NATIVE_SPRITE_SEED_BOX_MODULES,NATIVE_SPRITE_TREAT_BOX_MODULES} from '../web/native-sprite-treat-box.js';
+import {createNativeSpriteBowl} from '../web/native-sprite-bowl.js';
+import {createNativePetDiscipline} from '../web/native-pet-discipline.js';
+
+// The garden toys with hooked rand and Filmstrip PushGroup. Expected values are
+// written out from the original bodies (see tests/test_native_garden_toys.py).
+const row=container=>inventory.find(r=>r.container===container);
+function fixture(draws=[0]){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),pushes=[],rolls=[...draws],used=[];
+ const world={...heap.hostServices,getShlGlobals:()=>({flag2c:0,flag2d:1,field30:1,field368:0}),global66a094:null,global66a810:{field4c:null,field50:0},global66a338:{cursor:true},global66a820:{field0:{address:1}},
+  nextRandom:()=>{const value=rolls.length>1?rolls.shift():rolls[0];used.push(value);return value;},selectNativeToyFilmstrip4351a0:(_film,name)=>pushes.push(name)};
+ const construct=(container,second=false,size)=>{const r=row(container),actor=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(size),{container:r.container,sha256:r.sha256},second);actor.execution.field3c24={field114:{field90:0,field98:0},field112:0};return actor;};
+ return{heap,world,pushes,used,rolls,construct};
+}
+const r=n=>n*4; //(rand>>2) yields n
+test('Daisy and Tulip Seeds build Sprite_SBox boxes (the treat-box slot layout) and Sprite_Seed seeds',()=>{
+ assert.deepEqual(NATIVE_SPRITE_SEED_BOX_MODULES,['Toyz/Daisy Seeds.toy','Toyz/Tulip Seeds.toy']);
+ assert.ok(!NATIVE_SPRITE_TREAT_BOX_MODULES.some(m=>m.includes('Seeds')));
+ for(const container of NATIVE_SPRITE_SEED_BOX_MODULES){
+  const f=fixture([r(2),r(1500)]),box=f.construct(container,false,0x3c84);
+  assert.equal(nativeFamilyRoomToyKind(box.execution.field0),'tbox');assert.equal(box.execution.field0.rva,0x38c0);assert.equal(box.execution.field3c78.field0.rva,0x386c);
+  const seed=f.construct(container,true,0x3c9c),s=seed.execution;
+  assert.equal(nativeFamilyRoomToyKind(s.field0),'seed');assert.equal(s.field0.rva,0x355c);assert.equal(s.field3c90.field0.rva,0x3508);
+  // Constructor 4a1cd0: variety (rand>>2)%3, rooting timer (rand>>2)%1280+160, bite 10.
+  assert.deepEqual([s.flag3c68,s.flag3c70,s.field3c6c,s.field3c74,s.field3c78,s.field3c7c,s.field3c80,s.field3c84,s.field3c88],[1,0,2,5,5,1,0,(1500%1280)+160,10]);
+  assert.deepEqual([s.flag365e,s.flag3661,s.flag3662,s.flag366a,s.field366c],[1,1,1,0,4]);
+ }
+});
+test('seed adjectives, rooting in region 2 only, rushed growth, eating and picking',()=>{
+ const f=fixture([0]),seed=f.construct('Toyz/Daisy Seeds.toy',true,0x3c9c),s=seed.execution,api=createNativeSpriteSeed(f.world,(a,t,slot,...args)=>{if(slot===0x21c)return s.field3c38;if(slot===0x2f0)return api.setLive(a);if(slot===0x2f4)return api.setDead(a);if(slot===0x34){args[0].field0=100;args[0].field4=100;return args[0];}if(slot===0x2a8)return f.pushes.push('foley'+args[0]);});
+ f.rolls.splice(0,f.rolls.length,r(3),r(4),r(5),r(6),r(7));api.adjectives(seed,1,null);
+ const adj=i=>s[`field${(0x3ac4+i*4).toString(16)}`];
+ assert.deepEqual([adj(2),adj(6),adj(7),adj(8),adj(9),adj(10),adj(11),adj(12),adj(26),adj(28)],[31,3,27,13,14,33,31,1,22,100]);
+ // A restored seed (first = 0) comes back live at stage 1.
+ const g=fixture([r(7)]),restored=g.construct('Toyz/Daisy Seeds.toy',true,0x3c9c),rs=restored.execution,rapi=createNativeSpriteSeed(g.world,(a,t,slot)=>slot===0x2f0?rapi.setLive(a):undefined);
+ rs.field3c6c=1;g.pushes.length=0;rapi.adjectives(restored,0,null);
+ assert.deepEqual([rs.flag3c68,rs.flag3c70,rs.field3c78,rs.field3c7c,rs.field3c84],[0,1,1,80,1287]);assert.deepEqual(g.pushes,['UsedBB']);
+ // Growth: a live plant drops a stage when its timer runs out; rushed timers are 320+rand%80.
+ s.flag3c68=0;s.flag3c70=1;s.field3c6c=0;s.field3c78=5;s.field3c7c=0;s.field3c80=2;s.field3c84=1;s.field3c38=null;s.field3b64=null;f.pushes.length=0;f.rolls.splice(0,f.rolls.length,r(10));
+ api.afterHistory(seed);assert.deepEqual([s.field3c78,s.field3c7c,s.field3c80,s.field3c84,s.flag3667,s.field3b6c],[4,20,1,330,0,-10000]);assert.deepEqual(f.pushes,['UsedAE']);
+ // SetRush(3) keeps the shorter timer and never rushes beyond the stages left.
+ s.field3c84=2000;assert.equal(api.invoke(seed,s.field0,0x2f8,3),3);assert.equal(s.field3c84,330);s.field3c78=2;assert.equal(api.setRush(seed,3),2);
+ // Full bloom (stage 0) is grabbable; Eat takes 10 and shrinks a stage per 20 percent.
+ s.field3c78=1;s.field3c84=1;s.field3c80=0;f.rolls.splice(0,f.rolls.length,r(0));api.afterHistory(seed);assert.deepEqual([s.field3c78,s.field3c7c,s.flag3667],[0,100,1]);assert.equal(f.pushes.at(-1),'BloomAA');
+ assert.equal(api.eat(seed),0);assert.deepEqual([s.field3c7c,s.field3c78],[90,0]);
+ s.field3c7c=10;assert.equal(api.eat(seed),1);assert.deepEqual([s.field3c7c,s.field3c78],[0,5]);
+ // Picking a plant kills it (SetDead) and shows the B groups; variety A stage 4 names PlantedDE.
+ assert.deepEqual(NATIVE_SPRITE_SEED_GROUPS.planted.slice(0,6),['PlantedAA','PlantedAB','PlantedAC','PlantedAD','PlantedDE','PlantedDF']);
+});
+test('the Watering Can: adjectives, foley sounds and the pour on toys, mice and pets',()=>{
+ const f=fixture([r(4),r(2),r(8)]),can=f.construct('Toyz/Watering Can.toy',false,0x3c8c),s=can.execution;
+ assert.equal(nativeFamilyRoomToyKind(s.field0),'wcan');assert.equal(s.field3c80.field0.rva,0x2448);assert.deepEqual([s.flag3c68,s.flag365d],[0,1]);
+ const api=createNativeSpriteWateringCan(f.world);api.adjectives(can,1);
+ const adj=i=>s[`field${(0x3ac4+i*4).toString(16)}`];
+ assert.deepEqual([adj(2),adj(6),adj(7),adj(8),adj(9),adj(10),adj(26)],[37,10,13,100,94,30,23]);
+ // Foley: pickup 3..5, event 6 the pour's end (7), event 7 the looping pour (6) kept in 3c6c.
+ const played=[];f.world.playNativeWateringCanSound=(a,out,id,loop)=>{played.push([id,loop]);return out;};f.rolls.splice(0,f.rolls.length,r(1));
+ api.foley(can,0,-1);api.foley(can,6,-1);api.foley(can,7,-1);api.foley(can,5,-1);
+ assert.deepEqual(played,[[4,0],[7,0],[6,1],[1,0]]);
+});
+test('Flowers: the flower regrows on its own timers and the butterfly lands on what it finds',()=>{
+ const f=fixture([r(100),r(700),r(10)]),flower=f.construct('Toyz/Flowers.toy',false,0x3c9c),s=flower.execution;
+ assert.ok(isNativeFlowersTable(s.field0));assert.equal(nativeFamilyRoomToyKind(s.field0),'bowl');assert.equal(s.field3c90.field0.rva,0x592c);
+ // Sprite_Bowl's draw (1280+rand%160), then 3c7c = rand%1280+320 and 3c88 = rand%70+70.
+ assert.deepEqual([s.field3c68,s.field3c6c,s.field3c70,s.flag3c74,s.field3c80,s.field3c7c,s.field3c88],[5,60,2,1,10,1020,80]);
+ const api=createNativeSpriteFlowers(f.world,(a,t,slot,...args)=>{if(slot===0x21c)return null;if(slot===0x4c)return;if(slot===0x18c)return 0;});
+ f.rolls.splice(0,f.rolls.length,r(1),r(2),r(3),r(4),r(5));api.flowerAdjectives(flower,1);
+ const adj=i=>s[`field${(0x3ac4+i*4).toString(16)}`];
+ assert.deepEqual([adj(2),adj(6),adj(7),adj(8),adj(9),adj(10),adj(12),adj(28)],[5,3,12,76,57,33,0,100]);
+ // The Watering Can rushes it (adjective 2 = 5, 7 = 12): Sprite_Bowl::SetRush with the self-refill byte set.
+ f.rolls.splice(0,f.rolls.length,r(5));assert.equal(createNativeSpriteBowl(f.world).setRush(flower,3),2);assert.equal(s.field3c7c,325);
+ // The butterfly: three constructor draws, colour, lifetime and phase timer.
+ const g=fixture([r(1),r(900),r(300)]),bfly=g.construct('Toyz/Flowers.toy',true,0x3cbc),b=bfly.execution;
+ assert.equal(nativeFamilyRoomToyKind(b.field0),'bfly');assert.equal(b.field3cb0.field0.rva,0x552c);
+ assert.deepEqual([b.field3c78,b.field3c7c,b.field3c80,b.flag3ca0,b.flag3667,b.flag366a],[1,(900%840)+1680,(300%210)+210,0,0,0]);
+ assert.equal(b.field3c84.field4,b.field3c84);assert.equal(b.field3c84.fieldc,null);assert.equal(b.field3c84.field0.rva,0x587c);
+});
+test('Pet +7dc EventWateringCan: the trait draw comes first; a watered cat is punished, drops what it holds and checks the ledge',()=>{
+ const calls=[],goals=[];
+ const world={nextRandom:()=>0,invokeNativePetDisciplineVirtual:(a,t,slot,...args)=>{calls.push(slot);if(slot===0x414)return 80;if(slot===0x18c)return 0;if(slot===0x79c)return 0;},
+  invokeNativePetUpdateGoalManagerVirtual:(a,m,t,slot,...args)=>{if(slot===0xc)return{field4:7,field38:50};goals.push(args[0]);}};
+ const actor={execution:{field0:{address:0x5b7e28},field3d50:{field0:{address:0}}}},api=createNativePetDiscipline(world);
+ const event={field4:13,field8:{fieldc:'can'},field18:{fieldc:'cursor'}};
+ for(const _ of api.eventWateringCanTask(actor,event,100));
+ assert.deepEqual(calls,[0x414]);
+ // Event 14 on a cat (adjective 1 = 0): +8ac(can, cursor, 0), +730(6, 0), +3a0(50, 666), then +79c;
+ // a handled ledge event stops before goal 92 (the page check sees the goal itself).
+ calls.length=0;const args=[];world.invokeNativePetDisciplineVirtual=(a,t,slot,...rest)=>{calls.push(slot);args.push(rest);if(slot===0x414)return 80;if(slot===0x18c)return 0;if(slot===0x79c)return 1;};
+ event.field4=14;for(const _ of api.eventWateringCanTask(actor,event,100));
+ assert.deepEqual(calls,[0x414,0x18c,0x8ac,0x730,0x3a0,0x79c]);assert.deepEqual(args.slice(2,5),[['can','cursor',0],[actor,6,0],[0x32,0x29a]]);
+});
+test('Pet +7c8 EventOverDisciplined stops when the ledge takes the event; emotion 4 has its own body',async()=>{
+ const calls=[],world={invokeNativePetDisciplineVirtual:(a,t,slot)=>{calls.push(slot);return slot===0x79c?1:undefined;}};
+ const actor={execution:{field0:{address:0x5b7e28}}},api=createNativePetDiscipline(world);
+ for(const _ of api.eventOverDisciplinedTask(actor,{field4:23},100));
+ assert.deepEqual(calls,[0x79c]);
+ const {createNativePetEmotionBehavior}=await import('../web/native-pet-emotion-behavior.js');
+ const queries=[],removed=[],emotion=createNativePetEmotionBehavior({invokeNativeEmotionBehaviorManagerVirtual:(o,m,t,slot,...args)=>{if(slot===0x30)removed.push(args[0]);if(slot===8){queries.push(args);return 1;}}});
+ const token={field28:0,field2c:95,field8:{fieldc:'first'},field18:{fieldc:'second'}},pet={execution:{field0:{address:0x5b7e28},field3d50:{field0:{address:0x5bf1ec}}}};
+ emotion.execute4(pet,token);
+ assert.deepEqual(removed,['first','second']);assert.deepEqual(queries,[[24,'first',null,0]]);assert.deepEqual([token.field28,token.field2c],[1,94]);
+});

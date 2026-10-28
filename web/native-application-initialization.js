@@ -23,10 +23,11 @@ import {createNativeShellStartup} from './native-shell-startup.js';
 import {createNativePaletteState} from './native-palette-state.js';
 import {createNativeApplicationUpdate} from './native-application-update.js';
 import {createNativeWorldControllerConstruction} from './native-world-controller-construction.js';
-// Port safeguard (temporary): the port cannot enter the Desktop (Fullscreen)
-// scene yet, so a stored Startup in Desktop Mode (+3f3) starts in the normal
-// scene instead; the stored byte is left as it is. General Options also shows
-// that check box disabled. Remove both when the Desktop scene is built.
+// Port limitation: Desktop mode (the Fullscreen scene, pets on the Windows
+// desktop) is not available in the browser port, so a stored Startup in
+// Desktop Mode (+3f3) starts in the normal scene instead; the stored byte is
+// left as it is. General Options also shows that check box disabled, and the
+// Go To "Desktop" row stays disabled (NATIVE_DESKTOP_COMMAND).
 export const NATIVE_DESKTOP_SCENE_ENTERABLE=false;
 // Entire402570..402b5e outer. Controller construction is deliberately late:
 // after Shell options/catalog/UI and display acquisition, at original402913.

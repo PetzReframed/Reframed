@@ -145,7 +145,9 @@ test("browser adapter accepts only its decoded resources and rejects native-only
   assert.equal(element.style.cursor, 'url("http://localhost/0.png") 4 3, auto');
   assert.throws(() => host.setCursorWindowHandle(null, null, { ...resource }), /not decoded/);
   assert.throws(() => host.loadOriginalCursorResource(null, 1008), /Missing original cursor group/);
-  assert.throws(() => host.loadSystemCursorResource(null, 32514), /Unsupported Win32/);
+  assert.throws(() => host.loadSystemCursorResource(null, 32644), /Unsupported Win32/);
+  // IDC_WAIT (the clothes closet's LoadClotData, JumpCutToCursor(-99)) is the browser wait cursor.
+  const wait=host.loadSystemCursorResource(null,32514);host.setCursorWindowClass(null,null,wait);assert.equal(element.style.cursor,'wait');
   const arrow=host.loadSystemCursorResource(null,32512);host.setCursorWindowClass(null,null,arrow);assert.equal(element.style.cursor,'default');
   assert.throws(()=>host.setCursorWindowHandle(null,null,{...arrow}),/not decoded/);
   assert.throws(() => host.refreshCursorScreenPosition(), /cannot warp/);

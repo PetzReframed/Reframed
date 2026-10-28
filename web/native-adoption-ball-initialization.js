@@ -2,6 +2,7 @@ import {createNativeToyResourceInitialization} from './native-toy-resource-initi
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {createNativeToyRagdoll} from './native-toy-ragdoll.js';
 import {createNativeToyPlush} from './native-toy-plush.js';
+import {createNativeSpriteBttl} from './native-sprite-bttl.js';
 // ToySprite assets4eb900 and original Sprite_Ball module property overrides10001110:
 // [adjective6, adjective7, [index, base, divisor] rows, Star/Duo adjective10 chance tail].
 const starRows=base=>[[8,base,11],[9,base,11],[11,45,11],[19,55,11],[23,15,11],[25,90,11],[26,90,11],[27,15,11],[35,50,11]];
@@ -30,6 +31,14 @@ const moduleRows={
  'Toyz/Unicorn.toy':chewRows(9,60,15,30),
  'Toyz/Green Flying Disk.toy':diskRows(3),
  'Toyz/Yellow Flying Disk.toy':diskRows(4),
+ // Red Boomerang 100012e0: the disks' order with adjectives 6 = 2, 7 = 12 and 25 drawn from 20.
+ // Hermit Crab 10001110: adjectives 2 = 10, 6 = 0, 7 = 15, 8, 9, 10 and 26 drawn, 36 = 75.
+ 'Toyz/Hermit Crab.toy':[[2,10,0],[6,0,0],[7,15,0],[8,15,11],[9,15,11],[10,28,5],[26,15,11],[36,75,0]],
+ // The message bottles 10001110: adjectives 2 = 0x42, 6 = 3, 11 or 9 (Green, Clear, Brown), 8, 9 and 10 drawn, 7 = 24.
+ 'Toyz/Green Message Bottle.toy':[[2,0x42,0],[6,3,0],[8,30,11],[9,30,11],[10,70,5],[7,24,0]],
+ 'Toyz/Clear Message Bottle.toy':[[2,0x42,0],[6,11,0],[8,30,11],[9,30,11],[10,70,5],[7,24,0]],
+ 'Toyz/Brown Message Bottle.toy':[[2,0x42,0],[6,9,0],[8,30,11],[9,30,11],[10,70,5],[7,24,0]],
+ 'Toyz/Red Boomerang.toy':[[2,34,0],[6,2,0],[7,12,0],[8,40,11],[9,75,11],[10,18,5],[19,55,11],[25,20,11],[26,35,11],[34,90,11]],
  'Toyz/Beach Ball.toy':[[2,1,0],[6,0,0],[7,8,0],[8,100,0],[9,15,11],[10,10,0],[19,45,11],[23,45,11],[25,90,11],[26,90,11],[27,90,11],[35,90,11],[21,30,0]]
 };
 export function createNativeAdoptionBallInitialization(world){
@@ -38,7 +47,7 @@ export function createNativeAdoptionBallInitialization(world){
  const use=(name,fallback,...args)=>world[name]===undefined?fallback(...args):call(name,...args);
  function invoke(actor,table,slot,...args){
   if(!nativeAdoptionBallKind(table))return call('invokeUnknownNativeStarterToyVirtual',actor,table,slot,...args);
-  if(slot===0x2e0)return nativeAdoptionBallKind(table)==='ragdoll'?createNativeToyRagdoll(world).resources(actor):assets(actor); //ragdoll module10001110
+  if(slot===0x2e0)return nativeAdoptionBallKind(table)==='ragdoll'?createNativeToyRagdoll(world).resources(actor):nativeAdoptionBallKind(table)==='crab'?createNativeToyResourceInitialization(world).withoutAway(actor):nativeAdoptionBallKind(table)==='bttl'?createNativeSpriteBttl(world,(a,t,s,...x)=>use('invokeNativeStarterToyVirtual',invoke,a,t,s,...x)).resources(actor):assets(actor); //ragdoll module10001110, Sprite_Crab 497730
   if(slot===0x2e4&&nativeAdoptionBallKind(table)==='plush')return createNativeToyPlush(world,(a,t,s,...x)=>use('invokeNativeStarterToyVirtual',invoke,a,t,s,...x)).properties(actor,...args); //Plush module12b0
   if(slot===0x2e4)return properties(actor,table,...args);
   if(slot===0x2e8||slot===0x1ac)return; //4098f0 RET and4ad580 RET4.

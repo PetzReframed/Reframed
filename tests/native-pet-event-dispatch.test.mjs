@@ -234,3 +234,11 @@ test('familiar reaction keeps a reachable eat goal and ignores events the pet se
  for(const gate of ['gate35c','gate330']){const f=familiarFixture();const slots=f.actor.execution.field3d50.field14;slots[0]={field4:23,field14:Object.assign(f.target,{[gate]:1})};f.run();assert.equal(f.added.length,1,gate);}
  const self=familiarFixture();self.event.field18.fieldc=self.actor;self.run();assert.deepEqual(self.added,[]);
 });
+test('event 17 love query (+268, 500263) answers AlpoSprite false 4b2670 for pets, scene props and Kitchen cabinets',async()=>{
+ // Scene soak: a Salon window (Sprite_SalonDoor) as event 17's first target reached +268 with no route.
+ const {registerNativeScenePropTables}=await import('../web/native-kitchen-prop-tables.js'),{NATIVE_KITCHEN_CABINET_TABLES}=await import('../web/native-kitchen-cabinet.js');
+ const module={container:'Area/Salon.env'},door=Object.freeze({module,rva:0x79e4});registerNativeScenePropTables('salondoor',door,Object.freeze({module,rva:0x79b0}));
+ const f=fixture(),api=createNativePetEventDispatch(f.world);
+ for(const table of[door,NATIVE_KITCHEN_CABINET_TABLES.root,{address:0x5b88c0}])assert.equal(api.child(f.actor,table,0x268),0);
+ assert.throws(()=>api.child(f.actor,{module,rva:0x79e4},0x268),/invokeUnknownNativePetEventDispatchVirtual/);
+});

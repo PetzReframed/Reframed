@@ -13,6 +13,7 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.native_application_context import native
+from tests.native_dialog_geometry import check_dialog_geometry
 from tests.check_browser_native_goto import BUTTON
 
 
@@ -85,7 +86,7 @@ def run(page, origin, runtime):
     assert flag() == 1
     press(slot)
     dialog = page.locator('[role=dialog][data-native-dialog-id="176"]')
-    dialog.wait_for(timeout=60000)
+    dialog.wait_for(timeout=60000); check_dialog_geometry(page, 176, placed_by_procedure=True)  # WM_INITDIALOG fits the dialog to its text
     seen = page.evaluate("""()=>{const d=document.querySelector('[role=dialog][data-native-dialog-id="176"]'),c=id=>d.querySelector(`[data-native-control-id="${id}"]`),shown=id=>getComputedStyle(c(id)).display!=='none';
         return{title:d.getAttribute('aria-label'),text:c(1106).textContent,buttons:[1,6,7].filter(shown),checkbox:c(1105).getAttribute('aria-checked')};}""")
     assert seen['buttons'] == [1] and seen['checkbox'] == 'false' and seen['text'] and seen['title'], seen

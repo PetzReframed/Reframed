@@ -11,7 +11,7 @@ import logging
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from petz.runtime_config import load_runtime_config
+from petz.runtime_config import INTRO_WELCOME_PATH, load_intro_welcome, load_runtime_config
 from petz.assets import MAX_FRAME_TRACE, AssetError, AssetStore
 from petz.audio import AUDIO_ROOT, SoundLibrary
 from petz.import_assets import ASSET_ROOT, load_project_assets
@@ -161,6 +161,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-toy-plush.js": ("native-toy-plush.js", "text/javascript; charset=utf-8"),
           "/native-plush-behavior.js": ("native-plush-behavior.js", "text/javascript; charset=utf-8"),
           "/native-music-box.js": ("native-music-box.js", "text/javascript; charset=utf-8"),
+          "/native-haunted-box.js": ("native-haunted-box.js", "text/javascript; charset=utf-8"),
+          "/native-haunted-box-ghost.js": ("native-haunted-box-ghost.js", "text/javascript; charset=utf-8"),
           "/native-music-box-behavior.js": ("native-music-box-behavior.js", "text/javascript; charset=utf-8"),
           "/native-enchanted-box-music-action.js": ("native-enchanted-box-music-action.js", "text/javascript; charset=utf-8"),
           "/native-downloaded-scripts.js": ("native-downloaded-scripts.js", "text/javascript; charset=utf-8"),
@@ -320,6 +322,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-plan-adoption-kit-faceoff.js": ("native-plan-adoption-kit-faceoff.js", "text/javascript; charset=utf-8"),
           "/native-plan-nudged.js": ("native-plan-nudged.js", "text/javascript; charset=utf-8"),
           "/native-plan-capture-sprite.js": ("native-plan-capture-sprite.js", "text/javascript; charset=utf-8"),
+          "/native-clothing-slots.js": ("native-clothing-slots.js", "text/javascript; charset=utf-8"),
+          "/native-garment-sprite.js": ("native-garment-sprite.js", "text/javascript; charset=utf-8"),
           "/native-utility-sprite-tables.js": ("native-utility-sprite-tables.js", "text/javascript; charset=utf-8"),
           "/native-kitchen-cabinet.js": ("native-kitchen-cabinet.js", "text/javascript; charset=utf-8"),
           "/native-kitchen-resource-inventory.js": ("native-kitchen-resource-inventory.js", "text/javascript; charset=utf-8"),
@@ -343,9 +347,53 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-back-yard-behavior.js": ("native-back-yard-behavior.js", "text/javascript; charset=utf-8"),
           "/native-back-yard-props.js": ("native-back-yard-props.js", "text/javascript; charset=utf-8"),
           "/native-back-yard-lifecycle.js": ("native-back-yard-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/native-asian-temple-resource-inventory.js": ("native-asian-temple-resource-inventory.js", "text/javascript; charset=utf-8"),
+          "/native-asian-temple-resources.js": ("native-asian-temple-resources.js", "text/javascript; charset=utf-8"),
+          "/native-asian-temple-construction.js": ("native-asian-temple-construction.js", "text/javascript; charset=utf-8"),
+          "/native-asian-temple-props.js": ("native-asian-temple-props.js", "text/javascript; charset=utf-8"),
+          "/native-asian-temple-initialization.js": ("native-asian-temple-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-asian-temple-lifecycle.js": ("native-asian-temple-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/native-fantasy-castle-resource-inventory.js": ("native-fantasy-castle-resource-inventory.js", "text/javascript; charset=utf-8"),
+          "/native-fantasy-castle-resources.js": ("native-fantasy-castle-resources.js", "text/javascript; charset=utf-8"),
+          "/native-fantasy-castle-construction.js": ("native-fantasy-castle-construction.js", "text/javascript; charset=utf-8"),
+          "/native-fantasy-castle-props.js": ("native-fantasy-castle-props.js", "text/javascript; charset=utf-8"),
+          "/native-fantasy-castle-initialization.js": ("native-fantasy-castle-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-fantasy-castle-lifecycle.js": ("native-fantasy-castle-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/native-salon-resource-inventory.js": ("native-salon-resource-inventory.js", "text/javascript; charset=utf-8"),
+          "/native-salon-resources.js": ("native-salon-resources.js", "text/javascript; charset=utf-8"),
+          "/native-salon-construction.js": ("native-salon-construction.js", "text/javascript; charset=utf-8"),
+          "/native-salon-props.js": ("native-salon-props.js", "text/javascript; charset=utf-8"),
+          "/native-clothes-closet.js": ("native-clothes-closet.js", "text/javascript; charset=utf-8"),
+          "/native-garment-resource-inventory.js": ("native-garment-resource-inventory.js", "text/javascript; charset=utf-8"),
+          "/native-garment-resources.js": ("native-garment-resources.js", "text/javascript; charset=utf-8"),
+          "/native-garment-factory.js": ("native-garment-factory.js", "text/javascript; charset=utf-8"),
+          "/native-salon-initialization.js": ("native-salon-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-salon-lifecycle.js": ("native-salon-lifecycle.js", "text/javascript; charset=utf-8"),
           "/native-host-character.js": ("native-host-character.js", "text/javascript; charset=utf-8"),
           "/native-toy-snake-basket.js": ("native-toy-snake-basket.js", "text/javascript; charset=utf-8"),
           "/native-toy-genie-lamp.js": ("native-toy-genie-lamp.js", "text/javascript; charset=utf-8"),
+          "/native-toy-boomerang.js": ("native-toy-boomerang.js", "text/javascript; charset=utf-8"),
+          "/native-sprite-crab.js": ("native-sprite-crab.js", "text/javascript; charset=utf-8"),
+          "/native-sprite-bttl.js": ("native-sprite-bttl.js", "text/javascript; charset=utf-8"),
+          "/native-toy-night-light.js": ("native-toy-night-light.js", "text/javascript; charset=utf-8"),
+          "/native-beach-construction.js": ("native-beach-construction.js", "text/javascript; charset=utf-8"),
+          "/native-beach-initialization.js": ("native-beach-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-beach-props.js": ("native-beach-props.js", "text/javascript; charset=utf-8"),
+          "/native-beach-lifecycle.js": ("native-beach-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/native-beach-resources.js": ("native-beach-resources.js", "text/javascript; charset=utf-8"),
+          "/native-beach-resource-inventory.js": ("native-beach-resource-inventory.js", "text/javascript; charset=utf-8"),
+          "/native-south-seas-construction.js": ("native-south-seas-construction.js", "text/javascript; charset=utf-8"),
+          "/native-south-seas-initialization.js": ("native-south-seas-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-south-seas-props.js": ("native-south-seas-props.js", "text/javascript; charset=utf-8"),
+          "/native-south-seas-lifecycle.js": ("native-south-seas-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/native-south-seas-resources.js": ("native-south-seas-resources.js", "text/javascript; charset=utf-8"),
+          "/native-south-seas-resource-inventory.js": ("native-south-seas-resource-inventory.js", "text/javascript; charset=utf-8"),
+          "/native-haunted-mansion-construction.js": ("native-haunted-mansion-construction.js", "text/javascript; charset=utf-8"),
+          "/native-haunted-mansion-initialization.js": ("native-haunted-mansion-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-haunted-mansion-props.js": ("native-haunted-mansion-props.js", "text/javascript; charset=utf-8"),
+          "/native-haunted-mansion-lifecycle.js": ("native-haunted-mansion-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/native-haunted-mansion-resources.js": ("native-haunted-mansion-resources.js", "text/javascript; charset=utf-8"),
+          "/native-haunted-mansion-resource-inventory.js": ("native-haunted-mansion-resource-inventory.js", "text/javascript; charset=utf-8"),
           "/native-sprite-bask.js": ("native-sprite-bask.js", "text/javascript; charset=utf-8"),
           "/native-sprite-shel.js": ("native-sprite-shel.js", "text/javascript; charset=utf-8"),
           "/native-general-options.js": ("native-general-options.js", "text/javascript; charset=utf-8"),
@@ -455,6 +503,9 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-sprite-treat-box.js": ("native-sprite-treat-box.js", "text/javascript; charset=utf-8"),
           "/native-sprite-food.js": ("native-sprite-food.js", "text/javascript; charset=utf-8"),
           "/native-sprite-spray.js": ("native-sprite-spray.js", "text/javascript; charset=utf-8"),
+          "/native-sprite-seed.js": ("native-sprite-seed.js", "text/javascript; charset=utf-8"),
+          "/native-sprite-watering-can.js": ("native-sprite-watering-can.js", "text/javascript; charset=utf-8"),
+          "/native-sprite-flowers.js": ("native-sprite-flowers.js", "text/javascript; charset=utf-8"),
           "/native-sprite-hotc.js": ("native-sprite-hotc.js", "text/javascript; charset=utf-8"),
           "/native-sprite-dirt.js": ("native-sprite-dirt.js", "text/javascript; charset=utf-8"),
           "/native-download-area-footstep.js": ("native-download-area-footstep.js", "text/javascript; charset=utf-8"),
@@ -952,6 +1003,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-pet-case-position.js": ("native-pet-case-position.js", "text/javascript; charset=utf-8"),
           "/native-pet-drawing.js": ("native-pet-drawing.js", "text/javascript; charset=utf-8"),
           "/native-ballz-draw-order.js": ("native-ballz-draw-order.js", "text/javascript; charset=utf-8"),
+          "/native-ballz-draw-kernel.js": ("native-ballz-draw-kernel.js", "text/javascript; charset=utf-8"),
           "/native-ballz-drawing.js": ("native-ballz-drawing.js", "text/javascript; charset=utf-8"),
           "/native-ballz-line-drawing.js": ("native-ballz-line-drawing.js", "text/javascript; charset=utf-8"),
           "/native-adoption-area-initialization.js": ("native-adoption-area-initialization.js", "text/javascript; charset=utf-8"),
@@ -1042,6 +1094,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-intro-bitmap.js": ("native-intro-bitmap.js", "text/javascript; charset=utf-8"),
           "/native-intro-dib-bitmap.js": ("native-intro-dib-bitmap.js", "text/javascript; charset=utf-8"),
           "/browser-intro-dialog-platform.js": ("browser-intro-dialog-platform.js", "text/javascript; charset=utf-8"),
+          "/browser-classic-dialog-style.js": ("browser-classic-dialog-style.js", "text/javascript; charset=utf-8"),
           "/native-dialog-template.js": ("native-dialog-template.js", "text/javascript; charset=utf-8"),
           "/native-application-intro-sequence.js": ("native-application-intro-sequence.js", "text/javascript; charset=utf-8"),
           "/native-catalog-directory-refresh.js": ("native-catalog-directory-refresh.js", "text/javascript; charset=utf-8"),
@@ -1207,6 +1260,7 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-texture-conversion.js": ("native-texture-conversion.js", "text/javascript; charset=utf-8"),
           "/native-texture-sprite.js": ("native-texture-sprite.js", "text/javascript; charset=utf-8"),
           "/native-texture-sprite-pixels.js": ("native-texture-sprite-pixels.js", "text/javascript; charset=utf-8"),
+          "/native-texture-sprite-pixels-kernel.js": ("native-texture-sprite-pixels-kernel.js", "text/javascript; charset=utf-8"),
           "/native-lnz-textures.js": ("native-lnz-textures.js", "text/javascript; charset=utf-8"),
           "/native-lnz-texture-row.js": ("native-lnz-texture-row.js", "text/javascript; charset=utf-8"),
           "/native-lnz-sections.js": ("native-lnz-sections.js", "text/javascript; charset=utf-8"),
@@ -1450,7 +1504,8 @@ def query_variation_seed(query: dict[str, list[str]]) -> int | None:
 def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                 texture_root: Path = TEXTURE_ROOT, pet_sample_root: Path = PET_SAMPLE_ROOT,
                 font_packet_path: Path = ASSET_ROOT / "native-fonts.json",
-                application_bundle_root: Path | None = None, runtime_config: dict | None = None) -> type[BaseHTTPRequestHandler]:
+                application_bundle_root: Path | None = None, runtime_config: dict | None = None,
+                intro_welcome_path: Path = INTRO_WELCOME_PATH) -> type[BaseHTTPRequestHandler]:
     application_bundle_root = application_bundle_root or font_packet_path.parent / "native-application"
     help_packet = font_packet_path.parent / HELP_PACKET
     runtime_config = load_runtime_config() if runtime_config is None else runtime_config
@@ -1570,7 +1625,7 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
             parsed = urlsplit(self.path)
             try:
                 if parsed.path == "/api/runtime-config":
-                    self.send_json(200, runtime_config)
+                    self.send_json(200, {**runtime_config, "introWelcome": load_intro_welcome(intro_welcome_path)})
                 elif parsed.path == "/" and {("runtime", "prototype"), ("view", "workbench")} & {
                         (key, value) for key, values in parse_qs(parsed.query).items() for value in values}:
                     # The game page has no prototype or workbench mode.

@@ -6,9 +6,10 @@ import { createNativePetState } from "./native-pet-state.js";
 import { createNativePettingContact } from "./native-petting-contact.js";
 import { createNativeReferenceLink } from "./native-reference-link.js";
 import { castNativePetUpdateAttachment } from './native-pet-startup-world-references.js';
-import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, nativeRuntimeSpan } from './native-runtime-memory.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { setNativeAlpoHolder } from './native-toy-update-virtuals.js';
+import { createNativeGarmentSprite, isNativeGarmentTable, NATIVE_GARMENT_ACCESSORY_SERVICES } from './native-garment-sprite.js';
 
 // Pet +3430 interface slots 0/4, NOT additional RunUpdate calls:
 // 4d2860..4d2d89 input; 4a7500..4a7669 history. Original-body hashes and
@@ -82,6 +83,8 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     if(name==='petUpdateSceneAllowsGrab'&&world[name]===undefined&&args[1]?.execution?.field0?.address===0x5ba5c8){const host=args[1].execution.field3b64;if(host===null||host===0)return false;const area=castNativePetUpdateAttachment(args[1],host,world);return area!==null&&area!==0&&area===world.global66a820;}
     // Every Pet breed table inherits the Alpo SetHolder 4a86e0 at +220.
     if(name==='grabPetUpdateSprite'&&world[name]===undefined&&isNativeBreedVtable(args[1]?.execution?.field0))return setNativeAlpoHolder(args[1],world,args[2],args[3]);
+    // The Salon's undress branch: the garment classes answer these unless the world does.
+    if(world[name]===undefined&&(NATIVE_GARMENT_ACCESSORY_SERVICES.includes(name)||(name==='grabPetUpdateSprite'&&isNativeGarmentTable(args[1]?.execution?.field0))))return createNativeGarmentSprite(world).accessory(name,...args);
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name](...args);
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
@@ -287,11 +290,22 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     const bytes = memory.bytes(storage, index * 4, 4);
     return new DataView(bytes.buffer, bytes.byteOffset, 4);
   };
+  // memory.bytes(storage, index * 4, 4) on a live base allocation of a heap
+  // whose methods are its own is its freed check and these four bytes; other
+  // storage, indexes and heaps take historyView.
+  const historySpan = (storage, index) => {
+    const span = nativeRuntimeSpan(storage);
+    return span !== null && span.bytes === storage && span.direct() && Number.isInteger(index) && index >= 0 && index * 4 + 4 <= storage.length ? span : null;
+  };
   const historyItem = (storage, index) => {
+    const span = historySpan(storage, index);
+    if (span) { span.access(); return span.data.getInt32(index * 4, true); }
     const view = historyView(storage, index);
     return view ? view.getInt32(0, true) : integer(item(storage, index, "rectangle history"), "history DWORD");
   };
   function historyWrite(storage, index, value) {
+    const span = historySpan(storage, index);
+    if (span) { span.access(); span.data.setInt32(index * 4, value, true); return; }
     const view = historyView(storage, index);
     if (view) { view.setInt32(0, value, true); return; }
     item(storage, index, "rectangle history");

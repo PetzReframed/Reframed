@@ -23,6 +23,8 @@ import {createNativeDownloadedScripts} from './native-downloaded-scripts.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeGoalGiftFilter} from './native-goal-gift-filter.js';
+import {createNativeFamilyRoomToyInitialization} from './native-family-room-toy-initialization.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 // Back Yard.env Area_BackYard: RunUpdate +8 10001b00..1000270e, RealFillOnce +1c
 // 10002f90, RealExitArea +7c 10002710, InitTempAlpo +8c 100030f0, KillTempAlpo
@@ -55,7 +57,7 @@ export function createNativeBackYardLifecycle(world){
  // KillTempAlpo 100034a0: the blinds and leaves, each by slot 0.
  function killTemp(area){for(let o=0xc6c;o<=0xc78;o+=4){const key='field'+o.toString(16);if(!nil(area[key])){props.deleteActor(area[key],1);area[key]=null;}}}
  // RealFillOnce 10002f90(mode, explicit): the Watering Can on the first fill, the Stick for dogs.
- function fillOnce(area,mode,explicit){return frame(area,16,(h,raw,v)=>{const s=shell();let left=s.field2ac,top=s.field2b0,right=s.field2b4,bottom=s.field2b8;
+ function fillOnce(area,mode,explicit){return frame(area,16,(h,raw,v)=>{const s=shell();let left=typeof s.field2ac==="object"?s.field2ac.field0??s.field2ac.left:s.field2ac,top=s.field2b0,right=s.field2b4,bottom=s.field2b8;
   const point=v.record(0,8);point.field0=Math.trunc((right+left)/2);point.field4=Math.trunc((top+bottom)/2);
   const horizon=invoke(area,area.field0,0xbc,point);top=Math.max((bottom-250)|0,horizon);left=(left+50)|0;top=(top+50)|0;right=(right-50)|0;bottom=(bottom-50)|0;
   const place=name=>{const height=(bottom-top)|0,x=rand(),width=(right-left)|0,y=rand();if(height===0||width===0)throw Error('Native Back Yard integer divide by zero.');const out=v.record(8,8);out.field4=((y%height)+top)|0;out.field0=((x%width)+left)|0;world.initializeNativeHostToy===undefined?createNativeHostToyInitialization(world).initialize(area,cstring(name),0,out):call('initializeNativeHostToy',area,cstring(name),0,out);};
@@ -87,8 +89,9 @@ export function createNativeBackYardLifecycle(world){
   }
   if(area.fieldca8<shell().field368){area.fieldca8=(shell().field368+Math.imul(rand2(30,200),20))|0;if(rand()%100<5)flowers(area,h,raw);}
  });}
- // 1000248a..100026bc: with fewer than rand2(2,3) toys of adjective 2 == 3 in the scene, the
- // Flowers toy arrives just outside one edge of the screen.
+ // 1000248a..100026bc: with fewer than rand2(2,3) toys of adjective 2 == 3 (butterflies) in the
+ // scene, a butterfly (Flowers.toy selector 1, Sprite_BFly_X1) arrives just outside one edge of
+ // the screen. It is given no flower (+2ec), so it finds its own targets.
  function flowers(area,h,raw){
   const predicates=createNativeAdjectivePredicate(world),predicate=predicates.construct(h.bytes(raw,0x20,0x34),0);let count;
   try{predicates.append(predicate,2,0,3); //AdjMatch::Append 49dea0
@@ -96,16 +99,15 @@ export function createNativeBackYardLifecycle(world){
    count=createNativeSceneCandidateQuery(proxy).count(world.global66a820,predicate,0);} //Host::GetHostSize 4c13d0
   finally{predicates.destroy(predicate);}
   if(!(count<rand2(2,3)))return;
-  // DLLNew(2, Flowers.toy, 0) cast to ToySprite. The bundle does not carry Flowers.toy (its
-  // Sprite_Bowl_F1/Sprite_BFly_X1 classes are not built), so the load answers null and, as in
-  // the original with the module missing, nothing arrives.
-  const loaded=world.loadNativeBackYardToy===undefined?createNativeDownloadLoading(world,h).load(2,cstring('\\Resource\\Toyz\\Flowers.toy'),0):call('loadNativeBackYardToy',2,cstring('\\Resource\\Toyz\\Flowers.toy'),0);
+  // DLLNew(2, Flowers.toy, 1) (100025c8..100025dd) cast to ToySprite.
+  const loaded=world.loadNativeBackYardToy===undefined?createNativeDownloadLoading(world,h).load(2,cstring('\\Resource\\Toyz\\Flowers.toy'),1):call('loadNativeBackYardToy',2,cstring('\\Resource\\Toyz\\Flowers.toy'),1);
   if(nil(loaded))return;
   const toy=call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');if(nil(toy))return;
   const s=shell();let x,y;
   if(odd(rand())!==0){x=odd(rand())!==0?(shell().field2b4+10)|0:-10;y=rand()%s.field2b8;}
   else{x=rand()%s.field2b4;y=odd(rand())!==0?(shell().field2b8+10)|0:-10;}
-  call('invokeNativeBackYardToyVirtual',toy,toy.execution.field0,0x2d8,1,0);call('invokeNativeBackYardToyVirtual',toy,toy.execution.field0,0x38,createNativeHeapRecordViews(h,raw).record(0x54,8),x,y);
+  const toyVirtual=(slot,...a)=>world.invokeNativeBackYardToyVirtual!==undefined?call('invokeNativeBackYardToyVirtual',toy,toy.execution.field0,slot,...a):slot===0x2d8?createNativeFamilyRoomToyInitialization(world).invoke(toy,toy.execution.field0,slot,...a):createNativeToyUpdateVirtuals(world)(toy,toy.execution.field0,slot,...a);
+  toyVirtual(0x2d8,1,0);toyVirtual(0x38,createNativeHeapRecordViews(h,raw).record(0x54,8),x,y); //InitToy 4eb890, SetDrawPoint
   createNativeSceneMembership(world).addToCurrent(world.global66a810,toy,-1); //Oberon::MoveAlpoToHere
  }
  function* runUpdateTask(area,updateScenePhase){nativeRuntimeMemoryFor(area).bytes(shell(),1,1)[0]=0; //Shell +1 = 0

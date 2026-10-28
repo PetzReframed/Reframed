@@ -13,6 +13,16 @@
 // https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalalloc
 // https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-globalunlock
 const registered = new WeakMap(), buffers = new WeakMap();
+// The allocations registered over an ArrayBuffer are kept in a private field
+// on the buffer, which every automatic frame's fresh buffer would otherwise
+// add to the WeakMap. Buffers that are not extensible keep a WeakMap entry.
+class BufferTarget { constructor(buffer) { return buffer; } }
+class BufferAllocations extends BufferTarget {
+  #records;
+  constructor(buffer, records) { super(buffer); this.#records = records; }
+  static get(buffer) { return #records in buffer ? buffer.#records : buffers.get(buffer); }
+  static set(buffer, records) { if (Object.isExtensible(buffer)) new BufferAllocations(buffer, records); else buffers.set(buffer, records); }
+}
 const fail = detail => { throw new Error(`Native runtime memory requires ${detail}.`); };
 const object = value => value !== null && (typeof value === 'object' || typeof value === 'function');
 const nil = value => value === null || value === 0;
@@ -42,7 +52,7 @@ export class NativeRuntimeView {
     const record = internal.checked(allocation);
     if (allocation !== record.raw) return null;
     return record.view ??= {
-      access: pureAccess(record, false), backing: record.raw, data: baseDataView(record),
+      access: pureAccess(record, false), life: lifeOf(record), backing: record.raw, data: baseDataView(record),
       readPointer: internal.readPointer, resolvePointer: internal.resolvePointer, bindView: internal.bindView,
       attach(view) { if (record.freed) fail('allocation that has not been freed'); view.#owner = record; },
     };
@@ -53,7 +63,7 @@ function locate(value) {
   const direct = registered.get(value) ?? NativeRuntimeView.owner(value);
   if (direct) return direct;
   if (ArrayBuffer.isView(value)) {
-    const candidates = buffers.get(value.buffer) ?? [];
+    const candidates = BufferAllocations.get(value.buffer) ?? [];
     for (let i = candidates.length - 1; i >= 0; i--) {
       const record = candidates[i], raw = record.raw;
       if (value.byteOffset >= raw.byteOffset && value.byteOffset + value.byteLength <= raw.byteOffset + raw.byteLength) return record;
@@ -93,7 +103,7 @@ export function nativeRuntimeByteDataView(value) {
   const record = locate(value);
   if (!record) return null;
   const memory = record.memory;
-  if (memory.bytes === viewBases.get(memory).bytes) {
+  if (memory.bytes === record.internal.bytes) {
     if (value === record.raw) {
       if (record.freed) fail('allocation that has not been freed');
       return baseDataView(record);
@@ -132,8 +142,8 @@ export function nativeRuntimeByteDataView(value) {
 export function nativeRuntimeSpan(value) {
   const record = locate(value);
   if (!record || record.freed) return null;
-  const memory = record.memory, internal = viewBases.get(memory);
-  if (!internal || memory.bytes !== internal.bytes || memory.createByteAccess !== internal.createByteAccess || memory.readPointer !== internal.readPointer
+  const memory = record.memory, internal = record.internal;
+  if (memory.bytes !== internal.bytes || memory.createByteAccess !== internal.createByteAccess || memory.readPointer !== internal.readPointer
     || memory.writePointer !== internal.writePointer || memory.bindView !== internal.bindView) return null;
   const raw = record.raw;
   let source = value, held, backed = false;
@@ -141,9 +151,13 @@ export function nativeRuntimeSpan(value) {
     if (!ArrayBuffer.isView(value)) { backed = true; held = source = value.backing; if (!ArrayBuffer.isView(source)) source = raw; }
     if (source.buffer !== raw.buffer || source.byteOffset < raw.byteOffset || source.byteOffset + source.byteLength > raw.byteOffset + raw.byteLength) return null;
   }
-  return { memory, access: pureAccess(record, false), data: baseDataView(record), bytes: raw, offset: source.byteOffset - raw.byteOffset, length: source.byteLength,
+  return { memory, access: pureAccess(record, false), life: lifeOf(record), data: baseDataView(record), bytes: raw, offset: source.byteOffset - raw.byteOffset, length: source.byteLength,
     resolvePointer: internal.resolvePointer, direct: internal.direct, backed, held };
 }
+// { freed }, kept equal to the allocation's freed flag. While it is false the
+// pure access below would only return its bytes, so callers that discard the
+// bytes may skip the call; when it is true they call access(), which fails.
+const lifeOf = record => record.life ??= { freed: record.freed };
 const pureBaseByteAccesses=new WeakSet();
 export function nativeRuntimeByteAccessIsPure(access){return pureBaseByteAccesses.has(access);}
 // A registered base has immutable ownership and bounds. Record projections
@@ -166,7 +180,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   // tokens are held only while a tracked heap slot stores them, so a retired
   // temporary (and the sprite at its +c) does not stay reachable forever.
   const temporaries = new Map();
-  let nextToken = 0x80000000, lastError = 0, memory;
+  let nextToken = 0x80000000, lastError = 0, memory, internal;
   function checked(value) {
     const record = locate(value);
     if (!record || record.memory !== memory) fail('owned allocation');
@@ -182,14 +196,15 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
   function register(raw, kind) {
     if (!(raw instanceof Uint8Array)) fail('actual byte storage');
     if (registered.has(raw)) fail('distinct allocation identity, without overlapping live storage');
-    const siblings = buffers.get(raw.buffer) ?? [];
+    const known = BufferAllocations.get(raw.buffer), siblings = known ?? [];
     for (const existing of siblings) {
       if (existing.freed) continue;
       const prior = existing.raw;
       if (raw.byteLength && prior.byteLength && raw.byteOffset < prior.byteOffset + prior.byteLength && prior.byteOffset < raw.byteOffset + raw.byteLength) fail('nonoverlapping live storage');
     }
-    const record = { raw, kind, freed: false, memory, locks: 0, pointerTokens: null };
-    registered.set(raw, record); siblings.push(record); buffers.set(raw.buffer, siblings);
+    // internal is this heap's viewBases entry, so lookups need not repeat it.
+    const record = { raw, kind, freed: false, memory, locks: 0, pointerTokens: null, internal };
+    registered.set(raw, record); siblings.push(record); if (!known) BufferAllocations.set(raw.buffer, siblings);
     if (kind === 'stack') stackFrames.add(record);
     else if (kind !== 'static') live.add(record);
     return record;
@@ -215,7 +230,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     release(record);
   }
   function release(record) {
-    record.freed = true; live.delete(record); stackFrames.delete(record);
+    record.freed = true; if (record.life) record.life.freed = true; live.delete(record); stackFrames.delete(record);
     const values = record.pointerTokens ? [...record.pointerTokens.values()] : [];
     if (record.handle && tokens.has(record.handle)) values.push(tokens.get(record.handle));
     for (const value of values) { references.delete(value); releasedTokens.add(value); }
@@ -256,6 +271,21 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     if (ownedByteView(value, record)) return () => {
       if (record.freed) fail('allocation that has not been freed');
       return value;
+    };
+    // A projection whose own owner is this record keeps it: bindView never
+    // rebinds a view and a projection's private owner is set once. Each call
+    // repeats bytes(value): the freed check, one read of value.backing, its
+    // bounds, and a fresh registered byte view when the backing is not one.
+    if (!ArrayBuffer.isView(value) && (registered.get(value) ?? NativeRuntimeView.owner(value)) === record) return () => {
+      if (record.freed) fail('allocation that has not been freed');
+      const raw = record.raw;
+      let source = value.backing;
+      if (!ArrayBuffer.isView(source)) source = raw;
+      if (source.buffer !== raw.buffer || source.byteOffset < raw.byteOffset || source.byteOffset + source.byteLength > raw.byteOffset + raw.byteLength) fail('view within owned allocation');
+      if (source instanceof Uint8Array) return source;
+      const result = new Uint8Array(source.buffer, source.byteOffset, source.byteLength);
+      registered.set(result, record);
+      return result;
     };
     return () => bytes(value);
   }
@@ -447,6 +477,7 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     registerStackStorage, releaseStackStorage,
     stackDiagnostics: () => ({ frames: stackFrames.size, bytes: [...stackFrames].reduce((sum, frame) => sum + frame.raw.length, 0) }) };
   const direct = () => memory.readPointer === readPointer && memory.writePointer === writePointer && memory.bytes === bytes;
-  viewBases.set(memory, { base, checked, bytes, createByteAccess, readPointer, writePointer, pointerWords, resolvePointer, bindView, direct });
+  internal = { base, checked, bytes, createByteAccess, readPointer, writePointer, pointerWords, resolvePointer, bindView, direct };
+  viewBases.set(memory, internal);
   return memory;
 }

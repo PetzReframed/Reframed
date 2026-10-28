@@ -14,3 +14,17 @@ test('Pillow cropped rectangles reject touching edges and require an Area before
 test('Pillow saves receiver bounds before target callback mutates the source rectangle',()=>{const{actor,world}=fixture(),target={execution:{field0:{}}},a={field0:0,field4:0,field8:100,fieldc:100};actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};world.invokeNativeAlpoDropTargetVirtual=owner=>{if(owner===actor)return a;a.field8=0;return{field0:0,field4:0,field8:100,fieldc:100};};assert.equal(createNativeAlpoDropTargets(world,()=>{}).pillowAccept(actor,target),1);});
 
 test('canonical Banner inherits Area parent exclusion and rejects forged identity',()=>{const {actor,world}=fixture(),api=createNativeAlpoDropTargets(world);actor.execution.field0=NATIVE_BANNER_SPRITE_TABLES.root;actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};assert.equal(api.invoke(actor,NATIVE_BANNER_SPRITE_TABLES.root,0x1bc,actor),0);assert.throws(()=>api.invoke(actor,{...NATIVE_BANNER_SPRITE_TABLES.root},0x1bc,actor),/invokeUnknown/);});
+test('Arabia vase lids (EXE 5c53f0 and the module root 474c) inherit Alpo +1bc parent exclusion',async()=>{
+ // Scene soak: a pet carrying a toy in Arabia asked a lid's +1bc.
+ const {NATIVE_STATIC_VASE_LID_TABLES,nativeArabiaVaseLidTables}=await import('../web/native-arabia-vase-lid.js');
+ const roots=[NATIVE_STATIC_VASE_LID_TABLES.root,nativeArabiaVaseLidTables({container:'Area/Arabia.env'}).root];
+ for(const root of roots){const {actor,world}=fixture(),api=createNativeAlpoDropTargets(world);actor.execution.field0=root;actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};assert.equal(api.invoke(actor,root,0x1bc,actor),0);}
+ const {actor,world}=fixture();actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};
+ assert.throws(()=>createNativeAlpoDropTargets(world).invoke(actor,{...roots[1]},0x1bc,actor),/invokeUnknown/);
+});
+test('Kitchen windows and sinks (roots 56b0, 5a2c) inherit Alpo +1bc parent exclusion',async()=>{
+ // Scene soak: a cat carrying a toy in the Kitchen asked a window's +1bc.
+ const {registerNativeKitchenPropTables}=await import('../web/native-kitchen-prop-tables.js');
+ const module={container:'Area/Kitchen.env'},t=rva=>Object.freeze({module,rva}),row={window:{root:t(0x56b0),host:t(0x567c)},sink:{root:t(0x5a2c),host:t(0x59f8)},film:t(0x59cc)};registerNativeKitchenPropTables(row);
+ for(const root of[row.window.root,row.sink.root]){const {actor,world}=fixture(),api=createNativeAlpoDropTargets(world);actor.execution.field0=root;actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};assert.equal(api.invoke(actor,root,0x1bc,actor),0);}
+});

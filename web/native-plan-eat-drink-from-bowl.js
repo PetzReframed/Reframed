@@ -10,6 +10,7 @@ import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.j
 import {randomSample} from './goal-selection.js';
 import {nativeSpriteBowlEatOffset} from './native-sprite-bowl.js';
 import {nativeSpriteHotCEatOffset} from './native-sprite-hotc.js';
+import {createNativeSpriteFlowers,isNativeFlowersTable} from './native-sprite-flowers.js';
 // Plan24 eatDrinkFromBowl/table5beaa8. Complete558da0..55933f; fifteen targets
 // 559340 and byte map55937c for phases0..72. The saved plan ID is the first
 // local; the +374 heading of phase4 is cached for the -999 facing sentinel.
@@ -22,7 +23,8 @@ export function createNativePlanEatDrinkFromBowl(world){
  const draw=()=>randomSample(()=>call('nextRandom'))>>2;
  function* eatTask(a,target){const s=a.execution;createNativeReferenceLink(world).assign(s.field4b10,nil(target)?null:target);owner(a,s.field0,0x84,0,5);yield* resolveNativeTaskResultTask(createNativePetState(a,world).newStateTask(37));}
  function* routeTask(a,t,slot,args){
-  if(slot===0x258&&nativeFamilyRoomToyKind(t)==='bowl')return{value:nativeSpriteBowlEatOffset(...args)};
+  if(slot===0x258&&isNativeFlowersTable(t))return{value:createNativeSpriteFlowers(world).eatOffset(a,...args)}; //Flowers 10002c70
+  if(slot===0x258&&(nativeFamilyRoomToyKind(t)==='bowl'||nativeFamilyRoomToyKind(t)==='seed'))return{value:nativeSpriteBowlEatOffset(...args)}; //4a2630
   if(slot===0x258&&nativeFamilyRoomToyKind(t)==='hotc')return{value:nativeSpriteHotCEatOffset(...args)};
   if(slot===0x258&&(known(t)||toy(t))){const out=args[0];out.field0=0;out.field4=0;return{value:out};}
   if(!known(t))return null;

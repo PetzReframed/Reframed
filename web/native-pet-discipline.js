@@ -20,12 +20,17 @@ import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativePetPeerRelationshipUpdate} from './native-pet-peer-relationship-update.js';
 import {createNativeStackReset} from './native-stack-reset.js';
 import {createNativePetAlertActions} from './native-pet-alert-actions.js';
+import {createNativePetStateVirtuals} from './native-pet-state-virtuals.js';
+import {createNativePetVocalizationSelection} from './native-pet-vocalization-selection.js';
+import {createNativePettingCleanup} from './native-petting-cleanup.js';
+import {createNativePetAreaExit} from './native-pet-area-exit.js';
 
 // Pet+7b4 EventDisciplineToy 501de0..501f4a, Pet+8ac HandleDisciplined
 // 57aa70..57b2e8 and Pet+79c HandleOnLedge 5009e0..500a48: the reaction to a
 // sprite whose adjective 18 is 100 (the Water Spray Bottle's mist hit, event 14).
 // Also Pet+7c4 502430..5026d0 (adjective 16 = 100: the Flea Spray Bottle) and
 // Pet+7a0 500a50..500e8a (adjective 17 set: the Perfume Spray and Love Potion).
+// Pet+7dc 503b40..503f8c (adjective 2 = 37: the Watering Can) and Pet+7c8 5026e0..50285f (event 23).
 const tag=text=>text.split('').reduce((value,c)=>(value<<8)|c.charCodeAt(0),0);
 const DISCIPLINE=tag('DISC'); //0x44495343, VeterinaryHistory tag
 export function createNativePetDiscipline(world){
@@ -103,6 +108,12 @@ export function createNativePetDiscipline(world){
    heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(goal)notifications.destroyGoal(goal);if(argumentsLive){links.destroy(first,0);links.destroy(second,0);}heap.releaseStackStorage(raw);}throw error;}
  }
+ // EventClothed 501210: event 15 (a garment put on) adds goal 18 (GoalClothed) at 99 with the
+ // event's two sprites and -1, -1, -1; event 16 (taken off) adds goal 57 at 99 with 0x17f, 1, -1.
+ function* eventClothedTask(actor,event,_priority){
+  if(event.field4===15)return yield* addGoalTask(actor,0x12,99,event.field8.fieldc,event.field18.fieldc,-1,-1,-1);
+  if(event.field4===16)return yield* addGoalTask(actor,0x39,99,event.field8.fieldc,event.field18.fieldc,0x17f,1,-1);
+ }
  const record=(actor,text,value)=>{const info=actor.execution.field4b64,history=nativeRuntimeMemoryFor(info).readPointer(info,0x5bb78);if(world.recordNativePetInteractionHistory4ee5a0===undefined)createNativePetInteractionHistory(world).record(history,tag(text),value,60);else call('recordNativePetInteractionHistory4ee5a0',history,tag(text),value,60);};
  // 502430: event 14 only. A bottle with adjective 7 = 26 (Flea Spray) records
  // MFLE with biorhythm 5 (fleas), clears it, raises biorhythm 3 (sickness) by 20
@@ -162,6 +173,43 @@ export function createNativePetDiscipline(world){
   child(actor,0x3a0,-1,0x29a);
   if(low(child(actor,0x79c,event)))return;
   yield* addGoalTask(actor,24,99,empty(),empty(),0x198,0,0);
+ }
+ // 503b40 EventWateringCan: the trait-3 draw and the current goal come first, for every
+ // event. On event 14 a cat, or a dog that is not bold (trait 3 below 50) and passes
+ // MapTraitToRange(3, 20, 0), reacts like the Water Spray Bottle's victim (no banner):
+ // punished, biorhythm 6 cleared, holding dropped and goal 92 at 100. Any other dog is
+ // woken if asleep and, unless busy (goal 24 at 99, or priority 100), may bark (a dog,
+ // 50%) and resets its stack to goal 24 at 99 with one of fifteen startled actions.
+ function* eventWateringCanTask(actor,event,_priority){
+  const pet=(slot,...args)=>slot===0x310||slot===0x3c0?createNativePetStateVirtuals(world).invoke(actor,actor.execution.field0,slot,...args):slot===0x81c?createNativePetVocalizationSelection(world).invoke(actor,actor.execution.field0,slot,...args):child(actor,slot,...args);
+  const pick=(...values)=>{const r=call('nextRandom');if(!Number.isInteger(r)||r<0||r>32767)fail('MSVCRT rand');return values[(r>>2)%5];}; //PickFrom5 490ab0
+  const timid=child(actor,0x414,actor,3)<50&&low(child(actor,0x2b8,child(actor,0x410,3,20,0)));
+  const current=yield* managerTask(actor,0xc);
+  if(event.field4!==14)return;
+  if(child(actor,0x18c,1)===0||timid){
+   if(current.field4===92)return;
+   child(actor,0x8ac,event.field8.fieldc,event.field18.fieldc,0);
+   child(actor,0x730,actor,6,0);
+   child(actor,0x3a0,0x32,0x29a);
+   if(low(child(actor,0x79c,event)))return;
+   yield* addGoalTask(actor,92,100,event.field8.fieldc,event.field18.fieldc,0x1d9,1,-1);
+   return;
+  }
+  if(low(child(actor,0x79c,event)))return;
+  if(low(pet(0x310))){pet(0x3c0);pet(0x81c,0);const m=actor.execution.field3d50;createNativePettingCleanup(actor,world).deleteGoal(m,0,1);} //EyesWideOpen, MakeVocalSound(0), GoalManager +24(0,1)
+  if(current.field4===24&&current.field38===99)return;
+  if(current.field38>=100)return;
+  if(child(actor,0x18c,1)===1&&low(child(actor,0x2b8,50)))child(actor,0x820,pick(0x34,0x1d,0x2d,0x34,0xf));
+  const action=low(child(actor,0x2b8,50))?pick(0xb4,0xaf,0xb0,0xb2,0xb3):low(child(actor,0x2b8,50))?pick(0xbc,0xb5,0xb6,0xb7,0xb8):pick(0xbb,0xac,0xc2,0xc5,0xc8);
+  child(actor,0x84,0,5);
+  yield* addGoalTask(actor,24,99,empty(),empty(),action,0,0);
+ }
+ // 5026e0 EventOverDisciplined (event 23): unless +79c takes the event, every goal is
+ // dropped (GoalManager +34(-1, 0)) and goal 24 at 99 is added with +28 = 0x1f7.
+ function* eventOverDisciplinedTask(actor,event,_priority){
+  if(low(child(actor,0x79c,event)))return;
+  const m=actor.execution.field3d50;createNativePetAreaExit(world).invoke(actor,m,m.field0,0x34,-1,0);
+  yield* addGoalTask(actor,24,99,empty(),empty(),0x1f7,0,0);
  }
  // 5009e0: true within five seconds of the last ledge event (+3ecc, also set at
  // construction); otherwise a pet in state 48 keeps the event in +3ea4.
@@ -253,7 +301,9 @@ export function createNativePetDiscipline(world){
   if(known(table)&&slot===0x7b4)return runNativeSynchronousTask(eventDisciplineToyTask(actor,...args));
   if(known(table)&&slot===0x7c4)return runNativeSynchronousTask(eventFleaToyTask(actor,...args));
   if(known(table)&&slot===0x7a0)return runNativeSynchronousTask(eventScentToyTask(actor,...args));
+  if(known(table)&&slot===0x7dc)return runNativeSynchronousTask(eventWateringCanTask(actor,...args));
+  if(known(table)&&slot===0x7c8)return runNativeSynchronousTask(eventOverDisciplinedTask(actor,...args));
   return call('invokeUnknownNativePetDisciplineVirtual',actor,table,slot,...args);
  }
- return{eventDisciplineToyTask,eventFleaToyTask,eventScentToyTask,handleDisciplined,handleOnLedge,invoke};
+ return{eventClothedTask,eventDisciplineToyTask,eventFleaToyTask,eventScentToyTask,eventWateringCanTask,eventOverDisciplinedTask,handleDisciplined,handleOnLedge,invoke};
 }

@@ -281,11 +281,12 @@ test("remove callback failure leaves hole and previous attachment; native EH ret
   assert.equal(a.execution.field3c60.field4, a.execution.field3c60);
 });
 
-test("non-null carried reference reaches actual actor notification boundary after attachment", () => {
-  const f = fixture(), host = f.scene(), a = f.actor();
-  a.execution.field3c3c.fieldc = {};
-  assert.throws(() => f.api.add(host, a, -1), /notifyNativeActorSceneMembership/);
-  assert.equal(a.execution.field3b58.fieldc, host); assert.equal(host.field110[0], a);
+test("non-null carried reference completes Added 4a7e70 after attachment (no Case: no event)", () => {
+  const f = fixture(), host = f.scene(), a = f.actor(), ref = { fieldc: null }, notices = [];
+  ref.field4 = ref; ref.field8 = ref; f.world.getPetStartupCaseReference = () => ref; f.world.notifyNativeToySceneEvent = (...args) => notices.push(args);
+  a.execution.field3c3c.fieldc = {}; a.execution.field3c48 = a.execution.field3c3c.fieldc;
+  f.api.add(host, a, -1);
+  assert.equal(a.execution.field3b58.fieldc, host); assert.equal(host.field110[0], a); assert.deepEqual(notices, []);
 });
 
 test("null current scene performs no allocations and null scene add only succeeds for already-null attachment", () => {
@@ -362,4 +363,18 @@ test('unavailable virtual dispatch retains a single captured receiver table',()=
 
 test('remove matches canonical raw scene pointer against typed actor at the same native address',()=>{
  const f=fixture(true),raw=f.world.allocateNativePetConstruction(0x3c6c),publication=f.world.allocateNativePetConstruction(4);f.heap.writePointer(publication,0,raw);const actor=f.utilities.construct(raw,1),scene=f.scene();f.api.add(scene,actor);assert.equal(f.slots(scene)[0],raw);assert.notEqual(raw,actor);f.api.remove(scene,actor);assert.equal(f.slots(scene)[0],null);assert.equal(actor.execution.field3b64,null);f.world.freeNativePetConstruction(raw);assert.equal(f.slots(scene)[0],null,'retired allocation is absent from scene snapshots');
+});
+
+test("held Alpo removed from a non-Case host completes Removed 4a7ef0 without an event; from the Case host it posts event 0", () => {
+  for (const caseHost of [false, true]) {
+    const f = fixture(true), host = f.scene(), a = f.actor(), s = a.execution, holder = f.actor(), notices = [];
+    f.api.add(host, a, -1);
+    // KillTempAlpo deletes a toy a pet still holds: ~AlpoSprite has stored AlpoSprite's own root (5b5510).
+    s.field0 = { address: 0x5b5510 }; s.field3c2c.fieldc = holder;
+    const ref = { fieldc: caseHost ? { execution: { field3430: host } } : null }; ref.field4 = ref; ref.field8 = ref;
+    f.world.getPetStartupCaseReference = () => ref; f.world.notifyNativeToySceneEvent = (...args) => notices.push(args);
+    f.api.remove(host, a);
+    assert.equal(s.field3b58.fieldc, null);
+    assert.deepEqual(notices, caseHost ? [[0, a, holder, 0]] : []);
+  }
 });

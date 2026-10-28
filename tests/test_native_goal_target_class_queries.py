@@ -28,3 +28,21 @@ class NativeGoalTargetClassQueriesTests(unittest.TestCase):
     self.assertEqual(target(0x1e4),base+0x1b60);self.assertEqual(r(0x1b60,7),bytes.fromhex('8a81623c0000c3'));self.assertEqual(target(0x240),0x4b2670)
    else:
     self.assertEqual(target(0x1e4),0x4b2670);self.assertEqual(target(0x240),0x4cfdb0)
+ def test_kitchen_window_open_byte_query(self):
+  # Kitchen Sprite_Window (root 56b0, the class native-kitchen-props.js builds): +1e4 10001210 reads its
+  # open byte 3c60; +240 imports AlpoSprite's false 4b2670. A cat on the counter (On-ledge state) asks it.
+  root=Path(os.environ['PETZ_GAME_DIR']);exe=pefile.PE(str(root/'Petz 5.exe'));exports={e.ordinal:0x400000+e.address for e in exe.DIRECTORY_ENTRY_EXPORT.symbols}
+  raw=(root/'Resource'/'Area/Kitchen.env').read_bytes();self.assertEqual(hashlib.sha256(raw).hexdigest(),'809e31bd1088d43b273eb05dd6be84c4f171544735530b17c5867d728ba0b6e2')
+  pe=pefile.PE(data=raw);base=pe.OPTIONAL_HEADER.ImageBase;r=lambda a,n:pe.get_data(a,n);imports={i.address:i for d in pe.DIRECTORY_ENTRY_IMPORT for i in d.imports}
+  slot=lambda t,s:struct.unpack('<I',r(t+s,4))[0]
+  self.assertEqual(slot(0x56b0,0x1e4),base+0x1210);self.assertEqual(r(0x1210,7),bytes.fromhex('8a81603c0000c3'))
+  code=r(slot(0x56b0,0x240)-base,6);self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]].ordinal],0x4b2670)
+ def test_kitchen_cabinet_inherits_false_queries(self):
+  # Sprite_Cabn: the EXE table 5ba224 and the Kitchen's subclass root 61c0 both answer +1e4 and +240
+  # with AlpoSprite's false 4b2670 (a cat on the counter asks a cabinet's +1e4).
+  root=Path(os.environ['PETZ_GAME_DIR']);exe=pefile.PE(str(root/'Petz 5.exe'));exports={e.ordinal:0x400000+e.address for e in exe.DIRECTORY_ENTRY_EXPORT.symbols}
+  for slot in (0x1e4,0x240):self.assertEqual(struct.unpack('<I',exe.get_data(0x5ba224+slot-0x400000,4))[0],0x4b2670)
+  pe=pefile.PE(str(root/'Resource'/'Area/Kitchen.env'));base=pe.OPTIONAL_HEADER.ImageBase;imports={i.address:i for d in pe.DIRECTORY_ENTRY_IMPORT for i in d.imports}
+  col=struct.unpack('<I',pe.get_data(0x61c0-4,4))[0]-base;td=struct.unpack('<I',pe.get_data(col+12,4))[0]-base;self.assertEqual(pe.get_data(td+8,18),b'.?AVSprite_Cabn@@\0')
+  for slot in (0x1e4,0x240):
+   code=pe.get_data(struct.unpack('<I',pe.get_data(0x61c0+slot,4))[0]-base,6);self.assertEqual(code[:2],bytes.fromhex('ff25'));self.assertEqual(exports[imports[struct.unpack('<I',code[2:])[0]].ordinal],0x4b2670)

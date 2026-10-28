@@ -19,11 +19,15 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center.
 - Help > How To Order... (0x4e35 -> DoIntroExitDialogs(3, true, false) 419980)
   must show the Intro module's order page; OK ends it. Help > Startup
   Screens... (0x4e36 -> DoIntroExitDialogs(2, true, false)) must walk the
-  startup pages with Next to the end. Both hold the world still.
+  startup pages with Next to the end. Both hold the world still. The server
+  serves a test intro-welcome.txt (port addition): the Welcome page (2006) must
+  show its paragraphs in its three text Statics, top to bottom.
+- Every dialog (129, 190, 2000, 2006, 2007) must have its template's classic
+  layout (tests/native_dialog_geometry.py).
 PETZ_GAME_DIR names the original installation whose string table gives the
 expected texts. The page runs in its default worker runtime; --runtime main
 pins the main-thread runtime instead."""
-import argparse, json, os, re, threading
+import argparse, json, os, re, tempfile, threading
 from pathlib import Path
 import pefile
 from playwright.sync_api import sync_playwright
@@ -33,8 +37,13 @@ from petz.server import handler_for, PetzHTTPServer
 from tests.native_application_context import native
 from tests.check_browser_native_goto import AREA, SNAPSHOT, travel
 from tests.check_browser_native_options import start
+from tests.native_dialog_geometry import check_dialog_geometry
 
 MODAL = "R=>R.owners.world.getShlGlobals().field550"
+# intro-welcome.txt as served: lines of a paragraph join; a fourth paragraph has no Static.
+WELCOME = 'Custom first & paragraph\n  continues here.\r\n\r\nCustom second\n\n\nCustom third\n\nNot shown\n'
+WELCOME_SHOWN = ['Custom first & paragraph continues here.', 'Custom second', 'Custom third']
+TEXTS = "d=>[...d.querySelectorAll('.nd-static')].filter(e=>e.offsetParent).sort((a,b)=>parseFloat(a.style.top)-parseFloat(b.style.top)||parseFloat(a.style.left)-parseFloat(b.style.left)).map(e=>e.textContent)"
 # Distinct colours of the dialog canvas inside a control's own rectangle (the window platform positions hidden controls too).
 ICON = """id=>{const d=document.querySelector('[data-native-dialog-id="190"]'),canvas=d.querySelector('canvas'),node=d.querySelector(`[data-native-control-id="${id}"]`),px=v=>Number.parseFloat(v)||0;
  const copy=document.createElement('canvas');copy.width=canvas.width;copy.height=canvas.height;const g=copy.getContext('2d');g.drawImage(canvas,0,0);
@@ -122,13 +131,17 @@ def intro_dialog(page):
 def intro_pages(page, tick):
     help_menu(page, r'^How To Order')
     dialog, order = intro_dialog(page)
-    order.update(modal=native(page, MODAL), ticksWhileOpen=held(page, tick))
+    order.update(modal=native(page, MODAL), ticksWhileOpen=held(page, tick), layout=check_dialog_geometry(page, 2000))
     assert order['title'] == 'How To Order' and order['modal'] == 1 and order['ticksWhileOpen'] == 0, order
     dialog.get_by_role('button', name='OK', exact=True).click(); dialog.wait_for(state='detached', timeout=60000)
     help_menu(page, r'^Startup Screens')
     pages = []
     while page.locator('[role=dialog][data-native-dialog-id]').count():
         dialog, shown = intro_dialog(page); shown['modal'] = native(page, MODAL); pages.append(shown)
+        shown['layout'] = check_dialog_geometry(page, int(shown['id']))
+        if shown['id'] == '2006':
+            shown['texts'] = dialog.evaluate(TEXTS)
+            assert shown['texts'] == WELCOME_SHOWN, shown
         assert len(pages) < 20 and shown['modal'] == 1, pages
         shown['buttons'] = dialog.locator('button[data-native-control-id]').evaluate_all('b=>b.filter(x=>!x.disabled&&x.offsetParent).map(x=>[Number(x.dataset.nativeControlId),x.textContent])')
         # Next (10001), else Finish (10002), else the page's own OK.
@@ -153,7 +166,7 @@ def about_area(page, tick, strings, ids, name):
     page.wait_for_function(f'id=>({ICON})(id)>4', arg=0x4BE, timeout=15000)  # a worker's paint reaches the page canvas a little later
     out = {'title': dialog.get_attribute('aria-label'), 'text': text.input_value(), 'readOnly': text.evaluate('e=>e.readOnly'),
            'label': dialog.locator('[data-native-control-id="1213"]').inner_text(), 'iconColors': page.evaluate(ICON, 0x4BE),
-           'modal': native(page, MODAL), 'ticksWhileOpen': held(page, tick)}
+           'modal': native(page, MODAL), 'ticksWhileOpen': held(page, tick), 'layout': check_dialog_geometry(page, 190)}
     expected = '\n'.join(strings[i] for i in ids)  # the textarea keeps CR LF as LF
     assert out['title'] == 'About Current Area' and out['text'] == expected and out['readOnly'], out
     assert out['label'] == f'Information about the {name} Area.' and out['iconColors'] > 4, out
@@ -179,7 +192,7 @@ def run(browser, origin, runtime):
         listed = dialog.locator('[role=option]').all_inner_texts()
         version = dialog.locator('[data-native-control-id="165"]').inner_text()
         out['about'] = {'title': dialog.get_attribute('aria-label'), 'rows': len(listed), 'first': listed[:2], 'last': listed[-1], 'version': version,
-                        'modal': native(page, MODAL), 'ticksWhileOpen': held(page, tick)}
+                        'modal': native(page, MODAL), 'ticksWhileOpen': held(page, tick), 'layout': check_dialog_geometry(page, 129)}
         assert listed == rows and version == 'Version:  5.00.00' and out['about']['title'] == 'About Petz 5', out
         assert out['about']['modal'] == 1 and out['about']['ticksWhileOpen'] == 0, out
         dialog.locator('[role=option]').nth(4).click()  # LBN_SELCHANGE reaches 40bf70, which ignores it
@@ -204,7 +217,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     args = parser.parse_args()
-    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
+    welcome = Path(tempfile.mkdtemp()) / 'intro-welcome.txt'
+    welcome.write_text(WELCOME, encoding='utf-8')
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True}, intro_welcome_path=welcome)
 
     class Handler(base):
         def log_message(self, *a): pass

@@ -72,6 +72,7 @@ export function createNativeEmotionManager() {
 export function createNativePetEmotions(actor, world) {
   const interaction = createNativeInteractionTokens(world);
   const invoke = (name, ...args) => {
+    if(name==='dispatchPetEmotionBehavior'&&world[name]===undefined&&args[2]===0x77c&&args[3]===0x535640){const table=args[0]?.execution?.field0;if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address))return createNativePetEmotionBehavior(world).execute4(args[0],args[1]);}
     if(name==='dispatchPetEmotionBehavior'&&world[name]===undefined&&args[2]===0x784&&args[3]===0x535860){const table=args[0]?.execution?.field0;if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address))return createNativePetEmotionBehavior(world).execute5(args[0],args[1]);}
     if(name==='getPetEmotionTime'&&world[name]===undefined&&typeof world.nextUnixTime==='function'){const value=world.nextUnixTime();if(value?.then)fail('synchronous getPetEmotionTime');return value;}
     if (name === 'castPetEmotionOwner' && world[name] === undefined) {
@@ -256,6 +257,7 @@ export function createNativePetEmotions(actor, world) {
     }[id];
     if(route){
       if(world.dispatchPetEmotionBehaviorTask!==undefined)yield* resolveNativeTaskResultTask(invoke('dispatchPetEmotionBehaviorTask',owner,token,...route));
+      else if(world.dispatchPetEmotionBehavior===undefined&&route[0]===0x77c&&route[1]===0x535640&&(isNativeBreedVtable(owner?.execution?.field0)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(owner?.execution?.field0?.address)))yield* createNativePetEmotionBehavior(world).execute4Task(owner,token);
       else if(world.dispatchPetEmotionBehavior===undefined&&route[0]===0x784&&route[1]===0x535860&&(isNativeBreedVtable(owner?.execution?.field0)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(owner?.execution?.field0?.address)))yield* createNativePetEmotionBehavior(world).execute5Task(owner,token);
       else yield* resolveNativeTaskResultTask(invoke('dispatchPetEmotionBehavior',owner,token,...route));
     }

@@ -60,7 +60,12 @@ export function createNativeThinCircle(world){
  function draw(surface,pen){
   const heap=nativeRuntimeMemoryFor(surface);if(!heap)fail('shared surface');
   const raw=call('getNativeThinCircleStackBytes',0x30);if(!(raw instanceof Uint8Array)||raw.length!==0x30)fail('actual48-byte automatic storage');
-  const scratch=heap.registerStackStorage(raw),out=createNativeHeapRecordViews(heap,scratch).record(0x1c,4);
+  return registered(surface,pen,heap,raw,heap.registerStackStorage(raw));
+ }
+ // draw after its automatic bytes are registered; also the checked
+ // continuation of the Ballz drawing kernel (native-ballz-draw-kernel.js).
+ function registered(surface,pen,heap,raw,scratch){
+  const out=createNativeHeapRecordViews(heap,scratch).record(0x1c,4);
   const S=nativeDrawRecordSpan(surface,0xac),P=nativeDrawRecordSpan(pen,64),O=nativeDrawRecordSpan(scratch,0x30);
   if(S&&P&&O)return drawSpans(surface,pen,heap,raw,scratch,out,S,P,O);
   const s=record(surface,0xac),p=record(pen,64,[0x10]);
@@ -101,5 +106,5 @@ export function createNativeThinCircle(world){
    heap.releaseStackStorage(scratch);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(scratch);throw error;}
  }
- return {draw,hostServices:{drawNativeThinCircle465a70:draw}};
+ return {draw,registered,hostServices:{drawNativeThinCircle465a70:draw}};
 }

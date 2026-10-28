@@ -4,8 +4,11 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeBehaviorRegistration} from './native-behavior-registration.js';
 const owners=new WeakMap(),definitions=new WeakMap(),base=Object.freeze({address:0x5b9cc0}),bases={goal:Object.freeze({address:0x5bf1c0}),plan:Object.freeze({address:0x5bf1d4}),state:Object.freeze({address:0x5bf354})},sizes={goal:44,plan:24,state:20};
-export function nativeEnchantedBoxBehaviorTables(module){nativeEnchantedBoxTables(module);if(!owners.has(module)){const tables=Object.freeze(Object.fromEntries([['goal',0x68dc],['state',0x68f8],['plan',0x6908]].map(([kind,rva])=>{const t=Object.freeze({module,rva});definitions.set(t,kind);return[kind,t];})));owners.set(module,{tables,heaps:new WeakMap()});}return owners.get(module).tables;}
+// The Haunted Box registers the same descriptors from its tables goal 6c70, state 6c8c, plan 6c9c.
+const RVAS={'Toyz/Enchanted Box.toy':[['goal',0x68dc],['state',0x68f8],['plan',0x6908]],'Toyz/Haunted Box.toy':[['goal',0x6c70],['state',0x6c8c],['plan',0x6c9c]]};
+export function nativeEnchantedBoxBehaviorTables(module){nativeEnchantedBoxTables(module);if(!owners.has(module)){const tables=Object.freeze(Object.fromEntries(RVAS[module.container].map(([kind,rva])=>{const t=Object.freeze({module,rva});definitions.set(t,kind);return[kind,t];})));owners.set(module,{tables,heaps:new WeakMap()});}return owners.get(module).tables;}
 export const isNativeEnchantedBoxBehaviorTable=t=>definitions.has(t);
+export const nativeEnchantedBoxBehaviorKind=t=>definitions.get(t);
 // DLL clone/delete1b70..1d3f; shared constructors51ae60/51b000/524a40.
 // Registration preserves the engine's pointer-based name equality and owners.
 export function createNativeEnchantedBoxBehaviorRegistration(world){

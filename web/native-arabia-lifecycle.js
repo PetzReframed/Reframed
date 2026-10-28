@@ -71,7 +71,7 @@ export function createNativeArabiaLifecycle(world){
  // InitTempAlpo 10001aa0: one of five themed toys at a random point below max(bottom-250, horizon), deflated by 50.
 // Test hook (documented in testing.md, "Scene module travel"): world.forceNativeArabiaThemedToy
 // names the toy to load; the CRT draw is still made, so the sequence is unchanged.
- function initTemp(area){return frame(area,0x20,(h,raw,v)=>{const r=shell(),left=r.field2ac,top=r.field2b0,right=r.field2b4,bottom=r.field2b8,point=v.record(0,8);
+ function initTemp(area){return frame(area,0x20,(h,raw,v)=>{const r=shell(),left=typeof r.field2ac==="object"?r.field2ac.field0??r.field2ac.left:r.field2ac,top=r.field2b0,right=r.field2b4,bottom=r.field2b8,point=v.record(0,8);
   point.field0=Math.trunc((right+left)/2);point.field4=Math.trunc((top+bottom)/2);const horizon=invoke(area,area.field0,0xbc,point);
   const box=[(left+50)|0,(Math.max((bottom-250)|0,horizon)+50)|0,(right-50)|0,(bottom-50)|0];
   const drawn=(rand()>>>0)%5,index=TOYS.includes(world.forceNativeArabiaThemedToy)?TOYS.indexOf(world.forceNativeArabiaThemedToy):drawn;const toy=loadToy(h,cstring('\\Resource\\Toyz\\'+TOYS[index]+'.toy'));assign(area.fieldc98,toy);

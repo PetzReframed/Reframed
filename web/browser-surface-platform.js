@@ -15,6 +15,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 //https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-rectangle
 //https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-selectobject
 //https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-stretchblt
+const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
 export class UnsupportedBrowserSurfaceError extends Error {
  constructor(message){super(`Browser surface adapter does not support ${message}.`);this.name='UnsupportedBrowserSurfaceError';}
 }
@@ -238,7 +239,9 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   if(display){
    const image=display.context.createImageData(endX-startX,endY-startY),rgba=image.data;
    if(!(rgba instanceof Uint8ClampedArray)||rgba.length!==(endX-startX)*(endY-startY)*4)throw new TypeError('Canvas did not create matching ImageData.');
-   for(let input=0,output=0;input<copy.length;input+=3,output+=4){rgba[output]=copy[input+2];rgba[output+1]=copy[input+1];rgba[output+2]=copy[input];rgba[output+3]=255;}
+   // One opaque RGBA word per BGR pixel on little-endian hosts (the same bytes).
+   if(littleEndian&&rgba.byteOffset%4===0){const words=new Uint32Array(rgba.buffer,rgba.byteOffset,rgba.length>>2);for(let input=0,output=0;input<copy.length;input+=3,output++)words[output]=(0xff000000|copy[input]<<16|copy[input+1]<<8|copy[input+2])>>>0;}
+   else for(let input=0,output=0;input<copy.length;input+=3,output+=4){rgba[output]=copy[input+2];rgba[output+1]=copy[input+1];rgba[output+2]=copy[input];rgba[output+3]=255;}
    display.context.putImageData(image,x+startX,y+startY);onDisplayWrite(display.context.canvas,{source:drawingContext(sourceDC).bitmap,x:x+startX,y:y+startY,sourceX:sourceX+startX,sourceY:sourceY+startY,width:endX-startX,height:endY-startY});
   }else for(let row=startY;row<endY;row++){
     const dy=y+row,offset=(destination.topDown?dy:destination.height-1-dy)*destination.stride+(x+startX)*channels;

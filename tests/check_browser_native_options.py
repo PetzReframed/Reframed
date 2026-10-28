@@ -13,7 +13,7 @@ updated from +4fc by Area::RunUpdate) must follow. Options > Screen Saver
 Options (0x4e2c -> 4b2df0) must end in the original error message, because the
 browser has no rundll32.exe to open the Display Properties screen saver tab.
 With Startup in Desktop Mode then stored as 1 (the dialog keeps that box
-disabled: a port safeguard until the Desktop scene is built), a second page in
+disabled: Desktop mode is not available in the browser port), a second page in
 the same browser context must still start in the normal scene, with the saved options
 (Weather Effects excepted: the original never reads its stored value back)
 and show them in the dialog; there Help and Reset are pressed and the title-bar
@@ -25,6 +25,7 @@ from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
 from tests.native_application_context import native
+from tests.native_dialog_geometry import check_dialog_geometry
 from tests.check_browser_native_goto import AREA, SNAPSHOT, travel
 
 BOXES = {0x3FB: 0x3EF, 0x3F9: 0x3F0, 0x3FD: 0x3F1, 0x3F8: 0x3EC, 0x401: 0x3ED, 0x403: 0x3EE, 0x3FA: 0x3E4,
@@ -111,11 +112,12 @@ def run(browser, origin, runtime):
         open_general(page)
         dialog = page.locator(DIALOG)
         out['title'] = dialog.get_attribute('aria-label')
+        out['layout'] = check_dialog_geometry(page, 128)
         out['mirrored'] = mirrored(page, before)
         assert all(out['mirrored'].values()), out
         out['hidden'] = {hex(id): control(page, id).is_visible() for id in (0x3FC, 0x3FE, 0x52F)}
         assert not any(out['hidden'].values()), out
-        # Port safeguard: Startup in Desktop Mode stays disabled until the Desktop scene is built.
+        # Port limitation: Startup in Desktop Mode stays disabled; Desktop mode is not available in the browser port.
         out['desktopModeDisabled'] = control(page, 0x400).is_disabled()
         assert out['desktopModeDisabled'], out
         out['radios'] = {hex(id): checked(page, id) for id in (0x4F8, 0x4F9, 0x4FA, 0x4FB)}

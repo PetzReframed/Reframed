@@ -14,7 +14,7 @@ export function createNativePetDigTarget(world){
  function select(actor){
   const heap=nativeRuntimeMemoryFor(actor);if(!heap)throw Error('Native dig target requires shared actor.');
   const raw=heap.registerStackStorage(new Uint8Array(0x40)),views=createNativeHeapRecordViews(heap,raw);views.pointers.add(0);
-  const local=new Proxy(world,{get(w,key){if(key==='invokeNativeSceneCandidatePredicate')return (p,t,slot,...args)=>t===NATIVE_ADJECTIVE_PREDICATE_TABLE?predicates.invoke(p,t,slot,...args):call(key,p,t,slot,...args);return Reflect.get(w,key);}}),predicates=createNativeAdjectivePredicate(local),scene=createNativeSceneCandidateQuery(local);
+  const local=new Proxy(world,{get(w,key){if(key==='invokeNativeSceneCandidatePredicate')return (p,t,slot,...args)=>t===NATIVE_ADJECTIVE_PREDICATE_TABLE?predicates.invoke(p,t,slot,...args):call(key,p,t,slot,...args);if(key==='invokeNativeAdjectivePredicateActorVirtual'&&w[key]===undefined)return (a,t,slot,...args)=>slot===0x68?scene.invokeActor(a,slot):sprite(a,slot,...args);return Reflect.get(w,key);}}),predicates=createNativeAdjectivePredicate(local),scene=createNativeSceneCandidateQuery(local);
   const vector=views.record(0,12);vector.field4=0;vector.field8=0;vector.field0=call('allocateNativePetConstruction',0);
   let predicate=null,found=null;
   const cleanup=()=>{if(predicate){const p=predicate;predicate=null;predicates.destroy(p);}if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);heap.releaseStackStorage(raw);};

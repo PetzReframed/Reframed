@@ -1,4 +1,5 @@
 import { copyNativeTextureBytes } from "./native-texture-images.js";
+import { runNativeTextureSpriteKernel } from "./native-texture-sprite-pixels-kernel.js";
 
 // Complete43a970. field8 is the original encoded allocation; field18 contains
 // 24-byte descriptors (+8 height, +a width, +c allocation offset, +14 mode).
@@ -80,7 +81,9 @@ export function createNativeTextureSpritePixels(world, views) {
       if (!(live instanceof Uint8Array) || live.buffer !== source.buffer) fail("comparable live encoded allocation");
       return source.byteOffset + sourceOffset < live.byteOffset + descriptor.getUint32(12, true) + length;
     }
-    if (mode >= 1 && mode <= 4) {
+    // The same runs over the typed arrays when nothing they store can reach their reads.
+    if (mode >= 1 && mode <= 4 && !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
+        sourceOffset, destinationOffset, length, stride, mode)) {
       while (beforeEnd()) {
         if (++runs > 1048576) fail("bounded encoded run traversal");
         const control = read(), count = (control & (mode === 3 ? 63 : 127)) || (mode === 3 ? 64 : 128);

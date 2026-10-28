@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createUiAvailability,menuControlKey,loadUiConfiguration,guardUiCommands} from '../web/ui-availability.js';
+import {createUiAvailability,menuControlKey,loadUiConfiguration,guardUiCommands,introWelcomeParagraphs} from '../web/ui-availability.js';
 import {createBrowserApplicationMenuPlatform} from '../web/browser-application-menu-platform.js';
 import {mountNativeApplicationPage} from '../web/native-application-page.js';
 function dom(view={}){
@@ -65,6 +65,12 @@ test('the import item follows its menu key, command.61100 and the toolbar.import
 test('configuration loads once without caching and fails closed on HTTP or schema error',async()=>{
  const config={hidden:[],disabled:[]};assert.equal(await loadUiConfiguration(async(url,opts)=>{assert.equal(url,'/api/runtime-config');assert.equal(opts.cache,'no-store');return{ok:true,json:async()=>config};}),config);
  await assert.rejects(loadUiConfiguration(async()=>({ok:false})),/Cannot load/);await assert.rejects(loadUiConfiguration(async()=>({ok:true,json:async()=>({hidden:'menu'})})),/Invalid/);
+});
+test('intro-welcome.txt text (port addition) is validated and split into paragraphs at blank lines',async()=>{
+ for(const introWelcome of [null,'Text'])assert.equal((await loadUiConfiguration(async()=>({ok:true,json:async()=>({introWelcome})}))).introWelcome,introWelcome);
+ await assert.rejects(loadUiConfiguration(async()=>({ok:true,json:async()=>({introWelcome:['Text']})})),/Invalid Welcome/);
+ assert.deepEqual(introWelcomeParagraphs('DAY  NIGHT - one\r\n\r\nTWO - first line\r\n  second line\n \t\n\n\nTHREE\n'),['DAY  NIGHT - one','TWO - first line second line','THREE']);
+ for(const blank of [null,undefined,'',' \n\n\t\n'])assert.equal(introWelcomeParagraphs(blank),null);
 });
 function audioView(){
  const audio={contexts:[],listeners:[]};

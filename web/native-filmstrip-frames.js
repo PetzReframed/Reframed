@@ -17,10 +17,20 @@ export function createNativeFilmstripFrames(world) {
     const pointer = shared.field84, heap = nativeRuntimeMemoryFor(pointer);
     return heap ? heap.pointerWords(pointer, 0, Math.floor(heap.bytes(pointer).length / 4)) : pointer;
   }
+  // A string name's bytes depend only on the string and compare only reads
+  // them, so each converted name is kept (a failing name fails each time).
+  const names = new Map();
   function ansi(value) {
-    if (typeof value === 'string') return Uint8Array.from([...value.split('\0')[0]].map(c => {
-      const code = c.charCodeAt(0); if (code > 255) fail('ANSI name'); return code;
-    }).concat(0));
+    if (typeof value === 'string') {
+      let known = names.get(value);
+      if (known === undefined) {
+        known = Uint8Array.from([...value.split('\0')[0]].map(c => {
+          const code = c.charCodeAt(0); if (code > 255) fail('ANSI name'); return code;
+        }).concat(0));
+        if (names.size < 256) names.set(value, known);
+      }
+      return known;
+    }
     const heap = nativeRuntimeMemoryFor(value), bytes = heap ? heap.bytes(value) : value;
     if (!(bytes instanceof Uint8Array)) fail('terminated name bytes');
     return bytes;

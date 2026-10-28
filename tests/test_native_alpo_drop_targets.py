@@ -31,3 +31,19 @@ class AlpoDropEvidence(unittest.TestCase):
     a=struct.unpack('<I',p.get_data(row['vtableRva']+slot,4))[0];code=p.get_data(a-0x10000000,6);self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(audit.exports[imports[struct.unpack('<I',code[2:])[0]]][1],target)
    count+=1
   self.assertEqual(count,32)
+ def test_static_vase_lid_inherits_exclusion_and_acceptance(self):
+  # Sprite_StaticVaseLid (EXE root 5c53f0) and Arabia.env's subclass (root 474c, RealGoToArea 100012e0):
+  # a pet carrying a toy over a lid asks its +1bc and +1a4 (scene soak, Arabia).
+  root=Path(os.environ['PETZ_GAME_DIR']);e=pefile.PE(str(root/'Petz 5.exe'));exports={x.ordinal:0x400000+x.address for x in e.DIRECTORY_ENTRY_EXPORT.symbols}
+  for slot,target in [(0x1bc,0x4a7bb0),(0x1a4,0x4a7890)]:
+   self.assertEqual(struct.unpack('<I',e.get_data(0x5c53f0+slot-0x400000,4))[0],target)
+  p=pefile.PE(str(root/'Resource'/'Area/Arabia.env'));imports={x.address:x for d in p.DIRECTORY_ENTRY_IMPORT for x in d.imports}
+  for slot,target in [(0x1bc,0x4a7bb0),(0x1a4,0x4a7890)]:
+   a=struct.unpack('<I',p.get_data(0x474c+slot,4))[0];thunk=p.get_data(a-0x10000000,6);self.assertEqual(thunk[:2],bytes.fromhex('ff25'));self.assertEqual(exports[imports[struct.unpack('<I',thunk[2:])[0]].ordinal],target)
+ def test_kitchen_window_and_sink_inherit_exclusion_and_acceptance(self):
+  # Kitchen Sprite_Window (root 56b0) and Sprite_Sink (root 5a2c): a pet carrying a toy past them asks +1bc and +1a4.
+  root=Path(os.environ['PETZ_GAME_DIR']);e=pefile.PE(str(root/'Petz 5.exe'));exports={x.ordinal:0x400000+x.address for x in e.DIRECTORY_ENTRY_EXPORT.symbols}
+  p=pefile.PE(str(root/'Resource'/'Area/Kitchen.env'));imports={x.address:x for d in p.DIRECTORY_ENTRY_IMPORT for x in d.imports}
+  for table in (0x56b0,0x5a2c):
+   for slot,target in [(0x1bc,0x4a7bb0),(0x1a4,0x4a7890)]:
+    a=struct.unpack('<I',p.get_data(table+slot,4))[0];thunk=p.get_data(a-0x10000000,6);self.assertEqual(thunk[:2],bytes.fromhex('ff25'));self.assertEqual(exports[imports[struct.unpack('<I',thunk[2:])[0]].ordinal],target)

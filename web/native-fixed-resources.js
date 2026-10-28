@@ -2,7 +2,7 @@ import { createNativeResourceModuleRegistry, registerNativeResourceModules } fro
 import { createBorrowedNativeResourceLibrary } from './native-resource-library.js';
 import { decodeNativeBase64, nativeEncodedLength } from './native-base64.js';
 
-export function createFixedNativeResourceProvider({inventory,scope,label,endpoint,maxResourceBytes=4*1024*1024}) {
+export function createFixedNativeResourceProvider({inventory,scope,label,endpoint,maxResourceBytes=4*1024*1024,maxTotalBytes=16*1024*1024}) {
 const fail = message => { throw new Error(`${label}: ${message}.`); };
 function keys(value, names) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== names.length || names.some(k => !Object.hasOwn(value,k))) fail('unexpected payload shape');
@@ -28,7 +28,10 @@ async function fromPayload({payload, moduleRegistry = createNativeResourceModule
       keys(source,['type','name','language','offset','size','sha256','encoded']);
       if (Object.keys(metadata).some(k=>source[k]!==metadata[k])) fail('resource inventory mismatch');
       total+=source.size; count++;
-      if (source.size>maxResourceBytes || total>16*1024*1024 || count>768) fail('resource budget exceeded');
+      if (source.size>maxResourceBytes || total>maxTotalBytes || count>768) fail('resource budget exceeded');
+      // A scene packet's startup part leaves the resources its scene entry
+      // needs as null; the scene packet supplies them later (registry rows).
+      if (source.encoded===null) { resources.push({metadata:Object.freeze({...metadata,container:expected.container}),bytes:null}); continue; }
       if (nativeEncodedLength(source.encoded)!==4*Math.ceil(source.size/3)) fail('invalid bounded base64');
       const bytes=decodeNativeBase64(source.encoded,source.size);
       if (bytes==='shape') fail('invalid bounded base64');

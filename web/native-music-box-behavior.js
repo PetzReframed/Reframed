@@ -3,7 +3,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {createNativeBehaviorRegistration} from './native-behavior-registration.js';
-import {createNativeEnchantedBoxBehaviorRegistration,isNativeEnchantedBoxBehaviorTable} from './native-enchanted-box-behavior-registration.js';
+import {createNativeEnchantedBoxBehaviorRegistration,isNativeEnchantedBoxBehaviorTable,nativeEnchantedBoxBehaviorKind} from './native-enchanted-box-behavior-registration.js';
 import {createNativeEnchantedBoxGoalFilter} from './native-enchanted-box-goal-filter.js';
 import {createNativeEnchantedBoxWillingness} from './native-enchanted-box-willingness.js';
 import {createNativeEnchantedBoxMusicAction} from './native-enchanted-box-music-action.js';
@@ -44,9 +44,10 @@ export function nativeMusicBoxBehaviorTables(module){
 }
 // The Enchanted Box's +2e4 registers its own copies (goal 68dc, state 68f8, plan 6908): the same
 // bodies at shifted addresses (Execute 2a40, plan 3520 and helpers 3a20.., state 3d60), only the
-// plan's jump table encoding differs. Both modules' descriptors run these bodies.
-const ENCHANTED=Object.freeze({0x68dc:'goal',0x6908:'plan',0x68f8:'state'});
-const kindOfTable=table=>definitions.get(table)??(isNativeEnchantedBoxBehaviorTable(table)?ENCHANTED[table.rva]:undefined);
+// plan's jump table encoding differs. The Haunted Box's copies (goal 6c70, state 6c8c, plan 6c9c;
+// Execute 2fa0, plan 3a80, helpers 3f80.., state 42c0) are the same bodies again. All three
+// modules' descriptors run these bodies.
+const kindOfTable=table=>definitions.get(table)??(isNativeEnchantedBoxBehaviorTable(table)?nativeEnchantedBoxBehaviorKind(table):undefined);
 export const isNativeMusicBoxBehaviorTable=table=>kindOfTable(table)!==undefined;
 const nil=x=>x===null||x===0||x===undefined,low=x=>(Number(x)&255)!==0;
 const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);

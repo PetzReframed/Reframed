@@ -22,13 +22,16 @@ export function nativeDrawViewSpan(value,end){
  const span=nativeRuntimeSpan(value);
  return span&&end<=span.length?span:null;
 }
-export function spanInt(span,offset){span.access();return span.data.getInt32(span.offset+offset,true);}
-export function spanWord(span,offset){span.access();return span.data.getInt16(span.offset+offset,true);}
-export function spanByte(span,offset){span.access();return span.data.getUint8(span.offset+offset);}
-export function spanSetInt(span,offset,value){span.access();span.data.setInt32(span.offset+offset,value,true);}
-export function spanSetByte(span,offset,value){span.access();span.data.setUint8(span.offset+offset,value);}
+// span.access() for a span of nativeRuntimeSpan, called only once its
+// owner's lifetime flag is set: otherwise it would only return the bytes.
+const live=span=>{if(span.life.freed)span.access();};
+export function spanInt(span,offset){live(span);return span.data.getInt32(span.offset+offset,true);}
+export function spanWord(span,offset){live(span);return span.data.getInt16(span.offset+offset,true);}
+export function spanByte(span,offset){live(span);return span.data.getUint8(span.offset+offset);}
+export function spanSetInt(span,offset,value){live(span);span.data.setInt32(span.offset+offset,value,true);}
+export function spanSetByte(span,offset,value){live(span);span.data.setUint8(span.offset+offset,value);}
 export function spanPointer(span,offset){
- span.access();const absolute=span.offset+offset,bytes=span.bytes;
+ live(span);const absolute=span.offset+offset,bytes=span.bytes;
  if(!(absolute&3)&&!(bytes.byteOffset&3)&&absolute+4<=bytes.length&&span.direct())return span.resolvePointer(span.data.getUint32(absolute,true));
  return span.memory.readPointer(bytes,absolute);
 }

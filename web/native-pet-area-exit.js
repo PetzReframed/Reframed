@@ -1,6 +1,7 @@
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
+import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from './native-scene-candidate-query.js';
@@ -27,6 +28,8 @@ import {NATIVE_PET_EVENT_TABLE,nativePetEventRow,createNativePetEventInsertion} 
 // retain every completed prefix. Managers and held-object release require their
 // real virtual bodies through invokeNativePetAreaExitVirtual(actor,receiver,
 // capturedTable,slot,...args); no synthetic successful reset is installed.
+// +3a0 is CharacterSprite::DetachSprites (4b6ee0): a held sprite is dropped
+// into the current scene before the pet leaves (native-script-sprite-attachment.js).
 export function createNativePetAreaExit(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw new Error(`Native Pet Area exit requires ${name}.`);const value=world[name](...args);if(value?.then)throw new Error(`Native Pet Area exit requires synchronous ${name}.`);return value;};
  const nil=v=>v===null||v===0,known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
@@ -42,7 +45,7 @@ export function createNativePetAreaExit(world){
    if(slot===0x10)return 1;
    if(slot===0x260)return 0;
    if(slot===0x358)return restricted(actor,args[0]);
-   if(slot===0x3a0){if(nil(invoke(actor,actor,actor.execution.field0,0x100)))return;return call('resumeNativePetAreaExitDrop4b6f0d',actor,...args);}
+   if(slot===0x3a0)return createNativeScriptSpriteAttachment(world).drop(actor,...args); //CharacterSprite::DetachSprites 4b6ee0
    if(slot===0x3ac){invoke(actor,actor,actor.execution.field0,0xdc,0,null,0,2500,0);const controls=createNativeFudgerControls(actor,world);for(const offset of [0x408,0x4c0,0x578])controls.setAimTarget(offset,0);return;}
    if(slot===0x600){const s=actor.execution;s.flag3ea0=0;if(!nil(s.field48cc)){const ref=s.field48c0;if(!nil(ref.fieldc)){createNativeReferenceLink(world).detach(ref);ref.fieldc=null;}if(nil(s.field3384)||s.field3384===s.field48cc){if(nil(s.field48dc))return invoke(actor,actor,s.field0,0x3ac);return invoke(actor,actor,s.field0,0xdc,1,s.field48dc,0,2500,0);}}return;}
   }

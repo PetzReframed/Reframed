@@ -113,9 +113,9 @@ export function createBrowserCursorFrameHost({ element, resources, getMainWindow
   if (!element?.style || !(resources instanceof Map) || typeof getMainWindow !== "function") {
     throw new Error("Browser cursor delivery requires an element, loaded resources and main-window reader");
   }
-  const arrow=Object.freeze({systemId:32512,cursor:'default'});
+  const arrow=Object.freeze({systemId:32512,cursor:'default'}),wait=Object.freeze({systemId:32514,cursor:'wait'}); //IDC_ARROW, IDC_WAIT (the closet's LoadClotData shows the hourglass)
   const apply = resource => {
-    if(resource===arrow){element.style.cursor='default';if(element.style.cursor!=='default')throw new Error('Browser rejected system arrow cursor');return;}
+    if(resource===arrow||resource===wait){element.style.cursor=resource.cursor;if(element.style.cursor!==resource.cursor)throw new Error('Browser rejected system cursor');return;}
     if (!resource || resources.get(resource.groupId) !== resource || !resource.image?.complete ||
         resource.image.naturalWidth !== 32 || resource.image.naturalHeight !== 32) {
       throw new Error("Original cursor resource is missing or not decoded");
@@ -132,6 +132,7 @@ export function createBrowserCursorFrameHost({ element, resources, getMainWindow
     },
     loadSystemCursorResource(_actor, id) {
       if(id===32512)return arrow;
+      if(id===32514)return wait;
       throw new Error(`Unsupported Win32 system cursor resource ${id}`);
     },
     setCursorWindowClass(_actor, _main, resource) { apply(resource); },

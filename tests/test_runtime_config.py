@@ -5,7 +5,7 @@ import threading
 import unittest
 from urllib.request import urlopen
 from urllib.error import HTTPError
-from petz.runtime_config import load_runtime_config
+from petz.runtime_config import load_intro_welcome, load_runtime_config
 from petz.server import handler_for, PetzHTTPServer
 from tests.test_server import TestStore
 
@@ -44,12 +44,30 @@ class RuntimeConfigTests(unittest.TestCase):
   self.assertTrue(self.load('',{'PETZ_SKIP_PREGAME':'true'})['skipPregame'])
  def test_public_endpoint_and_private_env_file(self):
   config=self.load('PETZ_UI_DISABLED=menu.help\nPETZ_SKIP_PREGAME=true')
-  with PetzHTTPServer(('127.0.0.1',0),handler_for(TestStore(),runtime_config=config)) as server:
+  with tempfile.TemporaryDirectory() as directory,PetzHTTPServer(('127.0.0.1',0),handler_for(TestStore(),runtime_config=config,intro_welcome_path=Path(directory)/'missing.txt')) as server:
    thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
    try:
     base=f'http://127.0.0.1:{server.server_port}'
     with urlopen(base+'/api/runtime-config') as response:
-     self.assertEqual(json.load(response),config);self.assertEqual(response.headers['Cache-Control'],'no-store')
+     self.assertEqual(json.load(response),{**config,'introWelcome':None});self.assertEqual(response.headers['Cache-Control'],'no-store')
     with self.assertRaises(HTTPError) as error:urlopen(base+'/.env')
     self.assertEqual(error.exception.code,404)
    finally:server.shutdown();thread.join()
+ def test_intro_welcome_text_is_read_at_every_request(self):
+  # Port addition: intro-welcome.txt replaces the Welcome page's feature text;
+  # a missing or blank file sends null (the original text stays).
+  with tempfile.TemporaryDirectory() as directory:
+   path=Path(directory)/'intro-welcome.txt'
+   with PetzHTTPServer(('127.0.0.1',0),handler_for(TestStore(),runtime_config=self.load(''),intro_welcome_path=path)) as server:
+    thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
+    try:
+     read=lambda:json.load(urlopen(f'http://127.0.0.1:{server.server_port}/api/runtime-config'))['introWelcome']
+     self.assertIsNone(read())
+     path.write_bytes(b'\xef\xbb\xbfFirst \xc3\xa9\r\n\r\nSecond\n');self.assertEqual(read(),'First é\r\n\r\nSecond\n')
+     path.write_text('Changed',encoding='utf-8');self.assertEqual(read(),'Changed')
+     path.write_text(' \n\n ',encoding='utf-8');self.assertIsNone(read())
+    finally:server.shutdown();thread.join()
+ def test_shipped_intro_welcome_holds_the_original_page_text(self):
+  # The tracked file starts as the text dialog 2006 shows: its three Statics
+  # top to bottom ("DAY & NIGHT" draws "&" as a hidden mnemonic prefix).
+  self.assertEqual(load_intro_welcome().replace('\r\n','\n'),'DAY  NIGHT CYCLES - Spend Day and Night playing with your petz in all the scenes.\n\nNEW LITTERZ - Dogz and Catz can now have 1-4 unique Puppyz and Kittenz.\n\nMINI GAMES - Now you can play 5 different mini games with your Petz!\n')

@@ -81,6 +81,8 @@ export function createNativeResourceModuleRegistry() {
     if (!value || value.resource !== resource) fail("foreign module/resource handle");
     return value;
   };
+  // A deferred row (a scene packet not fetched yet) has metadata only.
+  const loaded = value => value.bytes ?? fail(`deferred resource ${value.resource.container ?? ""}:${value.resource.type}:${value.resource.name} is not loaded`);
   const lease = handle => {
     const bytes = leases.get(handle);
     if (!bytes) fail("foreign or released resource handle");
@@ -96,9 +98,9 @@ export function createNativeResourceModuleRegistry() {
       if (!["BMP", "LNZ", "CLZ", "BHD", "BDT", "SCP", "TXT", "SPR", "SRF", "WAV", "2", "5", "6", "10"].includes(kind)) return null;
       return row.resources.get(`${kind}:${nameKey(name)}`)?.resource ?? null;
     },
-    sizeofResource(module, resource) { return resourceRecord(module, resource).bytes.length; },
+    sizeofResource(module, resource) { return loaded(resourceRecord(module, resource)).length; },
     loadResource(module, resource) {
-      const source = resourceRecord(module, resource).bytes;
+      const source = loaded(resourceRecord(module, resource));
       if (loadedBytes + source.length > TOTAL_LIMIT || leases.size >= 768) fail("loaded resource budget exceeded");
       const bytes = source.slice(), handle = Object.freeze({});
       leases.set(handle, bytes); loadedBytes += bytes.length; loads++;
@@ -117,6 +119,8 @@ export function createNativeResourceModuleRegistry() {
 
 // Providers call this only after all payload bytes and metadata are verified.
 // Validate the complete transaction before adding a canonical module/resource.
+// bytes null registers a deferred row: its metadata (the resource handle) is
+// final, and a later registration with verified bytes supplies them in place.
 export function registerNativeResourceModules(registry, entries, {pinned = true} = {}) {
   const state = moduleRegistries.get(registry);
   if (!state) fail("explicit native resource module registry required");
@@ -130,7 +134,7 @@ export function registerNativeResourceModules(registry, entries, {pinned = true}
       if (previous && ["offset", "size", "sha256", "language"].some(key => previous.resource[key] !== metadata[key])) {
         fail("module resource identity conflict");
       }
-      if (!(bytes instanceof Uint8Array)) fail("verified resource bytes required");
+      if (bytes !== null && !(bytes instanceof Uint8Array)) fail("verified resource bytes required");
     }
   }
   return entries.map(({module, resources}) => {
@@ -143,10 +147,21 @@ export function registerNativeResourceModules(registry, entries, {pinned = true}
     const row = state.records.get(canonical); row.pinned ||= pinned;
     for (const {metadata, bytes} of resources) {
       const key = `${metadata.type}:${nameKey(metadata.name)}`;
-      if (!row.resources.has(key)) row.resources.set(key, {resource:metadata, bytes});
+      const previous = row.resources.get(key);
+      if (!previous) row.resources.set(key, {resource:metadata, bytes});
+      else if (previous.bytes === null && bytes !== null) previous.bytes = bytes;
     }
     return canonical;
   });
+}
+// The canonical module registered for container and the metadata of its
+// deferred rows (null when no such module is registered).
+export function nativeDeferredResourceRows(registry, container) {
+  const state = moduleRegistries.get(registry);
+  if (!state) fail("explicit native resource module registry required");
+  const module = state.modules.get(container.toLowerCase());
+  if (!module) return null;
+  return {module, resources:[...state.records.get(module).resources.values()].filter(row => row.bytes === null).map(row => row.resource)};
 }
 export function retainNativeResourceModule(registry, module) {
   const row = moduleRegistries.get(registry)?.records.get(module);

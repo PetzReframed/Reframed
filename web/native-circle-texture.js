@@ -72,7 +72,12 @@ export function createNativeCircleTexture(world){
  function prepare(surface,pen,size,outStride){
   const memory=nativeRuntimeMemoryFor(surface);if(!memory)fail('shared surface');
   const raw=call('getNativeCircleTextureStackBytes',0x24);if(!(raw instanceof Uint8Array)||raw.length!==0x24)fail('actual36-byte automatic storage');
-  const stack=memory.registerStackStorage(raw),views=createNativeHeapRecordViews(memory,stack),output=views.record(0x14,16);
+  return registered(surface,pen,size,outStride,memory,memory.registerStackStorage(raw));
+ }
+ // prepare after its automatic bytes are registered; also the checked
+ // continuation of the Ballz drawing kernel (native-ballz-draw-kernel.js).
+ function registered(surface,pen,size,outStride,memory,stack){
+  const views=createNativeHeapRecordViews(memory,stack),output=views.record(0x14,16);
   try{
    const P=nativeDrawRecordSpan(pen,64),S=nativeDrawRecordSpan(surface,0x20),Out=nativeDrawRecordSpan(stack,0x24);
    if(P&&S&&Out){const result=prepareSpans(surface,pen,size,outStride,output,P,S,Out);memory.releaseStackStorage(stack);return result;}
@@ -104,5 +109,5 @@ export function createNativeCircleTexture(world){
    const result=owner.bytes(buffer,offset);memory.releaseStackStorage(stack);return result;
   }catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(stack);throw error;}
  }
- return {prepare,hostServices:{prepareNativeFilledCircleTexture4643d0:prepare}};
+ return {prepare,registered,hostServices:{prepareNativeFilledCircleTexture4643d0:prepare}};
 }

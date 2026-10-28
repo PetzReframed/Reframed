@@ -39,8 +39,11 @@ const MODULES=Object.freeze({
  'Toyz/Blue Dog Food Bowl.toy':food(5,1,30),'Toyz/Gray Dog Food Bowl.toy':food(10,1,28),
  'Toyz/Green Cat Food Bowl.toy':food(3,2,28),'Toyz/Red Cat Food Bowl.toy':food(2,3,26),'Toyz/Plate of Leftovers.toy':food(2,3,26),
  'Toyz/Brown Water Bowl.toy':water(9,30),'Toyz/White Water Bowl.toy':water(0,28),
+ // Flowers.toy's Sprite_Bowl_F1 reuses these EXE bodies; its own +2a8, +2e4, +258,
+ // +2cc and Host +4/+8 are in native-sprite-flowers.js.
+ 'Toyz/Flowers.toy':Object.freeze({flower:true,water:false,fixed:[],draws:[]}),
 });
-export const NATIVE_SPRITE_BOWL_MODULES=Object.freeze(Object.keys(MODULES));
+export const NATIVE_SPRITE_BOWL_MODULES=Object.freeze(Object.keys(MODULES).filter(k=>!MODULES[k].flower));
 export const NATIVE_SPRITE_BOWL_SLOTS=Object.freeze([0x198,0x19c,0x250,0x254,0x258,0x25c,0x274,0x2a8,0x2e4,0x2ec,0x2f0,0x2f4,0x2f8]);
 const nil=value=>value===null||value===0||value===undefined;
 // 4a2630 Sprite::GetEatOffset, shared with every Sprite_Bowl table at +258.
@@ -97,7 +100,7 @@ export function createNativeSpriteBowl(world,invokeVirtual){
  // on a type3 area cell or above speed 10; every other event is Alpo foley.
  function foley(actor,event,flavor){
   const module=kind(actor),s=actor.execution,sounds=createNativeAlpoEventSound(world,dispatch);
-  if(event!==1&&event!==4)return sounds.handle(actor,event,flavor);
+  if(event!==1&&event!==4||module.flower)return sounds.handle(actor,event,flavor); //Flowers' +2a8 is AlpoSprite::PlayFoleySound 4a8ce0
   virtual(actor,0x2ac);
   const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(0x1c)),views=createNativeHeapRecordViews(heap,raw);
   try{

@@ -46,7 +46,7 @@ export function createNativeKitchenLifecycle(world){
  }
  // RealFillOnce 10002b00: bowls at random points of the shell rectangle below
  // max(bottom-250, horizon at its centre), deflated by 50; the second argument is unused.
- function fillOnce(area,mode){return frame(area,16,(h,raw,v)=>{const shell=call('getShlGlobals');let left=shell.field2ac,top=shell.field2b0,right=shell.field2b4,bottom=shell.field2b8;
+ function fillOnce(area,mode){return frame(area,16,(h,raw,v)=>{const shell=call('getShlGlobals');let left=typeof shell.field2ac==="object"?shell.field2ac.field0??shell.field2ac.left:shell.field2ac,top=shell.field2b0,right=shell.field2b4,bottom=shell.field2b8;
   const point=v.record(0,8);point.field0=Math.trunc((right+left)/2);point.field4=Math.trunc((top+bottom)/2);
   const horizon=invoke(area,area.field0,0xbc,point);top=Math.max((bottom-250)|0,horizon);left=(left+50)|0;top=(top+50)|0;right=(right-50)|0;bottom=(bottom-50)|0;
   const place=name=>{const x=call('nextRandom')>>2,y=call('nextRandom')>>2,height=(bottom-top)|0,width=(right-left)|0;if(height===0||width===0)throw Error('Native Kitchen integer divide by zero.');const out=v.record(8,8);out.field4=((y%height)+top)|0;out.field0=((x%width)+left)|0;world.initializeNativeHostToy===undefined?createNativeHostToyInitialization(world).initialize(area,cstring(name),0,out):call('initializeNativeHostToy',area,cstring(name),0,out);};

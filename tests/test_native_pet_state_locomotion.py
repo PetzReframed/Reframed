@@ -67,6 +67,20 @@ class PetStateLocomotionEvidence(unittest.TestCase):
   for table in [0x5b7124,0x5bad18,0x5ba5c8,0x5b0ac0]:self.assertEqual(struct.unpack('<I',exe.get_data(table+0x27c-0x400000,4))[0],0x420b50)
   self.assertEqual(exe.get_data(0x20b50,7),bytes.fromhex('dd81d03b0000c3'))
 
+ def test_enchanted_and_haunted_box_inherited_speed(self):
+  # Both box modules' root tables (Enchanted Box 65a8, Haunted Box 696c) import ordinal 4905 for +27c:
+  # 420b50, fld qword [ecx+3bd0], the speed every Alpo answers.
+  import pefile
+  from pathlib import Path
+  evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe
+  self.assertEqual(next(x.address for x in exe.DIRECTORY_ENTRY_EXPORT.symbols if x.ordinal==4905),0x20b50)
+  self.assertEqual(exe.get_data(0x20b50,7),bytes.fromhex('dd81d03b0000c3'))
+  for name,root in [('Enchanted Box',0x65a8),('Haunted Box',0x696c)]:
+   p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Resource'/'Toyz'/(name+'.toy')))
+   imports={x.address:x.ordinal for lib in p.DIRECTORY_ENTRY_IMPORT for x in lib.imports}
+   thunk=struct.unpack('<I',p.get_data(root+0x27c,4))[0];code=p.get_data(thunk-0x10000000,6)
+   self.assertEqual(code[:2],bytes.fromhex('ff25'));self.assertEqual(imports[struct.unpack('<I',code[2:])[0]],4905)
+
  def test_case_overlap_full_gate_rectangle_and_rng_capture_block(self):
   evidence.NativeBreedStartupValuesTests.setUpClass();exe=evidence.NativeBreedStartupValuesTests.exe
   read=lambda a,n:exe.get_data(a-0x400000,n)
