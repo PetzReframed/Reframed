@@ -1,3 +1,4 @@
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeSpriteDirt} from './native-sprite-dirt.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-download-area-construction.js';
@@ -43,6 +44,12 @@ import {translateNativePoint490880} from './native-pet-locomotion-case.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
+import {createNativePetPickupAttachment} from './native-pet-pickup-attachment.js';
+import {createNativePetVocalizationSelection} from './native-pet-vocalization-selection.js';
+import {createNativePetGoalNotification} from './native-pet-goal-notification.js';
+import {createNativeGoalTokens} from './native-petting-cleanup.js';
+import {createNativeGoalInsertion} from './native-goal-insertion.js';
+import {constructNativeSpriteReference} from './native-reference-link.js';
 //State1 descriptor5be0f8,504250..504d6a. Recovered entry/exit, ordinary
 //playback and common completion; nontrivial event branches remain explicit.
 //State12 descriptor5bf120,527cd0..5285a0 is the same body with a smaller frame
@@ -59,12 +66,14 @@ export function createNativePetStateAction(world){
     if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(owner,table,slot,...args);
     if([0x2a8,0x274].includes(slot)&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeFamilyRoomToyPhases(world).virtual(owner,table,slot,...args);
     if([0x2a8,0x274].includes(slot)&&isNativeCaseTable(table))return createNativeCasePhases(world).root(owner,table,slot,...args);
+    if([0x280,0x288].includes(slot)&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativePetPickupAttachment(world).invoke(owner,table,slot,...args); //AlpoSprite::SetSpeed 420b60 / SetAngle 420b80
     if([0x2a8,0x274].includes(slot)&&(nativeAdoptionBallKind(table)||['milk','bone','stick','tug','autoroll'].includes(nativeStarterToyKind(table))))return createNativeToyUpdateVirtuals(world)(owner,table,slot,...args); //each module's +2a8 (or PlayFoleySound 4a8ce0) and +274 (SetUsed 4a88f0, Sprite_Chew 495aa0 or the Plush body)
     if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);
     if(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)){
      if(slot===0x84)return world.resetStack===undefined?createNativeStackReset(owner,world).resetStack(...args):call('resetStack',owner,...args);
      if(slot===0xbc)return createNativeStoredActions(owner,world).suppressNextAutoTransition();
      if(slot===0x8b8)return createNativePetActionMapping(world).invoke(owner,table,slot,...args);
+     if(slot===0x47c)return createNativePetGoalPause(world).child(owner,table,slot,...args); //GetIsNewborn 4cfdf0
     }
     if(world.invokeUnknownNativePetActionStateVirtual===undefined)fail(`invokeUnknownNativePetActionStateVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
     return call('invokeUnknownNativePetActionStateVirtual',owner,table,slot,...args);
@@ -76,6 +85,7 @@ export function createNativePetStateAction(world){
    if(slot===0xe8)return createNativePettingContact(actor,world).getModelBall(...args);
    if(slot===0xf8){const point=createNativeFrameConstraints(world).invoke(actor,table,slot,args[1]);args[0].field0=point.x;args[0].field4=point.y;return args[0];}
    if(slot===0x47c)return createNativePetGoalPause(world).child(actor,table,slot,...args);
+   if(slot===0x924)return createNativePetVocalizationSelection(world).child(actor,table,slot,...args); //AmIAChildToYou 57f9f0
    if(slot===0x8b8)return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
    if(slot===0x4e8)return createNativePetActionViewport(world).adjust(actor);
    if(slot===0x414)return createNativeTraitMapping(actor,world).value(args[1],args[0]); //4b8ca0
@@ -87,7 +97,7 @@ export function createNativePetStateAction(world){
   const rand2=(lo,hi)=>{const span=(hi-lo)|0;return span<=0?lo:(((randomSample(()=>call('nextRandom'))>>2)%((span+1)|0))+lo)|0;}; //490bc0
   //Area +104: base Area/Crib 4a5b50 return null; DownloadArea-derived areas run GetDirtHere4b0810.
   function dirtHere(area,centre){const table=area.field0;if([0x5b590c,0x5b7c54].includes(table?.address))return null;
-   if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table))return createNativeSpriteDirt(world).getDirtHere(area,centre);
+   if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))return createNativeSpriteDirt(world).getDirtHere(area,centre);
    return call('invokeUnknownNativeActionDirtAreaVirtual',area,table,0x104,centre);}
   //49a0c0 (arc0) / 49a110 (arc1): dirt +98 busy check (arc0 only) or +84(2,5), +38 draw point, +1e0 angle, +ac(arc,-1,0).
   const dirtVirtual=(dirt,slot,...args)=>createNativeSpriteDirt(world).virtual(dirt,slot,...args);
@@ -124,6 +134,30 @@ export function createNativePetStateAction(world){
    }catch(error){if(Number.isInteger(error?.nativeCode))cleanup();throw error;}
    cleanup();
   }
+  //504d40: this pet's goal manager +5c(3).
+  function* completeTask(){const manager=s.field3d50;
+   if(world.callNativePetManagerVirtual===undefined&&manager.field0?.address===0x5bf1ec){manager.field14[0].field74=3;if(manager.field0?.address===0x5bf1ec)yield* createNativePettingCleanup(actor,world).updateGoalsTask(manager);else yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,0x14));}
+   else yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,0x5c,3));
+  }
+  //50445b..504526: GoalToken 51a460(65, 100, Empty, this pet, -1,-1,-1) at frame 0x78 goes to the peer's
+  //goal manager +10 (+4b2c reloaded), then the token is destroyed (500900, 51aaf0).
+  function* nudgePeerTask(){
+   const links=createNativeReferenceLink(world),notifications=createNativePetGoalNotification(world);
+   const argsRaw=heap.registerStackStorage(new Uint8Array(32)),args=createNativeHeapRecordViews(heap,argsRaw);for(let n=0;n<32;n+=4)args.pointers.add(n);
+   const second=constructNativeSpriteReference(args.record(16,16)),first=constructNativeSpriteReference(args.record(0,16));
+   let argsLive=true,goal=null;
+   try{
+    links.assign(second,actor);
+    const empty='global66acf8' in world?world.global66acf8:call('getNativeNullSprite'); //Get_EmptySprite 4eace0
+    links.assign(first,nil(empty)?null:empty);
+    const token=notifications.projectGoal(views,0x78);
+    createNativeGoalTokens(actor,world).constructParameterizedGoal(token,65,100,first,second,-1,-1,-1);argsLive=false;goal=token;heap.releaseStackStorage(argsRaw);
+    const peer=s.field4b2c,manager=peer.execution.field3d50;
+    if(world.invokeNativePetActionStateManagerVirtual===undefined&&manager.field0?.address===0x5bf1ec)yield* createNativeGoalInsertion(peer,world).addGoalTask(manager,token);
+    else yield* resolveNativeTaskResultTask(call('invokeNativePetActionStateManagerVirtual',peer,manager,manager.field0,0x10,token));
+    notifications.destroyGoal(token);goal=null;
+   }catch(error){if(Number.isInteger(error?.nativeCode)){if(goal)notifications.destroyGoal(goal);if(argsLive){links.destroy(first,0);links.destroy(second,0);heap.releaseStackStorage(argsRaw);}}throw error;}
+  }
   try{
    if(low(enter)){const action=s.field4b30,flag=s.flag4b88;s.flag4b6c=0;s.flag3ea0=flag;s.flag4b89=0;if(action!==0)v(actor,0x8b8,action);}
    if(low(exit)){
@@ -136,7 +170,27 @@ export function createNativePetStateAction(world){
    if(event(5)){const target=s.field4b2c;if(target===world.global66a338)v(actor,0x3b0);else v(actor,0xdc,1,target,0,2500,0);}
    if(event(4)&&s.field330c!==s.field4b1c){const target=s.field4b1c;if(target===world.global66a338)v(actor,0x3b0);else v(actor,0xdc,1,target,0,2500,0);}
    if(twelve&&event(6))v(s.field4b1c,0x274,actor);
-   if(!twelve&&event(6)&&s.flag4b8a!==0)fail('5043e8 peer/object interaction event6');
+   //5043e8..5045b4: a pet target (+4b2c +10) takes the peer branch. A newborn peer (+47c GetIsNewborn)
+   //is reset (+84(2,5), +bc) and pushes user action 0x20, and the events continue. Otherwise, unless
+   //this pet is a child to the peer (+924 AmIAChildToYou), the peer's goal manager gets
+   //GoalToken(65 nudged, 100, Empty, this pet, -1,-1,-1) (51a460, frame 0x78; the second target is
+   //built first), and either way 504d40 ends the action through this pet's manager +5c(3).
+   //Any other target, the object +4b1c is batted away: SetSpeed(rand2(5,20)), then SetAngle(
+   //NormalizeAngle(a<0 ? a+128 : 128-a)) with a = the pet's own +374 read twice, then +274(pet).
+   //Each step reloads +4b1c and +4b2c.
+   if(!twelve&&event(6)&&s.flag4b8a!==0){
+    if(low(v(s.field4b2c,0x10))){
+     if(low(v(s.field4b2c,0x47c))){v(s.field4b2c,0x84,2,5);v(s.field4b2c,0xbc);v(s.field4b2c,0x8b8,0x20);}
+     else{
+      if(!low(v(actor,0x924,s.field4b2c)))yield* nudgePeerTask();
+      yield* completeTask();heap.releaseStackStorage(raw);return;
+     }
+    }else{
+     v(s.field4b1c,0x280,rand2(5,20));
+     const turned=v(actor,0x374,actor)<0?(v(actor,0x374,actor)+0x80)|0:(0x80-v(actor,0x374,actor))|0;
+     v(s.field4b1c,0x288,normalizePetzAngle(turned));v(s.field4b1c,0x274,actor);
+    }
+   }
    if(event(8)){v(s.field4b1c,0x2a8,2,-1);if(v(s.field4b1c,0x18c,7)!==12)v(s.field4b1c,0x274,actor);}
    if(event(9))v(s.field4b1c,0x2a8,8,-1);
    if(twelve&&event(18)&&low(v(s.field4b2c,0x10))){
@@ -176,10 +230,7 @@ export function createNativePetStateAction(world){
     if(event(15)&&(draw()>>2)%100<10)v(actor,0x820,20);
     if(event(16))v(actor,0x820,8);
    }
-   if(result.field0&1){const manager=s.field3d50;
-    if(world.callNativePetManagerVirtual===undefined&&manager.field0?.address===0x5bf1ec){manager.field14[0].field74=3;if(manager.field0?.address===0x5bf1ec)yield* createNativePettingCleanup(actor,world).updateGoalsTask(manager);else yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,0x14));}
-    else yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,0x5c,3));
-   }
+   if(result.field0&1)yield* completeTask();
    heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }

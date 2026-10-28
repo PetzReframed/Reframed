@@ -17,6 +17,8 @@ const productionStackNames=[...readFileSync(new URL('../web/browser-native-appli
 // relationship or trait is assigned; the run stops at conception or a boundary.
 // The session launches one day after the saved one, so native launch-day aging
 // matures Pouncer (age 27 -> 33); Pet+48c requires age >= 30 to conceive.
+// Opt-in: each run takes 30+ minutes. Set PETZ_NATURAL_MATING=1 to run it.
+const enabled=process.env.PETZ_NATURAL_MATING==='1';
 const updates=Number(process.env.PETZ_NATURAL_MATING_UPDATES??12000),stepMs=Number(process.env.PETZ_NATURAL_MATING_STEP_MS??100);
 // pair names the saved files; the primary is the male and the companion the female.
 async function observe(context,{primaryName,companionName,primaryBreed=null,primaryDefinitionPath=null,constructBanner=false,allowMissingSounds=false,companionBreed='Siamese',companionDefinitionPath=undefined}){let outcome=null;
@@ -62,6 +64,6 @@ async function observe(context,{primaryName,companionName,primaryBreed=null,prim
  assert.equal(outcome?.failure,null,'no native boundary is reached during the observation');
  assert.ok(outcome.pregnant,'natural mating produced a pregnancy within the observation window');
 }
-test('original Pouncer and Jeep reach naturally selected mating through ordinary updates',context=>observe(context,{primaryName:'Pouncer',companionName:'Jeep'}));
+test('original Pouncer and Jeep reach naturally selected mating through ordinary updates',{skip:!enabled&&'set PETZ_NATURAL_MATING=1 (30+ minute observation)'},context=>observe(context,{primaryName:'Pouncer',companionName:'Jeep'}));
 // Dog pair: the saved male dog and a female dog test save derived from it (same breed).
-test('original male and female dogs reach naturally selected mating through ordinary updates',context=>observe(context,{constructBanner:true,allowMissingSounds:true,primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`,companionName:'Lass',companionBreed:'Scottie',companionDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`}));
+test('original male and female dogs reach naturally selected mating through ordinary updates',{skip:!enabled&&'set PETZ_NATURAL_MATING=1 (30+ minute observation)'},context=>observe(context,{constructBanner:true,allowMissingSounds:true,primaryName:'Chip',primaryBreed:'Scottie',primaryDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`,companionName:'Lass',companionBreed:'Scottie',companionDefinitionPath:String.raw`\Resource\Dogz\Scottie.dog`}));

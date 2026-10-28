@@ -19,6 +19,9 @@ import {createNativeLairPhases} from './native-lair-phases.js';
 import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 import {createNativeToyUse} from './native-toy-use.js';
 import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyHostKind} from './native-family-room-toy-construction.js';
+import {createNativeSpriteBask} from './native-sprite-bask.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 // Basket type4f9020, peer4f9120, idle4f91f0 and clipping4f93b0.
 export function createNativePetBasketHelpers(world){
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address),nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0;
@@ -28,6 +31,7 @@ export function createNativePetBasketHelpers(world){
  function invoke(a,t,slot,...args){
   if(world.invokeNativeBasketHelperVirtual!==undefined)return call('invokeNativeBasketHelperVirtual',a,t,slot,...args);
   if(known(t)){if(slot===0x4ac)return type(a,args[0]);if(slot===0x4b0)return peer(a,args[0]);if(slot===0x4b8)return idle(a,args[0]);if(slot===0x4bc)return clip(a,args[0]);if(slot===0x424)return createNativeScriptSpriteSelection(world).invoke(a,t,slot,...args);if([0x2b8,0x72c,0x318,0x328,0x8b8].includes(slot))return createNativePetLocomotionVirtuals(world).invoke(a,t,slot,...args);if(slot===0x8c0)return createNativePetStatePouncing(world).invoke(a,t,slot,...args);if(slot===0x1bc)return createNativeAlpoDropTargets(world).invoke(a,t,slot,...args);return fallback.ownerVirtual(a,t,slot,...args);}
+  if(nativeFamilyRoomToyKind(t)==='bask'&&[0x248,0x24c,0x220,0x274].includes(slot))return createNativeToyUpdateVirtuals(world)(a,t,slot,...args); //Sprite_Bask 4932c0/4932f0, Alpo 4a86e0, SetUsed 4a88f0
   if(isNativeLairTable(t)||t===NATIVE_CASE_TABLES.root){if(slot===0x248||slot===0x24c){args[0].field0=0;args[0].field4=0;return args[0];}if(slot===0x220)return setNativeAlpoHolder(a,world,...args);if(slot===0x274)return t===NATIVE_CASE_TABLES.root?createNativeCasePhases(world).root(a,t,slot,...args):createNativeToyUse(world,invoke).use(a,...args);if(slot===0x2a8)return createNativeAlpoEventSound(world,invoke).handle(a,...args);}
   return call('invokeUnknownNativeBasketHelperVirtual',a,t,slot,...args);
  }
@@ -47,6 +51,6 @@ export function createNativePetBasketHelpers(world){
   if(!nil(v(actor,0x4b0,s.field4b1c))&&low(v(actor,0x2b8,25))){v(actor,0x3ac);const mode=s.field3e88,table=s.field0;return invoke(actor,table,0x8b8,mode===2?300:301);}
   if(low(v(actor,0x2b8,20))){const table=s.field0,cursor='global66a338'in world?world.global66a338:call('getNativeCursorSprite');invoke(actor,table,0x6c0,cursor);v(actor,0x8b8,297);return v(actor,0x8b8,297);}return v(actor,0x8b8,298);
  }
- function host(receiver,table,slot,...args){if(world.invokeNativeBasketHostVirtual!==undefined)return call('invokeNativeBasketHostVirtual',receiver,table,slot,...args);if(table===NATIVE_CASE_TABLES.host){if(world.invokeNativeBasketCaseHostVirtual!==undefined)return call('invokeNativeBasketCaseHostVirtual',receiver,table,slot,...args);if(slot===0x14){const actor=args[0];if(!(actor.execution.field39a8&2)||!low(createNativeGoalTargetTypes(world).invoke(actor,actor.execution.field0,0x20)))return 0;return world.invokeNativeBasketCaseToyAdmission!==undefined?call('invokeNativeBasketCaseToyAdmission',receiver,actor,args[1]):createNativeCaseHostAdd(world).admit(receiver,actor,args[1]);}}const heap=nativeRuntimeMemoryFor(receiver);if(table===NATIVE_LAIR_TABLES.host&&heap){const actor=createNativeActorStorage(heap,heap.owner(receiver));if(isNativeLairTable(actor.execution.field0))return createNativeLairPhases(world).invokeHost(actor,table,slot,...args);}return call('invokeUnknownNativeBasketHostVirtual',receiver,table,slot,...args);}
+ function host(receiver,table,slot,...args){if(world.invokeNativeBasketHostVirtual!==undefined)return call('invokeNativeBasketHostVirtual',receiver,table,slot,...args);if(table===NATIVE_CASE_TABLES.host){if(world.invokeNativeBasketCaseHostVirtual!==undefined)return call('invokeNativeBasketCaseHostVirtual',receiver,table,slot,...args);if(slot===0x14){const actor=args[0];if(!(actor.execution.field39a8&2)||!low(createNativeGoalTargetTypes(world).invoke(actor,actor.execution.field0,0x20)))return 0;return world.invokeNativeBasketCaseToyAdmission!==undefined?call('invokeNativeBasketCaseToyAdmission',receiver,actor,args[1]):createNativeCaseHostAdd(world).admit(receiver,actor,args[1]);}}const heap=nativeRuntimeMemoryFor(receiver);if(table===NATIVE_LAIR_TABLES.host&&heap){const actor=createNativeActorStorage(heap,heap.owner(receiver));if(isNativeLairTable(actor.execution.field0))return createNativeLairPhases(world).invokeHost(actor,table,slot,...args);}if(nativeFamilyRoomToyHostKind(table)==='bask'&&heap&&slot===0x14)return createNativeSpriteBask(world).moveInside(createNativeActorStorage(heap,heap.owner(receiver)),...args); /*Sprite_Bask Host +14 493530*/return call('invokeUnknownNativeBasketHostVirtual',receiver,table,slot,...args);}
  return{invoke,host,type,peer,clip,idle};
 }

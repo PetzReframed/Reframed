@@ -1,3 +1,6 @@
+import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
+import {createNativeKitchenProp} from './native-kitchen-props.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeEnchantedBoxDestruction} from './native-enchanted-box-destruction.js';
 import {createNativePetDestruction} from './native-pet-destruction.js';
@@ -29,6 +32,7 @@ import {getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
 import {createNativeBreedDeletion} from './native-breed-deletion.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
 import {createNativeFamilyRoomBackgroundDestruction} from './native-family-room-background-destruction.js';
+import {createNativeKitchenCabinet,isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 // Original root-slot scalar wrappers; preserve the caller's captured table.
 
 export function createNativeActorDeletion(world){
@@ -43,13 +47,15 @@ export function createNativeActorDeletion(world){
    if(nativeFamilyRoomToyKind(table))return createNativeFamilyRoomToyDestruction(world).deleteActor(actor,flags,table);
    // Utility/Lair4eadc0, Hart4e85c0 and Banner4b3ee0 call the same
    //4e85f0 ->Alpo4a6bf0 body, then their own displaced head/free.
-   if(table===NATIVE_UTILITY_SPRITE_VTABLES.root||isNativeLairTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||table===NATIVE_DOOR_TABLES.root||table===NATIVE_CURSOR_TABLES.root){createNativeAlpoDestruction(world).destroy(actor);createNativeReferenceHeadDestruction(world).destroy(actor.execution[table===NATIVE_HART_TABLES.root?'field3f80':table===NATIVE_BANNER_SPRITE_TABLES.root?'field3eb8':table===NATIVE_DOOR_TABLES.root?'field3c98':table===NATIVE_CURSOR_TABLES.root?'field3cd0':'field3c60']);if(flags&1){if(typeof world.freeNativePetConstruction!=='function')throw Error('Native actor deletion requires freeNativePetConstruction.');const result=world.freeNativePetConstruction(actor);if(result?.then)throw Error('Native actor deletion requires synchronous freeNativePetConstruction.');}return actor;}
+   if(isNativeUtilitySpriteTable(table)||isNativeLairTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||table===NATIVE_DOOR_TABLES.root||table===NATIVE_CURSOR_TABLES.root){createNativeAlpoDestruction(world).destroy(actor);createNativeReferenceHeadDestruction(world).destroy(actor.execution[table===NATIVE_HART_TABLES.root?'field3f80':table===NATIVE_BANNER_SPRITE_TABLES.root?'field3eb8':table===NATIVE_DOOR_TABLES.root?'field3c98':table===NATIVE_CURSOR_TABLES.root?'field3cd0':'field3c60']);if(flags&1){if(typeof world.freeNativePetConstruction!=='function')throw Error('Native actor deletion requires freeNativePetConstruction.');const result=world.freeNativePetConstruction(actor);if(result?.then)throw Error('Native actor deletion requires synchronous freeNativePetConstruction.');}return actor;}
 
    if(nativeAdoptionBackgroundKind(table))return createNativeAdoptionBackgroundDestruction(world).deleteActor(actor,flags,table);
    if(isNativeAdoptionSpriteTable(table))return createNativeAdoptionSpriteDestruction(world).invoke(actor,table,slot,flags);
    const breed=getNativeBreedVtableEvidence(table);
    if(breed)return yield* createNativeBreedDeletion(world).invokeTask(actor,table,slot,flags);
    if(nativeFamilyRoomBackgroundKind(table))return createNativeFamilyRoomBackgroundDestruction(world).deleteActor(actor,flags,table);
+   if(nativeKitchenPropKind(table))return createNativeKitchenProp(world,table).deleteActor(actor,flags); //Kitchen 10001240/10001b70
+   if(isNativeKitchenCabinetTable(table))return createNativeKitchenCabinet(world).deleteActor(actor,flags); //Kitchen 10003160 -> ~Sprite_Cabn 4df3d0
   }
   if(typeof world.invokeUnknownNativeActorDeletionVirtual!=='function')throw Error(`Native actor deletion requires recovered captured table/slot ${slot} (${table?.module?.container??'EXE'}:${Number.isInteger(table?.rva)?table.rva.toString(16):Number.isInteger(table?.address)?table.address.toString(16):'unknown'}, actor ${actor.nativeKind??actor.kind??'unknown'}).`);
   const result=world.invokeUnknownNativeActorDeletionVirtual(actor,table,slot,flags);

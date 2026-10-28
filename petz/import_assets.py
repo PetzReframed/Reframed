@@ -29,6 +29,7 @@ from petz.native_application_splash_resources import (
 from petz.native_application_ui_resources import (
     APPLICATION_UI_BUNDLE_FILE, decode_application_ui_resources, extract_application_ui_resources,
 )
+from petz.native_help_resources import HELP_CONTENTS_FILE, HELP_FILE, HELP_PACKET, convert_help
 
 ASSET_ROOT = Path(__file__).resolve().parent.parent / "assets"
 BUNDLE_VERSION = 2
@@ -70,7 +71,8 @@ def load_project_assets(root: Path = ASSET_ROOT) -> AssetStore:
     for key, entry in files.items():
         if not isinstance(key, str) or not (key in ("scp-commands.bin", "texture-remap.bin", CURSOR_BUNDLE_FILE,
                                                    PALETTE_BUNDLE_FILE, STATE_NAME_BUNDLE_FILE,
-                                                   SHELL_MEDIA_BUNDLE_FILE, APPLICATION_ICON_BUNDLE_FILE, APPLICATION_UI_BUNDLE_FILE, APPLICATION_SPLASH_BUNDLE_FILE, DEFAULT_CASE_SKIN)
+                                                   SHELL_MEDIA_BUNDLE_FILE, APPLICATION_ICON_BUNDLE_FILE, APPLICATION_UI_BUNDLE_FILE, APPLICATION_SPLASH_BUNDLE_FILE, DEFAULT_CASE_SKIN,
+                                                   HELP_FILE, HELP_CONTENTS_FILE)
                                            or key.startswith("Resource/")):
             raise AssetError("Unexpected project bundle entry")
         if (not isinstance(entry, dict) or type(entry.get("size")) is not int
@@ -181,6 +183,10 @@ def import_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
         write(APPLICATION_UI_BUNDLE_FILE, application_ui, "Petz 5.exe application RT_MENU/RT_ACCELERATOR/RT_BITMAP data only")
         if case_skin is not None:
             write(DEFAULT_CASE_SKIN, case_skin, DEFAULT_CASE_SKIN)
+        if (game_dir / HELP_FILE).is_file() and (game_dir / HELP_CONTENTS_FILE).is_file():
+            for name, payload in help_sources(game_dir).items():
+                write(name, payload, name)
+            atomic_write(root / HELP_PACKET, help_packet(game_dir))
         # Conversion reads the copied containers, not the source installation.
         AssetStore.pe.cache_clear()
         local = AssetStore(root / "source", command_file=root / "source" / "scp-commands.bin")
@@ -454,6 +460,51 @@ def import_application_splash_assets(game_dir: Path, root: Path = ASSET_ROOT) ->
     return manifest
 
 
+def help_sources(game_dir: Path) -> dict[str, bytes]:
+    sources = {}
+    for name in (HELP_FILE, HELP_CONTENTS_FILE):
+        path = game_dir / name
+        if path.is_symlink() or not path.resolve().is_relative_to(game_dir):
+            raise AssetError(f"Linked help file cannot be imported: {name}")
+        sources[name] = path.read_bytes()
+    return sources
+
+
+def help_packet(game_dir: Path) -> bytes:
+    sources = help_sources(game_dir)
+    return json.dumps(convert_help(sources[HELP_FILE], sources[HELP_CONTENTS_FILE]), separators=(",", ":")).encode("utf-8")
+
+
+def import_help_assets(game_dir: Path, root: Path = ASSET_ROOT) -> dict:
+    """Add the original WinHelp file and its contents, and their converted viewer packet."""
+    game_dir, root = game_dir.resolve(), root.resolve()
+    if root.is_relative_to(game_dir) or game_dir.is_relative_to(root):
+        raise AssetError("Import source and project assets must be separate directories")
+    load_project_assets(root)
+    sources, packet = help_sources(game_dir), help_packet(game_dir)
+    lock = root / ".importing"
+    try:
+        stream = lock.open("x")
+    except FileExistsError as exc:
+        raise AssetError("Another asset import is active") from exc
+    try:
+        with stream:
+            stream.write("Stop the server while importing help resources.\n")
+        path = root / "source" / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        for name, payload in sources.items():
+            target = root / "source" / name
+            if not target.is_file() or target.read_bytes() != payload:
+                atomic_write(target, payload)
+            manifest["files"][name] = {"size": len(payload), "sha256": digest(payload), "source": name}
+        atomic_write(root / HELP_PACKET, packet)
+        atomic_write(path, json.dumps(manifest, indent=2, sort_keys=True).encode("utf-8"))
+    finally:
+        lock.unlink()
+    load_project_assets(root)
+    return manifest
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game-dir", required=True, type=Path, help="Read-only installed Petz 5 directory")
@@ -473,6 +524,8 @@ def main() -> None:
                          help="Add verified application UI resources without other conversions")
     partial.add_argument("--application-splash-only", action="store_true",
                          help="Add verified splash graphics, dialog and quote resources without other conversions")
+    partial.add_argument("--help-only", action="store_true",
+                         help="Add the original Petz5.hlp and Petz5.cnt and their converted help viewer packet")
     args = parser.parse_args()
     try:
         importer = (import_cursor_assets if args.cursors_only else import_palette_assets if args.palette_only
@@ -480,7 +533,8 @@ def main() -> None:
                     else import_shell_media_assets if args.shell_media_only
                     else import_application_icon_assets if args.application_icon_only
                     else import_application_ui_assets if args.application_ui_only
-                    else import_application_splash_assets if args.application_splash_only else import_assets)
+                    else import_application_splash_assets if args.application_splash_only
+                    else import_help_assets if args.help_only else import_assets)
         manifest = importer(args.game_dir, args.assets_dir)
     except (AssetError, OSError) as exc:
         parser.exit(1, f"Asset import failed: {exc}\n")

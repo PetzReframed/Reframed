@@ -1,3 +1,4 @@
+import {isNativeSceneAreaTable,nativeSceneExtendsWorldTop} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -41,7 +42,7 @@ export function createNativeAlpoPhysicsArea(world,actorVirtual){
   free(unusedAllocation);heap.releaseStackStorage(raw);
  }
  function invoke(area,table,slot,...args){
-  if(!(isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table))&&!isNativeAdoptionAreaTable(table))return call('invokeNativeAlpoPhysicsAreaVirtual',area,table,slot,...args);
+  if(!(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))&&!isNativeAdoptionAreaTable(table))return call('invokeNativeAlpoPhysicsAreaVirtual',area,table,slot,...args);
   if(slot===0xa4){if(typeof actorVirtual!=='function')throw Error('Native physics Area requires actor virtual dispatcher.');const actor=args[0];return actorVirtual(actor,actor.execution.field0,0x2c0,0);}
   if(slot===0xac)return ledges(area,...args);
   if(slot===0xc0)return surface.lowestHorizon(area.fieldc28,...args);
@@ -49,7 +50,7 @@ export function createNativeAlpoPhysicsArea(world,actorVirtual){
   if(slot===0xd8)return surface.bounceAt(area.fieldc28,...args);
   if(slot===0xf0){const r=call('getShlGlobals').field2ac,out=args[0];out.field0=((r.field0??r.left)-200)|0;out.field8=((r.field8??r.right)+200)|0;out.field4=((r.field4??r.top)-200)|0;out.fieldc=((r.fieldc??r.bottom)+200)|0;
    // Adoption100031e0 calls Area4aeab0, then extends only the top by1000.
-   if(isNativeAdoptionAreaTable(table))out.field4=(out.field4-1000)|0;return out;}
+   if(isNativeAdoptionAreaTable(table)||nativeSceneExtendsWorldTop(table))out.field4=(out.field4-1000)|0;return out;} //Arabia 10001850 likewise
   return call('invokeNativeAlpoPhysicsAreaVirtual',area,table,slot,...args);
  }
  return{invoke,ledges,destroy,assign};

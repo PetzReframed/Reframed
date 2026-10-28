@@ -1,3 +1,4 @@
+import { isNativeUtilitySpriteTable, NATIVE_UTILITY_SPRITE_ROOT } from './native-utility-sprite-tables.js';
 import { createNativeAlpoConstruction, NATIVE_ALPO_CONSTRUCTION_VTABLES } from "./native-alpo-construction.js";
 import { createNativeAlpoInitialization } from "./native-alpo-initialization.js";
 import { createNativeAlpoIdAllocation } from "./native-alpo-id-allocation.js";
@@ -35,7 +36,7 @@ import { nativeOberonSceneReferences } from "./native-oberon-construction.js";
 // retain completed stores. Only integer nativeCode exceptions enter native EH.
 const table = address => Object.freeze({ address });
 export const NATIVE_UTILITY_SPRITE_VTABLES = Object.freeze({
-  root: table(0x5bbe20), update: table(0x5bbdec), member364c: table(0x5bbddc), head: table(0x5bbdcc),
+  root: NATIVE_UTILITY_SPRITE_ROOT, update: table(0x5bbdec), member364c: table(0x5bbddc), head: table(0x5bbdcc),
 });
 export const NATIVE_UTILITY_SPRITE_VBTABLE = Object.freeze({ address: 0x5bc100, field0: -0x130, field4: 0x3b30 });
 export const NATIVE_UTILITY_UPDATE_VBTABLE = Object.freeze({ address: 0x5bc0f8, field0: -4, field4: 0x82c });
@@ -228,7 +229,7 @@ export function createNativePetUtilitySprites(actor, world) {
     const capturedTable = state(utility).field0;
     const name = nameOrNull === null ? Uint8Array.of(85, 116, 105, 108, 105, 116, 121, 0) : nameOrNull;
     const info = loadInfo(id, name);
-    if (capturedTable === NATIVE_UTILITY_SPRITE_VTABLES.root) {
+    if (isNativeUtilitySpriteTable(capturedTable)) {
       createNativeAlpoInitialization(utility, world).initAlpoSprite(info, -1);
     } else call("initializeNativeUtilitySprite", utility, capturedTable, info, -1);
     return register(utility);

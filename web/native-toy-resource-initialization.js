@@ -7,9 +7,15 @@ import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
 import {createNativeSoundStartup} from './native-sound-startup.js';
 import {createNativeBannerLoading} from './native-banner-loading.js';
 
+// Each pillow module's InitToyResources override names its banner file (Blue Tasselled
+// Pillow 10001110 reads it from the Pill_R2 folder).
+const PILLOW_BANNERS=Object.freeze({'Toyz/White Pillow.toy':'\\Art\\Sprites\\Toyz\\Pill_W1\\BEvent_Pill_W1.txt','Toyz/Blue Pillow.toy':'\\Art\\Sprites\\Toyz\\Pill_B1\\BEvent_Pill_B1.txt','Toyz/Blue Tasselled Pillow.toy':'\\Art\\Sprites\\Toyz\\Pill_R2\\BEvent_Pill_S1.txt'});
 const pillowFilms=new WeakMap();
 export function nativePillowFilmstripTables(module){nativeFamilyRoomToyTables(module);if(!pillowFilms.has(module))pillowFilms.set(module,Object.freeze({root:Object.freeze({module,rva:0x2490}),member:Object.freeze({module,rva:0x246c})}));return pillowFilms.get(module);}
-export function isNativePillowFilmstripTable(table){return !!table?.module&&pillowFilms.get(table.module)?.root===table&&(table.module.container==='Toyz/White Pillow.toy'||table.module.container==='Toyz/Blue Pillow.toy');}
+export function isNativePillowFilmstripTable(table){return !!table?.module&&pillowFilms.get(table.module)?.root===table&&(table.module.container==='Toyz/White Pillow.toy'||table.module.container==='Toyz/Blue Pillow.toy'||table.module.container==='Toyz/Blue Tasselled Pillow.toy'||table.module.container==='Toyz/Nest Bed.toy');}
+// Nest Bed +2e0 10001110 uses the same module filmstrip tables (2490/246c) with the fixed name
+// Bask_N1 (sprintf, no string resource) and, unlike the pillows, loads its sounds and banner by that name.
+const FIXED_NAMES=Object.freeze({'Toyz/Nest Bed.toy':'Bask_N1'});
 // Complete ToySprite::InitToyResources4eb900..4ebace. Automatic storage is
 // supplied by the caller; the historical registered-scratch ABI is retained.
 export function createNativeToyResourceInitialization(world){
@@ -26,7 +32,8 @@ export function createNativeToyResourceInitialization(world){
   const s=actor.execution,heap=nativeRuntimeMemoryFor(actor);
   const bytes=heap.bytes(raw),name=bytes.subarray(4,260),path=bytes.subarray(260),library=s.field4,handles=library===null||library===0?world.global663324:createNativeResourceLibrary(world).handles(library);
   if(handles===undefined)fail('global663324');const modules=nativeRuntimeMemoryFor(handles)?.pointerWords(handles)??handles;
-  use('loadNativeStarterToyString',(m,id,out,n)=>createNativeLoadStringA(world).loadStringA(m,id,out,n),modules[0],1002,name,256);
+  const fixed=pillowModule?FIXED_NAMES[pillowModule.container]:undefined;
+  if(fixed!==undefined)name.set(Uint8Array.from(fixed+'\0',c=>c.charCodeAt(0)));else use('loadNativeStarterToyString',(m,id,out,n)=>createNativeLoadStringA(world).loadStringA(m,id,out,n),modules[0],1002,name,256);
   function format(prefix,suffix){let at=260;const put=n=>{if(at>=bytes.length)fail('sprintf backing');bytes[at++]=n;},literal=t=>{for(const c of t)put(c.charCodeAt(0));},text=()=>{for(let i=0;;i++){if(i>=name.length)fail('terminated toy name');if(!name[i])break;put(name[i]);}};literal('\\Art\\Sprites\\Toyz\\');text();literal('\\');literal(prefix);text();literal(suffix);put(0);return path;}
   const films=createNativeFilmstripLoading(world);let allocator;
   for(const [field,suffix] of [['field3c24','.spr'],['field3c60','_Away.spr']]){
@@ -35,10 +42,10 @@ export function createNativeToyResourceInitialization(world){
    if(pillowModule){strip=allocation;const table=nativePillowFilmstripTables(pillowModule);strip.field0=table.root;strip.field8=table.member;}
    s[field]=strip;use('loadNativePetz5Filmstrip',(owner,p)=>films.load(owner,p),strip,path);s[field].field112=0;
   }
-  if(!pillowModule)use('loadNativeStarterToySounds',(a,p)=>createNativeSoundStartup(a,world).load(p),actor,format('Sounds_','.txt'));
-  const banner=pillowModule?`\\Art\\Sprites\\Toyz\\${pillowModule.container==='Toyz/White Pillow.toy'?'Pill_W1':'Pill_B1'}\\BEvent_${pillowModule.container==='Toyz/White Pillow.toy'?'Pill_W1':'Pill_B1'}.txt`:format('BEvent_','.txt');const member=s.field364c,views=createNativeHeapRecordViews(heap,heap.owner(actor));
+  if(!pillowModule||fixed!==undefined)use('loadNativeStarterToySounds',(a,p)=>createNativeSoundStartup(a,world).load(p),actor,format('Sounds_','.txt'));
+  const banner=pillowModule&&fixed===undefined?PILLOW_BANNERS[pillowModule.container]:format('BEvent_','.txt');const member=s.field364c,views=createNativeHeapRecordViews(heap,heap.owner(actor));
   use('loadNativeStarterToyBanner',(a,m,t,p,v)=>createNativeBannerLoading(world).loadNativeBreedBanner(a,m,t,p,v),actor,member,member.field0,banner,views.record(0x3650,12));
  }
- function pillow(actor,table){if(nativeFamilyRoomToyKind(table)!=='pillow')fail('canonical Pillow resource override');return assets(actor,table.module);}
+ function pillow(actor,table){if(nativeFamilyRoomToyKind(table)!=='pillow'&&nativeFamilyRoomToyKind(table)!=='bask')fail('canonical Pillow resource override');return assets(actor,table.module);}
  return {initialize:actor=>assets(actor),assets:actor=>assets(actor),pillow};
 }

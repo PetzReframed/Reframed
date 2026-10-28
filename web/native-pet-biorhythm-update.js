@@ -14,6 +14,7 @@ import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { createNativeTraitMapping } from './native-trait-mapping.js';
 import { createNativeFatnessOffsets } from './native-fatness-offsets.js';
 import { destroyNativeReferenceArray } from './native-reference-link.js';
+import { createNativePetLnzGeometry } from './native-pet-lnz-geometry.js';
 
 // Pet+4fc51e410..51e910, Trait45b740/45b590 and Personality5304f0.
 // Clock providers are synchronous nextMilliseconds() and nextUnixTime(null).
@@ -92,6 +93,7 @@ export function createNativePetBiorhythmUpdate(world) {
       if(slot===0x610)return createNativePetProximityBiorhythm(world,traitVirtual).invoke(actor,table,slot,...args);
       if(slot===0x2d8)return createNativePetBiorhythmGoals(world).invoke(actor,table,slot,...args);
       if(slot===0x908)return createNativePetStateLocomotion(world).invoke(actor,table,slot,...args);
+      if(slot===0x8f0)return createNativePetLnzGeometry(actor,world).reload(); //UpdateLinezFileStuff 57da00 when trait 8 changed (a scene host is made at 100)
       if(slot===0x410)return createNativeTraitMapping(actor,world).map(...args);
       if(slot===0x414||slot===0x72c)return createNativePetLocomotionVirtuals(world).invoke(actor,table,slot,...args);
       if(slot===0x2b8)return createNativePetGoalPause(world).child(actor,table,slot,...args);

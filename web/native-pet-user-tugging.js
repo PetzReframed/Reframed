@@ -1,3 +1,5 @@
+import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetEndFloorPlay} from './native-pet-end-floor-play.js';
@@ -53,7 +55,7 @@ export function createNativePetUserTugging(world) {
         const targetTable = target.execution.field0;
         if (known(targetTable)) return true;
         if (nativeStarterToyKind(targetTable) || nativeAdoptionBallKind(targetTable)) return false; //starter and ball modules import IsPet 4b2670
-        if (targetTable === NATIVE_UTILITY_SPRITE_VTABLES.root || ['brush','tbox','treat','food','crumb','bowl','hotc','spra','mist','musicbox'].includes(nativeFamilyRoomToyKind(targetTable))) return false; //Brush, Sprite_TBox, Sprite_Trea, Sprite_Food, Sprite_Crum, Sprite_Bowl, Sprite_HotC, Sprite_Spra and Sprite_Mist +10=4b2670
+        if (isNativeUtilitySpriteTable(targetTable) || ['brush','tbox','snkb','glmp','bask','shel','treat','food','crumb','bowl','hotc','spra','mist','musicbox'].includes(nativeFamilyRoomToyKind(targetTable))) return false; //Brush, Sprite_TBox, Sprite_Trea, Sprite_Food, Sprite_Crum, Sprite_Bowl, Sprite_HotC, Sprite_Spra and Sprite_Mist +10=4b2670
         return call('invokeNativePetUserTuggingVirtual', target, targetTable, 0x10);
       }
       if (slot === 0x240) return false; //4b2670
@@ -89,7 +91,7 @@ export function createNativePetUserTugging(world) {
     let physical = false;
     const host = s.field3b64;
     if (!nil(host)) {
-      const alpo = host.field0 === NATIVE_AREA_TABLES.root || host.field0 === NATIVE_AREA_TABLES.crib || (isNativeFamilyRoomAreaTable(host.field0)||isNativeNurseryAreaTable(host.field0))
+      const alpo = host.field0 === NATIVE_AREA_TABLES.root || host.field0 === NATIVE_AREA_TABLES.crib || (isNativeFamilyRoomAreaTable(host.field0)||(isNativeNurseryAreaTable(host.field0)||isNativeSceneAreaTable(host.field0)))
         ? null : call('castNativeHost', actor, host, 'AlpoSprite');
       if (!nil(alpo)) physical = truth(invoke(alpo, alpo.execution.field0, 0x240));
     }

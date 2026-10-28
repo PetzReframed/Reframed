@@ -4,6 +4,8 @@ import {createNativeAlpoConstruction,NATIVE_ALPO_CONSTRUCTION_VTABLES} from './n
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 import {nativeFamilyRoomTables} from './native-family-room-construction.js';
 import {nativeEditorAreaTables} from './native-editor-area-construction.js';
+import {nativeKitchenTables} from './native-kitchen-construction.js';
+import {nativeBackYardTables} from './native-back-yard-construction.js';
 import {createNativeBreedLoadInfo} from './native-breed-load-info.js';
 import {createNativeAlpoInitialization} from './native-alpo-initialization.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
@@ -25,7 +27,11 @@ export function createNativeFamilyRoomLair(world){
  function construct(raw,module=null,virtualBase=1){
   let derived=null;
   if(module!==null){
-   if(module.container==='Area/Editor.env'){
+   if(module.container==='Area/Kitchen.env'){
+    const tables=nativeKitchenTables(module);if(!owners.has(module)){const t={root:tables.lair,member:tables.lairMember,head:tables.lairHead};owners.set(module,t);roots.add(t.root);}
+   }else if(module.container==='Area/Back Yard.env'){
+    const tables=nativeBackYardTables(module);if(!owners.has(module)){const t={root:tables.lair,member:tables.lairMember,head:tables.lairHead};owners.set(module,t);roots.add(t.root);}
+   }else if(module.container==='Area/Editor.env'){
     const tables=nativeEditorAreaTables(module);if(!owners.has(module)){const t={root:tables.lair,member:tables.lairMember,head:tables.lairHead};owners.set(module,t);roots.add(t.root);}
    }else{
     nativeFamilyRoomTables(module);
@@ -50,7 +56,17 @@ export function createNativeFamilyRoomLair(world){
   if(slot===0x1f4)return createNativeAlpoInitialization(actor,world).initAlpoSprite(...args);
   if(slot===0x190){actor.execution[`field${(0x3ac4+args[0]*4).toString(16)}`]=args[1]|0;return;}
   if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);
+  if(slot===0x2dc)return fixFrame(actor,...args);
+  if(slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args); //SetDirty 4a7d00
   return call('invokeUnknownNativeLairVirtual',actor,table,slot,...args);
+ }
+ // FixFrame 49cf70 (Area::RunUpdate +2dc when Mouse Holes Closed changes): the
+ // "LairB" (covered) or "LairA" comment frame, its bounds as the draw rect, dirty.
+ function fixFrame(actor,covered){
+  const s=actor.execution,film=s.field3c24;if(nil(film))return;
+  const frames=createNativeFilmstripFrames(world),name=(covered&255)?'LairB':'LairA';
+  if(frames.find(film,name)>=0)frames.select(film,frames.find(film,name));
+  const bounds=frames.namedRectangle(film,{},name);invoke(actor,s.field0,0x2c,bounds);invoke(actor,s.field0,0x4c,1);
  }
  // InitLair49cc10..49cdc1: the supplied library is cloned only when both
  // library and path pointers are nonnull; the alternative uses caller RECT.

@@ -1,3 +1,6 @@
+import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
+import {nativeKitchenPropKind,nativeKitchenPropHostTable} from './native-kitchen-prop-tables.js';
+import {isNativeKitchenCabinetTable,NATIVE_KITCHEN_CABINET_TABLES} from './native-kitchen-cabinet.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
@@ -6,6 +9,7 @@ import {isNativeCaseTable} from './native-case-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeWeatherParticleKind} from './native-weather-particles.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from './native-reference-link.js';
@@ -15,13 +19,15 @@ import {createNativePersonalityGoalScoring} from './native-personality-goal-scor
 import {createNativePersonalityWillingness} from './native-personality-willingness.js';
 //52fe20..5300c8: remembered WORD identities resolve through the live sprite
 //registry. Highest positive raw affinity wins; equal scores retain the first.
+//The cast is __RTDynamicCast to AlpoSprite: weather particles (Sprite_SnowFlake
+//5bcf94, rain 5bcc40, both Sprite_WeatherParticle : AlpoSprite) qualify too.
 export function createNativePersonalityPreferredTarget(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native preferred target requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native preferred target requires synchronous ${n}.`);return r;};
  const nil=x=>x===null||x===0,low=x=>(Number(x)&255)!==0,ptr=(o,n)=>{const h=nativeRuntimeMemoryFor(o);return h?h.readPointer(o,n):o[`field${n.toString(16)}`];};
  const scalar=(o,n,word=false)=>{const h=nativeRuntimeMemoryFor(o);if(!h)return o[`field${n.toString(16)}`];const b=h.bytes(o),d=new DataView(b.buffer,b.byteOffset,b.length);return word?d.getUint16(n,true):d.getInt32(n,true);};
  const empty=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));
  function v(a,slot,...args){const t=a.execution.field0;if(world.invokeNativePersonalityGoalTargetVirtual!==undefined)return call('invokeNativePersonalityGoalTargetVirtual',a,t,slot,...args);if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(a,t,slot,...args);return createNativeGoalTargetTypes(world).invoke(a,t,slot,...args);}
- function cast(target){if(world.castNativePreferredTargetToAlpo!==undefined)return call('castNativePreferredTargetToAlpo',target,0,0x63bfb0,0x63bfb0,0);if(nil(target))return null;const t=target.execution?.field0;if(nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||nativeFamilyRoomBackgroundKind(t)||isNativeLairTable(t)||isNativeCaseTable(t)||isNativeBreedVtable(t)||nativeStarterToyKind(t)||nativeAdoptionBallKind(t)||[0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(t?.address))return target;return call('castNativePreferredTargetToAlpo',target,0,0x63bfb0,0x63bfb0,0);}
+ function cast(target){if(world.castNativePreferredTargetToAlpo!==undefined)return call('castNativePreferredTargetToAlpo',target,0,0x63bfb0,0x63bfb0,0);if(nil(target))return null;const t=target.execution?.field0;if(nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||nativeFamilyRoomBackgroundKind(t)||isNativeLairTable(t)||isNativeKitchenCabinetTable(t)||nativeKitchenPropKind(t)||isNativeCaseTable(t)||isNativeBreedVtable(t)||nativeStarterToyKind(t)||nativeAdoptionBallKind(t)||nativeWeatherParticleKind(t)||([0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(t?.address)||isNativeUtilitySpriteSubclass(t)))return target;return call('castNativePreferredTargetToAlpo',target,0,0x63bfb0,0x63bfb0,0);}
  let embedded=false;const registryCount=()=>{const count=world.global66a860;embedded=count===undefined;return embedded?world.global66a85c.field4:count;};
  const registryAt=i=>{const stored=world.global66a85c,raw=embedded?stored.field0:stored,h=nativeRuntimeMemoryFor(raw);return h?h.readPointer(raw,Math.imul(i,4)):raw[i];};
  function find(personality,kind){

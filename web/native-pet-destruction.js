@@ -1,3 +1,4 @@
+import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeActorDeletion} from './native-actor-deletion.js';
@@ -37,7 +38,7 @@ export function createNativePetDestruction(world){
  function virtual(p,slot,...args){
   const s=p.execution??p;
   // Utility4eadc0 ->4e85f0 is a direct Alpo tail jump, then its own head/free.
-  if(s.field0?.address===0x5bbe20&&slot===0){createNativeAlpoDestruction(world).destroy(p);createNativeReferenceHeadDestruction(world).destroy(s.field3c60);if(args[0]&1)free(p);return p;}
+  if((s.field0?.address===0x5bbe20||isNativeUtilitySpriteSubclass(s.field0))&&slot===0){createNativeAlpoDestruction(world).destroy(p);createNativeReferenceHeadDestruction(world).destroy(s.field3c60);if(args[0]&1)free(p);return p;}
   // Event scalar wrapper4cfc70..4cfc8e: retire both references before optional free.
   if(s.field0?.address===0x5be0c4&&slot===0){createNativePetEventInsertion(world).destroy(s);if(args[0]&1)free(p);return p;}
   if(slot===0x4c&&isNativeCaseTable(s.field0)&&world.invokeUnknownNativePetDestructionVirtual===undefined)return createNativeCasePhases(world).root(p,s.field0,slot,...args);
@@ -45,7 +46,7 @@ export function createNativePetDestruction(world){
   const result=call('invokeUnknownNativePetDestructionVirtual',p,s.field0,slot,...args);if(result?.next)throw Error('Native pet destruction virtual requires asynchronous task propagation.');return result;
  }
  function* deletingVirtualTask(p,flags){const s=p.execution??p;
-  if(s.field0?.address===0x5bbe20||s.field0?.address===0x5be0c4)return virtual(p,0,flags);
+  if(s.field0?.address===0x5bbe20||isNativeUtilitySpriteSubclass(s.field0)||s.field0?.address===0x5be0c4)return virtual(p,0,flags);
   if(world.invokeUnknownNativePetDestructionVirtual!==undefined){const operation=call('invokeUnknownNativePetDestructionVirtual',p,s.field0,0,flags);return operation?.next?yield* operation:operation;}
   return yield* createNativeActorDeletion(world).invokeTask(p,s.field0,0,flags);
  }

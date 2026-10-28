@@ -1,3 +1,4 @@
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
@@ -145,7 +146,7 @@ export function createNativeSpriteBowl(world,invokeVirtual){
  }
  function castHost(actor,host){ //59430c(host,0,Host,AlpoSprite,0)
   if(nil(host))return null;const table=host.field0;
-  if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(table)||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table)||isNativeEditorAreaTable(table))return null;
+  if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(table)||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))||isNativeEditorAreaTable(table))return null;
   if(isNativeBreedHostVtable(table)||table===NATIVE_CASE_TABLES.host||table===NATIVE_DOOR_TABLES.update){const heap=nativeRuntimeMemoryFor(host);return createNativeActorStorage(heap,heap.owner(host));}
   return call('castNativeHost',actor,host,'AlpoSprite');
  }

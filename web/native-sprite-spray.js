@@ -104,7 +104,8 @@ export function createNativeSpriteSpray(world,invokeVirtual){
  function dispense(actor){
   const path=`\\Resource\\${actor.execution.field0.module.container.replaceAll('/','\\')}`,heap=nativeRuntimeMemoryFor(actor);
   const value=use('loadNativeHostToyDownload',(type,p,selector)=>createNativeDownloadLoading(world,heap).load(type,p,selector),2,path,1);
-  return nil(value)?null:call('castNativeHostToyDownload',value,'XDownload','ToySprite');
+  if(nil(value))return null;if(world.castNativeHostToyDownload===undefined&&nativeFamilyRoomToyKind(value?.execution?.field0??value?.field0))return value; //__RTDynamicCast XDownload->ToySprite of a known toy class
+  return call('castNativeHostToyDownload',value,'XDownload','ToySprite');
  }
  // InitToyHostStuff 4a3a30: Host::InitHost(0,false,0), the factory, InitToy(true,null)
  // on the new mist, then the back-link. No guard against an existing mist.

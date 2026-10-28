@@ -12,6 +12,8 @@ import {createNativeThickCircle} from '../web/native-thick-circle.js';
 import {createNativeCircleTexture} from '../web/native-circle-texture.js';
 import {createNativeSurfaceLine} from '../web/native-surface-line.js';
 import {createBrowserSurfacePlatform} from '../web/browser-surface-platform.js';
+import {createNativeBallzLineDrawing} from '../web/native-ballz-line-drawing.js';
+import {prepareNativeBallzStorage} from '../web/native-ballz-storage.js';
 
 // The Ballz drawing fast paths validate their storage once (native-draw-spans.js)
 // and must equal the checked paths they bypass. The checked mode replaces the
@@ -22,6 +24,8 @@ import {createBrowserSurfacePlatform} from '../web/browser-surface-platform.js';
 // primitive runs, and pens that leave or misalign within their owner.
 function generator(seed){return ()=>{seed=(seed+0x6d2b79f5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};}
 const int=(random,low,high)=>low+Math.floor(random()*(high-low+1));
+// One fixture per mode and test (building the screen tables is slow); faults
+// act on per-case pens, angles and surface copies and restore heap methods.
 function fixture(mode,width=48,height=40){
  const random=generator(0x5eed),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),platform=createBrowserSurfacePlatform(heap);
  const alloc=n=>heap.hostServices.allocateNativePetConstruction(n),info=alloc(1064);info.fill(0);const header=new DataView(info.buffer,info.byteOffset,info.length);header.setUint32(0,40,true);header.setUint16(12,1,true);
@@ -40,7 +44,7 @@ function fixture(mode,width=48,height=40){
  const texture=record(0x138,[0,0x134]),source=record(0x184),texels=alloc(64*64),calls=[];
  for(let i=0;i<texels.length;i++)texels[i]=random()*256|0;
  texture.field0={address:0x5ab550};texture.field134=source;source.field17c=64;source.field180=64;
- const f={world,heap,s,texture,calls,alloc,record,inject:null};
+ const f={world,heap,s,texture,calls,stacks,alloc,record,inject:null};
  world.invokeNativeTextureSurfaceVirtual=(receiver,table,slot,out)=>{assert.equal(receiver,texture);assert.equal(table.address,0x5ab550);calls.push(slot);
   if(slot===4){f.inject?.();return texels;}if(slot===0x10)return 64;if(slot===8)return;if(slot===0xc){Object.assign(out,{field0:0,field4:0,field8:64,fieldc:64});return out;}assert.fail(`slot ${slot}`);};
  f.pen=record(64,[0x10,0x30,0x3c]);f.parent=record(64,[0x10,0x30,0x3c]);f.angles=record(8);
@@ -48,8 +52,13 @@ function fixture(mode,width=48,height=40){
  assert.equal(nativeRuntimeSpan(s)===null,mode==='checked');
  Object.assign(f,{circle:createNativeSurfaceCircle(world),filled:createNativeFilledCircle(world),thin:createNativeThinCircle(world),thick:createNativeThickCircle(world),texturePrepare:createNativeCircleTexture(world),line:createNativeSurfaceLine(world)});
  const live=v=>{try{return [...heap.bytes(v)];}catch(error){return error.message;}};
- f.run=action=>{let outcome;try{outcome={value:action()};}catch(error){outcome={error:`${error.name}: ${error.message}`};}
-  return {outcome,pixels:[...pixels],calls:[...calls],draws,pen:live(f.pen),parent:live(f.parent),angles:live(f.angles),surface:live(s),stacks:stacks.map(raw=>[...raw]),frames:heap.stackDiagnostics(),scan:world.global665620,rows:live(world.global663488)};};
+ const methods={bytes:heap.bytes,readPointer:heap.readPointer};
+ f.run=action=>{calls.length=0;stacks.length=0;let outcome;try{outcome={value:action()};}catch(error){outcome={error:`${error.name}: ${error.message}`};}
+  const state={outcome,pixels:[...pixels],calls:[...calls],draws,pen:live(f.pen),parent:live(f.parent),angles:live(f.angles),surface:live(f.target),stacks:stacks.map(raw=>[...raw]),frames:heap.stackDiagnostics(),scan:world.global665620,rows:live(world.global663488)};
+  Object.assign(heap,methods);return state;};
+ // A copy of the surface record: its pointer words name the same tables and pixels.
+ f.copySurface=()=>{const raw=alloc(0xac);raw.set(heap.bytes(s));return createNativeHeapRecordViews(heap,raw).record(0,0xac);};
+ f.target=s;
  return f;
 }
 function circlePen(random,f,{direct=false}={}){
@@ -73,31 +82,35 @@ function linePen(random,f){
 const faults={
  none:null,
  pen:f=>f.heap.hostServices.freeNativePetConstruction(f.heap.owner(f.pen)),
- surface:f=>f.heap.hostServices.freeNativePetConstruction(f.heap.owner(f.s)),
+ surface:f=>f.heap.hostServices.freeNativePetConstruction(f.heap.owner(f.target)),
  angles:f=>f.heap.hostServices.freeNativePetConstruction(f.heap.owner(f.angles)),
  readPointer:f=>{const read=f.heap.readPointer;f.heap.readPointer=(...args)=>read(...args);},
  bytes:f=>{const bytes=f.heap.bytes;f.heap.bytes=(...args)=>bytes(...args);},
 };
 function compare(name,cases,setup,action){
- const random=generator(name.length*7919),names=Object.keys(faults);
+ const random=generator(name.length*7919),names=Object.keys(faults),pair=['fast','checked'].map(mode=>fixture(mode));
  for(let n=0;n<cases;n++){
-  const seed=int(random,1,1e9),fault=names[n%names.length],states=['fast','checked'].map(mode=>{const f=fixture(mode);setup(generator(seed),f,n);f.inject=faults[fault]&&(()=>{f.inject=null;faults[fault](f);});return f.run(()=>action(f,n));});
+  const seed=int(random,1,1e9),fault=names[n%names.length],states=pair.map(f=>{
+   // Faulted cases free per-case storage, so the shared fixture stays live.
+   if(fault!=='none'){f.pen=f.record(64,[0x10,0x30,0x3c]);f.angles=f.record(8);}
+   f.target=fault==='surface'?f.copySurface():f.s;
+   setup(generator(seed),f,n);f.inject=faults[fault]&&(()=>{f.inject=null;faults[fault](f);});return f.run(()=>action(f,n));});
   assert.deepEqual(states[0],states[1],`${name} case ${n} (${fault})`);
  }
 }
 test('surface circles over spans equal the checked path, including mid-draw faults',()=>{
- compare('surface circle',360,(random,f)=>circlePen(random,f),f=>f.circle.draw(f.s,f.pen));
+ compare('surface circle',360,(random,f)=>circlePen(random,f),f=>f.circle.draw(f.target,f.pen));
 });
 test('filled, thin and thick bodies over spans equal the checked path',()=>{
  const bodies=['filled','thin','thick'];
- compare('circle body',360,(random,f)=>circlePen(random,f,{direct:true}),(f,n)=>f[bodies[n%3]].draw(f.s,f.pen));
+ compare('circle body',360,(random,f)=>circlePen(random,f,{direct:true}),(f,n)=>f[bodies[n%3]].draw(f.target,f.pen));
 });
 test('circle texture preparation over spans equals the checked path, including angle wraps',()=>{
  compare('circle texture',300,(random,f)=>{circlePen(random,f,{direct:true});f.pen.field10=f.texture;f.pen.field30=random()<0.8?f.angles:null;f.angles.field0=int(random,-400,400);f.angles.field4=int(random,-400,400);},
-  f=>{const out=createNativeHeapRecordViews(f.heap,f.alloc(4)).record(0,4),size=(f.pen.field28-f.pen.field20-1)|0,bytes=f.texturePrepare.prepare(f.s,f.pen,size,out);return [bytes.byteOffset,bytes.length,out.field0];});
+  f=>{const out=createNativeHeapRecordViews(f.heap,f.alloc(4)).record(0,4),size=(f.pen.field28-f.pen.field20-1)|0,bytes=f.texturePrepare.prepare(f.target,f.pen,size,out);return [bytes.byteOffset,bytes.length,out.field0];});
 });
 test('surface lines over spans equal the checked path, including mid-draw faults',()=>{
- compare('surface line',480,linePen,f=>f.line.draw(f.s,f.pen));
+ compare('surface line',480,linePen,f=>f.line.draw(f.target,f.pen));
 });
 test('pens that leave, misalign or lose their owner keep the checked failures',()=>{
  // Each case gives the same outcome in both modes; spans reject or fall back.
@@ -107,8 +120,9 @@ test('pens that leave, misalign or lose their owner keep the checked failures',(
   freed:f=>{const p=f.record(64);Object.assign(p,{field20:4,field24:4,field28:14,field2c:14});f.heap.hostServices.freeNativePetConstruction(f.heap.owner(p));return p;},
   unowned:()=>new Uint8Array(64),
  };
+ const pair=['fast','checked'].map(mode=>fixture(mode));
  for(const [name,make] of Object.entries(pens))for(const draw of ['circle','filled','line']){
-  const states=['fast','checked'].map(mode=>{const f=fixture(mode),pen=make(f);return f.run(()=>f[draw].draw(f.s,pen));});
+  const states=pair.map(f=>{const pen=make(f);return f.run(()=>f[draw].draw(f.s,pen));});
   assert.deepEqual(states[0],states[1],`${name} pen, ${draw}`);
   assert.ok(states[0].outcome.error||name==='overhanging'&&draw!=='circle',`${name} pen, ${draw} fails`);
  }
@@ -124,4 +138,42 @@ test('spans describe the checked bytes of allocations, views and records',()=>{
  assert.throws(()=>span.access(),/allocation that has not been freed/);assert.equal(nativeRuntimeSpan(raw),null);
  const other=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),own=other.hostServices.allocateNativePetConstruction(8);
  const live=nativeRuntimeSpan(own);other.readPointer=(...args)=>args;assert.equal(live.direct(),false);assert.equal(nativeRuntimeSpan(own),null);
+});
+function lineFixture(mode,random){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n);
+ const record=n=>{const raw=alloc(n);raw.fill(0);return createNativeHeapRecordViews(heap,raw).record(0,n);},stacks=[],seen=[];
+ const ballz=prepareNativeBallzStorage(heap,alloc(0xb220)),model=record(0x1e274),frame=record(0x550),points=record(80),shell=record(8),textures=alloc(32),offset={field0:int(random,-20,20),field4:int(random,-20,20)};
+ heap.bytes(ballz).fill(0);textures.fill(0);
+ ballz.field184=model;ballz.field150=int(random,0,6);ballz.field10dc=textures;Object.defineProperty(frame,'field544',{value:points});
+ const put=(p,o,v,size=4)=>{const a=heap.bytes(p),d=new DataView(a.buffer,a.byteOffset,a.length);if(size===4)d.setInt32(o,v,true);else if(size===2)d.setInt16(o,v,true);else d.setUint8(o,v);};
+ const list=[];for(let i=0;i<8;i++){const texture=alloc(0x144);texture.fill(0);put(texture,0x11c,random()<0.5?1:0,1);put(texture,0x120,int(random,-2,3));list.push(texture);if(random()<0.7)heap.writePointer(textures,i*4,texture);}
+ const row=0x37d4+int(random,0,3)*40;
+ for(let i=0;i<8;i++){put(frame,0x144+i*2,int(random,-2,90),2);put(points,i*10,int(random,-30,30),2);put(points,i*10+2,int(random,-30,30),2);put(model,0x35cc+i,random()<0.1?1:0,1);put(model,0xd7d4+i*4,int(random,-5,160));
+  ballz.field9cc[i]=int(random,-1,2);ballz.fielda220[i]=int(random,-8,8);put(ballz,0x78e9+i,random()<0.3?1:0,1);}
+ for(const [o,v] of [[0,int(random,0,7)],[4,int(random,0,7)],[8,int(random,-2,9)],[0xc,int(random,-10,150)],[0x10,int(random,-10,150)],[0x14,int(random,-1,160)],[0x18,int(random,-1,255)],[0x1c,int(random,-1,255)],[0x20,int(random,-1,2)]])put(model,row+o,v);
+ put(model,0x3228,int(random,0,2));put(shell,4,random()<0.2?1:0,1);
+ const index=(row-0x37d4)/40,f={heap,world,ballz,model,frame,points,textures,list,inject:null};
+ world.getShell=()=>{f.inject?.();return shell;};
+ world.getNativeBallzLineDrawingStackBytes=n=>{const raw=new Uint8Array(n).fill(0xa5);stacks.push(raw);return raw;};
+ world.drawNativeSurfaceLine4684a0=(surface,pen)=>{seen.push([...heap.bytes(pen)]);};
+ if(mode==='checked'){const bytes=heap.bytes;heap.bytes=(...args)=>bytes(...args);}
+ // Half the cases also reach their fault at the recolor call, before the last model and texture reads.
+ if(random()<0.5)world.recolorNativeBallzLineTexture492360=(texture,color)=>{f.inject?.();api.recolor(texture,color);};
+ const api=createNativeBallzLineDrawing(world),live=v=>{try{return [...heap.bytes(v)];}catch(error){return error.message;}};
+ f.run=()=>{let outcome;try{outcome={value:api.line({},ballz,{},null,frame,index,offset)};}catch(error){outcome={error:`${error.name}: ${error.message}`};}
+  return {outcome,seen,stacks:stacks.map(raw=>[...raw]),frames:heap.stackDiagnostics(),textures:list.map(live),model:live(model)};};
+ return f;
+}
+test('Ballz line pens over spans equal the checked path, including faults at the recolor and shell calls',()=>{
+ const free=(f,v)=>f.heap.hostServices.freeNativePetConstruction(f.heap.owner(v));
+ const lineFaults={none:null,model:f=>free(f,f.model),frame:f=>free(f,f.frame),points:f=>free(f,f.points),texture:f=>f.list.forEach(t=>free(f,t)),
+  shifted:f=>{f.model.backing=f.heap.bytes(f.heap.owner(f.model),4);},foreign:f=>{f.model.backing=f.heap.bytes(f.points);},
+  bytes:f=>{const bytes=f.heap.bytes;f.heap.bytes=(...args)=>bytes(...args);},readPointer:f=>{const read=f.heap.readPointer;f.heap.readPointer=(...args)=>read(...args);}};
+ const names=Object.keys(lineFaults),random=generator(4242);let drawn=0;
+ for(let n=0;n<500;n++){
+  const seed=int(random,1,1e9),fault=names[n%names.length];
+  const states=['fast','checked'].map(mode=>{const f=lineFixture(mode,generator(seed));f.inject=lineFaults[fault]&&(()=>{f.inject=null;lineFaults[fault](f);});return f.run();});
+  assert.deepEqual(states[0],states[1],`line case ${n} (${fault})`);drawn+=states[0].seen.length;
+ }
+ assert.ok(drawn>100,`lines reached the raster (${drawn})`);
 });

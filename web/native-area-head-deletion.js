@@ -10,6 +10,14 @@ import {nativeFamilyRoomTables} from './native-family-room-construction.js';
 import {nativeEditorAreaTables} from './native-editor-area-construction.js';
 import {createNativeDownloadAreaDestruction} from './native-download-area-destruction.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
+import {nativeKitchenTables} from './native-kitchen-construction.js';
+import {nativeArabiaTables} from './native-arabia-construction.js';
+import {nativeBackYardTables} from './native-back-yard-construction.js';
+// Scene modules' deleting heads (head table +8): Kitchen.env 10003580 -> 10002440,
+// Arabia.env 10002760 -> 10001230 (10001270 unlinks the toy link +c98 and the host
+// link +c6c), Back Yard.env 100043a0 -> 10001a70 (10001ab0 unlinks the host link
+// +cb8); each then runs ~DownloadArea 4afee0, the head and, with bit 0, PetzDelete.
+const SCENES=Object.freeze({'Area/Kitchen.env':[nativeKitchenTables,0xcb4,[]],'Area/Arabia.env':[nativeArabiaTables,0xca8,[0xc98,0xc6c]],'Area/Back Yard.env':[nativeBackYardTables,0xcf4,[0xcb8]]});
 // Original deleting head thunks preserve the complete allocation separately
 // from secondary+ae8 destructor receivers. Unknown heads remain explicit.
 export function createNativeAreaHeadDeletion(world){
@@ -33,6 +41,7 @@ export function createNativeAreaHeadDeletion(world){
   const module=table?.module;if(module?.container==='Area/Family Room.env'){const tables=nativeFamilyRoomTables(module);if(table===tables.head)return{type:'family',offset:0xc80,tables};}
   if(module?.container==='Area/Adoption Center.env'){const tables=nativeAdoptionAreaTables(module);if(table===tables.head)return{type:'adoption',offset:0xc78,tables};}
   if(module?.container==='Area/Nursery.env'){const tables=nativeNurseryTables(module);if(table===tables.head)return{type:'nursery',offset:0xc78,tables};}
+  const scene=SCENES[module?.container];if(scene){const tables=scene[0](module);if(table===tables.head)return{type:'scene',offset:scene[1],links:scene[2],tables};}
   if(module?.container==='Area/Editor.env'){const tables=nativeEditorAreaTables(module);if(table===tables.head)return{type:'editor',offset:0x1020,tables};}
   return null;
  }
@@ -51,6 +60,7 @@ export function createNativeAreaHeadDeletion(world){
   if(definition.type==='nursery')return createNativeNurseryDestruction(world).deleteArea(area,flags,definition.tables.root);
   if(definition.type==='editor'){if(world.destroyNativeEditorArea1000b610===undefined)createNativeEditorAreaDestruction(world).destroy(area,definition.tables.root);else call('destroyNativeEditorArea1000b610',area);}
   else if(definition.type==='family'||definition.type==='adoption')derived(area,definition);
+  else if(definition.type==='scene'){for(const offset of definition.links){const link=area['field'+offset.toString(16)];link.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;if(link.field4!==link){link.field4.field8=link.field8;link.field8.field4=link.field4;link.field8=link;link.field4=link;}}download(area);}
   else if(definition.type==='download')download(area);
   else{if(definition.type==='special'){const reference=area.fieldae8;reference.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;links.detach(reference);}base(area);}
   headDestroy(head);if(Number(flags)&1)call('freeNativePetConstruction',owner);return area;

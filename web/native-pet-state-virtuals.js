@@ -1,3 +1,4 @@
+import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
 import {createNativeScriptSpriteAttachment} from './native-script-sprite-attachment.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import { createNativePetStateGaze } from "./native-pet-state-gaze.js";
@@ -71,7 +72,7 @@ export function createNativePetStateVirtuals(world) {
           const targetTable = target.execution.field0;
           // +1c is the original type predicate, not IsPet (+10). Pet/Cat/Dog
           // and the shipped breeds return zero here, as do canonical toys.
-          const pet = known(targetTable) || targetTable === NATIVE_UTILITY_SPRITE_VTABLES.root ? 0
+          const pet = known(targetTable) || isNativeUtilitySpriteTable(targetTable) ? 0
             : world.invokeUnknownNativeStateTargetVirtual !== undefined
               ? call('invokeUnknownNativeStateTargetVirtual', target, 0x1c)
               : createNativeGoalTargetTypes(world).invoke(target, targetTable, 0x1c);
@@ -119,7 +120,7 @@ export function createNativePetStateVirtuals(world) {
     }
   }
   function target(owner, slot, ...args) {
-    if (slot === 0x38 && (known(owner?.execution?.field0) || owner?.execution?.field0 === NATIVE_UTILITY_SPRITE_VTABLES.root)) {
+    if (slot === 0x38 && (known(owner?.execution?.field0) || isNativeUtilitySpriteTable(owner?.execution?.field0))) {
       return createNativeAlpoDrawPoint(owner, world).setDrawPoint(...args);
     }
     return call('invokeUnknownNativeStateTargetVirtual', owner, slot, ...args);

@@ -1,3 +1,5 @@
+import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
@@ -54,6 +56,7 @@ import { createNativePetBiorhythms } from "./native-pet-biorhythms.js";
 import { createNativePetDramaStartup } from "./native-pet-drama-startup.js";
 import { createNativePetMatchmaker } from "./native-pet-matchmaker.js";
 import { NATIVE_UTILITY_SPRITE_VTABLES } from "./native-pet-utility-sprites.js";
+import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 
 // Every32-module root vtable/import-thunk chain is independently pinned by
 // tests/test_native_breed_dispatch.py. These are EXE targets, not DLL addresses.
@@ -75,7 +78,7 @@ export const NATIVE_BREED_STARTUP_SLOTS = Object.freeze({
 const genericAlpoId = actor => {
   const table = actor?.execution?.field0;
   if ((isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table)) return (signed(actor.execution.field3692) << 16) >> 16;
-  return table===NATIVE_MOUSE_SPRITE_TABLES.root ? 300 : isNativeCaseTable(table) ? 201 : (nativeFamilyRoomBackgroundKind(table)||nativeNurseryPropKind(table)) ? 209 : isNativeLairTable(table) ? 208 : table===NATIVE_CURSOR_TABLES.root ? 100 : table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : table === NATIVE_UTILITY_SPRITE_VTABLES.root ? 211
+  return table===NATIVE_MOUSE_SPRITE_TABLES.root ? 300 : isNativeCaseTable(table) ? 201 : (nativeFamilyRoomBackgroundKind(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))) ? 209 : isNativeLairTable(table) ? 208 : table===NATIVE_CURSOR_TABLES.root ? 100 : table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : isNativeUtilitySpriteTable(table) ? 211
     : isNativeAdoptionSpriteTable(table) ? 200 : table === NATIVE_DOOR_TABLES.root ? 204 : null;
 };
 const fail = detail => { throw new Error(`Native breed dispatch requires ${detail}.`); };

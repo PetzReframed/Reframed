@@ -4,19 +4,22 @@
 // Without an injected fetchImpl, packet bodies use XMLHttpRequest progress
 // events. (A fetch body stream read to its end can still be reported as an
 // aborted request by Chromium.) An injected fetchImpl reports whole files.
+// Scene packets added after the original set; a bundle prepared before a scene
+// was added still loads, without that scene in the Area catalog.
+const SCENE_KEYS=['kitchen','arabia','backYard'];
 const KEYS=['breeds','case','family','adoption','nursery','enchantedBox','commands','familyToys','adoptionToys','sounds','application','media','files','gotoIcons','intro','editor','suitcase','mouse','icon','ui','splash','palette','fonts','cursor','clothes'];
 export async function loadNativeApplicationPayload({manifestUrl='/api/native-application/manifest.json',fetchImpl,cryptoImpl=globalThis.crypto,signal,onProgress=()=>{}}={}){
  const xhr=fetchImpl===undefined&&typeof XMLHttpRequest==='function';fetchImpl??=fetch;
  const request=async url=>{const response=await fetchImpl(url,{signal});if(!response.ok)throw Error(`Cannot load native application resources (${response.status}).`);return response;};
  const manifest=await(await request(manifestUrl)).json();
- if(manifest?.format!=='petz-native-application-v1'||!Array.isArray(manifest.entries)||manifest.entries.length!==KEYS.length)throw Error('Invalid native application manifest.');
+ if(manifest?.format!=='petz-native-application-v1'||!Array.isArray(manifest.entries)||manifest.entries.length!==KEYS.length+manifest.entries.filter(e=>SCENE_KEYS.includes(e?.key)).length)throw Error('Invalid native application manifest.');
  const seen=new Set();
  const validFile=(entry,extension='.json')=>entry&&Number.isSafeInteger(entry.size)&&entry.size>0&&(/^[a-f0-9]{64}$/).test(entry.sha256)&&entry.file===entry.sha256+extension;
  if(!validFile(manifest.strings))throw Error('Invalid native application string table.');
  // Bundles without a byte table (older preparations) carry all resources as base64 text.
  if(manifest.bytes!==undefined&&!validFile(manifest.bytes,'.bin'))throw Error('Invalid native application byte table.');
  for(const entry of manifest.entries){
-  if(!KEYS.includes(entry?.key)||seen.has(entry.key)||!validFile(entry))throw Error('Invalid native application resource entry.');
+  if(!(KEYS.includes(entry?.key)||SCENE_KEYS.includes(entry?.key))||seen.has(entry.key)||!validFile(entry))throw Error('Invalid native application resource entry.');
   seen.add(entry.key);
  }
  const base=manifestUrl.slice(0,manifestUrl.lastIndexOf('/')+1),payload={};let next=0;

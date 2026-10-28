@@ -127,7 +127,8 @@ export function nativeRuntimeByteDataView(value) {
 // view bytes(value) returns). resolvePointer is the heap's own token lookup and
 // direct() is true while readPointer, writePointer and bytes are still the
 // heap's own, so a pointer read may use resolvePointer after its alignment and
-// range checks.
+// range checks. When backed, bytes(value) read value's backing property, held,
+// and a later bytes(value) would read it again.
 export function nativeRuntimeSpan(value) {
   const record = locate(value);
   if (!record || record.freed) return null;
@@ -135,13 +136,13 @@ export function nativeRuntimeSpan(value) {
   if (!internal || memory.bytes !== internal.bytes || memory.createByteAccess !== internal.createByteAccess || memory.readPointer !== internal.readPointer
     || memory.writePointer !== internal.writePointer || memory.bindView !== internal.bindView) return null;
   const raw = record.raw;
-  let source = value;
+  let source = value, held, backed = false;
   if (value !== raw) {
-    if (!ArrayBuffer.isView(value)) { source = value.backing; if (!ArrayBuffer.isView(source)) source = raw; }
+    if (!ArrayBuffer.isView(value)) { backed = true; held = source = value.backing; if (!ArrayBuffer.isView(source)) source = raw; }
     if (source.buffer !== raw.buffer || source.byteOffset < raw.byteOffset || source.byteOffset + source.byteLength > raw.byteOffset + raw.byteLength) return null;
   }
   return { memory, access: pureAccess(record, false), data: baseDataView(record), bytes: raw, offset: source.byteOffset - raw.byteOffset, length: source.byteLength,
-    resolvePointer: internal.resolvePointer, direct: internal.direct };
+    resolvePointer: internal.resolvePointer, direct: internal.direct, backed, held };
 }
 const pureBaseByteAccesses=new WeakSet();
 export function nativeRuntimeByteAccessIsPure(access){return pureBaseByteAccesses.has(access);}
@@ -402,6 +403,12 @@ export function createNativeRuntimeMemory({ allocateBytes } = {}) {
     globalSize(handle) {
       const record = globalRecord(handle);
       return record ? record.raw.length : 0;
+    },
+    // GlobalHandle: the handle of the global block whose locked base is given.
+    globalHandle(pointer) {
+      const record = nil(pointer) ? null : locate(pointer);
+      if (!record || record.memory !== memory || record.freed || record.kind !== 'global' || record.raw !== pointer) { lastError = 6; return null; }
+      return record.handle;
     },
     globalLock(handle) {
       const record = globalRecord(handle);

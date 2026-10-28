@@ -1,3 +1,4 @@
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {nativeSignedRound} from './color-state.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
@@ -48,8 +49,8 @@ export function createNativePetLocomotionCase(world){
   if([0x298,0x274].includes(slot)&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if(slot===0x298&&isNativeEnchantedBoxTable(table))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if([0x298,0x274].includes(slot)&&(nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return createNativeToySpawn(world).toyVirtual(actor,table,slot,...args); //starter and ball modules: Alpo velocity 4a89e0, SetUsed 4a88f0 or the class body
-  if(slot===0x298&&nativeNurseryPropKind(table))return setNativeAlpoVelocity(actor,...args); //shared Alpo +298 import, as the brush
-  if(slot===0x274&&nativeNurseryPropKind(table))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(slot===0x298&&(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)))return setNativeAlpoVelocity(actor,...args); //shared Alpo +298 import, as the brush
+  if(slot===0x274&&(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
   if(slot===0x274&&isNativeEnchantedBoxTable(table))return; //Enchanted Box +274 10002300 is RET 4
   if(known(table)&&slot===0x33c)return createNativeSpriteHolderQuery(world).invoke(actor,table,slot,...args);
   if(known(table)&&slot===0x1b8)return isBefore(actor,...args);

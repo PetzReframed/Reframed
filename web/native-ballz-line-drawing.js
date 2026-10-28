@@ -17,12 +17,14 @@ export function createNativeBallzLineDrawing(world){
   const band=b(texture,0x11c)?Math.trunc((color-10)/10):0;d.setInt32(0x140,band,true);d.setInt32(0x13c,(color-10)%10,true);
  }
  // Checked byte reads through a span made by nativeRuntimeSpan(value): the
- // same freed check and bytes as i/w/b while the heap's methods are its own and
- // the read is inside value's bytes; otherwise the checked read itself.
+ // same freed check and bytes as i/w/b while the heap's methods are its own,
+ // value keeps the backing it had and the read is inside value's bytes;
+ // otherwise the checked read itself.
  const spanView=value=>nativeRuntimeSpan(value);
- const I=(s,p,o)=>s!==null&&o>=0&&o+4<=s.length&&s.direct()?(s.access(),s.data.getInt32(s.offset+o,true)):i(p,o);
- const W=(s,p,o)=>s!==null&&o>=0&&o+2<=s.length&&s.direct()?(s.access(),s.data.getInt16(s.offset+o,true)):w(p,o);
- const B=(s,p,o)=>s!==null&&o>=0&&o+1<=s.length&&s.direct()?(s.access(),s.data.getUint8(s.offset+o)):b(p,o);
+ const same=(s,p)=>s!==null&&(!s.backed||p.backing===s.held)&&s.direct();
+ const I=(s,p,o)=>o>=0&&o+4<=s?.length&&same(s,p)?(s.access(),s.data.getInt32(s.offset+o,true)):i(p,o);
+ const W=(s,p,o)=>o>=0&&o+2<=s?.length&&same(s,p)?(s.access(),s.data.getInt16(s.offset+o,true)):w(p,o);
+ const B=(s,p,o)=>o>=0&&o+1<=s?.length&&same(s,p)?(s.access(),s.data.getUint8(s.offset+o)):b(p,o);
  // line after its automatic pen is projected, with the pen written through
  // the validated span K of its 64 automatic bytes (pen at +4, pointer +10).
  function lineSpans(ballz,destination,frame,offset,model,row,first,second,style,memory,stack,pen,K){

@@ -1,3 +1,4 @@
+import {isNativeKitchenFilmTable} from './native-kitchen-prop-tables.js';
 import {isNativeNurseryFilmTable} from './native-nursery-prop-construction.js';
 import {isNativeEnchantedBoxFilmTable} from './native-enchanted-box-construction.js';
 import {isNativePillowFilmstripTable} from './native-toy-resource-initialization.js';
@@ -192,7 +193,7 @@ export function createNativeTextureBitmap(world) {
   }
   function destroy(bitmap, flags = 1) {
     record(bitmap); unsigned(flags);
-    if (world?.destroyNativeBitmap !== undefined || bitmap.field0 !== NATIVE_TEXTURE_BITMAP_VTABLE && !isNativeNurseryFilmTable(bitmap.field0) && !isNativeEnchantedBoxFilmTable(bitmap.field0) && !isNativeFamilyRoomFireFilmTable(bitmap.field0) && !isNativePillowFilmstripTable(bitmap.field0) && !isNativeTreatFilmstripTable(bitmap.field0) && !isNativeCrumbFilmstripTable(bitmap.field0) && !isNativeMistFilmstripTable(bitmap.field0) && !isNativeRagdollFilmstripTable(bitmap.field0) && !isNativeEditorIconsTable(bitmap.field0) && !isNativeAdoptionBackgroundFilmTable(bitmap.field0)) {
+    if (world?.destroyNativeBitmap !== undefined || bitmap.field0 !== NATIVE_TEXTURE_BITMAP_VTABLE && !isNativeNurseryFilmTable(bitmap.field0) && !isNativeKitchenFilmTable(bitmap.field0) && !isNativeEnchantedBoxFilmTable(bitmap.field0) && !isNativeFamilyRoomFireFilmTable(bitmap.field0) && !isNativePillowFilmstripTable(bitmap.field0) && !isNativeTreatFilmstripTable(bitmap.field0) && !isNativeCrumbFilmstripTable(bitmap.field0) && !isNativeMistFilmstripTable(bitmap.field0) && !isNativeRagdollFilmstripTable(bitmap.field0) && !isNativeEditorIconsTable(bitmap.field0) && !isNativeAdoptionBackgroundFilmTable(bitmap.field0)) {
       return call("destroyNativeBitmap", bitmap, flags);
     }
     bitmap.field0 = NATIVE_TEXTURE_BITMAP_VTABLE; bitmap.field8 = NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE;

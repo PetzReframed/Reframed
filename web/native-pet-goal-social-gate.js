@@ -1,6 +1,7 @@
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativePetTokenArray} from './native-pet-manager-storage.js';
 import {getNativeGoalRegistry} from './native-behavior-registry.js';
+import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 // Pet+7e0 520140 and +7e4 57e440. The two ten-slot scans deliberately
 // differ: an empty owner slot is skipped; an empty target slot ends the scan.
 export function createNativePetGoalSocialGate(world){
@@ -29,6 +30,7 @@ export function createNativePetGoalSocialGate(world){
   for(let i=0;i<10;i++){const row=captured[i],id=row.field4;if(id!==-1&&id!==65&&row.field38>=98&&(row.field8.fieldc===target||row.field18.fieldc===target))return 1;}
   return 0;
  }
- function invoke(actor,table,slot,...args){if(known(table)){if(slot===0x7e0)return occupied(actor,...args);if(slot===0x7e4)return targetOccupied(actor,...args);}return call('invokeUnknownNativePetGoalSocialGate',actor,table,slot,...args);}
+ function invoke(actor,table,slot,...args){if(known(table)){if(slot===0x7e0)return occupied(actor,...args);if(slot===0x7e4)return targetOccupied(actor,...args);}if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args); //a toy, prop or Case target row: its IsThisAPet (57e487)
+ return call('invokeUnknownNativePetGoalSocialGate',actor,table,slot,...args);}
  return{invoke,occupied,targetOccupied};
 }

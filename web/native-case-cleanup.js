@@ -1,3 +1,5 @@
+import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from './native-scene-candidate-query.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
@@ -26,6 +28,7 @@ import {nativeWeatherParticleKind} from './native-weather-particles.js';
 import {nativeWeatherSpriteKind} from './native-weather-sprite-construction.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
 import {isNativeLairTable} from './native-family-room-lair.js';
+import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 // Options > Cleanup, 4046b0 arm 404a2d..404aec: Get_g_Case 4e0950 into a
 // SpriteReference local, Case +2ec CleanUpPlaypen(1) 4e2f70, retire the local,
 // Sprite_CClo::NukeClot 4e6c20 on g_CClo (66ab98), a second Get_g_Case local,
@@ -56,7 +59,7 @@ export function createNativeCaseCleanup(world){
  const global=n=>{if(world[n]===undefined)fail(n);return world[n];};
  const pet=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
  const toy=t=>nativeStarterToyKind(t)||nativeAdoptionBallKind(t)||nativeFamilyRoomToyKind(t)||isNativePictureFrameTable(t)||isNativeEnchantedBoxTable(t);
- const other=t=>isNativeCaseTable(t)||t===NATIVE_DOOR_TABLES.root||isNativeLairTable(t)||nativeFamilyRoomBackgroundKind(t)||t===NATIVE_MOUSE_SPRITE_TABLES.root||t===NATIVE_BANNER_SPRITE_TABLES.root||t===NATIVE_HART_TABLES.root||isNativeFootprintTable(t)||nativeNurseryPropKind(t)||isNativeAdoptionSpriteTable(t)||nativeAdoptionBackgroundKind(t)||nativeWeatherParticleKind(t)||nativeWeatherSpriteKind(t)||[0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(t?.address);
+ const other=t=>isNativeCaseTable(t)||t===NATIVE_DOOR_TABLES.root||isNativeLairTable(t)||nativeFamilyRoomBackgroundKind(t)||t===NATIVE_MOUSE_SPRITE_TABLES.root||t===NATIVE_BANNER_SPRITE_TABLES.root||t===NATIVE_HART_TABLES.root||isNativeFootprintTable(t)||(nativeNurseryPropKind(t)||nativeKitchenPropKind(t)||isNativeKitchenCabinetTable(t))||isNativeAdoptionSpriteTable(t)||nativeAdoptionBackgroundKind(t)||nativeWeatherParticleKind(t)||nativeWeatherSpriteKind(t)||([0x5b5510,0x5b7648,0x5bbe20,0x5b64c8].includes(t?.address)||isNativeUtilitySpriteSubclass(t));
  const adjective=(s,i)=>s[`field${(0x3ac4+Math.imul(i,4)).toString(16)}`];
  const links=createNativeReferenceLink(world);
  function child(actor,slot,...args){

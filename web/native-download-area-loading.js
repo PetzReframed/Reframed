@@ -1,3 +1,5 @@
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeNurseryInitialization} from './native-nursery-initialization.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
@@ -57,6 +59,7 @@ export function createNativeDownloadAreaLoading(world) {
     const table = area.field0;
     if (world.invokeNativeDownloadAreaLoadingVirtual !== undefined) return call('invokeNativeDownloadAreaLoadingVirtual', area, table, 0x30);
     if (table === NATIVE_DOWNLOAD_AREA_TABLES.root) return createNativeDownloadAreaInitialization(world).initialize(area);
+    if (isNativeSceneAreaTable(table)) return createNativeSceneAreaVirtuals(world).invoke(area, table, 0x30);
     if (isNativeNurseryAreaTable(table)) return createNativeNurseryInitialization(world).initialize(area);
     if (isNativeFamilyRoomAreaTable(table)) return createNativeFamilyRoomInitialization(world).initialize(area);
     if (isNativeEditorAreaTable(table)) return createNativeEditorAreaInitialization(world).initialize(area);

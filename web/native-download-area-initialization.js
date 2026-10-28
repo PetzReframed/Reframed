@@ -1,3 +1,5 @@
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeNurseryInitialization} from './native-nursery-initialization.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
@@ -28,13 +30,14 @@ export function createNativeDownloadAreaInitialization(world) {
   const nil = value => value === null || value === 0;
   function invoke(area, captured, slot, ...args) {
     if (world.invokeNativeDownloadAreaVirtual !== undefined) return call('invokeNativeDownloadAreaVirtual', area, captured, slot, ...args);
-    if (captured !== NATIVE_DOWNLOAD_AREA_TABLES.root && !isNativeAdoptionAreaTable(captured) && !isNativeFamilyRoomAreaTable(captured) && !isNativeEditorAreaTable(captured) && !isNativeNurseryAreaTable(captured)) fail('captured DownloadArea table');
+    if (captured !== NATIVE_DOWNLOAD_AREA_TABLES.root && !isNativeAdoptionAreaTable(captured) && !isNativeFamilyRoomAreaTable(captured) && !isNativeEditorAreaTable(captured) && !isNativeNurseryAreaTable(captured) && !isNativeSceneAreaTable(captured)) fail('captured DownloadArea table');
     if (slot === 0x4c) return createNativeAreaInitialization(world).maximum(area, ...args);
     if (slot === 0x34) return createNativeAreaInitialization(world).rectangle(area, ...args);
     if (slot === 0xc) return createNativeHostSavedObjects(world).load(area);
     if (slot === 0xf4 && captured === NATIVE_DOWNLOAD_AREA_TABLES.root) return;
     if (slot === 0xf4 && isNativeEditorAreaTable(captured)) return;
     if (slot === 0xf4 && isNativeAdoptionAreaTable(captured)) return createNativeAdoptionAreaInitialization(world).configureRegions(area);
+    if (slot === 0xf4 && isNativeSceneAreaTable(captured)) return createNativeSceneAreaVirtuals(world).invoke(area, captured, slot, ...args);
     if (slot === 0xf4 && isNativeNurseryAreaTable(captured)) return createNativeNurseryInitialization(world).configureRegions(area);
     if (slot === 0xf4 && isNativeFamilyRoomAreaTable(captured)) return createNativeFamilyRoomInitialization(world).configureRegions(area);
     return call('invokeUnknownNativeDownloadAreaVirtual', area, captured, slot, ...args);

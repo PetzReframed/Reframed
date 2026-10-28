@@ -27,3 +27,18 @@ class NativeCasePhasesTests(unittest.TestCase):
   p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
   self.assertEqual(struct.unpack('<I',p.get_data(0x1ba5c8+0x274,4))[0],0x4e2de0)
   self.assertEqual(hashlib.sha256(p.get_data(0xe2de0,395)).hexdigest(),'4d5543f769ca0f4b07c375b58b9c27c8aba633fed8fd29f1c5503900177deabb')
+
+ def test_slider_drag_released_by_pet_in_front(self):
+  # A held slider knob (button 7, +3d30) stays pressed only while no other sprite owns UserStop (66a0a4).
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'));read=lambda a,b:p.get_data(a-0x400000,b-a).hex()
+  # 4e17a0 after AlpoSprite::RunClicks: 66a094 set, or 66a0a4 neither 0 nor this Case (ebp-3430), jumps to 4e1f80.
+  self.assertEqual(read(0x4e17f3,0x4e1817),'a194a0660085c00f8580070000'+'a1a4a0660085c0740e'+'8d8dd0cbffff3bc10f8569070000')
+  # 4e1f80: for each of the 10 buttons, state 1 (+3d14+i*4) becomes 0 and the button is dirtied (+48).
+  self.assertEqual(read(0x4e1f80,0x4e1fd0),'33f68d9d440800008dbd0c090000837fd8017530c747d8000000008a842e3409000084c0740ac6842e3409000000eb02ff0f8b85d0cbffff8d8dd0cbffff6a0153ff50484683c70483c31083fe0a7cbe')
+  # Host::RunClicks 4c0b50 visits children from +114-1 down to 0, so a sprite later in the Host list runs first.
+  self.assertEqual(read(0x4c0b7b,0x4c0bab),'8bbe140100004f78278b86100100008b04b885c074178b90303400008d8830340000ff1283be0c0100000174034f79d9')
+  # PetSprite::RunClicks 4d2860: with 66a094 and 66a0a4 still clear, a ball hit (4d29f8) on a pet in an Area
+  # (Host->Area cast 59430c) sets UserStop to the pet through 481e80 on 66a098; no button state is needed.
+  self.assertEqual(read(0x4d28df,0x4d28f9),'a194a0660085c00f8568040000a1a4a0660085c00f855b040000')
+  self.assertEqual(read(0x4d29f6,0x4d2a30),'8be885ed0f8c540300008b86643b000085c074266a0068983c64006830bf63006a0050e8ee180c0083c41485c0740b56b998a06600e850f4faff')
+  self.assertEqual(read(0x481ea8,0x481ead),'85f689710c') # 66a098+c = 66a0a4

@@ -1,0 +1,108 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {nativePlainHeapRecord} from '../web/native-actor-storage.js';
+import {NATIVE_AREA_TABLES,createNativeAreaStorage} from '../web/native-area-construction.js';
+import {NATIVE_DOWNLOAD_AREA_TABLES} from '../web/native-download-area-construction.js';
+import {createNativeAboutDialogs,NATIVE_ABOUT_DIALOG,NATIVE_ABOUT_AREA_DIALOG} from '../web/native-about-dialogs.js';
+const ansi=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
+const put=(b,s)=>{for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);b[s.length]=0;};
+const EXE={module:'exe'},ENV={module:'env'},PAINT={dc:'paint'},HWND={hwnd:'dialog'};
+function fixture({strings={},about='733\r\n734\r\n',keys=0,table=NATIVE_DOWNLOAD_AREA_TABLES.root,flags=0,name='Family Room'}={}){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),log=[];
+ const record=(size,pointers=[])=>{const raw=heap.hostServices.allocateNativePetConstruction(size);heap.bytes(raw).fill(0);return nativePlainHeapRecord(heap,raw,0,size,pointers);};
+ const shell=record(0x700,[0x518,0x540]),dlg=record(0x200),area=createNativeAreaStorage(heap,heap.hostServices.allocateNativePetConstruction(0xc78),'download');
+ shell.field518=EXE;shell.field540={hwnd:'main'};put(heap.bytes(shell,0x555,256),'5.00.0.142');
+ const library={field0:{library:'area'}};
+ area.field0=table;area.fieldaec=library;area.field53c=flags;put(area.field32a,name);
+ const exe={1400:'We thank all real pets',1401:'products as Petz 5',1402:'contributions',1404:'Developed By',733:'Relax by the fireside',734:'Your souvenirs',0x1eb5:' Transition',...strings};
+ const templates={0xa5:'Version:  %s',0x4bd:'Information about the %s Area.'},texts=new Map(),source=new TextEncoder().encode(about);let leases=0;
+ const world={...heap.hostServices,getNativeRuntimeMemory:()=>heap,getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>dlg,global66a820:area,global66a810:{oberon:true},global6626a8:null,
+  getNativeAboutDialogStackBytes:n=>new Uint8Array(n).fill(0xcc),getNativeAboutAreaDialogStackBytes:n=>new Uint8Array(n),getNativeAreaAboutTextStackBytes:n=>new Uint8Array(n).fill(0xa5),
+  loadStringA:(m,id,out,n)=>{const s=m===ENV?(id===0x3ea?'FamilyRoom':undefined):exe[id];log.push(['string',m===ENV?'env':'exe',id]);if(s===undefined){out[0]=0;return 0;}put(out,s.slice(0,n-1));return s.length;},
+  sendDlgItemMessageA:(h,id,message,wp,lp)=>{log.push(['list',id,message,wp,ansi(lp)]);return 0;},
+  getDlgItemTextA:(h,id,out,n)=>{put(out,templates[id].slice(0,n-1));return templates[id].length;},
+  setDlgItemTextA:(h,id,b)=>{texts.set(id,ansi(b));return 1;},
+  getAsyncKeyState:key=>{log.push(['key',key]);return keys&(key===0x11?1:2)?0x8000|0:0;},
+  closeNativeIntroDialog401ef0:(h,result)=>{log.push(['close',result]);return 1;},
+  beginPaint:(h,ps)=>{heap.writePointer(ps,0,PAINT);return PAINT;},endPaint:()=>{log.push(['endPaint']);return 1;},
+  selectPalette:(dc,p)=>{log.push(['palette',p]);return 'old';},realizePalette:()=>1,
+  translateNativeAboutAreaLabel47b0a0:(s,b)=>{log.push(['translate',ansi(b)]);return 0;},
+  getNativeOberonMenuBitmap4ce6c0:(manager,input)=>{log.push(['icon',ansi(input)]);return {bitmap:'icon'};},
+  nativeAdoptionDialogGdi:{drawBitmap:(...a)=>{log.push(['draw',a[0].bitmap,a[1],a[2],a[3],a[4],a[5]]);return 1;}},
+  getRawMemoryLibrary:l=>l,deleteRawMemoryLibrary:()=>{},getRawMemoryLibraryHandles:()=>[ENV,null],getNativeResourceLibraryHandlesVirtual:()=>[ENV,null],updateInitGasGuage(){},getRawMemoryErrorState:()=>({code:0,previousCode:0,parameter:''}),reportRawMemoryDiagnostic:(...a)=>log.push(['diagnostic',...a]),fopen:()=>null,
+  findResource:(m,name,type)=>{log.push(['resource',m===ENV?'env':'exe',name,type]);return m===ENV&&name==='About_FamilyRoom'&&type==='txt'?{about:true}:null;},
+  sizeofResource:()=>source.length,loadResource:()=>{leases++;return{lease:true};},lockResource:()=>source,freeResource:()=>{leases--;return 1;}};
+ return{heap,world,log,shell,dlg,area,texts,leases:()=>leases,api:createNativeAboutDialogs(world)};
+}
+
+test('About and About Area open their dialogs as yielded intents and refuse inside another modal',()=>{
+ const f=fixture();
+ for(const [open,id,procedure] of [['about',0x81,NATIVE_ABOUT_DIALOG],['aboutArea',0xbe,NATIVE_ABOUT_AREA_DIALOG]]){
+  f.shell.field550=0;f.dlg.field34=4;f.world.global6587ec=1;const task=f.api[open](),step=task.next();
+  assert.deepEqual(step.value,{kind:'dialog',module:f.shell.field518,id,parent:f.shell.field540,procedure,param:0});
+  assert.equal(f.shell.field550,1);assert.equal(f.dlg.field34,5);assert.equal(f.world.global6587ec,0);
+  assert.equal(task.next(1).done,true);assert.equal(f.shell.field550,0);
+  f.shell.field550=1;assert.equal(f.api[open]().next().done,true);assert.equal(f.dlg.field34,5);
+  assert.equal(f.api.resolve(procedure).procedure,open==='about'?f.api.aboutProcedure:f.api.areaProcedure);
+ }
+ assert.equal(f.api.resolve({address:0x40b0b0}),null);
+});
+
+test('About lists strings from 1400, skipping gaps until a multiple of ten, and shows the version',()=>{
+ const f=fixture();
+ assert.equal(f.api.aboutProcedure(HWND,0x110,0,0),1);
+ assert.deepEqual(f.log.filter(e=>e[0]==='list').map(e=>e.slice(1)),[[0x437,0x180,0,'We thank all real pets'],[0x437,0x180,0,'products as Petz 5'],[0x437,0x180,0,'contributions'],[0x437,0x180,0,'Developed By']]);
+ assert.deepEqual(f.log.filter(e=>e[0]==='string').map(e=>e[2]),[1400,1401,1402,1403,1404,1405,1406,1407,1408,1409,1410]);
+ assert.equal(f.texts.get(0xa5),'Version:  5.00.00');
+ assert.deepEqual(f.log.filter(e=>e[0]==='key').map(e=>e[1]),[0x11]); //Shift is read only with Ctrl down
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+
+test('About with Ctrl+Shift held shows the build version text at Shell +555',()=>{
+ const f=fixture({keys:3});f.api.aboutProcedure(HWND,0x110,0,0);
+ assert.equal(f.texts.get(0xa5),'Version:  5.00.0.142');assert.deepEqual(f.log.filter(e=>e[0]==='key').map(e=>e[1]),[0x11,0x10]);
+ const g=fixture({keys:1});g.api.aboutProcedure(HWND,0x110,0,0);assert.equal(g.texts.get(0xa5),'Version:  5.00.00');
+});
+
+test('About closes on OK and WM_CLOSE and paints only the palette',()=>{
+ const f=fixture();
+ assert.equal(f.api.aboutProcedure(HWND,0x111,2,0),0);assert.deepEqual(f.log,[]);
+ f.api.aboutProcedure(HWND,0x111,1,0);f.api.aboutProcedure(HWND,0x10,0,0);assert.deepEqual(f.log,[['close',0],['close',0]]);
+ f.log.length=0;assert.equal(f.api.aboutProcedure(HWND,0xf,0,0),0);assert.deepEqual(f.log,[['endPaint']]);
+ f.world.global6626a8={palette:1};f.log.length=0;f.api.aboutProcedure(HWND,0xf,0,0);assert.deepEqual(f.log,[['palette',{palette:1}],['palette','old'],['endPaint']]);
+});
+
+test('About Area reads the module About text through the Area library and formats the label',()=>{
+ const f=fixture();
+ assert.equal(f.api.areaProcedure(HWND,0x110,0,0),1);
+ assert.equal(f.texts.get(0x4bc),'Relax by the fireside\r\nYour souvenirs');
+ assert.equal(f.texts.get(0x4bd),'Information about the Family Room Area.');
+ assert.deepEqual(f.log.filter(e=>e[0]==='resource').at(-1),['resource','env','About_FamilyRoom','txt']);
+ assert.deepEqual(f.log.filter(e=>e[0]==='string').map(e=>e.slice(1)),[['env',0x3ea],['exe',733],['exe',734]]);
+ assert.deepEqual(f.log.filter(e=>e[0]==='translate'),[['translate','Family Room']]);
+ assert.equal(f.leases(),0);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});assert.equal(f.heap.diagnostics().globalAllocations,0);
+});
+
+test('About Area cuts three characters for a LoadInfo 0x20 Area and appends " Transition"',()=>{
+ const f=fixture({flags:0x20,name:'BeachTrn'});f.api.areaProcedure(HWND,0x110,0,0);
+ assert.equal(f.texts.get(0x4bd),'Information about the Beach Transition Area.');
+ const g=fixture({flags:0x20,name:'Family Room'});g.api.areaProcedure(HWND,0x110,0,0);
+ assert.equal(g.texts.get(0x4bd),'Information about the Family R Transition Area.'); //no suffix check
+});
+
+test('About Area text: a missing string id returns null; Area tables return null; other tables use the Area virtual',()=>{
+ const f=fixture({about:'733\r\n999\r\n734\r\n'});f.api.areaProcedure(HWND,0x110,0,0);
+ assert.equal(f.texts.get(0x4bc),'Relax by the fireside\r\n'); //the partial text stays in the buffer
+ assert.equal(f.leases(),0);assert.equal(f.heap.diagnostics().globalAllocations,0);
+ const g=fixture({table:NATIVE_AREA_TABLES.crib});g.api.areaProcedure(HWND,0x110,0,0);
+ assert.equal(g.texts.get(0x4bc),'');assert.equal(g.log.some(e=>e[0]==='resource'),false);
+ const h=fixture({table:{unknown:true}});h.world.invokeNativeGotoAreaVirtual=(area,t,slot,...a)=>{h.log.push(['virtual',slot,a.length]);return 0;};h.api.areaProcedure(HWND,0x110,0,0);
+ assert.deepEqual(h.log.filter(e=>e[0]==='virtual'),[['virtual',0xa0,3]]);
+});
+
+test('About Area paints the current Area icon into static 0x4be and closes on OK',()=>{
+ const f=fixture();assert.equal(f.api.areaProcedure(HWND,0xf,0,0),0);
+ assert.deepEqual(f.log,[['icon','Family Room'],['draw','icon',HWND,PAINT,0x4be,0,0],['endPaint']]);
+ f.log.length=0;f.api.areaProcedure(HWND,0x111,1,0);f.api.areaProcedure(HWND,0x10,0,0);f.api.areaProcedure(HWND,0x111,0x10002,0);
+ assert.deepEqual(f.log,[['close',0],['close',0]]);
+});

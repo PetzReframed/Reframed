@@ -10,6 +10,8 @@ import {createNativeActionTransitions} from './native-action-transitions.js';
 import {createNativeGoalTargetTypes} from './native-goal-target-types.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {createNativePettingCleanup} from './native-petting-cleanup.js';
 import {createNativePetPickupAttachment} from './native-pet-pickup-attachment.js';
 
@@ -24,6 +26,7 @@ export function createNativePetStatePickup(world){
  function invoke(actor,table,slot,...args){
   if(world.invokeNativePickupStateVirtual!==undefined)return call('invokeNativePickupStateVirtual',actor,table,slot,...args);
   if(nativeFamilyRoomToyKind(table)&&[0x18c,0x274].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if((nativeAdoptionBallKind(table)||nativeStarterToyKind(table))&&slot===0x274)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //4fba0b: the picked-up toy's class +274 (SetUsed 4a88f0, Sprite_Chew 495aa0 or the Plush body)
   if(known(table)){
    if([0x38c,0x390,0x394,0x738].includes(slot))return createNativePetPickupAttachment(world).invoke(actor,table,slot,...args);
    if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);

@@ -5,16 +5,21 @@ import {runNativeTask,isNativeTaskContinuation,failNativeTaskContinuation} from 
 import {createNativeGeneralOptions} from './native-general-options.js';
 import {createNativeScreenSaverOptions} from './native-screen-saver-options.js';
 import {createNativeCaseCleanup} from './native-case-cleanup.js';
+import {createNativeAboutDialogs} from './native-about-dialogs.js';
+import {createNativeApplicationHelp} from './native-application-help.js';
+import {createNativeApplicationIntroSequence} from './native-application-intro-sequence.js';
 //4046b0 entry, Exit arms 4049ae..4049d8 (0x4e23 and Go To 0x2b0d), the Go To
 //row range 0x2b5c..13999 (WinMenu::SetAreaByMenuText 409900) and the fixed
 //Go To rows that queue a named scene through 4ceb10. Options > General Options
 //(0x4e2a, DoGeneralDialog 40a890) and Screen Saver Options (0x4e2c, 4b2df0)
 //run as native tasks: their DialogBoxParamA/MessageBox intents suspend this
 //WM_COMMAND like the shell timer's commands, and the arm returns 1 afterwards.
+//Help > Help... (0x4e34) runs DoHelpThing; How To Order and Startup Screens
+//(0x4e35/0x4e36) run the Intro sequence; About and About Area yield their dialogs.
 //Other command bodies remain explicit until recovered; ids outside every arm
 //return 0 as in the original.
 const AREAS=Object.freeze({11000:'Adoption Center',0x2afb:'Editor',0x2b01:'Beach',0x2b02:'Back Yard',0x2b03:'Kitchen',0x2b04:'Family Room',0x2b05:'Wild West',0x2b06:'Arabia',0x2b07:'South Seas',0x2b08:'Snow Scene',0x2b09:'Circus',0x2b0b:'Fullscreen'});
-const UNRECOVERED=new Set([0x4e21,0x2b0c,0x2b0e,0x4e34,0x4e35,0x4e36,0x4e38,0x4e39,0x4e44,0x4e45,0x4e46,0x4e47,0x4e4c,0x4e4f,0x4e50,0x4e92]);
+const UNRECOVERED=new Set([0x4e21,0x2b0c,0x2b0e,0x4e44,0x4e45,0x4e46,0x4e47,0x4e4c,0x4e4f,0x4e50,0x4e92]);
 export function createNativeApplicationMenuCommand(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native application commands require ${name}.`);const value=world[name](...args);if(value?.then)throw Error(`Native application commands require synchronous ${name}.`);return value;};
  const use=(n,f,...a)=>world[n]===undefined?f(...a):call(n,...a);
@@ -27,6 +32,10 @@ export function createNativeApplicationMenuCommand(world){
   if(area!==undefined){use('requestNativeOberonArea4ceb10',(m,n)=>createNativeOberonInitialization(world).request(m,n),world.global66a810,Uint8Array.from([...area].map(c=>c.charCodeAt(0)).concat(0)));return 1;}
   if(command===0x4e2a){yield* createNativeGeneralOptions(world).open();return 1;}
   if(command===0x4e2c){yield* createNativeScreenSaverOptions(world).open();return 1;}
+  if(command===0x4e34){use('invokeNativeIntroHelp40a080',quit=>createNativeApplicationHelp(world,call('getNativeRuntimeMemory')).run(quit),0);return 1;} //404d23: DoHelpThing(0) 40a080
+  if(command===0x4e35||command===0x4e36){yield* createNativeApplicationIntroSequence(world,call('getNativeRuntimeMemory')).task(command===0x4e35?3:2,1,0);return 1;} //404d42/404d65: DoIntroExitDialogs(3 or 2, true, false) 419980
+  if(command===0x4e38){yield* createNativeAboutDialogs(world).about();return 1;} //404d88: DoAboutDialog 40bef0
+  if(command===0x4e39){yield* createNativeAboutDialogs(world).aboutArea();return 1;} //404da2: 40c350
   if(command===0x4e2e){use('nativeApplicationCleanup4e2e',()=>createNativeCaseCleanup(world).command());return 1;} //404a2d..404aec
   if(UNRECOVERED.has(command))throw Error(`Native application command ${command} is not recovered.`);
   return 0;

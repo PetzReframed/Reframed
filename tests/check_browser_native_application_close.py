@@ -16,7 +16,8 @@ def main(worker=False):
  heap_audit=os.environ.get('PETZ_NATIVE_HEAP_AUDIT')=='1'
  # A closed worker Application has ended, so its heap cannot be inventoried.
  assert not (heap_audit and worker),'PETZ_NATIVE_HEAP_AUDIT requires the main-thread runtime'
- base=handler_for(load_project_assets())
+ # The check exercises Close game and File > Exit, so a local .env that hides them must not apply.
+ base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[]})
  class Handler(base):
   def log_message(self,*args):pass
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start();origin=f'http://127.0.0.1:{server.server_port}'

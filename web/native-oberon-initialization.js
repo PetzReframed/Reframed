@@ -1,3 +1,5 @@
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {createNativeNurseryLifecycle} from './native-nursery-lifecycle.js';
 import {isNativeNurseryAreaTable,isNativeNurseryDownloadTable} from './native-nursery-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -74,6 +76,7 @@ export function createNativeOberonInitialization(world){
   if(world.invokeNativeOberonAreaVirtual!==undefined)return call('invokeNativeOberonAreaVirtual',area,table,slot,...args);
   if(table===NATIVE_SPECIAL_AREA_TABLES.screenSaver||table===NATIVE_SPECIAL_AREA_TABLES.transitory)return createNativeSpecialAreaConstruction(world).invoke(area,table,slot,...args);
   if(isNativeNurseryAreaTable(table))return createNativeNurseryLifecycle(world).invoke(area,table,slot,...args);
+  if(isNativeSceneAreaTable(table))return createNativeSceneAreaVirtuals(world).invoke(area,table,slot,...args);
   if(isNativeFamilyRoomAreaTable(table))return createNativeFamilyRoomLifecycle(world).invoke(area,table,slot,...args);
   if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(table)||isNativeAdoptionAreaTable(table))return createNativeAdoptionAreaLifecycle(world).invoke(area,table,slot,...args);
   return call('invokeUnknownNativeOberonAreaVirtual',area,table,slot,...args);
@@ -124,10 +127,10 @@ export function createNativeOberonInitialization(world){
   const heap=nativeRuntimeMemoryFor(download);
   if(heap&&isNativeDownloadAreaDownloadTable(download.field0)){
    const owner=heap.owner(download),offset=heap.bytes(download).byteOffset-owner.byteOffset;
-   const layout=isNativeNurseryDownloadTable(download.field0)&&owner.length===0xc84?'nursery':({[0xc78]:'download',[0xc84]:'adoption',[0xc8c]:'familyRoom',[0x102c]:'editor'})[owner.length];
+   const layout=isNativeNurseryDownloadTable(download.field0)&&owner.length===0xc84?'nursery':({[0xc78]:'download',[0xc84]:'adoption',[0xc8c]:'familyRoom',[0xcc0]:'kitchen',[0xcb4]:'arabia',[0xd00]:'backYard',[0x102c]:'editor'})[owner.length];
    if(offset===0xae8&&layout){
     const area=createNativeAreaStorage(heap,owner,layout),table=area.field0;
-    if((layout==='download'&&table===NATIVE_DOWNLOAD_AREA_TABLES.root)||(layout==='adoption'&&isNativeAdoptionAreaTable(table))||(layout==='familyRoom'&&isNativeFamilyRoomAreaTable(table))||(layout==='nursery'&&isNativeNurseryAreaTable(table))||(layout==='editor'&&isNativeEditorAreaTable(table)))return area;
+    if((layout==='download'&&table===NATIVE_DOWNLOAD_AREA_TABLES.root)||(layout==='adoption'&&isNativeAdoptionAreaTable(table))||(layout==='familyRoom'&&isNativeFamilyRoomAreaTable(table))||(layout==='nursery'&&isNativeNurseryAreaTable(table))||((layout==='kitchen'||layout==='arabia'||layout==='backYard')&&isNativeSceneAreaTable(table))||(layout==='editor'&&isNativeEditorAreaTable(table)))return area;
    }
   }
   return call('castUnknownNativeOberonDownloadArea',download,'XDownload','Area');

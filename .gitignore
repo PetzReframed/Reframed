@@ -10,6 +10,7 @@ assets/textures/
 assets/.importing
 assets/native-application/
 assets/native-application-fonts.json
+assets/help/
 
 .env
 .env.*

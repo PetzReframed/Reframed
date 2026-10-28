@@ -1,3 +1,7 @@
+import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
+import {createNativeSpriteBask} from './native-sprite-bask.js';
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {createNativeEnchantedBoxPhases} from './native-enchanted-box-phases.js';
 import { createNativeSpriteHole } from './native-sprite-hole.js';
@@ -45,6 +49,7 @@ import { createNativeSpriteHotC } from "./native-sprite-hotc.js";
 import { createNativeSpriteTreatBox, isNativeTreatBoxModuleSlot } from "./native-sprite-treat-box.js";
 import { createNativeMusicBox } from "./native-music-box.js";
 import { createNativeToyUpdateVirtuals } from "./native-toy-update-virtuals.js";
+import {createNativeKitchenCabinet,isNativeKitchenCabinetTable,isNativeKitchenCabinetHostTable} from './native-kitchen-cabinet.js';
 
 // 4c1fd0 Add/4c21c0 Remove, 4cda10 ordinals and reached41b990(flags2)
 // ->4c0c90 depth-first enumeration. Original full-body/effect pins in Python.
@@ -186,7 +191,7 @@ export function createNativeSceneMembership(world) {
   function sceneNotification(scene, offset, actor) {
     if (world?.notifyNativeSceneMembership !== undefined) return call("notifyNativeSceneMembership", scene, offset, actor);
     if (scene.field0?.address === 0x5b6930) return; // 4ad580 RET4
-    if ([0x5b590c, 0x5b7c54].includes(scene.field0?.address) || isNativeAdoptionAreaTable(scene.field0) || (isNativeFamilyRoomAreaTable(scene.field0)||isNativeNurseryAreaTable(scene.field0)) || isNativeEditorAreaTable(scene.field0)) {
+    if ([0x5b590c, 0x5b7c54].includes(scene.field0?.address) || isNativeAdoptionAreaTable(scene.field0) || (isNativeFamilyRoomAreaTable(scene.field0)||(isNativeNurseryAreaTable(scene.field0)||isNativeSceneAreaTable(scene.field0))) || isNativeEditorAreaTable(scene.field0)) {
       if (offset === 0x28) return; // Area/Crib4ad580 RET4
       if (offset === 0x2c) {
         const current = object(world?.global66a810, "canonical global66a810").field4.fieldc;
@@ -194,7 +199,7 @@ export function createNativeSceneMembership(world) {
         return world.removeNativeSceneActorGraphics===undefined?createNativeSceneGraphicsRemoval(world).remove(actor):call("removeNativeSceneActorGraphics", actor); //48d110
       }
     }
-    if (scene.field0===NATIVE_CASE_TABLES.host && offset===0x28) {
+    if ((scene.field0===NATIVE_CASE_TABLES.host||isNativeKitchenCabinetHostTable(scene.field0)) && offset===0x28) { //Sprite_Cabn Host +28 is the same 4e3f80
       //Case4e3f80 clears placement mode/adjective before base4a7e00.
       const invoke=(slot,...args)=>{const receiver=state(actor),table=receiver.field0;
         // Sprite_Door and every built toy module reach the same 4206c0..420700 bodies.
@@ -207,14 +212,17 @@ export function createNativeSceneMembership(world) {
     const treatBox = nativeFamilyRoomToyHostKind(scene.field0) === 'tbox';
     //Sprite_TBox +2c 4a4d20 refills an emptied box before the base 4a7e00.
     if (treatBox && offset === 0x2c) { const memory = nativeRuntimeMemoryFor(scene); createNativeSpriteTreatBox(world).removed(createNativeActorStorage(memory, memory.owner(scene))); }
-    if ((treatBox || isNativeBreedHostVtable(scene.field0) || scene.field0===NATIVE_MOUSE_SPRITE_TABLES.host || scene.field0===NATIVE_CASE_TABLES.host || scene.field0===NATIVE_HART_TABLES.host || scene.field0===NATIVE_LAIR_TABLES.host || [0x5b9e64, 0x5bace4].includes(scene.field0?.address)) && [0x28, 0x2c].includes(offset)) {
+    const basket = nativeFamilyRoomToyHostKind(scene.field0) === 'bask';
+    //Sprite_Bask +28 4936d0 / +2c 493700: the basket's +138 follows its children's before the base 4a7e00.
+    if (basket && (offset === 0x28 || offset === 0x2c)) { const memory = nativeRuntimeMemoryFor(scene); createNativeSpriteBask(world).extra(createNativeActorStorage(memory, memory.owner(scene)), actor, offset === 0x28 ? 1 : -1); }
+    if ((treatBox || basket || isNativeBreedHostVtable(scene.field0) || scene.field0===NATIVE_MOUSE_SPRITE_TABLES.host || scene.field0===NATIVE_CASE_TABLES.host || isNativeKitchenCabinetHostTable(scene.field0) || scene.field0===NATIVE_HART_TABLES.host || scene.field0===NATIVE_LAIR_TABLES.host || [0x5b9e64, 0x5bace4].includes(scene.field0?.address)) && [0x28, 0x2c].includes(offset)) {
       //4a7e00 adjusts the embedded Host back to its Alpo owner.
       const memory = nativeRuntimeMemoryFor(scene), raw = memory?.owner(scene);
       const owner = raw ? createNativeActorStorage(memory, raw) : null;
       if (!owner?.execution || owner.execution.field3430 !== scene) fail("owned Alpo Host receiver");
       const cast = host => {
         if (nil(host)) return null;
-        if(world.castNativeHost===undefined&&([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(host.field0)||isNativeAdoptionAreaTable(host.field0)||(isNativeFamilyRoomAreaTable(host.field0)||isNativeNurseryAreaTable(host.field0))||isNativeEditorAreaTable(host.field0)))return null;
+        if(world.castNativeHost===undefined&&([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(host.field0)||isNativeAdoptionAreaTable(host.field0)||(isNativeFamilyRoomAreaTable(host.field0)||(isNativeNurseryAreaTable(host.field0)||isNativeSceneAreaTable(host.field0)))||isNativeEditorAreaTable(host.field0)))return null;
         const heap = nativeRuntimeMemoryFor(host), allocation = heap?.owner(host);
         const target = allocation && heap.bytes(allocation).length >= 0x3c6c ? createNativeActorStorage(heap, allocation) : owner;
         return call("castNativeHost", target, host, "AlpoSprite");
@@ -225,10 +233,11 @@ export function createNativeSceneMembership(world) {
         if(world.invokeNativeSceneChildVirtual===undefined&&isNativeCaseTable(table))createNativeCaseGeometry(world).update(parent,1);
         else if(world.invokeNativeSceneChildVirtual===undefined&&table?.address===0x5bad18)createNativeAdoptionDoor(world).updateGeometry(parent,1); //Door+1ac 4e7a10
         else if(world.invokeNativeSceneChildVirtual===undefined&&isNativeAdoptionSpriteTable(table))createNativeAdoptionGeometry(world).update(parent,1); //Sprite_Adpt+1ac 4ddbb0
+        else if(world.invokeNativeSceneChildVirtual===undefined&&isNativeKitchenCabinetTable(table))createNativeKitchenCabinet(world).fixRects(parent,1); //Sprite_Cabn+1ac 4e0140
         else call("invokeNativeSceneChildVirtual", parent, table, 0x1ac, 1);
       }
       const table = state(owner).field0;
-      if (nativeFamilyRoomToyKind(table)==='tbox' || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeBreedVtable(table) || isNativeCaseTable(table) || isNativeLairTable(table) || table===NATIVE_HART_TABLES.root || isNativeAdoptionSpriteTable(table) || table?.address === 0x5bad18) return createNativeAlpoDrawPoint(owner, world).dirty(1);
+      if (nativeFamilyRoomToyKind(table)==='tbox' || nativeFamilyRoomToyKind(table)==='bask' || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeBreedVtable(table) || isNativeCaseTable(table) || isNativeLairTable(table) || table===NATIVE_HART_TABLES.root || isNativeAdoptionSpriteTable(table) || isNativeKitchenCabinetTable(table) || table?.address === 0x5bad18) return createNativeAlpoDrawPoint(owner, world).dirty(1);
       return call("invokeNativeSceneChildVirtual", owner, table, 0x4c, 1);
     }
     call("notifyNativeSceneMembership", scene, offset, actor);
@@ -246,9 +255,9 @@ export function createNativeSceneMembership(world) {
       if(nativeAdoptionBallKind(state(actor).field0))return createNativeToySceneMembership(world).removedBall(actor,...args);
     }
     if(world?.notifyNativeActorSceneMembership===undefined&&isNativeEnchantedBoxTable(state(actor).field0)&&[0x1fc,0x200].includes(offset))return createNativeEnchantedBoxPhases(world).invoke(actor,state(actor).field0,offset,...args);
-    if(world?.notifyNativeActorSceneMembership===undefined&&nativeNurseryPropKind(state(actor).field0))return createNativeToySceneMembership(world).baseScene(actor,scene,offset===0x1fc);
+    if(world?.notifyNativeActorSceneMembership===undefined&&(nativeNurseryPropKind(state(actor).field0)||nativeKitchenPropKind(state(actor).field0)||isNativeKitchenCabinetTable(state(actor).field0)))return createNativeToySceneMembership(world).baseScene(actor,scene,offset===0x1fc);
     if (world?.notifyNativeActorSceneMembership !== undefined) return call("notifyNativeActorSceneMembership", actor, offset, ...args);
-    if (isNativeFootprintTable(state(actor).field0) || [0x5b5510, 0x5b7648, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5bbe20, 0x5bad18].includes(state(actor).field0?.address) || (state(actor).field0===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeCaseTable(state(actor).field0)||nativeFamilyRoomBackgroundKind(state(actor).field0)||isNativeLairTable(state(actor).field0)||state(actor).field0===NATIVE_HART_TABLES.root||state(actor).field0===NATIVE_CURSOR_TABLES.root||state(actor).field0===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionBackgroundTable(state(actor).field0)||nativeWeatherSpriteKind(state(actor).field0)||nativeWeatherParticleKind(state(actor).field0)) || isNativeAdoptionSpriteTable(state(actor).field0) || isNativeBreedVtable(state(actor).field0)) {
+    if (isNativeFootprintTable(state(actor).field0) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5bbe20, 0x5bad18].includes(state(actor).field0?.address)||isNativeUtilitySpriteSubclass(state(actor).field0)) || (state(actor).field0===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeCaseTable(state(actor).field0)||nativeFamilyRoomBackgroundKind(state(actor).field0)||isNativeLairTable(state(actor).field0)||state(actor).field0===NATIVE_HART_TABLES.root||state(actor).field0===NATIVE_CURSOR_TABLES.root||state(actor).field0===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionBackgroundTable(state(actor).field0)||nativeWeatherSpriteKind(state(actor).field0)||nativeWeatherParticleKind(state(actor).field0)) || isNativeAdoptionSpriteTable(state(actor).field0) || isNativeBreedVtable(state(actor).field0)) {
       const reference = object(state(actor)[offset === 0x200 ? "field3c2c" : "field3c3c"], "constructed held reference");
       if (nil(reference.fieldc)) return; // 4a7ef0/4a7e70 first actual branch
     }
@@ -333,7 +342,7 @@ export function createNativeSceneMembership(world) {
   function unavailable(actor) {
     if (world?.isNativeSceneActorUnavailable !== undefined) return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
     const s = state(actor), table = s.field0; //4c935c captures one virtual receiver table
-    if (isNativeEnchantedBoxTable(table) || nativeNurseryPropKind(table) || isNativeFootprintTable(table) || [0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5bad18].includes(table?.address) || (table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || isNativeBreedVtable(table) || nativeFamilyRoomToyKind(table) || isNativePictureFrameTable(table) || nativeStarterToyKind(table) || nativeAdoptionBallKind(table)) return byte(s.flag1c8) !== 0;
+    if (isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table)) || (table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || isNativeBreedVtable(table) || nativeFamilyRoomToyKind(table) || isNativePictureFrameTable(table) || nativeStarterToyKind(table) || nativeAdoptionBallKind(table)) return byte(s.flag1c8) !== 0;
     return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
   }
   // Reached flags=2 specialization, with the original capacity pre-reserve,

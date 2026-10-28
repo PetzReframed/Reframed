@@ -1,3 +1,5 @@
+import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {isNativeFootprintTable} from './native-footprint.js';
 import {NATIVE_HART_TABLES} from './native-hart-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
@@ -25,6 +27,7 @@ import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
 import {NATIVE_PET_SCENE_PREDICATE} from './native-scene-candidate-query.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
+import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 // Complete Pet3844b6530..4b693a. Compound scene query plus pet Host children.
 // Native exception cleanup owns temporary rows, never the caller output.
 export function createNativePetSocialObjects(world){
@@ -34,7 +37,7 @@ export function createNativePetSocialObjects(world){
  function actorVirtual(actor,table,slot,...args){
   if(world.invokeNativePetCandidateActorVirtual!==undefined)return call('invokeNativePetCandidateActorVirtual',actor,table,slot,...args);
   // Nursery props and the Enchanted Box import the same +68/+18c bodies (exe exports 4883 XSprite::GetShouldIBeDeleted, 4111 AlpoSprite::GetAdjValue).
-  const known=nativeNurseryPropKind(table)||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||isNativeCaseTable(table)||isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5b9e98].includes(table?.address)||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table);
+  const known=(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||isNativeCaseTable(table)||isNativeBreedVtable(table)||([0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5b9e98].includes(table?.address)||isNativeUtilitySpriteSubclass(table))||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table);
   if(known){const s=actor.execution??actor;if(slot===0x68)return s.flag1c8;if(slot===0x18c)return s[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];}
   return call('invokeUnknownNativePetCandidateActorVirtual',actor,table,slot,...args);
  }

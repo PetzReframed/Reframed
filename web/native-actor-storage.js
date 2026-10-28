@@ -163,7 +163,7 @@ function layoutFor(length, bytes, words, unsigned) {
 // ScriptSprite construction) dominated actor construction. Each access still
 // reads the actor's own Fudger record, exactly as the former closures did.
 const FUDGER_ALIASES = Symbol("native fudger aliases"), FUDGER_BYTES = [4, 0x34, 0x70, 0x7c];
-const fudgerRecords = new WeakMap(), fudgerAliasNames = new Map();
+const fudgerRecords = new WeakMap(), fudgerAliasNames = new Map(), fudgerAliasNamesByIndex = [];
 let FudgerAliasRecord = NativeHeapRecord;
 const fudgerAliasLinks = [];
 for (let i = 0; i < 3; i++) { FudgerAliasRecord = class extends FudgerAliasRecord {}; fudgerAliasLinks.unshift(FudgerAliasRecord.prototype); }
@@ -174,6 +174,7 @@ for (let index = 0, count = 0; index < 59; index++) {
     const offset = 0x1e0 + index * 0xb8 + relative, target = key(relative);
     const name = `${FUDGER_BYTES.includes(relative) ? "flag" : "field"}${offset.toString(16)}`;
     fudgerAliasNames.set(name, [index, target]);
+    (fudgerAliasNamesByIndex[index] ??= []).push(name);
     Object.defineProperty(fudgerAliasLinks[Math.floor(count++ / 1000)], name, { configurable: true, enumerable: true,
       get() { return fudgerRecords.get(stateOf(this))[index][target]; },
       set(value) { fudgerRecords.get(stateOf(this))[index][target] = value; },
@@ -186,6 +187,15 @@ export function nativeActorHasFudgerAlias(owner, property, target, targetPropert
   const alias = fudgerAliasNames.get(property), state = recordState(owner);
   return alias !== undefined && state !== undefined && alias[1] === targetProperty && !ownProperty(owner, property)
     && prototypeOf(owner) === fudgerAliasPrototype && fudgerRecords.get(state)?.[alias[0]] === target;
+}
+
+// nativeActorHasFudgerAlias(owner, name, target, fieldN) for all 46 alias
+// names of Fudger `index` (fieldN being each name's Fudger-relative field).
+export function nativeActorHasFudgerAliases(owner, index, target) {
+  const names = fudgerAliasNamesByIndex[index], state = recordState(owner);
+  if (names === undefined || state === undefined || prototypeOf(owner) !== fudgerAliasPrototype || fudgerRecords.get(state)?.[index] !== target) return false;
+  for (const name of names) if (ownProperty(owner, name)) return false;
+  return true;
 }
 
 export function createNativeHeapRecordViews(memory, allocation) {
@@ -265,6 +275,24 @@ export function nativeHeapRecordHasDirectFields(value, names, scalar = false) {
     if (!parsed || !directName(value, name)) return false;
     const [relative, flag] = parsed;
     if (relative + (kindOf(info.layout, relative, flag) & 7) > info.layout.length || (scalar && info.pointers.has(info.offset + relative))) return false;
+  }
+  return true;
+}
+
+// Assigns values[i] to value[names[i]] in order for a record whose names are
+// all direct scalar fields (nativeHeapRecordHasDirectFields(..., true)) and
+// whose values are numbers, with one owner lifetime check instead of one per
+// store. Accessors are defined as the first ordinary store would define them.
+// Returns false without storing anything when the record is not eligible.
+export function tryWriteNativeHeapRecordScalars(value, names, values) {
+  if (!nativeHeapRecordHasDirectFields(value, names, true) || names.length !== values.length) return false;
+  for (const item of values) if (typeof item !== "number") return false;
+  const s = recordState(value);
+  s.access();
+  for (let i = 0; i < names.length; i++) {
+    const [relative, flag] = field(names[i]);
+    if (!(names[i] in value)) defineAccessor(names[i], relative, flag);
+    write(s, relative, kindOf(s.layout, relative, flag), values[i]);
   }
   return true;
 }

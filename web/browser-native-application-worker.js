@@ -25,7 +25,9 @@ async function create({buffer,roots,uiConfiguration,storageNamespace,frameRate:f
   onFailure:error=>{publishSnapshot();post({k:'failure',e:failure(error)});},
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
   // File > Import From > Petz 5 Pet (port): the page owns the file picker.
-  onImportRequest:()=>post({k:'importPet'})});
+  onImportRequest:()=>post({k:'importPet'}),
+  // WinHelpA (Help > Help...): the page owns the help viewer window.
+  onHelpRequest:request=>post({k:'help',v:request})});
  // Same inspection surface as the page's applicationSession.runtime (owners).
  self.nativeApplicationRuntime=application;
  snapshotTimer=setInterval(publishSnapshot,50);

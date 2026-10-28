@@ -1,3 +1,4 @@
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeScriptSpriteScreensaver} from './native-script-sprite-screensaver.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -27,7 +28,7 @@ export function createNativePetRestoredAdmission(world){
  }
  function floor(area,table,point){
   if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib)return 0;
-  if(table!==NATIVE_DOWNLOAD_AREA_TABLES.root&&!isNativeAdoptionAreaTable(table)&&!(isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table)))return call('invokeUnknownNativeRestoredAreaVirtual',area,table,0xbc,point);
+  if(table!==NATIVE_DOWNLOAD_AREA_TABLES.root&&!isNativeAdoptionAreaTable(table)&&!(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))))return call('invokeUnknownNativeRestoredAreaVirtual',area,table,0xbc,point);
   const map=area.fieldc28;let x=point.field0;const y=point.field4;void y;
   const first=shell(),left=scalar(first,0x2ac);if(x<=left)x=scalar(first,0x2ac);const right=scalar(first,0x2b4);if(x>=right)x=scalar(first,0x2b4);
   if(x===scalar(shell(),0x2b4))x=(x-1)|0;shell();

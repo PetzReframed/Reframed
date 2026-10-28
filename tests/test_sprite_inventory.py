@@ -5689,7 +5689,9 @@ class InstalledSpriteInventoryTests(unittest.TestCase):
         ):
             self.assertEqual(sha256(self.native_bytes(address, length)).hexdigest(), digest)
         for address, encoded in ((0x48349A, "ff9230010000"), (0x483527, "ff92ac000000"),
-                                 (0x4836CD, "47"), (0x48371C, "e84fa10000")):
+                                 (0x4836CD, "47"), (0x48371C, "e84fa10000"),
+                                 # Primary 2e: PushStackList (+130), then PushTransitionToAction 480440.
+                                 (0x483342, "ff9030010000"), (0x48334B, "e8f0d0ffff")):
             self.assertEqual(self.native_bytes(address, len(bytes.fromhex(encoded))), bytes.fromhex(encoded))
 
     def test_tug_native_neutral_transition_construction(self):

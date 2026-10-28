@@ -5,6 +5,7 @@ import {createNativePetStartupWorldReferences} from './native-pet-startup-world-
 import {createNativeAdoptionAdoptNow} from './native-adoption-adopt-now.js';
 import {createNativeWarningMessage} from './native-warning-message.js';
 import {runNativeTask} from './native-runtime-continuation.js';
+import {createNativeLoadStringA} from './native-load-string.js';
 //402fb0..40328d,733bytes; c227d9076459e0720cc1e509c6cad44b3b130078918ff43c15c985a7d81edc05.
 // Copy20-byte commands via4063f0/4064c0, clear ONLY live source count, execute
 // snapshot in order, then free snapshot. Reentrant enqueues survive this pass.
@@ -40,6 +41,19 @@ export function createNativeApplicationCommands(world){
   }
   options().flag29=1;
  }
+ // 41b170 (request 15) and 41b1d0 (request 16): Shell +550 held around DoMessageBox2
+ // 4791e0 -> 40a430: GetPetzString(Shell +758) into 512 bytes, then MessageBoxA on
+ // Shell +544 with no caption (Windows shows "Error") and MB_ICONEXCLAMATION, or the
+ // " " caption (63b064) and MB_OK. Application +2c/+2d are cleared first.
+ function* areaNotice(app,blank,flags){
+  const heap=nativeRuntimeMemoryFor(app),raw=heap.registerStackStorage(new Uint8Array(512));
+  try{{const s=shell();s.field550=(s.field550+1)|0;}app.flag2c=0;app.flag2d=0;
+   createNativeLoadStringA(world).loadStringA(shell().field518,shell().field758,raw,512);
+   const title=Uint8Array.from([...(blank?' ':'Error'),'\0'].map(c=>c.charCodeAt(0)));
+   yield Object.freeze({kind:'message-box',parent:shell().field544,message:raw.slice(0,raw.indexOf(0)+1),title,flags});
+   {const s=shell();s.field550=(s.field550-1)|0;}
+  }finally{heap.releaseStackStorage(raw);}
+ }
  function* execute(app){
   const heap=nativeRuntimeMemoryFor(app);if(!heap)fail('shared heap application receiver');
   const count=scalar(app,'field24'),capacity=scalar(app,'field24');
@@ -73,8 +87,8 @@ export function createNativeApplicationCommands(world){
      case 14:
       invoke(0x415650,argument(8));local=createNativePetStartupWorldReferences(world).caseReference();stage=2;
       invoke(0x4e5050,local.fieldc);stage=0;links.destroy(local,0);local=null;break;
-     case 15:invoke(0x41b170);break;
-     case 16:invoke(0x41b1d0);break;
+     case 15:if(world.invokeNativeApplicationCommand===undefined)yield* areaNotice(app,0,0x30);else invoke(0x41b170);break;
+     case 16:if(world.invokeNativeApplicationCommand===undefined)yield* areaNotice(app,1,0);else invoke(0x41b1d0);break;
      case 17:invoke(0x40a220,argument(16));break;
      case 18:{const window=argument(8),application=global('global6587c0');if(world.invokeNativeApplicationCommand===undefined&&typeof world.queueNativeApplicationClose==='function')yield {application,window};else invoke(0x405240,application,window);break;}
     }

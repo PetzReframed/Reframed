@@ -7,3 +7,27 @@ function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Ui
 test('Exit posts close to live Shell HWND, ignores command sender and failed PostMessage result',()=>{const f=fixture(),seen=[];f.world.postMessageA=(...args)=>{seen.push(args);assert.equal(f.heap.stackDiagnostics().frames,1);return 0;};assert.equal(f.api.dispatch(f.app,{sender:true},0x4e23,99),1);assert.deepEqual(seen,[[f.target,16,0,0]]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('Exit resolves PostMessage import after Shell getter and captures target before callback',()=>{const f=fixture(),target={new:true};f.world.postMessageA=()=>assert.fail('old import');f.world.getShlGlobals=()=>{f.world.postMessageA=(h)=>{assert.equal(h,target);f.world.getShlGlobals=()=>assert.fail('extra Shell read');};return{field540:target};};assert.equal(f.api.dispatch(f.app,null,0x4e23,0),1);});
 test('native failures retire automatic storage, host failures and unrecovered commands remain explicit',()=>{for(const native of[true,false]){const f=fixture(),error=Object.assign(Error('post'),native?{nativeCode:9}:{});f.world.postMessageA=()=>{throw error;};assert.throws(()=>f.api.dispatch(f.app,null,0x4e23,0),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);}const f=fixture();assert.throws(()=>f.api.dispatch(f.app,null,0x4e21,0),/not recovered/);});
+test('Help arms: Help runs DoHelpThing(0); How To Order and Startup Screens run the Intro sequence; About and About Area queue their dialogs',async()=>{
+ const {claimNativeTaskContinuation}=await import('../web/native-runtime-continuation.js');
+ const {NATIVE_ABOUT_DIALOG,NATIVE_ABOUT_AREA_DIALOG}=await import('../web/native-about-dialogs.js');
+ const {NATIVE_INTRO_DIALOG}=await import('../web/native-application-intro-sequence.js');
+ const f=fixture(),help=[],queued=[],shell={field540:f.target,field518:{exe:true},field550:0},dlg={field34:0,field5c:{intro:true}};
+ Object.assign(f.world,{getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>dlg,getNativeRuntimeMemory:()=>f.heap,invokeNativeIntroHelp40a080:quit=>help.push(quit),queueNativeApplicationTask:task=>queued.push(task)});
+ assert.equal(f.api.dispatch(f.app,null,0x4e34,0),1);assert.deepEqual(help,[0]);
+ for(const [command,procedure,id] of [[0x4e38,NATIVE_ABOUT_DIALOG,0x81],[0x4e39,NATIVE_ABOUT_AREA_DIALOG,0xbe]]){
+  assert.equal(f.api.dispatch(f.app,null,command,0),1);const task=claimNativeTaskContinuation(queued.pop());
+  assert.deepEqual(task.next().value,{kind:'dialog',module:shell.field518,id,parent:f.target,procedure,param:0});assert.equal(shell.field550,1);
+  assert.equal(task.next(0).done,true);assert.equal(shell.field550,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+ // DoIntroExitDialogs(3 or 2, true, false): the Intro module's string 1004 names the order page.
+ const strings={1000:'(c) 2002 Ubi Soft Entertainment, Inc.',1004:'2000',1013:'2006 2007 2000'};
+ Object.assign(f.world,{getNativeApplicationIntroStackBytes:n=>new Uint8Array(n),loadStringA:(m,id,out)=>{const s=strings[id];if(!s){out[0]=0;return 0;}for(let i=0;i<s.length;i++)out[i]=s.charCodeAt(i);out[s.length]=0;return s.length;},
+  sscanf:(input,format,...outputs)=>{const values=String.fromCharCode(...input.subarray(0,input.indexOf(0))).split(' ').map(Number);values.forEach((v,i)=>new DataView(outputs[i].buffer,outputs[i].byteOffset,4).setInt32(0,v,true));return values.length;},
+  setCursor:()=>null,loadCursorA:()=>null,findResourceA:()=>({found:true})});
+ shell.field278=2;
+ for(const [command,ids] of [[0x4e35,[2000]],[0x4e36,[2006,2007,2000]]]){
+  assert.equal(f.api.dispatch(f.app,null,command,0),1);const task=claimNativeTaskContinuation(queued.pop());const shown=[];let step=task.next();
+  while(!step.done){assert.equal(step.value.kind,'dialog');assert.equal(step.value.procedure,NATIVE_INTRO_DIALOG);shown.push(step.value.id);step=task.next(10001);if(shown.length>5)break;}
+  assert.deepEqual(shown.slice(0,ids.length),ids);assert.equal(f.world.global658988,1);assert.equal(f.world.global658df8,0);
+ }
+});

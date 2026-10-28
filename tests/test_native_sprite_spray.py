@@ -97,6 +97,19 @@ class SpriteSprayEvidence(unittest.TestCase):
   self.assertEqual(pe.get_data(0x50d0,38),b'\\Art\\Sprites\\Toyz\\Spra_W1\\Mist_W1.spr\0')
   self.assertEqual(pe.get_data(0x5270,38),b'\\Resource\\Toyz\\Water Spray Bottle.toy\0')
   self.assertEqual(pe.get_data(0x15ee,7).hex(),'6a016870520010')
+ def test_any_release_restarts_the_mist_with_the_releaser_as_thrower(self):
+  # AlpoSprite::RunClicks 4a7070: last holder +3c3c <- holder +3c38, then <- pending +3c58 (cleared) when set.
+  self.assertEqual(self.code(0x4a70b3,0x45).hex(),'8b83080800008db30c080000508bcee8b9adfdff8b83280800003bc57427508bcee8a7adfdff8b83280800008db31c0800003bc5740f39760474078bcee8ebc1f5ff896e0c')
+  # Later in 4a7070: GetDropped (+1d4) with a host whose +10c is 3 calls RunClicksDropped +19c(0,0).
+  self.assertEqual(self.code(0x4a74aa,0x29).hex(),'ff92d401000084c0741f8b86643b00003bc5741583b80c01000003750c8b0655558bceff909c010000')
+  # GetDropped 420740: no holder (+21c) now, and a last holder +3c48.
+  self.assertEqual(self.code(0x420740,0x24).hex(),'568bf18b06ff901c02000085c075118b86483c000085c07407b8010000005ec333c05ec3')
+  self.assertEqual(self.slot(0x5b389c,0x1d4),0x420740);self.assertEqual(self.slot(0x5b389c,0x19c),0x4a3a80)
+  # A pet lets go through +220(0, pet): SetUsed 4a88f0 (State 1 event 8's +274) passes its source as pending.
+  self.assertEqual(self.code(0x4a895c,0xb).hex(),'506a008bceff9220020000')
+  # RunClicksDropped 4a3a80 hands the last holder to the mist as its thrower (+3c6c).
+  self.assertEqual(self.code(0x4a3aca,6).hex(),'8b8e483c0000');self.assertEqual(self.code(0x4a3b59,6).hex(),'898e6c3c0000')
+
 
 # The other three bottles. Flea and Perfume share the Water Spray Bottle's
 # layout; the Love Potion module has its own table addresses and a local mist

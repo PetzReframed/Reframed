@@ -6,10 +6,10 @@ from petz.native_family_room_toy_resources import native_family_room_toy_resourc
 class FamilyRoomToyResourceTests(unittest.TestCase):
     def test_all_thirty_three_original_resource_modules(self):
         assets=load_project_assets();packet=native_family_room_toy_resource_packet(assets)
-        self.assertEqual(len(packet['modules']),34)
-        self.assertEqual(packet['modules'][33]['container'],'Petz 5 Rez.dll')
-        self.assertEqual(sum(len(m['resources']) for m in packet['modules']),370)
-        self.assertEqual(sum(r['size'] for m in packet['modules'] for r in m['resources']),6147056)
+        self.assertEqual(len(packet['modules']),44)
+        self.assertEqual(packet['modules'][43]['container'],'Petz 5 Rez.dll')
+        self.assertEqual(sum(len(m['resources']) for m in packet['modules']),454)
+        self.assertEqual(sum(r['size'] for m in packet['modules'] for r in m['resources']),9532003)
         for module in packet['modules']:
             pe=assets.pe(assets.resource_root/module['container'])
             for row in module['resources']:

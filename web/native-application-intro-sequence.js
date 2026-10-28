@@ -63,5 +63,12 @@ export function createNativeApplicationIntroSequence(world,heap){
   while(!step.done){let result;try{if(typeof world.dialogBoxParamA!=='function')fail('dialogBoxParamA');result=await world.dialogBoxParamA(...step.value);}catch(error){step=iterator.throw(error);continue;}step=iterator.next(result);}
   return step.value;
  }
- return{run,runAsync,hostServices:{nativeApplicationInitialize419980:run}};
+ // A WM_COMMAND native task (Help > How To Order, Help > Startup Screens) yields
+ // each DialogBoxParamA as a {kind:'dialog'} intent, like the menu's other dialogs.
+ function* task(mode,first,third){
+  const iterator=sequence(mode,first,third);let step=iterator.next();
+  while(!step.done){const [module,id,parent,procedure,param]=step.value;let result;try{result=yield Object.freeze({kind:'dialog',module,id,parent,procedure,param});}catch(error){step=iterator.throw(error);continue;}step=iterator.next(result);}
+  return step.value;
+ }
+ return{run,runAsync,task,hostServices:{nativeApplicationInitialize419980:run}};
 }

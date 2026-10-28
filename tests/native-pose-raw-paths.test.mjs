@@ -98,6 +98,16 @@ const world = f => ({ getRawFrameNode: () => f.node });
 const sizing = f => createNativeInitialFrameSizing({}, world(f)).apply("node", f.state, f.frame, f.count);
 const bounds = f => createNativeFrameBounds({}, world(f)).apply("node", f.state, f.frame, f.count);
 const pose = f => createNativeFramePose({}, world(f)).apply("node", f.state, f.frame, f.frames[0], f.count);
+// Blend frames 1 and 2 at the given weight; alignment supplies the angle.
+function blend(weight, angle) {
+  return f => {
+    const acquire = { 1: f.frames[1], 2: f.frames[2] };
+    const host = { getRawFrameNode: () => f.node, acquireRawFrame: (_a, _k, index) => acquire[index], releaseRawFrame() {},
+      getRawFrameAlignment: () => angle };
+    const state = { field0: 1, field8c: 2, field90: weight, field94: 7, field98: -3, field9c: 11 };
+    createNativeRawFrameComposition({}, host).generateBlendFrame("node", f.frames[0], state);
+  };
+}
 function diff(flag) {
   return f => {
     const acquire = { 1: f.frames[1], 2: f.frames[2] };
@@ -123,7 +133,7 @@ test("canonical storage is recognised and replaced accessors are not", () => {
 test("raw sizing, bounds, pose and composition match the checked code on seeded fixtures", () => {
   for (let seed = 1; seed <= 60; seed++) {
     const options = { activity: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1].map((v, i) => (seed + i) % 3 ? v : 0) };
-    for (const run of [sizing, bounds, pose, diff(seed & 1), diff(!(seed & 1))]) {
+    for (const run of [sizing, bounds, pose, diff(seed & 1), diff(!(seed & 1)), blend(seed * 7 % 140 - 20, seed % 3 ? seed * 13 % 256 : 0)]) {
       const result = compare(seed, { ...options, gate: seed % 4 === 0 }, run);
       assert.equal(result.error, null, `seed ${seed}`);
       assert.ok(result.fastReads < result.checkedReads, `raw path taken for seed ${seed}`);
@@ -148,15 +158,15 @@ test("checked failures and partial writes are identical", () => {
   // A parent outside the record capacity.
   assert.match(compare(15, { added: 3, activity: [1, 1, 1], parent: 400 }, pose).error, /points/);
   // A freed receiver fails at the first checked access on both paths.
-  for (const run of [sizing, bounds, pose, diff(false)]) {
+  for (const run of [sizing, bounds, pose, diff(false), blend(30, 5)]) {
     const result = compare(17, {}, run, f => f.memory.hostServices.freeNativePetConstruction(f.node));
     assert.match(result.error, /freed/);
   }
 });
 
 test("aliased scratch and raw frames take the checked composition code", () => {
-  for (const flag of [false, true]) {
-    const result = compare(21, {}, diff(flag), f => {
+  for (const run of [diff(false), diff(true), blend(40, 9)]) {
+    const result = compare(21, {}, run, f => {
       const alias = createNativeRawFrameStorage(f.scratch, f.node.field150);
       f.frames[1] = alias;
     });

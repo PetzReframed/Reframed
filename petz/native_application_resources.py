@@ -1,5 +1,8 @@
 """Prepare native application resources; no gameplay or per-frame server work."""
 from petz.native_nursery_resources import native_nursery_resource_packet
+from petz.native_kitchen_resources import native_kitchen_resource_packet
+from petz.native_arabia_resources import native_arabia_resource_packet
+from petz.native_back_yard_resources import native_back_yard_resource_packet
 from petz.native_enchanted_box_resources import native_enchanted_box_resource_packet, native_enchanted_box_file_sources
 from petz.native_goto_icon_resources import native_goto_icon_resource_packet
 from dataclasses import asdict
@@ -41,15 +44,30 @@ def breed_flat_clothing_ids(s):
             names.update(m.decode('ascii').lower() for m in re.findall(rb'\\Resource\\Clothes\\([ -~]{1,123}?\.clo)', path.read_bytes(), re.IGNORECASE))
     return ['clothing-' + sha256(name.encode('ascii')).hexdigest()[:16] for name in sorted(names)]
 
+# Bundled scene modules whose host LnZs (Area resources) name the hosts' clothes.
+HOST_SCENES = ('Area/Arabia.env',)
+
+
+def scene_host_clothing_ids(s):
+    """Clothing modules named by the bundled scenes' host LnZs.
+
+    CreateHostCharacter (4b0e20) loads the host with its scene LnZ, whose
+    [Flat Clothing] and [Add Clothing] rows dress it."""
+    names = set()
+    for relative in HOST_SCENES:
+        names.update(m.decode('ascii').lower() for m in re.findall(rb'\\Resource\\Clothes\\([ -~]{1,123}?\.clo)', (s.resource_root / relative).read_bytes(), re.IGNORECASE))
+    return ['clothing-' + sha256(name.encode('ascii')).hexdigest()[:16] for name in sorted(names)]
+
+
 def application_startup_payload(s, *, fonts, breed_ids=None):
  ids=list(s.breeds) if breed_ids is None else list(breed_ids)
  if not ids or len(set(ids))!=len(ids) or any(k not in s.breeds for k in ids):
   raise AssetError('Application bootstrap requires distinct installed breed IDs')
  p={'breeds':[native_startup_resource_packet(s,k) for k in ids],'case':native_case_toy_resource_packet(s),'family':native_family_room_resource_packet(s),'adoption':native_adoption_resource_packet(s)}
- p['nursery']=native_nursery_resource_packet(s);p['enchantedBox']=native_enchanted_box_resource_packet(s)
+ p['nursery']=native_nursery_resource_packet(s);p['kitchen']=native_kitchen_resource_packet(s);p['arabia']=native_arabia_resource_packet(s);p['backYard']=native_back_yard_resource_packet(s);p['enchantedBox']=native_enchanted_box_resource_packet(s)
  p['commands']=[asdict(value) for value in ScriptLibrary(s).specs()]
  p['familyToys']=native_family_room_toy_resource_packet(s);p['adoptionToys']=native_toy_resource_packet(s)
- paths={m['container'] for m in p['case']['modules']};paths.update(['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env']);paths.update(m['container'] for key in ['nursery','enchantedBox'] for m in p[key]['modules']);paths.update(s.breeds[k][1].relative_to(s.resource_root).as_posix() for k in ids)
+ paths={m['container'] for m in p['case']['modules']};paths.update(['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env','Area/Kitchen.env','Area/Arabia.env','Area/Back Yard.env']);paths.update(m['container'] for key in ['nursery','enchantedBox'] for m in p[key]['modules']);paths.update(s.breeds[k][1].relative_to(s.resource_root).as_posix() for k in ids)
  paths.update(m['container'] for key in ['familyToys','adoptionToys'] for m in p[key]['modules'] if m['container'].endswith('.toy'))
  p['sounds']={k:native_sound_resource_packet(s,k) for k in ['common','dog','cat']}
  p['application']=native_state_name_sources(s);p['media']=native_shell_media_sources(s)
@@ -59,10 +77,11 @@ def application_startup_payload(s, *, fonts, breed_ids=None):
    relative=directory+'/'+entry.name
    if relative in paths:p['files'].append({'path':'C:/Petz/Resource/'+relative,'encoded':base64.b64encode((s.resource_root/relative).read_bytes()).decode()})
  p['files'].extend({'path':'C:/Petz/Resource/'+row['relativePath'],'encoded':row['encoded']} for row in native_enchanted_box_file_sources(s))
- for name in ['TranslationKit.txt','TranslationKitUnicode.txt']:
+ # General Options (40b0b0) lists the wallpapers matching \Resource\Wallpaper\logo.bmp.
+ for name in ['TranslationKit.txt','TranslationKitUnicode.txt','Wallpaper/Logo.bmp']:
   p['files'].append({'path':'C:/Petz/Resource/'+name,'encoded':base64.b64encode((s.resource_root/name).read_bytes()).decode()})
  p["gotoIcons"]=native_goto_icon_resource_packet(s)
- p['clothes']=[native_clothing_resource_packet(s,identity) for identity in breed_flat_clothing_ids(s)]
+ p['clothes']=[native_clothing_resource_packet(s,identity) for identity in sorted(set(breed_flat_clothing_ids(s))|set(scene_host_clothing_ids(s)))]
  p["intro"]=native_intro_resource_packet(s)
  p["editor"]=native_editor_resource_packet(s)
  p["suitcase"]=native_case_resource_packet(s);p["mouse"]=native_mouse_resource_packet(s)

@@ -1,3 +1,4 @@
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -12,7 +13,7 @@ import {createNativeAlpoDrawPoint,isNativeAlpoDrawPointTable} from './native-alp
 export function createNativeMouseTarget(world){
  const fail=n=>{throw Error(`Native Mouse target requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;},nil=x=>x===null||x===0;
  const points=createNativeFramePointVirtuals(world),shell=()=>call('getShlGlobals');
- function hosts(){const area=world.global66a820,table=area?.field0;if(table!==NATIVE_AREA_TABLES.root&&table!==NATIVE_AREA_TABLES.crib&&!(isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table)))return call('invokeNativeMouseTargetVirtual',area,table,0xd0);const heap=nativeRuntimeMemoryFor(area);if(!heap)fail('shared Area storage');const views=createNativeHeapRecordViews(heap,heap.owner(area));views.pointers.add(0x680);return views.record(0x680,12);}
+ function hosts(){const area=world.global66a820,table=area?.field0;if(table!==NATIVE_AREA_TABLES.root&&table!==NATIVE_AREA_TABLES.crib&&!(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))))return call('invokeNativeMouseTargetVirtual',area,table,0xd0);const heap=nativeRuntimeMemoryFor(area);if(!heap)fail('shared Area storage');const views=createNativeHeapRecordViews(heap,heap.owner(area));views.pointers.add(0x680);return views.record(0x680,12);}
  function index(){const count=hosts().field4;if(count<=0)return 0;const sample=call('nextRandom');if(!Number.isInteger(sample)||sample<0||sample>32767)fail('MSVCRT rand result');return(sample>>2)%count;}
  function target(actor){const s=actor.execution;if(s.field0!==NATIVE_MOUSE_SPRITE_TABLES.root)fail('canonical Mouse');const heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(new Uint8Array(8)),out=createNativeHeapRecordViews(heap,raw).record(0,8);try{const vector=hosts(),first=shell();let x,y;
   if((nil(first)||!shell().flag2b)&&vector.field4>0&&!shell().flag3ef){

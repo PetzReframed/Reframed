@@ -27,7 +27,7 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{}}){
  return {buffer,roots:ids,presenter};
 }
 
-export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onProgress=()=>{},onImportRequest=null,viewport,frameRate=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
+export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onProgress=()=>{},onImportRequest=null,onHelpRequest=null,viewport,frameRate=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
  const view=container?.ownerDocument?.defaultView;
  if(!view||!browserNativeApplicationWorkerAvailable(view))throw Error('Worker Application requires a cross-origin isolated page with module workers and OffscreenCanvas.');
  if(!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Worker Application requires option storage, a caller-owned AudioContext and a viewport.');
@@ -43,6 +43,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'frameRate':frameRate?.set(data.v);break;
    case 'progress':onProgress(data.v);break;
    case 'importPet':onImportRequest?.();break;
+   case 'help':onHelpRequest?.(data.v);break;
    case 'closeRequest':{const id=data.i;void onCloseRequest?.({id,commands:{fail:reason=>command('failCloseRequest',id,{m:String(reason?.message??reason),n:reason?.name??'Error'})}});break;}
   }
  }});

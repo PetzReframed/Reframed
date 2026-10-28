@@ -13,6 +13,10 @@ import {createNativeSpriteFood} from './native-sprite-food.js';
 import {createNativeSpriteHotC} from './native-sprite-hotc.js';
 import {createNativeSpriteSpray} from './native-sprite-spray.js';
 import {createNativeMusicBox} from './native-music-box.js';
+import {createNativeToySnakeBasket} from './native-toy-snake-basket.js';
+import {createNativeToyGenieLamp} from './native-toy-genie-lamp.js';
+import {createNativeSpriteBask} from './native-sprite-bask.js';
+import {createNativeSpriteShel} from './native-sprite-shel.js';
 export function createNativeFamilyRoomToyInitialization(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Family Room toy initialization requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Family Room toy initialization requires synchronous ${name}.`);return r;};
  function invoke(actor,table,slot,...args){
@@ -27,9 +31,10 @@ export function createNativeFamilyRoomToyInitialization(world){
    if(slot===0x2e0&&kind==='treat')return createNativeSpriteTreatBox(world).treatResources(actor); //module10001110
    if(slot===0x2e0&&kind==='crumb')return createNativeSpriteFood(world).crumbResources(actor); //Cheese module10001110
    if(slot===0x2e0&&kind==='mist')return createNativeSpriteSpray(world).mistResources(actor); //Water Spray Bottle module10001110
-   if(slot===0x2e0){const api=createNativeToyResourceInitialization(world);return kind==='pillow'?api.pillow(actor,table):api.initialize(actor);}
+   if(slot===0x2e0){const api=createNativeToyResourceInitialization(world);return kind==='pillow'||kind==='bask'?api.pillow(actor,table):api.initialize(actor);} //Nest Bed 10001110 shares the pillow modules' filmstrip tables
    if(kind==='musicbox'&&(slot===0x2e4||slot===0x1ac))return createNativeMusicBox(world,invoke).invoke(actor,table,slot,...args); //Music Box 1410, 2130
    if(slot===0x2e4)return properties(actor,table,...args);
+   if((slot===0x2e8||slot===0x1ac)&&kind==='bask')return createNativeSpriteBask(world,invoke).invoke(actor,table,slot,...args); //4933e0, 493730
    if(slot===0x2e8&&kind==='spra')return createNativeSpriteSpray(world).hostStuff(actor); //4a3a30
    if(slot===0x2e8)return kind==='tbox'?createNativeSpriteTreatBox(world).hostStuff(actor):undefined; //4a28b0
    if(slot===0x1ac&&kind==='tbox')return createNativeSpriteTreatBox(world).fixRects(actor,...args); //4a4d50 or the module's height variant
@@ -42,6 +47,10 @@ export function createNativeFamilyRoomToyInitialization(world){
  }
  function properties(actor,table,first,host){
   const kind=nativeFamilyRoomToyKind(table);if(!kind)throw Error('Native Family Room toy properties require canonical module table.');const s=actor.execution;
+  if(kind==='snkb')return createNativeToySnakeBasket(world).properties(actor,first,(index,value)=>invoke(actor,s.field0,0x190,index,value)); //Snake Basket 10001300
+  if(kind==='shel')return createNativeSpriteShel(world).properties(actor,first,(index,value)=>invoke(actor,s.field0,0x190,index,value)); //gem module 10001110
+  if(kind==='bask')return createNativeSpriteBask(world).properties(actor,first,(index,value)=>invoke(actor,s.field0,0x190,index,value)); //Nest Bed 100012e0
+  if(kind==='glmp')return createNativeToyGenieLamp(world).properties(actor,first,(index,value)=>invoke(actor,s.field0,0x190,index,value)); //Genie Lamp 100012e0
   if(kind==='bowl')return createNativeSpriteBowl(world).adjectives(actor,table,first);
   if(kind==='tbox')return createNativeSpriteTreatBox(world).adjectives(actor,first);
   if(kind==='treat')return createNativeSpriteTreatBox(world).treatAdjectives(actor,first);
@@ -51,7 +60,7 @@ export function createNativeFamilyRoomToyInitialization(world){
   if(kind==='spra')return createNativeSpriteSpray(world).adjectives(actor,first);
   if(kind==='mist')return createNativeSpriteSpray(world).mistAdjectives(actor,first);
   if((Number(first)&255)!==0){
-   const fixed=kind==='brush'?[[2,6],[6,5],[7,12]]:kind==='clock'?[[2,8],[6,9],[7,12],[8,100]]:kind==='post'?[[2,23],[6,0],[7,10],[8,100]]:[[2,22],[6,table.module.container==='Toyz/Blue Pillow.toy'?5:0],[7,10],[8,100]];
+   const fixed=kind==='brush'?[[2,6],[6,5],[7,12]]:kind==='clock'?[[2,8],[6,9],[7,12],[8,100]]:kind==='post'?[[2,23],[6,0],[7,10],[8,100]]:[[2,22],[6,table.module.container==='Toyz/Blue Pillow.toy'?5:table.module.container==='Toyz/Blue Tasselled Pillow.toy'?2:0],[7,10],[8,100]];
    for(const [index,value]of fixed)invoke(actor,s.field0,0x190,index,value);
    const random=world.nextRandom;if(typeof random!=='function')throw Error('Native Family Room toy properties require rand.');
    const draws=kind==='brush'?[[8,40,11],[9,55,11],[10,29,5],[19,15,11],[23,15,11],[24,15,11],[26,15,11],[29,90,11],[31,90,11]]:kind==='clock'?[[9,90,11],[10,28,5],[26,15,11]]:kind==='post'?[[9,90,11],[10,28,5],[19,35,11],[23,15,11],[24,55,11],[26,10,11]]:[[9,35,11],[10,30,5],[19,75,11],[23,90,11],[24,15,11],[26,15,11]];

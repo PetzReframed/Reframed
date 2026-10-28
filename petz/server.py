@@ -24,6 +24,7 @@ from petz.native_state_name_resources import native_state_name_sources
 from petz.native_shell_media_resources import native_shell_media_sources
 from petz.native_application_icon_resources import native_application_icon_sources
 from petz.native_application_splash_resources import native_application_splash_sources
+from petz.native_help_resources import HELP_PACKET
 from petz.native_application_ui_resources import native_application_ui_sources
 from petz.native_texture_resources import native_startup_resource_packet
 from petz.native_adoption_resources import native_adoption_resource_packet
@@ -47,6 +48,7 @@ PET_SAMPLES = {"chip": "Chip.pet", "jester": "Jester.pet"}
 STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charset=utf-8"),
           "/": ("index.html", "text/html; charset=utf-8"),
           "/native-application-page.js": ("native-application-page.js", "text/javascript; charset=utf-8"),
+          "/browser-help-viewer.js": ("browser-help-viewer.js", "text/javascript; charset=utf-8"),
           "/app.js": ("app.js", "text/javascript; charset=utf-8"),
           "/browser-file-library.js": ("browser-file-library.js", "text/javascript; charset=utf-8"),
           "/browser-file-backup.js": ("browser-file-backup.js", "text/javascript; charset=utf-8"),
@@ -318,8 +320,38 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-plan-adoption-kit-faceoff.js": ("native-plan-adoption-kit-faceoff.js", "text/javascript; charset=utf-8"),
           "/native-plan-nudged.js": ("native-plan-nudged.js", "text/javascript; charset=utf-8"),
           "/native-plan-capture-sprite.js": ("native-plan-capture-sprite.js", "text/javascript; charset=utf-8"),
+          "/native-utility-sprite-tables.js": ("native-utility-sprite-tables.js", "text/javascript; charset=utf-8"),
+          "/native-kitchen-cabinet.js": ("native-kitchen-cabinet.js", "text/javascript; charset=utf-8"),
+          "/native-kitchen-resource-inventory.js": ("native-kitchen-resource-inventory.js", "text/javascript; charset=utf-8"),
+          "/native-kitchen-resources.js": ("native-kitchen-resources.js", "text/javascript; charset=utf-8"),
+          "/native-scene-area-virtuals.js": ("native-scene-area-virtuals.js", "text/javascript; charset=utf-8"),
+          "/native-kitchen-lifecycle.js": ("native-kitchen-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/native-kitchen-initialization.js": ("native-kitchen-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-kitchen-prop-tables.js": ("native-kitchen-prop-tables.js", "text/javascript; charset=utf-8"),
+          "/native-kitchen-construction.js": ("native-kitchen-construction.js", "text/javascript; charset=utf-8"),
+          "/native-scene-area-tables.js": ("native-scene-area-tables.js", "text/javascript; charset=utf-8"),
+          "/native-arabia-resource-inventory.js": ("native-arabia-resource-inventory.js", "text/javascript; charset=utf-8"),
+          "/native-arabia-resources.js": ("native-arabia-resources.js", "text/javascript; charset=utf-8"),
+          "/native-arabia-construction.js": ("native-arabia-construction.js", "text/javascript; charset=utf-8"),
+          "/native-arabia-initialization.js": ("native-arabia-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-arabia-vase-lid.js": ("native-arabia-vase-lid.js", "text/javascript; charset=utf-8"),
+          "/native-arabia-lifecycle.js": ("native-arabia-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/native-back-yard-resource-inventory.js": ("native-back-yard-resource-inventory.js", "text/javascript; charset=utf-8"),
+          "/native-back-yard-resources.js": ("native-back-yard-resources.js", "text/javascript; charset=utf-8"),
+          "/native-back-yard-construction.js": ("native-back-yard-construction.js", "text/javascript; charset=utf-8"),
+          "/native-back-yard-initialization.js": ("native-back-yard-initialization.js", "text/javascript; charset=utf-8"),
+          "/native-back-yard-behavior.js": ("native-back-yard-behavior.js", "text/javascript; charset=utf-8"),
+          "/native-back-yard-props.js": ("native-back-yard-props.js", "text/javascript; charset=utf-8"),
+          "/native-back-yard-lifecycle.js": ("native-back-yard-lifecycle.js", "text/javascript; charset=utf-8"),
+          "/native-host-character.js": ("native-host-character.js", "text/javascript; charset=utf-8"),
+          "/native-toy-snake-basket.js": ("native-toy-snake-basket.js", "text/javascript; charset=utf-8"),
+          "/native-toy-genie-lamp.js": ("native-toy-genie-lamp.js", "text/javascript; charset=utf-8"),
+          "/native-sprite-bask.js": ("native-sprite-bask.js", "text/javascript; charset=utf-8"),
+          "/native-sprite-shel.js": ("native-sprite-shel.js", "text/javascript; charset=utf-8"),
           "/native-general-options.js": ("native-general-options.js", "text/javascript; charset=utf-8"),
+          "/native-about-dialogs.js": ("native-about-dialogs.js", "text/javascript; charset=utf-8"),
           "/native-screen-saver-options.js": ("native-screen-saver-options.js", "text/javascript; charset=utf-8"),
+          "/browser-windows-shell-platform.js": ("browser-windows-shell-platform.js", "text/javascript; charset=utf-8"),
           "/native-personality-peer-departure.js": ("native-personality-peer-departure.js", "text/javascript; charset=utf-8"),
           "/native-relationship-identity-rows.js": ("native-relationship-identity-rows.js", "text/javascript; charset=utf-8"),
           "/native-plan-hairball.js": ("native-plan-hairball.js", "text/javascript; charset=utf-8"),
@@ -797,6 +829,8 @@ STATIC = {"/ui-availability.js": ("ui-availability.js", "text/javascript; charse
           "/native-nursery-pet-transfer.js": ("native-nursery-pet-transfer.js", "text/javascript; charset=utf-8"),
           "/native-nursery-destruction.js": ("native-nursery-destruction.js", "text/javascript; charset=utf-8"),
           "/native-nursery-props.js": ("native-nursery-props.js", "text/javascript; charset=utf-8"),
+          "/native-kitchen-props.js": ("native-kitchen-props.js", "text/javascript; charset=utf-8"),
+          "/native-kitchen-prop-phases.js": ("native-kitchen-prop-phases.js", "text/javascript; charset=utf-8"),
           "/native-nursery-prop-construction.js": ("native-nursery-prop-construction.js", "text/javascript; charset=utf-8"),
           "/native-nursery-resource-inventory.js": ("native-nursery-resource-inventory.js", "text/javascript; charset=utf-8"),
           "/native-family-room-toy-resources.js": ("native-family-room-toy-resources.js", "text/javascript; charset=utf-8"),
@@ -1418,6 +1452,7 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                 font_packet_path: Path = ASSET_ROOT / "native-fonts.json",
                 application_bundle_root: Path | None = None, runtime_config: dict | None = None) -> type[BaseHTTPRequestHandler]:
     application_bundle_root = application_bundle_root or font_packet_path.parent / "native-application"
+    help_packet = font_packet_path.parent / HELP_PACKET
     runtime_config = load_runtime_config() if runtime_config is None else runtime_config
     scripts = ScriptLibrary(store)
     sounds = SoundLibrary(store, audio_root)
@@ -1619,6 +1654,13 @@ def handler_for(store: AssetStore, audio_root: Path = AUDIO_ROOT,
                     if not path.is_file():
                         raise AssetError("Native application resources are missing; run python -m petz.native_application_bundle")
                     self.send_data(200, path.read_bytes(), "application/octet-stream" if name.endswith(".bin") else "application/json")
+                elif parsed.path == "/api/native-help":
+                    # Help > Help...: the help viewer's packet, converted from the imported Petz5.hlp/Petz5.cnt.
+                    if parsed.query:
+                        raise RequestError("Native help does not accept query parameters")
+                    if not help_packet.is_file():
+                        raise AssetError("Help is not imported; run python -m petz.import_assets --game-dir PATH --help-only")
+                    self.send_data(200, help_packet.read_bytes(), "application/json")
                 elif parsed.path == "/api/native-palette-sources":
                     if parsed.query:
                         raise RequestError("Native palette sources do not accept query parameters")

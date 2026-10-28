@@ -33,14 +33,19 @@ PET = """R=>{const {world,manager}=R.owners,area=world.global66a820,name=b=>Stri
 AREA = "R=>{const b=R.owners.world.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}"
 SNAPSHOT = "()=>{const s=entryModule.applicationSession.snapshot();return{phase:s.phase,tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
 # Button rectangles: Sprite_Adpt 0x3c60+i*16 (Go To is button 3), Sprite_Case 0x3c74+i*16 (Go To is button 3).
-BUTTON = """(R,C,G,[global,offset])=>{const {world,heap,windows}=R.owners,actor=world[global],shell=world.getShlGlobals(),b=heap.bytes(actor,offset,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();
- return{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight};}"""
+# avoid: an optional [left,top,right,bottom] client rectangle the press must stay out of;
+# the press then takes the middle of the largest part of the button outside it (null if none).
+BUTTON = """(R,C,G,[global,offset,avoid])=>{const {world,heap,windows}=R.owners,actor=world[global],shell=world.getShlGlobals(),b=heap.bytes(actor,offset,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();
+ let [l,t,rt,bt]=[0,4,8,12].map(o=>d.getInt32(o,true));
+ if(avoid&&l<avoid[2]&&rt>avoid[0]&&t<avoid[3]&&bt>avoid[1]){const parts=[[l,t,Math.min(rt,avoid[0]),bt],[Math.max(l,avoid[2]),t,rt,bt],[l,t,rt,Math.min(bt,avoid[1])],[l,Math.max(t,avoid[3]),rt,bt]].filter(p=>p[2]-p[0]>=2&&p[3]-p[1]>=2).sort((a,c)=>(c[2]-c[0])*(c[3]-c[1])-(a[2]-a[0])*(a[3]-a[1]));if(!parts.length)return null;[l,t,rt,bt]=parts[0];}
+ return{x:r.left+(l+rt)/2*r.width/client.clientWidth,y:r.top+(t+bt)/2*r.height/client.clientHeight,rect:[l,t,rt,bt]};}"""
 SLOTS = "R=>{const s=R.owners.world.global66aacc.execution;return[s.field3ce4.fieldc!==null,s.field3cf4.fieldc!==null];}"
 ROWS = "()=>[...document.querySelectorAll('[data-native-track-popup] [role=menuitem]')].map(e=>({text:e.textContent,disabled:e.disabled,id:e.dataset.commandId??null}))"
 
 
-def press(page, poll, tick, global_name, offset):
-    point = native(page, BUTTON, [global_name, offset])
+def press(page, poll, tick, global_name, offset, avoid=None):
+    point = native(page, BUTTON, [global_name, offset, avoid])
+    if point is None: raise AssertionError({'button': hex(offset), 'avoid': avoid, 'reason': 'the whole button lies inside the rectangle to avoid'})
     page.mouse.move(point['x'], point['y']); page.mouse.down()
     poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 2)
     page.mouse.up()
@@ -56,8 +61,8 @@ def arrive(page, poll, tick, destination):
     poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 20)
 
 
-def travel(page, poll, tick, global_name, offset, destination):
-    press(page, poll, tick, global_name, offset)
+def travel(page, poll, tick, global_name, offset, destination, avoid=None):
+    press(page, poll, tick, global_name, offset, avoid)
     poll("()=>document.querySelector('[data-native-track-popup=true]')!==null")
     rows = page.evaluate(ROWS)
     held = native(page, "R=>R.owners.world.getShlGlobals().flag554")
@@ -142,13 +147,13 @@ def run(browser, origin, runtime, with_pet=False):
         out['slotPetsAfter'] = native(page, SLOTS)
         assert out['slotPetsAfter'] == [False, False], out   # KillPetz 4de2b0 on Adoption Center exit
         first = out['toFamilyRoom']['rows']
-        assert [r['text'] for r in first] == ['Adoption Center', 'Family Room', 'Editor', 'Custom Scenes', 'Desktop', 'www.petz.com', 'Petz Publisher', 'Exit'], first
+        assert [r['text'] for r in first] == ['Adoption Center', 'Back Yard', 'Family Room', 'Kitchen', 'Arabia', 'Editor', 'Custom Scenes', 'Desktop', 'www.petz.com', 'Petz Publisher', 'Exit'], first
         assert first[0]['disabled'] and not first[1]['disabled'], first
         assert out['toFamilyRoom']['shell554WhileOpen'] == 1 and out['toFamilyRoom']['shell554After'] == 0, out
         out['toAdoptionCenter'] = travel(page, poll, tick, 'global66ab54', 0x3ca4, 'Adoption Center')
         back = out['toAdoptionCenter']['rows']
         assert [r['text'] for r in back] == [r['text'] for r in first], back
-        assert back[1]['disabled'] and not back[0]['disabled'], back
+        assert back[2]['disabled'] and not back[0]['disabled'], back
         # With no adopted pets, a Case slot button goes to the Adoption Center (4e17a0 -> 4ceb10).
         out['toFamilyRoomAgain'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room')
         assert native(page, "R=>R.owners.world.global66aa04") == 0

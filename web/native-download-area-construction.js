@@ -5,6 +5,7 @@ import { createNativeReferenceLink, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './
 import { assignNativeAdoptionReference } from './native-adoption-sprite-construction.js';
 import {isNativeFamilyRoomBannerTable,isNativeFamilyRoomDownloadTable} from './native-family-room-construction.js';
 import {isNativeEditorBannerTable,isNativeEditorDownloadTable} from './native-editor-area-construction.js';
+import {isNativeSceneBannerTable,isNativeSceneDownloadTable} from './native-scene-area-tables.js';
 
 // DownloadArea4afae0..4afc39; embedded SoundAble48b9b0 and XDownload463560.
 // ENV Area_Adpt10002610..100026fd, also inlined by its GetSprite export.
@@ -15,8 +16,8 @@ export const NATIVE_DOWNLOAD_AREA_TABLES = Object.freeze({
 });
 const environments = new WeakMap(), knownRoots = new WeakSet(), knownBanners = new WeakSet(), knownDownloads = new WeakSet();
 export const isNativeAdoptionAreaTable = value => knownRoots.has(value);
-export const isNativeDownloadAreaBannerTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.banner || knownBanners.has(value) || isNativeFamilyRoomBannerTable(value) || isNativeEditorBannerTable(value) || isNativeNurseryBannerTable(value);
-export const isNativeDownloadAreaDownloadTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.download || knownDownloads.has(value) || isNativeFamilyRoomDownloadTable(value) || isNativeEditorDownloadTable(value) || isNativeNurseryDownloadTable(value);
+export const isNativeDownloadAreaBannerTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.banner || knownBanners.has(value) || isNativeFamilyRoomBannerTable(value) || isNativeEditorBannerTable(value) || isNativeNurseryBannerTable(value) || isNativeSceneBannerTable(value);
+export const isNativeDownloadAreaDownloadTable = value => value === NATIVE_DOWNLOAD_AREA_TABLES.download || knownDownloads.has(value) || isNativeFamilyRoomDownloadTable(value) || isNativeEditorDownloadTable(value) || isNativeNurseryDownloadTable(value) || isNativeSceneDownloadTable(value);
 export function nativeAdoptionAreaTables(module) {
     if (module?.container !== 'Area/Adoption Center.env' || module?.sha256 !== '45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6') (()=>{throw Error('Native Adoption Area requires verified module.');})();
     let tables = environments.get(module);

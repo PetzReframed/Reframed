@@ -1,3 +1,4 @@
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -8,7 +9,7 @@ import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js'
 // to the supplied dynamic receiver and remains explicit for foreign tables.
 export function createNativeAreaPermissions(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Area permissions require ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Area permissions require synchronous ${name}.`);return r;};
- const known=t=>isNativeAdoptionAreaTable(t)||(isNativeFamilyRoomAreaTable(t)||isNativeNurseryAreaTable(t))||[0x5b590c,0x5b7c54,0x5b5a7c].includes(t?.address);
+ const known=t=>isNativeAdoptionAreaTable(t)||(isNativeFamilyRoomAreaTable(t)||(isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t)))||[0x5b590c,0x5b7c54,0x5b5a7c].includes(t?.address);
  function invoke(area,table,slot,index){
   // Area+ec4b2670..4b2673: base/Crib/Download/Adoption/Family Room Areas do not
   // permit wall climbing. Other ENV overrides retain their own dispatch.

@@ -1,3 +1,4 @@
+import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {isNativeEnchantedBoxBehaviorTable} from './native-enchanted-box-behavior-registration.js';
 import {createNativeEnchantedBoxGoalFilter} from './native-enchanted-box-goal-filter.js';
@@ -62,6 +63,7 @@ import {createNativeGoalPlayFetchFilter} from './native-goal-play-fetch-filter.j
 import {createNativeGoalPlaySpriteFilter} from './native-goal-play-sprite-filter.js';
 import {createNativeGoalPropUsedFilter} from './native-goal-prop-used-filter.js';
 import {createNativeGoalPushWithNoseFilter} from './native-goal-push-with-nose-filter.js';
+import {createNativeBackYardBehavior,isNativeBackYardBehaviorTable} from './native-back-yard-behavior.js';
 
 // Original descriptor+c wrappers around Pet+810. Store lists retain ordering
 // around the live descriptor ID read; offsets address the40-byte local frame.
@@ -94,7 +96,7 @@ export function createNativeGoalCandidateFilters(world){
  function child(actor,table,slot,...args){
   if(world.invokeNativeGoalCandidateOwnerVirtual!==undefined)return call('invokeNativeGoalCandidateOwnerVirtual',actor,table,slot,...args);
   // Empty UtilitySprite5bbe20 inherits IsCat/IsDog4b2670 (xor al,al;ret).
-  if(table?.address===0x5bbe20&&(slot===0x14||slot===0x18))return 0;
+  if((table?.address===0x5bbe20||isNativeUtilitySpriteSubclass(table))&&(slot===0x14||slot===0x18))return 0;
   if(table===NATIVE_CURSOR_TABLES.root&&slot===0x14)return 0; //original4b2670 IsCat
   if(known(table)){
    if(slot===0x47c)return createNativePetGoalPause(world).child(actor,table,slot,...args);
@@ -206,6 +208,7 @@ export function createNativeGoalCandidateFilters(world){
   if(slot===0xc&&table?.address===0x5be9fc)return createNativeGoalWatchCloudsFilter(world).filter(descriptor,...args);
   if(slot===0xc&&isNativeFamilyRoomBehaviorTable(table))return createNativeFamilyRoomWatchFireFilter(world).filter(descriptor,...args);
   if(slot===0xc&&table?.address===0x5bea10)return createNativeGoalWatchFilter(world).filter(descriptor,...args);
+  if(slot===0xc&&isNativeBackYardBehaviorTable(table))return createNativeBackYardBehavior(world).filter(descriptor,...args); //Back Yard GoalDistantDogBarking 100011f0
   if(typeof world.invokeUnknownNativeGoalCandidateDescriptorVirtual!=='function')fail(`invokeUnknownNativeGoalCandidateDescriptorVirtual (slot0x${slot.toString(16)}, table ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
   return call('invokeUnknownNativeGoalCandidateDescriptorVirtual',descriptor,table,slot,...args);
  }

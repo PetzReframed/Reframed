@@ -23,7 +23,23 @@ def replace_once(source, old, new):
     return source.replace(old, new, 1)
 
 
+def strip_draw_spans(source):
+    # The validated-span path (native-draw-spans.js) is a separate function and
+    # one entry branch; its equivalence to the checked body is gated by
+    # tests/native-ballz-draw-spans.test.mjs. Removing it leaves the native body.
+    for text in ("import {NATIVE_TEXTURE_VTABLE} from './native-texture-images.js';\n",
+                 "import {nativeDrawRecordSpan,spanInt,spanSetInt,spanPointer} from './native-draw-spans.js';\n",
+                 "   const P=nativeDrawRecordSpan(pen,64),S=nativeDrawRecordSpan(surface,0x20),Out=nativeDrawRecordSpan(stack,0x24);\n   if(P&&S&&Out){const result=prepareSpans(surface,pen,size,outStride,output,P,S,Out);memory.releaseStackStorage(stack);return result;}\n"):
+        source = replace_once(source, text, '')
+    start = source.index(" const FIELD={0:'field0',4:'field4',8:'field8',0xc:'fieldc'};\n")
+    end = source.index(' function prepare(surface,pen,size,outStride){')
+    if source.count(' function prepareSpans(', start, end) != 1:
+        raise ValueError('Comparison source anchor changed: prepareSpans')
+    return source[:start] + source[end:]
+
+
 def baseline_circle(source):
+    source = strip_draw_spans(source)
     source = replace_once(source, '// Private layout adapters only; native values and pointer targets stay live.\n// Exact owner identity separates replacement allocations and automatic frames.\nconst recordAdapters=new WeakMap();\n', '')
     start = source.index(' const record=')
     end = source.index('\n', start)
@@ -33,9 +49,9 @@ def baseline_circle(source):
 def instrument_fixture(source):
     source="import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';\n"+source
     source=replace_once(source,' const runtime=await createBrowserNativeApplication(', " const filesystem=createBrowserRuntimeFilesystem({files:payload.files.map(f=>({path:f.path,bytes:Uint8Array.from(atob(f.encoded),c=>c.charCodeAt(0)),stat:f.stat})),directories:['C:/Petz','C:/Petz/Skinz','C:/Petz/Adopted Petz','C:/Petz/Resource/Clothes'],currentDirectory:'C:/Petz'});\n const runtime=await createBrowserNativeApplication(")
-    source=replace_once(source,'{payload,container,optionStorage:','{payload,container,filesystem,optionStorage:')
+    source=replace_once(source,'{payload,container,optionStorage,','{payload,container,filesystem,optionStorage,')
     source = replace_once(source, ' const runtime=await createBrowserNativeApplication(', ' let comparisonTick=0,comparisonClockReads=0;const comparison={rngCalls:0,rngHash:2166136261,petUpdates:0,circleCalls:0,frames:[]};\n const runtime=await createBrowserNativeApplication(')
-    source = replace_once(source, "storageNamespace:'application-startup',audioContext:new AudioContext()", "storageNamespace:'application-startup',audioContext:new AudioContext(),unixMilliseconds:()=>1793000000000+comparisonTick*50,monotonicMilliseconds:()=>1000+50*comparisonClockReads++")
+    source = replace_once(source, "storageNamespace:'application-startup',audioContext:audioContext??new AudioContext()", "storageNamespace:'application-startup',audioContext:audioContext??new AudioContext(),unixMilliseconds:()=>1793000000000+comparisonTick*50,monotonicMilliseconds:()=>1000+50*comparisonClockReads++")
     source = replace_once(source, 'const scriptResets=[]', "for(const [index,name]of ['nextRandom','nextNativeLnzSectionRandom','srand','seedNativeLnzSectionRandom'].entries()){const original=world[name];world[name]=function(...args){const value=original.apply(this,args);comparison.rngCalls++;for(const item of[index,...args,value??0])comparison.rngHash=Math.imul(comparison.rngHash^(item|0),16777619)>>>0;return value;};}\nconst update=world.dispatchWorldSpriteUpdateTask;world.dispatchWorldSpriteUpdateTask=function*(actor,host,slot,...args){const result=yield* update.call(this,actor,host,slot,...args);if(slot===8&&(actor.execution.field3694&65535)===3004&&!(actor.execution.field39a8&0x200))comparison.petUpdates++;return result;};\nconst scriptResets=[]")
     source = replace_once(source, 'const began=performance.now();yield*', 'const began=performance.now();comparisonTick++;yield*')
     source = replace_once(source, 'updateDurationsMilliseconds.push(performance.now()-began);updates++;', "updateDurationsMilliseconds.push(performance.now()-began);comparison.circleCalls=window.__circleTextureCalls??0;comparison.frames.push({petUpdates:comparison.petUpdates,circleCalls:comparison.circleCalls,display:displaySnapshot(),rngCalls:comparison.rngCalls,rngHash:comparison.rngHash,tick:world.getShlGlobals().field368,actors:actorTableCensus(),publications});updates++;")

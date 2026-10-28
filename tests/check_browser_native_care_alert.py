@@ -7,17 +7,23 @@ the call the Go To menu makes, because Adopt Now always ends in the Family Room.
 Round three's Adopt Now then reaches 40fef0 with three adopted pets, so the
 alert opens before naming. The check requires its count text, the three names,
 the closed-up empty rows, painted portraits, and that Cancel adopts nothing;
-the next alert's Proceed leads to the naming dialog and a fourth durable pet."""
-import json, threading, time
+the next alert's Proceed leads to the naming dialog and a fourth durable pet.
+The page runs in the main-thread runtime by default; --runtime worker uses the
+worker runtime (native state is read where the Application runs)."""
+import argparse, json, threading, time
 from playwright.sync_api import sync_playwright
 from petz.import_assets import load_project_assets
 from petz.server import handler_for, PetzHTTPServer
+from tests.native_application_context import native
+from tests.check_browser_native_goto import AREA, BUTTON
 
-WORLD = 'entryModule.applicationSession.runtime.owners.world'
 NAMES = ['Alpha', 'Bravo', 'Charlie', 'Delta']
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('--runtime', choices=['worker', 'main'], default='main')
+    args = parser.parse_args()
     base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
 
     class Handler(base):
@@ -30,19 +36,19 @@ def main():
         with sync_playwright() as p:
             browser = p.chromium.launch(channel='msedge', headless=True)
             try:
-                print(json.dumps(run(browser, origin)), flush=True)
+                print(json.dumps(run(browser, origin, args.runtime)), flush=True)
             finally:
                 browser.close()
     finally:
         server.shutdown(); server.server_close()
 
 
-def run(browser, origin):
+def run(browser, origin, runtime):
     context = browser.new_context(viewport={'width': 1200, 'height': 900})
     page = context.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
-    page.goto(origin + '/?runtime=main')
+    page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
     page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
     snapshot = "()=>{const s=entryModule.applicationSession.snapshot();return{tick:s.application?.tick??null,error:s.error?(s.error.stack??String(s.error)):null};}"
 
@@ -64,23 +70,26 @@ def run(browser, origin):
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + ticks)
 
     def area():
-        return page.evaluate(f"()=>{{const b={WORLD}.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)));}}")
+        return native(page, AREA)
 
     def press(index):
-        point = page.evaluate(f"""i=>{{const {{world,heap,windows}}=entryModule.applicationSession.runtime.owners,a=world.global66aacc,s=world.getShlGlobals(),b=heap.bytes(a,0x3c60+i*16,16),d=new DataView(b.buffer,b.byteOffset,16),c=windows.clientElement(s.field540),r=c.getBoundingClientRect();return{{x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/c.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/c.clientHeight}};}}""", index)
+        point = native(page, BUTTON, ['global66aacc', 0x3c60 + index * 16])
         page.mouse.move(point['x'], point['y']); page.mouse.down()
         wait(2)
         page.mouse.up()
 
     def fill(slots):
         for _ in range(slots):
-            free = page.evaluate(f"()=>{{const s={WORLD}.global66aacc.execution;return[0,1].find(i=>s['field'+(0x3cf0+i*16).toString(16)]===null)??-1;}}")
+            free = native(page, "R=>{const s=R.owners.world.global66aacc.execution;return[0,1].find(i=>s['field'+(0x3cf0+i*16).toString(16)]===null)??-1;}")
             if free < 0:
                 break
             press(free)
             poll("()=>document.querySelector('[data-native-popup=true]')!==null")
             page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
-            poll(f"i=>{WORLD}.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)]!==null", free)
+            until = time.monotonic() + 120
+            while native(page, "(R,C,G,i)=>R.owners.world.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)]===null", free):
+                assert time.monotonic() < until, 'no pet arrived in slot ' + str(free)
+                page.wait_for_timeout(100)
         wait(40)
 
     def adopt(names, alert=None):
@@ -116,7 +125,8 @@ def run(browser, origin):
                 continue
             if alert and alerts and not adopted and not page.locator('[role=dialog]').count() and area() == 'Adoption Center':
                 # Cancel adopted nothing and kept the Adoption Center; Adopt Now again.
-                wait(4)
+                # A worker's alert reaches the page late and stops ticks, so a dialog also ends the wait.
+                poll("t=>entryModule.applicationSession.snapshot().application.tick>=t||document.querySelector('[role=dialog]')!==null", tick() + 4)
                 if area() == 'Adoption Center' and not page.locator('[role=dialog]').count():
                     press(2)
             page.wait_for_timeout(100)
@@ -124,9 +134,12 @@ def run(browser, origin):
         return adopted, alerts
 
     def adoption_center():
-        page.evaluate(f"""async()=>{{const {{createNativeOberonInitialization}}=await import('/native-oberon-initialization.js'),w={WORLD};
-            createNativeOberonInitialization(w).request(w.global66a810,Uint8Array.from([...'Adoption Center\\0'].map(c=>c.charCodeAt(0))));}}""")
-        poll(f"()=>{{const b={WORLD}.global66a820.field32a;return String.fromCharCode(...b.slice(0,b.indexOf(0)))==='Adoption Center';}}")
+        native(page, """async R=>{const {createNativeOberonInitialization}=await import('/native-oberon-initialization.js'),w=R.owners.world;
+            createNativeOberonInitialization(w).request(w.global66a810,Uint8Array.from([...'Adoption Center\\0'].map(c=>c.charCodeAt(0))));return true;}""")
+        until = time.monotonic() + 120
+        while area() != 'Adoption Center':
+            assert time.monotonic() < until, area()
+            page.wait_for_timeout(100)
         wait(20)
 
     def inspect(page):
@@ -137,7 +150,7 @@ def run(browser, origin):
             return{title:d.getAttribute('aria-label'),count:c(1160).textContent,names:[1150,1151,1152].map(id=>c(id).textContent),
               shownCells:[1150,1151,1152,1153,1154,1155,1156,1157,1158].filter(shown),shownTexts:[1161,1162,1163,1166,1167].filter(shown),
               cells:[1150,1151,1152].map(id=>{const [l,t,w,h]=rect(id),sx=w/99,sy=h/8;return[l+11*sx+2,t-55*sy+2,77*sx-4,55*sy-4];}),buttons:[1,2].map(id=>rect(id)),height:d.getBoundingClientRect().height};}""")
-        canvas = page.evaluate("""cells=>{const d=[...document.querySelectorAll('[role=dialog][data-native-dialog-id="177"]')].at(-1),k=d.querySelector('canvas'),x=k.getContext('2d'),b=d.getBoundingClientRect(),o=k.getBoundingClientRect();
+        canvas = page.evaluate("""cells=>{const d=[...document.querySelectorAll('[role=dialog][data-native-dialog-id="177"]')].at(-1),k=d.querySelector('canvas'),copy=document.createElement('canvas'),x=copy.getContext('2d'),b=d.getBoundingClientRect(),o=k.getBoundingClientRect();copy.width=k.width;copy.height=k.height;x.drawImage(k,0,0);
             return cells.map(([l,t,w,h])=>{const p=x.getImageData(Math.round(l-(o.left-b.left)),Math.round(t-(o.top-b.top)),Math.max(1,Math.round(w)),Math.max(1,Math.round(h))).data,colors=new Set();for(let i=0;i<p.length;i+=4)colors.add((p[i]<<16)|(p[i+1]<<8)|p[i+2]);return colors.size;});}""", details['cells'])
         details['portraitColors'] = canvas
         return details
@@ -146,11 +159,11 @@ def run(browser, origin):
     assert area() == 'Adoption Center'
     fill(2)
     first, _ = adopt(NAMES[:2])
-    assert page.evaluate(f"()=>{WORLD}.global66aa04") == len(first) == 2, first
+    assert native(page, "R=>R.owners.world.global66aa04") == len(first) == 2, first
     adoption_center()
     fill(1)
     second, _ = adopt(NAMES[2:3])
-    assert page.evaluate(f"()=>{WORLD}.global66aa04") == 3 and second == ['Charlie'], second
+    assert native(page, "R=>R.owners.world.global66aa04") == 3 and second == ['Charlie'], second
     adoption_center()
     fill(1)
     decisions = []
@@ -171,7 +184,7 @@ def run(browser, origin):
     assert details['shownCells'] == [1150, 1151, 1152] and details['shownTexts'] == [1161, 1166], details
     assert all(colors > 8 for colors in details['portraitColors']), details
     assert decisions[0] == '2' and '1' in decisions and third == ['Delta'], (decisions, third)
-    assert page.evaluate(f"()=>{WORLD}.global66aa04") == 4
+    assert native(page, "R=>R.owners.world.global66aa04") == 4
     wait(20)
     heads = page.evaluate("async()=>{const {openBrowserNativePetStorage}=await import('/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}")
     assert heads == sorted(n + '.pet' for n in NAMES), heads

@@ -37,6 +37,9 @@ class PickupStateEvidence(unittest.TestCase):
         self.assertEqual(struct.unpack('<III', exe.get_data(0x5bdf3c - 0x400000, 12)), (0x575850, 0x4fb880, 0x4fb800))
         self.assertEqual(exe.get_data(0x4fb8e0 - 0x400000, 5), bytes.fromhex('6809020000'))
         self.assertEqual(exe.get_data(0x4fb90f - 0x400000, 4), bytes.fromhex('8d4c2410'))
+        # A non-pet target's own +274(pet) after the attachment: each built toy's class body
+        # (tests/test_native_toy_shared_bodies.py pins them for the ball, chew, disc, doll, Plush and 3D modules).
+        self.assertEqual(exe.get_data(0x4fba02 - 0x400000, 15), bytes.fromhex('8b8e1c4b0000568b11ff9274020000'))
 
     def test_canonical_pet_and_all32_breed_dependencies(self):
         root = Path(os.environ['PETZ_GAME_DIR'])

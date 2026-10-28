@@ -1,3 +1,6 @@
+import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {isNativeFootprintTable} from './native-footprint.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeNurseryLifecycle} from './native-nursery-lifecycle.js';
@@ -65,7 +68,7 @@ export function createNativeAreaActivation(world){
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address),toy=isNativeEnchantedBoxTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
   if(mouse&&slot===0x468&&world.invokeNativeAreaActivationVirtual===undefined){const h=heap(receiver);return createNativeMouseAreaExit(world).exit(createNativeActorStorage(h,h.owner(receiver),'alpo'));}
-  const actor=table===NATIVE_CURSOR_TABLES.root||mouse||table===NATIVE_CASE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||toy||isNativeLairTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||table?.address===0x5bbe20||isNativeFootprintTable(table); //footprints share 4098f0/4b2670/4206c0
+  const actor=table===NATIVE_CURSOR_TABLES.root||mouse||table===NATIVE_CASE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||toy||isNativeLairTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||table?.address===0x5bbe20||isNativeUtilitySpriteSubclass(table)||isNativeFootprintTable(table); //footprints share 4098f0/4b2670/4206c0
   if(actor){
    if(slot===0x1b0&&nativeFamilyRoomToyKind(table)==='musicbox'){const h=heap(receiver),actor=createNativeActorStorage(h,h.owner(receiver),'alpo');return createNativeMusicBox(world,createNativeToyUpdateVirtuals(world)).invoke(actor,table,slot);} //Music Box 1290 stops its song
    if(slot===0x1b0)return; //4098f0 or Enchanted Box1340 bare RET.
@@ -75,10 +78,11 @@ export function createNativeAreaActivation(world){
    if(slot===0x18c)return receiver[`field${(0x3ac4+(args[0]|0)*4).toString(16)}`];
   }
   const family=isNativeFamilyRoomAreaTable(table),nursery=isNativeNurseryAreaTable(table);
+  if(isNativeSceneAreaTable(table)&&[0x3c,0x40,0x54,0x70,0x74,0x78,0x7c,0x84,0x8c,0x90].includes(slot))return createNativeSceneAreaVirtuals(world).invoke(receiver,table,slot,...args);
   if(nursery&&[0x3c,0x40,0x54,0x70,0x74,0x78,0x7c,0x80,0x84,0x8c,0x90].includes(slot))return createNativeNurseryLifecycle(world).invoke(receiver,table,slot,...args);
   if(family&&[0x3c,0x40,0x54,0x70,0x74,0x78,0x7c,0x84,0x8c,0x90].includes(slot))return createNativeFamilyRoomLifecycle(world).invoke(receiver,table,slot,...args);
   if(isNativeAdoptionAreaTable(table)&&[0x3c,0x40,0x54,0x70,0x74,0x78,0x7c,0x8c,0x90].includes(slot))return createNativeAdoptionAreaLifecycle(world).invoke(receiver,table,slot,...args);
-  const download=family||nursery||table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table);
+  const download=family||nursery||isNativeSceneAreaTable(table)||table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table);
   if(download&&slot===0x9c)return loadBitmaps(receiver);
   if(download&&slot===0x58)return placeWindow(receiver,args[0]);
   if(download&&slot===0x108)return showWindow();
@@ -177,7 +181,7 @@ export function createNativeAreaActivation(world){
  //the live current scene and invokes208 on every borrowed actor in order.
  function finalizeActor(actor){
   const table=actor.execution.field0;
-  if(isNativeAlpoDrawPointTable(table))return createNativeAlpoDrawPoint(actor,world).clip();
+  if(isNativeAlpoDrawPointTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root)return createNativeAlpoDrawPoint(actor,world).clip(); //the on-screen tips Banner (Area::RunUpdate moves it into the current scene) keeps Alpo Clip 4a83a0
   return call('invokeNativeAreaActivationVirtual',actor.execution,table,0x208);
  }
  function finalize(manager){

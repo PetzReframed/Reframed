@@ -112,7 +112,8 @@ async function soak(context,species,batch,updates){
    let x=(cs.field3ce4+cs.field3cec)>>1;const y=(cs.field3ce8+cs.field3cf0)>>1;
    mouse(x,y,1);await frame();
    const dir=row<Math.imul(cs.field3dfc,cs.field3de4)?-1:1;
-   // Long strokes: the knob is grabbed within 60 pixels of the cursor.
+   // Long strokes: the knob is grabbed within 60 pixels of the cursor. Fewer updates give a pet in front
+   // of the Case less chance to take the click, which releases the knob (4e17a0); see the Case inventory test.
    for(let n=0;n<8&&visible(row)<0;n++){x+=dir*40;mouse(x,y,1);await frame();}
    mouse(x,y,0);await frame();mouse(x,y,0);await frame();
    assert.ok(visible(row)>=0,`the slider reveals Case row ${row} (scroll ${cs.field3de4}/${cs.field3e40}, rows ${cs.field3dcc})`);
@@ -140,7 +141,7 @@ async function soak(context,species,batch,updates){
   if(!failure)try{for(;ticks<updates;ticks++){
    await frame();
    for(const[a,who]of pets){if(!live(a))continue;const g=a.execution.field3d50?.field14?.[0];if(!g)continue;
-    const key=`${who} ${g.field4}/${g.field44} ${label(g.field14)}|${label(g.field24)}`;count(goals,key);}
+    const key=`${who} ${g.field4}/${g.field44} ${label(g.field14)}|${label(g.field24)}`;count(goals,key);const carried=a.execution.field330c;if(carried&&toys.has(carried))count(holds,`${toys.get(carried)} carried by ${who}`);}
    for(const[t,name]of toys){if(!live(t))continue;const h=t.execution.field3c38;if(h&&h!==0)count(holds,`${name} by ${label(h)}`);}
    if(ticks%500===0)trace.push(`${ticks}:${[...pets].map(([a])=>live(a)?`${a.execution.field3d50?.field14?.[0]?.field4}`:'gone').join(',')}`);
    if(![...pets.keys()].some(live))break;

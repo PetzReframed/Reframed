@@ -3,8 +3,7 @@
 // Arial when installed), its text extents, 41a0a0 bitmap placement and 419f30
 // text placement inside hidden static controls. The converted GDI font packet
 // does not contain these fonts, so text uses Canvas measurement and drawing;
-// glyph metrics are not Windows-verified. Bitmaps use the owned surface DCs
-// without 41a0a0's scaling.
+// glyph metrics are not Windows-verified. Bitmaps use the owned surface DCs.
 export function createBrowserAdoptionDialogGdi(world,{surface,document}){
  const fail=n=>{throw Error(`Browser Adoption dialog GDI requires ${n}.`);};
  if(typeof surface?.textTarget!=='function'||!document)fail('owned surface platform and document');
@@ -20,11 +19,21 @@ export function createBrowserAdoptionDialogGdi(world,{surface,document}){
   try{call('getWindowRect',call('getDlgItem',hwnd,id),raw);const d=new DataView(raw.buffer,raw.byteOffset,16),a={x:d.getInt32(0,true),y:d.getInt32(4,true)},b={x:d.getInt32(8,true),y:d.getInt32(12,true)};call('screenToClient',hwnd,raw);call('screenToClient',hwnd,heap.bytes(raw,8,8));return{left:d.getInt32(0,true),top:d.getInt32(4,true),right:d.getInt32(8,true),bottom:d.getInt32(12,true),width:b.x-a.x,height:b.y-a.y};}
   finally{heap.releaseStackStorage(raw);}
  }
- function drawBitmap(bitmap,hwnd,dc,id){
+ // 41a0a0 without fill, mode 0: the control's rectangle inflated by -2 takes the
+ // bitmap centred, and a larger bitmap is cropped about its centre. Its BitBlt
+ // keeps the rectangle's full width or height; the copy is clipped to the bitmap.
+ function drawBitmap(bitmap,hwnd,dc,id,fill=0,mode=0){
+  if(fill||mode)fail('41a0a0 fill or stretch modes');
   const r=controlRect(hwnd,id),heap=call('getNativeRuntimeMemory'),info=heap.registerStackStorage(new Uint8Array(24)),source=call('createCompatibleDC',dc);
-  // Owned display DCs cannot be StretchBlt scaling targets; an exact-size bitmap
-  // is copied, otherwise its unscaled top-left part fills the control.
-  try{call('getObjectA',bitmap,24,info);const d=new DataView(info.buffer,info.byteOffset,24),w=d.getInt32(4,true),h=d.getInt32(8,true),previous=call('selectObject',source,bitmap);call('bitBlt',dc,r.left,r.top,Math.min(w,r.width),Math.min(h,r.height),source,0,0,0xcc0020);call('selectObject',source,previous);}
+  try{
+   call('getObjectA',bitmap,24,info);const d=new DataView(info.buffer,info.byteOffset,24),w=d.getInt32(4,true),h=d.getInt32(8,true);
+   let left=r.left+2,right=r.right-2,top=r.top+2,bottom=r.bottom-2,sx=0,sy=0;
+   if(w<right-left){const shift=Math.trunc((right-left-w)/2);left+=shift;right+=shift;}
+   if(right-left<w)sx=Math.trunc((left-right+w)/2);
+   if(h<bottom-top){const shift=Math.trunc((bottom-top-h)/2);top+=shift;bottom+=shift;}
+   if(bottom-top<h)sy=Math.trunc((top-bottom+h)/2);
+   const previous=call('selectObject',source,bitmap);call('bitBlt',dc,left,top,Math.min(right-left,w-sx),Math.min(bottom-top,h-sy),source,sx,sy,0xcc0020);call('selectObject',source,previous);
+  }
   finally{call('deleteDC',source);heap.releaseStackStorage(info);}
   return 1;
  }

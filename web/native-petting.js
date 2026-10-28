@@ -1,3 +1,4 @@
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeStackReset} from './native-stack-reset.js';
@@ -176,7 +177,7 @@ export function createNativePetting(actor, world) {
       if (name === 'rewardPetting') return createNativePetGoalNotification(world).invoke(actor, actor.execution.field0, 0x8a8, ...args);
       if (name === 'beginPettingInteraction') return createNativePetCursorInteraction(world).invoke(actor, actor.execution.field0, 0x7ec);
       if (name === 'readPettingTraitDescriptor') return createNativePersonalityTraitDescriptor(world).read(...args);
-      if (name === 'castPettingAttachment' && (args[0].field0 === NATIVE_AREA_TABLES.root || args[0].field0 === NATIVE_AREA_TABLES.crib || (isNativeFamilyRoomAreaTable(args[0].field0)||isNativeNurseryAreaTable(args[0].field0)||isNativeAdoptionAreaTable(args[0].field0)))) return null; // 51ed79 dynamic_cast<AlpoSprite*>(Host): no Area class has an AlpoSprite base
+      if (name === 'castPettingAttachment' && (args[0].field0 === NATIVE_AREA_TABLES.root || args[0].field0 === NATIVE_AREA_TABLES.crib || (isNativeFamilyRoomAreaTable(args[0].field0)||(isNativeNurseryAreaTable(args[0].field0)||isNativeSceneAreaTable(args[0].field0))||isNativeAdoptionAreaTable(args[0].field0)))) return null; // 51ed79 dynamic_cast<AlpoSprite*>(Host): no Area class has an AlpoSprite base
       if (name === 'queryPettingGoal') return Number(createNativeGoalManagerQueries(world).invoke(args[0], args[0].field0, 8, ...args.slice(1)) !== null);
       if (name === 'getPettingHeldType') return createNativePetSocialObjects(world).actorVirtual(args[0], args[0].execution.field0, 0x18c, args[1]);
     }

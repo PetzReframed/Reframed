@@ -1,0 +1,210 @@
+"""Options > General Options and Screen Saver Options on the production page, with real input.
+
+PETZ_SKIP_PREGAME starts the page in the Adoption Center; the check travels to
+the Family Room through Go To. It opens Options > General Options in the
+original menu bar (WM_COMMAND 0x4e2a -> 4046b0 -> DoGeneralDialog 40a890) and
+requires dialog 128 with its procedure 40b0b0: every check box mirrors its
+ShlGlobals byte, the wallpaper chooser is hidden, the preview frame shows
+bitmap 244 and the world holds still. With real clicks it turns Petz 5 Sounds
+On off (which disables its two dependent options), toggles Mouse Holes Closed
+and Weather Effects, chooses Always Night and presses OK. The ShlGlobals bytes,
+the stored options and the Family Room's day/night controller (Area +690,
+updated from +4fc by Area::RunUpdate) must follow. Options > Screen Saver
+Options (0x4e2c -> 4b2df0) must end in the original error message, because the
+browser has no rundll32.exe to open the Display Properties screen saver tab.
+With Startup in Desktop Mode then stored as 1 (the dialog keeps that box
+disabled: a port safeguard until the Desktop scene is built), a second page in
+the same browser context must still start in the normal scene, with the saved options
+(Weather Effects excepted: the original never reads its stored value back)
+and show them in the dialog; there Help and Reset are pressed and the title-bar
+Close button (WM_CLOSE, so IDCANCEL) ends the dialog without storing.
+The page runs in its default worker runtime; --runtime main pins the
+main-thread runtime instead."""
+import argparse, json, re, threading, time
+from playwright.sync_api import sync_playwright
+from petz.import_assets import load_project_assets
+from petz.server import handler_for, PetzHTTPServer
+from tests.native_application_context import native
+from tests.check_browser_native_goto import AREA, SNAPSHOT, travel
+
+BOXES = {0x3FB: 0x3EF, 0x3F9: 0x3F0, 0x3FD: 0x3F1, 0x3F8: 0x3EC, 0x401: 0x3ED, 0x403: 0x3EE, 0x3FA: 0x3E4,
+         0x402: 0x3E5, 0x404: 0x3F2, 0x400: 0x3F3, 0x40B: 0x4F8}
+OPTIONS = """R=>{const {world,heap}=R.owners,s=world.getShlGlobals(),area=world.global66a820,d=heap.bytes(s,0x4fc,4),b=heap.bytes(s,0x3f4,260);
+ let night=null;if(heap.bytes(area,0x694,1)[0]&&area.field690){const c=heap.bytes(area.field690,0x10,4);night=new DataView(c.buffer,c.byteOffset,4).getInt32(0,true);}
+ const dlg=world.getNativeApplicationGlobals();
+ return{bytes:Object.fromEntries([0x3e4,0x3e5,0x3ec,0x3ed,0x3ee,0x3ef,0x3f0,0x3f1,0x3f2,0x3f3,0x4f8].map(o=>[o.toString(16),heap.bytes(s,o,1)[0]])),
+  mode:new DataView(d.buffer,d.byteOffset,4).getInt32(0,true),wallpaper:String.fromCharCode(...b.slice(0,b.indexOf(0))),controller:night,
+  warnings:[...heap.bytes(dlg,0x166,11)],rows:world.global658f88??null,row:world.global658fac??null,modal:s.field550};}"""
+# The stored registry values the browser keeps for HKLM\\Software\\StudioMythos\\Petz 5\\4.00.00.
+STORED = """()=>{const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/:80000002:SOFTWARE\\\\STUDIOMYTHOS\\\\PETZ 5\\\\4\\.00\\.00$/i.test(k))continue;
+ const r=JSON.parse(localStorage.getItem(k));for(const v of r.values??[]){const name=v.name??v[0];if(['PLAY SOUND EFFECTS','COVER MOUSE HOLE','WEATHER ENABLED','DAY-NIGHT MODE','PLAYPEN WALLPAPER'].includes(String(name).toUpperCase()))out[String(name).toUpperCase()]=v.data??v.bytes??v[2]??v;}}return out;}"""
+DIALOG = '[data-native-dialog-id="128"]'
+# Sets the stored "Start in Fullscreen" value to 1 in the browser registry key.
+DESKTOP = """()=>{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/:80000002:SOFTWARE\\\\STUDIOMYTHOS\\\\PETZ 5\\\\4\\.00\\.00$/i.test(k))continue;
+ const r=JSON.parse(localStorage.getItem(k)),v=r.values.find(v=>v.name==='START IN FULLSCREEN');if(!v)return false;v.bytes=[1];localStorage.setItem(k,JSON.stringify(r));return true;}return false;}"""
+# Distinct colours the dialog canvas holds inside a control's rectangle (works for 2D and bitmap canvases).
+PREVIEW = """([dialog,id])=>{const d=document.querySelector(dialog),canvas=d.querySelector('canvas'),node=d.querySelector(`[data-native-control-id="${id}"]`),c=canvas.getBoundingClientRect(),r=node.getBoundingClientRect();
+ const copy=document.createElement('canvas');copy.width=canvas.width;copy.height=canvas.height;const g=copy.getContext('2d');g.drawImage(canvas,0,0);
+ const x=Math.round((r.left-c.left)*canvas.width/c.width),y=Math.round((r.top-c.top)*canvas.height/c.height),w=Math.round(r.width*canvas.width/c.width),h=Math.round(r.height*canvas.height/c.height);
+ const p=g.getImageData(x+3,y+3,Math.max(1,w-6),Math.max(1,h-6)).data,colors=new Set();for(let i=0;i<p.length;i+=4)colors.add((p[i]<<16)|(p[i+1]<<8)|p[i+2]);return colors.size;}"""
+
+
+def control(page, id):
+    return page.locator(f'{DIALOG} [data-native-control-id="{id}"]')
+
+
+def checked(page, id):
+    return control(page, id).get_attribute('aria-checked') == 'true'
+
+
+def start(context, origin, runtime):
+    page = context.new_page(); errors = []
+    page.on('pageerror', lambda e: errors.append(getattr(e, 'stack', None) or str(e)))
+    page.goto(origin + ('/?runtime=main' if runtime == 'main' else '/'))
+    page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
+
+    def poll(expression, arg=None, timeout=240):
+        until = time.monotonic() + timeout
+        while time.monotonic() < until:
+            state = page.evaluate(SNAPSHOT)
+            if state['error'] or errors: raise RuntimeError(state['error'] or '\n'.join(errors))
+            if page.evaluate(expression, arg): return
+            page.wait_for_timeout(50)
+        raise AssertionError('Timed out waiting for ' + expression)
+
+    tick = lambda: page.evaluate(SNAPSHOT)['tick']
+    poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
+    return page, errors, poll, tick
+
+
+def menu(page, item):
+    page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
+    page.get_by_role('menuitem', name=re.compile(item, re.I)).click()
+
+
+def open_general(page):
+    menu(page, r'^General Options')
+    page.locator(DIALOG).wait_for(state='visible', timeout=60000)
+
+
+def mirrored(page, options):
+    # A worker Application's DOM writes reach the page asynchronously, so the
+    # check boxes may still be settling when the dialog first shows.
+    until = time.monotonic() + 15
+    while True:
+        result = {hex(id): checked(page, id) == bool(options['bytes'][format(offset, 'x')]) for id, offset in BOXES.items()}
+        if all(result.values()) or time.monotonic() > until: return result
+        page.wait_for_timeout(100)
+
+
+def run(browser, origin, runtime):
+    context = browser.new_context(viewport={'width': 1200, 'height': 900})
+    try:
+        page, errors, poll, tick = start(context, origin, runtime)
+        wait_ticks = lambda n: poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + n)
+        worker = any(w.url.split('?')[0].endswith('/browser-native-application-worker.js') for w in page.workers)
+        out = {'runtime': 'worker' if worker else 'main'}
+        out['toFamilyRoom'] = travel(page, poll, tick, 'global66aacc', 0x3c90, 'Family Room'); out['toFamilyRoom'].pop('rows')
+        before = native(page, OPTIONS); out['before'] = before
+
+        # General Options: the dialog mirrors the options and the world holds still.
+        open_general(page)
+        dialog = page.locator(DIALOG)
+        out['title'] = dialog.get_attribute('aria-label')
+        out['mirrored'] = mirrored(page, before)
+        assert all(out['mirrored'].values()), out
+        out['hidden'] = {hex(id): control(page, id).is_visible() for id in (0x3FC, 0x3FE, 0x52F)}
+        assert not any(out['hidden'].values()), out
+        # Port safeguard: Startup in Desktop Mode stays disabled until the Desktop scene is built.
+        out['desktopModeDisabled'] = control(page, 0x400).is_disabled()
+        assert out['desktopModeDisabled'], out
+        out['radios'] = {hex(id): checked(page, id) for id in (0x4F8, 0x4F9, 0x4FA, 0x4FB)}
+        out['previewColors'] = page.evaluate(PREVIEW, [DIALOG, 0x405])
+        assert out['previewColors'] > 16, out
+        out['open'] = native(page, OPTIONS)
+        assert out['open']['rows'] == 2 and out['open']['row'] == 1 and out['open']['modal'] == 1, out
+        held = tick(); page.wait_for_timeout(1500); out['ticksWhileOpen'] = tick() - held
+        assert out['ticksWhileOpen'] == 0, out
+
+        # Real clicks: Sounds On off (gates 0x401/0x403), Mouse Holes, Weather, Always Night, OK.
+        sound = checked(page, 0x3F8)
+        control(page, 0x3F8).click()
+        if sound:
+            out['soundGate'] = [control(page, 0x401).is_disabled(), control(page, 0x403).is_disabled()]
+            assert out['soundGate'] == [True, True], out
+        control(page, 0x3FB).click(); control(page, 0x40B).click(); control(page, 0x4FA).click()
+        out['radiosChosen'] = {hex(id): checked(page, id) for id in (0x4F8, 0x4F9, 0x4FA, 0x4FB)}
+        assert out['radiosChosen'] == {'0x4f8': False, '0x4f9': False, '0x4fa': True, '0x4fb': False}, out
+        control(page, 1).click()
+        dialog.wait_for(state='detached', timeout=60000)
+        wait_ticks(10)
+        after = native(page, OPTIONS); out['after'] = after
+        flipped = lambda o: after['bytes'][o] == 1 - before['bytes'][o]
+        assert flipped('3ec') and flipped('3ef') and flipped('4f8') and after['mode'] == 3 and after['modal'] == 0, out
+        assert all(after['bytes'][o] == before['bytes'][o] for o in before['bytes'] if o not in ('3ec', '3ef', '4f8')), out
+        out['stored'] = page.evaluate(STORED)
+        if after['controller'] is not None: assert after['controller'] == 5, out
+
+        # Screen Saver Options: the browser has no rundll32.exe, so 4b2df0 shows its error message.
+        menu(page, r'^Screen Saver Options')
+        alert = page.get_by_role('alertdialog')
+        alert.wait_for(state='visible', timeout=60000)
+        out['screenSaver'] = alert.inner_text()
+        assert 'Display Properties' in out['screenSaver'] and 'rundll32.exe' in out['screenSaver'], out
+        alert.get_by_role('button', name='OK').click()
+        alert.wait_for(state='detached', timeout=60000)
+        resumed = tick(); wait_ticks(10); out['ticksAfterScreenSaver'] = tick() - resumed
+        assert not errors and not page.evaluate(SNAPSHOT)['error'], errors
+        # Store Startup in Desktop Mode as the original would; the next start must still be normal.
+        out['storedDesktop'] = page.evaluate(DESKTOP)
+        assert out['storedDesktop'], out
+        page.close()
+
+        # A new page in the same context starts with the saved options and shows them.
+        page, errors, poll, tick = start(context, origin, runtime)
+        reloaded = native(page, OPTIONS); out['reloaded'] = reloaded
+        # The original writes Weather Enabled but never reads it back: the ShlGlobals constructor sets +4f8 to 1.
+        assert reloaded['bytes'] == {**after['bytes'], '4f8': 1, '3f3': 1} and reloaded['mode'] == 3 and out['stored']['WEATHER ENABLED'] == [0], out
+        out['startArea'] = native(page, AREA)
+        assert out['startArea'] == 'Adoption Center', out
+        open_general(page)
+        out['reloadedMirrored'] = mirrored(page, reloaded)
+        assert all(out['reloadedMirrored'].values()) and checked(page, 0x4FA) and checked(page, 0x400) and control(page, 0x400).is_disabled(), out
+        control(page, 9).click()  # Help: DoHelpThing(0); the browser has no WinHelp viewer
+        control(page, 0x473).click()  # Reset: warnings and confirmations back on
+        control(page, 0x3FB).click()
+        page.locator(DIALOG).get_by_label('Close', exact=True).click()  # WM_CLOSE: DefDlgProc sends IDCANCEL, which keeps the options
+        page.locator(DIALOG).wait_for(state='detached', timeout=60000)
+        poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 10)
+        final = native(page, OPTIONS); out['afterCancel'] = final
+        assert final['bytes'] == reloaded['bytes'] and final['warnings'] == [1, 1, final['warnings'][2], final['warnings'][3], final['warnings'][4], 1, 1, 1, 1, 1, 1], out
+        assert not errors and not page.evaluate(SNAPSHOT)['error'], errors
+        return out
+    finally:
+        context.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
+    args = parser.parse_args()
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
+
+    class Handler(base):
+        def log_message(self, *a): pass
+
+    server = PetzHTTPServer(('127.0.0.1', 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(channel='msedge', headless=True)
+            try:
+                print(json.dumps(run(browser, f'http://127.0.0.1:{server.server_port}', args.runtime)), flush=True)
+            finally:
+                browser.close()
+    finally:
+        server.shutdown(); server.server_close()
+
+
+if __name__ == '__main__':
+    main()

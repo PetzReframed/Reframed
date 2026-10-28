@@ -1,3 +1,5 @@
+import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeFootprintTable} from './native-footprint.js';
@@ -19,6 +21,8 @@ import { isNativeAdoptionSpriteTable } from "./native-adoption-sprite-constructi
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
 import { createNativeScriptStorage } from "./native-script-storage.js";
 import { nativeActorPointers } from "./native-actor-storage.js";
+import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect } from "./native-runtime-memory.js";
+import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 
 // GetUniqueID 4ac930..4aca53: snapshot screened actor pointers, then repeatedly
 // scan live WORD IDs and the reserved LoadInfo records. This is not a GUID.
@@ -53,6 +57,25 @@ const slot = (array, index) => {
 const bound = index => {
   if (index >= 1048576) fail("bounded registry walk");
 };
+// Slot i of nativeActorPointers(value), checked as slot() does. When the heap's
+// byte and pointer methods are its own, heap storage is read and written with
+// readPointer/writePointer after pointerWordCount, which performs pointerWords'
+// checks, instead of building an accessor array for every new snapshot.
+const directMemory = value => {
+  if (Array.isArray(value)) return null;
+  const memory = nativeRuntimeMemoryFor(value);
+  return memory && nativeRuntimePointerWordsAreDirect(memory) ? memory : null;
+};
+const directSlot = (memory, value, index) => {
+  if (index < 0 || index >= memory.pointerWordCount(value)) fail("allocated pointer/record backing");
+  return index * 4;
+};
+const readSlot = (value, index) => {
+  const memory = directMemory(value);
+  if (memory) return memory.readPointer(value, directSlot(memory, value, index));
+  const array = nativeActorPointers(value);
+  return array[slot(array, index)];
+};
 
 export function createNativeAlpoIdAllocation(actor, world) {
   const storage = createNativeScriptStorage(actor, world);
@@ -75,7 +98,7 @@ export function createNativeAlpoIdAllocation(actor, world) {
       value = call("isAlpoRegistryActorUnavailable", target);
     } else {
       const table = state.field0; //4c935c captures the receiver vtable once
-      if (isNativeEnchantedBoxTable(table) || nativeNurseryPropKind(table) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table===NATIVE_CURSOR_TABLES.root || table===NATIVE_HART_TABLES.root || table===NATIVE_BANNER_SPRITE_TABLES.root || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeBreedVtable(table) || (isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || [0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5b9e98, 0x5bad18].includes(table?.address)) {
+      if (isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table===NATIVE_CURSOR_TABLES.root || table===NATIVE_HART_TABLES.root || table===NATIVE_BANNER_SPRITE_TABLES.root || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeBreedVtable(table) || (isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5b9e98, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table))) {
         value = state.flag1c8;
       } else value = call("isAlpoRegistryActorUnavailable", target);
     }
@@ -88,6 +111,14 @@ export function createNativeAlpoIdAllocation(actor, world) {
       const old = backing;
       capacity = next;
       backing = allocate((next * 4) >>> 0);
+      const to = directMemory(backing), from = directMemory(old);
+      // Both snapshots are heap storage holding count words: zero then copy.
+      if (to && from && count <= 1048576 && count <= to.pointerWordCount(backing) && count <= from.pointerWordCount(old)) {
+        for (let i = 0; i < count; i++) to.writePointer(backing, i * 4, 0);
+        for (let i = 0; i < count; i++) to.writePointer(backing, i * 4, from.readPointer(old, i * 4));
+        if (old !== null) invoke("freeNativePetConstruction", old);
+        return;
+      }
       storage.zeroWords(nativeActorPointers(backing), count);
       for (let i = 0; i < count; i++) {
         bound(i);
@@ -101,17 +132,26 @@ export function createNativeAlpoIdAllocation(actor, world) {
     if (initial > capacity) reserve(initial);
     for (let i = 0; i < integer(registry.count, "registry count"); i++) {
       bound(i);
-      const input = nativeActorPointers(registry.actors);
-      const target = input[slot(input, i)];
+      const target = readSlot(registry.actors, i);
       if (target === null || target === 0 || unavailable(target)) continue;
       // The predicate may replace the live array. Capture the post-predicate
       // source slot before reserve; its value is loaded after allocation.
-      const source = nativeActorPointers(registry.actors), index = slot(source, i);
+      const sourceValue = registry.actors, sourceMemory = directMemory(sourceValue);
+      let source, index;
+      if (sourceMemory) index = directSlot(sourceMemory, sourceValue, i) / 4;
+      else { source = nativeActorPointers(sourceValue); index = slot(source, i); }
       if (count + 1 > capacity) reserve(Math.max((count + 1) | 0, 1, (capacity * 2) | 0));
       count = (count + 1) | 0;
+      const memory = directMemory(backing);
+      if (memory) {
+        const out = directSlot(memory, backing, count - 1);
+        memory.writePointer(backing, out, 0);
+        memory.writePointer(backing, out, sourceMemory ? sourceMemory.readPointer(sourceValue, index * 4) : source[index]);
+        continue;
+      }
       const destination = nativeActorPointers(backing), out = slot(destination, count - 1);
       destination[out] = 0;
-      destination[out] = source[index];
+      destination[out] = sourceMemory ? sourceMemory.readPointer(sourceValue, index * 4) : source[index];
     }
     return { backing, count };
   }
@@ -133,8 +173,7 @@ export function createNativeAlpoIdAllocation(actor, world) {
         ids = new Array(count);
         for (let i = 0; i < count; i++) {
           bound(i);
-          const snapshot = nativeActorPointers(backing);
-          const target = record(snapshot[slot(snapshot, i)], "snapshot actor");
+          const target = record(readSlot(backing, i), "snapshot actor");
           const id = ids[i] = word(record(target.execution, "snapshot actor.execution").field3694);
           if ((candidate & 65535) === id) {
             advance(); changed = true;

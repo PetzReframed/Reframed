@@ -2,6 +2,7 @@ import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {nativeBallzDwords} from './native-ballz-storage.js';
 import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
 import {createNativeStackScheduling} from './native-stack-scheduling.js';
+import {createNativeActionTransitions} from './native-action-transitions.js';
 import { resolveNativeStack } from "./native-stack-storage.js";
 
 // Original read-only Petz 5.exe SHA256:
@@ -75,6 +76,7 @@ export function createNativePrimaryActionCommands(actor, world) {
   const read = (stack, name) => signed(stack[name], `stack.${name}`);
   const call = (name, ...args) => {
     if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)&&name==="pushStackList")return createNativeStackScheduling(actor,world).pushStackList();
+    if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)&&name==="pushTransitionToAction")return createNativeActionTransitions(actor,world).pushTransitionToAction(...args); //48334b: ScriptSprite::PushTransitionToAction 480440
     if(world?.[name]===undefined&&nativeRuntimeMemoryFor(actor)&&name==="getStackPlaybackOtherPet")return createNativeScriptSpriteSelection(world).hostServices.getStackPlaybackOtherPet(actor,...args); //47c9e0: Pet+118(3)
     if (typeof world?.[name] !== "function") fail(`requires ${name}`);
     const result = world[name](actor, ...args);

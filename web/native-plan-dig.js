@@ -1,3 +1,4 @@
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
@@ -36,7 +37,7 @@ export function createNativePlanDig(world){
  }
  // Area+100 is 4a5b50 (xor eax,eax; ret 4) on the base Area and Crib tables;
  // DownloadArea::MakeHoleHere 4b0740 (Family Room) stays an explicit boundary.
- function area(scene,table,slot,...args){if(world.invokeNativeDigPlanWorldVirtual!==undefined)return call('invokeNativeDigPlanWorldVirtual',scene,table,slot,...args);if(slot===0x100){if([0x5b590c,0x5b7c54].includes(table?.address))return null;if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table))return createNativeSpriteHole(world).makeHoleHere(scene,...args);return call('invokeUnknownNativeDigPlanAreaVirtual',scene,table,slot,...args);}return createNativeAreaPermissions(world).invoke(scene,table,slot,...args);}
+ function area(scene,table,slot,...args){if(world.invokeNativeDigPlanWorldVirtual!==undefined)return call('invokeNativeDigPlanWorldVirtual',scene,table,slot,...args);if(slot===0x100){if([0x5b590c,0x5b7c54].includes(table?.address))return null;if(table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))return createNativeSpriteHole(world).makeHoleHere(scene,...args);return call('invokeUnknownNativeDigPlanAreaVirtual',scene,table,slot,...args);}return createNativeAreaPermissions(world).invoke(scene,table,slot,...args);}
  function modifier(receiver,slot,...args){const captured=receiver.field0;if(world.invokeNativeDigPlanPermissionVirtual!==undefined)return call('invokeNativeDigPlanPermissionVirtual',receiver,captured,slot,...args);return createNativeAreaPermissions(world).modifier(receiver,captured,slot,...args);}
  const count=permission=>nil(permission.field2c)?permission.field4:modifier(permission.field2c,8,permission.field30);
  function rect(pointer,offset){const heap=nativeRuntimeMemoryFor(pointer);if(heap){const b=heap.bytes(pointer,offset,16),d=new DataView(b.buffer,b.byteOffset,16);return[0,4,8,12].map(n=>d.getInt32(n,true));}const r=offset===0?pointer:pointer[offset>>>4];return[r.field0,r.field4,r.field8,r.fieldc].map(x=>x|0);}

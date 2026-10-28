@@ -414,3 +414,23 @@ test('Mouse attachment RTTI projects the actual Lair Host owner while rejecting 
  const foreign=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),other=createNativeFamilyRoomLair(foreign.hostServices).construct(foreign.hostServices.allocateNativePetConstruction(0x3c6c));assert.throws(()=>world.castNativeHost(mouse,other.execution.field3430,'AlpoSprite'),/this world heap/);
  host.field0={address:0x1234};assert.throws(()=>world.castNativeHost(mouse,host,'AlpoSprite'),/canonical/);
 });
+
+// ~AlpoSprite stores AlpoSprite's own tables (root 5b5510, Host 5b54dc) before notifying the pets
+// (event 11); a pet's +358 (4b5b60) then casts a target's Host to AlpoSprite. The COL under 5b54dc
+// names AlpoSprite at +3430, so the cast still finds the dying sprite.
+test('a Host in the AlpoSprite destructor state casts to its dying sprite, a bare Host to nothing', original, async () => {
+  const { NATIVE_ALPO_CONSTRUCTION_VTABLES: alpo } = await import('../web/native-alpo-construction.js');
+  const { world, actors: [first, second] } = await fixture();
+  const host = second.execution.field3430, root = second.execution.field0, table = host.field0;
+  second.execution.field0 = alpo.root; host.field0 = alpo.update;
+  assert.equal(world.castNativeHost(first, host, 'AlpoSprite'), second);
+  assert.equal(world.castNativeHost(first, host, 'Area'), null);
+  second.execution.field0 = root;
+  assert.throws(() => world.castNativeHost(first, host, 'AlpoSprite'), /owning module/);
+  // ~Host (4c0620) then stores Host's own table: RTTI sees a bare Host, so both casts fail.
+  second.execution.field0 = alpo.root; host.field0 = { address: 0x5b6930 };
+  assert.equal(world.castNativeHost(first, host, 'AlpoSprite'), null);
+  assert.equal(world.castNativeHost(first, host, 'Area'), null);
+  second.execution.field0 = root; host.field0 = table;
+  assert.equal(world.castNativeHost(first, host, 'AlpoSprite'), second);
+});

@@ -16,6 +16,9 @@ const definitions={
  'Toyz/Cuckoo Clock.toy':{kind:'clock',size:0x3cac,head:0x3ca0,tables:[0x24a0,0x246c,0x245c,0x244c],vb:[0x2798,0x2790],exe:[0x5ad5ac,0x5ad578,0x5ad568,0x5ad558]},
  'Toyz/White Pillow.toy':{kind:'pillow',tables:[0x24fc,0x24c8,0x24b8,0x24a8],vb:[0x27f0,0x27e8],exe:[0x5b1d20,0x5b1cec,0x5b1cdc,0x5b1ccc]},
  'Toyz/Blue Pillow.toy':{kind:'pillow',tables:[0x24fc,0x24c8,0x24b8,0x24a8],vb:[0x27f0,0x27e8],exe:[0x5b1d20,0x5b1cec,0x5b1cdc,0x5b1ccc]},
+ // Arabia's themed pillow: the same Sprite_Pill tables, but +200 is its own 100013e0, which
+ // forwards straight to ToySprite::RemInHostExtraCode 4ebe10 (no Case take-out prefix).
+ 'Toyz/Blue Tasselled Pillow.toy':{kind:'pillow',plainRemoval:true,tables:[0x24fc,0x24c8,0x24b8,0x24a8],vb:[0x27f0,0x27e8],exe:[0x5b1d20,0x5b1cec,0x5b1cdc,0x5b1ccc]},
  'Toyz/Wool Scratching Post.toy':{kind:'post',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5b2098,0x5b2064,0x5b2054,0x5b2044]},
  'Toyz/Blue Dog Brush.toy':{kind:'brush',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5acb30,0x5acafc,0x5acaec,0x5acadc]},
  'Toyz/Blue Dog Food Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
@@ -44,10 +47,25 @@ const definitions={
  'Toyz/Popcorn Treat Box.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3880,0x384c,0x383c,0x382c],vb:[0x3b7c,0x3b74],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c74,head:0x3c68,tables:[0x352c,0x34f8,0x34e8,0x34d8],vb:[0x3820,0x3818],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
  'Toyz/Bacon Treat Box.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3880,0x384c,0x383c,0x382c],vb:[0x3b7c,0x3b74],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c74,head:0x3c68,tables:[0x352c,0x34f8,0x34e8,0x34d8],vb:[0x3820,0x3818],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
  // Music Box GetSprite 10004070 / constructor 10001110: a ToySprite module with no EXE family.
+ // Snake Basket 10001110: ToySprite 4eb7d0, then the CSnakeBasket interface (+3c68) and countdown (+3c6c).
+ 'Toyz/Snake Basket.toy':{kind:'snkb',size:0x3c7c,head:0x3c70,tables:[0x24ac,0x2478,0x2468,0x244c],vb:[0x27ac,0x27a4],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900],iface:[0x279c,0x245c]},
+ // Genie Lamp 10001110: ToySprite 4eb7d0, then the rub countdown (+3c68 = -1) and rubbing flag (byte +3c6c).
+ 'Toyz/Genie Lamp.toy':{kind:'glmp',size:0x3c7c,head:0x3c70,tables:[0x34e0,0x34ac,0x349c,0x348c],vb:[0x37d8,0x37d0],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900]},
+ // Nest Bed GetSprite 10001440: Sprite_Bask 4931e0 (ToySprite 4eb7d0, its tables, +365d and the inner rectangle +3c68..+3c74 cleared), then the module tables.
+ 'Toyz/Nest Bed.toy':{kind:'bask',size:0x3c84,head:0x3c78,tables:[0x24fc,0x24c8,0x24b8,0x24a8],vb:[0x27f8,0x27f0],exe:[0x5abcd0,0x5abc9c,0x5abc8c,0x5abc7c]},
+ // The gems Arabia's host may carry: Sprite_Shel 4a2dc0 (ToySprite 4eb7d0, +365c/+365d/+365e/+3660, +366c = 5), then each module's tables.
+ 'Toyz/Ruby.toy':{kind:'shel',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5b31c8,0x5b3194,0x5b3184,0x5b3174]},
+ 'Toyz/Diamond.toy':{kind:'shel',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5b31c8,0x5b3194,0x5b3184,0x5b3174]},
+ 'Toyz/Emerald.toy':{kind:'shel',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5b31c8,0x5b3194,0x5b3184,0x5b3174]},
+ 'Toyz/Sapphire.toy':{kind:'shel',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5b31c8,0x5b3194,0x5b3184,0x5b3174]},
+ 'Toyz/ScarabA.toy':{kind:'shel',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5b31c8,0x5b3194,0x5b3184,0x5b3174]},
+ 'Toyz/ScarabB.toy':{kind:'shel',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5b31c8,0x5b3194,0x5b3184,0x5b3174]},
  'Toyz/Music Box.toy':{kind:'musicbox',size:0x3cf4,head:0x3ce8,tables:[0x6598,0x6564,0x6554,0x6544],vb:[0x6894,0x688c],exe:null},
  'Toyz/Spider Snacks Box.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3880,0x384c,0x383c,0x382c],vb:[0x3b7c,0x3b74],exe:[0x5b46a4,0x5b4670,0x5b4660,0x5b4650],treat:{kind:'treat',size:0x3c74,head:0x3c68,tables:[0x352c,0x34f8,0x34e8,0x34d8],vb:[0x3820,0x3818],exe:[0x5b4350,0x5b431c,0x5b430c,0x5b42fc]}},
 };
 export const nativeFamilyRoomToyKind=table=>roots.get(table)??null;
+const plainRemovals=new WeakSet();
+export const isNativeFamilyRoomToyPlainRemoval=table=>plainRemovals.has(table);
 export const nativeFamilyRoomToyHostKind=table=>hosts.get(table)??null;
 export const isNativeFamilyRoomToyBannerTable=table=>banners.has(table);
 // A mug module's own copy of the SpriteDrinkable table at 3c68.
@@ -59,7 +77,7 @@ export function registerNativeExeFamilyRoomToy(tables,kind){roots.set(tables.roo
 export function nativeFamilyRoomToyTables(module,treat=false){
  const outer=definitions[module?.container],d=treat?outer?.treat:outer,source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container===module?.container),modules=treat?treats:boxes;
  if(!d||module.sha256!==source?.sha256)throw Error('Native Family Room toy requires verified original module.');
- if(!modules.has(module)){const opaque=rva=>Object.freeze({module,rva}),t={root:opaque(d.tables[0]),host:opaque(d.tables[1]),member:opaque(d.tables[2]),head:opaque(d.tables[3]),vb:Object.freeze({module,rva:d.vb[0],field0:-0x130,field4:(d.head??0x3c68)-0x130}),hostVb:Object.freeze({module,rva:d.vb[1],field0:-4,field4:(d.head??0x3c68)-0x3434})};if(d.drink!==undefined){t.drink=opaque(d.drink);drinks.add(t.drink);}modules.set(module,t);roots.set(t.root,d.kind);hosts.set(t.host,d.kind);banners.add(t.member);}
+ if(!modules.has(module)){const opaque=rva=>Object.freeze({module,rva}),t={root:opaque(d.tables[0]),host:opaque(d.tables[1]),member:opaque(d.tables[2]),head:opaque(d.tables[3]),vb:Object.freeze({module,rva:d.vb[0],field0:-0x130,field4:(d.head??0x3c68)-0x130}),hostVb:Object.freeze({module,rva:d.vb[1],field0:-4,field4:(d.head??0x3c68)-0x3434})};if(d.drink!==undefined){t.drink=opaque(d.drink);drinks.add(t.drink);}modules.set(module,t);if(d.plainRemoval)plainRemovals.add(t.root);roots.set(t.root,d.kind);hosts.set(t.host,d.kind);banners.add(t.member);}
  return modules.get(module);
 }
 // Exact module GetSprite inlined constructors and EXE Pillow4a0260,
@@ -83,18 +101,20 @@ export function createNativeFamilyRoomToyConstruction(world){
   const actor=createNativeActorStorage(heap,raw,'alpo'),s=actor.execution,views=createNativeHeapRecordViews(heap,raw);
   for(const offset of [0x3c60,headOffset,headOffset+4,headOffset+8])views.pointers.add(offset);
   if(d.kind==='musicbox'){views.pointers.add(0x3cb4);views.pointers.add(0x3ce0);} //song vector, patched pet
-  if(d.kind==='spra'||d.kind==='mist')views.pointers.add(0x3c68);if(d.kind==='mist')views.pointers.add(0x3c6c); //bottle->mist, mist->bottle and thrower
+  if(d.kind==='spra'||d.kind==='mist'||d.kind==='snkb')views.pointers.add(0x3c68);if(d.kind==='mist')views.pointers.add(0x3c6c); //bottle->mist, mist->bottle and thrower
   const tail=views.record(0x3c60,headOffset-0x3c60),head=views.record(headOffset,12);
   for(let offset=0x3c60;offset<headOffset;offset+=4){const local=`field${(offset-0x3c60).toString(16)}`;Object.defineProperty(s,`field${offset.toString(16)}`,{configurable:true,get:()=>tail[local],set:value=>{tail[local]=value;}});}
   Object.defineProperty(s,`field${headOffset.toString(16)}`,{configurable:true,value:head});
   if(d.kind==='musicbox')for(const offset of [0x3c70,0x3c71,0x3c72,0x3c73,0x3c74,0x3c98])Object.defineProperty(s,`flag${offset.toString(16)}`,{configurable:true,get:()=>tail[`flag${(offset-0x3c60).toString(16)}`],set:value=>{tail[`flag${(offset-0x3c60).toString(16)}`]=value;}});
+  if(d.kind==='glmp')Object.defineProperty(s,'flag3c6c',{configurable:true,get:()=>tail.flagc,set:value=>{tail.flagc=value;}});
   if(d.kind==='bowl')for(const offset of [0x3c74,0x3c84])Object.defineProperty(s,`flag${offset.toString(16)}`,{configurable:true,get:()=>tail[`flag${(offset-0x3c60).toString(16)}`],set:value=>{tail[`flag${(offset-0x3c60).toString(16)}`]=value;}});
   s.field130=tables.vb;s.field3434=tables.hostVb;head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;head.field8=head;head.field4=head;head.field0=fixed(0x5a76d0);
   try{constructBase(actor,0);}catch(error){if(Number.isInteger(error?.nativeCode)){head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;createNativeReferenceLink(world).detach(head);}throw error;}
   const publish=t=>{s.field0=t[0];s.field3430.field0=t[1];s.field364c.field0=t[2];head.field0=t[3];};
   if(d.kind==='musicbox')return createNativeMusicBox(world).constructTail(actor,()=>publish([tables.root,tables.host,tables.member,tables.head]));
   publish(d.exe.map(fixed));if(d.kind!=='treat'&&d.kind!=='crumb'&&d.kind!=='mist')s.flag365d=1;
-  if(d.kind==='post')s.field366c=5;
+  if(d.kind==='post'||d.kind==='shel')s.field366c=5;
+  if(d.kind==='shel'){s.flag365c=1;s.flag365e=1;s.flag3660=1;}
   if(d.kind==='brush'||d.kind==='clock'){s.flag365c=1;s.flag365e=1;s.flag3660=1;}
   if(d.kind==='bowl')createNativeSpriteBowl(world).construct(actor);
   if(d.kind==='tbox')createNativeSpriteTreatBox(world).construct(actor);
@@ -104,8 +124,11 @@ export function createNativeFamilyRoomToyConstruction(world){
   if(d.kind==='hotc')createNativeSpriteHotC(world).construct(actor);
   if(d.kind==='spra')createNativeSpriteSpray(world).construct(actor);
   if(d.kind==='mist')createNativeSpriteSpray(world).constructMist(actor);
+  if(d.kind==='snkb'){s.field3c68=Object.freeze({module,rva:d.iface[0]});s.field3c6c=-1;}
+  if(d.kind==='glmp'){s.field3c68=-1;s.flag3c6c=0;}
+  if(d.kind==='bask')for(const o of[0x3c68,0x3c6c,0x3c70,0x3c74])s['field'+o.toString(16)]=0;
   if(d.kind==='clock'){s.field366c=5;s.flag3669=0;for(const offset of [0x3c68,0x3c6c,0x3c70,0x3c74])s[`field${offset.toString(16)}`]=0;}
-  publish([tables.root,tables.host,tables.member,tables.head]);if(d.kind==='hotc')nativeSpriteHotCDrinkable(actor).field0=tables.drink;
+  publish([tables.root,tables.host,tables.member,tables.head]);if(d.kind==='snkb'){s.field3c68=Object.freeze({module,rva:d.iface[1]});for(const o of[0x3669,0x365d,0x366a,0x3667])s['flag'+o.toString(16)]=1;for(const o of[0x365c,0x365e,0x3660])s['flag'+o.toString(16)]=0;s.field366c=5;}if(d.kind==='glmp'){for(const o of[0x3669,0x365d,0x365c,0x365e,0x3660,0x366a,0x3667])s['flag'+o.toString(16)]=1;s.field366c=5;}if(d.kind==='hotc')nativeSpriteHotCDrinkable(actor).field0=tables.drink;
   if(d.kind==='clock'){const bytes=heap.bytes(raw),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);for(const offset of [0x3c78,0x3c7a,0x3c7c])data.setUint16(offset,0,true);s.field3c80=0;s.field3c98=0;bytes[0x3c94]=1;}return actor;
  }
  return{construct,constructBase};

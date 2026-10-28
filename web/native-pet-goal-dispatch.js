@@ -93,6 +93,8 @@ import { createNativePetState } from "./native-pet-state.js";
 import { getNativeGoalRegistry, getNativePlanRegistry } from "./native-behavior-registry.js";
 import {createNativePlushBehavior,isNativePlushBehaviorTable} from './native-plush-behavior.js';
 import {createNativeMusicBoxBehavior,isNativeMusicBoxBehaviorTable} from './native-music-box-behavior.js';
+import {createNativeBackYardBehavior,isNativeBackYardBehaviorTable} from './native-back-yard-behavior.js';
+import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {createNativePlanGoToOpenFullscreenArea} from './native-plan-go-to-open-fullscreen-area.js';
 import {createNativePlanDefendToy} from './native-plan-defend-toy.js';
 import {createNativePlanScarePet} from './native-plan-scare-pet.js';
@@ -273,6 +275,7 @@ export function createNativePetGoalDispatch(world) {
       return;
     }
     if(isNativePlushBehaviorTable(descriptor.field0))return createNativePlushBehavior(world).executeGoal(descriptor,owner,token,{ownerVirtual,managerVirtual,toyVirtual:(toy,table,slot,...args)=>createNativeToyUpdateVirtuals(world)(toy,table,slot,...args)}); //Catz/Dogz/Parrot Plush module goals; Execute calls the target toy's +1ec
+    if(isNativeBackYardBehaviorTable(descriptor.field0))return createNativeBackYardBehavior(world).executeGoal(descriptor,owner,token,{ownerVirtual,managerVirtual,patchBackYard:(area,...a)=>createNativeSceneAreaVirtuals(world).invoke(area,area.field0,0x11c,...a)}); //Back Yard GoalDistantDogBarking Execute 10001520
     if(isNativeMusicBoxBehaviorTable(descriptor.field0))return yield* createNativeMusicBoxBehavior(world).executeGoalTask(descriptor,owner,token,{managerVirtual,toyVirtual:(toy,table,slot,...args)=>createNativeToyUpdateVirtuals(world)(toy,table,slot,...args)}); //Music Box goal 2b10; Respond and +1ec
     if(address(descriptor.field0)===0x5be308)return yield* executePlanTask(createNativeGoalCircleTogether(world),owner,token);
     if(address(descriptor.field0)===0x5be8bc)return yield* executePlanTask(createNativeGoalSleepwalk(world),owner,token);

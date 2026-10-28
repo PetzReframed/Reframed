@@ -1,3 +1,5 @@
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
@@ -7,7 +9,7 @@ import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js'
 // including the time sample when an earlier gate already prohibits activity.
 export function createNativeMouseActivity(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Mouse activity requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native Mouse activity requires synchronous ${name}.`);return result;},state=a=>a.execution??a,low=n=>(Number(n)&255)!==0,shell=()=>call('getShlGlobals');
- function invoke(actor,table,slot){if(world.invokeNativeMouseActivityVirtual!==undefined)return call('invokeNativeMouseActivityVirtual',actor,table,slot);if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&slot===0x43c)return state(actor).flag3d5c?0:shell().flag3ef;if(slot===0xe4||slot===0xe8){if(isNativeNurseryAreaTable(table))return 0;if(isNativeFamilyRoomAreaTable(table))return Number(slot===0xe8);if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib)return 0;}throw Error('Native Mouse activity requires recovered captured virtual.');}
+ function invoke(actor,table,slot){if(world.invokeNativeMouseActivityVirtual!==undefined)return call('invokeNativeMouseActivityVirtual',actor,table,slot);if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&slot===0x43c)return state(actor).flag3d5c?0:shell().flag3ef;if(slot===0xe4||slot===0xe8){if(isNativeNurseryAreaTable(table))return 0;if(isNativeSceneAreaTable(table))return createNativeSceneAreaVirtuals(world).flags(table,slot);if(isNativeFamilyRoomAreaTable(table))return Number(slot===0xe8);if(table===NATIVE_AREA_TABLES.root||table===NATIVE_AREA_TABLES.crib)return 0;}throw Error('Native Mouse activity requires recovered captured virtual.');}
  function otherMouse(actor){const refs=world.global66a7c0,heap=nativeRuntimeMemoryFor(refs);if(!heap)throw Error('Native Mouse activity requires shared Mouse references.');const first=heap.readPointer(refs,12);return first===actor?heap.readPointer(refs,28):first;}
  function canActivate(actor){const s=state(actor),heap=nativeRuntimeMemoryFor(actor),bytes=call('getNativeMouseActivityStackBytes',actor,4);if(!heap||!(bytes instanceof Uint8Array)||bytes.length!==4)throw Error('Native Mouse activity requires shared actor and four automatic bytes.');const raw=heap.registerStackStorage(bytes),flags=heap.bytes(raw);
   let blocked=false;if(s.flag3d5c){const area=world.global66a820;blocked=!low(invoke(area,state(area).field0,0xe4));}flags[2]=Number(blocked);

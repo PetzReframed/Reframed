@@ -58,7 +58,7 @@ test('real slot bodies: +144 +178 +18c +1c4 +20 +24 +68 and +6c on an Alpo toy c
  assert.equal(f.api.invoke(t,0x6c,1),1);assert.equal(t.execution.flag1c8,1);
  const unknown={execution:{field0:{address:1}}};f.world.invokeUnknownNativeCaseCleanupVirtual=(a,table,slot)=>`unknown ${slot}`;assert.equal(f.api.invoke(unknown,0x20),'unknown 32');
 });
-test('DestroyAllToys deletes only the Case Host toys, first to first; NukeClot without clothing needs no clothing case',()=>{
+test('DestroyAllToys deletes only the Case Host toys, first to last; NukeClot without clothing needs no clothing case',()=>{
  const f=fixture(),inside=f.toy('inside',{holder:f.caseHost}),pet={execution:{field0:PET,flag1c8:0,field3430:f.host()}};f.set(f.caseHost,[inside,pet]);f.set(f.area,[f.toy('room')]);
  f.api.destroyAllToys(f.caseActor);assert.equal(inside.execution.flag1c8,1);assert.equal(pet.execution.flag1c8,0);
  assert.doesNotThrow(()=>f.api.nukeClot(null));

@@ -333,7 +333,25 @@ export function createNativeRawFrameComposition(actor, world) {
       readPacked(frame, start + 8, 2);
       return [xy[0], xy[1], zr[0]];
     }
-    for (let ball = 0; ball < count(node); ball++) {
+    const raw = rawDifference(node, from, to);
+    if (raw) {
+      const { balls, source, target, output } = raw;
+      for (let ball = 0; ball < balls; ball++) {
+        const at = 14 + ball * 10;
+        const second = [target.getInt16(at, true), target.getInt16(at + 2, true), target.getInt16(at + 4, true)];
+        const first = [source.getInt16(at, true), source.getInt16(at + 2, true), source.getInt16(at + 4, true)];
+        if (angle !== 0) {
+          const [cos, sin] = nativeAngleTrig(angle), [x, , z] = second;
+          second[2] = short((Math.imul(cos, z) - Math.imul(sin, x)) >> 8);
+          second[0] = short((Math.imul(sin, z) + Math.imul(cos, x)) >> 8);
+        }
+        for (let axis = 0; axis < 3; axis++) {
+          const sum = (Math.imul((second[axis] + offsets[axis]) | 0, otherWeight) +
+            Math.imul(first[axis], weight)) | 0;
+          output.setInt16(at + axis * 2, short(Math.trunc(sum / 100)), true);
+        }
+      }
+    } else for (let ball = 0; ball < count(node); ball++) {
       const second = capturedPoint(to, ball), first = capturedPoint(from, ball);
       if (angle !== 0) {
         const [cos, sin] = nativeAngleTrig(angle), [x, , z] = second;

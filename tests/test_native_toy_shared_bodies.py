@@ -104,6 +104,11 @@ class ToySharedBodiesEvidence(unittest.TestCase):
                 with self.subTest(module=name):
                     self.assertEqual(self.slot(name, table, 0x2f0), 0x4ecc30)
 
+    def test_occupied_target_asks_each_goal_rows_second_target_if_it_is_a_pet(self):
+        # Pet+7e4 (57e440): a goal row's second target (+24) answers +10 (IsThisAPet); a toy says 4b2670.
+        self.assertEqual(self.exe.get_data(0x57e45c - 0x400000, 3).hex(), '8b4824')
+        self.assertEqual(self.exe.get_data(0x57e485 - 0x400000, 5).hex(), '8b11ff5210')
+
     def test_free_ball_bodies_write_their_two_outputs(self):
         # Each body: attach kind 1 compares the ball with one constant; outputs [esp+c]/[esp+10]; RET 10.
         expected = {0x4946b0: (4, [(2, 0x40), (4, -0x40), (3, 0)]), 0x49d270: (2, [(1, 0x40), (2, -0x40), (0, 0)]),

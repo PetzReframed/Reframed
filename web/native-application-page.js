@@ -4,14 +4,15 @@ import {nativeUnixTime} from './browser-system-time.js';
 import {loadNativeApplicationPayload} from './native-application-loader.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {browserImportPetKeys} from './browser-application-menu-platform.js';
+import {createBrowserHelpViewer} from './browser-help-viewer.js';
 // User activation creates/resumes audio before asynchronous resource preload.
-// The prototype module is never imported by this entry. skipPregame launches on
-// mount without activation, so audio resumes on the first pointer or key input.
+// skipPregame launches on mount without activation, so audio resumes on the first pointer or key input.
 // The Application runs in a dedicated worker when the page is cross-origin
 // isolated; ?runtime=main, or a page without isolation, runs it on this thread.
 // Run is centred over the game area until launch; loading progress (loader
 // transport events, then startup phases) replaces it until the first update.
 // File > Import From > Petz 5 Pet (.pet)... asks this page to pick the file.
+// WinHelpA (Help > Help... and the dialogs' Help buttons) asks this page to show its help viewer.
 export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
  const availability=createUiAvailability(uiConfiguration);
  const doc=root.ownerDocument,view=doc.defaultView;if(!doc||!view)throw Error('Game page requires a DOM owner.');
@@ -26,6 +27,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
  Object.assign(progress.style,{margin:'0',padding:'8px 14px',maxWidth:'90%',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center'});
  overlay.append(start,progress);viewport.append(workspace,overlay);page.append(save,closeButton,fileInput,status,viewport);root.replaceChildren(page);
  let started=false;
+ const helpViewer=createBrowserHelpViewer({container:workspace,load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();}});
  // Options > Frame Rate (port setting): the player's choice, else PETZ_FPS.
  const frameRate=createBrowserFrameRateSetting({storage:view.localStorage,defaultFps:uiConfiguration.fps??60});
  let phase='idle',application=null,error=null,audio=null,petStorage=null,storagePromise=null,saving=false,importing=false;
@@ -59,7 +61,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
   if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;phase='loading';start.disabled=true;showProgress('Loading game files…');
   try{
    audio=new view.AudioContext();if(automatic===true){const resume=()=>{if(audio.state==='suspended')void audio.resume();};for(const type of ['pointerdown','keydown'])view.addEventListener(type,resume,{once:true,capture:true});}else await audio.resume();
-   const owners={container:workspace,optionStorage:view.localStorage,audioContext:audio,frameRate,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,optionStorage:view.localStorage,audioContext:audio,frameRate,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onHelpRequest:request=>void helpViewer.request(request),onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration,...owners});}
    else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage()]);

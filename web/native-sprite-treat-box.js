@@ -1,3 +1,4 @@
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
@@ -131,7 +132,8 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
  function dispense(actor){
   const path=`\\Resource\\${actor.execution.field0.module.container.replaceAll('/','\\')}`,heap=nativeRuntimeMemoryFor(actor);
   const value=use('loadNativeHostToyDownload',(type,p,selector)=>createNativeDownloadLoading(world,heap).load(type,p,selector),2,path,1);
-  return nil(value)?null:call('castNativeHostToyDownload',value,'XDownload','ToySprite');
+  if(nil(value))return null;if(world.castNativeHostToyDownload===undefined&&nativeFamilyRoomToyKind(value?.execution?.field0??value?.field0))return value; //__RTDynamicCast XDownload->ToySprite of a known toy class
+  return call('castNativeHostToyDownload',value,'XDownload','ToySprite');
  }
  // GetNewTrea 4a2c30: InitToy(1,0), then the box's Host +14.
  function newTreat(actor){
@@ -171,7 +173,7 @@ export function createNativeSpriteTreatBox(world,invokeVirtual){
  const count=actor=>query().count(actor.execution.field3430,match(),0); //GetHostSize 49e320
  function castHost(host){ //59430c(host,0,Host,AlpoSprite,0)
   if(nil(host))return null;const table=host.field0;
-  if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(table)||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)||isNativeNurseryAreaTable(table)||isNativeEditorAreaTable(table))return null;
+  if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root,NATIVE_UPDATE_INTERFACE_VTABLE].includes(table)||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))||isNativeEditorAreaTable(table))return null;
   if(isNativeBreedHostVtable(table)||table===NATIVE_CASE_TABLES.host)return owner(host);
   return call('castNativeHost',owner(host),host,'AlpoSprite');
  }

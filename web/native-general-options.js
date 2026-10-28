@@ -1,4 +1,166 @@
-// General Options (0x4e2a, DoGeneralDialog 40a890): dialog 128 is not reconstructed yet.
+import {createNativeIntroBitmap} from './native-intro-bitmap.js';
+import {createNativeIntroDialog} from './native-intro-dialog.js';
+import {createNativeApplicationHelp} from './native-application-help.js';
+import {createNativeOptionWriting} from './native-option-writing.js';
+import {createNativeApplicationSettingsSave} from './native-application-settings-save.js';
+import {NATIVE_DESKTOP_SCENE_ENTERABLE} from './native-application-initialization.js';
+// Options > General Options (command 0x4e2a): DoGeneralDialog 40a890..40a90b,
+// its dialog 128 procedure 40b0b0..40bdda, the wallpaper preview 40a910..40aa51,
+// the startup-shortcut helper 40aa60 (its CoCreateInstance failure exit,
+// 40aa60..40aaa5 and 40b072..40b082 -> 40adea..40ae0f) and the scroll helper
+// 409fd0..40a058. Statics: wallpaper names 659530 (GlobalLock'd 0x104-byte rows),
+// row count 658f88, chosen row 658fac and the row at WM_INITDIALOG 658f40; all are
+// loader-zero until written. The procedure frame is 0x4b0 bytes: PAINTSTRUCT at
+// +30, string buffer +70 (0x200), wallpaper path +270 (0x100), WIN32_FIND_DATAA +370.
+// The wallpaper row choice (scroll bar 0x3fc, label 0x3fe, group 0x52f) is hidden
+// by WM_INITDIALOG, so only bitmap 244 (the last, "Logo", row) is ever previewed.
+// OpenDIB 43c990 and the Area wallpaper reload (+fc/+9c) are reached only after a
+// row change, which needs that hidden scroll bar; both fail explicitly.
+export const NATIVE_GENERAL_OPTIONS_DIALOG=Object.freeze({address:0x40b0b0});
+const ROW=0x104;
+const SHELL_LINK=[1,0x14,2,0,0,0,0,0,0xc0,0,0,0,0,0,0,0x46],SHELL_LINK_A=[0xee,0x14,2,0,0,0,0,0,0xc0,0,0,0,0,0,0,0x46];
+// Check box -> ShlGlobals byte, in 40b0b0's WM_INITDIALOG and IDOK order.
+const BOXES=Object.freeze([[0x3fb,0x3ef],[0x3f9,0x3f0],[0x3fd,0x3f1],[0x3f8,0x3ec],[0x401,0x3ed],[0x403,0x3ee],[0x3fa,0x3e4],[0x402,0x3e5],[0x404,0x3f2],[0x400,0x3f3]]);
+// Day-Night radio buttons and the ShlGlobals +4fc mode each one stands for.
+const RADIOS=Object.freeze([[0x4f8,1],[0x4f9,2],[0x4fa,3],[0x4fb,0]]);
+// Reset (0x473, 40bbb1): DlgGlobals warning bytes turned back on.
+const WARNINGS=Object.freeze([0x166,0x167,0x16b,0x16c,0x16d,0x16e,0x16f,0x170]);
 export function createNativeGeneralOptions(world){
- return{*open(){throw Error('Native application command 20010 (General Options) is not recovered.');}};
+ const fail=n=>{throw Error(`Native General Options requires ${n}.`);},nil=x=>x===null||x===0||x===undefined;
+ const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
+ const heap=()=>call('getNativeRuntimeMemory'),shell=()=>call('getShlGlobals'),dlg=()=>call('getNativeApplicationGlobals'),ssv=()=>call('getNativeShellGlobalStorage').global668a84;
+ const zero=n=>world[n]??0;
+ const byte=(owner,offset)=>heap().bytes(owner,offset,1);
+ const int32=(owner,offset)=>{const b=heap().bytes(owner,offset,4);return new DataView(b.buffer,b.byteOffset,4);};
+ const text=b=>{const n=b.indexOf(0);if(n<0)fail('terminated ANSI text');return String.fromCharCode(...b.subarray(0,n));};
+ const put=(b,s)=>{if(s.length+1>b.length)fail('original buffer bounds');for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i)&255;b[s.length]=0;};
+ const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
+ const automatic=(size,body)=>{const h=heap(),raw=h.registerStackStorage(new Uint8Array(size));try{const r=body(raw,h);h.releaseStackStorage(raw);return r;}catch(error){if(Number.isInteger(error?.nativeCode))h.releaseStackStorage(raw);throw error;}};
+ const item=(h,id)=>call('getDlgItem',h,id);
+ const string=(id,b,size)=>call('loadStringA',shell().field518,id,b,size); //GetPetzString 441950: LoadStringA(Shell +518)
+ const close=(h,result)=>world.closeNativeIntroDialog401ef0===undefined?createNativeIntroDialog(world,heap()).close(h,result):call('closeNativeIntroDialog401ef0',h,result); //CleanEndDialog 401ef0
+ const row=i=>heap().bytes(zero('global659530'),Math.imul(i,ROW),ROW);
+ const retail=()=>{const s=shell();return nil(s)||s.field30!==0;};
+ // DoGeneralDialog 40a890: refused inside another modal (Shell +550).
+ function* open(){
+  if(shell().field550!==0)return;
+  {const s=shell();s.field550=(s.field550+1)|0;}world.global6587ec=0;world.global6587ed=0;
+  {const d=dlg();d.field34=(d.field34+1)|0;}
+  const s=shell();yield Object.freeze({kind:'dialog',module:s.field518,id:0x80,parent:s.field540,procedure:NATIVE_GENERAL_OPTIONS_DIALOG,param:0});
+  {const t=shell();t.field550=(t.field550-1)|0;}
+ }
+ // 40aa60: CoCreateInstance(CLSID_ShellLink 5c8f38, IID_IShellLinkA 5c8f48) fails
+ // first in the browser, so every mode (0 query, 1 create, 2 delete the Startup
+ // shortcut) returns 0 there.
+ function startupShortcut(mode){
+  call('coInitialize',null);
+  const status=call('coCreateInstance',Uint8Array.from(SHELL_LINK),null,1,Uint8Array.from(SHELL_LINK_A),{value:null})|0;
+  if(status>=0)fail(`the IShellLink Startup shortcut (40aa60 mode ${mode}) after CoCreateInstance`);
+  call('coUninitialize');return 0; //4098f0 diagnostic is RET
+ }
+ // 40a910(hdc, hwnd): preview of row 658fac in static 0x405 and its label 0x3fe.
+ function preview(dc,h){
+  automatic(0x184,(raw,m)=>{
+   const label=m.bytes(raw,0,0x80),path=m.bytes(raw,0x80,ROW),index=zero('global658fac');
+   put(path,`${text(heap().bytes(shell(),0x38,ROW))}\\Resource\\Wallpaper\\${text(row(index))}`);
+   const bitmaps=createNativeIntroBitmap(world,heap());let dib;
+   if(index===((zero('global658f88')-1)|0)){dib=world.loadNativeIntroBitmap419d20===undefined?bitmaps.load(shell().field518,0xf4,1):call('loadNativeIntroBitmap419d20',shell().field518,0xf4,1);}
+   else fail('OpenDIB 43c990 for a wallpaper file');
+   if(nil(dib))return;
+   if(world.drawNativeIntroBitmap41a390===undefined)bitmaps.draw(dib,h,dc,0x405,1,2);else call('drawNativeIntroBitmap41a390',dib,h,dc,0x405,1,2); //PaintDIBToDlgItemHANDLE, fill, stretch 2
+   call('globalFree',dib);
+   let name=text(row(index));const dot=name.lastIndexOf('.');if(dot>=0)name=name.slice(0,dot);
+   name=name.replace(/[A-Z]/g,c=>c.toLowerCase());name=name.slice(0,1).toUpperCase()+name.slice(1); //_strlwr, toupper
+   put(label,name);call('setDlgItemTextA',h,0x3fe,label);
+  });
+ }
+ function initialize(h,raw,m){
+  world.global659530=0;
+  for(const [id,offset] of BOXES)call('checkDlgButton',h,id,byte(shell(),offset)[0]);
+  const buffer=m.bytes(raw,0x70,0x200);
+  string(0x20ab,buffer,0x200);call('setDlgItemTextA',h,0x527,buffer);
+  call('checkDlgButton',h,0x40b,byte(shell(),0x4f8)[0]);
+  for(const [id,label] of [[0x4f8,0x20af],[0x4f9,0x20b0],[0x4fa,0x20ad],[0x4fb,0x20ae],[0x528,0x20ac]]){string(label,buffer,0x200);call('setDlgItemTextA',h,id,buffer);}
+  const mode=int32(shell(),0x4fc).getInt32(0,true);
+  for(const [id,value] of RADIOS)call('checkDlgButton',h,id,[1,2,3].includes(mode)?Number(value===mode):Number(value===0));
+  call('checkDlgButton',h,0x3ff,startupShortcut(0));
+  if(!nil(shell())&&shell().field30===0)call('enableWindow',item(h,0x3fc),0);
+  if(shell().field278===1){call('enableWindow',item(h,0x406),0);call('enableWindow',item(h,0x3fb),0);}
+  call('enableWindow',item(h,0x403),byte(shell(),0x3ec)[0]);call('enableWindow',item(h,0x401),byte(shell(),0x3ec)[0]);
+  // Two FindFirstFileA passes over \Resource\Wallpaper\logo.bmp: count, then names.
+  world.global658f88=1;
+  const path=m.bytes(raw,0x270,0x100),found=m.bytes(raw,0x370,0x140),name=()=>text(found.subarray(0x2c,0x2c+260));
+  put(path,`${text(heap().bytes(shell(),0x38,ROW))}\\Resource\\Wallpaper\\logo.bmp`);
+  let search=call('findFirstFileA',path,found);
+  if(search!==-1)do world.global658f88=(world.global658f88+1)|0;while(call('findNextFileA',search,found));
+  call('findClose',search);
+  const count=world.global658f88,names=call('globalLock',call('globalAlloc',0x42,Math.imul(count,ROW)));
+  world.global659530=names??0;
+  if(nil(names)){close(h,0);return 0;}
+  world.global658fac=(count-1)|0;
+  let last=-1;search=call('findFirstFileA',path,found);
+  if(search!==-1)do{last++;put(row(last),name());}while(call('findNextFileA',search,found));
+  call('findClose',search);last++;
+  // qsort(names, last, 0x104, 40b090 = _stricmp)
+  const fold=s=>s.replace(/[A-Z]/g,c=>c.toLowerCase()),sorted=Array.from({length:last},(_,i)=>text(row(i))).sort((a,b)=>{a=fold(a);b=fold(b);return a<b?-1:a>b?1:0;});
+  sorted.forEach((s,i)=>put(row(i),s));
+  string(0x1b5a,row(last),ROW);
+  const current=text(heap().bytes(shell(),0x3f4,ROW));let i=0;
+  for(;i<count;i++)if(text(row(i))===current){world.global658fac=i;break;}
+  if(i===count)world.global658fac=(i-1)|0;
+  world.global658f40=world.global658fac;
+  for(const id of [0x3fc,0x3fe,0x52f])call('showWindow',item(h,id),0);
+  if(!NATIVE_DESKTOP_SCENE_ENTERABLE)call('enableWindow',item(h,0x400),0); //port safeguard until the Desktop scene is built; OK still stores the unchanged box
+  return 1;
+ }
+ function accept(h){
+  for(const [id,offset] of BOXES)byte(shell(),offset)[0]=call('isDlgButtonChecked',h,id)?1:0;
+  byte(shell(),0x4f8)[0]=call('isDlgButtonChecked',h,0x40b)?1:0;
+  const write=(name,offset,size)=>{const source=heap().bytes(shell(),offset,size);if(world.writeNativeShellOption477ab0===undefined)createNativeOptionWriting(world).write(world.global6658d0,name,source,size,3);else call('writeNativeShellOption477ab0',world.global6658d0,name,source,size,3);}; //CDataFile::SetInstData 477ab0
+  write('Weather Enabled',0x4f8,1);
+  const mode=RADIOS.slice(0,3).find(([id])=>call('isDlgButtonChecked',h,id))?.[1]??0;
+  int32(shell(),0x4fc).setInt32(0,mode,true);
+  write('Day-Night Mode',0x4fc,4);
+  const wanted=call('isDlgButtonChecked',h,0x3ff)!==0;
+  if(startupShortcut(0)){if(!wanted)startupShortcut(2);}else if(wanted)startupShortcut(1);
+  put(heap().bytes(shell(),0x3f4,ROW),text(row(zero('global658fac'))));
+  if(zero('global658fac')!==zero('global658f40')&&zero('global658fac')!==((zero('global658f88')-1)|0))fail('OpenDIB 43c990 for a chosen wallpaper file');
+  if(world.nativeApplicationCleanup479ed0===undefined)createNativeApplicationSettingsSave(world).saveShell(shell());else call('nativeApplicationCleanup479ed0',shell()); //SaveGlobals 479ed0
+  if(zero('global658fac')!==zero('global658f40'))fail('the Area wallpaper reload (+fc, +9c) after a wallpaper row change');
+  close(h,0);return 0;
+ }
+ // 409fd0(hwnd, wParam, scroll bar, min, max, page, &pos): always returns 1.
+ function scroll(wp,bar,min,max,page){
+  let pos=zero('global658fac');const code=wp&65535;
+  if(code===2)pos=(pos-page)|0;
+  if(code===0||code===2){pos=(pos-1)|0;if(!(pos>min))pos=min;}
+  if(code===3)pos=(pos+page)|0;
+  if(code===1||code===3){pos=(pos+1)|0;if(!(pos<max))pos=max;}
+  if(code===5)pos=wp>>>16;
+  world.global658fac=pos;
+  automatic(0x1c,(raw,m)=>{const d=new DataView(raw.buffer,raw.byteOffset,0x1c);d.setUint32(0,0x1c,true);d.setUint32(4,4,true);d.setInt32(20,pos,true);call('setScrollInfo',bar,2,raw,1);});
+  return 1;
+ }
+ function command(h,wp){
+  const id=wp&65535;
+  if(id===1)return accept(h);
+  if(id===2){close(h,0);return 0;}
+  if(id===9){const help=world.invokeNativeIntroHelp40a080;if(help===undefined)createNativeApplicationHelp(world,heap()).run(0);else call('invokeNativeIntroHelp40a080',0);return 0;}
+  if(id===0x3f8){const on=call('isDlgButtonChecked',h,0x3f8);call('enableWindow',item(h,0x401),on);call('enableWindow',item(h,0x403),call('isDlgButtonChecked',h,0x3f8));return 0;}
+  if(id===0x473){byte(ssv(),0x11)[0]=1;for(const offset of WARNINGS)byte(dlg(),offset)[0]=1;return 0;}
+  const radio=RADIOS.find(([r])=>r===id);
+  if(radio){for(const [r] of RADIOS)call('checkDlgButton',h,r,Number(r===id));return 0;}
+  // 40bcfb: the demo build's retail-only options.
+  if([0x404,0x3ff,0x400,0x3fa,0x3fb,0x3fd].includes(id)){if(!retail())fail('the retail-only option dialog 172 (40bcfb) of the demo build');return 0;}
+  return 0;
+ }
+ function procedure(h,message,wp,lp){
+  if(message===0x111)return command(h,wp);
+  if(message===0x114){if(scroll(wp,lp,0,(zero('global658f88')-1)|0,4)){const dc=call('getDC',h);preview(dc,h);call('releaseDC',h,dc);}return 0;}
+  if(message===0x110)return automatic(0x4b0,(raw,m)=>initialize(h,raw,m));
+  if(message===2){const names=zero('global659530');if(!nil(names)){call('globalUnlock',call('globalHandle',names));call('globalFree',call('globalHandle',names));}return 0;}
+  if(message===0xf)return automatic(0x4b0,(raw,m)=>{const paint=m.bytes(raw,0x30,64);call('beginPaint',h,paint);preview(heap().readPointer(paint,0),h);call('endPaint',h,paint);return 0;});
+  return 0;
+ }
+ return{open,procedure,startupShortcut,hostServices:{nativeGeneralOptions40a890:open}};
 }

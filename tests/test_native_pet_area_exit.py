@@ -38,3 +38,21 @@ class PetAreaExitEvidence(unittest.TestCase):
   self.assertEqual(e.get_string_at_rva(0x23bf38),b'.?AVHost@@')
   ins={i.address:(i.mnemonic,i.op_str)for i in dis.disasm(e.get_data(0x7e820,1302),0x47e820)}
   self.assertEqual(ins[0x47ea2c],('call','0x4783f0'))
+ def test_restricted_cast_finds_a_sprite_in_the_alpo_destructor(self):
+  # Pet +358 (4b5b60) casts the target's +3b64 Host to AlpoSprite (Host 63bf30 -> AlpoSprite 63bfb0) and
+  # asks the container's +10. ~AlpoSprite (4a6bf0) stores AlpoSprite's own tables before event 11 (4cefd0),
+  # whose pet notices reach this test; the COL under Host 5b54dc names AlpoSprite at +3430.
+  e=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'),fast_load=True);read=lambda a,n:e.get_data(a-0x400000,n)
+  for table in (0x5b7e28,0x5b88c0,0x5b92d8):self.assertEqual(struct.unpack('<I',read(table+0x358,4))[0],0x4b5b60)
+  self.assertEqual(read(0x4b5b8d,0x1e).hex(),'8b86643b000085c0744b6a0068b0bf63006830bf63006a0050e861e70d00')
+  self.assertEqual(read(0x4b5bd7,9).hex(),'8b108bc8ff521084c0')
+  self.assertEqual(read(0x4a6c24,19).hex(),'c70610555b00c74500dc545b00c707cc545b00') # root 5b5510, Host 5b54dc, member 5b54cc
+  self.assertEqual(read(0x4a6c95,10).hex(),'5656566a0be831830200')
+  col=struct.unpack('<I',read(0x5b54dc-4,4))[0];self.assertEqual(col,0x5ccc20)
+  sig,offset,_,td,_=struct.unpack('<5I',read(col,20));self.assertEqual((offset,td),(0x3430,0x63bfb0))
+  self.assertEqual(read(td+8,17),b'.?AVAlpoSprite@@\0')
+  # ~Host (4c0620), reached from ~AlpoSprite while it removes the Host's children, stores Host's own 5b6930,
+  # whose COL names a bare Host at offset 0: the cast then fails for a child pet asking about itself.
+  self.assertEqual(read(0x4c0649,6).hex(),'c70730695b00')
+  col=struct.unpack('<I',read(0x5b6930-4,4))[0];self.assertEqual(col,0x5cd7d8)
+  sig,offset,_,td,_=struct.unpack('<5I',read(col,20));self.assertEqual((offset,td),(0,0x63bf30));self.assertEqual(read(td+8,11),b'.?AVHost@@'+bytes(1))

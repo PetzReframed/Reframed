@@ -1,7 +1,7 @@
 import copy
 import subprocess
 import unittest
-from tests.compare_browser_circle_texture import ROOT, baseline_circle, instrument_fixture, invariant, replace_once, summary, validate_workload
+from tests.compare_browser_circle_texture import ROOT, baseline_circle, instrument_fixture, invariant, replace_once, strip_draw_spans, summary, validate_workload
 
 
 class CircleTextureComparisonTests(unittest.TestCase):
@@ -9,7 +9,7 @@ class CircleTextureComparisonTests(unittest.TestCase):
         current=(ROOT/'web/native-circle-texture.js').read_text(encoding='utf-8')
         baseline=baseline_circle(current)
         self.assertNotIn('recordAdapters',baseline)
-        self.assertEqual(current.split(' function prepare(',1)[1],baseline.split(' function prepare(',1)[1])
+        self.assertEqual(strip_draw_spans(current).split(' function prepare(',1)[1],baseline.split(' function prepare(',1)[1])
         saved=ROOT/'local/native-circle-texture-before-cache.mjs'
         if saved.exists():
             self.assertEqual(baseline,saved.read_text(encoding='utf-8').replace("from '../web/","from './"))

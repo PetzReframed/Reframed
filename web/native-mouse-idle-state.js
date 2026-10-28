@@ -1,3 +1,5 @@
+import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeMouseTraitMapping} from './native-mouse-trait-mapping.js';
 import {createNativeStackReset} from './native-stack-reset.js';
@@ -55,9 +57,10 @@ export function createNativeMouseIdleState(world){
   }
   if(slot===0x34&&isNativeAlpoDrawPointTable(t)){const p=createNativeFramePointVirtuals(world).invoke(a,t,slot);args[0].field0=p.x;args[0].field4=p.y;return args[0];}
   if(slot===0x38&&isNativeAlpoDrawPointTable(t))return createNativeAlpoDrawPoint(a,world).setDrawPoint(...args);
-  if((isNativeFamilyRoomAreaTable(t)||isNativeNurseryAreaTable(t))&&slot===0xd0)return createNativeMouseTarget(world).hosts();
+  if((isNativeFamilyRoomAreaTable(t)||(isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t)))&&slot===0xd0)return createNativeMouseTarget(world).hosts();
   // Family Room.env+e4 imports false4b2670; +e8 is its true100034e0.
   if(isNativeNurseryAreaTable(t)&&(slot===0xe4||slot===0xe8))return 0;
+  if(isNativeSceneAreaTable(t)&&(slot===0xe4||slot===0xe8))return createNativeSceneAreaVirtuals(world).flags(t,slot);
   if(isNativeFamilyRoomAreaTable(t)&&(slot===0xe4||slot===0xe8))return Number(slot===0xe8);
   if(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib){
    if(slot===0xe4||slot===0xe8)return 0; //4b2670 XOR AL,AL; RET

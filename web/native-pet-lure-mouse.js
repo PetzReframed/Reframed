@@ -1,3 +1,4 @@
+import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {randomSample,map0To100ToRange} from './goal-selection.js';
@@ -27,7 +28,7 @@ export function createNativePetLureMouse(world){
  // 48d490/420c10 read the live RECT at +140 of any ScriptSprite-based owner.
  const live=a=>{const s=a.execution;return{left:signed(s.field140),top:signed(s.field144),right:signed(s.field148),bottom:signed(s.field14c)};};
  const centre=a=>{const r=live(a);return{x:Math.trunc(((r.left+r.right)|0)/2)|0,y:Math.trunc(((r.top+r.bottom)|0)/2)|0};};
- function helperCentre(helper){const t=helper.execution.field0;if(world.invokeNativeLureMouseSpriteVirtual!==undefined)return call('invokeNativeLureMouseSpriteVirtual',helper,t,0x34,{});if(t===NATIVE_UTILITY_SPRITE_VTABLES.root||known(t))return centre(helper);return call('invokeUnknownNativeLureMouseSpriteVirtual',helper,t,0x34);}
+ function helperCentre(helper){const t=helper.execution.field0;if(world.invokeNativeLureMouseSpriteVirtual!==undefined)return call('invokeNativeLureMouseSpriteVirtual',helper,t,0x34,{});if(isNativeUtilitySpriteTable(t)||known(t))return centre(helper);return call('invokeUnknownNativeLureMouseSpriteVirtual',helper,t,0x34);}
  function setHelperPoint(helper,x,y){if(world.invokeNativeLureMouseSpriteVirtual!==undefined)return call('invokeNativeLureMouseSpriteVirtual',helper,helper.execution.field0,0x38,{},x,y);return createNativePetStateVirtuals(world).target(helper,0x38,{},x,y);}
  function rectOf(sprite){const t=sprite.execution.field0;if(isNativeLairTable(t))return live(sprite);const r=createNativeFramePointVirtuals(world).invoke(sprite,t,0x28);return{left:signed(r.left??r.field0),top:signed(r.top??r.field4),right:signed(r.right??r.field8),bottom:signed(r.bottom??r.fieldc)};}
  function lairs(area){const t=area.field0;if(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib||t===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeFamilyRoomAreaTable(t)){const count=signed(area.field684);return{count,at:i=>(nativeRuntimeMemoryFor(area.field680)?.pointerWords(area.field680)??area.field680)[i]};}const list=call('invokeUnknownNativeLureMouseAreaVirtual',area,t,0xd0);return{count:signed(list.field4),at:i=>(nativeRuntimeMemoryFor(list.field0)?.pointerWords(list.field0)??list.field0)[i]};}

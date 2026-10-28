@@ -5,7 +5,8 @@ import {
 import { createNativeFrameReference } from "./native-frame-reference.js";
 import { createNativeGazeTargets } from "./native-gaze-targets.js";
 import { createNativeSpriteConstruction } from "./native-sprite-construction.js";
-import { nativeActorRetainedView, nativeActorHasFudgerAlias } from "./native-actor-storage.js";
+import { nativeActorRetainedView, nativeActorHasFudgerAlias, nativeActorHasFudgerAliases,
+  tryWriteNativeHeapRecordScalars } from "./native-actor-storage.js";
 
 // Petz 5.exe SHA256: 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // ScriptSprite 47bb50..47bfff, Fudger 469a40..469b0f, vectors
@@ -53,6 +54,16 @@ const record = (value, name) => {
 };
 const key = offset => `field${offset.toString(16)}`;
 const byte = offset => `flag${offset.toString(16)}`;
+// constructFudger's constant stores, in order.
+const FUDGER_INITIAL = [
+  ...[0, 0x28, 0x38, 0x40, 0x48, 0x50, 0x58, 0x60, 0x88, 0x90, 0xa0, 4, 8, 12, 0x10].map(relative => [relative, 0]),
+  [0x14, -0x80000000], [0x18, 0x7ffffffe], ...[0x1c, 0x20, 0x2c].map(relative => [relative, 0]), [0x30, 0x7fffffff],
+  ...[0x34, 0x3c, 0x44, 0x4c, 0x54, 0x5c, 0x64, 0x68].map(relative => [relative, 0]), [0x6c, -1],
+  ...[0x70, 0x74, 0x78, 0x7c, 0x80, 0x84, 0x8c, 0x94, 0x98, 0x9c, 0xa4].map(relative => [relative, 0]),
+  [0xa8, 0x93], [0xb0, 0x9999999a], [0xb4, 0x3fc99999],
+];
+const FUDGER_INITIAL_NAMES = FUDGER_INITIAL.map(([relative]) => key(relative));
+const FUDGER_INITIAL_VALUES = FUDGER_INITIAL.map(([, value]) => value);
 const embedded = (owner, property) => {
   if (owner[property] === undefined) owner[property] = {};
   return record(owner[property], property);
@@ -108,10 +119,17 @@ export function createNativeScriptSpriteConstruction(actor, world) {
   }
   function constructFudger(offset) {
     const f = embedded(embedded(actor, "fudgers"), `0x${offset.toString(16)}`);
-    const bytes = new Set([4, 0x34, 0x70, 0x7c]);
-    for (let relative = 0; relative < 0xb8; relative += 4) {
-      alias(state(), bytes.has(relative) ? byte(offset + relative) : key(offset + relative),
-        f, key(relative));
+    const index = (offset - 0x1e0) / 0xb8;
+    // Every alias below would be left unchanged when actor storage already
+    // provides all 46 of them; then the constant stores go in one checked pass.
+    if (Number.isInteger(index) && nativeActorHasFudgerAliases(state(), index, f)) {
+      if (tryWriteNativeHeapRecordScalars(f, FUDGER_INITIAL_NAMES, FUDGER_INITIAL_VALUES)) return;
+    } else {
+      const bytes = new Set([4, 0x34, 0x70, 0x7c]);
+      for (let relative = 0; relative < 0xb8; relative += 4) {
+        alias(state(), bytes.has(relative) ? byte(offset + relative) : key(offset + relative),
+          f, key(relative));
+      }
     }
     for (const relative of [0, 0x28, 0x38, 0x40, 0x48, 0x50, 0x58, 0x60, 0x88, 0x90, 0xa0,
       4, 8, 12, 0x10]) f[key(relative)] = 0;

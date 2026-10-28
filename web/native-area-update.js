@@ -2,12 +2,15 @@ import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-run
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
+import {createNativeFamilyRoomLair,isNativeLairTable} from './native-family-room-lair.js';
 import {createNativeAreaWeather} from './native-area-weather.js';
 import {createNativeAreaAnimation} from './native-area-animation.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { updateNativeAreaMediaState } from './native-area-media-state.js';
 import { updateNativeAreaMediaTransition } from './native-area-media-transition.js';
 import { castNativeStartupArea } from './native-pet-startup-world-references.js';
+import {createNativeOptionWriting} from './native-option-writing.js';
+import {createNativeApplicationNotice} from './native-application-notice.js';
 
 // Area/Crib RunUpdate4addf0..4ae1a5. Child traversal precedes every media,
 // first-visit and visibility effect. Optional consumers remain explicit native
@@ -39,6 +42,7 @@ export function createNativeAreaUpdate(world, updateScenePhase) {
   const invoke = (actor, slot, ...args) => {
     const table=actor.execution.field0;
     if(world.invokeNativeAreaUpdateVirtual===undefined&&table===NATIVE_BANNER_SPRITE_TABLES.root&&slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);
+    if(world.invokeNativeAreaUpdateVirtual===undefined&&isNativeLairTable(table)&&slot===0x2dc)return createNativeFamilyRoomLair(world).invoke(actor,table,slot,...args); //Sprite_Lair::FixFrame 49cf70
     return call('invokeNativeAreaUpdateVirtual',actor,table,slot,...args);
   };
   function* runUpdateTask(area) {
@@ -73,15 +77,19 @@ export function createNativeAreaUpdate(world, updateScenePhase) {
       call('readNativeAreaHelpOption', world.global6658d0, notice[1], option, 4, 3, 0);
       if (option[0] !== 1) {
         option[0] = 1;
-        call('writeNativeAreaHelpOption', world.global6658d0, notice[1], option, 4, 3);
+        if (world.writeNativeAreaHelpOption === undefined) createNativeOptionWriting(world).write(world.global6658d0, notice[1], new Uint8Array(option.buffer), 4, 3); //CDataFile::SetInstData 477ab0
+        else call('writeNativeAreaHelpOption', world.global6658d0, notice[1], option, 4, 3);
         raw(shell()).setInt32(0x758, notice[2], true);
         if (world.global6587d0 === undefined) fail('global6587d0');
         if (world.global6587d0) {
-          const scratch = call('getNativeAreaNoticeScratch', 12);
-          if (!(scratch instanceof Uint8Array) || scratch.length !== 12) fail('12-byte notice scratch');
+          const heap = world.getNativeAreaNoticeScratch === undefined ? nativeRuntimeMemoryFor(area) : null;
+          // 406280 copies a 20-byte ShellRequest; the request's first 12 bytes are set here.
+          const scratch = heap ? heap.registerStackStorage(new Uint8Array(20)) : call('getNativeAreaNoticeScratch', 12);
+          if (!(scratch instanceof Uint8Array) || scratch.length !== (heap ? 20 : 12)) fail('notice scratch');
           const view = new DataView(scratch.buffer, scratch.byteOffset, 12);
           view.setInt32(0, 0x10, true); view.setInt32(8, 0, true);
-          call('queueNativeAreaNotice', world.global6587e0, scratch); //406280
+          try { if (world.queueNativeAreaNotice === undefined) createNativeApplicationNotice(world).queue(world.global6587e0, scratch); else call('queueNativeAreaNotice', world.global6587e0, scratch); } //406280
+          finally { if (heap) heap.releaseStackStorage(scratch); }
         } else call('postMessageA', shell().field540, 0x867, 0, notice[2]);
       }
     }

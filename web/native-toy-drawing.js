@@ -1,3 +1,4 @@
+import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeEnchantedBoxDrawing} from './native-enchanted-box-drawing.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
@@ -14,7 +15,7 @@ import {createNativeYarnDrawing} from './native-yarn-drawing.js';
 
 // Alpo4ac7e0 uses the current Filmstrip WORD and constant253, ignoring flags.
 // Mouse/Milk/Bone4cbdc0 forward directly to ScriptSprite481bb0, without the Pet gate.
-export const isNativeToyDrawingTable=table=>Boolean(isNativeEnchantedBoxTable(table)||nativeNurseryPropKind(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||nativeStarterToyKind(table)||nativeAdoptionBallKind(table));
+export const isNativeToyDrawingTable=table=>Boolean(isNativeEnchantedBoxTable(table)||nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||nativeStarterToyKind(table)||nativeAdoptionBallKind(table));
 export function createNativeToyDrawing(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native toy drawing requires ${name}.`);const result=world[name](...args);if(result?.then)throw Error(`Native toy drawing requires synchronous ${name}.`);return result;};
  const owner=value=>value.execution?value:createNativeActorStorage(nativeRuntimeMemoryFor(value),nativeRuntimeMemoryFor(value).owner(value),'alpo');
@@ -29,7 +30,9 @@ export function createNativeToyDrawing(world){
   if(slot===0x74){
    if(isNativeEnchantedBoxTable(table))return createNativeEnchantedBoxDrawing(world).draw(actor,...args);
    if(table===NATIVE_MOUSE_SPRITE_TABLES.root||nativeStarterToyKind(table))return pet.drawScript(actor,...args);
-   if(nativeNurseryPropKind(table)||['star','chew','toss','beach','ragdoll','plush'].includes(nativeAdoptionBallKind(table)))return drawAlpo(actor,...args); //only Yarn overrides Draw4ac7e0
+   if(nativeKitchenPropKind(table)==='vaselid'){const s=actor.execution;if(s.field3c24===null||s.field3c24===0||!(s.flag3c60&255))return;return drawAlpo(actor,...args);} //Sprite_StaticVaseLid 58b570
+   if(nativeKitchenPropKind(table)==='sink')return call('invokeUnknownNativeToyDrawingVirtual',actor,table,slot,...args); //Kitchen Sink Draw 100022a0: native-kitchen-prop-phases.js
+   if(nativeNurseryPropKind(table)||['window','yardleaf','yardprop'].includes(nativeKitchenPropKind(table))||['star','chew','toss','beach','ragdoll','plush'].includes(nativeAdoptionBallKind(table)))return drawAlpo(actor,...args); //only Yarn overrides Draw4ac7e0
    return typeof world.drawNativeYarnBall10001790==='function'?call('drawNativeYarnBall10001790',actor,...args):createNativeYarnDrawing(world).draw(actor,...args);
   }
   if(slot===0x50){pet.afterDrawRegions(actor);return invoke(actor,actor.execution.field0,0x120,1);}

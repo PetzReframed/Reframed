@@ -22,6 +22,8 @@ import {createNativeToyUpdateVirtuals} from '../web/native-toy-update-virtuals.j
 import {createNativeOptionStorage} from '../web/native-option-storage.js';
 import {createNativeModuleUnloading} from '../web/native-module-unloading.js';
 import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
+import {createNativeBannerSpriteConstruction} from '../web/native-banner-sprite-construction.js';
+import {createNativeAlpoIdAllocation} from '../web/native-alpo-id-allocation.js';
 
 const productionStackNames=[...readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
 const text=bytes=>String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
@@ -101,6 +103,57 @@ test('Case inventory places Jingle Ball and a food bowl in the Family Room and t
  assert.ok(box,'pressing the Music Box row adds a Music Box');assert.equal(nativeFamilyRoomToyKind(box.execution.field0),'musicbox');assert.equal(box.execution.field3c38,cursor);
  mouse(480,400,1,0);frame();mouse(480,400,0,1);frame();mouse(480,400,0,0);for(let i=0;i<5;i++)frame();
  assert.ok(scene().includes(box),'the Music Box dropped in the room stays there');
+}}));
+
+// The slider knob (button 7, rect +3ce4) scrolls the inventory while it is held:
+// Case RunClicks (4e17a0) calls 4e4880 whenever the cursor is within 60 pixels of
+// the knob, and 4e4880 centres the knob on the cursor and sets the scroll row
+// +3de4 = (x - start) * +3e40 / (end - start). A player drags in small steps.
+// A pet in front of the Case (later in the Host list, so its RunClicks 4d2860
+// runs first) claims UserStop 66a0a4 when one of its balls is under the cursor;
+// 4e17a0 then releases every pressed button, the knob included, and the player
+// must press it again.
+test('Case slider follows a 4-pixel drag across every scroll row and back',context=>runSavedPetWorldOriginal(true,context,{tickCount:1,familyMode:2,afterLiveTicks:async live=>{
+ const {world,heap,libraries,area}=live,{scene,caseActor,s,cursor,rows,frame,mouse,cell,registry,family,familyFactory}=await caseWorld(live);
+ // A drag held over a pet pets it, which reads the global banner (66a240) that
+ // production's Oberon initialization constructs; the minimal startup leaves it null.
+ if(world.global66a240===null||world.global66a240===undefined){
+  world.getNativeBannerSpriteInitializationStackBytes??=(_actor,n)=>new Uint8Array(n).fill(0xa5);
+  const raw=world.allocateNativePetConstruction(0x3ec4);heap.bytes(raw).fill(0);const banners=createNativeBannerSpriteConstruction(world);
+  world.global66a240=banners.construct(raw,1);banners.initialize(world.global66a240,createNativeAlpoIdAllocation(null,world).getUniqueId(1000));
+ }
+ for(const name of['Beef Treat Box','Hearts Mug','Plate of Leftovers','Blue Dog Food Bowl','Green Cat Food Bowl','Brown Water Bowl','Chewy Sneaker','Leprechaun','Wool Chew Doll','Green Flying Disk']){
+  if(s.field3e40>=3)break;
+  const module=family.modules.find(m=>m.container===`Toyz/${name}.toy`),path=toyPath(module.container);
+  if(!registry.findPath(2,path,0))familyFactory.invokeExport(module,familyFactory.getProcAddress(module,'GetLoadInfo'),registry.toyVector,2,path,libraries.clone(createBorrowedNativeResourceLibrary([module])));
+  const toy=createNativeHostToyInitialization(world).initialize(area,ansi(name),0,{field0:320,field4:400}),[x,y]=cell(0);
+  createNativeToyUpdateVirtuals(world)(toy,toy.execution.field0,0x220,cursor,0);mouse(x,y,1,0);frame();mouse(x,y,0,1);frame();mouse(x,y,0,0);frame();
+  assert.ok(!scene().includes(toy),`${name} goes into the Case`);
+ }
+ assert.ok(s.field3e40>=3,'the inventory has several scroll rows');
+ const stop=world.global66a098;let stopped=stop.fieldc;const claims=[];
+ Object.defineProperty(stop,'fieldc',{configurable:true,get:()=>stopped,set:value=>{if(value!==null&&value!==0)claims.push(value);stopped=value;}});
+ const knob=()=>[(s.field3ce4+s.field3cec)>>1,(s.field3ce8+s.field3cf0)>>1],shown=new Set(),scrolled=[];
+ const note=()=>{scrolled.push(s.field3de4);for(let r=0;r<s.field3dcc;r++){const c=r-Math.imul(s.field3dfc,s.field3de4);if(c>=0&&c<s.field3e10)shown.add(rows()[r]);}};
+ let [x,y]=knob(),released=0;
+ // Press the knob once no other sprite is under the cursor there.
+ const press=()=>{for(let n=0;n<200;n++){[x,y]=knob();claims.length=0;mouse(x,y,0,0);frame();if(claims.some(a=>a!==caseActor))continue;mouse(x,y,1,0);frame();if(s.field3d30===1)return;mouse(x,y,0,1);frame();}assert.fail('the knob can be pressed again');};
+ const drag=dir=>{
+  claims.length=0;x+=dir*4;mouse(x,y,1,1);frame();note();
+  if(s.field3d30!==1){assert.ok(claims.some(a=>a!==caseActor),'only another sprite under the cursor releases the held knob');released++;mouse(x,y,0,1);frame();press();}
+ };
+ press();while(x>s.field140)drag(-1);assert.equal(s.field3de4,0);
+ scrolled.length=0;shown.clear();note();
+ while(x<s.field148)drag(1);
+ const pages=Array.from({length:s.field3e40},(_,i)=>i);
+ assert.deepEqual([...new Set(scrolled)],pages,'every scroll row, in order, on the way right');
+ assert.ok(scrolled.every((v,i)=>i===0||v>=scrolled[i-1]),'the scroll never moves back while dragging right');
+ assert.deepEqual([...shown].sort(),[...rows()].sort(),'every Case row is shown');
+ scrolled.length=0;
+ while(x>s.field140)drag(-1);
+ assert.deepEqual([...new Set(scrolled)],pages.slice().reverse(),'every scroll row, in order, on the way left');
+ mouse(x,y,0,1);frame();mouse(x,y,0,0);frame();assert.equal(s.field3d30,0);assert.equal(s.field3de4,0);
+ context.diagnostic(`rows ${s.field3dcc}, scroll rows ${s.field3e40}, knob released by a pet ${released} times`);
 }}));
 
 // Bone, Stick, Milk Bottle and Tug Toy keep EdibleSprite's RunClicksGrabbed 4ec6b0

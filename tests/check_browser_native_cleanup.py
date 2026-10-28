@@ -19,7 +19,7 @@ from tests.native_application_context import native
 from tests.check_browser_native_goto import AREA, SNAPSHOT, BUTTON, travel
 
 # Candidate Case rows, in order of preference; the check uses the visible ones.
-TOYS = ['Rubber Star Ball', 'Jingle Ball', 'Yarn Ball', 'Music Box', 'Water Spray Bottle', 'Tennis Ball', 'Chewy Sneaker']
+TOYS = ['Water Spray Bottle', 'Tennis Ball', 'Jingle Ball', 'Auto-Rolling Ball', 'Music Box', 'Rubber Star Ball', 'Yarn Ball', 'Chewy Sneaker']
 CASE = """R=>{const {world,heap}=R.owners,s=world.global66ab54.execution,text=b=>String.fromCharCode(...b.slice(0,b.indexOf(0)));
  const rows=Array.from({length:s.field3dcc},(_,i)=>text(heap.bytes(s.field3dc8,i*0x430+0x202,260)));
  return{size:s.field3c60,rows,first:Math.imul(s.field3dfc,s.field3de4),visible:s.field3e10};}"""
@@ -28,14 +28,19 @@ POINT = """(R,C,G,[x,y])=>{const {world,windows}=R.owners,client=windows.clientE
  return{x:r.left+x*r.width/client.clientWidth,y:r.top+y*r.height/client.clientHeight,width:client.clientWidth,height:client.clientHeight};}"""
 CELL = """(R,C,G,index)=>{const {world,heap}=R.owners,s=world.global66ab54.execution,b=heap.bytes(s.field3e0c,index*16,16),d=new DataView(b.buffer,b.byteOffset,16);
  return[(d.getInt32(0,true)+d.getInt32(8,true))>>1,(d.getInt32(4,true)+d.getInt32(12,true))>>1];}"""
+# Every toy the Area holds directly, with the slots CleanUpPlaypen reads.
+ROOM = """R=>{const {world,heap}=R.owners,area=world.global66a820,n=area.field114,out=[];
+ for(let i=0;i<n;i++){const a=heap.readPointer(area.field110,i*4);if(!a)continue;const s=a.execution,t=s.field0;if(!t?.module)continue;
+  out.push({name:t.module.container,caseable:s.flag365d,order:s.field3b98,saveable:s.flag366a,type:s.field3acc});}return out;}"""
 ACTORS = "R=>{const m=R.owners.manager;return m.actors.slice(0,m.actorCount).filter(Boolean).length;}"
 # Remembers the toys a row press adds, by module container, in this context's global.
 MARK = """(R,C,G)=>{const m=R.owners.manager;G.cleanupBefore=new Set(m.actors.slice(0,m.actorCount));return true;}"""
 ADDED = """(R,C,G,name)=>{const m=R.owners.manager,added=m.actors.slice(0,m.actorCount).filter(a=>a&&!G.cleanupBefore.has(a)&&a.execution?.field0?.module?.container==='Toyz/'+name+'.toy');
- if(added.length)(G.cleanupToys??=[]).push(...added);return added.length;}"""
+ if(added.length)(G.cleanupToys??=[]).push(...added.map(actor=>({actor,name})));return added.length;}"""
+# A deleted toy's storage is freed, so only live toys are read.
 TOY_STATE = """(R,C,G)=>{const {world,manager}=R.owners,live=new Set(manager.actors.slice(0,manager.actorCount)),area=world.global66a820,c=world.global66ab54.execution;
- return(G.cleanupToys??[]).map(a=>{const s=a.execution;let host=null;try{host=s.field3b64===area?'area':s.field3b64===c.field3430?'case':s.field3b64?'other':null;}catch{}
-  return{name:s.field0?.module?.container??null,live:live.has(a),deleted:s.flag1c8,host,caseable:s.flag365d,order:s.field3b98};});}"""
+ return(G.cleanupToys??[]).map(({actor,name})=>{if(!live.has(actor))return{name,live:false};const s=actor.execution;
+  return{name,live:true,deleted:s.flag1c8,host:s.field3b64===area?'area':s.field3b64===c.field3430?'case':s.field3b64?'other':null,caseable:s.flag365d,order:s.field3b98};});}"""
 
 
 def run(browser, origin, runtime):
@@ -68,7 +73,7 @@ def run(browser, origin, runtime):
             page.mouse.move(point['x'], point['y']); page.mouse.down(); wait_ticks(2); page.mouse.up(); wait_ticks(10)
             case = native(page, CASE)
         assert case['size'] == 1, case
-        out['caseRows'] = len(case['rows'])
+        out['caseRows'] = len(case['rows']); rows_before = case['rows']
         placed = []
         for name in TOYS:
             path = '\\Resource\\Toyz\\' + name + '.toy'
@@ -92,6 +97,7 @@ def run(browser, origin, runtime):
         out['before'] = native(page, TOY_STATE)
         assert all(t['live'] and not t['deleted'] for t in out['before']), out['before']
         out['actorsBefore'] = native(page, ACTORS)
+        out['roomBefore'] = native(page, ROOM)
         page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
         out['optionsMenu'] = page.get_by_role('menu').all_text_contents()
         start = tick()
@@ -99,11 +105,17 @@ def run(browser, origin, runtime):
         wait_ticks(20)
         out['after'] = native(page, TOY_STATE)
         out['actorsAfter'] = native(page, ACTORS)
-        out['caseRowsAfter'] = len(native(page, CASE)['rows'])
+        after = native(page, CASE)['rows']
+        out['caseRowsAfter'] = len(after)
+        out['rowsAdded'] = after[out['caseRows']:]
+        out['roomAfter'] = native(page, ROOM)
         out['area'] = native(page, AREA)
         out['ticksAfterCleanup'] = tick() - start
         assert all(not t['live'] for t in out['after']), out
-        assert out['caseRowsAfter'] == out['caseRows'], out
+        # Case Host +14 keeps the earlier rows and adds a row only for a toy that was in the room.
+        assert native(page, CASE)['rows'][:out['caseRows']] == rows_before, out
+        room = {'\\Resource\\' + t['name'].replace('/', '\\') for t in out['roomBefore']}
+        assert all(row in room for row in out['rowsAdded']), out
         assert out['area'] == 'Family Room' and out['ticksAfterCleanup'] >= 20, out
         assert not errors and not page.evaluate(SNAPSHOT)['error'], errors
         return out
@@ -115,7 +127,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--runtime', choices=['worker', 'main'], default='worker')
     args = parser.parse_args()
-    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'allowPrototype': True, 'skipPregame': True})
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': True})
 
     class Handler(base):
         def log_message(self, *a): pass

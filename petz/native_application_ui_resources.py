@@ -10,7 +10,9 @@ APPLICATION_UI_BUNDLE_FILE = "application-ui-resources.bin"
 _HEADER_V1 = b"P5APPUI\x01" + bytes.fromhex(ORIGINAL_SHA256)
 _HEADER_V2 = b"P5APPUI\x02" + bytes.fromhex(ORIGINAL_SHA256)
 _HEADER_V3 = b"P5APPUI\x03" + bytes.fromhex(ORIGINAL_SHA256)
-_HEADER = b"P5APPUI\x04" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER_V4 = b"P5APPUI\x04" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER_V5 = b"P5APPUI\x05" + bytes.fromhex(ORIGINAL_SHA256)
+_HEADER = b"P5APPUI\x06" + bytes.fromhex(ORIGINAL_SHA256)
 _SOURCES = (
     ("4", "120", 8340728, 742, "85bbf302e7f62a556a326714c2b929e1651af1117c7776993ebcd4c8e19cbcbc", "120"),
     ("9", "125", 8345000, 96, "07da89b739279fc47c43566c8e7c691895cb90938ac89b54966e3afc867d74aa", "125"),
@@ -23,13 +25,22 @@ _SOURCES = (
     ("2", "511", 5267184, 259606, "01419dcd9135567c8bdfc9acf60db3bc93e6ffd758eaf0729262decfb8de5d0e", "511"),
     # Slot messages: WarnErr dialog 176 (401b40/401a80, procedure 4014f0).
     ("5", "176", 8294152, 766, "c90027498664b03d370a52982167502e960c9850ca7fd530160c40564d5421d8", "176"),
+    # Options > General Options: dialog 128 (DoGeneralDialog 40a890, procedure 40b0b0) and
+    # bitmap 244, which 40a910 paints for the last (default) wallpaper row.
+    ("5", "128", 8288320, 1938, "c65c8857bb88bfbd6024bd6b4b60f26cc1ae33844507dfd903989b5e79948038", "128"),
+    ("2", "244", 8209656, 24106, "57c4450361ad3c4cb060e1384f866e45dba531f47e74c635247347fcd137c1cb", "244"),
+    # Help > About...: dialog 129 (DoAboutDialog 40bef0, procedure 40bf70) and
+    # Help > About Area...: dialog 190 (40c350, procedure 40c140).
+    ("5", "129", 8272760, 376, "e4eac7c34cae8b9904ccaac9d253d63d3cc97dddbe08bfb2e3e108db196aa05d", "129"),
+    ("5", "190", 8273136, 296, "4140ab05dc0a71d30f588fde23020c6aa433f993a605e9421d39250585266b81", "190"),
 )
 
 
 def decode_application_ui_resources(data: bytes) -> tuple[bytes, ...]:
     sources = (_SOURCES[:3] if data.startswith(_HEADER_V1) else _SOURCES[:4] if data.startswith(_HEADER_V2)
-               else _SOURCES[:8] if data.startswith(_HEADER_V3) else _SOURCES)
-    if not data.startswith((_HEADER, _HEADER_V3, _HEADER_V2, _HEADER_V1)) or len(data) != len(_HEADER) + sum(source[3] for source in sources):
+               else _SOURCES[:8] if data.startswith(_HEADER_V3) else _SOURCES[:9] if data.startswith(_HEADER_V4)
+               else _SOURCES[:11] if data.startswith(_HEADER_V5) else _SOURCES)
+    if not data.startswith((_HEADER, _HEADER_V5, _HEADER_V4, _HEADER_V3, _HEADER_V2, _HEADER_V1)) or len(data) != len(_HEADER) + sum(source[3] for source in sources):
         raise AssetError("Invalid application UI bundle header, provenance or length")
     offset = len(_HEADER)
     resources = []
@@ -67,7 +78,8 @@ def native_application_ui_sources(assets: AssetStore) -> dict:
         raise AssetError("Application UI resources are missing; import the verified application UI resource bundle")
     payloads = decode_application_ui_resources(data)
     return {
-        "format": {3: "petz-native-application-ui-v1", 4: "petz-native-application-ui-v2", 8: "petz-native-application-ui-v3"}.get(len(payloads), "petz-native-application-ui-v4"),
+        "format": {3: "petz-native-application-ui-v1", 4: "petz-native-application-ui-v2", 8: "petz-native-application-ui-v3", 9: "petz-native-application-ui-v4",
+                   11: "petz-native-application-ui-v5"}.get(len(payloads), "petz-native-application-ui-v6"),
         "source": "Petz 5.exe",
         "sourceSha256": ORIGINAL_SHA256,
         "resources": [

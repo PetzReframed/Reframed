@@ -1,3 +1,5 @@
+import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
+import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeEnchantedBoxHostTable} from './native-enchanted-box-construction.js';
 import {createNativeNurseryLifecycle} from './native-nursery-lifecycle.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
@@ -30,7 +32,7 @@ import { nativeRuntimeMemoryFor } from "./native-runtime-memory.js";
 // Shared allocateNativePetConstruction(bytes)/freeNativePetConstruction(value)
 // retain their actor-less ABI. Host fields and caller-owned byte backing remain
 // live. Vector elements are DWORD values/pointers, not cloned sprite records.
-const downloadArea=table=>isNativeNurseryAreaTable(table)||table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table);
+const downloadArea=table=>(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))||table===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(table)||isNativeFamilyRoomAreaTable(table);
 const areaTables = new Set([0x5b590c, 0x5b7c54]);
 const tables = new Set([0x5b6930, 0x5b54dc, 0x5b7614, 0x5b7df4, 0x5bace4, 0x5b9e64, ...areaTables]);
 const fail = name => { throw new Error(`Native Host initialization requires ${name}.`); };
@@ -86,7 +88,7 @@ export function createNativeHostInitialization(actor, world) {
   }
   const shellValue = () => signed(record(call("getScriptCallbackGlobals"), "shell").field278, "shell.field278");
   function setOnceOnly(host, value, explicit, vtable = host.field0) {
-    if(world?.setNativeHostOnceOnly===undefined){if(isNativeNurseryAreaTable(vtable))return createNativeNurseryLifecycle(world).onceOnly(host,value,explicit);if(isNativeFamilyRoomAreaTable(vtable))return createNativeFamilyRoomInitialization(world).onceOnly(host,value,explicit);if(isNativeAdoptionAreaTable(vtable))return createNativeAdoptionAreaInitialization(world).onceOnly(host,value,explicit);if(vtable===NATIVE_DOWNLOAD_AREA_TABLES.root)return;}
+    if(world?.setNativeHostOnceOnly===undefined){if(isNativeNurseryAreaTable(vtable))return createNativeNurseryLifecycle(world).onceOnly(host,value,explicit);if(isNativeSceneAreaTable(vtable))return createNativeSceneAreaVirtuals(world).invoke(host,vtable,0x1c,value,explicit);if(isNativeFamilyRoomAreaTable(vtable))return createNativeFamilyRoomInitialization(world).onceOnly(host,value,explicit);if(isNativeAdoptionAreaTable(vtable))return createNativeAdoptionAreaInitialization(world).onceOnly(host,value,explicit);if(vtable===NATIVE_DOWNLOAD_AREA_TABLES.root)return;}
     if (world?.setNativeHostOnceOnly === undefined && isNativeEditorAreaTable(vtable)) return; //Editor10010190 RET8
     if (world?.setNativeHostOnceOnly !== undefined || (vtable!==NATIVE_CURSOR_TABLES.update&&vtable!==NATIVE_BANNER_SPRITE_TABLES.host&&vtable!==NATIVE_MOUSE_SPRITE_TABLES.host&&vtable!==NATIVE_CASE_TABLES.host&&!isNativeEnchantedBoxHostTable(vtable)&&!nativeFamilyRoomToyHostKind(vtable)&&!isNativePictureFrameHostTable(vtable)&&!isNativeFamilyRoomBackgroundHostTable(vtable)&&vtable!==NATIVE_LAIR_TABLES.host&&vtable!==NATIVE_HART_TABLES.host&&!tables.has(vtable?.address))) {
       call("setNativeHostOnceOnly", host, value, explicit, vtable);

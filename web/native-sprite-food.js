@@ -63,7 +63,8 @@ export function createNativeSpriteFood(world,invokeVirtual){
  function dispense(actor){
   const path=`\\Resource\\${actor.execution.field0.module.container.replaceAll('/','\\')}`,heap=nativeRuntimeMemoryFor(actor);
   const value=use('loadNativeHostToyDownload',(type,p,selector)=>createNativeDownloadLoading(world,heap).load(type,p,selector),2,path,1);
-  return nil(value)?null:call('castNativeHostToyDownload',value,'XDownload','ToySprite');
+  if(nil(value))return null;if(world.castNativeHostToyDownload===undefined&&nativeFamilyRoomToyKind(value?.execution?.field0??value?.field0))return value; //__RTDynamicCast XDownload->ToySprite of a known toy class
+  return call('castNativeHostToyDownload',value,'XDownload','ToySprite');
  }
  // GetNewCrum 49b330: +2f0, InitToy(1,0), then +38 at the food's +34 centre
  // through the crumb's table captured before +34. The crumb joins no Host.

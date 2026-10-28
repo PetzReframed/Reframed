@@ -13,9 +13,15 @@ export const NATIVE_APPLICATION_UI_INVENTORY=Object.freeze([
  {kind:'5',name:'177',offset:8278704,size:2194,sha256:'fccd8c71ad88f85f09f6e1554264b169a38084ddcf4a2c88b4f7b80d2d823f28'},
  {kind:'2',name:'511',offset:5267184,size:259606,sha256:'01419dcd9135567c8bdfc9acf60db3bc93e6ffd758eaf0729262decfb8de5d0e'},
  // v4: WarnErr dialog 176 for the Adoption Center slot messages (401b40/401a80).
- {kind:'5',name:'176',offset:8294152,size:766,sha256:'c90027498664b03d370a52982167502e960c9850ca7fd530160c40564d5421d8'}
+ {kind:'5',name:'176',offset:8294152,size:766,sha256:'c90027498664b03d370a52982167502e960c9850ca7fd530160c40564d5421d8'},
+ // v5: General Options dialog 128 (40a890/40b0b0) and its default wallpaper preview bitmap 244 (40a910).
+ {kind:'5',name:'128',offset:8288320,size:1938,sha256:'c65c8857bb88bfbd6024bd6b4b60f26cc1ae33844507dfd903989b5e79948038'},
+ {kind:'2',name:'244',offset:8209656,size:24106,sha256:'57c4450361ad3c4cb060e1384f866e45dba531f47e74c635247347fcd137c1cb'},
+ // v6: Help > About dialog 129 (40bef0/40bf70) and Help > About Area dialog 190 (40c350/40c140).
+ {kind:'5',name:'129',offset:8272760,size:376,sha256:'e4eac7c34cae8b9904ccaac9d253d63d3cc97dddbe08bfb2e3e108db196aa05d'},
+ {kind:'5',name:'190',offset:8273136,size:296,sha256:'4140ab05dc0a71d30f588fde23020c6aa433f993a605e9421d39250585266b81'}
 ].map(Object.freeze));
-const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8,'petz-native-application-ui-v4':9});
+const UI_FORMAT_COUNTS=Object.freeze({'petz-native-application-ui-v1':3,'petz-native-application-ui-v2':4,'petz-native-application-ui-v3':8,'petz-native-application-ui-v4':9,'petz-native-application-ui-v5':11,'petz-native-application-ui-v6':13});
 export async function createNativeApplicationUiResources({payload,module,memory=null}){
  const fail=detail=>{throw Error(`Native application UI requires ${detail}.`);};
  if(!module||!UI_FORMAT_COUNTS[payload?.format]||payload.source!=='Petz 5.exe'||payload.sourceSha256!=='908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab'||payload.resources?.length!==UI_FORMAT_COUNTS[payload.format])fail('verified original resources and application module');
