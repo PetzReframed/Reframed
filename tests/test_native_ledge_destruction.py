@@ -23,3 +23,9 @@ class LedgeDestructionEvidence(unittest.TestCase):
   self.assertEqual(struct.unpack('<I',p.get_data(0x1b57ec+8,4))[0],0x4929b0)
   self.assertEqual(hashlib.sha256(p.get_data(0x929b0,30)).hexdigest(),'2ae0fc2d74c586e9f4ea2e7d22f9c17bbe008b095ba5a04736637c6051ebea65')
   self.assertEqual(hashlib.sha256(p.get_data(0xacbf0,35)).hexdigest(),'a0cd709258c2765ab5b4019bbd4d0f2f7182a5d450c4791ada2d9b63f9f94e6c')
+
+ def test_ledge_borrower_table_uses_full_releasing_smart_reference_body(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  self.assertEqual(struct.unpack('<4I',p.get_data(0x1b5a3c,16)),(0x406470,0x403300,0x4929b0,0x4098f0))
+  self.assertEqual(hashlib.sha256(p.get_data(0x6470,47)).hexdigest(),'558a62d3bd2326bacaa1217da4350c0d49b7428bc53103eff579d988bce3245e')
+  self.assertEqual(p.get_data(0x98f0,1),b'\xc3')

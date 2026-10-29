@@ -392,3 +392,13 @@ test("held Alpo removed from a non-Case host completes Removed 4a7ef0 without an
     assert.deepEqual(notices, caseHost ? [[0, a, holder, 0]] : []);
   }
 });
+
+
+test('registered Prairie Dog native deletion removes scene attachment after publishing common MiniGame root',async()=>{
+ const {createNativePrairieDogConstruction}=await import('../web/native-mini-game-prairie-dog-construction.js');
+ const f=fixture(true);Object.assign(f.world,{global66a094:null,getShlGlobals:()=>({flag2d:1}),getNativeMiniGameBaseStackBytes:(_a,n)=>new Uint8Array(n),getNativePrairieDogStackBytes:(_a,n)=>new Uint8Array(n)});
+ const free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>free(f.heap.owner(p));
+ const host=f.scene(false,0,true),api=createNativePrairieDogConstruction(f.world),actor=api.construct(f.world.allocateNativePetConstruction(0x4534),{},host);f.utilities.register(actor);f.api.add(host,actor,-1);assert.equal(f.manager.field50,1);assert.equal(actor.execution.field3b64,host);assert.equal(host.field21c.field4,actor.execution.field3b58);
+ api.deleteActor(actor);assert.equal(f.manager.field50,0);assert.equal(f.heap.readPointer(host.field110,0),null);assert.equal(host.field21c.field4,host.field21c);assert.throws(()=>f.heap.bytes(actor),/freed/);assert.equal(f.heap.stackDiagnostics().frames,0);
+ f.world.freeNativePetConstruction(f.manager.field4c);f.world.freeNativePetConstruction(host.field110);f.world.freeNativePetConstruction(host);assert.equal(f.heap.diagnostics().heapAllocations,0);
+});

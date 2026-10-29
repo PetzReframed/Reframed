@@ -75,5 +75,22 @@ class DesertTortoiseEvidence(unittest.TestCase):
         self.assertLess(drop.index('mov dword ptr [ecx + 0x3c6c], 6'),drop.index('call dword ptr [0x100033cc]'))
 
 
+    def test_hide_reset_capture_and_exception_cleanup_are_branch_specific(self):
+        hide=self.asm(0x1df0,87)
+        self.assertLess(hide.index('call dword ptr [edx + 0x280]'),hide.index('call dword ptr [0x100033a4]'))
+        state=self.asm(0x17e0,774)
+        self.assertIn('mov edi, dword ptr [0x100033a4]',state)
+        self.assertEqual(state.count('call edi'),2)
+        self.assertEqual(struct.unpack('<4I',self.pe.get_data(0x3bc8,16)),(0xffffffff,0x10002b30,0,0x10002b38))
+        self.assertIn('jmp 0x10002010',self.asm(0x2b30,8))
+        cleanup=self.asm(0x2010,27)
+        self.assertLess(cleanup.index('call dword ptr [0x10003354]'),cleanup.index('mov dword ptr [esi], 0'))
+        self.assertNotIn('mov dword ptr [esi], 0',self.asm(0x1cf5,45))
+        # Constructor EH frees only the pending strip, never the prior published strip.
+        self.assertEqual(struct.unpack('<4I',self.pe.get_data(0x3b98,16)),(0xffffffff,0x10002b00,0xffffffff,0x10002b0e))
+        # Film deletion failure unwinds Toy; subsequent Toy cleanup failure unwinds Alpo.
+        self.assertEqual(struct.unpack('<4I',self.pe.get_data(0x3b40,16)),(0xffffffff,0x10002ac0,0xffffffff,0x10002ac9))
+
+
 if __name__=='__main__':
     unittest.main()

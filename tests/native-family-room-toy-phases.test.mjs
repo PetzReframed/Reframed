@@ -93,7 +93,7 @@ test('held Brush actual scene query finds overlapping Pet before UsedA and sound
 test('source-shared toy cursor getter stays live and only verified double-click RET is defaulted',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},actor=createNativeFamilyRoomToyConstruction(world).construct(world.allocateNativePetConstruction(0x3c74),inventory[5]),call=createNativeToyUpdateVirtuals(world),table=actor.execution.field0;
  actor.execution.field366c=13;assert.equal(call(actor,table,0x180),13);actor.execution.field366c=7;assert.equal(call(actor,table,0x180),7);assert.equal(call(actor,table,0x194),undefined);
- const picture=createNativeFamilyRoomPictureFrame(world).construct(world.allocateNativePetConstruction(0x402c),inventory[1]);assert.throws(()=>call(picture,picture.execution.field0,0x194),/invokeUnknownNativeToyUpdateVirtual/);
+ const picture=createNativeFamilyRoomPictureFrame(world).construct(world.allocateNativePetConstruction(0x402c),inventory[1]);let notices=0;world.getNativePictureFrameStackBytes=(_a,n)=>new Uint8Array(n);world.queueNativePictureFrameNotice=(_owner,raw)=>{notices++;const bytes=heap.bytes(raw);assert.equal(new DataView(bytes.buffer,bytes.byteOffset,20).getInt32(0,true),13);assert.equal(heap.readPointer(raw,12),picture);};call(picture,picture.execution.field0,0x194);assert.equal(notices,1);assert.equal(heap.stackDiagnostics().frames,0);
 });
 
 

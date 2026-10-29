@@ -63,10 +63,6 @@ class PictureFrameEvidence(unittest.TestCase):
                     imported, = struct.unpack('<I', thunk[2:])
                     self.assertEqual(exports[imports[imported]], target)
 
-
-if __name__ == '__main__':
-    unittest.main()
-
     def test_complete_deletion_body_eh_and_original_impossible_filename_sentinel(self):
         from capstone import Cs, CS_ARCH_X86, CS_MODE_32
         root = Path(os.environ['PETZ_GAME_DIR'])
@@ -96,3 +92,7 @@ if __name__ == '__main__':
         for address, target in [(0x10002384, 0x4058d0), (0x1000237c, 0x463fe0), (0x10002388, 0x49f4c0)]:
             self.assertEqual(exports[imports[address]], target)
         self.assertEqual(module.get_data(0x13d0, 6), bytes.fromhex('ff2588230010'))
+
+
+if __name__ == '__main__':
+    unittest.main()

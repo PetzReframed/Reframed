@@ -1,3 +1,4 @@
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeCaseTable} from './native-case-construction.js';
@@ -23,7 +24,7 @@ export function createNativeCaseDropTarget(world,childVirtual){
  }
  function child(actor,table,slot,...args){if(childVirtual)return childVirtual(actor,table,slot,...args);if(world.invokeNativeCaseDropTargetVirtual!==undefined)return call('invokeNativeCaseDropTargetVirtual',actor,table,slot,...args);
   if(slot===0x28&&isNativeCaseTable(table))return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
-  if(nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)){if(slot===0x144)return actor.execution.flag365d;if(slot===0x210)return children(actor);if(slot===0x34){const s=actor.execution,right=s.field148,left=s.field140,top=s.field144,bottom=s.field14c,p=args[0];p.field0=Math.trunc(((right+left)|0)/2)|0;p.field4=Math.trunc(((bottom+top)|0)/2)|0;return p;}}
+  if(isNativePictureFrameTable(table)||nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)){if(slot===0x144)return actor.execution.flag365d;if(slot===0x210)return children(actor);if(slot===0x34){const s=actor.execution,right=s.field148,left=s.field140,top=s.field144,bottom=s.field14c,p=args[0];p.field0=Math.trunc(((right+left)|0)/2)|0;p.field4=Math.trunc(((bottom+top)|0)/2)|0;return p;}}
   return call('invokeUnknownNativeCaseDropTargetVirtual',actor,table,slot,...args);
  }
  // The Case's own Host is usually the scene Area, which is not an embedded actor Host.

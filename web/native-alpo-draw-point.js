@@ -1,3 +1,4 @@
+import {isNativeMiniGameTable} from './native-mini-game-tables.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
@@ -50,7 +51,7 @@ const midpoint = (a, b) => { const sum = (integer(a) + integer(b)) | 0; return (
 const copy = source => ({ field0: integer(source.field0), field8: integer(source.field8),
   field4: integer(source.field4), fieldc: integer(source.fieldc) });
 function write(target, source) { for (const field of ['field0', 'field8', 'field4', 'fieldc']) target[field] = integer(source[field]); }
-export const isNativeAlpoDrawPointTable = table => nativeEditorOutlineKind(table) || isNativeEnchantedBoxTable(table) || isNativeKitchenCabinetTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table === NATIVE_HART_TABLES.root || nativeWeatherSpriteKind(table) || nativeWeatherParticleKind(table) || isNativeAdoptionBackgroundTable(table) || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeUtilitySpriteTable(table) || isNativeBreedVtable(table) || isNativeAdoptionSpriteTable(table) || [0x5b5510, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5b64c8, 0x5bad18, 0x5b9e98].includes(table?.address);
+export const isNativeAlpoDrawPointTable = table => isNativeMiniGameTable(table) || nativeEditorOutlineKind(table) || isNativeEnchantedBoxTable(table) || isNativeKitchenCabinetTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table === NATIVE_HART_TABLES.root || nativeWeatherSpriteKind(table) || nativeWeatherParticleKind(table) || isNativeAdoptionBackgroundTable(table) || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeUtilitySpriteTable(table) || isNativeBreedVtable(table) || isNativeAdoptionSpriteTable(table) || [0x5b5510, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5b64c8, 0x5bad18, 0x5b9e98].includes(table?.address);
 
 const supported = table=>table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAlpoDrawPointTable(table);
 

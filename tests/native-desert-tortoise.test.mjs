@@ -37,3 +37,46 @@ test('two directional strips retain native initial-selection-before-random-headi
 test('owned directional films detach main alias before destruction; native failure still destroys base',()=>{
  for(const failing of[false,true]){const f=fixture(),root={},host={},member={},head={},destroyed=[],error=Object.assign(Error('film'),{nativeCode:7});f.s.field130={field4:0x3b58};Object.defineProperty(f.s,'field3c88',{value:{field0:null},configurable:true});let base=0;f.world.destroyNativeTortoiseFilm=(film)=>{assert.equal(f.s.field3c24,null);destroyed.push(film.name);if(failing)throw error;};const run=()=>f.api().destroy(f.actor,{root,host,member,head},()=>{base++;assert.equal(f.heap.stackDiagnostics().frames,1);});if(failing)assert.throws(run,e=>e===error);else run();assert.equal(base,1);assert.deepEqual(destroyed,failing?['left']:['left','right']);assert.equal(f.heap.stackDiagnostics().frames,0);}
 });
+
+
+test('direct and Host hiding reload Reset after speed callback; state change keeps its captured Reset',()=>{
+ for(const mode of['direct','mouse','state']){
+  const f=fixture(),trace=[];f.s.field3c6c=2;f.shell.field2f8=15;f.shell.field2fc=25;f.world.wasNativeTortoiseClicked=()=>1;
+  f.world.resetNativeTortoiseFilm=()=>trace.push('initial');
+  const api=createNativeDesertTortoise(f.world,(a,t,slot,...args)=>{const result=f.dispatch(a,t,slot,...args);if(slot===0x280)f.world.resetNativeTortoiseFilm=()=>trace.push('replacement');return result;});
+  if(mode==='direct')api.hide(f.actor);else if(mode==='mouse')api.runUpdate(f.actor,()=>{});else{f.chances.push(0,1);api.changeState(f.actor);}
+  assert.deepEqual(trace,mode==='state'?['initial','initial']:['replacement'],mode);
+  assert.equal(f.s.field3c6c,0);assert.deepEqual(f.groups,['In']);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+
+test('native Host unwind clears automatic vector pointer after free; normal inline cleanup retains token',()=>{
+ for(const failing of[false,true]){
+  const f=fixture(),error=Object.assign(Error('native base'),{nativeCode:7});let frameBytes,atFree;
+  f.s.field3c6c=7;f.world.getNativeDesertTortoiseStackBytes=(_a,n)=>{const bytes=new Uint8Array(n);frameBytes??=bytes;return bytes;};
+  const free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{atFree=new DataView(frameBytes.buffer).getUint32(4,true);return free(p);};
+  const before=f.heap.diagnostics().heapAllocations;
+  const run=()=>f.api().runUpdate(f.actor,()=>{if(failing)throw error;});if(failing)assert.throws(run,e=>e===error);else run();
+  assert.ok(atFree>0);assert.equal(new DataView(frameBytes.buffer).getUint32(4,true),failing?0:atFree);
+  assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+
+
+test('second film failure frees only unconstructed allocation; published films remain owned on load failure',()=>{
+ for(const stage of['construct','load']){
+  const f=fixture(),error=Object.assign(Error(stage),{nativeCode:9}),pending=[],freed=[];let constructed=0,loaded=0;
+  f.s.field4=null;f.world.global663324=[{}];f.world.loadNativeStarterToyString=(_m,_id,out)=>out.set(new TextEncoder().encode('Tort_X1\0'));
+  const allocate=f.world.allocateNativePetConstruction,free=f.world.freeNativePetConstruction;
+  f.world.allocateNativePetConstruction=n=>{const p=allocate(n);pending.push(p);return p;};
+  f.world.freeNativePetConstruction=p=>{freed.push(p);return free(p);};
+  f.world.constructNativePetz5Filmstrip=r=>{if(++constructed===2&&stage==='construct')throw error;return r;};
+  f.world.loadNativePetz5Filmstrip=()=>{if(++loaded===2&&stage==='load')throw error;};
+  assert.throws(()=>f.api().resources(f.actor),e=>e===error);
+  assert.equal(f.s.field3c80,pending[0]);assert.equal(f.s.field3c24,pending[0]);
+  assert.deepEqual(freed,stage==='construct'?[pending[1]]:[]);
+  if(stage==='load')assert.equal(f.s.field3c84,pending[1]);
+  assert.equal(f.heap.stackDiagnostics().frames,0);
+  for(const p of pending)if(!freed.includes(p))free(p);
+ }
+});

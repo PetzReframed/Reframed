@@ -3,6 +3,15 @@ import {createBrowserDirectoryWatchPlatform} from '../web/browser-directory-watc
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserNativePetPersistence} from '../web/browser-native-pet-persistence.js';
 const prior={key:'pouncer.pet',name:'Pouncer.pet',path:'C:\\Petz\\Adopted Petz\\Pouncer.pet',id:'old',stat:{ctime:10,mtime:20},bytes:Uint8Array.of(1)};
+
+test('picture selection suspends the native iterator until its committed path or cancellation arrives',async()=>{
+ const p=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[]},filesystem:{mountFile:()=>assert.fail('picture resolver owns mounting')}});
+ for(const result of[null,'C:\\Petz\\Pictures\\saved.bmp']){let answer,after=false;const intent={kind:'open-picture'};
+  const pending=p.save((function*(){const path=yield intent;after=true;return path;})(),{resolvePicture:value=>{assert.equal(value,intent);return new Promise(resolve=>answer=resolve);}});
+  assert.equal(after,false);answer(result);assert.equal(await pending,result);assert.equal(after,true);
+ }
+ await assert.rejects(p.save((function*(){yield{kind:'open-picture'};})()),/picker owner/);
+});
 function* save(){const first=yield{kind:'write',name:'Pouncer',relativePath:'\\Adopted Petz\\Pouncer.pet',bytes:Uint8Array.of(2)};if(first)return true;const retry=yield{kind:'retry-dialog',args:[0x33]};if(retry!==4)return false;return yield{kind:'write',name:'Pouncer',relativePath:'\\Adopted Petz\\Pouncer.pet',bytes:Uint8Array.of(3)};}
 test('mounts restored bytes and publishes new filesystem contents only after durable commit',async()=>{
  const mounted=[];let finish,request;const store={loadFiles:async()=>[prior],commit:args=>{request=args;return new Promise(resolve=>finish=resolve);}},p=await createBrowserNativePetPersistence({store,filesystem:{mountFile:f=>mounted.push(f)},now:()=>30000});

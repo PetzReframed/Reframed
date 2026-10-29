@@ -1,3 +1,4 @@
+import {isNativePictureFrameTable,createNativeFamilyRoomPictureFrame} from './native-family-room-picture-frame.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
@@ -15,6 +16,7 @@ export function createNativeToyCasePlacement(world){
   const table=actor.execution.field0;
   if(world.invokeNativeToyCasePlacementVirtual!==undefined)return world.invokeNativeToyCasePlacementVirtual(actor,table,slot,...args);
   if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);
+  if(slot===0x1ac&&isNativePictureFrameTable(table))return createNativeFamilyRoomPictureFrame(world).invoke(actor,table,slot,...args);
   if(slot===0x1ac&&nativeFamilyRoomToyKind(table))return createNativeFamilyRoomToyInitialization(world).invoke(actor,table,slot,...args);
   if(slot===0x1ac&&(nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return; //4ad580 RET4
   if(typeof world.invokeUnknownNativeToyCasePlacementVirtual!=='function')throw Error('Native toy Case placement requires invokeUnknownNativeToyCasePlacementVirtual.');

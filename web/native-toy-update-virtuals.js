@@ -1,3 +1,4 @@
+import {createNativePictureFrameInteractions} from './native-picture-frame-interactions.js';
 import {createNativeWildWestFinds} from './native-wild-west-finds.js';
 import {createNativeTumbleweed} from './native-tumbleweed.js';
 import {createNativeDesertTortoise} from './native-desert-tortoise.js';
@@ -88,6 +89,8 @@ export function createNativeToyUpdateVirtuals(world){
     heap.releaseStackStorage(raw);return;
    }
   }
+  if(isNativePictureFrameTable(table)&&(slot===0x194||slot===0x19c)){const api=createNativePictureFrameInteractions(world);return slot===0x194?api.clicked(actor):api.dropped(actor,...args);}
+  if(isNativePictureFrameTable(table)&&(slot===0x3c||slot===0x40))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args); //all five modules import Alpo hold4a8180/4a82b0
   if(isNativeEnchantedBoxTable(table)&&slot===0x1a0)return createNativeAlpoGrabbed(world,virtual).run(actor);
   if(isNativeEnchantedBoxTable(table)&&slot===0x40)return createNativeEnchantedBoxDrawing(world).setDrawPoint(actor,...args);
   if(slot===0x6c&&['wwfind','tumbleweed','tortoise','confetti','cannon','balloon'].includes(nativeFamilyRoomToyKind(table)))return createNativeActorRemoval(world).invoke(actor,table,slot,...args); //module import AlpoSprite4a85e0
@@ -154,7 +157,7 @@ export function createNativeToyUpdateVirtuals(world){
     if(slot===0x180)return s.field366c; //4206a0
     if(slot===0x194&&!isNativePictureFrameTable(table))return; //405ce0 RET
    }
-   if(['wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))&&(slot===0x3c||slot===0x40))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args);
+   if(['wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','post','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))&&(slot===0x3c||slot===0x40))return createNativeLightFrameHost(world).invoke(actor,table,slot,...args);
    if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
    if(slot===0x28)return views.record(0x140,16);
    if(slot===0x34){const out=args[0],x=midpoint(s.field148,s.field140),y=midpoint(s.field144,s.field14c);out.field0=x;out.field4=y;return out;}

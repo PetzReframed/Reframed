@@ -9,6 +9,7 @@ import {createBrowserHelpViewer} from './browser-help-viewer.js';
 import {createBrowserHelpContentViewer} from './browser-help-content.js';
 import {createBrowserOptionsPanels} from './browser-options-panels.js';
 import {resetBrowserGame} from './browser-game-reset.js';
+import {createBrowserPicturePicker} from './browser-picture-picker.js';
 // User activation creates/resumes audio before asynchronous resource preload.
 // skipPregame launches on mount without activation, so audio resumes on the first pointer or key input.
 // The Application runs in a dedicated worker when the page is cross-origin
@@ -42,6 +43,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const frameRate=createBrowserFrameRateSetting({storage:view.localStorage,defaultFps:uiConfiguration.fps??60});
  let phase='idle',application=null,error=null,audio=null,petStorage=null,storagePromise=null,saving=false,importing=false;
  let optionsPanels=null,helpContent=null;
+ const picturePicker=createBrowserPicturePicker({container:doc.body});
  function requestHelpContent(item){
   if(!availability.allowed('menu.help')||!availability.allowed('menu.help.'+item.key)||!availability.allowed('command.'+item.command))return;
   helpContent??=createBrowserHelpContentViewer({container:viewport,fetchImpl:(...args)=>view.fetch(...args)});
@@ -95,7 +97,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;phase='loading';start.disabled=true;showProgress('Loading game files…');
   try{
    audio=new view.AudioContext();if(automatic===true){const resume=()=>{if(audio.state==='suspended')void audio.resume();};for(const type of ['pointerdown','keydown'])view.addEventListener(type,resume,{once:true,capture:true});}else await audio.resume();
-   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:audio,frameRate,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:audio,frameRate,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onPictureRequest:intent=>picturePicker.open(intent),onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration,...owners});}
    else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage()]);

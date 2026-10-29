@@ -256,3 +256,17 @@ test("original Editor sound-list final bird-call line survives bounded XMemory l
  assert.equal(lines.at(-1),'Art\\Sprites\\Area\\Editor\\Sounds\\env_birdcalls09.wav');
  assert.equal(memory.field14,source.length);assert.equal(lines.length,250);
 });
+
+
+import {createNativeMiniGameSound} from '../web/native-mini-game-sound.js';
+test('original mini-game sound list loads all43 names through native startup and lazy global ownership', {skip:!process.env.PETZ_GAME_DIR},()=>{
+ const script='from petz.assets import PeFile;from pathlib import Path;import os,sys;sys.stdout.buffer.write(PeFile(Path(os.environ["PETZ_GAME_DIR"])/"Resource"/"Petz 5 Rez.dll").get("TXT","SOUNDS_MINIGAME"))';
+ const result=spawnSync('.venv/Scripts/python.exe',['-c',script]);assert.equal(result.status,0,result.stderr.toString());assert.equal(createHash('sha256').update(result.stdout).digest('hex'),'8fc70daf6f59e943652383188807891e79c434cb1e3b5acf7aa8a4598194c851');
+ const f=fixture(new Uint8Array(result.stdout)),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),exits=[];f.world.registerNativeExitHandler=fn=>exits.push(fn);
+ const api=createNativeMiniGameSound(f.world),sound=api.initialize(heap.registerStaticStorage(new Uint8Array(0x144)));f.actor.execution=sound;
+ f.world.loadNativeMiniGameSound48ba90=(owner,path)=>{assert.equal(owner.execution,sound);assert.equal(path,'\\Art\\Sprites\\MiniGames\\Sounds_MiniGame.txt');return f.api.load(path);};
+ assert.equal(api.load(),1);assert.equal(sound.field1c,43);assert.equal(sound.flag18,1);assert.equal(sound.field20.fieldc,0);assert.equal(sound.field2c.length,260);
+ const expected=result.stdout.toString('latin1').split(/\r?\n/).slice(1).filter(Boolean);assert.equal(expected.length,43);
+ for(let i=0;i<43;i++)assert.ok(f.names.getSoundName(i).value.endsWith(expected[i]),String(i));
+ const owners=f.objects.size;assert.equal(api.load(),1);assert.equal(f.objects.size,owners);f.clear();exits[0]();exits[0]();assert.equal(f.world.global66bf68&1,1);assert.equal(heap.diagnostics().heapAllocations,0);
+});

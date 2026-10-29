@@ -45,7 +45,7 @@ for(const index of[0,1])test(`gift${index} follows download/cast/init/move/held-
  f.world.invokeNativeCircusGiftVirtual=(a,t,slot,...args)=>{assert.equal(a,f.toy);assert.equal(t,a.execution.field0);f.events.push(slot);if(slot===0x2d8)assert.deepEqual(args,[1,0]);else{assert.equal(slot,0x274);assert.deepEqual(args,[f.host]);}};
  f.world.moveNativeCircusGiftHere=a=>{assert.equal(a,f.toy);f.events.push('move');};
  const captured=f.host.execution.field0;
- f.world.invokeNativeCircusHostPetVirtual=(a,t,slot,...args)=>{assert.equal(a,f.host);assert.equal(t,captured);assert.equal(slot,0xe8);assert.deepEqual(args,[3,0]);f.events.push('ball');f.host.execution.field0={address:789};return 11;};
+ f.world.invokeNativeCircusHostPetVirtual=(a,t,slot,...args)=>{assert.equal(a,f.host);assert.equal(t,captured);assert.equal(slot,0xe8);assert.deepEqual(args,[3]);f.events.push('ball');f.host.execution.field0={address:789};return 11;};
  f.world.attachNativeCircusHostGift=(a,t,toy,ball)=>{assert.equal(a,f.host);assert.equal(t,captured);assert.equal(toy,f.toy);assert.equal(ball,11);f.events.push('attach');};
  f.api.makeHost(f.area);assert.deepEqual(f.events,['create','load','cast',0x2d8,'move','ball','attach',0x274,'clear','gift-goal']);noTemporaryLinks(f);
 });

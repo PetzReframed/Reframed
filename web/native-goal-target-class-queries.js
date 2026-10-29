@@ -18,9 +18,13 @@ export function getNativeGoalTargetClassTable(module,kind){
 //Live Kitchen tables (native-kitchen-props.js): Sprite_Sink+1e4 10001b60 reads 3c62; the window's 10001210 reads its open byte 3c60.
 //Sprite_Cabn (EXE 5ba224, Kitchen root 61c0) imports the false 4b2670 for both slots.
 function kind(table){const prop=nativeKitchenPropKind(table);return identities.get(table)??(table?.address===0x5abcd0?'basket':table?.address===0x5ba5c8?'case':prop==='salondoor'||prop==='window'?'salondoor':prop==='sink'?'sink':isNativeKitchenCabinetTable(table)?'cabinet':null);}
-export function supportsNativeGoalTargetClassQuery(table,slot){return(slot===0x1e4||slot===0x240)&&kind(table)!==null;}
+// Wild West's four Pump roots import EXE4b2670 at +1e4. Match only
+// registered identities and this verified slot; never infer from a live receiver.
+const westFalse=(table,slot)=>slot===0x1e4&&['westpump','westhandle','westtrough','westwater'].includes(nativeKitchenPropKind(table));
+export function supportsNativeGoalTargetClassQuery(table,slot){return westFalse(table,slot)||((slot===0x1e4||slot===0x240)&&kind(table)!==null);}
 export function createNativeGoalTargetClassQueries(world){
  function invoke(actor,table,slot,...args){
+  if(westFalse(table,slot))return 0;
   const type=kind(table);if(type&&(slot===0x1e4||slot===0x240)){
    if(slot===0x240)return type==='basket'?1:0;
    if(type==='salondoor')return nativeRuntimeMemoryFor(actor).bytes(actor,0x3c60,1)[0]; //Salon window +1e4 100016c0, Kitchen window 10001210: its open byte

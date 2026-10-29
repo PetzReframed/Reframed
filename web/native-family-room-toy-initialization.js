@@ -37,6 +37,7 @@ import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeSpriteWateringCan} from './native-sprite-watering-can.js';
 import {createNativeSpriteFlowers,isNativeFlowersTable} from './native-sprite-flowers.js';
 import {createNativeToyNightLight,isNativeNightLightTable} from './native-toy-night-light.js';
+const PILLOW_COLORS=Object.freeze({'Toyz/White Pillow.toy':0,'Toyz/Blue Pillow.toy':5,'Toyz/Blue Tasselled Pillow.toy':2,'Toyz/Red Pillow.toy':2,'Toyz/Red Round Pillow.toy':2,'Toyz/Satin Pillow.toy':5});
 export function createNativeFamilyRoomToyInitialization(world){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Family Room toy initialization requires ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Family Room toy initialization requires synchronous ${name}.`);return r;};
  function invoke(actor,table,slot,...args){
@@ -112,7 +113,7 @@ export function createNativeFamilyRoomToyInitialization(world){
   if(kind==='spra')return createNativeSpriteSpray(world).adjectives(actor,first);
   if(kind==='mist')return createNativeSpriteSpray(world).mistAdjectives(actor,first);
   if((Number(first)&255)!==0){
-   const fixed=kind==='brush'?[[2,6],[6,5],[7,12]]:kind==='clock'?[[2,8],[6,9],[7,12],[8,100]]:kind==='post'?[[2,23],[6,0],[7,10],[8,100]]:[[2,22],[6,table.module.container==='Toyz/Blue Pillow.toy'?5:table.module.container==='Toyz/Blue Tasselled Pillow.toy'?2:0],[7,10],[8,100]];
+   const fixed=kind==='brush'?[[2,6],[6,5],[7,12]]:kind==='clock'?[[2,8],[6,9],[7,12],[8,100]]:kind==='post'?[[2,23],[6,table.module.container==='Toyz/Burlap Scratching Post.toy'?9:0],[7,table.module.container==='Toyz/Burlap Scratching Post.toy'?12:10],[8,100]]:[[2,22],[6,PILLOW_COLORS[table.module.container]??0],[7,10],[8,100]];
    for(const [index,value]of fixed)invoke(actor,s.field0,0x190,index,value);
    const random=world.nextRandom;if(typeof random!=='function')throw Error('Native Family Room toy properties require rand.');
    const draws=kind==='brush'?[[8,40,11],[9,55,11],[10,table.module.container==='Toyz/Wood Cat Brush.toy'?28:29,5],[19,15,11],[23,15,11],[24,15,11],[26,15,11],[29,90,11],[31,90,11]]:kind==='clock'?[[9,90,11],[10,28,5],[26,15,11]]:kind==='post'?[[9,90,11],[10,28,5],[19,35,11],[23,15,11],[24,55,11],[26,10,11]]:[[9,35,11],[10,30,5],[19,75,11],[23,90,11],[24,15,11],[26,15,11]];

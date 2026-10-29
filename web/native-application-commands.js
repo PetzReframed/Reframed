@@ -1,3 +1,4 @@
+import {createNativePictureSelectionCommand} from './native-picture-selection-command.js';
 import {createNativeIndependenceCommand} from './native-independence-command.js';
 import {createNativeBirthCommand} from './native-birth-command.js';
 import {createNativeApplicationPopup} from './native-application-popup.js';
@@ -84,7 +85,7 @@ export function createNativeApplicationCommands(world){
      case 13:{
       const resource=argument(12);local={field0:commandReferenceTable,fieldc:null};local.field4=local;local.field8=local;stage=1;
       if(!nil(resource)){local.fieldc=resource;const offset=(scalar(resource.field130,'field4')+0x130)|0;const head=call('resolveReferenceLinkHead',resource,offset);links.link(local,head);}
-      stage=0;invoke(0x415da0,local);local=null;break;
+      stage=0;if(world.invokeNativeApplicationCommand===undefined)yield* createNativePictureSelectionCommand(world).runTask(local);else invoke(0x415da0,local);local=null;break;
      }
      case 14:
       invoke(0x415650,argument(8));local=createNativePetStartupWorldReferences(world).caseReference();stage=2;

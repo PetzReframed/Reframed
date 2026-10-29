@@ -12,3 +12,21 @@ test('native row failure retires head only, host failure retains reached ownersh
 
 test('canonical populated rows detach from actual actor head while ledge head retires its independent borrowers',()=>{const f=fixture();Object.assign(f.world,{getShlGlobals:()=>({flag2d:1}),global66a094:null,global66a810:{field4c:null,field50:0}});const actor=createNativePetUtilitySprites(null,f.world).construct(f.world.allocateNativePetConstruction(0x3c6c),1),head=actor.execution.field3c60;f.world.freeNativePetConstruction(f.ledge.field1c);const raw=f.world.allocateNativePetConstruction(32),views=createNativeHeapRecordViews(f.heap,raw);for(let n=0;n<32;n+=4)views.pointers.add(n);const rows=[0,16].map(n=>constructNativeSpriteReference(views.record(n,16)));const links=createNativeReferenceLink(f.world);for(const row of rows){row.fieldc=actor;links.link(row,head);}f.ledge.field1c=raw;f.ledge.field20=2;const borrower=constructNativeSpriteReference({});borrower.fieldc=f.ledge;links.link(borrower,f.ledge);f.api.invoke(f.ledge,f.ledge.field0,8,1);assert.equal(head.field4,head);assert.equal(head.field8,head);assert.equal(borrower.fieldc,null);assert.ok(f.heap.bytes(actor).length>0);assert.throws(()=>f.heap.bytes(raw),/freed/);});
 test('foreign populated row table remains explicit and leaves vector/head ownership unchanged',()=>{const f=fixture();f.world.freeNativePetConstruction(f.ledge.field1c);const raw=f.world.allocateNativePetConstruction(16);f.heap.writePointer(raw,0,{address:0x5b57ec});f.ledge.field1c=raw;f.ledge.field20=1;assert.throws(()=>f.api.invoke(f.ledge,f.ledge.field0,8,1),/invokeUnknownNativeLedgeReferenceDestructor/);assert.equal(f.heap.diagnostics().heapAllocations,2);});
+
+import {createNativeActorStorage} from '../web/native-actor-storage.js';
+import {createNativeAlpoPhysicsArea,NATIVE_LEDGE_REFERENCE_TABLE} from '../web/native-alpo-physics-area.js';
+import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../web/native-pet-construction.js';
+test('Ledge deletion clears actual pet ledge borrowers without freeing their owners',()=>{
+ for(const prepublished of [false,true]){
+  const f=fixture();if(prepublished)f.heap.token(Object.freeze({address:0x5b5a3c}));
+  const pet=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet'),refs=[pet.execution.field495c,pet.execution.field4bb0],physics=createNativeAlpoPhysicsArea(f.world);
+  for(const [i,ref]of refs.entries()){ref.field0=i?NATIVE_LEDGE_REFERENCE_TABLE:NATIVE_PET_CONSTRUCTION_VTABLES.reference495c;ref.field4=ref;ref.field8=ref;ref.fieldc=null;physics.assign(ref,f.ledge);}
+  f.api.invoke(f.ledge,f.ledge.field0,8,1);
+  for(const ref of refs){assert.equal(ref.fieldc,null);assert.equal(ref.field4,ref);assert.equal(ref.field8,ref);}
+  assert.equal(f.heap.bytes(pet).length,0x4be4);assert.equal(f.heap.diagnostics().heapAllocations,1);f.world.freeNativePetConstruction(pet);assert.equal(f.heap.diagnostics().heapAllocations,0);
+ }
+});
+test('unmounted Ledge reference address clone remains an explicit unknown unlink',()=>{
+ const f=fixture(),ref={field0:{...NATIVE_LEDGE_REFERENCE_TABLE},fieldc:f.ledge};ref.field4=ref;ref.field8=ref;createNativeReferenceLink(f.world).link(ref,f.ledge);
+ assert.throws(()=>f.api.invoke(f.ledge,f.ledge.field0,8,1),/unknown virtual unlink/);assert.equal(ref.fieldc,f.ledge);
+});

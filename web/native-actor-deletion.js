@@ -1,3 +1,5 @@
+import {createNativeMiniGameBase} from './native-mini-game-base.js';
+import {NATIVE_MINI_GAME_TABLES} from './native-mini-game-tables.js';
 import {createNativeBirdFeeder,isNativeBirdFeederBirdTable} from './native-bird-feeder.js';
 import {isNativeSnowSceneGoalUtilityTable} from './native-snow-scene-construction.js';
 import {isNativeFootprintTable,createNativeFootprint} from './native-footprint.js';
@@ -45,6 +47,7 @@ import {createNativeKitchenCabinet,isNativeKitchenCabinetTable} from './native-k
 export function createNativeActorDeletion(world){
  function* invokeTask(actor,table,slot,flags){
   if(slot===0){
+   if(table===NATIVE_MINI_GAME_TABLES.root)return createNativeMiniGameBase(world).deleteActor(actor,flags); //593750
    if(isNativeEditorDrawPortTable(table)){createNativeSurfaceDestruction(world).destroy(actor);if(flags&1){if(typeof world.freeNativePetConstruction!=='function')throw Error('Native Editor draw-port deletion requires freeNativePetConstruction.');const result=world.freeNativePetConstruction(actor);if(result?.then)throw Error('Native Editor draw-port deletion requires synchronous free.');}return actor;} //Editor1000c710 -> XDrawPort464290
 
    if(nativeEditorOutlineKind(table))return createNativeEditorOutline(world).deleteActor(actor,flags,table);

@@ -70,5 +70,13 @@ class TumbleweedEvidence(unittest.TestCase):
         self.assertEqual(sum(line.startswith(('jge 0x10001807','jle 0x10001807')) for line in code),4)
 
 
+    def test_native_film_constructor_unwind_and_destructor_map(self):
+        self.assertEqual(struct.unpack('<2I',self.pe.get_data(0x3b38,8)),(0xffffffff,0x10002220))
+        self.assertEqual(self.asm(0x2220,14),['mov eax, dword ptr [ebp - 0x210]','push eax','call 0x100019f0','pop ecx','ret '])
+        self.assertIn('call dword ptr [0x1000335c]',self.asm(0x19f0,13))
+        self.assertEqual(struct.unpack('<2I',self.pe.get_data(0x3b10,8)),(0xffffffff,0x10002200))
+        self.assertIn('jmp dword ptr [0x10003360]',self.asm(0x2200,9))
+
+
 if __name__=='__main__':
     unittest.main()

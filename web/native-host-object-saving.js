@@ -22,8 +22,9 @@ export function createNativeHostObjectSaving(world){
  const bytes=x=>nativeRuntimeMemoryFor(x)?.bytes(x)??(x instanceof Uint8Array?x:fail('byte backing'));
  const text=x=>{const b=bytes(x),end=b.indexOf(0);if(end<0)fail('terminated ANSI text');return String.fromCharCode(...b.subarray(0,end));};
  const free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
- function invoke(actor,slot,...args){
-  const s=actor.execution,table=s.field0;
+ function invoke(actor,slot,...args){return dispatchVirtual(actor,actor.execution.field0,slot,...args);}
+ function dispatchVirtual(actor,table,slot,...args){
+  const s=actor.execution;
   if(world.invokeNativeHostSaveVirtual===undefined&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativeEnchantedBoxTable(table))){ //Enchanted Box imports ordinals 4869/4326/4111 = the same bodies
    if(slot===0x178)return s.flag366a; //420680
    if(slot===0x28)return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor).record(0x140,16); //420c10
@@ -108,5 +109,5 @@ export function createNativeHostObjectSaving(world){
    throw error;
   }
  }
- return{save,snapshot,hostServices:{saveNativeAlpoHost4c18d0:save,removeNativeAlpoHostOption477fd0:remove}};
+ return{save,snapshot,dispatchVirtual,hostServices:{saveNativeAlpoHost4c18d0:save,removeNativeAlpoHostOption477fd0:remove}};
 }

@@ -1,4 +1,4 @@
-import {NATIVE_ADOPTION_REFERENCE_TABLE,NATIVE_WORLD_CONTROLLER_REFERENCE_TABLE,NATIVE_CASE_REFERENCE_TABLE,createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE,NATIVE_REFERENCE_LINK_VTABLE,
+import {isNativeLedgeReferenceTable,NATIVE_ADOPTION_REFERENCE_TABLE,NATIVE_WORLD_CONTROLLER_REFERENCE_TABLE,NATIVE_CASE_REFERENCE_TABLE,createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE,NATIVE_REFERENCE_LINK_VTABLE,
  NATIVE_CHARACTER_REFERENCE_LINK_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
  NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,NATIVE_TEXTURE_REFERENCE_LINK_VTABLE,
  NATIVE_TEXTURE_CACHE_LINK_VTABLE,NATIVE_UTILITY_REFERENCE_LINK_VTABLE,isNativeModuleReleasingReferenceTable} from './native-reference-link.js';
@@ -18,7 +18,7 @@ export function createNativeReferenceHeadDestruction(world){
    let reference=head.field4;
    while(reference!==head){
     const table=reference.field0;
-    if(releasing.has(table)||isNativeModuleReleasingReferenceTable(table)||table?.address===0x5aa4ac||table?.address===0x5b5fec||table?.address===0x5aa8d0)links.unlink(reference); //5b5fec (Oberon) and 5aa8d0 (ScriptSprite) slot0 is the same406470
+    if(isNativeLedgeReferenceTable(table,reference)||releasing.has(table)||isNativeModuleReleasingReferenceTable(table)||table?.address===0x5aa4ac||table?.address===0x5b5fec||table?.address===0x5aa8d0)links.unlink(reference); //5b5fec (Oberon) and 5aa8d0 (ScriptSprite) slot0 is the same406470
     else if(table===NATIVE_REFERENCE_LINK_BASE_VTABLE)links.detach(reference);
     else{
      if(typeof world.unlinkReferenceLink!=='function')throw Error(`Native reference head destruction requires unknown virtual unlink (${table?.module?.container??'EXE'}:${Number.isInteger(table?.rva)?table.rva.toString(16):Number.isInteger(table?.address)?table.address.toString(16):'unknown'}, reference kind ${reference.nativeKind??reference.kind??'unknown'}).`);

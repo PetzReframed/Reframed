@@ -51,7 +51,7 @@ export function createNativeDesertTortoise(world,dispatch){
   data(actor).setFloat64(0x3c78,chance(actor,50)?NATIVE_TORTOISE_ANGLES.left:NATIVE_TORTOISE_ANGLES.right,true);s.flag3669=0;
  });}
  function changeDirection(actor){const s=actor.execution;s.field3c24=left(actor)?s.field3c80:s.field3c84;reset(s.field3c24);}
- function hide(actor,resetFilm=captureReset()){const s=actor.execution;s.field3c68=40+rand()%40;v(actor,0x280,0);s.field3c6c=0;resetFilm(s.field3c24,0);push(s.field3c24,'In');}
+ function hide(actor,resetFilm=null){const s=actor.execution;s.field3c68=40+rand()%40;v(actor,0x280,0);const film=s.field3c24;s.field3c6c=0;(resetFilm??captureReset())(film,0);push(s.field3c24,'In');}
  function changeState(actor){return frame(actor,32,f=>{const s=actor.execution,r=v(actor,0x28),x=r.field0,y=r.field4,right=r.field8,bottom=r.fieldc;f.views.record(28,4).field0=bottom;const shell=call('getShlGlobals'),l=shell.field2ac,top=shell.field2b0,end=shell.field2b4,down=shell.field2b8;f.views.record(4,4).field0=top;
   if(!(x<end&&y<down&&right>l&&bottom>top)){if(y>down)v(actor,0x6c,1);else data(actor).setFloat64(0x3c78,left(actor)?NATIVE_TORTOISE_ANGLES.right:NATIVE_TORTOISE_ANGLES.left,true);}
   s.field3c24=left(actor)?s.field3c80:s.field3c84;const resetFilm=captureReset();resetFilm(s.field3c24,0);
@@ -76,7 +76,7 @@ export function createNativeDesertTortoise(world,dispatch){
    }
    if(s.field3c6c===2){v(actor,0x280,1);const heading=angle(actor),directionTable=s.field0;virtual(actor,directionTable,0x288,heading);const moveAngle=data(actor).getFloat64(0x3bd8,true),moveTable=s.field0,speed=data(actor).getFloat64(0x3bd0,true);virtual(actor,moveTable,0x2c8,speed,moveAngle);}
    v(actor,0x1f8);vectorLive=false;if(!nil(list.field0))call('freeNativePetConstruction',list.field0);f.release();
-  }catch(e){if(Number.isInteger(e?.nativeCode)){if(predicateLive)output.destroyPredicate(predicate);if(vectorLive&&!nil(list.field0))call('freeNativePetConstruction',list.field0);f.release();}throw e;}
+  }catch(e){if(Number.isInteger(e?.nativeCode)){if(predicateLive)output.destroyPredicate(predicate);if(vectorLive&&!nil(list.field0)){call('freeNativePetConstruction',list.field0);list.field0=null;}f.release();}throw e;}
  }
  function grabbed(actor,name){const s=actor.execution;s.flag3669=1;createNativeToyPickup(world,dispatch).pickup(actor,name);s.field3c6c=7;}
  function dropped(actor,droppedName,restingName){actor.execution.field3c6c=6;return createNativeToyPickup(world,dispatch).release(actor,droppedName,restingName);}

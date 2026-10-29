@@ -1,3 +1,5 @@
+import {createNativeSpriteHolderQuery} from './native-sprite-holder-query.js';
+import {createNativeMiniGameController} from './native-mini-game-controller.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {isNativeArabiaAreaTable,nativeArabiaTables} from './native-arabia-construction.js';
@@ -83,15 +85,30 @@ export function createNativeArabiaLifecycle(world){
  function killTemp(area){const link=area.fieldc98,toy=link.fieldc;if(nil(toy))return;if(toy.execution.field3b64!==area)return;toyVirtual(toy,0x6c,1);clear(link);}
  // CheckForMiniGameStart Area 4adb70: a press in the rect with no held sprite starts the
  // Area's mini-game with exactly one pet, else posts the 0x20a9 (none) or 0x20aa (too many) notice.
- function checkMiniGame(area,rect){const controller=area.field9d4;if(nil(controller)||(controller.flag14&255))return 0;const s=shell();
-  if(!(s.flag2da&255)||(s.flag2db&255))return 0;const cursor=call('getCursorSprite');if(!nil(cursor.execution.field3c38))return 0;if(!nil(world.global66a088.fieldc))return 0;
-  const x=shell().field2f8,y=shell().field2fc;if(!(x>=rect.field0&&x<rect.field8&&y>=rect.field4&&y<rect.fieldc))return 0;
-  const count=frame(area,12,(h,raw,v)=>{const vector=v.record(0,12),frames=createNativeWorldFrameOutput(world);vector.field4=0;vector.field8=0;vector.field0=call('allocateNativePetConstruction',0);const predicate=frames.constructPredicate({},0);predicate.field0={address:0x5a76e0};let n;try{n=createNativeSceneCandidateQuery(world).query(world.global66a820,vector,predicate,0);}finally{frames.destroyPredicate(predicate);}if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);return n;});
-  if(count===1){call('startNativeMiniGame593400',controller,area.fieldae0);return 1;} //MiniGameController::StartMiniGame (not recovered)
-  if(count===0||count>1){const code=count===0?0x20a9:0x20aa;shell().field758=code;
-   if(Number(world.global6587d0)&255){const heap=nativeRuntimeMemoryFor(area),row=heap.registerStackStorage(new Uint8Array(20)),d=new DataView(row.buffer,row.byteOffset,20);d.setInt32(0,0xf,true);d.setInt32(8,0,true);try{createNativeApplicationNotice(world).queue(world.global6587e0,row);}finally{heap.releaseStackStorage(row);}}
-   else call('postMessageA',shell().field540,0x866,0,code);}
-  return 0;}
+ function checkMiniGame(area,rect){return frame(area,32,(h,raw,v)=>{
+  for(const o of[0,12,16,20])v.pointers.add(o);const vector=v.record(0,12),predicate=v.record(12,16),frames=createNativeWorldFrameOutput(world);let vectorOwned=false,predicateOwned=false;
+  const free=clear=>{vectorOwned=false;const p=vector.field0;if(!nil(p)){call('freeNativePetConstruction',p);if(clear)vector.field0=null;}};
+  const finish=(result,clear=false)=>{free(clear);return result;};
+  try{
+   vector.field0=null;vector.field4=0;vector.field8=0;vector.field0=allocate(0);vectorOwned=true;
+   const controller=area.field9d4;if(nil(controller)||(controller.flag14&255))return finish(0,true);
+   if(!(shell().flag2da&255)||(shell().flag2db&255))return finish(0);
+   const cursor=call('getCursorSprite'),table=cursor.execution.field0;
+   const grabbing=world.invokeNativeMiniGameLaunchVirtual===undefined?createNativeSpriteHolderQuery(world).child(cursor,table,0x21c):call('invokeNativeMiniGameLaunchVirtual',cursor,table,0x21c);
+   if(!nil(grabbing))return finish(0);
+   call('getCursorSprite');if(!nil(world.global66a088.fieldc))return finish(0);
+   const point=shell(),x=point.field2f8;if(x<rect.field0||x>=rect.field8)return finish(0);const y=point.field2fc;if(y<rect.field4||y>=rect.fieldc)return finish(0);
+   frames.constructPredicate(predicate,0);predicate.field0={address:0x5a76e0};predicateOwned=true;
+   createNativeSceneCandidateQuery(world).query(world.global66a820,vector,predicate,0);predicateOwned=false;frames.destroyPredicate(predicate);
+   const count=vector.field4;
+   if(count!==0&&count<=1){const type=area.fieldae0,live=area.field9d4;if(world.startNativeMiniGame593400!==undefined)call('startNativeMiniGame593400',live,type);else createNativeMiniGameController(world).start(live,type);return finish(1);}
+   if(count===0||count>1){const code=count===0?0x20a9:0x20aa;shell().field758=code;
+    if(Number(world.global6587d0)&255){v.pointers.delete(12);v.pointers.delete(20);const notice=v.record(12,20);notice.field0=0xf;notice.field8=0;createNativeApplicationNotice(world).queue(world.global6587e0,notice);return finish(0,count===0);}
+    call('postMessageA',shell().field540,0x866,0,code);
+   }
+   return finish(0,count===0);
+  }catch(e){if(Number.isInteger(e?.nativeCode)){if(predicateOwned){predicateOwned=false;frames.destroyPredicate(predicate);}if(vectorOwned)free(true);}throw e;}
+ });}
  // RunClicks 100016f0.
  function* clicksTask(area,updateScenePhase){yield* updateScenePhase(area,0); //Host::RunClicks 4c0b50
   const started=frame(area,0x10,(h,raw,v)=>{const rect=v.record(0,16);[rect.field0,rect.field4,rect.field8,rect.fieldc]=MINI_GAME_RECT;return invoke(area,area.field0,0x120,rect);});

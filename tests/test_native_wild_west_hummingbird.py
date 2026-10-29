@@ -82,3 +82,17 @@ class WildWestHummingBirdSource(unittest.TestCase):
         self.assertEqual(body.count('call dword ptr [edx + 0x2b8]'), 2)
         self.assertEqual(body.count('call dword ptr [0x10009008]'), 3)
         self.assertLess(body.index('call dword ptr [eax + 0x38]'), body.index('call dword ptr [eax + 0x1f8]'))
+
+    def test_launch_has_no_direct_text_reference_export_or_absolute_image_pointer(self):
+        # Bounded reachability evidence, not a claim about arbitrary computed calls.
+        target = BASE + 0x4140
+        image = self.pe.get_memory_mapped_image()
+        self.assertNotIn(struct.pack('<I', target), image)
+        exports = getattr(self.pe, 'DIRECTORY_ENTRY_EXPORT', None)
+        self.assertFalse(exports and any(s.address == 0x4140 for s in exports.symbols))
+        text = next(s for s in self.pe.sections if s.Name.rstrip(b'\0') == b'.text')
+        md = Cs(CS_ARCH_X86, CS_MODE_32)
+        md.skipdata = True
+        direct = [i.address for i in md.disasm(text.get_data(), BASE + text.VirtualAddress)
+                  if i.mnemonic in ('call', 'jmp') and i.op_str == hex(target)]
+        self.assertEqual(direct, [])

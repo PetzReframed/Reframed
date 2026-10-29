@@ -39,6 +39,10 @@ const toyPath=container=>'\\Resource\\'+container.replaceAll('/','\\');
 
 // Toy batches. Each batch runs in a fresh shared Family Room world.
 export const NATIVE_TOY_SOAK_BATCHES={
+ redpillows:['Red Pillow','Red Round Pillow'],
+ satinpost:['Satin Pillow','Burlap Scratching Post'],
+ framesblue:['Blue Picture Frame','Brown Picture Frame'],
+ framesgreen:['Green Picture Frame','Red Picture Frame'],
  wildwestfinds:['Longhorn Skull','Arrowhead'],
  wildwestfinds2:['Fossil','Rattlesnake Tail'],
  tortoise:['Desert Tortoise'],
@@ -93,7 +97,7 @@ async function soak(context,species,batch,updates){
   world.getNativeHostLoadStackBytes??=n=>new Uint8Array(n).fill(0xa5);
   installNativeReproductionFixturePlatform(context,owners);
   for(const name of productionStackNames)world['getNative'+name+'StackBytes']??=(...args)=>new Uint8Array(args.at(-1)).fill(0xa5);
-  for(const name of['PetUpdate','DownloadedScripts','PetChildFactory','PetChildRestoration','PetDelivery','Stool','Confetti','Cannon','Balloon','BirdFeeder','WildWestFind','Tumbleweed','DesertTortoise'])world['getNative'+name+'StackBytes']??=(_actor,n)=>new Uint8Array(n).fill(0xa5);
+  for(const name of['PetUpdate','DownloadedScripts','PetChildFactory','PetChildRestoration','PetDelivery','Stool','Confetti','Cannon','Balloon','BirdFeeder','WildWestFind','Tumbleweed','DesertTortoise','PictureFrame','PictureFrameBitmap','PictureFrameDraw','PictureFrameDestruction'])world['getNative'+name+'StackBytes']??=(_actor,n)=>new Uint8Array(n).fill(0xa5);
   for(const name of['PetSavePreparation','PetRegistryIdentity','PetHistorySnapshot','SnowballGoal','SledBehavior','AreaLedge'])world['getNative'+name+'StackBytes']??=n=>new Uint8Array(n).fill(0xa5);
   // Production's Oberon initialization constructs the global banner (66a240); the minimal startup fixture leaves it null.
   if(world.global66a240===null||world.global66a240===undefined){
@@ -180,6 +184,19 @@ async function soak(context,species,batch,updates){
     await drop(to);
     assert.notEqual(toy.execution.field3c38,cursor,`${name} is dropped`);toys.set(toy,name);
    }
+   if(batch==='framesblue'||batch==='framesgreen'){
+    let i=0;
+    for(const [frameActor,name]of toys){
+     const s=frameActor.execution,point=[(s.field140+s.field148)>>1,(s.field144+s.field14c)>>1],mount=[380+i*300,20];
+     mouse(...point,1);await frame();assert.equal(s.field3c38,cursor,`${name} can be picked up from the floor`);
+     await drag(point,mount,8);for(let n=0;n<3;n++){mouse(...mount,1);await frame();}
+     await drop(mount);
+     assert.equal(s.flag3669,0,`${name} hangs in original Family Room region3 through real release`);assert.equal(s.field3b6c,-50000); // World scene ordering consumes the transient depth-change flag.
+     const heldAt=[(s.field140+s.field148)>>1,(s.field144+s.field14c)>>1];mouse(...heldAt,1);await frame();assert.equal(s.field3c38,cursor,`${name} can be picked up from the wall`);
+     const floor=[450+i*200,340];await drag(heldAt,floor,8);for(let n=0;n<3;n++){mouse(...floor,1);await frame();}await drop(floor);assert.equal(s.flag3669,1,`${name} falls normally outside hanging region3`);
+     context.diagnostic(`${name}: actual floor pickup, wall mounting, wall pickup and floor release passed`);i++;
+    }
+   }
    if(batch==='birdfeeder'){
     const feeder=[...toys.keys()][0],s=feeder.execution,point=[(s.field140+s.field148)>>1,(s.field144+s.field14c)>>1],mount=[450,55];mouse(...point,1);await frame();assert.equal(s.field3c38,cursor,'real cursor picks up feeder');await drag(point,mount,8);for(let i=0;i<3;i++){mouse(...mount,1);await frame();}await drop(mount);assert.equal(s.flag3669,0,'real cursor release mounts in original Family Room hanging region3');const birds=[s.field3c9c,s.field3ca0];assert.ok(birds.every(a=>a&&live(a)),'mount creates both separately owned hummingbirds');const positions=new Set(),framesSeen=new Set();for(let i=0;i<100;i++){await frame();for(const bird of birds){assert.ok(live(bird));positions.add(`${bird.execution.field3c60},${bird.execution.field3c64}`);framesSeen.add(bird.execution.field3c24.field112);}}assert.ok(positions.size>20);assert.ok(framesSeen.size>1);const heldAt=[(s.field140+s.field148)>>1,(s.field144+s.field14c)>>1];mouse(...heldAt,1);await frame();assert.equal(s.field3c38,cursor);assert.equal(s.field3c9c,null);assert.equal(s.field3ca0,null);assert.ok(birds.every(a=>a.execution.flag3c7d===1));await drag(heldAt,[450,340],8);await drop([450,340]);let departure=0;while(birds.some(live)&&departure++<300)await frame();assert.ok(birds.every(a=>!live(a)),'ordinary flight retires both released birds');birdFeederInteraction={inputOnly:true,mounted:true,birds:2,positions:positions.size,frames:framesSeen.size,departure,retired:true};
    }
@@ -264,7 +281,7 @@ async function soak(context,species,batch,updates){
   if(!failure&&batch==='chest')try{const [chest,child]=[...toys.keys()],baseline=heap.stackDiagnostics().frames;createNativeActorRemoval(world).invoke(chest,chest.execution.field0,0x6c,1);for(let n=0;n<5&&(live(chest)||live(child));n++){mouse(20,20,0);await frame();}assert.equal(live(chest),false,'native removal frees Chest owner');assert.equal(live(child),false,'native Host teardown retires contained child');assert.equal(heap.stackDiagnostics().frames,baseline);chestInteraction.nativeRetired=true;}catch(error){failure=error;}
   if(!failure&&batch==='coal')try{const bag=[...toys.keys()][0],host=bag.execution.field3430,child=heap.readPointer(host.field110,0),baseline=heap.stackDiagnostics().frames;createNativeActorRemoval(world).invoke(bag,bag.execution.field0,0x6c,1);for(let n=0;n<5&&(live(bag)||live(child));n++){mouse(20,20,0);await frame();}assert.equal(live(bag),false,'native removal retires Bag owner');assert.equal(live(child),false,'native Host destruction retires replacement Coal');assert.equal(heap.stackDiagnostics().frames,baseline);coalInteraction.nativeRetired=true;}catch(error){failure=error;}
   if(!failure&&sledMotion)try{assert.ok(sledMotion.positions.size>1,'real SmoothPolarOffset changes native geometry');assert.ok(sledMotion.frames.size>1,'original SPR frames advance');assert.notEqual(sledMotion.stoppedAt,null,'ordinary updates stop the selected ride');}catch(error){failure=error;}
-  if(!failure&&(batch==='snowball'||batch==='sled'||batch==='sledmotion'||batch==='stool'||batch==='confetti'||batch==='cannon'||batch==='birdfeeder'||batch==='wildwestfinds'||batch==='wildwestfinds2'||batch==='tortoise'||batch==='tumbleweed'))try{const baseline=heap.stackDiagnostics().frames;for(const toy of toys.keys())if(live(toy)){const stoolLedges=batch==='stool'?[toy.execution.field3c68,toy.execution.field3c6c]:null,stoolArea=world.global66a820,ledgeCount=stoolLedges?stoolArea.field65c:0;createNativeActorRemoval(world).invoke(toy,toy.execution.field0,0x6c,1);for(let n=0;n<5&&live(toy);n++){mouse(20,20,0);await frame();}assert.equal(live(toy),false,'native removal retires the toy and its original film');if(stoolLedges){assert.equal(stoolArea.field65c,ledgeCount-2,'both Stool ledges leave the actual Area vector');for(const ledge of stoolLedges)assert.throws(()=>heap.bytes(ledge),/freed/,'native membership removal frees each Ledge owner');}}assert.equal(heap.stackDiagnostics().frames,baseline);}catch(error){failure=error;}
+  if(!failure&&(batch==='redpillows'||batch==='satinpost'||batch==='framesblue'||batch==='framesgreen'||batch==='snowball'||batch==='sled'||batch==='sledmotion'||batch==='stool'||batch==='confetti'||batch==='cannon'||batch==='birdfeeder'||batch==='wildwestfinds'||batch==='wildwestfinds2'||batch==='tortoise'||batch==='tumbleweed'))try{const baseline=heap.stackDiagnostics().frames;for(const toy of toys.keys())if(live(toy)){const stoolLedges=batch==='stool'?[toy.execution.field3c68,toy.execution.field3c6c]:null,stoolArea=world.global66a820,ledgeCount=stoolLedges?stoolArea.field65c:0;createNativeActorRemoval(world).invoke(toy,toy.execution.field0,0x6c,1);for(let n=0;n<5&&live(toy);n++){mouse(20,20,0);await frame();}assert.equal(live(toy),false,'native removal retires the toy and its original film');if(stoolLedges){assert.equal(stoolArea.field65c,ledgeCount-2,'both Stool ledges leave the actual Area vector');for(const ledge of stoolLedges)assert.throws(()=>heap.bytes(ledge),/freed/,'native membership removal frees each Ledge owner');}}assert.equal(heap.stackDiagnostics().frames,baseline);}catch(error){failure=error;}
   outcome={species,batch,holdLast,contact,cannonInteraction,chestInteraction,coalInteraction,birdFeederInteraction,sledMotion:sledMotion?{...sledMotion,positions:sledMotion.positions.size,frames:sledMotion.frames.size}:null,ticks,failure:failure?String(failure.message).slice(0,400):null,written,missingSounds:[...missingSounds],present:[...pets].filter(([a])=>live(a)).map(([,w])=>w),toysLive:[...toys].filter(([t])=>live(t)).map(([,n])=>n)};
   context.diagnostic(JSON.stringify(outcome));context.diagnostic('trace '+trace.join(' '));
   context.diagnostic('goals '+JSON.stringify([...goals].filter(([k])=>[...toys.values()].some(n=>k.includes(n))).sort((a,b)=>b[1]-a[1])));

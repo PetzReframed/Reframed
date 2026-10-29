@@ -54,8 +54,13 @@ export function createNativeWildWestAreaInitialization(world){
   return frame(area,108,(heap,raw)=>{
    const view=createNativeHeapRecordViews(heap,raw);view.pointers.add(96);const pending=view.record(96,4),rect=view.record(80,16);
    if(world.initializeNativeWildWestDownloadArea!==undefined)call('initializeNativeWildWestDownloadArea',area);else createNativeDownloadAreaInitialization(world).initialize(area);
-   pending.field0=allocate(48);let ledge;
-   try{[rect.field0,rect.field4,rect.field8,rect.fieldc]=[75,380,300,690];ledge=createNativeAdoptionAreaInitialization(world).constructLedge(pending.field0,rect,1,1);ledge.field0=tables.ledge;}
+   // Project the receiver before publishing its native address into the EH
+   // temporary. Otherwise the shared pointer token resolves to an unprojected
+   // byte owner when later physics links references through the Ledge head.
+   const ledgeRaw=allocate(48),ledgeViews=createNativeHeapRecordViews(heap,ledgeRaw);
+   for(const offset of[0,4,8,0x1c])ledgeViews.pointers.add(offset);
+   pending.field0=ledgeViews.record(0,48);let ledge;
+   try{[rect.field0,rect.field4,rect.field8,rect.fieldc]=[75,380,300,690];ledge=createNativeAdoptionAreaInitialization(world).constructLedge(pending.field0,rect,1,1);ledge=heap.resolvePointer(heap.token(ledge));ledge.field0=tables.ledge;}
    catch(error){if(Number.isInteger(error?.nativeCode))call('freeNativePetConstruction',pending.field0);throw error;}
    // Once constructed the pending owner is not covered by EH while the vector grows.
    const required=(area.field65c+1)|0;

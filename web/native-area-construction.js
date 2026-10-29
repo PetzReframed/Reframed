@@ -1,3 +1,4 @@
+import {createNativeMiniGameController} from './native-mini-game-controller.js';
 import {retireNativeAreaBackdrops} from './native-area-backdrop-ownership.js';
 import {createNativeActorDeletion} from './native-actor-deletion.js';
 import {createNativeTextureBitmap,NATIVE_TEXTURE_BITMAP_VTABLE} from './native-texture-bitmap.js';
@@ -211,7 +212,7 @@ export function createNativeAreaConstruction(world) {
         if(!nil(owner)){
           if(world.destroyNativeAreaOwnedBody!==undefined)call('destroyNativeAreaOwnedBody',owner,body);
           else if(body===0x4f1950)createNativeAreaWeather(world).destroy(owner);
-          else{const child=owner.field4;if(!nil(child)){destroyOwned(child,(child.execution??child).field0,1);owner.field4=null;owner.field4=null;}}
+          else createNativeMiniGameController(world,{invokeVirtual:(child,table,slot,flags)=>destroyOwned(child,table,flags)}).destroy(owner);
           release(owner);area[key(offset)]=null;
         }
       }

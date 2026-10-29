@@ -16,7 +16,7 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   const directory=pathKey(target.slice(0,target.lastIndexOf('\\'))),sourceKey=pathKey(source);
   for(const file of await store.loadFiles()){const key=pathKey(file.path);if(key===sourceKey||pathKey(file.path.slice(0,file.path.lastIndexOf('\\')))!==directory)continue;heads.set(key,file);filesystem.mountFile(file);}
  }
- async function save(iterator,{resolveRetry,resolveMessageBox,resolveDialog}={}){
+ async function save(iterator,{resolveRetry,resolveMessageBox,resolveDialog,resolvePicture}={}){
   let step=iterator.next(),writeError=null;
   while(!step.done){const intent=step.value;
    if(intent.kind==='write'){
@@ -43,6 +43,9 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
    }else if(intent.kind==='message-box'){
     if(typeof resolveMessageBox!=='function')throw Error('Native message box requires its dialog owner.');
     step=iterator.next(await resolveMessageBox(intent));
+   }else if(intent.kind==='open-picture'){
+    if(typeof resolvePicture!=='function')throw Error('Native picture selection requires its picker owner.');
+    step=iterator.next(await resolvePicture(intent));
    }else if(intent.kind==='dialog'){
     if(typeof resolveDialog!=='function')throw Error('Native modal dialog requires its dialog owner.');
     step=iterator.next(await resolveDialog(intent));

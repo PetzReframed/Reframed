@@ -1,3 +1,4 @@
+import {createNativeFamilyRoomPictureFrame,NATIVE_PICTURE_FRAME_MODULES} from '../web/native-family-room-picture-frame.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
@@ -11,3 +12,12 @@ test('nonmovable target falls back to actual parent Host RTTI and retains curren
 test('bounds callback mutates returned midpoint before native first coordinate loads',()=>{const f=setup();let returned;f.world.invokeNativeCaseDropTargetVirtual=(a,t,slot,out)=>{if(slot===0x34){returned=out;out.field0=30;out.field4=30;return out;}if(slot===0x28){returned.field0=100;return{field0:0,field4:0,field8:100,fieldc:100};}throw Error('must reject');};assert.equal(f.api.accept(f.actor,f.target),0);});
 test('pet-child count suppresses inventory acceptance and releases predicate scratch',()=>{const f=setup(),host=f.t.field3430;host.flag8=1;host.field10c=0;host.field114=1;host.field110=f.world.allocateNativePetConstruction(4);const pet=createNativeCaseConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x43bc));pet.execution.field0={address:0x5b88c0};f.heap.writePointer(host.field110,0,pet);f.world.invokeNativeSceneCandidateActorVirtual=(a,t,slot)=>slot===0x10?1:0;assert.equal(f.api.accept(f.actor,f.target),0);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('foreign Case table cannot acquire canonical acceptance by numeric resemblance',()=>{const f=setup();assert.throws(()=>f.api.invoke(f.actor,{...NATIVE_CASE_TABLES.root},0x1a4,f.target),/invokeUnknownNativeCaseDropTargetVirtual/);});
+
+test('all original frame colors qualify for Case storage through shared midpoint, flag and child queries',()=>{
+ for(const [container,row]of Object.entries(NATIVE_PICTURE_FRAME_MODULES)){
+  const f=setup(),frame=createNativeFamilyRoomPictureFrame(f.world).construct(f.world.allocateNativePetConstruction(0x402c),{container,sha256:row.sha256}),s=frame.execution;
+  s.field140=20;s.field144=20;s.field148=40;s.field14c=40;s.field3430.flag8=0;
+  assert.equal(f.api.accept(f.actor,frame),2,container);assert.equal(f.heap.stackDiagnostics().frames,0);
+  s.flag365d=0;assert.equal(f.api.accept(f.actor,frame),0);
+ }
+});

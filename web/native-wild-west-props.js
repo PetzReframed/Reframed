@@ -95,6 +95,8 @@ export function createNativeWildWestProps(world){
  }
  function invoke(actor,table,slot,...args){
   if(world.invokeNativeWildWestPropVirtual!==undefined)return call('invokeNativeWildWestPropVirtual',actor,table,slot,...args);
+  const kind=nativeKitchenPropKind(table);
+  if(['westpump','westhandle','westtrough','westwater'].includes(kind))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
   if(!['westprop','westdoor'].includes(nativeKitchenPropKind(table)))return call('invokeUnknownNativeWildWestPropVirtual',actor,table,slot,...args);actor=nativeWildWestPropView(actor);const s=actor.execution;
   if(slot===0)return deleteActor(actor,args[0],table);if(slot===0x188)return 209;if(slot===0x1f4)return createNativeAlpoInitialization(actor,world).initAlpoSprite(...args);
   if(slot===0x28)return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),actor).record(0x140,16);if(slot===0x2c)return createNativeAlpoDrawPoint(actor,world).setDrawRect(...args);if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);

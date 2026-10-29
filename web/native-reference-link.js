@@ -1,3 +1,4 @@
+import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only PeFile/Capstone ranges (exclusive ends), SHA256:
@@ -28,6 +29,13 @@
 // Constructor 45b1f0 installs 005a94a0: slots +0=406470, +4=403300,
 // +8=4929b0, +c=4098f0. Base 005a76ac: +0=4032e0, +4=403300.
 // The exports below are identities, NOT duck-typed numeric address lookups.
+export const NATIVE_LEDGE_REFERENCE_TABLE = Object.freeze({ address: 0x5b5a3c });
+// The heap may have interned this original address through another native constructor.
+export function isNativeLedgeReferenceTable(table, record) {
+  if (table === NATIVE_LEDGE_REFERENCE_TABLE) return true;
+  const heap = nativeRuntimeMemoryFor(record);
+  return !!heap && table === heap.resolvePointer(heap.token(NATIVE_LEDGE_REFERENCE_TABLE));
+}
 export const NATIVE_PETZ_INFO_REFERENCE_LINK_VTABLE = Object.freeze({ address: 0x5a79ec });
 export const NATIVE_WORLD_CONTROLLER_REFERENCE_TABLE = Object.freeze({ address: 0x5bdcf4 });
 export const NATIVE_ADOPTION_REFERENCE_TABLE = Object.freeze({ address: 0x5ba188 });
@@ -99,7 +107,7 @@ const moduleReleasing = new WeakSet();
 export const registerNativeModuleReleasingReferenceTable = table => { moduleReleasing.add(table); return table; };
 export const isNativeModuleReleasingReferenceTable = table => moduleReleasing.has(table);
 // LnZ5aa4ac shares406470 unlink and4098f0 release; its deleting slot differs.
-const releasing = vtable => moduleReleasing.has(vtable) || vtable?.address === 0x5aa4ac || vtable?.address === 0x5b5fec || vtable === NATIVE_SCRIPT_REFERENCE_LINK_VTABLE || vtable === NATIVE_REFERENCE_LINK_VTABLE || vtable === NATIVE_CHARACTER_REFERENCE_LINK_VTABLE ||
+const releasing = (vtable, record) => isNativeLedgeReferenceTable(vtable, record) || moduleReleasing.has(vtable) || vtable?.address === 0x5aa4ac || vtable?.address === 0x5b5fec || vtable === NATIVE_SCRIPT_REFERENCE_LINK_VTABLE || vtable === NATIVE_REFERENCE_LINK_VTABLE || vtable === NATIVE_CHARACTER_REFERENCE_LINK_VTABLE ||
   vtable === NATIVE_SPRITE_REFERENCE_LINK_VTABLE || vtable === NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE ||
   vtable === NATIVE_TEXTURE_REFERENCE_LINK_VTABLE || vtable === NATIVE_TEXTURE_CACHE_LINK_VTABLE ||
   vtable === NATIVE_UTILITY_REFERENCE_LINK_VTABLE || vtable === NATIVE_CASE_REFERENCE_TABLE || vtable === NATIVE_ADOPTION_REFERENCE_TABLE || vtable === NATIVE_WORLD_CONTROLLER_REFERENCE_TABLE ||
@@ -128,7 +136,7 @@ export function createNativeReferenceLink(world) {
     object(record, "record");
     detach(record, record.field4);
     const vtable = object(record.field0, "record vtable");
-    if (!releasing(vtable)) {
+    if (!releasing(vtable, record)) {
       call(world, "releaseReferenceLink", record, vtable);
     }
     record.fieldc = null;
@@ -138,7 +146,7 @@ export function createNativeReferenceLink(world) {
     object(record, "record");
     if (record.field4 !== record) {
       const vtable = object(record.field0, "record vtable");
-      if (releasing(vtable)) unlink(record);
+      if (releasing(vtable, record)) unlink(record);
       else if (vtable === NATIVE_REFERENCE_LINK_BASE_VTABLE) detach(record, record.field4);
       else call(world, "unlinkReferenceLink", record, vtable);
     }

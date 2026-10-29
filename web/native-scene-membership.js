@@ -1,3 +1,4 @@
+import {NATIVE_MINI_GAME_TABLES} from './native-mini-game-tables.js';
 import {createNativeCircusCannon} from './native-circus-cannon.js';
 import {createNativeSpriteStool,NATIVE_STOOL_SLOTS} from './native-sprite-stool.js';
 import {createNativeCoal,isNativeCoalTable} from './native-coal.js';
@@ -210,7 +211,7 @@ export function createNativeSceneMembership(world) {
       //Case4e3f80 clears placement mode/adjective before base4a7e00.
       const invoke=(slot,...args)=>{const receiver=state(actor),table=receiver.field0;
         // Sprite_Door and every built toy module reach the same 4206c0..420700 bodies.
-        if(table?.address===0x5bad18||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table)){if(slot===0x1c4)return receiver.field3b98;if(slot===0x1c8){receiver.field3b98=args[0];return;}if(slot===0x18c)return receiver[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x190){receiver[`field${(0x3ac4+args[0]*4).toString(16)}`]=args[1];return;}}
+        if(table?.address===0x5bad18||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table)){if(slot===0x1c4)return receiver.field3b98;if(slot===0x1c8){receiver.field3b98=args[0];return;}if(slot===0x18c)return receiver[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x190){receiver[`field${(0x3ac4+args[0]*4).toString(16)}`]=args[1];return;}}
         return call("invokeNativeSceneChildVirtual",actor,table,slot,...args);
       };
       if(invoke(0x1c4)===1)invoke(0x1c8,0);
@@ -259,6 +260,7 @@ export function createNativeSceneMembership(world) {
   }
   function actorNotification(actor, offset, scene) {
     const args = offset === 0x200 ? [scene, 0, 0] : [scene];
+    if(world?.notifyNativeActorSceneMembership===undefined&&state(actor).field0===NATIVE_MINI_GAME_TABLES.root&&[0x1fc,0x200].includes(offset))return createNativeToySceneMembership(world).baseScene(actor,scene,offset===0x1fc); //MiniGame inherits4a7e70/4a7ef0, including its destructor publication.
     if(world?.notifyNativeActorSceneMembership===undefined&&nativeFamilyRoomToyKind(state(actor).field0)==='stol'&&(offset===0x1fc||offset===0x200))return createNativeSpriteStool(world).invoke(actor,state(actor).field0,offset,...args);
     if(world?.notifyNativeActorSceneMembership===undefined&&nativeEditorOutlineKind(state(actor).field0))return createNativeToySceneMembership(world).baseScene(actor,scene,offset===0x1fc);
     if(world?.notifyNativeActorSceneMembership===undefined && nativeFamilyRoomToyKind(state(actor).field0)==='bowl' && (offset===0x1fc||offset===0x200)) return offset===0x1fc ? createNativeSpriteBowl(world).added(actor,scene) : createNativeSpriteBowl(world).removed(actor,scene); //494e90/494f30

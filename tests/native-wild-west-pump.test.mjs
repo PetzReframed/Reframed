@@ -1,4 +1,5 @@
 import {createNativeKitchenPropPhases} from '../web/native-kitchen-prop-phases.js';
+import {createNativeWildWestProps} from '../web/native-wild-west-props.js';
 import {createNativeToySceneMembership} from '../web/native-toy-scene-membership.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -10,6 +11,18 @@ function fixture(kind='pump'){
  const api=createNativeWildWestPump(world),make=k=>api.construct(k,world.allocateNativePetConstruction(['pump','trough'].includes(k)?0x3c84:0x3c74),module),actor=make(kind);return{heap,world,events,shell,draws,times,api,make,actor,s:actor.execution};
 }
 function film(){const names=['Pump','waterpumpanim','Refill0to1','Refill1to2','Refill2to3','Refill3to3','Drops','Pumped','LowerA','LowerB','LowerC'];return{fieldc:1,field112:-1,field118:1,field114:{field90:0,field98:0,words:Array(64).fill(0)},field148:{field84:names.map((n,i)=>({field10:Uint8Array.from(n+'\0',c=>c.charCodeAt(0)),field14:i*12,field1c:12,field18:new Uint8Array(288)})),field88:names.length}};}
+
+test('Trough inherited prop update dispatches its live refresh through the canonical derived table',()=>{
+ const f=fixture('trough');f.s.field3c24=film();f.s.flag3c70=1;f.s.flag3690=1;
+ f.world.getNativeWildWestPumpFilmBounds=(_a,out)=>Object.assign(out,{field0:10,field4:20,field8:30,fieldc:40});
+ let bases=0;const task=f.api.hostUpdateTask(f.actor,function*(){bases++;yield 'base';});
+ assert.equal(task.next().value,'base');assert.equal(f.heap.stackDiagnostics().bytes,48);
+ assert.equal(task.next().done,true);assert.equal(bases,1);assert.equal(f.s.flag3c70,0);assert.equal(f.s.flag3690,0);
+ assert.deepEqual([f.s.field140,f.s.field144,f.s.field148,f.s.field14c],[10,20,30,40]);
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ assert.throws(()=>createNativeWildWestProps(f.world).invoke(f.actor,{...f.s.field0},0x1f8),/invokeUnknownNativeWildWestPropVirtual/);
+ f.s.field3c24=null;f.heap.bytes(f.actor,0x3696,256).fill(0);f.api.deleteActor(f.actor);assert.equal(f.heap.diagnostics().heapAllocations,0);
+});
 function voices(f){f.world.notifyNativeWildWestPumpEvent=(...a)=>f.events.push(['notify',...a]);f.world.invokeNativeWildWestPumpVirtual=(a,t,slot,...args)=>{if(slot===0x2a4){f.events.push(['sound',a,args[1],t]);return args[0];}if(slot===0x21c)return null;if(slot===0x28)return{field0:10,field4:20,field8:30,fieldc:40};if(slot===0x1f8){f.events.push(['refresh',a]);return;}throw Error('unexpected virtual '+slot.toString(16));};}
 test('all four Pump classes construct exact canonical owners, preserve padding, and actually destroy films and head owners',()=>{for(const kind of['pump','handle','trough','water']){const f=fixture(kind),t=nativeWildWestPumpTables(module)[kind],head=f.s[['pump','trough'].includes(kind)?'field3c78':'field3c68'];assert.equal(f.s.field0,t.root);assert.equal(f.s.field3430.field0,t.host);assert.equal(head.field0,t.head);assert.equal(head.field4,head);assert.equal(nativeWildWestPumpView(f.heap.owner(f.actor)),f.actor);if(kind==='pump')assert.deepEqual([f.s.field3c60,f.s.field3c64,f.s.field3c68,f.s.field3c6c],[null,null,null,0]);if(kind==='trough'){assert.equal(f.s.field3c60.field0,nativeWildWestPumpTables(module).drinkable);assert.equal(f.s.field3c68,1);assert.equal(f.s.field3c6c,1000);assert.equal(f.s.flag3c70,0);}assert.equal(f.heap.bytes(f.actor)[['pump','trough'].includes(kind)?0x3c74:0x3c64],0xa5);f.s.field3c24=createNativeFilmstripLoading(f.world).construct(f.world.allocateNativePetConstruction(0x150),null);f.heap.bytes(f.actor,0x3696,256).fill(0);f.api.deleteActor(f.actor);assert.equal(f.heap.diagnostics().heapAllocations,0);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});}});
 test('three native pump strokes refill Trough and start water while retaining all owner links',()=>{const f=fixture(),trough=f.make('trough'),water=f.make('water');trough.execution.field3c24=film();water.execution.field3c24=film();f.s.field3c64=trough;f.s.field3c68=water;voices(f);f.draws.push(1,2);f.api.pump(f.actor);assert.equal(f.s.field3c6c,1);f.api.pump(f.actor);assert.equal(f.s.field3c6c,2);f.api.pump(f.actor);assert.equal(f.s.field3c6c,0);assert.equal(trough.execution.field3c68,2);assert.equal(water.execution.field3c24.field114.words[0],7*12);assert.equal(trough.execution.field3c24.field114.words[0],3*12);assert.equal(f.events.filter(e=>e[0]==='notify').length,3);assert.equal(f.events.find(e=>e[0]==='sound')[2],7);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});});

@@ -3,11 +3,11 @@ import {isNativeSceneAreaTable,nativeSceneExtendsWorldTop} from './native-scene-
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
-import {createNativeReferenceLink} from './native-reference-link.js';
+import {createNativeReferenceLink,NATIVE_LEDGE_REFERENCE_TABLE} from './native-reference-link.js';
 import {createNativeAreaSurfaceMap} from './native-area-surface-map.js';
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeAdoptionAreaTable} from './native-download-area-construction.js';
-export const NATIVE_LEDGE_REFERENCE_TABLE=Object.freeze({address:0x5b5a3c});
+export {NATIVE_LEDGE_REFERENCE_TABLE} from './native-reference-link.js';
 // Area GetLedgeList4ae420..4ae589, vector children4b1d10/4b1d80,
 // Area boundaries4aeab0, DownloadArea floor4afda0 and bounce4afe40.
 export function createNativeAlpoPhysicsArea(world,actorVirtual){

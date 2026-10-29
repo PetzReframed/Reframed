@@ -1,3 +1,4 @@
+import {createNativeAdoptionStarterToyInitialization} from './native-adoption-starter-toy-initialization.js';
 import {createNativeAlpoDropTargets} from './native-alpo-drop-targets.js';
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
@@ -81,7 +82,7 @@ export function createNativeCasePhases(world,updateScenePhase){
  // (Sprite_Ball/Chew/Toss/Bowl/TBox/Trea/Cloc/Pill/Post/Brus, ToySprite3D
  // Milk/Bone/Stic/Tugs and the module Sprite_Ball_* leaves) derives from
  // ToySprite and XDownload; only the seed boxes' Sprite_Seed (selector 1) is a Sprite_Seed.
- const builtToy=table=>nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table);
+ const builtToy=table=>isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeFamilyRoomToyKind(table);
  function castInventory(value,from,to){
   if(world.castNativeCaseInventoryDownload!==undefined)return call('castNativeCaseInventoryDownload',value,from,to);
   if(value===null||value===0)return null;
@@ -93,6 +94,7 @@ export function createNativeCasePhases(world,updateScenePhase){
  function inventoryVirtual(actor,table,slot,...args){
   if(world.invokeNativeCasePhaseVirtual!==undefined)return root(actor,table,slot,...args);
   if(nativeStarterToyKind(table)||nativeAdoptionBallKind(table))return createNativeToySpawn(world,nativeRuntimeMemoryFor(actor)).toyVirtual(actor,table,slot,...args);
+  if(isNativePictureFrameTable(table))return slot===0x2d8?createNativeAdoptionStarterToyInitialization(world).initialize(actor,...args):createNativeFamilyRoomToyPhases(world,updateScenePhase).virtual(actor,table,slot,...args);
   if(nativeFamilyRoomToyKind(table))return slot===0x2d8?createNativeFamilyRoomToyInitialization(world).invoke(actor,table,slot,...args):createNativeFamilyRoomToyPhases(world,updateScenePhase).virtual(actor,table,slot,...args);
   return root(actor,table,slot,...args);
  }

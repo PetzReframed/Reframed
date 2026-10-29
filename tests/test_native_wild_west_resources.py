@@ -1,4 +1,4 @@
-"""Original Wild West data identity and complete host-clothing dependencies."""
+"""Original Wild West data identity, conservative clothing dependencies and active outfits."""
 import base64
 import json
 import os
@@ -60,7 +60,7 @@ class WildWestResourceEvidence(unittest.TestCase):
         self.assertEqual(base64.b64decode(row['encoded']),assets.pe(assets.resource_root/shared['container']).get('SPR','PRARIEDOGHOST'))
         self.assertEqual(sum(r['size'] for m in packet['modules'] for r in m['resources']),16632441)
 
-    def test_both_host_outfits_resolve_nine_unique_clothing_modules(self):
+    def test_conservative_host_references_resolve_nine_modules_but_active_outfits_are_five_and_three(self):
         assets = load_project_assets()
         pe = assets.pe(assets.resource_root / 'Area/Wild West.env')
         expected = {
@@ -70,11 +70,19 @@ class WildWestResourceEvidence(unittest.TestCase):
             'CH-WESTHOST': {'Mexican Shirt WestHost.clo': 1, 'Sombrero WestHost.clo': 1,
                             'Mustache WestHost.clo': 1},
         }
+        # Keep commented references packaged; they are dependencies, not worn garments.
         all_names = set()
         for host, counts in expected.items():
             refs = re.findall(r'"\\Resource\\Clothes\\([^"\r\n]+)"\s+"([^"\r\n]+)"',
                               pe.get('LNZ', host).decode('ascii'))
             self.assertEqual(Counter(name for name, _ in refs), counts)
+            active = '\n'.join(line.split(';', 1)[0] for line in pe.get('LNZ', host).decode('ascii').splitlines())
+            active_refs = re.findall(r'"\\Resource\\Clothes\\([^"\r\n]+)"', active)
+            active_counts = dict(counts)
+            if host == 'AC-WESTHOST':
+                del active_counts['Cowboy Boots WestHost.clo']
+            self.assertEqual(Counter(active_refs), active_counts)
+            self.assertEqual(sum(active_counts.values()), 5 if host == 'AC-WESTHOST' else 3)
             all_names.update(counts)
             for name in counts:
                 identity = 'clothing-' + sha256(name.lower().encode('ascii')).hexdigest()[:16]

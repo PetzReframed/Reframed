@@ -12,12 +12,20 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeAreaActivation} from '../web/native-area-activation.js';
 import {createNativeAreaStorage} from '../web/native-area-construction.js';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeFootprint} from '../web/native-footprint.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n),raw=alloc(0xaf4);raw.fill(0);const area=createNativeAreaStorage(heap,raw),events=[],table={address:123};area.field0=table;
  const shell={flag2c:0,field4fc:3},app={field24:null,flag30:1};Object.assign(world,{getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>app,global66a338:{cursor:true},global66a810:{},global66ac48:null,moveNativeActorToArea:(manager,actor,to,index)=>{assert.equal(to,area);assert.equal(index,-1);events.push('move');},finalizeNativeAreaScene4ce3a0:()=>events.push('finalize'),updateWorldSceneCollisions:(a,flag)=>{assert.equal(flag,1);events.push('sort');},invokeNativeAreaActivationVirtual:(receiver,captured,slot,...args)=>{assert.equal(captured,table);events.push(slot);if(slot===0x54)return 7;if(slot===0x48||slot===0x50){args[0].field0=640;args[1].field0=480;}return 0;}});
  const byte=(offset,value)=>{heap.bytes(area,offset,1)[0]=value;};
  return {heap,world,alloc,area,table,events,shell,app,byte,api:createNativeAreaActivation(world)};
 }
+test('Area owns the actual MiniGameController through entry, pointer roundtrip and canonical child cleanup on exit',()=>{
+ const f=fixture(),before=f.heap.diagnostics().heapAllocations;f.byte(0x9d8,1);f.api.enter(f.area);
+ const controller=f.area.field9d4;assert.equal(f.heap.bytes(controller).length,24);assert.equal(controller.field0,f.area);assert.equal(controller.field4,null);assert.equal(controller.flag14,0);
+ Object.assign(f.world,{global66a094:null});Object.assign(f.world.global66a810,{field4c:null,field50:0});f.shell.flag2d=1;
+ const child=createNativeFootprint(f.world).construct(f.alloc(0x3c6c),1);controller.field4=child;controller.flag14=1;
+ f.api.exit(f.area);assert.equal(f.area.field9d4,null);assert.throws(()=>f.heap.bytes(controller),/freed/);assert.throws(()=>f.heap.bytes(child),/freed/);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
 test('enter preserves live virtual order, publishes scene state and performs actual output-parameter checks',()=>{
  const f=fixture();f.byte(0x220,1);f.api.enter(f.area);
  assert.equal(f.shell.field274,7);assert.equal(f.world.global66a138,0);assert.equal(f.app.flag30,0);assert.equal(f.area.field9c4,1);assert.equal(f.area.field6a4,0);assert.equal(f.area.field9cc,0);assert.equal(f.heap.bytes(f.area,0x9c9,1)[0],1);

@@ -60,3 +60,12 @@ test('Area child save suspension defers first-visit notice and visibility effect
  const task=api.runUpdateTask(f.area);assert.deepEqual(task.next(),{done:false,value:'save'});assert.deepEqual(f.calls,[8]);assert.equal(f.area.flag68c,0);assert.equal(new DataView(f.shell.buffer).getInt32(0x758,true),0);
  assert.deepEqual(task.next(),{done:true,value:undefined});assert.deepEqual(f.calls,[8,'commit','read','write','notice']);assert.equal(f.area.flag68c,1);
 });
+
+
+test('mini-game dispatch observes controller and current root only after suspended child phase completes',()=>{
+ const f=fixture(),first=f.heap.hostServices.allocateNativePetConstruction(24),second=f.heap.hostServices.allocateNativePetConstruction(24),old={execution:{field0:{old:true}}},replacement={execution:{field0:{live:true}}};
+ f.heap.writePointer(first,4,old);f.heap.writePointer(second,4,replacement);first[0x14]=second[0x14]=1;f.area.field9d4=first;f.area.flag9d8=1;
+ f.world.invokeNativeAreaUpdateVirtual=(actor,table,slot)=>{assert.equal(actor,replacement);assert.equal(table,replacement.execution.field0);assert.equal(slot,0x324);f.calls.push('game');};
+ const task=createNativeAreaUpdate(f.world,function*(){f.calls.push('children');yield 'save';f.area.field9d4=second;f.calls.push('children-complete');}).runUpdateTask(f.area);
+ assert.equal(task.next().value,'save');assert.deepEqual(f.calls,['children']);assert.equal(task.next().done,true);assert.deepEqual(f.calls,['children','children-complete','game']);
+});

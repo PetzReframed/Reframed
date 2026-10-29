@@ -9,6 +9,7 @@ import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 
 let bridge=null,application=null,snapshotTimer=0,frameRate=null;
 const closeRequests=new Map();let nextCloseRequest=1;
+const pictureRequests=new Map();let nextPictureRequest=1;
 const post=(message,transfer=[])=>self.postMessage(message,transfer);
 const failure=error=>({m:String(error?.message??error),n:error?.name??'Error',s:String(error?.stack??''),...(Number.isInteger(error?.nativeCode)?{nativeCode:error.nativeCode}:{})});
 function publishSnapshot(){if(application)post({k:'snapshot',v:JSON.parse(JSON.stringify(application.snapshot()))});}
@@ -26,6 +27,7 @@ async function create({buffer,roots,uiConfiguration,storageNamespace,helpMenu,fr
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
   // File > Import From > Petz 5 Pet (port): the page owns the file picker.
   onImportRequest:()=>post({k:'importPet'}),
+  onPictureRequest:intent=>new Promise((resolve,reject)=>{const id=nextPictureRequest++;pictureRequests.set(id,{resolve,reject});post({k:'pictureRequest',i:id,v:intent});}),
   onOptionsRequest:kind=>post({k:'options',v:kind}),
   onHelpMenuRequest:item=>post({k:'helpMenu',v:item}),
   // WinHelpA (Help > Help...): the page owns the help viewer window.
@@ -52,6 +54,7 @@ const commands={
 };
 
 self.onmessage=async({data})=>{
+ if(data.k==='pictureResult'){const pending=pictureRequests.get(data.i);if(!pending)return;pictureRequests.delete(data.i);if(data.e)pending.reject(Object.assign(Error(data.e.m),{name:data.e.n}));else pending.resolve(data.v);return;}
  if(data.w!==undefined){bridge.dispatch(data);return;}
  if(data.k!=='command')return;
  try{const value=await commands[data.name](...data.args);bridge?.flush();publishSnapshot();post({k:'result',i:data.i,v:value===undefined?null:JSON.parse(JSON.stringify(value))});}

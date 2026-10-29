@@ -28,6 +28,8 @@ export function nativeWildWestPumpTables(module){
   row.drinkable=t(0x9a14);row.drinkableBase=t(0x9d44);cache.set(module,Object.freeze(row));
  }return cache.get(module);
 }
+export const isNativeWildWestTroughDrinkableTable=table=>!!table?.module&&cache.get(table.module)?.drinkable===table;
+export function nativeWildWestTroughDrinkable(actor){if(nativeKitchenPropKind(actor.execution?.field0)!=='westtrough')throw Error('Native Trough requires canonical actor for Drinkable cast.');return nativeWildWestPumpView(actor,'trough').execution.field3c60;}
 export function nativeWildWestPumpView(raw,kind){
  const h=nativeRuntimeMemoryFor(raw);if(!h)throw Error('Native Wild West Pump requires shared allocation.');const actor=createNativeActorStorage(h,h.owner(raw),'alpo');kind??=nativeKitchenPropKind(actor.execution.field0)?.slice(4)??views.get(actor);
  if(!INFO[kind]||h.bytes(actor).length!==INFO[kind][0])throw Error('Native Wild West Pump requires exact class allocation.');

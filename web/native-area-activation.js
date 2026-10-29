@@ -1,3 +1,4 @@
+import {createNativeMiniGameController} from './native-mini-game-controller.js';
 import {createNativeEditorBackdrop} from './native-editor-backdrop.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {createNativeKitchenProp} from './native-kitchen-props.js';
@@ -166,7 +167,7 @@ export function createNativeAreaActivation(world){
    const c=byte(area,0x9be),b=byte(area,0x9bc),a=byte(area,0x9bd);area.field9b8=owner;call('initializeNativeAreaSound4f1980',owner,a,b,c);
   }
   if(byte(area,0x9d8)){
-   const raw=allocate(0x18),owner=record(raw,0x18,[0,4]);owner.field0=area;byte(owner,0x14,0);owner.field4=null;owner.field8=0;owner.fieldc=0;owner.field10=0;area.field9d4=owner;
+   const owner=createNativeMiniGameController(world).construct(allocate(0x18),area);area.field9d4=owner;
    //405ce0 is the original bare RET after this constructor.
   }
   if(world.global66a338===undefined)fail('constructed cursor global66a338');move(world.global66a338,area,-1);
@@ -237,7 +238,7 @@ export function createNativeAreaActivation(world){
   try{
    if(byte(area,0x694)&&!nil(area.field690)){release(area.field690);area.field690=null;if(shell().field4fc===3)area.field6a4=1;else{shell().field4fc;area.field6a4=0;}}
    if(byte(area,0x9bc)||byte(area,0x9bd)){const sound=area.field9b8;if(!nil(sound)){call('destroyNativeAreaSound4f1950',sound);release(sound);}area.field9b8=null;}
-   if(byte(area,0x9d8)&&!nil(area.field9d4)){const owner=area.field9d4,r=record(owner,0x18,[4]),child=r.field4;if(!nil(child)){invoke(child,0,1);r.field4=null;r.field4=null;}release(owner);area.field9d4=null;}
+   if(byte(area,0x9d8)&&!nil(area.field9d4)){const owner=area.field9d4;createNativeMiniGameController(world).destroy(owner);release(owner);area.field9d4=null;}
    const surface=record(area,0xaf4,[0x21c]);if(!nil(surface.field21c)){invoke(surface.field21c,0,1);surface.field21c=null;}
    invoke(area,0x90);predicate=frames.constructPredicate({},0);
    createNativeSceneCandidateQuery(queryWorld).enumerate(area,vector,predicate,2);const retired=predicate;predicate=null;frames.destroyPredicate(retired);

@@ -38,8 +38,10 @@ export function createNativeCircusHost(world){
   let toy=null;if(!nil(loaded)){const table=loaded.execution?.field0??loaded.field0;toy=world.castNativeHostToyDownload===undefined&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||nativeStarterToyKind(table))?loaded:call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');}
   if(nil(toy))return null;toyVirtual(toy,0x2d8,1,0);
   use('moveNativeCircusGiftHere',a=>createNativeSceneMembership(world).addToCurrent(world.global66a810,a,-1),toy);
-  const captured=host.execution.field0,ball=use('invokeNativeCircusHostPetVirtual',(a,t,slot,...args)=>createNativeFrameConstraints(world).invoke(a,t,slot,...args),host,captured,0xe8,3,0);
-  use('attachNativeCircusHostGift',(a,t,p,b)=>createNativePetPickupAttachment(world).invoke(a,t,0x394,p,b,-1,0,1,0),host,captured,toy,ball);
+  // GetBall57d6d0 consumes only selector3 (RET4); the preceding zero is
+  // attachment unusedArg, before action-1/secondary0/enabled1/mode0 (RET1c).
+  const captured=host.execution.field0,ball=use('invokeNativeCircusHostPetVirtual',(a,t,slot,...args)=>createNativeFrameConstraints(world).invoke(a,t,slot,...args),host,captured,0xe8,3);
+  use('attachNativeCircusHostGift',(a,t,p,b)=>createNativePetPickupAttachment(world).invoke(a,t,0x394,p,b,0,-1,0,1,0),host,captured,toy,ball);
   toyVirtual(toy,0x274,host);return toy;
  }
  function* makeHostTask(area){const f=automatic(area,0x16c),t=nativeCircusAreaTables(area.field0.module);let temporary=null,argsFrame=null,args=[],token=null;const notifications=createNativePetGoalNotification(world);

@@ -1,0 +1,294 @@
+[
+  {
+    "container": "Toyz/Red Pillow.toy",
+    "size": 470605,
+    "sha256": "34704288e940fe731abbad4d581f83f7a2b118f988b470d2a66bf3b32f8e930b",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "PILL_R1",
+        "language": "1033",
+        "offset": 21056,
+        "size": 396138,
+        "sha256": "6726dd0ee49f4c645bcf35e9530f6543af0ede1f75c3fa9684615131afad0c14"
+      },
+      {
+        "type": "SPR",
+        "name": "PILL_R1_AWAY",
+        "language": "1033",
+        "offset": 417200,
+        "size": 5188,
+        "sha256": "d40451d212b810cb31416a10e188dcfbc8f2130f558150e257aa6ea191d55d76"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_PILL_R1",
+        "language": "1033",
+        "offset": 422392,
+        "size": 42,
+        "sha256": "7797f0142566321189ef7ca699b9e73d5f1d24a8d5beeba9b465d8ec57402f6c"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 422440,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 422520,
+        "size": 86,
+        "sha256": "d6521d5efdfb1e684c322f36d23549ce645346f007e9f55f2cedb997ec728c31"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 20976,
+        "size": 76,
+        "sha256": "a43c78092e0eb1a20969e1695eb88357aeb45ad4f8d65ae5aff4854c0c5adf12"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Red Round Pillow.toy",
+    "size": 188091,
+    "sha256": "51334ca94e3e95a9e5875668ee0edd644f43f0bc03be1f3e4ed0ceb319e71c77",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "PILL_R2",
+        "language": "1033",
+        "offset": 21104,
+        "size": 115753,
+        "sha256": "77919dcdc0575c89acc98d247671554b90d3d8cdcdd0556f1cea89c9ddc08beb"
+      },
+      {
+        "type": "SPR",
+        "name": "PILL_R2_AWAY",
+        "language": "1033",
+        "offset": 136864,
+        "size": 3415,
+        "sha256": "5e623ae88f135cd65695ec6693b60476a99be2193819f81ab08cada30d43d862"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_PILL_R2",
+        "language": "1033",
+        "offset": 21056,
+        "size": 42,
+        "sha256": "a6bf63f854f4265f69d4818cc829f73e71b67d4cb4290ed96a498e4d9d7e9925"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 140280,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 140360,
+        "size": 110,
+        "sha256": "330440fa5b6dcf68e92668c4937ef10e4cf46033b48ac55583eecea3028504b3"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 20976,
+        "size": 76,
+        "sha256": "bab3775958e1f256e3728961ac2237363de7a699ca48af1330de2063913fbcb9"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Satin Pillow.toy",
+    "size": 364111,
+    "sha256": "7d4cf40accd097f5e75d7fc5cbe30db6ad22819d9b09ba86ed06dd30d6df5abf",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "PILL_H1",
+        "language": "1033",
+        "offset": 21056,
+        "size": 287975,
+        "sha256": "bd20deaabfdecad545eef16b0f8f3104a255bc1c47a8e6802abba3a3c8ba7f7f"
+      },
+      {
+        "type": "SPR",
+        "name": "PILL_H1_AWAY",
+        "language": "1033",
+        "offset": 309032,
+        "size": 7310,
+        "sha256": "72610d475b8e025a3d44c2cea1f60eebdff84c0d26f4b3861908759ccfcc18bc"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_PILL_H1",
+        "language": "1033",
+        "offset": 316344,
+        "size": 42,
+        "sha256": "03d0cf9c636d48b577401bc08b70e7bcc4b721f7c4e9e3c348b79314489954a3"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 316392,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 316472,
+        "size": 94,
+        "sha256": "510e423b1749dc0342880337c00228be2947eda1bb84571ef835aa56ba38b9b3"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 20976,
+        "size": 76,
+        "sha256": "3bf919ade13b7ee9e9a26b8357c7167203e6b906e4dd2e167c6a47c5754b0905"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Burlap Scratching Post.toy",
+    "size": 296097,
+    "sha256": "c63bcd9108b1e6f644683d87dc4edce4a4ce7ecdd865c46ebbe3d577bb1e0a7b",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "POST_B1",
+        "language": "1033",
+        "offset": 17728,
+        "size": 195348,
+        "sha256": "d4a3e9d2b729b99254d8e8f586642c3bd3da8c15a3a71119a054a04ac685c894"
+      },
+      {
+        "type": "SPR",
+        "name": "POST_B1_AWAY",
+        "language": "1033",
+        "offset": 213080,
+        "size": 8229,
+        "sha256": "63496f81535837152ea1c8c67ab99bac52ac85d55cb85efdee8ca2959ff56ba5"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_POST_B1",
+        "language": "1033",
+        "offset": 221312,
+        "size": 42,
+        "sha256": "00ed6f89e665d30851378bb15a8768572ff04e746beff2281ba65cfb560d764a"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_POST_B1",
+        "language": "1033",
+        "offset": 221360,
+        "size": 226,
+        "sha256": "71c87b99d989634e58908a2dcc1bfd922cd99d7acf68ed7611ad10a1e1f3b8b1"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_SCRATCHPOST01",
+        "language": "1033",
+        "offset": 221592,
+        "size": 3228,
+        "sha256": "3be49d543219f31a0245379aba8411d9239ad8249c2a03573607d5dcef0ac0ae"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_SCRATCHPOST02",
+        "language": "1033",
+        "offset": 224824,
+        "size": 3100,
+        "sha256": "5072cb4746293f9bffff1e7f46fb76c2bb351459ceeb0025c891a48ac2de9b61"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_SCRATCHPOST03",
+        "language": "1033",
+        "offset": 227928,
+        "size": 3986,
+        "sha256": "29f972c8260efb3998c4b1e339d20ac266d372bff32679e7583bfae6bf055be6"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_SCRATCHPOST04",
+        "language": "1033",
+        "offset": 231920,
+        "size": 4748,
+        "sha256": "28053de9ba2bcfe65245050d89f8cf3dd00ec88947af6cef811a6091b52b5d60"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_SCRATCHPOST05",
+        "language": "1033",
+        "offset": 236672,
+        "size": 3228,
+        "sha256": "3078f2b38bec3893c8715c31c6723267a9766314d4491db662b920aa8c4da034"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_SCRATCHPOST06",
+        "language": "1033",
+        "offset": 239904,
+        "size": 3100,
+        "sha256": "e9b78a8fca0b8ed1034f9455fc2691a043da8273c2911d39b75abdfa51f8324e"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_SCRATCHPOST07",
+        "language": "1033",
+        "offset": 243008,
+        "size": 3986,
+        "sha256": "929234bf279f64df91e31b4a70bd5601920d88afc03a2e3e258970e61326200e"
+      },
+      {
+        "type": "WAV",
+        "name": "TY_SCRATCHPOST08",
+        "language": "1033",
+        "offset": 247000,
+        "size": 4748,
+        "sha256": "f3e7efebc08d85942abeeb6f428b5a01f6f26b78d057cb9f1ab99db8cd3bd71b"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 251752,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 251832,
+        "size": 134,
+        "sha256": "7cac7b6c3f2fb1528e44a03d6a6c9bf6c6061c2d238fcf8bb78f05aeeb451af0"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 17648,
+        "size": 76,
+        "sha256": "346364ee8035132e1c719ba66a84005dc5636a5b0b8ebfdb7cb2ca893290544b"
+      }
+    ]
+  }
+]

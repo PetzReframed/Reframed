@@ -1,3 +1,4 @@
+import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {createNativeSalonToys,nativeSalonToyKind} from './native-salon-toys.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
@@ -43,7 +44,7 @@ export function createNativeLightFrameHost(world){
   if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&(slot===0x28||slot===0x34))return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
-  if(!pet&&!mouse&&table!==NATIVE_CASE_TABLES.root&&!nativeStarterToyKind(table)&&!nativeAdoptionBallKind(table)&&!['wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))&&!isNativeHauntedBoxTable(table))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
+  if(!pet&&!mouse&&table!==NATIVE_CASE_TABLES.root&&!nativeStarterToyKind(table)&&!nativeAdoptionBallKind(table)&&!['wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','post','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))&&!isNativeHauntedBoxTable(table)&&!isNativePictureFrameTable(table))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
   const s=actor.execution;
   if((pet||mouse)&&slot===0x10)return Number(pet);
   if(pet&&slot===0xe8)return createNativeFrameConstraints(world).invoke(actor,table,slot,...args);

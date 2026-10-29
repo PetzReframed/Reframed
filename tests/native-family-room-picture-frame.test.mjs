@@ -1,13 +1,18 @@
+import {createNativeActorRemoval} from '../web/native-actor-removal.js';
+import {createNativeToyUpdateVirtuals} from '../web/native-toy-update-virtuals.js';
 import {createNativeActorDeletion} from '../web/native-actor-deletion.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from '../web/native-reference-link.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
-import {createNativeFamilyRoomPictureFrame,nativePictureFrameTables,isNativePictureFrameTable,isNativePictureFrameHostTable,isNativePictureFrameBannerTable} from '../web/native-family-room-picture-frame.js';
+import {createNativeFamilyRoomPictureFrame,NATIVE_PICTURE_FRAME_MODULES,nativePictureFrameTables,isNativePictureFrameTable,isNativePictureFrameHostTable,isNativePictureFrameBannerTable} from '../web/native-family-room-picture-frame.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
 import {createNativeTextureBitmap,NATIVE_TEXTURE_BITMAP_VTABLE} from '../web/native-texture-bitmap.js';
 import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../web/native-reference-link.js';
+import {NATIVE_AREA_TABLES} from '../web/native-area-construction.js';
 const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY[1],text=b=>Buffer.from(b.subarray(0,b.indexOf(0))).toString('latin1');
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices,global66a094:null,global66a810:{field4c:null,field50:0},getShlGlobals:()=>({flag2d:1}),getNativePictureFrameStackBytes:(_a,n)=>new Uint8Array(n).fill(0xa5)},api=createNativeFamilyRoomPictureFrame(world),raw=world.allocateNativePetConstruction(0x402c);return{heap,world,api,raw};}
+test('SetPicture parent RTTI is Host to AlpoSprite: a canonical Area never receives sprite geometry slots',()=>{const f=fixture(),actor=f.api.construct(f.raw,module),s=actor.execution,events=[];s.field3b64={field0:NATIVE_AREA_TABLES.root};f.world.loadNativePictureFrameBitmap=bitmap=>{bitmap.fieldc=2;return 1;};f.world.invokeNativePictureFrameVirtual=(_a,_t,slot,...args)=>events.push([slot,...args]);f.world.invokeNativePictureFrameSceneVirtual=()=>assert.fail('Area is not AlpoSprite');f.api.setPicture(actor,Buffer.from('Photo.bmp\0'),1);assert.equal(text(f.heap.bytes(actor,0x3c78,260)),'Photo.bmp');assert.deepEqual(events,[[0x4c,1],[0x1ac,1],[0x2f8]]);});
+test('SetPicture refreshes and dirties a constructed sprite parent through the default geometry dispatcher',()=>{const f=fixture(),child=f.api.construct(f.raw,module),parent=f.api.construct(f.world.allocateNativePetConstruction(0x402c),module),p=parent.execution,s=child.execution,rectangles=[];p.field3b64=null;s.field3b64=p.field3430;p.field140=100;p.field144=200;p.flag137=0;p.flag13c=0;p.field3c24={field112:0};s.field3c24={field112:0};f.world.castNativeHost=(_caller,host,type)=>{assert.equal(host,p.field3430);assert.equal(type,'AlpoSprite');return parent;};f.world.loadNativePictureFrameBitmap=bitmap=>{bitmap.fieldc=2;return 1;};f.world.getNativePictureFrameRectangle=(film,out,index)=>{rectangles.push([film,index]);Object.assign(out,{field0:0,field4:0,field8:20,fieldc:30});return out;};f.world.buildNativePictureFrameBitmap=actor=>assert.equal(actor,child);f.api.setPicture(child,Buffer.from('Photo.bmp\0'),1);assert.ok(rectangles.some(([film,index])=>film===p.field3c24&&index===9));assert.deepEqual([p.field3c68,p.field3c6c,p.field3c70,p.field3c74],[100,200,120,230]);assert.equal(p.flag137,1);assert.equal(p.flag13c,1);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('Picture Frame construction retains real embedded bitmaps, displaced head and untouched tail bytes',()=>{
  const f=fixture(),actor=f.api.construct(f.raw,module),s=actor.execution,t=nativePictureFrameTables(module);
  assert.equal(s.field0,t.root);assert.equal(s.field3430.field0,t.host);assert.equal(s.field364c.field0,t.member);assert.equal(s.field4020.field0,t.head);assert.equal(s.field4020.field4,s.field4020);assert.equal(s.field4020.field8,s.field4020);
@@ -57,11 +62,11 @@ test('SetPicture preserves valid existing bitmap on empty filename and rejects h
 });
 
 test('SetPicture copies the live filename after loading and reloads scene/table after dirty callbacks',()=>{
- const f=fixture(),actor=f.api.construct(f.raw,module),s=actor.execution,path=Buffer.from('Original.bmp\0\0\0\0'),originalScene={},area={field0:{}},firstTable=area.field0,nextTable={},events=[];s.field3b64=originalScene;
+ const f=fixture(),actor=f.api.construct(f.raw,module),s=actor.execution,path=Buffer.from('Original.bmp\0\0\0\0'),originalScene={},area={execution:{field0:{}}},firstTable=area.execution.field0,nextTable={},events=[];s.field3b64=originalScene;
  f.world.loadNativePictureFrameBitmap=(bitmap,filename)=>{assert.equal(filename,path);path.set(Buffer.from('Changed.bmp\0'));bitmap.fieldc=2;return 1;};
- f.world.castNativeAreaHost=scene=>{assert.equal(scene,area);return area;};
+ f.world.castNativeDrawPointAlpo=scene=>{assert.equal(scene,area);return area;};
  f.world.invokeNativePictureFrameVirtual=(_a,_t,slot,...args)=>{events.push([slot,...args]);if(slot===0x4c){assert.equal(text(f.raw.subarray(0x3c78)),'Changed.bmp');s.field3b64=area;}};
- f.world.invokeNativePictureFrameSceneVirtual=(scene,table,slot,flag)=>{events.push([scene,table,slot,flag]);if(slot===0x1ac)area.field0=nextTable;};
+ f.world.invokeNativePictureFrameSceneVirtual=(scene,table,slot,flag)=>{events.push([scene,table,slot,flag]);if(slot===0x1ac)area.execution.field0=nextTable;};
  f.api.setPicture(actor,path,0);assert.deepEqual(events,[[0x4c,1],[area,firstTable,0x1ac,1],[area,nextTable,0x4c,1],[0x1ac,1],[0x2f8]]);
 });
 
@@ -75,4 +80,41 @@ test('deletion captures formatter and name pointer but reloads signed ID and liv
  f.world.formatNativePictureFrameOption=(out,pattern,name,id)=>{formats.push([name,id]);out.set(Buffer.from(pattern.replace('%s',text(name)).replace('%d',String(id))+'\0'));s.field3694=-9;s.field3696.set(Buffer.from('Changed\0'));f.world.formatNativePictureFrameOption=()=>assert.fail('captured formatter must remain');};
  f.world.writeNativePictureFrameOption=(_o,key)=>keys.push(text(key));f.api.deleteActor(actor,1);
  assert.deepEqual(keys,["Frame -2's Physical","Changed -9's PictFile"]);assert.equal(formats[0][0],formats[1][0]);assert.deepEqual(formats.map(x=>x[1]),[-2,-9]);assert.equal(f.heap.diagnostics().heapAllocations,0);
+});
+
+
+test('all five verified frame colors retain original properties and captured module identity across live root replacement',()=>{
+ for(const [container,row]of Object.entries(NATIVE_PICTURE_FRAME_MODULES)){
+  const f=fixture(),module={container,sha256:row.sha256},actor=f.api.construct(f.raw,module),s=actor.execution,table=s.field0,properties=[],other={container:'Toyz/Yellow Picture Frame.toy',sha256:NATIVE_PICTURE_FRAME_MODULES['Toyz/Yellow Picture Frame.toy'].sha256};
+  f.world.getNativePictureFrameDestructionStackBytes=(_a,n)=>new Uint8Array(n);
+  s.field0=nativePictureFrameTables(other).root;s.field3694=7;s.field3696.fill(0);s.field3696.set(Buffer.from('Frame\0'));s.flag3669=1;
+  f.world.nextRandom=()=>0;f.world.readNativePictureFrameOption=()=>0;f.world.invokeNativePictureFrameVirtual=(_a,_t,slot,...args)=>{if(slot===0x190)properties.push(args);else assert.equal(slot,0x2ec);};
+  // Use the native dispatcher for the captured module method, while nested
+  // virtual calls observe the receiver's replacement root.
+  const dispatch=f.world.invokeNativePictureFrameVirtual;delete f.world.invokeNativePictureFrameVirtual;
+  f.world.readNativePictureFrameOption=()=>{f.world.invokeNativePictureFrameVirtual=dispatch;return 0;};
+  f.api.invoke(actor,table,0x2e4,1,null);
+  assert.equal(s.field3adc,row.color,container);assert.equal(s.field3acc,21);assert.equal(s.field3ae0,12);assert.equal(s.field3ae4,100);assert.equal(s.field3ae8,80);assert.equal(s.field3aec,28);assert.equal(s.field3b2c,15);assert.equal(f.heap.stackDiagnostics().frames,0);
+  s.field0=table;f.api.deleteActor(actor,1);assert.equal(f.heap.diagnostics().heapAllocations,0);
+  assert.throws(()=>nativePictureFrameTables({container,sha256:'0'.repeat(64)}),/verified original module/);
+ }
+});
+
+
+test('all frame colors move through the actual grabbed update hold-point route and reject copied tables',()=>{
+ for(const [container,row]of Object.entries(NATIVE_PICTURE_FRAME_MODULES)){
+  const f=fixture(),actor=f.api.construct(f.raw,{container,sha256:row.sha256}),s=actor.execution,table=s.field0,update=createNativeToyUpdateVirtuals(f.world),out={};
+  s.field3c24=null;s.field3310=-1;s.field3b64=null;s.field140=10;s.field148=50;s.field144=20;s.field14c=80;
+  s.field3bb0=1;s.field3bb4=2;s.field3bb8=3;s.field3bbc=4;
+  assert.equal(update(actor,table,0x40,out,130,250),out);
+  assert.deepEqual(out,{x:130,y:250});
+  assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],[110,220,150,280]);
+  assert.deepEqual([s.field3bb0,s.field3bb4,s.field3bb8,s.field3bbc],[0,0,0,0]);
+  assert.equal(s.flag3bcc,1);assert.equal(s.flag137,1);assert.equal(s.flag13c,1);
+  assert.deepEqual(update(actor,table,0x3c,{}),out);
+  assert.throws(()=>update(actor,{...table},0x40,{},0,0),/invokeUnknownNativeToyUpdateVirtual/);
+  f.world.getNativePictureFrameDestructionStackBytes=(_a,n)=>new Uint8Array(n);
+  assert.equal(createNativeActorRemoval(f.world).invoke(actor,table,0x6c,257),1);assert.equal(s.flag1c8,1);assert.throws(()=>createNativeActorRemoval(f.world).invoke(actor,{...table},0x6c,0),/invokeUnknown/);
+  f.api.deleteActor(actor,1);assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
 });

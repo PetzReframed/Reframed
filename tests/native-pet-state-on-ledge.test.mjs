@@ -1,3 +1,4 @@
+import {createNativeWildWestPump} from '../web/native-wild-west-pump.js';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {createNativeBreedStartupValues} from '../web/native-breed-startup-values.js';
@@ -35,3 +36,15 @@ test('on-ledge posture composes original Calico override through its captured mo
 test('prediction retains pending target coordinates and dispatch table across angle callback',()=>{const f=fixture(),before=f.s.field0,after={address:12345};f.s.field4b70=111;f.s.field4b74=222;const previous=f.world.invokeNativeOnLedgeVirtual;let seen=false;f.world.invokeNativeOnLedgeVirtual=(a,t,slot,...args)=>{if(slot===0x374){f.s.field0=after;f.s.field4b70=333;f.s.field4b74=444;return 64;}if(slot===0x8f8){seen=true;assert.equal(t,before);assert.deepEqual(args.slice(1),[7,68,4,64,111,222,-1]);}return previous(a,t,slot,...args);};f.run();assert.equal(seen,true);assert.equal(f.heap.stackDiagnostics().frames,0);});
 
 test('recent-event replacement keeps all six by-value constructor references before retiring temporaries',()=>{const f=fixture(),event=nativePetEventRow(f.heap.bytes(f.actor,0x3ea4,40));constructNativeSpriteReference(event.field8);constructNativeSpriteReference(event.field18);event.field4=14;event.field8.fieldc={execution:{field0:{address:0x5b88c0}}};f.s.field3ecc=99;f.actor.field130={field4:0};f.world.global66acf8=f.actor;const head={};head.field4=head;head.field8=head;let peak=0;const count=()=>{let n=0;for(let p=head.field4;p!==head;p=p.field4){assert.ok(++n<12);}return n;};f.world.resolveReferenceLinkHead=()=>{peak=Math.max(peak,count()+1);return head;};f.world.nextUnixTime=()=>100;const previous=f.world.invokeNativeOnLedgeVirtual;f.world.invokeNativeOnLedgeVirtual=(a,t,slot,...args)=>{if(slot===0x4a0){args[0].field0=0;return 0;}if(slot===0x18c&&args[0]===18)return 100;return previous(a,t,slot,...args);};f.run();assert.equal(peak,6);assert.equal(count(),2);assert.equal(event.field8.fieldc,f.actor);assert.equal(event.field18.fieldc,f.actor);assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+
+test('actual Wild West Pump candidates inherit false on-ledge eligibility through captured canonical tables',()=>{
+ const f=fixture(),module={container:'Area/Wild West.env',sha256:'8b32f3148700a9857a1351760fe33fa1d34d44b1f9f3ec67a3bfc225bac2018c'};
+ Object.assign(f.world,{getNativeWildWestPropsStackBytes:(_a,n)=>new Uint8Array(n),getNativeWildWestPumpStackBytes:(_a,n)=>new Uint8Array(n),nextUnixTime:()=>1000});
+ const pump=createNativeWildWestPump(f.world),targets=['pump','handle','trough','water'].map(k=>pump.construct(k,f.world.allocateNativePetConstruction(['pump','trough'].includes(k)?0x3c84:0x3c74),module));
+ const plain=createNativePetStateOnLedge({...f.world,invokeNativeOnLedgeVirtual:undefined});
+ for(const target of targets){const table=target.execution.field0;target.execution.field0={...table};assert.equal(plain.invoke(target,table,0x1e4),0);assert.throws(()=>plain.invoke(target,target.execution.field0,0x1e4),/target\+1e4/);target.execution.field0=table;target.execution.field3ac4=5;}
+ const rows=f.world.allocateNativePetConstruction(16);targets.forEach((a,i)=>f.heap.writePointer(rows,4*i,a));f.world.global66a820={field110:rows,field114:4,flag109:0};
+ const prior=f.world.invokeNativeOnLedgeVirtual;let queries=0;f.world.invokeNativeOnLedgeVirtual=(a,t,slot,...args)=>{if(slot===0x1e4){queries++;return plain.invoke(a,t,slot,...args);}if(slot===0x4a0){args[0].field0=0;return 0;}return prior(a,t,slot,...args);};
+ f.run();assert.equal(queries,4);assert.equal(f.s.field4bac,null);assert.equal(f.heap.stackDiagnostics().frames,0);
+});

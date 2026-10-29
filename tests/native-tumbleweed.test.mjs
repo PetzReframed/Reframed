@@ -40,3 +40,19 @@ test('resources load only main film, then sounds and banner with original format
  f.world.constructNativePetz5Filmstrip=(raw,lib)=>{assert.equal(lib,null);return raw;};f.world.loadNativePetz5Filmstrip=(film,path)=>trace.push(['film',text(path)]);f.world.loadNativeStarterToySounds=(_a,path)=>{trace.push(['sounds',text(path)]);assert.equal(f.s.field3b6c,-50000);};f.world.loadNativeStarterToyBanner=(_a,_m,_t,path)=>trace.push(['banner',text(path)]);
  f.api().resources(f.actor);assert.deepEqual(trace,[['film','\\Art\\Sprites\\Toyz\\Ball_T2\\Ball_T2.spr'],['sounds','\\Art\\Sprites\\Toyz\\Ball_T2\\Sounds_Ball_T2.txt'],['banner','\\Art\\Sprites\\Toyz\\Ball_T2\\BEvent_Ball_T2.txt']]);assert.equal(f.s.field3c60,null);assert.equal(f.s.field3c24.field112,0);assert.ok(isNativeTumbleweedFilmTable(f.s.field3c24.field0));assert.equal(isNativeTumbleweedFilmTable({...f.s.field3c24.field0}),false);assert.throws(()=>nativeTumbleweedFilmTables({...f.module,sha256:'bad'}),/original module/);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+
+
+test('rolling keeps captured CRT callback but reloads root before each later random draw',()=>{
+ const f=fixture(),roots=[f.s.field0,{},{},{}];let n=0;
+ f.chances.push(0,1);f.world.nextRandom=()=>{const i=n++;f.s.field0=roots[i+1];f.world.nextRandom=()=>{throw Error('must retain captured rand');};return 4*(i+1);};
+ f.api().startRolling(f.actor);const calls=f.calls.filter(c=>[0x280,0x2a4].includes(c.slot));
+ assert.equal(n,3);assert.deepEqual(calls.map(c=>c.t),roots.slice(0,3));assert.deepEqual(calls.map(c=>c.slot===0x280?c.args[0]:c.args[1]),[13,2,6]);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('film construction native exception frees pending allocation before retiring automatic frame',()=>{
+ const f=fixture(),error=Object.assign(Error('film ctor'),{nativeCode:5}),freed=[];let pending;
+ f.s.field4=null;f.world.global663324=[{}];f.world.loadNativeStarterToyString=(_m,_id,out)=>out.set(new TextEncoder().encode('Ball_T2\0'));
+ const free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{assert.equal(f.heap.stackDiagnostics().frames,1);freed.push(p);return free(p);};
+ f.world.constructNativePetz5Filmstrip=p=>{pending=p;throw error;};const previous=f.s.field3c24,before=f.heap.diagnostics().heapAllocations;
+ assert.throws(()=>f.api().resources(f.actor),e=>e===error);assert.deepEqual(freed,[pending]);assert.equal(f.s.field3c24,previous);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);
+});

@@ -9,12 +9,12 @@ import {createNativeBannerLoading} from './native-banner-loading.js';
 
 // Each pillow module's InitToyResources override names its banner file (Blue Tasselled
 // Pillow 10001110 reads it from the Pill_R2 folder).
-const PILLOW_BANNERS=Object.freeze({'Toyz/White Pillow.toy':'\\Art\\Sprites\\Toyz\\Pill_W1\\BEvent_Pill_W1.txt','Toyz/Blue Pillow.toy':'\\Art\\Sprites\\Toyz\\Pill_B1\\BEvent_Pill_B1.txt','Toyz/Blue Tasselled Pillow.toy':'\\Art\\Sprites\\Toyz\\Pill_R2\\BEvent_Pill_S1.txt'});
+const PILLOW_BANNERS=Object.freeze({'Toyz/Red Pillow.toy':'\\Art\\Sprites\\Toyz\\Pill_R1\\BEvent_Pill_R1.txt','Toyz/Red Round Pillow.toy':'\\Art\\Sprites\\Toyz\\Pill_R2\\BEvent_Pill_R2.txt','Toyz/Satin Pillow.toy':'\\Art\\Sprites\\Toyz\\Pill_H1\\BEvent_Pill_H1.txt','Toyz/White Pillow.toy':'\\Art\\Sprites\\Toyz\\Pill_W1\\BEvent_Pill_W1.txt','Toyz/Blue Pillow.toy':'\\Art\\Sprites\\Toyz\\Pill_B1\\BEvent_Pill_B1.txt','Toyz/Blue Tasselled Pillow.toy':'\\Art\\Sprites\\Toyz\\Pill_R2\\BEvent_Pill_S1.txt'});
 const pillowFilms=new WeakMap();
 // The Cat and Paw Night Light modules' Petz5Filmstrip tables are 37f8/37d4.
 const LIGHT_FILMS=Object.freeze(['Toyz/Cat Night Light.toy','Toyz/Paw Night Light.toy']);
 export function nativePillowFilmstripTables(module){nativeFamilyRoomToyTables(module);const light=LIGHT_FILMS.includes(module.container),chest=module.container==='Toyz/Treasure Chest.toy';if(!pillowFilms.has(module))pillowFilms.set(module,Object.freeze({root:Object.freeze({module,rva:chest?0x3824:light?0x37f8:0x2490}),member:Object.freeze({module,rva:chest?0x3800:light?0x37d4:0x246c})}));return pillowFilms.get(module);}
-export function isNativePillowFilmstripTable(table){return !!table?.module&&pillowFilms.get(table.module)?.root===table&&(table.module.container==='Toyz/White Pillow.toy'||table.module.container==='Toyz/Blue Pillow.toy'||table.module.container==='Toyz/Blue Tasselled Pillow.toy'||table.module.container==='Toyz/Nest Bed.toy'||table.module.container==='Toyz/Treasure Chest.toy'||LIGHT_FILMS.includes(table.module.container));}
+export function isNativePillowFilmstripTable(table){return !!table?.module&&pillowFilms.get(table.module)?.root===table&&(Object.hasOwn(PILLOW_BANNERS,table.module.container)||table.module.container==='Toyz/Nest Bed.toy'||table.module.container==='Toyz/Treasure Chest.toy'||LIGHT_FILMS.includes(table.module.container));}
 // Nest Bed +2e0 10001110 uses the same module filmstrip tables (2490/246c) with the fixed name
 // Bask_N1 (sprintf, no string resource) and, unlike the pillows, loads its sounds and banner by that name.
 const FIXED_NAMES=Object.freeze({'Toyz/Nest Bed.toy':'Bask_N1','Toyz/Cat Night Light.toy':'Cloc_C2','Toyz/Paw Night Light.toy':'Cloc_P1'}); //night lights 100012e0: the same sprintf formats

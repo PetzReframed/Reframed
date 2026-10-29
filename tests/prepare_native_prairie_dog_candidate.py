@@ -1,0 +1,40 @@
+"""Build isolated Wild West + Prairie Dog resources, including verified rewards.
+
+Only fixture inventory rows are added; native reward selection is unchanged.
+Published assets and the separate Wild West candidate are never overwritten.
+"""
+import argparse,json
+from contextlib import contextmanager
+from pathlib import Path
+from tests import prepare_native_wild_west_candidate as west
+ROOT=Path(__file__).resolve().parents[1]
+DEFAULT_DESTINATION=ROOT/'local/prairie-dog-scene-candidate'
+REWARD_ROWS=[ROOT/'tests/fixtures/picture-frame-candidates/inventory.json',ROOT/'tests/fixtures/pillow-post-candidates/inventory.json']
+
+@contextmanager
+def candidate_inventory():
+ original=west.ROW_FILES
+ try:
+  west.ROW_FILES=[*original,*REWARD_ROWS]
+  yield
+ finally:west.ROW_FILES=original
+
+def module_overlays():
+ with candidate_inventory():return west.module_overlays()
+def prepare(destination=DEFAULT_DESTINATION):
+ from petz.native_mini_game_resources import native_mini_game_resource_packet
+ destination=Path(destination).resolve()
+ if destination==west.DEFAULT_DESTINATION.resolve():raise ValueError('Preserve the active Wild West candidate')
+ original=west.candidate_payload
+ def payload(assets,fonts):
+  result=original(assets,fonts)
+  result['miniGames']=native_mini_game_resource_packet(assets)
+  return result
+ try:
+  west.candidate_payload=payload
+  with candidate_inventory():return west.prepare(destination)
+ finally:west.candidate_payload=original
+def main():
+ parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--destination',type=Path,default=DEFAULT_DESTINATION)
+ print(json.dumps(prepare(parser.parse_args().destination)),flush=True)
+if __name__=='__main__':main()

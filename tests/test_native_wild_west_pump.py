@@ -40,4 +40,14 @@ class WildWestPumpSource(unittest.TestCase):
    a=[f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(self.pe.get_data(r,14),0x10000000+r)];self.assertEqual(a[0],f'mov eax, dword ptr [ebp - 0x{offset:x}]');self.assertIn('call 0x10006ef0',a)
   for r in [0x7e50,0x7ea0]:
    a=[f'{i.mnemonic} {i.op_str}' for i in self.md.disasm(self.pe.get_data(r,9),0x10000000+r)];self.assertIn('call 0x10001280',a)
+ def test_four_pump_roots_import_false_on_ledge_eligibility(self):
+  exe=pefile.PE(str(self.path.parents[2]/'Petz 5.exe'))
+  exports={x.ordinal:exe.OPTIONAL_HEADER.ImageBase+x.address for x in exe.DIRECTORY_ENTRY_EXPORT.symbols}
+  imports={x.address:x for dll in self.pe.DIRECTORY_ENTRY_IMPORT for x in dll.imports}
+  for root in [0x9dc8,0xa448,0x9a64,0xa108]:
+   thunk=self.word(root+0x1e4);self.assertEqual(thunk,0x10007752)
+   code=self.pe.get_data(thunk-0x10000000,6);self.assertEqual(code[:2],b'\xff\x25')
+   imported=imports[struct.unpack('<I',code[2:])[0]]
+   self.assertEqual(exports[imported.ordinal],0x4b2670)
+  self.assertEqual(exe.get_data(0xb2670,3),bytes.fromhex('32c0c3'))
 if __name__=='__main__':unittest.main()

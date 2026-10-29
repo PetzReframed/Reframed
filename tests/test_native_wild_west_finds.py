@@ -124,6 +124,19 @@ class WildWestFindEvidence(unittest.TestCase):
             self.assertEqual(imports[0x1000235c], 0x4a6bf0)
             self.assertEqual(code[-1], 'ret ')
 
+    def test_held_finds_use_exact_stacked_drawing_and_alpo_frame_body(self):
+        for name in ROWS:
+            pe,imports=self.module(name)
+            self.assertEqual(self.slot(pe,imports,0x2490,0x70),0x48d230)
+            self.assertEqual(self.slot(pe,imports,0x2490,0x74),0x4ac7e0)
+            self.assertEqual(self.slot(pe,imports,0x2490,0x10),0x4b2670)
+            self.assertEqual(self.slot(pe,imports,0x2490,0x224),0x4a88b0)
+            for slot,body in [(0x10c,0x47f510),(0x28,0x420c10),(0x3c,0x4a8180),(0x40,0x4a82b0),(0x44,0x420840),(0x48,0x4207b0)]:
+                self.assertEqual(self.slot(pe,imports,0x2490,slot),body)
+        code=[(i.address,i.mnemonic,i.op_str) for i in MD.disasm(self.exe.get_data(0x8d230,28),0x48d230)]
+        self.assertIn((0x48d245,'call','dword ptr [edx + 0x74]'),code)
+        self.assertEqual(code[-1][1:],('ret','8'))
+
     def test_tortoise_and_tumbleweed_have_distinct_custom_updates(self):
         for name, digest, root, own, update in [
             ('Desert Tortoise', 'f591b4f364b479cc772f50944e544df02862b57f5088dfd40c266ac27b9688de', 0x3500, {0:0x1280,0x198:0x1e70,0x19c:0x1e50,0x264:0x1270,0x2e0:0x1510,0x2e4:0x1460}, 0x1b10),

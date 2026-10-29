@@ -1,0 +1,33 @@
+import {BROWSER_PICTURE_MAX_BYTES,validateBrowserPicture} from './browser-picture-storage.js';
+import {installClassicDialogStyle} from './browser-classic-dialog-style.js';
+
+// Normalize imported art for the existing native 24-bit bitmap decoder. The
+// row width is aligned by repeating the final column, without stretching it.
+export async function normalizeBrowserPicture(file,view){
+ if(!file||file.size<54||file.size>BROWSER_PICTURE_MAX_BYTES)throw Error('Choose a BMP picture smaller than 16 MB.');
+ const source=new Uint8Array(await file.arrayBuffer()),d=new DataView(source.buffer);
+ const w=d.getInt32(18,true),h=Math.abs(d.getInt32(22,true));
+ if(d.getUint16(0,true)!==0x4d42||d.getUint32(14,true)<40||w<=0||h<=0||w>4096||h>4096||Math.ceil(w/4)*4*h>4194304)throw Error('Choose a BMP up to 4096 pixels on each side and 4 megapixels.');
+ const image=await view.createImageBitmap(file);
+ try{
+  if(image.width!==w||image.height!==h)throw Error('The BMP dimensions do not match its header.');
+  const width=Math.ceil(w/4)*4,canvas=view.document.createElement('canvas');canvas.width=width;canvas.height=h;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,width,h);ctx.drawImage(image,0,0);if(width>w)ctx.drawImage(image,w-1,0,1,h,w,0,width-w,h);
+  const pixels=ctx.getImageData(0,0,width,h).data,bytes=new Uint8Array(54+width*h*3),out=new DataView(bytes.buffer);out.setUint16(0,0x4d42,true);out.setUint32(2,bytes.length,true);out.setUint32(10,54,true);out.setUint32(14,40,true);out.setInt32(18,width,true);out.setInt32(22,h,true);out.setUint16(26,1,true);out.setUint16(28,24,true);out.setUint32(34,width*h*3,true);
+  for(let y=0;y<h;y++)for(let x=0;x<width;x++){const from=(y*width+x)*4,to=54+((h-y-1)*width+x)*3;bytes[to]=pixels[from+2];bytes[to+1]=pixels[from+1];bytes[to+2]=pixels[from];}
+  validateBrowserPicture(bytes);return bytes;
+ }finally{image.close();}
+}
+
+export function createBrowserPicturePicker({container}){
+ const doc=container.ownerDocument,view=doc.defaultView;let active=null;
+ function open(intent){
+  if(intent?.kind!=='open-picture'||active)throw Error('Picture picker requires one active picture request.');
+  const previous=doc.activeElement,dialog=doc.createElement('dialog'),title=doc.createElement('h2'),body=doc.createElement('div'),label=doc.createElement('label'),input=doc.createElement('input'),status=doc.createElement('p'),buttons=doc.createElement('div'),use=doc.createElement('button'),cancel=doc.createElement('button');
+  installClassicDialogStyle(doc);dialog.className='nd-window nd-frame3';title.className='nd-caption';title.id='native-picture-title';title.textContent='Select a Picture';dialog.setAttribute('aria-labelledby',title.id);body.className='nd-msg-body';body.style.display='block';label.textContent='BMP picture ';input.type='file';input.accept='.bmp,image/bmp';label.append(input);status.setAttribute('role','status');status.textContent='Choose a BMP picture to put in this frame.';buttons.className='nd-msg-buttons';use.type=cancel.type='button';use.className=cancel.className='nd-push';use.textContent='Use picture';use.disabled=true;cancel.textContent='Cancel';buttons.append(use,cancel);body.append(label,status);dialog.append(title,body,buttons);container.append(dialog);
+  return new Promise((resolve,reject)=>{active=dialog;let selected=null,version=0;const finish=value=>{if(active!==dialog)return;active=null;version++;dialog.close();dialog.remove();if(previous?.isConnected)previous.focus();resolve(value);};
+   input.addEventListener('change',async()=>{const current=++version;selected=null;use.disabled=true;const file=input.files?.[0];if(!file)return;status.textContent='Reading picture…';try{const bytes=await normalizeBrowserPicture(file,view);if(active!==dialog||current!==version)return;selected=bytes;status.textContent=file.name;use.disabled=false;}catch(error){if(active===dialog&&current===version)status.textContent=error.message;}});
+   use.addEventListener('click',()=>{if(selected)finish(selected);});cancel.addEventListener('click',()=>finish(null));dialog.addEventListener('cancel',event=>{event.preventDefault();finish(null);});try{dialog.showModal();input.focus();}catch(error){active=null;dialog.remove();reject(error);}
+  });
+ }
+ return{open};
+}

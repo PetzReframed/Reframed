@@ -1,3 +1,4 @@
+import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
 import {nativeKitchenPropKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
 import {createNativeReferenceHeadDestruction} from './native-reference-head-destruction.js';
 import {createNativeOptionWriting} from './native-option-writing.js';
@@ -14,8 +15,14 @@ import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativeOptionStorage} from './native-option-storage.js';
 import {createNativeToyResourceInitialization} from './native-toy-resource-initialization.js';
 import {createNativePictureFrameBitmap} from './native-picture-frame-bitmap.js';
-import {castNativeStartupArea} from './native-pet-startup-world-references.js';
-import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from './native-family-room-toy-resource-inventory.js';
+
+export const NATIVE_PICTURE_FRAME_MODULES=Object.freeze(Object.fromEntries([
+ ['Toyz/Yellow Picture Frame.toy','04e6fedf42ef597a4b1f9d95237f5afddab5c520370be30693cb40c8d468d3fb','Sprite_Pict_Y1',4],
+ ['Toyz/Blue Picture Frame.toy','55211df7f89291f91718342fa5f3c29d74d334275acacaf6d91072281ccbb1d5','Sprite_Pict_B1',5],
+ ['Toyz/Brown Picture Frame.toy','99482c125565352773baaac56be288df8e45c2367865f7283fbf9fdff0dbc2a7','Sprite_Pict_D1',9],
+ ['Toyz/Green Picture Frame.toy','db7b4c4baa73197515dd63929f38cd719e86678ea4edcea21e6bdcf99b643697','Sprite_Pict_D2',3],
+ ['Toyz/Red Picture Frame.toy','4a21c44e2ef753095f1fa95889621064e90fe0cb5e55500eb09f45145e9ea6a4','Sprite_Pict_R1',2]
+].map(([container,sha256,prefix,color])=>[container,Object.freeze({sha256,prefix,color})])));
 
 const modules=new WeakMap(),roots=new WeakSet(),hosts=new WeakSet(),banners=new WeakSet(),fixed=address=>Object.freeze({address});
 const base=[0x5ab954,0x5ab920,0x5ab910,0x5ab900].map(fixed),exe=[0x5b1998,0x5b1964,0x5b1954,0x5b1944].map(fixed);
@@ -23,8 +30,8 @@ export const isNativePictureFrameTable=table=>roots.has(table);
 export const isNativePictureFrameHostTable=table=>hosts.has(table);
 export const isNativePictureFrameBannerTable=table=>banners.has(table);
 export function nativePictureFrameTables(module){
- const source=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container==='Toyz/Yellow Picture Frame.toy');
- if(module?.container!==source.container||module.sha256!==source.sha256)throw Error('Native Picture Frame requires verified original module.');
+ const source=NATIVE_PICTURE_FRAME_MODULES[module?.container];
+ if(!source||module.sha256!==source.sha256)throw Error('Native Picture Frame requires verified original module.');
  if(!modules.has(module)){const opaque=rva=>Object.freeze({module,rva}),t={root:opaque(0x249c),host:opaque(0x2468),member:opaque(0x2458),head:opaque(0x2448),vb:Object.freeze({module,rva:0x27a0,field0:-0x130,field4:0x3ef0}),hostVb:Object.freeze({module,rva:0x2798,field0:-4,field4:0xbec})};modules.set(module,t);roots.add(t.root);hosts.add(t.host);banners.add(t.member);}
  return modules.get(module);
 }
@@ -72,7 +79,7 @@ export function createNativeFamilyRoomPictureFrame(world){
    if(slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);
    if(slot===0x1ac)return updateGeometry(actor,...args);
    if(slot===0x2e0)return createNativeToyResourceInitialization(world).initialize(actor);
-   if(slot===0x2e4)return properties(actor,...args);if(slot===0x2e8)return;
+   if(slot===0x2e4)return properties(actor,args[0],args[1],table.module);if(slot===0x2e8)return;
    if(slot===0x2ec)return setPicture(actor,...args);
    if(slot===0x2f0)return nativeRuntimeMemoryFor(actor).bytes(nativeRuntimeMemoryFor(actor).owner(actor),0x3c78,260);
    if(slot===0x2f4)return createNativePictureFrameBitmap(world).draw(actor,...args);
@@ -80,8 +87,8 @@ export function createNativeFamilyRoomPictureFrame(world){
   }
   return call('invokeUnknownNativePictureFrameVirtual',actor,table,slot,...args);
  }
- function properties(actor,first,host){
-  const s=actor.execution;if(Number(first)&255){for(const [id,value]of [[2,21],[6,4],[7,12],[8,100]])invoke(actor,s.field0,0x190,id,value);
+ function properties(actor,first,host,module=actor.execution.field0.module){
+  const s=actor.execution;if(Number(first)&255){const row=NATIVE_PICTURE_FRAME_MODULES[module?.container];if(!row||row.sha256!==module.sha256)fail('verified frame property module');for(const [id,value]of [[2,21],[6,row.color],[7,12],[8,100]])invoke(actor,s.field0,0x190,id,value);
    const random=world.nextRandom;if(typeof random!=='function')fail('nextRandom');
    for(const [id,mod,base]of [[9,11,80],[10,5,28],[26,11,15]]){const table=s.field0,n=random.call(world);if(!Number.isInteger(n)||n<0||n>32767)fail('CRT rand');invoke(actor,table,0x190,id,((n>>2)%mod)+base);}
   }
@@ -109,7 +116,7 @@ export function createNativeFamilyRoomPictureFrame(world){
   if(!nil(path)&&bytes(path)[0]){try{
    const loaded=load(path);if(!(Number(loaded)&255)&&(Number(showError)&255))call('showNativePictureFrameLoadError',0x41,path,0x15ad,0x1589,0x84a50000,1);
    const source=bytes(path),count=source.indexOf(0)+1;if(count===0)fail('terminated picture filename');const destination=heap.bytes(heap.owner(actor),0x3c78,heap.bytes(actor).length-0x3c78),src=new DataView(source.buffer,source.byteOffset,source.length),dest=new DataView(destination.buffer,destination.byteOffset,destination.length);let offset=0;for(;offset+4<=count;offset+=4)dest.setUint32(offset,src.getUint32(offset,true),true);for(;offset<count;offset++)destination[offset]=source[offset];
-   invoke(actor,s.field0,0x4c,1);const scene=s.field3b64;if(!nil(scene)){const area=castNativeStartupArea(scene,world);if(!nil(area)){call('invokeNativePictureFrameSceneVirtual',area,area.field0,0x1ac,1);call('invokeNativePictureFrameSceneVirtual',area,area.field0,0x4c,1);}}
+   invoke(actor,s.field0,0x4c,1);const scene=s.field3b64;if(!nil(scene)){const parent=createNativeAlpoDrawPoint(actor,world).castParent(scene);if(!nil(parent)){use('invokeNativePictureFrameSceneVirtual',(p,t,slot,...a)=>createNativeToySceneMembership(world).invokeGeometry(p,t,slot,...a),parent,parent.execution.field0,0x1ac,1);use('invokeNativePictureFrameSceneVirtual',(p,_t,_slot,...a)=>createNativeAlpoDrawPoint(p,world).dirty(...a),parent,parent.execution.field0,0x4c,1);}}
   }catch(error){if(!Number.isInteger(error?.nativeCode))throw error;const state=call('getRawMemoryErrorState'),code=state.code;state.code=0;state.previousCode=code;}}
   if(s.field3d7c.fieldc!==2){s.flag3c78=0;load('\\Art\\AutoBuild\\Picture.bmp');}
   s.field3d7c.field112=0;invoke(actor,s.field0,0x1ac,1);return invoke(actor,s.field0,0x2f8);

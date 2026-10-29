@@ -1,3 +1,5 @@
+import './native-wild-west-gopher.js';
+import './native-wild-west-hummingbird.js';
 import {createNativeArabiaLifecycle} from './native-arabia-lifecycle.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';

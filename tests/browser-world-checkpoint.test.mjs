@@ -1,3 +1,6 @@
+import {createNativeFamilyRoomPictureFrame} from '../web/native-family-room-picture-frame.js';
+import {createNativeWildWestPoster} from '../web/native-wild-west-poster.js';
+import {nativeWildWestAreaTables,NATIVE_WILD_WEST_MODULE_SHA256} from '../web/native-wild-west-area-construction.js';
 import {createNativeSnowSceneProps} from '../web/native-snow-scene-props.js';
 import {createNativeCircusProps} from '../web/native-circus-props.js';
 import {createNativeCircusPump} from '../web/native-circus-pump.js';
@@ -23,7 +26,7 @@ import {createBrowserOptionCheckpoint} from '../web/browser-option-checkpoint.js
 const ansi=s=>new TextEncoder().encode(s+'\0');
 function fixture({checkpoint=false}={}){
  const stored=new Map(),durable={getItem:k=>stored.get(k)??null,setItem:(k,v)=>stored.set(k,String(v)),removeItem:k=>stored.delete(k)},journal=checkpoint?createBrowserOptionCheckpoint({storage:durable,namespace:'checkpoint'}):null,storage=journal?.storage??durable,heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),platform=createBrowserOptionPlatform({storage,namespace:'checkpoint'}),files=createBrowserOptionFilePlatform({storage,namespace:'checkpoint-files',keysDirectory:'C:\\Petz\\Resource\\Keys'});
- const shell={flag2c:1,field30:1,field38:'C:\\Petz',flag2da:0,flag2d0:0},ssv={flag10:0},path=new Uint8Array(260);
+ const shell={flag2c:1,flag2d:1,field30:1,field38:'C:\\Petz',flag2da:0,flag2d0:0},ssv={flag10:0},path=new Uint8Array(260);
  const world={...heap.hostServices,...platform.hostServices,...files.hostServices,getShlGlobals:()=>shell,getNativeShellGlobalStorage:()=>({global668a84:ssv}),getNativeHostSaveStackBytes:n=>new Uint8Array(n),getNativeModulePathBuffer:()=>path,nextRandom:()=>0};
  createNativeSharedWorldRouting(world,heap).install();
  const options=createNativeOptionStorage(world);world.global6658d0=options.initialize(heap.registerStaticStorage(new Uint8Array(0x3000)));
@@ -140,4 +143,57 @@ test('saveable SnowLites are excluded by native ToyMatch without changing their 
  assert.equal(f.journal.commit(),false,'temporary non-Toy actor adds no durable inventory rows');assert.equal(f.stored.get('checkpoint:world-checkpoint.v1'),generation);
  assert.equal(s.flag366a,1);assert.equal(f.area.field114,4);assert.equal(f.heap.readPointer(f.area.field110,12),lights);
  assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+function wildWestFixture(){const f=fixture({checkpoint:true}),area=createNativeAreaStorage(f.heap,f.world.allocateNativePetConstruction(0xcb0),'wildWest');area.field0=nativeWildWestAreaTables({container:'Area/Wild West.env',sha256:NATIVE_WILD_WEST_MODULE_SHA256}).root;area.flag8=1;area.flag109=0;area.field9.set(ansi('Family Room'));area.field110=f.area.field110;area.field114=f.area.field114;area.fieldc90=f.parent;area.fieldc98=f.extra;area.fieldc9c=f.last;f.parent.execution.field3b64=area;f.extra.execution.field3b64=area;f.last.execution.field3b64=area;f.manager.field34=[{fieldc:area}];f.manager.field38=1;f.manager.field4.fieldc=area;f.manager.field14.fieldc=area;return{...f,area};}
+
+test('checkpoint filters exact Wild West temporary owners while exported finds and unrelated same-class toys remain saveable',()=>{
+ const f=wildWestFixture(),flags=[f.parent,f.extra,f.last].map(a=>a.execution.flag366a),parents=[f.parent,f.extra,f.last].map(a=>a.execution.field3b64),before=f.heap.diagnostics();
+ assert.deepEqual(f.api.capture(),{captured:true,areas:1,actors:4});assert.equal(f.read("Host Family Room's ListSize",4)[0],1);assert.equal(new DataView(f.read("Host Family Room's AlpoInfo",0x2b4).buffer).getUint16(0x20c,true),103,'unrelated class-identical toy and c9c survive');
+ assert.deepEqual([f.parent,f.extra,f.last].map(a=>a.execution.flag366a),flags);assert.deepEqual([f.parent,f.extra,f.last].map(a=>a.execution.field3b64),parents);assert.equal(f.area.field114,3);assert.equal(f.area.fieldc90,f.parent);assert.equal(f.area.fieldc98,f.extra);assert.deepEqual(f.heap.diagnostics(),before);
+ f.parent.execution.field3b64=f.unvisited;assert.equal(f.api.capture().captured,true);assert.equal(f.read("Host Family Room's ListSize",4)[0],2);const rows=f.read("Host Family Room's AlpoInfo",2*0x2b4);assert.deepEqual([0,1].map(i=>new DataView(rows.buffer).getUint16(i*0x2b4+0x20c,true)),[100,103],'exported slot owner remains eligible even while source c90 retains it');
+});
+
+test('failed filtered checkpoint rolls back storage and leaves native eligibility, ownership and dispatch unchanged',()=>{
+ const f=wildWestFixture();f.journal.transaction(()=>{f.api.capture();f.journal.commit();});const generation=f.stored.get('checkpoint:world-checkpoint.v1'),bytes=f.read("Host Family Room's AlpoInfo",0x2b4).slice(),error={nativeCode:19};
+ const original=f.world.invokeNativeHostSaveVirtual;f.world.invokeNativeHostSaveVirtual=(a,t,slot,...args)=>{assert.equal(a,f.last);assert.equal(t,a.execution.field0);if(slot===0x178)return a.execution.flag366a;throw error;};const installed=f.world.invokeNativeHostSaveVirtual;
+ assert.throws(()=>f.journal.transaction(()=>{f.api.capture();f.journal.commit();}),e=>e===error);assert.equal(f.stored.get('checkpoint:world-checkpoint.v1'),generation);assert.deepEqual(f.read("Host Family Room's AlpoInfo",0x2b4),bytes);assert.equal(f.world.invokeNativeHostSaveVirtual,installed);assert.equal(f.parent.execution.flag366a,1);assert.equal(f.extra.execution.flag366a,1);assert.equal(f.area.fieldc90,f.parent);assert.equal(f.area.fieldc98,f.extra);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ if(original===undefined)delete f.world.invokeNativeHostSaveVirtual;else f.world.invokeNativeHostSaveVirtual=original;assert.equal(f.api.capture().captured,true);assert.equal(f.journal.commit(),false);
+});
+
+function pictureFixture(kind){
+ const f=fixture({checkpoint:true});f.world.getNativeWildWestPosterStackBytes=(_a,n)=>new Uint8Array(n);
+ const actor=kind==='poster'?createNativeWildWestPoster(f.world).construct(f.world.allocateNativePetConstruction(0x402c),{container:'Area/Wild West.env',sha256:NATIVE_WILD_WEST_MODULE_SHA256}):createNativeFamilyRoomPictureFrame(f.world).construct(f.world.allocateNativePetConstruction(0x402c),NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY[1]),s=actor.execution;
+ s.field3694=-2;s.field3696.fill(0);s.field3696.set(ansi('Picture'));s.flag366a=1;s.field39a8=0;s.field3b64=f.area;
+ const host=s.field3430;host.flag8=1;host.flag109=0;host.field9.fill(0);host.field9.set(ansi('Picture'));host.field110=null;host.field114=0;
+ f.heap.writePointer(f.world.global66a85c,0,actor);f.world.global66a860=1;
+ const filename=f.heap.bytes(actor,0x3c78,260),setPath=value=>{filename.fill(0);filename.set(ansi(value));};setPath('C:\\Petz\\Pictures\\first.bmp');
+ const capture=()=>f.journal.transaction(()=>{f.api.capture();f.journal.commit();});
+ const fresh=()=>{const storage=createBrowserOptionCheckpoint({storage:f.durable,namespace:'checkpoint'}).storage,heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),platform=createBrowserOptionPlatform({storage,namespace:'checkpoint'}),world={...heap.hostServices,...platform.hostServices},options=createNativeOptionStorage(world),owner=options.initialize(heap.registerStaticStorage(new Uint8Array(0x3000))),bytes=new Uint8Array(260),found=options.read(owner,"Picture -2's PictFile",bytes,260,1,0);assert.equal(platform.diagnostics().openKeys,0);return found?bytes.slice(0,bytes.indexOf(0)+1):null;};
+ return{...f,actor,s,setPath,capture,fresh};
+}
+
+test('picture checkpoint survives abrupt refresh through native option reading without invoking destruction',()=>{
+ for(const kind of ['frame','poster']){
+  const f=pictureFixture(kind),before=f.heap.diagnostics(),parent=f.s.field3b64,table=f.s.field0,flag=f.s.flag366a;
+  assert.equal(f.fresh(),null);f.capture();assert.deepEqual(f.fresh(),ansi('C:\\Petz\\Pictures\\first.bmp'),kind);
+  f.setPath('');f.capture();assert.deepEqual(f.fresh(),Uint8Array.of(0),'empty filename overwrites prior selection');
+  assert.equal(f.s.field3b64,parent);assert.equal(f.s.field0,table);assert.equal(f.s.flag366a,flag);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+
+test('ordinary picture eligibility preserves native save flags while Wanted Poster filename always persists',()=>{
+ for(const kind of ['frame','poster'])for(const mode of ['discard','unsaveable','temporary']){
+  const f=pictureFixture(kind);f.capture();const previous=f.fresh();
+  if(mode==='discard')f.shell.flag2d=0;if(mode==='unsaveable')f.s.flag366a=0;if(mode==='temporary')f.s.field39a8|=0x200;
+  f.setPath('second.bmp');f.capture();assert.deepEqual(f.fresh(),kind==='poster'?ansi('second.bmp'):previous,kind+' '+mode);
+ }
+});
+
+test('invalid picture bytes fail preflight and failed publication retains the previous complete picture and room generation',()=>{
+ const f=pictureFixture('poster');f.capture();const before=f.stored.get('checkpoint:world-checkpoint.v1'),previous=f.fresh();
+ f.heap.bytes(f.actor,0x3c78,260).fill(65);assert.throws(f.capture,/terminated picture/);assert.equal(f.stored.get('checkpoint:world-checkpoint.v1'),before);
+ f.setPath('second.bmp');f.s.field3696.fill(65);assert.throws(f.capture,/terminated picture/);f.s.field3696.fill(0);f.s.field3696.set(ansi('Picture'));
+ const set=f.durable.setItem;f.durable.setItem=()=>{throw Error('quota');};assert.throws(f.capture,/quota/);assert.equal(f.stored.get('checkpoint:world-checkpoint.v1'),before);assert.deepEqual(f.fresh(),previous);
+ f.durable.setItem=set;f.capture();assert.deepEqual(f.fresh(),ansi('second.bmp'));assert.equal(f.heap.stackDiagnostics().frames,0);
 });

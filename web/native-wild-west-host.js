@@ -38,8 +38,10 @@ export function createNativeWildWestHost(world){
   let toy=null;if(!nil(loaded)){const table=loaded.execution?.field0??loaded.field0;toy=world.castNativeHostToyDownload===undefined&&(nativeFamilyRoomToyKind(table)||nativeAdoptionBallKind(table)||nativeStarterToyKind(table))?loaded:call('castNativeHostToyDownload',loaded,'XDownload','ToySprite');}
   if(nil(toy))return null;toyVirtual(toy,0x2d8,1,0);
   use('moveNativeWildWestGiftHere',a=>createNativeSceneMembership(world).addToCurrent(world.global66a810,a,-1),toy);
-  const captured=host.execution.field0,ball=use('invokeNativeWildWestHostPetVirtual',(a,t,slot,...args)=>createNativeFrameConstraints(world).invoke(a,t,slot,...args),host,captured,0xe8,3,0);
-  use('attachNativeWildWestHostGift',(a,t,p,b)=>createNativePetPickupAttachment(world).invoke(a,t,0x394,p,b,-1,0,1,0),host,host.execution.field0,toy,ball);
+  // GetBall57d6d0 consumes only selector3 (RET4); the preceding zero is
+  // attachment unusedArg, before action-1/secondary0/enabled1/mode0 (RET1c).
+  const captured=host.execution.field0,ball=use('invokeNativeWildWestHostPetVirtual',(a,t,slot,...args)=>createNativeFrameConstraints(world).invoke(a,t,slot,...args),host,captured,0xe8,3);
+  use('attachNativeWildWestHostGift',(a,t,p,b)=>createNativePetPickupAttachment(world).invoke(a,t,0x394,p,b,0,-1,0,1,0),host,host.execution.field0,toy,ball);
   toyVirtual(toy,0x274,host);return toy;
  }
  function destroyGoal(area,token,t){token.field0={address:0x5b8830};const plan=token.field40;plan.field0={address:0x5b8824};const f=automatic(area,16);try{for(const [key,table]of[['fielde4',t.hostLink],['fieldd0',cursorTables.get(t)],['fieldc0',cursorTables.get(t)]]){plan[key].field0=table;retire(plan[key],true);}f.release();}catch(error){if(Number.isInteger(error?.nativeCode))f.release();throw error;}const interaction=p=>{p.field0={address:0x5b87c8};retire(p.field18,true);retire(p.field8,true);};plan.field0={address:0x5b883c};interaction(plan);token.field0={address:0x5b883c};interaction(token);}
