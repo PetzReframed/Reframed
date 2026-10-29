@@ -87,6 +87,14 @@ class SpriteBaskEvidence(unittest.TestCase):
         pillow = pefile.PE(os.path.join(GAME, 'Resource', 'Toyz', 'White Pillow.toy'))
         self.assertIn('mov dword ptr [edi], 0x10002490', [f'{i.mnemonic} {i.op_str}' for i in MD.disasm(pillow.get_data(0x1110, 0x200), BASE + 0x1110)])
 
+    def test_basket_child_region_forwarding_requires_complete_34_byte_region(self):
+        fix=exe_asm(0x493730,0x290)
+        self.assertIn('add ecx, 0x160',fix)
+        self.assertIn('call dword ptr [edx + 0x44]',fix)
+        forward=exe_asm(0x420840,0x150)
+        self.assertIn('mov ecx, dword ptr [esi + 0x2c]',forward)
+        self.assertIn('mov eax, dword ptr [esi + 0x30]',forward)
+
     def test_exe_bodies(self):
         self.assertIn('add ecx, 0x32', exe_asm(0x4932c0, 0x2c))
         self.assertIn('add ecx, 0x23', exe_asm(0x4932f0, 0x2c))

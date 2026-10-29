@@ -1,3 +1,4 @@
+import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import { createNativeTextureDrawing } from "./native-texture-drawing.js";
 import { createNativeTextureSpritePixels } from "./native-texture-sprite-pixels.js";
@@ -82,7 +83,8 @@ export function createNativeTextureSprite(world, views) {
   function drawClipped(bitmap, frame, surface, area, sourcePoint) {
     const selected = select(record(bitmap).field148, short(frame));
     if (!selected) return;
-    const castSurface = world?.castNativeTextureSpriteSurface===undefined&&surface?.field0?.address===0x5aa34c&&nativeRuntimeMemoryFor(surface)
+    const memory=nativeRuntimeMemoryFor(surface),table=memory?memory.readPointer(surface,0):surface?.field0;
+    const castSurface = world?.castNativeTextureSpriteSurface===undefined&&memory&&(table?.address===0x5aa34c||isNativeEditorDrawPortTable(table))
       ? surface : pointer(call("castNativeTextureSpriteSurface", surface, 0, 0x63e178, 0x63e198, 0));
     const alias=world.nativeTextureSpritePalette,palette=alias===undefined?world.global6626a8:alias;
     call(world.getNativeTextureSpritePaletteEntries===undefined?"getPaletteEntries":"getNativeTextureSpritePaletteEntries", pointer(palette), 0, 256, new Uint8Array(1024));

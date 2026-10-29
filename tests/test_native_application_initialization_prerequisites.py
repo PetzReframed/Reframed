@@ -11,3 +11,10 @@ class ApplicationPrerequisiteEvidence(unittest.TestCase):
   for address,name in [(0x5a7488,b'LoadIconA'),(0x5a7500,b'LoadCursorA'),(0x5a7504,b'RegisterClassA'),(0x5a7508,b'CreateWindowExA'),(0x5a735c,b'atol'),(0x5a761c,b'PostQuitMessage')]:self.assertEqual(imports[address],name)
   self.assertEqual(p.get_data(0x23accc,80).split(b'\0')[0],b'Petz 5 Shell Window Class by PF.Magic')
   self.assertEqual(p.get_data(0x23b024,4),b'/sp\0')
+
+ def test_readiness_publishes_native_save_gate_before_refresh_but_returns_after_it(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  # Application.fieldc=2; GetShlGlobals; mark=0; Shell.flag2c=1;
+  # FixUpVersionIIPetz(0); discard mark; only then return true and retire frame.
+  self.assertEqual(p.get_data(0x2b28,27),bytes.fromhex('c7460c02000000e8bc58070053c6402c01e8c2830d0083c404b001'))
+  self.assertEqual(p.get_data(0x2b43,27),bytes.fromhex('8b8c24840400005f5e5d5b64890d0000000081c480040000c21000'))

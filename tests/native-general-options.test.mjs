@@ -68,6 +68,21 @@ test('WM_INITDIALOG mirrors the option bytes, labels, Day-Night mode and the hid
  assert.throws(()=>demo.api.procedure('dlg',0x111,0x404,0),/retail-only option dialog 172/);
  assert.equal(fixture().heap.stackDiagnostics().frames,0);
 });
+test('Windows startup remains visibly disabled through reset, cancel and reopen without any ShellLink calls',()=>{
+ const f=fixture(),disabled=()=>{assert.equal(f.control(0x3ff).checked,0);assert.equal(f.control(0x3ff).enabled,0);assert.equal(f.control(0x3ff).shown,1);};
+ f.world.coInitialize=()=>assert.fail('General Options must not query or change Windows startup');
+ f.api.procedure('dlg',0x110,0,0);disabled();
+ f.api.procedure('dlg',0x111,0x473,0);disabled();
+ f.log.length=0;f.api.procedure('dlg',0x111,2,0);disabled();assert.deepEqual(f.log,[['close',0]]);
+ f.api.procedure('dlg',2,0,0);f.api.procedure('dlg2',0x110,0,0);disabled();
+ // A synthetic checkbox command cannot bypass the browser-only restriction.
+ f.control(0x3ff).checked=1;f.api.procedure('dlg2',0x111,0x3ff,0);disabled();
+ f.control(0x3ff).checked=1;f.log.length=0;f.api.procedure('dlg2',0x111,1,0);disabled();
+ assert.deepEqual(f.log.map(e=>e[0]),['write','write','save','close']);
+ assert.deepEqual(f.log.filter(e=>e[0]==='write').map(e=>e[1]),['Weather Enabled','Day-Night Mode']);
+ f.api.procedure('dlg2',2,0,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
 test('IDOK stores every option, writes Weather Enabled and Day-Night Mode, saves the globals and ends the dialog',()=>{
  const f=fixture();f.api.procedure('dlg',0x110,0,0);
  for(const id of Object.keys(BOXES))f.control(+id).checked=1;f.control(0x40b).checked=0;

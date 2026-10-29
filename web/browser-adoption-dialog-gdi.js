@@ -19,28 +19,43 @@ export function createBrowserAdoptionDialogGdi(world,{surface,document}){
   try{call('getWindowRect',call('getDlgItem',hwnd,id),raw);const d=new DataView(raw.buffer,raw.byteOffset,16),a={x:d.getInt32(0,true),y:d.getInt32(4,true)},b={x:d.getInt32(8,true),y:d.getInt32(12,true)};call('screenToClient',hwnd,raw);call('screenToClient',hwnd,heap.bytes(raw,8,8));return{left:d.getInt32(0,true),top:d.getInt32(4,true),right:d.getInt32(8,true),bottom:d.getInt32(12,true),width:b.x-a.x,height:b.y-a.y};}
   finally{heap.releaseStackStorage(raw);}
  }
- // 41a0a0 without fill, mode 0: the control's rectangle inflated by -2 takes the
+ // 41a0a0 without fill, modes 0/1: the control's rectangle inflated by -2 takes the
  // bitmap centred, and a larger bitmap is cropped about its centre. Its BitBlt
  // keeps the rectangle's full width or height; the copy is clipped to the bitmap.
  function drawBitmap(bitmap,hwnd,dc,id,fill=0,mode=0){
-  if(fill||mode)fail('41a0a0 fill or stretch modes');
+  if(bitmap===null||bitmap===0)return 0;
+  if(fill||(mode!==0&&mode!==1))fail('41a0a0 fill or unsupported stretch mode');
   const r=controlRect(hwnd,id),heap=call('getNativeRuntimeMemory'),info=heap.registerStackStorage(new Uint8Array(24)),source=call('createCompatibleDC',dc);
   try{
-   call('getObjectA',bitmap,24,info);const d=new DataView(info.buffer,info.byteOffset,24),w=d.getInt32(4,true),h=d.getInt32(8,true);
+   call('getObjectA',bitmap,24,info);const d=new DataView(info.buffer,info.byteOffset,24),w=d.getInt16(4,true),h=d.getInt16(8,true);
    let left=r.left+2,right=r.right-2,top=r.top+2,bottom=r.bottom-2,sx=0,sy=0;
+   if(mode===0){
    if(w<right-left){const shift=Math.trunc((right-left-w)/2);left+=shift;right+=shift;}
    if(right-left<w)sx=Math.trunc((left-right+w)/2);
    if(h<bottom-top){const shift=Math.trunc((bottom-top-h)/2);top+=shift;bottom+=shift;}
    if(bottom-top<h)sy=Math.trunc((top-bottom+h)/2);
-   const previous=call('selectObject',source,bitmap);call('bitBlt',dc,left,top,Math.min(right-left,w-sx),Math.min(bottom-top,h-sy),source,sx,sy,0xcc0020);call('selectObject',source,previous);
+   }
+   const previous=call('selectObject',source,bitmap);
+   if(mode===0)call('bitBlt',dc,left,top,right-left,bottom-top,source,sx,sy,0xcc0020);
+   else call('stretchBlt',dc,left,top,right-left,bottom-top,source,0,0,w,h,0xcc0020);
+   call('selectObject',source,previous);
   }
   finally{call('deleteDC',source);heap.releaseStackStorage(info);}
   return 1;
  }
- function drawText(font,text,hwnd,dc,id,center){
+ function drawText(font,text,hwnd,dc,id,center){return drawBirthText(font,text,hwnd,dc,id,center?1:0);}
+ function drawBirthText(font,text,hwnd,dc,id,flags){
+  if(![0,1,9,10,17].includes(flags))fail('recovered DrawTextA flags');
   const r=controlRect(hwnd,id),width=Math.max(1,r.width),height=Math.max(1,r.height),target=surface.textTarget(dc);
   scratch.width=width;scratch.height=height;const ctx=scratch.getContext('2d');ctx.clearRect(0,0,width,height);ctx.font=css(font);ctx.textBaseline='top';ctx.fillStyle='#000';
-  const x=center?Math.round((width-ctx.measureText(text).width)/2):0;ctx.fillText(text,x,0);
+  const lines=[];
+  for(const paragraph of text.split(/\r?\n/)){
+   if(!(flags&16)){lines.push(paragraph);continue;}
+   let line='';for(const word of paragraph.split(' ')){const next=line?line+' '+word:word;if(line&&ctx.measureText(next).width>width){lines.push(line);line=word;}else line=next;}lines.push(line);
+  }
+  const metrics=ctx.measureText('Mg'),lineHeight=Math.ceil(metrics.fontBoundingBoxAscent+metrics.fontBoundingBoxDescent);
+  // DT_BOTTOM applies only with DT_SINGLELINE, absent from every reached call.
+  for(let i=0;i<lines.length;i++){const line=lines[i],extent=ctx.measureText(line).width,x=flags&2?width-extent:flags&1?Math.round((width-extent)/2):0;ctx.fillText(line,x,i*lineHeight);}
   const pixels=ctx.getImageData(0,0,width,height).data;
   for(let y=0;y<height;y++)for(let px=0;px<width;px++){const a=pixels[(y*width+px)*4+3];if(!a)continue;const tx=r.left+px,ty=r.top+y;if(tx<0||ty<0||tx>=target.width||ty>=target.height)continue;const under=target.read(tx,ty);target.write(tx,ty,under.map(v=>Math.round(v*(255-a)/255)));}
   target.commit();return 1;
@@ -52,5 +67,5 @@ export function createBrowserAdoptionDialogGdi(world,{surface,document}){
   for(const paragraph of text.split(/\r?\n/)){let current='';for(const word of paragraph.split(' ')){const next=current?current+' '+word:word;if(current&&measure.measureText(next).width>width){lines++;current=word;}else current=next;}lines++;}
   return Math.imul(lines,line);
  }
- return{createFonts,destroyFonts,textWidth,textHeight,drawBitmap,drawText};
+ return{createFonts,destroyFonts,textWidth,textHeight,drawBitmap,drawText,drawBirthText};
 }

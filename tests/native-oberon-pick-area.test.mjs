@@ -7,7 +7,7 @@ const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0)),text=b=>Buffer.from(b).
 const original={skip:!process.env.PETZ_GAME_DIR};
 // The Go To menu is built by the original-resource 408db0 path with one home scene.
 async function fixture(area='Family Room'){
- const run=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json;from pathlib import Path;from petz.assets import AssetStore;from petz.native_application_ui_resources import native_application_ui_sources;print(json.dumps(native_application_ui_sources(AssetStore(Path(os.environ['PETZ_GAME_DIR'])))))"],{encoding:'utf8'});assert.equal(run.status,0,run.stderr);
+ const run=spawnSync('.venv/Scripts/python.exe',['-c',"import os,json;from pathlib import Path;from petz.assets import AssetStore;from petz.native_application_ui_resources import native_application_ui_sources;print(json.dumps(native_application_ui_sources(AssetStore(Path(os.environ['PETZ_GAME_DIR'])))))"],{encoding:'utf8',maxBuffer:1<<24});assert.equal(run.status,0,run.stderr);
  const module={},ui=await createNativeApplicationUiResources({module,payload:JSON.parse(run.stdout)}),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xcc)}),log=[],shell={field518:module,field2a8:950,field2a0:0,field378:0,field540:'main',field504:0,field508:0,flag50c:1};
  const stack=n=>new Uint8Array(n).fill(0xa5);
  const world={...heap.hostServices,...ui.hostServices,getNativeGotoMenuStackBytes:stack,getNativeOberonAreaLoadingStackBytes:n=>new Uint8Array(n).fill(0x55),getNativeGotoMenuEnableStackBytes:stack,getNativePickAreaStackBytes:stack,getNativeGotoAreaSelectionStackBytes:stack,getNativeApplicationCommandStackBytes:stack,getShlGlobals:()=>shell,

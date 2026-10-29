@@ -1,3 +1,5 @@
+import {createNativeSalonToys,nativeSalonToyKind} from './native-salon-toys.js';
+import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeGarmentSprite,isNativeGarmentSlot} from './native-garment-sprite.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -41,16 +43,18 @@ export function createNativeLightFrameHost(world){
   if(table===NATIVE_MOUSE_SPRITE_TABLES.root&&(slot===0x28||slot===0x34))return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
   const pet=isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
-  if(!pet&&!mouse&&!nativeStarterToyKind(table)&&!nativeAdoptionBallKind(table)&&!['pillow','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))&&!isNativeHauntedBoxTable(table))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
+  if(!pet&&!mouse&&table!==NATIVE_CASE_TABLES.root&&!nativeStarterToyKind(table)&&!nativeAdoptionBallKind(table)&&!['wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))&&!isNativeHauntedBoxTable(table))return call('invokeUnknownNativeLightFrameVirtual',actor,table,slot,...args);
   const s=actor.execution;
   if((pet||mouse)&&slot===0x10)return Number(pet);
   if(pet&&slot===0xe8)return createNativeFrameConstraints(world).invoke(actor,table,slot,...args);
   if(isNativeTreatBoxModuleSlot(table,slot))return createNativeSpriteTreatBox(world).invoke(actor,table,slot,...args); //Bacon and Spider Snacks module +40
   if(slot===0x40&&nativeAdoptionBallKind(table)==='ragdoll')return createNativeToyRagdoll(world).invoke(actor,table,slot,...args); //Scarecrow Ragdoll and Unicorn module +40
+  if(slot===0x40&&nativeSalonToyKind(table)){const p=createNativeSalonToys(world).setHold(actor,...args);p.x=p.field0;p.y=p.field4;return p;}
   if(slot===0x3c)return hold(actor,...args);if(slot===0x40)return setHold(actor,...args);
   if(slot===0x28||slot===0x34)return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
   if(slot===0x18c)return s[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`];
   if(slot===0x204&&isNativeGarmentSlot(table,slot))return createNativeGarmentSprite(world).invoke(actor,table,slot,...args); //496cc0 or the host garments' 100013d0
+  if(slot===0x204&&nativeAdoptionBallKind(table)==='hoop')return point(args[0],{x:192,y:154}); //Sprite_Hoop49c4c0
   if(slot===0x204)return point(args[0],{x:128,y:90});
   if(slot===0x4c)return createNativeAlpoDrawPoint(actor,world).dirty(...args);
   if(slot===0x208)return createNativeAlpoDrawPoint(actor,world).clip();

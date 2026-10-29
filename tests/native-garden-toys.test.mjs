@@ -21,9 +21,9 @@ function fixture(draws=[0]){
 }
 const r=n=>n*4; //(rand>>2) yields n
 test('Daisy and Tulip Seeds build Sprite_SBox boxes (the treat-box slot layout) and Sprite_Seed seeds',()=>{
- assert.deepEqual(NATIVE_SPRITE_SEED_BOX_MODULES,['Toyz/Daisy Seeds.toy','Toyz/Tulip Seeds.toy']);
+ assert.deepEqual(NATIVE_SPRITE_SEED_BOX_MODULES,['Toyz/Carrot Seeds.toy','Toyz/Daisy Seeds.toy','Toyz/Tulip Seeds.toy']);
  assert.ok(!NATIVE_SPRITE_TREAT_BOX_MODULES.some(m=>m.includes('Seeds')));
- for(const container of NATIVE_SPRITE_SEED_BOX_MODULES){
+ for(const container of ['Toyz/Daisy Seeds.toy','Toyz/Tulip Seeds.toy']){
   const f=fixture([r(2),r(1500)]),box=f.construct(container,false,0x3c84);
   assert.equal(nativeFamilyRoomToyKind(box.execution.field0),'tbox');assert.equal(box.execution.field0.rva,0x38c0);assert.equal(box.execution.field3c78.field0.rva,0x386c);
   const seed=f.construct(container,true,0x3c9c),s=seed.execution;

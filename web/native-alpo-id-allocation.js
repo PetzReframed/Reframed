@@ -37,8 +37,8 @@ import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 // Known Alpo/Character/Pet/Utility +68 -> 420c90 reads execution.flag1c8.
 // allocateNativePetConstruction(bytes), freeNativePetConstruction(allocation).
 // Snapshot/registry pointers may use shared-heap bytes or existing pointer Arrays.
-// Zero-byte calls are retained and freed even for an empty registry. No finally
-// cleanup is invented on service errors. A full WORD namespace raises explicitly
+// Zero-byte calls are retained and freed even for an empty registry. Native
+// snapshot exceptions unwind the live vector; host service diagnostics retain it. A full WORD namespace raises explicitly
 // instead of reproducing the native infinite loop.
 const fail = name => { throw new Error(`Native Alpo ID allocation requires ${name}.`); };
 const record = (value, name) => {
@@ -106,6 +106,7 @@ export function createNativeAlpoIdAllocation(actor, world) {
   }
   function snapshot() {
     let backing = allocate(0), count = 0, capacity = 0;
+    try {
     const registry = record(call("getAlpoInitializationRegistry"), "actor registry");
     function reserve(next) {
       const old = backing;
@@ -154,6 +155,15 @@ export function createNativeAlpoIdAllocation(actor, world) {
       destination[out] = sourceMemory ? sourceMemory.readPointer(sourceValue, index * 4) : source[index];
     }
     return { backing, count };
+    } catch (error) {
+      // GetUniqueID's EH state1 unwinds Match, then vector state0 (482160).
+      // A reserve failure retains the old pointer until PetzNew returns.
+      // Host diagnostics retain the reached owner for inspection.
+      if (Number.isInteger(error?.nativeCode) && backing !== null) {
+        invoke("freeNativePetConstruction", backing); backing = null;
+      }
+      throw error;
+    }
   }
   function getUniqueId(start) {
     const { backing, count } = snapshot();

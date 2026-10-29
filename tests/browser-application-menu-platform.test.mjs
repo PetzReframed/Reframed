@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createBrowserApplicationMenuPlatform} from '../web/browser-application-menu-platform.js';
+
+function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}
+function fixture(nativeMenuLoop=false,configuration={}){
+ const doc={...target(),defaultView:target()};
+ doc.createElement=tag=>({...target(),tag,ownerDocument:doc,style:{},dataset:{},children:[],disabled:false,offsetLeft:0,setAttribute(){},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){this.parentElement.children=this.parentElement.children.filter(c=>c!==this);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children[p.children.indexOf(this)]=other;},contains(node){return node===this||this.children.some(c=>c.contains(node));},querySelector(){return null;},focus(){doc.fire('focusin',{target:this});}});
+ const root=doc.createElement('div');root.parentElement={clientHeight:500};
+ const menu={},help={},options={},sub={},hwnd={},sent=[],rows=new Map([[menu,[{text:'Help',children:help,flags:0},{text:'Options',children:options,flags:0}]],[help,[{text:'About...',id:1,flags:0}]],[options,[{text:'Nested',children:sub,flags:0}]],[sub,[{text:'Setting',id:2,flags:0}]]]);
+ const platform=createBrowserApplicationMenuPlatform({menuItems:h=>rows.get(h)},{...configuration,sendMessage:(...args)=>sent.push(args)}),binding=platform.attachMenu(menu,root,hwnd,{nativeMenuLoop});
+ const panel=()=>root.children.find(e=>e.tag==='div'),open=()=>{root.children[0].fire('click');return panel();};
+ return{doc,root,sent,binding,open,panel};
+}
+for(const native of [false,true])test(`outside pointer closes the ${native?'native-loop':'application'} menu without dispatching a command`,()=>{
+ const f=fixture(native);f.open();f.doc.fire('pointerdown',{target:{}});assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,m])=>m===0x111));assert.equal(f.sent.filter(([,m])=>m===0x212).length,Number(native));f.doc.fire('focusin',{target:{}});assert.equal(f.sent.filter(([,m])=>m===0x212).length,Number(native));
+});
+test('clicking empty menubar space dismisses menus but nested rows and top-level switching remain usable',()=>{
+ const f=fixture();f.open();f.doc.fire('pointerdown',{target:f.root});assert.equal(f.panel(),undefined);
+ f.open();const options=f.root.children[1];f.doc.fire('pointerdown',{target:options});assert.ok(f.panel());options.fire('click');const nested=f.panel().children[0];f.doc.fire('pointerdown',{target:nested});nested.fire('click');const leaf=f.panel().children[0].children[0];f.doc.fire('pointerdown',{target:leaf});assert.ok(f.panel());leaf.fire('click');assert.equal(f.panel(),undefined);assert.equal(f.sent.filter(([,m])=>m===0x111).length,1);assert.equal(f.sent.at(-1)[2],2);
+});
+test('outside focus and browser blur dismiss menus; disposal releases every listener',()=>{
+ const f=fixture();f.open();f.doc.fire('focusin',{target:{}});assert.equal(f.panel(),undefined);f.open();f.doc.defaultView.fire('blur');assert.equal(f.panel(),undefined);f.open();f.binding.dispose();assert.equal(f.panel(),undefined);for(const listeners of[f.doc.listeners,f.doc.defaultView.listeners])for(const handlers of listeners.values())assert.equal(handlers.size,0);
+});
+
+test('Sound, Debug and Cheat panels use page callbacks, close the menu, and honor deployment restrictions',()=>{
+ for(const [kind,id] of [['sound',61200],['debug',61201],['cheat',61202]]){
+  let calls=0;const setup=config=>{const f=fixture(false,{uiConfiguration:config,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
+  const [f,row]=setup({});assert.ok(row);row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,message])=>message===0x111));
+  for(const key of ['menu.options.'+kind+'_options','command.'+id]){
+   assert.equal(setup({hidden:[key]})[1],undefined);const disabled=setup({disabled:[key]})[1];assert.equal(disabled.disabled,true);disabled.fire('click');assert.equal(calls,1);
+  }
+ }
+});
+
+test('file-backed Help menu retains stable policy keys when labels change and routes documents separately from native actions',()=>{
+ const items=[{key:'help',label:'Edited guide',command:20020,page:'help.md'},{separator:true},{key:'about_area',label:'Room information',command:20025,nativeCommand:20025}];let requests=[];
+ const setup=config=>fixture(false,{helpMenu:{version:1,items},uiConfiguration:config,onHelpMenuRequest:item=>requests.push(item)});
+ const f=setup({});f.open();let rows=f.panel().children;assert.deepEqual(rows.filter(n=>n.tag==='button').map(n=>n.textContent),['Edited guide','Room information']);rows[0].fire('click');assert.deepEqual(requests,[items[0]]);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,m])=>m===0x111));
+ f.open();f.panel().children.at(-1).fire('click');assert.deepEqual(f.sent.at(-1).slice(1),[0x111,20025,0]);
+ const hidden=setup({hidden:['menu.help.help']});hidden.open();assert.ok(!hidden.panel().children.some(n=>n.textContent==='Edited guide'));
+ const disabled=setup({disabled:['command.20025']});disabled.open();const row=disabled.panel().children.at(-1);assert.equal(row.disabled,true);row.fire('click');assert.ok(!disabled.sent.some(([,m])=>m===0x111));
+});

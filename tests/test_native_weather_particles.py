@@ -14,3 +14,17 @@ class WeatherParticleEvidence(unittest.TestCase):
   imports={i.address:i.name for d in e.DIRECTORY_ENTRY_IMPORT for i in d.imports};self.assertEqual(imports[0x5a73a8],b'rand')
   ins={i.address:(i.mnemonic,i.op_str)for i in Cs(CS_ARCH_X86,CS_MODE_32).disasm(e.get_data(0xf0560,301),0x4f0560)}
   for a,expected in [(0x4f058b,('mov','edi, dword ptr [esi]')),(0x4f0591,('call','0x4c8f70')),(0x4f0599,('call','dword ptr [edi + 0x1f4]')),(0x4f0655,('mov','edx, dword ptr [esi]')),(0x4f0659,('call','dword ptr [edx + 0x2e8]'))]:self.assertEqual(ins[a],expected)
+
+ def test_particle_host_rtti_and_inherited_save_are_exact(self):
+  e=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  def u(a):return struct.unpack('<I',e.get_data(a-0x400000,4))[0]
+  def name(a):return e.get_data(a-0x400000+8,80).split(b'\0')[0]
+  for root,host,derived in [(0x5bcc40,0x5bcc0c,b'.?AVSprite_RainDrop@@'),(0x5bcf94,0x5bcf60,b'.?AVSprite_SnowFlake@@')]:
+   col=u(host-4);self.assertEqual(u(col+4),0x3430);self.assertEqual(name(u(col+12)),derived)
+   self.assertEqual(u(host+0x10),0x4c18d0)
+   hierarchy=u(col+16);self.assertEqual(u(hierarchy+8),13)
+   rows=[u(u(hierarchy+12)+i*4) for i in range(13)]
+   names=[name(u(row)) for row in rows]
+   self.assertNotIn(b'.?AVArea@@',names)
+   for target,offset in [(b'.?AVAlpoSprite@@',0),(b'.?AVHost@@',0x3430)]:
+    row=rows[names.index(target)];self.assertEqual(struct.unpack('<iii',e.get_data(row-0x400000+8,12)),(offset,-1,0))

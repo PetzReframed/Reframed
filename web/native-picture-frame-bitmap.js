@@ -1,3 +1,5 @@
+import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
+import {invokeNativeFramePublicationVirtual} from './native-surface-virtuals.js';
 import {createNativeTextureDib} from './native-texture-dib.js';
 import {createNativeTextureCodec} from './native-texture-codec.js';
 import {createNativeSpriteLoading} from './native-sprite-loading.js';
@@ -15,6 +17,7 @@ export function createNativePictureFrameBitmap(world){
  function surface(value){const heap=nativeRuntimeMemoryFor(value),raw=heap.owner(value),offset=heap.bytes(value).byteOffset-heap.bytes(raw).byteOffset+8,views=createNativeHeapRecordViews(heap,raw);views.pointers.add(offset);const result=views.record(offset,0x148);owners.set(result,value);return result;}
  function virtual(receiver,table,slot,...args){
   if(world.invokeNativePictureFrameSurfaceVirtual!==undefined)return call('invokeNativePictureFrameSurfaceVirtual',receiver,table,slot,...args);
+  if(isNativeEditorDrawPortTable(table)){const h=nativeRuntimeMemoryFor(receiver),v=createNativeHeapRecordViews(h,receiver).record(0,0xac);if(slot===0xc||slot===0x18)return invokeNativeFramePublicationVirtual(world,receiver,table,slot,...args);if(slot===0x10)return v.field1c;if(slot===0x1c)return v.field8;if(slot===0x14){args[0].field0=v.fieldc;args[0].field4=v.field10;return args[0];}if(slot===4)return h.readPointer(receiver,0x94);if(slot===8)return;}
   const owner=owners.get(receiver);if(owner&&table===NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE){if(slot===0xc)return createNativeFilmstripFrames(world).rectangle(owner,args[0],0);if(slot===0x18)return fill(receiver,...args);if(owner.fieldc===2){if(slot===0x10)return Math.imul(owner.field11c.field4,owner.field11c.field8)>>>3;if(slot===0x14){args[0].field0=0;args[0].field4=0;return args[0];}if(slot===4)return owner.field11c.fieldc;if(slot===8)return;if(slot===0x1c)return owner.field11c.field8;}}
   return call('invokeUnknownNativePictureFrameSurfaceVirtual',receiver,table,slot,...args);
  }

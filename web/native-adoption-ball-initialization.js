@@ -1,3 +1,5 @@
+import {createNativeSnowball} from './native-snowball.js';
+import {createNativePirateFlag} from './native-pirate-flag.js';
 import {createNativeToyResourceInitialization} from './native-toy-resource-initialization.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {createNativeToyRagdoll} from './native-toy-ragdoll.js';
@@ -23,6 +25,17 @@ const ballProperties={
 const chewRows=(seven,ten,twentyThree,twentySix,six=3)=>[[2,7,0],[6,six,0],[7,seven,0],[8,35,11],[9,35,11],[10,ten,5],[11,65,11],[19,90,11],[23,twentyThree,11],[24,35,11],[26,twentySix,11]];
 const diskRows=six=>[[2,34,0],[6,six,0],[7,8,0],[8,40,11],[9,75,11],[10,18,5],[19,55,11],[25,90,11],[26,35,11],[34,90,11]];
 const moduleRows={
+ // Four Sprite_FBug modules share InitToy10001110.
+ 'Toyz/Mosquito.toy':[[2,64,0],[6,1,0],[8,100,0],[34,90,11]],
+ 'Toyz/Beetle.toy':[[2,64,0],[6,1,0],[8,100,0],[34,90,11]],
+ 'Toyz/Blue Butterfly.toy':[[2,64,0],[6,1,0],[8,100,0],[34,90,11]],
+ 'Toyz/Red Butterfly.toy':[[2,64,0],[6,1,0],[8,100,0],[34,90,11]],
+
+ // Feather InitToy 10001110: color is the only difference between the three modules.
+ 'Toyz/Purple Feather.toy':[[2,75,0],[6,1,0],[7,10,0],[8,10,11],[9,30,11],[10,90,5]],
+ 'Toyz/Red Feather.toy':[[2,75,0],[6,2,0],[7,10,0],[8,10,11],[9,30,11],[10,90,5]],
+ 'Toyz/Blue Feather.toy':[[2,75,0],[6,5,0],[7,10,0],[8,10,11],[9,30,11],[10,90,5]],
+
  'Toyz/Chewy Sneaker.toy':chewRows(10,50,35,20),
  'Toyz/Leprechaun.toy':chewRows(9,60,15,30),
  'Toyz/Wool Chew Doll.toy':chewRows(10,28,15,15,0),
@@ -47,7 +60,8 @@ export function createNativeAdoptionBallInitialization(world){
  const use=(name,fallback,...args)=>world[name]===undefined?fallback(...args):call(name,...args);
  function invoke(actor,table,slot,...args){
   if(!nativeAdoptionBallKind(table))return call('invokeUnknownNativeStarterToyVirtual',actor,table,slot,...args);
-  if(slot===0x2e0)return nativeAdoptionBallKind(table)==='ragdoll'?createNativeToyRagdoll(world).resources(actor):nativeAdoptionBallKind(table)==='crab'?createNativeToyResourceInitialization(world).withoutAway(actor):nativeAdoptionBallKind(table)==='bttl'?createNativeSpriteBttl(world,(a,t,s,...x)=>use('invokeNativeStarterToyVirtual',invoke,a,t,s,...x)).resources(actor):assets(actor); //ragdoll module10001110, Sprite_Crab 497730
+  if(nativeAdoptionBallKind(table)==='snwb'&&(slot===0x2e0||slot===0x2e4))return createNativeSnowball(world,(a,t,s,...x)=>use('invokeNativeStarterToyVirtual',invoke,a,t,s,...x)).invoke(actor,table,slot,...args);
+  if(slot===0x2e0)return nativeAdoptionBallKind(table)==='flag'?createNativePirateFlag(world).resources(actor):nativeAdoptionBallKind(table)==='ragdoll'?createNativeToyRagdoll(world).resources(actor):['crab','fbug'].includes(nativeAdoptionBallKind(table))?createNativeToyResourceInitialization(world).withoutAway(actor):nativeAdoptionBallKind(table)==='bttl'?createNativeSpriteBttl(world,(a,t,s,...x)=>use('invokeNativeStarterToyVirtual',invoke,a,t,s,...x)).resources(actor):assets(actor); //ragdoll module10001110, Sprite_Crab 497730
   if(slot===0x2e4&&nativeAdoptionBallKind(table)==='plush')return createNativeToyPlush(world,(a,t,s,...x)=>use('invokeNativeStarterToyVirtual',invoke,a,t,s,...x)).properties(actor,...args); //Plush module12b0
   if(slot===0x2e4)return properties(actor,table,...args);
   if(slot===0x2e8||slot===0x1ac)return; //4098f0 RET and4ad580 RET4.
@@ -58,6 +72,14 @@ export function createNativeAdoptionBallInitialization(world){
  function properties(actor,table,first,_second){
   const kind=nativeAdoptionBallKind(table),program=moduleRows[table.module?.container];
   const rand=()=>{const n=call('nextRandom');if(!Number.isInteger(n)||n<0||n>32767)fail('MSVCRT rand');return n>>2;};
+  // Hoop module12a0 captures rand after the four fixed writes, but each call retains the current root before drawing.
+  if(kind==='hoop'||kind==='flag'){
+   if(!(Number(first)&255))return;const s=actor.execution;
+   for(const[index,value]of(kind==='flag'?[[2,72],[6,1],[7,12],[8,100]]:[[2,40],[6,4],[7,8],[8,100]]))property(actor,s.field0,index,value);
+   const next=world.nextRandom;if(typeof next!=='function')fail('nextRandom');
+   for(const[index,base,divisor]of(kind==='flag'?[[9,35,11],[10,30,5]]:[[9,40,11],[10,28,5]])){const captured=s.field0,n=next.call(world);if(!Number.isInteger(n)||n<0||n>32767)fail('MSVCRT rand');property(actor,captured,index,(n>>2)%divisor+base);}
+   return;
+  }
   if(kind&&program){if(!(Number(first)&255))return;const s=actor.execution;
    for(const [index,base,divisor] of program){const captured=s.field0;property(actor,captured,index,divisor?rand()%divisor+base:base);}
    return;

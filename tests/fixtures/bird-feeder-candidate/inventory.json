@@ -1,0 +1,81 @@
+[
+  {
+    "container": "Toyz/Bird Feeder.toy",
+    "size": 285618,
+    "sha256": "4ad969267f0caf633fec07b37a08ba7159d06f33785fef48b84578c0e25c6699",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "BIRDFEEDERBIRD",
+        "language": "1033",
+        "offset": 25424,
+        "size": 22423,
+        "sha256": "3b387fa137bfdc10fadf702215a6e992ff40db3cf514ee8d7d04db387e0402bb"
+      },
+      {
+        "type": "SPR",
+        "name": "CLOC_B1",
+        "language": "1033",
+        "offset": 47848,
+        "size": 152140,
+        "sha256": "278853e86708f6c730aba3a602aa1fd012f309baa6d2654464ee12ef344a56f2"
+      },
+      {
+        "type": "SPR",
+        "name": "CLOC_B1_AWAY",
+        "language": "1033",
+        "offset": 199992,
+        "size": 20199,
+        "sha256": "5691afe679e886790f6aa6c571434fdacbea17bff96193c3ec651511eba65980"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_CLOC_B1",
+        "language": "1033",
+        "offset": 220192,
+        "size": 42,
+        "sha256": "96d4cd90fe48b1ce24893ea02a7acf80f1592b80e8a039c44a8f2e121b597c17"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_CLOC_B1",
+        "language": "1033",
+        "offset": 220240,
+        "size": 165,
+        "sha256": "5012e0d7660b610767a96bfcc22d7d73e110b82a0ab23501393d0fce601a77cf"
+      },
+      {
+        "type": "WAV",
+        "name": "TYBRDFEEDR_CLIPON",
+        "language": "1033",
+        "offset": 220408,
+        "size": 12006,
+        "sha256": "1d72420a9dada169eae6d7e057420c34734c083831eddd72275fed80bcb2b5b8"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 232416,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 232496,
+        "size": 90,
+        "sha256": "8398d2884c36cc01bcb470593aafbffad6292908f9512702a0f3be59ddef6b73"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 25344,
+        "size": 76,
+        "sha256": "4e995610544e8ee0c85d0c649bfd98ac0d7248f931149e01f5fc88f96bb69c23"
+      }
+    ]
+  }
+]

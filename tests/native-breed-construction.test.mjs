@@ -144,7 +144,9 @@ test('verified module actor registers and enters the current scene through real 
   assert.equal(actor.execution.field3b94, 0);
   assert.equal(scene.field21c.field4, actor.execution.field3b58);
   actor.execution.field3c2c.fieldc = {};
-  assert.throws(() => membership.addToCurrent(manager, actor, -1), /notifyNativeActorSceneMembership/);
+  // The recovered held-reference branch now reaches the real Case lookup.
+  // This minimal construction fixture deliberately has no Case singleton.
+  assert.throws(() => membership.addToCurrent(manager, actor, -1), /global66ab54/);
 });
 
 

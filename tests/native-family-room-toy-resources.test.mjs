@@ -11,7 +11,7 @@ const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;fro
 assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdout);
 test('Family Room toys original bytes share canonical module and leases across repeated provider loads',async()=>{
  const moduleRegistry=createNativeResourceModuleRegistry(),first=await create({payload,moduleRegistry});
- assert.equal(first.diagnostics().sourceBytes,11445612);assert.equal(first.diagnostics().resources,604);
+ assert.equal(first.diagnostics().sourceBytes,16701958);assert.equal(first.diagnostics().resources,741);
  const module=first.modules[0],h=first.hostServices.findResource(module,'CLOC_C1','SPR'),lease=first.hostServices.loadResource(module,h);
  const again=await create({payload,moduleRegistry});assert.equal(again.modules[0],module);
  assert.equal(again.hostServices.findResource(module,'CLOC_C1','SPR'),h);

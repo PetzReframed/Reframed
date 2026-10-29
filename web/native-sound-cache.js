@@ -112,6 +112,11 @@ export function createNativeSoundCache(actor, world) {
         slot.field134 = 0;
         const loop = fx?.flagc;
         if (!Number.isInteger(loop) || loop < 0 || loop > 255) fail("fx.flagc byte");
+        if(world.routeNativeSoundBuffer!==undefined){
+          if(typeof world.routeNativeSoundBuffer!=='function')fail('routeNativeSoundBuffer');
+          const routed=world.routeNativeSoundBuffer(buffer,{mixer,name:slot.field0,owner});
+          if(routed?.then)fail('synchronous routeNativeSoundBuffer');
+        }
         hresult = signed(call("playSoundBuffer", buffer, 0, 0, loop), "playSoundBuffer HRESULT");
       }
       slotAt(cache, selected).flag150 = 0;

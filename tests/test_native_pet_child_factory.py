@@ -17,3 +17,14 @@ class ChildFactoryEvidence(unittest.TestCase):
   # the independent recursive result is the owner ultimately published.
   self.assertEqual(c[0x57ed29],('mov','dword ptr [eax + 0x5bbb4], edi'))
   self.assertEqual(0x558-4-0x234,0x320)
+ def test_original_second_gender_draw_leaves_ancestry_until_restoration(self):
+  c={i.address:(i.mnemonic,i.op_str)for i in self.audit.dis.disasm(self.read(0x57eb70,1558),0x57eb70)}
+  for a,w in {0x57ed13:('mov','byte ptr [esi + 0x5bbb0], al'),0x57ed20:('mov','byte ptr [edi + 0x31], al'),0x57efe7:('push','0x32'),0x57efeb:('call','dword ptr [eax + 0x44c]')}.items():self.assertEqual(c[a],w)
+  # NewInfo's second chance draw overwrites PetzInfo sex, without synchronizing
+  # the ancestry already published by the factory. Restoration does that later.
+  n={i.address:(i.mnemonic,i.op_str)for i in self.audit.dis.disasm(self.read(0x57e7d0,0x260),0x57e7d0)}
+  self.assertEqual(n[0x57e980],('call','dword ptr [edx + 0x2b8]'))
+  self.assertEqual(n[0x57e986],('mov','byte ptr [edi + 0x5bbb0], al'))
+  r={i.address:(i.mnemonic,i.op_str)for i in self.audit.dis.disasm(self.read(0x4d1590,1202),0x4d1590)}
+  self.assertEqual(r[0x4d17cf],('mov','dl, byte ptr [eax + 0x5bbb0]'))
+  self.assertEqual(r[0x4d17d5],('mov','byte ptr [ecx + 0x31], dl'))

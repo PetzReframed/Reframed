@@ -37,12 +37,19 @@ OPTIONS = """R=>{const {world,heap}=R.owners,s=world.getShlGlobals(),area=world.
   mode:new DataView(d.buffer,d.byteOffset,4).getInt32(0,true),wallpaper:String.fromCharCode(...b.slice(0,b.indexOf(0))),controller:night,
   warnings:[...heap.bytes(dlg,0x166,11)],rows:world.global658f88??null,row:world.global658fac??null,modal:s.field550};}"""
 # The stored registry values the browser keeps for HKLM\\Software\\StudioMythos\\Petz 5\\4.00.00.
-STORED = """()=>{const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/:80000002:SOFTWARE\\\\STUDIOMYTHOS\\\\PETZ 5\\\\4\\.00\\.00$/i.test(k))continue;
- const r=JSON.parse(localStorage.getItem(k));for(const v of r.values??[]){const name=v.name??v[0];if(['PLAY SOUND EFFECTS','COVER MOUSE HOLE','WEATHER ENABLED','DAY-NIGHT MODE','PLAYPEN WALLPAPER'].includes(String(name).toUpperCase()))out[String(name).toUpperCase()]=v.data??v.bytes??v[2]??v;}}return out;}"""
+# Read the same committed generation as the application; raw registry entries
+# remain only as a migration baseline after the first atomic world checkpoint.
+EFFECTIVE_STORAGE = """const key='petz-native.application.v1:world-checkpoint.v1',values=new Map(Object.entries(localStorage)),checkpoint=JSON.parse(localStorage.getItem(key)??'null');
+ if(checkpoint){if(checkpoint.version!==1||!Array.isArray(checkpoint.entries))throw Error('Unexpected world checkpoint');for(const[k,v]of checkpoint.entries)v===null?values.delete(k):values.set(k,v);} """
+STORED = """()=>{"""+EFFECTIVE_STORAGE+r"""const out={};for(const[k,value]of values){if(!/:80000002:SOFTWARE\\STUDIOMYTHOS\\PETZ 5\\4\.00\.00$/i.test(k))continue;
+ const r=JSON.parse(value);for(const v of r.values??[]){const name=v.name??v[0];if(['PLAY SOUND EFFECTS','COVER MOUSE HOLE','WEATHER ENABLED','DAY-NIGHT MODE','PLAYPEN WALLPAPER'].includes(String(name).toUpperCase()))out[String(name).toUpperCase()]=v.data??v.bytes??v[2]??v;}}return out;}"""
 DIALOG = '[data-native-dialog-id="128"]'
-# Sets the stored "Start in Fullscreen" value to 1 in the browser registry key.
-DESKTOP = """()=>{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/:80000002:SOFTWARE\\\\STUDIOMYTHOS\\\\PETZ 5\\\\4\\.00\\.00$/i.test(k))continue;
- const r=JSON.parse(localStorage.getItem(k)),v=r.values.find(v=>v.name==='START IN FULLSCREEN');if(!v)return false;v.bytes=[1];localStorage.setItem(k,JSON.stringify(r));return true;}return false;}"""
+# Deliberately changes only this isolated test profile's authoritative registry
+# generation. A legacy raw-key edit would be shadowed by the checkpoint.
+DESKTOP = """()=>{"""+EFFECTIVE_STORAGE+r"""for(const[k,value]of values){if(!/:80000002:SOFTWARE\\STUDIOMYTHOS\\PETZ 5\\4\.00\.00$/i.test(k))continue;
+ const r=JSON.parse(value),v=r.values.find(v=>v.name==='START IN FULLSCREEN');if(!v)return false;v.bytes=[1];const encoded=JSON.stringify(r);
+ if(checkpoint){const row=checkpoint.entries.find(row=>row[0]===k);if(row)row[1]=encoded;else checkpoint.entries.push([k,encoded]);localStorage.setItem(key,JSON.stringify(checkpoint));}
+ else localStorage.setItem(k,encoded);return true;}return false;}"""
 # Distinct colours the dialog canvas holds inside a control's rectangle (works for 2D and bitmap canvases).
 PREVIEW = """([dialog,id])=>{const d=document.querySelector(dialog),canvas=d.querySelector('canvas'),node=d.querySelector(`[data-native-control-id="${id}"]`),c=canvas.getBoundingClientRect(),r=node.getBoundingClientRect();
  const copy=document.createElement('canvas');copy.width=canvas.width;copy.height=canvas.height;const g=copy.getContext('2d');g.drawImage(canvas,0,0);

@@ -13,9 +13,8 @@ const releasing=new Set([NATIVE_ADOPTION_REFERENCE_TABLE,NATIVE_WORLD_CONTROLLER
 // Neither the head's allocation nor its referenced clients are freed here.
 export function createNativeReferenceHeadDestruction(world){
  const links=createNativeReferenceLink(world);
- function destroy(head){
+ function retire(head){
   head.field0=NATIVE_REFERENCE_HEAD_VTABLE;
-  try{
    let reference=head.field4;
    while(reference!==head){
     const table=reference.field0;
@@ -28,8 +27,10 @@ export function createNativeReferenceHeadDestruction(world){
     }
     reference=head.field4;
    }
-  }catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(head,0);throw error;}
+ }
+ function destroy(head){
+  try{retire(head);}catch(error){if(Number.isInteger(error?.nativeCode))links.destroy(head,0);throw error;}
   links.destroy(head,0);
  }
- return{destroy};
+ return{destroy,retire};
 }

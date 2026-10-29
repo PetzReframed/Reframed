@@ -388,6 +388,19 @@ test("pregnancy modifies traits2/0 with integer division in original order", () 
   assert.deepEqual(operations, [["map", 15, 50, 25], ["add", 2, 13], ["map", 0, 50, 25], ["add", 0, -8]]);
 });
 
+test("pregnancy bootstrap defaults to native Trait Add and its clamped Set", () => {
+  const f = fixture(), info = f.actor.execution.field4b64, rows = info.field9b0.field0;
+  info.flag5bbb0 = 1; info.field5bb90 = {};
+  Object.assign(rows[2], { field4: 95, field8: 41, field1c: 0 });
+  Object.assign(rows[0], { field4: 3, field8: 42, field1c: 0 });
+  f.world.mapPetStartupTraitToRange = (_actor, channel) => channel === 15 ? 25 : -25;
+  f.run();
+  assert.equal(rows[2].field4, 100);
+  assert.equal(rows[0].field4, 0);
+  assert.deepEqual([rows[2].field8, rows[0].field8], [41, 42], "Add/Set do not run the periodic history update");
+  assert.ok(f.events.some(([name]) => name === "addAlpo"));
+});
+
 test("bootstrap reads raw age trait and rereads pregnancy allocation after each mapping callback", () => {
   const f = fixture(), info = f.actor.execution.field4b64, original = info.field9b0.field0;
   const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size).fill(0xa5) });

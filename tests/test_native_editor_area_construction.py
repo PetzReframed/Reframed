@@ -23,3 +23,15 @@ class EditorConstructionSource(unittest.TestCase):
   self.assertEqual(struct.unpack('<I',self.pe.get_data(0x24154,4))[0],0x100243b0)
   self.assertEqual(self.pe.get_data(0x243b0,26),b'Playscene Editor Advanced\0')
 
+
+ def test_editor_host_rtti_excludes_alpo_and_bounds_extend_native_top(self):
+  read=lambda va,n:self.pe.get_data(va-0x10000000,n)
+  word=lambda va:struct.unpack('<I',read(va,4))[0]
+  col=word(0x100202dc-4);hierarchy=word(col+16);count,array=struct.unpack('<II',read(hierarchy+8,8))
+  self.assertEqual(count,13)
+  names=[read(word(word(array+i*4))+8,100).split(b'\0')[0] for i in range(count)]
+  self.assertEqual(names,[b'.?AVArea_Editor@@',b'.?AVDownloadArea@@',b'.?AVArea@@',b'.?AVHost@@',b'.?AVXSmartObject@@',b'.?AVXDLink@@',b'.?AVXSound@@',b'.?AVXDownload@@',b'.?AVBannerAble@@',b'.?AVXPolyRegionQuerry@@',b'.?AVAboveSurfaceDesc@@',b'.?AVBelowSurfaceDesc@@',b'.?AVArea_Editor_Header@@'])
+  self.assertEqual(word(0x100202dc+0xf0),0x1000f010)
+  self.assertEqual(read(0x1000f010,27),bytes.fromhex('568b74240856ff157cd101108b46040518fcffff8946045ec20400'))
+  imports={x.address:x.ordinal for d in self.pe.DIRECTORY_ENTRY_IMPORT for x in d.imports};exports={x.ordinal:x.address+0x400000 for x in self.exe.DIRECTORY_ENTRY_EXPORT.symbols}
+  self.assertEqual(exports[imports[0x1001d17c]],0x4aeab0)

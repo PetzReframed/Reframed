@@ -3,7 +3,8 @@ import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {NATIVE_KITCHEN_MODULE_SHA256} from '../web/native-kitchen-construction.js';
 import {createNativeKitchenWindow,createNativeKitchenSink,nativeKitchenPropTables,nativeKitchenPropKind,isNativeKitchenWindowTable,isNativeKitchenSinkTable} from '../web/native-kitchen-props.js';
 import {createNativeKitchenPropPhases} from '../web/native-kitchen-prop-phases.js';
-import {initializeNativeFilmstripCache} from '../web/native-filmstrip-loading.js';
+import {initializeNativeFilmstripCache,getNativeFilmstripCache} from '../web/native-filmstrip-loading.js';
+import {createNativeFilmstripCacheDestruction} from '../web/native-filmstrip-cache-destruction.js';
 const module=()=>({container:'Area/Kitchen.env',sha256:NATIVE_KITCHEN_MODULE_SHA256});
 const SIZE={window:0x3c7c,sink:0x3c9c};
 const api=(world,kind)=>kind==='window'?createNativeKitchenWindow(world):createNativeKitchenSink(world);
@@ -106,4 +107,35 @@ test('shared world routing recognizes Kitchen prop owners, their Alpo id 209 and
  const shell={flag2da:1,flag2db:0,field2f8:0,field2fc:6,field514:0,field368:1};Object.assign(f.world,{runNativeKitchenPropBaseUpdate:()=>{},runNativeKitchenPropBaseInput:()=>{},getShlGlobals:()=>shell,global66a088:{fieldc:null},global66a098:{fieldc:null},global66acf8:{},notifyNativeKitchenPropEvent:()=>{},allocatePetUpdateRectHistory:f.world.allocateNativePetConstruction,freePetUpdateRectHistory:f.world.freeNativePetConstruction,
   invokeNativeKitchenPropPhaseVirtual:(_a,_t,slot,...args)=>{if(slot===0x21c)return null;if(slot===0x28)return{field0:-2,field4:5,field8:9,fieldc:12};if([0x1f8,0x4c,0x2c].includes(slot))return;if(slot===0x2a4)return args[0];throw Error('unexpected phase virtual '+slot);}});
  createNativeSharedWorldRouting(f.world,f.heap).install();assert.equal(f.world.getAlpoInitializationId(f.actor),209);assert.equal(f.world.castNativeHost(null,host,'AlpoSprite'),f.actor);f.world.dispatchWorldSpriteUpdate(f.actor,host,0,table);assert.equal(s.flag3c60,1);f.world.dispatchWorldSpriteUpdate(f.actor,host,4,table);assert.equal(s.field3ba4,1);f.world.dispatchWorldSpriteUpdate(f.actor,host,8,table);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+for(const path of ['Kitchen_WindowA.spr','Kitchen_HandleA.spr'])test(`Kitchen ${path} destruction releases all three loaded filmstrip owners`,()=>{
+ const f=initializer('window'),window=createNativeKitchenWindow(f.world),shell=f.world.getShlGlobals();shell.flag2d=1;
+ f.world.getShlGlobals=()=>shell;f.world.global66a810={field4c:null,field50:0};f.world.writeNativeShellOption477ab0=()=>{};
+ const s=f.actor.execution;
+ window.initializeWindow(f.actor,1234,null,'Kitchen\\'+path,0);
+ const strips=[s.field3c24,s.field3c64,s.field3c68],owned=strips.flatMap(strip=>[strip,strip.field114,f.heap.readPointer(strip.field114,0x9c)]);
+ delete f.world.invokeNativeKitchenPropVirtual;
+ window.deleteActor(f.actor,1);
+ for(const owner of owned)assert.throws(()=>f.heap.bytes(owner),/has not been freed/,'filmstrip and playback allocations must retire with their Window owner');
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+ f.world.getNativeFilmstripCacheDestructionStackBytes=n=>new Uint8Array(n);createNativeFilmstripCacheDestruction(f.world).destroy(getNativeFilmstripCache(f.world));
+ assert.equal(f.heap.diagnostics().heapAllocations,0,'no retained actor or film ownership after cache teardown');
+});
+
+
+test('Kitchen Window native option-write failure still retires all loaded films through the destructor unwind',()=>{
+ const f=initializer('window'),window=createNativeKitchenWindow(f.world),shell=f.world.getShlGlobals();shell.flag2d=1;f.world.getShlGlobals=()=>shell;f.world.global66a810={field4c:null,field50:0};
+ window.initializeWindow(f.actor,1234,null,'Kitchen\\Kitchen_WindowA.spr',0);const s=f.actor.execution,strips=[s.field3c24,s.field3c64,s.field3c68],owned=strips.flatMap(strip=>[strip,strip.field114,f.heap.readPointer(strip.field114,0x9c)]);
+ const failure=Object.assign(Error('native option write'),{nativeCode:77});f.world.writeNativeShellOption477ab0=()=>{throw failure;};delete f.world.invokeNativeKitchenPropVirtual;
+ assert.throws(()=>window.deleteActor(f.actor,1),e=>e===failure);for(const owner of owned)assert.throws(()=>f.heap.bytes(owner),/has not been freed/);assert.deepEqual([s.field3c24,s.field3c64,s.field3c68],[null,null,null]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ assert.equal(f.heap.bytes(f.actor).length,SIZE.window,'throwing nondeleting destructor does not reach outer actor free');
+ f.world.getNativeFilmstripCacheDestructionStackBytes=n=>new Uint8Array(n);createNativeFilmstripCacheDestruction(f.world).destroy(getNativeFilmstripCache(f.world));assert.equal(f.heap.diagnostics().heapAllocations,1,'only caller-owned actor storage remains');f.world.freeNativePetConstruction(f.actor);
+});
+
+test('Kitchen Sink destruction preserves its two borrowed handle actors for their own owners',()=>{
+ const f=initializer('sink'),sink=createNativeKitchenSink(f.world),window=createNativeKitchenWindow(f.world),a=window.construct(f.alloc(SIZE.window),module()),b=window.construct(f.alloc(SIZE.window),module()),shell=f.world.getShlGlobals();shell.flag2d=1;f.world.getShlGlobals=()=>shell;f.world.global66a810={field4c:null,field50:0};f.world.writeNativeShellOption477ab0=()=>{};
+ sink.initializeSink(f.actor,77,null,a,b);const tables=[a.execution.field0,b.execution.field0];delete f.world.invokeNativeKitchenPropVirtual;sink.deleteActor(f.actor,1);
+ assert.equal(a.execution.field0,tables[0]);assert.equal(b.execution.field0,tables[1]);assert.equal(f.heap.bytes(a).length,SIZE.window);assert.equal(f.heap.bytes(b).length,SIZE.window);window.deleteActor(a,1);window.deleteActor(b,1);
+ f.world.getNativeFilmstripCacheDestructionStackBytes=n=>new Uint8Array(n);createNativeFilmstripCacheDestruction(f.world).destroy(getNativeFilmstripCache(f.world));assert.equal(f.heap.diagnostics().heapAllocations,0);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });

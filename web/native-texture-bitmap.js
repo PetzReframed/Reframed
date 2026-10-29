@@ -1,3 +1,7 @@
+import {isNativeTumbleweedFilmTable} from './native-tumbleweed.js';
+import {isNativeDesertTortoiseFilmTable} from './native-desert-tortoise.js';
+import {isNativeCircusCannonFilmTable} from './native-circus-cannon.js';
+import {isNativeConfettiFilmstripTable} from './native-confetti-ball.js';
 import {isNativeKitchenFilmTable} from './native-kitchen-prop-tables.js';
 import {isNativeNurseryFilmTable} from './native-nursery-prop-construction.js';
 import {isNativeEnchantedBoxFilmTable} from './native-enchanted-box-construction.js';
@@ -5,6 +9,8 @@ import {isNativePillowFilmstripTable} from './native-toy-resource-initialization
 import {isNativeTreatFilmstripTable} from './native-sprite-treat-box.js';
 import {isNativeCrumbFilmstripTable} from './native-sprite-food.js';
 import {isNativeMistFilmstripTable} from './native-sprite-spray.js';
+import {isNativeSnowballFilmstripTable} from './native-snowball.js';
+import {isNativePirateFlagFilmstripTable} from './native-pirate-flag.js';
 import {isNativeRagdollFilmstripTable} from './native-toy-ragdoll.js';
 import {isNativeEditorIconsTable} from './native-editor-area-construction.js';
 import {isNativeAdoptionBackgroundFilmTable} from './native-adoption-background-initialization.js';
@@ -151,9 +157,9 @@ export function createNativeTextureBitmap(world) {
     shared.field0 = (signed(record(shared).field0) - 1) | 0;
     if (shared.field0 === 0) {
       for (let i = 0; i < unsigned(shared.field88); i++) {
-        const array = shared.field84;
-        if (!Array.isArray(array) || i >= array.length || i >= 1048576) fail("allocated bitmap sprite entry");
-        const value = pointer(array[i]);
+        const array = shared.field84, heap = nativeRuntimeMemoryFor(array);
+        if (heap ? i * 4 + 4 > heap.bytes(array).length : !Array.isArray(array) || i >= array.length) fail("allocated bitmap sprite entry");
+        const value = pointer(heap ? heap.readPointer(array, i * 4) : array[i]);
         if (!nil(value)) {
           if(world.destroyNativeBitmapSpriteData!==undefined)call("destroyNativeBitmapSpriteData", value);
           else createNativeSpriteLoading(world).destroy(value);
@@ -193,7 +199,7 @@ export function createNativeTextureBitmap(world) {
   }
   function destroy(bitmap, flags = 1) {
     record(bitmap); unsigned(flags);
-    if (world?.destroyNativeBitmap !== undefined || bitmap.field0 !== NATIVE_TEXTURE_BITMAP_VTABLE && !isNativeNurseryFilmTable(bitmap.field0) && !isNativeKitchenFilmTable(bitmap.field0) && !isNativeEnchantedBoxFilmTable(bitmap.field0) && !isNativeFamilyRoomFireFilmTable(bitmap.field0) && !isNativePillowFilmstripTable(bitmap.field0) && !isNativeTreatFilmstripTable(bitmap.field0) && !isNativeCrumbFilmstripTable(bitmap.field0) && !isNativeMistFilmstripTable(bitmap.field0) && !isNativeRagdollFilmstripTable(bitmap.field0) && !isNativeEditorIconsTable(bitmap.field0) && !isNativeAdoptionBackgroundFilmTable(bitmap.field0)) {
+    if (world?.destroyNativeBitmap !== undefined || bitmap.field0 !== NATIVE_TEXTURE_BITMAP_VTABLE && !isNativeNurseryFilmTable(bitmap.field0) && !isNativeKitchenFilmTable(bitmap.field0) && !isNativeEnchantedBoxFilmTable(bitmap.field0) && !isNativeFamilyRoomFireFilmTable(bitmap.field0) && !isNativePillowFilmstripTable(bitmap.field0) && !isNativeTreatFilmstripTable(bitmap.field0) && !isNativeCrumbFilmstripTable(bitmap.field0) && !isNativeMistFilmstripTable(bitmap.field0) && !isNativeRagdollFilmstripTable(bitmap.field0) && !isNativeSnowballFilmstripTable(bitmap.field0) && !isNativeCircusCannonFilmTable(bitmap.field0) && !isNativeConfettiFilmstripTable(bitmap.field0) && !isNativeTumbleweedFilmTable(bitmap.field0) && !isNativeDesertTortoiseFilmTable(bitmap.field0) && !isNativePirateFlagFilmstripTable(bitmap.field0) && !isNativeEditorIconsTable(bitmap.field0) && !isNativeAdoptionBackgroundFilmTable(bitmap.field0)) {
       return call("destroyNativeBitmap", bitmap, flags);
     }
     bitmap.field0 = NATIVE_TEXTURE_BITMAP_VTABLE; bitmap.field8 = NATIVE_TEXTURE_BITMAP_SURFACE_VTABLE;
@@ -247,6 +253,27 @@ export function createNativeTextureBitmap(world) {
       throw error;
     }
   }
+  // Complete memory overload436380: unlike file loading this owns no XMemory.
+  function loadMemory(bitmap, input, compressed, secondFlag, thirdFlag) {
+    record(bitmap);
+    if (byte(bitmap.field110)) { releaseSprites(bitmap); clearMembers(bitmap); }
+    let result;
+    if (byte(compressed)) {
+      bitmap.fieldc = 2;
+      if (world?.decodeNativeBitmapMemory === undefined) createNativeTextureCodec(world).decode(bitmap, input, 250, 1);
+      else call("decodeNativeBitmapMemory", bitmap, input, 250, 1);
+      result = true;
+    } else {
+      const pixels = pointer(memory.lock(input, 0, 0));
+      if (nil(pixels)) return false;
+      result = byte(world?.loadNativeBitmapDib === undefined
+        ? createNativeTextureDib(world).load(bitmap.field11c, pixels, thirdFlag, secondFlag)
+        : call("loadNativeBitmapDib", bitmap.field11c, pixels, thirdFlag, secondFlag)) !== 0;
+      memory.unlock(input);
+    }
+    if (result) { bitmap.fieldc = 2; bitmap.field110 = 1; }
+    return result;
+  }
   function rectangle(bitmap, output) {
     record(bitmap); record(output);
     if (world?.getNativeBitmapRectangle !== undefined ||
@@ -260,5 +287,5 @@ export function createNativeTextureBitmap(world) {
   const draw = (bitmap, frame, texture, area, clip, color) => world?.drawNativeBitmap === undefined
     ? createNativeTextureDrawing(world).draw(bitmap, frame, texture, area, clip, color)
     : call("drawNativeBitmap", bitmap, frame, texture, area, clip, color);
-  return { construct, destroy, reset, load, rectangle, draw };
+  return { construct, destroy, reset, load, loadMemory, rectangle, draw };
 }

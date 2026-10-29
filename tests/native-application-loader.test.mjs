@@ -70,3 +70,17 @@ test('without an injected fetch, packet bodies report XMLHttpRequest byte progre
   await assert.rejects(loadNativeApplicationPayload(f.options),/resources \(404\)/);
  }finally{[globalThis.fetch,globalThis.XMLHttpRequest]=saved;}
 });
+
+test('Snow Scene packet is verified when present while older bundles remain valid',async()=>{
+ const f=setup(),body=Buffer.from(JSON.stringify({scope:'snow-scene-startup-resources',modules:[{container:'Area/Snow Scene.env'}]})),sha256=createHash('sha256').update(body).digest('hex'),entry={key:'snowScene',file:sha256+'.json',sha256,size:body.length};
+ f.entries.push(entry);f.bodies.set('/bundle/'+entry.file,body);const payload=await loadNativeApplicationPayload(f.options);assert.deepEqual(payload.snowScene,JSON.parse(body));
+ f.bodies.set('/bundle/'+entry.file,Buffer.alloc(body.length));await assert.rejects(loadNativeApplicationPayload(f.options),/checksum mismatch: snowScene/);
+});
+
+test('optional Circus packet retains checksum and unique-key enforcement without admitting arbitrary new packets',async()=>{
+ const f=setup(),body=Buffer.from(JSON.stringify({scope:'circus-startup-resources',modules:[{container:'Area/Circus.env'}]})),sha256=createHash('sha256').update(body).digest('hex'),entry={key:'circus',file:sha256+'.json',sha256,size:body.length};
+ f.entries.push(entry);f.bodies.set('/bundle/'+entry.file,body);assert.deepEqual((await loadNativeApplicationPayload(f.options)).circus,JSON.parse(body));
+ f.entries.push({...entry});f.requests.length=0;await assert.rejects(loadNativeApplicationPayload(f.options),/Invalid native application resource entry/);assert.deepEqual(f.requests,['/bundle/manifest.json']);f.entries.pop();
+ entry.key='circusUnknown';f.requests.length=0;await assert.rejects(loadNativeApplicationPayload(f.options),/Invalid native application manifest/);assert.deepEqual(f.requests,['/bundle/manifest.json']);entry.key='circus';
+ f.bodies.set('/bundle/'+entry.file,Buffer.alloc(body.length));await assert.rejects(loadNativeApplicationPayload(f.options),/checksum mismatch: circus/);
+});

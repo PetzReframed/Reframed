@@ -7,6 +7,7 @@ const memory=()=>createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)})
 test('Editor static views preserve original data and live relocated pointers across API instances',()=>{
  const heap=memory(),first=createNativeEditorGlobals(heap,module),second=createNativeEditorGlobals(heap,module);
  assert.equal(first,second);const initial=first.readPointer(0x24154);assert.equal(Buffer.from(initial).toString(),'Playscene Editor Advanced\0');assert.equal(first.bytes(0x24ed4,1)[0],0);assert.equal(first.readPointer(0x24f44),null);
+ assert.equal(Buffer.from(first.readPointer(0x2416c)).toString(),'Playscene State\0');const stateName=heap.registerStaticStorage(Buffer.from('Changed state\0'));heap.writePointer(first.bytes(0x2416c,4),0,stateName);assert.equal(second.readPointer(0x2416c),stateName);
  const changed=heap.registerStaticStorage(Buffer.from('Changed option\0'));heap.writePointer(first.bytes(0x24154,4),0,changed);assert.equal(second.hostServices.readNativeEditorModulePointer(module,0x24154),changed);
  const film=heap.hostServices.allocateNativePetConstruction(0x150);heap.writePointer(first.bytes(0x24f44,4),0,film);assert.equal(second.readPointer(0x24f44),film);first.bytes(0x24ed4,1)[0]=9;assert.equal(second.bytes(0x24ed4,1)[0],9);
  assert.equal(first.readPointer(0x24ed8),null);heap.writePointer(first.bytes(0x24ed8,4),0,film);assert.equal(second.readPointer(0x24ed8),film);heap.writePointer(first.bytes(0x24ed8,4),0,null);assert.equal(first.readPointer(0x24ed8),null);

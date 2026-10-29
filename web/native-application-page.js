@@ -1,10 +1,14 @@
 import {createUiAvailability} from './ui-availability.js';
+import {createBrowserErrorReport} from './browser-error-report.js';
 import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
 import {nativeUnixTime} from './browser-system-time.js';
 import {loadNativeApplicationPayload} from './native-application-loader.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 import {browserImportPetKeys} from './browser-application-menu-platform.js';
 import {createBrowserHelpViewer} from './browser-help-viewer.js';
+import {createBrowserHelpContentViewer} from './browser-help-content.js';
+import {createBrowserOptionsPanels} from './browser-options-panels.js';
+import {resetBrowserGame} from './browser-game-reset.js';
 // User activation creates/resumes audio before asynchronous resource preload.
 // skipPregame launches on mount without activation, so audio resumes on the first pointer or key input.
 // The Application runs in a dedicated worker when the page is cross-origin
@@ -13,7 +17,7 @@ import {createBrowserHelpViewer} from './browser-help-viewer.js';
 // transport events, then startup phases) replaces it until the first update.
 // File > Import From > Petz 5 Pet (.pet)... asks this page to pick the file.
 // WinHelpA (Help > Help... and the dialogs' Help buttons) asks this page to show its help viewer.
-export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
+export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=null}={}){
  const availability=createUiAvailability(uiConfiguration);
  const doc=root.ownerDocument,view=doc.defaultView;if(!doc||!view)throw Error('Game page requires a DOM owner.');
  const page=doc.createElement('main'),start=doc.createElement('button'),save=doc.createElement('button'),closeButton=doc.createElement('button'),fileInput=doc.createElement('input'),status=doc.createElement('p'),viewport=doc.createElement('div'),workspace=doc.createElement('div'),overlay=doc.createElement('div'),progress=doc.createElement('p');
@@ -21,16 +25,46 @@ export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
  closeButton.type='button';closeButton.textContent='Close game';closeButton.hidden=true;
  save.type='button';save.textContent='Save pets';save.hidden=true;
  start.type='button';start.textContent='Run';progress.setAttribute('role','status');progress.setAttribute('aria-live','polite');progress.hidden=true;status.textContent='Development build. Gameplay is incomplete. Use Save pets to keep changes in this browser.';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- Object.assign(page.style,{maxWidth:'none',padding:'16px',margin:'0'});Object.assign(viewport.style,{overflow:'auto',width:'100%',position:'relative'});Object.assign(workspace.style,{position:'relative',width:'100%',minWidth:'1024px',height:'max(768px, calc(100vh - 150px))',background:'#285b60',overflow:'hidden'});workspace.setAttribute('aria-label','Petz game');
+ // Native scene maps and backdrop coordinates cover1024x768. Keep that logical
+ // desktop fixed; the outer viewport scrolls when the browser is narrower.
+ Object.assign(page.style,{maxWidth:'1056px',boxSizing:'border-box',padding:'16px',margin:'0 auto'});Object.assign(viewport.style,{overflow:'auto',width:'100%',position:'relative'});Object.assign(workspace.style,{position:'relative',width:'1024px',height:'768px',background:'#285b60',overflow:'hidden'});workspace.setAttribute('aria-label','Petz game');
  Object.assign(overlay.style,{position:'absolute',inset:'0',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'16px',pointerEvents:'none',zIndex:'20'});
  Object.assign(start.style,{pointerEvents:'auto',font:'bold 20px Tahoma, sans-serif',padding:'12px 48px',cursor:'pointer'});
  Object.assign(progress.style,{margin:'0',padding:'8px 14px',maxWidth:'90%',background:'#000b',color:'#fff',font:'14px Tahoma, sans-serif',borderRadius:'4px',textAlign:'center'});
- overlay.append(start,progress);viewport.append(workspace,overlay);page.append(save,closeButton,fileInput,status,viewport);root.replaceChildren(page);
+ overlay.append(start,progress);viewport.append(workspace,overlay);
+ const errorPanel=doc.createElement('section'),copyError=doc.createElement('button'),copyStatus=doc.createElement('span'),errorDetails=doc.createElement('details'),errorSummary=doc.createElement('summary'),errorText=doc.createElement('textarea');
+ errorPanel.hidden=true;errorPanel.setAttribute('aria-label','Game error report');copyError.type='button';copyError.textContent='Copy error report';copyStatus.setAttribute('role','status');copyStatus.style.marginLeft='8px';errorSummary.textContent='Error details';errorText.readOnly=true;errorText.rows=10;errorText.setAttribute('aria-label','Error report');Object.assign(errorText.style,{width:'100%',boxSizing:'border-box',font:'12px monospace'});errorPanel.style.marginBottom='12px';errorText.addEventListener('click',()=>errorText.select());errorDetails.append(errorSummary,errorText);errorPanel.append(copyError,copyStatus,errorDetails);
+ copyError.addEventListener('click',async()=>{try{if(typeof view.navigator.clipboard?.writeText!=='function')throw Error('Clipboard unavailable');await view.navigator.clipboard.writeText(errorText.value);copyStatus.textContent='Copied.';}catch{errorDetails.open=true;errorText.focus();errorText.select();copyStatus.textContent='Press Ctrl+C to copy the selected report.';}});
+ page.append(save,closeButton,fileInput,status,errorPanel,viewport);root.replaceChildren(page);
  let started=false;
  const helpViewer=createBrowserHelpViewer({container:workspace,load:async()=>{const r=await view.fetch('/api/native-help');if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json();}});
  // Options > Frame Rate (port setting): the player's choice, else PETZ_FPS.
  const frameRate=createBrowserFrameRateSetting({storage:view.localStorage,defaultFps:uiConfiguration.fps??60});
  let phase='idle',application=null,error=null,audio=null,petStorage=null,storagePromise=null,saving=false,importing=false;
+ let optionsPanels=null,helpContent=null;
+ function requestHelpContent(item){
+  if(!availability.allowed('menu.help')||!availability.allowed('menu.help.'+item.key)||!availability.allowed('command.'+item.command))return;
+  helpContent??=createBrowserHelpContentViewer({container:viewport,fetchImpl:(...args)=>view.fetch(...args)});
+  void helpContent.open(item);
+ }
+ function requestOptions(kind){
+  if(phase!=='playing'||saving||importing||!['debug','sound','cheat'].includes(kind)||!availability.allowed('menu.options')||!availability.allowed('menu.options.'+kind+'_options')||!availability.allowed('command.'+({sound:61200,debug:61201,cheat:61202}[kind])))return;
+  optionsPanels??=createBrowserOptionsPanels({container:viewport,frameRate:availability.hidden('menu.options.frame_rate')?null:{get fps(){return frameRate.fps;},hidden:value=>availability.hidden('command.'+(61000+value)),allowed:value=>availability.allowed('menu.options.frame_rate')&&(value===undefined||availability.allowed('command.'+(61000+value))),set:value=>{if(availability.allowed('menu.options.frame_rate')&&availability.allowed('command.'+(61000+value)))frameRate.set(value);}},
+   sound:{snapshot:()=>application.soundOptions.snapshot(),apply:value=>application.soundOptions.apply(value)},
+   cheats:{snapshot:()=>application.cheatOptions.snapshot(),apply:value=>application.cheatOptions.apply(value)},
+   debug:Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>application.debugOptions[name]()])),
+   reset:resetGame});
+  void optionsPanels.open(kind);
+ }
+ async function resetGame(scope='rooms'){
+  if(!['rooms','all'].includes(scope))throw Error('Choose what to reset.');
+  if(phase!=='playing'||saving||importing)throw Error('The game is busy. Try again when the current operation finishes.');
+  const impact=scope==='all'?'Permanently delete ALL saved and imported pets and reset rooms and settings in this browser? This cannot be undone. Original files on disk and imported breed files are kept.':'Reset room contents and settings in this browser? Saved and imported pets will be kept.';
+  if(!view.confirm(impact+' Close other game tabs first. The game will close and reload.'))return false;
+  optionsPanels.close();
+  try{return await resetBrowserGame({scope,storage:view.localStorage,indexedDB:view.indexedDB,close:()=>closeGame(null,{reset:true}),reload:()=>view.location.reload()});}
+  catch(reason){status.hidden=false;status.setAttribute('role','alert');status.textContent='Game reset did not finish: '+reason.message;throw reason;}
+ }
  function controls(){
   availability.apply(start,'toolbar.start',{hidden:phase!=='idle',disabled:phase!=='idle'||importing});
   availability.apply(save,'toolbar.save_pets',{hidden:!started,disabled:phase!=='playing'||saving||importing});
@@ -56,18 +90,18 @@ export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
  const painted=()=>new Promise(resolve=>view.requestAnimationFrame(()=>view.setTimeout(resolve,0)));
  function requestImport(){if(browserImportPetKeys().every(availability.allowed)&&!importing&&!saving&&['idle','playing','stopped'].includes(phase))fileInput.click();}
  const storage=()=>storagePromise??=(openBrowserNativePetStorage().then(value=>petStorage=value));
- function failed(reason){error=reason;phase='failed';start.disabled=true;save.disabled=true;closeButton.disabled=true;progress.hidden=true;status.hidden=false;status.setAttribute('role','alert');status.textContent='The game could not continue. Reload this page to try again.';view.console.error(reason);controls();}
+ function failed(reason){if(phase==='failed')return;const previous=phase;error=reason;phase='failed';start.disabled=true;save.disabled=true;closeButton.disabled=true;progress.hidden=true;status.hidden=false;status.setAttribute('role','alert');let snapshot=null;try{snapshot=application?.snapshot()??null;}catch{}const report=createBrowserErrorReport(reason,{phase:previous,runtime:application?.runtime??(application?'main':'starting'),snapshot,viewport:{width:view.innerWidth,height:view.innerHeight}});status.textContent=`The game could not continue. Error ${report.code}: ${report.message} Reload this page to try again.`;errorText.value=report.text;copyStatus.textContent='';errorPanel.hidden=false;view.console.error(reason);controls();}
  async function launch(automatic=false){
   if(!availability.allowed('toolbar.start')||phase!=='idle'||importing)return;phase='loading';start.disabled=true;showProgress('Loading game files…');
   try{
    audio=new view.AudioContext();if(automatic===true){const resume=()=>{if(audio.state==='suspended')void audio.resume();};for(const type of ['pointerdown','keydown'])view.addEventListener(type,resume,{once:true,capture:true});}else await audio.resume();
-   const owners={container:workspace,optionStorage:view.localStorage,audioContext:audio,frameRate,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onHelpRequest:request=>void helpViewer.request(request),onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
+   const owners={container:workspace,helpMenu,onHelpMenuRequest:requestHelpContent,optionStorage:view.localStorage,audioContext:audio,frameRate,onCloseRequest:request=>closeGame(request),onFailure:failed,onImportRequest:requestImport,onHelpRequest:request=>void helpViewer.request(request),onOptionsRequest:requestOptions,onProgress:loaderProgress,viewport:()=>({left:0,top:0,right:workspace.clientWidth,bottom:workspace.clientHeight})};
    const host=view.crossOriginIsolated===true&&new URLSearchParams(view.location?.search??'').get('runtime')!=='main'?await import('./browser-native-application-host.js'):null;
    if(host?.browserNativeApplicationWorkerAvailable(view)){await storage();application=await host.createBrowserNativeApplicationWorker({uiConfiguration,...owners});}
    else{const [{createBrowserNativeApplication},payload]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:loaderProgress}),storage()]);
     loaderProgress({stage:'prepare'});await painted();application=await createBrowserNativeApplication({uiConfiguration,payload,petStorage,...owners});}
-   phase='initializing';showProgress('Starting native application…',true);if(application.runtime!=='worker')await painted();if(await application.initialize()!==true)throw Error('Application initialization did not succeed.');
-   application.start();phase='playing';started=true;save.hidden=false;closeButton.hidden=false;status.hidden=true;awaitFirstUpdate();
+   if(phase==='failed')return;phase='initializing';showProgress('Starting native application…',true);if(application.runtime!=='worker')await painted();if(phase==='failed')return;const initialized=await application.initialize();if(phase==='failed')return;if(initialized!==true)throw Error('Application initialization did not succeed.');
+   application.start();if(phase==='failed')return;phase='playing';started=true;save.hidden=false;closeButton.hidden=false;status.hidden=true;awaitFirstUpdate();
   }catch(reason){failed(reason);}
  }
  async function savePets(){
@@ -76,12 +110,12 @@ export function mountNativeApplicationPage(root,{uiConfiguration={}}={}){
   catch(reason){status.hidden=false;status.setAttribute('role','alert');status.textContent='Saving could not finish. Some changes may not have been saved.';view.console.error(reason);if(application.snapshot().state==='failed')failed(reason);}
   finally{saving=false;controls();}
  }
- async function closeGame(request=null){
-  if(!request&&!availability.allowed('toolbar.close_game'))return false;
+ async function closeGame(request=null,{reset=false}={}){
+  if(!request&&!reset&&!availability.allowed('toolbar.close_game'))return false;
   if(!['playing','stopped'].includes(phase)||saving||importing){if(request){const reason=Error('Native Exit requires an available Application close boundary.');try{request.commands.fail(reason);}catch(error){failed(error);}}return false;}
   const previous=phase;phase='closing';controls();
   try{const closed=await application.close(request);if(!closed){phase=previous;return false;}
-   phase='closed';petStorage?.close();await audio.close();status.hidden=false;status.setAttribute('role','status');status.textContent='Game closed.';return true;
+   optionsPanels?.close();helpContent?.close();phase='closed';petStorage?.close();await audio.close();status.hidden=false;status.setAttribute('role','status');status.textContent='Game closed.';return true;
   }catch(reason){failed(reason);return false;}
   finally{controls();}
  }

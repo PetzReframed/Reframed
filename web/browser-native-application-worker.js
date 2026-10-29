@@ -7,25 +7,27 @@ import {openBrowserNativePetStorage} from './browser-native-pet-storage.js';
 import {loadNativeApplicationPayload} from './native-application-loader.js';
 import {createBrowserFrameRateSetting} from './browser-frame-rate-setting.js';
 
-let bridge=null,application=null,snapshotTimer=0;
+let bridge=null,application=null,snapshotTimer=0,frameRate=null;
 const closeRequests=new Map();let nextCloseRequest=1;
 const post=(message,transfer=[])=>self.postMessage(message,transfer);
-const failure=error=>({m:String(error?.message??error),n:error?.name??'Error',s:String(error?.stack??'')});
+const failure=error=>({m:String(error?.message??error),n:error?.name??'Error',s:String(error?.stack??''),...(Number.isInteger(error?.nativeCode)?{nativeCode:error.nativeCode}:{})});
 function publishSnapshot(){if(application)post({k:'snapshot',v:JSON.parse(JSON.stringify(application.snapshot()))});}
 
-async function create({buffer,roots,uiConfiguration,storageNamespace,frameRate:fps=60}){
+async function create({buffer,roots,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60}){
  bridge=connectBrowserWorkerPage({buffer,roots,post});
  const {container,optionStorage,audioContext,viewport}=bridge;
  // The menu changes the frame rate here; the page persists it and presents with it.
- const frameRate=createBrowserFrameRateSetting({defaultFps:fps});frameRate.subscribe(value=>post({k:'frameRate',v:value}));
+ frameRate=createBrowserFrameRateSetting({defaultFps:fps});frameRate.subscribe(value=>post({k:'frameRate',v:value}));
  const [{createBrowserNativeApplication},payload,petStorage]=await Promise.all([import('./browser-native-application.js'),loadNativeApplicationPayload({onProgress:progress=>post({k:'progress',v:progress})}),openBrowserNativePetStorage()]);
  post({k:'progress',v:{stage:'prepare'}});
- application=await createBrowserNativeApplication({uiConfiguration,payload,container,optionStorage,audioContext,petStorage,storageNamespace,frameRate,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
+ application=await createBrowserNativeApplication({uiConfiguration,helpMenu,payload,container,optionStorage,audioContext,petStorage,storageNamespace,frameRate,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation}),
   viewport:()=>viewport(),
   onFailure:error=>{publishSnapshot();post({k:'failure',e:failure(error)});},
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
   // File > Import From > Petz 5 Pet (port): the page owns the file picker.
   onImportRequest:()=>post({k:'importPet'}),
+  onOptionsRequest:kind=>post({k:'options',v:kind}),
+  onHelpMenuRequest:item=>post({k:'helpMenu',v:item}),
   // WinHelpA (Help > Help...): the page owns the help viewer window.
   onHelpRequest:request=>post({k:'help',v:request})});
  // Same inspection surface as the page's applicationSession.runtime (owners).
@@ -35,10 +37,16 @@ async function create({buffer,roots,uiConfiguration,storageNamespace,frameRate:f
 
 const commands={
  create,
+ setFrameRate:fps=>frameRate.set(fps),
  initialize:()=>application.initialize(),
  start:()=>application.start(),
  stop:()=>application.stop(),
  savePets:()=>application.savePets(),
+ soundSnapshot:()=>application.soundOptions.snapshot(),
+ soundApply:value=>application.soundOptions.apply(value),
+ cheatSnapshot:()=>application.cheatOptions.snapshot(),
+ cheatApply:value=>application.cheatOptions.apply(value),
+ debug:name=>{if(!['status','pause','resume','step','diagnosticsText'].includes(name))throw Error('Unknown debug operation.');return application.debugOptions[name]();},
  close:async id=>{const request=id===null?null:closeRequests.get(id);try{return await application.close(request);}finally{closeRequests.delete(id);}},
  failCloseRequest:(id,error)=>{const request=closeRequests.get(id);closeRequests.delete(id);request.commands.fail(Object.assign(Error(error.m),{name:error.n}));},
 };

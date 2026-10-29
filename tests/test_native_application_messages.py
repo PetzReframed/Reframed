@@ -29,3 +29,10 @@ class ApplicationMessageEvidence(unittest.TestCase):
   self.assertEqual(sha256(p.get_data(0x42d0,32)).hexdigest(),'4939ec69bcad224c1bad133856318e6cb6e0aa4a9495034b2e561a357ce88ac7')
   names={i.address:i.name for d in p.DIRECTORY_ENTRY_IMPORT for i in d.imports}
   self.assertEqual(names[0x5a71f0],b'SetEvent')
+
+ def test_tagged_directory_refresh_returns_through_native_tail_and_acknowledges_live_owner(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'))
+  # Tagged2143: compare magic, pass lParam, call41c010, then ordinary zero-return tail.
+  self.assertEqual(p.get_data(0x3f7c,29),bytes.fromhex('81fb0000a5840f85daf6ffff8b451450e87f80010083c404e9c2feffff'))
+  # Adopted watcher: UpdateAdoptedPets must return before global owner reload/SetEvent.
+  self.assertEqual(p.get_data(0x1c032,26),bytes.fromhex('6878ae6300e8d4040000a1e49765008b480451ff15f0715a00c3'))

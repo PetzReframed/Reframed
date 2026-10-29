@@ -52,3 +52,18 @@ test('production supplies the 56-byte Case scroll frame (4e4880) the slider drag
  const names=[...readFileSync(new URL('../web/browser-native-application.js',import.meta.url),'utf8').matchAll(/for\(const name of \[([^\]]*)\]\)world\['getNative'\+name\+'StackBytes'\]=n=>automaticBytes\(n\)/g)].flatMap(m=>m[1].match(/'([^']+)'/g).map(x=>x.slice(1,-1)));
  assert.ok(names.includes('CaseScroll'));
 });
+
+
+test('Case pickup and release emit exact current/previous-holder events without Toy sound',()=>{
+ const f=fixture(),holder=createNativeCaseConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x43bc)),events=[];
+ delete f.world.invokeNativeCasePhaseVirtual;f.s.field3c38=holder;f.s.field3c48=holder;
+ f.world.notifyNativeCasePickup4cefd0=(...args)=>events.push(args);
+ f.api.root(f.actor,NATIVE_CASE_TABLES.root,0x198,123);
+ assert.deepEqual(events.pop(),[2,f.actor,holder,0]);
+ const bytes=f.heap.bytes(f.actor),d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+ for(const [speed,event] of [[0,3],[29.999,3],[30,5],[Infinity,5],[NaN,3],[-Infinity,3]]){
+  d.setFloat64(0x3bd0,speed,true);f.api.root(f.actor,NATIVE_CASE_TABLES.root,0x19c,7,8);assert.deepEqual(events.pop(),[event,f.actor,holder,0]);
+ }
+ delete f.world.notifyNativeCasePickup4cefd0;f.world.global66a85c=null;f.world.global66a860=0;
+ const before=f.heap.diagnostics();f.api.root(f.actor,NATIVE_CASE_TABLES.root,0x198,0);f.api.root(f.actor,NATIVE_CASE_TABLES.root,0x19c,0,0);assert.deepEqual(f.heap.diagnostics(),before);
+});

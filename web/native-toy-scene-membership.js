@@ -1,6 +1,7 @@
+import {createNativeSnowball} from './native-snowball.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {createNativeKitchenProp} from './native-kitchen-props.js';
-import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
+import {nativeKitchenPropKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeSpriteHole} from './native-sprite-hole.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
@@ -68,8 +69,9 @@ export function createNativeToySceneMembership(world){
    if(isNativeEnchantedBoxTable(table)||nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)||isNativeFootprintTable(table)||isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeAdoptionBackgroundTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||nativeWeatherParticleKind(table)){
     if(slot===0x28)return {field0:state.field140,field4:state.field144,field8:state.field148,fieldc:state.field14c};
     if(slot===0x2c)return createNativeAlpoDrawPoint(owner,world).setDrawRect(...args);
+    if(slot===0x1ac&&['circuswagon','circusprop','circusart','circuspump','westprop','westdoor','westposter','westpump','westhandle','westtrough','westwater','westgopher','westhummingbird','feederbird'].includes(nativeKitchenPropKind(table)))return nativeScenePropModule(nativeKitchenPropKind(table)).factory(world).invoke(owner,table,slot,...args);
     if(slot===0x1ac&&isNativeKitchenCabinetTable(table))return createNativeKitchenCabinet(world).fixRects(owner,...args); //Sprite_Cabn 4e0140
-    if(slot===0x1ac&&(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)==='window'||nativeKitchenPropKind(table)==='vaselid'||nativeKitchenPropKind(table)==='yardleaf'||nativeKitchenPropKind(table)==='yardprop'||['atmonkey','atweather','atcloudy','fcarmor','fcarm','fcknight','fcbook'].includes(nativeKitchenPropKind(table))||isNativeFootprintTable(table)))return;
+    if(slot===0x1ac&&(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)==='window'||nativeKitchenPropKind(table)==='vaselid'||nativeKitchenPropKind(table)==='yardleaf'||nativeKitchenPropKind(table)==='yardprop'||['atmonkey','atweather','atcloudy','fcarmor','fcarm','fcknight','fcbook','snowground','snowlights','snowsmoke'].includes(nativeKitchenPropKind(table))||isNativeFootprintTable(table)))return;
     if(slot===0x1ac&&nativeKitchenPropKind(table)==='sink')return createNativeKitchenProp(world,table).invoke(owner,table,slot,...args); //Kitchen Sink 10002270
     if(slot===0x1ac&&nativeKitchenPropKind(table)==='salonclosetcase')return createNativeKitchenProp(world,table).invoke(owner,table,slot,...args); //Sprite_CClo FixRects 4e61e0 (a garment taken from it)
     if(slot===0x1ac&&nativeFamilyRoomToyKind(table)==='hole')return createNativeSpriteHole(world).update(owner,...args); //49be40
@@ -97,7 +99,7 @@ export function createNativeToySceneMembership(world){
   const s=actor.execution;
   if(world.invokeNativeToyAlpoRemoved===undefined)baseScene(actor,scene,false);else if(!nil(s.field3c2c.fieldc))call('invokeNativeToyAlpoRemoved',actor,scene,first,second);
   if(nil(s.field3c24)||!s.flag3666)return;
-  const invoke=(slot,...args)=>{const table=s.field0;if(slot===0x18c&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x1a0&&world.invokeNativeToySceneVirtual===undefined&&(['pillow','post','clock','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return createNativeAlpoGrabbed(world).invoke(actor,table,slot);if(slot===0x21c&&world.invokeNativeToySceneVirtual===undefined&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s.field3c2c.fieldc;return call('invokeNativeToySceneVirtual',actor,table,slot,...args);};
+  const invoke=(slot,...args)=>{const table=s.field0;if(slot===0x18c&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s[`field${(0x3ac4+args[0]*4).toString(16)}`];if(slot===0x1a0&&world.invokeNativeToySceneVirtual===undefined&&(['wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','pillow','post','clock','brush','bowl','tbox','snkb','glmp','bask','shel','clot','treat','food','crumb','hotc','spra','mist','musicbox','seed','wcan','bfly'].includes(nativeFamilyRoomToyKind(table))||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return createNativeAlpoGrabbed(world).invoke(actor,table,slot);if(slot===0x21c&&world.invokeNativeToySceneVirtual===undefined&&(isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)))return s.field3c2c.fieldc;return call('invokeNativeToySceneVirtual',actor,table,slot,...args);};
   if(invoke(0x18c,4)!==-1||invoke(0x18c,5)!==-1)return;
   let grabbed=false;
   if(!nil(invoke(0x21c))){
@@ -114,6 +116,7 @@ export function createNativeToySceneMembership(world){
  function removedBall(actor,scene,first,second){
   const kind=nativeAdoptionBallKind(actor.execution.field0);
   if(!kind)throw new Error('Native toy removal requires a canonical Ball module table.');
+  if(kind==='snwb')return createNativeSnowball(world).removed(actor,scene);
   if(kind==='ragdoll')return createNativeToyRagdoll(world).removed(actor,scene,first,second); //Scarecrow Ragdoll and Unicorn module +200
   removed(actor,scene,first,second);
   if(kind==='yarn')for(let i=0;i<10;i++){actor.execution[`field${(0x3c74+i*8).toString(16)}`]=0;actor.execution[`field${(0x3c78+i*8).toString(16)}`]=0;}
@@ -138,7 +141,7 @@ export function createNativeToySceneMembership(world){
      s.flag3666=0;
     }
    }
-  }else if(!['brush','tbox','snkb','glmp','shel','clot','treat','food','crumb','spra','mist','musicbox','wcan','bfly'].includes(kind))throw new Error('Native Family Room removal requires a canonical toy.'); //Sprite_TBox, Sprite_Trea, Sprite_Food and Sprite_Crum keep ToySprite 4ebe10 like the brush
+  }else if(!['wwfind','tumbleweed','tortoise','balloon','cannon','confetti','stol','sled','coalbag','coal','chest','brush','tbox','snkb','glmp','shel','clot','treat','food','crumb','spra','mist','musicbox','wcan','bfly'].includes(kind))throw new Error('Native Family Room removal requires a canonical toy.'); //Sprite_TBox, Sprite_Trea, Sprite_Food and Sprite_Crum keep ToySprite 4ebe10 like the brush
   return removed(actor,scene,first,second);
  }
  return {added,removed,removedBall,removedFamily,refresh,baseScene};

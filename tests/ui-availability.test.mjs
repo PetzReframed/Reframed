@@ -3,7 +3,7 @@ import {createUiAvailability,menuControlKey,loadUiConfiguration,guardUiCommands,
 import {createBrowserApplicationMenuPlatform} from '../web/browser-application-menu-platform.js';
 import {mountNativeApplicationPage} from '../web/native-application-page.js';
 function dom(view={}){
- const doc={defaultView:{addEventListener(){},console:{error(){}},AudioContext:class{constructor(){throw Error('audio unavailable');}},...view},createElement(tag){const e={tag,ownerDocument:doc,style:{},dataset:{},children:[],listeners:{},disabled:false,hidden:false,offsetLeft:0,clientHeight:500,setAttribute(k,v){this[k]=v;},addEventListener(k,f){this.listeners[k]=f;},removeEventListener(k){delete this.listeners[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},append(...children){children.forEach(c=>this.appendChild(c));},replaceChildren(...children){this.children=[];this.append(...children);},remove(){const p=this.parentElement;if(p)p.children.splice(p.children.indexOf(this),1);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children.splice(p.children.indexOf(this),1,other);},focus(){doc.activeElement=this;},querySelector(){return this.children.find(x=>x.tag==='button'&&!x.disabled);}};return e;}};
+ const doc={addEventListener(){},removeEventListener(){},defaultView:{addEventListener(){},removeEventListener(){},console:{error(){}},AudioContext:class{constructor(){throw Error('audio unavailable');}},...view},createElement(tag){const e={tag,ownerDocument:doc,style:{},dataset:{},children:[],listeners:{},disabled:false,hidden:false,offsetLeft:0,clientHeight:500,setAttribute(k,v){this[k]=v;},addEventListener(k,f){this.listeners[k]=f;},removeEventListener(k){delete this.listeners[k];},appendChild(child){child.parentElement=this;this.children.push(child);return child;},append(...children){children.forEach(c=>this.appendChild(c));},replaceChildren(...children){this.children=[];this.append(...children);},remove(){const p=this.parentElement;if(p)p.children.splice(p.children.indexOf(this),1);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children.splice(p.children.indexOf(this),1,other);},focus(){doc.activeElement=this;},querySelector(){return this.children.find(x=>x.tag==='button'&&!x.disabled);}};return e;}};
  const root=doc.createElement('div');root.parentElement={clientHeight:500};return{doc,root};
 }
 // Every button under an element, including the Run overlay inside the game frame.
@@ -35,7 +35,7 @@ test('enabled command dispatches original ID and native-disabled command cannot 
 // Run lives in an overlay inside the game frame; the page has no title or Import pet button.
 test('page restrictions guard public toolbar methods before audio or file I/O',async()=>{
  const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet'],disabled:['toolbar.start','toolbar.save_pets','toolbar.close_game']}}),controls=buttons(root);
- assert.deepEqual(controls.map(x=>x.textContent),['Save pets','Close game','Run']);assert.equal(root.children[0].children.some(x=>x.tag==='h1'),false);
+ assert.deepEqual(controls.map(x=>x.textContent),['Save pets','Close game','Copy error report','Run']);assert.equal(controls.find(x=>x.textContent==='Copy error report').parentElement.hidden,true);assert.equal(root.children[0].children.some(x=>x.tag==='h1'),false);
  const run=controls.find(x=>x.textContent==='Run');assert.equal(run.disabled,true);assert.equal(run.hidden,false);assert.equal(run.parentElement.style.position,'absolute');assert.equal(run.parentElement.style.display,'flex');
  await session.start();await session.importPet({arrayBuffer(){assert.fail('restricted file read');}});await session.savePets();assert.equal(await session.close(),false);assert.equal(session.snapshot().phase,'idle');
 });
@@ -44,8 +44,8 @@ test('the import menu keys and the toolbar.import_pet alias all restrict page im
   const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:config});assert.equal(await session.importPet({arrayBuffer(){assert.fail('restricted file read');}}),undefined,JSON.stringify(config));
  }
 });
-test('page failure hides Run and the loading text and disables all visible toolbar actions',async()=>{
- const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet']}});await session.start();assert.equal(session.snapshot().phase,'failed');const controls=buttons(root);assert.ok(controls.every(x=>x.disabled));
+test('page failure disables game actions while retaining the error-copy action',async()=>{
+ const {root}=dom(),session=mountNativeApplicationPage(root,{uiConfiguration:{hidden:['toolbar.import_pet']}});await session.start();assert.equal(session.snapshot().phase,'failed');const controls=buttons(root);assert.ok(controls.filter(x=>x.textContent!=='Copy error report').every(x=>x.disabled));const copy=controls.find(x=>x.textContent==='Copy error report');assert.equal(copy.disabled,false);assert.equal(copy.parentElement.hidden,false);
  const run=controls.find(x=>x.textContent==='Run');assert.equal(run.hidden,true);assert.equal(session.snapshot().loading,null);assert.equal(run.parentElement.style.display,'none');
 });
 test('File > Import From gains a port-only Petz 5 Pet item that asks the page for a file',()=>{

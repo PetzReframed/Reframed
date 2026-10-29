@@ -23,3 +23,14 @@ import {createNativeMouseSpriteConstruction,NATIVE_MOUSE_SPRITE_TABLES} from '..
 test('constructed Mouse inherited grabbed placement uses real center and hold geometry with balanced scratch',()=>{
  for(const direct of[false,true]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,global663238:{field120:302},getShlGlobals:()=>({field2f8:100,field2fc:200,field300:90,field304:205})},actor=createNativeMouseSpriteConstruction(world).construct(world.allocateNativePetConstruction(0x3dd4)),s=actor.execution;Object.assign(s,{field140:0,field144:0,field148:40,field14c:60,field3310:-1,flag3bac:Number(direct),flag3bc0:0});const before=heap.diagnostics();createNativeAlpoGrabbed(world).invoke(actor,NATIVE_MOUSE_SPRITE_TABLES.root,0x1a0);assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],direct?[70,191,110,251]:[-10,21,30,81]);assert.equal(s.flag3bcc,1);assert.equal(heap.stackDiagnostics().frames,0);assert.deepEqual(heap.diagnostics(),before);if(!direct){assert.deepEqual([s.field3bc4,s.field3bc8],[20,30]);createNativeAlpoGrabbed(world).invoke(actor,NATIVE_MOUSE_SPRITE_TABLES.root,0x1a0);assert.deepEqual([s.field3bc4,s.field3bc8],[30,25]);}}
 });
+
+
+import {createNativeCaseConstruction,NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
+test('constructed Case inherited drag moves its rectangle through canonical center and hold setters',()=>{
+ for(const direct of[false,true]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,global663238:{field120:-1},getShlGlobals:()=>({field2f8:100,field2fc:200,field300:90,field304:205})},actor=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),s=actor.execution;
+ Object.assign(s,{field140:0,field144:0,field148:40,field14c:60,field3310:-1,flag3bac:Number(direct),flag3bc0:0});const before=heap.diagnostics(),api=createNativeAlpoGrabbed(world);
+ api.invoke(actor,NATIVE_CASE_TABLES.root,0x1a0);assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],direct?[80,170,120,230]:[0,0,40,60]);
+ if(!direct){api.invoke(actor,NATIVE_CASE_TABLES.root,0x1a0);assert.deepEqual([s.field140,s.field144,s.field148,s.field14c],[10,-5,50,55]);}
+ assert.equal(heap.stackDiagnostics().frames,0);assert.deepEqual(heap.diagnostics(),before);assert.throws(()=>api.invoke(actor,{...NATIVE_CASE_TABLES.root},0x1a0),/invokeUnknownNativeAlpoGrabbedVirtual/);
+ }
+});

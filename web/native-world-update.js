@@ -1,4 +1,6 @@
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {createNativeEditorUpdate} from './native-editor-update.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {createNativeNurseryLifecycle} from './native-nursery-lifecycle.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
@@ -124,6 +126,7 @@ export function createNativeWorldUpdate(shell, world) {
   function* dispatchSceneTask(receiver, slot, sprite = null) {
     object(receiver, "scene receiver");
     if (receiver.field0 === NATIVE_WORLD_SCENE_VTABLE) yield* updateScenePhaseTask(receiver, slot);
+      else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeEditorAreaTable(receiver.field0)){if(slot===8)yield* createNativeEditorUpdate(world,updateScenePhaseTask).runTask(receiver);else yield* updateScenePhaseTask(receiver,slot);}
     else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeSceneAreaTable(receiver.field0)){if(slot===8)yield* createNativeSceneAreaVirtuals(world).runUpdateTask(receiver,updateScenePhaseTask);else if(slot===0)yield* createNativeSceneAreaVirtuals(world).runClicksTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}
     else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeNurseryAreaTable(receiver.field0)){if(slot===8)yield* createNativeNurseryLifecycle(world).runUpdateTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}
     else if(sprite===null&&world.dispatchWorldSceneUpdate===undefined&&world.dispatchWorldSceneUpdateTask===undefined&&isNativeFamilyRoomAreaTable(receiver.field0)){if(slot===8)yield* createNativeFamilyRoomLifecycle(world).updateTask(receiver,updateScenePhaseTask);else yield* updateScenePhaseTask(receiver,slot);}

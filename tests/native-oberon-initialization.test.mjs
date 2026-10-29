@@ -1,3 +1,4 @@
+import {nativeSnowSceneTables,NATIVE_SNOW_SCENE_MODULE_SHA256} from '../web/native-snow-scene-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
@@ -115,10 +116,11 @@ test('translation captures CRT import while observing live source/target/count a
 });
 test('download RTTI recovers the actual shared Area owner and rejects foreign captured tables',()=>{
  const f=fixture();
- for(const [size,layout,tables] of [[0x102c,'editor',nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'})],[0xc78,'download',NATIVE_DOWNLOAD_AREA_TABLES],[0xc8c,'familyRoom',nativeFamilyRoomTables({container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256})]]){
+ for(const [size,layout,tables] of [[0xcc8,'circus',nativeCircusAreaTables({container:'Area/Circus.env',sha256:NATIVE_CIRCUS_MODULE_SHA256})],[0xcf4,'snowScene',nativeSnowSceneTables({container:'Area/Snow Scene.env',sha256:NATIVE_SNOW_SCENE_MODULE_SHA256})],[0x102c,'editor',nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'})],[0xc78,'download',NATIVE_DOWNLOAD_AREA_TABLES],[0xc8c,'familyRoom',nativeFamilyRoomTables({container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256})]]){
   const raw=f.world.allocateNativePetConstruction(size),area=createNativeAreaStorage(f.heap,raw,layout);area.field0=tables.root;area.fieldae8.field0=tables.download;
   assert.equal(f.ops.castDownload(area.fieldae8),area);assert.equal(f.heap.owner(area),raw);
   area.fieldae8.field0={address:0x123450};assert.throws(()=>f.ops.castDownload(area.fieldae8),/castUnknownNativeOberonDownloadArea/);
  }
  assert.equal(f.ops.castDownload(null),null);assert.throws(()=>f.ops.castDownload({field0:NATIVE_DOWNLOAD_AREA_TABLES.download}),/castUnknownNativeOberonDownloadArea/);
 });
+import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../web/native-circus-area-construction.js';

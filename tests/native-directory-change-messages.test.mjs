@@ -9,3 +9,16 @@ test('area enumeration reloads owner before refresh and acknowledgement',()=>{co
 test('unknown IDs and null owners do not acknowledge; duplicate IDs use first slot',()=>{const f=setup();f.api.dispatch(99);assert.equal(f.events.length,0);f.world.global6597e4=null;f.api.dispatch(1);assert.equal(f.events.length,0);f.world.global6597ec.field10=2;f.api.dispatch(2);assert.equal(f.events[0][3],0);assert.deepEqual(f.events.at(-1),['ack',101]);});
 test('breed thumbnails reload only in shell mode zero',()=>{for(const id of[4,5]){const f=setup();f.world.getShlGlobals=()=>({field274:2});f.api.dispatch(id);assert.equal(f.events.length,2);}});
 test('failed or missing refresh never acknowledges or dirties clothes prematurely',()=>{for(const missing of[true,false]){const f=setup(),failure=Object.assign(Error('refresh'),{nativeCode:9});if(missing)delete f.world.nativeApplicationMessage41d490;else f.world.nativeApplicationMessage41d490=()=>{throw failure;};assert.throws(()=>f.api.dispatch(3),missing?/global66a348/:e=>e===failure);assert.equal(f.events.length,0);assert.equal(f.heap.bytes(f.world.global66ab98,0x3cc8,1)[0],0);}});
+
+
+test('resumable refresh acknowledges only after native tail and reloads live owner',()=>{
+ const f=setup(),replacement=f.record(32),intent={kind:'write'};replacement.field4=909;
+ f.world.nativeApplicationMessage41c510Task=function*(owner,path){assert.equal(owner,f.world.global6597e4);f.events.push('begin');assert.equal(yield intent,true);f.events.push('tail');f.world.global6597e4=replacement;};
+ const task=f.api.dispatchTask(1);assert.deepEqual(task.next(),{value:intent,done:false});assert.deepEqual(f.events,['begin']);assert.deepEqual(task.next(true),{value:undefined,done:true});assert.deepEqual(f.events,['begin','tail',['ack',909]]);
+});
+test('suspended clothes refresh never publishes dirty or acknowledgement on failure',()=>{
+ for(const native of[true,false]){const f=setup(),error=Object.assign(Error('refresh failed'),native?{nativeCode:8}:{});f.world.nativeApplicationMessage41d490Task=function*(){yield {kind:'write'};};
+  const task=f.api.dispatchTask(3);assert.equal(task.next().done,false);assert.equal(f.heap.bytes(f.world.global66ab98,0x3cc8,1)[0],0);assert.throws(()=>task.throw(error),e=>e===error);assert.deepEqual(f.events,[]);assert.equal(f.heap.bytes(f.world.global66ab98,0x3cc8,1)[0],0);
+ }
+ const f=setup();f.world.nativeApplicationMessage41d490Task=function*(){yield {kind:'write'};};const task=f.api.dispatchTask(3);task.next();task.next(true);assert.equal(f.heap.bytes(f.world.global66ab98,0x3cc8,1)[0],1);assert.deepEqual(f.events,[['ack',102]]);
+});

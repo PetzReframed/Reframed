@@ -10,6 +10,7 @@ import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeBreedLoadInfo} from './native-breed-load-info.js';
 import {createNativeFilmstripLoading} from './native-filmstrip-loading.js';
+import {createNativeTextureBitmap} from './native-texture-bitmap.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeFilmstripPlayback} from './native-filmstrip-playback.js';
 import {createNativeResourceLibrary} from './native-resource-library.js';
@@ -132,10 +133,12 @@ function kitchenProps(world,kind){
  function handleVirtual(handle,slot,...args){const owner=handle instanceof Uint8Array?nativeKitchenPropView(handle,'window'):handle,table=owner.execution.field0;if(nativeKitchenPropKind(table)==='window')return createNativeKitchenWindow(world).invoke(owner,table,slot,...args);return call('invokeUnknownNativeKitchenPropVirtual',owner,table,slot,...args);}
  // Deleting bodies 10001240/10001b70: destructor, then the fixed head; bit 0 frees.
  function deleteActor(actor,flags=1){actor=prop(actor);const s=actor.execution,t=nativeKitchenPropTables(s.field0.module)[kind],local=localWorld(actor);if(nativeKitchenPropKind(s.field0)!==kind)fail('its own destructor table');
+  // Original Window1270 omits its two auxiliary handle films; Alpo4a6bf0 owns only3c24.
+  const destroyOwned=()=>{if(kind==='window')for(const key of['field3c64','field3c68']){const strip=s[key];if(!nil(strip)){createNativeTextureBitmap(world).destroy(strip,1);s[key]=null;}}createNativeAlpoDestruction(local).destroy(actor);};
   scratch(actor,264,(h,raw)=>{h.writePointer(raw,0,actor);const vb=s.field130;s.field0=t.root;s.field3430.field0=t.host;s.field364c.field0=t.sound;s['field'+(vb.field4+0x130).toString(16)].field0=t.head;const text=h.bytes(raw,4,260);
    try{if(kind==='window'){writeText(text,name(s,'Open'));writeOption(text,h.bytes(actor,0x3c60,1));}else{writeText(text,name(s,'WarmPour'));writeOption(text,h.bytes(actor,0x3c60,1));writeText(text,name(s,'ColdPour'));writeOption(text,h.bytes(actor,0x3c61,1));}}
-   catch(e){if(Number.isInteger(e?.nativeCode))createNativeAlpoDestruction(local).destroy(actor);throw e;}
-   createNativeAlpoDestruction(local).destroy(actor);});
+   catch(e){if(Number.isInteger(e?.nativeCode))destroyOwned();throw e;}
+   destroyOwned();});
   retireHead(s['field'+(SIZES[kind]-12).toString(16)]);if(Number(flags)&1)call('freeNativePetConstruction',actor);return actor;
  }
  return{construct,invoke,deleteActor,initializeWindow,initializeSink};

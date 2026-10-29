@@ -181,3 +181,8 @@ test('availability classification captures the original single virtual table loa
  Object.defineProperty(target.execution,'field0',{get(){reads++;return reads===1?{address:0x5b7e28}:{address:0x123456};}});
  assert.equal(f.api.getUniqueId(100),101);assert.equal(reads,1);
 });
+
+
+test('native snapshot reserve and screening failures unwind the live vector while host diagnostics retain it',()=>{
+ for(const where of['initial','reserve','screen','host']){const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),failure=where==='host'?Error('missing screening'):Object.assign(Error('native failure'),{nativeCode:31}),frees=[],targets=Array.from({length:21},(_,i)=>actor(i));const world={...memory.hostServices,getAlpoInitializationRegistry:()=>({actors:targets,count:21}),getReservedAlpoInitializationIds:()=>({entries:[],count:0}),allocateNativePetConstruction(n){if((where==='initial'&&n===0)||(where==='reserve'&&n===84))throw failure;return memory.hostServices.allocateNativePetConstruction(n);},freeNativePetConstruction(p){frees.push(p.length);memory.hostServices.freeNativePetConstruction(p);},isAlpoRegistryActorUnavailable(){if(where==='screen'||where==='host')throw failure;return false;}};assert.throws(()=>createNativeAlpoIdAllocation(actor(500),world).getUniqueId(100),e=>e===failure);assert.deepEqual(frees,where==='initial'?[]:where==='reserve'?[0]:where==='screen'?[0,84]:[0]);assert.equal(memory.diagnostics().heapAllocations,where==='host'?1:0);}
+});

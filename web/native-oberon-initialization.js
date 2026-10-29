@@ -1,4 +1,6 @@
+import {isNativeWildWestAreaTable} from './native-wild-west-area-construction.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
+import {isNativeCircusAreaTable} from './native-circus-area-construction.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {createNativeNurseryLifecycle} from './native-nursery-lifecycle.js';
 import {isNativeNurseryAreaTable,isNativeNurseryDownloadTable} from './native-nursery-construction.js';
@@ -23,6 +25,7 @@ import {createNativeBannerSpriteConstruction} from './native-banner-sprite-const
 import {createNativeOberonAreaLoading} from './native-oberon-area-loading.js';
 import {createNativeGotoMenu} from './native-goto-menu.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {createNativeEditorAreaLifecycle} from './native-editor-area-lifecycle.js';
 
 // Oberon::Init4ccac0..4cd195. Constructors own their member unwinds; this
 // caller frees only an unfinished root allocation. Published actors survive
@@ -78,6 +81,7 @@ export function createNativeOberonInitialization(world){
   if(isNativeNurseryAreaTable(table))return createNativeNurseryLifecycle(world).invoke(area,table,slot,...args);
   if(isNativeSceneAreaTable(table))return createNativeSceneAreaVirtuals(world).invoke(area,table,slot,...args);
   if(isNativeFamilyRoomAreaTable(table))return createNativeFamilyRoomLifecycle(world).invoke(area,table,slot,...args);
+  if(isNativeEditorAreaTable(table))return createNativeEditorAreaLifecycle(world).invoke(area,table,slot,...args);
   if([NATIVE_AREA_TABLES.root,NATIVE_AREA_TABLES.crib,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(table)||isNativeAdoptionAreaTable(table))return createNativeAdoptionAreaLifecycle(world).invoke(area,table,slot,...args);
   return call('invokeUnknownNativeOberonAreaVirtual',area,table,slot,...args);
  }
@@ -127,10 +131,10 @@ export function createNativeOberonInitialization(world){
   const heap=nativeRuntimeMemoryFor(download);
   if(heap&&isNativeDownloadAreaDownloadTable(download.field0)){
    const owner=heap.owner(download),offset=heap.bytes(download).byteOffset-owner.byteOffset;
-   const layout=isNativeNurseryDownloadTable(download.field0)&&owner.length===0xc84?'nursery':({[0xc78]:'download',[0xc84]:'adoption',[0xc8c]:download.field0?.module?.container==='Area/Haunted Mansion.env'?'hauntedMansion':'familyRoom',[0xcc0]:'kitchen',[0xcb4]:'arabia',[0xd00]:'backYard',[0xca0]:download.field0?.module?.container==='Area/Salon.env'?'salon':'asianTemple',[0xca8]:'fantasyCastle',[0xcac]:'southSeas',[0x102c]:'editor'})[owner.length];
+   const layout=isNativeNurseryDownloadTable(download.field0)&&owner.length===0xc84?'nursery':({[0xc78]:'download',[0xc84]:'adoption',[0xc8c]:download.field0?.module?.container==='Area/Haunted Mansion.env'?'hauntedMansion':'familyRoom',[0xcc0]:'kitchen',[0xcb4]:'arabia',[0xd00]:'backYard',[0xca0]:download.field0?.module?.container==='Area/Salon.env'?'salon':'asianTemple',[0xca8]:'fantasyCastle',[0xcac]:'southSeas',[0xcf4]:'snowScene',[0xcc8]:'circus',[0xcb0]:'wildWest',[0x102c]:'editor'})[owner.length];
    if(offset===0xae8&&layout){
     const area=createNativeAreaStorage(heap,owner,layout),table=area.field0;
-    if((layout==='download'&&table===NATIVE_DOWNLOAD_AREA_TABLES.root)||(layout==='adoption'&&isNativeAdoptionAreaTable(table))||(layout==='familyRoom'&&isNativeFamilyRoomAreaTable(table))||(layout==='nursery'&&isNativeNurseryAreaTable(table))||((layout==='kitchen'||layout==='arabia'||layout==='backYard'||layout==='asianTemple'||layout==='fantasyCastle'||layout==='salon'||layout==='hauntedMansion'||layout==='southSeas')&&isNativeSceneAreaTable(table))||(layout==='editor'&&isNativeEditorAreaTable(table)))return area;
+    if((layout==='download'&&table===NATIVE_DOWNLOAD_AREA_TABLES.root)||(layout==='adoption'&&isNativeAdoptionAreaTable(table))||(layout==='familyRoom'&&isNativeFamilyRoomAreaTable(table))||(layout==='nursery'&&isNativeNurseryAreaTable(table))||((layout==='kitchen'||layout==='arabia'||layout==='backYard'||layout==='asianTemple'||layout==='fantasyCastle'||layout==='salon'||layout==='hauntedMansion'||layout==='southSeas'||layout==='snowScene')&&isNativeSceneAreaTable(table))||(layout==='circus'&&isNativeCircusAreaTable(table))||(layout==='wildWest'&&isNativeWildWestAreaTable(table))||(layout==='editor'&&isNativeEditorAreaTable(table)))return area;
    }
   }
   return call('castUnknownNativeOberonDownloadArea',download,'XDownload','Area');

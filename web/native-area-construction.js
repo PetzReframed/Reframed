@@ -37,7 +37,7 @@ const key = n => `field${n.toString(16)}`;
 const views = new WeakMap();
 export function createNativeAreaStorage(memory, allocation, layout = 'area') {
   if (views.has(allocation)) return views.get(allocation);
-  const layouts = { area: [0xaf4, 0xae8], download: [0xc78, 0xc6c], adoption: [0xc84, 0xc78], nursery: [0xc84, 0xc78], kitchen: [0xcc0, 0xcb4], arabia: [0xcb4, 0xca8], backYard: [0xd00, 0xcf4], asianTemple: [0xca0, 0xc94], fantasyCastle: [0xca8, 0xc9c], salon: [0xca0, 0xc94], beach: [0xcb4, 0xca8], southSeas: [0xcac, 0xca0], hauntedMansion: [0xc8c, 0xc80], familyRoom: [0xc8c, 0xc80], screenSaver: [0xb34, 0xb28], transitory: [0xb08, 0xafc], editor: [0x102c, 0x1020] };
+  const layouts = { area: [0xaf4, 0xae8], download: [0xc78, 0xc6c], adoption: [0xc84, 0xc78], nursery: [0xc84, 0xc78], kitchen: [0xcc0, 0xcb4], arabia: [0xcb4, 0xca8], backYard: [0xd00, 0xcf4], asianTemple: [0xca0, 0xc94], fantasyCastle: [0xca8, 0xc9c], salon: [0xca0, 0xc94], beach: [0xcb4, 0xca8], southSeas: [0xcac, 0xca0], snowScene: [0xcf4, 0xce8], circus: [0xcc8, 0xcbc], wildWest: [0xcb0, 0xca4], hauntedMansion: [0xc8c, 0xc80], familyRoom: [0xc8c, 0xc80], screenSaver: [0xb34, 0xb28], transitory: [0xb08, 0xafc], editor: [0x102c, 0x1020] };
   const selected = layouts[layout];
   if (!selected || memory.bytes(allocation).length !== selected[0]) fail('actual allocation for explicit Area layout');
   const [length, head] = selected;
@@ -48,7 +48,7 @@ export function createNativeAreaStorage(memory, allocation, layout = 'area') {
     embed(area, key(offset), backing.subarray(offset, offset + length));
   }
   embed(area, key(head), record(head, 12));
-  if (['download', 'adoption', 'nursery', 'kitchen', 'arabia', 'backYard', 'asianTemple', 'fantasyCastle', 'salon', 'beach', 'southSeas', 'hauntedMansion', 'familyRoom', 'editor'].includes(layout)) {
+  if (['download', 'adoption', 'nursery', 'kitchen', 'arabia', 'backYard', 'asianTemple', 'fantasyCastle', 'salon', 'beach', 'southSeas', 'snowScene', 'circus', 'wildWest', 'hauntedMansion', 'familyRoom', 'editor'].includes(layout)) {
     for (const offset of [0xae8, 0xaec, 0xb08, 0xb0c, 0xb10, 0xc18, 0xc1c, 0xc28]) pointers.add(offset);
     embed(area, 'fieldae8', record(0xae8, 0x130));
     embed(area.fieldae8, 'field2c', backing.subarray(0xb14, 0xc18));
@@ -60,6 +60,7 @@ export function createNativeAreaStorage(memory, allocation, layout = 'area') {
   }
   if(layout==='adoption')pointers.add(0xc74);
   if(layout==='nursery')for(const offset of [0xc6c,0xc70])pointers.add(offset);
+  if(layout==='editor')for(const offset of [0xcf0,0xf24])pointers.add(offset); // Editor.env 1000c510: owned Horizon and drawing port
   if(layout==='familyRoom')for(const offset of [0xc74,0xc78,0xc7c])pointers.add(offset);
   if(layout==='kitchen')for(let offset=0xc6c;offset<=0xc90;offset+=4)pointers.add(offset); // Kitchen.env 10002310: cabinets, sink, windows, handles
   if(layout==='arabia'){for(const offset of [0xc6c,0xc70,0xc74,0xc78,0xc88,0xc8c,0xc90,0xc94,0xc98,0xc9c,0xca0,0xca4])pointers.add(offset);embed(area,'fieldc6c',record(0xc6c,16));embed(area,'fieldc98',record(0xc98,16));} // Arabia.env 10001110: host and toy XTSmartPtr links, four vase lids
@@ -70,6 +71,9 @@ export function createNativeAreaStorage(memory, allocation, layout = 'area') {
   if(layout==='beach'){for(const offset of [0xc6c,0xc70,0xc74,0xc78,0xc94,0xc98,0xc9c,0xca0,0xca4])pointers.add(offset);embed(area,'fieldc6c',record(0xc6c,16));} // Beach.env 10002660: themed toy XTSmartPtr link, clouds, plane, wave, Hermit Crab
   if(layout==='hauntedMansion')for(const offset of [0xc6c,0xc70,0xc74,0xc78])pointers.add(offset); // Haunted Mansion.env 10003210: the clock, the bat, the eyes, the hourly toy
   if(layout==='southSeas'){for(const offset of [0xc6c,0xc70,0xc74,0xc78,0xc8c,0xc90,0xc94,0xc98,0xc9c])pointers.add(offset);embed(area,'fieldc6c',record(0xc6c,16));embed(area,'fieldc90',record(0xc90,16));} // South Seas.env 10001550: host and themed toy XTSmartPtr links, the ship
+  if(layout==='snowScene'){for(const offset of [0xae4,0xc6c,0xc70,0xc74,0xc78,0xcb0,0xcb4,0xcb8,0xce0,0xce4])pointers.add(offset);embed(area,'fieldc6c',record(0xc6c,16));} // Snow Scene.env 10002360: host link, current pet, utilities, Snow, Smoke and lights; cc0..cdc remain scalar cooldowns
+  if(layout==='circus'){for(const offset of [0xc6c,0xc70,0xc74,0xc78])pointers.add(offset);for(let offset=0xc88;offset<=0xcb8;offset+=4)pointers.add(offset);embed(area,'fieldc6c',record(0xc6c,16));} // Circus.env 10002de0: host reference, machine, band and shelves
+  if(layout==='wildWest'){for(const offset of [0xc6c,0xc70,0xc74,0xc78,0xc88,0xc8c,0xc90,0xc94,0xc98,0xc9c,0xca0])pointers.add(offset);embed(area,'fieldc6c',record(0xc6c,16));} // Wild West.env4990/4bb0: host link, temporary props and owned minigame
   views.set(allocation, area); return area;
 }
 function vector(owner, offset) {

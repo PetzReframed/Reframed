@@ -74,9 +74,30 @@ export function createNativeAboutDialogs(world){
  function aboutText(area,name,out,size){
   const t=area.field0;
   if(t===NATIVE_AREA_TABLES.root||t===NATIVE_AREA_TABLES.crib)return 0; //Area 4aee40: xor eax,eax; ret 0xc
-  if(isNativeEditorAreaTable(t))fail('Area_Editor::LoadAreaAboutText (Editor.env 10011ec0)');
+  if(isNativeEditorAreaTable(t))return loadEditorAreaAboutText(area,name,out,size);
   if(t===NATIVE_DOWNLOAD_AREA_TABLES.root||isNativeAdoptionAreaTable(t)||isNativeFamilyRoomAreaTable(t)||isNativeNurseryAreaTable(t)||isNativeSceneAreaTable(t))return loadAreaAboutText(area,out,size);
   return call('invokeNativeGotoAreaVirtual',area,t,0xa0,name,out,size);
+ }
+ // Editor.env10011ec0..10011f96 delegates for the editor itself; a custom
+ // playscene (mode22) formats the author and appends its saved description.
+ // The temporary CString reuses the caller's unused name argument slot.
+ function loadEditorAreaAboutText(area,name,out,size){
+  if(area.fielddd4!==22)return loadAreaAboutText(area,out,size);
+  const h=heap();
+  const allocate=n=>{const p=call('allocateNativePetConstruction',Math.max(n>>>0,1));if(!nil(p)){bytes(p).fill(0);return p;}const error=call('getRawMemoryErrorState');error.parameter=String(n|0);error.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native Editor About CString allocation failed.'),{nativeCode:error.code});};
+  let temporary=allocate(1),owned=true;
+  try{
+   // mystring::Load491410 owns a separate0x204 automatic frame.
+   frame('getNativeEditorStringLoadStackBytes',0x204,(raw,m)=>{
+    const buffer=m.bytes(raw,4,512),count=call('loadStringA',shell().field518,0x204f,buffer,512);new DataView(m.bytes(raw).buffer,m.bytes(raw).byteOffset,4).setInt32(0,count,true);
+    if(count>0){const fresh=allocate(length(buffer)+1),source=buffer.subarray(0,length(buffer)+1);bytes(fresh).set(source);const old=temporary;if(!nil(old))call('freeNativePetConstruction',old);temporary=fresh;}
+   });
+   const author=h.readPointer(area,0xcac);call('sprintf',out,bytes(temporary),bytes(author));
+   const description=bytes(h.readPointer(area,0xca8)),limit=((size|0)-5)>>>0,destination=bytes(out),offset=length(destination),count=Math.min(limit,length(description));
+   if(offset+count>=destination.length)fail('Editor strncat destination bounds');
+   destination.set(description.subarray(0,count),offset);destination[offset+count]=0;
+   const final=temporary;owned=false;if(!nil(final))call('freeNativePetConstruction',final);return out;
+  }catch(error){if(Number.isInteger(error?.nativeCode)&&owned&&!nil(temporary))call('freeNativePetConstruction',temporary);throw error;}
  }
  // DownloadArea::LoadAreaAboutText 4b09b0: the module's TXT "About_<stem>" lists
  // string ids; each LoadStringA(Shell +518, id, cursor, 0x800) is followed by CR LF,
@@ -143,7 +164,7 @@ export function createNativeAboutDialogs(world){
  return{
   about:()=>open(0x81,NATIVE_ABOUT_DIALOG),
   aboutArea:()=>open(0xbe,NATIVE_ABOUT_AREA_DIALOG),
-  aboutProcedure,areaProcedure,loadAreaAboutText,
+  aboutProcedure,areaProcedure,loadAreaAboutText,loadEditorAreaAboutText,
   resolve:entry=>procedures.get(entry)??null,
  };
 }

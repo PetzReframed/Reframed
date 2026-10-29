@@ -84,7 +84,8 @@ class TestStore:
 
 class ServerTests(unittest.TestCase):
     def test_native_startup_import_dependencies_are_served(self):
-        pending = ["/app.js", "/native-application-page.js", "/browser-native-application-worker.js", "/native-enchanted-box-resources.js", "/native-nursery-resources.js", "/native-lnz-materialized-writing.js", "/native-lnz-materialized-sections.js", "/native-lnz-text-output.js", "/native-lnz-clothing-writing.js", "/native-lnz-fur-writing.js", "/tests/native-two-pet-persistence-fixture.js", "/native-ballz-bitmap-rendering.js", "/native-surface-dib-export.js", "/browser-native-application.js", "/native-application-loader.js", "/native-pet-bootstrap.js", "/native-breed-construction.js", "/native-shell-construction.js",
+        staged_wild_west = ["/native-wild-west-area-lifecycle.js", "/native-wild-west-host.js", "/native-wild-west-gopher.js"]
+        pending = ["/native-circus-room-contents.js", "/native-circus-host.js", "/app.js", "/native-application-page.js", "/browser-native-application-worker.js", "/native-enchanted-box-resources.js", "/native-nursery-resources.js", "/native-lnz-materialized-writing.js", "/native-lnz-materialized-sections.js", "/native-lnz-text-output.js", "/native-lnz-clothing-writing.js", "/native-lnz-fur-writing.js", "/tests/native-two-pet-persistence-fixture.js", "/native-ballz-bitmap-rendering.js", "/native-surface-dib-export.js", "/browser-native-application.js", "/native-application-loader.js", "/native-pet-bootstrap.js", "/native-breed-construction.js", "/native-shell-construction.js",
                    "/native-area-construction.js", "/native-cursor-construction.js", "/native-petz-info-owned-destruction.js",
                    "/native-lnz-destruction.js", "/native-shell-timer.js", "/native-application-construction.js", "/native-breed-load-info.js",
                    "/native-banner-crt.js", "/native-adoption-resources.js",
@@ -92,10 +93,11 @@ class ServerTests(unittest.TestCase):
                    "/native-adoption-area-initialization.js", "/native-toy-resources.js", "/browser-surface-platform.js",
                    "/browser-message-platform.js", "/browser-native-runtime-loop.js", "/browser-palette-platform.js", "/native-display-surface.js",
                    "/native-starter-toy-factory.js", "/native-download-registry.js", "/native-download-loading.js", "/native-toy-spawn.js", "/native-toy-module-event-sound.js",
-                   "/native-pet-registry-loading.js", "/native-family-room-resources.js",
+                   "/native-pet-registry-loading.js", "/native-pet-v2-validation.js", "/native-pet-v2-conversion.js", "/native-family-room-resources.js",
                    "/native-family-room-construction.js", "/native-family-room-initialization.js",
                    "/native-family-room-toy-resources.js",
-                   "/native-case-construction.js", "/native-case-resources.js",
+                   "/native-circus-resources.js", "/native-wild-west-resources.js", "/native-wild-west-props.js", "/native-wild-west-poster.js", "/native-wild-west-hummingbird.js", "/native-wild-west-area-initialization.js", "/native-wild-west-area-destruction.js", "/native-wild-west-room-contents.js", "/native-circus-area-initialization.js", "/native-circus-area-lifecycle.js", "/native-circus-props.js",
+                   *staged_wild_west, "/native-case-construction.js", "/native-case-resources.js",
                    "/native-case-skin-loading.js", "/native-case-skin-frames.js",
                    "/native-case-startup.js", "/native-case-toy-resources.js", "/native-case-toy-factory.js",
                    "/native-family-room-picture-frame.js", "/native-family-room-toy-factory.js",
@@ -183,6 +185,25 @@ class ServerTests(unittest.TestCase):
             return urlopen(request, timeout=5)
         except HTTPError as response:
             return response
+
+    def test_editable_help_content_routes(self):
+        with self.fetch("/content/help-menu.json") as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(json.load(response)["version"], 1)
+            self.assertEqual(response.headers["Cache-Control"], "no-store")
+        with tempfile.TemporaryDirectory() as directory, patch("petz.server.WEB_ROOT", Path(directory)):
+            content = Path(directory) / "content"
+            content.mkdir()
+            page = content / "extra-guide.md"
+            for text in ("# First revision", "# Edited without a server restart"):
+                page.write_text(text, encoding="utf-8")
+                with self.fetch("/content/extra-guide.md") as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.read().decode(), text)
+                    self.assertIn("text/markdown", response.headers["Content-Type"])
+            for path in ("/content/missing.md", "/content/../outside.md", "/content/%2e%2e/outside.md", "/content/private.json"):
+                with self.fetch(path) as response:
+                    self.assertEqual(response.status, 404, path)
 
     def test_health(self):
         with self.fetch("/api/health") as response:

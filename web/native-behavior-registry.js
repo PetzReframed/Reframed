@@ -1,3 +1,6 @@
+import {createNativeSledBehaviorRegistration,isNativeSledBehaviorTable} from './native-sled-behavior-registration.js';
+import {createNativeSnowballGoal,isNativeSnowballGoalTable} from './native-snowball-goal.js';
+import {createNativeSnowSceneBehaviorRegistration,isNativeSnowSceneBehaviorTable} from './native-snow-scene-behavior-registration.js';
 import {isNativeEnchantedBoxBehaviorTable,createNativeEnchantedBoxBehaviorRegistration} from './native-enchanted-box-behavior-registration.js';
 import {isNativeFamilyRoomBehaviorTable,createNativeFamilyRoomBehaviorRegistration} from './native-family-room-behavior-registration.js';
 import {isNativePlushBehaviorTable,createNativePlushBehavior} from './native-plush-behavior.js';
@@ -156,6 +159,9 @@ export function clearNativeBehaviorRegistries(world) {
       else if (isNativeFamilyRoomBehaviorTable(entry.field0) && world.callNativeBehaviorDescriptorVirtual === undefined) createNativeFamilyRoomBehaviorRegistration(world).invoke(entry, 0, 1);
       else if(isNativePlushBehaviorTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativePlushBehavior(world).invoke(entry,0,1);
       else if(isNativeMusicBoxBehaviorTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativeMusicBoxBehavior(world).invoke(entry,0,1);
+      else if(isNativeSledBehaviorTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativeSledBehaviorRegistration(world).invoke(entry,0,1);
+      else if(isNativeSnowballGoalTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativeSnowballGoal(world).invoke(entry,0,1);
+      else if(isNativeSnowSceneBehaviorTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativeSnowSceneBehaviorRegistration(world).invoke(entry,0,1);
       else if(isNativeBackYardBehaviorTable(entry.field0)&&world.callNativeBehaviorDescriptorVirtual===undefined)createNativeBackYardBehavior(world).invoke(entry,0,1); //Back Yard 100011a0
       else if (!known.has(entry.field0?.address)) { if (world.callNativeBehaviorDescriptorVirtual === undefined) fail(`callNativeBehaviorDescriptorVirtual (${kind}[${i}], table ${entry.field0?.address?.toString(16) ?? (entry.field0?.module ? entry.field0.module.container + ':' + entry.field0.rva?.toString(16) : String(entry.field0))}, receiver ${entry?.constructor?.name ?? typeof entry})`); call(world, "callNativeBehaviorDescriptorVirtual", entry, 0, 1); }
       else {

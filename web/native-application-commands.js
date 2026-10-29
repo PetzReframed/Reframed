@@ -1,3 +1,5 @@
+import {createNativeIndependenceCommand} from './native-independence-command.js';
+import {createNativeBirthCommand} from './native-birth-command.js';
 import {createNativeApplicationPopup} from './native-application-popup.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
@@ -76,8 +78,8 @@ export function createNativeApplicationCommands(world){
      case 6:if(world.invokeNativeApplicationCommand===undefined)yield* createNativeWarningMessage(world).engineError();else invoke(0x4011e0);break;
      case 7:if(world.invokeNativeApplicationCommand===undefined)yield* createNativeWarningMessage(world).engineWarning(0);else invoke(0x401a80,0);break;
      case 8:case 9:invoke(0x405b70,app,bytes.subarray(offset,offset+20));break;
-     case 10:invoke(0x4129f0,argument(8));break;
-     case 11:invoke(0x411770,argument(8));break;
+     case 10:if(world.invokeNativeApplicationCommand===undefined)yield* createNativeBirthCommand(world).runTask(argument(8));else invoke(0x4129f0,argument(8));break;
+     case 11:if(world.invokeNativeApplicationCommand===undefined)yield* createNativeIndependenceCommand(world).runTask(argument(8));else invoke(0x411770,argument(8));break;
      case 12:invoke(0x40a750,argument(8));break;
      case 13:{
       const resource=argument(12);local={field0:commandReferenceTable,fieldc:null};local.field4=local;local.field8=local;stage=1;
@@ -96,7 +98,7 @@ export function createNativeApplicationCommands(world){
    stage=-1;if(!nil(snapshot))call('freeNativePetConstruction',snapshot);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(stage===1||stage===2)links.destroy(local,0);if(stage>=0&&!nil(snapshot))call('freeNativePetConstruction',snapshot);}throw error;}
  }
- // Only Exit can suspend. Its native heap snapshot remains owned until the
+ // Modal commands, durable saves and Exit retain the native heap snapshot until the
  // remaining command iteration finishes or receives the original failure.
  function processNativeApplicationCommands402fb0(app){
   if(pendingCloseBatches.has(app))fail('completed pending Exit command continuation');

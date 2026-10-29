@@ -34,8 +34,11 @@ export function createBrowserNativePopupPlatform(world,{resources,container,send
   send(entry.hwnd,0x11f,0xffff0000,0);
   if(row){if(typeof world.postMessageA!=='function')throw Error('Browser native popup requires postMessageA.');world.postMessageA(entry.hwnd,0x111,row.id,0);}
  }
- function panelAt(x,y){const panel=doc.createElement('div');panel.setAttribute('role','menu');panel.dataset.nativePopup='true';Object.assign(panel.style,{position:'absolute',left:`${x}px`,top:`${y}px`,zIndex:'1000',display:'flex',flexDirection:'column',maxHeight:'80vh',overflow:'auto',minWidth:'160px',background:'ButtonFace',color:'ButtonText',padding:'3px',border:'1px solid ButtonShadow'});return panel;}
- function rowButton(row){const button=doc.createElement('button');button.type='button';button.setAttribute('role','menuitem');button.textContent=label(row.text);button.disabled=Boolean(row.state&3);Object.assign(button.style,{textAlign:'left',font:'12px Tahoma, sans-serif',padding:'5px 10px'});return button;}
+ function panelAt(x,y){const panel=doc.createElement('div');panel.setAttribute('role','menu');panel.dataset.nativePopup='true';Object.assign(panel.style,{position:'absolute',left:`${x}px`,top:`${y}px`,zIndex:'1000',display:'flex',flexDirection:'column',boxSizing:'border-box',maxHeight:`${container.clientHeight}px`,maxWidth:`${container.clientWidth}px`,overflow:'auto',minWidth:`${Math.min(160,container.clientWidth)}px`,background:'ButtonFace',color:'ButtonText',padding:'3px',border:'1px solid ButtonShadow'});return panel;}
+ // Measure after insertion: popups stay inside the native desktop even when
+ // the browser is taller, and long lists scroll without compressing their rows.
+ function fit(panel,x,y){panel.style.left=`${Math.max(0,Math.min(x,container.clientWidth-panel.offsetWidth))}px`;panel.style.top=`${Math.max(0,Math.min(y,container.clientHeight-panel.offsetHeight))}px`;}
+ function rowButton(row){const button=doc.createElement('button');button.type='button';button.setAttribute('role','menuitem');button.textContent=label(row.text);button.disabled=Boolean(row.state&3);Object.assign(button.style,{flexShrink:'0',textAlign:'left',font:'12px Tahoma, sans-serif',padding:'5px 10px'});return button;}
  function show(menu,flags,x,y,reserved,hwnd,rect){
   if(flags!==0||reserved!==0||rect!==0)throw Error('Browser native popup requires recovered zero popup flags.');
   if(active)return 1;
@@ -44,8 +47,8 @@ export function createBrowserNativePopupPlatform(world,{resources,container,send
   const panel=panelAt(x,y);
   const outside=e=>{if(!panel.contains(e.target))finish();},key=e=>{if(e.key==='Escape'){e.preventDefault();finish();}};
   active={panel,rows,hwnd,outside,key};
-  rows.forEach((row,index)=>{if(row.type&0x800){panel.appendChild(doc.createElement('hr'));return;}const button=rowButton(row);button.dataset.commandId=String(row.id);button.addEventListener('click',()=>finish(index));panel.appendChild(button);});
-  container.appendChild(panel);doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);panel.querySelector('button:not(:disabled)')?.focus();return 1;
+  rows.forEach((row,index)=>{if(row.type&0x800){const separator=doc.createElement('hr');separator.style.flexShrink='0';panel.appendChild(separator);return;}const button=rowButton(row);button.dataset.commandId=String(row.id);button.addEventListener('click',()=>finish(index));panel.appendChild(button);});
+  container.appendChild(panel);fit(panel,x,y);doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);panel.querySelector('button:not(:disabled)')?.focus();return 1;
  }
  function trackPopupMenu(menu,flags,x,y,reserved,hwnd,rect){
   if(flags!==0||reserved!==0||rect!==0)throw Error('Browser TrackPopupMenu requires the recovered zero flags, reserved word and rectangle.');
@@ -58,16 +61,16 @@ export function createBrowserNativePopupPlatform(world,{resources,container,send
   const entry={track:true,panel,hwnd,outside,key};active=entry;
   function fill(parent,items){
    items.forEach((row,index)=>{
-    if(row.type&0x800){parent.appendChild(doc.createElement('hr'));return;}
+    if(row.type&0x800){const separator=doc.createElement('hr');separator.style.flexShrink='0';parent.appendChild(separator);return;}
     const button=rowButton(row);
     if(row.children){button.setAttribute('aria-haspopup','menu');button.dataset.nativeSubmenu=label(row.text);
-     button.addEventListener('click',()=>{if(button.disabled||active!==entry)return;send(hwnd,0x117,row.children,index);const child=doc.createElement('div');child.setAttribute('role','menu');Object.assign(child.style,{display:'flex',flexDirection:'column',paddingLeft:'12px'});fill(child,resources.menuItems(row.children));button.replaceWith(child);child.querySelector('button:not(:disabled)')?.focus();});}
+     button.addEventListener('click',()=>{if(button.disabled||active!==entry)return;send(hwnd,0x117,row.children,index);const child=doc.createElement('div');child.setAttribute('role','menu');Object.assign(child.style,{display:'flex',flexDirection:'column',flexShrink:'0',paddingLeft:'12px'});fill(child,resources.menuItems(row.children));button.replaceWith(child);fit(panel,x,y);child.querySelector('button:not(:disabled)')?.focus();});}
     else{button.dataset.commandId=String(row.id);button.addEventListener('click',()=>{if(active===entry)finish(row);});}
     parent.appendChild(button);
    });
   }
   fill(panel,rows);
-  container.appendChild(panel);doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);panel.querySelector('button:not(:disabled)')?.focus();return 1;
+  container.appendChild(panel);fit(panel,x,y);doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);panel.querySelector('button:not(:disabled)')?.focus();return 1;
  }
  return{cancel:()=>finish(),diagnostics:()=>({open:active!==null}),hostServices:{showNativeBrowserPopup407cc0:(_owner,...args)=>show(...args),trackPopupMenu}};
 }

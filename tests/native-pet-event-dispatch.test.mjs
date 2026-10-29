@@ -8,6 +8,68 @@ import {NATIVE_AREA_TABLES} from '../web/native-area-construction.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeNullSprite:()=>null},actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');actor.execution.field0={address:0x5b88c0};actor.execution.field3b64={field0:NATIVE_AREA_TABLES.root};const vector=actor.execution.field4b48;vector.field0=world.allocateNativePetConstruction(1);vector.field4=0;vector.field8=0;const raw=world.allocateNativePetConstruction(16),views=createNativeHeapRecordViews(heap,raw);for(const n of[0,4,8,12])views.pointers.add(n);const head=views.record(0,16);head.field0={address:0x5a76ac};head.field4=head;head.field8=head;const target={field130:{field4:0},head};world.resolveReferenceLinkHead=t=>t.head;return{heap,world,actor,vector,target,head,api:createNativePetEventInsertion(world)};}
 function ring(h){let n=0;for(let r=h.field4;r!==h;r=r.field4){assert.equal(r.field4.field8,r);assert.ok(++n<25);}return n;}
 
+function burstFixture({fear=0,distance=100,species=2,bark=0,dependent=-1}={}){
+ const f=fixture(),calls=[],goals=[],event={field4:9,field8:{fieldc:f.target},field18:{fieldc:f.target}};
+ f.actor.execution.field4900=dependent;f.actor.execution.field3e04=50;f.actor.execution.field3d50={field0:{address:0x5bf1ec}};
+ f.world.getNativePetBurstReactionStackBytes=n=>{assert.equal(n,0x288);return new Uint8Array(n).fill(0xa5);};
+ f.world.invokeNativePetEventDispatchVirtual=(actor,table,slot,...args)=>{calls.push([slot,...args]);if(slot===0x414){assert.deepEqual(args,[f.actor,13]);return 37;}if(slot===0x2b8)return args[0]===37?fear:bark;if(slot===0x314){assert.equal(args[0],event.field8.fieldc);return distance;}if(slot===0x18c){assert.deepEqual(args,[1]);return species;}throw Error('Unexpected burst virtual '+slot.toString(16));};
+ f.world.invokeNativePetUpdateGoalManagerVirtual=(actor,manager,table,slot,g)=>{assert.equal(slot,0x10);goals.push([g.field4,g.field38,g.field28,g.field2c,g.field30]);assert.equal(g.field14,[92,81].includes(g.field4)?f.target:null);assert.equal(g.field24,g.field4===92?f.target:null);assert.equal(ring(f.head),g.field4===92?2:g.field4===81?1:0);};
+ return{...f,calls,goals,event,dispatch:createNativePetEventDispatch(f.world)};
+}
+
+test('burst reaction selects fear, close startle, dog bark and cat retreat with exact native priorities',()=>{
+ for(const [input,expected]of[[{fear:257},[46,99,-1,-1,-1]],[{distance:99},[92,100,510,0,-1]],[{species:1,bark:1},[24,98,502,0,0]],[{species:0},[81,98,0,-1,-1]]]){
+  const f=burstFixture(input);f.dispatch.burstReaction(f.actor,f.event,7);assert.deepEqual(f.goals,[expected]);assert.equal(ring(f.head),0);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+ }
+});
+
+test('burst gates use low-byte chance, signed distance boundary and the dependent WORD',()=>{
+ for(const input of[{fear:256},{fear:1,dependent:0},{species:1,bark:0},{species:1,bark:1,dependent:0},{species:0,dependent:65534}]){
+  const f=burstFixture(input);f.dispatch.burstReaction(f.actor,f.event,100);assert.deepEqual(f.goals,[]);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+ const near=burstFixture({fear:1,dependent:0,distance:99});near.dispatch.burstReaction(near.actor,near.event,100);assert.deepEqual(near.goals,[[92,100,510,0,-1]]);
+ const wrapped=burstFixture({fear:1,dependent:0x1ffff});wrapped.dispatch.burstReaction(wrapped.actor,wrapped.event,100);assert.deepEqual(wrapped.goals,[[46,99,-1,-1,-1]]);
+});
+
+test('burst chance keeps the captured table and reads live dependent status after the callback',()=>{
+ const f=burstFixture(),original=f.actor.execution.field0,replacement={address:0x5b7e28};
+ f.world.invokeNativePetEventDispatchVirtual=(actor,table,slot,...args)=>{if(slot===0x414){assert.equal(table,original);f.actor.execution.field0=replacement;return 91;}assert.equal(slot,0x2b8);assert.equal(table,original);assert.deepEqual(args,[91]);f.actor.execution.field4900=-1;return 1;};
+ f.dispatch.burstReaction(f.actor,f.event,0);assert.deepEqual(f.goals,[[46,99,-1,-1,-1]]);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('burst argument construction reloads the first target after obtaining the null second target',()=>{
+ const f=burstFixture({species:0});f.event.field8.fieldc=null;
+ f.world.getNativeNullSprite=()=>{f.event.field8.fieldc=f.target;return null;};
+ f.dispatch.burstReaction(f.actor,f.event,100);assert.deepEqual(f.goals,[[81,98,0,-1,-1]]);assert.equal(ring(f.head),0);
+});
+
+test('burst distance captures its virtual table before reading the event target',()=>{
+ const f=burstFixture({distance:99}),original=f.actor.execution.field0,replacement={address:0x5b7e28},virtual=f.world.invokeNativePetEventDispatchVirtual;let checked=false;
+ Object.defineProperty(f.event.field8,'fieldc',{get(){f.actor.execution.field0=replacement;return f.target;}});
+ f.world.invokeNativePetEventDispatchVirtual=(a,t,s,...args)=>{if(s===0x314){assert.equal(t,original);assert.equal(args[0],f.target);checked=true;return 99;}return virtual(a,t,s,...args);};
+ f.dispatch.burstReaction(f.actor,f.event,100);assert.equal(checked,true);assert.deepEqual(f.goals,[[92,100,510,0,-1]]);assert.equal(ring(f.head),0);
+});
+
+test('burst goal insertion retains actual frame and target references across a continuation',()=>{
+ const f=burstFixture({distance:99}),check=f.world.invokeNativePetUpdateGoalManagerVirtual;
+ f.world.invokeNativePetUpdateGoalManagerVirtual=function*(...args){check(...args);yield {kind:'burst-goal-test'};assert.equal(ring(f.head),2);};
+ const task=f.dispatch.burstReactionTask(f.actor,f.event,100);assert.deepEqual(task.next(),{value:{kind:'burst-goal-test'},done:false});assert.deepEqual(f.heap.stackDiagnostics(),{frames:1,bytes:0x288});assert.equal(ring(f.head),2);assert.equal(task.next().done,true);assert.equal(ring(f.head),0);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('burst native insertion errors unwind references while host diagnostics preserve the reached prefix',()=>{
+ for(const native of[true,false]){const f=burstFixture({distance:99}),error=Object.assign(Error('burst insertion'),native?{nativeCode:6}:{});
+  f.world.invokeNativePetUpdateGoalManagerVirtual=()=>{assert.equal(ring(f.head),2);throw error;};assert.throws(()=>f.dispatch.burstReaction(f.actor,f.event,100),e=>e===error);assert.equal(ring(f.head),native?0:2);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);
+ }
+});
+
+test('burst cat retirement disarms its goal while fear, startle and dog arms retain native unwind ownership',()=>{
+ for(const input of[{fear:1},{distance:99},{species:1,bark:1},{species:0}]){
+  const f=burstFixture(input),error=Object.assign(Error('burst retirement'),{nativeCode:6});let attempts=0;
+  f.world.invokeNativePetUpdateGoalManagerVirtual=(a,m,t,slot,token)=>{const ref=token.field40.fielde4;ref.field4={set field8(value){attempts++;if(attempts===1)throw error;}};};
+  assert.throws(()=>f.dispatch.burstReaction(f.actor,f.event,100),e=>e===error);assert.equal(attempts,input.species===0?1:2);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+
 test('peer reaction always queries target before reloading event and choosing its native return arm',()=>{
  const f=fixture(),api=createNativePetEventDispatch(f.world),event={field4:19,field18:{fieldc:f.target}},seen=[];
  f.world.getNativePetPeerReactionStackBytes=n=>new Uint8Array(n).fill(0xa5);

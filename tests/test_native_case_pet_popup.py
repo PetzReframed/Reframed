@@ -22,3 +22,12 @@ class NativeCasePetPopupTests(unittest.TestCase):
   self.assertEqual(read(0x4e3613,4),bytes.fromhex('0fbf0429'))
   self.assertEqual(read(0x4e368a,6),bytes.fromhex('8a96b0bb0500'))
   self.assertEqual(read(0x4e372e,6),bytes.fromhex('8bb85c070000'))
+ def test_mixed_breed_label_cache_is_original_zero_initialized_static_storage(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'));rva=0x66a9a8-0x400000
+  section=next(s for s in p.sections if s.VirtualAddress<=rva<s.VirtualAddress+s.Misc_VirtualSize)
+  # Loader zero-fill, outside the file-backed .data bytes; LoadString capacity 50.
+  self.assertGreaterEqual(rva,section.VirtualAddress+section.SizeOfRawData)
+  self.assertLessEqual(rva+50,section.VirtualAddress+section.Misc_VirtualSize)
+  self.assertEqual(p.get_data(0x4db17a-0x400000,5),bytes.fromhex('a0a8a96600'))
+  self.assertEqual(p.get_data(0x4db183-0x400000,12),bytes.fromhex('6a3268a8a9660068051c0000'))
+  self.assertEqual(p.get_data(0x4db197-0x400000,6),bytes.fromhex('b8a8a96600c3'))

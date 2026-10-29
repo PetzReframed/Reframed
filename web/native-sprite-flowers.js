@@ -85,7 +85,7 @@ export function createNativeSpriteFlowers(world,invokeVirtual){
    vector.field0=call('allocateNativePetConstruction',1);vector.field4=0;vector.field8=0;output.constructPredicate(p,0);p.field0=matcher;
    const adapter=new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return(filter,table,slot,a)=>{const toyz=table?.address===TOYZ_MATCH.address,any=table?.address===NATIVE_WORLD_OUTPUT_PREDICATE.address;
     if(!toyz&&!any)return call('invokeNativeSceneCandidatePredicate',filter,table,slot,a);if(nil(a)||(Number(a.execution.flag1c8)&255))return null;return any||isToy(a.execution.field0)?a:null;};const x=Reflect.get(o,k);return typeof x==='function'?x.bind(world):x;}}); //ToyzMatch asks +20
-   try{createNativeSceneCandidateQuery(adapter).query(world.global66a810.field10,vector,p,flags);for(let i=0;i<(vector.field4|0);i++)out.push(heap.readPointer(vector.field0,i*4));}
+   try{createNativeSceneCandidateQuery(adapter).query(world.global66a810.field4.fieldc,vector,p,flags);for(let i=0;i<(vector.field4|0);i++)out.push(heap.readPointer(vector.field0,i*4));}
    finally{output.destroyPredicate(p);if(!nil(vector.field0))call('freeNativePetConstruction',vector.field0);}});
   return out;
  }
@@ -135,7 +135,7 @@ export function createNativeSpriteFlowers(world,invokeVirtual){
   if(s.field3c70>=2)return virtual(actor,0x1f8);
   if(s.field3c88!==0){s.field3c88=(s.field3c88-1)|0;return virtual(actor,0x1f8);}
   s.field3c88=(random()%840)+420;
-  const area=world.global66a810.field10;
+  const area=world.global66a810.field4.fieldc;
   if(indoor(area))return virtual(actor,0x1f8);
   if(butterflies(actor,area)<5)spawn(actor);
   return virtual(actor,0x1f8);

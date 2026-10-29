@@ -1,0 +1,41 @@
+// Reset explicitly selected browser-owned state after native close completes.
+// The default scope preserves pets; all-pets deletion requires the all scope.
+import {BROWSER_FRAME_RATE_KEY} from './browser-frame-rate-setting.js';
+export async function resetBrowserGame({scope='rooms',storage,indexedDB=globalThis.indexedDB,close,reload,namespace='petz-native.application.v1'}){
+ if(!['rooms','all'].includes(scope))throw Error('Choose what to reset.');
+ if(!await close())return false;
+ if(scope==='all'){
+  // Filename heads go first so a partial failure cannot leave live filenames
+  // pointing to deleted blobs. The separate import library retains breed files.
+  await clearPetStore(indexedDB,'petz-native.pet-heads.v1','heads',false);
+  await clearPetStore(indexedDB,'petz-native.pet-heads.v1.blobs','files',false);
+  await clearPetStore(indexedDB,'petz-online.file-library.v1','files',true);
+ }
+ const keys=[];
+ for(let i=0;i<storage.length;i++){
+  const key=storage.key(i);
+  if(key?.startsWith(namespace+':')||key?.startsWith(namespace+'-files:')||key===BROWSER_FRAME_RATE_KEY)keys.push(key);
+ }
+ for(const key of keys)storage.removeItem(key);
+ reload();return true;
+}
+
+async function clearPetStore(indexedDB,name,store,onlyPets){
+ const db=await new Promise((resolve,reject)=>{
+  let absent=false;const request=indexedDB.open(name);
+  // Do not leave an empty version-1 database that prevents the owner's schema
+  // upgrade from creating its stores when this library is first used later.
+  request.onupgradeneeded=event=>{if(event.oldVersion===0){absent=true;request.transaction.abort();}};
+  request.onerror=()=>absent?resolve(null):reject(request.error);
+  request.onsuccess=()=>resolve(request.result);
+ });
+ if(!db)return;
+ try{
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(store,'readwrite');tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error??Error('Pet reset transaction aborted.'));tx.onerror=()=>{};
+   const records=tx.objectStore(store);
+   if(!onlyPets)records.clear();
+   else{const request=records.openCursor();request.onsuccess=()=>{const cursor=request.result;if(!cursor)return;if(cursor.value.kind==='pet')cursor.delete();cursor.continue();};}
+  });
+ }finally{db.close();}
+}

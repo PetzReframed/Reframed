@@ -1,3 +1,6 @@
+import {createNativeSnowSceneRunAndSlide,nativeSnowRunAndSlideKind} from './native-snow-scene-run-and-slide.js';
+import {createNativeSledBehavior} from './native-sled-behavior.js';
+import {nativeSledBehaviorKind} from './native-sled-behavior-registration.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetStateMate} from './native-pet-state-mate.js';
 import {createNativePetStatePreStalking} from './native-pet-state-pre-stalking.js';
@@ -161,6 +164,8 @@ export function createNativePetStateDispatch(world) {
     const descriptor = registry.field0[index];
     if (descriptor === null) return;
     if (descriptor === undefined) throw new Error(`Native state registry read outside initialized storage: ${index}.`);
+    if(nativeSnowRunAndSlideKind(descriptor.field0)==='state')return yield* createNativeSnowSceneRunAndSlide(world).executeStateTask(descriptor,owner,enter,exit);
+    if(nativeSledBehaviorKind(descriptor.field0)==='state')return yield* createNativeSledBehavior(world).executeStateTask(descriptor,owner,enter,exit);
     if(isNativePlushBehaviorTable(descriptor.field0))return yield* createNativePlushBehavior(world).executeStateTask(descriptor,owner,enter,exit); //StateCatPlushToyDropSprite
     if(isNativeMusicBoxBehaviorTable(descriptor.field0))return yield* createNativeMusicBoxBehavior(world).executeStateTask(descriptor,owner,enter,exit); //Music Box state 3e30
     if(descriptor.field0?.address===0x5bf384)return yield* createNativePetStateMate(world).executeTask(owner,enter,exit);

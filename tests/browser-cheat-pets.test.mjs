@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeActorStorage} from '../web/native-actor-storage.js';
+import {createBrowserCheatPets} from '../web/browser-cheat-pets.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {prepareNativePetzInfoStorage,nativePetzInfoTraits} from '../web/native-petz-info-storage.js';
+function fixture(){
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=heap.hostServices.allocateNativePetConstruction;
+ const actor=alloc(0x4b68),info=prepareNativePetzInfoStorage(heap,alloc(0x5bc88)),raw=alloc(396),values=nativePetzInfoTraits(raw);
+ info.field9b0.field0=raw;info.field12d10=100;info.field12d14=100;for(const t of values){t.field0={address:0x5a95bc};t.field4=60;t.field1c=1;}
+ actor.execution={field3694:3000,field39a8:0,field4b64:info,field4bd0:0,field3080:{},field3e44:60};actor.fudgers={'0xed0':{},'0xe18':{}};
+ const descriptors=[{field0:3000,field2:new TextEncoder().encode('Pouncer\0')}],manager={actors:[actor],actorCount:1},events=[],world={nextUnixTime:()=>200000,averagePetLnz:()=>events.push('blend'),reloadPetBallzGeometry:()=>events.push('geometry'),adjustPetLnzGeometry:()=>events.push('appearance')},api=createBrowserCheatPets(world,{pets:{descriptorRows:()=>descriptors},manager});
+ return{heap,alloc,actor,info,values,manager,descriptors,world,events,api,id:()=>api.snapshot()[0].id};
+}
+test('live adopted selection excludes hosts/read-only/absent descriptors and rejects stale identity',()=>{
+ const f=fixture(),id=f.id();f.manager.actors.push({execution:{field3694:10,get field4b64(){throw Error('not a pet');}}});f.manager.actorCount=2;assert.equal(f.api.snapshot()[0].name,'Pouncer');
+ for(const change of[()=>f.actor.execution.field3694=1024,()=>{f.actor.execution.field3694=3000;f.actor.execution.field39a8=512;},()=>{f.actor.execution.field39a8=0;f.descriptors.length=0;}]){change();assert.deepEqual(f.api.snapshot(),[]);assert.throws(()=>f.api.apply({action:'heal',petId:id}),/currently out/);}
+ const g=fixture(),old=g.id();g.actor.execution.field4b64=prepareNativePetzInfoStorage(g.heap,g.alloc(0x5bc88));g.actor.execution.field4b64.field9b0.field0=g.info.field9b0.field0;assert.notEqual(g.id(),old);assert.throws(()=>g.api.apply({action:'heal',petId:old}),/currently out/);
+});
+test('needs and heal use actual shared native setters while retaining other traits and owners',()=>{
+ const f=fixture(),before=f.heap.diagnostics();f.values[0].field1c=3;f.values[0].fieldc=1;f.values[0].field10=50;f.world.nextMilliseconds=()=>0;
+ f.api.apply({action:'satisfy-needs',petId:f.id()});assert.deepEqual(f.values.map(x=>x.field4),[100,50,60,0,0,60,0,60,60]);assert.equal(f.values[0].field28,15,'native sinusoidal phase setter ran');
+ f.api.apply({action:'heal',petId:f.id()});assert.equal(f.values[5].field4,0);assert.deepEqual(f.heap.diagnostics(),before);
+});
+test('growth applies native geometry and caches it only after successful rebuild',()=>{
+ const f=fixture();f.api.apply({action:'set-age',petId:f.id(),value:100});assert.equal(f.values[8].field4,100);assert.equal(f.actor.execution.field3e44,100);assert.deepEqual(f.events,['blend','geometry','appearance']);
+ f.world.reloadPetBallzGeometry=()=>{throw Error('geometry failure');};assert.throws(()=>f.api.apply({action:'set-age',petId:f.id(),value:12}),/geometry failure/);assert.equal(f.actor.execution.field3e44,100,'ordinary next update can retry rebuild');
+});
+test('growth rejects invalid units and dependent/pregnant owners before any mutation',()=>{
+ const f=fixture();for(const value of[-1,101,NaN,Infinity,'12',1.5,undefined])assert.throws(()=>f.api.apply({action:'set-age',petId:f.id(),value}),/whole number/);
+ for(const flag of['flag5bbb2','field5bb90']){f.info[flag]=flag==='field5bb90'?f.alloc(4):1;assert.equal(f.api.snapshot()[0].canSetAge,false);assert.throws(()=>f.api.apply({action:'set-age',petId:f.id(),value:12}),/cannot be changed/);f.info[flag]=0;}
+ assert.equal(f.values[8].field4,60);assert.deepEqual(f.events,[]);
+});
+test('finish existing pregnancy changes only due timestamp and leaves litter/genomes/phase for native delivery',()=>{
+ const f=fixture();f.info.flag5bbb0=1;f.info.field5bb90=f.alloc(16);f.info.field5bb94=f.alloc(16);f.info.field5bb8c=2;f.info.field5bba0=f.alloc(16);f.info.field5bba4=f.alloc(16);f.info.field5bb98=199000;
+ const before=f.heap.bytes(f.info).slice(),owners=f.heap.diagnostics();assert.equal(f.api.snapshot()[0].canFinishPregnancy,true);assert.match(f.api.apply({action:'finish-pregnancy',petId:f.id()}),/Resume/);assert.equal(f.info.field5bb98,27200);assert.equal(f.actor.execution.field4bd0,0);
+ const after=f.heap.bytes(f.info).slice();before.fill(0,0x5bb98,0x5bb9c);after.fill(0,0x5bb98,0x5bb9c);assert.deepEqual(after,before);assert.deepEqual(f.heap.diagnostics(),owners);
+ f.actor.execution.field4bd0=1;assert.equal(f.api.snapshot()[0].canFinishPregnancy,false);assert.throws(()=>f.api.apply({action:'finish-pregnancy',petId:f.id()}),/complete unborn/);
+});
+test('nonpregnant or incomplete pregnancy cannot manufacture unborn owners',()=>{
+ const f=fixture();for(const setup of[()=>{},()=>{f.info.field5bb90=f.alloc(4);f.info.flag5bbb0=1;f.info.field5bb8c=1;}]){setup();const before=f.heap.bytes(f.info).slice();assert.equal(f.api.snapshot()[0].canFinishPregnancy,false);assert.throws(()=>f.api.apply({action:'finish-pregnancy',petId:f.id()}),/complete unborn/);assert.deepEqual(Uint8Array.from(f.heap.bytes(f.info)),before);}
+ assert.throws(()=>f.api.apply({action:'unknown',petId:f.id()}),/Unknown/);
+});
+
+test('actual small Alpo and Sprite allocations never access pet-only projections',()=>{const f=fixture();for(const[kind,size]of[['alpo',0x3c6c],['sprite',0x1d8]]){const actor=createNativeActorStorage(f.heap,f.alloc(size),kind);if(kind==='alpo')actor.execution.field3694=100;f.manager.actors.unshift(actor);f.manager.actorCount++;}assert.equal(f.api.snapshot().length,1);f.api.apply({action:'heal',petId:f.id()});assert.equal(f.values[5].field4,0);});

@@ -47,3 +47,13 @@ class AlpoDropEvidence(unittest.TestCase):
   for table in (0x56b0,0x5a2c):
    for slot,target in [(0x1bc,0x4a7bb0),(0x1a4,0x4a7890)]:
     a=struct.unpack('<I',p.get_data(table+slot,4))[0];thunk=p.get_data(a-0x10000000,6);self.assertEqual(thunk[:2],bytes.fromhex('ff25'));self.assertEqual(exports[imports[struct.unpack('<I',thunk[2:])[0]].ordinal],target)
+
+ def test_circus_prop_pump_wagon_drop_tables(self):
+  root=Path(os.environ['PETZ_GAME_DIR']);e=pefile.PE(str(root/'Petz 5.exe'));exports={x.ordinal:0x400000+x.address for x in e.DIRECTORY_ENTRY_EXPORT.symbols}
+  p=pefile.PE(str(root/'Resource/Area/Circus.env'));imports={x.address:x for d in p.DIRECTORY_ENTRY_IMPORT for x in d.imports}
+  for table in (0x6994,0x7054,0x6d0c,0x6650):
+   for slot in (0x1bc,0x1a4):
+    value=struct.unpack('<I',p.get_data(table+slot,4))[0]
+    if table==0x6650 and slot==0x1a4:self.assertEqual(value,0x10001780);continue
+    thunk=p.get_data(value-0x10000000,6);self.assertEqual(thunk[:2],bytes.fromhex('ff25'))
+    self.assertEqual(exports[imports[struct.unpack('<I',thunk[2:])[0]].ordinal],0x4a7bb0 if slot==0x1bc else 0x4a7890)

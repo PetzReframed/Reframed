@@ -1,3 +1,4 @@
+import {nativeScenePropModule} from './native-kitchen-prop-tables.js';
 import {createNativeAlpoUpdatePhases} from './native-alpo-update-phases.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
@@ -94,9 +95,17 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
  function* invokeHostTask(actor,table,slot){const kind=nativeKitchenPropHostKind(table);if(!kind)return yield* resolveNativeTaskResultTask(call('invokeUnknownNativeKitchenPropHostPhase',actor,table,slot));actor=owner(actor,kind);
   if(kind==='salonclosetcase'){const closet=createNativeKitchenProp(world,actor.execution.field0);if(slot===0)return closet.runClicks(actor,a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase());
    if(slot===4)return yield* closet.runAlwaysTask(actor,function*(a){createNativePetUpdatePhases(a,world,updateScenePhase).runHistoryPhase();});if(slot===8)return yield* closet.runUpdateTask(actor,base);}
+  if(slot===0&&kind==='snowground')return createNativeKitchenProp(world,actor.execution.field0).runClicks(actor,a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase());
   if(slot===0&&kind==='salondoor')return salonDoorClicks(actor);
+  if(slot===0&&kind==='circusart')return nativeScenePropModule(kind).factory(world).artClicks(actor); //Circus ArtPart2ae0 has no inherited click call
+  if(slot===0&&kind==='westhandle')return nativeScenePropModule(kind).factory(world).handleClicks(actor,a=>world.runNativeKitchenPropBaseInput!==undefined?call('runNativeKitchenPropBaseInput',a,updateScenePhase):createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase());
+  if(slot===0&&kind==='westgopher')return nativeScenePropModule(kind).factory(world).clicks(actor,a=>world.runNativeKitchenPropBaseInput!==undefined?call('runNativeKitchenPropBaseInput',a,updateScenePhase):createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase());
+  if(slot===0&&kind==='westposter')return nativeScenePropModule(kind).factory(world).clicks(actor);
+  if(slot===0&&kind==='westdoor')return nativeScenePropModule(kind).factory(world).doorClicks(actor,a=>world.runNativeKitchenPropBaseInput!==undefined?call('runNativeKitchenPropBaseInput',a,updateScenePhase):createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase());
+  if(slot===0&&kind==='circuspump')return nativeScenePropModule(kind).factory(world).clicks(actor);
   if(slot===0)return kind==='window'?windowClicks(actor):createNativeAlpoUpdatePhases(actor,world,updateScenePhase,virtual).runInputPhase();
   if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();
+  if(slot===8&&kind==='snowground'){yield* base(actor);return;} //EXE Sprite_Snow Host+8 inherits Alpo Update
   if(slot===8&&kind==='vaselid'){yield* base(actor);child(actor,0x1f8);return;} //Sprite_StaticVaseLid Host 5c53bc+8: ToySprite::RunUpdate 58bd00
   if(slot===8&&kind==='yardleaf'){yield* base(actor);child(actor,0x1f8);return;} //Back Yard Sprite_BackyardProp Host 66a4+8 10001720: AlpoSprite::RunUpdate, then +1f8
   // AsianTemple: Sprite_AT_Weather 10001990 (nothing while hidden; the group again when played out,
@@ -125,15 +134,24 @@ export function createNativeKitchenPropPhases(world,updateScenePhase){
   if(slot===8&&kind==='bhwave'){yield* base(actor);const p=createNativeKitchenProp(world,actor.execution.field0);p.propAfterUpdate(actor);p.waveAfterUpdate(actor);return;}
   // South Seas: Sprite_Ship Host +8 10001350 (AlpoSprite::RunUpdate, then the ship's states).
   if(slot===8&&kind==='ssship'){yield* base(actor);createNativeKitchenProp(world,actor.execution.field0).shipAfterUpdate(actor);return;}
+  if(slot===8&&['westprop','westdoor','westposter','westpump','westhandle','westtrough','westwater','westgopher','westhummingbird','feederbird'].includes(kind))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base,kind);
+  if(slot===8&&(kind==='circusprop'||kind==='circusart'))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base,kind); //Circus LocalCircusProp22a0/ArtPart2c20
+  if(slot===8&&(kind==='circuspump'||kind==='circuswagon'))return yield* nativeScenePropModule(kind).factory(world).hostUpdateTask(actor,base);
+  if(slot===8&&(kind==='snowlights'||kind==='snowsmoke'))return yield* createNativeKitchenProp(world,actor.execution.field0).hostUpdateTask(actor,base); //Snow Scene 1420/1a30
   if(slot===8&&kind.startsWith('hm'))return yield* createNativeKitchenProp(world,actor.execution.field0).hostUpdateTask(actor,base); //Haunted Mansion: native-haunted-mansion-props.js
   if(slot===8)return yield* (kind==='window'?windowUpdateTask(actor):sinkUpdateTask(actor));
   return yield* resolveNativeTaskResultTask(call('invokeUnknownNativeKitchenPropHostPhase',actor,table,slot));}
  const invokeHost=(...args)=>runNativeSynchronousTask(invokeHostTask(...args));
  // Root +74 and the shared draw-region slots.
  function invoke(actor,table,slot,...args){const kind=nativeKitchenPropKind(table);if(!kind)return call('invokeUnknownNativeKitchenPropDrawingVirtual',actor,table,slot,...args);actor=owner(actor,kind);const drawing=createNativeToyDrawing(world);
+  if(slot===0x74&&['westprop','westdoor','westposter','westpump','westhandle','westtrough','westwater','westgopher','westhummingbird','feederbird'].includes(kind))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
+  if(slot===0x74&&kind==='snowground')return; //4cfdc0 RET16: invisible ground
+  if(slot===0x74&&(kind==='circusprop'||kind==='circusart'))return drawing.drawAlpo(actor,...args); //Circus props inherit4ac7e0
+  if(slot===0x74&&(kind==='circuspump'||kind==='circuswagon'))return nativeScenePropModule(kind).factory(world).invoke(actor,table,slot,...args);
   if(slot===0x74&&(kind==='window'||kind==='yardleaf'||kind==='yardprop'))return drawing.drawAlpo(actor,...args); //Back Yard 10001740 and Sprite_Prop: AlpoSprite::Draw 4ac7e0
   if(slot===0x74&&kind==='atcloudy')return drawing.drawAlpo(actor,...args); //AsianTemple 10001da0: AlpoSprite::Draw 4ac7e0
   if(slot===0x74&&(kind==='bhcloud'||kind==='bhplane'||kind==='bhwave'))return drawing.drawAlpo(actor,...args); //Beach: AlpoSprite::Draw 4ac7e0
+  if(slot===0x74&&(kind==='snowlights'||kind==='snowsmoke'))return createNativeKitchenProp(world,table).invoke(actor,table,slot,...args); //SnowLites1270 gates Draw; Smoke inherits Alpo Draw
   if(slot===0x74&&kind==='ssship')return drawing.drawAlpo(actor,...args); //South Seas Sprite_Ship: AlpoSprite::Draw 4ac7e0
   if(slot===0x74&&kind==='fcbook')return drawing.drawAlpo(actor,...args);
   if(slot===0x74&&kind.startsWith('hm'))return createNativeKitchenProp(world,table).draw(actor,...args); //Haunted Mansion: native-haunted-mansion-props.js

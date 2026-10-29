@@ -1,3 +1,9 @@
+import {createNativeSnowSceneRunAndSlide,nativeSnowRunAndSlideKind} from './native-snow-scene-run-and-slide.js';
+import {createNativeSledBehavior} from './native-sled-behavior.js';
+import {nativeSledBehaviorKind} from './native-sled-behavior-registration.js';
+import {createNativeSnowSceneWatchSnowman,isNativeSnowSceneWatchSnowmanTable} from './native-snow-scene-watch-snowman.js';
+import {createNativeSnowballGoal,isNativeSnowballGoalTable} from './native-snowball-goal.js';
+import {createNativeSnowSceneActCold,isNativeSnowSceneActColdTable} from './native-snow-scene-act-cold.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetGoalPause} from './native-pet-goal-pause.js';
 import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
@@ -275,6 +281,11 @@ export function createNativePetGoalDispatch(world) {
       return;
     }
     if(isNativePlushBehaviorTable(descriptor.field0))return createNativePlushBehavior(world).executeGoal(descriptor,owner,token,{ownerVirtual,managerVirtual,toyVirtual:(toy,table,slot,...args)=>createNativeToyUpdateVirtuals(world)(toy,table,slot,...args)}); //Catz/Dogz/Parrot Plush module goals; Execute calls the target toy's +1ec
+    if(isNativeSnowballGoalTable(descriptor.field0))return yield* createNativeSnowballGoal(world).executeGoalTask(descriptor,owner,token);
+    if(isNativeSnowSceneWatchSnowmanTable(descriptor.field0))return yield* createNativeSnowSceneWatchSnowman(world).executeGoalTask(descriptor,owner,token);
+    if(nativeSnowRunAndSlideKind(descriptor.field0)==='goal')return createNativeSnowSceneRunAndSlide(world).executeGoal(descriptor,owner,token);
+    if(nativeSledBehaviorKind(descriptor.field0)==='goal')return yield* createNativeSledBehavior(world).executeGoalTask(descriptor,owner,token);
+    if(isNativeSnowSceneActColdTable(descriptor.field0))return createNativeSnowSceneActCold(world).executeGoal(descriptor,owner,token);
     if(isNativeBackYardBehaviorTable(descriptor.field0))return createNativeBackYardBehavior(world).executeGoal(descriptor,owner,token,{ownerVirtual,managerVirtual,patchBackYard:(area,...a)=>createNativeSceneAreaVirtuals(world).invoke(area,area.field0,0x11c,...a)}); //Back Yard GoalDistantDogBarking Execute 10001520
     if(isNativeMusicBoxBehaviorTable(descriptor.field0))return yield* createNativeMusicBoxBehavior(world).executeGoalTask(descriptor,owner,token,{managerVirtual,toyVirtual:(toy,table,slot,...args)=>createNativeToyUpdateVirtuals(world)(toy,table,slot,...args)}); //Music Box goal 2b10; Respond and +1ec
     if(address(descriptor.field0)===0x5be308)return yield* executePlanTask(createNativeGoalCircleTogether(world),owner,token);
@@ -630,6 +641,8 @@ export function createNativePetGoalDispatch(world) {
     const descriptor = registry.field0[mapped];
     if (descriptor === null) return;
     if (descriptor === undefined) throw new Error(`Native plan registry read outside initialized storage: ${mapped}.`);
+    if(nativeSnowRunAndSlideKind(descriptor.field0)==='plan')return yield* createNativeSnowSceneRunAndSlide(world).executePlanTask(descriptor,owner,plan);
+    if(nativeSledBehaviorKind(descriptor.field0)==='plan')return yield* createNativeSledBehavior(world).executePlanTask(descriptor,owner,plan);
     if(isNativePlushBehaviorTable(descriptor.field0))return yield* createNativePlushBehavior(world).executePlanTask(descriptor,owner,plan); //Plush module plans
     if(isNativeMusicBoxBehaviorTable(descriptor.field0))return yield* createNativeMusicBoxBehavior(world).executePlanTask(descriptor,owner,plan); //MusicBox_plan 35f0
     if(address(descriptor.field0)===0x5bed88)return yield* createNativePlanMate(world).executeTask(owner,plan);

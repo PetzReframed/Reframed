@@ -6,6 +6,7 @@ import {nativeFamilyRoomTables} from './native-family-room-construction.js';
 import {nativeEditorAreaTables} from './native-editor-area-construction.js';
 import {nativeKitchenTables} from './native-kitchen-construction.js';
 import {nativeBackYardTables} from './native-back-yard-construction.js';
+import {nativeSnowSceneTables} from './native-snow-scene-construction.js';
 import {createNativeBreedLoadInfo} from './native-breed-load-info.js';
 import {createNativeAlpoInitialization} from './native-alpo-initialization.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
@@ -31,6 +32,8 @@ export function createNativeFamilyRoomLair(world){
     const tables=nativeKitchenTables(module);if(!owners.has(module)){const t={root:tables.lair,member:tables.lairMember,head:tables.lairHead};owners.set(module,t);roots.add(t.root);}
    }else if(module.container==='Area/Back Yard.env'){
     const tables=nativeBackYardTables(module);if(!owners.has(module)){const t={root:tables.lair,member:tables.lairMember,head:tables.lairHead};owners.set(module,t);roots.add(t.root);}
+   }else if(module.container==='Area/Snow Scene.env'){
+    const tables=nativeSnowSceneTables(module);if(!owners.has(module)){const t={root:tables.lair,member:tables.lairMember,head:tables.lairHead};owners.set(module,t);roots.add(t.root);}
    }else if(module.container==='Area/Editor.env'){
     const tables=nativeEditorAreaTables(module);if(!owners.has(module)){const t={root:tables.lair,member:tables.lairMember,head:tables.lairHead};owners.set(module,t);roots.add(t.root);}
    }else{

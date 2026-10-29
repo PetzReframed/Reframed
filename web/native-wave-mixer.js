@@ -73,7 +73,7 @@ export function createNativeWaveMixer(world){
      if((com(query.field0,0xc,1,notice)|0)!==0)nativeError(0x1a5,'notification positions');
     }
     const buffer=slot.field128;let result=0x80004005|0;
-    if(!nil(buffer)){slot.field13c=0;const loop=heap.bytes(raw,selected*0x15c+0x138,1)[0];result=com(buffer,0x30,0,0,loop)|0;}
+    if(!nil(buffer)){slot.field13c=0;const loop=heap.bytes(raw,selected*0x15c+0x138,1)[0];if(world.routeNativeSoundBuffer!==undefined){const nameBytes=heap.bytes(raw,selected*0x15c+8,260),end=nameBytes.indexOf(0);if(end<0)fail('terminated copied WaveFile name');call('routeNativeSoundBuffer',buffer,{mixer,name:String.fromCharCode(...nameBytes.subarray(0,end)),owner});}result=com(buffer,0x30,0,0,loop)|0;}
     slot.flag158=0;slot.flag148=Number(result===0);
     if(slot.flag148){
      const live=handle(selected),id=live[0],other=handle(id);

@@ -1,3 +1,4 @@
+import {nativeEditorAreaTables} from '../web/native-editor-area-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
@@ -70,3 +71,5 @@ test('pixel consumer failure stops at the blit and retains reached stack state',
   assert.throws(() => f.api.background(f.raw, f.destination, rect(3, 2, 15, 12)), /pixel consumer failed/);
   assert.equal(f.calls.length, 4); assert.equal(f.memory.stackDiagnostics().frames, 1);
 });
+
+test('background publication resolves live canonical Editor surface table from its actual raw shared pointer',()=>{const f=fixture(),table=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).drawPort;function surface(width,height){const raw=f.world.allocateNativePetConstruction(0xac),v=createNativeHeapRecordViews(f.memory,raw);v.pointers.add(0);const s=v.record(0,0xac);s.field0=table;s.field14=width;s.field18=height;return raw;}f.state.field4=surface(10,8);f.state.field8=surface(100,80);delete f.world.invokeNativeFramePublicationVirtual;const dirty=rect(3,2,15,12);assert.equal(f.api.background(f.raw,f.destination,dirty),dirty);assert.deepEqual(f.blits.map(b=>[b.from,b.to]),[[[5,5,10,8],[3,2,8,5]],[[0,5,7,8],[8,2,15,5]],[[5,0,10,7],[3,5,8,12]],[[0,0,7,7],[8,5,15,12]]]);assert.equal(f.memory.stackDiagnostics().frames,0);f.memory.writePointer(f.state.field4,0,{...table});assert.throws(()=>f.api.background(f.raw,f.destination,dirty),/implementation for table/);});

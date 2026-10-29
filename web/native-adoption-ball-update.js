@@ -1,3 +1,5 @@
+import {createNativeSnowball} from './native-snowball.js';
+import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -84,9 +86,18 @@ export function createNativeAdoptionBallUpdate(world,updateScenePhase){
   heap.releaseStackStorage(raw);
   }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
+ function* invokeTask(actor,capturedHost,slot){
+  if(nativeAdoptionBallHostKind(capturedHost)!=='snwb')return invoke(actor,capturedHost,slot);
+  const snow=createNativeSnowball(world,virtual);
+  if(slot===0)return snow.runClicks(actor,a=>createNativeAlpoUpdatePhases(a,world,updateScenePhase,virtual).runInputPhase());
+  if(slot===4)return createNativePetUpdatePhases(actor,world,updateScenePhase).runHistoryPhase();
+  if(slot===8)return yield* snow.runUpdateTask(actor,function*(a){if(world.runNativeToyAlpoUpdate!==undefined)yield* resolveNativeTaskResultTask(call('runNativeToyAlpoUpdate',a));else yield* createNativePetUpdate(a,world,updateScenePhase).runAlpoUpdateTask();virtual(a,a.execution.field0,0x1f8);});
+  fail('Snowball Host phase0/4/8');
+ }
  function invoke(actor,capturedHost,slot){
   const kind=nativeAdoptionBallHostKind(capturedHost);
-  if(kind==='chew'||kind==='toss'||kind==='beach'||kind==='ragdoll'||kind==='plush'||kind==='boom'||kind==='crab'||kind==='bttl'){
+  if(kind==='snwb')return runNativeSynchronousTask(invokeTask(actor,capturedHost,slot));
+  if(kind==='flag'||kind==='chew'||kind==='toss'||kind==='beach'||kind==='ragdoll'||kind==='plush'||kind==='boom'||kind==='crab'||kind==='bttl'||kind==='fthr'||kind==='fbug'||kind==='hoop'){
    // Sprite_Chew (and both ragdoll modules) keep ToySprite58bd00; Sprite_Toss4a5240, Beach Ball100013f0, the Plush modules, the Red Boomerang (100013f0) and Sprite_Crab (497890) replace it.
    const overrides=createNativeToyClassOverrides(world,updateScenePhase);
    if(slot===0)return createNativeAlpoUpdatePhases(actor,world,updateScenePhase,overrides.virtual).runInputPhase();
@@ -100,5 +111,5 @@ export function createNativeAdoptionBallUpdate(world,updateScenePhase){
   if(slot===8)return kind==='yarn'?runYarn(actor):runBall(actor);
   fail('Host phase0/4/8');
  }
- return{invoke,runYarn,runBall,virtual};
+ return{invoke,invokeTask,runYarn,runBall,virtual};
 }

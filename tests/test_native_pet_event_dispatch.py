@@ -1,6 +1,19 @@
 import unittest,os,hashlib,struct
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'original modules required')
 class PetEventDispatchEvidence(unittest.TestCase):
+ def test_burst_reaction_body_unwind_and_all32_imports(self):
+  from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
+  NativeBreedStartupValuesTests.setUpClass();audit=NativeBreedStartupValuesTests();e=audit.exe
+  self.assertEqual(hashlib.sha256(e.get_data(0x102010,0x412)).hexdigest(),'abec874f64e4cdf7e6d626ab29dced73b288eaca832d4f8aaee20342d9d8a2e9')
+  self.assertEqual(struct.unpack('<8I',e.get_data(0x1e15e0,32)),(0x19930520,8,0x5e1600,0,0,0,0,0))
+  self.assertEqual(list(struct.iter_unpack('<iI',e.get_data(0x1e1600,64))),[(-1,a) for a in [0x59d2a0,0x59d2ab,0x59d2b6,0x59d2c1,0x59d2cc,0x59d2d7,0x59d2e2,0x59d2ed]])
+  for a,offset,kind in [(0x59d2a0,0x290,'mov'),(0x59d2ab,0x14c,'lea'),(0x59d2b6,0x294,'mov'),(0x59d2c1,0x14c,'lea'),(0x59d2cc,0x294,'mov'),(0x59d2d7,0x14c,'lea'),(0x59d2e2,0x294,'mov'),(0x59d2ed,0x28c,'lea')]:
+   code=list(audit.dis.disasm(e.get_data(a-0x400000,11),a));self.assertEqual([(i.mnemonic,i.op_str) for i in code],[(kind,f'ecx, '+('dword ptr ' if kind=='mov' else '')+f'[ebp - {hex(offset)}]'),('jmp','0x4acbf0' if kind=='mov' else '0x4d2690')])
+  for table in [0x5b7e28,0x5b88c0,0x5b92d8]:self.assertEqual(e.get_dword_at_rva(table+0x7c0-0x400000),0x502010)
+  for row,p,_ in audit.modules():
+   imports={s.address:s.ordinal for d in p.DIRECTORY_ENTRY_IMPORT for s in d.imports};address=p.get_dword_at_rva(row['vtableRva']+0x7c0);code=p.get_data(address-0x10000000,6)
+   with self.subTest(module=row['name']):self.assertEqual(code[:2],b'\xff\x25');self.assertEqual(audit.exports[imports[struct.unpack('<I',code[2:])[0]]][1],0x502010)
+
  def test_complete_body_and_all32_slots(self):
   from tests.test_native_breed_startup_values import NativeBreedStartupValuesTests
   NativeBreedStartupValuesTests.setUpClass();audit=NativeBreedStartupValuesTests();e=audit.exe

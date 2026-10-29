@@ -7,7 +7,7 @@ import {createNativeAlpoEventSound} from './native-alpo-event-sound.js';
 // Rows are [automatic frame size, body]; play offsets are frame-relative.
 // Fish Bone and Yarn Ball publish the 4a8ce0 thunk itself.
 // Both Circus balls' 10001260 only forward their arguments to it.
-const base=new Set(['Toyz/Fish Bone.toy','Toyz/Yarn Ball.toy','Toyz/Red And Yellow Circus Ball.toy','Toyz/Striped Circus Ball.toy','Toyz/Hermit Crab.toy']); //the Hermit Crab's 100011e0 forwards too
+const base=new Set(['Toyz/Gold Hoop.toy','Toyz/Silver Hoop.toy','Toyz/Mosquito.toy','Toyz/Beetle.toy','Toyz/Blue Butterfly.toy','Toyz/Red Butterfly.toy','Toyz/Purple Feather.toy','Toyz/Red Feather.toy','Toyz/Blue Feather.toy','Toyz/Fish Bone.toy','Toyz/Yarn Ball.toy','Toyz/Red And Yellow Circus Ball.toy','Toyz/Striped Circus Ball.toy','Toyz/Hermit Crab.toy']); //the Hermit Crab's 100011e0 forwards too
 const bodies={
  'Toyz/Milk Bottle.toy':[0x3c,(event,f)=>{ //10001250, jump table events0..5
   if(event===0)return f.play(0x14,3,0);

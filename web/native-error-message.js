@@ -1,3 +1,4 @@
+import {createNativeApplicationNotice} from './native-application-notice.js';
 // ErrorMessage401380 ->401000. A yielded MessageBox preserves the original
 // continuation across browser user input; it is never a synchronous fake result.
 const initialized=new WeakSet(),nil=x=>x===null||x===0;
@@ -18,6 +19,7 @@ export function createNativeErrorMessage(world){
   const heap=call('getNativeRuntimeMemory'),bytes=call('getNativeErrorMessageStackBytes',0xb00);
   if(!(bytes instanceof Uint8Array)||bytes.length!==0xb00)fail('0xb00 automatic bytes');
   const raw=heap.registerStackStorage(bytes);
+  try{
   if(nil(shell())||!nil(shell())&&(Number(shell().flag2b)&255)||!nil(ssv())&&(Number(ssv().flag10)&255)){heap.releaseStackStorage(raw);return -1;}
   const title=heap.bytes(raw,0,0x100),detail=heap.bytes(raw,0x100,0x200),prefix=heap.bytes(raw,0x300,0x400),formatted=heap.bytes(raw,0x700,0x400);
   const firstModule=shell().field518,load=world.loadStringA;
@@ -37,18 +39,48 @@ export function createNativeErrorMessage(world){
   {const s=shell();s.field550=(s.field550-1)|0;}
   if(Number(clear)&255){const old=world.global6696c0;world.global6696c0=0;world.global6696c4=old;}
   heap.releaseStackStorage(raw);return result;
+  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
  function* show(error,parameter,titleId,prefixId,flags,clear){
+  const heap=call('getNativeRuntimeMemory'),bytes=call('getNativeErrorMessageStackBytes',20);
+  if(!(bytes instanceof Uint8Array)||bytes.length!==20)fail('20 automatic notice bytes');
+  const raw=heap.registerStackStorage(bytes);
+  try{
   world.global6696c0=error;
   const value=text(parameter);if(value.length>=0x3ff)fail('bounded parameter before original490050 overflow branch');
   put(global('global6444a8'),value);const deferred=Number(global('global6587d0'))&255;global('global6448a8')[0]=0;
+  let result;
   if(deferred){
    world.global658638=prefixId;world.global65863c=titleId;world.global65864c=(flags>>>0)===0x84a50000?0:flags;
-   call('queueNativeApplicationError406280',global('global6587e0'),{field0:6});world.global658688=world.global6696c0;return -2;
-  }
-  return yield* message(titleId,prefixId,(flags>>>0)===0x84a50000?0x10:flags,clear);
+   new DataView(bytes.buffer,bytes.byteOffset,20).setInt32(0,6,true);
+   if(world.queueNativeApplicationError406280===undefined)createNativeApplicationNotice(world).queue(global('global6587e0'),raw);
+   else call('queueNativeApplicationError406280',global('global6587e0'),raw);
+   world.global658688=world.global6696c0;result=-2;
+  }else result=yield* message(titleId,prefixId,(flags>>>0)===0x84a50000?0x10:flags,clear);
+  heap.releaseStackStorage(raw);return result;
+  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
+ }
+ //401430..4014eb: two-parameter overload. Its automatic notice survives a
+ // modal yield; native failures unwind that frame, diagnostics retain it.
+ function* showTwo(error,first,second,titleId,prefixId,flags,clear){
+  const heap=call('getNativeRuntimeMemory'),bytes=call('getNativeErrorMessageStackBytes',20);
+  if(!(bytes instanceof Uint8Array)||bytes.length!==20)fail('20 automatic notice bytes');
+  const raw=heap.registerStackStorage(bytes);
+  try{
+   world.global6696c0=error;
+   for(const [parameter,key]of [[first,'global6444a8'],[second,'global6448a8']]){const value=text(parameter);if(value.length>=0x3ff)fail('bounded parameter before original490050 overflow branch');put(global(key),value);}
+   let result;
+   if(Number(global('global6587d0'))&255){
+    world.global65863c=titleId;world.global658638=prefixId;world.global65864c=(flags>>>0)===0x84a50000?0:flags;
+    new DataView(bytes.buffer,bytes.byteOffset,20).setInt32(0,6,true);
+    if(world.queueNativeApplicationError406280===undefined)createNativeApplicationNotice(world).queue(global('global6587e0'),raw);
+    else call('queueNativeApplicationError406280',global('global6587e0'),raw);
+    world.global658688=world.global6696c0;result=-2;
+   }else result=yield* message(titleId,prefixId,(flags>>>0)===0x84a50000?0x10:flags,clear);
+   heap.releaseStackStorage(raw);return result;
+  }catch(error){if(Number.isInteger(error?.nativeCode))heap.releaseStackStorage(raw);throw error;}
  }
  // Complete4011c0..4011da: use the existing error and both parameter buffers.
  function* shutdown(){return yield* message(0x157c,0x157d,0x40010,1);}
- return{show,message,shutdown};
+ return{show,showTwo,message,shutdown};
 }

@@ -40,7 +40,9 @@ import {nativeStarterToyKind} from '../web/native-adoption-starter-toy-construct
 import {nativeAdoptionBallKind} from '../web/native-adoption-ball-construction.js';
 import {nativeStackStorage} from '../web/native-stack-storage.js';
 
-for(const transition of [false,true])for(const mode of [0])test(transition?'original Adoption Area transition retains actual saved pet ownership and initializes its scene':`original Adoption Area mode${mode} enters with original bitmaps, backgrounds and 320 weather particles`,context=>runAlley(context,true,true,async({world,heap,provider,libraries,shell,adoption,names,actor:petActor})=>{
+for(const transition of [false,true])for(const mode of [0])test(transition?'original Adoption Area transition retains actual saved pet ownership and initializes its scene':`original Adoption Area mode${mode} enters with original bitmaps, backgrounds and 320 weather particles`,context=>runAdoptionAreaEntry(context,transition,mode));
+
+export function runAdoptionAreaEntry(context,transition=false,mode=0,afterEnter){return runAlley(context,true,true,async({world,heap,provider,libraries,shell,adoption,names,actor:petActor})=>{
  const root=fileURLToPath(new URL('..',import.meta.url));
  const packet=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c','import json;from petz.import_assets import load_project_assets;from petz.native_toy_resources import native_toy_resource_packet;print(json.dumps(native_toy_resource_packet(load_project_assets())))'],{cwd:root,encoding:'utf8',maxBuffer:16*1024*1024});assert.equal(packet.status,0,packet.stderr);
  const toys=await createNativeToyResourcesFromPayload({payload:JSON.parse(packet.stdout),moduleRegistry:provider.moduleRegistry});
@@ -169,5 +171,6 @@ for(const transition of [false,true])for(const mode of [0])test(transition?'orig
  assert.equal(toys.diagnostics().outstandingLoads,0);assert.equal(names.diagnostics().outstandingLoads,0);
  assert.equal(adoption.diagnostics().outstandingLoads,0);assert.equal(provider.diagnostics().outstandingLoads,0);
  }
+ if(afterEnter)await afterEnter({world,heap,provider,libraries,shell,adoption,area});
  automatic.reverse().forEach(raw=>heap.releaseStackStorage(raw));
-},mode));
+},mode);}

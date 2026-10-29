@@ -1,0 +1,63 @@
+{
+  "container": "Toyz/Short Stool.toy",
+  "size": 181374,
+  "sha256": "42ddefd7e7d736447ebe5ab978de5139a42c91c5a2db2098b2746a0c0e045065",
+  "resources": [
+    {
+      "type": "SPR",
+      "name": "STOL_S1",
+      "language": "1033",
+      "offset": 17144,
+      "size": 119028,
+      "sha256": "b59d6a5421b97cbb295f07c90a4355ea3b936bf62e7525c60123cfe50de14bff"
+    },
+    {
+      "type": "SPR",
+      "name": "STOL_S1_AWAY",
+      "language": "1033",
+      "offset": 136176,
+      "size": 2883,
+      "sha256": "54a82247851c7e2abe8b889ed9ff38cdb939aa8dbf25fc2fed1f0308db3eaf46"
+    },
+    {
+      "type": "TXT",
+      "name": "BEVENT_STOL_S1",
+      "language": "1033",
+      "offset": 17040,
+      "size": 42,
+      "sha256": "858dfa37c63de139c660fa79a03e4d23fce16710946cd7513071a44845edc61b"
+    },
+    {
+      "type": "TXT",
+      "name": "SOUNDS_STOL_S1",
+      "language": "1033",
+      "offset": 17088,
+      "size": 56,
+      "sha256": "50f722436e31422ae6428feed72ddba761566d3dbae8ec5d3ffd397c64429a0b"
+    },
+    {
+      "type": "6",
+      "name": "1",
+      "language": "1033",
+      "offset": 139064,
+      "size": 78,
+      "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+    },
+    {
+      "type": "6",
+      "name": "63",
+      "language": "1033",
+      "offset": 139144,
+      "size": 90,
+      "sha256": "a2e84158f546a57e74f75679c6b3f4b8346149b5da195f7cb593046f177d48c9"
+    },
+    {
+      "type": "10",
+      "name": "1003",
+      "language": "1033",
+      "offset": 16960,
+      "size": 76,
+      "sha256": "86691148e2f5498c904051399d951aede4f9a55d13a45ee0a9dd943393f60efb"
+    }
+  ]
+}

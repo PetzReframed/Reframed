@@ -42,6 +42,14 @@ class NativePetBootstrapEvidenceTests(unittest.TestCase):
         ):
             self.assertEqual(struct.unpack("<I", self.read(0x5B7E28 + offset, 4))[0], body)
 
+    def test_pregnant_returning_pet_adds_to_live_traits_through_slot_14(self):
+        self.assertEqual(sha256(self.read(0x4D233D, 0x7C)).hexdigest(),
+                         "d1738170668f845bfdf2fc37bd08161efce08f8ff07d6a631439d09c40ae1e65")
+        for address in (0x4D238A, 0x4D23B6):
+            self.assertEqual(self.read(address, 3), bytes.fromhex("ff5214"))
+        self.assertEqual(struct.unpack("<I", self.read(0x5A95BC + 0x14, 4))[0], 0x45B6A0)
+        self.assertEqual(struct.unpack("<I", self.read(0x5A95BC + 0x10, 4))[0], 0x45B590)
+
     def test_global_request_forwards_to_base_transition_but_base_has_no_request_slot(self):
         for table in (0x5B87D4, 0x5AB4B4):
             self.assertEqual(struct.unpack("<I", self.read(table + 0x14, 4))[0], 0x48FC20)

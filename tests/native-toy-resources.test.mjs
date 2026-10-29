@@ -11,7 +11,7 @@ assert.equal(result.status,0,result.stderr);const payload=JSON.parse(result.stdo
 
 test('four original starter toy modules expose exact data and names through canonical module owners',async()=>{
  const registry=createNativeResourceModuleRegistry(),provider=await create({payload,moduleRegistry:registry}),h=provider.hostServices;
- assert.equal(provider.diagnostics().sourceBytes,6872684);assert.equal(provider.diagnostics().resources,420);
+ assert.equal(provider.diagnostics().sourceBytes,10301990);assert.equal(provider.diagnostics().resources,514);
  for(let i=0;i<5;i++)for(const row of payload.modules[i].resources){
   const owner=provider.modules[i],resource=h.findResource(owner,row.name,row.type),lease=h.loadResource(owner,resource);
   assert.deepEqual(Buffer.from(h.lockResource(lease)),Buffer.from(row.encoded,'base64'));h.freeResource(lease);

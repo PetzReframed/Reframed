@@ -20,7 +20,7 @@ export function createNativeWorldFrameDrawing(world) {
     if (typeof service !== 'function') fail(name);
     const result = service.call(world, ...args); if (result?.then) fail(`synchronous ${name}`); return result;
   }
-  const virtual = (receiver, slot, ...args) => invokeNativeFramePublicationVirtual(world, receiver, receiver.field0, slot, ...args);
+  const virtual = (receiver, slot, ...args) => {const memory=nativeRuntimeMemoryFor(receiver),table=memory?memory.readPointer(receiver,0):receiver.field0;return invokeNativeFramePublicationVirtual(world, receiver, table, slot, ...args);};
   function state(renderer) {
     const memory = nativeRuntimeMemoryFor(renderer); if (!memory) fail('actual renderer storage');
     const views = createNativeHeapRecordViews(memory, renderer);

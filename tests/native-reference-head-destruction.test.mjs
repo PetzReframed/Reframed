@@ -63,3 +63,23 @@ test('ScriptSprite references (5aa8d0, slot0 406470) unlink like sprite referenc
  const f=fixture(),script=f.append(NATIVE_SCRIPT_REFERENCE_LINK_VTABLE);
  f.api.destroy(f.head);assert.equal(script.fieldc,null);assert.equal(script.field4,script);assert.equal(f.head.field4,f.head);
 });
+
+
+test('inline head retirement keeps the head table and consumes callback insertions without running the base destructor',()=>{
+ const f=fixture(),old=f.append(),foreign=f.append({address:123});let inserted;
+ f.world.unlinkReferenceLink=row=>{f.links.detach(row);row.fieldc=null;inserted=f.append();};
+ const allocations=f.heap.diagnostics().heapAllocations;f.api.retire(f.head);
+ assert.equal(f.head.field0,NATIVE_REFERENCE_HEAD_VTABLE);assert.equal(f.head.field4,f.head);assert.equal(f.head.field8,f.head);
+ for(const row of [old,foreign,inserted])assert.equal(row.fieldc,null);
+ assert.equal(f.heap.diagnostics().heapAllocations,allocations+1);
+ f.links.destroy(f.head,0);assert.equal(f.head.field0,NATIVE_REFERENCE_LINK_BASE_VTABLE);
+});
+
+test('inline retirement leaves native and host failure prefixes for its caller-owned unwind',()=>{
+ for(const native of [false,true]){
+  const f=fixture(),later=f.append(),first=f.append({address:456}),failure=Object.assign(Error('unlink'),native?{nativeCode:7}:{});
+  f.world.unlinkReferenceLink=()=>{throw failure;};assert.throws(()=>f.api.retire(f.head),e=>e===failure);
+  assert.equal(f.head.field0,NATIVE_REFERENCE_HEAD_VTABLE);assert.equal(f.head.field4,first);assert.equal(first.fieldc,f.head);assert.equal(later.fieldc,f.head);
+  f.links.destroy(f.head,0);assert.equal(f.head.field0,NATIVE_REFERENCE_LINK_BASE_VTABLE);assert.equal(f.head.field4,f.head);
+ }
+});

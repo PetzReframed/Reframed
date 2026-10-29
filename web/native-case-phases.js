@@ -1,3 +1,6 @@
+import {createNativeAlpoDropTargets} from './native-alpo-drop-targets.js';
+import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
+import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
 import {createNativeCasePetPopup} from './native-case-pet-popup.js';
 import {createNativeCasePetAdmission} from './native-case-pet-admission.js';
 import {createNativeApplicationNotice} from './native-application-notice.js';
@@ -39,14 +42,21 @@ import {createNativeOberonInitialization} from './native-oberon-initialization.j
 export function createNativeCasePhases(world,updateScenePhase){
  const call=(name,...args)=>{if(typeof world[name]!=='function')throw Error(`Native Case phases require ${name}.`);const r=world[name](...args);if(r?.then)throw Error(`Native Case phases require synchronous ${name}.`);return r;};
  const use=(name,body,...args)=>world[name]===undefined?body(...args):call(name,...args);
+ const notify=(...args)=>world.notifyNativeCasePickup4cefd0===undefined?createNativeAlpoDestruction(world).notify(...args):call('notifyNativeCasePickup4cefd0',...args);
  function root(actor,table,slot,...args){
   if(world.invokeNativeCasePhaseVirtual!==undefined)return call('invokeNativeCasePhaseVirtual',actor,table,slot,...args);
   if(slot===0x13c&&(isNativeBreedVtable(table)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(table?.address)))return actor.execution.flag3e0c;
   if(slot===0x298&&(nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+  if(slot===0x1bc||slot===0x1a4)return createNativeAlpoDropTargets(world,inventoryVirtual).invoke(actor,table,slot,...args);
   if(table===NATIVE_CASE_TABLES.root){
    const s=actor.execution;
    if(slot===0x28)return createNativeHeapRecordViews(nativeRuntimeMemoryFor(actor),nativeRuntimeMemoryFor(actor).owner(actor)).record(0x140,16);
+   if(slot===0x34)return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
    if(slot===0x194)return; //405ce0 RET
+   // Case overrides the Alpo pickup/release bodies: notify pets without playing an event sound.
+   // 4e2090 captures the current holder; 4e20b0 uses the previous holder and x87 unordered-or-below 30.
+   if(slot===0x198)return notify(2,actor,s.field3c38,0);
+   if(slot===0x19c){const bytes=nativeRuntimeMemoryFor(actor).bytes(actor),speed=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getFloat64(0x3bd0,true);return notify(speed<30||Number.isNaN(speed)?3:5,actor,s.field3c48,0);}
    if(slot===0x180)return s.field366c;
    if(slot===0x18c)return s['field'+(0x3ac4+Math.imul(args[0]|0,4)).toString(16)];
    if(slot===0x220)return setNativeAlpoHolder(actor,world,...args);

@@ -72,3 +72,11 @@ test('PlayFoleySound: lifting plays 3 or 4, drops and slides the surface sound t
  const f=fixture();f.world.nextRandom=draws([1]);f.api.foley(f.bed,0,0);assert.deepEqual(f.calls.at(-1).slice(1,3),[0x2a4,f.calls.at(-1)[2]]);assert.equal(f.calls.at(-1)[3],4);
  f.world.nextRandom=draws([5]);f.api.foley(f.bed,4,0);assert.deepEqual(f.calls.slice(-2).map(c=>c[1]),[0x2ac,0x2a4]);assert.equal(f.calls.at(-1)[3],2);
 });
+
+
+test('actual basket Match excludes unavailable children without an injected predicate and preserves explicit predicate ownership',()=>{
+ for(const custom of[false,true]){const f=fixture(),child=f.make(),host=f.s.field3430;host.flag8=1;host.field114=1;host.field110=f.world.allocateNativePetConstruction(4);f.heap.writePointer(host.field110,0,child);child.execution.flag1c8=1;let calls=0;if(custom)f.world.invokeNativeSceneCandidatePredicate=(_p,_t,slot,a)=>{assert.equal(slot,0xc);assert.equal(a,child);calls++;return null;};const before=f.heap.diagnostics().heapAllocations;f.api.putStuffInShelf(f.bed);assert.equal(calls,Number(custom));assert.equal(f.heap.readPointer(host.field110,0),child);assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);}
+});
+
+
+test('basket FixRects forwards a real child dirty region including its manager tail',()=>{const f=fixture(),child=f.make(),host=f.s.field3430;f.world.getNativeRegionAddStackBytes=n=>new Uint8Array(n);f.world.getShell=()=>({field28c:0,field294:1024,field288:0,field290:768});host.flag8=1;host.field114=1;host.field110=f.world.allocateNativePetConstruction(4);f.heap.writePointer(host.field110,0,child);f.place(child,10,20,30,40);f.api.fixRects(f.bed,0);assert.equal(f.heap.stackDiagnostics().frames,0);const region=f.heap.bytes(f.bed,0x160,0x34);assert.ok(new DataView(region.buffer,region.byteOffset,region.length).getInt32(4,true)>0);assert.deepEqual([child.execution.field140,child.execution.field144,child.execution.field148,child.execution.field14c],[10,20,30,40]);});

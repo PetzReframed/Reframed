@@ -83,5 +83,5 @@ export function createNativeCasePetPopup(world){
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(active)frames.destroyPredicate(predicate);if(owned&&!nil(vector.field0))call('freeNativePetConstruction',vector.field0);heap.releaseStackStorage(raw);}throw error;}
  }
  function invoke(actor,table,slot,...args){if(table===NATIVE_CASE_TABLES.root&&slot===0x2d8)return show(actor,...args);return call('invokeUnknownNativeCasePetPopupVirtual',actor,table,slot,...args);}
- return{show,invoke,selectIcon};
+ return{show,invoke,selectIcon,displayName:name};
 }

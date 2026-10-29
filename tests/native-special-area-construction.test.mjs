@@ -6,7 +6,7 @@ import {createNativeSpecialAreaConstruction,NATIVE_SPECIAL_AREA_TABLES as T} fro
 import {NATIVE_REFERENCE_LINK_BASE_VTABLE} from '../web/native-reference-link.js';
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),options=new Map(),events=[];
- const world={...heap.hostServices,getPettingScene:()=>null,getNativeAreaConstructionScratch:()=>new Uint8Array(0x34).fill(0x7d),getScriptCallbackGlobals:()=>({field4fc:3,field278:0}),
+ const world={...heap.hostServices,getNativeHostLoadStackBytes:n=>new Uint8Array(n).fill(0xa5),getPettingScene:()=>null,getNativeAreaConstructionScratch:()=>new Uint8Array(0x34).fill(0x7d),getScriptCallbackGlobals:()=>({field4fc:3,field278:0}),
   readNativeHostOption(_actor,key,cell){events.push(['read',key]);if(options.has(key))cell.field0=options.get(key);},
   writeNativeHostOption(_actor,key,cell){events.push(['write',key]);options.set(key,cell.field0);},
  };

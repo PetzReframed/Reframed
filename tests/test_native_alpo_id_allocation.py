@@ -34,6 +34,16 @@ class NativeAlpoIdEvidenceTests(unittest.TestCase):
             with self.subTest(address=hex(address)):
                 self.assertEqual(sha256(self.read(address, size)).hexdigest(), digest)
 
+    def test_snapshot_failure_unwinds_match_then_live_vector(self):
+        self.assertEqual(self.read(0x598d98,10),bytes.fromhex('b810cc5d00e918b5ffff'))
+        self.assertEqual(self.read(0x5dcc10,12),bytes.fromhex('200593190300000030cc5d00'))
+        self.assertEqual(self.read(0x5dcc30,24),bytes.fromhex('ffffffff808d590000000000888d590000000000908d5900'))
+        self.assertEqual(self.read(0x598d80,8),bytes.fromhex('8d4dd8e9d893eeff'))
+        self.assertEqual(self.read(0x482160,26),bytes.fromhex('568bf18b0685c0740f50e8711efeff83c404c706000000005ec3'))
+        # PetzNew is called before replacement of the vector's live pointer.
+        self.assertEqual(self.read(0x4c9775,5),bytes.fromhex('e876a8f9ff'))
+        self.assertEqual(self.read(0x4c9781,2),bytes.fromhex('893e'))
+
     def test_screening_uses_real_known_virtuals(self):
         self.assertEqual(self.read(0x4C935C, 7), bytes.fromhex('8b068bceff5068'))
         for table in (0x5B5510, 0x5B7648, 0x5B7E28, 0x5BBE20, 0x5B9E98, 0x5BAD18):

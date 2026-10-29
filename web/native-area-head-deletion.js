@@ -1,3 +1,8 @@
+import {nativeWildWestAreaTables} from './native-wild-west-area-construction.js';
+import {createNativeWildWestAreaDestruction} from './native-wild-west-area-destruction.js';
+import {nativeSnowSceneTables} from './native-snow-scene-construction.js';
+import {nativeCircusAreaTables} from './native-circus-area-construction.js';
+import {createNativeCircusAreaDestruction} from './native-circus-area-destruction.js';
 import {nativeNurseryTables} from './native-nursery-construction.js';
 import {createNativeNurseryDestruction} from './native-nursery-destruction.js';
 import {createNativeEditorAreaDestruction} from './native-editor-area-destruction.js';
@@ -37,7 +42,9 @@ import {nativeSouthSeasTables} from './native-south-seas-construction.js';
 // +c8c is left to KillTempAlpo).
 // Haunted Mansion.env 10004050 -> 10003330 (10003370 deletes the clock +c6c, the eyes +c74, MrBonez
 // +21c and the bat +c70 through slot 0; no links).
-const SCENES=Object.freeze({'Area/Haunted Mansion.env':[nativeHauntedMansionTables,0xc80,[],[0xc6c,0xc74,0x21c,0xc70]],'Area/Salon.env':[nativeSalonTables,0xc94,[],[0xc84,0xc88,0xc8c,0xc90,0xc6c,0xc70]],'Area/Beach.env':[nativeBeachTables,0xca8,[0xc6c]],'Area/South Seas.env':[nativeSouthSeasTables,0xca0,[0xc90,0xc6c]],'Area/Fantasy Castle.env':[nativeFantasyCastleTables,0xc9c,[0xc8c,0xc70],[0xc6c]],'Area/AsianTemple.env':[nativeAsianTempleTables,0xc94,[0xc6c],[0xc88,0xc8c,0xc90]],'Area/Kitchen.env':[nativeKitchenTables,0xcb4,[]],'Area/Arabia.env':[nativeArabiaTables,0xca8,[0xc98,0xc6c]],'Area/Back Yard.env':[nativeBackYardTables,0xcf4,[0xcb8]]});
+// Snow Scene.env head5de0 ->2460 ->24a0 unlinks only the host link+c6c,
+// then DownloadArea and the +ce8 virtual head. Temporary sprites retire on exit.
+const SCENES=Object.freeze({'Area/Snow Scene.env':[nativeSnowSceneTables,0xce8,[0xc6c]],'Area/Haunted Mansion.env':[nativeHauntedMansionTables,0xc80,[],[0xc6c,0xc74,0x21c,0xc70]],'Area/Salon.env':[nativeSalonTables,0xc94,[],[0xc84,0xc88,0xc8c,0xc90,0xc6c,0xc70]],'Area/Beach.env':[nativeBeachTables,0xca8,[0xc6c]],'Area/South Seas.env':[nativeSouthSeasTables,0xca0,[0xc90,0xc6c]],'Area/Fantasy Castle.env':[nativeFantasyCastleTables,0xc9c,[0xc8c,0xc70],[0xc6c]],'Area/AsianTemple.env':[nativeAsianTempleTables,0xc94,[0xc6c],[0xc88,0xc8c,0xc90]],'Area/Kitchen.env':[nativeKitchenTables,0xcb4,[]],'Area/Arabia.env':[nativeArabiaTables,0xca8,[0xc98,0xc6c]],'Area/Back Yard.env':[nativeBackYardTables,0xcf4,[0xcb8]]});
 // Original deleting head thunks preserve the complete allocation separately
 // from secondary+ae8 destructor receivers. Unknown heads remain explicit.
 export function createNativeAreaHeadDeletion(world){
@@ -61,6 +68,8 @@ export function createNativeAreaHeadDeletion(world){
   const module=table?.module;if(module?.container==='Area/Family Room.env'){const tables=nativeFamilyRoomTables(module);if(table===tables.head)return{type:'family',offset:0xc80,tables};}
   if(module?.container==='Area/Adoption Center.env'){const tables=nativeAdoptionAreaTables(module);if(table===tables.head)return{type:'adoption',offset:0xc78,tables};}
   if(module?.container==='Area/Nursery.env'){const tables=nativeNurseryTables(module);if(table===tables.head)return{type:'nursery',offset:0xc78,tables};}
+  if(module?.container==='Area/Wild West.env'){const tables=nativeWildWestAreaTables(module);if(table===tables.head)return{type:'wildWest',offset:0xca4,tables};}
+  if(module?.container==='Area/Circus.env'){const tables=nativeCircusAreaTables(module);if(table===tables.head)return{type:'circus',offset:0xcbc,tables};}
   const scene=SCENES[module?.container];if(scene){const tables=scene[0](module);if(table===tables.head)return{type:'scene',offset:scene[1],links:scene[2],owned:scene[3]??[],tables};}
   if(module?.container==='Area/Editor.env'){const tables=nativeEditorAreaTables(module);if(table===tables.head)return{type:'editor',offset:0x1020,tables};}
   return null;
@@ -79,6 +88,8 @@ export function createNativeAreaHeadDeletion(world){
   const owner=heap.owner(area),expected=area['field'+definition.offset.toString(16)];if(head!==expected)fail('exact adjusted deleting receiver');
   if(definition.type==='nursery')return createNativeNurseryDestruction(world).deleteArea(area,flags,definition.tables.root);
   if(definition.type==='editor'){if(world.destroyNativeEditorArea1000b610===undefined)createNativeEditorAreaDestruction(world).destroy(area,definition.tables.root);else call('destroyNativeEditorArea1000b610',area);}
+  else if(definition.type==='wildWest')createNativeWildWestAreaDestruction(world).destroy(area,definition.tables.root);
+  else if(definition.type==='circus')createNativeCircusAreaDestruction(world).destroy(area,definition.tables.root);
   else if(definition.type==='family'||definition.type==='adoption')derived(area,definition);
   else if(definition.type==='scene'){for(const offset of definition.owned){const key='field'+offset.toString(16),target=area[key];if(!nil(target)){if(definition.tables.shower&&target.field0===definition.tables.shower){createNativeSalonProps(world).destroyShower(target);call('freeNativePetConstruction',nativeRuntimeMemoryFor(target).owner(target));}else owned(target);area[key]=null;}}if(definition.tables.closet){const closet=world.global66ab98;if(!nil(closet))owned(closet);world.global66ab98=null;}for(const offset of definition.links){const link=area['field'+offset.toString(16)];link.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;if(link.field4!==link){link.field4.field8=link.field8;link.field8.field4=link.field4;link.field8=link;link.field4=link;}}download(area);}
   else if(definition.type==='download')download(area);

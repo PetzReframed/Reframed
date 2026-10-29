@@ -1,3 +1,4 @@
+import {runNativeTask,runNativeSynchronousTask,isNativeTaskContinuation,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativeDeviceControl} from './native-device-control.js';
 import {createNativeApplicationSceneWindow} from './native-application-scene-window.js';
 import {createNativePetRegistryRefresh} from './native-pet-registry-refresh.js';
@@ -39,12 +40,15 @@ export function createNativeApplicationInitialization(world){
  const global=n=>{if(world[n]===undefined)fail(n);return world[n];},ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
  //402af1..402b43: selected final readiness phase, with the original captured
  // ShowWindow import passed by the enclosing initialization continuation.
- function finishReadiness(app,showWindow){
+ function* finishReadinessTask(app,showWindow){
   shell().field550=null;options().field34=0;showWindow(shell().field540,9);
   const scene=global('global66a820');world.global66a138=0;
   (world.dispatchNativeApplicationInitializeVirtual===undefined?createNativeApplicationSceneWindow(world).invoke:(...args)=>call('dispatchNativeApplicationInitializeVirtual',...args))(scene,0x108);
-  app.fieldc=2;shell().flag2c=1;use(0x4daf00,flag=>createNativePetRegistryRefresh(world).run(flag),0);return true;
+  app.fieldc=2;shell().flag2c=1;
+  const refresh=world.nativeApplicationInitialize4daf00Task!==undefined?call('nativeApplicationInitialize4daf00Task',0):use(0x4daf00,flag=>createNativePetRegistryRefresh(world).runTask(flag),0);
+  yield* resolveNativeTaskResultTask(refresh);return true;
  }
+ const finishReadiness=(...args)=>runNativeSynchronousTask(finishReadinessTask(...args));
  function initialize(app,module,previousInstance,commandLine,showCommand,asyncModal=false){
   if(nil(module))return false;const heap=nativeRuntimeMemoryFor(app);if(!heap)fail('shared Application owner');
   const bytes=call('getNativeApplicationInitializationStackBytes',0x474);if(!(bytes instanceof Uint8Array)||bytes.length!==0x474)fail('actual0x474-byte scratch');const stack=heap.registerStackStorage(bytes),at=(o,n)=>heap.bytes(stack,o,n);let temporary=null,constructing=false;
@@ -82,12 +86,13 @@ export function createNativeApplicationInitialization(world){
    const request=name=>use(0x4ceb10,(manager,name)=>createNativeOberonInitialization(world).request(manager,name),global('global66a810'),name);
    if(mode===0){if(global('global66aa04')===0)request('Adoption Center');}else if(mode===1){const current=shell();current.field358=(current.field358-1)|0;request('Screen Saver');}else if(mode===2)request('Fullscreen');
    const owner=shell(),main=shell().field540;if(main===owner.field544){showWindow(shell().field544,showCommand);call('updateWindow',shell().field544);call('bringWindowToTop',shell().field544);}
-   return finishReadiness(app,showWindow);
+   return runNativeTask(finishReadinessTask(app,showWindow));
    }
   }
   const done=result=>{heap.releaseStackStorage(stack);return result;},failed=error=>{if(Number.isInteger(error?.nativeCode)){if(constructing&&!nil(temporary))call('freeNativePetConstruction',temporary);heap.releaseStackStorage(stack);}throw error;};
-  try{const result=body();return result?.then?result.then(done,failed):done(result);}catch(error){return failed(error);}
+  const settled=result=>{const resumed=isNativeTaskContinuation(result)?runNativeTask((function*(){try{return done(yield* resolveNativeTaskResultTask(result));}catch(error){return failed(error);}})()):done(result);return asyncModal?resumed:runNativeSynchronousTask(resolveNativeTaskResultTask(resumed));};
+  try{const result=body();return result?.then?result.then(settled,failed):settled(result);}catch(error){return failed(error);}
  }
  const initializeAsync=async(app,module,previousInstance,commandLine,showCommand)=>initialize(app,module,previousInstance,commandLine,showCommand,true);
- return{initialize,initializeAsync,finishReadiness,hostServices:{initializeNativeApplication402570:initialize}};
+ return{initialize,initializeAsync,finishReadiness,finishReadinessTask,hostServices:{initializeNativeApplication402570:initialize}};
 }

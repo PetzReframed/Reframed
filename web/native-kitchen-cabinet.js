@@ -1,3 +1,4 @@
+import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoConstruction} from './native-alpo-construction.js';
@@ -115,6 +116,12 @@ export function createNativeKitchenCabinet(world){
  function child(actor,slot,...args){
   const s=actor.execution,t=s.field0,kind=toyKind(t);
   if(world.invokeNativeKitchenCabinetChildVirtual!==undefined)return call('invokeNativeKitchenCabinetChildVirtual',actor,t,slot,...args);
+  // Case inherits these three Alpo queries used when a suitcase is released over a cabinet.
+  if(t===NATIVE_CASE_TABLES.root){
+   if(slot===0x34){const r=drawRect(actor),p=args[0];p.field0=Math.trunc(((r.field8+r.field0)|0)/2)|0;p.field4=Math.trunc(((r.fieldc+r.field4)|0)/2)|0;return p;}
+   if(slot===0x144)return s.flag365d;
+   if(slot===0x210)return createNativeCaseDropTarget(world).children(actor);
+  }
   if(kind){
    if(slot===0x68)return s.flag1c8; //420c90
    if(slot===0x20)return 1; //4cfdb0
@@ -217,8 +224,9 @@ export function createNativeKitchenCabinet(world){
  }
  // MoveAlpoInside 4dfc00 (Host +14): stack on a matching toy, take a toy
  // into the dropped one, or use the nearest empty cell.
- function moveInside(host,alpo,source){const actor=view(host),s=actor.execution;return withVector(actor,vector=>scratch(actor,0x24,(h,raw)=>list(actor,match(),vector,rows=>{
+ function moveInside(host,alpo,source){const actor=view(host),s=actor.execution;return withVector(actor,vector=>scratch(actor,0x24,(h,raw)=>{
   const p=child(alpo,0x34,ints(raw,0,8)),px=p.field0,py=p.field4;
+  return list(actor,match(),vector,rows=>{
   const distance=i=>{const c=ints(s.field3ca8,i*16,16),x=((Math.trunc(((c.field8+c.field0)|0)/2))-px)|0,y=((Math.trunc(((c.fieldc+c.field4)|0)/2))-py)|0;return Math.sqrt(x*x+y*y);};
   const nearest=accept=>{let best=32000,found=-1;for(let i=0;i<s.field3c98;i++){if(!accept(i))continue;const d=distance(i);if(best>d){best=d;found=i;}}return found;};
   const as=alpo.execution;
@@ -235,7 +243,7 @@ export function createNativeKitchenCabinet(world){
   ints(s.field3cb4,slot*8,4).field0=(random()%6-3)|0;ints(s.field3cb4,slot*8+4,4).field0=-5;
   const z=(div(slot,s.field3c90)-s.field3c94+5)|0;child(alpo,0x2cc,z,ints(s.field3ca8,slot*16,16),ints(s.field3cb4,slot*8,8));child(alpo,0x1cc);
   return 1;
- })));}
+ });}));}
  function hostVirtual(host,slot,...args){const t=host.field0;if(isNativeKitchenCabinetHostTable(t)&&slot===0x14)return moveInside(host,...args);return call('invokeNativeKitchenCabinetHostVirtual',host,t,slot,...args);}
  // Host::InitFillToyz 4c09c0 (Host +24): a toy by name into one fixed cell.
  function fillToy(host,name,selector,slot){const actor=view(host);if(!nil(nativeRuntimeMemoryFor(host.field110)?.readPointer(host.field110,slot*4)))return null;return scratch(actor,0x104,(h,raw)=>{

@@ -53,6 +53,9 @@ const seedBox=[[2,30],[6,9],[7,27],[8,55,11],[9,55,11],[10,28,5],[11,10,11],[19,
 const seedArt=code=>{const folder=`\\Art\\Sprites\\Toyz\\SBox_${code}\\`;return{film:`${folder}Seed_${code}.spr`,away:`${folder}Seed_${code}_Away.spr`,banner:`${folder}BEvent_Seed_${code}.txt`};};
 // Rows are (adjective, value) then (adjective, base, rand modulus); 'heart' is Candy Hearts' variant switch.
 const MODULES=Object.freeze({
+ 'Toyz/Coal Bag.toy':{coal:true,films:[0x4884,0x4860]}, //selector1 module Petz5Filmstrip tables only; no TBox behavior
+
+ 'Toyz/Carrot Seeds.toy':{box:seedBox,seed:true,...seedArt('C1'),films:[0x38f0,0x38cc],inner:[15,20]},
  'Toyz/Beef Treat Box.toy':{box:box(9,1),treat:treat(9,1),...art(toyz('B1'),'B1'),films:L1},
  'Toyz/Bone Treat Box.toy':{box:box(0,1),treat:treat(0,1),...art(toyz('O1'),'O1'),films:L1},
  'Toyz/Candy Hearts.toy':{box:box(9,5),treat:[[2,33],['heart'],...treat(0,5).slice(2),[17,5]],film:null,hearts:['H1','H2','H3'].map(n=>`${toyz('H1')}Trea_${n}.spr`),banner:`${toyz('H1')}BEvent_Trea_H1.txt`,films:L1},
@@ -76,7 +79,7 @@ const MODULES=Object.freeze({
  // Flowers.toy's Sprite_BFly_X1 (+2e0 10001440) builds its filmstrip with the module tables 58d0/58ac.
  'Toyz/Flowers.toy':{butterfly:true,films:[0x58d0,0x58ac]},
 });
-export const NATIVE_SPRITE_TREAT_BOX_MODULES=Object.freeze(Object.keys(MODULES).filter(k=>!MODULES[k].seed&&!MODULES[k].butterfly));
+export const NATIVE_SPRITE_TREAT_BOX_MODULES=Object.freeze(Object.keys(MODULES).filter(k=>!MODULES[k].seed&&!MODULES[k].butterfly&&!MODULES[k].coal));
 export const NATIVE_SPRITE_SEED_BOX_MODULES=Object.freeze(Object.keys(MODULES).filter(k=>MODULES[k].seed));
 // Candy Hearts' treat holds its heart (3c68) and banner index (3c6c) before its head.
 export const nativeSpriteTreatHead=module=>module?.container==='Toyz/Candy Hearts.toy'?0x3c70:0x3c68;

@@ -134,6 +134,7 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
       }
       if(nativeAdoptionBallHostKind(capturedTable)){
         embeddedOwner(actor,host);
+        if(nativeAdoptionBallHostKind(capturedTable)==='snwb'){const base=createNativeWorldUpdate(null,world),phase=(r,s)=>s===8?base.updateScenePhaseTask(r,s):base.updateScenePhase(r,s);return yield* createNativeAdoptionBallUpdate(world,phase).invokeTask(actor,capturedTable,slot);}
         return createNativeAdoptionBallUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
       }
       if(capturedTable===NATIVE_CASE_TABLES.host){

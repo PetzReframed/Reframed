@@ -18,7 +18,7 @@ export function createNativeEditorAreaDestruction(world){
   const heap=nativeRuntimeMemoryFor(area);if(!heap)fail('shared Editor Area');
   const key=call('readNativeEditorModulePointer',module,0x24154),value=call('getNativeEditorModuleStaticBytes',module,0x24ed4,1);
   if(world.writeNativeEditorOption===undefined)createNativeOptionWriting(world).write(world.global6658d0,key,value,1,3);else call('writeNativeEditorOption',key,value,1,3);
-  const own=offset=>{const child=heap.readPointer(area,offset);if(!nil(child)){const table=(child.execution??child).field0;if(world.invokeNativeEditorDestructionVirtual===undefined)createNativeActorDeletion(world).invoke(child,table,0,1);else call('invokeNativeEditorDestructionVirtual',child,table,0,1);heap.writePointer(area,offset,null);}};
+  const own=offset=>{const child=heap.readPointer(area,offset);if(!nil(child)){const table=(child.execution??child).field0??heap.readPointer(child,0);if(world.invokeNativeEditorDestructionVirtual===undefined)createNativeActorDeletion(world).invoke(child,table,0,1);else call('invokeNativeEditorDestructionVirtual',child,table,0,1);heap.writePointer(area,offset,null);}};
   own(0xf24);own(0xcf0);
   // The original 0..20 category switch reaches these six pointer vectors in order.
   for(const offset of [0xcf4,0xd0c,0xd18,0xd24,0xd30,0xd00,0xd90]){

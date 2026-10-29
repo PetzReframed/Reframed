@@ -10,9 +10,11 @@ class CircleTextureComparisonTests(unittest.TestCase):
         baseline=baseline_circle(current)
         self.assertNotIn('recordAdapters',baseline)
         self.assertEqual(strip_draw_spans(current).split(' function prepare(',1)[1],baseline.split(' function prepare(',1)[1])
-        saved=ROOT/'local/native-circle-texture-before-cache.mjs'
-        if saved.exists():
-            self.assertEqual(baseline,saved.read_text(encoding='utf-8').replace("from '../web/","from './"))
+        # The baseline uses the current checked body. An old, ignored benchmark
+        # snapshot can predate changes shared by both sides of the comparison.
+        node=ROOT/'.venv/Lib/site-packages/playwright/driver/node.exe'
+        checked=subprocess.run([str(node),'--check','--input-type=module'],input=baseline,text=True,capture_output=True)
+        self.assertEqual(checked.returncode,0,checked.stderr)
         with self.assertRaises(ValueError):baseline_circle(baseline)
 
     def test_instrumented_fixture_parses_and_delegates_native_rng_updates(self):

@@ -1,3 +1,4 @@
+import {nativeEditorAreaTables} from '../web/native-editor-area-construction.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativeAlpoDrawPoint } from '../web/native-alpo-draw-point.js';
@@ -147,3 +148,9 @@ test('actual child Host RTTI propagates dirty rectangle and owned region into ca
   assert.equal(heap.stackDiagnostics().frames, 0);
 });
 test('physical canonical Case Host receives child dirty rectangle without a cast override',async()=>{const {createNativeCaseConstruction}=await import('../web/native-case-construction.js');const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,nextRandom:()=>0,getNativeRegionAddStackBytes:n=>new Uint8Array(n),getShell:()=>({field288:0,field28c:0,field290:480,field294:640})},parent=createNativeCaseConstruction(world).construct(world.allocateNativePetConstruction(0x43bc)),child=constructNativeAdoptionSprite(heap,world.allocateNativePetConstruction(0x3d2c),world);Object.assign(child.execution,{field3b64:parent.execution.field3430,flag13c:1,field140:10,field144:20,field148:30,field14c:40});assert.equal(createNativeAlpoDrawPoint(child,world).dirty(1),1);assert.equal(parent.execution.flag137,1);assert.equal(parent.execution.field164,1);assert.equal(heap.stackDiagnostics().frames,0);});
+
+test('canonical Editor attachment has no Alpo parent and its bounds retain native top extension',()=>{
+ const table=nativeEditorAreaTables({container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'}).root,f=clipped([-300,-1300,-290,-1290]);f.s.field3b64={field0:table};f.world.global66a820=f.s.field3b64;f.world.global66ab54=null;
+ f.ops.dirty(1);assert.equal(f.s.flag137,1);assert.equal(f.s.flag13c,1);f.ops.clip();assert.deepEqual(rect(f.s),[-200,-1200,-190,-1190]);
+ f.s.field3b64={field0:{...table}};assert.throws(()=>f.ops.dirty(1),/castNativeDrawPointAlpo/);
+});

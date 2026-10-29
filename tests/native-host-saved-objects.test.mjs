@@ -1,41 +1,21 @@
+import {createNativeFamilyRoomToyConstruction} from '../web/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../web/native-family-room-toy-resource-inventory.js';
+import {createNativeAlpoDrawPoint} from '../web/native-alpo-draw-point.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createNativeRuntimeMemory } from '../web/native-runtime-memory.js';
-import { createNativeHostSavedObjects } from '../web/native-host-saved-objects.js';
-import { constructNativeSpriteReference, NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from '../web/native-reference-link.js';
-import { createNativeHeapRecordViews } from '../web/native-actor-storage.js';
+import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
+import {createNativeHostSavedObjects} from '../web/native-host-saved-objects.js';
+import {constructNativeSpriteReference,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../web/native-reference-link.js';
+import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';
 
-test('empty Host saved objects owns a real zero-capacity allocation and reads original option key', () => {
-  const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
-  const host = { flag8: 1, field9: new TextEncoder().encode('Room\0') }, calls = [];
-  const world = { ...heap.hostServices,
-    allocateNativePetConstruction(size) { assert.equal(size, 0); calls.push('allocate'); return heap.hostServices.allocateNativePetConstruction(size); },
-    freeNativePetConstruction(owner) { calls.push('free'); heap.hostServices.freeNativePetConstruction(owner); },
-    readNativeHostOption(receiver, key, cell, size, mode, zero) {
-      assert.equal(receiver, host); assert.equal(key, "Host Room's ListSize");
-      assert.deepEqual([cell.field0, size, mode, zero], [0, 4, 3, 0]); calls.push('read');
-    },
-  };
-  createNativeHostSavedObjects(world).load(host);
-  assert.deepEqual(calls, ['allocate', 'read', 'free']);
-  calls.length = 0; host.flag8 = 0;
-  createNativeHostSavedObjects(world).load(host);
-  assert.deepEqual(calls, ['allocate', 'free']);
-});
-test('native option exception retires vector; nonempty saved rows remain an explicit boundary', () => {
-  for (const native of [true, false]) {
-    const host = { flag8: 1, field9: Uint8Array.of(0) }, owner = {}, freed = [];
-    const world = { allocateNativePetConstruction: () => owner,
-      freeNativePetConstruction: value => freed.push(value),
-      readNativeHostOption(_host, _key, cell) {
-        if (native) throw Object.assign(new Error('native option failure'), { nativeCode: 1 });
-        cell.field0 = 1;
-      },
-    };
-    assert.throws(() => createNativeHostSavedObjects(world).load(host), native ? /native option failure/ : /loadNativeHostSavedObjectRows/);
-    assert.deepEqual(freed, native ? [owner] : []);
-  }
-});
+function row(name='Cheese',id=301){const b=new Uint8Array(0x2b4),d=new DataView(b.buffer);b.set(new TextEncoder().encode('\\Resource\\Toyz\\'+name+'.toy\0'));b.set(new TextEncoder().encode(name+'\0'),0x104);d.setInt32(0x208,7,true);d.setInt16(0x20c,id,true);for(const[o,v]of[[0x210,-5],[0x214,-7],[0x218,2],[0x21c,4]])d.setInt32(o,v,true);for(let i=0;i<37;i++)d.setInt32(0x220+i*4,100+i,true);return b;}
+function fixture(rows=[]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),raw=heap.registerStaticStorage(new Uint8Array(0x120)),views=createNativeHeapRecordViews(heap,raw),host=views.record(0,0x120),events=[];host.flag8=1;Object.defineProperty(host,'field9',{value:heap.bytes(raw,9,256)});host.field9.set(new TextEncoder().encode('Room\0'));const world={...heap.hostServices,getNativeHostLoadStackBytes:n=>new Uint8Array(n).fill(0xa5),readNativeHostOption(h,key,cell,size,type,zero){assert.equal(h,host);assert.equal(key,"Host Room's ListSize");assert.deepEqual([cell.field0,size,type,zero],[0,4,3,0]);events.push('size');cell.field0=rows.length;return true;},readNativeHostSavedOption(_owner,key,destination,size,type,zero){assert.equal(new TextDecoder().decode(key).split('\0')[0],"Host Room's AlpoInfo");assert.deepEqual([size,type,zero],[rows.length*0x2b4,3,0]);assert.ok(heap.bytes(destination).every(x=>x===0));rows.forEach((b,i)=>heap.bytes(destination).set(b,i*0x2b4));events.push('rows');return true;}};return{heap,host,world,events,api:createNativeHostSavedObjects(world)};}
+test('empty and disabled Host loads retire their actual automatic frame and zero-capacity vector',()=>{const f=fixture(),before=f.heap.diagnostics();f.api.load(f.host);assert.deepEqual(f.events,['size']);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);f.host.flag8=0;f.events.length=0;f.api.load(f.host);assert.deepEqual(f.events,[]);assert.equal(f.heap.stackDiagnostics().frames,0);});
+test('saved rows restore ID, live attributes, initialization, nested contents, then parent insertion in native order',()=>{const first=row(),second=row('Bone',302),f=fixture([first,second]),actors=[{execution:{field0:{},field3430:{flag8:0}}},{execution:{field0:{},field3430:{flag8:0}}}];let n=0;f.world.loadNativeHostToyDownload=(type,path,selector)=>{assert.equal(type,2);assert.equal(selector,7);f.events.push('download');return actors[n++];};f.world.castNativeHostToyDownload=a=>a;f.world.ensureNativeHostLoadedAlpoId=a=>{f.events.push(['id',a.execution.field3694]);a.execution.field3694++;};f.world.invokeNativeHostLoadToyVirtual=(a,t,slot,...args)=>{f.events.push([slot,...args]);if(slot===0x2c){assert.deepEqual([args[0].field0,args[0].field4,args[0].field8,args[0].fieldc],[-5,-7,2,4]);first.fill(0);}};f.world.loadNativeHostNestedObjects=h=>f.events.push(['nested',h]);f.world.invokeNativeHostLoadParentVirtual=(h,t,slot,a,source)=>{assert.equal(h,f.host);assert.equal(slot,0x14);assert.equal(source,0);f.events.push(['parent',a]);};const before=f.heap.diagnostics();f.api.load(f.host);assert.deepEqual(f.events.filter(x=>Array.isArray(x)&&x[0]==='id'),[['id',301],['id',302]]);for(const a of actors)assert.equal(f.events.findIndex(x=>x[0]==='nested'&&x[1]===a.execution.field3430)+1,f.events.findIndex(x=>x[0]==='parent'&&x[1]===a));assert.equal(f.events.filter(x=>x[0]===0x190).length,74);assert.deepEqual(f.events.filter(x=>x[0]===0x2d8).map(x=>x.slice(1)),[[0,f.host],[0,f.host]]);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);});
+test('failed payload read and failed ToySprite cast release rows without creating or deleting children',()=>{for(const failure of ['read','cast']){const f=fixture([row()]);f.world.readNativeHostSavedOption=()=>failure!=='read';f.world.loadNativeHostToyDownload=()=>({});f.world.castNativeHostToyDownload=()=>null;const before=f.heap.diagnostics();f.api.load(f.host);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);}});
+test('Hole rows repeat the Area cast and use signed midpoint; non-Area rows do not load a toy',()=>{const f=fixture([row('Hole')]),area={};let calls=0;f.world.castNativeHostLoadArea=h=>{assert.equal(h,f.host);calls++;return area;};f.world.makeNativeHostSavedHole=(a,p)=>{assert.equal(a,area);assert.deepEqual([p.field0,p.field4],[-1,-1]);};f.api.load(f.host);assert.equal(calls,2);f.world.castNativeHostLoadArea=()=>null;f.world.makeNativeHostSavedHole=()=>assert.fail('non-Area hole');f.api.load(f.host);assert.equal(f.heap.stackDiagnostics().frames,0);});
+test('native child failure frees only saved rows; constructed children remain outside loader ownership',()=>{const f=fixture([row()]),child={execution:{field0:{},field3430:{}}};f.world.loadNativeHostToyDownload=()=>child;f.world.castNativeHostToyDownload=a=>a;f.world.ensureNativeHostLoadedAlpoId=()=>{};f.world.invokeNativeHostLoadToyVirtual=()=>{throw Object.assign(Error('native child'),{nativeCode:19});};const before=f.heap.diagnostics();assert.throws(()=>f.api.load(f.host),{nativeCode:19});assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(child.execution.field3694,301);});
+test('native read exception unwinds vector but a contract failure retains its reached automatic prefix',()=>{for(const native of [true,false]){const f=fixture();f.world.readNativeHostOption=()=>{throw Object.assign(Error('read failed'),native?{nativeCode:1}:{});};const before=f.heap.diagnostics();assert.throws(()=>f.api.load(f.host),/read failed/);if(native){assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);}else assert.equal(f.heap.stackDiagnostics().frames,1);}});
 test('static SpriteReference constructor writes actual ring and null resource tokens', () => {
   const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
   const raw = heap.registerStaticStorage(new Uint8Array(16).fill(0xa5));
@@ -45,3 +25,23 @@ test('static SpriteReference constructor writes actual ring and null resource to
   assert.equal(reference.field4, reference); assert.equal(reference.field8, reference);
   assert.equal(reference.fieldc, null); assert.equal(new DataView(raw.buffer).getUint32(12, true), 0);
 });
+
+test('restoration reloads each child table and reads captured row attributes after prior callbacks',()=>{const f=fixture([row()]),child={execution:{field0:{name:'initial'},field3430:{}}};let payload;const read=f.world.readNativeHostSavedOption;f.world.readNativeHostSavedOption=(...a)=>{payload=a[2];return read(...a);};f.world.loadNativeHostToyDownload=()=>child;f.world.castNativeHostToyDownload=a=>a;f.world.ensureNativeHostLoadedAlpoId=()=>{child.execution.field0={name:'after-id'};new DataView(f.heap.bytes(payload).buffer,f.heap.bytes(payload).byteOffset).setInt32(0x220,777,true);};const seen=[];f.world.invokeNativeHostLoadToyVirtual=(a,table,slot,...args)=>{seen.push([table.name,slot,...args]);a.execution.field0={name:'after-'+slot};if(slot===0x190&&args[0]===0)new DataView(f.heap.bytes(payload).buffer,f.heap.bytes(payload).byteOffset).setInt32(0x224,888,true);};f.world.loadNativeHostNestedObjects=()=>{};f.world.invokeNativeHostLoadParentVirtual=()=>{};f.api.load(f.host);assert.equal(seen[0][0],'after-id');assert.deepEqual(seen[1],['after-44',0x190,0,777]);assert.deepEqual(seen[2],['after-400',0x190,1,888]);assert.equal(seen.at(-1)[1],0x2d8);});
+test('final free native exception retires frame without freeing the vector twice',()=>{const f=fixture(),free=f.world.freeNativePetConstruction;let calls=0;f.world.freeNativePetConstruction=p=>{calls++;free(p);throw Object.assign(Error('free failed'),{nativeCode:21});};assert.throws(()=>f.api.load(f.host),{nativeCode:21});assert.equal(calls,1);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(f.heap.diagnostics().heapAllocations,0);});
+test('allocation failure after reserve capacity publication frees the original zero-capacity owner',()=>{const f=fixture([row()]),allocate=f.world.allocateNativePetConstruction;let calls=0;f.world.allocateNativePetConstruction=n=>{if(++calls===2)throw Object.assign(Error('out of memory'),{nativeCode:1});return allocate(n);};assert.throws(()=>f.api.load(f.host),{nativeCode:1});assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+test('default saved TBox and Nest Bed parent dispatch applies original containment geometry and real ownership',()=>{
+ for(const parentName of ['Fish Treat Box','Daisy Seeds','Nest Bed']){
+  const f=fixture([row()]),module=name=>NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/'+name+'.toy'),make=(name,treat=false)=>createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(treat?0x3c74:0x3c84),module(name),treat),box=make(parentName),child=make('Bone Treat Box',true),host=box.execution.field3430;
+  host.flag8=1;host.field9.set(new TextEncoder().encode('Room\0'));Object.assign(box.execution,{field3c68:100,field3c6c:200,field3c70:240,field3c74:300,field3b64:null});
+  f.world.resolveReferenceLinkHead=(a,offset)=>a.execution['field'+offset.toString(16)];f.world.global66a810={field4:{fieldc:null}};f.world.notifyNativeSceneMembership=()=>{};f.world.notifyNativeActorSceneMembership=()=>{};f.world.dispatchNativeAlpoDrawPoint=(_a,_t,slot)=>{assert.ok(slot===0x4c||slot===0x208);};
+  f.world.readNativeHostOption=(_h,_k,c)=>{c.field0=1;};f.world.loadNativeHostToyDownload=()=>child;f.world.ensureNativeHostLoadedAlpoId=()=>{};f.world.loadNativeHostNestedObjects=()=>{};
+  f.world.invokeNativeHostLoadToyVirtual=(a,_t,slot,...args)=>{if(slot===0x2c)return createNativeAlpoDrawPoint(a,f.world).setDrawRect(args[0]);if(slot===0x190){a.execution['field'+(0x3ac4+args[0]*4).toString(16)]=args[1];return;}assert.equal(slot,0x2d8);};
+  f.api.load(host);assert.equal(child.execution.field3b64,host);assert.equal(host.field114,1);assert.equal(f.heap.readPointer(host.field110,0),child);
+  if(parentName==='Nest Bed'){assert.equal(child.execution.field140,120);assert.equal(child.execution.field144,200);}else{assert.equal(Math.trunc((child.execution.field140+child.execution.field148)/2),169);assert.equal(Math.trunc((child.execution.field144+child.execution.field14c)/2),249);}
+  assert.equal(child.execution.field3bbc,300);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+test('nested Host dispatch reloads the table after initialization and rejects an unimplemented replacement',()=>{const f=fixture([row()]),table={},replacement={},child={execution:{field0:table,field3430:{field0:table}}};f.world.loadNativeHostToyDownload=()=>child;f.world.castNativeHostToyDownload=a=>a;f.world.ensureNativeHostLoadedAlpoId=()=>{};f.world.invokeNativeHostLoadToyVirtual=(_a,_t,slot)=>{if(slot===0x2d8)child.execution.field3430.field0=replacement;};f.world.invokeNativeHostLoadNestedVirtual=(h,t,slot)=>{assert.equal(h,child.execution.field3430);assert.equal(t,replacement);assert.equal(slot,0xc);throw Object.assign(Error('replacement child'),{nativeCode:31});};assert.throws(()=>f.api.load(f.host),{nativeCode:31});assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+test('saved transient toy ID collision uses actual native unique-ID scan rather than retaining duplicate IDs',()=>{const f=fixture([row('Cheese',301)]),child={execution:{field0:{},field3430:{}}},other={execution:{field3694:301,flag1c8:0}};f.world.loadNativeHostToyDownload=()=>child;f.world.castNativeHostToyDownload=a=>a;f.world.getAlpoInitializationRegistry=()=>({actors:[other],count:1,minimumId:100});f.world.getReservedAlpoInitializationIds=()=>({entries:[],count:0});f.world.isAlpoRegistryActorUnavailable=()=>false;f.world.invokeNativeHostLoadToyVirtual=()=>{};f.world.loadNativeHostNestedObjects=()=>{};f.world.invokeNativeHostLoadParentVirtual=()=>{};f.api.load(f.host);assert.equal(child.execution.field3694,302);assert.equal(f.heap.diagnostics().heapAllocations,0);assert.equal(f.heap.stackDiagnostics().frames,0);});

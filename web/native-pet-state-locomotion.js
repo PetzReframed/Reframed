@@ -1,3 +1,6 @@
+import {createNativeGoalInsertion} from './native-goal-insertion.js';
+import {createNativePetGoalNotification} from './native-pet-goal-notification.js';
+import {createNativePetCaseKick} from './native-pet-case-kick.js';
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {createNativePetSleepTogetherGeometry} from './native-pet-sleep-together-geometry.js';
@@ -22,7 +25,7 @@ import {createNativePetLocomotionChoice} from './native-pet-locomotion-choice.js
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
 import {createNativeStackScheduling} from './native-stack-scheduling.js';
 import {createNativeFudgerSetup} from './native-fudger-setup.js';
-import {createNativePettingCleanup} from './native-petting-cleanup.js';
+import {createNativePettingCleanup,createNativeGoalTokens} from './native-petting-cleanup.js';
 import {createNativeScriptSpriteSelection} from './native-script-sprite-selection.js';
 import {createNativeReferenceLink,constructNativeSpriteReference,NATIVE_CHARACTER_REFERENCE_LINK_VTABLE,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './native-reference-link.js';
 import {createNativeTraitMapping} from './native-trait-mapping.js';
@@ -63,6 +66,7 @@ export function createNativePetStateLocomotion(world){
   if(slot===0x38&&isNativeUtilitySpriteTable(table))return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
   if(slot===0x18c)return known(table)&&world.invokeNativePetLocomotionVirtual!==undefined?call('invokeNativePetLocomotionVirtual',actor,table,slot,...args):createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
   if(!known(table)&&!(slot===0x27c&&([NATIVE_MOUSE_SPRITE_TABLES.root,NATIVE_DOOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,NATIVE_CURSOR_TABLES.root,NATIVE_UTILITY_SPRITE_VTABLES.root].includes(table)||nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||isNativeLairTable(table)||nativeKitchenPropKind(table)!==null||isNativeKitchenCabinetTable(table))))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
+  if(slot===0x950)return createNativePetCaseKick(world).executeTask(actor);
   if(slot===0x81c)return createNativePetVocalizationSelection(world).invoke(actor,table,slot,...args);
   if(slot===0x924)return createNativePetVocalizationSelection(world).child(actor,table,slot,...args);
   if(slot===0xf8)return createNativePetCaseZSort(world).invoke(actor,table,slot,...args);
@@ -98,7 +102,7 @@ export function createNativePetStateLocomotion(world){
   const raw=heap.registerStackStorage(call('getNativePetLocomotionStackBytes',0x1f0)),views=createNativeHeapRecordViews(heap,raw);
   // Native unions: ESP+34 floor-limit/POINT; ESP+84 Utility POINT/Character reference.
   // Record views cache by offset, so establish the widest live spans before use.
-  views.record(0x24,8);views.record(0x74,16);
+  views.record(0x24,8);views.record(0x2c,8);views.record(0x74,16);
   const local=offset=>views.record(offset-0x10,8),s=actor.execution;
   const current=()=>{const manager=s.field3d50;return manager.field0?.address===0x5bf1ec?manager.field14[0]:call('callNativePetManagerVirtual',manager,0xc);};
   try{
@@ -324,8 +328,61 @@ export function createNativePetStateLocomotion(world){
       }
      }
     }
-    if(!goalSuppresses()&&low(virtual(actor,0x350))&&raw[2]!==0&&[20,19].includes(s.field3dc0))fail('52684f case action selection');
-    if(!goalSuppresses()&&low(virtual(actor,0x350))&&raw[2]!==0&&virtual(actor,0x18c,1)===1&&[20,19].includes(s.field3dc0))fail('526a2d case action selection');
+    if(!goalSuppresses()&&low(virtual(actor,0x350))&&raw[2]!==0&&[20,19].includes(s.field3dc0)){
+     const links=createNativeReferenceLink(world);for(const o of[0x14,0x18,0x1c,0x20])views.pointers.add(o);
+     const reference=views.record(0x14,16);let owned=false,rect,left;
+     try{const r=createNativePetStartupWorldReferences(world).caseReference(reference);owned=true;rect=virtual(r.fieldc,0x28);left=rect.field0;owned=false;}
+     catch(e){if(Number.isInteger(e?.nativeCode)&&owned)links.destroy(reference,0);throw e;}
+     const top=rect.field4,right=rect.field8,bottom=rect.fieldc;
+     //526897 inline unlink deliberately does not reset the retired automatic link.
+     if(reference.field4!==reference){reference.field4.field8=reference.field8;reference.field8.field4=reference.field4;}
+     for(const o of[0x14,0x18,0x1c,0x20])views.pointers.delete(o);
+     views.record(0x38,4).field0=top;views.record(0x40,4).field0=bottom;
+     views.record(0x44,4).field0=(bottom-20)|0;views.record(0x3c,4).field0=(top+20)|0;
+     const captured=s.field0,dispatch=(slot,...args)=>world.invokeNativePetLocomotionStateVirtual===undefined?invoke(actor,captured,slot,...args):call('invokeNativePetLocomotionStateVirtual',actor,captured,slot,...args),point=views.record(0x2c,8);
+     const ball=dispatch(0xe8,10);dispatch(0xf8,point,ball);
+     if(point.field0>=((left+20)|0)&&point.field0<((right-20)|0)&&point.field4>=views.record(0x38,4).field0&&point.field4<views.record(0x40,4).field0){
+      let angle=virtual(actor,0x374,actor);if(angle<0)angle=(-angle)|0;
+      if(angle>75){const first=virtual(actor,0x8b4,5),saved=views.record(0x24,4).field0;
+       if((saved===first||[8,9,10].some(id=>saved===virtual(actor,0x8b4,id)))&&(virtual(actor,0x18c,1)!==0||!nil(shell().field30))&&(randomSample(()=>call('nextRandom'))>>2)%100<25){
+        const table=s.field0;s.field3dc0=62;yield* resolveNativeTaskResultTask(world.invokeNativePetLocomotionStateVirtual===undefined?invoke(actor,table,0x950):call('invokeNativePetLocomotionStateVirtual',actor,table,0x950));raw[3]=1;
+       }
+      }
+     }
+    }
+    if(!goalSuppresses()&&low(virtual(actor,0x350))&&raw[2]!==0&&virtual(actor,0x18c,1)===1&&[20,19].includes(s.field3dc0)){
+     const links=createNativeReferenceLink(world),references=createNativePetStartupWorldReferences(world),rv=createNativeHeapRecordViews(heap,raw);
+     for(const o of[0x34,0x38,0x3c,0x40])rv.pointers.add(o);const reference=rv.record(0x34,16);let owned=false,rect,left;
+     try{const r=references.caseReference(reference);owned=true;rect=virtual(r.fieldc,0x28);left=rect.field0;owned=false;}
+     catch(e){if(Number.isInteger(e?.nativeCode)&&owned)links.destroy(reference,0);throw e;}
+     const top=rect.field4,right=rect.field8,bottom=rect.fieldc;
+     if(reference.field4!==reference){reference.field4.field8=reference.field8;reference.field8.field4=reference.field4;}
+     //526aa7 passes ball10 directly; unlike the preceding kick there is no +e8 mapping.
+     const point=views.record(0x98,8);views.record(0x20,4).field0=(bottom-20)|0;virtual(actor,0xf8,point,10);
+     if(point.field0>=((left+20)|0)&&point.field0<((right-20)|0)&&point.field4>=((top+20)|0)&&point.field4<views.record(0x20,4).field0){
+      let angle=virtual(actor,0x374,actor);if(angle<0)angle=(-angle)|0;
+      if(angle>75){const firstMapped=virtual(actor,0x8b4,5),saved=views.record(0x24,4).field0;
+       if((saved===firstMapped||[8,9,10].some(id=>saved===virtual(actor,0x8b4,id)))&&(virtual(actor,0x18c,1)!==0||!nil(shell().field30))&&(randomSample(()=>call('nextRandom'))>>2)%100<60){
+        s.field3dc0=62;
+        const empty='global66acf8'in world?world.global66acf8:call('getNativeNullSprite');
+        const argsRaw=heap.registerStackStorage(new Uint8Array(32)),av=createNativeHeapRecordViews(heap,argsRaw);for(let n=0;n<32;n+=4)av.pointers.add(n);
+        let first=null,second=null,caseRef=null,goal=null,argsOwned=true;
+        const gv=createNativeHeapRecordViews(heap,raw),notifications=createNativePetGoalNotification(world);
+        try{
+         second=constructNativeSpriteReference(av.record(16,16));links.assign(second,nil(empty)?null:empty);
+         for(const o of[0x54,0x58,0x5c,0x60])gv.pointers.add(o);caseRef=references.caseReference(gv.record(0x54,16));
+         first=constructNativeSpriteReference(av.record(0,16));links.assign(first,caseRef.fieldc);
+         const token=notifications.projectGoal(gv,0xa8),firstArg=first,secondArg=second;first=null;second=null;
+         createNativeGoalTokens(actor,world).constructParameterizedGoal(token,57,99,firstArg,secondArg,464,0,0);goal=token;argsOwned=false;heap.releaseStackStorage(argsRaw);
+         const manager=s.field3d50;
+         if(world.callNativePetManagerVirtual===undefined&&manager.field0?.address===0x5bf1ec)yield* createNativeGoalInsertion(actor,world).addGoalTask(manager,token);
+         else yield* resolveNativeTaskResultTask(call('callNativePetManagerVirtual',manager,0x10,token));
+         goal=null;notifications.destroyGoal(token);const retired=caseRef;caseRef=null;links.destroy(retired,0);raw[3]=1;
+        }catch(e){if(Number.isInteger(e?.nativeCode)){if(goal)notifications.destroyGoal(goal);if(first)links.destroy(first,0);if(caseRef)links.destroy(caseRef,0);if(second)links.destroy(second,0);if(argsOwned)heap.releaseStackStorage(argsRaw);}throw e;}
+       }
+      }
+     }
+    }
     let selectionRandom=null;
     const selectionRoll=()=>{if(typeof selectionRandom!=='function')fail('nextRandom');return(randomSample(()=>selectionRandom.call(world))>>2)%100;};
     if(!goalSuppresses()&&raw[2]===0&&s.field3dc0===20){

@@ -81,6 +81,7 @@ export async function runNativeStartupFixture({source,assert,digest,installAudio
     getNativeLnzTextureLocale: () => 'C', getNativeTextureCache: () => cache,
     getNativeLnzPaintColorScratch: () => new Uint8Array(28).fill(0xa5),
     getNativeLoadInfoStackBytes: size => new Uint8Array(size).fill(0xa5),
+    getNativeHostLoadStackBytes: size => new Uint8Array(size).fill(0xa5),
     getNativeLnzFurMarkingScratch: () => new Uint8Array(4).fill(0xa5),
     compareNativeTexturePaths(a, b) {
       const text = value => String.fromCharCode(...value.subarray(0, value.indexOf(0))).toLowerCase();

@@ -42,3 +42,10 @@ class NativeCasePhasesTests(unittest.TestCase):
   self.assertEqual(read(0x4d28df,0x4d28f9),'a194a0660085c00f8568040000a1a4a0660085c00f855b040000')
   self.assertEqual(read(0x4d29f6,0x4d2a30),'8be885ed0f8c540300008b86643b000085c074266a0068983c64006830bf63006a0050e8ee180c0083c41485c0740b56b998a06600e850f4faff')
   self.assertEqual(read(0x481ea8,0x481ead),'85f689710c') # 66a098+c = 66a0a4
+
+ def test_case_drag_overrides_and_inherited_geometry(self):
+  p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'));read=lambda a,n:p.get_data(a-0x400000,n)
+  for slot,target in [(0x198,0x4e2090),(0x19c,0x4e20b0),(0x1a0,0x4a7780),(0x34,0x48d490),(0x38,0x4a80a0),(0x3c,0x4a8180),(0x40,0x4a82b0),(0x204,0x420920),(0x144,0x4205b0),(0x210,0x4a8620)]:self.assertEqual(struct.unpack('<I',read(0x5ba5c8+slot,4))[0],target)
+  for address,size,digest in [(0x4e2090,23,'ed19213574921f75e5eebe178cfcf5ca77ef71aa1524b017394dab79956bc034'),(0x4e20b0,63,'5226e9af54c00243b0304a82a84fe5b4fe9d7f49dad39f70b0bf0df7d21055be')]:self.assertEqual(hashlib.sha256(read(address,size)).hexdigest(),digest)
+  self.assertEqual(struct.unpack('<d',read(0x5ba538,8))[0],30)
+  self.assertEqual(read(0x420920,22).hex(),'8b442404b980000000ba5a0000008908895004c20400')

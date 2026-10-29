@@ -35,7 +35,7 @@ import {createNativeBannerGlobals} from '../web/native-banner-globals.js';
 
 import {createBrowserPerformanceCounter} from '../web/browser-system-time.js';
 import {createBrowserUuidPlatform} from '../web/browser-uuid-platform.js';
-export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat,assert,digest,audio,tickCount=55,createDisplayContext=null,createWindowHandle=null,writable=false,inspectSavedBytes=null,afterLiveTicks=null,familyMode=1,launchDay=null,companion=null,petName='Pouncer',definitionPath='\\Resource\\Catz\\B+W Shorthair.cat'}){
+export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat,assert,digest,audio,tickCount=55,createDisplayContext=null,createWindowHandle=null,writable=false,inspectSavedBytes=null,afterLiveTicks=null,beforeCompanionAdmission=null,familyMode=1,launchDay=null,companion=null,petName='Pouncer',definitionPath='\\Resource\\Catz\\B+W Shorthair.cat'}){
  const publications=[],original=savedBytes.slice();let result;
  await runNativeFamilyRoomFixture({source,inputs:source,assert,digest,mode:familyMode,installAudioPlatform:audio.install,createWindowHandle,createDisplayContext:publish=>{const display=createDisplayContext??(observe=>({canvas:{width:640,height:480},createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),putImageData:observe}));return display((image,x,y)=>{publications.push({visible:image.data.some((v,i)=>i%4!==3&&v!==0),x,y});publish(image);});},afterEnter:async({world,heap,provider,libraries,shell,petRegistry,names,actor:alley,area,surface,scratchFrames})=>{
   // Caller-owned getNative*Scratch frames (for example Nursery installation) end with the outer fixture.
@@ -58,6 +58,9 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   if(companion&&!sameBreed)createNativeBreedLoadInfo(world,heap).getLoadInfo(catalog,0,companion.definitionPath,createNativeResourceLibrary(Object.assign(Object.create(world),companionProvider.hostServices)).clone(companionProvider.library));
   world.global66a598=catalog.field0;world.global66a59c=catalog.field4;world.global66a5a0=catalog.field8;
   shell.field278=2;world.getShell=()=>shell;world.getNativePetSaveStackBytes=n=>new Uint8Array(n).fill(0xa5);world.nextMilliseconds=()=>123;
+  // CRT platform boundary for legacy breed mapping. This fixture reaches only
+  // ASCII names; preserve C-locale byte comparison instead of locale collation.
+  world.stricmp??=(a,b)=>{const bytes=x=>typeof x==='string'?Uint8Array.from(x+'\0',c=>c.charCodeAt(0)):x,x=bytes(a),y=bytes(b),lower=c=>c>=65&&c<=90?c+32:c;for(let i=0;;i++){assert.ok(i<x.length&&i<y.length,'bounded CRT names');assert.ok(x[i]<128&&y[i]<128,'fixture ASCII CRT boundary');const left=lower(x[i]),right=lower(y[i]);if(left!==right)return left-right;if(left===0)return 0;}};
   Object.assign(world,nativePetSaveInputHostServices,nativePetSaveOutputHostServices,createNativeLnzSaveStreamPlatform(world).hostServices);
   Object.assign(world,createBrowserCursorPlatform({style:{}}).hostServices);
   const text=b=>typeof b==='string'?b:String.fromCharCode(...b.subarray(0,b.indexOf(0)));
@@ -70,6 +73,7 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   const info=petRegistry.infoRows()[primaryIndex].fieldc,header=petRegistry.descriptorRows()[primaryIndex];assert.equal(text(header.field2),petName);assert.equal(text(info.field5bbb4.field8),petName);
   const genome=info.field5bb88,ancestry=info.field5bbb4,relationships=info.field5bb7c,attitudes=info.field5bb80,guid=heap.bytes(ancestry,0x1c,16).slice();
   world.getNativeWorldAdmissionStackBytes=n=>new Uint8Array(n).fill(0xa5);
+  world.getNativeRunawayPetCommandStackBytes=n=>new Uint8Array(n).fill(0xa5);
   world.reportNativeLnzTextureLoadFailure=(_flags,_message,path)=>{throw Error('Saved texture missing: '+String.fromCharCode(...path.subarray(0,path.indexOf(0))));};
   let menus,caseActor;
   if(writable){
@@ -97,7 +101,7 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   admit();
   const registry=world.global66a810,actors=heap.pointerWords(registry.field4c).slice(0,registry.field50),loaded=actors.find(a=>a?.execution?.field0===factory.tables.root&&a.execution.field4b64===info);
   assert.ok(loaded);assert.equal(loaded.execution.flag490e,writable?0:1);assert.equal(loaded.execution.field39a8&0x200,writable?0:0x200);assert.equal(info.field5bb88,genome);assert.equal(info.field5bbb4,ancestry);assert.equal(info.field5bb7c,relationships);assert.equal(info.field5bb80,attitudes);assert.deepEqual(heap.bytes(ancestry,0x1c,16),guid);
-  world.getNativeRegionAddStackBytes=n=>new Uint8Array(n);world.getNativeHostSaveStackBytes=n=>new Uint8Array(n);
+  world.getNativeRegionAddStackBytes=n=>new Uint8Array(n);world.getNativeHostSaveStackBytes=n=>new Uint8Array(n);world.getNativeHostLoadStackBytes=n=>new Uint8Array(n);
   world.global663328=createNativeScreenSurface(world).constructGlobals(heap.registerStaticStorage(new Uint8Array(96)));world.global663530=heap.registerStaticStorage(new Uint8Array(8385));world.global66561c=0;world.global668e20=128;world.global6443bc=0x3f800000;
   createNativeWorldRendererSurfaces(world).initialize(world.global668e30,1,1);installNativeWorldFrameScratch(world);createNativeLineScanlines(world).constructGlobals(heap.registerStaticStorage(new Uint8Array(12)),heap.registerStaticStorage(new Uint8Array(96)));Object.assign(world,createNativeBallzDrawing(world).hostServices);
   world.getNativeDoorChildrenStackBytes=size=>new Uint8Array(size).fill(0xa5);
@@ -126,6 +130,7 @@ export async function runNativeSavedPetWorldFixture({source,savedBytes,savedStat
   assert.equal(shell.field368,beforeWorld+tickCount);assert.ok(publications.length>beforePublications);assert.ok(publications.slice(beforePublications).some(({visible})=>visible));assert.equal(provider.diagnostics().outstandingLoads,0);assert.equal(bw.diagnostics().outstandingLoads,0);assert.equal(audio.outstandingLoads,0);
   const saved=writable?verifyNativeLivePetSave({world,heap,actor:loaded,descriptor:header,original,assert,inspectSavedBytes}):{};
   let companionActor=null,companionHeader=null;
+  if(beforeCompanionAdmission)await beforeCompanionAdmission({world,heap,shell,petRegistry,filesystem:files});
   if(companion){assert.ok(writable);createNativeCasePetPopup(world).show(caseActor,0);companionHeader=petRegistry.descriptorRows().find(row=>text(row.field2)===companion.name);assert.ok(companionHeader);const out=heap.registerStackStorage(new Uint8Array(4));try{assert.equal(createNativeApplicationCaseMessages(world).dispatch(world.global66a810,shell.field540,0x111,companionHeader.field0,0,out),1);}finally{heap.releaseStackStorage(out);}companionActor=heap.pointerWords(registry.field4c).slice(0,registry.field50).find(a=>a?.execution?.field0===companionFactory.tables.root&&text(a.execution.field4b64.field5bbb4.field8)===companion.name);assert.ok(companionActor);}
   const completion=afterLiveTicks?await afterLiveTicks({world,heap,actor:loaded,descriptor:header,info,original,area,companionActor,companionHeader,provider,libraries,shell,petRegistry,names,filesystem:files,source,modulePlatforms:[platform]}):null;
   async function retire(actor){const task=createNativePetDestruction(world).deletePetTask(actor,1);let step=task.next();while(!step.done){const intent=step.value;assert.equal(intent.kind,'write');assert.equal(typeof completion?.commitNativeWrite,'function','Fixture needs a real write completion for asynchronous teardown');await completion.commitNativeWrite(intent);const now=world.nextUnixTime();files.mountFile({path:'C:\\Petz5'+intent.relativePath,bytes:intent.bytes,stat:{mtime:now,ctime:now}});step=task.next(true);}}

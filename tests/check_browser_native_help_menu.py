@@ -1,7 +1,7 @@
 """Help menu items on the production page, with real input.
 
 PETZ_SKIP_PREGAME starts the page in the Adoption Center.
-- Help > About... (WM_COMMAND 0x4e38 -> 4046b0 -> DoAboutDialog 40bef0) must show
+- Help > Original Petz 5 About... (WM_COMMAND 0x4e38 -> 4046b0 -> DoAboutDialog 40bef0) must show
   dialog 129: its list box holds the original strings from 1400 on (40bf70's
   loop, which skips a missing id unless it is a multiple of ten), the version
   label reads "Version:  5.00.00" (MakeVersionString 479250 of 0x5000000) and
@@ -11,7 +11,7 @@ PETZ_SKIP_PREGAME starts the page in the Adoption Center.
   About_AdoptionCenter.txt lists string 703), its label and the area icon
   painted into the hidden static 0x4be; then, after Go To the Family Room, the
   Family Room's text (strings 733..735).
-- Help > Help... (0x4e34 -> DoHelpThing 40a080 -> WinHelpA HELP_FORCEFILE on
+- Help > Original Petz 5 Help... (0x4e34 -> DoHelpThing 40a080 -> WinHelpA HELP_FORCEFILE on
   the root's petz5.hlp) must open the page's help viewer with the converted
   Petz5.hlp/Petz5.cnt: the Help Topics contents, a topic, a jump into another
   topic's middle (Web Menu), Back, >>, the Index and Close. The game keeps
@@ -93,7 +93,7 @@ def viewer_topic(viewer, help, title):
 
 
 def help_viewer(page, tick, help):
-    help_menu(page, r'^Help\.\.\.')
+    help_menu(page, r'^Original Petz 5 Help\.\.\.')
     viewer = page.locator('[data-help-viewer=true]'); viewer.wait_for(state='visible', timeout=60000)
     panel = viewer.locator('[data-help-topics=true]'); panel.wait_for(state='visible', timeout=15000)
     books = [row['text'] for row in help['contents'] if row['topic'] is None]
@@ -185,7 +185,7 @@ def run(browser, origin, runtime):
         assert out['startArea'] == 'Adoption Center', out
 
         # Help > About...
-        help_menu(page, r'^About\.\.\.')
+        help_menu(page, r'^Original Petz 5 About\.\.\.')
         dialog = page.locator('[data-native-dialog-id="129"]'); dialog.wait_for(state='visible', timeout=60000)
         rows = about_rows(strings)
         page.wait_for_function("n=>document.querySelectorAll('[data-native-dialog-id=\"129\"] [role=option]').length===n", arg=len(rows), timeout=15000)

@@ -32,7 +32,7 @@ export function castNativeStartupArea(host, world) {
   const table = record(host).field0;
   if (table === NATIVE_AREA_TABLES.root || table === NATIVE_AREA_TABLES.crib || table === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeAdoptionAreaTable(table) || (isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))) || isNativeEditorAreaTable(table)) return host;
   if (isNativeBreedHostVtable(table) || table === NATIVE_UPDATE_INTERFACE_VTABLE || table === NATIVE_CURSOR_TABLES.update || table===NATIVE_DOOR_TABLES.update || table===NATIVE_CASE_TABLES.host || table===NATIVE_LAIR_TABLES.host || table?.address===0x5b000c || table?.address===0x5b9e64) return null; // 0x5b000c: Sprite_Hole Host; 0x5b9e64: Sprite_Adpt Host (the Adoption Door's parent)
-  if (nativeFamilyRoomToyHostKind(table) === 'tbox') return null; // Sprite_TBox Host holds its treat
+  if (['tbox','chest','coalbag','coal'].includes(nativeFamilyRoomToyHostKind(table))) return null; // Sprite_TBox and Sprite_Tcst_X1 Hosts contain toys, not Areas
   if (isNativeKitchenCabinetHostTable(table) || nativeKitchenPropHostKind(table)) return null; // Kitchen Sprite_Cabn and window/sink Hosts are sprites, not Areas
   if (typeof world.castNativeAreaHost !== 'function') fail('castNativeAreaHost for unknown Host RTTI');
   const result = world.castNativeAreaHost(host);

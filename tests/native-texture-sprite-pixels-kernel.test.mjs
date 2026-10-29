@@ -84,3 +84,40 @@ test('the texture sprite run kernel matches the checked run decoder over seeded 
  for(const pattern of [/in-bounds encoded or pixel access/,/comparable live encoded allocation/,/nonzero run row divisor/,/freed/])
   assert.ok([...outcomes.keys()].some(k=>pattern.test(k)),`reaches ${pattern}: ${[...outcomes.keys()].join(' | ')}`);
 });
+
+// A run ending exactly one byte beyond the destination must fail on that
+// byte, preserving every earlier store and leaving the surface locked.
+function finalByteScene(mode,short,checked){
+ const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ if(checked){const bytes=memory.bytes;memory.bytes=function(...args){return bytes.apply(this,args);};}
+ const world={...memory.hostServices},alloc=n=>world.allocateNativePetConstruction(n),width=130,stride=(width+1)*3;
+ const runs=[];for(let i=0;i<width;i++)runs.push(...(mode===4?[0x81,1]:mode===3?[0x41,12,24,36]:[1,1]));
+ const source=alloc(4+runs.length),encoded=memory.bytes(source);new DataView(encoded.buffer,encoded.byteOffset).setUint32(0,encoded.length,true);encoded.set(runs,4);
+ const rawDescriptors=alloc(24),descriptors=memory.bytes(rawDescriptors),d=new DataView(descriptors.buffer,descriptors.byteOffset,24);
+ d.setUint16(8,1,true);d.setUint16(10,width,true);d.setUint32(20,mode,true);
+ const raw=alloc(0x20),records=createNativeHeapRecordViews(memory,raw);records.pointers.add(8);records.pointers.add(0x18);
+ const sprite=records.record(0,0x20);sprite.field8=source;sprite.field18=rawDescriptors;sprite.field1c=1;
+ const destination=new Uint8Array(stride+width*3-Number(short)).fill(9),palette=new Uint8Array(8);palette.set([12,24,36,0],4);
+ const events=[],views={lock(){events.push('lock');return destination;},stride:()=>stride,
+  origin:(_s,out)=>Object.assign(out,{field0:0,field4:0}),rectangle:(_s,out)=>Object.assign(out,{field0:0,field4:0,field8:width+1,fieldc:2}),
+  bitDepth:()=>24,palette(){events.push('palette');return palette;},unlock(){events.push('unlock');}};
+ const draw=()=>createNativeTextureSpritePixels(world,views).blit(sprite,0,{}, {field0:0,field4:0},null);
+ assert.equal(nativeRuntimeSpan(sprite)===null,checked);
+ return {draw,destination,events,memory,stride};
+}
+
+test('the texture sprite kernel fails at the exact final destination byte with the checked store prefix',()=>{
+ for(const mode of[1,3,4])for(const short of[false,true]){
+  const a=finalByteScene(mode,short,false),b=finalByteScene(mode,short,true);
+  for(const f of[a,b]){
+   if(short)assert.throws(f.draw,/in-bounds encoded or pixel access/);
+   else assert.equal(f.draw(),true);
+   assert.equal(f.events.includes('unlock'),!short);
+   assert.deepEqual(f.memory.stackDiagnostics(),{frames:0,bytes:0});
+   const triple=mode===3?[10,14,18]:[12,24,36];
+   assert.ok(f.destination.subarray(0,f.stride).every(n=>n===9));
+   for(let i=f.stride;i<f.destination.length;i++)assert.equal(f.destination[i],triple[(i-f.stride)%3]);
+  }
+  assert.deepEqual(a.destination,b.destination);assert.deepEqual(a.events,b.events);
+ }
+});

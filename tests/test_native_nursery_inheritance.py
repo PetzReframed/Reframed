@@ -18,4 +18,20 @@ class NurseryInheritanceEvidence(unittest.TestCase):
   self.assertEqual(struct.unpack('<I',self.env.get_data(0x5168+8,4))[0],0x10002ef0)
   self.assertEqual(self.env.get_data(0x2ef0,32),bytes.fromhex('568bf1ff1528450010f644240801740a56ff154843001083c4048bc65ec20400'))
   self.assertEqual(self.imports[0x10004528],0x4c6c00);self.assertEqual(self.imports[0x10004348],0x463fe0)
+ def test_original_stock_ledges_and_temporary_only_retirement(self):
+  import capstone
+  dis=capstone.Cs(capstone.CS_ARCH_X86,capstone.CS_MODE_32)
+  bodies={}
+  for rva,size,digest in [(0x2ba0,230,'b7e4f85a1254cf0cd03b38d012abccae964698a041a9a520b11b1f119deadd50'),(0x2d20,449,'22b055095475b73ef10a2c00c9f28135c95f77a6c0863c8f2c3a116c182d8216'),(0x2930,57,'c18033154824f924a749e34b130d2223e1a9216d292f6612ca6da7cf7a9b207f')]:
+   raw=self.env.get_data(rva,size);self.assertEqual(hashlib.sha256(raw).hexdigest(),digest)
+   rows=list(dis.disasm(raw,0x10000000+rva));self.assertEqual(rows[-1].mnemonic,'ret');self.assertEqual(rows[-1].address+rows[-1].size,0x10000000+rva+size);bodies[rva]={i.address:(i.mnemonic,i.op_str) for i in rows}
+  fill=bodies[0x2ba0]
+  self.assertEqual(self.env.get_string_at_rva(0x779c),b'Enchanted Box')
+  for at,op in {0x10002c27:('mov','al, byte ptr [esp + 0x3c]'),0x10002c30:('jne','0x10002c7c'),0x10002c63:('push','0'),0x10002c65:('push','0x1000779c'),0x10002c79:('call','dword ptr [edx + 0x20]')}.items():self.assertEqual(fill[at],op)
+  init=bodies[0x2d20]
+  for at,offset,value in [(0x2d6b,0x2c,710),(0x2d73,0x30,299),(0x2d7b,0x34,840),(0x2d83,0x38,304),(0x2e07,0x3c,150),(0x2e0f,0x40,348),(0x2e17,0x44,375),(0x2e1f,0x48,353)]:self.assertEqual(init[0x10000000+at],('mov',f'dword ptr [esp + {hex(offset)}], {hex(value)}'))
+  cleanup=bodies[0x2930]
+  self.assertEqual([op for op in cleanup.values() if op[0]=='call'],[('call','dword ptr [eax]'),('call','dword ptr [edx]')])
+  self.assertEqual(cleanup[0x10002943],('mov','dword ptr [esi + 0xc6c], 0'))
+  self.assertEqual(cleanup[0x1000295d],('mov','dword ptr [esi + 0xc70], 0'))
 if __name__=='__main__':unittest.main()

@@ -1,3 +1,9 @@
+import {createNativeSnowSceneRunAndSlide,nativeSnowRunAndSlideKind} from './native-snow-scene-run-and-slide.js';
+import {createNativeSledBehavior} from './native-sled-behavior.js';
+import {nativeSledBehaviorKind} from './native-sled-behavior-registration.js';
+import {createNativeSnowSceneWatchSnowman,isNativeSnowSceneWatchSnowmanTable} from './native-snow-scene-watch-snowman.js';
+import {createNativeSnowballGoal,isNativeSnowballGoalTable} from './native-snowball-goal.js';
+import {createNativeSnowSceneActCold,isNativeSnowSceneActColdTable} from './native-snow-scene-act-cold.js';
 import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {isNativeEnchantedBoxBehaviorTable} from './native-enchanted-box-behavior-registration.js';
@@ -208,6 +214,11 @@ export function createNativeGoalCandidateFilters(world){
   if(slot===0xc&&table?.address===0x5be9fc)return createNativeGoalWatchCloudsFilter(world).filter(descriptor,...args);
   if(slot===0xc&&isNativeFamilyRoomBehaviorTable(table))return createNativeFamilyRoomWatchFireFilter(world).filter(descriptor,...args);
   if(slot===0xc&&table?.address===0x5bea10)return createNativeGoalWatchFilter(world).filter(descriptor,...args);
+  if(slot===0xc&&isNativeSnowballGoalTable(table))return createNativeSnowballGoal(world).filter();
+  if(slot===0xc&&isNativeSnowSceneWatchSnowmanTable(table))return createNativeSnowSceneWatchSnowman(world).filter(descriptor,...args);
+  if(slot===0xc&&nativeSnowRunAndSlideKind(table)==='goal')return createNativeSnowSceneRunAndSlide(world).filter(descriptor,...args);
+  if(slot===0xc&&nativeSledBehaviorKind(table)==='goal')return createNativeSledBehavior(world).filter(descriptor,...args);
+  if(slot===0xc&&isNativeSnowSceneActColdTable(table))return createNativeSnowSceneActCold(world).filter(descriptor,...args);
   if(slot===0xc&&isNativeBackYardBehaviorTable(table))return createNativeBackYardBehavior(world).filter(descriptor,...args); //Back Yard GoalDistantDogBarking 100011f0
   if(typeof world.invokeUnknownNativeGoalCandidateDescriptorVirtual!=='function')fail(`invokeUnknownNativeGoalCandidateDescriptorVirtual (slot0x${slot.toString(16)}, table ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
   return call('invokeUnknownNativeGoalCandidateDescriptorVirtual',descriptor,table,slot,...args);

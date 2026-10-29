@@ -1,3 +1,16 @@
+import {createNativeWildWestFinds} from './native-wild-west-finds.js';
+import {createNativeTumbleweed} from './native-tumbleweed.js';
+import {createNativeDesertTortoise} from './native-desert-tortoise.js';
+import {createNativeBirdFeeder,isNativeBirdFeederTable,NATIVE_BIRD_FEEDER_SLOTS} from './native-bird-feeder.js';
+import {createNativeBalloon,NATIVE_BALLOON_SLOTS} from './native-balloon.js';
+import {createNativeCircusCannon,NATIVE_CIRCUS_CANNON_SLOTS} from './native-circus-cannon.js';
+import {createNativeConfettiBall,NATIVE_CONFETTI_BALL_SLOTS} from './native-confetti-ball.js';
+import {createNativeSpriteStool,NATIVE_STOOL_SLOTS} from './native-sprite-stool.js';
+import {createNativeSled} from './native-sled.js';
+import {createNativeCoal} from './native-coal.js';
+import {createNativeCoalBag,NATIVE_COAL_BAG_SLOTS} from './native-coal-bag.js';
+import {createNativeTreasureChest,NATIVE_TREASURE_CHEST_SLOTS} from './native-treasure-chest.js';
+import {createNativeSalonToys,nativeSalonToyKind} from './native-salon-toys.js';
 import {createNativeHeapRecordViews,nativeActorRecordViews} from './native-actor-storage.js';
 import {createNativeGarmentSprite,isNativeGarmentSlot} from './native-garment-sprite.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -19,6 +32,8 @@ import {createNativeToyGenieLamp} from './native-toy-genie-lamp.js';
 import {createNativeSpriteBask} from './native-sprite-bask.js';
 import {createNativeSpriteShel} from './native-sprite-shel.js';
 import {createNativeSpriteSeed} from './native-sprite-seed.js';
+import {createNativeCarrotSeed,isNativeCarrotSeedTable} from './native-carrot-seed.js';
+import {createNativeToyUpdateVirtuals} from './native-toy-update-virtuals.js';
 import {createNativeSpriteWateringCan} from './native-sprite-watering-can.js';
 import {createNativeSpriteFlowers,isNativeFlowersTable} from './native-sprite-flowers.js';
 import {createNativeToyNightLight,isNativeNightLightTable} from './native-toy-night-light.js';
@@ -29,11 +44,25 @@ export function createNativeFamilyRoomToyInitialization(world){
   if(isNativeGarmentSlot(table,slot))return createNativeGarmentSprite(world).invoke(actor,table,slot,...args); //Sprite_Clot_Flat InitToy 496e40 and its module's +2e4
   const kind=nativeFamilyRoomToyKind(table),s=actor.execution;
   if(kind){
+   if(isNativeBirdFeederTable(table)&&NATIVE_BIRD_FEEDER_SLOTS.includes(slot))return createNativeBirdFeeder(world,invoke).invokeFeeder(actor,table,slot,...args);
+   if(kind==='coalbag'&&NATIVE_COAL_BAG_SLOTS.includes(slot))return createNativeCoalBag(world).invoke(actor,table,slot,...args);
+   if(kind==='coal'&&slot===0x2e0)return createNativeCoal(world).resources(actor);
+   if(['wwfind','tumbleweed','tortoise'].includes(kind)&&slot===0x2b8)return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
+   if(kind==='coal'&&[0x34,0x38,0x17c].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args);
    if(slot===4)return createNativeAdoptionStarterToyInitialization(world).download(actor,...args);
    if(slot===0x2d8)return createNativeAdoptionStarterToyInitialization(world).initialize(actor,...args);
    if(slot===0x1f4)return createNativeAlpoInitialization(actor,world).initAlpoSprite(...args);
+   if(isNativeCarrotSeedTable(table)&&[0x34,0x38,0x2f0].includes(slot))return createNativeToyUpdateVirtuals(world)(actor,table,slot,...args); //inherited draw-point and Seed SetLive methods
+   if(isNativeCarrotSeedTable(table)&&slot===0x2fc)return createNativeCarrotSeed(world,invoke).restored(actor);
    if(slot===0x190){s[`field${(0x3ac4+Math.imul(args[0]|0,4)).toString(16)}`]=args[1]|0;return;}
    if(isNativeTreatBoxModuleSlot(table,slot))return createNativeSpriteTreatBox(world).invoke(actor,table,slot,...args); //Bacon box module100015f0
+   if(kind==='balloon'&&NATIVE_BALLOON_SLOTS.includes(slot))return createNativeBalloon(world,invoke).invoke(actor,table,slot,...args);
+   if(kind==='cannon'&&NATIVE_CIRCUS_CANNON_SLOTS.includes(slot))return createNativeCircusCannon(world,invoke).invoke(actor,table,slot,...args);
+   if(kind==='confetti'&&NATIVE_CONFETTI_BALL_SLOTS.includes(slot))return createNativeConfettiBall(world,invoke).invoke(actor,table,slot,...args);
+   if(kind==='stol'&&NATIVE_STOOL_SLOTS.includes(slot))return createNativeSpriteStool(world,invoke).invoke(actor,table,slot,...args);
+   if(kind==='chest'&&NATIVE_TREASURE_CHEST_SLOTS.includes(slot))return createNativeTreasureChest(world,slot===0x1ac?undefined:invoke).invoke(actor,table,slot,...args);
+   if(slot===0x2e0&&kind==='tumbleweed')return createNativeTumbleweed(world,invoke).resources(actor,table.module);
+   if(slot===0x2e0&&kind==='tortoise')return createNativeDesertTortoise(world,invoke).resources(actor,table.module);
    if(slot===0x2e0&&kind==='treat')return createNativeSpriteTreatBox(world).treatResources(actor); //module10001110
    if(slot===0x2e0&&kind==='crumb')return createNativeSpriteFood(world).crumbResources(actor); //Cheese module10001110
    if(slot===0x2e0&&kind==='mist')return createNativeSpriteSpray(world).mistResources(actor); //Water Spray Bottle module10001110
@@ -56,12 +85,22 @@ export function createNativeFamilyRoomToyInitialization(world){
  }
  function properties(actor,table,first,host){
   const kind=nativeFamilyRoomToyKind(table);if(!kind)throw Error('Native Family Room toy properties require canonical module table.');const s=actor.execution;
+  if(kind==='wwfind')return createNativeWildWestFinds(world,invoke).properties(actor,first,table.module);
+  if(kind==='tumbleweed')return createNativeTumbleweed(world,invoke).properties(actor,first);
+  if(kind==='tortoise')return createNativeDesertTortoise(world,invoke).properties(actor,first);
+  if(kind==='stol')return createNativeSpriteStool(world,invoke).properties(actor,first);
+  if(kind==='sled')return createNativeSled(world,invoke).properties(actor,first,table.module);
+  if(kind==='coal')return createNativeCoal(world,invoke).properties(actor,first);
+  if(kind==='coalbag')return createNativeCoalBag(world,invoke).properties(actor,first);
+  if(nativeSalonToyKind(table))return createNativeSalonToys(world,invoke).properties(actor,table,first);
+  if(kind==='chest')return createNativeTreasureChest(world,invoke).properties(actor,first);
   if(kind==='snkb')return createNativeToySnakeBasket(world).properties(actor,first,(index,value)=>invoke(actor,s.field0,0x190,index,value)); //Snake Basket 10001300
   if(kind==='shel')return createNativeSpriteShel(world).properties(actor,first,(index,value)=>invoke(actor,s.field0,0x190,index,value)); //gem module 10001110
   if(kind==='bask')return createNativeSpriteBask(world).properties(actor,first,(index,value)=>invoke(actor,s.field0,0x190,index,value)); //Nest Bed 100012e0
   if(kind==='glmp')return createNativeToyGenieLamp(world).properties(actor,first,(index,value)=>invoke(actor,s.field0,0x190,index,value)); //Genie Lamp 100012e0
   if(isNativeFlowersTable(table))return createNativeSpriteFlowers(world).flowerAdjectives(actor,first); //Flowers 10002670
   if(kind==='bowl')return createNativeSpriteBowl(world).adjectives(actor,table,first);
+  if(isNativeCarrotSeedTable(table))return createNativeCarrotSeed(world,invoke).properties(actor,first,host);
   if(kind==='seed')return createNativeSpriteSeed(world).adjectives(actor,first,host); //module 10001240, then 4a1f00
   if(kind==='wcan')return createNativeSpriteWateringCan(world).adjectives(actor,first); //module 10001110
   if(kind==='bfly')return createNativeSpriteFlowers(world).butterflyAdjectives(actor,first); //module 10001530

@@ -11,6 +11,7 @@ export function setupAudio(context,{channels=1,bits=16,rate=22050,samples=[32767
 }
 export async function renderAudioCase(context,options={}){
  const f=setupAudio(context,options),{invoke,buffer,platform,s,cell}=f;
+ if(options.destination!==undefined)platform.setDestination(buffer,options.destination);
  invoke(buffer,0x3c,options.volume??0);invoke(buffer,0x40,options.pan??0);invoke(buffer,0x44,options.frequency??0);
  const notify=cell(),event=s.createEvent(null,true,false,null);invoke(buffer,0,[0x83,0x07,0x21,0xb0,0xcd,0x89,0xd0,0x11,0xaf,0x08,0,0xa0,0xc9,0x25,0xcd,0x16],notify);invoke(notify.value,12,1,{field0:-1,field4:event});
  invoke(buffer,0x30,0,0,options.loop?1:0);const pcm=platform.inspect(buffer).audioBuffer,decoded=Array.from({length:pcm.numberOfChannels},(_,i)=>Array.from(pcm.getChannelData(i)));const rendered=await context.startRendering();await new Promise(resolve=>setTimeout(resolve,0));

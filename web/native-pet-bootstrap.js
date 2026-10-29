@@ -23,6 +23,7 @@ import { createNativePetDramaStartup } from "./native-pet-drama-startup.js";
 import { createNativePetMatchmaker } from "./native-pet-matchmaker.js";
 import { createNativePersonalityStartup } from "./native-personality-startup.js";
 import { createNativeGenomeStartup } from "./native-genome-startup.js";
+import { createNativePetBiorhythmUpdate } from "./native-pet-biorhythm-update.js";
 
 // InitPetSprite 4d1a50..4d268c. This is the original orchestration, not a loader
 // substitute. Resource, genetics, personality, diagnostics and world operations
@@ -326,7 +327,9 @@ export function createNativePetBootstrap(actor, world) {
         const amount = Math.trunc(numerator / divisor);
         const storage = nativePetzInfoTraits(record(data().field9b0, "trait vector").field0);
         if (!Array.isArray(storage)) fail("trait allocation");
-        call("addPetStartupTrait", record(storage[index], "trait"), amount);
+        use("addPetStartupTrait", (trait, delta) =>
+          createNativePetBiorhythmUpdate(world).traitVirtual(trait, trait.field0, 0x14, delta),
+        record(storage[index], "trait"), amount);
       }
     }
     if (world?.addPetStartupAlpo === undefined) createNativePetUtilitySprites(actor, world).register(actor);

@@ -27,13 +27,13 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{}}){
  return {buffer,roots:ids,presenter};
 }
 
-export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onProgress=()=>{},onImportRequest=null,onHelpRequest=null,viewport,frameRate=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
+export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onProgress=()=>{},onImportRequest=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,helpMenu=null,viewport,frameRate=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
  const view=container?.ownerDocument?.defaultView;
  if(!view||!browserNativeApplicationWorkerAvailable(view))throw Error('Worker Application requires a cross-origin isolated page with module workers and OffscreenCanvas.');
  if(!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Worker Application requires option storage, a caller-owned AudioContext and a viewport.');
  const worker=new view.Worker(workerUrl,{type:'module'});
  let latest={state:'prepared'},nextCommand=1,terminated=false;const results=new Map();
- const error=e=>Object.assign(Error(e.m),{name:e.n,stack:e.s||undefined});
+ const error=e=>Object.assign(Error(e.m),{name:e.n,stack:e.s||undefined},Number.isInteger(e.nativeCode)?{nativeCode:e.nativeCode}:{});
  function fail(reason){latest={...latest,state:'failed'};for(const {reject}of results.values())reject(reason);results.clear();if(typeof onFailure==='function')onFailure(reason);else view.reportError(reason);}
  const bridge=connectBrowserPageWorker({view,worker,roots:{container,optionStorage,viewport,audioContext,view},onMessage:data=>{
   switch(data.k){
@@ -44,22 +44,27 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
    case 'progress':onProgress(data.v);break;
    case 'importPet':onImportRequest?.();break;
    case 'help':onHelpRequest?.(data.v);break;
+   case 'options':onOptionsRequest?.(data.v);break;
+   case 'helpMenu':onHelpMenuRequest?.(data.v);break;
    case 'closeRequest':{const id=data.i;void onCloseRequest?.({id,commands:{fail:reason=>command('failCloseRequest',id,{m:String(reason?.message??reason),n:reason?.name??'Error'})}});break;}
   }
  }});
- if(frameRate){bridge.presenter.setFrameRate(frameRate.fps);frameRate.subscribe(fps=>bridge.presenter.setFrameRate(fps));}
+ if(frameRate){bridge.presenter.setFrameRate(frameRate.fps);frameRate.subscribe(fps=>{bridge.presenter.setFrameRate(fps);if(!terminated)void command('setFrameRate',fps).catch(fail);});}
  worker.onerror=event=>{event.preventDefault();fail(event.error??Error(event.message||'Worker Application failed to load.'));};
  function command(name,...args){
   if(terminated)return Promise.reject(Error('Worker Application has ended.'));
   const i=nextCommand++;return new Promise((resolve,reject)=>{results.set(i,{resolve,reject});worker.postMessage({k:'command',i,name,args});});
  }
- await command('create',{buffer:bridge.buffer,roots:bridge.roots,uiConfiguration,storageNamespace,frameRate:frameRate?.fps??uiConfiguration.fps??60});
+ await command('create',{buffer:bridge.buffer,roots:bridge.roots,uiConfiguration,storageNamespace,helpMenu,frameRate:frameRate?.fps??uiConfiguration.fps??60});
  return Object.freeze({
   runtime:'worker',
   initialize:()=>command('initialize'),
   start:()=>{void command('start').catch(fail);},
   stop:()=>{void command('stop').catch(fail);},
   savePets:()=>command('savePets'),
+  soundOptions:{snapshot:()=>command('soundSnapshot'),apply:value=>command('soundApply',value)},
+  cheatOptions:{snapshot:()=>command('cheatSnapshot'),apply:value=>command('cheatApply',value)},
+  debugOptions:Object.fromEntries(['status','pause','resume','step','diagnosticsText'].map(name=>[name,()=>command('debug',name)])),
   close:async(request=null)=>{const closed=await command('close',request?.id??null);if(closed===true){terminated=true;worker.terminate();}return closed;},
   snapshot:()=>latest,
  });

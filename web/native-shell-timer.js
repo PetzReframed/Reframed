@@ -1,3 +1,5 @@
+import {createNativeEditorTimer} from './native-editor-timer.js';
+import {isNativeEditorTimerTable} from './native-editor-area-construction.js';
 import {runNativeTask,isNativeTaskContinuation,failNativeTaskContinuation,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeWorldUpdate} from './native-world-update.js';
@@ -10,8 +12,9 @@ import {createNativeApplicationCommands,isNativeApplicationCloseContinuation} fr
 // message coalescing. Fast mode posts ONE additional message only to an empty
 // queue. No browser timer, RAF, catch-up or wall-clock sampling is invented.
 // All provider calls synchronous, world as this. Unrecovered reached children
-// remain explicit: dispatchNativeTimerMember
-// (member,capturedTable,0) and applyNativeTimerOption418900(value). The latter
+// remain explicit for other listener tables: dispatchNativeTimerMember
+// (member,capturedTable,0). Canonical Editor listeners execute100011c0 below.
+// applyNativeTimerOption418900(value) is still explicit. The latter
 // is the original photo-capture/file/dialog workflow, not a generic setter.
 // These must execute real bodies.
 // peekMessageA takes actual caller-supplied28-byte MSG scratch, NULL,0,0,0.
@@ -45,7 +48,10 @@ export function createNativeShellTimer(world){
    const array=application.field0, memory=nativeRuntimeMemoryFor(array);
    const member=memory?memory.readPointer(array,i*4):array[i];
    if(!member)fail(`application member ${i}`);
-   const table=member.field0;call('dispatchNativeTimerMember',member,table,0);
+   const memberMemory=nativeRuntimeMemoryFor(member),table=memberMemory?memberMemory.readPointer(member,0):member.field0;
+   if(world.dispatchNativeTimerMember!==undefined)call('dispatchNativeTimerMember',member,table,0);
+   else if(isNativeEditorTimerTable(table))createNativeEditorTimer(world).invoke(member,table,0);
+   else call('dispatchNativeTimerMember',member,table,0);
   }
   if(read(application,'field24')>0){
    const continuation=world.processNativeApplicationCommands402fb0===undefined?createNativeApplicationCommands(world).processNativeApplicationCommands402fb0(application):call('processNativeApplicationCommands402fb0',application);

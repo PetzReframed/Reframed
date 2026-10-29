@@ -42,7 +42,7 @@ export function createNativeSpriteBask(world,virtual){
  // The automatic pfvector filled by Host::GetHostList 4c0c90 with Match(0) and flags 0.
  function children(actor,views,offset,body){const h=nativeRuntimeMemoryFor(actor);for(const n of[0,12,16,20])views.pointers.add(offset+n);
   const vector=views.record(offset,12),p=views.record(offset+12,16),out=createNativeWorldFrameOutput(world);vector.field4=0;vector.field8=0;vector.field0=call('allocateNativePetConstruction',0);
-  try{out.constructPredicate(p,0);try{if(world.enumerateNativeSpriteBaskChildren4c0c90!==undefined)call('enumerateNativeSpriteBaskChildren4c0c90',actor.execution.field3430,vector,p,0);else createNativeSceneCandidateQuery(world).enumerate(actor.execution.field3430,vector,p,0);}finally{out.destroyPredicate(p);}
+  try{out.constructPredicate(p,0);try{if(world.enumerateNativeSpriteBaskChildren4c0c90!==undefined)call('enumerateNativeSpriteBaskChildren4c0c90',actor.execution.field3430,vector,p,0);else{const adapter=world.invokeNativeSceneCandidatePredicate!==undefined?world:new Proxy(world,{get(o,k){if(k==='invokeNativeSceneCandidatePredicate')return out.invokePredicate;const value=Reflect.get(o,k,o);return typeof value==='function'?value.bind(world):value;}});createNativeSceneCandidateQuery(adapter).enumerate(actor.execution.field3430,vector,p,0);}}finally{out.destroyPredicate(p);}
    const list=[];for(let i=0;i<(vector.field4|0);i++)list.push(h.readPointer(vector.field0,i*4));const r=body(list);free(vector.field0);vector.field0=null;return r;}
   catch(e){if(Number.isInteger(e?.nativeCode))free(vector.field0);throw e;}}
  const box=s=>[s.field3c68|0,s.field3c6c|0,s.field3c70|0,s.field3c74|0];
@@ -73,7 +73,7 @@ export function createNativeSpriteBask(world,virtual){
    if(insideSprite(actor))s.field3c74=s.field3c6c;else{s.field3c6c=(s.field3c6c+0x37)|0;s.field3c74=(s.field3c6c+0x28)|0;}}
   for(const child of list){if(low(childIsToy(child)))setRects(actor,child,force);
    createNativeAlpoDrawPoint(actor,world).forwardDirty(0x48,childRect(child),0);
-   const mh=nativeRuntimeMemoryFor(child),base=mh.bytes(child).byteOffset-mh.bytes(mh.owner(child)).byteOffset;createNativeAlpoDrawPoint(actor,world).forwardDirty(0x44,createNativeHeapRecordViews(mh,mh.owner(child)).record(base+0x160,16),0);}
+   const mh=nativeRuntimeMemoryFor(child),base=mh.bytes(child).byteOffset-mh.bytes(mh.owner(child)).byteOffset;createNativeAlpoDrawPoint(actor,world).forwardDirty(0x44,createNativeHeapRecordViews(mh,mh.owner(child)).record(base+0x160,0x34),0);}
   const clip=createNativeHeapRecordViews(h,h.owner(actor)).record(0x3bb0,16);
   if(hostArea(s)){const r=v(actor,0x28);clip.field0=r.field0;clip.field8=r.field8;clip.field4=r.field4;clip.fieldc=r.fieldc;clip.fieldc=s.field3c6c;}
   else{clip.field0=0;clip.field4=0;clip.field8=0;clip.fieldc=0;}}));}

@@ -117,5 +117,5 @@ export function createNativePetRegistry(world,storage){
   });
   Object.assign(world,hostServices);world.getNativePetRegistry=()=>api;
  }
- const api={descriptors,infos,reserveDescriptors,reserveInfos,appendDescriptor,appendInfo,assignInfo,constructDescriptors,constructInfos,initializeDescriptors,initializeInfos,destroyDescriptors,destroyInfos,exitDescriptors,exitInfos,descriptorRows,infoRows,hostServices,bind};return api;
+ const api={descriptors,infos,reserveDescriptors,reserveInfos,appendDescriptor,appendInfo,assignInfo,constructDescriptors,constructInfos,initializeDescriptors,initializeInfos,initializeInfoRows,referenceRows,destroyDescriptors,destroyInfos,exitDescriptors,exitInfos,descriptorRows,infoRows,hostServices,bind};return api;
 }

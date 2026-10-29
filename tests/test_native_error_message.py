@@ -36,6 +36,21 @@ class ErrorMessageEvidence(unittest.TestCase):
                 text=data[offset:offset+2*length].decode('utf-16le');offset+=2*length
             self.assertEqual(text,expected)
 
+    def test_single_parameter_notice_frame_and_flag_capture_before_second_buffer_clear(self):
+        for address,expected in [
+            (0x401388,'83ec14'),                 # reserve the actual20-byte notice
+            (0x4013a0,'a0d0876500'),             # capture deferred byte
+            (0x4013aa,'c605a848640000'),         # then clear parameter2
+            (0x4013d3,'8d4c2400'),               # source is the automatic frame
+            (0x4013e2,'c744240406000000'),       # initialize only its first DWORD
+            (0x4013ea,'e8914e0000'),             # queue406280 copies all20 bytes
+            (0x4013ef,'8b15c0966600'),           # reload error after queue returns
+            (0x401400,'83c414'),                # deferred return retires notice
+            (0x401424,'e8d7fbffff'),             # modal401000 while notice lives
+            (0x40142c,'83c414'),                # modal return retires notice
+        ]:
+            self.assertEqual(self.read(address,len(bytes.fromhex(expected))),bytes.fromhex(expected),hex(address))
+
     def test_shutdown_fixed_wrapper(self):
         self.assertEqual(sha256(self.read(0x4011c0,26)).hexdigest(),'51020acf57fb5524f1851ac7c38517f299ae15bd3c4a2138cd331e8726736b30')
         self.assertEqual(self.read(0x4011c0,17),bytes.fromhex('6a016810000400687d150000687c150000'))

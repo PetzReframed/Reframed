@@ -15,7 +15,7 @@ from petz.server import handler_for,PetzHTTPServer
 SAMPLE_PET=Path(__file__).parents[1]/'local'/'pet-samples'/'Chip.pet'
 LOADING_TEXTS="""()=>{window.loadingTexts=[];new MutationObserver(()=>{const text=document.querySelector('[aria-label="Petz game"]+div [role=status]');if(text&&!text.hidden&&loadingTexts.at(-1)!==text.textContent)loadingTexts.push(text.textContent);}).observe(document,{subtree:true,childList:true,characterData:true,attributes:true});}"""
 
-def main(skip=False,worker=False,fps=None,import_pet=False):
+def main(skip=False,worker=False,fps=None,import_pet=False,viewport_width=1200,viewport_height=900):
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':skip,'fps':fps or 60})
  class Handler(base):
   def log_message(self,*args):pass
@@ -24,7 +24,7 @@ def main(skip=False,worker=False,fps=None,import_pet=False):
   with sync_playwright() as p:
    browser=p.chromium.launch(channel='msedge',headless=True)
    try:
-    page=browser.new_page(viewport={'width':1200,'height':900});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(str(e)));page.on('requestfailed',lambda r:(failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
+    page=browser.new_page(viewport={'width':viewport_width,'height':viewport_height});requests=[];errors=[];failures=[];page.on('request',lambda r:requests.append(r.url));page.on('pageerror',lambda e:errors.append(str(e)));page.on('requestfailed',lambda r:(failures.append([r.url,r.failure]),print('Request failed:',r.url,r.failure,flush=True)));page.on('response',lambda r:print('HTTP failure:',r.status,r.url,flush=True) if r.status>=400 else None)
     page.add_init_script(f'({LOADING_TEXTS})()')
     response=page.goto(origin+('/' if worker else '/?runtime=main'));assert "'unsafe-eval'" not in response.headers.get('content-security-policy','')
     page.evaluate("async()=>{window.entryModule=await import('/app.js');}")
@@ -87,9 +87,14 @@ def main(skip=False,worker=False,fps=None,import_pet=False):
       assert stored==[copy.stat().st_size],stored;imported={'name':copy.name,'bytes':stored[0]}
     canvas=page.evaluate("()=>{const c=document.querySelector('[role=menubar]').parentElement.querySelector('canvas');const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data,colors=new Set();for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);return{width:c.width,height:c.height,colors:colors.size};}")
     assert canvas['colors']>1,canvas
-    print(json.dumps({'application':app,'canvas':canvas,'loadingPhases':phases,'loadingTexts':len(texts),'importedPet':imported,'introPages':intro,'offlineRequests':offline,'observedPlayingSeconds':None if playing is None else time.monotonic()-playing,'skipPregame':skip,'frameRate':frame_rate}),flush=True)
+    if viewport_width>=1056:
+     geometry=page.get_by_label('Petz game').evaluate('(e)=>({center:e.getBoundingClientRect().x+e.clientWidth/2,scroll:e.parentElement.scrollWidth,client:e.parentElement.clientWidth})');assert geometry['scroll']==geometry['client'] and abs(geometry['center']-viewport_width/2)<2,geometry
+    logical=page.locator('[aria-label="Petz game"]').evaluate('(e)=>({width:e.clientWidth,height:e.clientHeight})');assert logical=={'width':1024,'height':768},logical
+    print(json.dumps({'browserViewport':{'width':viewport_width,'height':viewport_height},'logicalWorkspace':logical,'application':app,'canvas':canvas,'loadingPhases':phases,'loadingTexts':len(texts),'importedPet':imported,'introPages':intro,'offlineRequests':offline,'observedPlayingSeconds':None if playing is None else time.monotonic()-playing,'skipPregame':skip,'frameRate':frame_rate}),flush=True)
    finally:browser.close()
  finally:server.shutdown();server.server_close()
 if __name__=='__main__':
  args=sys.argv[1:];fps=int(args[args.index('--fps')+1]) if '--fps' in args else None
- main('--skip-pregame' in args,'--worker' in args,fps,'--import-pet' in args)
+ width=int(args[args.index('--viewport-width')+1]) if '--viewport-width' in args else 1200
+ height=int(args[args.index('--viewport-height')+1]) if '--viewport-height' in args else 900
+ main('--skip-pregame' in args,'--worker' in args,fps,'--import-pet' in args,width,height)

@@ -1,3 +1,4 @@
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {isNativeSceneAreaTable,nativeSceneExtendsWorldTop} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
@@ -41,17 +42,32 @@ export function createNativeAlpoPhysicsArea(world,actorVirtual){
   }}catch(error){if(Number.isInteger(error?.nativeCode)){if(temporary)destroy(ref);free(unusedAllocation);heap.releaseStackStorage(raw);}throw error;}
   free(unusedAllocation);heap.releaseStackStorage(raw);
  }
+ // Complete Editor GetPropertyAt1000e520..1000e6af. The first matching
+ // region is reloaded from the live vector after its virtual hit test.
+ function editorProperty(area,key,point){
+  if(![0,2,3,8,-9910,-9911,-9912].includes(key))return 0;
+  const heap=nativeRuntimeMemoryFor(area),data=p=>{const b=heap.bytes(p);return new DataView(b.buffer,b.byteOffset,b.length);},get=(p,o)=>data(p).getInt32(o,true),vector=key===3?0xd18:0xd0c;let selected=null;
+  for(let i=0;i<get(area,vector+4);i++){
+   const candidate=heap.readPointer(heap.readPointer(area,vector),i*4),y=point.field4,x=point.field0,table=candidate.execution?.field0??candidate.field0??heap.readPointer(candidate,0);
+   const hit=world.invokeNativeEditorPropertyVirtual===undefined?call('invokeUnknownNativeEditorPropertyVirtual',candidate,table,0x2e8,x,y):call('invokeNativeEditorPropertyVirtual',candidate,table,0x2e8,x,y);
+   if(Number(hit)&255){selected=heap.readPointer(heap.readPointer(area,vector),i*4);break;}
+  }
+  const base=nil(selected)?heap.bytes(area,key===3?0xc80:0xc84):heap.bytes(selected,0x3cc0);
+  if(key===3)return data(base).getUint8(1);
+  if(key===-9910)return get(base,0);if(key===-9911)return get(base,12);if(key===-9912)return heap.bytes(base,16);
+  if(key===0)return get(base,4);return data(base).getUint8(key===8?8:9);
+ }
  function invoke(area,table,slot,...args){
-  if(!(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))&&!isNativeAdoptionAreaTable(table))return call('invokeNativeAlpoPhysicsAreaVirtual',area,table,slot,...args);
+  if(!(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table)))&&!isNativeAdoptionAreaTable(table)&&!isNativeEditorAreaTable(table))return call('invokeNativeAlpoPhysicsAreaVirtual',area,table,slot,...args);
   if(slot===0xa4){if(typeof actorVirtual!=='function')throw Error('Native physics Area requires actor virtual dispatcher.');const actor=args[0];return actorVirtual(actor,actor.execution.field0,0x2c0,0);}
   if(slot===0xac)return ledges(area,...args);
   if(slot===0xc0)return surface.lowestHorizon(area.fieldc28,...args);
   if(slot===0xc4)return surface.averageHorizon(area.fieldc28); //4afe60, imported by all three area modules
-  if(slot===0xd8)return surface.bounceAt(area.fieldc28,...args);
+  if(slot===0xd8){if(isNativeEditorAreaTable(table)){const value=(editorProperty(area,-9911,args[0])+1)|0;return (value*0.009900990099009901)*(args[1]*0.01);}return surface.bounceAt(area.fieldc28,...args);}
   if(slot===0xf0){const r=call('getShlGlobals').field2ac,out=args[0];out.field0=((r.field0??r.left)-200)|0;out.field8=((r.field8??r.right)+200)|0;out.field4=((r.field4??r.top)-200)|0;out.fieldc=((r.fieldc??r.bottom)+200)|0;
    // Adoption100031e0 calls Area4aeab0, then extends only the top by1000.
-   if(isNativeAdoptionAreaTable(table)||nativeSceneExtendsWorldTop(table))out.field4=(out.field4-1000)|0;return out;} //Arabia 10001850 likewise
+   if(isNativeAdoptionAreaTable(table)||isNativeEditorAreaTable(table)||nativeSceneExtendsWorldTop(table))out.field4=(out.field4-1000)|0;return out;} //Arabia 10001850 likewise
   return call('invokeNativeAlpoPhysicsAreaVirtual',area,table,slot,...args);
  }
- return{invoke,ledges,destroy,assign};
+ return{invoke,ledges,destroy,assign,editorProperty};
 }

@@ -1,3 +1,4 @@
+import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
 import { nativeRuntimeMemoryFor } from './native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { createNativeSurfaceFill } from './native-surface-fill.js';
@@ -12,7 +13,7 @@ export function invokeNativeFramePublicationVirtual(world, receiver, table, slot
   };
   if (world.invokeNativeFramePublicationVirtual !== undefined)
     return call('invokeNativeFramePublicationVirtual', receiver, table, slot, ...args);
-  if (table?.address !== 0x5aa34c) fail(`implementation for table ${table?.address?.toString(16)} slot ${slot.toString(16)}`);
+  if (table?.address !== 0x5aa34c && !isNativeEditorDrawPortTable(table)) fail(`implementation for table ${table?.address?.toString(16)} slot ${slot.toString(16)}`);
   const memory = nativeRuntimeMemoryFor(receiver); if (!memory) fail('shared surface');
   const s = createNativeHeapRecordViews(memory, receiver).record(0, 0x1c);
   if (slot === 0xc) {

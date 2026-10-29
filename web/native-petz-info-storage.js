@@ -17,7 +17,15 @@ function decorate(allocation, view, names) {
 
 export function prepareNativePetzInfoStorage(memory, allocation) {
   if (prepared.has(allocation)) return allocation;
-  const context = createNativeHeapRecordViews(memory, allocation);
+  // UpdateAdoptedPets constructs this object inside its automatic frame.
+  // Keep its real interior address and bind every projection to that frame.
+  const owner = memory.owner(allocation), raw = memory.bytes(allocation);
+  const offset = raw.byteOffset - memory.bytes(owner).byteOffset;
+  const base = createNativeHeapRecordViews(memory, owner);
+  const context = offset === 0 ? base : { ...base, backing: raw,
+    record: (at, ...args) => base.record(offset + at, ...args),
+    pointers: { add: at => base.pointers.add(offset + at) },
+  };
   const { record, embed, backing, pointers } = context, info = record(0, 0x5bc88);
   for (const offset of [0, 0x9b0, 0x1408, 0x140c, 0x1410, 0x5bb90, 0x5bb94,
     0x5bb78, 0x5bb7c, 0x5bb80, 0x5bb84, 0x5bb88, 0x5bba0, 0x5bba4, 0x5bba8, 0x5bbac, 0x5bbb4, 0x5bbb8, 0x5bbbc,
@@ -25,10 +33,10 @@ export function prepareNativePetzInfoStorage(memory, allocation) {
   embed(info, "field9b0", record(0x9b0, 12));
   embed(info, "field9c0", createNativeBallzAppearanceOverride(backing.subarray(0x9c0, 0x1404)));
   embed(info, "field1408", record(0x1408, 12));
-  const aggregate = createNativeLnzStorage(memory, allocation, 0x1414, 0x5a764, context);
+  const aggregate = createNativeLnzStorage(memory, owner, 0x1414, 0x5a764, context);
   embed(info, "field1414", aggregate);
-  embed(aggregate, "field1e274", createNativeLnzStorage(memory, allocation, 0x1f688, 0x1e274, context));
-  embed(aggregate, "field3c4e8", createNativeLnzStorage(memory, allocation, 0x3d8fc, 0x1e274, context));
+  embed(aggregate, "field1e274", createNativeLnzStorage(memory, owner, 0x1f688, 0x1e274, context));
+  embed(aggregate, "field3c4e8", createNativeLnzStorage(memory, owner, 0x3d8fc, 0x1e274, context));
   pointers.add(0x1414 + 0x5a760);
   for (const [offset, length] of [[0x50, 0x960], [0x5bc44, 40], [0x5bc6c, 24]]) embed(info, key(offset), backing.subarray(offset, offset + length));
   for (const offset of [0x5bbc0, 0x5bbdc, 0x5bbe8, 0x5bbf4]) embed(info, key(offset), record(offset, 12));

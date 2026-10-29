@@ -1,3 +1,5 @@
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {nativeEditorOutlineKind} from './native-editor-outline.js';
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
 import {isNativeSceneAreaTable,nativeSceneExtendsWorldTop} from './native-scene-area-tables.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
@@ -48,7 +50,7 @@ const midpoint = (a, b) => { const sum = (integer(a) + integer(b)) | 0; return (
 const copy = source => ({ field0: integer(source.field0), field8: integer(source.field8),
   field4: integer(source.field4), fieldc: integer(source.fieldc) });
 function write(target, source) { for (const field of ['field0', 'field8', 'field4', 'fieldc']) target[field] = integer(source[field]); }
-export const isNativeAlpoDrawPointTable = table => isNativeEnchantedBoxTable(table) || isNativeKitchenCabinetTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table === NATIVE_HART_TABLES.root || nativeWeatherSpriteKind(table) || nativeWeatherParticleKind(table) || isNativeAdoptionBackgroundTable(table) || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeUtilitySpriteTable(table) || isNativeBreedVtable(table) || isNativeAdoptionSpriteTable(table) || [0x5b5510, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5b64c8, 0x5bad18, 0x5b9e98].includes(table?.address);
+export const isNativeAlpoDrawPointTable = table => nativeEditorOutlineKind(table) || isNativeEnchantedBoxTable(table) || isNativeKitchenCabinetTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table === NATIVE_HART_TABLES.root || nativeWeatherSpriteKind(table) || nativeWeatherParticleKind(table) || isNativeAdoptionBackgroundTable(table) || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeUtilitySpriteTable(table) || isNativeBreedVtable(table) || isNativeAdoptionSpriteTable(table) || [0x5b5510, 0x5b7e28, 0x5b88c0, 0x5b92d8, 0x5b64c8, 0x5bad18, 0x5b9e98].includes(table?.address);
 
 const supported = table=>table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAlpoDrawPointTable(table);
 
@@ -84,7 +86,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
   }
   function castParent(host) {
     if (nil(host)) return null;
-    if ([NATIVE_AREA_TABLES.root, NATIVE_AREA_TABLES.crib, NATIVE_UPDATE_INTERFACE_VTABLE,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(object(host).field0)||isNativeAdoptionAreaTable(host.field0)||(isNativeFamilyRoomAreaTable(host.field0)||(isNativeNurseryAreaTable(host.field0)||isNativeSceneAreaTable(host.field0)))) return null;
+    if ([NATIVE_AREA_TABLES.root, NATIVE_AREA_TABLES.crib, NATIVE_UPDATE_INTERFACE_VTABLE,NATIVE_DOWNLOAD_AREA_TABLES.root].includes(object(host).field0)||isNativeAdoptionAreaTable(host.field0)||isNativeEditorAreaTable(host.field0)||(isNativeFamilyRoomAreaTable(host.field0)||(isNativeNurseryAreaTable(host.field0)||isNativeSceneAreaTable(host.field0)))) return null;
     if (world.castNativeDrawPointAlpo !== undefined) return call('castNativeDrawPointAlpo', host);
     const heap = nativeRuntimeMemoryFor(host);
     if (heap && heap.bytes(host).byteOffset - heap.bytes(heap.owner(host)).byteOffset === 0x3430) {
@@ -161,7 +163,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
   function sceneBounds(scene, bounds) {
     const table = scene.field0;
     if (world.invokeNativeDrawPointVirtual !== undefined ||
-        (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib && !isNativeAdoptionAreaTable(table) && !(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))))) {
+        (table !== NATIVE_AREA_TABLES.root && table !== NATIVE_AREA_TABLES.crib && !isNativeAdoptionAreaTable(table) && !isNativeEditorAreaTable(table) && !(isNativeFamilyRoomAreaTable(table)||(isNativeNurseryAreaTable(table)||isNativeSceneAreaTable(table))))) {
       return call('invokeNativeDrawPointVirtual', scene, table, 0xf0, bounds);
     }
     // Area4aeab0 copies the live shell RECT in left/right/top/bottom order,
@@ -171,7 +173,7 @@ export function createNativeAlpoDrawPoint(actor, world) {
     bounds.field4 = integer(shellRect.top); bounds.fieldc = integer(shellRect.bottom);
     bounds.field0 = (bounds.field0 - 200) | 0; bounds.field8 = (bounds.field8 + 200) | 0;
     bounds.field4 = (bounds.field4 - 200) | 0; bounds.fieldc = (bounds.fieldc + 200) | 0;
-    if(isNativeAdoptionAreaTable(table)||nativeSceneExtendsWorldTop(table))bounds.field4=(bounds.field4-1000)|0; //ENV100031e0 (Arabia 10001850) extends only the top after base4aeab0.
+    if(isNativeAdoptionAreaTable(table)||isNativeEditorAreaTable(table)||nativeSceneExtendsWorldTop(table))bounds.field4=(bounds.field4-1000)|0; //ENV100031e0, Editor1000f010 (Arabia10001850) extends only the top after base4aeab0.
   }
   function clip() {
     const enabled = virtual(0x160);

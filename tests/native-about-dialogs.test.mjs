@@ -3,6 +3,8 @@ import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';
 import {nativePlainHeapRecord} from '../web/native-actor-storage.js';
 import {NATIVE_AREA_TABLES,createNativeAreaStorage} from '../web/native-area-construction.js';
 import {NATIVE_DOWNLOAD_AREA_TABLES} from '../web/native-download-area-construction.js';
+import {nativeEditorAreaTables,isNativeEditorAreaTable} from '../web/native-editor-area-construction.js';
+import {createNativeApplicationSplashCrt} from '../web/native-application-splash-crt.js';
 import {createNativeAboutDialogs,NATIVE_ABOUT_DIALOG,NATIVE_ABOUT_AREA_DIALOG} from '../web/native-about-dialogs.js';
 const ansi=b=>String.fromCharCode(...b.subarray(0,b.indexOf(0)));
 const put=(b,s)=>{for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);b[s.length]=0;};
@@ -10,14 +12,14 @@ const EXE={module:'exe'},ENV={module:'env'},PAINT={dc:'paint'},HWND={hwnd:'dialo
 function fixture({strings={},about='733\r\n734\r\n',keys=0,table=NATIVE_DOWNLOAD_AREA_TABLES.root,flags=0,name='Family Room'}={}){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),log=[];
  const record=(size,pointers=[])=>{const raw=heap.hostServices.allocateNativePetConstruction(size);heap.bytes(raw).fill(0);return nativePlainHeapRecord(heap,raw,0,size,pointers);};
- const shell=record(0x700,[0x518,0x540]),dlg=record(0x200),area=createNativeAreaStorage(heap,heap.hostServices.allocateNativePetConstruction(0xc78),'download');
+ const editor=isNativeEditorAreaTable(table),shell=record(0x700,[0x518,0x540]),dlg=record(0x200),area=createNativeAreaStorage(heap,heap.hostServices.allocateNativePetConstruction(editor?0x102c:0xc78),editor?'editor':'download');
  shell.field518=EXE;shell.field540={hwnd:'main'};put(heap.bytes(shell,0x555,256),'5.00.0.142');
  const library={field0:{library:'area'}};
  area.field0=table;area.fieldaec=library;area.field53c=flags;put(area.field32a,name);
  const exe={1400:'We thank all real pets',1401:'products as Petz 5',1402:'contributions',1404:'Developed By',733:'Relax by the fireside',734:'Your souvenirs',0x1eb5:' Transition',...strings};
  const templates={0xa5:'Version:  %s',0x4bd:'Information about the %s Area.'},texts=new Map(),source=new TextEncoder().encode(about);let leases=0;
- const world={...heap.hostServices,getNativeRuntimeMemory:()=>heap,getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>dlg,global66a820:area,global66a810:{oberon:true},global6626a8:null,
-  getNativeAboutDialogStackBytes:n=>new Uint8Array(n).fill(0xcc),getNativeAboutAreaDialogStackBytes:n=>new Uint8Array(n),getNativeAreaAboutTextStackBytes:n=>new Uint8Array(n).fill(0xa5),
+ const world={...heap.hostServices,...createNativeApplicationSplashCrt().hostServices,getNativeRuntimeMemory:()=>heap,getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>dlg,global66a820:area,global66a810:{oberon:true},global6626a8:null,
+  getNativeAboutDialogStackBytes:n=>new Uint8Array(n).fill(0xcc),getNativeAboutAreaDialogStackBytes:n=>new Uint8Array(n),getNativeAreaAboutTextStackBytes:n=>new Uint8Array(n).fill(0xa5),getNativeEditorStringLoadStackBytes:n=>new Uint8Array(n).fill(0xa5),
   loadStringA:(m,id,out,n)=>{const s=m===ENV?(id===0x3ea?'FamilyRoom':undefined):exe[id];log.push(['string',m===ENV?'env':'exe',id]);if(s===undefined){out[0]=0;return 0;}put(out,s.slice(0,n-1));return s.length;},
   sendDlgItemMessageA:(h,id,message,wp,lp)=>{log.push(['list',id,message,wp,ansi(lp)]);return 0;},
   getDlgItemTextA:(h,id,out,n)=>{put(out,templates[id].slice(0,n-1));return templates[id].length;},
@@ -105,4 +107,45 @@ test('About Area paints the current Area icon into static 0x4be and closes on OK
  assert.deepEqual(f.log,[['icon','Family Room'],['draw','icon',HWND,PAINT,0x4be,0,0],['endPaint']]);
  f.log.length=0;f.api.areaProcedure(HWND,0x111,1,0);f.api.areaProcedure(HWND,0x10,0,0);f.api.areaProcedure(HWND,0x111,0x10002,0);
  assert.deepEqual(f.log,[['close',0],['close',0]]);
+});
+
+const editorModule={container:'Area/Editor.env',sha256:'7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba'};
+function editorFixture({mode=22,format='Playscene Created by %s  \r\n\r\n',author='Artist%s',description='A quiet garden.',...options}={}){
+ const f=fixture({...options,table:nativeEditorAreaTables(editorModule).root,name:'Garden',strings:{0x204f:format}});
+ f.area.fielddd4=mode;
+ f.string=s=>{const p=f.world.allocateNativePetConstruction(s.length+1);put(f.heap.bytes(p),s);return p;};
+ f.heap.writePointer(f.area,0xcac,f.string(author));f.heap.writePointer(f.area,0xca8,f.string(description));
+ return f;
+}
+
+test('Editor About mode22 formats original author text and appends the saved description through the actual Area dialog',()=>{
+ const f=editorFixture(),before=f.heap.diagnostics().heapAllocations;
+ f.api.areaProcedure(HWND,0x110,0,0);
+ assert.equal(f.texts.get(0x4bc),'Playscene Created by Artist%s  \r\n\r\nA quiet garden.');
+ assert.equal(f.texts.get(0x4bd),'Information about the Garden Area.');
+ assert.deepEqual(f.log.filter(e=>e[0]==='string').map(e=>e.slice(1)),[['exe',0x204f]]);
+ assert.equal(f.heap.diagnostics().heapAllocations,before);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+
+test('Editor About delegates every noncustom mode and retains native size-minus-five append semantics',()=>{
+ for(const mode of[0,19,20,21,23]){const f=editorFixture({mode}),out=new Uint8Array(256);assert.equal(f.api.loadEditorAreaAboutText(f.area,null,out,256),out);assert.equal(ansi(out),'Relax by the fireside\r\nYour souvenirs');assert.equal(f.log.some(e=>e[2]===0x204f),false);}
+ for(const[size,tail]of[[10,'abcde'],[5,''],[4,'abcdefgh']]){const f=editorFixture({format:'%s:',author:'Long author',description:'abcdefgh'}),out=new Uint8Array(100).fill(0xa5);f.api.loadEditorAreaAboutText(f.area,null,out,size);assert.equal(ansi(out),'Long author:'+tail);assert.equal(out[ansi(out).length+1],0xa5);}
+ const f=editorFixture({format:undefined}),out=new Uint8Array(256);f.api.loadEditorAreaAboutText(f.area,null,out,256);assert.equal(ansi(out),'Playscene Created by Artist%s  \r\n\r\nA quiet garden.');
+ const missing=editorFixture({format:null});const load=missing.world.loadStringA;missing.world.loadStringA=(module,id,out,n)=>{if(id===0x204f){out[0]=0;return 0;}return load(module,id,out,n);};missing.api.loadEditorAreaAboutText(missing.area,null,out,256);assert.equal(ansi(out),'A quiet garden.');
+});
+
+test('Editor About reloads the description after formatting and cleans only constructed CString owners on native failure',()=>{
+ const f=editorFixture(),replacement=f.string('Changed by formatter'),sprintf=f.world.sprintf;
+ f.world.sprintf=(...args)=>{const result=sprintf(...args);f.heap.writePointer(f.area,0xca8,replacement);return result;};
+ const out=new Uint8Array(256);f.api.loadEditorAreaAboutText(f.area,null,out,256);assert.equal(ansi(out),'Playscene Created by Artist%s  \r\n\r\nChanged by formatter');
+ for(const phase of['initial-allocation','loaded-allocation','load','format']){
+  const g=editorFixture(),alloc=g.world.allocateNativePetConstruction,baseline=g.heap.diagnostics().heapAllocations,error={code:0};let allocations=0;
+  g.world.getRawMemoryErrorState=()=>error;
+  g.world.allocateNativePetConstruction=n=>{allocations++;return(phase==='initial-allocation'&&allocations===1)||(phase==='loaded-allocation'&&allocations===2)?null:alloc(n);};
+  if(phase==='load')g.world.loadStringA=()=>{throw Object.assign(Error('resource'),{nativeCode:8});};
+  if(phase==='format')g.world.sprintf=()=>{throw Object.assign(Error('format'),{nativeCode:8});};
+  assert.throws(()=>g.api.loadEditorAreaAboutText(g.area,null,new Uint8Array(256),256),{nativeCode:phase.endsWith('allocation')?1:8});
+  assert.equal(g.heap.diagnostics().heapAllocations,baseline,phase);assert.deepEqual(g.heap.stackDiagnostics(),{frames:0,bytes:0});
+  if(phase.endsWith('allocation'))assert.deepEqual(g.log.at(-1),['diagnostic',0x63ac58,0x640a98,0x16f,1]);
+ }
 });

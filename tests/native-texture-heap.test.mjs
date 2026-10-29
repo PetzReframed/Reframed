@@ -8,7 +8,7 @@ import { createNativeTextureBitmap, createNativeTextureBitmapStorage } from '../
 import { createNativeTextureResourcesFromPayload } from '../web/native-texture-resources.js';
 import { createNativeBitmapPaletteTables } from '../web/native-texture-codec.js';
 import { createHash, webcrypto } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -99,13 +99,13 @@ test('null image allocation creates the original weak null cache entry without r
 });
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-async function verifyPixels(payload, name) {
+async function verifyPixels(payload, name, applicationPalette = null) {
   const provider = await createNativeTextureResourcesFromPayload({ payload, breedId: payload.breedId });
   const resource = payload.modules.flatMap(module => module.resources).find(resource => resource.name.toUpperCase() === name);
   const input = Uint8Array.from(Buffer.from(resource.encoded, 'base64'));
   const header = new DataView(input.buffer), width = header.getInt32(18, true), height = header.getInt32(22, true);
   assert.equal(header.getUint16(28, true), 8); assert.equal(header.getUint32(30, true), 0);
-  const stride = (width + 3) & ~3, palette = input.slice(54, 1078), tables = createNativeBitmapPaletteTables(palette);
+  const stride = (width + 3) & ~3, sourcePalette = input.slice(54, 1078), palette = applicationPalette ?? sourcePalette, tables = createNativeBitmapPaletteTables(palette);
   const f = fixture(), state = { code: 0, parameter: '', previousCode: 0 };
   Object.assign(f.world, provider.hostServices, {
     getShlGlobals: () => ({ flag18: 0, field518: provider.modules[2], field52c: 0, field520: 0 }),
@@ -118,6 +118,7 @@ async function verifyPixels(payload, name) {
   const start = header.getUint32(10, true);
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const index = input[start + (height - 1 - y) * stride + x];
+    if (applicationPalette) { assert.ok(index >= 50 && index <= 109); assert.deepEqual(sourcePalette.subarray(index * 4, index * 4 + 3), palette.subarray(index * 4, index * 4 + 3)); }
     const quantized = ((palette[index * 4] & 0xf0) << 4) | (palette[index * 4 + 1] & 0xf0) | (palette[index * 4 + 2] >>> 4);
     expected[y * stride + x] = index === 0 || index === 255 ? tables.lookup[quantized] : index;
   }
@@ -162,5 +163,13 @@ test('original imported Alley Cat HAIR6 pixels decode through the shared heap wi
   if (!existsSync(join(root, 'assets', 'source', 'manifest.json')) || !existsSync(python)) { context.skip('Imported original assets unavailable'); return; }
   const result = spawnSync(python, ['-c', 'import json; from petz.import_assets import load_project_assets; from petz.native_texture_resources import native_texture_resource_packet; s=load_project_assets(); print(json.dumps(native_texture_resource_packet(s,next(iter(s.breeds)))))'], { cwd: root, encoding: 'utf8', maxBuffer: 24 * 1024 * 1024 });
   assert.equal(result.status, 0, result.stderr);
-  await verifyPixels(JSON.parse(result.stdout), 'HAIR6');
+  const payload = JSON.parse(result.stdout);
+  await verifyPixels(payload, 'HAIR6');
+  await context.test('the original Application palette preserves all16384 real coat indices and variant ownership', {skip: !process.env.PETZ_GAME_DIR}, async () => {
+    const exe = readFileSync(join(process.env.PETZ_GAME_DIR, 'Petz 5.exe'));
+    assert.equal(hash(exe), '908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab');
+    const palette = Uint8Array.from(exe.subarray(8233768 + 54, 8233768 + 1078));
+    assert.equal(hash(palette), '38d7e3f37a1d86791117f7f8db2e41f8afeb2b85370ce3ea9a6ae0e7f0fcf8ce');
+    await verifyPixels(payload, 'HAIR6', palette);
+  });
 });

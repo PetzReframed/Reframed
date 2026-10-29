@@ -1,3 +1,10 @@
+import {createNativeWildWestFinds} from './native-wild-west-finds.js';
+import {createNativeTumbleweed} from './native-tumbleweed.js';
+import {createNativeDesertTortoise} from './native-desert-tortoise.js';
+import {createNativeBalloon,nativeBalloonInterface,nativeBalloonInterfaceTable} from './native-balloon.js';
+import {nativeConfettiBallTables} from './native-confetti-ball.js';
+import {createNativeCoal} from './native-coal.js';
+import {createNativeCoalBag} from './native-coal-bag.js';
 import {nativeRuntimeMemoryFor} from './native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoConstruction} from './native-alpo-construction.js';
@@ -10,12 +17,31 @@ import {createNativeSpriteHotC,nativeSpriteHotCDrinkable} from './native-sprite-
 import {createNativeSpriteSpray} from './native-sprite-spray.js';
 import {createNativeMusicBox} from './native-music-box.js';
 import {createNativeSpriteSeed} from './native-sprite-seed.js';
+import {createNativeCarrotSeed} from './native-carrot-seed.js';
 import {createNativeSpriteWateringCan} from './native-sprite-watering-can.js';
 import {createNativeSpriteFlowers} from './native-sprite-flowers.js';
 const fixed=address=>Object.freeze({address}),boxes=new WeakMap(),treats=new WeakMap(),roots=new WeakMap(),hosts=new WeakMap(),banners=new WeakSet(),drinks=new WeakSet();
 export const NATIVE_TOY_BASE_TABLES=Object.freeze([0x5ab954,0x5ab920,0x5ab910,0x5ab900].map(fixed));
 const base=NATIVE_TOY_BASE_TABLES;
 const definitions={
+ 'Toyz/Longhorn Skull.toy':{kind:'wwfind',size:0x3c74,head:0x3c68,tables:[0x2490,0x245c,0x244c,0x243c],vb:[0x2784,0x277c],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900]},
+ 'Toyz/Arrowhead.toy':{kind:'wwfind',size:0x3c74,head:0x3c68,tables:[0x2490,0x245c,0x244c,0x243c],vb:[0x2784,0x277c],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900]},
+ 'Toyz/Fossil.toy':{kind:'wwfind',size:0x3c74,head:0x3c68,tables:[0x2490,0x245c,0x244c,0x243c],vb:[0x2784,0x277c],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900]},
+ 'Toyz/Rattlesnake Tail.toy':{kind:'wwfind',size:0x3c74,head:0x3c68,tables:[0x2490,0x245c,0x244c,0x243c],vb:[0x2784,0x277c],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900]},
+ 'Toyz/Tumbleweedz.toy':{kind:'tumbleweed',size:0x3c7c,head:0x3c70,tables:[0x34d0,0x349c,0x348c,0x347c],vb:[0x37c4,0x37bc],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900]},
+ 'Toyz/Desert Tortoise.toy':{kind:'tortoise',size:0x3c94,head:0x3c88,tables:[0x3500,0x34cc,0x34bc,0x34ac],vb:[0x37f4,0x37ec],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900]},
+ 'Toyz/Bird Feeder.toy':{kind:'clock',size:0x3cb4,head:0x3ca8,tables:[0x38b0,0x387c,0x386c,0x385c],vb:[0x3ba8,0x3ba0],exe:[0x5ad5ac,0x5ad578,0x5ad568,0x5ad558]},
+ 'Toyz/Red Balloon.toy':{kind:'balloon',size:0x3c84,head:0x3c78,tables:[0x24a0,0x246c,0x245c,0x243c],vb:[0x2794,0x278c],exe:[0x5ac060,0x5ac02c,0x5ac01c,0x5abffc]},
+ 'Toyz/Green Balloon.toy':{kind:'balloon',size:0x3c84,head:0x3c78,tables:[0x24a0,0x246c,0x245c,0x243c],vb:[0x2794,0x278c],exe:[0x5ac060,0x5ac02c,0x5ac01c,0x5abffc]},
+ 'Toyz/Blue Balloon.toy':{kind:'balloon',size:0x3c84,head:0x3c78,tables:[0x2490,0x245c,0x244c,0x242c],vb:[0x2784,0x277c],exe:[0x5ac060,0x5ac02c,0x5ac01c,0x5abffc]},
+
+ 'Toyz/Circus Cannon.toy':{kind:'cannon',size:0x3c84,head:0x3c78,tables:[0x3518,0x34e4,0x34d4,0x34c4],vb:[0x380c,0x3804],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900]},
+ 'Toyz/Confetti Ball.toy':{kind:'confetti',size:0x3c9c,head:0x3c90,tables:[0x34f0,0x34bc,0x34ac,0x348c],vb:[0x37f4,0x37ec],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900]},
+ 'Toyz/Short Stool.toy':{kind:'stol',size:0x3c84,head:0x3c78,tables:[0x2490,0x245c,0x244c,0x243c],vb:[0x2788,0x2780],exe:[0x5b3fd8,0x5b3fa4,0x5b3f94,0x5b3f84]},
+ 'Toyz/Sled.toy':{kind:'sled',size:0x3cac,head:0x3ca0,tables:[0x5540,0x550c,0x54fc,0x54ec],vb:[0x5834,0x582c],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900]},
+ 'Toyz/Coal Bag.toy':{kind:'coalbag',size:0x3c84,head:0x3c78,tables:[0x48f0,0x48bc,0x48ac,0x489c],vb:[0x4bec,0x4be4],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900],treat:{kind:'coal',size:0x3c7c,head:0x3c70,tables:[0x4560,0x452c,0x451c,0x450c],vb:[0x4854,0x484c],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900]}},
+ 'Toyz/Carrot Seeds.toy':{kind:'tbox',size:0x3c84,head:0x3c78,tables:[0x3964,0x3930,0x3920,0x3910],vb:[0x3c60,0x3c58],exe:[0x5b2e4c,0x5b2e18,0x5b2e08,0x5b2df8],treat:{kind:'seed',size:0x3ca4,head:0x3c98,tables:[0x35b8,0x3584,0x3574,0x3564],vb:[0x38c0,0x38b8],exe:[0x5b2ae8,0x5b2ab4,0x5b2aa4,0x5b2a94]}},
+ 'Toyz/Treasure Chest.toy':{kind:'chest',size:0x3c8c,head:0x3c80,tables:[0x3500,0x34cc,0x34bc,0x34ac],vb:[0x37f4,0x37ec],exe:[0x5ab954,0x5ab920,0x5ab910,0x5ab900]},
  'Toyz/Cuckoo Clock.toy':{kind:'clock',size:0x3cac,head:0x3ca0,tables:[0x24a0,0x246c,0x245c,0x244c],vb:[0x2798,0x2790],exe:[0x5ad5ac,0x5ad578,0x5ad568,0x5ad558]},
  // Cat and Paw Night Light GetSprite 10001c70/10001c80: Sprite_Cloc 495be0 (the Cuckoo Clock's class), then the module tables.
  'Toyz/Cat Night Light.toy':{kind:'clock',size:0x3cac,head:0x3ca0,tables:[0x34d0,0x349c,0x348c,0x347c],vb:[0x37c8,0x37c0],exe:[0x5ad5ac,0x5ad578,0x5ad568,0x5ad558]},
@@ -29,6 +55,9 @@ const definitions={
  'Toyz/Blue Dog Brush.toy':{kind:'brush',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5acb30,0x5acafc,0x5acaec,0x5acadc]},
  // Wood Cat Brush shares the Blue Dog Brush's .text but one byte (its adjective 10 base) and its tables.
  'Toyz/Wood Cat Brush.toy':{kind:'brush',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5acb30,0x5acafc,0x5acaec,0x5acadc]},
+ // Salon Sponge/Towel both call Sprite_Brus495140, then publish their module tables.
+ 'Toyz/Sponge.toy':{kind:'brush',tables:[0x249c,0x2468,0x2458,0x2448],vb:[0x2790,0x2788],exe:[0x5acb30,0x5acafc,0x5acaec,0x5acadc]},
+ 'Toyz/Towel.toy':{kind:'brush',tables:[0x34bc,0x3488,0x3478,0x3468],vb:[0x37b0,0x37a8],exe:[0x5acb30,0x5acafc,0x5acaec,0x5acadc]},
  'Toyz/Blue Dog Food Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
  'Toyz/Gray Dog Food Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
  'Toyz/Green Cat Food Bowl.toy':{kind:'bowl',size:0x3c94,head:0x3c88,tables:[0x24b4,0x2480,0x2470,0x2460],vb:[0x27b8,0x27b0],exe:[0x5ac7a8,0x5ac774,0x5ac764,0x5ac754]},
@@ -128,6 +157,11 @@ export function createNativeFamilyRoomToyConstruction(world){
   const headOffset=d.head??0x3c68;if(!heap||heap.bytes(raw).length!==(d.size??0x3c74))throw Error('Native Family Room toy requires actual0x3c74 or class-specific allocation.');
   const actor=createNativeActorStorage(heap,raw,'alpo'),s=actor.execution,views=createNativeHeapRecordViews(heap,raw);
   for(const offset of [0x3c60,headOffset,headOffset+4,headOffset+8])views.pointers.add(offset);
+  if(module.container==='Toyz/Bird Feeder.toy'){views.pointers.add(0x3c9c);views.pointers.add(0x3ca0);}
+  if(d.kind==='balloon'){views.pointers.add(0x3c68);views.pointers.add(0x3c70);}
+  if(d.kind==='confetti'){views.pointers.add(0x3c68);views.pointers.add(0x3c7c);}
+  if(d.kind==='stol'){views.pointers.add(0x3c68);views.pointers.add(0x3c6c);}
+  if(d.kind==='sled')views.pointers.add(0x3c90);
   if(d.kind==='musicbox'){views.pointers.add(0x3cb4);views.pointers.add(0x3ce0);} //song vector, patched pet
   if(d.kind==='spra'||d.kind==='mist'||d.kind==='snkb')views.pointers.add(0x3c68);if(d.kind==='mist')views.pointers.add(0x3c6c); //bottle->mist, mist->bottle and thrower
   if(d.kind==='bfly')for(const n of[0x3c88,0x3c8c,0x3c90])views.pointers.add(n); //the butterfly's smart pointer links and target
@@ -136,7 +170,7 @@ export function createNativeFamilyRoomToyConstruction(world){
   Object.defineProperty(s,`field${headOffset.toString(16)}`,{configurable:true,value:head});
   if(d.kind==='musicbox')for(const offset of [0x3c70,0x3c71,0x3c72,0x3c73,0x3c74,0x3c98])Object.defineProperty(s,`flag${offset.toString(16)}`,{configurable:true,get:()=>tail[`flag${(offset-0x3c60).toString(16)}`],set:value=>{tail[`flag${(offset-0x3c60).toString(16)}`]=value;}});
   if(d.kind==='glmp')Object.defineProperty(s,'flag3c6c',{configurable:true,get:()=>tail.flagc,set:value=>{tail.flagc=value;}});
-  const flags=d.kind==='seed'?[0x3c68,0x3c70]:d.kind==='wcan'?[0x3c68,0x3c74]:d.kind==='bfly'?[0x3ca0]:[];
+  const flags=d.kind==='stol'?[0x3c70]:d.kind==='sled'?[0x3c9c,0x3c9d]:d.kind==='seed'?(module.container==='Toyz/Carrot Seeds.toy'?[0x3c68,0x3c70,0x3c94]:[0x3c68,0x3c70]):d.kind==='wcan'?[0x3c68,0x3c74]:d.kind==='bfly'?[0x3ca0]:[];
   for(const offset of flags)Object.defineProperty(s,`flag${offset.toString(16)}`,{configurable:true,get:()=>tail[`flag${(offset-0x3c60).toString(16)}`],set:value=>{tail[`flag${(offset-0x3c60).toString(16)}`]=value;}});
   if(d.kind==='bfly')Object.defineProperty(s,'field3c84',{configurable:true,value:views.record(0x3c84,16)}); //XTSmartPtr<AlpoSprite*> 3c84..3c93
   if(d.kind==='bowl')for(const offset of [0x3c74,0x3c84])Object.defineProperty(s,`flag${offset.toString(16)}`,{configurable:true,get:()=>tail[`flag${(offset-0x3c60).toString(16)}`],set:value=>{tail[`flag${(offset-0x3c60).toString(16)}`]=value;}});
@@ -144,7 +178,7 @@ export function createNativeFamilyRoomToyConstruction(world){
   try{constructBase(actor,0);}catch(error){if(Number.isInteger(error?.nativeCode)){head.field0=NATIVE_REFERENCE_LINK_BASE_VTABLE;createNativeReferenceLink(world).detach(head);}throw error;}
   const publish=t=>{s.field0=t[0];s.field3430.field0=t[1];s.field364c.field0=t[2];head.field0=t[3];};
   if(d.kind==='musicbox')return createNativeMusicBox(world).constructTail(actor,()=>publish([tables.root,tables.host,tables.member,tables.head]));
-  publish(d.exe.map(fixed));if(d.kind!=='treat'&&d.kind!=='crumb'&&d.kind!=='mist'&&d.kind!=='seed'&&d.kind!=='bfly')s.flag365d=1;
+  if(d.kind!=='balloon')publish(d.exe.map(fixed));if(d.kind!=='wwfind'&&d.kind!=='tumbleweed'&&d.kind!=='tortoise'&&d.kind!=='balloon'&&d.kind!=='coal'&&d.kind!=='treat'&&d.kind!=='crumb'&&d.kind!=='mist'&&d.kind!=='seed'&&d.kind!=='bfly')s.flag365d=1;
   if(d.kind==='post'||d.kind==='shel')s.field366c=5;
   if(d.kind==='shel'){s.flag365c=1;s.flag365e=1;s.flag3660=1;}
   if(d.kind==='brush'||d.kind==='clock'){s.flag365c=1;s.flag365e=1;s.flag3660=1;}
@@ -160,11 +194,20 @@ export function createNativeFamilyRoomToyConstruction(world){
   if(d.kind==='mist')createNativeSpriteSpray(world).constructMist(actor);
   if(d.kind==='snkb'){s.field3c68=Object.freeze({module,rva:d.iface[0]});s.field3c6c=-1;}
   if(d.kind==='glmp'){s.field3c68=-1;s.flag3c6c=0;}
+  if(d.kind==='balloon')createNativeBalloon(world).constructTail(actor);
+  if(d.kind==='stol'){for(const o of[0x365c,0x365e,0x3660])s['flag'+o.toString(16)]=0;s.flag365d=1;s.flag366a=1;s.field366c=5;s.field3c68=null;s.field3c6c=null;s.flag3c70=0;}
+  if(d.kind==='chest')s.field3c68=-1;
   if(d.kind==='bask')for(const o of[0x3c68,0x3c6c,0x3c70,0x3c74])s['field'+o.toString(16)]=0;
   if(d.kind==='clock'){s.field366c=5;s.flag3669=0;for(const offset of [0x3c68,0x3c6c,0x3c70,0x3c74])s[`field${offset.toString(16)}`]=0;}
   if(d.kind==='bfly'){publish([tables.root,tables.host,tables.member,tables.head]);createNativeSpriteFlowers(world).constructButterfly(actor);}
-  publish([tables.root,tables.host,tables.member,tables.head]);if(module.container==='Toyz/Flowers.toy'&&d.kind==='bowl')createNativeSpriteFlowers(world).constructFlower(actor);if(d.kind==='snkb'){s.field3c68=Object.freeze({module,rva:d.iface[1]});for(const o of[0x3669,0x365d,0x366a,0x3667])s['flag'+o.toString(16)]=1;for(const o of[0x365c,0x365e,0x3660])s['flag'+o.toString(16)]=0;s.field366c=5;}if(d.kind==='glmp'){for(const o of[0x3669,0x365d,0x365c,0x365e,0x3660,0x366a,0x3667])s['flag'+o.toString(16)]=1;s.field366c=5;}if(d.kind==='hotc')nativeSpriteHotCDrinkable(actor).field0=tables.drink;
-  if(d.kind==='clock'){const bytes=heap.bytes(raw),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);for(const offset of [0x3c78,0x3c7a,0x3c7c])data.setUint16(offset,0,true);s.field3c80=0;s.field3c98=0;bytes[0x3c94]=1;}return actor;
+  if(d.kind==='balloon'){const vb=s.field130;s.field0=tables.root;s.field3430.field0=tables.host;s.field364c.field0=tables.member;nativeBalloonInterface(actor).field0=nativeBalloonInterfaceTable(module);s['field'+(vb.field4+0x130).toString(16)].field0=tables.head;}else publish([tables.root,tables.host,tables.member,tables.head]);if(module.container==='Toyz/Flowers.toy'&&d.kind==='bowl')createNativeSpriteFlowers(world).constructFlower(actor);if(d.kind==='snkb'){s.field3c68=Object.freeze({module,rva:d.iface[1]});for(const o of[0x3669,0x365d,0x366a,0x3667])s['flag'+o.toString(16)]=1;for(const o of[0x365c,0x365e,0x3660])s['flag'+o.toString(16)]=0;s.field366c=5;}if(d.kind==='glmp'){for(const o of[0x3669,0x365d,0x365c,0x365e,0x3660,0x366a,0x3667])s['flag'+o.toString(16)]=1;s.field366c=5;}if(d.kind==='chest'){for(const o of[0x3669,0x366a,0x3667])s['flag'+o.toString(16)]=1;for(const o of[0x365d,0x365c,0x365e,0x3660])s['flag'+o.toString(16)]=0;s.field3c6c=-10000;s.field3c70=-10000;}if(d.kind==='hotc')nativeSpriteHotCDrinkable(actor).field0=tables.drink;
+  if(d.kind==='wwfind')createNativeWildWestFinds(world).tail(actor);if(d.kind==='tumbleweed')createNativeTumbleweed(world).tail(actor);if(d.kind==='tortoise')createNativeDesertTortoise(world).tail(actor);
+  if(d.kind==='cannon'){s.field3c68=4;s.field3c6c=0;for(const o of[0x3669,0x365d,0x365c,0x365e,0x3660,0x3667])s['flag'+o.toString(16)]=0;s.flag366a=1;}
+  if(d.kind==='confetti'){s.field3c68=nativeConfettiBallTables(module).fodder;for(const o of[0x3c70,0x3c74,0x3c78,0x3c80,0x3c84,0x3c88,0x3c8c])s['field'+o.toString(16)]=0;s.field3c7c=null;for(const o of[0x365c,0x365e,0x3660])s['flag'+o.toString(16)]=0;s.flag365d=s.flag366a=s.flag3667=1;s.field366c=5;}
+  if(d.kind==='sled'){for(const o of[0x365c,0x365d,0x365e,0x3660])s['flag'+o.toString(16)]=0;s.field3c98=-1;s.flag3c9c=1;s.flag3c9d=0;}
+  if(d.kind==='coal')createNativeCoal(world).tail(actor);if(d.kind==='coalbag')createNativeCoalBag(world).tail(actor);
+  if(d.kind==='seed'&&module.container==='Toyz/Carrot Seeds.toy')createNativeCarrotSeed(world).tail(actor);
+  if(d.kind==='clock'){const bytes=heap.bytes(raw),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);for(const offset of [0x3c78,0x3c7a,0x3c7c])data.setUint16(offset,0,true);s.field3c80=0;s.field3c98=0;bytes[0x3c94]=1;if(module.container==='Toyz/Bird Feeder.toy'){s.field3c9c=null;s.field3ca0=null;}}return actor;
  }
  return{construct,constructBase};
 }

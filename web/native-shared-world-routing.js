@@ -1,8 +1,12 @@
+import {isNativeSnowSceneGoalUtilityTable,isNativeSnowSceneGoalUtilityHostTable,nativeSnowSceneTables} from './native-snow-scene-construction.js';
+import {createNativePetUpdate} from './native-pet-update.js';
+import {nativeWeatherParticleKind,NATIVE_WEATHER_PARTICLE_TABLES} from './native-weather-particles.js';
+import {nativeEditorOutlineKind,nativeEditorOutlineTables} from './native-editor-outline.js';
 import {isNativeUtilitySpriteTable} from './native-utility-sprite-tables.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {createNativeKitchenPropPhases} from './native-kitchen-prop-phases.js';
-import {nativeKitchenPropKind,nativeKitchenPropHostKind,nativeKitchenPropHostTable} from './native-kitchen-prop-tables.js';
+import {nativeKitchenPropKind,nativeKitchenPropHostKind,nativeScenePropModule,nativeKitchenPropHostTable} from './native-kitchen-prop-tables.js';
 import {createNativeEnchantedBoxInput} from './native-enchanted-box-input.js';
 import {createNativeEnchantedBoxPhases} from './native-enchanted-box-phases.js';
 import {createNativeNurseryPropPhases} from './native-nursery-prop-phases.js';
@@ -130,7 +134,7 @@ const sharedKernelServices = ['updateFrameUpdateFrame','internalUpdateFudger',
 const genericAlpoId = actor => {
   const table = actor?.execution?.field0;
   if((isNativeEnchantedBoxTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table))||nativeAdoptionBallKind(table))return (signed(actor.execution.field3692)<<16)>>16;
-  return (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) ? 209 : isNativeFootprintTable(table) ? 205 : table===NATIVE_BANNER_SPRITE_TABLES.root ? 101 : table===NATIVE_MOUSE_SPRITE_TABLES.root ? 300 : isNativeCaseTable(table) ? 201 : nativeFamilyRoomBackgroundKind(table) ? 209 : isNativeLairTable(table) ? 208 : table===NATIVE_CURSOR_TABLES.root ? 100 : table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : isNativeUtilitySpriteTable(table) ? 211
+  return (nativeEditorOutlineKind(table)||nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) ? 209 : isNativeFootprintTable(table) ? 205 : table===NATIVE_BANNER_SPRITE_TABLES.root ? 101 : table===NATIVE_MOUSE_SPRITE_TABLES.root ? 300 : isNativeCaseTable(table) ? 201 : nativeFamilyRoomBackgroundKind(table) ? 209 : isNativeLairTable(table) ? 208 : table===NATIVE_CURSOR_TABLES.root ? 100 : table===NATIVE_HART_TABLES.root ? 206 : nativeAdoptionBackgroundKind(table) ? 209 : isNativeUtilitySpriteTable(table) ? 211
     : isNativeAdoptionSpriteTable(table) ? 200 : table === NATIVE_DOOR_TABLES.root ? 204 : null;
 };
 const fail = name => { throw new Error(`Native shared world routing requires ${name}.`); };
@@ -157,15 +161,17 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
   function genericHost(actor, host) {
     if(host?.field0===NATIVE_HART_TABLES.host||host?.field0===NATIVE_CURSOR_TABLES.update){embeddedOwner(actor,host);return true;}
     const root = actor?.execution?.field0;
+    const particle=nativeWeatherParticleKind(root);
+    if(particle!==null){embeddedOwner(actor,host);if(host.field0!==NATIVE_WEATHER_PARTICLE_TABLES[particle].host)fail('canonical weather particle Host table');return true;}
     const ball=nativeAdoptionBallKind(root);
     if(ball!==null){embeddedOwner(actor,host);if(nativeAdoptionBallHostKind(host.field0)!==ball||host.field0.module!==root.module)fail('canonical adoption ball Host table');return true;}
     const starter=nativeStarterToyKind(root);
     if(starter!==null){embeddedOwner(actor,host);if(nativeStarterToyHostKind(host.field0)!==starter||host.field0.module!==root.module)fail('canonical starter toy Host table');return true;}
-    const expected = nativeNurseryPropKind(root) ? nativeNurseryPropTables(root.module)[nativeNurseryPropKind(root)].host : nativeKitchenPropKind(root) ? nativeKitchenPropHostTable(root) : isNativeKitchenCabinetTable(root) ? NATIVE_KITCHEN_CABINET_TABLES.host : isNativeEnchantedBoxTable(root) ? nativeEnchantedBoxTables(root.module).host : isNativeFootprintTable(root) ? NATIVE_FOOTPRINT_TABLES.host : isNativeUtilitySpriteTable(root) ? NATIVE_UTILITY_SPRITE_VTABLES.update : root===NATIVE_BANNER_SPRITE_TABLES.root ? NATIVE_BANNER_SPRITE_TABLES.host : root===NATIVE_MOUSE_SPRITE_TABLES.root ? NATIVE_MOUSE_SPRITE_TABLES.host : nativeFamilyRoomToyKind(root)==='clot' ? (nativeFamilyRoomToyHostKind(host.field0)==='clot'&&host.field0.module===root.module?host.field0:null) : nativeFamilyRoomToyKind(root) ? nativeFamilyRoomToyTables(root.module,nativeFamilyRoomToyKind(root)==='treat').host : isNativePictureFrameTable(root) ? nativePictureFrameTables(root.module).host : isNativeCaseTable(root) ? NATIVE_CASE_TABLES.host : nativeFamilyRoomBackgroundKind(root) ? nativeFamilyRoomBackgroundTables(root.module,nativeFamilyRoomBackgroundKind(root)).host : isNativeLairTable(root) ? NATIVE_LAIR_TABLES.host : nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
+    const expected = nativeEditorOutlineKind(root) ? nativeEditorOutlineTables(root.module)[nativeEditorOutlineKind(root)].host : nativeNurseryPropKind(root) ? nativeNurseryPropTables(root.module)[nativeNurseryPropKind(root)].host : nativeKitchenPropKind(root) ? nativeKitchenPropHostTable(root) : isNativeKitchenCabinetTable(root) ? NATIVE_KITCHEN_CABINET_TABLES.host : isNativeEnchantedBoxTable(root) ? nativeEnchantedBoxTables(root.module).host : isNativeFootprintTable(root) ? NATIVE_FOOTPRINT_TABLES.host : isNativeSnowSceneGoalUtilityTable(root) ? nativeSnowSceneTables(root.module).goalUtilHost : isNativeUtilitySpriteTable(root) ? NATIVE_UTILITY_SPRITE_VTABLES.update : root===NATIVE_BANNER_SPRITE_TABLES.root ? NATIVE_BANNER_SPRITE_TABLES.host : root===NATIVE_MOUSE_SPRITE_TABLES.root ? NATIVE_MOUSE_SPRITE_TABLES.host : nativeFamilyRoomToyKind(root)==='clot' ? (nativeFamilyRoomToyHostKind(host.field0)==='clot'&&host.field0.module===root.module?host.field0:null) : nativeFamilyRoomToyKind(root) ? nativeFamilyRoomToyTables(root.module,['coal','treat','crumb','mist','seed','bfly'].includes(nativeFamilyRoomToyKind(root))).host : isNativePictureFrameTable(root) ? nativePictureFrameTables(root.module).host : isNativeCaseTable(root) ? NATIVE_CASE_TABLES.host : nativeFamilyRoomBackgroundKind(root) ? nativeFamilyRoomBackgroundTables(root.module,nativeFamilyRoomBackgroundKind(root)).host : isNativeLairTable(root) ? NATIVE_LAIR_TABLES.host : nativeAdoptionBackgroundKind(root) ? getNativeAdoptionBackgroundTables(root).host : isNativeAdoptionSpriteTable(root) ? NATIVE_ADOPTION_SPRITE_TABLES.update
       : root === NATIVE_DOOR_TABLES.root ? NATIVE_DOOR_TABLES.update : null;
     if (expected === null) return false;
     embeddedOwner(actor, host);
-    if (host.field0 !== expected) fail('canonical Adoption/Door Host table');
+    if (host.field0 !== expected) fail(`canonical actor Host table for ${root.module?.container ?? nativeFamilyRoomToyKind(root) ?? 'native actor'}`);
     return true;
   }
   function factoryFor(actor) {
@@ -214,6 +220,14 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
     dispatchWorldSpriteUpdate(...args) { return runNativeSynchronousTask(hostServices.dispatchWorldSpriteUpdateTask(...args)); },
     *dispatchWorldSpriteUpdateTask(actor, host, slot, capturedTable = host?.field0) {
       own(actor); own(host);
+      // Sprite_Util Host5bbdec and Snow GoalUtil Host8944 retain Alpo input/history/update.
+      if(capturedTable===NATIVE_UTILITY_SPRITE_VTABLES.update||isNativeSnowSceneGoalUtilityHostTable(capturedTable)){
+        embeddedOwner(actor,host);const base=createNativeWorldUpdate(null,world),phase=(receiver,n)=>n===8?base.updateScenePhaseTask(receiver,n):base.updateScenePhase(receiver,n);
+        if(slot===0)return createNativeAlpoUpdatePhases(actor,world,phase,createNativeToyUpdateVirtuals(world)).runInputPhase();
+        if(slot===4)return createNativePetUpdatePhases(actor,world,phase).runHistoryPhase();
+        if(slot===8)return yield*createNativePetUpdate(actor,world,phase).runAlpoUpdateTask();
+        return fail('Utility update phase0/4/8');
+      }
       if(capturedTable===NATIVE_MOUSE_SPRITE_TABLES.host){
         embeddedOwner(actor,host);const base=createNativeWorldUpdate(null,world).updateScenePhase;
         if(slot===0)return createNativeMouseInput(world,base).run(actor);
@@ -254,6 +268,7 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       }
       if(nativeAdoptionBallHostKind(capturedTable)){
         embeddedOwner(actor,host);
+        if(nativeAdoptionBallHostKind(capturedTable)==='snwb'){const base=createNativeWorldUpdate(null,world),phase=(r,s)=>s===8?base.updateScenePhaseTask(r,s):base.updateScenePhase(r,s);return yield* createNativeAdoptionBallUpdate(world,phase).invokeTask(actor,capturedTable,slot);}
         return createNativeAdoptionBallUpdate(world,createNativeWorldUpdate(null,world).updateScenePhase).invoke(actor,capturedTable,slot);
       }
       if(capturedTable===NATIVE_CASE_TABLES.host){
@@ -270,6 +285,7 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       if(nativeNurseryPropHostKind(capturedTable)){embeddedOwner(actor,host);const base=createNativeWorldUpdate(null,world),phase=(receiver,phaseSlot)=>phaseSlot===8?base.updateScenePhaseTask(receiver,phaseSlot):base.updateScenePhase(receiver,phaseSlot);return yield* createNativeNurseryPropPhases(world,phase).invokeHostTask(actor,capturedTable,slot);}
       if(nativeFamilyRoomToyHostKind(capturedTable)||isNativePictureFrameHostTable(capturedTable)){
         embeddedOwner(actor,host);
+        if(['tumbleweed','tortoise','balloon','cannon','confetti','stol','sled'].includes(nativeFamilyRoomToyHostKind(capturedTable))||(nativeFamilyRoomToyHostKind(capturedTable)==='clock'&&capturedTable.module.container==='Toyz/Bird Feeder.toy')){const base=createNativeWorldUpdate(null,world),phase=(receiver,n)=>n===8?base.updateScenePhaseTask(receiver,n):base.updateScenePhase(receiver,n);return yield*createNativeFamilyRoomToyPhases(world,phase).invokeHostTask(actor,capturedTable,slot);}
         return createNativeFamilyRoomToyPhases(world,createNativeWorldUpdate(null,world).updateScenePhase).invokeHost(actor,capturedTable,slot);
       }
       if(isNativeFamilyRoomBackgroundHostTable(capturedTable)){
@@ -369,6 +385,7 @@ export function createNativeSharedWorldRouting(world, memory, { moduleRegistry =
       if(isNativeAdoptionAreaTable(capturedTable))return createNativeAdoptionAreaInitialization(world).onceOnly(host,value,explicit);
       if (capturedTable === NATIVE_AREA_TABLES.root || capturedTable === NATIVE_AREA_TABLES.crib || capturedTable === NATIVE_DOWNLOAD_AREA_TABLES.root || isNativeEditorAreaTable(capturedTable)) return;
       if (isNativeKitchenCabinetHostTable(capturedTable)) { embeddedOwner(actor, host); return createNativeKitchenCabinet(world).fillOnce(host, value, explicit); } //Sprite_Cabn RealFillOnce 4e0430
+      if(nativeKitchenPropHostKind(capturedTable)==='circuswagon'){embeddedOwner(actor,host);return nativeScenePropModule('circuswagon').factory(world).fillOnce(host,value,explicit);}
       if ((genericHostTables.includes(capturedTable)||nativeNurseryPropHostKind(capturedTable)||nativeKitchenPropHostKind(capturedTable)||isNativeEnchantedBoxHostTable(capturedTable)||nativeFamilyRoomToyHostKind(capturedTable)||isNativePictureFrameHostTable(capturedTable)||isNativeFamilyRoomBackgroundHostTable(capturedTable)||isNativeAdoptionBackgroundHostTable(capturedTable))) { embeddedOwner(actor, host); return; }
       own(actor);
       if (!actors.has(actor) || actor.execution.field3430 !== host) fail('registered owning actor and embedded Host');

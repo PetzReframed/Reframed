@@ -1,3 +1,4 @@
+import {nativeKitchenPropKind,nativeScenePropModule} from './native-kitchen-prop-tables.js';
 import {createNativeReferenceHeadDestruction} from './native-reference-head-destruction.js';
 import {createNativeOptionWriting} from './native-option-writing.js';
 import {createNativeCaseOptions} from './native-case-options.js';
@@ -62,6 +63,7 @@ export function createNativeFamilyRoomPictureFrame(world){
  function constructNative(raw,virtualBase=1){return constructBody(project(raw),virtualBase);}
  function invoke(actor,table,slot,...args){
   if(world.invokeNativePictureFrameVirtual!==undefined)return call('invokeNativePictureFrameVirtual',actor,table,slot,...args);
+  if(nativeKitchenPropKind(table)==='westposter')return nativeScenePropModule('westposter').factory(world).invoke(actor,table,slot,...args);
   if(isNativePictureFrameTable(table)){
    const s=actor.execution;
    if(slot===0x190){s[`field${(0x3ac4+Math.imul(args[0],4)).toString(16)}`]=args[1];return;}
@@ -133,5 +135,5 @@ export function createNativeFamilyRoomPictureFrame(world){
   }catch(error){if(Number.isInteger(error?.nativeCode)){while(stage>=0){const index=stage--;steps[index]();}heap.releaseStackStorage(raw);}throw error;}
  }
  function deleteActor(actor,flags,capturedTable=actor.execution.field0){if(!isNativePictureFrameTable(capturedTable))fail('canonical captured deleting root');destroy(actor);createNativeReferenceHeadDestruction(world).destroy(actor.execution.field4020);if(flags&1)call('freeNativePetConstruction',actor);return actor;}
- return {construct,constructNative,constructBody,destroyToyBase,destroy,deleteActor,properties,initializeProperties,updateGeometry,setPicture,invoke};
+ return {project,construct,constructNative,constructBody,destroyToyBase,destroy,deleteActor,properties,initializeProperties,updateGeometry,setPicture,invoke};
 }

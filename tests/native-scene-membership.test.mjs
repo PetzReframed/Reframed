@@ -11,6 +11,20 @@ import { createNativeOberonStorage, createNativeOberonConstruction, bindNativeOb
   nativeOberonSceneReferences, NATIVE_OBERON_REFERENCE_VTABLE } from "../web/native-oberon-construction.js";
 import { createNativeReferenceLink } from "../web/native-reference-link.js";
 
+test('actual scene removal preserves Carrot module decoration group instead of inherited Seed RestingB',async()=>{
+ const {createNativeFamilyRoomToyConstruction}=await import('../web/native-family-room-toy-construction.js');
+ const {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY}=await import('../web/native-family-room-toy-resource-inventory.js');
+ const {createNativeCarrotSeed}=await import('../web/native-carrot-seed.js');
+ const {createNativeTextureBitmap}=await import('../web/native-texture-bitmap.js');
+ const f=fixture(true),host=f.scene(),module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Carrot Seeds.toy');
+ f.world.nextRandom=()=>0;
+ const actor=createNativeFamilyRoomToyConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x3ca4),module,true),s=actor.execution;
+ f.api.add(host,actor,-1);createNativeCarrotSeed(f.world).restored(actor);s.field3c90=3;s.flag3666=1;s.field3ad4=-1;s.field3ad8=-1;
+ s.field3c24=createNativeTextureBitmap(f.world).construct(f.world.allocateNativePetConstruction(0x150),null);
+ const groups=[];f.world.resetNativeToyFilmstrip435b00=()=>{};f.world.selectNativeToyFilmstrip4351a0=(_film,name)=>groups.push(name);
+ f.api.remove(host,actor);assert.deepEqual(groups,['UsedBD']);assert.equal(s.field3b64,null);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
 function fixture(raw = false) {
   const pet = { execution: {} }, live = new Set(), events = [], heap = raw
     ? createNativeRuntimeMemory({ allocateBytes: bytes => new Uint8Array(bytes).fill(0xa5) }) : null;

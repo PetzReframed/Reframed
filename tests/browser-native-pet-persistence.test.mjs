@@ -1,3 +1,5 @@
+import {createBrowserRuntimeFilesystem} from '../web/browser-runtime-filesystem.js';
+import {createBrowserDirectoryWatchPlatform} from '../web/browser-directory-watch-platform.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createBrowserNativePetPersistence} from '../web/browser-native-pet-persistence.js';
 const prior={key:'pouncer.pet',name:'Pouncer.pet',path:'C:\\Petz\\Adopted Petz\\Pouncer.pet',id:'old',stat:{ctime:10,mtime:20},bytes:Uint8Array.of(1)};
@@ -18,4 +20,39 @@ test('shutdown dialog continuation follows durable commit without treating pendi
  function* shutdown(){assert.equal(yield{kind:'write',name:'Pouncer',relativePath:'\\Adopted Petz\\Pouncer.pet',bytes:Uint8Array.of(2)},true);assert.equal(yield{kind:'message-box',flags:0x10},1);events.push('destroy');return 17;}
  const pending=p.save(shutdown(),{resolveMessageBox:()=>{events.push('dialog');return new Promise(resolve=>dismiss=resolve);}});
  await new Promise(resolve=>setTimeout(resolve,0));assert.deepEqual(events,['commit','mount','dialog']);dismiss(1);assert.equal(await pending,17);assert.deepEqual(events,['commit','mount','dialog','destroy']);
+});
+
+
+const source='C:\\Petz\\Adopted Petz\\Pouncer.pet',target='C:\\Petz\\RunAway Petz\\Pouncer.pet';
+function moveFilesystem(){return createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Adopted Petz','C:\\Petz\\RunAway Petz'],currentDirectory:'C:\\Petz'});}
+test('native move waits for durable transaction then publishes unchanged bytes and notifications once',async()=>{
+ const fs=moveFilesystem(),events=[];let resolve,request;const p=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[prior],move:args=>{request=args;return new Promise(r=>{resolve=r;});}},filesystem:fs});fs.subscribeDirectoryChanges(e=>events.push([e.action,e.path]));
+ const pending=p.save(p.hostServices.moveNativePetFileTask(source,target));assert.equal(request.expectedId,'old');assert.equal(fs.fileExists(source),true);assert.equal(fs.fileExists(target),false);assert.deepEqual(events,[]);
+ resolve({...prior,path:target,key:'runaway petz/pouncer.pet',stat:{ctime:10,mtime:25}});assert.equal(await pending,1);assert.equal(fs.fileExists(source),false);assert.equal(fs.fileExists(target),true);assert.deepEqual(events,[['remove',source],['add',target]]);
+ const input=fs.hostServices.constructNativePetSaveFileInput(target,0xa1,0x1a4,1),bytes=new Uint8Array(1);fs.hostServices.readNativePetSaveStream(input,bytes,1);assert.deepEqual(bytes,prior.bytes);const stat=new Uint8Array(36);assert.equal(fs.hostServices.nativePetSaveFstat(input.fileDescriptor,stat),0);assert.equal(new DataView(stat.buffer).getInt32(28,true),25,'publish committed source metadata even after a same-content external save');fs.hostServices.destroyNativePetSaveFileInput(input);
+});
+test('failed durable move retains namespace, returns native zero and shares lastError with watcher host',async()=>{
+ for(const error of[Object.assign(Error('stale head'),{win32Error:32}),Object.assign(Error('quota'),{name:'QuotaExceededError'})]){const fs=moveFilesystem(),watch=createBrowserDirectoryWatchPlatform({filesystem:fs,entry:{},runThread:()=>0}),p=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[prior],move:async()=>{throw error;}},filesystem:fs}),events=[];fs.subscribeDirectoryChanges(e=>events.push(e));
+  assert.equal(await p.save(p.hostServices.moveNativePetFileTask(source,target)),0);assert.equal(watch.hostServices.getLastError(),error.win32Error??112);assert.equal(fs.fileExists(source),true);assert.equal(fs.fileExists(target),false);assert.deepEqual(events,[]);watch.dispose();
+ }
+});
+test('native destination collision never calls durable move or replaces either file',async()=>{
+ const fs=moveFilesystem(),p=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[prior,{...prior,path:target,key:'runaway petz/pouncer.pet',bytes:Uint8Array.of(9)}],move:()=>assert.fail('collision must not transact')},filesystem:fs});
+ assert.equal(await p.save(p.hostServices.moveNativePetFileTask(source,target)),0);assert.equal(fs.getLastError(),183);assert.equal(fs.fileExists(source),true);assert.equal(fs.fileExists(target),true);
+});
+test('native delete commits independently before a subsequent failed quarantine move',async()=>{
+ const fs=moveFilesystem(),events=[];let finish;const p=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[prior,{...prior,path:target,key:'runaway petz/pouncer.pet',id:'target'}],remove:args=>{assert.equal(args.path,target);assert.equal(args.expectedId,'target');return new Promise(r=>{finish=r;});},move:async()=>{throw Object.assign(Error('sharing'),{win32Error:32});}},filesystem:fs});fs.subscribeDirectoryChanges(e=>events.push(e.action));
+ const pending=p.save((function*(){assert.equal(yield* p.hostServices.deleteNativePetFileTask(target),1);return yield* p.hostServices.moveNativePetFileTask(source,target);})());assert.equal(fs.fileExists(target),true);finish(true);assert.equal(await pending,0);assert.equal(fs.fileExists(target),false);assert.equal(fs.fileExists(source),true);assert.deepEqual(events,['remove']);assert.equal(fs.getLastError(),32);
+});
+test('restored relocated heads create their real directory and stay outside adopted enumeration',async()=>{
+ const fs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Adopted Petz'],currentDirectory:'C:\\Petz'});await createBrowserNativePetPersistence({store:{loadFiles:async()=>[{...prior,path:target,key:'runaway petz/pouncer.pet'}]},filesystem:fs});assert.equal(fs.fileExists(target),true);assert.equal(fs.hostServices.findFirstFileA('C:\\Petz\\Adopted Petz\\*.pet',new Uint8Array(320)),-1);const found=fs.hostServices.findFirstFileA('C:\\Petz\\RunAway Petz\\*.pet',new Uint8Array(320));assert.notEqual(found,-1);fs.hostServices.findClose(found);
+});
+
+
+test('cross-tab collision refreshes destination probes without replacing source CAS or unrelated namespace',async()=>{
+ const fs=moveFilesystem(),second=target.replace('Pouncer.pet','Pouncer2.pet'),third=target.replace('Pouncer.pet','Pouncer3.pet');let snapshots=0,calls=0;
+ const remote={...prior,path:target,key:'runaway petz/pouncer.pet',id:'occupied',bytes:Uint8Array.of(9)},other={...remote,path:'C:\\Petz\\Adopted Petz\\Other.pet',key:'other.pet'};
+ const p=await createBrowserNativePetPersistence({store:{loadFiles:async()=>++snapshots===1?[prior]:[{...prior,id:'new-source',bytes:Uint8Array.of(8)},remote,{...remote,path:second,key:'runaway petz/pouncer2.pet'},other],move:async request=>{calls++;assert.equal(request.expectedId,'old');if(calls===1)throw Object.assign(Error('occupied'),{win32Error:183});assert.equal(request.target,third);return{...prior,path:third,key:'runaway petz/pouncer3.pet'};}},filesystem:fs});
+ assert.equal(await p.save(p.hostServices.moveNativePetFileTask(source,target)),0);assert.equal(fs.getLastError(),183);assert.equal(fs.fileExists(target),true);assert.equal(fs.fileExists(second),true);assert.equal(fs.fileExists(other.path),false);
+ assert.equal(await p.save(p.hostServices.moveNativePetFileTask(source,third)),1);assert.equal(calls,2);const input=fs.hostServices.constructNativePetSaveFileInput(third,0xa1,0x1a4,1),bytes=new Uint8Array(1);fs.hostServices.readNativePetSaveStream(input,bytes,1);assert.deepEqual(bytes,prior.bytes);fs.hostServices.destroyNativePetSaveFileInput(input);
 });

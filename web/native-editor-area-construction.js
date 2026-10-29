@@ -13,11 +13,13 @@ import {createNativeOptionStorage} from './native-option-storage.js';
 const modules=new WeakMap(),roots=new WeakSet(),downloads=new WeakSet(),banners=new WeakSet();
 export const isNativeEditorIconsTable=value=>Boolean(value?.module&&modules.get(value.module)?.icons===value);
 export const isNativeEditorAreaTable=value=>roots.has(value);
+export const isNativeEditorTimerTable=value=>Boolean(value?.module&&modules.get(value.module)?.timer===value);
+export const isNativeEditorDrawPortTable=value=>Boolean(value?.module&&modules.get(value.module)?.drawPort===value);
 export const isNativeEditorDownloadTable=value=>downloads.has(value);
 export const isNativeEditorBannerTable=value=>banners.has(value);
 export function nativeEditorAreaTables(module){
  if(module?.container!=='Area/Editor.env'||module.sha256!=='7b0584743d79996b72d035d32c6709caa25522cc533efd23267b2387a0c7c7ba')throw Error('Native Editor requires verified original module.');
- if(!modules.has(module)){const table=rva=>Object.freeze({module,rva}),t={root:table(0x202dc),download:table(0x202d0),banner:table(0x202c0),listener:table(0x202a4),head:table(0x20294),auxiliary:table(0x20784),surface:table(0x2042c),icons:table(0x1f130),iconsDrawing:table(0x1f10c),lair:table(0x1eaac),lairMember:table(0x1ea9c),lairHead:table(0x1ea8c),vb:Object.freeze({module,rva:0x20420,field0:-4,field4:0x101c})};modules.set(module,t);roots.add(t.root);downloads.add(t.download);banners.add(t.banner);}
+ if(!modules.has(module)){const table=rva=>Object.freeze({module,rva}),t={root:table(0x202dc),download:table(0x202d0),banner:table(0x202c0),listener:table(0x202a4),timer:table(0x2041c),head:table(0x20294),auxiliary:table(0x20784),surface:table(0x2042c),drawPort:table(0x2043c),icons:table(0x1f130),iconsDrawing:table(0x1f10c),lair:table(0x1eaac),lairMember:table(0x1ea9c),lairHead:table(0x1ea8c),vb:Object.freeze({module,rva:0x20420,field0:-4,field4:0x101c})};modules.set(module,t);roots.add(t.root);downloads.add(t.download);banners.add(t.banner);}
  return modules.get(module);
 }
 
@@ -64,7 +66,7 @@ export function createNativeEditorAreaConstruction(world){
    makeString(0xca0);makeString(0xca8,true);makeString(0xcac,true);makeString(0xcb0,true);makeMemory(0xcb4);area.fieldcd4=0;area.flagca4=0;
    makeString(0xce8);for(const o of[0xcf4,0xd00,0xd0c,0xd18,0xd24,0xd30])makeVector(o);makeString(0xd40);
    for(let i=0;i<4;i++)makeVector(0xd44+i*12,true);
-   makeVector(0xd84,true);makeVector(0xd90);makeMemory(0xd9c);makeString(0xdbc);area.fielddc0=Object.freeze({module,rva:0x2041c});makeVector(0xf08);makeVector(0xf14);
+   makeVector(0xd84,true);makeVector(0xd90);makeMemory(0xd9c);makeString(0xdbc);area.fielddc0=tables.timer;makeVector(0xf08);makeVector(0xf14);
    for(const o of[0xf48,0xf50,0xf54,0xf84])makeString(o);makeVector(0xf88,true);
    for(const o of[0xf94,0xf98,0xf9c,0xfa0,0xfa4,0xfa8,0xfac,0xfb0,0xfb4,0xfb8])makeString(o);
    for(const o of[0xfbc,0xfc8,0xfd4,0xfe0,0xfec,0xff8])makeVector(o,true);makeString(0x1004);makeVector(0x1008,true);makeVector(0x1014,true);

@@ -2,6 +2,14 @@ import hashlib,os,struct,unittest
 from pathlib import Path
 @unittest.skipUnless(os.environ.get('PETZ_GAME_DIR'),'original game required')
 class MouseActivationSource(unittest.TestCase):
+ def test_adoption_area_mouse_and_cockroach_gates_import_actual_false_body(self):
+  import pefile
+  root=Path(os.environ['PETZ_GAME_DIR']);path=root/'Resource/Area/Adoption Center.env';self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(),'45470f0ea8ee6fce089dea9f974d9d0c94667debed0165b18df5728168b7d1e6')
+  area=pefile.PE(str(path));exe=pefile.PE(str(root/'Petz 5.exe'));imports={i.address:i for d in area.DIRECTORY_ENTRY_IMPORT for i in d.imports};exports={i.ordinal:i.address+0x400000 for i in exe.DIRECTORY_ENTRY_EXPORT.symbols}
+  for slot,thunk,iat in [(0xe4,0x1000434c,0x10005414),(0xe8,0x10004346,0x10005410)]:
+   self.assertEqual(struct.unpack('<I',area.get_data(0x5cc0+slot,4))[0],thunk);self.assertEqual(area.get_data(thunk-0x10000000,6),b'\xff\x25'+struct.pack('<I',iat));self.assertEqual(exports[imports[iat].ordinal],0x4b2670)
+  self.assertEqual(exe.get_data(0xb2670,3),bytes.fromhex('32c0c3'))
+
  def test_complete_outer_states_and_embedded_transition(self):
   import pefile
   path=Path(os.environ['PETZ_GAME_DIR'])/'Petz 5.exe'

@@ -1,3 +1,8 @@
+import {isNativeTaskContinuation,claimNativeTaskContinuation} from '../web/native-runtime-continuation.js';
+import {createBrowserMessagePlatform} from '../web/browser-message-platform.js';
+import {createBrowserNativeSaveBoundary} from '../web/browser-native-save-boundary.js';
+import {createBrowserNativePetPersistence} from '../web/browser-native-pet-persistence.js';
+import {createBrowserNativeTaskDriver} from '../web/browser-native-task-driver.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';import {createNativeApplicationConstruction} from '../web/native-application-construction.js';import {createNativeShellStorage,createNativeShellOptionsStorage} from '../web/native-shell-construction.js';import {createNativeWorldControllerConstruction} from '../web/native-world-controller-construction.js';import {createNativeApplicationInitialization,NATIVE_DESKTOP_SCENE_ENTERABLE} from '../web/native-application-initialization.js';
 import {initializeNativeApplicationRegistrationGlobals} from '../web/native-application-registration.js';
 import {initializeNativeApplicationIntroGlobals} from '../web/native-application-intro-sequence.js';
@@ -32,4 +37,39 @@ test('selected readiness uses captured window import, captured scene before publ
 });
 test('readiness scene failure preserves prefix without publishing ready state or invoking refresh',()=>{
  const f=setup(),error={nativeCode:8};f.world.dispatchNativeApplicationInitializeVirtual=()=>{throw error;};assert.throws(()=>f.api.finishReadiness(f.app,()=>{}),e=>e===error);assert.equal(f.world.global66a138,0);assert.equal(f.app.fieldc,0);assert.equal(f.shell.flag2c,0);assert.ok(!f.events.some(e=>e[0]===0x4daf00));assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+// Use the production persistence/task owners: the refresh's deletion write is
+// pending while Application's native automatic frame remains registered.
+test('startup refresh durable write resumes once before Application returns success',async()=>{
+ const f=setup(),jobs=[],commits=[],mounted=[],container={inert:false};let refreshes=0,tails=0;
+ const messages=createBrowserMessagePlatform(f.heap,{now:()=>0,getCursorPosition:()=>({x:0,y:0}),schedule:fn=>{jobs.push(fn);return jobs.length;},cancel:()=>{}});
+ const boundary=createBrowserNativeSaveBoundary({container,messages,input:{suspend:()=>()=>{}},isRunning:()=>false,stop:()=>{},start:()=>assert.fail('startup timer must not start before readiness')});
+ const persistence=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[],commit:request=>new Promise(resolve=>commits.push({request,resolve}))},filesystem:{mountFile:file=>mounted.push(file)},now:()=>1000});
+ const driver=createBrowserNativeTaskDriver({messages,boundary,persistence,onFailure:error=>assert.fail(error)});
+ f.world.nativeApplicationInitialize4daf00Task=function*(mark){refreshes++;assert.equal(mark,0);assert.equal(f.app.fieldc,2);assert.equal(f.shell.flag2c,1);assert.equal(f.heap.stackDiagnostics().frames,1);assert.equal(yield {kind:'write',name:'Legacy',relativePath:'\\Adopted Petz\\Legacy.pet',bytes:Uint8Array.of(1,2)},true);tails++;};
+ const request=await f.api.initializeAsync(f.app,f.module,null,Uint8Array.of(0),1);assert.ok(isNativeTaskContinuation(request));assert.equal(f.heap.stackDiagnostics().frames,1);assert.equal(refreshes,1);assert.equal(tails,0);assert.equal(f.events.some(e=>e[0]===0x4daf00),false);
+ let ready=false;assert.equal(driver.queue(request),true);const completion=driver.completion(request).then(result=>{assert.equal(result,true);ready=true;});jobs.shift()();
+ assert.equal(commits.length,1);assert.equal(ready,false);assert.equal(tails,0);assert.equal(container.inert,true);assert.equal(f.heap.stackDiagnostics().frames,1);assert.equal(mounted.length,0);
+ commits[0].resolve({id:1,key:'legacy.pet',path:'\\Adopted Petz\\Legacy.pet',stat:{ctime:1,mtime:1}});await completion;
+ assert.equal(ready,true);assert.equal(refreshes,1);assert.equal(tails,1);assert.equal(mounted.length,1);assert.equal(container.inert,false);assert.equal(f.heap.stackDiagnostics().frames,0);messages.dispose();
+});
+test('refresh continuation errors preserve native published prefix and unwind only ErrorType frames',async()=>{
+ for(const native of[true,false]){const f=setup(),error=Error('refresh deletion failed');if(native)error.nativeCode=9;let tails=0;
+  f.world.nativeApplicationInitialize4daf00Task=function*(){yield {kind:'write'};tails++;};
+  const request=await f.api.initializeAsync(f.app,f.module,null,Uint8Array.of(0),1),task=claimNativeTaskContinuation(request);assert.equal(task.next().value.kind,'write');assert.throws(()=>task.throw(error),e=>e===error);
+  assert.equal(tails,0);assert.equal(f.app.fieldc,2);assert.equal(f.shell.flag2c,1);assert.equal(f.world.global66a138,0);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);
+ }
+});
+test('Intro completion may enter a pending refresh without releasing the Application frame',async()=>{
+ const f=setup();f.shell.flag1d=1;let resolve,refreshes=0;f.world.nativeApplicationInitialize419980=()=>new Promise(r=>{resolve=r;});
+ f.world.nativeApplicationInitialize4daf00Task=function*(){refreshes++;yield {kind:'write'};};
+ const pending=f.api.initializeAsync(f.app,f.module,null,Uint8Array.of(0),1);assert.equal(refreshes,0);assert.equal(f.app.flag44,1);resolve(10002);
+ const request=await pending;assert.equal(f.app.flag44,0);assert.equal(refreshes,1);assert.equal(f.heap.stackDiagnostics().frames,1);const task=claimNativeTaskContinuation(request);assert.equal(task.next().value.kind,'write');assert.deepEqual(task.next(true),{value:true,done:true});assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('synchronous startup rejection exposes the whole resumable Application lifetime',()=>{
+ const f=setup();let request;f.world.nativeApplicationInitialize4daf00Task=function*(){yield {kind:'write'};};
+ assert.throws(()=>f.api.initialize(f.app,f.module,null,Uint8Array.of(0),1),error=>{request=error.continuation;return isNativeTaskContinuation(request);});
+ assert.equal(f.heap.stackDiagnostics().frames,1);const task=claimNativeTaskContinuation(request);assert.equal(task.next().value.kind,'write');assert.deepEqual(task.next(true),{value:true,done:true});assert.equal(f.heap.stackDiagnostics().frames,0);
 });

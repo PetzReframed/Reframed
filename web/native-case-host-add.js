@@ -50,7 +50,7 @@ export function createNativeCaseHostAdd(world){
  const text=bytes=>{const end=bytes.indexOf(0);return end<0?bytes:bytes.subarray(0,end);};
  const same=(a,b)=>{a=text(a);b=text(b);if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;};
  //4e2250
- function addToList(caseActor,toyActor){
+ function appendLoadInfo(caseActor,readSource,readName){
   const s=caseActor.execution,heap=nativeRuntimeMemoryFor(caseActor),owner=heap.owner(caseActor),av=createNativeHeapRecordViews(heap,owner);
   av.pointers.add(0x3dc8);av.pointers.add(0x3dd4);
   const raw=heap.registerStackStorage(new Uint8Array(0x580)),views=createNativeHeapRecordViews(heap,raw),data=new DataView(raw.buffer,raw.byteOffset,raw.length);
@@ -69,10 +69,10 @@ export function createNativeCaseHostAdd(world){
    if(stored>filenames.field4)heap.bytes(filenames.field0).fill(0,filenames.field4*260,stored*260);
    if(stored>0){filenames.field4=stored;read('Case NameInfo',filenames.field0,Math.imul(stored,260));}
    //41de80 then the 0x10c-DWORD copy of the child's LoadInfo (+3694).
-   const source=heap.bytes(toyActor,0x3694,0x430).slice(),index=descriptors.field4;
+   const source=readSource(),index=descriptors.field4;
    reserve(descriptors,(index+1)|0,0x430);descriptors.field4=(index+1)|0;const row=nativeLoadInfoRows(descriptors.field0)[index];row.backing.fill(0);loadInfo.construct(row);copyNativeLoadInfoBytes(row,source,0x430);
    //Name row: strcpy of +3896 into a 260-byte automatic buffer, then a 0x41-DWORD copy.
-   const name=text(heap.bytes(toyActor,0x3896,260)),buffer=raw.subarray(0x50,0x50+260);buffer.set(name);buffer[name.length]=0;
+   const name=text(readName()),buffer=raw.subarray(0x50,0x50+260);buffer.set(name);buffer[name.length]=0;
    reserve(filenames,(filenames.field4+1)|0,260);filenames.field4=(filenames.field4+1)|0;heap.bytes(filenames.field0,(filenames.field4-1)*260,260).set(buffer);
    const added=nativeLoadInfoRows(descriptors.field0)[index],selector=added.field308,path=added.field202;
    const download=world.loadNativeCaseFilmstripDownload?call('loadNativeCaseFilmstripDownload',3,path,selector):createNativeDownloadLoading(world,heap).load(3,path,selector);
@@ -88,6 +88,11 @@ export function createNativeCaseHostAdd(world){
    call('getShlGlobals').flag2c4=1;
   }finally{if(active)free(filenames.field0);heap.releaseStackStorage(raw);}
  }
+ // Keep the actor wrapper's two live reads at their original callback boundaries.
+ // Cheat inventory can append an existing native catalog descriptor without
+ // fabricating an actor, changing RNG, or constructing a temporary live toy.
+ function addToList(caseActor,toyActor){const heap=nativeRuntimeMemoryFor(toyActor);return appendLoadInfo(caseActor,()=>heap.bytes(toyActor,0x3694,0x430).slice(),()=>heap.bytes(toyActor,0x3896,260));}
+ function addLoadInfo(caseActor,info){return appendLoadInfo(caseActor,()=>info.backing.slice(0,0x430),()=>info.field202);}
  //4e25b2..4e26a4: the part after the gate (also the basket helper's continuation).
  function admit(host,toyActor,second){
   const caseActor=caseOf(host),s=caseActor.execution,heap=nativeRuntimeMemoryFor(caseActor),av=createNativeHeapRecordViews(heap,heap.owner(caseActor));av.pointers.add(0x439c);
@@ -109,5 +114,5 @@ export function createNativeCaseHostAdd(world){
   if(!(toyActor.execution.field39a8&2)||!low(child(toyActor,0x20)))return 0;
   return admit(host,toyActor,second);
  }
- return{add,admit,addToList};
+ return{add,admit,addToList,addLoadInfo};
 }

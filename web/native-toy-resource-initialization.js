@@ -13,8 +13,8 @@ const PILLOW_BANNERS=Object.freeze({'Toyz/White Pillow.toy':'\\Art\\Sprites\\Toy
 const pillowFilms=new WeakMap();
 // The Cat and Paw Night Light modules' Petz5Filmstrip tables are 37f8/37d4.
 const LIGHT_FILMS=Object.freeze(['Toyz/Cat Night Light.toy','Toyz/Paw Night Light.toy']);
-export function nativePillowFilmstripTables(module){nativeFamilyRoomToyTables(module);const light=LIGHT_FILMS.includes(module.container);if(!pillowFilms.has(module))pillowFilms.set(module,Object.freeze({root:Object.freeze({module,rva:light?0x37f8:0x2490}),member:Object.freeze({module,rva:light?0x37d4:0x246c})}));return pillowFilms.get(module);}
-export function isNativePillowFilmstripTable(table){return !!table?.module&&pillowFilms.get(table.module)?.root===table&&(table.module.container==='Toyz/White Pillow.toy'||table.module.container==='Toyz/Blue Pillow.toy'||table.module.container==='Toyz/Blue Tasselled Pillow.toy'||table.module.container==='Toyz/Nest Bed.toy'||LIGHT_FILMS.includes(table.module.container));}
+export function nativePillowFilmstripTables(module){nativeFamilyRoomToyTables(module);const light=LIGHT_FILMS.includes(module.container),chest=module.container==='Toyz/Treasure Chest.toy';if(!pillowFilms.has(module))pillowFilms.set(module,Object.freeze({root:Object.freeze({module,rva:chest?0x3824:light?0x37f8:0x2490}),member:Object.freeze({module,rva:chest?0x3800:light?0x37d4:0x246c})}));return pillowFilms.get(module);}
+export function isNativePillowFilmstripTable(table){return !!table?.module&&pillowFilms.get(table.module)?.root===table&&(table.module.container==='Toyz/White Pillow.toy'||table.module.container==='Toyz/Blue Pillow.toy'||table.module.container==='Toyz/Blue Tasselled Pillow.toy'||table.module.container==='Toyz/Nest Bed.toy'||table.module.container==='Toyz/Treasure Chest.toy'||LIGHT_FILMS.includes(table.module.container));}
 // Nest Bed +2e0 10001110 uses the same module filmstrip tables (2490/246c) with the fixed name
 // Bask_N1 (sprintf, no string resource) and, unlike the pillows, loads its sounds and banner by that name.
 const FIXED_NAMES=Object.freeze({'Toyz/Nest Bed.toy':'Bask_N1','Toyz/Cat Night Light.toy':'Cloc_C2','Toyz/Paw Night Light.toy':'Cloc_P1'}); //night lights 100012e0: the same sprintf formats
@@ -35,7 +35,7 @@ export function createNativeToyResourceInitialization(world){
   const s=actor.execution,heap=nativeRuntimeMemoryFor(actor);
   const bytes=heap.bytes(raw),name=bytes.subarray(4,260),path=bytes.subarray(260),library=s.field4,handles=library===null||library===0?world.global663324:createNativeResourceLibrary(world).handles(library);
   if(handles===undefined)fail('global663324');const modules=nativeRuntimeMemoryFor(handles)?.pointerWords(handles)??handles;
-  const fixed=pillowModule?FIXED_NAMES[pillowModule.container]:undefined;
+  const chest=pillowModule?.container==='Toyz/Treasure Chest.toy',fixed=pillowModule?FIXED_NAMES[pillowModule.container]:undefined;
   if(fixed!==undefined)name.set(Uint8Array.from(fixed+'\0',c=>c.charCodeAt(0)));else use('loadNativeStarterToyString',(m,id,out,n)=>createNativeLoadStringA(world).loadStringA(m,id,out,n),modules[0],1002,name,256);
   function format(prefix,suffix){let at=260;const put=n=>{if(at>=bytes.length)fail('sprintf backing');bytes[at++]=n;},literal=t=>{for(const c of t)put(c.charCodeAt(0));},text=()=>{for(let i=0;;i++){if(i>=name.length)fail('terminated toy name');if(!name[i])break;put(name[i]);}};literal('\\Art\\Sprites\\Toyz\\');text();literal('\\');literal(prefix);text();literal(suffix);put(0);return path;}
   const films=createNativeFilmstripLoading(world);let allocator;
@@ -45,10 +45,10 @@ export function createNativeToyResourceInitialization(world){
    if(pillowModule){strip=allocation;const table=nativePillowFilmstripTables(pillowModule);strip.field0=table.root;strip.field8=table.member;}
    s[field]=strip;use('loadNativePetz5Filmstrip',(owner,p)=>films.load(owner,p),strip,path);s[field].field112=0;
   }
-  if(!pillowModule||fixed!==undefined)use('loadNativeStarterToySounds',(a,p)=>createNativeSoundStartup(a,world).load(p),actor,format('Sounds_','.txt'));
-  const banner=pillowModule&&fixed===undefined?PILLOW_BANNERS[pillowModule.container]:format('BEvent_','.txt');const member=s.field364c,views=nativeActorRecordViews(heap,actor);
+  if(!pillowModule||fixed!==undefined||chest)use('loadNativeStarterToySounds',(a,p)=>createNativeSoundStartup(a,world).load(p),actor,format('Sounds_','.txt'));
+  const banner=pillowModule&&fixed===undefined&&!chest?PILLOW_BANNERS[pillowModule.container]:format('BEvent_','.txt');const member=s.field364c,views=nativeActorRecordViews(heap,actor);
   use('loadNativeStarterToyBanner',(a,m,t,p,v)=>createNativeBannerLoading(world).loadNativeBreedBanner(a,m,t,p,v),actor,member,member.field0,banner,views.record(0x3650,12));
  }
  function pillow(actor,table){if(nativeFamilyRoomToyKind(table)!=='pillow'&&nativeFamilyRoomToyKind(table)!=='bask'&&!(nativeFamilyRoomToyKind(table)==='clock'&&LIGHT_FILMS.includes(table.module?.container)))fail('canonical Pillow resource override');return assets(actor,table.module);}
- return {initialize:actor=>assets(actor),assets:actor=>assets(actor),withoutAway:actor=>assets(actor,null,false),pillow};
+ return {chest:(actor,table)=>{if(nativeFamilyRoomToyKind(table)!=='chest')fail('canonical Chest resources');return assets(actor,table.module,false);},initialize:actor=>assets(actor),assets:actor=>assets(actor),withoutAway:actor=>assets(actor,null,false),pillow};
 }

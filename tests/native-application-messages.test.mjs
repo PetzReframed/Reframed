@@ -1,3 +1,8 @@
+import {claimNativeTaskContinuation,isNativeTaskContinuation} from '../web/native-runtime-continuation.js';
+import {createBrowserMessagePlatform} from '../web/browser-message-platform.js';
+import {createBrowserNativeSaveBoundary} from '../web/browser-native-save-boundary.js';
+import {createBrowserNativePetPersistence} from '../web/browser-native-pet-persistence.js';
+import {createBrowserNativeTaskDriver} from '../web/browser-native-task-driver.js';
 import {resumeNativeDirectoryWatcher} from '../web/native-directory-watchers.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {createNativeRuntimeMemory} from '../web/native-runtime-memory.js';import {createNativeHeapRecordViews} from '../web/native-actor-storage.js';import {createNativeApplicationStorage} from '../web/native-application-construction.js';import {createNativeApplicationMessages} from '../web/native-application-messages.js';
 function setup(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),app=createNativeApplicationStorage(heap.registerStaticStorage(new Uint8Array(0x48))),raw=heap.registerStaticStorage(new Uint8Array(0x800)),shell=createNativeHeapRecordViews(heap,raw).record(0,0x800),options=createNativeHeapRecordViews(heap,heap.registerStaticStorage(new Uint8Array(0x200))).record(0,0x200),events=[],world={getShlGlobals:()=>shell,getNativeApplicationGlobals:()=>options,global66a810:{},getNativeApplicationMessageStackBytes:n=>new Uint8Array(n).fill(0x5a),nativeApplicationMessage4ce4b0(...args){events.push(['filter',...args]);return 0;},defWindowProcA(...args){events.push(['default',...args]);return 17;}},api=createNativeApplicationMessages(world);return{heap,app,shell,options,events,world,api};}
@@ -21,3 +26,36 @@ test('tagged popup cancellation resumes both actual watcher owners in native ord
 test('watcher resume reads low argument byte, captures handle before import, and preserves failed prefix',()=>{const owner={field0:{name:'captured'},flag14:1,flag15:9},old=owner.field0,seen=[],reads={count:0},world={get setEvent(){reads.count++;owner.field0={};return h=>{seen.push(h);return 0;};}};resumeNativeDirectoryWatcher(world,owner,256);assert.equal(owner.flag15,9);assert.equal(owner.flag14,0);assert.deepEqual(seen,[old]);assert.equal(reads.count,1);owner.flag14=1;const error=Object.assign(Error('SetEvent exception'),{nativeCode:7});assert.throws(()=>resumeNativeDirectoryWatcher({setEvent(){throw error;}},owner,257),e=>e===error);assert.equal(owner.flag15,1);assert.equal(owner.flag14,1);});
 test('default WM_CLOSE queues actual owning notice and preserves untouched automatic words',()=>{const f=setup(),h={},raw=f.heap.registerStaticStorage(new Uint8Array(12)),views=createNativeHeapRecordViews(f.heap,raw);views.pointers.add(0);const queue=views.record(0,12);queue.field0=null;Object.assign(f.world,f.heap.hostServices,{global6587e0:queue});assert.equal(f.api.dispatch(f.app,h,16,0,0),0);assert.equal(queue.field4,1);const bytes=f.heap.bytes(queue.field0),data=new DataView(bytes.buffer,bytes.byteOffset);assert.equal(data.getInt32(0,true),18);assert.equal(f.heap.readPointer(queue.field0,8),h);for(const at of[4,12,16])assert.equal(data.getUint32(at,true),0x5a5a5a5a);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('WM_COMMAND routes low WORD Exit through actual handler and preserves nested automatic frames',()=>{const f=setup(),h={},posted=[];f.world.getNativeApplicationCommandStackBytes=n=>new Uint8Array(n).fill(0xa5);f.shell.field540=123;f.world.postMessageA=(...args)=>{posted.push(args);assert.equal(f.heap.stackDiagnostics().frames,2);return 0;};assert.equal(f.api.dispatch(f.app,h,273,0x12344e23,77),0);assert.deepEqual(posted,[[123,16,0,0]]);assert.equal(f.heap.stackDiagnostics().frames,0);});
+
+
+test('tagged directory WndProc returns before durable write and acknowledges once after commit',async()=>{
+ const f=setup(),jobs=[],commits=[],events=[],container={inert:false};let request,refreshes=0;
+ const messages=createBrowserMessagePlatform(f.heap,{now:()=>0,getCursorPosition:()=>({x:0,y:0}),schedule:fn=>{jobs.push(fn);return jobs.length;},cancel:()=>{}});
+ const boundary=createBrowserNativeSaveBoundary({container,messages,input:{suspend:()=>()=>{}},isRunning:()=>false,stop:()=>{},start:()=>assert.fail('no timer')});
+ const persistence=await createBrowserNativePetPersistence({store:{loadFiles:async()=>[],commit:write=>new Promise(resolve=>commits.push({write,resolve}))},filesystem:{mountFile:()=>events.push('mounted')},now:()=>1000});
+ const driver=createBrowserNativeTaskDriver({messages,boundary,persistence,onFailure:error=>assert.fail(error)});
+ for(const n of['global6597e4','global6597e8','global6597ec','global6597f0','global6597f4','global6597f8'])f.world[n]=null;
+ f.world.global6597e4={field10:42,field4:'old'};f.world.setEvent=handle=>events.push('ack:'+handle);f.world.queueNativeApplicationTask=value=>{request=value;return driver.queue(value);};
+ f.world.nativeApplicationMessage41c510Task=function*(){refreshes++;assert.equal(yield {kind:'write',name:'Legacy',relativePath:'\\Adopted Petz\\Legacy.pet',bytes:Uint8Array.of(1)},true);events.push('tail');f.world.global6597e4={field4:'new'};};
+ const hwnd=messages.createWindow((message)=>f.api.dispatch(f.app,hwnd,message.message,message.wParam,message.lParam));messages.hostServices.postMessageA(hwnd,2143,0x84a50000,42);jobs.shift()();
+ assert.ok(isNativeTaskContinuation(request));assert.equal(commits.length,0);assert.equal(f.heap.stackDiagnostics().frames,1);assert.equal(refreshes,1);assert.deepEqual(events,[]);
+ jobs.shift()();assert.equal(commits.length,1);assert.equal(container.inert,true);assert.equal(f.heap.stackDiagnostics().frames,1);assert.deepEqual(events,[]);
+ commits[0].resolve({id:1,key:'legacy.pet',path:'C:\\Petz\\Adopted Petz\\Legacy.pet',stat:{ctime:1,mtime:1}});assert.equal(await driver.completion(request),0);assert.equal(refreshes,1);assert.deepEqual(events,['mounted','tail','ack:new']);assert.equal(f.heap.stackDiagnostics().frames,0);assert.equal(container.inert,false);messages.dispose();
+});
+test('directory task failure retains diagnostic frame but unwinds native frame without acknowledgement',()=>{
+ for(const native of[true,false]){const f=setup(),error=Object.assign(Error('rescan failed'),native?{nativeCode:9}:{});let request;f.world.queueNativeApplicationTask=r=>{request=r;};f.world.nativeApplicationMessage41c010Task=function*(){yield {kind:'write'};assert.fail('failed task must not resume tail');};
+  assert.equal(f.api.dispatch(f.app,{},2143,0x84a50000,42),0);assert.equal(f.heap.stackDiagnostics().frames,1);const task=claimNativeTaskContinuation(request);assert.equal(task.next().done,false);assert.throws(()=>task.throw(error),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,native?0:1);assert.equal(f.events.filter(e=>e[0]==='filter').length,1);
+ }
+});
+test('task-capable Case prefilter retains its LRESULT and resumes without replaying or entering switch',()=>{
+ const f=setup();let request,calls=0;f.world.queueNativeApplicationTask=r=>{request=r;};f.world.nativeApplicationMessage4ce4b0Task=function*(_manager,_hwnd,_message,_wParam,_lParam,out){calls++;yield {kind:'dialog'};out.field0=37;return 1;};
+ assert.equal(f.api.dispatch(f.app,{},1,0,0),0);assert.equal(calls,1);assert.equal(f.heap.stackDiagnostics().frames,1);const task=claimNativeTaskContinuation(request);assert.equal(task.next().value.kind,'dialog');assert.deepEqual(task.next(7),{value:37,done:true});assert.equal(calls,1);assert.equal(f.events.length,0);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+test('rejected continuation queue unwinds native failure and never acknowledges',()=>{
+ const f=setup(),error=Object.assign(Error('queue unavailable'),{nativeCode:9});f.world.queueNativeApplicationTask=()=>{throw error;};f.world.nativeApplicationMessage41c010Task=function*(){yield {kind:'write'};assert.fail('no acknowledgement after failed ownership');};assert.throws(()=>f.api.dispatch(f.app,{},2143,0x84a50000,42),e=>e===error);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+
+test('tagged rescan warning clears its native flag before dialog and retains frame until choice',()=>{
+ for(const [reason,flag,type]of[[1,'flag168',47],[2,'flag169',69],[3,'flag16a',68]]){const f=setup();let request;f.options[flag]=1;f.world.global6696c4=0;f.world.queueNativeApplicationTask=r=>{request=r;};f.world.nativeApplicationMessage401b40Task=function*(id){assert.equal(id,type);assert.equal(f.options[flag],0);assert.equal(yield {kind:'dialog'},1);};assert.equal(f.api.dispatch(f.app,{},2146,0x84a50000,reason),0);assert.equal(f.heap.stackDiagnostics().frames,1);const task=claimNativeTaskContinuation(request);assert.equal(task.next().value.kind,'dialog');assert.deepEqual(task.next(1),{value:0,done:true});assert.equal(f.heap.stackDiagnostics().frames,0);}
+});

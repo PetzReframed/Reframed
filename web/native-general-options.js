@@ -37,6 +37,9 @@ export function createNativeGeneralOptions(world){
  const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
  const automatic=(size,body)=>{const h=heap(),raw=h.registerStackStorage(new Uint8Array(size));try{const r=body(raw,h);h.releaseStackStorage(raw);return r;}catch(error){if(Number.isInteger(error?.nativeCode))h.releaseStackStorage(raw);throw error;}};
  const item=(h,id)=>call('getDlgItem',h,id);
+ // Browser restriction: original control1023 manages an OS Startup shortcut.
+ // Keep it visible, unchecked and disabled, with no ShellLink calls from this UI.
+ const disableWindowsStartup=h=>{call('checkDlgButton',h,0x3ff,0);call('enableWindow',item(h,0x3ff),0);};
  const string=(id,b,size)=>call('loadStringA',shell().field518,id,b,size); //GetPetzString 441950: LoadStringA(Shell +518)
  const close=(h,result)=>world.closeNativeIntroDialog401ef0===undefined?createNativeIntroDialog(world,heap()).close(h,result):call('closeNativeIntroDialog401ef0',h,result); //CleanEndDialog 401ef0
  const row=i=>heap().bytes(zero('global659530'),Math.imul(i,ROW),ROW);
@@ -83,7 +86,7 @@ export function createNativeGeneralOptions(world){
   for(const [id,label] of [[0x4f8,0x20af],[0x4f9,0x20b0],[0x4fa,0x20ad],[0x4fb,0x20ae],[0x528,0x20ac]]){string(label,buffer,0x200);call('setDlgItemTextA',h,id,buffer);}
   const mode=int32(shell(),0x4fc).getInt32(0,true);
   for(const [id,value] of RADIOS)call('checkDlgButton',h,id,[1,2,3].includes(mode)?Number(value===mode):Number(value===0));
-  call('checkDlgButton',h,0x3ff,startupShortcut(0));
+  disableWindowsStartup(h);
   if(!nil(shell())&&shell().field30===0)call('enableWindow',item(h,0x3fc),0);
   if(shell().field278===1){call('enableWindow',item(h,0x406),0);call('enableWindow',item(h,0x3fb),0);}
   call('enableWindow',item(h,0x403),byte(shell(),0x3ec)[0]);call('enableWindow',item(h,0x401),byte(shell(),0x3ec)[0]);
@@ -121,8 +124,7 @@ export function createNativeGeneralOptions(world){
   const mode=RADIOS.slice(0,3).find(([id])=>call('isDlgButtonChecked',h,id))?.[1]??0;
   int32(shell(),0x4fc).setInt32(0,mode,true);
   write('Day-Night Mode',0x4fc,4);
-  const wanted=call('isDlgButtonChecked',h,0x3ff)!==0;
-  if(startupShortcut(0)){if(!wanted)startupShortcut(2);}else if(wanted)startupShortcut(1);
+  disableWindowsStartup(h);
   put(heap().bytes(shell(),0x3f4,ROW),text(row(zero('global658fac'))));
   if(zero('global658fac')!==zero('global658f40')&&zero('global658fac')!==((zero('global658f88')-1)|0))fail('OpenDIB 43c990 for a chosen wallpaper file');
   if(world.nativeApplicationCleanup479ed0===undefined)createNativeApplicationSettingsSave(world).saveShell(shell());else call('nativeApplicationCleanup479ed0',shell()); //SaveGlobals 479ed0
@@ -143,6 +145,7 @@ export function createNativeGeneralOptions(world){
  }
  function command(h,wp){
   const id=wp&65535;
+  if(id===0x3ff){disableWindowsStartup(h);return 0;}
   if(id===1)return accept(h);
   if(id===2){close(h,0);return 0;}
   if(id===9){const help=world.invokeNativeIntroHelp40a080;if(help===undefined)createNativeApplicationHelp(world,heap()).run(0);else call('invokeNativeIntroHelp40a080',0);return 0;}
@@ -151,7 +154,7 @@ export function createNativeGeneralOptions(world){
   const radio=RADIOS.find(([r])=>r===id);
   if(radio){for(const [r] of RADIOS)call('checkDlgButton',h,r,Number(r===id));return 0;}
   // 40bcfb: the demo build's retail-only options.
-  if([0x404,0x3ff,0x400,0x3fa,0x3fb,0x3fd].includes(id)){if(!retail())fail('the retail-only option dialog 172 (40bcfb) of the demo build');return 0;}
+  if([0x404,0x400,0x3fa,0x3fb,0x3fd].includes(id)){if(!retail())fail('the retail-only option dialog 172 (40bcfb) of the demo build');return 0;}
   return 0;
  }
  function procedure(h,message,wp,lp){

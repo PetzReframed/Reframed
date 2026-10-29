@@ -12,7 +12,7 @@ from petz import native_application_resources as resources
 class ApplicationNurseryClosureTests(unittest.TestCase):
  def fixture(self, directory, stack):
   root=Path(directory)
-  names=['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env','Area/Nursery.env','Area/Kitchen.env','Area/Arabia.env','Area/Back Yard.env','Area/South Seas.env','Toyz/Enchanted Box.toy','Toyz/Other.toy','Catz/Test.cat','TranslationKit.txt','TranslationKitUnicode.txt','Wallpaper/Logo.bmp']
+  names=['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env','Area/Nursery.env','Area/Kitchen.env','Area/Arabia.env','Area/Back Yard.env','Area/South Seas.env','Area/Snow Scene.env','Area/Circus.env','Toyz/Enchanted Box.toy','Toyz/Other.toy','Catz/Test.cat','TranslationKit.txt','TranslationKitUnicode.txt','Wallpaper/Logo.bmp']
   for name in names:
    path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(name.encode('ascii'))
   (root/'Dogz').mkdir();(root/'Clothes').mkdir()
@@ -29,12 +29,16 @@ class ApplicationNurseryClosureTests(unittest.TestCase):
  def test_both_verified_packets_modules_and_song_join_portable_files(self):
   with TemporaryDirectory() as directory,ExitStack() as stack:
    store=self.fixture(directory,stack);payload=resources.application_startup_payload(store,fonts={'font':'existing'})
-   self.assertEqual(len(payload),35)  # with the asianTemple, fantasyCastle, beach, hauntedMansion, southSeas, salon and garments packets
+   self.assertEqual(len(payload),37)  # with the asianTemple, fantasyCastle, beach, hauntedMansion, southSeas, snowScene, circus, salon and garments packets
+   self.assertIn('snowScene',payload)
+   resources.native_snow_scene_resource_packet.assert_called_once_with(store)
+   self.assertIn('circus',payload)
+   resources.native_circus_resource_packet.assert_called_once_with(store)
    self.assertIn('kitchen',payload)  # Kitchen.env's data packet (native_kitchen_resource_packet)
    self.assertEqual(payload['nursery']['modules'][0]['container'],'Area/Nursery.env')
    self.assertEqual(payload['enchantedBox']['modules'][0]['container'],'Toyz/Enchanted Box.toy')
    files={row['path']:base64.b64decode(row['encoded']) for row in payload['files']}
-   for relative in ['Area/Nursery.env','Area/Kitchen.env','Toyz/Enchanted Box.toy']:
+   for relative in ['Area/Nursery.env','Area/Kitchen.env','Area/Snow Scene.env','Area/Circus.env','Toyz/Enchanted Box.toy']:
     self.assertEqual(files['C:/Petz/Resource/'+relative],relative.encode('ascii'))
    self.assertEqual(files['C:/Petz/Resource/Songz/TYenchbx_jingle.wav'],b'verified song fixture')
    self.assertNotIn('C:/Petz/Resource/Toyz/Other.toy',files)

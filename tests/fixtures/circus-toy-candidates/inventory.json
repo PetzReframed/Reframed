@@ -1,0 +1,588 @@
+[
+  {
+    "container": "Toyz/Short Stool.toy",
+    "size": 181374,
+    "sha256": "42ddefd7e7d736447ebe5ab978de5139a42c91c5a2db2098b2746a0c0e045065",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "STOL_S1",
+        "language": "1033",
+        "offset": 17144,
+        "size": 119028,
+        "sha256": "b59d6a5421b97cbb295f07c90a4355ea3b936bf62e7525c60123cfe50de14bff"
+      },
+      {
+        "type": "SPR",
+        "name": "STOL_S1_AWAY",
+        "language": "1033",
+        "offset": 136176,
+        "size": 2883,
+        "sha256": "54a82247851c7e2abe8b889ed9ff38cdb939aa8dbf25fc2fed1f0308db3eaf46"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_STOL_S1",
+        "language": "1033",
+        "offset": 17040,
+        "size": 42,
+        "sha256": "858dfa37c63de139c660fa79a03e4d23fce16710946cd7513071a44845edc61b"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_STOL_S1",
+        "language": "1033",
+        "offset": 17088,
+        "size": 56,
+        "sha256": "50f722436e31422ae6428feed72ddba761566d3dbae8ec5d3ffd397c64429a0b"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 139064,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 139144,
+        "size": 90,
+        "sha256": "a2e84158f546a57e74f75679c6b3f4b8346149b5da195f7cb593046f177d48c9"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 16960,
+        "size": 76,
+        "sha256": "86691148e2f5498c904051399d951aede4f9a55d13a45ee0a9dd943393f60efb"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Confetti Ball.toy",
+    "size": 538044,
+    "sha256": "2de063ab61b4e049eee5e5f1ee333a00cbf6b761e9d32b402163b3708171a1fe",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "CONF_X1",
+        "language": "1033",
+        "offset": 25664,
+        "size": 245944,
+        "sha256": "a53cd02297c86ab999061697da4216416bb77274c900edc10d841ad5f106cbaf"
+      },
+      {
+        "type": "SPR",
+        "name": "CONF_X1_AWAY",
+        "language": "1033",
+        "offset": 271608,
+        "size": 5332,
+        "sha256": "466d73850760aad82d7117e8dd09c5e3e3056ae81d11464bc02640ec9abffac0"
+      },
+      {
+        "type": "SPR",
+        "name": "CONF_X1_EXPLODE",
+        "language": "1033",
+        "offset": 276944,
+        "size": 116466,
+        "sha256": "47258e1c55cc062ad58822baa21a631b241fd75455e2afb4d145d1cef9951dca"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_CONF_X1",
+        "language": "1033",
+        "offset": 25616,
+        "size": 42,
+        "sha256": "11c4f5bcc60016e5b7343638e73df0204751744d2f5dd039197fcd1fa0124e2c"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_CONF_X1",
+        "language": "1033",
+        "offset": 393416,
+        "size": 112,
+        "sha256": "fe6c2929f18849e0b064557e794acf4a231190bd481228ecb6420120422e0129"
+      },
+      {
+        "type": "WAV",
+        "name": "LOAD_CANNON01",
+        "language": "1033",
+        "offset": 393528,
+        "size": 14990,
+        "sha256": "15c14365af1f07cf785e63bafd1299aba07600e94cf5834c1aef976f7eced2b9"
+      },
+      {
+        "type": "WAV",
+        "name": "LOAD_CANNON02",
+        "language": "1033",
+        "offset": 408520,
+        "size": 39608,
+        "sha256": "75f128de0950d804a99d7dd66b96f4a437a43b197a051892b3a686e9642348f9"
+      },
+      {
+        "type": "WAV",
+        "name": "POOF01",
+        "language": "1033",
+        "offset": 448128,
+        "size": 17912,
+        "sha256": "f03c1717a574d6bf87dc7e9f95129b99bcc859c841f66c252b3b65734c3a4b5a"
+      },
+      {
+        "type": "WAV",
+        "name": "POOF02",
+        "language": "1033",
+        "offset": 466040,
+        "size": 24684,
+        "sha256": "477337342f5d430cb25f81aa81d3508392a452669211129ac169842ef77d7757"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 490728,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 490808,
+        "size": 98,
+        "sha256": "3c5f7319b0a8e83da795f266b4bc08c899966378c8dba76f12be2e24de4ce422"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 25536,
+        "size": 76,
+        "sha256": "d008f02114ba7b0a96e420e10d0aef70addde9e34d1c540733843c5dbf691c33"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Circus Cannon.toy",
+    "size": 1241056,
+    "sha256": "d9f2c133a76fb4dda9b99d6d7dd3a7bc8719a418e2b44cfb4efb1077115473ce",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "CNON_C1",
+        "language": "1033",
+        "offset": 25544,
+        "size": 1108483,
+        "sha256": "03553ef4c7ce447d17e53c726b1991ad117238c91685b78baa8f6fd7fce69d6f"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_CNON_C1",
+        "language": "1033",
+        "offset": 25456,
+        "size": 84,
+        "sha256": "08f960925a5cdfbb694775ae8f5882ecc2907668375aa5e05d8ef0993dde74f2"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_CNON_C1",
+        "language": "1033",
+        "offset": 1134032,
+        "size": 106,
+        "sha256": "0485ff1ca4c2d4efa8ca629723f84e1f5295a74b13807fa740fd9c3f8bf71745"
+      },
+      {
+        "type": "WAV",
+        "name": "CANNON01",
+        "language": "1033",
+        "offset": 1134144,
+        "size": 10348,
+        "sha256": "befffc2815c85a1711b161fd8f0e9a52362f989516b86c514ec4ee87e7620cdc"
+      },
+      {
+        "type": "WAV",
+        "name": "CANNON02",
+        "language": "1033",
+        "offset": 1144496,
+        "size": 10348,
+        "sha256": "86ec750f8df2b7d108c56e37d9698a471d1a512bfe2f251139f0ae3e04200759"
+      },
+      {
+        "type": "WAV",
+        "name": "CANNON03",
+        "language": "1033",
+        "offset": 1154848,
+        "size": 18198,
+        "sha256": "46e9f8f388805717b863bde571c6655fc8734ba2ad89a933d97333b142d80b0f"
+      },
+      {
+        "type": "WAV",
+        "name": "CANNON04",
+        "language": "1033",
+        "offset": 1173048,
+        "size": 11242,
+        "sha256": "d2106d8bb8949f5d2a02cb9a462b0754d870afc4810d3cf571404f4cce3dca7e"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 1184296,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 1184376,
+        "size": 98,
+        "sha256": "ee44e9c5d2ee04776bab3a059a84ee7bb913b5385780bfa48377c11784ae07eb"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 25376,
+        "size": 76,
+        "sha256": "823c87807a7cb0fe5b336fb17b0bbc886536f3be927185e3af07c8862e5c1e74"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Red Balloon.toy",
+    "size": 722582,
+    "sha256": "c44cf9c1906271b067ceebe42b38528718e13b86f85b0321a6685ab215ba9cb1",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "BLLN_R1",
+        "language": "1033",
+        "offset": 17616,
+        "size": 432186,
+        "sha256": "3ee8f049cd9e60991a00d1de2447a3f25a288457860401db3d171a8d26fc4e10"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_BLLN_R1",
+        "language": "1033",
+        "offset": 17568,
+        "size": 42,
+        "sha256": "ea07beaee8f038ac1a8ce492a55c890c884b4e184680b061cbd2d0169a767611"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_BLLN_R1",
+        "language": "1033",
+        "offset": 449808,
+        "size": 202,
+        "sha256": "7fa8853b53ee3089d09daf91a36dc7cbb33ad53f4a0ca7faa8d75b5531464f75"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_INFLATE01",
+        "language": "1033",
+        "offset": 450016,
+        "size": 48802,
+        "sha256": "23d73f9fe853638b2abb0c65419a827be6f5f49c3a0c645f224c8f264a268002"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_INFLATE02",
+        "language": "1033",
+        "offset": 498824,
+        "size": 43424,
+        "sha256": "fc312e6dcea435012d398de47e614d3729ff7e627be7b8249f1928df99f5cac5"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_INFLATE03",
+        "language": "1033",
+        "offset": 542248,
+        "size": 61280,
+        "sha256": "761914d5f2bed0f7c800004671315cc0b4cf1256587e941a9e8a9e0b4b1f1887"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_PICKUP01",
+        "language": "1033",
+        "offset": 603528,
+        "size": 23228,
+        "sha256": "297668c4d8eb785de5b496980228df1fabe35601095e23827c74f6c152cb50eb"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_PICKUP02",
+        "language": "1033",
+        "offset": 626760,
+        "size": 17880,
+        "sha256": "deeb75ebda9319627caf4d12d8f3ab943705b956378f8c5092d33ccebb0328a4"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_PICKUP03",
+        "language": "1033",
+        "offset": 644640,
+        "size": 15874,
+        "sha256": "fbfe412db099ae0d3f45e889e2d779a55c74bcd8f9ca142573286c29d6f57efc"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_POP01",
+        "language": "1033",
+        "offset": 660520,
+        "size": 16180,
+        "sha256": "5570ef7879cb93b565c466a8531db44cd1e811d326a224125e3fc84e3d3c842c"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 676704,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 676784,
+        "size": 90,
+        "sha256": "507cb7eeb096f19edac156c89d80008e278ad303b90e47da31cc0d43fad5fb1f"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 17488,
+        "size": 76,
+        "sha256": "90d267a561a663f38d05e0a02984d8a93e01e9fbbb4b9a6d570b575a045f588f"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Green Balloon.toy",
+    "size": 476824,
+    "sha256": "b340a81ff828dd497e375a88b834c48666cece94b1726d0255de76809aa35460",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "BLLN_G1",
+        "language": "1033",
+        "offset": 17616,
+        "size": 185486,
+        "sha256": "ac2e3cca79d5cf67bde3f72bee728428afae7ad93a3aaa17d5ddde86435254ee"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_BLLN_G1",
+        "language": "1033",
+        "offset": 17568,
+        "size": 42,
+        "sha256": "3435c32168c7d5e706e53e593b400a64b024313dfd4c22728aa1f72ba2d103fe"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_BLLN_G1",
+        "language": "1033",
+        "offset": 203104,
+        "size": 202,
+        "sha256": "8d83b60f66f1e5cd5342ba4705b3f650d50595097d948aa97bfb70aab0eea984"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_INFLATE01",
+        "language": "1033",
+        "offset": 203312,
+        "size": 48802,
+        "sha256": "23d73f9fe853638b2abb0c65419a827be6f5f49c3a0c645f224c8f264a268002"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_INFLATE02",
+        "language": "1033",
+        "offset": 252120,
+        "size": 43424,
+        "sha256": "fc312e6dcea435012d398de47e614d3729ff7e627be7b8249f1928df99f5cac5"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_INFLATE03",
+        "language": "1033",
+        "offset": 295544,
+        "size": 61280,
+        "sha256": "761914d5f2bed0f7c800004671315cc0b4cf1256587e941a9e8a9e0b4b1f1887"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_PICKUP01",
+        "language": "1033",
+        "offset": 356824,
+        "size": 23228,
+        "sha256": "297668c4d8eb785de5b496980228df1fabe35601095e23827c74f6c152cb50eb"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_PICKUP02",
+        "language": "1033",
+        "offset": 380056,
+        "size": 17880,
+        "sha256": "deeb75ebda9319627caf4d12d8f3ab943705b956378f8c5092d33ccebb0328a4"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_PICKUP03",
+        "language": "1033",
+        "offset": 397936,
+        "size": 15874,
+        "sha256": "fbfe412db099ae0d3f45e889e2d779a55c74bcd8f9ca142573286c29d6f57efc"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_POP01",
+        "language": "1033",
+        "offset": 413816,
+        "size": 16180,
+        "sha256": "5570ef7879cb93b565c466a8531db44cd1e811d326a224125e3fc84e3d3c842c"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 430000,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 430080,
+        "size": 98,
+        "sha256": "d843abdbc4e5de52e51f1b7c3e42edd6680265d9ea0b11aa3882bf76c338b863"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 17488,
+        "size": 76,
+        "sha256": "5c35e4630e69e324f672e7096371e269d3d6a8a54fb82dc1f1bb9bd7d53c57cb"
+      }
+    ]
+  },
+  {
+    "container": "Toyz/Blue Balloon.toy",
+    "size": 763455,
+    "sha256": "555319a1bde9447792386dcfe781e62642684ab85ff7a2154a831c80691368c4",
+    "resources": [
+      {
+        "type": "SPR",
+        "name": "BLLN_B1",
+        "language": "1033",
+        "offset": 17616,
+        "size": 472566,
+        "sha256": "043f08cf51298f8cfe3dce58221d9305285f82983d3d6200f41bafaf620b750a"
+      },
+      {
+        "type": "TXT",
+        "name": "BEVENT_BLLN_B1",
+        "language": "1033",
+        "offset": 17568,
+        "size": 42,
+        "sha256": "38db80e6d07baabed866e46fb0f9615681336f1d5378117a2dcba3cfa9de1f45"
+      },
+      {
+        "type": "TXT",
+        "name": "SOUNDS_BLLN_B1",
+        "language": "1033",
+        "offset": 490184,
+        "size": 202,
+        "sha256": "661d70c585dea953387679b263417bd037a839561ec418e6cd54663d83a9227e"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_INFLATE01",
+        "language": "1033",
+        "offset": 490392,
+        "size": 48802,
+        "sha256": "23d73f9fe853638b2abb0c65419a827be6f5f49c3a0c645f224c8f264a268002"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_INFLATE02",
+        "language": "1033",
+        "offset": 539200,
+        "size": 43424,
+        "sha256": "fc312e6dcea435012d398de47e614d3729ff7e627be7b8249f1928df99f5cac5"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_INFLATE03",
+        "language": "1033",
+        "offset": 582624,
+        "size": 61280,
+        "sha256": "761914d5f2bed0f7c800004671315cc0b4cf1256587e941a9e8a9e0b4b1f1887"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_PICKUP01",
+        "language": "1033",
+        "offset": 643904,
+        "size": 23228,
+        "sha256": "297668c4d8eb785de5b496980228df1fabe35601095e23827c74f6c152cb50eb"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_PICKUP02",
+        "language": "1033",
+        "offset": 667136,
+        "size": 17880,
+        "sha256": "deeb75ebda9319627caf4d12d8f3ab943705b956378f8c5092d33ccebb0328a4"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_PICKUP03",
+        "language": "1033",
+        "offset": 685016,
+        "size": 15874,
+        "sha256": "fbfe412db099ae0d3f45e889e2d779a55c74bcd8f9ca142573286c29d6f57efc"
+      },
+      {
+        "type": "WAV",
+        "name": "BALLOON_POP01",
+        "language": "1033",
+        "offset": 700896,
+        "size": 16180,
+        "sha256": "5570ef7879cb93b565c466a8531db44cd1e811d326a224125e3fc84e3d3c842c"
+      },
+      {
+        "type": "6",
+        "name": "1",
+        "language": "1033",
+        "offset": 717080,
+        "size": 78,
+        "sha256": "f5057d477795bd2c9ef582ad3489a8c43241353b1af4f897bf5a50447650fd9e"
+      },
+      {
+        "type": "6",
+        "name": "63",
+        "language": "1033",
+        "offset": 717160,
+        "size": 94,
+        "sha256": "3cf62a982abd87a86620e99e1821a1841688f23c07bb980d2dc1adeb1c12d7db"
+      },
+      {
+        "type": "10",
+        "name": "1003",
+        "language": "1033",
+        "offset": 17488,
+        "size": 76,
+        "sha256": "910715524d1531bacd65a552ba6a654886bdbcc837bc59ea9e70896234ed847e"
+      }
+    ]
+  }
+]

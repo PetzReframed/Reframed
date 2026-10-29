@@ -137,6 +137,40 @@ class KitchenPropEvidence(unittest.TestCase):
         self.assertIn(bytes.fromhex('8b2d44530010'), self.env.get_data(0x1ba0, 0xff))  # ebp = CDataFile::SetInstData, called for WarmPour and ColdPour
         self.assertEqual(self.imports[id(self.env)][0x10005344], 0x477ab0)
 
+    def test_original_window_destructor_leaks_both_owned_handle_filmstrips(self):
+        # InitWind owns three distinct films. Its derived destructor and deleting
+        # wrapper never visit either auxiliary owner; Alpo only deletes +3c24.
+        md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        md.detail = True
+        def instructions(pe, rva, size, base):
+            rows = list(md.disasm(pe.get_data(rva, size), base + rva))
+            self.assertEqual(rows[-1].address + rows[-1].size, base + rva + size)
+            self.assertEqual(rows[-1].mnemonic, 'ret')
+            return rows
+        init = instructions(self.env, 0x1340, 0x293, BASE)
+        by_address = {i.address: (i.mnemonic, i.op_str) for i in init}
+        for address, offset in [(0x10001435, 0x3c24), (0x100014bd, 0x3c64), (0x10001513, 0x3c68)]:
+            self.assertEqual(by_address[address], ('mov', f'dword ptr [esi + {hex(offset)}], ecx'))
+        self.assertEqual(sum(i.mnemonic == 'push' and i.op_str == '0x150' for i in init), 3)
+        self.assertEqual(self.calls(0x1340, 0x293).count(0x434980), 3)
+        for rva, size in [(0x1240, 0x2b), (0x1270, 0xc2)]:
+            for instruction in instructions(self.env, rva, size, BASE):
+                for operand in instruction.operands:
+                    if operand.type == capstone.x86.X86_OP_MEM:
+                        self.assertNotIn(operand.mem.disp, [0x3c64, 0x3c68], hex(instruction.address))
+        self.assertEqual(self.imports[id(self.env)][0x10005340], 0x4a6bf0)
+        base = self.exe.get_data(0x4a6bf0 - 0x400000, 486)
+        self.assertEqual(hashlib.sha256(base).hexdigest(), 'bf084abab0c3f9088e764ef3228948d02965a9531e836d3fa52cab4d6e4940e4')
+        rows = instructions(self.exe, 0x4a6bf0 - 0x400000, 486, 0x400000)
+        body = {i.address: (i.mnemonic, i.op_str) for i in rows}
+        self.assertEqual(body[0x4a6c75], ('mov', 'ecx, dword ptr [esi + 0x3c24]'))
+        self.assertEqual(body[0x4a6c83], ('call', 'dword ptr [edx]'))
+        self.assertEqual(body[0x4a6c85], ('mov', 'dword ptr [esi + 0x3c24], ebx'))
+        for instruction in rows:
+            for operand in instruction.operands:
+                if operand.type == capstone.x86.X86_OP_MEM:
+                    self.assertNotIn(operand.mem.disp, [0x3c64, 0x3c68], hex(instruction.address))
+
     def test_window_phases(self):
         clicks = self.env.get_data(0x1600, 0x282)
         self.assertEqual([c for c in self.calls(0x1600, 0x282) if c], [0x4a7070, 0x4eace0, 0x4cefd0, 0x4eace0, 0x4cefd0])  # GetBounds/+2a4 go through ebx/vtables

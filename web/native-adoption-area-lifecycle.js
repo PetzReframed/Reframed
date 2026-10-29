@@ -1,3 +1,5 @@
+import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
+import {createNativeEditorAreaLifecycle} from './native-editor-area-lifecycle.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {createNativeSceneAreaVirtuals} from './native-scene-area-virtuals.js';
 import {createNativeNurseryLifecycle} from './native-nursery-lifecycle.js';
@@ -39,6 +41,7 @@ export function createNativeAdoptionAreaLifecycle(world){
   return createNativeAdoptionBackgroundInitialization(world).initialize(actor,area.fieldaec);
  }
  function invoke(area,table,slot,...args){
+  if(isNativeEditorAreaTable(table))return createNativeEditorAreaLifecycle(world).invoke(area,table,slot,...args);
   if(isNativeNurseryAreaTable(table))return createNativeNurseryLifecycle(world).invoke(area,table,slot,...args);
   if(isNativeSceneAreaTable(table))return createNativeSceneAreaVirtuals(world).invoke(area,table,slot,...args);
   if(isNativeFamilyRoomAreaTable(table))return createNativeFamilyRoomLifecycle(world).invoke(area,table,slot,...args);

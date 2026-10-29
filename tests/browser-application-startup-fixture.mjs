@@ -1,3 +1,6 @@
+import {createNativeAreaLookup} from '../web/native-area-lookup.js';
+import {isNativeSnowSceneAreaTable} from '../web/native-snow-scene-construction.js';
+import {isNativeCircusAreaTable} from '../web/native-circus-area-construction.js';
 import {createBrowserNativeApplication} from '../web/browser-native-application.js';
 import {createNativeApplicationUpdate} from '../web/native-application-update.js';
 import {createNativeWorldFramePublication} from '../web/native-world-frame-publication.js';
@@ -8,10 +11,20 @@ import {resolveNativeStack} from '../web/native-stack-storage.js';
 // system time is a fixed date plus that clock, so frames do not depend on host speed.
 // optionStorage, audioContext and framePresenter default to this page's own;
 // the worker variant passes its page-bridge proxies and worker presenter.
-export async function runApplicationStartupCase(payload,container,{updateCount=0,virtualTime=false,optionStorage=globalThis.sessionStorage,audioContext=null,framePresenter=null}={}){
+export async function runApplicationStartupCase(payload,container,{updateCount=0,virtualTime=false,deferredRefresh=false,optionStorage=globalThis.sessionStorage,audioContext=null,framePresenter=null}={}){
  if(!Number.isInteger(updateCount)||updateCount<0||updateCount>1000)throw Error('Bounded Application update count required.');
  let virtual=0;const clocks=virtualTime?{monotonicMilliseconds:()=>virtual,unixMilliseconds:()=>Date.UTC(2026,9,26,12)+virtual,scheduleTimeout:(fn,ms)=>{const due=virtual+ms;return setTimeout(()=>{virtual=Math.max(virtual,due);fn();},0);}}:{};
- const runtime=await createBrowserNativeApplication({payload,container,optionStorage,storageNamespace:'application-startup',audioContext:audioContext??new AudioContext(),framePresenter,...clocks}),{world,heap,application:app,windows,desktopWindow:hwnd,desktopCanvas:canvas}=runtime.owners;
+ const refresh={calls:0,tails:0,commits:0,pending:null};
+ // Synthetic write intent isolates browser startup continuation plumbing; it
+ // does not stand in for a converted legacy pet or native deletion coverage.
+ const petStorage=deferredRefresh?{loadFiles:async()=>[],commit:request=>new Promise((resolve,reject)=>setTimeout(()=>{try{
+  refresh.commits++;const snapshot=runtime.snapshot();refresh.pending={state:snapshot.state,phase:snapshot.phase,frames:snapshot.stack.frames,inert:container.inert,gate:world.getShlGlobals().flag2c};
+  if(snapshot.state!=='initializing'||snapshot.phase!==2||snapshot.stack.frames!==1||!container.inert||world.getShlGlobals().flag2c!==1)throw Error('Startup published readiness before its durable refresh: '+JSON.stringify(refresh));
+  let blocked=false;try{runtime.start();}catch(error){blocked=/successful initialization/.test(error.message);}if(!blocked)throw Error('Startup timer admitted before refresh committed.');
+  resolve({id:1,key:'refresh-probe.pet',path:'C:\\Petz\\Adopted Petz\\Refresh-Probe.pet',stat:request.stat});
+ }catch(error){reject(error);}},0))}:undefined;
+ const runtime=await createBrowserNativeApplication({payload,container,optionStorage,petStorage,storageNamespace:'application-startup',audioContext:audioContext??new AudioContext(),framePresenter,...clocks}),{world,heap,application:app,windows,desktopWindow:hwnd,desktopCanvas:canvas}=runtime.owners;
+if(deferredRefresh)world.nativeApplicationInitialize4daf00Task=function*(mark){refresh.calls++;if(mark!==0)throw Error('Startup refresh mark must be zero.');if(!(yield {kind:'write',name:'Refresh-Probe',relativePath:'\\Adopted Petz\\Refresh-Probe.pet',bytes:Uint8Array.of(1,2)}))throw Error('Synthetic startup refresh write failed.');refresh.tails++;};
 const scriptResets=[],resetScriptInitialization=world.resetScriptInitialization;
 world.resetScriptInitialization=(actor)=>{
  const result=resetScriptInitialization(actor),kind=nativeStarterToyKind(actor.execution.field0);
@@ -21,6 +34,11 @@ world.resetScriptInitialization=(actor)=>{
  return result;
 };
 try{if(await runtime.initialize()!==true)throw Error('Original Application initialization did not return success.');}catch(error){error.message+=' Startup owners: '+JSON.stringify({...runtime.snapshot(),scriptResets});throw error;}
+const snow=createNativeAreaLookup(world).find(runtime.owners.manager,'Snow Scene');
+if(!snow||!isNativeSnowSceneAreaTable(snow.field0))throw Error('Original Snow Scene missing from bounded startup catalog.');
+const circus=createNativeAreaLookup(world).find(runtime.owners.manager,'Circus');
+if(!circus||!isNativeCircusAreaTable(circus.field0))throw Error('Original Circus missing from bounded startup catalog.');
+if(deferredRefresh&&(refresh.calls!==1||refresh.tails!==1||refresh.commits!==1||runtime.snapshot().state!=='initialized'))throw Error('Startup refresh did not resume exactly once: '+JSON.stringify(refresh));
 const actorTableCensus=()=>{const counts={},manager=world.global66a810;for(let i=0;i<manager.actorCount;i++){const t=manager.actors[i].execution.field0,key=(t.module?.container??'EXE')+':'+(t.rva===undefined?'0x'+Number(t.address).toString(16):'rva0x'+t.rva.toString(16));counts[key]=(counts[key]??0)+1;}return counts;};
 let updates=0,publications=0,loopElapsedMilliseconds=0;const updateDurationsMilliseconds=[];
 const displayCanvas=windows.canvas(world.getShlGlobals().field540)??(world.getShlGlobals().field540===hwnd?canvas:null);
@@ -30,5 +48,5 @@ const initialDisplay=displaySnapshot(),publication=createNativeWorldFramePublica
 world.publishWorldFrameOutput=vector=>{const result=publication(vector);publications++;return result;};
 const initialTick=world.getShlGlobals().field368;if(updateCount){const loopStarted=performance.now();const applicationUpdate=createNativeApplicationUpdate(world);
 try{await new Promise((resolve,reject)=>{const failed=event=>{clearTimeout(timeout);globalThis.removeEventListener('error',failed);reject(event.error??Error(event.message));};globalThis.addEventListener('error',failed);const timeout=setTimeout(()=>{globalThis.removeEventListener('error',failed);reject(Error('Application timer did not complete'+updateCount+'updates.'));},180000);world.updateNativeApplication402f30Task=function*(owner){try{const began=performance.now();yield* applicationUpdate.updateNativeApplication402f30Task(owner);updateDurationsMilliseconds.push(performance.now()-began);updates++;if(updates===updateCount){runtime.stop();clearTimeout(timeout);globalThis.removeEventListener('error',failed);resolve();}}catch(error){clearTimeout(timeout);globalThis.removeEventListener('error',failed);reject(error);throw error;}};runtime.start();});}catch(error){error.message+=' Application loop owners: '+JSON.stringify({phase:app.fieldc,updates,actorTables:actorTableCensus(),tick:world.getShlGlobals().field368,scene:world.global66a820?.field0?.module?.container??world.global66a820?.field0?.address,actors:world.global66a810.actorCount,stack:heap.stackDiagnostics(),updateDurationsMilliseconds});throw error;}loopElapsedMilliseconds=performance.now()-loopStarted;}
-return{...runtime.snapshot(),updates,publications,loopElapsedMilliseconds,updateDurationsMilliseconds,initialDisplay,finalDisplay:displaySnapshot(),initialTick,finalTick:world.getShlGlobals().field368,scriptResets,diagnostics:runtime.diagnostics};
+return{...runtime.snapshot(),resourcePackets:Object.keys(payload).length,snowSceneRegistered:true,circusRegistered:true,deferredRefresh:deferredRefresh?refresh:null,updates,publications,loopElapsedMilliseconds,updateDurationsMilliseconds,initialDisplay,finalDisplay:displaySnapshot(),initialTick,finalTick:world.getShlGlobals().field368,scriptResets,diagnostics:runtime.diagnostics};
 }

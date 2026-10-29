@@ -434,3 +434,18 @@ test('a Host in the AlpoSprite destructor state casts to its dying sprite, a bar
   second.execution.field0 = root; host.field0 = table;
   assert.equal(world.castNativeHost(first, host, 'AlpoSprite'), second);
 });
+
+test('Rain and Snow embedded Hosts retain actual RTTI ownership through startup Host saving',async()=>{
+ const {createNativeWeatherParticles,NATIVE_WEATHER_PARTICLE_TABLES:T}=await import('../web/native-weather-particles.js');
+ const {createNativeHostObjectSaving}=await import('../web/native-host-object-saving.js');
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,getNativeHostSaveStackBytes:n=>new Uint8Array(n)};
+ createNativeSharedWorldRouting(world,heap).install();const factory=createNativeWeatherParticles(world),actors=['rain','snow'].map(k=>factory.construct(world.allocateNativePetConstruction(0x3c84),k));
+ for(const [i,actor]of actors.entries()){
+  const host=actor.execution.field3430,other=actors[1-i],baseline=heap.diagnostics(),stack=heap.stackDiagnostics();
+  assert.equal(world.castNativeHost(other,host,'AlpoSprite'),actor);assert.equal(world.castNativeHost(null,host,'Area'),null);
+  createNativeHostObjectSaving(world).save(host,1);assert.deepEqual(heap.diagnostics(),baseline);assert.deepEqual(heap.stackDiagnostics(),stack);
+  const original=host.field0;host.field0={address:0x1234};assert.throws(()=>world.castNativeHost(actor,host,'AlpoSprite'),/canonical weather particle Host/);
+  host.field0=other.execution.field3430.field0;assert.throws(()=>world.castNativeHost(actor,host,'AlpoSprite'),/canonical weather particle Host/);
+  host.field0=original;actor.execution.field0={address:0x1238};assert.throws(()=>world.castNativeHost(actor,host,'AlpoSprite'),/registered embedded Host owner/);actor.execution.field0=T[i?'snow':'rain'].root;
+ }
+});

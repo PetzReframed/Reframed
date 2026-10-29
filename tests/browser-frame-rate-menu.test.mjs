@@ -14,7 +14,7 @@ function element(doc,tag){
  return e;
 }
 function harness({config={},stored=null,defaultFps=60}={}){
- const doc={createElement:tag=>element(doc,tag)},root=element(doc,'div');root.parentElement={clientHeight:500};
+ const doc={addEventListener(){},removeEventListener(){},defaultView:{addEventListener(){},removeEventListener(){}},createElement:tag=>element(doc,tag)},root=element(doc,'div');root.parentElement={clientHeight:500};
  const storage=new Map(stored===null?[]:[[BROWSER_FRAME_RATE_KEY,String(stored)]]),store={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))};
  const frameRate=createBrowserFrameRateSetting({storage:store,defaultFps}),sent=[],options={},handle={};
  const trees=new Map([[handle,[{text:'&Options',id:null,flags:0,children:options}]],[options,[{text:'&Sound',id:40001,flags:0}]]]);

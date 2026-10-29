@@ -23,6 +23,8 @@ import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js
 import {createNativeAlpoPhysicsArea,NATIVE_LEDGE_REFERENCE_TABLE} from './native-alpo-physics-area.js';
 import {nativeRoundedPointDistance} from './native-sprite-kinematics.js';
 import {randomSample} from './goal-selection.js';
+import {createNativeAdjectivePredicate} from './native-adjective-predicate.js';
+import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 
 // State10 StateDropped (descriptor 5be178, execute 508f30..50a638): a pet the
@@ -60,6 +62,7 @@ export function createNativePetState10(world){
    if(slot===0x4ec)return createNativePetState11Actions(world).invoke(a,t,slot,...args);
    if(slot===0x27c){const b=nativeRuntimeMemoryFor(a).bytes(a,0x3bd0,8);return new DataView(b.buffer,b.byteOffset,8).getFloat64(0,true);} //420b50
    if(slot===0x3f8)return basketUnder(a);
+   if(slot===0x408)return pillowUnder(a);
    if(slot===0x95c)return ledgeUnder(a,...args);
   }
   return held.invoke(a,t,slot,...args);
@@ -113,6 +116,31 @@ export function createNativePetState10(world){
    }
    free();heap.releaseStackStorage(raw);return found;
   }catch(error){if(Number.isInteger(error?.nativeCode)){free();heap.releaseStackStorage(raw);}throw error;}
+ }
+ // Pet +408, GetPillowWeWereDroppedOn 4b87e0..4b8ac7. Both adjectives
+ // (8 and 23) must be >=75. The pet centre's x and bottom+15 must lie in
+ // the candidate's half-open relative rectangle, extended down by 40.
+ function pillowUnder(a){
+  const heap=nativeRuntimeMemoryFor(a),raw=heap.registerStackStorage(new Uint8Array(0x60)),views=createNativeHeapRecordViews(heap,raw);views.pointers.add(8);
+  const point=views.record(0,8),vector=views.record(8,12),rect=views.record(20,16);vector.field0=null;vector.field4=0;vector.field8=0;
+  const proxy=Object.create(world),predicates=createNativeAdjectivePredicate(proxy),social=createNativePetSocialObjects(world);
+  proxy.invokeNativeAdjectivePredicateActorVirtual=(actor,table,slot,...args)=>social.actorVirtual(actor,table,slot,...args);
+  proxy.invokeNativeSceneCandidatePredicate=(p,t,slot,...args)=>predicates.invoke(p,t,slot,...args);
+  let predicate=null;
+  const free=()=>{const p=vector.field0;vector.field0=null;if(!nil(p))call('freeNativePetConstruction',p);};
+  try{
+   v(a,0x34,point);point.field4=(v(a,0x28).fieldc+15)|0;
+   vector.field0=call('allocateNativePetConstruction',1);
+   if(nil(vector.field0)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native dropped pillow allocation failure.'),{nativeCode:e.code});}
+   predicate=predicates.construct(views.record(36,52),0);predicates.append(predicate,8,1,75);predicates.append(predicate,23,1,75);
+   const count=world.queryNativeDroppedPillows===undefined?createNativeSceneCandidateQuery(proxy).query(world.global66a820,vector,predicate,0,0):call('queryNativeDroppedPillows',world.global66a820,vector,predicate,0,0);
+   let found=null;
+   for(let i=0;i<count;i++){
+    v(a,0x328,rect,heap.pointerWords(vector.field0)[i]);rect.fieldc=(rect.fieldc+40)|0;
+    if(point.field0>=rect.field0&&point.field0<rect.field8&&point.field4>=rect.field4&&point.field4<rect.fieldc){found=heap.pointerWords(vector.field0)[i];break;}
+   }
+   const retiring=predicate;predicate=null;predicates.destroy(retiring);free();heap.releaseStackStorage(raw);return found;
+  }catch(error){if(Number.isInteger(error?.nativeCode)){if(predicate)predicates.destroy(predicate);free();heap.releaseStackStorage(raw);}throw error;}
  }
  // 580c70: the first ledge of the Area (+ac) whose top lies within 150 below
  // ball 8 and whose span, widened by 20, holds balls 6 and 8. Writes a ledge
@@ -283,5 +311,5 @@ export function createNativePetState10(world){
   }
  }
  const execute=(...args)=>runNativeSynchronousTask(executeTask(...args));
- return{execute,executeTask,invoke,basketUnder,ledgeUnder};
+ return{execute,executeTask,invoke,basketUnder,pillowUnder,ledgeUnder};
 }

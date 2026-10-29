@@ -43,6 +43,8 @@ def main():
                     await import('/native-renderer-margin-initialization.js');
                     window.nativeUpdate=(await import('/native-application-update.js')).createNativeApplicationUpdate;
                     window.nativeAreaLookup=(await import('/native-area-lookup.js')).createNativeAreaLookup;
+                    window.isSnowScene=(await import('/native-snow-scene-construction.js')).isNativeSnowSceneAreaTable;
+                    window.isCircus=(await import('/native-circus-area-construction.js')).isNativeCircusAreaTable;
                 }''')
                 count = page.evaluate('payload.breeds.length')
                 print(f'Loaded {count} breed packets through production transport', flush=True)
@@ -63,6 +65,10 @@ def main():
                         if(await runtime.initialize()!==true)throw Error('Application initialization failed');
                         const nursery=nativeAreaLookup(runtime.owners.world).find(runtime.owners.manager,'Nursery');
                         if(nursery?.field0?.module?.container!=='Area/Nursery.env')throw Error('Original Nursery missing from application scene catalog');
+                        const snow=nativeAreaLookup(runtime.owners.world).find(runtime.owners.manager,'Snow Scene');
+                        if(!snow||!isSnowScene(snow.field0))throw Error('Original Snow Scene missing from application scene catalog');
+                        const circus=nativeAreaLookup(runtime.owners.world).find(runtime.owners.manager,'Circus');
+                        if(!circus||!isCircus(circus.field0))throw Error('Original Circus missing from application scene catalog');
                         let completed=0;
                         if(updates){
                             const owner=runtime.owners.world,step=nativeUpdate(owner);
@@ -76,7 +82,7 @@ def main():
                         }
                         const shell=runtime.owners.world.getShlGlobals(),canvas=runtime.owners.windows.canvas(shell.field540),pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data,colors=new Set();
                         for(let i=0;i<pixels.length;i+=4)colors.add((pixels[i]<<16)|(pixels[i+1]<<8)|pixels[i+2]);
-                        return{...runtime.snapshot(),updates:completed,breeds:payload.breeds.length,nurseryRegistered:true,resourcePackets:Object.keys(payload).length,colors:colors.size};
+                        return{...runtime.snapshot(),updates:completed,breeds:payload.breeds.length,nurseryRegistered:true,snowSceneRegistered:true,circusRegistered:true,resourcePackets:Object.keys(payload).length,colors:colors.size};
                     })().then(result=>{statusResult={done:true,result};},error=>{statusResult={done:true,error:error.message+'\\n'+error.stack};});
                 }''', args.updates)
                 def wait_for(expression, argument=None, timeout=180):
@@ -99,7 +105,8 @@ def main():
                         result = status['result']
                         assert result['phase'] == 2, result
                         assert result['updates'] == args.updates, result
-                        assert result['nurseryRegistered'] and result['resourcePackets'] == 25, result
+                        assert result['nurseryRegistered'] and result['snowSceneRegistered'] and result['circusRegistered'], result
+                        assert result['resourcePackets'] == 37 and result['scenes'] == 18, result
                         assert result['stack'] == {'frames': 0, 'bytes': 0}, result
                         assert result['display']['leases'] == 0, result
                         assert result['messages']['timers'] == 0, result

@@ -113,3 +113,24 @@ test('shared dispatch reaches the cabinet bodies: drop test, delete, class ID, d
  assert.equal(createNativeGoalTargetTypes(f.world).invoke(actor,s.field0,0x188),0xd1);assert.ok(isNativeAlpoDrawPointTable(s.field0));
  const destroyed=[];f.world.destroyNativeKitchenCabinetAlpo4a6bf0=a=>destroyed.push(a);createNativeActorDeletion(f.world).invoke(actor,s.field0,0,1);assert.deepEqual(destroyed,[actor]);
 });
+
+
+import {createNativeCaseConstruction} from '../web/native-case-construction.js';
+test('cabinet tests a released actual suitcase through inherited center and admission byte',()=>{
+ const f=fixture();Object.assign(f,built(f));const s=f.actor.execution,box=createNativeCaseConstruction(f.world).construct(f.world.allocateNativePetConstruction(0x43bc));
+ delete f.world.invokeNativeKitchenCabinetChildVirtual;
+ Object.assign(s,{field140:0,field144:0,field148:200,field14c:200,field353c:2,field3b64:null});
+ Object.assign(box.execution,{field140:20,field144:20,field148:80,field14c:80,flag365d:0});
+ const before=f.heap.diagnostics();assert.equal(f.api.dropTest(f.actor,box),0);assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+
+test('MoveAlpoInside captures child center before predicate callbacks enumerate cabinet contents',()=>{
+ const f=fixture(),{api,s}=built(f,0),seen=[],moves=[];childVirtuals(f,seen);
+ const cells=ints(f.heap,s.field3ca8,0,36),center=i=>[Math.trunc((cells[i*4]+cells[i*4+2])/2),Math.trunc((cells[i*4+1]+cells[i*4+3])/2)];
+ const toy=toyFixture(f,'bowl',...center(4)),existing=toyFixture(f,'bowl',...center(8));f.heap.writePointer(s.field3430.field110,8*4,existing);
+ const dispatch=f.world.invokeNativeKitchenCabinetChildVirtual;let enumerated=false;
+ f.world.invokeNativeKitchenCabinetChildVirtual=(a,t,slot,...args)=>{if(a===existing&&slot===0x68){enumerated=true;[toy.x,toy.y]=center(0);}return dispatch(a,t,slot,...args);};
+ f.world.moveNativeAlpoToHost4cdf00=(_m,_a,_h,slot)=>moves.push(slot);
+ assert.equal(api.moveInside(s.field3430,toy,0),1);assert.equal(enumerated,true);assert.deepEqual(moves,[4]);assert.equal(f.heap.stackDiagnostics().frames,0);
+});

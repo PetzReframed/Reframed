@@ -1,4 +1,8 @@
 import {NATIVE_CURSOR_TABLES} from '../web/native-cursor-construction.js';
+import {createNativeCircusProps} from '../web/native-circus-props.js';
+import {createNativeCircusPump} from '../web/native-circus-pump.js';
+import {createNativeCircusWagonShelves} from '../web/native-circus-wagon-shelves.js';
+import {NATIVE_CIRCUS_MODULE_SHA256} from '../web/native-circus-area-construction.js';
 import {NATIVE_CASE_TABLES} from '../web/native-case-construction.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from '../web/native-banner-sprite-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from '../web/native-mouse-sprite-construction.js';
@@ -31,6 +35,16 @@ test('exit frees animation then consumes a real borrowed actor snapshot with cal
 test('native exit failure retires temporary vector without pretending to destroy later owned media',()=>{
  const f=fixture();f.byte(0x9bc,1);f.area.field9b8=f.alloc(68);const owner=f.area.field9b8,freed=[],free=f.world.freeNativePetConstruction;f.world.freeNativePetConstruction=p=>{freed.push(p);return free(p);};f.world.destroyNativeAreaSound4f1950=()=>{throw Object.assign(new Error('sound'),{nativeCode:7});};
  assert.throws(()=>f.api.exit(f.area),/sound/);assert.equal(f.area.field9b8,owner);assert.equal(freed.length,1);assert.equal(f.heap.bytes(owner).length,68);
+});
+
+test('Area exit dispatches inherited Circus prop sound/type methods and retains its room-owned actors',()=>{
+ const f=fixture(),module={container:'Area/Circus.env',sha256:NATIVE_CIRCUS_MODULE_SHA256},props=createNativeCircusProps(f.world),actors=[];
+ for(const[kind,size]of[['prop',0x3c6c],['art',0x3c7c],['pump',0x3c84],['wagon',0x3cac]]){const raw=f.alloc(size);actors.push(kind==='pump'?createNativeCircusPump(f.world).construct(raw,module):kind==='wagon'?createNativeCircusWagonShelves(f.world).construct(raw,module):props.construct(kind,raw,module));}
+ f.area.field110=f.alloc(actors.length*4);actors.forEach((a,i)=>f.heap.writePointer(f.area.field110,i*4,a));f.area.field114=actors.length;f.area.field118=actors.length;
+ const queried=new Set();f.world.isNativeSceneActorUnavailable=a=>{queried.add(f.heap.token(a));return false;};
+ const before=f.heap.diagnostics().heapAllocations,tables=actors.map(a=>a.execution.field0);f.api.exit(f.area);
+ assert.equal(queried.size,4);assert.deepEqual(f.events,[0x90,0x80]);assert.equal(f.area.field114,4);assert.equal(f.heap.diagnostics().heapAllocations,before);
+ for(let i=0;i<actors.length;i++){assert.equal(actors[i].execution.field0,tables[i]);assert.ok(f.heap.bytes(actors[i]).length>=0x3c6c);}
 });
 test('DownloadArea bitmap ownership uses actual constructors, live conditional flags and publication before loading',()=>{
  const f=fixture(),library={library:true},second={library:2},events=[];f.area.fieldaec=library;f.byte(0x694,1);f.world.getRawMemoryLibrary=x=>x;
@@ -96,3 +110,19 @@ test('scene finalization clips the on-screen tips Banner through Alpo 4a83a0',()
 test('Area exit classifies canonical Cursor, Case, Banner and Mouse without treating them as pets or toys',()=>{const f=fixture(),actors=[NATIVE_CURSOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_BANNER_SPRITE_TABLES.root,NATIVE_MOUSE_SPRITE_TABLES.root].map(table=>({execution:{field0:table,field3430:{flag8:0}}}));f.area.field110=f.alloc(16);actors.forEach((a,i)=>f.heap.pointerWords(f.area.field110)[i]=a);f.area.field114=f.area.field118=4;f.world.isNativeSceneActorUnavailable=()=>false;const original=f.world.invokeNativeAreaActivationVirtual;f.world.invokeNativeAreaActivationVirtual=(receiver,table,slot,...args)=>{if(receiver===actors[3].execution){assert.equal(slot,0x468);f.events.push('Mouse Exit');return;}return original(receiver,table,slot,...args);};f.api.exit(f.area);assert.deepEqual(f.events,[0x90,'Mouse Exit',0x80]);});
 
 test('Area exit uses canonical Enchanted Box empty exit and actual toy attribute classification',async()=>{const {createNativeEnchantedBoxConstruction}=await import('../web/native-enchanted-box-construction.js'),{NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY}=await import('../web/native-enchanted-box-resource-inventory.js');const f=fixture();f.world.getNativeEnchantedBoxConstructionStackBytes=(_a,n)=>new Uint8Array(n);const box=createNativeEnchantedBoxConstruction(f.world).construct(f.alloc(0x3cfc),NATIVE_ENCHANTED_BOX_RESOURCE_INVENTORY[0]);box.execution.field3ad8=100;box.execution.field3ca0=91;f.area.field110=f.alloc(4);f.heap.writePointer(f.area.field110,0,box);f.area.field114=f.area.field118=1;f.world.isNativeSceneActorUnavailable=()=>false;f.api.exit(f.area);assert.equal(box.execution.field3ca0,0);assert.deepEqual(f.events,[0x90,0x80]);});
+
+
+test('native Area distribution transfers Mouse ownership between Lairs without stale or duplicate child rows',async()=>{
+ const {createNativeFamilyRoomLair}=await import('../web/native-family-room-lair.js'),{createNativeMouseSpriteConstruction}=await import('../web/native-mouse-sprite-construction.js');
+ const f=fixture();delete f.world.invokeNativeAreaActivationVirtual;f.shell.flag2d=1;f.area.field0=NATIVE_AREA_TABLES.root;
+ f.world.resolveReferenceLinkHead=(actor,offset)=>actor.execution[`field${offset.toString(16)}`];
+ Object.assign(f.shell,{field288:0,field28c:0,field290:768,field294:1024});f.world.getShell=()=>f.shell;
+ const lairs=[0,1].map(i=>{const raw=f.alloc(0x3c6c);raw.fill(0);const a=createNativeFamilyRoomLair(f.world).construct(raw);Object.assign(a.execution,{field140:100+i*200,field144:50,field148:200+i*200,field14c:150});Object.assign(a.execution.field3430,{flag8:1,flag109:0,field10c:3});return a;});
+ f.world.castNativeDrawPointAlpo=host=>{const owner=lairs.find(a=>a.execution.field3430===host);assert.ok(owner,'canonical Lair Host has its actual Alpo owner');return owner;};
+ const raw=f.alloc(0x3dd4);raw.fill(0);const mouse=createNativeMouseSpriteConstruction(f.world).construct(raw);Object.assign(mouse.execution,{field140:0,field144:0,field148:10,field14c:20});
+ f.area.field680=f.alloc(8);lairs.forEach((a,i)=>f.heap.writePointer(f.area.field680,i*4,a));f.area.field684=2;
+ f.world.global66a85c=f.alloc(4);f.heap.writePointer(f.world.global66a85c,0,mouse);f.world.global66a860=1;f.world.global66a810={field4:{fieldc:f.area},field5c:0};f.world.getNativeRegionAddStackBytes=n=>new Uint8Array(n);
+ let centers=0;f.world.invokeNativeLairPhaseVirtual=(a,t,slot,out)=>{assert.equal(slot,0x34);centers++;out.field0=(a.execution.field140+a.execution.field148)/2;out.field4=100;return out;};
+ const rows=a=>Array.from({length:a.execution.field3430.field114},(_,i)=>f.heap.readPointer(a.execution.field3430.field110,i*4)).filter(Boolean);
+ for(const choice of[0,1,1,0]){f.world.nextRandom=()=>choice*4;const before=centers;f.api.distribute(f.area);assert.equal(centers,before+1);assert.equal(mouse.execution.field3b58.fieldc,lairs[choice].execution.field3430);assert.deepEqual(rows(lairs[choice]),[mouse]);assert.deepEqual(rows(lairs[1-choice]),[]);assert.deepEqual([mouse.execution.field140,mouse.execution.field144,mouse.execution.field148,mouse.execution.field14c],[145+choice*200,90,155+choice*200,110]);assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});}
+});

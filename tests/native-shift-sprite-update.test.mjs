@@ -42,3 +42,12 @@ test('held depth captures owner table before child call, then uses live owner an
   };
   f.ops.updateShiftSprite(f.actor); assert.deepEqual(calls, [0x28, 0x48, 0x44]);
 });
+
+
+import {runMouseShiftFixture} from './native-mouse-shift-fixture.js';
+test('constructed Mouse +108 carries another Mouse through native hold geometry and merges held dirty region',()=>{
+ const result=runMouseShiftFixture();
+ assert.deepEqual(result.rect,[118,80,158,140]);assert.equal(result.dirty,1);
+ assert.deepEqual(result.regions,[[118,80,158,140],[300,400,330,450]]);
+ assert.deepEqual(result.stack,{frames:0,bytes:0});assert.match(result.unknownError,/invokeNativeShiftSpriteUpdateVirtual/);
+});
